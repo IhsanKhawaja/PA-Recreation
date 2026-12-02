@@ -66,3 +66,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** Two runs with seed 1 gave the same hash (`5f3780ffd9582340`); seed 2 gave a different one. Setup (planet generation) takes ~6 ms.
 - **What went wrong:** Nothing, but the tick numbers mean little yet (4 ns/tick with no units). It becomes useful once units exist.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 18:05 — docs/ARCHITECTURE.md
+- **Session/branch:** main
+- **What was built:** An architecture doc written from the actual code: package/dependency table, data flow, sim/planet/client internals, the determinism guarantees that are tested, and known gaps.
+- **What worked:** Writing it surfaced a missing piece Lane A will need (cell-at-direction lookup), which is now in TASKS.md.
+- **What went wrong:** —
+- **How I steered / corrected the agent:** —
