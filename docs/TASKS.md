@@ -1,0 +1,39 @@
+# Tasks
+
+## Phase 0 — Foundation (single agent, hours 0–4)
+- [ ] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
+- [ ] internal/protocol: Command + Snapshot types (first draft of the contract)
+- [ ] internal/sim/mathx: Vec3 (float64), basic ops, tests
+- [ ] internal/sim: World, Body, fixed 20 Hz Step(), seeded RNG, entity IDs
+- [ ] Planet: icosphere + seeded heightmap + sea level + metal spots (sim side, tested)
+- [ ] Client: render planet (land/water colors), orbit camera, sim/render loop with interpolation
+- [ ] cmd/simbench: headless N-tick run printing stats
+- [ ] docs/ARCHITECTURE.md written from the actual code
+
+## Phase 1 — Parallel (hours 4–20)
+### Lane A: movement (internal/sim/nav, units)
+- [ ] Surface steering + snapping to terrain, per-layer passability
+- [ ] Local avoidance / separation
+- [ ] A* over icosphere cells (land vs naval graphs)
+### Lane B: economy + fabrication (internal/sim/econ, defs)
+- [ ] Unit/structure definitions table
+- [ ] Flow economy with efficiency throttling (tests first)
+- [ ] Commander + fabricators build structures; factories with build queues
+### Lane C: client + controls (internal/client)
+- [ ] Instanced unit rendering by chassis + team color
+- [ ] Picking, click/box select, right-click move
+- [ ] Build menu, placement ghost, resource bar
+
+## Phase 2 — Combat + opponent (hours 20–28)
+- [ ] Health, weapons, projectiles, target acquisition by layer
+- [ ] Commander death = game over screen
+- [ ] Simple AI player
+- [ ] Playtest + bugfix pass
+
+## Phase 3 — Stretch (hours 28–34)
+- [ ] Orbital layer
+- [ ] Second planet + orbital launcher
+
+## Phase 4 — Wrap (hours 34–36)
+- [ ] README with screenshots/GIF, build instructions
+- [ ] Final DEVLOG reflection
