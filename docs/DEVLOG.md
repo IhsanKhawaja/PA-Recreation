@@ -31,3 +31,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** The approved draft went in unchanged.
 - **What went wrong:** Protocol needs `mathx.Vec3`, but mathx was scheduled as the next task, so this commit adds just the `Vec3` type; the operations come in the mathx task.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 16:30 — internal/sim/mathx
+- **Session/branch:** main
+- **What was built:** float64 `Vec3` with Add/Sub/Scale/Neg/Dot/Cross/Len/Dist/Norm/Lerp/Slerp/ProjectOnPlane/AngleTo/AnyPerp/ApproxEq, plus table tests.
+- **What worked:** Tests passed on the first run. Slerp handles the parallel and antipodal edge cases (antipodal matters for great-circle paths to the far side of the planet).
+- **What went wrong:** —
+- **How I steered / corrected the agent:** —
