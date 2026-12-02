@@ -1,7 +1,7 @@
 # Tasks
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
-- [ ] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
+- [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
 - [ ] internal/protocol: Command + Snapshot types (first draft of the contract)
 - [ ] internal/sim/mathx: Vec3 (float64), basic ops, tests
 - [ ] internal/sim: World, Body, fixed 20 Hz Step(), seeded RNG, entity IDs
