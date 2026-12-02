@@ -6,9 +6,14 @@
 - [x] internal/sim/mathx: Vec3 (float64), basic ops, tests
 - [x] internal/sim: World, Body, fixed 20 Hz Step(), seeded RNG, entity IDs
 - [x] Planet: icosphere + seeded heightmap + sea level + metal spots (sim side, tested)
-- [ ] Client: render planet (land/water colors), orbit camera, sim/render loop with interpolation
+- [x] Client: render planet (land/water colors), orbit camera, sim/render loop with interpolation
 - [ ] cmd/simbench: headless N-tick run printing stats
 - [ ] docs/ARCHITECTURE.md written from the actual code
+
+### Phase 0 follow-ups
+- [ ] Hotkey conflict: CLAUDE.md wants WASD to orbit but also S = stop and A = attack-move. Decide on a scheme before Lane C (e.g. arrows + middle-drag orbit, or modifier keys).
+- [ ] Lighting is baked into vertex colors with a fixed sun; switch to a lighting shader if we want a moving sun or units lit the same way.
+- [ ] Metal spots are drawn with immediate-mode cylinders; fold them into instanced drawing with structures in Lane C.
 
 ## Phase 1 — Parallel (hours 4–20)
 ### Lane A: movement (internal/sim/nav, units)

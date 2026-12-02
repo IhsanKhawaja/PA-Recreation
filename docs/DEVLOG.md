@@ -52,3 +52,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** Tests cover topology (10·4ⁿ+2 verts, exactly 12 pentagons, symmetric neighbors), outward triangle winding (so the client won't cull the planet), water fraction ±1%, metal spots on land and ≥0.15 rad apart, and identical output for the same seed. Level 5 generates in ~4 ms and level 6 in ~15 ms.
 - **What went wrong:** A gofmt failure on struct field alignment after a scripted edit was caught by the done check.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 17:45 — Client: planet render, orbit camera, fixed-tick loop
+- **Session/branch:** main
+- **What was built:** `internal/client` (never imports sim): `App` with a fixed 20 Hz accumulator loop (steps the sim through a small `Sim` interface, keeps prev/curr snapshots, interpolates body positions with alpha = acc/dt, catch-up capped at 5 steps/frame); the planet mesh is built from `protocol.TerrainData` (water flattened to sea level and depth-shaded, land on a beach→green→brown→rock→snow ramp, smooth normals, lighting baked into vertex colors, uint16 indices); metal spots drawn as gold markers; a custom `OrbitCamera` (middle-drag / WASD / arrows, scroll zoom proportional to altitude, pitch clamped at ±83° so it never flips). `cmd/game` glues the sim to the client and takes `-seed`, `-screenshot`, `-yaw` and `-pitch` flags.
+- **What worked:** The `-screenshot` flag let me check the render myself (default view, near-pole view, a second seed) before handing over. 59–60 FPS at 10,242 cells.
+- **What went wrong:** raylib's default far clip plane (1000) would have clipped a 500-radius planet when zoomed out, so I set clip planes to 1..20000 explicitly. The first screenshot showed a wide, zigzag beach band and a camera that sat too close; I tightened the beach color stop and pulled the default zoom back.
+- **How I steered / corrected the agent:** —
