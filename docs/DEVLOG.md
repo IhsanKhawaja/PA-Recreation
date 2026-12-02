@@ -24,3 +24,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** raylib-go builds with cgo on macOS (Cocoa backend); the window initializes cleanly.
 - **What went wrong:** Nothing blocking. raylib's bundled stb_vorbis prints a harmless C compiler warning on every cold build.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 16:20 — internal/protocol first draft
+- **Session/branch:** main
+- **What was built:** IDs (Player/Entity/Body/Def), Layer enum, flat `Command` with CommandKind, `Snapshot` (bodies, units, players), `Resource`, and a once-per-body `TerrainData`. Gob round-trip tests prove the contract stays plain data.
+- **What worked:** The approved draft went in unchanged.
+- **What went wrong:** Protocol needs `mathx.Vec3`, but mathx was scheduled as the next task, so this commit adds just the `Vec3` type; the operations come in the mathx task.
+- **How I steered / corrected the agent:** —

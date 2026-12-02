@@ -1,0 +1,139 @@
+// Package protocol is THE CONTRACT between the simulation and the client.
+//
+// The client sends []Command into sim.Step(); the sim produces a Snapshot each
+// tick and a TerrainData per body once at startup. Every type here is plain data
+// (no pointers into sim internals, no funcs, no channels), so it can later be
+// serialized over the network unchanged.
+//
+// Changes here affect every lane: keep them minimal and additive.
+package protocol
+
+import "github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+
+// PlayerID identifies a player. Player 0 is reserved for "no owner".
+type PlayerID uint8
+
+// EntityID identifies a unit or structure. IDs increase monotonically and are
+// never reused. 0 means "none".
+type EntityID uint32
+
+// BodyID identifies a celestial body (planet, moon). 0 means "none".
+type BodyID uint16
+
+// DefID is a key into the sim/defs table, e.g. "metal_extractor".
+type DefID string
+
+// Layer is the movement/targeting layer an entity lives on.
+type Layer uint8
+
+// Movement layers. Rules check layers, never unit names.
+const (
+	LayerNone Layer = iota
+	LayerLand
+	LayerNaval
+	LayerAir
+	LayerOrbital // reserved for the stretch goal
+)
+
+func (l Layer) String() string {
+	switch l {
+	case LayerLand:
+		return "land"
+	case LayerNaval:
+		return "naval"
+	case LayerAir:
+		return "air"
+	case LayerOrbital:
+		return "orbital"
+	}
+	return "none"
+}
+
+// CommandKind says what a Command asks for.
+type CommandKind uint8
+
+// Command kinds.
+const (
+	CmdNone        CommandKind = iota
+	CmdMove                    // Units move to Pos on Body
+	CmdAttackMove              // Units move to Pos, engaging enemies on the way
+	CmdAttack                  // Units attack Target
+	CmdStop                    // Units drop all orders
+	CmdBuild                   // Units (builders) build Def at Pos on Body
+	CmdQueueUnit               // Units (factories) queue Count of Def
+	CmdCancelQueue             // Units (factories) remove Count of Def from their queue
+)
+
+// Command is one player order. It is a single flat struct for every kind so it
+// serializes trivially; fields a kind does not use stay zero.
+type Command struct {
+	Player PlayerID
+	Kind   CommandKind
+	Units  []EntityID // the ordered units (or the factory, for queue commands)
+	Target EntityID   // CmdAttack
+	Body   BodyID     // body that Pos is on
+	Pos    mathx.Vec3 // planet-local position
+	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
+	Count  int        // CmdQueueUnit / CmdCancelQueue
+	Append bool       // add to the order queue instead of replacing it (shift)
+}
+
+// Snapshot is the dynamic world state after a tick. Every slice is sorted by ID.
+type Snapshot struct {
+	Tick    uint64
+	Bodies  []BodyState
+	Units   []UnitState // units and structures
+	Players []PlayerState
+}
+
+// BodyState is a body's position and motion in system coordinates.
+type BodyState struct {
+	ID     BodyID
+	Pos    mathx.Vec3
+	Vel    mathx.Vec3
+	Radius float64
+}
+
+// UnitState is one unit or structure.
+type UnitState struct {
+	ID        EntityID
+	Def       DefID
+	Owner     PlayerID
+	Layer     Layer
+	Body      BodyID
+	Pos       mathx.Vec3 // planet-local
+	Forward   mathx.Vec3 // planet-local unit heading, tangent to the surface
+	Health    float64
+	MaxHealth float64
+	Built     float64 // build progress 0..1; 1 = finished
+}
+
+// PlayerState is one player's economy and status.
+type PlayerState struct {
+	ID     PlayerID
+	Metal  Resource
+	Energy Resource
+	Alive  bool
+}
+
+// Resource is the flow-economy state for one resource type. Rates are per second.
+type Resource struct {
+	Stored   float64
+	Capacity float64
+	Income   float64
+	Demand   float64
+}
+
+// TerrainData is a body's static terrain. It is produced once per body at startup
+// (not every tick) so the client can build its mesh without importing the sim.
+type TerrainData struct {
+	Body       BodyID
+	Radius     float64      // base radius
+	SeaLevel   float64      // absolute radius of the water surface
+	Cells      []mathx.Vec3 // unit direction per cell (= icosphere vertex)
+	Heights    []float64    // absolute radius of the ground per cell
+	Water      []bool       // Heights[i] < SeaLevel
+	Triangles  []int32      // index triples into Cells
+	Neighbors  [][]int32    // cell adjacency
+	MetalSpots []int32      // cell indices
+}
