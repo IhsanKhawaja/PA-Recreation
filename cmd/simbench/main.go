@@ -1,13 +1,56 @@
 // Command simbench runs the simulation headless for N ticks and prints stats.
+// Agents use it to self-verify: the final hash must be identical for the same
+// seed and tick count on every run.
 package main
 
 import (
 	"flag"
 	"fmt"
+	"os"
+	"time"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
 
 func main() {
 	ticks := flag.Int("ticks", 6000, "number of ticks to simulate")
+	seed := flag.Uint64("seed", 1, "world seed")
+	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level (0 = default)")
 	flag.Parse()
-	fmt.Printf("simbench: %d ticks (sim not wired up yet)\n", *ticks)
+
+	cfg := sim.DefaultConfig()
+	cfg.Seed = *seed
+	if *subdiv > 0 {
+		cfg.Subdiv = *subdiv
+	}
+
+	start := time.Now()
+	w := sim.New(cfg)
+	setup := time.Since(start)
+
+	start = time.Now()
+	for i := 0; i < *ticks; i++ {
+		w.Step(nil)
+	}
+	run := time.Since(start)
+
+	out := os.Stdout
+	fmt.Fprintf(out, "seed            %d\n", cfg.Seed)
+	fmt.Fprintf(out, "setup           %v\n", setup.Round(time.Microsecond))
+	fmt.Fprintf(out, "ticks           %d (%.1f s of game time)\n", w.Tick(), float64(w.Tick())*sim.TickDT)
+	fmt.Fprintf(out, "wall time       %v\n", run.Round(time.Microsecond))
+	if run > 0 {
+		fmt.Fprintf(out, "ticks/sec       %.0f\n", float64(*ticks)/run.Seconds())
+		fmt.Fprintf(out, "avg tick        %v\n", (run / time.Duration(max(*ticks, 1))).Round(time.Nanosecond))
+	}
+	for _, b := range w.Bodies {
+		fmt.Fprintf(out, "body %d          radius %.0f", b.ID, b.Radius)
+		if t := b.Terrain; t != nil {
+			fmt.Fprintf(out, ", %d cells, %.1f%% water, sea level %.2f, %d metal spots",
+				len(t.Cells), 100*float64(t.WaterCount())/float64(len(t.Cells)), t.SeaLevel, len(t.MetalSpots))
+		}
+		fmt.Fprintln(out)
+	}
+	fmt.Fprintf(out, "players         %d\n", len(w.Players))
+	fmt.Fprintf(out, "state hash      %016x\n", w.Hash())
 }

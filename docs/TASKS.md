@@ -7,7 +7,7 @@
 - [x] internal/sim: World, Body, fixed 20 Hz Step(), seeded RNG, entity IDs
 - [x] Planet: icosphere + seeded heightmap + sea level + metal spots (sim side, tested)
 - [x] Client: render planet (land/water colors), orbit camera, sim/render loop with interpolation
-- [ ] cmd/simbench: headless N-tick run printing stats
+- [x] cmd/simbench: headless N-tick run printing stats
 - [ ] docs/ARCHITECTURE.md written from the actual code
 
 ### Phase 0 follow-ups

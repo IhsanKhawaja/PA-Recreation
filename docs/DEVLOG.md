@@ -59,3 +59,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** The `-screenshot` flag let me check the render myself (default view, near-pole view, a second seed) before handing over. 59–60 FPS at 10,242 cells.
 - **What went wrong:** raylib's default far clip plane (1000) would have clipped a 500-radius planet when zoomed out, so I set clip planes to 1..20000 explicitly. The first screenshot showed a wide, zigzag beach band and a camera that sat too close; I tightened the beach color stop and pulled the default zoom back.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 17:55 — cmd/simbench
+- **Session/branch:** main
+- **What was built:** Headless runner with `-ticks`, `-seed` and `-subdiv` flags. Prints setup time, wall time, ticks/sec, avg tick, per-body terrain stats and the final state hash.
+- **What worked:** Two runs with seed 1 gave the same hash (`5f3780ffd9582340`); seed 2 gave a different one. Setup (planet generation) takes ~6 ms.
+- **What went wrong:** Nothing, but the tick numbers mean little yet (4 ns/tick with no units). It becomes useful once units exist.
+- **How I steered / corrected the agent:** —
