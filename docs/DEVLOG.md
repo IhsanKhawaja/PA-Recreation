@@ -38,3 +38,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** Tests passed on the first run. Slerp handles the parallel and antipodal edge cases (antipodal matters for great-circle paths to the far side of the planet).
 - **What went wrong:** —
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 16:45 — sim World, Body, fixed-tick Step
+- **Session/branch:** main
+- **What was built:** `World` (seeded math/rand/v2 PCG, monotonic entity IDs, Bodies slice sorted by ID, Players), `Body` in system coordinates, `Step(cmds)` = exactly one 1/20 s tick, `Snapshot()` (a deep copy into protocol types), and `Hash()` (FNV over all state including the RNG state) for determinism checks.
+- **What worked:** The determinism test (same seed → same hash after 1000 ticks with RNG draws, different seed → different hash) passed under `-race`.
+- **What went wrong:** `Body.Terrain` from the approved plan is deferred to the planet task so this commit doesn't depend on code that doesn't exist yet. Commands are accepted but ignored until units exist.
+- **How I steered / corrected the agent:** —
