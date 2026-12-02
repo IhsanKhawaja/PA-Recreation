@@ -10,6 +10,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
 // TickRate is the fixed number of simulation ticks per second.
@@ -43,10 +44,11 @@ func DefaultConfig() Config {
 // Body is a celestial body in system coordinates. Units live on a body and
 // store planet-local positions relative to its center.
 type Body struct {
-	ID     protocol.BodyID
-	Pos    mathx.Vec3 // system coordinates
-	Vel    mathx.Vec3
-	Radius float64
+	ID      protocol.BodyID
+	Pos     mathx.Vec3 // system coordinates
+	Vel     mathx.Vec3
+	Radius  float64
+	Terrain *planet.Planet // nil for bodies without terrain
 }
 
 // Player is one participant.
@@ -75,7 +77,13 @@ func New(cfg Config) *World {
 		pcg: pcg,
 		rng: rand.New(pcg),
 	}
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius})
+	home := planet.Generate(w.rng, planet.Params{
+		Radius:        cfg.PlanetRadius,
+		Subdiv:        cfg.Subdiv,
+		WaterFraction: cfg.WaterFraction,
+		MetalSpots:    cfg.MetalSpots,
+	})
+	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home})
 	for i := 1; i <= cfg.Players; i++ {
 		w.Players = append(w.Players, Player{ID: protocol.PlayerID(i), Alive: true})
 	}

@@ -85,3 +85,24 @@ func TestSnapshotIsACopy(t *testing.T) {
 		t.Fatal("mutating a snapshot changed the world")
 	}
 }
+
+func TestHomePlanetTerrain(t *testing.T) {
+	w := New(DefaultConfig())
+	td, ok := w.Terrain(1)
+	if !ok {
+		t.Fatal("home planet has no terrain")
+	}
+	if len(td.Cells) != 10242 || len(td.Heights) != len(td.Cells) || len(td.Water) != len(td.Cells) {
+		t.Fatalf("unexpected terrain sizes: %d cells", len(td.Cells))
+	}
+	if len(td.MetalSpots) != 24 {
+		t.Fatalf("%d metal spots, want 24", len(td.MetalSpots))
+	}
+	td.Heights[0] = -1
+	if w.Bodies[0].Terrain.Heights[0] == -1 {
+		t.Fatal("TerrainData shares memory with the world")
+	}
+	if _, ok := w.Terrain(99); ok {
+		t.Fatal("Terrain(99) should not exist")
+	}
+}

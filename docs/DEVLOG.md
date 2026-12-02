@@ -45,3 +45,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** The determinism test (same seed → same hash after 1000 ticks with RNG draws, different seed → different hash) passed under `-race`.
 - **What went wrong:** `Body.Terrain` from the approved plan is deferred to the planet task so this commit doesn't depend on code that doesn't exist yet. Commands are accepted but ignored until units exist.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 17:10 — Planet: icosphere + heightmap + sea level + metal spots
+- **Session/branch:** main
+- **What was built:** `internal/sim/planet`: a deterministic icosphere (vertex = cell, neighbors sorted, edge-midpoint cache used for lookups only so map order never matters), seeded Perlin noise + fBm (continents + detail, ±6% relief), sea level set at the `WaterFraction` height percentile, and metal spots placed on land by greedy spaced picking from a seeded shuffle. `World.New` generates the home planet; `World.Terrain(id)` returns a deep-copied `protocol.TerrainData`.
+- **What worked:** Tests cover topology (10·4ⁿ+2 verts, exactly 12 pentagons, symmetric neighbors), outward triangle winding (so the client won't cull the planet), water fraction ±1%, metal spots on land and ≥0.15 rad apart, and identical output for the same seed. Level 5 generates in ~4 ms and level 6 in ~15 ms.
+- **What went wrong:** A gofmt failure on struct field alignment after a scripted edit was caught by the done check.
+- **How I steered / corrected the agent:** —

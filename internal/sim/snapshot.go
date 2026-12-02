@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"hash/fnv"
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -23,6 +24,31 @@ func (w *World) Snapshot() protocol.Snapshot {
 		s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Alive: p.Alive})
 	}
 	return s
+}
+
+// Terrain returns the static terrain of body id as plain protocol data
+// (a deep copy). ok is false if the body does not exist or has no terrain.
+func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
+	b := w.Body(id)
+	if b == nil || b.Terrain == nil {
+		return td, false
+	}
+	t := b.Terrain
+	nb := make([][]int32, len(t.Neighbors))
+	for i, n := range t.Neighbors {
+		nb[i] = slices.Clone(n)
+	}
+	return protocol.TerrainData{
+		Body:       b.ID,
+		Radius:     t.Radius,
+		SeaLevel:   t.SeaLevel,
+		Cells:      slices.Clone(t.Cells),
+		Heights:    slices.Clone(t.Heights),
+		Water:      slices.Clone(t.Water),
+		Triangles:  slices.Clone(t.Triangles),
+		Neighbors:  nb,
+		MetalSpots: slices.Clone(t.MetalSpots),
+	}, true
 }
 
 // Hash returns an FNV-1a hash of the full simulation state, including the RNG.
@@ -50,6 +76,10 @@ func (w *World) Hash() uint64 {
 		f64(b.Vel.Y)
 		f64(b.Vel.Z)
 		f64(b.Radius)
+		if b.Terrain != nil {
+			f64(b.Terrain.SeaLevel)
+			u64(uint64(len(b.Terrain.Cells)))
+		}
 	}
 	for _, p := range w.Players {
 		u64(uint64(p.ID))
