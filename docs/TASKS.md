@@ -22,10 +22,12 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - Unit-free parts started in parallel by the lane agents: #4 (A* library), #6 (econ math), #9 (selection/command logic)
 ### Lane A: movement (internal/sim/nav, units)
 - [x] #2 Surface steering + snapping to terrain, per-layer passability
-  - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units. `Unit.move.blocked` is not in `Hash()` yet (positions diverge right after, so desyncs are still caught a tick later)
-- [ ] #3 Local avoidance / separation
+  - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units.
+- [x] #3 Local avoidance / separation: sorted 3D grid (no maps, not all-pairs), crowded group arrival, 500 moving units 0.40 ms/tick
+  - [ ] Follow-up: the crowd parameters (`SeparationStiffness`, `GroupArriveFactor`, `StallTicks`, `Lookahead`) are global constants; tune them in playtests once factories (#7) produce real groups
+  - [x] Follow-up: movement state (`Unit.move`) and `Order.Group` are now in `Hash()` (done in the #3 PR, per WORKFLOW.md's "add new state to Hash()")
 - [x] #4 A* over icosphere cells (land vs naval graphs): `internal/sim/nav` library + `Body.Nav` built at load, one path per order, pure-pursuit waypoint following (worst case 0.45 ms)
-  - [ ] Follow-up (#3): avoidance will push units off the planned line; if they then get blocked often, add a one-shot replan when blocked (currently they slide along the coast, then give up after 2 s)
+  - [x] Follow-up (#3): replan when blocked. Done in #3: a unit blocked for 0.5 s replans from where it is, at most 3 times per order
   - [ ] Follow-up: the client could draw the planned path for selected units (needs path waypoints in the snapshot: protocol change, Lane C)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [x] #5 Unit/structure definitions table
@@ -36,11 +38,12 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
 - [x] #8 Instanced unit rendering by chassis + team color
+  - [ ] Follow-up (#8): metal-spot pads are noticeably dimmer under the new shader lighting than the old bright-gold markers; raise their albedo or emissive so spots stay easy to find (noticed during the #17 merge check).
   - [ ] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement).
 - [x] #9 Picking, click/box select, right-click move
   - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
-- [x] #10 Build menu, placement ghost, factory queue, resource bar
+- [ ] #10 Build menu, placement ghost, factory queue, resource bar (client side done in PR #19; waits on the sim filling the two new protocol fields, below)
   - [ ] **Needs a decision (Ihsan):** #10 added `DefInfo.NeedsMetalSpot` and `UnitState.Queue` to protocol, but the sim doesn't fill them yet (one line each: `defs.Info` and `World.Snapshot`, outside Lane C). Until then the extractor ghost doesn't snap to or require metal spots, and the factory panel shows no queued counts.
   - [ ] Follow-up (#10): no screenshot of the factory panel yet, because no factory exists until #7 lands. Its logic is unit tested.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)

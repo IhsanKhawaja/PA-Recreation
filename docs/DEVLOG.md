@@ -172,6 +172,33 @@ Agent-driven development log. One entry per task.
 - **What went wrong:** The first capture showed "50 FPS", which turned out to be startup frames, not a regression. I added the averaged frame-time readout to settle it rather than eyeballing the counter. The first capture was also from the planet's night side, where ambient light alone makes team colors hard to read; the PR screenshot is from the sun side. Merging main into the #9 branch hit a DEVLOG conflict (both sides appended an entry); I resolved it by keeping both in time order.
 - **How I steered / corrected the agent:** Ihsan asked me to handle PR #14 and continue with the next step, holding off on any major issue. #10 is blocked (it needs #9 merged and Lane B's defs), so I took #8, which also includes the two rendering follow-ups Ihsan had moved into it.
 
+## 2026-12-02 23:30 — Integration: merged #13, #16, #14, #17 (+#18); process documented
+- **Session/branch:** integrator session in the main checkout. Merge commits were pushed to the lane PR branches; docs went straight to main.
+- **What was built:** No new game code.
+  - Resolved conflicts and merged, in the order Ihsan gave: #13 (econ, #6) → #16 (defs, #5) → #14 (selection, #9) → #17 (instanced rendering, #8), then #18.
+  - Wrote `docs/WORKFLOW.md`: roles, lane ownership, branch/PR rules, the merge procedure, and the Claude Code permission behavior.
+  - Exported this session's transcript to `Chats/` at Ihsan's request.
+- **What worked:**
+  - Every conflict was an append-only MD conflict (DEVLOG entries; one TASKS.md overlap where #16 answered #13's open question about `BuildRate`), handled under the new CLAUDE.md rule.
+  - `git merge-tree` simulated each merge without touching any worktree.
+  - Every merged result passed gofmt/vet/build/tests/race, and simbench gave the same hash across runs (`e1297a2a2c3d5a53`). Game screenshots after #14 and #17 ran at 59 FPS.
+- **What went wrong:**
+  - **#17 was a stacked PR** (base `worktree-lane-c`, not `main`). GitHub reported it merged, but it had only merged into #14's branch. I caught it by checking `main` afterwards, and landed it with #18, whose content was identical to the verified #17. The rule is now in WORKFLOW.md: check `baseRefName` before merging, and always target `main`.
+  - The auto-mode safety check blocked `gh pr merge` and deleting remote branches, until Ihsan asked directly in the message. The six merged remote branches still need deleting by Ihsan.
+  - The new instanced lighting made the metal-spot markers dim (TASKS follow-up for Lane C).
+- **How I steered / corrected the agent:** Ihsan added the CLAUDE.md MD-conflict rule mid-session and told me to apply it to all PRs. Ihsan also had me explain my merge abilities and caveats before authorizing merges, and named the merge order.
+
+## 2026-12-02 20:04 — Lane A: #3 local avoidance / separation (+ two movement bugs found with groups)
+- **Session/branch:** `lane-a/avoidance` (Lane A), from main after #12/#13/#14/#16/#17/#18 merged
+- **What was built:** `avoidance.go`: separation at the end of `updateMovement`. The spatial index is a uniform 3D grid (cell = 2 × largest radius) with packed `uint64` keys, sorted by (key, ID), and searched in 9 contiguous key ranges per unit. It's deterministic and not all-pairs, and a test checks it against brute force. All pushes are computed from the same positions, then applied. Structures are immovable, air only meets air, pushes are capped at the unit's speed and never go into impassable terrain, and overlaps under 2% are ignored. For crowds, I added `Order.Group` (a small additive change in `unit.go`) and an arrival radius `Radius·1.3·√Group`: inside it a unit stops when it touches a settled unit or stalls for 0.5 s. Also added a bounded replan when blocked, which was the #4 follow-up.
+- **What worked:** 50 tanks to one point settle in 88 ticks (the limit is 600), with max overlap ≤ 10% and no drift over 40 settled ticks. 200-unit determinism hash. Benchmarks: 500 moving units 0.40 ms/tick, a 500-unit dense crowd 0.14 ms/tick (budget 2 ms). Before reporting I profiled, saw that the 5-field key compare inside 27 binary searches per unit took 65% of the tick, packed the key and merged the z-ranges, and got 1.31 → 0.40 ms.
+- **What went wrong:**
+  1. Separation broke the older single-unit tests: they spawned units on top of the commander or near other units' targets. I isolated them (clear commanders, keep endpoints 40 units apart, measure where a unit stopped rather than where passers-by shoved it later).
+  2. 50 tanks never arrived at all: the crowd kept the first tank from reaching within 0.5 of the exact point, so nobody ever "settled". Fixed with stall-based arrival.
+  3. A temporary stress test (8 seeds × 4 groups of 25 tanks routed around water) found 26/800 stuck. The bounded replan changed nothing, so I traced a unit and found a **latent #2 livelock**: when every forward slide was blocked, the ±90° slide "succeeded" with a zero-length step, reset the blocked counter, and snapped the heading sideways, every tick forever. I fixed it: slides move the full step, the heading keeps turning toward the goal, and sliding counts as blocked.
+  4. That left 20/800 stuck, from a second cause: **groups jamming at shared waypoints** (everyone has to pass within 6 units of the same point). I fixed it with the same stall rule: a stalled unit near a waypoint moves on to the next segment. Result: 0/800. I kept a smaller version as `TestGroupsPathAroundWater` and confirmed it fails (11 errors) with the jam fix disabled.
+- **How I steered / corrected the agent:** Ihsan asked to pull main, resolve conflicts (none this time: a fast-forward), then take the next step and anything else that fits in the batch. A new CLAUDE.md rule lets the agent resolve append-only .md conflicts. No visual check yet: the game has only commanders until factories (#7), and `cmd/game` has no scripted-move flag. When merging main before landing the PR, I read the new `docs/WORKFLOW.md`. It says to "add new state to `Hash()`", so I added `Unit.move` (via `moveState.hashInto` in movement.go) and `Order.Group` to the hash rather than leaving it as a follow-up: a two-line change in the shared `snapshot.go`. Two simbench runs give the same hash.
+
 ## 2026-12-02 23:45 — #10 Lane C: build menu, placement ghost, factory queue, resource bar
 - **Session/branch:** `lane-c/10-build-menu` from fresh `main` (after #14, #17, #13, #16 and #18 merged) → PR to main
 - **What was built:**
