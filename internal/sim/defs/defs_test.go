@@ -32,7 +32,8 @@ func TestCatalogMatchesTable(t *testing.T) {
 	}
 	for i, info := range cat {
 		d := All[i]
-		if info.ID != d.ID || info.Chassis != d.Chassis || info.Radius != d.Radius || info.Layer != d.Layer {
+		if info.ID != d.ID || info.Chassis != d.Chassis || info.Radius != d.Radius || info.Layer != d.Layer ||
+			info.NeedsMetalSpot != d.NeedsMetalSpot {
 			t.Fatalf("catalog entry %d mismatch: %+v vs %+v", i, info, d)
 		}
 	}
@@ -229,4 +230,13 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("unknown build", func(tab []Def) { find(tab, BotFactory).Builds[0] = "nope" })
 	mutate("mobile structure", func(tab []Def) { find(tab, DefenseTurret).Speed = 5 })
 	mutate("immobile unit", func(tab []Def) { find(tab, VehicleTank).Speed = 0 })
+}
+
+func TestCatalogCarriesMetalSpotRule(t *testing.T) {
+	// The client mirrors placement from the catalog, so the rule must reach it.
+	for _, info := range Catalog() {
+		if want := info.ID == MetalExtractor; info.NeedsMetalSpot != want {
+			t.Errorf("%s: NeedsMetalSpot = %v, want %v", info.ID, info.NeedsMetalSpot, want)
+		}
+	}
 }
