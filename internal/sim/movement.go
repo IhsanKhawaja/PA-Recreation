@@ -277,7 +277,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		}
 		left := cur.Cross(want)
 		for _, a := range slideAngles {
-			h := want.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a)))
+			h := want.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
 			if next, _ := advance(cur, h, dist/radius); w.passableStep(u, b, next) {
 				w.place(u, b, next, fwd)
 				return steerMoving
@@ -303,12 +303,12 @@ func pursuit(cur, a, b mathx.Vec3, look float64) mathx.Vec3 {
 	}
 	t = t.Norm()
 	theta := a.AngleTo(b)
-	s := math.Atan2(cur.Dot(t), cur.Dot(a)) // cur's progress angle along the segment
+	s := mathx.Atan2(cur.Dot(t), cur.Dot(a)) // cur's progress angle along the segment
 	s = mathx.Clamp(s, 0, theta) + look
 	if s >= theta {
 		return b
 	}
-	return a.Scale(math.Cos(s)).Add(t.Scale(math.Sin(s)))
+	return a.Scale(mathx.Cos(s)).Add(t.Scale(mathx.Sin(s)))
 }
 
 // waypointDist is how close a unit must get to an intermediate waypoint before
@@ -364,14 +364,14 @@ func turnToward(up, fwd, want mathx.Vec3, maxAngle float64) mathx.Vec3 {
 	}
 	left := up.Cross(fwd) // fwd rotated +90° about up
 	a := float64(sign * maxAngle)
-	return fwd.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a))).Norm()
+	return fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a))).Norm()
 }
 
 // advance moves the unit direction cur along the great circle with tangent
 // fwd by angle radians, returning the new direction and the parallel-
 // transported heading there.
 func advance(cur, fwd mathx.Vec3, angle float64) (mathx.Vec3, mathx.Vec3) {
-	c, s := math.Cos(angle), math.Sin(angle)
+	c, s := mathx.Cos(angle), mathx.Sin(angle)
 	next := cur.Scale(c).Add(fwd.Scale(s)).Norm()
 	nextFwd := fwd.Scale(c).Sub(cur.Scale(s)).Norm()
 	return next, nextFwd

@@ -70,16 +70,16 @@ func (a Vec3) Lerp(b Vec3, t float64) Vec3 { return a.Add(b.Sub(a).Scale(t)) }
 // It falls back to a normalized Lerp when they are nearly parallel.
 func (a Vec3) Slerp(b Vec3, t float64) Vec3 {
 	d := clamp(a.Dot(b), -1, 1)
-	theta := math.Acos(d)
+	theta := Acos(d)
 	if theta < 1e-6 {
 		return a.Lerp(b, t).Norm()
 	}
-	s := math.Sin(theta)
+	s := Sin(theta)
 	if s < 1e-9 { // antipodal: no unique arc, so pick any perpendicular
 		axis := a.AnyPerp()
-		return a.Scale(math.Cos(float64(math.Pi * t))).Add(axis.Scale(math.Sin(float64(math.Pi * t))))
+		return a.Scale(Cos(float64(math.Pi * t))).Add(axis.Scale(Sin(float64(math.Pi * t))))
 	}
-	return a.Scale(math.Sin(float64((1-t)*theta)) / s).Add(b.Scale(math.Sin(float64(t*theta)) / s))
+	return a.Scale(Sin(float64((1-t)*theta)) / s).Add(b.Scale(Sin(float64(t*theta)) / s))
 }
 
 // ProjectOnPlane removes the component of a along the unit normal n,
@@ -92,7 +92,7 @@ func (a Vec3) AngleTo(b Vec3) float64 {
 	if la == 0 || lb == 0 {
 		return 0
 	}
-	return math.Acos(clamp(a.Dot(b)/float64(la*lb), -1, 1))
+	return Acos(clamp(a.Dot(b)/float64(la*lb), -1, 1))
 }
 
 // AnyPerp returns some unit vector perpendicular to a (a must be non-zero).

@@ -113,7 +113,7 @@ func placeMetal(rng *rand.Rand, pl *Planet, n int) []int32 {
 	// Angular spacing if n spots evenly covered the land area.
 	minAngle := float64(math.Sqrt(4*math.Pi*landFrac/float64(n)) * 0.6)
 	for ; minAngle > 1e-4; minAngle = float64(minAngle * 0.8) {
-		minDot := math.Cos(minAngle)
+		minDot := mathx.Cos(minAngle)
 		var picked []int32
 		for _, c := range land {
 			ok := true

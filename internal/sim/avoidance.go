@@ -224,7 +224,7 @@ func coincidentDir(up mathx.Vec3, self, other protocol.EntityID) mathx.Vec3 {
 	angle := float64(float64(lo) * 2.399963229728653) // golden angle, spreads pairs around
 	f := defaultForward(up)
 	l := up.Cross(f)
-	dir := f.Scale(math.Cos(angle)).Add(l.Scale(math.Sin(angle)))
+	dir := f.Scale(mathx.Cos(angle)).Add(l.Scale(mathx.Sin(angle)))
 	if self != lo {
 		dir = dir.Neg()
 	}

@@ -44,8 +44,8 @@ func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
 	period := max(o.PeriodTicks, 1)
 	theta := o.Phase + 2*math.Pi*float64(tick%period)/float64(period)
 	omega := 2 * math.Pi / (float64(period) * TickDT) // rad/s
-	c, s := math.Cos(theta), math.Sin(theta)
-	ci, si := math.Cos(o.Inclination), math.Sin(o.Inclination)
+	c, s := mathx.Cos(theta), mathx.Sin(theta)
+	ci, si := mathx.Cos(o.Inclination), mathx.Sin(o.Inclination)
 	pos = mathx.V3(float64(o.Radius*c), float64(o.Radius*s*si), float64(o.Radius*s*ci))
 	vel = mathx.V3(-s, float64(c*si), float64(c*ci)).Scale(float64(o.Radius * omega))
 	return pos, vel
