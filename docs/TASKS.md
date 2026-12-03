@@ -12,8 +12,8 @@
 
 ### Phase 0 follow-ups
 - [x] Hotkey conflict resolved (Ihsan): camera = arrow keys + middle-drag + wheel only. All letter keys (incl. WASD) are reserved for structure/unit hotkeys.
-- [→ #8] Lighting is baked into vertex colors with a fixed sun → one lit shader shared by planet, units and structures (moved to #8 to avoid a second shader).
-- [→ #8] Metal spots drawn with immediate-mode cylinders → instanced structure path (moved to #8 to avoid a throwaway instancing path).
+- [x] (#8) Lighting is baked into vertex colors with a fixed sun → one lit shader shared by planet, units and structures (moved to #8 to avoid a second shader).
+- [x] (#8) Metal spots drawn with immediate-mode cylinders → instanced structure path (moved to #8 to avoid a throwaway instancing path).
 - [x] Cell lookup shared by Lanes A and C: `internal/geo.Locator` (nearest cell, containing triangle, interpolated height, ray–terrain picking); `planet.Planet.CellAt/HeightAt/WaterAt`; client hover readout.
 
 ## Phase 1 — Parallel (hours 4–20)
@@ -29,10 +29,11 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [ ] #6 Flow economy with efficiency throttling (tests first)
 - [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
-- [ ] #8 Instanced unit rendering by chassis + team color
+- [x] #8 Instanced unit rendering by chassis + team color
+  - [ ] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement).
 - [x] #9 Picking, click/box select, right-click move
   - [ ] Follow-up (#9): right-click on an enemy unit should send `CmdAttack`; for now right-click always moves to the terrain point.
-  - [ ] Follow-up (#9): selection rings and hover still use per-unit immediate-mode lines; fold into instanced drawing with #8 if they show up in profiles.
+  - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
 - [ ] #10 Build menu, placement ghost, factory queue, resource bar
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
