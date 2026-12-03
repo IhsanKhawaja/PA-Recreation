@@ -1,14 +1,14 @@
 # Tasks
 
-## Handoff summary (2026-12-03, after the overnight PM run)
+## Handoff summary (2026-12-03, after the overnight PM run; PR #46 merged by Ihsan)
 - **Where things stand:** Phases 0–3 are done. Phase 2 (combat, game over, AI that fights, playtest pass) and the Phase 3 stretch goals (orbital layer, moon, interplanetary transfer) were built overnight by PM-delegated subagents, each PR reviewed and merged by a reviewer subagent (PRs #30–#55). `go run ./cmd/game` is a full game against the AI on a planet with a moon. Replays and multiplayer are not started; the sim is deterministic across normal, `-race` and amd64 builds (T11/T14), which is the groundwork.
 - **Waiting on Ihsan:**
-  - **PR #46** (shared `internal/placement` package for sim, client and AI) is approved twice and conflict-free, but its `gh pr merge` was refused by the permission system for the reviewer subagent, so nobody merged it. Run `! gh pr merge 46 --merge`, then the done checks (it was re-verified against main at #49; #50–#52 merged since, `git merge-tree` is still clean).
-  - **Stale reviewer worktree:** `.claude/worktrees/agent-a04a1d83dd3333ac7` has staged DEVLOG/TASKS changes from a reviewer's mistaken `git checkout origin/main -- .` (nothing committed or pushed). `git reset --hard` was refused for the subagent and was deliberately not routed through another agent. Remove it with `git worktree remove <path> --force`. The other `.claude/worktrees/agent-*` folders from the night are obsolete too.
+  - **Phase 5 (playtest feedback round 1)** is in progress; see the Phase 5 section. P1 (protocol batch) and every 👁 visual PR wait for your merge.
+  - **Stale reviewer worktree:** `.claude/worktrees/agent-a04a1d83dd3333ac7` has staged DEVLOG/TASKS changes from a reviewer's mistaken `git checkout origin/main -- .` (nothing committed or pushed). `git reset --hard` was refused for the subagent and was deliberately not routed through another agent. Ihsan will clean it up later; remove it with `git worktree remove <path> --force`. The other `.claude/worktrees/agent-*` folders from the night are obsolete too.
   - **Try by hand** (never pressed at a real keyboard overnight): Enter to restart after game over (T5c); select landers → Tab → right-click a moon land spot (T7b); right-click assist/rally/clear-rally (T10/T13).
 - **Decisions for Ihsan** (PM-accepted defaults are already merged; reverse any of them):
   - Start position still decides most AI games even though starts score equally (T5). Accept for v1, or a richer start score / mirrored maps?
-  - Energy never limits anything; energy plants are near-pointless (T5). The orbital launcher (1000 energy) gives energy some use. Keep, or make units hungrier?
+  - ~~Energy never limits anything~~ Decided by Ihsan (2026-12-03): energy powers fabrication, and buildings cost more metal than energy. This is task E1 in Phase 5.
   - Turrets are fragile and can't hit air or orbit (T5/T6). Buff them? Add a ground anti-orbit weapon? When only one side gets satellites it wins 55 of 58 sweep games (T9c). T19 sped up the AI's counter-launcher and spread satellite targets, but the snowball held (65 of 66): the counter starts only after the enemy satellite exists. Fix options are gameplay calls: react to the enemy launcher, or add a ground anti-orbit def.
   - PM-accepted combat defaults (T1/T15): units fire while moving; only attack-move stops to fight; projectiles home and ignore terrain; idle armed non-builders engage enemies within sight (1.3 × range); turrets rank above unarmed units; builders (incl. the commander) don't engage by sight.
   - PM-accepted rules: a commander dying after game over changes nothing (T2); an eliminated player's units and in-flight shots are removed (T2/T15); `CmdQueueUnit` always appends (T10); a lander converts into a bot fabricator rather than carrying a unit (T7b); once started, a builder keeps building from up to its own radius beyond reach (T17). Structures are solid for land/naval unit centers from placement on, but a unit may overlap one by up to its own radius, squeezes past softly when pinned against the coast, and gives up an order after 10 s pressed with no progress (T18; stricter settings wedged units in the AI's narrow base gaps: 82 of 200 games stuck with a fully hard footprint).
@@ -173,6 +173,57 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up (T7b): no way to transfer back from the moon (a lander becomes a fabricator; it could build a launcher on the moon, which works, but nothing tests it).
   - [ ] Follow-up (T7b): the flight is a straight chase with orbit-sphere sliding: no acceleration, no interception, and the arrival snaps the last <7.5 units. In-transit units have no destination in the snapshot, so the client can't draw their path.
   - [x] Follow-up (T7b): in-transit units can't be selected by clicking (no focus body); they stay selected if they were. Done in T13: clickable and hoverable through their wire marker from any focus.
+
+## Phase 5 — Playtest feedback, round 1 (from `docs/FEEDBACK.md`)
+Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptance criteria. Use the ID in branch names and PR titles. One item per PR.
+**Review rules (from FEEDBACK.md):**
+- 🔒 the protocol batch (P1) and 👁 visual items are **left for Ihsan to merge**. All of the protocol changes behind the 🔒 items (V2, V3, G5, G7, G8, G9) land in P1, so their later logic PRs change no protocol. Those follow the normal flow unless they're also 👁. The reviewer subagent reviews them and comments, but doesn't merge.
+- Everything else follows the usual reviewer-merges flow.
+- Visual PRs attach before and after `-screenshot` images.
+
+**Energy direction (Ihsan, 2026-12-03, resolves the T5 "energy never limits anything" decision):**
+- Metal is the physical material units and buildings are made of. Energy powers fabrication, turning metal into finished units.
+- Most energy should be spent during unit fabrication, and by buildings that are powering an active task (a factory producing, the orbital launcher building).
+- Constructing buildings should cost more metal than energy.
+
+- [ ] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
+  - unit order queues and build queues in `Snapshot` (V2/V3);
+  - a `Follow{TargetID}` command (G5/G6);
+  - a `DeleteStructures{IDs}` command (G9);
+  - a per-team filtered `Snapshot` with a ghost list, and a vision radius in defs (G7/G8).
+  - Logic that isn't built yet is stubbed. Blocks V2, V3, G5, G6, G7, G8 and G9.
+- [ ] **E1 — energy economy rework** (sim/defs costs and econ, AI tuning, sweep). Implements the energy direction above.
+- **Client: readability**
+  - [ ] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3.
+  - [ ] **V2** — order lines and markers for selected units 👁 🔒 (needs P1).
+  - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
+  - [ ] **V4** — build beam from builder to target, dimmer at low efficiency 👁.
+- **Client: UI**
+  - [ ] **U3** — net rate on the resource bar, with the breakdown on hover.
+  - [ ] **G1** — box select picks units or structures, not both (units win ties).
+  - [ ] **G2** — double-click selects all similar units on screen.
+  - [ ] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed.
+  - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
+  - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
+- **Client: art**
+  - [ ] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4.
+  - [ ] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks.
+- **Sim: orders and movement**
+  - [ ] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing.
+  - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
+  - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
+  - [ ] **G6** — builders following a builder assist its construction (needs G5).
+- **Sim: visibility**
+  - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
+  - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
+  - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+
+**PM order:**
+1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
+2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
+3. **Wave C:** G3, U4, V4, U1.
+4. **Once P1 is merged:** V2, G5 → G6, G7 → G8, G9, V3.
+5. **Last:** V6.
 
 ## Phase 4 — Wrap (hours 34–36)
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
