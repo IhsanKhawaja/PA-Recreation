@@ -205,7 +205,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (U3): the tooltip is right-aligned under the bar to stay clear of the top-left debug text, which `app.go` draws after the HUD. On windows narrower than ~1000 px they can still overlap; drawing tooltips last would fix it.
   - [x] **G1** — box select picks units or structures, not both (units win ties). `preferUnitsOrStructures` in `client/selection.go`; shift+drag filters only the new box, then merges, so a deliberate mixed selection is still possible.
     - [ ] Follow-up (G1): unfinished structures (blueprints) count as structures. If box-selecting a base with many blueprints feels wrong, exclude them from the count.
-  - [ ] **G2** — double-click selects all similar units on screen.
+  - [x] **G2** — double-click selects all similar units on screen. `clickTracker` + `sameTypeOnScreen` / `doubleClickSelect` in `client/selection.go`; interval 0.3 s, 6 px tolerance; shift+double-click adds.
+    - [ ] Follow-up (G2): make `doubleClickInterval` a user setting once a settings menu exists.
+    - [ ] Follow-up (G2): unfinished structures of the same def are selected too; exclude blueprints if that feels wrong in play.
   - [ ] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed.
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
   - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
