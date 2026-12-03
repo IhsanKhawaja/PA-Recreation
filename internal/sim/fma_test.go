@@ -13,8 +13,10 @@ import (
 	"testing"
 )
 
-// fmaDirs are the packages whose float math decides sim state.
-var fmaDirs = []string{".", "mathx", "nav", "planet", "econ", "defs", "../geo"}
+// fmaDirs are the packages whose float math decides sim state, plus the AI,
+// whose float math decides the commands fed into it (lockstep and replays with
+// AI players need the same rounding, T14).
+var fmaDirs = []string{".", "mathx", "nav", "planet", "econ", "defs", "../geo", "../placement", "../ai"}
 
 // nonPortableMath are math functions whose results differ across architectures
 // (arm64 fuses their internals into FMA, amd64 has assembly for some). The sim
@@ -26,18 +28,6 @@ var nonPortableMath = map[string]string{
 	"Exp": "", "Exp2": "", "Expm1": "", "Log": "", "Log2": "", "Log10": "", "Log1p": "",
 	"Pow": "", "Hypot": "math.Sqrt of explicitly rounded squares", "Cbrt": "",
 	"Sinh": "", "Cosh": "", "Tanh": "", "Asinh": "", "Acosh": "", "Atanh": "",
-}
-
-// fmaCommandDirs are packages outside the sim whose float math decides the
-// commands fed into it (the AI), so lockstep and replays with them need the
-// same rounding (T14). Kept apart from fmaDirs only to stay off that line.
-var fmaCommandDirs = []string{"../ai"}
-
-// fmaPending exempts whole functions ("file.go:func") that another open PR is
-// rewriting, so this check doesn't have to edit them and cause a conflict.
-// Remove an entry once that PR lands; an entry matching nothing is harmless.
-var fmaPending = map[string]string{
-	"ai.go:canPlace": "PR #46 replaces its body with placement.Check (rounded there)",
 }
 
 // TestNoFusableFloatMath guards determinism across builds and architectures.
@@ -57,7 +47,7 @@ func TestNoFusableFloatMath(t *testing.T) {
 		t.Skip("type-checks the sim's source")
 	}
 	var problems []string
-	for _, dir := range append(fmaDirs[:len(fmaDirs):len(fmaDirs)], fmaCommandDirs...) {
+	for _, dir := range fmaDirs {
 		problems = append(problems, fusableInDir(t, dir)...)
 	}
 	if len(problems) > 0 {
@@ -165,12 +155,6 @@ func fusableInDir(t *testing.T, dir string) []string {
 			if n == nil {
 				stack = stack[:len(stack)-1]
 				return true
-			}
-			if fd, ok := n.(*ast.FuncDecl); ok {
-				key := filepath.Base(fset.Position(f.Pos()).Filename) + ":" + fd.Name.Name
-				if _, pending := fmaPending[key]; pending {
-					return false // no push: Inspect sends no nil for a pruned node
-				}
 			}
 			stack = append(stack, n)
 			switch n := n.(type) {

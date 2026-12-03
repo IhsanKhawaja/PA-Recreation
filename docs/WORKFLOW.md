@@ -159,7 +159,8 @@ and the session log is `Chats/2026-12-02-lane-b-economy-construction-ai.md`.
   package. Ihsan chose "Lane C fills it in a small follow-up PR" for #10.
 - **Mirror rules against the real code:** a client-side copy of sim rules (placement) should be checked
   against the sim once it lands. A throwaway test that imports both, deleted afterwards because the client
-  must not import the sim, found two differences.
+  must not import the sim, found two differences. Better still, move the rules into a package both
+  import (T12 did this for placement: `internal/placement`).
 - **Parallel docs PRs collide:** two lanes ticking the same TASKS line conflict even when they agree.
   Close the redundant PR rather than merging an empty diff (#25 closed in favor of #26).
 - **`Closes #N` only when fully done**, otherwise `Part of #N`, and tick TASKS in the PR that finishes it.
@@ -182,6 +183,12 @@ and the session log is `Chats/2026-12-02-lane-b-economy-construction-ai.md`.
   own a bookkeeping pass, or expect to close the duplicate.
 - **Tests that pass on the first run:** add an assertion proving the test can fail (e.g. the order was
   accepted, the scenario produced units) before trusting it. #7 caught two such tests this way.
-- **Placement rules are mirrored in three places:** `sim/build.go` (authoritative), `client/hud.go`
-  (ghost feedback) and `ai/ai.go` (site choice). Change all three together; `TestPlacementMirrorsSim`
-  guards the AI copy.
+- **Placement rules live in one place:** `internal/placement` (T12). The sim (`build.go`
+  `placement()`), the client ghost (`hud.go` `placeEnv.place`) and the AI (`canPlace`) all call
+  `placement.Check`; change the rules there. Client-only UX (snapping to a metal spot or onto an
+  unfinished structure) stays in the client. `TestSimPlacementIsSharedCheck` pins the sim to Check fed
+  only snapshot data. The package is in `fmaDirs`, so its float products must be rounded too.
+- **Moving float code can change results:** before #45, moving `pos.Norm()` from `sim/build.go` into
+  another package changed the last bit of some build sites (Go fused `Dot` into FMAs differently in the
+  new function) and 4 of 40 sweep games. With #45's rounding rule that no longer happens, but a refactor
+  that claims "no behavior change" should still prove it with the simbench states and a sweep diff.

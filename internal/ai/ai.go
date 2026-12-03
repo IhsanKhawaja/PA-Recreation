@@ -50,6 +50,7 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/placement"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -72,9 +73,9 @@ const (
 	maxFactories = 6
 	minFactories = 2 // built unconditionally; more only while metal piles up
 
-	// assistDist mirrors the sim's: an order this close to an unfinished
-	// structure of the same def and owner joins it rather than overlapping.
-	assistDist = 1.0
+	// assistDist is the shared placement rule's: an order this close to an
+	// unfinished structure of the same def and owner joins it rather than overlapping.
+	assistDist = placement.AssistDist
 
 	// Army.
 	commanderLeash = 250.0   // once a fabricator is out, the commander builds only within this walk of the base
@@ -771,43 +772,33 @@ func (p *Player) reservedNear(def protocol.DefID, dir mathx.Vec3, gap float64) b
 	return false
 }
 
-// canPlace mirrors sim.World.CanPlace using only the snapshot and terrain:
-// the right surface (naval layer on water), extractors on a metal spot
-// (snapped to its center), and no overlap with any structure except an
-// unfinished one of the same def and owner at the same spot. It returns the
-// snapped direction. TestPlacementMirrorsSim keeps the two in agreement.
+// canPlace checks a site with the shared placement rules (internal/placement,
+// the same call the sim makes) against the AI's view of the structures on its
+// body. It returns the snapped direction (an extractor is centered on its spot).
 func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool) {
 	d := defs.Get(def)
-	if d == nil || d.Kind != protocol.DefStructure {
+	if d == nil {
 		return dir, false
 	}
-	dir = dir.Norm()
-	if dir == (mathx.Vec3{}) {
-		return dir, false
-	}
-	cell := p.loc.Nearest(dir)
-	if d.NeedsMetalSpot {
-		if _, found := slices.BinarySearch(p.td.MetalSpots, cell); !found {
-			return dir, false
-		}
-		dir = p.td.Cells[cell]
-	}
-	if p.td.Water[cell] != (d.Layer == protocol.LayerNaval) {
-		return dir, false
-	}
-	assisted := false
+	pd := placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot}
+	r := placement.Check(p.placeTerrain(), pd, p.id, dir.Norm(), p.placeStructs)
+	return r.Dir, r.OK
+}
+
+// placeTerrain is the AI's body as placement sees it.
+func (p *Player) placeTerrain() placement.Terrain {
+	return placement.Terrain{Radius: p.td.Radius, Cells: p.td.Cells, Water: p.td.Water,
+		MetalSpots: p.td.MetalSpots, Loc: p.loc}
+}
+
+// placeStructs yields p.structs (by ID) as placement structures.
+func (p *Player) placeStructs(yield func(placement.Structure) bool) {
 	for _, s := range p.structs {
-		dist := s.dir.AngleTo(dir) * p.td.Radius
-		if dist >= s.radius+d.Radius {
-			continue
+		if !yield(placement.Structure{ID: s.id, Owner: s.owner, Def: s.def, Dir: s.dir, Radius: s.radius, Built: s.built}) {
+			return
 		}
-		if !assisted && s.owner == p.id && s.def == def && s.built < 1 && dist <= assistDist {
-			assisted = true
-			continue
-		}
-		return dir, false
 	}
-	return dir, true
 }
 
 // orbitReady reports whether the economy is established enough for orbit:
