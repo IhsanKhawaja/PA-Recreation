@@ -1,0 +1,242 @@
+package ai
+
+import (
+	"math"
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Moon expansion (T16). The AI plays its home body as before; every other
+// body it knows (AddTerrain; Driver passes them all) is an outpost with its
+// own terrain, structures and reservations, so decisions stay per body.
+// Once the AI has a launcher and an established economy (orbitReady), the
+// launcher builds an orbital lander (the CanTransfer unit); the AI sends it
+// with CmdTransfer to a land cell next to the best metal spot on the first
+// other body that has land metal spots. It lands as a fabricator, which
+// builds extractors on that body's metal spots and one turret. One lander at
+// a time, only while the outpost has no builder, at most maxLanders in all.
+
+// outpost is the AI's view of another body.
+type outpost struct {
+	td       protocol.TerrainData
+	loc      *geo.Locator
+	reserved []reservation // the outpost's build sites ordered lately
+	walkFrom int32         // cell walk was computed from (-1: none yet)
+	walk     []float64     // land walk from walkFrom (see landDistances)
+
+	// Rebuilt by observe on every Think.
+	structs    []structure          // all structures on the body, any owner, by ID
+	builders   []protocol.UnitState // the AI's idle finished builders here
+	fabs       int                  // the AI's builders here (any state)
+	extractors int                  // the AI's extractors here (finished or not)
+	turrets    int                  // the AI's armed structures here
+	anchor     mathx.Vec3           // sum of the AI's extractor directions here
+}
+
+// AddTerrain tells the AI about another body (its own body and duplicates
+// are ignored). Driver calls it for every body the sim has.
+func (p *Player) AddTerrain(td protocol.TerrainData) {
+	if td.Body == 0 || td.Body == p.td.Body || len(td.Cells) == 0 {
+		return
+	}
+	i, found := slices.BinarySearchFunc(p.others, td.Body, func(o outpost, b protocol.BodyID) int { return int(o.td.Body) - int(b) })
+	if found {
+		return
+	}
+	p.others = slices.Insert(p.others, i, outpost{td: td, loc: geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), walkFrom: -1})
+}
+
+// reset clears what observe rebuilds and drops expired reservations.
+func (o *outpost) reset(tick uint64) {
+	o.structs, o.builders = o.structs[:0], o.builders[:0]
+	o.fabs, o.extractors, o.turrets, o.anchor = 0, 0, 0, mathx.Vec3{}
+	o.reserved = slices.DeleteFunc(o.reserved, func(r reservation) bool { return r.until <= tick })
+}
+
+// outpost returns the AI's view of body b, or nil.
+func (p *Player) outpost(b protocol.BodyID) *outpost {
+	for i := range p.others {
+		if p.others[i].td.Body == b {
+			return &p.others[i]
+		}
+	}
+	return nil
+}
+
+// observeOther records unit u, which is not on the AI's body: the AI's
+// landers in transit (Body 0), and structures and the AI's builders on the
+// bodies it knows. Nothing here is a contact, soldier or home structure.
+func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
+	if u.Body == 0 {
+		if u.Owner == p.id && d.CanTransfer {
+			p.landers++
+		}
+		return
+	}
+	o := p.outpost(u.Body)
+	if o == nil {
+		return
+	}
+	if d.Kind == protocol.DefStructure {
+		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
+	}
+	if u.Owner != p.id {
+		return
+	}
+	switch {
+	case d.Kind == protocol.DefStructure:
+		if d.NeedsMetalSpot {
+			o.extractors++
+			o.anchor = o.anchor.Add(u.Pos.Norm())
+		}
+		if d.Weapon.Range > 0 {
+			o.turrets++
+		}
+	case len(d.Builds) > 0:
+		o.fabs++
+		if u.Built >= 1 && u.Orders == 0 {
+			o.builders = append(o.builders, *u)
+		}
+	case d.CanTransfer:
+		p.landers++ // a lander waiting in another body's orbit
+	}
+}
+
+// target returns the body to expand to: the first other body with a land
+// metal spot, or nil.
+func (p *Player) target() *outpost {
+	for i := range p.others {
+		o := &p.others[i]
+		for _, s := range o.td.MetalSpots {
+			if !o.td.Water[s] {
+				return o
+			}
+		}
+	}
+	return nil
+}
+
+// wantLander reports whether the launcher should build a lander: there is a
+// body to expand to, the economy is established, and no lander is queued or
+// out, the outpost has no builder, and fewer than maxLanders were sent.
+func (p *Player) wantLander() bool {
+	o := p.target()
+	return o != nil && p.orbitReady() && p.landers == 0 && o.fabs == 0 && len(p.sent) < maxLanders
+}
+
+// expand sends idle landers to the expansion body and gives the AI's idle
+// builders on other bodies something to build there.
+func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
+	if o := p.target(); o != nil && len(p.idleLanders) > 0 {
+		if site, ok := p.landingSite(o); ok {
+			for _, id := range p.idleLanders {
+				if i, found := slices.BinarySearch(p.sent, id); !found {
+					p.sent = slices.Insert(p.sent, i, id)
+				}
+			}
+			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdTransfer,
+				Units: slices.Clone(p.idleLanders), Body: o.td.Body, Pos: site.Scale(o.td.Radius)})
+		}
+	}
+	for i := range p.others {
+		o := &p.others[i]
+		for _, b := range o.builders {
+			def, dir, ok := p.outpostBuild(o, b.Pos.Norm())
+			if !ok {
+				continue
+			}
+			o.reserved = append(o.reserved, reservation{def, dir, p.tick + reserveTicks})
+			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdBuild,
+				Units: []protocol.EntityID{b.ID}, Body: o.td.Body, Pos: dir, Def: def})
+		}
+	}
+	return cmds
+}
+
+// landingSite picks where a lander lands on o: the land metal spot with the
+// most other land metal spots within outpostCluster (ties go to the lower
+// cell index), skipping spots with an enemy structure within outpostGuard;
+// then the lowest-index land neighbor of that spot that isn't a metal spot
+// (so the fabricator doesn't stand on its first build site), or the spot.
+func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
+	best, bestN := int32(-1), -1
+	for _, s := range o.td.MetalSpots { // ascending cell index
+		dir := o.td.Cells[s]
+		if o.td.Water[s] {
+			continue
+		}
+		guarded := false
+		for _, st := range o.structs {
+			if st.owner != p.id && float64(st.dir.AngleTo(dir)*o.td.Radius) <= outpostGuard {
+				guarded = true
+				break
+			}
+		}
+		if guarded {
+			continue
+		}
+		n := 0
+		for _, t := range o.td.MetalSpots {
+			if t != s && !o.td.Water[t] && float64(o.td.Cells[t].AngleTo(dir)*o.td.Radius) <= outpostCluster {
+				n++
+			}
+		}
+		if n > bestN {
+			best, bestN = s, n
+		}
+	}
+	if best < 0 {
+		return mathx.Vec3{}, false
+	}
+	land := best
+	nbs := slices.Clone(o.td.Neighbors[best])
+	slices.Sort(nbs)
+	for _, nb := range nbs {
+		if _, spot := slices.BinarySearch(o.td.MetalSpots, nb); !o.td.Water[nb] && !spot {
+			land = nb
+			break
+		}
+	}
+	return o.td.Cells[land], true
+}
+
+// outpostBuild picks what an idle builder at from builds on o: extractors
+// on free metal spots within outpostWalk (nearest first), with one turret
+// near the outpost's extractors once it has outpostTurretAt of them.
+func (p *Player) outpostBuild(o *outpost, from mathx.Vec3) (protocol.DefID, mathx.Vec3, bool) {
+	v := p.view(o, from)
+	if o.extractors < outpostTurretAt || o.turrets >= outpostTurrets {
+		if dir, ok := v.spotSite(from, math.Inf(1), outpostWalk); ok {
+			return defs.MetalExtractor, dir, true
+		}
+	}
+	turretOrdered := slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.DefenseTurret })
+	if o.turrets < outpostTurrets && o.extractors > 0 && !turretOrdered {
+		v.near = v.cellsNear(o.anchor.Norm(), outpostTurretNear)
+		if dir, ok := v.baseSite(defs.DefenseTurret); ok {
+			return defs.DefenseTurret, dir, true
+		}
+	}
+	if dir, ok := v.spotSite(from, math.Inf(1), outpostWalk); ok {
+		return defs.MetalExtractor, dir, true
+	}
+	return "", mathx.Vec3{}, false
+}
+
+// view returns a Player that sees body o as its own, for reusing the home
+// body's site choice (spotSite, baseSite, canPlace) on an outpost: o's
+// terrain, structures and reservations, with walking distances from the
+// cell at from. It shares o's slices; only read from it.
+func (p *Player) view(o *outpost, from mathx.Vec3) *Player {
+	v := &Player{id: p.id, td: o.td, loc: o.loc, tick: p.tick, structs: o.structs, reserved: o.reserved}
+	if start := o.loc.Nearest(from); start != o.walkFrom {
+		o.walkFrom = start
+		o.walk = v.landDistances(start)
+	}
+	v.walk = o.walk
+	return v
+}
