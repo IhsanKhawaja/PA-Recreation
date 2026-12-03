@@ -110,6 +110,12 @@ const (
 	holdLow  = 0.1 // an urgent build holds other factory production once metal storage falls below this fraction
 	holdHigh = 0.5 // ... until storage is back above this fraction (or the build is done)
 
+	// Energy (E1): plants are built to keep energy income at energyRatio x
+	// metal income, or when storage falls below energyLow with demand above
+	// income.
+	energyRatio = 1.4
+	energyLow   = 0.05
+
 	// Satellite escorts (T19): orbital fighters built with the first
 	// satellites (one after each, finished + queued), whatever the enemy has.
 	maxEscorts = 2
@@ -285,6 +291,7 @@ type Player struct {
 	landers     int // the AI's landers: queued, on its body, or in transit
 	idleLanders []protocol.EntityID
 	metal, enrg protocol.Resource
+	enrgSoon    float64 // energy income of the AI's unfinished structures (E1)
 }
 
 type reservation struct {
@@ -342,6 +349,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.fabs = 0
 	p.fabsReady = 0
 	clear(p.mine)
+	p.enrgSoon = 0
 	p.haveEnemy = false
 	p.enemyAir, p.myAA = 0, 0
 	p.enemyOrbit, p.enemyStrike, p.myOrbital, p.myAO, p.myStrike = 0, 0, 0, 0, 0
@@ -398,6 +406,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			continue
 		}
 		p.mine[u.Def]++
+		if u.Built < 1 {
+			p.enrgSoon += d.Production.Energy
+		}
 		switch {
 		case u.Def == defs.Commander:
 			commander = u
@@ -649,7 +660,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 	wantAir := p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter || p.enemyAir > 0)
 	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter
 	floating := p.floating()
-	energyTight := p.enrg.Demand > 0.9*p.enrg.Income && p.enrg.Stored < 0.3*p.enrg.Capacity
+	energyTight := p.wantEnergy()
 	noLauncher := launcher != "" && p.count(launcher) < 1
 	plan := []struct {
 		def   protocol.DefID
@@ -802,6 +813,25 @@ func (p *Player) placeStructs(yield func(placement.Structure) bool) {
 }
 
 // orbitReady reports whether the economy is established enough for orbit:
+// wantEnergy reports whether the AI should build another energy plant (E1).
+// Units cost about 3x more energy than metal, so energy income has to keep
+// up with metal income: the target is energyRatio energy per metal, counting
+// plants already under construction or ordered. A stall (storage dry and
+// demand above income) also asks for one, unless one is already coming.
+func (p *Player) wantEnergy() bool {
+	soon := p.enrgSoon
+	for _, r := range p.reserved {
+		if d := defs.Get(r.def); d != nil {
+			soon += d.Production.Energy
+		}
+	}
+	if p.enrg.Income+soon < float64(energyRatio*p.metal.Income) {
+		return true
+	}
+	stalled := p.enrg.Stored < float64(energyLow*p.enrg.Capacity) && p.enrg.Demand > p.enrg.Income
+	return stalled && soon == 0
+}
+
 // orbitAfter extractors, minFactories land factories and orbitIncome metal
 // income. It gates starting each strike unit, and (with metal floating, so
 // orbit starts on what the land factories leave over) the launcher.
