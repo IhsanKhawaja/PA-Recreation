@@ -18,7 +18,7 @@ import (
 // Now every start is scored the same way, and for two players the pair is
 // chosen as a whole: among spawnSamples random inland candidates, the pair at
 // least spawnMinAngle apart whose scores are closest, then the richest such
-// pair, then the farthest apart. Which player gets which start of the pair is
+// pair, then the farthest apart; pairs on the same landmass first. Which player gets which start of the pair is
 // a coin flip from the world RNG.
 const (
 	spawnSamples  = 64
@@ -76,8 +76,8 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 }
 
 // fairPair samples spawnSamples distinct candidates and returns the fairest
-// pair at least spawnMinAngle apart, in random order. ok is false if no
-// sampled pair is far enough apart.
+// pair at least spawnMinAngle apart, preferring pairs on the same landmass,
+// in random order. ok is false if no sampled pair is far enough apart.
 func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32) ([]int32, bool) {
 	n := min(spawnSamples, len(cand))
 	pool := slices.Clone(cand)
@@ -93,9 +93,33 @@ func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32) ([]int32, bool) {
 		score[i] = startScore(pl, comp, c)
 	}
 	bi, bj := -1, -1
+	for pass := 0; pass < 2 && bi < 0; pass++ {
+		bi, bj = pairSearch(pl, comp, sample, score, pass == 0)
+	}
+	if bi < 0 {
+		return nil, false
+	}
+	a, b := sample[bi], sample[bj]
+	if rng.IntN(2) == 1 {
+		a, b = b, a
+	}
+	return []int32{a, b}, true
+}
+
+// pairSearch returns the indexes in sample of the fairest pair at least
+// spawnMinAngle apart (closest scores, then richest, then farthest apart),
+// or -1, -1. With sameLand, both starts must be on the same landmass, so land
+// armies can reach each other (the AI only builds land units; on seed 191,
+// without this check, the commanders landed on different continents and no
+// shot was ever fired).
+func pairSearch(pl *planet.Planet, comp, sample []int32, score []float64, sameLand bool) (int, int) {
+	bi, bj := -1, -1
 	var bDiff, bMin, bAng float64
-	for i := 0; i < n; i++ {
-		for j := i + 1; j < n; j++ {
+	for i := range sample {
+		for j := i + 1; j < len(sample); j++ {
+			if sameLand && comp[sample[i]] != comp[sample[j]] {
+				continue
+			}
 			ang := pl.Cells[sample[i]].AngleTo(pl.Cells[sample[j]])
 			if ang < spawnMinAngle {
 				continue
@@ -109,14 +133,7 @@ func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32) ([]int32, bool) {
 			}
 		}
 	}
-	if bi < 0 {
-		return nil, false
-	}
-	a, b := sample[bi], sample[bj]
-	if rng.IntN(2) == 1 {
-		a, b = b, a
-	}
-	return []int32{a, b}, true
+	return bi, bj
 }
 
 // startScore rates a start cell: metal spots on the same landmass (double

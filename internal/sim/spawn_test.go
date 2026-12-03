@@ -6,8 +6,9 @@ import (
 )
 
 // Both starts score about the same (metal nearby on the same landmass, land
-// around), they stay far apart, and the old rule's bias is gone: the first
-// player isn't systematically the one with the better start.
+// around), they share a landmass, they stay far apart, and the old rule's
+// bias is gone: the first player isn't systematically the one with the
+// better start.
 func TestStartsAreFair(t *testing.T) {
 	firstBetter, secondBetter := 0, 0
 	worst := 0.0
@@ -20,6 +21,9 @@ func TestStartsAreFair(t *testing.T) {
 		a, b := w.Unit(w.Players[0].Commander), w.Unit(w.Players[1].Commander)
 		sa, sb := startScore(pl, comp, a.Cell), startScore(pl, comp, b.Cell)
 		worst = math.Max(worst, math.Abs(sa-sb))
+		if comp[a.Cell] != comp[b.Cell] {
+			t.Errorf("seed %d: starts on different landmasses", seed)
+		}
 		if ang := a.Pos.Norm().AngleTo(b.Pos.Norm()); ang < spawnMinAngle-1e-9 {
 			t.Errorf("seed %d: starts %.2f rad apart, want >= %.2f", seed, ang, spawnMinAngle)
 		}

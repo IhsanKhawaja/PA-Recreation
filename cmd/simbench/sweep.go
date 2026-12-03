@@ -148,6 +148,20 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		mean, sd := meanSD(lengths)
 		fmt.Fprintf(out, "length (min): mean %.1f, sd %.1f, min %.1f, median %.1f, max %.1f\n",
 			mean, sd, lengths[0], lengths[len(lengths)/2], lengths[len(lengths)-1])
+		var under8, to15, to20, over20 int
+		for _, m := range lengths {
+			switch {
+			case m < 8:
+				under8++
+			case m < 15:
+				to15++
+			case m < 20:
+				to20++
+			default:
+				over20++
+			}
+		}
+		fmt.Fprintf(out, "length buckets: <8 min %d, 8-15 %d, 15-20 %d, 20+ %d, unfinished %d\n", under8, to15, to20, over20, unfinished)
 	}
 	for pi := 0; pi < 2; pi++ {
 		var spots, water, inc float64
