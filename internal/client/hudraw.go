@@ -175,7 +175,8 @@ func drawResource(x, y, w, h float64, name string, r protocol.Resource, col rl.C
 
 // demoSetup, in screenshot mode only, preselects the local player's real
 // units, and with Config.DemoPlace opens the build menu and starts placing.
-// With Config.DemoFactory it selects only finished local factories instead.
+// With Config.DemoFactory it selects only finished local factories instead,
+// and with Config.DemoOrbital only orbital units.
 func (a *App) demoSetup() {
 	if a.cfg.ScreenshotPath == "" {
 		return
@@ -184,6 +185,9 @@ func (a *App) demoSetup() {
 	if len(in.sel) == 0 {
 		for _, u := range a.curr.Units {
 			if a.cfg.DemoFactory && !isFactory(u, a.catalog) {
+				continue
+			}
+			if a.cfg.DemoOrbital && u.Layer != protocol.LayerOrbital {
 				continue
 			}
 			if u.Owner == localPlayer && u.ID < fakeIDBase {

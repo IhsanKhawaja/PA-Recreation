@@ -28,6 +28,7 @@ func main() {
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
+	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
@@ -54,6 +55,17 @@ func main() {
 		}
 	}
 
+	// -demo-orbital runs the game forward (commands only) until player 1 has
+	// orbital units, then aims the camera past them so their altitude shows.
+	if *demoOrb && *shot != "" {
+		if dir, ok := demoOrbital(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+			if *dist == 0 {
+				*dist = 2.2
+			}
+		}
+	}
+
 	// -demo-gameover kills commanders directly (screenshot only) so the
 	// overlay can be captured, and aims the camera at player 1's start.
 	if *demoOver != "" && *shot != "" {
@@ -65,7 +77,7 @@ func main() {
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
-		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac,
+		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
 			_, g, _ := newGame(*seed, *useAI)

@@ -18,6 +18,10 @@ const fakeIDBase protocol.EntityID = 1 << 30
 // fakeAirAltitude is how high fake air units fly above the surface.
 const fakeAirAltitude = 30.0
 
+// fakeOrbitAltitude is how high fake orbital units fly above the surface
+// (roughly the sim's orbit, 1.3 × a 500-radius planet).
+const fakeOrbitAltitude = 150.0
+
 // Fake unit drift: air units circle the body's Y axis; land and naval units
 // sway back and forth in longitude by up to fakeSway radians, and hold their
 // home spot on ticks where the sway would put them on the wrong terrain.
@@ -39,7 +43,7 @@ func fakeDefs() []protocol.DefInfo {
 	out := make([]protocol.DefInfo, numChassis)
 	for c := range out {
 		kind := protocol.DefUnit
-		if protocol.Chassis(c) >= protocol.ChassisCylinder {
+		if fakeStructure(protocol.Chassis(c)) {
 			kind = protocol.DefStructure
 		}
 		out[c] = protocol.DefInfo{
@@ -57,9 +61,19 @@ func fakeLayer(c protocol.Chassis) protocol.Layer {
 		return protocol.LayerAir
 	case protocol.ChassisFlatBox:
 		return protocol.LayerNaval
+	case protocol.ChassisOrbital:
+		return protocol.LayerOrbital
 	}
 	return protocol.LayerLand
 }
+
+// fakeStructure reports whether fakes of chassis c are structures.
+func fakeStructure(c protocol.Chassis) bool {
+	return c == protocol.ChassisCylinder || c == protocol.ChassisBlock
+}
+
+// flies reports whether layer l ignores terrain (air and orbital).
+func flies(l protocol.Layer) bool { return l == protocol.LayerAir || l == protocol.LayerOrbital }
 
 func fakeDefID(c protocol.Chassis) protocol.DefID {
 	return protocol.DefID("fake_" + string(rune('0'+c)))
@@ -78,10 +92,10 @@ func fibonacci(i, m int) mathx.Vec3 {
 }
 
 // layerFits reports whether a unit on layer l may stand on that terrain:
-// naval on water, land (units and structures) on land, air anywhere.
+// naval on water, land (units and structures) on land, air and orbital anywhere.
 func layerFits(l protocol.Layer, water bool) bool {
 	switch l {
-	case protocol.LayerAir:
+	case protocol.LayerAir, protocol.LayerOrbital:
 		return true
 	case protocol.LayerNaval:
 		return water
@@ -117,7 +131,7 @@ func fakeSlots(n int, terrain fakeTerrain) []mathx.Vec3 {
 		home := 2 * i
 		for k := range fakeSlotTries {
 			j := (2*i + k*stride) % m
-			if !used[j] && (layer == protocol.LayerAir || layerFits(layer, isWater(j))) {
+			if !used[j] && (flies(layer) || layerFits(layer, isWater(j))) {
 				home = j
 				break
 			}
@@ -145,12 +159,12 @@ func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fa
 	for i, home := range slots {
 		c := fakeChassis(i)
 		layer := defs[c].Layer
-		mobile := c < protocol.ChassisCylinder
+		mobile := !fakeStructure(c)
 		dir := home
 		var ground float64
 		var fwd mathx.Vec3 // structures have no heading
 		switch {
-		case layer == protocol.LayerAir:
+		case flies(layer):
 			dir = rotateY(home, float64(tick)*fakeAirDrift*float64(1+i%3))
 			ground, _ = terrain(dir)
 		case mobile:
@@ -165,8 +179,11 @@ func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fa
 		default:
 			ground, _ = terrain(home)
 		}
-		if layer == protocol.LayerAir {
+		switch layer {
+		case protocol.LayerAir:
 			ground += fakeAirAltitude
+		case protocol.LayerOrbital:
+			ground += fakeOrbitAltitude
 		}
 		if mobile {
 			fwd = mathx.V3(-dir.Z, 0, dir.X) // d(dir)/d(lon): along the drift
