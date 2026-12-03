@@ -1,9 +1,30 @@
 // Package defs is the data-driven unit and structure table. Adding a unit
 // should mean adding an entry to All, not writing new logic.
 //
-// Phase 1 kickoff (#1) defines the Def type and the commander; Lane B (#5)
-// fills in the rest. Lanes may ADD fields (call it out in the PR), never
-// rename or remove them.
+// # Balance intent
+//
+// Numbers are first-pass and meant to be tuned, but the ratios are deliberate:
+//
+//   - Build time = (Metal + Energy) / BuildRate seconds (see econ.RequestFor).
+//     The commander (rate 20) builds an extractor in 8 s, an energy plant in
+//     10 s and a factory in 30–35 s. Factories (rate 15) produce a light
+//     unit in 8–30 s and a heavy unit in 20–60 s (naval is the slowest).
+//   - Income: the commander alone gives 2 metal/s and 50 energy/s. Each
+//     extractor adds 2 metal/s and each plant adds 30 energy/s. Metal is the
+//     scarce resource, so units cost about 2x more energy than metal, and
+//     expanding onto metal spots is what grows an army.
+//   - Classes: bots are cheap, slow-ish and short-ranged. Vehicles are tougher
+//     and faster for the same metal. Air is fast and pays extra energy. Naval
+//     is the most expensive and the toughest per unit.
+//   - Each factory builds 1 fabricator, a light combat unit and a heavy one.
+//     Fabricators build at half the commander's rate.
+//   - Hotkeys: the commander/fabricator menu avoids A, B and S because they are
+//     global hotkeys (attack-move, build menu, stop). Factory menus reuse the
+//     same letters (f = fabricator, r = light, h = heavy).
+//   - Weapons are Phase 2 placeholders. Today only Range > 0 ("is armed") is
+//     used.
+//
+// Lanes may ADD fields (call it out in the PR), never rename or remove them.
 package defs
 
 import (
@@ -28,30 +49,210 @@ type Def struct {
 	Speed     float64 // max movement speed; 0 for structures
 
 	Cost       protocol.Cost    // total resources to build (spent continuously while building)
-	BuildRate  float64          // builders/factories: metal-equivalent per second they can apply
+	BuildRate  float64          // builders/factories: cost (metal + energy) applied per second
 	BuildRange float64          // builders: max distance from a structure they are building
 	Builds     []protocol.DefID // what this can build, in menu order
 
 	Production protocol.Cost // resources produced per second once finished
 	Storage    protocol.Cost // storage capacity added once finished
+
+	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
+	Weapon         Weapon // zero value = unarmed
 }
 
-// IDs used by sim code. Lane B adds more as the table grows.
+// Weapon is a placeholder for Phase 2 combat. Range 0 means no weapon.
+type Weapon struct {
+	Damage  float64          // per shot
+	Range   float64          // world units
+	Reload  float64          // seconds between shots
+	Targets []protocol.Layer // layers it can hit
+}
+
+// IDs used by sim code, in table order.
 const (
 	Commander protocol.DefID = "commander"
+
+	MetalExtractor protocol.DefID = "metal_extractor"
+	EnergyPlant    protocol.DefID = "energy_plant"
+	DefenseTurret  protocol.DefID = "defense_turret"
+	BotFactory     protocol.DefID = "bot_factory"
+	VehicleFactory protocol.DefID = "vehicle_factory"
+	AirFactory     protocol.DefID = "air_factory"
+	NavalFactory   protocol.DefID = "naval_factory"
+
+	BotFabricator protocol.DefID = "bot_fabricator"
+	BotRaider     protocol.DefID = "bot_raider"
+	BotHeavy      protocol.DefID = "bot_heavy"
+
+	VehicleFabricator protocol.DefID = "vehicle_fabricator"
+	VehicleScout      protocol.DefID = "vehicle_scout"
+	VehicleTank       protocol.DefID = "vehicle_tank"
+
+	AirFabricator protocol.DefID = "air_fabricator"
+	AirFighter    protocol.DefID = "air_fighter"
+	AirBomber     protocol.DefID = "air_bomber"
+
+	NavalFabricator protocol.DefID = "naval_fabricator"
+	NavalFrigate    protocol.DefID = "naval_frigate"
+	NavalDestroyer  protocol.DefID = "naval_destroyer"
 )
 
+// structureMenu is what the commander and every fabricator can build.
+var structureMenu = []protocol.DefID{
+	MetalExtractor, EnergyPlant, DefenseTurret,
+	BotFactory, VehicleFactory, AirFactory, NavalFactory,
+}
+
+const (
+	land      = protocol.LayerLand
+	naval     = protocol.LayerNaval
+	air       = protocol.LayerAir
+	unit      = protocol.DefUnit
+	structure = protocol.DefStructure
+)
+
+var (
+	surface  = []protocol.Layer{land, naval}
+	anyLayer = []protocol.Layer{land, naval, air}
+	airOnly  = []protocol.Layer{air}
+)
+
+func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e} }
+
 // All is the definitions table, in a fixed order (menus and catalogs follow it).
-// Stats marked "placeholder" are for Lane B (#5) to balance.
 var All = []Def{
 	{
-		ID: Commander, Name: "Commander", Kind: protocol.DefUnit,
-		Layer: protocol.LayerLand, Chassis: protocol.ChassisSphere, Hotkey: "",
-		Radius: 9, MaxHealth: 5000, Speed: 30, // placeholder
-		Cost:      protocol.Cost{Metal: 0, Energy: 0}, // never built
-		BuildRate: 20, BuildRange: 40,                 // placeholder
-		Production: protocol.Cost{Metal: 2, Energy: 50},     // placeholder
-		Storage:    protocol.Cost{Metal: 500, Energy: 5000}, // placeholder
+		ID: Commander, Name: "Commander", Kind: unit, Layer: land, Chassis: protocol.ChassisSphere,
+		Radius: 9, MaxHealth: 5000, Speed: 30,
+		Cost:      cost(0, 0), // never built
+		BuildRate: 20, BuildRange: 40, Builds: structureMenu,
+		Production: cost(2, 50),
+		Storage:    cost(500, 5000),
+		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, Targets: anyLayer},
+	},
+
+	// Structures (commander/fabricator menu).
+	{
+		ID: MetalExtractor, Name: "Metal Extractor", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "m",
+		Radius: 6, MaxHealth: 400, Cost: cost(60, 100),
+		Production: cost(2, 0), NeedsMetalSpot: true,
+	},
+	{
+		ID: EnergyPlant, Name: "Energy Plant", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "e",
+		Radius: 8, MaxHealth: 600, Cost: cost(120, 80),
+		Production: cost(0, 30), Storage: cost(0, 500),
+	},
+	{
+		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "t",
+		Radius: 6, MaxHealth: 1500, Cost: cost(150, 150),
+		Weapon: Weapon{Damage: 30, Range: 120, Reload: 1, Targets: surface},
+	},
+	{
+		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "o",
+		Radius: 14, MaxHealth: 2500, Cost: cost(250, 350), BuildRate: 15,
+		Builds: []protocol.DefID{BotFabricator, BotRaider, BotHeavy},
+	},
+	{
+		ID: VehicleFactory, Name: "Vehicle Factory", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "v",
+		Radius: 15, MaxHealth: 3000, Cost: cost(250, 350), BuildRate: 15,
+		Builds: []protocol.DefID{VehicleFabricator, VehicleScout, VehicleTank},
+	},
+	{
+		ID: AirFactory, Name: "Air Factory", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "i",
+		Radius: 15, MaxHealth: 2500, Cost: cost(250, 450), BuildRate: 15,
+		Builds: []protocol.DefID{AirFabricator, AirFighter, AirBomber},
+	},
+	{
+		ID: NavalFactory, Name: "Naval Factory", Kind: structure, Layer: naval,
+		Chassis: protocol.ChassisBlock, Hotkey: "n",
+		Radius: 16, MaxHealth: 3500, Cost: cost(300, 400), BuildRate: 15,
+		Builds: []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer},
+	},
+
+	// Bots (sphere, land).
+	{
+		ID: BotFabricator, Name: "Bot Fabricator", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "f",
+		Radius: 4, MaxHealth: 200, Speed: 25, Cost: cost(50, 100),
+		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
+	},
+	{
+		ID: BotRaider, Name: "Raider Bot", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "r",
+		Radius: 3, MaxHealth: 150, Speed: 35, Cost: cost(40, 80),
+		Weapon: Weapon{Damage: 8, Range: 60, Reload: 0.5, Targets: surface},
+	},
+	{
+		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "h",
+		Radius: 5, MaxHealth: 500, Speed: 20, Cost: cost(100, 200),
+		Weapon: Weapon{Damage: 40, Range: 90, Reload: 2, Targets: surface},
+	},
+
+	// Vehicles (box, land).
+	{
+		ID: VehicleFabricator, Name: "Vehicle Fabricator", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "f",
+		Radius: 5, MaxHealth: 350, Speed: 30, Cost: cost(60, 120),
+		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
+	},
+	{
+		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "r",
+		Radius: 4, MaxHealth: 250, Speed: 45, Cost: cost(60, 120),
+		Weapon: Weapon{Damage: 10, Range: 70, Reload: 0.5, Targets: surface},
+	},
+	{
+		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "h",
+		Radius: 6, MaxHealth: 900, Speed: 22, Cost: cost(150, 300),
+		Weapon: Weapon{Damage: 60, Range: 100, Reload: 2, Targets: surface},
+	},
+
+	// Air (cone, air).
+	{
+		ID: AirFabricator, Name: "Air Fabricator", Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "f",
+		Radius: 4, MaxHealth: 150, Speed: 60, Cost: cost(80, 200),
+		BuildRate: 10, BuildRange: 40, Builds: structureMenu,
+	},
+	{
+		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "r",
+		Radius: 4, MaxHealth: 180, Speed: 80, Cost: cost(80, 250),
+		Weapon: Weapon{Damage: 15, Range: 70, Reload: 0.5, Targets: airOnly},
+	},
+	{
+		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "h",
+		Radius: 6, MaxHealth: 400, Speed: 55, Cost: cost(160, 450),
+		Weapon: Weapon{Damage: 120, Range: 30, Reload: 3, Targets: surface},
+	},
+
+	// Naval (flat box, naval).
+	{
+		ID: NavalFabricator, Name: "Naval Fabricator", Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
+		Radius: 6, MaxHealth: 500, Speed: 25, Cost: cost(100, 200),
+		BuildRate: 12, BuildRange: 40, Builds: structureMenu,
+	},
+	{
+		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
+		Radius: 7, MaxHealth: 800, Speed: 30, Cost: cost(150, 300),
+		Weapon: Weapon{Damage: 25, Range: 110, Reload: 1, Targets: anyLayer},
+	},
+	{
+		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
+		Radius: 10, MaxHealth: 2000, Speed: 20, Cost: cost(300, 600),
+		Weapon: Weapon{Damage: 90, Range: 150, Reload: 2.5, Targets: surface},
 	},
 }
 
@@ -91,10 +292,12 @@ func Catalog() []protocol.DefInfo {
 }
 
 // Validate checks the table for internal consistency: unique IDs, every Builds
-// entry exists, sane stats, and hotkeys unique within each build menu.
+// entry exists, sane stats, layers that match chassis, positive costs for
+// anything buildable, and one-letter hotkeys unique within each build menu.
 func Validate() error {
 	seen := map[protocol.DefID]bool{}
-	for _, d := range All {
+	for i := range All {
+		d := &All[i]
 		if d.ID == "" {
 			return fmt.Errorf("def with empty ID: %+v", d)
 		}
@@ -108,8 +311,14 @@ func Validate() error {
 		if d.Kind == protocol.DefStructure && d.Speed != 0 {
 			return fmt.Errorf("%s: structures cannot move", d.ID)
 		}
-		if d.Layer == protocol.LayerNone {
-			return fmt.Errorf("%s: no layer", d.ID)
+		if d.Kind == protocol.DefUnit && d.Speed <= 0 {
+			return fmt.Errorf("%s: units must move", d.ID)
+		}
+		if err := checkShape(d); err != nil {
+			return err
+		}
+		if d.Kind == protocol.DefUnit && len(d.Builds) > 0 && d.BuildRange <= 0 {
+			return fmt.Errorf("%s builds things but has no build range", d.ID)
 		}
 	}
 	for _, d := range All {
@@ -122,13 +331,47 @@ func Validate() error {
 			if d.BuildRate <= 0 {
 				return fmt.Errorf("%s builds things but has no build rate", d.ID)
 			}
-			if bd.Hotkey != "" {
-				if other, dup := keys[bd.Hotkey]; dup {
-					return fmt.Errorf("%s menu: hotkey %q used by both %s and %s", d.ID, bd.Hotkey, other, b)
-				}
-				keys[bd.Hotkey] = b
+			if bd.Cost.Metal <= 0 || bd.Cost.Energy <= 0 {
+				return fmt.Errorf("%s: buildable, so its cost %+v must be positive", b, bd.Cost)
 			}
+			if len(bd.Hotkey) != 1 || bd.Hotkey[0] < 'a' || bd.Hotkey[0] > 'z' {
+				return fmt.Errorf("%s: hotkey %q must be one lowercase letter", b, bd.Hotkey)
+			}
+			if other, dup := keys[bd.Hotkey]; dup {
+				return fmt.Errorf("%s menu: hotkey %q used by both %s and %s", d.ID, bd.Hotkey, other, b)
+			}
+			keys[bd.Hotkey] = b
 		}
+	}
+	return nil
+}
+
+// checkShape enforces the CLAUDE.md art rules: bots are spheres (land),
+// vehicles boxes (land), air cones (air), naval flat boxes (naval);
+// structures are cylinders or blocks on land or water.
+func checkShape(d *Def) error {
+	if d.Kind == protocol.DefStructure {
+		if d.Chassis != protocol.ChassisCylinder && d.Chassis != protocol.ChassisBlock {
+			return fmt.Errorf("%s: structures must be cylinders or blocks", d.ID)
+		}
+		if d.Layer != protocol.LayerLand && d.Layer != protocol.LayerNaval {
+			return fmt.Errorf("%s: structures sit on land or water", d.ID)
+		}
+		return nil
+	}
+	var want protocol.Layer
+	switch d.Chassis {
+	case protocol.ChassisSphere, protocol.ChassisBox:
+		want = protocol.LayerLand
+	case protocol.ChassisCone:
+		want = protocol.LayerAir
+	case protocol.ChassisFlatBox:
+		want = protocol.LayerNaval
+	default:
+		return fmt.Errorf("%s: units cannot use chassis %v", d.ID, d.Chassis)
+	}
+	if d.Layer != want {
+		return fmt.Errorf("%s: chassis %v needs layer %v, has %v", d.ID, d.Chassis, want, d.Layer)
 	}
 	return nil
 }
