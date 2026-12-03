@@ -276,3 +276,13 @@ Agent-driven development log. One entry per task.
 - **What worked:** From this session's side, the first reviewer run behaved as briefed. It reviewed #22 (already merged by Ihsan) and #19, resolved #19's append-only DEVLOG conflict locally, and stopped instead of working around the refused `git -C lane-c status` check. #19 then reached main through the Lane C session.
 - **What went wrong:** The reviewer's worktree was left with an obsolete local #19 merge, and my session can't remove another worktree, so the cleanup command is in WORKFLOW.md for Ihsan. `reviewer.md` lives only in Ihsan's local main checkout.
 - **How I steered / corrected the agent:** Ihsan asked for the docs to be made handoff-ready and for the conversation to be saved in `Chats/` before closing the Lane A chat. Phase 1 is complete and per-lane agents are no longer needed.
+
+## 2026-12-02 (evening) — Lane C handoff: Phase 1 complete
+- **Session/branch:** `lane-c/handoff-docs` from fresh `main` → PR to main. Last Lane C task; Ihsan is closing the lane sessions.
+- **What was built:**
+  - `docs/ARCHITECTURE.md`: the Client section is rewritten from the current code. It covers the pure/raylib split, the shared lit shader, instanced chassis, selection and orders, the keymap, the build menu, placement and its sim mirror, the factory panel, the resource bar, fake units, and every `cmd/game` flag. The packages table and known gaps are updated.
+  - `docs/WORKFLOW.md`: a section on the Haiku reviewer subagent (permissions, when it stops, one per PR), and Lane C's lessons: cherry-picking a byte-identical commit instead of stacking, raising contract gaps as decisions, checking a client mirror against the sim with a throwaway test, parallel docs PRs colliding, keyboard-free screenshots, worktree isolation, and DEVLOG dates.
+  - `docs/TASKS.md`: handoff notes on the open Lane C items (the factory panel screenshot is now possible; placement is mirrored in three places; context hotkeys are ready to add).
+  - `Chats/2026-12-02-lane-c-client-phase1.md`: this session's transcript.
+- **State at handoff:** #8, #9 and #10 are done and merged, and #10 is closed. Still open for Lane C (see TASKS): planned-path drawing (needs a protocol change and Lane A input), dim metal-spot pads, naval fakes on land, the factory panel screenshot, context-sensitive hotkeys, and production progress in the protocol.
+- **How I steered / corrected the agent:** Ihsan declared Phase 1 complete and asked for the docs to be ready for handoff and the conversation saved to `Chats/` before closing.
