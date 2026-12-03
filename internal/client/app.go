@@ -37,6 +37,12 @@ type Config struct {
 	// FakeUnits, if positive, appends that many client-only fake units of
 	// every chassis to each snapshot (rendering stress test; see fake.go).
 	FakeUnits int
+
+	// DemoPlace and DemoTarget script a screenshot: with DemoPlace set the
+	// local units are selected and DemoPlace is being placed; DemoTarget
+	// ("metal", "water" or "land") moves the cursor onto such a spot.
+	DemoPlace  protocol.DefID
+	DemoTarget string
 }
 
 // App owns the window, camera and render state.
@@ -57,6 +63,7 @@ type App struct {
 	units     []unitView                          // this frame's interpolated units
 	hoverUnit int                                 // index into units under the cursor, -1 if none
 	fakeSurf  func(mathx.Vec3) float64            // ground radius lookup for fake units
+	quit      bool                                // Esc with nothing to cancel
 	light     *lighting
 	unitR     *unitRenderer
 	input     inputState // selection, drag box, attack-move mode
@@ -125,6 +132,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 func (a *App) Run() {
 	rl.SetConfigFlags(rl.FlagMsaa4xHint | rl.FlagWindowResizable | rl.FlagVsyncHint)
 	rl.InitWindow(a.cfg.Width, a.cfg.Height, a.cfg.Title)
+	rl.SetExitKey(rl.KeyNull) // Esc cancels menus first; handleInput sets a.quit
 	defer rl.CloseWindow()
 	rl.SetTargetFPS(60)
 	rl.SetClipPlanes(1, 20000)
@@ -152,7 +160,7 @@ func (a *App) Run() {
 		rl.SetMousePosition(int(a.cfg.Width)/2, int(a.cfg.Height)/2)
 	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
-	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
+	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		frame := float64(rl.GetFrameTime())
 		if frameNo > 10 {
 			timed++
@@ -176,6 +184,7 @@ func (a *App) Run() {
 		a.cam.Target = vec(focus)
 		a.cam.Update(frame, a.bodyRadius(1))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
+		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		a.handleInput(alpha)
 		a.draw(alpha)
@@ -272,6 +281,7 @@ func (a *App) draw(alpha float64) {
 	}
 	a.drawUnits()
 	a.drawSelection()
+	a.drawPlacementGhost(alpha)
 	rl.EndMode3D()
 
 	rl.DrawFPS(12, 12)
@@ -293,7 +303,8 @@ func (a *App) draw(alpha float64) {
 		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
 	}
 	a.drawSelectionOverlay()
-	help := "left: select (drag = box, shift = add)    right: move    S: stop    A: attack-move    middle-drag / arrows: orbit    scroll: zoom    esc: quit"
+	a.drawHUD()
+	help := "left: select (drag = box, shift = add)   right: move / attack   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   esc: cancel / quit"
 	rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	rl.EndDrawing()
 }
