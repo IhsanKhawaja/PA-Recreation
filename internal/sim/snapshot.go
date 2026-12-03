@@ -8,6 +8,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -23,7 +24,11 @@ func (w *World) Snapshot() protocol.Snapshot {
 		s.Bodies = append(s.Bodies, protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius})
 	}
 	for _, p := range w.Players {
-		s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Alive: p.Alive})
+		s.Players = append(s.Players, protocol.PlayerState{
+			ID: p.ID, Alive: p.Alive,
+			Metal:  protocol.Resource(p.Metal),
+			Energy: protocol.Resource(p.Energy),
+		})
 	}
 	s.Units = make([]protocol.UnitState, 0, len(w.Units))
 	for _, u := range w.Units {
@@ -103,6 +108,12 @@ func (w *World) Hash() uint64 {
 			u64(0)
 		}
 		u64(uint64(p.Commander))
+		for _, a := range []econ.Account{p.Metal, p.Energy} {
+			f64(a.Stored)
+			f64(a.Capacity)
+			f64(a.Income)
+			f64(a.Demand)
+		}
 	}
 	vec := func(v mathx.Vec3) { f64(v.X); f64(v.Y); f64(v.Z) }
 	str := func(s string) { u64(uint64(len(s))); h.Write([]byte(s)) }

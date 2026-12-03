@@ -12,6 +12,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
@@ -59,6 +60,9 @@ type Player struct {
 	ID        protocol.PlayerID
 	Alive     bool
 	Commander protocol.EntityID // the player's commander (its death loses the game)
+
+	Metal  econ.Account // flow economy, updated by updateEconomy (Lane B)
+	Energy econ.Account
 }
 
 // World is the entire simulation state.
@@ -72,6 +76,8 @@ type World struct {
 	Bodies  []*Body // sorted by ID
 	Players []Player
 	Units   []*Unit // sorted by ID (IDs only grow, so appending keeps it sorted)
+
+	builds []BuildJob // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 }
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
@@ -98,6 +104,7 @@ func New(cfg Config) *World {
 		}
 		w.Players = append(w.Players, p)
 	}
+	w.initEconomy()
 	return w
 }
 

@@ -26,7 +26,9 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [ ] #4 A* over icosphere cells (land vs naval graphs)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [ ] #5 Unit/structure definitions table
-- [ ] #6 Flow economy with efficiency throttling (tests first)
+- [x] #6 Flow economy with efficiency throttling (tests first)
+  - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
+  - Open question: `RequestFor` uses totalCost = Metal + Energy (as #6 says), but `Def.BuildRate` is documented as "metal-equivalent". Settle this when #5 balances the table.
 - [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
 - [ ] #8 Instanced unit rendering by chassis + team color
