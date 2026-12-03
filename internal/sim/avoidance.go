@@ -44,15 +44,17 @@ const (
 	// SolidOverlap is the fraction of its own radius by which a land or
 	// naval unit may overlap a structure (T18). Within it, structures are
 	// soft (separation pushes the unit out, as before T18); deeper, they are
-	// hard: no step ends further in. Not 0, so units still squeeze through
-	// gaps between structures at least one radius wide: the AI's bases are
-	// full of narrow gaps, and a fully hard footprint left 82 of 200 sweep
-	// games with units wedged in them.
+	// hard: no step ends further in. 1 = the unit's center may not enter the
+	// structure's footprint, so any gap between two structures (or a
+	// structure and the coast) stays passable. The AI's bases are full of
+	// narrow gaps: a fully hard footprint (0) left 82 of 200 sweep games
+	// with units wedged in them, 0.5 (with path avoidance) 6 of 100.
 	SolidOverlap = 1.0
 
 	// AvoidMargin widens the cells A* avoids around a structure (beyond its
-	// radius), so paths also avoid gaps between structures, and between a
-	// structure and the coast, that are too narrow to pass (nav.SetAvoid).
+	// radius), so paths also stay out of gaps between structures, and between
+	// a structure and the coast, that are too narrow to pass (nav.SetAvoid).
+	// About a large unit's radius; 5 still left units at factory exits.
 	AvoidMargin = 9.0
 )
 
