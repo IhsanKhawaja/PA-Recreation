@@ -473,3 +473,32 @@ func TestBuildDistance(t *testing.T) {
 		t.Fatalf("nearDir distance %v", got)
 	}
 }
+
+func TestSnapshotCarriesFactoryQueue(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	f := factoryFor(t, w, defs.VehicleFactory)
+	queue(w, f, defs.VehicleTank, 2, false)
+	queue(w, f, defs.VehicleScout, 1, false)
+	var got []protocol.DefID
+	snap := w.Snapshot()
+	for _, u := range snap.Units {
+		if u.ID == f.ID {
+			got = u.Queue
+		}
+	}
+	want := []protocol.DefID{defs.VehicleTank, defs.VehicleTank, defs.VehicleScout}
+	if !equalIDs(got, want) {
+		t.Fatalf("snapshot queue %v, want %v", got, want)
+	}
+	// The snapshot must not share memory with the World.
+	got[0] = defs.VehicleScout
+	if f.Queue[0] != defs.VehicleTank {
+		t.Fatal("snapshot queue aliases the factory's queue")
+	}
+	for _, u := range snap.Units {
+		if u.ID != f.ID && u.Queue != nil {
+			t.Errorf("unit %d (%s) has a queue in the snapshot: %v", u.ID, u.Def, u.Queue)
+		}
+	}
+}
