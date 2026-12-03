@@ -78,12 +78,29 @@ type Command struct {
 	Append bool       // add to the order queue instead of replacing it (shift)
 }
 
+// ProjectileID identifies a projectile in flight. Projectiles have their own
+// ID space (separate from EntityID); IDs increase monotonically and are never
+// reused.
+type ProjectileID uint32
+
 // Snapshot is the dynamic world state after a tick. Every slice is sorted by ID.
 type Snapshot struct {
-	Tick    uint64
-	Bodies  []BodyState
-	Units   []UnitState // units and structures
-	Players []PlayerState
+	Tick        uint64
+	Bodies      []BodyState
+	Units       []UnitState // units and structures
+	Players     []PlayerState
+	Projectiles []ProjectileState // shots in flight (hitscan weapons never appear)
+}
+
+// ProjectileState is one projectile in flight. The client interpolates it
+// between snapshots by ID; a projectile missing from the next snapshot has hit
+// (or expired).
+type ProjectileState struct {
+	ID     ProjectileID
+	Owner  PlayerID   // the shooter's owner, for team color
+	Body   BodyID     // body that Pos is relative to
+	Pos    mathx.Vec3 // planet-local
+	Target EntityID   // the unit it is homing on (may already be gone)
 }
 
 // BodyState is a body's position and motion in system coordinates.
