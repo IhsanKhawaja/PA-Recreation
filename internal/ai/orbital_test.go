@@ -299,7 +299,8 @@ func TestAIResumesAbandonedStructure(t *testing.T) {
 }
 
 // AI vs AI on seed 4: one side gets an established economy, builds a
-// launcher, and sends its laser satellite at the enemy commander; the other
+// launcher, and sends its laser satellite at the enemy commander (or a turret
+// or factory on the way, T16); the other
 // side answers with a launcher of its own and orbital fighters that go after
 // the satellite.
 func TestAIUsesOrbital(t *testing.T) {
@@ -319,8 +320,11 @@ func TestAIUsesOrbital(t *testing.T) {
 				case u == nil || u.Def.Layer != protocol.LayerOrbital:
 				case isStrike(u.Def.ID) && strikeOwner == 0:
 					strikeOwner = u.Owner
-					if c.Kind != protocol.CmdAttack || c.Target != w.Players[2-u.Owner].Commander {
-						t.Errorf("laser %d: want an attack on the enemy commander, got %+v", id, c)
+					// T16: the commander, or an enemy turret/factory first.
+					tgt := w.Unit(c.Target)
+					if c.Kind != protocol.CmdAttack || tgt == nil || tgt.Owner == u.Owner ||
+						c.Target != w.Players[2-u.Owner].Commander && (tgt.Def.Kind != protocol.DefStructure || dpsOf(tgt.Def) <= 0 && len(tgt.Def.Builds) == 0) {
+						t.Errorf("laser %d: want an attack on the enemy commander or a turret/factory, got %+v", id, c)
 					}
 				case canHit(u.Def.ID, protocol.LayerOrbital) && fighterOwner == 0:
 					fighterOwner = u.Owner
