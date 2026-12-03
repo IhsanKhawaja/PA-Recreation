@@ -1468,8 +1468,9 @@ func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
 // strike runs the orbital strike units (laser satellites), every reaimEvery
 // ticks. Nothing on the ground can shoot back, so each one goes on its own,
 // with no waves or retreats. With an enemy commander on the body, each
-// attacks its strikeTarget (a turret or factory near its path or near the
-// commander, else the commander; the sim's chase flies it there, shooting
+// attacks its target from strikeTargets (a turret or factory near its path or
+// near the commander, spread over the satellites, else the commander; the
+// sim's chase flies it there, shooting
 // whatever it passes in range). Without one, it attack-moves at the wave
 // target. A unit already on its target is not re-ordered, so a pass only
 // re-aims satellites whose target died or changed (the commander moved and
@@ -1489,6 +1490,7 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	}
 	var groups []group // in order of their first unit's ID
 	var move []protocol.EntityID
+	var sats []*soldier // by ID
 	for i := range p.army {
 		s := &p.army[i]
 		if s.role != roleStrike {
@@ -1502,7 +1504,14 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 			move = append(move, s.id)
 			continue
 		}
-		t := p.strikeTarget(s)
+		sats = append(sats, s)
+	}
+	var targets []contact
+	if len(sats) > 0 {
+		targets = p.strikeTargets(sats)
+	}
+	for i, s := range sats {
+		t := targets[i]
 		if s.orders > 0 && s.aimID == t.id {
 			continue
 		}
@@ -1524,17 +1533,19 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	return cmds
 }
 
-// strikeTarget is what strike unit s attacks (there is an enemy commander):
-// the enemy structure that is armed or builds units (turrets, factories,
-// launchers; by def data, not name) closest to s, among those within
-// strikePath of its path to the enemy commander (the great-circle arc below
-// it) or within enemyBase of the commander; else the commander. A target s
-// is already attacking keeps it while it still qualifies, so a satellite
-// doesn't switch every pass as it moves.
-func (p *Player) strikeTarget(s *soldier) contact {
+// strikeCandidates returns the enemy structures strike unit s may attack
+// (there is an enemy commander), closest to s first (ties: lower ID): those
+// that are armed or build units (turrets, factories, launchers; by def data,
+// not name) within strikePath of its path to the enemy commander (the
+// great-circle arc below it) or within enemyBase of the commander.
+func (p *Player) strikeCandidates(s *soldier) []contact {
 	from, to := s.pos.Norm(), p.enemyCmdr.pos.Norm()
-	best, bestA := p.enemyCmdr, -1.0
-	for _, e := range p.enemies { // by ID: ties go to the lower ID
+	type cand struct {
+		c contact
+		a float64
+	}
+	var cands []cand
+	for _, e := range p.enemies { // by ID
 		d := defs.Get(e.def)
 		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 {
 			continue
@@ -1543,14 +1554,61 @@ func (p *Player) strikeTarget(s *soldier) contact {
 		if float64(dir.AngleTo(to)*p.td.Radius) > enemyBase && float64(arcDistance(dir, from, to)*p.td.Radius) > strikePath {
 			continue
 		}
-		if s.orders > 0 && e.id == s.aimID {
-			return e
+		cands = append(cands, cand{e, dir.AngleTo(from)})
+	}
+	slices.SortStableFunc(cands, func(a, b cand) int { return cmp.Compare(a.a, b.a) }) // stable: ties keep ID order
+	out := make([]contact, len(cands))
+	for i, c := range cands {
+		out[i] = c.c
+	}
+	return out
+}
+
+// strikeTargets is what each of the strike units sats (in ID order) attacks
+// (there is an enemy commander). Satellites spread over their candidates
+// (T19; T16 had each pick the one closest to it, so all three often shot
+// the same turret): first, each satellite on a candidate keeps it, unless a
+// satellite with a lower ID already kept it, so a moving satellite doesn't
+// switch every pass; then the others take, in ID order, their closest
+// candidate that no satellite has yet. When every candidate is taken, a
+// satellite focuses fire: on its current target if that is a candidate, else
+// on its closest. A satellite with no candidate attacks the commander.
+func (p *Player) strikeTargets(sats []*soldier) []contact {
+	out := make([]contact, len(sats))
+	cands := make([][]contact, len(sats))
+	done := make([]bool, len(sats))
+	var taken []protocol.EntityID
+	has := func(cs []contact, id protocol.EntityID) int {
+		return slices.IndexFunc(cs, func(c contact) bool { return c.id == id })
+	}
+	for i, s := range sats {
+		cands[i] = p.strikeCandidates(s)
+		if s.orders == 0 || s.aimID == 0 || slices.Contains(taken, s.aimID) {
+			continue
 		}
-		if a := dir.AngleTo(from); bestA < 0 || a < bestA {
-			best, bestA = e, a
+		if j := has(cands[i], s.aimID); j >= 0 {
+			out[i], done[i] = cands[i][j], true
+			taken = append(taken, s.aimID)
 		}
 	}
-	return best
+	for i, s := range sats {
+		if done[i] {
+			continue
+		}
+		cs := cands[i]
+		switch free := slices.IndexFunc(cs, func(c contact) bool { return !slices.Contains(taken, c.id) }); {
+		case len(cs) == 0:
+			out[i] = p.enemyCmdr
+		case free >= 0:
+			out[i] = cs[free]
+		case s.orders > 0 && has(cs, s.aimID) >= 0:
+			out[i] = cs[has(cs, s.aimID)]
+		default:
+			out[i] = cs[0]
+		}
+		taken = append(taken, out[i].id)
+	}
+	return out
 }
 
 // arcDistance is the angle between unit vector x and the shorter

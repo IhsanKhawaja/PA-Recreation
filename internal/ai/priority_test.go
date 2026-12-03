@@ -72,6 +72,83 @@ func TestAIHoldsProductionForCounterLauncher(t *testing.T) {
 	}
 }
 
+// strikeOrders returns, per unit, the target of the CmdAttack orders in cmds.
+func strikeOrders(cmds []protocol.Command) map[protocol.EntityID]protocol.EntityID {
+	out := map[protocol.EntityID]protocol.EntityID{}
+	for _, c := range cmds {
+		if c.Kind == protocol.CmdAttack {
+			for _, id := range c.Units {
+				out[id] = c.Target
+			}
+		}
+	}
+	return out
+}
+
+// T19: satellites spread over the enemy structures that qualify as targets
+// instead of all shooting the one closest to them, and focus fire only when
+// a single target is left. A satellite on a target keeps it (no re-order);
+// a new target draws off one of the satellites doubled up on the same one.
+func TestAISatellitesSpreadTargets(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	sc.unit(1).Pos = sc.at(1200, 0) // enemy commander, not antipodal
+	sats := []protocol.EntityID{10, 11, 12}
+	for i, id := range sats {
+		sc.addOrbital(2, id, defs.OrbitalLaser, sc.at(40, 0.2*float64(i)), 0)
+	}
+	sc.add(1, 61, defs.DefenseTurret, sc.at(1150, 0.1), 0) // all three near the commander
+	sc.add(1, 62, defs.DefenseTurret, sc.at(1140, -0.1), 0)
+	sc.add(1, 63, defs.BotFactory, sc.at(1100, 0.05), 0)
+	aim := map[protocol.EntityID]protocol.EntityID{}
+	think := func(tick uint64) map[protocol.EntityID]protocol.EntityID {
+		got := strikeOrders(p.Think(sc.snap(tick)))
+		for id, tgt := range got {
+			aim[id] = tgt
+			sc.unit(id).Orders = 1
+		}
+		return got
+	}
+	think(reaimEvery)
+	if len(aim) != 3 || aim[10] == aim[11] || aim[10] == aim[12] || aim[11] == aim[12] {
+		t.Fatalf("3 satellites, 3 targets: want distinct targets, got %v", aim)
+	}
+	if got := think(2 * reaimEvery); len(got) != 0 {
+		t.Fatalf("satellites on their targets were re-ordered: %v", got)
+	}
+	// Two targets die: everyone focuses the last one; its shooter isn't re-ordered.
+	var keeper protocol.EntityID
+	for _, id := range sats {
+		if aim[id] == 61 {
+			keeper = id
+		} else {
+			sc.remove(aim[id])
+			sc.unit(id).Orders = 0 // the sim drops an attack on a dead target
+		}
+	}
+	got := think(3 * reaimEvery)
+	if _, ok := got[keeper]; ok || len(got) != 2 {
+		t.Fatalf("one target left: want the other two sent at it and %d left alone, got %v", keeper, got)
+	}
+	for _, id := range sats {
+		if aim[id] != 61 {
+			t.Fatalf("one target left: want all on 61, got %v", aim)
+		}
+	}
+	// A new target: one of the doubled-up satellites switches (the lowest ID
+	// keeps 61), the third stays where it is.
+	sc.add(1, 64, defs.DefenseTurret, sc.at(1160, -0.05), 0)
+	got = think(4 * reaimEvery)
+	if len(got) != 1 || got[10] != 0 {
+		t.Fatalf("new target: want exactly one satellite (not 10) re-ordered to it, got %v", got)
+	}
+	for _, tgt := range got {
+		if tgt != 64 {
+			t.Fatalf("new target: want the switch to 64, got %v", got)
+		}
+	}
+}
+
 // A launcher site the AI has ordered but not started yet is the urgent build
 // too: storage fills up while the builder walks there.
 func TestAIHoldsProductionForReservedLauncher(t *testing.T) {
