@@ -22,7 +22,7 @@ imports raylib, the client or the AI.
 
 | Package | Role | Imports |
 |---|---|---|
-| `internal/sim/mathx` | float64 `Vec3` math. Leaf package. | stdlib |
+| `internal/sim/mathx` | float64 `Vec3` math and deterministic trig (`trig.go`), every product explicitly rounded (see Determinism). Leaf package. | stdlib |
 | `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot` (`UnitState` incl. `Queue`, `Orders`; `PlayerState` with metal/energy `Resource`), `TerrainData`, `DefInfo` catalog. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
@@ -580,10 +580,29 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Game over: the same run through a commander kill gives the same hash every tick, and the game-over state is part of the hash (`TestGameOverDeterministic`).
 - Transfer: two runs with a lander flying to the moon give the same hash every tick, and the transit destination is part of the hash (`TestTransferDeterminism`).
 - AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).
-- **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
-  the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
-  changes codegen. Movement alone shows it, so it isn't construction-specific. This matters for
-  replays and multiplayer across builds and architectures (see TASKS.md).
+- **Across builds and architectures (T11).** Normal, `-race` and `GOARCH=amd64` builds give the same
+  hash (checked over 40 full AI games and `-ai 1,2 -ticks 6000` on seeds 1–5; table in the T11 PR).
+  Two things used to break it, and the fixes are rules for all sim code:
+  - **FMA fusion.** The Go spec lets the compiler fuse `x*y + z` into one FMA instruction, possibly
+    across statements and inlined calls. arm64 does it, amd64 (GOAMD64=v1) doesn't, and `-race`
+    changes inlining, so the same code rounded differently per binary. An explicit conversion forces
+    rounding: **every float product in the sim is written `float64(a*b)`** (and `x = float64(x*y)`
+    instead of `x *= y`). Products feeding only `*`, `/` or a comparison don't need it. `mathx`
+    (`Scale`, `Dot`, `Cross`) does this, so vector code is safe by construction.
+  - **Transcendental functions.** `math.Sin/Cos/Atan2/Acos` are pure Go on both arches, but arm64
+    fuses their polynomials, so they differ in the last bit from amd64. `mathx/trig.go` ports the same
+    algorithms with rounded products (`mathx.Sin`, `Cos`, `Atan`, `Asin`, `Acos`, `Atan2`): bit-exact
+    with `math.*` on amd64, identical everywhere. `math.Sqrt`, `Abs`, `Floor`, `Min`/`Max` are exact
+    and stay.
+  - **Guard:** `TestNoFusableFloatMath` (`sim/fma_test.go`) type-checks the sim's packages (`sim`,
+    `mathx`, `nav`, `planet`, `econ`, `defs`, `geo`) and fails on any unrounded float product, `*=` on
+    a float, or a non-portable `math` function, naming the file and line. It's static, so it doesn't
+    change when sim behavior changes (a golden state value would need updating in every sim PR).
+    `TestTrigGolden` pins the trig results to fixed bits. The dynamic check is the cross-build
+    comparison in WORKFLOW.md.
+  - **Not covered:** `internal/ai` computes commands from floats and still has 4 unrounded products
+    and a `math.Sin/Cos` (`ai.go`). They didn't change any measured game, but an AI that should run on
+    every peer in lockstep needs the same treatment (TASKS.md). The client is free to use anything.
 - Protocol types round-trip through `encoding/gob`, which proves they are plain data.
 
 ## Pathfinding (`internal/sim/nav`)
