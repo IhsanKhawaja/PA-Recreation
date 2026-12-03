@@ -83,6 +83,15 @@ type Def struct {
 
 	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
 	Weapon         Weapon // zero value = unarmed
+
+	// Interplanetary transfer (Phase 3, T7b; sim/transfer.go). A def with
+	// CanTransfer accepts protocol.CmdTransfer: it leaves its body and flies
+	// in system coordinates at TransferSpeed to another body's orbit. If
+	// LandsAs is set it then lands and becomes a new unit of that def (on the
+	// surface, so the target point must be valid ground for it).
+	CanTransfer   bool
+	TransferSpeed float64        // world units per second in transit
+	LandsAs       protocol.DefID // "" = stays in orbit on arrival
 }
 
 // Weapon is a unit's single weapon (sim/combat.go). Range 0 means no weapon.
@@ -128,6 +137,7 @@ const (
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
 	OrbitalLaser    protocol.DefID = "orbital_laser"
+	OrbitalLander   protocol.DefID = "orbital_lander"
 )
 
 // structureMenu is what the commander and every fabricator can build.
@@ -309,7 +319,7 @@ var All = []Def{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
 		Radius: 13, MaxHealth: 2500, Cost: cost(350, 1000), BuildRate: 15,
-		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser},
+		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander},
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
@@ -322,6 +332,17 @@ var All = []Def{
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
 		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 1500),
 		Weapon: Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
+	},
+	// The lander (T7b) is how a player expands to the moon: an unarmed
+	// orbital unit that can transfer to another body, where it lands and
+	// becomes a bot fabricator. It costs a fabricator plus the trip (about
+	// 2.5x the fabricator in metal). TransferSpeed 150 is ~4x the moon's
+	// orbital speed (~35/s on the default planet), so it always catches it.
+	{
+		ID: OrbitalLander, Name: "Orbital Lander", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "t",
+		Radius: 6, MaxHealth: 300, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 400),
+		CanTransfer: true, TransferSpeed: 150, LandsAs: BotFabricator,
 	},
 }
 
@@ -348,7 +369,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot,
+		NeedsMetalSpot: d.NeedsMetalSpot, CanTransfer: d.CanTransfer,
 	}
 }
 
@@ -397,6 +418,9 @@ func Validate() error {
 			return fmt.Errorf("%s builds things but has no build range", d.ID)
 		}
 		if err := checkWeapon(d); err != nil {
+			return err
+		}
+		if err := checkTransfer(d); err != nil {
 			return err
 		}
 	}
@@ -451,6 +475,31 @@ func checkWeapon(d *Def) error {
 	for _, l := range w.Targets {
 		if l != protocol.LayerLand && l != protocol.LayerNaval && l != protocol.LayerAir && l != protocol.LayerOrbital {
 			return fmt.Errorf("%s: weapon targets unsupported layer %v", d.ID, l)
+		}
+	}
+	return nil
+}
+
+// checkTransfer: only orbital units can transfer, they need a positive
+// TransferSpeed, and LandsAs (if set) must be an existing mobile unit that is
+// not itself a transfer unit. Defs that cannot transfer carry no transfer stats.
+func checkTransfer(d *Def) error {
+	if !d.CanTransfer {
+		if d.TransferSpeed != 0 || d.LandsAs != "" {
+			return fmt.Errorf("%s: transfer stats without CanTransfer", d.ID)
+		}
+		return nil
+	}
+	if d.Kind != protocol.DefUnit || d.Layer != protocol.LayerOrbital {
+		return fmt.Errorf("%s: only orbital units can transfer", d.ID)
+	}
+	if d.TransferSpeed <= 0 {
+		return fmt.Errorf("%s: transfer speed must be positive", d.ID)
+	}
+	if d.LandsAs != "" {
+		l := Get(d.LandsAs)
+		if l == nil || l.Kind != protocol.DefUnit || l.CanTransfer {
+			return fmt.Errorf("%s lands as %q, which must be a mobile non-transfer unit", d.ID, d.LandsAs)
 		}
 	}
 	return nil
