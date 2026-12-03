@@ -58,6 +58,9 @@ var chassisShapes = [...]chassisShape{
 	protocol.ChassisFlatBox:  {mesh: meshCube, local: scaleAffine(1.3, 0.5, 2.4, mathx.V3(0, 0.25, 0)), height: 0.5},
 	protocol.ChassisCylinder: {mesh: meshCylinder, local: scaleAffine(1, 1.2, 1, mathx.Vec3{}), height: 1.2},
 	protocol.ChassisBlock:    {mesh: meshCube, local: scaleAffine(2, 1.2, 2, mathx.V3(0, 0.6, 0)), height: 1.2},
+	// Orbital: a wide flattened sphere (a saucer), so it reads differently
+	// from every surface and air shape. The sim already puts it at orbit height.
+	protocol.ChassisOrbital: {mesh: meshSphere, local: scaleAffine(1.7, 0.45, 1.7, mathx.V3(0, 0.45, 0)), height: 0.9},
 }
 
 func shapeOf(c protocol.Chassis) chassisShape {

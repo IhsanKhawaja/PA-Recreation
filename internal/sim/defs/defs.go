@@ -34,6 +34,12 @@
 //     scouts, and the other pairs end within ~15% of even. Shots-to-kill is
 //     what flips these duels (a 75-damage tank two-shots a 150 HP raider),
 //     so check it when changing damage or health.
+//   - Orbital (Phase 3): the launcher costs about 2.5x a factory and is
+//     energy-heavy (orbit gives energy a use). The orbital fighter only hits
+//     orbit; the laser satellite is slow and expensive, hits land and naval
+//     from orbit (Range 200 > the ~150 orbit height, reaching ~110 sideways
+//     on the ground) and nothing on the ground can shoot back. Its counter is
+//     your own orbital fighters (three of them kill one in ~12 s).
 //   - The turret outranging every land unit (120) is deliberate: it is static
 //     and fragile for its cost. 600 metal of any land unit kills one (300
 //     metal-equivalent) losing at most one unit.
@@ -118,18 +124,24 @@ const (
 	NavalFabricator protocol.DefID = "naval_fabricator"
 	NavalFrigate    protocol.DefID = "naval_frigate"
 	NavalDestroyer  protocol.DefID = "naval_destroyer"
+
+	OrbitalLauncher protocol.DefID = "orbital_launcher"
+	OrbitalFighter  protocol.DefID = "orbital_fighter"
+	OrbitalLaser    protocol.DefID = "orbital_laser"
 )
 
 // structureMenu is what the commander and every fabricator can build.
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, DefenseTurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
+	OrbitalLauncher,
 }
 
 const (
 	land      = protocol.LayerLand
 	naval     = protocol.LayerNaval
 	air       = protocol.LayerAir
+	orbital   = protocol.LayerOrbital
 	unit      = protocol.DefUnit
 	structure = protocol.DefStructure
 )
@@ -138,6 +150,8 @@ var (
 	surface  = []protocol.Layer{land, naval}
 	anyLayer = []protocol.Layer{land, naval, air}
 	airOnly  = []protocol.Layer{air}
+
+	orbitalOnly = []protocol.Layer{orbital}
 )
 
 // Standard movement handling: a full reversal takes half a second, and a move
@@ -285,6 +299,30 @@ var All = []Def{
 		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 600),
 		Weapon: Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
 	},
+
+	// Orbital (Phase 3 stretch). The launcher is a land structure that builds
+	// orbital units like a factory; they fly at sim.OrbitRadiusFactor × the body
+	// radius (650 on the default planet, 120+ above any ground). Only weapons
+	// with the orbital layer in Targets can hit them: today that is the orbital
+	// fighter alone (no turret, commander or air weapon reaches orbit).
+	{
+		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "l",
+		Radius: 13, MaxHealth: 2500, Cost: cost(350, 1000), BuildRate: 15,
+		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser},
+	},
+	{
+		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "r",
+		Radius: 5, MaxHealth: 400, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 400),
+		Weapon: Weapon{Damage: 20, Range: 80, Reload: 0.5, ProjectileSpeed: 300, Targets: orbitalOnly},
+	},
+	{
+		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "h",
+		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 1500),
+		Weapon: Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
+	},
 }
 
 var index = buildIndex()
@@ -411,7 +449,7 @@ func checkWeapon(d *Def) error {
 		return fmt.Errorf("%s: armed but can target no layer", d.ID)
 	}
 	for _, l := range w.Targets {
-		if l != protocol.LayerLand && l != protocol.LayerNaval && l != protocol.LayerAir {
+		if l != protocol.LayerLand && l != protocol.LayerNaval && l != protocol.LayerAir && l != protocol.LayerOrbital {
 			return fmt.Errorf("%s: weapon targets unsupported layer %v", d.ID, l)
 		}
 	}
@@ -419,7 +457,8 @@ func checkWeapon(d *Def) error {
 }
 
 // checkShape enforces the CLAUDE.md art rules: bots are spheres (land),
-// vehicles boxes (land), air cones (air), naval flat boxes (naval);
+// vehicles boxes (land), air cones (air), naval flat boxes (naval), orbital
+// discs (orbital);
 // structures are cylinders or blocks on land or water.
 func checkShape(d *Def) error {
 	if d.Kind == protocol.DefStructure {
@@ -439,6 +478,8 @@ func checkShape(d *Def) error {
 		want = protocol.LayerAir
 	case protocol.ChassisFlatBox:
 		want = protocol.LayerNaval
+	case protocol.ChassisOrbital:
+		want = protocol.LayerOrbital
 	default:
 		return fmt.Errorf("%s: units cannot use chassis %v", d.ID, d.Chassis)
 	}

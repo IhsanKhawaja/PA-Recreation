@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 
@@ -29,7 +30,7 @@ func demoFactory(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 	if c == nil {
 		return mathx.Vec3{}, false
 	}
-	pos, ok := demoFactorySite(world, c)
+	pos, ok := demoFactorySite(world, c, defs.BotFactory)
 	if !ok {
 		fmt.Fprintln(os.Stderr, "demo-factory: no valid bot factory site near the commander")
 		return mathx.Vec3{}, false
@@ -55,16 +56,16 @@ func demoFactory(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 	return mathx.Vec3{}, false
 }
 
-// demoFactorySite is the closest cell to the commander where a bot factory
-// can be placed without overlapping the commander.
-func demoFactorySite(w *sim.World, c *sim.Unit) (mathx.Vec3, bool) {
+// demoFactorySite is the closest cell to the commander where a structure of
+// def can be placed without overlapping the commander.
+func demoFactorySite(w *sim.World, c *sim.Unit, def protocol.DefID) (mathx.Vec3, bool) {
 	b := w.Body(c.Body)
 	if b == nil || b.Terrain == nil {
 		return mathx.Vec3{}, false
 	}
 	pl := b.Terrain
 	home := c.Pos.Norm()
-	d := defs.Get(defs.BotFactory)
+	d := defs.Get(def)
 	cells := make([]int32, len(pl.Cells))
 	for i := range cells {
 		cells[i] = int32(i)
@@ -81,6 +82,81 @@ func demoFactorySite(w *sim.World, c *sim.Unit) (mathx.Vec3, bool) {
 		}
 	}
 	return mathx.Vec3{}, false
+}
+
+// demoOrbitalMaxTicks bounds how long demoOrbital waits for its orbital units.
+const demoOrbitalMaxTicks = 20 * 60 * sim.TickRate
+
+// demoOrbital scripts an orbital screenshot before the window opens: player
+// 1's commander builds an orbital launcher next to it, the launcher queues 3
+// orbital fighters and a laser satellite, and once they exist they fly a
+// little away from the launcher (spread out) so the capture shows them in
+// orbit over the base. Commands only, through game.Step; world is read to
+// choose the site. It returns a camera direction offset from the base, so
+// the orbit height shows against the planet.
+func demoOrbital(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
+	p := world.Players[0]
+	c := world.Unit(p.Commander)
+	if c == nil {
+		return mathx.Vec3{}, false
+	}
+	pos, ok := demoFactorySite(world, c, defs.OrbitalLauncher)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "demo-orbital: no valid launcher site near the commander")
+		return mathx.Vec3{}, false
+	}
+	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
+		Body: c.Body, Pos: pos, Def: defs.OrbitalLauncher}})
+	queued := false
+	for range demoOrbitalMaxTicks {
+		var orbital []protocol.UnitState
+		for _, u := range game.Snapshot().Units {
+			if u.Owner != p.ID {
+				continue
+			}
+			if !queued && u.Def == defs.OrbitalLauncher && u.Built >= 1 {
+				ids := []protocol.EntityID{u.ID}
+				game.Step([]protocol.Command{
+					{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.OrbitalFighter, Count: 3, Append: true},
+					{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.OrbitalLaser, Count: 1, Append: true},
+				})
+				queued = true
+			}
+			if u.Layer == protocol.LayerOrbital {
+				orbital = append(orbital, u)
+			}
+		}
+		if len(orbital) == 4 {
+			return demoOrbitalSpread(game, p.ID, c.Body, pos, orbital), true
+		}
+		game.Step(nil)
+	}
+	fmt.Fprintf(os.Stderr, "demo-orbital: orbital units not built after %d ticks\n", demoOrbitalMaxTicks)
+	return mathx.Vec3{}, false
+}
+
+// demoOrbitalSpread moves each orbital unit to its own point around the
+// launcher at site, runs 10 s so they get there, and returns the camera
+// direction: 25° from the site, so the units sit up off the planet's face.
+func demoOrbitalSpread(game client.Sim, player protocol.PlayerID, body protocol.BodyID, site mathx.Vec3, units []protocol.UnitState) mathx.Vec3 {
+	up := site.Norm()
+	e1 := mathx.V3(0, 1, 0).ProjectOnPlane(up).Norm()
+	if e1 == (mathx.Vec3{}) {
+		e1 = up.AnyPerp()
+	}
+	e2 := up.Cross(e1)
+	var cmds []protocol.Command
+	for i, u := range units {
+		a := float64(i) * 2 * math.Pi / float64(len(units))
+		off := e1.Scale(math.Cos(a)).Add(e2.Scale(math.Sin(a))).Scale(0.06)
+		cmds = append(cmds, protocol.Command{Player: player, Kind: protocol.CmdMove, Units: []protocol.EntityID{u.ID},
+			Body: body, Pos: up.Add(off).Norm()})
+	}
+	game.Step(cmds)
+	for range 10 * sim.TickRate {
+		game.Step(nil)
+	}
+	return up.Scale(math.Cos(0.45)).Sub(e2.Scale(math.Sin(0.45))).Norm()
 }
 
 // demoBattleMaxTicks bounds how long demoBattle waits for a fight.

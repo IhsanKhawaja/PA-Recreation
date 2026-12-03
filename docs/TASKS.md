@@ -113,7 +113,13 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up (T5): `simbench -seeds` health checks don't yet flag economies that stall while spots remain, or units that never leave the factory. Add them if those show up.
 
 ## Phase 3 — Stretch (hours 28–34)
-- [ ] Orbital layer
+- [x] Orbital layer (T6, PM scope cut): `LayerOrbital` at 1.3 × body radius, Orbital Launcher (hotkey L) builds an Orbital Fighter (hits orbit only) and a Laser Satellite (hits land/naval from orbit); only orbit-targeting weapons hit orbit; `ChassisOrbital` saucer; `-demo-orbital` screenshot (`docs/screenshots/t6-orbital.png`)
+  - [ ] Follow-up (T6): no ground-based anti-orbital weapon, so the only counter to a laser satellite is orbital fighters. Add one (e.g. an anti-orbit turret def with `LayerOrbital` in Targets) if orbit turns out too strong.
+  - [ ] Follow-up (T6): the AI never builds a launcher or reacts to orbital units (deliberately out of scope; `internal/ai` was being edited in parallel).
+  - [ ] Follow-up (T6): orbital balance is untested in play. Run the equal-metal duel check once anything builds orbital units.
+  - [ ] Follow-up (T6): client selection hides units whose surface normal faces away from the camera; orbital units just past the limb are visible against space but not selectable. Use a horizon test at the unit's own radius instead.
+  - [ ] Follow-up (T6): orbital units have no orbit motion of their own (they hover like air until ordered). Real orbits (drifting, fixed-period) would need a design decision.
+  - [ ] Follow-up (T6): `-demo-orbital` needs `-ai=false` (the AI kills player 1 before the launcher's output is ready).
 - [ ] Second planet + orbital launcher
 
 ## Phase 4 — Wrap (hours 34–36)

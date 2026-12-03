@@ -46,6 +46,9 @@ type Config struct {
 	// DemoFactory selects only the local player's finished factories, so the
 	// capture shows the factory panel (cmd/game builds one first).
 	DemoFactory bool
+	// DemoOrbital selects only the local player's orbital units (cmd/game
+	// builds an orbital launcher and some orbital units first).
+	DemoOrbital bool
 
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
