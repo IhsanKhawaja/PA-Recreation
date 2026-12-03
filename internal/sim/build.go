@@ -1,9 +1,11 @@
 package sim
 
 import (
+	"iter"
 	"math"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/placement"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
@@ -44,11 +46,10 @@ import (
 // Rally points (T10, CmdSetRally): a factory with a Rally point gives each
 // unit it spawns a move order there.
 
-// assistDist is how close (world units) a build order must be to an unfinished
-// structure of the same def and owner to help build it instead of being
-// rejected as overlapping. Selecting several builders and placing one
+// placement.AssistDist is how close (world units) a build order must be to an
+// unfinished structure of the same def and owner to help build it instead of
+// being rejected as overlapping. Selecting several builders and placing one
 // structure sends the same position to all of them.
-const assistDist = 1.0
 
 // rallyGroup is the Group of the move order a factory gives a new unit to its
 // rally point: units arriving one by one at a crowded rally point stop
@@ -75,53 +76,59 @@ type buildState struct {
 }
 
 // CanPlace reports whether owner may place a structure of def at pos on body:
-// it must be a structure on an existing body with terrain; metal extractors
-// must be on a metal spot; naval-layer structures go on water and all others
-// on land; and it must not overlap another structure (except to help build an
-// unfinished structure of the same type at the same spot).
+// it must be a structure on an existing body with terrain, and pass the shared
+// rules in internal/placement (metal spots, land/water, overlap with assist).
 func (w *World) CanPlace(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) bool {
 	_, _, ok := w.placement(owner, def, body, pos)
 	return ok
 }
 
-// placement validates a site. It returns the snapped direction (a metal
-// extractor is centered on its spot), and the unfinished structure to help
-// build if the site is one already started.
+// placement validates a site with placement.Check, the rules the client and
+// the AI share. It returns the snapped direction (a metal extractor is
+// centered on its spot), and the unfinished structure to help build if the
+// site is one already started.
 func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) (dir mathx.Vec3, assist *Unit, ok bool) {
 	b := w.Body(body)
-	if b == nil || b.Terrain == nil || def == nil || def.Kind != protocol.DefStructure {
+	if b == nil || b.Terrain == nil || def == nil {
 		return dir, nil, false
 	}
-	dir = pos.Norm()
-	if dir == (mathx.Vec3{}) {
-		return dir, nil, false
+	r := placement.Check(placeTerrain(b), placeDef(def), owner, pos, w.structuresOn(body))
+	if !r.OK {
+		return r.Dir, nil, false
 	}
+	if r.Assist != 0 {
+		assist = w.Unit(r.Assist)
+	}
+	return r.Dir, assist, true
+}
+
+// placeTerrain is b's terrain as placement sees it (b.Terrain must be set).
+func placeTerrain(b *Body) placement.Terrain {
 	pl := b.Terrain
-	cell := pl.CellAt(dir)
-	if def.NeedsMetalSpot {
-		if _, found := slices.BinarySearch(pl.MetalSpots, cell); !found {
-			return dir, nil, false
+	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water,
+		MetalSpots: pl.MetalSpots, Loc: pl.Locator()}
+}
+
+// placeDef is def as placement sees it.
+func placeDef(d *defs.Def) placement.Def {
+	return placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot}
+}
+
+// structuresOn yields every structure (finished or not) on body, by ID.
+func (w *World) structuresOn(body protocol.BodyID) iter.Seq[placement.Structure] {
+	return func(yield func(placement.Structure) bool) {
+		for _, u := range w.Units {
+			if u.Body != body || u.Def.Kind != protocol.DefStructure {
+				continue
+			}
+			s := placement.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def.ID, Dir: u.Pos.Norm(),
+				Radius: u.Def.Radius, Built: u.Built}
+			if !yield(s) {
+				return
+			}
 		}
-		dir = pl.Cells[cell]
 	}
-	if pl.Water[cell] != (def.Layer == protocol.LayerNaval) {
-		return dir, nil, false
-	}
-	for _, u := range w.Units {
-		if u.Body != body || u.Def.Kind != protocol.DefStructure {
-			continue
-		}
-		d := surfaceDist(b, u.Pos, dir)
-		if d >= u.Def.Radius+def.Radius {
-			continue
-		}
-		if assist == nil && u.Owner == owner && u.Def.ID == def.ID && u.Built < 1 && d <= assistDist {
-			assist = u
-			continue
-		}
-		return dir, nil, false
-	}
-	return dir, assist, true
 }
 
 // surfaceDist is the great-circle distance between two planet-local points,
