@@ -67,6 +67,109 @@ type separation struct {
 	entries []sepEntry   // sorted by (key, unit ID)
 	push    []mathx.Vec3 // per entry: accumulated push this tick
 	crowded []bool       // per entry: touching a unit that is not moving
+
+	// The solid index (T18): structures on bodies with terrain, keyed by
+	// their direction scaled to the body radius, sorted by (key, ID). Rebuilt
+	// at the start of every movement phase.
+	solids    []sepEntry
+	solidCell float64 // cell size; 0 = no structures
+	near      []*Unit // scratch for solidsNear
+}
+
+// indexSolids rebuilds the solid index. The cell size is the largest
+// structure radius plus the largest mobile radius, so every structure a unit
+// can touch is in the 27 cells around it (the index uses points on the body's
+// base sphere, whose chord distance never exceeds the surface distance).
+func (w *World) indexSolids() {
+	s := &w.sep
+	s.solids = s.solids[:0]
+	maxS, maxU := 0.0, 0.0
+	for _, u := range w.Units {
+		if b := w.Body(u.Body); b == nil || b.Terrain == nil {
+			continue
+		}
+		if u.Def.Speed > 0 {
+			maxU = math.Max(maxU, u.Def.Radius)
+			continue
+		}
+		if !solidLayer(u.Layer) {
+			continue
+		}
+		maxS = math.Max(maxS, u.Def.Radius)
+		s.solids = append(s.solids, sepEntry{u: u})
+	}
+	s.solidCell = 0
+	if len(s.solids) == 0 {
+		return
+	}
+	s.solidCell = maxS + maxU + 1
+	for i := range s.solids {
+		e := &s.solids[i]
+		p := e.u.Pos.Norm().Scale(w.Body(e.u.Body).Radius)
+		e.cx, e.cy, e.cz = s.solidCellOf(p)
+		e.key = gridKey(e.u.Body, e.u.Layer, e.cx, e.cy, e.cz)
+	}
+	slices.SortStableFunc(s.solids, func(a, b sepEntry) int { return cmp.Compare(a.key, b.key) })
+}
+
+func (s *separation) solidCellOf(p mathx.Vec3) (x, y, z int32) {
+	return int32(math.Floor(p.X / s.solidCell)), int32(math.Floor(p.Y / s.solidCell)), int32(math.Floor(p.Z / s.solidCell))
+}
+
+// solidLayer reports whether units and structures on layer collide as solids:
+// land and naval. Air and orbital ignore structures.
+func solidLayer(l protocol.Layer) bool {
+	return l == protocol.LayerLand || l == protocol.LayerNaval
+}
+
+// solidsNear returns the structures on u's body and layer that a unit at
+// direction dir might touch, in index order (scratch slice, valid until the
+// next call).
+func (w *World) solidsNear(u *Unit, b *Body, dir mathx.Vec3) []*Unit {
+	s := &w.sep
+	s.near = s.near[:0]
+	if s.solidCell == 0 || !solidLayer(u.Layer) {
+		return s.near
+	}
+	cx, cy, cz := s.solidCellOf(dir.Scale(b.Radius))
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dy := int32(-1); dy <= 1; dy++ {
+			lo := gridKey(u.Body, u.Layer, cx+dx, cy+dy, cz-1)
+			hi := gridKey(u.Body, u.Layer, cx+dx, cy+dy, cz+1)
+			j, _ := slices.BinarySearchFunc(s.solids, lo, func(e sepEntry, k uint64) int { return cmp.Compare(e.key, k) })
+			for ; j < len(s.solids) && s.solids[j].key <= hi; j++ {
+				s.near = append(s.near, s.solids[j].u)
+			}
+		}
+	}
+	return s.near
+}
+
+// solidHit returns the first structure (index order) that a step of u from
+// direction cur to next would end deeper inside than it starts, beyond the
+// SeparationSlack band; nil if the step is clear. Depth is measured by center
+// angle (surface distance), so a step tangent to a footprint never counts as
+// going deeper: units slide along structures and can always walk out of one
+// they were spawned or built on, but never further in (T18).
+func (w *World) solidHit(u *Unit, b *Body, cur, next mathx.Vec3) *Unit {
+	for _, o := range w.solidsNear(u, b, next) {
+		od := o.Pos.Norm()
+		dn := next.Dot(od)
+		if dn <= mathx.Cos(float64((u.Def.Radius+o.Def.Radius)*(1-SeparationSlack))/b.Radius) {
+			continue // outside the footprint (or within the slack band)
+		}
+		if dn <= cur.Dot(od)+1e-12 {
+			continue // not deeper than before (walking out, or sliding along)
+		}
+		return o
+	}
+	return nil
+}
+
+// inFootprint reports whether direction dir is inside u's contact footprint
+// with structure o (center distance under the sum of their radii).
+func inFootprint(u, o *Unit, b *Body, dir mathx.Vec3) bool {
+	return dir.Dot(o.Pos.Norm()) > mathx.Cos((u.Def.Radius+o.Def.Radius)/b.Radius)
 }
 
 // separate pushes overlapping units apart, once per tick after steering.
@@ -145,7 +248,20 @@ func (w *World) separate() {
 			p = p.Scale(maxPush / p.Len())
 		}
 		b := w.Body(u.Body)
+		cur := u.Pos.Norm()
 		dir := u.Pos.Add(p).Norm()
+		if o := w.solidHit(u, b, cur, dir); o != nil {
+			// Pushed (by other units) into a structure: keep only the part
+			// of the push that doesn't go toward it. Structures are solid.
+			in := o.Pos.Norm().ProjectOnPlane(cur).Norm()
+			if k := p.Dot(in); k > 0 {
+				p = p.Sub(in.Scale(k))
+			}
+			dir = u.Pos.Add(p).Norm()
+			if w.solidHit(u, b, cur, dir) != nil {
+				continue
+			}
+		}
 		if w.passableStep(u, b, dir) {
 			w.place(u, b, dir, u.Forward)
 		}

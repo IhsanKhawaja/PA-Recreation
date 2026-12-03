@@ -119,6 +119,29 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   Without it, steering into an obstacle and being pushed straight back cancelled out and the unit stood
   there forever: commanders walking into their own factory, waves trapped between the commander, an
   extractor and a factory. Before: 1962 stuck units over 200 AI-vs-AI games (185 games affected); after: 0.
+- **Solid structures (T18):** for land and naval units, structures on the same body and layer are hard
+  obstacles, from the moment they're placed (`Built = 0` sites too, so nobody gets walled inside a
+  half-built factory). Air and orbital ignore them. The rule: **a unit's move never ends deeper inside
+  a structure's footprint (center distance < sum of radii, minus the `SeparationSlack` band) than it
+  started**. Depth is measured by center angle, so a tangent step never counts as deeper: a unit
+  slides along a structure, and a unit already overlapping one (spawned there, or a structure placed
+  on top of it; placement only checks other structures) can always walk or be pushed out, never in.
+  `solidHit` (avoidance.go) checks a step against a small sorted grid of structures (`indexSolids`,
+  rebuilt at the start of each movement phase, keyed by direction × body radius so chord ≤ surface
+  distance). Where it applies:
+  - *Steering* (`steer`): a step into a structure becomes a full-length step along the footprint's
+    tangent (`solidSlide`), on the side of the unit→structure axis the current waypoint is on (left
+    when dead ahead). Choosing by heading, as separation's slide does, flipped every few ticks,
+    because pure pursuit aims back at the planned line through the structure. If that slide is
+    blocked too (a second structure, a coastline), the terrain slide runs, its headings also checked
+    against structures, and it counts as blocked (replan, give up after `BlockedGiveUp`). A final
+    target inside the structure counts as reached. A unit pressed against a structure with no progress
+    for `SolidGiveUp` (10 s) drops the order: it's walled in, and A* doesn't know about structures.
+  - *Separation* (write phase): a push that would go deeper loses its component toward that
+    structure; if it still would, it is dropped. Units stay soft against each other.
+  Before T18 the push out of a structure was capped at the unit's speed and partly sideways, so a unit
+  that kept steering into one crawled through it (T17 saw a commander walk through 12 overlapping
+  turrets). A* still plans through structures; sliding plus the stall give-up handle it.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
