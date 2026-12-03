@@ -171,3 +171,21 @@ Agent-driven development log. One entry per task.
 - **What worked:** I measured 0 / 500 / 2000 / 5000 units at 59 FPS each, the vsync cap on the dev machine, with no measurable cost over the empty scene. 2000 *selected* units (rings from #9) also hold 59 FPS, so #9's ring follow-up is closed. The pure transform tests check that every chassis rests on the ground, its height matches, handedness is preserved, the cone points forward, and degenerate forwards still give a valid frame.
 - **What went wrong:** The first capture showed "50 FPS", which turned out to be startup frames, not a regression. I added the averaged frame-time readout to settle it rather than eyeballing the counter. The first capture was also from the planet's night side, where ambient light alone makes team colors hard to read; the PR screenshot is from the sun side. Merging main into the #9 branch hit a DEVLOG conflict (both sides appended an entry); I resolved it by keeping both in time order.
 - **How I steered / corrected the agent:** Ihsan asked me to handle PR #14 and continue with the next step, holding off on any major issue. #10 is blocked (it needs #9 merged and Lane B's defs), so I took #8, which also includes the two rendering follow-ups Ihsan had moved into it.
+
+## 2026-12-02 23:45 — #10 Lane C: build menu, placement ghost, factory queue, resource bar
+- **Session/branch:** `lane-c/10-build-menu` from fresh `main` (after #14, #17, #13, #16 and #18 merged) → PR to main
+- **What was built:**
+  - `hud.go` is pure logic:
+    - a context keymap (`ctxUnits`, `ctxFactory`, `ctxBuildMenu`, `ctxPlacing`) resolved most-specific-first, with build-list letters taken from catalog `Hotkey`s
+    - selection roles: builders, and factories of the same def as the first one
+    - placement rules mirrored from the sim: snap to a metal spot within reach, land/water checked under the whole footprint (center plus 6 edge samples), no overlap with other structures
+    - the economy's efficiency formula, panel layout, and build / queue / cancel / attack commands
+  - `hudraw.go` draws the build menu (bottom-left), the factory panel (bottom-right, queued counts per unit), a green/red placement ghost through the instanced renderer plus a footprint ring, and a metal/energy resource bar with a "LOW METAL: builds at N%" warning. It also has a screenshot demo hook (`-demo-place`, `-demo-target`).
+  - `input.go` routes keys through the keymap, and UI clicks never fall through to the world. Shift keeps placing, and shift queues 5. Esc cancels placement, then closes the menu, then quits (raylib's Esc-to-exit is turned off). Right-click on an enemy sends `CmdAttack` (the #9 follow-up).
+  - Protocol (additive): `DefInfo.NeedsMetalSpot`, `UnitState.Queue`.
+- **What worked:** I tested placement on a hand-built 6-cell octahedron "planet", so the client tests still don't import the sim. The keymap test includes a factory letter shadowing a global one ('s'), which is the case the later P = patrol / P = fabricator keys need. The tests passed on the first run.
+- **What went wrong:**
+  - The client can't mirror the metal-spot rule from data (no field in `DefInfo`) and can't show factory queues (the sim's `Unit.Queue` isn't in the snapshot). I added both protocol fields but didn't fill them in the sim, because that's outside Lane C, and raised it for a decision. Until then the extractor ghost is green on any land, not only on metal spots. The PR says so plainly.
+  - Adding the `Queue` slice made `UnitState` non-comparable, which broke a `slices.Equal` in my #8 fake-unit test; I switched it to `reflect.DeepEqual`.
+  - The first demo capture showed the attack-move hint. Debug printing showed real keypresses (`o`, `u`) arriving while the capture window had focus, so screenshot mode now ignores the keyboard.
+- **How I steered / corrected the agent:** Ihsan merged the Lane C PRs and asked me to pull main, resolve what I could, stop with options on any major issue, and then take the next batch. Pulling main gave no conflicts (fresh branch). The contract gap is the open decision.

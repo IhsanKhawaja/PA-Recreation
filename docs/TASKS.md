@@ -38,9 +38,11 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #8 Instanced unit rendering by chassis + team color
   - [ ] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement).
 - [x] #9 Picking, click/box select, right-click move
-  - [ ] Follow-up (#9): right-click on an enemy unit should send `CmdAttack`; for now right-click always moves to the terrain point.
+  - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
-- [ ] #10 Build menu, placement ghost, factory queue, resource bar
+- [x] #10 Build menu, placement ghost, factory queue, resource bar
+  - [ ] **Needs a decision (Ihsan):** #10 added `DefInfo.NeedsMetalSpot` and `UnitState.Queue` to protocol, but the sim doesn't fill them yet (one line each: `defs.Info` and `World.Snapshot`, outside Lane C). Until then the extractor ghost doesn't snap to or require metal spots, and the factory panel shows no queued counts.
+  - [ ] Follow-up (#10): no screenshot of the factory panel yet, because no factory exists until #7 lands. Its logic is unit tested.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
 ## Phase 2 — Combat + opponent (hours 20–28)
