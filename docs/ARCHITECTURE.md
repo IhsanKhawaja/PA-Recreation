@@ -595,14 +595,17 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
     with `math.*` on amd64, identical everywhere. `math.Sqrt`, `Abs`, `Floor`, `Min`/`Max` are exact
     and stay.
   - **Guard:** `TestNoFusableFloatMath` (`sim/fma_test.go`) type-checks the sim's packages (`sim`,
-    `mathx`, `nav`, `planet`, `econ`, `defs`, `geo`) and fails on any unrounded float product, `*=` on
-    a float, or a non-portable `math` function, naming the file and line. It's static, so it doesn't
+    `mathx`, `nav`, `planet`, `econ`, `defs`, `geo`) plus `internal/ai` (`fmaCommandDirs`) and fails
+    on any unrounded float product, `*=` on a float, or a non-portable `math` function, naming the file
+    and line. It's static, so it doesn't
     change when sim behavior changes (a golden state value would need updating in every sim PR).
     `TestTrigGolden` pins the trig results to fixed bits. The dynamic check is the cross-build
     comparison in WORKFLOW.md.
-  - **Not covered:** `internal/ai` computes commands from floats and still has 4 unrounded products
-    and a `math.Sin/Cos` (`ai.go`). They didn't change any measured game, but an AI that should run on
-    every peer in lockstep needs the same treatment (TASKS.md). The client is free to use anything.
+  - **The AI follows the same rules (T14).** `internal/ai` turns floats into commands, and an AI that
+    runs on every peer in lockstep (or in a replay) must pick the same commands in every build, so it
+    rounds products and uses `mathx` trig too. `fmaPending` in the test exempts `ai.canPlace` until
+    PR #46 replaces it with the shared, already-rounded `placement.Check`. The client is free to use
+    anything.
 - Protocol types round-trip through `encoding/gob`, which proves they are plain data.
 
 ## Pathfinding (`internal/sim/nav`)
