@@ -23,10 +23,11 @@ cmd/simbench ──► internal/sim
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement, `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
-| `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. Only the commander until Lane B (#5). | protocol |
+| `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 7 structures and 13 units, with a balance-intent comment block. | protocol |
+| `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
 | `internal/client` | raylib window, orbit camera, planet mesh, frame loop. **Never imports sim.** | protocol, mathx, raylib |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App`. | sim, client, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. | sim |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. | sim, defs |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -64,7 +65,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
-  enemy. Build must be in the unit's `Builds`; placement rules are checked by Lane B. Queue/Cancel
+  enemy. Build must be in the unit's `Builds` and pass `CanPlace` (the order stores the snapped site). Queue/Cancel
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
   orders but not a factory queue.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
@@ -78,6 +79,21 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
   cell and naval never a land cell. A blocked unit slides along the boundary and gives up the order after 2 s.
   Bookkeeping is in the unexported `Unit.move`, which isn't hashed yet (positions are).
+- **Economy** (`economy.go` + `econ`, Lane B): each tick, Income and Capacity are summed from finished
+  units' `Production`/`Storage`. Players start with full storage. `econ.Step` runs per player in ID order
+  over that player's `BuildJob`s (sorted by builder). Efficiency per resource is `min(1, (stored + income·dt) /
+  (demand·dt))`, so storage drains before throttling. A build progresses at the minimum efficiency of the
+  resources it requests and consumes both at that rate. Surplus above capacity is wasted.
+- **Construction** (`build.go`, Lane B): `collectBuilds` (called from the economy phase, read-only) lists
+  builders working on a placed structure within `BuildRange + radius`, plus finished factories with a queue.
+  `updateConstruction` applies the granted progress (`Req.Progress × Factor × dt`; health rises with
+  progress), then in unit-ID order: places a structure at `Built = 0` when its builder is in range, joins
+  an unfinished structure of the same def at the same spot (group build orders), inserts an `OrderMove`
+  in front of the build to walk into range (dropped once in range; the build order is dropped if the
+  site turns out unreachable), and spawns factory output on the first passable cell for its layer
+  around the factory. Placement (`CanPlace`): structure on the right surface (naval layer = water),
+  extractors on a metal spot (snapped to its center), no overlap with other structures.
+  Bookkeeping is in the unexported `Unit.build`, which is hashed.
 - **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
   spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
   which is about antipodal for 2 players.
@@ -150,6 +166,11 @@ without the client importing the sim.
 - Same RNG state gives a `planet.Generate` result that `reflect.DeepEqual`s the first.
 - Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
+- Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
+- **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
+  the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
+  changes codegen. Movement alone shows it, so it isn't construction-specific. This matters for
+  replays and multiplayer across builds and architectures (see TASKS.md).
 - Protocol types round-trip through `encoding/gob`, which proves they are plain data.
 
 ## Pathfinding (`internal/sim/nav`)
@@ -167,6 +188,7 @@ without the client importing the sim.
 
 ## Known gaps / next steps
 
-- Economy and construction phases are still stubs (Lane B #6, #7). Local avoidance (#3) is not done:
-  units on the same path overlap.
+- Local avoidance (#3) is not done: units on the same path overlap, and factory output can spawn
+  on top of a previous unit that hasn't moved away.
+- The snapshot has no factory queue or progress yet; the #10 factory UI will need an additive protocol field.
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
