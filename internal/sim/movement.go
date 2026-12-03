@@ -1,9 +1,300 @@
 package sim
 
-// updateMovement executes movement orders for one tick.
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
+)
+
+// Movement tuning. Placeholders until defs grow per-unit values.
+const (
+	// TurnRate is how fast a unit's heading turns, in radians per second.
+	// A full reversal takes π/TurnRate seconds, so turns are never instant.
+	TurnRate = 2 * math.Pi
+
+	// ArriveDist is the surface distance at which a move order counts as
+	// done: the unit is placed on the target and the order is popped.
+	ArriveDist = 0.5
+
+	// BlockedGiveUp is how many consecutive ticks a unit may be blocked by
+	// impassable terrain before it drops its move order (it stops at the boundary).
+	BlockedGiveUp = 2 * TickRate
+
+	// Lookahead is how far ahead along the planned segment a unit aims (pure
+	// pursuit). Following the segment, not just heading for its end, keeps the
+	// unit on the line the path planner proved passable.
+	Lookahead = 10.0
+)
+
+// slideAngles are the heading offsets (radians, from the desired heading) a
+// blocked unit tries, in order, to slide along a coastline.
+var slideAngles = [...]float64{0.35, -0.35, 0.8, -0.8, 1.25, -1.25, math.Pi / 2, -math.Pi / 2}
+
+// moveState is per-unit movement bookkeeping for Orders[0]. Not part of the
+// protocol. Reset whenever the current order changes.
+type moveState struct {
+	blocked int          // consecutive ticks blocked by impassable terrain
+	planned bool         // path computed for the current order
+	path    []mathx.Vec3 // waypoint directions (unit vectors); the last is the destination
+	next    int          // index of the waypoint being steered to
+	from    mathx.Vec3   // start of the current segment (previous waypoint, or where the order began)
+}
+
+// steerResult is the outcome of one tick of steering toward a point.
+type steerResult uint8
+
+const (
+	steerMoving  steerResult = iota
+	steerArrived             // reached the point
+	steerGaveUp              // blocked by terrain for BlockedGiveUp ticks
+)
+
+// updateMovement executes movement orders for one tick, in unit-ID order.
 //
-// Owned by Lane A (#2, #3, #4). Kickoff stub: does nothing yet, so units
-// with Move orders stay put. Helpers available: surfaceRadius (snapping per
-// layer), Unit.Cell as the geo hint, Body.Terrain (CellAtFrom, HeightAtFrom,
-// WaterAt, Neighbors), TickDT, Def.Speed and Def.Radius.
-func (w *World) updateMovement() {}
+// Owned by Lane A (#2, #3, #4). On the first tick of a Move or AttackMove
+// order, land and naval units plan an A* path (once per order, via Body.Nav);
+// air flies straight. Units then steer along the great circle to each
+// waypoint in turn: the heading turns at TurnRate, the unit advances at up to
+// Def.Speed (slower while facing away), and it is snapped to its layer's
+// surface every tick. Land units never enter water cells and naval units never
+// enter land cells. An unreachable target sends the unit to the closest
+// reachable cell instead.
+func (w *World) updateMovement() {
+	for _, u := range w.Units {
+		if u.Def.Speed <= 0 || len(u.Orders) == 0 {
+			continue
+		}
+		o := u.Orders[0]
+		if o.Kind != OrderMove && o.Kind != OrderAttackMove {
+			continue
+		}
+		b := w.Body(u.Body)
+		if b == nil || b.Terrain == nil || o.Body != u.Body {
+			u.popOrder()
+			continue
+		}
+		if !u.move.planned {
+			w.planPath(u, b, o.Pos)
+		}
+		if len(u.move.path) == 0 {
+			u.popOrder() // nowhere reachable to go
+			continue
+		}
+		for {
+			final := u.move.next == len(u.move.path)-1
+			r := w.steer(u, b, u.move.from, u.move.path[u.move.next], final)
+			if r == steerArrived && !final {
+				// Passed an intermediate waypoint: the next segment starts at the
+				// waypoint itself (the planned line), and we steer on this tick.
+				u.move.from = u.move.path[u.move.next]
+				u.move.next++
+				continue
+			}
+			if r != steerMoving {
+				u.popOrder()
+			}
+			break
+		}
+	}
+}
+
+// planPath computes u's waypoints toward target for the current order. Called
+// once per order. Land and naval units path over the body's nav mesh; if the
+// target is reachable the final waypoint is the exact ordered point, otherwise
+// the closest reachable cell. Air (and bodies without a nav mesh) go straight.
+func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
+	u.move.planned = true
+	u.move.next = 0
+	u.move.from = u.Pos.Norm()
+	goal := target.Norm()
+	if goal == (mathx.Vec3{}) {
+		u.move.path = nil
+		return
+	}
+	if b.Nav == nil || !nav.Paths(u.Layer) {
+		u.move.path = []mathx.Vec3{goal}
+		return
+	}
+	w.pathRequests++
+	p := b.Nav.FindPath(u.Layer, u.Cell, b.Terrain.CellAt(goal))
+	path := make([]mathx.Vec3, 0, len(p.Waypoints)+1)
+	for _, c := range p.Waypoints {
+		path = append(path, b.Terrain.Cells[c])
+	}
+	if p.Reached {
+		if len(path) > 0 {
+			path = path[:len(path)-1] // replace the goal cell's center with the exact point
+		}
+		path = append(path, goal)
+	}
+	u.move.path = path
+}
+
+// popOrder removes the current order and resets movement state.
+func (u *Unit) popOrder() {
+	u.Orders = u.Orders[1:]
+	if len(u.Orders) == 0 {
+		u.Orders = nil
+	}
+	u.move = moveState{}
+}
+
+// steer moves u one tick along the segment from → target on body b (both
+// planet-local directions), aiming Lookahead ahead on the segment.
+// A final target must be reached within ArriveDist (and the unit is placed on
+// it); an intermediate waypoint counts as passed within waypointDist, without
+// moving, so the caller can steer on to the next waypoint in the same tick.
+func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool) steerResult {
+	cur := u.Pos.Norm()
+	goal := target.Norm()
+	if goal == (mathx.Vec3{}) {
+		return steerArrived
+	}
+	radius := u.Pos.Len()
+	remaining := cur.AngleTo(goal) * radius // surface distance
+	if !final {
+		if remaining <= waypointDist(u) {
+			return steerArrived
+		}
+	} else if remaining <= ArriveDist {
+		w.place(u, b, goal, u.Forward)
+		return steerArrived
+	}
+
+	// Desired heading: the great-circle direction toward the aim point on the
+	// segment. Exactly antipodal, every direction is a great circle; keep the
+	// current heading.
+	fwd := u.Forward.ProjectOnPlane(cur).Norm()
+	if fwd == (mathx.Vec3{}) {
+		fwd = defaultForward(cur)
+	}
+	aim := pursuit(cur, from, goal, Lookahead/radius)
+	want := aim.ProjectOnPlane(cur).Norm()
+	if want == (mathx.Vec3{}) {
+		want = fwd
+	}
+	fwd = turnToward(cur, fwd, want, TurnRate*TickDT)
+
+	// Speed falls off with heading error: full speed when facing the goal,
+	// zero when facing more than 90° away (turn first, then go).
+	speed := u.Def.Speed * math.Max(0, fwd.Dot(want))
+	dist := math.Min(speed*TickDT, remaining)
+	if dist <= 0 {
+		u.Forward = fwd
+		return steerMoving
+	}
+
+	next, nextFwd := advance(cur, fwd, dist/radius)
+	if !w.passableStep(u, b, next) {
+		// Blocked: slide along the boundary by trying headings increasingly
+		// far from the desired one (deterministic order).
+		ok := false
+		left := cur.Cross(want)
+		for _, a := range slideAngles {
+			h := want.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a)))
+			if next, nextFwd = advance(cur, h, dist*math.Cos(a)/radius); w.passableStep(u, b, next) {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			u.Forward = fwd
+			u.move.blocked++
+			if u.move.blocked >= BlockedGiveUp {
+				return steerGaveUp
+			}
+			return steerMoving
+		}
+	}
+	u.move.blocked = 0
+	w.place(u, b, next, nextFwd)
+	return steerMoving
+}
+
+// pursuit returns the point look radians ahead of cur's progress along the
+// great-circle segment a → b, or b once that passes the end. If the segment is
+// degenerate (a == b or antipodal) it returns b.
+func pursuit(cur, a, b mathx.Vec3, look float64) mathx.Vec3 {
+	// Tangent at a toward b. Its length is sin(angle a→b); near 0 (a ≈ b or
+	// a ≈ −b) the direction is floating-point noise, so aim straight at b.
+	t := b.ProjectOnPlane(a)
+	if t.Len() < 1e-6 {
+		return b
+	}
+	t = t.Norm()
+	theta := a.AngleTo(b)
+	s := math.Atan2(cur.Dot(t), cur.Dot(a)) // cur's progress angle along the segment
+	s = mathx.Clamp(s, 0, theta) + look
+	if s >= theta {
+		return b
+	}
+	return a.Scale(math.Cos(s)).Add(t.Scale(math.Sin(s)))
+}
+
+// waypointDist is how close a unit must get to an intermediate waypoint before
+// steering on to the next: its own radius (at least ArriveDist), so it rounds
+// corners instead of stopping on every waypoint.
+func waypointDist(u *Unit) float64 { return math.Max(ArriveDist, u.Def.Radius) }
+
+// passableStep reports whether u may move into direction next. Air ignores
+// terrain. A unit already on an impassable cell (e.g. spawned on the shore) may
+// move anywhere, so it can walk out.
+func (w *World) passableStep(u *Unit, b *Body, next mathx.Vec3) bool {
+	pl := b.Terrain
+	var water bool
+	switch u.Layer {
+	case protocol.LayerLand:
+		water = false
+	case protocol.LayerNaval:
+		water = true
+	default:
+		return true
+	}
+	if pl.Water[u.Cell] != water {
+		return true
+	}
+	c := pl.CellAtFrom(next, u.Cell)
+	return pl.Water[c] == water
+}
+
+// place puts u at direction dir on b, snapped to its layer's surface, with
+// heading fwd (re-projected onto the tangent plane).
+func (w *World) place(u *Unit, b *Body, dir, fwd mathx.Vec3) {
+	r, cell := surfaceRadius(b, u.Layer, dir, u.Cell)
+	u.Pos = dir.Scale(r)
+	u.Cell = cell
+	if f := fwd.ProjectOnPlane(dir).Norm(); f != (mathx.Vec3{}) {
+		u.Forward = f
+	}
+}
+
+// turnToward rotates the tangent heading fwd toward want about the surface
+// normal up by at most maxAngle radians. Both inputs are unit tangents at up.
+// When want is exactly behind, it turns in a fixed direction (deterministic).
+func turnToward(up, fwd, want mathx.Vec3, maxAngle float64) mathx.Vec3 {
+	angle := fwd.AngleTo(want)
+	if angle <= maxAngle {
+		return want
+	}
+	// Signed rotation about up: positive when want is counter-clockwise of fwd.
+	side := up.Dot(fwd.Cross(want))
+	sign := 1.0
+	if side < 0 {
+		sign = -1
+	}
+	left := up.Cross(fwd) // fwd rotated +90° about up
+	a := sign * maxAngle
+	return fwd.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a))).Norm()
+}
+
+// advance moves the unit direction cur along the great circle with tangent
+// fwd by angle radians, returning the new direction and the parallel-
+// transported heading there.
+func advance(cur, fwd mathx.Vec3, angle float64) (mathx.Vec3, mathx.Vec3) {
+	c, s := math.Cos(angle), math.Sin(angle)
+	next := cur.Scale(c).Add(fwd.Scale(s)).Norm()
+	nextFwd := fwd.Scale(c).Sub(cur.Scale(s)).Norm()
+	return next, nextFwd
+}
