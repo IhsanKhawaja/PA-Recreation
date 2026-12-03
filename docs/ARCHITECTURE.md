@@ -88,7 +88,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
   enemy. Build must be in the unit's `Builds` and pass `CanPlace` (the order stores the snapped site). Queue/Cancel
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
-  orders but not a factory queue.
+  orders but not a factory queue. `CmdQueueUnit` always appends to the back of the factory queue and ignores
+  `Append` (the usual RTS behavior; decided in T10, so `Append=false` does *not* replace the queue). `CmdAssist`
+  (T10) goes to mobile builders and targets an own structure on the same body: unfinished → an `OrderBuild` with
+  `Target` already set (it joins that build), finished factory → an `OrderAssist`. `CmdSetRally` (T10) goes to
+  structures that build units (finished or not) and sets `Unit.Rally`; zero `Pos` clears it.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
@@ -129,9 +133,23 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `updateConstruction` applies the granted progress (`Req.Progress × Factor × dt`; health rises with
   progress), then in unit-ID order: places a structure at `Built = 0` when its builder is in range, joins
   an unfinished structure of the same def at the same spot (group build orders), inserts an `OrderMove`
-  in front of the build to walk into range (dropped once in range; the build order is dropped if the
-  site turns out unreachable), and spawns factory output on the first passable cell for its layer
-  around the factory. Placement (`CanPlace`): structure on the right surface (naval layer = water),
+  in front of the build to walk into range (dropped once in range), and spawns factory output on the first
+  passable cell for its layer around the factory.
+  - *Re-approach (T10 fix):* if an approach move ends out of range, the builder approaches again as long as the
+    last attempt got it at least `approachProgress` (1) closer, up to `maxApproaches` (5) in a row; an attempt
+    with no progress means the site is unreachable and the build order is dropped. Reaching range resets the
+    count, so a builder pushed away mid-build always walks back. Before T10 any second approach for the same
+    order dropped it, abandoning half-built structures (found by the T9c AI work).
+  - *Assist (T10):* an `OrderBuild` with `Target` set behaves like any helper. An `OrderAssist` on a finished
+    factory walks into range and emits a `BuildJob` with `Assist` set and `Target` = the factory, at the
+    builder's `BuildRate` for the factory's current queue item (`Unit.producing`); its progress goes to the
+    factory's `build.progress`. The order lasts until the factory dies or the builder gets another order (an
+    empty queue just idles the helper, as in PA).
+  - *Rally points (T10):* a factory with `Rally` set gives each mobile unit it spawns an `OrderMove` there
+    (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
+    `Rally` is hashed and exported as `UnitState.Rally`.
+  - *Production progress (T10):* `UnitState.QueueProgress` is `build.progress` when it belongs to `Queue[0]`,
+    else 0. Placement (`CanPlace`): structure on the right surface (naval layer = water),
   extractors on a metal spot (snapped to its center), no overlap with other structures.
   Bookkeeping is in the unexported `Unit.build`, which is hashed.
 - **Combat** (`combat.go`, Phase 2): `updateCombat` runs right after `applyCommands`, in unit-ID order.
@@ -343,8 +361,8 @@ without the client importing the sim.
     the base.
   - *Body filter:* `observe` drops every unit not on the AI's body, so units in transit (Body 0) and units on the
     moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`).
-- **Resuming abandoned factories (T9c).** The sim drops a build order whose builder needs a second approach, leaving
-  the structure unfinished, and `count` would treat it as built forever. `trackProgress` remembers, per unfinished
+- **Resuming abandoned factories (T9c).** The sim dropped a build order whose builder needed a second approach, leaving
+  the structure unfinished (fixed in the sim by T10, see Construction; this workaround is now a safety net), and `count` would treat it as built forever. `trackProgress` remembers, per unfinished
   structure ID, when its progress last changed. `resumeSite` sends an idle builder (before `nextBuild`) to the closest
   own unfinished *unit-building* land structure (factory or launcher) that hasn't progressed for 10 s, has no
   reservation at its site and is within the builder's leash walk, building at its exact center so the sim's assist
@@ -428,11 +446,16 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - only `localPlayer` (1) units can be selected.
 - `selection` is a sorted ID set. `prune` drops dead units and units that changed owner every frame.
 - Right-click order:
+  - decided by `rightClickCommands` (`rightclick.go`, pure and tested, T10);
   - enemy unit: `CmdAttack`;
+  - own unfinished structure or factory with builders selected: `CmdAssist` for the builders, `CmdMove` to the
+    click point for other selected mobile units; the cursor shows "right-click: assist";
+  - terrain with only factories (no mobile units) selected: `CmdSetRally`;
   - terrain: `CmdMove` (shift = `Append`);
   - **A** then right-click: `CmdAttackMove`;
   - **S**: `CmdStop`.
 - Selected units get a double ring on the surface (immediate-mode lines), and the drag box is drawn while dragging.
+  A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
 
 **Build menu, placement, factory queue, resource bar (`hud.go`, `hudraw.go`).**
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
@@ -453,7 +476,8 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - **Ghost:** green or red with a reason. Left-click sends `CmdBuild` (shift keeps placing and sets
   `Append`). Right-click or Esc cancels.
 - **Factory panel** (bottom-right): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
-  Right-click sends `CmdCancelQueue`. Counts come from `UnitState.Queue`.
+  Right-click sends `CmdCancelQueue`. Counts come from `UnitState.Queue`. The row of the item in production
+  (`Queue[0]`) has a green progress bar along its bottom from `UnitState.QueueProgress` (T10).
 - **Resource bar** (top center): stored/capacity, income and demand, and "LOW METAL: builds at N%" when
   `efficiency` (same formula as `sim/econ`) is below 1.
 - UI rows swallow clicks, so they never reach selection or orders.
@@ -580,11 +604,10 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - The crowd constants (#3) get real groups from the AI's waves. The playtest found units stuck on
   obstacles (fixed by sliding, above) but no crowd problem that retuning the constants would fix, so
   they're unchanged.
-- The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - Combat is in the sim and the client draws projectiles, health bars and death flashes. Commander
   death ends the game (game-over overlay in `client/gameover.go`). AI waves re-aim and focus the
   commander, but don't retreat or regroup.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
-- The client doesn't draw planned paths, factory production progress, or rally points (none are in the protocol yet).
+- The client doesn't draw planned paths (not in the protocol).

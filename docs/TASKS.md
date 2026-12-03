@@ -57,10 +57,14 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [x] Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`. Done in #7.
 - [x] #7 Commander + fabricators build structures; factories with build queues
   - [x] Follow-up (#10, protocol): each factory's queue in `UnitState.Queue` (#19 protocol + #22 sim).
-  - [ ] Follow-up (#10, protocol): progress of the item in production isn't in `UnitState` yet (the sim has it in `Unit.build.progress`).
-  - [ ] Follow-up: `CmdQueueUnit` ignores `Append` (it always adds to the back, the usual RTS behavior). Decide whether `Append=false` should replace the queue.
-  - [ ] Follow-up: right-clicking an unfinished friendly structure should send an "assist" order. Today builders only join a structure when given the same build order at the same spot.
-  - [ ] Follow-up: factory rally points. New units stand at the factory exit; #3 separation pushes the next one aside, so it works, but they pile up there until moved.
+  - [x] Follow-up (#10, protocol): progress of the item in production isn't in `UnitState` yet (the sim has it in `Unit.build.progress`). Done in T10: `UnitState.QueueProgress`, drawn as a bar on the factory panel's front item.
+  - [x] Follow-up: `CmdQueueUnit` ignores `Append` (it always adds to the back, the usual RTS behavior). Decide whether `Append=false` should replace the queue. Decided in T10 (PM): keep always-append; documented in ARCHITECTURE.
+  - [x] Follow-up: right-clicking an unfinished friendly structure should send an "assist" order. Today builders only join a structure when given the same build order at the same spot. Done in T10: `CmdAssist`; also assists a finished factory's production (`OrderAssist`).
+  - [x] Follow-up: factory rally points. New units stand at the factory exit; #3 separation pushes the next one aside, so it works, but they pile up there until moved. Done in T10: `CmdSetRally` (right-click with only factories selected), `UnitState.Rally`, marker drawn for selected factories.
+  - [x] Bug (found by T9c/#43): a build order was dropped when its builder needed a second approach (pushed out of range, or the first approach ended short), abandoning the structure. Fixed in T10: re-approach while each attempt makes progress (max 5 in a row), reset on reaching range.
+  - [ ] Follow-up (T10): the AI's `resumeSite` workaround (T9c) for the approach bug is now only a safety net; consider removing it or extending it to turrets/extractors once AI behavior is re-measured.
+  - [ ] Follow-up (T10): no way to clear a rally point from the UI yet (the sim accepts `CmdSetRally` with zero `Pos`); and the rally marker is drawn only for selected factories.
+  - [ ] Follow-up (T10): the factory panel shows the first selected factory's progress only; with several factories selected the others aren't shown.
 - [ ] Determinism across builds: a `-race` build hashes differently from a normal build once units move (FMA fusion; the Go spec allows it). Same-binary determinism is tested and holds. Before replays or multiplayer, force rounding in hot float paths (explicit `float64(x*y) + z`) or confirm every peer runs the same binary. See ARCHITECTURE.md.
 ### Lane C: client + controls (internal/client)
 - [x] #8 Instanced unit rendering by chassis + team color
