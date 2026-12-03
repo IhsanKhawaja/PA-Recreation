@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -210,10 +211,14 @@ func isFactory(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo
 // over the visible "metal" spot or "water"/"land" cell nearest the screen
 // center, so the capture shows the ghost there. Runs before updateHover.
 func (a *App) demoMouse(alpha float64) {
-	if a.cfg.ScreenshotPath == "" || a.cfg.DemoTarget == "" || len(a.planets) == 0 {
+	if a.cfg.ScreenshotPath == "" || a.cfg.DemoTarget == "" {
 		return
 	}
-	pm := a.planets[0]
+	i := slices.IndexFunc(a.planets, func(pm *planetMesh) bool { return pm.body == a.focus })
+	if i < 0 {
+		return
+	}
+	pm := a.planets[i]
 	td := &pm.terrain
 	cam := a.cam.Camera3D()
 	camPos := mvec(cam.Position)

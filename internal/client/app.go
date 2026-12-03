@@ -33,6 +33,8 @@ type Config struct {
 	ScreenshotFrames int
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
+	// Focus is the body the camera starts on (0 = the local player's start body).
+	Focus protocol.BodyID
 
 	// FakeUnits, if positive, appends that many client-only fake units of
 	// every chassis to each snapshot (rendering stress test; see fake.go).
@@ -62,6 +64,7 @@ type App struct {
 	terrain  []protocol.TerrainData
 	planets  []*planetMesh
 	cam      OrbitCamera
+	focus    protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
 	prev     protocol.Snapshot
 	curr     protocol.Snapshot
 	acc      float64 // seconds of sim time not yet stepped
@@ -74,6 +77,7 @@ type App struct {
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
+	fakeBody   protocol.BodyID                     // body the fake units live on
 	quit       bool                                // Esc with nothing to cancel
 	restartReq bool                                // Enter on the game-over screen
 	light      *lighting
@@ -101,11 +105,13 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
-	if cfg.FakeUnits > 0 && len(terrain) > 0 {
+	first := a.sim.Snapshot()
+	a.focus = initialFocus(cfg.Focus, first, localPlayer)
+	if td, ok := a.terrainOf(a.focus); ok && cfg.FakeUnits > 0 {
 		for _, d := range fakeDefs() {
 			a.catalog[d.ID] = d
 		}
-		td := terrain[0]
+		a.fakeBody = td.Body
 		loc := geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
 		surf := make([]float64, len(td.Heights))
 		for i, h := range td.Heights {
@@ -118,10 +124,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	}
 	a.curr = a.snapshot()
 	a.prev = a.curr
-	radius := 500.0
-	if len(a.curr.Bodies) > 0 {
-		radius = a.curr.Bodies[0].Radius
-	}
+	radius := a.bodyRadius(a.focus)
 	a.cam = NewOrbitCamera(radius)
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 {
 		a.cam.Yaw, a.cam.Pitch = cfg.CamYaw, cfg.CamPitch
@@ -129,18 +132,30 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	if cfg.CamDist != 0 {
 		a.cam.Dist = mathx.Clamp(cfg.CamDist*radius, a.cam.MinDist, a.cam.MaxDist)
 	}
-	if len(terrain) > 0 {
-		t := terrain[0]
-		water := 0
-		for _, w := range t.Water {
-			if w {
-				water++
-			}
-		}
-		a.cellInfo = fmt.Sprintf("cells %d  water %.0f%%  metal %d",
-			len(t.Cells), 100*float64(water)/float64(len(t.Cells)), len(t.MetalSpots))
-	}
+	a.setFocus(a.focus)
 	return a
+}
+
+// terrainOf returns the static terrain of body id.
+func (a *App) terrainOf(id protocol.BodyID) (protocol.TerrainData, bool) {
+	for _, td := range a.terrain {
+		if td.Body == id {
+			return td, true
+		}
+	}
+	return protocol.TerrainData{}, false
+}
+
+// setFocus points the camera at body id, keeping the zoom relative to the
+// body's size, and updates the terrain readout.
+func (a *App) setFocus(id protocol.BodyID) {
+	old := a.bodyRadius(a.focus)
+	a.focus = id
+	a.cam.Reframe(old, a.bodyRadius(id))
+	a.cellInfo = bodyLabel(id, a.curr)
+	if td, ok := a.terrainOf(id); ok {
+		a.cellInfo += "  " + terrainSummary(td)
+	}
 }
 
 // Run opens the window and runs the frame loop until it is closed.
@@ -162,7 +177,8 @@ func (a *App) Run() {
 	a.unitR = newUnitRenderer(a.light)
 	defer a.unitR.unload()
 	for _, td := range a.terrain {
-		a.planets = append(a.planets, newPlanetMesh(td, a.light))
+		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
+		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon))
 	}
 	defer func() {
 		for _, pm := range a.planets {
@@ -197,9 +213,11 @@ func (a *App) Run() {
 		}
 		alpha := a.acc / dt
 
-		focus := a.bodyPos(1, alpha)
-		a.cam.Target = vec(focus)
-		a.cam.Update(frame, a.bodyRadius(1))
+		if a.cfg.ScreenshotPath == "" && rl.IsKeyPressed(rl.KeyTab) {
+			a.setFocus(nextFocus(a.focus, a.curr))
+		}
+		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
+		a.cam.Update(frame, a.bodyRadius(a.focus))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
@@ -228,7 +246,7 @@ func (a *App) Run() {
 func (a *App) snapshot() protocol.Snapshot {
 	s := a.sim.Snapshot()
 	if a.fakeTerr != nil {
-		s.Units = fakeUnits(a.fakeHomes, s.Tick, terrainBody(a.terrain), a.fakeTerr, s.Units)
+		s.Units = fakeUnits(a.fakeHomes, s.Tick, a.fakeBody, a.fakeTerr, s.Units)
 	}
 	return s
 }
@@ -248,8 +266,6 @@ func (a *App) restart() {
 	a.combat.fx = a.combat.fx[:0]
 	a.combat.shots = a.combat.shots[:0]
 }
-
-func terrainBody(t []protocol.TerrainData) protocol.BodyID { return t[0].Body }
 
 // bodyPos interpolates body id's position between the last two snapshots.
 func (a *App) bodyPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
@@ -280,13 +296,17 @@ func findBody(s protocol.Snapshot, id protocol.BodyID) (protocol.BodyState, bool
 	return protocol.BodyState{}, false
 }
 
-// updateHover picks the terrain under the mouse cursor.
+// updateHover picks the terrain under the mouse cursor. Only the focused
+// body is picked, so ground orders and placement always target it.
 func (a *App) updateHover(alpha float64) {
 	a.hover = hoverInfo{}
 	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.cam.Camera3D())
 	origin, dir := mvec(ray.Position), mvec(ray.Direction)
 	bestDist := math.Inf(1)
 	for _, pm := range a.planets {
+		if pm.body != a.focus {
+			continue
+		}
 		center := a.bodyPos(pm.body, alpha)
 		local, cell, ok := pm.pick(origin, dir, center)
 		if d := local.Add(center).Dist(origin); ok && d < bestDist {
@@ -344,7 +364,7 @@ func (a *App) draw(alpha float64) {
 	}
 	a.drawSelectionOverlay()
 	a.drawHUD()
-	help := "left: select (drag = box, shift = add)   right: move / attack   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   esc: cancel / quit"
+	help := "left: select (drag = box, shift = add)   right: move / attack   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}

@@ -30,6 +30,17 @@ func NewOrbitCamera(radius float64) OrbitCamera {
 	}
 }
 
+// Reframe switches the camera to a body of radius newR from one of radius
+// oldR: the distance keeps its ratio to the radius, and the zoom limits follow.
+func (c *OrbitCamera) Reframe(oldR, newR float64) {
+	if oldR <= 0 || newR <= 0 {
+		return
+	}
+	fresh := NewOrbitCamera(newR)
+	c.MinDist, c.MaxDist = fresh.MinDist, fresh.MaxDist
+	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist/oldR*newR))
+}
+
 // Update applies input for one frame. Camera controls are deliberately limited
 // to arrow keys, middle-drag and the wheel: letter keys are reserved for
 // build/unit hotkeys (B, S, A, P, ...). radius is the body's radius, so that

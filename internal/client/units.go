@@ -81,12 +81,15 @@ func (a *App) drawUnits() {
 	}
 }
 
-// pickUnit returns the index in a.units of the nearest unit hit by the ray,
-// and the distance along the (normalized) ray; -1 if none.
+// pickUnit returns the index in a.units of the nearest unit on the focused
+// body hit by the ray, and the distance along the (normalized) ray; -1 if none.
 func (a *App) pickUnit(origin, dir mathx.Vec3) (int, float64) {
 	best, bestT := -1, 0.0
 	for i := range a.units {
 		v := &a.units[i]
+		if v.state.Body != a.focus {
+			continue
+		}
 		if t, ok := geo.RaySphere(origin, dir, v.center, v.radius); ok && (best < 0 || t < bestT) {
 			best, bestT = i, t
 		}

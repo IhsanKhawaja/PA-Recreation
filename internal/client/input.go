@@ -70,6 +70,7 @@ func (a *App) handleInput(alpha float64) {
 	}
 	center := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
 	in.projected = projectUnits(a.units, a.camView(), project, center, in.projected[:0])
+	hideOtherBodies(in.projected, a.units, a.focus)
 
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
 	if len(in.roles.builders) == 0 {

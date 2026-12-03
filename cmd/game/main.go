@@ -32,9 +32,11 @@ func main() {
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
+	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
+	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
 	flag.Parse()
 
-	world, game, terrain := newGame(*seed, *useAI)
+	world, game, terrain := newGame(*seed, *useAI, *moon)
 
 	// -demo-factory runs the game forward (commands only) before the window
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
@@ -46,8 +48,8 @@ func main() {
 
 	// -demo-battle runs AI vs AI (commands only) until there is a fight, then
 	// aims the camera at it unless -yaw/-pitch say otherwise.
-	if *demoBattle && *shot != "" && len(terrain) > 0 {
-		if dir, ok := runDemoBattle(world, game, terrain[0]); ok && *yaw == 0 && *pitch == 0 {
+	if home, found := homeTerrain(terrain); *demoBattle && *shot != "" && found {
+		if dir, ok := runDemoBattle(world, game, home); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
 				*dist = 1.5
@@ -77,10 +79,11 @@ func main() {
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
+		Focus:     protocol.BodyID(*focus),
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
-			_, g, _ := newGame(*seed, *useAI)
+			_, g, _ := newGame(*seed, *useAI, *moon)
 			return g
 		},
 	}, game, terrain, world.DefCatalog())
@@ -91,9 +94,10 @@ func main() {
 // useAI the client talks to the world through the AI driver, which adds the
 // computer player's (player 2) commands to each step (same interface as the
 // world). terrain is every body's static terrain.
-func newGame(seed uint64, useAI bool) (*sim.World, client.Sim, []protocol.TerrainData) {
+func newGame(seed uint64, useAI, moon bool) (*sim.World, client.Sim, []protocol.TerrainData) {
 	cfg := sim.DefaultConfig()
 	cfg.Seed = seed
+	cfg.Moon = moon
 	world := sim.New(cfg)
 
 	var terrain []protocol.TerrainData
@@ -104,8 +108,18 @@ func newGame(seed uint64, useAI bool) (*sim.World, client.Sim, []protocol.Terrai
 	}
 
 	var game client.Sim = world
-	if useAI && len(terrain) > 0 && len(world.Players) >= 2 {
-		game = ai.NewDriver(world, ai.New(world.Players[1].ID, terrain[0]))
+	if home, ok := homeTerrain(terrain); useAI && ok && len(world.Players) >= 2 {
+		game = ai.NewDriver(world, ai.New(world.Players[1].ID, home))
 	}
 	return world, game, terrain
+}
+
+// homeTerrain is the terrain of body 1, where every player starts.
+func homeTerrain(terrain []protocol.TerrainData) (protocol.TerrainData, bool) {
+	for _, td := range terrain {
+		if td.Body == 1 {
+			return td, true
+		}
+	}
+	return protocol.TerrainData{}, false
 }

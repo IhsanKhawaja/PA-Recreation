@@ -31,8 +31,9 @@ type planetMesh struct {
 }
 
 // newPlanetMesh builds and uploads the mesh. It must run after the window is open.
-// Water cells are drawn flat at sea level; land at its own height.
-func newPlanetMesh(td protocol.TerrainData, l *lighting) *planetMesh {
+// Water cells are drawn flat at sea level; land at its own height. moon draws
+// the land in greys (moonLand) so a moon is easy to tell from the home planet.
+func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh {
 	n := len(td.Cells)
 	pm := &planetMesh{body: td.Body, terrain: td}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
@@ -67,6 +68,9 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting) *planetMesh {
 		} else {
 			t := (td.Heights[i] - td.SeaLevel) / math.Max(maxH-td.SeaLevel, 1e-9)
 			col = landColor(t)
+			if moon {
+				col = moonLand(col)
+			}
 		}
 		p := pos[i]
 		pm.verts = append(pm.verts, float32(p.X), float32(p.Y), float32(p.Z))
@@ -100,6 +104,14 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting) *planetMesh {
 		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
 	}
 	return pm
+}
+
+// moonLand turns a land color mostly grey (75% toward its luminance), with a
+// slight warm tint, for moons.
+func moonLand(c mathx.Vec3) mathx.Vec3 {
+	l := 0.3*c.X + 0.59*c.Y + 0.11*c.Z
+	g := mathx.V3(l*1.05, l, l*0.95).Scale(1.25)
+	return c.Lerp(g, 0.75)
 }
 
 // draw renders the terrain and its metal spot markers (instanced through ur).
