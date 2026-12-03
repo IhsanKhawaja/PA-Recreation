@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -63,6 +64,15 @@ func inTransit(sel selection, units []protocol.UnitState) int {
 // transitMarker is the radius of the wire sphere drawn around units in
 // transit, so they can be found from a camera zoomed out to system scale.
 const transitMarker = 25.0
+
+// pickRadius is the world radius a unit is clicked and hovered by: its own
+// radius, or the whole transit marker while it flies between bodies (T13).
+func pickRadius(v *unitView) float64 {
+	if v.state.Body == 0 {
+		return math.Max(v.radius, transitMarker)
+	}
+	return v.radius
+}
 
 // transferHint is the HUD line for a selection with transfer units: how to
 // send them, or how many are on their way. "" when there are none.

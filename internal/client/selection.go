@@ -74,7 +74,7 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 		p := projectedUnit{ID: v.state.ID, Owner: v.state.Owner, Visible: visible}
 		if visible {
 			p.Screen = project(v.center)
-			edge := project(v.center.Add(cam.Up.Scale(v.radius)))
+			edge := project(v.center.Add(cam.Up.Scale(pickRadius(v))))
 			p.Radius = p.Screen.dist(edge)
 		}
 		out = append(out, p)
