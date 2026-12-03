@@ -22,7 +22,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ### Lane A: movement (internal/sim/nav, units)
 - [ ] #2 Surface steering + snapping to terrain, per-layer passability
 - [ ] #3 Local avoidance / separation
-- [ ] #4 A* over icosphere cells (land vs naval graphs)
+- [ ] #4 A* over icosphere cells (land vs naval graphs) — **partial:** `internal/sim/nav` done (A*, components, closest-reachable fallback, smoothing, tests, benchmark: 0.45 ms worst case)
+  - [ ] Follow-up (after #1 + #2): build a `nav.Mesh` per body at planet load, request a path once per move order, and have units follow `Path.Waypoints` with the steering/avoidance from #2/#3; final leg goes to the exact ordered point when `Reached`
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [ ] #5 Unit/structure definitions table
 - [ ] #6 Flow economy with efficiency throttling (tests first)
