@@ -568,6 +568,16 @@ Agent-driven development log. One entry per task.
 - **Remaining:** `internal/ai` isn't covered (4 products + `math.Sin/Cos`; follow-up in TASKS). `GOAMD64=v3` (FMA on amd64) is untested because Rosetta can't run it. Sin/Cos fall back to `math.*` above 2^29 rad (never reached).
 - **Steering:** PM-delegated overnight subagent, no human steering.
 
+## 2026-12-03 (night) — T14: extend the FMA rounding rule to the AI
+- **Session/branch:** `ai/fma-rounding` from fresh `main` → PR to main. Touched `internal/ai/ai.go` (float expressions only), `internal/sim/fma_test.go` and docs.
+- **Why:** the AI's commands feed the deterministic sim. Lockstep multiplayer or replays with an AI on every peer need it to choose the same commands in every build, so it follows the same rules as the sim.
+- **What was done:**
+  - Added `internal/ai` to `TestNoFusableFloatMath`. Paths are relative to the test's package dir (`internal/sim`), so it's `../ai`. The checker found 4 unrounded products and `math.Sin/Cos`, the same list as the T11 follow-up.
+  - Fixed them mechanically, keeping operand order: `strength.value` (`float64(s.hp * s.dps)`), `cellsNear` and `landDistances` (`float64(AngleTo(...) * Radius)`), and `rally` (`mathx.Cos/Sin`).
+  - **Left alone:** the fourth product is in `canPlace`, which open PR #46 replaces with the shared `placement.Check` (where it's already rounded). To avoid a conflict, the test now has a small `fmaPending` map that exempts whole functions by `file.go:func`, with the reason. Its only entry is `ai.go:canPlace`. After #46 the entry matches nothing and does no harm. #46 also edits the `fmaDirs` line (adds `../placement`), so the AI dir went into a separate `fmaCommandDirs` var further down the file. Neither PR conflicts with the other in code (only the DEVLOG tail, as usual). TASKS has a follow-up to fold both back once #46 lands.
+- **Result:** normal, `-race` and `GOARCH=amd64` simbench `-ai 1,2 -ticks 6000` print the same state line on seeds 1–5, and match `main` (seed 1 `ce2dab85f087a860`, 2 `b2f7e3fe0d00a0cf`, 3 `c7746af9bf21d412`, 4 `69df498f92331cda`, 5 `c360e7ba99421d6a`). The 40-seed × 40000-tick sweep is byte-identical to `main` (wins 23/17, mean 13.4 min, 0 unfinished). So no game changes on arm64 either: the compiler wasn't fusing these sites in practice, and the rounding makes that a guarantee.
+- **What went wrong:** nothing significant. The task said both "don't touch `canPlace`" and "make the test pass with ai included", so I added the exemption map rather than pick one.
+
 ## 2026-12-03 (night) — T13: client follow-ups (rally clear, multi-factory progress, body markers, transfer preview, transit and limb selection)
 - **Session/branch:** `client/followups-2` from fresh `main` → PR to main. Touched `internal/client` and `cmd/game` (demo hooks) only, plus docs. No sim, protocol, AI or placement changes. PR #46 (open) edits `placeEnv.place` in `hud.go`, so I left that function and the placement ghost alone and put new helpers in new files (`factorypanel.go`, `bodymarker.go`, `bodymarkerdraw.go`). `hud.go` changed only in `roles`/`selectionRoles`.
 - **What was done (all 7 items):**
