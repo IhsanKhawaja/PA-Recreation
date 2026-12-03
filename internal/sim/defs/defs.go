@@ -26,6 +26,17 @@
 //     unit. Only the commander, fighters and frigates can hit air; fighters
 //     can only hit air and are hitscan. Bombers need Range > AirAltitude (30)
 //     to reach the ground. Projectiles take about 0.5 s to reach max range.
+//   - Playtest (2026-12-03, equal-metal duels of 1200 metal a side on flat
+//     land): heavies used to lose to everything (heavy bot 0 survivors vs
+//     raiders, scouts and tanks; tank lost to raiders and scouts). With the
+//     heavy bot at 560 HP / 55 damage and the tank at 70 damage there is no
+//     dominant unit: raiders beat tanks, tanks beat scouts, heavy bots beat
+//     scouts, and the other pairs end within ~15% of even. Shots-to-kill is
+//     what flips these duels (a 75-damage tank two-shots a 150 HP raider),
+//     so check it when changing damage or health.
+//   - The turret outranging every land unit (120) is deliberate: it is static
+//     and fragile for its cost. 600 metal of any land unit kills one (300
+//     metal-equivalent) losing at most one unit.
 //
 // Lanes may ADD fields (call it out in the PR), never rename or remove them.
 package defs
@@ -198,8 +209,8 @@ var All = []Def{
 	{
 		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
-		Radius: 5, MaxHealth: 500, Speed: 20, Cost: cost(100, 200),
-		Weapon: Weapon{Damage: 40, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
+		Radius: 5, MaxHealth: 560, Speed: 20, Cost: cost(100, 200),
+		Weapon: Weapon{Damage: 55, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
 	},
 
 	// Vehicles (box, land).
@@ -219,7 +230,7 @@ var All = []Def{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 900, Speed: 22, Cost: cost(150, 300),
-		Weapon: Weapon{Damage: 60, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
+		Weapon: Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
 	},
 
 	// Air (cone, air).
