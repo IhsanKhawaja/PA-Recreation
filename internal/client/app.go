@@ -6,6 +6,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -44,6 +45,15 @@ type App struct {
 	acc      float64 // seconds of sim time not yet stepped
 	pending  []protocol.Command
 	cellInfo string
+	hover    hoverInfo
+}
+
+// hoverInfo is the terrain point under the mouse cursor this frame.
+type hoverInfo struct {
+	ok     bool
+	planet *planetMesh
+	local  mathx.Vec3 // planet-local hit point
+	cell   int32
 }
 
 // maxStepsPerFrame bounds catch-up after a stall so the loop can't spiral.
@@ -95,6 +105,10 @@ func (a *App) Run() {
 	}()
 
 	dt := 1.0 / float64(a.cfg.TickRate)
+	if a.cfg.ScreenshotPath != "" {
+		// Put the cursor over the planet so the hover readout shows up in the shot.
+		rl.SetMousePosition(int(a.cfg.Width)/2+60, int(a.cfg.Height)/2+40)
+	}
 	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
 		frame := float64(rl.GetFrameTime())
 		a.acc += frame
@@ -114,6 +128,7 @@ func (a *App) Run() {
 		focus := a.bodyPos(1, alpha)
 		a.cam.Target = vec(focus)
 		a.cam.Update(frame, a.bodyRadius(1))
+		a.updateHover(alpha)
 		a.draw(alpha)
 
 		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
@@ -154,6 +169,22 @@ func findBody(s protocol.Snapshot, id protocol.BodyID) (protocol.BodyState, bool
 	return protocol.BodyState{}, false
 }
 
+// updateHover picks the terrain under the mouse cursor.
+func (a *App) updateHover(alpha float64) {
+	a.hover = hoverInfo{}
+	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.cam.Camera3D())
+	origin, dir := mvec(ray.Position), mvec(ray.Direction)
+	bestDist := math.Inf(1)
+	for _, pm := range a.planets {
+		center := a.bodyPos(pm.body, alpha)
+		local, cell, ok := pm.pick(origin, dir, center)
+		if d := local.Add(center).Dist(origin); ok && d < bestDist {
+			bestDist = d
+			a.hover = hoverInfo{ok: true, planet: pm, local: local, cell: cell}
+		}
+	}
+}
+
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
@@ -162,12 +193,31 @@ func (a *App) draw(alpha float64) {
 	for _, pm := range a.planets {
 		pm.draw(vec(a.bodyPos(pm.body, alpha)))
 	}
+	if h := a.hover; h.ok {
+		center := a.bodyPos(h.planet.body, alpha)
+		up := h.local.Norm()
+		base := h.local.Add(center)
+		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
+		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
+	}
 	rl.EndMode3D()
 
 	rl.DrawFPS(12, 12)
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
 	rl.DrawText(a.cellInfo, 12, 58, 18, rl.RayWhite)
-	help := "middle-drag / WASD / arrows: orbit    scroll: zoom    esc: quit"
+	if h := a.hover; h.ok {
+		td := h.planet.terrain
+		kind := "land"
+		if td.Water[h.cell] {
+			kind = "water"
+		}
+		if slices.Contains(td.MetalSpots, h.cell) {
+			kind += " + metal"
+		}
+		rl.DrawText(fmt.Sprintf("cursor: cell %d  %s  ground %+.1f vs sea", h.cell, kind, td.Heights[h.cell]-td.SeaLevel),
+			12, 80, 18, rl.RayWhite)
+	}
+	help := "middle-drag / arrow keys: orbit    scroll: zoom    esc: quit"
 	rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	rl.EndDrawing()
 }

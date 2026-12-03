@@ -6,6 +6,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -18,6 +19,10 @@ type planetMesh struct {
 	material rl.Material
 	metal    []rl.Vector3 // metal spot positions (planet-local), on the surface
 	metalUp  []rl.Vector3 // surface normal at each spot
+
+	terrain protocol.TerrainData
+	loc     *geo.Locator
+	surface []float64 // visible surface radius per cell: max(height, sea level)
 
 	// Go-owned buffers the mesh points to. Kept here so they stay alive.
 	verts   []float32
@@ -32,12 +37,17 @@ var sunDir = mathx.V3(0.6, 0.5, 0.62).Norm()
 // Water cells are drawn flat at sea level; land at its own height.
 func newPlanetMesh(td protocol.TerrainData) *planetMesh {
 	n := len(td.Cells)
-	pm := &planetMesh{body: td.Body}
+	pm := &planetMesh{body: td.Body, terrain: td}
+	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
+	pm.surface = make([]float64, n)
+	for i, h := range td.Heights {
+		pm.surface[i] = math.Max(h, td.SeaLevel)
+	}
 	minH, maxH := slices.Min(td.Heights), slices.Max(td.Heights)
 
 	pos := make([]mathx.Vec3, n)
 	for i, d := range td.Cells {
-		pos[i] = d.Scale(math.Max(td.Heights[i], td.SeaLevel))
+		pos[i] = d.Scale(pm.surface[i])
 	}
 	// Smooth normals: sum of adjacent face normals (area-weighted by the cross product).
 	nrm := make([]mathx.Vec3, n)
@@ -74,7 +84,10 @@ func newPlanetMesh(td protocol.TerrainData) *planetMesh {
 		pm.indices[i] = uint16(idx)
 	}
 
-	pm.mesh = rl.Mesh{
+	// Upload from a standalone Mesh: cgo checks the whole allocation behind the
+	// pointer, and planetMesh holds other (unpinned) Go pointers, so passing
+	// &pm.mesh panics with "Go pointer to unpinned Go pointer".
+	mesh := &rl.Mesh{
 		VertexCount:   int32(n),
 		TriangleCount: int32(len(td.Triangles) / 3),
 		Vertices:      &pm.verts[0],
@@ -82,7 +95,8 @@ func newPlanetMesh(td protocol.TerrainData) *planetMesh {
 		Colors:        &pm.colors[0],
 		Indices:       &pm.indices[0],
 	}
-	rl.UploadMesh(&pm.mesh, false)
+	rl.UploadMesh(mesh, false)
+	pm.mesh = *mesh
 	pm.material = rl.LoadMaterialDefault()
 
 	for _, c := range td.MetalSpots {
@@ -103,10 +117,17 @@ func (pm *planetMesh) draw(center rl.Vector3) {
 	}
 }
 
+// pick intersects a world-space ray with the visible surface of this body
+// (centered at center). It returns the planet-local hit point and cell.
+func (pm *planetMesh) pick(origin, dir, center mathx.Vec3) (mathx.Vec3, int32, bool) {
+	return pm.loc.RaySurface(origin, dir, center, pm.surface)
+}
+
 func (pm *planetMesh) unload() {
 	rl.UnloadMaterial(pm.material)
 	// The vertex buffers are Go-owned: free only the GPU side.
-	rl.UnloadMesh(&pm.mesh)
+	mesh := pm.mesh // standalone copy, for the same cgo reason as in newPlanetMesh
+	rl.UnloadMesh(&mesh)
 }
 
 // waterColor maps depth 0 (shore) .. 1 (deepest) to shallow → deep blue.
@@ -141,3 +162,5 @@ func landColor(t float64) mathx.Vec3 {
 func byteOf(v float64) uint8 { return uint8(mathx.Clamp(math.Round(v), 0, 255)) }
 
 func vec(v mathx.Vec3) rl.Vector3 { return rl.NewVector3(float32(v.X), float32(v.Y), float32(v.Z)) }
+
+func mvec(v rl.Vector3) mathx.Vec3 { return mathx.V3(float64(v.X), float64(v.Y), float64(v.Z)) }

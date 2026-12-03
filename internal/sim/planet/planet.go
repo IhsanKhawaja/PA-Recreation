@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -30,6 +31,8 @@ type Planet struct {
 	Triangles  []int32
 	Neighbors  [][]int32
 	MetalSpots []int32 // land cell indices, ascending
+
+	loc *geo.Locator // spatial queries; built once in Generate
 }
 
 const defaultRelief = 0.06
@@ -88,6 +91,7 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	}
 
 	pl.MetalSpots = placeMetal(rng, pl, p.MetalSpots)
+	pl.loc = geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)
 	return pl
 }
 
@@ -155,3 +159,25 @@ func (pl *Planet) WaterCount() int {
 	}
 	return n
 }
+
+// Locator returns the planet's spatial index (shared with the client via geo).
+func (pl *Planet) Locator() *geo.Locator { return pl.loc }
+
+// CellAt returns the cell nearest to the planet-local direction or position dir.
+func (pl *Planet) CellAt(dir mathx.Vec3) int32 { return pl.loc.Nearest(dir) }
+
+// CellAtFrom is CellAt with a hint (e.g. the unit's previous cell): O(1) for small moves.
+func (pl *Planet) CellAtFrom(dir mathx.Vec3, hint int32) int32 { return pl.loc.NearestFrom(dir, hint) }
+
+// HeightAt returns the ground radius at dir, interpolated across the containing
+// triangle, so units snapped to it move smoothly. Under water this is the seabed.
+func (pl *Planet) HeightAt(dir mathx.Vec3) float64 { return pl.loc.Interpolate(dir, pl.Heights) }
+
+// HeightAtFrom is HeightAt with a nearest-cell hint.
+func (pl *Planet) HeightAtFrom(dir mathx.Vec3, hint int32) float64 {
+	return pl.loc.InterpolateFrom(dir, pl.Heights, hint)
+}
+
+// WaterAt reports whether the cell at dir is water. Passability is per cell,
+// so this agrees with the nav graph.
+func (pl *Planet) WaterAt(dir mathx.Vec3) bool { return pl.Water[pl.loc.Nearest(dir)] }

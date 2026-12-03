@@ -1,14 +1,16 @@
 # Orbitfall Architecture
 
-Written from the code as of the end of Phase 0. CLAUDE.md has the rules; this
+Written from the code as of the end of Phase 0 (including the cell-lookup follow-up). CLAUDE.md has the rules; this
 file describes what actually exists.
 
 ## Packages and dependencies
 
 ```
 cmd/game ───────► internal/client ──► internal/protocol ──► internal/sim/mathx
-    │                                        ▲                     ▲
-    └──────────► internal/sim ───────────────┘                     │
+    │                   │                    ▲                     ▲
+    │                   └──► internal/geo ───┼─────────────────────┤
+    │                              ▲         │                     │
+    └──────────► internal/sim ─────┼─────────┘                     │
                      └──► internal/sim/planet ─────────────────────┘
 cmd/simbench ──► internal/sim
 ```
@@ -17,7 +19,8 @@ cmd/simbench ──► internal/sim
 |---|---|---|
 | `internal/sim/mathx` | float64 `Vec3` math. Leaf package. | stdlib |
 | `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot`, `TerrainData`. Plain data only. | mathx |
-| `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots. | mathx |
+| `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
+| `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Step`, `Snapshot`, `Terrain`, `Hash`. | protocol, mathx, planet |
 | `internal/sim/defs` | Placeholder for the unit/structure table (Phase 1). | — |
 | `internal/client` | raylib window, orbit camera, planet mesh, frame loop. **Never imports sim.** | protocol, mathx, raylib |
@@ -68,6 +71,24 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   spacing that shrinks only if `n` spots don't fit.
 - The default config is radius 500, level 5 (10,242 cells), 35% water, 24 metal spots. It generates in ~5 ms.
 
+## Spatial queries (`internal/geo`)
+
+`geo.Locator` is built from plain `(cells, neighbors, triangles)` slices, so the sim
+(`planet.Planet.Locator()`) and the client (from `protocol.TerrainData`) run identical code
+without the client importing the sim.
+
+- `Nearest(dir)`: greedy walk on the neighbor graph from the best of the 12 icosahedron
+  vertices. It is tested against brute force on random directions at levels 0–6, and ~130 ns cold at level 5.
+  `NearestFrom(dir, hint)` starts from a hint (e.g. a unit's last cell) and takes ~6 ns for small moves.
+  Any hint gives the same answer.
+- `Triangle(dir)`: the triangle the ray from the center passes through, plus barycentric weights.
+  `Interpolate(dir, values)` uses it for smooth per-cell fields such as terrain height.
+- `RaySurface(origin, dir, center, surface)`: ray vs terrain. It marches the relief shell in 64 steps
+  and then bisects to 1e-5 world units (~6 µs). The client passes `max(height, sea)` to pick what is
+  drawn; the sim would pass ground heights.
+- `planet.Planet` wraps these as `CellAt`, `CellAtFrom`, `HeightAt`, `HeightAtFrom` and `WaterAt`.
+  Passability is per cell (`Water[cell]`), so point queries agree with the nav graph.
+
 ## Client (`internal/client`)
 
 - **Loop (`App.Run`):** opens the window (MSAA, vsync, 60 FPS target) and sets clip planes
@@ -79,8 +100,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   Lambert lighting from a fixed sun is baked into the vertex colors, so the default shader is
   enough. Vertex buffers are Go slices kept alive on `planetMesh`.
 - **Metal spots:** gold cylinders along the surface normal.
-- **OrbitCamera:** yaw, pitch and distance around the focused body. Middle-drag, WASD or the arrow keys
-  orbit and scroll zooms. Orbit and zoom speed scale with altitude. Pitch is clamped to ±83°, so the
+- **Hover:** each frame, the mouse ray is picked against every body's visible surface with
+  `geo.RaySurface`. A marker is drawn at the hit, and the overlay shows the cell, land/water/metal and the height
+  relative to sea level. Lane C builds click/build placement on this.
+- **cgo gotcha:** pass raylib a pointer to a standalone `rl.Mesh`, never `&someStruct.mesh`.
+  cgo checks the whole allocation behind the pointer, and a struct that also holds other Go
+  pointers panics with "Go pointer to unpinned Go pointer".
+- **OrbitCamera:** yaw, pitch and distance around the focused body. Middle-drag or the arrow keys
+  orbit and scroll zooms. **Letter keys are never camera controls**: they are reserved for
+  structure/unit hotkeys. Orbit and zoom speed scale with altitude. Pitch is clamped to ±83°, so the
   camera never flips at the poles.
 - **Debug flags on `cmd/game`:** `-seed`, `-yaw`, `-pitch`, and `-screenshot path`
   (renders 30 frames, saves a PNG and exits). The screenshot flag lets agents check visuals themselves.
@@ -95,7 +123,4 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 ## Known gaps / next steps
 
 - No units yet: `Command`s are accepted and ignored, and `Snapshot.Units` is empty.
-- WASD orbit conflicts with the planned S/A hotkeys (see TASKS.md follow-ups).
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
-- `planet` has no "cell at direction" lookup yet. Lane A will need one for snapping
-  and pathfinding (brute force works at 10k cells, but a spatial bucket would be better).

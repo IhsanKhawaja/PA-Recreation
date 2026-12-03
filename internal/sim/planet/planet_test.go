@@ -139,3 +139,31 @@ func BenchmarkGenerateLevel6(b *testing.B) {
 		Generate(rngFor(1), p)
 	}
 }
+
+func TestPointQueries(t *testing.T) {
+	pl := Generate(rngFor(11), defaultParams())
+	for _, c := range []int32{0, 100, 5000, int32(len(pl.Cells) - 1)} {
+		d := pl.Cells[c]
+		if got := pl.CellAt(d.Scale(pl.Heights[c])); got != c {
+			t.Errorf("CellAt(cell %d position) = %d", c, got)
+		}
+		if got := pl.CellAtFrom(d, 0); got != c {
+			t.Errorf("CellAtFrom(cell %d, hint 0) = %d", c, got)
+		}
+		if got := pl.HeightAt(d); math.Abs(got-pl.Heights[c]) > 1e-9 {
+			t.Errorf("HeightAt(cell %d) = %v want %v", c, got, pl.Heights[c])
+		}
+		if pl.WaterAt(d) != pl.Water[c] {
+			t.Errorf("WaterAt(cell %d) disagrees with Water", c)
+		}
+	}
+	// Between two neighbors, height lies between theirs (it is interpolated).
+	a := int32(200)
+	b := pl.Neighbors[a][0]
+	mid := pl.Cells[a].Add(pl.Cells[b]).Norm()
+	h := pl.HeightAtFrom(mid, a)
+	lo, hi := min(pl.Heights[a], pl.Heights[b]), max(pl.Heights[a], pl.Heights[b])
+	if h < lo-1e-9 || h > hi+1e-9 {
+		t.Errorf("edge midpoint height %v not within [%v, %v]", h, lo, hi)
+	}
+}
