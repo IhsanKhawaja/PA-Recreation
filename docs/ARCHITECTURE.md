@@ -1,27 +1,32 @@
 # Orbitfall Architecture
 
-Written from the code as of the Phase 1 kickoff (#1: shared unit core). CLAUDE.md has the rules; this
-file describes what actually exists.
+Written from the code as of the end of Phase 1 plus the Phase 2 AI (main at PR #26, 2026-12-03).
+CLAUDE.md has the rules; this file describes what actually exists. For where work stands and what's
+next, see the handoff summary at the top of `docs/TASKS.md`.
 
 ## Packages and dependencies
 
 ```
-cmd/game ───────► internal/client ──► internal/protocol ──► internal/sim/mathx
-    │                   │                    ▲                     ▲
-    │                   └──► internal/geo ───┼─────────────────────┤
-    │                              ▲         │                     │
-    └──────────► internal/sim ─────┼─────────┘                     │
-                     └──► internal/sim/planet ─────────────────────┘
-cmd/simbench ──► internal/sim
+cmd/game ──┬─► internal/client ──► internal/protocol ──► internal/sim/mathx
+           │        └──► internal/geo
+           ├─► internal/ai ──► protocol, geo, sim/defs (read-only table), mathx
+           └─► internal/sim ──► protocol, mathx, geo (via planet)
+                   ├─► internal/sim/planet ──► geo
+                   ├─► internal/sim/nav    ──► planet, geo
+                   ├─► internal/sim/defs   ──► protocol
+                   └─► internal/sim/econ   ──► protocol
+cmd/simbench ──► internal/sim, internal/sim/defs, internal/ai
 ```
+The client never imports `internal/sim` (it sees only protocol data). Nothing under `internal/sim`
+imports raylib, the client or the AI.
 
 | Package | Role | Imports |
 |---|---|---|
 | `internal/sim/mathx` | float64 `Vec3` math. Leaf package. | stdlib |
-| `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot`, `TerrainData`. Plain data only. | mathx |
+| `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot` (`UnitState` incl. `Queue`, `Orders`; `PlayerState` with metal/energy `Resource`), `TerrainData`, `DefInfo` catalog. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
-| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement, `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, nav |
+| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 7 structures and 13 units, with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
@@ -171,18 +176,38 @@ without the client importing the sim.
   to 1..20000, because raylib's default far plane is 1000. Each frame it adds the frame time
   to an accumulator, takes fixed `1/TickRate` steps (at most 5 per frame), and interpolates
   body positions with `alpha = acc/dt`.
-- **Planet mesh:** one raylib `Mesh` per body with terrain. Water vertices are flattened to sea level
-  and shaded by depth. Land is colored from a height ramp (beach, green, forest, brown, rock, snow).
-  Lambert lighting from a fixed sun is baked into the vertex colors, so the default shader is
-  enough. Vertex buffers are Go slices kept alive on `planetMesh`.
-- **Metal spots:** gold cylinders along the surface normal.
+- **Lighting (`shader.go`):** one lighting model for everything: a fixed sun (`sunDir`), Lambert
+  diffuse plus an ambient floor. A plain vertex shader for `DrawMesh` (planets) and an instanced
+  one for `DrawMeshInstanced` (units, structures, metal spots) feed the same fragment shader.
+- **Planet mesh (`planetmesh.go`):** one raylib `Mesh` per body with terrain. Vertex colors are unlit
+  albedo: water is flattened to sea level and shaded by depth, and land uses a height ramp. Metal spots
+  are instanced pads (drawn through the unit renderer). Vertex buffers are Go slices kept alive on
+  `planetMesh`.
 - **Hover:** each frame, the mouse ray is picked against every body's visible surface with
-  `geo.RaySurface`. A marker is drawn at the hit, and the overlay shows the cell, land/water/metal and the height
-  relative to sea level. Lane C builds click/build placement on this.
-- **Units (placeholder, `units.go`):** `interpolateUnits` merge-joins `prev`/`curr` snapshot
-  units by ID (new units don't lerp from the origin) and looks up `DefInfo` from the catalog.
-  `drawUnits` draws team-colored spheres resting on the surface. `pickUnit` ray-tests them, and
-  the overlay names the hovered unit. Lane C (#8) replaces `drawUnits` with instanced chassis.
+  `geo.RaySurface`. The overlay shows the cell, land/water/metal and height vs sea level, or the
+  hovered unit.
+- **Units (`units.go`, `chassis.go`, `unitdraw.go`, #8):** `interpolateUnits` merge-joins `prev`/`curr`
+  snapshot units by ID (new units are drawn where they are). `chassis.go` is pure: the chassis
+  shapes (bot = sphere, vehicle = box, air = cone, naval = flat box, structures = cylinder/block) and
+  the instance transform, which rests on the ground, faces along `Forward`, and scales with
+  `buildScale(Built)` (30% → 100% while under construction). `unitRenderer` makes one
+  `DrawMeshInstanced` call per (chassis, team color, finished/ghost) bucket. Measured: 5000 units
+  at the 59 FPS vsync cap.
+- **Selection and commands (`selection.go`, `input.go`, #9):** pure logic with a fake projection
+  for tests. Click picks the nearest own unit on screen; left-drag is a box select (shift adds).
+  Right-click on terrain sends `CmdMove` (shift appends), and on an enemy unit sends `CmdAttack`.
+  `localPlayer` is fixed at 1 (no lobby yet).
+- **HUD (`hud.go` pure, `hudraw.go` draws, #10):**
+  - Hotkeys go through a context stack (placing → build menu → factory → units), most specific first.
+    Units: S stop, A attack-move, B build menu. Menu entries use each def's `Hotkey`.
+  - Build menu (bottom-left) for selected builders. Factory panel (bottom-right) shows each def with
+    its queued count from `UnitState.Queue`. Click queues 1 (shift 5); right-click cancels.
+  - The placement ghost follows `placeEnv.place`, which mirrors the sim's placement rules for feedback
+    (snaps extractors to a metal spot within reach, land/water, overlap, assist) and shows the reason
+    when invalid. The sim stays authoritative.
+  - Resource bar (top): stored/capacity, +income and −demand for metal and energy.
+- **Stress test:** `-fakeunits N` appends client-only fake units of every chassis to each snapshot
+  (IDs ≥ 2^30, never sent to the sim).
 - **cgo gotcha:** pass raylib a pointer to a standalone `rl.Mesh`, never `&someStruct.mesh`.
   cgo checks the whole allocation behind the pointer, and a struct that also holds other Go
   pointers panics with "Go pointer to unpinned Go pointer".
@@ -190,8 +215,10 @@ without the client importing the sim.
   orbit and scroll zooms. **Letter keys are never camera controls**: they are reserved for
   structure/unit hotkeys. Orbit and zoom speed scale with altitude. Pitch is clamped to ±83°, so the
   camera never flips at the poles.
-- **Debug flags on `cmd/game`:** `-seed`, `-yaw`, `-pitch`, and `-screenshot path`
-  (renders 30 frames, saves a PNG and exits). The screenshot flag lets agents check visuals themselves.
+- **Flags on `cmd/game`:** `-seed`; camera `-yaw`, `-pitch`, `-dist` (simbench prints the yaw/pitch that
+  center each commander); `-screenshot path` with `-frames N` (renders N frames, saves a PNG and exits,
+  so agents can check visuals themselves); `-demo-place DEF` and `-demo-target metal|water|land` (stage a
+  placement ghost for a screenshot); `-fakeunits N`; `-ai` (default true: player 2 is the computer).
 
 ## Determinism guarantees (tested)
 
@@ -200,6 +227,7 @@ without the client importing the sim.
 - Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
+- AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).
 - **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
   the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
   changes codegen. Movement alone shows it, so it isn't construction-specific. This matters for
@@ -224,5 +252,6 @@ without the client importing the sim.
 - The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
-- No combat yet: AI waves walk to the enemy commander and stop there.
-- Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
+- No combat yet: AI waves walk to the enemy commander and stop there. Weapons in `defs` are placeholders,
+  and `Health` never drops. Commander death and game over aren't implemented.
+- The sun is fixed (`sunDir` in `shader.go`); there's no day/night cycle.
