@@ -8,9 +8,10 @@ work stands and what's next, see the handoff summary at the top of `docs/TASKS.m
 
 ```
 cmd/game ──┬─► internal/client ──► internal/protocol ──► internal/sim/mathx
-           │        └──► internal/geo
-           ├─► internal/ai ──► protocol, geo, sim/defs (read-only table), mathx
-           └─► internal/sim ──► protocol, mathx, geo (via planet)
+           │        ├──► internal/geo
+           │        └──► internal/placement ──► protocol, geo, mathx
+           ├─► internal/ai ──► protocol, geo, placement, sim/defs (read-only table), mathx
+           └─► internal/sim ──► protocol, mathx, placement, geo (via planet)
                    ├─► internal/sim/planet ──► geo
                    ├─► internal/sim/nav    ──► planet, geo
                    ├─► internal/sim/defs   ──► protocol
@@ -25,13 +26,14 @@ imports raylib, the client or the AI.
 | `internal/sim/mathx` | float64 `Vec3` math and deterministic trig (`trig.go`), every product explicitly rounded (see Determinism). Leaf package. | stdlib |
 | `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot` (`UnitState` incl. `Queue`, `Orders`; `PlayerState` with metal/energy `Resource`), `TerrainData`, `DefInfo` catalog. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
+| `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
-| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, econ, nav |
+| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 8 structures and 15 units (incl. the orbital launcher and 2 orbital units), with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
-| `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, raylib |
-| `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, defs |
+| `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, placement, raylib |
+| `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, placement, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
 
@@ -149,8 +151,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
     `Rally` is hashed and exported as `UnitState.Rally`.
   - *Production progress (T10):* `UnitState.QueueProgress` is `build.progress` when it belongs to `Queue[0]`,
-    else 0. Placement (`CanPlace`): structure on the right surface (naval layer = water),
-  extractors on a metal spot (snapped to its center), no overlap with other structures.
+    else 0. Placement (`CanPlace`, `placement()`): the body must exist and have terrain, then
+  `placement.Check` (T12, shared with client and AI): structure on the right surface (naval layer = water),
+  extractors on a metal spot (snapped to its center), no overlap with other structures except the
+  owner's own unfinished one of the same def within `placement.AssistDist` (the order assists it).
+  `placement()` normalizes the site itself and feeds Check the body's structures by ID (`structuresOn`).
+  `TestSimPlacementIsSharedCheck` pins the sim's answer to Check fed only snapshot data.
   Bookkeeping is in the unexported `Unit.build`, which is hashed.
 - **Combat** (`combat.go`, Phase 2): `updateCombat` runs right after `applyCommands`, in unit-ID order.
   Each finished unit with `Def.Weapon.Range > 0` keeps a target. It keeps that target while the
@@ -337,8 +343,8 @@ without the client importing the sim.
     base (so a builder can reach it) and its water body comes within 250 of the enemy commander's start.
     Water bodies are labelled once at the first Think (`waterBodies`, BFS in cell order). Otherwise the AI
     never builds one. In the 200-seed sweep 174 of 400 AI players built one.
-- **Placement mirrors the sim.** `canPlace` re-implements `World.CanPlace` from snapshot data, and
-  `TestPlacementMirrorsSim` checks they agree on every metal spot and every 7th cell for 4 defs.
+- **Placement is the sim's.** `canPlace` calls `placement.Check` (T12) with the snapshot's structures on
+  its body, the same rules the sim applies, so its orders are never rejected for placement.
 - **Measured (T9b, 200 seeds, before → after):** wins 98/102 → 95/105, unfinished 0 → 0, mean length
   11.9 → 11.9 min, sd 3.6 → 3.2, max 32.8 → 23.2, games over 20 min 7 → 6. Units built over all games:
   air 0 → 3033 (1173 fighters, 1860 bombers), naval 0 → 1105 (770 frigates, 335 destroyers); land combat
@@ -465,14 +471,14 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - `selectionRoles` splits the selection into builders (mobile units with `Builds`) and finished
   factories of the first factory's def.
 - **Build menu** (B, bottom-left): picking a structure starts placement.
-- **Placement:** `placeEnv.place` mirrors the sim's `placement()` in `sim/build.go`:
-  - metal-spot defs snap to the nearest spot within `metalSnapDist`;
-  - the center cell must be land, or water for naval structures;
-  - no great-circle overlap with structures on the body, except the player's own unfinished structure
-    of the same def, which the ghost snaps onto ("assist").
-
-  A throwaway test against `World.CanPlace` agreed 21000/21000. Keep the two in sync if the rules change
-  (`internal/ai` has a third copy; see TASKS).
+- **Placement:** `placeEnv.place` does two client-side snaps, then calls `placement.Check` (T12), the
+  same rules the sim applies:
+  - metal-spot defs snap to the nearest spot within `metalSnapDist` (none in reach: rejected);
+  - hovering the player's own unfinished structure of the same def (within two radii) snaps onto it
+    ("assist");
+  - Check: the center cell must be land, or water for naval structures; no great-circle overlap with
+    structures on the body except the assisted one. Its `Reason` becomes the ghost's text
+    ("overlaps <name>" for an overlap).
 - **Ghost:** green or red with a reason. Left-click sends `CmdBuild` (shift keeps placing and sets
   `Append`). Right-click or Esc cancels.
 - **Factory panel** (bottom-right): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
@@ -627,6 +633,5 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
   death ends the game (game-over overlay in `client/gameover.go`). AI waves re-aim and focus the
   commander, but don't retreat or regroup.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
-- Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
-  `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
+- Placement rules live once, in `internal/placement` (T12); sim, client and AI all call `Check`.
 - The client doesn't draw planned paths (not in the protocol).
