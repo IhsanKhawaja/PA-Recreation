@@ -37,3 +37,196 @@ func TestCatalogMatchesTable(t *testing.T) {
 		}
 	}
 }
+
+func TestIDsUnique(t *testing.T) {
+	seen := map[protocol.DefID]bool{}
+	for _, d := range All {
+		if seen[d.ID] {
+			t.Errorf("duplicate ID %q", d.ID)
+		}
+		seen[d.ID] = true
+	}
+}
+
+func TestBuildsEntriesExist(t *testing.T) {
+	for _, d := range All {
+		for _, b := range d.Builds {
+			if Get(b) == nil {
+				t.Errorf("%s builds unknown %q", d.ID, b)
+			}
+		}
+	}
+}
+
+var structures = []protocol.DefID{
+	MetalExtractor, EnergyPlant, DefenseTurret,
+	BotFactory, VehicleFactory, AirFactory, NavalFactory,
+}
+
+func TestAllCoreDefsPresent(t *testing.T) {
+	for _, id := range structures {
+		d := Get(id)
+		if d == nil {
+			t.Fatalf("missing structure %q", id)
+		}
+		if d.Kind != protocol.DefStructure || d.Speed != 0 {
+			t.Errorf("%s: should be an immobile structure", id)
+		}
+	}
+	if c := Get(Commander); c == nil || c.Kind != protocol.DefUnit {
+		t.Fatal("commander must be a unit")
+	}
+}
+
+// Every factory builds exactly 1 fabricator + 2 combat units of its class.
+func TestFactoriesBuildTheirClass(t *testing.T) {
+	cases := []struct {
+		factory protocol.DefID
+		layer   protocol.Layer
+		chassis protocol.Chassis
+	}{
+		{BotFactory, protocol.LayerLand, protocol.ChassisSphere},
+		{VehicleFactory, protocol.LayerLand, protocol.ChassisBox},
+		{AirFactory, protocol.LayerAir, protocol.ChassisCone},
+		{NavalFactory, protocol.LayerNaval, protocol.ChassisFlatBox},
+	}
+	for _, tc := range cases {
+		f := Get(tc.factory)
+		if f == nil {
+			t.Fatalf("missing %s", tc.factory)
+		}
+		if len(f.Builds) != 3 {
+			t.Errorf("%s builds %d items, want 3", f.ID, len(f.Builds))
+			continue
+		}
+		if f.BuildRate <= 0 {
+			t.Errorf("%s has no build rate", f.ID)
+		}
+		fabs, combat := 0, 0
+		for _, id := range f.Builds {
+			u := Get(id)
+			if u.Kind != protocol.DefUnit || u.Layer != tc.layer || u.Chassis != tc.chassis {
+				t.Errorf("%s builds %s (kind %v, layer %v, chassis %v), want a %v unit on %v",
+					f.ID, u.ID, u.Kind, u.Layer, u.Chassis, tc.chassis, tc.layer)
+			}
+			switch {
+			case len(u.Builds) > 0 && u.Weapon.Range == 0:
+				fabs++
+			case len(u.Builds) == 0 && u.Weapon.Range > 0:
+				combat++
+			}
+		}
+		if fabs != 1 || combat != 2 {
+			t.Errorf("%s builds %d fabricators and %d combat units, want 1 and 2", f.ID, fabs, combat)
+		}
+	}
+}
+
+// The commander and every fabricator can build every structure.
+func TestBuildersBuildStructures(t *testing.T) {
+	builders := []protocol.DefID{Commander, BotFabricator, VehicleFabricator, AirFabricator, NavalFabricator}
+	for _, id := range builders {
+		b := Get(id)
+		if b == nil {
+			t.Fatalf("missing builder %q", id)
+		}
+		if b.BuildRate <= 0 || b.BuildRange <= 0 {
+			t.Errorf("%s: build rate %v, range %v", id, b.BuildRate, b.BuildRange)
+		}
+		for _, s := range structures {
+			found := false
+			for _, x := range b.Builds {
+				found = found || x == s
+			}
+			if !found {
+				t.Errorf("%s cannot build %s", id, s)
+			}
+		}
+	}
+}
+
+func TestLayersMatchChassis(t *testing.T) {
+	for _, d := range All {
+		if err := checkShape(&d); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestCostsAndHealthPositive(t *testing.T) {
+	for _, d := range All {
+		if d.MaxHealth <= 0 || d.Radius <= 0 {
+			t.Errorf("%s: health %v radius %v", d.ID, d.MaxHealth, d.Radius)
+		}
+		if d.ID == Commander {
+			continue // never built
+		}
+		if d.Cost.Metal <= 0 || d.Cost.Energy <= 0 {
+			t.Errorf("%s: cost %+v must be positive", d.ID, d.Cost)
+		}
+	}
+}
+
+func TestHotkeysUniquePerMenu(t *testing.T) {
+	for _, d := range All {
+		keys := map[string]protocol.DefID{}
+		for _, id := range d.Builds {
+			b := Get(id)
+			if len(b.Hotkey) != 1 || b.Hotkey[0] < 'a' || b.Hotkey[0] > 'z' {
+				t.Errorf("%s: hotkey %q is not one lowercase letter", b.ID, b.Hotkey)
+			}
+			if other, dup := keys[b.Hotkey]; dup {
+				t.Errorf("%s menu: %q used by %s and %s", d.ID, b.Hotkey, other, id)
+			}
+			keys[b.Hotkey] = id
+		}
+	}
+}
+
+func TestEconomyStructures(t *testing.T) {
+	if m := Get(MetalExtractor); m.Production.Metal <= 0 || !m.NeedsMetalSpot {
+		t.Errorf("metal extractor: %+v", m)
+	}
+	if e := Get(EnergyPlant); e.Production.Energy <= 0 {
+		t.Errorf("energy plant produces no energy: %+v", e)
+	}
+	for _, d := range All {
+		if d.NeedsMetalSpot && d.ID != MetalExtractor {
+			t.Errorf("%s should not need a metal spot", d.ID)
+		}
+	}
+}
+
+// Validate must reject the mistakes the table tests guard against.
+func TestValidateCatchesErrors(t *testing.T) {
+	orig := All
+	defer func() { All = orig; index = buildIndex() }()
+	mutate := func(name string, f func(t []Def)) {
+		t.Helper()
+		All = append([]Def(nil), orig...)
+		for i := range All {
+			All[i].Builds = append([]protocol.DefID(nil), orig[i].Builds...)
+		}
+		f(All)
+		index = buildIndex()
+		if Validate() == nil {
+			t.Errorf("%s: Validate accepted a broken table", name)
+		}
+	}
+	find := func(tab []Def, id protocol.DefID) *Def {
+		for i := range tab {
+			if tab[i].ID == id {
+				return &tab[i]
+			}
+		}
+		t.Fatalf("missing %s", id)
+		return nil
+	}
+	mutate("bad chassis", func(tab []Def) { find(tab, BotRaider).Chassis = protocol.ChassisCone })
+	mutate("zero cost", func(tab []Def) { find(tab, EnergyPlant).Cost.Energy = 0 })
+	mutate("dup hotkey", func(tab []Def) { find(tab, BotHeavy).Hotkey = find(tab, BotRaider).Hotkey })
+	mutate("bad hotkey", func(tab []Def) { find(tab, BotHeavy).Hotkey = "1" })
+	mutate("unknown build", func(tab []Def) { find(tab, BotFactory).Builds[0] = "nope" })
+	mutate("mobile structure", func(tab []Def) { find(tab, DefenseTurret).Speed = 5 })
+	mutate("immobile unit", func(tab []Def) { find(tab, VehicleTank).Speed = 0 })
+}

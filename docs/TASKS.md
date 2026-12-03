@@ -28,8 +28,11 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up (#3): avoidance will push units off the planned line; if they then get blocked often, add a one-shot replan when blocked (currently they slide along the coast, then give up after 2 s)
   - [ ] Follow-up: the client could draw the planned path for selected units (needs path waypoints in the snapshot: protocol change, Lane C)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
-- [ ] #5 Unit/structure definitions table
-- [ ] #6 Flow economy with efficiency throttling (tests first)
+- [x] #5 Unit/structure definitions table
+  - Settled: `BuildRate` is total cost (metal + energy) per second, matching `econ.RequestFor` (#6).
+  - Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far.
+- [x] #6 Flow economy with efficiency throttling (tests first)
+  - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
 - [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
 - [x] #8 Instanced unit rendering by chassis + team color
