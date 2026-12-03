@@ -347,6 +347,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
+| `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
 `simbench` prints the `-yaw/-pitch` that center each commander.
