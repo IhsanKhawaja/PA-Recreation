@@ -26,7 +26,12 @@ import (
 // Builders walk into range with an ordinary OrderMove inserted in front of the
 // build order (Lane A's movement executes it). The move is dropped as soon as
 // the builder is in range. If the move ends and the site is still out of
-// range (unreachable), the build order is dropped too.
+// range, the builder approaches again as long as each attempt got it closer
+// (up to maxApproaches attempts in a row); an attempt that made no progress
+// means the site is unreachable and the build order is dropped. Being in
+// range resets this, so a builder pushed away mid-build always walks back
+// (T10 fix: the order used to be dropped on any second approach, abandoning
+// half-built structures).
 //
 // Assist (T10, CmdAssist): a builder told to assist an unfinished structure
 // gets an ordinary build order with Target already set, so it walks into
@@ -50,10 +55,20 @@ const assistDist = 1.0
 // within the arrival radius of a group this size instead of shoving.
 const rallyGroup = 9
 
+// maxApproaches bounds how many approach moves in a row a builder makes
+// without reaching build range before it drops the order.
+const maxApproaches = 5
+
+// approachProgress is how much closer (world units) an approach must get the
+// builder to its site for another approach to be worth trying.
+const approachProgress = 1.0
+
 // buildState is per-unit construction bookkeeping. Not part of the protocol.
 type buildState struct {
 	approach   Order // builders: the build order (Target zeroed) we already walked toward
 	approached bool
+	from       float64 // builders: distance to the site when the current approach started
+	tries      int     // builders: approaches in a row without reaching build range
 
 	def      protocol.DefID // factories: the queue item progress belongs to
 	progress float64        // factories: progress of def, 0..1
@@ -248,6 +263,8 @@ func (w *World) updateBuildOrder(u *Unit) {
 			w.endBuildOrder(u) // the factory was destroyed
 		case !w.inBuildRange(u, f.Def, f.Pos):
 			w.approach(u)
+		default:
+			u.build.inRange()
 		}
 		return
 	}
@@ -263,6 +280,8 @@ func (w *World) updateBuildOrder(u *Unit) {
 			w.endBuildOrder(u) // finished (by us or a helper) or destroyed
 		case !w.inBuildRange(u, t.Def, t.Pos):
 			w.approach(u)
+		default:
+			u.build.inRange()
 		}
 		return
 	}
@@ -274,7 +293,9 @@ func (w *World) updateBuildOrder(u *Unit) {
 		w.approach(u)
 	case assist != nil:
 		o.Target = assist.ID
+		u.build.inRange()
 	default:
+		u.build.inRange()
 		s := w.SpawnUnit(def, u.Owner, o.Body, dir)
 		if s == nil {
 			w.endBuildOrder(u)
@@ -307,16 +328,27 @@ func (w *World) startAssist(u *Unit, c protocol.Command) {
 	u.addOrder(o, c.Append)
 }
 
-// approach sends u toward its build site, once per build order. A second
-// attempt means the site is unreachable, so the order is dropped.
+// approach sends u toward its build site. A repeat approach (the last one
+// ended out of range) is made only if the last one got u at least
+// approachProgress closer and fewer than maxApproaches were made in a row;
+// otherwise the site is unreachable and the order is dropped.
 func (w *World) approach(u *Unit) {
 	key := u.Orders[0]
 	key.Target = 0
-	if u.build.approached && u.build.approach == key {
-		w.endBuildOrder(u)
-		return
+	d := math.Inf(1)
+	if b := w.Body(u.Body); b != nil {
+		d = surfaceDist(b, u.Pos, key.Pos)
 	}
-	u.build.approach, u.build.approached = key, true
+	if u.build.approached && u.build.approach == key {
+		if d > u.build.from-approachProgress || u.build.tries >= maxApproaches {
+			w.endBuildOrder(u)
+			return
+		}
+	} else {
+		u.build.approach, u.build.approached, u.build.tries = key, true, 0
+	}
+	u.build.from = d
+	u.build.tries++
 	mv := Order{Kind: OrderMove, Body: key.Body, Pos: key.Pos}
 	u.Orders = slices.Insert(u.Orders, 0, mv)
 	u.move = moveState{}
@@ -325,7 +357,13 @@ func (w *World) approach(u *Unit) {
 // endBuildOrder pops u's current (build) order.
 func (w *World) endBuildOrder(u *Unit) {
 	u.popOrder()
-	u.build.approach, u.build.approached = Order{}, false
+	u.build.inRange()
+}
+
+// inRange clears the approach bookkeeping: the builder reached its site (or
+// the order ended), so a later approach starts fresh.
+func (b *buildState) inRange() {
+	b.approach, b.approached, b.from, b.tries = Order{}, false, 0, 0
 }
 
 // updateFactory keeps a factory's progress in step with its queue and spawns

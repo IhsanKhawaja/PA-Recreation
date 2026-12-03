@@ -254,6 +254,35 @@ func TestHashCoversRally(t *testing.T) {
 	}
 }
 
+// A builder pushed out of range of a structure it already started walks back
+// and keeps building, however often it happens (bug found by PR #43: the
+// order used to be dropped on the second approach, abandoning the structure).
+func TestBuilderReapproachesAfterBeingPushedAway(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	c := commander(w, 0)
+	home := c.Pos.Norm()
+	build(w, c, defs.EnergyPlant, nearDir(w, home, 20), false)
+	ps := structuresOf(w, defs.EnergyPlant)
+	if len(ps) != 1 {
+		t.Fatalf("want one plant site, got %d", len(ps))
+	}
+	p := ps[0]
+	for push := range 3 {
+		before := p.Built
+		moveTo(w, c, nearDir(w, home, -80))
+		if w.inBuildRange(c, p.Def, p.Pos) {
+			t.Fatal("teleport did not leave build range; the test needs it out of range")
+		}
+		if !stepUntil(w, 30*TickRate, func() bool { return p.Built >= 1 || p.Built > before+0.05 }) {
+			t.Fatalf("push %d: builder abandoned the structure at %.3f (orders %+v)", push, p.Built, c.Orders)
+		}
+	}
+	if !stepUntil(w, 60*TickRate, func() bool { return p.Built >= 1 }) {
+		t.Fatalf("structure not finished: %.3f (orders %+v)", p.Built, c.Orders)
+	}
+}
+
 func TestRallyAndAssistDeterminism(t *testing.T) {
 	run := func() uint64 {
 		w := New(DefaultConfig())
