@@ -1,0 +1,163 @@
+package client
+
+import (
+	"fmt"
+	"math"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Model lineup (-demo-lineup): every unit and structure in the catalog drawn
+// side by side at true scale on a flat ground plane, with its name under it,
+// through the same renderer as the game. No planet and no sim: it is for
+// judging silhouettes (V5). Arrows / middle-drag orbit, the wheel zooms, Esc quits.
+
+// lineupSlot is one model's place in the lineup: (X, Z) on the ground plane.
+type lineupSlot struct {
+	info protocol.DefInfo
+	x, z float64
+}
+
+// Lineup spacing, in world units.
+const (
+	lineupFootprint = 2.6 // a model's slot width, in radii (models reach about 1.2 radii out)
+	lineupGap       = 6   // between neighbors in a row
+	lineupRowGap    = 10  // between rows
+)
+
+// lineupRow groups the catalog into rows, front (0) to back: land units;
+// air and naval units; orbital units and simple structures; factories.
+func lineupRow(d protocol.DefInfo) int {
+	if d.Kind == protocol.DefStructure {
+		if len(d.Builds) > 0 {
+			return 3
+		}
+		return 2
+	}
+	switch d.Layer {
+	case protocol.LayerLand:
+		return 0
+	case protocol.LayerOrbital:
+		return 2
+	}
+	return 1
+}
+
+// lineupLayout places every def: rows run along X, centered on X = 0, in
+// catalog order; the front row is at Z = 0 and later rows go back (-Z).
+// Pure and deterministic.
+func lineupLayout(defs []protocol.DefInfo) []lineupSlot {
+	const rows = 4
+	var byRow [rows][]protocol.DefInfo
+	for _, d := range defs {
+		r := lineupRow(d)
+		byRow[r] = append(byRow[r], d)
+	}
+	width := func(d protocol.DefInfo) float64 { return lineupFootprint * lineupRadius(d) }
+	var out []lineupSlot
+	z, prevDepth := 0.0, 0.0
+	for _, row := range byRow {
+		if len(row) == 0 {
+			continue
+		}
+		total, depth := 0.0, 0.0
+		for i, d := range row {
+			if i > 0 {
+				total += lineupGap
+			}
+			total += width(d)
+			depth = math.Max(depth, width(d))
+		}
+		if len(out) > 0 {
+			z -= prevDepth/2 + lineupRowGap + depth/2
+		}
+		prevDepth = depth
+		x := -total / 2
+		for _, d := range row {
+			w := width(d)
+			out = append(out, lineupSlot{info: d, x: x + w/2, z: z})
+			x += w + lineupGap
+		}
+	}
+	return out
+}
+
+// lineupRadius is the radius a def is drawn at (as in makeView).
+func lineupRadius(d protocol.DefInfo) float64 {
+	if d.Radius <= 0 {
+		return 5
+	}
+	return d.Radius
+}
+
+// lineupFacing is the heading every lineup model faces: toward the camera
+// and a little to its right, so both the front and a side show.
+var lineupFacing = mathx.V3(0.5, 0, 0.87)
+
+// lineupViews turns the layout into unit views owned by player 1.
+func lineupViews(slots []lineupSlot) []unitView {
+	views := make([]unitView, 0, len(slots))
+	for i, s := range slots {
+		u := protocol.UnitState{
+			ID: protocol.EntityID(i + 1), Def: s.info.ID, Owner: 1, Layer: s.info.Layer,
+			Health: 1, MaxHealth: 1, Built: 1,
+		}
+		ground := mathx.V3(s.x, 0, s.z)
+		views = append(views, makeView(u, s.info, ground, mathx.V3(0, 1, 0), lineupFacing))
+	}
+	return views
+}
+
+// runLineup is Run's frame loop in lineup mode. The window, lighting and
+// unit renderer are already set up.
+func (a *App) runLineup() {
+	slots := lineupLayout(a.defOrder)
+	views := lineupViews(slots)
+	lo, hi := mathx.V3(math.Inf(1), 0, math.Inf(1)), mathx.V3(math.Inf(-1), 0, math.Inf(-1))
+	for _, s := range slots {
+		r := lineupFootprint * lineupRadius(s.info) / 2
+		lo = mathx.V3(math.Min(lo.X, s.x-r), 0, math.Min(lo.Z, s.z-r))
+		hi = mathx.V3(math.Max(hi.X, s.x+r), 0, math.Max(hi.Z, s.z+r))
+	}
+	center := lo.Add(hi).Scale(0.5)
+	span := math.Max(hi.X-lo.X, hi.Z-lo.Z)
+	cam := OrbitCamera{Yaw: math.Pi/2 - 0.3, Pitch: 0.55, Dist: span * 0.95, MinDist: span * 0.1, MaxDist: span * 4}
+	cam.Target = vec(center)
+	camRadius := span * 0.3 // only scales orbit/zoom speed
+
+	ground := rl.NewColor(70, 84, 70, 255)
+	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
+		if a.cfg.ScreenshotPath == "" && rl.IsKeyPressed(rl.KeyEscape) {
+			return
+		}
+		cam.Update(float64(rl.GetFrameTime()), camRadius)
+		c3 := cam.Camera3D()
+
+		rl.BeginDrawing()
+		rl.ClearBackground(rl.NewColor(24, 28, 40, 255))
+		rl.BeginMode3D(c3)
+		rl.DrawPlane(vec(center.Add(mathx.V3(0, -0.05, 0))), rl.NewVector2(float32(span*1.6), float32(span*1.6)), ground)
+		a.unitR.draw(views)
+		rl.EndMode3D()
+		for _, s := range slots {
+			r := lineupRadius(s.info)
+			p := rl.GetWorldToScreen(vec(mathx.V3(s.x, 0, s.z+r*1.25)), c3)
+			name := s.info.Name
+			w := rl.MeasureText(name, 14)
+			rl.DrawText(name, int32(p.X)-w/2+1, int32(p.Y)+5, 14, rl.Black)
+			rl.DrawText(name, int32(p.X)-w/2, int32(p.Y)+4, 14, rl.RayWhite)
+		}
+		rl.DrawText(fmt.Sprintf("model lineup: %d defs   arrows / middle-drag: orbit   scroll: zoom   esc: quit", len(slots)), 12, 12, 18, rl.RayWhite)
+		rl.EndDrawing()
+
+		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
+			img := rl.LoadImageFromScreen()
+			rl.ExportImage(*img, a.cfg.ScreenshotPath)
+			rl.UnloadImage(img)
+			return
+		}
+	}
+}

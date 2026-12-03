@@ -49,28 +49,34 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 		}
-		info := a.catalog[u.Def]
-		r := info.Radius
-		if r <= 0 {
-			r = 5
-		}
-		shape := shapeOf(info.Chassis)
-		s := buildScale(u.Built)
-		up := local.Norm()
 		ground := a.bodyPos(u.Body, alpha).Add(local)
-		half := shape.height * r * s / 2
-		out = append(out, unitView{
-			state:  u,
-			info:   info,
-			center: ground.Add(up.Scale(half)),
-			local:  local.Add(up.Scale(half)),
-			radius: max(half, r*s*1.2),
-			xform:  instanceTransform(shape, ground, up, fwd, r, s),
-			ground: ground,
-			up:     up,
-		})
+		out = append(out, makeView(u, a.catalog[u.Def], ground, local, fwd))
 	}
 	return out
+}
+
+// makeView places one unit for drawing and picking. ground is the world-space
+// point under it, local the same point planet-local (its direction is "up"),
+// and fwd its heading (zero for structures).
+func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd mathx.Vec3) unitView {
+	r := info.Radius
+	if r <= 0 {
+		r = 5
+	}
+	shape := shapeOf(info.Chassis)
+	s := buildScale(u.Built)
+	up := local.Norm()
+	half := shape.height * r * s / 2
+	return unitView{
+		state:  u,
+		info:   info,
+		center: ground.Add(up.Scale(half)),
+		local:  local.Add(up.Scale(half)),
+		radius: max(half, r*s*1.2),
+		xform:  instanceTransform(shape, ground, up, fwd, r, s),
+		ground: ground,
+		up:     up,
+	}
 }
 
 func (a *App) drawUnits() {

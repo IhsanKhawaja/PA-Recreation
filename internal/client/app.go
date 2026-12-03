@@ -51,6 +51,9 @@ type Config struct {
 	// DemoOrbital selects only the local player's orbital units (cmd/game
 	// builds an orbital launcher and some orbital units first).
 	DemoOrbital bool
+	// DemoLineup shows every catalog model side by side on a flat plane
+	// instead of the game (lineup.go). Works with or without ScreenshotPath.
+	DemoLineup bool
 
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
@@ -73,6 +76,7 @@ type App struct {
 	hover    hoverInfo
 
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
+	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
@@ -102,6 +106,7 @@ const maxStepsPerFrame = 5
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
 	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1}
 	a.catalog = make(map[protocol.DefID]protocol.DefInfo, len(catalog))
+	a.defOrder = catalog
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
@@ -176,6 +181,10 @@ func (a *App) Run() {
 	defer a.light.unload()
 	a.unitR = newUnitRenderer(a.light)
 	defer a.unitR.unload()
+	if a.cfg.DemoLineup {
+		a.runLineup()
+		return
+	}
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon))
