@@ -130,3 +130,42 @@ func densestShots(ps []protocol.ProjectileState) (mathx.Vec3, int) {
 	}
 	return best, bestN
 }
+
+// demoGameOver ends the game for a screenshot of the game-over overlay:
+// "victory" kills player 2's commander, "defeat" player 1's, "draw" both.
+// Unlike demoFactory it writes sim state directly (sets Health to 0): a
+// screenshot-only shortcut, since a real commander kill takes minutes. The
+// sim's normal removeDead/updateGameOver path then does the rest. It
+// returns player 1's start direction for the camera.
+func demoGameOver(world *sim.World, game client.Sim, outcome string) (mathx.Vec3, bool) {
+	var victims []int
+	switch outcome {
+	case "victory":
+		victims = []int{1}
+	case "defeat":
+		victims = []int{0}
+	case "draw":
+		victims = []int{0, 1}
+	default:
+		fmt.Fprintf(os.Stderr, "demo-gameover: want victory, defeat or draw, got %q\n", outcome)
+		return mathx.Vec3{}, false
+	}
+	if len(world.Players) < 2 {
+		return mathx.Vec3{}, false
+	}
+	var dir mathx.Vec3
+	if c := world.Unit(world.Players[0].Commander); c != nil {
+		dir = c.Pos.Norm()
+	}
+	for _, i := range victims {
+		if c := world.Unit(world.Players[i].Commander); c != nil {
+			c.Health = 0
+		}
+	}
+	game.Step(nil)
+	if over, _, _ := world.GameOver(); !over {
+		fmt.Fprintln(os.Stderr, "demo-gameover: the game did not end")
+		return mathx.Vec3{}, false
+	}
+	return dir, dir != (mathx.Vec3{})
+}
