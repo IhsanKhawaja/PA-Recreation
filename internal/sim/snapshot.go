@@ -7,6 +7,8 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Snapshot returns the current dynamic state as plain protocol data.
@@ -23,8 +25,20 @@ func (w *World) Snapshot() protocol.Snapshot {
 	for _, p := range w.Players {
 		s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Alive: p.Alive})
 	}
+	s.Units = make([]protocol.UnitState, 0, len(w.Units))
+	for _, u := range w.Units {
+		s.Units = append(s.Units, protocol.UnitState{
+			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
+			Pos: u.Pos, Forward: u.Forward,
+			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
+		})
+	}
 	return s
 }
+
+// DefCatalog returns the client-facing unit/structure definitions, in table
+// order. Like TerrainData it is static: send it once at startup.
+func (w *World) DefCatalog() []protocol.DefInfo { return defs.Catalog() }
 
 // Terrain returns the static terrain of body id as plain protocol data
 // (a deep copy). ok is false if the body does not exist or has no terrain.
@@ -87,6 +101,30 @@ func (w *World) Hash() uint64 {
 			u64(1)
 		} else {
 			u64(0)
+		}
+		u64(uint64(p.Commander))
+	}
+	vec := func(v mathx.Vec3) { f64(v.X); f64(v.Y); f64(v.Z) }
+	str := func(s string) { u64(uint64(len(s))); h.Write([]byte(s)) }
+	for _, u := range w.Units {
+		u64(uint64(u.ID))
+		str(string(u.Def.ID))
+		u64(uint64(u.Owner)<<32 | uint64(u.Body)<<8 | uint64(u.Layer))
+		vec(u.Pos)
+		vec(u.Forward)
+		f64(u.Health)
+		f64(u.Built)
+		u64(uint64(int64(u.Cell)))
+		u64(uint64(len(u.Orders)))
+		for _, o := range u.Orders {
+			u64(uint64(o.Kind)<<16 | uint64(o.Body))
+			vec(o.Pos)
+			u64(uint64(o.Target))
+			str(string(o.Def))
+		}
+		u64(uint64(len(u.Queue)))
+		for _, d := range u.Queue {
+			str(string(d))
 		}
 	}
 	return h.Sum64()

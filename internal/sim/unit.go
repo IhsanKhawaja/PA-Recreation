@@ -1,0 +1,213 @@
+package sim
+
+import (
+	"math"
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// AirAltitude is how far above max(ground, sea) air units fly. Lane A may tune it.
+const AirAltitude = 30.0
+
+// Unit is any entity on a body: mobile units and structures alike.
+// Lanes may ADD fields (call it out in the PR); never rename or remove them.
+type Unit struct {
+	ID    protocol.EntityID
+	Def   *defs.Def
+	Owner protocol.PlayerID
+	Body  protocol.BodyID
+	Layer protocol.Layer
+
+	Pos     mathx.Vec3 // planet-local position (on the surface for land/naval/structures)
+	Forward mathx.Vec3 // unit heading, tangent to the surface at Pos
+
+	Health float64
+	Built  float64 // build progress 0..1; 1 = finished
+
+	Cell int32 // nearest terrain cell; also the hint for O(1) CellAtFrom/HeightAtFrom
+
+	Orders []Order          // executed front to back; Orders[0] is current
+	Queue  []protocol.DefID // factory build queue, front is in production
+}
+
+// OrderKind is what a unit has been told to do.
+type OrderKind uint8
+
+// Order kinds. Lanes add kinds as needed (e.g. patrol).
+const (
+	OrderNone       OrderKind = iota
+	OrderMove                 // go to Pos on Body (Lane A)
+	OrderAttackMove           // go to Pos, engaging on the way (Lane A + Phase 2)
+	OrderAttack               // attack Target (Phase 2)
+	OrderBuild                // build Def at Pos on Body (Lane B)
+)
+
+// Order is one entry in a unit's order list. Plain data.
+type Order struct {
+	Kind   OrderKind
+	Body   protocol.BodyID
+	Pos    mathx.Vec3 // planet-local
+	Target protocol.EntityID
+	Def    protocol.DefID
+}
+
+// Unit returns the unit with the given ID, or nil. O(log n).
+func (w *World) Unit(id protocol.EntityID) *Unit {
+	i, ok := slices.BinarySearchFunc(w.Units, id, func(u *Unit, id protocol.EntityID) int {
+		return int(int64(u.ID) - int64(id))
+	})
+	if !ok {
+		return nil
+	}
+	return w.Units[i]
+}
+
+// SpawnUnit creates a finished unit of def for owner at the planet-local
+// position pos on body, snapped to the surface for its layer. It returns nil
+// if the body does not exist or has no terrain. Set Built (and Health) after
+// spawning for structures that start as construction sites.
+func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.BodyID, pos mathx.Vec3) *Unit {
+	b := w.Body(body)
+	if b == nil || b.Terrain == nil || def == nil {
+		return nil
+	}
+	dir := pos.Norm()
+	if dir == (mathx.Vec3{}) {
+		dir = mathx.V3(0, 1, 0)
+	}
+	r, cell := surfaceRadius(b, def.Layer, dir, -1)
+	u := &Unit{
+		ID:      w.NewEntityID(),
+		Def:     def,
+		Owner:   owner,
+		Body:    body,
+		Layer:   def.Layer,
+		Pos:     dir.Scale(r),
+		Forward: defaultForward(dir),
+		Health:  def.MaxHealth,
+		Built:   1,
+		Cell:    cell,
+	}
+	w.Units = append(w.Units, u) // IDs only grow, so the slice stays sorted
+	return u
+}
+
+// removeUnit deletes the unit with id, keeping Units sorted. IDs are never reused.
+func (w *World) removeUnit(id protocol.EntityID) {
+	w.Units = slices.DeleteFunc(w.Units, func(u *Unit) bool { return u.ID == id })
+}
+
+// surfaceRadius returns the radius a unit of the given layer sits at above
+// direction dir on body b, and the nearest cell. hint < 0 means no hint.
+//   - land (and land structures): interpolated ground height
+//   - naval: sea level
+//   - air: max(ground, sea) + AirAltitude
+func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (float64, int32) {
+	t := b.Terrain
+	cell := t.CellAtFrom(dir, hint)
+	if hint < 0 {
+		cell = t.CellAt(dir)
+	}
+	ground := t.HeightAtFrom(dir, cell)
+	switch layer {
+	case protocol.LayerNaval:
+		return t.SeaLevel, cell
+	case protocol.LayerAir:
+		return math.Max(ground, t.SeaLevel) + AirAltitude, cell
+	default:
+		return ground, cell
+	}
+}
+
+// defaultForward is a deterministic heading tangent to the surface at dir:
+// toward the north pole (+Y), or +X near the poles.
+func defaultForward(dir mathx.Vec3) mathx.Vec3 {
+	f := mathx.V3(0, 1, 0).ProjectOnPlane(dir)
+	if f.Len() < 1e-6 {
+		f = mathx.V3(1, 0, 0).ProjectOnPlane(dir)
+	}
+	return f.Norm()
+}
+
+// applyCommands turns player commands into unit orders. It only validates and
+// records; executing orders is each lane's per-tick phase. Commands for units
+// the player does not own, or that make no sense for the unit, are ignored.
+func (w *World) applyCommands(cmds []protocol.Command) {
+	for _, c := range cmds {
+		if !w.playerAlive(c.Player) {
+			continue
+		}
+		for _, id := range c.Units {
+			u := w.Unit(id)
+			if u == nil || u.Owner != c.Player {
+				continue
+			}
+			w.applyToUnit(u, c)
+		}
+	}
+}
+
+func (w *World) applyToUnit(u *Unit, c protocol.Command) {
+	mobile := u.Def.Kind == protocol.DefUnit && u.Def.Speed > 0
+	switch c.Kind {
+	case protocol.CmdStop:
+		u.Orders = nil
+	case protocol.CmdMove, protocol.CmdAttackMove:
+		if !mobile || c.Body != u.Body || w.Body(c.Body) == nil {
+			return
+		}
+		kind := OrderMove
+		if c.Kind == protocol.CmdAttackMove {
+			kind = OrderAttackMove
+		}
+		u.addOrder(Order{Kind: kind, Body: c.Body, Pos: c.Pos}, c.Append)
+	case protocol.CmdAttack:
+		t := w.Unit(c.Target)
+		if t == nil || t.Owner == u.Owner {
+			return
+		}
+		u.addOrder(Order{Kind: OrderAttack, Target: c.Target}, c.Append)
+	case protocol.CmdBuild:
+		// Placement rules (metal spots, land/water) are checked by Lane B when
+		// the order executes; here we only check the unit can build this def.
+		if !mobile || !slices.Contains(u.Def.Builds, c.Def) || c.Body != u.Body {
+			return
+		}
+		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: c.Pos, Def: c.Def}, c.Append)
+	case protocol.CmdQueueUnit:
+		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {
+			return
+		}
+		for i := 0; i < max(c.Count, 1); i++ {
+			u.Queue = append(u.Queue, c.Def)
+		}
+	case protocol.CmdCancelQueue:
+		// Remove the last Count entries of Def (most recently queued first).
+		n := max(c.Count, 1)
+		for i := len(u.Queue) - 1; i >= 0 && n > 0; i-- {
+			if u.Queue[i] == c.Def {
+				u.Queue = slices.Delete(u.Queue, i, i+1)
+				n--
+			}
+		}
+	}
+}
+
+func (u *Unit) addOrder(o Order, appendIt bool) {
+	if !appendIt {
+		u.Orders = u.Orders[:0]
+	}
+	u.Orders = append(u.Orders, o)
+}
+
+func (w *World) playerAlive(id protocol.PlayerID) bool {
+	for _, p := range w.Players {
+		if p.ID == id {
+			return p.Alive
+		}
+	}
+	return false
+}
