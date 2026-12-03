@@ -44,6 +44,10 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.chaseFrom)
 }
 
+// WeaponTarget returns the unit u's weapon is aimed at (0 = none). Read-only,
+// for tools such as simbench's health checks.
+func (u *Unit) WeaponTarget() protocol.EntityID { return u.combat.target }
+
 // Projectile is a shot in flight. It homes on Target and damages it on
 // arrival; if Target is gone it flies on to the last place it saw it and
 // expires there without effect.

@@ -21,12 +21,26 @@ func main() {
 	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
+	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default "1,2") on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
+	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
 
 	cfg := sim.DefaultConfig()
 	cfg.Seed = *seed
 	if *subdiv > 0 {
 		cfg.Subdiv = *subdiv
+	}
+
+	if *seeds != "" {
+		list, err := parseSeeds(*seeds)
+		if err == nil {
+			err = runSweep(os.Stdout, list, *ticks, cfg, *aiPlayers)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
 	}
 
 	start := time.Now()
