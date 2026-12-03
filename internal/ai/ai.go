@@ -6,9 +6,12 @@
 // factories around the base; factories make a couple of fabricators, then
 // alternate light and heavy combat units; when enough combat units are idle,
 // they attack-move at the enemy commander in a wave. Waves re-aim every few
-// seconds as the commander moves, and units near it attack it directly.
-// Enemy units near the base or its structures draw the units at home out to
-// fight them. The commander stays home building.
+// seconds as the commander moves, and units near it attack it directly. A
+// wave that loses over half its units walks home and joins the next one; a
+// wave weaker than the enemy's home defenders raids an outlying extractor
+// instead. Enemy units near the base or its structures draw the units at
+// home out to fight them, and a serious attack recalls the waves. The
+// commander stays home building.
 //
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
