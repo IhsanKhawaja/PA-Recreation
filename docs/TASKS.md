@@ -12,8 +12,8 @@
 
 ### Phase 0 follow-ups
 - [x] Hotkey conflict resolved (Ihsan): camera = arrow keys + middle-drag + wheel only. All letter keys (incl. WASD) are reserved for structure/unit hotkeys.
-- [ ] Lighting is baked into vertex colors with a fixed sun; switch to a lighting shader if we want a moving sun or units lit the same way.
-- [ ] Metal spots are drawn with immediate-mode cylinders; fold them into instanced drawing with structures in Lane C.
+- [→ #8] Lighting is baked into vertex colors with a fixed sun → one lit shader shared by planet, units and structures (moved to #8 to avoid a second shader).
+- [→ #8] Metal spots drawn with immediate-mode cylinders → instanced structure path (moved to #8 to avoid a throwaway instancing path).
 - [x] Cell lookup shared by Lanes A and C: `internal/geo.Locator` (nearest cell, containing triangle, interpolated height, ray–terrain picking); `planet.Planet.CellAt/HeightAt/WaterAt`; client hover readout.
 
 ## Phase 1 — Parallel (hours 4–20)
