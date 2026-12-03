@@ -149,6 +149,43 @@ func TestAISatellitesSpreadTargets(t *testing.T) {
 	}
 }
 
+// T19: once its launcher is up (and the economy established), the AI builds
+// an orbital fighter after each of its first satellites, up to maxEscorts,
+// so the satellites have escorts even when the enemy has no orbital units:
+// laser, fighter, laser, fighter, laser. Not without the economy.
+func TestAIBuildsEscortFighters(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	sc.add(2, 130, launcher, sc.at(60, 0), 0)
+	next := func(tick uint64) []protocol.DefID {
+		t.Helper()
+		var got []protocol.DefID
+		for _, c := range p.Think(established(sc, tick)) {
+			if c.Kind == protocol.CmdQueueUnit && slices.Equal(c.Units, []protocol.EntityID{130}) {
+				got = append(got, c.Def)
+			}
+		}
+		return got
+	}
+	want := []protocol.DefID{defs.OrbitalLaser, defs.OrbitalFighter, defs.OrbitalLaser, defs.OrbitalFighter, defs.OrbitalLaser}
+	for i, def := range want {
+		tick := uint64(20 * i)
+		if got := next(tick); !slices.Equal(got, []protocol.DefID{def}) {
+			t.Fatalf("item %d: want %s queued, got %v", i, def, got)
+		}
+		sc.addOrbital(2, protocol.EntityID(140+i), def, sc.at(50, float64(i)), 1) // finished
+	}
+	if got := next(200); len(got) != 0 {
+		t.Fatalf("%d lasers and %d escorts: want nothing more, got %v", maxStrike, maxEscorts, got)
+	}
+	// Without the economy: a satellite but no escort.
+	sc.remove(141)
+	sc.remove(143)
+	if got := queued(p.Think(incomeSnap(sc, 220, orbitIncome/2))); len(got) != 0 {
+		t.Fatalf("weak economy: want no escort, got %v", got)
+	}
+}
+
 // A launcher site the AI has ordered but not started yet is the urgent build
 // too: storage fills up while the builder walks there.
 func TestAIHoldsProductionForReservedLauncher(t *testing.T) {

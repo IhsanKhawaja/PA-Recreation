@@ -104,6 +104,10 @@ const (
 	holdLow  = 0.1 // an urgent build holds other factory production once metal storage falls below this fraction
 	holdHigh = 0.5 // ... until storage is back above this fraction (or the build is done)
 
+	// Satellite escorts (T19): orbital fighters built with the first
+	// satellites (one after each, finished + queued), whatever the enemy has.
+	maxEscorts = 2
+
 	// Satellite targeting (T16).
 	strikePath = 150.0 // satellites take out turrets/factories this close to their path to the enemy commander first
 
@@ -828,6 +832,16 @@ func (p *Player) wantAO() bool {
 	return p.orbitThreat() && p.myAO < p.enemyOrbit
 }
 
+// wantEscort reports whether the AI should build an escort for its
+// satellites (T19): with the economy established, fewer orbit-capable units
+// (finished or queued) than strike units, and fewer than maxEscorts. So the
+// launcher alternates satellite, fighter, satellite, fighter, satellite.
+// Without it fighters only came against enemy orbital units (wantAO), and
+// the escort logic (escort.go) rarely had anyone to send.
+func (p *Player) wantEscort() bool {
+	return p.orbitReady() && p.myAO < min(maxEscorts, p.myStrike)
+}
+
 // wantAA reports whether the AI should build anti-air units: the enemy has
 // armed air and the AI has fewer air-capable units than max(minAA, its count).
 func (p *Player) wantAA() bool {
@@ -951,6 +965,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case lander != "" && p.wantLander():
 			item = lander
 			p.landers++
+		case ao != "" && p.wantEscort():
+			item = ao
+			p.myAO++
 		case len(combat) > 0:
 			item = combat[p.produced%len(combat)]
 			p.produced++

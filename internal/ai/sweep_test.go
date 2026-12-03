@@ -4,6 +4,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,7 +54,7 @@ func TestOrbitSweep(t *testing.T) {
 
 	var wins [3]int
 	var unfinished, oneSide, oneSideWon, bothSides int
-	var lasers, fighters, launchers, landUnits int
+	var lasers, lasersLost, fighters, launchers, landUnits int
 	var landMetal, playerMinutes float64
 	var counters, counterDone int
 	var counterTicks float64
@@ -71,6 +72,7 @@ func TestOrbitSweep(t *testing.T) {
 		had := [3]bool{}
 		for pi, p := range g.players {
 			lasers += p.lasers
+			lasersLost += p.lasersLost
 			fighters += p.fighters
 			launchers += p.launchers
 			landUnits += p.landUnits
@@ -113,8 +115,8 @@ func TestOrbitSweep(t *testing.T) {
 	t.Logf("seeds %d-%d, %d ticks", lo, hi, ticks)
 	t.Logf("wins p1 %d, p2 %d, draws %d, unfinished %d; length mean %.1f, sd %.1f, max %.1f min",
 		wins[1], wins[2], wins[0], unfinished, mean, sd, maxLen)
-	t.Logf("built: launchers %d, lasers %d, orbital fighters %d; land combat units %d (%.1f metal per player-minute)",
-		launchers, lasers, fighters, landUnits, landMetal/playerMinutes)
+	t.Logf("built: launchers %d, lasers %d (%d destroyed before the game ended), orbital fighters %d; land combat units %d (%.1f metal per player-minute)",
+		launchers, lasers, lasersLost, fighters, landUnits, landMetal/playerMinutes)
 	t.Logf("only one side had satellites: %d games, that side won %d; both sides %d", oneSide, oneSideWon, bothSides)
 	if counterDone > 0 {
 		t.Logf("counter-launchers: %d started, %d finished, mean build %.1f s", counters, counterDone, counterTicks/float64(counterDone)/sim.TickRate)
@@ -126,12 +128,13 @@ func TestOrbitSweep(t *testing.T) {
 }
 
 type orbitPlayer struct {
-	lasers, fighters, launchers int
-	landUnits                   int
-	landMetal                   float64
-	counterStart, counterDone   int // ticks; -1 if none
-	pileSamples, satSamples     int
-	holdThinks                  int
+	lasers, lasersLost        int
+	fighters, launchers       int
+	landUnits                 int
+	landMetal                 float64
+	counterStart, counterDone int // ticks; -1 if none
+	pileSamples, satSamples   int
+	holdThinks                int
 }
 
 type orbitGame struct {
@@ -153,6 +156,7 @@ func playOrbitGame(seed uint64, ticks int) orbitGame {
 		g.players[i].counterStart, g.players[i].counterDone = -1, -1
 	}
 	seen := map[protocol.EntityID]bool{} // lookups only
+	var lasers []*sim.Unit               // finished lasers still alive, by ID
 	for i := 0; i < ticks; i++ {
 		if over, _, _ := w.GameOver(); over {
 			break
@@ -190,12 +194,22 @@ func playOrbitGame(seed uint64, ticks int) orbitGame {
 				p.launchers++
 			case isStrike(u.Def.ID):
 				p.lasers++
+				lasers = append(lasers, u)
 			case u.Def.Layer == protocol.LayerOrbital && canHit(u.Def.ID, protocol.LayerOrbital):
 				p.fighters++
 			case u.Def.Kind == protocol.DefUnit && u.Def.Layer == protocol.LayerLand && u.Def.Weapon.Range > 0 && len(u.Def.Builds) == 0:
 				p.landUnits++
 				p.landMetal += u.Def.Cost.Metal
 			}
+		}
+		if over, _, _ := w.GameOver(); !over {
+			lasers = slices.DeleteFunc(lasers, func(u *sim.Unit) bool {
+				if w.Unit(u.ID) == nil {
+					g.players[u.Owner-1].lasersLost++
+					return true
+				}
+				return false
+			})
 		}
 		if tick%100 != 0 {
 			continue
