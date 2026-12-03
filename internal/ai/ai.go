@@ -33,6 +33,11 @@
 // established, the launcher sends an orbital lander to the moon, and the
 // fabricator it lands as builds extractors (and a turret) there.
 //
+// T19: while the counter-launcher (or its fighters) is building and metal
+// runs short, the other factories queue nothing. Satellites spread over
+// distinct targets, and the launcher builds escort fighters with the first
+// satellites.
+//
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
 // over a map.
