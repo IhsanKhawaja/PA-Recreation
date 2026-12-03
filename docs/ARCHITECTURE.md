@@ -21,7 +21,8 @@ cmd/simbench ──► internal/sim
 | `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot`, `TerrainData`. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
-| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs |
+| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement, `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, nav |
+| `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. Only the commander until Lane B (#5). | protocol |
 | `internal/client` | raylib window, orbit camera, planet mesh, frame loop. **Never imports sim.** | protocol, mathx, raylib |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App`. | sim, client, protocol |
@@ -53,8 +54,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   randomness allowed), `nextID` for monotonically increasing `EntityID`s, `Bodies []*Body`
   (sorted by ID), `Players []Player` (each with its `Commander` ID), and `Units []*Unit`
   (sorted by ID; IDs only grow, so appending keeps the order).
-- **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, and `Terrain *planet.Planet`.
-  There is no global planet. Code looks bodies up with `World.Body(id)`.
+- **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, `Terrain *planet.Planet`, and
+  `Nav *nav.Mesh` (built from the terrain at load). There is no global planet. Code looks bodies up with `World.Body(id)`.
 - **Unit** (`unit.go`): one type for mobile units and structures. Fields: `ID`, `Def *defs.Def`,
   `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
   (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
@@ -69,6 +70,14 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateMovement` (movement.go, Lane A) → `updateEconomy`
   (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) → integrate bodies → tick++.
+- **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
+  naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
+  unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
+  (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
+  passable). Heading turns at `TurnRate`, and speed scales with cos(heading error). Each step is an exact
+  rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
+  cell and naval never a land cell. A blocked unit slides along the boundary and gives up the order after 2 s.
+  Bookkeeping is in the unexported `Unit.move`, which isn't hashed yet (positions are).
 - **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
   spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
   which is about antipodal for 2 players.
@@ -143,8 +152,21 @@ without the client importing the sim.
 - `go test -race ./internal/sim/...` is clean.
 - Protocol types round-trip through `encoding/gob`, which proves they are plain data.
 
+## Pathfinding (`internal/sim/nav`)
+
+- `nav.Mesh` is built once per body from plain slices (cells, neighbors, water), ~0.1 ms at level 5.
+  It holds per-layer passability (land = `!Water`, naval = `Water`) and BFS component labels, so
+  `Reachable` is O(1) and unreachable orders never search.
+- `FindPath(layer, from, to)`: A* with great-circle edge cost and heuristic. The open heap is ordered by
+  (f, cell index), so ties always break the same way. Scratch buffers are generation-stamped and
+  reused, so a Mesh is **not** safe for concurrent searches. An impassable start steps to the nearest
+  passable cell first. An unreachable goal is replaced by the closest cell in the start's component.
+- Smoothing: string-pulling with an **exact** line-of-sight test that walks the spherical Voronoi
+  cells the arc crosses (conservative at corners). Segments are at most 90° long.
+- Worst case at level 5 (a 176° land path): ~0.45 ms.
+
 ## Known gaps / next steps
 
-- Units don't act yet: the movement, economy and construction phases are empty stubs, to be filled by
-  Lanes A (#2–#4) and B (#6, #7).
+- Economy and construction phases are still stubs (Lane B #6, #7). Local avoidance (#3) is not done:
+  units on the same path overlap.
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
