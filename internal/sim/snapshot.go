@@ -26,14 +26,31 @@ func (w *World) Snapshot() protocol.Snapshot {
 		s.Bodies = append(s.Bodies, protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius})
 	}
 	for _, p := range w.Players {
+		eff := econ.Result{MetalEff: 1, EnergyEff: 1} // before the first tick nothing is throttled
+		if p.effSet {
+			eff = p.Eff
+		}
 		s.Players = append(s.Players, protocol.PlayerState{
 			ID: p.ID, Alive: p.Alive, Kills: p.Kills,
-			Metal:  protocol.Resource(p.Metal),
-			Energy: protocol.Resource(p.Energy),
+			Metal:  resource(p.Metal, eff.MetalEff),
+			Energy: resource(p.Energy, eff.EnergyEff),
 		})
 	}
 	s.Units = make([]protocol.UnitState, 0, len(w.Units))
+	// Every unit's OrderQueue is a sub-slice of one shared backing array, so
+	// order queues cost one allocation per snapshot, not one per unit.
+	total := 0
 	for _, u := range w.Units {
+		total += len(u.Orders)
+	}
+	orders := make([]protocol.OrderState, 0, total)
+	for _, u := range w.Units {
+		start := len(orders)
+		orders = w.appendOrderStates(orders, u)
+		var queue []protocol.OrderState
+		if len(orders) > start {
+			queue = orders[start:len(orders):len(orders)] // full slice expression: appending to one never clobbers the next
+		}
 		s.Units = append(s.Units, protocol.UnitState{
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
 			Pos: u.Pos, Forward: u.Forward,
@@ -43,6 +60,7 @@ func (w *World) Snapshot() protocol.Snapshot {
 
 			QueueProgress: u.queueProgress(),
 			Rally:         u.Rally,
+			OrderQueue:    queue,
 		})
 	}
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
@@ -52,6 +70,73 @@ func (w *World) Snapshot() protocol.Snapshot {
 		})
 	}
 	return s
+}
+
+func resource(a econ.Account, eff float64) protocol.Resource {
+	return protocol.Resource{Stored: a.Stored, Capacity: a.Capacity, Income: a.Income, Demand: a.Demand, Efficiency: eff}
+}
+
+// SnapshotFor returns the Snapshot as player viewer should see it (fog of
+// war, G7/G8). Stub until G7: nothing is filtered yet, so it is Snapshot()
+// with Viewer set and no ghosts. See the contract on protocol.Snapshot.
+func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
+	s := w.Snapshot()
+	s.Viewer = viewer
+	return s
+}
+
+// orderKinds maps sim order kinds to protocol ones. Kinds missing here are
+// sim-internal and stay out of the snapshot.
+var orderKinds = [...]protocol.OrderKind{
+	OrderMove:       protocol.OrderMove,
+	OrderAttackMove: protocol.OrderAttackMove,
+	OrderAttack:     protocol.OrderAttack,
+	OrderBuild:      protocol.OrderBuild,
+	OrderAssist:     protocol.OrderAssist,
+	OrderEngage:     protocol.OrderEngage,
+	OrderFollow:     protocol.OrderFollow,
+}
+
+// appendOrderStates appends u's orders, front to back, as protocol data.
+// Moves the sim inserted in front of another order (a builder's approach to
+// its site, an attacker's or follower's chase leg) are left out: the order behind them
+// already shows where the unit is going. Orders with a live Target show the
+// target's current position; build orders show the site on the ground and
+// the facing the structure will get.
+func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit) []protocol.OrderState {
+	for i, o := range u.Orders {
+		if int(o.Kind) >= len(orderKinds) || orderKinds[o.Kind] == protocol.OrderNone {
+			continue
+		}
+		if o.Kind == OrderMove && i+1 < len(u.Orders) {
+			next := u.Orders[i+1]
+			approach := (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body
+			chase := o.Target != 0 && next.Target == o.Target // combat.go's attack chase, follow.go's chase leg
+			if approach || chase {
+				continue
+			}
+		}
+		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
+		t := w.Unit(o.Target)
+		if t != nil && o.Target != 0 {
+			st.Pos = t.Pos
+		}
+		if o.Kind == OrderBuild {
+			switch b := w.Body(o.Body); {
+			case t != nil:
+				st.Facing = t.Forward // the construction site exists
+			case b != nil && b.Terrain != nil:
+				dir := o.Pos.Norm() // build orders store the snapped site direction
+				if d := defs.Get(o.Def); d != nil {
+					r, _ := surfaceRadius(b, d.Layer, dir, -1)
+					st.Pos = dir.Scale(r)
+				}
+				st.Facing = defaultForward(dir) // what SpawnUnit will give it
+			}
+		}
+		dst = append(dst, st)
+	}
+	return dst
 }
 
 // DefCatalog returns the client-facing unit/structure definitions, in table

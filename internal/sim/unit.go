@@ -59,6 +59,7 @@ const (
 	OrderBuild                // build Def at Pos on Body (Lane B)
 	OrderAssist               // help factory Target (Def = its def, Pos = its direction) build its queue (T10)
 	OrderEngage               // walk toward enemy Target seen within sight range (inserted by combat.go, T15); Pos = where it was last re-planned
+	OrderFollow               // follow own unit Target, keeping a short distance (follow.go, P1/G5); never completes on its own
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -175,6 +176,12 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 			w.applyToUnit(u, c)
 		}
 	}
+	if w.deleted {
+		// CmdDeleteStructures: remove them now, before construction could
+		// grow a deleted site's health back above 0 this tick.
+		w.deleted = false
+		w.removeDead()
+	}
 }
 
 func (w *World) applyToUnit(u *Unit, c protocol.Command) {
@@ -242,6 +249,24 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return
 		}
 		u.Rally = c.Pos
+	case protocol.CmdFollow:
+		t := w.Unit(c.Target)
+		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.Body != u.Body || t.InTransit() {
+			return
+		}
+		// Pos is where the target was when the last chase began (follow.go);
+		// zero = not chased yet.
+		u.addOrder(Order{Kind: OrderFollow, Body: t.Body, Target: t.ID, Group: 1}, c.Append)
+	case protocol.CmdDeleteStructures:
+		// Own structures only (applyCommands checked the owner), finished or
+		// under construction; no refund. Health 0 with no killer: removeDead
+		// (run right after the commands) removes it and cleans up orders
+		// that point at it, and builders on a deleted site drop their order.
+		if u.Def.Kind == protocol.DefStructure {
+			u.Health = 0
+			u.combat.killedBy = 0
+			w.deleted = true
+		}
 	}
 }
 

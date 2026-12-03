@@ -299,3 +299,29 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 		}
 	}
 }
+
+func TestVision(t *testing.T) {
+	for i := range All {
+		d := &All[i]
+		if v := d.Vision(); v <= 0 || v < d.SightRange {
+			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
+		}
+		if got := Info(d).VisionRadius; got != d.Vision() {
+			t.Errorf("%s: DefInfo.VisionRadius = %v, want Vision() %v", d.ID, got, d.Vision())
+		}
+	}
+	cases := []struct {
+		d    Def
+		want float64
+	}{
+		{Def{Kind: protocol.DefUnit}, DefaultUnitVision},
+		{Def{Kind: protocol.DefStructure}, DefaultStructureVision},
+		{Def{Kind: protocol.DefUnit, SightRange: 250}, 250},
+		{Def{Kind: protocol.DefUnit, SightRange: 250, VisionRadius: 40}, 40}, // an explicit radius wins
+	}
+	for i, c := range cases {
+		if got := c.d.Vision(); got != c.want {
+			t.Errorf("case %d: Vision() = %v, want %v", i, got, c.want)
+		}
+	}
+}

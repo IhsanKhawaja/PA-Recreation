@@ -65,6 +65,10 @@ const (
 	CmdTransfer                // Units (DefInfo.CanTransfer) fly to the orbit above Pos on another Body (Phase 3)
 	CmdAssist                  // Units (builders) help build Target: an unfinished own structure, or a factory's current queue item (T10)
 	CmdSetRally                // Units (factories) send new units to Pos on Body; Pos zero clears the rally point (T10)
+
+	// Phase 5 protocol batch (P1).
+	CmdFollow           // Units follow Target, an own unit: move with it, keeping a short distance (G5/G6)
+	CmdDeleteStructures // Units are own structures to remove (finished or under construction); no refund (G9)
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -73,7 +77,7 @@ type Command struct {
 	Player PlayerID
 	Kind   CommandKind
 	Units  []EntityID // the ordered units (or the factory, for queue commands)
-	Target EntityID   // CmdAttack / CmdAssist
+	Target EntityID   // CmdAttack / CmdAssist / CmdFollow
 	Body   BodyID     // body that Pos is on (CmdTransfer: the destination body)
 	Pos    mathx.Vec3 // planet-local position
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
@@ -87,6 +91,18 @@ type Command struct {
 type ProjectileID uint32
 
 // Snapshot is the dynamic world state after a tick. Every slice is sorted by ID.
+//
+// Fog of war contract (G7/G8): a Snapshot is built for one Viewer. Once fog of
+// war lands, a Snapshot with Viewer != 0 contains only what that viewer's team
+// can see: enemy units outside its vision are left out entirely (the client
+// never receives hidden enemy data and then skips drawing it; filtering
+// happens in the sim so the Snapshot can go over the network as is). Enemy
+// structures it saw before and cannot see now appear in Ghosts instead, as
+// they were when last seen. Order queues (UnitState.OrderQueue) are only sent
+// for the viewer's own units. Viewer 0 means unfiltered (spectator/debug).
+//
+// Until G7 lands the sim does not filter yet: every Snapshot holds all units,
+// order queues for every unit, and no ghosts.
 type Snapshot struct {
 	Tick        uint64
 	Bodies      []BodyState
@@ -98,6 +114,73 @@ type Snapshot struct {
 	// death eliminates its owner). From then on the sim ignores commands.
 	GameOver bool
 	Winner   PlayerID // the last player alive; 0 = draw (or not over)
+
+	// Fog of war (P1 protocol batch, logic in G7/G8). Until then Viewer is
+	// what SnapshotFor was asked for but nothing is filtered, and Ghosts is nil.
+	Viewer PlayerID     // whose view this is; 0 = unfiltered (everything)
+	Ghosts []GhostState // last-seen enemy structures now outside Viewer's vision, sorted by ID (G8)
+}
+
+// GhostState is the Viewer's memory of an enemy structure it saw and cannot
+// see now (G8). It is a snapshot of the structure as it was at LastSeen, not
+// its current state: it is updated or removed only when the Viewer's team sees
+// that spot again. Enemy units never leave ghosts. A ghost has no health on
+// purpose.
+type GhostState struct {
+	ID       EntityID // the structure's ID (it may since have been destroyed)
+	Def      DefID
+	Owner    PlayerID
+	Body     BodyID
+	Pos      mathx.Vec3 // planet-local, as last seen
+	Forward  mathx.Vec3 // planet-local facing, as last seen
+	Built    float64    // build progress 0..1 as last seen (a ghost can be a construction site)
+	LastSeen uint64     // tick it was last seen
+}
+
+// OrderKind is the kind of one queued order in UnitState.OrderQueue (V2/V3).
+type OrderKind uint8
+
+// Order kinds as the client sees them.
+const (
+	OrderNone       OrderKind = iota
+	OrderMove                 // go to Pos
+	OrderAttackMove           // go to Pos, engaging enemies on the way
+	OrderAttack               // attack Target (Pos = its current position)
+	OrderBuild                // build Def at Pos facing Facing; Target = the construction site once placed
+	OrderAssist               // help factory Target build its queue (Pos = its position)
+	OrderEngage               // walking toward enemy Target it spotted (inserted by the sim, not the player; Pos = its position)
+	OrderFollow               // follow own unit Target (Pos = its current position) (G5)
+)
+
+func (k OrderKind) String() string {
+	switch k {
+	case OrderMove:
+		return "move"
+	case OrderAttackMove:
+		return "attack-move"
+	case OrderAttack:
+		return "attack"
+	case OrderBuild:
+		return "build"
+	case OrderAssist:
+		return "assist"
+	case OrderEngage:
+		return "engage"
+	case OrderFollow:
+		return "follow"
+	}
+	return "none"
+}
+
+// OrderState is one entry of a unit's order queue (V2 order lines, V3 build
+// holograms). Plain data.
+type OrderState struct {
+	Kind   OrderKind
+	Body   BodyID
+	Pos    mathx.Vec3 // planet-local target point (for orders with a Target: the target's position this tick)
+	Target EntityID   // attack/assist/engage/follow target, or the placed construction site of a build; 0 = none
+	Def    DefID      // OrderBuild: the structure to build
+	Facing mathx.Vec3 // OrderBuild: planet-local heading the structure will face (tangent at Pos)
 }
 
 // ProjectileState is one projectile in flight. The client interpolates it
@@ -137,6 +220,12 @@ type UnitState struct {
 	Queue     []DefID // factories: build queue, front is in production (nil otherwise)
 	Orders    int     // number of orders queued (0 = idle); lets players/AIs find idle units
 
+	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current
+	// (P1, for V2/V3). nil when idle. Approach moves the sim inserts in front
+	// of a build are left out, so it can be shorter than Orders. Once fog of
+	// war lands it is only filled for the Viewer's own units.
+	OrderQueue []OrderState
+
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
 }
@@ -156,6 +245,11 @@ type Resource struct {
 	Capacity float64
 	Income   float64
 	Demand   float64
+
+	// Efficiency is the factor (0..1) the sim actually granted builds of this
+	// resource this tick: min(1, supply/demand) once storage is empty, else 1
+	// (P1, for the U3 resource bar). 1 when nothing is throttled.
+	Efficiency float64
 }
 
 // TerrainData is a body's static terrain. It is produced once per body at startup
@@ -218,4 +312,6 @@ type DefInfo struct {
 
 	NeedsMetalSpot bool // structure must be placed on a metal spot
 	CanTransfer    bool // accepts CmdTransfer (Phase 3, added after the others)
+
+	VisionRadius float64 // how far it sees for fog of war, world units (P1, used by G7)
 }
