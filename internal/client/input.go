@@ -16,7 +16,8 @@ type inputState struct {
 	projected  []projectedUnit // this frame's units in screen space
 	dragging   bool            // left button is down
 	dragStart  screenPt
-	attackMode bool // A was pressed: the next right-click is an attack-move
+	clicks     clickTracker // double-click detection (G2)
+	attackMode bool         // A was pressed: the next right-click is an attack-move
 
 	roles       roles          // what the selection can build, this frame
 	menuOpen    bool           // build menu shown: the selection has builders (U2)
@@ -172,7 +173,18 @@ func (a *App) handleInput(alpha float64) {
 	}
 	if in.dragging && rl.IsMouseButtonReleased(rl.MouseButtonLeft) {
 		in.dragging = false
-		in.sel = leftRelease(in.sel, in.projected, in.dragStart, mouse, shift, localPlayer)
+		isClick := in.dragStart.dist(mouse) < dragThreshold
+		done := false
+		if isClick && in.clicks.click(rl.GetTime(), mouse) {
+			viewport := screenRect{Max: screenPt{float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())}}
+			in.sel, done = doubleClickSelect(in.sel, in.projected, mouse, shift, localPlayer, viewport)
+		}
+		if !isClick {
+			in.clicks = clickTracker{} // a drag never starts a double-click
+		}
+		if !done {
+			in.sel = leftRelease(in.sel, in.projected, in.dragStart, mouse, shift, localPlayer)
+		}
 	}
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {

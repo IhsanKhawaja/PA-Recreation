@@ -21,6 +21,9 @@ var (
 	metalCol    = rl.NewColor(150, 200, 255, 255)
 	energyCol   = rl.NewColor(255, 220, 90, 255)
 	warnCol     = rl.NewColor(255, 90, 70, 255)
+	rateUpCol   = rl.NewColor(110, 230, 120, 255)
+	rateDownCol = rl.NewColor(255, 100, 90, 255)
+	tooltipBG   = rl.NewColor(10, 14, 24, 245)
 )
 
 // hudBottom is the y of the bottom edge of the panels (above the help line).
@@ -209,13 +212,24 @@ func (a *App) drawResourceBar() {
 	if !ok {
 		return
 	}
-	const w, h = 300.0, 22.0
-	cx := float64(rl.GetScreenWidth()) / 2
-	drawResource(cx-w-8, 8, w, h, "METAL", p.Metal, metalCol)
-	drawResource(cx+8, 8, w, h, "ENERGY", p.Energy, energyCol)
+	rects := resourceBarRects(float64(rl.GetScreenWidth()))
+	names := [2]string{"METAL", "ENERGY"}
+	res := [2]protocol.Resource{p.Metal, p.Energy}
+	cols := [2]rl.Color{metalCol, energyCol}
+	for i, r := range rects {
+		drawResource(r, names[i], res[i], cols[i])
+	}
+	if i := hitRow(rects, mousePt()); i >= 0 {
+		drawResourceTooltip(rects[i], names[i], resourceTooltip(res[i]))
+	}
 }
 
-func drawResource(x, y, w, h float64, name string, r protocol.Resource, col rl.Color) {
+// drawResource draws one bar: fill = stored/capacity, the label on the left,
+// the net rate (green/red/neutral) on the right, and the low-resource
+// warning underneath while builds are throttled.
+func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Color) {
+	x, y := rect.Min.X, rect.Min.Y
+	w, h := rect.Max.X-rect.Min.X, rect.Max.Y-rect.Min.Y
 	rl.DrawRectangle(int32(x), int32(y), int32(w), int32(h), panelBG)
 	if r.Capacity > 0 {
 		fill := mathx.Clamp(r.Stored/r.Capacity, 0, 1)
@@ -224,14 +238,53 @@ func drawResource(x, y, w, h float64, name string, r protocol.Resource, col rl.C
 		rl.DrawRectangle(int32(x), int32(y), int32(w*fill), int32(h), fc)
 	}
 	rl.DrawRectangleLines(int32(x), int32(y), int32(w), int32(h), col)
-	label := fmt.Sprintf("%s %.0f/%.0f", name, r.Stored, r.Capacity)
-	rl.DrawText(label, int32(x)+6, int32(y)+3, 16, rl.White)
-	flow := fmt.Sprintf("+%.1f -%.1f", r.Income, r.Demand)
+	rl.DrawText(resourceLabel(name, r), int32(x)+6, int32(y)+3, 16, rl.White)
+	net := netRate(r)
+	flow := formatRate(net)
 	fw := rl.MeasureText(flow, 16)
-	rl.DrawText(flow, int32(x+w)-fw-6, int32(y)+3, 16, rl.White)
-	if eff := efficiency(r); eff < 1 {
-		warn := fmt.Sprintf("LOW %s: builds at %.0f%%", name, math.Floor(eff*100))
+	rl.DrawText(flow, int32(x+w)-fw-6, int32(y)+3, 16, rateColor(net))
+	if warn, ok := lowResourceWarning(name, r); ok {
 		rl.DrawText(warn, int32(x)+6, int32(y+h)+4, 16, warnCol)
+	}
+}
+
+// rateColor is the color of a displayed rate: green up, red down, white zero.
+func rateColor(v float64) rl.Color {
+	switch rateSign(v) {
+	case 1:
+		return rateUpCol
+	case -1:
+		return rateDownCol
+	}
+	return rl.White
+}
+
+// drawResourceTooltip draws the hover breakdown under a bar, right-aligned
+// with it (clear of the debug text at the top left) and below the
+// low-resource warning line so both stay readable. Labels are dim, values
+// right-aligned and colored by sign.
+func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
+	const lineH, size, pad, colGap = 18, 16, 8, 16
+	var lw, vw int32
+	for _, l := range lines {
+		lw = max(lw, rl.MeasureText(l.label, size))
+		vw = max(vw, rl.MeasureText(l.value, size))
+	}
+	w := max(lw+colGap+vw, rl.MeasureText(title, size)) + 2*pad
+	x := int32(bar.Max.X) - w
+	y := int32(bar.Max.Y) + 24
+	hgt := int32(len(lines)+1)*lineH + 2*pad - 2
+	rl.DrawRectangle(x, y, w, hgt, tooltipBG)
+	rl.DrawRectangleLines(x, y, w, hgt, textDim)
+	rl.DrawText(title, x+pad, y+pad, size, rl.White)
+	for i, l := range lines {
+		ly := y + pad + int32(i+1)*lineH
+		rl.DrawText(l.label, x+pad, ly, size, textDim)
+		col := rateColor(float64(l.sign))
+		if l.warn {
+			col = warnCol
+		}
+		rl.DrawText(l.value, x+w-pad-rl.MeasureText(l.value, size), ly, size, col)
 	}
 }
 
