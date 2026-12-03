@@ -50,6 +50,7 @@ type App struct {
 	catalog   map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
 	units     []unitView                          // this frame's interpolated units
 	hoverUnit int                                 // index into units under the cursor, -1 if none
+	input     inputState                          // selection, drag box, attack-move mode
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -139,6 +140,7 @@ func (a *App) Run() {
 		a.cam.Update(frame, a.bodyRadius(1))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.updateHover(alpha)
+		a.handleInput(alpha)
 		a.draw(alpha)
 
 		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
@@ -217,6 +219,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	a.drawUnits()
+	a.drawSelection(alpha)
 	rl.EndMode3D()
 
 	rl.DrawFPS(12, 12)
@@ -237,7 +240,8 @@ func (a *App) draw(alpha float64) {
 	if a.hoverUnit >= 0 {
 		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
 	}
-	help := "middle-drag / arrow keys: orbit    scroll: zoom    esc: quit"
+	a.drawSelectionOverlay()
+	help := "left: select (drag = box, shift = add)    right: move    S: stop    A: attack-move    middle-drag / arrows: orbit    scroll: zoom    esc: quit"
 	rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	rl.EndDrawing()
 }

@@ -1,0 +1,170 @@
+package client
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Fake orthographic camera on +Z looking at the origin; the screen is 800x600
+// with the planet's center at (400, 300) and 1 world unit = 1 pixel.
+var testCam = camView{Pos: mathx.V3(0, 0, 1000), Forward: mathx.V3(0, 0, -1), Up: mathx.V3(0, 1, 0)}
+
+func testProject(p mathx.Vec3) screenPt { return screenPt{400 + p.X, 300 - p.Y} }
+
+func origin(protocol.BodyID) mathx.Vec3 { return mathx.Vec3{} }
+
+// unitAt places a unit of radius 5 on a planet of radius 100 at the given direction.
+func unitAt(id protocol.EntityID, owner protocol.PlayerID, dir mathx.Vec3) unitView {
+	return unitView{
+		state:  protocol.UnitState{ID: id, Owner: owner, Body: 1},
+		center: dir.Norm().Scale(105),
+		radius: 5,
+	}
+}
+
+func testUnits() []projectedUnit {
+	views := []unitView{
+		unitAt(1, 1, mathx.V3(0, 0, 1)),      // front center -> (400, 300)
+		unitAt(2, 1, mathx.V3(0.3, 0, 1)),    // front, right of center
+		unitAt(3, 2, mathx.V3(-0.3, 0, 1)),   // enemy, front, left of center
+		unitAt(4, 1, mathx.V3(0, 0, -1)),     // far side, projects onto (400, 300) too
+		unitAt(5, 1, mathx.V3(0.3, 0, -1)),   // far side
+		unitAt(6, 1, mathx.V3(0, 0.95, 0.3)), // front, near the top
+	}
+	return projectUnits(views, testCam, testProject, origin, nil)
+}
+
+func TestProjectUnitsCullsFarSide(t *testing.T) {
+	pu := testUnits()
+	for _, u := range pu {
+		wantVisible := u.ID != 4 && u.ID != 5
+		if u.Visible != wantVisible {
+			t.Errorf("unit %d visible=%v, want %v", u.ID, u.Visible, wantVisible)
+		}
+	}
+	if r := pu[0].Radius; math.Abs(r-5) > 1e-9 {
+		t.Errorf("projected radius = %v, want 5", r)
+	}
+}
+
+func TestPickAt(t *testing.T) {
+	pu := testUnits()
+	cases := []struct {
+		name string
+		at   screenPt
+		want protocol.EntityID
+	}{
+		{"center hits the front unit, not the far-side one", screenPt{400, 300}, 1},
+		{"within radius", screenPt{403, 302}, 1},
+		{"empty ground", screenPt{400, 250}, 0},
+		{"enemy is not selectable", testProject(mathx.V3(-0.3, 0, 1).Norm().Scale(105)), 0},
+	}
+	for _, c := range cases {
+		if got := pickAt(pu, c.at, localPlayer); got != c.want {
+			t.Errorf("%s: pickAt(%v) = %d, want %d", c.name, c.at, got, c.want)
+		}
+	}
+}
+
+func TestBoxSelect(t *testing.T) {
+	pu := testUnits()
+	// A box around the whole planet: own, visible units only, sorted.
+	got := boxSelect(pu, rectFrom(screenPt{750, 550}, screenPt{50, 50}), localPlayer)
+	if want := []protocol.EntityID{1, 2, 6}; !slices.Equal(got, want) {
+		t.Errorf("whole-planet box = %v, want %v", got, want)
+	}
+	// A box on the right half only.
+	got = boxSelect(pu, rectFrom(screenPt{410, 250}, screenPt{600, 350}), localPlayer)
+	if want := []protocol.EntityID{2}; !slices.Equal(got, want) {
+		t.Errorf("right-half box = %v, want %v", got, want)
+	}
+}
+
+func TestLeftRelease(t *testing.T) {
+	pu := testUnits()
+	c := screenPt{400, 300}
+	empty := screenPt{400, 250}
+
+	sel := leftRelease(nil, pu, c, c, false, localPlayer)
+	if !slices.Equal(sel, selection{1}) {
+		t.Fatalf("click unit 1: %v", sel)
+	}
+	p2 := pu[1].Screen
+	sel = leftRelease(sel, pu, p2, p2, true, localPlayer)
+	if !slices.Equal(sel, selection{1, 2}) {
+		t.Fatalf("shift-click unit 2: %v", sel)
+	}
+	sel = leftRelease(sel, pu, empty, empty, true, localPlayer)
+	if !slices.Equal(sel, selection{1, 2}) {
+		t.Fatalf("shift-click empty keeps the selection: %v", sel)
+	}
+	// A tiny wobble is still a click.
+	sel = leftRelease(sel, pu, p2, screenPt{p2.X + 2, p2.Y + 2}, false, localPlayer)
+	if !slices.Equal(sel, selection{2}) {
+		t.Fatalf("click unit 2 replaces: %v", sel)
+	}
+	sel = leftRelease(sel, pu, screenPt{50, 50}, screenPt{750, 550}, true, localPlayer)
+	if !slices.Equal(sel, selection{1, 2, 6}) {
+		t.Fatalf("shift-box merges without duplicates: %v", sel)
+	}
+	sel = leftRelease(sel, pu, empty, empty, false, localPlayer)
+	if len(sel) != 0 {
+		t.Fatalf("click empty ground deselects: %v", sel)
+	}
+}
+
+func TestSelectionPrune(t *testing.T) {
+	sel := selection{2, 5, 7, 9}
+	units := []protocol.UnitState{{ID: 1, Owner: 1}, {ID: 2, Owner: 1}, {ID: 7, Owner: 2}, {ID: 9, Owner: 1}}
+	got := sel.prune(units, 1)
+	if want := (selection{2, 9}); !slices.Equal(got, want) {
+		t.Errorf("prune = %v, want %v (5 died, 7 changed owner)", got, want)
+	}
+}
+
+func TestMoveCommand(t *testing.T) {
+	pos := mathx.V3(10, 20, 30)
+	if _, ok := moveCommand(1, nil, 1, pos, false, false); ok {
+		t.Error("move with empty selection should not produce a command")
+	}
+	sel := selection{3, 4}
+	cmd, ok := moveCommand(1, sel, 1, pos, false, true)
+	want := protocol.Command{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{3, 4}, Body: 1, Pos: pos, Append: true}
+	if !ok || cmd.Kind != want.Kind || cmd.Player != want.Player || cmd.Body != want.Body ||
+		cmd.Pos != want.Pos || cmd.Append != want.Append || !slices.Equal(cmd.Units, want.Units) {
+		t.Errorf("move = %+v, want %+v", cmd, want)
+	}
+	// The command must not alias the selection, which keeps changing.
+	sel[0] = 99
+	if cmd.Units[0] != 3 {
+		t.Error("command Units aliases the selection slice")
+	}
+	cmd, _ = moveCommand(1, selection{3}, 1, pos, true, false)
+	if cmd.Kind != protocol.CmdAttackMove || cmd.Append {
+		t.Errorf("attack-move = %+v", cmd)
+	}
+}
+
+func TestStopCommand(t *testing.T) {
+	if _, ok := stopCommand(1, nil); ok {
+		t.Error("stop with empty selection should not produce a command")
+	}
+	cmd, ok := stopCommand(1, selection{8})
+	if !ok || cmd.Kind != protocol.CmdStop || cmd.Player != 1 || !slices.Equal(cmd.Units, []protocol.EntityID{8}) {
+		t.Errorf("stop = %+v", cmd)
+	}
+}
+
+func TestRingPoints(t *testing.T) {
+	center, up := mathx.V3(0, 0, 100), mathx.V3(0, 0, 1)
+	for _, p := range ringPoints(center, up, 7, 16) {
+		d := p.Sub(center)
+		if math.Abs(d.Len()-7) > 1e-9 || math.Abs(d.Dot(up)) > 1e-9 {
+			t.Fatalf("ring point %v not on a radius-7 circle in the tangent plane", p)
+		}
+	}
+}
