@@ -90,6 +90,11 @@ type Snapshot struct {
 	Units       []UnitState // units and structures
 	Players     []PlayerState
 	Projectiles []ProjectileState // shots in flight (hitscan weapons never appear)
+
+	// GameOver is set once at most one player is left alive (a commander's
+	// death eliminates its owner). From then on the sim ignores commands.
+	GameOver bool
+	Winner   PlayerID // the last player alive; 0 = draw (or not over)
 }
 
 // ProjectileState is one projectile in flight. The client interpolates it
@@ -132,7 +137,7 @@ type PlayerState struct {
 	ID     PlayerID
 	Metal  Resource
 	Energy Resource
-	Alive  bool
+	Alive  bool // false once the player's commander has died
 }
 
 // Resource is the flow-economy state for one resource type. Rates are per second.
