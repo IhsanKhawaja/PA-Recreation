@@ -92,7 +92,7 @@ func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.
 	if b == nil || b.Terrain == nil || def == nil {
 		return dir, nil, false
 	}
-	r := placement.Check(placeTerrain(b), placeDef(def), owner, pos, w.structuresOn(body))
+	r := placement.Check(placeTerrain(b), placeDef(def), owner, pos.Norm(), w.structuresOn(body))
 	if !r.OK {
 		return r.Dir, nil, false
 	}

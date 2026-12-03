@@ -99,20 +99,26 @@ type Result struct {
 	Blocker Structure         // the structure overlapped, when Reason == Overlap
 }
 
-// Check reports whether owner may place def at pos (planet-local, any length)
-// on the body described by t, given the structures already on that body (in
-// a fixed order, e.g. by ID: the first one eligible for assist wins):
+// Check reports whether owner may place def at dir (a unit direction from the
+// body center; the zero vector is rejected) on the body described by t, given
+// the structures already on that body in a fixed order (by ID: the first one
+// eligible for assist wins):
 //   - def must be a structure;
 //   - a metal-spot structure must be on a metal spot, and is snapped to its center;
 //   - the cell under the site must be water for the naval layer and land otherwise;
 //   - it must not overlap (great-circle distance < sum of radii) another
 //     structure, except the owner's own unfinished structure of the same def
 //     within AssistDist of the site: the build then helps finish that one.
-func Check(t Terrain, def Def, owner protocol.PlayerID, pos mathx.Vec3, structures iter.Seq[Structure]) Result {
+//
+// The caller normalizes the site itself (pos.Norm()), because the result is
+// stored as the structure's position and must not change by a bit: Go fuses
+// the multiply-adds in Vec3.Dot into FMAs differently depending on the
+// function they are inlined into, so the same Norm compiled here could round
+// differently from the caller's (docs/WORKFLOW.md, Determinism is per binary).
+func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structures iter.Seq[Structure]) Result {
 	if !def.Structure {
-		return Result{Dir: pos, Reason: NotStructure}
+		return Result{Dir: dir, Reason: NotStructure}
 	}
-	dir := pos.Norm()
 	if dir == (mathx.Vec3{}) {
 		return Result{Dir: dir, Reason: NoDirection}
 	}
@@ -129,7 +135,7 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, pos mathx.Vec3, structur
 		}
 		return Result{Dir: dir, Reason: NeedsWater}
 	}
-	dn := dir.Norm() // the sim has always measured against the renormalized site
+	dn := dir.Norm() // overlap is measured against the renormalized site, as the sim always has
 	var assist protocol.EntityID
 	for s := range structures {
 		d := s.Dir.AngleTo(dn) * t.Radius
