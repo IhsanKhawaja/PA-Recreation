@@ -94,3 +94,15 @@ Agent-driven development log. One entry per task.
 - **What worked:** Writing the acceptance criteria exposed a hidden cross-lane dependency before any agent started.
 - **What went wrong:** All three lanes need a sim `Unit` entity, and the client needs unit display data without importing `sim/defs`. Left as is, three agents would each have invented a Unit in `internal/sim/world.go`. I split this into blocker issue #1 (unit core + a `protocol.DefInfo` catalog sent once at startup) instead of starting the lanes immediately.
 - **How I steered / corrected the agent:** Ihsan asked for the shared cell lookup first and for the issues to be set up, with any newly found issues raised.
+
+## 2026-12-02 20:30 — #1 Phase 1 kickoff: shared unit core
+- **Session/branch:** `phase1/unit-core` → PR to main (the first change through the PR flow)
+- **What was built:**
+  - Protocol (additive): `DefInfo`, `Chassis`, `DefKind`, `Cost`.
+  - `sim/defs`: the `Def` type and the table, with only the commander filled in, plus `Get`/`Catalog`/`Validate`.
+  - `sim`: `Unit`, `Order`, `SpawnUnit` with layer-aware snapping, `Unit(id)`, `removeUnit`, and shared command→order plumbing with ownership checks. `Step` is split into lane-owned phase files (`movement.go`, `economy.go`, `build.go` stubs). Commanders spawn inland and about antipodal. Units are in the snapshot and the hash, and `DefCatalog()` was added.
+  - Client: placeholder team-colored spheres with interpolation (`units.go`), plus unit hover.
+  - simbench prints commanders and camera angles.
+- **What worked:** Splitting `Step()` into one file per lane means Lanes A and B fill different files and never edit the same function. Screenshots confirmed both commanders on land, on opposite sides, with working hover. The lane agents started their unit-free work (#4, #6, #9) in parallel while this was built.
+- **What went wrong:** Nothing major. I deliberately left placement validation out of command handling; it's Lane B's job when the order executes, so `applyCommands` only checks that the def is in the unit's `Builds`.
+- **How I steered / corrected the agent:** Ihsan asked for an explanation of the shared core's impact on each lane and on scope before approving development. Ihsan also said not to use subagents for this task, because the lane agents are run separately.

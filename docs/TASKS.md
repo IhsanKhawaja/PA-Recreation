@@ -18,7 +18,8 @@
 
 ## Phase 1 — Parallel (hours 4–20)
 Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork.**
-- [ ] #1 Kickoff: shared unit entity core + DefInfo catalog (blocker)
+- [x] #1 Kickoff: shared unit entity core + DefInfo catalog (blocker)
+- Unit-free parts started in parallel by the lane agents: #4 (A* library), #6 (econ math), #9 (selection/command logic)
 ### Lane A: movement (internal/sim/nav, units)
 - [ ] #2 Surface steering + snapping to terrain, per-layer passability
 - [ ] #3 Local avoidance / separation

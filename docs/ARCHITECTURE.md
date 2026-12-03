@@ -1,6 +1,6 @@
 # Orbitfall Architecture
 
-Written from the code as of the end of Phase 0 (including the cell-lookup follow-up). CLAUDE.md has the rules; this
+Written from the code as of the Phase 1 kickoff (#1: shared unit core). CLAUDE.md has the rules; this
 file describes what actually exists.
 
 ## Packages and dependencies
@@ -21,8 +21,8 @@ cmd/simbench ──► internal/sim
 | `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot`, `TerrainData`. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
-| `internal/sim` | `World`, `Body`, `Step`, `Snapshot`, `Terrain`, `Hash`. | protocol, mathx, planet |
-| `internal/sim/defs` | Placeholder for the unit/structure table (Phase 1). | — |
+| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs |
+| `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. Only the commander until Lane B (#5). | protocol |
 | `internal/client` | raylib window, orbit camera, planet mesh, frame loop. **Never imports sim.** | protocol, mathx, raylib |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App`. | sim, client, protocol |
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. | sim |
@@ -35,6 +35,7 @@ raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 ```
           once at startup                          every tick (20 Hz)
 sim.World ──Terrain(id)──► []protocol.TerrainData ──► client builds GPU meshes
+sim.World ──DefCatalog()─► []protocol.DefInfo     ──► client: names, chassis, radius, builds, hotkeys
 
 client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapshot() ──► client
                                                      (prev, curr kept for interpolation)
@@ -43,19 +44,36 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - `client.Sim` is a two-method interface (`Step`, `Snapshot`). `*sim.World`
   satisfies it today. A network proxy can satisfy it later without changing the client.
 - `Snapshot()` and `Terrain()` return deep copies, so the client can never alias sim memory.
-- Static terrain is sent once as `TerrainData` instead of in every snapshot.
+- Static data (terrain as `TerrainData`, definitions as `DefInfo`) is sent once rather than in
+  every snapshot. The client never imports `sim/defs`.
 
 ## Simulation (`internal/sim`)
 
 - **World:** config, tick counter, a seeded `math/rand/v2` PCG (`World.Rand()`, the only
   randomness allowed), `nextID` for monotonically increasing `EntityID`s, `Bodies []*Body`
-  (sorted by ID), and `Players []Player`.
+  (sorted by ID), `Players []Player` (each with its `Commander` ID), and `Units []*Unit`
+  (sorted by ID; IDs only grow, so appending keeps the order).
 - **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, and `Terrain *planet.Planet`.
   There is no global planet. Code looks bodies up with `World.Body(id)`.
-- **Step(cmds):** applies commands in order (a no-op until units exist), integrates body
-  velocities by `TickDT = 1/20 s`, then increments the tick.
-- **Hash():** FNV-1a over the tick, nextID, serialized RNG state, bodies, terrain summary and
-  players. Used by the determinism tests and printed by simbench, and usable later for desync detection.
+- **Unit** (`unit.go`): one type for mobile units and structures. Fields: `ID`, `Def *defs.Def`,
+  `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
+  (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
+  `SpawnUnit` snaps to the surface for the unit's layer through `surfaceRadius`: land = ground
+  height, naval = sea level, air = max(ground, sea) + `AirAltitude`. `Unit(id)` is a binary search.
+  **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
+- **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
+  and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
+  enemy. Build must be in the unit's `Builds`; placement rules are checked by Lane B. Queue/Cancel
+  apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
+  orders but not a factory queue.
+- **Step(cmds):** fixed phases, each in its own file owned by one lane:
+  `applyCommands` (unit.go) → `updateMovement` (movement.go, Lane A) → `updateEconomy`
+  (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) → integrate bodies → tick++.
+- **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
+  spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
+  which is about antipodal for 2 players.
+- **Hash():** FNV-1a over the tick, nextID, serialized RNG state, bodies, terrain summary,
+  players, and every unit (including its orders and queue). Used by the determinism tests and printed by simbench, and usable later for desync detection.
 
 ## Planet (`internal/sim/planet`)
 
@@ -103,6 +121,10 @@ without the client importing the sim.
 - **Hover:** each frame, the mouse ray is picked against every body's visible surface with
   `geo.RaySurface`. A marker is drawn at the hit, and the overlay shows the cell, land/water/metal and the height
   relative to sea level. Lane C builds click/build placement on this.
+- **Units (placeholder, `units.go`):** `interpolateUnits` merge-joins `prev`/`curr` snapshot
+  units by ID (new units don't lerp from the origin) and looks up `DefInfo` from the catalog.
+  `drawUnits` draws team-colored spheres resting on the surface. `pickUnit` ray-tests them, and
+  the overlay names the hovered unit. Lane C (#8) replaces `drawUnits` with instanced chassis.
 - **cgo gotcha:** pass raylib a pointer to a standalone `rl.Mesh`, never `&someStruct.mesh`.
   cgo checks the whole allocation behind the pointer, and a struct that also holds other Go
   pointers panics with "Go pointer to unpinned Go pointer".
@@ -117,10 +139,12 @@ without the client importing the sim.
 
 - Same seed and same commands give the same `Hash()` after 1000 ticks; different seeds give different hashes.
 - Same RNG state gives a `planet.Generate` result that `reflect.DeepEqual`s the first.
+- Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
 - Protocol types round-trip through `encoding/gob`, which proves they are plain data.
 
 ## Known gaps / next steps
 
-- No units yet: `Command`s are accepted and ignored, and `Snapshot.Units` is empty.
+- Units don't act yet: the movement, economy and construction phases are empty stubs, to be filled by
+  Lanes A (#2–#4) and B (#6, #7).
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
