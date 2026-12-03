@@ -3,6 +3,7 @@ package main
 
 import (
 	"flag"
+	"math"
 	"runtime"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
@@ -25,6 +26,7 @@ func main() {
 	frames := flag.Int("frames", 30, "with -screenshot: frames to render before saving")
 	demoPlace := flag.String("demo-place", "", "with -screenshot: select own units and place this structure def")
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
+	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	flag.Parse()
@@ -47,10 +49,18 @@ func main() {
 		game = ai.NewDriver(world, ai.New(world.Players[1].ID, terrain[0]))
 	}
 
+	// -demo-factory runs the game forward (commands only) before the window
+	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
+	if *demoFac && *shot != "" {
+		if dir, ok := demoFactory(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
-		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget,
+		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac,
 	}, game, terrain, world.DefCatalog())
 	app.Run()
 }

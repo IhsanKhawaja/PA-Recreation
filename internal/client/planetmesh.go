@@ -112,11 +112,18 @@ func (pm *planetMesh) draw(center mathx.Vec3, ur *unitRenderer) {
 	}
 	ur.scratch = mats
 	if len(mats) > 0 {
+		// Mostly emissive so the pads stay bright gold on the night side and
+		// against dark terrain; a little sun shading keeps their shape readable.
+		ur.light.setEmissive(metalEmissive)
 		ur.drawBucket(meshCylinder, metalColor, mats)
+		ur.light.setEmissive(0)
 	}
 }
 
-var metalColor = rl.NewColor(230, 200, 60, 255)
+var metalColor = rl.NewColor(255, 215, 40, 255)
+
+// metalEmissive is how much the metal-spot pads ignore the sun (see litFS).
+const metalEmissive = 0.8
 
 // pick intersects a world-space ray with the visible surface of this body
 // (centered at center). It returns the planet-local hit point and cell.

@@ -35,6 +35,24 @@ func testCatalog() map[protocol.DefID]protocol.DefInfo {
 	return m
 }
 
+func TestIsFactory(t *testing.T) {
+	cat := testCatalog()
+	cases := []struct {
+		u    protocol.UnitState
+		want bool
+	}{
+		{protocol.UnitState{Def: "bots", Built: 1}, true},
+		{protocol.UnitState{Def: "bots", Built: 0.5}, false},    // unfinished
+		{protocol.UnitState{Def: "plant", Built: 1}, false},     // structure that builds nothing
+		{protocol.UnitState{Def: "commander", Built: 1}, false}, // builder, not a structure
+	}
+	for _, c := range cases {
+		if got := isFactory(c.u, cat); got != c.want {
+			t.Errorf("isFactory(%s, built %.1f) = %v, want %v", c.u.Def, c.u.Built, got, c.want)
+		}
+	}
+}
+
 func TestResolveKey(t *testing.T) {
 	cat := testCatalog()
 	build := menuDefs(cat["commander"].Builds, cat)
