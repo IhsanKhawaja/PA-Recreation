@@ -27,12 +27,28 @@ import (
 // build order (Lane A's movement executes it). The move is dropped as soon as
 // the builder is in range. If the move ends and the site is still out of
 // range (unreachable), the build order is dropped too.
+//
+// Assist (T10, CmdAssist): a builder told to assist an unfinished structure
+// gets an ordinary build order with Target already set, so it walks into
+// range and adds its build rate like any helper. Assisting a finished
+// factory gives an OrderAssist: the builder walks into range and adds its
+// build rate to the factory's current queue item (a BuildJob with Assist
+// set), for as long as the factory exists (an empty queue just idles it),
+// until the builder gets another order.
+//
+// Rally points (T10, CmdSetRally): a factory with a Rally point gives each
+// unit it spawns a move order there.
 
 // assistDist is how close (world units) a build order must be to an unfinished
 // structure of the same def and owner to help build it instead of being
 // rejected as overlapping. Selecting several builders and placing one
 // structure sends the same position to all of them.
 const assistDist = 1.0
+
+// rallyGroup is the Group of the move order a factory gives a new unit to its
+// rally point: units arriving one by one at a crowded rally point stop
+// within the arrival radius of a group this size instead of shoving.
+const rallyGroup = 9
 
 // buildState is per-unit construction bookkeeping. Not part of the protocol.
 type buildState struct {
@@ -114,6 +130,17 @@ func (w *World) collectBuilds() []BuildJob {
 		if u.Built < 1 {
 			continue
 		}
+		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderAssist {
+			f := w.Unit(u.Orders[0].Target)
+			if f == nil || f.Built < 1 || !w.inBuildRange(u, f.Def, f.Pos) {
+				continue
+			}
+			if d := f.producing(); d != nil {
+				jobs = append(jobs, BuildJob{Builder: u.ID, Target: f.ID, Owner: u.Owner, Assist: true,
+					Req: econ.RequestFor(d.Cost, u.Def.BuildRate)})
+			}
+			continue
+		}
 		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderBuild && u.Orders[0].Target != 0 {
 			t := w.Unit(u.Orders[0].Target)
 			if t == nil || t.Built >= 1 || !w.inBuildRange(u, t.Def, t.Pos) {
@@ -123,16 +150,37 @@ func (w *World) collectBuilds() []BuildJob {
 				Req: econ.RequestFor(t.Def.Cost, u.Def.BuildRate)})
 			continue
 		}
-		if u.Def.Kind == protocol.DefStructure && len(u.Queue) > 0 {
-			d := defs.Get(u.Queue[0])
-			if d == nil || (u.build.def == d.ID && u.build.progress >= 1) {
-				continue // finished, waiting for room to spawn
+		if u.Def.Kind == protocol.DefStructure {
+			if d := u.producing(); d != nil {
+				jobs = append(jobs, BuildJob{Builder: u.ID, Owner: u.Owner,
+					Req: econ.RequestFor(d.Cost, u.Def.BuildRate)})
 			}
-			jobs = append(jobs, BuildJob{Builder: u.ID, Owner: u.Owner,
-				Req: econ.RequestFor(d.Cost, u.Def.BuildRate)})
 		}
 	}
 	return jobs
+}
+
+// producing returns the def factory f is building right now: the front of
+// its queue, unless that is already finished and waiting for room to spawn.
+// nil if there is nothing to build.
+func (f *Unit) producing() *defs.Def {
+	if len(f.Queue) == 0 {
+		return nil
+	}
+	d := defs.Get(f.Queue[0])
+	if d == nil || (f.build.def == d.ID && f.build.progress >= 1) {
+		return nil
+	}
+	return d
+}
+
+// queueProgress is factory f's progress (0..1) on the front of its queue, as
+// the snapshot shows it: 0 for an empty queue or an item not started yet.
+func (f *Unit) queueProgress() float64 {
+	if len(f.Queue) == 0 || f.build.def != f.Queue[0] {
+		return 0
+	}
+	return f.build.progress
 }
 
 // updateConstruction applies this tick's granted progress, then executes
@@ -140,13 +188,17 @@ func (w *World) collectBuilds() []BuildJob {
 func (w *World) updateConstruction() {
 	for _, j := range w.builds {
 		p := j.Req.Progress * j.Factor * TickDT
-		if j.Target != 0 {
+		if j.Target != 0 && !j.Assist {
 			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
 				grow(t, p)
 			}
 			continue
 		}
-		if f := w.Unit(j.Builder); f != nil && len(f.Queue) > 0 {
+		fid := j.Builder // the factory's own job
+		if j.Assist {
+			fid = j.Target // a builder helping the factory
+		}
+		if f := w.Unit(fid); f != nil && len(f.Queue) > 0 {
 			if f.build.def != f.Queue[0] {
 				f.build.def, f.build.progress = f.Queue[0], 0
 			}
@@ -183,11 +235,21 @@ func (w *World) updateBuildOrder(u *Unit) {
 	// behind it) ends as soon as the builder is in range.
 	if o := u.Orders[0]; o.Kind == OrderMove && len(u.Orders) > 1 {
 		next := u.Orders[1]
-		if next.Kind == OrderBuild && next.Pos == o.Pos && next.Body == o.Body {
+		if (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body {
 			if d := defs.Get(next.Def); d != nil && w.inBuildRange(u, d, next.Pos) {
 				u.popOrder()
 			}
 		}
+	}
+	if len(u.Orders) > 0 && u.Orders[0].Kind == OrderAssist {
+		f := w.Unit(u.Orders[0].Target)
+		switch {
+		case f == nil:
+			w.endBuildOrder(u) // the factory was destroyed
+		case !w.inBuildRange(u, f.Def, f.Pos):
+			w.approach(u)
+		}
+		return
 	}
 	if len(u.Orders) == 0 || u.Orders[0].Kind != OrderBuild {
 		return
@@ -221,6 +283,28 @@ func (w *World) updateBuildOrder(u *Unit) {
 		s.Built, s.Health = 0, 1
 		o.Target = s.ID
 	}
+}
+
+// startAssist turns a CmdAssist into an order for mobile unit u: a build
+// order on an unfinished structure (Target set, so it joins that build), or
+// an OrderAssist on a finished factory. Targets must be u's owner's
+// structures on u's body; anything else is ignored. u must be a builder.
+func (w *World) startAssist(u *Unit, c protocol.Command) {
+	t := w.Unit(c.Target)
+	if len(u.Def.Builds) == 0 || u.Def.BuildRate <= 0 || t == nil || t.Owner != u.Owner ||
+		t.Body != u.Body || t.Def.Kind != protocol.DefStructure {
+		return
+	}
+	o := Order{Body: t.Body, Pos: t.Pos.Norm(), Def: t.Def.ID, Target: t.ID}
+	switch {
+	case t.Built < 1:
+		o.Kind = OrderBuild
+	case len(t.Def.Builds) > 0:
+		o.Kind = OrderAssist
+	default:
+		return // a finished structure that builds nothing
+	}
+	u.addOrder(o, c.Append)
 }
 
 // approach sends u toward its build site, once per build order. A second
@@ -297,6 +381,9 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		}
 		if o := out.ProjectOnPlane(u.Pos.Norm()).Norm(); o != (mathx.Vec3{}) {
 			u.Forward = o
+		}
+		if f.Rally != (mathx.Vec3{}) && d.Speed > 0 {
+			u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: f.Rally, Group: rallyGroup})
 		}
 		return true
 	}
