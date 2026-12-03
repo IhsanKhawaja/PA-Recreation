@@ -37,12 +37,13 @@ const (
 	// unit on the line the path planner proved passable.
 	Lookahead = 10.0
 
-	// SolidGiveUp: a unit pressed against a structure that has made no
-	// progress toward its current target (the stall counter) for this many
-	// ticks drops its move order. Long enough to walk around the largest
-	// structure; it catches units walled in by structures, which the planner
-	// does not know about (T18).
-	SolidGiveUp = 10 * TickRate
+	// PressGiveUp: a unit that has made no progress toward its current
+	// target (the stall counter) for this many ticks while pressed against a
+	// structure drops its move order, and on its final leg while touching
+	// settled units it counts as arrived. Long enough to walk around the
+	// largest structure; it catches units walled in by structures (paths only
+	// avoid them when they can) or by a parked crowd (T18).
+	PressGiveUp = 10 * TickRate
 )
 
 // turnRate is d's heading turn rate in radians per second.
@@ -245,6 +246,11 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		// The target is crowded: stop if touching a settled unit, or if the
 		// crowd has stopped us making progress.
 		return steerArrived
+	} else if u.move.crowded && u.move.stall >= PressGiveUp {
+		// Pressed against settled units for a long time without getting
+		// closer: the target is walled off by them (seen: a destroyer whose
+		// target was ringed by parked ships just beyond its arrival radius).
+		return steerArrived
 	}
 
 	// Desired heading: the great-circle direction toward the aim point on the
@@ -276,17 +282,18 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		return w.slideBlocked(u, b, cur, want, fwd, angle)
 	}
 	if o := w.solidHit(u, b, cur, next); o != nil {
-		// Pressing into a structure (T18: structures are solid). A goal
-		// inside it is as reached as it gets; otherwise slide along the
-		// footprint on the side the heading leans to (the same side as
-		// separation's slide), keeping the heading turning toward the goal.
-		if final && inFootprint(u, o, b, goal) {
+		// Pressing into a structure (T18: structures are solid). A target
+		// inside it (the final one, or a waypoint planned before the
+		// structure was placed) is as reached as it gets; otherwise slide
+		// along the footprint (solidSlide), keeping the heading turning
+		// toward the target.
+		if inFootprint(u, o, b, goal) {
 			u.Forward = fwd
 			return steerArrived
 		}
-		if u.move.stall >= SolidGiveUp {
+		if u.move.stall >= PressGiveUp {
 			u.Forward = fwd
-			return steerGaveUp // walled in: the planner doesn't know structures
+			return steerGaveUp // walled in: paths only avoid structures when they can
 		}
 		if h := solidSlide(cur, o.Pos.Norm(), goal); h != (mathx.Vec3{}) {
 			if n, _ := advance(cur, h, angle); w.passableStep(u, b, n) && w.solidHit(u, b, cur, n) == nil {
@@ -338,12 +345,29 @@ func (w *World) slideBlocked(u *Unit, b *Body, cur, want, fwd mathx.Vec3, angle 
 		return steerGaveUp
 	}
 	left := cur.Cross(want)
+	coast, squeeze := false, mathx.Vec3{}
 	for _, a := range slideAngles {
 		h := want.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
-		if next, _ := advance(cur, h, angle); w.passableStep(u, b, next) && w.solidHit(u, b, cur, next) == nil {
+		next, _ := advance(cur, h, angle)
+		if !w.passableStep(u, b, next) {
+			coast = true
+			continue
+		}
+		if w.solidHit(u, b, cur, next) == nil {
 			w.place(u, b, next, fwd)
 			return steerMoving
 		}
+		if squeeze == (mathx.Vec3{}) {
+			squeeze = next
+		}
+	}
+	if coast && squeeze != (mathx.Vec3{}) {
+		// Pinned between a coastline and a structure: squeeze past the
+		// structure (soft, as before T18). The AI builds against the coast,
+		// and paths don't model unit size, so a hard footprint here could seal
+		// a unit in for good (seen at factory exits in the sweep).
+		w.place(u, b, squeeze, fwd)
+		return steerMoving
 	}
 	u.Forward = fwd
 	return steerMoving

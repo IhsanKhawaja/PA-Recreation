@@ -9,15 +9,21 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// T18: structures are solid for land and naval units. A unit's step may never
-// end deeper inside a structure's footprint than it started (beyond the
-// SeparationSlack band that separation tolerates anyway).
+// T18: structures are solid for land and naval units. A unit may overlap a
+// structure by up to SolidOverlap of its own radius (soft, separation pushes
+// it out), but a step never ends deeper than that and deeper than it started.
 
 // depthIn is how far u is inside structure s's footprint, as a fraction of
 // their combined radii (0 = touching, < 0 = apart), by surface distance.
 func depthIn(w *World, u, s *Unit) float64 {
 	sum := u.Def.Radius + s.Def.Radius
 	return (sum - surfaceDist(w.Body(u.Body), u.Pos, s.Pos)) / sum
+}
+
+// coreDepth is how far u's center is inside the distance it may not get
+// closer than to s (solidDist), in world units (≤ 0 = outside).
+func coreDepth(w *World, u, s *Unit) float64 {
+	return solidDist(u, s) - surfaceDist(w.Body(u.Body), u.Pos, s.Pos)
 }
 
 // solidScene is an all-land planet with no units, centered on (0, 0, 1).
@@ -28,22 +34,22 @@ func solidScene() (*World, mathx.Vec3, float64) {
 	return w, mathx.V3(0, 0, 1), w.Bodies[0].Terrain.Radius
 }
 
-// checkSolid fails if u ends a tick inside any structure deeper than both the
-// slack band and its depth at the previous tick (prev, updated in place).
+// checkSolid fails if u ends a tick inside any structure's solid core deeper
+// than at the previous tick (prev, updated in place).
 func checkSolid(t *testing.T, w *World, u *Unit, structs []*Unit, prev map[protocol.EntityID][]float64) {
 	t.Helper()
 	p := prev[u.ID]
 	if p == nil {
 		p = make([]float64, len(structs))
 		for i, s := range structs {
-			p[i] = depthIn(w, u, s)
+			p[i] = coreDepth(w, u, s)
 		}
 		prev[u.ID] = p
 		return
 	}
 	for i, s := range structs {
-		d := depthIn(w, u, s)
-		if d > SeparationSlack+1e-9 && d > p[i]+1e-9 {
+		d := coreDepth(w, u, s)
+		if d > 1e-6 && d > p[i]+1e-6 {
 			t.Fatalf("tick %d: unit %d went %.3f → %.3f deep into structure %d", w.Tick(), u.ID, p[i], d, s.ID)
 		}
 		p[i] = d

@@ -40,6 +40,20 @@ const (
 	// settled unit that a moving unit pressing into it converts into a
 	// sideways slide around it (slideDir), per tick.
 	SlideStiffness = 1.0
+
+	// SolidOverlap is the fraction of its own radius by which a land or
+	// naval unit may overlap a structure (T18). Within it, structures are
+	// soft (separation pushes the unit out, as before T18); deeper, they are
+	// hard: no step ends further in. Not 0, so units still squeeze through
+	// gaps between structures at least one radius wide: the AI's bases are
+	// full of narrow gaps, and a fully hard footprint left 82 of 200 sweep
+	// games with units wedged in them.
+	SolidOverlap = 1.0
+
+	// AvoidMargin widens the cells A* avoids around a structure (beyond its
+	// radius), so paths also avoid gaps between structures, and between a
+	// structure and the coast, that are too narrow to pass (nav.SetAvoid).
+	AvoidMargin = 9.0
 )
 
 // A grid key packs a cell of the separation grid into one sortable integer:
@@ -74,6 +88,52 @@ type separation struct {
 	solids    []sepEntry
 	solidCell float64 // cell size; 0 = no structures
 	near      []*Unit // scratch for solidsNear
+
+	// Structure set the nav avoid cells were built from (IDs folded in unit
+	// order, and the count), and scratch for building them.
+	solidSig   uint64
+	solidCount int
+	avoid      [2][]int32 // land, naval
+	visit      []int32
+}
+
+// updateAvoid tells each body's nav mesh which cells are under or next to a
+// structure, per layer (T18), so A* plans around structures instead of into
+// them or through gaps too narrow to pass. A cell is avoided if its center is
+// within the structure's radius + AvoidMargin; a structure's own cell always is.
+func (w *World) updateAvoid() {
+	s := &w.sep
+	for _, b := range w.Bodies {
+		if b == nil || b.Nav == nil || b.Terrain == nil {
+			continue
+		}
+		pl := b.Terrain
+		s.avoid[0], s.avoid[1] = s.avoid[0][:0], s.avoid[1][:0]
+		for _, e := range s.solids {
+			o := e.u
+			if o.Body != b.ID {
+				continue
+			}
+			li := 0
+			if o.Layer == protocol.LayerNaval {
+				li = 1
+			}
+			od := o.Pos.Norm()
+			lim := mathx.Cos((o.Def.Radius + AvoidMargin) / b.Radius)
+			// Flood fill from the structure's cell over the avoided cells.
+			s.visit = append(s.visit[:0], o.Cell)
+			for k := 0; k < len(s.visit); k++ {
+				for _, nb := range pl.Neighbors[s.visit[k]] {
+					if pl.Cells[nb].Dot(od) >= lim && !slices.Contains(s.visit, nb) {
+						s.visit = append(s.visit, nb)
+					}
+				}
+			}
+			s.avoid[li] = append(s.avoid[li], s.visit...)
+		}
+		b.Nav.SetAvoid(protocol.LayerLand, s.avoid[0])
+		b.Nav.SetAvoid(protocol.LayerNaval, s.avoid[1])
+	}
 }
 
 // indexSolids rebuilds the solid index. The cell size is the largest
@@ -97,6 +157,15 @@ func (w *World) indexSolids() {
 		}
 		maxS = math.Max(maxS, u.Def.Radius)
 		s.solids = append(s.solids, sepEntry{u: u})
+	}
+	// The structure set changes rarely: only then refresh the cells paths avoid.
+	sig := uint64(14695981039346656037)
+	for _, e := range s.solids {
+		sig = (sig ^ uint64(e.u.ID)) * 1099511628211
+	}
+	if sig != s.solidSig || len(s.solids) != s.solidCount {
+		s.solidSig, s.solidCount = sig, len(s.solids)
+		w.updateAvoid()
 	}
 	s.solidCell = 0
 	if len(s.solids) == 0 {
@@ -145,18 +214,25 @@ func (w *World) solidsNear(u *Unit, b *Body, dir mathx.Vec3) []*Unit {
 	return s.near
 }
 
+// solidDist is the center distance inside which unit u may not move deeper
+// toward structure o: o's radius plus the part of u's radius that may not
+// overlap it (see SolidOverlap).
+func solidDist(u, o *Unit) float64 {
+	return o.Def.Radius + float64(u.Def.Radius*(1-SolidOverlap))
+}
+
 // solidHit returns the first structure (index order) that a step of u from
-// direction cur to next would end deeper inside than it starts, beyond the
-// SeparationSlack band; nil if the step is clear. Depth is measured by center
-// angle (surface distance), so a step tangent to a footprint never counts as
-// going deeper: units slide along structures and can always walk out of one
-// they were spawned or built on, but never further in (T18).
+// direction cur to next would end deeper inside than it starts, within
+// solidDist; nil if the step is clear. Depth is measured by center angle
+// (surface distance), so a step tangent to a footprint never counts as going
+// deeper: units slide along structures and can always walk out of one they
+// were spawned or built on, but never further in (T18).
 func (w *World) solidHit(u *Unit, b *Body, cur, next mathx.Vec3) *Unit {
 	for _, o := range w.solidsNear(u, b, next) {
 		od := o.Pos.Norm()
 		dn := next.Dot(od)
-		if dn <= mathx.Cos(float64((u.Def.Radius+o.Def.Radius)*(1-SeparationSlack))/b.Radius) {
-			continue // outside the footprint (or within the slack band)
+		if dn <= mathx.Cos(solidDist(u, o)/b.Radius) {
+			continue // outside the solid core
 		}
 		if dn <= cur.Dot(od)+1e-12 {
 			continue // not deeper than before (walking out, or sliding along)

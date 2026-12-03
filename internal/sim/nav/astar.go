@@ -66,7 +66,11 @@ func (m *Mesh) astar(g *layerGraph, start, goal int32) []int32 {
 			if !g.passable[nb] || s.closed[nb] == s.gen {
 				continue
 			}
-			ng := s.g[c] + arc(cp, m.cells[nb])
+			step := arc(cp, m.cells[nb])
+			if g.avoids(nb) && nb != goal {
+				step = float64(step * AvoidPenalty)
+			}
+			ng := s.g[c] + step
 			if s.stamp[nb] == s.gen && ng >= s.g[nb] {
 				continue
 			}
@@ -158,11 +162,11 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b int32) bool {
 		if next < 0 || nextTheta > total+eps {
 			break // the arc ends inside cur
 		}
-		if !g.passable[next] {
+		if !g.passable[next] || next != b && g.avoids(next) {
 			return false
 		}
 		for _, c := range tied[:ntied] {
-			if !g.passable[c] {
+			if !g.passable[c] || c != b && g.avoids(c) {
 				return false
 			}
 		}
