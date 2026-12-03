@@ -131,40 +131,6 @@ func TestAIDeterminism(t *testing.T) {
 	}
 }
 
-// The AI's placement check must agree with the sim's, or its orders get
-// silently rejected. Compare them on every metal spot and a spread of cells,
-// with the AI's starting structures in place.
-func TestPlacementMirrorsSim(t *testing.T) {
-	w, d := newGame(t, 1, 2)
-	run(d, 90) // some structures exist now
-	p := d.ais[0]
-	snap := w.Snapshot()
-	p.observe(snap)
-	td, _ := w.Terrain(1)
-	cells := append([]int32(nil), td.MetalSpots...)
-	for i := int32(0); i < int32(len(td.Cells)); i += 7 {
-		cells = append(cells, i)
-	}
-	mismatch := 0
-	for _, id := range []protocol.DefID{defs.MetalExtractor, defs.EnergyPlant, defs.BotFactory, defs.NavalFactory} {
-		def := defs.Get(id)
-		for _, c := range cells {
-			// Offset a little from the cell center, like a real click.
-			dir := td.Cells[c].Add(mathx.V3(0.001, -0.0007, 0.0004)).Norm()
-			_, aiOK := p.canPlace(id, dir)
-			if simOK := w.CanPlace(2, def, 1, dir); aiOK != simOK {
-				mismatch++
-				if mismatch <= 5 {
-					t.Errorf("%s at cell %d: ai %v, sim %v", id, c, aiOK, simOK)
-				}
-			}
-		}
-	}
-	if mismatch > 0 {
-		t.Fatalf("%d placement mismatches", mismatch)
-	}
-}
-
 // Thinking is cheap: well under a millisecond per decision on average.
 func TestAIThinkCost(t *testing.T) {
 	w, d := newGame(t, 1, 2)

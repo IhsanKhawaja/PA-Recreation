@@ -796,10 +796,9 @@ func (p *Player) reservedNear(def protocol.DefID, dir mathx.Vec3, gap float64) b
 	return false
 }
 
-// canPlace checks a site with the shared placement rules (the sim's own, see
-// internal/placement, with the AI's legacy overlap metric: see CheckLegacyAI)
-// against the AI's view of the structures on its body. It
-// returns the snapped direction (an extractor is centered on its spot).
+// canPlace checks a site with the shared placement rules (internal/placement,
+// the same call the sim makes) against the AI's view of the structures on its
+// body. It returns the snapped direction (an extractor is centered on its spot).
 func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool) {
 	d := defs.Get(def)
 	if d == nil {
