@@ -1,0 +1,210 @@
+package sim
+
+import (
+	"cmp"
+	"math"
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Separation tuning (Lane A, #3).
+const (
+	// SeparationStiffness is the fraction of an overlap corrected per tick.
+	// Below 1 so a unit squeezed by several neighbors does not overshoot.
+	SeparationStiffness = 0.5
+
+	// SeparationSlack is the overlap, as a fraction of the combined radii,
+	// that is tolerated without pushing. It stops settled crowds jittering.
+	SeparationSlack = 0.02
+
+	// TouchMargin: units count as touching (for crowded arrival) when their
+	// gap is under this fraction of their combined radii.
+	TouchMargin = 0.1
+
+	// GroupArriveFactor scales the crowded-arrival radius:
+	// Radius · GroupArriveFactor · √(group size).
+	GroupArriveFactor = 1.3
+
+	// StallTicks / StallProgress: a unit that gets no closer to its current
+	// target than StallProgress for StallTicks ticks is pressed against a
+	// crowd. Near an intermediate waypoint it moves on to the next segment;
+	// inside the group arrival radius of the final target it counts as
+	// arrived. Without this the first units never reach the exact point, so
+	// nobody settles, and groups jam at shared waypoints.
+	StallTicks    = TickRate / 2
+	StallProgress = 0.5
+)
+
+// A grid key packs a cell of the separation grid into one sortable integer:
+// body (16 bits) | layer (8) | x (13) | y (13) | z (13). Units only interact
+// with units on the same body and layer, in the same or an adjacent 3D cell.
+// z is lowest, so the cells (x, y, z−1..z+1) are one contiguous key range.
+const (
+	gridBits = 13
+	gridMax  = 1<<(gridBits-1) - 2 // clamp so z±1 never wraps
+)
+
+func gridKey(body protocol.BodyID, layer protocol.Layer, x, y, z int32) uint64 {
+	c := func(v int32) uint64 { return uint64(min(max(v, -gridMax), gridMax) + 1<<(gridBits-1)) }
+	return uint64(body)<<(8+3*gridBits) | uint64(layer)<<(3*gridBits) | c(x)<<(2*gridBits) | c(y)<<gridBits | c(z)
+}
+
+type sepEntry struct {
+	key        uint64
+	u          *Unit
+	cx, cy, cz int32 // grid cell
+}
+
+// separation is reusable scratch for the separation pass.
+type separation struct {
+	entries []sepEntry   // sorted by (key, unit ID)
+	push    []mathx.Vec3 // per entry: accumulated push this tick
+	crowded []bool       // per entry: touching a unit that is not moving
+}
+
+// separate pushes overlapping units apart, once per tick after steering.
+//
+// The neighbor search is a uniform 3D grid whose cell size is the largest
+// interaction distance (twice the largest radius), so each unit only checks
+// the 27 cells around it, never all pairs. Entries are sorted by (cell, ID)
+// and looked up by binary search: no maps, fully deterministic.
+//
+// All pushes are computed from the same positions (read phase) and applied
+// afterwards (write phase), so the result does not depend on processing order.
+// Structures never move; two mobile units share an overlap equally. Pushes are
+// capped at the unit's own speed per tick and never move a unit onto
+// impassable terrain.
+func (w *World) separate() {
+	s := &w.sep
+	s.entries = s.entries[:0]
+	maxR := 0.0
+	for _, u := range w.Units {
+		if b := w.Body(u.Body); b == nil || b.Terrain == nil {
+			continue
+		}
+		maxR = math.Max(maxR, u.Def.Radius)
+		s.entries = append(s.entries, sepEntry{u: u})
+	}
+	if len(s.entries) < 2 || maxR <= 0 {
+		return
+	}
+	cell := 2 * maxR
+	for i := range s.entries {
+		e := &s.entries[i]
+		u := e.u
+		e.cx = int32(math.Floor(u.Pos.X / cell))
+		e.cy = int32(math.Floor(u.Pos.Y / cell))
+		e.cz = int32(math.Floor(u.Pos.Z / cell))
+		e.key = gridKey(u.Body, u.Layer, e.cx, e.cy, e.cz)
+	}
+	// Units are already in ID order, so a stable sort by key gives (key, ID).
+	slices.SortStableFunc(s.entries, func(a, b sepEntry) int { return cmp.Compare(a.key, b.key) })
+
+	s.push = slices.Grow(s.push[:0], len(s.entries))[:len(s.entries)]
+	s.crowded = slices.Grow(s.crowded[:0], len(s.entries))[:len(s.entries)]
+	clear(s.push)
+	clear(s.crowded)
+
+	// Read phase.
+	for i := range s.entries {
+		e := s.entries[i]
+		if e.u.Def.Speed <= 0 {
+			continue // structures are not pushed
+		}
+		// 9 columns of 3 cells each: one binary search per column.
+		for dx := int32(-1); dx <= 1; dx++ {
+			for dy := int32(-1); dy <= 1; dy++ {
+				lo := gridKey(e.u.Body, e.u.Layer, e.cx+dx, e.cy+dy, e.cz-1)
+				hi := gridKey(e.u.Body, e.u.Layer, e.cx+dx, e.cy+dy, e.cz+1)
+				j, _ := slices.BinarySearchFunc(s.entries, lo, func(e sepEntry, k uint64) int { return cmp.Compare(e.key, k) })
+				for ; j < len(s.entries) && s.entries[j].key <= hi; j++ {
+					if j != i {
+						s.interact(i, j)
+					}
+				}
+			}
+		}
+	}
+
+	// Write phase.
+	for i, e := range s.entries {
+		u := e.u
+		u.move.crowded = s.crowded[i]
+		p := s.push[i]
+		if u.Def.Speed <= 0 || p.LenSq() < 1e-18 {
+			continue
+		}
+		if maxPush := u.Def.Speed * TickDT; p.Len() > maxPush {
+			p = p.Scale(maxPush / p.Len())
+		}
+		b := w.Body(u.Body)
+		dir := u.Pos.Add(p).Norm()
+		if w.passableStep(u, b, dir) {
+			w.place(u, b, dir, u.Forward)
+		}
+	}
+}
+
+// interact accumulates the push on entry i from entry j.
+func (s *separation) interact(i, j int) {
+	a, b := s.entries[i].u, s.entries[j].u
+	up := a.Pos.Norm()
+	delta := a.Pos.Sub(b.Pos).ProjectOnPlane(up) // tangent offset from b to a
+	d := delta.Len()
+	sum := a.Def.Radius + b.Def.Radius
+	if d >= sum*(1+TouchMargin) {
+		return
+	}
+	if !b.moving() {
+		s.crowded[i] = true
+	}
+	overlap := sum - d
+	if overlap <= SeparationSlack*sum {
+		return
+	}
+	var dir mathx.Vec3
+	if d > 1e-9 {
+		dir = delta.Scale(1 / d)
+	} else {
+		dir = coincidentDir(up, a.ID, b.ID)
+	}
+	share := 0.5
+	if b.Def.Speed <= 0 {
+		share = 1 // b is a structure: a takes the whole correction
+	}
+	s.push[i] = s.push[i].Add(dir.Scale(overlap * share * SeparationStiffness))
+}
+
+// coincidentDir separates two units at exactly the same spot: a direction
+// derived from the pair's lower ID, positive for the lower-ID unit and
+// negative for the other, so they move apart deterministically.
+func coincidentDir(up mathx.Vec3, self, other protocol.EntityID) mathx.Vec3 {
+	lo := min(self, other)
+	angle := float64(lo) * 2.399963229728653 // golden angle, spreads pairs around
+	f := defaultForward(up)
+	l := up.Cross(f)
+	dir := f.Scale(math.Cos(angle)).Add(l.Scale(math.Sin(angle)))
+	if self != lo {
+		dir = dir.Neg()
+	}
+	return dir
+}
+
+// moving reports whether u is executing a move order (so it is not a settled
+// obstacle for crowded arrival).
+func (u *Unit) moving() bool {
+	if u.Def.Speed <= 0 || len(u.Orders) == 0 {
+		return false
+	}
+	k := u.Orders[0].Kind
+	return k == OrderMove || k == OrderAttackMove
+}
+
+// groupArriveDist is how close to the final target a unit of a group must be
+// to stop once it touches a settled unit. It grows with √group, roughly the
+// radius of a disc packed with the group.
+func groupArriveDist(u *Unit, group int) float64 {
+	return math.Max(ArriveDist, u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1))))
+}

@@ -80,6 +80,7 @@ type World struct {
 	Units   []*Unit // sorted by ID (IDs only grow, so appending keeps it sorted)
 
 	pathRequests uint64     // A* searches run so far (movement.go); stats and tests only
+	sep          separation // separation scratch, reused every tick (avoidance.go)
 	builds       []BuildJob // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 }
 

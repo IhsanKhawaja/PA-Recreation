@@ -77,8 +77,20 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
   passable). Heading turns at `TurnRate`, and speed scales with cos(heading error). Each step is an exact
   rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
-  cell and naval never a land cell. A blocked unit slides along the boundary and gives up the order after 2 s.
-  Bookkeeping is in the unexported `Unit.move`, which isn't hashed yet (positions are).
+  cell and naval never a land cell. A blocked unit slides along the boundary (sliding counts as blocked).
+  After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
+  Bookkeeping is in the unexported `Unit.move`, which `Hash()` includes (`moveState.hashInto`).
+- **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body
+  and layer push apart by def `Radius` (air only meets air). The neighbor search is a uniform 3D grid
+  with cell size = 2 × the largest radius. Each entry has a packed `uint64` key (body|layer|x|y|z) and
+  entries are sorted by (key, ID), so a unit checks 9 key ranges (z-neighbors are contiguous) by binary
+  search. No maps, and not all-pairs. All pushes are computed from the same positions, then applied, so the
+  result is order-independent. Structures never move. Two mobile units split an overlap. Pushes are capped at
+  the unit's speed per tick, never enter impassable terrain, and ignore overlaps under 2% (no jitter).
+- **Crowds:** `Order.Group` is how many units got the order. A unit inside
+  `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
+  made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
+  their own group. Measured: 50 tanks to one point settle in 88 ticks; 500 moving units take 0.40 ms/tick.
 - **Economy** (`economy.go` + `econ`, Lane B): each tick, Income and Capacity are summed from finished
   units' `Production`/`Storage`. Players start with full storage. `econ.Step` runs per player in ID order
   over that player's `BuildJob`s (sorted by builder). Efficiency per resource is `min(1, (stored + income·dt) /
@@ -188,7 +200,7 @@ without the client importing the sim.
 
 ## Known gaps / next steps
 
-- Local avoidance (#3) is not done: units on the same path overlap, and factory output can spawn
-  on top of a previous unit that hasn't moved away.
+- The crowd constants (#3) are only exercised by tests and `simbench -scenario build` so far; there is
+  no in-game build UI until #10.
 - The snapshot has no factory queue or progress yet; the #10 factory UI will need an additive protocol field.
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.

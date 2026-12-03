@@ -17,6 +17,14 @@ var (
 	testPlane = &defs.Def{ID: "test_plane", Kind: protocol.DefUnit, Layer: protocol.LayerAir, Radius: 4, MaxHealth: 10, Speed: 40}
 )
 
+// clearUnits removes every unit (the starting commanders), so tests that
+// measure one unit's movement are not disturbed by separation.
+func clearUnits(w *World) {
+	for len(w.Units) > 0 {
+		w.removeUnit(w.Units[0].ID)
+	}
+}
+
 // allLand turns every cell of the home planet to land and rebuilds its nav
 // mesh, for tests where only geometry matters.
 func allLand(w *World) *planet.Planet {
@@ -80,6 +88,7 @@ func TestLandUnitArrives(t *testing.T) {
 	pl := w.Bodies[0].Terrain
 	cmd := w.Unit(w.Players[0].Commander)
 	start := cmd.Pos.Norm()
+	clearUnits(w) // test units spawn where the commander stood
 
 	// Pick the farthest land cell (up to ~200 units away) with a straight land route.
 	var target mathx.Vec3
@@ -171,6 +180,7 @@ func TestPassabilityByLayer(t *testing.T) {
 	pl := w.Bodies[0].Terrain
 	cmd := w.Unit(w.Players[0].Commander)
 	start := cmd.Pos.Norm()
+	clearUnits(w) // test units spawn where the commander stood
 
 	// A land unit ordered to the antipode of its commander (opposite continent or sea).
 	tank := w.SpawnUnit(testTank, 1, 1, start)
