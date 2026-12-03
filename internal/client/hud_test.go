@@ -228,6 +228,110 @@ func TestEfficiency(t *testing.T) {
 	}
 }
 
+func TestNetRate(t *testing.T) {
+	// Net is exactly income − demand: no rounding, no efficiency scaling.
+	cases := []struct {
+		r    protocol.Resource
+		want float64
+	}{
+		{protocol.Resource{Income: 2, Demand: 17}, -15},
+		{protocol.Resource{Income: 50, Demand: 10}, 40},
+		{protocol.Resource{Income: 0.75, Demand: 0.5}, 0.25},
+		{protocol.Resource{Stored: 0, Income: 0, Demand: 10}, -10}, // stalled: demand still counts
+		{protocol.Resource{}, 0},
+	}
+	for _, c := range cases {
+		if got := netRate(c.r); got != c.want {
+			t.Errorf("netRate(%+v) = %v, want %v", c.r, got, c.want)
+		}
+	}
+}
+
+func TestFormatRate(t *testing.T) {
+	cases := []struct {
+		v    float64
+		want string
+		sign int
+	}{
+		{-15, "-15.0/s", -1},
+		{2, "+2.0/s", 1},
+		{40.25, "+40.2/s", 1},
+		{0, "0.0/s", 0},
+		{-0.04, "0.0/s", 0}, // would print -0.0: shown as neutral zero
+		{0.04, "0.0/s", 0},
+		{-0.05, "-0.1/s", -1}, // %.1f rounds half away from zero
+		{0.05, "+0.1/s", 1},
+	}
+	for _, c := range cases {
+		if got := formatRate(c.v); got != c.want {
+			t.Errorf("formatRate(%v) = %q, want %q", c.v, got, c.want)
+		}
+		if got := rateSign(c.v); got != c.sign {
+			t.Errorf("rateSign(%v) = %d, want %d", c.v, got, c.sign)
+		}
+	}
+}
+
+func TestResourceTexts(t *testing.T) {
+	r := protocol.Resource{Stored: 0, Capacity: 500, Income: 2, Demand: 17}
+	if got := resourceLabel("METAL", r); got != "METAL 0/500" {
+		t.Errorf("label = %q", got)
+	}
+	// 2 income vs 17 demand with nothing stored: 2/17 = 11.7% → floored to 11.
+	warn, ok := lowResourceWarning("METAL", r)
+	if !ok || warn != "LOW METAL: builds at 11%" {
+		t.Errorf("warning = %q, %v", warn, ok)
+	}
+	if _, ok := lowResourceWarning("ENERGY", protocol.Resource{Stored: 100, Capacity: 500, Income: 5, Demand: 20}); ok {
+		t.Error("no warning while storage covers demand")
+	}
+	want := []tipLine{
+		{"Income", "+2.0/s", 1, false},
+		{"Spending", "-17.0/s", -1, false},
+		{"Net", "-15.0/s", -1, false},
+		{"Build efficiency", "11%", 0, true},
+	}
+	if tip := resourceTooltip(r); !slices.Equal(tip, want) {
+		t.Errorf("tooltip = %+v\nwant      %+v", tip, want)
+	}
+	idle := resourceTooltip(protocol.Resource{Stored: 500, Capacity: 500, Income: 5})
+	wantIdle := []tipLine{
+		{"Income", "+5.0/s", 1, false},
+		{"Spending", "0.0/s", 0, false},
+		{"Net", "+5.0/s", 1, false},
+		{"Build efficiency", "100%", 0, false},
+	}
+	if !slices.Equal(idle, wantIdle) {
+		t.Errorf("idle tooltip = %+v\nwant           %+v", idle, wantIdle)
+	}
+}
+
+func TestResourceBarHit(t *testing.T) {
+	rects := resourceBarRects(1280)
+	if len(rects) != 2 {
+		t.Fatalf("got %d bars", len(rects))
+	}
+	m, e := rects[0], rects[1]
+	if m.Max.X > 640 || e.Min.X < 640 || m.Max.X-m.Min.X != resBarW || e.Max.Y-e.Min.Y != resBarH {
+		t.Errorf("bars not laid out around the center: %+v", rects)
+	}
+	cases := []struct {
+		p    screenPt
+		want int
+	}{
+		{screenPt{m.Min.X + 10, m.Min.Y + 5}, 0},
+		{screenPt{e.Max.X - 1, e.Max.Y - 1}, 1},
+		{screenPt{640, resBarTop + 5}, -1}, // the gap between the bars
+		{screenPt{m.Min.X + 10, resBarTop + resBarH + 10}, -1},
+		{screenPt{m.Min.X - 1, resBarTop + 5}, -1},
+	}
+	for _, c := range cases {
+		if got := hitRow(rects, c.p); got != c.want {
+			t.Errorf("hit %+v = %d, want %d", c.p, got, c.want)
+		}
+	}
+}
+
 func TestHUDCommands(t *testing.T) {
 	pos := mathx.V3(0, 500, 0)
 	cmd, ok := buildCommand(1, []protocol.EntityID{4, 9}, "mex", 1, pos, true)
