@@ -339,7 +339,7 @@ func (a *App) draw(alpha float64) {
 	}
 	a.drawUnits()
 	a.drawCombat(alpha)
-	a.drawSelection()
+	a.drawSelection(alpha)
 	a.drawPlacementGhost(alpha)
 	rl.EndMode3D()
 	a.drawBars()

@@ -1,0 +1,122 @@
+package client
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+func TestRightClickCommands(t *testing.T) {
+	cat := testCatalog()
+	units := []protocol.UnitState{
+		{ID: 1, Def: "commander", Owner: 1, Built: 1},
+		{ID: 2, Def: "fab", Owner: 1, Built: 1},
+		{ID: 3, Def: "raider", Owner: 1, Built: 1},
+		{ID: 4, Def: "bots", Owner: 1, Built: 1},      // finished own factory
+		{ID: 5, Def: "plant", Owner: 1, Built: 0.4},   // unfinished own structure
+		{ID: 6, Def: "plant", Owner: 1, Built: 1},     // finished own non-factory
+		{ID: 7, Def: "raider", Owner: 2, Built: 1},    // enemy
+		{ID: 8, Def: "bots", Owner: 1, Built: 0.5},    // unfinished own factory
+		{ID: 9, Def: "plant", Owner: 2, Built: 0.5},   // enemy unfinished structure
+		{ID: 10, Def: "boats", Owner: 1, Built: 1},    // second factory type
+		{ID: 11, Def: "raider", Owner: 1, Built: 0.0}, // own mobile unit to hover
+	}
+	unit := func(id protocol.EntityID) *protocol.UnitState {
+		for i := range units {
+			if units[i].ID == id {
+				return &units[i]
+			}
+		}
+		t.Fatalf("no unit %d", id)
+		return nil
+	}
+	pos := mathx.V3(0, 0, 100)
+	ground := rightClickTarget{ground: true, body: 1, pos: pos}
+	over := func(id protocol.EntityID) rightClickTarget {
+		g := ground
+		g.unit = unit(id)
+		return g
+	}
+	ids := func(v ...protocol.EntityID) []protocol.EntityID { return v }
+
+	cases := []struct {
+		name   string
+		sel    selection
+		tgt    rightClickTarget
+		attack bool
+		kind   rcKind
+		want   []protocol.Command
+	}{
+		{"nothing selected", nil, ground, false, rcNone, nil},
+		{"ground move", selection{1, 3}, ground, false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(1, 3), Body: 1, Pos: pos}}},
+		{"attack-move mode", selection{3}, ground, true, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttackMove, Units: ids(3), Body: 1, Pos: pos}}},
+		{"enemy attack", selection{3}, over(7), false, rcAttack,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttack, Units: ids(3), Target: 7}}},
+		{"builders assist unfinished structure", selection{1, 2}, over(5), false, rcAssist,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAssist, Units: ids(1, 2), Target: 5}}},
+		{"builders assist factory production", selection{2}, over(4), false, rcAssist,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAssist, Units: ids(2), Target: 4}}},
+		{"builders assist unfinished factory", selection{1}, over(8), false, rcAssist,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAssist, Units: ids(1), Target: 8}}},
+		{"mixed selection: builders assist, others move", selection{1, 3}, over(5), false, rcAssist,
+			[]protocol.Command{
+				{Player: 1, Kind: protocol.CmdAssist, Units: ids(1), Target: 5},
+				{Player: 1, Kind: protocol.CmdMove, Units: ids(3), Body: 1, Pos: pos},
+			}},
+		{"no builders over own structure: move", selection{3}, over(5), false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(3), Body: 1, Pos: pos}}},
+		{"finished non-factory: move", selection{1}, over(6), false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(1), Body: 1, Pos: pos}}},
+		{"own mobile unit: move", selection{1}, over(11), false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(1), Body: 1, Pos: pos}}},
+		{"enemy unfinished structure: attack, not assist", selection{1}, over(9), false, rcAttack,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttack, Units: ids(1), Target: 9}}},
+		{"attack-move mode over unfinished structure: attack-move", selection{1}, over(5), true, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttackMove, Units: ids(1), Body: 1, Pos: pos}}},
+		{"only factories: rally", selection{4, 10}, ground, false, rcRally,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4, 10), Body: 1, Pos: pos}}},
+		{"only factories over own structure: rally", selection{4}, over(6), false, rcRally,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4), Body: 1, Pos: pos}}},
+		{"unfinished factory alone: rally", selection{8}, ground, false, rcRally,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(8), Body: 1, Pos: pos}}},
+		{"factory plus unit: move, no rally", selection{3, 4}, ground, false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(3, 4), Body: 1, Pos: pos}}},
+		{"non-factory structure alone: move (sim ignores)", selection{6}, ground, false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(6), Body: 1, Pos: pos}}},
+		{"sky: nothing", selection{1}, rightClickTarget{}, false, rcNone, nil},
+		{"assist on the sky edge: no extra move", selection{1, 3}, rightClickTarget{unit: unit(5)}, false, rcAssist,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAssist, Units: ids(1), Target: 5}}},
+	}
+	for _, c := range cases {
+		kind, got := rightClickCommands(1, c.sel, units, cat, c.tgt, c.attack, false)
+		if kind != c.kind {
+			t.Errorf("%s: kind %d, want %d", c.name, kind, c.kind)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got  %+v\n want %+v", c.name, got, c.want)
+		}
+	}
+
+	// Shift queues assists and moves.
+	_, got := rightClickCommands(1, selection{2}, units, cat, over(5), false, true)
+	if len(got) != 1 || !got[0].Append {
+		t.Errorf("shift assist not appended: %+v", got)
+	}
+}
+
+// The factory panel shows the first selected factory's production progress.
+func TestSelectionRolesProgress(t *testing.T) {
+	cat := testCatalog()
+	units := []protocol.UnitState{
+		{ID: 4, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"raider"}, QueueProgress: 0.25},
+		{ID: 5, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"fab"}, QueueProgress: 0.75},
+	}
+	r := selectionRoles(selection{4, 5}, units, cat)
+	if r.progress != 0.25 || len(r.queue) != 1 || r.queue[0] != "raider" {
+		t.Fatalf("roles progress %v queue %v, want the first factory's", r.progress, r.queue)
+	}
+}

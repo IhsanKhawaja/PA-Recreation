@@ -1,0 +1,128 @@
+package client
+
+import (
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Right-click dispatch (T10). Pure (no raylib calls) so it can be unit
+// tested; input.go reads the mouse and calls rightClickCommands.
+
+// rcKind is what a right-click on the world means for the selection.
+type rcKind uint8
+
+const (
+	rcNone   rcKind = iota
+	rcMove          // move (or attack-move) to the ground point
+	rcAttack        // attack the hovered enemy
+	rcAssist        // builders help build the hovered own structure (unfinished, or a factory's queue)
+	rcRally         // only factories selected: set their rally point at the ground point
+)
+
+// rightClickTarget is what is under the cursor when the right button goes down.
+type rightClickTarget struct {
+	unit   *protocol.UnitState // the hovered unit, nil if none
+	ground bool                // the cursor is on a body's surface
+	body   protocol.BodyID     // that body, when ground
+	pos    mathx.Vec3          // planet-local surface point, when ground
+}
+
+// assistable reports whether builders can be told to assist u: an unfinished
+// structure, or a finished factory (they help its current queue item).
+func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	info := catalog[u.Def]
+	return info.Kind == protocol.DefStructure && (u.Built < 1 || len(info.Builds) > 0)
+}
+
+// rightClickCommands decides what a right-click means and builds the
+// commands for it, in this order:
+//   - hovering an enemy (not in attack-move mode): attack it;
+//   - hovering the player's own unfinished structure or factory with
+//     builders selected: the builders assist it, and any other selected
+//     mobile units move to the click point;
+//   - on the ground with only factories (no mobile units) selected: set
+//     their rally point there;
+//   - on the ground otherwise: move (or attack-move) there.
+//
+// appendIt (shift) queues the order instead of replacing (rally ignores it).
+func rightClickCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, tgt rightClickTarget, attackMode, appendIt bool) (rcKind, []protocol.Command) {
+	if len(sel) == 0 {
+		return rcNone, nil
+	}
+	if h := tgt.unit; h != nil && !attackMode {
+		if h.Owner != player && h.Owner != 0 {
+			if cmd, ok := attackCommand(player, sel, *h); ok {
+				return rcAttack, []protocol.Command{cmd}
+			}
+			return rcNone, nil
+		}
+		r := selectionRoles(sel, units, catalog)
+		builders := slices.DeleteFunc(slices.Clone(r.builders), func(id protocol.EntityID) bool { return id == h.ID })
+		if h.Owner == player && len(builders) > 0 && assistable(*h, catalog) {
+			cmds := []protocol.Command{{Player: player, Kind: protocol.CmdAssist, Units: builders, Target: h.ID, Append: appendIt}}
+			others := mobileUnits(sel, units, catalog, builders)
+			if len(others) > 0 && tgt.ground {
+				if cmd, ok := moveCommand(player, others, tgt.body, tgt.pos, false, appendIt); ok {
+					cmds = append(cmds, cmd)
+				}
+			}
+			return rcAssist, cmds
+		}
+	}
+	if !tgt.ground {
+		return rcNone, nil
+	}
+	if !attackMode && len(mobileUnits(sel, units, catalog, nil)) == 0 {
+		if facs := factoriesIn(sel, units, catalog); len(facs) > 0 {
+			return rcRally, []protocol.Command{rallyCommand(player, facs, tgt.body, tgt.pos)}
+		}
+	}
+	if cmd, ok := moveCommand(player, sel, tgt.body, tgt.pos, attackMode, appendIt); ok {
+		return rcMove, []protocol.Command{cmd}
+	}
+	return rcNone, nil
+}
+
+// rallyCommand sets the factories' rally point to pos on body (zero pos clears it).
+func rallyCommand(player protocol.PlayerID, factories []protocol.EntityID, body protocol.BodyID, pos mathx.Vec3) protocol.Command {
+	return protocol.Command{Player: player, Kind: protocol.CmdSetRally, Units: slices.Clone(factories), Body: body, Pos: pos}
+}
+
+// mobileUnits returns the selected mobile units (catalog Kind DefUnit), in
+// selection order, leaving out the IDs in skip (sorted).
+func mobileUnits(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, skip []protocol.EntityID) selection {
+	var out selection
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if _, skipped := slices.BinarySearch(skip, u.ID); !skipped && catalog[u.Def].Kind == protocol.DefUnit {
+			out = append(out, u.ID)
+		}
+	})
+	return out
+}
+
+// factoriesIn returns the selected structures that build units, finished or
+// not (a factory under construction may already get a rally point).
+func factoriesIn(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.EntityID {
+	var out []protocol.EntityID
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if info := catalog[u.Def]; info.Kind == protocol.DefStructure && len(info.Builds) > 0 {
+			out = append(out, u.ID)
+		}
+	})
+	return out
+}
+
+// forSelected calls f for each selected unit found in units (both sorted by ID).
+func forSelected(sel selection, units []protocol.UnitState, f func(u *protocol.UnitState)) {
+	j := 0
+	for _, id := range sel {
+		for j < len(units) && units[j].ID < id {
+			j++
+		}
+		if j < len(units) && units[j].ID == id {
+			f(&units[j])
+		}
+	}
+}

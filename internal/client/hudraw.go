@@ -84,7 +84,7 @@ func (a *App) drawHUD() {
 	}
 	if len(in.factoryRows) > 0 {
 		ro := &in.roles
-		title := fmt.Sprintf("%s x%d  queue %d  (click/key +1, shift +5, right-click -1)", ro.factory.Name, len(ro.factories), len(ro.queue))
+		title := fmt.Sprintf("%s x%d  queue %d  (click/key +1, shift +5, right-click -1; right-click map = rally)", ro.factory.Name, len(ro.factories), len(ro.queue))
 		drawPanelTitle(in.factoryRows[0], title)
 		for i, d := range ro.factoryMenu {
 			r := in.factoryRows[i]
@@ -97,6 +97,9 @@ func (a *App) drawHUD() {
 				extra = fmt.Sprintf("x%d", n)
 			}
 			drawRow(r, bg, d, extra)
+			if len(ro.queue) > 0 && ro.queue[0] == d.ID {
+				drawProgress(r, ro.progress)
+			}
 		}
 	}
 	if info, ok := a.catalog[in.placing]; ok {
@@ -138,6 +141,15 @@ func drawRow(r screenRect, bg rl.Color, d protocol.DefInfo, extra string) {
 	if extra != "" {
 		rl.DrawText(extra, int32(r.Max.X)-36, y+4, 18, selectColor)
 	}
+}
+
+// drawProgress draws a production progress bar (0..1) along the bottom of row r.
+func drawProgress(r screenRect, p float64) {
+	const h = 4
+	w := r.Max.X - r.Min.X
+	x, y := int32(r.Min.X), int32(r.Max.Y)-h
+	rl.DrawRectangle(x, y, int32(w), h, rl.NewColor(30, 40, 60, 255))
+	rl.DrawRectangle(x, y, int32(w*mathx.Clamp(p, 0, 1)), h, selectColor)
 }
 
 // drawResourceBar draws metal and energy for the local player at the top center.
