@@ -56,13 +56,13 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	// Two noise fields: low-frequency continents plus higher-frequency detail,
 	// with a random offset so different seeds sample different regions.
 	cont, detail := NewNoise(rng), NewNoise(rng)
-	off := mathx.V3(rng.Float64()*100, rng.Float64()*100, rng.Float64()*100)
+	off := mathx.V3(float64(rng.Float64()*100), float64(rng.Float64()*100), float64(rng.Float64()*100))
 	raw := make([]float64, len(pl.Cells))
 	for i, d := range pl.Cells {
 		q := d.Add(off)
-		c := cont.FBM(q.X*1.2, q.Y*1.2, q.Z*1.2, 4, 2.0, 0.5)
-		f := detail.FBM(q.X*4, q.Y*4, q.Z*4, 4, 2.1, 0.5)
-		raw[i] = c*0.75 + f*0.25
+		c := cont.FBM(float64(q.X*1.2), float64(q.Y*1.2), float64(q.Z*1.2), 4, 2.0, 0.5)
+		f := detail.FBM(float64(q.X*4), float64(q.Y*4), float64(q.Z*4), 4, 2.1, 0.5)
+		raw[i] = float64(c*0.75) + float64(f*0.25)
 	}
 	lo, hi := slices.Min(raw), slices.Max(raw)
 	span := hi - lo
@@ -70,14 +70,14 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		span = 1
 	}
 	for i, v := range raw {
-		t := (v-lo)/span*2 - 1 // -1..1
-		pl.Heights[i] = p.Radius * (1 + t*p.Relief)
+		t := float64((v-lo)/span*2) - 1 // -1..1
+		pl.Heights[i] = float64(p.Radius * (1 + float64(t*p.Relief)))
 	}
 
 	// Sea level at the WaterFraction percentile, so every seed has land and water.
 	sorted := slices.Clone(pl.Heights)
 	slices.Sort(sorted)
-	k := int(math.Round(mathx.Clamp(p.WaterFraction, 0, 1) * float64(len(sorted))))
+	k := int(math.Round(float64(mathx.Clamp(p.WaterFraction, 0, 1) * float64(len(sorted)))))
 	switch {
 	case k <= 0:
 		pl.SeaLevel = sorted[0] - 1
@@ -111,8 +111,8 @@ func placeMetal(rng *rand.Rand, pl *Planet, n int) []int32 {
 
 	landFrac := float64(len(land)) / float64(len(pl.Cells))
 	// Angular spacing if n spots evenly covered the land area.
-	minAngle := math.Sqrt(4*math.Pi*landFrac/float64(n)) * 0.6
-	for ; minAngle > 1e-4; minAngle *= 0.8 {
+	minAngle := float64(math.Sqrt(4*math.Pi*landFrac/float64(n)) * 0.6)
+	for ; minAngle > 1e-4; minAngle = float64(minAngle * 0.8) {
 		minDot := math.Cos(minAngle)
 		var picked []int32
 		for _, c := range land {

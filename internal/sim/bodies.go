@@ -46,8 +46,8 @@ func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
 	omega := 2 * math.Pi / (float64(period) * TickDT) // rad/s
 	c, s := math.Cos(theta), math.Sin(theta)
 	ci, si := math.Cos(o.Inclination), math.Sin(o.Inclination)
-	pos = mathx.V3(o.Radius*c, o.Radius*s*si, o.Radius*s*ci)
-	vel = mathx.V3(-s, c*si, c*ci).Scale(o.Radius * omega)
+	pos = mathx.V3(float64(o.Radius*c), float64(o.Radius*s*si), float64(o.Radius*s*ci))
+	vel = mathx.V3(-s, float64(c*si), float64(c*ci)).Scale(float64(o.Radius * omega))
 	return pos, vel
 }
 
@@ -56,7 +56,7 @@ func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
 // the spawns and every later world RNG draw unchanged.
 func newMoon(cfg Config) *Body {
 	rng := rand.New(rand.NewPCG(cfg.Seed^moonSeedSalt, cfg.Seed*moonSeedSalt2+1))
-	radius := cfg.PlanetRadius * MoonRadiusFactor
+	radius := float64(cfg.PlanetRadius * MoonRadiusFactor)
 	t := planet.Generate(rng, planet.Params{
 		Radius:        radius,
 		Subdiv:        max(cfg.Subdiv-moonSubdivBelowHome, moonMinSubdiv),
@@ -70,9 +70,9 @@ func newMoon(cfg Config) *Body {
 		Nav:     nav.FromPlanet(t),
 		Orbit: &Orbit{
 			Parent:      1,
-			Radius:      cfg.PlanetRadius * MoonOrbitFactor,
+			Radius:      float64(cfg.PlanetRadius * MoonOrbitFactor),
 			PeriodTicks: MoonPeriodTicks,
-			Phase:       rng.Float64() * 2 * math.Pi,
+			Phase:       float64(rng.Float64() * 2 * math.Pi),
 			Inclination: MoonInclination,
 		},
 	}

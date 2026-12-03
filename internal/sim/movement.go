@@ -214,7 +214,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		return steerArrived
 	}
 	radius := u.Pos.Len()
-	remaining := cur.AngleTo(goal) * radius // surface distance
+	remaining := float64(cur.AngleTo(goal) * radius) // surface distance
 	// Progress toward the current target, for crowd handling: a unit pressed
 	// against a crowd stops getting closer.
 	if u.move.best == 0 || remaining < u.move.best-StallProgress {
@@ -251,12 +251,12 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	if want == (mathx.Vec3{}) {
 		want = fwd
 	}
-	fwd = turnToward(cur, fwd, want, turnRate(u.Def)*TickDT)
+	fwd = turnToward(cur, fwd, want, float64(turnRate(u.Def)*TickDT))
 
 	// Speed falls off with heading error: full speed when facing the goal,
 	// zero when facing more than 90° away (turn first, then go).
-	speed := u.Def.Speed * math.Max(0, fwd.Dot(want))
-	dist := math.Min(speed*TickDT, remaining)
+	speed := float64(u.Def.Speed * math.Max(0, fwd.Dot(want)))
+	dist := math.Min(float64(speed*TickDT), remaining)
 	if dist <= 0 {
 		u.Forward = fwd
 		return steerMoving
@@ -363,7 +363,7 @@ func turnToward(up, fwd, want mathx.Vec3, maxAngle float64) mathx.Vec3 {
 		sign = -1
 	}
 	left := up.Cross(fwd) // fwd rotated +90° about up
-	a := sign * maxAngle
+	a := float64(sign * maxAngle)
 	return fwd.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a))).Norm()
 }
 

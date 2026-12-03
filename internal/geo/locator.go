@@ -146,7 +146,7 @@ func (l *Locator) Interpolate(dir mathx.Vec3, values []float64) float64 {
 // InterpolateFrom is Interpolate with a nearest-cell hint.
 func (l *Locator) InterpolateFrom(dir mathx.Vec3, values []float64, hint int32) float64 {
 	t, w := l.TriangleFrom(dir, hint)
-	return w[0]*values[l.tris[3*t]] + w[1]*values[l.tris[3*t+1]] + w[2]*values[l.tris[3*t+2]]
+	return float64(w[0]*values[l.tris[3*t]]) + float64(w[1]*values[l.tris[3*t+1]]) + float64(w[2]*values[l.tris[3*t+2]])
 }
 
 // RaySphere intersects a ray (origin, direction dir) with a sphere and returns
@@ -156,8 +156,8 @@ func RaySphere(origin, dir, center mathx.Vec3, radius float64) (t float64, ok bo
 	oc := origin.Sub(center)
 	a := dir.Dot(dir)
 	b := oc.Dot(dir)
-	c := oc.Dot(oc) - radius*radius
-	disc := b*b - a*c
+	c := oc.Dot(oc) - float64(radius*radius)
+	disc := float64(b*b) - float64(a*c)
 	if a == 0 || disc < 0 {
 		return 0, false
 	}
@@ -196,11 +196,11 @@ func (l *Locator) RaySurface(origin, dir, center mathx.Vec3, surface []float64) 
 	// The inner sphere is pulled in a little: where the surface is at minR
 	// (a flat sea is the minimum of max(height, sea)), the hit sits exactly
 	// at t1 and rounding could leave it a hair above, so the march missed.
-	t1, hit := RaySphere(origin, dir, center, minR-1e-6*maxR-1e-9)
+	t1, hit := RaySphere(origin, dir, center, minR-float64(1e-6*maxR)-1e-9)
 	if !hit {
 		oc := origin.Sub(center)
 		a, b := dir.Dot(dir), oc.Dot(dir)
-		t1 = (-b + math.Sqrt(max(b*b-a*(oc.Dot(oc)-maxR*maxR), 0))) / a
+		t1 = (-b + math.Sqrt(max(float64(b*b)-float64(a*(oc.Dot(oc)-float64(maxR*maxR))), 0))) / a
 	}
 	cell = -1
 	at := func(t float64) mathx.Vec3 { return origin.Add(dir.Scale(t)).Sub(center) }

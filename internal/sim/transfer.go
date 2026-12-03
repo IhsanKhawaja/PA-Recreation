@@ -97,7 +97,7 @@ func (w *World) updateTransit() {
 			continue // bodies are never removed; defensive
 		}
 		aim := to.Pos.Add(u.transit.dest.Scale(OrbitRadius(to)))
-		step := u.Def.TransferSpeed * TickDT
+		step := float64(u.Def.TransferSpeed * TickDT)
 		off := aim.Sub(u.Pos)
 		if off.Len() <= step {
 			w.arrive(u, to)

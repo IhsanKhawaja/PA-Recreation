@@ -146,7 +146,7 @@ func startScore(pl *planet.Planet, comp []int32, c int32) float64 {
 		if comp[m] != comp[c] {
 			continue
 		}
-		switch d := pl.Cells[m].AngleTo(dir) * pl.Radius; {
+		switch d := float64(pl.Cells[m].AngleTo(dir) * pl.Radius); {
 		case d <= spawnClose:
 			s += 2
 		case d <= spawnNear:
