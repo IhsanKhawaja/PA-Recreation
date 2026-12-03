@@ -114,8 +114,12 @@ func (a *App) drawHUD() {
 	}
 }
 
+// drawPanelTitle draws title above the panel, shifted left if needed so a
+// title wider than the panel (the factory panel sits at the right edge)
+// stays on screen.
 func drawPanelTitle(firstRow screenRect, title string) {
-	rl.DrawText(title, int32(firstRow.Min.X), int32(firstRow.Min.Y)-20, 16, textDim)
+	x := min(int32(firstRow.Min.X), int32(rl.GetScreenWidth())-rl.MeasureText(title, 16)-8)
+	rl.DrawText(title, max(x, 4), int32(firstRow.Min.Y)-20, 16, textDim)
 }
 
 func drawRow(r screenRect, bg rl.Color, d protocol.DefInfo, extra string) {
@@ -171,6 +175,7 @@ func drawResource(x, y, w, h float64, name string, r protocol.Resource, col rl.C
 
 // demoSetup, in screenshot mode only, preselects the local player's real
 // units, and with Config.DemoPlace opens the build menu and starts placing.
+// With Config.DemoFactory it selects only finished local factories instead.
 func (a *App) demoSetup() {
 	if a.cfg.ScreenshotPath == "" {
 		return
@@ -178,6 +183,9 @@ func (a *App) demoSetup() {
 	in := &a.input
 	if len(in.sel) == 0 {
 		for _, u := range a.curr.Units {
+			if a.cfg.DemoFactory && !isFactory(u, a.catalog) {
+				continue
+			}
 			if u.Owner == localPlayer && u.ID < fakeIDBase {
 				in.sel = append(in.sel, u.ID)
 			}
@@ -186,6 +194,12 @@ func (a *App) demoSetup() {
 	if a.cfg.DemoPlace != "" {
 		in.menuOpen, in.placing = true, a.cfg.DemoPlace
 	}
+}
+
+// isFactory reports whether u is a finished structure that builds units.
+func isFactory(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	info := catalog[u.Def]
+	return info.Kind == protocol.DefStructure && len(info.Builds) > 0 && u.Built >= 1
 }
 
 // demoMouse, in screenshot mode with Config.DemoTarget set, puts the cursor
