@@ -75,8 +75,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
   orders but not a factory queue.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
-  `applyCommands` (unit.go) → `updateMovement` (movement.go, Lane A) → `updateEconomy`
-  (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) → integrate bodies → tick++.
+  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateMovement` (movement.go, Lane A) →
+  `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
+  `updateProjectiles` → `removeDead` (combat.go) → integrate bodies → tick++.
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -112,6 +113,32 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   around the factory. Placement (`CanPlace`): structure on the right surface (naval layer = water),
   extractors on a metal spot (snapped to its center), no overlap with other structures.
   Bookkeeping is in the unexported `Unit.build`, which is hashed.
+- **Combat** (`combat.go`, Phase 2): `updateCombat` runs right after `applyCommands`, in unit-ID order.
+  Each finished unit with `Def.Weapon.Range > 0` keeps a target. It keeps that target while the
+  target stays valid (an enemy, alive, on the same body, on a layer in `Weapon.Targets`) and in range
+  (3D center distance ≤ `Range` + target `Radius`). Otherwise it scans for the **nearest** valid enemy
+  in range, ties going to the lower ID. Scans run every `ScanInterval` (5) ticks, staggered by unit ID,
+  or immediately when the target is lost. The scan uses a per-tick grid of all live units: packed
+  `gridKey(body, layer, cell)` with 40-unit cells, sorted by (key, ID). A scan does one binary search
+  per (target layer, x, y) column within reach. No maps, not all-pairs.
+  - **Orders:** `OrderAttack` fires at its target when in range. Otherwise a mobile unit inserts a
+    chase `OrderMove` with `Target` set in front of it (re-planned at most once a second if the target
+    moves away by more than half the range, and dropped when a chase makes no progress). A structure
+    drops the order. `OrderAttackMove` units hold position while they have a target (`updateMovement`
+    skips them) and resume their path when it is gone. Idle, building and plain-`OrderMove` units
+    fire at anything in range but never stop or chase.
+  - **Shots:** a ready weapon (`cooldown` = `round(Reload·20)` ticks) fires a `Projectile` (own
+    monotonic `ProjectileID`, `World.Projectiles` sorted by ID), or applies damage instantly if
+    `ProjectileSpeed` is 0 (fighters). `updateProjectiles` (after construction) homes each projectile
+    in a straight planet-local line on its target's current position and applies damage on arrival.
+    Projectiles ignore terrain. If the target is gone, the projectile flies to its last position and
+    vanishes. Units under construction can be hit.
+  - **Death:** `removeDead` runs last in `Step`. Units with `Health <= 0` are removed, and other
+    units' attack orders, chase moves and weapon targets on them are dropped. Build orders on a
+    destroyed site are ended by `updateBuildOrder` next tick. A unit killed mid-tick finishes that
+    tick's later phases. A dead commander is removed like any unit (game over is a separate task).
+  - Weapon state (`Unit.combat`), projectiles and the projectile counter are hashed.
+    Measured: 250 vs 250 mixed units, 0.37 ms/tick mean (`BenchmarkBattle500`).
 - **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
   spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
   which is about antipodal for 2 players.
@@ -301,6 +328,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
+- Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes.
 - AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).
 - **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
   the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
@@ -326,8 +354,8 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
-- No combat yet: AI waves walk to the enemy commander and stop there. Weapons in `defs` are placeholders,
-  and `Health` never drops. Commander death and game over aren't implemented.
+- Combat is in the sim, but the client doesn't draw `Snapshot.Projectiles` yet. Commander death removes
+  the commander but doesn't end the game. AI waves fight what they meet but don't re-aim.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
