@@ -30,11 +30,45 @@ const NoComponent int32 = -1
 // segment never approaches an antipodal (ill-defined) great circle.
 const maxSegment = math.Pi / 2
 
+// AvoidPenalty multiplies the cost of entering an avoided cell (SetAvoid):
+// a path detours around a structure unless the detour is that many times
+// longer than going through.
+const AvoidPenalty = 10.0
+
 // layerGraph is the passability and component labelling of one surface layer.
 type layerGraph struct {
 	passable []bool
 	comp     []int32 // NoComponent for impassable cells
 	ncomp    int32
+	avoid    []bool // cells paths avoid (structures); nil until SetAvoid
+	navoid   int    // number of avoided cells
+}
+
+// avoids reports whether paths avoid cell c.
+func (g *layerGraph) avoids(c int32) bool { return g.navoid > 0 && g.avoid[c] }
+
+// SetAvoid replaces the set of cells that paths on layer avoid: the cells
+// under structures (T18). Entering one costs AvoidPenalty times as much, and
+// smoothing never shortcuts across one, so paths go around structures but
+// still go through when there is no other way (a walled-in base). Avoidance
+// never changes passability or components. No-op for layers that never path.
+func (m *Mesh) SetAvoid(layer protocol.Layer, cells []int32) {
+	g := m.graph(layer)
+	if g == nil {
+		return
+	}
+	if g.avoid == nil {
+		g.avoid = make([]bool, len(m.cells))
+	} else {
+		clear(g.avoid)
+	}
+	g.navoid = 0
+	for _, c := range cells {
+		if !g.avoid[c] {
+			g.avoid[c] = true
+			g.navoid++
+		}
+	}
 }
 
 // Mesh is the navigation data of one body.

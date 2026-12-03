@@ -121,6 +121,42 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   Without it, steering into an obstacle and being pushed straight back cancelled out and the unit stood
   there forever: commanders walking into their own factory, waves trapped between the commander, an
   extractor and a factory. Before: 1962 stuck units over 200 AI-vs-AI games (185 games affected); after: 0.
+- **Solid structures (T18):** for land and naval units, structures on the same body and layer are solid
+  from the moment they're placed (`Built = 0` sites too, so nobody is walled inside a half-built
+  factory). Air and orbital ignore them. The rule: **a unit's center never moves deeper inside a
+  structure's solid core than it already is.** The core is the center distance `solidDist` = structure
+  radius + (1 − `SolidOverlap`) × unit radius. `SolidOverlap` is 1, so the core is the structure's own
+  footprint: a unit may overlap a structure by up to its radius (soft; separation pushes it out as
+  before), but its center can't cross the footprint. Depth is measured by center angle, so a tangent
+  step never counts as deeper. A unit slides along a structure, and a unit already inside one (spawned
+  there, or a structure placed on top of it: placement only checks other structures) can always walk
+  or be pushed out, never further in. `solidHit` (avoidance.go) checks a step against a small sorted
+  grid of structures (`indexSolids`, rebuilt at the start of each movement phase, keyed by direction ×
+  body radius so chord ≤ surface distance). Where it applies:
+  - *Steering* (`steer`): a step into a core becomes a full-length step along the footprint's tangent
+    (`solidSlide`), on the side of the unit→structure axis that the current waypoint is on (left when
+    dead ahead). Choosing by heading, as separation's slide does, flipped every few ticks, because pure
+    pursuit aims back at the planned line through the structure. If that slide is blocked too (a second
+    structure, a coastline), the terrain slide runs with its headings also checked against structures,
+    and it counts as blocked (replan, give up after `BlockedGiveUp`). A target (final or waypoint)
+    inside the structure counts as reached. A unit pressed against a structure with no progress for
+    `PressGiveUp` (10 s) drops the order.
+  - *Separation* (write phase): a push that would go deeper loses its component toward that
+    structure. If it still would go deeper, it is dropped. Units stay soft against each other.
+  - *Paths:* `nav.Mesh.SetAvoid` marks the cells within structure radius + `AvoidMargin` (9) of each
+    structure, per body and layer, refreshed when the structure set changes (`updateAvoid`). Entering
+    an avoided cell costs `nav.AvoidPenalty` (10) times more, and smoothing never shortcuts across one.
+    It's a cost, not a wall: components and passability don't change, and a goal inside a structure or
+    behind a wall of them still gets a path.
+  - *Exceptions, both found by the sweep:* a unit pinned between a **coastline and a structure**
+    (every slide heading within ±90° is water or a core) squeezes past the structure, soft as before
+    T18. AI factories sit against the coast, and their exits sealed units in. A unit on its final leg
+    pressed against settled units with no progress for `PressGiveUp` counts as arrived (a target ringed
+    by parked ships).
+  Before T18, the push out of a structure was capped at the unit's speed and partly sideways, so a unit
+  that kept steering into one crawled through it (T17 saw a commander walk through 12 overlapping
+  turrets). A fully hard footprint (whole unit radius, no path avoidance) was tried first: 82 of 200
+  sweep games got units wedged in the AI's narrow gaps between structures and the coast.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
@@ -411,6 +447,15 @@ without the client importing the sim.
     and factories that can build an anti-orbit unit build it first (after fabricator and anti-air). `threats()` treats
     every enemy orbital unit on the body as a threat wherever it is, so home orbital fighters hunt the one closest to
     the base.
+  - *Urgent-build priority (T19, `urgent`/`updateHold`):* the flow economy slows every build by the same factor when
+    metal runs out, so a counter-launcher competing with the factories crawled (~7% speed in T15's scenario). While an
+    orbital threat holds and the launcher is ordered (reserved) or unfinished, or it is up and `wantAO` still holds or a
+    factory is building an anti-orbit unit, the build is *urgent*. Then, once metal demand exceeds income and storage is
+    below 10%, `produce` queues nothing but anti-orbit units (`Player.hold`) until storage is back above 50% or nothing
+    urgent is left (the gap stops it flapping). Items already in a queue finish; holding sends no commands.
+  - *Escorts (T19, `wantEscort`):* with the economy gate (`orbitReady`) the launcher builds an orbital fighter after
+    each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
+    fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.
@@ -421,6 +466,11 @@ without the client importing the sim.
   still qualifies, so a moving satellite doesn't flip between targets. Every 5 s pass recomputes this from the
   commander's current position, so when the commander walks off, defenses near its new spot come first; a satellite
   whose target died (the sim drops the order) is re-aimed. Extractors and energy plants are never picked.
+  *Spread (T19, `strikeTargets`):* the satellites are assigned together, in ID order. First each one on a target that
+  still qualifies keeps it (unless a lower-ID satellite already kept it); then the others take their closest
+  qualifying target nobody has yet. Only when every candidate is taken does a satellite double up (focus fire): on its
+  current target if it qualifies, else its closest. So three satellites hit three turrets, and all three hit the last
+  one. A satellite on its target is never re-ordered.
 - **Escorts (T16, `escort.go`, every 5 s).** Data-driven: a *charge* is a strike unit or a wave unit on the air or
   orbital layer; an *escort* is a home unit on the same layer whose weapon can hit that layer (so it can fight
   whatever would hunt the charge): orbital fighters escort satellites, air fighters escort a wave's bombers. Ground
@@ -446,6 +496,15 @@ without the client importing the sim.
   12.8 → 12.6 min, sd 3.7 → 3.5, max 30.1 → 28.5, stuck 6 → 7 (pre-existing commander/destroyer approach cases, none on
   the moon), no NaN or panic. Orbital: launchers 209 → 192, satellites 151 → 135, orbital fighters 66 → 67. 153 landers
   sent, 143 fabricators landed (in 143 of 400 player-games), 656 moon extractors and 106 moon turrets finished (0 before).
+- **Measured (T19, 200 seeds × 40000 ticks, moon on, before → after).** From `simbench -seeds 1-200` and the
+  env-gated `TestOrbitSweep` (`internal/ai/sweep_test.go`, ~6 s: `ORBITFALL_AI_SWEEP=1-200 go test -run
+  TestOrbitSweep -v ./internal/ai`), which plays the same games and reports what simbench doesn't. Wins 93/107 →
+  94/106, unfinished 0 → 0, mean 12.7 → 12.7 min, sd 3.5 → 3.6, max 26.5 → 31.4, no NaN/panic/stuck. Counter-launchers
+  (started after the enemy had a satellite) finished 21 of 46 → 29 of 47, mean build 101 → 73 s (67.5 s is the
+  commander's floor). Samples where two satellites shot the same structure 346 of 392 → 0 of 142. Orbital fighters 134 →
+  275, satellites 199 → 176 (the launcher builds escorts in between), satellites destroyed before the game ended 47% →
+  44%. Land combat units 23987 → 23657, land combat metal per player-minute −1.0%. "Only one side had satellites → that
+  side won": 63 of 64 → 65 of 66, unchanged; the counter still comes too late (see TASKS).
 - **Resuming abandoned factories (T9c, removed in T16).** T9c added `resumeSite` because the sim dropped a build order
   whose builder needed a second approach, leaving factories and launchers unfinished forever. T10 fixed that in the sim.
   Re-measured in T16 (200 seeds, with and without it): only 4 games' end ticks changed, same winners, identical

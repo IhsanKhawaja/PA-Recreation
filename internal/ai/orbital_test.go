@@ -100,9 +100,10 @@ func TestAIBuildsLauncherWhenEstablished(t *testing.T) {
 }
 
 // A launcher in an established economy builds laser satellites, at most
-// maxStrike of them (finished or queued), and nothing else while the enemy
-// has no orbital units. Without the economy it builds no lasers; unlike the
-// launcher itself, lasers don't wait for metal to float.
+// maxStrike of them (finished or queued), and while the enemy has no orbital
+// units nothing else but their escorts (TestAIBuildsEscortFighters, T19).
+// Without the economy it builds no lasers; unlike the launcher itself, lasers
+// don't wait for metal to float.
 func TestAILauncherBuildsLasers(t *testing.T) {
 	sc := newScene(t)
 	p := New(2, sc.td)
@@ -113,8 +114,11 @@ func TestAILauncherBuildsLasers(t *testing.T) {
 	for i := range maxStrike {
 		sc.addOrbital(2, protocol.EntityID(140+i), defs.OrbitalLaser, sc.at(50, float64(i)), 1)
 	}
+	for i := range maxEscorts {
+		sc.addOrbital(2, protocol.EntityID(150+i), defs.OrbitalFighter, sc.at(45, float64(i)), 1)
+	}
 	if got := queued(p.Think(established(sc, 20))); len(got) != 0 {
-		t.Fatalf("%d lasers already: want nothing queued, got %v", maxStrike, got)
+		t.Fatalf("%d lasers and %d escorts already: want nothing queued, got %v", maxStrike, maxEscorts, got)
 	}
 	for i := range maxStrike {
 		sc.remove(protocol.EntityID(140 + i))
@@ -303,8 +307,9 @@ var orbitalSeeds = []uint64{1, 2, 3, 7, 8}
 // whenever combat changed the course of a game (T15). It's played on each of
 // orbitalSeeds in turn until one shows the whole loop. The test fails if
 // none does, or if any run breaks a hard rule (a laser sent at anything but
-// the enemy commander or an enemy turret/factory (T16), an orbital fighter
-// ordered before the enemy has any armed orbital unit).
+// the enemy commander or an enemy turret/factory (T16), a player 1 orbital
+// fighter ordered before the enemy has any armed orbital unit, a player 2
+// escort fighter (T19) ordered before player 2 has a satellite).
 func TestAIUsesOrbital(t *testing.T) {
 	var misses []string
 	for _, seed := range orbitalSeeds {
@@ -390,8 +395,13 @@ func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
 						c.Target != w.Players[2-u.Owner].Commander && (tgt.Def.Kind != protocol.DefStructure || dpsOf(tgt.Def) <= 0 && len(tgt.Def.Builds) == 0) {
 						t.Errorf("seed %d: laser %d: want an attack on the enemy commander or a turret/factory, got %+v", seed, id, c)
 					}
+				case canHit(u.Def.ID, protocol.LayerOrbital) && u.Owner == 2:
+					// T19: player 2's fighters are escorts for its satellites.
+					if laserDone < 0 {
+						t.Errorf("seed %d, tick %d: player 2 ordered an orbital fighter before it had a satellite", seed, tick)
+					}
 				case canHit(u.Def.ID, protocol.LayerOrbital) && fighterOwner == 0:
-					fighterOwner = u.Owner
+					fighterOwner = u.Owner // player 1: the counter
 					if orbitDone[3-u.Owner] < 0 {
 						t.Errorf("seed %d, tick %d: player %d ordered an orbital fighter before the enemy had any armed orbital unit", seed, tick, u.Owner)
 					}

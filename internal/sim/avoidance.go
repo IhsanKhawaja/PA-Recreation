@@ -40,6 +40,22 @@ const (
 	// settled unit that a moving unit pressing into it converts into a
 	// sideways slide around it (slideDir), per tick.
 	SlideStiffness = 1.0
+
+	// SolidOverlap is the fraction of its own radius by which a land or
+	// naval unit may overlap a structure (T18). Within it, structures are
+	// soft (separation pushes the unit out, as before T18); deeper, they are
+	// hard: no step ends further in. 1 = the unit's center may not enter the
+	// structure's footprint, so any gap between two structures (or a
+	// structure and the coast) stays passable. The AI's bases are full of
+	// narrow gaps: a fully hard footprint (0) left 82 of 200 sweep games
+	// with units wedged in them, 0.5 (with path avoidance) 6 of 100.
+	SolidOverlap = 1.0
+
+	// AvoidMargin widens the cells A* avoids around a structure (beyond its
+	// radius), so paths also stay out of gaps between structures, and between
+	// a structure and the coast, that are too narrow to pass (nav.SetAvoid).
+	// About a large unit's radius; 5 still left units at factory exits.
+	AvoidMargin = 9.0
 )
 
 // A grid key packs a cell of the separation grid into one sortable integer:
@@ -67,6 +83,171 @@ type separation struct {
 	entries []sepEntry   // sorted by (key, unit ID)
 	push    []mathx.Vec3 // per entry: accumulated push this tick
 	crowded []bool       // per entry: touching a unit that is not moving
+
+	// The solid index (T18): structures on bodies with terrain, keyed by
+	// their direction scaled to the body radius, sorted by (key, ID). Rebuilt
+	// at the start of every movement phase.
+	solids    []sepEntry
+	solidCell float64 // cell size; 0 = no structures
+	near      []*Unit // scratch for solidsNear
+
+	// Structure set the nav avoid cells were built from (IDs folded in unit
+	// order, and the count), and scratch for building them.
+	solidSig   uint64
+	solidCount int
+	avoid      [2][]int32 // land, naval
+	visit      []int32
+}
+
+// updateAvoid tells each body's nav mesh which cells are under or next to a
+// structure, per layer (T18), so A* plans around structures instead of into
+// them or through gaps too narrow to pass. A cell is avoided if its center is
+// within the structure's radius + AvoidMargin; a structure's own cell always is.
+func (w *World) updateAvoid() {
+	s := &w.sep
+	for _, b := range w.Bodies {
+		if b == nil || b.Nav == nil || b.Terrain == nil {
+			continue
+		}
+		pl := b.Terrain
+		s.avoid[0], s.avoid[1] = s.avoid[0][:0], s.avoid[1][:0]
+		for _, e := range s.solids {
+			o := e.u
+			if o.Body != b.ID {
+				continue
+			}
+			li := 0
+			if o.Layer == protocol.LayerNaval {
+				li = 1
+			}
+			od := o.Pos.Norm()
+			lim := mathx.Cos((o.Def.Radius + AvoidMargin) / b.Radius)
+			// Flood fill from the structure's cell over the avoided cells.
+			s.visit = append(s.visit[:0], o.Cell)
+			for k := 0; k < len(s.visit); k++ {
+				for _, nb := range pl.Neighbors[s.visit[k]] {
+					if pl.Cells[nb].Dot(od) >= lim && !slices.Contains(s.visit, nb) {
+						s.visit = append(s.visit, nb)
+					}
+				}
+			}
+			s.avoid[li] = append(s.avoid[li], s.visit...)
+		}
+		b.Nav.SetAvoid(protocol.LayerLand, s.avoid[0])
+		b.Nav.SetAvoid(protocol.LayerNaval, s.avoid[1])
+	}
+}
+
+// indexSolids rebuilds the solid index. The cell size is the largest
+// structure radius plus the largest mobile radius, so every structure a unit
+// can touch is in the 27 cells around it (the index uses points on the body's
+// base sphere, whose chord distance never exceeds the surface distance).
+func (w *World) indexSolids() {
+	s := &w.sep
+	s.solids = s.solids[:0]
+	maxS, maxU := 0.0, 0.0
+	for _, u := range w.Units {
+		if b := w.Body(u.Body); b == nil || b.Terrain == nil {
+			continue
+		}
+		if u.Def.Speed > 0 {
+			maxU = math.Max(maxU, u.Def.Radius)
+			continue
+		}
+		if !solidLayer(u.Layer) {
+			continue
+		}
+		maxS = math.Max(maxS, u.Def.Radius)
+		s.solids = append(s.solids, sepEntry{u: u})
+	}
+	// The structure set changes rarely: only then refresh the cells paths avoid.
+	sig := uint64(14695981039346656037)
+	for _, e := range s.solids {
+		sig = (sig ^ uint64(e.u.ID)) * 1099511628211
+	}
+	if sig != s.solidSig || len(s.solids) != s.solidCount {
+		s.solidSig, s.solidCount = sig, len(s.solids)
+		w.updateAvoid()
+	}
+	s.solidCell = 0
+	if len(s.solids) == 0 {
+		return
+	}
+	s.solidCell = maxS + maxU + 1
+	for i := range s.solids {
+		e := &s.solids[i]
+		p := e.u.Pos.Norm().Scale(w.Body(e.u.Body).Radius)
+		e.cx, e.cy, e.cz = s.solidCellOf(p)
+		e.key = gridKey(e.u.Body, e.u.Layer, e.cx, e.cy, e.cz)
+	}
+	slices.SortStableFunc(s.solids, func(a, b sepEntry) int { return cmp.Compare(a.key, b.key) })
+}
+
+func (s *separation) solidCellOf(p mathx.Vec3) (x, y, z int32) {
+	return int32(math.Floor(p.X / s.solidCell)), int32(math.Floor(p.Y / s.solidCell)), int32(math.Floor(p.Z / s.solidCell))
+}
+
+// solidLayer reports whether units and structures on layer collide as solids:
+// land and naval. Air and orbital ignore structures.
+func solidLayer(l protocol.Layer) bool {
+	return l == protocol.LayerLand || l == protocol.LayerNaval
+}
+
+// solidsNear returns the structures on u's body and layer that a unit at
+// direction dir might touch, in index order (scratch slice, valid until the
+// next call).
+func (w *World) solidsNear(u *Unit, b *Body, dir mathx.Vec3) []*Unit {
+	s := &w.sep
+	s.near = s.near[:0]
+	if s.solidCell == 0 || !solidLayer(u.Layer) {
+		return s.near
+	}
+	cx, cy, cz := s.solidCellOf(dir.Scale(b.Radius))
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dy := int32(-1); dy <= 1; dy++ {
+			lo := gridKey(u.Body, u.Layer, cx+dx, cy+dy, cz-1)
+			hi := gridKey(u.Body, u.Layer, cx+dx, cy+dy, cz+1)
+			j, _ := slices.BinarySearchFunc(s.solids, lo, func(e sepEntry, k uint64) int { return cmp.Compare(e.key, k) })
+			for ; j < len(s.solids) && s.solids[j].key <= hi; j++ {
+				s.near = append(s.near, s.solids[j].u)
+			}
+		}
+	}
+	return s.near
+}
+
+// solidDist is the center distance inside which unit u may not move deeper
+// toward structure o: o's radius plus the part of u's radius that may not
+// overlap it (see SolidOverlap).
+func solidDist(u, o *Unit) float64 {
+	return o.Def.Radius + float64(u.Def.Radius*(1-SolidOverlap))
+}
+
+// solidHit returns the first structure (index order) that a step of u from
+// direction cur to next would end deeper inside than it starts, within
+// solidDist; nil if the step is clear. Depth is measured by center angle
+// (surface distance), so a step tangent to a footprint never counts as going
+// deeper: units slide along structures and can always walk out of one they
+// were spawned or built on, but never further in (T18).
+func (w *World) solidHit(u *Unit, b *Body, cur, next mathx.Vec3) *Unit {
+	for _, o := range w.solidsNear(u, b, next) {
+		od := o.Pos.Norm()
+		dn := next.Dot(od)
+		if dn <= mathx.Cos(solidDist(u, o)/b.Radius) {
+			continue // outside the solid core
+		}
+		if dn <= cur.Dot(od)+1e-12 {
+			continue // not deeper than before (walking out, or sliding along)
+		}
+		return o
+	}
+	return nil
+}
+
+// inFootprint reports whether direction dir is inside u's contact footprint
+// with structure o (center distance under the sum of their radii).
+func inFootprint(u, o *Unit, b *Body, dir mathx.Vec3) bool {
+	return dir.Dot(o.Pos.Norm()) > mathx.Cos((u.Def.Radius+o.Def.Radius)/b.Radius)
 }
 
 // separate pushes overlapping units apart, once per tick after steering.
@@ -145,7 +326,20 @@ func (w *World) separate() {
 			p = p.Scale(maxPush / p.Len())
 		}
 		b := w.Body(u.Body)
+		cur := u.Pos.Norm()
 		dir := u.Pos.Add(p).Norm()
+		if o := w.solidHit(u, b, cur, dir); o != nil {
+			// Pushed (by other units) into a structure: keep only the part
+			// of the push that doesn't go toward it. Structures are solid.
+			in := o.Pos.Norm().ProjectOnPlane(cur).Norm()
+			if k := p.Dot(in); k > 0 {
+				p = p.Sub(in.Scale(k))
+			}
+			dir = u.Pos.Add(p).Norm()
+			if w.solidHit(u, b, cur, dir) != nil {
+				continue
+			}
+		}
 		if w.passableStep(u, b, dir) {
 			w.place(u, b, dir, u.Forward)
 		}

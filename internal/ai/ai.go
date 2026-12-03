@@ -33,6 +33,11 @@
 // established, the launcher sends an orbital lander to the moon, and the
 // fabricator it lands as builds extractors (and a turret) there.
 //
+// T19: while the counter-launcher (or its fighters) is building and metal
+// runs short, the other factories queue nothing. Satellites spread over
+// distinct targets, and the launcher builds escort fighters with the first
+// satellites.
+//
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
 // over a map.
@@ -100,6 +105,14 @@ const (
 	orbitAfter  = 8    // extractors before the launcher (sooner against enemy orbital strike units)
 	orbitIncome = 18.0 // ... and metal income per second
 	maxStrike   = 3    // orbital strike units (laser satellites), finished + queued
+
+	// Urgent-build priority (T19).
+	holdLow  = 0.1 // an urgent build holds other factory production once metal storage falls below this fraction
+	holdHigh = 0.5 // ... until storage is back above this fraction (or the build is done)
+
+	// Satellite escorts (T19): orbital fighters built with the first
+	// satellites (one after each, finished + queued), whatever the enemy has.
+	maxEscorts = 2
 
 	// Satellite targeting (T16).
 	strikePath = 150.0 // satellites take out turrets/factories this close to their path to the enemy commander first
@@ -246,6 +259,7 @@ type Player struct {
 	lastEscort uint64              // tick of the last escort order pass
 	others     []outpost           // the other bodies (AddTerrain), by body ID
 	sent       []protocol.EntityID // landers sent with CmdTransfer, by ID
+	hold       bool                // non-urgent factory production is held for an urgent build (T19)
 
 	// Rebuilt by observe on every Think.
 	tick        uint64
@@ -814,17 +828,80 @@ func (p *Player) wantAO() bool {
 	return p.orbitThreat() && p.myAO < p.enemyOrbit
 }
 
+// wantEscort reports whether the AI should build an escort for its
+// satellites (T19): with the economy established, fewer orbit-capable units
+// (finished or queued) than strike units, and fewer than maxEscorts. So the
+// launcher alternates satellite, fighter, satellite, fighter, satellite.
+// Without it fighters only came against enemy orbital units (wantAO), and
+// the escort logic (escort.go) rarely had anyone to send.
+func (p *Player) wantEscort() bool {
+	return p.orbitReady() && p.myAO < min(maxEscorts, p.myStrike)
+}
+
 // wantAA reports whether the AI should build anti-air units: the enemy has
 // armed air and the AI has fewer air-capable units than max(minAA, its count).
 func (p *Player) wantAA() bool {
 	return p.enemyAir > 0 && p.myAA < max(minAA, p.enemyAir)
 }
 
+// urgent reports whether an urgent build is underway (T19): while enemy
+// orbital units threaten the AI, its launcher is ordered or unfinished (the
+// counter-launcher), or it is up and the AI still wants units that can hit
+// orbit (wantAO) or a factory is building one.
+func (p *Player) urgent() bool {
+	if launcher == "" || !p.orbitThreat() {
+		return false
+	}
+	have := false
+	for _, s := range p.structs {
+		if s.owner == p.id && s.def == launcher {
+			if s.built < 1 {
+				return true
+			}
+			have = true
+		}
+	}
+	if !have {
+		// Ordered, the builder is on its way?
+		return slices.ContainsFunc(p.reserved, func(r reservation) bool { return r.def == launcher })
+	}
+	if p.wantAO() {
+		return true // the launcher is up and the counter units are still wanted
+	}
+	for _, f := range p.factories {
+		if len(f.Queue) > 0 && canHit(f.Queue[0], protocol.LayerOrbital) {
+			return true
+		}
+	}
+	return false
+}
+
+// updateHold decides whether non-urgent factory production is held (T19).
+// The flow economy slows every build by the same factor when metal runs out,
+// so a counter-launcher competing with six factories crawls (~7% speed). The
+// hold starts when an urgent build is underway, metal demand exceeds income
+// and storage is below holdLow; it ends when storage is back above holdHigh
+// (the urgent build then runs at full speed) or nothing urgent is left. The
+// gap keeps it from flapping. Holding only stops new queue orders, so it
+// sends no commands of its own.
+func (p *Player) updateHold() {
+	switch m := p.metal; {
+	case !p.urgent():
+		p.hold = false
+	case m.Stored >= holdHigh*m.Capacity:
+		p.hold = false
+	case m.Stored < holdLow*m.Capacity && m.Demand > m.Income:
+		p.hold = true
+	}
+}
+
 // produce keeps every finished factory busy with one item at a time. Combat
 // units alternate among those that can hit the ground (the enemy commander's
 // layer); units that can only hit air are built while wantAA holds, and then
-// every factory that can make an air-capable unit makes that first.
+// every factory that can make an air-capable unit makes that first. While
+// production is held for an urgent build, only anti-orbit units are queued.
 func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
+	p.updateHold()
 	for _, f := range p.factories {
 		if len(f.Queue) > 0 {
 			continue
@@ -866,6 +943,11 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		}
 		var item protocol.DefID
 		switch {
+		case p.hold && (ao == "" || !p.wantAO()):
+			continue // the urgent build needs the metal (T19)
+		case p.hold:
+			item = ao // the counter itself is urgent
+			p.myAO++
 		// One fabricator first, the second after a few combat units.
 		case fab != "" && p.fabs < min(wantFabs, 1+p.produced/4):
 			item = fab
@@ -879,6 +961,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case lander != "" && p.wantLander():
 			item = lander
 			p.landers++
+		case ao != "" && p.wantEscort():
+			item = ao
+			p.myAO++
 		case len(combat) > 0:
 			item = combat[p.produced%len(combat)]
 			p.produced++
@@ -1396,8 +1481,9 @@ func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
 // strike runs the orbital strike units (laser satellites), every reaimEvery
 // ticks. Nothing on the ground can shoot back, so each one goes on its own,
 // with no waves or retreats. With an enemy commander on the body, each
-// attacks its strikeTarget (a turret or factory near its path or near the
-// commander, else the commander; the sim's chase flies it there, shooting
+// attacks its target from strikeTargets (a turret or factory near its path or
+// near the commander, spread over the satellites, else the commander; the
+// sim's chase flies it there, shooting
 // whatever it passes in range). Without one, it attack-moves at the wave
 // target. A unit already on its target is not re-ordered, so a pass only
 // re-aims satellites whose target died or changed (the commander moved and
@@ -1417,6 +1503,7 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	}
 	var groups []group // in order of their first unit's ID
 	var move []protocol.EntityID
+	var sats []*soldier // by ID
 	for i := range p.army {
 		s := &p.army[i]
 		if s.role != roleStrike {
@@ -1430,7 +1517,14 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 			move = append(move, s.id)
 			continue
 		}
-		t := p.strikeTarget(s)
+		sats = append(sats, s)
+	}
+	var targets []contact
+	if len(sats) > 0 {
+		targets = p.strikeTargets(sats)
+	}
+	for i, s := range sats {
+		t := targets[i]
 		if s.orders > 0 && s.aimID == t.id {
 			continue
 		}
@@ -1452,17 +1546,19 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	return cmds
 }
 
-// strikeTarget is what strike unit s attacks (there is an enemy commander):
-// the enemy structure that is armed or builds units (turrets, factories,
-// launchers; by def data, not name) closest to s, among those within
-// strikePath of its path to the enemy commander (the great-circle arc below
-// it) or within enemyBase of the commander; else the commander. A target s
-// is already attacking keeps it while it still qualifies, so a satellite
-// doesn't switch every pass as it moves.
-func (p *Player) strikeTarget(s *soldier) contact {
+// strikeCandidates returns the enemy structures strike unit s may attack
+// (there is an enemy commander), closest to s first (ties: lower ID): those
+// that are armed or build units (turrets, factories, launchers; by def data,
+// not name) within strikePath of its path to the enemy commander (the
+// great-circle arc below it) or within enemyBase of the commander.
+func (p *Player) strikeCandidates(s *soldier) []contact {
 	from, to := s.pos.Norm(), p.enemyCmdr.pos.Norm()
-	best, bestA := p.enemyCmdr, -1.0
-	for _, e := range p.enemies { // by ID: ties go to the lower ID
+	type cand struct {
+		c contact
+		a float64
+	}
+	var cands []cand
+	for _, e := range p.enemies { // by ID
 		d := defs.Get(e.def)
 		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 {
 			continue
@@ -1471,14 +1567,61 @@ func (p *Player) strikeTarget(s *soldier) contact {
 		if float64(dir.AngleTo(to)*p.td.Radius) > enemyBase && float64(arcDistance(dir, from, to)*p.td.Radius) > strikePath {
 			continue
 		}
-		if s.orders > 0 && e.id == s.aimID {
-			return e
+		cands = append(cands, cand{e, dir.AngleTo(from)})
+	}
+	slices.SortStableFunc(cands, func(a, b cand) int { return cmp.Compare(a.a, b.a) }) // stable: ties keep ID order
+	out := make([]contact, len(cands))
+	for i, c := range cands {
+		out[i] = c.c
+	}
+	return out
+}
+
+// strikeTargets is what each of the strike units sats (in ID order) attacks
+// (there is an enemy commander). Satellites spread over their candidates
+// (T19; T16 had each pick the one closest to it, so all three often shot
+// the same turret): first, each satellite on a candidate keeps it, unless a
+// satellite with a lower ID already kept it, so a moving satellite doesn't
+// switch every pass; then the others take, in ID order, their closest
+// candidate that no satellite has yet. When every candidate is taken, a
+// satellite focuses fire: on its current target if that is a candidate, else
+// on its closest. A satellite with no candidate attacks the commander.
+func (p *Player) strikeTargets(sats []*soldier) []contact {
+	out := make([]contact, len(sats))
+	cands := make([][]contact, len(sats))
+	done := make([]bool, len(sats))
+	var taken []protocol.EntityID
+	has := func(cs []contact, id protocol.EntityID) int {
+		return slices.IndexFunc(cs, func(c contact) bool { return c.id == id })
+	}
+	for i, s := range sats {
+		cands[i] = p.strikeCandidates(s)
+		if s.orders == 0 || s.aimID == 0 || slices.Contains(taken, s.aimID) {
+			continue
 		}
-		if a := dir.AngleTo(from); bestA < 0 || a < bestA {
-			best, bestA = e, a
+		if j := has(cands[i], s.aimID); j >= 0 {
+			out[i], done[i] = cands[i][j], true
+			taken = append(taken, s.aimID)
 		}
 	}
-	return best
+	for i, s := range sats {
+		if done[i] {
+			continue
+		}
+		cs := cands[i]
+		switch free := slices.IndexFunc(cs, func(c contact) bool { return !slices.Contains(taken, c.id) }); {
+		case len(cs) == 0:
+			out[i] = p.enemyCmdr
+		case free >= 0:
+			out[i] = cs[free]
+		case s.orders > 0 && has(cs, s.aimID) >= 0:
+			out[i] = cs[has(cs, s.aimID)]
+		default:
+			out[i] = cs[0]
+		}
+		taken = append(taken, out[i].id)
+	}
+	return out
 }
 
 // arcDistance is the angle between unit vector x and the shorter

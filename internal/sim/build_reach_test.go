@@ -125,8 +125,8 @@ func TestStopClearsHoldRange(t *testing.T) {
 // (here pinned in place every tick, standing in for something it can't get
 // past), ends the approach after approachGiveUp ticks; the re-approach rule
 // then drops the order as unreachable. Before T17 it pressed on forever: only
-// terrain ended a move early. The sweep needs this rarely (once in 200
-// games), since structures yield to a unit that keeps pushing.
+// terrain ended a move early. The sweep needed this rarely (once in 200
+// games) while structures yielded to a unit that kept pushing (fixed in T18).
 func TestPinnedBuilderDropsOrder(t *testing.T) {
 	w, base := combatWorld()
 	c := spawn(t, w, defs.Commander, 1, base)
