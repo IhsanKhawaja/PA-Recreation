@@ -36,6 +36,7 @@ func (w *World) Snapshot() protocol.Snapshot {
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
 			Pos: u.Pos, Forward: u.Forward,
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
+			Queue: slices.Clone(u.Queue), // a copy: snapshots share no memory with the World
 		})
 	}
 	return s
