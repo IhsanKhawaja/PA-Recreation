@@ -35,8 +35,11 @@ func TestFakeUnits(t *testing.T) {
 		}
 		chassis[d.Chassis], owners[u.Owner] = true, true
 		want := 500.0
-		if d.Chassis == protocol.ChassisCone {
+		switch d.Chassis {
+		case protocol.ChassisCone:
 			want += fakeAirAltitude
+		case protocol.ChassisOrbital:
+			want += fakeOrbitAltitude
 		}
 		if math.Abs(u.Pos.Len()-want) > 1e-9 {
 			t.Fatalf("fake unit %d at radius %v, want %v", u.ID, u.Pos.Len(), want)
