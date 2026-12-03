@@ -17,6 +17,7 @@ func main() {
 	ticks := flag.Int("ticks", 6000, "number of ticks to simulate")
 	seed := flag.Uint64("seed", 1, "world seed")
 	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level (0 = default)")
+	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	flag.Parse()
 
@@ -40,13 +41,19 @@ func main() {
 		os.Exit(2)
 	}
 
+	stepper, err := withAI(w, *aiPlayers)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+
 	start = time.Now()
 	for i := 0; i < *ticks; i++ {
 		if script != nil {
-			w.Step(script.commands(w))
+			stepper.Step(script.commands(w))
 			script.report(w)
 		} else {
-			w.Step(nil)
+			stepper.Step(nil)
 		}
 	}
 	run := time.Since(start)

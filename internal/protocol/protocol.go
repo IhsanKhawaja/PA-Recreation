@@ -107,6 +107,7 @@ type UnitState struct {
 	MaxHealth float64
 	Built     float64 // build progress 0..1; 1 = finished
 	Queue     []DefID // factories: build queue, front is in production (nil otherwise)
+	Orders    int     // number of orders queued (0 = idle); lets players/AIs find idle units
 }
 
 // PlayerState is one player's economy and status.
