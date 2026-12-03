@@ -1,6 +1,8 @@
 # CLAUDE.md — Orbitfall
 
-IMPORTANT: Do not edit CLAUDE.md yourself. If you think a rule should change, put a 'Suggested CLAUDE.md change' section in your PR description.
+IMPORTANT: Do not edit CLAUDE.md yourself. If you think a rule should change, put a 'Suggested CLAUDE.md change' section in your PR description. 
+
+If a PR contains conflicts with any MD files, and it's just that another request has added a task or new line to the MD file, feel free to handle the conflict. If the conflict goes directly against the task or line you're adding, hold off.
 
 Orbitfall is a 3D real-time strategy game in Go, inspired by Planetary Annihilation:
 armies fight on small spherical planets. It is a solo honors project built in a 36-hour
