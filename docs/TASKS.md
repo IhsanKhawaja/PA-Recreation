@@ -36,7 +36,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #6 Flow economy with efficiency throttling (tests first)
   - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
 - [x] #7 Commander + fabricators build structures; factories with build queues
-  - [ ] Follow-up (#10, protocol): the factory UI needs each factory's queue and current progress in `UnitState` (additive). The sim has them (`Unit.Queue`, `Unit.build.progress`). PR #19 adds `UnitState.Queue` (protocol only; the sim still needs to fill it). Progress isn't in the protocol yet.
+  - [ ] Follow-up (#10, protocol): the factory UI needs each factory's queue and current progress in `UnitState`. The queue is done (#19 protocol + #22 sim). Progress of the item in production isn't in the protocol yet (the sim has it in `Unit.build.progress`).
   - [ ] Follow-up: `CmdQueueUnit` ignores `Append` (it always adds to the back, the usual RTS behavior). Decide whether `Append=false` should replace the queue.
   - [ ] Follow-up: right-clicking an unfinished friendly structure should send an "assist" order. Today builders only join a structure when given the same build order at the same spot.
   - [ ] Follow-up: factory rally points. New units stand at the factory exit; #3 separation pushes the next one aside, so it works, but they pile up there until moved.
@@ -56,7 +56,11 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ## Phase 2 — Combat + opponent (hours 20–28)
 - [ ] Health, weapons, projectiles, target acquisition by layer
 - [ ] Commander death = game over screen
-- [ ] Simple AI player
+- [x] Simple AI player (Lane B): `internal/ai`, snapshot-driven like a client; player 2 in `cmd/game`, `simbench -ai 1,2`
+  - [ ] Follow-up: waves need combat to matter. Once weapons exist, check target choice (it aims at the commander's position at the time of the order and doesn't re-aim).
+  - [ ] Follow-up: the AI only builds land factories (bot, vehicle). Air and naval would need site choice for water and a reason to use them.
+  - [ ] Follow-up: no defense logic. It never pulls units back when its base is attacked.
+  - [ ] Follow-up: `ai.canPlace` duplicates `World.CanPlace` (kept in sync by a test). If placement rules grow, move them into a shared package that both import.
 - [ ] Playtest + bugfix pass
 
 ## Phase 3 — Stretch (hours 28–34)

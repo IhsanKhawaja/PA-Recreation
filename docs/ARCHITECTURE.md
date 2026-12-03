@@ -26,8 +26,9 @@ cmd/simbench ──► internal/sim
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 7 structures and 13 units, with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
 | `internal/client` | raylib window, orbit camera, planet mesh, frame loop. **Never imports sim.** | protocol, mathx, raylib |
-| `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App`. | sim, client, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. | sim, defs |
+| `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, defs |
+| `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. | sim, defs, ai |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -144,6 +145,26 @@ without the client importing the sim.
 - `planet.Planet` wraps these as `CellAt`, `CellAtFrom`, `HeightAt`, `HeightAtFrom` and `WaterAt`.
   Passability is per cell (`Water[cell]`), so point queries agree with the nav graph.
 
+## AI opponent (`internal/ai`)
+
+- **Same interface as a human.** `Player.Think(snapshot) []Command`, called every `ThinkEvery` (20) ticks
+  by `Driver`. `Driver` implements the client's `Sim` interface (`Step` + `Snapshot`), so `cmd/game`
+  passes it to the client instead of the world. The client didn't change. Player commands pass through
+  untouched; the AI's are appended. The AI reads the static `TerrainData` and the `sim/defs` table
+  (read-only data). Unlike the client, it may import defs, because it needs stats the catalog doesn't
+  carry (production, weapons).
+- **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
+  valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
+  short, farther extractors (within 600 of the base), a vehicle factory, 2 turrets. Non-extractor sites
+  are the nearest valid cells to the base with a 6-unit gap, never covering a metal spot. Sites are
+  reserved for 60 s, so builders don't pick the same one. Factories queue one item at a time: a fabricator
+  first, then alternating light/heavy combat units (a second fabricator after 4). Idle combat units
+  attack-move at the enemy commander in waves of 6, growing by 2 up to 12.
+- **Placement mirrors the sim.** `canPlace` re-implements `World.CanPlace` from snapshot data, and
+  `TestPlacementMirrorsSim` checks they agree on every metal spot and every 7th cell for 4 defs.
+- **Measured:** across 8 seeds, after 4 minutes: 5–8 extractors, a factory and 9–15 combat units.
+  AI vs AI costs ~10 µs/tick averaged over 6000 ticks.
+
 ## Client (`internal/client`)
 
 - **Loop (`App.Run`):** opens the window (MSAA, vsync, 60 FPS target) and sets clip planes
@@ -200,7 +221,8 @@ without the client importing the sim.
 
 ## Known gaps / next steps
 
-- The crowd constants (#3) are only exercised by tests and `simbench -scenario build` so far; there is
-  no in-game build UI until #10.
-- The snapshot has no factory queue or progress yet; the #10 factory UI will need an additive protocol field.
+- The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
+  haven't been tuned in play.
+- The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
+- No combat yet: AI waves walk to the enemy commander and stop there.
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
