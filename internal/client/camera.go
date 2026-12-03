@@ -30,7 +30,9 @@ func NewOrbitCamera(radius float64) OrbitCamera {
 	}
 }
 
-// Update applies input for one frame. radius is the body's radius, so that
+// Update applies input for one frame. Camera controls are deliberately limited
+// to arrow keys, middle-drag and the wheel: letter keys are reserved for
+// build/unit hotkeys (B, S, A, P, ...). radius is the body's radius, so that
 // orbit speed slows when the camera is close to the surface.
 func (c *OrbitCamera) Update(dt, radius float64) {
 	// Angular speed proportional to altitude: the ground moves at a similar screen speed at every zoom.
@@ -43,16 +45,16 @@ func (c *OrbitCamera) Update(dt, radius float64) {
 		c.Pitch += float64(d.Y) * 0.005 * speed
 	}
 	key := 1.2 * speed * dt
-	if rl.IsKeyDown(rl.KeyA) || rl.IsKeyDown(rl.KeyLeft) {
+	if rl.IsKeyDown(rl.KeyLeft) {
 		c.Yaw += key
 	}
-	if rl.IsKeyDown(rl.KeyD) || rl.IsKeyDown(rl.KeyRight) {
+	if rl.IsKeyDown(rl.KeyRight) {
 		c.Yaw -= key
 	}
-	if rl.IsKeyDown(rl.KeyW) || rl.IsKeyDown(rl.KeyUp) {
+	if rl.IsKeyDown(rl.KeyUp) {
 		c.Pitch += key
 	}
-	if rl.IsKeyDown(rl.KeyS) || rl.IsKeyDown(rl.KeyDown) {
+	if rl.IsKeyDown(rl.KeyDown) {
 		c.Pitch -= key
 	}
 	if wheel := rl.GetMouseWheelMove(); wheel != 0 {

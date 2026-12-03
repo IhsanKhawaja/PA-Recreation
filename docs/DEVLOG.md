@@ -73,3 +73,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** Writing it surfaced a missing piece Lane A will need (cell-at-direction lookup), which is now in TASKS.md.
 - **What went wrong:** —
 - **How I steered / corrected the agent:** —
+
+## 2026-12-02 18:40 — Camera hotkeys: arrow keys + middle-drag only
+- **Session/branch:** main (still Phase 0 follow-up)
+- **What was built:** Removed WASD from camera orbit. The camera now uses arrow keys, middle-drag and the scroll wheel; letter keys are reserved for structure and unit hotkeys. Updated the on-screen help.
+- **What worked:** A small, contained change in `internal/client/camera.go`.
+- **What went wrong:** CLAUDE.md still says "middle-drag/WASD orbit camera", and I'm not allowed to edit CLAUDE.md, so I flagged the wording change for Ihsan.
+- **How I steered / corrected the agent:** I flagged WASD-orbit vs S/A hotkeys as a conflict; Ihsan picked arrows + middle mouse and reserved letters for hotkeys. Also noted for later: context-sensitive keys (P = fabricator in a factory menu, P = patrol when units are selected).

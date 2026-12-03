@@ -11,10 +11,10 @@
 - [x] docs/ARCHITECTURE.md written from the actual code
 
 ### Phase 0 follow-ups
-- [ ] Hotkey conflict: CLAUDE.md wants WASD to orbit but also S = stop and A = attack-move. Decide on a scheme before Lane C (e.g. arrows + middle-drag orbit, or modifier keys).
+- [x] Hotkey conflict resolved (Ihsan): camera = arrow keys + middle-drag + wheel only. All letter keys (incl. WASD) are reserved for structure/unit hotkeys.
 - [ ] Lighting is baked into vertex colors with a fixed sun; switch to a lighting shader if we want a moving sun or units lit the same way.
 - [ ] Metal spots are drawn with immediate-mode cylinders; fold them into instanced drawing with structures in Lane C.
-- [ ] planet: add a cell-at-direction lookup (needed by Lane A for snapping and pathfinding).
+- [x] Cell lookup shared by Lanes A and C: `internal/geo.Locator` (nearest cell, containing triangle, interpolated height, ray–terrain picking); `planet.Planet.CellAt/HeightAt/WaterAt`; client hover readout.
 
 ## Phase 1 — Parallel (hours 4–20)
 ### Lane A: movement (internal/sim/nav, units)
@@ -29,6 +29,7 @@
 - [ ] Instanced unit rendering by chassis + team color
 - [ ] Picking, click/box select, right-click move
 - [ ] Build menu, placement ghost, resource bar
+- [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
 ## Phase 2 — Combat + opponent (hours 20–28)
 - [ ] Health, weapons, projectiles, target acquisition by layer
