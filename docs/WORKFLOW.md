@@ -125,15 +125,47 @@ main unless a major issue, real conflict or important decision comes up. Then it
   agent run the check on the reviewer's behalf: that just routes around the same refusal.
 - After a run, its worktree (`.claude/worktrees/agent-*`) may hold an obsolete local merge. Remove it
   from the main checkout with `git worktree remove <path> --force` once the PR is on main.
+- Brief it with the PR number, branch, what's in scope, and anything unusual that's intended (e.g. a
+  cherry-picked commit shared with another PR), so it doesn't flag that as a problem.
+- SHOULD/NIT findings don't block a merge; the author follows up in a later PR (e.g. #23 fixed #19's
+  `CmdCancelQueue` `Append`).
+- Check its report against GitHub before relaying it. Its findings have been accurate, but status can be stale (the #19 case above). It also
+  stopped correctly on a same-line TASKS conflict between two docs PRs that agreed (#25 vs #26).
 
 ## Lanes after Phase 1
 Phase 1 is complete (#1–#10 closed) and the per-lane agents are retired (2026-12-03). The ownership
 table above still describes who wrote what. Movement (`movement.go`, `avoidance.go`, `internal/sim/nav`)
-is documented in ARCHITECTURE.md. Its open follow-ups are in TASKS.md under Lane A.
+is documented in ARCHITECTURE.md. Its open follow-ups are in TASKS.md under Lane A. The client (`internal/client`: rendering, selection, orders, build menu, HUD) is documented in
+ARCHITECTURE.md's Client section. Its open follow-ups are in TASKS.md under Lane C, and its session log is
+`Chats/2026-12-02-lane-c-client-phase1.md`.
+Economy, construction, defs and the AI (`economy.go`, `build.go`, `internal/sim/econ`, `internal/sim/defs`,
+`internal/ai`) are documented in ARCHITECTURE.md. Their open follow-ups are in TASKS.md under Lane B and Phase 2,
+and the session log is `Chats/2026-12-02-lane-b-economy-construction-ai.md`.
+
+## Lessons from Lane C (Phase 1)
+- **Dependent PRs without stacking:** when PR B needs a change from an unmerged PR A, cherry-pick A's
+  commit into B (byte-identical). Git sees identical changes, so A and B merge in either order (#19 and #22).
+  Say so in both PR bodies so the reviewer expects the overlap.
+- **Contract gaps:** when a lane needs data the protocol doesn't carry, add the field (additive, called out)
+  and raise who fills it on the sim side as a decision with options, rather than editing another lane's
+  package. Ihsan chose "Lane C fills it in a small follow-up PR" for #10.
+- **Mirror rules against the real code:** a client-side copy of sim rules (placement) should be checked
+  against the sim once it lands. A throwaway test that imports both, deleted afterwards because the client
+  must not import the sim, found two differences.
+- **Parallel docs PRs collide:** two lanes ticking the same TASKS line conflict even when they agree.
+  Close the redundant PR rather than merging an empty diff (#25 closed in favor of #26).
+- **`Closes #N` only when fully done**, otherwise `Part of #N`, and tick TASKS in the PR that finishes it.
+- **Screenshots:** `-screenshot` ignores the keyboard, because stray keypresses while the capture window had
+  focus once turned on attack-move. Use `-demo-place/-demo-target` to show UI states without a mouse.
+- **Worktree-isolated sessions** can't `git pull` the main checkout; Ihsan pulls it. See the
+  worktree-isolated sessions gotcha above for the commands that get refused.
+- **DEVLOG dates:** use local time. Merge timestamps from GitHub are UTC and can be a day ahead.
 
 ## Gotchas found so far
 - **cgo:** pass raylib a standalone `rl.Mesh`, never `&someStruct.mesh` (see ARCHITECTURE.md, Client).
 - **Determinism:** never iterate a map where order matters, keep slices sorted by ID, and add new state to `Hash()`.
+- **`protocol.UnitState` holds a slice (`Queue`)**, so it's no longer comparable: use `reflect.DeepEqual`, not `==` or `slices.Equal`.
+- **raylib Esc:** the client calls `SetExitKey(KeyNull)` and quits itself, so Esc can cancel menus first.
 - **Determinism is per binary:** a `-race` build hashes differently from a normal build once units move
   (FMA fusion). Compare hashes only between runs of the same build mode (ARCHITECTURE.md, Determinism).
 - **Parallel sessions checking off TASKS.md** produce same-line conflicts (#25 vs #26). Have one session
