@@ -42,7 +42,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 			ID: 5, Def: "commander", Owner: 1, Layer: LayerLand, Body: 1,
 			Pos: mathx.Vec3{Z: 500}, Forward: mathx.Vec3{X: 1}, Health: 900, MaxHealth: 1000, Built: 1,
 		}},
-		Players:     []PlayerState{{ID: 1, Metal: Resource{Stored: 100, Capacity: 1000, Income: 5, Demand: 3}, Alive: true}},
+		Players:     []PlayerState{{ID: 1, Metal: Resource{Stored: 100, Capacity: 1000, Income: 5, Demand: 3}, Alive: true, Kills: 4}},
 		Projectiles: []ProjectileState{{ID: 9, Owner: 1, Body: 1, Pos: mathx.Vec3{X: 3, Y: 4, Z: 499}, Target: 5}},
 	}
 	if out := roundTrip(t, in); !reflect.DeepEqual(in, out) {

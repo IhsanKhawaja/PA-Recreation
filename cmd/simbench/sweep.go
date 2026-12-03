@@ -63,6 +63,7 @@ type playerStats struct {
 	maxInc   float64 // peak metal income
 	built    map[protocol.DefID]int
 	lost     int
+	kills    int    // enemy units and structures destroyed (T15 kill attribution)
 	firstFac uint64 // tick the first factory finished (0 = never)
 }
 
@@ -201,6 +202,15 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 	if decided > 0 {
 		fmt.Fprintf(out, "higher 5-min income won %d of %d decided games\n", richer, decided)
 	}
+	var kills, lost [2]int
+	for _, r := range results {
+		for pi := 0; pi < 2 && pi < len(r.players); pi++ {
+			kills[pi] += r.players[pi].kills
+			lost[pi] += r.players[pi].lost
+		}
+	}
+	fmt.Fprintf(out, "kills (all games): p1 %d, p2 %d (lost: p1 %d, p2 %d; losses without a killer are units destroyed by elimination)\n",
+		kills[0], kills[1], lost[0], lost[1])
 	total := map[protocol.DefID]int{}
 	for _, r := range results {
 		for _, p := range r.players {
@@ -273,6 +283,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 				r.players[pi].income5 = p.Metal.Income
 			}
 			r.players[pi].lost = p.Lost
+			r.players[pi].kills = p.Kills
 		}
 		for _, u := range w.Units {
 			if u.Built >= 1 && !seen[u.ID] {
@@ -293,7 +304,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 			if !finite(u.Pos) || math.IsNaN(u.Health) || math.IsInf(u.Health, 0) {
 				nan = true
 			}
-			moving := len(u.Orders) > 0 && (u.Orders[0].Kind == sim.OrderMove || u.Orders[0].Kind == sim.OrderAttackMove)
+			moving := len(u.Orders) > 0 && (u.Orders[0].Kind == sim.OrderMove || u.Orders[0].Kind == sim.OrderAttackMove || u.Orders[0].Kind == sim.OrderEngage)
 			if u.Def.Speed == 0 || !moving || u.WeaponTarget() != 0 {
 				delete(tracks, u.ID)
 				continue

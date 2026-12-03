@@ -68,6 +68,7 @@ type Player struct {
 	Alive     bool
 	Commander protocol.EntityID // the player's commander (its death loses the game)
 	Lost      int               // units and structures of this player destroyed so far (stats)
+	Kills     int               // enemy units and structures this player destroyed (its hit was the lethal one; T15)
 
 	Metal  econ.Account // flow economy, updated by updateEconomy (Lane B)
 	Energy econ.Account

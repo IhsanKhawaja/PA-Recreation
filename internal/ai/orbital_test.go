@@ -1,10 +1,13 @@
 package ai
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -257,18 +260,120 @@ func builds(cmds []protocol.Command) []protocol.Command {
 	return out
 }
 
-// AI vs AI on seed 4: one side gets an established economy, builds a
-// launcher, and sends its laser satellite at the enemy commander (or a turret
-// or factory on the way, T16); the other
-// side answers with a launcher of its own and orbital fighters that go after
-// the satellite.
+// placeNear spawns a finished def for owner on the valid site (World.CanPlace)
+// nearest to center that is at least minDist (surface distance) from it.
+// Metal extractors only consider metal spots; sites closer to avoid than to
+// center (e.g. near the enemy start) are skipped. It fails the test if
+// no site qualifies.
+func placeNear(t *testing.T, w *sim.World, owner protocol.PlayerID, id protocol.DefID, center, avoid mathx.Vec3, minDist float64) {
+	t.Helper()
+	td, _ := w.Terrain(1)
+	def := defs.Get(id)
+	cells := make([]int32, 0, len(td.Cells))
+	if def.NeedsMetalSpot {
+		cells = append(cells, td.MetalSpots...)
+	} else {
+		for c := range td.Cells {
+			cells = append(cells, int32(c))
+		}
+	}
+	center, avoid = center.Norm(), avoid.Norm()
+	best, bestA := int32(-1), 0.0
+	for _, c := range cells { // index order; ties keep the lower index
+		dir := td.Cells[c].Norm()
+		a := dir.AngleTo(center)
+		if float64(a*td.Radius) < minDist || dir.AngleTo(avoid) <= a || best >= 0 && a >= bestA {
+			continue
+		}
+		if w.CanPlace(owner, def, 1, dir) {
+			best, bestA = c, a
+		}
+	}
+	if best < 0 {
+		t.Fatalf("setup: no site for %s near player %d", id, owner)
+	}
+	w.SpawnUnit(def, owner, 1, td.Cells[best])
+}
+
+// orbitalSeeds are the terrains TestAIUsesOrbital builds its scenario on.
+var orbitalSeeds = []uint64{1, 2, 3, 7, 8}
+
+// The orbital loop end to end in the real sim. The scenario is built directly
+// instead of hoping a whole AI-vs-AI game gets there: a pinned seed broke
+// whenever combat changed the course of a game (T15). It's played on each of
+// orbitalSeeds in turn until one shows the whole loop. The test fails if
+// none does, or if any run breaks a hard rule (a laser sent at anything but
+// the enemy commander or an enemy turret/factory (T16), an orbital fighter
+// ordered before the enemy has any armed orbital unit).
 func TestAIUsesOrbital(t *testing.T) {
-	const limit = 24000
-	w, d := newGame(t, 4, 1, 2)
-	built := map[protocol.EntityID]protocol.DefID{} // lookups and per-def tallies only
+	var misses []string
+	for _, seed := range orbitalSeeds {
+		ok, why := orbitalScenario(t, seed)
+		if ok {
+			t.Logf("seed %d: %s", seed, why)
+			return
+		}
+		misses = append(misses, fmt.Sprintf("seed %d: %s", seed, why))
+	}
+	t.Fatalf("the orbital loop (player 2's laser, then player 1's launcher and fighters) happened on none of seeds %v:\n%s",
+		orbitalSeeds, strings.Join(misses, "\n"))
+}
+
+// orbitalScenario plays one built scenario on seed's terrain and reports
+// whether the whole orbital loop happened, and what happened either way.
+//
+// Player 2 starts with an established economy (orbitAfter+1 extractors, two
+// land factories, an energy plant) and a finished launcher. Player 1 gets
+// orbitAfter-3 extractors and an energy plant: below the orbit gate, so it
+// has no reason to go to orbit on its own, but enough metal that its answer
+// usually isn't starved by its own factories. Both commanders are made very
+// tough, so the land war (player 2's head start also buys an army) can't end
+// the game before the loop has played out. This is about orbit, not who wins.
+//
+// The loop: player 2 builds a laser satellite and sends it at player 1's
+// commander (or a turret/factory on the way); player 1 answers with a launcher, started only after player 2
+// has a finished satellite, and orbital fighters. Some runs legitimately
+// miss it: player 1 reaches the gate by itself and goes to orbit first, or
+// its launcher never finishes (its factories starve it, or the enemy laser,
+// which goes for factories too since T16, keeps it down). About 1 seed in 3
+// missed over seeds 1-12 when this was written, hence several seeds; a miss
+// costs ~1.7 s (limit ticks), a hit ~0.3 s.
+func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
+	t.Helper()
+	const limit = 20000
+	w, d := newGame(t, seed, 1, 2)
+	home1 := w.Unit(w.Players[0].Commander).Pos
+	home2 := w.Unit(w.Players[1].Commander).Pos
+	for range orbitAfter + 1 {
+		placeNear(t, w, 2, defs.MetalExtractor, home2, home1, 0)
+	}
+	for _, id := range []protocol.DefID{defs.BotFactory, defs.VehicleFactory, defs.EnergyPlant, launcher} {
+		placeNear(t, w, 2, id, home2, home1, 40)
+	}
+	for range orbitAfter - 3 {
+		placeNear(t, w, 1, defs.MetalExtractor, home1, home2, 0)
+	}
+	placeNear(t, w, 1, defs.EnergyPlant, home1, home2, 40)
+	for _, p := range w.Players {
+		w.Unit(p.Commander).Health = 1e7
+	}
+
 	var strikeOwner, fighterOwner protocol.PlayerID // first to order a laser / an orbital fighter
+	laserDone, launcherStart := -1, -1              // first tick player 2 had a finished laser / player 1 had a launcher (any progress)
+	orbitDone := [3]int{-1, -1, -1}                 // per player: first tick it had a finished armed orbital unit
 	for tick := 0; tick < limit && (strikeOwner == 0 || fighterOwner == 0); tick++ {
 		d.Step(nil)
+		for _, u := range w.Units {
+			switch {
+			case laserDone < 0 && u.Owner == 2 && isStrike(u.Def.ID) && u.Built >= 1:
+				laserDone = tick
+			case launcherStart < 0 && u.Owner == 1 && u.Def.ID == launcher:
+				launcherStart = tick
+			}
+			if u.Layer == protocol.LayerOrbital && u.Built >= 1 && defs.Get(u.Def.ID).Weapon.Range > 0 && orbitDone[u.Owner] < 0 {
+				orbitDone[u.Owner] = tick
+			}
+		}
 		for _, c := range d.last {
 			if c.Kind != protocol.CmdAttack && c.Kind != protocol.CmdAttackMove {
 				continue
@@ -283,32 +388,19 @@ func TestAIUsesOrbital(t *testing.T) {
 					tgt := w.Unit(c.Target)
 					if c.Kind != protocol.CmdAttack || tgt == nil || tgt.Owner == u.Owner ||
 						c.Target != w.Players[2-u.Owner].Commander && (tgt.Def.Kind != protocol.DefStructure || dpsOf(tgt.Def) <= 0 && len(tgt.Def.Builds) == 0) {
-						t.Errorf("laser %d: want an attack on the enemy commander or a turret/factory, got %+v", id, c)
+						t.Errorf("seed %d: laser %d: want an attack on the enemy commander or a turret/factory, got %+v", seed, id, c)
 					}
 				case canHit(u.Def.ID, protocol.LayerOrbital) && fighterOwner == 0:
 					fighterOwner = u.Owner
+					if orbitDone[3-u.Owner] < 0 {
+						t.Errorf("seed %d, tick %d: player %d ordered an orbital fighter before the enemy had any armed orbital unit", seed, tick, u.Owner)
+					}
 				}
 			}
 		}
-		if tick%20 == 0 {
-			for _, u := range w.Units {
-				if u.Built >= 1 && built[u.ID] == "" {
-					built[u.ID] = u.Def.ID
-				}
-			}
-		}
-		if w.Unit(w.Players[0].Commander) == nil || w.Unit(w.Players[1].Commander) == nil {
-			break
-		}
 	}
-	seen := map[protocol.DefID]int{}
-	for _, def := range built {
-		seen[def]++
-	}
-	t.Logf("tick %d: laser ordered by p%d, orbital fighter by p%d; launchers %d, lasers %d, fighters %d", w.Tick(),
-		strikeOwner, fighterOwner, seen[defs.OrbitalLauncher], seen[defs.OrbitalLaser], seen[defs.OrbitalFighter])
-	if seen[defs.OrbitalLauncher] < 2 || strikeOwner == 0 || fighterOwner == 0 || strikeOwner == fighterOwner {
-		t.Fatalf("want a launcher each, one side's laser ordered and the other's fighters; got %v, laser p%d, fighter p%d",
-			seen, strikeOwner, fighterOwner)
-	}
+	what := fmt.Sprintf("tick %d: laser ordered by p%d (first finished at tick %d); player 1 launcher started at tick %d; orbital fighter ordered by p%d",
+		w.Tick(), strikeOwner, laserDone, launcherStart, fighterOwner)
+	ok := strikeOwner == 2 && laserDone >= 0 && launcherStart >= laserDone && fighterOwner == 1
+	return ok, what
 }

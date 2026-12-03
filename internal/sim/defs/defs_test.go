@@ -244,6 +244,8 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("orbital chassis on air", func(tab []Def) { find(tab, AirFighter).Chassis = protocol.ChassisOrbital })
 	mutate("orbital layer on a bot chassis", func(tab []Def) { find(tab, OrbitalFighter).Chassis = protocol.ChassisSphere })
 	mutate("stats without range", func(tab []Def) { find(tab, BotFabricator).Weapon.Damage = 5 })
+	mutate("sight range without a weapon", func(tab []Def) { find(tab, BotFabricator).SightRange = 50 })
+	mutate("sight shorter than weapon range", func(tab []Def) { find(tab, VehicleTank).SightRange = 90 })
 	mutate("land unit transfers", func(tab []Def) {
 		d := find(tab, BotRaider)
 		d.CanTransfer, d.TransferSpeed = true, 100

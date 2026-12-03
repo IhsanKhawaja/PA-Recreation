@@ -155,25 +155,57 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Combat** (`combat.go`, Phase 2): `updateCombat` runs right after `applyCommands`, in unit-ID order.
   Each finished unit with `Def.Weapon.Range > 0` keeps a target. It keeps that target while the
   target stays valid (an enemy, alive, on the same body, on a layer in `Weapon.Targets`) and in range
-  (3D center distance ≤ `Range` + target `Radius`). Otherwise it scans for the **nearest** valid enemy
-  in range, ties going to the lower ID. Scans run every `ScanInterval` (5) ticks, staggered by unit ID,
+  (3D center distance ≤ `Range` + target `Radius`). Otherwise it scans for the **best** valid enemy
+  in range. Scans run every `ScanInterval` (5) ticks, staggered by unit ID,
   or immediately when the target is lost. The scan uses a per-tick grid of all live units: packed
   `gridKey(body, layer, cell)` with 40-unit cells, sorted by (key, ID). A scan does one binary search
   per (target layer, x, y) column within reach. No maps, not all-pairs.
+  - **Target priority (T15, `priority`):** 0 = armed units that can shoot back at the shooter's layer
+    (finished, `Weapon.Targets` contains it), 1 = such structures (turrets), 2 = other units
+    (unarmed, unfinished, or harmless to this layer), 3 = other structures. Threat first, then units
+    over structures; among equals the nearest, then the lower ID. A unit holding a target that isn't
+    class 0 rescans on its staggered tick and switches only to a strictly better class, so a tank
+    shooting an extractor turns on the tank that shows up. Same grid, same cost per scan.
+  - **Sight engagement (T15, `updateEngage`):** `Def.SightRange` (data; ~1.3 × weapon range for every
+    armed def, validated ≥ `Range`, 0 for unarmed). An **idle non-builder** (no orders; the commander and
+    fabricators stay put) or an **attack-moving** unit with nothing in weapon range looks, on its
+    staggered scan tick, for the best enemy within sight (the same scan, reach = sight). If one is found it
+    inserts an `OrderEngage` (new `OrderKind`, `Target` set, `Group` 1) in front of its orders; movement
+    treats it like a move (A* once, re-planned like a chase when the target moves more than half the
+    range, at most once a second). The engagement ends and the order pops, returning the unit to idle or to
+    its attack-move, when: something is in weapon range (it stops and fights; idle and attack-moving
+    units hold while they have a target); the target dies or becomes invalid; the target leaves the
+    **leash**, the sight circle around where the engagement started (so a chase never runs further than
+    about `SightRange`); or movement ends the order short of range (unreachable for the layer) or a
+    command replaces it. In the last two cases that target goes into `engageSkip` and isn't engaged by
+    sight again until the next engagement starts, so an unreachable boat costs one A* search, not one per
+    scan. Plain moves, builds and attack orders never divert. Bookkeeping (`engage`, `engageFrom`,
+    `engageSkip`) is in `combatState` and hashed. A PM-accepted default (DEVLOG T15): it changes play.
   - **Orders:** `OrderAttack` fires at its target when in range. Otherwise a mobile unit inserts a
     chase `OrderMove` with `Target` set in front of it (re-planned at most once a second if the target
     moves away by more than half the range, and dropped when a chase makes no progress). A structure
     drops the order. `OrderAttackMove` units hold position while they have a target (`updateMovement`
-    skips them) and resume their path when it is gone. Idle, building and plain-`OrderMove` units
-    fire at anything in range but never stop or chase.
+    skips them) and resume their path when it is gone. Building and plain-`OrderMove` units fire at
+    anything in range but never stop or chase; idle and attack-moving units also engage within sight (above).
+  - **Facing (T15, `face`):** a stationary mobile unit (not `moving()`: idle, holding an attack-move,
+    attacking in range, building) turns its `Forward` toward its target at its `TurnRate` and fires only
+    when the target is within ±30° (`FireArcCos`). Moving units fire in any direction (as if turreted),
+    structures always do, and so does a unit whose target is almost straight above or below it (horizontal
+    distance within the two radii, e.g. a bomber over its target). With `TurnRate` 2π the worst case delays
+    a shot by ~0.4 s.
   - **Shots:** a ready weapon (`cooldown` = `round(Reload·20)` ticks) fires a `Projectile` (own
     monotonic `ProjectileID`, `World.Projectiles` sorted by ID), or applies damage instantly if
     `ProjectileSpeed` is 0 (fighters). `updateProjectiles` (after construction) homes each projectile
     in a straight planet-local line on its target's current position and applies damage on arrival.
     Projectiles ignore terrain. If the target is gone, the projectile flies to its last position and
     vanishes. Units under construction can be hit.
+  - **Kill attribution (T15):** all damage goes through `World.damage(t, amount, by)`. The hit that takes
+    `Health` from above 0 to 0 or below records `by` (the projectile's `Owner`, or the hitscan shooter's
+    owner) in `combatState.killedBy`; overkill changes nothing. `removeDead` counts the death as a loss for
+    the owner and a kill for `killedBy` (`Player.Kills`, `protocol.PlayerState.Kills`, hashed). Units
+    destroyed by elimination have no killer. simbench prints kills per player, and the sweep prints totals.
   - **Death:** `removeDead` runs last in `Step`. Units with `Health <= 0` are removed, and other
-    units' attack orders, chase moves and weapon targets on them are dropped. Build orders on a
+    units' attack orders, chase moves, engagements and weapon targets on them are dropped. Build orders on a
     destroyed site are ended by `updateBuildOrder` next tick. A unit killed mid-tick finishes that
     tick's later phases. A dead commander is removed like any unit; `updateGameOver` then eliminates its owner.
   - Weapon state (`Unit.combat`), projectiles and the projectile counter are hashed.
@@ -181,7 +213,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Game over** (`gameover.go`, Phase 2): right after `removeDead`, a player whose commander was in
   that tick's dead list is eliminated (`Alive = false`, so `applyCommands` ignores them). All their
   remaining units and structures are destroyed in the same tick (Health 0, swept by a second
-  `removeDead`, ID order). Their projectiles already in flight keep flying. Removing a unit any other
+  `removeDead`, ID order; nobody gets kill credit for them). Their projectiles in flight are removed in
+  the same tick (T15), so a dead player hits nothing more. Removing a unit any other
   way (`removeUnit` in tests) is not a death. When an elimination leaves at most one player alive the
   game is over: `Snapshot.GameOver`, `Snapshot.Winner` = the survivor, or 0 for a draw (last commanders
   died in the same tick). After that `Step` keeps advancing ticks but ignores every command, and the
@@ -630,7 +663,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
-- Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes.
+- Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes. Two idle 12 vs 12 armies within sight of each other give the same hash and kill counts after 900 ticks, and the engagement origin and `Player.Kills` are part of the hash (`TestCombatRefineDeterminism`).
 - Game over: the same run through a commander kill gives the same hash every tick, and the game-over state is part of the hash (`TestGameOverDeterministic`).
 - Transfer: two runs with a lander flying to the moon give the same hash every tick, and the transit destination is part of the hash (`TestTransferDeterminism`).
 - AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).

@@ -106,7 +106,7 @@ func main() {
 		}
 	}
 	for _, p := range w.Players {
-		fmt.Fprintf(out, "  player %d      alive %v, units %d, lost %d\n", p.ID, p.Alive, countUnits(w, p.ID), p.Lost)
+		fmt.Fprintf(out, "  player %d      alive %v, units %d, lost %d, kills %d\n", p.ID, p.Alive, countUnits(w, p.ID), p.Lost, p.Kills)
 	}
 	fmt.Fprintf(out, "projectiles     %d in flight\n", len(w.Projectiles))
 	switch over, winner, tick := w.GameOver(); {

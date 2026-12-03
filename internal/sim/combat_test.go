@@ -51,9 +51,9 @@ func gone(w *World, u *Unit) func() bool { return func() bool { return w.Unit(u.
 func TestTurretKillsBot(t *testing.T) {
 	w, base := combatWorld()
 	turret := spawn(t, w, defs.DefenseTurret, 1, base)
-	bot := spawn(t, w, defs.BotRaider, 2, at(w, base, 80, 0))
-	if !inRange(turret, bot) || inRange(bot, turret) {
-		t.Fatalf("setup: turret should outrange the bot (distance %.1f)", turret.Pos.Sub(bot.Pos).Len())
+	bot := spawn(t, w, defs.BotRaider, 2, at(w, base, 100, 0))
+	if !inRange(turret, bot) || inRange(bot, turret) || inSight(bot, turret) {
+		t.Fatalf("setup: turret should outrange the bot and be beyond its sight (distance %.1f)", turret.Pos.Sub(bot.Pos).Len())
 	}
 	sawProjectile := false
 	ok := stepUntil(w, 6*TickRate, func() bool {
