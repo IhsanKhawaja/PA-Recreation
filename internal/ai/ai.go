@@ -405,11 +405,11 @@ func (p *Player) count(def protocol.DefID) int {
 
 // build gives each idle builder one structure to build.
 func (p *Player) build(cmds []protocol.Command) []protocol.Command {
+	if p.fabsReady > 0 {
+		p.hadFab = true
+	}
 	for _, b := range p.builders {
 		leash := spotRadius
-		if p.fabsReady > 0 {
-			p.hadFab = true
-		}
 		if b.ID == p.commander && p.hadFab {
 			// Fabricators take the far spots; the commander stays home,
 			// even after they die (new ones get queued).
