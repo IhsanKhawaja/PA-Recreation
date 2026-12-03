@@ -75,7 +75,7 @@ func main() {
 		if dir, ok := demoTransfer(world, game, *demoXfer); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 && *demoXfer == "transit" {
-				*dist = 7
+				*dist = 10
 			}
 		}
 	}
