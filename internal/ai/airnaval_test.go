@@ -104,6 +104,22 @@ func TestAIDefendsAgainstAirAndLand(t *testing.T) {
 	}
 }
 
+// A naval factory never makes a fabricator (it couldn't reach land sites),
+// even when the AI wants one; an air factory does.
+func TestAINoNavalFabricators(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	sc.add(2, 5, defs.NavalFactory, sc.at(60, 0), 0)
+	if got := queued(p.Think(sc.snap(0))); !slices.Equal(got, []protocol.DefID{defs.NavalFrigate}) {
+		t.Fatalf("no fabricators yet: naval factory should queue a frigate, got %v", got)
+	}
+	sc.remove(5)
+	sc.add(2, 6, defs.AirFactory, sc.at(60, 0), 0)
+	if got := queued(p.Think(sc.snap(20))); !slices.Equal(got, []protocol.DefID{defs.AirFabricator}) {
+		t.Fatalf("no fabricators yet: air factory should queue one, got %v", got)
+	}
+}
+
 // waterCells returns a few cells of the first water body that reaches the
 // enemy, starting with its lowest-index cell and then its neighbors.
 func waterCells(t *testing.T, p *Player, n int) []int32 {

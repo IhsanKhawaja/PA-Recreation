@@ -13,6 +13,14 @@
 // home out to fight them, and a serious attack recalls the waves. The
 // commander stays home building.
 //
+// Air and naval (T9b): an air factory once the economy is established, and
+// a naval factory only where the sea reaches the enemy. Bombers join waves;
+// fighters (air only) stay home and answer air threats, and every factory
+// that can makes anti-air first while the enemy has more armed air than the
+// AI has anti-air. Defenders each attack the nearest threat they can hit.
+// Naval units sail as a separate fleet to the water closest to the enemy
+// commander.
+//
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
 // over a map.
@@ -695,7 +703,11 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
 				// unarmed and not a builder: nothing to do with it
 			case len(d.Builds) > 0:
-				fab = id
+				// A naval fabricator can't reach the AI's land sites: it
+				// would sit on its first order forever, counted as a fab.
+				if d.Layer != protocol.LayerNaval {
+					fab = id
+				}
 			default:
 				if aa == "" && canHit(id, protocol.LayerAir) {
 					aa = id
