@@ -1,0 +1,242 @@
+// Package nav plans paths over a body's icosphere cells, per movement layer.
+//
+// A Mesh is built once per body at planet load. It precomputes per-layer
+// passability (land = !Water, naval = Water) and connected-component labels,
+// so a request for an unreachable target is answered without searching.
+// FindPath runs A* over the cell neighbor graph with great-circle distance as
+// both edge cost and heuristic, then string-pulls the result into a short list
+// of waypoints joined by passable great-circle segments.
+//
+// Air and orbital layers never path: they get the target as their only waypoint.
+//
+// Pure, deterministic Go: no wall clock, no rand, no map iteration. Ties are
+// broken by cell index. A Mesh reuses internal scratch buffers, so it is not
+// safe for concurrent FindPath calls; the sim calls it from the tick goroutine.
+package nav
+
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
+)
+
+// NoComponent is the component label of an impassable cell.
+const NoComponent int32 = -1
+
+// maxSegment caps the angle between consecutive smoothed waypoints, so a
+// segment never approaches an antipodal (ill-defined) great circle.
+const maxSegment = math.Pi / 2
+
+// layerGraph is the passability and component labelling of one surface layer.
+type layerGraph struct {
+	passable []bool
+	comp     []int32 // NoComponent for impassable cells
+	ncomp    int32
+}
+
+// Mesh is the navigation data of one body.
+type Mesh struct {
+	cells     []mathx.Vec3
+	neighbors [][]int32
+	loc       *geo.Locator
+	land      layerGraph
+	naval     layerGraph
+
+	s search
+}
+
+// FromPlanet builds the navigation mesh of a generated planet.
+func FromPlanet(pl *planet.Planet) *Mesh {
+	return New(pl.Cells, pl.Neighbors, pl.Water, pl.Locator())
+}
+
+// New builds a navigation mesh from plain per-cell data. cells are unit
+// vectors, neighbors the (sorted) adjacency lists, water the per-cell water
+// flag. loc may be nil, in which case one is built (without triangles, which
+// nav does not need).
+func New(cells []mathx.Vec3, neighbors [][]int32, water []bool, loc *geo.Locator) *Mesh {
+	if loc == nil {
+		loc = geo.NewLocator(cells, neighbors, nil)
+	}
+	m := &Mesh{cells: cells, neighbors: neighbors, loc: loc}
+	land := make([]bool, len(cells))
+	naval := make([]bool, len(cells))
+	for i, w := range water {
+		land[i], naval[i] = !w, w
+	}
+	m.land = m.label(land)
+	m.naval = m.label(naval)
+
+	n := len(cells)
+	m.s = search{
+		g:      make([]float64, n),
+		parent: make([]int32, n),
+		stamp:  make([]uint32, n),
+		closed: make([]uint32, n),
+	}
+	return m
+}
+
+// label assigns connected-component IDs by BFS in cell order, so labels are
+// deterministic: component 0 contains the lowest-index passable cell.
+func (m *Mesh) label(passable []bool) layerGraph {
+	comp := make([]int32, len(passable))
+	for i := range comp {
+		comp[i] = NoComponent
+	}
+	var next int32
+	queue := make([]int32, 0, 64)
+	for start := range passable {
+		if !passable[start] || comp[start] != NoComponent {
+			continue
+		}
+		comp[start] = next
+		queue = append(queue[:0], int32(start))
+		for len(queue) > 0 {
+			c := queue[0]
+			queue = queue[1:]
+			for _, nb := range m.neighbors[c] {
+				if passable[nb] && comp[nb] == NoComponent {
+					comp[nb] = next
+					queue = append(queue, nb)
+				}
+			}
+		}
+		next++
+	}
+	return layerGraph{passable: passable, comp: comp, ncomp: next}
+}
+
+// graph returns the layer's graph, or nil for layers that never path.
+func (m *Mesh) graph(layer protocol.Layer) *layerGraph {
+	switch layer {
+	case protocol.LayerLand:
+		return &m.land
+	case protocol.LayerNaval:
+		return &m.naval
+	}
+	return nil
+}
+
+// NumCells returns the number of cells.
+func (m *Mesh) NumCells() int { return len(m.cells) }
+
+// Locator returns the spatial index used for line-of-sight checks.
+func (m *Mesh) Locator() *geo.Locator { return m.loc }
+
+// Paths reports whether units on layer use the cell graph (land and naval).
+func Paths(layer protocol.Layer) bool {
+	return layer == protocol.LayerLand || layer == protocol.LayerNaval
+}
+
+// Passable reports whether a unit on layer may stand on cell. Layers that
+// never path (air, orbital) can be anywhere.
+func (m *Mesh) Passable(layer protocol.Layer, cell int32) bool {
+	g := m.graph(layer)
+	return g == nil || g.passable[cell]
+}
+
+// Component returns cell's connected-component label on layer, or
+// NoComponent if the cell is impassable or the layer never paths.
+func (m *Mesh) Component(layer protocol.Layer, cell int32) int32 {
+	if g := m.graph(layer); g != nil {
+		return g.comp[cell]
+	}
+	return NoComponent
+}
+
+// NumComponents returns the number of connected components on layer.
+func (m *Mesh) NumComponents(layer protocol.Layer) int {
+	if g := m.graph(layer); g != nil {
+		return int(g.ncomp)
+	}
+	return 0
+}
+
+// Reachable reports, in O(1), whether a unit on layer can walk from a to b.
+func (m *Mesh) Reachable(layer protocol.Layer, a, b int32) bool {
+	g := m.graph(layer)
+	if g == nil {
+		return true
+	}
+	return g.comp[a] != NoComponent && g.comp[a] == g.comp[b]
+}
+
+// Path is the result of a path request.
+type Path struct {
+	// Waypoints are the cells to steer to in order, after the start cell.
+	// Consecutive waypoints (and the start to the first) are joined by
+	// passable great-circle segments. The last waypoint is the goal, or the
+	// closest reachable cell to it. Empty when already there or when the
+	// layer has no passable cell at all.
+	Waypoints []int32
+	// Cells is the raw A* cell chain from the (possibly substituted) start to
+	// the final cell, inclusive. Nil for layers that never path.
+	Cells []int32
+	// Reached is false when the requested goal was unreachable (or
+	// impassable) and the path ends at the closest reachable cell instead.
+	Reached bool
+}
+
+// FindPath plans a path for a unit on layer from cell from to cell to.
+//
+//   - Air/orbital/none: Waypoints = [to], Reached = true.
+//   - If from is impassable (e.g. a land unit standing on a shoreline water
+//     cell), the search starts from the nearest passable cell, which becomes
+//     the first waypoint.
+//   - If to is impassable or in another component, the path goes to the cell
+//     of from's component closest to to (great-circle), and Reached is false.
+//
+// Call it once per move order and cache the result; it is not meant to run
+// per tick.
+func (m *Mesh) FindPath(layer protocol.Layer, from, to int32) Path {
+	g := m.graph(layer)
+	if g == nil {
+		return Path{Waypoints: []int32{to}, Reached: true}
+	}
+
+	start := from
+	if !g.passable[start] {
+		start = m.closestIn(g, m.cells[from], func(c int32) bool { return true })
+		if start < 0 {
+			return Path{} // no passable cell on this layer at all
+		}
+	}
+	goal, reached := to, true
+	if g.comp[goal] != g.comp[start] {
+		comp := g.comp[start]
+		goal = m.closestIn(g, m.cells[to], func(c int32) bool { return g.comp[c] == comp })
+		reached = false
+	}
+
+	cells := m.astar(g, start, goal)
+	if start != from {
+		// Prepend the real start so smoothing's first segment begins where the unit is.
+		cells = append([]int32{from}, cells...)
+	}
+	return Path{Waypoints: m.smooth(g, cells, start != from), Cells: cells, Reached: reached}
+}
+
+// FindPathDir is FindPath for planet-local directions or positions.
+func (m *Mesh) FindPathDir(layer protocol.Layer, from, to mathx.Vec3) Path {
+	return m.FindPath(layer, m.loc.Nearest(from), m.loc.Nearest(to))
+}
+
+// closestIn returns the passable cell accepted by keep that is closest to dir
+// (largest dot product, ties to the lowest index), or -1 if none. O(cells).
+func (m *Mesh) closestIn(g *layerGraph, dir mathx.Vec3, keep func(int32) bool) int32 {
+	best, bestDot := int32(-1), math.Inf(-1)
+	for i, p := range g.passable {
+		c := int32(i)
+		if !p || !keep(c) {
+			continue
+		}
+		if d := m.cells[c].Dot(dir); d > bestDot {
+			best, bestDot = c, d
+		}
+	}
+	return best
+}

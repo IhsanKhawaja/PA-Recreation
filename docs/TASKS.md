@@ -24,7 +24,9 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #2 Surface steering + snapping to terrain, per-layer passability
   - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units. `Unit.move.blocked` is not in `Hash()` yet (positions diverge right after, so desyncs are still caught a tick later)
 - [ ] #3 Local avoidance / separation
-- [ ] #4 A* over icosphere cells (land vs naval graphs)
+- [x] #4 A* over icosphere cells (land vs naval graphs): `internal/sim/nav` library + `Body.Nav` built at load, one path per order, pure-pursuit waypoint following (worst case 0.45 ms)
+  - [ ] Follow-up (#3): avoidance will push units off the planned line; if they then get blocked often, add a one-shot replan when blocked (currently they slide along the coast, then give up after 2 s)
+  - [ ] Follow-up: the client could draw the planned path for selected units (needs path waypoints in the snapshot: protocol change, Lane C)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [ ] #5 Unit/structure definitions table
 - [ ] #6 Flow economy with efficiency throttling (tests first)
