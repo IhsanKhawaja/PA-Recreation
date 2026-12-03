@@ -54,6 +54,7 @@ type Order struct {
 	Pos    mathx.Vec3 // planet-local
 	Target protocol.EntityID
 	Def    protocol.DefID
+	Group  int // Lane A: how many units got this move order together (crowded arrival)
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).
@@ -166,7 +167,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if c.Kind == protocol.CmdAttackMove {
 			kind = OrderAttackMove
 		}
-		u.addOrder(Order{Kind: kind, Body: c.Body, Pos: c.Pos}, c.Append)
+		u.addOrder(Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units)}, c.Append)
 	case protocol.CmdAttack:
 		t := w.Unit(c.Target)
 		if t == nil || t.Owner == u.Owner {
