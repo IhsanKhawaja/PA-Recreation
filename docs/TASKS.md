@@ -30,7 +30,9 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
 - [ ] #8 Instanced unit rendering by chassis + team color
-- [ ] #9 Picking, click/box select, right-click move
+- [x] #9 Picking, click/box select, right-click move
+  - [ ] Follow-up (#9): right-click on an enemy unit should send `CmdAttack`; for now right-click always moves to the terrain point.
+  - [ ] Follow-up (#9): selection rings and hover still use per-unit immediate-mode lines; fold into instanced drawing with #8 if they show up in profiles.
 - [ ] #10 Build menu, placement ghost, factory queue, resource bar
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
