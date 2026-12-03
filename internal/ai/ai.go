@@ -245,6 +245,7 @@ type Player struct {
 	lastEscort uint64              // tick of the last escort order pass
 	others     []outpost           // the other bodies (AddTerrain), by body ID
 	sent       []protocol.EntityID // landers sent with CmdTransfer, by ID
+	hold       bool                // non-urgent factory production is held for an urgent build (T19)
 
 	// Rebuilt by observe on every Think.
 	tick        uint64
