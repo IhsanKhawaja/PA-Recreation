@@ -171,3 +171,19 @@ Agent-driven development log. One entry per task.
 - **What worked:** I measured 0 / 500 / 2000 / 5000 units at 59 FPS each, the vsync cap on the dev machine, with no measurable cost over the empty scene. 2000 *selected* units (rings from #9) also hold 59 FPS, so #9's ring follow-up is closed. The pure transform tests check that every chassis rests on the ground, its height matches, handedness is preserved, the cone points forward, and degenerate forwards still give a valid frame.
 - **What went wrong:** The first capture showed "50 FPS", which turned out to be startup frames, not a regression. I added the averaged frame-time readout to settle it rather than eyeballing the counter. The first capture was also from the planet's night side, where ambient light alone makes team colors hard to read; the PR screenshot is from the sun side. Merging main into the #9 branch hit a DEVLOG conflict (both sides appended an entry); I resolved it by keeping both in time order.
 - **How I steered / corrected the agent:** Ihsan asked me to handle PR #14 and continue with the next step, holding off on any major issue. #10 is blocked (it needs #9 merged and Lane B's defs), so I took #8, which also includes the two rendering follow-ups Ihsan had moved into it.
+
+## 2026-12-02 23:30 — Integration: merged #13, #16, #14, #17 (+#18); process documented
+- **Session/branch:** integrator session in the main checkout. Merge commits were pushed to the lane PR branches; docs went straight to main.
+- **What was built:** No new game code.
+  - Resolved conflicts and merged, in the order Ihsan gave: #13 (econ, #6) → #16 (defs, #5) → #14 (selection, #9) → #17 (instanced rendering, #8), then #18.
+  - Wrote `docs/WORKFLOW.md`: roles, lane ownership, branch/PR rules, the merge procedure, and the Claude Code permission behavior.
+  - Exported this session's transcript to `Chats/` at Ihsan's request.
+- **What worked:**
+  - Every conflict was an append-only MD conflict (DEVLOG entries; one TASKS.md overlap where #16 answered #13's open question about `BuildRate`), handled under the new CLAUDE.md rule.
+  - `git merge-tree` simulated each merge without touching any worktree.
+  - Every merged result passed gofmt/vet/build/tests/race, and simbench gave the same hash across runs (`e1297a2a2c3d5a53`). Game screenshots after #14 and #17 ran at 59 FPS.
+- **What went wrong:**
+  - **#17 was a stacked PR** (base `worktree-lane-c`, not `main`). GitHub reported it merged, but it had only merged into #14's branch. I caught it by checking `main` afterwards, and landed it with #18, whose content was identical to the verified #17. The rule is now in WORKFLOW.md: check `baseRefName` before merging, and always target `main`.
+  - The auto-mode safety check blocked `gh pr merge` and deleting remote branches, until Ihsan asked directly in the message. The six merged remote branches still need deleting by Ihsan.
+  - The new instanced lighting made the metal-spot markers dim (TASKS follow-up for Lane C).
+- **How I steered / corrected the agent:** Ihsan added the CLAUDE.md MD-conflict rule mid-session and told me to apply it to all PRs. Ihsan also had me explain my merge abilities and caveats before authorizing merges, and named the merge order.
