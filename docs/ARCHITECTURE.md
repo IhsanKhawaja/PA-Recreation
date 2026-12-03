@@ -189,6 +189,24 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   shoots land and naval from orbit (range 200 vs ~150 height: ~110 sideways on the ground), and nothing on
   the ground can shoot back. The Orbital Launcher is a land structure with `Builds`, so the factory queue
   machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI never builds it.
+- **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (today only the
+  **Orbital Lander**, launcher hotkey T) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
+  destination and `Pos` a planet-local point on it. Accepted only for a finished transfer unit, to an existing
+  body other than its own, with a non-zero `Pos` whose cell suits the `LandsAs` def (land for a land unit).
+  The unit leaves at once: its orders and weapon state are cleared, `Pos` becomes system coordinates
+  (`body.Pos + local`), `Body` becomes **0** and `Unit.transit` holds the destination body and direction.
+  `updateTransit` (a Step phase right after movement) flies it at `Def.TransferSpeed` (150/s, ~4× the moon's
+  orbital speed) straight at `dest.Pos + dir × OrbitRadius(dest)`, re-aimed every tick because bodies move.
+  It never enters any body's orbit sphere: an inward step at a sphere is projected onto it, so a lander
+  launched on the far side flies around the home planet instead of through it. Within one step of the aim
+  point it **arrives**: `Body` = destination, on the orbit above `Pos`. If the def has `LandsAs` (the lander:
+  `bot_fabricator`) the same entity (ID kept, so selections follow it) becomes that def on the surface below,
+  keeping its health fraction. A def without `LandsAs` stays in orbit (tested with a test def).
+  **In transit a unit belongs to no body:** `validTarget` requires `Body != 0`, so it can't shoot or be
+  shot; `CmdAttack` on it is rejected; every command to it is ignored (no turning back); separation,
+  movement and building skip it because `w.Body(0)` is nil. The snapshot carries `Body 0` and the
+  system-coordinate `Pos` unchanged (documented on `protocol.UnitState`). `Hash()` includes the transit state.
+  The AI never builds landers.
 - **Hash():** FNV-1a over the tick, nextID, serialized RNG state, bodies, terrain summary,
   players, and every unit (including its orders and queue). Used by the determinism tests and printed by simbench, and usable later for desync detection.
 
@@ -468,6 +486,12 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
   position. Units, rings, projectiles and effects are drawn at `bodyPos(body) + local`. Bodies after the
   first get a grey land palette (`moonLand`). The moon orbits 2000 from home, so the farthest view (6 radii from
   the focus, plus the orbit) stays well inside the 20000 far plane.
+- **Transfer (T7b, `transfer.go`):** no new key. The selection survives Tab, so the player selects landers
+  (`DefInfo.CanTransfer`), Tabs to the moon and right-clicks a land spot there: selected transfer units on
+  another body get a `CmdTransfer` to that spot (the usual move command still goes out for the rest).
+  A HUD line under the selection count says what to do (or "N in transit"). Units in transit have `Body 0`,
+  so `bodyPos(0)` is the origin and they're drawn at their system position; a team-colored wire sphere
+  (radius 25) marks them so they can be found when zoomed out. They can't be picked (no body is focused).
 
 **Flags on `cmd/game`.**
 
@@ -483,6 +507,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
+| `-demo-transfer transit\|landed` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
@@ -501,6 +526,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
 - Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes.
 - Game over: the same run through a commander kill gives the same hash every tick, and the game-over state is part of the hash (`TestGameOverDeterministic`).
+- Transfer: two runs with a lander flying to the moon give the same hash every tick, and the transit destination is part of the hash (`TestTransferDeterminism`).
 - AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).
 - **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
   the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
