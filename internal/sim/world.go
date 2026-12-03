@@ -30,6 +30,12 @@ type Config struct {
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // number of metal spots on the home planet
 	Players       int     // number of players (IDs 1..Players)
+
+	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
+	// its own terrain from a seed-derived RNG, in a circular orbit around
+	// body 1. Off in DefaultConfig so existing tests keep their one-body
+	// worlds; cmd/game and simbench turn it on. Players always start on body 1.
+	Moon bool
 }
 
 // DefaultConfig returns the standard one-planet, two-player setup.
@@ -53,6 +59,7 @@ type Body struct {
 	Radius  float64
 	Terrain *planet.Planet // nil for bodies without terrain
 	Nav     *nav.Mesh      // pathfinding graph built from Terrain at load; nil without terrain
+	Orbit   *Orbit         // circular orbit around a parent body; nil = Pos integrates Vel
 }
 
 // Player is one participant.
@@ -116,6 +123,10 @@ func New(cfg Config) *World {
 		}
 		w.Players = append(w.Players, p)
 	}
+	if cfg.Moon {
+		w.Bodies = append(w.Bodies, newMoon(cfg))
+	}
+	w.updateBodies(false)
 	w.initEconomy()
 	return w
 }
@@ -159,6 +170,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
 //	updateGameOver     gameover.go  dead commanders eliminate their owner; last one standing wins
+//	updateBodies       bodies.go    after tick++: orbits from the tick, other bodies integrate Vel
 //
 // A unit killed during a tick still finishes that tick's later phases and
 // is removed at the end, so every phase sees the same set of units.
@@ -171,8 +183,6 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateProjectiles()
 	w.removeDead()
 	w.updateGameOver()
-	for _, b := range w.Bodies {
-		b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
-	}
 	w.tick++
+	w.updateBodies(true) // bodies.go: orbits are placed for the new tick
 }

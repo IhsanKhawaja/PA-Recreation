@@ -1,0 +1,99 @@
+package sim
+
+import (
+	"math"
+	"math/rand/v2"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
+)
+
+// Second body (Phase 3, T7a): a smaller moon in a circular orbit around the
+// home planet (body 1). Its size and orbit are derived from the home planet's
+// radius so a test config with a small planet gets a proportionally small moon.
+const (
+	MoonID             protocol.BodyID = 2
+	MoonRadiusFactor                   = 0.5  // moon radius / home radius
+	MoonOrbitFactor                    = 4.0  // orbit radius (center to center) / home radius
+	MoonPeriodTicks                    = 7200 // one orbit = 6 minutes of game time
+	MoonInclination                    = 0.3  // orbit plane tilt from the home equator (XZ plane), radians
+	MoonWaterFraction                  = 0.2
+	MoonMetalSpots                     = 10
+	moonSeedSalt                       = 0x6D6F6F6E5F543761 // "moon_T7a": the moon's RNG stream, independent of the world RNG
+	moonSeedSalt2                      = 0xC2B2AE3D27D4EB4F
+	moonMinSubdiv                      = 2
+	moonSubdivBelowHome                = 1 // half the radius at one level less keeps the home planet's cell size
+)
+
+// Orbit is a circular orbit around a parent body. Position and velocity are a
+// pure function of the tick (no accumulated floats, so no drift): see At.
+type Orbit struct {
+	Parent      protocol.BodyID
+	Radius      float64 // center to center
+	PeriodTicks uint64
+	Phase       float64 // angle at tick 0, radians
+	Inclination float64 // tilt of the orbit plane about the X axis, radians
+}
+
+// At returns the position and velocity relative to the parent at tick.
+// In the orbit plane the body is at angle θ = Phase + 2π·(tick mod period)/period;
+// the plane is the XZ plane tilted by Inclination about X.
+func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
+	period := max(o.PeriodTicks, 1)
+	theta := o.Phase + 2*math.Pi*float64(tick%period)/float64(period)
+	omega := 2 * math.Pi / (float64(period) * TickDT) // rad/s
+	c, s := math.Cos(theta), math.Sin(theta)
+	ci, si := math.Cos(o.Inclination), math.Sin(o.Inclination)
+	pos = mathx.V3(o.Radius*c, o.Radius*s*si, o.Radius*s*ci)
+	vel = mathx.V3(-s, c*si, c*ci).Scale(o.Radius * omega)
+	return pos, vel
+}
+
+// newMoon generates the second body from cfg. It draws from its own RNG,
+// seeded from cfg.Seed, so turning the moon on or off leaves the home planet,
+// the spawns and every later world RNG draw unchanged.
+func newMoon(cfg Config) *Body {
+	rng := rand.New(rand.NewPCG(cfg.Seed^moonSeedSalt, cfg.Seed*moonSeedSalt2+1))
+	radius := cfg.PlanetRadius * MoonRadiusFactor
+	t := planet.Generate(rng, planet.Params{
+		Radius:        radius,
+		Subdiv:        max(cfg.Subdiv-moonSubdivBelowHome, moonMinSubdiv),
+		WaterFraction: MoonWaterFraction,
+		MetalSpots:    MoonMetalSpots,
+	})
+	return &Body{
+		ID:      MoonID,
+		Radius:  radius,
+		Terrain: t,
+		Nav:     nav.FromPlanet(t),
+		Orbit: &Orbit{
+			Parent:      1,
+			Radius:      cfg.PlanetRadius * MoonOrbitFactor,
+			PeriodTicks: MoonPeriodTicks,
+			Phase:       rng.Float64() * 2 * math.Pi,
+			Inclination: MoonInclination,
+		},
+	}
+}
+
+// updateBodies moves every body for the current tick. Orbiting bodies are
+// placed from their orbit formula relative to their parent; others integrate
+// their velocity. Bodies are sorted by ID and a parent always has a lower ID
+// than its satellites, so a parent is already updated when its moon is.
+func (w *World) updateBodies(integrate bool) {
+	for _, b := range w.Bodies {
+		if b.Orbit == nil {
+			if integrate {
+				b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
+			}
+			continue
+		}
+		pos, vel := b.Orbit.At(w.tick)
+		if p := w.Body(b.Orbit.Parent); p != nil {
+			pos, vel = pos.Add(p.Pos), vel.Add(p.Vel)
+		}
+		b.Pos, b.Vel = pos, vel
+	}
+}
