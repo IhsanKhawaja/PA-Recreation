@@ -48,8 +48,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #9 Picking, click/box select, right-click move
   - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
-- [ ] #10 Build menu, placement ghost, factory queue, resource bar (client side done in PR #19; waits on the sim filling the two new protocol fields, below)
-  - [x] Decided (Ihsan): option A. PR #22 fills `DefInfo.NeedsMetalSpot` (`defs.Info`) and `UnitState.Queue` (`World.Snapshot`). Tick #10 once #19 and #22 are both merged.
+- [x] #10 Build menu, placement ghost, factory queue, resource bar (client in PR #19, sim fields in PR #22)
+  - [x] Decided (Ihsan): option A. PR #22 fills `DefInfo.NeedsMetalSpot` (`defs.Info`) and `UnitState.Queue` (`World.Snapshot`). Both merged; #10 closed by the wrap-up PR.
   - [ ] Follow-up (#10): no screenshot of the factory panel yet, because no factory exists until #7 lands. Its logic is unit tested.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
