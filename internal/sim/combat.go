@@ -151,7 +151,7 @@ func (w *World) acquire(u *Unit) *Unit {
 
 // reloadTicks is the weapon's reload time in whole ticks (at least 1).
 func reloadTicks(reload float64) int32 {
-	return int32(max(1, math.Round(reload*TickRate)))
+	return int32(max(1, math.Round(float64(reload*TickRate))))
 }
 
 // updateCombat runs once per tick before movement, in unit-ID order:
@@ -302,7 +302,7 @@ func (w *World) updateProjectiles() {
 		if t != nil {
 			p.Aim = t.Pos
 		}
-		step := p.Speed * TickDT
+		step := float64(p.Speed * TickDT)
 		d := p.Aim.Sub(p.Pos)
 		dist := d.Len()
 		if dist <= step {

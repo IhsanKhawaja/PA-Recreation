@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
@@ -146,7 +147,7 @@ func startScore(pl *planet.Planet, comp []int32, c int32) float64 {
 		if comp[m] != comp[c] {
 			continue
 		}
-		switch d := pl.Cells[m].AngleTo(dir) * pl.Radius; {
+		switch d := float64(pl.Cells[m].AngleTo(dir) * pl.Radius); {
 		case d <= spawnClose:
 			s += 2
 		case d <= spawnNear:
@@ -155,7 +156,7 @@ func startScore(pl *planet.Planet, comp []int32, c int32) float64 {
 			s += 0.5
 		}
 	}
-	cosNear := math.Cos(spawnNear / pl.Radius)
+	cosNear := mathx.Cos(spawnNear / pl.Radius)
 	n, land := 0, 0
 	for i, d := range pl.Cells {
 		if d.Dot(dir) >= cosNear {

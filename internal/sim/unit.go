@@ -142,7 +142,7 @@ func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (f
 }
 
 // OrbitRadius is the radius (planet-local) orbital units fly at around b.
-func OrbitRadius(b *Body) float64 { return OrbitRadiusFactor * b.Radius }
+func OrbitRadius(b *Body) float64 { return float64(OrbitRadiusFactor * b.Radius) }
 
 // defaultForward is a deterministic heading tangent to the surface at dir:
 // toward the north pole (+Y), or +X near the poles.

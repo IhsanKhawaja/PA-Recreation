@@ -66,6 +66,14 @@ go test -race ./internal/sim/... ./internal/geo/... ./internal/ai/...
 go run ./cmd/simbench -ticks 3000          # run twice: the state hash must match
 go run ./cmd/simbench -ai 1,2 -ticks 6000  # AI vs AI end to end; run twice, hashes must match
 ```
+**Cross-build determinism** (after touching sim float math; `TestNoFusableFloatMath` already catches
+the usual cause). Build three binaries and compare the state line; all three must match. In a worktree
+session put this in a script file and run it with `sh`:
+```sh
+D=$(mktemp -d)
+go build -o $D/sb ./cmd/simbench && go build -race -o $D/sb-race ./cmd/simbench && GOARCH=amd64 go build -o $D/sb-amd64 ./cmd/simbench
+for b in sb sb-race sb-amd64; do $D/$b -ai 1,2 -ticks 6000 | grep state; done   # amd64 runs under Rosetta
+```
 Also available: `go run ./cmd/simbench -scenario build` (scripted opening with an economy timeline).
 For visual work, `go run ./cmd/game -screenshot out.png [-yaw Y -pitch P -seed S]` renders 30 frames,
 saves a PNG and exits. simbench prints the `-yaw/-pitch` values that center each commander.
@@ -166,8 +174,10 @@ and the session log is `Chats/2026-12-02-lane-b-economy-construction-ai.md`.
 - **Determinism:** never iterate a map where order matters, keep slices sorted by ID, and add new state to `Hash()`.
 - **`protocol.UnitState` holds a slice (`Queue`)**, so it's no longer comparable: use `reflect.DeepEqual`, not `==` or `slices.Equal`.
 - **raylib Esc:** the client calls `SetExitKey(KeyNull)` and quits itself, so Esc can cancel menus first.
-- **Determinism is per binary:** a `-race` build hashes differently from a normal build once units move
-  (FMA fusion). Compare hashes only between runs of the same build mode (ARCHITECTURE.md, Determinism).
+- **Float rounding in the sim (T11):** write `float64(a*b) + c`, never `a*b + c`, and use `mathx.Sin/Cos/Acos/Atan2`,
+  not `math.*`. Otherwise arm64 fuses the product into FMA and normal, `-race` and amd64 builds disagree.
+  `TestNoFusableFloatMath` names the line to fix (ARCHITECTURE.md, Determinism). `internal/ai` isn't
+  covered yet.
 - **Parallel sessions checking off TASKS.md** produce same-line conflicts (#25 vs #26). Have one session
   own a bookkeeping pass, or expect to close the duplicate.
 - **Tests that pass on the first run:** add an assertion proving the test can fail (e.g. the order was

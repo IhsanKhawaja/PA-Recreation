@@ -143,7 +143,7 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b int32) bool {
 			// inside cur. f = A cos θ + B sin θ = R cos(θ−φ); it rises through
 			// zero at θ = φ − π/2.
 			d := m.cells[nb].Sub(pc)
-			t := math.Atan2(u.Dot(d), pa.Dot(d)) - math.Pi/2
+			t := mathx.Atan2(u.Dot(d), pa.Dot(d)) - math.Pi/2
 			for t < theta-eps {
 				t += 2 * math.Pi
 			}
