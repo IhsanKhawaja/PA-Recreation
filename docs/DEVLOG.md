@@ -389,3 +389,17 @@ Agent-driven development log. One entry per task.
 - **What worked:** Writing the fake-layer test against a "northern hemisphere is water" planet exposed the lattice-order problem right away: the first version scanned neighboring lattice points, which all share a latitude, and every probe failed.
 - **What went wrong:** A `sed` meant for `interpolateProjectiles` calls also hit three `spawnEffects` calls with the same trailing arguments; the compiler caught it. The worktree guard refused a heredoc test append and a Python-heredoc edit; redone with the Edit tool and a script file in the scratchpad. Restart hasn't been exercised by a human at the keyboard (screenshot mode ignores keys), only by reading the code path.
 - **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
+
+## 2026-12-03 (night) — T8: README with screenshots and build instructions
+- **Session/branch:** `docs/readme` from fresh `main` → PR to main. Scope: `README.md`, `docs/screenshots/`, DEVLOG, TASKS. No Go code (a parallel agent was changing sim/AI).
+- **What was built:** a top-level `README.md` with:
+  - a pitch, a hero screenshot and a strip of three more;
+  - a features list checked against the code (defs table, AI behavior, client features);
+  - controls taken from `client/hud.go` and `input.go`;
+  - requirements: Go 1.27.1 from `go.mod` and cgo (Xcode CLT on macOS, GL/X11 headers on Linux);
+  - build/run steps, `cmd/game` flags, `simbench` usage and a layout table;
+  - a short "how it was built" paragraph, and status linking `docs/TASKS.md`.
+- **Screenshots:** new `docs/screenshots/readme-hero.png` (`go run ./cmd/game -screenshot out.png -demo-battle -dist 2.2`, seed 1, tick 7492). The existing `t5c-battle.png` is a close-up that hides the planet. Pulling the camera back to 2.2 radii shows the curved horizon, the blue army with its bars, and shots flying toward the red raid. At 3.0 radii the units were too small. The strip reuses `t5c-battle.png`, `10-build-metal.png` and `t5c-gameover.png`.
+- **What worked:** `-demo-battle` with `-dist` gave a better hero shot in two tries, with no code change.
+- **What went wrong:** No GIF. The game only saves single frames, and a GIF would need a new flag and an external encoder; logged as a follow-up. The features list is only as accurate as my reading of the code, so known gaps (e.g. the AI builds only land factories) are stated plainly. The worktree guard refused a compound shell command (link check + MD edits), so I redid the steps one by one with the Edit tool.
+- **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.

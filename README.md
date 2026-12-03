@@ -1,0 +1,144 @@
+# Orbitfall
+
+Orbitfall is a 3D real-time strategy game in Go where armies fight on small spherical planets,
+inspired by *Planetary Annihilation*. It is a solo honors project built in a 36-hour sprint with
+[Claude Code](https://claude.com/claude-code) as the main developer and Ihsan as architect,
+reviewer and integrator. Art is deliberately primitive (spheres, boxes, cones, cylinders, colored
+by team); the effort went into a deterministic simulation, flow economy, pathfinding on a sphere,
+and an AI opponent.
+
+![AI vs AI skirmish on the planet: a blue army with health bars and shots streaking toward a red raid](docs/screenshots/readme-hero.png)
+
+<p>
+  <img src="docs/screenshots/t5c-battle.png" width="32%" alt="Close-up of a fight: team-colored shot streaks, health bars, factory panel">
+  <img src="docs/screenshots/10-build-metal.png" width="32%" alt="Build menu and placement ghost on a metal spot">
+  <img src="docs/screenshots/t5c-gameover.png" width="32%" alt="Victory overlay with restart hint">
+</p>
+
+## Features (what's on `main` today)
+
+- **Spherical planet:** an icosphere (10,242 cells) with seeded noise terrain, a sea level that
+  splits land from water, and metal spots. The cells are both the terrain mesh and the nav graph.
+- **Three movement layers:** land (bots, vehicles), naval (water only) and air (fixed altitude,
+  ignores terrain). A* over icosphere cells per layer, path smoothing, local avoidance and
+  replanning when blocked.
+- **Flow economy like PA:** metal and energy with income, storage and continuous spending while
+  building. When demand outruns supply, every build slows by the same efficiency factor.
+- **Units and structures from one data table** (`internal/sim/defs`): commander; metal extractor
+  (metal spots only), energy plant, defense turret; bot, vehicle, air and naval factories, each
+  building a fabricator plus two combat units with a build queue.
+- **Combat:** health, weapons with range/reload, projectiles, targeting by layer, deaths.
+  Commander death ends the game (victory / defeat / draw), then spectator mode with restart.
+- **AI opponent:** reads snapshots and sends commands like a player would. Builds extractors,
+  energy and land factories (bot, vehicle), defends its base, and sends waves that re-aim at and
+  focus the enemy commander.
+- **Client:** orbit camera, click and box select, right-click move/attack, attack-move, build menu
+  with placement ghost, factory panel, resource bar, instanced rendering per chassis, health/build
+  bars, shot streaks and death flashes.
+- **Deterministic sim:** fixed 20 ticks/s, seeded RNG, no map-order dependence, and a state hash
+  so identical inputs give identical games (checked by tests and `simbench`).
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Left click / left drag | Select / box select (Shift adds to selection) |
+| Right click | Move; on an enemy: attack |
+| A, then right click | Attack-move |
+| S | Stop |
+| B | Build menu (then the letter shown next to each structure; left click places, Shift keeps placing) |
+| Letter keys with a factory selected | Queue units (shown in the factory panel) |
+| Middle drag / arrow keys | Orbit camera |
+| Scroll wheel | Zoom |
+| Esc | Cancel / close menu; quit |
+| Enter (after game over) | Restart with the same seed |
+
+Letter keys are hotkeys only; WASD never moves the camera.
+
+## Requirements
+
+- **Go 1.27.1** or newer (see `go.mod`).
+- **cgo and a C toolchain**, because [raylib-go](https://github.com/gen2brain/raylib-go) compiles
+  raylib from C.
+  - **macOS:** Xcode command line tools (`xcode-select --install`).
+  - **Linux:** a C compiler plus the OpenGL and X11 (or Wayland) development headers from your
+    distribution. See the raylib-go README for the exact package list.
+- No other dependencies; `go` fetches raylib-go on first build.
+
+## Build and run
+
+```sh
+git clone https://github.com/IhsanKhawaja/PA-Recreation.git
+cd PA-Recreation
+go run ./cmd/game            # play as player 1 (blue) against the AI (player 2)
+go build ./...               # build everything
+go test ./...                # run all tests
+```
+
+The first build takes a while because raylib's C code is compiled.
+
+### Useful flags (`cmd/game`)
+
+| Flag | What it does |
+|---|---|
+| `-seed N` | World seed (terrain, spots, starts). Default 1. |
+| `-ai=false` | No computer opponent for player 2. |
+| `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
+| `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
+| `-demo-battle` | With `-screenshot`: AI plays both sides until a fight, camera aimed at it. |
+| `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
+| `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
+| `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
+| `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |
+
+The hero image above is `go run ./cmd/game -screenshot out.png -demo-battle -dist 2.2`.
+
+### Headless simulation (`cmd/simbench`)
+
+`simbench` runs the sim without a window and prints stats and a state hash. Agents use it to
+verify their work; running the same command twice must print the same hash.
+
+```sh
+go run ./cmd/simbench -ticks 6000                    # 5 minutes of game time
+go run ./cmd/simbench -ai 1,2 -ticks 30000 -stop     # AI vs AI until a commander dies
+go run ./cmd/simbench -scenario build                # scripted opening, economy every 10 s
+```
+
+Other flags: `-seed N`, `-subdiv N` (icosphere subdivision level).
+
+## Project layout
+
+| Path | Role |
+|---|---|
+| `cmd/game/` | Entry point: window and game loop, sim and client glued together |
+| `cmd/simbench/` | Headless sim runner: stats, state hash, AI vs AI, scenarios |
+| `internal/protocol/` | The contract: `Command` and `Snapshot` plain-data types shared by sim and client |
+| `internal/sim/` | Deterministic simulation (pure Go, never imports raylib): world, units, movement, economy, construction, combat, game over |
+| `internal/sim/defs`, `econ`, `nav`, `planet`, `mathx` | Unit table, flow-economy math, A* pathfinding, icosphere terrain, float64 vectors |
+| `internal/geo/` | Spatial queries on icosphere cells (nearest cell, picking), shared by sim and client |
+| `internal/ai/` | Computer opponent: snapshot in, commands out |
+| `internal/client/` | raylib rendering, camera, input, HUD (the only package that imports raylib) |
+| `docs/` | Architecture, task list, devlog, workflow, screenshots |
+
+Data flow: client sends `[]protocol.Command` to `sim.Step()`, which produces a
+`protocol.Snapshot` for the client to render. The sim never calls the client.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the design as built.
+
+## How it was built
+
+Claude Code wrote almost all of the code; Ihsan set the architecture and rules
+([CLAUDE.md](CLAUDE.md)), reviewed, and integrated. Work ran as parallel Claude Code sessions,
+each in its own git worktree and branch, working on one task and ending with a pull request to
+`main`. Phase 1 ran as three lanes (movement, economy, client), later phases as delegated
+subagents, with a reviewer subagent checking PRs. Each task had to pass `gofmt`, `go vet`,
+`go test`, and a deterministic `simbench` run before review. The process and its lessons are in
+[docs/WORKFLOW.md](docs/WORKFLOW.md), and [docs/DEVLOG.md](docs/DEVLOG.md) is the honest per-task
+log of what worked, what went wrong, and how the human steered.
+
+## Status and roadmap
+
+Core is playable: one planet, economy, all four factory types, combat, an AI opponent and game
+over. Known gaps include: the AI builds only land factories, projectiles always hit and ignore
+terrain, there's no sight radius, and balance hasn't had a playtest pass. Stretch goals (orbital
+layer, second planet, interplanetary transfer, replays) haven't started. See
+[docs/TASKS.md](docs/TASKS.md) for the full task list and open follow-ups.
