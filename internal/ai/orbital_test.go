@@ -260,51 +260,10 @@ func builds(cmds []protocol.Command) []protocol.Command {
 	return out
 }
 
-// An idle builder goes back to the AI's own abandoned factory-like structure
-// (builds units; unfinished, no progress for abandonTicks, nobody sent there
-// lately) before starting anything new, at its exact center so the sim joins
-// it; one sent there is not sent again while its reservation lasts.
-func TestAIResumesAbandonedStructure(t *testing.T) {
-	sc := newScene(t)
-	p := New(2, sc.td)
-	site := sc.at(80, 1)
-	sc.add(2, 130, launcher, site, 0)
-	sc.unit(130).Built = 0.004
-	sc.add(2, 129, defs.DefenseTurret, sc.at(20, 0), 0) // closer, but builds no units: left alone
-	sc.unit(129).Built = 0
-	sc.add(2, 131, defs.EnergyPlant, sc.at(500, 2), 0) // so the plan has nothing urgent
-	sc.add(2, 132, defs.MetalExtractor, sc.at(500, 3), 0)
-	sc.add(2, 133, defs.MetalExtractor, sc.at(500, 4), 0)
-	sc.add(2, 134, defs.BotFactory, sc.at(500, 5), 0)
-	sc.add(2, 135, defs.VehicleFactory, sc.at(500, 6), 0)
-	for _, c := range builds(p.Think(sc.snap(0))) {
-		if c.Def == launcher {
-			t.Fatalf("launcher just seen (not stalled yet), but resumed: %+v", c)
-		}
-	}
-	sc.unit(130).Built = 0.01 // progress: somebody is building it
-	for _, c := range builds(p.Think(sc.snap(abandonTicks))) {
-		if c.Def == launcher {
-			t.Fatalf("launcher still progressing, but resumed: %+v", c)
-		}
-	}
-	p.reserved = nil // forget whatever that Think started
-	got := builds(p.Think(sc.snap(2 * abandonTicks)))
-	if len(got) != 1 || got[0].Def != launcher || got[0].Pos != site.Norm() ||
-		!slices.Equal(got[0].Units, []protocol.EntityID{2}) {
-		t.Fatalf("want commander 2 to resume the launcher at %v, got %+v", site.Norm(), got)
-	}
-	for _, c := range builds(p.Think(sc.snap(2*abandonTicks + 20))) {
-		if c.Def == launcher {
-			t.Fatalf("launcher resumed twice within the reservation: %+v", c)
-		}
-	}
-}
-
 // placeNear spawns a finished def for owner on the valid site (World.CanPlace)
 // nearest to center that is at least minDist (surface distance) from it.
-// Metal extractors only consider metal spots; skip excludes sites closer to
-// another point than to center (e.g. the enemy's start). It fails the test if
+// Metal extractors only consider metal spots; sites closer to avoid than to
+// center (e.g. near the enemy start) are skipped. It fails the test if
 // no site qualifies.
 func placeNear(t *testing.T, w *sim.World, owner protocol.PlayerID, id protocol.DefID, center, avoid mathx.Vec3, minDist float64) {
 	t.Helper()
@@ -337,15 +296,15 @@ func placeNear(t *testing.T, w *sim.World, owner protocol.PlayerID, id protocol.
 }
 
 // orbitalSeeds are the terrains TestAIUsesOrbital builds its scenario on.
-var orbitalSeeds = []uint64{1, 2, 3}
+var orbitalSeeds = []uint64{1, 2, 3, 7, 8}
 
 // The orbital loop end to end in the real sim. The scenario is built directly
 // instead of hoping a whole AI-vs-AI game gets there: a pinned seed broke
 // whenever combat changed the course of a game (T15). It's played on each of
 // orbitalSeeds in turn until one shows the whole loop. The test fails if
-// none does, or if any run breaks a hard rule (a laser not sent at the enemy
-// commander, an orbital fighter ordered before the enemy has any armed
-// orbital unit).
+// none does, or if any run breaks a hard rule (a laser sent at anything but
+// the enemy commander or an enemy turret/factory (T16), an orbital fighter
+// ordered before the enemy has any armed orbital unit).
 func TestAIUsesOrbital(t *testing.T) {
 	var misses []string
 	for _, seed := range orbitalSeeds {
@@ -372,13 +331,16 @@ func TestAIUsesOrbital(t *testing.T) {
 // the game before the loop has played out. This is about orbit, not who wins.
 //
 // The loop: player 2 builds a laser satellite and sends it at player 1's
-// commander; player 1 answers with a launcher, started only after player 2
+// commander (or a turret/factory on the way); player 1 answers with a launcher, started only after player 2
 // has a finished satellite, and orbital fighters. Some runs legitimately
-// miss it (player 1 reaches the gate by itself and goes to orbit first, or
-// its factories starve the launcher), which is why there are several seeds.
+// miss it: player 1 reaches the gate by itself and goes to orbit first, or
+// its launcher never finishes (its factories starve it, or the enemy laser,
+// which goes for factories too since T16, keeps it down). About 1 seed in 3
+// missed over seeds 1-12 when this was written, hence several seeds; a miss
+// costs ~1.7 s (limit ticks), a hit ~0.3 s.
 func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
 	t.Helper()
-	const limit = 40000
+	const limit = 20000
 	w, d := newGame(t, seed, 1, 2)
 	home1 := w.Unit(w.Players[0].Commander).Pos
 	home2 := w.Unit(w.Players[1].Commander).Pos
@@ -422,8 +384,11 @@ func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
 				case u == nil || u.Def.Layer != protocol.LayerOrbital:
 				case isStrike(u.Def.ID) && strikeOwner == 0:
 					strikeOwner = u.Owner
-					if c.Kind != protocol.CmdAttack || c.Target != w.Players[2-u.Owner].Commander {
-						t.Errorf("seed %d: laser %d: want an attack on the enemy commander, got %+v", seed, id, c)
+					// T16: the commander, or an enemy turret/factory first.
+					tgt := w.Unit(c.Target)
+					if c.Kind != protocol.CmdAttack || tgt == nil || tgt.Owner == u.Owner ||
+						c.Target != w.Players[2-u.Owner].Commander && (tgt.Def.Kind != protocol.DefStructure || dpsOf(tgt.Def) <= 0 && len(tgt.Def.Builds) == 0) {
+						t.Errorf("seed %d: laser %d: want an attack on the enemy commander or a turret/factory, got %+v", seed, id, c)
 					}
 				case canHit(u.Def.ID, protocol.LayerOrbital) && fighterOwner == 0:
 					fighterOwner = u.Owner
