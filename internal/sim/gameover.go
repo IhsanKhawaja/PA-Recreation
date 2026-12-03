@@ -15,8 +15,9 @@ import (
 //   - An eliminated player's remaining units and structures are destroyed in
 //     the same tick (PA-style: no commander, no army). They are removed with
 //     removeDead like any death, in ID order, so references to them are
-//     dropped. Their projectiles already in flight keep flying and may still
-//     hit; nothing new is fired.
+//     dropped. Nobody is credited with a kill for them (only the commander's
+//     killer gets one). Their projectiles in flight are removed in the same
+//     tick (T15), so a dead player hits nothing more.
 //   - When at most one player is alive after an elimination, the game is
 //     over. The winner is the survivor, or 0 (draw) if the last commanders
 //     died in the same tick. The game only ends because of an elimination,
@@ -47,12 +48,14 @@ func (w *World) updateGameOver() {
 	if len(out) == 0 {
 		return
 	}
-	// Destroy what the eliminated players still own, then sweep it up.
+	// Destroy what the eliminated players still own, then sweep it up. Their
+	// shots in flight vanish too.
 	for _, u := range w.Units {
 		if slices.Contains(out, u.Owner) {
 			u.Health = 0
 		}
 	}
+	w.Projectiles = slices.DeleteFunc(w.Projectiles, func(p Projectile) bool { return slices.Contains(out, p.Owner) })
 	w.removeDead()
 
 	alive, survivor := 0, protocol.PlayerID(0)
@@ -73,6 +76,14 @@ func (w *World) updateGameOver() {
 // over) and the tick it ended on (the Tick() right after the deciding Step).
 func (w *World) GameOver() (over bool, winner protocol.PlayerID, tick uint64) {
 	return w.gameOver, w.winner, w.gameOverTick
+}
+
+// countKill credits killer with destroying one of owner's units
+// (removeDead). 0 (no killer) and own units count nothing.
+func (w *World) countKill(killer, owner protocol.PlayerID) {
+	if i := int(killer) - 1; killer != owner && i >= 0 && i < len(w.Players) && w.Players[i].ID == killer {
+		w.Players[i].Kills++
+	}
 }
 
 // countLoss records that one of owner's units died (removeDead).

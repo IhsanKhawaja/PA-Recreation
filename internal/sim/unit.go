@@ -58,6 +58,7 @@ const (
 	OrderAttack               // attack Target (Phase 2)
 	OrderBuild                // build Def at Pos on Body (Lane B)
 	OrderAssist               // help factory Target (Def = its def, Pos = its direction) build its queue (T10)
+	OrderEngage               // walk toward enemy Target seen within sight range (inserted by combat.go, T15); Pos = where it was last re-planned
 )
 
 // Order is one entry in a unit's order list. Plain data.
