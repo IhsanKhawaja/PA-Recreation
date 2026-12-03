@@ -120,6 +120,85 @@ func TestBoxSelect(t *testing.T) {
 	}
 }
 
+// G1: a box keeps only mobile units or only structures, whichever group is
+// larger; a tie goes to units.
+func TestPreferUnitsOrStructures(t *testing.T) {
+	ids := func(xs ...protocol.EntityID) []protocol.EntityID { return xs }
+	cases := []struct {
+		name               string
+		mobile, structures []protocol.EntityID
+		want               []protocol.EntityID
+	}{
+		{"3 tanks + 2 structures -> tanks", ids(1, 2, 3), ids(10, 11), ids(1, 2, 3)},
+		{"1 tank + 4 structures -> structures", ids(1), ids(10, 11, 12, 13), ids(10, 11, 12, 13)},
+		{"tie -> units", ids(1, 2), ids(10, 11), ids(1, 2)},
+		{"structures only", nil, ids(10), ids(10)},
+		{"units only", ids(1), nil, ids(1)},
+		{"empty", nil, nil, nil},
+	}
+	for _, c := range cases {
+		if got := preferUnitsOrStructures(c.mobile, c.structures); !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// mixedBase lays out own mobile units and structures across the front of the
+// test planet, plus an enemy structure that must never count.
+func mixedBase(tanks, structures int) []projectedUnit {
+	var views []unitView
+	id := protocol.EntityID(1)
+	for i := range tanks {
+		views = append(views, unitAt(id, localPlayer, mathx.V3(0.1*float64(i), 0.1, 1)))
+		id++
+	}
+	for i := range structures {
+		v := unitAt(id, localPlayer, mathx.V3(0.1*float64(i), -0.1, 1))
+		v.info.Kind = protocol.DefStructure
+		views = append(views, v)
+		id++
+	}
+	enemy := unitAt(id, 2, mathx.V3(-0.1, 0, 1))
+	enemy.info.Kind = protocol.DefStructure
+	views = append(views, enemy)
+	return projectUnits(views, testCam, testProject, origin, nil)
+}
+
+func TestBoxSelectFiltersUnitsOrStructures(t *testing.T) {
+	whole := rectFrom(screenPt{50, 50}, screenPt{750, 550})
+	cases := []struct {
+		name              string
+		tanks, structures int
+		want              []protocol.EntityID
+	}{
+		{"3 tanks + 2 structures", 3, 2, []protocol.EntityID{1, 2, 3}},
+		{"1 tank + 4 structures", 1, 4, []protocol.EntityID{2, 3, 4, 5}},
+		{"2 tanks + 2 structures (tie)", 2, 2, []protocol.EntityID{1, 2}},
+	}
+	for _, c := range cases {
+		got := boxSelect(mixedBase(c.tanks, c.structures), whole, localPlayer)
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Shift+drag filters only the new box, then merges: a structure already
+// selected stays selected when a box of units is added.
+func TestShiftBoxKeepsExistingSelection(t *testing.T) {
+	pu := mixedBase(3, 2) // tanks 1-3, structures 4-5
+	sel := selection{4}
+	sel = leftRelease(sel, pu, screenPt{50, 50}, screenPt{750, 550}, true, localPlayer)
+	if want := (selection{1, 2, 3, 4}); !slices.Equal(sel, want) {
+		t.Errorf("shift-box = %v, want %v", sel, want)
+	}
+	// Clicking a single structure still selects it.
+	sel = leftRelease(sel, pu, pu[4].Screen, pu[4].Screen, false, localPlayer)
+	if want := (selection{5}); !slices.Equal(sel, want) {
+		t.Errorf("click structure = %v, want %v", sel, want)
+	}
+}
+
 func TestLeftRelease(t *testing.T) {
 	pu := testUnits()
 	c := screenPt{400, 300}
