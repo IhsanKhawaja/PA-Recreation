@@ -40,6 +40,9 @@ func (w *World) Snapshot() protocol.Snapshot {
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
 			Queue:  slices.Clone(u.Queue), // a copy: snapshots share no memory with the World
 			Orders: len(u.Orders),
+
+			QueueProgress: u.queueProgress(),
+			Rally:         u.Rally,
 		})
 	}
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
@@ -157,7 +160,10 @@ func (w *World) Hash() uint64 {
 			u64(uint64(a.Kind)<<16 | uint64(a.Body))
 			vec(a.Pos)
 			str(string(a.Def))
+			f64(u.build.from)
+			u64(uint64(u.build.tries))
 		}
+		vec(u.Rally)                 // T10 factory rally point
 		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)
 		u.transit.hashInto(u64, vec) // Phase 3 transfer bookkeeping (transfer.go)
 	}

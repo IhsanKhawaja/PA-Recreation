@@ -149,19 +149,27 @@ func (a *App) handleInput(alpha float64) {
 		case overUI:
 		case in.placing != "":
 			in.placing = ""
-		case a.hoverUnit >= 0 && !in.attackMode && a.units[a.hoverUnit].state.Owner != localPlayer:
-			if cmd, ok := attackCommand(localPlayer, in.sel, a.units[a.hoverUnit].state); ok {
-				a.pending = append(a.pending, cmd)
+		default:
+			// Attack, assist, rally or move, by selection and target (rightclick.go).
+			tgt := rightClickTarget{ground: a.hover.ok}
+			if a.hover.ok {
+				tgt.body, tgt.pos = a.hover.planet.body, a.hover.local
 			}
-		case a.hover.ok:
-			// Selected landers on another body transfer here (transfer.go).
-			if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, a.hover.planet.body, a.hover.local); ok {
-				a.pending = append(a.pending, cmd)
+			if a.hoverUnit >= 0 {
+				st := a.units[a.hoverUnit].state
+				tgt.unit = &st
 			}
-			if cmd, ok := moveCommand(localPlayer, in.sel, a.hover.planet.body, a.hover.local, in.attackMode, shift); ok {
-				a.pending = append(a.pending, cmd)
+			kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, in.attackMode, shift)
+			if kind == rcMove {
+				// Selected landers on another body transfer here (transfer.go).
+				if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, tgt.body, tgt.pos); ok {
+					a.pending = append(a.pending, cmd)
+				}
 			}
-			in.attackMode = false
+			a.pending = append(a.pending, cmds...)
+			if kind != rcNone {
+				in.attackMode = false
+			}
 		}
 	}
 }
@@ -235,8 +243,9 @@ var (
 	attackColor = rl.NewColor(255, 110, 90, 255)
 )
 
-// drawSelection draws a ring on the surface under each selected unit (3D pass).
-func (a *App) drawSelection() {
+// drawSelection draws a ring on the surface under each selected unit, and a
+// line to the rally point of each selected factory that has one (3D pass).
+func (a *App) drawSelection(alpha float64) {
 	if len(a.input.sel) == 0 {
 		return
 	}
@@ -249,7 +258,24 @@ func (a *App) drawSelection() {
 		for _, r := range []float64{v.radius * 1.25, v.radius * 1.35} {
 			drawRing(ground, v.up, r, selectColor)
 		}
+		if v.state.Rally != (mathx.Vec3{}) && v.state.Body != 0 {
+			drawRally(ground, a.bodyPos(v.state.Body, alpha).Add(v.state.Rally), v.state.Rally.Norm())
+		}
 	}
+}
+
+var rallyColor = rl.NewColor(110, 200, 255, 255)
+
+// drawRally draws a factory's rally marker: a line from the factory to the
+// point and a flag (post and two rings) there. from and at are world space;
+// up is the surface normal at the rally point (bodies don't rotate, so it is
+// the planet-local direction).
+func drawRally(from, at, up mathx.Vec3) {
+	lift := up.Scale(2)
+	rl.DrawLine3D(vec(from.Add(lift)), vec(at.Add(lift)), rallyColor)
+	rl.DrawLine3D(vec(at), vec(at.Add(up.Scale(12))), rallyColor)
+	drawRing(at.Add(lift), up, 4, rallyColor)
+	drawRing(at.Add(lift), up, 6, rallyColor)
 }
 
 func drawRing(center, up mathx.Vec3, r float64, col rl.Color) {
@@ -272,6 +298,11 @@ func (a *App) drawSelectionOverlay() {
 		rl.DrawText(selectionText(n), 12, 124, 18, selectColor)
 		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
 			rl.DrawText(t, 12, 146, 16, selectColor)
+		}
+	}
+	if a.hoverUnit >= 0 && !a.input.attackMode && len(a.input.roles.builders) > 0 {
+		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && assistable(h, a.catalog) {
+			rl.DrawText("right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
 	}
 	if a.input.attackMode {
