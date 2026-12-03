@@ -6,9 +6,7 @@
 package sim
 
 import (
-	"math"
 	"math/rand/v2"
-	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -120,47 +118,6 @@ func New(cfg Config) *World {
 	}
 	w.initEconomy()
 	return w
-}
-
-// startCells picks one inland land cell per player (all neighbors land, not a
-// metal spot). The first comes from rng; each later one is the candidate
-// farthest from those already chosen (ties to the lower index), so two
-// players start roughly antipodal.
-func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
-	var cand []int32
-	for i := range pl.Cells {
-		if pl.Water[i] || slices.Contains(pl.MetalSpots, int32(i)) {
-			continue
-		}
-		inland := true
-		for _, n := range pl.Neighbors[i] {
-			if pl.Water[n] {
-				inland = false
-				break
-			}
-		}
-		if inland {
-			cand = append(cand, int32(i))
-		}
-	}
-	if len(cand) == 0 || players <= 0 {
-		return nil
-	}
-	chosen := []int32{cand[rng.IntN(len(cand))]}
-	for len(chosen) < players {
-		best, bestDist := int32(-1), -1.0
-		for _, c := range cand {
-			d := math.Inf(1)
-			for _, q := range chosen {
-				d = min(d, pl.Cells[c].AngleTo(pl.Cells[q]))
-			}
-			if d > bestDist {
-				best, bestDist = c, d
-			}
-		}
-		chosen = append(chosen, best)
-	}
-	return chosen
 }
 
 // Config returns the configuration the world was created with.
