@@ -17,18 +17,20 @@
 - [x] Cell lookup shared by Lanes A and C: `internal/geo.Locator` (nearest cell, containing triangle, interpolated height, ray–terrain picking); `planet.Planet.CellAt/HeightAt/WaterAt`; client hover readout.
 
 ## Phase 1 — Parallel (hours 4–20)
+Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork.**
+- [ ] #1 Kickoff: shared unit entity core + DefInfo catalog (blocker)
 ### Lane A: movement (internal/sim/nav, units)
-- [ ] Surface steering + snapping to terrain, per-layer passability
-- [ ] Local avoidance / separation
-- [ ] A* over icosphere cells (land vs naval graphs)
+- [ ] #2 Surface steering + snapping to terrain, per-layer passability
+- [ ] #3 Local avoidance / separation
+- [ ] #4 A* over icosphere cells (land vs naval graphs)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
-- [ ] Unit/structure definitions table
-- [ ] Flow economy with efficiency throttling (tests first)
-- [ ] Commander + fabricators build structures; factories with build queues
+- [ ] #5 Unit/structure definitions table
+- [ ] #6 Flow economy with efficiency throttling (tests first)
+- [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
-- [ ] Instanced unit rendering by chassis + team color
-- [ ] Picking, click/box select, right-click move
-- [ ] Build menu, placement ghost, resource bar
+- [ ] #8 Instanced unit rendering by chassis + team color
+- [ ] #9 Picking, click/box select, right-click move
+- [ ] #10 Build menu, placement ghost, factory queue, resource bar
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
 ## Phase 2 — Combat + opponent (hours 20–28)
