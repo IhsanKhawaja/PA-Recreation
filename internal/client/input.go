@@ -50,7 +50,7 @@ func (a *App) handleInput(alpha float64) {
 	if a.cfg.ScreenshotPath != "" && len(in.sel) == 0 {
 		// No mouse in a capture: preselect our units so the rings show up.
 		for _, u := range a.curr.Units {
-			if u.Owner == localPlayer {
+			if u.Owner == localPlayer && u.ID < fakeIDBase {
 				in.sel = append(in.sel, u.ID)
 			}
 		}
@@ -109,7 +109,7 @@ var (
 )
 
 // drawSelection draws a ring on the surface under each selected unit (3D pass).
-func (a *App) drawSelection(alpha float64) {
+func (a *App) drawSelection() {
 	if len(a.input.sel) == 0 {
 		return
 	}
@@ -118,10 +118,9 @@ func (a *App) drawSelection(alpha float64) {
 		if !a.input.sel.has(v.state.ID) {
 			continue
 		}
-		up := v.center.Sub(a.bodyPos(v.state.Body, alpha)).Norm()
-		ground := v.center.Sub(up.Scale(v.radius - 1.5)) // just above the surface
-		for _, r := range []float64{v.radius * 1.35, v.radius * 1.45} {
-			pts := ringPoints(ground, up, r, 32)
+		ground := v.ground.Add(v.up.Scale(1.5)) // just above the surface
+		for _, r := range []float64{v.radius * 1.25, v.radius * 1.35} {
+			pts := ringPoints(ground, v.up, r, 32)
 			for k := range pts {
 				rl.DrawLine3D(vec(pts[k]), vec(pts[(k+1)%len(pts)]), selectColor)
 			}

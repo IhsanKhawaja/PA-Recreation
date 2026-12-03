@@ -10,6 +10,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -31,6 +32,11 @@ type Config struct {
 	ScreenshotPath   string
 	ScreenshotFrames int
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
+	CamDist          float64 // initial camera distance in planet radii when non-zero
+
+	// FakeUnits, if positive, appends that many client-only fake units of
+	// every chassis to each snapshot (rendering stress test; see fake.go).
+	FakeUnits int
 }
 
 // App owns the window, camera and render state.
@@ -50,7 +56,10 @@ type App struct {
 	catalog   map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
 	units     []unitView                          // this frame's interpolated units
 	hoverUnit int                                 // index into units under the cursor, -1 if none
-	input     inputState                          // selection, drag box, attack-move mode
+	fakeSurf  func(mathx.Vec3) float64            // ground radius lookup for fake units
+	light     *lighting
+	unitR     *unitRenderer
+	input     inputState // selection, drag box, attack-move mode
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -72,7 +81,19 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
-	a.curr = sim.Snapshot()
+	if cfg.FakeUnits > 0 && len(terrain) > 0 {
+		for _, d := range fakeDefs() {
+			a.catalog[d.ID] = d
+		}
+		td := terrain[0]
+		loc := geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
+		surf := make([]float64, len(td.Heights))
+		for i, h := range td.Heights {
+			surf[i] = math.Max(h, td.SeaLevel)
+		}
+		a.fakeSurf = func(d mathx.Vec3) float64 { return loc.Interpolate(d, surf) }
+	}
+	a.curr = a.snapshot()
 	a.prev = a.curr
 	radius := 500.0
 	if len(a.curr.Bodies) > 0 {
@@ -81,6 +102,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	a.cam = NewOrbitCamera(radius)
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 {
 		a.cam.Yaw, a.cam.Pitch = cfg.CamYaw, cfg.CamPitch
+	}
+	if cfg.CamDist != 0 {
+		a.cam.Dist = mathx.Clamp(cfg.CamDist*radius, a.cam.MinDist, a.cam.MaxDist)
 	}
 	if len(terrain) > 0 {
 		t := terrain[0]
@@ -105,8 +129,16 @@ func (a *App) Run() {
 	rl.SetTargetFPS(60)
 	rl.SetClipPlanes(1, 20000)
 
+	light, err := loadLighting()
+	if err != nil {
+		panic(err)
+	}
+	a.light = light
+	defer a.light.unload()
+	a.unitR = newUnitRenderer(a.light)
+	defer a.unitR.unload()
 	for _, td := range a.terrain {
-		a.planets = append(a.planets, newPlanetMesh(td))
+		a.planets = append(a.planets, newPlanetMesh(td, a.light))
 	}
 	defer func() {
 		for _, pm := range a.planets {
@@ -119,14 +151,19 @@ func (a *App) Run() {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
 		rl.SetMousePosition(int(a.cfg.Width)/2, int(a.cfg.Height)/2)
 	}
+	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
 	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
 		frame := float64(rl.GetFrameTime())
+		if frameNo > 10 {
+			timed++
+			timedSum += frame
+		}
 		a.acc += frame
 		steps := 0
 		for a.acc >= dt && steps < maxStepsPerFrame {
 			a.sim.Step(a.pending)
 			a.pending = a.pending[:0]
-			a.prev, a.curr = a.curr, a.sim.Snapshot()
+			a.prev, a.curr = a.curr, a.snapshot()
 			a.acc -= dt
 			steps++
 		}
@@ -147,10 +184,25 @@ func (a *App) Run() {
 			img := rl.LoadImageFromScreen()
 			rl.ExportImage(*img, a.cfg.ScreenshotPath)
 			rl.UnloadImage(img)
+			if timed > 0 {
+				avg := timedSum / timed
+				fmt.Printf("frames %d  avg frame %.2f ms (%.1f FPS)  units %d\n", int(timed), avg*1000, 1/avg, len(a.curr.Units))
+			}
 			return
 		}
 	}
 }
+
+// snapshot reads the sim's snapshot, plus fake units when stress testing.
+func (a *App) snapshot() protocol.Snapshot {
+	s := a.sim.Snapshot()
+	if a.fakeSurf != nil {
+		s.Units = fakeUnits(a.cfg.FakeUnits, s.Tick, terrainBody(a.terrain), a.fakeSurf, s.Units)
+	}
+	return s
+}
+
+func terrainBody(t []protocol.TerrainData) protocol.BodyID { return t[0].Body }
 
 // bodyPos interpolates body id's position between the last two snapshots.
 func (a *App) bodyPos(id protocol.BodyID, alpha float64) mathx.Vec3 {
@@ -209,7 +261,7 @@ func (a *App) draw(alpha float64) {
 
 	rl.BeginMode3D(a.cam.Camera3D())
 	for _, pm := range a.planets {
-		pm.draw(vec(a.bodyPos(pm.body, alpha)))
+		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	if h := a.hover; h.ok {
 		center := a.bodyPos(h.planet.body, alpha)
@@ -219,7 +271,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	a.drawUnits()
-	a.drawSelection(alpha)
+	a.drawSelection()
 	rl.EndMode3D()
 
 	rl.DrawFPS(12, 12)

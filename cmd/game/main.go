@@ -20,6 +20,9 @@ func main() {
 	shot := flag.String("screenshot", "", "render a few frames, save a PNG to this path, and exit")
 	yaw := flag.Float64("yaw", 0, "initial camera yaw in radians (0 = default)")
 	pitch := flag.Float64("pitch", 0, "initial camera pitch in radians (0 = default)")
+	dist := flag.Float64("dist", 0, "initial camera distance in planet radii (0 = default)")
+	frames := flag.Int("frames", 30, "with -screenshot: frames to render before saving")
+	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	flag.Parse()
 
 	cfg := sim.DefaultConfig()
@@ -35,7 +38,7 @@ func main() {
 
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
-		ScreenshotPath: *shot, ScreenshotFrames: 30, CamYaw: *yaw, CamPitch: *pitch,
+		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
 	}, world, terrain, world.DefCatalog())
 	app.Run()
 }
