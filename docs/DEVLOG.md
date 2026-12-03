@@ -107,6 +107,13 @@ Agent-driven development log. One entry per task.
 - **What went wrong:** Nothing major. I deliberately left placement validation out of command handling; it's Lane B's job when the order executes, so `applyCommands` only checks that the def is in the unit's `Builds`.
 - **How I steered / corrected the agent:** Ihsan asked for an explanation of the shared core's impact on each lane and on scope before approving development. Ihsan also said not to use subagents for this task, because the lane agents are run separately.
 
+## 2026-12-02 21:15 — Phase 0 follow-ups reviewed: rendering items folded into #8
+- **Session/branch:** main (docs only)
+- **What was built:** Nothing in code. I reviewed the two open Phase 0 follow-ups (a lighting shader to replace baked vertex-color lighting, and instanced metal-spot drawing) for their impact on the lanes.
+- **What worked:** Neither affects Lanes A or B (both are sim-only). Both would collide with Lane C's #8: two shaders and sun definitions, a throwaway instancing path, and likely conflicts in `planetmesh.go`/`app.go`. Neither is needed for core scope or performance (24 cylinder draws is negligible). So both were added to #8 as acceptance items (issue comment), and TASKS.md marks them as moved.
+- **What went wrong:** —
+- **How I steered / corrected the agent:** Ihsan asked to check how each follow-up would affect the lanes and to hold off if major issues would arise.
+
 ## 2026-12-02 21:15 — #6 Flow economy with efficiency throttling
 - **Session/branch:** `worktree-lane-b` (Lane B) → PR to main
 - **What was built:** A new pure package `internal/sim/econ`: `Account`, `Request`, `RequestFor(cost, buildRate)`, and `Step`, which computes per-resource efficiency, grants each build a factor, drains storage and clamps it to capacity. In `internal/sim`: `Player.Metal/Energy` accounts, `BuildJob` (the hand-off to #7's construction phase), `updateEconomy` (income and capacity from finished units, players in ID order, jobs in builder order), players start with full storage, economy fields in `Snapshot.Players` and in `Hash()`.
