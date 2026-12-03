@@ -1,5 +1,7 @@
 # CLAUDE.md — Orbitfall
 
+IMPORTANT: Do not edit CLAUDE.md yourself. If you think a rule should change, put a 'Suggested CLAUDE.md change' section in your PR description.
+
 Orbitfall is a 3D real-time strategy game in Go, inspired by Planetary Annihilation:
 armies fight on small spherical planets. It is a solo honors project built in a 36-hour
 sprint with Claude Code as the main developer. The human (Ihsan) is architect, reviewer,
@@ -98,7 +100,8 @@ testable, replayable, and network-ready.
 - Use instanced drawing per unit type. Target: **500 units at 60 FPS** on an M5 Pro MacBook.
 - Picking: ray–sphere intersection for ground clicks. Box select: project unit positions to
   screen space and test against the rectangle.
-- Controls: left-drag select, right-click command, middle-drag/WASD orbit camera, scroll zoom.
+- Controls: left-drag select, right-click command, middle-drag/arrow keys orbit camera, scroll zoom.
+  Letter keys (including WASD) are reserved for hotkeys and never move the camera.
   Hotkeys: B = build menu, S = stop, A = attack-move.
 
 ## Workflow
