@@ -184,8 +184,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 	mobile := u.Def.Kind == protocol.DefUnit && u.Def.Speed > 0
 	switch c.Kind {
 	case protocol.CmdStop:
-		u.Orders = nil
-		u.move = moveState{}
+		u.clearOrders()
 	case protocol.CmdMove, protocol.CmdAttackMove:
 		if !mobile || c.Body != u.Body || w.Body(c.Body) == nil {
 			return
@@ -250,8 +249,17 @@ func (u *Unit) addOrder(o Order, appendIt bool) {
 	if !appendIt {
 		u.Orders = u.Orders[:0]
 		u.move = moveState{} // the current order changed
+		u.build.forgetOrder()
 	}
 	u.Orders = append(u.Orders, o)
+}
+
+// clearOrders drops all of u's orders and the bookkeeping tied to them
+// (movement, build approach and hold range).
+func (u *Unit) clearOrders() {
+	u.Orders = nil
+	u.move = moveState{}
+	u.build.forgetOrder()
 }
 
 func (w *World) playerAlive(id protocol.PlayerID) bool {

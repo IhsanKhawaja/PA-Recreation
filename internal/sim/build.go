@@ -411,8 +411,17 @@ func (w *World) approach(u *Unit) {
 // endBuildOrder pops u's current (build) order.
 func (w *World) endBuildOrder(u *Unit) {
 	u.popOrder()
-	u.build.approach, u.build.approached, u.build.from, u.build.tries = Order{}, false, 0, 0
-	u.build.working, u.build.worked = Order{}, false
+	u.build.forgetOrder()
+}
+
+// forgetOrder clears a builder's per-order bookkeeping (approach attempts and
+// the hold-range claim). Called whenever its build order ends or its orders
+// are replaced or cleared, so a later order for the same site starts fresh:
+// without it, re-issuing a stopped build let the builder skip the approach
+// from inside hold range (T17 review).
+func (b *buildState) forgetOrder() {
+	b.approach, b.approached, b.from, b.tries = Order{}, false, 0, 0
+	b.working, b.worked = Order{}, false
 }
 
 // reached records that the builder is in range for order o: the approach

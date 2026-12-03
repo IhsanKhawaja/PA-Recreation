@@ -53,10 +53,15 @@ func pocketBase(t *testing.T) (w *World, base mathx.Vec3, c *Unit) {
 // only part of the time.
 func TestBuilderAtRangeEdgeKeepsBuilding(t *testing.T) {
 	w, c, site := pocketScene(t)
-	moves := 0
+	moves, steps, grew := 0, 0, 0
 	const ticks = 30 * TickRate
 	for range ticks {
+		before := site.Built
 		w.Step(nil)
+		steps++
+		if site.Built > before {
+			grew++
+		}
 		if len(c.Orders) > 0 && c.Orders[0].Kind == OrderMove {
 			moves++
 		}
@@ -73,10 +78,46 @@ func TestBuilderAtRangeEdgeKeepsBuilding(t *testing.T) {
 			t.Fatalf("builder dropped its build order at %.3f (orders %+v)", site.Built, c.Orders)
 		}
 	}
-	// Full rate: the launcher costs 350 metal at build rate 20, but resources
-	// throttle it, so compare against the time spent in range instead.
-	if site.Built < 0.05 {
-		t.Fatalf("launcher only %.3f built after %d ticks", site.Built, ticks)
+	// The build rate itself depends on the economy (the launcher drains
+	// storage and then throttles), so check the builder worked every tick
+	// instead: the launcher grew on all but at most one second of ticks.
+	// Before T17 it grew only on the in-range ticks of the cycle.
+	if grew < steps-TickRate {
+		t.Fatalf("launcher grew on only %d of %d ticks (%.3f built)", grew, steps, site.Built)
+	}
+}
+
+// Stopping a builder clears its hold-range claim: re-issuing the same build
+// from just outside reach (but inside hold range) walks back into reach
+// first, like any new order. Before the fix CmdStop left the claim set, so
+// the builder resumed from up to its own radius further out (T17 review).
+func TestStopClearsHoldRange(t *testing.T) {
+	w, base := combatWorld()
+	c := spawn(t, w, defs.Commander, 1, base)
+	siteDir := at(w, base, 30, 0)
+	build(w, c, defs.EnergyPlant, siteDir, false)
+	ps := structuresOf(w, defs.EnergyPlant)
+	if len(ps) != 1 || !c.build.worked {
+		t.Fatalf("test setup: want the plant started from reach (plants %d, worked %v)", len(ps), c.build.worked)
+	}
+	p := ps[0]
+	stepUntil(w, TickRate, func() bool { return false })
+	w.Step([]protocol.Command{{Player: c.Owner, Kind: protocol.CmdStop, Units: []protocol.EntityID{c.ID}}})
+	if p.Built >= 1 || len(c.Orders) != 0 {
+		t.Fatalf("test setup: want a stopped builder and an unfinished plant (built %.3f, orders %+v)", p.Built, c.Orders)
+	}
+	reach := c.Def.BuildRange + p.Def.Radius
+	moveTo(w, c, at(w, base, float64(30-reach-c.Def.Radius/2), 0))
+	if w.inBuildRange(c, p.Def, p.Pos) || !w.inHoldRange(c, p.Def, p.Pos) {
+		t.Fatalf("test setup: want the builder between reach and hold range (%.1f from the plant, reach %.0f)",
+			surfaceDist(w.Bodies[0], c.Pos, p.Pos), reach)
+	}
+	build(w, c, defs.EnergyPlant, siteDir, false)
+	if len(c.Orders) == 0 || c.Orders[0].Kind != OrderMove {
+		t.Fatalf("re-issued build skipped the approach from outside reach (orders %+v)", c.Orders)
+	}
+	if !stepUntil(w, 30*TickRate, func() bool { return p.Built >= 1 }) {
+		t.Fatalf("plant not finished after the re-issued build: %.3f (orders %+v)", p.Built, c.Orders)
 	}
 }
 
