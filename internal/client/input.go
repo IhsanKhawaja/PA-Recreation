@@ -68,8 +68,13 @@ func (a *App) handleInput(alpha float64) {
 		s := rl.GetWorldToScreen(vec(p), cam)
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
-	center := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
-	in.projected = projectUnits(a.units, a.camView(), project, center, in.projected[:0])
+	body := func(id protocol.BodyID) (mathx.Vec3, float64) {
+		if _, ok := findBody(a.curr, id); !ok {
+			return mathx.Vec3{}, 0 // in transit (body 0): nothing hides it
+		}
+		return a.bodyPos(id, alpha), a.bodyRadius(id)
+	}
+	in.projected = projectUnits(a.units, a.camView(), project, body, in.projected[:0])
 	hideOtherBodies(in.projected, a.units, a.focus)
 
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)

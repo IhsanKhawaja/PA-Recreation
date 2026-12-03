@@ -15,7 +15,13 @@ var testCam = camView{Pos: mathx.V3(0, 0, 1000), Forward: mathx.V3(0, 0, -1), Up
 
 func testProject(p mathx.Vec3) screenPt { return screenPt{400 + p.X, 300 - p.Y} }
 
-func origin(protocol.BodyID) mathx.Vec3 { return mathx.Vec3{} }
+// origin is the test planet: radius 100 at the origin (body 0 occludes nothing).
+func origin(id protocol.BodyID) (mathx.Vec3, float64) {
+	if id == 0 {
+		return mathx.Vec3{}, 0
+	}
+	return mathx.Vec3{}, 100
+}
 
 // unitAt places a unit of radius 5 on a planet of radius 100 at the given direction.
 func unitAt(id protocol.EntityID, owner protocol.PlayerID, dir mathx.Vec3) unitView {
@@ -48,6 +54,36 @@ func TestProjectUnitsCullsFarSide(t *testing.T) {
 	}
 	if r := pu[0].Radius; math.Abs(r-5) > 1e-9 {
 		t.Errorf("projected radius = %v, want 5", r)
+	}
+}
+
+// T13: orbital units just past the limb are drawn against space and must be
+// selectable; the old tangent-plane test hid them. Ground units past the limb
+// and far-side units of any height stay hidden.
+func TestProjectUnitsLimb(t *testing.T) {
+	at := func(id protocol.EntityID, dir mathx.Vec3, r float64) unitView {
+		v := unitAt(id, 1, dir)
+		v.center = dir.Norm().Scale(r)
+		return v
+	}
+	views := []unitView{
+		at(1, mathx.V3(1, 0, -0.15), 130), // orbit, just past the limb: visible against space
+		at(2, mathx.V3(1, 0, -0.15), 101), // ground, same direction: behind the planet
+		at(3, mathx.V3(0.2, 0, -1), 130),  // orbit, far side: behind the planet
+		at(4, mathx.V3(1, 0, 0.05), 101),  // ground, just in front of the limb
+		at(5, mathx.V3(0, 0, 1), 95),      // in a valley below the body radius, facing the camera
+		at(6, mathx.V3(0, 0, -1), 95),     // in a valley on the far side
+	}
+	views[5].state.Body = 0 // in transit at the far-side point: no body hides it
+	want := map[protocol.EntityID]bool{1: true, 2: false, 3: false, 4: true, 5: true, 6: true}
+	// The old test (normal facing the camera) would have hidden unit 1: prove the case is past the tangent plane.
+	if n := views[0].center.Norm(); n.Dot(testCam.Pos.Sub(views[0].center)) > 0 {
+		t.Fatal("unit 1 should be past its tangent plane")
+	}
+	for _, u := range projectUnits(views, testCam, testProject, origin, nil) {
+		if u.Visible != want[u.ID] {
+			t.Errorf("unit %d visible=%v, want %v", u.ID, u.Visible, want[u.ID])
+		}
 	}
 }
 
