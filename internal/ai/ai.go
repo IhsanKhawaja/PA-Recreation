@@ -100,6 +100,10 @@ const (
 	orbitIncome = 18.0 // ... and metal income per second
 	maxStrike   = 3    // orbital strike units (laser satellites), finished + queued
 
+	// Urgent-build priority (T19).
+	holdLow  = 0.1 // an urgent build holds other factory production once metal storage falls below this fraction
+	holdHigh = 0.5 // ... until storage is back above this fraction (or the build is done)
+
 	// Satellite targeting (T16).
 	strikePath = 150.0 // satellites take out turrets/factories this close to their path to the enemy commander first
 
@@ -830,11 +834,64 @@ func (p *Player) wantAA() bool {
 	return p.enemyAir > 0 && p.myAA < max(minAA, p.enemyAir)
 }
 
+// urgent reports whether an urgent build is underway (T19): while enemy
+// orbital units threaten the AI, its launcher is ordered or unfinished (the
+// counter-launcher), or it is up and the AI still wants units that can hit
+// orbit (wantAO) or a factory is building one.
+func (p *Player) urgent() bool {
+	if launcher == "" || !p.orbitThreat() {
+		return false
+	}
+	have := false
+	for _, s := range p.structs {
+		if s.owner == p.id && s.def == launcher {
+			if s.built < 1 {
+				return true
+			}
+			have = true
+		}
+	}
+	if !have {
+		// Ordered, the builder is on its way?
+		return slices.ContainsFunc(p.reserved, func(r reservation) bool { return r.def == launcher })
+	}
+	if p.wantAO() {
+		return true // the launcher is up and the counter units are still wanted
+	}
+	for _, f := range p.factories {
+		if len(f.Queue) > 0 && canHit(f.Queue[0], protocol.LayerOrbital) {
+			return true
+		}
+	}
+	return false
+}
+
+// updateHold decides whether non-urgent factory production is held (T19).
+// The flow economy slows every build by the same factor when metal runs out,
+// so a counter-launcher competing with six factories crawls (~7% speed). The
+// hold starts when an urgent build is underway, metal demand exceeds income
+// and storage is below holdLow; it ends when storage is back above holdHigh
+// (the urgent build then runs at full speed) or nothing urgent is left. The
+// gap keeps it from flapping. Holding only stops new queue orders, so it
+// sends no commands of its own.
+func (p *Player) updateHold() {
+	switch m := p.metal; {
+	case !p.urgent():
+		p.hold = false
+	case m.Stored >= holdHigh*m.Capacity:
+		p.hold = false
+	case m.Stored < holdLow*m.Capacity && m.Demand > m.Income:
+		p.hold = true
+	}
+}
+
 // produce keeps every finished factory busy with one item at a time. Combat
 // units alternate among those that can hit the ground (the enemy commander's
 // layer); units that can only hit air are built while wantAA holds, and then
-// every factory that can make an air-capable unit makes that first.
+// every factory that can make an air-capable unit makes that first. While
+// production is held for an urgent build, only anti-orbit units are queued.
 func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
+	p.updateHold()
 	for _, f := range p.factories {
 		if len(f.Queue) > 0 {
 			continue
@@ -876,6 +933,11 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		}
 		var item protocol.DefID
 		switch {
+		case p.hold && (ao == "" || !p.wantAO()):
+			continue // the urgent build needs the metal (T19)
+		case p.hold:
+			item = ao // the counter itself is urgent
+			p.myAO++
 		// One fabricator first, the second after a few combat units.
 		case fab != "" && p.fabs < min(wantFabs, 1+p.produced/4):
 			item = fab
