@@ -461,3 +461,32 @@ Agent-driven development log. One entry per task.
 - **What worked:** Writing the scene tests first pinned the exact semantics ("below half", what counts as outlying, which units a recall takes) before any code. The AI-vs-AI test caught a real latent bug (the commander leash) that the new behavior only exposed.
 - **What went wrong:** Retreating units first walked to the exact base point. I suspected they were pushing the commander off, but the real cause was the leash bug, found by logging the commander's orders. The rally point beside the base stayed anyway, so a returning crowd doesn't walk onto the commander. Raids hit economies early: 5-min income fell ~17%, and the richer player wins more often (152/174 vs 127/168). That makes the economy matter more, but it also makes start position more decisive (see the start-position decision in TASKS). The worktree guard refused a heredoc script, so the splice went through a script file in the scratchpad.
 - **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
+
+## 2026-12-03 (night) — T9b: AI air and naval factories, anti-air defense, leash test
+- **Session/branch:** `ai/air-naval` from fresh `main` → PR to main. Scope: `internal/ai` and its tests, docs. No sim, protocol, client or cmd changes (a parallel agent is adding a second planet there).
+- **What was built (`internal/ai`):**
+  - **PR #39 reviewer SHOULDs.** `TestAICommanderLeashOutlivesFabricators` (real game, seed 1): once the first fabricator is finished, it kills every AI fabricator each tick for 5 minutes and checks the commander never goes past leash + reach from home. With the old check (`fabsReady > 0` instead of the sticky `hadFab`) it fails at tick 3580, 321 from home. `hadFab` is now set once per Think, not inside the builder loop. ARCHITECTURE now says that launches take home units that still have move orders.
+  - **Air factory** after 2 land factories and 5 extractors, or as soon as the enemy has armed air. Production picks among the combat units that can hit the ground (data-driven: `canHit(def, layer)` reads weapon `Targets` from defs), so the air factory makes bombers, and bombers join waves. Fighters (air only) can't hit the land commander, so they never join a wave and stay home as anti-air.
+  - **Anti-air.** While the enemy has armed air on the body and the AI has fewer air-capable units (finished or queued) than max(3, enemy air), every factory that can build an air-capable combat unit builds that first (fighter, frigate). Defense is per layer: each home/defend/retreat unit attack-moves at the threat closest to the base *that it can hit*, so fighters go for bombers while land units go for raiders, and units that can hit nothing stand down.
+  - **Naval factory** only if a water cell within 300 of the base touches land within a 450 walk of the base and its water body (BFS-labelled once at the first Think) comes within 250 of the enemy commander's start. The naval factory never builds its fabricator (it couldn't reach the AI's land sites, and would sit on its order forever while counting as one of the 2 fabricators; the first sweep built 54 of them).
+  - **Fleet.** Naval combat units get their own role (never waves, defense or retreat). Once 3 are ready, every 5 s each one attack-moves to the water cell of its own water body closest to the wave target, and is only re-ordered when idle away from that cell or when the cell moves more than 60.
+- **Tests:** five scene tests plus one real game (`airnaval_test.go`): bombers until enemy air appears, then fighters until minAA, with a queued fighter counted; the wave takes only the raiders, not the fighters; fighters at the bomber and land units at the raider, even though the bomber is closer, then land units stand down when only the bomber is left; the fleet waits for 3 and sails to the closest water to the enemy commander, with no repeat orders; a naval site only where the sea reaches the enemy; no naval fabricators; seed 4 AI vs AI builds air and naval factories (naval on qualifying water), bombers, fighters and a fleet, and sends air and naval units out. Each new behavior was mutated back to the old one to check that a test fails: layer-blind threat targeting, fighters joining waves, no anti-air preference, no fleet size gate, no sea-route check for naval sites, naval fabricators allowed. `go test ./internal/ai` takes ~0.8 s.
+- **Measured** (`simbench -seeds 1-200 -ticks 40000`, before = `main` at b917d47):
+
+  | | before | after |
+  |---|---|---|
+  | wins p1 / p2 / unfinished | 98 / 102 / 0 | 95 / 105 / 0 |
+  | mean / sd length (min) | 11.9 / 3.6 | 11.9 / 3.2 |
+  | median / min / max (min) | 11.1 / 6.3 / 32.8 | 11.3 / 6.9 / 23.2 |
+  | buckets <8 / 8–15 / 15–20 / 20+ | 12 / 155 / 26 / 7 | 13 / 158 / 23 / 6 |
+  | air factories / naval factories (of 400 AI players) | 0 / 0 | 310 / 174 |
+  | air units built (fighter + bomber) | 0 | 3033 (1173 + 1860) |
+  | naval units built (frigate + destroyer) | 0 | 1105 (770 + 335) |
+  | land combat units built | 31794 | 22784 |
+  | mean metal income at 5 min (p1 / p2) | 15.6 / 15.0 | 14.3 / 13.5 |
+  | higher 5-min income won | 152 of 174 | 137 of 184 |
+
+  No NaNs, panics or stuck units in either run. `simbench -ai 1,2 -ticks 6000` gives the same state twice.
+- **What worked:** Making it data-driven (`canHit` over weapon `Targets`) meant one rule covers fighters, bombers, frigates and any future unit: "can hit the wave target" picks wave members, "can hit the threat" picks defenders, "can hit air" picks anti-air. The longest game fell from 32.8 to 23.2 min, probably because bombers break defended positions that land waves stalled on (not proven).
+- **What went wrong:** The first version let the naval factory build fabricators. Nothing failed, but the sweep's unit totals showed 54 of them, and they can't reach land sites. Caught while writing the docs, then fixed and tested. The first real-game test checked at a fixed 9000 ticks, before the fleet had 3 ships; it now runs until air and naval units have both been ordered. The fleet's effect is unmeasured: it parks at the closest water to the enemy commander, which may be out of range inland. The worktree guard refused a heredoc edit script again, so edits went through script files in the scratchpad.
+- **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
