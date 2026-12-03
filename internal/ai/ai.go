@@ -168,7 +168,7 @@ type wave struct {
 type strength struct{ hp, dps float64 }
 
 func (s *strength) add(hp, dps float64) { s.hp += hp; s.dps += dps }
-func (s strength) value() float64       { return s.hp * s.dps }
+func (s strength) value() float64       { return float64(s.hp * s.dps) }
 
 // dpsOf is a def's damage per second (0 if unarmed).
 func dpsOf(d *defs.Def) float64 {
@@ -480,7 +480,7 @@ func (p *Player) cellsNear(dir mathx.Vec3, r float64) []int32 {
 	}
 	var tmp []cd
 	for i, c := range p.td.Cells {
-		if d := c.AngleTo(dir) * p.td.Radius; d <= r {
+		if d := float64(c.AngleTo(dir) * p.td.Radius); d <= r {
 			tmp = append(tmp, cd{int32(i), d})
 		}
 	}
@@ -520,7 +520,7 @@ func (p *Player) landDistances(start int32) []float64 {
 			if p.td.Water[n] {
 				continue
 			}
-			if d := cur.d + p.td.Cells[cur.c].AngleTo(p.td.Cells[n])*p.td.Radius; d < dist[n] {
+			if d := cur.d + float64(p.td.Cells[cur.c].AngleTo(p.td.Cells[n])*p.td.Radius); d < dist[n] {
 				dist[n] = d
 				heap.Push(h, cellDist{n, d})
 			}
@@ -1120,7 +1120,7 @@ func (p *Player) rally() mathx.Vec3 {
 		toward = p.base.AnyPerp()
 	}
 	a := rallyDist / p.td.Radius
-	return p.base.Scale(math.Cos(a)).Add(toward.Norm().Scale(math.Sin(a))).Scale(p.td.Radius)
+	return p.base.Scale(mathx.Cos(a)).Add(toward.Norm().Scale(mathx.Sin(a))).Scale(p.td.Radius)
 }
 
 // retreat sends a wave home once fewer than half of its units at launch are
