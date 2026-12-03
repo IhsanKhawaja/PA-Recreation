@@ -137,3 +137,47 @@ type TerrainData struct {
 	Neighbors  [][]int32    // cell adjacency
 	MetalSpots []int32      // cell indices
 }
+
+// DefKind says whether a definition is a mobile unit or a structure.
+type DefKind uint8
+
+// Definition kinds.
+const (
+	DefUnit DefKind = iota
+	DefStructure
+)
+
+// Chassis is the primitive shape the client draws for a definition.
+type Chassis uint8
+
+// Chassis shapes (CLAUDE.md: bot = sphere, vehicle = box, air = cone,
+// naval = flat box, structures = cylinders/boxes).
+const (
+	ChassisSphere   Chassis = iota // bots, commander
+	ChassisBox                     // vehicles
+	ChassisCone                    // air
+	ChassisFlatBox                 // naval
+	ChassisCylinder                // round structures
+	ChassisBlock                   // square structures
+)
+
+// Cost is an amount of each resource.
+type Cost struct {
+	Metal  float64
+	Energy float64
+}
+
+// DefInfo is the client-facing part of a unit/structure definition. The sim
+// produces the full catalog once at startup (like TerrainData) so the client
+// can draw and offer builds without importing the sim's definitions table.
+type DefInfo struct {
+	ID      DefID
+	Name    string
+	Kind    DefKind
+	Layer   Layer
+	Chassis Chassis
+	Radius  float64
+	Cost    Cost
+	Builds  []DefID // what this builder/factory can build, in menu order
+	Hotkey  string  // single lowercase letter; unique within one build menu
+}
