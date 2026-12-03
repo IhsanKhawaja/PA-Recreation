@@ -129,7 +129,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (demand·dt))`, so storage drains before throttling. A build progresses at the minimum efficiency of the
   resources it requests and consumes both at that rate. Surplus above capacity is wasted.
 - **Construction** (`build.go`, Lane B): `collectBuilds` (called from the economy phase, read-only) lists
-  builders working on a placed structure within `BuildRange + radius`, plus finished factories with a queue.
+  builders working on a placed structure within `BuildRange + radius` (or hold range, see T17 below), plus finished factories with a queue.
   `updateConstruction` applies the granted progress (`Req.Progress × Factor × dt`; health rises with
   progress), then in unit-ID order: places a structure at `Built = 0` when its builder is in range, joins
   an unfinished structure of the same def at the same spot (group build orders), inserts an `OrderMove`
@@ -140,6 +140,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     with no progress means the site is unreachable and the build order is dropped. Reaching range resets the
     count, so a builder pushed away mid-build always walks back. Before T10 any second approach for the same
     order dropped it, abandoning half-built structures (found by the T9c AI work).
+  - *Reach and hold range (T17 fix):* **reach** = `BuildRange + structure radius` (center distance). An approach
+    move walks in until the builder is within reach, and a builder starts work (or places a new site) within reach.
+    Once it has reached range for an order (`buildState.working`, hashed), it **keeps** working while within
+    **hold range** = reach + its own radius (BuildRange measured edge to edge); only beyond that does it approach
+    again (`canWork`; `collectBuilds` uses the same rule). Before T17 a builder stopped exactly at the edge of reach;
+    a fraction of a unit of push (separation, usually out of a structure it overlapped) took it out of range, it
+    walked back in, the approach popped at the edge again, and it cycled every 2–5 ticks forever, building only
+    part of the time. That was every "stuck commander" in the sweep (12 of 200 games → 0). An approach move also
+    ends when it **stalls** (movement's `stall` counter, no progress): after `StallTicks` within hold range the
+    builder works from there (it counts as reached); after `approachGiveUp` (3 s) anywhere, the re-approach rule
+    decides (usually: no progress, order dropped). Before, only terrain could end a move short of its target.
   - *Assist (T10):* an `OrderBuild` with `Target` set behaves like any helper. An `OrderAssist` on a finished
     factory walks into range and emits a `BuildJob` with `Assist` set and `Target` = the factory, at the
     builder's `BuildRate` for the factory's current queue item (`Unit.producing`); its progress goes to the
