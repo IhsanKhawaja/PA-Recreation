@@ -113,3 +113,10 @@ Agent-driven development log. One entry per task.
 - **What worked:** Tests check invariants every tick (no NaN, unit-length tangent heading, snap within 0.01 of `HeightAt` / exactly sea level / air altitude, cached cell correct). Covered: a land unit arriving across its landmass in distance/speed + 30 ticks; exact and near-antipodal targets; turn rate; land/naval never crossing (the test asserts both units really hit a shore); air crossing water; queued orders and Stop; 50 mixed units giving the same hash.
 - **What went wrong:** All tests passed first time, which made me suspicious. The passability test would also have passed if neither unit ever reached a shore, so I added an assertion that both were actually blocked. They were. The worktree-isolation guard also refused a combined sed+heredoc doc-update command, so I split it up.
 - **How I steered / corrected the agent:** Ihsan asked to finish #4 once #1 merged. #4 needs #2's steering, which wasn't built, so I asked. Ihsan chose to do #2 first as its own PR, then wire the A* waypoints into it to finish #4.
+
+## 2026-12-02 21:15 — Phase 0 follow-ups reviewed: rendering items folded into #8
+- **Session/branch:** main (docs only)
+- **What was built:** Nothing in code. I reviewed the two open Phase 0 follow-ups (a lighting shader to replace baked vertex-color lighting, and instanced metal-spot drawing) for their impact on the lanes.
+- **What worked:** Neither affects Lanes A or B (both are sim-only). Both would collide with Lane C's #8: two shaders and sun definitions, a throwaway instancing path, and likely conflicts in `planetmesh.go`/`app.go`. Neither is needed for core scope or performance (24 cylinder draws is negligible). So both were added to #8 as acceptance items (issue comment), and TASKS.md marks them as moved.
+- **What went wrong:** —
+- **How I steered / corrected the agent:** Ihsan asked to check how each follow-up would affect the lanes and to hold off if major issues would arise.
