@@ -309,5 +309,6 @@ func (a *App) draw(alpha float64) {
 	a.drawHUD()
 	help := "left: select (drag = box, shift = add)   right: move / attack   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   esc: cancel / quit"
 	rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
+	a.drawGameOver() // gameover.go: on top of everything
 	rl.EndDrawing()
 }
