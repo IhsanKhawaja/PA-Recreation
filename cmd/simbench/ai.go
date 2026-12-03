@@ -1,0 +1,32 @@
+package main
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+)
+
+// withAI wraps w in an AI driver for the comma-separated player IDs in list
+// ("" = no AI, plain world).
+func withAI(w *sim.World, list string) (ai.Sim, error) {
+	if list == "" {
+		return w, nil
+	}
+	td, ok := w.Terrain(1)
+	if !ok {
+		return nil, fmt.Errorf("-ai: body 1 has no terrain")
+	}
+	var players []*ai.Player
+	for _, f := range strings.Split(list, ",") {
+		n, err := strconv.Atoi(strings.TrimSpace(f))
+		if err != nil || n < 1 || n > len(w.Players) {
+			return nil, fmt.Errorf("-ai: bad player %q (have players 1..%d)", f, len(w.Players))
+		}
+		players = append(players, ai.New(protocol.PlayerID(n), td))
+	}
+	return ai.NewDriver(w, players...), nil
+}

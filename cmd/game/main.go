@@ -5,6 +5,7 @@ import (
 	"flag"
 	"runtime"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
@@ -25,6 +26,7 @@ func main() {
 	demoPlace := flag.String("demo-place", "", "with -screenshot: select own units and place this structure def")
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
+	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	flag.Parse()
 
 	cfg := sim.DefaultConfig()
@@ -38,10 +40,17 @@ func main() {
 		}
 	}
 
+	// The client talks to the world through the AI driver, which adds the
+	// computer player's commands to each step (same interface as the world).
+	var game client.Sim = world
+	if *useAI && len(terrain) > 0 && len(world.Players) >= 2 {
+		game = ai.NewDriver(world, ai.New(world.Players[1].ID, terrain[0]))
+	}
+
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget,
-	}, world, terrain, world.DefCatalog())
+	}, game, terrain, world.DefCatalog())
 	app.Run()
 }
