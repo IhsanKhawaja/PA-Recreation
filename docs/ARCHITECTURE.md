@@ -1,7 +1,7 @@
 # Orbitfall Architecture
 
-Written from the code as of the Phase 1 kickoff (#1: shared unit core). CLAUDE.md has the rules; this
-file describes what actually exists.
+Written from the code; last updated at the end of Phase 1 (#1–#10 merged, plus the AI opponent).
+CLAUDE.md has the rules; this file describes what actually exists.
 
 ## Packages and dependencies
 
@@ -25,7 +25,7 @@ cmd/simbench ──► internal/sim
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 7 structures and 13 units, with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
-| `internal/client` | raylib window, orbit camera, planet mesh, frame loop. **Never imports sim.** | protocol, mathx, raylib |
+| `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. | sim, defs, ai |
@@ -167,31 +167,123 @@ without the client importing the sim.
 
 ## Client (`internal/client`)
 
-- **Loop (`App.Run`):** opens the window (MSAA, vsync, 60 FPS target) and sets clip planes
-  to 1..20000, because raylib's default far plane is 1000. Each frame it adds the frame time
-  to an accumulator, takes fixed `1/TickRate` steps (at most 5 per frame), and interpolates
-  body positions with `alpha = acc/dt`.
-- **Planet mesh:** one raylib `Mesh` per body with terrain. Water vertices are flattened to sea level
-  and shaded by depth. Land is colored from a height ramp (beach, green, forest, brown, rock, snow).
-  Lambert lighting from a fixed sun is baked into the vertex colors, so the default shader is
-  enough. Vertex buffers are Go slices kept alive on `planetMesh`.
-- **Metal spots:** gold cylinders along the surface normal.
-- **Hover:** each frame, the mouse ray is picked against every body's visible surface with
-  `geo.RaySurface`. A marker is drawn at the hit, and the overlay shows the cell, land/water/metal and the height
-  relative to sea level. Lane C builds click/build placement on this.
-- **Units (placeholder, `units.go`):** `interpolateUnits` merge-joins `prev`/`curr` snapshot
-  units by ID (new units don't lerp from the origin) and looks up `DefInfo` from the catalog.
-  `drawUnits` draws team-colored spheres resting on the surface. `pickUnit` ray-tests them, and
-  the overlay names the hovered unit. Lane C (#8) replaces `drawUnits` with instanced chassis.
-- **cgo gotcha:** pass raylib a pointer to a standalone `rl.Mesh`, never `&someStruct.mesh`.
-  cgo checks the whole allocation behind the pointer, and a struct that also holds other Go
-  pointers panics with "Go pointer to unpinned Go pointer".
-- **OrbitCamera:** yaw, pitch and distance around the focused body. Middle-drag or the arrow keys
-  orbit and scroll zooms. **Letter keys are never camera controls**: they are reserved for
-  structure/unit hotkeys. Orbit and zoom speed scale with altitude. Pitch is clamped to ±83°, so the
-  camera never flips at the poles.
-- **Debug flags on `cmd/game`:** `-seed`, `-yaw`, `-pitch`, and `-screenshot path`
-  (renders 30 frames, saves a PNG and exits). The screenshot flag lets agents check visuals themselves.
+The client sees the world only through `TerrainData` and `DefInfo` (sent once at startup) and
+`Snapshot` (every tick), and it acts only by appending `protocol.Command`s to `App.pending`, which
+go into the next `Sim.Step`. It never imports `internal/sim`. **Pure vs raylib split:** every file
+with real logic has no raylib calls and is unit tested (`selection.go`, `chassis.go`, `hud.go`,
+`fake.go`). The raylib files (`input.go`, `unitdraw.go`, `hudraw.go`, `shader.go`, `planetmesh.go`,
+`camera.go`, `app.go`) read input, draw, and call into them.
+
+**Frame loop (`App.Run`).** Window with MSAA and vsync, a 60 FPS target, clip planes 1..20000 (raylib's
+default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first. Each frame:
+- add the frame time to an accumulator and take fixed `1/TickRate` sim steps (at most 5 per frame);
+- `interpolateUnits` with `alpha = acc/dt`;
+- `demoMouse` (screenshot mode only), then `updateHover`, `handleInput`;
+- draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
+
+**Lighting (`shader.go`).** One model for everything: a fixed `sunDir`, Lambert plus a 0.3 ambient floor.
+Two vertex shaders share one fragment shader:
+- `litVS`, for the planet through `DrawMesh`;
+- `litInstancedVS`, for units, ghosts and metal pads through `DrawMeshInstanced`. It uses raylib's
+  `instanceTransform` attribute, and the normal matrix is an inverse-transpose so non-uniform chassis
+  scales stay lit correctly.
+
+raylib v0.63 binds the names `vertexPosition`, `vertexNormal`, `vertexColor`, `instanceTransform`, `mvp`,
+`matModel` and `colDiffuse` automatically. Materials *borrow* the shaders through `borrowedMaterial`,
+which restores the default shader before `UnloadMaterial`, so a shared shader is never unloaded twice.
+
+**Planet mesh (`planetmesh.go`).** One raylib `Mesh` per body. Water vertices are flattened to sea
+level and colored by depth; land comes from a height ramp. The vertex colors are **unlit albedo** and
+the shader applies the sun. Metal spots are instanced cylinder pads. `pick` uses `geo.RaySurface`.
+
+**Units (`units.go`, `chassis.go`, `unitdraw.go`).**
+- `interpolateUnits` merge-joins `prev`/`curr` by ID and lerps `Pos` and `Forward`. New units are drawn
+  where they spawn. Each `unitView` gets:
+  - `xform`, the chassis transform;
+  - `ground` and `up`, used for rings;
+  - `center` and `radius`, used for picking.
+- `chassisShapes` maps each `protocol.Chassis` to a raylib unit primitive and a local affine. Every
+  shape rests on the ground, with the unit frame X = right, Y = up (surface normal), Z = forward:
+
+  | Chassis | Primitive |
+  |---|---|
+  | bot | sphere |
+  | vehicle | box |
+  | air | cone lying nose-forward |
+  | naval | flat box |
+  | structures | cylinder or block |
+
+- `instanceTransform` builds the world matrix. `unitFrame` falls back to any tangent when `Forward` is
+  zero or parallel to up. Units under construction are drawn at 30%→100% size (`buildScale`) and translucent.
+- `unitRenderer` makes one `DrawMeshInstanced` call per (chassis, team, finished/ghost) bucket. Opaque
+  units are drawn first, ghosts after. Measured at the 60 FPS vsync cap with 500, 2000 and 5000 units,
+  and with 2000 selected.
+
+**Selection and orders (`selection.go`, `input.go`).**
+- `projectUnits` projects each unit to the screen through a `projectFunc`, so tests use a fake
+  orthographic projection. Units on the far side of the planet (normal facing away from the camera)
+  or behind the camera are not selectable.
+- Click and box select:
+  - a click is a gesture under 6 px: `pickAt` (screen distance ≤ the projected radius, with an 8 px minimum);
+  - a drag is `boxSelect`;
+  - shift adds;
+  - clicking empty ground deselects;
+  - only `localPlayer` (1) units can be selected.
+- `selection` is a sorted ID set. `prune` drops dead units and units that changed owner every frame.
+- Right-click order:
+  - enemy unit: `CmdAttack`;
+  - terrain: `CmdMove` (shift = `Append`);
+  - **A** then right-click: `CmdAttackMove`;
+  - **S**: `CmdStop`.
+- Selected units get a double ring on the surface (immediate-mode lines), and the drag box is drawn while dragging.
+
+**Build menu, placement, factory queue, resource bar (`hud.go`, `hudraw.go`).**
+- **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
+  `ctxFactory` → `ctxUnits`. Build-list letters come from the catalog `Hotkey`s. A factory letter shadows
+  a global one; that's how later context keys work (P = fabricator in a factory menu, P = patrol with
+  units selected): add a binding, no rewrite. Esc cancels placement, then closes the menu, then quits.
+- `selectionRoles` splits the selection into builders (mobile units with `Builds`) and finished
+  factories of the first factory's def.
+- **Build menu** (B, bottom-left): picking a structure starts placement.
+- **Placement:** `placeEnv.place` mirrors the sim's `placement()` in `sim/build.go`:
+  - metal-spot defs snap to the nearest spot within `metalSnapDist`;
+  - the center cell must be land, or water for naval structures;
+  - no great-circle overlap with structures on the body, except the player's own unfinished structure
+    of the same def, which the ghost snaps onto ("assist").
+
+  A throwaway test against `World.CanPlace` agreed 21000/21000. Keep the two in sync if the rules change
+  (`internal/ai` has a third copy; see TASKS).
+- **Ghost:** green or red with a reason. Left-click sends `CmdBuild` (shift keeps placing and sets
+  `Append`). Right-click or Esc cancels.
+- **Factory panel** (bottom-right): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
+  Right-click sends `CmdCancelQueue`. Counts come from `UnitState.Queue`.
+- **Resource bar** (top center): stored/capacity, income and demand, and "LOW METAL: builds at N%" when
+  `efficiency` (same formula as `sim/econ`) is below 1.
+- UI rows swallow clicks, so they never reach selection or orders.
+
+**Fake units (`fake.go`).** `-fakeunits N` adds client-only units of every chassis (owners 1 and 2,
+drifting) to each snapshot the client reads. Their IDs are ≥ 2^30, so snapshots stay sorted and the sim
+drops orders that name them.
+
+**Camera (`camera.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
+speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
+
+**Flags on `cmd/game`.**
+
+| Flag | What it does |
+|---|---|
+| `-seed` | world seed |
+| `-ai` | computer opponent for player 2 (default true) |
+| `-yaw`, `-pitch`, `-dist` | initial camera; `-dist` is in planet radii |
+| `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
+| `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
+| `-fakeunits N` | rendering and selection stress test |
+
+`simbench` prints the `-yaw/-pitch` that center each commander.
+
+**cgo gotcha.** Pass raylib a pointer to a standalone `rl.Mesh`, never `&someStruct.mesh`. cgo checks
+the whole allocation behind the pointer, and a struct that also holds other Go pointers panics with
+"Go pointer to unpinned Go pointer".
 
 ## Determinism guarantees (tested)
 
@@ -225,4 +317,7 @@ without the client importing the sim.
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - No combat yet: AI waves walk to the enemy commander and stop there.
-- Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
+- Lighting is a fixed sun in `shader.go`. A moving sun means updating the `sunDir` uniform per frame.
+- Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
+  `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
+- The client doesn't draw planned paths, factory production progress, or rally points (none are in the protocol yet).

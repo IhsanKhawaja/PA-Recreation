@@ -78,12 +78,55 @@ For each PR, in the order Ihsan gives:
 6. Push the resolution to the PR branch, `gh pr merge N --merge`, then `git pull` on main.
 7. After merging, PRs that each appended to DEVLOG will conflict with each other. That's expected; repeat from step 2.
 
+## Reviewer subagent (from 2026-12-03)
+Ihsan added `docs/reviewer.md`, a review checklist with `[BLOCKER]/[SHOULD]/[NIT]` findings and a
+`VERDICT: READY / CHANGES NEEDED` line. After opening a PR, the authoring session starts a **reviewer
+subagent on the Haiku model** that follows the Merging procedure above. Ihsan gave explicit permission
+for it to merge (`gh pr merge N --merge`) and fetch main, **unless**:
+- a check fails or a BLOCKER is found;
+- there's a `.go` conflict, or an `.md` conflict where one side contradicts or rewrites the other's line;
+- a decision is needed;
+- the merge command is refused (it then reports the command for Ihsan).
+
+It may resolve only append-only `.md` conflicts and never fixes code. SHOULD/NIT findings don't block a
+merge; the author follows up in a later PR (e.g. #23 fixed #19's `CmdCancelQueue` `Append`).
+
+Notes:
+- `reviewer.md` itself says `model: sonnet` and "read-only"; Ihsan's instruction (Haiku, may merge)
+  overrides it. To make it a registered agent type, it would go in `.claude/agents/reviewer.md`.
+- A subagent runs once, so a new one is started per PR. Brief it with the PR number, branch, what's in
+  scope, and anything unusual that's intended (e.g. a cherry-picked commit shared with another PR).
+- Check its report against GitHub before relaying it. So far its reports have been accurate, and it
+  stopped correctly on a same-line TASKS conflict (#25 vs #26).
+
 ## Claude Code permissions (observed)
 - `gh pr merge`, and deleting remote branches, are blocked by the auto-mode safety check unless Ihsan
   **directly** asks in the current message (approving a plan that contains the step was not enough).
   If blocked, don't work around it: give Ihsan the command (e.g. `! gh pr merge N --merge`).
 - `rm -rf` in a command gets it denied; use `git worktree`/`git branch -d` style safe commands.
 
+## Lessons from Lane C (Phase 1)
+- **Dependent PRs without stacking:** when PR B needs a change from an unmerged PR A, cherry-pick A's
+  commit into B (byte-identical). Git sees identical changes, so A and B merge in either order (#19 and #22).
+  Say so in both PR bodies so the reviewer expects the overlap.
+- **Contract gaps:** when a lane needs data the protocol doesn't carry, add the field (additive, called out)
+  and raise who fills it on the sim side as a decision with options, rather than editing another lane's
+  package. Ihsan chose "Lane C fills it in a small follow-up PR" for #10.
+- **Mirror rules against the real code:** a client-side copy of sim rules (placement) should be checked
+  against the sim once it lands. A throwaway test that imports both, deleted afterwards because the client
+  must not import the sim, found two differences.
+- **Parallel docs PRs collide:** two lanes ticking the same TASKS line conflict even when they agree.
+  Close the redundant PR rather than merging an empty diff (#25 closed in favor of #26).
+- **`Closes #N` only when fully done**, otherwise `Part of #N`, and tick TASKS in the PR that finishes it.
+- **Screenshots:** `-screenshot` ignores the keyboard, because stray keypresses while the capture window had
+  focus once turned on attack-move. Use `-demo-place/-demo-target` to show UI states without a mouse.
+- **Worktree-isolated sessions** can't run git against the main checkout or other worktrees, so they can't
+  `git pull` main there. Ihsan pulls the main checkout. Compound shell commands that look like they touch
+  other paths can also be refused; split them into plain commands.
+- **DEVLOG dates:** use local time. Merge timestamps from GitHub are UTC and can be a day ahead.
+
 ## Gotchas found so far
 - **cgo:** pass raylib a standalone `rl.Mesh`, never `&someStruct.mesh` (see ARCHITECTURE.md, Client).
 - **Determinism:** never iterate a map where order matters, keep slices sorted by ID, and add new state to `Hash()`.
+- **`protocol.UnitState` holds a slice (`Queue`)**, so it's no longer comparable: use `reflect.DeepEqual`, not `==` or `slices.Equal`.
+- **raylib Esc:** the client calls `SetExitKey(KeyNull)` and quits itself, so Esc can cancel menus first.
