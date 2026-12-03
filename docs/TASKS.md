@@ -36,7 +36,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #6 Flow economy with efficiency throttling (tests first)
   - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
 - [x] #7 Commander + fabricators build structures; factories with build queues
-  - [ ] Follow-up (#10, protocol): the factory UI needs each factory's queue and current progress in `UnitState` (additive). The sim has them (`Unit.Queue`, `Unit.build.progress`).
+  - [ ] Follow-up (#10, protocol): the factory UI needs each factory's queue and current progress in `UnitState` (additive). The sim has them (`Unit.Queue`, `Unit.build.progress`). PR #19 adds `UnitState.Queue` (protocol only; the sim still needs to fill it). Progress isn't in the protocol yet.
   - [ ] Follow-up: `CmdQueueUnit` ignores `Append` (it always adds to the back, the usual RTS behavior). Decide whether `Append=false` should replace the queue.
   - [ ] Follow-up: right-clicking an unfinished friendly structure should send an "assist" order. Today builders only join a structure when given the same build order at the same spot.
   - [ ] Follow-up: factory rally points. New units stand at the factory exit; #3 separation pushes the next one aside, so it works, but they pile up there until moved.
@@ -46,9 +46,11 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up (#8): metal-spot pads are noticeably dimmer under the new shader lighting than the old bright-gold markers; raise their albedo or emissive so spots stay easy to find (noticed during the #17 merge check).
   - [ ] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement).
 - [x] #9 Picking, click/box select, right-click move
-  - [ ] Follow-up (#9): right-click on an enemy unit should send `CmdAttack`; for now right-click always moves to the terrain point.
+  - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
-- [ ] #10 Build menu, placement ghost, factory queue, resource bar
+- [ ] #10 Build menu, placement ghost, factory queue, resource bar (client side done in PR #19; waits on the sim filling the two new protocol fields, below)
+  - [x] Decided (Ihsan): option A. PR #22 fills `DefInfo.NeedsMetalSpot` (`defs.Info`) and `UnitState.Queue` (`World.Snapshot`). Tick #10 once #19 and #22 are both merged.
+  - [ ] Follow-up (#10): no screenshot of the factory panel yet, because no factory exists until #7 lands. Its logic is unit tested.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
 ## Phase 2 — Combat + opponent (hours 20–28)

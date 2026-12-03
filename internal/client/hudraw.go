@@ -1,0 +1,231 @@
+package client
+
+import (
+	"fmt"
+	"math"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+var (
+	panelBG     = rl.NewColor(10, 14, 24, 210)
+	panelHover  = rl.NewColor(60, 80, 120, 230)
+	panelActive = rl.NewColor(50, 120, 70, 230)
+	textDim     = rl.NewColor(170, 175, 190, 255)
+	ghostOK     = rl.NewColor(90, 255, 120, 140)
+	ghostBad    = rl.NewColor(255, 70, 60, 150)
+	metalCol    = rl.NewColor(150, 200, 255, 255)
+	energyCol   = rl.NewColor(255, 220, 90, 255)
+	warnCol     = rl.NewColor(255, 90, 70, 255)
+)
+
+// hudBottom is the y of the bottom edge of the panels (above the help line).
+func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 40 }
+
+// layoutPanels places the build menu (bottom-left) and factory panel
+// (bottom-right) rows for this frame's selection.
+func (a *App) layoutPanels() {
+	in := &a.input
+	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
+	if in.menuOpen {
+		in.buildRows = menuRects(len(in.roles.buildMenu), 12, hudBottom())
+	}
+	if len(in.roles.factories) > 0 {
+		in.factoryRows = menuRects(len(in.roles.factoryMenu), float64(rl.GetScreenWidth())-panelWidth-12, hudBottom())
+	}
+}
+
+// drawPlacementGhost draws the structure being placed (3D pass).
+func (a *App) drawPlacementGhost(alpha float64) {
+	in := &a.input
+	info, ok := a.catalog[in.placing]
+	if !ok || !in.placeShown {
+		return
+	}
+	col := ghostOK
+	if !in.place.OK {
+		col = ghostBad
+	}
+	shape := shapeOf(info.Chassis)
+	up := in.place.Pos.Norm()
+	ground := a.bodyPos(in.placeBody, alpha).Add(in.place.Pos)
+	xf := instanceTransform(shape, ground, up, mathx.Vec3{}, info.Radius, 1)
+	a.unitR.scratch = append(a.unitR.scratch[:0], toMatrix(xf))
+	a.unitR.drawBucket(shape.mesh, col, a.unitR.scratch)
+	col.A = 255
+	drawRing(ground.Add(up.Scale(1)), up, info.Radius, col)
+}
+
+// drawHUD draws the resource bar, build menu, factory panel and placement
+// hint (2D pass).
+func (a *App) drawHUD() {
+	in := &a.input
+	mouse := mousePt()
+	a.drawResourceBar()
+
+	if in.menuOpen && len(in.buildRows) > 0 {
+		title := "BUILD  (letter = pick, B/Esc = close)"
+		drawPanelTitle(in.buildRows[0], title)
+		for i, d := range in.roles.buildMenu {
+			r := in.buildRows[i]
+			bg := panelBG
+			switch {
+			case d.ID == in.placing:
+				bg = panelActive
+			case r.contains(mouse):
+				bg = panelHover
+			}
+			drawRow(r, bg, d, "")
+		}
+	}
+	if len(in.factoryRows) > 0 {
+		ro := &in.roles
+		title := fmt.Sprintf("%s x%d  queue %d  (click/key +1, shift +5, right-click -1)", ro.factory.Name, len(ro.factories), len(ro.queue))
+		drawPanelTitle(in.factoryRows[0], title)
+		for i, d := range ro.factoryMenu {
+			r := in.factoryRows[i]
+			bg := panelBG
+			if r.contains(mouse) {
+				bg = panelHover
+			}
+			extra := ""
+			if n := queueCount(ro.queue, d.ID); n > 0 {
+				extra = fmt.Sprintf("x%d", n)
+			}
+			drawRow(r, bg, d, extra)
+		}
+	}
+	if info, ok := a.catalog[in.placing]; ok {
+		msg := "placing " + info.Name + ": left-click build (shift = keep placing), right-click/Esc cancel"
+		col := textDim
+		if in.placeShown && in.place.Assist {
+			msg = "assist: left-click to help build this " + info.Name
+		}
+		if in.placeShown && !in.place.OK {
+			msg = "can't build here: " + in.place.Reason
+			col = warnCol
+		}
+		x := min(int32(mouse.X)+18, int32(rl.GetScreenWidth())-rl.MeasureText(msg, 16)-8)
+		y := min(int32(mouse.Y)+18, int32(hudBottom())-24)
+		rl.DrawText(msg, x, y, 16, col)
+	}
+}
+
+func drawPanelTitle(firstRow screenRect, title string) {
+	rl.DrawText(title, int32(firstRow.Min.X), int32(firstRow.Min.Y)-20, 16, textDim)
+}
+
+func drawRow(r screenRect, bg rl.Color, d protocol.DefInfo, extra string) {
+	x, y := int32(r.Min.X), int32(r.Min.Y)
+	rl.DrawRectangle(x, y, int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y), bg)
+	key := "[ ]"
+	if d.Hotkey != "" {
+		key = "[" + string(rune(d.Hotkey[0]-'a'+'A')) + "]"
+	}
+	rl.DrawText(key, x+6, y+4, 18, rl.White)
+	rl.DrawText(d.Name, x+40, y+4, 18, rl.RayWhite)
+	cost := fmt.Sprintf("%.0f", d.Cost.Metal)
+	rl.DrawText(cost, x+200, y+4, 18, metalCol)
+	rl.DrawText(fmt.Sprintf("%.0f", d.Cost.Energy), x+250, y+4, 18, energyCol)
+	if extra != "" {
+		rl.DrawText(extra, int32(r.Max.X)-36, y+4, 18, selectColor)
+	}
+}
+
+// drawResourceBar draws metal and energy for the local player at the top center.
+func (a *App) drawResourceBar() {
+	p, ok := findPlayer(a.curr, localPlayer)
+	if !ok {
+		return
+	}
+	const w, h = 300.0, 22.0
+	cx := float64(rl.GetScreenWidth()) / 2
+	drawResource(cx-w-8, 8, w, h, "METAL", p.Metal, metalCol)
+	drawResource(cx+8, 8, w, h, "ENERGY", p.Energy, energyCol)
+}
+
+func drawResource(x, y, w, h float64, name string, r protocol.Resource, col rl.Color) {
+	rl.DrawRectangle(int32(x), int32(y), int32(w), int32(h), panelBG)
+	if r.Capacity > 0 {
+		fill := mathx.Clamp(r.Stored/r.Capacity, 0, 1)
+		fc := col
+		fc.A = 110
+		rl.DrawRectangle(int32(x), int32(y), int32(w*fill), int32(h), fc)
+	}
+	rl.DrawRectangleLines(int32(x), int32(y), int32(w), int32(h), col)
+	label := fmt.Sprintf("%s %.0f/%.0f", name, r.Stored, r.Capacity)
+	rl.DrawText(label, int32(x)+6, int32(y)+3, 16, rl.White)
+	flow := fmt.Sprintf("+%.1f -%.1f", r.Income, r.Demand)
+	fw := rl.MeasureText(flow, 16)
+	rl.DrawText(flow, int32(x+w)-fw-6, int32(y)+3, 16, rl.White)
+	if eff := efficiency(r); eff < 1 {
+		warn := fmt.Sprintf("LOW %s: builds at %.0f%%", name, math.Floor(eff*100))
+		rl.DrawText(warn, int32(x)+6, int32(y+h)+4, 16, warnCol)
+	}
+}
+
+// ---------------------------------------------------------------- screenshot demo
+
+// demoSetup, in screenshot mode only, preselects the local player's real
+// units, and with Config.DemoPlace opens the build menu and starts placing.
+func (a *App) demoSetup() {
+	if a.cfg.ScreenshotPath == "" {
+		return
+	}
+	in := &a.input
+	if len(in.sel) == 0 {
+		for _, u := range a.curr.Units {
+			if u.Owner == localPlayer && u.ID < fakeIDBase {
+				in.sel = append(in.sel, u.ID)
+			}
+		}
+	}
+	if a.cfg.DemoPlace != "" {
+		in.menuOpen, in.placing = true, a.cfg.DemoPlace
+	}
+}
+
+// demoMouse, in screenshot mode with Config.DemoTarget set, puts the cursor
+// over the visible "metal" spot or "water"/"land" cell nearest the screen
+// center, so the capture shows the ghost there. Runs before updateHover.
+func (a *App) demoMouse(alpha float64) {
+	if a.cfg.ScreenshotPath == "" || a.cfg.DemoTarget == "" || len(a.planets) == 0 {
+		return
+	}
+	pm := a.planets[0]
+	td := &pm.terrain
+	cam := a.cam.Camera3D()
+	camPos := mvec(cam.Position)
+	center := a.bodyPos(pm.body, alpha)
+	sc := screenPt{float64(rl.GetScreenWidth()) / 2, float64(rl.GetScreenHeight()) / 2}
+	best, bestD := screenPt{}, math.Inf(1)
+	try := func(c int32) {
+		world := center.Add(td.Cells[c].Scale(pm.surface[c]))
+		if td.Cells[c].Dot(camPos.Sub(world)) <= 0 {
+			return // far side
+		}
+		s := rl.GetWorldToScreen(vec(world), cam)
+		p := screenPt{float64(s.X), float64(s.Y)}
+		if d := p.dist(sc); d < bestD {
+			best, bestD = p, d
+		}
+	}
+	switch a.cfg.DemoTarget {
+	case "metal":
+		for _, c := range td.MetalSpots {
+			try(c)
+		}
+	case "water", "land":
+		for c := range td.Cells {
+			if td.Water[c] == (a.cfg.DemoTarget == "water") {
+				try(int32(c))
+			}
+		}
+	}
+	if !math.IsInf(bestD, 1) {
+		rl.SetMousePosition(int(best.X), int(best.Y))
+	}
+}

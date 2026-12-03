@@ -1,0 +1,255 @@
+package client
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// testCatalog is a small slice of the real table's shape: a builder with a
+// structure menu, and a factory with a unit menu whose letters overlap the
+// global hotkeys on purpose ('s').
+func testCatalog() map[protocol.DefID]protocol.DefInfo {
+	defs := []protocol.DefInfo{
+		{ID: "commander", Name: "Commander", Kind: protocol.DefUnit, Layer: protocol.LayerLand, Radius: 9,
+			Builds: []protocol.DefID{"mex", "plant", "boats"}},
+		{ID: "mex", Name: "Metal Extractor", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 8, Hotkey: "m", NeedsMetalSpot: true},
+		{ID: "plant", Name: "Energy Plant", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 10, Hotkey: "e"},
+		{ID: "boats", Name: "Naval Factory", Kind: protocol.DefStructure, Layer: protocol.LayerNaval, Radius: 14, Hotkey: "n",
+			Builds: []protocol.DefID{"frigate"}},
+		{ID: "bots", Name: "Bot Factory", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 14, Hotkey: "o",
+			Builds: []protocol.DefID{"fab", "raider"}},
+		{ID: "fab", Name: "Bot Fabricator", Kind: protocol.DefUnit, Layer: protocol.LayerLand, Radius: 5, Hotkey: "f",
+			Builds: []protocol.DefID{"mex", "plant"}},
+		{ID: "raider", Name: "Raider", Kind: protocol.DefUnit, Layer: protocol.LayerLand, Radius: 4, Hotkey: "s"},
+		{ID: "frigate", Name: "Frigate", Kind: protocol.DefUnit, Layer: protocol.LayerNaval, Radius: 6, Hotkey: "r"},
+	}
+	m := map[protocol.DefID]protocol.DefInfo{}
+	for _, d := range defs {
+		m[d.ID] = d
+	}
+	return m
+}
+
+func TestResolveKey(t *testing.T) {
+	cat := testCatalog()
+	build := menuDefs(cat["commander"].Builds, cat)
+	factory := menuDefs(cat["bots"].Builds, cat)
+	cases := []struct {
+		name                                 string
+		placing, menu, hasFactories, hasUnit bool
+		key                                  rune
+		want                                 action
+	}{
+		{"S stops units", false, false, false, true, 's', action{kind: actStop}},
+		{"B opens the build menu", false, false, false, true, 'b', action{kind: actOpenBuildMenu}},
+		{"A arms attack-move", false, false, false, true, 'a', action{kind: actAttackMove}},
+		{"menu letter picks a structure", false, true, false, true, 'm', action{kind: actPickStructure, def: "mex"}},
+		{"B again closes the menu", false, true, false, true, 'b', action{kind: actCloseBuildMenu}},
+		{"Esc closes the menu", false, true, false, true, keyEsc, action{kind: actCloseBuildMenu}},
+		{"S still stops with the menu open", false, true, false, true, 's', action{kind: actStop}},
+		{"Esc cancels placement first", true, true, false, true, keyEsc, action{kind: actCancelPlacing}},
+		{"a menu letter while placing switches structure", true, true, false, true, 'e', action{kind: actPickStructure, def: "plant"}},
+		{"factory letter queues", false, false, true, true, 'f', action{kind: actQueueUnit, def: "fab"}},
+		// Context precedence: the factory's 's' (raider) shadows the global stop,
+		// the same way a future factory 'p' and units-selected 'p' (patrol) can coexist.
+		{"factory context shadows units context", false, false, true, true, 's', action{kind: actQueueUnit, def: "raider"}},
+		{"nothing selected: no action", false, false, false, false, 's', action{}},
+		{"unbound letter", false, false, false, true, 'z', action{}},
+	}
+	for _, c := range cases {
+		stack := contextStack(c.placing, c.menu, c.hasFactories, c.hasUnit)
+		if got := resolveKey(stack, c.key, build, factory); got != c.want {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestSelectionRoles(t *testing.T) {
+	cat := testCatalog()
+	units := []protocol.UnitState{
+		{ID: 1, Def: "commander", Owner: 1, Built: 1},
+		{ID: 2, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"fab", "raider", "raider"}},
+		{ID: 3, Def: "bots", Owner: 1, Built: 0.5}, // unfinished: not a factory yet
+		{ID: 4, Def: "boats", Owner: 1, Built: 1},  // different factory type
+		{ID: 5, Def: "raider", Owner: 1, Built: 1}, // builds nothing
+		{ID: 6, Def: "bots", Owner: 1, Built: 1},
+		{ID: 7, Def: "fab", Owner: 1, Built: 1},
+	}
+	r := selectionRoles(selection{1, 2, 3, 4, 5, 6, 7, 99}, units, cat)
+	if !slices.Equal(r.builders, []protocol.EntityID{1, 7}) {
+		t.Errorf("builders = %v, want [1 7]", r.builders)
+	}
+	if len(r.buildMenu) != 3 || r.buildMenu[0].ID != "mex" {
+		t.Errorf("build menu should be the first builder's (commander's): %v", r.buildMenu)
+	}
+	if !slices.Equal(r.factories, []protocol.EntityID{2, 6}) || r.factory.ID != "bots" {
+		t.Errorf("factories = %v (%s), want [2 6] (bots)", r.factories, r.factory.ID)
+	}
+	if queueCount(r.queue, "raider") != 2 || queueCount(r.queue, "fab") != 1 {
+		t.Errorf("queue = %v", r.queue)
+	}
+}
+
+// octaPlanet is a 6-cell "planet": +X is land with a metal spot, +Z is
+// water, everything else is land. Radius 500, sea level 499.
+func octaPlanet() placeEnv {
+	cells := []mathx.Vec3{
+		mathx.V3(1, 0, 0), mathx.V3(-1, 0, 0), mathx.V3(0, 1, 0),
+		mathx.V3(0, -1, 0), mathx.V3(0, 0, 1), mathx.V3(0, 0, -1),
+	}
+	const px, nx, py, ny, pz, nz = 0, 1, 2, 3, 4, 5
+	tris := []int32{
+		px, py, pz, py, nx, pz, nx, ny, pz, ny, px, pz,
+		py, px, nz, nx, py, nz, ny, nx, nz, px, ny, nz,
+	}
+	nb := [][]int32{
+		{py, ny, pz, nz}, {py, ny, pz, nz}, {px, nx, pz, nz},
+		{px, nx, pz, nz}, {px, nx, py, ny}, {px, nx, py, ny},
+	}
+	td := &protocol.TerrainData{
+		Body: 1, Radius: 500, SeaLevel: 499, Cells: cells, Triangles: tris, Neighbors: nb,
+		Heights:    []float64{500, 500, 500, 500, 490, 500},
+		Water:      []bool{false, false, false, false, true, false},
+		MetalSpots: []int32{px},
+	}
+	surf := make([]float64, len(cells))
+	for i, h := range td.Heights {
+		surf[i] = math.Max(h, td.SeaLevel)
+	}
+	return placeEnv{td: td, loc: geo.NewLocator(cells, nb, tris), surface: surf}
+}
+
+// toward returns the unit direction rotated from a toward b by angle radians.
+func toward(a, b mathx.Vec3, angle float64) mathx.Vec3 {
+	return a.Scale(math.Cos(angle)).Add(b.Scale(math.Sin(angle))).Norm()
+}
+
+func TestPlace(t *testing.T) {
+	env := octaPlanet()
+	cat := testCatalog()
+	X, Y, Z := mathx.V3(1, 0, 0), mathx.V3(0, 1, 0), mathx.V3(0, 0, 1)
+
+	// Extractor 10 units from the spot snaps onto it.
+	p := env.place(cat["mex"], toward(X, Y, 10.0/500).Scale(500), 1, 1, nil, cat)
+	if !p.OK || !p.Pos.ApproxEq(X.Scale(500), 1e-9) {
+		t.Errorf("extractor near spot: %+v, want OK at the spot", p)
+	}
+	// Far from any spot: rejected.
+	if p := env.place(cat["mex"], Y.Scale(500), 1, 1, nil, cat); p.OK || p.Reason != "must be on a metal spot" {
+		t.Errorf("extractor off spot: %+v", p)
+	}
+	// Land structure on water.
+	if p := env.place(cat["plant"], Z.Scale(499), 1, 1, nil, cat); p.OK || p.Reason != "must be on land" {
+		t.Errorf("plant on water: %+v", p)
+	}
+	// Like the sim, only the cell under the center decides land vs water.
+	edge := toward(Y, Z, math.Pi/4-5.0/500)
+	if p := env.place(cat["plant"], edge.Scale(500), 1, 1, nil, cat); !p.OK {
+		t.Errorf("plant centered on land at the coast: %+v", p)
+	}
+	// Naval factory: land rejected, water accepted.
+	if p := env.place(cat["boats"], Y.Scale(500), 1, 1, nil, cat); p.OK || p.Reason != "must be on water" {
+		t.Errorf("naval factory on land: %+v", p)
+	}
+	if p := env.place(cat["boats"], Z.Scale(499), 1, 1, nil, cat); !p.OK {
+		t.Errorf("naval factory on water: %+v", p)
+	}
+	// Plain land placement is OK and on the surface.
+	if p := env.place(cat["plant"], Y.Scale(800), 1, 1, nil, cat); !p.OK || math.Abs(p.Pos.Len()-500) > 1e-9 {
+		t.Errorf("plant on land: %+v", p)
+	}
+	// Overlap with an existing structure, but not with mobile units or other bodies.
+	near := toward(Y, X, 12.0/500).Scale(500)
+	units := []protocol.UnitState{
+		{ID: 1, Def: "commander", Body: 1, Pos: Y.Scale(500)},
+		{ID: 2, Def: "plant", Body: 2, Pos: Y.Scale(500)},
+	}
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); !p.OK {
+		t.Errorf("mobile units and other bodies must not block: %+v", p)
+	}
+	units = append(units, protocol.UnitState{ID: 3, Def: "plant", Body: 1, Pos: near})
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); p.OK || p.Reason != "overlaps Energy Plant" {
+		t.Errorf("overlapping plant: %+v", p)
+	}
+	// Our own unfinished plant of the same def: snap onto it and assist.
+	units[2].Owner, units[2].Built = 1, 0.4
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); !p.OK || !p.Assist || p.Pos != near {
+		t.Errorf("assist own unfinished plant: %+v", p)
+	}
+	// Not when it's finished, another player's, or another def.
+	units[2].Built = 1
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); p.OK || p.Assist {
+		t.Errorf("finished plant must block: %+v", p)
+	}
+	units[2].Built, units[2].Owner = 0.4, 2
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); p.OK || p.Assist {
+		t.Errorf("enemy unfinished plant must block: %+v", p)
+	}
+}
+
+func TestEfficiency(t *testing.T) {
+	cases := []struct {
+		r    protocol.Resource
+		want float64
+	}{
+		{protocol.Resource{}, 1},
+		{protocol.Resource{Stored: 100, Income: 1, Demand: 50}, 1},            // storage covers this tick
+		{protocol.Resource{Stored: 0, Income: 5, Demand: 10}, 0.5},            // income only
+		{protocol.Resource{Stored: 0.25, Income: 5, Demand: 10}, 1},           // 0.25 + 0.25 covers 0.5
+		{protocol.Resource{Stored: 0, Income: 0, Demand: 10, Capacity: 1}, 0}, // stalled
+	}
+	for _, c := range cases {
+		if got := efficiency(c.r); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("efficiency(%+v) = %v, want %v", c.r, got, c.want)
+		}
+	}
+}
+
+func TestHUDCommands(t *testing.T) {
+	pos := mathx.V3(0, 500, 0)
+	cmd, ok := buildCommand(1, []protocol.EntityID{4, 9}, "mex", 1, pos, true)
+	if !ok || cmd.Kind != protocol.CmdBuild || cmd.Def != "mex" || cmd.Body != 1 || cmd.Pos != pos || !cmd.Append ||
+		!slices.Equal(cmd.Units, []protocol.EntityID{4, 9}) || cmd.Player != 1 {
+		t.Errorf("build = %+v", cmd)
+	}
+	if _, ok := buildCommand(1, nil, "mex", 1, pos, false); ok {
+		t.Error("build without builders")
+	}
+	cmd, ok = queueCommand(1, []protocol.EntityID{2}, "fab", 5, false)
+	if !ok || cmd.Kind != protocol.CmdQueueUnit || cmd.Count != 5 || cmd.Def != "fab" || !slices.Equal(cmd.Units, []protocol.EntityID{2}) {
+		t.Errorf("queue = %+v", cmd)
+	}
+	cmd, _ = queueCommand(1, []protocol.EntityID{2}, "fab", 1, true)
+	if cmd.Kind != protocol.CmdCancelQueue || cmd.Count != 1 {
+		t.Errorf("cancel = %+v", cmd)
+	}
+	if _, ok := queueCommand(1, nil, "fab", 1, false); ok {
+		t.Error("queue without factories")
+	}
+	enemy := protocol.UnitState{ID: 40, Owner: 2}
+	cmd, ok = attackCommand(1, selection{3}, enemy)
+	if !ok || cmd.Kind != protocol.CmdAttack || cmd.Target != 40 || !slices.Equal(cmd.Units, []protocol.EntityID{3}) {
+		t.Errorf("attack = %+v", cmd)
+	}
+	for _, tgt := range []protocol.UnitState{{ID: 41, Owner: 1}, {ID: 42, Owner: 0}} {
+		if _, ok := attackCommand(1, selection{3}, tgt); ok {
+			t.Errorf("attack on own/unowned unit %d should not be sent", tgt.ID)
+		}
+	}
+}
+
+func TestMenuRects(t *testing.T) {
+	rows := menuRects(3, 12, 700)
+	if len(rows) != 3 || rows[2].Max.Y > 700 || rows[0].Min.Y >= rows[1].Min.Y {
+		t.Fatalf("rows = %+v", rows)
+	}
+	mid := screenPt{100, (rows[1].Min.Y + rows[1].Max.Y) / 2}
+	if hitRow(rows, mid) != 1 || hitRow(rows, screenPt{500, mid.Y}) != -1 {
+		t.Error("hitRow")
+	}
+}

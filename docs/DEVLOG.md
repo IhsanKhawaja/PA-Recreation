@@ -219,3 +219,28 @@ Agent-driven development log. One entry per task.
 - **What worked:** I checked on a throwaway local branch with both PRs merged. The extractor ghost off a metal spot is now red with "must be on a metal spot" (it was green on any land before), and all tests pass on the combined tree. The simbench hash is unchanged (`c93bca0a0c5fb7d3`, twice), as expected for fields that only change what the snapshot reports.
 - **What went wrong:** Nothing new. The protocol field alone breaks `main`'s client `slices.Equal` test, which is why the fix rides along here too.
 - **How I steered / corrected the agent:** Ihsan picked option A (Lane C adds the two lines in a separate PR) after I raised the contract gap with three options.
+
+## 2026-12-02 23:45 — #10 Lane C: build menu, placement ghost, factory queue, resource bar
+- **Session/branch:** `lane-c/10-build-menu` from fresh `main` (after #14, #17, #13, #16 and #18 merged) → PR to main
+- **What was built:**
+  - `hud.go` is pure logic:
+    - a context keymap (`ctxUnits`, `ctxFactory`, `ctxBuildMenu`, `ctxPlacing`) resolved most-specific-first, with build-list letters taken from catalog `Hotkey`s
+    - selection roles: builders, and factories of the same def as the first one
+    - placement rules mirrored from the sim: snap to a metal spot within reach, land/water checked under the whole footprint (center plus 6 edge samples), no overlap with other structures
+    - the economy's efficiency formula, panel layout, and build / queue / cancel / attack commands
+  - `hudraw.go` draws the build menu (bottom-left), the factory panel (bottom-right, queued counts per unit), a green/red placement ghost through the instanced renderer plus a footprint ring, and a metal/energy resource bar with a "LOW METAL: builds at N%" warning. It also has a screenshot demo hook (`-demo-place`, `-demo-target`).
+  - `input.go` routes keys through the keymap, and UI clicks never fall through to the world. Shift keeps placing, and shift queues 5. Esc cancels placement, then closes the menu, then quits (raylib's Esc-to-exit is turned off). Right-click on an enemy sends `CmdAttack` (the #9 follow-up).
+  - Protocol (additive): `DefInfo.NeedsMetalSpot`, `UnitState.Queue`.
+- **What worked:** I tested placement on a hand-built 6-cell octahedron "planet", so the client tests still don't import the sim. The keymap test includes a factory letter shadowing a global one ('s'), which is the case the later P = patrol / P = fabricator keys need. The tests passed on the first run.
+- **What went wrong:**
+  - The client can't mirror the metal-spot rule from data (no field in `DefInfo`) and can't show factory queues (the sim's `Unit.Queue` isn't in the snapshot). I added both protocol fields but didn't fill them in the sim, because that's outside Lane C, and raised it for a decision. Until then the extractor ghost is green on any land, not only on metal spots. The PR says so plainly.
+  - Adding the `Queue` slice made `UnitState` non-comparable, which broke a `slices.Equal` in my #8 fake-unit test; I switched it to `reflect.DeepEqual`.
+  - The first demo capture showed the attack-move hint. Debug printing showed real keypresses (`o`, `u`) arriving while the capture window had focus, so screenshot mode now ignores the keyboard.
+- **How I steered / corrected the agent:** Ihsan merged the Lane C PRs and asked me to pull main, resolve what I could, stop with options on any major issue, and then take the next batch. Pulling main gave no conflicts (fresh branch). The contract gap is the open decision.
+- **Update (2026-12-03, keeping PR #19 mergeable):** Ihsan asked me to handle my PRs under the CLAUDE.md rules and `docs/WORKFLOW.md`. Ihsan merges, so I didn't merge.
+  - Merged `main` twice, after Lane A's #21 and then Lane B's #20 landed partway through. Both conflicts were append-only DEVLOG entries; I kept both sides, main's first.
+  - #20 doesn't fill in the two protocol fields, so that decision is still open.
+  - With #7 on main, I compared my placement mirror with the real `placement()` and found two differences: the sim checks only the center cell for land/water (I sampled the footprint edge too), and it lets you place on your own unfinished structure of the same def (assist). I changed the client to match. The ghost now snaps onto such a structure and says "assist".
+  - Checked with a throwaway, uncommitted test that imported the sim: 21,000 random sites across all 7 structure defs, with own and enemy plants scattered around, agreed 21000/21000 with `CanPlace`. I deleted it afterwards because the client must not import the sim.
+  - Switched the PR to `Part of #10` and unticked TASKS (WORKFLOW rule 3: `Closes` only when fully done).
+  - simbench hash identical over two runs (`c93bca0a0c5fb7d3`).

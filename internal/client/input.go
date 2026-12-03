@@ -9,13 +9,22 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// inputState is the client's selection and in-progress mouse gestures.
+// inputState is the client's selection, menus and in-progress mouse gestures.
 type inputState struct {
 	sel        selection
 	projected  []projectedUnit // this frame's units in screen space
 	dragging   bool            // left button is down
 	dragStart  screenPt
 	attackMode bool // A was pressed: the next right-click is an attack-move
+
+	roles       roles          // what the selection can build, this frame
+	menuOpen    bool           // build menu shown for the selected builders
+	placing     protocol.DefID // structure being placed ("" = none)
+	place       placement      // ghost position and validity, when placeShown
+	placeShown  bool
+	placeBody   protocol.BodyID
+	buildRows   []screenRect // build menu rows, when shown
+	factoryRows []screenRect // factory panel rows, when shown
 }
 
 // dragRect returns the box being dragged, and whether it is past the threshold.
@@ -42,19 +51,12 @@ func (a *App) camView() camView {
 	return camView{Pos: pos, Forward: fwd, Up: right.Cross(fwd)}
 }
 
-// handleInput reads mouse and keyboard for selection and orders. It must run
-// after interpolateUnits and updateHover for this frame. Orders go out only
-// through a.pending.
+// handleInput reads mouse and keyboard for selection, menus and orders. It
+// must run after interpolateUnits and updateHover for this frame. Orders go
+// out only through a.pending.
 func (a *App) handleInput(alpha float64) {
 	in := &a.input
-	if a.cfg.ScreenshotPath != "" && len(in.sel) == 0 {
-		// No mouse in a capture: preselect our units so the rings show up.
-		for _, u := range a.curr.Units {
-			if u.Owner == localPlayer && u.ID < fakeIDBase {
-				in.sel = append(in.sel, u.ID)
-			}
-		}
-	}
+	a.demoSetup()
 	in.sel = in.sel.prune(a.curr.Units, localPlayer)
 
 	cam := a.cam.Camera3D()
@@ -65,13 +67,66 @@ func (a *App) handleInput(alpha float64) {
 	center := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
 	in.projected = projectUnits(a.units, a.camView(), project, center, in.projected[:0])
 
+	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
+	if len(in.roles.builders) == 0 {
+		in.menuOpen, in.placing = false, ""
+	}
+	if len(in.sel) == 0 {
+		in.attackMode = false
+	}
+
 	mouse, shift := mousePt(), shiftDown()
 
-	// Left button: click select or box select. In attack mode it cancels instead.
+	// Keys go through the context keymap (hud.go). Letters only: the camera owns the arrows.
+	for k := rl.GetKeyPressed(); k != 0 && a.cfg.ScreenshotPath == ""; k = rl.GetKeyPressed() { // captures ignore stray keys
+		key := keyRune(k)
+		if key == 0 {
+			continue
+		}
+		stack := contextStack(in.placing != "", in.menuOpen, len(in.roles.factories) > 0, len(in.sel) > 0)
+		act := resolveKey(stack, key, in.roles.buildMenu, in.roles.factoryMenu)
+		if act.kind == actNone && key == keyEsc {
+			if in.attackMode {
+				in.attackMode = false
+			} else {
+				a.quit = true
+			}
+			continue
+		}
+		a.doAction(act, shift)
+	}
+	a.layoutPanels()
+
+	// Placement preview.
+	in.placeShown = false
+	if info, ok := a.catalog[in.placing]; ok && a.hover.ok {
+		pm := a.hover.planet
+		env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
+		in.place = env.place(info, a.hover.local, pm.body, localPlayer, a.curr.Units, a.catalog)
+		in.placeShown, in.placeBody = true, pm.body
+	}
+
+	buildRow, factoryRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse)
+	overUI := buildRow >= 0 || factoryRow >= 0
+
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
-		if in.attackMode {
+		switch {
+		case buildRow >= 0:
+			a.doAction(action{kind: actPickStructure, def: in.roles.buildMenu[buildRow].ID}, shift)
+		case factoryRow >= 0:
+			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
+		case in.placing != "":
+			if in.placeShown && in.place.OK {
+				if cmd, ok := buildCommand(localPlayer, in.roles.builders, in.placing, in.placeBody, in.place.Pos, shift); ok {
+					a.pending = append(a.pending, cmd)
+				}
+				if !shift {
+					in.placing = ""
+				}
+			}
+		case in.attackMode:
 			in.attackMode = false
-		} else {
+		default:
 			in.dragging, in.dragStart = true, mouse
 		}
 	}
@@ -80,27 +135,72 @@ func (a *App) handleInput(alpha float64) {
 		in.sel = leftRelease(in.sel, in.projected, in.dragStart, mouse, shift, localPlayer)
 	}
 
-	// Right button: move (or attack-move) to the terrain under the cursor.
-	if rl.IsMouseButtonPressed(rl.MouseButtonRight) && a.hover.ok {
-		if cmd, ok := moveCommand(localPlayer, in.sel, a.hover.planet.body, a.hover.local, in.attackMode, shift); ok {
-			a.pending = append(a.pending, cmd)
+	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
+		switch {
+		case factoryRow >= 0:
+			if cmd, ok := queueCommand(localPlayer, in.roles.factories, in.roles.factoryMenu[factoryRow].ID, queueBatch(shift), true); ok {
+				a.pending = append(a.pending, cmd)
+			}
+		case overUI:
+		case in.placing != "":
+			in.placing = ""
+		case a.hoverUnit >= 0 && !in.attackMode && a.units[a.hoverUnit].state.Owner != localPlayer:
+			if cmd, ok := attackCommand(localPlayer, in.sel, a.units[a.hoverUnit].state); ok {
+				a.pending = append(a.pending, cmd)
+			}
+		case a.hover.ok:
+			if cmd, ok := moveCommand(localPlayer, in.sel, a.hover.planet.body, a.hover.local, in.attackMode, shift); ok {
+				a.pending = append(a.pending, cmd)
+			}
+			in.attackMode = false
 		}
-		in.attackMode = false
 	}
+}
 
-	// Hotkeys (letters only; the camera owns the arrow keys).
-	if rl.IsKeyPressed(rl.KeyS) {
+// queueBatch is how many units one click or hotkey queues (shift = 5).
+func queueBatch(shift bool) int {
+	if shift {
+		return 5
+	}
+	return 1
+}
+
+// doAction applies a resolved hotkey or panel click.
+func (a *App) doAction(act action, shift bool) {
+	in := &a.input
+	switch act.kind {
+	case actStop:
 		if cmd, ok := stopCommand(localPlayer, in.sel); ok {
 			a.pending = append(a.pending, cmd)
 		}
 		in.attackMode = false
-	}
-	if rl.IsKeyPressed(rl.KeyA) && len(in.sel) > 0 {
-		in.attackMode = true
-	}
-	if len(in.sel) == 0 {
+	case actAttackMove:
+		in.attackMode = len(in.sel) > 0
+	case actOpenBuildMenu:
+		in.menuOpen = len(in.roles.builders) > 0
 		in.attackMode = false
+	case actCloseBuildMenu:
+		in.menuOpen, in.placing = false, ""
+	case actCancelPlacing:
+		in.placing = ""
+	case actPickStructure:
+		in.placing, in.menuOpen, in.attackMode = act.def, true, false
+	case actQueueUnit:
+		if cmd, ok := queueCommand(localPlayer, in.roles.factories, act.def, queueBatch(shift), false); ok {
+			a.pending = append(a.pending, cmd)
+		}
 	}
+}
+
+// keyRune maps a raylib key to the keymap's key value: 'a'..'z' or keyEsc.
+func keyRune(k int32) rune {
+	switch {
+	case k >= rl.KeyA && k <= rl.KeyZ:
+		return 'a' + rune(k-rl.KeyA)
+	case k == rl.KeyEscape:
+		return keyEsc
+	}
+	return 0
 }
 
 var (
@@ -120,11 +220,15 @@ func (a *App) drawSelection() {
 		}
 		ground := v.ground.Add(v.up.Scale(1.5)) // just above the surface
 		for _, r := range []float64{v.radius * 1.25, v.radius * 1.35} {
-			pts := ringPoints(ground, v.up, r, 32)
-			for k := range pts {
-				rl.DrawLine3D(vec(pts[k]), vec(pts[(k+1)%len(pts)]), selectColor)
-			}
+			drawRing(ground, v.up, r, selectColor)
 		}
+	}
+}
+
+func drawRing(center, up mathx.Vec3, r float64, col rl.Color) {
+	pts := ringPoints(center, up, r, 32)
+	for k := range pts {
+		rl.DrawLine3D(vec(pts[k]), vec(pts[(k+1)%len(pts)]), col)
 	}
 }
 
