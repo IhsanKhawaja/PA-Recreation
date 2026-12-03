@@ -31,7 +31,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #5 Unit/structure definitions table
   - Settled: `BuildRate` is total cost (metal + energy) per second, matching `econ.RequestFor` (#6).
   - Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far.
-- [ ] #6 Flow economy with efficiency throttling (tests first)
+- [x] #6 Flow economy with efficiency throttling (tests first)
+  - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
 - [ ] #7 Commander + fabricators build structures; factories with build queues
 ### Lane C: client + controls (internal/client)
 - [ ] #8 Instanced unit rendering by chassis + team color
