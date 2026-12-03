@@ -13,6 +13,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
@@ -52,6 +53,7 @@ type Body struct {
 	Vel     mathx.Vec3
 	Radius  float64
 	Terrain *planet.Planet // nil for bodies without terrain
+	Nav     *nav.Mesh      // pathfinding graph built from Terrain at load; nil without terrain
 }
 
 // Player is one participant.
@@ -72,6 +74,8 @@ type World struct {
 	Bodies  []*Body // sorted by ID
 	Players []Player
 	Units   []*Unit // sorted by ID (IDs only grow, so appending keeps it sorted)
+
+	pathRequests uint64 // A* searches run so far (movement.go); stats and tests only
 }
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
@@ -88,7 +92,7 @@ func New(cfg Config) *World {
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
 	})
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home})
+	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home)})
 	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}

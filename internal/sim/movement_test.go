@@ -7,6 +7,8 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
 var (
@@ -14,6 +16,17 @@ var (
 	testBoat  = &defs.Def{ID: "test_boat", Kind: protocol.DefUnit, Layer: protocol.LayerNaval, Radius: 4, MaxHealth: 10, Speed: 20}
 	testPlane = &defs.Def{ID: "test_plane", Kind: protocol.DefUnit, Layer: protocol.LayerAir, Radius: 4, MaxHealth: 10, Speed: 40}
 )
+
+// allLand turns every cell of the home planet to land and rebuilds its nav
+// mesh, for tests where only geometry matters.
+func allLand(w *World) *planet.Planet {
+	b := w.Bodies[0]
+	for i := range b.Terrain.Water {
+		b.Terrain.Water[i] = false
+	}
+	b.Nav = nav.FromPlanet(b.Terrain)
+	return b.Terrain
+}
 
 func move(w *World, u *Unit, pos mathx.Vec3, appendIt bool) {
 	w.Step([]protocol.Command{{Player: u.Owner, Kind: protocol.CmdMove, Units: []protocol.EntityID{u.ID}, Body: u.Body, Pos: pos, Append: appendIt}})
@@ -105,10 +118,7 @@ func TestAntipodalTarget(t *testing.T) {
 	for _, name := range []string{"exact", "near"} {
 		t.Run(name, func(t *testing.T) {
 			w := New(DefaultConfig())
-			pl := w.Bodies[0].Terrain
-			for i := range pl.Water {
-				pl.Water[i] = false // all land, so only geometry matters
-			}
+			pl := allLand(w) // only geometry matters
 			start := mathx.V3(0.3, 0.8, 0.5).Norm()
 			target := start.Neg()
 			if name == "near" {
@@ -134,10 +144,7 @@ func TestAntipodalTarget(t *testing.T) {
 // Turning is rate-limited: an order directly behind the unit never flips its heading in one tick.
 func TestSmoothTurning(t *testing.T) {
 	w := New(DefaultConfig())
-	pl := w.Bodies[0].Terrain
-	for i := range pl.Water {
-		pl.Water[i] = false
-	}
+	allLand(w)
 	u := w.SpawnUnit(testTank, 1, 1, mathx.V3(0, 0, 1))
 	behind, _ := advance(mathx.V3(0, 0, 1), u.Forward.Neg(), 0.2)
 	move(w, u, behind, false)
@@ -157,8 +164,8 @@ func TestSmoothTurning(t *testing.T) {
 	}
 }
 
-// Land units never enter water; ordered across the sea they stop at the shore.
-// Naval units never enter land.
+// Land units never enter water and naval units never enter land, even when
+// ordered onto the other layer's terrain.
 func TestPassabilityByLayer(t *testing.T) {
 	w := New(DefaultConfig())
 	pl := w.Bodies[0].Terrain
@@ -188,7 +195,6 @@ func TestPassabilityByLayer(t *testing.T) {
 		{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{tank.ID}, Body: 1, Pos: start.Neg()},
 		{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{boat.ID}, Body: 1, Pos: start},
 	})
-	tankBlocked, boatBlocked := false, false
 	for i := 0; i < 3000 && (len(tank.Orders) > 0 || len(boat.Orders) > 0); i++ {
 		w.Step(nil)
 		checkInvariants(t, w, tank)
@@ -199,14 +205,9 @@ func TestPassabilityByLayer(t *testing.T) {
 		if !pl.Water[boat.Cell] {
 			t.Fatalf("tick %d: naval unit entered land cell %d", i, boat.Cell)
 		}
-		tankBlocked = tankBlocked || tank.move.blocked > 0
-		boatBlocked = boatBlocked || boat.move.blocked > 0
-	}
-	if !tankBlocked || !boatBlocked {
-		t.Fatalf("test setup: both units should hit a shore (tank %v, boat %v)", tankBlocked, boatBlocked)
 	}
 	if len(tank.Orders) > 0 || len(boat.Orders) > 0 {
-		t.Fatal("blocked units should give up their orders")
+		t.Fatal("units should finish (or give up) their orders")
 	}
 }
 
@@ -234,10 +235,7 @@ func TestAirIgnoresTerrain(t *testing.T) {
 // Queued (Append) orders run in sequence; Stop clears them.
 func TestQueuedMovesAndStop(t *testing.T) {
 	w := New(DefaultConfig())
-	pl := w.Bodies[0].Terrain
-	for i := range pl.Water {
-		pl.Water[i] = false
-	}
+	allLand(w)
 	u := w.SpawnUnit(testTank, 1, 1, mathx.V3(0, 0, 1))
 	a, _ := advance(mathx.V3(0, 0, 1), u.Forward, 0.05)
 	b, _ := advance(a, u.Forward, 0.05)
