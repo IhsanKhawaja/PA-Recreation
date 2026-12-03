@@ -1,0 +1,81 @@
+package sim
+
+import (
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+// Game over (Phase 2).
+//
+// Rules:
+//   - A player is eliminated (Alive = false) in the tick its commander dies,
+//     i.e. when removeDead removes it. Removing a unit any other way
+//     (removeUnit, used by tests) is not a death.
+//   - An eliminated player's remaining units and structures are destroyed in
+//     the same tick (PA-style: no commander, no army). They are removed with
+//     removeDead like any death, in ID order, so references to them are
+//     dropped. Their projectiles already in flight keep flying and may still
+//     hit; nothing new is fired.
+//   - When at most one player is alive after an elimination, the game is
+//     over. The winner is the survivor, or 0 (draw) if the last commanders
+//     died in the same tick. The game only ends because of an elimination,
+//     so a one-player sandbox world never "wins" on its own.
+//   - After game over, Step keeps advancing ticks (units finish their orders,
+//     projectiles land) but applyCommands ignores every command, including
+//     the winner's. The outcome never changes again.
+
+// updateGameOver runs right after removeDead. dead (removeDead's sorted list
+// of this tick's dead) decides which commanders died.
+func (w *World) updateGameOver() {
+	var out []protocol.PlayerID
+	for i := range w.Players {
+		p := &w.Players[i]
+		if !p.Alive || p.Commander == 0 {
+			continue
+		}
+		if _, died := slices.BinarySearch(w.deadScratch, p.Commander); died {
+			p.Alive = false
+			out = append(out, p.ID)
+		}
+	}
+	if len(out) == 0 {
+		return
+	}
+	// Destroy what the eliminated players still own, then sweep it up.
+	for _, u := range w.Units {
+		if slices.Contains(out, u.Owner) {
+			u.Health = 0
+		}
+	}
+	w.removeDead()
+
+	if w.gameOver {
+		return
+	}
+	alive, survivor := 0, protocol.PlayerID(0)
+	for _, p := range w.Players {
+		if p.Alive {
+			alive++
+			survivor = p.ID
+		}
+	}
+	if alive <= 1 {
+		w.gameOver = true
+		w.winner = survivor // 0 when nobody is left: a draw
+		w.gameOverTick = w.tick + 1
+	}
+}
+
+// GameOver reports whether the game has ended, the winner (0 = draw or not
+// over) and the tick it ended on (the Tick() right after the deciding Step).
+func (w *World) GameOver() (over bool, winner protocol.PlayerID, tick uint64) {
+	return w.gameOver, w.winner, w.gameOverTick
+}
+
+// countLoss records that one of owner's units died (removeDead).
+func (w *World) countLoss(owner protocol.PlayerID) {
+	if i := int(owner) - 1; i >= 0 && i < len(w.Players) && w.Players[i].ID == owner {
+		w.Players[i].Lost++
+	}
+}

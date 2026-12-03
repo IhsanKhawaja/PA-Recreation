@@ -62,6 +62,7 @@ type Player struct {
 	ID        protocol.PlayerID
 	Alive     bool
 	Commander protocol.EntityID // the player's commander (its death loses the game)
+	Lost      int               // units and structures of this player destroyed so far (stats)
 
 	Metal  econ.Account // flow economy, updated by updateEconomy (Lane B)
 	Energy econ.Account
@@ -81,6 +82,10 @@ type World struct {
 
 	Projectiles []Projectile          // shots in flight, sorted by ID (combat.go)
 	nextProjID  protocol.ProjectileID // last projectile ID handed out; own ID space, never reused
+
+	gameOver     bool              // at most one player left (gameover.go); commands are ignored from then on
+	winner       protocol.PlayerID // the survivor; 0 = draw (or not over)
+	gameOverTick uint64            // Tick() right after the Step that ended the game
 
 	pathRequests uint64              // A* searches run so far (movement.go); stats and tests only
 	sep          separation          // separation scratch, reused every tick (avoidance.go)
@@ -196,6 +201,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
+//	updateGameOver     gameover.go  dead commanders eliminate their owner; last one standing wins
 //
 // A unit killed during a tick still finishes that tick's later phases and
 // is removed at the end, so every phase sees the same set of units.
@@ -207,6 +213,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateConstruction()
 	w.updateProjectiles()
 	w.removeDead()
+	w.updateGameOver()
 	for _, b := range w.Bodies {
 		b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
 	}
