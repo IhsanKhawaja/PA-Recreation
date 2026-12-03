@@ -991,6 +991,24 @@ The leak check found one match. Checking it before pushing:
 That match is harmless, but it shows a real problem: the automatic context summary was exported as if you had written it. I'll check how it's labeled:
 
 - `Bash` — Find where the summary appears
+- `Bash` — Relabel compaction summary and re-export
+
+Fixed: 10 messages from you, nothing leaked, and the summary is now labeled as automatic. Committing, pushing and opening the PR:
+
+- `Bash` — Commit, push, check main is unchanged
+- `Bash` — See what landed on main
+
+Lane C's handoff (PR #28) just landed too, and it rewrote the same Client section. Merging it in to see how much overlaps:
+
+- `Bash` — Merge Lane C handoff and count conflicts
+- `Bash` — Show all conflict hunks
+- `Write` — file_path: resolve_c.py
+- `Bash` — Resolve conflicts and inspect results
+- `Bash` — Check reviewer section for duplicates
+
+The sections merged cleanly. Two touch-ups: Lane C's "reports have been accurate" contradicts the stale #19 report, and "Lanes after Phase 1" is missing a Lane B pointer.
+
+- `Bash` — Touch up WORKFLOW, commit merge, run checks
 
 
 ---
