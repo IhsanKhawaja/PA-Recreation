@@ -63,6 +63,8 @@ const (
 	CmdQueueUnit               // Units (factories) queue Count of Def
 	CmdCancelQueue             // Units (factories) remove Count of Def from their queue
 	CmdTransfer                // Units (DefInfo.CanTransfer) fly to the orbit above Pos on another Body (Phase 3)
+	CmdAssist                  // Units (builders) help build Target: an unfinished own structure, or a factory's current queue item (T10)
+	CmdSetRally                // Units (factories) send new units to Pos on Body; Pos zero clears the rally point (T10)
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -71,7 +73,7 @@ type Command struct {
 	Player PlayerID
 	Kind   CommandKind
 	Units  []EntityID // the ordered units (or the factory, for queue commands)
-	Target EntityID   // CmdAttack
+	Target EntityID   // CmdAttack / CmdAssist
 	Body   BodyID     // body that Pos is on (CmdTransfer: the destination body)
 	Pos    mathx.Vec3 // planet-local position
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
@@ -134,6 +136,9 @@ type UnitState struct {
 	Built     float64 // build progress 0..1; 1 = finished
 	Queue     []DefID // factories: build queue, front is in production (nil otherwise)
 	Orders    int     // number of orders queued (0 = idle); lets players/AIs find idle units
+
+	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
+	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
 }
 
 // PlayerState is one player's economy and status.
