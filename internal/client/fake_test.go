@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -42,7 +43,7 @@ func TestFakeUnits(t *testing.T) {
 		t.Errorf("fakes cover %d chassis and %d owners, want %d and 2", len(chassis), len(owners), numChassis)
 	}
 	b := fakeUnits(500, 10, 1, surf, nil)
-	if !slices.Equal(a[2:], b) {
+	if !reflect.DeepEqual(a[2:], b) {
 		t.Error("fakeUnits is not deterministic")
 	}
 	c := fakeUnits(500, 11, 1, surf, nil)
