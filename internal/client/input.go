@@ -305,6 +305,12 @@ func (a *App) drawSelectionOverlay() {
 			rl.DrawText("right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
 	}
+	if a.hoverUnit >= 0 && !a.input.attackMode {
+		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
+			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
+			rl.DrawText("right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+		}
+	}
 	if a.input.attackMode {
 		rl.DrawText("ATTACK-MOVE: right-click a target point (left-click cancels)",
 			int32(mouse.X)+16, int32(mouse.Y)+16, 16, attackColor)

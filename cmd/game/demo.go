@@ -19,51 +19,74 @@ import (
 const demoFactoryMaxTicks = 120 * sim.TickRate
 
 // demoFactory scripts a factory-panel screenshot before the window opens:
-// player 1's commander builds a bot factory on the closest valid site, the
-// game runs until it is finished, and the factory queues a few units. It
-// only issues protocol Commands through game.Step (the same path as the
-// client); world is read to choose the site. It returns the factory's
-// planet-local direction so the camera can be aimed at it.
-func demoFactory(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
+// player 1's commander builds n bot factories (one after another) on the
+// closest valid sites, the game runs until they are finished, and each
+// queues a few units (the second one heavies first, so the multi-factory
+// panel shows two rows in production). It only issues protocol Commands
+// through game.Step (the same path as the client); world is read to choose
+// the sites. It returns the first factory's planet-local direction so the
+// camera can be aimed at it.
+func demoFactory(world *sim.World, game client.Sim, n int) (mathx.Vec3, bool) {
 	p := world.Players[0]
 	c := world.Unit(p.Commander)
 	if c == nil {
 		return mathx.Vec3{}, false
 	}
+	var facs []protocol.UnitState
+	for range max(n, 1) {
+		f, ok := demoBuildFactory(world, game, c)
+		if !ok {
+			return mathx.Vec3{}, false
+		}
+		facs = append(facs, f)
+	}
+	var cmds []protocol.Command
+	for i, u := range facs {
+		ids := []protocol.EntityID{u.ID}
+		first, second := defs.BotRaider, defs.BotHeavy
+		if i%2 == 1 {
+			first, second = second, first
+		}
+		cmds = append(cmds,
+			protocol.Command{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: first, Count: 3, Append: true},
+			protocol.Command{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotFabricator, Count: 1, Append: true},
+			protocol.Command{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: second, Count: 2, Append: true},
+			// T10: a rally point beside the factory, so the capture shows the marker.
+			protocol.Command{Player: p.ID, Kind: protocol.CmdSetRally, Units: ids, Body: u.Body, Pos: demoRallyPoint(world, u)},
+		)
+	}
+	game.Step(cmds)
+	// Run until the first factory's item is partway, so the panel's progress bar shows.
+	for range demoFactoryMaxTicks {
+		s := game.Snapshot()
+		if i := slices.IndexFunc(s.Units, func(v protocol.UnitState) bool { return v.ID == facs[0].ID }); i < 0 || s.Units[i].QueueProgress >= 0.4 {
+			break
+		}
+		game.Step(nil)
+	}
+	return facs[0].Pos.Norm(), true
+}
+
+// demoBuildFactory has commander c build one bot factory on the closest
+// valid site and runs the game until it is finished.
+func demoBuildFactory(world *sim.World, game client.Sim, c *sim.Unit) (protocol.UnitState, bool) {
 	pos, ok := demoFactorySite(world, c, defs.BotFactory)
 	if !ok {
 		fmt.Fprintln(os.Stderr, "demo-factory: no valid bot factory site near the commander")
-		return mathx.Vec3{}, false
+		return protocol.UnitState{}, false
 	}
-	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
+	game.Step([]protocol.Command{{Player: c.Owner, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
 		Body: c.Body, Pos: pos, Def: defs.BotFactory}})
 	for range demoFactoryMaxTicks {
 		for _, u := range game.Snapshot().Units {
-			if u.Owner != p.ID || u.Def != defs.BotFactory || u.Built < 1 {
-				continue
+			if u.Owner == c.Owner && u.Def == defs.BotFactory && u.Built >= 1 && u.Pos.Norm().AngleTo(pos.Norm()) < 1e-3 {
+				return u, true
 			}
-			ids := []protocol.EntityID{u.ID}
-			game.Step([]protocol.Command{
-				{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotRaider, Count: 3, Append: true},
-				{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotFabricator, Count: 1, Append: true},
-				{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotHeavy, Count: 2, Append: true},
-				// T10: a rally point beside the factory, so the capture shows the marker.
-				{Player: p.ID, Kind: protocol.CmdSetRally, Units: ids, Body: u.Body, Pos: demoRallyPoint(world, u)},
-			})
-			// Run until the first raider is partway, so the panel's progress bar shows.
-			for range demoFactoryMaxTicks {
-				s := game.Snapshot()
-				if i := slices.IndexFunc(s.Units, func(v protocol.UnitState) bool { return v.ID == u.ID }); i < 0 || s.Units[i].QueueProgress >= 0.4 {
-					break
-				}
-				game.Step(nil)
-			}
-			return u.Pos.Norm(), true
 		}
 		game.Step(nil)
 	}
 	fmt.Fprintf(os.Stderr, "demo-factory: factory not finished after %d ticks\n", demoFactoryMaxTicks)
-	return mathx.Vec3{}, false
+	return protocol.UnitState{}, false
 }
 
 // demoRallyPoint is a planet-local surface point about 60 from factory f,
