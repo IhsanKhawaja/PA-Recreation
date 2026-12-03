@@ -22,6 +22,13 @@ const (
 	// impassable terrain before it drops its move order (it stops at the boundary).
 	BlockedGiveUp = 2 * TickRate
 
+	// ReplanAfter: a unit blocked this many consecutive ticks plans a fresh
+	// path from where it actually is (separation can push it off the planned
+	// line into a coastline). At most MaxReplans times per order, so path
+	// requests stay bounded; after that it gives up at BlockedGiveUp.
+	ReplanAfter = TickRate / 2
+	MaxReplans  = 3
+
 	// Lookahead is how far ahead along the planned segment a unit aims (pure
 	// pursuit). Following the segment, not just heading for its end, keeps the
 	// unit on the line the path planner proved passable.
@@ -36,10 +43,35 @@ var slideAngles = [...]float64{0.35, -0.35, 0.8, -0.8, 1.25, -1.25, math.Pi / 2,
 // protocol. Reset whenever the current order changes.
 type moveState struct {
 	blocked int          // consecutive ticks blocked by impassable terrain
+	replans int          // fresh paths planned for this order after getting blocked
 	planned bool         // path computed for the current order
 	path    []mathx.Vec3 // waypoint directions (unit vectors); the last is the destination
 	next    int          // index of the waypoint being steered to
 	from    mathx.Vec3   // start of the current segment (previous waypoint, or where the order began)
+	crowded bool         // touching a unit that is not moving (set by separate each tick)
+	best    float64      // closest distance to the final target so far (0 = not on the final leg yet)
+	stall   int          // ticks on the final leg without real progress
+}
+
+// hashInto feeds the movement state to World.Hash, so a desync in it is
+// caught the tick it happens rather than when positions diverge later.
+func (m *moveState) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx.Vec3)) {
+	flags := uint64(0)
+	if m.planned {
+		flags |= 1
+	}
+	if m.crowded {
+		flags |= 2
+	}
+	u64(flags)
+	u64(uint64(m.blocked)<<32 | uint64(m.replans)<<16 | uint64(m.stall))
+	u64(uint64(m.next))
+	f64(m.best)
+	vec(m.from)
+	u64(uint64(len(m.path)))
+	for _, p := range m.path {
+		vec(p)
+	}
 }
 
 // steerResult is the outcome of one tick of steering toward a point.
@@ -77,6 +109,10 @@ func (w *World) updateMovement() {
 		}
 		if !u.move.planned {
 			w.planPath(u, b, o.Pos)
+		} else if u.move.blocked >= ReplanAfter && u.move.replans < MaxReplans {
+			u.move.replans++
+			u.move.blocked = 0
+			w.planPath(u, b, o.Pos)
 		}
 		if len(u.move.path) == 0 {
 			u.popOrder() // nowhere reachable to go
@@ -84,12 +120,13 @@ func (w *World) updateMovement() {
 		}
 		for {
 			final := u.move.next == len(u.move.path)-1
-			r := w.steer(u, b, u.move.from, u.move.path[u.move.next], final)
+			r := w.steer(u, b, u.move.from, u.move.path[u.move.next], final, o.Group)
 			if r == steerArrived && !final {
 				// Passed an intermediate waypoint: the next segment starts at the
 				// waypoint itself (the planned line), and we steer on this tick.
 				u.move.from = u.move.path[u.move.next]
 				u.move.next++
+				u.move.best, u.move.stall = 0, 0 // new target: restart progress tracking
 				continue
 			}
 			if r != steerMoving {
@@ -98,6 +135,7 @@ func (w *World) updateMovement() {
 			break
 		}
 	}
+	w.separate()
 }
 
 // planPath computes u's waypoints toward target for the current order. Called
@@ -108,6 +146,7 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 	u.move.planned = true
 	u.move.next = 0
 	u.move.from = u.Pos.Norm()
+	u.move.best, u.move.stall = 0, 0
 	goal := target.Norm()
 	if goal == (mathx.Vec3{}) {
 		u.move.path = nil
@@ -146,7 +185,7 @@ func (u *Unit) popOrder() {
 // A final target must be reached within ArriveDist (and the unit is placed on
 // it); an intermediate waypoint counts as passed within waypointDist, without
 // moving, so the caller can steer on to the next waypoint in the same tick.
-func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool) steerResult {
+func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, group int) steerResult {
 	cur := u.Pos.Norm()
 	goal := target.Norm()
 	if goal == (mathx.Vec3{}) {
@@ -154,12 +193,27 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool) ste
 	}
 	radius := u.Pos.Len()
 	remaining := cur.AngleTo(goal) * radius // surface distance
+	// Progress toward the current target, for crowd handling: a unit pressed
+	// against a crowd stops getting closer.
+	if u.move.best == 0 || remaining < u.move.best-StallProgress {
+		u.move.best, u.move.stall = remaining, 0
+	} else {
+		u.move.stall++
+	}
+	stalled := u.move.stall >= StallTicks
 	if !final {
-		if remaining <= waypointDist(u) {
+		// Pass a waypoint when close, or when a crowd at it has stalled us
+		// nearby (the next segment starts at the waypoint, so pure pursuit
+		// pulls the unit back onto the planned line).
+		if remaining <= waypointDist(u) || stalled && remaining <= 3*waypointDist(u) {
 			return steerArrived
 		}
 	} else if remaining <= ArriveDist {
 		w.place(u, b, goal, u.Forward)
+		return steerArrived
+	} else if remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) {
+		// The target is crowded: stop if touching a settled unit, or if the
+		// crowd has stopped us making progress.
 		return steerArrived
 	}
 
@@ -189,24 +243,26 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool) ste
 	next, nextFwd := advance(cur, fwd, dist/radius)
 	if !w.passableStep(u, b, next) {
 		// Blocked: slide along the boundary by trying headings increasingly
-		// far from the desired one (deterministic order).
-		ok := false
+		// far from the desired one (deterministic order). A slide moves the
+		// full step along the slide heading but keeps the unit's own heading
+		// turning toward the goal. Sliding still counts as blocked, so a unit
+		// stuck against a wall replans and eventually gives up instead of
+		// sliding forever.
+		u.move.blocked++
+		if u.move.blocked >= BlockedGiveUp {
+			u.Forward = fwd
+			return steerGaveUp
+		}
 		left := cur.Cross(want)
 		for _, a := range slideAngles {
 			h := want.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a)))
-			if next, nextFwd = advance(cur, h, dist*math.Cos(a)/radius); w.passableStep(u, b, next) {
-				ok = true
-				break
+			if next, _ := advance(cur, h, dist/radius); w.passableStep(u, b, next) {
+				w.place(u, b, next, fwd)
+				return steerMoving
 			}
 		}
-		if !ok {
-			u.Forward = fwd
-			u.move.blocked++
-			if u.move.blocked >= BlockedGiveUp {
-				return steerGaveUp
-			}
-			return steerMoving
-		}
+		u.Forward = fwd
+		return steerMoving
 	}
 	u.move.blocked = 0
 	w.place(u, b, next, nextFwd)
