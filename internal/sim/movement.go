@@ -53,6 +53,27 @@ type moveState struct {
 	stall   int          // ticks on the final leg without real progress
 }
 
+// hashInto feeds the movement state to World.Hash, so a desync in it is
+// caught the tick it happens rather than when positions diverge later.
+func (m *moveState) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx.Vec3)) {
+	flags := uint64(0)
+	if m.planned {
+		flags |= 1
+	}
+	if m.crowded {
+		flags |= 2
+	}
+	u64(flags)
+	u64(uint64(m.blocked)<<32 | uint64(m.replans)<<16 | uint64(m.stall))
+	u64(uint64(m.next))
+	f64(m.best)
+	vec(m.from)
+	u64(uint64(len(m.path)))
+	for _, p := range m.path {
+		vec(p)
+	}
+}
+
 // steerResult is the outcome of one tick of steering toward a point.
 type steerResult uint8
 

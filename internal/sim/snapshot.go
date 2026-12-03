@@ -132,7 +132,9 @@ func (w *World) Hash() uint64 {
 			vec(o.Pos)
 			u64(uint64(o.Target))
 			str(string(o.Def))
+			u64(uint64(o.Group))
 		}
+		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		u64(uint64(len(u.Queue)))
 		for _, d := range u.Queue {
 			str(string(d))

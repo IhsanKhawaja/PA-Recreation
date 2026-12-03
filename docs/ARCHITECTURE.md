@@ -78,7 +78,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
   cell and naval never a land cell. A blocked unit slides along the boundary (sliding counts as blocked).
   After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
-  Bookkeeping is in the unexported `Unit.move`, which isn't hashed yet (positions are).
+  Bookkeeping is in the unexported `Unit.move`, which `Hash()` includes (`moveState.hashInto`).
 - **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body
   and layer push apart by def `Radius` (air only meets air). The neighbor search is a uniform 3D grid
   with cell size = 2 × the largest radius. Each entry has a packed `uint64` key (body|layer|x|y|z) and
