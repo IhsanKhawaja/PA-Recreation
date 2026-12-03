@@ -441,6 +441,15 @@ without the client importing the sim.
     and factories that can build an anti-orbit unit build it first (after fabricator and anti-air). `threats()` treats
     every enemy orbital unit on the body as a threat wherever it is, so home orbital fighters hunt the one closest to
     the base.
+  - *Urgent-build priority (T19, `urgent`/`updateHold`):* the flow economy slows every build by the same factor when
+    metal runs out, so a counter-launcher competing with the factories crawled (~7% speed in T15's scenario). While an
+    orbital threat holds and the launcher is ordered (reserved) or unfinished, or it is up and `wantAO` still holds or a
+    factory is building an anti-orbit unit, the build is *urgent*. Then, once metal demand exceeds income and storage is
+    below 10%, `produce` queues nothing but anti-orbit units (`Player.hold`) until storage is back above 50% or nothing
+    urgent is left (the gap stops it flapping). Items already in a queue finish; holding sends no commands.
+  - *Escorts (T19, `wantEscort`):* with the economy gate (`orbitReady`) the launcher builds an orbital fighter after
+    each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
+    fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.
@@ -451,6 +460,11 @@ without the client importing the sim.
   still qualifies, so a moving satellite doesn't flip between targets. Every 5 s pass recomputes this from the
   commander's current position, so when the commander walks off, defenses near its new spot come first; a satellite
   whose target died (the sim drops the order) is re-aimed. Extractors and energy plants are never picked.
+  *Spread (T19, `strikeTargets`):* the satellites are assigned together, in ID order. First each one on a target that
+  still qualifies keeps it (unless a lower-ID satellite already kept it); then the others take their closest
+  qualifying target nobody has yet. Only when every candidate is taken does a satellite double up (focus fire): on its
+  current target if it qualifies, else its closest. So three satellites hit three turrets, and all three hit the last
+  one. A satellite on its target is never re-ordered.
 - **Escorts (T16, `escort.go`, every 5 s).** Data-driven: a *charge* is a strike unit or a wave unit on the air or
   orbital layer; an *escort* is a home unit on the same layer whose weapon can hit that layer (so it can fight
   whatever would hunt the charge): orbital fighters escort satellites, air fighters escort a wave's bombers. Ground
@@ -476,6 +490,15 @@ without the client importing the sim.
   12.8 → 12.6 min, sd 3.7 → 3.5, max 30.1 → 28.5, stuck 6 → 7 (pre-existing commander/destroyer approach cases, none on
   the moon), no NaN or panic. Orbital: launchers 209 → 192, satellites 151 → 135, orbital fighters 66 → 67. 153 landers
   sent, 143 fabricators landed (in 143 of 400 player-games), 656 moon extractors and 106 moon turrets finished (0 before).
+- **Measured (T19, 200 seeds × 40000 ticks, moon on, before → after).** From `simbench -seeds 1-200` and the
+  env-gated `TestOrbitSweep` (`internal/ai/sweep_test.go`, ~6 s: `ORBITFALL_AI_SWEEP=1-200 go test -run
+  TestOrbitSweep -v ./internal/ai`), which plays the same games and reports what simbench doesn't. Wins 93/107 →
+  94/106, unfinished 0 → 0, mean 12.7 → 12.7 min, sd 3.5 → 3.6, max 26.5 → 31.4, no NaN/panic/stuck. Counter-launchers
+  (started after the enemy had a satellite) finished 21 of 46 → 29 of 47, mean build 101 → 73 s (67.5 s is the
+  commander's floor). Samples where two satellites shot the same structure 346 of 392 → 0 of 142. Orbital fighters 134 →
+  275, satellites 199 → 176 (the launcher builds escorts in between), satellites destroyed before the game ended 47% →
+  44%. Land combat units 23987 → 23657, land combat metal per player-minute −1.0%. "Only one side had satellites → that
+  side won": 63 of 64 → 65 of 66, unchanged; the counter still comes too late (see TASKS).
 - **Resuming abandoned factories (T9c, removed in T16).** T9c added `resumeSite` because the sim dropped a build order
   whose builder needed a second approach, leaving factories and launchers unfinished forever. T10 fixed that in the sim.
   Re-measured in T16 (200 seeds, with and without it): only 4 games' end ticks changed, same winners, identical
