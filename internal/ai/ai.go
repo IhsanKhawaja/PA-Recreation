@@ -32,7 +32,7 @@ const (
 	ThinkEvery = 20 // ticks between decisions (1 s at 20 Hz)
 
 	baseRadius   = 300.0 // structures (other than extractors) go within this of the base
-	spotRadius   = 600.0 // extractors go on spots within this walk of the base
+	spotRadius   = 900.0 // extractors go on spots within this walk of the base
 	openingReach = 150.0 // opening extractors: only spots this close to the builder
 	maxTurrets   = 2
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
@@ -41,7 +41,7 @@ const (
 	waveStep     = 2
 	maxWave      = 16
 	wantFabs     = 2 // fabricators per AI (the commander builds too)
-	maxFactories = 3
+	maxFactories = 6
 	minFactories = 2 // built unconditionally; more only while metal piles up
 
 	// assistDist mirrors the sim's: an order this close to an unfinished
