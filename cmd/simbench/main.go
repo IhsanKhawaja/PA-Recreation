@@ -17,6 +17,7 @@ func main() {
 	ticks := flag.Int("ticks", 6000, "number of ticks to simulate")
 	seed := flag.Uint64("seed", 1, "world seed")
 	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level (0 = default)")
+	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	flag.Parse()
 
 	cfg := sim.DefaultConfig()
@@ -29,9 +30,24 @@ func main() {
 	w := sim.New(cfg)
 	setup := time.Since(start)
 
+	var script *buildScenario
+	switch *scenario {
+	case "":
+	case "build":
+		script = &buildScenario{out: os.Stdout}
+	default:
+		fmt.Fprintf(os.Stderr, "unknown scenario %q\n", *scenario)
+		os.Exit(2)
+	}
+
 	start = time.Now()
 	for i := 0; i < *ticks; i++ {
-		w.Step(nil)
+		if script != nil {
+			w.Step(script.commands(w))
+			script.report(w)
+		} else {
+			w.Step(nil)
+		}
 	}
 	run := time.Since(start)
 

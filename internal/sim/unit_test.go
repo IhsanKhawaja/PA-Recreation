@@ -9,16 +9,17 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Throwaway defs (not in the table) so the build/queue order plumbing can be
-// tested before Lane B fills the real definitions.
+// Throwaway defs so the build/queue order plumbing is tested independently of
+// the real table's balance. Build targets must be real table entries, because
+// placement is validated against the table (#7).
 var testFactory = &defs.Def{
 	ID: "test_factory", Kind: protocol.DefStructure, Layer: protocol.LayerLand,
-	Radius: 10, MaxHealth: 100, BuildRate: 10, Builds: []protocol.DefID{defs.Commander},
+	Radius: 10, MaxHealth: 100, BuildRate: 10, Builds: []protocol.DefID{defs.BotRaider},
 }
 
 var testBuilder = &defs.Def{
 	ID: "test_builder", Kind: protocol.DefUnit, Layer: protocol.LayerLand,
-	Radius: 5, MaxHealth: 100, Speed: 10, BuildRate: 10, Builds: []protocol.DefID{"test_factory"},
+	Radius: 5, MaxHealth: 100, Speed: 10, BuildRate: 10, BuildRange: 10, Builds: []protocol.DefID{defs.EnergyPlant},
 }
 
 func TestCommandersSpawnOnLandFarApart(t *testing.T) {
@@ -192,18 +193,31 @@ func TestCommandsBecomeOrders(t *testing.T) {
 
 func TestBuildAndQueueCommands(t *testing.T) {
 	w := New(DefaultConfig())
+	allLand(w) // so the build site is valid wherever it falls
 	builder := w.SpawnUnit(testBuilder, 1, 1, mathx.V3(0, 1, 0))
 	factory := w.SpawnUnit(testFactory, 1, 1, mathx.V3(1, 0, 0))
 	cmd := func(kind protocol.CommandKind, id protocol.EntityID, def protocol.DefID, n int) protocol.Command {
 		return protocol.Command{Player: 1, Kind: kind, Units: []protocol.EntityID{id}, Body: 1, Pos: mathx.V3(0, 0, 1), Def: def, Count: n}
 	}
 
-	w.Step([]protocol.Command{cmd(protocol.CmdBuild, builder.ID, "test_factory", 0)})
-	if len(builder.Orders) != 1 || builder.Orders[0].Kind != OrderBuild || builder.Orders[0].Def != "test_factory" {
+	// The build order is last; construction may put an approach move in front of it.
+	lastBuild := func() (Order, int) {
+		n := 0
+		var last Order
+		for _, o := range builder.Orders {
+			if o.Kind == OrderBuild {
+				n++
+				last = o
+			}
+		}
+		return last, n
+	}
+	w.Step([]protocol.Command{cmd(protocol.CmdBuild, builder.ID, defs.EnergyPlant, 0)})
+	if o, n := lastBuild(); n != 1 || o.Def != defs.EnergyPlant {
 		t.Fatalf("build orders = %+v", builder.Orders)
 	}
-	w.Step([]protocol.Command{cmd(protocol.CmdBuild, builder.ID, "not_buildable", 0)})
-	if len(builder.Orders) != 1 || builder.Orders[0].Def != "test_factory" {
+	w.Step([]protocol.Command{cmd(protocol.CmdBuild, builder.ID, defs.BotFactory, 0)})
+	if o, n := lastBuild(); n != 1 || o.Def != defs.EnergyPlant {
 		t.Fatal("build of a def outside Builds should be ignored")
 	}
 
@@ -213,7 +227,7 @@ func TestBuildAndQueueCommands(t *testing.T) {
 		t.Fatal("structure accepted a move order")
 	}
 
-	w.Step([]protocol.Command{cmd(protocol.CmdQueueUnit, factory.ID, defs.Commander, 3)})
+	w.Step([]protocol.Command{cmd(protocol.CmdQueueUnit, factory.ID, defs.BotRaider, 3)})
 	if len(factory.Queue) != 3 {
 		t.Fatalf("queue = %v, want 3 entries", factory.Queue)
 	}
@@ -221,11 +235,11 @@ func TestBuildAndQueueCommands(t *testing.T) {
 	if len(factory.Queue) != 3 {
 		t.Fatal("queued a def the factory cannot build")
 	}
-	w.Step([]protocol.Command{cmd(protocol.CmdCancelQueue, factory.ID, defs.Commander, 2)})
+	w.Step([]protocol.Command{cmd(protocol.CmdCancelQueue, factory.ID, defs.BotRaider, 2)})
 	if len(factory.Queue) != 1 {
 		t.Fatalf("after cancel queue = %v, want 1 entry", factory.Queue)
 	}
-	w.Step([]protocol.Command{cmd(protocol.CmdQueueUnit, builder.ID, defs.Commander, 1)})
+	w.Step([]protocol.Command{cmd(protocol.CmdQueueUnit, builder.ID, defs.BotRaider, 1)})
 	if len(builder.Queue) != 0 {
 		t.Fatal("mobile builder accepted a factory queue command")
 	}

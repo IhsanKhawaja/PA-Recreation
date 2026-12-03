@@ -35,7 +35,12 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far.
 - [x] #6 Flow economy with efficiency throttling (tests first)
   - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
-- [ ] #7 Commander + fabricators build structures; factories with build queues
+- [x] #7 Commander + fabricators build structures; factories with build queues
+  - [ ] Follow-up (#10, protocol): the factory UI needs each factory's queue and current progress in `UnitState` (additive). The sim has them (`Unit.Queue`, `Unit.build.progress`).
+  - [ ] Follow-up: `CmdQueueUnit` ignores `Append` (it always adds to the back, the usual RTS behavior). Decide whether `Append=false` should replace the queue.
+  - [ ] Follow-up: right-clicking an unfinished friendly structure should send an "assist" order. Today builders only join a structure when given the same build order at the same spot.
+  - [ ] Follow-up: factory rally points. New units stand at the factory exit; #3 separation pushes the next one aside, so it works, but they pile up there until moved.
+- [ ] Determinism across builds: a `-race` build hashes differently from a normal build once units move (FMA fusion; the Go spec allows it). Same-binary determinism is tested and holds. Before replays or multiplayer, force rounding in hot float paths (explicit `float64(x*y) + z`) or confirm every peer runs the same binary. See ARCHITECTURE.md.
 ### Lane C: client + controls (internal/client)
 - [x] #8 Instanced unit rendering by chassis + team color
   - [ ] Follow-up (#8): metal-spot pads are noticeably dimmer under the new shader lighting than the old bright-gold markers; raise their albedo or emissive so spots stay easy to find (noticed during the #17 merge check).
