@@ -1,6 +1,7 @@
 package defs
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -230,6 +231,49 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("unknown build", func(tab []Def) { find(tab, BotFactory).Builds[0] = "nope" })
 	mutate("mobile structure", func(tab []Def) { find(tab, DefenseTurret).Speed = 5 })
 	mutate("immobile unit", func(tab []Def) { find(tab, VehicleTank).Speed = 0 })
+	mutate("zero damage", func(tab []Def) { find(tab, VehicleTank).Weapon.Damage = 0 })
+	mutate("zero reload", func(tab []Def) { find(tab, BotRaider).Weapon.Reload = 0 })
+	mutate("negative projectile speed", func(tab []Def) { find(tab, DefenseTurret).Weapon.ProjectileSpeed = -1 })
+	mutate("no target layers", func(tab []Def) { find(tab, AirFighter).Weapon.Targets = nil })
+	mutate("orbital target", func(tab []Def) {
+		find(tab, AirFighter).Weapon.Targets = []protocol.Layer{protocol.LayerOrbital}
+	})
+	mutate("stats without range", func(tab []Def) { find(tab, BotFabricator).Weapon.Damage = 5 })
+}
+
+// Every armed def has real stats, and the layer roles hold: the turret and
+// land units cannot hit air, fighters only hit air, and something on every
+// surface layer can hit air.
+func TestWeaponStats(t *testing.T) {
+	armed := 0
+	for _, d := range All {
+		w := d.Weapon
+		if w.Range == 0 {
+			continue
+		}
+		armed++
+		if w.Damage <= 0 || w.Reload <= 0 || w.ProjectileSpeed < 0 || len(w.Targets) == 0 {
+			t.Errorf("%s: bad weapon %+v", d.ID, w)
+		}
+		if d.Layer == protocol.LayerAir && slices.Contains(w.Targets, protocol.LayerLand) && w.Range <= 30 {
+			t.Errorf("%s: air-to-ground range %v cannot reach the ground from altitude", d.ID, w.Range)
+		}
+	}
+	if armed < 10 {
+		t.Errorf("only %d armed defs; the commander, turret and 8 combat units should all be armed", armed)
+	}
+	hitsAir := func(id protocol.DefID) bool { return slices.Contains(Get(id).Weapon.Targets, protocol.LayerAir) }
+	for _, id := range []protocol.DefID{DefenseTurret, BotRaider, BotHeavy, VehicleScout, VehicleTank, AirBomber} {
+		if hitsAir(id) {
+			t.Errorf("%s should not hit air", id)
+		}
+	}
+	if f := Get(AirFighter).Weapon.Targets; !slices.Equal(f, []protocol.Layer{protocol.LayerAir}) {
+		t.Errorf("fighter targets %v, want air only", f)
+	}
+	if !hitsAir(Commander) || !hitsAir(NavalFrigate) {
+		t.Error("commander and frigate should hit air")
+	}
 }
 
 func TestCatalogCarriesMetalSpotRule(t *testing.T) {

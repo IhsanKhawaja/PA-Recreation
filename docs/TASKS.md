@@ -1,7 +1,7 @@
 # Tasks
 
 ## Handoff summary (2026-12-03)
-- **Where things stand:** Phase 0 and Phase 1 (#1–#10) are done and merged. The Phase 2 simple AI is merged (PR #24). `go run ./cmd/game` gives a playable economy and build loop against an AI opponent (player 2). There is **no combat yet**: units have placeholder weapons and health never drops.
+- **Where things stand:** Phase 0 and Phase 1 (#1–#10) are done and merged. The Phase 2 simple AI is merged (PR #24). `go run ./cmd/game` gives a playable economy and build loop against an AI opponent (player 2). Combat core is in the sim (weapons, projectiles, layer targeting, deaths), but the client doesn't draw projectiles yet and commander death doesn't end the game yet.
 - **Lane sessions are retired.** Phase 1's parallel lanes (A movement, B economy/AI, C client) are finished, and Phase 2+ isn't split into lanes. Lane ownership in `docs/WORKFLOW.md` is now historical: it tells you who wrote what, not who may edit it.
 - **Open PR:** #25 (`lane-c/tasks-checkoff`) is superseded by #26, which made the same TASKS.md split. Close it.
 - **Next up (Phase 2):** health, weapons, projectiles and target acquisition by layer; then commander death = game over; then a playtest pass, which is when to tune the movement crowd constants and the unit balance in `sim/defs`. Combat touches movement (targets), defs (weapon stats) and the AI (waves should re-aim and fight).
@@ -40,7 +40,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [x] #5 Unit/structure definitions table
   - [x] Settled: `BuildRate` is total cost (metal + energy) per second, matching `econ.RequestFor` (#6).
-  - [ ] Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far.
+  - [x] Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far. Done in Phase 2 combat: real Damage/Range/Reload/ProjectileSpeed/Targets, validated.
 - [x] #6 Flow economy with efficiency throttling (tests first)
   - [x] Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`. Done in #7.
 - [x] #7 Commander + fabricators build structures; factories with build queues
@@ -63,7 +63,14 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected). The structure is in place (#10: `keymap` and `contextStack` in `client/hud.go`, most specific context first); add bindings there. Patrol also needs a new `CmdPatrol` in protocol and sim.
 
 ## Phase 2 — Combat + opponent (hours 20–28)
-- [ ] Health, weapons, projectiles, target acquisition by layer
+- [x] Health, weapons, projectiles, target acquisition by layer (`sim/combat.go`; 500-unit battle 0.37 ms/tick)
+  - [ ] Follow-up (client): draw `Snapshot.Projectiles` (interpolate by ID, team color from `Owner`). Projectiles fly a straight chord, so long shots dip up to ~6 units under the surface curve; draw them a little above it or lift the muzzle.
+  - [ ] Follow-up: projectiles ignore terrain (no blocking by hills) and always hit (homing). Fine for v1; revisit if combat feels too predictable.
+  - [ ] Follow-up: no area damage (bombers and destroyers deal single-target damage), no friendly fire, no veterancy or armor classes.
+  - [ ] Follow-up: units don't turn to face their target, and structures and the commander don't prefer high-value targets. Nearest-in-range only.
+  - [ ] Follow-up: idle units only engage enemies already in range; they don't walk to fight enemies they can see (no sight radius yet), and attack-move units don't chase.
+  - [ ] Follow-up: a chase toward a moving target re-plans A* at most once a second per unit. Watch the cost if hundreds of units get `CmdAttack` on fleeing targets.
+  - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; frigates and destroyers outrange the turret. The AI's waves now fight but don't re-aim (see the AI follow-up below).
 - [ ] Commander death = game over screen
 - [x] Simple AI player (Lane B): `internal/ai`, snapshot-driven like a client; player 2 in `cmd/game`, `simbench -ai 1,2`
   - [ ] Follow-up: waves need combat to matter. Once weapons exist, check target choice (it aims at the commander's position at the time of the order and doesn't re-aim).

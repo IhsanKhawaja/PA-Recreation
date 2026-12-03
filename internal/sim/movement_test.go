@@ -225,6 +225,7 @@ func TestAirIgnoresTerrain(t *testing.T) {
 	w := New(DefaultConfig())
 	pl := w.Bodies[0].Terrain
 	start := w.Unit(w.Players[0].Commander).Pos.Norm()
+	w.removeUnit(w.Players[1].Commander) // it sits near the antipode and would shoot the plane down
 	plane := w.SpawnUnit(testPlane, 1, 1, start)
 	target := start.Neg()
 	move(w, plane, target, false)

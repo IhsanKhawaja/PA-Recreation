@@ -21,8 +21,11 @@
 //   - Hotkeys: the commander/fabricator menu avoids A, B and S because they are
 //     global hotkeys (attack-move, build menu, stop). Factory menus reuse the
 //     same letters (f = fabricator, r = light, h = heavy).
-//   - Weapons are Phase 2 placeholders. Today only Range > 0 ("is armed") is
-//     used.
+//   - Weapons (Phase 2): bots are short-ranged and fast-firing, vehicles hit
+//     harder, naval outranges everything, and the turret outranges every land
+//     unit. Only the commander, fighters and frigates can hit air; fighters
+//     can only hit air and are hitscan. Bombers need Range > AirAltitude (30)
+//     to reach the ground. Projectiles take about 0.5 s to reach max range.
 //
 // Lanes may ADD fields (call it out in the PR), never rename or remove them.
 package defs
@@ -60,12 +63,16 @@ type Def struct {
 	Weapon         Weapon // zero value = unarmed
 }
 
-// Weapon is a placeholder for Phase 2 combat. Range 0 means no weapon.
+// Weapon is a unit's single weapon (sim/combat.go). Range 0 means no weapon.
+// Range is measured in 3D between unit centers and extended by the target's
+// Radius, so air units (AirAltitude up) need Range > AirAltitude to hit the
+// ground below them.
 type Weapon struct {
-	Damage  float64          // per shot
-	Range   float64          // world units
-	Reload  float64          // seconds between shots
-	Targets []protocol.Layer // layers it can hit
+	Damage          float64          // per shot
+	Range           float64          // world units
+	Reload          float64          // seconds between shots
+	ProjectileSpeed float64          // world units/s; 0 = hitscan (damage applies the tick it fires)
+	Targets         []protocol.Layer // layers it can hit
 }
 
 // IDs used by sim code, in table order.
@@ -128,7 +135,7 @@ var All = []Def{
 		BuildRate: 20, BuildRange: 40, Builds: structureMenu,
 		Production: cost(2, 50),
 		Storage:    cost(500, 5000),
-		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, Targets: anyLayer},
+		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, ProjectileSpeed: 160, Targets: anyLayer},
 	},
 
 	// Structures (commander/fabricator menu).
@@ -148,7 +155,7 @@ var All = []Def{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
 		Radius: 6, MaxHealth: 1500, Cost: cost(150, 150),
-		Weapon: Weapon{Damage: 30, Range: 120, Reload: 1, Targets: surface},
+		Weapon: Weapon{Damage: 30, Range: 120, Reload: 1, ProjectileSpeed: 200, Targets: surface},
 	},
 	{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
@@ -186,13 +193,13 @@ var All = []Def{
 		ID: BotRaider, Name: "Raider Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
 		Radius: 3, MaxHealth: 150, Speed: 35, Cost: cost(40, 80),
-		Weapon: Weapon{Damage: 8, Range: 60, Reload: 0.5, Targets: surface},
+		Weapon: Weapon{Damage: 8, Range: 60, Reload: 0.5, ProjectileSpeed: 150, Targets: surface},
 	},
 	{
 		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
 		Radius: 5, MaxHealth: 500, Speed: 20, Cost: cost(100, 200),
-		Weapon: Weapon{Damage: 40, Range: 90, Reload: 2, Targets: surface},
+		Weapon: Weapon{Damage: 40, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
 	},
 
 	// Vehicles (box, land).
@@ -206,13 +213,13 @@ var All = []Def{
 		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 4, MaxHealth: 250, Speed: 45, Cost: cost(60, 120),
-		Weapon: Weapon{Damage: 10, Range: 70, Reload: 0.5, Targets: surface},
+		Weapon: Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
 	},
 	{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 900, Speed: 22, Cost: cost(150, 300),
-		Weapon: Weapon{Damage: 60, Range: 100, Reload: 2, Targets: surface},
+		Weapon: Weapon{Damage: 60, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
 	},
 
 	// Air (cone, air).
@@ -226,13 +233,13 @@ var All = []Def{
 		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
 		Radius: 4, MaxHealth: 180, Speed: 80, Cost: cost(80, 250),
-		Weapon: Weapon{Damage: 15, Range: 70, Reload: 0.5, Targets: airOnly},
+		Weapon: Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
 	},
 	{
 		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
 		Radius: 6, MaxHealth: 400, Speed: 55, Cost: cost(160, 450),
-		Weapon: Weapon{Damage: 120, Range: 30, Reload: 3, Targets: surface},
+		Weapon: Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
 	},
 
 	// Naval (flat box, naval).
@@ -246,13 +253,13 @@ var All = []Def{
 		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 800, Speed: 30, Cost: cost(150, 300),
-		Weapon: Weapon{Damage: 25, Range: 110, Reload: 1, Targets: anyLayer},
+		Weapon: Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
 	},
 	{
 		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 2000, Speed: 20, Cost: cost(300, 600),
-		Weapon: Weapon{Damage: 90, Range: 150, Reload: 2.5, Targets: surface},
+		Weapon: Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
 	},
 }
 
@@ -321,6 +328,9 @@ func Validate() error {
 		if d.Kind == protocol.DefUnit && len(d.Builds) > 0 && d.BuildRange <= 0 {
 			return fmt.Errorf("%s builds things but has no build range", d.ID)
 		}
+		if err := checkWeapon(d); err != nil {
+			return err
+		}
 	}
 	for _, d := range All {
 		keys := map[string]protocol.DefID{}
@@ -342,6 +352,37 @@ func Validate() error {
 				return fmt.Errorf("%s menu: hotkey %q used by both %s and %s", d.ID, bd.Hotkey, other, b)
 			}
 			keys[bd.Hotkey] = b
+		}
+	}
+	return nil
+}
+
+// checkWeapon: an armed def (Range > 0) needs positive damage and reload, a
+// non-negative projectile speed, and at least one real target layer; an
+// unarmed def carries no weapon stats at all.
+func checkWeapon(d *Def) error {
+	w := d.Weapon
+	if w.Range < 0 {
+		return fmt.Errorf("%s: negative weapon range", d.ID)
+	}
+	if w.Range == 0 {
+		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 {
+			return fmt.Errorf("%s: weapon stats without a range", d.ID)
+		}
+		return nil
+	}
+	if w.Damage <= 0 || w.Reload <= 0 {
+		return fmt.Errorf("%s: armed, so damage %v and reload %v must be positive", d.ID, w.Damage, w.Reload)
+	}
+	if w.ProjectileSpeed < 0 {
+		return fmt.Errorf("%s: negative projectile speed", d.ID)
+	}
+	if len(w.Targets) == 0 {
+		return fmt.Errorf("%s: armed but can target no layer", d.ID)
+	}
+	for _, l := range w.Targets {
+		if l != protocol.LayerLand && l != protocol.LayerNaval && l != protocol.LayerAir {
+			return fmt.Errorf("%s: weapon targets unsupported layer %v", d.ID, l)
 		}
 	}
 	return nil
