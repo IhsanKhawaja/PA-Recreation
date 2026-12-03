@@ -31,12 +31,13 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up: the client could draw the planned path for selected units (needs path waypoints in the snapshot: protocol change, Lane C)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [x] #5 Unit/structure definitions table
-  - Settled: `BuildRate` is total cost (metal + energy) per second, matching `econ.RequestFor` (#6).
-  - Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far.
+  - [x] Settled: `BuildRate` is total cost (metal + energy) per second, matching `econ.RequestFor` (#6).
+  - [ ] Follow-up for Phase 2: `Def.Weapon` stats are placeholders; only `Range > 0` (armed) is used so far.
 - [x] #6 Flow economy with efficiency throttling (tests first)
-  - Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`.
+  - [x] Follow-up for #7: implement `collectBuilds` (build.go) to emit `BuildJob`s sorted by builder ID, and advance `Built` by `Req.Progress × Factor × TickDT` in `updateConstruction`. Done in #7.
 - [x] #7 Commander + fabricators build structures; factories with build queues
-  - [ ] Follow-up (#10, protocol): the factory UI needs each factory's queue and current progress in `UnitState`. The queue is done (#19 protocol + #22 sim). Progress of the item in production isn't in the protocol yet (the sim has it in `Unit.build.progress`).
+  - [x] Follow-up (#10, protocol): each factory's queue in `UnitState.Queue` (#19 protocol + #22 sim).
+  - [ ] Follow-up (#10, protocol): progress of the item in production isn't in `UnitState` yet (the sim has it in `Unit.build.progress`).
   - [ ] Follow-up: `CmdQueueUnit` ignores `Append` (it always adds to the back, the usual RTS behavior). Decide whether `Append=false` should replace the queue.
   - [ ] Follow-up: right-clicking an unfinished friendly structure should send an "assist" order. Today builders only join a structure when given the same build order at the same spot.
   - [ ] Follow-up: factory rally points. New units stand at the factory exit; #3 separation pushes the next one aside, so it works, but they pile up there until moved.
