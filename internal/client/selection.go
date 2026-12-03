@@ -51,6 +51,7 @@ type camView struct {
 // projectedUnit is a unit as seen on screen this frame.
 type projectedUnit struct {
 	ID      protocol.EntityID
+	Def     protocol.DefID
 	Owner   protocol.PlayerID
 	Screen  screenPt
 	Radius  float64 // projected radius in pixels
@@ -71,7 +72,7 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 		center, radius := body(v.state.Body)
 		toCam := cam.Pos.Sub(v.center)
 		visible := toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
-		p := projectedUnit{ID: v.state.ID, Owner: v.state.Owner, Visible: visible}
+		p := projectedUnit{ID: v.state.ID, Def: v.state.Def, Owner: v.state.Owner, Visible: visible}
 		if visible {
 			p.Screen = project(v.center)
 			edge := project(v.center.Add(cam.Up.Scale(pickRadius(v))))
@@ -187,6 +188,72 @@ func leftRelease(sel selection, units []projectedUnit, start, end screenPt, shif
 		return sel.set([]protocol.EntityID{id}, shift)
 	}
 	return sel.set(boxSelect(units, rectFrom(start, end), player), shift)
+}
+
+// Double-click select (G2). The first click of a pair is an ordinary click
+// (leftRelease); the second, if it lands within doubleClickInterval and
+// doubleClickMaxDist of the first and on a friendly unit, selects every
+// friendly unit of that def that is on screen. With shift held the result is
+// added to the selection instead of replacing it.
+
+// doubleClickInterval is the longest gap, in seconds, between the two clicks
+// of a double-click. A constant for now; a settings menu can make it a field.
+const doubleClickInterval = 0.3
+
+// doubleClickMaxDist is how far (pixels) the second click may land from the
+// first and still count as a double-click.
+const doubleClickMaxDist = 6.0
+
+// clickTracker detects double-clicks from a stream of click times and
+// positions. The zero value is ready to use.
+type clickTracker struct {
+	last    float64 // time of the previous click, seconds
+	lastPos screenPt
+	armed   bool // the previous click can start a double-click
+}
+
+// click records a click at time now (seconds) and position at, and reports
+// whether it completes a double-click. A completed double-click disarms the
+// tracker, so a triple-click is one double-click plus a fresh first click.
+func (c *clickTracker) click(now float64, at screenPt) bool {
+	double := c.armed && now-c.last <= doubleClickInterval && now >= c.last &&
+		at.dist(c.lastPos) <= doubleClickMaxDist
+	c.last, c.lastPos, c.armed = now, at, !double
+	return double
+}
+
+// sameTypeOnScreen returns the IDs (sorted) of player's units of the given
+// def that are on screen: visible (in front of the camera, not hidden behind
+// a planet) and projected inside viewport. Structures are handled the same
+// way as mobile units.
+func sameTypeOnScreen(units []projectedUnit, def protocol.DefID, player protocol.PlayerID, viewport screenRect) []protocol.EntityID {
+	var ids []protocol.EntityID
+	for _, u := range units {
+		if u.Visible && u.Owner == player && u.Def == def && viewport.contains(u.Screen) {
+			ids = append(ids, u.ID)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// doubleClickSelect handles the second click of a double-click at at: it
+// selects every on-screen friendly unit of the same def as the unit under the
+// cursor (added to sel when shift is held). ok is false when no friendly unit
+// is under the cursor; the caller then treats it as an ordinary click.
+func doubleClickSelect(sel selection, units []projectedUnit, at screenPt, shift bool, player protocol.PlayerID, viewport screenRect) (selection, bool) {
+	id := pickAt(units, at, player)
+	if id == 0 {
+		return sel, false
+	}
+	var def protocol.DefID
+	for _, u := range units {
+		if u.ID == id {
+			def = u.Def
+			break
+		}
+	}
+	return sel.set(sameTypeOnScreen(units, def, player, viewport), shift), true
 }
 
 // moveCommand builds a move (or attack-move) order for the selection to a
