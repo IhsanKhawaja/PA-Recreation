@@ -77,6 +77,7 @@ type gameResult struct {
 	stuck    int // distinct units ever flagged stuck
 	panicked string
 	hash     uint64
+	debug    []string // -debugstuck lines, printed in seed order after all games finish
 }
 
 func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList string) error {
@@ -102,6 +103,13 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 	for _, err := range errs {
 		if err != nil {
 			return err
+		}
+	}
+	// Games run in parallel, so debug lines are buffered per game and
+	// printed here in seed order (deterministic output).
+	for _, r := range results {
+		for _, line := range r.debug {
+			fmt.Fprintln(out, line)
 		}
 	}
 
@@ -301,9 +309,9 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 				if debugStuck {
 					o := u.Orders[0]
 					cur := u.Pos.Norm()
-					fmt.Printf("seed %d tick %d stuck unit %d %s p%d order %d dist %.1f water %v orders %d group %d\n",
+					r.debug = append(r.debug, fmt.Sprintf("seed %d tick %d stuck unit %d %s p%d order %d dist %.1f water %v orders %d group %d",
 						cfg.Seed, t, u.ID, u.Def.ID, u.Owner, o.Kind, cur.AngleTo(o.Pos.Norm())*u.Pos.Len(),
-						w.Bodies[0].Terrain.Water[u.Cell], len(u.Orders), o.Group)
+						w.Bodies[0].Terrain.Water[u.Cell], len(u.Orders), o.Group))
 				}
 			}
 		}

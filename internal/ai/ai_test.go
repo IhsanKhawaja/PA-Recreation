@@ -45,18 +45,34 @@ func count(w *sim.World, owner protocol.PlayerID) tally {
 			continue
 		}
 		t.finished[u.Def.ID]++
-		if u.Def.Kind == protocol.DefUnit && u.Def.Weapon.Range > 0 && len(u.Def.Builds) == 0 {
+		if isCombat(u.Def) {
 			t.combat++
 		}
 	}
 	return t
 }
 
+// isCombat reports whether d is an armed mobile unit other than the
+// commander (fabricators are unarmed).
+func isCombat(d *defs.Def) bool {
+	return d.Kind == protocol.DefUnit && d.Weapon.Range > 0 && len(d.Builds) == 0
+}
+
 // The AI builds an economy, a factory and an army on several seeds.
 func TestAIBuildsEconomyAndArmy(t *testing.T) {
 	for _, seed := range []uint64{1, 2, 3} {
 		w, d := newGame(t, seed, 2)
-		run(d, 240)
+		// Every finished combat unit seen, alive or dead since (Player.Lost
+		// counts fabricators too, so it can't stand in for dead combat units).
+		combat := map[protocol.EntityID]bool{} // lookups and len only
+		for range 240 * sim.TickRate {
+			d.Step(nil)
+			for _, u := range w.Units {
+				if u.Owner == 2 && u.Built >= 1 && isCombat(u.Def) {
+					combat[u.ID] = true
+				}
+			}
+		}
 		c := count(w, 2)
 		if c.finished[defs.MetalExtractor] < 2 {
 			t.Errorf("seed %d: %d extractors after 4 min, want ≥ 2", seed, c.finished[defs.MetalExtractor])
@@ -67,10 +83,13 @@ func TestAIBuildsEconomyAndArmy(t *testing.T) {
 		if c.finished[defs.BotFactory]+c.finished[defs.VehicleFactory] < 1 {
 			t.Errorf("seed %d: no factory", seed)
 		}
-		// Units lost count too: an early half wave may already have died
+		// Dead units count too: an early half wave may already have died
 		// attacking the idle commander.
-		if built := c.combat + w.Players[1].Lost; built < 4 {
-			t.Errorf("seed %d: %d combat units (alive + lost) after 4 min, want ≥ 4", seed, built)
+		if c.combat > len(combat) {
+			t.Fatalf("seed %d: %d combat units alive but only %d ever seen", seed, c.combat, len(combat))
+		}
+		if built := len(combat); built < 4 {
+			t.Errorf("seed %d: %d combat units (alive + dead) after 4 min, want ≥ 4", seed, built)
 		}
 		if p := w.Players[1]; p.Metal.Income <= w.Players[0].Metal.Income {
 			t.Errorf("seed %d: AI metal income %v not above idle player's %v", seed, p.Metal.Income, w.Players[0].Metal.Income)

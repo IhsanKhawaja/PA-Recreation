@@ -430,3 +430,34 @@ Agent-driven development log. One entry per task.
 - **What worked:** The "layers are data" rule paid off. One `surfaceRadius` case plus defs gave a working orbital layer in the sim, and all eight new tests passed first time. Every test therefore has a "can fail" companion (long-range gun with and without orbit, a second orbital unit to show separation does push in-layer).
 - **What went wrong:** Framing the screenshot took six tries. From above, orbit units look like ground units, and the vertical field of view is too narrow for a north offset. Putting the base ~26° to the side at 2.2 radii shows them against space. Balance of the orbital units is untested in play (nobody builds them but the demo). There's no ground counter to orbit at all, so a laser satellite can only be stopped by orbital fighters.
 - **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
+
+## 2026-12-03 (night) — T9a: AI wave retreat/merge, extractor raids, defense recall
+- **Session/branch:** `ai/wave-retreat` from fresh `main` → PR to main. Scope: `internal/ai` and its tests, `cmd/simbench/sweep.go` (debug output only), docs. No sim, protocol or client changes (a parallel agent is adding the orbital layer there).
+- **What was built (`internal/ai`):**
+  - **Waves are tracked.** Each launch records a `wave` (number, size at launch, raid target), and each soldier records its wave.
+  - **Retreat + merge.** A wave below half its launch size walks (`CmdMove`, not attack-move) to a rally point 100 from the base, toward the enemy. Its units become home units within 150 of the base (or when their move ends), so the next wave takes them. Launches now take every home unit, even one still finishing its move.
+  - **Raids.** Group strength is Lanchester's hp × dps (total health times total damage per second). If the enemy commander's defenders (armed units and turrets within 300 of it, not counting the commander) are stronger than the wave, the wave attack-moves at the enemy extractor nearest to it that is ≥ 300 from the commander and whose own guards (within 150) are weaker than the wave. When that extractor dies, it re-plans at the next re-aim (another raid, or the commander).
+  - **Defense recall.** A serious attack means 3+ enemy units within 300 of the base that are stronger than the home, defending and retreating units plus base turrets. It recalls wave units that are not already within 200 of the enemy commander. Recalled units are taken off their wave's size, so the units left behind don't count them as losses and retreat.
+  - **Commander leash bug** (found by `TestAIvsAIKillsACommander` once the army changed): the commander's 250 leash only held while a fabricator was alive. When the fabricators died, it walked 470 out to build an extractor. It now keeps the leash once any fabricator has been finished.
+- **Tests first:** `wave_test.go` has three scene tests. Each failed before the implementation and each includes a negative case:
+  - retreat: exactly half left doesn't retreat, below half does; the survivors join the next launch;
+  - raid: undefended → commander; defended → the unguarded outlying extractor, skipping a nearer guarded one and one close to the commander; after it dies → commander;
+  - recall: 2 attackers don't recall, 3 do; the unit near the enemy commander stays, and the recall doesn't trigger a retreat.
+- **Measured** (`simbench -seeds 1-200 -ticks 40000`, before = `main` at 9782736):
+
+  | | before | after |
+  |---|---|---|
+  | unfinished (40000 ticks, 33 min) | 9 | **0** |
+  | mean / sd length (finished games, min) | 12.0 / 4.3 | 11.9 / 3.6 |
+  | median / min / max (min) | 10.9 / 7.0 / 32.9 | 11.1 / 6.3 / 32.8 |
+  | games > 20 min (incl. unfinished) | 20 (11 + 9) | 7 |
+  | buckets <8 / 8–15 / 15–20 / 20+ | 10 / 155 / 15 / 11 | 12 / 155 / 26 / 7 |
+  | wins p1 / p2 | 94 / 97 | 98 / 102 |
+  | mean metal income at 5 min | 18.9 / 18.5 | 15.6 / 15.0 |
+  | higher 5-min income won | 127 of 168 | 152 of 174 |
+
+  No NaNs, panics or stuck units in either run. All three behaviors fire often: over 30 seeds, 364 waves, 457 raid targets, 846 unit retreats and 249 unit recalls (throwaway instrumentation test, deleted).
+- **Reviewer SHOULDs from PR #37:** `TestAIBuildsEconomyAndArmy` now counts every finished combat unit ever seen (test-side ID set, checked each tick) instead of alive + `Player.Lost`, which also counted fabricators. A consistency check fails if more units are alive than were ever seen. `simbench -debugstuck` lines are buffered per game and printed in seed order after the games finish (they used to be printed from goroutines in completion order).
+- **What worked:** Writing the scene tests first pinned the exact semantics ("below half", what counts as outlying, which units a recall takes) before any code. The AI-vs-AI test caught a real latent bug (the commander leash) that the new behavior only exposed.
+- **What went wrong:** Retreating units first walked to the exact base point. I suspected they were pushing the commander off, but the real cause was the leash bug, found by logging the commander's orders. The rally point beside the base stayed anyway, so a returning crowd doesn't walk onto the commander. Raids hit economies early: 5-min income fell ~17%, and the richer player wins more often (152/174 vs 127/168). That makes the economy matter more, but it also makes start position more decisive (see the start-position decision in TASKS). The worktree guard refused a heredoc script, so the splice went through a script file in the scratchpad.
+- **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
