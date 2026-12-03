@@ -23,7 +23,7 @@ type inputCtx uint8
 const (
 	ctxUnits     inputCtx = iota // own units selected
 	ctxFactory                   // a factory is selected: its build list
-	ctxBuildMenu                 // the build menu is open: the builder's build list
+	ctxBuildMenu                 // the build menu is shown: the active tab's build list
 	ctxPlacing                   // a structure ghost follows the cursor
 )
 
@@ -39,8 +39,6 @@ const (
 	actNone actionKind = iota
 	actStop
 	actAttackMove
-	actOpenBuildMenu
-	actCloseBuildMenu
 	actCancelPlacing
 	actPickStructure // build menu: start placing def
 	actQueueUnit     // factory: queue def
@@ -51,14 +49,14 @@ type action struct {
 	def  protocol.DefID
 }
 
-// keymap holds the fixed bindings per context. Build lists add their own
+// keymap holds the fixed bindings per context. The build menu has no fixed
+// keys: it opens and closes with the selection (U2, buildmenu.go). Build lists add their own
 // letters at lookup time from the catalog's Hotkey fields. A future binding
 // such as P = patrol in ctxUnits goes here without touching the factory's
 // P, because the factory context is consulted first.
 var keymap = map[inputCtx]map[rune]actionKind{
-	ctxUnits:     {'s': actStop, 'a': actAttackMove, 'b': actOpenBuildMenu},
-	ctxBuildMenu: {'b': actCloseBuildMenu, keyEsc: actCloseBuildMenu},
-	ctxPlacing:   {keyEsc: actCancelPlacing},
+	ctxUnits:   {'s': actStop, 'a': actAttackMove},
+	ctxPlacing: {keyEsc: actCancelPlacing},
 }
 
 // contextStack lists the active contexts, most specific first.
@@ -110,13 +108,13 @@ func menuHotkey(menu []protocol.DefInfo, key rune) (protocol.DefID, bool) {
 
 // ---------------------------------------------------------------- selection roles
 
-// roles splits a selection into builders (mobile units that build) and
-// factories. Factories are limited to those of the same def as the first one
+// roles splits a selection into builders (mobile units that build), grouped
+// into one build menu tab per builder type (buildmenu.go), and factories. Factories are limited to those of the same def as the first one
 // (by ID), since only those share a build list. Their queues are summed and
 // each one's current item is kept, so the panel shows all of them.
 type roles struct {
-	builders    []protocol.EntityID
-	buildMenu   []protocol.DefInfo // first builder's Builds
+	builders    []protocol.EntityID // every selected builder, in ID order
+	tabs        []builderTab        // builders by type, in selection-panel order
 	factories   []protocol.EntityID
 	factory     protocol.DefInfo   // def of the selected factories
 	factoryMenu []protocol.DefInfo // its Builds
@@ -143,10 +141,8 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 		}
 		switch {
 		case info.Kind == protocol.DefUnit:
-			if len(r.builders) == 0 {
-				r.buildMenu = menuDefs(info.Builds, catalog)
-			}
 			r.builders = append(r.builders, id)
+			r.tabs = addBuilder(r.tabs, info, id, catalog)
 		case u.Built >= 1 && (len(r.factories) == 0 || info.ID == r.factory.ID):
 			if len(r.factories) == 0 {
 				r.factory, r.factoryMenu = info, menuDefs(info.Builds, catalog)
@@ -160,6 +156,7 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 			r.fronts = append(r.fronts, f)
 		}
 	}
+	sortTabs(r.tabs)
 	return r
 }
 

@@ -64,11 +64,11 @@ func TestResolveKey(t *testing.T) {
 		want                                 action
 	}{
 		{"S stops units", false, false, false, true, 's', action{kind: actStop}},
-		{"B opens the build menu", false, false, false, true, 'b', action{kind: actOpenBuildMenu}},
+		{"B is unbound (the menu opens with the selection)", false, false, false, true, 'b', action{}},
 		{"A arms attack-move", false, false, false, true, 'a', action{kind: actAttackMove}},
 		{"menu letter picks a structure", false, true, false, true, 'm', action{kind: actPickStructure, def: "mex"}},
-		{"B again closes the menu", false, true, false, true, 'b', action{kind: actCloseBuildMenu}},
-		{"Esc closes the menu", false, true, false, true, keyEsc, action{kind: actCloseBuildMenu}},
+		{"B is unbound with the menu shown", false, true, false, true, 'b', action{}},
+		{"Esc with the menu shown falls through (cancel attack-move / quit)", false, true, false, true, keyEsc, action{}},
 		{"S still stops with the menu open", false, true, false, true, 's', action{kind: actStop}},
 		{"Esc cancels placement first", true, true, false, true, keyEsc, action{kind: actCancelPlacing}},
 		{"a menu letter while placing switches structure", true, true, false, true, 'e', action{kind: actPickStructure, def: "plant"}},
@@ -102,8 +102,11 @@ func TestSelectionRoles(t *testing.T) {
 	if !slices.Equal(r.builders, []protocol.EntityID{1, 7}) {
 		t.Errorf("builders = %v, want [1 7]", r.builders)
 	}
-	if len(r.buildMenu) != 3 || r.buildMenu[0].ID != "mex" {
-		t.Errorf("build menu should be the first builder's (commander's): %v", r.buildMenu)
+	if len(r.tabs) != 2 || r.tabs[0].def.ID != "commander" || r.tabs[1].def.ID != "fab" {
+		t.Fatalf("tabs = %+v, want commander then fab", r.tabs)
+	}
+	if len(r.tabs[0].menu) != 3 || r.tabs[0].menu[0].ID != "mex" || len(r.tabs[1].menu) != 2 {
+		t.Errorf("tab menus = %v / %v", r.tabs[0].menu, r.tabs[1].menu)
 	}
 	if !slices.Equal(r.factories, []protocol.EntityID{2, 6}) || r.factory.ID != "bots" {
 		t.Errorf("factories = %v (%s), want [2 6] (bots)", r.factories, r.factory.ID)

@@ -203,7 +203,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **G1** — box select picks units or structures, not both (units win ties). `preferUnitsOrStructures` in `client/selection.go`; shift+drag filters only the new box, then merges, so a deliberate mixed selection is still possible.
     - [ ] Follow-up (G1): unfinished structures (blueprints) count as structures. If box-selecting a base with many blueprints feels wrong, exclude them from the count.
   - [ ] **G2** — double-click selects all similar units on screen.
-  - [ ] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed.
+  - [x] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed. Tab logic in `client/buildmenu.go`; factories are not builders (they keep the factory panel); `-demo-builders` screenshot flag.
+    - [ ] Follow-up (U2): the commander is recognized by its def ID (`"commander"`). An `IsCommander` flag on `protocol.DefInfo` would be cleaner (U4 needs the same rank).
+    - [ ] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1.
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
   - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
 - **Client: art**

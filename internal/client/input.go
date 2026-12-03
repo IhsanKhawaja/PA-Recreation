@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -18,12 +19,15 @@ type inputState struct {
 	attackMode bool // A was pressed: the next right-click is an attack-move
 
 	roles       roles          // what the selection can build, this frame
-	menuOpen    bool           // build menu shown for the selected builders
+	menuOpen    bool           // build menu shown: the selection has builders (U2)
+	buildTab    protocol.DefID // builder type whose tab the player picked last
+	tab         int            // index of the shown tab in roles.tabs, this frame (-1 = none)
 	placing     protocol.DefID // structure being placed ("" = none)
 	place       placement      // ghost position and validity, when placeShown
 	placeShown  bool
 	placeBody   protocol.BodyID
 	buildRows   []screenRect // build menu rows, when shown
+	tabRows     []screenRect // build menu tabs, when two or more builder types are selected
 	factoryRows []screenRect // factory panel rows, when shown
 
 	// Transfer landing preview (T13): selected landers on another body and
@@ -85,8 +89,10 @@ func (a *App) handleInput(alpha float64) {
 	hideOtherBodies(in.projected, a.units, a.focus)
 
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
-	if len(in.roles.builders) == 0 {
-		in.menuOpen, in.placing = false, ""
+	in.tab = activeTab(in.roles.tabs, in.buildTab)
+	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
+	if !in.menuOpen {
+		in.placing = ""
 	}
 	if len(in.sel) == 0 {
 		in.attackMode = false
@@ -101,7 +107,7 @@ func (a *App) handleInput(alpha float64) {
 			continue
 		}
 		stack := contextStack(in.placing != "", in.menuOpen, len(in.roles.factories) > 0, len(in.sel) > 0)
-		act := resolveKey(stack, key, in.roles.buildMenu, in.roles.factoryMenu)
+		act := resolveKey(stack, key, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu)
 		if act.kind == actNone && key == keyEsc {
 			if in.attackMode {
 				in.attackMode = false
@@ -133,18 +139,25 @@ func (a *App) handleInput(alpha float64) {
 		}
 	}
 
-	buildRow, factoryRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse)
-	overUI := buildRow >= 0 || factoryRow >= 0
+	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
+	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
+		case tabRow >= 0:
+			// Switch builder type. A structure being placed stays picked only
+			// if the new tab offers it too.
+			in.tab, in.buildTab = tabRow, in.roles.tabs[tabRow].def.ID
+			if !slices.ContainsFunc(tabMenu(in.roles.tabs, in.tab), func(d protocol.DefInfo) bool { return d.ID == in.placing }) {
+				in.placing = ""
+			}
 		case buildRow >= 0:
-			a.doAction(action{kind: actPickStructure, def: in.roles.buildMenu[buildRow].ID}, shift)
+			a.doAction(action{kind: actPickStructure, def: tabMenu(in.roles.tabs, in.tab)[buildRow].ID}, shift)
 		case factoryRow >= 0:
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
 		case in.placing != "":
 			if in.placeShown && in.place.OK {
-				if cmd, ok := buildCommand(localPlayer, in.roles.builders, in.placing, in.placeBody, in.place.Pos, shift); ok {
+				if cmd, ok := buildCommand(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.place.Pos, shift); ok {
 					a.pending = append(a.pending, cmd)
 				}
 				if !shift {
@@ -234,15 +247,10 @@ func (a *App) doAction(act action, shift bool) {
 		in.attackMode = false
 	case actAttackMove:
 		in.attackMode = len(in.sel) > 0
-	case actOpenBuildMenu:
-		in.menuOpen = len(in.roles.builders) > 0
-		in.attackMode = false
-	case actCloseBuildMenu:
-		in.menuOpen, in.placing = false, ""
 	case actCancelPlacing:
 		in.placing = ""
 	case actPickStructure:
-		in.placing, in.menuOpen, in.attackMode = act.def, true, false
+		in.placing, in.attackMode = act.def, false
 	case actQueueUnit:
 		if cmd, ok := queueCommand(localPlayer, in.roles.factories, act.def, queueBatch(shift), false); ok {
 			a.pending = append(a.pending, cmd)

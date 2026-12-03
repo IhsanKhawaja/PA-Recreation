@@ -713,3 +713,10 @@ Agent-driven development log. One entry per task.
 - **Tests:** table tests for `preferUnitsOrStructures` (3+2 → tanks, 1+4 → structures, tie, one-sided, empty), `boxSelect` on a projected mixed base with an enemy structure that must not count, and shift+drag keeping a previously selected structure.
 - **What went wrong:** I first branched before the Phase 5 TASKS section reached `main`, so I rebased onto the new `main` before ticking it. Nothing else.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 — U2: build menu opens automatically, one tab per builder type
+- **Session/branch:** `client/u2-auto-build-menu` from `main` → PR to main. Touched `internal/client` (new `buildmenu.go` + test, `hud.go`, `hudraw.go`, `input.go`, `app.go` for the help line and a `DemoBuilders` config field, `hud_test.go`) and `cmd/game` (`-demo-builders` screenshot flag). Protocol untouched. U3 (#59, also in `hud.go`/`hudraw.go`) was still open when I started, so the new logic went into its own file.
+- **What was done:** `selectionRoles` now groups builders into `builderTab`s (one per def, builders in ID order, the def's build menu), sorted by `compareSelectionOrder` (commander, other builders, combat, structures; then name). The menu is shown iff there is at least one tab; `B` and the menu's Esc binding are gone. The input state remembers the last clicked builder type and falls back to the first tab. A placed build goes to `tabBuilders(tabs, active)` only. Tabs are drawn as a strip above the menu title when two or more builder types are selected. Factories don't count as builders and keep their panel.
+- **Tests:** table tests for tab grouping and order (commander alone, combat only, factory only, tanks + one fab, commander + air fab + 2 bot fabs), `activeTab` fallback, build-command recipients per tab, selection order, tab layout, and a check that the client's `commanderDef` equals `defs.Commander`. The keymap test now asserts `B` is unbound.
+- **What went wrong:** the worktree sandbox refused one compound shell command (cd + heredocs), so I split it. Nothing else.
+- **Steering:** PM-delegated subagent, no human steering.
