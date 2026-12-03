@@ -327,3 +327,23 @@ Agent-driven development log. One entry per task.
 - **What worked:** Reusing the separation grid's packed key with the layer in it made "targets by layer" a per-layer key-range search, with no special cases. Putting combat before movement made the attack-move hold a single check in `updateMovement`. A mutation check (disabling the hold) confirmed the attack-move test fails without it.
 - **What went wrong:** Two existing tests broke for legitimate reasons. `TestAirIgnoresTerrain` flew a 10-HP test plane over the enemy commander, which now shoots it down, so that test now removes the enemy commander. `TestCommandsBecomeOrders` expected a bare `OrderAttack`, but combat now inserts a chase move in the same `Step`. Target scans are staggered by ID, so the first shot can come up to 4 ticks after an enemy enters range, and one snapshot test had to allow for that. The isolated worktree refused a Python heredoc edit, so the defs changes went through one `sed` call and the Edit tool.
 - **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
+
+## 2026-12-03 (night) — T3: client combat visuals (projectiles, health bars, death flashes)
+- **Session/branch:** `client/combat-visuals` from fresh `main` → PR to main. Scope: `internal/client` and `cmd/game` only. A parallel agent (T2) is adding the game-over overlay, so `app.go` got only four one-line hooks.
+- **What was built:**
+  - `client/combat.go` (pure, tested):
+    - `interpolateProjectiles` merge-joins projectiles by ID like units. New shots are drawn where they are, and shots that hit drop out. Every shot is lifted to visible ground + 2, because sim chords dip under the curve.
+    - streak transforms;
+    - `healthColor` (green→yellow→red), `barFraction`, `barWidth`;
+    - `unitBars`: a health bar when selected or damaged, a build bar while `Built < 1`. A construction site counts as damaged only below `Built × MaxHealth`, since health grows with progress.
+    - `spawnEffects`/`ageEffects`: client-only flashes for vanished unit and projectile IDs, capped at 256.
+  - `client/combatdraw.go`:
+    - one `DrawMeshInstanced` per team for shots (emissive, team color mixed toward white);
+    - screen-space bars that reuse this frame's `input.projected`, so there's no extra projection;
+    - translucent immediate-mode spheres for the flashes.
+  - `-fakeunits`: half the fakes are now damaged, so the bars get stress-tested. With 3000 fake units the frame time is unchanged (17.7 ms, the same as 57 units in screenshot mode, i.e. the vsync cap).
+  - `-demo-battle` (`cmd/game/demo.go`): wraps the game in a second `ai.Driver` that plays player 1 (so it's protocol Commands only) and runs until 9+ projectiles are in flight within 120 units of each other, then aims the camera there. Screenshot: `docs/screenshots/t3-combat.png` (seed 1, tick 10861). It shows pink red-team shot streaks between a red raid and blue vehicles, health bars on the blue vehicles and the red commander, and a build bar on an extractor.
+- **Tests:** projectile join by ID (including a vanished ID before a surviving one), new-shot handling, lift below ground, no lift for unknown bodies, no lerp across a body change, streak tip/tail geometry, bar fraction/color/width, `unitBars` cases (including building and damaged), effect spawning for vanished units and projectiles, the cap, and aging.
+- **What worked:** The screenshot loop caught two real issues: bars drawn at the 3D "top" of a unit sit on its center when the camera looks straight down (now offset in screen space above the projected disc), and the first shot size was too small to see from orbit.
+- **What went wrong:** AI-vs-AI fights are small. A 12-shot threshold never triggered in 40 game-minutes on seeds 1–5, so the demo uses 9 and shows a skirmish. A test first matched my streak code instead of the intent (it would have put the tip half a length ahead of the shot); I fixed the code to put the tip at the shot's position and rewrote the test against that. The isolated worktree refused one multi-file Python heredoc, so I redid it with the Edit tool.
+- **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
