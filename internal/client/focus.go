@@ -49,10 +49,11 @@ func nextFocus(cur protocol.BodyID, s protocol.Snapshot) protocol.BodyID {
 
 // hideOtherBodies marks projected units that are not on body focus as not
 // visible, so click and box select only pick units on the focused body.
+// Units in transit (body 0) stay pickable through their marker (T13).
 // proj[i] must be the projection of units[i].
 func hideOtherBodies(proj []projectedUnit, units []unitView, focus protocol.BodyID) {
 	for i := range proj {
-		if units[i].state.Body != focus {
+		if b := units[i].state.Body; b != focus && b != 0 {
 			proj[i].Visible = false
 		}
 	}

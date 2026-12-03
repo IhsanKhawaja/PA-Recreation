@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -64,6 +65,15 @@ func inTransit(sel selection, units []protocol.UnitState) int {
 // transit, so they can be found from a camera zoomed out to system scale.
 const transitMarker = 25.0
 
+// pickRadius is the world radius a unit is clicked and hovered by: its own
+// radius, or the whole transit marker while it flies between bodies (T13).
+func pickRadius(v *unitView) float64 {
+	if v.state.Body == 0 {
+		return math.Max(v.radius, transitMarker)
+	}
+	return v.radius
+}
+
 // transferHint is the HUD line for a selection with transfer units: how to
 // send them, or how many are on their way. "" when there are none.
 func transferHint(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, focus protocol.BodyID) string {
@@ -83,4 +93,53 @@ func transferHint(sel selection, units []protocol.UnitState, catalog map[protoco
 		}
 	}
 	return ""
+}
+
+// landSnapDist is how far (world units, along the surface) a transfer
+// landing on water is moved to the nearest land cell; farther than this the
+// spot is refused with a reason instead.
+const landSnapDist = 40.0
+
+// landing is where a transfer would land for the cursor, and whether the
+// sim will accept it.
+type landing struct {
+	Pos     mathx.Vec3 // planet-local surface point the CmdTransfer names
+	OK      bool
+	Snapped bool   // the cursor was on water and Pos is the nearest land cell
+	Reason  string // why not, when !OK
+}
+
+// transferLanding mirrors the sim's landing check (sim/transfer.go landable:
+// the only transfer unit lands as a land unit, so the cell under the target
+// must be land). A water cursor snaps to the nearest land cell within
+// landSnapDist, so the order isn't silently dropped.
+func (e placeEnv) transferLanding(cursor mathx.Vec3) landing {
+	dir := cursor.Norm()
+	if !e.td.Water[e.loc.Nearest(dir)] {
+		return landing{Pos: cursor, OK: true}
+	}
+	best, bestA := int32(-1), math.Inf(1)
+	for i, c := range e.td.Cells {
+		if e.td.Water[i] {
+			continue
+		}
+		if a := c.AngleTo(dir); a < bestA {
+			best, bestA = int32(i), a
+		}
+	}
+	if best < 0 || bestA*e.td.Radius > landSnapDist {
+		return landing{Pos: cursor, Reason: "landers can't land on water"}
+	}
+	return landing{Pos: e.td.Cells[best].Scale(e.surface[best]), OK: true, Snapped: true}
+}
+
+// landingHint is the cursor text for a transfer preview of n units.
+func landingHint(l landing, n int) string {
+	switch {
+	case !l.OK:
+		return "can't land here: " + l.Reason + " (no shore within reach)"
+	case l.Snapped:
+		return fmt.Sprintf("right-click: land %d on the nearest shore (water under cursor)", n)
+	}
+	return fmt.Sprintf("right-click: land %d here", n)
 }

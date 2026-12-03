@@ -469,8 +469,11 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 
 **Selection and orders (`selection.go`, `input.go`).**
 - `projectUnits` projects each unit to the screen through a `projectFunc`, so tests use a fake
-  orthographic projection. Units on the far side of the planet (normal facing away from the camera)
-  or behind the camera are not selectable.
+  orthographic projection. Units behind the camera, or hidden by their own body, are not selectable.
+  `hiddenByBody` (T13) tests whether the camera-to-unit segment passes through the body's sphere, at
+  radius min(body radius, the unit's distance) − 0.5. So orbital and air units just past the limb, drawn
+  against space, stay selectable. (The old test hid any unit whose surface normal faced away from the camera.)
+  Units in transit (body 0) are never hidden and pick by their 25-unit wire marker (`pickRadius`).
 - Click and box select:
   - a click is a gesture under 6 px: `pickAt` (screen distance ≤ the projected radius, with an 8 px minimum);
   - a drag is `boxSelect`;
@@ -483,6 +486,8 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - enemy unit: `CmdAttack`;
   - own unfinished structure or factory with builders selected: `CmdAssist` for the builders, `CmdMove` to the
     click point for other selected mobile units; the cursor shows "right-click: assist";
+  - one of the selected factories, with only factories selected: `CmdSetRally` with zero `Pos`, which clears
+    the rally (one command per body, because the sim checks the body; cursor hint "right-click: clear rally point", T13);
   - terrain with only factories (no mobile units) selected: `CmdSetRally`;
   - terrain: `CmdMove` (shift = `Append`);
   - **A** then right-click: `CmdAttackMove`;
@@ -509,8 +514,11 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - **Ghost:** green or red with a reason. Left-click sends `CmdBuild` (shift keeps placing and sets
   `Append`). Right-click or Esc cancels.
 - **Factory panel** (bottom-right): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
-  Right-click sends `CmdCancelQueue`. Counts come from `UnitState.Queue`. The row of the item in production
-  (`Queue[0]`) has a green progress bar along its bottom from `UnitState.QueueProgress` (T10).
+  Right-click sends `CmdCancelQueue`. Counts are the totals over all selected factories of that def (their
+  `UnitState.Queue`s concatenated). Each factory's `Queue[0]` + `QueueProgress` is a `factoryFront`. A row
+  gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
+  `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
+  controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
 - **Resource bar** (top center): stored/capacity, income and demand, and "LOW METAL: builds at N%" when
   `efficiency` (same formula as `sim/econ`) is below 1.
 - UI rows swallow clicks, so they never reach selection or orders.
@@ -576,7 +584,19 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
   another body get a `CmdTransfer` to that spot (the usual move command still goes out for the rest).
   A HUD line under the selection count says what to do (or "N in transit"). Units in transit have `Body 0`,
   so `bodyPos(0)` is the origin and they're drawn at their system position; a team-colored wire sphere
-  (radius 25) marks them so they can be found when zoomed out. They can't be picked (no body is focused).
+  (radius 25) marks them so they can be found when zoomed out. Clicking or hovering the marker picks
+  them from any focus (T13).
+- **Landing preview (T13):** while selected transfer units are on another body and the cursor is on the
+  focused one, `placeEnv.transferLanding` mirrors the sim's `landable`. The only transfer def lands as a
+  bot, so the cell must be land (`DefInfo` has no `LandsAs`). A water cursor snaps to the nearest land cell
+  within `landSnapDist` (40). A ring/post ghost is drawn there, green or red, with a line from the cursor
+  when snapped, and a cursor hint. Right-click sends `CmdTransfer` to the previewed spot, or no transfer
+  when it's red (it used to be dropped silently by the sim).
+- **Off-screen body markers (T13, `bodymarker.go` pure, `bodymarkerdraw.go`):** for each body other
+  than the focus whose center is off screen, an arrow sits on the screen edge (inset 36 px, above the help
+  line) toward it, labelled with its name and the distance from the camera to its surface. `edgeMarker`
+  uses the projected point when it's in front of the camera, and the camera frame's right/up components
+  when it's behind (raylib mirrors those).
 
 **Flags on `cmd/game`.**
 
@@ -590,9 +610,10 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
+| `-demo-factories N` | with `-demo-factory`: build N bot factories (default 1); 2+ shows the multi-factory panel |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
-| `-demo-transfer transit\|landed` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`) |
+| `-demo-transfer transit\|landed\|ready` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`); `ready` stops before the transfer, for the landing preview (`-focus 2 -demo-target water -ai=false`) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
