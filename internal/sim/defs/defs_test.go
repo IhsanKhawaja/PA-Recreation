@@ -299,3 +299,24 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 		}
 	}
 }
+
+// E1 (energy direction): metal is what things are made of, energy powers
+// fabrication. Every buildable structure costs more metal than energy, and
+// every buildable unit costs at least twice as much energy as metal.
+func TestEnergyDirection(t *testing.T) {
+	for _, d := range All {
+		if d.Cost.Metal <= 0 && d.Cost.Energy <= 0 {
+			continue // never built (the commander)
+		}
+		switch d.Kind {
+		case protocol.DefStructure:
+			if d.Cost.Metal <= d.Cost.Energy {
+				t.Errorf("%s: structure costs %v metal, %v energy; want more metal than energy", d.ID, d.Cost.Metal, d.Cost.Energy)
+			}
+		case protocol.DefUnit:
+			if d.Cost.Energy < 2*d.Cost.Metal {
+				t.Errorf("%s: unit costs %v metal, %v energy; want energy >= 2x metal", d.ID, d.Cost.Metal, d.Cost.Energy)
+			}
+		}
+	}
+}

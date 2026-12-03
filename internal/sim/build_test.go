@@ -6,6 +6,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 )
@@ -96,9 +97,12 @@ func TestBuildTimeMatchesBuildRate(t *testing.T) {
 	e := structuresOf(w, defs.EnergyPlant)[0]
 	ticks := 0
 	stepUntil(w, 60*TickRate, func() bool { ticks++; return e.Built >= 1 })
-	// (120 + 80) / 20 = 10 s = 200 ticks of progress, plus the placement tick.
-	if ticks < 199 || ticks > 203 {
-		t.Fatalf("energy plant took %d ticks, want ~200", ticks)
+	// (metal + energy) / build rate seconds of progress, plus the placement
+	// tick: (100 + 25) / 20 = 6.25 s = 125 ticks with the E1 numbers.
+	d := defs.Get(defs.EnergyPlant)
+	want := int(math.Round((d.Cost.Metal + d.Cost.Energy) / c.Def.BuildRate * TickRate))
+	if ticks < want-1 || ticks > want+3 {
+		t.Fatalf("energy plant took %d ticks, want ~%d", ticks, want)
 	}
 }
 
@@ -500,5 +504,39 @@ func TestSnapshotCarriesFactoryQueue(t *testing.T) {
 		if u.ID != f.ID && u.Queue != nil {
 			t.Errorf("unit %d (%s) has a queue in the snapshot: %v", u.ID, u.Def, u.Queue)
 		}
+	}
+}
+
+// E1: a factory draws energy only while it is producing. At full speed its
+// energy demand is the unit's energy cost spread over its build time (more
+// than its metal rate); once the queue is empty the factory asks for nothing
+// and storage refills at the player's income.
+func TestFactoryDrawsEnergyOnlyWhileProducing(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	f := factoryFor(t, w, defs.BotFactory)
+	p := &w.Players[0]
+	w.Step(nil)
+	if p.Energy.Demand != 0 {
+		t.Fatalf("idle factory: energy demand %v, want 0", p.Energy.Demand)
+	}
+
+	queue(w, f, defs.BotRaider, 1, false)
+	w.Step(nil)
+	req := econ.RequestFor(defs.Get(defs.BotRaider).Cost, f.Def.BuildRate)
+	if req.Energy <= req.Metal || math.Abs(p.Energy.Demand-req.Energy) > 1e-9 {
+		t.Fatalf("producing: energy demand %v, want %v (> metal rate %v)", p.Energy.Demand, req.Energy, req.Metal)
+	}
+	if !stepUntil(w, 60*TickRate, func() bool { return len(f.Queue) == 0 }) {
+		t.Fatal("raider never finished")
+	}
+	w.Step(nil)
+	if p.Energy.Demand != 0 {
+		t.Fatalf("queue done: energy demand %v, want 0", p.Energy.Demand)
+	}
+	before := p.Energy.Stored
+	w.Step(nil)
+	if want := min(p.Energy.Capacity, before+float64(p.Energy.Income*TickDT)); math.Abs(p.Energy.Stored-want) > 1e-9 {
+		t.Fatalf("idle factory: energy storage %v after a tick, want %v (income only)", p.Energy.Stored, want)
 	}
 }
