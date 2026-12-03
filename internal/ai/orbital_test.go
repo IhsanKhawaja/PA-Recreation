@@ -257,47 +257,6 @@ func builds(cmds []protocol.Command) []protocol.Command {
 	return out
 }
 
-// An idle builder goes back to the AI's own abandoned factory-like structure
-// (builds units; unfinished, no progress for abandonTicks, nobody sent there
-// lately) before starting anything new, at its exact center so the sim joins
-// it; one sent there is not sent again while its reservation lasts.
-func TestAIResumesAbandonedStructure(t *testing.T) {
-	sc := newScene(t)
-	p := New(2, sc.td)
-	site := sc.at(80, 1)
-	sc.add(2, 130, launcher, site, 0)
-	sc.unit(130).Built = 0.004
-	sc.add(2, 129, defs.DefenseTurret, sc.at(20, 0), 0) // closer, but builds no units: left alone
-	sc.unit(129).Built = 0
-	sc.add(2, 131, defs.EnergyPlant, sc.at(500, 2), 0) // so the plan has nothing urgent
-	sc.add(2, 132, defs.MetalExtractor, sc.at(500, 3), 0)
-	sc.add(2, 133, defs.MetalExtractor, sc.at(500, 4), 0)
-	sc.add(2, 134, defs.BotFactory, sc.at(500, 5), 0)
-	sc.add(2, 135, defs.VehicleFactory, sc.at(500, 6), 0)
-	for _, c := range builds(p.Think(sc.snap(0))) {
-		if c.Def == launcher {
-			t.Fatalf("launcher just seen (not stalled yet), but resumed: %+v", c)
-		}
-	}
-	sc.unit(130).Built = 0.01 // progress: somebody is building it
-	for _, c := range builds(p.Think(sc.snap(abandonTicks))) {
-		if c.Def == launcher {
-			t.Fatalf("launcher still progressing, but resumed: %+v", c)
-		}
-	}
-	p.reserved = nil // forget whatever that Think started
-	got := builds(p.Think(sc.snap(2 * abandonTicks)))
-	if len(got) != 1 || got[0].Def != launcher || got[0].Pos != site.Norm() ||
-		!slices.Equal(got[0].Units, []protocol.EntityID{2}) {
-		t.Fatalf("want commander 2 to resume the launcher at %v, got %+v", site.Norm(), got)
-	}
-	for _, c := range builds(p.Think(sc.snap(2*abandonTicks + 20))) {
-		if c.Def == launcher {
-			t.Fatalf("launcher resumed twice within the reservation: %+v", c)
-		}
-	}
-}
-
 // AI vs AI on seed 4: one side gets an established economy, builds a
 // launcher, and sends its laser satellite at the enemy commander (or a turret
 // or factory on the way, T16); the other

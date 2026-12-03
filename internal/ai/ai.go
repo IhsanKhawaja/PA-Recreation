@@ -100,8 +100,6 @@ const (
 	orbitIncome = 18.0 // ... and metal income per second
 	maxStrike   = 3    // orbital strike units (laser satellites), finished + queued
 
-	abandonTicks = 10 * 20 // an unfinished structure with no progress this long is abandoned (resumeSite)
-
 	// Satellite targeting (T16).
 	strikePath = 150.0 // satellites take out turrets/factories this close to their path to the enemy commander first
 
@@ -241,7 +239,6 @@ type Player struct {
 	active     []wave              // launched waves that still have units, by n
 	lastReaim  uint64              // tick of the last wave re-aim
 	lastWave   uint64              // tick the last wave launched (or the first observation)
-	unfinished []progress          // the AI's unfinished structures, by ID (see trackProgress)
 	fleetOut   bool                // the fleet has sailed (until it has no units left)
 	lastFleet  uint64              // tick of the last fleet order pass
 	lastOrbit  uint64              // tick of the last strike order pass
@@ -279,14 +276,6 @@ type reservation struct {
 	def   protocol.DefID
 	dir   mathx.Vec3
 	until uint64
-}
-
-// progress is one of the AI's unfinished structures: its build progress and
-// the tick it last changed (see resumeSite).
-type progress struct {
-	id    protocol.EntityID
-	built float64
-	since uint64
 }
 
 type structure struct {
@@ -480,37 +469,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.lastWave = p.tick
 	}
 	p.reserved = slices.DeleteFunc(p.reserved, func(r reservation) bool { return r.until <= p.tick })
-	p.trackProgress()
-}
-
-// trackProgress updates p.unfinished from p.structs: the AI's own unfinished
-// structures, by ID, each with the tick its progress last changed.
-func (p *Player) trackProgress() {
-	old := p.unfinished
-	p.unfinished = make([]progress, 0, len(old))
-	for _, s := range p.structs { // by ID, like old
-		if s.owner != p.id || s.built >= 1 {
-			continue
-		}
-		for len(old) > 0 && old[0].id < s.id {
-			old = old[1:]
-		}
-		pr := progress{s.id, s.built, p.tick}
-		if len(old) > 0 && old[0].id == s.id && old[0].built == s.built {
-			pr.since = old[0].since
-		}
-		p.unfinished = append(p.unfinished, pr)
-	}
-}
-
-// stalledFor returns how long (ticks) the AI's unfinished structure id has
-// made no progress.
-func (p *Player) stalledFor(id protocol.EntityID) uint64 {
-	i, found := slices.BinarySearchFunc(p.unfinished, id, func(pr progress, id protocol.EntityID) int { return cmp.Compare(pr.id, id) })
-	if !found {
-		return 0
-	}
-	return p.tick - p.unfinished[i].since
 }
 
 // cellsNear returns land and water cells within r of dir, nearest first.
@@ -651,10 +609,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			// even after they die (new ones get queued).
 			leash = commanderLeash
 		}
-		def, dir, ok := p.resumeSite(b.Pos.Norm(), leash)
-		if !ok {
-			def, dir, ok = p.nextBuild(b.Pos.Norm(), leash)
-		}
+		def, dir, ok := p.nextBuild(b.Pos.Norm(), leash)
 		if !ok {
 			continue
 		}
@@ -663,41 +618,6 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			Units: []protocol.EntityID{b.ID}, Body: p.td.Body, Pos: dir, Def: def})
 	}
 	return cmds
-}
-
-// resumeSite returns the AI's own abandoned land structure closest to from:
-// unfinished, no progress for abandonTicks, no builder sent to it recently
-// (no reservation at its site), and within leash walk of the base. The sim drops a build order whose builder
-// needs a second approach (e.g. pushed out of build range), leaving the
-// structure unfinished; count still sees it, so without this nothing would
-// ever finish it (T9c: launchers were left at 0.4%). A build order at its
-// exact center joins it (the sim's assist rule).
-func (p *Player) resumeSite(from mathx.Vec3, leash float64) (protocol.DefID, mathx.Vec3, bool) {
-	var best structure
-	bestA := -1.0
-	for _, s := range p.structs { // by ID: ties go to the lower ID
-		if d := defs.Get(s.def); s.owner != p.id || s.built >= 1 || d.Layer != protocol.LayerLand || len(d.Builds) == 0 {
-			continue
-		}
-		if p.stalledFor(s.id) < abandonTicks || p.walk[p.loc.Nearest(s.dir)] > leash || p.reservedAt(s.def, s.dir) {
-			continue
-		}
-		if a := s.dir.AngleTo(from); bestA < 0 || a < bestA {
-			best, bestA = s, a
-		}
-	}
-	return best.def, best.dir, bestA >= 0
-}
-
-// reservedAt reports whether a builder was sent to build def at dir (within
-// assistDist) recently.
-func (p *Player) reservedAt(def protocol.DefID, dir mathx.Vec3) bool {
-	for _, r := range p.reserved {
-		if r.def == def && dir.AngleTo(r.dir)*p.td.Radius <= assistDist {
-			return true
-		}
-	}
-	return false
 }
 
 // nextBuild picks the next structure and its site for a builder at from: the
