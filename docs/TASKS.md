@@ -186,12 +186,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - Most energy should be spent during unit fabrication, and by buildings that are powering an active task (a factory producing, the orbital launcher building).
 - Constructing buildings should cost more metal than energy.
 
-- [ ] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
+- [x] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
   - unit order queues and build queues in `Snapshot` (V2/V3);
   - a `Follow{TargetID}` command (G5/G6);
   - a `DeleteStructures{IDs}` command (G9);
   - a per-team filtered `Snapshot` with a ghost list, and a vision radius in defs (G7/G8).
   - Logic that isn't built yet is stubbed. Blocks V2, V3, G5, G6, G7, G8 and G9.
+  - Also added: `Resource.Efficiency`, the sim's exact granted factor (for U3).
+  - Real now: order queues, `Resource.Efficiency`, delete, and a minimal follow. Stubbed: fog filtering and ghosts (`SnapshotFor` sends everything).
+  - Follow-ups: G5 refines follow spacing (followers spread around the target instead of separation alone) and makes the client issue `CmdFollow`. G7 makes `cmd/game` and the AI use `SnapshotFor(player)`, and fills `OrderQueue` only for the viewer's own units. U3 can switch from its client-side efficiency estimate to `Resource.Efficiency`. Decide whether deleted structures should count in `Player.Lost` (they do now).
 - [ ] **E1 — energy economy rework** (sim/defs costs and econ, AI tuning, sweep). Implements the energy direction above.
 - **Client: readability**
   - [ ] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3.
