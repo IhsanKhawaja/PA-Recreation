@@ -188,7 +188,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   Orbital Fighter. The turret, commander, air fighters and frigates can't reach orbit. The Laser Satellite
   shoots land and naval from orbit (range 200 vs ~150 height: ~110 sideways on the ground), and nothing on
   the ground can shoot back. The Orbital Launcher is a land structure with `Builds`, so the factory queue
-  machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI never builds it.
+  machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI builds it late game or to counter enemy orbit
+  (T9c, see AI opponent).
 - **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (today only the
   **Orbital Lander**, launcher hotkey T) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
   destination and `Pos` a planet-local point on it. Accepted only for a finished transfer unit, to an existing
@@ -324,6 +325,33 @@ without the client importing the sim.
   11.9 → 11.9 min, sd 3.6 → 3.2, max 32.8 → 23.2, games over 20 min 7 → 6. Units built over all games:
   air 0 → 3033 (1173 fighters, 1860 bombers), naval 0 → 1105 (770 frigates, 335 destroyers); land combat
   units 31794 → 22784. 310 air factories and 174 naval factories (of 400 AI players).
+- **Orbital (T9c).** Also data-driven: `launcher` is the first structure in the commander's menu that builds an
+  orbital-layer unit; a *strike* unit (`isStrike`) is an orbital unit that can hit land or naval and isn't a
+  transport (`CanTransfer`); anti-orbit is `canHit(def, LayerOrbital)`. Transports (the orbital lander) are never
+  soldiers and never queued.
+  - *Launcher, late game:* a build-plan step after the naval factory: no launcher yet, ≥ 8 extractors, ≥ 2 land
+    factories, ≥ 18 metal/s, and metal floating (storage over half full), so orbit starts on surplus.
+  - *Laser satellites:* the launcher builds strike units while the economy gate (without floating) holds, at most 3
+    finished + queued. Role `roleStrike`: never in waves, defense or retreats. `strike` (every 5 s) sends each one
+    `CmdAttack` on the enemy commander (the chase flies it there, shooting what it passes) or attack-moves at the
+    nearest enemy structure; units already on that order aren't re-ordered.
+  - *Counter:* `orbitThreat` = the enemy has strike units, or armed orbital units while the AI has orbital units.
+    `wantAO` = the threat holds and the AI has fewer orbit-capable units (finished + queued) than the enemy has armed
+    orbital units. Then the launcher step comes right after the opening (before farther extractors, no economy gate)
+    and factories that can build an anti-orbit unit build it first (after fabricator and anti-air). `threats()` treats
+    every enemy orbital unit on the body as a threat wherever it is, so home orbital fighters hunt the one closest to
+    the base.
+  - *Body filter:* `observe` drops every unit not on the AI's body, so units in transit (Body 0) and units on the
+    moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`).
+- **Resuming abandoned factories (T9c).** The sim drops a build order whose builder needs a second approach, leaving
+  the structure unfinished, and `count` would treat it as built forever. `trackProgress` remembers, per unfinished
+  structure ID, when its progress last changed. `resumeSite` sends an idle builder (before `nextBuild`) to the closest
+  own unfinished *unit-building* land structure (factory or launcher) that hasn't progressed for 10 s, has no
+  reservation at its site and is within the builder's leash walk, building at its exact center so the sim's assist
+  rule joins it. Turrets, extractors and energy are left: resuming them lengthened games.
+- **Measured (T9c, 200 seeds, before → after):** wins 95/105 → 99/101, unfinished 0 → 0, mean 11.9 → 12.0 min, sd
+  3.2 → 3.2, max 23.2 → 26.7, no NaN/panic/stuck. 151 launchers, 111 laser satellites, 40 orbital fighters. Land
+  combat units 22784 → 21389; land combat metal per player-minute −3.8% vs the same AI with orbit off.
 - **No naval fabricators.** A naval factory never builds its fabricator: the AI's build sites are on land, so
   a naval fabricator would sit on its first order forever while counting toward the 2 fabricators.
 - **Measured:** across 8 seeds, after 4 minutes: 5–8 extractors, a factory and 9–15 combat units (before
