@@ -230,3 +230,10 @@ Agent-driven development log. One entry per task.
   - Adding the `Queue` slice made `UnitState` non-comparable, which broke a `slices.Equal` in my #8 fake-unit test; I switched it to `reflect.DeepEqual`.
   - The first demo capture showed the attack-move hint. Debug printing showed real keypresses (`o`, `u`) arriving while the capture window had focus, so screenshot mode now ignores the keyboard.
 - **How I steered / corrected the agent:** Ihsan merged the Lane C PRs and asked me to pull main, resolve what I could, stop with options on any major issue, and then take the next batch. Pulling main gave no conflicts (fresh branch). The contract gap is the open decision.
+- **Update (2026-12-03, keeping PR #19 mergeable):** Ihsan asked me to handle my PRs under the CLAUDE.md rules and `docs/WORKFLOW.md`. Ihsan merges, so I didn't merge.
+  - Merged `main` twice, after Lane A's #21 and then Lane B's #20 landed partway through. Both conflicts were append-only DEVLOG entries; I kept both sides, main's first.
+  - #20 doesn't fill in the two protocol fields, so that decision is still open.
+  - With #7 on main, I compared my placement mirror with the real `placement()` and found two differences: the sim checks only the center cell for land/water (I sampled the footprint edge too), and it lets you place on your own unfinished structure of the same def (assist). I changed the client to match. The ghost now snaps onto such a structure and says "assist".
+  - Checked with a throwaway, uncommitted test that imported the sim: 21,000 random sites across all 7 structure defs, with own and enemy plants scattered around, agreed 21000/21000 with `CanPlace`. I deleted it afterwards because the client must not import the sim.
+  - Switched the PR to `Part of #10` and unticked TASKS (WORKFLOW rule 3: `Closes` only when fully done).
+  - simbench hash identical over two runs (`c93bca0a0c5fb7d3`).
