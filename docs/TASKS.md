@@ -53,7 +53,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ### Lane C: client + controls (internal/client)
 - [x] #8 Instanced unit rendering by chassis + team color
   - [x] Follow-up (#8): metal-spot pads are noticeably dimmer under the new shader lighting than the old bright-gold markers; raise their albedo or emissive so spots stay easy to find (noticed during the #17 merge check). Done in T0: brighter gold + `emissive` 0.8 shader uniform.
-  - [ ] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement).
+  - [x] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement). Done in T5c: `fakeSlots` homes naval fakes on water and land fakes on land; they sway around home without leaving it.
 - [x] #9 Picking, click/box select, right-click move
   - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
@@ -66,8 +66,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ## Phase 2 — Combat + opponent (hours 20–28)
 - [x] Health, weapons, projectiles, target acquisition by layer (`sim/combat.go`; 500-unit battle 0.37 ms/tick)
   - [x] Follow-up (client): draw `Snapshot.Projectiles` (interpolate by ID, team color from `Owner`). Projectiles fly a straight chord, so long shots dip up to ~6 units under the surface curve; draw them a little above it or lift the muzzle. Done in T3 (`client/combat.go`): instanced team-colored streaks, lifted to ground + 2; also health/build bars and death/impact flashes. Screenshot `docs/screenshots/t3-combat.png` (`-demo-battle`).
-    - [ ] Follow-up (T3): a shot fired this tick has no direction yet and draws as a round blob for one tick. Could aim it at `Target` instead.
-    - [ ] Follow-up (T3): bars are drawn for every visible unit, including ones on the horizon limb, and they can overlap in dense blobs. Fine at 3000 fake units (still at the vsync cap); consider hiding bars past a camera distance if it gets noisy.
+    - [x] Follow-up (T3): a shot fired this tick has no direction yet and draws as a round blob for one tick. Could aim it at `Target` instead. Done in T5c: new shots point at their target's interpolated center.
+    - [x] Follow-up (T3): bars are drawn for every visible unit, including ones on the horizon limb, and they can overlap in dense blobs. Fine at 3000 fake units (still at the vsync cap); consider hiding bars past a camera distance if it gets noisy. Done in T5c: `barsCulled` hides unselected bars near the limb and past 3.6 radii from the camera.
     - [ ] Follow-up (T3): `-demo-battle` waits for the first AI-vs-AI fight with 9+ shots near one spot (seed 1: tick 10860). AI fights are small (12+ shots never happened in 40 min on seeds 1–5), so the screenshot shows a skirmish, not a big battle.
   - [ ] Follow-up: projectiles ignore terrain (no blocking by hills) and always hit (homing). Fine for v1; revisit if combat feels too predictable.
   - [ ] Follow-up: no area damage (bombers and destroyers deal single-target damage), no friendly fire, no veterancy or armor classes.
@@ -76,7 +76,9 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up: a chase toward a moving target re-plans A* at most once a second per unit. Watch the cost if hundreds of units get `CmdAttack` on fleeing targets.
   - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; only the destroyer (150) outranges the turret (the frigate's 110 doesn't). The AI's waves now re-aim and focus the commander (T4).
 - [x] Commander death = game over screen (`sim/gameover.go`, `client/gameover.go`, `simbench -stop`)
-  - [ ] Follow-up: the client still sends commands after game over (the sim ignores them). Hide the HUD/build menu or show a "spectating" hint, and maybe offer restart instead of only Esc.
+  - [x] Follow-up: the client still sends commands after game over (the sim ignores them). Hide the HUD/build menu or show a "spectating" hint, and maybe offer restart instead of only Esc. Done in T5c: spectator mode (no commands, menus/ghost/selection cleared, camera free), Enter restarts with the same seed + AI, Esc quits.
+    - [ ] Follow-up (T5c): the bar thresholds (`barMinFacing` 0.25, `barMaxDist` 3.6 radii) are eyeballed from screenshots; tune in the playtest pass.
+    - [ ] Follow-up (T5c): restart rebuilds the world with the same seed only. A "new seed" option would need new terrain meshes in the client (`App.restart` keeps them).
   - [ ] Follow-up: an eliminated player's projectiles in flight still land (they were fired before the commander died). Fine for v1; drop them in `updateGameOver` if it looks wrong.
   - [x] Follow-up: AI vs AI takes ~20 minutes of game time to end (seed 1: tick 23781, `simbench -ai 1,2 -ticks 30000 -stop`); `simbench -ai 1,2 -ticks 6000` ends with both alive. Tune AI aggression or unit balance in the playtest pass. Improved in T4 (AI re-aim, focus fire, third factory): seed 1 ends at tick 12969; seeds 1–8 end between 9953 and 23886. `-ticks 6000` still ends with both alive (first waves arrive around then).
   - [ ] Follow-up: kills aren't attributed to a killer (no damage source); `Player.Lost` counts losses only.
