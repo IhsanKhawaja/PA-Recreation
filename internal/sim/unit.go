@@ -32,7 +32,8 @@ type Unit struct {
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
 
-	move moveState // Lane A: movement bookkeeping for Orders[0] (movement.go)
+	move  moveState  // Lane A: movement bookkeeping for Orders[0] (movement.go)
+	build buildState // Lane B: build-order and factory bookkeeping (build.go)
 }
 
 // OrderKind is what a unit has been told to do.
@@ -174,12 +175,18 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		}
 		u.addOrder(Order{Kind: OrderAttack, Target: c.Target}, c.Append)
 	case protocol.CmdBuild:
-		// Placement rules (metal spots, land/water) are checked by Lane B when
-		// the order executes; here we only check the unit can build this def.
+		// Placement (metal spots, land/water, overlap) is checked now, so an
+		// invalid site is rejected with no structure and no cost, and again
+		// when the structure is placed (the site may have been taken since).
+		// The order stores the snapped site (a unit direction).
 		if !mobile || !slices.Contains(u.Def.Builds, c.Def) || c.Body != u.Body {
 			return
 		}
-		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: c.Pos, Def: c.Def}, c.Append)
+		site, _, ok := w.placement(u.Owner, defs.Get(c.Def), c.Body, c.Pos)
+		if !ok {
+			return
+		}
+		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: site, Def: c.Def}, c.Append)
 	case protocol.CmdQueueUnit:
 		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {
 			return

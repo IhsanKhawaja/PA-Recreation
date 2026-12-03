@@ -1,15 +1,316 @@
 package sim
 
-// updateConstruction executes build orders and factory queues for one tick:
-// placement validation, construction progress (throttled by the economy),
-// and spawning finished units.
+import (
+	"math"
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Construction (Lane B, #7).
 //
-// Owned by Lane B (#7). Kickoff stub: does nothing yet. Use SpawnUnit for new
-// structures (set Built = 0) and for factory output.
-func (w *World) updateConstruction() {}
+// Each tick runs in two halves around the economy:
+//
+//  1. collectBuilds (called by updateEconomy) lists every build in progress:
+//     a builder whose current order is a placed, unfinished structure within
+//     its build range, and every finished factory with a non-empty queue.
+//     It only reads state.
+//  2. updateConstruction applies the progress the economy granted, then does
+//     the order bookkeeping in unit-ID order: walking into range, placing new
+//     structures (Built = 0), joining a structure another builder already
+//     started, finishing orders, and spawning factory output.
+//
+// Builders walk into range with an ordinary OrderMove inserted in front of the
+// build order (Lane A's movement executes it). The move is dropped as soon as
+// the builder is in range. If the move ends and the site is still out of
+// range (unreachable), the build order is dropped too.
+
+// assistDist is how close (world units) a build order must be to an unfinished
+// structure of the same def and owner to help build it instead of being
+// rejected as overlapping. Selecting several builders and placing one
+// structure sends the same position to all of them.
+const assistDist = 1.0
+
+// buildState is per-unit construction bookkeeping. Not part of the protocol.
+type buildState struct {
+	approach   Order // builders: the build order (Target zeroed) we already walked toward
+	approached bool
+
+	def      protocol.DefID // factories: the queue item progress belongs to
+	progress float64        // factories: progress of def, 0..1
+}
+
+// CanPlace reports whether owner may place a structure of def at pos on body:
+// it must be a structure on an existing body with terrain; metal extractors
+// must be on a metal spot; naval-layer structures go on water and all others
+// on land; and it must not overlap another structure (except to help build an
+// unfinished structure of the same type at the same spot).
+func (w *World) CanPlace(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) bool {
+	_, _, ok := w.placement(owner, def, body, pos)
+	return ok
+}
+
+// placement validates a site. It returns the snapped direction (a metal
+// extractor is centered on its spot), and the unfinished structure to help
+// build if the site is one already started.
+func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) (dir mathx.Vec3, assist *Unit, ok bool) {
+	b := w.Body(body)
+	if b == nil || b.Terrain == nil || def == nil || def.Kind != protocol.DefStructure {
+		return dir, nil, false
+	}
+	dir = pos.Norm()
+	if dir == (mathx.Vec3{}) {
+		return dir, nil, false
+	}
+	pl := b.Terrain
+	cell := pl.CellAt(dir)
+	if def.NeedsMetalSpot {
+		if _, found := slices.BinarySearch(pl.MetalSpots, cell); !found {
+			return dir, nil, false
+		}
+		dir = pl.Cells[cell]
+	}
+	if pl.Water[cell] != (def.Layer == protocol.LayerNaval) {
+		return dir, nil, false
+	}
+	for _, u := range w.Units {
+		if u.Body != body || u.Def.Kind != protocol.DefStructure {
+			continue
+		}
+		d := surfaceDist(b, u.Pos, dir)
+		if d >= u.Def.Radius+def.Radius {
+			continue
+		}
+		if assist == nil && u.Owner == owner && u.Def.ID == def.ID && u.Built < 1 && d <= assistDist {
+			assist = u
+			continue
+		}
+		return dir, nil, false
+	}
+	return dir, assist, true
+}
+
+// surfaceDist is the great-circle distance between two planet-local points,
+// measured at the body's base radius.
+func surfaceDist(b *Body, p, q mathx.Vec3) float64 {
+	return p.Norm().AngleTo(q.Norm()) * b.Radius
+}
+
+// inBuildRange reports whether builder u can work on a structure of def at pos.
+func (w *World) inBuildRange(u *Unit, def *defs.Def, pos mathx.Vec3) bool {
+	b := w.Body(u.Body)
+	return b != nil && surfaceDist(b, u.Pos, pos) <= u.Def.BuildRange+def.Radius
+}
 
 // collectBuilds returns this tick's builds in progress, sorted by Builder ID,
 // each with its full-speed econ.Request. updateEconomy grants them a Factor.
-//
-// Owned by Lane B (#7). Stub until builders exist: no builds.
-func (w *World) collectBuilds() []BuildJob { return w.builds[:0] }
+// It reuses w.builds' storage and does not change any unit.
+func (w *World) collectBuilds() []BuildJob {
+	jobs := w.builds[:0]
+	for _, u := range w.Units {
+		if u.Built < 1 {
+			continue
+		}
+		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderBuild && u.Orders[0].Target != 0 {
+			t := w.Unit(u.Orders[0].Target)
+			if t == nil || t.Built >= 1 || !w.inBuildRange(u, t.Def, t.Pos) {
+				continue
+			}
+			jobs = append(jobs, BuildJob{Builder: u.ID, Target: t.ID, Owner: u.Owner,
+				Req: econ.RequestFor(t.Def.Cost, u.Def.BuildRate)})
+			continue
+		}
+		if u.Def.Kind == protocol.DefStructure && len(u.Queue) > 0 {
+			d := defs.Get(u.Queue[0])
+			if d == nil || (u.build.def == d.ID && u.build.progress >= 1) {
+				continue // finished, waiting for room to spawn
+			}
+			jobs = append(jobs, BuildJob{Builder: u.ID, Owner: u.Owner,
+				Req: econ.RequestFor(d.Cost, u.Def.BuildRate)})
+		}
+	}
+	return jobs
+}
+
+// updateConstruction applies this tick's granted progress, then executes
+// build orders and factory queues in unit-ID order.
+func (w *World) updateConstruction() {
+	for _, j := range w.builds {
+		p := j.Req.Progress * j.Factor * TickDT
+		if j.Target != 0 {
+			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
+				grow(t, p)
+			}
+			continue
+		}
+		if f := w.Unit(j.Builder); f != nil && len(f.Queue) > 0 {
+			if f.build.def != f.Queue[0] {
+				f.build.def, f.build.progress = f.Queue[0], 0
+			}
+			f.build.progress = min(1, f.build.progress+p)
+		}
+	}
+	w.builds = w.builds[:0]
+
+	// Spawning appends to w.Units; new units start next tick.
+	for i, n := 0, len(w.Units); i < n; i++ {
+		u := w.Units[i]
+		if u.Def.Kind == protocol.DefStructure {
+			w.updateFactory(u)
+		} else {
+			w.updateBuildOrder(u)
+		}
+	}
+}
+
+// grow advances a structure under construction by p (0..1 of the build);
+// health rises with progress.
+func grow(t *Unit, p float64) {
+	before := t.Built
+	t.Built = min(1, t.Built+p)
+	t.Health = min(t.Def.MaxHealth, t.Health+t.Def.MaxHealth*(t.Built-before))
+}
+
+// updateBuildOrder executes a mobile builder's current build order.
+func (w *World) updateBuildOrder(u *Unit) {
+	if len(u.Orders) == 0 {
+		return
+	}
+	// An approach move inserted by us (same position as the build order
+	// behind it) ends as soon as the builder is in range.
+	if o := u.Orders[0]; o.Kind == OrderMove && len(u.Orders) > 1 {
+		next := u.Orders[1]
+		if next.Kind == OrderBuild && next.Pos == o.Pos && next.Body == o.Body {
+			if d := defs.Get(next.Def); d != nil && w.inBuildRange(u, d, next.Pos) {
+				u.popOrder()
+			}
+		}
+	}
+	if len(u.Orders) == 0 || u.Orders[0].Kind != OrderBuild {
+		return
+	}
+	o := &u.Orders[0]
+	def := defs.Get(o.Def)
+	if o.Target != 0 {
+		t := w.Unit(o.Target)
+		switch {
+		case t == nil || t.Built >= 1:
+			w.endBuildOrder(u) // finished (by us or a helper) or destroyed
+		case !w.inBuildRange(u, t.Def, t.Pos):
+			w.approach(u)
+		}
+		return
+	}
+	dir, assist, ok := w.placement(u.Owner, def, o.Body, o.Pos)
+	switch {
+	case !ok:
+		w.endBuildOrder(u) // the site was taken since the order was given
+	case !w.inBuildRange(u, def, dir):
+		w.approach(u)
+	case assist != nil:
+		o.Target = assist.ID
+	default:
+		s := w.SpawnUnit(def, u.Owner, o.Body, dir)
+		if s == nil {
+			w.endBuildOrder(u)
+			return
+		}
+		s.Built, s.Health = 0, 1
+		o.Target = s.ID
+	}
+}
+
+// approach sends u toward its build site, once per build order. A second
+// attempt means the site is unreachable, so the order is dropped.
+func (w *World) approach(u *Unit) {
+	key := u.Orders[0]
+	key.Target = 0
+	if u.build.approached && u.build.approach == key {
+		w.endBuildOrder(u)
+		return
+	}
+	u.build.approach, u.build.approached = key, true
+	mv := Order{Kind: OrderMove, Body: key.Body, Pos: key.Pos}
+	u.Orders = slices.Insert(u.Orders, 0, mv)
+	u.move = moveState{}
+}
+
+// endBuildOrder pops u's current (build) order.
+func (w *World) endBuildOrder(u *Unit) {
+	u.popOrder()
+	u.build.approach, u.build.approached = Order{}, false
+}
+
+// updateFactory keeps a factory's progress in step with its queue and spawns
+// the front item once it is done. Cancelling the item in production discards
+// its progress (resources already spent are not refunded, as in a flow economy).
+func (w *World) updateFactory(f *Unit) {
+	if len(f.Queue) == 0 {
+		f.build.def, f.build.progress = "", 0
+		return
+	}
+	if f.build.def != f.Queue[0] {
+		f.build.def, f.build.progress = f.Queue[0], 0
+		return
+	}
+	if f.build.progress < 1 {
+		return
+	}
+	if d := defs.Get(f.build.def); d != nil && !w.spawnFromFactory(f, d) {
+		return // no free exit cell this tick; try again next tick
+	}
+	f.Queue = slices.Delete(f.Queue, 0, 1)
+	if len(f.Queue) == 0 {
+		f.Queue = nil
+	}
+	f.build.def, f.build.progress = "", 0
+}
+
+// spawnFromFactory places a finished unit of d just outside factory f, on the
+// first passable cell for d's layer, trying 8 directions starting at the
+// factory's front. The unit faces away from the factory.
+func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
+	b := w.Body(f.Body)
+	if b == nil || b.Terrain == nil {
+		return false
+	}
+	up := f.Pos.Norm()
+	fwd := f.Forward.ProjectOnPlane(up).Norm()
+	if fwd == (mathx.Vec3{}) {
+		fwd = defaultForward(up)
+	}
+	left := up.Cross(fwd)
+	dist := f.Def.Radius + d.Radius + 2
+	for k := range 8 {
+		a := float64(k) * math.Pi / 4
+		h := fwd.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a)))
+		dir, out := advance(up, h, dist/b.Radius)
+		if !passableFor(b, d.Layer, dir) {
+			continue
+		}
+		u := w.SpawnUnit(d, f.Owner, f.Body, dir)
+		if u == nil {
+			return false
+		}
+		if o := out.ProjectOnPlane(u.Pos.Norm()).Norm(); o != (mathx.Vec3{}) {
+			u.Forward = o
+		}
+		return true
+	}
+	return false
+}
+
+// passableFor reports whether a unit of layer may stand at direction dir.
+func passableFor(b *Body, layer protocol.Layer, dir mathx.Vec3) bool {
+	switch layer {
+	case protocol.LayerLand:
+		return !b.Terrain.WaterAt(dir)
+	case protocol.LayerNaval:
+		return b.Terrain.WaterAt(dir)
+	default:
+		return true
+	}
+}
