@@ -1,6 +1,7 @@
 package client
 
 import (
+	"fmt"
 	"iter"
 	"math"
 	"slices"
@@ -326,6 +327,90 @@ func efficiency(r protocol.Resource) float64 {
 		return 1
 	}
 	return math.Min(1, (r.Stored+r.Income*econDT)/need)
+}
+
+// netRate is a resource's net flow per second: income minus demand, exactly
+// the sim's values from the snapshot (U3).
+func netRate(r protocol.Resource) float64 { return r.Income - r.Demand }
+
+// rateSign classifies a rate as it is displayed (one decimal): +1 positive,
+// -1 negative, 0 when it would print as 0.0. It picks the bar's rate color.
+func rateSign(v float64) int {
+	switch {
+	case v >= 0.05:
+		return 1
+	case v <= -0.05:
+		return -1
+	}
+	return 0
+}
+
+// formatRate prints a per-second rate with an explicit sign, e.g. "+2.0/s",
+// "-15.0/s", and "0.0/s" (never "-0.0/s") for anything that rounds to zero.
+func formatRate(v float64) string {
+	switch rateSign(v) {
+	case 1:
+		return fmt.Sprintf("+%.1f/s", v)
+	case -1:
+		return fmt.Sprintf("%.1f/s", v)
+	}
+	return "0.0/s"
+}
+
+// resourceLabel is the bar's left text, e.g. "METAL 0/500".
+func resourceLabel(name string, r protocol.Resource) string {
+	return fmt.Sprintf("%s %.0f/%.0f", name, r.Stored, r.Capacity)
+}
+
+// effPercent is efficiency as a whole percent, rounded down so a slight
+// stall never shows as 100%.
+func effPercent(r protocol.Resource) float64 { return math.Floor(efficiency(r) * 100) }
+
+// lowResourceWarning is the line shown under a bar while builds are throttled
+// by this resource, e.g. "LOW METAL: builds at 11%". ok is false at full speed.
+func lowResourceWarning(name string, r protocol.Resource) (string, bool) {
+	if efficiency(r) >= 1 {
+		return "", false
+	}
+	return fmt.Sprintf("LOW %s: builds at %.0f%%", name, effPercent(r)), true
+}
+
+// tipLine is one tooltip row: a label and its value. sign picks the value's
+// color: +1 green, -1 red, 0 neutral; warn marks a throttled efficiency.
+type tipLine struct {
+	label, value string
+	sign         int
+	warn         bool
+}
+
+// resourceTooltip is the hover breakdown for a bar: income, spending
+// (demand), net and build efficiency.
+func resourceTooltip(r protocol.Resource) []tipLine {
+	net := netRate(r)
+	return []tipLine{
+		{label: "Income", value: formatRate(r.Income), sign: rateSign(r.Income)},
+		{label: "Spending", value: formatRate(-r.Demand), sign: rateSign(-r.Demand)},
+		{label: "Net", value: formatRate(net), sign: rateSign(net)},
+		{label: "Build efficiency", value: fmt.Sprintf("%.0f%%", effPercent(r)), warn: efficiency(r) < 1},
+	}
+}
+
+// Resource bar geometry: two bars side by side, centered at the top.
+const (
+	resBarW   = 300.0
+	resBarH   = 22.0
+	resBarTop = 8.0
+	resBarGap = 8.0
+)
+
+// resourceBarRects lays out the metal (0) and energy (1) bars for a screen
+// width. hitRow on the result gives the hovered bar, or -1.
+func resourceBarRects(screenW float64) []screenRect {
+	cx := screenW / 2
+	return []screenRect{
+		{Min: screenPt{cx - resBarW - resBarGap, resBarTop}, Max: screenPt{cx - resBarGap, resBarTop + resBarH}},
+		{Min: screenPt{cx + resBarGap, resBarTop}, Max: screenPt{cx + resBarGap + resBarW, resBarTop + resBarH}},
+	}
 }
 
 func findPlayer(s protocol.Snapshot, id protocol.PlayerID) (protocol.PlayerState, bool) {

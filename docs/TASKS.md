@@ -199,7 +199,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
   - [ ] **V4** — build beam from builder to target, dimmer at low efficiency 👁.
 - **Client: UI**
-  - [ ] **U3** — net rate on the resource bar, with the breakdown on hover.
+  - [x] **U3** — net rate on the resource bar, with the breakdown on hover. Each bar shows `METAL 299/500  -3.0/s` (net = snapshot `Income − Demand`; green up, red down, white when it rounds to 0.0). Hover shows income, spending, net and build efficiency %; the low-resource warning stays. Pure helpers in `hud.go` (`netRate`, `formatRate`, `rateSign`, `resourceTooltip`, `lowResourceWarning`, `resourceBarRects`), tested in `hud_test.go`. Screenshots `docs/screenshots/u3-before.png`, `u3-after.png`, `u3-after-tooltip.png`.
+    - [ ] Follow-up (U3): the efficiency % (tooltip and warning) is the client's estimate from the snapshot (`min(1, (stored + income·dt) / (demand·dt))` on post-tick storage), not the factor the sim granted that tick. Exact would need an additive `Efficiency` field on `protocol.Resource`; fold it into a later protocol batch if the estimate is ever visibly off.
+    - [ ] Follow-up (U3): no demo flag hovers the bar, so `u3-after-tooltip.png` was taken with a temporary, uncommitted hover override. A `-demo-mouse x,y` flag (cmd/game + Config) would make tooltip shots reproducible.
+    - [ ] Follow-up (U3): the tooltip is right-aligned under the bar to stay clear of the top-left debug text, which `app.go` draws after the HUD. On windows narrower than ~1000 px they can still overlap; drawing tooltips last would fix it.
   - [x] **G1** — box select picks units or structures, not both (units win ties). `preferUnitsOrStructures` in `client/selection.go`; shift+drag filters only the new box, then merges, so a deliberate mixed selection is still possible.
     - [ ] Follow-up (G1): unfinished structures (blueprints) count as structures. If box-selecting a base with many blueprints feels wrong, exclude them from the count.
   - [ ] **G2** — double-click selects all similar units on screen.
