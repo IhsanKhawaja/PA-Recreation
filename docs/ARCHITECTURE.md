@@ -28,7 +28,7 @@ imports raylib, the client or the AI.
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
-| `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 7 structures and 13 units, with a balance-intent comment block. | protocol |
+| `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 8 structures and 15 units (incl. the orbital launcher and 2 orbital units), with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, defs |
@@ -67,7 +67,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
   (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
   `SpawnUnit` snaps to the surface for the unit's layer through `surfaceRadius`: land = ground
-  height, naval = sea level, air = max(ground, sea) + `AirAltitude`. `Unit(id)` is a binary search.
+  height, naval = sea level, air = max(ground, sea) + `AirAltitude`, orbital = `OrbitRadius(body)`
+  (`OrbitRadiusFactor` 1.3 × body radius, constant). `Unit(id)` is a binary search.
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
@@ -164,6 +165,16 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (random first start, then the farthest candidate) gave player 2 coastal or island starts: 33% vs 25%
   water nearby on average over 200 seeds, and 1 metal/s less income at 5 min. Other player counts keep
   the old greedy farthest rule.
+- **Orbital layer** (Phase 3, T6): orbital units live on `LayerOrbital` on the same body at a constant
+  radius `OrbitRadiusFactor` (1.3) × body radius: 650 on the default planet, at least ~120 above the highest
+  ground and far above air. Only `surfaceRadius` knows about it. Everything else already worked by layer:
+  `nav.Paths` is false for orbit, so units fly straight great circles like air and ignore terrain and water;
+  factory output spawns anywhere around the launcher; separation and the combat grid key on layer, so orbit
+  only meets orbit. A weapon hits orbit only if `LayerOrbital` is in its `Targets`: today that's only the
+  Orbital Fighter. The turret, commander, air fighters and frigates can't reach orbit. The Laser Satellite
+  shoots land and naval from orbit (range 200 vs ~150 height: ~110 sideways on the ground), and nothing on
+  the ground can shoot back. The Orbital Launcher is a land structure with `Builds`, so the factory queue
+  machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI never builds it.
 - **Hash():** FNV-1a over the tick, nextID, serialized RNG state, bodies, terrain summary,
   players, and every unit (including its orders and queue). Used by the determinism tests and printed by simbench, and usable later for desync detection.
 
@@ -288,6 +299,7 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   | air | cone lying nose-forward |
   | naval | flat box |
   | structures | cylinder or block |
+  | orbital | flattened sphere (saucer), drawn at the orbit height the sim gives it |
 
 - `instanceTransform` builds the world matrix. `unitFrame` falls back to any tangent when `Forward` is
   zero or parallel to up. Units under construction are drawn at 30%→100% size (`buildScale`) and translucent.
@@ -394,6 +406,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
+| `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
