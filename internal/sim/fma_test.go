@@ -28,6 +28,18 @@ var nonPortableMath = map[string]string{
 	"Sinh": "", "Cosh": "", "Tanh": "", "Asinh": "", "Acosh": "", "Atanh": "",
 }
 
+// fmaCommandDirs are packages outside the sim whose float math decides the
+// commands fed into it (the AI), so lockstep and replays with them need the
+// same rounding (T14). Kept apart from fmaDirs only to stay off that line.
+var fmaCommandDirs = []string{"../ai"}
+
+// fmaPending exempts whole functions ("file.go:func") that another open PR is
+// rewriting, so this check doesn't have to edit them and cause a conflict.
+// Remove an entry once that PR lands; an entry matching nothing is harmless.
+var fmaPending = map[string]string{
+	"ai.go:canPlace": "PR #46 replaces its body with placement.Check (rounded there)",
+}
+
 // TestNoFusableFloatMath guards determinism across builds and architectures.
 // The Go spec lets the compiler fuse x*y + z into one FMA instruction, and
 // whether it does depends on the architecture, inlining and build mode (-race),
@@ -45,7 +57,7 @@ func TestNoFusableFloatMath(t *testing.T) {
 		t.Skip("type-checks the sim's source")
 	}
 	var problems []string
-	for _, dir := range fmaDirs {
+	for _, dir := range append(fmaDirs[:len(fmaDirs):len(fmaDirs)], fmaCommandDirs...) {
 		problems = append(problems, fusableInDir(t, dir)...)
 	}
 	if len(problems) > 0 {
@@ -153,6 +165,12 @@ func fusableInDir(t *testing.T, dir string) []string {
 			if n == nil {
 				stack = stack[:len(stack)-1]
 				return true
+			}
+			if fd, ok := n.(*ast.FuncDecl); ok {
+				key := filepath.Base(fset.Position(f.Pos()).Filename) + ":" + fd.Name.Name
+				if _, pending := fmaPending[key]; pending {
+					return false // no push: Inspect sends no nil for a pruned node
+				}
 			}
 			stack = append(stack, n)
 			switch n := n.(type) {
