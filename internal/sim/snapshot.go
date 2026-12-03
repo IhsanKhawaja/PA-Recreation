@@ -158,7 +158,8 @@ func (w *World) Hash() uint64 {
 			vec(a.Pos)
 			str(string(a.Def))
 		}
-		u.combat.hashInto(u64, vec) // Phase 2 weapon bookkeeping (combat.go)
+		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)
+		u.transit.hashInto(u64, vec) // Phase 3 transfer bookkeeping (transfer.go)
 	}
 	if w.gameOver {
 		u64(1)

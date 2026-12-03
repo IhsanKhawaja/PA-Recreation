@@ -24,7 +24,7 @@ type Unit struct {
 	ID    protocol.EntityID
 	Def   *defs.Def
 	Owner protocol.PlayerID
-	Body  protocol.BodyID
+	Body  protocol.BodyID // 0 while in interplanetary transit (transfer.go)
 	Layer protocol.Layer
 
 	Pos     mathx.Vec3 // planet-local position (on the surface for land/naval/structures)
@@ -41,6 +41,8 @@ type Unit struct {
 	move   moveState   // Lane A: movement bookkeeping for Orders[0] (movement.go)
 	build  buildState  // Lane B: build-order and factory bookkeeping (build.go)
 	combat combatState // Phase 2: weapon target, cooldown, chase bookkeeping (combat.go)
+
+	transit transitState // Phase 3: interplanetary transfer; while set, Body is 0 and Pos is in system coordinates (transfer.go)
 }
 
 // OrderKind is what a unit has been told to do.
@@ -172,6 +174,9 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 }
 
 func (w *World) applyToUnit(u *Unit, c protocol.Command) {
+	if u.InTransit() {
+		return // in transit between bodies: no orders until it arrives (transfer.go)
+	}
 	mobile := u.Def.Kind == protocol.DefUnit && u.Def.Speed > 0
 	switch c.Kind {
 	case protocol.CmdStop:
@@ -188,7 +193,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		u.addOrder(Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units)}, c.Append)
 	case protocol.CmdAttack:
 		t := w.Unit(c.Target)
-		if t == nil || t.Owner == u.Owner {
+		if t == nil || t.Owner == u.Owner || t.InTransit() {
 			return
 		}
 		u.addOrder(Order{Kind: OrderAttack, Target: c.Target}, c.Append)
@@ -221,6 +226,8 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 				n--
 			}
 		}
+	case protocol.CmdTransfer:
+		w.startTransfer(u, c) // transfer.go
 	}
 }
 
