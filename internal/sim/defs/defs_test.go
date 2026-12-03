@@ -238,9 +238,11 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("zero reload", func(tab []Def) { find(tab, BotRaider).Weapon.Reload = 0 })
 	mutate("negative projectile speed", func(tab []Def) { find(tab, DefenseTurret).Weapon.ProjectileSpeed = -1 })
 	mutate("no target layers", func(tab []Def) { find(tab, AirFighter).Weapon.Targets = nil })
-	mutate("orbital target", func(tab []Def) {
-		find(tab, AirFighter).Weapon.Targets = []protocol.Layer{protocol.LayerOrbital}
+	mutate("unknown target layer", func(tab []Def) {
+		find(tab, AirFighter).Weapon.Targets = []protocol.Layer{protocol.LayerNone}
 	})
+	mutate("orbital chassis on air", func(tab []Def) { find(tab, AirFighter).Chassis = protocol.ChassisOrbital })
+	mutate("orbital layer on a bot chassis", func(tab []Def) { find(tab, OrbitalFighter).Chassis = protocol.ChassisSphere })
 	mutate("stats without range", func(tab []Def) { find(tab, BotFabricator).Weapon.Damage = 5 })
 }
 

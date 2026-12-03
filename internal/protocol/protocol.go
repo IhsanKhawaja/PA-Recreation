@@ -32,7 +32,7 @@ const (
 	LayerLand
 	LayerNaval
 	LayerAir
-	LayerOrbital // reserved for the stretch goal
+	LayerOrbital // fixed orbit above the body (Phase 3); ignores terrain like air
 )
 
 func (l Layer) String() string {
@@ -175,7 +175,7 @@ const (
 type Chassis uint8
 
 // Chassis shapes (CLAUDE.md: bot = sphere, vehicle = box, air = cone,
-// naval = flat box, structures = cylinders/boxes).
+// naval = flat box, structures = cylinders/boxes; orbital = a flat disc).
 const (
 	ChassisSphere   Chassis = iota // bots, commander
 	ChassisBox                     // vehicles
@@ -183,6 +183,7 @@ const (
 	ChassisFlatBox                 // naval
 	ChassisCylinder                // round structures
 	ChassisBlock                   // square structures
+	ChassisOrbital                 // orbital units: a flattened disc (Phase 3, added after the others)
 )
 
 // Cost is an amount of each resource.

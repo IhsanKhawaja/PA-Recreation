@@ -12,6 +12,12 @@ import (
 // AirAltitude is how far above max(ground, sea) air units fly. Lane A may tune it.
 const AirAltitude = 30.0
 
+// OrbitRadiusFactor sets the orbital layer's height: orbital units fly at a
+// constant radius of OrbitRadiusFactor × the body's radius (650 on the default
+// 500-radius planet, so at least ~120 above the highest ground and far above
+// air). The orbit is a sphere, not a terrain-following altitude.
+const OrbitRadiusFactor = 1.3
+
 // Unit is any entity on a body: mobile units and structures alike.
 // Lanes may ADD fields (call it out in the PR); never rename or remove them.
 type Unit struct {
@@ -110,6 +116,7 @@ func (w *World) removeUnit(id protocol.EntityID) {
 //   - land (and land structures): interpolated ground height
 //   - naval: sea level
 //   - air: max(ground, sea) + AirAltitude
+//   - orbital: OrbitRadiusFactor × body radius (constant)
 func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (float64, int32) {
 	t := b.Terrain
 	cell := t.CellAtFrom(dir, hint)
@@ -122,10 +129,15 @@ func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (f
 		return t.SeaLevel, cell
 	case protocol.LayerAir:
 		return math.Max(ground, t.SeaLevel) + AirAltitude, cell
+	case protocol.LayerOrbital:
+		return OrbitRadius(b), cell
 	default:
 		return ground, cell
 	}
 }
+
+// OrbitRadius is the radius (planet-local) orbital units fly at around b.
+func OrbitRadius(b *Body) float64 { return OrbitRadiusFactor * b.Radius }
 
 // defaultForward is a deterministic heading tangent to the surface at dir:
 // toward the north pole (+Y), or +X near the poles.
