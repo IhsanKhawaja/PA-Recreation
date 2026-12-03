@@ -52,15 +52,14 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [ ] Determinism across builds: a `-race` build hashes differently from a normal build once units move (FMA fusion; the Go spec allows it). Same-binary determinism is tested and holds. Before replays or multiplayer, force rounding in hot float paths (explicit `float64(x*y) + z`) or confirm every peer runs the same binary. See ARCHITECTURE.md.
 ### Lane C: client + controls (internal/client)
 - [x] #8 Instanced unit rendering by chassis + team color
-  - [ ] Follow-up (#8): metal-spot pads are noticeably dimmer under the new shader lighting than the old bright-gold markers; raise their albedo or emissive so spots stay easy to find (noticed during the #17 merge check).
+  - [x] Follow-up (#8): metal-spot pads are noticeably dimmer under the new shader lighting than the old bright-gold markers; raise their albedo or emissive so spots stay easy to find (noticed during the #17 merge check). Done in T0: brighter gold + `emissive` 0.8 shader uniform.
   - [ ] Follow-up (#8): `-fakeunits` places naval fakes on land too (rendering-only stress test; doesn't matter until someone uses it for movement).
 - [x] #9 Picking, click/box select, right-click move
   - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
 - [x] #10 Build menu, placement ghost, factory queue, resource bar (client in PR #19, sim fields in PR #22)
   - [x] Decided (Ihsan): option A. PR #22 fills `DefInfo.NeedsMetalSpot` (`defs.Info`) and `UnitState.Queue` (`World.Snapshot`). Both merged; #10 closed by the wrap-up PR.
-  - [ ] Follow-up (#10): no screenshot of the factory panel yet. #7 has landed, so it's possible now: extend the `-demo-*` screenshot hook (`hudraw.go`) to select a finished factory. The panel logic is unit tested.
-  - [ ] Follow-up (#10): placement rules are mirrored in `client/hud.go` (`placeEnv.place`) as well as `sim/build.go` and `internal/ai`. Keep them in sync, or move them to a shared package.
+  - [x] Follow-up (#10): no screenshot of the factory panel yet. #7 has landed, so it's possible now: extend the `-demo-*` screenshot hook (`hudraw.go`) to select a finished factory. The panel logic is unit tested. Done in T0: `-demo-factory`, `docs/screenshots/t0-factory-panel.png`.  - [ ] Follow-up (#10): placement rules are mirrored in `client/hud.go` (`placeEnv.place`) as well as `sim/build.go` and `internal/ai`. Keep them in sync, or move them to a shared package.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected). The structure is in place (#10: `keymap` and `contextStack` in `client/hud.go`, most specific context first); add bindings there. Patrol also needs a new `CmdPatrol` in protocol and sim.
 
 ## Phase 2 — Combat + opponent (hours 20–28)
