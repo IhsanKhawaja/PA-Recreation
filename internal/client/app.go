@@ -46,6 +46,10 @@ type App struct {
 	pending  []protocol.Command
 	cellInfo string
 	hover    hoverInfo
+
+	catalog   map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
+	units     []unitView                          // this frame's interpolated units
+	hoverUnit int                                 // index into units under the cursor, -1 if none
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -59,9 +63,14 @@ type hoverInfo struct {
 // maxStepsPerFrame bounds catch-up after a stall so the loop can't spiral.
 const maxStepsPerFrame = 5
 
-// New creates an App. terrain is the static terrain of every body, sent once.
-func New(cfg Config, sim Sim, terrain []protocol.TerrainData) *App {
-	a := &App{cfg: cfg, sim: sim, terrain: terrain}
+// New creates an App. terrain (every body's terrain) and catalog (every
+// unit/structure definition) are static and sent once.
+func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
+	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1}
+	a.catalog = make(map[protocol.DefID]protocol.DefInfo, len(catalog))
+	for _, d := range catalog {
+		a.catalog[d.ID] = d
+	}
 	a.curr = sim.Snapshot()
 	a.prev = a.curr
 	radius := 500.0
@@ -107,7 +116,7 @@ func (a *App) Run() {
 	dt := 1.0 / float64(a.cfg.TickRate)
 	if a.cfg.ScreenshotPath != "" {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
-		rl.SetMousePosition(int(a.cfg.Width)/2+60, int(a.cfg.Height)/2+40)
+		rl.SetMousePosition(int(a.cfg.Width)/2, int(a.cfg.Height)/2)
 	}
 	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
 		frame := float64(rl.GetFrameTime())
@@ -128,6 +137,7 @@ func (a *App) Run() {
 		focus := a.bodyPos(1, alpha)
 		a.cam.Target = vec(focus)
 		a.cam.Update(frame, a.bodyRadius(1))
+		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.updateHover(alpha)
 		a.draw(alpha)
 
@@ -183,6 +193,12 @@ func (a *App) updateHover(alpha float64) {
 			a.hover = hoverInfo{ok: true, planet: pm, local: local, cell: cell}
 		}
 	}
+	// A unit in front of the terrain hit takes precedence.
+	a.hoverUnit = -1
+	nd := dir.Norm()
+	if i, t := a.pickUnit(origin, nd); i >= 0 && t < bestDist {
+		a.hoverUnit = i
+	}
 }
 
 func (a *App) draw(alpha float64) {
@@ -200,11 +216,12 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
+	a.drawUnits()
 	rl.EndMode3D()
 
 	rl.DrawFPS(12, 12)
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
-	rl.DrawText(a.cellInfo, 12, 58, 18, rl.RayWhite)
+	rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
 	if h := a.hover; h.ok {
 		td := h.planet.terrain
 		kind := "land"
@@ -216,6 +233,9 @@ func (a *App) draw(alpha float64) {
 		}
 		rl.DrawText(fmt.Sprintf("cursor: cell %d  %s  ground %+.1f vs sea", h.cell, kind, td.Heights[h.cell]-td.SeaLevel),
 			12, 80, 18, rl.RayWhite)
+	}
+	if a.hoverUnit >= 0 {
+		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
 	}
 	help := "middle-drag / arrow keys: orbit    scroll: zoom    esc: quit"
 	rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)

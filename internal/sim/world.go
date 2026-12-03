@@ -6,9 +6,12 @@
 package sim
 
 import (
+	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
@@ -53,8 +56,9 @@ type Body struct {
 
 // Player is one participant.
 type Player struct {
-	ID    protocol.PlayerID
-	Alive bool
+	ID        protocol.PlayerID
+	Alive     bool
+	Commander protocol.EntityID // the player's commander (its death loses the game)
 }
 
 // World is the entire simulation state.
@@ -67,6 +71,7 @@ type World struct {
 
 	Bodies  []*Body // sorted by ID
 	Players []Player
+	Units   []*Unit // sorted by ID (IDs only grow, so appending keeps it sorted)
 }
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
@@ -84,10 +89,57 @@ func New(cfg Config) *World {
 		MetalSpots:    cfg.MetalSpots,
 	})
 	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home})
+	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
-		w.Players = append(w.Players, Player{ID: protocol.PlayerID(i), Alive: true})
+		p := Player{ID: protocol.PlayerID(i), Alive: true}
+		if i-1 < len(starts) {
+			c := w.SpawnUnit(defs.Get(defs.Commander), p.ID, 1, home.Cells[starts[i-1]])
+			p.Commander = c.ID
+		}
+		w.Players = append(w.Players, p)
 	}
 	return w
+}
+
+// startCells picks one inland land cell per player (all neighbors land, not a
+// metal spot). The first comes from rng; each later one is the candidate
+// farthest from those already chosen (ties to the lower index), so two
+// players start roughly antipodal.
+func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
+	var cand []int32
+	for i := range pl.Cells {
+		if pl.Water[i] || slices.Contains(pl.MetalSpots, int32(i)) {
+			continue
+		}
+		inland := true
+		for _, n := range pl.Neighbors[i] {
+			if pl.Water[n] {
+				inland = false
+				break
+			}
+		}
+		if inland {
+			cand = append(cand, int32(i))
+		}
+	}
+	if len(cand) == 0 || players <= 0 {
+		return nil
+	}
+	chosen := []int32{cand[rng.IntN(len(cand))]}
+	for len(chosen) < players {
+		best, bestDist := int32(-1), -1.0
+		for _, c := range cand {
+			d := math.Inf(1)
+			for _, q := range chosen {
+				d = min(d, pl.Cells[c].AngleTo(pl.Cells[q]))
+			}
+			if d > bestDist {
+				best, bestDist = c, d
+			}
+		}
+		chosen = append(chosen, best)
+	}
+	return chosen
 }
 
 // Config returns the configuration the world was created with.
@@ -116,19 +168,22 @@ func (w *World) Body(id protocol.BodyID) *Body {
 	return nil
 }
 
-// Step advances the simulation by exactly one tick (TickDT seconds),
-// applying cmds first in the order given.
+// Step advances the simulation by exactly one tick (TickDT seconds).
+//
+// Phases run in a fixed order, each in its own file owned by one lane, so
+// parallel work does not collide:
+//
+//	applyCommands      unit.go      commands -> unit orders (shared)
+//	updateMovement     movement.go  Lane A
+//	updateEconomy      economy.go   Lane B
+//	updateConstruction build.go     Lane B
 func (w *World) Step(cmds []protocol.Command) {
-	for _, c := range cmds {
-		w.apply(c)
-	}
+	w.applyCommands(cmds)
+	w.updateMovement()
+	w.updateEconomy()
+	w.updateConstruction()
 	for _, b := range w.Bodies {
 		b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
 	}
 	w.tick++
-}
-
-// apply executes one command. Phase 0 has no units, so commands are accepted and ignored.
-func (w *World) apply(c protocol.Command) {
-	_ = c
 }

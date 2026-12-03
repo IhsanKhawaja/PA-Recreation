@@ -6,6 +6,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"time"
 
@@ -52,5 +53,13 @@ func main() {
 		fmt.Fprintln(out)
 	}
 	fmt.Fprintf(out, "players         %d\n", len(w.Players))
+	fmt.Fprintf(out, "units           %d\n", len(w.Units))
+	for _, p := range w.Players {
+		if c := w.Unit(p.Commander); c != nil {
+			d := c.Pos.Norm()
+			fmt.Fprintf(out, "  commander p%d  unit %d, cell %d, dir (%.3f, %.3f, %.3f), camera -yaw %.2f -pitch %.2f\n",
+				p.ID, c.ID, c.Cell, d.X, d.Y, d.Z, math.Atan2(d.Z, d.X), math.Asin(d.Y))
+		}
+	}
 	fmt.Fprintf(out, "state hash      %016x\n", w.Hash())
 }
