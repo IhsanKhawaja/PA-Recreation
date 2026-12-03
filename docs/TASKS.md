@@ -177,7 +177,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ## Phase 5 — Playtest feedback, round 1 (from `docs/FEEDBACK.md`)
 Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptance criteria. Use the ID in branch names and PR titles. One item per PR.
 **Review rules (from FEEDBACK.md):**
-- 🔒 the protocol batch (P1) and 👁 visual items are **left for Ihsan to merge**. The reviewer subagent reviews them and comments, but doesn't merge.
+- 🔒 the protocol batch (P1) and 👁 visual items are **left for Ihsan to merge**. All of the protocol changes behind the 🔒 items (V2, V3, G5, G7, G8, G9) land in P1, so their later logic PRs change no protocol. Those follow the normal flow unless they're also 👁. The reviewer subagent reviews them and comments, but doesn't merge.
 - Everything else follows the usual reviewer-merges flow.
 - Visual PRs attach before and after `-screenshot` images.
 
@@ -195,8 +195,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [ ] **E1 — energy economy rework** (sim/defs costs and econ, AI tuning, sweep). Implements the energy direction above.
 - **Client: readability**
   - [ ] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3.
-  - [ ] **V2** — order lines and markers for selected units 👁 (needs P1).
-  - [ ] **V3** — holograms for queued buildings 👁 (needs P1 and V5).
+  - [ ] **V2** — order lines and markers for selected units 👁 🔒 (needs P1).
+  - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
   - [ ] **V4** — build beam from builder to target, dimmer at low efficiency 👁.
 - **Client: UI**
   - [ ] **U3** — net rate on the resource bar, with the breakdown on hover.
@@ -211,16 +211,16 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Sim: orders and movement**
   - [ ] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing.
   - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
-  - [ ] **G5** — right-click a friendly unit to follow it (needs P1).
+  - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
   - [ ] **G6** — builders following a builder assist its construction (needs G5).
 - **Sim: visibility**
-  - [ ] **G7** — fog of war, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
-  - [ ] **G8** — ghosts (last-seen snapshots) of enemy structures (needs G7).
-  - [ ] **G9** — delete your own structures, with a confirmation and no refund (needs P1, and U1 for the keybind).
+  - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
+  - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
+  - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
-2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5.
+2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
 3. **Wave C:** G3, U4, V4, U1.
 4. **Once P1 is merged:** V2, G5 → G6, G7 → G8, G9, V3.
 5. **Last:** V6.
