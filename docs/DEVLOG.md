@@ -270,6 +270,13 @@ Agent-driven development log. One entry per task.
 - **What went wrong:** These items should have been checked off in the PRs that completed them; I had written some follow-ups as plain bullets with no checkbox, so they never showed as done.
 - **How I steered / corrected the agent:** Ihsan asked for everything Lane B had completed to be checked off in TASKS.md.
 
+## 2026-12-03 02:51 — Lane A wrap-up: reviewer handoff and docs for future sessions
+- **Session/branch:** `lane-a/handoff` (Lane A, last task before the lane agents are retired)
+- **What was built:** Docs only. WORKFLOW.md gained a "Reviewer subagent" section (Haiku, may merge unless something major, briefed from `reviewer.md` + the merge procedure, one-shot per batch, the known stop at the cross-worktree cleanliness check, cleaning up its worktree), the worktree-isolation refusals seen in this session, a "Lanes after Phase 1" note, and a row saying `docs/reviewer.md` isn't pushed yet. ARCHITECTURE.md had two stale lighting lines from Phase 0; they now describe #8's shared lit shader. The full Lane A session record is in `Chats/2026-12-02-lane-a-movement.md`.
+- **What worked:** From this session's side, the first reviewer run behaved as briefed. It reviewed #22 (already merged by Ihsan) and #19, resolved #19's append-only DEVLOG conflict locally, and stopped instead of working around the refused `git -C lane-c status` check. #19 then reached main through the Lane C session.
+- **What went wrong:** The reviewer's worktree was left with an obsolete local #19 merge, and my session can't remove another worktree, so the cleanup command is in WORKFLOW.md for Ihsan. `reviewer.md` lives only in Ihsan's local main checkout.
+- **How I steered / corrected the agent:** Ihsan asked for the docs to be made handoff-ready and for the conversation to be saved in `Chats/` before closing the Lane A chat. Phase 1 is complete and per-lane agents are no longer needed.
+
 ## 2026-12-03 05:00 — Lane B session wrap-up and handoff
 - **Session/branch:** `lane-b/handoff` → PR to main (docs and transcript only)
 - **What was built:** Handoff docs before closing the Lane B session.

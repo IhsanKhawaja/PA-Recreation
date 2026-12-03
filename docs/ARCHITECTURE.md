@@ -180,9 +180,9 @@ without the client importing the sim.
   diffuse plus an ambient floor. A plain vertex shader for `DrawMesh` (planets) and an instanced
   one for `DrawMeshInstanced` (units, structures, metal spots) feed the same fragment shader.
 - **Planet mesh (`planetmesh.go`):** one raylib `Mesh` per body with terrain. Vertex colors are unlit
-  albedo: water is flattened to sea level and shaded by depth, and land uses a height ramp. Metal spots
-  are instanced pads (drawn through the unit renderer). Vertex buffers are Go slices kept alive on
-  `planetMesh`.
+  albedo: water is flattened to sea level and shaded by depth, and land uses a height ramp (beach,
+  green, forest, brown, rock, snow). Metal spots are instanced pads along the surface normal, drawn
+  through the unit renderer. Vertex buffers are Go slices kept alive on `planetMesh`.
 - **Hover:** each frame, the mouse ray is picked against every body's visible surface with
   `geo.RaySurface`. The overlay shows the cell, land/water/metal and height vs sea level, or the
   hovered unit.
@@ -254,4 +254,4 @@ without the client importing the sim.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - No combat yet: AI waves walk to the enemy commander and stop there. Weapons in `defs` are placeholders,
   and `Health` never drops. Commander death and game over aren't implemented.
-- The sun is fixed (`sunDir` in `shader.go`); there's no day/night cycle.
+- The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
