@@ -286,3 +286,21 @@ Agent-driven development log. One entry per task.
   - `Chats/2026-12-02-lane-c-client-phase1.md`: this session's transcript.
 - **State at handoff:** #8, #9 and #10 are done and merged, and #10 is closed. Still open for Lane C (see TASKS): planned-path drawing (needs a protocol change and Lane A input), dim metal-spot pads, naval fakes on land, the factory panel screenshot, context-sensitive hotkeys, and production progress in the protocol.
 - **How I steered / corrected the agent:** Ihsan declared Phase 1 complete and asked for the docs to be ready for handoff and the conversation saved to `Chats/` before closing.
+
+## 2026-12-03 05:00 — Lane B session wrap-up and handoff
+- **Session/branch:** `lane-b/handoff` → PR to main (docs and transcript only)
+- **What was built:** Handoff docs before closing the Lane B session.
+  - `TASKS.md`: a handoff summary at the top (state, retired lanes, open PR #25, next steps, how to verify).
+  - `ARCHITECTURE.md`: rewrote the stale Client section from the code (later superseded by Lane C's fuller rewrite in PR #28, kept at merge; my version covered the shared lit shader, instanced chassis, selection, hotkey contexts, HUD, placement ghost, flags), which still described the Phase 0 client. Redrew the package diagram (checked against `go list`), updated the package table, determinism guarantees and known gaps.
+  - `WORKFLOW.md`: marked the lanes retired, documented the reviewer subagent (permissions, limits, track record), added the worktree-isolation and merge-permission observations, plus new gotchas.
+  - Exported this session's transcript to `Chats/2026-12-02-lane-b-economy-construction-ai.md`.
+- **Session summary (Lane B):**
+  - **#6 economy:** PR #13. Tests first; per-resource efficiency, storage drains before throttling.
+  - **#5 defs:** PR #16. 7 structures, 13 units, validation, balance intent.
+  - **#7 construction:** PR #20. Placement, walking into range, group assist, factory queues, `simbench -scenario build`.
+  - **Phase 2 AI:** PR #24. Snapshot-driven opponent, `ai.Driver`, player 2 in the game.
+  - **Tidy:** PR #26, TASKS check-offs.
+  - **Reviewer subagent:** set up and run for #22, #19, #24, #25 and #26.
+- **What worked:** Tests first on every task. Stopping at real dependencies (#1 before #6, #5 before #7) instead of inventing stand-ins. Every merge re-verified on main. The `Step()` phase files kept lanes out of each other's code: across five merges, the only code-level interaction was #3's `Order.Group`, which was checked by hand and needed no change.
+- **What went wrong:** Docs drifted: ARCHITECTURE's Client section was three PRs out of date, and some TASKS follow-ups were written without checkboxes, so they never showed as done. The `-race` vs normal-build hash difference (FMA) was found late and is still open. Auto-mode blocked one merge; worktree isolation refused several compound commands.
+- **How I steered / corrected the agent:** Ihsan sequenced the work (hold for #1; #13 → #5 → #7), set the MD-conflict rule, authorized merges, set up the Haiku reviewer with standing merge permission, and asked for this handoff before closing the session.

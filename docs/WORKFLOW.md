@@ -11,20 +11,26 @@ records the process and the lessons learned applying them. Written at the end of
   worktree under `.claude/worktrees/lane-a|b|c`, working on GitHub issues labelled `lane-*`.
 - **Integrator session**: a Claude Code session in the main checkout. It does shared/cross-lane work
   (e.g. #1 unit core, `internal/geo`), resolves conflicts, and merges when asked.
+- **Reviewer subagent**: see "Reviewer subagent" below.
+- **Status (2026-12-03): the lane sessions are retired.** Phase 1 is complete and Phase 2+ isn't split
+  into lanes. The lane rules below record how Phase 1 ran; for new work, one session can touch any
+  package, still following CLAUDE.md (protocol additive, sim deterministic, done checks, PR to main).
 
 ## Where things live
 | What | Where |
 |---|---|
 | Rules (do not edit without Ihsan) | `CLAUDE.md` |
 | Design as built | `docs/ARCHITECTURE.md` |
-| Task status + follow-ups | `docs/TASKS.md` (mirrors GitHub issues `#1`–`#10`, label `phase-1`) |
+| Task status + follow-ups, handoff summary at the top | `docs/TASKS.md` (Phase 1 mirrors GitHub issues `#1`–`#10`, label `phase-1`; Phase 2+ has no issues yet) |
 | Per-task honest log (honors record) | `docs/DEVLOG.md` |
 | Process (this file) | `docs/WORKFLOW.md` |
 | Session transcripts | `Chats/` |
 | Screenshots for PRs | `docs/screenshots/` |
 | PR review checklist (reviewer subagent) | `docs/reviewer.md`. As of 2026-12-03 it's only in Ihsan's local main checkout, not pushed; commit it so other sessions can read it |
 
-## Lane ownership (who edits what)
+## Lane ownership (who edits what) — Phase 1, now historical
+Use this as a map of who built what. The still-binding parts are the additive-only rule for
+shared types and the hotkey rule.
 - **Shared, additive-only:** `internal/protocol` (call it out at the top of the PR), and the `Unit`,
   `Order` and `Def` structs. You may **add** fields, but never rename or remove them.
 - **`Step()` phases, one file per lane** (`internal/sim`):
@@ -33,7 +39,7 @@ records the process and the lessons learned applying them. Written at the end of
   - `economy.go`, `build.go`: Lane B
 - **Packages:**
   - Lane A: `internal/sim/nav`
-  - Lane B: `internal/sim/econ`, `internal/sim/defs`
+  - Lane B: `internal/sim/econ`, `internal/sim/defs`, and (Phase 2) `internal/ai`
   - Lane C: `internal/client`
   - Shared: `internal/geo` (spatial queries used by sim and client)
 - **Camera vs hotkeys:** the camera uses arrow keys, middle-drag and the wheel only. All letter keys
@@ -56,9 +62,11 @@ gofmt -l cmd internal        # in the main checkout use this, not `gofmt -l .`: 
 go vet ./...
 go test ./...
 go build ./...
-go test -race ./internal/sim/... ./internal/geo/...
-go run ./cmd/simbench -ticks 3000   # run twice: the state hash must match
+go test -race ./internal/sim/... ./internal/geo/... ./internal/ai/...
+go run ./cmd/simbench -ticks 3000          # run twice: the state hash must match
+go run ./cmd/simbench -ai 1,2 -ticks 6000  # AI vs AI end to end; run twice, hashes must match
 ```
+Also available: `go run ./cmd/simbench -scenario build` (scripted opening with an economy timeline).
 For visual work, `go run ./cmd/game -screenshot out.png [-yaw Y -pitch P -seed S]` renders 30 frames,
 saves a PNG and exits. simbench prints the `-yaw/-pitch` values that center each commander.
 
@@ -82,7 +90,8 @@ For each PR, in the order Ihsan gives:
 ## Claude Code permissions (observed)
 - `gh pr merge`, and deleting remote branches, are blocked by the auto-mode safety check unless Ihsan
   **directly** asks in the current message (approving a plan that contains the step was not enough).
-  If blocked, don't work around it: give Ihsan the command (e.g. `! gh pr merge N --merge`).
+  If blocked, don't work around it: give Ihsan the command (e.g. `! gh pr merge N --merge`). Example from
+  Lane B: blocked after "handle PR #13 if possible", allowed after "handle your PR requests as you see fit".
 - `rm -rf` in a command gets it denied; use `git worktree`/`git branch -d` style safe commands.
 - **Worktree-isolated sessions** (lane agents, `isolation: worktree` subagents) refuse any command that
   might reach outside their own worktree. Observed refusals: compound commands that mix `sed -i`, heredoc
@@ -90,7 +99,8 @@ For each PR, in the order Ihsan gives:
   `git -C <other worktree> status`. Split work into plain single commands, use the Edit tool for file
   edits, and read simbench output with `tail -1`. When one call in a parallel batch is refused, the others
   still run, so check that an edit landed (a `(cached)` test result is the giveaway) before trusting
-  results.
+  results. Multi-step edits run as a script file in the session scratchpad (`python3 -I script.py args`)
+  are accepted where the same code as a heredoc is refused. Reading files elsewhere with the Read tool works.
 
 ## Reviewer subagent (from 2026-12-02)
 Ihsan's instruction: every PR is reviewed by a **subagent on Haiku**, which may merge it to main and pull
@@ -99,9 +109,16 @@ main unless a major issue, real conflict or important decision comes up. Then it
   plus the merge procedure above. `reviewer.md`'s frontmatter says `model: sonnet` and read-only; Ihsan's
   instruction (Haiku, may merge) overrides it. The reviewer may only resolve append-only MD conflicts. It
   never fixes code.
-- Spawn it as a general-purpose agent with `model: haiku` and `isolation: worktree`. It's one-shot, so
-  start one per batch of PRs. To make it a named agent type for every session, copy `reviewer.md` to
-  `.claude/agents/` and change its frontmatter.
+- Ihsan's standing permission (2026-12-03): review, merge to main and fetch main, **unless** there's a
+  major issue, a conflict that isn't append-only, or a decision for Ihsan. It doesn't fix code and doesn't
+  close PRs (e.g. a superseded PR goes back to Ihsan).
+- Spawn it as a general-purpose agent with `model: haiku` and `isolation: worktree`. It doesn't watch for
+  new PRs: either start one per batch, or resume the same agent with SendMessage (it keeps its brief).
+  To make it a named agent type for every session, copy `reviewer.md` to `.claude/agents/` and change
+  its frontmatter.
+- Track record (first runs, from the Lane B session): merged #22, #24 and #26. It correctly stopped #19
+  (worktree check, below) and #25 (a same-line TASKS.md conflict; #25 duplicated #26). Its reports can
+  lag: once it called #19 unmerged after Ihsan had merged it, so check `main` before acting on a report.
 - **Known stop:** merge step 5 (check the lane's worktree is clean) is refused inside an isolated
   worktree. The reviewer correctly stops; Ihsan runs
   `! git -C .claude/worktrees/lane-x status --porcelain` and says whether it's clean. Don't have another
@@ -112,7 +129,7 @@ main unless a major issue, real conflict or important decision comes up. Then it
   cherry-picked commit shared with another PR), so it doesn't flag that as a problem.
 - SHOULD/NIT findings don't block a merge; the author follows up in a later PR (e.g. #23 fixed #19's
   `CmdCancelQueue` `Append`).
-- Check its report against GitHub before relaying it. So far its reports have been accurate. It also
+- Check its report against GitHub before relaying it. Its findings have been accurate, but status can be stale (the #19 case above). It also
   stopped correctly on a same-line TASKS conflict between two docs PRs that agreed (#25 vs #26).
 
 ## Lanes after Phase 1
@@ -121,6 +138,9 @@ table above still describes who wrote what. Movement (`movement.go`, `avoidance.
 is documented in ARCHITECTURE.md. Its open follow-ups are in TASKS.md under Lane A. The client (`internal/client`: rendering, selection, orders, build menu, HUD) is documented in
 ARCHITECTURE.md's Client section. Its open follow-ups are in TASKS.md under Lane C, and its session log is
 `Chats/2026-12-02-lane-c-client-phase1.md`.
+Economy, construction, defs and the AI (`economy.go`, `build.go`, `internal/sim/econ`, `internal/sim/defs`,
+`internal/ai`) are documented in ARCHITECTURE.md. Their open follow-ups are in TASKS.md under Lane B and Phase 2,
+and the session log is `Chats/2026-12-02-lane-b-economy-construction-ai.md`.
 
 ## Lessons from Lane C (Phase 1)
 - **Dependent PRs without stacking:** when PR B needs a change from an unmerged PR A, cherry-pick A's
@@ -146,3 +166,12 @@ ARCHITECTURE.md's Client section. Its open follow-ups are in TASKS.md under Lane
 - **Determinism:** never iterate a map where order matters, keep slices sorted by ID, and add new state to `Hash()`.
 - **`protocol.UnitState` holds a slice (`Queue`)**, so it's no longer comparable: use `reflect.DeepEqual`, not `==` or `slices.Equal`.
 - **raylib Esc:** the client calls `SetExitKey(KeyNull)` and quits itself, so Esc can cancel menus first.
+- **Determinism is per binary:** a `-race` build hashes differently from a normal build once units move
+  (FMA fusion). Compare hashes only between runs of the same build mode (ARCHITECTURE.md, Determinism).
+- **Parallel sessions checking off TASKS.md** produce same-line conflicts (#25 vs #26). Have one session
+  own a bookkeeping pass, or expect to close the duplicate.
+- **Tests that pass on the first run:** add an assertion proving the test can fail (e.g. the order was
+  accepted, the scenario produced units) before trusting it. #7 caught two such tests this way.
+- **Placement rules are mirrored in three places:** `sim/build.go` (authoritative), `client/hud.go`
+  (ghost feedback) and `ai/ai.go` (site choice). Change all three together; `TestPlacementMirrorsSim`
+  guards the AI copy.

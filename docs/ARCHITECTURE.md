@@ -1,27 +1,32 @@
 # Orbitfall Architecture
 
-Written from the code; last updated at the end of Phase 1 (#1–#10 merged, plus the AI opponent).
-CLAUDE.md has the rules; this file describes what actually exists.
+Written from the code as of the end of Phase 1 plus the Phase 2 AI (main after the lane handoffs,
+PRs #27/#28, 2026-12-03). CLAUDE.md has the rules; this file describes what actually exists. For where
+work stands and what's next, see the handoff summary at the top of `docs/TASKS.md`.
 
 ## Packages and dependencies
 
 ```
-cmd/game ───────► internal/client ──► internal/protocol ──► internal/sim/mathx
-    │                   │                    ▲                     ▲
-    │                   └──► internal/geo ───┼─────────────────────┤
-    │                              ▲         │                     │
-    └──────────► internal/sim ─────┼─────────┘                     │
-                     └──► internal/sim/planet ─────────────────────┘
-cmd/simbench ──► internal/sim
+cmd/game ──┬─► internal/client ──► internal/protocol ──► internal/sim/mathx
+           │        └──► internal/geo
+           ├─► internal/ai ──► protocol, geo, sim/defs (read-only table), mathx
+           └─► internal/sim ──► protocol, mathx, geo (via planet)
+                   ├─► internal/sim/planet ──► geo
+                   ├─► internal/sim/nav    ──► planet, geo
+                   ├─► internal/sim/defs   ──► protocol
+                   └─► internal/sim/econ   ──► protocol
+cmd/simbench ──► internal/sim, internal/sim/defs, internal/ai
 ```
+The client never imports `internal/sim` (it sees only protocol data). Nothing under `internal/sim`
+imports raylib, the client or the AI.
 
 | Package | Role | Imports |
 |---|---|---|
 | `internal/sim/mathx` | float64 `Vec3` math. Leaf package. | stdlib |
-| `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot`, `TerrainData`. Plain data only. | mathx |
+| `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot` (`UnitState` incl. `Queue`, `Orders`; `PlayerState` with metal/energy `Resource`), `TerrainData`, `DefInfo` catalog. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
-| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement, `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, nav |
+| `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 7 structures and 13 units, with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
@@ -296,6 +301,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
+- AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).
 - **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
   the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
   changes codegen. Movement alone shows it, so it isn't construction-specific. This matters for
@@ -320,7 +326,8 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
-- No combat yet: AI waves walk to the enemy commander and stop there.
+- No combat yet: AI waves walk to the enemy commander and stop there. Weapons in `defs` are placeholders,
+  and `Health` never drops. Commander death and game over aren't implemented.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
