@@ -102,7 +102,7 @@ func (a *App) handleInput(alpha float64) {
 	if info, ok := a.catalog[in.placing]; ok && a.hover.ok {
 		pm := a.hover.planet
 		env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
-		in.place = env.place(info, a.hover.local, pm.body, a.curr.Units, a.catalog)
+		in.place = env.place(info, a.hover.local, pm.body, localPlayer, a.curr.Units, a.catalog)
 		in.placeShown, in.placeBody = true, pm.body
 	}
 

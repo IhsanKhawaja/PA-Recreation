@@ -220,6 +220,7 @@ type placeEnv struct {
 type placement struct {
 	Pos    mathx.Vec3 // planet-local, on the surface
 	OK     bool
+	Assist bool   // joins the player's own unfinished structure at Pos
 	Reason string // why not, when !OK
 }
 
@@ -227,14 +228,20 @@ type placement struct {
 // for an extractor ghost to snap onto it.
 func metalSnapDist(radius float64) float64 { return math.Max(3*radius, 25) }
 
-// footprintSamples is how many points around the footprint edge are checked.
-const footprintSamples = 6
+// assistDist mirrors the sim's (build.go): a build order within this
+// great-circle distance of the player's own unfinished structure of the same
+// def joins that build instead of being rejected as an overlap.
+const assistDist = 1.0
 
-// place mirrors the sim's placement rules for feedback (the sim stays
-// authoritative): metal-spot structures snap to and require a metal spot;
-// land structures need land under the whole footprint, naval ones water;
-// structures may not overlap other structures on the body.
-func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.BodyID, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) placement {
+// place mirrors the sim's placement rules (sim/build.go placement) for
+// feedback; the sim stays authoritative:
+//   - metal-spot structures need a metal spot (the client snaps the ghost to
+//     the nearest one within reach, so the order names the spot exactly);
+//   - the cell under the center must be land, or water for naval structures;
+//   - no overlap (great-circle distance < sum of radii) with structures on the
+//     body, except the player's own unfinished structure of the same def,
+//     which the ghost snaps onto (Assist): the order then helps build it.
+func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.BodyID, owner protocol.PlayerID, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) placement {
 	dir := cursor.Norm()
 	p := placement{Pos: dir.Scale(e.loc.Interpolate(dir, e.surface)), OK: true}
 	if info.NeedsMetalSpot {
@@ -251,36 +258,40 @@ func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.
 		dir = e.td.Cells[best]
 		p.Pos = dir.Scale(e.surface[best])
 	}
-	for _, s := range footprint(dir, p.Pos.Len(), info.Radius) {
-		water := e.td.Water[e.loc.Nearest(s)]
-		switch {
-		case info.Layer == protocol.LayerNaval && !water:
-			return placement{Pos: p.Pos, Reason: "must be on water"}
-		case info.Layer == protocol.LayerLand && water:
-			return placement{Pos: p.Pos, Reason: "must be on land"}
+	// Hovering one's own unfinished structure of this def: snap onto it to assist.
+	assist := protocol.EntityID(0)
+	for i := range units {
+		u := &units[i]
+		if u.Body == body && u.Owner == owner && u.Def == info.ID && u.Built < 1 &&
+			e.surfaceDist(u.Pos, p.Pos) < 2*info.Radius {
+			assist, dir, p.Pos, p.Assist = u.ID, u.Pos.Norm(), u.Pos, true
+			break
 		}
+	}
+	water := e.td.Water[e.loc.Nearest(dir)]
+	switch {
+	case info.Layer == protocol.LayerNaval && !water:
+		return placement{Pos: p.Pos, Reason: "must be on water"}
+	case info.Layer != protocol.LayerNaval && water:
+		return placement{Pos: p.Pos, Reason: "must be on land"}
 	}
 	for i := range units {
 		u := &units[i]
 		other := catalog[u.Def]
-		if u.Body != body || other.Kind != protocol.DefStructure {
+		if u.Body != body || other.Kind != protocol.DefStructure || u.ID == assist {
 			continue
 		}
-		if u.Pos.Dist(p.Pos) < info.Radius+other.Radius {
+		if e.surfaceDist(u.Pos, p.Pos) < info.Radius+other.Radius {
 			return placement{Pos: p.Pos, Reason: "overlaps " + other.Name}
 		}
 	}
 	return p
 }
 
-// footprint returns the center direction plus footprintSamples directions on
-// the footprint's edge (radius r at distance rad from the body center).
-func footprint(dir mathx.Vec3, rad, r float64) []mathx.Vec3 {
-	out := []mathx.Vec3{dir}
-	for _, p := range ringPoints(dir.Scale(rad), dir, r, footprintSamples) {
-		out = append(out, p.Norm())
-	}
-	return out
+// surfaceDist is the great-circle distance between two planet-local points
+// at the body's base radius, as the sim measures overlap.
+func (e placeEnv) surfaceDist(a, b mathx.Vec3) float64 {
+	return a.Norm().AngleTo(b.Norm()) * e.td.Radius
 }
 
 // ---------------------------------------------------------------- resource bar

@@ -101,6 +101,9 @@ func (a *App) drawHUD() {
 	if info, ok := a.catalog[in.placing]; ok {
 		msg := "placing " + info.Name + ": left-click build (shift = keep placing), right-click/Esc cancel"
 		col := textDim
+		if in.placeShown && in.place.Assist {
+			msg = "assist: left-click to help build this " + info.Name
+		}
 		if in.placeShown && !in.place.OK {
 			msg = "can't build here: " + in.place.Reason
 			col = warnCol

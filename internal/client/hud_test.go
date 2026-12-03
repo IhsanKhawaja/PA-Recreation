@@ -135,32 +135,32 @@ func TestPlace(t *testing.T) {
 	X, Y, Z := mathx.V3(1, 0, 0), mathx.V3(0, 1, 0), mathx.V3(0, 0, 1)
 
 	// Extractor 10 units from the spot snaps onto it.
-	p := env.place(cat["mex"], toward(X, Y, 10.0/500).Scale(500), 1, nil, cat)
+	p := env.place(cat["mex"], toward(X, Y, 10.0/500).Scale(500), 1, 1, nil, cat)
 	if !p.OK || !p.Pos.ApproxEq(X.Scale(500), 1e-9) {
 		t.Errorf("extractor near spot: %+v, want OK at the spot", p)
 	}
 	// Far from any spot: rejected.
-	if p := env.place(cat["mex"], Y.Scale(500), 1, nil, cat); p.OK || p.Reason != "must be on a metal spot" {
+	if p := env.place(cat["mex"], Y.Scale(500), 1, 1, nil, cat); p.OK || p.Reason != "must be on a metal spot" {
 		t.Errorf("extractor off spot: %+v", p)
 	}
 	// Land structure on water.
-	if p := env.place(cat["plant"], Z.Scale(499), 1, nil, cat); p.OK || p.Reason != "must be on land" {
+	if p := env.place(cat["plant"], Z.Scale(499), 1, 1, nil, cat); p.OK || p.Reason != "must be on land" {
 		t.Errorf("plant on water: %+v", p)
 	}
-	// Center on land but the footprint edge reaches the water cell.
+	// Like the sim, only the cell under the center decides land vs water.
 	edge := toward(Y, Z, math.Pi/4-5.0/500)
-	if p := env.place(cat["plant"], edge.Scale(500), 1, nil, cat); p.OK || p.Reason != "must be on land" {
-		t.Errorf("plant straddling the coast: %+v", p)
+	if p := env.place(cat["plant"], edge.Scale(500), 1, 1, nil, cat); !p.OK {
+		t.Errorf("plant centered on land at the coast: %+v", p)
 	}
 	// Naval factory: land rejected, water accepted.
-	if p := env.place(cat["boats"], Y.Scale(500), 1, nil, cat); p.OK || p.Reason != "must be on water" {
+	if p := env.place(cat["boats"], Y.Scale(500), 1, 1, nil, cat); p.OK || p.Reason != "must be on water" {
 		t.Errorf("naval factory on land: %+v", p)
 	}
-	if p := env.place(cat["boats"], Z.Scale(499), 1, nil, cat); !p.OK {
+	if p := env.place(cat["boats"], Z.Scale(499), 1, 1, nil, cat); !p.OK {
 		t.Errorf("naval factory on water: %+v", p)
 	}
 	// Plain land placement is OK and on the surface.
-	if p := env.place(cat["plant"], Y.Scale(800), 1, nil, cat); !p.OK || math.Abs(p.Pos.Len()-500) > 1e-9 {
+	if p := env.place(cat["plant"], Y.Scale(800), 1, 1, nil, cat); !p.OK || math.Abs(p.Pos.Len()-500) > 1e-9 {
 		t.Errorf("plant on land: %+v", p)
 	}
 	// Overlap with an existing structure, but not with mobile units or other bodies.
@@ -169,12 +169,26 @@ func TestPlace(t *testing.T) {
 		{ID: 1, Def: "commander", Body: 1, Pos: Y.Scale(500)},
 		{ID: 2, Def: "plant", Body: 2, Pos: Y.Scale(500)},
 	}
-	if p := env.place(cat["plant"], Y.Scale(500), 1, units, cat); !p.OK {
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); !p.OK {
 		t.Errorf("mobile units and other bodies must not block: %+v", p)
 	}
 	units = append(units, protocol.UnitState{ID: 3, Def: "plant", Body: 1, Pos: near})
-	if p := env.place(cat["plant"], Y.Scale(500), 1, units, cat); p.OK || p.Reason != "overlaps Energy Plant" {
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); p.OK || p.Reason != "overlaps Energy Plant" {
 		t.Errorf("overlapping plant: %+v", p)
+	}
+	// Our own unfinished plant of the same def: snap onto it and assist.
+	units[2].Owner, units[2].Built = 1, 0.4
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); !p.OK || !p.Assist || p.Pos != near {
+		t.Errorf("assist own unfinished plant: %+v", p)
+	}
+	// Not when it's finished, another player's, or another def.
+	units[2].Built = 1
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); p.OK || p.Assist {
+		t.Errorf("finished plant must block: %+v", p)
+	}
+	units[2].Built, units[2].Owner = 0.4, 2
+	if p := env.place(cat["plant"], Y.Scale(500), 1, 1, units, cat); p.OK || p.Assist {
+		t.Errorf("enemy unfinished plant must block: %+v", p)
 	}
 }
 
