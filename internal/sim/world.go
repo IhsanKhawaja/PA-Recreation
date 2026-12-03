@@ -165,6 +165,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	applyCommands      unit.go      commands -> unit orders (shared)
 //	updateCombat       combat.go    attack orders, targeting, firing (Phase 2)
 //	updateMovement     movement.go  Lane A
+//	updateTransit      transfer.go  units flying between bodies (Phase 3)
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
@@ -178,6 +179,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.applyCommands(cmds)
 	w.updateCombat()
 	w.updateMovement()
+	w.updateTransit()
 	w.updateEconomy()
 	w.updateConstruction()
 	w.updateProjectiles()

@@ -245,3 +245,95 @@ func demoGameOver(world *sim.World, game client.Sim, outcome string) (mathx.Vec3
 	}
 	return dir, dir != (mathx.Vec3{})
 }
+
+// demoTransferMaxTicks bounds each stage of demoTransfer.
+const demoTransferMaxTicks = 5 * 60 * sim.TickRate
+
+// demoTransfer scripts an interplanetary transfer screenshot before the
+// window opens (commands only, through game.Step; world is read to choose
+// sites): player 1's commander builds an orbital launcher, it builds a
+// lander, and the lander transfers to a land metal spot on the moon. With
+// stage "transit" it stops halfway and returns a side-on camera direction
+// for the home planet; with "landed" it waits for the landing, orders the new
+// fabricator to build an extractor on the spot, runs 4 s, and returns the
+// spot's direction (pair with -focus 2).
+func demoTransfer(world *sim.World, game client.Sim, stage string) (mathx.Vec3, bool) {
+	if stage != "transit" && stage != "landed" {
+		fmt.Fprintf(os.Stderr, "demo-transfer: want transit or landed, got %q\n", stage)
+		return mathx.Vec3{}, false
+	}
+	moon := world.Body(sim.MoonID)
+	p := world.Players[0]
+	c := world.Unit(p.Commander)
+	if moon == nil || c == nil {
+		fmt.Fprintln(os.Stderr, "demo-transfer: needs the moon (-moon) and player 1's commander")
+		return mathx.Vec3{}, false
+	}
+	spot, ok := mathx.Vec3{}, false
+	for _, m := range moon.Terrain.MetalSpots {
+		if !moon.Terrain.Water[m] {
+			spot, ok = moon.Terrain.Cells[m], true
+			break
+		}
+	}
+	site, okSite := demoFactorySite(world, c, defs.OrbitalLauncher)
+	if !ok || !okSite {
+		fmt.Fprintln(os.Stderr, "demo-transfer: no launcher site or no land metal spot on the moon")
+		return mathx.Vec3{}, false
+	}
+	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
+		Body: c.Body, Pos: site, Def: defs.OrbitalLauncher}})
+	// own returns player 1's first finished unit of def, if any.
+	own := func(def protocol.DefID) (protocol.UnitState, bool) {
+		for _, u := range game.Snapshot().Units {
+			if u.Owner == p.ID && u.Def == def && u.Built >= 1 {
+				return u, true
+			}
+		}
+		return protocol.UnitState{}, false
+	}
+	wait := func(what string, done func() bool) bool {
+		for range demoTransferMaxTicks {
+			if done() {
+				return true
+			}
+			game.Step(nil)
+		}
+		fmt.Fprintf(os.Stderr, "demo-transfer: %s not done after %d ticks\n", what, demoTransferMaxTicks)
+		return false
+	}
+	var launcher, lander protocol.UnitState
+	if !wait("launcher", func() bool { launcher, ok = own(defs.OrbitalLauncher); return ok }) {
+		return mathx.Vec3{}, false
+	}
+	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{launcher.ID}, Def: defs.OrbitalLander, Count: 1}})
+	if !wait("lander", func() bool { lander, ok = own(defs.OrbitalLander); return ok }) {
+		return mathx.Vec3{}, false
+	}
+	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdTransfer, Units: []protocol.EntityID{lander.ID}, Body: sim.MoonID, Pos: spot}})
+	u := world.Unit(lander.ID)
+	if u == nil || !u.InTransit() {
+		fmt.Fprintln(os.Stderr, "demo-transfer: the transfer was rejected")
+		return mathx.Vec3{}, false
+	}
+	if stage == "transit" {
+		start := u.Pos
+		half := moon.Pos.Sub(start).Len() / 2
+		if !wait("half the trip", func() bool { return u.Pos.Sub(start).Len() >= half }) {
+			return mathx.Vec3{}, false
+		}
+		// Mostly side-on to the home-moon line, from a little behind the home
+		// planet, so the planet, the lander and the moon all fit in the frame.
+		side := moon.Pos.Cross(mathx.V3(0, 1, 0)).Norm()
+		return side.Sub(moon.Pos.Norm().Scale(0.8)).Add(mathx.V3(0, 0.4, 0)).Norm(), true
+	}
+	if !wait("landing", func() bool { return u.Body == sim.MoonID }) {
+		return mathx.Vec3{}, false
+	}
+	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: []protocol.EntityID{u.ID},
+		Body: sim.MoonID, Pos: spot, Def: defs.MetalExtractor}})
+	for range 4 * sim.TickRate {
+		game.Step(nil)
+	}
+	return spot, true
+}
