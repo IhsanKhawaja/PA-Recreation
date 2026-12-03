@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
@@ -80,6 +81,54 @@ func demoFactorySite(w *sim.World, c *sim.Unit) (mathx.Vec3, bool) {
 		}
 	}
 	return mathx.Vec3{}, false
+}
+
+// demoBattleMaxTicks bounds how long demoBattle waits for a fight.
+const demoBattleMaxTicks = 40 * 60 * sim.TickRate
+
+// demoBattleMinShots is how many projectiles must be in flight near one spot
+// for runDemoBattle to call it a fight.
+const demoBattleMinShots = 9
+
+// runDemoBattle scripts a combat screenshot before the window opens: the
+// computer opponent also plays player 1 (on top of game, which may already
+// drive player 2), so both sides build up and attack. Everything goes
+// through protocol Commands and game.Step. It stops at the first tick with
+// at least demoBattleMinShots projectiles within demoBattleRadius of each
+// other and returns that spot's planet-local direction for the camera.
+func runDemoBattle(world *sim.World, game client.Sim, td protocol.TerrainData) (mathx.Vec3, bool) {
+	drv := ai.NewDriver(game, ai.New(world.Players[0].ID, td))
+	for tick := range demoBattleMaxTicks {
+		drv.Step(nil)
+		s := game.Snapshot()
+		if dir, n := densestShots(s.Projectiles); n >= demoBattleMinShots {
+			fmt.Fprintf(os.Stderr, "demo-battle: %d shots in flight near one spot after %d ticks\n", n, tick+1)
+			return dir, true
+		}
+	}
+	fmt.Fprintf(os.Stderr, "demo-battle: no fight after %d ticks\n", demoBattleMaxTicks)
+	return mathx.Vec3{}, false
+}
+
+// demoBattleRadius is the neighborhood densestShots counts shots in.
+const demoBattleRadius = 120.0
+
+// densestShots returns the direction of the projectile with the most other
+// projectiles within demoBattleRadius, and that count (itself included).
+func densestShots(ps []protocol.ProjectileState) (mathx.Vec3, int) {
+	best, bestN := mathx.Vec3{}, 0
+	for _, p := range ps {
+		n := 0
+		for _, q := range ps {
+			if q.Body == p.Body && q.Pos.Dist(p.Pos) <= demoBattleRadius {
+				n++
+			}
+		}
+		if n > bestN {
+			best, bestN = p.Pos.Norm(), n
+		}
+	}
+	return best, bestN
 }
 
 // demoGameOver ends the game for a screenshot of the game-over overlay:

@@ -1,7 +1,7 @@
 # Tasks
 
 ## Handoff summary (2026-12-03)
-- **Where things stand:** Phase 0 and Phase 1 (#1–#10) are done and merged. The Phase 2 simple AI is merged (PR #24). `go run ./cmd/game` gives a playable economy and build loop against an AI opponent (player 2). Combat core is in the sim (weapons, projectiles, layer targeting, deaths), but the client doesn't draw projectiles yet. Commander death ends the game (VICTORY/DEFEAT/DRAW overlay).
+- **Where things stand:** Phase 0 and Phase 1 (#1–#10) are done and merged. The Phase 2 simple AI is merged (PR #24). `go run ./cmd/game` gives a playable economy and build loop against an AI opponent (player 2). Combat core is in the sim (weapons, projectiles, layer targeting, deaths), and the client draws projectiles, health/build bars and death flashes (T3). Commander death ends the game (VICTORY/DEFEAT/DRAW overlay).
 - **Lane sessions are retired.** Phase 1's parallel lanes (A movement, B economy/AI, C client) are finished, and Phase 2+ isn't split into lanes. Lane ownership in `docs/WORKFLOW.md` is now historical: it tells you who wrote what, not who may edit it.
 - **Open PR:** #25 (`lane-c/tasks-checkoff`) is superseded by #26, which made the same TASKS.md split. Close it.
 - **Next up (Phase 2):** health, weapons, projectiles and target acquisition by layer; then commander death = game over; then a playtest pass, which is when to tune the movement crowd constants and the unit balance in `sim/defs`. Combat touches movement (targets), defs (weapon stats) and the AI (waves should re-aim and fight).
@@ -65,7 +65,10 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 
 ## Phase 2 — Combat + opponent (hours 20–28)
 - [x] Health, weapons, projectiles, target acquisition by layer (`sim/combat.go`; 500-unit battle 0.37 ms/tick)
-  - [ ] Follow-up (client): draw `Snapshot.Projectiles` (interpolate by ID, team color from `Owner`). Projectiles fly a straight chord, so long shots dip up to ~6 units under the surface curve; draw them a little above it or lift the muzzle.
+  - [x] Follow-up (client): draw `Snapshot.Projectiles` (interpolate by ID, team color from `Owner`). Projectiles fly a straight chord, so long shots dip up to ~6 units under the surface curve; draw them a little above it or lift the muzzle. Done in T3 (`client/combat.go`): instanced team-colored streaks, lifted to ground + 2; also health/build bars and death/impact flashes. Screenshot `docs/screenshots/t3-combat.png` (`-demo-battle`).
+    - [ ] Follow-up (T3): a shot fired this tick has no direction yet and draws as a round blob for one tick. Could aim it at `Target` instead.
+    - [ ] Follow-up (T3): bars are drawn for every visible unit, including ones on the horizon limb, and they can overlap in dense blobs. Fine at 3000 fake units (still at the vsync cap); consider hiding bars past a camera distance if it gets noisy.
+    - [ ] Follow-up (T3): `-demo-battle` waits for the first AI-vs-AI fight with 9+ shots near one spot (seed 1: tick 10860). AI fights are small (12+ shots never happened in 40 min on seeds 1–5), so the screenshot shows a skirmish, not a big battle.
   - [ ] Follow-up: projectiles ignore terrain (no blocking by hills) and always hit (homing). Fine for v1; revisit if combat feels too predictable.
   - [ ] Follow-up: no area damage (bombers and destroyers deal single-target damage), no friendly fire, no veterancy or armor classes.
   - [ ] Follow-up: units don't turn to face their target, and structures and the commander don't prefer high-value targets. Nearest-in-range only.

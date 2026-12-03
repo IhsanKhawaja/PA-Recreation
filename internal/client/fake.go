@@ -73,11 +73,17 @@ func fakeUnits(n int, tick uint64, body protocol.BodyID, surface func(dir mathx.
 		if i%17 == 16 {
 			built = 0.5
 		}
+		// Half the fakes are damaged so the health bars get stress-tested too.
+		health := 100.0
+		if i%2 == 0 {
+			health = float64(10 + (i*37)%85)
+		}
+		health = min(health, 100*built)
 		out = append(out, protocol.UnitState{
 			ID: fakeIDBase + protocol.EntityID(i), Def: fakeDefID(c),
 			Owner: protocol.PlayerID(1 + (i/numChassis)%2), Layer: defs[c].Layer,
 			Body: body, Pos: dir.Scale(h), Forward: fwd,
-			Health: 100, MaxHealth: 100, Built: built,
+			Health: health, MaxHealth: 100, Built: built,
 		})
 	}
 	return out

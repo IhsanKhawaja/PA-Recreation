@@ -311,9 +311,27 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 `geo.RaySurface` and draws a marker. The overlay shows the cell, land/water/metal, and the height relative to
 sea level. A unit in front of the terrain hit takes precedence, and the overlay names it.
 
+**Combat visuals (`combat.go` pure and tested, `combatdraw.go` raylib).**
+- **Projectiles:** `interpolateProjectiles` merge-joins `prev`/`curr.Projectiles` by ID and lerps them,
+  the same way units are interpolated. A shot only in `curr` was fired this tick and is drawn where it is.
+  A shot only in `prev` has hit and is not drawn. Every shot is lifted along its up vector to at least
+  visible ground + 2 (`projectileClearance`): sim shots fly straight chords and dip under the curve on
+  long shots. They're drawn as sphere-mesh streaks (tip at the position, 12 long, along the travel
+  direction), with one `DrawMeshInstanced` per team and the team color mixed toward white, at emissive 1.
+- **Bars (2D pass, `drawBars`):** these reuse this frame's `input.projected` (visibility and screen radius),
+  so they cost no extra projection. A health bar (green→yellow→red, `healthColor`) shows when the unit is
+  selected or damaged. A blue build bar shows while `Built < 1`. Health grows with build progress, so a
+  construction site counts as damaged only below `Built × MaxHealth`. The bars sit above the projected disc
+  in screen space, so they work at any camera pitch. Measured at the vsync cap with 3000 fake units, half
+  of them damaged.
+- **Flashes:** after each sim step, `noteSnapshot` → `spawnEffects` adds an orange death puff for each unit
+  ID that vanished and a small pale impact for each projectile that vanished. They're client-only, capped
+  at 256, aged by frame time, and drawn as translucent immediate-mode spheres. Dead units just drop out of
+  `interpolateUnits` (it iterates `curr`), so there's nothing to glitch.
+
 **Fake units (`fake.go`).** `-fakeunits N` adds client-only units of every chassis (owners 1 and 2,
 drifting) to each snapshot the client reads. Their IDs are ≥ 2^30, so snapshots stay sorted and the sim
-drops orders that name them.
+drops orders that name them. Half of them are damaged, so the health bars get stress-tested too.
 
 **Camera (`camera.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
 speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
@@ -328,6 +346,8 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
+| `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
+| `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
 `simbench` prints the `-yaw/-pitch` that center each commander.
@@ -370,8 +390,9 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
-- Combat is in the sim, but the client doesn't draw `Snapshot.Projectiles` yet. Commander death ends the
-  game (game-over overlay in `client/gameover.go`). AI waves fight what they meet but don't re-aim.
+- Combat is in the sim and the client draws projectiles, health bars and death flashes. Commander
+  death ends the game (game-over overlay in `client/gameover.go`). AI waves fight what they meet but
+  don't re-aim.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).

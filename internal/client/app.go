@@ -70,6 +70,7 @@ type App struct {
 	light     *lighting
 	unitR     *unitRenderer
 	input     inputState // selection, drag box, attack-move mode
+	combat    combatView // projectiles, death/impact flashes (combatdraw.go)
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -175,6 +176,7 @@ func (a *App) Run() {
 			a.sim.Step(a.pending)
 			a.pending = a.pending[:0]
 			a.prev, a.curr = a.curr, a.snapshot()
+			a.noteSnapshot()
 			a.acc -= dt
 			steps++
 		}
@@ -283,9 +285,11 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	a.drawUnits()
+	a.drawCombat(alpha)
 	a.drawSelection()
 	a.drawPlacementGhost(alpha)
 	rl.EndMode3D()
+	a.drawBars()
 
 	rl.DrawFPS(12, 12)
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
