@@ -139,6 +139,14 @@ func (w *World) Hash() uint64 {
 		for _, d := range u.Queue {
 			str(string(d))
 		}
+		str(string(u.build.def))
+		f64(u.build.progress)
+		if u.build.approached {
+			a := u.build.approach
+			u64(uint64(a.Kind)<<16 | uint64(a.Body))
+			vec(a.Pos)
+			str(string(a.Def))
+		}
 	}
 	return h.Sum64()
 }
