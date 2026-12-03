@@ -343,7 +343,9 @@ sea level. A unit in front of the terrain hit takes precedence, and the overlay 
 
 **Combat visuals (`combat.go` pure and tested, `combatdraw.go` raylib).**
 - **Projectiles:** `interpolateProjectiles` merge-joins `prev`/`curr.Projectiles` by ID and lerps them,
-  the same way units are interpolated. A shot only in `curr` was fired this tick and is drawn where it is.
+  the same way units are interpolated. A shot only in `curr` was fired this tick and is drawn where it is,
+  pointed at its `Target` unit's interpolated center (`App.unitLocal`, a binary search over this frame's
+  unit views), so it is a streak from its first frame; with no target (gone, other body) it is a blob.
   A shot only in `prev` has hit and is not drawn. Every shot is lifted along its up vector to at least
   visible ground + 2 (`projectileClearance`): sim shots fly straight chords and dip under the curve on
   long shots. They're drawn as sphere-mesh streaks (tip at the position, 12 long, along the travel
@@ -352,16 +354,31 @@ sea level. A unit in front of the terrain hit takes precedence, and the overlay 
   so they cost no extra projection. A health bar (green→yellow→red, `healthColor`) shows when the unit is
   selected or damaged. A blue build bar shows while `Built < 1`. Health grows with build progress, so a
   construction site counts as damaged only below `Built × MaxHealth`. The bars sit above the projected disc
-  in screen space, so they work at any camera pitch. Measured at the vsync cap with 3000 fake units, half
-  of them damaged.
+  in screen space, so they work at any camera pitch. Unselected units lose their bars near the limb
+  (surface normal vs. direction to the camera below cos 0.25, `barMinFacing`) and past 3.6 body radii
+  from the camera (`barMaxDist`; the default camera sees the near side at 2.2-3.0 radii, so this only
+  bites when zoomed out); `barsCulled`. Measured at the vsync cap with 3000 fake units, half of them damaged.
 - **Flashes:** after each sim step, `noteSnapshot` → `spawnEffects` adds an orange death puff for each unit
   ID that vanished and a small pale impact for each projectile that vanished. They're client-only, capped
   at 256, aged by frame time, and drawn as translucent immediate-mode spheres. Dead units just drop out of
   `interpolateUnits` (it iterates `curr`), so there's nothing to glitch.
 
-**Fake units (`fake.go`).** `-fakeunits N` adds client-only units of every chassis (owners 1 and 2,
-drifting) to each snapshot the client reads. Their IDs are ≥ 2^30, so snapshots stay sorted and the sim
+**Fake units (`fake.go`).** `-fakeunits N` adds client-only units of every chassis (owners 1 and 2)
+to each snapshot the client reads. Their IDs are ≥ 2^30, so snapshots stay sorted and the sim
 drops orders that name them. Half of them are damaged, so the health bars get stress-tested too.
+`fakeSlots` picks each fake's home once at startup from a 2N-point Fibonacci lattice, on terrain its
+layer allows (naval on water, land units and structures on land, air anywhere; at most 64 probes, else
+the plain lattice point). Air fakes circle the Y axis; land and naval fakes sway ±0.03 rad around home
+and hold still on ticks where the sway would leave their terrain.
+
+**Game over / spectating (`gameover.go`).** Once `Snapshot.GameOver` is set (or the local player is
+eliminated while others fight on), `handleInput` hands over to `spectatorInput`: the selection, build
+menu, placement ghost, factory panel and attack-move are cleared, no commands are queued, and only
+Esc (quit) and Enter (restart) do anything. The camera still works. Restart is **Enter**, not a letter:
+letters are reserved for hotkeys and R is the factories' raider key. `Config.Restart` (set by
+`cmd/game` to a fresh `newGame` with the same seed and AI) supplies the new Sim; `App.restart` resets all
+per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
+`Config.Restart` the overlay only offers Esc.
 
 **Camera (`camera.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
 speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**

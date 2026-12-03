@@ -46,6 +46,10 @@ type Config struct {
 	// DemoFactory selects only the local player's finished factories, so the
 	// capture shows the factory panel (cmd/game builds one first).
 	DemoFactory bool
+
+	// Restart, if set, builds a fresh game (same seed, so the same terrain
+	// and catalog) for Enter on the game-over screen. nil = no restart.
+	Restart func() Sim
 }
 
 // App owns the window, camera and render state.
@@ -62,15 +66,17 @@ type App struct {
 	cellInfo string
 	hover    hoverInfo
 
-	catalog   map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
-	units     []unitView                          // this frame's interpolated units
-	hoverUnit int                                 // index into units under the cursor, -1 if none
-	fakeSurf  func(mathx.Vec3) float64            // ground radius lookup for fake units
-	quit      bool                                // Esc with nothing to cancel
-	light     *lighting
-	unitR     *unitRenderer
-	input     inputState // selection, drag box, attack-move mode
-	combat    combatView // projectiles, death/impact flashes (combatdraw.go)
+	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
+	units      []unitView                          // this frame's interpolated units
+	hoverUnit  int                                 // index into units under the cursor, -1 if none
+	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
+	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
+	quit       bool                                // Esc with nothing to cancel
+	restartReq bool                                // Enter on the game-over screen
+	light      *lighting
+	unitR      *unitRenderer
+	input      inputState // selection, drag box, attack-move mode
+	combat     combatView // projectiles, death/impact flashes (combatdraw.go)
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -102,7 +108,10 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 		for i, h := range td.Heights {
 			surf[i] = math.Max(h, td.SeaLevel)
 		}
-		a.fakeSurf = func(d mathx.Vec3) float64 { return loc.Interpolate(d, surf) }
+		a.fakeTerr = func(d mathx.Vec3) (float64, bool) {
+			return loc.Interpolate(d, surf), td.Water[loc.Nearest(d)]
+		}
+		a.fakeHomes = fakeSlots(cfg.FakeUnits, a.fakeTerr)
 	}
 	a.curr = a.snapshot()
 	a.prev = a.curr
@@ -192,6 +201,11 @@ func (a *App) Run() {
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		a.handleInput(alpha)
+		if a.restartReq {
+			a.restart()
+			alpha = 0
+			a.units = a.interpolateUnits(alpha, a.units[:0])
+		}
 		a.draw(alpha)
 
 		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
@@ -210,10 +224,26 @@ func (a *App) Run() {
 // snapshot reads the sim's snapshot, plus fake units when stress testing.
 func (a *App) snapshot() protocol.Snapshot {
 	s := a.sim.Snapshot()
-	if a.fakeSurf != nil {
-		s.Units = fakeUnits(a.cfg.FakeUnits, s.Tick, terrainBody(a.terrain), a.fakeSurf, s.Units)
+	if a.fakeTerr != nil {
+		s.Units = fakeUnits(a.fakeHomes, s.Tick, terrainBody(a.terrain), a.fakeTerr, s.Units)
 	}
 	return s
+}
+
+// restart swaps in a fresh game from Config.Restart and resets every piece
+// of per-game client state. Terrain meshes, the catalog and the camera are
+// kept: the restart uses the same seed, so the planet is identical.
+func (a *App) restart() {
+	a.restartReq = false
+	a.sim = a.cfg.Restart()
+	a.curr = a.snapshot()
+	a.prev = a.curr
+	a.acc = 0
+	a.pending = a.pending[:0]
+	a.input = inputState{}
+	a.hoverUnit = -1
+	a.combat.fx = a.combat.fx[:0]
+	a.combat.shots = a.combat.shots[:0]
 }
 
 func terrainBody(t []protocol.TerrainData) protocol.BodyID { return t[0].Body }
@@ -312,7 +342,9 @@ func (a *App) draw(alpha float64) {
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	help := "left: select (drag = box, shift = add)   right: move / attack   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   esc: cancel / quit"
-	rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
+	if !spectating(a.curr, localPlayer) {
+		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
+	}
 	a.drawGameOver() // gameover.go: on top of everything
 	rl.EndDrawing()
 }

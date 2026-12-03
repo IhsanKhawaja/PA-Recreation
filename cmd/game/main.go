@@ -33,23 +33,7 @@ func main() {
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	flag.Parse()
 
-	cfg := sim.DefaultConfig()
-	cfg.Seed = *seed
-	world := sim.New(cfg)
-
-	var terrain []protocol.TerrainData
-	for _, b := range world.Bodies {
-		if td, ok := world.Terrain(b.ID); ok {
-			terrain = append(terrain, td)
-		}
-	}
-
-	// The client talks to the world through the AI driver, which adds the
-	// computer player's commands to each step (same interface as the world).
-	var game client.Sim = world
-	if *useAI && len(terrain) > 0 && len(world.Players) >= 2 {
-		game = ai.NewDriver(world, ai.New(world.Players[1].ID, terrain[0]))
-	}
+	world, game, terrain := newGame(*seed, *useAI)
 
 	// -demo-factory runs the game forward (commands only) before the window
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
@@ -82,6 +66,34 @@ func main() {
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac,
+		// Enter on the game-over screen: a fresh world with the same seed and AI.
+		Restart: func() client.Sim {
+			_, g, _ := newGame(*seed, *useAI)
+			return g
+		},
 	}, game, terrain, world.DefCatalog())
 	app.Run()
+}
+
+// newGame builds a world for seed and the Sim the client talks to. With
+// useAI the client talks to the world through the AI driver, which adds the
+// computer player's (player 2) commands to each step (same interface as the
+// world). terrain is every body's static terrain.
+func newGame(seed uint64, useAI bool) (*sim.World, client.Sim, []protocol.TerrainData) {
+	cfg := sim.DefaultConfig()
+	cfg.Seed = seed
+	world := sim.New(cfg)
+
+	var terrain []protocol.TerrainData
+	for _, b := range world.Bodies {
+		if td, ok := world.Terrain(b.ID); ok {
+			terrain = append(terrain, td)
+		}
+	}
+
+	var game client.Sim = world
+	if useAI && len(terrain) > 0 && len(world.Players) >= 2 {
+		game = ai.NewDriver(world, ai.New(world.Players[1].ID, terrain[0]))
+	}
+	return world, game, terrain
 }
