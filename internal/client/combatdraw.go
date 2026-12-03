@@ -1,0 +1,130 @@
+package client
+
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Combat visuals, raylib part: projectiles (instanced, one draw per team),
+// death/impact flashes, and screen-space health/build bars. The logic is in
+// combat.go.
+
+// combatView is the client's per-frame combat render state.
+type combatView struct {
+	shots []projectileView
+	mats  [][]rl.Matrix // per team color; reused every frame
+	fx    []effect
+}
+
+// ground returns the visible ground radius under dir on body (for lifting shots).
+func (a *App) ground(body protocol.BodyID, dir mathx.Vec3) (float64, bool) {
+	for _, pm := range a.planets {
+		if pm.body == body {
+			return pm.loc.Interpolate(dir, pm.surface), true
+		}
+	}
+	return 0, false
+}
+
+// unitRadius is a def's drawn radius (5 when unknown, like interpolateUnits).
+func (a *App) unitRadius(def protocol.DefID) float64 {
+	if r := a.catalog[def].Radius; r > 0 {
+		return r
+	}
+	return 5
+}
+
+// noteSnapshot runs after each sim step, once prev/curr have advanced: units
+// and projectiles that vanished get a flash.
+func (a *App) noteSnapshot() {
+	a.combat.fx = spawnEffects(a.prev, a.curr, a.unitRadius, a.ground, a.combat.fx)
+}
+
+// drawCombat draws projectiles and effects (3D pass). Effects age by the
+// frame time.
+func (a *App) drawCombat(alpha float64) {
+	c := &a.combat
+	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, c.shots[:0])
+	if len(c.mats) != len(teamColors) {
+		c.mats = make([][]rl.Matrix, len(teamColors))
+	}
+	for i := range c.mats {
+		c.mats[i] = c.mats[i][:0]
+	}
+	for _, s := range c.shots {
+		world := a.bodyPos(s.body, alpha).Add(s.local)
+		t := int(s.owner) % len(teamColors)
+		c.mats[t] = append(c.mats[t], toMatrix(projectileTransform(world, s.dir)))
+	}
+	a.light.setEmissive(1) // shots glow regardless of the sun
+	for t, mats := range c.mats {
+		if len(mats) > 0 {
+			a.unitR.drawBucket(meshSphere, shotColor(teamColors[t]), mats)
+		}
+	}
+	a.light.setEmissive(0)
+
+	c.fx = ageEffects(c.fx, float64(rl.GetFrameTime()))
+	for _, e := range c.fx {
+		col := rl.NewColor(255, 240, 180, 255) // impact: pale yellow
+		if e.death {
+			col = rl.NewColor(255, 150, 50, 255) // death: orange
+		}
+		col.A = byteOf(170 * e.alphaNow())
+		pos := a.bodyPos(e.body, alpha).Add(e.local)
+		rl.DrawSphereEx(vec(pos), float32(e.radiusNow()), 6, 8, col)
+	}
+}
+
+// shotColor is the team color pushed toward white so shots read as bright.
+func shotColor(team rl.Color) rl.Color {
+	c := lerpRGB(rgb{team.R, team.G, team.B}, rgb{255, 255, 255}, 0.45)
+	return rl.NewColor(c.R, c.G, c.B, 255)
+}
+
+// Bar geometry, in pixels.
+const (
+	barHeight = 4
+	barGap    = 2
+	barLift   = 4 // above the unit's projected disc
+)
+
+// drawBars draws health and build-progress bars (2D pass) for units that are
+// damaged, selected or under construction, on the camera-facing side only.
+// It uses this frame's projected units from handleInput.
+func (a *App) drawBars() {
+	in := &a.input
+	if len(in.projected) != len(a.units) {
+		return
+	}
+	for i := range a.units {
+		v := &a.units[i]
+		p := &in.projected[i]
+		if !p.Visible {
+			continue
+		}
+		health, build := unitBars(v.state, in.sel.has(v.state.ID))
+		if !health && !build {
+			continue
+		}
+		// Screen-space offset above the projected disc: works at any camera pitch.
+		w := barWidth(p.Radius)
+		x := float32(p.Screen.X - w/2)
+		y := float32(p.Screen.Y-max(p.Radius, minPickRadius)) - barLift - barHeight
+		if build {
+			drawBar(x, y, float32(w), barFraction(v.state.Built, 1), barBuild)
+			y -= barHeight + barGap
+		}
+		if health {
+			f := healthBarFraction(v.state)
+			drawBar(x, y, float32(w), f, healthColor(f))
+		}
+	}
+}
+
+func drawBar(x, y, w float32, f float64, col rgb) {
+	rl.DrawRectangleRec(rl.NewRectangle(x-1, y-1, w+2, barHeight+2), rl.NewColor(0, 0, 0, 200))
+	rl.DrawRectangleRec(rl.NewRectangle(x, y, w*float32(f), barHeight), rl.NewColor(col.R, col.G, col.B, 255))
+}

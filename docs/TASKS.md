@@ -1,7 +1,7 @@
 # Tasks
 
 ## Handoff summary (2026-12-03)
-- **Where things stand:** Phase 0 and Phase 1 (#1–#10) are done and merged. The Phase 2 simple AI is merged (PR #24). `go run ./cmd/game` gives a playable economy and build loop against an AI opponent (player 2). Combat core is in the sim (weapons, projectiles, layer targeting, deaths), but the client doesn't draw projectiles yet and commander death doesn't end the game yet.
+- **Where things stand:** Phase 0 and Phase 1 (#1–#10) are done and merged. The Phase 2 simple AI is merged (PR #24). `go run ./cmd/game` gives a playable economy and build loop against an AI opponent (player 2). Combat core is in the sim (weapons, projectiles, layer targeting, deaths), and the client draws projectiles, health/build bars and death flashes (T3). Commander death ends the game (VICTORY/DEFEAT/DRAW overlay).
 - **Lane sessions are retired.** Phase 1's parallel lanes (A movement, B economy/AI, C client) are finished, and Phase 2+ isn't split into lanes. Lane ownership in `docs/WORKFLOW.md` is now historical: it tells you who wrote what, not who may edit it.
 - **Open PR:** #25 (`lane-c/tasks-checkoff`) is superseded by #26, which made the same TASKS.md split. Close it.
 - **Next up (Phase 2):** health, weapons, projectiles and target acquisition by layer; then commander death = game over; then a playtest pass, which is when to tune the movement crowd constants and the unit balance in `sim/defs`. Combat touches movement (targets), defs (weapon stats) and the AI (waves should re-aim and fight).
@@ -59,19 +59,27 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
 - [x] #10 Build menu, placement ghost, factory queue, resource bar (client in PR #19, sim fields in PR #22)
   - [x] Decided (Ihsan): option A. PR #22 fills `DefInfo.NeedsMetalSpot` (`defs.Info`) and `UnitState.Queue` (`World.Snapshot`). Both merged; #10 closed by the wrap-up PR.
-  - [x] Follow-up (#10): no screenshot of the factory panel yet. #7 has landed, so it's possible now: extend the `-demo-*` screenshot hook (`hudraw.go`) to select a finished factory. The panel logic is unit tested. Done in T0: `-demo-factory`, `docs/screenshots/t0-factory-panel.png`.  - [ ] Follow-up (#10): placement rules are mirrored in `client/hud.go` (`placeEnv.place`) as well as `sim/build.go` and `internal/ai`. Keep them in sync, or move them to a shared package.
+  - [x] Follow-up (#10): no screenshot of the factory panel yet. #7 has landed, so it's possible now: extend the `-demo-*` screenshot hook (`hudraw.go`) to select a finished factory. The panel logic is unit tested. Done in T0: `-demo-factory`, `docs/screenshots/t0-factory-panel.png`.
+  - [ ] Follow-up (#10): placement rules are mirrored in `client/hud.go` (`placeEnv.place`) as well as `sim/build.go` and `internal/ai`. Keep them in sync, or move them to a shared package.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected). The structure is in place (#10: `keymap` and `contextStack` in `client/hud.go`, most specific context first); add bindings there. Patrol also needs a new `CmdPatrol` in protocol and sim.
 
 ## Phase 2 — Combat + opponent (hours 20–28)
 - [x] Health, weapons, projectiles, target acquisition by layer (`sim/combat.go`; 500-unit battle 0.37 ms/tick)
-  - [ ] Follow-up (client): draw `Snapshot.Projectiles` (interpolate by ID, team color from `Owner`). Projectiles fly a straight chord, so long shots dip up to ~6 units under the surface curve; draw them a little above it or lift the muzzle.
+  - [x] Follow-up (client): draw `Snapshot.Projectiles` (interpolate by ID, team color from `Owner`). Projectiles fly a straight chord, so long shots dip up to ~6 units under the surface curve; draw them a little above it or lift the muzzle. Done in T3 (`client/combat.go`): instanced team-colored streaks, lifted to ground + 2; also health/build bars and death/impact flashes. Screenshot `docs/screenshots/t3-combat.png` (`-demo-battle`).
+    - [ ] Follow-up (T3): a shot fired this tick has no direction yet and draws as a round blob for one tick. Could aim it at `Target` instead.
+    - [ ] Follow-up (T3): bars are drawn for every visible unit, including ones on the horizon limb, and they can overlap in dense blobs. Fine at 3000 fake units (still at the vsync cap); consider hiding bars past a camera distance if it gets noisy.
+    - [ ] Follow-up (T3): `-demo-battle` waits for the first AI-vs-AI fight with 9+ shots near one spot (seed 1: tick 10860). AI fights are small (12+ shots never happened in 40 min on seeds 1–5), so the screenshot shows a skirmish, not a big battle.
   - [ ] Follow-up: projectiles ignore terrain (no blocking by hills) and always hit (homing). Fine for v1; revisit if combat feels too predictable.
   - [ ] Follow-up: no area damage (bombers and destroyers deal single-target damage), no friendly fire, no veterancy or armor classes.
   - [ ] Follow-up: units don't turn to face their target, and structures and the commander don't prefer high-value targets. Nearest-in-range only.
   - [ ] Follow-up: idle units only engage enemies already in range; they don't walk to fight enemies they can see (no sight radius yet), and attack-move units don't chase.
   - [ ] Follow-up: a chase toward a moving target re-plans A* at most once a second per unit. Watch the cost if hundreds of units get `CmdAttack` on fleeing targets.
-  - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; frigates and destroyers outrange the turret. The AI's waves now re-aim and focus the commander (T4).
-- [ ] Commander death = game over screen
+  - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; only the destroyer (150) outranges the turret (the frigate's 110 doesn't). The AI's waves now re-aim and focus the commander (T4).
+- [x] Commander death = game over screen (`sim/gameover.go`, `client/gameover.go`, `simbench -stop`)
+  - [ ] Follow-up: the client still sends commands after game over (the sim ignores them). Hide the HUD/build menu or show a "spectating" hint, and maybe offer restart instead of only Esc.
+  - [ ] Follow-up: an eliminated player's projectiles in flight still land (they were fired before the commander died). Fine for v1; drop them in `updateGameOver` if it looks wrong.
+  - [x] Follow-up: AI vs AI takes ~20 minutes of game time to end (seed 1: tick 23781, `simbench -ai 1,2 -ticks 30000 -stop`); `simbench -ai 1,2 -ticks 6000` ends with both alive. Tune AI aggression or unit balance in the playtest pass. Improved in T4 (AI re-aim, focus fire, third factory): seed 1 ends at tick 12969; seeds 1–8 end between 9953 and 23886. `-ticks 6000` still ends with both alive (first waves arrive around then).
+  - [ ] Follow-up: kills aren't attributed to a killer (no damage source); `Player.Lost` counts losses only.
 - [x] Simple AI player (Lane B): `internal/ai`, snapshot-driven like a client; player 2 in `cmd/game`, `simbench -ai 1,2`
   - [x] Follow-up: waves need combat to matter. Done in T4: waves re-aim at the enemy commander every 5 s (only idle units or units whose target moved > 60), units within 200 of it get `CmdAttack` on it, and with no commander they go for the nearest enemy structure. AI vs AI now ends on seeds 1–8 (seed 1: tick 12969).
   - [ ] Follow-up: the AI only builds land factories (bot, vehicle). Air and naval would need site choice for water and a reason to use them.

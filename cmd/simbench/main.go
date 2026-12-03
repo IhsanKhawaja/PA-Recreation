@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
 
@@ -19,6 +20,7 @@ func main() {
 	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level (0 = default)")
 	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
+	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
 	flag.Parse()
 
 	cfg := sim.DefaultConfig()
@@ -49,6 +51,9 @@ func main() {
 
 	start = time.Now()
 	for i := 0; i < *ticks; i++ {
+		if over, _, _ := w.GameOver(); over && *stopOnEnd {
+			break
+		}
 		if script != nil {
 			stepper.Step(script.commands(w))
 			script.report(w)
@@ -64,8 +69,8 @@ func main() {
 	fmt.Fprintf(out, "ticks           %d (%.1f s of game time)\n", w.Tick(), float64(w.Tick())*sim.TickDT)
 	fmt.Fprintf(out, "wall time       %v\n", run.Round(time.Microsecond))
 	if run > 0 {
-		fmt.Fprintf(out, "ticks/sec       %.0f\n", float64(*ticks)/run.Seconds())
-		fmt.Fprintf(out, "avg tick        %v\n", (run / time.Duration(max(*ticks, 1))).Round(time.Nanosecond))
+		fmt.Fprintf(out, "ticks/sec       %.0f\n", float64(w.Tick())/run.Seconds())
+		fmt.Fprintf(out, "avg tick        %v\n", (run / time.Duration(max(w.Tick(), 1))).Round(time.Nanosecond))
 	}
 	for _, b := range w.Bodies {
 		fmt.Fprintf(out, "body %d          radius %.0f", b.ID, b.Radius)
@@ -84,5 +89,28 @@ func main() {
 				p.ID, c.ID, c.Cell, d.X, d.Y, d.Z, math.Atan2(d.Z, d.X), math.Asin(d.Y))
 		}
 	}
+	for _, p := range w.Players {
+		fmt.Fprintf(out, "  player %d      alive %v, units %d, lost %d\n", p.ID, p.Alive, countUnits(w, p.ID), p.Lost)
+	}
+	fmt.Fprintf(out, "projectiles     %d in flight\n", len(w.Projectiles))
+	switch over, winner, tick := w.GameOver(); {
+	case !over:
+		fmt.Fprintf(out, "game over       no\n")
+	case winner == 0:
+		fmt.Fprintf(out, "game over       tick %d (%.1f s), draw\n", tick, float64(tick)*sim.TickDT)
+	default:
+		fmt.Fprintf(out, "game over       tick %d (%.1f s), winner player %d\n", tick, float64(tick)*sim.TickDT, winner)
+	}
 	fmt.Fprintf(out, "state hash      %016x\n", w.Hash())
+}
+
+// countUnits is the number of units and structures owner has.
+func countUnits(w *sim.World, owner protocol.PlayerID) int {
+	n := 0
+	for _, u := range w.Units {
+		if u.Owner == owner {
+			n++
+		}
+	}
+	return n
 }

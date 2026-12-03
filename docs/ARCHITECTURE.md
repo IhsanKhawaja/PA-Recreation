@@ -77,7 +77,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
-  `updateProjectiles` → `removeDead` (combat.go) → integrate bodies → tick++.
+  `updateProjectiles` → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → integrate bodies → tick++.
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -136,9 +136,20 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   - **Death:** `removeDead` runs last in `Step`. Units with `Health <= 0` are removed, and other
     units' attack orders, chase moves and weapon targets on them are dropped. Build orders on a
     destroyed site are ended by `updateBuildOrder` next tick. A unit killed mid-tick finishes that
-    tick's later phases. A dead commander is removed like any unit (game over is a separate task).
+    tick's later phases. A dead commander is removed like any unit; `updateGameOver` then eliminates its owner.
   - Weapon state (`Unit.combat`), projectiles and the projectile counter are hashed.
     Measured: 250 vs 250 mixed units, 0.37 ms/tick mean (`BenchmarkBattle500`).
+- **Game over** (`gameover.go`, Phase 2): right after `removeDead`, a player whose commander was in
+  that tick's dead list is eliminated (`Alive = false`, so `applyCommands` ignores them). All their
+  remaining units and structures are destroyed in the same tick (Health 0, swept by a second
+  `removeDead`, ID order). Their projectiles already in flight keep flying. Removing a unit any other
+  way (`removeUnit` in tests) is not a death. When an elimination leaves at most one player alive the
+  game is over: `Snapshot.GameOver`, `Snapshot.Winner` = the survivor, or 0 for a draw (last commanders
+  died in the same tick). After that `Step` keeps advancing ticks but ignores every command, and the
+  outcome is frozen: `updateGameOver` returns at once, so a commander killed after game over (e.g. by a
+  shot fired earlier) dies like any unit but eliminates nobody. `World.GameOver()` also returns the tick it ended on. `Player.Lost` counts each
+  player's destroyed units (stats). All of it is hashed. AI vs AI (`simbench -ai 1,2 -ticks 30000 -stop`,
+  seed 1) ends at tick 23781, player 1 winning.
 - **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
   spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
   which is about antipodal for 2 players.
@@ -318,9 +329,27 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 `geo.RaySurface` and draws a marker. The overlay shows the cell, land/water/metal, and the height relative to
 sea level. A unit in front of the terrain hit takes precedence, and the overlay names it.
 
+**Combat visuals (`combat.go` pure and tested, `combatdraw.go` raylib).**
+- **Projectiles:** `interpolateProjectiles` merge-joins `prev`/`curr.Projectiles` by ID and lerps them,
+  the same way units are interpolated. A shot only in `curr` was fired this tick and is drawn where it is.
+  A shot only in `prev` has hit and is not drawn. Every shot is lifted along its up vector to at least
+  visible ground + 2 (`projectileClearance`): sim shots fly straight chords and dip under the curve on
+  long shots. They're drawn as sphere-mesh streaks (tip at the position, 12 long, along the travel
+  direction), with one `DrawMeshInstanced` per team and the team color mixed toward white, at emissive 1.
+- **Bars (2D pass, `drawBars`):** these reuse this frame's `input.projected` (visibility and screen radius),
+  so they cost no extra projection. A health bar (green→yellow→red, `healthColor`) shows when the unit is
+  selected or damaged. A blue build bar shows while `Built < 1`. Health grows with build progress, so a
+  construction site counts as damaged only below `Built × MaxHealth`. The bars sit above the projected disc
+  in screen space, so they work at any camera pitch. Measured at the vsync cap with 3000 fake units, half
+  of them damaged.
+- **Flashes:** after each sim step, `noteSnapshot` → `spawnEffects` adds an orange death puff for each unit
+  ID that vanished and a small pale impact for each projectile that vanished. They're client-only, capped
+  at 256, aged by frame time, and drawn as translucent immediate-mode spheres. Dead units just drop out of
+  `interpolateUnits` (it iterates `curr`), so there's nothing to glitch.
+
 **Fake units (`fake.go`).** `-fakeunits N` adds client-only units of every chassis (owners 1 and 2,
 drifting) to each snapshot the client reads. Their IDs are ≥ 2^30, so snapshots stay sorted and the sim
-drops orders that name them.
+drops orders that name them. Half of them are damaged, so the health bars get stress-tested too.
 
 **Camera (`camera.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
 speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
@@ -335,6 +364,8 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
+| `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
+| `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
 `simbench` prints the `-yaw/-pitch` that center each commander.
@@ -351,6 +382,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - `go test -race ./internal/sim/...` is clean.
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
 - Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes.
+- Game over: the same run through a commander kill gives the same hash every tick, and the game-over state is part of the hash (`TestGameOverDeterministic`).
 - AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).
 - **Same binary only.** A `-race` build gives a different hash than a normal build once units move:
   the compiler may fuse `x*y + z` into FMA differently (the Go spec allows it), and instrumentation
@@ -376,8 +408,9 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
-- Combat is in the sim, but the client doesn't draw `Snapshot.Projectiles` yet. Commander death removes
-  the commander but doesn't end the game.
+- Combat is in the sim and the client draws projectiles, health bars and death flashes. Commander
+  death ends the game (game-over overlay in `client/gameover.go`). AI waves re-aim and focus the
+  commander, but don't retreat or regroup.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
