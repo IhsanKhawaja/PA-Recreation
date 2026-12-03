@@ -1,10 +1,12 @@
 package client
 
 import (
+	"iter"
 	"math"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	rules "github.com/IhsanKhawaja/PA-Recreation/internal/placement"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -232,64 +234,70 @@ type placement struct {
 // for an extractor ghost to snap onto it.
 func metalSnapDist(radius float64) float64 { return math.Max(3*radius, 25) }
 
-// assistDist mirrors the sim's (build.go): a build order within this
-// great-circle distance of the player's own unfinished structure of the same
-// def joins that build instead of being rejected as an overlap.
-const assistDist = 1.0
-
-// place mirrors the sim's placement rules (sim/build.go placement) for
-// feedback; the sim stays authoritative:
-//   - metal-spot structures need a metal spot (the client snaps the ghost to
-//     the nearest one within reach, so the order names the spot exactly);
-//   - the cell under the center must be land, or water for naval structures;
-//   - no overlap (great-circle distance < sum of radii) with structures on the
-//     body, except the player's own unfinished structure of the same def,
-//     which the ghost snaps onto (Assist): the order then helps build it.
+// place is the ghost for info under the cursor. It applies the shared
+// placement rules (internal/placement, the same call the sim makes; the sim
+// stays authoritative) after two client-side snaps that make the order name
+// an exact site:
+//   - a metal-spot structure snaps to the nearest metal spot within
+//     metalSnapDist (none in reach: "must be on a metal spot");
+//   - hovering the player's own unfinished structure of the same def (within
+//     two radii) snaps onto it, so the order joins that build (Assist).
 func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.BodyID, owner protocol.PlayerID, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) placement {
 	dir := cursor.Norm()
-	p := placement{Pos: dir.Scale(e.loc.Interpolate(dir, e.surface)), OK: true}
+	pos := dir.Scale(e.loc.Interpolate(dir, e.surface))
 	if info.NeedsMetalSpot {
 		best, bestD := int32(-1), math.Inf(1)
 		for _, c := range e.td.MetalSpots {
 			spot := e.td.Cells[c].Scale(e.surface[c])
-			if d := spot.Dist(p.Pos); d < bestD {
+			if d := spot.Dist(pos); d < bestD {
 				best, bestD = c, d
 			}
 		}
 		if best < 0 || bestD > metalSnapDist(info.Radius) {
-			return placement{Pos: p.Pos, Reason: "must be on a metal spot"}
+			return placement{Pos: pos, Reason: rules.NeedsMetalSpot.String()}
 		}
 		dir = e.td.Cells[best]
-		p.Pos = dir.Scale(e.surface[best])
+		pos = dir.Scale(e.surface[best])
 	}
-	// Hovering one's own unfinished structure of this def: snap onto it to assist.
-	assist := protocol.EntityID(0)
 	for i := range units {
 		u := &units[i]
 		if u.Body == body && u.Owner == owner && u.Def == info.ID && u.Built < 1 &&
-			e.surfaceDist(u.Pos, p.Pos) < 2*info.Radius {
-			assist, dir, p.Pos, p.Assist = u.ID, u.Pos.Norm(), u.Pos, true
+			e.surfaceDist(u.Pos, pos) < 2*info.Radius {
+			dir, pos = u.Pos.Norm(), u.Pos
 			break
 		}
 	}
-	water := e.td.Water[e.loc.Nearest(dir)]
+	r := rules.Check(e.terrain(), rules.FromInfo(info), owner, dir, structuresOn(body, units, catalog))
 	switch {
-	case info.Layer == protocol.LayerNaval && !water:
-		return placement{Pos: p.Pos, Reason: "must be on water"}
-	case info.Layer != protocol.LayerNaval && water:
-		return placement{Pos: p.Pos, Reason: "must be on land"}
+	case r.OK:
+		return placement{Pos: pos, OK: true, Assist: r.Assist != 0}
+	case r.Reason == rules.Overlap:
+		return placement{Pos: pos, Reason: "overlaps " + catalog[r.Blocker.Def].Name}
 	}
-	for i := range units {
-		u := &units[i]
-		other := catalog[u.Def]
-		if u.Body != body || other.Kind != protocol.DefStructure || u.ID == assist {
-			continue
-		}
-		if e.surfaceDist(u.Pos, p.Pos) < info.Radius+other.Radius {
-			return placement{Pos: p.Pos, Reason: "overlaps " + other.Name}
+	return placement{Pos: pos, Reason: r.Reason.String()}
+}
+
+// terrain is the body as the placement rules see it.
+func (e placeEnv) terrain() rules.Terrain {
+	return rules.Terrain{Radius: e.td.Radius, Cells: e.td.Cells, Water: e.td.Water,
+		MetalSpots: e.td.MetalSpots, Loc: e.loc}
+}
+
+// structuresOn yields the structures among units (sorted by ID, as in a
+// snapshot) that are on body, for the placement rules.
+func structuresOn(body protocol.BodyID, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) iter.Seq[rules.Structure] {
+	return func(yield func(rules.Structure) bool) {
+		for i := range units {
+			u := &units[i]
+			d := catalog[u.Def]
+			if u.Body != body || d.Kind != protocol.DefStructure {
+				continue
+			}
+			if !yield(rules.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def, Dir: u.Pos.Norm(), Radius: d.Radius, Built: u.Built}) {
+				return
+			}
 		}
 	}
-	return p
 }
 
 // surfaceDist is the great-circle distance between two planet-local points
