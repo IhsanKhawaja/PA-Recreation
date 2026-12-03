@@ -1,0 +1,161 @@
+package sim
+
+import (
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Interplanetary transfer (Phase 3, T7b).
+//
+// A unit whose def has CanTransfer accepts protocol.CmdTransfer{Body, Pos}:
+// it leaves its body at once and flies in system coordinates toward the
+// point on the destination body's orbit sphere above Pos. While in transit:
+//   - Unit.Body is 0 and Unit.Pos is in system coordinates (the snapshot
+//     carries both as they are, so the client can draw it in system space);
+//   - it belongs to no body, so nothing can target it, it targets nothing,
+//     and it ignores every command (there is no turning back);
+//   - it re-aims every tick, because bodies move, at Def.TransferSpeed;
+//   - it never enters any body's orbit sphere (OrbitRadius): a step that
+//     would is projected onto the sphere, so it flies around a planet in the
+//     way instead of through it.
+//
+// On arrival it enters the destination body's orbit above Pos. If the def
+// has LandsAs it then lands: the same entity (its ID is kept, so a player's
+// selection follows it) becomes a unit of that def on the surface below,
+// keeping its health fraction. The landing site was checked when the command
+// was accepted (land for a land unit, water for a naval one).
+
+// transitState is a unit's transfer bookkeeping. to == 0 = not in transit.
+type transitState struct {
+	to   protocol.BodyID // destination body
+	dest mathx.Vec3      // planet-local unit direction on the destination body
+}
+
+func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
+	u64(uint64(t.to))
+	vec(t.dest)
+}
+
+// InTransit reports whether u is flying between bodies (Body is then 0).
+func (u *Unit) InTransit() bool { return u.transit.to != 0 }
+
+// startTransfer validates a CmdTransfer for u and launches it. Rejected
+// (no change) if u cannot transfer, is unfinished, the destination is u's own
+// body or does not exist, Pos is zero, or the landing site is invalid for
+// the LandsAs def.
+func (w *World) startTransfer(u *Unit, c protocol.Command) {
+	d := u.Def
+	if !d.CanTransfer || d.TransferSpeed <= 0 || u.Built < 1 || u.InTransit() || c.Body == u.Body {
+		return
+	}
+	from, to := w.Body(u.Body), w.Body(c.Body)
+	if from == nil || to == nil || to.Terrain == nil {
+		return
+	}
+	dir := c.Pos.Norm()
+	if dir == (mathx.Vec3{}) {
+		return
+	}
+	if d.LandsAs != "" && !landable(to, defs.Get(d.LandsAs), dir) {
+		return
+	}
+	u.Orders = nil
+	u.move = moveState{}
+	u.combat = combatState{}
+	u.Pos = from.Pos.Add(u.Pos) // planet-local -> system coordinates
+	u.Body = 0
+	u.transit = transitState{to: c.Body, dest: dir}
+}
+
+// landable reports whether a unit of def may land above dir on b: land units
+// need a land cell, naval units a water cell; others land anywhere.
+func landable(b *Body, def *defs.Def, dir mathx.Vec3) bool {
+	if def == nil {
+		return false
+	}
+	water := b.Terrain.Water[b.Terrain.CellAt(dir)]
+	switch def.Layer {
+	case protocol.LayerLand:
+		return !water
+	case protocol.LayerNaval:
+		return water
+	}
+	return true
+}
+
+// updateTransit flies every unit in transit one tick, in unit-ID order, and
+// lands those that arrive. It runs after movement, while bodies are still at
+// this tick's positions.
+func (w *World) updateTransit() {
+	for _, u := range w.Units {
+		if !u.InTransit() || u.Health <= 0 {
+			continue
+		}
+		to := w.Body(u.transit.to)
+		if to == nil {
+			continue // bodies are never removed; defensive
+		}
+		aim := to.Pos.Add(u.transit.dest.Scale(OrbitRadius(to)))
+		step := u.Def.TransferSpeed * TickDT
+		off := aim.Sub(u.Pos)
+		if off.Len() <= step {
+			w.arrive(u, to)
+			continue
+		}
+		dir := w.avoidOrbits(u.Pos, off.Norm())
+		u.Pos = w.outsideOrbits(u.Pos.Add(dir.Scale(step)))
+		u.Forward = dir
+	}
+}
+
+// avoidOrbits removes the inward part of dir for every body whose orbit
+// sphere pos is on (or inside), so a unit in transit slides around a body
+// instead of entering it. Heading straight at a body's center, it turns to a
+// fixed perpendicular (deterministic).
+func (w *World) avoidOrbits(pos, dir mathx.Vec3) mathx.Vec3 {
+	for _, b := range w.Bodies {
+		rel := pos.Sub(b.Pos)
+		r := OrbitRadius(b)
+		if rel.Len() > r*(1+1e-9) || dir.Dot(rel) >= 0 {
+			continue
+		}
+		n := rel.Norm()
+		t := dir.ProjectOnPlane(n)
+		if t.Len() < 1e-6 {
+			t = n.AnyPerp()
+		}
+		dir = t.Norm()
+	}
+	return dir
+}
+
+// outsideOrbits pushes pos out onto the orbit sphere of any body it is inside.
+func (w *World) outsideOrbits(pos mathx.Vec3) mathx.Vec3 {
+	for _, b := range w.Bodies {
+		rel := pos.Sub(b.Pos)
+		if r := OrbitRadius(b); rel.Len() < r && rel != (mathx.Vec3{}) {
+			pos = b.Pos.Add(rel.Norm().Scale(r))
+		}
+	}
+	return pos
+}
+
+// arrive puts u into to's orbit above its destination and, if its def lands
+// as another unit, converts it.
+func (w *World) arrive(u *Unit, to *Body) {
+	dir := u.transit.dest
+	u.transit = transitState{}
+	u.Body = to.ID
+	r, cell := surfaceRadius(to, u.Layer, dir, -1)
+	u.Pos, u.Cell = dir.Scale(r), cell
+	u.Forward = defaultForward(dir)
+	land := defs.Get(u.Def.LandsAs)
+	if land == nil {
+		return
+	}
+	u.Health = land.MaxHealth * u.Health / u.Def.MaxHealth
+	u.Def, u.Layer = land, land.Layer
+	r, cell = surfaceRadius(to, u.Layer, dir, -1)
+	u.Pos, u.Cell = dir.Scale(r), cell
+}

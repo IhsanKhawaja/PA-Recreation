@@ -62,6 +62,7 @@ const (
 	CmdBuild                   // Units (builders) build Def at Pos on Body
 	CmdQueueUnit               // Units (factories) queue Count of Def
 	CmdCancelQueue             // Units (factories) remove Count of Def from their queue
+	CmdTransfer                // Units (DefInfo.CanTransfer) fly to the orbit above Pos on another Body (Phase 3)
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -71,7 +72,7 @@ type Command struct {
 	Kind   CommandKind
 	Units  []EntityID // the ordered units (or the factory, for queue commands)
 	Target EntityID   // CmdAttack
-	Body   BodyID     // body that Pos is on
+	Body   BodyID     // body that Pos is on (CmdTransfer: the destination body)
 	Pos    mathx.Vec3 // planet-local position
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
 	Count  int        // CmdQueueUnit / CmdCancelQueue
@@ -117,13 +118,16 @@ type BodyState struct {
 }
 
 // UnitState is one unit or structure.
+//
+// A unit in interplanetary transit (CmdTransfer) has Body 0, and its Pos is
+// in system coordinates (like BodyState.Pos) instead of planet-local.
 type UnitState struct {
 	ID        EntityID
 	Def       DefID
 	Owner     PlayerID
 	Layer     Layer
-	Body      BodyID
-	Pos       mathx.Vec3 // planet-local
+	Body      BodyID     // 0 = in transit between bodies
+	Pos       mathx.Vec3 // planet-local (system coordinates when Body is 0)
 	Forward   mathx.Vec3 // planet-local unit heading, tangent to the surface
 	Health    float64
 	MaxHealth float64
@@ -207,4 +211,5 @@ type DefInfo struct {
 	Hotkey  string  // single lowercase letter; unique within one build menu
 
 	NeedsMetalSpot bool // structure must be placed on a metal spot
+	CanTransfer    bool // accepts CmdTransfer (Phase 3, added after the others)
 }

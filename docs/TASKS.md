@@ -15,7 +15,8 @@
   - Energy is never a constraint: every AI sits at full energy storage with 1 plant, and metal is the only limit. That matches the defs' "metal is scarce" intent, but energy plants are nearly pointless. Keep it, or make units more energy-hungry?
   - Turrets: kept at 120 range, the only static defense, and fragile (600 metal of any land unit kills one for at most one loss). Buff turret health if defense should matter more for human players.
   - Air and naval are never built by the AI, so their balance is untested in play (see the AI follow-up). *T9b: the AI now builds both; the equal-metal duel check for them is still open.*
-- **Second body (T7a, 2026-12-03 night):** a moon (body 2) orbits the home planet in `cmd/game` and `simbench`; Tab switches the camera between bodies. Transfer between bodies is T7b (open).
+- **Second body (T7a, 2026-12-03 night):** a moon (body 2) orbits the home planet in `cmd/game` and `simbench`; Tab switches the camera between bodies.
+- **Interplanetary transfer (T7b, 2026-12-03 night):** the Orbital Launcher builds an Orbital Lander (hotkey T). Select it, Tab to the moon, right-click a land spot: it flies there and lands as a bot fabricator, which can build on the moon. The AI doesn't use it.
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick end-to-end smoke test: AI vs AI, deterministic hash.
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
@@ -127,12 +128,18 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up (T6): orbital units have no orbit motion of their own (they hover like air until ordered). Real orbits (drifting, fixed-period) would need a design decision.
   - [ ] Follow-up (T6): `-demo-orbital` needs `-ai=false` (the AI kills player 1 before the launcher's output is ready).
 - [x] Second planet (T7a, PM scope cut): `Config.Moon` adds body 2 (radius 0.5 × home, own seeded terrain/metal/nav from a separate RNG) in a tick-derived circular orbit (4 × home radius, 6 min period, 0.3 rad tilt); on by default in `cmd/game` and `simbench` (`-moon`), off in `DefaultConfig` (tests). Client: mesh per body (grey moon palette), camera focus body cycled with **Tab**, picking/selection only on the focused body. Screenshots `docs/screenshots/t7a-home-with-moon.png`, `t7a-moon-focus.png`
-  - [ ] Follow-up (T7a): units only ever start on body 1 and nothing can reach the moon yet; that's T7b.
+  - [x] Follow-up (T7a): units only ever start on body 1 and nothing can reach the moon yet. Done in T7b (orbital lander).
   - [ ] Follow-up (T7a): the AI reads only body 1's terrain (`ai.New(..., td)`). It ignores the moon, which is fine until T7b puts units there.
   - [ ] Follow-up (T7a): no on-screen marker for an off-screen body. At the default camera the moon is only in view for part of each orbit. A small HUD label/arrow pointing at the other body would help players find it.
   - [ ] Follow-up (T7a): the sun is fixed (`sunDir`), so whichever side of the moon faces away is always dark. No eclipses or shadows between bodies.
   - [ ] Follow-up (T7a): `-fakeunits` fakes live only on the start focus body.
-- [ ] Interplanetary transfer via orbital launcher (T7b): move units between bodies (e.g. orbital launcher → arrive in the moon's orbital layer, then land). Needs a design for the in-transit state (system coordinates? a transit BodyID?) and the client drawing units between bodies.
+- [x] Interplanetary transfer via orbital launcher (T7b, PM scope decision: conversion, not loading): the launcher builds an **Orbital Lander** (`CanTransfer`, `TransferSpeed` 150, `LandsAs` bot fabricator). `CmdTransfer{Units, Body, Pos}` (protocol, additive) sends it in system coordinates (`Body` 0 while in transit, untargetable, ignores commands), re-aimed at the moving target body each tick and sliding around orbit spheres; on arrival the same entity becomes a fabricator on the surface. Client: select landers, Tab to the moon, right-click a land spot; in-transit units drawn in system space with a marker. `sim/transfer_test.go` covers rejection, the flight, arrival, untargetability, determinism and expansion (launcher → lander → moon → extractor). Screenshots `docs/screenshots/t7b-transit.png`, `t7b-landed.png`
+  - [ ] Follow-up (T7b): the AI doesn't expand to the moon (never builds a launcher or lander, and reads only body 1's terrain).
+  - [ ] Follow-up (T7b): only conversion is implemented. Carrying an existing unit (e.g. the commander) needs load/unload orders and a cargo slot.
+  - [ ] Follow-up (T7b): transfer only lands at the clicked spot; a water click is rejected silently. The client could show a ghost/validity like placement, or snap to the nearest land cell.
+  - [ ] Follow-up (T7b): no way to transfer back from the moon (a lander becomes a fabricator; it could build a launcher on the moon, which works, but nothing tests it).
+  - [ ] Follow-up (T7b): the flight is a straight chase with orbit-sphere sliding: no acceleration, no interception, and the arrival snaps the last <7.5 units. In-transit units have no destination in the snapshot, so the client can't draw their path.
+  - [ ] Follow-up (T7b): in-transit units can't be selected by clicking (no focus body); they stay selected if they were.
 
 ## Phase 4 — Wrap (hours 34–36)
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)

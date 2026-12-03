@@ -154,6 +154,10 @@ func (a *App) handleInput(alpha float64) {
 				a.pending = append(a.pending, cmd)
 			}
 		case a.hover.ok:
+			// Selected landers on another body transfer here (transfer.go).
+			if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, a.hover.planet.body, a.hover.local); ok {
+				a.pending = append(a.pending, cmd)
+			}
 			if cmd, ok := moveCommand(localPlayer, in.sel, a.hover.planet.body, a.hover.local, in.attackMode, shift); ok {
 				a.pending = append(a.pending, cmd)
 			}
@@ -266,6 +270,9 @@ func (a *App) drawSelectionOverlay() {
 	}
 	if n := len(a.input.sel); n > 0 {
 		rl.DrawText(selectionText(n), 12, 124, 18, selectColor)
+		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
+			rl.DrawText(t, 12, 146, 16, selectColor)
+		}
 	}
 	if a.input.attackMode {
 		rl.DrawText("ATTACK-MOVE: right-click a target point (left-click cancels)",

@@ -244,6 +244,14 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("orbital chassis on air", func(tab []Def) { find(tab, AirFighter).Chassis = protocol.ChassisOrbital })
 	mutate("orbital layer on a bot chassis", func(tab []Def) { find(tab, OrbitalFighter).Chassis = protocol.ChassisSphere })
 	mutate("stats without range", func(tab []Def) { find(tab, BotFabricator).Weapon.Damage = 5 })
+	mutate("land unit transfers", func(tab []Def) {
+		d := find(tab, BotRaider)
+		d.CanTransfer, d.TransferSpeed = true, 100
+	})
+	mutate("transfer without speed", func(tab []Def) { find(tab, OrbitalLander).TransferSpeed = 0 })
+	mutate("lands as a structure", func(tab []Def) { find(tab, OrbitalLander).LandsAs = MetalExtractor })
+	mutate("lands as unknown", func(tab []Def) { find(tab, OrbitalLander).LandsAs = "nope" })
+	mutate("transfer stats without CanTransfer", func(tab []Def) { find(tab, OrbitalFighter).TransferSpeed = 100 })
 }
 
 // Every armed def has real stats, and the layer roles hold: the turret and

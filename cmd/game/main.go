@@ -30,6 +30,7 @@ func main() {
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
+	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) or 'landed' (fabricator building on the moon; add -focus 2)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
@@ -64,6 +65,17 @@ func main() {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
 				*dist = 2.2
+			}
+		}
+	}
+
+	// -demo-transfer runs the game forward (commands only) until player 1's
+	// lander is halfway to the moon ("transit") or has landed there ("landed").
+	if *demoXfer != "" && *shot != "" {
+		if dir, ok := demoTransfer(world, game, *demoXfer); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+			if *dist == 0 && *demoXfer == "transit" {
+				*dist = 10
 			}
 		}
 	}

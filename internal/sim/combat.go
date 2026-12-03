@@ -100,9 +100,10 @@ func (w *World) buildCombatGrid() {
 }
 
 // validTarget reports whether u's weapon may shoot t at all (ignoring range):
-// an enemy, alive, on the same body, on a layer the weapon targets.
+// an enemy, alive, on the same body, on a layer the weapon targets. Units in
+// interplanetary transit (Body 0) are on no body: they neither shoot nor get shot.
 func validTarget(u, t *Unit) bool {
-	return t != nil && t != u && t.Owner != u.Owner && t.Health > 0 && t.Body == u.Body &&
+	return t != nil && t != u && t.Owner != u.Owner && t.Health > 0 && t.Body == u.Body && t.Body != 0 &&
 		slices.Contains(u.Def.Weapon.Targets, t.Layer)
 }
 
