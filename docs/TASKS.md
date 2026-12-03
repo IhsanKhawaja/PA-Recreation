@@ -21,7 +21,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #1 Kickoff: shared unit entity core + DefInfo catalog (blocker)
 - Unit-free parts started in parallel by the lane agents: #4 (A* library), #6 (econ math), #9 (selection/command logic)
 ### Lane A: movement (internal/sim/nav, units)
-- [ ] #2 Surface steering + snapping to terrain, per-layer passability
+- [x] #2 Surface steering + snapping to terrain, per-layer passability
+  - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units. `Unit.move.blocked` is not in `Hash()` yet (positions diverge right after, so desyncs are still caught a tick later)
 - [ ] #3 Local avoidance / separation
 - [ ] #4 A* over icosphere cells (land vs naval graphs)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
