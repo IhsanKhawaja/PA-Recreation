@@ -14,6 +14,7 @@
   - Energy is never a constraint: every AI sits at full energy storage with 1 plant, and metal is the only limit. That matches the defs' "metal is scarce" intent, but energy plants are nearly pointless. Keep it, or make units more energy-hungry?
   - Turrets: kept at 120 range, the only static defense, and fragile (600 metal of any land unit kills one for at most one loss). Buff turret health if defense should matter more for human players.
   - Air and naval are never built by the AI, so their balance is untested in play (see the AI follow-up).
+- **Second body (T7a, 2026-12-03 night):** a moon (body 2) orbits the home planet in `cmd/game` and `simbench`; Tab switches the camera between bodies. Transfer between bodies is T7b (open).
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick end-to-end smoke test: AI vs AI, deterministic hash.
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
@@ -120,7 +121,13 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up (T6): client selection hides units whose surface normal faces away from the camera; orbital units just past the limb are visible against space but not selectable. Use a horizon test at the unit's own radius instead.
   - [ ] Follow-up (T6): orbital units have no orbit motion of their own (they hover like air until ordered). Real orbits (drifting, fixed-period) would need a design decision.
   - [ ] Follow-up (T6): `-demo-orbital` needs `-ai=false` (the AI kills player 1 before the launcher's output is ready).
-- [ ] Second planet + orbital launcher
+- [x] Second planet (T7a, PM scope cut): `Config.Moon` adds body 2 (radius 0.5 × home, own seeded terrain/metal/nav from a separate RNG) in a tick-derived circular orbit (4 × home radius, 6 min period, 0.3 rad tilt); on by default in `cmd/game` and `simbench` (`-moon`), off in `DefaultConfig` (tests). Client: mesh per body (grey moon palette), camera focus body cycled with **Tab**, picking/selection only on the focused body. Screenshots `docs/screenshots/t7a-home-with-moon.png`, `t7a-moon-focus.png`
+  - [ ] Follow-up (T7a): units only ever start on body 1 and nothing can reach the moon yet; that's T7b.
+  - [ ] Follow-up (T7a): the AI reads only body 1's terrain (`ai.New(..., td)`). It ignores the moon, which is fine until T7b puts units there.
+  - [ ] Follow-up (T7a): no on-screen marker for an off-screen body. At the default camera the moon is only in view for part of each orbit. A small HUD label/arrow pointing at the other body would help players find it.
+  - [ ] Follow-up (T7a): the sun is fixed (`sunDir`), so whichever side of the moon faces away is always dark. No eclipses or shadows between bodies.
+  - [ ] Follow-up (T7a): `-fakeunits` fakes live only on the start focus body.
+- [ ] Interplanetary transfer via orbital launcher (T7b): move units between bodies (e.g. orbital launcher → arrive in the moon's orbital layer, then land). Needs a design for the in-transit state (system coordinates? a transit BodyID?) and the client drawing units between bodies.
 
 ## Phase 4 — Wrap (hours 34–36)
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)

@@ -33,7 +33,7 @@ imports raylib, the client or the AI.
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). | sim, defs, ai |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -61,8 +61,22 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   randomness allowed), `nextID` for monotonically increasing `EntityID`s, `Bodies []*Body`
   (sorted by ID), `Players []Player` (each with its `Commander` ID), and `Units []*Unit`
   (sorted by ID; IDs only grow, so appending keeps the order).
-- **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, `Terrain *planet.Planet`, and
-  `Nav *nav.Mesh` (built from the terrain at load). There is no global planet. Code looks bodies up with `World.Body(id)`.
+- **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, `Terrain *planet.Planet`,
+  `Nav *nav.Mesh` (built from the terrain at load), and an optional `Orbit`. There is no global planet. Code looks bodies up with `World.Body(id)`.
+- **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
+  an icosphere one level coarser (the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
+  terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns
+  and all later world RNG draws are identical with or without it (`simbench -seeds` output is byte-identical
+  either way). `Orbit{Parent, Radius, PeriodTicks, Phase, Inclination}`: radius 4 × home (2000), period 7200
+  ticks (6 min), orbit plane = XZ tilted 0.3 rad about X. `Orbit.At(tick)` gives position and velocity
+  relative to the parent from `tick mod period`, so nothing accumulates (no drift, exactly periodic).
+  `updateBodies` runs after `tick++` (parents first, since they have lower IDs); bodies without an orbit
+  integrate `Vel`. `DefaultConfig` has the moon **off** (tests keep one-body worlds), and `cmd/game` and `simbench` turn it on
+  (`-moon`). Players always start on body 1. Everything per-unit already keys on `Unit.Body`: movement and
+  nav (`w.Body(u.Body)`), separation and combat grid keys (body in the top bits), `validTarget` (same body),
+  projectiles (a target on another body is dropped), `CmdMove`/`CmdBuild` (must name the unit's body) and
+  placement overlap (same body only). So units on different bodies never interact (`TestUnitsOnDifferentBodiesNeverInteract`).
+  Moving units between bodies is T7b.
 - **Unit** (`unit.go`): one type for mobile units and structures. Fields: `ID`, `Def *defs.Def`,
   `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
   (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
@@ -78,7 +92,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
-  `updateProjectiles` → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → integrate bodies → tick++.
+  `updateProjectiles` → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -205,7 +219,8 @@ without the client importing the sim.
 - `Triangle(dir)`: the triangle the ray from the center passes through, plus barycentric weights.
   `Interpolate(dir, values)` uses it for smooth per-cell fields such as terrain height.
 - `RaySurface(origin, dir, center, surface)`: ray vs terrain. It marches the relief shell in 64 steps
-  and then bisects to 1e-5 world units (~6 µs). The client passes `max(height, sea)` to pick what is
+  and then bisects to 1e-5 world units (~6 µs). The inner sphere is pulled in by 1e-6 radii, so a ray ending on
+  a flat sea (which *is* the minimum surface) can't be missed by rounding (T7a fix). The client passes `max(height, sea)` to pick what is
   drawn; the sim would pass ground heights.
 - `planet.Planet` wraps these as `CellAt`, `CellAtFrom`, `HeightAt`, `HeightAtFrom` and `WaterAt`.
   Passability is per cell (`Water[cell]`), so point queries agree with the nav graph.
@@ -410,14 +425,27 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers Esc.
 
-**Camera (`camera.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
+**Camera (`camera.go`, `focus.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
 speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
+- **Focus body (T7a):** `App.focus` starts on the body of the local player's first unit (`Config.Focus` /
+  `-focus N` overrides it). **Tab** cycles through the snapshot's bodies; Tab was unused, letters are hotkeys and the arrows are the camera.
+  The camera target follows the focused body's interpolated position every frame. `OrbitCamera.Reframe` keeps the
+  distance as a ratio of the body radius and resets the zoom limits.
+- Ground picking (`updateHover`), unit hover (`pickUnit`) and click/box selection (`hideOtherBodies` after
+  `projectUnits`) only see the focused body, so every order and placement targets it. Every body is still
+  drawn. The HUD line names the focus (`planet 1`, `moon 2`) and its terrain stats.
+- **Multi-body drawing:** one `planetMesh` per `TerrainData`, drawn at its body's interpolated system
+  position. Units, rings, projectiles and effects are drawn at `bodyPos(body) + local`. Bodies after the
+  first get a grey land palette (`moonLand`). The moon orbits 2000 from home, so the farthest view (6 radii from
+  the focus, plus the orbit) stays well inside the 20000 far plane.
 
 **Flags on `cmd/game`.**
 
 | Flag | What it does |
 |---|---|
 | `-seed` | world seed |
+| `-moon` | add the second body (default true) |
+| `-focus N` | body the camera starts on (default: the local player's start body); Tab cycles in game |
 | `-ai` | computer opponent for player 2 (default true) |
 | `-yaw`, `-pitch`, `-dist` | initial camera; `-dist` is in planet radii |
 | `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
