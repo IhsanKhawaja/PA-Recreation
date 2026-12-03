@@ -110,11 +110,11 @@ type Result struct {
 //     structure, except the owner's own unfinished structure of the same def
 //     within AssistDist of the site: the build then helps finish that one.
 //
-// The caller normalizes the site itself (pos.Norm()), because the result is
-// stored as the structure's position and must not change by a bit: Go fuses
-// the multiply-adds in Vec3.Dot into FMAs differently depending on the
-// function they are inlined into, so the same Norm compiled here could round
-// differently from the caller's (docs/WORKFLOW.md, Determinism is per binary).
+// The caller normalizes the site (pos.Norm()). Before PR #45 rounded every
+// float product explicitly, Go fused Vec3.Dot into FMAs differently depending
+// on the function it was inlined into, so a Norm moved in here rounded some
+// sites differently from the sim's own and changed games. The float math here
+// follows the same rule (float64(a*b)); TestNoFusableFloatMath checks it.
 func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structures iter.Seq[Structure]) Result {
 	if !def.Structure {
 		return Result{Dir: dir, Reason: NotStructure}
@@ -138,7 +138,7 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 	dn := dir.Norm() // overlap is measured against the renormalized site, as the sim always has
 	var assist protocol.EntityID
 	for s := range structures {
-		d := s.Dir.AngleTo(dn) * t.Radius
+		d := float64(s.Dir.AngleTo(dn) * t.Radius)
 		if d >= s.Radius+def.Radius {
 			continue
 		}

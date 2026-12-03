@@ -14,7 +14,7 @@ import (
 )
 
 // fmaDirs are the packages whose float math decides sim state.
-var fmaDirs = []string{".", "mathx", "nav", "planet", "econ", "defs", "../geo"}
+var fmaDirs = []string{".", "mathx", "nav", "planet", "econ", "defs", "../geo", "../placement"}
 
 // nonPortableMath are math functions whose results differ across architectures
 // (arm64 fuses their internals into FMA, amd64 has assembly for some). The sim
