@@ -364,7 +364,7 @@ func (a *App) draw(alpha float64) {
 	}
 	a.drawSelectionOverlay()
 	a.drawHUD()
-	help := "left: select (drag = box, shift = add)   right: move / attack   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
+	help := "left: select (drag = box, shift = add)   right: move / attack / assist / rally   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}

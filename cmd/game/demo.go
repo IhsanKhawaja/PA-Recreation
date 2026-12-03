@@ -47,13 +47,47 @@ func demoFactory(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 				{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotRaider, Count: 3, Append: true},
 				{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotFabricator, Count: 1, Append: true},
 				{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.BotHeavy, Count: 2, Append: true},
+				// T10: a rally point beside the factory, so the capture shows the marker.
+				{Player: p.ID, Kind: protocol.CmdSetRally, Units: ids, Body: u.Body, Pos: demoRallyPoint(world, u)},
 			})
+			// Run until the first raider is partway, so the panel's progress bar shows.
+			for range demoFactoryMaxTicks {
+				s := game.Snapshot()
+				if i := slices.IndexFunc(s.Units, func(v protocol.UnitState) bool { return v.ID == u.ID }); i < 0 || s.Units[i].QueueProgress >= 0.4 {
+					break
+				}
+				game.Step(nil)
+			}
 			return u.Pos.Norm(), true
 		}
 		game.Step(nil)
 	}
 	fmt.Fprintf(os.Stderr, "demo-factory: factory not finished after %d ticks\n", demoFactoryMaxTicks)
 	return mathx.Vec3{}, false
+}
+
+// demoRallyPoint is a planet-local surface point about 60 from factory f,
+// on the land cell closest to that distance (toward the north, else any).
+func demoRallyPoint(w *sim.World, f protocol.UnitState) mathx.Vec3 {
+	b := w.Body(f.Body)
+	if b == nil || b.Terrain == nil {
+		return mathx.Vec3{}
+	}
+	pl := b.Terrain
+	home := f.Pos.Norm()
+	best, bestErr := -1, math.Inf(1)
+	for i, c := range pl.Cells {
+		if pl.Water[i] {
+			continue
+		}
+		if e := math.Abs(c.AngleTo(home)*b.Radius-60) - 0.01*c.Y; e < bestErr {
+			best, bestErr = i, e
+		}
+	}
+	if best < 0 {
+		return mathx.Vec3{}
+	}
+	return pl.Cells[best].Scale(pl.Heights[best])
 }
 
 // demoFactorySite is the closest cell to the commander where a structure of
