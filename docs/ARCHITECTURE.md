@@ -267,8 +267,10 @@ without the client importing the sim.
 - **Same interface as a human.** `Player.Think(snapshot) []Command`, called every `ThinkEvery` (20) ticks
   by `Driver`. `Driver` implements the client's `Sim` interface (`Step` + `Snapshot`), so `cmd/game`
   passes it to the client instead of the world. The client didn't change. Player commands pass through
-  untouched; the AI's are appended. The AI reads the static `TerrainData` and the `sim/defs` table
-  (read-only data). Unlike the client, it may import defs, because it needs stats the catalog doesn't
+    untouched; the AI's are appended. The AI reads the static `TerrainData` and the `sim/defs` table
+  (read-only data). `ai.New` takes its home body's terrain; if the wrapped sim also has
+  `Terrain(BodyID) (TerrainData, bool)` (the optional `ai.TerrainSource`; `sim.World` has it), `Driver` passes every
+  other body's terrain to each AI once, at the first Think (`Player.AddTerrain`, T16). No protocol or sim change. Unlike the client, it may import defs, because it needs stats the catalog doesn't
   carry (production, weapons).
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
@@ -346,27 +348,58 @@ without the client importing the sim.
 - **Orbital (T9c).** Also data-driven: `launcher` is the first structure in the commander's menu that builds an
   orbital-layer unit; a *strike* unit (`isStrike`) is an orbital unit that can hit land or naval and isn't a
   transport (`CanTransfer`); anti-orbit is `canHit(def, LayerOrbital)`. Transports (the orbital lander) are never
-  soldiers and never queued.
+  soldiers; since T16 the launcher queues them only for moon expansion (below).
   - *Launcher, late game:* a build-plan step after the naval factory: no launcher yet, ≥ 8 extractors, ≥ 2 land
     factories, ≥ 18 metal/s, and metal floating (storage over half full), so orbit starts on surplus.
   - *Laser satellites:* the launcher builds strike units while the economy gate (without floating) holds, at most 3
     finished + queued. Role `roleStrike`: never in waves, defense or retreats. `strike` (every 5 s) sends each one
-    `CmdAttack` on the enemy commander (the chase flies it there, shooting what it passes) or attack-moves at the
-    nearest enemy structure; units already on that order aren't re-ordered.
+    `CmdAttack` on its `strikeTarget` (T16, below), or attack-moves at the nearest enemy structure if there is no
+    enemy commander; units already on their target aren't re-ordered.
   - *Counter:* `orbitThreat` = the enemy has strike units, or armed orbital units while the AI has orbital units.
     `wantAO` = the threat holds and the AI has fewer orbit-capable units (finished + queued) than the enemy has armed
     orbital units. Then the launcher step comes right after the opening (before farther extractors, no economy gate)
     and factories that can build an anti-orbit unit build it first (after fabricator and anti-air). `threats()` treats
     every enemy orbital unit on the body as a threat wherever it is, so home orbital fighters hunt the one closest to
     the base.
-  - *Body filter:* `observe` drops every unit not on the AI's body, so units in transit (Body 0) and units on the
-    moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`).
-- **Resuming abandoned factories (T9c).** The sim dropped a build order whose builder needed a second approach, leaving
-  the structure unfinished (fixed in the sim by T10, see Construction; this workaround is now a safety net), and `count` would treat it as built forever. `trackProgress` remembers, per unfinished
-  structure ID, when its progress last changed. `resumeSite` sends an idle builder (before `nextBuild`) to the closest
-  own unfinished *unit-building* land structure (factory or launcher) that hasn't progressed for 10 s, has no
-  reservation at its site and is within the builder's leash walk, building at its exact center so the sim's assist
-  rule joins it. Turrets, extractors and energy are left: resuming them lengthened games.
+  - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
+    and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
+    `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.
+- **Satellite targeting (T16).** `strikeTarget` picks, for each satellite, the enemy structure that is armed or builds
+  units (turret, factory, launcher; by `dpsOf`/`Builds`, not by name) closest to the satellite, among those within 150 of
+  its path to the enemy commander (the great-circle arc from the point below the satellite to the commander,
+  `arcDistance`) or within 300 of the commander; otherwise the commander. A target it is already on keeps it while it
+  still qualifies, so a moving satellite doesn't flip between targets. Every 5 s pass recomputes this from the
+  commander's current position, so when the commander walks off, defenses near its new spot come first; a satellite
+  whose target died (the sim drops the order) is re-aimed. Extractors and energy plants are never picked.
+- **Escorts (T16, `escort.go`, every 5 s).** Data-driven: a *charge* is a strike unit or a wave unit on the air or
+  orbital layer; an *escort* is a home unit on the same layer whose weapon can hit that layer (so it can fight
+  whatever would hunt the charge): orbital fighters escort satellites, air fighters escort a wave's bombers. Ground
+  units are never charges. Escorts are dealt over their charges in ID order (wrapping) and attack-move to the charge's
+  current position (role `roleEscort`); one on course (aim within 60) or idle next to it isn't re-ordered. `defend`
+  runs first, so with an enemy orbital unit on the body (always a threat) or an air threat at the base, the fighters
+  defend/hunt instead; escorts don't count toward `homeStrength`. An escort whose charges are gone walks back to the
+  rally point (`roleRetreat`) and becomes a home unit again.
+- **Moon expansion (T16, `expand.go`).** Every other body is an `outpost` (terrain, locator, its own reservations, and
+  per Think its structures, the AI's builders, extractors and turrets), so decisions stay per body. The expansion
+  target is the first other body with a land metal spot.
+  - *Lander:* the launcher queues one orbital lander (the `CanTransfer` unit) when the economy is established
+    (`orbitReady`), no lander is queued, waiting or in transit, the outpost has no builder, and fewer than 3 were sent
+    in all (a lost outpost is retried). It comes after fabricator, anti-air and anti-orbit, before satellites.
+  - *Transfer:* an idle lander gets `CmdTransfer` to a land cell next to the outpost's best metal spot: the land spot
+    with the most other land spots within 150 (ties: lower cell index), skipping spots with an enemy structure within
+    150; it lands on the lowest-index land neighbor that isn't a metal spot.
+  - *Outpost builders:* the fabricator it lands as builds extractors on free spots within a 500 walk (nearest first),
+    and one turret near its extractors once it has 2. Site choice reuses the home code through `view`, a throwaway
+    `Player` that sees the outpost as its own body (terrain, structures, reservations, walk distances cached per start
+    cell), so `spotSite`, `baseSite` and `canPlace` (and PR #46's `placement.Check`) work unchanged.
+- **Measured (T16, 200 seeds × 40000 ticks, moon on, before → after):** wins 97/103 → 103/97, unfinished 0 → 0, mean
+  12.8 → 12.6 min, sd 3.7 → 3.5, max 30.1 → 28.5, stuck 6 → 7 (pre-existing commander/destroyer approach cases, none on
+  the moon), no NaN or panic. Orbital: launchers 209 → 192, satellites 151 → 135, orbital fighters 66 → 67. 153 landers
+  sent, 143 fabricators landed (in 143 of 400 player-games), 656 moon extractors and 106 moon turrets finished (0 before).
+- **Resuming abandoned factories (T9c, removed in T16).** T9c added `resumeSite` because the sim dropped a build order
+  whose builder needed a second approach, leaving factories and launchers unfinished forever. T10 fixed that in the sim.
+  Re-measured in T16 (200 seeds, with and without it): only 4 games' end ticks changed, same winners, identical
+  mean/sd/max length and unit counts within a handful, so `resumeSite`, `trackProgress` and `stalledFor` were removed.
 - **Measured (T9c, 200 seeds, before → after):** wins 95/105 → 99/101, unfinished 0 → 0, mean 11.9 → 12.0 min, sd
   3.2 → 3.2, max 23.2 → 26.7, no NaN/panic/stuck. 151 launchers, 111 laser satellites, 40 orbital fighters. Land
   combat units 22784 → 21389; land combat metal per player-minute −3.8% vs the same AI with orbit off.
