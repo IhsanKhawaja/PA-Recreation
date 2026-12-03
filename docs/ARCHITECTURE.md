@@ -33,7 +33,7 @@ imports raylib, the client or the AI.
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. | sim, defs, ai |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). | sim, defs, ai |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -82,7 +82,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
   (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
-  passable). Heading turns at `TurnRate`, and speed scales with cos(heading error). Each step is an exact
+  passable). Heading turns at the def's `TurnRate` (rad/s), and speed scales with cos(heading error). A final target counts as reached within the def's `ArriveDist`. Both are per-def fields in `sim/defs` (every unit has 2π and 0.5 for now); `DefaultTurnRate`/`DefaultArriveDist` only cover test defs that leave them zero. Each step is an exact
   rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
   cell and naval never a land cell. A blocked unit slides along the boundary (sliding counts as blocked).
   After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
@@ -94,6 +94,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   search. No maps, and not all-pairs. All pushes are computed from the same positions, then applied, so the
   result is order-independent. Structures never move. Two mobile units split an overlap. Pushes are capped at
   the unit's speed per tick, never enter impassable terrain, and ignore overlaps under 2% (no jitter).
+  **Sliding (Phase 2 playtest):** a moving unit pressing into a structure, or into a settled unit while it
+  isn't near its goal (final leg and within 2 × its crowded-arrival radius), also gets a sideways push
+  (`slideDir`, `SlideStiffness` × overlap) along the side its heading leans to (left when head-on).
+  Without it, steering into an obstacle and being pushed straight back cancelled out and the unit stood
+  there forever: commanders walking into their own factory, waves trapped between the commander, an
+  extractor and a factory. Before: 1962 stuck units over 200 AI-vs-AI games (185 games affected); after: 0.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
@@ -149,10 +155,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   outcome is frozen: `updateGameOver` returns at once, so a commander killed after game over (e.g. by a
   shot fired earlier) dies like any unit but eliminates nobody. `World.GameOver()` also returns the tick it ended on. `Player.Lost` counts each
   player's destroyed units (stats). All of it is hashed. AI vs AI (`simbench -ai 1,2 -ticks 30000 -stop`,
-  seed 1) ends at tick 23781, player 1 winning.
-- **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
-  spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
-  which is about antipodal for 2 players.
+  seed 1) ends at tick 13294, player 2 winning (after the T5 playtest pass).
+- **Start** (`spawn.go`): each player gets a commander on an inland land cell (all neighbors land, not a
+  metal spot). For 2 players, 64 candidates are sampled with the RNG and each is scored: metal spots on the
+  same landmass (×2 within 150, ×1 within 300, ×0.5 within 500) plus 2 × the land fraction within 300.
+  The pair at least 144° apart and on the same landmass (any landmass if no such pair) with the closest
+  scores wins, then the richest, then the farthest apart; a coin flip decides who gets which. The old rule
+  (random first start, then the farthest candidate) gave player 2 coastal or island starts: 33% vs 25%
+  water nearby on average over 200 seeds, and 1 metal/s less income at 5 min. Other player counts keep
+  the old greedy farthest rule.
 - **Hash():** FNV-1a over the tick, nextID, serialized RNG state, bodies, terrain summary,
   players, and every unit (including its orders and queue). Used by the determinism tests and printed by simbench, and usable later for desync detection.
 
@@ -198,8 +209,9 @@ without the client importing the sim.
   carry (production, weapons).
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
-  short, farther extractors (within a 600 walk of the base), a vehicle factory (a third one only while
-  metal storage is over half full), 2 turrets. Non-extractor sites
+  short, farther extractors (within a 900 walk of the base), a vehicle factory (more, up to 6
+  factories, only while metal storage is over half full), 2 turrets. (Playtest: with a 600 walk and 3
+  factories, AIs took ~5 of the 24 spots each and then sat at full metal storage with idle builders.) Non-extractor sites
   are the nearest valid cells to the base with a 6-unit gap, never covering a metal spot. Sites are
   reserved for 60 s, so builders don't pick the same one. Factories queue one item at a time: a fabricator
   first, then alternating light/heavy combat units (a second fabricator after 4).
@@ -422,8 +434,9 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 
 ## Known gaps / next steps
 
-- The crowd constants (#3) now get real groups from the AI's attack waves (`simbench -ai 1,2`), but
-  haven't been tuned in play.
+- The crowd constants (#3) get real groups from the AI's waves. The playtest found units stuck on
+  obstacles (fixed by sliding, above) but no crowd problem that retuning the constants would fix, so
+  they're unchanged.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - Combat is in the sim and the client draws projectiles, health bars and death flashes. Commander
   death ends the game (game-over overlay in `client/gameover.go`). AI waves re-aim and focus the

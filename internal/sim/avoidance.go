@@ -35,6 +35,11 @@ const (
 	// nobody settles, and groups jam at shared waypoints.
 	StallTicks    = TickRate / 2
 	StallProgress = 0.5
+
+	// SlideStiffness is the fraction of an overlap with a structure or a
+	// settled unit that a moving unit pressing into it converts into a
+	// sideways slide around it (slideDir), per tick.
+	SlideStiffness = 1.0
 )
 
 // A grid key packs a cell of the separation grid into one sortable integer:
@@ -175,6 +180,40 @@ func (s *separation) interact(i, j int) {
 		share = 1 // b is a structure: a takes the whole correction
 	}
 	s.push[i] = s.push[i].Add(dir.Scale(overlap * share * SeparationStiffness))
+	// Slide around structures always, and around settled units unless close
+	// to the final target (there, crowded arrival decides where it stops).
+	if a.moving() && (b.Def.Speed <= 0 || !b.moving() && !a.nearGoal()) {
+		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(overlap * SlideStiffness))
+	}
+}
+
+// nearGoal reports whether a moving unit is on its final leg and within twice
+// its crowded-arrival radius of the target (or hasn't steered yet).
+func (u *Unit) nearGoal() bool {
+	m := &u.move
+	if m.next < len(m.path)-1 {
+		return false
+	}
+	return m.best <= 2*groupArriveDist(u, u.Orders[0].Group)
+}
+
+// slideDir is the tangent direction along which a moving unit heading fwd
+// slides around an obstacle it presses against (out = unit direction from the
+// obstacle to the unit). Without a slide, steering into a structure or a
+// settled unit and being pushed straight back cancel out, and the unit stalls
+// there forever (found in the Phase 2 playtest: commanders walking into their
+// own factory, waves pressing into units parked at the factory exit). The
+// slide follows the side the heading already leans to; head-on, it goes left
+// of the heading (deterministic). Zero when the unit is moving away.
+func slideDir(up, fwd, out mathx.Vec3) mathx.Vec3 {
+	if fwd.Dot(out) >= 0 {
+		return mathx.Vec3{}
+	}
+	t := fwd.ProjectOnPlane(out).ProjectOnPlane(up)
+	if t.Len() < 0.2 {
+		t = up.Cross(fwd) // head-on: fwd rotated +90° about up
+	}
+	return t.Norm()
 }
 
 // coincidentDir separates two units at exactly the same spot: a direction
@@ -206,5 +245,5 @@ func (u *Unit) moving() bool {
 // to stop once it touches a settled unit. It grows with √group, roughly the
 // radius of a disc packed with the group.
 func groupArriveDist(u *Unit, group int) float64 {
-	return math.Max(ArriveDist, u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1))))
+	return math.Max(arriveDist(u.Def), u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1))))
 }

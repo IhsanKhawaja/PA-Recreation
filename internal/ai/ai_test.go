@@ -67,8 +67,10 @@ func TestAIBuildsEconomyAndArmy(t *testing.T) {
 		if c.finished[defs.BotFactory]+c.finished[defs.VehicleFactory] < 1 {
 			t.Errorf("seed %d: no factory", seed)
 		}
-		if c.combat < 4 {
-			t.Errorf("seed %d: %d combat units after 4 min, want ≥ 4", seed, c.combat)
+		// Units lost count too: an early half wave may already have died
+		// attacking the idle commander.
+		if built := c.combat + w.Players[1].Lost; built < 4 {
+			t.Errorf("seed %d: %d combat units (alive + lost) after 4 min, want ≥ 4", seed, built)
 		}
 		if p := w.Players[1]; p.Metal.Income <= w.Players[0].Metal.Income {
 			t.Errorf("seed %d: AI metal income %v not above idle player's %v", seed, p.Metal.Income, w.Players[0].Metal.Income)

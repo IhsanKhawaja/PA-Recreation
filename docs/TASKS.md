@@ -6,6 +6,13 @@
 - **Open PR:** #25 (`lane-c/tasks-checkoff`) is superseded by #26, which made the same TASKS.md split. Close it.
 - **Next up (Phase 2):** health, weapons, projectiles and target acquisition by layer; then commander death = game over; then a playtest pass, which is when to tune the movement crowd constants and the unit balance in `sim/defs`. Combat touches movement (targets), defs (weapon stats) and the AI (waves should re-aim and fight).
 - **Before replays or multiplayer:** see "Determinism across builds" under Lane B below.
+- **Playtest pass (T5, 2026-12-03 night):** spawn fairness fixed (AI vs AI is 94/97 over 200 seeds), stuck units fixed (sliding around obstacles), AI takes more spots and builds more factories, heavies buffed. 155 of 200 AI games end in 8–15 min, 9 never end. `simbench -seeds 1-200 -ticks 40000` is the sweep harness.
+- **Decisions for Ihsan (from T5):**
+  - Games are decided by start position (the winner followed the start in 170 of 192 games when sides were swapped), even though starts now score equally. Accept it for v1, or invest in a richer start score (e.g. contested spots, distance to the enemy) or mirrored maps?
+  - The remaining stalemates (~5% of AI games past 33 min) are defenders' advantage: waves die near the enemy base to defenders that keep getting reinforced. Fixing that is AI behavior (retreat/merge waves, raid outlying extractors), not numbers. Worth doing before the demo?
+  - Energy is never a constraint: every AI sits at full energy storage with 1 plant, and metal is the only limit. That matches the defs' "metal is scarce" intent, but energy plants are nearly pointless. Keep it, or make units more energy-hungry?
+  - Turrets: kept at 120 range, the only static defense, and fragile (600 metal of any land unit kills one for at most one loss). Buff turret health if defense should matter more for human players.
+  - Air and naval are never built by the AI, so their balance is untested in play (see the AI follow-up).
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick end-to-end smoke test: AI vs AI, deterministic hash.
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
@@ -30,9 +37,9 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - Unit-free parts started in parallel by the lane agents: #4 (A* library), #6 (econ math), #9 (selection/command logic)
 ### Lane A: movement (internal/sim/nav, units)
 - [x] #2 Surface steering + snapping to terrain, per-layer passability
-  - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units.
+  - [x] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units. Done in T5: `defs.Def.TurnRate`/`ArriveDist` (same values on every unit, validated); the globals are now `Default*` for test defs only.
 - [x] #3 Local avoidance / separation: sorted 3D grid (no maps, not all-pairs), crowded group arrival, 500 moving units 0.40 ms/tick
-  - [ ] Follow-up: the crowd parameters (`SeparationStiffness`, `GroupArriveFactor`, `StallTicks`, `Lookahead`) are global constants; tune them in playtests once factories (#7) produce real groups
+  - [x] Follow-up: the crowd parameters (`SeparationStiffness`, `GroupArriveFactor`, `StallTicks`, `Lookahead`) are global constants; tune them in playtests once factories (#7) produce real groups. Checked in T5: the real-group problem was units stuck on structures and parked units (fixed by sliding, `SlideStiffness`), not crowd tuning; the constants are unchanged.
   - [x] Follow-up: movement state (`Unit.move`) and `Order.Group` are now in `Hash()` (done in the #3 PR, per WORKFLOW.md's "add new state to Hash()")
 - [x] #4 A* over icosphere cells (land vs naval graphs): `internal/sim/nav` library + `Body.Nav` built at load, one path per order, pure-pursuit waypoint following (worst case 0.45 ms)
   - [x] Follow-up (#3): replan when blocked. Done in #3: a unit blocked for 0.5 s replans from where it is, at most 3 times per order
@@ -74,7 +81,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up: units don't turn to face their target, and structures and the commander don't prefer high-value targets. Nearest-in-range only.
   - [ ] Follow-up: idle units only engage enemies already in range; they don't walk to fight enemies they can see (no sight radius yet), and attack-move units don't chase.
   - [ ] Follow-up: a chase toward a moving target re-plans A* at most once a second per unit. Watch the cost if hundreds of units get `CmdAttack` on fleeing targets.
-  - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; only the destroyer (150) outranges the turret (the frigate's 110 doesn't). The AI's waves now re-aim and focus the commander (T4).
+  - [x] Follow-up: playtest balance. The turret (120 range) outranges every land unit; only the destroyer (150) outranges the turret (the frigate's 110 doesn't). The AI's waves now re-aim and focus the commander (T4). Done in T5: the turret stays at 120 (range 100 made no measurable difference, and a turret is fragile for its cost); heavy bot 560 HP / 55 damage and tank 70 damage, because heavies lost every equal-metal duel.
+    - [ ] Follow-up (T5): air and naval balance is untested in play (the AI never builds them). Run the equal-metal duel check (DEVLOG T5) for them once something builds them.
 - [x] Commander death = game over screen (`sim/gameover.go`, `client/gameover.go`, `simbench -stop`)
   - [x] Follow-up: the client still sends commands after game over (the sim ignores them). Hide the HUD/build menu or show a "spectating" hint, and maybe offer restart instead of only Esc. Done in T5c: spectator mode (no commands, menus/ghost/selection cleared, camera free), Enter restarts with the same seed + AI, Esc quits.
     - [ ] Follow-up (T5c): the bar thresholds (`barMinFacing` 0.25, `barMaxDist` 3.6 radii) are eyeballed from screenshots; tune in the playtest pass.
@@ -87,12 +95,15 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up: the AI only builds land factories (bot, vehicle). Air and naval would need site choice for water and a reason to use them.
   - [x] Follow-up: no defense logic. Done in T4: enemy mobile units within 300 of the base or 120 of an AI structure draw the home units (and new units) out to attack-move at them; they rejoin wave duty when the threat is gone. The commander stays home (walk-limited build leash).
   - [ ] Follow-up: `ai.canPlace` duplicates `World.CanPlace` (kept in sync by a test). If placement rules grow, move them into a shared package that both import.
-  - [ ] Follow-up (T4): AI vs AI is lopsided: player 2 lost on 6 of seeds 1–8 (7 of 8 in an earlier tuning), usually with lower metal income. Check whether the spawn rule gives player 2 worse starts (fewer nearby metal spots, more water) or whether something in the sim/AI order favors player 1.
-  - [ ] Follow-up (T4): game length varies a lot (seed 7 takes 23886 ticks, ~20 min). Waves trickle into the enemy's turrets and defenders; ideas: retreat a wave when it falls below half strength, merge it with the next wave, or attack weaker targets (outlying extractors) first.
+  - [x] Follow-up (T4): AI vs AI is lopsided: player 2 lost on 6 of seeds 1–8 (7 of 8 in an earlier tuning), usually with lower metal income. Check whether the spawn rule gives player 2 worse starts (fewer nearby metal spots, more water) or whether something in the sim/AI order favors player 1. Done in T5: it was the spawn rule (player 2 got coastal/island starts). Fair scored pair on one landmass with a random side: 94/97 over 200 seeds. Swapping sides showed no order bias.
+    - [ ] Follow-up (T5): starts score equally, but the game still follows the start position (170 of 192 when swapped). See Decisions for Ihsan.
+  - [ ] Follow-up (T4): game length varies a lot (seed 7 takes 23886 ticks, ~20 min). Improved in T5 (900 walk for extractors, up to 6 factories while metal floats): 155 of 200 games in 8–15 min, mean 12.0, sd 4.3, but 9 of 200 still don't end by 40000 ticks, because defenders win at their own base. Waves trickle into the enemy's turrets and defenders; ideas: retreat a wave when it falls below half strength, merge it with the next wave, or attack weaker targets (outlying extractors) first.
   - [ ] Follow-up (T4): the AI uses walking distance (Dijkstra over land cells) only for extractor sites. Waves and defenders still attack-move by straight-line target choice, and base sites (within 300 of the base) are picked by straight-line distance too.
   - [ ] Follow-up (T4): defense ignores air/naval threats specifically and never pulls a wave back home. If the base is attacked while the army is away, only new units and the commander respond.
   - [ ] Follow-up (T4, sim): A* sends a land unit on very long detours when the goal is just across water (seed 8: a spot 199 from the base reached through a path 900+ from it). Correct behavior for the nav graph, but a player clicking there would be surprised. Consider warning or refusing build orders with a huge path/straight-line ratio.
-- [ ] Playtest + bugfix pass
+- [x] Playtest + bugfix pass (T5): `simbench -seeds` sweep harness; spawn fairness; units no longer get stuck on structures or parked units (1962 stuck units in 200 games → 0); AI expansion and factory caps; heavy unit buffs; per-def turn rate and arrive distance. No NaNs or panics in 200 games.
+  - [ ] Follow-up (T5): the 4-player (or 3-player) spawn still uses the old greedy farthest rule; generalize the fair-pair search if more players are ever configured.
+  - [ ] Follow-up (T5): `simbench -seeds` health checks don't yet flag economies that stall while spots remain, or units that never leave the factory. Add them if those show up.
 
 ## Phase 3 — Stretch (hours 28–34)
 - [ ] Orbital layer

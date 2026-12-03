@@ -4,19 +4,22 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 )
 
-// Movement tuning. Placeholders until defs grow per-unit values.
+// Movement tuning. Turn rate and arrive distance are per unit type
+// (defs.Def.TurnRate, defs.Def.ArriveDist); these defaults apply only to defs
+// that leave them zero (test defs; the real table sets both, Validate checks).
 const (
-	// TurnRate is how fast a unit's heading turns, in radians per second.
-	// A full reversal takes π/TurnRate seconds, so turns are never instant.
-	TurnRate = 2 * math.Pi
+	// DefaultTurnRate is how fast a unit's heading turns, in radians per
+	// second. A full reversal takes π/rate seconds, so turns are never instant.
+	DefaultTurnRate = 2 * math.Pi
 
-	// ArriveDist is the surface distance at which a move order counts as
-	// done: the unit is placed on the target and the order is popped.
-	ArriveDist = 0.5
+	// DefaultArriveDist is the surface distance at which a move order counts
+	// as done: the unit is placed on the target and the order is popped.
+	DefaultArriveDist = 0.5
 
 	// BlockedGiveUp is how many consecutive ticks a unit may be blocked by
 	// impassable terrain before it drops its move order (it stops at the boundary).
@@ -34,6 +37,22 @@ const (
 	// unit on the line the path planner proved passable.
 	Lookahead = 10.0
 )
+
+// turnRate is d's heading turn rate in radians per second.
+func turnRate(d *defs.Def) float64 {
+	if d.TurnRate > 0 {
+		return d.TurnRate
+	}
+	return DefaultTurnRate
+}
+
+// arriveDist is how close to its final target a unit of d must get.
+func arriveDist(d *defs.Def) float64 {
+	if d.ArriveDist > 0 {
+		return d.ArriveDist
+	}
+	return DefaultArriveDist
+}
 
 // slideAngles are the heading offsets (radians, from the desired heading) a
 // blocked unit tries, in order, to slide along a coastline.
@@ -88,7 +107,7 @@ const (
 // Owned by Lane A (#2, #3, #4). On the first tick of a Move or AttackMove
 // order, land and naval units plan an A* path (once per order, via Body.Nav);
 // air flies straight. Units then steer along the great circle to each
-// waypoint in turn: the heading turns at TurnRate, the unit advances at up to
+// waypoint in turn: the heading turns at the def's TurnRate, the unit advances at up to
 // Def.Speed (slower while facing away), and it is snapped to its layer's
 // surface every tick. Land units never enter water cells and naval units never
 // enter land cells. An unreachable target sends the unit to the closest
@@ -185,7 +204,7 @@ func (u *Unit) popOrder() {
 
 // steer moves u one tick along the segment from → target on body b (both
 // planet-local directions), aiming Lookahead ahead on the segment.
-// A final target must be reached within ArriveDist (and the unit is placed on
+// A final target must be reached within the def's ArriveDist (and the unit is placed on
 // it); an intermediate waypoint counts as passed within waypointDist, without
 // moving, so the caller can steer on to the next waypoint in the same tick.
 func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, group int) steerResult {
@@ -211,7 +230,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		if remaining <= waypointDist(u) || stalled && remaining <= 3*waypointDist(u) {
 			return steerArrived
 		}
-	} else if remaining <= ArriveDist {
+	} else if remaining <= arriveDist(u.Def) {
 		w.place(u, b, goal, u.Forward)
 		return steerArrived
 	} else if remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) {
@@ -232,7 +251,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	if want == (mathx.Vec3{}) {
 		want = fwd
 	}
-	fwd = turnToward(cur, fwd, want, TurnRate*TickDT)
+	fwd = turnToward(cur, fwd, want, turnRate(u.Def)*TickDT)
 
 	// Speed falls off with heading error: full speed when facing the goal,
 	// zero when facing more than 90° away (turn first, then go).
@@ -293,9 +312,9 @@ func pursuit(cur, a, b mathx.Vec3, look float64) mathx.Vec3 {
 }
 
 // waypointDist is how close a unit must get to an intermediate waypoint before
-// steering on to the next: its own radius (at least ArriveDist), so it rounds
+// steering on to the next: its own radius (at least its arrive distance), so it rounds
 // corners instead of stopping on every waypoint.
-func waypointDist(u *Unit) float64 { return math.Max(ArriveDist, u.Def.Radius) }
+func waypointDist(u *Unit) float64 { return math.Max(arriveDist(u.Def), u.Def.Radius) }
 
 // passableStep reports whether u may move into direction next. Air ignores
 // terrain. A unit already on an impassable cell (e.g. spawned on the shore) may

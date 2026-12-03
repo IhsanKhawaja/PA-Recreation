@@ -160,7 +160,7 @@ func TestSmoothTurning(t *testing.T) {
 	prev := u.Forward
 	// Turn per tick plus the step's own rotation of the tangent frame
 	// (speed·dt/radius ≈ 0.002 rad).
-	maxTurn := TurnRate*TickDT + 0.005
+	maxTurn := turnRate(u.Def)*TickDT + 0.005
 	for i := 0; len(u.Orders) > 0 && i < 400; i++ {
 		w.Step(nil)
 		if turn := prev.AngleTo(u.Forward); turn > maxTurn {
