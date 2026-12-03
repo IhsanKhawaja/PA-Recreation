@@ -13,6 +13,7 @@ type unitRenderer struct {
 	material borrowedMaterial
 	buckets  [][]rl.Matrix // indexed by bucketIndex; reused every frame
 	scratch  []rl.Matrix   // reused by other instanced draws (metal spots)
+	light    *lighting
 }
 
 const numChassis = len(chassisShapes)
@@ -33,6 +34,7 @@ func newUnitRenderer(l *lighting) *unitRenderer {
 	r := &unitRenderer{
 		material: newBorrowedMaterial(l.instanced),
 		buckets:  make([][]rl.Matrix, numChassis*len(teamColors)*2),
+		light:    l,
 	}
 	r.meshes[meshSphere] = rl.GenMeshSphere(1, 10, 14)
 	r.meshes[meshCube] = rl.GenMeshCube(1, 1, 1)

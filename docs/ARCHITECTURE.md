@@ -219,6 +219,8 @@ Two vertex shaders share one fragment shader:
 - `litInstancedVS`, for units, ghosts and metal pads through `DrawMeshInstanced`. It uses raylib's
   `instanceTransform` attribute, and the normal matrix is an inverse-transpose so non-uniform chassis
   scales stay lit correctly.
+- An `emissive` uniform (0..1, default 0) blends the light factor toward 1. `lighting.setEmissive` sets
+  it on the instanced shader; the metal pads draw at 0.8 and reset it to 0 so units stay sun-lit.
 
 raylib v0.63 binds the names `vertexPosition`, `vertexNormal`, `vertexColor`, `instanceTransform`, `mvp`,
 `matModel` and `colDiffuse` automatically. Materials *borrow* the shaders through `borrowedMaterial`,
@@ -226,7 +228,8 @@ which restores the default shader before `UnloadMaterial`, so a shared shader is
 
 **Planet mesh (`planetmesh.go`).** One raylib `Mesh` per body. Water vertices are flattened to sea
 level and colored by depth; land comes from a height ramp. The vertex colors are **unlit albedo** and
-the shader applies the sun. Metal spots are instanced cylinder pads. `pick` uses `geo.RaySurface`.
+the shader applies the sun. Metal spots are instanced bright-gold cylinder pads, mostly emissive so they
+stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 
 **Units (`units.go`, `chassis.go`, `unitdraw.go`).**
 - `interpolateUnits` merge-joins `prev`/`curr` by ID and lerps `Pos` and `Forward`. New units are drawn
@@ -313,6 +316,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-yaw`, `-pitch`, `-dist` | initial camera; `-dist` is in planet radii |
 | `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
+| `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
 | `-fakeunits N` | rendering and selection stress test |
 
 `simbench` prints the `-yaw/-pitch` that center each commander.

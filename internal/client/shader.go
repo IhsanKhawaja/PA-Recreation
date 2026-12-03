@@ -53,9 +53,11 @@ in vec3 fragNormal;
 in vec4 fragColor;
 uniform vec4 colDiffuse;
 uniform vec3 sunDir;
+uniform float emissive; // 0 = fully lit by the sun, 1 = full albedo regardless of light
 out vec4 finalColor;
 void main() {
     float light = 0.3 + 0.7 * max(dot(normalize(fragNormal), sunDir), 0.0);
+    light = mix(light, 1.0, emissive);
     finalColor = vec4(fragColor.rgb * colDiffuse.rgb * light, fragColor.a * colDiffuse.a);
 }
 `
@@ -63,6 +65,13 @@ void main() {
 // lighting holds the two shaders. Materials borrow them; lighting owns them.
 type lighting struct {
 	plain, instanced rl.Shader
+	emissiveLoc      int32 // "emissive" in the instanced shader
+}
+
+// setEmissive sets how much instanced draws ignore the sun (0..1) until it
+// is set again. Callers that raise it reset it to 0 after their draw.
+func (l *lighting) setEmissive(v float32) {
+	rl.SetShaderValue(l.instanced, l.emissiveLoc, []float32{v}, rl.ShaderUniformFloat)
 }
 
 func loadLighting() (*lighting, error) {
@@ -76,7 +85,9 @@ func loadLighting() (*lighting, error) {
 	sun := []float32{float32(sunDir.X), float32(sunDir.Y), float32(sunDir.Z)}
 	for _, sh := range []rl.Shader{l.plain, l.instanced} {
 		rl.SetShaderValue(sh, rl.GetShaderLocation(sh, "sunDir"), sun, rl.ShaderUniformVec3)
+		rl.SetShaderValue(sh, rl.GetShaderLocation(sh, "emissive"), []float32{0}, rl.ShaderUniformFloat)
 	}
+	l.emissiveLoc = rl.GetShaderLocation(l.instanced, "emissive")
 	return l, nil
 }
 

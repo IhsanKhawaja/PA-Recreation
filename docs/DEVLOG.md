@@ -305,6 +305,17 @@ Agent-driven development log. One entry per task.
 - **What went wrong:** Docs drifted: ARCHITECTURE's Client section was three PRs out of date, and some TASKS follow-ups were written without checkboxes, so they never showed as done. The `-race` vs normal-build hash difference (FMA) was found late and is still open. Auto-mode blocked one merge; worktree isolation refused several compound commands.
 - **How I steered / corrected the agent:** Ihsan sequenced the work (hold for #1; #13 → #5 → #7), set the MD-conflict rule, authorized merges, set up the Haiku reviewer with standing merge permission, and asked for this handoff before closing the session.
 
+## 2026-12-03 (night) — T0: brighter metal-spot pads, factory panel demo screenshot
+- **Session/branch:** `client/spot-pads-factory-shot` from fresh `main` → PR to main. Scope: `internal/client` and `cmd/game` only (a parallel agent is changing sim/protocol for combat).
+- **What was built:**
+  - Metal-spot pads: the shared fragment shader gets an `emissive` uniform (0 by default) that blends the light factor toward 1. The pads draw at 0.8 with a brighter gold (255, 215, 40), then reset it to 0 so units keep normal sun shading. Before/after: `docs/screenshots/t0-spots-before.png`, `t0-spots-after.png`.
+  - `-demo-factory` (with `-screenshot`): `cmd/game/demo.go` has the commander build a bot factory on the closest valid site, steps the game (AI driver included) until it's finished, and queues 3 raiders, 1 fabricator and 2 heavies. All of it goes through protocol Commands and `Step`; the world is only read to choose the site with `CanPlace`. The camera aims at the factory unless `-yaw/-pitch` are given, and `Config.DemoFactory` makes `demoSetup` select only finished local factories. Screenshot: `docs/screenshots/t0-factory-panel.png`.
+  - Small fix found in that screenshot: the factory panel title ran off the right edge of the screen. `drawPanelTitle` now shifts it left to fit.
+  - `TestIsFactory` for the new selection helper.
+- **What worked:** The existing screenshot hook made both checks quick to verify by looking at the PNGs. The factory finishes in about 30 s of game time with the commander alone, so no extra economy scripting was needed.
+- **What went wrong:** Nothing major. The first factory shot used `-dist 1.4`, which is too close to see anything but the factory; `-dist 2.2` shows the base and nearby pads.
+- **How I steered / corrected the agent:** PM-delegated overnight subagent, no human steering.
+
 ## 2026-12-03 (night) — Phase 2 T1: combat core
 - **Session/branch:** `phase2/combat-core` from fresh `main` → PR to main. PM-delegated overnight subagent.
 - **What was built:**

@@ -43,6 +43,9 @@ type Config struct {
 	// ("metal", "water" or "land") moves the cursor onto such a spot.
 	DemoPlace  protocol.DefID
 	DemoTarget string
+	// DemoFactory selects only the local player's finished factories, so the
+	// capture shows the factory panel (cmd/game builds one first).
+	DemoFactory bool
 }
 
 // App owns the window, camera and render state.
