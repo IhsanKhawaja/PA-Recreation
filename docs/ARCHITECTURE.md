@@ -146,7 +146,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   way (`removeUnit` in tests) is not a death. When an elimination leaves at most one player alive the
   game is over: `Snapshot.GameOver`, `Snapshot.Winner` = the survivor, or 0 for a draw (last commanders
   died in the same tick). After that `Step` keeps advancing ticks but ignores every command, and the
-  outcome never changes. `World.GameOver()` also returns the tick it ended on. `Player.Lost` counts each
+  outcome is frozen: `updateGameOver` returns at once, so a commander killed after game over (e.g. by a
+  shot fired earlier) dies like any unit but eliminates nobody. `World.GameOver()` also returns the tick it ended on. `Player.Lost` counts each
   player's destroyed units (stats). All of it is hashed. AI vs AI (`simbench -ai 1,2 -ticks 30000 -stop`,
   seed 1) ends at tick 23781, player 1 winning.
 - **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal

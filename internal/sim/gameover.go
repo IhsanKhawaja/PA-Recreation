@@ -23,11 +23,16 @@ import (
 //     so a one-player sandbox world never "wins" on its own.
 //   - After game over, Step keeps advancing ticks (units finish their orders,
 //     projectiles land) but applyCommands ignores every command, including
-//     the winner's. The outcome never changes again.
+//     the winner's. The outcome is frozen: a commander killed after game over
+//     (e.g. by a shot the loser fired earlier) dies like any unit but
+//     eliminates nobody, and nobody's units are destroyed for it.
 
 // updateGameOver runs right after removeDead. dead (removeDead's sorted list
 // of this tick's dead) decides which commanders died.
 func (w *World) updateGameOver() {
+	if w.gameOver {
+		return // the outcome is frozen: later commander deaths eliminate nobody
+	}
 	var out []protocol.PlayerID
 	for i := range w.Players {
 		p := &w.Players[i]
@@ -50,9 +55,6 @@ func (w *World) updateGameOver() {
 	}
 	w.removeDead()
 
-	if w.gameOver {
-		return
-	}
 	alive, survivor := 0, protocol.PlayerID(0)
 	for _, p := range w.Players {
 		if p.Alive {

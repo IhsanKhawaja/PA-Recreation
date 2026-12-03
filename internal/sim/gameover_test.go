@@ -199,3 +199,35 @@ func TestGameOverDeterministic(t *testing.T) {
 		t.Error("game-over state is not part of Hash")
 	}
 }
+
+// Once the game is over the outcome is frozen: the winner's commander dying
+// afterwards (say, to a shot the loser fired earlier) eliminates nobody and
+// destroys none of the winner's other units.
+func TestOutcomeFrozenAfterGameOver(t *testing.T) {
+	w := gameWorld(t)
+	c1 := cmdr(w, 1)
+	bot1 := spawn(t, w, defs.BotRaider, 1, c1.Pos.Norm())
+	cmdr(w, 2).Health = 0
+	w.Step(nil)
+	if over, winner, _ := w.GameOver(); !over || winner != 1 {
+		t.Fatalf("setup: GameOver() = %v, winner %d; want true, 1", over, winner)
+	}
+	c1.Health = 0
+	w.Step(nil)
+	if w.Unit(c1.ID) != nil {
+		t.Fatal("setup: player 1's commander did not die")
+	}
+	over, winner, _ := w.GameOver()
+	if !over || winner != 1 {
+		t.Errorf("GameOver() = %v, winner %d after the winner's commander died; want true, 1", over, winner)
+	}
+	if !w.Players[0].Alive {
+		t.Error("winner was eliminated after game over")
+	}
+	if w.Unit(bot1.ID) == nil {
+		t.Error("winner's bot was destroyed after game over")
+	}
+	if s := w.Snapshot(); !s.Players[0].Alive || s.Winner != 1 {
+		t.Errorf("snapshot: p1 alive %v, winner %d", s.Players[0].Alive, s.Winner)
+	}
+}
