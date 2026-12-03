@@ -49,7 +49,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [x] Follow-up (#9): right-click on an enemy unit sends `CmdAttack` (done in #10).
   - [x] Follow-up (#9): selection rings use immediate-mode lines. Measured in #8: 2000 selected units still at the 60 FPS vsync cap, so no change needed.
 - [ ] #10 Build menu, placement ghost, factory queue, resource bar (client side done in PR #19; waits on the sim filling the two new protocol fields, below)
-  - [ ] **Needs a decision (Ihsan):** #10 added `DefInfo.NeedsMetalSpot` and `UnitState.Queue` to protocol, but the sim doesn't fill them yet (one line each: `defs.Info` and `World.Snapshot`, outside Lane C). Until then the extractor ghost doesn't snap to or require metal spots, and the factory panel shows no queued counts.
+  - [x] Decided (Ihsan): option A. PR #22 fills `DefInfo.NeedsMetalSpot` (`defs.Info`) and `UnitState.Queue` (`World.Snapshot`). Tick #10 once #19 and #22 are both merged.
   - [ ] Follow-up (#10): no screenshot of the factory panel yet, because no factory exists until #7 lands. Its logic is unit tested.
 - [ ] (later) Context-sensitive hotkeys: the same key means different things depending on selection (e.g. P = build fabricator from the factory menu, P = patrol when units are selected)
 
