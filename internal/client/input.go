@@ -56,6 +56,10 @@ func (a *App) camView() camView {
 // out only through a.pending.
 func (a *App) handleInput(alpha float64) {
 	in := &a.input
+	if spectating(a.curr, localPlayer) {
+		a.spectatorInput()
+		return
+	}
 	a.demoSetup()
 	in.sel = in.sel.prune(a.curr.Units, localPlayer)
 
@@ -157,6 +161,22 @@ func (a *App) handleInput(alpha float64) {
 	}
 }
 
+// spectatorInput replaces handleInput once the local player can no longer
+// play (game over or eliminated): no orders, no menus, only quit and restart.
+// The camera keeps working (it reads its own input in OrbitCamera.Update).
+func (a *App) spectatorInput() {
+	a.input.enterSpectator()
+	a.pending = a.pending[:0]
+	for k := rl.GetKeyPressed(); k != 0 && a.cfg.ScreenshotPath == ""; k = rl.GetKeyPressed() {
+		switch spectatorKey(keyRune(k), a.cfg.Restart != nil) {
+		case specQuit:
+			a.quit = true
+		case specRestart:
+			a.restartReq = true
+		}
+	}
+}
+
 // queueBatch is how many units one click or hotkey queues (shift = 5).
 func queueBatch(shift bool) int {
 	if shift {
@@ -192,13 +212,15 @@ func (a *App) doAction(act action, shift bool) {
 	}
 }
 
-// keyRune maps a raylib key to the keymap's key value: 'a'..'z' or keyEsc.
+// keyRune maps a raylib key to the keymap's key value: 'a'..'z', keyEsc or keyEnter.
 func keyRune(k int32) rune {
 	switch {
 	case k >= rl.KeyA && k <= rl.KeyZ:
 		return 'a' + rune(k-rl.KeyA)
 	case k == rl.KeyEscape:
 		return keyEsc
+	case k == rl.KeyEnter || k == rl.KeyKpEnter:
+		return keyEnter
 	}
 	return 0
 }

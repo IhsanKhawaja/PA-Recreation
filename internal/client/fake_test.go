@@ -10,10 +10,13 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
+// northSea is a radius-500 body whose northern hemisphere (y > 0.1) is water.
+func northSea(dir mathx.Vec3) (float64, bool) { return 500, dir.Norm().Y > 0.1 }
+
 func TestFakeUnits(t *testing.T) {
-	surf := func(mathx.Vec3) float64 { return 500 }
+	slots := fakeSlots(500, northSea)
 	real := []protocol.UnitState{{ID: 1}, {ID: 2}}
-	a := fakeUnits(500, 10, 1, surf, slices.Clone(real))
+	a := fakeUnits(slots, 10, 1, northSea, slices.Clone(real))
 	if len(a) != 502 {
 		t.Fatalf("got %d units, want 502", len(a))
 	}
@@ -42,12 +45,58 @@ func TestFakeUnits(t *testing.T) {
 	if len(chassis) != numChassis || len(owners) != 2 {
 		t.Errorf("fakes cover %d chassis and %d owners, want %d and 2", len(chassis), len(owners), numChassis)
 	}
-	b := fakeUnits(500, 10, 1, surf, nil)
+	b := fakeUnits(slots, 10, 1, northSea, nil)
 	if !reflect.DeepEqual(a[2:], b) {
 		t.Error("fakeUnits is not deterministic")
 	}
-	c := fakeUnits(500, 11, 1, surf, nil)
-	if c[0].Pos == b[0].Pos || c[4].Pos != b[4].Pos {
-		t.Error("mobile fakes should drift between ticks and structures should not")
+	c := fakeUnits(slots, 11, 1, northSea, nil)
+	if c[0].Pos == b[0].Pos || c[2].Pos == b[2].Pos || c[4].Pos != b[4].Pos {
+		t.Error("mobile fakes (land, air) should move between ticks and structures should not")
+	}
+}
+
+// Naval fakes stand on water and land fakes (units and structures) on land,
+// at every tick of their sway.
+func TestFakeUnitsLayers(t *testing.T) {
+	slots := fakeSlots(600, northSea)
+	seen := map[protocol.Layer]int{}
+	for _, tick := range []uint64{0, 37, 150, 400, 999} {
+		for _, u := range fakeUnits(slots, tick, 1, northSea, nil) {
+			_, water := northSea(u.Pos)
+			seen[u.Layer]++
+			if !layerFits(u.Layer, water) {
+				t.Fatalf("tick %d: fake %d (layer %v) on water=%v", tick, u.ID, u.Layer, water)
+			}
+		}
+	}
+	if seen[protocol.LayerNaval] == 0 || seen[protocol.LayerLand] == 0 || seen[protocol.LayerAir] == 0 {
+		t.Fatalf("layers covered: %v", seen)
+	}
+	// The check can fail: unconstrained lattice points put naval fakes on land.
+	onLand := 0
+	for i := 0; i < 600; i++ {
+		if _, w := northSea(fibonacci(i, 600)); fakeLayer(fakeChassis(i)) == protocol.LayerNaval && !w {
+			onLand++
+		}
+	}
+	if onLand == 0 {
+		t.Fatal("test terrain too easy: the plain lattice already puts every naval fake on water")
+	}
+	// Homes are distinct.
+	for i := range slots {
+		for j := i + 1; j < len(slots); j++ {
+			if slots[i] == slots[j] {
+				t.Fatalf("fakes %d and %d share a home", i, j)
+			}
+		}
+	}
+}
+
+func TestFakeSlotsFallback(t *testing.T) {
+	// No water at all: naval fakes keep their lattice point instead of hanging.
+	allLand := func(mathx.Vec3) (float64, bool) { return 500, false }
+	slots := fakeSlots(60, allLand)
+	if len(slots) != 60 {
+		t.Fatalf("got %d slots, want 60", len(slots))
 	}
 }

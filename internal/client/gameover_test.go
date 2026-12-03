@@ -32,3 +32,49 @@ func TestGameOverBanner(t *testing.T) {
 		t.Errorf("player 2 on player 1's victory: %q, want DEFEAT", b.title)
 	}
 }
+
+func TestSpectatorMode(t *testing.T) {
+	playing := protocol.Snapshot{Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2, Alive: true}}}
+	over := protocol.Snapshot{Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2}}, GameOver: true, Winner: 1}
+	if spectating(playing, localPlayer) {
+		t.Error("spectating while the game is on")
+	}
+	if !spectating(over, localPlayer) {
+		t.Error("not spectating after game over (even as the winner)")
+	}
+
+	cases := []struct {
+		key        rune
+		canRestart bool
+		want       spectatorAction
+	}{
+		{keyEsc, true, specQuit},
+		{keyEsc, false, specQuit},
+		{keyEnter, true, specRestart},
+		{keyEnter, false, specNone},
+		{'r', true, specNone}, // letters stay reserved for hotkeys
+		{'s', true, specNone},
+	}
+	for _, c := range cases {
+		if got := spectatorKey(c.key, c.canRestart); got != c.want {
+			t.Errorf("key %q canRestart %v: %v, want %v", c.key, c.canRestart, got, c.want)
+		}
+	}
+	if gameOverHint(true) == gameOverHint(false) {
+		t.Error("the hint should mention restart only when it is available")
+	}
+}
+
+func TestEnterSpectatorDropsOrders(t *testing.T) {
+	in := inputState{
+		sel: selection{1, 2}, dragging: true, attackMode: true,
+		menuOpen: true, placing: "mex", placeShown: true,
+		roles:     roles{builders: []protocol.EntityID{1}, factories: []protocol.EntityID{2}},
+		buildRows: []screenRect{{}}, factoryRows: []screenRect{{}},
+	}
+	in.enterSpectator()
+	if len(in.sel) != 0 || in.dragging || in.attackMode || in.menuOpen || in.placing != "" || in.placeShown ||
+		len(in.roles.builders) != 0 || len(in.roles.factories) != 0 || len(in.buildRows) != 0 || len(in.factoryRows) != 0 {
+		t.Errorf("spectator state still holds orders or menus: %+v", in)
+	}
+}

@@ -28,6 +28,9 @@ const (
 // keyEsc is the key value used for Escape in the keymap (letters are 'a'..'z').
 const keyEsc rune = 0x1b
 
+// keyEnter is the key value used for Enter (only the spectator screen uses it).
+const keyEnter rune = '\r'
+
 type actionKind uint8
 
 const (

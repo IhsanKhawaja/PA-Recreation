@@ -1,6 +1,9 @@
 package client
 
 import (
+	"cmp"
+	"slices"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -28,6 +31,16 @@ func (a *App) ground(body protocol.BodyID, dir mathx.Vec3) (float64, bool) {
 	return 0, false
 }
 
+// unitLocal is a targetFunc over this frame's unit views: the planet-local
+// center of unit id as drawn (a.units is sorted by ID, like the snapshot).
+func (a *App) unitLocal(id protocol.EntityID, body protocol.BodyID) (mathx.Vec3, bool) {
+	i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+	if !ok || a.units[i].state.Body != body {
+		return mathx.Vec3{}, false
+	}
+	return a.units[i].local, true
+}
+
 // unitRadius is a def's drawn radius (5 when unknown, like interpolateUnits).
 func (a *App) unitRadius(def protocol.DefID) float64 {
 	if r := a.catalog[def].Radius; r > 0 {
@@ -46,7 +59,7 @@ func (a *App) noteSnapshot() {
 // frame time.
 func (a *App) drawCombat(alpha float64) {
 	c := &a.combat
-	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, c.shots[:0])
+	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
 	if len(c.mats) != len(teamColors) {
 		c.mats = make([][]rl.Matrix, len(teamColors))
 	}
@@ -92,21 +105,28 @@ const (
 )
 
 // drawBars draws health and build-progress bars (2D pass) for units that are
-// damaged, selected or under construction, on the camera-facing side only.
+// damaged, selected or under construction, on the camera-facing side only;
+// units near the limb or far from the camera lose theirs unless selected
+// (barsCulled).
 // It uses this frame's projected units from handleInput.
 func (a *App) drawBars() {
 	in := &a.input
 	if len(in.projected) != len(a.units) {
 		return
 	}
+	camPos := a.camView().Pos
 	for i := range a.units {
 		v := &a.units[i]
 		p := &in.projected[i]
 		if !p.Visible {
 			continue
 		}
-		health, build := unitBars(v.state, in.sel.has(v.state.ID))
+		selected := in.sel.has(v.state.ID)
+		health, build := unitBars(v.state, selected)
 		if !health && !build {
+			continue
+		}
+		if barsCulled(v.up, camPos.Sub(v.center), a.bodyRadius(v.state.Body), selected) {
 			continue
 		}
 		// Screen-space offset above the projected disc: works at any camera pitch.
