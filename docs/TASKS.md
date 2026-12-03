@@ -21,7 +21,8 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 - [x] #1 Kickoff: shared unit entity core + DefInfo catalog (blocker)
 - Unit-free parts started in parallel by the lane agents: #4 (A* library), #6 (econ math), #9 (selection/command logic)
 ### Lane A: movement (internal/sim/nav, units)
-- [ ] #2 Surface steering + snapping to terrain, per-layer passability
+- [x] #2 Surface steering + snapping to terrain, per-layer passability
+  - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units. `Unit.move.blocked` is not in `Hash()` yet (positions diverge right after, so desyncs are still caught a tick later)
 - [ ] #3 Local avoidance / separation
 - [ ] #4 A* over icosphere cells (land vs naval graphs) — **partial:** `internal/sim/nav` done (A*, components, closest-reachable fallback, smoothing, tests, benchmark: 0.45 ms worst case)
   - [ ] Follow-up (after #1 + #2): build a `nav.Mesh` per body at planet load, request a path once per move order, and have units follow `Path.Waypoints` with the steering/avoidance from #2/#3; final leg goes to the exact ordered point when `Reached`

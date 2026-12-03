@@ -31,6 +31,8 @@ type Unit struct {
 
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
+
+	move moveState // Lane A: movement bookkeeping for Orders[0] (movement.go)
 }
 
 // OrderKind is what a unit has been told to do.
@@ -155,6 +157,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 	switch c.Kind {
 	case protocol.CmdStop:
 		u.Orders = nil
+		u.move = moveState{}
 	case protocol.CmdMove, protocol.CmdAttackMove:
 		if !mobile || c.Body != u.Body || w.Body(c.Body) == nil {
 			return
@@ -199,6 +202,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 func (u *Unit) addOrder(o Order, appendIt bool) {
 	if !appendIt {
 		u.Orders = u.Orders[:0]
+		u.move = moveState{} // the current order changed
 	}
 	u.Orders = append(u.Orders, o)
 }
