@@ -313,10 +313,12 @@ const demoTransferMaxTicks = 5 * 60 * sim.TickRate
 // stage "transit" it stops halfway and returns a side-on camera direction
 // for the home planet; with "landed" it waits for the landing, orders the new
 // fabricator to build an extractor on the spot, runs 4 s, and returns the
-// spot's direction (pair with -focus 2).
+// spot's direction (pair with -focus 2). With "ready" it stops once the
+// lander is built (not sent) and returns the spot's direction, for the
+// landing-preview capture (-focus 2 -demo-target water|land).
 func demoTransfer(world *sim.World, game client.Sim, stage string) (mathx.Vec3, bool) {
-	if stage != "transit" && stage != "landed" {
-		fmt.Fprintf(os.Stderr, "demo-transfer: want transit or landed, got %q\n", stage)
+	if stage != "transit" && stage != "landed" && stage != "ready" {
+		fmt.Fprintf(os.Stderr, "demo-transfer: want transit, landed or ready, got %q\n", stage)
 		return mathx.Vec3{}, false
 	}
 	moon := world.Body(sim.MoonID)
@@ -366,6 +368,11 @@ func demoTransfer(world *sim.World, game client.Sim, stage string) (mathx.Vec3, 
 	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{launcher.ID}, Def: defs.OrbitalLander, Count: 1}})
 	if !wait("lander", func() bool { lander, ok = own(defs.OrbitalLander); return ok }) {
 		return mathx.Vec3{}, false
+	}
+	if stage == "ready" {
+		// T13: stop before the transfer, so a capture with -focus 2 and
+		// -demo-target water|land shows the landing preview on the moon.
+		return spot, true
 	}
 	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdTransfer, Units: []protocol.EntityID{lander.ID}, Body: sim.MoonID, Pos: spot}})
 	u := world.Unit(lander.ID)
