@@ -112,10 +112,10 @@ func findLauncher() protocol.DefID {
 }
 
 // isStrike reports whether def is an orbital unit that can hit the surface
-// (land or naval): a laser satellite.
+// (land or naval): a laser satellite. Transports (CanTransfer) never are.
 func isStrike(def protocol.DefID) bool {
 	d := defs.Get(def)
-	return d != nil && d.Layer == protocol.LayerOrbital &&
+	return d != nil && d.Layer == protocol.LayerOrbital && !d.CanTransfer &&
 		(canHit(def, protocol.LayerLand) || canHit(def, protocol.LayerNaval))
 }
 
@@ -322,6 +322,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 	for i := range s.Units { // sorted by ID
 		u := &s.Units[i]
 		d := defs.Get(u.Def)
+		// Only the AI's own body counts: units on other bodies, and units
+		// in transit (Body 0, Pos in system coordinates), are neither
+		// threats, targets nor the AI's army (TestAIIgnoresOtherBodies).
 		if d == nil || u.Body != p.td.Body {
 			continue
 		}
@@ -386,7 +389,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if u.Built >= 1 && u.Orders == 0 {
 				p.builders = append(p.builders, *u)
 			}
-		case d.Weapon.Range > 0 && d.Speed > 0:
+		case d.Weapon.Range > 0 && d.Speed > 0 && !d.CanTransfer: // transports aren't combat units
 			if u.Built >= 1 {
 				s := soldier{id: u.ID, def: u.Def, layer: u.Layer, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
 				if u.Layer == protocol.LayerNaval {
@@ -874,8 +877,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
 			switch {
-			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
-				// unarmed and not a builder: nothing to do with it
+			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0 || d.CanTransfer:
+				// unarmed and not a builder, or a transport (the orbital
+				// lander): nothing the AI does with it
 			case len(d.Builds) > 0:
 				// A naval fabricator can't reach the AI's land sites: it
 				// would sit on its first order forever, counted as a fab.

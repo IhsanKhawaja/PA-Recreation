@@ -202,6 +202,50 @@ func TestAILaserAttacksCommander(t *testing.T) {
 	}
 }
 
+// Enemy units in transit (Body 0) or on another body are not contacts, even
+// at coordinates that look like the AI's base: no defense, no orbital
+// counter. The AI's own lander (a transport, unarmed) is never in its army,
+// and the launcher never queues one.
+func TestAIIgnoresOtherBodies(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	for i := range 3 {
+		sc.add(2, protocol.EntityID(10+i), defs.BotRaider, sc.at(30, float64(i)), 0)
+	}
+	sc.add(2, 13, defs.OrbitalLander, sc.orbit(sc.at(30, 3)), 0)
+	sc.add(2, 130, launcher, sc.at(60, 0), 0)
+	sc.add(1, 50, defs.BotHeavy, sc.at(40, 0), 0)
+	sc.add(1, 51, defs.OrbitalLaser, sc.orbit(sc.at(40, 1)), 0)
+	sc.add(1, 52, defs.OrbitalLander, sc.orbit(sc.at(40, 2)), 0)
+	sc.unit(50).Body = 0 // in transit
+	sc.unit(51).Body = sc.td.Body + 1
+	sc.unit(52).Body = 0
+	cmds := p.Think(incomeSnap(sc, 0, 5))
+	if got := army(cmds); len(got) != 0 {
+		t.Fatalf("enemies off the AI's body drew army orders: %+v", got)
+	}
+	if got := queued(cmds); len(got) != 0 {
+		t.Fatalf("launcher queued %v; want nothing (no orbital threat on this body, weak economy)", got)
+	}
+	if len(p.enemies) != 1 || p.enemies[0].id != 1 || p.enemyOrbit != 0 || p.enemyStrike != 0 {
+		t.Fatalf("enemies %+v, enemyOrbit %d, enemyStrike %d; want only the commander", p.enemies, p.enemyOrbit, p.enemyStrike)
+	}
+	for _, s := range p.army {
+		if s.id == 13 {
+			t.Fatal("the lander is in the army")
+		}
+	}
+	if isStrike(defs.OrbitalLander) {
+		t.Fatal("isStrike(lander)")
+	}
+	// The same enemies on the AI's body are threats: the test can fail.
+	sc.unit(50).Body, sc.unit(51).Body = sc.td.Body, sc.td.Body
+	cmds = p.Think(incomeSnap(sc, 20, 5))
+	if p.enemyStrike != 1 || len(army(cmds)) == 0 {
+		t.Fatalf("enemies on the AI's body: enemyStrike %d, army orders %+v; want 1 and some", p.enemyStrike, army(cmds))
+	}
+}
+
 // builds returns the CmdBuild commands in cmds.
 func builds(cmds []protocol.Command) []protocol.Command {
 	var out []protocol.Command
