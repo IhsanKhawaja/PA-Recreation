@@ -79,9 +79,14 @@ type World struct {
 	Players []Player
 	Units   []*Unit // sorted by ID (IDs only grow, so appending keeps it sorted)
 
-	pathRequests uint64     // A* searches run so far (movement.go); stats and tests only
-	sep          separation // separation scratch, reused every tick (avoidance.go)
-	builds       []BuildJob // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
+	Projectiles []Projectile          // shots in flight, sorted by ID (combat.go)
+	nextProjID  protocol.ProjectileID // last projectile ID handed out; own ID space, never reused
+
+	pathRequests uint64              // A* searches run so far (movement.go); stats and tests only
+	sep          separation          // separation scratch, reused every tick (avoidance.go)
+	builds       []BuildJob          // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
+	cgrid        combatGrid          // target-search scratch, rebuilt every tick (combat.go)
+	deadScratch  []protocol.EntityID // removeDead scratch (combat.go)
 }
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
@@ -185,14 +190,23 @@ func (w *World) Body(id protocol.BodyID) *Body {
 // parallel work does not collide:
 //
 //	applyCommands      unit.go      commands -> unit orders (shared)
+//	updateCombat       combat.go    attack orders, targeting, firing (Phase 2)
 //	updateMovement     movement.go  Lane A
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
+//	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
+//	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
+//
+// A unit killed during a tick still finishes that tick's later phases and
+// is removed at the end, so every phase sees the same set of units.
 func (w *World) Step(cmds []protocol.Command) {
 	w.applyCommands(cmds)
+	w.updateCombat()
 	w.updateMovement()
 	w.updateEconomy()
 	w.updateConstruction()
+	w.updateProjectiles()
+	w.removeDead()
 	for _, b := range w.Bodies {
 		b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
 	}

@@ -181,7 +181,9 @@ func TestCommandsBecomeOrders(t *testing.T) {
 		t.Fatal("attacking own unit should be ignored")
 	}
 	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdAttack, Units: []protocol.EntityID{mine.ID}, Target: theirs.ID}})
-	if len(mine.Orders) != 1 || mine.Orders[0].Kind != OrderAttack || mine.Orders[0].Target != theirs.ID {
+	// The enemy commander is out of range, so combat puts a chase move in
+	// front of the attack order in the same Step.
+	if len(mine.Orders) != 2 || !mine.isChase() || mine.Orders[1].Kind != OrderAttack || mine.Orders[1].Target != theirs.ID {
 		t.Fatalf("attack orders = %+v", mine.Orders)
 	}
 

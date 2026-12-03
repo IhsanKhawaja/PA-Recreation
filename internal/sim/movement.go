@@ -102,6 +102,9 @@ func (w *World) updateMovement() {
 		if o.Kind != OrderMove && o.Kind != OrderAttackMove {
 			continue
 		}
+		if o.Kind == OrderAttackMove && u.combat.target != 0 {
+			continue // engaging (combat.go): hold position, resume when the target is gone
+		}
 		b := w.Body(u.Body)
 		if b == nil || b.Terrain == nil || o.Body != u.Body {
 			u.popOrder()

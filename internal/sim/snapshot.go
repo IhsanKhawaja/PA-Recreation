@@ -40,6 +40,12 @@ func (w *World) Snapshot() protocol.Snapshot {
 			Orders: len(u.Orders),
 		})
 	}
+	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
+	for _, p := range w.Projectiles {
+		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
+			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: p.Target,
+		})
+	}
 	return s
 }
 
@@ -149,6 +155,18 @@ func (w *World) Hash() uint64 {
 			vec(a.Pos)
 			str(string(a.Def))
 		}
+		u.combat.hashInto(u64, vec) // Phase 2 weapon bookkeeping (combat.go)
+	}
+	u64(uint64(w.nextProjID))
+	u64(uint64(len(w.Projectiles)))
+	for _, p := range w.Projectiles {
+		u64(uint64(p.ID)<<32 | uint64(p.Owner)<<16 | uint64(p.Body))
+		u64(uint64(p.Shooter)<<32 | uint64(p.Target))
+		vec(p.Pos)
+		vec(p.Aim)
+		f64(p.Speed)
+		f64(p.Damage)
+		u64(uint64(p.Age))
 	}
 	return h.Sum64()
 }
