@@ -229,6 +229,38 @@ func TestRaySurfaceOnPlanet(t *testing.T) {
 	}
 }
 
+// A ray straight at the center always hits, including over water, where the
+// visible surface is the sea level = the inner search sphere (T7a: the hover
+// readout flickered off when the camera aimed at a sea cell on a moon far
+// from the origin).
+func TestRaySurfaceAtCenterOverWaterHits(t *testing.T) {
+	pl := planet.Generate(rand.New(rand.NewPCG(5, 5)), planet.Params{Radius: 250, Subdiv: 4, WaterFraction: 0.5, MetalSpots: 0})
+	loc := geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)
+	surface := make([]float64, len(pl.Heights))
+	for i, h := range pl.Heights {
+		surface[i] = max(h, pl.SeaLevel)
+	}
+	center := mathx.V3(1508.2, -388.17, -1254.85)
+	r := rand.New(rand.NewPCG(3, 3))
+	water := 0
+	for i := 0; i < 2000; i++ {
+		cam := center.Add(randDir(r).Scale(800))
+		p, cell, ok := loc.RaySurface(cam, center.Sub(cam).Norm(), center, surface)
+		if !ok {
+			t.Fatalf("ray %d at the center missed", i)
+		}
+		if pl.Water[cell] {
+			water++
+		}
+		if math.Abs(p.Len()-loc.Interpolate(p, surface)) > 1e-3 {
+			t.Fatalf("hit at radius %.4f, surface %.4f", p.Len(), loc.Interpolate(p, surface))
+		}
+	}
+	if water < 500 {
+		t.Fatalf("only %d rays hit water; the test needs sea hits", water)
+	}
+}
+
 func BenchmarkRaySurface(b *testing.B) {
 	pl := planet.Generate(rand.New(rand.NewPCG(9, 9)), planet.Params{Radius: 500, Subdiv: 5, WaterFraction: 0.35})
 	loc := geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)

@@ -193,7 +193,10 @@ func (l *Locator) RaySurface(origin, dir, center mathx.Vec3, surface []float64) 
 	}
 	// End of the search segment: the inner sphere (always below ground),
 	// or the far side of the outer sphere for rays that skim past it.
-	t1, hit := RaySphere(origin, dir, center, minR)
+	// The inner sphere is pulled in a little: where the surface is at minR
+	// (a flat sea is the minimum of max(height, sea)), the hit sits exactly
+	// at t1 and rounding could leave it a hair above, so the march missed.
+	t1, hit := RaySphere(origin, dir, center, minR-1e-6*maxR-1e-9)
 	if !hit {
 		oc := origin.Sub(center)
 		a, b := dir.Dot(dir), oc.Dot(dir)
