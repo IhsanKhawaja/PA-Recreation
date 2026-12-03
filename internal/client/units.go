@@ -18,6 +18,7 @@ type unitView struct {
 	state  protocol.UnitState
 	info   protocol.DefInfo
 	center mathx.Vec3 // world-space center of the drawn shape (for picking)
+	local  mathx.Vec3 // the same center, planet-local (for aiming new shots)
 	radius float64    // picking radius: covers the drawn shape
 	xform  affine     // mesh space -> world space for the chassis mesh
 	ground mathx.Vec3 // world-space point on the surface under the unit
@@ -62,6 +63,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			state:  u,
 			info:   info,
 			center: ground.Add(up.Scale(half)),
+			local:  local.Add(up.Scale(half)),
 			radius: max(half, r*s*1.2),
 			xform:  instanceTransform(shape, ground, up, fwd, r, s),
 			ground: ground,

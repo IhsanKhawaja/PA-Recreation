@@ -31,7 +31,7 @@ func TestInterpolateProjectilesByID(t *testing.T) {
 		shot(3, 2, mathx.V3(0, 20, 520)), // fired this tick
 		shot(4, 2, mathx.V3(10, 10, 520)),
 	}
-	got := interpolateProjectiles(prev, curr, 0.25, flatGround, nil)
+	got := interpolateProjectiles(prev, curr, 0.25, flatGround, nil, nil)
 	if len(got) != 3 {
 		t.Fatalf("got %d projectiles, want 3 (the one that hit is dropped)", len(got))
 	}
@@ -55,7 +55,7 @@ func TestInterpolateProjectilesByID(t *testing.T) {
 func TestInterpolateProjectilesLiftsBelowGround(t *testing.T) {
 	// A long straight shot dips 6 units below the curve: drawn at ground + clearance.
 	low := shot(1, 1, mathx.V3(0, 0, 494))
-	got := interpolateProjectiles(nil, []protocol.ProjectileState{low}, 0, flatGround, nil)
+	got := interpolateProjectiles(nil, []protocol.ProjectileState{low}, 0, flatGround, nil, nil)
 	if r := got[0].local.Len(); math.Abs(r-(500+projectileClearance)) > 1e-9 {
 		t.Errorf("lifted radius %v, want %v", r, 500+projectileClearance)
 	}
@@ -65,7 +65,7 @@ func TestInterpolateProjectilesLiftsBelowGround(t *testing.T) {
 	// High shots and unknown bodies are left alone.
 	high := shot(2, 1, mathx.V3(0, 0, 540))
 	other := protocol.ProjectileState{ID: 3, Owner: 1, Body: 7, Pos: mathx.V3(0, 0, 100)}
-	got = interpolateProjectiles(nil, []protocol.ProjectileState{high, other}, 0, flatGround, got[:0])
+	got = interpolateProjectiles(nil, []protocol.ProjectileState{high, other}, 0, flatGround, nil, got[:0])
 	if got[0].local != high.Pos || got[1].local != other.Pos {
 		t.Errorf("unexpected lift: %v %v", got[0].local, got[1].local)
 	}
@@ -74,9 +74,73 @@ func TestInterpolateProjectilesLiftsBelowGround(t *testing.T) {
 func TestInterpolateProjectilesBodyChangeSnaps(t *testing.T) {
 	prev := []protocol.ProjectileState{{ID: 1, Body: 2, Pos: mathx.V3(0, 0, 900)}}
 	curr := []protocol.ProjectileState{shot(1, 1, mathx.V3(0, 0, 520))}
-	got := interpolateProjectiles(prev, curr, 0.5, flatGround, nil)
+	got := interpolateProjectiles(prev, curr, 0.5, flatGround, nil, nil)
 	if got[0].local != curr[0].Pos {
 		t.Errorf("lerped across bodies: %v", got[0].local)
+	}
+}
+
+func TestInterpolateProjectilesAimsNewShotsAtTarget(t *testing.T) {
+	// Unit 5 is on body 1 at (100, 0, 520); unit 6 is on body 2; unit 7 is gone.
+	target := func(id protocol.EntityID, body protocol.BodyID) (mathx.Vec3, bool) {
+		switch {
+		case id == 5 && body == 1:
+			return mathx.V3(100, 0, 520), true
+		case id == 6 && body == 2:
+			return mathx.V3(0, 0, 900), true
+		}
+		return mathx.Vec3{}, false
+	}
+	aimed := func(id protocol.ProjectileID, tgt protocol.EntityID) protocol.ProjectileState {
+		p := shot(id, 1, mathx.V3(0, 0, 520))
+		p.Target = tgt
+		return p
+	}
+	prev := []protocol.ProjectileState{shot(1, 1, mathx.V3(0, 10, 520))}
+	curr := []protocol.ProjectileState{
+		aimed(1, 5), // in flight: direction from motion, not the target
+		aimed(2, 5), // new: aimed at unit 5
+		aimed(3, 6), // new, target on another body: no direction
+		aimed(4, 7), // new, target gone: no direction
+		aimed(5, 0), // new, no target
+	}
+	got := interpolateProjectiles(prev, curr, 0.5, flatGround, target, nil)
+	if want := mathx.V3(0, -1, 0); !got[0].dir.ApproxEq(want, 1e-9) {
+		t.Errorf("in-flight shot dir %v, want %v (from motion)", got[0].dir, want)
+	}
+	if want := mathx.V3(1, 0, 0); !got[1].dir.ApproxEq(want, 1e-9) {
+		t.Errorf("new shot dir %v, want %v (toward its target)", got[1].dir, want)
+	}
+	for _, g := range got[2:] {
+		if g.dir != (mathx.Vec3{}) {
+			t.Errorf("new shot without a usable target got dir %v", g.dir)
+		}
+	}
+	if got[1].local != curr[1].Pos {
+		t.Errorf("aiming moved the shot: %v", got[1].local)
+	}
+}
+
+func TestBarsCulled(t *testing.T) {
+	const r = 500.0
+	up := mathx.V3(0, 0, 1)
+	cases := []struct {
+		name     string
+		toCam    mathx.Vec3
+		selected bool
+		want     bool
+	}{
+		{"facing the camera, default zoom", mathx.V3(0, 0, 1100), false, false},
+		{"near the limb", mathx.V3(1000, 0, 100), false, true},
+		{"near the limb, selected", mathx.V3(1000, 0, 100), true, false},
+		{"zoomed far out", mathx.V3(0, 0, 2500), false, true},
+		{"zoomed far out, selected", mathx.V3(0, 0, 2500), true, false},
+		{"oblique but readable", mathx.V3(800, 0, 800), false, false},
+	}
+	for _, c := range cases {
+		if got := barsCulled(up, c.toCam, r, c.selected); got != c.want {
+			t.Errorf("%s: culled %v, want %v", c.name, got, c.want)
+		}
 	}
 }
 

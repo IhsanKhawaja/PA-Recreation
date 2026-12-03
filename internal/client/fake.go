@@ -18,13 +18,24 @@ const fakeIDBase protocol.EntityID = 1 << 30
 // fakeAirAltitude is how high fake air units fly above the surface.
 const fakeAirAltitude = 30.0
 
+// Fake unit drift: air units circle the body's Y axis; land and naval units
+// sway back and forth in longitude by up to fakeSway radians, and hold their
+// home spot on ticks where the sway would put them on the wrong terrain.
+const (
+	fakeAirDrift = 0.002 // radians per tick
+	fakeSway     = 0.03  // radians (~15 units on a 500 radius planet)
+	fakeSwayRate = 0.01  // radians of phase per tick
+)
+
+// fakeSlotTries bounds the search for a home slot on the right terrain.
+const fakeSlotTries = 64
+
+// fakeTerrain returns the visible ground radius (max(terrain, sea level))
+// under a planet-local direction, and whether that spot is water.
+type fakeTerrain func(dir mathx.Vec3) (ground float64, water bool)
+
 // fakeDefs are catalog entries for the fake units: one per chassis.
 func fakeDefs() []protocol.DefInfo {
-	layers := [numChassis]protocol.Layer{
-		protocol.ChassisSphere: protocol.LayerLand, protocol.ChassisBox: protocol.LayerLand,
-		protocol.ChassisCone: protocol.LayerAir, protocol.ChassisFlatBox: protocol.LayerNaval,
-		protocol.ChassisCylinder: protocol.LayerLand, protocol.ChassisBlock: protocol.LayerLand,
-	}
 	out := make([]protocol.DefInfo, numChassis)
 	for c := range out {
 		kind := protocol.DefUnit
@@ -33,41 +44,132 @@ func fakeDefs() []protocol.DefInfo {
 		}
 		out[c] = protocol.DefInfo{
 			ID: fakeDefID(protocol.Chassis(c)), Name: "fake", Kind: kind,
-			Layer: layers[c], Chassis: protocol.Chassis(c), Radius: 7,
+			Layer: fakeLayer(protocol.Chassis(c)), Chassis: protocol.Chassis(c), Radius: 7,
 		}
 	}
 	return out
+}
+
+// fakeLayer is the movement layer of a fake unit of chassis c.
+func fakeLayer(c protocol.Chassis) protocol.Layer {
+	switch c {
+	case protocol.ChassisCone:
+		return protocol.LayerAir
+	case protocol.ChassisFlatBox:
+		return protocol.LayerNaval
+	}
+	return protocol.LayerLand
 }
 
 func fakeDefID(c protocol.Chassis) protocol.DefID {
 	return protocol.DefID("fake_" + string(rune('0'+c)))
 }
 
-// fakeUnits appends n fake units for the given tick to out. They are spread
-// evenly over the body (Fibonacci lattice), cycle through every chassis in
-// runs of six with alternating owners 1 and 2, and mobile ones drift around
-// the body's Y axis so interpolation is exercised. surface returns the ground
-// radius in a direction. Pure and deterministic.
-func fakeUnits(n int, tick uint64, body protocol.BodyID, surface func(dir mathx.Vec3) float64, out []protocol.UnitState) []protocol.UnitState {
+// fakeChassis is the chassis of fake unit i: they cycle through every chassis.
+func fakeChassis(i int) protocol.Chassis { return protocol.Chassis(i % numChassis) }
+
+// fibonacci returns point i of an m-point Fibonacci lattice on the unit sphere.
+func fibonacci(i, m int) mathx.Vec3 {
 	golden := math.Pi * (3 - math.Sqrt(5))
+	y := 1 - 2*(float64(i)+0.5)/float64(m)
+	rad := math.Sqrt(1 - y*y)
+	lon := golden * float64(i)
+	return mathx.V3(rad*math.Cos(lon), y, rad*math.Sin(lon))
+}
+
+// layerFits reports whether a unit on layer l may stand on that terrain:
+// naval on water, land (units and structures) on land, air anywhere.
+func layerFits(l protocol.Layer, water bool) bool {
+	switch l {
+	case protocol.LayerAir:
+		return true
+	case protocol.LayerNaval:
+		return water
+	}
+	return !water
+}
+
+// fakeSlots chooses a home direction for each of n fake units, on terrain
+// its layer allows (naval on water, land on land). Homes come from a
+// 2n-point Fibonacci lattice: unit i starts looking at point 2i and takes
+// the first free point that fits within fakeSlotTries probes; if none does (a
+// planet with almost no water, say) it keeps point 2i. Run once at startup.
+// Pure and deterministic.
+func fakeSlots(n int, terrain fakeTerrain) []mathx.Vec3 {
+	m := 2 * n
+	used := make([]bool, m)
+	water := make([]int8, m) // 0 unknown, 1 land, 2 water: each point is looked up once
+	isWater := func(j int) bool {
+		if water[j] == 0 {
+			water[j] = 1
+			if _, w := terrain(fibonacci(j, m)); w {
+				water[j] = 2
+			}
+		}
+		return water[j] == 2
+	}
+	// The lattice runs pole to pole, so neighbors share terrain; stepping by
+	// ~0.618 m jumps across latitudes instead.
+	stride := max(1, int(float64(m)*0.618))
+	out := make([]mathx.Vec3, n)
+	for i := range out {
+		layer := fakeLayer(fakeChassis(i))
+		home := 2 * i
+		for k := range fakeSlotTries {
+			j := (2*i + k*stride) % m
+			if !used[j] && (layer == protocol.LayerAir || layerFits(layer, isWater(j))) {
+				home = j
+				break
+			}
+		}
+		used[home] = true
+		out[i] = fibonacci(home, m)
+	}
+	return out
+}
+
+// rotateY rotates v by angle radians around the Y axis (longitude).
+func rotateY(v mathx.Vec3, angle float64) mathx.Vec3 {
+	c, s := math.Cos(angle), math.Sin(angle)
+	return mathx.V3(v.X*c-v.Z*s, v.Y, v.X*s+v.Z*c)
+}
+
+// fakeUnits appends one fake unit per home slot (from fakeSlots) for the
+// given tick to out. They cycle through every chassis in runs of six with
+// alternating owners 1 and 2. Mobile ones move so interpolation is
+// exercised: air circles the Y axis, land and naval sway around their home
+// and stay there on ticks where the sway would leave their terrain.
+// Pure and deterministic.
+func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fakeTerrain, out []protocol.UnitState) []protocol.UnitState {
 	defs := fakeDefs()
-	for i := 0; i < n; i++ {
-		y := 1 - 2*(float64(i)+0.5)/float64(n)
-		rad := math.Sqrt(1 - y*y)
-		lon := golden * float64(i)
-		c := protocol.Chassis(i % numChassis)
+	for i, home := range slots {
+		c := fakeChassis(i)
+		layer := defs[c].Layer
 		mobile := c < protocol.ChassisCylinder
-		if mobile {
-			lon += float64(tick) * 0.002 * float64(1+i%3)
-		}
-		dir := mathx.V3(rad*math.Cos(lon), y, rad*math.Sin(lon))
-		h := surface(dir)
-		if c == protocol.ChassisCone {
-			h += fakeAirAltitude
-		}
+		dir := home
+		var ground float64
 		var fwd mathx.Vec3 // structures have no heading
+		switch {
+		case layer == protocol.LayerAir:
+			dir = rotateY(home, float64(tick)*fakeAirDrift*float64(1+i%3))
+			ground, _ = terrain(dir)
+		case mobile:
+			phase := float64(tick) * fakeSwayRate * float64(1+i%3)
+			moved := rotateY(home, fakeSway*math.Sin(phase))
+			g, w := terrain(moved)
+			if layerFits(layer, w) {
+				dir, ground = moved, g
+			} else {
+				ground, _ = terrain(home)
+			}
+		default:
+			ground, _ = terrain(home)
+		}
+		if layer == protocol.LayerAir {
+			ground += fakeAirAltitude
+		}
 		if mobile {
-			fwd = mathx.V3(-dir.Z, 0, dir.X) // d(dir)/d(lon): the drift direction
+			fwd = mathx.V3(-dir.Z, 0, dir.X) // d(dir)/d(lon): along the drift
 		}
 		built := 1.0
 		if i%17 == 16 {
@@ -81,8 +183,8 @@ func fakeUnits(n int, tick uint64, body protocol.BodyID, surface func(dir mathx.
 		health = min(health, 100*built)
 		out = append(out, protocol.UnitState{
 			ID: fakeIDBase + protocol.EntityID(i), Def: fakeDefID(c),
-			Owner: protocol.PlayerID(1 + (i/numChassis)%2), Layer: defs[c].Layer,
-			Body: body, Pos: dir.Scale(h), Forward: fwd,
+			Owner: protocol.PlayerID(1 + (i/numChassis)%2), Layer: layer,
+			Body: body, Pos: dir.Scale(ground), Forward: fwd,
 			Health: health, MaxHealth: 100, Built: built,
 		})
 	}

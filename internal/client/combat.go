@@ -30,12 +30,18 @@ type projectileView struct {
 // body under the planet-local direction dir; ok is false for an unknown body.
 type groundFunc func(body protocol.BodyID, dir mathx.Vec3) (r float64, ok bool)
 
+// targetFunc returns the planet-local position (on body) of the unit a
+// projectile is homing on, as drawn this frame; ok is false if it is gone or
+// on another body.
+type targetFunc func(id protocol.EntityID, body protocol.BodyID) (local mathx.Vec3, ok bool)
+
 // interpolateProjectiles lerps each projectile in curr from its position in
 // prev by ID (both slices are sorted by ID). A projectile only in curr was
-// fired this tick and is drawn where it is; one only in prev has hit and is
-// not drawn. Every position is lifted to at least projectileClearance above
-// the ground.
-func interpolateProjectiles(prev, curr []protocol.ProjectileState, alpha float64, ground groundFunc, out []projectileView) []projectileView {
+// fired this tick and is drawn where it is, pointed at its Target (via
+// target, which may be nil) so it reads as a streak from its first frame;
+// one only in prev has hit and is not drawn. Every position is lifted to at
+// least projectileClearance above the ground.
+func interpolateProjectiles(prev, curr []protocol.ProjectileState, alpha float64, ground groundFunc, target targetFunc, out []projectileView) []projectileView {
 	j := 0
 	for _, p := range curr {
 		for j < len(prev) && prev[j].ID < p.ID {
@@ -46,6 +52,12 @@ func interpolateProjectiles(prev, curr []protocol.ProjectileState, alpha float64
 			v.local = prev[j].Pos.Lerp(p.Pos, alpha)
 			if d := p.Pos.Sub(prev[j].Pos); d.LenSq() > 1e-12 {
 				v.dir = d.Norm()
+			}
+		} else if target != nil && p.Target != 0 {
+			if t, ok := target(p.Target, p.Body); ok {
+				if d := t.Sub(p.Pos); d.LenSq() > 1e-12 {
+					v.dir = d.Norm()
+				}
 			}
 		}
 		if g, ok := ground(p.Body, v.local); ok {
@@ -141,6 +153,33 @@ func unitBars(u protocol.UnitState, selected bool) (health, build bool) {
 
 // healthBarFraction is the health fraction shown in the bar.
 func healthBarFraction(u protocol.UnitState) float64 { return barFraction(u.Health, u.MaxHealth) }
+
+// Bar culling: bars of units seen edge-on near the planet's limb, or far from
+// the camera, pile up into unreadable blobs, so they are hidden unless the
+// unit is selected.
+const (
+	// barMinFacing is the smallest cosine between a unit's surface normal and
+	// its direction to the camera that still shows bars (0.25 = ~75 degrees).
+	barMinFacing = 0.25
+	// barMaxDist is the camera-to-unit distance, in body radii, past which
+	// bars are hidden. The default camera sees the near side between 2.2 and
+	// 3.0 radii away, so this only kicks in when zoomed out.
+	barMaxDist = 3.6
+)
+
+// barsCulled reports whether a unit's bars are hidden. normal is its unit
+// surface normal, toCam the vector from it to the camera, bodyRadius its
+// body's radius.
+func barsCulled(normal, toCam mathx.Vec3, bodyRadius float64, selected bool) bool {
+	if selected {
+		return false
+	}
+	d := toCam.Len()
+	if d < 1e-9 {
+		return false
+	}
+	return normal.Dot(toCam)/d < barMinFacing || d > barMaxDist*bodyRadius
+}
 
 // barWidth is the on-screen width of a unit's bars for a projected radius in
 // pixels, clamped so far-away units stay readable and close ones not huge.
