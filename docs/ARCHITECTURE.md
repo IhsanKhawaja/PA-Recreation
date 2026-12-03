@@ -187,15 +187,33 @@ without the client importing the sim.
   carry (production, weapons).
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
-  short, farther extractors (within 600 of the base), a vehicle factory, 2 turrets. Non-extractor sites
+  short, farther extractors (within a 600 walk of the base), a vehicle factory (a third one only while
+  metal storage is over half full), 2 turrets. Non-extractor sites
   are the nearest valid cells to the base with a 6-unit gap, never covering a metal spot. Sites are
   reserved for 60 s, so builders don't pick the same one. Factories queue one item at a time: a fabricator
-  first, then alternating light/heavy combat units (a second fabricator after 4). Idle combat units
-  attack-move at the enemy commander in waves of 6, growing by 2 up to 12.
+  first, then alternating light/heavy combat units (a second fabricator after 4).
+- **Walking distance.** At the first Think the AI runs Dijkstra over land cells from its base
+  (`landDistances`), and extractor sites are limited by that walk rather than straight-line distance. A
+  spot 200 away across a strait can be a 900-unit detour by land, which used to send builders (and the
+  commander) toward the enemy.
+- **Commander stays home.** Once a fabricator is finished, the commander only takes extractors within a
+  250 walk of the base; fabricators take the far ones. The AI never gives the commander army orders.
+- **Army** (`attack`): the AI keeps a `soldier` per finished combat unit (sorted by ID, merged with each
+  snapshot) with a role (home, wave, defend) and the target of its last order. Each Think, in order:
+  - *Defend:* an enemy mobile unit within 300 of the base, or within 120 of one of the AI's structures,
+    is a threat. Home and defend units attack-move at the threat closest to the base. Units already
+    heading there (target within 60) aren't re-ordered. With no threat left, defenders become home units.
+  - *Launch:* idle home units leave as a wave (6, growing by 2 up to 16; or half a wave after waiting
+    90 s) and attack-move at the enemy commander, or the enemy structure closest to the base if it has none.
+  - *Re-aim* (every 5 s): wave units within 200 of the enemy commander get `CmdAttack` on it (focus
+    fire). The others get a new attack-move only if idle or if their order's target is now more than 60
+    off. Units already on course get nothing, so commands aren't spammed (~0.2 unit-orders per Think in
+    a full game).
 - **Placement mirrors the sim.** `canPlace` re-implements `World.CanPlace` from snapshot data, and
   `TestPlacementMirrorsSim` checks they agree on every metal spot and every 7th cell for 4 defs.
-- **Measured:** across 8 seeds, after 4 minutes: 5–8 extractors, a factory and 9–15 combat units.
-  AI vs AI costs ~10 µs/tick averaged over 6000 ticks.
+- **Measured:** across 8 seeds, after 4 minutes: 5–8 extractors, a factory and 9–15 combat units (before
+  the army logic; `TestAIBuildsEconomyAndArmy` still holds). AI vs AI costs ~13 µs/tick. AI vs AI ends
+  (a commander dies) on all of seeds 1–8, between ticks 9953 and 23886 (8–20 min); seed 1 at tick 12969.
 
 ## Client (`internal/client`)
 
@@ -359,7 +377,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - Combat is in the sim, but the client doesn't draw `Snapshot.Projectiles` yet. Commander death removes
-  the commander but doesn't end the game. AI waves fight what they meet but don't re-aim.
+  the commander but doesn't end the game.
 - The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).

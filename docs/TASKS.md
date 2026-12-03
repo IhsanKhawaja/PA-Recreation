@@ -70,13 +70,18 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [ ] Follow-up: units don't turn to face their target, and structures and the commander don't prefer high-value targets. Nearest-in-range only.
   - [ ] Follow-up: idle units only engage enemies already in range; they don't walk to fight enemies they can see (no sight radius yet), and attack-move units don't chase.
   - [ ] Follow-up: a chase toward a moving target re-plans A* at most once a second per unit. Watch the cost if hundreds of units get `CmdAttack` on fleeing targets.
-  - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; frigates and destroyers outrange the turret. The AI's waves now fight but don't re-aim (see the AI follow-up below).
+  - [ ] Follow-up: playtest balance. The turret (120 range) outranges every land unit; frigates and destroyers outrange the turret. The AI's waves now re-aim and focus the commander (T4).
 - [ ] Commander death = game over screen
 - [x] Simple AI player (Lane B): `internal/ai`, snapshot-driven like a client; player 2 in `cmd/game`, `simbench -ai 1,2`
-  - [ ] Follow-up: waves need combat to matter. Once weapons exist, check target choice (it aims at the commander's position at the time of the order and doesn't re-aim).
+  - [x] Follow-up: waves need combat to matter. Done in T4: waves re-aim at the enemy commander every 5 s (only idle units or units whose target moved > 60), units within 200 of it get `CmdAttack` on it, and with no commander they go for the nearest enemy structure. AI vs AI now ends on seeds 1–8 (seed 1: tick 12969).
   - [ ] Follow-up: the AI only builds land factories (bot, vehicle). Air and naval would need site choice for water and a reason to use them.
-  - [ ] Follow-up: no defense logic. It never pulls units back when its base is attacked.
+  - [x] Follow-up: no defense logic. Done in T4: enemy mobile units within 300 of the base or 120 of an AI structure draw the home units (and new units) out to attack-move at them; they rejoin wave duty when the threat is gone. The commander stays home (walk-limited build leash).
   - [ ] Follow-up: `ai.canPlace` duplicates `World.CanPlace` (kept in sync by a test). If placement rules grow, move them into a shared package that both import.
+  - [ ] Follow-up (T4): AI vs AI is lopsided: player 2 lost on 6 of seeds 1–8 (7 of 8 in an earlier tuning), usually with lower metal income. Check whether the spawn rule gives player 2 worse starts (fewer nearby metal spots, more water) or whether something in the sim/AI order favors player 1.
+  - [ ] Follow-up (T4): game length varies a lot (seed 7 takes 23886 ticks, ~20 min). Waves trickle into the enemy's turrets and defenders; ideas: retreat a wave when it falls below half strength, merge it with the next wave, or attack weaker targets (outlying extractors) first.
+  - [ ] Follow-up (T4): the AI uses walking distance (Dijkstra over land cells) only for extractor sites. Waves and defenders still attack-move by straight-line target choice, and base sites (within 300 of the base) are picked by straight-line distance too.
+  - [ ] Follow-up (T4): defense ignores air/naval threats specifically and never pulls a wave back home. If the base is attacked while the army is away, only new units and the commander respond.
+  - [ ] Follow-up (T4, sim): A* sends a land unit on very long detours when the goal is just across water (seed 8: a spot 199 from the base reached through a path 900+ from it). Correct behavior for the nav graph, but a player clicking there would be surprised. Consider warning or refusing build orders with a huge path/straight-line ratio.
 - [ ] Playtest + bugfix pass
 
 ## Phase 3 — Stretch (hours 28–34)
