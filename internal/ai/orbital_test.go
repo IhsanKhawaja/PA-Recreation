@@ -262,7 +262,7 @@ func TestAIUsesOrbital(t *testing.T) {
 	const limit = 24000
 	w, d := newGame(t, 4, 1, 2)
 	built := map[protocol.EntityID]protocol.DefID{} // lookups and per-def tallies only
-	var strikeOwner, fighterOwner protocol.PlayerID  // first to order a laser / an orbital fighter
+	var strikeOwner, fighterOwner protocol.PlayerID // first to order a laser / an orbital fighter
 	for tick := 0; tick < limit && (strikeOwner == 0 || fighterOwner == 0); tick++ {
 		d.Step(nil)
 		for _, c := range d.last {

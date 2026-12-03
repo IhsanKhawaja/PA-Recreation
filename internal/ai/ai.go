@@ -208,18 +208,18 @@ type Player struct {
 	sea     []int32    // per cell: water body label (-1 on land), see waterBodies
 	seaOK   []bool     // per water body: it comes within coastReach of the enemy's start
 
-	reserved  []reservation // sites ordered but maybe not started yet
-	hadFab    bool          // a fabricator has been finished (the commander's leash shortens for good)
-	waves     int
-	produced  int       // combat units queued so far (alternates light/heavy)
-	army      []soldier // finished combat units, by ID (merged by observe)
-	active    []wave    // launched waves that still have units, by n
-	lastReaim uint64    // tick of the last wave re-aim
-	lastWave  uint64    // tick the last wave launched (or the first observation)
+	reserved   []reservation // sites ordered but maybe not started yet
+	hadFab     bool          // a fabricator has been finished (the commander's leash shortens for good)
+	waves      int
+	produced   int        // combat units queued so far (alternates light/heavy)
+	army       []soldier  // finished combat units, by ID (merged by observe)
+	active     []wave     // launched waves that still have units, by n
+	lastReaim  uint64     // tick of the last wave re-aim
+	lastWave   uint64     // tick the last wave launched (or the first observation)
 	unfinished []progress // the AI's unfinished structures, by ID (see trackProgress)
-	fleetOut  bool      // the fleet has sailed (until it has no units left)
-	lastFleet uint64    // tick of the last fleet order pass
-	lastOrbit uint64    // tick of the last strike order pass
+	fleetOut   bool       // the fleet has sailed (until it has no units left)
+	lastFleet  uint64     // tick of the last fleet order pass
+	lastOrbit  uint64     // tick of the last strike order pass
 
 	// Rebuilt by observe on every Think.
 	tick        uint64
