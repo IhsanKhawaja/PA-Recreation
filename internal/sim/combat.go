@@ -321,12 +321,14 @@ func (w *World) updateProjectiles() {
 // on them, and weapon targets. Build orders on a destroyed construction site
 // are ended by updateBuildOrder next tick (it already handles a missing
 // target). Projectiles on the way fizzle (updateProjectiles). A dead
-// commander is removed like any unit; game over is decided elsewhere.
+// commander is removed like any unit; updateGameOver (gameover.go) then
+// eliminates its owner.
 func (w *World) removeDead() {
 	dead := w.deadScratch[:0]
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			dead = append(dead, u.ID) // Units is sorted, so dead is too
+			w.countLoss(u.Owner)
 		}
 	}
 	w.deadScratch = dead

@@ -140,7 +140,11 @@ func defaultForward(dir mathx.Vec3) mathx.Vec3 {
 // applyCommands turns player commands into unit orders. It only validates and
 // records; executing orders is each lane's per-tick phase. Commands for units
 // the player does not own, or that make no sense for the unit, are ignored.
+// Once the game is over (gameover.go) every command is ignored.
 func (w *World) applyCommands(cmds []protocol.Command) {
+	if w.gameOver {
+		return
+	}
 	for _, c := range cmds {
 		if !w.playerAlive(c.Player) {
 			continue

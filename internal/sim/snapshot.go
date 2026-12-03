@@ -16,9 +16,11 @@ import (
 // It shares no memory with the World.
 func (w *World) Snapshot() protocol.Snapshot {
 	s := protocol.Snapshot{
-		Tick:    w.tick,
-		Bodies:  make([]protocol.BodyState, 0, len(w.Bodies)),
-		Players: make([]protocol.PlayerState, 0, len(w.Players)),
+		Tick:     w.tick,
+		GameOver: w.gameOver,
+		Winner:   w.winner,
+		Bodies:   make([]protocol.BodyState, 0, len(w.Bodies)),
+		Players:  make([]protocol.PlayerState, 0, len(w.Players)),
 	}
 	for _, b := range w.Bodies {
 		s.Bodies = append(s.Bodies, protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius})
@@ -116,6 +118,7 @@ func (w *World) Hash() uint64 {
 			u64(0)
 		}
 		u64(uint64(p.Commander))
+		u64(uint64(p.Lost))
 		for _, a := range []econ.Account{p.Metal, p.Energy} {
 			f64(a.Stored)
 			f64(a.Capacity)
@@ -157,6 +160,13 @@ func (w *World) Hash() uint64 {
 		}
 		u.combat.hashInto(u64, vec) // Phase 2 weapon bookkeeping (combat.go)
 	}
+	if w.gameOver {
+		u64(1)
+	} else {
+		u64(0)
+	}
+	u64(uint64(w.winner))
+	u64(w.gameOverTick)
 	u64(uint64(w.nextProjID))
 	u64(uint64(len(w.Projectiles)))
 	for _, p := range w.Projectiles {
