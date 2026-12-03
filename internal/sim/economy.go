@@ -15,6 +15,7 @@ type BuildJob struct {
 	Owner   protocol.PlayerID
 	Req     econ.Request // full-speed request per second (econ.RequestFor)
 	Factor  float64      // granted efficiency in [0, 1], set by updateEconomy
+	Assist  bool         // T10: Target is a finished factory; progress goes to its current queue item
 }
 
 // initEconomy starts every player with full storage.

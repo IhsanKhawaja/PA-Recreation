@@ -118,6 +118,7 @@ type roles struct {
 	factory     protocol.DefInfo   // def of the selected factories
 	factoryMenu []protocol.DefInfo // its Builds
 	queue       []protocol.DefID   // the first factory's queue
+	progress    float64            // the first factory's progress on queue[0], 0..1
 }
 
 // selectionRoles works over snapshot units (sorted by ID) and the catalog.
@@ -145,7 +146,7 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 			r.builders = append(r.builders, id)
 		case u.Built >= 1 && (len(r.factories) == 0 || info.ID == r.factory.ID):
 			if len(r.factories) == 0 {
-				r.factory, r.factoryMenu, r.queue = info, menuDefs(info.Builds, catalog), u.Queue
+				r.factory, r.factoryMenu, r.queue, r.progress = info, menuDefs(info.Builds, catalog), u.Queue, u.QueueProgress
 			}
 			r.factories = append(r.factories, id)
 		}

@@ -43,6 +43,8 @@ type Unit struct {
 	combat combatState // Phase 2: weapon target, cooldown, chase bookkeeping (combat.go)
 
 	transit transitState // Phase 3: interplanetary transfer; while set, Body is 0 and Pos is in system coordinates (transfer.go)
+
+	Rally mathx.Vec3 // factories: planet-local point on Body that new units move to; zero = none (T10, build.go)
 }
 
 // OrderKind is what a unit has been told to do.
@@ -55,6 +57,7 @@ const (
 	OrderAttackMove           // go to Pos, engaging on the way (Lane A + Phase 2)
 	OrderAttack               // attack Target (Phase 2)
 	OrderBuild                // build Def at Pos on Body (Lane B)
+	OrderAssist               // help factory Target (Def = its def, Pos = its direction) build its queue (T10)
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -211,6 +214,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		}
 		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: site, Def: c.Def}, c.Append)
 	case protocol.CmdQueueUnit:
+		// Always appends (the usual RTS behavior); Append is ignored here.
 		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {
 			return
 		}
@@ -228,6 +232,16 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		}
 	case protocol.CmdTransfer:
 		w.startTransfer(u, c) // transfer.go
+	case protocol.CmdAssist:
+		if mobile {
+			w.startAssist(u, c) // build.go
+		}
+	case protocol.CmdSetRally:
+		// Factories only (finished or not); Pos zero clears the rally point.
+		if u.Def.Kind != protocol.DefStructure || len(u.Def.Builds) == 0 || c.Body != u.Body {
+			return
+		}
+		u.Rally = c.Pos
 	}
 }
 
