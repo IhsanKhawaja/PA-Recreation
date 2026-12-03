@@ -22,11 +22,13 @@ func main() {
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
 	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default "1,2") on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
+	moon := flag.Bool("moon", true, "add the second body (moon, body 2) like cmd/game does; -moon=false gives the one-planet world of the tests")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
 
 	cfg := sim.DefaultConfig()
 	cfg.Seed = *seed
+	cfg.Moon = *moon
 	if *subdiv > 0 {
 		cfg.Subdiv = *subdiv
 	}
@@ -87,7 +89,7 @@ func main() {
 		fmt.Fprintf(out, "avg tick        %v\n", (run / time.Duration(max(w.Tick(), 1))).Round(time.Nanosecond))
 	}
 	for _, b := range w.Bodies {
-		fmt.Fprintf(out, "body %d          radius %.0f", b.ID, b.Radius)
+		fmt.Fprintf(out, "body %d          radius %.0f, pos (%.0f, %.0f, %.0f)", b.ID, b.Radius, b.Pos.X, b.Pos.Y, b.Pos.Z)
 		if t := b.Terrain; t != nil {
 			fmt.Fprintf(out, ", %d cells, %.1f%% water, sea level %.2f, %d metal spots",
 				len(t.Cells), 100*float64(t.WaterCount())/float64(len(t.Cells)), t.SeaLevel, len(t.MetalSpots))

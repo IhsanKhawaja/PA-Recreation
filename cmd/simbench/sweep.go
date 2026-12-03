@@ -311,7 +311,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 					cur := u.Pos.Norm()
 					r.debug = append(r.debug, fmt.Sprintf("seed %d tick %d stuck unit %d %s p%d order %d dist %.1f water %v orders %d group %d",
 						cfg.Seed, t, u.ID, u.Def.ID, u.Owner, o.Kind, cur.AngleTo(o.Pos.Norm())*u.Pos.Len(),
-						w.Bodies[0].Terrain.Water[u.Cell], len(u.Orders), o.Group))
+						w.Body(u.Body).Terrain.Water[u.Cell], len(u.Orders), o.Group))
 				}
 			}
 		}
@@ -338,7 +338,7 @@ func finite(v mathx.Vec3) bool {
 
 // startArea counts metal spots and the water fraction within startNear of dir.
 func startArea(w *sim.World, dir mathx.Vec3) (spots int, water float64) {
-	t := w.Bodies[0].Terrain
+	t := w.Body(1).Terrain // players start on body 1
 	for _, s := range t.MetalSpots {
 		if t.Cells[s].AngleTo(dir)*t.Radius <= startNear {
 			spots++
