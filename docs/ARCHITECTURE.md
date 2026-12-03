@@ -220,18 +220,36 @@ without the client importing the sim.
   spot 200 away across a strait can be a 900-unit detour by land, which used to send builders (and the
   commander) toward the enemy.
 - **Commander stays home.** Once a fabricator is finished, the commander only takes extractors within a
-  250 walk of the base; fabricators take the far ones. The AI never gives the commander army orders.
+  250 walk of the base; fabricators take the far ones. The leash stays after the fabricators die (T9a).
+  The AI never gives the commander army orders.
 - **Army** (`attack`): the AI keeps a `soldier` per finished combat unit (sorted by ID, merged with each
-  snapshot) with a role (home, wave, defend) and the target of its last order. Each Think, in order:
+  snapshot) with a role (home, wave, defend, retreat), its wave number, and the target of its last order.
+  Launched waves are kept in `Player.active` (number, size at launch, raid target). Group *strength* is
+  Lanchester's total health × total damage per second. Each Think, in order:
+  - *Retreat* (T9a): a wave with fewer than half its launch size left walks (`CmdMove`) to a rally point
+    100 from the base, toward the enemy (not the base itself, where the commander builds). Retreating
+    units become home units within 150 of the base or when their move ends, so they merge into the next wave.
   - *Defend:* an enemy mobile unit within 300 of the base, or within 120 of one of the AI's structures,
-    is a threat. Home and defend units attack-move at the threat closest to the base. Units already
-    heading there (target within 60) aren't re-ordered. With no threat left, defenders become home units.
-  - *Launch:* idle home units leave as a wave (6, growing by 2 up to 16; or half a wave after waiting
-    90 s) and attack-move at the enemy commander, or the enemy structure closest to the base if it has none.
-  - *Re-aim* (every 5 s): wave units within 200 of the enemy commander get `CmdAttack` on it (focus
-    fire). The others get a new attack-move only if idle or if their order's target is now more than 60
-    off. Units already on course get nothing, so commands aren't spammed (~0.2 unit-orders per Think in
-    a full game).
+    is a threat. Home, defend and retreating units attack-move at the threat closest to the base. Units
+    already heading there (target within 60) aren't re-ordered. With no threat left, defenders become
+    home units. A *serious* attack (3+ enemy units within 300 of the base, stronger than the home,
+    defend and retreat units plus turrets within 300) also recalls wave units, except those within 200
+    of the enemy commander. Recalled units come off their wave's size, so they don't count as losses.
+  - *Launch:* home units leave as a wave (6, growing by 2 up to 16, but every home unit goes; or half a
+    wave after waiting 90 s). They attack-move at the enemy commander, or the enemy structure closest to
+    the base if it has none, unless the wave raids.
+  - *Raid* (T9a): if the enemy's armed units and turrets within 300 of its commander (not counting the
+    commander) are stronger than the wave, the wave attack-moves at the enemy extractor nearest to it
+    that is ≥ 300 from the commander and whose own guards (within 150) are weaker than the wave. If none
+    qualifies, it attacks the commander anyway. The raid target is re-planned at each re-aim once the
+    extractor is gone.
+  - *Re-aim* (every 5 s, per wave): wave units within 200 of the enemy commander get `CmdAttack` on it
+    (focus fire, raiding or not). The others get a new attack-move at the wave's target only if idle or if
+    their order's target is now more than 60 off. Units already on course get nothing, so commands aren't
+    spammed (~0.2 unit-orders per Think in a full game).
+  - *Measured (T9a, 200 seeds):* 0 unfinished games (was 9), mean 11.9 min, sd 3.6 (was 12.0, 4.3), 7 over
+    20 min. Over 30 seeds the AIs launched 364 waves and picked 457 raid targets; 846 unit retreats and 249
+    unit recalls.
 - **Placement mirrors the sim.** `canPlace` re-implements `World.CanPlace` from snapshot data, and
   `TestPlacementMirrorsSim` checks they agree on every metal spot and every 7th cell for 4 defs.
 - **Measured:** across 8 seeds, after 4 minutes: 5–8 extractors, a factory and 9–15 combat units (before
