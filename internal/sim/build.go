@@ -134,7 +134,7 @@ func (w *World) structuresOn(body protocol.BodyID) iter.Seq[placement.Structure]
 // surfaceDist is the great-circle distance between two planet-local points,
 // measured at the body's base radius.
 func surfaceDist(b *Body, p, q mathx.Vec3) float64 {
-	return p.Norm().AngleTo(q.Norm()) * b.Radius
+	return float64(p.Norm().AngleTo(q.Norm()) * b.Radius)
 }
 
 // inBuildRange reports whether builder u can work on a structure of def at pos.
@@ -209,7 +209,7 @@ func (f *Unit) queueProgress() float64 {
 // build orders and factory queues in unit-ID order.
 func (w *World) updateConstruction() {
 	for _, j := range w.builds {
-		p := j.Req.Progress * j.Factor * TickDT
+		p := float64(j.Req.Progress * j.Factor * TickDT)
 		if j.Target != 0 && !j.Assist {
 			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
 				grow(t, p)
@@ -245,7 +245,7 @@ func (w *World) updateConstruction() {
 func grow(t *Unit, p float64) {
 	before := t.Built
 	t.Built = min(1, t.Built+p)
-	t.Health = min(t.Def.MaxHealth, t.Health+t.Def.MaxHealth*(t.Built-before))
+	t.Health = min(t.Def.MaxHealth, t.Health+float64(t.Def.MaxHealth*(t.Built-before)))
 }
 
 // updateBuildOrder executes a mobile builder's current build order.
@@ -415,7 +415,7 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 	dist := f.Def.Radius + d.Radius + 2
 	for k := range 8 {
 		a := float64(k) * math.Pi / 4
-		h := fwd.Scale(math.Cos(a)).Add(left.Scale(math.Sin(a)))
+		h := fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
 		dir, out := advance(up, h, dist/b.Radius)
 		if !passableFor(b, d.Layer, dir) {
 			continue

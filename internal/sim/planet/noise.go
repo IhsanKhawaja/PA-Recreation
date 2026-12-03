@@ -24,9 +24,9 @@ func NewNoise(rng *rand.Rand) *Noise {
 	return n
 }
 
-func fade(t float64) float64 { return t * t * t * (t*(t*6-15) + 10) }
+func fade(t float64) float64 { return float64(t * t * t * (float64(t*(float64(t*6)-15)) + 10)) }
 
-func lerp(a, b, t float64) float64 { return a + t*(b-a) }
+func lerp(a, b, t float64) float64 { return a + float64(t*(b-a)) }
 
 func grad(h uint8, x, y, z float64) float64 {
 	switch h & 15 {
@@ -82,10 +82,10 @@ func (n *Noise) At(x, y, z float64) float64 {
 func (n *Noise) FBM(x, y, z float64, octaves int, lacunarity, gain float64) float64 {
 	sum, amp, freq, norm := 0.0, 1.0, 1.0, 0.0
 	for i := 0; i < octaves; i++ {
-		sum += amp * n.At(x*freq, y*freq, z*freq)
+		sum += float64(amp * n.At(float64(x*freq), float64(y*freq), float64(z*freq)))
 		norm += amp
-		amp *= gain
-		freq *= lacunarity
+		amp = float64(amp * gain)
+		freq = float64(freq * lacunarity)
 	}
 	return sum / norm
 }

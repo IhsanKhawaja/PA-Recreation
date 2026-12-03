@@ -95,7 +95,7 @@ func (w *World) separate() {
 	if len(s.entries) < 2 || maxR <= 0 {
 		return
 	}
-	cell := 2 * maxR
+	cell := float64(2 * maxR)
 	for i := range s.entries {
 		e := &s.entries[i]
 		u := e.u
@@ -141,7 +141,7 @@ func (w *World) separate() {
 		if u.Def.Speed <= 0 || p.LenSq() < 1e-18 {
 			continue
 		}
-		if maxPush := u.Def.Speed * TickDT; p.Len() > maxPush {
+		if maxPush := float64(u.Def.Speed * TickDT); p.Len() > maxPush {
 			p = p.Scale(maxPush / p.Len())
 		}
 		b := w.Body(u.Body)
@@ -179,11 +179,11 @@ func (s *separation) interact(i, j int) {
 	if b.Def.Speed <= 0 {
 		share = 1 // b is a structure: a takes the whole correction
 	}
-	s.push[i] = s.push[i].Add(dir.Scale(overlap * share * SeparationStiffness))
+	s.push[i] = s.push[i].Add(dir.Scale(float64(overlap * share * SeparationStiffness)))
 	// Slide around structures always, and around settled units unless close
 	// to the final target (there, crowded arrival decides where it stops).
 	if a.moving() && (b.Def.Speed <= 0 || !b.moving() && !a.nearGoal()) {
-		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(overlap * SlideStiffness))
+		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(float64(overlap * SlideStiffness)))
 	}
 }
 
@@ -221,10 +221,10 @@ func slideDir(up, fwd, out mathx.Vec3) mathx.Vec3 {
 // negative for the other, so they move apart deterministically.
 func coincidentDir(up mathx.Vec3, self, other protocol.EntityID) mathx.Vec3 {
 	lo := min(self, other)
-	angle := float64(lo) * 2.399963229728653 // golden angle, spreads pairs around
+	angle := float64(float64(lo) * 2.399963229728653) // golden angle, spreads pairs around
 	f := defaultForward(up)
 	l := up.Cross(f)
-	dir := f.Scale(math.Cos(angle)).Add(l.Scale(math.Sin(angle)))
+	dir := f.Scale(mathx.Cos(angle)).Add(l.Scale(mathx.Sin(angle)))
 	if self != lo {
 		dir = dir.Neg()
 	}
@@ -245,5 +245,5 @@ func (u *Unit) moving() bool {
 // to stop once it touches a settled unit. It grows with √group, roughly the
 // radius of a disc packed with the group.
 func groupArriveDist(u *Unit, group int) float64 {
-	return math.Max(arriveDist(u.Def), u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1))))
+	return math.Max(arriveDist(u.Def), float64(u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1)))))
 }

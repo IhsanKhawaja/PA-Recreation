@@ -61,7 +61,7 @@ func RequestFor(cost protocol.Cost, buildRate float64) Request {
 		return Request{Progress: math.Inf(1)}
 	}
 	k := buildRate / total
-	return Request{Metal: cost.Metal * k, Energy: cost.Energy * k, Progress: k}
+	return Request{Metal: float64(cost.Metal * k), Energy: float64(cost.Energy * k), Progress: k}
 }
 
 // Result reports one player's efficiencies for the tick.
@@ -97,8 +97,8 @@ func Step(metal, energy *Account, reqs []Request, dt float64, factors []float64)
 			f = min(f, res.EnergyEff)
 		}
 		factors = append(factors, f)
-		usedM += r.Metal * f
-		usedE += r.Energy * f
+		usedM += float64(r.Metal * f)
+		usedE += float64(r.Energy * f)
 	}
 	settle(metal, usedM, dt)
 	settle(energy, usedE, dt)
@@ -106,14 +106,14 @@ func Step(metal, energy *Account, reqs []Request, dt float64, factors []float64)
 }
 
 func efficiency(a *Account, dt float64) float64 {
-	need := a.Demand * dt
+	need := float64(a.Demand * dt)
 	if need <= 0 {
 		return 1
 	}
-	return min(1, (a.Stored+a.Income*dt)/need)
+	return min(1, (a.Stored+float64(a.Income*dt))/need)
 }
 
 // settle applies income and consumption (both per second) to storage.
 func settle(a *Account, used, dt float64) {
-	a.Stored = min(max(a.Stored+(a.Income-used)*dt, 0), a.Capacity)
+	a.Stored = min(max(a.Stored+float64((a.Income-used)*dt), 0), a.Capacity)
 }
