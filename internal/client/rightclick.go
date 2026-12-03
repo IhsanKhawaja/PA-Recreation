@@ -14,11 +14,12 @@ import (
 type rcKind uint8
 
 const (
-	rcNone   rcKind = iota
-	rcMove          // move (or attack-move) to the ground point
-	rcAttack        // attack the hovered enemy
-	rcAssist        // builders help build the hovered own structure (unfinished, or a factory's queue)
-	rcRally         // only factories selected: set their rally point at the ground point
+	rcNone       rcKind = iota
+	rcMove              // move (or attack-move) to the ground point
+	rcAttack            // attack the hovered enemy
+	rcAssist            // builders help build the hovered own structure (unfinished, or a factory's queue)
+	rcRally             // only factories selected: set their rally point at the ground point
+	rcRallyClear        // only factories selected, clicking one of them: clear their rally points
 )
 
 // rightClickTarget is what is under the cursor when the right button goes down.
@@ -42,6 +43,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //   - hovering the player's own unfinished structure or factory with
 //     builders selected: the builders assist it, and any other selected
 //     mobile units move to the click point;
+//   - hovering one of the selected factories with only factories (no
+//     mobile units) selected: clear their rally points;
 //   - on the ground with only factories (no mobile units) selected: set
 //     their rally point there;
 //   - on the ground otherwise: move (or attack-move) there.
@@ -70,6 +73,13 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 			}
 			return rcAssist, cmds
 		}
+		// Right-clicking one of the selected factories themselves (only
+		// factories selected) clears their rally points.
+		if h.Owner == player && sel.has(h.ID) && len(mobileUnits(sel, units, catalog, nil)) == 0 {
+			if cmds := rallyClearCommands(player, sel, units, catalog); len(cmds) > 0 {
+				return rcRallyClear, cmds
+			}
+		}
 	}
 	if !tgt.ground {
 		return rcNone, nil
@@ -88,6 +98,26 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 // rallyCommand sets the factories' rally point to pos on body (zero pos clears it).
 func rallyCommand(player protocol.PlayerID, factories []protocol.EntityID, body protocol.BodyID, pos mathx.Vec3) protocol.Command {
 	return protocol.Command{Player: player, Kind: protocol.CmdSetRally, Units: slices.Clone(factories), Body: body, Pos: pos}
+}
+
+// rallyClearCommands clears the rally point of every selected factory: one
+// CmdSetRally with zero Pos per body (the sim only accepts a rally command
+// naming the factory's own body), in body order.
+func rallyClearCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.Command {
+	var cmds []protocol.Command
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if info := catalog[u.Def]; info.Kind != protocol.DefStructure || len(info.Builds) == 0 || u.Body == 0 {
+			return
+		}
+		i := slices.IndexFunc(cmds, func(c protocol.Command) bool { return c.Body == u.Body })
+		if i < 0 {
+			cmds = append(cmds, protocol.Command{Player: player, Kind: protocol.CmdSetRally, Body: u.Body})
+			i = len(cmds) - 1
+		}
+		cmds[i].Units = append(cmds[i].Units, u.ID)
+	})
+	slices.SortFunc(cmds, func(a, b protocol.Command) int { return int(a.Body) - int(b.Body) })
+	return cmds
 }
 
 // mobileUnits returns the selected mobile units (catalog Kind DefUnit), in

@@ -1,0 +1,54 @@
+package client
+
+import (
+	"math"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+func TestEdgeMarker(t *testing.T) {
+	const w, h, m = 800.0, 600.0, 20.0
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
+
+	// On screen: no marker.
+	if _, _, off := edgeMarker(testCam, testProject, mathx.V3(100, 50, 0), w, h, m); off {
+		t.Error("on-screen body got a marker")
+	}
+	// Off the right edge: marker on the right inset edge, pointing right.
+	pt, ang, off := edgeMarker(testCam, testProject, mathx.V3(1000, 0, 0), w, h, m)
+	if !off || !near(pt.X, w-m) || !near(pt.Y, h/2) || !near(ang, 0) {
+		t.Errorf("right: %v %v %v", pt, ang, off)
+	}
+	// Above and far left: clamped to whichever inset edge comes first, pointing up-left.
+	pt, ang, off = edgeMarker(testCam, testProject, mathx.V3(-2000, 2000, 0), w, h, m)
+	if !off || !near(pt.Y, m) || pt.X < m-1e-6 || ang > -math.Pi/2 {
+		t.Errorf("up-left: %v %v %v", pt, ang, off)
+	}
+	// Behind the camera, to its left: direction from the camera frame, not a mirrored projection.
+	pt, ang, off = edgeMarker(testCam, testProject, mathx.V3(-500, 0, 2000), w, h, m)
+	if !off || !near(pt.X, m) || !near(math.Abs(ang), math.Pi) {
+		t.Errorf("behind-left: %v %v %v", pt, ang, off)
+	}
+	// Straight behind: points down.
+	pt, _, off = edgeMarker(testCam, testProject, mathx.V3(0, 0, 3000), w, h, m)
+	if !off || !near(pt.Y, h-m) || !near(pt.X, w/2) {
+		t.Errorf("straight behind: %v %v", pt, off)
+	}
+	// Every marker stays inside the inset rectangle.
+	for _, p := range []mathx.Vec3{{X: 5000, Y: 3000}, {X: -1, Y: -9000}, {X: 7, Y: 7, Z: 9000}} {
+		pt, _, _ := edgeMarker(testCam, testProject, p, w, h, m)
+		if pt.X < m-1e-6 || pt.X > w-m+1e-6 || pt.Y < m-1e-6 || pt.Y > h-m+1e-6 {
+			t.Errorf("%v: marker %v outside the inset screen", p, pt)
+		}
+	}
+}
+
+func TestBodyMarkerText(t *testing.T) {
+	if got := bodyMarkerText("moon 2", 2600, 250); got != "moon 2  2350" {
+		t.Errorf("got %q", got)
+	}
+	if got := bodyMarkerText("planet 1", 100, 500); got != "planet 1  0" {
+		t.Errorf("inside the radius: %q", got)
+	}
+}

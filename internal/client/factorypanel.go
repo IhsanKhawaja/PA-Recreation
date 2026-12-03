@@ -1,0 +1,72 @@
+package client
+
+import (
+	"fmt"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+// Factory panel text and layout (T13). Pure (no raylib calls); hudraw.go
+// draws it.
+
+// factoryFront is the item a factory is producing (its Queue[0]) and its
+// progress, 0..1. def is "" for an idle factory.
+type factoryFront struct {
+	def      protocol.DefID
+	progress float64
+}
+
+// frontProgress returns the progress of every selected factory currently
+// producing def (in ID order), for the panel's per-factory bars.
+func frontProgress(fronts []factoryFront, def protocol.DefID) []float64 {
+	var out []float64
+	for _, f := range fronts {
+		if f.def == def {
+			out = append(out, f.progress)
+		}
+	}
+	return out
+}
+
+// factoryHeader is the text above the factory panel: name, how many
+// factories, the total queue and (with several) how many are producing,
+// then the controls. Each line fits the panel width at font size 16.
+func factoryHeader(name string, factories, queued int, fronts []factoryFront) []string {
+	busy := 0
+	for _, f := range fronts {
+		if f.def != "" {
+			busy++
+		}
+	}
+	first := fmt.Sprintf("%s x%d  queue %d", name, factories, queued)
+	if factories > 1 {
+		first += fmt.Sprintf("  (%d producing)", busy)
+	}
+	return []string{
+		first,
+		"click/key +1  shift +5  right-click row -1",
+		"right-click map: rally  factory: clear",
+	}
+}
+
+// progressSeg is one factory's slice of a panel row's progress bar.
+type progressSeg struct {
+	x0, x1 float64
+	i      int // index into the progress values
+}
+
+// progressSegments splits the span [x0, x1] into n equal segments with a
+// 2 px gap between them (one per factory producing the row's item).
+func progressSegments(x0, x1 float64, n int) []progressSeg {
+	const gap = 2.0
+	if n <= 0 {
+		return nil
+	}
+	w := (x1 - x0 - gap*float64(n-1)) / float64(n)
+	out := make([]progressSeg, n)
+	for i := range out {
+		left := x0 + float64(i)*(w+gap)
+		out[i] = progressSeg{left, left + w, i}
+	}
+	return out
+}

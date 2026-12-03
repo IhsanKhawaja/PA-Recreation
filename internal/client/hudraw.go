@@ -84,8 +84,7 @@ func (a *App) drawHUD() {
 	}
 	if len(in.factoryRows) > 0 {
 		ro := &in.roles
-		title := fmt.Sprintf("%s x%d  queue %d  (click/key +1, shift +5, right-click -1; right-click map = rally)", ro.factory.Name, len(ro.factories), len(ro.queue))
-		drawPanelTitle(in.factoryRows[0], title)
+		drawPanelHeader(in.factoryRows[0], factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts))
 		for i, d := range ro.factoryMenu {
 			r := in.factoryRows[i]
 			bg := panelBG
@@ -97,9 +96,7 @@ func (a *App) drawHUD() {
 				extra = fmt.Sprintf("x%d", n)
 			}
 			drawRow(r, bg, d, extra)
-			if len(ro.queue) > 0 && ro.queue[0] == d.ID {
-				drawProgress(r, ro.progress)
-			}
+			drawProgress(r, frontProgress(ro.fronts, d.ID))
 		}
 	}
 	if info, ok := a.catalog[in.placing]; ok {
@@ -143,13 +140,46 @@ func drawRow(r screenRect, bg rl.Color, d protocol.DefInfo, extra string) {
 	}
 }
 
-// drawProgress draws a production progress bar (0..1) along the bottom of row r.
-func drawProgress(r screenRect, p float64) {
+// drawProgress draws production progress bars (each 0..1) along the bottom
+// of row r: one segment per factory producing the row's item, side by side.
+func drawProgress(r screenRect, ps []float64) {
 	const h = 4
-	w := r.Max.X - r.Min.X
-	x, y := int32(r.Min.X), int32(r.Max.Y)-h
-	rl.DrawRectangle(x, y, int32(w), h, rl.NewColor(30, 40, 60, 255))
-	rl.DrawRectangle(x, y, int32(w*mathx.Clamp(p, 0, 1)), h, selectColor)
+	for _, s := range progressSegments(r.Min.X, r.Max.X, len(ps)) {
+		x, y := int32(s.x0), int32(r.Max.Y)-h
+		w := s.x1 - s.x0
+		rl.DrawRectangle(x, y, int32(w), h, rl.NewColor(30, 40, 60, 255))
+		rl.DrawRectangle(x, y, int32(w*mathx.Clamp(ps[s.i], 0, 1)), h, selectColor)
+	}
+}
+
+// drawPanelHeader draws lines (the first bright, the rest dim) on a panel
+// background directly above a panel's first row, clipped to the panel's
+// width, so the header never spills over the 3D view (it used to cover the
+// rally flag in the -demo-factory shot).
+func drawPanelHeader(firstRow screenRect, lines []string) {
+	const lineH, size = 18, 16
+	x, w := int32(firstRow.Min.X), int32(firstRow.Max.X-firstRow.Min.X)
+	top := int32(firstRow.Min.Y) - int32(len(lines))*lineH - 6
+	rl.DrawRectangle(x, top, w, int32(len(lines))*lineH+4, panelBG)
+	for i, l := range lines {
+		col := textDim
+		if i == 0 {
+			col = rl.RayWhite
+		}
+		rl.DrawText(fitText(l, size, w-12), x+6, top+3+int32(i)*lineH, size, col)
+	}
+}
+
+// fitText shortens s with ".." until it is at most width pixels wide.
+func fitText(s string, size, width int32) string {
+	if rl.MeasureText(s, size) <= width {
+		return s
+	}
+	r := []rune(s)
+	for len(r) > 0 && rl.MeasureText(string(r)+"..", size) > width {
+		r = r[:len(r)-1]
+	}
+	return string(r) + ".."
 }
 
 // drawResourceBar draws metal and energy for the local player at the top center.

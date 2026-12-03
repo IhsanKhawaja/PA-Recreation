@@ -27,10 +27,11 @@ func main() {
 	demoPlace := flag.String("demo-place", "", "with -screenshot: select own units and place this structure def")
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
+	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
-	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) or 'landed' (fabricator building on the moon; add -focus 2)")
+	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
@@ -42,7 +43,7 @@ func main() {
 	// -demo-factory runs the game forward (commands only) before the window
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
 	if *demoFac && *shot != "" {
-		if dir, ok := demoFactory(world, game); ok && *yaw == 0 && *pitch == 0 {
+		if dir, ok := demoFactory(world, game, *demoFacN); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}

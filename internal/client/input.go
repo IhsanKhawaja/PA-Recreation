@@ -25,6 +25,13 @@ type inputState struct {
 	placeBody   protocol.BodyID
 	buildRows   []screenRect // build menu rows, when shown
 	factoryRows []screenRect // factory panel rows, when shown
+
+	// Transfer landing preview (T13): selected landers on another body and
+	// the cursor on the focused body.
+	landing      landing
+	landingShown bool
+	landingBody  protocol.BodyID
+	landingN     int // how many selected units would transfer
 }
 
 // dragRect returns the box being dragged, and whether it is past the threshold.
@@ -68,8 +75,13 @@ func (a *App) handleInput(alpha float64) {
 		s := rl.GetWorldToScreen(vec(p), cam)
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
-	center := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
-	in.projected = projectUnits(a.units, a.camView(), project, center, in.projected[:0])
+	body := func(id protocol.BodyID) (mathx.Vec3, float64) {
+		if _, ok := findBody(a.curr, id); !ok {
+			return mathx.Vec3{}, 0 // in transit (body 0): nothing hides it
+		}
+		return a.bodyPos(id, alpha), a.bodyRadius(id)
+	}
+	in.projected = projectUnits(a.units, a.camView(), project, body, in.projected[:0])
 	hideOtherBodies(in.projected, a.units, a.focus)
 
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
@@ -109,6 +121,16 @@ func (a *App) handleInput(alpha float64) {
 		env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
 		in.place = env.place(info, a.hover.local, pm.body, localPlayer, a.curr.Units, a.catalog)
 		in.placeShown, in.placeBody = true, pm.body
+	}
+
+	// Transfer landing preview (transfer.go): where selected landers would land.
+	in.landingShown = false
+	if in.placing == "" && a.hover.ok {
+		if n := len(transferUnits(in.sel, a.curr.Units, a.catalog, a.hover.planet.body)); n > 0 {
+			pm := a.hover.planet
+			env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
+			in.landing, in.landingShown, in.landingBody, in.landingN = env.transferLanding(a.hover.local), true, pm.body, n
+		}
 	}
 
 	buildRow, factoryRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse)
@@ -161,9 +183,12 @@ func (a *App) handleInput(alpha float64) {
 			}
 			kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, in.attackMode, shift)
 			if kind == rcMove {
-				// Selected landers on another body transfer here (transfer.go).
-				if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, tgt.body, tgt.pos); ok {
-					a.pending = append(a.pending, cmd)
+				// Selected landers on another body transfer here (transfer.go),
+				// to the previewed spot: snapped to land, or not at all on open water.
+				if in.landingShown && in.landingBody == tgt.body && in.landing.OK {
+					if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, tgt.body, in.landing.Pos); ok {
+						a.pending = append(a.pending, cmd)
+					}
 				}
 			}
 			a.pending = append(a.pending, cmds...)
@@ -249,6 +274,9 @@ func (a *App) drawSelection(alpha float64) {
 	if len(a.input.sel) == 0 {
 		return
 	}
+	if in := &a.input; in.landingShown {
+		a.drawLandingGhost(alpha)
+	}
 	for i := range a.units {
 		v := &a.units[i]
 		if !a.input.sel.has(v.state.ID) {
@@ -265,6 +293,28 @@ func (a *App) drawSelection(alpha float64) {
 }
 
 var rallyColor = rl.NewColor(110, 200, 255, 255)
+
+// drawLandingGhost draws the transfer landing preview: a ring and post at
+// the landing spot, green when the sim will accept it and red on open water,
+// and a line from the cursor when the spot was snapped to the shore.
+func (a *App) drawLandingGhost(alpha float64) {
+	in := &a.input
+	col := ghostOK
+	if !in.landing.OK {
+		col = ghostBad
+	}
+	col.A = 255
+	center := a.bodyPos(in.landingBody, alpha)
+	up := in.landing.Pos.Norm()
+	at := center.Add(in.landing.Pos).Add(up.Scale(1.5))
+	drawRing(at, up, 10, col)
+	drawRing(at, up, 14, col)
+	rl.DrawLine3D(vec(at), vec(at.Add(up.Scale(30))), col)
+	rl.DrawSphere(vec(at.Add(up.Scale(30))), 3, col)
+	if in.landing.Snapped && a.hover.ok {
+		rl.DrawLine3D(vec(center.Add(a.hover.local).Add(up.Scale(1.5))), vec(at), col)
+	}
+}
 
 // drawRally draws a factory's rally marker: a line from the factory to the
 // point and a flag (post and two rings) there. from and at are world space;
@@ -304,6 +354,21 @@ func (a *App) drawSelectionOverlay() {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && assistable(h, a.catalog) {
 			rl.DrawText("right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
+	}
+	if a.hoverUnit >= 0 && !a.input.attackMode {
+		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
+			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
+			rl.DrawText("right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+		}
+	}
+	if in := &a.input; in.landingShown && !in.attackMode {
+		col := selectColor
+		if !in.landing.OK {
+			col = warnCol
+		}
+		msg := landingHint(in.landing, in.landingN)
+		x := min(int32(mouse.X)+16, int32(rl.GetScreenWidth())-rl.MeasureText(msg, 16)-8)
+		rl.DrawText(msg, x, int32(mouse.Y)+16, 16, col)
 	}
 	if a.input.attackMode {
 		rl.DrawText("ATTACK-MOVE: right-click a target point (left-click cancels)",

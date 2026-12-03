@@ -362,6 +362,7 @@ func (a *App) draw(alpha float64) {
 	if a.hoverUnit >= 0 {
 		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
 	}
+	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	help := "left: select (drag = box, shift = add)   right: move / attack / assist / rally   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
