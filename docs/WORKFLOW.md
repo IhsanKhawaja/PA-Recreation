@@ -22,6 +22,7 @@ records the process and the lessons learned applying them. Written at the end of
 | Process (this file) | `docs/WORKFLOW.md` |
 | Session transcripts | `Chats/` |
 | Screenshots for PRs | `docs/screenshots/` |
+| PR review checklist (reviewer subagent) | `docs/reviewer.md`. As of 2026-12-03 it's only in Ihsan's local main checkout, not pushed; commit it so other sessions can read it |
 
 ## Lane ownership (who edits what)
 - **Shared, additive-only:** `internal/protocol` (call it out at the top of the PR), and the `Unit`,
@@ -83,6 +84,35 @@ For each PR, in the order Ihsan gives:
   **directly** asks in the current message (approving a plan that contains the step was not enough).
   If blocked, don't work around it: give Ihsan the command (e.g. `! gh pr merge N --merge`).
 - `rm -rf` in a command gets it denied; use `git worktree`/`git branch -d` style safe commands.
+- **Worktree-isolated sessions** (lane agents, `isolation: worktree` subagents) refuse any command that
+  might reach outside their own worktree. Observed refusals: compound commands that mix `sed -i`, heredoc
+  appends and other steps; a command containing the word `hash` (from `grep "state hash"`); and
+  `git -C <other worktree> status`. Split work into plain single commands, use the Edit tool for file
+  edits, and read simbench output with `tail -1`. When one call in a parallel batch is refused, the others
+  still run, so check that an edit landed (a `(cached)` test result is the giveaway) before trusting
+  results.
+
+## Reviewer subagent (from 2026-12-02)
+Ihsan's instruction: every PR is reviewed by a **subagent on Haiku**, which may merge it to main and pull
+main unless a major issue, real conflict or important decision comes up. Then it stops and reports.
+- Brief: the checklist and output format in `docs/reviewer.md` (verdict line, then BLOCKER/SHOULD/NIT),
+  plus the merge procedure above. `reviewer.md`'s frontmatter says `model: sonnet` and read-only; Ihsan's
+  instruction (Haiku, may merge) overrides it. The reviewer may only resolve append-only MD conflicts. It
+  never fixes code.
+- Spawn it as a general-purpose agent with `model: haiku` and `isolation: worktree`. It's one-shot, so
+  start one per batch of PRs. To make it a named agent type for every session, copy `reviewer.md` to
+  `.claude/agents/` and change its frontmatter.
+- **Known stop:** merge step 5 (check the lane's worktree is clean) is refused inside an isolated
+  worktree. The reviewer correctly stops; Ihsan runs
+  `! git -C .claude/worktrees/lane-x status --porcelain` and says whether it's clean. Don't have another
+  agent run the check on the reviewer's behalf: that just routes around the same refusal.
+- After a run, its worktree (`.claude/worktrees/agent-*`) may hold an obsolete local merge. Remove it
+  from the main checkout with `git worktree remove <path> --force` once the PR is on main.
+
+## Lanes after Phase 1
+Phase 1 is complete (#1–#10 closed) and the per-lane agents are retired (2026-12-03). The ownership
+table above still describes who wrote what. Movement (`movement.go`, `avoidance.go`, `internal/sim/nav`)
+is documented in ARCHITECTURE.md. Its open follow-ups are in TASKS.md under Lane A.
 
 ## Gotchas found so far
 - **cgo:** pass raylib a standalone `rl.Mesh`, never `&someStruct.mesh` (see ARCHITECTURE.md, Client).

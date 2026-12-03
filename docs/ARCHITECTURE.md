@@ -173,9 +173,11 @@ without the client importing the sim.
   body positions with `alpha = acc/dt`.
 - **Planet mesh:** one raylib `Mesh` per body with terrain. Water vertices are flattened to sea level
   and shaded by depth. Land is colored from a height ramp (beach, green, forest, brown, rock, snow).
-  Lambert lighting from a fixed sun is baked into the vertex colors, so the default shader is
-  enough. Vertex buffers are Go slices kept alive on `planetMesh`.
-- **Metal spots:** gold cylinders along the surface normal.
+  Vertex colors are unlit albedo. Since #8, one shared lit shader (`shader.go`: fixed sun, Lambert
+  diffuse plus an ambient floor) lights everything: a plain vertex shader for planets (`DrawMesh`) and an
+  instanced one for units, structures and metal spots (`DrawMeshInstanced`). Vertex buffers are Go
+  slices kept alive on `planetMesh`.
+- **Metal spots:** instanced pads along the surface normal, lit by the shared shader.
 - **Hover:** each frame, the mouse ray is picked against every body's visible surface with
   `geo.RaySurface`. A marker is drawn at the hit, and the overlay shows the cell, land/water/metal and the height
   relative to sea level. Lane C builds click/build placement on this.
@@ -225,4 +227,4 @@ without the client importing the sim.
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - No combat yet: AI waves walk to the enemy commander and stop there.
-- Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.
+- The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
