@@ -21,6 +21,11 @@
 // Naval units sail as a separate fleet to the water closest to the enemy
 // commander.
 //
+// Orbital (T9c): once the economy is established and metal floats, an
+// orbital launcher; up to maxStrike laser satellites that attack the enemy
+// commander on their own. Against enemy orbital units, a launcher early and
+// orbital fighters that hunt them anywhere on the body.
+//
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
 // over a map.
