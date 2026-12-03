@@ -235,12 +235,14 @@ without the client importing the sim.
   carry (production, weapons).
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
-  short, farther extractors (within a 900 walk of the base), a vehicle factory (more, up to 6
+  short, farther extractors (within a 900 walk of the base), a vehicle factory (2 land factories
+  first), an air factory and a naval factory (T9b, below), more vehicle factories (up to 6 land
   factories, only while metal storage is over half full), 2 turrets. (Playtest: with a 600 walk and 3
   factories, AIs took ~5 of the 24 spots each and then sat at full metal storage with idle builders.) Non-extractor sites
   are the nearest valid cells to the base with a 6-unit gap, never covering a metal spot. Sites are
   reserved for 60 s, so builders don't pick the same one. Factories queue one item at a time: a fabricator
-  first, then alternating light/heavy combat units (a second fabricator after 4).
+  first, then alternating among the combat units that can hit the ground (a second fabricator after 4).
+  Units that can only hit air (fighters) are built only for anti-air (T9b, below).
 - **Walking distance.** At the first Think the AI runs Dijkstra over land cells from its base
   (`landDistances`), and extractor sites are limited by that walk rather than straight-line distance. A
   spot 200 away across a strait can be a 900-unit detour by land, which used to send builders (and the
@@ -256,13 +258,18 @@ without the client importing the sim.
     100 from the base, toward the enemy (not the base itself, where the commander builds). Retreating
     units become home units within 150 of the base or when their move ends, so they merge into the next wave.
   - *Defend:* an enemy mobile unit within 300 of the base, or within 120 of one of the AI's structures,
-    is a threat. Home, defend and retreating units attack-move at the threat closest to the base. Units
-    already heading there (target within 60) aren't re-ordered. With no threat left, defenders become
+    is a threat. Home, defend and retreating units attack-move at the threat closest to the base *that
+    their weapon can hit* (T9b: per layer, so fighters go for bombers while land units go for raiders,
+    and one command is sent per target). Units already heading there (target within 60) aren't
+    re-ordered. A unit that can hit none of the threats goes back to home. With no threat left, defenders become
     home units. A *serious* attack (3+ enemy units within 300 of the base, stronger than the home,
     defend and retreat units plus turrets within 300) also recalls wave units, except those within 200
     of the enemy commander. Recalled units come off their wave's size, so they don't count as losses.
   - *Launch:* home units leave as a wave (6, growing by 2 up to 16, but every home unit goes; or half a
-    wave after waiting 90 s). They attack-move at the enemy commander, or the enemy structure closest to
+    wave after waiting 90 s). "Home unit" is a role, not a position: it includes units that still have
+    move orders, such as a defender whose threat left or a retreating unit that came within 150 of the
+    base or finished its move. Only home units whose weapon can hit the target's layer go (T9b), so
+    fighters stay home as base anti-air; naval units are never home units (they are the fleet). They attack-move at the enemy commander, or the enemy structure closest to
     the base if it has none, unless the wave raids.
   - *Raid* (T9a): if the enemy's armed units and turrets within 300 of its commander (not counting the
     commander) are stronger than the wave, the wave attack-moves at the enemy extractor nearest to it
@@ -273,11 +280,34 @@ without the client importing the sim.
     (focus fire, raiding or not). The others get a new attack-move at the wave's target only if idle or if
     their order's target is now more than 60 off. Units already on course get nothing, so commands aren't
     spammed (~0.2 unit-orders per Think in a full game).
+  - *Fleet* (T9b, `sail`, every 5 s): naval combat units have their own role and never join waves,
+    defense or retreats. Once 3 are ready they sail, and from then on every naval unit attack-moves to
+    the water cell of its own water body closest to the wave target (the enemy commander), shelling
+    what is in range (destroyer 150, frigate 110 and anti-air). A unit is re-ordered only if it is idle
+    away from that cell or the cell moved more than 60. When the last one dies, the next fleet waits for 3.
   - *Measured (T9a, 200 seeds):* 0 unfinished games (was 9), mean 11.9 min, sd 3.6 (was 12.0, 4.3), 7 over
     20 min. Over 30 seeds the AIs launched 364 waves and picked 457 raid targets; 846 unit retreats and 249
     unit recalls.
+- **Air and naval (T9b).** Data-driven by the weapon `Targets` in `sim/defs` (`canHit(def, layer)`), not by
+  unit names:
+  - *Air factory* once there are 2 land factories and 5 extractors, or as soon as the enemy has armed air.
+    Bombers (hit surface) join waves like any land unit; they fly faster and arrive first.
+  - *Anti-air:* while the enemy has armed air units on the body (anywhere, not only over the base) and the
+    AI has fewer air-capable combat units (finished or queued) than max(3, enemy air), every factory that
+    can build an air-capable combat unit builds that first (air factory: fighter; naval factory:
+    frigate). Turrets and land units can't hit air in the current defs, so this needs an air or naval factory.
+  - *Naval factory* only if a water site within 300 of the base touches a land cell within a 450 walk of the
+    base (so a builder can reach it) and its water body comes within 250 of the enemy commander's start.
+    Water bodies are labelled once at the first Think (`waterBodies`, BFS in cell order). Otherwise the AI
+    never builds one. In the 200-seed sweep 174 of 400 AI players built one.
 - **Placement mirrors the sim.** `canPlace` re-implements `World.CanPlace` from snapshot data, and
   `TestPlacementMirrorsSim` checks they agree on every metal spot and every 7th cell for 4 defs.
+- **Measured (T9b, 200 seeds, before → after):** wins 98/102 → 95/105, unfinished 0 → 0, mean length
+  11.9 → 11.9 min, sd 3.6 → 3.2, max 32.8 → 23.2, games over 20 min 7 → 6. Units built over all games:
+  air 0 → 3033 (1173 fighters, 1860 bombers), naval 0 → 1105 (770 frigates, 335 destroyers); land combat
+  units 31794 → 22784. 310 air factories and 174 naval factories (of 400 AI players).
+- **No naval fabricators.** A naval factory never builds its fabricator: the AI's build sites are on land, so
+  a naval fabricator would sit on its first order forever while counting toward the 2 fabricators.
 - **Measured:** across 8 seeds, after 4 minutes: 5–8 extractors, a factory and 9–15 combat units (before
   the army logic; `TestAIBuildsEconomyAndArmy` still holds). AI vs AI costs ~13 µs/tick. AI vs AI ends
   (a commander dies) on all of seeds 1–8, between ticks 9953 and 23886 (8–20 min); seed 1 at tick 12969.

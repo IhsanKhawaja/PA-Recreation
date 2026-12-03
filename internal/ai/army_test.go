@@ -274,3 +274,48 @@ func TestAIvsAIKillsACommander(t *testing.T) {
 	}
 	t.Fatalf("no commander died in %d ticks", limit)
 }
+
+// Once a fabricator has been finished, the commander keeps its short build
+// leash even after every fabricator is dead (T9a's sticky hadFab). Without
+// the stickiness, the commander walks out to the far extractor spots as soon
+// as no fabricator is alive.
+func TestAICommanderLeashOutlivesFabricators(t *testing.T) {
+	w, d := newGame(t, 1, 2)
+	p := d.ais[0]
+	home := w.Unit(w.Players[1].Commander).Pos.Norm()
+	r := w.Bodies[0].Radius
+	reach := defs.Get(defs.Commander).BuildRange + 30
+	settled := false
+	for range 240 * sim.TickRate {
+		d.Step(nil)
+		if p.fabsReady > 0 {
+			settled = true
+			break
+		}
+	}
+	if !settled {
+		t.Fatal("no fabricator finished in 4 min")
+	}
+	// Kill every fabricator, and keep killing replacements, for 5 minutes.
+	farthest, killed := 0.0, 0
+	for range 300 * sim.TickRate {
+		for _, u := range w.Units {
+			if u.Owner == 2 && u.Def.ID != defs.Commander && u.Def.Kind == protocol.DefUnit && len(u.Def.Builds) > 0 && u.Built >= 1 && u.Health > 0 {
+				u.Health = 0
+				killed++
+			}
+		}
+		d.Step(nil)
+		c := w.Unit(w.Players[1].Commander)
+		if c == nil {
+			t.Fatal("commander died")
+		}
+		dist := c.Pos.Norm().AngleTo(home) * r
+		farthest = max(farthest, dist)
+		if dist > commanderLeash+reach {
+			t.Fatalf("tick %d: commander %.0f from home with no fabricator alive (leash %v + reach %v); %d fabricators killed",
+				w.Tick(), dist, commanderLeash, reach, killed)
+		}
+	}
+	t.Logf("%d fabricators killed; commander at most %.0f from home", killed, farthest)
+}
