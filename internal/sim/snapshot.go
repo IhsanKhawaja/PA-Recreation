@@ -27,7 +27,7 @@ func (w *World) Snapshot() protocol.Snapshot {
 	}
 	for _, p := range w.Players {
 		s.Players = append(s.Players, protocol.PlayerState{
-			ID: p.ID, Alive: p.Alive,
+			ID: p.ID, Alive: p.Alive, Kills: p.Kills,
 			Metal:  protocol.Resource(p.Metal),
 			Energy: protocol.Resource(p.Energy),
 		})
@@ -122,6 +122,7 @@ func (w *World) Hash() uint64 {
 		}
 		u64(uint64(p.Commander))
 		u64(uint64(p.Lost))
+		u64(uint64(p.Kills))
 		for _, a := range []econ.Account{p.Metal, p.Energy} {
 			f64(a.Stored)
 			f64(a.Capacity)
@@ -162,6 +163,12 @@ func (w *World) Hash() uint64 {
 			str(string(a.Def))
 			f64(u.build.from)
 			u64(uint64(u.build.tries))
+		}
+		if u.build.worked { // T17 hold range
+			a := u.build.working
+			u64(uint64(a.Kind)<<16 | uint64(a.Body) | 1<<40)
+			vec(a.Pos)
+			str(string(a.Def))
 		}
 		vec(u.Rally)                 // T10 factory rally point
 		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)

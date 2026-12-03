@@ -27,6 +27,12 @@ const (
 	// combatCell is the edge of a target-search grid cell. A scan visits
 	// ceil(reach/combatCell) cells in each direction.
 	combatCell = 40.0
+
+	// FireArcCos is the cosine of the half-angle of a stationary mobile
+	// unit's firing arc (30°): it turns toward its target at its TurnRate and
+	// fires only once the target is within the arc (T15). Moving units and
+	// structures fire in any direction.
+	FireArcCos = 0.8660254037844386
 )
 
 // combatState is per-unit weapon bookkeeping. Not part of the protocol.
@@ -36,12 +42,22 @@ type combatState struct {
 	repath      int32             // ticks until a chase move may re-plan toward its moving target
 	chaseTarget protocol.EntityID // target of the last chase move we inserted (0 = none)
 	chaseFrom   mathx.Vec3        // where u was when it inserted that chase move
+
+	// Sight engagement (T15, updateEngage).
+	engage     protocol.EntityID // target of the OrderEngage we inserted and have not seen end (0 = none)
+	engageFrom mathx.Vec3        // where u was when that engagement started: the center of its leash
+	engageSkip protocol.EntityID // a target not to engage by sight again (it left the leash or was unreachable)
+
+	killedBy protocol.PlayerID // owner of the hit that took Health to <= 0 (0 = alive, or destroyed without a killer)
 }
 
 func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(uint64(c.target)<<32 | uint64(uint32(c.cooldown)))
 	u64(uint64(c.chaseTarget)<<32 | uint64(uint32(c.repath)))
 	vec(c.chaseFrom)
+	u64(uint64(c.engage)<<32 | uint64(c.engageSkip))
+	vec(c.engageFrom)
+	u64(uint64(c.killedBy))
 }
 
 // WeaponTarget returns the unit u's weapon is aimed at (0 = none). Read-only,
@@ -114,16 +130,68 @@ func inRange(u, t *Unit) bool {
 	return u.Pos.Sub(t.Pos).LenSq() <= r*r
 }
 
-// acquire returns the nearest valid enemy in u's weapon range, or nil. Ties
-// in distance go to the lower ID. Only grid cells within reach are visited,
-// one binary search per (target layer, x, y) column.
+// priority ranks t as a target for u, lower first (T15):
+//
+//	0  armed units that can shoot back at u's layer
+//	1  such armed structures (turrets)
+//	2  other units (unarmed, unfinished, or unable to hit u's layer)
+//	3  other structures
+//
+// Threat first, then units over structures. Among equals the nearest wins,
+// then the lower ID.
+func priority(u, t *Unit) int {
+	p := 0
+	if t.Built < 1 || t.Def.Weapon.Range <= 0 || !slices.Contains(t.Def.Weapon.Targets, u.Layer) {
+		p += 2
+	}
+	if t.Def.Kind == protocol.DefStructure {
+		p++
+	}
+	return p
+}
+
+// pick is the best target found so far by a scan.
+type pick struct {
+	u    *Unit
+	prio int
+	d    float64 // squared distance
+}
+
+func (p *pick) offer(t *Unit, prio int, d float64) {
+	if p.u == nil || prio < p.prio || prio == p.prio && (d < p.d || d == p.d && t.ID < p.u.ID) {
+		*p = pick{u: t, prio: prio, d: d}
+	}
+}
+
+// withinSight reports whether t is within u's sight range of the point from
+// (measured like weapon range: 3D distance, plus t's radius).
+func withinSight(from mathx.Vec3, u, t *Unit) bool {
+	r := u.Def.SightRange + t.Def.Radius
+	return from.Sub(t.Pos).LenSq() <= r*r
+}
+
+// acquire returns the best valid enemy in u's weapon range (see priority),
+// or nil.
 func (w *World) acquire(u *Unit) *Unit {
+	t, _ := w.scan(u, false, 0)
+	return t
+}
+
+// scan searches the combat grid around u. It returns the best valid enemy in
+// weapon range and, when sight is set, the best valid enemy within sight
+// range other than skip (for engagement). Only grid cells within reach are
+// visited, one binary search per (target layer, x, y) column, so the cost is
+// bounded by the reach, not the number of units.
+func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSight *Unit) {
 	g := &w.cgrid
 	wp := &u.Def.Weapon
-	n := int32(math.Ceil((wp.Range + g.maxRadius) / combatCell))
+	reach := wp.Range
+	if sight {
+		reach = math.Max(reach, u.Def.SightRange)
+	}
+	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
 	cx, cy, cz := combatCellOf(u.Pos)
-	var best *Unit
-	bestD := math.Inf(1)
+	var rng, sig pick
 	for li, layer := range wp.Targets {
 		if slices.Contains(wp.Targets[:li], layer) {
 			continue // duplicate entry
@@ -135,18 +203,21 @@ func (w *World) acquire(u *Unit) *Unit {
 				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
-					if !validTarget(u, t) || !inRange(u, t) {
+					if !validTarget(u, t) {
 						continue
 					}
 					d := u.Pos.Sub(t.Pos).LenSq()
-					if d < bestD || d == bestD && t.ID < best.ID {
-						best, bestD = t, d
+					if r := wp.Range + t.Def.Radius; d <= r*r {
+						rng.offer(t, priority(u, t), d)
+					}
+					if sight && t.ID != skip && withinSight(u.Pos, u, t) {
+						sig.offer(t, priority(u, t), d)
 					}
 				}
 			}
 		}
 	}
-	return best
+	return rng.u, sig.u
 }
 
 // reloadTicks is the weapon's reload time in whole ticks (at least 1).
@@ -156,17 +227,26 @@ func reloadTicks(reload float64) int32 {
 
 // updateCombat runs once per tick before movement, in unit-ID order:
 // executes attack orders (chasing out-of-range targets), picks each armed
-// unit's target, and fires weapons that are ready.
+// unit's target, starts and ends sight engagements, and fires weapons that
+// are ready.
 //
 // Targeting rules:
 //   - OrderAttack: the ordered target, if in range; otherwise the unit chases
 //     it (an OrderMove with Target set is inserted in front) and meanwhile
 //     auto-targets whatever else is in range.
-//   - Everything else (idle, moving, building, attack-moving): the nearest
-//     valid enemy in range. A target is kept while it stays valid and in range.
+//   - Everything else (idle, moving, building, attack-moving): the best valid
+//     enemy in range by priority (armed threats, then units, then nearest,
+//     then lowest ID). A target is kept while it stays valid and in range,
+//     but a unit aiming at anything other than an armed unit rescans every
+//     ScanInterval ticks and switches to a higher-priority target.
+//   - Sight (T15): an idle non-builder or an attack-moving unit with nothing
+//     in range walks toward the best enemy within its SightRange (an
+//     OrderEngage inserted in front; see updateEngage).
 //   - OrderAttackMove units hold position while they have a target
 //     (updateMovement skips them) and move on when it is gone. Units on a
-//     plain OrderMove keep moving and fire on the way.
+//     plain OrderMove keep moving and fire on the way; they never divert.
+//   - A stationary mobile unit turns to face its target and fires only
+//     within its firing arc (face).
 func (w *World) updateCombat() {
 	w.buildCombatGrid()
 	for _, u := range w.Units {
@@ -185,26 +265,121 @@ func (w *World) updateCombat() {
 			c.target = 0
 			continue
 		}
+		var seen *Unit // best enemy within sight, when this tick looked for one
 		if forced != nil {
 			c.target = forced.ID
 		} else {
+			scanTick := (w.tick+uint64(u.ID))%ScanInterval == 0
 			lost := false
+			var cur *Unit
 			if c.target != 0 {
-				if t := w.Unit(c.target); !validTarget(u, t) || !inRange(u, t) {
-					c.target, lost = 0, true
+				if cur = w.Unit(c.target); !validTarget(u, cur) || !inRange(u, cur) {
+					c.target, cur, lost = 0, nil, true
 				}
 			}
-			if c.target == 0 && (lost || (w.tick+uint64(u.ID))%ScanInterval == 0) {
-				if t := w.acquire(u); t != nil {
+			upgrade := cur != nil && scanTick && priority(u, cur) > 0
+			if cur == nil && (lost || scanTick) || upgrade {
+				sight := cur == nil && scanTick && canEngage(u)
+				t, s := w.scan(u, sight, c.engageSkip)
+				if t != nil && (cur == nil || priority(u, t) < priority(u, cur)) {
 					c.target = t.ID
 				}
+				seen = s
 			}
 		}
-		if c.target != 0 && c.cooldown == 0 {
+		w.updateEngage(u, seen)
+		if c.target != 0 && w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
 			w.fire(u, w.Unit(c.target))
 			c.cooldown = reloadTicks(u.Def.Weapon.Reload)
 		}
 	}
+}
+
+// canEngage reports whether u may walk toward an enemy it sees: a mobile
+// unit with a sight range that is idle (and not a builder: commanders and
+// fabricators stay put) or attack-moving. Plain moves, builds and attack
+// orders never divert. An engagement already under way is OrderEngage, so
+// it doesn't start another.
+func canEngage(u *Unit) bool {
+	if u.Def.Speed <= 0 || u.Def.SightRange <= 0 {
+		return false
+	}
+	if len(u.Orders) == 0 {
+		return len(u.Def.Builds) == 0
+	}
+	return u.Orders[0].Kind == OrderAttackMove
+}
+
+// updateEngage starts and ends sight engagements (T15). seen is the best
+// enemy within sight if this tick scanned for one (only when u has no target
+// and canEngage).
+//
+// An engagement is an OrderEngage inserted in front of u's orders (none, or
+// the attack-move), moving toward the target and re-planned like a chase. It
+// ends, popping the order so u returns to idle or continues its attack-move:
+//   - when u has a target in weapon range (it stops to fight; an idle or
+//     attack-moving unit holds while it has a target),
+//   - when the target is gone or no longer valid,
+//   - when the target leaves the sight circle around where the engagement
+//     started (the leash: u never chases further than about SightRange), and
+//     that target is then not engaged by sight again,
+//   - when movement finishes the order short of range (the target is
+//     unreachable for u's layer) or a command replaces it; that target is
+//     not engaged by sight again either, so an unreachable enemy costs at
+//     most one path search.
+func (w *World) updateEngage(u *Unit, seen *Unit) {
+	c := &u.combat
+	cur := len(u.Orders) > 0 && u.Orders[0].Kind == OrderEngage
+	if c.engage != 0 && !cur {
+		c.engageSkip, c.engage = c.engage, 0
+	}
+	if cur {
+		o := &u.Orders[0]
+		t := w.Unit(o.Target)
+		switch {
+		case c.target != 0 || !validTarget(u, t):
+			u.popOrder()
+			c.engage = 0
+		case !withinSight(c.engageFrom, u, t):
+			u.popOrder()
+			c.engage, c.engageSkip = 0, t.ID
+		case c.repath == 0 && o.Pos.Sub(t.Pos).Len() > u.Def.Weapon.Range/2:
+			o.Pos = t.Pos
+			u.move = moveState{}
+			c.repath = ChaseRepath
+		}
+		return
+	}
+	if seen == nil || c.target != 0 {
+		return // nothing seen, or something already in range to shoot
+	}
+	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderEngage, Body: u.Body, Pos: seen.Pos, Target: seen.ID, Group: 1})
+	u.move = moveState{}
+	c.engage, c.engageFrom, c.engageSkip = seen.ID, u.Pos, 0
+	c.repath = ChaseRepath
+}
+
+// face turns a stationary mobile unit toward its target t at its TurnRate
+// and reports whether t is within its firing arc (FireArcCos). Structures,
+// moving units (they fire on the move) and targets almost straight above or
+// below (horizontal distance within the two radii) are always in the arc.
+func (w *World) face(u, t *Unit) bool {
+	if u.Def.Speed <= 0 || u.moving() {
+		return true
+	}
+	up := u.Pos.Norm()
+	h := t.Pos.Sub(u.Pos).ProjectOnPlane(up)
+	if r := u.Def.Radius + t.Def.Radius; h.LenSq() <= r*r {
+		return true
+	}
+	want := h.Norm()
+	fwd := u.Forward.ProjectOnPlane(up).Norm()
+	if fwd == (mathx.Vec3{}) {
+		fwd = defaultForward(up)
+	}
+	fwd = turnToward(up, fwd, want, float64(turnRate(u.Def)*TickDT))
+	u.Forward = fwd
+	return fwd.Dot(want) >= FireArcCos
 }
 
 // isChase reports whether u's current order is a chase move we inserted in
@@ -277,7 +452,7 @@ func (w *World) updateAttackOrder(u *Unit) *Unit {
 func (w *World) fire(u, t *Unit) {
 	wp := &u.Def.Weapon
 	if wp.ProjectileSpeed <= 0 {
-		t.Health -= wp.Damage
+		w.damage(t, wp.Damage, u.Owner)
 		return
 	}
 	w.nextProjID++
@@ -285,6 +460,17 @@ func (w *World) fire(u, t *Unit) {
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: t.ID, Body: u.Body,
 		Pos: u.Pos, Aim: t.Pos, Speed: wp.ProjectileSpeed, Damage: wp.Damage,
 	})
+}
+
+// damage applies amount to t on behalf of player by. The hit that takes t's
+// Health from above 0 to 0 or below records by as the killer (T15);
+// overkill on an already-dying unit changes nothing. removeDead credits the
+// kill.
+func (w *World) damage(t *Unit, amount float64, by protocol.PlayerID) {
+	if t.Health > 0 && t.Health-amount <= 0 {
+		t.combat.killedBy = by
+	}
+	t.Health -= amount
 }
 
 // updateProjectiles moves every projectile one tick in ID order. A projectile
@@ -307,7 +493,7 @@ func (w *World) updateProjectiles() {
 		dist := d.Len()
 		if dist <= step {
 			if t != nil {
-				t.Health -= p.Damage // overkill on an already-dying unit is fine
+				w.damage(t, p.Damage, p.Owner) // overkill on an already-dying unit is fine
 			}
 			continue
 		}
@@ -322,8 +508,9 @@ func (w *World) updateProjectiles() {
 }
 
 // removeDead deletes every unit with Health <= 0, at the end of Step, and
-// drops what referred to them: other units' attack orders and chase moves
-// on them, and weapon targets. Build orders on a destroyed construction site
+// drops what referred to them: other units' attack orders, chase moves and
+// engagements on them, and weapon targets. Each death counts as a loss for
+// its owner and, if a hit killed it, a kill for the shooter's owner. Build orders on a destroyed construction site
 // are ended by updateBuildOrder next tick (it already handles a missing
 // target). Projectiles on the way fizzle (updateProjectiles). A dead
 // commander is removed like any unit; updateGameOver (gameover.go) then
@@ -334,6 +521,7 @@ func (w *World) removeDead() {
 		if u.Health <= 0 {
 			dead = append(dead, u.ID) // Units is sorted, so dead is too
 			w.countLoss(u.Owner)
+			w.countKill(u.combat.killedBy, u.Owner)
 		}
 	}
 	w.deadScratch = dead
@@ -348,7 +536,7 @@ func (w *World) removeDead() {
 	for _, u := range w.Units {
 		for i := 0; i < len(u.Orders); {
 			o := u.Orders[i]
-			if (o.Kind == OrderAttack || o.Kind == OrderMove && o.Target != 0) && isDead(o.Target) {
+			if (o.Kind == OrderAttack || o.Kind == OrderEngage || o.Kind == OrderMove && o.Target != 0) && isDead(o.Target) {
 				u.Orders = slices.Delete(u.Orders, i, i+1)
 				if i == 0 {
 					u.move = moveState{}
@@ -365,6 +553,12 @@ func (w *World) removeDead() {
 		}
 		if isDead(u.combat.chaseTarget) {
 			u.combat.chaseTarget = 0
+		}
+		if isDead(u.combat.engage) {
+			u.combat.engage = 0 // its OrderEngage was dropped above: the target died, not unreachable
+		}
+		if isDead(u.combat.engageSkip) {
+			u.combat.engageSkip = 0
 		}
 	}
 }

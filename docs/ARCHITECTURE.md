@@ -131,7 +131,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (demand·dt))`, so storage drains before throttling. A build progresses at the minimum efficiency of the
   resources it requests and consumes both at that rate. Surplus above capacity is wasted.
 - **Construction** (`build.go`, Lane B): `collectBuilds` (called from the economy phase, read-only) lists
-  builders working on a placed structure within `BuildRange + radius`, plus finished factories with a queue.
+  builders working on a placed structure within `BuildRange + radius` (or hold range, see T17 below), plus finished factories with a queue.
   `updateConstruction` applies the granted progress (`Req.Progress × Factor × dt`; health rises with
   progress), then in unit-ID order: places a structure at `Built = 0` when its builder is in range, joins
   an unfinished structure of the same def at the same spot (group build orders), inserts an `OrderMove`
@@ -142,6 +142,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     with no progress means the site is unreachable and the build order is dropped. Reaching range resets the
     count, so a builder pushed away mid-build always walks back. Before T10 any second approach for the same
     order dropped it, abandoning half-built structures (found by the T9c AI work).
+  - *Reach and hold range (T17 fix):* **reach** = `BuildRange + structure radius` (center distance). An approach
+    move walks in until the builder is within reach, and a builder starts work (or places a new site) within reach.
+    Once it has reached range for an order (`buildState.working`, hashed), it **keeps** working while within
+    **hold range** = reach + its own radius (BuildRange measured edge to edge); only beyond that does it approach
+    again (`canWork`; `collectBuilds` uses the same rule). Before T17 a builder stopped exactly at the edge of reach;
+    a fraction of a unit of push (separation, usually out of a structure it overlapped) took it out of range, it
+    walked back in, the approach popped at the edge again, and it cycled every 2–5 ticks forever, building only
+    part of the time. That was every "stuck commander" in the sweep (12 of 200 games → 0). An approach move also
+    ends when it **stalls** (movement's `stall` counter, no progress): after `StallTicks` within hold range the
+    builder works from there (it counts as reached); after `approachGiveUp` (3 s) anywhere, the re-approach rule
+    decides (usually: no progress, order dropped). Before, only terrain could end a move short of its target.
   - *Assist (T10):* an `OrderBuild` with `Target` set behaves like any helper. An `OrderAssist` on a finished
     factory walks into range and emits a `BuildJob` with `Assist` set and `Target` = the factory, at the
     builder's `BuildRate` for the factory's current queue item (`Unit.producing`); its progress goes to the
@@ -161,25 +172,57 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Combat** (`combat.go`, Phase 2): `updateCombat` runs right after `applyCommands`, in unit-ID order.
   Each finished unit with `Def.Weapon.Range > 0` keeps a target. It keeps that target while the
   target stays valid (an enemy, alive, on the same body, on a layer in `Weapon.Targets`) and in range
-  (3D center distance ≤ `Range` + target `Radius`). Otherwise it scans for the **nearest** valid enemy
-  in range, ties going to the lower ID. Scans run every `ScanInterval` (5) ticks, staggered by unit ID,
+  (3D center distance ≤ `Range` + target `Radius`). Otherwise it scans for the **best** valid enemy
+  in range. Scans run every `ScanInterval` (5) ticks, staggered by unit ID,
   or immediately when the target is lost. The scan uses a per-tick grid of all live units: packed
   `gridKey(body, layer, cell)` with 40-unit cells, sorted by (key, ID). A scan does one binary search
   per (target layer, x, y) column within reach. No maps, not all-pairs.
+  - **Target priority (T15, `priority`):** 0 = armed units that can shoot back at the shooter's layer
+    (finished, `Weapon.Targets` contains it), 1 = such structures (turrets), 2 = other units
+    (unarmed, unfinished, or harmless to this layer), 3 = other structures. Threat first, then units
+    over structures; among equals the nearest, then the lower ID. A unit holding a target that isn't
+    class 0 rescans on its staggered tick and switches only to a strictly better class, so a tank
+    shooting an extractor turns on the tank that shows up. Same grid, same cost per scan.
+  - **Sight engagement (T15, `updateEngage`):** `Def.SightRange` (data; ~1.3 × weapon range for every
+    armed def, validated ≥ `Range`, 0 for unarmed). An **idle non-builder** (no orders; the commander and
+    fabricators stay put) or an **attack-moving** unit with nothing in weapon range looks, on its
+    staggered scan tick, for the best enemy within sight (the same scan, reach = sight). If one is found it
+    inserts an `OrderEngage` (new `OrderKind`, `Target` set, `Group` 1) in front of its orders; movement
+    treats it like a move (A* once, re-planned like a chase when the target moves more than half the
+    range, at most once a second). The engagement ends and the order pops, returning the unit to idle or to
+    its attack-move, when: something is in weapon range (it stops and fights; idle and attack-moving
+    units hold while they have a target); the target dies or becomes invalid; the target leaves the
+    **leash**, the sight circle around where the engagement started (so a chase never runs further than
+    about `SightRange`); or movement ends the order short of range (unreachable for the layer) or a
+    command replaces it. In the last two cases that target goes into `engageSkip` and isn't engaged by
+    sight again until the next engagement starts, so an unreachable boat costs one A* search, not one per
+    scan. Plain moves, builds and attack orders never divert. Bookkeeping (`engage`, `engageFrom`,
+    `engageSkip`) is in `combatState` and hashed. A PM-accepted default (DEVLOG T15): it changes play.
   - **Orders:** `OrderAttack` fires at its target when in range. Otherwise a mobile unit inserts a
     chase `OrderMove` with `Target` set in front of it (re-planned at most once a second if the target
     moves away by more than half the range, and dropped when a chase makes no progress). A structure
     drops the order. `OrderAttackMove` units hold position while they have a target (`updateMovement`
-    skips them) and resume their path when it is gone. Idle, building and plain-`OrderMove` units
-    fire at anything in range but never stop or chase.
+    skips them) and resume their path when it is gone. Building and plain-`OrderMove` units fire at
+    anything in range but never stop or chase; idle and attack-moving units also engage within sight (above).
+  - **Facing (T15, `face`):** a stationary mobile unit (not `moving()`: idle, holding an attack-move,
+    attacking in range, building) turns its `Forward` toward its target at its `TurnRate` and fires only
+    when the target is within ±30° (`FireArcCos`). Moving units fire in any direction (as if turreted),
+    structures always do, and so does a unit whose target is almost straight above or below it (horizontal
+    distance within the two radii, e.g. a bomber over its target). With `TurnRate` 2π the worst case delays
+    a shot by ~0.4 s.
   - **Shots:** a ready weapon (`cooldown` = `round(Reload·20)` ticks) fires a `Projectile` (own
     monotonic `ProjectileID`, `World.Projectiles` sorted by ID), or applies damage instantly if
     `ProjectileSpeed` is 0 (fighters). `updateProjectiles` (after construction) homes each projectile
     in a straight planet-local line on its target's current position and applies damage on arrival.
     Projectiles ignore terrain. If the target is gone, the projectile flies to its last position and
     vanishes. Units under construction can be hit.
+  - **Kill attribution (T15):** all damage goes through `World.damage(t, amount, by)`. The hit that takes
+    `Health` from above 0 to 0 or below records `by` (the projectile's `Owner`, or the hitscan shooter's
+    owner) in `combatState.killedBy`; overkill changes nothing. `removeDead` counts the death as a loss for
+    the owner and a kill for `killedBy` (`Player.Kills`, `protocol.PlayerState.Kills`, hashed). Units
+    destroyed by elimination have no killer. simbench prints kills per player, and the sweep prints totals.
   - **Death:** `removeDead` runs last in `Step`. Units with `Health <= 0` are removed, and other
-    units' attack orders, chase moves and weapon targets on them are dropped. Build orders on a
+    units' attack orders, chase moves, engagements and weapon targets on them are dropped. Build orders on a
     destroyed site are ended by `updateBuildOrder` next tick. A unit killed mid-tick finishes that
     tick's later phases. A dead commander is removed like any unit; `updateGameOver` then eliminates its owner.
   - Weapon state (`Unit.combat`), projectiles and the projectile counter are hashed.
@@ -187,7 +230,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Game over** (`gameover.go`, Phase 2): right after `removeDead`, a player whose commander was in
   that tick's dead list is eliminated (`Alive = false`, so `applyCommands` ignores them). All their
   remaining units and structures are destroyed in the same tick (Health 0, swept by a second
-  `removeDead`, ID order). Their projectiles already in flight keep flying. Removing a unit any other
+  `removeDead`, ID order; nobody gets kill credit for them). Their projectiles in flight are removed in
+  the same tick (T15), so a dead player hits nothing more. Removing a unit any other
   way (`removeUnit` in tests) is not a death. When an elimination leaves at most one player alive the
   game is over: `Snapshot.GameOver`, `Snapshot.Winner` = the survivor, or 0 for a draw (last commanders
   died in the same tick). After that `Step` keeps advancing ticks but ignores every command, and the
@@ -273,8 +317,10 @@ without the client importing the sim.
 - **Same interface as a human.** `Player.Think(snapshot) []Command`, called every `ThinkEvery` (20) ticks
   by `Driver`. `Driver` implements the client's `Sim` interface (`Step` + `Snapshot`), so `cmd/game`
   passes it to the client instead of the world. The client didn't change. Player commands pass through
-  untouched; the AI's are appended. The AI reads the static `TerrainData` and the `sim/defs` table
-  (read-only data). Unlike the client, it may import defs, because it needs stats the catalog doesn't
+    untouched; the AI's are appended. The AI reads the static `TerrainData` and the `sim/defs` table
+  (read-only data). `ai.New` takes its home body's terrain; if the wrapped sim also has
+  `Terrain(BodyID) (TerrainData, bool)` (the optional `ai.TerrainSource`; `sim.World` has it), `Driver` passes every
+  other body's terrain to each AI once, at the first Think (`Player.AddTerrain`, T16). No protocol or sim change. Unlike the client, it may import defs, because it needs stats the catalog doesn't
   carry (production, weapons).
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
@@ -352,27 +398,58 @@ without the client importing the sim.
 - **Orbital (T9c).** Also data-driven: `launcher` is the first structure in the commander's menu that builds an
   orbital-layer unit; a *strike* unit (`isStrike`) is an orbital unit that can hit land or naval and isn't a
   transport (`CanTransfer`); anti-orbit is `canHit(def, LayerOrbital)`. Transports (the orbital lander) are never
-  soldiers and never queued.
+  soldiers; since T16 the launcher queues them only for moon expansion (below).
   - *Launcher, late game:* a build-plan step after the naval factory: no launcher yet, ≥ 8 extractors, ≥ 2 land
     factories, ≥ 18 metal/s, and metal floating (storage over half full), so orbit starts on surplus.
   - *Laser satellites:* the launcher builds strike units while the economy gate (without floating) holds, at most 3
     finished + queued. Role `roleStrike`: never in waves, defense or retreats. `strike` (every 5 s) sends each one
-    `CmdAttack` on the enemy commander (the chase flies it there, shooting what it passes) or attack-moves at the
-    nearest enemy structure; units already on that order aren't re-ordered.
+    `CmdAttack` on its `strikeTarget` (T16, below), or attack-moves at the nearest enemy structure if there is no
+    enemy commander; units already on their target aren't re-ordered.
   - *Counter:* `orbitThreat` = the enemy has strike units, or armed orbital units while the AI has orbital units.
     `wantAO` = the threat holds and the AI has fewer orbit-capable units (finished + queued) than the enemy has armed
     orbital units. Then the launcher step comes right after the opening (before farther extractors, no economy gate)
     and factories that can build an anti-orbit unit build it first (after fabricator and anti-air). `threats()` treats
     every enemy orbital unit on the body as a threat wherever it is, so home orbital fighters hunt the one closest to
     the base.
-  - *Body filter:* `observe` drops every unit not on the AI's body, so units in transit (Body 0) and units on the
-    moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`).
-- **Resuming abandoned factories (T9c).** The sim dropped a build order whose builder needed a second approach, leaving
-  the structure unfinished (fixed in the sim by T10, see Construction; this workaround is now a safety net), and `count` would treat it as built forever. `trackProgress` remembers, per unfinished
-  structure ID, when its progress last changed. `resumeSite` sends an idle builder (before `nextBuild`) to the closest
-  own unfinished *unit-building* land structure (factory or launcher) that hasn't progressed for 10 s, has no
-  reservation at its site and is within the builder's leash walk, building at its exact center so the sim's assist
-  rule joins it. Turrets, extractors and energy are left: resuming them lengthened games.
+  - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
+    and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
+    `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.
+- **Satellite targeting (T16).** `strikeTarget` picks, for each satellite, the enemy structure that is armed or builds
+  units (turret, factory, launcher; by `dpsOf`/`Builds`, not by name) closest to the satellite, among those within 150 of
+  its path to the enemy commander (the great-circle arc from the point below the satellite to the commander,
+  `arcDistance`) or within 300 of the commander; otherwise the commander. A target it is already on keeps it while it
+  still qualifies, so a moving satellite doesn't flip between targets. Every 5 s pass recomputes this from the
+  commander's current position, so when the commander walks off, defenses near its new spot come first; a satellite
+  whose target died (the sim drops the order) is re-aimed. Extractors and energy plants are never picked.
+- **Escorts (T16, `escort.go`, every 5 s).** Data-driven: a *charge* is a strike unit or a wave unit on the air or
+  orbital layer; an *escort* is a home unit on the same layer whose weapon can hit that layer (so it can fight
+  whatever would hunt the charge): orbital fighters escort satellites, air fighters escort a wave's bombers. Ground
+  units are never charges. Escorts are dealt over their charges in ID order (wrapping) and attack-move to the charge's
+  current position (role `roleEscort`); one on course (aim within 60) or idle next to it isn't re-ordered. `defend`
+  runs first, so with an enemy orbital unit on the body (always a threat) or an air threat at the base, the fighters
+  defend/hunt instead; escorts don't count toward `homeStrength`. An escort whose charges are gone walks back to the
+  rally point (`roleRetreat`) and becomes a home unit again.
+- **Moon expansion (T16, `expand.go`).** Every other body is an `outpost` (terrain, locator, its own reservations, and
+  per Think its structures, the AI's builders, extractors and turrets), so decisions stay per body. The expansion
+  target is the first other body with a land metal spot.
+  - *Lander:* the launcher queues one orbital lander (the `CanTransfer` unit) when the economy is established
+    (`orbitReady`), no lander is queued, waiting or in transit, the outpost has no builder, and fewer than 3 were sent
+    in all (a lost outpost is retried). It comes after fabricator, anti-air and anti-orbit, before satellites.
+  - *Transfer:* an idle lander gets `CmdTransfer` to a land cell next to the outpost's best metal spot: the land spot
+    with the most other land spots within 150 (ties: lower cell index), skipping spots with an enemy structure within
+    150; it lands on the lowest-index land neighbor that isn't a metal spot.
+  - *Outpost builders:* the fabricator it lands as builds extractors on free spots within a 500 walk (nearest first),
+    and one turret near its extractors once it has 2. Site choice reuses the home code through `view`, a throwaway
+    `Player` that sees the outpost as its own body (terrain, structures, reservations, walk distances cached per start
+    cell), so `spotSite`, `baseSite` and `canPlace` (and PR #46's `placement.Check`) work unchanged.
+- **Measured (T16, 200 seeds × 40000 ticks, moon on, before → after):** wins 97/103 → 103/97, unfinished 0 → 0, mean
+  12.8 → 12.6 min, sd 3.7 → 3.5, max 30.1 → 28.5, stuck 6 → 7 (pre-existing commander/destroyer approach cases, none on
+  the moon), no NaN or panic. Orbital: launchers 209 → 192, satellites 151 → 135, orbital fighters 66 → 67. 153 landers
+  sent, 143 fabricators landed (in 143 of 400 player-games), 656 moon extractors and 106 moon turrets finished (0 before).
+- **Resuming abandoned factories (T9c, removed in T16).** T9c added `resumeSite` because the sim dropped a build order
+  whose builder needed a second approach, leaving factories and launchers unfinished forever. T10 fixed that in the sim.
+  Re-measured in T16 (200 seeds, with and without it): only 4 games' end ticks changed, same winners, identical
+  mean/sd/max length and unit counts within a handful, so `resumeSite`, `trackProgress` and `stalledFor` were removed.
 - **Measured (T9c, 200 seeds, before → after):** wins 95/105 → 99/101, unfinished 0 → 0, mean 11.9 → 12.0 min, sd
   3.2 → 3.2, max 23.2 → 26.7, no NaN/panic/stuck. 151 launchers, 111 laser satellites, 40 orbital fighters. Land
   combat units 22784 → 21389; land combat metal per player-minute −3.8% vs the same AI with orbit off.
@@ -442,8 +519,11 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 
 **Selection and orders (`selection.go`, `input.go`).**
 - `projectUnits` projects each unit to the screen through a `projectFunc`, so tests use a fake
-  orthographic projection. Units on the far side of the planet (normal facing away from the camera)
-  or behind the camera are not selectable.
+  orthographic projection. Units behind the camera, or hidden by their own body, are not selectable.
+  `hiddenByBody` (T13) tests whether the camera-to-unit segment passes through the body's sphere, at
+  radius min(body radius, the unit's distance) − 0.5. So orbital and air units just past the limb, drawn
+  against space, stay selectable. (The old test hid any unit whose surface normal faced away from the camera.)
+  Units in transit (body 0) are never hidden and pick by their 25-unit wire marker (`pickRadius`).
 - Click and box select:
   - a click is a gesture under 6 px: `pickAt` (screen distance ≤ the projected radius, with an 8 px minimum);
   - a drag is `boxSelect`;
@@ -456,6 +536,8 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - enemy unit: `CmdAttack`;
   - own unfinished structure or factory with builders selected: `CmdAssist` for the builders, `CmdMove` to the
     click point for other selected mobile units; the cursor shows "right-click: assist";
+  - one of the selected factories, with only factories selected: `CmdSetRally` with zero `Pos`, which clears
+    the rally (one command per body, because the sim checks the body; cursor hint "right-click: clear rally point", T13);
   - terrain with only factories (no mobile units) selected: `CmdSetRally`;
   - terrain: `CmdMove` (shift = `Append`);
   - **A** then right-click: `CmdAttackMove`;
@@ -482,8 +564,11 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - **Ghost:** green or red with a reason. Left-click sends `CmdBuild` (shift keeps placing and sets
   `Append`). Right-click or Esc cancels.
 - **Factory panel** (bottom-right): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
-  Right-click sends `CmdCancelQueue`. Counts come from `UnitState.Queue`. The row of the item in production
-  (`Queue[0]`) has a green progress bar along its bottom from `UnitState.QueueProgress` (T10).
+  Right-click sends `CmdCancelQueue`. Counts are the totals over all selected factories of that def (their
+  `UnitState.Queue`s concatenated). Each factory's `Queue[0]` + `QueueProgress` is a `factoryFront`. A row
+  gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
+  `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
+  controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
 - **Resource bar** (top center): stored/capacity, income and demand, and "LOW METAL: builds at N%" when
   `efficiency` (same formula as `sim/econ`) is below 1.
 - UI rows swallow clicks, so they never reach selection or orders.
@@ -549,7 +634,19 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
   another body get a `CmdTransfer` to that spot (the usual move command still goes out for the rest).
   A HUD line under the selection count says what to do (or "N in transit"). Units in transit have `Body 0`,
   so `bodyPos(0)` is the origin and they're drawn at their system position; a team-colored wire sphere
-  (radius 25) marks them so they can be found when zoomed out. They can't be picked (no body is focused).
+  (radius 25) marks them so they can be found when zoomed out. Clicking or hovering the marker picks
+  them from any focus (T13).
+- **Landing preview (T13):** while selected transfer units are on another body and the cursor is on the
+  focused one, `placeEnv.transferLanding` mirrors the sim's `landable`. The only transfer def lands as a
+  bot, so the cell must be land (`DefInfo` has no `LandsAs`). A water cursor snaps to the nearest land cell
+  within `landSnapDist` (40). A ring/post ghost is drawn there, green or red, with a line from the cursor
+  when snapped, and a cursor hint. Right-click sends `CmdTransfer` to the previewed spot, or no transfer
+  when it's red (it used to be dropped silently by the sim).
+- **Off-screen body markers (T13, `bodymarker.go` pure, `bodymarkerdraw.go`):** for each body other
+  than the focus whose center is off screen, an arrow sits on the screen edge (inset 36 px, above the help
+  line) toward it, labelled with its name and the distance from the camera to its surface. `edgeMarker`
+  uses the projected point when it's in front of the camera, and the camera frame's right/up components
+  when it's behind (raylib mirrors those).
 
 **Flags on `cmd/game`.**
 
@@ -563,9 +660,10 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-screenshot path` | render `-frames` frames (default 30), save a PNG, print the average frame time, exit; keyboard input is ignored |
 | `-demo-place def`, `-demo-target metal\|water\|land` | script a screenshot: select own units, place `def`, put the cursor on such a spot |
 | `-demo-factory` | with `-screenshot`: before the window opens, `cmd/game/demo.go` has the commander build a bot factory (protocol Commands through `Step`, sim run forward until it's finished), queues 6 units, aims the camera at it unless `-yaw/-pitch` are given, and the client selects only the factory so its panel shows |
+| `-demo-factories N` | with `-demo-factory`: build N bot factories (default 1); 2+ shows the multi-factory panel |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
-| `-demo-transfer transit\|landed` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`) |
+| `-demo-transfer transit\|landed\|ready` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`); `ready` stops before the transfer, for the landing preview (`-focus 2 -demo-target water -ai=false`) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
@@ -582,7 +680,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Same seed and same commands give the same hash with units, orders and spawns present.
 - `go test -race ./internal/sim/...` is clean.
 - Construction: the same scripted build/queue run gives the same hash, and `simbench -scenario build` prints the same hash on repeat runs.
-- Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes.
+- Combat: the same 30 vs 30 battle gives the same hash and survivor count after 600 ticks (`TestCombatDeterminism`), and the hash changes if a projectile or weapon cooldown changes. Two idle 12 vs 12 armies within sight of each other give the same hash and kill counts after 900 ticks, and the engagement origin and `Player.Kills` are part of the hash (`TestCombatRefineDeterminism`).
 - Game over: the same run through a commander kill gives the same hash every tick, and the game-over state is part of the hash (`TestGameOverDeterministic`).
 - Transfer: two runs with a lander flying to the moon give the same hash every tick, and the transit destination is part of the hash (`TestTransferDeterminism`).
 - AI: two AIs playing each other give the same hash (`TestAIDeterminism`, and `simbench -ai 1,2` on repeat runs).

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
@@ -108,15 +109,85 @@ func TestRightClickCommands(t *testing.T) {
 	}
 }
 
-// The factory panel shows the first selected factory's production progress.
+// Right-clicking a selected factory with only factories selected clears
+// their rally points, one command per body (the sim checks the body).
+func TestRightClickClearsRally(t *testing.T) {
+	cat := testCatalog()
+	units := []protocol.UnitState{
+		{ID: 1, Def: "commander", Owner: 1, Built: 1, Body: 1},
+		{ID: 4, Def: "bots", Owner: 1, Built: 1, Body: 1},
+		{ID: 5, Def: "boats", Owner: 1, Built: 1, Body: 2},
+		{ID: 6, Def: "bots", Owner: 1, Built: 0.5, Body: 1}, // unfinished factory: cleared too
+		{ID: 7, Def: "plant", Owner: 1, Built: 1, Body: 1},
+		{ID: 8, Def: "bots", Owner: 1, Built: 1, Body: 1}, // not selected
+	}
+	over := func(i int) rightClickTarget {
+		return rightClickTarget{unit: &units[i], ground: true, body: 1, pos: mathx.V3(0, 0, 100)}
+	}
+	kind, got := rightClickCommands(1, selection{4, 5, 6}, units, cat, over(1), false, false)
+	want := []protocol.Command{
+		{Player: 1, Kind: protocol.CmdSetRally, Units: []protocol.EntityID{4, 6}, Body: 1},
+		{Player: 1, Kind: protocol.CmdSetRally, Units: []protocol.EntityID{5}, Body: 2},
+	}
+	if kind != rcRallyClear || !reflect.DeepEqual(got, want) {
+		t.Errorf("clear: kind %d cmds %+v, want %+v", kind, got, want)
+	}
+	// Clicking a factory that isn't selected still sets the rally there.
+	if kind, _ := rightClickCommands(1, selection{4}, units, cat, over(5), false, false); kind != rcRally {
+		t.Errorf("unselected factory: kind %d, want rally", kind)
+	}
+	// A mobile unit in the selection: no clear (the factory is a move target).
+	if kind, _ := rightClickCommands(1, selection{1, 4}, units, cat, over(1), false, false); kind == rcRallyClear {
+		t.Errorf("mixed selection cleared the rally")
+	}
+	// Attack-move mode never clears.
+	if kind, _ := rightClickCommands(1, selection{4}, units, cat, over(1), true, false); kind == rcRallyClear {
+		t.Errorf("attack-move mode cleared the rally")
+	}
+}
+
+// The factory panel shows every selected factory's production (T13): the
+// queues are summed and each factory's current item and progress are kept.
 func TestSelectionRolesProgress(t *testing.T) {
 	cat := testCatalog()
 	units := []protocol.UnitState{
-		{ID: 4, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"raider"}, QueueProgress: 0.25},
+		{ID: 4, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"raider", "fab"}, QueueProgress: 0.25},
 		{ID: 5, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"fab"}, QueueProgress: 0.75},
+		{ID: 6, Def: "bots", Owner: 1, Built: 1}, // idle
+		{ID: 7, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"raider"}, QueueProgress: 0.5},
 	}
-	r := selectionRoles(selection{4, 5}, units, cat)
-	if r.progress != 0.25 || len(r.queue) != 1 || r.queue[0] != "raider" {
-		t.Fatalf("roles progress %v queue %v, want the first factory's", r.progress, r.queue)
+	r := selectionRoles(selection{4, 5, 6, 7}, units, cat)
+	if len(r.queue) != 4 || queueCount(r.queue, "raider") != 2 || queueCount(r.queue, "fab") != 2 {
+		t.Errorf("queue %v, want all four factories' queues", r.queue)
+	}
+	want := []factoryFront{{"raider", 0.25}, {"fab", 0.75}, {}, {"raider", 0.5}}
+	if !reflect.DeepEqual(r.fronts, want) {
+		t.Errorf("fronts %+v, want %+v", r.fronts, want)
+	}
+	if got := frontProgress(r.fronts, "raider"); !reflect.DeepEqual(got, []float64{0.25, 0.5}) {
+		t.Errorf("raider progress %v, want [0.25 0.5]", got)
+	}
+	if got := frontProgress(r.fronts, "heavy"); got != nil {
+		t.Errorf("nothing producing heavy, got %v", got)
+	}
+	h := factoryHeader("Bot Factory", 4, len(r.queue), r.fronts)
+	if h[0] != "Bot Factory x4  queue 4  (3 producing)" {
+		t.Errorf("header %q", h[0])
+	}
+	if h := factoryHeader("Bot Factory", 1, 2, r.fronts[:1]); h[0] != "Bot Factory x1  queue 2" {
+		t.Errorf("single-factory header %q", h[0])
+	}
+}
+
+func TestProgressSegments(t *testing.T) {
+	if progressSegments(0, 100, 0) != nil {
+		t.Error("no factories producing: no segments")
+	}
+	if s := progressSegments(10, 110, 1); len(s) != 1 || s[0].x0 != 10 || s[0].x1 != 110 {
+		t.Errorf("one segment spans the row: %+v", s)
+	}
+	s := progressSegments(0, 102, 3) // 3 x 32.67 + 2 gaps of 2
+	if len(s) != 3 || s[2].i != 2 || math.Abs(s[2].x1-102) > 1e-9 || math.Abs(s[1].x0-s[0].x1-2) > 1e-9 {
+		t.Errorf("three segments: %+v", s)
 	}
 }

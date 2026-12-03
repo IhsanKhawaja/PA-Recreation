@@ -112,15 +112,16 @@ func menuHotkey(menu []protocol.DefInfo, key rune) (protocol.DefID, bool) {
 
 // roles splits a selection into builders (mobile units that build) and
 // factories. Factories are limited to those of the same def as the first one
-// (by ID), since only those share a build list.
+// (by ID), since only those share a build list. Their queues are summed and
+// each one's current item is kept, so the panel shows all of them.
 type roles struct {
 	builders    []protocol.EntityID
 	buildMenu   []protocol.DefInfo // first builder's Builds
 	factories   []protocol.EntityID
 	factory     protocol.DefInfo   // def of the selected factories
 	factoryMenu []protocol.DefInfo // its Builds
-	queue       []protocol.DefID   // the first factory's queue
-	progress    float64            // the first factory's progress on queue[0], 0..1
+	queue       []protocol.DefID   // every selected factory's queue, concatenated (counts are totals)
+	fronts      []factoryFront     // what each selected factory is producing now, in ID order
 }
 
 // selectionRoles works over snapshot units (sorted by ID) and the catalog.
@@ -148,9 +149,15 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 			r.builders = append(r.builders, id)
 		case u.Built >= 1 && (len(r.factories) == 0 || info.ID == r.factory.ID):
 			if len(r.factories) == 0 {
-				r.factory, r.factoryMenu, r.queue, r.progress = info, menuDefs(info.Builds, catalog), u.Queue, u.QueueProgress
+				r.factory, r.factoryMenu = info, menuDefs(info.Builds, catalog)
 			}
 			r.factories = append(r.factories, id)
+			r.queue = append(r.queue, u.Queue...)
+			f := factoryFront{}
+			if len(u.Queue) > 0 {
+				f = factoryFront{def: u.Queue[0], progress: u.QueueProgress}
+			}
+			r.fronts = append(r.fronts, f)
 		}
 	}
 	return r

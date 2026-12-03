@@ -84,6 +84,14 @@ type Def struct {
 	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
 	Weapon         Weapon // zero value = unarmed
 
+	// SightRange (T15, sim/combat.go) is how far an armed unit sees enemies
+	// to engage: an idle (non-builder) or attack-moving unit walks toward a
+	// valid target within it. Measured like Weapon.Range (3D between centers,
+	// plus the target's radius). Armed defs need SightRange >= Weapon.Range
+	// (the table uses ~1.3x); unarmed defs leave it 0. Structures carry one
+	// too but never move, so for them it is unused.
+	SightRange float64
+
 	// Interplanetary transfer (Phase 3, T7b; sim/transfer.go). A def with
 	// CanTransfer accepts protocol.CmdTransfer: it leaves its body and flies
 	// in system coordinates at TransferSpeed to another body's orbit. If
@@ -184,6 +192,7 @@ var All = []Def{
 		Production: cost(2, 50),
 		Storage:    cost(500, 5000),
 		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, ProjectileSpeed: 160, Targets: anyLayer},
+		SightRange: 104,
 	},
 
 	// Structures (commander/fabricator menu).
@@ -203,7 +212,8 @@ var All = []Def{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
 		Radius: 6, MaxHealth: 1500, Cost: cost(150, 150),
-		Weapon: Weapon{Damage: 30, Range: 120, Reload: 1, ProjectileSpeed: 200, Targets: surface},
+		Weapon:     Weapon{Damage: 30, Range: 120, Reload: 1, ProjectileSpeed: 200, Targets: surface},
+		SightRange: 156,
 	},
 	{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
@@ -241,13 +251,15 @@ var All = []Def{
 		ID: BotRaider, Name: "Raider Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
 		Radius: 3, MaxHealth: 150, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(40, 80),
-		Weapon: Weapon{Damage: 8, Range: 60, Reload: 0.5, ProjectileSpeed: 150, Targets: surface},
+		Weapon:     Weapon{Damage: 8, Range: 60, Reload: 0.5, ProjectileSpeed: 150, Targets: surface},
+		SightRange: 78,
 	},
 	{
 		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
 		Radius: 5, MaxHealth: 560, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 200),
-		Weapon: Weapon{Damage: 55, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
+		Weapon:     Weapon{Damage: 55, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
+		SightRange: 117,
 	},
 
 	// Vehicles (box, land).
@@ -261,13 +273,15 @@ var All = []Def{
 		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 120),
-		Weapon: Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
+		Weapon:     Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
+		SightRange: 91,
 	},
 	{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 300),
-		Weapon: Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
+		Weapon:     Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
+		SightRange: 130,
 	},
 
 	// Air (cone, air).
@@ -281,13 +295,15 @@ var All = []Def{
 		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
 		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 250),
-		Weapon: Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
+		Weapon:     Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
+		SightRange: 91,
 	},
 	{
 		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
 		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(160, 450),
-		Weapon: Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
+		Weapon:     Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
+		SightRange: 65,
 	},
 
 	// Naval (flat box, naval).
@@ -301,13 +317,15 @@ var All = []Def{
 		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 300),
-		Weapon: Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
+		Weapon:     Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
+		SightRange: 143,
 	},
 	{
 		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 600),
-		Weapon: Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
+		Weapon:     Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
+		SightRange: 195,
 	},
 
 	// Orbital (Phase 3 stretch). The launcher is a land structure that builds
@@ -325,13 +343,15 @@ var All = []Def{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "r",
 		Radius: 5, MaxHealth: 400, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 400),
-		Weapon: Weapon{Damage: 20, Range: 80, Reload: 0.5, ProjectileSpeed: 300, Targets: orbitalOnly},
+		Weapon:     Weapon{Damage: 20, Range: 80, Reload: 0.5, ProjectileSpeed: 300, Targets: orbitalOnly},
+		SightRange: 104,
 	},
 	{
 		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
 		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 1500),
-		Weapon: Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
+		Weapon:     Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
+		SightRange: 260,
 	},
 	// The lander (T7b) is how a player expands to the moon: an unarmed
 	// orbital unit that can transfer to another body, where it lands and
@@ -450,18 +470,22 @@ func Validate() error {
 }
 
 // checkWeapon: an armed def (Range > 0) needs positive damage and reload, a
-// non-negative projectile speed, and at least one real target layer; an
-// unarmed def carries no weapon stats at all.
+// non-negative projectile speed, at least one real target layer and a sight
+// range of at least its weapon range; an unarmed def carries no weapon stats
+// and no sight range at all.
 func checkWeapon(d *Def) error {
 	w := d.Weapon
 	if w.Range < 0 {
 		return fmt.Errorf("%s: negative weapon range", d.ID)
 	}
 	if w.Range == 0 {
-		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 {
-			return fmt.Errorf("%s: weapon stats without a range", d.ID)
+		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 || d.SightRange != 0 {
+			return fmt.Errorf("%s: weapon stats or sight range without a weapon range", d.ID)
 		}
 		return nil
+	}
+	if d.SightRange < w.Range {
+		return fmt.Errorf("%s: sight range %v must be at least the weapon range %v", d.ID, d.SightRange, w.Range)
 	}
 	if w.Damage <= 0 || w.Reload <= 0 {
 		return fmt.Errorf("%s: armed, so damage %v and reload %v must be positive", d.ID, w.Damage, w.Reload)

@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -86,7 +87,9 @@ func TestAssistRejected(t *testing.T) {
 		{"not a builder", raider, mine.ID},
 	} {
 		assist(w, tc.u, tc.target, false)
-		if len(tc.u.Orders) != 0 {
+		// Only build/assist orders count: the idle raider may engage the
+		// enemy site it sees (T15 sight engagement).
+		if slices.ContainsFunc(tc.u.Orders, func(o Order) bool { return o.Kind == OrderBuild || o.Kind == OrderAssist }) {
 			t.Errorf("%s: assist accepted: %+v", tc.name, tc.u.Orders)
 		}
 	}

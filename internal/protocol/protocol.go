@@ -147,6 +147,7 @@ type PlayerState struct {
 	Metal  Resource
 	Energy Resource
 	Alive  bool // false once the player's commander has died
+	Kills  int  // enemy units and structures this player destroyed (the lethal hit was theirs; T15)
 }
 
 // Resource is the flow-economy state for one resource type. Rates are per second.

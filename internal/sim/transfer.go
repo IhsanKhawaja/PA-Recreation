@@ -60,8 +60,7 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 	if d.LandsAs != "" && !landable(to, defs.Get(d.LandsAs), dir) {
 		return
 	}
-	u.Orders = nil
-	u.move = moveState{}
+	u.clearOrders()
 	u.combat = combatState{}
 	u.Pos = from.Pos.Add(u.Pos) // planet-local -> system coordinates
 	u.Body = 0

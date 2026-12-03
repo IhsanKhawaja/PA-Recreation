@@ -1,7 +1,9 @@
 package client
 
 import (
+	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -57,5 +59,39 @@ func TestTransferHint(t *testing.T) {
 	}
 	if h := transferHint(selection{4}, units, catalog, 1); h != "1 in transit to another body" {
 		t.Fatalf("in-transit hint %q", h)
+	}
+}
+
+// T13: the transfer preview mirrors the sim (land only) and snaps a water
+// cursor to the nearest land cell within landSnapDist.
+func TestTransferLanding(t *testing.T) {
+	env := octaPlanet() // +Z water, the rest land; radius 500
+	x, z := mathx.V3(1, 0, 0), mathx.V3(0, 0, 1)
+
+	land := toward(x, z, 0.3).Scale(500)
+	if l := env.transferLanding(land); !l.OK || l.Snapped || l.Pos != land {
+		t.Errorf("land cursor: %+v", l)
+	}
+	// Mid-ocean: the nearest land is 90 degrees away (785 units): refused, with a reason.
+	if l := env.transferLanding(z.Scale(499)); l.OK || l.Reason == "" {
+		t.Errorf("mid-ocean: %+v", l)
+	}
+	// Near the shore (a tiny planet so the 46-degree gap is under landSnapDist): snapped onto +X.
+	td := *env.td
+	td.Radius = 40
+	env.td = &td
+	shore := toward(z, x, 44*math.Pi/180).Scale(499)
+	if !env.td.Water[env.loc.Nearest(shore.Norm())] {
+		t.Fatal("test setup: the shore cursor should be over water")
+	}
+	l := env.transferLanding(shore)
+	if !l.OK || !l.Snapped || l.Pos.Norm().Dist(x) > 1e-9 {
+		t.Errorf("shore: %+v, want snapped to +X", l)
+	}
+	if h := landingHint(l, 2); !strings.Contains(h, "shore") {
+		t.Errorf("snapped hint %q", h)
+	}
+	if h := landingHint(landing{Reason: "landers can't land on water"}, 1); !strings.Contains(h, "can't land") {
+		t.Errorf("refused hint %q", h)
 	}
 }

@@ -83,20 +83,20 @@ func (a *App) drawUnits() {
 	}
 	if i := a.hoverUnit; i >= 0 {
 		v := &a.units[i]
-		rl.DrawSphereWires(vec(v.center), float32(v.radius*1.15), 8, 12, rl.White)
+		rl.DrawSphereWires(vec(v.center), float32(pickRadius(v)*1.15), 8, 12, rl.White)
 	}
 }
 
 // pickUnit returns the index in a.units of the nearest unit on the focused
-// body hit by the ray, and the distance along the (normalized) ray; -1 if none.
+// body (or in transit) hit by the ray, and the distance along the (normalized) ray; -1 if none.
 func (a *App) pickUnit(origin, dir mathx.Vec3) (int, float64) {
 	best, bestT := -1, 0.0
 	for i := range a.units {
 		v := &a.units[i]
-		if v.state.Body != a.focus {
+		if v.state.Body != a.focus && v.state.Body != 0 { // in-transit units are pickable by their marker
 			continue
 		}
-		if t, ok := geo.RaySphere(origin, dir, v.center, v.radius); ok && (best < 0 || t < bestT) {
+		if t, ok := geo.RaySphere(origin, dir, v.center, pickRadius(v)); ok && (best < 0 || t < bestT) {
 			best, bestT = i, t
 		}
 	}

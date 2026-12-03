@@ -118,7 +118,7 @@ func (w *World) updateMovement() {
 			continue
 		}
 		o := u.Orders[0]
-		if o.Kind != OrderMove && o.Kind != OrderAttackMove {
+		if o.Kind != OrderMove && o.Kind != OrderAttackMove && o.Kind != OrderEngage {
 			continue
 		}
 		if o.Kind == OrderAttackMove && u.combat.target != 0 {

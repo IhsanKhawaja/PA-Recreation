@@ -27,23 +27,36 @@ and an AI opponent.
 - **Units and structures from one data table** (`internal/sim/defs`): commander; metal extractor
   (metal spots only), energy plant, defense turret; bot, vehicle, air and naval factories, each
   building a fabricator plus two combat units with a build queue.
-- **Combat:** health, weapons with range/reload, projectiles, targeting by layer, deaths.
-  Commander death ends the game (victory / defeat / draw), then spectator mode with restart.
-- **AI opponent:** reads snapshots and sends commands like a player would. Builds extractors,
-  energy and land factories (bot, vehicle), defends its base, and sends waves that re-aim at and
-  focus the enemy commander.
-- **Client:** orbit camera, click and box select, right-click move/attack, attack-move, build menu
-  with placement ghost, factory panel, resource bar, instanced rendering per chassis, health/build
-  bars, shot streaks and death flashes.
+- **Combat:** health, weapons with range/reload, projectiles, targeting by layer with priority
+  (armed units first), sight range (idle and attack-moving units engage what they see), units
+  turn to face before firing, kills credited per player. Commander death ends the game
+  (victory / defeat / draw), then spectator mode with restart.
+- **Orbital layer:** an Orbital Launcher builds orbital fighters (hit orbit only) and Laser
+  Satellites (hit the ground from orbit; only orbital weapons can hit them).
+- **A second body:** a moon orbits the home planet with its own terrain, metal and nav graph.
+  An Orbital Lander flies there (re-aiming at the moving moon) and lands as a fabricator, so
+  players can expand to the moon.
+- **AI opponent:** reads snapshots and sends commands like a player would. Builds the economy,
+  land, air and naval factories, an orbital launcher and laser satellites late game, and expands
+  to the moon. Waves re-aim, retreat below half strength and merge, raid outlying extractors;
+  the base defends itself per layer; fighters escort satellites and bombers.
+- **Client:** orbit camera, Tab to switch the focused body, click and box select, right-click
+  move/attack/assist/rally, attack-move, build menu with placement ghost, factory panel with
+  per-factory progress, resource bar, instanced rendering per chassis, health/build bars, shot
+  streaks, death flashes, off-screen body markers and a landing preview for landers.
 - **Deterministic sim:** fixed 20 ticks/s, seeded RNG, no map-order dependence, and a state hash
-  so identical inputs give identical games (checked by tests and `simbench`).
+  so identical inputs give identical games. Float products are explicitly rounded and trig is
+  ported, so normal, `-race` and amd64 builds give the same game (guarded by a static test).
 
 ## Controls
 
 | Input | Action |
 |---|---|
 | Left click / left drag | Select / box select (Shift adds to selection) |
-| Right click | Move; on an enemy: attack |
+| Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
+| Right click with only factories selected | Set rally point (on a selected factory: clear it) |
+| Tab | Switch the camera to the next body (home planet / moon) |
+| Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then right click | Attack-move |
 | S | Stop |
 | B | Build menu (then the letter shown next to each structure; left click places, Shift keeps placing) |
@@ -89,6 +102,10 @@ The first build takes a while because raylib's C code is compiled.
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
+| `-demo-orbital` | With `-screenshot -ai=false`: build a launcher and orbital units. |
+| `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
+| `-moon=false` | One-planet world (the moon is on by default). |
+| `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |
 
 The hero image above is `go run ./cmd/game -screenshot out.png -demo-battle -dist 2.2`.
@@ -104,7 +121,11 @@ go run ./cmd/simbench -ai 1,2 -ticks 30000 -stop     # AI vs AI until a commande
 go run ./cmd/simbench -scenario build                # scripted opening, economy every 10 s
 ```
 
-Other flags: `-seed N`, `-subdiv N` (icosphere subdivision level).
+```sh
+go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
+```
+
+Other flags: `-seed N`, `-subdiv N` (icosphere subdivision level), `-moon=false`.
 
 ## Project layout
 
@@ -137,8 +158,10 @@ log of what worked, what went wrong, and how the human steered.
 
 ## Status and roadmap
 
-Core is playable: one planet, economy, all four factory types, combat, an AI opponent and game
-over. Known gaps include: the AI builds only land factories, projectiles always hit and ignore
-terrain, there's no sight radius, and balance hasn't had a playtest pass. Stretch goals (orbital
-layer, second planet, interplanetary transfer, replays) haven't started. See
-[docs/TASKS.md](docs/TASKS.md) for the full task list and open follow-ups.
+Core is playable and has had a headless playtest pass (200-seed AI-vs-AI sweeps: wins close to
+even, every game ends, typically in 8–15 minutes). Stretch goals done: orbital layer, a second
+body (moon), and interplanetary transfer. Not done: replays and multiplayer (the deterministic,
+cross-build sim is the groundwork). Known gaps include: projectiles always hit and ignore terrain,
+no area damage, units can push through structures, and air/naval/orbital balance is only
+checked by AI sweeps, not by human play. See [docs/TASKS.md](docs/TASKS.md) for the full task
+list, open follow-ups and decisions waiting on Ihsan.

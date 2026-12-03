@@ -26,6 +26,13 @@
 // commander on their own. Against enemy orbital units, a launcher early and
 // orbital fighters that hunt them anywhere on the body.
 //
+// T16: satellites first take out the enemy turrets and factories near their
+// path to the enemy commander (or near the commander). Fighters that have no
+// threat to answer escort the units enemies of their kind could hit: orbital
+// fighters the satellites, air fighters a wave's bombers. Once the economy is
+// established, the launcher sends an orbital lander to the moon, and the
+// fabricator it lands as builds extractors (and a turret) there.
+//
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
 // over a map.
@@ -94,7 +101,17 @@ const (
 	orbitIncome = 18.0 // ... and metal income per second
 	maxStrike   = 3    // orbital strike units (laser satellites), finished + queued
 
-	abandonTicks = 10 * 20 // an unfinished structure with no progress this long is abandoned (resumeSite)
+	// Satellite targeting (T16).
+	strikePath = 150.0 // satellites take out turrets/factories this close to their path to the enemy commander first
+
+	// Moon expansion (T16).
+	maxLanders        = 3     // landers sent in all: a lost outpost is retried this often
+	outpostWalk       = 500.0 // outpost extractors: metal spots within this walk of the builder
+	outpostCluster    = 150.0 // landing: the metal spot with the most other spots this close
+	outpostGuard      = 150.0 // landing: never at a spot with an enemy structure this close
+	outpostTurrets    = 1     // turrets per outpost, after outpostTurretAt extractors
+	outpostTurretAt   = 2
+	outpostTurretNear = 60.0 // the turret goes this close to the outpost's extractors
 )
 
 // Orbital catalog (T9c), found by layer and weapon Targets, not by name:
@@ -135,6 +152,7 @@ const (
 	roleRetreat             // leaving a broken wave, walking home to join the next one
 	roleFleet               // naval: sails with the fleet, never in waves or defense
 	roleStrike              // orbital strike unit: attacks the enemy commander on its own
+	roleEscort              // follows units on its layer that it can protect (escort, T16)
 )
 
 // soldier is one of the AI's finished combat units. Role, wave and aim
@@ -217,15 +235,17 @@ type Player struct {
 	reserved   []reservation // sites ordered but maybe not started yet
 	hadFab     bool          // a fabricator has been finished (the commander's leash shortens for good)
 	waves      int
-	produced   int        // combat units queued so far (alternates light/heavy)
-	army       []soldier  // finished combat units, by ID (merged by observe)
-	active     []wave     // launched waves that still have units, by n
-	lastReaim  uint64     // tick of the last wave re-aim
-	lastWave   uint64     // tick the last wave launched (or the first observation)
-	unfinished []progress // the AI's unfinished structures, by ID (see trackProgress)
-	fleetOut   bool       // the fleet has sailed (until it has no units left)
-	lastFleet  uint64     // tick of the last fleet order pass
-	lastOrbit  uint64     // tick of the last strike order pass
+	produced   int                 // combat units queued so far (alternates light/heavy)
+	army       []soldier           // finished combat units, by ID (merged by observe)
+	active     []wave              // launched waves that still have units, by n
+	lastReaim  uint64              // tick of the last wave re-aim
+	lastWave   uint64              // tick the last wave launched (or the first observation)
+	fleetOut   bool                // the fleet has sailed (until it has no units left)
+	lastFleet  uint64              // tick of the last fleet order pass
+	lastOrbit  uint64              // tick of the last strike order pass
+	lastEscort uint64              // tick of the last escort order pass
+	others     []outpost           // the other bodies (AddTerrain), by body ID
+	sent       []protocol.EntityID // landers sent with CmdTransfer, by ID
 
 	// Rebuilt by observe on every Think.
 	tick        uint64
@@ -248,6 +268,8 @@ type Player struct {
 	myOrbital   int // the AI's finished orbital units
 	myAO        int // the AI's finished and queued combat units that can hit orbit
 	myStrike    int // the AI's finished and queued orbital strike units
+	landers     int // the AI's landers: queued, on its body, or in transit
+	idleLanders []protocol.EntityID
 	metal, enrg protocol.Resource
 }
 
@@ -255,14 +277,6 @@ type reservation struct {
 	def   protocol.DefID
 	dir   mathx.Vec3
 	until uint64
-}
-
-// progress is one of the AI's unfinished structures: its build progress and
-// the tick it last changed (see resumeSite).
-type progress struct {
-	id    protocol.EntityID
-	built float64
-	since uint64
 }
 
 type structure struct {
@@ -298,6 +312,7 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	cmds = p.build(cmds)
 	cmds = p.produce(cmds)
 	cmds = p.attack(cmds)
+	cmds = p.expand(cmds)
 	return cmds
 }
 
@@ -316,6 +331,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.haveEnemy = false
 	p.enemyAir, p.myAA = 0, 0
 	p.enemyOrbit, p.enemyStrike, p.myOrbital, p.myAO, p.myStrike = 0, 0, 0, 0, 0
+	p.landers, p.idleLanders = 0, p.idleLanders[:0]
+	for i := range p.others {
+		p.others[i].reset(p.tick)
+	}
 	for _, pl := range s.Players {
 		if pl.ID == p.id {
 			p.alive = pl.Alive
@@ -331,7 +350,11 @@ func (p *Player) observe(s protocol.Snapshot) {
 		// Only the AI's own body counts: units on other bodies, and units
 		// in transit (Body 0, Pos in system coordinates), are neither
 		// threats, targets nor the AI's army (TestAIIgnoresOtherBodies).
-		if d == nil || u.Body != p.td.Body {
+		if d == nil {
+			continue
+		}
+		if u.Body != p.td.Body {
+			p.observeOther(u, d)
 			continue
 		}
 		if d.Kind == protocol.DefStructure {
@@ -385,6 +408,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 					if isStrike(q) {
 						p.myStrike++
 					}
+					if qd := defs.Get(q); qd != nil && qd.CanTransfer {
+						p.landers++
+					}
 				}
 			}
 		case len(d.Builds) > 0: // fabricator
@@ -395,7 +421,12 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if u.Built >= 1 && u.Orders == 0 {
 				p.builders = append(p.builders, *u)
 			}
-		case d.Weapon.Range > 0 && d.Speed > 0 && !d.CanTransfer: // transports aren't combat units
+		case d.CanTransfer: // a lander: not a combat unit (see expand)
+			p.landers++
+			if u.Built >= 1 && u.Orders == 0 {
+				p.idleLanders = append(p.idleLanders, u.ID)
+			}
+		case d.Weapon.Range > 0 && d.Speed > 0:
 			if u.Built >= 1 {
 				s := soldier{id: u.ID, def: u.Def, layer: u.Layer, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
 				if u.Layer == protocol.LayerNaval {
@@ -439,37 +470,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.lastWave = p.tick
 	}
 	p.reserved = slices.DeleteFunc(p.reserved, func(r reservation) bool { return r.until <= p.tick })
-	p.trackProgress()
-}
-
-// trackProgress updates p.unfinished from p.structs: the AI's own unfinished
-// structures, by ID, each with the tick its progress last changed.
-func (p *Player) trackProgress() {
-	old := p.unfinished
-	p.unfinished = make([]progress, 0, len(old))
-	for _, s := range p.structs { // by ID, like old
-		if s.owner != p.id || s.built >= 1 {
-			continue
-		}
-		for len(old) > 0 && old[0].id < s.id {
-			old = old[1:]
-		}
-		pr := progress{s.id, s.built, p.tick}
-		if len(old) > 0 && old[0].id == s.id && old[0].built == s.built {
-			pr.since = old[0].since
-		}
-		p.unfinished = append(p.unfinished, pr)
-	}
-}
-
-// stalledFor returns how long (ticks) the AI's unfinished structure id has
-// made no progress.
-func (p *Player) stalledFor(id protocol.EntityID) uint64 {
-	i, found := slices.BinarySearchFunc(p.unfinished, id, func(pr progress, id protocol.EntityID) int { return cmp.Compare(pr.id, id) })
-	if !found {
-		return 0
-	}
-	return p.tick - p.unfinished[i].since
 }
 
 // cellsNear returns land and water cells within r of dir, nearest first.
@@ -610,10 +610,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			// even after they die (new ones get queued).
 			leash = commanderLeash
 		}
-		def, dir, ok := p.resumeSite(b.Pos.Norm(), leash)
-		if !ok {
-			def, dir, ok = p.nextBuild(b.Pos.Norm(), leash)
-		}
+		def, dir, ok := p.nextBuild(b.Pos.Norm(), leash)
 		if !ok {
 			continue
 		}
@@ -622,41 +619,6 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			Units: []protocol.EntityID{b.ID}, Body: p.td.Body, Pos: dir, Def: def})
 	}
 	return cmds
-}
-
-// resumeSite returns the AI's own abandoned land structure closest to from:
-// unfinished, no progress for abandonTicks, no builder sent to it recently
-// (no reservation at its site), and within leash walk of the base. The sim drops a build order whose builder
-// needs a second approach (e.g. pushed out of build range), leaving the
-// structure unfinished; count still sees it, so without this nothing would
-// ever finish it (T9c: launchers were left at 0.4%). A build order at its
-// exact center joins it (the sim's assist rule).
-func (p *Player) resumeSite(from mathx.Vec3, leash float64) (protocol.DefID, mathx.Vec3, bool) {
-	var best structure
-	bestA := -1.0
-	for _, s := range p.structs { // by ID: ties go to the lower ID
-		if d := defs.Get(s.def); s.owner != p.id || s.built >= 1 || d.Layer != protocol.LayerLand || len(d.Builds) == 0 {
-			continue
-		}
-		if p.stalledFor(s.id) < abandonTicks || p.walk[p.loc.Nearest(s.dir)] > leash || p.reservedAt(s.def, s.dir) {
-			continue
-		}
-		if a := s.dir.AngleTo(from); bestA < 0 || a < bestA {
-			best, bestA = s, a
-		}
-	}
-	return best.def, best.dir, bestA >= 0
-}
-
-// reservedAt reports whether a builder was sent to build def at dir (within
-// assistDist) recently.
-func (p *Player) reservedAt(def protocol.DefID, dir mathx.Vec3) bool {
-	for _, r := range p.reserved {
-		if r.def == def && dir.AngleTo(r.dir)*p.td.Radius <= assistDist {
-			return true
-		}
-	}
-	return false
 }
 
 // nextBuild picks the next structure and its site for a builder at from: the
@@ -868,14 +830,17 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		fd := defs.Get(f.Def)
-		var fab, aa, ao protocol.DefID
+		var fab, aa, ao, lander protocol.DefID
 		var combat []protocol.DefID
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
 			switch {
-			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0 || d.CanTransfer:
-				// unarmed and not a builder, or a transport (the orbital
-				// lander): nothing the AI does with it
+			case d != nil && d.CanTransfer:
+				if lander == "" {
+					lander = id // a transport: only for moon expansion (T16)
+				}
+			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
+				// unarmed and not a builder: nothing the AI does with it
 			case len(d.Builds) > 0:
 				// A naval fabricator can't reach the AI's land sites: it
 				// would sit on its first order forever, counted as a fab.
@@ -911,6 +876,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case ao != "" && p.wantAO():
 			item = ao
 			p.myAO++
+		case lander != "" && p.wantLander():
+			item = lander
+			p.landers++
 		case len(combat) > 0:
 			item = combat[p.produced%len(combat)]
 			p.produced++
@@ -935,6 +903,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.reaim(cmds)
 	cmds = p.sail(cmds)
 	cmds = p.strike(cmds)
+	cmds = p.escort(cmds)
 	p.pruneWaves()
 	return cmds
 }
@@ -1006,7 +975,7 @@ func (p *Player) threats() threatSet {
 func (p *Player) homeStrength() strength {
 	var s strength
 	for _, u := range p.army {
-		if u.role != roleWave && u.role != roleFleet && u.role != roleStrike {
+		if u.role != roleWave && u.role != roleFleet && u.role != roleStrike && u.role != roleEscort {
 			s.add(u.hp, u.dps)
 		}
 	}
@@ -1054,7 +1023,7 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 			if s.role == roleDefend {
 				s.role = roleHome
 			}
-			continue
+			continue // escorts keep escorting (see escort)
 		case s.role == roleDefend && s.orders > 0 && dist(s.aim, t.pos) <= reaimDist:
 			continue
 		}
@@ -1426,10 +1395,13 @@ func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
 
 // strike runs the orbital strike units (laser satellites), every reaimEvery
 // ticks. Nothing on the ground can shoot back, so each one goes on its own,
-// with no waves or retreats: it attacks the enemy commander directly (the
-// sim's chase flies it there, shooting whatever it passes in range), or
-// attack-moves at the wave target if there is no commander. A unit already
-// on that order is not re-ordered.
+// with no waves or retreats. With an enemy commander on the body, each
+// attacks its strikeTarget (a turret or factory near its path or near the
+// commander, else the commander; the sim's chase flies it there, shooting
+// whatever it passes in range). Without one, it attack-moves at the wave
+// target. A unit already on its target is not re-ordered, so a pass only
+// re-aims satellites whose target died or changed (the commander moved and
+// defenses near its new position come first).
 func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	if p.tick < p.lastOrbit+reaimEvery {
 		return cmds
@@ -1439,39 +1411,107 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	if !ok {
 		return cmds
 	}
-	var ids []protocol.EntityID
+	type group struct {
+		target protocol.EntityID
+		ids    []protocol.EntityID
+	}
+	var groups []group // in order of their first unit's ID
+	var move []protocol.EntityID
 	for i := range p.army {
 		s := &p.army[i]
 		if s.role != roleStrike {
 			continue
 		}
-		if p.haveEnemy {
-			if s.orders > 0 && s.aimID == goal.id {
-				continue
-			}
-			s.order(roleStrike, goal.pos, goal.id)
-		} else {
+		if !p.haveEnemy {
 			if s.orders > 0 && s.aimID == 0 && dist(s.aim, goal.pos) <= reaimDist {
 				continue
 			}
 			s.order(roleStrike, goal.pos, 0)
+			move = append(move, s.id)
+			continue
 		}
-		ids = append(ids, s.id)
+		t := p.strikeTarget(s)
+		if s.orders > 0 && s.aimID == t.id {
+			continue
+		}
+		s.order(roleStrike, t.pos, t.id)
+		gi := slices.IndexFunc(groups, func(g group) bool { return g.target == t.id })
+		if gi < 0 {
+			groups = append(groups, group{target: t.id})
+			gi = len(groups) - 1
+		}
+		groups[gi].ids = append(groups[gi].ids, s.id)
 	}
-	if len(ids) == 0 {
-		return cmds
+	for _, g := range groups {
+		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack, Units: g.ids, Target: g.target})
 	}
-	if p.haveEnemy {
-		return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack, Units: ids, Target: goal.id})
+	if len(move) > 0 {
+		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
+			Units: move, Body: p.td.Body, Pos: goal.pos})
 	}
-	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-		Units: ids, Body: p.td.Body, Pos: goal.pos})
+	return cmds
+}
+
+// strikeTarget is what strike unit s attacks (there is an enemy commander):
+// the enemy structure that is armed or builds units (turrets, factories,
+// launchers; by def data, not name) closest to s, among those within
+// strikePath of its path to the enemy commander (the great-circle arc below
+// it) or within enemyBase of the commander; else the commander. A target s
+// is already attacking keeps it while it still qualifies, so a satellite
+// doesn't switch every pass as it moves.
+func (p *Player) strikeTarget(s *soldier) contact {
+	from, to := s.pos.Norm(), p.enemyCmdr.pos.Norm()
+	best, bestA := p.enemyCmdr, -1.0
+	for _, e := range p.enemies { // by ID: ties go to the lower ID
+		d := defs.Get(e.def)
+		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 {
+			continue
+		}
+		dir := e.pos.Norm()
+		if float64(dir.AngleTo(to)*p.td.Radius) > enemyBase && float64(arcDistance(dir, from, to)*p.td.Radius) > strikePath {
+			continue
+		}
+		if s.orders > 0 && e.id == s.aimID {
+			return e
+		}
+		if a := dir.AngleTo(from); bestA < 0 || a < bestA {
+			best, bestA = e, a
+		}
+	}
+	return best
+}
+
+// arcDistance is the angle between unit vector x and the shorter
+// great-circle arc from unit vector a to unit vector b.
+func arcDistance(x, a, b mathx.Vec3) float64 {
+	ends := min(x.AngleTo(a), x.AngleTo(b))
+	n := a.Cross(b)
+	if n.Len() < 1e-9 {
+		return ends // a and b (nearly) equal or opposite: no single arc
+	}
+	n = n.Norm()
+	foot := x.ProjectOnPlane(n)
+	if foot.Len() < 1e-9 {
+		return ends
+	}
+	foot = foot.Norm()
+	if foot.AngleTo(a)+foot.AngleTo(b) > a.AngleTo(b)+1e-9 {
+		return ends // the closest point of the great circle is off the arc
+	}
+	return x.AngleTo(foot)
 }
 
 // Sim is what Driver needs from a simulation (the client's Sim interface).
 type Sim interface {
 	Step(cmds []protocol.Command)
 	Snapshot() protocol.Snapshot
+}
+
+// TerrainSource is optionally implemented by a Sim (sim.World does): the
+// static terrain of each body. Driver uses it to hand the AIs every body's
+// terrain (AddTerrain), so they can expand to the moon (T16).
+type TerrainSource interface {
+	Terrain(id protocol.BodyID) (protocol.TerrainData, bool)
 }
 
 // Driver wraps a Sim and adds the AI players' commands to each Step. It
@@ -1483,6 +1523,8 @@ type Driver struct {
 	tick uint64
 	buf  []protocol.Command
 	last []protocol.Command // commands sent on the most recent Step (tests)
+
+	bodies bool // the bodies' terrain has been handed to the AIs
 }
 
 // NewDriver returns a Driver for s with the given AI players.
@@ -1493,6 +1535,7 @@ func (d *Driver) Step(cmds []protocol.Command) {
 	d.buf = append(d.buf[:0], cmds...)
 	if len(d.ais) > 0 && d.tick%ThinkEvery == 0 {
 		snap := d.sim.Snapshot()
+		d.addBodies(snap)
 		for _, p := range d.ais {
 			d.buf = append(d.buf, p.Think(snap)...)
 		}
@@ -1500,6 +1543,26 @@ func (d *Driver) Step(cmds []protocol.Command) {
 	d.last = d.buf
 	d.sim.Step(d.buf)
 	d.tick++
+}
+
+// addBodies hands each body's terrain to the AIs, once, if the sim is a
+// TerrainSource. Bodies never appear later (sim.World creates them all).
+func (d *Driver) addBodies(snap protocol.Snapshot) {
+	if d.bodies {
+		return
+	}
+	d.bodies = true
+	ts, ok := d.sim.(TerrainSource)
+	if !ok {
+		return
+	}
+	for _, b := range snap.Bodies { // by ID
+		if td, ok := ts.Terrain(b.ID); ok {
+			for _, p := range d.ais {
+				p.AddTerrain(td)
+			}
+		}
+	}
 }
 
 // Snapshot returns the wrapped sim's snapshot.
