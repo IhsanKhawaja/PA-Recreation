@@ -244,3 +244,10 @@ Agent-driven development log. One entry per task.
   - Checked with a throwaway, uncommitted test that imported the sim: 21,000 random sites across all 7 structure defs, with own and enemy plants scattered around, agreed 21000/21000 with `CanPlace`. I deleted it afterwards because the client must not import the sim.
   - Switched the PR to `Part of #10` and unticked TASKS (WORKFLOW rule 3: `Closes` only when fully done).
   - simbench hash identical over two runs (`c93bca0a0c5fb7d3`).
+
+## 2026-12-03 — #10 wrap-up; first run of the Haiku reviewer subagent
+- **Session/branch:** `lane-c/10-wrapup` from fresh `main` → PR to main
+- **What was built:** `CmdCancelQueue` no longer sets `Append`, which means nothing for a cancel (the reviewer's one SHOULD finding on #19); the test now checks it. Ticked #10 in TASKS, and this PR closes the issue.
+- **What worked:** Ihsan added `docs/reviewer.md` and asked for a Haiku subagent to review and merge PRs unless something major comes up. On its first run it reviewed #19 against the checklist, resolved the expected append-only DEVLOG conflict (main first), ran the done checks plus simbench twice (`c93bca0a0c5fb7d3`), and merged #19. It saw #22 was already merged by Ihsan and only reviewed its code. I checked its report against GitHub and it was accurate.
+- **What went wrong:** Nothing broke. Things to note: `reviewer.md` says `model: sonnet` and read-only; Ihsan's instruction (Haiku, may merge) overrides it, and the reviewer may only resolve append-only MD conflicts, never fix code. A subagent runs once, so a new one is started per PR. Ihsan's local `main` checkout is behind `origin/main` with `reviewer.md` committed but unpushed; lane sessions can't pull there.
+- **How I steered / corrected the agent:** Ihsan chose Haiku and gave the subagent explicit merge permission, with major issues coming back to Ihsan.

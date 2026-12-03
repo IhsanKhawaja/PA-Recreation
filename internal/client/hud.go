@@ -194,7 +194,7 @@ func queueCommand(player protocol.PlayerID, factories []protocol.EntityID, def p
 	}
 	return protocol.Command{
 		Player: player, Kind: kind, Units: slices.Clone(factories),
-		Def: def, Count: count, Append: true,
+		Def: def, Count: count, Append: !cancel, // queueing adds to the back; Append means nothing for a cancel
 	}, true
 }
 
