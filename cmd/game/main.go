@@ -27,6 +27,7 @@ func main() {
 	demoPlace := flag.String("demo-place", "", "with -screenshot: select own units and place this structure def")
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
+	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	flag.Parse()
@@ -54,6 +55,17 @@ func main() {
 	if *demoFac && *shot != "" {
 		if dir, ok := demoFactory(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-battle runs AI vs AI (commands only) until there is a fight, then
+	// aims the camera at it unless -yaw/-pitch say otherwise.
+	if *demoBattle && *shot != "" && len(terrain) > 0 {
+		if dir, ok := runDemoBattle(world, game, terrain[0]); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+			if *dist == 0 {
+				*dist = 1.5
+			}
 		}
 	}
 
