@@ -225,7 +225,7 @@ func TestHUDCommands(t *testing.T) {
 		t.Errorf("queue = %+v", cmd)
 	}
 	cmd, _ = queueCommand(1, []protocol.EntityID{2}, "fab", 1, true)
-	if cmd.Kind != protocol.CmdCancelQueue || cmd.Count != 1 {
+	if cmd.Kind != protocol.CmdCancelQueue || cmd.Count != 1 || cmd.Append {
 		t.Errorf("cancel = %+v", cmd)
 	}
 	if _, ok := queueCommand(1, nil, "fab", 1, false); ok {
