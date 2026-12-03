@@ -1074,3 +1074,39 @@ The header assumes the PR will be #27. Checking the latest PR number before comm
 - `$ gh pr list --state all --limit 1 --json number --jq '.[0].number' 2>/dev/null; gh issue list --state all --...`
 
 </details>
+
+### 🤖 Claude (Lane C)
+
+#27 is already taken. Rather than guess the next number, I'll drop the number from the header:
+
+<details><summary>Tool calls (1)</summary>
+
+- `$ sed -i '' 's/(the handoff-docs PR, #27)/(the `lane-c\/handoff-docs` PR)/' /private/tmp/claude-501/-Users-ih...`
+
+</details>
+
+### 🤖 Claude (Lane C)
+
+`main` hasn't moved. #27 exists, though, and might be another lane's docs PR that could collide with mine. Checking:
+
+<details><summary>Tool calls (4)</summary>
+
+- `$ gh pr view 27 --json title,state,headRefName,files --jq '"\(.title) | \(.state) | \(.headRefName) | \([.fil...`
+- `$ gh pr diff 27 -- docs/ARCHITECTURE.md docs/WORKFLOW.md 2>/dev/null | grep "^[-+]" | grep -v "^+++\|^---" | ...`
+- `$ git fetch -q origin lane-a/handoff 2>&1 | tail -1; git diff origin/main...origin/lane-a/handoff -- docs/ARC...`
+- `$ gh pr view 27 --json state,mergeable,createdAt,reviews,comments --jq '"\(.state) \(.mergeable) created \(.c...`
+
+</details>
+
+### 🤖 Claude (Lane C)
+
+#27 has just merged. I'll bring `main` into my branch and resolve properly: keep Lane A's text, and add only what's genuinely new from mine.
+
+<details><summary>Tool calls (4)</summary>
+
+- `$ git fetch -q origin; git log --oneline -3 origin/main; git add -A docs Chats && git commit -q -m "docs: Lan...`
+- `$ for f in docs/ARCHITECTURE.md docs/DEVLOG.md; do echo "=== $f"; awk '/^<<<<<<< /{p=1} p{print NR": "substr(...`
+- Write `scratchpad/resolve.py`
+- `$ python3 /private/tmp/claude-501/-Users-ihsankhawaja-GolandProjects-PA-Recreation/54f3d4ed-1318-4ea0-b29b-20...`
+
+</details>

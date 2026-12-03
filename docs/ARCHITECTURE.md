@@ -261,6 +261,10 @@ the shader applies the sun. Metal spots are instanced cylinder pads. `pick` uses
   `efficiency` (same formula as `sim/econ`) is below 1.
 - UI rows swallow clicks, so they never reach selection or orders.
 
+**Hover.** Each frame `updateHover` picks the mouse ray against every body's visible surface with
+`geo.RaySurface` and draws a marker. The overlay shows the cell, land/water/metal, and the height relative to
+sea level. A unit in front of the terrain hit takes precedence, and the overlay names it.
+
 **Fake units (`fake.go`).** `-fakeunits N` adds client-only units of every chassis (owners 1 and 2,
 drifting) to each snapshot the client reads. Their IDs are ≥ 2^30, so snapshots stay sorted and the sim
 drops orders that name them.
@@ -317,7 +321,7 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
   haven't been tuned in play.
 - The snapshot carries factory queues (`UnitState.Queue`) but not the progress of the item in production.
 - No combat yet: AI waves walk to the enemy commander and stop there.
-- Lighting is a fixed sun in `shader.go`. A moving sun means updating the `sunDir` uniform per frame.
+- The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
 - Placement rules exist in three places: `sim/build.go` (authoritative), `client/hud.go` (feedback) and
   `internal/ai`. If the rules grow, move them into a shared package (e.g. next to `internal/geo`).
 - The client doesn't draw planned paths, factory production progress, or rally points (none are in the protocol yet).

@@ -22,6 +22,7 @@ records the process and the lessons learned applying them. Written at the end of
 | Process (this file) | `docs/WORKFLOW.md` |
 | Session transcripts | `Chats/` |
 | Screenshots for PRs | `docs/screenshots/` |
+| PR review checklist (reviewer subagent) | `docs/reviewer.md`. As of 2026-12-03 it's only in Ihsan's local main checkout, not pushed; commit it so other sessions can read it |
 
 ## Lane ownership (who edits what)
 - **Shared, additive-only:** `internal/protocol` (call it out at the top of the PR), and the `Unit`,
@@ -78,32 +79,48 @@ For each PR, in the order Ihsan gives:
 6. Push the resolution to the PR branch, `gh pr merge N --merge`, then `git pull` on main.
 7. After merging, PRs that each appended to DEVLOG will conflict with each other. That's expected; repeat from step 2.
 
-## Reviewer subagent (from 2026-12-03)
-Ihsan added `docs/reviewer.md`, a review checklist with `[BLOCKER]/[SHOULD]/[NIT]` findings and a
-`VERDICT: READY / CHANGES NEEDED` line. After opening a PR, the authoring session starts a **reviewer
-subagent on the Haiku model** that follows the Merging procedure above. Ihsan gave explicit permission
-for it to merge (`gh pr merge N --merge`) and fetch main, **unless**:
-- a check fails or a BLOCKER is found;
-- there's a `.go` conflict, or an `.md` conflict where one side contradicts or rewrites the other's line;
-- a decision is needed;
-- the merge command is refused (it then reports the command for Ihsan).
-
-It may resolve only append-only `.md` conflicts and never fixes code. SHOULD/NIT findings don't block a
-merge; the author follows up in a later PR (e.g. #23 fixed #19's `CmdCancelQueue` `Append`).
-
-Notes:
-- `reviewer.md` itself says `model: sonnet` and "read-only"; Ihsan's instruction (Haiku, may merge)
-  overrides it. To make it a registered agent type, it would go in `.claude/agents/reviewer.md`.
-- A subagent runs once, so a new one is started per PR. Brief it with the PR number, branch, what's in
-  scope, and anything unusual that's intended (e.g. a cherry-picked commit shared with another PR).
-- Check its report against GitHub before relaying it. So far its reports have been accurate, and it
-  stopped correctly on a same-line TASKS conflict (#25 vs #26).
-
 ## Claude Code permissions (observed)
 - `gh pr merge`, and deleting remote branches, are blocked by the auto-mode safety check unless Ihsan
   **directly** asks in the current message (approving a plan that contains the step was not enough).
   If blocked, don't work around it: give Ihsan the command (e.g. `! gh pr merge N --merge`).
 - `rm -rf` in a command gets it denied; use `git worktree`/`git branch -d` style safe commands.
+- **Worktree-isolated sessions** (lane agents, `isolation: worktree` subagents) refuse any command that
+  might reach outside their own worktree. Observed refusals: compound commands that mix `sed -i`, heredoc
+  appends and other steps; a command containing the word `hash` (from `grep "state hash"`); and
+  `git -C <other worktree> status`. Split work into plain single commands, use the Edit tool for file
+  edits, and read simbench output with `tail -1`. When one call in a parallel batch is refused, the others
+  still run, so check that an edit landed (a `(cached)` test result is the giveaway) before trusting
+  results.
+
+## Reviewer subagent (from 2026-12-02)
+Ihsan's instruction: every PR is reviewed by a **subagent on Haiku**, which may merge it to main and pull
+main unless a major issue, real conflict or important decision comes up. Then it stops and reports.
+- Brief: the checklist and output format in `docs/reviewer.md` (verdict line, then BLOCKER/SHOULD/NIT),
+  plus the merge procedure above. `reviewer.md`'s frontmatter says `model: sonnet` and read-only; Ihsan's
+  instruction (Haiku, may merge) overrides it. The reviewer may only resolve append-only MD conflicts. It
+  never fixes code.
+- Spawn it as a general-purpose agent with `model: haiku` and `isolation: worktree`. It's one-shot, so
+  start one per batch of PRs. To make it a named agent type for every session, copy `reviewer.md` to
+  `.claude/agents/` and change its frontmatter.
+- **Known stop:** merge step 5 (check the lane's worktree is clean) is refused inside an isolated
+  worktree. The reviewer correctly stops; Ihsan runs
+  `! git -C .claude/worktrees/lane-x status --porcelain` and says whether it's clean. Don't have another
+  agent run the check on the reviewer's behalf: that just routes around the same refusal.
+- After a run, its worktree (`.claude/worktrees/agent-*`) may hold an obsolete local merge. Remove it
+  from the main checkout with `git worktree remove <path> --force` once the PR is on main.
+- Brief it with the PR number, branch, what's in scope, and anything unusual that's intended (e.g. a
+  cherry-picked commit shared with another PR), so it doesn't flag that as a problem.
+- SHOULD/NIT findings don't block a merge; the author follows up in a later PR (e.g. #23 fixed #19's
+  `CmdCancelQueue` `Append`).
+- Check its report against GitHub before relaying it. So far its reports have been accurate. It also
+  stopped correctly on a same-line TASKS conflict between two docs PRs that agreed (#25 vs #26).
+
+## Lanes after Phase 1
+Phase 1 is complete (#1–#10 closed) and the per-lane agents are retired (2026-12-03). The ownership
+table above still describes who wrote what. Movement (`movement.go`, `avoidance.go`, `internal/sim/nav`)
+is documented in ARCHITECTURE.md. Its open follow-ups are in TASKS.md under Lane A. The client (`internal/client`: rendering, selection, orders, build menu, HUD) is documented in
+ARCHITECTURE.md's Client section. Its open follow-ups are in TASKS.md under Lane C, and its session log is
+`Chats/2026-12-02-lane-c-client-phase1.md`.
 
 ## Lessons from Lane C (Phase 1)
 - **Dependent PRs without stacking:** when PR B needs a change from an unmerged PR A, cherry-pick A's
@@ -120,9 +137,8 @@ Notes:
 - **`Closes #N` only when fully done**, otherwise `Part of #N`, and tick TASKS in the PR that finishes it.
 - **Screenshots:** `-screenshot` ignores the keyboard, because stray keypresses while the capture window had
   focus once turned on attack-move. Use `-demo-place/-demo-target` to show UI states without a mouse.
-- **Worktree-isolated sessions** can't run git against the main checkout or other worktrees, so they can't
-  `git pull` main there. Ihsan pulls the main checkout. Compound shell commands that look like they touch
-  other paths can also be refused; split them into plain commands.
+- **Worktree-isolated sessions** can't `git pull` the main checkout; Ihsan pulls it. See the
+  worktree-isolated sessions gotcha above for the commands that get refused.
 - **DEVLOG dates:** use local time. Merge timestamps from GitHub are UTC and can be a day ahead.
 
 ## Gotchas found so far
