@@ -245,5 +245,5 @@ func (u *Unit) moving() bool {
 // to stop once it touches a settled unit. It grows with √group, roughly the
 // radius of a disc packed with the group.
 func groupArriveDist(u *Unit, group int) float64 {
-	return math.Max(ArriveDist, u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1))))
+	return math.Max(arriveDist(u.Def), u.Def.Radius*GroupArriveFactor*math.Sqrt(float64(max(group, 1))))
 }

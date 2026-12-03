@@ -43,6 +43,7 @@ package defs
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -61,6 +62,10 @@ type Def struct {
 	Radius    float64 // footprint / collision radius
 	MaxHealth float64
 	Speed     float64 // max movement speed; 0 for structures
+
+	// Movement handling (sim/movement.go). Units must set both.
+	TurnRate   float64 // how fast the heading turns, radians per second
+	ArriveDist float64 // surface distance at which a move order counts as done
 
 	Cost       protocol.Cost    // total resources to build (spent continuously while building)
 	BuildRate  float64          // builders/factories: cost (metal + energy) applied per second
@@ -135,13 +140,21 @@ var (
 	airOnly  = []protocol.Layer{air}
 )
 
+// Standard movement handling: a full reversal takes half a second, and a move
+// order ends half a unit from its target. Every unit uses these for now (the
+// values the global movement constants had before they moved into the table).
+const (
+	turnStd   = 2 * math.Pi
+	arriveStd = 0.5
+)
+
 func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e} }
 
 // All is the definitions table, in a fixed order (menus and catalogs follow it).
 var All = []Def{
 	{
 		ID: Commander, Name: "Commander", Kind: unit, Layer: land, Chassis: protocol.ChassisSphere,
-		Radius: 9, MaxHealth: 5000, Speed: 30,
+		Radius: 9, MaxHealth: 5000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
 		BuildRate: 20, BuildRange: 40, Builds: structureMenu,
 		Production: cost(2, 50),
@@ -197,19 +210,19 @@ var All = []Def{
 	{
 		ID: BotFabricator, Name: "Bot Fabricator", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "f",
-		Radius: 4, MaxHealth: 200, Speed: 25, Cost: cost(50, 100),
+		Radius: 4, MaxHealth: 200, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(50, 100),
 		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
 	},
 	{
 		ID: BotRaider, Name: "Raider Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
-		Radius: 3, MaxHealth: 150, Speed: 35, Cost: cost(40, 80),
+		Radius: 3, MaxHealth: 150, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(40, 80),
 		Weapon: Weapon{Damage: 8, Range: 60, Reload: 0.5, ProjectileSpeed: 150, Targets: surface},
 	},
 	{
 		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
-		Radius: 5, MaxHealth: 560, Speed: 20, Cost: cost(100, 200),
+		Radius: 5, MaxHealth: 560, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 200),
 		Weapon: Weapon{Damage: 55, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
 	},
 
@@ -217,19 +230,19 @@ var All = []Def{
 	{
 		ID: VehicleFabricator, Name: "Vehicle Fabricator", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "f",
-		Radius: 5, MaxHealth: 350, Speed: 30, Cost: cost(60, 120),
+		Radius: 5, MaxHealth: 350, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 120),
 		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
 	},
 	{
 		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
-		Radius: 4, MaxHealth: 250, Speed: 45, Cost: cost(60, 120),
+		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 120),
 		Weapon: Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
 	},
 	{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
-		Radius: 6, MaxHealth: 900, Speed: 22, Cost: cost(150, 300),
+		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 300),
 		Weapon: Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
 	},
 
@@ -237,19 +250,19 @@ var All = []Def{
 	{
 		ID: AirFabricator, Name: "Air Fabricator", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
-		Radius: 4, MaxHealth: 150, Speed: 60, Cost: cost(80, 200),
+		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 200),
 		BuildRate: 10, BuildRange: 40, Builds: structureMenu,
 	},
 	{
 		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
-		Radius: 4, MaxHealth: 180, Speed: 80, Cost: cost(80, 250),
+		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 250),
 		Weapon: Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
 	},
 	{
 		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
-		Radius: 6, MaxHealth: 400, Speed: 55, Cost: cost(160, 450),
+		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(160, 450),
 		Weapon: Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
 	},
 
@@ -257,19 +270,19 @@ var All = []Def{
 	{
 		ID: NavalFabricator, Name: "Naval Fabricator", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
-		Radius: 6, MaxHealth: 500, Speed: 25, Cost: cost(100, 200),
+		Radius: 6, MaxHealth: 500, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 200),
 		BuildRate: 12, BuildRange: 40, Builds: structureMenu,
 	},
 	{
 		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
-		Radius: 7, MaxHealth: 800, Speed: 30, Cost: cost(150, 300),
+		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 300),
 		Weapon: Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
 	},
 	{
 		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
-		Radius: 10, MaxHealth: 2000, Speed: 20, Cost: cost(300, 600),
+		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 600),
 		Weapon: Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
 	},
 }
@@ -332,6 +345,12 @@ func Validate() error {
 		}
 		if d.Kind == protocol.DefUnit && d.Speed <= 0 {
 			return fmt.Errorf("%s: units must move", d.ID)
+		}
+		if d.Kind == protocol.DefUnit && (d.TurnRate <= 0 || d.ArriveDist <= 0) {
+			return fmt.Errorf("%s: units need a turn rate and an arrive distance", d.ID)
+		}
+		if d.Kind == protocol.DefStructure && (d.TurnRate != 0 || d.ArriveDist != 0) {
+			return fmt.Errorf("%s: structures have no movement handling", d.ID)
 		}
 		if err := checkShape(d); err != nil {
 			return err
