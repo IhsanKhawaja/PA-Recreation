@@ -10,16 +10,18 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Placeholder unit rendering from the Phase 1 kickoff (#1): every unit is an
-// immediate-mode sphere in its team color. Lane C (#8) replaces drawUnits with
-// instanced chassis meshes; interpolateUnits and the catalog lookup stay useful.
+// Unit views: each frame, units are interpolated between snapshots and given
+// a chassis transform; unitdraw.go draws them instanced.
 
 // unitView is one unit as drawn this frame.
 type unitView struct {
 	state  protocol.UnitState
 	info   protocol.DefInfo
-	center mathx.Vec3 // world-space center of the drawn shape
-	radius float64
+	center mathx.Vec3 // world-space center of the drawn shape (for picking)
+	radius float64    // picking radius: covers the drawn shape
+	xform  affine     // mesh space -> world space for the chassis mesh
+	ground mathx.Vec3 // world-space point on the surface under the unit
+	up     mathx.Vec3 // surface normal
 }
 
 // teamColors is indexed by owner (0 = unowned).
@@ -29,10 +31,6 @@ var teamColors = []rl.Color{
 	rl.NewColor(235, 70, 60, 255),   // 2: red
 	rl.NewColor(80, 210, 110, 255),  // 3: green
 	rl.NewColor(240, 200, 60, 255),  // 4: yellow
-}
-
-func teamColor(owner protocol.PlayerID) rl.Color {
-	return teamColors[int(owner)%len(teamColors)]
 }
 
 // interpolateUnits builds this frame's unit views, lerping each unit between
@@ -45,37 +43,39 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		for j < len(prev) && prev[j].ID < u.ID {
 			j++
 		}
-		local := u.Pos
+		local, fwd := u.Pos, u.Forward
 		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
+			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 		}
 		info := a.catalog[u.Def]
 		r := info.Radius
 		if r <= 0 {
 			r = 5
 		}
+		shape := shapeOf(info.Chassis)
+		s := buildScale(u.Built)
 		up := local.Norm()
+		ground := a.bodyPos(u.Body, alpha).Add(local)
+		half := shape.height * r * s / 2
 		out = append(out, unitView{
 			state:  u,
 			info:   info,
-			center: a.bodyPos(u.Body, alpha).Add(local).Add(up.Scale(r)), // rest on the surface
-			radius: r,
+			center: ground.Add(up.Scale(half)),
+			radius: max(half, r*s*1.2),
+			xform:  instanceTransform(shape, ground, up, fwd, r, s),
+			ground: ground,
+			up:     up,
 		})
 	}
 	return out
 }
 
 func (a *App) drawUnits() {
-	for i := range a.units {
+	a.unitR.draw(a.units)
+	if i := a.hoverUnit; i >= 0 {
 		v := &a.units[i]
-		col := teamColor(v.state.Owner)
-		if v.state.Built < 1 {
-			col.A = 110
-		}
-		rl.DrawSphere(vec(v.center), float32(v.radius), col)
-		if i == a.hoverUnit {
-			rl.DrawSphereWires(vec(v.center), float32(v.radius*1.25), 8, 12, rl.White)
-		}
+		rl.DrawSphereWires(vec(v.center), float32(v.radius*1.15), 8, 12, rl.White)
 	}
 }
 

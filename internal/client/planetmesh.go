@@ -11,14 +11,13 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// planetMesh is the GPU mesh for one body's terrain. Lighting is baked into the
-// vertex colors (one fixed sun), so raylib's default shader is enough.
+// planetMesh is the GPU mesh for one body's terrain. Vertex colors are the
+// unlit albedo; the shared lit shader (shader.go) applies the sun.
 type planetMesh struct {
 	body     protocol.BodyID
 	mesh     rl.Mesh
-	material rl.Material
-	metal    []rl.Vector3 // metal spot positions (planet-local), on the surface
-	metalUp  []rl.Vector3 // surface normal at each spot
+	material borrowedMaterial
+	metal    []affine // metal spot markers, planet-local cylinder transforms
 
 	terrain protocol.TerrainData
 	loc     *geo.Locator
@@ -31,11 +30,9 @@ type planetMesh struct {
 	indices []uint16
 }
 
-var sunDir = mathx.V3(0.6, 0.5, 0.62).Norm()
-
 // newPlanetMesh builds and uploads the mesh. It must run after the window is open.
 // Water cells are drawn flat at sea level; land at its own height.
-func newPlanetMesh(td protocol.TerrainData) *planetMesh {
+func newPlanetMesh(td protocol.TerrainData, l *lighting) *planetMesh {
 	n := len(td.Cells)
 	pm := &planetMesh{body: td.Body, terrain: td}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
@@ -71,9 +68,6 @@ func newPlanetMesh(td protocol.TerrainData) *planetMesh {
 			t := (td.Heights[i] - td.SeaLevel) / math.Max(maxH-td.SeaLevel, 1e-9)
 			col = landColor(t)
 		}
-		light := 0.3 + 0.7*math.Max(0, normal.Dot(sunDir))
-		col = col.Scale(light)
-
 		p := pos[i]
 		pm.verts = append(pm.verts, float32(p.X), float32(p.Y), float32(p.Z))
 		pm.normals = append(pm.normals, float32(normal.X), float32(normal.Y), float32(normal.Z))
@@ -97,25 +91,32 @@ func newPlanetMesh(td protocol.TerrainData) *planetMesh {
 	}
 	rl.UploadMesh(mesh, false)
 	pm.mesh = *mesh
-	pm.material = rl.LoadMaterialDefault()
+	pm.material = newBorrowedMaterial(l.plain)
 
+	pad := chassisShape{mesh: meshCylinder, local: scaleAffine(1, 0.6, 1, mathx.Vec3{})}
 	for _, c := range td.MetalSpots {
 		d := td.Cells[c]
-		p := d.Scale(td.Heights[c])
-		pm.metal = append(pm.metal, vec(p))
-		pm.metalUp = append(pm.metalUp, vec(d))
+		ground := d.Scale(pm.surface[c])
+		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
 	}
 	return pm
 }
 
-func (pm *planetMesh) draw(center rl.Vector3) {
-	rl.DrawMesh(pm.mesh, pm.material, rl.MatrixTranslate(center.X, center.Y, center.Z))
-	for i, p := range pm.metal {
-		base := rl.Vector3Add(center, p)
-		top := rl.Vector3Add(base, rl.Vector3Scale(pm.metalUp[i], 9))
-		rl.DrawCylinderEx(base, top, 6, 3.5, 10, rl.NewColor(230, 200, 60, 255))
+// draw renders the terrain and its metal spot markers (instanced through ur).
+func (pm *planetMesh) draw(center mathx.Vec3, ur *unitRenderer) {
+	rl.DrawMesh(pm.mesh, pm.material.Material, rl.MatrixTranslate(float32(center.X), float32(center.Y), float32(center.Z)))
+	mats := ur.scratch[:0]
+	for _, m := range pm.metal {
+		m.T = m.T.Add(center)
+		mats = append(mats, toMatrix(m))
+	}
+	ur.scratch = mats
+	if len(mats) > 0 {
+		ur.drawBucket(meshCylinder, metalColor, mats)
 	}
 }
+
+var metalColor = rl.NewColor(230, 200, 60, 255)
 
 // pick intersects a world-space ray with the visible surface of this body
 // (centered at center). It returns the planet-local hit point and cell.
@@ -124,7 +125,7 @@ func (pm *planetMesh) pick(origin, dir, center mathx.Vec3) (mathx.Vec3, int32, b
 }
 
 func (pm *planetMesh) unload() {
-	rl.UnloadMaterial(pm.material)
+	pm.material.unload()
 	// The vertex buffers are Go-owned: free only the GPU side.
 	mesh := pm.mesh // standalone copy, for the same cgo reason as in newPlanetMesh
 	rl.UnloadMesh(&mesh)
