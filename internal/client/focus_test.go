@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -61,6 +62,28 @@ func TestHideOtherBodies(t *testing.T) {
 	sel := leftRelease(nil, proj, screenPt{0, 0}, screenPt{20, 20}, false, 1)
 	if len(sel) != 1 || !sel.has(1) {
 		t.Fatalf("box select = %v, want [1]", sel)
+	}
+}
+
+// T13: a unit in transit (body 0) can be click-selected through its wire
+// marker from any focus: it isn't hidden, and its pick disc is the marker's.
+func TestTransitUnitPickable(t *testing.T) {
+	views := []unitView{
+		{state: protocol.UnitState{ID: 1, Owner: 1, Body: 2}, center: mathx.V3(0, 0, 300), radius: 3},
+		{state: protocol.UnitState{ID: 2, Owner: 1, Body: 0}, center: mathx.V3(50, 0, 300), radius: 3},
+	}
+	proj := projectUnits(views, testCam, testProject, origin, nil)
+	hideOtherBodies(proj, views, 1)
+	if proj[0].Visible || !proj[1].Visible {
+		t.Fatalf("visibility %v %v, want only the transit unit", proj[0].Visible, proj[1].Visible)
+	}
+	if math.Abs(proj[1].Radius-transitMarker) > 1e-9 {
+		t.Errorf("transit pick radius %v, want the marker's %v", proj[1].Radius, transitMarker)
+	}
+	// A click 20 px off center, inside the marker but far outside the unit itself.
+	at := screenPt{proj[1].Screen.X + 20, proj[1].Screen.Y}
+	if sel := leftRelease(nil, proj, at, at, false, 1); !slices.Equal(sel, selection{2}) {
+		t.Errorf("click on the marker selected %v, want [2]", sel)
 	}
 }
 

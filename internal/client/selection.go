@@ -57,23 +57,51 @@ type projectedUnit struct {
 	Visible bool    // on the camera-facing side of its planet and in front of the camera
 }
 
-// projectUnits projects every unit view to screen space. bodyCenter returns a
-// body's world-space center (to find the surface normal for back-face culling).
-func projectUnits(units []unitView, cam camView, project projectFunc, bodyCenter func(protocol.BodyID) mathx.Vec3, out []projectedUnit) []projectedUnit {
+// bodyGeom returns a body's world-space center and radius (0 = occludes
+// nothing, e.g. body 0 for units in transit).
+type bodyGeom func(protocol.BodyID) (center mathx.Vec3, radius float64)
+
+// projectUnits projects every unit view to screen space. A unit is visible
+// when it is in front of the camera and its own body doesn't hide it
+// (hiddenByBody), so orbital and air units just past the limb, which show
+// against space, stay selectable.
+func projectUnits(units []unitView, cam camView, project projectFunc, body bodyGeom, out []projectedUnit) []projectedUnit {
 	for i := range units {
 		v := &units[i]
-		normal := v.center.Sub(bodyCenter(v.state.Body)).Norm()
+		center, radius := body(v.state.Body)
 		toCam := cam.Pos.Sub(v.center)
-		visible := normal.Dot(toCam) > 0 && toCam.Dot(cam.Forward) < 0
+		visible := toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
 		p := projectedUnit{ID: v.state.ID, Owner: v.state.Owner, Visible: visible}
 		if visible {
 			p.Screen = project(v.center)
-			edge := project(v.center.Add(cam.Up.Scale(v.radius)))
+			edge := project(v.center.Add(cam.Up.Scale(pickRadius(v))))
 			p.Radius = p.Screen.dist(edge)
 		}
 		out = append(out, p)
 	}
 	return out
+}
+
+// hiddenByBody reports whether the sight line from the camera at eye to the
+// point p passes through the body (center, radius). The occluding sphere is
+// shrunk to p's own distance from the center when p is lower than the body
+// radius (a unit in a valley), so a point is never hidden by the ground it
+// stands on: on the camera-facing side the closest approach is p itself.
+// This replaces the old tangent-plane test (surface normal facing the
+// camera), which hid orbital units just past the limb although they were
+// drawn against space.
+func hiddenByBody(eye, p, center mathx.Vec3, radius float64) bool {
+	r := math.Min(radius, p.Dist(center)) - 0.5
+	if r <= 0 {
+		return false
+	}
+	d := p.Sub(eye)
+	l2 := d.Dot(d)
+	if l2 == 0 {
+		return false
+	}
+	t := mathx.Clamp(center.Sub(eye).Dot(d)/l2, 0, 1)
+	return eye.Add(d.Scale(t)).Dist(center) < r
 }
 
 // minPickRadius keeps tiny (far-away) units clickable.
