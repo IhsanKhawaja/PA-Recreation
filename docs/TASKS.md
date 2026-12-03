@@ -203,7 +203,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (U3): the efficiency % (tooltip and warning) is the client's estimate from the snapshot (`min(1, (stored + income·dt) / (demand·dt))` on post-tick storage), not the factor the sim granted that tick. Exact would need an additive `Efficiency` field on `protocol.Resource`; fold it into a later protocol batch if the estimate is ever visibly off.
     - [ ] Follow-up (U3): no demo flag hovers the bar, so `u3-after-tooltip.png` was taken with a temporary, uncommitted hover override. A `-demo-mouse x,y` flag (cmd/game + Config) would make tooltip shots reproducible.
     - [ ] Follow-up (U3): the tooltip is right-aligned under the bar to stay clear of the top-left debug text, which `app.go` draws after the HUD. On windows narrower than ~1000 px they can still overlap; drawing tooltips last would fix it.
-  - [ ] **G1** — box select picks units or structures, not both (units win ties).
+  - [x] **G1** — box select picks units or structures, not both (units win ties). `preferUnitsOrStructures` in `client/selection.go`; shift+drag filters only the new box, then merges, so a deliberate mixed selection is still possible.
+    - [ ] Follow-up (G1): unfinished structures (blueprints) count as structures. If box-selecting a base with many blueprints feels wrong, exclude them from the count.
   - [ ] **G2** — double-click selects all similar units on screen.
   - [ ] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed.
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
