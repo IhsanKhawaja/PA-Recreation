@@ -106,6 +106,7 @@ type UnitState struct {
 	Health    float64
 	MaxHealth float64
 	Built     float64 // build progress 0..1; 1 = finished
+	Queue     []DefID // factories: build queue, front is in production (nil otherwise)
 }
 
 // PlayerState is one player's economy and status.
@@ -180,4 +181,6 @@ type DefInfo struct {
 	Cost    Cost
 	Builds  []DefID // what this builder/factory can build, in menu order
 	Hotkey  string  // single lowercase letter; unique within one build menu
+
+	NeedsMetalSpot bool // structure must be placed on a metal spot
 }
