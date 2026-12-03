@@ -50,11 +50,12 @@ type camView struct {
 
 // projectedUnit is a unit as seen on screen this frame.
 type projectedUnit struct {
-	ID      protocol.EntityID
-	Owner   protocol.PlayerID
-	Screen  screenPt
-	Radius  float64 // projected radius in pixels
-	Visible bool    // on the camera-facing side of its planet and in front of the camera
+	ID        protocol.EntityID
+	Owner     protocol.PlayerID
+	Screen    screenPt
+	Radius    float64 // projected radius in pixels
+	Visible   bool    // on the camera-facing side of its planet and in front of the camera
+	Structure bool    // a structure (DefStructure), not a mobile unit; box select filters on it
 }
 
 // bodyGeom returns a body's world-space center and radius (0 = occludes
@@ -71,7 +72,8 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 		center, radius := body(v.state.Body)
 		toCam := cam.Pos.Sub(v.center)
 		visible := toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
-		p := projectedUnit{ID: v.state.ID, Owner: v.state.Owner, Visible: visible}
+		p := projectedUnit{ID: v.state.ID, Owner: v.state.Owner, Visible: visible,
+			Structure: v.info.Kind == protocol.DefStructure}
 		if visible {
 			p.Screen = project(v.center)
 			edge := project(v.center.Add(cam.Up.Scale(pickRadius(v))))
@@ -125,16 +127,33 @@ func pickAt(units []projectedUnit, at screenPt, player protocol.PlayerID) protoc
 }
 
 // boxSelect returns the IDs (sorted) of player's visible units whose projected
-// centers lie inside r.
+// centers lie inside r. A box never mixes mobile units and structures: it
+// keeps whichever group is larger (preferUnitsOrStructures, G1).
 func boxSelect(units []projectedUnit, r screenRect, player protocol.PlayerID) []protocol.EntityID {
-	var ids []protocol.EntityID
+	var mobile, structures []protocol.EntityID
 	for _, u := range units {
-		if u.Visible && u.Owner == player && r.contains(u.Screen) {
-			ids = append(ids, u.ID)
+		if !u.Visible || u.Owner != player || !r.contains(u.Screen) {
+			continue
+		}
+		if u.Structure {
+			structures = append(structures, u.ID)
+		} else {
+			mobile = append(mobile, u.ID)
 		}
 	}
+	ids := preferUnitsOrStructures(mobile, structures)
 	slices.Sort(ids)
 	return ids
+}
+
+// preferUnitsOrStructures picks which group a box select keeps (G1): the
+// mobile units when there are at least as many of them as structures (a tie
+// goes to units), otherwise the structures. The other group is dropped.
+func preferUnitsOrStructures(mobile, structures []protocol.EntityID) []protocol.EntityID {
+	if len(mobile) >= len(structures) {
+		return mobile
+	}
+	return structures
 }
 
 // selection is a sorted, duplicate-free set of entity IDs.
@@ -174,7 +193,10 @@ func (s selection) has(id protocol.EntityID) bool {
 // leftRelease turns a finished left-button gesture into the new selection.
 // A gesture that moved less than dragThreshold is a click: it picks the unit
 // under the cursor, and clicking empty ground (or an enemy) clears the
-// selection unless shift is held.
+// selection unless shift is held. A drag box-selects (boxSelect, which keeps
+// only units or only structures); with shift the box's result is added to
+// the existing selection as is, so shift+drag can build a mixed selection on
+// purpose, and the filter only judges what is inside the new box.
 func leftRelease(sel selection, units []projectedUnit, start, end screenPt, shift bool, player protocol.PlayerID) selection {
 	if start.dist(end) < dragThreshold {
 		id := pickAt(units, end, player)
