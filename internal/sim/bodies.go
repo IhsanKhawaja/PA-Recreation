@@ -14,17 +14,17 @@ import (
 // home planet (body 1). Its size and orbit are derived from the home planet's
 // radius so a test config with a small planet gets a proportionally small moon.
 const (
-	MoonID             protocol.BodyID = 2
-	MoonRadiusFactor                   = 0.5  // moon radius / home radius
-	MoonOrbitFactor                    = 4.0  // orbit radius (center to center) / home radius
-	MoonPeriodTicks                    = 7200 // one orbit = 6 minutes of game time
-	MoonInclination                    = 0.3  // orbit plane tilt from the home equator (XZ plane), radians
-	MoonWaterFraction                  = 0.2
-	MoonMetalSpots                     = 10
-	moonSeedSalt                       = 0x6D6F6F6E5F543761 // "moon_T7a": the moon's RNG stream, independent of the world RNG
-	moonSeedSalt2                      = 0xC2B2AE3D27D4EB4F
-	moonMinSubdiv                      = 2
-	moonSubdivBelowHome                = 1 // half the radius at one level less keeps the home planet's cell size
+	MoonID              protocol.BodyID = 2
+	MoonRadiusFactor                    = 0.5  // moon radius / home radius
+	MoonOrbitFactor                     = 4.0  // orbit radius (center to center) / home radius
+	MoonPeriodTicks                     = 7200 // one orbit = 6 minutes of game time
+	MoonInclination                     = 0.3  // orbit plane tilt from the home equator (XZ plane), radians
+	MoonWaterFraction                   = 0.2
+	MoonMetalSpots                      = 10
+	moonSeedSalt                        = 0x6D6F6F6E5F543761 // "moon_T7a": the moon's RNG stream, independent of the world RNG
+	moonSeedSalt2                       = 0xC2B2AE3D27D4EB4F
+	moonMinSubdiv                       = 2
+	moonSubdivBelowHome                 = 1 // half the radius at one level less keeps the home planet's cell size
 )
 
 // Orbit is a circular orbit around a parent body. Position and velocity are a
