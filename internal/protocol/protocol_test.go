@@ -62,6 +62,16 @@ func TestTerrainRoundTrip(t *testing.T) {
 	}
 }
 
+func TestDefInfoRoundTrip(t *testing.T) {
+	in := []DefInfo{{
+		ID: "commander", Name: "Commander", Kind: DefUnit, Layer: LayerLand, Chassis: ChassisSphere,
+		Radius: 8, Cost: Cost{Metal: 1000, Energy: 5000}, Builds: []DefID{"metal_extractor"}, Hotkey: "c",
+	}}
+	if out := roundTrip(t, in); !reflect.DeepEqual(in, out) {
+		t.Fatalf("got %+v want %+v", out, in)
+	}
+}
+
 func TestLayerString(t *testing.T) {
 	for l, want := range map[Layer]string{LayerNone: "none", LayerLand: "land", LayerNaval: "naval", LayerAir: "air", LayerOrbital: "orbital"} {
 		if got := l.String(); got != want {

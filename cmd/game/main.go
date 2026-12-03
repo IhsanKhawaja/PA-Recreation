@@ -36,6 +36,6 @@ func main() {
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: 30, CamYaw: *yaw, CamPitch: *pitch,
-	}, world, terrain)
+	}, world, terrain, world.DefCatalog())
 	app.Run()
 }
