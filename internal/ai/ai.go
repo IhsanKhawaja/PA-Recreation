@@ -56,26 +56,63 @@ const (
 	defendRadius   = 300.0   // enemy units this close to the base are a threat
 	guardRadius    = 120.0   // ... or this close to one of the AI's structures
 	waveWait       = 90 * 20 // launch a smaller wave after waiting this long (ticks)
+
+	// Retreat, raids and recall (T9a).
+	homeRadius   = 150.0 // a retreating unit this close to the base is home again
+	rallyDist    = 100.0 // retreating units walk to a point this far from the base, toward the enemy
+	enemyBase    = 300.0 // enemy armed units/turrets this close to the enemy commander defend it
+	outlyingDist = 300.0 // raid targets: enemy extractors at least this far from the enemy commander
+	raidGuard    = 150.0 // enemy armed units/turrets this close to an extractor guard it
+	seriousUnits = 3     // a serious attack (recalls waves) needs at least this many enemies at the base
 )
 
 // role is what a combat unit is doing for the AI.
 type role uint8
 
 const (
-	roleHome   role = iota // at home, waiting for the next wave
-	roleWave               // in an attack wave
-	roleDefend             // answering a threat near the base
+	roleHome    role = iota // at home, waiting for the next wave
+	roleWave                // in an attack wave
+	roleDefend              // answering a threat near the base
+	roleRetreat             // leaving a broken wave, walking home to join the next one
 )
 
-// soldier is one of the AI's finished combat units. Role and aim persist
-// across Thinks; position and orders come from the latest snapshot.
+// soldier is one of the AI's finished combat units. Role, wave and aim
+// persist across Thinks; position, health and orders come from the latest
+// snapshot.
 type soldier struct {
 	id     protocol.EntityID
 	pos    mathx.Vec3
 	orders int
+	hp     float64
+	dps    float64
 	role   role
+	wave   int               // roleWave: number of its wave (see Player.active)
 	aim    mathx.Vec3        // where its last AI order sent it (planet-local)
 	aimID  protocol.EntityID // target of its last CmdAttack, if any
+}
+
+// wave is one launched attack wave. Its units are the soldiers with roleWave
+// and this n.
+type wave struct {
+	n      int               // launch number (1, 2, ...)
+	size   int               // units at launch (minus any recalled home)
+	raid   bool              // attacking an outlying extractor instead of the commander
+	target protocol.EntityID // raid: the extractor
+}
+
+// strength is a group's fighting value: total health times total damage per
+// second (Lanchester's square law: doubling a group quadruples its value).
+type strength struct{ hp, dps float64 }
+
+func (s *strength) add(hp, dps float64) { s.hp += hp; s.dps += dps }
+func (s strength) value() float64       { return s.hp * s.dps }
+
+// dpsOf is a def's damage per second (0 if unarmed).
+func dpsOf(d *defs.Def) float64 {
+	if d.Weapon.Range <= 0 || d.Weapon.Reload <= 0 {
+		return 0
+	}
+	return d.Weapon.Damage / d.Weapon.Reload
 }
 
 // order records an order the AI is about to send. orders is set to 1 so the
@@ -84,11 +121,14 @@ func (s *soldier) order(r role, aim mathx.Vec3, aimID protocol.EntityID) {
 	s.role, s.aim, s.aimID, s.orders = r, aim, aimID, 1
 }
 
-// contact is an enemy unit or structure on the AI's body.
+// contact is an enemy unit or structure on the AI's body (or, in turrets,
+// one of the AI's own armed structures).
 type contact struct {
 	id        protocol.EntityID
+	def       protocol.DefID
 	pos       mathx.Vec3
 	structure bool
+	hp, dps   float64
 }
 
 // Player is one AI-controlled player.
@@ -103,9 +143,11 @@ type Player struct {
 	walk    []float64  // per cell: land path length from the base (+Inf if water or unreachable)
 
 	reserved  []reservation // sites ordered but maybe not started yet
+	hadFab    bool          // a fabricator has been finished (the commander's leash shortens for good)
 	waves     int
 	produced  int       // combat units queued so far (alternates light/heavy)
 	army      []soldier // finished combat units, by ID (merged by observe)
+	active    []wave    // launched waves that still have units, by n
 	lastReaim uint64    // tick of the last wave re-aim
 	lastWave  uint64    // tick the last wave launched (or the first observation)
 
@@ -120,6 +162,7 @@ type Player struct {
 	fabsReady   int // finished fabricators
 	mine        map[protocol.DefID]int
 	enemies     []contact // enemy units and structures on the AI's body, by ID
+	turrets     []contact // the AI's own finished armed structures, by ID
 	enemyCmdr   contact
 	haveEnemy   bool
 	metal, enrg protocol.Resource
@@ -174,6 +217,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.builders = p.builders[:0]
 	p.factories = p.factories[:0]
 	p.enemies = p.enemies[:0]
+	p.turrets = p.turrets[:0]
 	p.fabs = 0
 	p.fabsReady = 0
 	clear(p.mine)
@@ -196,9 +240,13 @@ func (p *Player) observe(s protocol.Snapshot) {
 		if d.Kind == protocol.DefStructure {
 			p.structs = append(p.structs, structure{u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
 		}
+		var dps float64
+		if u.Built >= 1 {
+			dps = dpsOf(d)
+		}
+		c := contact{u.ID, u.Def, u.Pos, d.Kind == protocol.DefStructure, u.Health, dps}
 		if u.Owner != p.id {
 			if u.Owner != 0 {
-				c := contact{u.ID, u.Pos, d.Kind == protocol.DefStructure}
 				p.enemies = append(p.enemies, c)
 				if u.Def == defs.Commander && !p.haveEnemy {
 					p.enemyCmdr, p.haveEnemy = c, true
@@ -214,6 +262,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 				p.builders = append(p.builders, *u)
 			}
 		case d.Kind == protocol.DefStructure:
+			if dps > 0 {
+				p.turrets = append(p.turrets, c)
+			}
 			if len(d.Builds) > 0 && u.Built >= 1 {
 				p.factories = append(p.factories, *u)
 				for _, q := range u.Queue {
@@ -232,13 +283,13 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		case d.Weapon.Range > 0 && d.Speed > 0:
 			if u.Built >= 1 {
-				s := soldier{id: u.ID, pos: u.Pos, orders: u.Orders}
-				// Both lists are sorted by ID: carry role and aim over.
+				s := soldier{id: u.ID, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
+				// Both lists are sorted by ID: carry role, wave and aim over.
 				for len(old) > 0 && old[0].id < u.ID {
 					old = old[1:]
 				}
 				if len(old) > 0 && old[0].id == u.ID {
-					s.role, s.aim, s.aimID = old[0].role, old[0].aim, old[0].aimID
+					s.role, s.wave, s.aim, s.aimID = old[0].role, old[0].wave, old[0].aim, old[0].aimID
 				}
 				p.army = append(p.army, s)
 			}
@@ -353,8 +404,13 @@ func (p *Player) count(def protocol.DefID) int {
 func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 	for _, b := range p.builders {
 		leash := spotRadius
-		if b.ID == p.commander && p.fabsReady > 0 {
-			leash = commanderLeash // fabricators take the far spots; the commander stays home
+		if p.fabsReady > 0 {
+			p.hadFab = true
+		}
+		if b.ID == p.commander && p.hadFab {
+			// Fabricators take the far spots; the commander stays home,
+			// even after they die (new ones get queued).
+			leash = commanderLeash
 		}
 		def, dir, ok := p.nextBuild(b.Pos.Norm(), leash)
 		if !ok {
@@ -547,21 +603,27 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 	return cmds
 }
 
-// attack runs the army: defense first, then launching and re-aiming waves.
+// attack runs the army: retreating broken waves, defense (which may recall
+// the waves), then launching and re-aiming waves.
 func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
+	cmds = p.retreat(cmds)
 	cmds = p.defend(cmds)
 	cmds = p.launchWave(cmds)
-	return p.reaim(cmds)
+	cmds = p.reaim(cmds)
+	p.pruneWaves()
+	return cmds
 }
 
 // dist is the straight-line distance between two planet-local positions.
 func dist(a, b mathx.Vec3) float64 { return a.Sub(b).Len() }
 
-// threat returns the enemy mobile unit closest to the base among those within
-// defendRadius of the base or guardRadius of one of the AI's structures.
-func (p *Player) threat() (contact, bool) {
+// threats looks at the enemy mobile units within defendRadius of the base or
+// guardRadius of one of the AI's structures. It returns the one closest to
+// the base, and the number and strength of those at the base itself (within
+// defendRadius): a raider at an outlying extractor is a threat, but not an
+// attack on the base.
+func (p *Player) threats() (closest contact, atBase int, power strength, ok bool) {
 	base := p.base.Scale(p.td.Radius)
-	var best contact
 	bestD := -1.0
 	for _, e := range p.enemies { // by ID: ties go to the lower ID
 		if e.structure {
@@ -569,33 +631,68 @@ func (p *Player) threat() (contact, bool) {
 		}
 		d := dist(e.pos, base)
 		near := d <= defendRadius
+		if near {
+			atBase++
+			power.add(e.hp, e.dps)
+		}
 		for i := 0; !near && i < len(p.structs); i++ {
 			s := p.structs[i]
 			near = s.owner == p.id && e.pos.Norm().AngleTo(s.dir)*p.td.Radius <= guardRadius
 		}
 		if near && (bestD < 0 || d < bestD) {
-			best, bestD = e, d
+			closest, bestD = e, d
 		}
 	}
-	return best, bestD >= 0
+	return closest, atBase, power, bestD >= 0
 }
 
-// defend sends home and defending units at the closest threat to the base,
-// re-ordering only units that are idle or were sent somewhere else. When no
-// threat is left, defenders go back to waiting for the next wave.
+// homeStrength is what the base can answer a threat with without the waves:
+// home, defending and retreating units plus the AI's turrets within
+// defendRadius of the base.
+func (p *Player) homeStrength() strength {
+	var s strength
+	for _, u := range p.army {
+		if u.role != roleWave {
+			s.add(u.hp, u.dps)
+		}
+	}
+	base := p.base.Scale(p.td.Radius)
+	for _, t := range p.turrets {
+		if dist(t.pos, base) <= defendRadius {
+			s.add(t.hp, t.dps)
+		}
+	}
+	return s
+}
+
+// defend sends home, defending and retreating units at the closest threat to
+// the base, re-ordering only units that are idle or were sent somewhere else.
+// If at least seriousUnits enemies are at the base and they are stronger
+// than all of those plus the base turrets (a serious attack), wave units are
+// recalled to defend too, except those already within focusDist of the
+// enemy commander. When no threat is left, defenders go back to waiting for
+// the next wave.
 func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
-	t, ok := p.threat()
+	t, atBase, power, ok := p.threats()
+	serious := atBase >= seriousUnits && power.value() > p.homeStrength().value()
 	var ids []protocol.EntityID
 	for i := range p.army {
 		s := &p.army[i]
-		if s.role == roleWave {
+		switch {
+		case s.role == roleWave:
+			if !serious || p.haveEnemy && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
+				continue
+			}
+			if w := p.wave(s.wave); w != nil {
+				w.size-- // recalled, not lost: don't count it against the wave
+			}
+			s.wave = 0
+		case !ok:
+			if s.role == roleDefend {
+				s.role = roleHome
+			}
 			continue
-		}
-		if !ok {
-			s.role = roleHome
-			continue
-		}
-		if s.role == roleDefend && s.orders > 0 && dist(s.aim, t.pos) <= reaimDist {
+		case s.role == roleDefend && s.orders > 0 && dist(s.aim, t.pos) <= reaimDist:
 			continue
 		}
 		s.order(roleDefend, t.pos, 0)
@@ -606,6 +703,90 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 	}
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
 		Units: ids, Body: p.td.Body, Pos: t.pos})
+}
+
+// wave returns the active wave numbered n, or nil.
+func (p *Player) wave(n int) *wave {
+	for i := range p.active {
+		if p.active[i].n == n {
+			return &p.active[i]
+		}
+	}
+	return nil
+}
+
+// members counts the units still in wave n and returns their strength and
+// mean position.
+func (p *Player) members(n int) (count int, power strength, center mathx.Vec3) {
+	for _, s := range p.army {
+		if s.role == roleWave && s.wave == n {
+			count++
+			power.add(s.hp, s.dps)
+			center = center.Add(s.pos)
+		}
+	}
+	if count > 0 {
+		center = center.Scale(1 / float64(count))
+	}
+	return count, power, center
+}
+
+// pruneWaves drops waves with no units left.
+func (p *Player) pruneWaves() {
+	p.active = slices.DeleteFunc(p.active, func(w wave) bool {
+		n, _, _ := p.members(w.n)
+		return n == 0
+	})
+}
+
+// rally is where retreating units walk to: rallyDist from the base toward
+// the enemy commander (or any direction if there is none, or it is exactly
+// opposite). Not the base itself, where the commander stands and builds:
+// a crowd walking onto it pushes it around.
+func (p *Player) rally() mathx.Vec3 {
+	var toward mathx.Vec3
+	if p.haveEnemy {
+		toward = p.enemyCmdr.pos.Norm().ProjectOnPlane(p.base)
+	}
+	if toward.Len() < 1e-6 {
+		toward = p.base.AnyPerp()
+	}
+	a := rallyDist / p.td.Radius
+	return p.base.Scale(math.Cos(a)).Add(toward.Norm().Scale(math.Sin(a))).Scale(p.td.Radius)
+}
+
+// retreat sends a wave home once fewer than half of its units at launch are
+// left: a broken wave would otherwise die piecemeal at the enemy's defenses.
+// Retreating units walk to the rally point and become home units when they
+// get there, so they join the next wave. Units are home again once they are
+// within homeRadius of the base or their move order is done.
+func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
+	base := p.base.Scale(p.td.Radius)
+	for i := range p.army {
+		s := &p.army[i]
+		if s.role == roleRetreat && (s.orders == 0 || dist(s.pos, base) <= homeRadius) {
+			s.role = roleHome
+		}
+	}
+	rally := p.rally()
+	var ids []protocol.EntityID
+	for _, w := range p.active {
+		if n, _, _ := p.members(w.n); 2*n >= w.size {
+			continue
+		}
+		for i := range p.army {
+			if s := &p.army[i]; s.role == roleWave && s.wave == w.n {
+				s.order(roleRetreat, rally, 0)
+				s.wave = 0
+				ids = append(ids, s.id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return cmds
+	}
+	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove,
+		Units: ids, Body: p.td.Body, Pos: rally})
 }
 
 // waveTarget is what waves attack: the enemy commander, or else the enemy
@@ -625,8 +806,70 @@ func (p *Player) waveTarget() (contact, bool) {
 	return best, bestD >= 0
 }
 
-// launchWave sends the idle home units out once there are enough of them, or
-// after waveWait with at least half a wave.
+// guards returns the strength of the enemy's armed units and turrets within
+// r of pos, not counting the commander.
+func (p *Player) guards(pos mathx.Vec3, r float64) strength {
+	var s strength
+	for _, e := range p.enemies {
+		if e.dps > 0 && e.id != p.enemyCmdr.id && dist(e.pos, pos) <= r {
+			s.add(e.hp, e.dps)
+		}
+	}
+	return s
+}
+
+// raidTarget picks what a wave with the given strength and center should
+// raid instead of the enemy commander: if the commander's defenders (armed
+// units and turrets within enemyBase of it) are stronger than the wave, the
+// enemy extractor nearest the wave that is at least outlyingDist from the
+// commander and whose own guards are weaker than the wave. ok is false when
+// the wave should attack the commander (it is strong enough, or nothing is
+// worth raiding).
+func (p *Player) raidTarget(power strength, center mathx.Vec3) (contact, bool) {
+	if !p.haveEnemy || p.guards(p.enemyCmdr.pos, enemyBase).value() <= power.value() {
+		return contact{}, false
+	}
+	var best contact
+	bestD := -1.0
+	for _, e := range p.enemies { // by ID: ties go to the lower ID
+		if e.def != defs.MetalExtractor || dist(e.pos, p.enemyCmdr.pos) < outlyingDist {
+			continue
+		}
+		if p.guards(e.pos, raidGuard).value() >= power.value() {
+			continue
+		}
+		if d := dist(e.pos, center); bestD < 0 || d < bestD {
+			best, bestD = e, d
+		}
+	}
+	return best, bestD >= 0
+}
+
+// enemy returns the enemy contact with the given ID.
+func (p *Player) enemy(id protocol.EntityID) (contact, bool) {
+	i, found := slices.BinarySearchFunc(p.enemies, id, func(c contact, id protocol.EntityID) int { return cmp.Compare(c.id, id) })
+	if !found {
+		return contact{}, false
+	}
+	return p.enemies[i], true
+}
+
+// plan decides what wave w attacks: its raid extractor while that stands,
+// else (re-planned) another raid target or the commander.
+func (p *Player) plan(w *wave) {
+	if w.raid {
+		if _, ok := p.enemy(w.target); ok {
+			return
+		}
+	}
+	_, power, center := p.members(w.n)
+	t, ok := p.raidTarget(power, center)
+	w.raid, w.target = ok, t.id
+}
+
+// launchWave sends the home units out once there are enough of them, or
+// after waveWait with at least half a wave. Units that came back from a
+// broken wave are home units, so they merge into this one.
 func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 	t, ok := p.waveTarget()
 	if !ok {
@@ -634,7 +877,7 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 	}
 	var ids []protocol.EntityID
 	for _, s := range p.army {
-		if s.role == roleHome && s.orders == 0 {
+		if s.role == roleHome {
 			ids = append(ids, s.id)
 		}
 	}
@@ -644,56 +887,76 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 	}
 	p.waves++
 	p.lastWave = p.tick
+	w := wave{n: p.waves, size: len(ids)}
 	for i := range p.army {
 		if s := &p.army[i]; slices.Contains(ids, s.id) {
+			s.role, s.wave = roleWave, w.n
+		}
+	}
+	p.plan(&w)
+	if w.raid {
+		t, _ = p.enemy(w.target)
+	}
+	for i := range p.army {
+		if s := &p.army[i]; s.wave == w.n && s.role == roleWave {
 			s.order(roleWave, t.pos, 0)
 		}
 	}
+	p.active = append(p.active, w)
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
 		Units: ids, Body: p.td.Body, Pos: t.pos})
 }
 
-// reaim, every reaimEvery ticks, points wave units at the current target:
-// those close to the enemy commander attack it directly; the others
-// attack-move toward it if they are idle or their order went somewhere that
-// is now more than reaimDist off. Units already on course get no command.
+// reaim, every reaimEvery ticks, points each wave's units at its current
+// target (re-planning raids whose extractor died): units close to the enemy
+// commander attack it directly; the others attack-move toward the target if
+// they are idle or their order went somewhere that is now more than reaimDist
+// off. Units already on course get no command.
 func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 	if p.tick < p.lastReaim+reaimEvery {
 		return cmds
 	}
-	t, ok := p.waveTarget()
+	goal, ok := p.waveTarget()
 	if !ok {
 		return cmds
 	}
 	p.lastReaim = p.tick
-	var move, focus []protocol.EntityID
-	for i := range p.army {
-		s := &p.army[i]
-		if s.role != roleWave {
-			continue
+	for wi := range p.active {
+		w := &p.active[wi]
+		p.plan(w)
+		t := goal
+		if w.raid {
+			t, _ = p.enemy(w.target)
 		}
-		if p.haveEnemy && dist(s.pos, t.pos) <= focusDist {
-			if s.orders == 0 || s.aimID != t.id {
-				s.order(roleWave, t.pos, t.id)
-				focus = append(focus, s.id)
+		var move, focus []protocol.EntityID
+		for i := range p.army {
+			s := &p.army[i]
+			if s.role != roleWave || s.wave != w.n {
+				continue
 			}
-			continue
+			if p.haveEnemy && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
+				if s.orders == 0 || s.aimID != p.enemyCmdr.id {
+					s.order(roleWave, p.enemyCmdr.pos, p.enemyCmdr.id)
+					focus = append(focus, s.id)
+				}
+				continue
+			}
+			if s.orders > 0 && s.aimID != 0 && s.aimID == p.enemyCmdr.id && p.haveEnemy {
+				continue // already chasing the commander
+			}
+			if s.orders == 0 || s.aimID != 0 || dist(s.aim, t.pos) > reaimDist {
+				s.order(roleWave, t.pos, 0)
+				move = append(move, s.id)
+			}
 		}
-		if s.orders > 0 && s.aimID != 0 && s.aimID == t.id {
-			continue // already chasing the target
+		if len(move) > 0 {
+			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
+				Units: move, Body: p.td.Body, Pos: t.pos})
 		}
-		if s.orders == 0 || s.aimID != 0 || dist(s.aim, t.pos) > reaimDist {
-			s.order(roleWave, t.pos, 0)
-			move = append(move, s.id)
+		if len(focus) > 0 {
+			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack,
+				Units: focus, Target: p.enemyCmdr.id})
 		}
-	}
-	if len(move) > 0 {
-		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-			Units: move, Body: p.td.Body, Pos: t.pos})
-	}
-	if len(focus) > 0 {
-		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack,
-			Units: focus, Target: t.id})
 	}
 	return cmds
 }

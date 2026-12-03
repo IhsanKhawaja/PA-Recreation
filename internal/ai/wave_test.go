@@ -1,0 +1,171 @@
+package ai
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+)
+
+// launch adds n raiders (IDs from first) next to the base and returns their
+// IDs and the AI's first command for them.
+func launch(t *testing.T, sc *scene, p *Player, first protocol.EntityID, n int) ([]protocol.EntityID, protocol.Command) {
+	t.Helper()
+	var ids []protocol.EntityID
+	for i := range n {
+		id := first + protocol.EntityID(i)
+		ids = append(ids, id)
+		sc.add(2, id, defs.BotRaider, sc.at(20, float64(i)), 0)
+	}
+	got := army(p.Think(sc.snap(0)))
+	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || !slices.Equal(got[0].Units, ids) {
+		t.Fatalf("want wave %v launched, got %+v", ids, got)
+	}
+	for _, id := range ids {
+		sc.unit(id).Orders = 1
+	}
+	return ids, got[0]
+}
+
+// moves returns the move commands in cmds.
+func moves(cmds []protocol.Command) []protocol.Command {
+	var out []protocol.Command
+	for _, c := range cmds {
+		if c.Kind == protocol.CmdMove {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// A wave that drops below half its launch size walks home, and its survivors
+// join the next wave.
+func TestAIWaveRetreatsAndMerges(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	wave, _ := launch(t, sc, p, 10, firstWave)
+	for i, id := range wave {
+		sc.unit(id).Pos = sc.at(800, float64(i)*0.05)
+	}
+	// Exactly half left: keep fighting.
+	for _, id := range wave[:3] {
+		sc.remove(id)
+	}
+	if got := moves(p.Think(sc.snap(20))); len(got) != 0 {
+		t.Fatalf("half a wave retreated: %+v", got)
+	}
+	// Below half: the two survivors go home.
+	sc.remove(wave[3])
+	survivors := wave[4:]
+	base := sc.base.Scale(sc.td.Radius)
+	got := moves(p.Think(sc.snap(40)))
+	if len(got) != 1 || !slices.Equal(got[0].Units, survivors) {
+		t.Fatalf("want %v moved home, got %+v", survivors, got)
+	}
+	if d := got[0].Pos.Sub(base).Len(); d < rallyDist/2 || d > homeRadius {
+		t.Fatalf("rally point %.0f from the base, want beside it (≈%v)", d, rallyDist)
+	}
+	// They are not ordered back out while walking home.
+	if got := army(p.Think(sc.snap(60))); len(got) != 0 {
+		t.Fatalf("retreating units re-ordered: %+v", got)
+	}
+	// Home again (still finishing their move), then the next wave takes them.
+	for _, id := range survivors {
+		sc.unit(id).Pos = sc.at(100, 0)
+	}
+	p.Think(sc.snap(80))
+	var next []protocol.EntityID
+	for i := range firstWave + waveStep - len(survivors) {
+		id := protocol.EntityID(30 + i)
+		next = append(next, id)
+		sc.add(2, id, defs.BotRaider, sc.at(20, float64(i)), 0)
+	}
+	got = army(p.Think(sc.snap(100)))
+	want := append(slices.Clone(survivors), next...)
+	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || !slices.Equal(got[0].Units, want) {
+		t.Fatalf("want next wave %v including the survivors, got %+v", want, got)
+	}
+}
+
+// A wave weaker than the enemy commander's defenders raids the nearest
+// outlying extractor that is weakly guarded, and goes for the commander once
+// nothing is left to raid. Without the defenders it attacks the commander.
+func TestAIRaidsOutlyingExtractor(t *testing.T) {
+	setup := func(defended bool) (*scene, *Player) {
+		sc := newScene(t)
+		far := math.Pi * sc.td.Radius                              // the enemy commander is at the antipode
+		sc.add(1, 60, defs.MetalExtractor, sc.at(far-400, 0), 0)   // outlying, unguarded: the raid target
+		sc.add(1, 61, defs.MetalExtractor, sc.at(far-100, 1), 0)   // too close to the commander
+		sc.add(1, 62, defs.MetalExtractor, sc.at(far-450, 0.5), 0) // nearer the wave, but guarded
+		for i := range 4 {
+			sc.add(1, protocol.EntityID(80+i), defs.VehicleTank, sc.at(far-450, 0.5+0.02*float64(i+1)), 0)
+		}
+		if defended {
+			for i := range 8 {
+				sc.add(1, protocol.EntityID(70+i), defs.VehicleTank, sc.at(far-40, float64(i)), 0)
+			}
+		}
+		return sc, New(2, sc.td)
+	}
+
+	sc, p := setup(false)
+	_, cmd := launch(t, sc, p, 10, firstWave)
+	if cmd.Pos != sc.unit(1).Pos {
+		t.Fatalf("undefended: want attack on the commander at %v, got %v", sc.unit(1).Pos, cmd.Pos)
+	}
+
+	sc, p = setup(true)
+	wave, cmd := launch(t, sc, p, 10, firstWave)
+	if x := sc.unit(60).Pos; cmd.Pos != x {
+		t.Fatalf("defended: want raid on extractor 60 at %v, got %v", x, cmd.Pos)
+	}
+	// The extractor dies: nothing else is worth raiding, so the wave goes
+	// for the commander (it would rather raid, but 61 and 62 don't qualify).
+	sc.remove(60)
+	for i, id := range wave {
+		sc.unit(id).Pos = sc.at(math.Pi*sc.td.Radius-420, 0.01*float64(i))
+		sc.unit(id).Orders = 0
+	}
+	got := army(p.Think(sc.snap(reaimEvery)))
+	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || got[0].Pos != sc.unit(1).Pos || !slices.Equal(got[0].Units, wave) {
+		t.Fatalf("want the wave re-aimed at the commander, got %+v", got)
+	}
+}
+
+// A serious attack on the base (enough enemies, stronger than what is home)
+// recalls the wave, except units already close to the enemy commander. A
+// small raid does not.
+func TestAIRecallsWaveForSeriousAttack(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	wave, _ := launch(t, sc, p, 10, firstWave)
+	far := math.Pi * sc.td.Radius
+	sc.unit(wave[0]).Pos = sc.at(far-100, 0) // within focusDist of the enemy commander
+	for i, id := range wave[1:] {
+		sc.unit(id).Pos = sc.at(700, 0.1*float64(i))
+	}
+	for i := range seriousUnits - 1 {
+		sc.add(1, protocol.EntityID(50+i), defs.VehicleTank, sc.at(150, float64(i)), 1)
+	}
+	if got := army(p.Think(sc.snap(20))); len(got) != 0 {
+		t.Fatalf("%d attackers recalled the wave: %+v", seriousUnits-1, got)
+	}
+	sc.add(1, protocol.EntityID(50+seriousUnits-1), defs.VehicleTank, sc.at(150, 2.5), 1)
+	cmds := p.Think(sc.snap(40))
+	got := army(cmds)
+	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || !slices.Equal(got[0].Units, wave[1:]) {
+		t.Fatalf("want %v recalled to defend, got %+v", wave[1:], got)
+	}
+	// The unit left behind is the whole wave now: recalled units don't count
+	// as losses, so it doesn't retreat.
+	if m := moves(cmds); len(m) != 0 {
+		t.Fatalf("recall triggered a retreat: %+v", m)
+	}
+	for _, s := range p.army {
+		if s.id == wave[0] && s.role != roleWave {
+			t.Fatalf("unit %d near the enemy commander left the wave (role %d)", s.id, s.role)
+		}
+	}
+}
