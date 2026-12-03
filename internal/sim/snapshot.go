@@ -164,6 +164,12 @@ func (w *World) Hash() uint64 {
 			f64(u.build.from)
 			u64(uint64(u.build.tries))
 		}
+		if u.build.worked { // T17 hold range
+			a := u.build.working
+			u64(uint64(a.Kind)<<16 | uint64(a.Body) | 1<<40)
+			vec(a.Pos)
+			str(string(a.Def))
+		}
 		vec(u.Rally)                 // T10 factory rally point
 		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)
 		u.transit.hashInto(u64, vec) // Phase 3 transfer bookkeeping (transfer.go)

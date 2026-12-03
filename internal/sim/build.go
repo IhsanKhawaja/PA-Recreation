@@ -63,12 +63,22 @@ const maxApproaches = 5
 // builder to its site for another approach to be worth trying.
 const approachProgress = 1.0
 
+// approachGiveUp is how many ticks an approach move may go without progress
+// (movement's stall counter: pressed against structures it can't get past)
+// before it ends; approach then decides from the progress made whether to try
+// again or drop the build order. Without it a builder wedged short of range
+// pressed on forever (T17).
+const approachGiveUp = 3 * TickRate
+
 // buildState is per-unit construction bookkeeping. Not part of the protocol.
 type buildState struct {
 	approach   Order // builders: the build order (Target zeroed) we already walked toward
 	approached bool
 	from       float64 // builders: distance to the site when the current approach started
 	tries      int     // builders: approaches in a row without reaching build range
+
+	working Order // builders: the build order (Target zeroed) we reached range of (T17 hold range)
+	worked  bool
 
 	def      protocol.DefID // factories: the queue item progress belongs to
 	progress float64        // factories: progress of def, 0..1
@@ -130,10 +140,45 @@ func surfaceDist(b *Body, p, q mathx.Vec3) float64 {
 	return float64(p.Norm().AngleTo(q.Norm()) * b.Radius)
 }
 
-// inBuildRange reports whether builder u can work on a structure of def at pos.
+// inBuildRange reports whether builder u is within reach of a structure of def
+// at pos: BuildRange from its footprint (center distance BuildRange + radius).
+// Approach moves walk this far in, and a builder starts work here.
 func (w *World) inBuildRange(u *Unit, def *defs.Def, pos mathx.Vec3) bool {
 	b := w.Body(u.Body)
 	return b != nil && surfaceDist(b, u.Pos, pos) <= u.Def.BuildRange+def.Radius
+}
+
+// inHoldRange reports whether u is within reach of def at pos plus its own
+// radius: BuildRange measured edge to edge.
+func (w *World) inHoldRange(u *Unit, def *defs.Def, pos mathx.Vec3) bool {
+	b := w.Body(u.Body)
+	return b != nil && surfaceDist(b, u.Pos, pos) <= u.Def.BuildRange+def.Radius+u.Def.Radius
+}
+
+// canWork reports whether builder u may work on its build or assist order o
+// (on a structure of def at pos) this tick. Within reach always; and once it
+// has reached range for this order, as long as it stays within hold range
+// (T17 hysteresis). Without the slack, a builder that stopped exactly at the
+// edge of reach and was pushed a fraction of a unit out (separation, often
+// out of a structure it overlapped) walked back in, stopped at the edge
+// again, and cycled every few ticks forever.
+func (w *World) canWork(u *Unit, o Order, def *defs.Def, pos mathx.Vec3) bool {
+	if w.inBuildRange(u, def, pos) {
+		return true
+	}
+	return u.build.holds(o) && w.inHoldRange(u, def, pos)
+}
+
+// orderKey is o as the build bookkeeping identifies it: Target zeroed, since
+// placing the structure sets it on the same order.
+func orderKey(o Order) Order {
+	o.Target = 0
+	return o
+}
+
+// holds reports whether the builder already reached range for order o.
+func (b *buildState) holds(o Order) bool {
+	return b.worked && b.working == orderKey(o)
 }
 
 // collectBuilds returns this tick's builds in progress, sorted by Builder ID,
@@ -147,7 +192,7 @@ func (w *World) collectBuilds() []BuildJob {
 		}
 		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderAssist {
 			f := w.Unit(u.Orders[0].Target)
-			if f == nil || f.Built < 1 || !w.inBuildRange(u, f.Def, f.Pos) {
+			if f == nil || f.Built < 1 || !w.canWork(u, u.Orders[0], f.Def, f.Pos) {
 				continue
 			}
 			if d := f.producing(); d != nil {
@@ -158,7 +203,7 @@ func (w *World) collectBuilds() []BuildJob {
 		}
 		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderBuild && u.Orders[0].Target != 0 {
 			t := w.Unit(u.Orders[0].Target)
-			if t == nil || t.Built >= 1 || !w.inBuildRange(u, t.Def, t.Pos) {
+			if t == nil || t.Built >= 1 || !w.canWork(u, u.Orders[0], t.Def, t.Pos) {
 				continue
 			}
 			jobs = append(jobs, BuildJob{Builder: u.ID, Target: t.ID, Owner: u.Owner,
@@ -247,12 +292,22 @@ func (w *World) updateBuildOrder(u *Unit) {
 		return
 	}
 	// An approach move inserted by us (same position as the build order
-	// behind it) ends as soon as the builder is in range.
+	// behind it) ends as soon as the builder is in reach. It also ends when it
+	// stalls (pressed against structures): within hold range the builder
+	// works from there; after approachGiveUp anywhere, approach decides.
 	if o := u.Orders[0]; o.Kind == OrderMove && len(u.Orders) > 1 {
 		next := u.Orders[1]
 		if (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body {
-			if d := defs.Get(next.Def); d != nil && w.inBuildRange(u, d, next.Pos) {
-				u.popOrder()
+			if d := defs.Get(next.Def); d != nil {
+				switch {
+				case w.inBuildRange(u, d, next.Pos):
+					u.popOrder()
+				case u.move.stall >= StallTicks && w.inHoldRange(u, d, next.Pos):
+					u.popOrder()
+					u.build.reached(next)
+				case u.move.stall >= approachGiveUp:
+					u.popOrder()
+				}
 			}
 		}
 	}
@@ -261,10 +316,10 @@ func (w *World) updateBuildOrder(u *Unit) {
 		switch {
 		case f == nil:
 			w.endBuildOrder(u) // the factory was destroyed
-		case !w.inBuildRange(u, f.Def, f.Pos):
+		case !w.canWork(u, u.Orders[0], f.Def, f.Pos):
 			w.approach(u)
 		default:
-			u.build.inRange()
+			u.build.reached(u.Orders[0])
 		}
 		return
 	}
@@ -278,10 +333,10 @@ func (w *World) updateBuildOrder(u *Unit) {
 		switch {
 		case t == nil || t.Built >= 1:
 			w.endBuildOrder(u) // finished (by us or a helper) or destroyed
-		case !w.inBuildRange(u, t.Def, t.Pos):
+		case !w.canWork(u, *o, t.Def, t.Pos):
 			w.approach(u)
 		default:
-			u.build.inRange()
+			u.build.reached(*o)
 		}
 		return
 	}
@@ -289,13 +344,13 @@ func (w *World) updateBuildOrder(u *Unit) {
 	switch {
 	case !ok:
 		w.endBuildOrder(u) // the site was taken since the order was given
-	case !w.inBuildRange(u, def, dir):
+	case !w.canWork(u, *o, def, dir):
 		w.approach(u)
 	case assist != nil:
 		o.Target = assist.ID
-		u.build.inRange()
+		u.build.reached(*o)
 	default:
-		u.build.inRange()
+		u.build.reached(*o)
 		s := w.SpawnUnit(def, u.Owner, o.Body, dir)
 		if s == nil {
 			w.endBuildOrder(u)
@@ -333,8 +388,7 @@ func (w *World) startAssist(u *Unit, c protocol.Command) {
 // approachProgress closer and fewer than maxApproaches were made in a row;
 // otherwise the site is unreachable and the order is dropped.
 func (w *World) approach(u *Unit) {
-	key := u.Orders[0]
-	key.Target = 0
+	key := orderKey(u.Orders[0])
 	d := math.Inf(1)
 	if b := w.Body(u.Body); b != nil {
 		d = surfaceDist(b, u.Pos, key.Pos)
@@ -357,13 +411,16 @@ func (w *World) approach(u *Unit) {
 // endBuildOrder pops u's current (build) order.
 func (w *World) endBuildOrder(u *Unit) {
 	u.popOrder()
-	u.build.inRange()
+	u.build.approach, u.build.approached, u.build.from, u.build.tries = Order{}, false, 0, 0
+	u.build.working, u.build.worked = Order{}, false
 }
 
-// inRange clears the approach bookkeeping: the builder reached its site (or
-// the order ended), so a later approach starts fresh.
-func (b *buildState) inRange() {
+// reached records that the builder is in range for order o: the approach
+// bookkeeping is cleared (a later approach starts fresh) and it may keep
+// working on o within hold range (canWork).
+func (b *buildState) reached(o Order) {
 	b.approach, b.approached, b.from, b.tries = Order{}, false, 0, 0
+	b.working, b.worked = orderKey(o), true
 }
 
 // updateFactory keeps a factory's progress in step with its queue and spawns
