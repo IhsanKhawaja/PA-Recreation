@@ -76,8 +76,20 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
   passable). Heading turns at `TurnRate`, and speed scales with cos(heading error). Each step is an exact
   rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
-  cell and naval never a land cell. A blocked unit slides along the boundary and gives up the order after 2 s.
+  cell and naval never a land cell. A blocked unit slides along the boundary (sliding counts as blocked).
+  After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
   Bookkeeping is in the unexported `Unit.move`, which isn't hashed yet (positions are).
+- **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body
+  and layer push apart by def `Radius` (air only meets air). The neighbor search is a uniform 3D grid
+  with cell size = 2 × the largest radius. Each entry has a packed `uint64` key (body|layer|x|y|z) and
+  entries are sorted by (key, ID), so a unit checks 9 key ranges (z-neighbors are contiguous) by binary
+  search. No maps, and not all-pairs. All pushes are computed from the same positions, then applied, so the
+  result is order-independent. Structures never move. Two mobile units split an overlap. Pushes are capped at
+  the unit's speed per tick, never enter impassable terrain, and ignore overlaps under 2% (no jitter).
+- **Crowds:** `Order.Group` is how many units got the order. A unit inside
+  `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
+  made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
+  their own group. Measured: 50 tanks to one point settle in 88 ticks; 500 moving units take 0.40 ms/tick.
 - **Start:** each player gets a commander on an inland land cell (all neighbors land, not a metal
   spot). Player 1's cell is chosen by the RNG. Later players take the candidate farthest from those already placed,
   which is about antipodal for 2 players.
@@ -167,6 +179,6 @@ without the client importing the sim.
 
 ## Known gaps / next steps
 
-- Economy and construction phases are still stubs (Lane B #6, #7). Local avoidance (#3) is not done:
-  units on the same path overlap.
+- Construction is still a stub (Lane B #7), so real groups only exist in tests so far. The crowd
+  constants are untested in play.
 - Baked lighting means a fixed sun. Units will need a lit shader or will be drawn unlit.

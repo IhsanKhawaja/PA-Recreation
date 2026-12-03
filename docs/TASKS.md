@@ -23,9 +23,11 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
 ### Lane A: movement (internal/sim/nav, units)
 - [x] #2 Surface steering + snapping to terrain, per-layer passability
   - [ ] Follow-up: `TurnRate`/`ArriveDist` are global constants in `movement.go`; move them to per-def fields when Lane B balances units. `Unit.move.blocked` is not in `Hash()` yet (positions diverge right after, so desyncs are still caught a tick later)
-- [ ] #3 Local avoidance / separation
+- [x] #3 Local avoidance / separation: sorted 3D grid (no maps, not all-pairs), crowded group arrival, 500 moving units 0.40 ms/tick
+  - [ ] Follow-up: the crowd parameters (`SeparationStiffness`, `GroupArriveFactor`, `StallTicks`, `Lookahead`) are global constants; tune them in playtests once factories (#7) produce real groups
+  - [ ] Follow-up: separation state (`Unit.move`) is not in `Hash()`; positions are, so a desync still shows a tick later
 - [x] #4 A* over icosphere cells (land vs naval graphs): `internal/sim/nav` library + `Body.Nav` built at load, one path per order, pure-pursuit waypoint following (worst case 0.45 ms)
-  - [ ] Follow-up (#3): avoidance will push units off the planned line; if they then get blocked often, add a one-shot replan when blocked (currently they slide along the coast, then give up after 2 s)
+  - [x] Follow-up (#3): replan when blocked. Done in #3: a unit blocked for 0.5 s replans from where it is, at most 3 times per order
   - [ ] Follow-up: the client could draw the planned path for selected units (needs path waypoints in the snapshot: protocol change, Lane C)
 ### Lane B: economy + fabrication (internal/sim/econ, defs)
 - [x] #5 Unit/structure definitions table
