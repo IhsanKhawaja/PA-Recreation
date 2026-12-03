@@ -119,6 +119,42 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   Without it, steering into an obstacle and being pushed straight back cancelled out and the unit stood
   there forever: commanders walking into their own factory, waves trapped between the commander, an
   extractor and a factory. Before: 1962 stuck units over 200 AI-vs-AI games (185 games affected); after: 0.
+- **Solid structures (T18):** for land and naval units, structures on the same body and layer are solid
+  from the moment they're placed (`Built = 0` sites too, so nobody is walled inside a half-built
+  factory). Air and orbital ignore them. The rule: **a unit's center never moves deeper inside a
+  structure's solid core than it already is.** The core is the center distance `solidDist` = structure
+  radius + (1 − `SolidOverlap`) × unit radius. `SolidOverlap` is 1, so the core is the structure's own
+  footprint: a unit may overlap a structure by up to its radius (soft; separation pushes it out as
+  before), but its center can't cross the footprint. Depth is measured by center angle, so a tangent
+  step never counts as deeper. A unit slides along a structure, and a unit already inside one (spawned
+  there, or a structure placed on top of it: placement only checks other structures) can always walk
+  or be pushed out, never further in. `solidHit` (avoidance.go) checks a step against a small sorted
+  grid of structures (`indexSolids`, rebuilt at the start of each movement phase, keyed by direction ×
+  body radius so chord ≤ surface distance). Where it applies:
+  - *Steering* (`steer`): a step into a core becomes a full-length step along the footprint's tangent
+    (`solidSlide`), on the side of the unit→structure axis that the current waypoint is on (left when
+    dead ahead). Choosing by heading, as separation's slide does, flipped every few ticks, because pure
+    pursuit aims back at the planned line through the structure. If that slide is blocked too (a second
+    structure, a coastline), the terrain slide runs with its headings also checked against structures,
+    and it counts as blocked (replan, give up after `BlockedGiveUp`). A target (final or waypoint)
+    inside the structure counts as reached. A unit pressed against a structure with no progress for
+    `PressGiveUp` (10 s) drops the order.
+  - *Separation* (write phase): a push that would go deeper loses its component toward that
+    structure. If it still would go deeper, it is dropped. Units stay soft against each other.
+  - *Paths:* `nav.Mesh.SetAvoid` marks the cells within structure radius + `AvoidMargin` (9) of each
+    structure, per body and layer, refreshed when the structure set changes (`updateAvoid`). Entering
+    an avoided cell costs `nav.AvoidPenalty` (10) times more, and smoothing never shortcuts across one.
+    It's a cost, not a wall: components and passability don't change, and a goal inside a structure or
+    behind a wall of them still gets a path.
+  - *Exceptions, both found by the sweep:* a unit pinned between a **coastline and a structure**
+    (every slide heading within ±90° is water or a core) squeezes past the structure, soft as before
+    T18. AI factories sit against the coast, and their exits sealed units in. A unit on its final leg
+    pressed against settled units with no progress for `PressGiveUp` counts as arrived (a target ringed
+    by parked ships).
+  Before T18, the push out of a structure was capped at the unit's speed and partly sideways, so a unit
+  that kept steering into one crawled through it (T17 saw a commander walk through 12 overlapping
+  turrets). A fully hard footprint (whole unit radius, no path avoidance) was tried first: 82 of 200
+  sweep games got units wedged in the AI's narrow gaps between structures and the coast.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by

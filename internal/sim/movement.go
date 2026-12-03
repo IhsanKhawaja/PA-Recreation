@@ -36,6 +36,14 @@ const (
 	// pursuit). Following the segment, not just heading for its end, keeps the
 	// unit on the line the path planner proved passable.
 	Lookahead = 10.0
+
+	// PressGiveUp: a unit that has made no progress toward its current
+	// target (the stall counter) for this many ticks while pressed against a
+	// structure drops its move order, and on its final leg while touching
+	// settled units it counts as arrived. Long enough to walk around the
+	// largest structure; it catches units walled in by structures (paths only
+	// avoid them when they can) or by a parked crowd (T18).
+	PressGiveUp = 10 * TickRate
 )
 
 // turnRate is d's heading turn rate in radians per second.
@@ -113,6 +121,7 @@ const (
 // enter land cells. An unreachable target sends the unit to the closest
 // reachable cell instead.
 func (w *World) updateMovement() {
+	w.indexSolids()
 	for _, u := range w.Units {
 		if u.Def.Speed <= 0 || len(u.Orders) == 0 {
 			continue
@@ -237,6 +246,11 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		// The target is crowded: stop if touching a settled unit, or if the
 		// crowd has stopped us making progress.
 		return steerArrived
+	} else if u.move.crowded && u.move.stall >= PressGiveUp {
+		// Pressed against settled units for a long time without getting
+		// closer: the target is walled off by them (seen: a destroyer whose
+		// target was ringed by parked ships just beyond its arrival radius).
+		return steerArrived
 	}
 
 	// Desired heading: the great-circle direction toward the aim point on the
@@ -262,32 +276,100 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		return steerMoving
 	}
 
-	next, nextFwd := advance(cur, fwd, dist/radius)
+	angle := dist / radius
+	next, nextFwd := advance(cur, fwd, angle)
 	if !w.passableStep(u, b, next) {
-		// Blocked: slide along the boundary by trying headings increasingly
-		// far from the desired one (deterministic order). A slide moves the
-		// full step along the slide heading but keeps the unit's own heading
-		// turning toward the goal. Sliding still counts as blocked, so a unit
-		// stuck against a wall replans and eventually gives up instead of
-		// sliding forever.
-		u.move.blocked++
-		if u.move.blocked >= BlockedGiveUp {
+		return w.slideBlocked(u, b, cur, want, fwd, angle)
+	}
+	if o := w.solidHit(u, b, cur, next); o != nil {
+		// Pressing into a structure (T18: structures are solid). A target
+		// inside it (the final one, or a waypoint planned before the
+		// structure was placed) is as reached as it gets; otherwise slide
+		// along the footprint (solidSlide), keeping the heading turning
+		// toward the target.
+		if inFootprint(u, o, b, goal) {
 			u.Forward = fwd
-			return steerGaveUp
+			return steerArrived
 		}
-		left := cur.Cross(want)
-		for _, a := range slideAngles {
-			h := want.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
-			if next, _ := advance(cur, h, dist/radius); w.passableStep(u, b, next) {
-				w.place(u, b, next, fwd)
+		if u.move.stall >= PressGiveUp {
+			u.Forward = fwd
+			return steerGaveUp // walled in: paths only avoid structures when they can
+		}
+		if h := solidSlide(cur, o.Pos.Norm(), goal); h != (mathx.Vec3{}) {
+			if n, _ := advance(cur, h, angle); w.passableStep(u, b, n) && w.solidHit(u, b, cur, n) == nil {
+				u.move.blocked = 0
+				w.place(u, b, n, fwd)
 				return steerMoving
 			}
 		}
-		u.Forward = fwd
-		return steerMoving
+		// The slide is blocked too (another structure, a coastline): treat it
+		// like terrain.
+		return w.slideBlocked(u, b, cur, want, fwd, angle)
 	}
 	u.move.blocked = 0
 	w.place(u, b, next, nextFwd)
+	return steerMoving
+}
+
+// solidSlide is the tangent direction (at cur) in which a unit pressing into
+// the structure at direction obst slides around it toward goal: along the
+// footprint, on the side of the unit→structure axis that goal lies on (left
+// when goal is dead ahead). Choosing by the goal, not by the heading, keeps the
+// choice stable: sliding moves the unit further to that side, so the goal stays
+// there until the unit is past. (Choosing by heading flipped every few ticks,
+// because pure pursuit aims back at the planned line through the structure.)
+// Zero if the unit is at the structure's center.
+func solidSlide(cur, obst, goal mathx.Vec3) mathx.Vec3 {
+	in := obst.ProjectOnPlane(cur).Norm()
+	if in == (mathx.Vec3{}) {
+		return in
+	}
+	left := cur.Cross(in) // in rotated +90° about up
+	if cur.Dot(in.Cross(goal)) < 0 {
+		return left.Neg()
+	}
+	return left
+}
+
+// slideBlocked handles a step blocked by impassable terrain (or by structures
+// on every simpler way): slide along the boundary by trying headings
+// increasingly far from the desired one (deterministic order), each of which
+// must also keep out of structures. A slide moves the full step along the
+// slide heading but keeps the unit's own heading turning toward the goal.
+// Sliding still counts as blocked, so a unit stuck against a wall replans and
+// eventually gives up instead of sliding forever.
+func (w *World) slideBlocked(u *Unit, b *Body, cur, want, fwd mathx.Vec3, angle float64) steerResult {
+	u.move.blocked++
+	if u.move.blocked >= BlockedGiveUp {
+		u.Forward = fwd
+		return steerGaveUp
+	}
+	left := cur.Cross(want)
+	coast, squeeze := false, mathx.Vec3{}
+	for _, a := range slideAngles {
+		h := want.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
+		next, _ := advance(cur, h, angle)
+		if !w.passableStep(u, b, next) {
+			coast = true
+			continue
+		}
+		if w.solidHit(u, b, cur, next) == nil {
+			w.place(u, b, next, fwd)
+			return steerMoving
+		}
+		if squeeze == (mathx.Vec3{}) {
+			squeeze = next
+		}
+	}
+	if coast && squeeze != (mathx.Vec3{}) {
+		// Pinned between a coastline and a structure: squeeze past the
+		// structure (soft, as before T18). The AI builds against the coast,
+		// and paths don't model unit size, so a hard footprint here could seal
+		// a unit in for good (seen at factory exits in the sweep).
+		w.place(u, b, squeeze, fwd)
+		return steerMoving
+	}
+	u.Forward = fwd
 	return steerMoving
 }
 
