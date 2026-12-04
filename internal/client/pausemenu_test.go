@@ -37,7 +37,7 @@ func TestPauseItems(t *testing.T) {
 		if it.label != want[i] {
 			t.Errorf("item %d = %q, want %q", i, it.label, want[i])
 		}
-		placeholder := it.id >= pauseSave
+		placeholder := it.id == pauseSave || it.id == pauseLoad
 		if it.enabled == placeholder {
 			t.Errorf("%s enabled = %v", it.label, it.enabled)
 		}
@@ -168,4 +168,16 @@ func TestResetTab(t *testing.T) {
 	if s.General.InvertZoom {
 		t.Error("general reset kept invert zoom")
 	}
+}
+
+func TestPauseMainMenuEnabled(t *testing.T) {
+	for _, it := range pauseItems(false) {
+		if it.id == pauseMainMenu {
+			if !it.enabled {
+				t.Fatal("Main Menu should be enabled")
+			}
+			return
+		}
+	}
+	t.Fatal("no Main Menu item")
 }

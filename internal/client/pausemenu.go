@@ -119,7 +119,7 @@ func pauseItems(canRestart bool) []pauseItem {
 		{pauseQuit, "Quit to Desktop", true, ""},
 		{pauseSave, "Save Game", false, "coming soon"},
 		{pauseLoad, "Load Game", false, "coming soon"},
-		{pauseMainMenu, "Main Menu", false, "coming soon"},
+		{pauseMainMenu, "Main Menu", true, ""},
 	}
 }
 

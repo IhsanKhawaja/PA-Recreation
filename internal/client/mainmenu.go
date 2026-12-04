@@ -55,6 +55,17 @@ type mainMenu struct {
 // menuOn reports whether the main menu or setup screen is showing.
 func (a *App) menuOn() bool { return a.menu.screen != mmOff }
 
+// returnToMenu loads the menu background world and shows the main menu
+// (game-over "Return to menu" and the pause menu's "Main Menu").
+func (a *App) returnToMenu() {
+	if a.cfg.MenuBackground == nil {
+		return
+	}
+	s, td := a.cfg.MenuBackground()
+	a.loadGame(s, td)
+	a.menu.screen = mmMain
+}
+
 // menuFrame runs last frame's clicked button.
 func (a *App) menuFrame() {
 	act := a.menu.action
@@ -79,13 +90,9 @@ func (a *App) menuFrame() {
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
 		a.menu.screen = mmOff
+		a.FocusOwnCommander(!st.AIvsAI) // G13: spectating only centers
 	case maReturn:
-		if a.cfg.MenuBackground == nil {
-			return
-		}
-		s, td := a.cfg.MenuBackground()
-		a.loadGame(s, td)
-		a.menu.screen = mmMain
+		a.returnToMenu()
 	}
 	// Closing Settings from the main menu goes back to the menu, not the pause menu.
 	if a.menuOn() && a.pause.screen == menuPause {

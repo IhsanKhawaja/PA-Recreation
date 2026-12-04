@@ -196,6 +196,9 @@ func (a *App) pauseInput() {
 			a.restartReq = true // Run restarts after input, then closes the menu
 		case pauseQuit:
 			a.quit = true
+		case pauseMainMenu:
+			a.pause.screen = menuClosed
+			a.returnToMenu() // mainmenu.go (G11)
 		}
 	case menuSettings:
 		items := settingItems(a.pause.tab)
