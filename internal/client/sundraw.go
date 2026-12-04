@@ -1,0 +1,98 @@
+package client
+
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Drawing the sun and the scene lighting (S1). The math is in sun.go.
+
+const (
+	sunSkyFraction = 0.8 // a sun beyond the far plane is drawn at this fraction of it (sunPlacement)
+	ringSegments   = 160
+	systemViewDist = 2.3 // -demo-system camera distance, in home orbit radii
+	systemViewFar  = 4.0 // far clip plane in system view, in home orbit radii
+	systemViewNear = 2.0 // near clip plane in system view (world units)
+)
+
+var (
+	sunCore      = rl.NewColor(255, 236, 190, 255)
+	sunGlowColor = rl.NewColor(255, 170, 80, 16) // per shell; additive, so stacked shells fade out smoothly
+	ringColor    = rl.NewColor(120, 150, 210, 110)
+)
+
+// sunGlowShells and sunGlowMax: that many additive shells, evenly spaced from
+// the core out to sunGlowMax sun radii.
+const (
+	sunGlowShells = 10
+	sunGlowMax    = 2.6
+)
+
+// beginScene sets this frame's sun and shadow casters on the lit shaders.
+// Call it at the start of the world pass; endScene restores the studio
+// light for the 3D previews drawn later in the frame.
+func (a *App) beginScene(alpha float64) {
+	pos := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
+	a.light.setScene(sunPosition(a.curr), sunRadius(a.curr), sceneOccluders(a.curr, pos))
+}
+
+func (a *App) endScene() { a.light.useStudio() }
+
+// drawSun draws the sun as an unlit sphere with additive glow shells. It is
+// drawn first and writes no depth, so everything else covers it; a sun past
+// the far plane is pulled in along the view ray at its apparent size.
+func (a *App) drawSun(cam rl.Camera3D) {
+	far := rl.GetCullDistanceFar()
+	pos, r := sunPlacement(mvec(cam.Position), sunPosition(a.curr), sunRadius(a.curr), sunSkyFraction*far)
+	rl.DisableDepthMask()
+	rl.DrawSphereEx(vec(pos), float32(r), 32, 32, sunCore)
+	rl.BeginBlendMode(rl.BlendAdditive)
+	for i := 1; i <= sunGlowShells; i++ {
+		k := 1 + (sunGlowMax-1)*float64(i)/sunGlowShells
+		rl.DrawSphereEx(vec(pos), float32(r*k), 24, 24, sunGlowColor)
+	}
+	rl.EndBlendMode()
+	rl.EnableDepthMask()
+}
+
+// drawOrbitRings traces each moving body's orbit (system view only): the
+// home planet's around the sun, a moon's around the home planet.
+func (a *App) drawOrbitRings(alpha float64) {
+	sun := sunPosition(a.curr)
+	for i, b := range a.curr.Bodies {
+		center, vel := sun, b.Vel
+		if i > 0 {
+			home := a.curr.Bodies[0]
+			center, vel = a.bodyPos(home.ID, alpha), b.Vel.Sub(home.Vel)
+		}
+		pts := orbitRing(center, a.bodyPos(b.ID, alpha).Sub(center), vel, ringSegments)
+		for j := 1; j < len(pts); j++ {
+			rl.DrawLine3D(vec(pts[j-1]), vec(pts[j]), ringColor)
+		}
+	}
+}
+
+// homeOrbitRadius is the home planet's distance from the sun (0 if none).
+func (a *App) homeOrbitRadius() float64 {
+	if len(a.curr.Bodies) == 0 {
+		return 0
+	}
+	return a.curr.Bodies[0].Pos.Sub(sunPosition(a.curr)).Len()
+}
+
+// setupSystemView (-demo-system) widens the clip planes and parks the
+// camera on the sun, far enough out to see the whole home orbit.
+func (a *App) setupSystemView() {
+	r := a.homeOrbitRadius()
+	if r == 0 {
+		return
+	}
+	rl.SetClipPlanes(systemViewNear, systemViewFar*r)
+	a.cam.MinDist, a.cam.MaxDist = r, 3*r
+	a.cam.Dist = systemViewDist * r
+	if a.cfg.CamYaw == 0 && a.cfg.CamPitch == 0 {
+		a.cam.Pitch = 0.75
+	}
+}

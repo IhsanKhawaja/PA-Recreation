@@ -37,6 +37,12 @@ type Config struct {
 	// body 1. Off in DefaultConfig so existing tests keep their one-body
 	// worlds; cmd/game and simbench turn it on. Players always start on body 1.
 	Moon bool
+
+	// Sun puts the home planet (body 1) in a slow circular orbit around the
+	// sun at the system origin (S1, see bodies.go). Units are planet-local,
+	// so only body positions, velocities and transit drift change. Off in
+	// DefaultConfig like Moon; cmd/game and simbench turn it on.
+	Sun bool
 }
 
 // DefaultConfig returns the standard one-planet, two-player setup.
@@ -108,6 +114,7 @@ type World struct {
 	deadScratch  []protocol.EntityID // removeDead scratch (combat.go)
 	vis          []bodyVision        // fog of war: per body, per team visibility grids (visibility.go, G7)
 	visTick      uint64              // tick of the last visibility update
+	ghosts       [][]ghost           // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
 	starts       []mathx.Vec3        // per player (index ID-1): planet-local start position on body 1 (known map info)
 	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
@@ -126,7 +133,7 @@ func New(cfg Config) *World {
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
 	})
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home)})
+	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg)})
 	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}

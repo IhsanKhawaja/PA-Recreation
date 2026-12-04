@@ -169,6 +169,8 @@ const (
 	MetalExtractor protocol.DefID = "metal_extractor"
 	EnergyPlant    protocol.DefID = "energy_plant"
 	DefenseTurret  protocol.DefID = "defense_turret"
+	MetalStorage   protocol.DefID = "metal_storage"
+	EnergyStorage  protocol.DefID = "energy_storage"
 	BotFactory     protocol.DefID = "bot_factory"
 	VehicleFactory protocol.DefID = "vehicle_factory"
 	AirFactory     protocol.DefID = "air_factory"
@@ -198,7 +200,7 @@ const (
 
 // structureMenu is what the commander and every fabricator can build.
 var structureMenu = []protocol.DefID{
-	MetalExtractor, EnergyPlant, DefenseTurret,
+	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
 	OrbitalLauncher,
 }
@@ -261,6 +263,22 @@ var All = []Def{
 		Chassis: protocol.ChassisBlock, Hotkey: "e",
 		Radius: 8, MaxHealth: 600, Cost: cost(100, 25),
 		Production: cost(0, 30), Storage: cost(0, 300),
+	},
+	// Storage: PA's are 450 metal / 3500 HP; ours are ~1/3 cost. 150 metal
+	// buys +1000 metal (two commanders' worth, ~3 min of one extractor) or
+	// +3000 energy (10x a plant's built-in 300; 100 s of one plant). Mostly
+	// metal, like every structure (E1).
+	{
+		ID: MetalStorage, Name: "Metal Storage", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "k",
+		Radius: 7, MaxHealth: 1200, Cost: cost(150, 25),
+		Storage: cost(1000, 0),
+	},
+	{
+		ID: EnergyStorage, Name: "Energy Storage", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "p",
+		Radius: 7, MaxHealth: 1200, Cost: cost(150, 25),
+		Storage: cost(0, 3000),
 	},
 	{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,

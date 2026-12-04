@@ -42,7 +42,7 @@ var aiModes = []bool{true, false}
 func TestDemoFactory(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoFactory(world, game, 2); !ok {
 				t.Fatal("demoFactory failed")
 			}
@@ -57,7 +57,7 @@ func TestDemoFactory(t *testing.T) {
 func TestDemoUnfinishedFactory(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoUnfinishedFactory(world, game); !ok {
 				t.Fatal("demoUnfinishedFactory failed")
 			}
@@ -81,7 +81,7 @@ func TestDemoUnfinishedFactory(t *testing.T) {
 func TestDemoBuilders(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoBuilders(world, game); !ok {
 				t.Fatal("demoBuilders failed")
 			}
@@ -97,7 +97,7 @@ func TestDemoBeams(t *testing.T) {
 	for _, mode := range []string{"full", "low"} {
 		for _, useAI := range aiModes {
 			t.Run(fmt.Sprintf("%s/ai=%v", mode, useAI), func(t *testing.T) {
-				world, game, _ := newGame(1, useAI, true)
+				world, game, _ := newGame(1, useAI, true, true)
 				if _, ok := demoBeams(world, game, mode); !ok {
 					t.Fatal("demoBeams failed")
 				}
@@ -130,7 +130,7 @@ func TestDemoBeams(t *testing.T) {
 func TestDemoShots(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoShots(world, game); !ok {
 				t.Fatal("demoShots failed")
 			}
@@ -147,7 +147,7 @@ func TestDemoShots(t *testing.T) {
 func TestDemoAim(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoAim(world, game); !ok {
 				t.Fatal("demoAim failed")
 			}
@@ -178,7 +178,7 @@ func TestDemoAim(t *testing.T) {
 func TestDemoAir(t *testing.T) {
 	for _, useAI := range []bool{false} {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoAir(world, game); !ok {
 				t.Fatal("demoAir failed")
 			}
@@ -194,7 +194,7 @@ func TestDemoAir(t *testing.T) {
 func TestDemoOrbital(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoOrbital(world, game); !ok {
 				t.Fatal("demoOrbital failed")
 			}
@@ -218,7 +218,7 @@ func TestDemoOrbital(t *testing.T) {
 func TestDemoTransfer(t *testing.T) {
 	for _, stage := range []string{"transit", "landed", "ready"} {
 		t.Run(stage, func(t *testing.T) {
-			world, game, _ := newGame(1, true, true)
+			world, game, _ := newGame(1, true, true, true)
 			if _, ok := demoTransfer(world, game, stage); !ok {
 				t.Fatal("demoTransfer failed")
 			}
@@ -253,7 +253,7 @@ func TestDemoTransfer(t *testing.T) {
 func TestDemoGameOver(t *testing.T) {
 	for _, outcome := range []string{"victory", "defeat", "draw"} {
 		t.Run(outcome, func(t *testing.T) {
-			world, game, _ := newGame(1, true, true)
+			world, game, _ := newGame(1, true, true, true)
 			if _, ok := demoGameOver(world, game, outcome); !ok {
 				t.Fatal("demoGameOver failed")
 			}
@@ -269,10 +269,10 @@ func TestDemoBattle(t *testing.T) {
 	}
 	for seed := uint64(1); seed <= 6; seed++ {
 		t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
-			_, _, terrain := newGame(seed, true, true)
+			_, _, terrain := newGame(seed, true, true, true)
 			home, _ := homeTerrain(terrain)
 			newWorld := func() (*sim.World, client.Sim) {
-				w, g, _ := newGame(seed, true, true)
+				w, g, _ := newGame(seed, true, true, true)
 				return w, g
 			}
 			world, game, dir, ok := runDemoBattle(newWorld, home, demoBattleMinShots)
@@ -303,10 +303,10 @@ func TestDemoBattleFailure(t *testing.T) {
 	if testing.Short() {
 		t.Skip("plays a whole AI game")
 	}
-	_, _, terrain := newGame(1, true, true)
+	_, _, terrain := newGame(1, true, true, true)
 	home, _ := homeTerrain(terrain)
 	newWorld := func() (*sim.World, client.Sim) {
-		w, g, _ := newGame(1, true, true)
+		w, g, _ := newGame(1, true, true, true)
 		return w, g
 	}
 	world, game, _, ok := runDemoBattle(newWorld, home, 1000)
@@ -318,7 +318,7 @@ func TestDemoBattleFailure(t *testing.T) {
 func TestDemoHolograms(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoHolograms(world, game); !ok {
 				t.Fatal("demoHolograms failed")
 			}

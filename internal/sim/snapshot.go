@@ -33,7 +33,8 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     (who is still in the game and the score are public; stockpiles and
 //     income would reveal the enemy's base size).
 //
-// Ghosts stay empty until G8. Viewer 0 is the same as Snapshot().
+// Ghosts holds the viewer's last-seen enemy structures that it cannot see
+// now (G8, ghosts.go). Viewer 0 is the same as Snapshot() (no ghosts).
 func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
 	return w.snapshot(viewer)
 }
@@ -119,6 +120,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: p.Target,
 		})
 	}
+	s.Ghosts = w.ghostStates(viewer)
 	return s
 }
 
@@ -362,7 +364,8 @@ func (w *World) Hash() uint64 {
 	u64(uint64(w.winner))
 	u64(w.gameOverTick)
 	u64(uint64(w.nextProjID))
-	w.hashVision(h) // G7 fog of war grids
+	w.hashVision(h)             // G7 fog of war grids
+	w.hashGhosts(u64, f64, vec) // G8 last-seen enemy structures
 	u64(uint64(len(w.Projectiles)))
 	for i := range w.Projectiles {
 		w.Projectiles[i].hashInto(u64, f64, vec) // projectile.go

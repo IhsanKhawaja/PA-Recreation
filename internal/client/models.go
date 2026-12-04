@@ -341,6 +341,24 @@ var modelParts = map[protocol.DefID][]modelPart{
 			box(colPanel, v(0, 0.75, -0.78), v(0.85, 0.85, 0.06)).rotated(-15, 0, 0),
 		},
 	),
+	"metal_storage": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.0, 0.15),
+			cyl(colGrey, v(0, 0.15, 0), 0.85, 0.9),
+			cyl(colTeam, v(0, 0.3, 0), 0.9, 0.18),
+			cyl(colTeam, v(0, 0.75, 0), 0.9, 0.18),
+			cyl(colTeamDark, v(0, 1.05, 0), 0.7, 0.12),
+		},
+	),
+	"energy_storage": cat(
+		[]modelPart{
+			box(colDark, v(0, 0.1, 0), v(1.3, 0.2, 1.3)),
+			cyl(colTeam, v(0, 0.2, 0), 0.45, 0.2),
+			cyl(colGlow, v(0, 0.4, 0), 0.32, 1.3),
+			ballR(colGlow, v(0, 1.7, 0), 0.32),
+			cyl(colTeam, v(0, 1.55, 0), 0.45, 0.1),
+		},
+	),
 	"defense_turret": cat(
 		[]modelPart{
 			cyl(colDark, v(0, 0, 0), 0.9, 0.28),

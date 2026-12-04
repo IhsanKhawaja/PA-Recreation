@@ -15,7 +15,8 @@ import (
 //     carries both as they are, so the client can draw it in system space);
 //   - it belongs to no body, so nothing can target it, it targets nothing,
 //     and it ignores every command (there is no turning back);
-//   - it re-aims every tick, because bodies move, at Def.TransferSpeed;
+//   - it re-aims every tick, because bodies move, at Def.TransferSpeed, on
+//     top of the drift it inherited from its launch system's sun orbit (S1);
 //   - it never enters any body's orbit sphere (OrbitRadius): a step that
 //     would is projected onto the sphere, so it flies around a planet in the
 //     way instead of through it.
@@ -30,11 +31,17 @@ import (
 type transitState struct {
 	to   protocol.BodyID // destination body
 	dest mathx.Vec3      // planet-local unit direction on the destination body
+	// drift is the launch body's sun-orbit velocity (its root ancestor's Vel),
+	// kept for the whole flight: a craft keeps the momentum of the planet it
+	// left, so a moving home system does not leave it behind (S1). Zero when
+	// the system does not move.
+	drift mathx.Vec3
 }
 
 func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(uint64(t.to))
 	vec(t.dest)
+	vec(t.drift)
 }
 
 // InTransit reports whether u is flying between bodies (Body is then 0).
@@ -64,7 +71,23 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 	u.combat = combatState{}
 	u.Pos = from.Pos.Add(u.Pos) // planet-local -> system coordinates
 	u.Body = 0
-	u.transit = transitState{to: c.Body, dest: dir}
+	u.transit = transitState{to: c.Body, dest: dir, drift: w.rootBody(from).Vel}
+}
+
+// rootBody returns the ancestor of b that orbits the sun (or moves freely):
+// the body whose motion b's whole planetary system shares.
+func (w *World) rootBody(b *Body) *Body {
+	for range w.Bodies { // bounded: parents have lower IDs, no cycles
+		if b.Orbit == nil {
+			return b
+		}
+		p := w.Body(b.Orbit.Parent)
+		if p == nil {
+			return b
+		}
+		b = p
+	}
+	return b
 }
 
 // landable reports whether a unit of def may land above dir on b: land units
@@ -95,6 +118,7 @@ func (w *World) updateTransit() {
 		if to == nil {
 			continue // bodies are never removed; defensive
 		}
+		u.Pos = u.Pos.Add(u.transit.drift.Scale(TickDT))
 		aim := to.Pos.Add(u.transit.dest.Scale(OrbitRadius(to)))
 		step := float64(u.Def.TransferSpeed * TickDT)
 		off := aim.Sub(u.Pos)

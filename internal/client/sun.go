@@ -1,0 +1,152 @@
+package client
+
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// The sun (S1). The sim puts it at the system origin and, with Config.Sun,
+// the home planet orbits it. It is not a body in the snapshot; the client
+// draws it and lights everything from it. Pure logic, no raylib calls; the
+// shader in shader.go mirrors sunLight.
+
+const (
+	sunRadiusFactor = 2.5  // drawn sun radius / home planet radius
+	sunFallbackDist = 24.0 // home radii from the home planet when it sits at the origin (sim -sun=false)
+	maxOccluders    = 4    // bodies that can cast shadows (shader array size)
+	selfShadowSkip  = 1.2  // a body casts no shadow on points within this many of its radii (its own night side is Lambert's job)
+	minPenumbra     = 0.03 // shadow edge half-width floor, in occluder radii
+	penumbraScale   = 0.5  // the drawn sun is huge (6 degrees); half its angular size keeps eclipse shadows readable instead of a planet-wide dimming
+	ambientTerrain  = 0.15 // night-side brightness of planets
+	ambientUnits    = 0.22 // night-side brightness of units and structures (kept readable)
+	ambientStudio   = 0.3  // icons, the lineup and the selection panel: the old flat look
+	termLo, termHi  = -0.1, 0.3
+)
+
+// studioSunDir is the fixed light direction for model previews (icons, the
+// lineup) and, from the home planet, the sun's direction when the home
+// planet does not orbit (it is then at the origin, where the sun would be).
+var studioSunDir = mathx.V3(0.6, 0.5, 0.62).Norm()
+
+// sunPosition returns where the sun is in system coordinates for snapshot
+// s: the origin when the home planet orbits it, else a fixed point far
+// from the (still) home planet along studioSunDir.
+func sunPosition(s protocol.Snapshot) mathx.Vec3 {
+	if len(s.Bodies) == 0 {
+		return studioSunDir.Scale(1e6)
+	}
+	home := s.Bodies[0]
+	if home.Pos.Len() > 3*home.Radius {
+		return mathx.Vec3{}
+	}
+	return home.Pos.Add(studioSunDir.Scale(sunFallbackDist * home.Radius))
+}
+
+// sunRadius is the drawn (and penumbra-casting) radius of the sun.
+func sunRadius(s protocol.Snapshot) float64 {
+	if len(s.Bodies) == 0 {
+		return 1
+	}
+	return sunRadiusFactor * s.Bodies[0].Radius
+}
+
+// sunDirAt is the unit direction from p toward the sun at sun.
+func sunDirAt(sun, p mathx.Vec3) mathx.Vec3 { return sun.Sub(p).Norm() }
+
+// occluder is a shadow-casting sphere in system coordinates.
+type occluder struct {
+	center mathx.Vec3
+	radius float64
+}
+
+// terminator is the diffuse term for n·L = d: zero well into the night,
+// a soft ramp across the terminator, Lambert-like on the day side.
+func terminator(d float64) float64 {
+	t := mathx.Clamp((d-termLo)/(termHi-termLo), 0, 1)
+	return t * t * (3 - 2*t) * (0.4 + 0.6*math.Max(d, 0))
+}
+
+// shadowAt is how much sunlight reaches p past the occluders (1 = all,
+// 0 = umbra). Each sphere between p and the sun darkens p when the ray to
+// the sun passes within its radius; the edge is softened by the sun's
+// angular size (penumbra grows with distance to the occluder).
+func shadowAt(p, sun mathx.Vec3, sunR float64, occ []occluder) float64 {
+	toSun := sun.Sub(p)
+	dist := toSun.Len()
+	if dist == 0 {
+		return 1
+	}
+	l := toSun.Scale(1 / dist)
+	ang := sunR / dist // the sun's angular radius from p
+	lit := 1.0
+	for _, o := range occ {
+		c := o.center.Sub(p)
+		t := c.Dot(l)
+		if t <= 0 || c.Len() < selfShadowSkip*o.radius {
+			continue
+		}
+		miss := c.Sub(l.Scale(t)).Len()
+		w := math.Max(float64(t*ang)*penumbraScale, minPenumbra*o.radius)
+		lit *= smoothstep(o.radius-w, o.radius+w, miss)
+	}
+	return lit
+}
+
+// sunLight is the brightness of a surface with normal n at p (the shader's
+// lighting, without the tint and emissive mix).
+func sunLight(n, p, sun mathx.Vec3, sunR, ambient float64, occ []occluder) float64 {
+	d := n.Norm().Dot(sunDirAt(sun, p))
+	return ambient + (1-ambient)*terminator(d)*shadowAt(p, sun, sunR, occ)
+}
+
+func smoothstep(e0, e1, x float64) float64 {
+	t := mathx.Clamp((x-e0)/(e1-e0), 0, 1)
+	return t * t * (3 - 2*t)
+}
+
+// sunPlacement is where to draw a sun of radius r at sun, seen from cam,
+// so that it is inside the far clip plane: unchanged if it fits within
+// maxDist, else moved along the view ray to maxDist and shrunk to keep its
+// apparent size (a sky object, like a skybox).
+func sunPlacement(cam, sun mathx.Vec3, r, maxDist float64) (mathx.Vec3, float64) {
+	off := sun.Sub(cam)
+	d := off.Len()
+	if d+r <= maxDist || d == 0 {
+		return sun, r
+	}
+	k := maxDist / (d + r)
+	return cam.Add(off.Scale(k)), r * k
+}
+
+// orbitRing returns n+1 points (closed) of the circle through a body at
+// rel (relative to center) moving with relative velocity vel: radius |rel|,
+// in the plane of rel and vel. nil if the body does not move.
+func orbitRing(center, rel, vel mathx.Vec3, n int) []mathx.Vec3 {
+	normal := rel.Cross(vel)
+	if normal.Len() == 0 || n < 3 {
+		return nil
+	}
+	u := rel
+	v := normal.Norm().Cross(rel)
+	pts := make([]mathx.Vec3, 0, n+1)
+	for i := 0; i <= n; i++ {
+		a := 2 * math.Pi * float64(i) / float64(n)
+		pts = append(pts, center.Add(u.Scale(math.Cos(a))).Add(v.Scale(math.Sin(a))))
+	}
+	return pts
+}
+
+// sceneOccluders lists the bodies of s at their interpolated positions
+// (pos(id)), at most maxOccluders.
+func sceneOccluders(s protocol.Snapshot, pos func(protocol.BodyID) mathx.Vec3) []occluder {
+	var occ []occluder
+	for _, b := range s.Bodies {
+		if len(occ) == maxOccluders {
+			break
+		}
+		occ = append(occ, occluder{center: pos(b.ID), radius: b.Radius})
+	}
+	return occ
+}
