@@ -205,7 +205,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (V1): if V6 (hex tiles) changes the terrain mesh, `planetMesh.surfaceAt` must follow the new triangles, or decals will float or sink again.
     - [ ] Follow-up (V1): no move-order click marker exists yet. V2's markers should be built on `decalBatch.ring`.
   - [x] **V2** — order lines and markers for selected units 👁 🔒. `client/orderlines.go`: every order in an own unit's `OrderQueue` gets a ring marker at its destination (`decalBatch.ring`), chained unit → first → second … by great-circle lines projected onto the terrain (`arcPoints` + reusable `decalBatch.arc`), all in one decal batch. Move = green, attack / attack-move / engage = red, follow / assist = blue (to the target as drawn); lines are a darker shade. Build orders draw nothing (V3) but move the chain to their site. Reads `Settings.Gameplay.OrderLines`. `-demo-orders N`; screenshots `docs/screenshots/v2-orders-{before,after,stress}.png`.
-    - [ ] Follow-up (V2, sim): `appendOrderStates` leaves `Body` 0 on target orders (attack, assist, follow, engage); it should copy the target's body (`st.Body = t.Body`). The client treats Body 0 on a target order as "same body" meanwhile.
+    - [x] Follow-up (V2, sim): `appendOrderStates` leaves `Body` 0 on target orders (attack, assist, follow, engage); it should copy the target's body (`st.Body = t.Body`). The client treats Body 0 on a target order as "same body" meanwhile. Done: the snapshot sets `Body` with `Pos` (the target's when visible, the unit's own when the target is hidden or gone, per G7); V2's Body-0 workaround in `orderlines.go` is removed.
+    - [x] NIT (#77 review): `-demo-battle` screenshots unfiltered by fog. Checked: already filtered since G7 (`main.go` wraps the demo game in `playerView`, 42 units drawn with fog vs 88 with `-fog=false`, fog shading visible). `TestDemoBattle` now asserts the demo game gets a fogView that hides units.
     - [ ] Follow-up (V2): lines run into the middle of each marker ring and under units; trimming them at the ring and at the unit's selection ring would read cleaner.
     - [ ] Follow-up (V2): no click feedback marker when an order is given (a short-lived pulse at the right-click point); the queue marker appears on the next snapshot only.
     - [ ] Follow-up (V1/V2): the factory rally line and flag (`input.go`) are still flat `drawRing`/`DrawLine3D`; they could use `decalBatch.arc` / `ring` now.
@@ -329,10 +330,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (C1): the heavy bot fires only from its right shoulder cannon, and the destroyer only from its fore turret. Alternating barrels would need per-unit barrel state.
     - [ ] Follow-up (C1): the client still guesses the shooter for recoil (A4 follow-up). With muzzle spawn the nearest-unit guess is better, but `ProjectileState.Shooter` would make it exact.
     - [ ] Follow-up (C1): the lead uses last tick's displacement, so a unit pushed by separation is led by that push too. Fine in the sweep; revisit if shots look off at crowded fronts.
-  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+  - [x] **C2 — units keep their assigned target through move orders** (sim).
     - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
     - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
     - Needs C1 first, since both change combat.go.
+    - Done: `combat.focus` (hashed) = target of the last attack order, kept through move/attack-move/build orders and shot whenever in range; cleared by stop, replaced by a new attack, dropped on death or when the team loses sight of it. Auto-acquire uses `score` (distance/range + named `Score*` constants in combat.go), with `RetargetMargin` hysteresis.
+    - [ ] Follow-up (C2): a unit already shooting an armed threat only rescans if its target can't hurt it, so a commander walking into range doesn't pull fire off a tank. Rescanning everyone each ScanInterval would fix it at about twice the scan cost.
+    - [ ] Follow-up (C2): the client draws no marker for a focus target once the attack order is gone. It would need an additive `UnitState` field.
   - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
 **PM order:**
