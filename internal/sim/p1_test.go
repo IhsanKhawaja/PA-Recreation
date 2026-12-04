@@ -163,7 +163,7 @@ func TestFollowKeepsNearMovingTarget(t *testing.T) {
 	}
 	b := w.Bodies[0]
 	for i, f := range fs {
-		if d := surfaceDist(b, f.Pos, leader.Pos); d > float64(FollowSlack*followDist(f, leader))+10 {
+		if d := surfaceDist(b, f.Pos, followSlot(b, leader, i, f.Def.Radius)); d > FollowResume+1 {
 			t.Errorf("follower %d is %.1f from the stopped leader", i, d)
 		}
 		if len(f.Orders) == 0 || f.Orders[len(f.Orders)-1].Kind != OrderFollow {
