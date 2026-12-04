@@ -780,3 +780,10 @@ Agent-driven development log. One entry per task.
 - **Not done (follow-ups in TASKS):** turrets don't track targets (the snapshot has no per-unit target), and the placement ghost still uses the old chassis (hudraw.go was U3's file).
 - **Steering:** PM-delegated subagent, no human steering.
 
+
+## 2026-12-03 — G9: delete your own structures, with a confirmation
+- **Session/branch:** `client/g9-delete-structures` from `main` → PR to main. Client-only (P1 already had `CmdDeleteStructures` and the sim side). Touched `internal/client` (new `deletedialog.go` + test; `actionmap.go`, `hud.go` keymap, `input.go` key loop and `doAction`, `pausemenudraw.go` Esc, `gameover.go` spectator reset, `app.go` draw call and `DemoDelete`, `hudraw.go` demo setup, `pausemenu.go` panel height), `cmd/game` (`-demo-delete`), and one sim test.
+- **What was done:** two actions, `ActDelete` (Backspace) and `ActDeleteAlt` (Delete), both rebindable, mapped to `actDelete` in the units context. It opens a dialog with the selection's own structures (finished or under construction; units, enemy and allied structures left out). With nothing to delete the key does nothing. The dialog fixes its IDs when it opens. It is modal for keys: `ActConfirm` (Enter) sends `CmdDeleteStructures`, every other key is swallowed, and Esc goes through `resolveEsc`'s existing dialog slot. Enter only restarts in spectator mode, which also closes the dialog, so the two never clash. The Settings panel grew from 580 to 620 px so 11 Controls rows fit.
+- **Sim test:** deleting an unfinished bot factory with 3 raiders queued: afterwards metal/energy demand is 0, stores don't fall, nothing is produced and the commander drops its order (for G3). P1's code already passed it.
+- **What went wrong:** the existing Settings layout test caught the Controls rows running into the buttons after adding two actions. The worktree guard refused a heredoc + test run, so I split it.
+- **Steering:** PM-delegated subagent, no human steering.

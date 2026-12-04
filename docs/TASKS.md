@@ -223,7 +223,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
   - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
     - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
-    - [ ] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
+    - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
     - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
     - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
@@ -246,7 +246,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Sim: visibility**
   - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
   - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
-  - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+  - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+    - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
+    - [ ] Follow-up (G9): no refund. Revisit with reclaim (FEEDBACK decision table).
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
