@@ -1142,3 +1142,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Cleanup:** 112 merged remote branches, about 115 stale worktrees and 132 merged local branches were deleted (Ihsan's permission). Kept: the locked lane-a/b/c worktrees and 3 unmerged local branches.
 - **What went wrong this session (honest):** several 👁 PRs reached Ihsan with screenshots that didn't show the feature; a 10-second demo window ran over a minute because the timeout didn't kill raylib; Ihsan merged #112 before a follow-up commit landed, so it needed a second PR (#115).
 - **Steering:** Ihsan gave the handoff tasks and the Round 7 feedback directly; written up by the PM.
+
+## 2026-12-04 - SC1: feasibility scope (docs only)
+
+- **Worked:** read the Body/Orbit/TerrainData types, planet.Params, the defs table, transfer and the main menu code, then wrote `docs/SCOPE.md`: one section per feature (today, missing, size, risks, dependencies, first slice) and a recommended order (menu widgets, designer, more planets, PA units by tier, multiplayer).
+- **Went wrong:** sizes are estimates from reading code, not measured; I did not read every file in depth.
+- **Steering:** PM-delegated subagent, no human steering.
