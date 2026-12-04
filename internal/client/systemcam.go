@@ -186,7 +186,17 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 			a.setSystemView(true)
 		}
 	}
-	a.iconMode = nextIconMode(a.iconMode, a.cam.Dist, radius) // I1
+	td, _ := a.terrainOf(a.focus)
+	a.cam.TiltFar = tiltFarDist(td, radius) // AT1
+	far := a.cam.MaxDist                    // I1, AT1: icons at the distance where the zoom tilt reaches 9 degrees
+	if a.cam.TiltFar > a.cam.MinDist {
+		far = math.Min(a.cam.TiltFar, a.cam.MaxDist)
+	}
+	trig := 0.0
+	if a.cam.TiltFar > 0 {
+		trig = iconTriggerDist(a.cam.MinDist, far)
+	}
+	a.iconMode = nextIconMode(a.iconMode, a.cam.Dist, radius, trig, float64(iconBandFrac*(far-a.cam.MinDist)))
 	prev := a.sys.mix
 	a.sys.mix = stepMix(a.sys.mix, a.sys.on, frame)
 	if (prev == 0) != (a.sys.mix == 0) {

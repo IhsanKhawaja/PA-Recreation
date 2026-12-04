@@ -19,8 +19,9 @@ func heightAboveGround(w *World, u *Unit) float64 {
 func TestAirAltitudeComesFromDefs(t *testing.T) {
 	w, base := combatWorld()
 	fighter := spawn(t, w, defs.AirFighter, 1, base)
-	if h := heightAboveGround(w, fighter); math.Abs(h-fighter.Def.CruiseAltitude) > 1e-6 {
-		t.Fatalf("fighter %v above ground, want its def's %v", h, fighter.Def.CruiseAltitude)
+	cruise := cruiseAltitude(fighter.Def, w.Body(1)) // AT1: scaled by the atmosphere
+	if h := heightAboveGround(w, fighter); math.Abs(h-cruise) > 1e-6 {
+		t.Fatalf("fighter %v above ground, want %v", h, cruise)
 	}
 	low := *defs.Get(defs.AirFighter)
 	low.ID, low.CruiseAltitude = "low_fighter", 20
@@ -28,8 +29,9 @@ func TestAirAltitudeComesFromDefs(t *testing.T) {
 	for range 2 * TickRate {
 		w.Step(nil)
 	}
-	if h := heightAboveGround(w, u); math.Abs(h-20) > 1e-6 {
-		t.Fatalf("custom def flies %v above ground, want its own 20", h)
+	want := float64(cruise*20) / defs.AirCruise
+	if h := heightAboveGround(w, u); math.Abs(h-want) > 1e-6 {
+		t.Fatalf("custom def flies %v above ground, want %v (20/70 of the fighter's)", h, want)
 	}
 }
 

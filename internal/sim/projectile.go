@@ -297,9 +297,9 @@ func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uin
 			continue
 		}
 		// A unit's grid cell holds its rangePos: its hit center is within
-		// (1+HitLift)·Radius of it, plus Alt for air.
+		// (1+HitLift)·Radius of it, plus Alt for air and orbital.
 		pad := float64((1 + HitLift) * g.maxRadius)
-		if layer == protocol.LayerAir {
+		if layer == protocol.LayerAir || layer == protocol.LayerOrbital {
 			pad += g.maxAlt
 		}
 		x0, y0, z0 := combatCellOf(lo.Sub(mathx.V3(pad, pad, pad)))

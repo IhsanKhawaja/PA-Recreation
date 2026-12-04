@@ -100,7 +100,7 @@ func (a *App) handleInput(alpha float64) {
 	hideOtherBodies(in.projected, a.units, a.focus)
 	if a.iconMode { // I1: icons are what is on screen, so they are what is clicked
 		for i := range in.projected {
-			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(a.units[i].info)/2)
+			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(a.units[i].info, a.camView().Pos.Sub(a.units[i].center).Len())/2)
 		}
 	}
 

@@ -129,6 +129,7 @@ type App struct {
 	pause      pauseState                          // pause menu / Settings panel (pausemenu.go); open = sim paused
 	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
+	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
 	unitR      *unitRenderer
 	icons      *iconSet    // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
 	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
@@ -262,6 +263,10 @@ func (a *App) Run() {
 	defer a.light.unload()
 	a.unitR = newUnitRenderer(a.light)
 	defer a.unitR.unload()
+	if r, err := newAtmoRenderer(); err == nil { // AT1: a failed shader just means no air
+		a.atmo = r
+		defer r.unload()
+	}
 	if a.cfg.DemoLineup {
 		a.runLineup()
 		return
@@ -465,7 +470,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
-	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
+	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
 		a.drawLights(alpha) // lights.go (L2): additive light pools
 		a.drawUnits()
 		a.drawBuildBeams()
@@ -477,6 +482,7 @@ func (a *App) draw(alpha float64) {
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
 		a.drawShadows(alpha)     // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
+	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
 	rl.EndMode3D()
 	a.endScene() // studio light for the selection panel's 3D icons
 	if a.showStratIcons() {

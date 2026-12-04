@@ -7,14 +7,14 @@ import (
 
 func TestDefaultTiltIsAbout6Point7Degrees(t *testing.T) {
 	c := NewOrbitCamera(100)
-	if deg := c.Tilt * 180 / math.Pi; math.Abs(deg-6.7) > 1e-9 {
-		t.Fatalf("default tilt = %v degrees, want 6.7", deg)
+	if deg := c.Tilt * 180 / math.Pi; math.Abs(deg-4.5) > 1e-9 {
+		t.Fatalf("default tilt = %v degrees, want 4.5", deg)
 	}
 }
 
 func TestClampTilt(t *testing.T) {
-	if clampTilt(-1) != 0 || clampTilt(10) != maxTilt || clampTilt(0.3) != 0.3 {
-		t.Fatal("tilt not clamped to [0, maxTilt]")
+	if clampTilt(-1) != minTilt || clampTilt(10) != maxTilt || clampTilt(0.3) != 0.3 {
+		t.Fatal("tilt not clamped to [minTilt, maxTilt]")
 	}
 }
 
