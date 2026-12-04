@@ -12,8 +12,8 @@ import (
 
 // Build-queue holograms (V3): while a builder is selected, every structure
 // in its order queue that is not under construction yet is drawn at its
-// placement as a translucent green copy of the real model (V5's drawModel
-// with mono), and a line on the terrain joins builder -> current
+// placement as a translucent green copy of the real model (V5's model, all
+// parts one tint, instanced in holoBatch), and a line on the terrain joins builder -> current
 // construction -> next hologram -> ... in build order. Holding Shift shows
 // the queues of every own builder.
 //
@@ -58,8 +58,10 @@ type queueItem struct {
 // structure is already under construction is kept (the line goes through
 // it) with hologram false. It counts as started when:
 //   - its Target (the placed site) is a unit in units, or
-//   - it is the current order and u is building something (Building set), or
 //   - an unfinished structure of u's owner with the same def stands at Pos.
+//
+// u.Building alone is not used: a builder assisting something else (G6)
+// has Building set while its first queued plant has not started.
 //
 // units must be sorted by ID (snapshots are).
 func buildQueueItems(u protocol.UnitState, units []protocol.UnitState) []queueItem {
@@ -69,7 +71,7 @@ func buildQueueItems(u protocol.UnitState, units []protocol.UnitState) []queueIt
 			continue
 		}
 		it := queueItem{def: o.Def, body: o.Body, pos: o.Pos, facing: o.Facing, orderSlot: i}
-		it.hologram = !siteStarted(u, i, o, units)
+		it.hologram = !siteStarted(u, o, units)
 		out = append(out, it)
 	}
 	return out
@@ -77,16 +79,13 @@ func buildQueueItems(u protocol.UnitState, units []protocol.UnitState) []queueIt
 
 // siteStarted reports whether build order o (OrderQueue[slot] of u) already
 // has a construction site (see buildQueueItems).
-func siteStarted(u protocol.UnitState, slot int, o protocol.OrderState, units []protocol.UnitState) bool {
+func siteStarted(u protocol.UnitState, o protocol.OrderState, units []protocol.UnitState) bool {
 	if o.Target != 0 {
 		if _, ok := slices.BinarySearchFunc(units, o.Target, func(v protocol.UnitState, id protocol.EntityID) int {
 			return cmpID(v.ID, id)
 		}); ok {
 			return true
 		}
-	}
-	if slot == 0 && u.Building != 0 {
-		return true
 	}
 	for i := range units {
 		v := &units[i]
@@ -176,9 +175,64 @@ func (b *decalBatch) polyline(origin mathx.Vec3, pts []mathx.Vec3, width float64
 	}
 }
 
-// queueDecals and queueArcPts are reused every frame by drawBuildQueues.
+// holoBatch collects hologram parts for one frame, instanced: every part of
+// every hologram takes the same tint, so one bucket per primitive mesh is
+// enough, and a frame costs at most numMeshKinds draw calls however many
+// holograms are shown (the same scheme as unitRenderer's buckets).
+type holoBatch struct {
+	buckets [numMeshKinds][]rl.Matrix
+}
+
+func (h *holoBatch) reset() {
+	for i := range h.buckets {
+		h.buckets[i] = h.buckets[i][:0]
+	}
+}
+
+// add queues every part of m placed by frame (unit frame -> world).
+func (h *holoBatch) add(m *model, frame affine) {
+	for i, p := range m.parts {
+		h.buckets[p.mesh] = append(h.buckets[p.mesh], toMatrix(frame.then(m.local[i])))
+	}
+}
+
+// drawCalls is how many instanced draws flush will issue.
+func (h *holoBatch) drawCalls() int {
+	n := 0
+	for _, b := range h.buckets {
+		if len(b) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// flush draws every queued part translucent and half emissive, with depth
+// writes off, so holograms never hide what is behind them. Call it after
+// every opaque pass.
+func (h *holoBatch) flush(r *unitRenderer) {
+	if h.drawCalls() == 0 {
+		return
+	}
+	col := holoColor
+	col.A = holoAlpha
+	rl.DrawRenderBatchActive()
+	rl.DisableDepthMask()
+	r.light.setEmissive(holoEmissive) // half-lit: reads as projected light, not a green unit
+	for m, mats := range h.buckets {
+		if len(mats) > 0 {
+			r.drawBucket(meshKind(m), col, mats)
+		}
+	}
+	r.light.setEmissive(0)
+	rl.DrawRenderBatchActive()
+	rl.EnableDepthMask()
+}
+
+// queueDecals, queueHolos and queueArcPts are reused every frame by drawBuildQueues.
 var (
 	queueDecals decalBatch
+	queueHolos  holoBatch
 	queueArcPts []mathx.Vec3
 )
 
@@ -202,11 +256,8 @@ func (a *App) drawBuildQueues(alpha float64) {
 	b := &queueDecals
 	b.reset()
 	cam := a.camView().Pos
-	type holo struct {
-		info  protocol.DefInfo
-		frame affine
-	}
-	var holos []holo
+	hb := &queueHolos
+	hb.reset()
 	var seen map[holoKey]bool
 	for i := range a.units {
 		v := &a.units[i]
@@ -243,20 +294,9 @@ func (a *App) drawBuildQueues(alpha float64) {
 				r = fallbackRadius
 			}
 			ground := a.bodyPos(it.body, alpha).Add(it.pos)
-			holos = append(holos, holo{info, modelFrame(ground, it.pos.Norm(), it.facing, r, 1)})
+			hb.add(modelOf(it.def, info.Chassis), modelFrame(ground, it.pos.Norm(), it.facing, r, 1))
 		}
 	}
 	b.draw(cam)
-	if len(holos) == 0 {
-		return
-	}
-	rl.DrawRenderBatchActive()
-	rl.DisableDepthMask()
-	a.unitR.light.setEmissive(holoEmissive) // half-lit: reads as projected light, not a green unit
-	for _, h := range holos {
-		a.unitR.drawModel(h.info.ID, h.info.Chassis, h.frame, holoColor, true, holoAlpha)
-	}
-	a.unitR.light.setEmissive(0)
-	rl.DrawRenderBatchActive()
-	rl.EnableDepthMask()
+	hb.flush(a.unitR)
 }
