@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -162,10 +163,97 @@ func TestMetalSpots(t *testing.T) {
 				t.Fatalf("seed %d: metal spot on water cell %d", seed, c)
 			}
 		}
-		// 0.15 rad ≈ 75 world units on a 500-radius planet: clearly separate.
-		if s := pl.MinMetalSpacing(); s < 0.15 {
-			t.Errorf("seed %d: metal spots only %.3f rad apart", seed, s)
+		// Spots in a cluster are clusterSpotGap (20) world units apart: two
+		// extractors (radius 6) never overlap.
+		if s := float64(pl.MinMetalSpacing() * pl.Radius); s < clusterSpotGap-1e-9 {
+			t.Errorf("seed %d: metal spots only %.1f units apart", seed, s)
 		}
+	}
+}
+
+// M3: on the three setup sizes (W1: 45/64/80), every spot belongs to exactly
+// one cluster and lies within ClusterRadius of its center; bigger planets get
+// fewer clusters with more spots each.
+func TestMetalClusters(t *testing.T) {
+	prevCount, prevSize := 1<<30, 0
+	for _, f := range []int{45, 64, 80} {
+		counts := map[int]bool{}
+		for seed := uint64(1); seed <= 4; seed++ {
+			p := defaultParams()
+			p.Freq = f
+			pl := Generate(rngFor(seed), p)
+			if len(pl.MetalSpots) != 24 {
+				t.Fatalf("freq %d seed %d: %d spots, want 24", f, seed, len(pl.MetalSpots))
+			}
+			owner := make([]int, len(pl.MetalSpots))
+			for i := range owner {
+				owner[i] = -1
+			}
+			minSize := 1 << 30
+			for ci, c := range pl.MetalClusters {
+				if ci > 0 && pl.MetalClusters[ci-1].Center >= c.Center {
+					t.Fatalf("freq %d seed %d: clusters not sorted by center", f, seed)
+				}
+				if slices.Contains(pl.MetalSpots, c.Center) {
+					t.Errorf("freq %d seed %d: cluster center %d is a metal spot", f, seed, c.Center)
+				}
+				minSize = min(minSize, len(c.Spots))
+				for _, s := range c.Spots {
+					if owner[s] >= 0 {
+						t.Fatalf("freq %d seed %d: spot %d in two clusters", f, seed, s)
+					}
+					owner[s] = ci
+					if d := float64(pl.Cells[pl.MetalSpots[s]].AngleTo(pl.Cells[c.Center]) * pl.Radius); d > ClusterRadius+1e-9 {
+						t.Errorf("freq %d seed %d: spot %.1f units from its cluster center, want <= %.0f", f, seed, d, ClusterRadius)
+					}
+				}
+			}
+			if slices.Contains(owner, -1) {
+				t.Fatalf("freq %d seed %d: a spot is in no cluster", f, seed)
+			}
+			n := len(pl.MetalClusters)
+			counts[n] = true
+			if n >= prevCount || minSize <= prevSize {
+				t.Errorf("freq %d seed %d: %d clusters (smallest %d spots); smaller planet had %d clusters of %d",
+					f, seed, n, minSize, prevCount, prevSize)
+			}
+			if want := 24 / ClusterSizeFor(len(pl.Cells)); n != want || minSize != 24/want {
+				t.Errorf("freq %d seed %d: %d clusters, smallest %d spots; want %d of %d", f, seed, n, minSize, want, 24/want)
+			}
+		}
+		if len(counts) != 1 {
+			t.Fatalf("freq %d: cluster count varies by seed: %v", f, counts)
+		}
+		prevCount = 24 / ClusterSizeFor(GeodesicVertexCount(f))
+		prevSize = 24 / prevCount
+	}
+}
+
+// The first two clusters are an anchor pair far apart on the largest
+// landmass, so two players can both start near metal (spawn.go).
+func TestMetalClusterAnchorsFarApart(t *testing.T) {
+	for seed := uint64(1); seed <= 4; seed++ {
+		p := defaultParams()
+		p.Freq = 80
+		pl := Generate(rngFor(seed), p)
+		best := 0.0
+		for i, a := range pl.MetalClusters {
+			for _, b := range pl.MetalClusters[i+1:] {
+				best = max(best, pl.Cells[a.Center].AngleTo(pl.Cells[b.Center]))
+			}
+		}
+		if best < 0.8*math.Pi {
+			t.Errorf("seed %d: farthest clusters only %.2f rad apart", seed, best)
+		}
+	}
+}
+
+func TestMetalClustersDeterministic(t *testing.T) {
+	p := defaultParams()
+	p.Freq = 64
+	a, b := Generate(rngFor(7), p), Generate(rngFor(7), p)
+	if !reflect.DeepEqual(a.MetalClusters, b.MetalClusters) || !reflect.DeepEqual(a.MetalSpots, b.MetalSpots) {
+		t.Fatal("same seed produced different metal clusters")
 	}
 }
 
