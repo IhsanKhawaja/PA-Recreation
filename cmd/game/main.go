@@ -55,8 +55,6 @@ func main() {
 	demoGhost := flag.String("demo-ghosts", "", "with -screenshot: a scout sees a cluster of enemy structures ('seen'), then walks away so they become ghosts ('ghost'); 'before' is 'ghost' with ghosts hidden, as before G8 (use -ai=false)")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
-	terrainStyle := flag.String("terrain", "", "terrain style, overriding the setting: 'tiles' (smooth heights, flat-colored hex tiles) or 'terraced' (each hex at its own height) (V6)")
-	outlines := flag.Bool("outlines", false, "force thin dark tile outlines on (otherwise Settings > Graphics decides)")
 	demoSys := flag.Bool("demo-system", false, "frame the whole home orbit around the sun, with orbit rings (S1; works with -screenshot)")
 	demoEcl := flag.Bool("demo-eclipse", false, "with -screenshot: run (commands only) to the next tick the moon's shadow falls on the home planet and aim the camera at it from the sun's side (S1; use -ai=false)")
 	flag.Parse()
@@ -237,7 +235,6 @@ func main() {
 		DemoPlace:  protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoOrders:   *demoOrd > 0,
-		TerrainStyle: *terrainStyle, Outlines: *outlines,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,

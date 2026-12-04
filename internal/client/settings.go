@@ -38,7 +38,6 @@ type GraphicsSettings struct {
 	FPSCap       int    `json:"fps_cap"` // 0 = unlimited
 	MSAA         bool   `json:"msaa"`    // 4x; takes effect after a restart
 	TileOutlines bool   `json:"tile_outlines"`
-	TerrainStyle string `json:"terrain_style"` // styleTiles or styleTerraced (V6); takes effect after a restart
 }
 
 // AudioSettings: volumes 0..1. There is no audio yet; these are saved for later.
@@ -82,7 +81,7 @@ var (
 	defaultSettings = Settings{
 		Version:  settingsVersion,
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
-		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, TerrainStyle: styleTiles},
+		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, TileOutlines: true},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected},
 	}
@@ -121,9 +120,6 @@ func (s *Settings) normalize() {
 	}
 	if !slices.Contains(fpsCaps, s.Graphics.FPSCap) {
 		s.Graphics.FPSCap = d.Graphics.FPSCap
-	}
-	if !slices.Contains(terrainStyles, s.Graphics.TerrainStyle) {
-		s.Graphics.TerrainStyle = d.Graphics.TerrainStyle
 	}
 	if !slices.Contains(healthBarModes, s.Gameplay.HealthBars) {
 		s.Gameplay.HealthBars = d.Gameplay.HealthBars

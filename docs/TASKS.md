@@ -250,9 +250,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (V5): `chassisShapes` / `protocol.Chassis` now matter only for the placement ghost and the fallback. Once the ghost uses models, `chassisShapes` can go (keep `Chassis` in protocol: it's additive-only).
     - [ ] Follow-up (V5): small units (raider r=3, scouts) are ~10 px at the default zoom. That's the def radius, not the model. If they're too hard to read, a client-side minimum draw size or strategic icons (PA-style) at far zoom would help.
   - [x] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks. Both are built (`internal/client/hextiles.go`, `geo.Dual`); `Settings.Graphics.TerrainStyle` (`tiles` default, `terraced`) or `-terrain`, restart to switch. Tile outlines toggle live (`-outlines` forces them on).
-    - [ ] Follow-up (V6): once Ihsan picks (a) or (b), delete the other style (the `flat` flag in `tileSurface`, the lift for units if (a), the Settings choice).
+    - [x] Follow-up (V6): once Ihsan picks (a) or (b), delete the other style (done in V6b) (the `flat` flag in `tileSurface`, the lift for units if (a), the Settings choice).
     - [ ] Follow-up (V6): (b) only: a decal crossing a terrace step is a straight chord between the two faces, so selection rings and order lines show a small kink at each step. Inserting a sample exactly at the tile edge would make it drape cleanly.
-    - [ ] Follow-up (V6): the per-unit lift costs a cold `Nearest` walk per unit per frame (+0.5–1.1 ms at 500 units uncapped). Caching each unit's last cell as a hint would make it ~free.
+    - [x] Follow-up (V6, V6b): the per-unit lift costs a cold `Nearest` walk per unit per frame (+0.5–1.1 ms at 500 units uncapped). Caching each unit's last cell as a hint would make it ~free.
     - [ ] Follow-up (V6): `a.ground` (shot lift, combatdraw.go), the hover readout and `placeEnv.place` still use the smooth interpolated surface. Harmless in (a) (land matches it exactly); in (b) shots can start up to half a terrace step off.
 - **Sim: orders and movement**
   - [x] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing. `Def.CruiseAltitude` (70 on the three air defs), `Unit.Alt` climbing at `ClimbRate` 30/s from the air factory (`sim/air.go`); weapon range ignores altitude (`rangePos`). Demo: `go run ./cmd/game -ai=false -demo-air -screenshot out.png`.
@@ -347,6 +347,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
 - **Round 3 feedback** (Ihsan, 2026-12-03, after V6/U4):
+  - [x] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness. *Done: `-terrain` and the style setting are gone; outlines default on, band 0.035 (was 0.07); the lift reuses the previous unit's cell as a hint (not measured at 500 units). Open: decal edge sample, `a.ground`/readout/placement still on the smooth surface.*
+  - [ ] **M1 — stronger metal income** (sim balance): metal feels weak.
   - [ ] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness.
   - [x] **M1 — stronger metal income** (sim balance): metal feels weak.
     - In docs/PA_UNITS.md a T1 extractor makes 7 metal/s for 170 metal and the commander makes 20/s. Ours are 2/s each.
