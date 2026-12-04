@@ -343,6 +343,29 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (C2): the client draws no marker for a focus target once the attack order is gone. It would need an additive `UnitState` field.
   - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
+- **Round 3 feedback** (Ihsan, 2026-12-03, after V6/U4):
+  - [ ] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness.
+  - [ ] **M1 — stronger metal income** (sim balance): metal feels weak.
+    - In docs/PA_UNITS.md a T1 extractor makes 7 metal/s for 170 metal and the commander makes 20/s. Ours are 2/s each.
+    - Move toward PA's ratios, about 3–4× the current metal income (commander most of all), keeping E1's energy rules.
+    - Needs the 40-seed sweep.
+  - [ ] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
+  - [ ] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
+  - [ ] **U6 — rich tooltips on build icons** 👁 (after U5). Hovering a building or unit icon shows:
+    - its name, a short description and cost;
+    - key stats: metal or energy produced per second for economy buildings; damage per hit, DPS and range for weapons; HP and speed.
+  - [ ] **S1 — a visible sun, planet orbit, shadows** 👁: draw a sun in the sky and have the home planet orbit it. Lighting follows the sun direction, and the planets cast shadows. Sim side, if bodies move: positions stay deterministic (multi-body rule).
+  - [ ] **S2 — unit shadows** 👁: cheap shadows under units and structures (blob or projected decals via V1, or shadow-map if S1 adds one).
+- **PA unit reference** (docs/PA_UNITS.md, added by Ihsan): lower priority, for when we approach a real playable build. Tasks R1–R6 are defined there:
+  - R1: display names plus stable def IDs
+  - R2: first roster 🔒
+  - R3: commander loadout
+  - R4: energy-per-shot weapons
+  - R5: radar 🔒
+  - R6: wreckage and reclaim
+  Each is ticked here when done.
+  - [ ] R1 · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
+
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
 2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
