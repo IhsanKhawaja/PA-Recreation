@@ -13,11 +13,11 @@ import (
 
 const (
 	lightTile        = 5.0 // about one flat hex tile, planet units
-	lightTilesUnit   = 4.0 // pool radius beyond the footprint, in tiles
-	lightTilesStruct = 7.0
+	lightTilesUnit   = 5.0 // pool radius beyond the footprint, in tiles (L3: was 4, +25%)
+	lightTilesStruct = 8.75 // (L3: was 7, +25%)
 	lightAirScale    = 0.6    // air units: a smaller pool on the ground below
-	lightPeak        = 0.1375 // pool center strength at night, 0..1 (25% of the first version)
-	lightDayFloor    = 0.12   // share of that left in full daylight
+	lightPeak        = 0.066 // pool center strength at night, 0..1 (L3: 12% of the first version's 0.55; was 0.1375)
+	lightSunOff      = 0.5   // direct-sun share at which lights are fully off (L3)
 	lightDarkLo      = -0.10  // n.L at which the night side is fully dark ...
 	lightDarkHi      = 0.35   // ... and where daylight has taken over
 	lightRings       = 5      // gradient steps from center to rim
@@ -41,10 +41,11 @@ func lightRadius(d protocol.DefInfo) float64 {
 }
 
 // lightIntensity is the pool strength 0..1 where the surface normal and sun
-// direction have dot product dn: full at night, lightDayFloor by day.
+// direction have dot product dn: full at night, fading smoothly to 0 as the
+// local direct sunlight (the S2 sun-facing factor) reaches lightSunOff.
 func lightIntensity(dn float64) float64 {
-	dark := 1 - smoothstep(lightDarkLo, lightDarkHi, dn)
-	return lightPeak * (lightDayFloor + (1-lightDayFloor)*dark)
+	sunlit := smoothstep(lightDarkLo, lightDarkHi, dn)
+	return lightPeak * (1 - smoothstep(0, lightSunOff, sunlit))
 }
 
 // lightVisible reports whether a unit casts light: your own always do (also
