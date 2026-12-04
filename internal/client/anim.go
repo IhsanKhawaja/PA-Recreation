@@ -1,0 +1,627 @@
+package client
+
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Unit animations (A4), pure part (no raylib). Client-only: they are driven
+// by frame time, each unit's interpolated velocity and turn rate (position
+// and heading deltas between snapshots), and its snapshot state (Building,
+// shots it fired). The sim knows nothing about them.
+//
+// Every model part belongs to a group (modelPart.group). Each frame a unit
+// gets an animPose: one rigid transform per group (unit frame -> unit
+// frame, composed with its parent group) plus a few per-part effects
+// (rotor spin, barrel recoil, nozzle pulse, muzzle flash). unitdraw.go
+// applies the pose while filling the instanced buckets, so animation adds
+// no draw calls.
+
+// partGroup is a set of parts that move together.
+type partGroup uint8
+
+const (
+	grpBody    partGroup = iota // hull, torso, fuselage: bobs, tilts, banks
+	grpBase                     // tracks and wheels: stay on the ground while the body tilts
+	grpLegL                     // left leg (-X): swings about the hip
+	grpLegR                     // right leg (+X)
+	grpTurret                   // yaws about its pivot (A2 aims it; see animInput.aimYaw)
+	grpBarrel                   // the turret's guns (child of grpTurret): recoil when firing
+	grpTurret2                  // a second turret (destroyer aft)
+	grpBarrel2                  // its guns (child of grpTurret2)
+	grpRotor                    // each part spins about its own mesh Y axis
+	grpArm                      // builder arms and cranes: swing or slide while building
+	numGroups
+)
+
+// groupParent is each group's parent; a group moves with its parent.
+// grpBody's own parent is the unit frame (itself, by convention).
+var groupParent = [numGroups]partGroup{
+	grpBody: grpBody, grpBase: grpBase, grpLegL: grpLegL, grpLegR: grpLegR,
+	grpTurret: grpBody, grpBarrel: grpTurret, grpTurret2: grpBody, grpBarrel2: grpTurret2,
+	grpRotor: grpBody, grpArm: grpBody,
+}
+
+// isBarrel reports whether parts of group g are guns.
+func (g partGroup) isBarrel() bool { return g == grpBarrel || g == grpBarrel2 }
+
+// groupRig is how a model's group moves: about (or along) axis through
+// pivot, in the unit frame of a radius-1 unit.
+type groupRig struct {
+	used    bool
+	pivot   mathx.Vec3
+	axis    mathx.Vec3 // unit length
+	slide   bool       // arms: translate along axis instead of rotating
+	restYaw float64    // turrets: heading of its guns at rest, radians (+ = right of forward)
+	lo, hi  mathx.Vec3 // bounds of the group's parts
+}
+
+// rigOverride sets a group's pivot and axis explicitly (see modelRigs).
+type rigOverride struct {
+	group partGroup
+	pivot mathx.Vec3
+	axis  mathx.Vec3
+	slide bool
+}
+
+// modelRigs holds the pivots that the defaults (defaultRig) get wrong:
+// mostly where builder arms attach. Keyed by def ID like modelParts.
+var modelRigs = map[protocol.DefID][]rigOverride{
+	"commander":          {{group: grpArm, pivot: v(-0.78, 1.5, 0), axis: v(1, 0, 0)}},          // shoulder
+	"bot_fabricator":     {{group: grpArm, pivot: v(0, 1.1, 0.1), axis: v(1, 0, 0)}},            // both shoulders
+	"vehicle_fabricator": {{group: grpArm, pivot: v(0, 0.63, -0.3), axis: v(0, 1, 0)}},          // crane slews
+	"naval_fabricator":   {{group: grpArm, pivot: v(0, 0.3, 0.2), axis: v(0, 1, 0)}},            // crane slews
+	"bot_factory":        {{group: grpArm, pivot: v(0, 1.43, 0.1), axis: v(1, 0, 0)}},           // roof arms nod
+	"vehicle_factory":    {{group: grpArm, pivot: v(0, 1.0, 0.2), axis: v(1, 0, 0)}},            // roof arms nod
+	"naval_factory":      {{group: grpArm, pivot: v(0, 0, 0.2), axis: v(0, 0, 1), slide: true}}, // gantry runs along the dock
+}
+
+// defaultRig derives a group's pivot and axis from its bounds: legs swing
+// about the hip (top middle) on X; turrets yaw about their vertical middle
+// line; arms swing on X about their bottom back; the body pivots at the
+// middle of the model (planes bank about their center).
+func defaultRig(g partGroup, lo, hi, modelLo, modelHi mathx.Vec3) groupRig {
+	mid := lo.Add(hi).Scale(0.5)
+	r := groupRig{used: true, lo: lo, hi: hi, axis: mathx.V3(1, 0, 0)}
+	switch g {
+	case grpLegL, grpLegR:
+		r.pivot = mathx.V3(mid.X, hi.Y, mid.Z)
+	case grpTurret, grpTurret2, grpRotor:
+		r.pivot = mathx.V3(mid.X, lo.Y, mid.Z)
+		r.axis = mathx.V3(0, 1, 0)
+	case grpBarrel, grpBarrel2:
+		r.pivot = mathx.V3(mid.X, mid.Y, lo.Z)
+	case grpArm:
+		r.pivot = mathx.V3(mid.X, lo.Y, lo.Z)
+	case grpBody:
+		mm := modelLo.Add(modelHi).Scale(0.5)
+		r.pivot = mathx.V3(0, mm.Y, mm.Z)
+	default:
+		r.pivot = mid
+	}
+	return r
+}
+
+// compileRig fills m.rig from its parts and the def's overrides.
+func compileRig(m *model, overrides []rigOverride) {
+	var lo, hi [numGroups]mathx.Vec3
+	var used [numGroups]bool
+	for i, p := range m.parts {
+		plo, phi := partBounds(p.mesh, m.local[i])
+		g := p.group
+		if !used[g] {
+			lo[g], hi[g], used[g] = plo, phi, true
+			continue
+		}
+		lo[g] = mathx.V3(math.Min(lo[g].X, plo.X), math.Min(lo[g].Y, plo.Y), math.Min(lo[g].Z, plo.Z))
+		hi[g] = mathx.V3(math.Max(hi[g].X, phi.X), math.Max(hi[g].Y, phi.Y), math.Max(hi[g].Z, phi.Z))
+	}
+	for g := range numGroups {
+		if used[g] {
+			m.rig[g] = defaultRig(g, lo[g], hi[g], m.lo, m.hi)
+		}
+	}
+	m.rig[grpBody].used = true // the body transform is the parent of most groups, even if empty
+	for _, o := range overrides {
+		r := &m.rig[o.group]
+		r.pivot, r.axis, r.slide = o.pivot, o.axis.Norm(), o.slide
+	}
+	// A turret's rest heading is where its guns point.
+	for _, t := range [...]struct{ turret, barrel partGroup }{{grpTurret, grpBarrel}, {grpTurret2, grpBarrel2}} {
+		var dir mathx.Vec3
+		for i, p := range m.parts {
+			if p.group == t.barrel {
+				dir = dir.Add(m.local[i].applyDir(mathx.V3(0, 1, 0)))
+			}
+		}
+		if dir.X != 0 || dir.Z != 0 {
+			m.rig[t.turret].restYaw = math.Atan2(dir.X, dir.Z)
+		}
+	}
+}
+
+// ---------------------------------------------------------------- motion kinds
+
+// motionKind picks which body animation a unit gets.
+type motionKind uint8
+
+const (
+	motionNone    motionKind = iota // structures, orbital units
+	motionWalker                    // land units with legs
+	motionVehicle                   // land units without legs
+	motionNaval                     // ships
+	motionAir                       // aircraft
+)
+
+// motionOf is the body animation for a def with model m.
+func motionOf(info protocol.DefInfo, m *model) motionKind {
+	if info.Kind == protocol.DefStructure {
+		return motionNone
+	}
+	switch info.Layer {
+	case protocol.LayerAir:
+		return motionAir
+	case protocol.LayerNaval:
+		return motionNaval
+	case protocol.LayerLand:
+		if m.rig[grpLegL].used || m.rig[grpLegR].used {
+			return motionWalker
+		}
+		return motionVehicle
+	}
+	return motionNone
+}
+
+// ---------------------------------------------------------------- tuning
+
+const (
+	legMaxAngle    = 32 * math.Pi / 180 // leg swing amplitude at full speed
+	legFullSpeed   = 1.5                // radii/s at which legs reach full swing
+	strideRadii    = 3.0                // ground covered per walk cycle, in radii
+	maxWalkHz      = 3.5                // walk cycles per second, at most
+	walkBob        = 0.04               // body bob of a walker at full swing, radii
+	vehicleBob     = 0.012              // a vehicle's bounce at speed, radii
+	accelTiltGain  = 0.012              // vehicle pitch per radii/s² of acceleration, radians
+	maxAccelTilt   = 5 * math.Pi / 180  // vehicle pitch at most
+	bankGain       = 0.55               // aircraft roll per rad/s of turn
+	maxBank        = 35 * math.Pi / 180 // aircraft roll at most
+	hoverBobAmp    = 0.08               // rotorcraft hover bob, radii
+	hoverBobHz     = 0.6                // its frequency
+	navalRoll      = 2.5 * math.Pi / 180
+	navalPitch     = 1.2 * math.Pi / 180
+	navalRockHz    = 0.22
+	rotorHz        = 2.2 // air rotor revolutions per second
+	extractorHz    = 0.25
+	armSwing       = 20 * math.Pi / 180 // builder arm swing amplitude
+	armSlew        = 28 * math.Pi / 180 // crane slew amplitude (arms on a vertical axis)
+	armSlide       = 0.28               // gantry slide amplitude, radii
+	armHz          = 0.7
+	pulseAmp       = 0.35 // nozzle scale gain while building
+	pulseHz        = 2.5
+	recoilTime     = 0.25 // seconds a barrel takes to return after a shot
+	recoilLen      = 0.22 // how far a barrel kicks back, fraction of its length
+	flashTime      = 0.08 // seconds the muzzle flash shows
+	flashSize      = 2.6  // muzzle flash radius, in barrel radii
+	longAgo        = 1e6  // "seconds since last shot" for units that never fired
+	speedTau       = 0.15 // smoothing time constants, seconds
+	accelTau       = 0.3
+	turnTau        = 0.35
+	workTau        = 0.3
+	maxAnimSpeedRS = 40 // radii/s: faster than this is a teleport or transfer, not motion
+)
+
+// ---------------------------------------------------------------- pure math
+
+// unitPhase is a per-unit offset in [0, 1) so units don't move in lockstep:
+// a multiplicative hash of the ID.
+func unitPhase(id protocol.EntityID) float64 {
+	h := uint32(id) * 2654435761 // Knuth's golden-ratio hash
+	h ^= h >> 15
+	h *= 0x2c1b3c6d
+	h ^= h >> 12
+	return float64(h) / (1 << 32)
+}
+
+// walkCycles is how many walk cycles a unit of radius r moving at speed
+// (world units/s) completes in dt seconds.
+func walkCycles(speed, r, dt float64) float64 {
+	if r <= 0 {
+		return 0
+	}
+	return math.Min(speed/(strideRadii*r), maxWalkHz) * dt
+}
+
+// speedFrac is how far a walker of radius r at speed is toward full swing (0..1).
+func speedFrac(speed, r float64) float64 {
+	if r <= 0 {
+		return 0
+	}
+	return mathx.Clamp(speed/r/legFullSpeed, 0, 1)
+}
+
+// legAngle is the left leg's swing (radians, + = foot forward) at walk
+// phase walk (cycles) for a unit of radius r at speed; the right leg swings
+// opposite. Zero when standing still.
+func legAngle(speed, r, walk float64) float64 {
+	return legMaxAngle * speedFrac(speed, r) * math.Sin(2*math.Pi*walk)
+}
+
+// walkBobAt is a walker's body lift (radii): two bounces per cycle, one per step.
+func walkBobAt(speed, r, walk float64) float64 {
+	return walkBob * speedFrac(speed, r) * (1 - math.Cos(4*math.Pi*walk)) / 2
+}
+
+// bankAngle is an aircraft's roll (radians) for a turn rate (rad/s, + = turning
+// right): it leans into the turn, so a right turn gives a negative roll about
+// forward (right wing down).
+func bankAngle(turn float64) float64 {
+	return -mathx.Clamp(bankGain*turn, -maxBank, maxBank)
+}
+
+// accelTilt is a vehicle's pitch (radians about +X, + = nose down) for an
+// acceleration (world units/s²) at radius r: the nose lifts when speeding
+// up and dips when braking.
+func accelTilt(accel, r float64) float64 {
+	if r <= 0 {
+		return 0
+	}
+	return -mathx.Clamp(accelTiltGain*accel/r, -maxAccelTilt, maxAccelTilt)
+}
+
+// wave is sin(2π(clock·hz + phase)).
+func wave(clock, hz, phase float64) float64 {
+	return math.Sin(2 * math.Pi * (clock*hz + phase))
+}
+
+// recoilAt is how far barrels are pulled back (fraction of their length)
+// since seconds after a shot.
+func recoilAt(since float64) float64 {
+	if since < 0 || since >= recoilTime {
+		return 0
+	}
+	f := 1 - since/recoilTime
+	return recoilLen * f * f
+}
+
+// flashAt is the muzzle flash scale (0..1) since seconds after a shot.
+func flashAt(since float64) float64 {
+	if since < 0 || since >= flashTime {
+		return 0
+	}
+	return 1 - since/flashTime
+}
+
+// turnRate is the signed heading change from f0 to f1 about up, in
+// radians (+ = turned right, toward up × f0), divided by dt.
+func turnRate(f0, f1, up mathx.Vec3, dt float64) float64 {
+	if dt <= 0 || f0.LenSq() < 1e-12 || f1.LenSq() < 1e-12 {
+		return 0
+	}
+	a, b := f0.Norm(), f1.Norm()
+	right := up.Cross(a)
+	if right.LenSq() < 1e-12 {
+		return 0
+	}
+	return math.Atan2(right.Norm().Dot(b), a.Dot(b)) / dt
+}
+
+// smooth moves cur toward target with time constant tau over dt.
+func smooth(cur, target, dt, tau float64) float64 {
+	if dt <= 0 {
+		return cur
+	}
+	return cur + (target-cur)*(1-math.Exp(-dt/tau))
+}
+
+// ---------------------------------------------------------------- poses
+
+// animInput is everything a pose depends on, for one unit this frame.
+type animInput struct {
+	motion motionKind
+	radius float64 // world units per model unit
+	clock  float64 // seconds of animation time
+	phase  float64 // unitPhase
+	speed  float64 // world units/s, smoothed
+	accel  float64 // world units/s², smoothed
+	turn   float64 // rad/s, + = right, smoothed
+	walk   float64 // walk cycle phase, cycles
+	work   float64 // 0..1: building (fades in and out)
+	fired  float64 // seconds since its last shot (longAgo if none)
+
+	// A2 hook: turret aim. When aiming is set, aimYaw[i] is the heading
+	// (radians, relative to the hull's forward, + = right) that turret i
+	// (grpTurret, grpTurret2) points its guns at; pose turns each turret
+	// from its rest heading to it. A4 never sets it, so turrets rest.
+	aiming bool
+	aimYaw [2]float64
+}
+
+// animPose is a unit's per-group transforms (unit frame -> unit frame) and
+// per-part effects for one frame.
+type animPose struct {
+	group  [numGroups]affine
+	spin   affine  // applied in mesh space to grpRotor parts
+	recoil affine  // applied in mesh space to barrels (they lie along mesh Y)
+	pulse  affine  // applied in mesh space to build nozzles (colBuild)
+	flash  float64 // muzzle flash scale at barrel tips, 0 = none
+	kick   bool    // recoil is not the identity
+	puls   bool    // pulse is not the identity
+}
+
+var identity = affine{X: mathx.V3(1, 0, 0), Y: mathx.V3(0, 1, 0), Z: mathx.V3(0, 0, 1)}
+
+// rotateAbout is the rotation by angle (radians, right-handed) about axis
+// (unit length) through pivot.
+func rotateAbout(pivot, axis mathx.Vec3, angle float64) affine {
+	c, s := math.Cos(angle), math.Sin(angle)
+	rot := func(v mathx.Vec3) mathx.Vec3 { // Rodrigues
+		return v.Scale(c).Add(axis.Cross(v).Scale(s)).Add(axis.Scale(axis.Dot(v) * (1 - c)))
+	}
+	r := affine{X: rot(mathx.V3(1, 0, 0)), Y: rot(mathx.V3(0, 1, 0)), Z: rot(mathx.V3(0, 0, 1))}
+	r.T = pivot.Sub(r.applyDir(pivot))
+	return r
+}
+
+// translate is the translation by t.
+func translate(t mathx.Vec3) affine {
+	a := identity
+	a.T = t
+	return a
+}
+
+// wrapAngle maps a to (-π, π].
+func wrapAngle(a float64) float64 {
+	a = math.Mod(a+math.Pi, 2*math.Pi)
+	if a <= 0 {
+		a += 2 * math.Pi
+	}
+	return a - math.Pi
+}
+
+// computePose fills out with m's pose for in.
+func computePose(m *model, in animInput, out *animPose) {
+	for g := range out.group {
+		out.group[g] = identity
+	}
+	r := in.radius
+	if r <= 0 {
+		r = 1
+	}
+	body := identity
+	bp := m.rig[grpBody].pivot
+	switch in.motion {
+	case motionWalker:
+		body = translate(mathx.V3(0, walkBobAt(in.speed, r, in.walk), 0))
+		a := legAngle(in.speed, r, in.walk)
+		// rotateAbout X: + turns +Y toward +Z, so a positive angle swings
+		// the foot (below the hip) backward; legAngle's + is foot forward.
+		if g := &m.rig[grpLegL]; g.used {
+			out.group[grpLegL] = rotateAbout(g.pivot, g.axis, -a)
+		}
+		if g := &m.rig[grpLegR]; g.used {
+			out.group[grpLegR] = rotateAbout(g.pivot, g.axis, a)
+		}
+	case motionVehicle:
+		lift := vehicleBob * speedFrac(in.speed, r) * (1 + wave(in.walk, 2, 0)) / 2
+		ground := mathx.V3(0, 0, (m.lo.Z+m.hi.Z)/2)
+		body = translate(mathx.V3(0, lift, 0)).then(rotateAbout(ground, mathx.V3(1, 0, 0), accelTilt(in.accel, r)))
+	case motionNaval:
+		roll := navalRoll * wave(in.clock, navalRockHz, in.phase)
+		pitch := navalPitch*wave(in.clock, navalRockHz*1.37, in.phase+0.3) + accelTilt(in.accel, r)
+		water := mathx.V3(0, 0, (m.lo.Z+m.hi.Z)/2)
+		body = rotateAbout(water, mathx.V3(0, 0, 1), roll).then(rotateAbout(water, mathx.V3(1, 0, 0), pitch))
+	case motionAir:
+		body = rotateAbout(bp, mathx.V3(0, 0, 1), bankAngle(in.turn))
+		if m.rig[grpRotor].used { // rotorcraft hover
+			body = translate(mathx.V3(0, hoverBobAmp*wave(in.clock, hoverBobHz, in.phase), 0)).then(body)
+		}
+	}
+	out.group[grpBody] = body
+
+	// Turrets: rest unless aimed (A2).
+	for i, t := range [...]partGroup{grpTurret, grpTurret2} {
+		g := &m.rig[t]
+		yaw := 0.0
+		if g.used && in.aiming {
+			yaw = wrapAngle(in.aimYaw[i] - g.restYaw)
+		}
+		local := identity
+		if yaw != 0 {
+			// Heading + = right = from +Z toward +X: a right-handed
+			// rotation about +Y.
+			local = rotateAbout(g.pivot, g.axis, yaw)
+		}
+		out.group[t] = body.then(local)
+	}
+	out.group[grpBarrel] = out.group[grpTurret]
+	out.group[grpBarrel2] = out.group[grpTurret2]
+	out.group[grpRotor] = body
+
+	// Arms: swing or slide while building.
+	arm := identity
+	if g := &m.rig[grpArm]; g.used && in.work > 0 {
+		w := in.work * wave(in.clock, armHz, in.phase)
+		switch {
+		case g.slide:
+			arm = translate(g.axis.Scale(armSlide * w))
+		case math.Abs(g.axis.Y) > 0.9:
+			arm = rotateAbout(g.pivot, g.axis, armSlew*w)
+		default:
+			arm = rotateAbout(g.pivot, g.axis, armSwing*w)
+		}
+	}
+	out.group[grpArm] = body.then(arm)
+
+	// Per-part effects.
+	out.spin = identity
+	if m.rig[grpRotor].used {
+		hz := rotorHz
+		if in.motion == motionNone {
+			hz = extractorHz
+		}
+		out.spin = rotateAbout(mathx.Vec3{}, mathx.V3(0, 1, 0), 2*math.Pi*math.Mod(in.clock*hz+in.phase, 1))
+	}
+	out.recoil, out.kick = identity, false
+	if k := recoilAt(in.fired); k > 0 {
+		out.recoil, out.kick = translate(mathx.V3(0, -k, 0)), true
+	}
+	out.flash = flashAt(in.fired)
+	out.pulse, out.puls = identity, false
+	if in.work > 0 {
+		s := 1 + pulseAmp*in.work*(0.5+0.5*wave(in.clock, pulseHz, in.phase))
+		out.pulse, out.puls = scaleAffine(s, s, s, mathx.Vec3{}), true
+	}
+}
+
+// ---------------------------------------------------------------- per-unit state
+
+// unitAnim is one unit's smoothed animation state, kept across frames.
+type unitAnim struct {
+	id    protocol.EntityID
+	speed float64
+	accel float64
+	turn  float64
+	walk  float64
+	work  float64
+	fired float64
+}
+
+// animState is the client's animation memory: per-unit state sorted by ID
+// (merge-joined with the frame's units, so no maps), the animation clock,
+// and shooters seen in the last snapshot.
+type animState struct {
+	clock    float64
+	units    []unitAnim
+	next     []unitAnim          // double buffer for units
+	shooters []protocol.EntityID // sorted; consumed by the next update
+}
+
+// reset forgets every unit (a restart).
+func (s *animState) reset() {
+	s.units, s.next, s.shooters = s.units[:0], s.next[:0], s.shooters[:0]
+}
+
+// shotReach is how far (world units) a new projectile can be from its
+// shooter's previous position: the fastest projectile's one-tick flight
+// (400/s at 20 Hz) plus slack.
+const shotReach = 30.0
+
+// findShooters appends to out the units in prev that most likely fired the
+// projectiles new in curr, and returns out sorted. The snapshot does not name a projectile's
+// shooter, but the sim spawns it at the shooter's position and then moves
+// it one tick, so the nearest same-owner unit on the same body within
+// shotReach of it is the shooter. Hitscan weapons leave no projectile and
+// are not detected. Pure.
+func findShooters(prev, curr protocol.Snapshot, out []protocol.EntityID) []protocol.EntityID {
+	j := 0
+	for _, p := range curr.Projectiles {
+		for j < len(prev.Projectiles) && prev.Projectiles[j].ID < p.ID {
+			j++
+		}
+		if j < len(prev.Projectiles) && prev.Projectiles[j].ID == p.ID {
+			continue // already in flight
+		}
+		best, bestD := protocol.EntityID(0), shotReach*shotReach
+		for k := range prev.Units {
+			u := &prev.Units[k]
+			if u.Owner != p.Owner || u.Body != p.Body {
+				continue
+			}
+			if d := u.Pos.Sub(p.Pos).LenSq(); d < bestD {
+				best, bestD = u.ID, d
+			}
+		}
+		if best != 0 {
+			out = append(out, best)
+		}
+	}
+	sortIDs(out)
+	return out
+}
+
+// sortIDs sorts a short ID list in place (insertion sort: a tick fires few shots).
+func sortIDs(ids []protocol.EntityID) {
+	for i := 1; i < len(ids); i++ {
+		for k := i; k > 0 && ids[k] < ids[k-1]; k-- {
+			ids[k], ids[k-1] = ids[k-1], ids[k]
+		}
+	}
+}
+
+// update advances the clock by dt and every view's animation state, then
+// fills each view's pose. views must be sorted by unit ID (snapshot order).
+func (s *animState) update(views []unitView, dt float64) {
+	s.clock += dt
+	s.next = s.next[:0]
+	j, k := 0, 0
+	for i := range views {
+		v := &views[i]
+		id := v.state.ID
+		for j < len(s.units) && s.units[j].id < id {
+			j++
+		}
+		a := unitAnim{id: id, fired: longAgo}
+		if j < len(s.units) && s.units[j].id == id {
+			a = s.units[j]
+		}
+		for k < len(s.shooters) && s.shooters[k] < id {
+			k++
+		}
+		if k < len(s.shooters) && s.shooters[k] == id {
+			a.fired = 0
+		} else {
+			a.fired += dt
+		}
+		a.step(v, dt)
+		s.next = append(s.next, a)
+		v.animate(a, s.clock)
+	}
+	s.units, s.next = s.next, s.units
+	s.shooters = s.shooters[:0]
+}
+
+// step advances a's smoothed state by dt from v's motion this frame.
+func (a *unitAnim) step(v *unitView, dt float64) {
+	r := max(v.info.Radius, 1)
+	speed := v.speed
+	if speed > maxAnimSpeedRS*r {
+		speed = 0
+	}
+	old := a.speed
+	a.speed = smooth(a.speed, speed, dt, speedTau)
+	if dt > 0 {
+		a.accel = smooth(a.accel, (a.speed-old)/dt, dt, accelTau)
+	}
+	a.turn = smooth(a.turn, v.turn, dt, turnTau)
+	a.walk = math.Mod(a.walk+walkCycles(a.speed, r, dt), 1)
+	work := 0.0
+	if v.state.Building != 0 {
+		work = 1
+	}
+	a.work = smooth(a.work, work, dt, workTau)
+	if a.work < 1e-3 {
+		a.work = 0
+	}
+}
+
+// animate decides whether v moves this frame and, if so, computes its pose.
+// Units under construction and idle structures stay still (and cost nothing).
+func (v *unitView) animate(a unitAnim, clock float64) {
+	v.animated = false
+	if v.state.Built < 1 || v.model == nil {
+		return
+	}
+	m := v.model
+	motion := motionOf(v.info, m)
+	if motion == motionNone && a.work == 0 && !m.rig[grpRotor].used && a.fired >= recoilTime {
+		return
+	}
+	in := animInput{
+		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
+		speed: a.speed, accel: a.accel, turn: a.turn, walk: a.walk, work: a.work, fired: a.fired,
+	}
+	computePose(m, in, &v.pose)
+	v.animated = true
+}

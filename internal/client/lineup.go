@@ -112,6 +112,31 @@ func lineupViews(slots []lineupSlot) []unitView {
 	return views
 }
 
+// lineupPose animates a lineup view in place for -demo-anim (A4), with
+// made-up motion: land and naval units move at 4 radii/s with a speed
+// surge, aircraft weave left and right, every builder builds, and armed
+// models fire every 1.5 s.
+func lineupPose(v *unitView, clock float64) {
+	r := lineupRadius(v.info)
+	phase := unitPhase(v.state.ID)
+	in := animInput{
+		motion: motionOf(v.info, v.model), radius: r, clock: clock, phase: phase,
+		fired: math.Mod(clock+phase*1.5, 1.5),
+	}
+	if in.motion != motionNone {
+		surge := math.Sin(2 * math.Pi * clock / 3)
+		in.speed = r * (4 + surge)
+		in.accel = r * 2 * math.Pi / 3 * math.Cos(2*math.Pi*clock/3) // d(speed)/dt
+		in.walk = math.Mod(clock*math.Min(4/strideRadii, maxWalkHz), 1)
+		in.turn = 1.2 * math.Sin(2*math.Pi*clock/4)
+	}
+	if len(v.info.Builds) > 0 {
+		in.work = 1
+	}
+	computePose(v.model, in, &v.pose)
+	v.animated = true
+}
+
 // runLineup is Run's frame loop in lineup mode. The window, lighting and
 // unit renderer are already set up.
 func (a *App) runLineup() {
@@ -136,7 +161,18 @@ func (a *App) runLineup() {
 	camRadius := span * 0.3 // only scales orbit/zoom speed
 
 	ground := rl.NewColor(70, 84, 70, 255)
+	clock := 0.0
 	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
+		if a.cfg.DemoAnim {
+			if a.cfg.ScreenshotPath != "" {
+				clock = float64(frameNo) / 60
+			} else {
+				clock += float64(rl.GetFrameTime())
+			}
+			for i := range views {
+				lineupPose(&views[i], clock)
+			}
+		}
 		if a.cfg.ScreenshotPath == "" && rl.IsKeyPressed(rl.KeyEscape) {
 			return
 		}
