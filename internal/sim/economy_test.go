@@ -54,8 +54,8 @@ func TestRunEconomyThrottlesPerPlayer(t *testing.T) {
 		{Builder: 12, Target: 22, Owner: p1.ID, Req: req},
 	}
 	w.runEconomy()
-	// Player 1: commander income 2 metal/s vs demand 16/s, storage empty.
-	want := 2.0 / 16
+	// Player 1: commander income 8 metal/s vs demand 16/s, storage empty.
+	want := 8.0 / 16
 	if f := w.builds[0].Factor; math.Abs(f-want) > 1e-12 {
 		t.Errorf("p1 build factor = %v, want %v", f, want)
 	}
@@ -71,7 +71,7 @@ func TestRunEconomyThrottlesPerPlayer(t *testing.T) {
 	if p1.Metal.Stored != 0 {
 		t.Errorf("p1 metal stored = %v, want 0", p1.Metal.Stored)
 	}
-	if got, want := p2.Metal.Stored, 500-(8-2)*TickDT; math.Abs(got-want) > 1e-9 {
+	if got, want := p2.Metal.Stored, 500-(8-8)*TickDT; math.Abs(got-want) > 1e-9 {
 		t.Errorf("p2 metal stored = %v, want %v", got, want)
 	}
 	s := w.Snapshot()

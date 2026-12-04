@@ -209,7 +209,15 @@ func TestAIUsesAirAndNaval(t *testing.T) {
 	w, d := newGame(t, 4, 1, 2)
 	built := map[protocol.EntityID]protocol.DefID{} // lookups and per-def tallies only
 	var orderedAir, orderedNaval bool
-	for tick := 0; tick < limit && !(orderedAir && orderedNaval); tick++ {
+	done := func() bool {
+		n := map[protocol.DefID]int{}
+		for _, def := range built {
+			n[def]++
+		}
+		return orderedAir && orderedNaval && n[defs.AirBomber] > 0 && n[defs.AirFighter] > 0 &&
+			n[defs.NavalFrigate]+n[defs.NavalDestroyer] >= fleetSize
+	}
+	for tick := 0; tick < limit && !done(); tick++ {
 		d.Step(nil)
 		for _, c := range d.last {
 			if c.Kind != protocol.CmdAttackMove && c.Kind != protocol.CmdAttack {
