@@ -160,7 +160,7 @@ func TestSelectionRolesProgress(t *testing.T) {
 	if len(r.queue) != 4 || queueCount(r.queue, "raider") != 2 || queueCount(r.queue, "fab") != 2 {
 		t.Errorf("queue %v, want all four factories' queues", r.queue)
 	}
-	want := []factoryFront{{"raider", 0.25}, {"fab", 0.75}, {}, {"raider", 0.5}}
+	want := []factoryFront{{def: "raider", progress: 0.25}, {def: "fab", progress: 0.75}, {}, {def: "raider", progress: 0.5}}
 	if !reflect.DeepEqual(r.fronts, want) {
 		t.Errorf("fronts %+v, want %+v", r.fronts, want)
 	}
