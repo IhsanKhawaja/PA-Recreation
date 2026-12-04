@@ -12,13 +12,39 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Snapshot returns the current dynamic state as plain protocol data.
+// Snapshot returns the current dynamic state as plain protocol data, with
+// nothing hidden (Viewer 0: spectator/debug/stats). Players get SnapshotFor.
 // It shares no memory with the World.
-func (w *World) Snapshot() protocol.Snapshot {
+func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
+
+// SnapshotFor returns the Snapshot as player viewer's team sees it under fog
+// of war (G7; see the contract on protocol.Snapshot and visibility.go):
+//   - enemy units and structures outside the team's vision are left out;
+//   - enemy projectiles are only sent while they fly over a cell the team
+//     sees (its own projectiles always);
+//   - OrderQueue, Orders, Queue, QueueProgress and Rally are only filled for
+//     the viewer's own units (enemy intentions are not visible), and an own
+//     order aimed at an enemy the team cannot see, or at a target that is
+//     gone (it may have died in the fog), shows the ordering unit's own
+//     position instead of the target's;
+//   - a visible enemy's Building and WeaponTarget, and an own unit's
+//     WeaponTarget, are only kept when the target is visible (else 0);
+//   - other players' economy is zeroed: only ID, Alive and Kills remain
+//     (who is still in the game and the score are public; stockpiles and
+//     income would reveal the enemy's base size).
+//
+// Ghosts stay empty until G8. Viewer 0 is the same as Snapshot().
+func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
+	return w.snapshot(viewer)
+}
+
+// snapshot builds the Snapshot for viewer (0 = everything).
+func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	s := protocol.Snapshot{
 		Tick:     w.tick,
 		GameOver: w.gameOver,
 		Winner:   w.winner,
+		Viewer:   viewer,
 		Bodies:   make([]protocol.BodyState, 0, len(w.Bodies)),
 		Players:  make([]protocol.PlayerState, 0, len(w.Players)),
 	}
@@ -26,6 +52,10 @@ func (w *World) Snapshot() protocol.Snapshot {
 		s.Bodies = append(s.Bodies, protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius})
 	}
 	for _, p := range w.Players {
+		if viewer != 0 && p.ID != viewer {
+			s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Alive: p.Alive, Kills: p.Kills})
+			continue
+		}
 		eff := econ.Result{MetalEff: 1, EnergyEff: 1} // before the first tick nothing is throttled
 		if p.effSet {
 			eff = p.Eff
@@ -41,32 +71,50 @@ func (w *World) Snapshot() protocol.Snapshot {
 	// order queues cost one allocation per snapshot, not one per unit.
 	total := 0
 	for _, u := range w.Units {
-		total += len(u.Orders)
+		if viewer == 0 || u.Owner == viewer {
+			total += len(u.Orders)
+		}
 	}
 	orders := make([]protocol.OrderState, 0, total)
 	for _, u := range w.Units {
-		start := len(orders)
-		orders = w.appendOrderStates(orders, u)
-		var queue []protocol.OrderState
-		if len(orders) > start {
-			queue = orders[start:len(orders):len(orders)] // full slice expression: appending to one never clobbers the next
+		if !w.unitVisibleTo(viewer, u) {
+			continue
 		}
-		s.Units = append(s.Units, protocol.UnitState{
+		us := protocol.UnitState{
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
 			Pos: u.Pos, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
-			Queue:  slices.Clone(u.Queue), // a copy: snapshots share no memory with the World
-			Orders: len(u.Orders),
-
-			QueueProgress: u.queueProgress(),
-			Rally:         u.Rally,
-			OrderQueue:    queue,
-			Building:      u.building,
-			WeaponTarget:  u.combat.target,
-		})
+			Building:     u.building,
+			WeaponTarget: u.combat.target,
+		}
+		if viewer != 0 && u.Owner != viewer {
+			// A visible enemy's build and weapon targets must be visible
+			// too, or their IDs would reveal hidden units (G7). The
+			// protocol lets clients treat a missing target as "unknown".
+			us.Building = w.visibleID(viewer, us.Building)
+			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget)
+		} else if viewer != 0 {
+			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget) // own units can aim into the fog (air, long range)
+		}
+		if viewer == 0 || u.Owner == viewer { // intentions: own units only
+			start := len(orders)
+			orders = w.appendOrderStates(orders, u, viewer)
+			if len(orders) > start {
+				us.OrderQueue = orders[start:len(orders):len(orders)] // full slice expression: appending to one never clobbers the next
+			}
+			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
+			us.Orders = len(u.Orders)
+			us.QueueProgress = u.queueProgress()
+			us.Rally = u.Rally
+		}
+		s.Units = append(s.Units, us)
 	}
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
-	for _, p := range w.Projectiles {
+	for i := range w.Projectiles {
+		p := &w.Projectiles[i]
+		if viewer != 0 && p.Owner != viewer && !w.projectileVisibleTo(viewer, p) {
+			continue
+		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: p.Target,
 		})
@@ -74,17 +122,35 @@ func (w *World) Snapshot() protocol.Snapshot {
 	return s
 }
 
-func resource(a econ.Account, eff float64) protocol.Resource {
-	return protocol.Resource{Stored: a.Stored, Capacity: a.Capacity, Income: a.Income, Demand: a.Demand, Efficiency: eff}
+// visibleID returns id if viewer's team sees that unit, else 0.
+func (w *World) visibleID(viewer protocol.PlayerID, id protocol.EntityID) protocol.EntityID {
+	if id == 0 {
+		return 0
+	}
+	if t := w.Unit(id); t != nil && w.unitVisibleTo(viewer, t) {
+		return id
+	}
+	return 0
 }
 
-// SnapshotFor returns the Snapshot as player viewer should see it (fog of
-// war, G7/G8). Stub until G7: nothing is filtered yet, so it is Snapshot()
-// with Viewer set and no ghosts. See the contract on protocol.Snapshot.
-func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
-	s := w.Snapshot()
-	s.Viewer = viewer
-	return s
+// projectileVisibleTo reports whether viewer's team sees the cell projectile
+// p is over. The target's cell (if it still exists) is the lookup hint.
+func (w *World) projectileVisibleTo(viewer protocol.PlayerID, p *Projectile) bool {
+	b := w.Body(p.Body)
+	if b == nil || b.Terrain == nil || p.Pos == (mathx.Vec3{}) {
+		return false
+	}
+	var cell int32
+	if t := w.Unit(p.Target); t != nil && t.Body == p.Body {
+		cell = b.Terrain.CellAtFrom(p.Pos, t.Cell)
+	} else {
+		cell = b.Terrain.CellAt(p.Pos)
+	}
+	return w.CellVisible(viewer, p.Body, cell)
+}
+
+func resource(a econ.Account, eff float64) protocol.Resource {
+	return protocol.Resource{Stored: a.Stored, Capacity: a.Capacity, Income: a.Income, Demand: a.Demand, Efficiency: eff}
 }
 
 // orderKinds maps sim order kinds to protocol ones. Kinds missing here are
@@ -103,9 +169,12 @@ var orderKinds = [...]protocol.OrderKind{
 // Moves the sim inserted in front of another order (a builder's approach to
 // its site, an attacker's or follower's chase leg) are left out: the order behind them
 // already shows where the unit is going. Orders with a live Target show the
-// target's current position; build orders show the site on the ground and
-// the facing the structure will get.
-func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit) []protocol.OrderState {
+// target's current position. If viewer's team cannot see the target, or the
+// target is gone (died, maybe in the fog: the stored o.Pos follows a chased
+// target regardless of vision), they show u's own position instead, so the
+// order line leaks nothing (G7; viewer 0 sees everything). Build orders show
+// the site on the ground and the facing the structure will get.
+func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer protocol.PlayerID) []protocol.OrderState {
 	for i, o := range u.Orders {
 		if int(o.Kind) >= len(orderKinds) || orderKinds[o.Kind] == protocol.OrderNone {
 			continue
@@ -120,8 +189,26 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit) []protocol
 		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
 		t := w.Unit(o.Target)
-		if t != nil && o.Target != 0 {
+		switch {
+		case o.Target == 0:
+		case o.Kind == OrderBuild:
+			// The placed construction site: always the builder's own.
+			// Without one (not placed yet, or gone) the site on the ground
+			// is filled in below.
+			if t != nil {
+				st.Pos = t.Pos
+			}
+		case t == nil:
+			// The target is gone. o.Pos may be where combat.go's chase last
+			// saw it, fog or not, so it could reveal where a hidden enemy
+			// died: show the ordering unit's own position instead (G7).
+			if viewer != 0 {
+				st.Pos = u.Pos
+			}
+		case w.unitVisibleTo(viewer, t):
 			st.Pos = t.Pos
+		default:
+			st.Pos = u.Pos // a target the viewer can't see (G7)
 		}
 		if o.Kind == OrderBuild {
 			switch b := w.Body(o.Body); {
@@ -270,6 +357,7 @@ func (w *World) Hash() uint64 {
 	u64(uint64(w.winner))
 	u64(w.gameOverTick)
 	u64(uint64(w.nextProjID))
+	w.hashVision(h) // G7 fog of war grids
 	u64(uint64(len(w.Projectiles)))
 	for i := range w.Projectiles {
 		w.Projectiles[i].hashInto(u64, f64, vec) // projectile.go

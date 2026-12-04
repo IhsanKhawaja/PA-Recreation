@@ -128,7 +128,8 @@ type roles struct {
 }
 
 // selectionRoles works over snapshot units (sorted by ID) and the catalog.
-// Unfinished structures don't count as factories yet.
+// Unfinished factories count too (G3): they take a queue, marked waiting,
+// and the sim starts it once construction finishes.
 func selectionRoles(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) roles {
 	var r roles
 	j := 0
@@ -148,15 +149,15 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 		case info.Kind == protocol.DefUnit:
 			r.builders = append(r.builders, id)
 			r.tabs = addBuilder(r.tabs, info, id, catalog)
-		case u.Built >= 1 && (len(r.factories) == 0 || info.ID == r.factory.ID):
+		case len(r.factories) == 0 || info.ID == r.factory.ID:
 			if len(r.factories) == 0 {
 				r.factory, r.factoryMenu = info, menuDefs(info.Builds, catalog)
 			}
 			r.factories = append(r.factories, id)
 			r.queue = append(r.queue, u.Queue...)
-			f := factoryFront{}
+			f := factoryFront{waiting: u.Built < 1}
 			if len(u.Queue) > 0 {
-				f = factoryFront{def: u.Queue[0], progress: u.QueueProgress}
+				f.def, f.progress = u.Queue[0], u.QueueProgress
 			}
 			r.fronts = append(r.fronts, f)
 		}

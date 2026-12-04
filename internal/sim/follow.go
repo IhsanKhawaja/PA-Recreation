@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -193,12 +194,23 @@ func (w *World) updateFollow() {
 	}
 }
 
-// followTick moves one follower toward its slot, or holds it there.
+// followTick moves one follower toward its slot, or holds it there. A
+// follower helping its leader build (G6, followAssist) instead holds while it
+// is in reach of the site, and otherwise heads for a point in reach on the
+// slot's side of the site (assistPoint).
 func (w *World) followTick(f *follower) {
 	u, t := f.u, f.t
 	b := w.Body(u.Body)
 	s := followSlot(b, t, f.slot, f.radius)
-	if a, ok := aroundLeader(u, t, s, float64(float64(f.slot)*float64(0.75*(float64(2*f.radius)+FollowSpacing)))); ok && surfaceDist(b, u.Pos, s) > FollowResume {
+	if site, _ := w.followAssist(u, t); site != nil {
+		if w.inBuildRange(u, site.Def, site.Pos) || (!f.chase && w.inHoldRange(u, site.Def, site.Pos)) {
+			if f.chase {
+				u.popOrder() // in reach: stop here and build
+			}
+			return
+		}
+		s = assistPoint(b, u, site, s)
+	} else if a, ok := aroundLeader(u, t, s, float64(float64(f.slot)*float64(0.75*(float64(2*f.radius)+FollowSpacing)))); ok && surfaceDist(b, u.Pos, s) > FollowResume {
 		s = a
 	}
 	if f.chase {
@@ -233,4 +245,80 @@ func (w *World) followTick(f *follower) {
 	o.Pos = s
 	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: s, Target: t.ID, Group: 1})
 	u.move = moveState{}
+}
+
+// assistReachMargin is how far inside its build range a follower walking up
+// to help build (assistPoint) aims, so that it is in reach once it gets
+// within FollowResume of the point.
+const assistReachMargin = FollowResume + 2
+
+// followAssist (G6) returns what follower u helps its leader t build this
+// tick: the entity t put build progress into last tick (t.building, a
+// one-tick lag like B1's facing; the same value as the hashed
+// combat.buildFace). It is either an unfinished structure (factory false) or
+// a finished factory whose queue t was helping with (factory true). u helps
+// only if it is a finished builder that could build that structure itself
+// (its def is in u's Builds; for a factory, the factory's def), and the
+// target is its owner's, on its body. Otherwise nil: u just follows.
+//
+// Nothing about the assist is stored: the follow order stays as given, and
+// the follower goes back to its slot as soon as t stops building.
+func (w *World) followAssist(u, t *Unit) (site *Unit, factory bool) {
+	if t.building == 0 || u.Built < 1 || u.Def.BuildRate <= 0 {
+		return nil, false
+	}
+	s := w.Unit(t.building)
+	if s == nil || s.Owner != u.Owner || s.Body != u.Body || s.Def.Kind != protocol.DefStructure ||
+		!slices.Contains(u.Def.Builds, s.Def.ID) {
+		return nil, false
+	}
+	switch {
+	case s.Built < 1:
+		return s, false
+	case s.producing() != nil:
+		return s, true
+	}
+	return nil, false
+}
+
+// followBuild returns u's build job for this tick if it is following a leader
+// that is building (followAssist) and is within hold range of the site
+// (updateFollow walked it there). collectBuilds adds it like any other
+// builder's job, so the economy throttles it the same way.
+func (w *World) followBuild(u *Unit) (BuildJob, bool) {
+	if len(u.Orders) == 0 || u.Orders[0].Kind != OrderFollow || u.InTransit() {
+		return BuildJob{}, false
+	}
+	t := w.Unit(u.Orders[0].Target)
+	if t == nil || t.Body != u.Body || t.InTransit() {
+		return BuildJob{}, false
+	}
+	s, factory := w.followAssist(u, t)
+	if s == nil || !w.inHoldRange(u, s.Def, s.Pos) {
+		return BuildJob{}, false
+	}
+	d := s.Def
+	if factory {
+		d = s.producing()
+	}
+	return BuildJob{Builder: u.ID, Target: s.ID, Owner: u.Owner, Assist: factory,
+		Req: econ.RequestFor(d.Cost, u.Def.BuildRate)}, true
+}
+
+// assistPoint is where follower u walks to help build site: assistReachMargin
+// inside its build range of the site, on the side of slot (u's slot behind
+// its leader, which faces the site), so the walk there and back is short.
+// Never closer than touching distance plus FollowSpacing.
+func assistPoint(b *Body, u, site *Unit, slot mathx.Vec3) mathx.Vec3 {
+	up := site.Pos.Norm()
+	dir := slot.Sub(site.Pos).ProjectOnPlane(up)
+	if dir.Len() < 1e-6 {
+		dir = u.Pos.Sub(site.Pos).ProjectOnPlane(up)
+	}
+	if dir.Len() < 1e-6 {
+		dir = defaultForward(up)
+	}
+	d := math.Max(site.Def.Radius+u.Def.Radius+FollowSpacing, u.Def.BuildRange+site.Def.Radius-assistReachMargin)
+	p, _ := advance(up, dir.Norm(), d/b.Radius)
+	return p.Scale(site.Pos.Len())
 }

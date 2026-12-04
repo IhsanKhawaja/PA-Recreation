@@ -9,9 +9,10 @@ work stands and what's next, see the handoff summary at the top of `docs/TASKS.m
 ```
 cmd/game ──┬─► internal/client ──► internal/protocol ──► internal/sim/mathx
            │        ├──► internal/geo
+           │        ├──► internal/vision ──► mathx
            │        └──► internal/placement ──► protocol, geo, mathx
            ├─► internal/ai ──► protocol, geo, placement, sim/defs (read-only table), mathx
-           └─► internal/sim ──► protocol, mathx, placement, geo (via planet)
+           └─► internal/sim ──► protocol, mathx, placement, vision, geo (via planet)
                    ├─► internal/sim/planet ──► geo
                    ├─► internal/sim/nav    ──► planet, geo
                    ├─► internal/sim/defs   ──► protocol
@@ -27,6 +28,7 @@ imports raylib, the client or the AI.
 | `internal/protocol` | The contract: IDs, `Layer`, `Command`, `Snapshot` (`UnitState` incl. `Queue`, `Orders`; `PlayerState` with metal/energy `Resource`), `TerrainData`, `DefInfo` catalog. Plain data only. | mathx |
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
+| `internal/vision` | The fog-of-war rule (G7), shared by sim (authoritative grid) and client (its own mask): `Stamper.Cap(start, dir, r)` lists the cells within vision radius `r` (straight-line distance on the body's base radius, breadth-first from the unit's cell), and `Interval` (4) is the update cadence. In `fmaDirs`. | mathx |
 | `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
@@ -115,6 +117,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (follower stops where it is) when the target dies or leaves the body. `OrderFollow.Pos` remembers the point the
   chase last aimed at, so an unreachable slot costs no path search per tick. Client: right-clicking an own
   mobile unit sends `CmdFollow`, after the enemy-attack and builder-assist cases (rightclick.go).
+- **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
+  (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
+  target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
+  finished factory with a queue item in production (the leader was on `OrderAssist`). Nothing is stored and the
+  `OrderFollow` stays as given. `followTick` holds the follower while it is within build range (hold range once
+  standing), or chases toward `assistPoint` (just inside build range, on its slot's side of the site).
+  `collectBuilds` adds the follower's job via `followBuild` while it is within hold range, so the economy throttles
+  it like any builder and `markBuilding` sets its `building` (V4 beam, B1 facing). When the leader stops building,
+  the follower returns to its slot. Chains work: a follower of a follower helps one tick later.
 - **Snapshot extras (P1):** `UnitState.OrderQueue` lists each unit's orders, sharing one backing array per
   snapshot. Approach and chase moves the sim inserted are left out; build orders carry the ground position and
   the facing the structure will get. `PlayerState.*.Efficiency` is the factor `econ.Step` granted this tick.
@@ -122,11 +133,28 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   assisting builders and for factories producing. It is set in `updateConstruction` via `markBuilding`, and
   progress of 0 doesn't count. Neither value is part of `Hash` (both are derived per tick).
   `SnapshotFor(viewer)`, `Snapshot.Viewer`, `Snapshot.Ghosts` and `defs.Def.Vision()` / `DefInfo.VisionRadius`
-  are the fog-of-war contract. They are stubbed until G7/G8: nothing is filtered yet and there are no ghosts.
+  are the fog-of-war contract (G7 below; ghosts stay empty until G8).
+- **Fog of war (G7, `visibility.go`):** `World.vis` holds, per body with terrain and per player, one
+  `uint64` per terrain cell: 1 + the tick of the last update in which the cell was in that team's vision
+  (0 = never). Visible now = `seen[c] == visTick+1`; the "last seen" tick is already there for G8 ghosts.
+  `updateVision` runs at tick 0 (`New`) and after every `Step` that leaves `Tick` a multiple of
+  `vision.Interval` (4): every unit and structure on a body (finished or not, any layer; air and orbital see
+  from the ground point under them) marks `vision.Stamper.Cap(u.Cell, u.Pos.Norm(), u.Def.Vision())`.
+  Units in transit (Body 0) see nothing and are seen only by their owner. The grids and `visTick` are in
+  `Hash` (the AI reads them through its snapshot). `BenchmarkVisionUpdate`: ~0.40 ms per update with 500
+  units. `Snapshot()` is the unfiltered view (`snapshot(0)`); `SnapshotFor(p)` leaves out enemy units in
+  fogged cells and enemy projectiles over fogged cells, fills `OrderQueue`, `Orders`, `Queue`,
+  `QueueProgress` and `Rally` only for p's own units, shows an own order aimed at a hidden enemy, or at a
+  target that is gone (it may have died in the fog; the chase and `updateEngage` keep `o.Pos` on the live
+  target regardless of vision), at the ordering unit's position, keeps `Building` (visible enemies) and `WeaponTarget`
+  (A1; enemies and own units) only if the target is visible, else 0, and zeroes other players' `Metal`/`Energy` (ID, `Alive`, `Kills` stay).
+  `ai.Driver.SnapshotFor` fails closed: it panics if the wrapped sim can't filter (`CanFilter`).
+  `StartPositions()` returns each player's start (known map info for the AI). Combat does not consult
+  vision (see the TASKS follow-up).
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
-  `updateProjectiles` (projectile.go, C1) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go).
+  `updateProjectiles` (projectile.go, C1) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -415,6 +443,16 @@ without the client importing the sim.
   `Terrain(BodyID) (TerrainData, bool)` (the optional `ai.TerrainSource`; `sim.World` has it), `Driver` passes every
   other body's terrain to each AI once, at the first Think (`Player.AddTerrain`, T16). No protocol or sim change. Unlike the client, it may import defs, because it needs stats the catalog doesn't
   carry (production, weapons).
+- **Fog of war (G7, `fog.go`).** If the sim is an `ai.ViewSource` (`sim.World` is), `Driver` gives each AI
+  `SnapshotFor(its ID)` instead of the shared unfiltered snapshot, so the AI knows only what its team sees
+  (`TestAIViewHasNoHiddenEnemies`). From an `ai.StartSource` it gets the start positions once
+  (`SetStarts`). `remember` turns `enemyCmdr`/`haveEnemy` into "where the enemy commander is believed to
+  be": in sight (`seeCmdr`), else its last sighting, else the enemy start. A remembered spot is dropped
+  once an own unit is within `lookFrac` (0.75) of its vision radius of it and the commander isn't in the
+  snapshot. Waves then target the nearest visible enemy structure, else search metal spots reachable on
+  foot, nearest the last known position first (`searchTarget`). Only a commander in sight is attacked by
+  ID (`CmdAttack`); otherwise waves and satellites attack-move to the believed spot. `Driver.SnapshotFor`
+  passes through for `cmd/game`.
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
   short, farther extractors (within a 900 walk of the base), a vehicle factory (2 land factories
@@ -583,6 +621,15 @@ go into the next `Sim.Step`. It never imports `internal/sim`. **Pure vs raylib s
 with real logic has no raylib calls and is unit tested (`selection.go`, `chassis.go`, `hud.go`,
 `fake.go`). The raylib files (`input.go`, `unitdraw.go`, `hudraw.go`, `shader.go`, `planetmesh.go`,
 `camera.go`, `app.go`, `pausemenudraw.go`) read input, draw, and call into them.
+
+**Fog of war (G7, `fog.go`).** `cmd/game` hands the client a `fogView`, whose `Snapshot` is
+`SnapshotFor(1)` (the full snapshot once the local player is eliminated or the game is over; `-fog=false`
+turns fog off). The client darkens and desaturates fogged cells (`shadeFog`, 45% brightness, half
+saturation) by rewriting the planet mesh's vertex colors (`planetMesh.applyFog`, `UpdateMeshBuffer` on
+buffer 3) when the mask changes. The mask (`fogMask.rebuild`) comes from the local player's units in the
+snapshot and their `DefInfo.VisionRadius` via `vision.Stamper`, once per `vision.Interval` bucket of ticks,
+so it equals the sim's grid; no protocol field carries it. Metal spots stay visible. Units or projectiles
+that vanish next to a fogged cell get no death/impact flash (`fogHidden`): they may just have left sight.
 
 **Frame loop (`App.Run`).** Window with MSAA and vsync, a 60 FPS target, clip planes 1..20000 (raylib's
 default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first (MSAA, vsync, FPS cap, window size and fullscreen
@@ -889,6 +936,10 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 "Go pointer to unpinned Go pointer".
 
 ## Determinism guarantees (tested)
+
+- Fog of war: two identical runs give equal filtered snapshots for both players and the same hash; the grids are in
+  the hash (`TestFogDeterministic`). The client's mask rebuilt from the filtered snapshot equals the sim grid at
+  every update tick (`TestFogClientMaskMatchesSim`).
 
 - Same seed and same commands give the same `Hash()` after 1000 ticks; different seeds give different hashes.
 - Same RNG state gives a `planet.Generate` result that `reflect.DeepEqual`s the first.

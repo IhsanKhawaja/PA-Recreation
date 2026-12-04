@@ -235,12 +235,26 @@ func vanished[T any, K cmp.Ordered](prev, curr []T, id func(T) K, fn func(T)) {
 // every projectile that is in prev but not in curr. radius returns a unit's
 // drawn radius (from the catalog); ground lifts impacts like projectiles.
 func spawnEffects(prev, curr protocol.Snapshot, radius func(protocol.DefID) float64, ground groundFunc, fx []effect) []effect {
+	return spawnEffectsSeen(prev, curr, radius, ground, nil, fx)
+}
+
+// spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
+// projectile that vanished where hidden(body, pos, owner) is true may just
+// have left sight, so it gets no flash. nil hidden = nothing is hidden.
+func spawnEffectsSeen(prev, curr protocol.Snapshot, radius func(protocol.DefID) float64, ground groundFunc,
+	hidden func(protocol.BodyID, mathx.Vec3, protocol.PlayerID) bool, fx []effect) []effect {
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) {
+			return
+		}
 		r := radius(u.Def)
 		up := u.Pos.Norm()
 		fx = append(fx, effect{body: u.Body, local: u.Pos.Add(up.Scale(r)), size: r * 2, life: deathLife, death: true})
 	})
 	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+		if hidden != nil && hidden(p.Body, p.Pos, p.Owner) {
+			return
+		}
 		local := p.Pos
 		if g, ok := ground(p.Body, local); ok {
 			local = liftAbove(local, g+projectileClearance)

@@ -92,8 +92,8 @@ type ProjectileID uint32
 
 // Snapshot is the dynamic world state after a tick. Every slice is sorted by ID.
 //
-// Fog of war contract (G7/G8): a Snapshot is built for one Viewer. Once fog of
-// war lands, a Snapshot with Viewer != 0 contains only what that viewer's team
+// Fog of war contract (G7/G8): a Snapshot is built for one Viewer. A
+// Snapshot with Viewer != 0 contains only what that viewer's team
 // can see: enemy units outside its vision are left out entirely (the client
 // never receives hidden enemy data and then skips drawing it; filtering
 // happens in the sim so the Snapshot can go over the network as is). Enemy
@@ -101,8 +101,8 @@ type ProjectileID uint32
 // they were when last seen. Order queues (UnitState.OrderQueue) are only sent
 // for the viewer's own units. Viewer 0 means unfiltered (spectator/debug).
 //
-// Until G7 lands the sim does not filter yet: every Snapshot holds all units,
-// order queues for every unit, and no ghosts.
+// G7 implements the filtering (sim.World.SnapshotFor); until G8, Ghosts stays
+// empty.
 type Snapshot struct {
 	Tick        uint64
 	Bodies      []BodyState
@@ -115,8 +115,7 @@ type Snapshot struct {
 	GameOver bool
 	Winner   PlayerID // the last player alive; 0 = draw (or not over)
 
-	// Fog of war (P1 protocol batch, logic in G7/G8). Until then Viewer is
-	// what SnapshotFor was asked for but nothing is filtered, and Ghosts is nil.
+	// Fog of war (P1 protocol batch, logic in G7/G8; Ghosts is nil until G8).
 	Viewer PlayerID     // whose view this is; 0 = unfiltered (everything)
 	Ghosts []GhostState // last-seen enemy structures now outside Viewer's vision, sorted by ID (G8)
 }
@@ -222,8 +221,8 @@ type UnitState struct {
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current
 	// (P1, for V2/V3). nil when idle. Approach moves the sim inserts in front
-	// of a build are left out, so it can be shorter than Orders. Once fog of
-	// war lands it is only filled for the Viewer's own units.
+	// of a build are left out, so it can be shorter than Orders. Under fog
+	// of war (G7) it is only filled for the Viewer's own units.
 	OrderQueue []OrderState
 
 	// Building is what this unit actually put build progress into this tick
