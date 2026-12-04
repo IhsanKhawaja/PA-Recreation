@@ -252,8 +252,9 @@ func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e
 
 // All is the definitions table, in a fixed order (menus and catalogs follow it).
 var All = []Def{
-	// Commander: R3 owns its loadout and stats; R2 only sets the PA build
-	// rate (30 → 15 in our units) and energy ratio.
+	// Commander: R3 owns its loadout and stats; R2 sets the PA build rate
+	// (30 → 15 in our units), the energy ratio, and the main gun's PA DPS
+	// (80 × 0.4 = 32; it shredded AI waves at 40).
 	{
 		ID: Commander, Name: "Commander", Kind: unit, Layer: land, Chassis: protocol.ChassisSphere,
 		Radius: 9, MaxHealth: 5000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd,
@@ -261,7 +262,7 @@ var All = []Def{
 		BuildRate: 15, BuildRange: 40, Builds: structureMenu, EnergyPerMetal: 58,
 		Production: cost(8, 30),
 		Storage:    cost(500, 1500),
-		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, ProjectileSpeed: 160, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		Weapon:     Weapon{Damage: 32, Range: 80, Reload: 1, ProjectileSpeed: 160, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
 		SightRange: 104,
 	},
 

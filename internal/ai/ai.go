@@ -72,9 +72,9 @@ const (
 	maxTurrets   = 2
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
 	reserveTicks = 60 * 20
-	firstWave    = 6
-	waveStep     = 2
-	maxWave      = 16
+	firstWave    = 10 // R2a: units cost ~0.4x what they did, so waves are bigger
+	waveStep     = 4
+	maxWave      = 48
 	wantFabs     = 2 // fabricators per AI (the commander builds too)
 	maxFactories = 6
 	minFactories = 2 // built unconditionally; more only while metal piles up

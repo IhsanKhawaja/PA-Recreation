@@ -383,6 +383,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] R2b: splash damage (radius + falloff) and ballistic arcs; Lobber gets the arc, Lobber and Anvil get splash. Tests: Lobbers outrange Laser Towers, Anvils devastate clumped ground units, Kites beat Anvils.
     - [ ] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (placeholders reuse the scout wedge and laser tower base).
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
+    - [ ] Follow-up (R2a): the 40-seed sweep has 1 stalemate (seed 21; main has 0). The weak side's income is about 50 while its opponent peaks at about 158, yet both lose about 1300 units without either breaking through. Try sizing AI waves by metal value instead of unit count, and make Lobbers siege towers.
     - [ ] Follow-up (R2a): the AI never builds AA Turrets yet; it only reacts to enemy air with mobile AA.
 
 - **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):

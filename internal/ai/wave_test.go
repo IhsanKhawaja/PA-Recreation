@@ -50,15 +50,16 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 		sc.unit(id).Pos = sc.at(800, float64(i)*0.05)
 	}
 	// Exactly half left: keep fighting.
-	for _, id := range wave[:3] {
+	half := firstWave / 2
+	for _, id := range wave[:half] {
 		sc.remove(id)
 	}
 	if got := moves(p.Think(sc.snap(20))); len(got) != 0 {
 		t.Fatalf("half a wave retreated: %+v", got)
 	}
-	// Below half: the two survivors go home.
-	sc.remove(wave[3])
-	survivors := wave[4:]
+	// Below half: the survivors go home.
+	sc.remove(wave[half])
+	survivors := wave[half+1:]
 	base := sc.base.Scale(sc.td.Radius)
 	got := moves(p.Think(sc.snap(40)))
 	if len(got) != 1 || !slices.Equal(got[0].Units, survivors) {

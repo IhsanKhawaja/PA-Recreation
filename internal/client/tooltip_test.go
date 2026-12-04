@@ -38,7 +38,7 @@ func TestTooltipExtractorShowsProduction(t *testing.T) {
 func TestTooltipTankShowsDPS(t *testing.T) {
 	s := tipFor(t, "light_tank", 0)
 	// 23 damage every 1.25s = 18.4 DPS.
-	for _, want := range []string{"23 dmg/hit, 18.4 DPS", "Range 100", "land/naval", "HP 100", "Speed 20"} {
+	for _, want := range []string{"23 dmg/hit, 18.4 DPS", "Range 100", "land/naval", "HP 200", "Speed 20"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
