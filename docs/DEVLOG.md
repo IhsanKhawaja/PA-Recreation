@@ -1110,3 +1110,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 - Quick start (clone + `go run ./cmd/game`, requirements, `-mute`) moved to the top; features now list the main menu, audio and the round 5/6 visuals; controls match the CAM3-5 camera; flag table notes which flags skip the menu.
 - Done directly by the PM at Ihsan's request, merged immediately.
+
+## 2026-12-04, U7: box select changes (preview + no structures)
+
+- Worked: `boxPick` now returns mobile units only (combat/support rule kept); `dragResult` is the one function both the release and the per-frame preview call, so they cannot differ. Preview feeds the ring pass and the U4 panel via `shownSel()`. Reused the existing projection pass; the preview itself costs ~1.6 us at 500 units.
+- Went wrong: the first screenshot still showed a full selection (demo auto-select) and no rings (drawSelection returned early on an empty real selection). Both fixed.
+- Steering: PM-delegated subagent, no human steering.

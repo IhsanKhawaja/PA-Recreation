@@ -291,7 +291,7 @@ func (a *App) demoSetup() {
 		return
 	}
 	in := &a.input
-	if len(in.sel) == 0 {
+	if len(in.sel) == 0 && a.cfg.DemoBox != "drag" {
 		for _, u := range a.curr.Units {
 			if a.cfg.DemoFactory && !isFactory(u, a.catalog) {
 				continue
@@ -310,7 +310,9 @@ func (a *App) demoSetup() {
 			}
 		}
 	}
-	if a.cfg.DemoBox != "" {
+	if a.cfg.DemoBox == "drag" {
+		a.demoDrag()
+	} else if a.cfg.DemoBox != "" {
 		var mobile, support []protocol.EntityID
 		for _, u := range a.curr.Units {
 			info := a.catalog[u.Def]
@@ -400,4 +402,23 @@ func (a *App) demoMouse(alpha float64) {
 	if !math.IsInf(bestD, 1) {
 		rl.SetMousePosition(int(best.X), int(best.Y))
 	}
+}
+
+// demoDrag holds a left-drag box over every own unit by the commander, as
+// -demo-box drag asks (U7): the live preview then draws from it.
+func (a *App) demoDrag() {
+	in := &a.input
+	lo, hi := screenPt{math.Inf(1), math.Inf(1)}, screenPt{math.Inf(-1), math.Inf(-1)}
+	for _, p := range in.projected {
+		if p.Visible && p.Owner == localPlayer && p.ID < fakeIDBase {
+			lo = screenPt{min(lo.X, p.Screen.X), min(lo.Y, p.Screen.Y)}
+			hi = screenPt{max(hi.X, p.Screen.X), max(hi.Y, p.Screen.Y)}
+		}
+	}
+	if lo.X > hi.X {
+		return
+	}
+	const pad = 45
+	in.dragging, in.dragStart = true, screenPt{lo.X - pad, lo.Y - pad}
+	rl.SetMousePosition(int(hi.X+pad), int(hi.Y+pad))
 }
