@@ -422,6 +422,7 @@ func (a *App) draw(alpha float64) {
 	a.drawOrderLines(alpha) // orderlines.go (V2)
 	a.drawSelection(alpha)
 	a.drawPlacementGhost(alpha)
+	a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
 	rl.EndMode3D()
 	a.drawBars()
 

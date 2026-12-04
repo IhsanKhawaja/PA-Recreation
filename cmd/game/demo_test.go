@@ -127,6 +127,36 @@ func TestDemoBeams(t *testing.T) {
 	}
 }
 
+// TestDemoAim: all three tanks are alive and at least two of player 1's
+// turreted units are aiming at something (A2's screenshot needs both).
+func TestDemoAim(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoAim(world, game); !ok {
+				t.Fatal("demoAim failed")
+			}
+			notOver(t, world)
+			p := world.Players[0].ID
+			aiming, tanks := 0, 0
+			for _, u := range game.Snapshot().Units {
+				if u.Owner != p {
+					continue
+				}
+				if u.Def == defs.VehicleTank {
+					tanks++
+				}
+				if (u.Def == defs.VehicleTank || u.Def == defs.DefenseTurret) && u.WeaponTarget != 0 {
+					aiming++
+				}
+			}
+			if tanks != 3 || aiming < 2 {
+				t.Fatalf("%d tanks, %d turrets aiming; want 3 tanks and 2+ aiming", tanks, aiming)
+			}
+		})
+	}
+}
+
 // TestDemoAir uses -ai=false only, as the README says: the units take ~5
 // minutes to build, and with the AI on its raiders may already be picking
 // off player 1's.
@@ -258,5 +288,34 @@ func TestDemoBattleFailure(t *testing.T) {
 	world, game, _, ok := runDemoBattle(newWorld, home, 1000)
 	if ok || world != nil || game != nil {
 		t.Fatalf("ok=%v world=%v game=%v, want false, nil, nil", ok, world != nil, game != nil)
+	}
+}
+
+func TestDemoHolograms(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoHolograms(world, game); !ok {
+				t.Fatal("demoHolograms failed")
+			}
+			notOver(t, world)
+			c := world.Players[0].Commander
+			for _, u := range game.Snapshot().Units {
+				if u.ID != c {
+					continue
+				}
+				builds := 0
+				for _, o := range u.OrderQueue {
+					if o.Kind == protocol.OrderBuild && o.Def == defs.EnergyPlant {
+						builds++
+					}
+				}
+				if builds != demoHoloPlants || u.Building == 0 {
+					t.Fatalf("commander has %d plant orders (building %d), want %d and building", builds, u.Building, demoHoloPlants)
+				}
+				return
+			}
+			t.Fatal("commander not in snapshot")
+		})
 	}
 }

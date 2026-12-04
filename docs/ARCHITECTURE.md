@@ -693,8 +693,14 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - Firing has no event in the snapshot: `findShooters` attributes each new projectile to the nearest
     same-owner unit on its body (in `prev`) within `shotReach`, because the sim spawns shots at the
     shooter. Hitscan weapons aren't seen.
-  - **A2 hook:** `animInput.aiming`/`aimYaw[i]` (heading relative to the hull, + = right) turns turret i
-    from its `restYaw`; A4 never sets it.
+  - **Turret aim (A2):** `animInput.aiming`/`aimYaw[i]` (heading relative to the hull, + = right) turns turret i
+    from its `restYaw`, and `aimPitch[i]` elevates its barrels about the turret's horizontal axis.
+    `unitAnim.aim[i]` holds each turret's offset from rest; `stepAim` finds `WeaponTarget` among the
+    frame's views (binary search, views are sorted by ID), aims from the turret pivot at the target's
+    drawn center (`aimAt`), and `stepTurret` slews at `turretRate`/`pitchRate`, counter-turning
+    against the hull's turn. No target, or one not in the snapshot (G7 zeroes hidden ones): hold
+    `aimHold`, then `easeToRest`. grpTurret takes the short way through ±π; grpTurret2 (the
+    destroyer's aft mount) stays within ±π of its rest, so it never swings through the bow.
 
 **Build beams (`buildbeam.go`) — V4.** Drawn right after the units, from `UnitState.Building` (P1):
 - `beamFor` gives one beam per build nozzle (`colBuild` parts of the model; a model without nozzles
@@ -740,6 +746,19 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - **S**: `CmdStop`.
 - Selected units get a ring painted on the terrain (V1, see "Surface decals" below), and the drag box is drawn while dragging.
   A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
+
+**Build-queue holograms (`holograms.go`) — V3.** Drawn last in the 3D pass, from `UnitState.OrderQueue` (P1):
+- `queueShown` picks the builders: the local player's, with orders, selected (or every one while Shift
+  is held). `buildQueueItems` lists their `OrderBuild` entries in queue order and marks each as started
+  (a construction site exists: the order's `Target` is in the snapshot, or it is the current order while
+  `Building` is set, or an unfinished own structure of that def stands within 1 unit of `Pos`) or not.
+- Unstarted items are drawn as holograms: the def's V5 model at full size, facing `Facing`, through
+  `unitRenderer.drawModel(..., mono=true, alpha=110)` with emissive 0.5 and depth writes off, so they
+  never hide what is behind them. A site queued by several selected builders is drawn once.
+- `queueChain` + `queueArc` + `decalBatch.polyline` draw the line builder → each item (sites and
+  holograms) as great-circle arcs projected with V1's `projectPoint`, in one decal batch.
+- No client state: a started build turns into the normal construction visual, and a cancelled one
+  disappears, on the next snapshot.
 
 **Surface decals (`surfacedecal.go`, V1).** Shapes painted onto a body's terrain. Selection rings use them;
 V2 order markers and V3 holograms are meant to reuse them.

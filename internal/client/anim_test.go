@@ -321,6 +321,26 @@ func BenchmarkAnimUpdate(b *testing.B) {
 	}
 }
 
+// BenchmarkAnimUpdateAiming is BenchmarkAnimUpdate with every unit aiming
+// at another (A2): the turrets track.
+func BenchmarkAnimUpdateAiming(b *testing.B) {
+	ids := []protocol.DefID{defs.Commander, defs.BotRaider, defs.VehicleTank, defs.AirFighter, defs.AirFabricator, defs.NavalDestroyer, defs.BotFactory}
+	views := make([]unitView, 500)
+	for i := range views {
+		info := *defInfo(ids[i%len(ids)])
+		u := protocol.UnitState{ID: protocol.EntityID(i + 1), Def: info.ID, Built: 1, Building: protocol.EntityID(i % 2),
+			WeaponTarget: protocol.EntityID((i+250)%500 + 1)}
+		p := mathx.V3(float64(i%25)*20, 500, float64(i/25)*20)
+		views[i] = makeView(u, info, p, p, mathx.V3(0, 0, 1))
+		views[i].speed, views[i].turn = 20, 0.3
+	}
+	var s animState
+	b.ResetTimer()
+	for range b.N {
+		s.update(views, 1.0/60)
+	}
+}
+
 func TestAnimStep(t *testing.T) {
 	for _, c := range []struct {
 		frame  float64
@@ -336,6 +356,181 @@ func TestAnimStep(t *testing.T) {
 	} {
 		if got := animStep(c.frame, c.paused); got != c.want {
 			t.Errorf("animStep(%v, %v) = %v, want %v", c.frame, c.paused, got, c.want)
+		}
+	}
+}
+
+// ---------------------------------------------------------------- turret aim (A2)
+
+func TestAimAt(t *testing.T) {
+	ground := mathx.V3(0, 500, 0)
+	up := mathx.V3(0, 1, 0)
+	for _, c := range []struct {
+		name        string
+		fwd, target mathx.Vec3
+		yaw, pitch  float64
+	}{
+		{"dead ahead", mathx.V3(0, 0, 1), mathx.V3(0, 500, 50), 0, 0},
+		{"right", mathx.V3(0, 0, 1), mathx.V3(50, 500, 0), math.Pi / 2, 0},
+		{"left", mathx.V3(0, 0, 1), mathx.V3(-50, 500, 0), -math.Pi / 2, 0},
+		{"behind", mathx.V3(0, 0, 1), mathx.V3(0, 500, -50), math.Pi, 0},
+		{"above ahead", mathx.V3(0, 0, 1), mathx.V3(0, 550, 50), 0, math.Pi / 4},
+		// Hull facing +X: right is -Z, so a target at +X is dead ahead and one at -Z is right.
+		{"hull turned, ahead", mathx.V3(1, 0, 0), mathx.V3(50, 500, 0), 0, 0},
+		{"hull turned, right", mathx.V3(1, 0, 0), mathx.V3(0, 500, -50), math.Pi / 2, 0},
+	} {
+		frame := modelFrame(ground, up, c.fwd, 6, 1)
+		yaw, pitch := aimAt(frame, mathx.Vec3{}, c.target)
+		if math.Abs(wrapAngle(yaw-c.yaw)) > 1e-9 || math.Abs(pitch-c.pitch) > 1e-9 {
+			t.Errorf("%s: aimAt = (%v, %v), want (%v, %v)", c.name, yaw, pitch, c.yaw, c.pitch)
+		}
+	}
+}
+
+func TestSlewAngle(t *testing.T) {
+	for _, c := range []struct {
+		name               string
+		cur, want, maxStep float64
+		free               bool
+		out                float64
+	}{
+		{"reaches a close target", 0, 0.2, 1, true, 0.2},
+		{"turn rate limit", 0, 2, 0.5, true, 0.5},
+		{"turn rate limit, left", 0, -2, 0.5, true, -0.5},
+		// 3.0 to -3.0 is 0.28 rad through ±π: a free turret goes that way and wraps.
+		{"wraps through ±π", 3.0, -3.0, 1, true, -3.0},
+		{"wraps through ±π, limited", 3.0, -3.0, 0.1, true, 3.1},
+		// A limited mount never crosses the point opposite its rest.
+		{"limited mount goes the long way", 3.0, -3.0, 1, false, 2.0},
+	} {
+		if got := slewAngle(c.cur, c.want, c.maxStep, c.free); math.Abs(got-c.out) > 1e-9 {
+			t.Errorf("%s: slewAngle = %v, want %v", c.name, got, c.out)
+		}
+	}
+}
+
+func TestStepTurret(t *testing.T) {
+	const dt = 1.0 / 60
+	// Tracking: limited to turretRate.
+	var a turretAim
+	for range 10 {
+		a = stepTurret(a, turretAim{yaw: 2, pitch: 1}, true, 0, 0, dt, true)
+	}
+	if want := 10 * turretRate * dt; math.Abs(a.yaw-want) > 1e-9 {
+		t.Errorf("after 10 frames yaw %v, want %v (turn rate limit)", a.yaw, want)
+	}
+	if want := 10 * pitchRate * dt; math.Abs(a.pitch-want) > 1e-9 {
+		t.Errorf("after 10 frames pitch %v, want %v", a.pitch, want)
+	}
+	// Elevation is clamped.
+	a = turretAim{}
+	for range 200 {
+		a = stepTurret(a, turretAim{pitch: math.Pi / 2}, true, 0, 0, dt, true)
+	}
+	if math.Abs(a.pitch-aimMaxPitch) > 1e-9 {
+		t.Errorf("pitch %v, want clamped to %v", a.pitch, aimMaxPitch)
+	}
+	// Target lost: hold, then ease to rest within about a second.
+	a = turretAim{yaw: 1.5, pitch: 0.3}
+	if got := stepTurret(a, turretAim{}, false, aimHold/2, 0, dt, true); got != a {
+		t.Errorf("holding: aim moved to %+v", got)
+	}
+	lost := aimHold
+	for range 60 {
+		a = stepTurret(a, turretAim{}, false, lost, 0, dt, true)
+		lost += dt
+	}
+	if a != (turretAim{}) {
+		t.Errorf("1 s after hold: aim %+v, want rest", a)
+	}
+	// A tracking or holding turret counter-turns against the hull's turn.
+	if got := stepTurret(turretAim{}, turretAim{}, false, 0, 1, 0.1, true); math.Abs(got.yaw+0.1) > 1e-9 {
+		t.Errorf("hull turned right 0.1 rad: turret yaw %v, want -0.1", got.yaw)
+	}
+}
+
+// aimViews is a unit of def id at the north pole facing +Z aiming at aim,
+// followed by raiders at targets (IDs 10, 11, ...).
+func aimViews(id protocol.DefID, aim protocol.EntityID, targets ...mathx.Vec3) []unitView {
+	info := *defInfo(id)
+	pole := mathx.V3(0, 500, 0)
+	views := []unitView{makeView(protocol.UnitState{ID: 1, Def: id, Built: 1, WeaponTarget: aim}, info, pole, pole, mathx.V3(0, 0, 1))}
+	tinfo := *defInfo(defs.BotRaider)
+	for i, p := range targets {
+		views = append(views, makeView(protocol.UnitState{ID: protocol.EntityID(10 + i), Def: tinfo.ID, Built: 1}, tinfo, p, p, mathx.V3(0, 0, 1)))
+	}
+	return views
+}
+
+func TestTurretTracksTarget(t *testing.T) {
+	const dt = 1.0 / 60
+	for _, id := range []protocol.DefID{defs.VehicleTank, defs.DefenseTurret} {
+		var s animState
+		views := aimViews(id, 10, mathx.V3(60, 500, 0)) // due right
+		for range 60 {
+			s.update(views, dt)
+		}
+		if got := s.units[0].aim[0].yaw; math.Abs(got-math.Pi/2) > 0.05 {
+			t.Errorf("%s: turret yaw %v after 1 s, want π/2", id, got)
+		}
+		if !views[0].animated {
+			t.Errorf("%s: an aiming unit is not posed", id)
+		}
+		// Its barrel tip swung to the right.
+		m := views[0].model
+		for i, part := range m.parts {
+			if part.group == grpBarrel {
+				if tip := views[0].pose.group[grpBarrel].apply(m.local[i].apply(mathx.V3(0, 1, 0))); tip.X < 0.3 {
+					t.Errorf("%s: aimed right, barrel tip at %v", id, tip)
+				}
+			}
+		}
+		// The target leaves the snapshot: hold, then back to rest.
+		views = views[:1]
+		for range int((aimHold + 1.2) / dt) {
+			s.update(views, dt)
+		}
+		if a := s.units[0].aim[0]; a != (turretAim{}) {
+			t.Errorf("%s: target gone, aim %+v, want rest", id, a)
+		}
+	}
+}
+
+// A WeaponTarget missing from the snapshot (fog, or dead) leaves the turret at rest.
+func TestTurretMissingTarget(t *testing.T) {
+	var s animState
+	views := aimViews(defs.VehicleTank, 99)
+	for range 60 {
+		s.update(views, 1.0/60)
+	}
+	if a := s.units[0].aim[0]; a != (turretAim{}) {
+		t.Errorf("missing target: aim %+v, want rest", a)
+	}
+	if !identityPose(&views[0].pose, views[0].model) {
+		t.Error("idle tank with a missing target is posed")
+	}
+}
+
+// The destroyer's aft mount tracks from its 180° rest without swinging
+// through the bow; the fore mount takes the short way.
+func TestDestroyerMounts(t *testing.T) {
+	const dt = 1.0 / 60
+	var s animState
+	// Ahead and a little right of the bow.
+	target := mathx.V3(math.Sin(0.1)*80, 500, math.Cos(0.1)*80)
+	views := aimViews(defs.NavalDestroyer, 10, target)
+	for range 120 {
+		s.update(views, dt)
+		if y := s.units[0].aim[1].yaw; y > 1e-9 {
+			t.Fatalf("aft mount swung left (offset %v): it would cross the bow", y)
+		}
+	}
+	a := s.units[0].aim
+	m := models[defs.NavalDestroyer]
+	for i, g := range turretGroups {
+		heading := wrapAngle(m.rig[g].restYaw + a[i].yaw)
+		if math.Abs(heading-0.1) > 0.05 {
+			t.Errorf("mount %d heading %v, want ≈0.1", i, heading)
 		}
 	}
 }
