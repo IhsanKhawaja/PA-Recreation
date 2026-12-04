@@ -122,7 +122,7 @@ func (a *App) drawBars() {
 			continue
 		}
 		selected := in.sel.has(v.state.ID)
-		health, build := unitBars(v.state, selected)
+		health, build := unitBars(v.state, selected, a.settings.Gameplay.HealthBars)
 		if !health && !build {
 			continue
 		}
