@@ -112,8 +112,8 @@ func TestZoomTilt(t *testing.T) {
 	if got := zoomTilt(defaultTilt, 0, hi, lo, hi); math.Abs(got-defaultTilt) > 1e-9 {
 		t.Fatalf("far tilt = %v", got)
 	}
-	if got := zoomTilt(defaultTilt, 0, lo, lo, hi); math.Abs(got*180/math.Pi-80) > 1e-9 {
-		t.Fatalf("closest tilt = %v deg, want 80", got*180/math.Pi)
+	if got := zoomTilt(defaultTilt, 0, lo, lo, hi); math.Abs(got*180/math.Pi-85) > 1e-9 {
+		t.Fatalf("closest tilt = %v deg, want 85", got*180/math.Pi)
 	}
 	prev := -1.0
 	for d := hi; d >= lo; d -= 5 {
@@ -143,25 +143,25 @@ func TestZoomTiltOffsetClamped(t *testing.T) {
 }
 
 // AT1: 4.5° (95% top-down) at the halfway altitude between the air and
-// orbital layers and at every higher altitude; 80° at the closest zoom.
+// orbital layers and at every higher altitude; 85° at the closest zoom.
 func TestZoomTiltHalfwayLayers(t *testing.T) {
 	td := airTerrain()
 	td.CamAirAltitude, td.CamOrbitAltitude = 180, 500
 	c := NewOrbitCamera(500)
 	c.TiltFar = tiltFarDist(td, 500)
-	if c.TiltFar != 500+340 {
-		t.Fatalf("far dist %v, want 840", c.TiltFar)
+	if c.TiltFar != 500+680 {
+		t.Fatalf("far dist %v, want 1180", c.TiltFar)
 	}
 	deg := func(d float64) float64 { c.Dist = d; return c.EffectiveTilt() * 180 / math.Pi }
-	if got := deg(c.MinDist); math.Abs(got-80) > 1e-9 {
-		t.Errorf("closest %v°, want 80", got)
+	if got := deg(c.MinDist); math.Abs(got-85) > 1e-9 {
+		t.Errorf("closest %v°, want 85", got)
 	}
 	for _, d := range []float64{c.TiltFar, c.TiltFar + 50, c.MaxDist} {
 		if got := deg(d); math.Abs(got-4.5) > 1e-9 {
 			t.Errorf("dist %v: %v°, want 4.5", d, got)
 		}
 	}
-	if got := deg((c.MinDist + c.TiltFar) / 2); got <= 4.5 || got >= 80 {
+	if got := deg((c.MinDist + c.TiltFar) / 2); got <= 4.5 || got >= 85 {
 		t.Errorf("between: %v°", got)
 	}
 	if tiltFarDist(protocol.TerrainData{}, 500) != 0 {
