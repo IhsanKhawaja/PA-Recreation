@@ -325,6 +325,12 @@ type TerrainData struct {
 	// icon-view and camera-tilt thresholds.
 	AirAltitude   float64
 	OrbitAltitude float64
+
+	// CamAirAltitude and CamOrbitAltitude (AT2, additive) are the pre-AT2
+	// layer heights. The client's zoom-tilt curve and icon trigger use them
+	// so lowering the units does not move the camera thresholds.
+	CamAirAltitude   float64
+	CamOrbitAltitude float64
 }
 
 // Atmosphere describes a body's air shell (AT1). It is static, like the

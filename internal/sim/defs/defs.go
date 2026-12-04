@@ -236,7 +236,7 @@ const (
 	// old global 30, so air reads clearly above ground units). 75 (2.5x) was
 	// tried, but over the highest possible ground (+6% relief = 530 on a 500
 	// planet) it left air only 45 below the orbital layer (650); 70 keeps 50.
-	airCruise = 70.0
+	airCruise = 31.5 // AT2: 45% of the old 70, matching the lowered atmosphere layers
 )
 
 // AirCruise is the standard air def's CruiseAltitude. On a body with an

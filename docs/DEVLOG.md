@@ -1094,8 +1094,38 @@ Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point s
 
 Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mode buttons, actions run next frame): main menu over an AI-vs-AI background battle with a slowly orbiting camera, a setup screen (seed field + Random, world size, you vs AI / AI vs AI, 1 or 2 planets), and a "Return to menu" button on game over. `App.loadGame` rebuilds planet meshes for a new terrain. cmd/game skips the menu when any demo, screenshot or camera flag is set. Went wrong: built under a 5-minute limit, so there are no menu tests and no screenshot; not visually checked. Steering: PM-delegated subagent, no human steering.
 
+## 2026-12-03 — AU1: sound effects and ambient music
+
+- **Task:** procedural audio, no assets. `internal/client/audiosynth.go` (pure synth: tones, noise explosion, chime, a 16 s seamless detuned sine/triangle pad, PCM16, rate limiter, distance gain) and `audio.go` (raylib device, snapshot-diff triggers).
+- **What worked:** fire = new projectile IDs, death = a damaged unit that vanished, placed/finished = own units' build state; ack on any issued command, click in the pause menu. Each sound is capped at N plays per 100 ms and attenuated by camera distance. Master 0.5, music 0.25, SFX 0.35, multiplied by the existing Settings audio sliders (read at startup).
+- **What went wrong / limits:** built under a 5-minute cap. One fire sound for all weapons, hitscan weapons are silent, slider changes apply on the next launch, and the agent never listened to it.
+- **Steering:** the PM set the time cap and the volume levels. Audio opens only for real play (`-screenshot` and `-mute` skip it; no device = silence).
+
+## 2026-12-03 - I2: unique strategic icons (👁)
+- **Worked:** the table keyed by def ID already existed; the problem was legibility (thin glyphs, 3 px at 12 px) plus fake units having no entry. Made marks bolder and the outline thicker, naval is now a hull, bomber/fighter have down/up arrows, factories use a solid class shape, unknown defs get class shape plus a "?". Tests: every def has an entry, no two share shape+mark, fallback. Added `-demo-iconlegend`.
+- **Went wrong:** `hull` collided with a name in models.go; the first legend used the neutral team color.
+- **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-04, docs: README brought up to date (PM)
+
+- Quick start (clone + `go run ./cmd/game`, requirements, `-mute`) moved to the top; features now list the main menu, audio and the round 5/6 visuals; controls match the CAM3-5 camera; flag table notes which flags skip the menu.
+- Done directly by the PM at Ihsan's request, merged immediately.
+
+## 2026-12-04, U7: box select changes (preview + no structures)
+
+- Worked: `boxPick` now returns mobile units only (combat/support rule kept); `dragResult` is the one function both the release and the per-frame preview call, so they cannot differ. Preview feeds the ring pass and the U4 panel via `shownSel()`. Reused the existing projection pass; the preview itself costs ~1.6 us at 500 units.
+- Went wrong: the first screenshot still showed a full selection (demo auto-select) and no rings (drawSelection returned early on an empty real selection). Both fixed.
+- Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-04 - AT2: air/orbital layers 55% lower, icon trigger 35% further (👁)
+- **Worked:** sim factors x0.45 (air 0.405, orbit 1.125 atmosphere heights; moon fallbacks x0.45). The camera tilt curve and icon trigger read new additive `TerrainData.CamAirAltitude/CamOrbitAltitude` (the AT1 heights), so only the unit altitudes move; icon trigger altitude is x1.35 via `scaleIconTrigger`.
+- **Went wrong:** two old tests had hard-coded the 70 cruise (one only worked by coincidence of the body size); they now read `cruiseAltitude`. A `git reset --hard` was denied by the permission system, so the branch was synced with `merge --ff-only` instead.
+- **Steering:** PM-delegated subagent, no human steering.
+
 ## 2026-12-03 - R2a first roster (defs, TargetLayers, EnergyPerMetal)
 
 - **Worked:** the table already had 3 units per factory, so R2a was mostly numbers. One scale for everything PA-derived: metal cost, HP and DPS × 0.4 (our commander's 8 metal/s over PA's 20; mobile-unit HP × 0.8, see below), ranges and seconds 1:1, ground/naval speed × 2, air speed 1:1. BuildRate becomes PA × 0.4 × (1 + E/M), so factories build a Scrapper in 3 s like PA's Dox. The Skyhook (aa_vehicle) replaces the old Scout, and an AA Turret (Galata) was added. `Weapon.Targets` became a `protocol.LayerMask` bitmask (`TargetLayers`). Mobile builders drain energy on structures at EnergyPerMetal / 250 per metal. That keeps E1's ~0.25 energy per metal for structures and PA's ordering between builders. The counter tests pass: Skyhooks kill Kites untouched, 3 Bulwarks beat 10 Scrappers 3–0, a Scrapper covers 2x a Bulwark's distance, and AA never targets ground.
 - **Went wrong:** about a dozen old tests used the scout as a generic fast ground shooter, or assumed the old HP and range numbers. They were moved to Scrappers or got new distances. The playtest duel notes in defs.go no longer apply and were cut. With unit HP at × 0.4, the first 40-seed sweep had 3 stalemates: the commander (40 DPS) and the towers shredded 100-HP waves. Doubling mobile-unit HP (× 0.8, fights last 2x PA) fixed all 3 stalled seeds. Halving the commander's damage fixed only 1. The stalls moved between seeds with every tweak. The final setup is AI waves 10/+4/max 48 (were 6/+2/16, since units now cost ~0.4x as much) plus the commander's main gun at PA × 0.4 = 32 DPS. Before the merge with main (#116 orbit changes) that left 1 stalemate (seed 21). After the merge it is **3 (seeds 20, 21, 31)**, against 0 on main. The stalls are chaotic: each tweak moves them to other seeds. I stopped tuning because of the time budget. The PR is a draft until this is fixed (see the follow-up).
+- **Finish (2026-12-04):** Ihsan made two calls. (1) AI waves are sized by **metal value**, not unit count: `firstWaveMetal` 480, `+160` per wave, cap 1300 (main's 6/+2/16 units at its ~80-metal average). The unit-count constants are gone. (2) "No reason to re-invent balance": all the × 0.4 / × 0.8 / × 0.4×(1+E/M) scaling is dropped and PA_UNITS values are used 1:1 (cost, HP, DPS, build rates, commander/extractor/plant economy, EnergyPerMetal, speeds; commander gun back to 80 DPS, range 100). To make PA build rates give PA build times, `econ.RequestFor` now treats a build rate as **metal per second** (time = Metal / rate, energy flows at the item's E/M), and `EnergyPerMetalScale` is gone. Missing PA values kept ours (energy costs, storage capacity, Shipwright EPM, sight ranges).
+- **Sweep after the finish:** 0 unfinished of 40, p1 24 / p2 16, mean ~15 min. Bigger metal caps (4000–10000) made stalls come back; 480/160/1300 was the best of 8 settings tried. Slower PA ground speeds (commander 8, tanks 10) broke ~10 tests that had timing limits; they got longer limits, metal-based build-time formulas, or (antipodal move) no commanders in the way.
 - **Steering:** PM-delegated subagent, no human steering.

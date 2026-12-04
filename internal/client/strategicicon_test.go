@@ -25,7 +25,7 @@ func TestEveryDefHasIconSpec(t *testing.T) {
 		case info.Layer == protocol.LayerAir:
 			want = []iconShape{shapeTriangle}
 		case info.Layer == protocol.LayerNaval:
-			want = []iconShape{shapeDiamond}
+			want = []iconShape{shapeHull}
 		case info.Layer == protocol.LayerOrbital:
 			want = []iconShape{shapeRing}
 		default:
@@ -129,5 +129,18 @@ func TestIconOverlayDrawnAfterModels(t *testing.T) {
 	units, end, icons := strings.Index(s, "a.drawUnits()"), strings.Index(s, "rl.EndMode3D()"), strings.Index(s, "a.drawStrategicIcons(alpha)")
 	if units < 0 || end < 0 || icons < 0 || !(units < end && end < icons) {
 		t.Errorf("order wrong: drawUnits %d, EndMode3D %d, icons %d", units, end, icons)
+	}
+}
+
+// AT2: the icon trigger altitude is 1.35 x the 9-degree tilt altitude.
+func TestIconTriggerScaledOut(t *testing.T) {
+	const radius = 500.0
+	old := iconTriggerDist(560, 1500)
+	got := scaleIconTrigger(old, radius)
+	if want := radius + 1.35*(old-radius); math.Abs(got-want) > 1e-9 {
+		t.Errorf("scaled trigger %v, want %v", got, want)
+	}
+	if scaleIconTrigger(0, radius) != 0 {
+		t.Error("0 trigger must stay 0")
 	}
 }

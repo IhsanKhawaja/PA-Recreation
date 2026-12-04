@@ -39,15 +39,17 @@ func main() {
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
 	demoShot := flag.Bool("demo-shots", false, "with -screenshot -ai=false: a turret, tank, heavy bot and the commander fire a volley at unarmed targets, camera side-on so the shots show leaving the barrels (C1)")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
-	demoBoxF := flag.String("demo-box", "", "with -screenshot: tanks and fabricators by the commander, selected as a drag box would (G10): 'before' (every mobile unit) or 'after' (combat/support majority)")
+	demoBoxF := flag.String("demo-box", "", "with -screenshot: tanks and fabricators by the commander, selected as a drag box would (G10): 'before' (every mobile unit) or 'after' (combat/support majority), 'drag' (a drag box held over units and a factory, with the live preview, U7)")
 	demoOrd := flag.Int("demo-orders", 0, "with -screenshot: spawn units with order queues next to the commander and select them (V2 order lines): a raider with 4 waypoints, a group of this many tanks, an attack and an attack-move; above 6 every tank also queues 2 more waypoints (stress test)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
 	lineup := flag.Bool("demo-lineup", false, "show every unit and structure model side by side instead of the game (works with -screenshot)")
+	demoLegend := flag.Bool("demo-iconlegend", false, "show every strategic icon with its name in both team colors (I2; works with -screenshot)")
 	demoAimF := flag.Bool("demo-aim", false, "with -screenshot: three tanks drive past two enemy bots while their turrets and a defense turret track them (A2)")
 	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
+	mute := flag.Bool("mute", false, "no sound or music (AU1)")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun at the system origin (S1); -sun=false keeps it still")
@@ -168,7 +170,7 @@ func main() {
 	}
 
 	if *demoBoxF != "" && *shot != "" {
-		if dir, ok := demoBox(world, game); ok && *yaw == 0 && *pitch == 0 {
+		if dir, ok := demoBox(world, game, *demoBoxF == "drag"); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
 				*dist = 1.3
@@ -255,19 +257,20 @@ func main() {
 
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
-		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
+		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:      protocol.BodyID(*focus),
 		SystemView: *demoSys, DemoCam: *demoCam, DemoSunAngle: *demoSunF,
 		DemoTooltip: protocol.DefID(*demoTip),
 		DemoPlace:   protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
-		DemoBuilders: *demoBuild,
-		DemoOrders:   *demoOrd > 0,
-		DemoBox:      *demoBoxF,
-		DemoPause:    *demoPause,
-		DemoDelete:   *demoDel,
-		SettingsPath: *settingsPath,
-		DemoLineup:   *lineup || *demoAnim,
-		DemoAnim:     *demoAnim,
+		DemoBuilders:   *demoBuild,
+		DemoOrders:     *demoOrd > 0,
+		DemoBox:        *demoBoxF,
+		DemoPause:      *demoPause,
+		DemoDelete:     *demoDel,
+		SettingsPath:   *settingsPath,
+		DemoLineup:     *lineup || *demoAnim,
+		DemoIconLegend: *demoLegend,
+		DemoAnim:       *demoAnim,
 		// Enter on the game-over screen: a fresh world with the same setup.
 		Restart: func() client.Sim {
 			w, g, td := newGameSized(*seed, *useAI, *moon, *sun, freq)

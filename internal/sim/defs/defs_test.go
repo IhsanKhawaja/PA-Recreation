@@ -21,8 +21,8 @@ func TestCruiseAltitudeOnAirDefsOnly(t *testing.T) {
 	for _, d := range All {
 		air := d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir
 		switch {
-		case air && d.CruiseAltitude < 60:
-			t.Errorf("%s: cruise altitude %v, want at least 60 (2x the old 30)", d.ID, d.CruiseAltitude)
+		case air && d.CruiseAltitude < 27:
+			t.Errorf("%s: cruise altitude %v, want at least 27 (AT2: 0.9x the old global 30)", d.ID, d.CruiseAltitude)
 		case !air && d.CruiseAltitude != 0:
 			t.Errorf("%s: not an air unit but has cruise altitude %v", d.ID, d.CruiseAltitude)
 		}

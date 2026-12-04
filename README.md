@@ -1,5 +1,17 @@
 # Orbitfall
 
+## Quick start
+
+```sh
+git clone https://github.com/IhsanKhawaja/PA-Recreation.git
+cd PA-Recreation
+go run ./cmd/game        # opens the main menu: Play -> game setup -> Start
+```
+
+Needs **Go 1.27.1+** and **cgo with a C toolchain** (macOS: `xcode-select --install`; Linux: a C
+compiler plus OpenGL/X11 dev headers). The first build is slow because raylib's C code compiles.
+Add `-mute` to start without sound. Full details: [Requirements](#requirements), [Build and run](#build-and-run), [Controls](#controls).
+
 Orbitfall is a 3D real-time strategy game in Go where armies fight on small spherical planets,
 inspired by *Planetary Annihilation*. It is a solo honors project built in a 36-hour sprint with
 [Claude Code](https://claude.com/claude-code) as the main developer and Ihsan as architect,
@@ -17,6 +29,15 @@ and an AI opponent.
 
 ## Features (what's on `main` today)
 
+- **Main menu and game setup:** Play / Settings / Quit over a live AI battle. Setup picks the seed
+  (or Random), world size (small / medium / large), You vs AI or AI vs AI, and 1 or 2 planets.
+  "Return to menu" after a game ends.
+- **Sound:** procedurally generated sound effects (fire, deaths, construction, acknowledgements,
+  UI clicks) and a quiet ambient space track, all generated in Go at startup with no audio files.
+  Volumes are kept low and use the Settings sliders.
+- **Visuals:** sun lighting with day/night, sun-projected unit shadows, team-colored unit lights
+  at night, an atmosphere on planets (not moons), a subtle procedural galaxy skybox, flat hex
+  tiles, and unique 2D strategic icons per unit and building that overlay the models when zoomed out.
 - **Spherical planet:** a geodesic sphere (20,252 cells, frequency 45) with seeded noise terrain, a sea level that
   splits land from water, and metal spots. The cells are both the terrain mesh and the nav graph.
 - **Three movement layers:** land (bots, vehicles), naval (water only) and air (fixed altitude,
@@ -25,7 +46,7 @@ and an AI opponent.
 - **Flow economy like PA:** metal and energy with income, storage and continuous spending while
   building. When demand outruns supply, every build slows by the same efficiency factor.
 - **Units and structures from one data table** (`internal/sim/defs`): commander; metal extractor
-  (metal spots only), energy plant, defense turret; bot, vehicle, air and naval factories, each
+  (metal spots only), energy plant, storage, Laser Tower; bot, vehicle, air and naval factories, each
   building a fabricator plus two combat units with a build queue.
 - **Combat:** health, weapons with range/reload, projectiles, targeting by layer with priority
   (armed units first), sight range (idle and attack-moving units engage what they see), units
@@ -40,7 +61,7 @@ and an AI opponent.
   land, air and naval factories, an orbital launcher and laser satellites late game, and expands
   to the moon. Waves re-aim, retreat below half strength and merge, raid outlying extractors;
   the base defends itself per layer; fighters escort satellites and bombers.
-- **Client:** orbit camera, Tab to switch the focused body, click and box select, right-click
+- **Client:** free camera (no pole limits; scroll onto a body in the solar-system view to focus it, tilt follows zoom), click and box select, right-click
   move/attack/assist/rally, attack-move, build menu with placement ghost, factory panel with
   per-factory progress, resource bar, instanced rendering per chassis, health/build bars, shot
   streaks, death flashes, off-screen body markers and a landing preview for landers.
@@ -55,7 +76,7 @@ and an AI opponent.
 | Left click / left drag | Select / box select (Shift adds to selection) |
 | Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
-| Tab | Switch the camera to the next body (optional: scrolling onto a body in the solar-system view also focuses it) |
+| Scroll toward a body (solar-system view) | Focus and orbit that body (Tab also cycles bodies) |
 | Right-drag | Solar-system view only: rotate the camera (trackball, no pole limit). In the planet view a drag does nothing; a right click gives orders in both |
 | Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
@@ -63,8 +84,8 @@ and an AI opponent.
 | S | Stop |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
-| Middle drag / arrow keys | Orbit camera |
-| Scroll wheel | Zoom |
+| Arrow keys | Orbit camera |
+| Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Esc | Cancel placement / attack-move; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
@@ -87,7 +108,7 @@ arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
 ```sh
 git clone https://github.com/IhsanKhawaja/PA-Recreation.git
 cd PA-Recreation
-go run ./cmd/game            # play as player 1 (blue) against the AI (player 2)
+go run ./cmd/game            # main menu; set up a game and play as blue vs the AI
 go build ./...               # build everything
 go test ./...                # run all tests
 ```
@@ -100,6 +121,12 @@ The first build takes a while because raylib's C code is compiled.
 |---|---|
 | `-seed N` | World seed (terrain, spots, starts). Default 1. |
 | `-ai=false` | No computer opponent for player 2. |
+| `-mute` | Start with audio off. |
+
+Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips the main menu and starts a game directly.
+
+| Flag | What it does |
+|---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
@@ -177,6 +204,6 @@ Core is playable and has had a headless playtest pass (200-seed AI-vs-AI sweeps:
 even, every game ends, typically in 8–15 minutes). Stretch goals done: orbital layer, a second
 body (moon), and interplanetary transfer. Not done: replays and multiplayer (the deterministic,
 cross-build sim is the groundwork). Known gaps include: projectiles always hit and ignore terrain,
-no area damage, units can push through structures, and air/naval/orbital balance is only
+no area damage yet (R2b), units can push through structures, and air/naval/orbital balance is only
 checked by AI sweeps, not by human play. See [docs/TASKS.md](docs/TASKS.md) for the full task
 list, open follow-ups and decisions waiting on Ihsan.

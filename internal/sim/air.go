@@ -15,7 +15,7 @@ import (
 // altitude descends the same way.
 
 // ClimbRate is how fast air units change altitude, world units per second
-// (1.5 per tick: takeoff from the ground to a 70 cruise takes about 2.2 s).
+// (1.5 per tick).
 const ClimbRate = 30.0
 
 // climbStep is the most Alt changes in one tick.

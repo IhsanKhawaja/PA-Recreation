@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	simdefs "github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -16,11 +17,11 @@ import (
 const fakeIDBase protocol.EntityID = 1 << 30
 
 // fakeAirAltitude is how high fake air units fly above the surface.
-const fakeAirAltitude = 180.0 // the sim air altitude on a 500-radius home planet (AT1: 0.9 × 0.40 R)
+const fakeAirAltitude = 81.0 // the sim air altitude on a 500-radius home planet (AT2: 0.405 × 0.40 R)
 
 // fakeOrbitAltitude is how high fake orbital units fly above the surface
 // (roughly the sim's orbit, 1.3 × a 500-radius planet).
-const fakeOrbitAltitude = 150.0
+const fakeOrbitAltitude = 67.5
 
 // Fake unit drift: air units circle the body's Y axis; land and naval units
 // sway back and forth in longitude by up to fakeSway radians, and hold their
@@ -77,6 +78,22 @@ func flies(l protocol.Layer) bool { return l == protocol.LayerAir || l == protoc
 
 func fakeDefID(c protocol.Chassis) protocol.DefID {
 	return protocol.DefID("fake_" + string(rune('0'+c)))
+}
+
+// fakeIconDef is the def fake unit n of chassis c stands in for: the real
+// defs of that chassis in turn (never the commander), so the 2D icons of a
+// fake crowd are the real ones (I2). Falls back to the per-chassis fake def.
+func fakeIconDef(c protocol.Chassis, n int) protocol.DefID {
+	var ids []protocol.DefID
+	for i := range simdefs.All {
+		if d := &simdefs.All[i]; d.Chassis == c && d.ID != simdefs.Commander {
+			ids = append(ids, d.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return fakeDefID(c)
+	}
+	return ids[n%len(ids)]
 }
 
 // fakeChassis is the chassis of fake unit i: they cycle through every chassis.
@@ -199,7 +216,7 @@ func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fa
 		}
 		health = min(health, 100*built)
 		out = append(out, protocol.UnitState{
-			ID: fakeIDBase + protocol.EntityID(i), Def: fakeDefID(c),
+			ID: fakeIDBase + protocol.EntityID(i), Def: fakeIconDef(c, i/numChassis),
 			Owner: protocol.PlayerID(1 + (i/numChassis)%2), Layer: layer,
 			Body: body, Pos: dir.Scale(ground), Forward: fwd,
 			Health: health, MaxHealth: 100, Built: built,

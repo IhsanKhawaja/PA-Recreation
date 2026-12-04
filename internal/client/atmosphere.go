@@ -144,10 +144,10 @@ func atmoStrength(rel float64) float64 {
 // zoom tilt reaches its far value: halfway between the air and orbital
 // layers' altitudes. 0 if the terrain carries no layer altitudes.
 func tiltFarDist(td protocol.TerrainData, radius float64) float64 {
-	if td.AirAltitude <= 0 || td.OrbitAltitude <= 0 {
+	if td.CamAirAltitude <= 0 || td.CamOrbitAltitude <= 0 {
 		return 0
 	}
-	return radius + float64((td.AirAltitude+td.OrbitAltitude)*0.5)
+	return radius + float64((td.CamAirAltitude+td.CamOrbitAltitude)*0.5)
 }
 
 // atmoSunWeight is the brightness factor where the air's up vector and the
