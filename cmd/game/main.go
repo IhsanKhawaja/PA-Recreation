@@ -3,6 +3,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"math"
 	"runtime"
 
@@ -38,7 +39,19 @@ func main() {
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
+	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
 	flag.Parse()
+
+	// Settings (U1) are client-only. Screenshots use the defaults so they
+	// don't depend on the machine, unless -settings names a file.
+	if *settingsPath == "" && *shot == "" {
+		if p, err := client.DefaultSettingsPath(); err == nil {
+			*settingsPath = p
+		} else {
+			fmt.Println("settings: no user config dir, using defaults:", err)
+		}
+	}
 
 	world, game, terrain := newGame(*seed, *useAI, *moon)
 
@@ -114,6 +127,8 @@ func main() {
 		Focus:     protocol.BodyID(*focus),
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
+		DemoPause:    *demoPause,
+		SettingsPath: *settingsPath,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
 			_, g, _ := newGame(*seed, *useAI, *moon)

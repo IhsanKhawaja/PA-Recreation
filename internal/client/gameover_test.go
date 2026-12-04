@@ -3,6 +3,8 @@ package client
 import (
 	"testing"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
@@ -43,24 +45,29 @@ func TestSpectatorMode(t *testing.T) {
 		t.Error("not spectating after game over (even as the winner)")
 	}
 
+	keys := DefaultActionMap()
 	cases := []struct {
-		key        rune
+		key        int32
 		canRestart bool
 		want       spectatorAction
 	}{
-		{keyEsc, true, specQuit},
-		{keyEsc, false, specQuit},
-		{keyEnter, true, specRestart},
-		{keyEnter, false, specNone},
-		{'r', true, specNone}, // letters stay reserved for hotkeys
-		{'s', true, specNone},
+		{rl.KeyEscape, true, specNone}, // Esc opens the pause menu instead of quitting (U1)
+		{rl.KeyEnter, true, specRestart},
+		{rl.KeyEnter, false, specNone},
+		{rl.KeyR, true, specNone}, // letters stay reserved for hotkeys
+		{rl.KeyS, true, specNone},
 	}
 	for _, c := range cases {
-		if got := spectatorKey(c.key, c.canRestart); got != c.want {
-			t.Errorf("key %q canRestart %v: %v, want %v", c.key, c.canRestart, got, c.want)
+		if got := spectatorKey(keys.ActionsFor(c.key), c.canRestart); got != c.want {
+			t.Errorf("key %s canRestart %v: %v, want %v", keyName(c.key), c.canRestart, got, c.want)
 		}
 	}
-	if gameOverHint(true) == gameOverHint(false) {
+	// Restart follows a rebind of Confirm.
+	_ = keys.Rebind(ActConfirm, rl.KeyF9)
+	if spectatorKey(keys.ActionsFor(rl.KeyF9), true) != specRestart || spectatorKey(keys.ActionsFor(rl.KeyEnter), true) != specNone {
+		t.Error("restart does not follow the Confirm binding")
+	}
+	if gameOverHint(true, keys) == gameOverHint(false, keys) {
 		t.Error("the hint should mention restart only when it is available")
 	}
 }
