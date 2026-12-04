@@ -940,3 +940,9 @@ Agent-driven development log. One entry per task.
 - **Tests:** tile layout at 1280x800 (no overlap with each other or the selection panel, inside the columns), hit test, every build-menu hotkey label equals its def's hotkey with no duplicates per menu, shortage check.
 - **What went wrong:** the first factory shot had its header squeezed to the width of the first tile (the header used the first row's width); it now uses the column width. The worktree guard refused compound commands, so the "before" shots came from a scratch copy with the hudraw diff reversed. The factory header text still says "row"; left for U6.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 — M2: metal and energy storage buildings
+- **Session/branch:** `sim/m2-storage-buildings`, PM-delegated subagent. Touched `internal/sim/defs`, `internal/client/models.go`, one sim test, docs.
+- **What worked:** two defs (Metal Storage +1000 metal, Energy Storage +3000 energy; 150 metal / 25 energy, 1200 HP) in the structure menu, hotkeys K and P, plus V5 models (banded squat cylinder; glowing tube with orb). The clamp already worked: refreshIncome recomputes Capacity each tick and econ.Step clamps Stored to it, so a test now pins it.
+- **What went wrong:** nothing notable. AI left unchanged (it never nears the cap), so no sweep was run.
+- **Steering:** PM-delegated subagent, no human steering.
