@@ -415,7 +415,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - The U6 hover tooltip shows the 3D model.
   - [x] **L2: units and buildings give off light** 👁. Each gives a small glow covering a handful of tiles around it. Do it cheaply, e.g. additive light decals, and keep 60 FPS at 500 units.
     - [ ] L2 follow-up: hide the pools in the icon view once I1 lands (only the `sys.mix` system-view gate applies today); air units glow smaller on the ground below, tune if it looks odd.
-  - [ ] **T1: double the tile count** (sim and client).
+  - [x] **T1: double the tile count** (sim and client). Geodesic frequency 45 (`planet.NewGeodesic`, `Config.Freq`): 20252 cells, moon 23 → 5292. Follow-ups: client fog rebuild and sim vision update roughly doubled (0.47→0.82 ms, 0.40→0.78 ms; 500-unit frame 5.3→6.7 ms) and could be made incremental; L2 light radii are world units (`lightTile` = 5), so "4 tiles" now spans about 5.6 of the smaller tiles.
     - Today there are 10242 cells. Icosphere levels jump 4× (level 6 = 40962), so doubling needs a geodesic frequency subdivision (about 20k cells) or a decision for Ihsan.
     - Cells are both the nav graph and the fog grid, so this changes the sim. It needs perf checks and a sweep.
   - [x] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
