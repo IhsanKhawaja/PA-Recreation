@@ -236,6 +236,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
   - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
   - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+- **Tooling**
+  - [x] **Demo flags fix** — `-demo-orbital` and `-demo-battle` broke after E1/G4. `-demo-orbital` builds the launcher by command, then spawns its 3 fighters and laser satellite directly (`SpawnUnit`; the commander's 2 metal/s couldn't pay for them before the AI won). `-demo-battle` plays the AI game to its end, picks the tick with the most shots near one spot, and replays a fresh world to it, so seeds 1–6 all find a fight. `cmd/game/demo_test.go` runs every sim-side demo headless, so a balance change that breaks one fails `go test`.
+    - [ ] Follow-up (demo fix): `-demo-air` with the AI on can lose raiders to an early AI attack before the capture (README says `-ai=false`, and the test only covers that). Spawning its units like `-demo-orbital` would make it AI-proof.
+    - [ ] Follow-up (demo fix): the best "fight" `-demo-battle` finds is now often only 7–8 shots (the commander-kill fight). If the hero image looks thin, aim at the biggest cluster of units instead of shots.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
