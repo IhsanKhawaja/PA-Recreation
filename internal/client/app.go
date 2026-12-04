@@ -34,6 +34,7 @@ type Config struct {
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
 	CamTilt          float64 // initial camera tilt in degrees when non-zero (CAM2)
+	DemoCam          string  // with SystemView: 'pan' or 'focus' stage the CAM3 free camera
 	// SystemView (-demo-system, S1) frames the whole home orbit around the
 	// sun, with orbit rings, instead of the focused body.
 	SystemView bool
@@ -129,7 +130,9 @@ type App struct {
 	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
 	unitR      *unitRenderer
-	icons      *iconSet    // selection panel icons, one per def (selectionpaneldraw.go, U4)
+	icons      *iconSet    // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
+	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
+	iconMode   bool        // I1: zoomed out far enough that units draw as icons
 	input      inputState  // selection, drag box, attack-move mode
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
@@ -192,7 +195,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	radius := a.bodyRadius(a.focus)
 	a.cam = NewOrbitCamera(radius)
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 {
-		a.cam.Yaw, a.cam.Pitch = cfg.CamYaw, cfg.CamPitch
+		a.cam.SetYawPitch(cfg.CamYaw, cfg.CamPitch)
 	}
 	if cfg.CamTilt != 0 {
 		a.cam.Tilt = clampTilt(cfg.CamTilt * math.Pi / 180)
@@ -265,6 +268,8 @@ func (a *App) Run() {
 	}
 	a.icons = newIconSet(a.unitR, a.defOrder)
 	defer a.icons.unload()
+	a.stratIcons = newStratIcons(a.defOrder)
+	defer a.stratIcons.unload()
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
@@ -278,6 +283,7 @@ func (a *App) Run() {
 
 	if a.cfg.SystemView {
 		a.setupSystemView() // sundraw.go
+		a.setupCamDemo()    // democam.go
 	}
 	demoSunAngle = a.cfg.DemoSunAngle
 	dt := 1.0 / float64(a.cfg.TickRate)
@@ -315,7 +321,7 @@ func (a *App) Run() {
 		alpha := a.acc / dt
 
 		a.updateSystemCam(frame, alpha, a.camControls(paused))
-		a.tiltInput(paused) // CAM2
+		a.rightDragInput(paused) // CAM3
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.anim.update(a.units, animStep(frame, paused))
@@ -459,8 +465,9 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
-	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view
+	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
 		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
+		a.drawLights(alpha)  // lights.go (L2): additive light pools
 		a.drawUnits()
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
@@ -472,7 +479,10 @@ func (a *App) draw(alpha float64) {
 	}
 	rl.EndMode3D()
 	a.endScene() // studio light for the selection panel's 3D icons
-	if a.sys.mix < 0.3 {
+	if a.showStratIcons() {
+		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
+	}
+	if !a.iconMode && a.sys.mix < 0.3 {
 		a.drawBars()
 	}
 
@@ -506,7 +516,7 @@ func (a *App) draw(alpha float64) {
 		a.keys.keys[ActCamUp] != d.keys[ActCamUp] || a.keys.keys[ActCamDown] != d.keys[ActCamDown] {
 		orbit = k(ActCamLeft) + "/" + k(ActCamRight) + "/" + k(ActCamUp) + "/" + k(ActCamDown)
 	}
-	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit   right-drag (nothing selected): tilt   scroll: zoom (far out: solar system)   %s: next planet   %s: cancel / menu",
+	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit (solar system: pan)   right-drag: rotate view   scroll: zoom (far out: solar system; zoom onto a planet to orbit it)   %s: next planet   %s: cancel / menu",
 		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)

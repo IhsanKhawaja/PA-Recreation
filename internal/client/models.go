@@ -150,7 +150,7 @@ func pair(p modelPart) []modelPart { return []modelPart{p, mirrorX(p)} }
 // visual language: team color on the main body, dark grey legs, tracks and
 // guns, glowing yellow nozzles only on builders (commander, fabricators,
 // factories), glowing cyan on energy and lasers.
-var modelParts = map[protocol.DefID][]modelPart{
+var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// Commander: the biggest, chunkiest bot. Wide torso, shoulder pads, a
 	// backpack, a gun on the right arm and a build nozzle on the left.
 	"commander": cat(
@@ -460,6 +460,21 @@ var modelParts = map[protocol.DefID][]modelPart{
 		cyl(colGrey, v(-0.175, 0.42, -0.303), 0.04, 0.5).rotated(0, 120, -143),
 		cyl(colGrey, v(-0.175, 0.42, 0.303), 0.04, 0.5).rotated(0, 240, -143),
 	},
+})
+
+// visualScale draws a model bigger (or smaller) than its def radius implies,
+// without touching the sim radius (V7: the raider was hard to see).
+var visualScale = map[protocol.DefID]float64{"bot_raider": 1.5}
+
+// applyVisualScale scales every part's position and size by visualScale.
+func applyVisualScale(t map[protocol.DefID][]modelPart) map[protocol.DefID][]modelPart {
+	for id, k := range visualScale {
+		for i := range t[id] {
+			p := &t[id][i]
+			p.at, p.size = p.at.Scale(k), p.size.Scale(k)
+		}
+	}
+	return t
 }
 
 // chassisFallback is the model drawn for a def with no entry in modelParts

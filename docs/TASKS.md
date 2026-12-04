@@ -405,15 +405,21 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
   - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
+  - [x] **CAM3: fully free camera** 👁. Quaternion-free frame (Dir, Up), no pole limits, right-drag rotates, middle-drag pans in system view, scroll onto a body focuses it. Follow-ups: right-drag no longer changes tilt (CAM2 drag removed; default 6.7° stays, `-tilt` works); unit orders in system view are still disabled.
+  - [x] **I1: strategic 2D icons** 👁 (done: `strategicicon*.go`; follow-ups: icon hover tooltip in icon view, health bars on icons, unit-count merge for dense clusters).
+  - [x] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
   - [ ] **I1: strategic 2D icons** 👁.
     - Design a simple 2D icon for every unit and building.
     - Zooming out toward the orbital layer, a little before CAM1's system view, draws units and buildings as these icons in team color.
     - The fabrication menus (U5 build/factory tiles, and U4 selection icons) use the 2D icons too.
     - The U6 hover tooltip shows the 3D model.
-  - [ ] **L2: units and buildings give off light** 👁. Each gives a small glow covering a handful of tiles around it. Do it cheaply, e.g. additive light decals, and keep 60 FPS at 500 units.
+  - [x] **L2: units and buildings give off light** 👁. Each gives a small glow covering a handful of tiles around it. Do it cheaply, e.g. additive light decals, and keep 60 FPS at 500 units.
+    - [ ] L2 follow-up: hide the pools in the icon view once I1 lands (only the `sys.mix` system-view gate applies today); air units glow smaller on the ground below, tune if it looks odd.
   - [ ] **T1: double the tile count** (sim and client).
     - Today there are 10242 cells. Icosphere levels jump 4× (level 6 = 40962), so doubling needs a geodesic frequency subdivision (about 20k cells) or a decision for Ihsan.
     - Cells are both the nav graph and the fog grid, so this changes the sim. It needs perf checks and a sweep.
+  - [x] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
+  - [ ] **C3: retaliation**.
   - [ ] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
   - [x] **C3: retaliation** (retaliate.go tests; combat.go updateRetaliation). Follow-up: a leash-exit retaliator stops where it is rather than walking back to its start.
     - A unit under attack fights back, even if idle or out of range, within a leash.

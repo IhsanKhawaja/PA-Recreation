@@ -73,12 +73,13 @@ func TestModelsRestOnGround(t *testing.T) {
 		if m == nil {
 			continue // reported by TestEveryDefHasAModel
 		}
-		if m.hi.Y <= m.lo.Y || m.hi.Y > 2.5 {
+		k := max(1, visualScale[d.ID]) // V7: some models are drawn bigger than their radius
+		if m.hi.Y <= m.lo.Y || m.hi.Y > 2.5*k {
 			t.Errorf("%s: height range %v..%v", d.ID, m.lo.Y, m.hi.Y)
 		}
 		// Footprint stays near the def radius (selection rings, spacing).
 		// Orbital units have no footprint: the laser satellite's panels may spread.
-		if r := math.Max(math.Max(-m.lo.X, m.hi.X), math.Max(-m.lo.Z, m.hi.Z)); r > 1.3 && d.Layer != protocol.LayerOrbital {
+		if r := math.Max(math.Max(-m.lo.X, m.hi.X), math.Max(-m.lo.Z, m.hi.Z)); r > 1.3*k && d.Layer != protocol.LayerOrbital {
 			t.Errorf("%s: reaches %v radii out, want <= 1.3", d.ID, r)
 		}
 		flies := d.Layer == protocol.LayerAir || d.Layer == protocol.LayerOrbital
