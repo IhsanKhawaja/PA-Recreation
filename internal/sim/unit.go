@@ -13,7 +13,8 @@ import (
 // atmosphere: a constant radius of OrbitRadiusFactor × the body's radius.
 // Bodies with air use Radius + OrbitAltitude (atmosphere.go) instead. The orbit
 // is a sphere, not a terrain-following altitude.
-const OrbitRadiusFactor = 1.3
+// AT2: 1.135 (was 1.3), the orbit height lowered to 45%.
+const OrbitRadiusFactor = 1.135
 
 // Unit is any entity on a body: mobile units and structures alike.
 // Lanes may ADD fields (call it out in the PR); never rename or remove them.

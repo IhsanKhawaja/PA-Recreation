@@ -146,7 +146,7 @@ func TestZoomTiltOffsetClamped(t *testing.T) {
 // orbital layers and at every higher altitude; 80° at the closest zoom.
 func TestZoomTiltHalfwayLayers(t *testing.T) {
 	td := airTerrain()
-	td.AirAltitude, td.OrbitAltitude = 180, 500
+	td.CamAirAltitude, td.CamOrbitAltitude = 180, 500
 	c := NewOrbitCamera(500)
 	c.TiltFar = tiltFarDist(td, 500)
 	if c.TiltFar != 500+340 {

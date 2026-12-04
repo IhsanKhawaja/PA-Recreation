@@ -140,6 +140,19 @@ func iconTriggerDist(minDist, farDist float64) float64 {
 	return farDist - float64(z*(farDist-minDist))
 }
 
+// iconTriggerScale (AT2) moves the icon trigger further out: the trigger
+// altitude above the surface is this many times the 9-degree tilt altitude.
+const iconTriggerScale = 1.35
+
+// scaleIconTrigger returns trig moved out so its altitude above the surface
+// (trig - radius) is iconTriggerScale times larger. 0 stays 0.
+func scaleIconTrigger(trig, radius float64) float64 {
+	if trig <= 0 {
+		return 0
+	}
+	return radius + float64(iconTriggerScale*(trig-radius))
+}
+
 // nextIconMode applies the thresholds with hysteresis. dist and radius are
 // the planet camera's distance (from the body center) and the focused body's
 // radius; trigger is iconTriggerDist (0 = use the old zoom thresholds).

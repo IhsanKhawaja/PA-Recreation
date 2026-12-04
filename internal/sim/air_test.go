@@ -46,7 +46,7 @@ func TestAirTakeoffClimbsSmoothly(t *testing.T) {
 		t.Fatal("factory did not spawn")
 	}
 	u := w.Units[len(w.Units)-1]
-	cruise := u.Def.CruiseAltitude
+	cruise := cruiseAltitude(u.Def, w.Body(u.Body))
 	prev := heightAboveGround(w, u)
 	if prev > u.Def.Radius+1e-6 {
 		t.Fatalf("new fighter starts %v above ground, want near the ground (<= %v)", prev, u.Def.Radius)

@@ -194,7 +194,7 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 	}
 	trig := 0.0
 	if a.cam.TiltFar > 0 {
-		trig = iconTriggerDist(a.cam.MinDist, far)
+		trig = scaleIconTrigger(iconTriggerDist(a.cam.MinDist, far), radius) // AT2
 	}
 	a.iconMode = nextIconMode(a.iconMode, a.cam.Dist, radius, trig, float64(iconBandFrac*(far-a.cam.MinDist)))
 	prev := a.sys.mix

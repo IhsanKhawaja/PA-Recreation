@@ -1116,3 +1116,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - Worked: `boxPick` now returns mobile units only (combat/support rule kept); `dragResult` is the one function both the release and the per-frame preview call, so they cannot differ. Preview feeds the ring pass and the U4 panel via `shownSel()`. Reused the existing projection pass; the preview itself costs ~1.6 us at 500 units.
 - Went wrong: the first screenshot still showed a full selection (demo auto-select) and no rings (drawSelection returned early on an empty real selection). Both fixed.
 - Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-04 - AT2: air/orbital layers 55% lower, icon trigger 35% further (👁)
+- **Worked:** sim factors x0.45 (air 0.405, orbit 1.125 atmosphere heights; moon fallbacks x0.45). The camera tilt curve and icon trigger read new additive `TerrainData.CamAirAltitude/CamOrbitAltitude` (the AT1 heights), so only the unit altitudes move; icon trigger altitude is x1.35 via `scaleIconTrigger`.
+- **Went wrong:** two old tests had hard-coded the 70 cruise (one only worked by coincidence of the body size); they now read `cruiseAltitude`. A `git reset --hard` was denied by the permission system, so the branch was synced with `merge --ff-only` instead.
+- **Steering:** PM-delegated subagent, no human steering.
