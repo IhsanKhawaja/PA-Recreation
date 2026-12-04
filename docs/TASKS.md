@@ -197,7 +197,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up (E1): the T19 urgent-build hold still looks only at metal. Energy now throttles builds, so it could hold for energy too.
   - [ ] Follow-up (E1): optional per-def "active energy" (a factory drawing extra energy/s while producing, on top of unit costs) was not needed; add it if factories should cost energy beyond their units.
 - **Client: readability**
-  - [ ] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3.
+  - [x] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3. `client/surfacedecal.go`: `projectCircle` / `projectRibbon` onto the exact rendered mesh, `decalBatch` draws every ring in one batch with a view-ray depth bias. Screenshots `docs/screenshots/v1-unit-slope-{before,after}.png`, `v1-structure-{before,after}.png`.
+    - [ ] Follow-up (V1): the hover ring and placement-ghost ring (`hudraw.go`), the transfer landing ring and the rally flag rings (`input.go`) still use flat `drawRing`. Move them onto `decalBatch` once U1 is done with those files (V2 can do the rally/landing ones).
+    - [ ] Follow-up (V1): if V6 (hex tiles) changes the terrain mesh, `planetMesh.surfaceAt` must follow the new triangles, or decals will float or sink again.
+    - [ ] Follow-up (V1): no move-order click marker exists yet. V2's markers should be built on `decalBatch.ring`.
   - [ ] **V2** — order lines and markers for selected units 👁 🔒 (needs P1).
   - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
   - [ ] **V4** — build beam from builder to target, dimmer at low efficiency 👁.

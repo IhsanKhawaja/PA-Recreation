@@ -297,15 +297,13 @@ func (a *App) drawSelection(alpha float64) {
 	if in := &a.input; in.landingShown {
 		a.drawLandingGhost(alpha)
 	}
+	a.drawSelectionRings(alpha) // painted on the terrain (V1, surfacedecal.go)
 	for i := range a.units {
 		v := &a.units[i]
 		if !a.input.sel.has(v.state.ID) {
 			continue
 		}
 		ground := v.ground.Add(v.up.Scale(1.5)) // just above the surface
-		for _, r := range []float64{v.radius * 1.25, v.radius * 1.35} {
-			drawRing(ground, v.up, r, selectColor)
-		}
 		if v.state.Rally != (mathx.Vec3{}) && v.state.Body != 0 {
 			drawRally(ground, a.bodyPos(v.state.Body, alpha).Add(v.state.Rally), v.state.Rally.Norm())
 		}
