@@ -468,8 +468,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
   - [ ] **SC1: feasibility scope** (docs/SCOPE.md): more planets, planet designer, every PA unit/building, multiplayer, expanded play menu.
   - [ ] **T2: cliffs, ravines and plateaus** 👁 (raise cell count 1.5–2× if needed; all start/metal regions reachable).
-  - [ ] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
-  - [ ] **I3: icons 9–28 px, appear 2.3× further out** 👁.
+  - [x] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
+  - [x] **I3: icons 9–28 px, appear 2.3× further out** 👁.
   - [ ] **I4: health bar under each icon**, hidden at full health 👁.
   - [ ] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
   - [ ] **M3: metal in clusters**; bigger planet = fewer, richer clusters.
