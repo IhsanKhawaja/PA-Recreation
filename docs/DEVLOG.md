@@ -1043,6 +1043,10 @@ Steering: PM-delegated subagent, no human steering.
 - **Went wrong:** the tilted planet camera's up is not perpendicular to its view, so the continuity test compares screen-right instead of up. The `-demo-system` setup had to set mix before entering, to keep its sun-centered framing.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-03 - holo icon fix (Round 6)
+
+Cause: the I1 hologram bake pass copied the icon render texture with a positive-height source rect, so the stored icon was flipped relative to what every consumer expects (they draw with negative height). Fix: bakeSrcRect with negative height. Hologram strength x0.7 (tint mix 0.7, scanline contrast 0.14, rim x0.7, alpha unchanged). Steering: PM-delegated subagent, no human steering.
+
 ## 2026-12-03 CAM5: tilt follows zoom
 
 - **Worked:** `zoomTilt` eases tilt with zoom; the existing pivot-on-surface tilt keeps the eye above ground at closest zoom (screenshot checked, plus a test on altitude and look direction). Picking uses the same `Camera3D`, so it follows.
