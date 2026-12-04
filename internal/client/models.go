@@ -175,7 +175,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// Bots: legs and an upright body. The fabricator is round with two arms
 	// ending in nozzles; the raider is slim with one long gun; the heavy is
 	// wide and squat with twin shoulder cannons.
-	"bot_fabricator": cat(
+	"fab_bot": cat(
 		legs(box(colDark, v(0.28, 0.28, 0), v(0.22, 0.56, 0.3))),
 		[]modelPart{
 			ball(colTeam, v(0, 0.95, 0), v(0.62, 0.48, 0.58)),
@@ -184,7 +184,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpArm, pair(cyl(colGrey, v(0.42, 1.1, 0.1), 0.06, 0.85).rotated(55, 0, -25))...),
 		in(grpArm, pair(ballR(colBuild, v(0.78, 1.54, 0.73), 0.12))...),
 	),
-	"bot_raider": cat(
+	"assault_bot": cat(
 		legs(box(colDark, v(0.22, 0.42, 0), v(0.18, 0.84, 0.28))),
 		[]modelPart{
 			box(colTeam, v(0, 1.2, 0.05), v(0.6, 0.72, 0.5)).rotated(12, 0, 0),
@@ -193,7 +193,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		in(grpBarrel, barrel(colDark, v(0.4, 1.2, -0.1), 0.08, 1.15)),
 	),
-	"bot_heavy": cat(
+	"artillery_bot": cat(
 		legs(box(colDark, v(0.38, 0.33, 0), v(0.34, 0.66, 0.5))),
 		[]modelPart{
 			box(colTeam, v(0, 1.0, 0), v(1.1, 0.68, 0.8)),
@@ -207,7 +207,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// front, turret and barrel; the scout is a wedge on four wheels; the
 	// fabricator is short and square, with a flatbed, a cab and a thick
 	// two-segment crane instead of a turret.
-	"vehicle_tank": cat(
+	"light_tank": cat(
 		in(grpBase, pair(box(colDark, v(0.6, 0.2, 0), v(0.34, 0.4, 1.9)))...),
 		[]modelPart{
 			box(colTeam, v(0, 0.47, -0.2), v(1.0, 0.34, 1.3)),
@@ -225,7 +225,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpTurret, box(colGrey, v(0, 0.7, -0.35), v(0.5, 0.18, 0.4))),
 		in(grpBarrel, barrel(colDark, v(0, 0.72, -0.2), 0.05, 0.9)),
 	),
-	"vehicle_fabricator": cat(
+	"fab_vehicle": cat(
 		in(grpBase, pair(box(colDark, v(0.6, 0.19, 0), v(0.3, 0.38, 1.3)))...),
 		[]modelPart{
 			box(colTeam, v(0, 0.42, 0), v(1.1, 0.3, 1.2)),
@@ -245,7 +245,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// Air: the fighter is a cone fuselage with swept wings and a tail fin; the
 	// bomber a fat fuselage with straight wings and two engines; the
 	// fabricator a quad-rotor drone.
-	"air_fighter": cat(
+	"fighter": cat(
 		[]modelPart{
 			cone(colTeam, v(0, 0.6, -0.9), 0.24, 2.0).rotated(90, 0, 0),
 			cyl(colDark, v(0, 0.6, -1.15), 0.17, 0.3).rotated(90, 0, 0),
@@ -253,7 +253,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		pair(wedge(colTeamDark, v(0.62, 0.6, -0.4), v(0.05, 0.8, 0.9)).rotated(0, 0, -90)),
 	),
-	"air_bomber": cat(
+	"bomber": cat(
 		[]modelPart{
 			cyl(colTeam, v(0, 0.6, -0.9), 0.36, 1.6).rotated(90, 0, 0),
 			ball(colTeamDark, v(0, 0.6, 0.7), v(0.36, 0.32, 0.4)),
@@ -263,7 +263,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		pair(cyl(colDark, v(0.6, 0.5, -0.4), 0.12, 0.6).rotated(90, 0, 0)),
 	),
-	"air_fabricator": cat(
+	"fab_air": cat(
 		[]modelPart{
 			ball(colTeam, v(0, 0.6, 0), v(0.42, 0.3, 0.42)),
 			box(colDark, v(0, 0.66, 0), v(1.7, 0.07, 0.1)).rotated(0, 45, 0),
@@ -280,7 +280,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// Naval: pointed hulls. The frigate has a bridge, mast and one turret;
 	// the destroyer is longer with a funnel and turrets fore and aft; the
 	// fabricator is short and wide with a crane.
-	"naval_frigate": cat(
+	"frigate": cat(
 		hull(colTeam, 0.8, 2.2, 0.6, 0.3),
 		[]modelPart{
 			box(colLight, v(0, 0.45, -0.25), v(0.5, 0.3, 0.6)),
@@ -289,7 +289,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpTurret, cyl(colGrey, v(0, 0.3, 0.45), 0.17, 0.14)),
 		in(grpBarrel, barrel(colDark, v(0, 0.38, 0.5), 0.04, 0.5)),
 	),
-	"naval_destroyer": cat(
+	"destroyer": cat(
 		hull(colTeam, 0.75, 2.3, 0.6, 0.32),
 		[]modelPart{
 			box(colLight, v(0, 0.5, -0.1), v(0.5, 0.36, 0.7)),
@@ -302,7 +302,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpTurret2, cyl(colGrey, v(0, 0.32, -0.8), 0.17, 0.14)),
 		in(grpBarrel2, pair(cyl(colDark, v(0.05, 0.4, -0.85), 0.03, 0.4).rotated(-90, 0, 0))...),
 	),
-	"naval_fabricator": cat(
+	"fab_ship": cat(
 		hull(colTeam, 1.0, 1.8, 0.25, 0.3),
 		[]modelPart{
 			box(colGrey, v(0, 0.32, 0.05), v(0.85, 0.04, 1.1)),
@@ -359,7 +359,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			cyl(colTeam, v(0, 1.55, 0), 0.45, 0.1),
 		},
 	),
-	"defense_turret": cat(
+	"laser_tower": cat(
 		[]modelPart{
 			cyl(colDark, v(0, 0, 0), 0.9, 0.28),
 			cyl(colGrey, v(0, 0.28, 0), 0.42, 0.55),
@@ -464,7 +464,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 
 // visualScale draws a model bigger (or smaller) than its def radius implies,
 // without touching the sim radius (V7: the raider was hard to see).
-var visualScale = map[protocol.DefID]float64{"bot_raider": 1.5}
+var visualScale = map[protocol.DefID]float64{"assault_bot": 1.5}
 
 // applyVisualScale scales every part's position and size by visualScale.
 func applyVisualScale(t map[protocol.DefID][]modelPart) map[protocol.DefID][]modelPart {
@@ -481,11 +481,11 @@ func applyVisualScale(t map[protocol.DefID][]modelPart) map[protocol.DefID][]mod
 // (the -fakeunits stress-test defs, or a def added without a model): a real
 // model of the same chassis, so the shape class still reads.
 var chassisFallback = [...]protocol.DefID{
-	protocol.ChassisSphere:   "bot_heavy",
-	protocol.ChassisBox:      "vehicle_tank",
-	protocol.ChassisCone:     "air_fighter",
-	protocol.ChassisFlatBox:  "naval_frigate",
-	protocol.ChassisCylinder: "defense_turret",
+	protocol.ChassisSphere:   "artillery_bot",
+	protocol.ChassisBox:      "light_tank",
+	protocol.ChassisCone:     "fighter",
+	protocol.ChassisFlatBox:  "frigate",
+	protocol.ChassisCylinder: "laser_tower",
 	protocol.ChassisBlock:    "bot_factory",
 	protocol.ChassisOrbital:  "orbital_fighter",
 }

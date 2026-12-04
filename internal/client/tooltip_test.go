@@ -36,7 +36,7 @@ func TestTooltipExtractorShowsProduction(t *testing.T) {
 }
 
 func TestTooltipTankShowsDPS(t *testing.T) {
-	s := tipFor(t, "vehicle_tank", 0)
+	s := tipFor(t, "light_tank", 0)
 	// 70 damage every 2s = 35 DPS.
 	for _, want := range []string{"70 dmg/hit, 35 DPS", "Range 100", "land/naval", "HP 900", "Speed 22"} {
 		if !strings.Contains(s, want) {

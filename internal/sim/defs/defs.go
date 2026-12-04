@@ -168,7 +168,7 @@ const (
 
 	MetalExtractor protocol.DefID = "metal_extractor"
 	EnergyPlant    protocol.DefID = "energy_plant"
-	DefenseTurret  protocol.DefID = "defense_turret"
+	DefenseTurret  protocol.DefID = "laser_tower"
 	MetalStorage   protocol.DefID = "metal_storage"
 	EnergyStorage  protocol.DefID = "energy_storage"
 	BotFactory     protocol.DefID = "bot_factory"
@@ -176,21 +176,21 @@ const (
 	AirFactory     protocol.DefID = "air_factory"
 	NavalFactory   protocol.DefID = "naval_factory"
 
-	BotFabricator protocol.DefID = "bot_fabricator"
-	BotRaider     protocol.DefID = "bot_raider"
-	BotHeavy      protocol.DefID = "bot_heavy"
+	BotFabricator protocol.DefID = "fab_bot"
+	BotRaider     protocol.DefID = "assault_bot"
+	BotHeavy      protocol.DefID = "artillery_bot"
 
-	VehicleFabricator protocol.DefID = "vehicle_fabricator"
+	VehicleFabricator protocol.DefID = "fab_vehicle"
 	VehicleScout      protocol.DefID = "vehicle_scout"
-	VehicleTank       protocol.DefID = "vehicle_tank"
+	VehicleTank       protocol.DefID = "light_tank"
 
-	AirFabricator protocol.DefID = "air_fabricator"
-	AirFighter    protocol.DefID = "air_fighter"
-	AirBomber     protocol.DefID = "air_bomber"
+	AirFabricator protocol.DefID = "fab_air"
+	AirFighter    protocol.DefID = "fighter"
+	AirBomber     protocol.DefID = "bomber"
 
-	NavalFabricator protocol.DefID = "naval_fabricator"
-	NavalFrigate    protocol.DefID = "naval_frigate"
-	NavalDestroyer  protocol.DefID = "naval_destroyer"
+	NavalFabricator protocol.DefID = "fab_ship"
+	NavalFrigate    protocol.DefID = "frigate"
+	NavalDestroyer  protocol.DefID = "destroyer"
 
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
@@ -281,7 +281,7 @@ var All = []Def{
 		Storage: cost(0, 3000),
 	},
 	{
-		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
+		ID: DefenseTurret, Name: "Laser Tower", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
 		Radius: 6, MaxHealth: 1500, Cost: cost(150, 50),
 		Turreted:   true,
@@ -315,20 +315,20 @@ var All = []Def{
 
 	// Bots (sphere, land).
 	{
-		ID: BotFabricator, Name: "Bot Fabricator", Kind: unit, Layer: land,
+		ID: BotFabricator, Name: "Rigger", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "f",
 		Radius: 4, MaxHealth: 200, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(50, 150),
 		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
 	},
 	{
-		ID: BotRaider, Name: "Raider Bot", Kind: unit, Layer: land,
+		ID: BotRaider, Name: "Scrapper", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
 		Radius: 3, MaxHealth: 150, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(40, 120),
 		Weapon:     Weapon{Damage: 8, Range: 60, Reload: 0.5, ProjectileSpeed: 150, Targets: surface, Muzzle: Muzzle{Height: 3.6, Forward: 3.15, Side: 1.2}},
 		SightRange: 78,
 	},
 	{
-		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
+		ID: BotHeavy, Name: "Lobber", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
 		Radius: 5, MaxHealth: 560, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 300),
 		Weapon:     Weapon{Damage: 55, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
@@ -337,13 +337,13 @@ var All = []Def{
 
 	// Vehicles (box, land).
 	{
-		ID: VehicleFabricator, Name: "Vehicle Fabricator", Kind: unit, Layer: land,
+		ID: VehicleFabricator, Name: "Wrench", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "f",
 		Radius: 5, MaxHealth: 350, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 180),
 		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
 	},
 	{
-		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
+		ID: VehicleScout, Name: "Scout", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 180),
 		Turreted:   true,
@@ -351,7 +351,7 @@ var All = []Def{
 		SightRange: 91,
 	},
 	{
-		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
+		ID: VehicleTank, Name: "Bulwark", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
 		Turreted:   true,
@@ -361,20 +361,20 @@ var All = []Def{
 
 	// Air (cone, air).
 	{
-		ID: AirFabricator, Name: "Air Fabricator", Kind: unit, Layer: air,
+		ID: AirFabricator, Name: "Hoverwright", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
 		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(80, 240),
 		BuildRate: 10, BuildRange: 40, Builds: structureMenu,
 	},
 	{
-		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
+		ID: AirFighter, Name: "Kite", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
 		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(80, 320),
 		Weapon:     Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly, Muzzle: Muzzle{Height: 2.4, Forward: 4.4}},
 		SightRange: 91,
 	},
 	{
-		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
+		ID: AirBomber, Name: "Anvil", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
 		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(160, 640),
 		Weapon:     Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface, Muzzle: Muzzle{Height: 1.5}},
@@ -383,13 +383,13 @@ var All = []Def{
 
 	// Naval (flat box, naval).
 	{
-		ID: NavalFabricator, Name: "Naval Fabricator", Kind: unit, Layer: naval,
+		ID: NavalFabricator, Name: "Shipwright", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
 		Radius: 6, MaxHealth: 500, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 300),
 		BuildRate: 12, BuildRange: 40, Builds: structureMenu,
 	},
 	{
-		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
+		ID: NavalFrigate, Name: "Sentinel", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
 		Turreted:   true,
@@ -397,7 +397,7 @@ var All = []Def{
 		SightRange: 143,
 	},
 	{
-		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
+		ID: NavalDestroyer, Name: "Cutlass", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 900),
 		Turreted:   true,

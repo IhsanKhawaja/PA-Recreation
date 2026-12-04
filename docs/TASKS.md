@@ -377,7 +377,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - R5: radar 🔒
   - R6: wreckage and reclaim
   Each is ticked here when done.
-  - [ ] R1 · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
+  - [x] R1 *(done: defs renamed to the PA_UNITS.md IDs, display names set; vehicle_scout and orbital defs keep their IDs until R2)* · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
 
 - **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):
   - [x] **L1: brighter world** 👁 *(done: fogLight 0.45 to 0.61, ambientTerrain 0.15 to 0.164, ambientUnits 0.22 to 0.241, new lightExposure 1.05)*. The world is too dark.

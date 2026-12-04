@@ -1046,3 +1046,7 @@ Steering: PM-delegated subagent, no human steering.
 ## 2026-12-03 - holo icon fix (Round 6)
 
 Cause: the I1 hologram bake pass copied the icon render texture with a positive-height source rect, so the stored icon was flipped relative to what every consumer expects (they draw with negative height). Fix: bakeSrcRect with negative height. Hologram strength x0.7 (tint mix 0.7, scanline contrast 0.14, rim x0.7, alpha unchanged). Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - R1 unit naming
+
+Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot, fab_vehicle, light_tank, fab_air, fighter, bomber, fab_ship, frigate, destroyer, laser_tower) and set the display names (Rigger, Scrapper, Lobber, Wrench, Bulwark, Hoverwright, Kite, Anvil, Shipwright, Sentinel, Cutlass, Laser Tower). `DefInfo.Name` already was the display name and the client already shows only that, so no protocol change. Go constant names are unchanged. `vehicle_scout` (now "Scout") has no table slot, so it stays until R2. Sweep 1-40 is identical to main except for the renamed IDs in the "built" line. The simbench -ai 1,2 hash changes because the IDs are hashed. Added TestDisplayNames. Steering: PM-delegated subagent, no human steering.
