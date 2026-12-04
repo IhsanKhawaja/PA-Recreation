@@ -411,6 +411,10 @@ without the client importing the sim.
   and then bisects to 1e-5 world units (~6 µs). The inner sphere is pulled in by 1e-6 radii, so a ray ending on
   a flat sea (which *is* the minimum surface) can't be missed by rounding (T7a fix). The client passes `max(height, sea)` to pick what is
   drawn; the sim would pass ground heights.
+- `NewDual(cells, tris)` (V6, used by the client's hex tiles): the dual mesh. One tile per cell (12
+  pentagons, the rest hexagons), corners at the triangles' spherical circumcenters, rings CCW from outside,
+  plus the neighbor across each tile edge. Tiles are exactly the cells' Voronoi regions, so a direction lies
+  in tile `c` iff `Nearest` returns `c`: drawn tiles and nav cells are the same thing.
 - `planet.Planet` wraps these as `CellAt`, `CellAtFrom`, `HeightAt`, `HeightAtFrom` and `WaterAt`.
   Passability is per cell (`Water[cell]`), so point queries agree with the nav graph.
 
@@ -636,10 +640,23 @@ raylib v0.63 binds the names `vertexPosition`, `vertexNormal`, `vertexColor`, `i
 `matModel` and `colDiffuse` automatically. Materials *borrow* the shaders through `borrowedMaterial`,
 which restores the default shader before `UnloadMaterial`, so a shared shader is never unloaded twice.
 
-**Planet mesh (`planetmesh.go`).** One raylib `Mesh` per body. Water vertices are flattened to sea
-level and colored by depth; land comes from a height ramp. The vertex colors are **unlit albedo** and
-the shader applies the sun. Metal spots are instanced bright-gold cylinder pads, mostly emissive so they
-stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
+**Planet mesh (`planetmesh.go`, `hextiles.go`, V6).** Each cell is one flat-colored hex tile of
+`geo.Dual`, built once at load and split into chunks of ≤65k vertices (16-bit indices), one raylib
+`Mesh` each. Every tile has its own vertices, so nothing is interpolated between tiles. Colors are 7
+discrete biome bands (`biomeOf`: deep/shallow water by depth, then beach, grass, hills, rock, snow by
+height above sea level). Each face has a thin rim band with its own vertices, so `Settings.Graphics.TileOutlines`
+darkens it by rewriting colors only (like fog). Two styles (`Settings.Graphics.TerrainStyle`, `-terrain`):
+- `tiles` (a, default): a land tile is cut from the old smooth triangles (the kite of each triangle nearest
+  its cell), lit with one smooth normal per tile, so the land *surface* is unchanged. Water tiles are
+  flat at sea level, with a short wall where land meets them.
+- `terraced` (b): every tile is a flat fan at `max(height, sea)` with walls down to lower neighbors.
+
+`tileSurface` is the pure description of that surface: `at(dir)` (point, normal, tile), `ray` (picking:
+128-step march plus bisection), and `lift(dir)`. The sim snaps units to the interpolated smooth surface,
+so `interpolateUnits` and the placement ghost add `lift` radially to put units on the drawn tile (≈0
+on land in (a); up to half a terrace step in (b)). The vertex colors are **unlit albedo** and the shader
+applies the sun. Metal spots are instanced bright-gold cylinder pads at their tile's center, mostly
+emissive so they stay easy to find from the default camera.
 
 **Units (`units.go`, `models.go`, `chassis.go`, `unitdraw.go`) — V5 models.**
 - `interpolateUnits` merge-joins `prev`/`curr` by ID and lerps `Pos` and `Forward`. New units are drawn
@@ -764,7 +781,8 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 V2 order markers and V3 holograms are meant to reuse them.
 - `planetMesh.surfaceAt(dir)` returns the exact point on the *rendered* mesh along a planet-local direction
   (the `geo.Locator` triangle, intersected as a plane, not an interpolated height) and that triangle's
-  normal. `App.surfaceOf(body)` hands it out as a `surfaceFunc`, so the projection math is tested without a GPU.
+  normal. Since V6 it asks `tileSurface.at`, the drawn tile face; the triangle path remains only for meshes
+  built without tiles (GPU-free tests). `App.surfaceOf(body)` hands it out as a `surfaceFunc`, so the projection math is tested without a GPU.
 - `projectCircle(surf, center, radius, n)` samples a circle on the tangent plane at `center` (at least
   `n` points, and never more than `decalStep` = 1 unit apart), moves each point radially onto the surface,
   and lifts it `decalLift` = 0.15 along the normal. `projectRibbon` returns paired inner/outer edges.

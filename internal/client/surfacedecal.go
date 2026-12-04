@@ -94,10 +94,16 @@ func projectRibbon(surf surfaceFunc, center mathx.Vec3, radius, width float64, n
 
 // surfaceAt is the planet's surfaceFunc: the exact point on the rendered
 // mesh (the planar triangle the ray from the center along dir crosses) and
-// that triangle's normal.
+// that triangle's normal. With hex tiles (V6, hextiles.go) it is the drawn
+// tile face instead; the triangle path remains for meshes without tiles.
 func (pm *planetMesh) surfaceAt(dir mathx.Vec3) (mathx.Vec3, mathx.Vec3, bool) {
 	if pm == nil || pm.loc == nil {
 		return mathx.Vec3{}, mathx.Vec3{}, false
+	}
+	if pm.tiles != nil {
+		p, n, c := pm.tiles.at(dir, pm.decalHint)
+		pm.decalHint = c
+		return p, n, true
 	}
 	t, _ := pm.loc.TriangleFrom(dir, pm.decalHint)
 	if t < 0 {

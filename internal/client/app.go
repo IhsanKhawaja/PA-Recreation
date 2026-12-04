@@ -74,6 +74,12 @@ type Config struct {
 	// is the frame number / 60, so -frames picks a repeatable moment.
 	DemoAnim bool
 
+	// TerrainStyle, if set ("tiles" or "terraced"), overrides
+	// Settings.Graphics.TerrainStyle (V6; cmd/game -terrain). Outlines
+	// forces tile outlines on (cmd/game -outlines).
+	TerrainStyle string
+	Outlines     bool
+
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
 	Restart func() Sim
@@ -241,7 +247,7 @@ func (a *App) Run() {
 	}
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
-		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon))
+		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.terrainStyle(), a.tileOutlines()))
 	}
 	a.updateFog(true) // fog.go (G7)
 	defer func() {

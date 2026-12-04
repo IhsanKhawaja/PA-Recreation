@@ -59,7 +59,7 @@ func (a *App) drawPlacementGhost(alpha float64) {
 	}
 	shape := shapeOf(info.Chassis)
 	up := in.place.Pos.Norm()
-	ground := a.bodyPos(in.placeBody, alpha).Add(in.place.Pos)
+	ground := a.bodyPos(in.placeBody, alpha).Add(a.liftLocal(in.placeBody, in.place.Pos))
 	xf := instanceTransform(shape, ground, up, mathx.Vec3{}, info.Radius, 1)
 	a.unitR.scratch = append(a.unitR.scratch[:0], toMatrix(xf))
 	a.unitR.drawBucket(shape.mesh, col, a.unitR.scratch)
