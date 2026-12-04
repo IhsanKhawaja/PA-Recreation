@@ -59,7 +59,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - Static data (terrain as `TerrainData`, definitions as `DefInfo`) is sent once rather than in
   every snapshot. The client never imports `sim/defs`.
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
-  set per body in the sim (`sim.HomeAtmosphere`). The client draws it last in the world pass
+  set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
+  body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)
+  and sends them on `TerrainData` for the client's icon-view and tilt thresholds. The client draws it last in the world pass
   (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
