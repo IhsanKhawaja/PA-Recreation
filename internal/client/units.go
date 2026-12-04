@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -24,6 +25,7 @@ type unitView struct {
 	xform  affine     // unit frame -> world space for its model (modelFrame)
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
+	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
@@ -101,6 +103,7 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 }
 
 func (a *App) drawUnits() {
+	a.markTinyModels()
 	a.unitR.draw(a.units)
 	// Units in transit between bodies are tiny at system scale: ring them.
 	for i := range a.units {
@@ -136,4 +139,43 @@ func (v *unitView) describe() string {
 		name = string(v.state.Def)
 	}
 	return fmt.Sprintf("unit %d  %s  player %d  hp %.0f/%.0f", v.state.ID, name, v.state.Owner, v.state.Health, v.state.MaxHealth)
+}
+
+// tinyModelFrac is how small a model may be, as a fraction of the strategic
+// icon over it, before it is not drawn: the icon hides it.
+const tinyModelFrac = 1.0
+
+// modelPx is the projected diameter in pixels of a shape of the given radius,
+// dist away from a camera with vertical field of view fovyDeg, on a
+// screenH-pixel-tall screen. Pure.
+func modelPx(radius, dist, screenH, fovyDeg float64) float64 {
+	if dist <= 0 {
+		return math.Inf(1)
+	}
+	return 2 * radius * screenH / (2 * dist * math.Tan(fovyDeg*math.Pi/360))
+}
+
+// modelTooSmall reports whether a model of mPx pixels across hides under an
+// icon of iconPx pixels. Pure.
+func modelTooSmall(mPx, iconPx float64) bool { return mPx < tinyModelFrac*iconPx }
+
+// markTinyModels sets unitView.tiny for every unit this frame. Only while the
+// I1 icons show: they cover the model, so skipping it (and its shadow) is
+// nearly invisible and saves most of the per-frame cost at 500 units. Near
+// zoom marks nothing, so it costs nothing there.
+func (a *App) markTinyModels() {
+	if !a.showStratIcons() {
+		for i := range a.units {
+			a.units[i].tiny = false
+		}
+		return
+	}
+	pos := a.camView().Pos
+	h := float64(rl.GetScreenHeight())
+	fovy := float64(a.camera3D().Fovy)
+	for i := range a.units {
+		v := &a.units[i]
+		d := v.center.Sub(pos).Len()
+		v.tiny = modelTooSmall(modelPx(v.radius, d, h, fovy), iconScreenPx(v.info, d))
+	}
 }
