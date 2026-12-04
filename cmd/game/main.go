@@ -35,6 +35,7 @@ func main() {
 	demoBeam := flag.String("demo-beams", "", "with -screenshot: commander, two assisting fabricators and a factory all building (V4 build beams): 'full' (100% efficiency) or 'low' (metal stalled, below 60%)")
 	demoHolo := flag.Bool("demo-holograms", false, "with -screenshot: commander queues 5 energy plants, the first is under construction, commander selected (V3 build-queue holograms)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
+	demoShot := flag.Bool("demo-shots", false, "with -screenshot -ai=false: a turret, tank, heavy bot and the commander fire a volley at unarmed targets, camera side-on so the shots show leaving the barrels (C1)")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
 	demoOrd := flag.Int("demo-orders", 0, "with -screenshot: spawn units with order queues next to the commander and select them (V2 order lines): a raider with 4 waypoints, a group of this many tanks, an attack and an attack-move; above 6 every tank also queues 2 more waypoints (stress test)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
@@ -125,6 +126,14 @@ func main() {
 			if *dist == 0 {
 				*dist = 1.3
 			}
+		}
+	}
+
+	// -demo-shots spawns shooters and targets beside the commander and runs
+	// until a volley has just been fired, then looks along the row.
+	if *demoShot && *shot != "" {
+		if dir, ok := demoShots(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
 
