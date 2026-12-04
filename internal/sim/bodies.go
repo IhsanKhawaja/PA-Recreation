@@ -97,6 +97,7 @@ func newMoon(cfg Config) *Body {
 		Freq:          moonFreq(cfg.Freq),
 		WaterFraction: MoonWaterFraction,
 		MetalSpots:    MoonMetalSpots,
+		Cliffs:        cfg.Cliffs,
 	})
 	return &Body{
 		ID:      MoonID,

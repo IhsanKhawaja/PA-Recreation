@@ -21,6 +21,7 @@ type Params struct {
 	MetalSpots    int     // desired number of metal spots (on land), in clusters (M3)
 	ClusterSize   int     // metal spots per cluster; 0 = from the cell count (ClusterSizeFor)
 	Relief        float64 // max height deviation as a fraction of Radius; 0 = default
+	Cliffs        bool    // add plateaus, ravines and cliffs (T2, cliffs.go)
 }
 
 // Planet is a generated terrain. Index i means cell i in every per-cell slice.
@@ -30,6 +31,7 @@ type Planet struct {
 	Cells      []mathx.Vec3 // unit direction per cell
 	Heights    []float64    // absolute ground radius per cell
 	Water      []bool       // Heights[i] < SeaLevel
+	Cliff      []bool       // cliff rim cell (T2, cliffs.go): impassable for land units; never water
 	Triangles  []int32
 	Neighbors  [][]int32
 	MetalSpots []int32 // land cell indices, ascending
@@ -68,6 +70,12 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	// with a random offset so different seeds sample different regions.
 	cont, detail := NewNoise(rng), NewNoise(rng)
 	off := mathx.V3(float64(rng.Float64()*100), float64(rng.Float64()*100), float64(rng.Float64()*100))
+	// The smooth relief leaves room for one terrace step up (T2), so heights
+	// stay within ±Relief.
+	base := p.Relief
+	if p.Cliffs {
+		base = max(p.Relief-cliffStep, float64(p.Relief*0.5))
+	}
 	raw := make([]float64, len(pl.Cells))
 	for i, d := range pl.Cells {
 		q := d.Add(off)
@@ -82,7 +90,7 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	}
 	for i, v := range raw {
 		t := float64((v-lo)/span*2) - 1 // -1..1
-		pl.Heights[i] = float64(p.Radius * (1 + float64(t*p.Relief)))
+		pl.Heights[i] = float64(p.Radius * (1 + float64(t*base)))
 	}
 
 	// Sea level at the WaterFraction percentile, so every seed has land and water.
@@ -99,6 +107,10 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	}
 	for i, h := range pl.Heights {
 		pl.Water[i] = h < pl.SeaLevel
+	}
+
+	if p.Cliffs {
+		addCliffs(pl, featureSeed(cont, detail, off))
 	}
 
 	size := p.ClusterSize
@@ -169,8 +181,8 @@ func placeMetal(rng *rand.Rand, pl *Planet, n, size int) ([]int32, []MetalCluste
 	}
 
 	var land []int32
-	for i, w := range pl.Water {
-		if !w {
+	for i := range pl.Water {
+		if pl.Walkable(int32(i)) {
 			land = append(land, int32(i))
 		}
 	}
@@ -292,7 +304,7 @@ func placeMetal(rng *rand.Rand, pl *Planet, n, size int) ([]int32, []MetalCluste
 }
 
 // clusterAt picks want spot cells around center: land cells connected to it
-// over land, between clusterInner and ClusterRadius from it, at least
+// over walkable land, between clusterInner and ClusterRadius from it, at least
 // clusterSpotGap apart. It tries a random order first (varied shapes) and
 // nearest-first second (tightest packing). nil if want spots don't fit.
 func clusterAt(rng *rand.Rand, pl *Planet, center int32, want int) []int32 {
@@ -309,7 +321,7 @@ func clusterAt(rng *rand.Rand, pl *Planet, center int32, want int) []int32 {
 			cand = append(cand, c)
 		}
 		for _, nb := range pl.Neighbors[c] {
-			if !pl.Water[nb] && pl.Cells[nb].Dot(dir) >= cosR && !slices.Contains(seen, nb) {
+			if pl.Walkable(nb) && pl.Cells[nb].Dot(dir) >= cosR && !slices.Contains(seen, nb) {
 				seen = append(seen, nb)
 			}
 		}
@@ -355,9 +367,17 @@ func cmpFloat(a, b float64) int {
 	return 0
 }
 
-// LandComponents labels each land cell with its landmass (connected land
-// cells, labels in order of the lowest cell index); water cells get -1.
+// LandComponents labels each walkable land cell (Walkable: land, not a
+// cliff) with its connected region, labels in order of the lowest cell index;
+// water and cliff cells get -1. Ramps (T2) join every region of a landmass, so
+// this matches the landmasses except for the cliff cells themselves, and it
+// matches nav's land layer exactly.
 func (pl *Planet) LandComponents() []int32 {
+	return pl.components(pl.Walkable)
+}
+
+// components labels the connected regions of cells where in holds; other cells get -1.
+func (pl *Planet) components(in func(int32) bool) []int32 {
 	comp := make([]int32, len(pl.Cells))
 	for i := range comp {
 		comp[i] = -1
@@ -365,7 +385,7 @@ func (pl *Planet) LandComponents() []int32 {
 	var next int32
 	var stack []int32
 	for i := range pl.Cells {
-		if pl.Water[i] || comp[i] >= 0 {
+		if !in(int32(i)) || comp[i] >= 0 {
 			continue
 		}
 		comp[i] = next
@@ -374,7 +394,7 @@ func (pl *Planet) LandComponents() []int32 {
 			c := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
 			for _, nb := range pl.Neighbors[c] {
-				if !pl.Water[nb] && comp[nb] < 0 {
+				if in(nb) && comp[nb] < 0 {
 					comp[nb] = next
 					stack = append(stack, nb)
 				}
