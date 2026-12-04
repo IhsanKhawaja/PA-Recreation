@@ -38,6 +38,12 @@
 // distinct targets, and the launcher builds escort fighters with the first
 // satellites.
 //
+// G7 fog of war (fog.go): the AI gets the snapshot its own team sees, so it
+// knows only enemies in its vision. It remembers where the enemy commander
+// was last seen (before that, the enemy start: known map info), attacks it
+// by ID only while it is in sight, and searches metal spots once a
+// remembered spot turns out empty.
+//
 // Determinism: decisions depend only on the snapshots it is given and its own
 // state. It uses no randomness, iterates slices in ID order, and never ranges
 // over a map.
@@ -267,6 +273,17 @@ type Player struct {
 	sent       []protocol.EntityID // landers sent with CmdTransfer, by ID
 	hold       bool                // non-urgent factory production is held for an urgent build (T19)
 
+	// Fog of war memory (G7, fog.go).
+	starts    []mathx.Vec3 // every player's start position on body 1 (SetStarts), index = ID-1
+	guessed   bool         // the enemy start has been put into memory (once)
+	memCmdr   contact      // where the enemy commander was last seen (or the enemy start)
+	memOK     bool         // memCmdr is still believed (not looked at and found empty)
+	lastKnown mathx.Vec3   // the last memCmdr position, where a search starts
+	searched  []bool       // per td.MetalSpots entry: looked at since the commander was last seen
+	// enemyCmdr (below) is the enemy commander seen now, else remembered;
+	// haveEnemy says it is set; seeCmdr says it is in this snapshot, so it
+	// can be attacked by ID.
+
 	// Rebuilt by observe on every Think.
 	tick        uint64
 	alive       bool
@@ -281,6 +298,7 @@ type Player struct {
 	turrets     []contact // the AI's own finished armed structures, by ID
 	enemyCmdr   contact
 	haveEnemy   bool
+	seeCmdr     bool
 	enemyAir    int // armed enemy air units on the AI's body
 	myAA        int // the AI's finished combat units that can hit air
 	enemyOrbit  int // armed enemy orbital units on the AI's body
@@ -481,6 +499,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		}
 	}
+	p.remember(s, commander)
 	if commander == nil {
 		p.alive = false
 		return
@@ -1241,8 +1260,10 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 		Units: ids, Body: p.td.Body, Pos: rally})
 }
 
-// waveTarget is what waves attack: the enemy commander, or else the enemy
-// structure closest to the base. ok is false when there is nothing to attack.
+// waveTarget is what waves attack: the enemy commander (seen or
+// remembered), or else the visible enemy structure closest to the base, or
+// else a metal spot to search (fog of war, G7). ok is false when there is
+// nothing to attack or search.
 func (p *Player) waveTarget() (contact, bool) {
 	if p.haveEnemy {
 		return p.enemyCmdr, true
@@ -1255,7 +1276,13 @@ func (p *Player) waveTarget() (contact, bool) {
 			best, bestD = e, d
 		}
 	}
-	return best, bestD >= 0
+	if bestD >= 0 {
+		return best, true
+	}
+	if pos, ok := p.searchTarget(); ok { // fog: nothing known, go and look (G7)
+		return contact{pos: pos, layer: protocol.LayerLand}, true
+	}
+	return contact{}, false
 }
 
 // guards returns the strength of the enemy's armed units and turrets within
@@ -1390,7 +1417,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 			if s.role != roleWave || s.wave != w.n {
 				continue
 			}
-			if p.haveEnemy && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
+			if p.seeCmdr && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
 				if s.orders == 0 || s.aimID != p.enemyCmdr.id {
 					s.order(roleWave, p.enemyCmdr.pos, p.enemyCmdr.id)
 					focus = append(focus, s.id)
@@ -1514,9 +1541,10 @@ func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
 // attacks its target from strikeTargets (a turret or factory near its path or
 // near the commander, spread over the satellites, else the commander; the
 // sim's chase flies it there, shooting
-// whatever it passes in range). Without one, it attack-moves at the wave
-// target. A unit already on its target is not re-ordered, so a pass only
-// re-aims satellites whose target died or changed (the commander moved and
+// whatever it passes in range). Without one, or while the commander is out
+// of sight and nothing else is a candidate, it attack-moves at the wave
+// target (G7: only units in sight are attacked by ID). A unit already on
+// its target is not re-ordered, so a pass only re-aims satellites whose target died or changed (the commander moved and
 // defenses near its new position come first).
 func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	if p.tick < p.lastOrbit+reaimEvery {
@@ -1555,6 +1583,16 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	}
 	for i, s := range sats {
 		t := targets[i]
+		if t.id == 0 || t.id == p.enemyCmdr.id && !p.seeCmdr {
+			// The commander is out of sight (G7): fly to where it is
+			// believed to be (goal) instead of attacking it by ID.
+			if s.orders > 0 && s.aimID == 0 && dist(s.aim, goal.pos) <= reaimDist {
+				continue
+			}
+			s.order(roleStrike, goal.pos, 0)
+			move = append(move, s.id)
+			continue
+		}
 		if s.orders > 0 && s.aimID == t.id {
 			continue
 		}
@@ -1689,7 +1727,10 @@ type TerrainSource interface {
 
 // Driver wraps a Sim and adds the AI players' commands to each Step. It
 // satisfies the same interface, so the client (or simbench) uses it in place
-// of the world. The AIs think every ThinkEvery ticks, on a shared snapshot.
+// of the world. The AIs think every ThinkEvery ticks, each on the snapshot
+// its own team sees if the sim is a ViewSource (fog of war, G7), else on a
+// shared unfiltered snapshot. It hands the AIs the bodies' terrain
+// (TerrainSource) and the start positions (StartSource) once.
 type Driver struct {
 	sim  Sim
 	ais  []*Player
@@ -1707,9 +1748,18 @@ func NewDriver(s Sim, ais ...*Player) *Driver { return &Driver{sim: s, ais: ais}
 func (d *Driver) Step(cmds []protocol.Command) {
 	d.buf = append(d.buf[:0], cmds...)
 	if len(d.ais) > 0 && d.tick%ThinkEvery == 0 {
-		snap := d.sim.Snapshot()
-		d.addBodies(snap)
-		for _, p := range d.ais {
+		vs, fog := d.sim.(ViewSource)
+		var snap protocol.Snapshot
+		if !fog {
+			snap = d.sim.Snapshot()
+		}
+		for i, p := range d.ais {
+			if fog {
+				snap = vs.SnapshotFor(p.ID()) // each AI sees only what its team sees (G7)
+			}
+			if i == 0 {
+				d.addBodies(snap)
+			}
 			d.buf = append(d.buf, p.Think(snap)...)
 		}
 	}
@@ -1725,6 +1775,12 @@ func (d *Driver) addBodies(snap protocol.Snapshot) {
 		return
 	}
 	d.bodies = true
+	if ss, ok := d.sim.(StartSource); ok {
+		starts := ss.StartPositions()
+		for _, p := range d.ais {
+			p.SetStarts(starts)
+		}
+	}
 	ts, ok := d.sim.(TerrainSource)
 	if !ok {
 		return
@@ -1740,3 +1796,14 @@ func (d *Driver) addBodies(snap protocol.Snapshot) {
 
 // Snapshot returns the wrapped sim's snapshot.
 func (d *Driver) Snapshot() protocol.Snapshot { return d.sim.Snapshot() }
+
+// SnapshotFor returns the wrapped sim's snapshot for viewer if it is a
+// ViewSource, else the unfiltered snapshot.
+func (d *Driver) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
+	if vs, ok := d.sim.(ViewSource); ok {
+		return vs.SnapshotFor(viewer)
+	}
+	s := d.sim.Snapshot()
+	s.Viewer = viewer
+	return s
+}
