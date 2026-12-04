@@ -18,7 +18,8 @@ type Params struct {
 	Subdiv        int     // icosphere level (used when Freq is 0)
 	Freq          int     // geodesic frequency: 10·Freq²+2 cells; 0 = use Subdiv (T1)
 	WaterFraction float64 // fraction of cells below sea level, 0..1
-	MetalSpots    int     // desired number of metal spots (on land)
+	MetalSpots    int     // desired number of metal spots (on land), in clusters (M3)
+	ClusterSize   int     // metal spots per cluster; 0 = from the cell count (ClusterSizeFor)
 	Relief        float64 // max height deviation as a fraction of Radius; 0 = default
 }
 
@@ -32,6 +33,10 @@ type Planet struct {
 	Triangles  []int32
 	Neighbors  [][]int32
 	MetalSpots []int32 // land cell indices, ascending
+
+	// MetalClusters groups MetalSpots (M3): every spot is in exactly one
+	// cluster. Sorted by Center; deterministic from the seed.
+	MetalClusters []MetalCluster
 
 	loc *geo.Locator // spatial queries; built once in Generate
 }
@@ -96,52 +101,317 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		pl.Water[i] = h < pl.SeaLevel
 	}
 
-	pl.MetalSpots = placeMetal(rng, pl, p.MetalSpots)
+	size := p.ClusterSize
+	if size <= 0 {
+		size = ClusterSizeFor(len(pl.Cells))
+	}
+	pl.MetalSpots, pl.MetalClusters = placeMetal(rng, pl, p.MetalSpots, size)
 	pl.loc = geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)
 	return pl
 }
 
-// placeMetal picks up to n land cells spread apart by great-circle distance.
-// If the spacing is too strict to fit n spots, it shrinks the spacing and retries.
-func placeMetal(rng *rand.Rand, pl *Planet, n int) []int32 {
-	if n <= 0 {
-		return nil
+// MetalCluster is a group of nearby metal spots (M3). G12 offers each player a
+// spawn zone around one.
+type MetalCluster struct {
+	Center int32   // land cell in the cluster's middle; not a spot unless the cluster is a fallback single
+	Spots  []int32 // indices into Planet.MetalSpots, ascending
+}
+
+// Metal cluster shape, in world units (the same on every body size). PA-like:
+// a clump reads as one expansion target that a fabricator covers without
+// walking, and two extractors (radius 6) never overlap.
+const (
+	ClusterRadius  = 45.0 // every spot is within this of its cluster's center
+	clusterSpotGap = 20.0 // minimum distance between two spots of a cluster
+	clusterInner   = 10.0 // spots are at least this far from the center, so the center cell stays free
+)
+
+// ClusterSizeFor returns the default metal spots per cluster for a planet with
+// the given cell count (M3). Bigger planets get fewer, richer clusters: by
+// geodesic frequency f (cells = 10·f²+2), f < 40 → 2, f < 56 → 3 (Small, 45),
+// f < 72 → 4 (Medium, 64), else 6 (Large, 80). With 24 spots that is 8, 6 and
+// 4 clusters.
+func ClusterSizeFor(cells int) int {
+	f := math.Sqrt(float64(cells-2) / 10)
+	switch {
+	case f < 40:
+		return 2
+	case f < 56:
+		return 3
+	case f < 72:
+		return 4
+	default:
+		return 6
 	}
+}
+
+// placeMetal places n metal spots on land in clusters of about size spots
+// (round(n/size) clusters, the remainder spread one per cluster). Cluster
+// centers are spread apart by great-circle distance; if that spacing can't fit
+// every cluster it shrinks down to the no-overlap minimum. Spots that still
+// don't fit become single-spot clusters anywhere on land.
+//
+// It takes exactly two draws from rng and runs on its own stream after that,
+// so tuning the layout never shifts later draws from the caller's RNG.
+func placeMetal(rng *rand.Rand, pl *Planet, n, size int) ([]int32, []MetalCluster) {
+	if n <= 0 {
+		return nil, nil
+	}
+	sub := rand.New(rand.NewPCG(rng.Uint64(), rng.Uint64()))
+	size = min(max(size, 1), n)
+	k := max(1, int(math.Round(float64(n)/float64(size))))
+	sizes := make([]int, k)
+	for i := range sizes {
+		sizes[i] = n / k
+		if i < n%k {
+			sizes[i]++
+		}
+	}
+
 	var land []int32
 	for i, w := range pl.Water {
 		if !w {
 			land = append(land, int32(i))
 		}
 	}
-	rng.Shuffle(len(land), func(i, j int) { land[i], land[j] = land[j], land[i] })
+	if len(land) == 0 {
+		return nil, nil
+	}
+	sub.Shuffle(len(land), func(i, j int) { land[i], land[j] = land[j], land[i] })
 
 	landFrac := float64(len(land)) / float64(len(pl.Cells))
-	// Angular spacing if n spots evenly covered the land area.
-	minAngle := float64(math.Sqrt(4*math.Pi*landFrac/float64(n)) * 0.6)
-	for ; minAngle > 1e-4; minAngle = float64(minAngle * 0.8) {
-		minDot := mathx.Cos(minAngle)
-		var picked []int32
+	// Angular spacing if k centers evenly covered the land area.
+	minAngle := float64(math.Sqrt(4*math.Pi*landFrac/float64(k)) * 0.6)
+	// Closer than this, two clusters' disks could hold spots under clusterSpotGap apart.
+	floor := (2*ClusterRadius + clusterSpotGap) / pl.Radius
+	// Anchor pair: the first two clusters sit as far apart as the largest
+	// landmass allows, so two players can always start near metal and far
+	// from each other (spawn.go). The rest spread out around them.
+	var centers []int32
+	var groups [][]int32 // spot cells per center
+	comp := pl.LandComponents()
+	big := largestComponent(comp)
+	for _, c := range land {
+		if comp[c] != big {
+			continue
+		}
+		if g := clusterAt(sub, pl, c, sizes[0]); g != nil {
+			centers, groups = append(centers, c), append(groups, g)
+			break
+		}
+	}
+	if len(centers) == 1 && k > 1 {
+		a := pl.Cells[centers[0]]
+		var same []int32
 		for _, c := range land {
+			if comp[c] == big {
+				same = append(same, c)
+			}
+		}
+		slices.Sort(same)
+		slices.SortStableFunc(same, func(x, y int32) int { return cmpFloat(pl.Cells[x].Dot(a), pl.Cells[y].Dot(a)) })
+		for _, c := range same {
+			if pl.Cells[c].AngleTo(a) < floor {
+				break
+			}
+			if g := clusterAt(sub, pl, c, sizes[1]); g != nil {
+				centers, groups = append(centers, c), append(groups, g)
+				break
+			}
+		}
+	}
+	anchors := len(centers)
+	for {
+		minAngle = max(minAngle, floor)
+		minDot := mathx.Cos(minAngle)
+		centers, groups = centers[:anchors], groups[:anchors]
+		for _, c := range land {
+			if len(centers) == k {
+				break
+			}
 			ok := true
-			for _, q := range picked {
+			for _, q := range centers {
 				if pl.Cells[c].Dot(pl.Cells[q]) > minDot {
 					ok = false
 					break
 				}
 			}
-			if ok {
-				picked = append(picked, c)
-				if len(picked) == n {
+			if !ok {
+				continue
+			}
+			if spots := clusterAt(sub, pl, c, sizes[len(centers)]); spots != nil {
+				centers = append(centers, c)
+				groups = append(groups, spots)
+			}
+		}
+		if len(centers) == k || minAngle <= floor {
+			break
+		}
+		minAngle = float64(minAngle * 0.8)
+	}
+
+	var cells []int32
+	for _, g := range groups {
+		cells = append(cells, g...)
+	}
+	// Fallback (tiny or broken-up land): leftover spots as singles, kept
+	// clusterSpotGap from every other spot and outside the other clusters.
+	cosGap, cosR := mathx.Cos(clusterSpotGap/pl.Radius), mathx.Cos(ClusterRadius/pl.Radius)
+	for _, c := range land {
+		if len(cells) >= n {
+			break
+		}
+		ok := true
+		for _, q := range cells {
+			ok = ok && pl.Cells[c].Dot(pl.Cells[q]) <= cosGap
+		}
+		for _, q := range centers {
+			ok = ok && pl.Cells[c].Dot(pl.Cells[q]) <= cosR
+		}
+		if ok {
+			cells = append(cells, c)
+			centers = append(centers, c)
+			groups = append(groups, []int32{c})
+		}
+	}
+
+	spots := slices.Clone(cells)
+	slices.Sort(spots)
+	clusters := make([]MetalCluster, len(centers))
+	for i, c := range centers {
+		idx := make([]int32, len(groups[i]))
+		for j, s := range groups[i] {
+			p, _ := slices.BinarySearch(spots, s)
+			idx[j] = int32(p)
+		}
+		slices.Sort(idx)
+		clusters[i] = MetalCluster{Center: c, Spots: idx}
+	}
+	slices.SortFunc(clusters, func(a, b MetalCluster) int { return int(a.Center) - int(b.Center) })
+	return spots, clusters
+}
+
+// clusterAt picks want spot cells around center: land cells connected to it
+// over land, between clusterInner and ClusterRadius from it, at least
+// clusterSpotGap apart. It tries a random order first (varied shapes) and
+// nearest-first second (tightest packing). nil if want spots don't fit.
+func clusterAt(rng *rand.Rand, pl *Planet, center int32, want int) []int32 {
+	dir := pl.Cells[center]
+	cosR := mathx.Cos(ClusterRadius / pl.Radius)
+	cosIn := mathx.Cos(clusterInner / pl.Radius)
+	cosGap := mathx.Cos(clusterSpotGap / pl.Radius)
+	// Land flood fill from the center, bounded by the cluster disk.
+	seen := []int32{center}
+	var cand []int32
+	for i := 0; i < len(seen); i++ {
+		c := seen[i]
+		if pl.Cells[c].Dot(dir) <= cosIn {
+			cand = append(cand, c)
+		}
+		for _, nb := range pl.Neighbors[c] {
+			if !pl.Water[nb] && pl.Cells[nb].Dot(dir) >= cosR && !slices.Contains(seen, nb) {
+				seen = append(seen, nb)
+			}
+		}
+	}
+	pick := func(order []int32) []int32 {
+		var out []int32
+		for _, c := range order {
+			ok := true
+			for _, q := range out {
+				if pl.Cells[c].Dot(pl.Cells[q]) > cosGap {
+					ok = false
 					break
 				}
 			}
+			if ok {
+				out = append(out, c)
+				if len(out) == want {
+					return out
+				}
+			}
 		}
-		if len(picked) == n || minAngle*0.8 <= 1e-4 {
-			slices.Sort(picked)
-			return picked
+		return nil
+	}
+	slices.Sort(cand)
+	random := slices.Clone(cand)
+	rng.Shuffle(len(random), func(i, j int) { random[i], random[j] = random[j], random[i] })
+	if out := pick(random); out != nil {
+		return out
+	}
+	slices.SortStableFunc(cand, func(a, b int32) int { // nearest first; ties keep index order
+		return cmpFloat(pl.Cells[b].Dot(dir), pl.Cells[a].Dot(dir))
+	})
+	return pick(cand)
+}
+
+func cmpFloat(a, b float64) int {
+	switch {
+	case a < b:
+		return -1
+	case a > b:
+		return 1
+	}
+	return 0
+}
+
+// LandComponents labels each land cell with its landmass (connected land
+// cells, labels in order of the lowest cell index); water cells get -1.
+func (pl *Planet) LandComponents() []int32 {
+	comp := make([]int32, len(pl.Cells))
+	for i := range comp {
+		comp[i] = -1
+	}
+	var next int32
+	var stack []int32
+	for i := range pl.Cells {
+		if pl.Water[i] || comp[i] >= 0 {
+			continue
+		}
+		comp[i] = next
+		stack = append(stack[:0], int32(i))
+		for len(stack) > 0 {
+			c := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, nb := range pl.Neighbors[c] {
+				if !pl.Water[nb] && comp[nb] < 0 {
+					comp[nb] = next
+					stack = append(stack, nb)
+				}
+			}
+		}
+		next++
+	}
+	return comp
+}
+
+// largestComponent returns the label with the most cells (ties to the lower label), or -1.
+func largestComponent(comp []int32) int32 {
+	var size []int
+	for _, c := range comp {
+		if c >= 0 {
+			for int(c) >= len(size) {
+				size = append(size, 0)
+			}
+			size[c]++
 		}
 	}
-	return nil
+	best := int32(-1)
+	for i, n := range size {
+		if best < 0 || n > size[best] {
+			best = int32(i)
+		}
+	}
+	return best
+}
+
+// SpotCells returns the cell indices of the cluster's metal spots.
+func (pl *Planet) SpotCells(c MetalCluster) []int32 {
+	out := make([]int32, len(c.Spots))
+	for i, s := range c.Spots {
+		out[i] = pl.MetalSpots[s]
+	}
+	return out
 }
 
 // MinMetalSpacing returns the smallest angle in radians between any two metal spots.

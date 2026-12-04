@@ -55,8 +55,8 @@ func TestCommandersSpawnOnLandFarApart(t *testing.T) {
 			}
 		}
 		a, b := w.Units[0].Pos, w.Units[1].Pos
-		if ang := a.AngleTo(b); ang < 2.5 {
-			t.Errorf("seed %d: commanders only %.2f rad apart, want >= 2.5", seed, ang)
+		if ang := a.AngleTo(b); ang < spawnClusterMinAngle-1e-9 { // M3: 126° when both start next to metal clusters
+			t.Errorf("seed %d: commanders only %.2f rad apart, want >= %.2f", seed, ang, spawnClusterMinAngle)
 		}
 	}
 }

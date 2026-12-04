@@ -394,6 +394,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (random first start, then the farthest candidate) gave player 2 coastal or island starts: 33% vs 25%
   water nearby on average over 200 seeds, and 1 metal/s less income at 5 min. Other player counts keep
   the old greedy farthest rule.
+  M3: before that, the same search runs over the inland cells 65–105 units from a metal cluster's center
+  (128 samples, same landmass only, at least 126° apart), so both commanders start next to a whole cluster;
+  only if that finds no pair does the rule above run.
 - **Orbital layer** (Phase 3, T6): orbital units live on `LayerOrbital` on the same body at a constant
   radius `OrbitRadiusFactor` (1.3) × body radius: 650 on the default planet, at least ~120 above the highest
   ground and far above air. Only `surfaceRadius` knows about it. Everything else already worked by layer:
@@ -436,8 +439,13 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   normalized to `Radius·(1 ± Relief)` with a default relief of 6%. Heights are absolute radii.
 - **Sea level:** the `WaterFraction` percentile of the heights, so every seed has the requested
   share of water (tested to ±1%). `Water[i] = Heights[i] < SeaLevel`.
-- **Metal spots:** a seeded shuffle of land cells, picked greedily with a minimum great-circle
-  spacing that shrinks only if `n` spots don't fit.
+- **Metal spots (M3):** in clusters. `Planet.MetalClusters` lists them (center cell, indices into
+  `MetalSpots`, sorted by center) for spawn and G12. `ClusterSizeFor` sets spots per cluster from the
+  cell count (freq < 40: 2, < 56: 3, < 72: 4, else 6), so 24 spots are 8/6/4 clusters at freq 45/64/80.
+  Every spot is within `ClusterRadius` (45) of its center, 20+ apart, connected to the center over land.
+  The first two clusters are as far apart as the largest landmass allows; the rest are spread greedily
+  with a spacing that shrinks to the no-overlap minimum; leftovers become single-spot clusters.
+  `placeMetal` takes exactly two draws from the caller's RNG and uses its own stream after that.
 - The default config is radius 500, level 5 (10,242 cells), 35% water, 24 metal spots. It generates in ~5 ms.
 
 ## Spatial queries (`internal/geo`)

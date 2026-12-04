@@ -455,7 +455,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] AT1 decision (Ihsan): orbital layer now flies at the per-body `OrbitAltitude` (Radius + 2.5 x atmosphere height; the airless moon keeps 1.3 R). Orbital range is measured from the ground point below, like air (`Unit.Alt` = orbit altitude, `rangePos`). Laser satellite keeps range 200.
     - [x] Follow-up (AT1): seed 31 of the 40-seed sweep is still unfinished at 40000 ticks. *Resolved by R2a/E2 (#123, #126): seeds 1-40 have 0 unfinished.*
     - [ ] Follow-up (AT1): with icons from the air altitude up, the 3D-model view is always below the air units, which fly at or above the camera.
-    - [ ] Follow-up (AT1): drawing models under the icons costs ~8 ms/frame at 500 units in icon view (2.2 → 10.6 ms, still ~95 FPS uncapped). Culling models below a pixel size when zoomed far out would win it back.
+    - [x] Follow-up (AT1, done in iconview-culling: models whose projected size is below their icon are skipped, with their shadows; ~2 ms of the ~8, not more, since culling bigger models would show): drawing models under the icons costs ~8 ms/frame at 500 units in icon view (2.2 → 10.6 ms, still ~95 FPS uncapped). Culling models below a pixel size when zoomed far out would win it back.
     - [ ] Follow-up (AT1): `-demo-air` fails on main too ("units not built after 24000 ticks").
   - [x] **AT2 👁: air and orbital layers 55% lower, icon trigger 35% further out.** Air = 0.405 x atmosphere height, orbit = 1.125 x (moon fallbacks x0.45: air 31.5, orbit 1.135 R); range is measured from the ground point so reach is unchanged. Additive `TerrainData.CamAirAltitude`/`CamOrbitAltitude` keep the AT1 heights (0.9 / 2.5) for the CAM5 tilt curve, so tilt and system-view entry (7 R) do not move. Icon trigger altitude above the surface is 1.35 x the 9-degree tilt altitude (`scaleIconTrigger`), hysteresis band unchanged.
   - [x] **I2: a unique strategic icon for every unit and building** 👁. Why they read as dots: the glyphs were ~3 px at the 12 px minimum size, and fakes had no table entry. Now bold marks (about 1.5x), a thick dark outline, naval = boat hull, fighter = up arrow, bomber = down arrow, factories = solid class shape, "?" fallback by class for unknown defs. `-demo-iconlegend` shows the legend; fake units borrow real def IDs. Follow-up: none.
@@ -474,7 +474,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **I4: health bar under each icon**, hidden at full health 👁.
     - [x] Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go.
   - [x] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
-  - [ ] **M3: metal in clusters**; bigger planet = fewer, richer clusters.
+  - [x] **M3: metal in clusters**; bigger planet = fewer, richer clusters. 24 spots = 8×3 / 6×4 / 4×6 at freq 45/64/80 (`planet.ClusterSizeFor`), `Planet.MetalClusters` for G12, starts next to a cluster (ring 65–105 from its center, ≥126° apart).
+    - Follow-up: `TestFollowSpreadKeepsUpWithoutBlocking` (tank overlap with the commander) depends on the start position (on main, seeds 4 and 10 already failed it); M3 pinned its start. The follow spacing itself could use a look.
+    - Follow-up: expose `MetalClusters` in `protocol.TerrainData` when G12 needs it on the client (additive).
+    - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
   - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
   - [x] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it. Energy Storage is now Y, Move is Q. Factories take a patrol as a patrol rally point.

@@ -74,6 +74,11 @@ func TestFollowSpreadKeepsUpWithoutBlocking(t *testing.T) {
 			alone := leaderTicks(t, w0, commander(w0, 0), nil)
 
 			w := New(DefaultConfig())
+			// Pinned start (M3): the overlap metric depends on where the
+			// commander stands (on main, seeds 4 and 10 already exceeded the
+			// tank limit at their spawn), so spawn changes shouldn't move it.
+			allLand(w)
+			moveTo(w, commander(w, 0), mathx.V3(0, 0, 1))
 			c, fs := followSetup(w, tc.def, 5)
 			stepUntil(w, 8*TickRate, func() bool { return false }) // take up the slots
 			b := w.Bodies[0]
