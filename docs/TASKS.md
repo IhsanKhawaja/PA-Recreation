@@ -437,3 +437,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.
 - [ ] Final DEVLOG reflection
+
+- **Round 6 feedback** (Ihsan, 2026-12-03):
+  - [x] **CAM4: system camera fixes** 👁. Blended camera now uses the system camera's up (the sun flip / inverted middle-drag), right-drag moves the camera in system view only, zooming out keeps eye and look direction. Follow-ups: none.
+
