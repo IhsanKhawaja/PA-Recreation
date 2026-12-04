@@ -6,12 +6,14 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
-// OrbitCamera circles a target (a body's center) at a given distance.
-// Yaw/pitch are radians; pitch is clamped short of the poles so the view never flips.
+// OrbitCamera circles a target at a given distance. Its orientation is an
+// orthonormal frame (Dir, Up), not clamped yaw/pitch (CAM3): Dir is the unit
+// vector from the target to the camera, Up the screen-up direction. Rotations
+// turn both vectors, so the camera can go over the poles and end up upside down.
 type OrbitCamera struct {
 	Target  rl.Vector3
-	Yaw     float64
-	Pitch   float64
+	Dir     rl.Vector3 // unit, target -> camera
+	Up      rl.Vector3 // unit, perpendicular to Dir
 	Dist    float64
 	MinDist float64
 	MaxDist float64
@@ -19,11 +21,9 @@ type OrbitCamera struct {
 	Tilt    float64 // radians the view leans off straight-down toward the horizon (CAM2)
 }
 
-const maxPitch = 1.45 // ~83°
-
 // Tilt (CAM2): at 0 the camera looks straight down at the ground under the
 // screen center. A tilt swings the camera around that ground point, toward
-// the horizon.
+// the horizon. CAM3 keeps the default but no longer has a drag to change it.
 const (
 	defaultTilt = 6.7 * math.Pi / 180 // base view: ~6.7° off straight down
 	maxTilt     = 70 * math.Pi / 180
@@ -32,20 +32,76 @@ const (
 // clampTilt keeps a tilt within [0, maxTilt].
 func clampTilt(t float64) float64 { return math.Max(0, math.Min(maxTilt, t)) }
 
-// tiltDragRate is radians of tilt per pixel of right-drag.
-const tiltDragRate = 0.005
+// rotDragRate is radians of camera rotation per pixel of right/middle drag.
+const rotDragRate = 0.005
+
+// SetYawPitch sets the orientation from yaw/pitch radians. Unlike the old
+// clamped camera, a pitch past +-pi/2 is allowed and gives an upside-down view.
+func (c *OrbitCamera) SetYawPitch(yaw, pitch float64) {
+	cp, sp, cy, sy := math.Cos(pitch), math.Sin(pitch), math.Cos(yaw), math.Sin(yaw)
+	c.Dir = rl.NewVector3(float32(cp*cy), float32(sp), float32(cp*sy))
+	c.Up = rl.NewVector3(float32(-sp*cy), float32(cp), float32(-sp*sy))
+	c.orthonormalize()
+}
+
+// Right is the screen-right unit vector.
+func (c *OrbitCamera) Right() rl.Vector3 { return rl.Vector3CrossProduct(c.Up, c.Dir) }
+
+// Rotate turns the camera frame about a unit axis by ang radians (Rodrigues).
+func (c *OrbitCamera) Rotate(axis rl.Vector3, ang float64) {
+	if ang == 0 {
+		return
+	}
+	c.Dir, c.Up = rotateAbout3(c.Dir, axis, ang), rotateAbout3(c.Up, axis, ang)
+	c.orthonormalize()
+}
+
+func rotateAbout3(v, k rl.Vector3, ang float64) rl.Vector3 {
+	cs, sn := float32(math.Cos(ang)), float32(math.Sin(ang))
+	t := rl.Vector3Add(rl.Vector3Scale(v, cs), rl.Vector3Scale(rl.Vector3CrossProduct(k, v), sn))
+	return rl.Vector3Add(t, rl.Vector3Scale(k, rl.Vector3DotProduct(k, v)*(1-cs)))
+}
+
+// orthonormalize removes float drift: Dir stays, Up is made perpendicular.
+func (c *OrbitCamera) orthonormalize() {
+	c.Dir = rl.Vector3Normalize(c.Dir)
+	c.Up = rl.Vector3Normalize(rl.Vector3Subtract(c.Up, rl.Vector3Scale(c.Dir, rl.Vector3DotProduct(c.Up, c.Dir))))
+}
+
+// Orbit moves the camera over the sphere like grabbing the world: a mouse
+// drag of (dx, dy) radians. No pole limit.
+func (c *OrbitCamera) Orbit(dx, dy float64) {
+	c.Rotate(c.Up, -dx)
+	c.Rotate(c.Right(), -dy)
+}
+
+// Spin turns the view about the look axis (Dir): CAM3 right-drag left/right.
+func (c *OrbitCamera) Spin(ang float64) {
+	c.Up = rotateAbout3(c.Up, c.Dir, ang)
+	c.orthonormalize()
+}
+
+// Pan moves the target in the view plane by (dx, dy) world units (right, up).
+func (c *OrbitCamera) Pan(dx, dy float64) {
+	c.Target = rl.Vector3Add(c.Target, rl.Vector3Add(rl.Vector3Scale(c.Right(), float32(dx)), rl.Vector3Scale(c.Up, float32(dy))))
+}
+
+// Position is the camera's eye position (before any tilt).
+func (c *OrbitCamera) Position() rl.Vector3 {
+	return rl.Vector3Add(c.Target, rl.Vector3Scale(c.Dir, float32(c.Dist)))
+}
 
 // NewOrbitCamera frames a body of the given radius.
 func NewOrbitCamera(radius float64) OrbitCamera {
-	return OrbitCamera{
-		Yaw:     0.6,
-		Pitch:   0.35,
+	c := OrbitCamera{
 		Dist:    radius * 3.2,
 		MinDist: radius * 1.12,
 		MaxDist: radius * planetMaxZoom,
 		Tilt:    defaultTilt,
 		Radius:  radius,
 	}
+	c.SetYawPitch(0.6, 0.35)
+	return c
 }
 
 // Reframe switches the camera to a body of radius newR from one of radius
@@ -67,6 +123,7 @@ func (c *OrbitCamera) Reframe(oldR, newR float64) {
 type camControls struct {
 	left, right, up, down bool
 	mouse                 bool    // read middle-drag, wheel and edge panning (false while a menu is open)
+	pan                   bool    // middle-drag pans the target in the view plane (system view) instead of orbiting
 	rotate, zoom          float64 // speed multipliers (1 = default)
 	invertZoom, edgePan   bool
 }
@@ -97,8 +154,9 @@ func edgeDirs(mouse screenPt, w, h float64) (dx, dy int) {
 }
 
 // Update applies input for one frame. radius is the body's radius, so that
-// orbit speed slows when the camera is close to the surface.
-func (c *OrbitCamera) Update(dt, radius float64, in camControls) {
+// orbit speed slows when the camera is close to the surface. It returns the
+// wheel movement it applied (after invert), so callers can react to zoom.
+func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64) {
 	// Angular speed proportional to altitude: the ground moves at a similar screen speed at every zoom.
 	alt := math.Max(c.Dist-radius, radius*0.05)
 	speed := alt / radius * in.rotate
@@ -107,8 +165,12 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) {
 	if in.mouse {
 		if rl.IsMouseButtonDown(rl.MouseButtonMiddle) {
 			d := rl.GetMouseDelta()
-			c.Yaw += float64(d.X) * 0.005 * speed
-			c.Pitch += float64(d.Y) * 0.005 * speed
+			if in.pan { // CAM3: ~1 world unit per pixel at the target depth
+				k := c.Dist * 2 * math.Tan(22.5*math.Pi/180) / float64(rl.GetScreenHeight())
+				c.Pan(-float64(d.X)*k, float64(d.Y)*k)
+			} else {
+				c.Orbit(float64(d.X)*rotDragRate*speed, float64(d.Y)*rotDragRate*speed)
+			}
 		}
 		if in.edgePan && rl.IsWindowFocused() {
 			dx, dy := edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
@@ -118,45 +180,37 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) {
 	}
 	key := 1.2 * speed * dt
 	if left {
-		c.Yaw += key
+		c.Orbit(-key, 0)
 	}
 	if right {
-		c.Yaw -= key
+		c.Orbit(key, 0)
 	}
 	if up {
-		c.Pitch += key
+		c.Orbit(0, -key)
 	}
 	if down {
-		c.Pitch -= key
+		c.Orbit(0, key)
 	}
-	if wheel := float64(rl.GetMouseWheelMove()); in.mouse && wheel != 0 {
+	if w := float64(rl.GetMouseWheelMove()); in.mouse && w != 0 {
 		if in.invertZoom {
-			wheel = -wheel
+			w = -w
 		}
+		wheel = w
 		// Zoom by a fraction of the altitude so it feels the same near and far.
-		c.Dist -= wheel * alt * 0.12 * in.zoom
+		c.Dist -= w * alt * 0.12 * in.zoom
 	}
-	c.Pitch = math.Max(-maxPitch, math.Min(maxPitch, c.Pitch))
 	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist))
-	c.Yaw = math.Mod(c.Yaw, 2*math.Pi)
+	return wheel
 }
 
 // Camera3D returns the raylib camera for the current orbit.
 func (c *OrbitCamera) Camera3D() rl.Camera3D {
-	cp, sp := math.Cos(c.Pitch), math.Sin(c.Pitch)
-	off := rl.NewVector3(
-		float32(c.Dist*cp*math.Cos(c.Yaw)),
-		float32(c.Dist*sp),
-		float32(c.Dist*cp*math.Sin(c.Yaw)),
-	)
-	pos := rl.Vector3Add(c.Target, off)
+	pos := c.Position()
 	target := c.Target
 	if c.Tilt != 0 && c.Radius > 0 {
 		// Pivot around the surface point under the camera: the camera swings
 		// toward the screen-down side, still looking at that point.
-		n := rl.Vector3Normalize(off)
-		up := rl.NewVector3(0, 1, 0)
-		u := rl.Vector3Normalize(rl.Vector3Subtract(up, rl.Vector3Scale(n, rl.Vector3DotProduct(up, n))))
+		n, u := c.Dir, c.Up
 		surf := rl.Vector3Add(c.Target, rl.Vector3Scale(n, float32(c.Radius)))
 		h := float32(math.Max(c.Dist-c.Radius, 0))
 		dir := rl.Vector3Subtract(rl.Vector3Scale(n, float32(math.Cos(c.Tilt))), rl.Vector3Scale(u, float32(math.Sin(c.Tilt))))
@@ -165,7 +219,7 @@ func (c *OrbitCamera) Camera3D() rl.Camera3D {
 	return rl.Camera3D{
 		Position:   pos,
 		Target:     target,
-		Up:         rl.NewVector3(0, 1, 0),
+		Up:         c.Up,
 		Fovy:       45,
 		Projection: rl.CameraPerspective,
 	}

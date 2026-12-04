@@ -61,6 +61,7 @@ func main() {
 	demoSys := flag.Bool("demo-system", false, "frame the whole home orbit around the sun, with orbit rings (S1; works with -screenshot)")
 	demoSunF := flag.Float64("demo-sun", -1, "with -screenshot: put the sun this many degrees from the zenith of player 1's commander (0 overhead, 85 terminator, 120 night; L1/S2)")
 	demoEcl := flag.Bool("demo-eclipse", false, "with -screenshot: run (commands only) to the next tick the moon's shadow falls on the home planet and aim the camera at it from the sun's side (S1; use -ai=false)")
+	demoCam := flag.String("demo-cam3", "", "with -demo-system -screenshot: 'pan' (target moved off the sun) or 'focus' (free camera zoomed onto the moon, which takes focus) (CAM3)")
 	flag.Parse()
 
 	// Settings (U1) are client-only. Screenshots use the defaults so they
@@ -244,7 +245,7 @@ func main() {
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:      protocol.BodyID(*focus),
-		SystemView: *demoSys, DemoSunAngle: *demoSunF,
+		SystemView: *demoSys, DemoCam: *demoCam, DemoSunAngle: *demoSunF,
 		DemoTooltip: protocol.DefID(*demoTip),
 		DemoPlace:   protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,

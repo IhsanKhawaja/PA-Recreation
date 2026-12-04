@@ -1019,3 +1019,9 @@ Steering: PM-delegated subagent, no human steering.
 - Went wrong: first triangle helper swapped the winding twice, so air shapes and the commander star vanished until I looked at the screenshot. BSD sed rejected my one-liners; used Edit/python.
 - Not done: hover tooltip over icons in icon view (hover is still ray-based), health bars on icons.
 - Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03: CAM3 (fully free camera)
+
+- **Worked:** `OrbitCamera` now stores an orthonormal frame (Dir, Up) and turns it with Rodrigues rotations, so there are no pole limits and the view can be upside down; picking already derived its basis from the raylib camera Up, so it stayed correct. Right-drag rotates (spin about the look axis, elevation about screen-right) and orders fire on right-release only if the mouse moved under 5 px (`rightHold`). The system camera keeps its own target: middle-drag pans it, scroll pulls it toward the body under the cursor (else nearest the screen center) and focus switches at 5.25 radii. Demo flag `-demo-cam3 pan|focus` for screenshots.
+- **Went wrong:** shell heredocs containing certain text were refused by the harness, so edits went through scripts and the Write tool.
+- **Steering:** PM-delegated subagent, no human steering.

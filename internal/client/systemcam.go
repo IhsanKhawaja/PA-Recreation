@@ -3,20 +3,22 @@ package client
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
-// System camera (CAM1). Zooming out past planetEnterZoom body radii detaches
-// the camera from the focused body into a free camera around the sun, with
-// orbit rings and no unit commands. Zooming back in past sysExitZoom home
-// orbit radii re-attaches it to the last focused body.
+// System camera (CAM1, CAM3). Zooming out past planetEnterZoom body radii
+// detaches the camera from the focused body into a free camera, with orbit
+// rings and no unit commands. Middle-drag pans it, right-drag rotates it, and
+// zooming in on a body until the camera is within planetExitZoom of its radius
+// focuses that body (no Tab needed).
 const (
-	planetMaxZoom   = 8.0  // planet camera max distance, in body radii
-	planetEnterZoom = 7.0  // planet distance (radii) that enters system view
-	planetExitZoom  = 5.25 // planet distance (radii) restored when leaving: below the enter threshold
-	sysStartZoom    = 1.6  // system camera distance (home orbit radii) when entering
-	sysExitZoom     = 1.0  // system distance at or below which we leave
-	sysMinZoom      = 0.9
+	planetMaxZoom   = 8.0   // planet camera max distance, in body radii
+	planetEnterZoom = 7.0   // planet distance (radii) that enters system view
+	planetExitZoom  = 5.25  // planet distance (radii) restored when leaving: below the enter threshold
+	sysStartZoom    = 1.6   // system camera distance (home orbit radii) when entering
+	sysMinZoom      = 0.005 // free camera can get close to any body
 	sysMaxZoom      = 3.0
 	sysBlendRate    = 3.0 // blend speed, 1/s
 )
@@ -29,9 +31,8 @@ type systemCam struct {
 	cam OrbitCamera
 }
 
-// nextSystemMode applies the zoom thresholds (with hysteresis: entering and
-// leaving use different distances, and each transition resets the distance
-// to the safe side of the other threshold).
+// nextSystemMode applies the zoom threshold for entering system view. Once on,
+// the view stays on until scroll-to-focus leaves it (see focusedBody).
 func nextSystemMode(on bool, planetDist, radius, sysDist, homeR float64) bool {
 	if homeR <= 0 || radius <= 0 {
 		return false
@@ -39,7 +40,7 @@ func nextSystemMode(on bool, planetDist, radius, sysDist, homeR float64) bool {
 	if !on {
 		return planetDist >= planetEnterZoom*radius
 	}
-	return sysDist > sysExitZoom*homeR
+	return true
 }
 
 // stepMix moves mix toward its goal at sysBlendRate.
@@ -63,24 +64,83 @@ func blendCamera(a, b rl.Camera3D, t float64) rl.Camera3D {
 	return out
 }
 
-// rightRoute says what a right-button press does.
-type rightRoute int
+// rightDragPx is how far (pixels) the mouse may move during a right-press and
+// still count as a click (orders); further than this it is a camera rotation.
+const rightDragPx = 5.0
 
-const (
-	routeOrder rightRoute = iota // selection (or a mode that uses right-click): orders
-	routeTilt                    // nothing selected: the drag tilts the camera
-	routeNone                    // system view: commands disabled
-)
+// rightHold tracks one right-button press: a click (orders) or a drag (rotate).
+type rightHold struct {
+	active, dragged bool
+	start           screenPt
+}
 
-// routeRightPress picks the meaning of a right press.
-func routeRightPress(selected int, placing, overUI, systemView bool) rightRoute {
-	switch {
-	case systemView:
-		return routeNone
-	case selected > 0 || placing || overUI:
-		return routeOrder
+// press starts a hold; a press over UI never rotates or orders.
+func (h *rightHold) press(p screenPt, overUI bool) { *h = rightHold{active: !overUI, start: p} }
+
+// moved reports whether the hold is now a drag.
+func (h *rightHold) moved(p screenPt) bool {
+	if h.active && !h.dragged && p.dist(h.start) > rightDragPx {
+		h.dragged = true
 	}
-	return routeTilt
+	return h.active && h.dragged
+}
+
+// release ends the hold and reports whether it was a click (no drag).
+func (h *rightHold) release() bool {
+	click := h.active && !h.dragged
+	*h = rightHold{}
+	return click
+}
+
+// zoomBody is a body as seen by the scroll-to-focus pick.
+type zoomBody struct {
+	ID     protocol.BodyID
+	Pos    mathx.Vec3
+	Radius float64
+}
+
+// pickZoomBody returns the body nearest the ray (origin, dir), within a
+// tolerance of a few radii or a few percent of its range, so that zooming on
+// a distant moon still counts.
+func pickZoomBody(origin, dir mathx.Vec3, bodies []zoomBody) (protocol.BodyID, bool) {
+	best, bestScore, found := protocol.BodyID(0), math.Inf(1), false
+	for _, b := range bodies {
+		rel := b.Pos.Sub(origin)
+		along := rel.Dot(dir)
+		if along <= 0 {
+			continue
+		}
+		perp := rel.Sub(dir.Scale(along)).Len()
+		tol := math.Max(2*b.Radius, 0.08*along)
+		if score := perp / tol; score <= 1 && score < bestScore {
+			best, bestScore, found = b.ID, score, true
+		}
+	}
+	return best, found
+}
+
+// focusedBody returns the body whose radius-relative distance to the eye is
+// within planetExitZoom, nearest first: the camera is close enough to orbit it.
+func focusedBody(eye mathx.Vec3, bodies []zoomBody) (protocol.BodyID, bool) {
+	best, bestRatio, found := protocol.BodyID(0), math.Inf(1), false
+	for _, b := range bodies {
+		if b.Radius <= 0 {
+			continue
+		}
+		if r := b.Pos.Sub(eye).Len() / b.Radius; r <= planetExitZoom && r < bestRatio {
+			best, bestRatio, found = b.ID, r, true
+		}
+	}
+	return best, found
+}
+
+// zoomBodies lists the snapshot's bodies at their interpolated positions.
+func (a *App) zoomBodies(alpha float64) []zoomBody {
+	out := make([]zoomBody, 0, len(a.curr.Bodies))
+	for _, b := range a.curr.Bodies {
+		out = append(out, zoomBody{b.ID, a.bodyPos(b.ID, alpha), b.Radius})
+	}
+	return out
 }
 
 // camera3D is the camera for this frame, blended between the planet and
@@ -94,20 +154,29 @@ func (a *App) camera3D() rl.Camera3D {
 }
 
 // updateSystemCam runs the camera for one frame: the planet camera follows
-// the focused body, the system camera stays on the sun (it never follows a
-// planet), and the zoom thresholds switch between them.
+// the focused body, the system camera is free (CAM3: it keeps wherever it was
+// panned), and zooming switches between them.
 func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 	homeR := a.homeOrbitRadius()
 	radius := a.bodyRadius(a.focus)
 	a.cam.Target = vec(a.bodyPos(a.focus, alpha))
 	if a.sys.on {
-		a.sys.cam.Target = vec(sunPosition(a.curr))
-		a.sys.cam.Update(frame, homeR, ctl)
+		ctl.pan = true
+		sc := &a.sys.cam
+		// The camera's own speeds scale with its distance to the target.
+		wheel := sc.Update(frame, sc.Dist/2, ctl)
+		bodies := a.zoomBodies(alpha)
+		if wheel > 0 {
+			a.zoomTowardBody(wheel*ctl.zoom, bodies)
+		}
+		if id, ok := focusedBody(mvec(sc.Position()), bodies); ok {
+			a.focusFromSystem(id, alpha)
+		}
 	} else {
 		a.cam.Update(frame, radius, ctl)
-	}
-	if on := nextSystemMode(a.sys.on, a.cam.Dist, radius, a.sys.cam.Dist, homeR); on != a.sys.on {
-		a.setSystemView(on)
+		if nextSystemMode(false, a.cam.Dist, radius, 0, homeR) {
+			a.setSystemView(true)
+		}
 	}
 	a.iconMode = nextIconMode(a.iconMode, a.cam.Dist, radius) // I1
 	prev := a.sys.mix
@@ -136,7 +205,8 @@ func (a *App) setSystemView(on bool) {
 	a.sys.on = on
 	if on {
 		a.sys.cam = systemOrbitCam(homeR)
-		a.input.dragging, a.input.tilting, a.input.attackMode, a.input.placing = false, false, false, ""
+		a.sys.cam.Target = vec(sunPosition(a.curr))
+		a.input.dragging, a.input.rightHold, a.input.attackMode, a.input.placing = false, rightHold{}, false, ""
 	} else {
 		a.cam.Dist = planetExitZoom * a.bodyRadius(a.focus)
 	}
@@ -144,29 +214,76 @@ func (a *App) setSystemView(on bool) {
 
 // systemOrbitCam is the free camera, framing the whole home orbit.
 func systemOrbitCam(homeR float64) OrbitCamera {
-	return OrbitCamera{Yaw: 0.6, Pitch: 0.75, Dist: sysStartZoom * homeR,
-		MinDist: sysMinZoom * homeR, MaxDist: sysMaxZoom * homeR}
+	c := OrbitCamera{Dist: sysStartZoom * homeR, MinDist: sysMinZoom * homeR, MaxDist: sysMaxZoom * homeR}
+	c.SetYawPitch(0.6, 0.75)
+	return c
 }
 
-// tiltInput (CAM2): a right-press with nothing selected starts a tilt drag;
-// moving the mouse while it is held changes the camera's tilt. With a
-// selection the press gives orders instead (handleInput).
-func (a *App) tiltInput(paused bool) {
+// zoomTowardBody (CAM3) pulls the free camera's target toward the body under
+// the cursor (else the one nearest the screen center) as the wheel zooms in,
+// so the body grows and eventually takes focus.
+func (a *App) zoomTowardBody(wheel float64, bodies []zoomBody) {
+	cam := a.camera3D()
+	rays := []rl.Vector2{rl.GetMousePosition(), rl.NewVector2(float32(rl.GetScreenWidth())/2, float32(rl.GetScreenHeight())/2)}
+	for _, p := range rays {
+		ray := rl.GetScreenToWorldRay(p, cam)
+		if id, ok := pickZoomBody(mvec(ray.Position), mvec(ray.Direction), bodies); ok {
+			for _, b := range bodies {
+				if b.ID == id {
+					k := float32(math.Min(0.5, 0.3*wheel))
+					a.sys.cam.Target = rl.Vector3Add(a.sys.cam.Target, rl.Vector3Scale(rl.Vector3Subtract(vec(b.Pos), a.sys.cam.Target), k))
+					a.sys.cam.Dist *= 1 - 0.12*wheel
+				}
+			}
+			return
+		}
+	}
+}
+
+// focusFromSystem leaves system view and orbits body id, starting from the
+// free camera's position and orientation so the hand-over does not jump.
+func (a *App) focusFromSystem(id protocol.BodyID, alpha float64) {
+	sc := a.sys.cam
+	pb := vec(a.bodyPos(id, alpha))
+	off := rl.Vector3Subtract(sc.Position(), pb)
+	a.setFocus(id)
+	a.setSystemView(false)
+	a.cam.Target = pb
+	a.cam.Dir, a.cam.Up = sc.Dir, sc.Up
+	if l := rl.Vector3Length(off); l > 0 {
+		a.cam.Dir = rl.Vector3Scale(off, 1/l)
+		a.cam.orthonormalize()
+	}
+	a.cam.Dist = math.Max(a.cam.MinDist, math.Min(a.cam.MaxDist, float64(rl.Vector3Length(off))))
+}
+
+// rightDragInput (CAM3): a right-press that moves more than rightDragPx is a
+// camera rotation (left/right spins the view, up/down changes elevation, no
+// pole limit), whether or not units are selected. A press released without
+// moving is a click (in.rightClick), which handleInput turns into orders.
+func (a *App) rightDragInput(paused bool) {
 	in := &a.input
-	if paused || a.sys.on {
-		in.tilting = false
+	in.rightClick = false
+	if paused {
+		in.rightHold = rightHold{}
 		return
 	}
 	mouse := mousePt()
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
 		overUI := hitRow(in.buildRows, mouse) >= 0 || hitRow(in.factoryRows, mouse) >= 0 ||
 			hitRow(in.tabRows, mouse) >= 0 || hitRow(in.selRows, mouse) >= 0
-		in.tilting = routeRightPress(len(in.sel), in.placing != "", overUI, false) == routeTilt
+		in.rightHold.press(mouse, overUI)
 	}
-	if !rl.IsMouseButtonDown(rl.MouseButtonRight) {
-		in.tilting = false
+	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) {
+		d := rl.GetMouseDelta()
+		c := &a.cam
+		if a.sys.on {
+			c = &a.sys.cam
+		}
+		c.Spin(float64(d.X) * rotDragRate)
+		c.Rotate(c.Right(), -float64(d.Y)*rotDragRate)
 	}
-	if in.tilting {
-		a.cam.Tilt = clampTilt(a.cam.Tilt + float64(rl.GetMouseDelta().Y)*tiltDragRate)
+	if rl.IsMouseButtonReleased(rl.MouseButtonRight) {
+		in.rightClick = in.rightHold.release()
 	}
 }
