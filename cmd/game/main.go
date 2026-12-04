@@ -46,6 +46,7 @@ func main() {
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
 	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
 	flag.Parse()
 
@@ -169,9 +170,9 @@ func main() {
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
 			_, g, _ := newGame(*seed, *useAI, *moon)
-			return g
+			return playerView(g, *fog)
 		},
-	}, game, terrain, world.DefCatalog())
+	}, playerView(game, *fog), terrain, world.DefCatalog())
 	app.Run()
 }
 
@@ -207,4 +208,38 @@ func homeTerrain(terrain []protocol.TerrainData) (protocol.TerrainData, bool) {
 		}
 	}
 	return protocol.TerrainData{}, false
+}
+
+// localPlayer is the player the window controls (the client's localPlayer).
+const localPlayer protocol.PlayerID = 1
+
+// fogView is the client's view of the game under fog of war (G7): Snapshot
+// returns what localPlayer's team sees (sim.World.SnapshotFor), so hidden
+// enemies never reach the client. Once the local player can no longer play
+// (eliminated, or the game is over) it reveals the whole map, as a spectator.
+type fogView struct {
+	client.Sim
+	view ai.ViewSource
+}
+
+// playerView wraps game in a fogView when fog is on and game can filter
+// (sim.World and ai.Driver both can); otherwise it returns game unchanged.
+func playerView(game client.Sim, fog bool) client.Sim {
+	vs, ok := game.(ai.ViewSource)
+	if !fog || !ok {
+		return game
+	}
+	return fogView{Sim: game, view: vs}
+}
+
+func (f fogView) Snapshot() protocol.Snapshot {
+	s := f.view.SnapshotFor(localPlayer)
+	alive := false
+	for _, p := range s.Players {
+		alive = alive || p.ID == localPlayer && p.Alive
+	}
+	if s.GameOver || !alive {
+		return f.Sim.Snapshot()
+	}
+	return s
 }
