@@ -1182,6 +1182,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-04 - Pause Main Menu + hide 3D bars with icons
+- **Worked:** client-only. Pause menu "Main Menu" is enabled and calls the new shared `App.returnToMenu` (extracted from the game-over path). `drawBars` is skipped whenever `showStratIcons()` is true. Pure test checks the item is enabled.
+
+## 2026-12-04 - Live volume changes
+- **Worked:** client-only. `audioLevels` (pure, tested) gives master and music from settings; `applyVolumes` runs each frame in `updateAudio` and pushes changes to raylib (effects already read per play). No pausemenu change needed.
+- **Went wrong:** nothing notable.
+
 ## 2026-12-04 - M3: metal comes in clumps
 
 - **Worked:** `placeMetal` now places clusters: `ClusterSizeFor` gives 3/4/6 spots per cluster at freq 45/64/80 (24 spots = 8/6/4 clusters), every spot within 45 units of its cluster's center, 20+ apart, connected to the center over land. `Planet.MetalClusters` (center cell + indices into `MetalSpots`, sorted by center) is ready for G12. The first two clusters are an anchor pair as far apart as the largest landmass allows. `placeMetal` takes exactly two draws from the world RNG and runs on its own stream after that. Spawn first searches the ring 65-105 units around each cluster's center (same landmass, 128 samples, at least 126° apart) with the existing `startScore`/`pairSearch`, so both commanders start next to a whole cluster; the old search is the fallback. The new test checks freq 45/64/80: each start has a full cluster within 150, metal within 300 differs by at most one cluster per seed and under half a cluster on average.

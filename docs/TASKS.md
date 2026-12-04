@@ -6,7 +6,8 @@
 - **Next work:** Round 7 below (details and acceptance criteria in `docs/FEEDBACK.md` → Round 7). **All Round 7 items are pre-approved by Ihsan** (see Overnight rules).
 - **How the PM runs:** `docs/auto-manager.md` is the starting prompt. Coder and reviewer briefs are in `docs/pm/`. `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts.
 - **Open decisions for Ihsan:** ASKS.md (storage capacities, sight ranges, orbital launcher build rate). PA vision radii are recorded but not applied (several are shorter than weapon ranges). The 1-40 sweep leans slightly to p1.
-- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), proper models for the Skyhook and AA Turret, AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, live volume changes, the pause menu's "Main Menu" button.
+- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), proper models for the Skyhook and AA Turret, AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, the pause menu's "Main Menu" button.
+- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), proper models for the Skyhook and AA Turret, AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, live volume changes.
 - **Branches:** merged branches were deleted on 2026-12-04. The locked `.claude/worktrees/lane-a|b|c` worktrees are from the retired lane sessions and can be removed by Ihsan.
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick deterministic smoke test; `-seeds 1-40 -ticks 40000` a fuller one.
 
@@ -233,7 +234,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
     - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
-    - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
+    - [x] Follow-up (U1): Main Menu done (shares returnToMenu with game over); Save Game and Load Game stay disabled "coming soon".
 - **Client: art**
   - [x] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4. *Done: `client/models.go` is a table of parts per def ID (mesh, offset, rotation, scale, color class), 5–13 parts each, plus a code-built wedge mesh. Team color on bodies, grey/dark accents, glowing yellow nozzles only on builders. One `DrawMeshInstanced` per (mesh, palette color, ghost); 4000 fake units still at the 60 FPS vsync cap. `-demo-lineup` shows every model. `unitRenderer.drawModel(def, chassis, frame, tint, mono, alpha)` is the hook for V3/U4. Screenshots `docs/screenshots/v5-*.png`.*
     - [ ] Follow-up (V5): the placement ghost (`hudraw.go`, U3's file during V5) still draws the old one-primitive chassis. Switch it to `drawModel(..., mono=true, alpha)`; V3 will do this anyway.
@@ -460,7 +461,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **I2: a unique strategic icon for every unit and building** 👁. Why they read as dots: the glyphs were ~3 px at the 12 px minimum size, and fakes had no table entry. Now bold marks (about 1.5x), a thick dark outline, naval = boat hull, fighter = up arrow, bomber = down arrow, factories = solid class shape, "?" fallback by class for unknown defs. `-demo-iconlegend` shows the legend; fake units borrow real def IDs. Follow-up: none.
     - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). The moon's eclipse shadow does not darken the air.
   - [x] **U7: box select changes** 👁. Box select picks mobile units only (never structures; a single click or double-click still selects a building). While dragging, the units the release would select get the green ring and show in the U4 panel (`dragResult`, shared with the release; shift previews current + box). A box over only structures leaves the selection unchanged. `-demo-box drag` for screenshots. Follow-up: strategic icons and health bars still follow the real selection during a drag.
-- [x] AU1: procedural sound effects (fire, death, placed, finished, click, ack) and a quiet ambient pad; rate-limited, distance-attenuated, `-mute`. Follow-ups: per-weapon fire sounds, hitscan sounds, live volume changes from Settings.
+- [x] AU1: procedural sound effects (fire, death, placed, finished, click, ack) and a quiet ambient pad; rate-limited, distance-attenuated, `-mute`. Follow-ups: per-weapon fire sounds, hitscan sounds. Live volume changes done (master and music applied each frame).
 
 - **Round 7 feedback** (Ihsan, 2026-12-04). Details and acceptance criteria: `docs/FEEDBACK.md` → Round 7.
 
@@ -471,7 +472,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
   - [x] **I3: icons 9–28 px, appear 2.3× further out** 👁.
   - [x] **I4: health bar under each icon**, hidden at full health 👁.
-    - Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go once V9 lands.
+    - [x] Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go.
   - [x] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
   - [x] **M3: metal in clusters**; bigger planet = fewer, richer clusters. 24 spots = 8×3 / 6×4 / 4×6 at freq 45/64/80 (`planet.ClusterSizeFor`), `Planet.MetalClusters` for G12, starts next to a cluster (ring 65–105 from its center, ≥126° apart).
     - Follow-up: `TestFollowSpreadKeepsUpWithoutBlocking` (tank overlap with the commander) depends on the start position (on main, seeds 4 and 10 already failed it); M3 pinned its start. The follow spacing itself could use a look.
