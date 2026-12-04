@@ -210,10 +210,27 @@ func TestUnitBars(t *testing.T) {
 		{"building, selected", u(41, 100, 0.4), true, true, true},
 		{"no max health", u(0, 0, 1), false, false, false},
 	} {
-		h, b := unitBars(c.u, c.selected)
+		h, b := unitBars(c.u, c.selected, healthBarsDamaged)
 		if h != c.health || b != c.build {
 			t.Errorf("%s: health %v build %v, want %v %v", c.name, h, b, c.health, c.build)
 		}
+	}
+	// The other Settings > Gameplay modes.
+	healthy, damaged := u(100, 100, 1), u(60, 100, 1)
+	if h, _ := unitBars(healthy, false, healthBarsAlways); !h {
+		t.Error("always: healthy unit has no bar")
+	}
+	if h, _ := unitBars(u(0, 0, 1), false, healthBarsAlways); h {
+		t.Error("always: unit without max health has a bar")
+	}
+	if h, _ := unitBars(damaged, false, healthBarsSelected); h {
+		t.Error("selected only: damaged unselected unit has a bar")
+	}
+	if h, _ := unitBars(healthy, true, healthBarsSelected); !h {
+		t.Error("selected only: selected unit has no bar")
+	}
+	if _, b := unitBars(u(41, 100, 0.4), false, healthBarsSelected); !b {
+		t.Error("build progress must show in every mode")
 	}
 }
 
