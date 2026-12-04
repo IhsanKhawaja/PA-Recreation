@@ -29,8 +29,6 @@ func followSetup(w *World, def protocol.DefID, n int) (*Unit, []*Unit) {
 	return c, fs
 }
 
-// leaderRoute queues the commander out dist along +X, then back past where it
-// started (so followers that trailed it end up in front of it on the way back).
 // faceRoute turns u to face along the leader route (the nearDir tangent), so
 // the followers' slots (behind it) sit on the route's back side whatever the
 // start; otherwise the commander drives through followers placed on its path.
@@ -40,6 +38,8 @@ func faceRoute(w *World, u *Unit) {
 	w.place(u, w.Body(u.Body), dir, fwd)
 }
 
+// leaderRoute queues the commander out dist along +X, then back past where it
+// started (so followers that trailed it end up in front of it on the way back).
 func leaderRoute(w *World, c *Unit, dist float64) {
 	r := w.Bodies[0].Radius
 	start := c.Pos.Norm()

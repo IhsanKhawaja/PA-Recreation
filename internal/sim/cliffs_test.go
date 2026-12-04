@@ -4,7 +4,52 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
+
+// T2: land structures are refused on cliff cells (too steep) but fine on the
+// non-cliff land next to them.
+func TestNoBuildingOnCliffs(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Cliffs = true
+	for seed := uint64(1); seed <= 3; seed++ {
+		cfg.Seed = seed
+		w := New(cfg)
+		b := w.Bodies[0]
+		pl := b.Terrain
+		okNext, tested := 0, 0
+		for c := range pl.Cliff {
+			if !pl.Cliff[c] || pl.Water[c] {
+				continue
+			}
+			next := int32(-1)
+			for _, n := range pl.Neighbors[c] {
+				if !pl.Cliff[n] && !pl.Water[n] {
+					next = n
+					break
+				}
+			}
+			if next < 0 {
+				continue
+			}
+			tested++
+			for _, id := range []protocol.DefID{defs.EnergyPlant, defs.BotFactory} {
+				if w.CanPlace(0, defs.Get(id), b.ID, pl.Cells[c]) {
+					t.Fatalf("seed %d: def %v placeable on cliff cell %d", seed, id, c)
+				}
+			}
+			if w.CanPlace(0, defs.Get(defs.EnergyPlant), b.ID, pl.Cells[next]) {
+				okNext++
+			}
+			if tested >= 200 {
+				break
+			}
+		}
+		if tested == 0 || okNext == 0 {
+			t.Fatalf("seed %d: tested %d cliff cells, %d valid next to a cliff", seed, tested, okNext)
+		}
+	}
+}
 
 // T2: with cliffs on, every start can walk to every other start and to every
 // metal spot on its landmass (cliffs never seal a region off; water still
