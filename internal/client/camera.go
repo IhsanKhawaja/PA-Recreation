@@ -32,7 +32,7 @@ type OrbitCamera struct {
 const (
 	defaultTilt = 4.5 * math.Pi / 180 // far view: 95% top-down (5% of 90°), never fully straight down (AT1)
 	minTilt     = defaultTilt
-	maxTilt     = 80 * math.Pi / 180 // 10 degrees under the local horizon: the view at closest zoom
+	maxTilt     = 85 * math.Pi / 180 // 5 degrees under the local horizon: the view at closest zoom (CAM6)
 )
 
 // clampTilt keeps a tilt within [minTilt, maxTilt].

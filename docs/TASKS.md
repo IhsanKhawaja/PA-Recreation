@@ -468,20 +468,22 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
   - [x] **SC1: feasibility scope** (docs/SCOPE.md): more planets, planet designer, every PA unit/building, multiplayer, expanded play menu.
   - [ ] **T2: cliffs, ravines and plateaus** 👁 (raise cell count 1.5–2× if needed; all start/metal regions reachable).
-  - [ ] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
-  - [ ] **I3: icons 9–28 px, appear 2.3× further out** 👁.
-  - [ ] **I4: health bar under each icon**, hidden at full health 👁.
-  - [ ] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
+  - [x] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
+  - [x] **I3: icons 9–28 px, appear 2.3× further out** 👁.
+  - [x] **I4: health bar under each icon**, hidden at full health 👁.
+    - Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go once V9 lands.
+  - [x] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
   - [x] **M3: metal in clusters**; bigger planet = fewer, richer clusters. 24 spots = 8×3 / 6×4 / 4×6 at freq 45/64/80 (`planet.ClusterSizeFor`), `Planet.MetalClusters` for G12, starts next to a cluster (ring 65–105 from its center, ≥126° apart).
     - Follow-up: `TestFollowSpreadKeepsUpWithoutBlocking` (tank overlap with the commander) depends on the start position (on main, seeds 4 and 10 already failed it); M3 pinned its start. The follow spacing itself could use a look.
     - Follow-up: expose `MetalClusters` in `protocol.TerrainData` when G12 needs it on the client (additive).
     - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
-  - [ ] **G13: start on your commander**, selected.
+  - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
   - [ ] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it.
-  - [ ] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
+  - [x] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
+    - [ ] Follow-up: click a banner to jump the camera there (cut: camera is in flux with CAM6); alerts use only snapshot diffs, so a one-shot kill of a full-health unit gives no "lost" alert.
   - [ ] **G15: formation line**: hold right-drag to draw a line, units spread evenly along it.
-  - [ ] **V9: merged light-blue vision outline** for selected units 👁.
+  - [x] **V9: merged light-blue vision outline** for selected units 👁. Follow-up: the outline steps at the 5 Hz vision tick, so it lags a moving unit slightly.
 
   **Decisions made overnight** (for Ihsan to review in the morning):
   - *(none yet)*

@@ -1147,6 +1147,39 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 - **Worked:** read the Body/Orbit/TerrainData types, planet.Params, the defs table, transfer and the main menu code, then wrote `docs/SCOPE.md`: one section per feature (today, missing, size, risks, dependencies, first slice) and a recommended order (menu widgets, designer, more planets, PA units by tier, multiplayer).
 - **Went wrong:** sizes are estimates from reading code, not measured; I did not read every file in depth.
+
+## 2026-12-04 — CAM6 + I3 (tilt starts earlier, smaller icons that appear further out)
+- **Task:** CAM6 tilt eases from twice the altitude and reaches 85° at closest zoom; I3 icons 9–28 px and trigger 2.3× further from the closest zoom.
+- **What worked:** `tiltFarDist` now uses the full air+orbit altitude (2× the old halfway), `maxTilt` is 85°. The icon trigger kept its old curve (own `iconCurveMaxTilt` 80°, old half altitude) and `reachIconTrigger` stretches its distance from MinDist by 2.3, so CAM6 does not shift it. Before/after screenshots checked by eye (`docs/screenshots/cam6-i3-*`).
+- **What went wrong:** nothing notable; icon/tilt tests had to be re-pointed at the old curve.
+- **Follow-up:** if the trigger passes MaxDist on a small camera range, icons never turn on; not seen on the default planet.
+
+## 2026-12-04 - AL1: alerts
+
+- **Worked:** client-only. `alerts.go` diffs consecutive snapshots (merge walk, no protocol change) into four alert kinds: enemy type first sighted, own unit damaged, own unit lost, enemy commander sighted (again each time it re-enters view). Per-kind cooldowns (sighted 5 s, damage 8 s, lost 3 s, commander 20 s) stop spam; up to 3 banners stack at top center for 5 s and fade. Three soft synthesized cues go through the AU1 `play` path, so the Effects/Master sliders control them. Tests cover each kind, rate limit and expiry. Screenshot from `-demo-battle`.
+- **Went wrong:** first banner position overlapped the low-metal warning and the body label; moved lower. "Lost" is heuristic (a vanished own unit counts only if it was under 50% health or recently hit) so deleting healthy structures does not alert; a one-shot kill of a healthy unit is missed.
+- **Cut:** click-to-jump (optional) to avoid touching the camera, which CAM6 is changing.
+- **Steering:** PM-delegated subagent, no human steering.
+
+## W1: world sizes (Small 45 / Medium 64 / Large 80)
+- **Task:** Medium world is today's Large; setup sizes rescaled.
+- **What changed:** `setupFreqs` is now 45/64/80 (Medium stays the setup default). `sim.DefaultFreq` untouched, so simbench hashes are unchanged. Sim cost at freq 80 (AI vs AI, 3000 ticks): 192 us/tick vs 55 us at freq 45, far under the 50 ms tick budget.
+- **Steering:** PM decided the sizes.
+
+## I4: health bar under each strategic icon
+- **Date:** 2026-12-04. **Task:** I4 (client only).
+- **What changed:** `iconBarVisible` (only below the build-progress health), `iconBarSize` (as wide as the icon, 9x2 px at the minimum, up to 4 px tall) and `iconBarFill` (at least 1 px while alive) in `strategicicon.go`; `drawIconBar` in `strategicicondraw.go` draws a dark frame plus the existing green-yellow-red `healthColor` fill under each icon. Plain rects, so raylib batches them with the icon quads.
+- **Measured:** 500 fakes, vsync off, 300 frames: 11.96/11.57 ms before, 11.20/11.26 ms after (noise, no regression). Screenshots `docs/screenshots/i4-icons-{before,after}.png` (150 fakes, `-dist 3.2`), checked: bars show only under damaged icons.
+- **Went wrong:** with "Icons at all times" the old 3D bars still draw above the models (drawBars is only skipped in icon view); left as a follow-up since app.go is V9's file.
+
+## 2026-12-04 - V9: vision outline for selected units
+
+- **Worked:** client-only. `visionoutline.go` marks the cells covered by any selected unit's sight (the fog's own `vision.Stamper` rule) and keeps only the dual-tile edges between a covered and an uncovered cell, so any number of overlapping discs give one outer boundary. `visionoutlinedraw.go` caches the segments per body (rebuilt on selection change or every `vision.Interval` ticks), paints them on the terrain and draws one light-blue decal batch. Test covers single disc, stacked units (same edge count), union shorter than two separate rings, zero radius. Screenshots with 1 and 65 selected checked by eye. Frame time outline on vs off at 125 and 505 units selected: 17.5 vs 17.6 ms and 18.6 vs 18.4 ms (screenshot runs are vsync-capped near 60 Hz, so only "no measurable cost" is claimed).
+- **Went wrong:** first line width (2 px) was too faint at far zoom; raised to 3.5 px.
+
+## 2026-12-04 - G13: start on your commander
+- **Worked:** client-only. `startfocus.go`: `findCommander` (pure, tested) and `App.FocusOwnCommander(sel)` set the camera direction to the commander position and select it. Called at the end of `NewApp` (no main menu), after the setup menu Start, and after a restart. AI-vs-AI: centers on player 1 commander, selects nothing. Screenshot `docs/screenshots/g13-start.png`.
+- **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.
 
 ## 2026-12-04 - M3: metal comes in clumps

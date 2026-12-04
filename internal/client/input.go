@@ -320,6 +320,7 @@ var (
 func (a *App) drawSelection(alpha float64) {
 	if len(a.input.shownSel()) > 0 {
 		a.drawSelectionRings(alpha) // painted on the terrain (V1); follows the drag preview (U7)
+		a.drawVisionOutline(alpha)  // V9: outer boundary of the selected units' sight
 	}
 	if len(a.input.sel) == 0 {
 		return

@@ -129,6 +129,14 @@ const (
 	iconBandFrac = 0.03
 )
 
+// iconCurveMaxTilt is the closest-zoom tilt the icon trigger was tuned on
+// (before CAM6 raised maxTilt to 85 degrees); the trigger keeps its own curve.
+const iconCurveMaxTilt = 80 * math.Pi / 180
+
+// iconTriggerReach (I3): icons appear this many times as far out from the
+// closest zoom as before.
+const iconTriggerReach = 2.3
+
 // iconTriggerDist is the camera distance at which zoomTilt (base tilt,
 // no offset) equals iconTiltDeg, for a camera zooming from minDist to
 // farDist. 0 if the range is empty or farDist is unknown.
@@ -137,7 +145,7 @@ func iconTriggerDist(minDist, farDist float64) float64 {
 		return 0
 	}
 	want := iconTiltDeg * math.Pi / 180
-	z := math.Sqrt(math.Max(0, (want-defaultTilt)/(maxTilt-defaultTilt)))
+	z := math.Sqrt(math.Max(0, (want-defaultTilt)/(iconCurveMaxTilt-defaultTilt)))
 	return farDist - float64(z*(farDist-minDist))
 }
 
@@ -186,8 +194,8 @@ func iconAlpha(a uint8) uint8 { return uint8(float64(a) * iconAlphaScale) }
 // icon-size constants live here.
 const (
 	iconSizeNumer   = 16000.0 // unit icon px * camera distance (world units)
-	iconMinPx       = 12.0
-	iconMaxPx       = 32.0
+	iconMinPx       = 9.0
+	iconMaxPx       = 28.0
 	iconStructScale = 1.25
 	iconCmdrScale   = 1.4
 )
@@ -203,4 +211,49 @@ func iconScreenPx(d protocol.DefInfo, dist float64) float64 {
 		px *= iconStructScale
 	}
 	return math.Max(iconMinPx, math.Min(iconMaxPx, px))
+}
+
+// Icon health bar (I4): a thin bar under the icon, hidden at full health.
+const (
+	iconBarMinH = 2.0 // bar height in px at the minimum icon size
+	iconBarMaxH = 4.0
+)
+
+// iconBarVisible reports whether u's icon shows a health bar: only when it is
+// below the health its build progress gives it (full health hides it).
+func iconBarVisible(u protocol.UnitState) bool {
+	if u.MaxHealth <= 0 {
+		return false
+	}
+	full := u.MaxHealth
+	if u.Built < 1 {
+		full *= math.Max(0, u.Built)
+	}
+	return u.Health < full-0.5
+}
+
+// iconBarSize is the bar's width and height in whole pixels for an icon
+// size px wide: as wide as the icon (9 px at the minimum), 2 px tall at the
+// minimum, up to 4 px on the largest icons.
+func iconBarSize(size float64) (w, h float32) {
+	w = float32(math.Round(size))
+	h = float32(math.Round(iconBarMinH + (size-iconMinPx)/(iconMaxPx-iconMinPx)*(iconBarMaxH-iconBarMinH)))
+	return w, h
+}
+
+// iconBarFill is the filled width, in px, of a bar w px wide at health
+// fraction f: at least 1 px while alive so a nearly dead unit still shows.
+func iconBarFill(w float32, f float64) float32 {
+	if f <= 0 {
+		return 0
+	}
+	return float32(math.Max(1, math.Round(float64(w)*math.Min(f, 1))))
+}
+
+// reachIconTrigger (I3) stretches trig's distance from minDist by iconTriggerReach.
+func reachIconTrigger(trig, minDist float64) float64 {
+	if trig <= 0 {
+		return 0
+	}
+	return minDist + float64(iconTriggerReach*(trig-minDist))
 }
