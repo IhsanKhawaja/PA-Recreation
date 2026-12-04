@@ -28,20 +28,21 @@ type planetMesh struct {
 	cellCol   [][3]uint8   // band color per cell
 	outlines  bool         // tile outlines shown (Settings.Graphics.TileOutlines)
 	fog       *fogMask     // local team's visibility, for fog shading (fog.go, G7); nil until the first update
+	liftHint  int32        // last cell liftLocal landed in: speeds up the next unit's lookup
 	decalHint int32        // last cell surfaceAt landed near: speeds up the next lookup
 }
 
 // newPlanetMesh builds and uploads the mesh. It must run after the window is
 // open. moon greys the land (moonLand) so a moon is easy to tell from the
-// home planet. style is styleTiles or styleTerraced.
-func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool, style terrainStyle, outlines bool) *planetMesh {
-	pm := &planetMesh{body: td.Body, terrain: td, outlines: outlines, decalHint: -1}
+// home planet.
+func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool, outlines bool) *planetMesh {
+	pm := &planetMesh{body: td.Body, terrain: td, outlines: outlines, decalHint: -1, liftHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
 	pm.surface = make([]float64, len(td.Cells))
 	for i, h := range td.Heights {
 		pm.surface[i] = math.Max(h, td.SeaLevel)
 	}
-	pm.tiles = newTileSurface(&pm.terrain, pm.loc, pm.surface, style)
+	pm.tiles = newTileSurface(&pm.terrain, pm.loc, pm.surface)
 	pm.cellCol = cellColors(&pm.terrain, moon)
 	pm.chunks = pm.tiles.build()
 	for i := range pm.chunks {
@@ -68,7 +69,7 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool, style terrai
 	pad := chassisShape{mesh: meshCylinder, local: scaleAffine(1, 0.6, 1, mathx.Vec3{})}
 	for _, c := range td.MetalSpots {
 		d := td.Cells[c]
-		ground, _, _ := pm.tiles.at(d, c) // the tile center: on the face in both styles
+		ground, _, _ := pm.tiles.at(d, c) // the tile center: on the face
 		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
 	}
 	return pm
@@ -104,7 +105,9 @@ func (pm *planetMesh) liftLocal(local mathx.Vec3) mathx.Vec3 {
 	if local == (mathx.Vec3{}) {
 		return local
 	}
-	return local.Add(local.Norm().Scale(pm.tiles.lift(local)))
+	l, c := pm.tiles.lift(local, pm.liftHint) // hint: the previous unit's cell, so nearby units start the walk close
+	pm.liftHint = c
+	return local.Add(local.Norm().Scale(l))
 }
 
 // moonLand turns a land color mostly grey (75% toward its luminance), with a

@@ -16,36 +16,13 @@ import (
 // fog use) is that cell. Colors come from discrete biome bands; nothing is
 // interpolated across or between tiles (every tile has its own vertices).
 //
-// Two styles, picked at load (Settings.Graphics.TerrainStyle, -terrain):
-//   - styleTiles, option (a): land keeps the smooth heights. Each land tile
-//     is cut from the old triangles (the kite of each triangle nearest its
-//     cell), so the land surface is exactly the pre-V6 mesh and sim-snapped
-//     units sit on it unchanged. Water tiles are flat at sea level, with a
-//     short wall where land meets them.
-//   - styleTerraced, option (b): every tile is flat at its own height
-//     (max(height, sea level)) with side walls down to lower neighbors.
+// Every tile is flat at its own height (max(height, sea level)) with side
+// walls down to lower neighbors (terraced).
 //
 // Everything here is pure (no raylib): planetmesh.go uploads the chunks.
 
-type terrainStyle = string
-
-const (
-	styleTiles    terrainStyle = "tiles"    // (a) smooth heights, flat colors
-	styleTerraced terrainStyle = "terraced" // (b) each tile at its own height
-)
-
-var terrainStyles = []string{styleTiles, styleTerraced}
-
-// terrainStyle is the style to build: Config.TerrainStyle if valid, else the setting.
-func (a *App) terrainStyle() terrainStyle {
-	if slices.Contains(terrainStyles, a.cfg.TerrainStyle) {
-		return a.cfg.TerrainStyle
-	}
-	return a.settings.Graphics.TerrainStyle
-}
-
-// tileOutlines reports whether tile outlines are shown (setting or Config.Outlines).
-func (a *App) tileOutlines() bool { return a.settings.Graphics.TileOutlines || a.cfg.Outlines }
+// tileOutlines reports whether tile outlines are shown (Settings.Graphics.TileOutlines).
+func (a *App) tileOutlines() bool { return a.settings.Graphics.TileOutlines }
 
 // liftLocal moves a planet-local position on body (snapped by the sim to
 // the smooth surface) onto the drawn tiles. Bodies without terrain, and
@@ -143,10 +120,10 @@ const (
 )
 
 const (
-	outlineShade = 0.55 // band brightness with outlines on
-	wallShade    = 0.72 // walls are a little darker than the face
-	outlineFrac  = 0.07 // band width as a fraction of the center-to-rim distance
-	wallSkirt    = 0.05 // walls reach this far below the lower tile, hiding hairline cracks
+	outlineShade = 0.55  // band brightness with outlines on
+	wallShade    = 0.72  // walls are a little darker than the face
+	outlineFrac  = 0.035 // band width as a fraction of the center-to-rim distance
+	wallSkirt    = 0.05  // walls reach this far below the lower tile, hiding hairline cracks
 	maxChunkVert = 65000
 )
 
@@ -157,35 +134,17 @@ type tileSurface struct {
 	loc     *geo.Locator
 	dual    *geo.Dual
 	surface []float64 // max(height, sea level) per cell
-	flat    []bool    // cell is drawn flat at surface[c] (else: cut from the smooth triangles)
 	minR    float64
 	maxR    float64
 }
 
-func newTileSurface(td *protocol.TerrainData, loc *geo.Locator, surface []float64, style terrainStyle) *tileSurface {
-	ts := &tileSurface{td: td, loc: loc, dual: geo.NewDual(td.Cells, td.Triangles), surface: surface, flat: make([]bool, len(td.Cells))}
-	for i := range ts.flat {
-		ts.flat[i] = style == styleTerraced || td.Water[i]
-	}
+func newTileSurface(td *protocol.TerrainData, loc *geo.Locator, surface []float64) *tileSurface {
+	ts := &tileSurface{td: td, loc: loc, dual: geo.NewDual(td.Cells, td.Triangles), surface: surface}
 	ts.minR, ts.maxR = math.Inf(1), 0
 	for _, r := range surface {
 		ts.minR, ts.maxR = min(ts.minR, r), max(ts.maxR, r)
 	}
 	return ts
-}
-
-// vert returns the surface point of cell i on the smooth (pre-V6) mesh.
-func (ts *tileSurface) vert(i int32) mathx.Vec3 { return ts.td.Cells[i].Scale(ts.surface[i]) }
-
-// triPlane returns a point on triangle t of the smooth mesh and its outward normal.
-func (ts *tileSurface) triPlane(t int32) (mathx.Vec3, mathx.Vec3) {
-	tris := ts.td.Triangles
-	a, b, c := ts.vert(tris[3*t]), ts.vert(tris[3*t+1]), ts.vert(tris[3*t+2])
-	n := b.Sub(a).Cross(c.Sub(a)).Norm()
-	if n.Dot(a) < 0 {
-		n = n.Scale(-1)
-	}
-	return a, n
 }
 
 // onPlane is where the ray from the center along dir meets the plane (p, n).
@@ -197,14 +156,7 @@ func onPlane(dir, p, n mathx.Vec3) mathx.Vec3 { return dir.Scale(n.Dot(p) / n.Do
 func (ts *tileSurface) at(dir mathx.Vec3, hint int32) (mathx.Vec3, mathx.Vec3, int32) {
 	dir = dir.Norm()
 	c := ts.loc.NearestFrom(dir, hint)
-	if !ts.flat[c] {
-		// Smooth land tile: it lies on the old triangles around c, and the
-		// triangle dir crosses is one of them.
-		t, _ := ts.loc.TriangleFrom(dir, c)
-		p, n := ts.triPlane(t)
-		return onPlane(dir, p, n), n, c
-	}
-	// Flat tile: a fan of triangles (center, corner k, corner k+1), all at
+	// A fan of triangles (center, corner k, corner k+1), all at
 	// radius r. Pick the wedge dir is in (the one it is least outside of).
 	r := ts.surface[c]
 	up := ts.td.Cells[c]
@@ -228,10 +180,11 @@ func (ts *tileSurface) at(dir mathx.Vec3, hint int32) (mathx.Vec3, mathx.Vec3, i
 
 // lift is how far (along up) the rendered surface at dir is above the
 // smooth interpolated surface the sim snaps units to. Adding it to a unit's
-// radius puts the unit on the drawn tile.
-func (ts *tileSurface) lift(dir mathx.Vec3) float64 {
-	p, _, c := ts.at(dir, -1)
-	return p.Len() - ts.loc.InterpolateFrom(dir, ts.surface, c)
+// radius puts the unit on the drawn tile. hint is a nearby cell or -1; the
+// result also returns the cell found, as the next hint.
+func (ts *tileSurface) lift(dir mathx.Vec3, hint int32) (float64, int32) {
+	p, _, c := ts.at(dir, hint)
+	return p.Len() - ts.loc.InterpolateFrom(dir, ts.surface, c), c
 }
 
 // ray intersects a ray (origin, dir; center = the body's position in the
@@ -383,69 +336,24 @@ func (b *tileBuilder) wall(p0, p1, up mathx.Vec3, lowR float64) {
 	b.tri(i, k, l, out)
 }
 
-// smoothNormals returns per-cell normals of the smooth mesh (area-weighted
-// face normals), used to light option (a)'s land tiles.
-func (ts *tileSurface) smoothNormals() []mathx.Vec3 {
-	nrm := make([]mathx.Vec3, len(ts.td.Cells))
-	tris := ts.td.Triangles
-	for f := 0; f < len(tris); f += 3 {
-		a, b, c := tris[f], tris[f+1], tris[f+2]
-		pa := ts.vert(a)
-		fn := ts.vert(b).Sub(pa).Cross(ts.vert(c).Sub(pa))
-		nrm[a], nrm[b], nrm[c] = nrm[a].Add(fn), nrm[b].Add(fn), nrm[c].Add(fn)
-	}
-	for i := range nrm {
-		nrm[i] = nrm[i].Norm()
-	}
-	return nrm
-}
-
 // build returns the mesh chunks for every tile.
 func (ts *tileSurface) build() []tileChunk {
 	var b tileBuilder
 	cells, corners := ts.td.Cells, ts.dual.Corners
-	smooth := ts.smoothNormals()
 	var rim []mathx.Vec3
 	for ci := range cells {
 		c := int32(ci)
 		tile, across := ts.dual.Tiles[c], ts.dual.Across[c]
 		n := len(tile)
 		rim = rim[:0]
-		if ts.flat[c] {
-			r := ts.surface[c]
-			for _, t := range tile {
-				rim = append(rim, corners[t].Scale(r))
-			}
-			b.face(cells[c].Scale(r), rim, cells[c])
-			for k, nb := range across {
-				// Down to a lower flat neighbor. A smooth land neighbor of a
-				// water tile draws that wall itself, from its side.
-				if ts.flat[nb] && ts.surface[nb] < r {
-					b.wall(rim[k], rim[(k+1)%n], cells[c], ts.surface[nb])
-				}
-			}
-		} else {
-			// The rim runs edge midpoint, corner, edge midpoint, ... on the
-			// planes of the triangles around c: triangle tile[k] is
-			// (c, across[k-1], across[k]).
-			type seg struct{ a, b mathx.Vec3 }
-			var walls []seg
-			for k, t := range tile {
-				p, nrm := ts.triPlane(t)
-				prev := across[(k+n-1)%n]
-				mid := onPlane(cells[c].Add(cells[prev]).Norm(), p, nrm)
-				corner := onPlane(corners[t], p, nrm)
-				rim = append(rim, mid, corner)
-			}
-			for k, nb := range across {
-				if ts.flat[nb] { // water: wall from the rim down to sea level
-					corner, mid, next := rim[2*k+1], rim[(2*k+2)%(2*n)], rim[(2*k+3)%(2*n)]
-					walls = append(walls, seg{corner, mid}, seg{mid, next})
-				}
-			}
-			b.face(ts.vert(c), rim, smooth[c])
-			for _, w := range walls {
-				b.wall(w.a, w.b, cells[c], ts.td.SeaLevel)
+		r := ts.surface[c]
+		for _, t := range tile {
+			rim = append(rim, corners[t].Scale(r))
+		}
+		b.face(cells[c].Scale(r), rim, cells[c])
+		for k, nb := range across {
+			if ts.surface[nb] < r {
+				b.wall(rim[k], rim[(k+1)%n], cells[c], ts.surface[nb])
 			}
 		}
 		b.flush(c)

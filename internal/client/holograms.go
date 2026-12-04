@@ -211,14 +211,20 @@ func (h *holoBatch) drawCalls() int {
 // writes off, so holograms never hide what is behind them. Call it after
 // every opaque pass.
 func (h *holoBatch) flush(r *unitRenderer) {
+	col := holoColor
+	col.A = holoAlpha
+	h.flushTint(r, col, holoEmissive) // half-lit: reads as projected light, not a green unit
+}
+
+// flushTint is flush with every part in col (alpha included) and the given
+// emissive amount. G8 ghosts use it with a faded team color.
+func (h *holoBatch) flushTint(r *unitRenderer, col rl.Color, emissive float32) {
 	if h.drawCalls() == 0 {
 		return
 	}
-	col := holoColor
-	col.A = holoAlpha
 	rl.DrawRenderBatchActive()
 	rl.DisableDepthMask()
-	r.light.setEmissive(holoEmissive) // half-lit: reads as projected light, not a green unit
+	r.light.setEmissive(emissive)
 	for m, mats := range h.buckets {
 		if len(mats) > 0 {
 			r.drawBucket(meshKind(m), col, mats)

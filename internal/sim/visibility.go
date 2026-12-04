@@ -79,6 +79,7 @@ func (w *World) updateVision() {
 			seen[c] = mark
 		}
 	}
+	w.updateGhosts() // ghosts.go (G8): needs the fresh grids
 }
 
 // bodyVis returns the grids of body id, or nil if it has none.

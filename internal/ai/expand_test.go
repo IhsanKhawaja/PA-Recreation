@@ -14,6 +14,7 @@ func moonTerrain(t *testing.T) protocol.TerrainData {
 	t.Helper()
 	cfg := sim.DefaultConfig()
 	cfg.Moon = true
+	cfg.Sun = true
 	td, ok := sim.New(cfg).Terrain(sim.MoonID)
 	if !ok {
 		t.Fatal("no moon terrain")
@@ -112,6 +113,7 @@ func TestAIExpandsToMoon(t *testing.T) {
 func TestDriverReadsAllBodies(t *testing.T) {
 	cfg := sim.DefaultConfig()
 	cfg.Moon = true
+	cfg.Sun = true
 	w := sim.New(cfg)
 	td, _ := w.Terrain(1)
 	p := New(2, td)
@@ -129,6 +131,7 @@ func TestAIMoonExpansionEndToEnd(t *testing.T) {
 	cfg := sim.DefaultConfig()
 	cfg.Seed = 4
 	cfg.Moon = true
+	cfg.Sun = true
 	w := sim.New(cfg)
 	td, _ := w.Terrain(1)
 	d := NewDriver(w, New(1, td), New(2, td))

@@ -14,7 +14,7 @@ func TestDemoOrders(t *testing.T) {
 	for _, useAI := range aiModes {
 		for _, group := range []int{6, 60} {
 			t.Run(fmt.Sprintf("ai=%v/group=%d", useAI, group), func(t *testing.T) {
-				world, game, _ := newGame(1, useAI, true)
+				world, game, _ := newGame(1, useAI, true, true)
 				if _, ok := demoOrders(world, game, group); !ok {
 					t.Fatal("demoOrders failed")
 				}
@@ -54,7 +54,7 @@ func TestDemoOrders(t *testing.T) {
 func TestDemoSelection(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
-			world, game, _ := newGame(1, useAI, true)
+			world, game, _ := newGame(1, useAI, true, true)
 			if _, ok := demoSelection(world, game, 60); !ok {
 				t.Fatal("demoSelection failed")
 			}

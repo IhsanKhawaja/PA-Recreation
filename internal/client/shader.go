@@ -8,15 +8,13 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// One lighting model for everything: a fixed sun, Lambert diffuse plus an
-// ambient floor. Two vertex shaders feed the same fragment shader: a plain one
+// One lighting model for everything: light from the sun's position (S1,
+// sun.go), a soft terminator, sphere shadows from the bodies (eclipses),
+// and a cool ambient floor on the night side. Two vertex shaders feed the same fragment shader: a plain one
 // for meshes drawn with DrawMesh (planets) and an instanced one for
 // DrawMeshInstanced (units, structures, metal spots). raylib binds the names
 // used here (vertexPosition, vertexNormal, vertexColor, instanceTransform,
 // mvp, matModel, colDiffuse) to its shader locations automatically.
-
-// sunDir points toward the sun, in world space.
-var sunDir = mathx.V3(0.6, 0.5, 0.62).Norm()
 
 const litVS = `#version 330
 in vec3 vertexPosition;
@@ -26,9 +24,11 @@ uniform mat4 mvp;
 uniform mat4 matModel;
 out vec3 fragNormal;
 out vec4 fragColor;
+out vec3 fragPos;
 void main() {
     fragNormal = mat3(matModel) * vertexNormal;
     fragColor = vertexColor;
+    fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 }
 `
@@ -40,7 +40,9 @@ in mat4 instanceTransform;
 uniform mat4 mvp;
 out vec3 fragNormal;
 out vec4 fragColor;
+out vec3 fragPos;
 void main() {
+    fragPos = (instanceTransform * vec4(vertexPosition, 1.0)).xyz;
     // Inverse-transpose keeps normals right under the non-uniform chassis scales.
     fragNormal = transpose(inverse(mat3(instanceTransform))) * vertexNormal;
     fragColor = vec4(1.0);
@@ -48,16 +50,39 @@ void main() {
 }
 `
 
+// litFS mirrors sunLight (sun.go); keep the two in step.
 const litFS = `#version 330
 in vec3 fragNormal;
 in vec4 fragColor;
+in vec3 fragPos;
 uniform vec4 colDiffuse;
-uniform vec3 sunDir;
+uniform vec3 sunPos;      // system coordinates
+uniform float sunRadius;  // sets the penumbra width
+uniform float ambient;    // night-side floor
+uniform vec4 occluders[4]; // xyz center, w radius
+uniform float occluderCount; // float: raylib-go passes uniforms as float32 slices
 uniform float emissive; // 0 = fully lit by the sun, 1 = full albedo regardless of light
 out vec4 finalColor;
 void main() {
-    float light = 0.3 + 0.7 * max(dot(normalize(fragNormal), sunDir), 0.0);
-    light = mix(light, 1.0, emissive);
+    vec3 toSun = sunPos - fragPos;
+    float dist = max(length(toSun), 1e-3);
+    vec3 L = toSun / dist;
+    float d = dot(normalize(fragNormal), L);
+    float diffuse = smoothstep(-0.1, 0.3, d) * (0.4 + 0.6 * max(d, 0.0));
+    float ang = sunRadius / dist;
+    float shadow = 1.0;
+    for (int i = 0; i < 4; i++) {
+        if (float(i) >= occluderCount) break;
+        vec3 c = occluders[i].xyz - fragPos;
+        float r = occluders[i].w;
+        float t = dot(c, L);
+        if (t <= 0.0 || length(c) < 1.2 * r) continue;
+        float miss = length(c - L * t);
+        float w = max(t * ang * 0.5, 0.03 * r);
+        shadow *= smoothstep(r - w, r + w, miss);
+    }
+    vec3 light = ambient * vec3(0.8, 0.9, 1.25) + (1.0 - ambient) * diffuse * shadow * vec3(1.0, 0.97, 0.9);
+    light = mix(light, vec3(1.0), emissive);
     finalColor = vec4(fragColor.rgb * colDiffuse.rgb * light, fragColor.a * colDiffuse.a);
 }
 `
@@ -66,6 +91,45 @@ void main() {
 type lighting struct {
 	plain, instanced rl.Shader
 	emissiveLoc      int32 // "emissive" in the instanced shader
+	locs             [2]sceneLocs
+}
+
+// sceneLocs are one shader's per-frame scene uniforms.
+type sceneLocs struct {
+	sunPos, sunRadius, ambient, occluders, occluderCount int32
+}
+
+// setScene lights the world pass: the sun at sun (system coordinates) with
+// radius sunR, and up to maxOccluders shadow-casting bodies.
+func (l *lighting) setScene(sun mathx.Vec3, sunR float64, occ []occluder) {
+	l.apply(sun, sunR, occ, ambientTerrain, ambientUnits)
+}
+
+// useStudio restores the flat preview lighting (a far sun along
+// studioSunDir, no shadows) for icons, the lineup and the selection panel.
+func (l *lighting) useStudio() {
+	l.apply(studioSunDir.Scale(1e6), 0, nil, ambientStudio, ambientStudio)
+}
+
+func (l *lighting) apply(sun mathx.Vec3, sunR float64, occ []occluder, ambPlain, ambInst float64) {
+	n := min(len(occ), maxOccluders)
+	flat := make([]float32, 4*maxOccluders)
+	for i := 0; i < n; i++ {
+		o := occ[i]
+		copy(flat[4*i:], []float32{float32(o.center.X), float32(o.center.Y), float32(o.center.Z), float32(o.radius)})
+	}
+	for i, sh := range []rl.Shader{l.plain, l.instanced} {
+		lc := l.locs[i]
+		amb := ambPlain
+		if i == 1 {
+			amb = ambInst
+		}
+		rl.SetShaderValue(sh, lc.sunPos, []float32{float32(sun.X), float32(sun.Y), float32(sun.Z)}, rl.ShaderUniformVec3)
+		rl.SetShaderValue(sh, lc.sunRadius, []float32{float32(sunR)}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(sh, lc.ambient, []float32{float32(amb)}, rl.ShaderUniformFloat)
+		rl.SetShaderValueV(sh, lc.occluders, flat, rl.ShaderUniformVec4, maxOccluders)
+		rl.SetShaderValue(sh, lc.occluderCount, []float32{float32(n)}, rl.ShaderUniformFloat)
+	}
 }
 
 // setEmissive sets how much instanced draws ignore the sun (0..1) until it
@@ -82,12 +146,18 @@ func loadLighting() (*lighting, error) {
 	if !rl.IsShaderValid(l.plain) || !rl.IsShaderValid(l.instanced) {
 		return nil, fmt.Errorf("client: lit shaders failed to compile (see raylib log)")
 	}
-	sun := []float32{float32(sunDir.X), float32(sunDir.Y), float32(sunDir.Z)}
-	for _, sh := range []rl.Shader{l.plain, l.instanced} {
-		rl.SetShaderValue(sh, rl.GetShaderLocation(sh, "sunDir"), sun, rl.ShaderUniformVec3)
+	for i, sh := range []rl.Shader{l.plain, l.instanced} {
 		rl.SetShaderValue(sh, rl.GetShaderLocation(sh, "emissive"), []float32{0}, rl.ShaderUniformFloat)
+		l.locs[i] = sceneLocs{
+			sunPos:        rl.GetShaderLocation(sh, "sunPos"),
+			sunRadius:     rl.GetShaderLocation(sh, "sunRadius"),
+			ambient:       rl.GetShaderLocation(sh, "ambient"),
+			occluders:     rl.GetShaderLocation(sh, "occluders"),
+			occluderCount: rl.GetShaderLocation(sh, "occluderCount"),
+		}
 	}
 	l.emissiveLoc = rl.GetShaderLocation(l.instanced, "emissive")
+	l.useStudio()
 	return l, nil
 }
 

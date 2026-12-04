@@ -250,9 +250,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (V5): `chassisShapes` / `protocol.Chassis` now matter only for the placement ghost and the fallback. Once the ghost uses models, `chassisShapes` can go (keep `Chassis` in protocol: it's additive-only).
     - [ ] Follow-up (V5): small units (raider r=3, scouts) are ~10 px at the default zoom. That's the def radius, not the model. If they're too hard to read, a client-side minimum draw size or strategic icons (PA-style) at far zoom would help.
   - [x] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks. Both are built (`internal/client/hextiles.go`, `geo.Dual`); `Settings.Graphics.TerrainStyle` (`tiles` default, `terraced`) or `-terrain`, restart to switch. Tile outlines toggle live (`-outlines` forces them on).
-    - [ ] Follow-up (V6): once Ihsan picks (a) or (b), delete the other style (the `flat` flag in `tileSurface`, the lift for units if (a), the Settings choice).
+    - [x] Follow-up (V6): once Ihsan picks (a) or (b), delete the other style (done in V6b) (the `flat` flag in `tileSurface`, the lift for units if (a), the Settings choice).
     - [ ] Follow-up (V6): (b) only: a decal crossing a terrace step is a straight chord between the two faces, so selection rings and order lines show a small kink at each step. Inserting a sample exactly at the tile edge would make it drape cleanly.
-    - [ ] Follow-up (V6): the per-unit lift costs a cold `Nearest` walk per unit per frame (+0.5–1.1 ms at 500 units uncapped). Caching each unit's last cell as a hint would make it ~free.
+    - [x] Follow-up (V6, V6b): the per-unit lift costs a cold `Nearest` walk per unit per frame (+0.5–1.1 ms at 500 units uncapped). Caching each unit's last cell as a hint would make it ~free.
     - [ ] Follow-up (V6): `a.ground` (shot lift, combatdraw.go), the hover readout and `placeEnv.place` still use the smooth interpolated surface. Harmless in (a) (land matches it exactly); in (b) shots can start up to half a terrace step off.
 - **Sim: orders and movement**
   - [x] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing. `Def.CruiseAltitude` (70 on the three air defs), `Unit.Alt` climbing at `ClimbRate` 30/s from the air factory (`sim/air.go`); weapon range ignores altitude (`rangePos`). Demo: `go run ./cmd/game -ai=false -demo-air -screenshot out.png`.
@@ -276,8 +276,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G7 sweep): seed 4 had two naval destroyers stuck for 30 s on a sim-inserted engage order toward a target out of reach over water (the game still ended). This is the engage leash/pathing for naval units, not fog logic.
     - [ ] Follow-up (G7): units in interplanetary transit are invisible to everyone but their owner (no grid for space). Revisit with an orbital/space vision rule.
     - [ ] Follow-up (G7): the client's death/impact flash is skipped for anything that vanishes next to a fogged cell (it may have just left sight), so kills at the edge of vision don't flash.
-    - [ ] Follow-up (G7, for G8): the grid already stores "last seen" per cell (`bodyVision.seen` holds 1 + the update tick, see `visibility.go`). Ghosts need the structure list as last seen, plus an "is this spot visible now" check (`CellVisible`).
-  - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
+    - [x] Follow-up (G7, for G8): the grid already stores "last seen" per cell (`bodyVision.seen` holds 1 + the update tick, see `visibility.go`). Ghosts need the structure list as last seen, plus an "is this spot visible now" check (`CellVisible`).
+  - [x] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
+    - [ ] Follow-up (G8): ghosts are hover-only (like enemy units, they can't be selected). If an info panel for enemies is ever added, show ghosts there too.
+    - [ ] Follow-up (G8): the AI uses ghosts only as wave targets (after the commander and visible structures). Its structure placement (`p.structs`) still ignores them; see the G7 placement follow-up above.
+    - [ ] Follow-up (G8): ghost memory is never trimmed for a player who is eliminated; harmless (the game ends at one player left) but grows with team count if teams come later.
   - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
     - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
     - [ ] Follow-up (G9): no refund. Revisit with reclaim (FEEDBACK decision table).
@@ -344,6 +347,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
 - **Round 3 feedback** (Ihsan, 2026-12-03, after V6/U4):
+  - [x] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness. *Done: `-terrain` and the style setting are gone; outlines default on, band 0.035 (was 0.07); the lift reuses the previous unit's cell as a hint (not measured at 500 units). Open: decal edge sample, `a.ground`/readout/placement still on the smooth surface.*
+  - [ ] **M1 — stronger metal income** (sim balance): metal feels weak.
   - [ ] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness.
   - [x] **M1 — stronger metal income** (sim balance): metal feels weak.
     - In docs/PA_UNITS.md a T1 extractor makes 7 metal/s for 170 metal and the commander makes 20/s. Ours are 2/s each.
@@ -357,7 +362,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **U6 — rich tooltips on build icons** 👁 (after U5). Hovering a building or unit icon shows:
     - its name, a short description and cost;
     - key stats: metal or energy produced per second for economy buildings; damage per hit, DPS and range for weapons; HP and speed.
-  - [ ] **S1 — a visible sun, planet orbit, shadows** 👁: draw a sun in the sky and have the home planet orbit it. Lighting follows the sun direction, and the planets cast shadows. Sim side, if bodies move: positions stay deterministic (multi-body rule).
+  - [x] **S1 — a visible sun, planet orbit, shadows** 👁: draw a sun in the sky and have the home planet orbit it. Lighting follows the sun direction, and the planets cast shadows. Sim side, if bodies move: positions stay deterministic (multi-body rule). *Done: `Config.Sun` (on in cmd/game and simbench) puts body 1 on a 24-radius, 30-minute orbit around the origin; transit units keep the launch system's drift. Client: sun sphere with glow, per-fragment sun direction, soft terminator, cool night ambient, analytic sphere shadows (moon eclipses, planet shadow on orbiting units), `-demo-system` and `-demo-eclipse`.*
+    - [ ] Follow-up (S1): an in-game system view (zoom out past the planet to the orbit view). Today it is the `-demo-system` flag only.
+    - [ ] Follow-up (S1): the night side of a base gets dark for ~15 of every 30 minutes. If playtests find it hard to read, raise `ambientTerrain`/`ambientUnits` (client/sun.go) or slow the year (`HomePeriodTicks`).
+    - [ ] Follow-up (S1, for S2): the analytic sphere shadows don't cover units or structures. S2 needs its own blob/decal or shadow-map pass; the lit shader already has world `fragPos` and a `shadow` factor to multiply into.
   - [ ] **S2 — unit shadows** 👁: cheap shadows under units and structures (blob or projected decals via V1, or shadow-map if S1 adds one).
 - **PA unit reference** (docs/PA_UNITS.md, added by Ihsan): lower priority, for when we approach a real playable build. Tasks R1–R6 are defined there:
   - R1: display names plus stable def IDs

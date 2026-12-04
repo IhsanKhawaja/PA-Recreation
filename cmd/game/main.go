@@ -47,14 +47,16 @@ func main() {
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
+	sun := flag.Bool("sun", true, "the home planet orbits the sun at the system origin (S1); -sun=false keeps it still")
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
 	demoSel := flag.Int("demo-selection", 0, "with -screenshot: spawn this many combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, and select every own unit (U4 selection panel)")
 	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	demoGhost := flag.String("demo-ghosts", "", "with -screenshot: a scout sees a cluster of enemy structures ('seen'), then walks away so they become ghosts ('ghost'); 'before' is 'ghost' with ghosts hidden, as before G8 (use -ai=false)")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
-	terrainStyle := flag.String("terrain", "", "terrain style, overriding the setting: 'tiles' (smooth heights, flat-colored hex tiles) or 'terraced' (each hex at its own height) (V6)")
-	outlines := flag.Bool("outlines", false, "force thin dark tile outlines on (otherwise Settings > Graphics decides)")
+	demoSys := flag.Bool("demo-system", false, "frame the whole home orbit around the sun, with orbit rings (S1; works with -screenshot)")
+	demoEcl := flag.Bool("demo-eclipse", false, "with -screenshot: run (commands only) to the next tick the moon's shadow falls on the home planet and aim the camera at it from the sun's side (S1; use -ai=false)")
 	flag.Parse()
 
 	// Settings (U1) are client-only. Screenshots use the defaults so they
@@ -67,7 +69,7 @@ func main() {
 		}
 	}
 
-	world, game, terrain := newGame(*seed, *useAI, *moon)
+	world, game, terrain := newGame(*seed, *useAI, *moon, *sun)
 
 	// -demo-factory runs the game forward (commands only) before the window
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
@@ -115,7 +117,7 @@ func main() {
 	// (runDemoBattle prints why) rather than saving an unaimed capture.
 	if home, found := homeTerrain(terrain); *demoBattle && *shot != "" && found {
 		newWorld := func() (*sim.World, client.Sim) {
-			w, g, _ := newGame(*seed, *useAI, *moon)
+			w, g, _ := newGame(*seed, *useAI, *moon, *sun)
 			return w, g
 		}
 		w, g, dir, ok := runDemoBattle(newWorld, home, demoBattleMinShots)
@@ -206,14 +208,33 @@ func main() {
 		}
 	}
 
+	// -demo-eclipse steps to the next solar eclipse and looks at it from the sun's side.
+	if *demoEcl && *shot != "" {
+		if dir, ok := demoEclipse(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-ghosts spawns enemy structures and a scout beside them, then
+	// walks the scout away so they become ghosts (G8).
+	view := playerView(game, *fog)
+	if *demoGhost != "" && *shot != "" {
+		if dir, ok := demoGhosts(world, game, *demoGhost); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+		if *demoGhost == "before" {
+			view = noGhosts{view}
+		}
+	}
+
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
-		Focus:     protocol.BodyID(*focus),
-		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
+		Focus:      protocol.BodyID(*focus),
+		SystemView: *demoSys,
+		DemoPlace:  protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoOrders:   *demoOrd > 0,
-		TerrainStyle: *terrainStyle, Outlines: *outlines,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,
@@ -221,10 +242,10 @@ func main() {
 		DemoAnim:     *demoAnim,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
-			_, g, _ := newGame(*seed, *useAI, *moon)
+			_, g, _ := newGame(*seed, *useAI, *moon, *sun)
 			return playerView(g, *fog)
 		},
-	}, playerView(game, *fog), terrain, world.DefCatalog())
+	}, view, terrain, world.DefCatalog())
 	app.Run()
 }
 
@@ -232,10 +253,11 @@ func main() {
 // useAI the client talks to the world through the AI driver, which adds the
 // computer player's (player 2) commands to each step (same interface as the
 // world). terrain is every body's static terrain.
-func newGame(seed uint64, useAI, moon bool) (*sim.World, client.Sim, []protocol.TerrainData) {
+func newGame(seed uint64, useAI, moon, sun bool) (*sim.World, client.Sim, []protocol.TerrainData) {
 	cfg := sim.DefaultConfig()
 	cfg.Seed = seed
 	cfg.Moon = moon
+	cfg.Sun = sun
 	world := sim.New(cfg)
 
 	var terrain []protocol.TerrainData
