@@ -76,12 +76,15 @@ func TestBuildQueueItemsSkipsOtherOrders(t *testing.T) {
 func TestBuildQueueItemsMatchesSiteWithoutTarget(t *testing.T) {
 	cmdr, units := fivePlants()
 	cmdr.OrderQueue[0].Target = 0
-	if it := buildQueueItems(cmdr, units); it[0].hologram || !it[1].hologram {
-		t.Errorf("Building set: first should be the site, second a hologram: %+v", it[:2])
-	}
 	cmdr.Building = 0
-	if it := buildQueueItems(cmdr, units); it[0].hologram {
-		t.Error("an unfinished own plant at Pos should count as the site")
+	if it := buildQueueItems(cmdr, units); it[0].hologram || !it[1].hologram {
+		t.Errorf("an unfinished own plant at Pos should count as the site: %+v", it[:2])
+	}
+	// Building set on something else (assisting, G6) with no site at the
+	// first plant's Pos: it is still a hologram.
+	cmdr.Building = 99
+	if it := buildQueueItems(cmdr, units[:1]); !it[0].hologram {
+		t.Error("Building alone must not mark the first plant started")
 	}
 	// The same plant owned by someone else, or finished, or of another def, does not.
 	for name, mut := range map[string]func(*protocol.UnitState){
@@ -200,4 +203,51 @@ func TestPolyline(t *testing.T) {
 			t.Errorf("vertex %v: ribbon wider than 1", v)
 		}
 	}
+}
+
+// Holograms are instanced: the draw-call count is bounded by the number of
+// primitive meshes, not by how many holograms are shown (Shift over a big
+// base), while every part is still queued.
+func TestHoloBatchDrawCallsDontScale(t *testing.T) {
+	var h holoBatch
+	m := modelOf("energy_plant", protocol.ChassisBlock)
+	frame := modelFrame(mathx.V3(0, 0, 500), mathx.V3(0, 0, 1), mathx.Vec3{}, 5, 1)
+	h.add(m, frame)
+	one := h.drawCalls()
+	if one == 0 {
+		t.Fatal("one hologram issues no draw call")
+	}
+	h.reset()
+	for range 500 {
+		h.add(m, frame)
+		h.add(modelOf("bot_factory", protocol.ChassisBlock), frame)
+	}
+	if n := h.drawCalls(); n > int(numMeshKinds) {
+		t.Fatalf("1000 holograms: %d draw calls, want at most %d", n, numMeshKinds)
+	}
+	parts := 0
+	for _, b := range h.buckets {
+		parts += len(b)
+	}
+	if want := 500 * (len(m.parts) + len(modelOf("bot_factory", protocol.ChassisBlock).parts)); parts != want {
+		t.Fatalf("queued %d parts, want %d", parts, want)
+	}
+	h.reset()
+	if h.drawCalls() != 0 {
+		t.Fatal("reset left parts queued")
+	}
+}
+
+func BenchmarkHoloBatch80(b *testing.B) {
+	// 20 builders x 4 holograms, the reviewer's Shift scenario.
+	var h holoBatch
+	m := modelOf("energy_plant", protocol.ChassisBlock)
+	frame := modelFrame(mathx.V3(0, 0, 500), mathx.V3(0, 0, 1), mathx.Vec3{}, 5, 1)
+	for b.Loop() {
+		h.reset()
+		for range 80 {
+			h.add(m, frame)
+		}
+	}
+	b.ReportMetric(float64(h.drawCalls()), "drawcalls")
 }

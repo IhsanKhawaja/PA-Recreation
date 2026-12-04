@@ -127,6 +127,21 @@ func TestDemoBeams(t *testing.T) {
 	}
 }
 
+func TestDemoShots(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoShots(world, game); !ok {
+				t.Fatal("demoShots failed")
+			}
+			notOver(t, world)
+			if n := len(game.Snapshot().Projectiles); n < 3 {
+				t.Fatalf("%d shots in flight, want a volley of 3+", n)
+			}
+		})
+	}
+}
+
 // TestDemoAim: all three tanks are alive and at least two of player 1's
 // turreted units are aiming at something (A2's screenshot needs both).
 func TestDemoAim(t *testing.T) {
