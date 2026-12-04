@@ -19,9 +19,10 @@ type planetMesh struct {
 	material borrowedMaterial
 	metal    []affine // metal spot markers, planet-local cylinder transforms
 
-	terrain protocol.TerrainData
-	loc     *geo.Locator
-	surface []float64 // visible surface radius per cell: max(height, sea level)
+	terrain   protocol.TerrainData
+	loc       *geo.Locator
+	surface   []float64 // visible surface radius per cell: max(height, sea level)
+	decalHint int32     // last cell surfaceAt landed near: speeds up the next lookup
 
 	// Go-owned buffers the mesh points to. Kept here so they stay alive.
 	verts   []float32

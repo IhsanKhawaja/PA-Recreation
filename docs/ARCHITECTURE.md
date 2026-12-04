@@ -640,8 +640,26 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - terrain: `CmdMove` (shift = `Append`);
   - **A** then right-click: `CmdAttackMove`;
   - **S**: `CmdStop`.
-- Selected units get a double ring on the surface (immediate-mode lines), and the drag box is drawn while dragging.
+- Selected units get a ring painted on the terrain (V1, see "Surface decals" below), and the drag box is drawn while dragging.
   A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
+
+**Surface decals (`surfacedecal.go`, V1).** Shapes painted onto a body's terrain. Selection rings use them;
+V2 order markers and V3 holograms are meant to reuse them.
+- `planetMesh.surfaceAt(dir)` returns the exact point on the *rendered* mesh along a planet-local direction
+  (the `geo.Locator` triangle, intersected as a plane, not an interpolated height) and that triangle's
+  normal. `App.surfaceOf(body)` hands it out as a `surfaceFunc`, so the projection math is tested without a GPU.
+- `projectCircle(surf, center, radius, n)` samples a circle on the tangent plane at `center` (at least
+  `n` points, and never more than `decalStep` = 1 unit apart), moves each point radially onto the surface,
+  and lifts it `decalLift` = 0.15 along the normal. `projectRibbon` returns paired inner/outer edges.
+- `decalBatch` collects ribbon triangles for a frame and draws them in one immediate-mode batch with
+  depth writes and backface culling off. Each vertex is pulled toward the camera along its view ray by
+  `decalDepthBias(d)` = 0.4 + 0.006·d. That doesn't move it on screen, but it wins the depth test against
+  the terrain under it at every zoom (no z-fighting), while hills and units in front still hide it.
+  Ribbon width scales with camera distance (`decalWidth`, about 2.5 px, at least 0.6 units).
+- Ring radius = def footprint × 1.3 for units and × 1.5 for structures (box corners stay inside).
+  Orbital units, units in transit (body 0) and bodies without terrain get a flat, unprojected ribbon
+  around the unit instead (`paintedRing` decides; `decalBatch.flatRing`), in the same batch, so the
+  selection costs one draw batch per frame.
 
 **Build menu, placement, factory queue, resource bar (`hud.go`, `hudraw.go`).**
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
