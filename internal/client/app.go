@@ -67,6 +67,9 @@ type Config struct {
 	// DemoOrders selects only the local player's units that have orders
 	// (V2 order lines; cmd/game -demo-orders gives some units orders first).
 	DemoOrders bool
+	// DemoBox selects the local mobile units as a drag box would (G10):
+	// "before" keeps every one, "after" applies the combat/support majority.
+	DemoBox string
 	// DemoPause, in screenshot mode, opens the pause menu ("menu") or a
 	// Settings tab ("general", "graphics", "audio", "controls", "gameplay")
 	// after a few frames (U1).

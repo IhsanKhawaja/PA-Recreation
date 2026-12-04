@@ -57,6 +57,7 @@ type projectedUnit struct {
 	Radius    float64 // projected radius in pixels
 	Visible   bool    // on the camera-facing side of its planet and in front of the camera
 	Structure bool    // a structure (DefStructure), not a mobile unit; box select filters on it
+	Support   bool    // a mobile unit that can build (isSupport); box select filters on it (G10)
 }
 
 // bodyGeom returns a body's world-space center and radius (0 = occludes
@@ -74,7 +75,7 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 		toCam := cam.Pos.Sub(v.center)
 		visible := toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
 		p := projectedUnit{ID: v.state.ID, Def: v.state.Def, Owner: v.state.Owner, Visible: visible,
-			Structure: v.info.Kind == protocol.DefStructure}
+			Structure: v.info.Kind == protocol.DefStructure, Support: isSupport(v.info)}
 		if visible {
 			p.Screen = project(v.center)
 			edge := project(v.center.Add(cam.Up.Scale(pickRadius(v))))
@@ -131,7 +132,7 @@ func pickAt(units []projectedUnit, at screenPt, player protocol.PlayerID) protoc
 // centers lie inside r. A box never mixes mobile units and structures: it
 // keeps whichever group is larger (preferUnitsOrStructures, G1).
 func boxSelect(units []projectedUnit, r screenRect, player protocol.PlayerID) []protocol.EntityID {
-	var mobile, structures []protocol.EntityID
+	var mobile, structures, support []protocol.EntityID
 	for _, u := range units {
 		if !u.Visible || u.Owner != player || !r.contains(u.Screen) {
 			continue
@@ -140,11 +141,47 @@ func boxSelect(units []projectedUnit, r screenRect, player protocol.PlayerID) []
 			structures = append(structures, u.ID)
 		} else {
 			mobile = append(mobile, u.ID)
+			if u.Support {
+				support = append(support, u.ID)
+			}
 		}
 	}
 	ids := preferUnitsOrStructures(mobile, structures)
+	if len(mobile) >= len(structures) {
+		ids = preferCombatOrSupport(mobile, support)
+	}
 	slices.Sort(ids)
 	return ids
+}
+
+// isSupport reports whether a def is a support unit (G10): a mobile unit that
+// can build, the same "has a build list" test selectionRank uses. The
+// commander can build, so it is support.
+func isSupport(d protocol.DefInfo) bool {
+	return d.Kind != protocol.DefStructure && len(d.Builds) > 0
+}
+
+// preferCombatOrSupport picks which mobile group a box keeps (G10): combat
+// (mobile minus support) when there are at least as many combat as support
+// units (a tie goes to combat, the safer pick in a fight), else support.
+// support must be a subset of mobile. The commander counts as support, so a
+// box over the commander and three tanks keeps only the tanks (the commander
+// stays out of the fight), while one over the commander and fabricators keeps
+// the commander with them.
+func preferCombatOrSupport(mobile, support []protocol.EntityID) []protocol.EntityID {
+	if len(support) == 0 {
+		return mobile
+	}
+	combat := make([]protocol.EntityID, 0, len(mobile))
+	for _, id := range mobile {
+		if !slices.Contains(support, id) {
+			combat = append(combat, id)
+		}
+	}
+	if len(combat) >= len(support) {
+		return combat
+	}
+	return support
 }
 
 // preferUnitsOrStructures picks which group a box select keeps (G1): the

@@ -981,3 +981,9 @@ Steering: PM-delegated subagent, no human steering.
 - **What worked:** L1 is three knobs (fog light, the two night ambients) plus a `lightExposure` multiplier substituted into the lit shader; tests pin the proportions. S2 is one decal blob per unit (`decalBatch.blob`), offset away from the sun, faded on the night side, smaller and fainter for air; one batch per frame. About +0.9 ms/frame at 500 units uncapped (4.5 to 5.4 ms). New `-demo-sun <deg>` flag fixes the sun angle at the commander so day/terminator/night shots are reproducible (the real sun starts at night over the base).
 - **What went wrong / not done:** first blob was too faint to see under units, so radius, alpha and offset were raised. Blobs ignore eclipses and do not follow terrain steps beyond the decal projection. The shared scratchpad has other agents' files; I used a private subfolder after noticing.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 - G10 box select keeps combat or support
+
+Worked: isSupport (mobile + has a build list, same test as selectionRank) and preferCombatOrSupport in client/selection.go, applied after the G1 units-vs-structures filter and only when mobile units won; shift+drag and click/double-click are untouched. New -demo-box before|after flag for the screenshots.
+Went wrong: a box with only structures never reaches the new filter, by design. Nothing else.
+Steering: PM-delegated subagent, no human steering.
