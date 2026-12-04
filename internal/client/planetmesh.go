@@ -22,6 +22,8 @@ type planetMesh struct {
 	terrain   protocol.TerrainData
 	loc       *geo.Locator
 	surface   []float64 // visible surface radius per cell: max(height, sea level)
+	fog       *fogMask  // local team's visibility, for fog shading (fog.go, G7); nil until the first update
+	base      []uint8   // unfogged vertex colors (RGBA per cell); colors is base with fog applied
 	decalHint int32     // last cell surfaceAt landed near: speeds up the next lookup
 
 	// Go-owned buffers the mesh points to. Kept here so they stay alive.
@@ -96,6 +98,7 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh 
 	}
 	rl.UploadMesh(mesh, false)
 	pm.mesh = *mesh
+	pm.base = slices.Clone(pm.colors)
 	pm.material = newBorrowedMaterial(l.plain)
 
 	pad := chassisShape{mesh: meshCylinder, local: scaleAffine(1, 0.6, 1, mathx.Vec3{})}
@@ -105,6 +108,13 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh 
 		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
 	}
 	return pm
+}
+
+// applyFog reshades the terrain from base and the fog mask and uploads the
+// vertex colors (buffer 3 of the mesh) to the GPU.
+func (pm *planetMesh) applyFog() {
+	shadeFog(pm.base, pm.fog.visible, pm.colors)
+	rl.UpdateMeshBuffer(pm.mesh, 3, pm.colors, 0)
 }
 
 // moonLand turns a land color mostly grey (75% toward its luminance), with a
