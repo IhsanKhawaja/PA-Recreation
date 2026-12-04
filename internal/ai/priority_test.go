@@ -13,7 +13,7 @@ import (
 func metalSnap(sc *scene, tick uint64, frac float64) protocol.Snapshot {
 	s := sc.snap(tick)
 	s.Players[1].Metal = protocol.Resource{Income: 10, Demand: 20, Stored: 1000 * frac, Capacity: 1000}
-	s.Players[1].Energy = protocol.Resource{Income: 100, Stored: 5000, Capacity: 5000}
+	s.Players[1].Energy = protocol.Resource{Income: 2000, Stored: 5000, Capacity: 5000}
 	return s
 }
 

@@ -27,7 +27,7 @@ func TestAIWantsEnergy(t *testing.T) {
 		{"plant ordered covers it", 10, protocol.Resource{Income: energyRatio*10 - 1, Stored: 1000, Capacity: 1000}, 0, 1, false},
 		{"stalled", 1, protocol.Resource{Income: 20, Demand: 40, Stored: 0, Capacity: 1000}, 0, 0, true},
 		{"stalled, plant coming", 1, protocol.Resource{Income: 20, Demand: 40, Stored: 0, Capacity: 1000}, plant, 0, false},
-		{"storage low but demand covered", 1, protocol.Resource{Income: 40, Demand: 30, Stored: 0, Capacity: 1000}, 0, 0, false},
+		{"storage low but demand covered", 0.5, protocol.Resource{Income: 40, Demand: 30, Stored: 0, Capacity: 1000}, 0, 0, false},
 	}
 	for _, c := range cases {
 		sc := newScene(t)

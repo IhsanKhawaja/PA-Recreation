@@ -385,7 +385,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
     - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
     - [ ] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats.
-    - [ ] Follow-up (R2a): PA_UNITS has no values for energy costs, storage capacity, the plant's built-in storage or the Shipwright's energy ratio; ours were kept. Energy storage (+3000) is now weak next to the commander's 45000. Factories drain only the unit's energy cost (3x metal), tiny next to a 600 E/s plant.
+    - [x] Follow-up (R2a), done in E2: units and structures cost metal only; factories and the Shipwright got PA EPMs (45/40/57.1); energy drain is `metal rate x builder EPM`. Storage capacities remain guesses, see `ASKS.md`.
+    - [ ] Follow-up (E2): apply PA vision radii (section 10) once G7 fog of war lands; several are shorter than our weapon ranges.
     - [ ] Follow-up (R2a): the commander moves at PA speed 8 (was 30) and ground units at PA speed (10-20). Check the game feel in playtest.
     - [ ] Follow-up (R2a): the AI never builds AA Turrets yet; it only reacts to enemy air with mobile AA.
 

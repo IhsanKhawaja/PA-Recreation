@@ -60,8 +60,10 @@ func (a *App) drawTile(r screenRect, bg rl.Color, d protocol.DefInfo, count int,
 	const ch = 12
 	rl.DrawRectangle(x+1, y+h-ch-6, w-2, ch, rl.NewColor(10, 14, 24, 190))
 	rl.DrawText(fmt.Sprintf("%.0f", d.Cost.Metal), x+3, y+h-ch-5, 10, mc)
-	e := fmt.Sprintf("%.0f", d.Cost.Energy)
-	rl.DrawText(e, x+w-rl.MeasureText(e, 10)-3, y+h-ch-5, 10, ec)
+	if d.Cost.Energy > 0 { // items cost metal only (E2); energy is the builder's drain
+		e := fmt.Sprintf("%.0f", d.Cost.Energy)
+		rl.DrawText(e, x+w-rl.MeasureText(e, 10)-3, y+h-ch-5, 10, ec)
+	}
 	if count > 0 {
 		s := fmt.Sprintf("x%d", count)
 		cw := rl.MeasureText(s, 16)

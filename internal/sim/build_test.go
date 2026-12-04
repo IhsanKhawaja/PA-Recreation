@@ -508,8 +508,7 @@ func TestSnapshotCarriesFactoryQueue(t *testing.T) {
 }
 
 // E1: a factory draws energy only while it is producing. At full speed its
-// energy demand is the unit's energy cost spread over its build time (more
-// than its metal rate); once the queue is empty the factory asks for nothing
+// energy demand is metal rate × the factory's EnergyPerMetal (E2); once the queue is empty the factory asks for nothing
 // and storage refills at the player's income.
 func TestFactoryDrawsEnergyOnlyWhileProducing(t *testing.T) {
 	w := New(DefaultConfig())
@@ -524,8 +523,8 @@ func TestFactoryDrawsEnergyOnlyWhileProducing(t *testing.T) {
 	queue(w, f, defs.BotRaider, 1, false)
 	w.Step(nil)
 	req := econ.RequestFor(defs.Get(defs.BotRaider).Cost, f.Def.BuildRate)
-	if req.Energy <= req.Metal || math.Abs(p.Energy.Demand-req.Energy) > 1e-9 {
-		t.Fatalf("producing: energy demand %v, want %v (> metal rate %v)", p.Energy.Demand, req.Energy, req.Metal)
+	if want := float64(req.Metal * f.Def.EnergyPerMetal); want <= req.Metal || math.Abs(p.Energy.Demand-want) > 1e-9 {
+		t.Fatalf("producing: energy demand %v, want %v (metal %v x EPM %v)", p.Energy.Demand, want, req.Metal, f.Def.EnergyPerMetal)
 	}
 	if !stepUntil(w, 60*TickRate, func() bool { return len(f.Queue) == 0 }) {
 		t.Fatal("raider never finished")

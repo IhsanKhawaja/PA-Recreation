@@ -48,7 +48,7 @@ func established(sc *scene, tick uint64) protocol.Snapshot {
 func incomeSnap(sc *scene, tick uint64, income float64) protocol.Snapshot {
 	s := sc.snap(tick)
 	s.Players[1].Metal = protocol.Resource{Income: income, Stored: 600, Capacity: 1000}
-	s.Players[1].Energy = protocol.Resource{Income: 100, Stored: 5000, Capacity: 5000}
+	s.Players[1].Energy = protocol.Resource{Income: float64(energyRatio*income) + 1, Stored: 5000, Capacity: 5000}
 	return s
 }
 

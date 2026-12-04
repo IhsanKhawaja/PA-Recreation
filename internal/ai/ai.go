@@ -120,10 +120,10 @@ const (
 	holdLow  = 0.1 // an urgent build holds other factory production once metal storage falls below this fraction
 	holdHigh = 0.5 // ... until storage is back above this fraction (or the build is done)
 
-	// Energy (E1): plants are built to keep energy income at energyRatio x
+	// Energy (E1, E2): builders drain ~45-75 energy per metal spent, so plants are built to keep energy income at energyRatio x
 	// metal income, or when storage falls below energyLow with demand above
 	// income.
-	energyRatio = 1.4
+	energyRatio = 70
 	energyLow   = 0.05
 
 	// Satellite escorts (T19): orbital fighters built with the first
@@ -844,7 +844,7 @@ func (p *Player) placeStructs(yield func(placement.Structure) bool) {
 
 // orbitReady reports whether the economy is established enough for orbit:
 // wantEnergy reports whether the AI should build another energy plant (E1).
-// Units cost about 3x more energy than metal, so energy income has to keep
+// Builders drain ~45-75 energy per metal they spend (E2), so energy income has to keep
 // up with metal income: the target is energyRatio energy per metal, counting
 // plants already under construction or ordered. A stall (storage dry and
 // demand above income) also asks for one, unless one is already coming.
