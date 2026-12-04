@@ -470,7 +470,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **T2: cliffs, ravines and plateaus** 👁 (raise cell count 1.5–2× if needed; all start/metal regions reachable).
   - [x] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
   - [x] **I3: icons 9–28 px, appear 2.3× further out** 👁.
-  - [ ] **I4: health bar under each icon**, hidden at full health 👁.
+  - [x] **I4: health bar under each icon**, hidden at full health 👁.
+    - Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go once V9 lands.
   - [x] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
   - [ ] **M3: metal in clusters**; bigger planet = fewer, richer clusters.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).

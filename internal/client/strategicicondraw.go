@@ -256,8 +256,22 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			if in.sel.has(v.state.ID) {
 				rl.DrawRing(rl.NewVector2(x, y), max(size*0.62, 7), max(size*0.62, 7)+1.5, 0, 360, 24, selectColor)
 			}
+			if iconBarVisible(v.state) {
+				drawIconBar(x, y+size/2+1, size, healthBarFraction(v.state))
+			}
 		}
 	}
+}
+
+// drawIconBar (I4) draws the health bar centered at x, top edge at y: a dark
+// frame and a green-to-red fill. Plain rectangles, batched by raylib with the
+// icon quads.
+func drawIconBar(x, y, size float32, f float64) {
+	w, h := iconBarSize(float64(size))
+	left, top := float32(math.Round(float64(x-w/2))), float32(math.Round(float64(y)))
+	rl.DrawRectangleRec(rl.NewRectangle(left-1, top-1, w+2, h+2), rl.NewColor(0, 0, 0, 220))
+	c := healthColor(f)
+	rl.DrawRectangleRec(rl.NewRectangle(left, top, iconBarFill(w, f), h), rl.NewColor(c.R, c.G, c.B, 255))
 }
 
 func iconBehind(cam camView, p mathx.Vec3) bool { return cam.Pos.Sub(p).Dot(cam.Forward) >= 0 }

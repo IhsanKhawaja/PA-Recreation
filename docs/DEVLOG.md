@@ -1165,3 +1165,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Task:** Medium world is today's Large; setup sizes rescaled.
 - **What changed:** `setupFreqs` is now 45/64/80 (Medium stays the setup default). `sim.DefaultFreq` untouched, so simbench hashes are unchanged. Sim cost at freq 80 (AI vs AI, 3000 ticks): 192 us/tick vs 55 us at freq 45, far under the 50 ms tick budget.
 - **Steering:** PM decided the sizes.
+
+## I4: health bar under each strategic icon
+- **Date:** 2026-12-04. **Task:** I4 (client only).
+- **What changed:** `iconBarVisible` (only below the build-progress health), `iconBarSize` (as wide as the icon, 9x2 px at the minimum, up to 4 px tall) and `iconBarFill` (at least 1 px while alive) in `strategicicon.go`; `drawIconBar` in `strategicicondraw.go` draws a dark frame plus the existing green-yellow-red `healthColor` fill under each icon. Plain rects, so raylib batches them with the icon quads.
+- **Measured:** 500 fakes, vsync off, 300 frames: 11.96/11.57 ms before, 11.20/11.26 ms after (noise, no regression). Screenshots `docs/screenshots/i4-icons-{before,after}.png` (150 fakes, `-dist 3.2`), checked: bars show only under damaged icons.
+- **Went wrong:** with "Icons at all times" the old 3D bars still draw above the models (drawBars is only skipped in icon view); left as a follow-up since app.go is V9's file.
+- **Steering:** PM-delegated subagent, no human steering.

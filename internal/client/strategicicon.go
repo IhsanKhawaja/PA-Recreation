@@ -213,6 +213,43 @@ func iconScreenPx(d protocol.DefInfo, dist float64) float64 {
 	return math.Max(iconMinPx, math.Min(iconMaxPx, px))
 }
 
+// Icon health bar (I4): a thin bar under the icon, hidden at full health.
+const (
+	iconBarMinH = 2.0 // bar height in px at the minimum icon size
+	iconBarMaxH = 4.0
+)
+
+// iconBarVisible reports whether u's icon shows a health bar: only when it is
+// below the health its build progress gives it (full health hides it).
+func iconBarVisible(u protocol.UnitState) bool {
+	if u.MaxHealth <= 0 {
+		return false
+	}
+	full := u.MaxHealth
+	if u.Built < 1 {
+		full *= math.Max(0, u.Built)
+	}
+	return u.Health < full-0.5
+}
+
+// iconBarSize is the bar's width and height in whole pixels for an icon
+// size px wide: as wide as the icon (9 px at the minimum), 2 px tall at the
+// minimum, up to 4 px on the largest icons.
+func iconBarSize(size float64) (w, h float32) {
+	w = float32(math.Round(size))
+	h = float32(math.Round(iconBarMinH + (size-iconMinPx)/(iconMaxPx-iconMinPx)*(iconBarMaxH-iconBarMinH)))
+	return w, h
+}
+
+// iconBarFill is the filled width, in px, of a bar w px wide at health
+// fraction f: at least 1 px while alive so a nearly dead unit still shows.
+func iconBarFill(w float32, f float64) float32 {
+	if f <= 0 {
+		return 0
+	}
+	return float32(math.Max(1, math.Round(float64(w)*math.Min(f, 1))))
+}
+
 // reachIconTrigger (I3) stretches trig's distance from minDist by iconTriggerReach.
 func reachIconTrigger(trig, minDist float64) float64 {
 	if trig <= 0 {
