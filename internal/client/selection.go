@@ -128,30 +128,35 @@ func pickAt(units []projectedUnit, at screenPt, player protocol.PlayerID) protoc
 	return best
 }
 
-// boxSelect returns the IDs (sorted) of player's visible units whose projected
-// centers lie inside r. A box never mixes mobile units and structures: it
-// keeps whichever group is larger (preferUnitsOrStructures, G1).
+// boxSelect returns the IDs (sorted) of player's visible mobile units whose
+// projected centers lie inside r. Structures are never box-selected (U7); of
+// the mobile units it keeps combat or support (preferCombatOrSupport, G10).
 func boxSelect(units []projectedUnit, r screenRect, player protocol.PlayerID) []protocol.EntityID {
-	var mobile, structures, support []protocol.EntityID
+	ids, _ := boxPick(units, r, player)
+	return ids
+}
+
+// boxPick is boxSelect plus structsOnly: the box held structures but no
+// mobile unit, which callers treat as "leave the selection alone".
+func boxPick(units []projectedUnit, r screenRect, player protocol.PlayerID) (ids []protocol.EntityID, structsOnly bool) {
+	var mobile, support []protocol.EntityID
+	structures := 0
 	for _, u := range units {
 		if !u.Visible || u.Owner != player || !r.contains(u.Screen) {
 			continue
 		}
 		if u.Structure {
-			structures = append(structures, u.ID)
-		} else {
-			mobile = append(mobile, u.ID)
-			if u.Support {
-				support = append(support, u.ID)
-			}
+			structures++
+			continue
+		}
+		mobile = append(mobile, u.ID)
+		if u.Support {
+			support = append(support, u.ID)
 		}
 	}
-	ids := preferUnitsOrStructures(mobile, structures)
-	if len(mobile) >= len(structures) {
-		ids = preferCombatOrSupport(mobile, support)
-	}
+	ids = preferCombatOrSupport(mobile, support)
 	slices.Sort(ids)
-	return ids
+	return ids, len(mobile) == 0 && structures > 0
 }
 
 // isSupport reports whether a def is a support unit (G10): a mobile unit that
@@ -182,16 +187,6 @@ func preferCombatOrSupport(mobile, support []protocol.EntityID) []protocol.Entit
 		return combat
 	}
 	return support
-}
-
-// preferUnitsOrStructures picks which group a box select keeps (G1): the
-// mobile units when there are at least as many of them as structures (a tie
-// goes to units), otherwise the structures. The other group is dropped.
-func preferUnitsOrStructures(mobile, structures []protocol.EntityID) []protocol.EntityID {
-	if len(mobile) >= len(structures) {
-		return mobile
-	}
-	return structures
 }
 
 // selection is a sorted, duplicate-free set of entity IDs.
@@ -246,7 +241,18 @@ func leftRelease(sel selection, units []projectedUnit, start, end screenPt, shif
 		}
 		return sel.set([]protocol.EntityID{id}, shift)
 	}
-	return sel.set(boxSelect(units, rectFrom(start, end), player), shift)
+	return dragResult(sel, units, start, end, shift, player)
+}
+
+// dragResult is the selection a drag box from start to end produces. Both the
+// release and the live preview (U7) call it, so they always match. It never
+// mutates sel. A box holding only structures keeps sel unchanged.
+func dragResult(sel selection, units []projectedUnit, start, end screenPt, shift bool, player protocol.PlayerID) selection {
+	ids, structsOnly := boxPick(units, rectFrom(start, end), player)
+	if structsOnly {
+		return sel
+	}
+	return slices.Clone(sel).set(ids, shift)
 }
 
 // Double-click select (G2). The first click of a pair is an ordinary click

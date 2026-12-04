@@ -35,6 +35,8 @@ type inputState struct {
 	factoryRows []screenRect // factory panel rows, when shown
 	selGroups   []selGroup   // the selection by unit type, this frame (U4, selectionpanel.go)
 	selRows     []screenRect // selection panel boxes, one per selGroups entry
+	preview     selection    // units a drag in progress would select (U7); valid when previewOn
+	previewOn   bool
 
 	// Transfer landing preview (T13): selected landers on another body and
 	// the cursor on the focused body.
@@ -42,6 +44,15 @@ type inputState struct {
 	landingShown bool
 	landingBody  protocol.BodyID
 	landingN     int // how many selected units would transfer
+}
+
+// shownSel is the selection to display: the drag preview while a box is being
+// dragged, the real selection otherwise.
+func (in *inputState) shownSel() selection {
+	if in.previewOn {
+		return in.preview
+	}
+	return in.sel
 }
 
 // dragRect returns the box being dragged, and whether it is past the threshold.
@@ -107,7 +118,12 @@ func (a *App) handleInput(alpha float64) {
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
 	in.tab = activeTab(in.roles.tabs, in.buildTab)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
-	in.selGroups = selectionGroups(in.sel, a.curr.Units, a.catalog)
+	in.previewOn = false
+	if _, ok := in.dragRect(mousePt()); ok { // U7: live preview of what the release will select
+		in.preview = dragResult(in.sel, in.projected, in.dragStart, mousePt(), shiftDown(), localPlayer)
+		in.previewOn = true
+	}
+	in.selGroups = selectionGroups(in.shownSel(), a.curr.Units, a.catalog)
 	if !in.menuOpen {
 		in.placing = ""
 	}
@@ -302,13 +318,15 @@ var (
 // drawSelection draws a ring on the surface under each selected unit, and a
 // line to the rally point of each selected factory that has one (3D pass).
 func (a *App) drawSelection(alpha float64) {
+	if len(a.input.shownSel()) > 0 {
+		a.drawSelectionRings(alpha) // painted on the terrain (V1); follows the drag preview (U7)
+	}
 	if len(a.input.sel) == 0 {
 		return
 	}
 	if in := &a.input; in.landingShown {
 		a.drawLandingGhost(alpha)
 	}
-	a.drawSelectionRings(alpha) // painted on the terrain (V1, surfacedecal.go)
 	for i := range a.units {
 		v := &a.units[i]
 		if !a.input.sel.has(v.state.ID) {
