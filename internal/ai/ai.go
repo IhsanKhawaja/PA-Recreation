@@ -848,7 +848,7 @@ func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool)
 // placeTerrain is the AI's body as placement sees it.
 func (p *Player) placeTerrain() placement.Terrain {
 	return placement.Terrain{Radius: p.td.Radius, Cells: p.td.Cells, Water: p.td.Water,
-		MetalSpots: p.td.MetalSpots, Loc: p.loc}
+		MetalSpots: p.td.MetalSpots, Cliff: p.td.Cliff, Loc: p.loc}
 }
 
 // placeStructs yields p.structs (by ID) as placement structures.

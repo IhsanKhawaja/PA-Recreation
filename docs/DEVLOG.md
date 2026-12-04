@@ -1219,3 +1219,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** `airSeen` = most armed enemy air seen at once in the AI's fog-limited view, forgotten 150 s after the last sighting. Choices: `wantAA` (mobile AA production) now follows `airSeen` (min 3, max 10) instead of the air in view this tick; AA Turrets wanted = 1 + airSeen/3 (max 4), placed right after the opening steps (before far extractors), alternating base site and a site within 60 of an extractor; waves take 1 Skyhook per 6 air seen (max 2). Air fighters still stay home (T16 escorts). Tests in `antiair_test.go`. Sweeps 40000 ticks: main 1-40 0 unfinished, 41-80 1 unfinished (seed 78); branch 1-40 0, 41-80 1 (seed 78); seeds 41 and 69 finish on both at this base.
 - **Went wrong:** first version sent 1 Skyhook per 3 air seen (no cap): 3 of 40 games (8, 36, 37) stalled past 40000 ticks. Turrets alone were fine; the escort share was the cause, so it was cut to 1 per 6, max 2.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-04 - AI placement honors cliffs
+- **Worked:** `placeTerrain` in internal/ai now passes `Cliff: p.td.Cliff`, so the AI's `placement.Check` rejects cliff sites like the sim. Test `TestPlaceTerrainCarriesCliffs`. 40-seed sweep: main mean 15.3 min, branch 16.3 min, 0 unfinished both, 15/25 wins both.
+- **Went wrong:** I reverted ai.go with `git checkout HEAD` before committing and lost the fix once; reapplied.
+- **Steering:** PM-delegated subagent, no human steering.
