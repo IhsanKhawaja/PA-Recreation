@@ -536,7 +536,7 @@ func (a *App) draw(alpha float64) {
 	if a.showStratIcons() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
 	}
-	if !a.iconMode && a.sys.mix < 0.3 && !a.menuOn() {
+	if !a.iconMode && !a.showStratIcons() && a.sys.mix < 0.3 && !a.menuOn() {
 		a.drawBars()
 	}
 	if a.menuOn() {
