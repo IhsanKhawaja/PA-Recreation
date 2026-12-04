@@ -294,7 +294,8 @@ func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
 // units, and with Config.DemoPlace opens the build menu and starts placing.
 // With Config.DemoFactory it selects only finished local factories instead,
 // with Config.DemoOrbital only orbital units, and with Config.DemoBuilders
-// only mobile units (so the build menu shows a tab per builder type).
+// only mobile units (so the build menu shows a tab per builder type), with
+// Config.DemoOrders only units that have orders.
 func (a *App) demoSetup() {
 	if a.cfg.ScreenshotPath == "" {
 		return
@@ -309,6 +310,9 @@ func (a *App) demoSetup() {
 				continue
 			}
 			if a.cfg.DemoBuilders && a.catalog[u.Def].Kind != protocol.DefUnit {
+				continue
+			}
+			if a.cfg.DemoOrders && u.Orders == 0 {
 				continue
 			}
 			if u.Owner == localPlayer && u.ID < fakeIDBase {

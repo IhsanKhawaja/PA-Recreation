@@ -104,6 +104,7 @@ The first build takes a while because raylib's C code is compiled.
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
 | `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency (V4 build beams). |
+| `-demo-orders N` | With `-screenshot`: units with orders next to the commander, selected (V2 order lines): a raider with 4 queued waypoints, a group of N tanks, an attack and an attack-move. Above 6, every tank queues 2 more waypoints (stress test). Try `-dist 1.75`. |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot`: build a launcher, then 3 orbital fighters and a laser satellite are spawned in orbit over it. |

@@ -712,6 +712,19 @@ V2 order markers and V3 holograms are meant to reuse them.
   around the unit instead (`paintedRing` decides; `decalBatch.flatRing`), in the same batch, so the
   selection costs one draw batch per frame.
 
+**Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
+- `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
+  colored by kind (`orderColor`: move green; attack, attack-move, engage red; follow, assist blue). Target
+  orders end at the target as drawn this frame. A target order whose `Pos` equals the unit's own snapshot
+  position is on a hidden or gone target (fog filtering) and is skipped. Build orders draw nothing (V3 owns
+  them) but move the chain to their site. Legs shorter than `orderMinLeg` get a marker but no line.
+- `arcPoints` samples the great circle between two planet-local points (`Slerp`, at most `orderArcStep`
+  = 2 units apart, at most 256 samples) and projects each with `projectPoint`, so lines hug the terrain and
+  never cut through the planet. `decalBatch.arc(surf, origin, from, to, width, col)` turns that into a
+  ribbon in the same batch as the rings: reusable for any surface line (V3's build chain).
+- `orderLinesShown` applies `Settings.Gameplay.OrderLines`: "on" = all own units, "selected" (default) =
+  the selection, "off" = none. Every chain goes into one `decalBatch` per frame.
+
 **Build menu, placement, factory queue, resource bar (`hud.go`, `hudraw.go`).**
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
   `ctxFactory` → `ctxUnits`. Build-list letters come from the catalog `Hotkey`s. A factory letter shadows

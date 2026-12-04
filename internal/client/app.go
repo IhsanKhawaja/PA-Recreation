@@ -55,6 +55,9 @@ type Config struct {
 	// has a factory build a fabricator first), so the build menu shows one
 	// tab per builder type.
 	DemoBuilders bool
+	// DemoOrders selects only the local player's units that have orders
+	// (V2 order lines; cmd/game -demo-orders gives some units orders first).
+	DemoOrders bool
 	// DemoPause, in screenshot mode, opens the pause menu ("menu") or a
 	// Settings tab ("general", "graphics", "audio", "controls", "gameplay")
 	// after a few frames (U1).
@@ -409,6 +412,7 @@ func (a *App) draw(alpha float64) {
 	a.drawUnits()
 	a.drawBuildBeams()
 	a.drawCombat(alpha)
+	a.drawOrderLines(alpha) // orderlines.go (V2)
 	a.drawSelection(alpha)
 	a.drawPlacementGhost(alpha)
 	rl.EndMode3D()
