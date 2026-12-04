@@ -963,3 +963,9 @@ Agent-driven development log. One entry per task.
 - **What worked:** deleting style (a) removed the `flat` flag, the smooth-triangle branch of `tileSurface.at`/`build`, `smoothNormals`, the `-terrain` flag, `Config.TerrainStyle/Outlines`, and the Settings choice. Old settings files still load (unknown `terrain_style` JSON key is ignored). Outline band halved to 0.035 and outlines default on. The lift now takes a cell hint (previous unit's cell).
 - **What went wrong / not done:** the decal edge sample (draping over steps) was not attempted; the lift speedup was not benchmarked at 500 units. Users whose saved settings already hold `tile_outlines:false` keep outlines off until they toggle it.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 - U6 rich build-icon tooltips
+
+Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
+Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
+Steering: PM-delegated subagent, no human steering.

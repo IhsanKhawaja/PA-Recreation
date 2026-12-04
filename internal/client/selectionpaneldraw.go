@@ -153,11 +153,7 @@ func (a *App) drawSelectionPanel() {
 	}
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
-		msg := fmt.Sprintf("%s x%d   click: select only   shift+click / right-click: deselect", g.def.Name, len(g.ids))
-		top := in.selRows[0].Min.Y
-		mw := rl.MeasureText(msg, 16)
-		x := mathx.Clamp(float64(rl.GetScreenWidth()-int(mw))/2, 4, float64(rl.GetScreenWidth()))
-		rl.DrawRectangle(int32(x)-6, int32(top)-26, mw+12, 22, tooltipBG)
-		rl.DrawText(msg, int32(x), int32(top)-23, 16, rl.RayWhite)
+		extra := fmt.Sprintf("x%d selected. Click: select only. Shift/right-click: deselect.", len(g.ids))
+		a.drawTooltip(tooltipFor(g.def, 0), extra, in.selRows[hover])
 	}
 }

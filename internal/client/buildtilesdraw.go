@@ -6,20 +6,31 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
-// hoveredDef is the def whose build-menu or factory tile is under the cursor.
-// U6's rich tooltips hook in here.
-func (a *App) hoveredDef() (protocol.DefInfo, bool) {
+// hoveredTile is the def whose build-menu or factory tile is under the
+// cursor, with the tile's rect and the build rate of whatever would build it
+// (the shown builder tab, or the selected factory), for U6's tooltip.
+func (a *App) hoveredTile() (d protocol.DefInfo, r screenRect, rate float64, ok bool) {
 	in := &a.input
 	mouse := mousePt()
 	if in.menuOpen {
-		if d, ok := tileDefAt(in.buildRows, tabMenu(in.roles.tabs, in.tab), mouse); ok {
-			return d, true
+		menu := tabMenu(in.roles.tabs, in.tab)
+		if i := hitRow(in.buildRows, mouse); i >= 0 && i < len(menu) {
+			if df := defs.Get(in.roles.tabs[in.tab].def.ID); df != nil {
+				rate = df.BuildRate
+			}
+			return menu[i], in.buildRows[i], rate, true
 		}
 	}
-	return tileDefAt(in.factoryRows, in.roles.factoryMenu, mouse)
+	if i := hitRow(in.factoryRows, mouse); i >= 0 && i < len(in.roles.factoryMenu) {
+		if df := defs.Get(in.roles.factory.ID); df != nil {
+			rate = df.BuildRate
+		}
+		return in.roles.factoryMenu[i], in.factoryRows[i], rate, true
+	}
+	return protocol.DefInfo{}, screenRect{}, 0, false
 }
 
 // drawTile draws one icon tile: the def's cached icon (U4's iconSet), its
@@ -62,16 +73,4 @@ func (a *App) drawTile(r screenRect, bg rl.Color, d protocol.DefInfo, count int,
 		rl.DrawText(s, x+w-cw-4, y+2, 16, selectColor)
 	}
 	drawProgress(r, progress)
-}
-
-// drawTileName shows d's name and cost near the cursor, as the selection
-// panel does for its boxes.
-func (a *App) drawTileName(d protocol.DefInfo) {
-	msg := fmt.Sprintf("%s   metal %.0f  energy %.0f", d.Name, d.Cost.Metal, d.Cost.Energy)
-	sw := float64(rl.GetScreenWidth())
-	mw := rl.MeasureText(msg, 16)
-	x := mathx.Clamp(float64(rl.GetMouseX())-float64(mw)/2, 10, sw-float64(mw)-10)
-	y := rl.GetMouseY() - 36
-	rl.DrawRectangle(int32(x)-6, y-3, mw+12, 22, tooltipBG)
-	rl.DrawText(msg, int32(x), y, 16, rl.RayWhite)
 }

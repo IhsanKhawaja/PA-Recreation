@@ -48,6 +48,8 @@ type Config struct {
 	// ("metal", "water" or "land") moves the cursor onto such a spot.
 	DemoPlace  protocol.DefID
 	DemoTarget string
+	// DemoTooltip puts the cursor on the build or factory tile of this def (U6 screenshots).
+	DemoTooltip protocol.DefID
 	// DemoFactory selects only the local player's finished factories, so the
 	// capture shows the factory panel (cmd/game builds one first).
 	DemoFactory bool
@@ -88,6 +90,7 @@ type Config struct {
 // App owns the window, camera and render state.
 type App struct {
 	cfg      Config
+	tip      *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim      Sim
 	terrain  []protocol.TerrainData
 	planets  []*planetMesh
