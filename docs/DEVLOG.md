@@ -935,6 +935,11 @@ Agent-driven development log. One entry per task.
 - **What went wrong:** the demo-beams "low" capture no longer ran dry (it now empties player 1's metal first), and the AI air/naval test stopped its loop before the fleet was built (now waits for it). Game length did not drop: the AI spends the extra income on more factories and units, so fights get bigger, not shorter. simbench has no first-factory timing stat.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-03 — M2: metal and energy storage buildings
+- **Session/branch:** `sim/m2-storage-buildings`, PM-delegated subagent. Touched `internal/sim/defs`, `internal/client/models.go`, one sim test, docs.
+- **What worked:** two defs (Metal Storage +1000 metal, Energy Storage +3000 energy; 150 metal / 25 energy, 1200 HP) in the structure menu, hotkeys K and P, plus V5 models (banded squat cylinder; glowing tube with orb). The clamp already worked: refreshIncome recomputes Capacity each tick and econ.Step clamps Stored to it, so a test now pins it.
+- **What went wrong:** nothing notable. AI left unchanged (it never nears the cap), so no sweep was run.
+
 ## 2026-12-03 — S1: a visible sun, the home planet's orbit, shadows 👁
 - **Session/branch:** `client/s1-sun-orbit-shadows`, PM-delegated subagent. Touched `internal/sim` (`bodies.go`, `world.go` Config, `transfer.go` drift; body motion only), `internal/client` (new `sun.go`, `sundraw.go`, tests; `shader.go`, `app.go`), `cmd/game` (`-sun`, `-demo-system`, `-demo-eclipse`), `cmd/simbench` (`-sun`), AI tests (turn the sun on), docs and 6 screenshots. No protocol change.
 - **What worked:** the orbit machinery from T7a (`Orbit.At(tick)`, a pure function of the tick, no drift) already handled a parent of 0 as the origin, so the sim side is one `Orbit` on body 1 plus a config flag. Units are planet-local, so the 40-seed sweep kept the same results (p1 22 / p2 18, 0 unfinished). A few games diverged slightly because transfers now take a tick or two more or less. The analytic sphere shadow (one ray-sphere test per body per fragment) gives moon eclipses and night-side shadow for orbiting units at no measurable cost: 500 units, vsync-capped at 17.2 ms before and after. Pure Go mirrors of the shader and the sun placement are tested.
