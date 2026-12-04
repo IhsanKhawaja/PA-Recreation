@@ -63,7 +63,7 @@ func TestBeamFor(t *testing.T) {
 					t.Errorf("beam ends at %v, want %v", b.to, tc.to)
 				}
 				// The nozzle is on the builder: within its model's reach.
-				if d := b.from.Dist(tc.builder.ground); d > 6*2.5 {
+				if d := b.from.Dist(tc.builder.ground); d > 6*2.5*max(1, visualScale[tc.builder.state.Def]) {
 					t.Errorf("beam starts %.1f from the builder", d)
 				}
 			}

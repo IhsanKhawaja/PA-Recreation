@@ -178,6 +178,7 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 			a.setSystemView(true)
 		}
 	}
+	a.iconMode = nextIconMode(a.iconMode, a.cam.Dist, radius) // I1
 	prev := a.sys.mix
 	a.sys.mix = stepMix(a.sys.mix, a.sys.on, frame)
 	if (prev == 0) != (a.sys.mix == 0) {
