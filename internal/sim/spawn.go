@@ -21,13 +21,22 @@ import (
 // least spawnMinAngle apart whose scores are closest, then the richest such
 // pair, then the farthest apart; pairs on the same landmass first. Which player gets which start of the pair is
 // a coin flip from the world RNG.
+//
+// M3: metal comes in clusters, so a random start can be far from all of it.
+// The search runs first over the rings around the clusters (nearClusters),
+// same landmass only, with spawnNearSamples and spawnClusterMinAngle; only if
+// that finds no pair does it fall back to the rule above over all inland cells.
 const (
-	spawnSamples  = 64
-	spawnMinAngle = 0.8 * math.Pi // 144°: starts stay roughly antipodal
-	spawnClose    = 150.0         // metal spots this close (on the same landmass) count double (the opening's reach)
-	spawnNear     = 300.0         // ... this close count fully
-	spawnFar      = 500.0         // ... and half from here down to spawnNear
-	spawnLandW    = 2.0           // weight of the land fraction within spawnNear (0..1)
+	spawnSamples         = 64
+	spawnNearSamples     = 128                               // samples from the cluster rings (M3): fewer good pairs there, so look harder
+	spawnMinAngle        = 0.8 * math.Pi                     // 144°: starts stay roughly antipodal
+	spawnClusterMinAngle = 0.7 * math.Pi                     // 126° for starts next to clusters: with 4–8 clusters few pairs reach 144°, and those few are often lopsided
+	spawnClose           = 150.0                             // metal spots this close (on the same landmass) count double (the opening's reach)
+	spawnNear            = 300.0                             // ... this close count fully
+	spawnFar             = 500.0                             // ... and half from here down to spawnNear
+	spawnLandW           = 2.0                               // weight of the land fraction within spawnNear (0..1)
+	spawnRingIn          = planet.ClusterRadius + 20         // starts near a cluster are at least this far from its center (M3)
+	spawnRingOut         = spawnClose - planet.ClusterRadius // ... and at most this far, so all its spots are within spawnClose
 )
 
 // startCells picks one inland land cell per player (all neighbors land, not a
@@ -55,7 +64,12 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 		return nil
 	}
 	if players == 2 {
-		if pair, ok := fairPair(rng, pl, cand); ok {
+		if near := nearClusters(pl, cand); len(near) >= 2 {
+			if pair, ok := fairPair(rng, pl, near, spawnNearSamples, spawnClusterMinAngle, false); ok {
+				return pair
+			}
+		}
+		if pair, ok := fairPair(rng, pl, cand, spawnSamples, spawnMinAngle, true); ok {
 			return pair
 		}
 	}
@@ -76,11 +90,35 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 	return chosen
 }
 
-// fairPair samples spawnSamples distinct candidates and returns the fairest
-// pair at least spawnMinAngle apart, preferring pairs on the same landmass,
-// in random order. ok is false if no sampled pair is far enough apart.
-func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32) ([]int32, bool) {
-	n := min(spawnSamples, len(cand))
+// nearClusters returns the candidates in the ring spawnRingIn..spawnRingOut
+// from a metal cluster's center, on the cluster's landmass (M3): just outside
+// the clump, so the whole cluster is within spawnClose (the commander builds
+// its first extractors without a long walk) and it doesn't stand on the spots. Ascending, like cand.
+func nearClusters(pl *planet.Planet, cand []int32) []int32 {
+	if len(pl.MetalClusters) == 0 {
+		return nil
+	}
+	comp := landComponents(pl)
+	cosIn, cosOut := mathx.Cos(spawnRingIn/pl.Radius), mathx.Cos(spawnRingOut/pl.Radius)
+	var out []int32
+	for _, c := range cand {
+		for _, mc := range pl.MetalClusters {
+			d := pl.Cells[c].Dot(pl.Cells[mc.Center])
+			if comp[c] == comp[mc.Center] && d <= cosIn && d >= cosOut {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// fairPair samples up to samples distinct candidates and returns the fairest
+// pair at least minAngle apart, preferring pairs on the same landmass (and
+// only those unless split), in random order. ok is false if no sampled pair
+// qualifies.
+func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32, samples int, minAngle float64, split bool) ([]int32, bool) {
+	n := min(samples, len(cand))
 	pool := slices.Clone(cand)
 	for i := 0; i < n; i++ { // partial Fisher–Yates: pool[:n] is the sample
 		j := i + rng.IntN(len(pool)-i)
@@ -94,8 +132,8 @@ func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32) ([]int32, bool) {
 		score[i] = startScore(pl, comp, c)
 	}
 	bi, bj := -1, -1
-	for pass := 0; pass < 2 && bi < 0; pass++ {
-		bi, bj = pairSearch(pl, comp, sample, score, pass == 0)
+	for pass := 0; pass < 2 && bi < 0 && (pass == 0 || split); pass++ {
+		bi, bj = pairSearch(pl, comp, sample, score, minAngle, pass == 0)
 	}
 	if bi < 0 {
 		return nil, false
@@ -108,12 +146,12 @@ func fairPair(rng *rand.Rand, pl *planet.Planet, cand []int32) ([]int32, bool) {
 }
 
 // pairSearch returns the indexes in sample of the fairest pair at least
-// spawnMinAngle apart (closest scores, then richest, then farthest apart),
+// minAngle apart (closest scores, then richest, then farthest apart),
 // or -1, -1. With sameLand, both starts must be on the same landmass, so land
 // armies can reach each other (the AI only builds land units; on seed 191,
 // without this check, the commanders landed on different continents and no
 // shot was ever fired).
-func pairSearch(pl *planet.Planet, comp, sample []int32, score []float64, sameLand bool) (int, int) {
+func pairSearch(pl *planet.Planet, comp, sample []int32, score []float64, minAngle float64, sameLand bool) (int, int) {
 	bi, bj := -1, -1
 	var bDiff, bMin, bAng float64
 	for i := range sample {
@@ -122,7 +160,7 @@ func pairSearch(pl *planet.Planet, comp, sample []int32, score []float64, sameLa
 				continue
 			}
 			ang := pl.Cells[sample[i]].AngleTo(pl.Cells[sample[j]])
-			if ang < spawnMinAngle {
+			if ang < minAngle {
 				continue
 			}
 			diff := math.Abs(score[i] - score[j])
@@ -169,32 +207,5 @@ func startScore(pl *planet.Planet, comp []int32, c int32) float64 {
 	return s + spawnLandW*float64(land)/float64(max(n, 1))
 }
 
-// landComponents labels each land cell with its landmass (connected land
-// cells, labels in order of the lowest cell index); water cells get -1.
-func landComponents(pl *planet.Planet) []int32 {
-	comp := make([]int32, len(pl.Cells))
-	for i := range comp {
-		comp[i] = -1
-	}
-	var next int32
-	var stack []int32
-	for i := range pl.Cells {
-		if pl.Water[i] || comp[i] >= 0 {
-			continue
-		}
-		comp[i] = next
-		stack = append(stack[:0], int32(i))
-		for len(stack) > 0 {
-			c := stack[len(stack)-1]
-			stack = stack[:len(stack)-1]
-			for _, nb := range pl.Neighbors[c] {
-				if !pl.Water[nb] && comp[nb] < 0 {
-					comp[nb] = next
-					stack = append(stack, nb)
-				}
-			}
-		}
-		next++
-	}
-	return comp
-}
+// landComponents labels each land cell with its landmass (see planet.LandComponents).
+func landComponents(pl *planet.Planet) []int32 { return pl.LandComponents() }
