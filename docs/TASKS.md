@@ -399,6 +399,23 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **Commander basic attack one-shots a raider**: on hold until R3 (commander main gun plus Uber Cannon) lands and docs/PA_UNITS.md has been reviewed.
   - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
 
+- **Round 5 feedback** (Ihsan, 2026-12-03):
+  - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
+  - [ ] **I1: strategic 2D icons** 👁.
+    - Design a simple 2D icon for every unit and building.
+    - Zooming out toward the orbital layer, a little before CAM1's system view, draws units and buildings as these icons in team color.
+    - The fabrication menus (U5 build/factory tiles, and U4 selection icons) use the 2D icons too.
+    - The U6 hover tooltip shows the 3D model.
+  - [ ] **L2: units and buildings give off light** 👁. Each gives a small glow covering a handful of tiles around it. Do it cheaply, e.g. additive light decals, and keep 60 FPS at 500 units.
+  - [ ] **T1: double the tile count** (sim and client).
+    - Today there are 10242 cells. Icosphere levels jump 4× (level 6 = 40962), so doubling needs a geodesic frequency subdivision (about 20k cells) or a decision for Ihsan.
+    - Cells are both the nav graph and the fog grid, so this changes the sim. It needs perf checks and a sweep.
+  - [ ] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
+  - [ ] **C3: retaliation**.
+    - A unit under attack fights back, even if idle or out of range, within a leash.
+    - Nearby friendly combat units join in.
+    - Player move orders still win over retaliation. Needs a sweep.
+
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
 2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
