@@ -73,11 +73,12 @@ const (
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
 	reserveTicks = 60 * 20
 	// Waves are sized by the metal cost of their units, not by count, so
-	// they stay as strong when unit costs change (R2a). About main's old
-	// 6 / +2 / max 16 units at its ~80-metal average unit.
+	// they stay as strong when unit costs change (R2a). The first wave is
+	// main's old 6 units at its ~80-metal average; the cap is lower than
+	// main's 16 units because bigger caps stalled games in the 40-seed sweep.
 	firstWaveMetal = 480.0
-	waveStepMetal  = 160.0
-	maxWaveMetal   = 1300.0
+	waveStepMetal  = 120.0
+	maxWaveMetal   = 1000.0
 	wantFabs       = 2 // fabricators per AI (the commander builds too)
 	maxFactories   = 6
 	minFactories   = 2 // built unconditionally; more only while metal piles up

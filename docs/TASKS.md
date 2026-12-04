@@ -379,11 +379,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - R6: wreckage and reclaim
   Each is ticked here when done.
   - [x] R1 *(done: defs renamed to the PA_UNITS.md IDs, display names set; vehicle_scout and orbital defs keep their IDs until R2)* · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
-  - [x] R2a *(done: section 9 roster with PA stats scaled ×0.4 for metal/HP/DPS, Skyhook replaces the scout, AA Turret added, weapon `TargetLayers` bitmask, builder `EnergyPerMetal`, DefInfo stats 🔒, placeholder models; counter tests in sim/roster_test.go)*
+  - [x] R2a *(done: section 9 roster with PA_UNITS stats 1:1 (cost, HP, DPS, build rates, economy, speeds; build rate is now metal/s), Skyhook replaces the scout, AA Turret added, weapon `TargetLayers` bitmask, builder `EnergyPerMetal`, DefInfo stats 🔒, AI waves sized by metal, placeholder models; counter tests in sim/roster_test.go)*
     - [ ] R2b: splash damage (radius + falloff) and ballistic arcs; Lobber gets the arc, Lobber and Anvil get splash. Tests: Lobbers outrange Laser Towers, Anvils devastate clumped ground units, Kites beat Anvils.
     - [ ] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (placeholders reuse the scout wedge and laser tower base).
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
-    - [ ] Follow-up (R2a): the 40-seed sweep has 3 stalemates after merging main (seeds 20, 21, 31; main has 0). The weak side's income is about 50 while its opponent peaks at about 158, yet both lose about 1300 units without either breaking through. Try sizing AI waves by metal value instead of unit count, and make Lobbers siege towers.
+    - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
+    - [ ] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats.
+    - [ ] Follow-up (R2a): PA_UNITS has no values for energy costs, storage capacity, the plant's built-in storage or the Shipwright's energy ratio; ours were kept. Energy storage (+3000) is now weak next to the commander's 45000. Factories drain only the unit's energy cost (3x metal), tiny next to a 600 E/s plant.
+    - [ ] Follow-up (R2a): the commander moves at PA speed 8 (was 30) and ground units at PA speed (10-20). Check the game feel in playtest.
     - [ ] Follow-up (R2a): the AI never builds AA Turrets yet; it only reacts to enemy air with mobile AA.
 
 - **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):
