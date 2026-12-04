@@ -66,9 +66,9 @@ import (
 const (
 	ThinkEvery = 20 // ticks between decisions (1 s at 20 Hz)
 
-	baseRadius   = 300.0 // structures (other than extractors) go within this of the base
-	spotRadius   = 900.0 // extractors go on spots within this walk of the base
-	openingReach = 150.0 // opening extractors: only spots this close to the builder
+	baseRadius   = 300.0  // structures (other than extractors) go within this of the base
+	spotRadius   = 1300.0 // extractors go on spots within this walk of the base (M3: 900 → 1300, the next metal cluster is often farther than 900)
+	openingReach = 150.0  // opening extractors: only spots this close to the builder
 	maxTurrets   = 2
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
 	reserveTicks = 60 * 20
@@ -94,7 +94,7 @@ const (
 	focusDist      = 200.0   // wave units this close to the enemy commander attack it directly
 	defendRadius   = 300.0   // enemy units this close to the base are a threat
 	guardRadius    = 120.0   // ... or this close to one of the AI's structures
-	waveWait       = 90 * 20 // launch a smaller wave after waiting this long (ticks)
+	waveWait       = 75 * 20 // launch a smaller wave after waiting this long (ticks); M3: 90 s → 75 s (40-seed sweep: 2 stalemates at 90 s)
 
 	// Retreat, raids and recall (T9a).
 	homeRadius   = 150.0 // a retreating unit this close to the base is home again
