@@ -1093,3 +1093,10 @@ Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point s
 ## 2026-12-03 - G11: main menu and game setup screen
 
 Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mode buttons, actions run next frame): main menu over an AI-vs-AI background battle with a slowly orbiting camera, a setup screen (seed field + Random, world size, you vs AI / AI vs AI, 1 or 2 planets), and a "Return to menu" button on game over. `App.loadGame` rebuilds planet meshes for a new terrain. cmd/game skips the menu when any demo, screenshot or camera flag is set. Went wrong: built under a 5-minute limit, so there are no menu tests and no screenshot; not visually checked. Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 — AU1: sound effects and ambient music
+
+- **Task:** procedural audio, no assets. `internal/client/audiosynth.go` (pure synth: tones, noise explosion, chime, a 16 s seamless detuned sine/triangle pad, PCM16, rate limiter, distance gain) and `audio.go` (raylib device, snapshot-diff triggers).
+- **What worked:** fire = new projectile IDs, death = a damaged unit that vanished, placed/finished = own units' build state; ack on any issued command, click in the pause menu. Each sound is capped at N plays per 100 ms and attenuated by camera distance. Master 0.5, music 0.25, SFX 0.35, multiplied by the existing Settings audio sliders (read at startup).
+- **What went wrong / limits:** built under a 5-minute cap. One fire sound for all weapons, hitscan weapons are silent, slider changes apply on the next launch, and the agent never listened to it.
+- **Steering:** the PM set the time cap and the volume levels. Audio opens only for real play (`-screenshot` and `-mute` skip it; no device = silence).

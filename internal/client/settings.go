@@ -41,7 +41,8 @@ type GraphicsSettings struct {
 	AlwaysIcons  bool   `json:"always_icons"` // I1: 2D strategic icons over units at every zoom
 }
 
-// AudioSettings: volumes 0..1. There is no audio yet; these are saved for later.
+// AudioSettings: volumes 0..1, scaled by the AU1 caps (master 0.5, music
+// 0.25, SFX 0.35) when the game starts.
 type AudioSettings struct {
 	Master  float64 `json:"master"`
 	Music   float64 `json:"music"`
