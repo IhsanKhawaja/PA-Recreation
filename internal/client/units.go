@@ -29,6 +29,7 @@ type unitView struct {
 	// this frame interpolates between; pose is filled by animState.update.
 	speed    float64  // world units/s
 	turn     float64  // heading change, rad/s, + = right
+	backward bool     // moving against its heading (a strafing bot backing off): legs cycle in reverse
 	animated bool     // pose applies (false: drawn at rest)
 	pose     animPose // per-group transforms and effects
 }
@@ -54,16 +55,18 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		}
 		local, fwd := u.Pos, u.Forward
 		var speed, turn float64
+		backward := false
 		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 			tick := 1 / float64(max(a.cfg.TickRate, 1))
 			speed = u.Pos.Sub(prev[j].Pos).Len() / tick
 			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
+			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
 		}
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
-		v.speed, v.turn = speed, turn
+		v.speed, v.turn, v.backward = speed, turn, backward
 		out = append(out, v)
 	}
 	return out

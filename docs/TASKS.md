@@ -271,9 +271,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
     - Balance changes, so this needs a sweep.
     - Done: turreted = tank, scout, frigate, destroyer, laser satellite, defense turret. Bots (commander included) strafe at 100/70/50% speed (forward/side/back). Fixed-weapon air and the orbital fighter fire only within the arc of their heading while moving. `UnitState.Forward` is now the body facing. 40-seed sweep: wins 21/19 → 21/19, 0 unfinished, mean length 12.6 → 12.7 min.
-    - [ ] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands.
+    - [x] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands. Done in A4: the legs swing at the unit's speed in any direction, and the cycle runs in reverse when it moves against its body facing. There is no sideways step: legs only swing fore and aft.
     - [ ] Follow-up (A3): the AI doesn't account for strafing (a commander fleeing while shooting walks at half speed). Consider whether a retreating unit should stop shooting to run at full speed.
-  - [ ] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
+  - [x] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
     - bots: leg swing while walking;
     - vehicles: body bob and tilt;
     - aircraft: banking and hover bob;
@@ -282,6 +282,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - weapons: muzzle flash or recoil when firing;
     - factories: arm motion while producing.
     - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
+    - Done: `anim.go` + groups in `models.go`, `-demo-anim` lineup. +0.15 ms/frame at 500 units, +0.35 ms at 2000 (uncapped).
+    - [ ] Follow-up (A4): the shooter is guessed from where a new projectile appears, and hitscan weapons aren't seen at all. An additive `ProjectileState.Shooter` (the sim's `Projectile` already has it), or a "fired this tick" flag on `UnitState`, would make recoil exact. That needs a protocol change, so it was left out.
+    - [ ] Follow-up (A4): A2 fills `animInput.aiming`/`aimYaw` from A1's `WeaponTarget`. The groups, pivots and rest headings are already there and tested.
+    - [ ] Follow-up (A4): there is no animation toggle in Settings. The cost is small, but a "reduce motion" option would be a one-line check in `animate`.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.

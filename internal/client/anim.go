@@ -595,7 +595,11 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 		a.accel = smooth(a.accel, (a.speed-old)/dt, dt, accelTau)
 	}
 	a.turn = smooth(a.turn, v.turn, dt, turnTau)
-	a.walk = math.Mod(a.walk+walkCycles(a.speed, r, dt), 1)
+	step := walkCycles(a.speed, r, dt)
+	if v.backward {
+		step = -step
+	}
+	a.walk = math.Mod(a.walk+step+1, 1)
 	work := 0.0
 	if v.state.Building != 0 {
 		work = 1
