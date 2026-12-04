@@ -248,6 +248,29 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
   - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
 
+- **Unit liveliness** (Ihsan, 2026-12-03, after reviewing V5: "detail makes a game feel more alive, and attacking while moving is a big thing"). State on main at the time:
+  - Turret parts are static.
+  - A moving unit fires in any direction without visibly aiming.
+  - A stationary unit turns its whole body toward the target.
+  - There are no animations.
+  - [ ] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it.
+  - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
+    - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
+    - Covers tanks, ships, the defense turret, and any other model with a turret.
+  - [ ] **A3 — turreted vs fixed-weapon combat** (sim):
+    - Each def gets a `Turreted` flag. Turreted units fire in any direction while moving.
+    - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
+    - Balance changes, so this needs a sweep.
+  - [ ] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
+    - bots: leg swing while walking;
+    - vehicles: body bob and tilt;
+    - aircraft: banking and hover bob;
+    - drone fabricator: spinning rotors;
+    - builders: nozzle and arm motion while building;
+    - weapons: muzzle flash or recoil when firing;
+    - factories: arm motion while producing.
+    - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
+
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
 2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
