@@ -588,7 +588,13 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - a drag is `boxSelect`;
   - shift adds;
   - clicking empty ground deselects;
-  - only `localPlayer` (1) units can be selected.
+  - only `localPlayer` (1) units can be selected;
+  - double-click (G2): `clickTracker` sees two clicks within `doubleClickInterval` (0.3 s) and
+    `doubleClickMaxDist` (6 px); time and position are passed in, so it is tested without raylib. The first
+    click is an ordinary click. On the second, `doubleClickSelect` picks the friendly unit under the cursor
+    and selects `sameTypeOnScreen`: own units with the same `Def` that are `Visible` and project inside the
+    viewport rectangle (structures too). Shift adds. A drag disarms the tracker; a triple-click is one
+    double-click plus a fresh click.
 - `selection` is a sorted ID set. `prune` drops dead units and units that changed owner every frame.
 - Right-click order:
   - decided by `rightClickCommands` (`rightclick.go`, pure and tested, T10);
