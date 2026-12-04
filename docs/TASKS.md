@@ -398,6 +398,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Follow-ups: right-drag tilt is not in the U1 action map (it is a mouse binding, the map is keys only); system view hides units instead of drawing markers; double-click on a body in system view does not re-focus yet (zoom in only).
   - [ ] **G10: box select picks combat or support by majority** 👁.
   - [x] **G10: box select picks combat or support by majority** 👁.
+  - [x] **G11: main menu and game setup screen** 👁. Menu (Play/Settings/Quit) over an AI-vs-AI battle, setup (seed, size 32/45/64, you vs AI or AI vs AI, 1-2 planets), Return to menu on game over. Follow-ups: pause menu "Main Menu" button; no unit tests for the menu UI.
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.
