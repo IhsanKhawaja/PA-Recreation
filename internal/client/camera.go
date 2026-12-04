@@ -75,12 +75,6 @@ func (c *OrbitCamera) Orbit(dx, dy float64) {
 	c.Rotate(c.Right(), -dy)
 }
 
-// Spin turns the view about the look axis (Dir): CAM3 right-drag left/right.
-func (c *OrbitCamera) Spin(ang float64) {
-	c.Up = rotateAbout3(c.Up, c.Dir, ang)
-	c.orthonormalize()
-}
-
 // Pan moves the target in the view plane by (dx, dy) world units (right, up).
 func (c *OrbitCamera) Pan(dx, dy float64) {
 	c.Target = rl.Vector3Add(c.Target, rl.Vector3Add(rl.Vector3Scale(c.Right(), float32(dx)), rl.Vector3Scale(c.Up, float32(dy))))
@@ -167,7 +161,7 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64)
 			d := rl.GetMouseDelta()
 			if in.pan { // CAM3: ~1 world unit per pixel at the target depth
 				k := c.Dist * 2 * math.Tan(22.5*math.Pi/180) / float64(rl.GetScreenHeight())
-				c.Pan(-float64(d.X)*k, float64(d.Y)*k)
+				dragCamera(c, float64(d.X), float64(d.Y), k, true)
 			} else {
 				c.Orbit(float64(d.X)*rotDragRate*speed, float64(d.Y)*rotDragRate*speed)
 			}

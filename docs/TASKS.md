@@ -442,3 +442,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Round 6 feedback** (Ihsan, 2026-12-03):
   - [x] Fabrication icons upside down + hologram effect ~30% weaker (client/holo-icon-fix): hologram bake pass now flips once (bakeSrcRect); tint 1.0->0.7, scanline 0.20->0.14, rim x0.7.
+  - [x] **CAM4: system camera fixes** 👁. Blended camera now uses the system camera's up (the sun flip / inverted middle-drag), right-drag moves the camera in system view only, zooming out keeps eye and look direction. Follow-ups: none.
+
