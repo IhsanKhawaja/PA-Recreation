@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	simdefs "github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -24,12 +25,15 @@ func TestFakeUnits(t *testing.T) {
 		t.Fatal("snapshot units not sorted by ID after adding fakes")
 	}
 	chassis, owners := map[protocol.Chassis]bool{}, map[protocol.PlayerID]bool{}
-	defs := map[protocol.DefID]protocol.DefInfo{}
+	byID := map[protocol.DefID]protocol.DefInfo{}
 	for _, d := range fakeDefs() {
-		defs[d.ID] = d
+		byID[d.ID] = d
+	}
+	for i := range simdefs.All { // fakes borrow real defs (I2)
+		byID[simdefs.All[i].ID] = simdefs.Info(&simdefs.All[i])
 	}
 	for _, u := range a[2:] {
-		d, ok := defs[u.Def]
+		d, ok := byID[u.Def]
 		if !ok {
 			t.Fatalf("fake unit %d has unknown def %q", u.ID, u.Def)
 		}

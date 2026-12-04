@@ -1100,3 +1100,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** fire = new projectile IDs, death = a damaged unit that vanished, placed/finished = own units' build state; ack on any issued command, click in the pause menu. Each sound is capped at N plays per 100 ms and attenuated by camera distance. Master 0.5, music 0.25, SFX 0.35, multiplied by the existing Settings audio sliders (read at startup).
 - **What went wrong / limits:** built under a 5-minute cap. One fire sound for all weapons, hitscan weapons are silent, slider changes apply on the next launch, and the agent never listened to it.
 - **Steering:** the PM set the time cap and the volume levels. Audio opens only for real play (`-screenshot` and `-mute` skip it; no device = silence).
+
+## 2026-12-03 - I2: unique strategic icons (👁)
+- **Worked:** the table keyed by def ID already existed; the problem was legibility (thin glyphs, 3 px at 12 px) plus fake units having no entry. Made marks bolder and the outline thicker, naval is now a hull, bomber/fighter have down/up arrows, factories use a solid class shape, unknown defs get class shape plus a "?". Tests: every def has an entry, no two share shape+mark, fallback. Added `-demo-iconlegend`.
+- **Went wrong:** `hull` collided with a name in models.go; the first legend used the neutral team color.
+- **Steering:** PM-delegated subagent, no human steering.

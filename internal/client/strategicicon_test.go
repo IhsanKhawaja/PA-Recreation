@@ -25,7 +25,7 @@ func TestEveryDefHasIconSpec(t *testing.T) {
 		case info.Layer == protocol.LayerAir:
 			want = []iconShape{shapeTriangle}
 		case info.Layer == protocol.LayerNaval:
-			want = []iconShape{shapeDiamond}
+			want = []iconShape{shapeHull}
 		case info.Layer == protocol.LayerOrbital:
 			want = []iconShape{shapeRing}
 		default:

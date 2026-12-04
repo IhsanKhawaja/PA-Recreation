@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	simdefs "github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -77,6 +78,22 @@ func flies(l protocol.Layer) bool { return l == protocol.LayerAir || l == protoc
 
 func fakeDefID(c protocol.Chassis) protocol.DefID {
 	return protocol.DefID("fake_" + string(rune('0'+c)))
+}
+
+// fakeIconDef is the def fake unit n of chassis c stands in for: the real
+// defs of that chassis in turn (never the commander), so the 2D icons of a
+// fake crowd are the real ones (I2). Falls back to the per-chassis fake def.
+func fakeIconDef(c protocol.Chassis, n int) protocol.DefID {
+	var ids []protocol.DefID
+	for i := range simdefs.All {
+		if d := &simdefs.All[i]; d.Chassis == c && d.ID != simdefs.Commander {
+			ids = append(ids, d.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return fakeDefID(c)
+	}
+	return ids[n%len(ids)]
 }
 
 // fakeChassis is the chassis of fake unit i: they cycle through every chassis.
@@ -199,7 +216,7 @@ func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fa
 		}
 		health = min(health, 100*built)
 		out = append(out, protocol.UnitState{
-			ID: fakeIDBase + protocol.EntityID(i), Def: fakeDefID(c),
+			ID: fakeIDBase + protocol.EntityID(i), Def: fakeIconDef(c, i/numChassis),
 			Owner: protocol.PlayerID(1 + (i/numChassis)%2), Layer: layer,
 			Body: body, Pos: dir.Scale(ground), Forward: fwd,
 			Health: health, MaxHealth: 100, Built: built,

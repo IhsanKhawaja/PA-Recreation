@@ -18,7 +18,7 @@ const (
 	shapeCircle   iconShape = iota // bots
 	shapeSquare                    // vehicles
 	shapeTriangle                  // air
-	shapeDiamond                   // naval
+	shapeHull                      // naval (boat hull)
 	shapeRing                      // orbital
 	shapeHexagon                   // structures
 	shapePlate                     // storage structures
@@ -35,16 +35,18 @@ const (
 	glyphBar
 	glyphDotArc
 	glyphUpChevron
-	glyphGearBot
-	glyphGearVehicle
-	glyphGearAir
-	glyphGearNaval
+	glyphFactoryBot
+	glyphFactoryVehicle
+	glyphFactoryAir
+	glyphFactoryNaval
 	glyphM
 	glyphBolt
 	glyphBarrel
 	glyphBattery
 	glyphCrosshair
 	glyphStar
+	glyphDownArrow
+	glyphQuestion // fallback for defs without a table entry
 )
 
 // iconSpec is what an icon looks like.
@@ -62,14 +64,14 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.DefenseTurret:   {shapeHexagon, glyphCrosshair},
 	defs.MetalStorage:    {shapePlate, glyphBarrel},
 	defs.EnergyStorage:   {shapePlate, glyphBattery},
-	defs.BotFactory:      {shapeHexagon, glyphGearBot},
-	defs.VehicleFactory:  {shapeHexagon, glyphGearVehicle},
-	defs.AirFactory:      {shapeHexagon, glyphGearAir},
-	defs.NavalFactory:    {shapeHexagon, glyphGearNaval},
+	defs.BotFactory:      {shapeHexagon, glyphFactoryBot},
+	defs.VehicleFactory:  {shapeHexagon, glyphFactoryVehicle},
+	defs.AirFactory:      {shapeHexagon, glyphFactoryAir},
+	defs.NavalFactory:    {shapeHexagon, glyphFactoryNaval},
 	defs.OrbitalLauncher: {shapeHexagon, glyphUpChevron},
 
 	defs.BotFabricator: {shapeCircle, glyphPlus},
-	defs.BotRaider:     {shapeCircle, glyphArrow},
+	defs.BotRaider:     {shapeCircle, glyphBar},
 	defs.BotHeavy:      {shapeCircle, glyphDoubleBar},
 
 	defs.VehicleFabricator: {shapeSquare, glyphPlus},
@@ -77,37 +79,37 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleTank:       {shapeSquare, glyphBar},
 
 	defs.AirFabricator: {shapeTriangle, glyphPlus},
-	defs.AirFighter:    {shapeTriangle, glyphUpChevron},
-	defs.AirBomber:     {shapeTriangle, glyphDotArc},
+	defs.AirFighter:    {shapeTriangle, glyphArrow},
+	defs.AirBomber:     {shapeTriangle, glyphDownArrow},
 
-	defs.NavalFabricator: {shapeDiamond, glyphPlus},
-	defs.NavalFrigate:    {shapeDiamond, glyphArrow},
-	defs.NavalDestroyer:  {shapeDiamond, glyphDotArc},
+	defs.NavalFabricator: {shapeHull, glyphPlus},
+	defs.NavalFrigate:    {shapeHull, glyphArrow},
+	defs.NavalDestroyer:  {shapeHull, glyphDotArc},
 
 	defs.OrbitalFighter: {shapeRing, glyphUpChevron},
 	defs.OrbitalLaser:   {shapeRing, glyphCrosshair},
 	defs.OrbitalLander:  {shapeRing, glyphDot},
 }
 
-// iconSpecFor is d's icon; defs without an entry (client-only fakes) get
-// their class shape and a plain dot.
+// iconSpecFor is d's icon; a def without an entry (a new unit nobody has
+// drawn yet) gets its class shape and a "?" mark.
 func iconSpecFor(d protocol.DefInfo) iconSpec {
 	if s, ok := iconSpecs[d.ID]; ok {
 		return s
 	}
 	switch {
 	case d.Kind == protocol.DefStructure:
-		return iconSpec{shapeHexagon, glyphDot}
+		return iconSpec{shapeHexagon, glyphQuestion}
 	case d.Layer == protocol.LayerAir:
-		return iconSpec{shapeTriangle, glyphDot}
+		return iconSpec{shapeTriangle, glyphQuestion}
 	case d.Layer == protocol.LayerNaval:
-		return iconSpec{shapeDiamond, glyphDot}
+		return iconSpec{shapeHull, glyphQuestion}
 	case d.Layer == protocol.LayerOrbital:
-		return iconSpec{shapeRing, glyphDot}
+		return iconSpec{shapeRing, glyphQuestion}
 	case d.Chassis == protocol.ChassisSphere:
-		return iconSpec{shapeCircle, glyphDot}
+		return iconSpec{shapeCircle, glyphQuestion}
 	}
-	return iconSpec{shapeSquare, glyphDot}
+	return iconSpec{shapeSquare, glyphQuestion}
 }
 
 // Zoom thresholds, in body radii of camera distance. Icon view starts a
