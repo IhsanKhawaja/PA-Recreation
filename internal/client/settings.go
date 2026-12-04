@@ -38,6 +38,7 @@ type GraphicsSettings struct {
 	FPSCap       int    `json:"fps_cap"` // 0 = unlimited
 	MSAA         bool   `json:"msaa"`    // 4x; takes effect after a restart
 	TileOutlines bool   `json:"tile_outlines"`
+	AlwaysIcons  bool   `json:"always_icons"` // I1: 2D strategic icons over units at every zoom
 }
 
 // AudioSettings: volumes 0..1. There is no audio yet; these are saved for later.

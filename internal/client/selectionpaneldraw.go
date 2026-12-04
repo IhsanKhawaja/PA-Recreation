@@ -79,6 +79,8 @@ type iconSet struct {
 func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 	s := &iconSet{index: make(map[protocol.DefID]int, len(defs)), tex: make([]rl.RenderTexture2D, len(defs))}
 	frame := iconFrame()
+	holo := rl.LoadShaderFromMemory("", holoFS)
+	defer rl.UnloadShader(holo)
 	for i, d := range defs {
 		s.index[d.ID] = i
 		m := modelOf(d.ID, d.Chassis)
@@ -93,6 +95,7 @@ func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 		r.flush()
 		rl.EndMode3D()
 		rl.EndTextureMode()
+		rt = holoIcon(rt, holo) // I1: blue hologram look, applied once here
 		rl.GenTextureMipmaps(&rt.Texture)
 		rl.SetTextureFilter(rt.Texture, rl.FilterTrilinear)
 		s.tex[i] = rt
@@ -137,12 +140,7 @@ func (a *App) drawSelectionPanel() {
 		}
 		rl.DrawRectangle(x, y, w, h, bg)
 		rl.DrawRectangleLines(x, y, w, h, rl.NewColor(90, 100, 130, 255))
-		if tex, ok := a.icons.icon(g.def.ID); ok {
-			const pad = 3
-			src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height)) // render textures are upside down
-			dst := rl.NewRectangle(float32(r.Min.X)+pad, float32(r.Min.Y)+pad, float32(w)-2*pad, float32(h)-2*pad)
-			rl.DrawTexturePro(tex, src, dst, rl.Vector2{}, 0, rl.White)
-		} else {
+		if !a.drawTileIcon(g.def.ID, r, 0) { // I1: 2D icon
 			rl.DrawText(fitText(g.def.Name, 12, w-6), x+3, y+4, 12, rl.RayWhite)
 		}
 		count := fmt.Sprint(len(g.ids))
@@ -156,4 +154,40 @@ func (a *App) drawSelectionPanel() {
 		extra := fmt.Sprintf("x%d selected. Click: select only. Shift/right-click: deselect.", len(g.ids))
 		a.drawTooltip(tooltipFor(g.def, 0), extra, in.selRows[hover])
 	}
+}
+
+// holoFS turns a rendered icon into a blue hologram: luminance mapped to a
+// blue ramp, faint scanlines, a bright rim where the alpha edge is, and some
+// transparency. It runs once per icon, when the icon is cached.
+const holoFS = `#version 330
+in vec2 fragTexCoord;
+uniform sampler2D texture0;
+out vec4 finalColor;
+void main() {
+    vec4 c = texture(texture0, fragTexCoord);
+    float px = 1.0 / 128.0;
+    float n = texture(texture0, fragTexCoord + vec2(px, 0)).a + texture(texture0, fragTexCoord - vec2(px, 0)).a
+            + texture(texture0, fragTexCoord + vec2(0, px)).a + texture(texture0, fragTexCoord - vec2(0, px)).a;
+    float rim = clamp(c.a - n * 0.25, 0.0, 1.0) * 2.0 + clamp(n * 0.25 - c.a, 0.0, 1.0) * 1.5;
+    float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
+    vec3 col = mix(vec3(0.15, 0.5, 1.0), vec3(0.75, 0.97, 1.0), lum) * 1.25;
+    col *= 0.8 + 0.2 * sin(fragTexCoord.y * 128.0 * 1.2566);
+    col += rim * vec3(0.3, 0.7, 1.0);
+    float a = clamp(c.a * 0.88 + rim * 0.3, 0.0, 1.0);
+    finalColor = vec4(col * a, a);
+}
+`
+
+// holoIcon redraws rt through the hologram shader and returns the result
+// (rt is unloaded). Premultiplied output, so it is drawn with plain tinting.
+func holoIcon(rt rl.RenderTexture2D, sh rl.Shader) rl.RenderTexture2D {
+	out := rl.LoadRenderTexture(iconPx, iconPx)
+	rl.BeginTextureMode(out)
+	rl.ClearBackground(rl.Blank)
+	rl.BeginShaderMode(sh)
+	rl.DrawTextureRec(rt.Texture, rl.NewRectangle(0, 0, iconPx, iconPx), rl.Vector2{}, rl.White)
+	rl.EndShaderMode()
+	rl.EndTextureMode()
+	rl.UnloadRenderTexture(rt)
+	return out
 }

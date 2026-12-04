@@ -32,6 +32,7 @@ type tipRow struct {
 
 // tipContent is a tooltip's text: title, description and stat lines.
 type tipContent struct {
+	Def   protocol.DefID // shown as a 3D model in the tooltip (I1)
 	Title string
 	Desc  string
 	Lines []tipRow
@@ -40,7 +41,7 @@ type tipContent struct {
 // tooltipFor builds the tooltip for d. builderRate is the build rate of the
 // builder or factory that would build it (0 = unknown, no build time line).
 func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
-	t := tipContent{Title: d.Name, Desc: tooltipDescs[d.ID]}
+	t := tipContent{Def: d.ID, Title: d.Name, Desc: tooltipDescs[d.ID]}
 	add := func(k tipKind, f string, a ...any) { t.Lines = append(t.Lines, tipRow{fmt.Sprintf(f, a...), k}) }
 
 	if d.Cost.Metal > 0 || d.Cost.Energy > 0 {

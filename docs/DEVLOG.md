@@ -1011,3 +1011,11 @@ Steering: PM-delegated subagent, no human steering.
 - **Worked:** `lights.go` paints one additive radial-gradient decal per unit and structure with the V1 `decalBatch`, one batch per frame, drawn right after the S2 shadows. Pool radius is footprint plus 4 tiles (7 for structures, 0.6x for air), tinted 25% from warm white toward team color. Strength is S2's night fade inverted: full on the night side, 12% by day. Enemies only glow while `fogHidden` says they are in sight. At 500 fake units uncapped: 5.7 ms before, about 7.7 ms after (+2 ms, still 130 FPS).
 - **Went wrong:** `-dist` is in planet radii, so my first screenshots were system views or clamped; 1.6 frames the base. A sandbox denial of `git reset --hard` meant I fast-forwarded to main instead.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 - I1: strategic 2D icons
+
+- Task: every def gets a procedural 2D icon (class shape plus role glyph), drawn once into a cached atlas (shape cell tinted by team, glyph cell white with a dark halo). Past 4.5 body radii (exit 3.9, before CAM1's 7.0) 3D units and terrain selection rings give way to constant-pixel icons, including G8 ghosts faded. U5/U4 tiles use the icons; the U6 tooltip keeps the cached 3D render, in its corner.
+- Worked: box/click select already goes through projected units, so only the pick radius needed a floor in icon view. One atlas texture means one batch for every icon.
+- Went wrong: first triangle helper swapped the winding twice, so air shapes and the commander star vanished until I looked at the screenshot. BSD sed rejected my one-liners; used Edit/python.
+- Not done: hover tooltip over icons in icon view (hover is still ray-based), health bars on icons.
+- Steering: PM-delegated subagent, no human steering.

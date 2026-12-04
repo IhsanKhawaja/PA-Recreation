@@ -129,7 +129,9 @@ type App struct {
 	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
 	unitR      *unitRenderer
-	icons      *iconSet    // selection panel icons, one per def (selectionpaneldraw.go, U4)
+	icons      *iconSet    // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
+	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
+	iconMode   bool        // I1: zoomed out far enough that units draw as icons
 	input      inputState  // selection, drag box, attack-move mode
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
@@ -265,6 +267,8 @@ func (a *App) Run() {
 	}
 	a.icons = newIconSet(a.unitR, a.defOrder)
 	defer a.icons.unload()
+	a.stratIcons = newStratIcons(a.defOrder)
+	defer a.stratIcons.unload()
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
@@ -459,7 +463,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
-	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view
+	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
 		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
 		a.drawLights(alpha)  // lights.go (L2): additive light pools
 		a.drawUnits()
@@ -473,7 +477,10 @@ func (a *App) draw(alpha float64) {
 	}
 	rl.EndMode3D()
 	a.endScene() // studio light for the selection panel's 3D icons
-	if a.sys.mix < 0.3 {
+	if a.showStratIcons() {
+		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
+	}
+	if !a.iconMode && a.sys.mix < 0.3 {
 		a.drawBars()
 	}
 
