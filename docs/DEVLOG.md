@@ -1182,6 +1182,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-04 - Pause Main Menu + hide 3D bars with icons
+- **Worked:** client-only. Pause menu "Main Menu" is enabled and calls the new shared `App.returnToMenu` (extracted from the game-over path). `drawBars` is skipped whenever `showStratIcons()` is true. Pure test checks the item is enabled.
+- **Went wrong:** nothing notable.
+
 ## 2026-12-04 - Icon-view model culling (AT1 follow-up)
 - **Worked:** client-only. `markTinyModels` (units.go) flags a unit `tiny` when its model's projected diameter is below its strategic icon's size (`iconScreenPx`), and only while icons show; `unitRenderer.draw` and `drawShadows` skip tiny units. The decision is pure (`modelPx`, `modelTooSmall`, tested). Lights, bars and icons are untouched.
 - **Measured:** 500 fakes, vsync off, 300 frames: icon view (`-dist 4.5` to 6.5) 11.5 -> 9.5-10.0 ms; near zoom (`-dist 1.5`, icons off) 11.3 -> 11.5 ms (noise, nothing is culled). Culling every model gives 6.8 ms, so only ~2 of the ~5 ms of model cost is invisible to cull: half-icon-size threshold saved only 0.5 ms, 1x icon saves 2 ms, 2x saves 5 ms but would let icons visibly lose their models. Screenshots `docs/screenshots/iconcull-{before,after}.png` look identical (moon position differs by tick).
