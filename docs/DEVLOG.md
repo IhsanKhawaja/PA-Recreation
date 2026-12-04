@@ -780,3 +780,10 @@ Agent-driven development log. One entry per task.
 - **Not done (follow-ups in TASKS):** turrets don't track targets (the snapshot has no per-unit target), and the placement ghost still uses the old chassis (hudraw.go was U3's file).
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-03 — A1: weapon aim in the snapshot 🔒
+- **Session/branch:** `protocol/a1-weapon-target` from `main` → PR to main (🔒, Ihsan merges). Touched `internal/protocol` (one field + round-trip test) and `internal/sim/snapshot.go` (+ new `weapon_target_test.go`). The client is untouched.
+- **What was done:** added the additive field `UnitState.WeaponTarget EntityID`, filled from the existing combat target (`Unit.WeaponTarget()`) for every unit and structure. Unarmed or idle units send 0. `UnitState.Forward` already carries the hull facing, so the client can aim a turret from `Pos` toward the target's `Pos` without a new facing field. The protocol comment says the target may be missing from a snapshot (filtered by fog once G7 lands, or died this tick), and that the client must treat that as "aim unknown", not an error.
+- **Tests:** gob round trip; a sim test where a turret reads 0 while idle, the bot's ID while shooting it (matching the projectile's target), and 0 again after the bot dies. An unarmed fabricator next to it stays at 0.
+- **Determinism:** the combat target was already hashed and the snapshot only reads it, so `Hash` is unchanged. `simbench -ticks 3000` `dbfd5bac65c8e85d` and `-ai 1,2 -ticks 6000` `e53db8de3f35b743`, twice each, identical to main. No sweep: sim behavior did not change.
+- **What went wrong:** nothing significant. The worktree guard refused compound shell commands (a heredoc + test run, and a `grep -i hash` pipe in another directory), so I split them and built simbench binaries into the scratchpad.
+- **Steering:** PM-delegated subagent, no human steering.
