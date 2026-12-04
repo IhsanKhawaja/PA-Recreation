@@ -106,6 +106,12 @@ type Def struct {
 	// too but never move, so for them it is unused.
 	SightRange float64
 
+	// VisionRadius (P1, for fog of war G7) is how far this def reveals the
+	// map for its team. 0 = derived: use Vision(), which falls back to
+	// SightRange or a per-kind default, so table entries only set it to
+	// override.
+	VisionRadius float64
+
 	// Interplanetary transfer (Phase 3, T7b; sim/transfer.go). A def with
 	// CanTransfer accepts protocol.CmdTransfer: it leaves its body and flies
 	// in system coordinates at TransferSpeed to another body's orbit. If
@@ -405,12 +411,33 @@ func Get(id protocol.DefID) *Def {
 	return nil
 }
 
+// Default vision radii for defs that set neither VisionRadius nor a larger
+// SightRange (see Def.Vision).
+const (
+	DefaultUnitVision      = 100.0
+	DefaultStructureVision = 60.0
+)
+
+// Vision is d's fog-of-war vision radius: VisionRadius if set, otherwise the
+// larger of SightRange and the per-kind default (DefaultUnitVision or
+// DefaultStructureVision). Always use this, never VisionRadius directly.
+func (d *Def) Vision() float64 {
+	if d.VisionRadius > 0 {
+		return d.VisionRadius
+	}
+	if d.Kind == protocol.DefStructure {
+		return max(d.SightRange, DefaultStructureVision)
+	}
+	return max(d.SightRange, DefaultUnitVision)
+}
+
 // Info returns the client-facing part of d.
 func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
 		NeedsMetalSpot: d.NeedsMetalSpot, CanTransfer: d.CanTransfer,
+		VisionRadius: d.Vision(),
 	}
 }
 
@@ -439,6 +466,9 @@ func Validate() error {
 		seen[d.ID] = true
 		if d.Radius <= 0 || d.MaxHealth <= 0 {
 			return fmt.Errorf("%s: radius and max health must be positive", d.ID)
+		}
+		if d.VisionRadius < 0 {
+			return fmt.Errorf("%s: vision radius must not be negative", d.ID)
 		}
 		if d.Kind == protocol.DefStructure && d.Speed != 0 {
 			return fmt.Errorf("%s: structures cannot move", d.ID)

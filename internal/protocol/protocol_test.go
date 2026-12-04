@@ -80,3 +80,51 @@ func TestLayerString(t *testing.T) {
 		}
 	}
 }
+
+// P1 protocol batch: order queues, follow/delete commands, fog-of-war types
+// and resource efficiency must all survive serialization.
+func TestP1TypesRoundTrip(t *testing.T) {
+	cmds := []Command{
+		{Player: 1, Kind: CmdFollow, Units: []EntityID{3, 4}, Target: 9, Append: true},
+		{Player: 2, Kind: CmdDeleteStructures, Units: []EntityID{11, 12}},
+	}
+	if out := roundTrip(t, cmds); !reflect.DeepEqual(cmds, out) {
+		t.Fatalf("commands: got %+v want %+v", out, cmds)
+	}
+	in := Snapshot{
+		Tick:   7,
+		Viewer: 2,
+		Units: []UnitState{{
+			ID: 5, Def: "commander", Owner: 2, Layer: LayerLand, Body: 1, Orders: 3, Building: 8,
+			OrderQueue: []OrderState{
+				{Kind: OrderMove, Body: 1, Pos: mathx.Vec3{X: 500}},
+				{Kind: OrderBuild, Body: 1, Pos: mathx.Vec3{Y: 501}, Target: 8, Def: "energy_plant", Facing: mathx.Vec3{Z: 1}},
+				{Kind: OrderFollow, Body: 1, Pos: mathx.Vec3{Z: 499}, Target: 6},
+			},
+		}},
+		Players: []PlayerState{{ID: 2, Metal: Resource{Demand: 10, Efficiency: 0.25}, Energy: Resource{Efficiency: 1}, Alive: true}},
+		Ghosts: []GhostState{{
+			ID: 40, Def: "energy_plant", Owner: 1, Body: 1, Pos: mathx.Vec3{X: 3, Y: 4, Z: 499},
+			Forward: mathx.Vec3{Y: 1}, Built: 0.5, LastSeen: 3,
+		}},
+	}
+	if out := roundTrip(t, in); !reflect.DeepEqual(in, out) {
+		t.Fatalf("snapshot: got %+v want %+v", out, in)
+	}
+	defs := []DefInfo{{ID: "vehicle_scout", Kind: DefUnit, VisionRadius: 260}}
+	if out := roundTrip(t, defs); !reflect.DeepEqual(defs, out) {
+		t.Fatalf("defs: got %+v want %+v", out, defs)
+	}
+}
+
+func TestOrderKindString(t *testing.T) {
+	want := map[OrderKind]string{
+		OrderNone: "none", OrderMove: "move", OrderAttackMove: "attack-move", OrderAttack: "attack",
+		OrderBuild: "build", OrderAssist: "assist", OrderEngage: "engage", OrderFollow: "follow",
+	}
+	for k, s := range want {
+		if got := k.String(); got != s {
+			t.Errorf("OrderKind(%d).String() = %q, want %q", k, got, s)
+		}
+	}
+}

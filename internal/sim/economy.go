@@ -51,7 +51,8 @@ func (w *World) runEconomy() {
 				idx = append(idx, j)
 			}
 		}
-		_, factors = econ.Step(&p.Metal, &p.Energy, reqs, TickDT, factors)
+		p.Eff, factors = econ.Step(&p.Metal, &p.Energy, reqs, TickDT, factors)
+		p.effSet = true
 		for k, j := range idx {
 			w.builds[j].Factor = factors[k]
 		}
