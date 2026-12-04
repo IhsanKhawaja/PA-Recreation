@@ -207,7 +207,8 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	}
 }
 
-// showStratIcons is whether this frame draws icons instead of 3D models.
+// showStratIcons is whether this frame draws 2D icons over the 3D models
+// (zoomed-out icon view or the "Icons at all times" setting; same overlay, AT1).
 func (a *App) showStratIcons() bool {
 	return (a.iconMode || a.settings.Graphics.AlwaysIcons) && a.sys.mix < 0.3
 }
