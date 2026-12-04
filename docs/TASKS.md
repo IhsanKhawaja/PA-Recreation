@@ -261,10 +261,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
     - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
     - Covers tanks, ships, the defense turret, and any other model with a turret.
-  - [ ] **A3 — turreted vs fixed-weapon combat** (sim):
+  - [x] **A3 — turreted vs fixed-weapon combat** (sim):
     - Each def gets a `Turreted` flag. Turreted units fire in any direction while moving.
     - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
     - Balance changes, so this needs a sweep.
+    - Done: turreted = tank, scout, frigate, destroyer, laser satellite, defense turret. Bots (commander included) strafe at 100/70/50% speed (forward/side/back). Fixed-weapon air and the orbital fighter fire only within the arc of their heading while moving. `UnitState.Forward` is now the body facing. 40-seed sweep: wins 21/19 → 21/19, 0 unfinished, mean length 12.6 → 12.7 min.
+    - [ ] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands.
+    - [ ] Follow-up (A3): the AI doesn't account for strafing (a commander fleeing while shooting walks at half speed). Consider whether a retreating unit should stop shooting to run at full speed.
   - [ ] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
     - bots: leg swing while walking;
     - vehicles: body bob and tilt;
