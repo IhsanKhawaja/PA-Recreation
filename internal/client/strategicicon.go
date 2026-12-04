@@ -1,6 +1,8 @@
 package client
 
 import (
+	"math"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
@@ -116,25 +118,39 @@ const (
 	iconExitZoom  = 3.9
 )
 
-// iconExitFrac (AT1): icon view starts when the camera's altitude above
-// the surface reaches the body's air-layer altitude, and ends below this
-// fraction of it, so hovering at the edge does not flicker.
-const iconExitFrac = 0.9
+// Icon view trigger (AT1): icons switch on where the zoom tilt (CAM5) reaches
+// iconTiltDeg (90% top-down), derived from the same curve as the camera, and
+// off again iconBandFrac of the tilt range's distance span closer in.
+const (
+	iconTiltDeg  = 9.0
+	iconBandFrac = 0.03
+)
+
+// iconTriggerDist is the camera distance at which zoomTilt (base tilt,
+// no offset) equals iconTiltDeg, for a camera zooming from minDist to
+// farDist. 0 if the range is empty or farDist is unknown.
+func iconTriggerDist(minDist, farDist float64) float64 {
+	if farDist <= minDist {
+		return 0
+	}
+	want := iconTiltDeg * math.Pi / 180
+	z := math.Sqrt(math.Max(0, (want-defaultTilt)/(maxTilt-defaultTilt)))
+	return farDist - float64(z*(farDist-minDist))
+}
 
 // nextIconMode applies the thresholds with hysteresis. dist and radius are
 // the planet camera's distance (from the body center) and the focused body's
-// radius; airAlt is the body's air altitude (TerrainData.AirAltitude). With
-// airAlt 0 the old zoom thresholds apply.
-func nextIconMode(on bool, dist, radius, airAlt float64) bool {
+// radius; trigger is iconTriggerDist (0 = use the old zoom thresholds).
+// band is the hysteresis in distance units.
+func nextIconMode(on bool, dist, radius, trigger, band float64) bool {
 	if radius <= 0 {
 		return false
 	}
-	if airAlt > 0 {
-		alt := dist - radius
+	if trigger > 0 {
 		if on {
-			return alt >= float64(iconExitFrac*airAlt)
+			return dist >= trigger-band
 		}
-		return alt >= airAlt
+		return dist >= trigger
 	}
 	if on {
 		return dist > iconExitZoom*radius
@@ -142,30 +158,33 @@ func nextIconMode(on bool, dist, radius, airAlt float64) bool {
 	return dist >= iconEnterZoom*radius
 }
 
-// iconSizeScale shrinks every icon: they were 26/32/34 px, now 33% of that.
-// If ~9 px reads too small, this is the one line to change.
-const iconSizeScale = 0.33
-
 // iconAlphaScale makes icons slightly see-through.
 const iconAlphaScale = 0.9
 
 // iconAlpha applies iconAlphaScale to an alpha value.
 func iconAlpha(a uint8) uint8 { return uint8(float64(a) * iconAlphaScale) }
 
-// Base icon sizes on screen, in pixels before iconSizeScale: constant at every zoom.
+// Icon size (AT1): a world-object-like size that shrinks with distance to the
+// camera, clamped so far icons stay readable. iconSizeNumer / distance is the
+// unit icon's pixel side; structures and the commander are larger. All
+// icon-size constants live here.
 const (
-	iconUnitPx      = 26.0
-	iconStructurePx = 32.0
-	iconCommanderPx = 34.0
+	iconSizeNumer   = 16000.0 // unit icon px * camera distance (world units)
+	iconMinPx       = 12.0
+	iconMaxPx       = 32.0
+	iconStructScale = 1.25
+	iconCmdrScale   = 1.4
 )
 
-// iconScreenPx is the side of d's icon on screen.
-func iconScreenPx(d protocol.DefInfo) float64 {
+// iconScreenPx is the side of d's icon on screen for an object dist away
+// from the camera.
+func iconScreenPx(d protocol.DefInfo, dist float64) float64 {
+	px := iconSizeNumer / math.Max(dist, 1)
 	switch {
 	case d.ID == defs.Commander:
-		return iconCommanderPx * iconSizeScale
+		px *= iconCmdrScale
 	case d.Kind == protocol.DefStructure:
-		return iconStructurePx * iconSizeScale
+		px *= iconStructScale
 	}
-	return iconUnitPx * iconSizeScale
+	return math.Max(iconMinPx, math.Min(iconMaxPx, px))
 }

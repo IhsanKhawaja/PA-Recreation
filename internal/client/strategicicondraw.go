@@ -232,7 +232,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			continue
 		}
 		p := rl.GetWorldToScreen(vec(v.center), camera)
-		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info)), iconGhostTint(v.state.Owner))
+		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len())), iconGhostTint(v.state.Owner))
 	}
 	for pass := 0; pass < 2; pass++ {
 		for i := range a.units {
@@ -241,7 +241,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			if !p.Visible || (v.info.Kind == protocol.DefStructure) != (pass == 0) {
 				continue
 			}
-			size := float32(iconScreenPx(v.info))
+			size := float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len()))
 			x, y := float32(p.Screen.X), float32(p.Screen.Y)
 			tint := teamColors[int(v.state.Owner)%len(teamColors)]
 			tint.A = iconAlpha(255)
