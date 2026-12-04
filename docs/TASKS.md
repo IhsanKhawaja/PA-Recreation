@@ -476,7 +476,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
   - [ ] **G13: start on your commander**, selected.
   - [ ] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it.
-  - [ ] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
+  - [x] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
+    - [ ] Follow-up: click a banner to jump the camera there (cut: camera is in flux with CAM6); alerts use only snapshot diffs, so a one-shot kill of a full-health unit gives no "lost" alert.
   - [ ] **G15: formation line**: hold right-drag to draw a line, units spread evenly along it.
   - [ ] **V9: merged light-blue vision outline** for selected units 👁.
 

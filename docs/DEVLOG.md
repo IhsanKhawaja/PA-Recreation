@@ -1142,3 +1142,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Cleanup:** 112 merged remote branches, about 115 stale worktrees and 132 merged local branches were deleted (Ihsan's permission). Kept: the locked lane-a/b/c worktrees and 3 unmerged local branches.
 - **What went wrong this session (honest):** several 👁 PRs reached Ihsan with screenshots that didn't show the feature; a 10-second demo window ran over a minute because the timeout didn't kill raylib; Ihsan merged #112 before a follow-up commit landed, so it needed a second PR (#115).
 - **Steering:** Ihsan gave the handoff tasks and the Round 7 feedback directly; written up by the PM.
+
+## 2026-12-04 - AL1: alerts
+
+- **Worked:** client-only. `alerts.go` diffs consecutive snapshots (merge walk, no protocol change) into four alert kinds: enemy type first sighted, own unit damaged, own unit lost, enemy commander sighted (again each time it re-enters view). Per-kind cooldowns (sighted 5 s, damage 8 s, lost 3 s, commander 20 s) stop spam; up to 3 banners stack at top center for 5 s and fade. Three soft synthesized cues go through the AU1 `play` path, so the Effects/Master sliders control them. Tests cover each kind, rate limit and expiry. Screenshot from `-demo-battle`.
+- **Went wrong:** first banner position overlapped the low-metal warning and the body label; moved lower. "Lost" is heuristic (a vanished own unit counts only if it was under 50% health or recently hit) so deleting healthy structures does not alert; a one-shot kill of a healthy unit is missed.
+- **Cut:** click-to-jump (optional) to avoid touching the camera, which CAM6 is changing.
+- **Steering:** PM-delegated subagent, no human steering.

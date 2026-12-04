@@ -1,0 +1,134 @@
+package client
+
+import (
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// AL1: alerts. Events are derived by diffing consecutive snapshots (no
+// protocol or sim support). Pure logic: alertsdraw.go draws the banners and
+// plays the sounds.
+
+type alertKind uint8
+
+const (
+	alertSighted   alertKind = iota // an enemy unit type seen for the first time
+	alertDamage                     // a friendly unit took damage
+	alertLost                       // a friendly unit died
+	alertCommander                  // the enemy commander came into view
+	alertKinds
+)
+
+// alertCooldown is the minimum ticks between two alerts of one kind, so a big
+// fight does not spam. Indexed by alertKind (20 ticks = 1 second).
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400}
+
+const (
+	alertLife   = 100 // ticks a banner stays up
+	alertMax    = 3   // banners shown at once
+	lostRecency = 40  // ticks: a vanished unit hit this recently counts as lost
+)
+
+// alert is one banner.
+type alert struct {
+	Kind alertKind
+	Text string
+	At   uint64 // tick it was raised
+	Body protocol.BodyID
+	Pos  mathx.Vec3 // planet-local, where it happened
+}
+
+// alertTracker remembers what is needed to diff snapshots.
+type alertTracker struct {
+	seenDefs  map[protocol.DefID]bool      // enemy def types already announced (lookup only)
+	lastHit   map[protocol.EntityID]uint64 // own unit -> tick its health last dropped (lookup only)
+	cmdrShown bool                         // the enemy commander was in view last snapshot
+	last      [alertKinds]uint64           // tick of the last alert per kind
+	has       [alertKinds]bool
+	active    []alert // banners, newest last
+}
+
+// note diffs prev -> curr for player me, appends the alerts that pass the
+// rate limit and returns them (so the caller can play their sounds). name maps
+// a def to its display name.
+func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, name func(protocol.DefID) string) []alert {
+	if t.seenDefs == nil {
+		t.seenDefs = map[protocol.DefID]bool{}
+		t.lastHit = map[protocol.EntityID]uint64{}
+	}
+	var out []alert
+	raise := func(k alertKind, text string, u protocol.UnitState) {
+		if t.has[k] && curr.Tick-t.last[k] < alertCooldown[k] {
+			return
+		}
+		t.has[k], t.last[k] = true, curr.Tick
+		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos}
+		out = append(out, a)
+		t.active = append(t.active, a)
+	}
+	cmdr := false
+	var cmdrUnit protocol.UnitState
+	see := func(u protocol.UnitState) {
+		if u.Owner == me || u.Owner == 0 {
+			return
+		}
+		if u.Def == defs.Commander {
+			cmdr, cmdrUnit = true, u
+		} else if !t.seenDefs[u.Def] {
+			t.seenDefs[u.Def] = true
+			raise(alertSighted, "Enemy sighted: "+name(u.Def), u)
+		}
+	}
+	// Both lists are sorted by ID: a merge walk, no map iteration.
+	i, j := 0, 0
+	for i < len(prev.Units) || j < len(curr.Units) {
+		switch {
+		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
+			// Own units are never hidden by fog, so a vanished one died (or
+			// was deleted: only count it when it was hurt).
+			u := prev.Units[i]
+			if u.Owner == me && u.Built >= 1 {
+				hit, ok := t.lastHit[u.ID]
+				if u.Health < 0.5*u.MaxHealth || (ok && curr.Tick-hit <= lostRecency) {
+					raise(alertLost, name(u.Def)+" lost", u)
+				}
+			}
+			delete(t.lastHit, u.ID)
+			i++
+		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
+			see(curr.Units[j])
+			j++
+		default:
+			p, u := prev.Units[i], curr.Units[j]
+			if u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health {
+				t.lastHit[u.ID] = curr.Tick
+				raise(alertDamage, name(u.Def)+" under attack", u)
+			}
+			see(u)
+			i++
+			j++
+		}
+	}
+	if cmdr && !t.cmdrShown {
+		raise(alertCommander, "Enemy commander sighted", cmdrUnit)
+	}
+	t.cmdrShown = cmdr
+	t.expire(curr.Tick)
+	return out
+}
+
+// expire drops banners older than alertLife and keeps the newest alertMax.
+func (t *alertTracker) expire(tick uint64) {
+	k := 0
+	for _, a := range t.active {
+		if tick-a.At < alertLife {
+			t.active[k] = a
+			k++
+		}
+	}
+	t.active = t.active[:k]
+	if len(t.active) > alertMax {
+		t.active = append(t.active[:0], t.active[len(t.active)-alertMax:]...)
+	}
+}
