@@ -354,6 +354,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - In docs/PA_UNITS.md a T1 extractor makes 7 metal/s for 170 metal and the commander makes 20/s. Ours are 2/s each.
     - Move toward PA's ratios, about 3–4× the current metal income (commander most of all), keeping E1's energy rules.
     - Needs the 40-seed sweep.
+  - [ ] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
+  - [x] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
   - [x] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
     - [ ] M2 follow-up: the AI does not build storage yet (it rarely nears the cap); add "build storage once stored stays near cap" if it ever floats.
   - [ ] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.

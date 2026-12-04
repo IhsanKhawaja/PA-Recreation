@@ -1,0 +1,68 @@
+package client
+
+import "github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+
+// Icon tiles for the build menu and factory production list (U5). Pure (no
+// raylib calls); buildtilesdraw.go draws them. They replace the old text rows
+// with grids of icon tiles in the selection panel's style (U4), one grid per
+// panel column, wrapping upward from the bottom edge.
+
+// Tile layout, in pixels.
+const (
+	tileSize = 60.0
+	tileGap  = 4.0
+)
+
+// tilesPerRow is how many tiles fit across a panel column (panelWidth).
+func tilesPerRow() int {
+	w, t := panelWidth, tileSize
+	return max(1, int((w+tileGap)/(t+tileGap)))
+}
+
+// tileRects lays out n tiles in a grid growing upward from the bottom-left
+// corner (x, bottom). Index 0 is the top-left tile, so tiles read left to
+// right, top to bottom; the last row may be short.
+func tileRects(n int, x, bottom float64) []screenRect {
+	if n <= 0 {
+		return nil
+	}
+	perRow := tilesPerRow()
+	rows := (n + perRow - 1) / perRow
+	top := bottom - float64(rows)*tileSize - float64(rows-1)*tileGap
+	out := make([]screenRect, n)
+	for i := range out {
+		row, col := i/perRow, i%perRow
+		x0 := x + float64(col)*(tileSize+tileGap)
+		y0 := top + float64(row)*(tileSize+tileGap)
+		out[i] = screenRect{Min: screenPt{x0, y0}, Max: screenPt{x0 + tileSize, y0 + tileSize}}
+	}
+	return out
+}
+
+// hotkeyLabel is def's hotkey as a capital letter, or "" without one.
+func hotkeyLabel(d protocol.DefInfo) string {
+	if d.Hotkey == "" {
+		return ""
+	}
+	c := d.Hotkey[0]
+	if c >= 'a' && c <= 'z' {
+		c = c - 'a' + 'A'
+	}
+	return string(rune(c))
+}
+
+// shortOf reports which resources the player's stored amount cannot cover
+// for def's full cost. Builds are flow-based (no upfront payment), so this is
+// a warning on the tile, not a block.
+func shortOf(d protocol.DefInfo, metal, energy float64) (m, e bool) {
+	return metal < d.Cost.Metal, energy < d.Cost.Energy
+}
+
+// tileDefAt is the def under p in a tile list (rects index defs), if any.
+func tileDefAt(rects []screenRect, defs []protocol.DefInfo, p screenPt) (protocol.DefInfo, bool) {
+	i := hitRow(rects, p)
+	if i < 0 || i >= len(defs) {
+		return protocol.DefInfo{}, false
+	}
+	return defs[i], true
+}
