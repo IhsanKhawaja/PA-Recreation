@@ -1061,3 +1061,7 @@ Cause: the I1 hologram bake pass copied the icon render texture with a positive-
 ## 2026-12-03 - R1 unit naming
 
 Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot, fab_vehicle, light_tank, fab_air, fighter, bomber, fab_ship, frigate, destroyer, laser_tower) and set the display names (Rigger, Scrapper, Lobber, Wrench, Bulwark, Hoverwright, Kite, Anvil, Shipwright, Sentinel, Cutlass, Laser Tower). `DefInfo.Name` already was the display name and the client already shows only that, so no protocol change. Go constant names are unchanged. `vehicle_scout` (now "Scout") has no table slot, so it stays until R2. Sweep 1-40 is identical to main except for the renamed IDs in the "built" line. The simbench -ai 1,2 hash changes because the IDs are hashed. Added TestDisplayNames. Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - SK1: galaxy skybox
+
+Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point stars) with tests for determinism and the `skyStrength` cap; baked to a texture once, drawn on a camera-centred sphere with depth off. No prior starfield existed, so nothing to merge. Went wrong: stars baked into the texture smeared into streaks when magnified, so they became 3D points instead. Per Ihsan the stars became 6000 with alpha 0.02-0.10 (squared weighting). Frame time with 100 fake units is unchanged (17.1 ms, vsync-bound). Steering: PM-delegated subagent, no human steering.

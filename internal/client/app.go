@@ -98,6 +98,7 @@ type Config struct {
 
 // App owns the window, camera and render state.
 type App struct {
+	sky      skybox // skyboxdraw.go (SK1)
 	cfg      Config
 	tip      *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim      Sim
@@ -450,6 +451,7 @@ func (a *App) draw(alpha float64) {
 
 	cam := a.camera3D()
 	rl.BeginMode3D(cam)
+	a.drawSkybox(cam)   // SK1
 	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
 	a.drawSun(cam)
 	if a.sys.mix > 0 {
