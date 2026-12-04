@@ -7,6 +7,7 @@ package sim
 
 import (
 	"math/rand/v2"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -105,6 +106,9 @@ type World struct {
 	builds       []BuildJob          // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 	cgrid        combatGrid          // target-search scratch, rebuilt every tick (combat.go)
 	deadScratch  []protocol.EntityID // removeDead scratch (combat.go)
+	vis          []bodyVision        // fog of war: per body, per team visibility grids (visibility.go, G7)
+	visTick      uint64              // tick of the last visibility update
+	starts       []mathx.Vec3        // per player (index ID-1): planet-local start position on body 1 (known map info)
 	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
@@ -129,6 +133,9 @@ func New(cfg Config) *World {
 		if i-1 < len(starts) {
 			c := w.SpawnUnit(defs.Get(defs.Commander), p.ID, 1, home.Cells[starts[i-1]])
 			p.Commander = c.ID
+			w.starts = append(w.starts, c.Pos)
+		} else {
+			w.starts = append(w.starts, mathx.Vec3{}) // no start cell left: zero = unknown
 		}
 		w.Players = append(w.Players, p)
 	}
@@ -137,6 +144,7 @@ func New(cfg Config) *World {
 	}
 	w.updateBodies(false)
 	w.initEconomy()
+	w.initVision()
 	return w
 }
 
@@ -181,6 +189,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
 //	updateGameOver     gameover.go  dead commanders eliminate their owner; last one standing wins
 //	updateBodies       bodies.go    after tick++: orbits from the tick, other bodies integrate Vel
+//	maybeUpdateVision  visibility.go fog of war grids, every vision.Interval ticks (G7)
 //
 // A unit killed during a tick still finishes that tick's later phases and
 // is removed at the end, so every phase sees the same set of units.
@@ -197,5 +206,12 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.removeDead()
 	w.updateGameOver()
 	w.tick++
-	w.updateBodies(true) // bodies.go: orbits are placed for the new tick
+	w.updateBodies(true)  // bodies.go: orbits are placed for the new tick
+	w.maybeUpdateVision() // visibility.go: fog of war grids, every vision.Interval ticks (G7)
 }
+
+// StartPositions returns each player's start position (index = player ID -
+// 1), planet-local on body 1, where every player starts. Starting positions
+// are known map information (like spawn points shown before a match), so
+// the AI may use them to find the enemy under fog of war (G7). Static after New.
+func (w *World) StartPositions() []mathx.Vec3 { return slices.Clone(w.starts) }

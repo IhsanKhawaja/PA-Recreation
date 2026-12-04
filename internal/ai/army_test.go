@@ -195,8 +195,11 @@ func TestAIWaveReaims(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != protocol.CmdAttack || got[0].Target != 1 || !slices.Equal(got[0].Units, wave[:1]) {
 		t.Fatalf("want %d to attack the commander, got %+v", wave[0], got)
 	}
-	// Commander gone: the wave goes for the nearest enemy structure.
+	// Commander gone, and a wave unit stands where it was, so the AI knows
+	// (G7: out of sight alone is not gone): the wave goes for the nearest
+	// enemy structure.
 	sc.remove(1)
+	sc.unit(wave[0]).Pos = moved
 	fac := sc.at(1200, 0.5)
 	sc.add(1, 60, defs.BotFactory, fac, 0)
 	got = army(p.Think(sc.snap(5 * reaimEvery)))
