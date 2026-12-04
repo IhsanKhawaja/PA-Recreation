@@ -1020,6 +1020,10 @@ Steering: PM-delegated subagent, no human steering.
 - Not done: hover tooltip over icons in icon view (hover is still ray-based), health bars on icons.
 - Steering: PM-delegated subagent, no human steering.
 
+## 2026-12-03 - S3: sun-projected silhouette shadows
+- What worked: a planar projection matrix (tangent plane at the unit, capped 1/cos factor, 2% residual height so the matrix stays invertible and normals stay finite) folded into each instance transform; `unitRenderer.add` gets a shadow mode that queues the same animated parts into per-opacity buckets. One extra pass, +1.15 ms at 500 fake units uncapped (11.35 -> 12.5 ms). Terminator fade reuses S2's `shadowFor`.
+- What went wrong: first test expected the wrong clamp length (forgot the tangent factor). Overlapping translucent parts double-darkened (Ihsan spotted it in review). raylib-go has no stencil, so fixed with a depth-only pass then a color pass that only the nearest fragment per pixel passes (LEQUAL); shadows now draw last in the scene. +1.08 ms at 500 fake units (11.82 -> 12.90) after merging T1.
+- Steering: PM-delegated subagent, no human steering.
 ## 2026-12-03: CAM3 (fully free camera)
 
 - **Worked:** `OrbitCamera` now stores an orthonormal frame (Dir, Up) and turns it with Rodrigues rotations, so there are no pole limits and the view can be upside down; picking already derived its basis from the raylib camera Up, so it stayed correct. Right-drag rotates (spin about the look axis, elevation about screen-right) and orders fire on right-release only if the mouse moved under 5 px (`rightHold`). The system camera keeps its own target: middle-drag pans it, scroll pulls it toward the body under the cursor (else nearest the screen center) and focus switches at 5.25 radii. Demo flag `-demo-cam3 pan|focus` for screenshots.
@@ -1032,6 +1036,16 @@ Steering: PM-delegated subagent, no human steering.
 - **Perf (before → after):** BenchmarkBattle500 0.78 → 0.85 ms/tick; BenchmarkVisionUpdate 0.40 → 0.78 ms; client fog rebuild (500 units) 0.47 → 0.82 ms; 500 fake units uncapped 190 → 149 FPS; terrain generation 4.3 → 6.3 ms; world setup about 0.25 s.
 - **Went wrong:** two AI tests depended on the old terrain. In the fog-search test, a metal spot now sits 14 units from the antipode the test used. In the orbital test, one seed lacked spots on one side, and the setup failed the test instead of counting a miss. Both are fixed in the tests. Before merging F1, the branch sweep had stalemates: 3/40 unfinished, and 1/40 on seeds 41-80. A frequency-32 control (same cell count as main, different maps) had 0. After merging F1 (+67% vision), the branch had 0/80 unfinished. Small cells plus short vision may have made armies lose track of each other, so this is worth watching.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 CAM4: system camera fixes
+
+- **Worked:** root cause of "poles affect the sun" and inverted middle-drag: `blendCamera` copied the planet camera's up vector, so at mix=1 the system view rendered with the wrong up while input used the system frame. It now blends and normalizes up. Right-drag moves the camera only in system view (trackball `Orbit`, `Spin` removed); planet view drag does nothing. Entering system view builds the camera at the planet camera's eye with the same look direction, pivot = point on the view ray at the planet's depth. Tests sweep the whole sphere of orientations (blend up, pan and rotate direction, button routing, enter continuity).
+- **Went wrong:** the tilted planet camera's up is not perpendicular to its view, so the continuity test compares screen-right instead of up. The `-demo-system` setup had to set mix before entering, to keep its sun-centered framing.
+- **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 - holo icon fix (Round 6)
+
+Cause: the I1 hologram bake pass copied the icon render texture with a positive-height source rect, so the stored icon was flipped relative to what every consumer expects (they draw with negative height). Fix: bakeSrcRect with negative height. Hologram strength x0.7 (tint mix 0.7, scanline contrast 0.14, rim x0.7, alpha unchanged). Steering: PM-delegated subagent, no human steering.
 
 ## 2026-12-03 — AT1: atmospheres on non-moon planets (👁🔒)
 - **Worked:** whether a body has air is data: an additive `Atmosphere` field on `protocol.TerrainData` (static, sent once per body), filled from `sim.HomeAtmosphere` for the home planet; the moon's zero value means airless. The sim never reads it, so state hashes are unchanged from main. The client draws one 64×64 sphere per airy body at 1.06 R with a small shader: per pixel it intersects the view ray with the shell and the sea-level sphere, and the air path length (as a fraction of the grazing path) gives a soft limb glow that fades to 0 at the shell edge. The sun angle at the path's midpoint gives blue day, a red terminator band and a 12% night rim. Drawing only the back faces, with the depth test on and depth writes off, means the planet, units and decals always occlude the glow. The same trick gives a blue sky above the horizon when the camera is inside the shell, with no pop at the boundary (tested). A pure Go mirror (`atmoGlow`) is tested for the limb profile, continuity and sun-side weighting.

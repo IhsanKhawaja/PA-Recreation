@@ -404,6 +404,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
+  - [x] **S3: sun-projected silhouette shadows** 👁 (done: `shadows.go` `shadowProjection`; every model flattened onto the ground plane along the sun, length capped at 5x height, faded at the terminator, fainter for air, animation poses included; S2 blob kept only as the no-model fallback).
+    - [ ] Follow-up (S3): shadows lie on the tangent plane so they clip on steep slopes; no eclipse/fog handling.
   - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
   - [x] **CAM3: fully free camera** 👁. Quaternion-free frame (Dir, Up), no pole limits, right-drag rotates, middle-drag pans in system view, scroll onto a body focuses it. Follow-ups: right-drag no longer changes tilt (CAM2 drag removed; default 6.7° stays, `-tilt` works); unit orders in system view are still disabled.
   - [x] **I1: strategic 2D icons** 👁 (done: `strategicicon*.go`; follow-ups: icon hover tooltip in icon view, health bars on icons, unit-count merge for dense clusters).
@@ -433,13 +435,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 4. **Once P1 is merged:** V2, G5 → G6, G7 → G8, G9, V3.
 5. **Last:** V6.
 
-## Round 6 feedback
-
-- [x] **AT1 👁🔒: atmospheres on non-moon planets.** Additive `protocol.TerrainData.Atmosphere` (height, density, color; zero = airless), set from `sim.HomeAtmosphere` on body 1, none on the moon. Client draws a 1.06 R shell (`internal/client/atmosphere*.go`): analytic chord-length limb glow, blue by day, red at the terminator, faint night rim; back faces only, depth test on, no depth writes, additive, so units and decals are never covered. From inside the shell it becomes a sky over the horizon.
-  - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). It could key off `Atmosphere.HasAir()` or a per-body palette instead.
-  - [ ] Follow-up (AT1): no haze over the terrain itself at low altitude (optional in the brief); the moon's eclipse shadow does not darken the air.
-
 ## Phase 4 — Wrap (hours 34–36)
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.
 - [ ] Final DEVLOG reflection
+
+- **Round 6 feedback** (Ihsan, 2026-12-03):
+  - [x] Fabrication icons upside down + hologram effect ~30% weaker (client/holo-icon-fix): hologram bake pass now flips once (bakeSrcRect); tint 1.0->0.7, scanline 0.20->0.14, rim x0.7.
+  - [x] **CAM4: system camera fixes** 👁. Blended camera now uses the system camera's up (the sun flip / inverted middle-drag), right-drag moves the camera in system view only, zooming out keeps eye and look direction. Follow-ups: none.
+  - [x] **AT1 👁🔒: atmospheres on non-moon planets.** Additive `protocol.TerrainData.Atmosphere` (height, density, color; zero = airless), set from `sim.HomeAtmosphere` on body 1, none on the moon. Client draws a 1.06 R shell (`internal/client/atmosphere*.go`): analytic chord-length limb glow, blue by day, red at the terminator, faint night rim; back faces only, depth test on, no depth writes, additive, so units and decals are never covered. From inside the shell it becomes a sky over the horizon.
+    - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). It could key off `Atmosphere.HasAir()` or a per-body palette instead.
+    - [ ] Follow-up (AT1): no haze over the terrain itself at low altitude (optional in the brief); the moon's eclipse shadow does not darken the air.
+

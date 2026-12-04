@@ -17,7 +17,12 @@ type unitRenderer struct {
 	material borrowedMaterial
 	buckets  [][]rl.Matrix // indexed by partBucket; reused every frame
 	scratch  []rl.Matrix   // reused by other instanced draws (metal spots, drawModel)
-	light    *lighting
+
+	// Silhouette shadows (S3): while shadowLvl >= 0, add() queues the
+	// flattened parts into shadowB[shadowLvl*numMeshKinds+mesh] instead.
+	shadowB   [][]rl.Matrix
+	shadowLvl int
+	light     *lighting
 
 	// Go-owned vertex buffers of the wedge mesh, kept alive while it is loaded.
 	wedgeVerts, wedgeNormals []float32
@@ -86,9 +91,11 @@ func partBucket(m meshKind, pal int, ghost bool) int {
 
 func newUnitRenderer(l *lighting) *unitRenderer {
 	r := &unitRenderer{
-		material: newBorrowedMaterial(l.instanced),
-		buckets:  make([][]rl.Matrix, int(numMeshKinds)*paletteSize*2),
-		light:    l,
+		material:  newBorrowedMaterial(l.instanced),
+		buckets:   make([][]rl.Matrix, int(numMeshKinds)*paletteSize*2),
+		shadowB:   make([][]rl.Matrix, int(numMeshKinds)*shadowLevels),
+		shadowLvl: -1,
+		light:     l,
 	}
 	// Few segments on purpose: the look is low-poly, and it keeps 500 units cheap.
 	r.meshes[meshSphere] = rl.GenMeshSphere(1, 8, 12)
@@ -164,8 +171,7 @@ func (r *unitRenderer) begin() {
 func (r *unitRenderer) add(m *model, frame affine, owner protocol.PlayerID, ghost bool, pose *animPose) {
 	if pose == nil {
 		for i, p := range m.parts {
-			b := partBucket(p.mesh, paletteIndex(p.color, owner), ghost)
-			r.buckets[b] = append(r.buckets[b], toMatrix(frame.then(m.local[i])))
+			r.queue(p, owner, ghost, toMatrix(frame.then(m.local[i])))
 		}
 		return
 	}
@@ -187,15 +193,26 @@ func (r *unitRenderer) add(m *model, frame affine, owner protocol.PlayerID, ghos
 		if p.color == colBuild && pose.puls {
 			l = l.then(pose.pulse)
 		}
-		b := partBucket(p.mesh, paletteIndex(p.color, owner), ghost)
-		r.buckets[b] = append(r.buckets[b], toMatrix(frames[p.group].then(l)))
-		if p.group.isBarrel() && pose.flash > 0 {
+		r.queue(p, owner, ghost, toMatrix(frames[p.group].then(l)))
+		if p.group.isBarrel() && pose.flash > 0 && r.shadowLvl < 0 {
 			// A glowing ball just past the muzzle (barrels lie along mesh +Y).
 			k := p.size.X * flashSize * pose.flash
 			tip := m.local[i].apply(mathx.V3(0, 1.05, 0))
 			r.buckets[flash] = append(r.buckets[flash], toMatrix(frames[p.group].then(scaleAffine(k, k, k, tip))))
 		}
 	}
+}
+
+// queue puts one part's matrix in its bucket: the color bucket normally, the
+// current shadow level's mesh bucket while queueing shadows.
+func (r *unitRenderer) queue(p modelPart, owner protocol.PlayerID, ghost bool, m rl.Matrix) {
+	if r.shadowLvl >= 0 {
+		b := r.shadowLvl*int(numMeshKinds) + int(p.mesh)
+		r.shadowB[b] = append(r.shadowB[b], m)
+		return
+	}
+	b := partBucket(p.mesh, paletteIndex(p.color, owner), ghost)
+	r.buckets[b] = append(r.buckets[b], m)
 }
 
 // flush draws every queued part: opaque buckets, then ghost buckets.

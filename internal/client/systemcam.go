@@ -61,6 +61,14 @@ func blendCamera(a, b rl.Camera3D, t float64) rl.Camera3D {
 	lerp := func(p, q rl.Vector3) rl.Vector3 { return rl.Vector3Add(rl.Vector3Scale(p, 1-k), rl.Vector3Scale(q, k)) }
 	out := a
 	out.Position, out.Target = lerp(a.Position, b.Position), lerp(a.Target, b.Target)
+	// The up vector must blend too: keeping a's up made the system camera
+	// render with the planet camera's up, so the view flipped against its own
+	// controls (CAM4).
+	if up := lerp(a.Up, b.Up); rl.Vector3Length(up) > 1e-4 {
+		out.Up = rl.Vector3Normalize(up)
+	} else {
+		out.Up = b.Up
+	}
 	return out
 }
 
@@ -205,7 +213,11 @@ func (a *App) setSystemView(on bool) {
 	a.sys.on = on
 	if on {
 		a.sys.cam = systemOrbitCam(homeR)
-		a.sys.cam.Target = vec(sunPosition(a.curr))
+		if a.sys.mix == 0 { // CAM4: keep the eye and look direction of the planet camera
+			a.sys.cam = enterSystemCam(a.cam.Camera3D(), vec(a.bodyPos(a.focus, 1)), homeR)
+		} else {
+			a.sys.cam.Target = vec(sunPosition(a.curr))
+		}
 		a.input.dragging, a.input.rightHold, a.input.attackMode, a.input.placing = false, rightHold{}, false, ""
 	} else {
 		a.cam.Dist = planetExitZoom * a.bodyRadius(a.focus)
@@ -217,6 +229,56 @@ func systemOrbitCam(homeR float64) OrbitCamera {
 	c := OrbitCamera{Dist: sysStartZoom * homeR, MinDist: sysMinZoom * homeR, MaxDist: sysMaxZoom * homeR}
 	c.SetYawPitch(0.6, 0.75)
 	return c
+}
+
+// enterSystemCam builds the system camera that sits exactly where the planet
+// camera pc is and looks the same way, so zooming out is a pull-back along
+// the view ray. Its pivot is the point on that ray at the planet's depth: it
+// is in front of the camera (so rotation turns the view about what you were
+// looking at, with no jump) and sits at the planet you just left, without the
+// sun-ward recentering a fixed pivot would cause.
+func enterSystemCam(pc rl.Camera3D, planet rl.Vector3, homeR float64) OrbitCamera {
+	fwd := rl.Vector3Normalize(rl.Vector3Subtract(pc.Target, pc.Position))
+	depth := float64(rl.Vector3DotProduct(rl.Vector3Subtract(planet, pc.Position), fwd))
+	c := systemOrbitCam(homeR)
+	depth = math.Max(depth, c.MinDist)
+	c.Dir, c.Up = rl.Vector3Scale(fwd, -1), pc.Up
+	c.orthonormalize()
+	c.Target = rl.Vector3Add(pc.Position, rl.Vector3Scale(fwd, float32(depth)))
+	c.Dist = math.Min(depth, c.MaxDist)
+	return c
+}
+
+// camAction is what a right-button gesture does in a given view.
+type camAction int
+
+const (
+	rightNothing camAction = iota
+	rightOrder             // a click: orders
+	rightRotate            // a drag moving the camera
+)
+
+// rightGesture routes a right-button gesture. The camera only moves with it in
+// the system view; in the planet view a drag does nothing (CAM4).
+func rightGesture(systemView, dragged bool) camAction {
+	switch {
+	case !dragged:
+		return rightOrder
+	case systemView:
+		return rightRotate
+	}
+	return rightNothing
+}
+
+// dragCamera applies one frame of mouse drag (dx, dy pixels) to c, in c's own
+// screen-space right/up vectors, so it never inverts. pan moves the target
+// (middle-drag, system view); otherwise the camera turns about the target.
+func dragCamera(c *OrbitCamera, dx, dy, rate float64, pan bool) {
+	if pan {
+		c.Pan(-dx*rate, dy*rate)
+		return
+	}
+	c.Orbit(dx*rate, dy*rate)
 }
 
 // zoomTowardBody (CAM3) pulls the free camera's target toward the body under
@@ -257,9 +319,9 @@ func (a *App) focusFromSystem(id protocol.BodyID, alpha float64) {
 	a.cam.Dist = math.Max(a.cam.MinDist, math.Min(a.cam.MaxDist, float64(rl.Vector3Length(off))))
 }
 
-// rightDragInput (CAM3): a right-press that moves more than rightDragPx is a
-// camera rotation (left/right spins the view, up/down changes elevation, no
-// pole limit), whether or not units are selected. A press released without
+// rightDragInput (CAM3, CAM4): in the system view a right-press that moves
+// more than rightDragPx rotates the camera (trackball, no pole limit); in the
+// planet view that drag does nothing. A press released without
 // moving is a click (in.rightClick), which handleInput turns into orders.
 func (a *App) rightDragInput(paused bool) {
 	in := &a.input
@@ -274,14 +336,10 @@ func (a *App) rightDragInput(paused bool) {
 			hitRow(in.tabRows, mouse) >= 0 || hitRow(in.selRows, mouse) >= 0
 		in.rightHold.press(mouse, overUI)
 	}
-	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) {
+	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
 		d := rl.GetMouseDelta()
-		c := &a.cam
-		if a.sys.on {
-			c = &a.sys.cam
-		}
-		c.Spin(float64(d.X) * rotDragRate)
-		c.Rotate(c.Right(), -float64(d.Y)*rotDragRate)
+		c := &a.sys.cam
+		dragCamera(c, float64(d.X), float64(d.Y), rotDragRate, false)
 	}
 	if rl.IsMouseButtonReleased(rl.MouseButtonRight) {
 		in.rightClick = in.rightHold.release()

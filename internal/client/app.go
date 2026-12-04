@@ -471,8 +471,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
-		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
-		a.drawLights(alpha)  // lights.go (L2): additive light pools
+		a.drawLights(alpha) // lights.go (L2): additive light pools
 		a.drawUnits()
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
@@ -481,6 +480,7 @@ func (a *App) draw(alpha float64) {
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
+		a.drawShadows(alpha)     // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
 	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
 	rl.EndMode3D()
@@ -522,7 +522,7 @@ func (a *App) draw(alpha float64) {
 		a.keys.keys[ActCamUp] != d.keys[ActCamUp] || a.keys.keys[ActCamDown] != d.keys[ActCamDown] {
 		orbit = k(ActCamLeft) + "/" + k(ActCamRight) + "/" + k(ActCamUp) + "/" + k(ActCamDown)
 	}
-	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit (solar system: pan)   right-drag: rotate view   scroll: zoom (far out: solar system; zoom onto a planet to orbit it)   %s: next planet   %s: cancel / menu",
+	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit (solar system: middle-drag pans, right-drag rotates)   scroll: zoom (far out: solar system; zoom onto a planet to orbit it)   %s: next planet   %s: cancel / menu",
 		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
