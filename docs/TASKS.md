@@ -475,7 +475,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go.
   - [x] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
   - [x] **M3: metal in clusters**; bigger planet = fewer, richer clusters. 24 spots = 8×3 / 6×4 / 4×6 at freq 45/64/80 (`planet.ClusterSizeFor`), `Planet.MetalClusters` for G12, starts next to a cluster (ring 65–105 from its center, ≥126° apart).
-    - Follow-up: `TestFollowSpreadKeepsUpWithoutBlocking` (tank overlap with the commander) depends on the start position (on main, seeds 4 and 10 already failed it); M3 pinned its start. The follow spacing itself could use a look.
+    - [x] Follow-up done: `TestFollowSpreadKeepsUpWithoutBlocking` was a test-setup artifact, not a sim bug (see DEVLOG 2026-12-04, follow test). The follow spacing itself could still use a look.
     - Follow-up: expose `MetalClusters` in `protocol.TerrainData` when G12 needs it on the client (additive).
     - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
