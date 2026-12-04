@@ -404,7 +404,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
-  - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
+  - [x] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
   - [ ] **I1: strategic 2D icons** 👁.
     - Design a simple 2D icon for every unit and building.
     - Zooming out toward the orbital layer, a little before CAM1's system view, draws units and buildings as these icons in team color.
@@ -414,6 +414,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **T1: double the tile count** (sim and client).
     - Today there are 10242 cells. Icosphere levels jump 4× (level 6 = 40962), so doubling needs a geodesic frequency subdivision (about 20k cells) or a decision for Ihsan.
     - Cells are both the nav graph and the fog grid, so this changes the sim. It needs perf checks and a sweep.
+  - [x] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
+  - [ ] **C3: retaliation**.
   - [ ] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
   - [x] **C3: retaliation** (retaliate.go tests; combat.go updateRetaliation). Follow-up: a leash-exit retaliator stops where it is rather than walking back to its start.
     - A unit under attack fights back, even if idle or out of range, within a leash.
