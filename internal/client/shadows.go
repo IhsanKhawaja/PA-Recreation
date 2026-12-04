@@ -124,7 +124,7 @@ func (a *App) drawShadows(alpha float64) {
 	sun := sunPosition(a.curr)
 	for i := range a.units {
 		v := &a.units[i]
-		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital {
+		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny {
 			continue
 		}
 		sd := sunDirAt(sun, v.ground)

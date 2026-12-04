@@ -1181,3 +1181,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** client-only. `startfocus.go`: `findCommander` (pure, tested) and `App.FocusOwnCommander(sel)` set the camera direction to the commander position and select it. Called at the end of `NewApp` (no main menu), after the setup menu Start, and after a restart. AI-vs-AI: centers on player 1 commander, selects nothing. Screenshot `docs/screenshots/g13-start.png`.
 - **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-04 - Icon-view model culling (AT1 follow-up)
+- **Worked:** client-only. `markTinyModels` (units.go) flags a unit `tiny` when its model's projected diameter is below its strategic icon's size (`iconScreenPx`), and only while icons show; `unitRenderer.draw` and `drawShadows` skip tiny units. The decision is pure (`modelPx`, `modelTooSmall`, tested). Lights, bars and icons are untouched.
+- **Measured:** 500 fakes, vsync off, 300 frames: icon view (`-dist 4.5` to 6.5) 11.5 -> 9.5-10.0 ms; near zoom (`-dist 1.5`, icons off) 11.3 -> 11.5 ms (noise, nothing is culled). Culling every model gives 6.8 ms, so only ~2 of the ~5 ms of model cost is invisible to cull: half-icon-size threshold saved only 0.5 ms, 1x icon saves 2 ms, 2x saves 5 ms but would let icons visibly lose their models. Screenshots `docs/screenshots/iconcull-{before,after}.png` look identical (moon position differs by tick).
+- **Went wrong:** first used a fixed 4 px threshold, which culled only a third of the units and gave 0.6 ms; the icon-relative threshold is the right unit. The rest of the icon-view cost would need design changes (drop models under icons entirely).
+- **Steering:** PM-delegated subagent, no human steering.
