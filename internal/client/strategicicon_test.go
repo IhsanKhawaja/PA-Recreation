@@ -155,3 +155,44 @@ func TestReachIconTrigger(t *testing.T) {
 		t.Error("0 must stay 0")
 	}
 }
+
+func TestIconBarVisible(t *testing.T) {
+	u := protocol.UnitState{Health: 100, MaxHealth: 100, Built: 1}
+	if iconBarVisible(u) {
+		t.Error("full health shows a bar")
+	}
+	u.Health = 99
+	if !iconBarVisible(u) {
+		t.Error("damaged unit hides its bar")
+	}
+	if iconBarVisible(protocol.UnitState{Built: 1}) {
+		t.Error("no max health shows a bar")
+	}
+	site := protocol.UnitState{Health: 50, MaxHealth: 100, Built: 0.5}
+	if iconBarVisible(site) {
+		t.Error("construction site at its progress health shows a bar")
+	}
+	site.Health = 30
+	if !iconBarVisible(site) {
+		t.Error("damaged construction site hides its bar")
+	}
+}
+
+func TestIconBarSize(t *testing.T) {
+	w, h := iconBarSize(iconMinPx)
+	if w != 9 || h != 2 {
+		t.Errorf("min size bar = %vx%v, want 9x2", w, h)
+	}
+	w, h = iconBarSize(iconMaxPx)
+	if w != iconMaxPx || h != iconBarMaxH {
+		t.Errorf("max size bar = %vx%v", w, h)
+	}
+	for _, f := range []float64{0.01, 0.1, 0.5, 1} {
+		if got := iconBarFill(9, f); got < 1 || got > 9 {
+			t.Errorf("fill(9,%v) = %v", f, got)
+		}
+	}
+	if iconBarFill(9, 0) != 0 || iconBarFill(9, 0.5) != 5 {
+		t.Error("fill at 0 or half wrong")
+	}
+}
