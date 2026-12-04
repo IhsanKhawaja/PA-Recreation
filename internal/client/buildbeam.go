@@ -1,0 +1,154 @@
+package client
+
+import (
+	"cmp"
+	"math"
+	"slices"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Build beams (V4): while a unit puts build progress into something this
+// tick (UnitState.Building != 0), a glowing beam runs from each of its build
+// nozzles (the colBuild parts in models.go) to the target. A factory
+// producing a unit (Building == its own ID) beams to its build point, just
+// in front of it. When the owner's economy is throttled (efficiency < 1) the
+// beams get thinner and flicker, so a stalled economy reads at a glance.
+// Every beam on screen is one instanced cylinder draw.
+
+// beam is one build beam in world space.
+type beam struct {
+	from, to mathx.Vec3
+	owner    protocol.PlayerID
+	phase    float64 // seconds added to the frame time, so builders don't flicker in sync
+}
+
+// Beam look.
+const (
+	beamRadius    = 0.9  // world units at full efficiency
+	beamMinRadius = 0.3  // fraction of beamRadius at the weakest (keeps thin beams visible)
+	beamFlickerHz = 9.0  // fast flicker of a throttled beam
+	beamWobbleHz  = 2.3  // slow beat on top, so the flicker looks irregular
+	beamAlpha     = 210  // beams are slightly see-through
+	beamThrottled = 0.8  // max intensity of any throttled beam: below 100% always reads weaker
+	beamFlickerAm = 0.65 // flicker depth at efficiency 0
+)
+
+// beamColor is a brighter version of the nozzle yellow (colBuild).
+var beamColor = rl.NewColor(255, 214, 90, beamAlpha)
+
+// factoryBuildPoint is where a factory's beams meet, in its model frame
+// (radius 1): just past the front of the model, low, where units roll out.
+func factoryBuildPoint(m *model) mathx.Vec3 {
+	return mathx.V3(0, 0.35*m.hi.Y, m.hi.Z+0.25)
+}
+
+// beamFor appends b's build beams to dst: one per build nozzle, from the
+// nozzle to the target's drawn center, or to the build point of a producing
+// factory (the factory itself, or one b assists). A model without nozzles beams from the top of its model.
+// target looks up this frame's view of an entity; a target that is not drawn
+// or is on another body gets no beam. Nothing is appended unless
+// b.state.Building is set.
+func beamFor(dst []beam, b *unitView, target func(protocol.EntityID) (*unitView, bool)) []beam {
+	id := b.state.Building
+	if id == 0 || b.model == nil {
+		return dst
+	}
+	var to mathx.Vec3
+	if id == b.state.ID {
+		to = b.xform.apply(factoryBuildPoint(b.model))
+	} else {
+		t, ok := target(id)
+		if !ok || t.state.Body != b.state.Body {
+			return dst
+		}
+		to = t.center
+		if t.state.Building == t.state.ID && t.model != nil {
+			// Assisting a producing factory: help with the unit at its build point.
+			to = t.xform.apply(factoryBuildPoint(t.model))
+		}
+	}
+	phase := float64(b.state.ID%16) * 0.137
+	n := len(dst)
+	for i, p := range b.model.parts {
+		if p.color == colBuild {
+			dst = append(dst, beam{from: b.xform.apply(b.model.local[i].T), to: to, owner: b.state.Owner, phase: phase})
+		}
+	}
+	if len(dst) == n {
+		dst = append(dst, beam{from: b.xform.apply(mathx.V3(0, b.model.hi.Y, 0)), to: to, owner: b.state.Owner, phase: phase})
+	}
+	return dst
+}
+
+// beamIntensity is how strong a beam looks (0..1) at build efficiency eff
+// and time t (seconds; the frame clock, never an RNG). At full efficiency it
+// is a steady 1. Below that it is at most beamThrottled, scales with eff,
+// and flickers: the lower eff, the deeper the flicker.
+func beamIntensity(eff, t float64) float64 {
+	if !(eff < 1) { // also catches NaN: treat an unknown efficiency as unthrottled
+		return 1
+	}
+	eff = max(eff, 0)
+	base := beamThrottled * (0.4 + 0.6*eff)
+	wave := math.Sin(2*math.Pi*beamFlickerHz*t) * math.Sin(2*math.Pi*beamWobbleHz*t) // -1..1
+	depth := beamFlickerAm * (1 - eff)
+	return mathx.Clamp(base*(1-depth*(0.5+0.5*wave)), 0, 1)
+}
+
+// playerEfficiency is the build efficiency the sim granted player p this
+// tick: the lower of metal and energy (1 if p is not in the snapshot).
+func playerEfficiency(s protocol.Snapshot, p protocol.PlayerID) float64 {
+	for _, ps := range s.Players {
+		if ps.ID == p {
+			return min(ps.Metal.Efficiency, ps.Energy.Efficiency)
+		}
+	}
+	return 1
+}
+
+// beamTransform maps the cylinder mesh (radius 1, y = 0..1) onto the
+// segment from -> to with radius r.
+func beamTransform(from, to mathx.Vec3, r float64) affine {
+	d := to.Sub(from)
+	if d.LenSq() < 1e-12 {
+		return scaleAffine(r, r, r, from)
+	}
+	f := d.Norm()
+	x := f.AnyPerp().Norm()
+	z := x.Cross(f)
+	return affine{X: x.Scale(r), Y: d, Z: z.Scale(r), T: from}
+}
+
+// unitView looks up this frame's view of entity id (a.units is sorted by ID).
+func (a *App) unitView(id protocol.EntityID) (*unitView, bool) {
+	i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+	if !ok {
+		return nil, false
+	}
+	return &a.units[i], true
+}
+
+// drawBuildBeams draws every build beam in one instanced draw (3D pass).
+func (a *App) drawBuildBeams() {
+	a.beams = a.beams[:0]
+	for i := range a.units {
+		a.beams = beamFor(a.beams, &a.units[i], a.unitView)
+	}
+	if len(a.beams) == 0 {
+		return
+	}
+	t := rl.GetTime()
+	a.beamMats = a.beamMats[:0]
+	for _, b := range a.beams {
+		k := beamIntensity(playerEfficiency(a.curr, b.owner), t+b.phase)
+		r := beamRadius * (beamMinRadius + (1-beamMinRadius)*k)
+		a.beamMats = append(a.beamMats, toMatrix(beamTransform(b.from, b.to, r)))
+	}
+	a.light.setEmissive(1) // beams glow regardless of the sun
+	a.unitR.drawBucket(meshCylinder, beamColor, a.beamMats)
+	a.light.setEmissive(0)
+}
