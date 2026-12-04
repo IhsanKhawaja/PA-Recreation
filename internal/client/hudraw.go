@@ -319,6 +319,9 @@ func (a *App) demoSetup() {
 	if a.cfg.DemoPlace != "" {
 		in.placing = a.cfg.DemoPlace // the menu itself opens because builders are selected
 	}
+	if a.cfg.DemoDelete {
+		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
+	}
 }
 
 // isFactory reports whether u is a finished structure that builds units.

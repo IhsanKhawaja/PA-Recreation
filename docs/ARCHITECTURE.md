@@ -103,12 +103,18 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `CmdFollow` (P1) gives a mobile unit an `OrderFollow` on another own unit on the same body (follow.go).
   `CmdDeleteStructures` (P1) sets an own structure's health to 0 with no killer; `applyCommands` then runs
   `removeDead` at once, so a deleted construction site can't grow back this tick. No refund; it counts in `Lost`.
-- **Follow (follow.go, P1 minimal version for G5):** `updateFollow` runs between combat and movement. A
-  follower holds within `radius + radius + FollowGap` of its target and, once the target is `FollowSlack` times
-  that far away, inserts a chase `OrderMove` (with `Target` set) in front of the `OrderFollow`, re-pointed when
-  the target moves `FollowRepath` away and dropped once close. The follow ends when the target dies or leaves
-  the body. `OrderFollow.Pos` remembers where the target was when the last chase began, so an unreachable
-  target costs no path search per tick.
+- **Follow (follow.go, P1, slots in G5):** `updateFollow` runs between combat and movement. Each target's
+  current followers, sorted by unit ID, get one slot each (`followSlot`): rings behind the target (opposite its
+  `Forward`), the first `FollowGap` from its edge, slots `2r + FollowSpacing` apart, at most `FollowArc` to
+  each side, so followers never stand in front of a moving leader. A follower holds within `FollowResume` of its
+  slot; further away it inserts a chase `OrderMove` (with `Target` set) in front of the `OrderFollow`. On the
+  last leg the chase is re-aimed straight at the moving slot; further out it re-plans after `FollowRepath`. If
+  the leader stands between a follower and its slot (it turned around), the follower heads for a point beside
+  the leader first (`aroundLeader`). Separation (avoidance.go) makes a follower give way to its leader: the
+  leader gets no push from its followers and the follower slides around it like a structure. The follow ends
+  (follower stops where it is) when the target dies or leaves the body. `OrderFollow.Pos` remembers the point the
+  chase last aimed at, so an unreachable slot costs no path search per tick. Client: right-clicking an own
+  mobile unit sends `CmdFollow`, after the enemy-attack and builder-assist cases (rightclick.go).
 - **Snapshot extras (P1):** `UnitState.OrderQueue` lists each unit's orders, sharing one backing array per
   snapshot. Approach and chase moves the sim inserted are left out; build orders carry the ground position and
   the facing the structure will get. `PlayerState.*.Efficiency` is the factor `econ.Step` granted this tick.
@@ -264,8 +270,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     anything in range but never stop or chase; idle and attack-moving units also engage within sight (above).
   - **Facing (T15, `face`):** a stationary mobile unit (not `moving()`: idle, holding an attack-move,
     attacking in range, building) turns its `Forward` toward its target at its `TurnRate` and fires only
-    when the target is within ±30° (`FireArcCos`). Moving units fire in any direction (as if turreted),
-    structures always do, and so does a unit whose target is almost straight above or below it (horizontal
+    when the target is within ±30° (`FireArcCos`). While moving (A3) it depends on `Def.Turreted`: a
+    turreted unit fires in any direction and its hull follows its path; a fixed-weapon land unit (bots,
+    the commander) strafes, turning only its body (`combatState.facing`, hashed) toward the target while
+    its heading (`Forward`) keeps following the path, walking at `strafeSpeed` (100/70/50% forward/side/
+    back) and firing within the arc; other fixed-weapon units (fighters, bombers, orbital fighter)
+    don't turn off course and fire only when the target is within the arc of their heading. With no
+    target the body turns back to the heading (`relaxFacing`). `Unit.Facing()` (the body) is what the
+    snapshot reports as `UnitState.Forward`. Structures always fire in any direction (armed ones must be
+    `Turreted`), and so does a unit whose target is almost straight above or below it (horizontal
     distance within the two radii, e.g. a bomber over its target). With `TurnRate` 2π the worst case delays
     a shot by ~0.4 s.
   - **Shots:** a ready weapon (`cooldown` = `round(Reload·20)` ticks) fires a `Projectile` (own

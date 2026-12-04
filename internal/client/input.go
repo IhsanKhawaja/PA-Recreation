@@ -18,6 +18,7 @@ type inputState struct {
 	dragStart  screenPt
 	clicks     clickTracker // double-click detection (G2)
 	attackMode bool         // A was pressed: the next right-click is an attack-move
+	del        deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
 	roles       roles          // what the selection can build, this frame
 	menuOpen    bool           // build menu shown: the selection has builders (U2)
@@ -104,6 +105,12 @@ func (a *App) handleInput(alpha float64) {
 	// Keys go through the action map and the context keymap (hud.go). Esc
 	// and Tab were handled before this (menuKeys, pausemenudraw.go).
 	for _, k := range a.pressed {
+		if in.del.open() { // the dialog is modal for keys: Enter confirms, the rest is swallowed
+			if cmd, ok := in.del.key(a.keys.ActionsFor(k), localPlayer); ok {
+				a.pending = append(a.pending, cmd)
+			}
+			continue
+		}
 		stack := contextStack(in.placing != "", in.menuOpen, len(in.roles.factories) > 0, len(in.sel) > 0)
 		a.doAction(resolveKey(stack, k, a.keys, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu), shift)
 	}
@@ -244,6 +251,8 @@ func (a *App) doAction(act action, shift bool) {
 		in.attackMode = false
 	case actAttackMove:
 		in.attackMode = len(in.sel) > 0
+	case actDelete:
+		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	case actPickStructure:
 		in.placing, in.attackMode = act.def, false
 	case actQueueUnit:
