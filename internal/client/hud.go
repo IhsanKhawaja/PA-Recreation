@@ -36,6 +36,7 @@ const (
 	actAttackMove
 	actPickStructure // build menu: start placing def
 	actQueueUnit     // factory: queue def
+	actDelete        // ask to delete the selected own structures (G9)
 )
 
 type action struct {
@@ -52,7 +53,7 @@ type action struct {
 // (plus an Action) without touching the factory's P, because the factory
 // context is consulted first.
 var keymap = map[inputCtx]map[Action]actionKind{
-	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove},
+	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete},
 }
 
 // contextStack lists the active contexts, most specific first.
