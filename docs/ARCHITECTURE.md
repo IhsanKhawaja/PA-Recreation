@@ -107,6 +107,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Snapshot extras (P1):** `UnitState.OrderQueue` lists each unit's orders, sharing one backing array per
   snapshot. Approach and chase moves the sim inserted are left out; build orders carry the ground position and
   the facing the structure will get. `PlayerState.*.Efficiency` is the factor `econ.Step` granted this tick.
+  `UnitState.Building` is what the unit put progress into this tick: the site for builders, the factory for
+  assisting builders and for factories producing. It is set in `updateConstruction` via `markBuilding`, and
+  progress of 0 doesn't count. Neither value is part of `Hash` (both are derived per tick).
   `SnapshotFor(viewer)`, `Snapshot.Viewer`, `Snapshot.Ghosts` and `defs.Def.Vision()` / `DefInfo.VisionRadius`
   are the fog-of-war contract. They are stubbed until G7/G8: nothing is filtered yet and there are no ghosts.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
