@@ -79,7 +79,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		us := protocol.UnitState{
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
-			Pos: u.Pos, Forward: u.Forward,
+			Pos: u.Pos, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
 			Building: u.building,
 		}

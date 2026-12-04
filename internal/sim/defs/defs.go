@@ -98,6 +98,16 @@ type Def struct {
 	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
 	Weapon         Weapon // zero value = unarmed
 
+	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
+	// its own: the unit fires in any direction while moving and its hull
+	// follows its movement. A fixed weapon (false) points where the body
+	// faces: a moving land unit strafes (turns its body toward the target
+	// while still walking its path, slower when not facing forward) and
+	// fires only within sim.FireArcCos; other moving fixed-weapon units
+	// (air, orbital) fire only within the arc of their heading. Armed
+	// structures must set it. Only meaningful with a weapon.
+	Turreted bool
+
 	// SightRange (T15, sim/combat.go) is how far an armed unit sees enemies
 	// to engage: an idle (non-builder) or attack-moving unit walks toward a
 	// valid target within it. Measured like Weapon.Range (3D between centers,
@@ -239,6 +249,7 @@ var All = []Def{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
 		Radius: 6, MaxHealth: 1500, Cost: cost(150, 50),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 30, Range: 120, Reload: 1, ProjectileSpeed: 200, Targets: surface},
 		SightRange: 156,
 	},
@@ -300,6 +311,7 @@ var All = []Def{
 		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 180),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
 		SightRange: 91,
 	},
@@ -307,6 +319,7 @@ var All = []Def{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
 		SightRange: 130,
 	},
@@ -344,6 +357,7 @@ var All = []Def{
 		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
 		SightRange: 143,
 	},
@@ -351,6 +365,7 @@ var All = []Def{
 		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 900),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
 		SightRange: 195,
 	},
@@ -377,6 +392,7 @@ var All = []Def{
 		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
 		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 2000),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
 		SightRange: 260,
 	},
@@ -525,18 +541,21 @@ func Validate() error {
 
 // checkWeapon: an armed def (Range > 0) needs positive damage and reload, a
 // non-negative projectile speed, at least one real target layer and a sight
-// range of at least its weapon range; an unarmed def carries no weapon stats
-// and no sight range at all.
+// range of at least its weapon range; an armed structure must be Turreted. An
+// unarmed def carries no weapon stats, no sight range and no turret at all.
 func checkWeapon(d *Def) error {
 	w := d.Weapon
 	if w.Range < 0 {
 		return fmt.Errorf("%s: negative weapon range", d.ID)
 	}
 	if w.Range == 0 {
-		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 || d.SightRange != 0 {
-			return fmt.Errorf("%s: weapon stats or sight range without a weapon range", d.ID)
+		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 || d.SightRange != 0 || d.Turreted {
+			return fmt.Errorf("%s: weapon stats, sight range or turret without a weapon range", d.ID)
 		}
 		return nil
+	}
+	if d.Kind == protocol.DefStructure && !d.Turreted {
+		return fmt.Errorf("%s: armed structures cannot turn, so their weapon must be Turreted", d.ID)
 	}
 	if d.SightRange < w.Range {
 		return fmt.Errorf("%s: sight range %v must be at least the weapon range %v", d.ID, d.SightRange, w.Range)

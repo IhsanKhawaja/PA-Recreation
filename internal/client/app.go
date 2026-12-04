@@ -59,6 +59,9 @@ type Config struct {
 	// Settings tab ("general", "graphics", "audio", "controls", "gameplay")
 	// after a few frames (U1).
 	DemoPause string
+	// DemoDelete, in screenshot mode, opens the delete-structures dialog for
+	// the selection's own structures (G9; cmd/game -demo-delete).
+	DemoDelete bool
 
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
@@ -428,6 +431,7 @@ func (a *App) draw(alpha float64) {
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
+	a.drawDeleteDialog() // deletedialog.go
 	k := func(act Action) string { return keyName(a.keys.Key(act)) }
 	orbit := "arrows"
 	if d := DefaultActionMap(); a.keys.keys[ActCamLeft] != d.keys[ActCamLeft] || a.keys.keys[ActCamRight] != d.keys[ActCamRight] ||

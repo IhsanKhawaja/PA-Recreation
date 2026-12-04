@@ -257,6 +257,8 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("zero reload", func(tab []Def) { find(tab, BotRaider).Weapon.Reload = 0 })
 	mutate("negative projectile speed", func(tab []Def) { find(tab, DefenseTurret).Weapon.ProjectileSpeed = -1 })
 	mutate("no target layers", func(tab []Def) { find(tab, AirFighter).Weapon.Targets = nil })
+	mutate("fixed-weapon structure", func(tab []Def) { find(tab, DefenseTurret).Turreted = false })
+	mutate("unarmed turret", func(tab []Def) { find(tab, BotFabricator).Turreted = true })
 	mutate("unknown target layer", func(tab []Def) {
 		find(tab, AirFighter).Weapon.Targets = []protocol.Layer{protocol.LayerNone}
 	})
@@ -362,6 +364,33 @@ func TestEnergyDirection(t *testing.T) {
 			if d.Cost.Energy < 2*d.Cost.Metal {
 				t.Errorf("%s: unit costs %v metal, %v energy; want energy >= 2x metal", d.ID, d.Cost.Metal, d.Cost.Energy)
 			}
+		}
+	}
+}
+
+// A3: which weapons are on turrets. Tanks, scouts (a turret block on the V5
+// model), ships, the laser satellite and the defense turret fire in any
+// direction while moving; bots (commander included), aircraft and the
+// orbital fighter carry fixed weapons. Unarmed defs have no turret.
+func TestTurretedTable(t *testing.T) {
+	want := map[protocol.DefID]bool{
+		DefenseTurret: true, VehicleScout: true, VehicleTank: true,
+		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
+	}
+	for _, d := range All {
+		if d.Turreted != want[d.ID] {
+			t.Errorf("%s: Turreted = %v, want %v", d.ID, d.Turreted, want[d.ID])
+		}
+		if d.Turreted && d.Weapon.Range <= 0 {
+			t.Errorf("%s: turreted but unarmed", d.ID)
+		}
+		if d.Kind == protocol.DefStructure && d.Weapon.Range > 0 && !d.Turreted {
+			t.Errorf("%s: armed structure without a turret", d.ID)
+		}
+	}
+	for _, id := range []protocol.DefID{Commander, BotRaider, BotHeavy, AirFighter, AirBomber} {
+		if Get(id).Turreted {
+			t.Errorf("%s should have a fixed weapon", id)
 		}
 	}
 }

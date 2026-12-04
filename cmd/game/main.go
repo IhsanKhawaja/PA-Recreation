@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"os"
 	"runtime"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
@@ -30,9 +31,9 @@ func main() {
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
 	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
-	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
+	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
-	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
+	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
 	lineup := flag.Bool("demo-lineup", false, "show every unit and structure model side by side instead of the game (works with -screenshot)")
@@ -40,6 +41,7 @@ func main() {
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
+	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
@@ -73,10 +75,22 @@ func main() {
 		}
 	}
 
-	// -demo-battle runs AI vs AI (commands only) until there is a fight, then
-	// aims the camera at it unless -yaw/-pitch say otherwise.
+	// -demo-battle plays AI vs AI (commands only), finds the game's biggest
+	// fight, replays a fresh world to it, and aims the camera at it unless
+	// -yaw/-pitch say otherwise. If it finds no fight it exits non-zero
+	// (runDemoBattle prints why) rather than saving an unaimed capture.
 	if home, found := homeTerrain(terrain); *demoBattle && *shot != "" && found {
-		if dir, ok := runDemoBattle(world, game, home); ok && *yaw == 0 && *pitch == 0 {
+		newWorld := func() (*sim.World, client.Sim) {
+			w, g, _ := newGame(*seed, *useAI, *moon)
+			return w, g
+		}
+		w, g, dir, ok := runDemoBattle(newWorld, home, demoBattleMinShots)
+		if !ok {
+			fmt.Fprintln(os.Stderr, "demo-battle: failed, no screenshot saved")
+			os.Exit(1)
+		}
+		world, game = w, g
+		if *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
 				*dist = 1.5
@@ -93,8 +107,8 @@ func main() {
 		}
 	}
 
-	// -demo-orbital runs the game forward (commands only) until player 1 has
-	// orbital units, then aims the camera past them so their altitude shows.
+	// -demo-orbital builds a launcher (a command), spawns orbital units over
+	// it, then aims the camera past them so their altitude shows.
 	if *demoOrb && *shot != "" {
 		if dir, ok := demoOrbital(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
@@ -130,6 +144,7 @@ func main() {
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoPause:    *demoPause,
+		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,
 		DemoLineup:   *lineup,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.

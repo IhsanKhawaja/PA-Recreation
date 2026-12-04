@@ -79,6 +79,7 @@ func gameOverHint(canRestart bool, keys ActionMap) string {
 func (in *inputState) enterSpectator() {
 	in.sel = in.sel[:0]
 	in.dragging, in.attackMode = false, false
+	in.del.cancel()
 	in.menuOpen, in.placing, in.placeShown = false, "", false
 	in.roles = roles{}
 	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]

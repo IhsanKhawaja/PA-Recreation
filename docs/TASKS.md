@@ -223,7 +223,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
   - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
     - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
-    - [ ] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
+    - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
     - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
     - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
@@ -241,7 +241,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G4): air still follows the terrain exactly every tick, so fast units hop up and down over sharp ridges. If that looks jumpy, smooth the absolute height (e.g. ride the max of nearby cells) rather than per-cell snapping.
     - [ ] Follow-up (G4): there is no landing yet (air units never land). `updateAltitude` already descends at the same climb rate if a future feature lowers `Alt`'s target.
   - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
-  - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
+  - [x] **G5** — right-click a friendly unit to follow it 🔒 (needs P1). Followers take slots in rings behind the leader, step around it when it turns back, and give way to it in separation.
+    - [ ] Follow-up (G5): tanks (speed 22) are slower than the commander (30), so tanks following a moving commander trail it (up to ~110 over a 250 leg) and catch up when it stops. Balance call: speed up tanks, or have a leader slow to its slowest follower (that would be a leader-side "formation" order, not follow).
+    - [ ] Follow-up (G5): V2 should draw the follow line (`OrderQueue` already lists `OrderFollow` with the target's ID and current position).
+    - [ ] Follow-up (G5): input.go's right-click comment still says "Attack, assist, rally or move" (input.go was V1's file); add "follow". No cursor/marker feedback for a follow click yet.
   - [ ] **G6** — builders following a builder assist its construction (needs G5).
 - **Sim: visibility**
   - [x] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1). *Done: per-body, per-team cell grids (`sim/visibility.go`), updated every 4 ticks from every unit's `Def.Vision()` with the shared `internal/vision` rule; `SnapshotFor` drops enemies outside vision, enemy projectiles over fogged cells, enemy intentions (orders, queues, rally) and enemy economy; the grids are in `Hash`. The AI gets its own team's view and remembers the enemy commander (start position as known map info, then last sighting, then a metal-spot search). The client darkens fogged tiles from a mask it derives from its own units (no new protocol). `-fog=false` reveals the map. Sweep 40×40000: wins 21/19 → 19/21, 0 unfinished, mean 12.7 → 13.5 min. Update 0.40 ms per 500 units, every 4 ticks. Screenshots `docs/screenshots/g7-*.png`.*
@@ -251,7 +254,39 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G7): the client's death/impact flash is skipped for anything that vanishes next to a fogged cell (it may have just left sight), so kills at the edge of vision don't flash.
     - [ ] Follow-up (G7, for G8): the grid already stores "last seen" per cell (`bodyVision.seen` holds 1 + the update tick, see `visibility.go`). Ghosts need the structure list as last seen, plus an "is this spot visible now" check (`CellVisible`).
   - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
-  - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+  - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+    - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
+    - [ ] Follow-up (G9): no refund. Revisit with reclaim (FEEDBACK decision table).
+- **Tooling**
+  - [x] **Demo flags fix** — `-demo-orbital` and `-demo-battle` broke after E1/G4. `-demo-orbital` builds the launcher by command, then spawns its 3 fighters and laser satellite directly (`SpawnUnit`; the commander's 2 metal/s couldn't pay for them before the AI won). `-demo-battle` plays the AI game to its end, picks the tick with the most shots near one spot, and replays a fresh world to it, so seeds 1–6 all find a fight. `cmd/game/demo_test.go` runs every sim-side demo headless, so a balance change that breaks one fails `go test`.
+    - [ ] Follow-up (demo fix): `-demo-air` with the AI on can lose raiders to an early AI attack before the capture (README says `-ai=false`, and the test only covers that). Spawning its units like `-demo-orbital` would make it AI-proof.
+    - [ ] Follow-up (demo fix): the best "fight" `-demo-battle` finds is now often only 7–8 shots (the commander-kill fight). If the hero image looks thin, aim at the biggest cluster of units instead of shots.
+
+- **Unit liveliness** (Ihsan, 2026-12-03, after reviewing V5: "detail makes a game feel more alive, and attacking while moving is a big thing"). State on main at the time:
+  - Turret parts are static.
+  - A moving unit fires in any direction without visibly aiming.
+  - A stationary unit turns its whole body toward the target.
+  - There are no animations.
+  - [ ] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it.
+  - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
+    - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
+    - Covers tanks, ships, the defense turret, and any other model with a turret.
+  - [x] **A3 — turreted vs fixed-weapon combat** (sim):
+    - Each def gets a `Turreted` flag. Turreted units fire in any direction while moving.
+    - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
+    - Balance changes, so this needs a sweep.
+    - Done: turreted = tank, scout, frigate, destroyer, laser satellite, defense turret. Bots (commander included) strafe at 100/70/50% speed (forward/side/back). Fixed-weapon air and the orbital fighter fire only within the arc of their heading while moving. `UnitState.Forward` is now the body facing. 40-seed sweep: wins 21/19 → 21/19, 0 unfinished, mean length 12.6 → 12.7 min.
+    - [ ] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands.
+    - [ ] Follow-up (A3): the AI doesn't account for strafing (a commander fleeing while shooting walks at half speed). Consider whether a retreating unit should stop shooting to run at full speed.
+  - [ ] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
+    - bots: leg swing while walking;
+    - vehicles: body bob and tilt;
+    - aircraft: banking and hover bob;
+    - drone fabricator: spinning rotors;
+    - builders: nozzle and arm motion while building;
+    - weapons: muzzle flash or recoil when firing;
+    - factories: arm motion while producing.
+    - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
