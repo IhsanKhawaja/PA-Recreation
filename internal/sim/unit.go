@@ -9,9 +9,6 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// AirAltitude is how far above max(ground, sea) air units fly. Lane A may tune it.
-const AirAltitude = 30.0
-
 // OrbitRadiusFactor sets the orbital layer's height: orbital units fly at a
 // constant radius of OrbitRadiusFactor × the body's radius (650 on the default
 // 500-radius planet, so at least ~120 above the highest ground and far above
@@ -34,6 +31,11 @@ type Unit struct {
 	Built  float64 // build progress 0..1; 1 = finished
 
 	Cell int32 // nearest terrain cell; also the hint for O(1) CellAtFrom/HeightAtFrom
+
+	// Alt (G4) is an air unit's current height above max(ground, sea level).
+	// It moves toward Def.CruiseAltitude by at most ClimbRate per second
+	// (air.go), so takeoff is smooth. 0 for every other layer.
+	Alt float64
 
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
@@ -95,7 +97,11 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 	if dir == (mathx.Vec3{}) {
 		dir = mathx.V3(0, 1, 0)
 	}
-	r, cell := surfaceRadius(b, def.Layer, dir, -1)
+	alt := 0.0
+	if def.Layer == protocol.LayerAir {
+		alt = def.CruiseAltitude // already flying; factories start theirs low (spawnFromFactory)
+	}
+	r, cell := surfaceRadius(b, def.Layer, dir, -1, alt)
 	u := &Unit{
 		ID:      w.NewEntityID(),
 		Def:     def,
@@ -107,6 +113,7 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 		Health:  def.MaxHealth,
 		Built:   1,
 		Cell:    cell,
+		Alt:     alt,
 	}
 	w.Units = append(w.Units, u) // IDs only grow, so the slice stays sorted
 	return u
@@ -119,11 +126,12 @@ func (w *World) removeUnit(id protocol.EntityID) {
 
 // surfaceRadius returns the radius a unit of the given layer sits at above
 // direction dir on body b, and the nearest cell. hint < 0 means no hint.
+// alt is the unit's altitude (Unit.Alt), used only by air.
 //   - land (and land structures): interpolated ground height
 //   - naval: sea level
-//   - air: max(ground, sea) + AirAltitude
+//   - air: max(ground, sea) + alt
 //   - orbital: OrbitRadiusFactor × body radius (constant)
-func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (float64, int32) {
+func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32, alt float64) (float64, int32) {
 	t := b.Terrain
 	cell := t.CellAtFrom(dir, hint)
 	if hint < 0 {
@@ -134,7 +142,7 @@ func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (f
 	case protocol.LayerNaval:
 		return t.SeaLevel, cell
 	case protocol.LayerAir:
-		return math.Max(ground, t.SeaLevel) + AirAltitude, cell
+		return math.Max(ground, t.SeaLevel) + alt, cell
 	case protocol.LayerOrbital:
 		return OrbitRadius(b), cell
 	default:

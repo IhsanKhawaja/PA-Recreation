@@ -140,7 +140,9 @@ func (a *App) runLineup() {
 		if a.cfg.ScreenshotPath == "" && rl.IsKeyPressed(rl.KeyEscape) {
 			return
 		}
-		cam.Update(float64(rl.GetFrameTime()), camRadius)
+		ctl := a.camControls(false) // the player's key bindings and camera speeds (U1 settings)
+		ctl.edgePan = false         // a cursor resting at the edge would spin the lineup
+		cam.Update(float64(rl.GetFrameTime()), camRadius, ctl)
 		c3 := cam.Camera3D()
 
 		rl.BeginDrawing()

@@ -137,17 +137,25 @@ func lerpRGB(a, b rgb, t float64) rgb {
 }
 
 // unitBars says which bars a unit shows. A structure (or unit) under
-// construction always shows its build progress. The health bar shows when
-// the unit is selected or damaged. Health grows with build progress while
+// construction always shows its build progress. The health bar follows the
+// Settings > Gameplay mode (U1): healthBarsDamaged (default) shows it when
+// the unit is selected or damaged, healthBarsAlways on every unit, and
+// healthBarsSelected only on selected units. Health grows with build progress while
 // building (sim/build.go), so a construction site counts as damaged only when
 // its health is below what its progress gives it.
-func unitBars(u protocol.UnitState, selected bool) (health, build bool) {
+func unitBars(u protocol.UnitState, selected bool, mode string) (health, build bool) {
 	build = u.Built < 1
 	full := u.MaxHealth
 	if build {
 		full = u.MaxHealth * mathx.Clamp(u.Built, 0, 1)
 	}
 	damaged := u.MaxHealth > 0 && u.Health < full-0.5
+	switch mode {
+	case healthBarsAlways:
+		return u.MaxHealth > 0, build
+	case healthBarsSelected:
+		return selected, build
+	}
 	return selected || damaged, build
 }
 

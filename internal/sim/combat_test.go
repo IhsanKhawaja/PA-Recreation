@@ -77,7 +77,7 @@ func TestAirOnlyWeaponIgnoresLand(t *testing.T) {
 	w, base := combatWorld()
 	fighter := spawn(t, w, defs.AirFighter, 1, base)
 	fab := spawn(t, w, defs.BotFabricator, 2, at(w, base, 20, 0))
-	if d := fighter.Pos.Sub(fab.Pos).Len(); d > fighter.Def.Weapon.Range {
+	if d := fighter.rangePos().Sub(fab.Pos).Len(); d > fighter.Def.Weapon.Range {
 		t.Fatalf("setup: land target at %.1f is out of range anyway", d)
 	}
 	for range 5 * TickRate {

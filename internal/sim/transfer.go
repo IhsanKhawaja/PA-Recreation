@@ -146,7 +146,7 @@ func (w *World) arrive(u *Unit, to *Body) {
 	dir := u.transit.dest
 	u.transit = transitState{}
 	u.Body = to.ID
-	r, cell := surfaceRadius(to, u.Layer, dir, -1)
+	r, cell := surfaceRadius(to, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
 	u.Forward = defaultForward(dir)
 	land := defs.Get(u.Def.LandsAs)
@@ -154,7 +154,7 @@ func (w *World) arrive(u *Unit, to *Body) {
 		return
 	}
 	u.Health = land.MaxHealth * u.Health / u.Def.MaxHealth
-	u.Def, u.Layer = land, land.Layer
-	r, cell = surfaceRadius(to, u.Layer, dir, -1)
+	u.Def, u.Layer, u.Alt = land, land.Layer, land.CruiseAltitude
+	r, cell = surfaceRadius(to, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
 }

@@ -3,6 +3,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"math"
 	"runtime"
 
@@ -30,6 +31,7 @@ func main() {
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
 	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
+	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
@@ -38,7 +40,19 @@ func main() {
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
+	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
 	flag.Parse()
+
+	// Settings (U1) are client-only. Screenshots use the defaults so they
+	// don't depend on the machine, unless -settings names a file.
+	if *settingsPath == "" && *shot == "" {
+		if p, err := client.DefaultSettingsPath(); err == nil {
+			*settingsPath = p
+		} else {
+			fmt.Println("settings: no user config dir, using defaults:", err)
+		}
+	}
 
 	world, game, terrain := newGame(*seed, *useAI, *moon)
 
@@ -66,6 +80,15 @@ func main() {
 			if *dist == 0 {
 				*dist = 1.5
 			}
+		}
+	}
+
+	// -demo-air runs the game forward (commands only) until raiders and air
+	// units have gathered at one point, then aims the camera so that point
+	// sits near the planet's limb at the default zoom.
+	if *demoAirF && *shot != "" {
+		if dir, ok := demoAir(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
 
@@ -105,6 +128,8 @@ func main() {
 		Focus:     protocol.BodyID(*focus),
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
+		DemoPause:    *demoPause,
+		SettingsPath: *settingsPath,
 		DemoLineup:   *lineup,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {

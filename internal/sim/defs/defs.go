@@ -31,8 +31,9 @@
 //   - Weapons (Phase 2): bots are short-ranged and fast-firing, vehicles hit
 //     harder, naval outranges everything, and the turret outranges every land
 //     unit. Only the commander, fighters and frigates can hit air; fighters
-//     can only hit air and are hitscan. Bombers need Range > AirAltitude (30)
-//     to reach the ground. Projectiles take about 0.5 s to reach max range.
+//     can only hit air and are hitscan. Weapon range ignores an air unit's
+//     altitude (it is measured from the ground point under it), so raising
+//     CruiseAltitude does not change who can hit whom. Projectiles take about 0.5 s to reach max range.
 //   - Playtest (2026-12-03, equal-metal duels of 1200 metal a side on flat
 //     land): heavies used to lose to everything (heavy bot 0 survivors vs
 //     raiders, scouts and tanks; tank lost to raiders and scouts). With the
@@ -81,6 +82,11 @@ type Def struct {
 	TurnRate   float64 // how fast the heading turns, radians per second
 	ArriveDist float64 // surface distance at which a move order counts as done
 
+	// CruiseAltitude (G4) is how far above max(ground, sea level) an air unit
+	// flies. Air units must set it; every other def leaves it 0. New air units
+	// leave the factory near the ground and climb to it at sim.ClimbRate.
+	CruiseAltitude float64
+
 	Cost       protocol.Cost    // total resources to build (spent continuously while building)
 	BuildRate  float64          // builders/factories: cost (metal + energy) applied per second
 	BuildRange float64          // builders: max distance from a structure they are building
@@ -95,7 +101,7 @@ type Def struct {
 	// SightRange (T15, sim/combat.go) is how far an armed unit sees enemies
 	// to engage: an idle (non-builder) or attack-moving unit walks toward a
 	// valid target within it. Measured like Weapon.Range (3D between centers,
-	// plus the target's radius). Armed defs need SightRange >= Weapon.Range
+	// air units at the ground point under them, plus the target's radius). Armed defs need SightRange >= Weapon.Range
 	// (the table uses ~1.3x); unarmed defs leave it 0. Structures carry one
 	// too but never move, so for them it is unused.
 	SightRange float64
@@ -112,8 +118,9 @@ type Def struct {
 
 // Weapon is a unit's single weapon (sim/combat.go). Range 0 means no weapon.
 // Range is measured in 3D between unit centers and extended by the target's
-// Radius, so air units (AirAltitude up) need Range > AirAltitude to hit the
-// ground below them.
+// Radius, except that an air unit counts as being at the ground point under it
+// (its altitude is ignored, G4): a bomber hits what is below it, and AA reach
+// does not depend on CruiseAltitude.
 type Weapon struct {
 	Damage          float64          // per shot
 	Range           float64          // world units
@@ -186,6 +193,12 @@ var (
 const (
 	turnStd   = 2 * math.Pi
 	arriveStd = 0.5
+
+	// airCruise is the cruise altitude of every air unit today (G4: ~2.3x the
+	// old global 30, so air reads clearly above ground units). 75 (2.5x) was
+	// tried, but over the highest possible ground (+6% relief = 530 on a 500
+	// planet) it left air only 45 below the orbital layer (650); 70 keeps 50.
+	airCruise = 70.0
 )
 
 func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e} }
@@ -296,20 +309,20 @@ var All = []Def{
 	{
 		ID: AirFabricator, Name: "Air Fabricator", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
-		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 240),
+		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(80, 240),
 		BuildRate: 10, BuildRange: 40, Builds: structureMenu,
 	},
 	{
 		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
-		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 320),
+		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(80, 320),
 		Weapon:     Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
 		SightRange: 91,
 	},
 	{
 		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
-		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(160, 640),
+		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(160, 640),
 		Weapon:     Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
 		SightRange: 65,
 	},
@@ -441,6 +454,9 @@ func Validate() error {
 		}
 		if err := checkShape(d); err != nil {
 			return err
+		}
+		if air := d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir; air != (d.CruiseAltitude > 0) || d.CruiseAltitude < 0 {
+			return fmt.Errorf("%s: air units need a positive cruise altitude and nothing else has one (got %v)", d.ID, d.CruiseAltitude)
 		}
 		if d.Kind == protocol.DefUnit && len(d.Builds) > 0 && d.BuildRange <= 0 {
 			return fmt.Errorf("%s builds things but has no build range", d.ID)
