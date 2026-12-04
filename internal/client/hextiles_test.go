@@ -13,7 +13,7 @@ import (
 
 // tileTerrain is a GPU-free tile surface: an icosphere of radius 100 with
 // random heights of ±amp around it and sea level at the base radius.
-func tileTerrain(t *testing.T, level int, amp float64, style terrainStyle) *tileSurface {
+func tileTerrain(t *testing.T, level int, amp float64) *tileSurface {
 	t.Helper()
 	ico := planet.NewIcosphere(level)
 	r := rand.New(rand.NewPCG(11, uint64(level)))
@@ -26,23 +26,12 @@ func tileTerrain(t *testing.T, level int, amp float64, style terrainStyle) *tile
 		td.Water = append(td.Water, h < radius)
 		surface[i] = math.Max(h, radius)
 	}
-	return newTileSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), surface, style)
+	return newTileSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), surface)
 }
 
-func TestTerrainStyleSetting(t *testing.T) {
-	s := DefaultSettings()
-	if s.Graphics.TerrainStyle != styleTiles {
-		t.Fatalf("default terrain style %q, want %q", s.Graphics.TerrainStyle, styleTiles)
-	}
-	s.Graphics.TerrainStyle = "voxels"
-	s.normalize()
-	if s.Graphics.TerrainStyle != styleTiles {
-		t.Fatalf("unknown style normalized to %q", s.Graphics.TerrainStyle)
-	}
-	s.Graphics.TerrainStyle = styleTerraced
-	s.normalize()
-	if s.Graphics.TerrainStyle != styleTerraced {
-		t.Fatalf("terraced normalized to %q", s.Graphics.TerrainStyle)
+func TestTileOutlinesDefaultOn(t *testing.T) {
+	if !DefaultSettings().Graphics.TileOutlines {
+		t.Fatal("tile outlines should default on")
 	}
 }
 
@@ -72,7 +61,7 @@ func TestBiomeBands(t *testing.T) {
 		}
 	}
 	// Bands are discrete: every cell of a band gets exactly the band's color.
-	ts := tileTerrain(t, 3, 10, styleTiles)
+	ts := tileTerrain(t, 3, 10)
 	cols := cellColors(ts.td, false)
 	seen := map[[3]uint8]bool{}
 	for _, c := range cols {
@@ -86,11 +75,11 @@ func TestBiomeBands(t *testing.T) {
 // Every cell gets exactly one tile, all in one chunk; chunks fit 16-bit
 // indices; the triangles face outward.
 func TestTileMeshChunks(t *testing.T) {
-	for _, style := range terrainStyles {
-		ts := tileTerrain(t, 5, 4, style) // 10242 cells: several chunks
+	{
+		ts := tileTerrain(t, 5, 4) // 10242 cells: several chunks
 		chunks := ts.build()
 		if len(chunks) < 2 {
-			t.Fatalf("%s: %d chunks, want the mesh split", style, len(chunks))
+			t.Fatalf("%d chunks, want the mesh split", len(chunks))
 		}
 		where := make([]int, len(ts.td.Cells))
 		for i := range where {
@@ -98,11 +87,11 @@ func TestTileMeshChunks(t *testing.T) {
 		}
 		for ci, ch := range chunks {
 			if len(ch.cell) > maxChunkVert || len(ch.verts) != 3*len(ch.cell) || len(ch.normals) != 3*len(ch.cell) || len(ch.kind) != len(ch.cell) {
-				t.Fatalf("%s: chunk %d malformed", style, ci)
+				t.Fatalf("chunk %d malformed", ci)
 			}
 			for _, c := range ch.cell {
 				if where[c] != -1 && where[c] != ci {
-					t.Fatalf("%s: tile %d split across chunks", style, c)
+					t.Fatalf("tile %d split across chunks", c)
 				}
 				where[c] = ci
 			}
@@ -112,19 +101,19 @@ func TestTileMeshChunks(t *testing.T) {
 			for f := 0; f < len(ch.indices); f += 3 {
 				i, j, k := int(ch.indices[f]), int(ch.indices[f+1]), int(ch.indices[f+2])
 				if ch.cell[i] != ch.cell[j] || ch.cell[i] != ch.cell[k] {
-					t.Fatalf("%s: a triangle spans tiles", style)
+					t.Fatalf("a triangle spans tiles")
 				}
 				a, b, c := pos(i), pos(j), pos(k)
 				n := b.Sub(a).Cross(c.Sub(a))
 				nv := mathx.V3(float64(ch.normals[3*i]), float64(ch.normals[3*i+1]), float64(ch.normals[3*i+2]))
 				if n.Len() > 1e-9 && n.Dot(nv) < 0 {
-					t.Fatalf("%s: tile %d kinds %d%d%d triangle %v %v %v (area %g) wound against its normal %v (dot %g)", style, ch.cell[i], ch.kind[i], ch.kind[j], ch.kind[k], a, b, c, n.Len(), nv, n.Norm().Dot(nv))
+					t.Fatalf("tile %d kinds %d%d%d triangle %v %v %v (area %g) wound against its normal %v (dot %g)", ch.cell[i], ch.kind[i], ch.kind[j], ch.kind[k], a, b, c, n.Len(), nv, n.Norm().Dot(nv))
 				}
 			}
 		}
 		for c, w := range where {
 			if w < 0 {
-				t.Fatalf("%s: cell %d has no tile", style, c)
+				t.Fatalf("cell %d has no tile", c)
 			}
 		}
 	}
@@ -134,8 +123,8 @@ func TestTileMeshChunks(t *testing.T) {
 // where surfaceAt-style projection puts its direction. That is what keeps
 // decals (V1/V2/V3), metal pads and lifted units on the tiles.
 func TestTileSurfaceMatchesMesh(t *testing.T) {
-	for _, style := range terrainStyles {
-		ts := tileTerrain(t, 4, 4, style)
+	{
+		ts := tileTerrain(t, 4, 4)
 		for _, ch := range ts.build() {
 			for i, c := range ch.cell {
 				if ch.kind[i] != kindTop { // rim/wall vertices sit on borders shared with a neighbor
@@ -144,57 +133,23 @@ func TestTileSurfaceMatchesMesh(t *testing.T) {
 				v := mathx.V3(float64(ch.verts[3*i]), float64(ch.verts[3*i+1]), float64(ch.verts[3*i+2]))
 				p, n, cell := ts.at(v, -1)
 				if cell != c {
-					t.Fatalf("%s: face vertex of tile %d projects into tile %d", style, c, cell)
+					t.Fatalf("face vertex of tile %d projects into tile %d", c, cell)
 				}
 				if p.Dist(v) > 1e-4 {
-					t.Fatalf("%s: tile %d vertex %v, surface says %v", style, c, v, p)
+					t.Fatalf("tile %d vertex %v, surface says %v", c, v, p)
 				}
 				if n.Dot(v.Norm()) < 0.5 {
-					t.Fatalf("%s: tile %d surface normal %v not outward", style, c, n)
+					t.Fatalf("tile %d surface normal %v not outward", c, n)
 				}
 			}
 		}
 	}
 }
 
-// Option (a) keeps the land exactly on the old smooth triangles (so units,
-// which the sim snaps to them, need no lift there); water is flat at sea level.
-func TestTilesStyleSurface(t *testing.T) {
-	ts := tileTerrain(t, 4, 4, styleTiles)
-	pm := &planetMesh{terrain: *ts.td, loc: ts.loc, surface: ts.surface, decalHint: -1} // the pre-V6 triangle path
-	r := rand.New(rand.NewPCG(5, 6))
-	land, water := 0, 0
-	for range 3000 {
-		dir := mathx.V3(r.Float64()*2-1, r.Float64()*2-1, r.Float64()*2-1).Norm()
-		p, _, c := ts.at(dir, -1)
-		if ts.td.Water[c] {
-			water++
-			if math.Abs(p.Len()-ts.td.SeaLevel) > 0.05 { // chord sag only
-				t.Fatalf("water tile %d at radius %v, sea level %v", c, p.Len(), ts.td.SeaLevel)
-			}
-			continue
-		}
-		land++
-		q, _, ok := pm.surfaceAt(dir)
-		if !ok || p.Dist(q) > 1e-6 {
-			t.Fatalf("land tile %d: %v, smooth mesh %v", c, p, q)
-		}
-		// The sim's interpolated radius is not exactly the planar triangle;
-		// the lift closes that small gap (it existed before V6 too).
-		sim := dir.Scale(ts.loc.Interpolate(dir, ts.surface))
-		if lifted := sim.Add(dir.Scale(ts.lift(dir))); lifted.Dist(p) > 1e-6 {
-			t.Fatalf("land tile %d: lifted %v, face %v", c, lifted, p)
-		}
-	}
-	if land == 0 || water == 0 {
-		t.Fatalf("sampled %d land, %d water", land, water)
-	}
-}
-
-// Option (b): every tile is flat at its own height; lifting a sim position
+// Every tile is flat at its own height; lifting a sim position
 // lands it on the face.
-func TestTerracedStyleSurface(t *testing.T) {
-	ts := tileTerrain(t, 4, 4, styleTerraced)
+func TestTerracedSurface(t *testing.T) {
+	ts := tileTerrain(t, 4, 4)
 	r := rand.New(rand.NewPCG(7, 8))
 	for range 3000 {
 		dir := mathx.V3(r.Float64()*2-1, r.Float64()*2-1, r.Float64()*2-1).Norm()
@@ -203,7 +158,8 @@ func TestTerracedStyleSurface(t *testing.T) {
 			t.Fatalf("tile %d at radius %v, want %v", c, p.Len(), ts.surface[c])
 		}
 		sim := dir.Scale(ts.loc.Interpolate(dir, ts.surface)) // where the sim would snap a unit
-		lifted := sim.Add(dir.Scale(ts.lift(dir)))
+		l, _ := ts.lift(dir, -1)
+		lifted := sim.Add(dir.Scale(l))
 		if lifted.Dist(p) > 1e-6 {
 			t.Fatalf("lifted %v, face %v", lifted, p)
 		}
@@ -211,10 +167,10 @@ func TestTerracedStyleSurface(t *testing.T) {
 }
 
 // Picking hits the drawn surface: a ray straight down at a random direction
-// hits where at says the surface is, in both styles.
+// hits where at says the surface is.
 func TestTileRay(t *testing.T) {
-	for _, style := range terrainStyles {
-		ts := tileTerrain(t, 4, 4, style)
+	{
+		ts := tileTerrain(t, 4, 4)
 		r := rand.New(rand.NewPCG(9, 10))
 		for range 500 {
 			dir := mathx.V3(r.Float64()*2-1, r.Float64()*2-1, r.Float64()*2-1).Norm()
@@ -222,11 +178,11 @@ func TestTileRay(t *testing.T) {
 			origin := center.Add(dir.Scale(400))
 			hit, cell, ok := ts.ray(origin, dir.Scale(-1), center)
 			if !ok {
-				t.Fatalf("%s: ray down at %v missed", style, dir)
+				t.Fatalf("ray down at %v missed", dir)
 			}
 			p, _, c := ts.at(dir, -1)
 			if hit.Dist(p) > 1e-3 || cell != c {
-				t.Fatalf("%s: hit %v (tile %d), surface %v (tile %d)", style, hit, cell, p, c)
+				t.Fatalf("hit %v (tile %d), surface %v (tile %d)", hit, cell, p, c)
 			}
 		}
 	}
