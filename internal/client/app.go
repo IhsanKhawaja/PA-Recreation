@@ -478,7 +478,8 @@ func (a *App) draw(alpha float64) {
 	a.endScene() // studio light for the selection panel's 3D icons
 	if a.showStratIcons() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
-	} else if a.sys.mix < 0.3 {
+	}
+	if !a.iconMode && a.sys.mix < 0.3 {
 		a.drawBars()
 	}
 

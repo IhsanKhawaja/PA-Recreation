@@ -62,12 +62,18 @@ func (s *stratIcons) draw(def protocol.DefID, cx, cy, size float32, tint rl.Colo
 	return true
 }
 
-// drawTileIcon fills r (padded) with def's icon in the local player's color.
+// drawTileIcon fills r (padded) with def's cached holographic 3D icon (U4/U5
+// menus). It reports whether def has one.
 func (a *App) drawTileIcon(def protocol.DefID, r screenRect, bottomPad float64) bool {
+	tex, ok := a.icons.icon(def)
+	if !ok {
+		return false
+	}
 	const pad = 3.0
-	w, h := r.Max.X-r.Min.X-2*pad, r.Max.Y-r.Min.Y-2*pad-bottomPad
-	side := float32(math.Min(w, h))
-	return a.stratIcons.draw(def, float32(r.Min.X+pad+w/2), float32(r.Min.Y+pad+h/2), side, teamColors[int(localPlayer)%len(teamColors)])
+	src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height)) // render textures are upside down
+	dst := rl.NewRectangle(float32(r.Min.X+pad), float32(r.Min.Y+pad), float32(r.Max.X-r.Min.X-2*pad), float32(r.Max.Y-r.Min.Y-2*pad-bottomPad))
+	rl.DrawTexturePro(tex, src, dst, rl.Vector2{}, 0, rl.White)
+	return true
 }
 
 var (
@@ -202,7 +208,9 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 }
 
 // showStratIcons is whether this frame draws icons instead of 3D models.
-func (a *App) showStratIcons() bool { return a.iconMode && a.sys.mix < 0.3 }
+func (a *App) showStratIcons() bool {
+	return (a.iconMode || a.settings.Graphics.AlwaysIcons) && a.sys.mix < 0.3
+}
 
 // drawStrategicIcons draws every visible unit and structure, and every G8
 // ghost, as a screen-space icon of constant pixel size. Structures go first
@@ -223,7 +231,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			continue
 		}
 		p := rl.GetWorldToScreen(vec(v.center), camera)
-		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info)), ghostTint(v.state.Owner))
+		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info)), iconGhostTint(v.state.Owner))
 	}
 	for pass := 0; pass < 2; pass++ {
 		for i := range a.units {
@@ -235,17 +243,24 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			size := float32(iconScreenPx(v.info))
 			x, y := float32(p.Screen.X), float32(p.Screen.Y)
 			tint := teamColors[int(v.state.Owner)%len(teamColors)]
+			tint.A = iconAlpha(255)
 			if v.state.Built < 1 {
-				tint.A = ghostAlpha + 40
+				tint.A = iconAlpha(ghostAlpha + 40)
 			}
 			if !a.stratIcons.draw(v.state.Def, x, y, size, tint) {
 				rl.DrawCircleV(rl.NewVector2(x, y), size/3, tint)
 			}
 			if in.sel.has(v.state.ID) {
-				rl.DrawRing(rl.NewVector2(x, y), size*0.62, size*0.62+2, 0, 360, 24, selectColor)
+				rl.DrawRing(rl.NewVector2(x, y), max(size*0.62, 7), max(size*0.62, 7)+1.5, 0, 360, 24, selectColor)
 			}
 		}
 	}
 }
 
 func iconBehind(cam camView, p mathx.Vec3) bool { return cam.Pos.Sub(p).Dot(cam.Forward) >= 0 }
+
+func iconGhostTint(o protocol.PlayerID) rl.Color {
+	c := ghostTint(o)
+	c.A = iconAlpha(c.A)
+	return c
+}

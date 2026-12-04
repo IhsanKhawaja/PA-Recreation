@@ -128,7 +128,17 @@ func nextIconMode(on bool, dist, radius float64) bool {
 	return dist >= iconEnterZoom*radius
 }
 
-// Icon sizes on screen, in pixels: constant at every zoom.
+// iconSizeScale shrinks every icon: they were 26/32/34 px, now 33% of that.
+// If ~9 px reads too small, this is the one line to change.
+const iconSizeScale = 0.33
+
+// iconAlphaScale makes icons slightly see-through.
+const iconAlphaScale = 0.9
+
+// iconAlpha applies iconAlphaScale to an alpha value.
+func iconAlpha(a uint8) uint8 { return uint8(float64(a) * iconAlphaScale) }
+
+// Base icon sizes on screen, in pixels before iconSizeScale: constant at every zoom.
 const (
 	iconUnitPx      = 26.0
 	iconStructurePx = 32.0
@@ -139,9 +149,9 @@ const (
 func iconScreenPx(d protocol.DefInfo) float64 {
 	switch {
 	case d.ID == defs.Commander:
-		return iconCommanderPx
+		return iconCommanderPx * iconSizeScale
 	case d.Kind == protocol.DefStructure:
-		return iconStructurePx
+		return iconStructurePx * iconSizeScale
 	}
-	return iconUnitPx
+	return iconUnitPx * iconSizeScale
 }
