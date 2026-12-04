@@ -1089,3 +1089,7 @@ Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot
 ## 2026-12-03 - SK1: galaxy skybox
 
 Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point stars) with tests for determinism and the `skyStrength` cap; computed per pixel in a fragment shader (the baked equirect texture looked stretched), drawn on a camera-centred sphere with depth off. No prior starfield existed, so nothing to merge. Went wrong: stars baked into the texture smeared into streaks when magnified, so they became 3D points instead. Per Ihsan the stars (one mesh draw call) became 6000 with alpha 0.02-0.10 (squared weighting). Frame time with 100 fake units is unchanged (17.1 ms, vsync-bound). Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - G11: main menu and game setup screen
+
+Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mode buttons, actions run next frame): main menu over an AI-vs-AI background battle with a slowly orbiting camera, a setup screen (seed field + Random, world size, you vs AI / AI vs AI, 1 or 2 planets), and a "Return to menu" button on game over. `App.loadGame` rebuilds planet meshes for a new terrain. cmd/game skips the menu when any demo, screenshot or camera flag is set. Went wrong: built under a 5-minute limit, so there are no menu tests and no screenshot; not visually checked. Steering: PM-delegated subagent, no human steering.
