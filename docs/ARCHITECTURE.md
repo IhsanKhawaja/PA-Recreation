@@ -750,11 +750,11 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 **Build-queue holograms (`holograms.go`) — V3.** Drawn last in the 3D pass, from `UnitState.OrderQueue` (P1):
 - `queueShown` picks the builders: the local player's, with orders, selected (or every one while Shift
   is held). `buildQueueItems` lists their `OrderBuild` entries in queue order and marks each as started
-  (a construction site exists: the order's `Target` is in the snapshot, or it is the current order while
-  `Building` is set, or an unfinished own structure of that def stands within 1 unit of `Pos`) or not.
-- Unstarted items are drawn as holograms: the def's V5 model at full size, facing `Facing`, through
-  `unitRenderer.drawModel(..., mono=true, alpha=110)` with emissive 0.5 and depth writes off, so they
-  never hide what is behind them. A site queued by several selected builders is drawn once.
+  (a construction site exists: the order's `Target` is in the snapshot, or an unfinished own structure of that def stands within 1 unit of `Pos`) or not.
+- Unstarted items are drawn as holograms: the def's V5 model at full size, facing `Facing`. Every part
+  goes into `holoBatch`, one bucket per primitive mesh (all parts share the green tint), flushed once with
+  alpha 110, emissive 0.5 and depth writes off, so a frame costs at most `numMeshKinds` draw calls however
+  many holograms are shown, and they never hide what is behind them. A site queued by several selected builders is drawn once.
 - `queueChain` + `queueArc` + `decalBatch.polyline` draw the line builder → each item (sites and
   holograms) as great-circle arcs projected with V1's `projectPoint`, in one decal batch.
 - No client state: a started build turns into the normal construction visual, and a cancelled one
