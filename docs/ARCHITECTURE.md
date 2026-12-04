@@ -117,6 +117,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (follower stops where it is) when the target dies or leaves the body. `OrderFollow.Pos` remembers the point the
   chase last aimed at, so an unreachable slot costs no path search per tick. Client: right-clicking an own
   mobile unit sends `CmdFollow`, after the enemy-attack and builder-assist cases (rightclick.go).
+- **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
+  (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
+  target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
+  finished factory with a queue item in production (the leader was on `OrderAssist`). Nothing is stored and the
+  `OrderFollow` stays as given. `followTick` holds the follower while it is within build range (hold range once
+  standing), or chases toward `assistPoint` (just inside build range, on its slot's side of the site).
+  `collectBuilds` adds the follower's job via `followBuild` while it is within hold range, so the economy throttles
+  it like any builder and `markBuilding` sets its `building` (V4 beam, B1 facing). When the leader stops building,
+  the follower returns to its slot. Chains work: a follower of a follower helps one tick later.
 - **Snapshot extras (P1):** `UnitState.OrderQueue` lists each unit's orders, sharing one backing array per
   snapshot. Approach and chase moves the sim inserted are left out; build orders carry the ground position and
   the facing the structure will get. `PlayerState.*.Efficiency` is the factor `econ.Step` granted this tick.
