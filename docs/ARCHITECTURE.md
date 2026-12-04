@@ -126,7 +126,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
-  `updateProjectiles` → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go).
+  `updateProjectiles` (projectile.go, C1) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -286,10 +286,29 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     a shot by ~0.4 s.
   - **Shots:** a ready weapon (`cooldown` = `round(Reload·20)` ticks) fires a `Projectile` (own
     monotonic `ProjectileID`, `World.Projectiles` sorted by ID), or applies damage instantly if
-    `ProjectileSpeed` is 0 (fighters). `updateProjectiles` (after construction) homes each projectile
-    in a straight planet-local line on its target's current position and applies damage on arrival.
-    Projectiles ignore terrain. If the target is gone, the projectile flies to its last position and
-    vanishes. Units under construction can be hit.
+    `ProjectileSpeed` is 0 (fighters). Shots live in `projectile.go` (C1), separate from target
+    selection:
+    - **Muzzle:** a shot starts at `muzzlePos`: the def's `Weapon.Muzzle` (`Height` above the unit's
+      origin, `Pivot` ahead along the body facing for a turret, then `Forward`/`Side` in the frame of the
+      horizontal aim direction: toward the target for `Turreted` weapons, the body facing otherwise).
+      The table's offsets match the V5 model barrel tips (`client/models.go`, at `Radius` scale).
+    - **Aim:** once, when fired, at the target's hit center (`hitCenter`: `HitLift`·`Radius` above its
+      origin) led by its velocity (`combatState.vel`, last tick's displacement, sampled at the start of
+      `updateCombat` by `sampleVelocities` and hashed). Shots never steer: a target that changes course
+      dodges.
+    - **Flight:** a great-circle arc from the muzzle toward the aim point, with the distance from the
+      body center changing linearly along it (`Projectile.plan`: `Axis`, `CosStep`/`SinStep`, `RadStep`
+      per tick), so long shots follow the surface instead of sagging into it like a chord.
+    - **Hits:** each tick `updateProjectiles` rebuilds the combat grid and `traceHit` tests the segment
+      flown against the hit spheres of units on the weapon's target layers (`Layers` bit mask), searching
+      only the grid cells around it. The first non-friendly unit along it takes the damage (ties: lower
+      ID), whether or not it was the target. Friendly units and structures are passed through.
+    - **Terrain** stops only a shot that has passed its aim point (`ToAim` ticks): a miss lands in
+      the ground or sea. Before that there is no line-of-fire check.
+    - **Expiry:** after `max(Range, path to aim) + ProjectileMargin` (30) of flight (`Life` ticks).
+    - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
+      with the same first-enemy rule.
+    Units under construction can be hit.
   - **Kill attribution (T15):** all damage goes through `World.damage(t, amount, by)`. The hit that takes
     `Health` from above 0 to 0 or below records `by` (the projectile's `Owner`, or the hitscan shooter's
     owner) in `combatState.killedBy`; overkill changes nothing. `removeDead` counts the death as a loss for
@@ -758,8 +777,8 @@ sea level. A unit in front of the terrain hit takes precedence, and the overlay 
   pointed at its `Target` unit's interpolated center (`App.unitLocal`, a binary search over this frame's
   unit views), so it is a streak from its first frame; with no target (gone, other body) it is a blob.
   A shot only in `prev` has hit and is not drawn. Every shot is lifted along its up vector to at least
-  visible ground + 2 (`projectileClearance`): sim shots fly straight chords and dip under the curve on
-  long shots. They're drawn as sphere-mesh streaks (tip at the position, 12 long, along the travel
+  visible ground + 2 (`projectileClearance`). Since C1 sim shots start at the muzzle and follow the
+  surface, so the lift rarely applies (a miss sinking toward the ground). They're drawn as sphere-mesh streaks (tip at the position, 12 long, along the travel
   direction), with one `DrawMeshInstanced` per team and the team color mixed toward white, at emissive 1.
 - **Bars (2D pass, `drawBars`):** these reuse this frame's `input.projected` (visibility and screen radius),
   so they cost no extra projection. A health bar (green→yellow→red, `healthColor`) shows when the unit is
@@ -857,6 +876,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
 | `-demo-air` | with `-screenshot` (best with `-ai=false`): `cmd/game/demoair.go` has the commander build a bot factory and an air factory, both rally to one point, 4 raiders and 2 fighters + 2 bombers gather there, and the camera is tilted 1 rad off that point so it sits near the limb at the default zoom and air altitude shows in profile (G4) |
+| `-demo-shots` | with `-screenshot` (best with `-ai=false -dist 1.35`): `cmd/game/demoshots.go` spawns a defense turret, a tank and a heavy bot in a row beside player 1's commander, with unarmed enemy bot fabricators 70 across, and runs until 3+ shots have just been fired, so the capture shows them leaving the barrels (C1) |
 | `-demo-transfer transit\|landed\|ready` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`); `ready` stops before the transfer, for the landing preview (`-focus 2 -demo-target water -ai=false`) |
 | `-demo-beams full\|low` | with `-screenshot`: `cmd/game/demobeam.go` has the commander build a bot factory, which makes 2 fabricators then raiders; the commander starts a vehicle factory, one fabricator assists it and the other assists the bot factory. `full` stops while all four beam at 100% efficiency, `low` once metal is empty and efficiency is below 60%. The camera sits 0.1 rad beside the builders, so the cursor's hover marker misses them (V4) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
