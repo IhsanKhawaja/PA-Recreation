@@ -86,8 +86,8 @@ func (a *App) setupSystemView() {
 	if a.homeOrbitRadius() == 0 {
 		return
 	}
+	a.sys.mix = 1 // before setSystemView, so the demo frames the sun, not the planet camera's ray
 	a.setSystemView(true)
-	a.sys.mix = 1
 	a.setClipPlanes()
 	if a.cfg.CamYaw != 0 || a.cfg.CamPitch != 0 {
 		a.sys.cam.SetYawPitch(a.cfg.CamYaw, a.cfg.CamPitch)

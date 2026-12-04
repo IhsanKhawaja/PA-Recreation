@@ -1036,3 +1036,10 @@ Steering: PM-delegated subagent, no human steering.
 - **Perf (before → after):** BenchmarkBattle500 0.78 → 0.85 ms/tick; BenchmarkVisionUpdate 0.40 → 0.78 ms; client fog rebuild (500 units) 0.47 → 0.82 ms; 500 fake units uncapped 190 → 149 FPS; terrain generation 4.3 → 6.3 ms; world setup about 0.25 s.
 - **Went wrong:** two AI tests depended on the old terrain. In the fog-search test, a metal spot now sits 14 units from the antipode the test used. In the orbital test, one seed lacked spots on one side, and the setup failed the test instead of counting a miss. Both are fixed in the tests. Before merging F1, the branch sweep had stalemates: 3/40 unfinished, and 1/40 on seeds 41-80. A frequency-32 control (same cell count as main, different maps) had 0. After merging F1 (+67% vision), the branch had 0/80 unfinished. Small cells plus short vision may have made armies lose track of each other, so this is worth watching.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 CAM4: system camera fixes
+
+- **Worked:** root cause of "poles affect the sun" and inverted middle-drag: `blendCamera` copied the planet camera's up vector, so at mix=1 the system view rendered with the wrong up while input used the system frame. It now blends and normalizes up. Right-drag moves the camera only in system view (trackball `Orbit`, `Spin` removed); planet view drag does nothing. Entering system view builds the camera at the planet camera's eye with the same look direction, pivot = point on the view ray at the planet's depth. Tests sweep the whole sphere of orientations (blend up, pan and rotate direction, button routing, enter continuity).
+- **Went wrong:** the tilted planet camera's up is not perpendicular to its view, so the continuity test compares screen-right instead of up. The `-demo-system` setup had to set mix before entering, to keep its sun-centered framing.
+- **Steering:** PM-delegated subagent, no human steering.
+
