@@ -975,3 +975,9 @@ Agent-driven development log. One entry per task.
 Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
 Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - L1 brighter world + S2 unit shadows 👁
+- **Session/branch:** `client/l1-s2-light-shadows`; client only (`shadows.go`, `sun.go`, `fog.go`, `shader.go`, `app.go`, `cmd/game/main.go`) plus docs.
+- **What worked:** L1 is three knobs (fog light, the two night ambients) plus a `lightExposure` multiplier substituted into the lit shader; tests pin the proportions. S2 is one decal blob per unit (`decalBatch.blob`), offset away from the sun, faded on the night side, smaller and fainter for air; one batch per frame. About +0.9 ms/frame at 500 units uncapped (4.5 to 5.4 ms). New `-demo-sun <deg>` flag fixes the sun angle at the commander so day/terminator/night shots are reproducible (the real sun starts at night over the base).
+- **What went wrong / not done:** first blob was too faint to see under units, so radius, alpha and offset were raised. Blobs ignore eclipses and do not follow terrain steps beyond the decal projection. The shared scratchpad has other agents' files; I used a private subfolder after noticing.
+- **Steering:** PM-delegated subagent, no human steering.
