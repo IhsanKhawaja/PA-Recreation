@@ -172,7 +172,10 @@ var orderKinds = [...]protocol.OrderKind{
 // target's current position. If viewer's team cannot see the target, or the
 // target is gone (died, maybe in the fog: the stored o.Pos follows a chased
 // target regardless of vision), they show u's own position instead, so the
-// order line leaks nothing (G7; viewer 0 sees everything). Build orders show
+// order line leaks nothing (G7; viewer 0 sees everything). Body always goes
+// with Pos: the target's body, or u's when u's position is shown. It is set
+// here rather than stored on the order, because a target can change bodies
+// (transfer) after the order is issued. Build orders show
 // the site on the ground and the facing the structure will get.
 func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer protocol.PlayerID) []protocol.OrderState {
 	for i, o := range u.Orders {
@@ -202,13 +205,15 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 			// The target is gone. o.Pos may be where combat.go's chase last
 			// saw it, fog or not, so it could reveal where a hidden enemy
 			// died: show the ordering unit's own position instead (G7).
+			// Viewer 0 keeps o.Pos, a chase point on u's body.
+			st.Body = u.Body
 			if viewer != 0 {
 				st.Pos = u.Pos
 			}
 		case w.unitVisibleTo(viewer, t):
-			st.Pos = t.Pos
+			st.Body, st.Pos = t.Body, t.Pos
 		default:
-			st.Pos = u.Pos // a target the viewer can't see (G7)
+			st.Body, st.Pos = u.Body, u.Pos // a target the viewer can't see (G7)
 		}
 		if o.Kind == OrderBuild {
 			switch b := w.Body(o.Body); {

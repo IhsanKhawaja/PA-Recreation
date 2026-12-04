@@ -268,6 +268,15 @@ func TestDemoBattle(t *testing.T) {
 			if _, n := densestShots(game.Snapshot().Projectiles); n < demoBattleMinShots {
 				t.Fatalf("%d shots near one spot, want %d+", n, demoBattleMinShots)
 			}
+			// The client gets the same fog-filtered view as a normal game
+			// (G7): main wraps the returned game in playerView.
+			view, ok := playerView(game, true).(fogView)
+			if !ok {
+				t.Fatalf("demo game %T is not fog-filtered", game)
+			}
+			if f, all := len(view.Snapshot().Units), len(game.Snapshot().Units); f >= all {
+				t.Errorf("fog view shows %d of %d units, want some hidden", f, all)
+			}
 		})
 	}
 }
