@@ -36,6 +36,7 @@ func main() {
 	demoHolo := flag.Bool("demo-holograms", false, "with -screenshot: commander queues 5 energy plants, the first is under construction, commander selected (V3 build-queue holograms)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
+	demoOrd := flag.Int("demo-orders", 0, "with -screenshot: spawn units with order queues next to the commander and select them (V2 order lines): a raider with 4 waypoints, a group of this many tanks, an attack and an attack-move; above 6 every tank also queues 2 more waypoints (stress test)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
@@ -147,6 +148,14 @@ func main() {
 		}
 	}
 
+	// -demo-orders spawns units next to the commander and gives them orders
+	// (commands), then aims the camera at them.
+	if *demoOrd > 0 && *shot != "" {
+		if dir, ok := demoOrders(world, game, *demoOrd); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	// -demo-orbital builds a launcher (a command), spawns orbital units over
 	// it, then aims the camera past them so their altitude shows.
 	if *demoOrb && *shot != "" {
@@ -183,6 +192,7 @@ func main() {
 		Focus:     protocol.BodyID(*focus),
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
+		DemoOrders:   *demoOrd > 0,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,
