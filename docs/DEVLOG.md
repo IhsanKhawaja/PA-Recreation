@@ -934,3 +934,9 @@ Agent-driven development log. One entry per task.
 - **What worked:** numbers only. Commander metal 2→8, energy 20→30; extractor 2→6 metal/s, cost 60/20→100/25 (payback about 17 s vs PA's 24 s); plant 20→30 E/s; AI `orbitIncome` 18→60 so the launcher gate keeps its meaning. 40-seed sweep: 5-min metal income about 19/s → about 59/s, 0 unfinished, mean length 12.6 → 13.0 min, kills about doubled.
 - **What went wrong:** the demo-beams "low" capture no longer ran dry (it now empties player 1's metal first), and the AI air/naval test stopped its loop before the fleet was built (now waits for it). Game length did not drop: the AI spends the extra income on more factories and units, so fights get bigger, not shorter. simbench has no first-factory timing stat.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 — M2: metal and energy storage buildings
+- **Session/branch:** `sim/m2-storage-buildings`, PM-delegated subagent. Touched `internal/sim/defs`, `internal/client/models.go`, one sim test, docs.
+- **What worked:** two defs (Metal Storage +1000 metal, Energy Storage +3000 energy; 150 metal / 25 energy, 1200 HP) in the structure menu, hotkeys K and P, plus V5 models (banded squat cylinder; glowing tube with orb). The clamp already worked: refreshIncome recomputes Capacity each tick and econ.Step clamps Stored to it, so a test now pins it.
+- **What went wrong:** nothing notable. AI left unchanged (it never nears the cap), so no sweep was run.
+- **Steering:** PM-delegated subagent, no human steering.
