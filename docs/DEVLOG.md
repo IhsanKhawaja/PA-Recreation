@@ -1085,3 +1085,7 @@ Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot
 ## 2026-12-03 — AT1 v4: icons actually visible (👁)
 - **Ihsan's review:** at ~2 R over 500 fake units the 2D icons were invisible. They were drawn last with no depth test, but at `iconSizeScale` 0.33 they were ~9 px and 0.9 alpha: too small to see. Icon size now comes from the distance to the camera (16000 / dist px, structures x1.25, commander x1.4), clamped to 12-32 px (constants in strategicicon.go). The icon view now turns on where the zoom tilt reaches 9 degrees (`iconTriggerDist`, derived from `zoomTilt`, with a 3% hysteresis band) instead of at the air altitude. Tests: size and clamps, trigger = 9 degree tilt, overlay drawn after `EndMode3D`. Screenshots retaken with 500 fake units.
 - **Steering:** Ihsan's review via the PM; otherwise PM-delegated subagent.
+
+## 2026-12-03 - SK1: galaxy skybox
+
+Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point stars) with tests for determinism and the `skyStrength` cap; computed per pixel in a fragment shader (the baked equirect texture looked stretched), drawn on a camera-centred sphere with depth off. No prior starfield existed, so nothing to merge. Went wrong: stars baked into the texture smeared into streaks when magnified, so they became 3D points instead. Per Ihsan the stars (one mesh draw call) became 6000 with alpha 0.02-0.10 (squared weighting). Frame time with 100 fake units is unchanged (17.1 ms, vsync-bound). Steering: PM-delegated subagent, no human steering.
