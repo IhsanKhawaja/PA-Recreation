@@ -281,9 +281,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
     - Balance changes, so this needs a sweep.
     - Done: turreted = tank, scout, frigate, destroyer, laser satellite, defense turret. Bots (commander included) strafe at 100/70/50% speed (forward/side/back). Fixed-weapon air and the orbital fighter fire only within the arc of their heading while moving. `UnitState.Forward` is now the body facing. 40-seed sweep: wins 21/19 → 21/19, 0 unfinished, mean length 12.6 → 12.7 min.
-    - [ ] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands.
+    - [x] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands. Done in A4: the legs swing at the unit's speed in any direction, and the cycle runs in reverse when it moves against its body facing. There is no sideways step: legs only swing fore and aft.
     - [ ] Follow-up (A3): the AI doesn't account for strafing (a commander fleeing while shooting walks at half speed). Consider whether a retreating unit should stop shooting to run at full speed.
-  - [ ] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
+  - [x] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
     - bots: leg swing while walking;
     - vehicles: body bob and tilt;
     - aircraft: banking and hover bob;
@@ -292,9 +292,25 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - weapons: muzzle flash or recoil when firing;
     - factories: arm motion while producing.
     - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
+    - Done: `anim.go` + groups in `models.go`, `-demo-anim` lineup. About +0.2 ms/frame at 500 units (2.86–2.90 → 3.02–3.14 ms) and +0.35 ms at 2000 (3.93–4.02 → 4.29–4.33 ms), uncapped.
+    - [ ] Follow-up (A4): the shooter is guessed from where a new projectile appears, and hitscan weapons aren't seen at all. An additive `ProjectileState.Shooter` (the sim's `Projectile` already has it), or a "fired this tick" flag on `UnitState`, would make recoil exact. That needs a protocol change, so it was left out.
+    - [ ] Follow-up (A4): A2 fills `animInput.aiming`/`aimYaw` from A1's `WeaponTarget`. The groups, pivots and rest headings are already there and tested.
+    - [ ] Follow-up (A4): there is no animation toggle in Settings. The cost is small, but a "reduce motion" option would be a one-line check in `animate`.
   - [x] **B1 — builders face what they're building** (sim; Ihsan: "treat the beams as a target as well … same as strafing while shooting"):
     - Done: a mobile builder that put progress into something last tick (hashed `combatState.buildFace`, a copy of `Unit.building`) and has no weapon target turns its body toward it through A3's code path (`turnBody`): in place when stationary, strafing at the A3 speed factors when a land builder walks while building, hovering air fabricators turn, flying ones don't. Assisting a factory faces the factory center (the sim has no build point). Weapon target wins over build target. Factories don't turn. Build speed is unchanged. 40-seed sweep: wins 21/19 → 22/18, 0 unfinished, mean length 12.7 → 12.6 min.
     - [ ] Follow-up (B1): if V4 adds a factory build point to the sim, face that instead of the factory center.
+
+- **Combat feel** (Ihsan, 2026-12-03, after testing A3/V4/A4):
+  - [ ] **C1 — straight-line projectiles that hit the first enemy in their path** (sim).
+    - Shots are aimed point-and-click and no longer home. They fly in a straight line, and the first non-friendly unit they touch takes the damage.
+    - Terrain blocks them, if that's cheap.
+    - Each shot starts at the weapon's muzzle (the turret or barrel tip) instead of the unit's center; per-def muzzle offset (C3, bundled).
+    - Balance changes, so this needs a sweep.
+  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+    - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
+    - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
+    - Needs C1 first, since both change combat.go.
+  - [ ] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.

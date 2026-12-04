@@ -4,6 +4,7 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // unitRenderer draws unit models (models.go) instanced: every part of every
@@ -141,7 +142,11 @@ func (r *unitRenderer) draw(units []unitView) {
 	r.begin()
 	for i := range units {
 		v := &units[i]
-		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1)
+		var pose *animPose
+		if v.animated {
+			pose = &v.pose
+		}
+		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1, pose)
 	}
 	r.flush()
 }
@@ -154,11 +159,42 @@ func (r *unitRenderer) begin() {
 }
 
 // add queues every part of m, placed by frame (unit frame -> world; see
-// modelFrame), for the next flush.
-func (r *unitRenderer) add(m *model, frame affine, owner protocol.PlayerID, ghost bool) {
+// modelFrame), for the next flush. pose (anim.go) moves the parts; nil
+// draws the model at rest.
+func (r *unitRenderer) add(m *model, frame affine, owner protocol.PlayerID, ghost bool, pose *animPose) {
+	if pose == nil {
+		for i, p := range m.parts {
+			b := partBucket(p.mesh, paletteIndex(p.color, owner), ghost)
+			r.buckets[b] = append(r.buckets[b], toMatrix(frame.then(m.local[i])))
+		}
+		return
+	}
+	var frames [numGroups]affine // unit frame of each group -> world
+	for g := range numGroups {
+		if m.rig[g].used {
+			frames[g] = frame.then(pose.group[g])
+		}
+	}
+	flash := partBucket(meshSphere, paletteIndex(colBuild, owner), ghost)
 	for i, p := range m.parts {
+		l := m.local[i]
+		switch {
+		case p.group == grpRotor:
+			l = l.then(pose.spin)
+		case p.group.isBarrel() && pose.kick:
+			l = l.then(pose.recoil)
+		}
+		if p.color == colBuild && pose.puls {
+			l = l.then(pose.pulse)
+		}
 		b := partBucket(p.mesh, paletteIndex(p.color, owner), ghost)
-		r.buckets[b] = append(r.buckets[b], toMatrix(frame.then(m.local[i])))
+		r.buckets[b] = append(r.buckets[b], toMatrix(frames[p.group].then(l)))
+		if p.group.isBarrel() && pose.flash > 0 {
+			// A glowing ball just past the muzzle (barrels lie along mesh +Y).
+			k := p.size.X * flashSize * pose.flash
+			tip := m.local[i].apply(mathx.V3(0, 1.05, 0))
+			r.buckets[flash] = append(r.buckets[flash], toMatrix(frames[p.group].then(scaleAffine(k, k, k, tip))))
+		}
 	}
 }
 

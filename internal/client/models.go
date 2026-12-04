@@ -47,6 +47,7 @@ type modelPart struct {
 	at    mathx.Vec3
 	size  mathx.Vec3
 	rot   mathx.Vec3 // degrees about X (pitch, +Y toward +Z), Y (yaw, +Z toward +X), Z (roll, +Y toward -X); applied Z, then X, then Y
+	group partGroup  // which animated group it moves with (A4); grpBody by default
 }
 
 // model is a def's parts with their transforms precomputed.
@@ -54,6 +55,7 @@ type model struct {
 	parts  []modelPart
 	local  []affine   // per part: mesh space -> unit frame
 	lo, hi mathx.Vec3 // bounding box of every part, unit frame
+	rig    [numGroups]groupRig
 }
 
 // rotated returns p with rotation (rx, ry, rz) in degrees.
@@ -103,6 +105,23 @@ func hull(c colorClass, width, length, bow, height float64) []modelPart {
 	}
 }
 
+// in tags parts with an animation group (anim.go) and returns them.
+func in(g partGroup, parts ...modelPart) []modelPart {
+	for i := range parts {
+		parts[i].group = g
+	}
+	return parts
+}
+
+// legs returns a leg on the right (+X, grpLegR) and its mirror on the left (grpLegL).
+func legs(p modelPart) []modelPart {
+	r := p
+	r.group = grpLegR
+	l := mirrorX(p)
+	l.group = grpLegL
+	return []modelPart{r, l}
+}
+
 // v is shorthand for the table below.
 func v(x, y, z float64) mathx.Vec3 { return mathx.V3(x, y, z) }
 
@@ -135,49 +154,53 @@ var modelParts = map[protocol.DefID][]modelPart{
 	// Commander: the biggest, chunkiest bot. Wide torso, shoulder pads, a
 	// backpack, a gun on the right arm and a build nozzle on the left.
 	"commander": cat(
-		pair(box(colDark, v(0.33, 0.35, 0), v(0.32, 0.7, 0.45))),
+		legs(box(colDark, v(0.33, 0.35, 0), v(0.32, 0.7, 0.45))),
 		[]modelPart{
 			box(colGrey, v(0, 0.78, 0), v(0.85, 0.22, 0.5)),
 			box(colTeam, v(0, 1.25, 0.02), v(1.3, 0.75, 0.8)),
 			box(colDark, v(0, 1.32, -0.55), v(0.95, 0.7, 0.35)),
 			ballR(colGrey, v(0, 1.82, 0.05), 0.26),
 			box(colGlow, v(0, 1.85, 0.28), v(0.3, 0.07, 0.06)),
-			barrel(colDark, v(0.78, 0.75, 0.0), 0.1, 0.75),
-			ballR(colBuild, v(-0.78, 0.62, 0.05), 0.14),
+			cyl(colGrey, v(0.78, 1.5, 0), 0.15, 0.85).rotated(180, 0, 0),
 		},
+		in(grpBarrel, barrel(colDark, v(0.78, 0.75, 0.0), 0.1, 0.75)),
 		pair(ballR(colTeamDark, v(0.78, 1.55, 0), 0.28)),
-		pair(cyl(colGrey, v(0.78, 1.5, 0), 0.15, 0.85).rotated(180, 0, 0)),
+		// The left arm swings while building.
+		in(grpArm,
+			mirrorX(cyl(colGrey, v(0.78, 1.5, 0), 0.15, 0.85).rotated(180, 0, 0)),
+			ballR(colBuild, v(-0.78, 0.62, 0.05), 0.14),
+		),
 	),
 
 	// Bots: legs and an upright body. The fabricator is round with two arms
 	// ending in nozzles; the raider is slim with one long gun; the heavy is
 	// wide and squat with twin shoulder cannons.
 	"bot_fabricator": cat(
-		pair(box(colDark, v(0.28, 0.28, 0), v(0.22, 0.56, 0.3))),
+		legs(box(colDark, v(0.28, 0.28, 0), v(0.22, 0.56, 0.3))),
 		[]modelPart{
 			ball(colTeam, v(0, 0.95, 0), v(0.62, 0.48, 0.58)),
 			box(colGrey, v(0, 0.95, 0.5), v(0.36, 0.16, 0.12)),
 		},
-		pair(cyl(colGrey, v(0.42, 1.1, 0.1), 0.06, 0.85).rotated(55, 0, -25)),
-		pair(ballR(colBuild, v(0.78, 1.54, 0.73), 0.12)),
+		in(grpArm, pair(cyl(colGrey, v(0.42, 1.1, 0.1), 0.06, 0.85).rotated(55, 0, -25))...),
+		in(grpArm, pair(ballR(colBuild, v(0.78, 1.54, 0.73), 0.12))...),
 	),
 	"bot_raider": cat(
-		pair(box(colDark, v(0.22, 0.42, 0), v(0.18, 0.84, 0.28))),
+		legs(box(colDark, v(0.22, 0.42, 0), v(0.18, 0.84, 0.28))),
 		[]modelPart{
 			box(colTeam, v(0, 1.2, 0.05), v(0.6, 0.72, 0.5)).rotated(12, 0, 0),
 			ballR(colGrey, v(0, 1.7, 0.12), 0.2),
 			box(colGrey, v(0.4, 1.2, 0.05), v(0.16, 0.2, 0.4)),
-			barrel(colDark, v(0.4, 1.2, -0.1), 0.08, 1.15),
 		},
+		in(grpBarrel, barrel(colDark, v(0.4, 1.2, -0.1), 0.08, 1.15)),
 	),
 	"bot_heavy": cat(
-		pair(box(colDark, v(0.38, 0.33, 0), v(0.34, 0.66, 0.5))),
+		legs(box(colDark, v(0.38, 0.33, 0), v(0.34, 0.66, 0.5))),
 		[]modelPart{
 			box(colTeam, v(0, 1.0, 0), v(1.1, 0.68, 0.8)),
 			ball(colTeamDark, v(0, 1.34, 0), v(0.36, 0.22, 0.36)),
 		},
 		pair(box(colGrey, v(0.7, 1.18, 0), v(0.3, 0.32, 0.55))),
-		pair(barrel(colDark, v(0.7, 1.18, 0.2), 0.12, 0.8)),
+		in(grpBarrel, pair(barrel(colDark, v(0.7, 1.18, 0.2), 0.12, 0.8))...),
 	),
 
 	// Vehicles: tracks or wheels under a low hull. The tank has a sloped
@@ -185,35 +208,38 @@ var modelParts = map[protocol.DefID][]modelPart{
 	// fabricator is short and square, with a flatbed, a cab and a thick
 	// two-segment crane instead of a turret.
 	"vehicle_tank": cat(
-		pair(box(colDark, v(0.6, 0.2, 0), v(0.34, 0.4, 1.9))),
+		in(grpBase, pair(box(colDark, v(0.6, 0.2, 0), v(0.34, 0.4, 1.9)))...),
 		[]modelPart{
 			box(colTeam, v(0, 0.47, -0.2), v(1.0, 0.34, 1.3)),
 			wedge(colTeam, v(0, 0.47, 0.7), v(1.0, 0.34, 0.5)),
-			box(colTeamDark, v(0, 0.82, -0.15), v(0.62, 0.36, 0.72)),
-			barrel(colGrey, v(0, 0.84, 0.2), 0.07, 1.0),
 		},
+		in(grpTurret, box(colTeamDark, v(0, 0.82, -0.15), v(0.62, 0.36, 0.72))),
+		in(grpBarrel, barrel(colGrey, v(0, 0.84, 0.2), 0.07, 1.0)),
 	),
 	"vehicle_scout": cat(
-		pair(cyl(colDark, v(0.68, 0.25, 0.5), 0.25, 0.2).rotated(0, 0, 90)),
-		pair(cyl(colDark, v(0.68, 0.25, -0.5), 0.25, 0.2).rotated(0, 0, 90)),
+		in(grpBase, pair(cyl(colDark, v(0.68, 0.25, 0.5), 0.25, 0.2).rotated(0, 0, 90))...),
+		in(grpBase, pair(cyl(colDark, v(0.68, 0.25, -0.5), 0.25, 0.2).rotated(0, 0, 90))...),
 		[]modelPart{
 			wedge(colTeam, v(0, 0.45, 0.05), v(0.8, 0.32, 1.5)),
-			box(colGrey, v(0, 0.7, -0.35), v(0.5, 0.18, 0.4)),
-			barrel(colDark, v(0, 0.72, -0.2), 0.05, 0.9),
 		},
+		in(grpTurret, box(colGrey, v(0, 0.7, -0.35), v(0.5, 0.18, 0.4))),
+		in(grpBarrel, barrel(colDark, v(0, 0.72, -0.2), 0.05, 0.9)),
 	),
 	"vehicle_fabricator": cat(
-		pair(box(colDark, v(0.6, 0.19, 0), v(0.3, 0.38, 1.3))),
+		in(grpBase, pair(box(colDark, v(0.6, 0.19, 0), v(0.3, 0.38, 1.3)))...),
 		[]modelPart{
 			box(colTeam, v(0, 0.42, 0), v(1.1, 0.3, 1.2)),
 			box(colGrey, v(0, 0.6, -0.25), v(0.95, 0.06, 0.65)),
 			box(colTeamDark, v(0, 0.78, 0.38), v(0.8, 0.42, 0.4)),
+		},
+		// The crane slews side to side while building.
+		in(grpArm,
 			cyl(colDark, v(0, 0.63, -0.3), 0.22, 0.15),
 			cyl(colTeam, v(0, 0.75, -0.3), 0.1, 0.75).rotated(-15, 0, 0),
 			ballR(colDark, v(0, 1.47, -0.49), 0.13),
 			cyl(colTeam, v(0, 1.47, -0.49), 0.09, 0.95).rotated(105, 0, 0),
 			ballR(colBuild, v(0, 1.224, 0.428), 0.14),
-		},
+		),
 	),
 
 	// Air: the fighter is a cone fuselage with swept wings and a tail fin; the
@@ -246,6 +272,9 @@ var modelParts = map[protocol.DefID][]modelPart{
 		},
 		pair(cyl(colGrey, v(0.6, 0.7, 0.6), 0.32, 0.04)),
 		pair(cyl(colGrey, v(0.6, 0.7, -0.6), 0.32, 0.04)),
+		// Rotor blades, spinning about their own centers (anim.go).
+		in(grpRotor, pair(box(colDark, v(0.6, 0.755, 0.6), v(0.7, 0.02, 0.08)))...),
+		in(grpRotor, pair(box(colDark, v(0.6, 0.755, -0.6), v(0.7, 0.02, 0.08)).rotated(0, 90, 0))...),
 	),
 
 	// Naval: pointed hulls. The frigate has a bridge, mast and one turret;
@@ -256,9 +285,9 @@ var modelParts = map[protocol.DefID][]modelPart{
 		[]modelPart{
 			box(colLight, v(0, 0.45, -0.25), v(0.5, 0.3, 0.6)),
 			cyl(colDark, v(0, 0.6, -0.35), 0.04, 0.55),
-			cyl(colGrey, v(0, 0.3, 0.45), 0.17, 0.14),
-			barrel(colDark, v(0, 0.38, 0.5), 0.04, 0.5),
 		},
+		in(grpTurret, cyl(colGrey, v(0, 0.3, 0.45), 0.17, 0.14)),
+		in(grpBarrel, barrel(colDark, v(0, 0.38, 0.5), 0.04, 0.5)),
 	),
 	"naval_destroyer": cat(
 		hull(colTeam, 0.75, 2.3, 0.6, 0.32),
@@ -266,32 +295,40 @@ var modelParts = map[protocol.DefID][]modelPart{
 			box(colLight, v(0, 0.5, -0.1), v(0.5, 0.36, 0.7)),
 			box(colLight, v(0, 0.78, -0.2), v(0.32, 0.2, 0.32)),
 			cyl(colDark, v(0, 0.6, -0.6), 0.1, 0.4),
-			cyl(colGrey, v(0, 0.32, 0.55), 0.17, 0.14),
-			cyl(colGrey, v(0, 0.32, -0.8), 0.17, 0.14),
 		},
-		pair(barrel(colDark, v(0.05, 0.4, 0.6), 0.03, 0.5)),
-		pair(cyl(colDark, v(0.05, 0.4, -0.85), 0.03, 0.4).rotated(-90, 0, 0)),
+		// Turrets fore and aft; the aft one rests facing backward.
+		in(grpTurret, cyl(colGrey, v(0, 0.32, 0.55), 0.17, 0.14)),
+		in(grpBarrel, pair(barrel(colDark, v(0.05, 0.4, 0.6), 0.03, 0.5))...),
+		in(grpTurret2, cyl(colGrey, v(0, 0.32, -0.8), 0.17, 0.14)),
+		in(grpBarrel2, pair(cyl(colDark, v(0.05, 0.4, -0.85), 0.03, 0.4).rotated(-90, 0, 0))...),
 	),
 	"naval_fabricator": cat(
 		hull(colTeam, 1.0, 1.8, 0.25, 0.3),
 		[]modelPart{
 			box(colGrey, v(0, 0.32, 0.05), v(0.85, 0.04, 1.1)),
 			box(colLight, v(0, 0.48, -0.6), v(0.6, 0.32, 0.4)),
+		},
+		in(grpArm,
 			cyl(colDark, v(0, 0.3, 0.2), 0.16, 0.25),
 			cyl(colTeam, v(0, 0.5, 0.2), 0.08, 0.85).rotated(50, 0, 0),
 			ballR(colBuild, v(0, 1.05, 0.85), 0.14),
-		},
+		),
 	),
 
 	// Economy and defense.
-	"metal_extractor": {
-		cyl(colDark, v(0, 0, 0), 1.0, 0.15),
-		cyl(colTeam, v(0, 0.15, 0), 0.75, 0.3),
-		cyl(colGrey, v(0, 0.45, 0), 0.28, 1.0),
-		box(colGrey, v(0, 0.7, 0), v(1.1, 0.12, 0.12)),
-		box(colGrey, v(0, 0.7, 0), v(0.12, 0.12, 1.1)),
-		cone(colTeamDark, v(0, 1.45, 0), 0.42, 0.35),
-	},
+	"metal_extractor": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.0, 0.15),
+			cyl(colTeam, v(0, 0.15, 0), 0.75, 0.3),
+			cyl(colGrey, v(0, 0.45, 0), 0.28, 1.0),
+			cone(colTeamDark, v(0, 1.45, 0), 0.42, 0.35),
+		},
+		// The crossbars turn slowly while the extractor works.
+		in(grpRotor,
+			box(colGrey, v(0, 0.7, 0), v(1.1, 0.12, 0.12)),
+			box(colGrey, v(0, 0.7, 0), v(0.12, 0.12, 1.1)),
+		),
+	),
 	"energy_plant": cat(
 		[]modelPart{
 			box(colDark, v(0, 0.1, 0), v(1.5, 0.2, 1.5)),
@@ -304,13 +341,17 @@ var modelParts = map[protocol.DefID][]modelPart{
 			box(colPanel, v(0, 0.75, -0.78), v(0.85, 0.85, 0.06)).rotated(-15, 0, 0),
 		},
 	),
-	"defense_turret": {
-		cyl(colDark, v(0, 0, 0), 0.9, 0.28),
-		cyl(colGrey, v(0, 0.28, 0), 0.42, 0.55),
-		box(colTeam, v(0, 1.03, 0), v(0.8, 0.48, 0.9)),
-		box(colTeamDark, v(0, 1.33, -0.15), v(0.4, 0.12, 0.4)),
-		barrel(colDark, v(0, 1.05, 0.4), 0.09, 0.85),
-	},
+	"defense_turret": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.9, 0.28),
+			cyl(colGrey, v(0, 0.28, 0), 0.42, 0.55),
+		},
+		in(grpTurret,
+			box(colTeam, v(0, 1.03, 0), v(0.8, 0.48, 0.9)),
+			box(colTeamDark, v(0, 1.33, -0.15), v(0.4, 0.12, 0.4)),
+		),
+		in(grpBarrel, barrel(colDark, v(0, 1.05, 0.4), 0.09, 0.85)),
+	),
 
 	// Factories: each has its own footprint and silhouette. Bot: a tall arch
 	// with two arms. Vehicle: wide, low garage open at the front with three
@@ -323,20 +364,22 @@ var modelParts = map[protocol.DefID][]modelPart{
 			box(colGrey, v(0.6, 0.31, -0.65), v(0.3, 0.3, 0.3)),
 		},
 		pair(box(colTeam, v(0.68, 0.8, 0), v(0.28, 1.3, 0.55))),
-		pair(cyl(colGrey, v(0.45, 1.43, 0.1), 0.06, 0.6).rotated(0, 0, 150)),
-		pair(ballR(colBuild, v(0.15, 0.91, 0.1), 0.09)),
+		in(grpArm, pair(cyl(colGrey, v(0.45, 1.43, 0.1), 0.06, 0.6).rotated(0, 0, 150))...),
+		in(grpArm, pair(ballR(colBuild, v(0.15, 0.91, 0.1), 0.09))...),
 	),
 	"vehicle_factory": cat(
 		[]modelPart{
 			box(colDark, v(0, 0.08, 0), v(2.0, 0.16, 1.7)),
 			box(colTeam, v(0, 0.5, -0.7), v(1.4, 0.68, 0.2)),
 			box(colTeamDark, v(0, 0.92, -0.1), v(2.0, 0.16, 1.4)),
-			cyl(colGrey, v(0, 1.0, 0.2), 0.05, 0.55).rotated(45, 0, 0),
-			ballR(colBuild, v(0, 1.39, 0.59), 0.09),
 		},
 		pair(box(colTeam, v(0.85, 0.5, -0.1), v(0.3, 0.68, 1.4))),
-		pair(cyl(colGrey, v(0.55, 1.0, 0.2), 0.05, 0.55).rotated(45, 0, 0)),
-		pair(ballR(colBuild, v(0.55, 1.39, 0.59), 0.09)),
+		in(grpArm,
+			cyl(colGrey, v(0, 1.0, 0.2), 0.05, 0.55).rotated(45, 0, 0),
+			ballR(colBuild, v(0, 1.39, 0.59), 0.09),
+		),
+		in(grpArm, pair(cyl(colGrey, v(0.55, 1.0, 0.2), 0.05, 0.55).rotated(45, 0, 0))...),
+		in(grpArm, pair(ballR(colBuild, v(0.55, 1.39, 0.59), 0.09))...),
 	),
 	"air_factory": {
 		cyl(colDark, v(0, 0, 0), 1.0, 0.14),
@@ -351,11 +394,14 @@ var modelParts = map[protocol.DefID][]modelPart{
 		[]modelPart{
 			box(colDark, v(0, 0.26, -0.78), v(1.8, 0.52, 0.36)),
 			box(colTeam, v(-0.72, 0.85, -0.75), v(0.32, 0.7, 0.32)),
-			box(colTeam, v(0, 1.2, 0.2), v(1.6, 0.14, 0.18)),
-			ballR(colBuild, v(0, 1.05, 0.2), 0.09),
 		},
 		pair(box(colTeamDark, v(0.72, 0.16, 0.1), v(0.36, 0.32, 1.7))),
-		pair(cyl(colGrey, v(0.72, 0.32, 0.2), 0.06, 0.85)),
+		// The gantry crane runs back and forth along the dock while producing.
+		in(grpArm,
+			box(colTeam, v(0, 1.2, 0.2), v(1.6, 0.14, 0.18)),
+			ballR(colBuild, v(0, 1.05, 0.2), 0.09),
+		),
+		in(grpArm, pair(cyl(colGrey, v(0.72, 0.32, 0.2), 0.06, 0.85))...),
 	),
 
 	// Orbital: a rocket on a pad; a satellite fighter with solar wings; the
@@ -418,6 +464,7 @@ func compileModels(table map[protocol.DefID][]modelPart) map[protocol.DefID]*mod
 	out := make(map[protocol.DefID]*model, len(table))
 	for id, parts := range table {
 		out[id] = compileModel(parts)
+		compileRig(out[id], modelRigs[id])
 	}
 	return out
 }

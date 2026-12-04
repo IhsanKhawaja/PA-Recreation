@@ -38,6 +38,7 @@ func main() {
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
 	lineup := flag.Bool("demo-lineup", false, "show every unit and structure model side by side instead of the game (works with -screenshot)")
+	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
@@ -155,7 +156,8 @@ func main() {
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,
-		DemoLineup:   *lineup,
+		DemoLineup:   *lineup || *demoAnim,
+		DemoAnim:     *demoAnim,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
 			_, g, _ := newGame(*seed, *useAI, *moon)

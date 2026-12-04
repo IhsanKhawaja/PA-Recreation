@@ -69,6 +69,10 @@ type Config struct {
 	// DemoLineup shows every catalog model side by side on a flat plane
 	// instead of the game (lineup.go). Works with or without ScreenshotPath.
 	DemoLineup bool
+	// DemoAnim animates the lineup (A4): every model walks, drives, banks,
+	// builds and fires in place (lineupPose). With ScreenshotPath the clock
+	// is the frame number / 60, so -frames picks a repeatable moment.
+	DemoAnim bool
 
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
@@ -109,6 +113,7 @@ type App struct {
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix // their instance transforms; reused
+	anim       animState   // unit animation state (anim.go)
 
 	// Fog of war shading (fog.go, G7).
 	fogDone   bool   // the fog masks were built at least once
@@ -270,6 +275,7 @@ func (a *App) Run() {
 			a.pending = a.pending[:0]
 			a.prev, a.curr = a.curr, a.snapshot()
 			a.noteSnapshot()
+			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
 		}
@@ -281,6 +287,7 @@ func (a *App) Run() {
 		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
 		a.cam.Update(frame, a.bodyRadius(a.focus), a.camControls(paused))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
+		a.anim.update(a.units, animStep(frame, paused))
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		if paused {
@@ -291,6 +298,7 @@ func (a *App) Run() {
 		if a.restartReq {
 			a.restart()
 			alpha = 0
+			a.anim.reset()
 			a.units = a.interpolateUnits(alpha, a.units[:0])
 		}
 		a.draw(alpha)
