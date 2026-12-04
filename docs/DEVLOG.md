@@ -1165,3 +1165,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Task:** Medium world is today's Large; setup sizes rescaled.
 - **What changed:** `setupFreqs` is now 45/64/80 (Medium stays the setup default). `sim.DefaultFreq` untouched, so simbench hashes are unchanged. Sim cost at freq 80 (AI vs AI, 3000 ticks): 192 us/tick vs 55 us at freq 45, far under the 50 ms tick budget.
 - **Steering:** PM decided the sizes.
+
+## 2026-12-04 - G13: start on your commander
+- **Worked:** client-only. `startfocus.go`: `findCommander` (pure, tested) and `App.FocusOwnCommander(sel)` set the camera direction to the commander position and select it. Called at the end of `NewApp` (no main menu), after the setup menu Start, and after a restart. AI-vs-AI: centers on player 1 commander, selects nothing. Screenshot `docs/screenshots/g13-start.png`.
+- **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
+- **Steering:** PM-delegated subagent, no human steering.

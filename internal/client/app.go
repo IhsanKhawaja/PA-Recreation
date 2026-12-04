@@ -222,6 +222,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 		a.cam.Dist = mathx.Clamp(cfg.CamDist*radius, a.cam.MinDist, a.cam.MaxDist)
 	}
 	a.setFocus(a.focus)
+	if !a.menuOn() {
+		a.FocusOwnCommander(true) // G13
+	}
 	return a
 }
 
@@ -428,6 +431,7 @@ func (a *App) restart() {
 	a.combat.fx = a.combat.fx[:0]
 	a.combat.shots = a.combat.shots[:0]
 	a.updateFog(true)
+	a.FocusOwnCommander(true) // G13
 }
 
 // bodyPos interpolates body id's position between the last two snapshots.
