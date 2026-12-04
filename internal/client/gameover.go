@@ -83,6 +83,7 @@ func (in *inputState) enterSpectator() {
 	in.menuOpen, in.placing, in.placeShown = false, "", false
 	in.roles = roles{}
 	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
+	in.selGroups, in.selRows = in.selGroups[:0], in.selRows[:0]
 }
 
 // drawGameOver draws the game-over overlay for the local player on top of

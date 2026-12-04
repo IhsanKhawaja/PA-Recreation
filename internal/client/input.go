@@ -31,6 +31,8 @@ type inputState struct {
 	buildRows   []screenRect // build menu rows, when shown
 	tabRows     []screenRect // build menu tabs, when two or more builder types are selected
 	factoryRows []screenRect // factory panel rows, when shown
+	selGroups   []selGroup   // the selection by unit type, this frame (U4, selectionpanel.go)
+	selRows     []screenRect // selection panel boxes, one per selGroups entry
 
 	// Transfer landing preview (T13): selected landers on another body and
 	// the cursor on the focused body.
@@ -93,6 +95,7 @@ func (a *App) handleInput(alpha float64) {
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
 	in.tab = activeTab(in.roles.tabs, in.buildTab)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
+	in.selGroups = selectionGroups(in.sel, a.curr.Units, a.catalog)
 	if !in.menuOpen {
 		in.placing = ""
 	}
@@ -136,7 +139,8 @@ func (a *App) handleInput(alpha float64) {
 	}
 
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
-	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0
+	selRow := hitRow(in.selRows, mouse)
+	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
@@ -146,6 +150,13 @@ func (a *App) handleInput(alpha float64) {
 			in.tab, in.buildTab = tabRow, in.roles.tabs[tabRow].def.ID
 			if !slices.ContainsFunc(tabMenu(in.roles.tabs, in.tab), func(d protocol.DefInfo) bool { return d.ID == in.placing }) {
 				in.placing = ""
+			}
+		case selRow >= 0:
+			// Selection panel (U4): narrow to that type, shift = deselect it.
+			if shift {
+				in.sel = removeGroup(in.sel, in.selGroups[selRow])
+			} else {
+				in.sel = narrowTo(in.selGroups[selRow])
 			}
 		case buildRow >= 0:
 			a.doAction(action{kind: actPickStructure, def: tabMenu(in.roles.tabs, in.tab)[buildRow].ID}, shift)
@@ -184,6 +195,8 @@ func (a *App) handleInput(alpha float64) {
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
 		switch {
+		case selRow >= 0: // selection panel (U4): deselect that type
+			in.sel = removeGroup(in.sel, in.selGroups[selRow])
 		case factoryRow >= 0:
 			if cmd, ok := queueCommand(localPlayer, in.roles.factories, in.roles.factoryMenu[factoryRow].ID, queueBatch(shift), true); ok {
 				a.pending = append(a.pending, cmd)

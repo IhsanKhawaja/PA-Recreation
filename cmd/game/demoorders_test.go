@@ -48,3 +48,24 @@ func TestDemoOrders(t *testing.T) {
 		}
 	}
 }
+
+// TestDemoSelection runs -demo-selection headless: the mix and the combat
+// units are all there for the selection panel to group.
+func TestDemoSelection(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoSelection(world, game, 60); !ok {
+				t.Fatal("demoSelection failed")
+			}
+			notOver(t, world)
+			n := countOwn(world, game)
+			if n[defs.BotFabricator] != 2 || n[defs.AirFabricator] != 1 || n[defs.BotFactory] != 1 || n[defs.Commander] != 1 {
+				t.Errorf("mix = %v", n)
+			}
+			if got := n[defs.VehicleTank] + n[defs.BotRaider] + n[defs.BotHeavy] + n[defs.VehicleScout]; got != 60 {
+				t.Errorf("%d combat units, want 60", got)
+			}
+		})
+	}
+}

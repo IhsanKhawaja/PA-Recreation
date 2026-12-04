@@ -823,7 +823,16 @@ V2 order markers and V3 holograms are meant to reuse them.
 - `selectionRoles` splits the selection into builders (mobile units with `Builds`) and finished
   factories of the first factory's def. Builders are also grouped into one `builderTab` per def
   (`buildmenu.go`, U2), sorted by `compareSelectionOrder`: commander, other builders, combat units,
-  structures, then by name. The selection panel (U4) should reuse that order.
+  structures, then by name. The selection panel (U4) reuses that order.
+- **Selection panel** (bottom center, U4, `selectionpanel.go` pure + `selectionpaneldraw.go`): one
+  60 px box per def in the selection (`selectionGroups`, `compareSelectionOrder`), centered between the
+  build menu and factory panel columns, wrapping upward when a row is full. Each box is the def's icon
+  (one textured quad) and a count in the bottom-right corner. Icons are rendered once at startup
+  (`newIconSet`, after the unit renderer): each def's V5 model, in the local player's team color,
+  through the normal instanced renderer into a 128 px render texture with an orthographic camera
+  fitted to the model's bounds (`iconCamera`), mipmapped and drawn scaled down. Click = narrow the
+  selection to that def; shift+click or right-click = remove that def. The panel counts as UI for
+  clicks (no box select or orders through it).
 - **Build menu** (bottom-left, U2): shown whenever the selection holds a builder, hidden otherwise.
   With two or more builder types it has a tab strip. The last clicked type is remembered (`buildTab`)
   and falls back to the first tab when that type leaves the selection. A build order from a tab goes

@@ -48,6 +48,7 @@ func main() {
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
+	demoSel := flag.Int("demo-selection", 0, "with -screenshot: spawn this many combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, and select every own unit (U4 selection panel)")
 	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
@@ -184,6 +185,14 @@ func main() {
 			if *dist == 0 && *demoXfer == "transit" {
 				*dist = 10
 			}
+		}
+	}
+
+	// -demo-selection spawns a mixed army next to the commander (U4); the
+	// client selects every own unit.
+	if *demoSel > 0 && *shot != "" {
+		if dir, ok := demoSelection(world, game, *demoSel); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
 
