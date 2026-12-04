@@ -211,7 +211,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **G2** — double-click selects all similar units on screen. `clickTracker` + `sameTypeOnScreen` / `doubleClickSelect` in `client/selection.go`; interval 0.3 s, 6 px tolerance; shift+double-click adds.
     - [ ] Follow-up (G2): make `doubleClickInterval` a user setting once a settings menu exists.
     - [ ] Follow-up (G2): unfinished structures of the same def are selected too; exclude blueprints if that feels wrong in play.
-  - [ ] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed.
+  - [x] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed. Tab logic in `client/buildmenu.go`; factories are not builders (they keep the factory panel); `-demo-builders` screenshot flag.
+    - [ ] Follow-up (U2): the commander is recognized by its def ID (`"commander"`). An `IsCommander` flag on `protocol.DefInfo` would be cleaner (U4 needs the same rank).
+    - [ ] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1.
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
   - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
 - **Client: art**

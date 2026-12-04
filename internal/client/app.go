@@ -51,6 +51,10 @@ type Config struct {
 	// DemoOrbital selects only the local player's orbital units (cmd/game
 	// builds an orbital launcher and some orbital units first).
 	DemoOrbital bool
+	// DemoBuilders selects only the local player's mobile units (cmd/game
+	// has a factory build a fabricator first), so the build menu shows one
+	// tab per builder type.
+	DemoBuilders bool
 
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
@@ -365,7 +369,7 @@ func (a *App) draw(alpha float64) {
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
-	help := "left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   S: stop   A: attack-move   B: build   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
+	help := "left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   S: stop   A: attack-move   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}
