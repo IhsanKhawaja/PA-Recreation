@@ -1058,6 +1058,10 @@ Cause: the I1 hologram bake pass copied the icon render texture with a positive-
 - **Went wrong:** the old pole test assumed a small tilt at default distance; it now sets max zoom-out. Did not fix help-line clipping.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-03 - R1 unit naming
+
+Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot, fab_vehicle, light_tank, fab_air, fighter, bomber, fab_ship, frigate, destroyer, laser_tower) and set the display names (Rigger, Scrapper, Lobber, Wrench, Bulwark, Hoverwright, Kite, Anvil, Shipwright, Sentinel, Cutlass, Laser Tower). `DefInfo.Name` already was the display name and the client already shows only that, so no protocol change. Go constant names are unchanged. `vehicle_scout` (now "Scout") has no table slot, so it stays until R2. Sweep 1-40 is identical to main except for the renamed IDs in the "built" line. The simbench -ai 1,2 hash changes because the IDs are hashed. Added TestDisplayNames. Steering: PM-delegated subagent, no human steering.
+
 
 ## 2026-12-03 — AT1: atmospheres on non-moon planets (👁🔒)
 - **Worked:** whether a body has air is data: an additive `Atmosphere` field on `protocol.TerrainData` (static, sent once per body), filled from `sim.HomeAtmosphere` for the home planet; the moon's zero value means airless. The sim never reads it, so state hashes are unchanged from main. The client draws one 64×64 sphere per airy body at 1.06 R with a small shader: per pixel it intersects the view ray with the shell and the sea-level sphere, and the air path length (as a fraction of the grazing path) gives a soft limb glow that fades to 0 at the shell edge. The sun angle at the path's midpoint gives blue day, a red terminator band and a 12% night rim. Drawing only the back faces, with the depth test on and depth writes off, means the planet, units and decals always occlude the glow. The same trick gives a blue sky above the horizon when the camera is inside the shell, with no pop at the boundary (tested). A pure Go mirror (`atmoGlow`) is tested for the limb profile, continuity and sun-side weighting.

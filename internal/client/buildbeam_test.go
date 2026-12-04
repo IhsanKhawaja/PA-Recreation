@@ -42,12 +42,12 @@ func TestBeamFor(t *testing.T) {
 	}{
 		{"idle builder", beamTestView(1, "commander", 1, up, 0), 0, mathx.Vec3{}},
 		{"commander on a site", beamTestView(1, "commander", 1, up, 10), countNozzles("commander"), site.center},
-		{"fabricator: one beam per nozzle", beamTestView(2, "bot_fabricator", 1, up, 10), countNozzles("bot_fabricator"), site.center},
+		{"fabricator: one beam per nozzle", beamTestView(2, "fab_bot", 1, up, 10), countNozzles("fab_bot"), site.center},
 		{"target not drawn", beamTestView(1, "commander", 1, up, 99), 0, mathx.Vec3{}},
 		{"target on another body", beamTestView(1, "commander", 1, up, 11), 0, mathx.Vec3{}},
-		{"assisting a producing factory: to its build point", beamTestView(2, "bot_fabricator", 1, up, 12), countNozzles("bot_fabricator"), buildPoint},
+		{"assisting a producing factory: to its build point", beamTestView(2, "fab_bot", 1, up, 12), countNozzles("fab_bot"), buildPoint},
 		{"factory producing", beamTestView(5, "bot_factory", 1, up, 5), countNozzles("bot_factory"), mathx.Vec3{}},
-		{"no nozzles: one beam from the top", beamTestView(3, "bot_raider", 1, up, 10), 1, site.center},
+		{"no nozzles: one beam from the top", beamTestView(3, "assault_bot", 1, up, 10), 1, site.center},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
