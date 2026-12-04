@@ -1160,3 +1160,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** first banner position overlapped the low-metal warning and the body label; moved lower. "Lost" is heuristic (a vanished own unit counts only if it was under 50% health or recently hit) so deleting healthy structures does not alert; a one-shot kill of a healthy unit is missed.
 - **Cut:** click-to-jump (optional) to avoid touching the camera, which CAM6 is changing.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## W1: world sizes (Small 45 / Medium 64 / Large 80)
+- **Task:** Medium world is today's Large; setup sizes rescaled.
+- **What changed:** `setupFreqs` is now 45/64/80 (Medium stays the setup default). `sim.DefaultFreq` untouched, so simbench hashes are unchanged. Sim cost at freq 80 (AI vs AI, 3000 ticks): 192 us/tick vs 55 us at freq 45, far under the 50 ms tick budget.
+- **Steering:** PM decided the sizes.
