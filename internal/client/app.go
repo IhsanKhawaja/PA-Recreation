@@ -33,6 +33,9 @@ type Config struct {
 	ScreenshotFrames int
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
+	// SystemView (-demo-system, S1) frames the whole home orbit around the
+	// sun, with orbit rings, instead of the focused body.
+	SystemView bool
 	// Focus is the body the camera starts on (0 = the local player's start body).
 	Focus protocol.BodyID
 
@@ -262,6 +265,9 @@ func (a *App) Run() {
 		}
 	}()
 
+	if a.cfg.SystemView {
+		a.setupSystemView() // sundraw.go
+	}
 	dt := 1.0 / float64(a.cfg.TickRate)
 	if a.cfg.ScreenshotPath != "" {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
@@ -297,6 +303,9 @@ func (a *App) Run() {
 		alpha := a.acc / dt
 
 		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
+		if a.cfg.SystemView {
+			a.cam.Target = vec(sunPosition(a.curr))
+		}
 		a.cam.Update(frame, a.bodyRadius(a.focus), a.camControls(paused))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.anim.update(a.units, animStep(frame, paused))
@@ -414,7 +423,13 @@ func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
 
-	rl.BeginMode3D(a.cam.Camera3D())
+	cam := a.cam.Camera3D()
+	rl.BeginMode3D(cam)
+	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
+	a.drawSun(cam)
+	if a.cfg.SystemView {
+		a.drawOrbitRings(alpha)
+	}
 	for _, pm := range a.planets {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
@@ -433,6 +448,7 @@ func (a *App) draw(alpha float64) {
 	a.drawPlacementGhost(alpha)
 	a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
 	rl.EndMode3D()
+	a.endScene() // studio light for the selection panel's 3D icons
 	a.drawBars()
 
 	rl.DrawFPS(12, 12)

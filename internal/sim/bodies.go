@@ -27,11 +27,34 @@ const (
 	moonSubdivBelowHome                 = 1 // half the radius at one level less keeps the home planet's cell size
 )
 
+// The sun (S1) sits at the system origin. It is not a Body: nothing lives on
+// it or targets it, it only anchors the home planet's orbit and the client's
+// lighting. With Config.Sun the home planet orbits it slowly; the moon keeps
+// its orbit around the home planet, so it follows along.
+const (
+	HomeOrbitFactor = 24.0  // home orbit radius (sun to planet center) / home radius
+	HomePeriodTicks = 36000 // one year = 30 minutes of game time
+	HomeOrbitPhase  = -2.34 // angle at tick 0, radians: the sun starts where the client's old fixed light came from
+)
+
+// homeOrbit is body 1's orbit around the sun, or nil without Config.Sun.
+// Parent 0 means the system origin (see updateBodies).
+func homeOrbit(cfg Config) *Orbit {
+	if !cfg.Sun {
+		return nil
+	}
+	return &Orbit{
+		Radius:      float64(cfg.PlanetRadius * HomeOrbitFactor),
+		PeriodTicks: HomePeriodTicks,
+		Phase:       HomeOrbitPhase,
+	}
+}
+
 // Orbit is a circular orbit around a parent body. Position and velocity are a
 // pure function of the tick (no accumulated floats, so no drift): see At.
 type Orbit struct {
-	Parent      protocol.BodyID
-	Radius      float64 // center to center
+	Parent      protocol.BodyID // 0 = the sun at the system origin
+	Radius      float64         // center to center
 	PeriodTicks uint64
 	Phase       float64 // angle at tick 0, radians
 	Inclination float64 // tilt of the orbit plane about the X axis, radians
@@ -79,7 +102,8 @@ func newMoon(cfg Config) *Body {
 }
 
 // updateBodies moves every body for the current tick. Orbiting bodies are
-// placed from their orbit formula relative to their parent; others integrate
+// placed from their orbit formula relative to their parent (parent 0 = the
+// sun at the origin); others integrate
 // their velocity. Bodies are sorted by ID and a parent always has a lower ID
 // than its satellites, so a parent is already updated when its moon is.
 func (w *World) updateBodies(integrate bool) {
