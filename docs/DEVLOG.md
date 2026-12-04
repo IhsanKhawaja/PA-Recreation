@@ -1142,3 +1142,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Cleanup:** 112 merged remote branches, about 115 stale worktrees and 132 merged local branches were deleted (Ihsan's permission). Kept: the locked lane-a/b/c worktrees and 3 unmerged local branches.
 - **What went wrong this session (honest):** several 👁 PRs reached Ihsan with screenshots that didn't show the feature; a 10-second demo window ran over a minute because the timeout didn't kill raylib; Ihsan merged #112 before a follow-up commit landed, so it needed a second PR (#115).
 - **Steering:** Ihsan gave the handoff tasks and the Round 7 feedback directly; written up by the PM.
+
+## W1: world sizes (Small 45 / Medium 64 / Large 80)
+- **Task:** Medium world is today's Large; setup sizes rescaled.
+- **What changed:** `setupFreqs` is now 45/64/80 (Medium stays the setup default). `sim.DefaultFreq` untouched, so simbench hashes are unchanged. Sim cost at freq 80 (AI vs AI, 3000 ticks): 192 us/tick vs 55 us at freq 45, far under the 50 ms tick budget.
+- **Steering:** PM decided the sizes.

@@ -294,7 +294,7 @@ func main() {
 }
 
 // setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
-var setupFreqs = [3]int{32, 45, 64}
+var setupFreqs = [3]int{45, 64, 80}
 
 // menuSkipped reports whether any flag other than -seed/-ai/-moon/-sun/-fog/-settings
 // was set (a demo, screenshot or camera flag): those runs skip the main menu (G11).
