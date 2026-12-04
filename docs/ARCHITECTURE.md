@@ -135,8 +135,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Hash` (the AI reads them through its snapshot). `BenchmarkVisionUpdate`: ~0.40 ms per update with 500
   units. `Snapshot()` is the unfiltered view (`snapshot(0)`); `SnapshotFor(p)` leaves out enemy units in
   fogged cells and enemy projectiles over fogged cells, fills `OrderQueue`, `Orders`, `Queue`,
-  `QueueProgress` and `Rally` only for p's own units, shows an own order aimed at a hidden enemy at the
-  ordering unit's position, and zeroes other players' `Metal`/`Energy` (ID, `Alive`, `Kills` stay).
+  `QueueProgress` and `Rally` only for p's own units, shows an own order aimed at a hidden enemy, or at a
+  target that is gone (it may have died in the fog; the chase and `updateEngage` keep `o.Pos` on the live
+  target regardless of vision), at the ordering unit's position, keeps a visible enemy's `Building` only if its
+  target is visible, and zeroes other players' `Metal`/`Energy` (ID, `Alive`, `Kills` stay).
+  `ai.Driver.SnapshotFor` fails closed: it panics if the wrapped sim can't filter (`CanFilter`).
   `StartPositions()` returns each player's start (known map info for the AI). Combat does not consult
   vision (see the TASKS follow-up).
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:

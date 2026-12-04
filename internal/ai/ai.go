@@ -1797,13 +1797,20 @@ func (d *Driver) addBodies(snap protocol.Snapshot) {
 // Snapshot returns the wrapped sim's snapshot.
 func (d *Driver) Snapshot() protocol.Snapshot { return d.sim.Snapshot() }
 
-// SnapshotFor returns the wrapped sim's snapshot for viewer if it is a
-// ViewSource, else the unfiltered snapshot.
+// SnapshotFor returns the wrapped sim's snapshot for viewer. It fails
+// closed: if the sim is not a ViewSource it cannot filter, so it panics
+// rather than hand out an unfiltered view labelled as viewer's (G7). Check
+// CanFilter first if the sim may not be a ViewSource.
 func (d *Driver) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
-	if vs, ok := d.sim.(ViewSource); ok {
-		return vs.SnapshotFor(viewer)
+	vs, ok := d.sim.(ViewSource)
+	if !ok {
+		panic("ai.Driver.SnapshotFor: the wrapped sim cannot filter by viewer (not an ai.ViewSource)")
 	}
-	s := d.sim.Snapshot()
-	s.Viewer = viewer
-	return s
+	return vs.SnapshotFor(viewer)
+}
+
+// CanFilter reports whether the wrapped sim is a ViewSource, so SnapshotFor works.
+func (d *Driver) CanFilter() bool {
+	_, ok := d.sim.(ViewSource)
+	return ok
 }

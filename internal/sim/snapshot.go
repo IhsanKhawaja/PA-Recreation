@@ -24,8 +24,10 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     sees (its own projectiles always);
 //   - OrderQueue, Orders, Queue, QueueProgress and Rally are only filled for
 //     the viewer's own units (enemy intentions are not visible), and an own
-//     order aimed at an enemy the team cannot see shows the ordering unit's
-//     own position instead of the target's;
+//     order aimed at an enemy the team cannot see, or at a target that is
+//     gone (it may have died in the fog), shows the ordering unit's own
+//     position instead of the target's;
+//   - a visible enemy's Building is only kept when its target is visible;
 //   - other players' economy is zeroed: only ID, Alive and Kills remain
 //     (who is still in the game and the score are public; stockpiles and
 //     income would reveal the enemy's base size).
@@ -82,6 +84,13 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Pos: u.Pos, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
 			Building: u.building,
+		}
+		if us.Building != 0 && viewer != 0 && u.Owner != viewer {
+			// A visible enemy builder's target must be visible too, or its ID
+			// would reveal a hidden construction (G7).
+			if t := w.Unit(us.Building); t == nil || !w.unitVisibleTo(viewer, t) {
+				us.Building = 0
+			}
 		}
 		if viewer == 0 || u.Owner == viewer { // intentions: own units only
 			start := len(orders)
@@ -145,10 +154,11 @@ var orderKinds = [...]protocol.OrderKind{
 // Moves the sim inserted in front of another order (a builder's approach to
 // its site, an attacker's or follower's chase leg) are left out: the order behind them
 // already shows where the unit is going. Orders with a live Target show the
-// target's current position, unless the target is a unit viewer's team
-// cannot see (then u's own position, so the order line leaks nothing; viewer
-// 0 sees every target); build orders show the site on the ground and the
-// facing the structure will get.
+// target's current position. If viewer's team cannot see the target, or the
+// target is gone (died, maybe in the fog: the stored o.Pos follows a chased
+// target regardless of vision), they show u's own position instead, so the
+// order line leaks nothing (G7; viewer 0 sees everything). Build orders show
+// the site on the ground and the facing the structure will get.
 func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer protocol.PlayerID) []protocol.OrderState {
 	for i, o := range u.Orders {
 		if int(o.Kind) >= len(orderKinds) || orderKinds[o.Kind] == protocol.OrderNone {
@@ -164,11 +174,20 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
 		t := w.Unit(o.Target)
-		if t != nil && o.Target != 0 {
-			st.Pos = t.Pos
-			if !w.unitVisibleTo(viewer, t) {
+		switch {
+		case o.Target == 0 || o.Kind == OrderBuild:
+			// No target, or an own construction site (handled below).
+		case t == nil:
+			// The target is gone. o.Pos may be where combat.go's chase last
+			// saw it, fog or not, so it could reveal where a hidden enemy
+			// died: show the ordering unit's own position instead (G7).
+			if viewer != 0 {
 				st.Pos = u.Pos
 			}
+		case w.unitVisibleTo(viewer, t):
+			st.Pos = t.Pos
+		default:
+			st.Pos = u.Pos // a target the viewer can't see (G7)
 		}
 		if o.Kind == OrderBuild {
 			switch b := w.Body(o.Body); {
