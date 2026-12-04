@@ -184,7 +184,7 @@ func (w *World) fire(u, t *Unit) {
 		// The grid built at the start of updateCombat is current: nothing
 		// has moved yet this tick.
 		if hit, _ := w.traceHit(u.Body, u.Owner, mask, from, hitCenter(t)); hit != nil {
-			w.damage(hit, wp.Damage, u.Owner)
+			w.hit(hit, wp.Damage, u.Owner, u.ID)
 		}
 		return
 	}
@@ -254,7 +254,7 @@ func (w *World) updateProjectiles() {
 		}
 		next := p.advance()
 		if hit, _ := w.traceHit(p.Body, p.Owner, p.Layers, p.Pos, next); hit != nil {
-			w.damage(hit, p.Damage, p.Owner) // overkill on an already-dying unit is fine
+			w.hit(hit, p.Damage, p.Owner, p.Shooter) // overkill on an already-dying unit is fine
 			continue
 		}
 		if p.Age >= p.ToAim {

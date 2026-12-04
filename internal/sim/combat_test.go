@@ -66,9 +66,8 @@ func TestTurretKillsBot(t *testing.T) {
 	if !sawProjectile {
 		t.Error("turret killed the bot without any projectile in the snapshot")
 	}
-	if turret.Health != turret.Def.MaxHealth {
-		t.Errorf("turret took damage from an out-of-range bot: %v", turret.Health)
-	}
+	// C3: the bot retaliates, chasing within its leash, so it may land hits
+	// on the way in; the turret still wins.
 }
 
 // A fighter (air-only weapon) ignores a land unit in range, but does shoot an

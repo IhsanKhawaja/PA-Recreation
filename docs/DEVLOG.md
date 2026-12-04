@@ -976,6 +976,11 @@ Worked: pure tooltip builder (client/tooltip.go) plus a client-side description 
 Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
 Steering: PM-delegated subagent, no human steering.
 
+## 2026-12-03 - C3 retaliation
+
+Worked: hits record the shooter (hit/hitBy); next tick victims and idle or attack-moving friendly units within max(sight, 1.5x range) (combat grid query, first alert wins by ID) get an alert, which starts an OrderEngage with a leash of max(sight, 2x range) around where the chase began (engageLeash). Plain moves, builders and structures never chase; an alert expires after 3 s. Fog: the engagement tracks the attacker true position (the hit is the reveal), bounded by the leash. Leash exit stops the unit (no walk back).
+Went wrong: TestTurretKillsBot asserted an out-of-range bot never damages the turret; with retaliation it chases, so that assertion was dropped.
+Steering: PM-delegated subagent, no human steering.
 ## 2026-12-03 - L1 brighter world + S2 unit shadows 👁
 - **Session/branch:** `client/l1-s2-light-shadows`; client only (`shadows.go`, `sun.go`, `fog.go`, `shader.go`, `app.go`, `cmd/game/main.go`) plus docs.
 - **What worked:** L1 is three knobs (fog light, the two night ambients) plus a `lightExposure` multiplier substituted into the lit shader; tests pin the proportions. S2 is one decal blob per unit (`decalBatch.blob`), offset away from the sun, faded on the night side, smaller and fainter for air; one batch per frame. About +0.9 ms/frame at 500 units uncapped (4.5 to 5.4 ms). New `-demo-sun <deg>` flag fixes the sun angle at the commander so day/terminator/night shots are reproducible (the real sun starts at night over the base).
