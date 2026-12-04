@@ -975,3 +975,9 @@ Agent-driven development log. One entry per task.
 Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
 Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - F1 vision +67%, V7 raider 50% bigger
+
+Worked: one VisionScale constant (1.67) in defs.Vision() keeps unit ratios; a client-only visualScale map (bot_raider 1.5) scales model parts at table build, so icons, rigs and bounds follow and the sim radius is unchanged. 40-seed sweep: main had 1 unfinished (seed 38), branch 0.
+Went wrong: TestAIvsAIKillsACommander (seed 1) now ends near tick 23000 instead of 13000, so its limit went to 40000; model tests assumed footprint <= 1.3 radii and needed a visualScale allowance.
+Steering: PM-delegated subagent, no human steering.

@@ -1,6 +1,7 @@
 package defs
 
 import (
+	"math"
 	"slices"
 	"testing"
 
@@ -335,13 +336,13 @@ func TestVision(t *testing.T) {
 		d    Def
 		want float64
 	}{
-		{Def{Kind: protocol.DefUnit}, DefaultUnitVision},
-		{Def{Kind: protocol.DefStructure}, DefaultStructureVision},
-		{Def{Kind: protocol.DefUnit, SightRange: 250}, 250},
-		{Def{Kind: protocol.DefUnit, SightRange: 250, VisionRadius: 40}, 40}, // an explicit radius wins
+		{Def{Kind: protocol.DefUnit}, float64(DefaultUnitVision * VisionScale)},
+		{Def{Kind: protocol.DefStructure}, float64(DefaultStructureVision * VisionScale)},
+		{Def{Kind: protocol.DefUnit, SightRange: 250}, float64(250 * VisionScale)},
+		{Def{Kind: protocol.DefUnit, SightRange: 250, VisionRadius: 40}, float64(40 * VisionScale)}, // an explicit radius wins
 	}
 	for i, c := range cases {
-		if got := c.d.Vision(); got != c.want {
+		if got := c.d.Vision(); math.Abs(got-c.want) > 1e-9 {
 			t.Errorf("case %d: Vision() = %v, want %v", i, got, c.want)
 		}
 	}
