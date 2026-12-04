@@ -6,24 +6,77 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
-// unitRenderer draws units with one DrawMeshInstanced call per
-// (chassis, team color, finished/ghost) bucket that has any units.
+// unitRenderer draws unit models (models.go) instanced: every part of every
+// unit goes into a bucket keyed by (primitive mesh, palette color,
+// finished/ghost), and each non-empty bucket is one DrawMeshInstanced call.
+// The number of draw calls depends on how many meshes and colors are in use
+// (at most numMeshKinds x palette size x 2), not on the number of units.
 type unitRenderer struct {
-	meshes   [meshCylinder + 1]rl.Mesh
+	meshes   [numMeshKinds]rl.Mesh
 	material borrowedMaterial
-	buckets  [][]rl.Matrix // indexed by bucketIndex; reused every frame
-	scratch  []rl.Matrix   // reused by other instanced draws (metal spots)
+	buckets  [][]rl.Matrix // indexed by partBucket; reused every frame
+	scratch  []rl.Matrix   // reused by other instanced draws (metal spots, drawModel)
 	light    *lighting
+
+	// Go-owned vertex buffers of the wedge mesh, kept alive while it is loaded.
+	wedgeVerts, wedgeNormals []float32
 }
 
-const numChassis = len(chassisShapes)
+// Fixed accent colors, indexed by colorClass (team classes are filled per owner).
+var accentColors = [numColorClasses]rl.Color{
+	colGrey:  rl.NewColor(150, 153, 160, 255),
+	colDark:  rl.NewColor(56, 58, 66, 255),
+	colLight: rl.NewColor(218, 218, 210, 255),
+	colPanel: rl.NewColor(38, 54, 100, 255),
+	colBuild: rl.NewColor(255, 196, 50, 255),
+	colGlow:  rl.NewColor(110, 230, 255, 255),
+}
 
-func bucketIndex(c protocol.Chassis, owner protocol.PlayerID, ghost bool) int {
-	ci := int(c)
-	if ci >= numChassis {
-		ci = int(protocol.ChassisSphere)
+// glowEmissive is how much glowing parts (nozzles, emitters) ignore the sun.
+const glowEmissive = 0.85
+
+// ghostAlpha is the opacity of units still under construction.
+const ghostAlpha = 120
+
+// paletteSize is the number of distinct part colors: every class for every
+// owner (non-team classes only use owner slot 0).
+var paletteSize = int(numColorClasses) * len(teamColors)
+
+// paletteIndex is the palette slot of a part of class c owned by owner.
+func paletteIndex(c colorClass, owner protocol.PlayerID) int {
+	o := 0
+	if c.teamClass() {
+		o = int(owner) % len(teamColors)
+		if o < 0 {
+			o = 0
+		}
 	}
-	i := (ci*len(teamColors) + int(owner)%len(teamColors)) * 2
+	return int(c)*len(teamColors) + o
+}
+
+// paletteColor is the color of palette slot i (the inverse of paletteIndex).
+func paletteColor(i int) (rl.Color, colorClass) {
+	c := colorClass(i / len(teamColors))
+	team := teamColors[i%len(teamColors)]
+	switch c {
+	case colTeam:
+		return team, c
+	case colTeamDark:
+		return darken(team), c
+	}
+	return accentColors[c], c
+}
+
+// darken is the colTeamDark shade of a team color (55%). The math is in int:
+// uint8 products would overflow.
+func darken(c rl.Color) rl.Color {
+	d := func(x uint8) uint8 { return uint8(int(x) * 11 / 20) }
+	return rl.NewColor(d(c.R), d(c.G), d(c.B), c.A)
+}
+
+// partBucket is the bucket of a part with mesh m and palette slot pal.
+func partBucket(m meshKind, pal int, ghost bool) int {
+	i := (int(m)*paletteSize + pal) * 2
 	if ghost {
 		i++
 	}
@@ -33,19 +86,40 @@ func bucketIndex(c protocol.Chassis, owner protocol.PlayerID, ghost bool) int {
 func newUnitRenderer(l *lighting) *unitRenderer {
 	r := &unitRenderer{
 		material: newBorrowedMaterial(l.instanced),
-		buckets:  make([][]rl.Matrix, numChassis*len(teamColors)*2),
+		buckets:  make([][]rl.Matrix, int(numMeshKinds)*paletteSize*2),
 		light:    l,
 	}
-	r.meshes[meshSphere] = rl.GenMeshSphere(1, 10, 14)
+	// Few segments on purpose: the look is low-poly, and it keeps 500 units cheap.
+	r.meshes[meshSphere] = rl.GenMeshSphere(1, 8, 12)
 	r.meshes[meshCube] = rl.GenMeshCube(1, 1, 1)
-	r.meshes[meshCone] = rl.GenMeshCone(1, 1, 14)
-	r.meshes[meshCylinder] = rl.GenMeshCylinder(1, 1, 16)
+	r.meshes[meshCone] = rl.GenMeshCone(1, 1, 12)
+	r.meshes[meshCylinder] = rl.GenMeshCylinder(1, 1, 12)
+	r.meshes[meshWedge] = r.genWedge()
 	return r
+}
+
+// genWedge uploads the wedge mesh built in models.go (wedgeTriangles).
+func (r *unitRenderer) genWedge() rl.Mesh {
+	pos, nrm := wedgeTriangles()
+	for i := range pos {
+		r.wedgeVerts = append(r.wedgeVerts, float32(pos[i].X), float32(pos[i].Y), float32(pos[i].Z))
+		r.wedgeNormals = append(r.wedgeNormals, float32(nrm[i].X), float32(nrm[i].Y), float32(nrm[i].Z))
+	}
+	// A standalone Mesh for the same cgo reason as in newPlanetMesh.
+	mesh := &rl.Mesh{
+		VertexCount:   int32(len(pos)),
+		TriangleCount: int32(len(pos) / 3),
+		Vertices:      &r.wedgeVerts[0],
+		Normals:       &r.wedgeNormals[0],
+	}
+	rl.UploadMesh(mesh, false)
+	return *mesh
 }
 
 func (r *unitRenderer) unload() {
 	for i := range r.meshes {
-		rl.UnloadMesh(&r.meshes[i])
+		mesh := r.meshes[i] // standalone copy (see genWedge)
+		rl.UnloadMesh(&mesh)
 	}
 	r.material.unload()
 }
@@ -60,34 +134,84 @@ func toMatrix(a affine) rl.Matrix {
 	}
 }
 
-// draw renders every unit view. Finished units go first; translucent ghosts
-// (under construction) after them so they blend over what is behind.
+// draw renders every unit view's model. Finished units go first;
+// translucent ghosts (under construction) after them so they blend over
+// what is behind.
 func (r *unitRenderer) draw(units []unitView) {
+	r.begin()
+	for i := range units {
+		v := &units[i]
+		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1)
+	}
+	r.flush()
+}
+
+// begin empties the buckets for a new batch.
+func (r *unitRenderer) begin() {
 	for i := range r.buckets {
 		r.buckets[i] = r.buckets[i][:0]
 	}
-	for i := range units {
-		v := &units[i]
-		ghost := v.state.Built < 1
-		b := bucketIndex(v.info.Chassis, v.state.Owner, ghost)
-		r.buckets[b] = append(r.buckets[b], toMatrix(v.xform))
+}
+
+// add queues every part of m, placed by frame (unit frame -> world; see
+// modelFrame), for the next flush.
+func (r *unitRenderer) add(m *model, frame affine, owner protocol.PlayerID, ghost bool) {
+	for i, p := range m.parts {
+		b := partBucket(p.mesh, paletteIndex(p.color, owner), ghost)
+		r.buckets[b] = append(r.buckets[b], toMatrix(frame.then(m.local[i])))
 	}
+}
+
+// flush draws every queued part: opaque buckets, then ghost buckets.
+func (r *unitRenderer) flush() {
 	for pass := 0; pass < 2; pass++ {
 		for b, mats := range r.buckets {
 			if len(mats) == 0 || b%2 != pass {
 				continue
 			}
-			chassis := protocol.Chassis(b / 2 / len(teamColors))
-			col := teamColors[(b/2)%len(teamColors)]
+			mesh := meshKind(b / 2 / paletteSize)
+			col, class := paletteColor((b / 2) % paletteSize)
 			if pass == 1 {
-				col.A = 120
+				col.A = ghostAlpha
 			}
-			r.drawBucket(shapeOf(chassis).mesh, col, mats)
+			r.drawParts(mesh, col, class.glows(), mats)
 		}
+	}
+}
+
+// drawParts is one instanced draw of mesh m in color col.
+func (r *unitRenderer) drawParts(m meshKind, col rl.Color, glow bool, mats []rl.Matrix) {
+	if glow {
+		r.light.setEmissive(glowEmissive)
+	}
+	r.drawBucket(m, col, mats)
+	if glow {
+		r.light.setEmissive(0)
 	}
 }
 
 func (r *unitRenderer) drawBucket(m meshKind, col rl.Color, mats []rl.Matrix) {
 	r.material.GetMap(rl.MapDiffuse).Color = col
 	rl.DrawMeshInstanced(r.meshes[m], r.material.Material, mats, len(mats))
+}
+
+// drawModel draws def's model right away, outside the batched unit pass:
+// one draw call per part, so it is for a handful of models (placement
+// holograms, render-to-texture icons), not for armies. chassis picks the
+// fallback model when def has none. frame maps the unit frame to world
+// space (modelFrame). Team-colored parts take tint; with mono every part
+// takes tint (a hologram). alpha applies to every part (255 = opaque).
+func (r *unitRenderer) drawModel(def protocol.DefID, chassis protocol.Chassis, frame affine, tint rl.Color, mono bool, alpha uint8) {
+	m := modelOf(def, chassis)
+	for i, p := range m.parts {
+		col, glow := tint, false
+		if !mono && !p.color.teamClass() {
+			col, glow = accentColors[p.color], p.color.glows()
+		} else if !mono && p.color == colTeamDark {
+			col = darken(tint)
+		}
+		col.A = alpha
+		r.scratch = append(r.scratch[:0], toMatrix(frame.then(m.local[i])))
+		r.drawParts(p.mesh, col, glow, r.scratch)
+	}
 }

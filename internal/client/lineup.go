@@ -125,6 +125,12 @@ func (a *App) runLineup() {
 	center := lo.Add(hi).Scale(0.5)
 	span := math.Max(hi.X-lo.X, hi.Z-lo.Z)
 	cam := OrbitCamera{Yaw: math.Pi/2 - 0.3, Pitch: 0.55, Dist: span * 0.95, MinDist: span * 0.1, MaxDist: span * 4}
+	if a.cfg.CamDist != 0 { // -dist: a fraction of the lineup's span
+		cam.Dist = a.cfg.CamDist * span
+	}
+	if a.cfg.CamYaw != 0 || a.cfg.CamPitch != 0 {
+		cam.Yaw, cam.Pitch = a.cfg.CamYaw, a.cfg.CamPitch
+	}
 	cam.Target = vec(center)
 	camRadius := span * 0.3 // only scales orbit/zoom speed
 

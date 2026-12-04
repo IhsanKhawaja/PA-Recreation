@@ -20,7 +20,8 @@ type unitView struct {
 	center mathx.Vec3 // world-space center of the drawn shape (for picking)
 	local  mathx.Vec3 // the same center, planet-local (for aiming new shots)
 	radius float64    // picking radius: covers the drawn shape
-	xform  affine     // mesh space -> world space for the chassis mesh
+	model  *model     // what it looks like (models.go)
+	xform  affine     // unit frame -> world space for its model (modelFrame)
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
 }
@@ -63,17 +64,20 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 	if r <= 0 {
 		r = 5
 	}
-	shape := shapeOf(info.Chassis)
+	m := modelOf(u.Def, info.Chassis)
 	s := buildScale(u.Built)
 	up := local.Norm()
-	half := shape.height * r * s / 2
+	k := r * s
+	mid := (m.lo.Y + m.hi.Y) / 2 * k // the model's vertical middle (air models float above their origin)
+	half := (m.hi.Y - m.lo.Y) / 2 * k
 	return unitView{
 		state:  u,
 		info:   info,
-		center: ground.Add(up.Scale(half)),
-		local:  local.Add(up.Scale(half)),
-		radius: max(half, r*s*1.2),
-		xform:  instanceTransform(shape, ground, up, fwd, r, s),
+		center: ground.Add(up.Scale(mid)),
+		local:  local.Add(up.Scale(mid)),
+		radius: max(half, k*1.2),
+		model:  m,
+		xform:  modelFrame(ground, up, fwd, r, s),
 		ground: ground,
 		up:     up,
 	}
