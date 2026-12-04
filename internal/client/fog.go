@@ -80,7 +80,7 @@ func (m *fogMask) clear(pos mathx.Vec3, neighbors [][]int32) bool {
 // Fogged cells keep fogLight of their brightness and lose fogDesat of their
 // saturation: clearly darker, still readable (terrain is always known).
 const (
-	fogLight = 0.45
+	fogLight = 0.61 // L1: was 0.45; the fog loss is ~35% smaller counting the 1.05 exposure
 	fogDesat = 0.5
 )
 

@@ -33,9 +33,14 @@ type Config struct {
 	ScreenshotFrames int
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
+	CamTilt          float64 // initial camera tilt in degrees when non-zero (CAM2)
 	// SystemView (-demo-system, S1) frames the whole home orbit around the
 	// sun, with orbit rings, instead of the focused body.
 	SystemView bool
+	// DemoSunAngle (-demo-sun, L1/S2) is set to degrees >= 0 to put the sun
+	// that far from the zenith of player 1's commander (0 overhead, ~85 at
+	// the terminator, 120 night), for screenshots. Negative = the real sun.
+	DemoSunAngle float64
 	// Focus is the body the camera starts on (0 = the local player's start body).
 	Focus protocol.BodyID
 
@@ -63,6 +68,9 @@ type Config struct {
 	// DemoOrders selects only the local player's units that have orders
 	// (V2 order lines; cmd/game -demo-orders gives some units orders first).
 	DemoOrders bool
+	// DemoBox selects the local mobile units as a drag box would (G10):
+	// "before" keeps every one, "after" applies the combat/support majority.
+	DemoBox string
 	// DemoPause, in screenshot mode, opens the pause menu ("menu") or a
 	// Settings tab ("general", "graphics", "audio", "controls", "gameplay")
 	// after a few frames (U1).
@@ -95,6 +103,7 @@ type App struct {
 	terrain  []protocol.TerrainData
 	planets  []*planetMesh
 	cam      OrbitCamera
+	sys      systemCam       // free system camera (CAM1, systemcam.go)
 	focus    protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
 	prev     protocol.Snapshot
 	curr     protocol.Snapshot
@@ -185,6 +194,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 {
 		a.cam.Yaw, a.cam.Pitch = cfg.CamYaw, cfg.CamPitch
 	}
+	if cfg.CamTilt != 0 {
+		a.cam.Tilt = clampTilt(cfg.CamTilt * math.Pi / 180)
+	}
 	if cfg.CamDist != 0 {
 		a.cam.Dist = mathx.Clamp(cfg.CamDist*radius, a.cam.MinDist, a.cam.MaxDist)
 	}
@@ -267,6 +279,7 @@ func (a *App) Run() {
 	if a.cfg.SystemView {
 		a.setupSystemView() // sundraw.go
 	}
+	demoSunAngle = a.cfg.DemoSunAngle
 	dt := 1.0 / float64(a.cfg.TickRate)
 	if a.cfg.ScreenshotPath != "" {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
@@ -301,11 +314,8 @@ func (a *App) Run() {
 		}
 		alpha := a.acc / dt
 
-		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
-		if a.cfg.SystemView {
-			a.cam.Target = vec(sunPosition(a.curr))
-		}
-		a.cam.Update(frame, a.bodyRadius(a.focus), a.camControls(paused))
+		a.updateSystemCam(frame, alpha, a.camControls(paused))
+		a.tiltInput(paused) // CAM2
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.anim.update(a.units, animStep(frame, paused))
@@ -399,7 +409,11 @@ func findBody(s protocol.Snapshot, id protocol.BodyID) (protocol.BodyState, bool
 // body is picked, so ground orders and placement always target it.
 func (a *App) updateHover(alpha float64) {
 	a.hover = hoverInfo{}
-	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.cam.Camera3D())
+	a.hoverUnit, a.hoverGhost = -1, -1
+	if a.sys.on {
+		return // CAM1: nothing to pick in system view
+	}
+	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.camera3D())
 	origin, dir := mvec(ray.Position), mvec(ray.Direction)
 	bestDist := math.Inf(1)
 	for _, pm := range a.planets {
@@ -428,12 +442,12 @@ func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
 
-	cam := a.cam.Camera3D()
+	cam := a.camera3D()
 	rl.BeginMode3D(cam)
 	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
 	a.drawSun(cam)
-	if a.cfg.SystemView {
-		a.drawOrbitRings(alpha)
+	if a.sys.mix > 0 {
+		a.drawOrbitRings(alpha) // CAM1: always drawn in system view
 	}
 	for _, pm := range a.planets {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
@@ -445,17 +459,22 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
-	a.drawUnits()
-	a.drawBuildBeams()
-	a.drawCombat(alpha)
-	a.drawOrderLines(alpha) // orderlines.go (V2)
-	a.drawSelection(alpha)
-	a.drawPlacementGhost(alpha)
-	a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
-	a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
+	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view
+		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
+		a.drawUnits()
+		a.drawBuildBeams()
+		a.drawCombat(alpha)
+		a.drawOrderLines(alpha) // orderlines.go (V2)
+		a.drawSelection(alpha)
+		a.drawPlacementGhost(alpha)
+		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
+		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
+	}
 	rl.EndMode3D()
 	a.endScene() // studio light for the selection panel's 3D icons
-	a.drawBars()
+	if a.sys.mix < 0.3 {
+		a.drawBars()
+	}
 
 	rl.DrawFPS(12, 12)
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
@@ -487,7 +506,7 @@ func (a *App) draw(alpha float64) {
 		a.keys.keys[ActCamUp] != d.keys[ActCamUp] || a.keys.keys[ActCamDown] != d.keys[ActCamDown] {
 		orbit = k(ActCamLeft) + "/" + k(ActCamRight) + "/" + k(ActCamUp) + "/" + k(ActCamDown)
 	}
-	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit   scroll: zoom   %s: next planet   %s: cancel / menu",
+	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit   right-drag (nothing selected): tilt   scroll: zoom (far out: solar system)   %s: next planet   %s: cancel / menu",
 		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)

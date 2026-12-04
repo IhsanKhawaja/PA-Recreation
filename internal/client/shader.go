@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -51,7 +52,7 @@ void main() {
 `
 
 // litFS mirrors sunLight (sun.go); keep the two in step.
-const litFS = `#version 330
+const litFSSrc = `#version 330
 in vec3 fragNormal;
 in vec4 fragColor;
 in vec3 fragPos;
@@ -82,10 +83,13 @@ void main() {
         shadow *= smoothstep(r - w, r + w, miss);
     }
     vec3 light = ambient * vec3(0.8, 0.9, 1.25) + (1.0 - ambient) * diffuse * shadow * vec3(1.0, 0.97, 0.9);
-    light = mix(light, vec3(1.0), emissive);
+    light = mix(light * EXPOSURE, vec3(1.0), emissive);
     finalColor = vec4(fragColor.rgb * colDiffuse.rgb * light, fragColor.a * colDiffuse.a);
 }
 `
+
+// litFS is litFSSrc with the exposure constant (sun.go) filled in.
+var litFS = strings.ReplaceAll(litFSSrc, "EXPOSURE", fmt.Sprintf("%.3f", lightExposure))
 
 // lighting holds the two shaders. Materials borrow them; lighting owns them.
 type lighting struct {

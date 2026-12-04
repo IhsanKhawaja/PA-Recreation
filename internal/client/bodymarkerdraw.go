@@ -14,7 +14,7 @@ var bodyMarkerCol = rl.NewColor(200, 215, 255, 230)
 // body other than the focus whose center is off screen (2D pass; the logic
 // is edgeMarker in bodymarker.go).
 func (a *App) drawBodyMarkers(alpha float64) {
-	cam3 := a.cam.Camera3D()
+	cam3 := a.camera3D()
 	cam := a.camView()
 	project := func(p mathx.Vec3) screenPt {
 		s := rl.GetWorldToScreen(vec(p), cam3)

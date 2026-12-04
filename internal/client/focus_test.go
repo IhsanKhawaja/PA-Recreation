@@ -91,7 +91,7 @@ func TestReframeKeepsRelativeZoom(t *testing.T) {
 	c := NewOrbitCamera(500)
 	c.Dist = 2000 // 4 radii
 	c.Reframe(500, 250)
-	if math.Abs(c.Dist-1000) > 1e-9 || c.MinDist != 250*1.12 || c.MaxDist != 250*6 {
+	if math.Abs(c.Dist-1000) > 1e-9 || c.MinDist != 250*1.12 || c.MaxDist != 250*planetMaxZoom {
 		t.Fatalf("reframed to dist %v (min %v max %v), want 1000", c.Dist, c.MinDist, c.MaxDist)
 	}
 	c.Reframe(250, 500)
