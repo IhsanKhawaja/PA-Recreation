@@ -62,7 +62,8 @@ func approach(v, target, step float64) float64 {
 // rangePos is where u counts as being for weapon range and sight: its
 // position, except that an air unit counts as the ground point under it, so
 // altitude never changes who can hit whom (G4). Bombers hit what is below
-// them; AA reach does not depend on CruiseAltitude.
+// them; AA reach does not depend on CruiseAltitude. Orbital units are the
+// same (Alt = OrbitAltitude): range is measured from the ground point below.
 func (u *Unit) rangePos() mathx.Vec3 {
 	if u.Alt == 0 {
 		return u.Pos

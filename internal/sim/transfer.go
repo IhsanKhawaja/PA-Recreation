@@ -170,6 +170,9 @@ func (w *World) arrive(u *Unit, to *Body) {
 	dir := u.transit.dest
 	u.transit = transitState{}
 	u.Body = to.ID
+	if u.Layer == protocol.LayerOrbital {
+		u.Alt = layerOrbitAltitude(to)
+	}
 	r, cell := surfaceRadius(to, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
 	u.Forward = defaultForward(dir)

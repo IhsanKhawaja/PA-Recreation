@@ -1075,3 +1075,9 @@ Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot
 - **Went wrong:** wiring the orbital altitude (≈1.0 R) breaks the laser satellite: its Range 200 no longer reaches the ground. That needs a design choice, so it is computed and left unwired. `-demo-air` was already broken on main, so the air shot uses `-fakeunits`. Seed 31 of the sweep ran past 40000 ticks (it finishes at 45494, p2 win). The branch mean game length is 12.8 min vs 14.2 on main.
 - **Steering:** Ihsan's review via the PM; otherwise PM-delegated subagent.
 - **Icons over models (Ihsan, later in the same review):** the icon view no longer hides the models, S3 shadows and L2 lights. The icons draw over them, and the zoom-triggered icon view and the "Icons at all times" setting now go through the same path. Health bars stay hidden in the icon view. Cost at 500 fake units, 5 R out, vsync off: 2.2 → 10.6 ms per frame.
+
+## 2026-12-03 — AT1 v3: orbital layer at OrbitAltitude (👁🔒)
+- **Decision (Ihsan):** the orbital layer uses the per-body `OrbitAltitude`, and its range is measured from the ground point below, as air already is. The laser satellite keeps range 200.
+- **Worked:** `OrbitRadius(b)` is now Radius + `OrbitAltitude` (the moon keeps 1.3 R). Orbital units carry `Alt` = that altitude (set on spawn and on transfer arrival), so the existing air `rangePos` projection puts them at the base radius for range, sight and the combat grid. Targeting needed no change: only orbital-targeting weapons can hit orbit. The one missing piece was the projectile grid pad, which must include `maxAlt` for orbital too, or shots never found their target. New tests: altitude, laser range from the ground point (180 in, 230 out), determinism.
+- **Sweep 1-40 at 40000 ticks:** p1 19, p2 20, 1 unfinished (seed 31, still a stalemate), mean 13.1 min.
+- **Steering:** PM-delegated subagent, no human steering.

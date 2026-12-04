@@ -59,8 +59,8 @@ func AirAltitude(b *Body) float64 {
 }
 
 // OrbitAltitude is the orbital layer's altitude above b's base radius:
-// OrbitAltitudeFactor atmosphere heights, or 0 if b is airless. Reserved:
-// the orbital layer does not use it yet (see OrbitRadius).
+// OrbitAltitudeFactor atmosphere heights, or 0 if b is airless (OrbitRadius
+// then falls back to OrbitRadiusFactor).
 func OrbitAltitude(b *Body) float64 {
 	if b == nil || !b.Atmosphere.HasAir() {
 		return 0

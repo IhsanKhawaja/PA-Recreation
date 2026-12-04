@@ -9,10 +9,10 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// OrbitRadiusFactor sets the orbital layer's height: orbital units fly at a
-// constant radius of OrbitRadiusFactor × the body's radius (650 on the default
-// 500-radius planet, so at least ~120 above the highest ground and far above
-// air). The orbit is a sphere, not a terrain-following altitude.
+// OrbitRadiusFactor is the orbital layer's height fallback on a body with no
+// atmosphere: a constant radius of OrbitRadiusFactor × the body's radius.
+// Bodies with air use Radius + OrbitAltitude (atmosphere.go) instead. The orbit
+// is a sphere, not a terrain-following altitude.
 const OrbitRadiusFactor = 1.3
 
 // Unit is any entity on a body: mobile units and structures alike.
@@ -107,6 +107,8 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 	alt := 0.0
 	if def.Layer == protocol.LayerAir {
 		alt = cruiseAltitude(def, b) // already flying; factories start theirs low (spawnFromFactory)
+	} else if def.Layer == protocol.LayerOrbital {
+		alt = layerOrbitAltitude(b) // Alt = height above the base radius; rangePos projects down by it
 	}
 	r, cell := surfaceRadius(b, def.Layer, dir, -1, alt)
 	u := &Unit{
@@ -137,7 +139,7 @@ func (w *World) removeUnit(id protocol.EntityID) {
 //   - land (and land structures): interpolated ground height
 //   - naval: sea level
 //   - air: max(ground, sea) + alt
-//   - orbital: OrbitRadiusFactor × body radius (constant)
+//   - orbital: OrbitRadius(b) (constant; Radius + OrbitAltitude)
 func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32, alt float64) (float64, int32) {
 	t := b.Terrain
 	cell := t.CellAtFrom(dir, hint)
@@ -158,7 +160,14 @@ func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32, al
 }
 
 // OrbitRadius is the radius (planet-local) orbital units fly at around b.
-func OrbitRadius(b *Body) float64 { return float64(OrbitRadiusFactor * b.Radius) }
+// It is Radius + the per-body OrbitAltitude (atmosphere-based); a body with no
+// atmosphere (the moon) falls back to OrbitRadiusFactor × Radius.
+func OrbitRadius(b *Body) float64 {
+	if a := OrbitAltitude(b); a > 0 {
+		return b.Radius + a
+	}
+	return float64(OrbitRadiusFactor * b.Radius)
+}
 
 // defaultForward is a deterministic heading tangent to the surface at dir:
 // toward the north pole (+Y), or +X near the poles.
