@@ -12,7 +12,6 @@ import (
 const (
 	sunSkyFraction = 0.8 // a sun beyond the far plane is drawn at this fraction of it (sunPlacement)
 	ringSegments   = 160
-	systemViewDist = 2.3 // -demo-system camera distance, in home orbit radii
 	systemViewFar  = 4.0 // far clip plane in system view, in home orbit radii
 	systemViewNear = 2.0 // near clip plane in system view (world units)
 )
@@ -82,17 +81,18 @@ func (a *App) homeOrbitRadius() float64 {
 	return a.curr.Bodies[0].Pos.Sub(sunPosition(a.curr)).Len()
 }
 
-// setupSystemView (-demo-system) widens the clip planes and parks the
-// camera on the sun, far enough out to see the whole home orbit.
+// setupSystemView (-demo-system) starts in the free system camera (CAM1).
 func (a *App) setupSystemView() {
-	r := a.homeOrbitRadius()
-	if r == 0 {
+	if a.homeOrbitRadius() == 0 {
 		return
 	}
-	rl.SetClipPlanes(systemViewNear, systemViewFar*r)
-	a.cam.MinDist, a.cam.MaxDist = r, 3*r
-	a.cam.Dist = systemViewDist * r
-	if a.cfg.CamYaw == 0 && a.cfg.CamPitch == 0 {
-		a.cam.Pitch = 0.75
+	a.setSystemView(true)
+	a.sys.mix = 1
+	a.setClipPlanes()
+	if a.cfg.CamYaw != 0 || a.cfg.CamPitch != 0 {
+		a.sys.cam.Yaw, a.sys.cam.Pitch = a.cfg.CamYaw, a.cfg.CamPitch
+	}
+	if a.cfg.CamDist != 0 {
+		a.sys.cam.Dist = mathx.Clamp(a.cfg.CamDist*a.homeOrbitRadius(), a.sys.cam.MinDist, a.sys.cam.MaxDist)
 	}
 }

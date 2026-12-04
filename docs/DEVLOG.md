@@ -981,3 +981,21 @@ Steering: PM-delegated subagent, no human steering.
 Worked: one VisionScale constant (1.67) in defs.Vision() keeps unit ratios; a client-only visualScale map (bot_raider 1.5) scales model parts at table build, so icons, rigs and bounds follow and the sim radius is unchanged. 40-seed sweep: main had 1 unfinished (seed 38), branch 0.
 Went wrong: TestAIvsAIKillsACommander (seed 1) now ends near tick 23000 instead of 13000, so its limit went to 40000; model tests assumed footprint <= 1.3 radii and needed a visualScale allowance.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - L1 brighter world + S2 unit shadows 👁
+- **Session/branch:** `client/l1-s2-light-shadows`; client only (`shadows.go`, `sun.go`, `fog.go`, `shader.go`, `app.go`, `cmd/game/main.go`) plus docs.
+- **What worked:** L1 is three knobs (fog light, the two night ambients) plus a `lightExposure` multiplier substituted into the lit shader; tests pin the proportions. S2 is one decal blob per unit (`decalBatch.blob`), offset away from the sun, faded on the night side, smaller and fainter for air; one batch per frame. About +0.9 ms/frame at 500 units uncapped (4.5 to 5.4 ms). New `-demo-sun <deg>` flag fixes the sun angle at the commander so day/terminator/night shots are reproducible (the real sun starts at night over the base).
+- **What went wrong / not done:** first blob was too faint to see under units, so radius, alpha and offset were raised. Blobs ignore eclipses and do not follow terrain steps beyond the decal projection. The shared scratchpad has other agents' files; I used a private subfolder after noticing.
+- **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 - G10 box select keeps combat or support
+
+Worked: isSupport (mobile + has a build list, same test as selectionRank) and preferCombatOrSupport in client/selection.go, applied after the G1 units-vs-structures filter and only when mobile units won; shift+drag and click/double-click are untouched. New -demo-box before|after flag for the screenshots.
+Went wrong: a box with only structures never reaches the new filter, by design. Nothing else.
+Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03: CAM1 + CAM2 (system camera, right-drag tilt)
+
+- **Worked:** `systemcam.go` holds pure mode/route logic (zoom thresholds with hysteresis, right-press routing) plus a blended camera (`App.camera3D`) used everywhere that projects or picks. Tilt pivots around the ground point under the camera.
+- **Went wrong:** the first tilt rotated the view about the camera, so the planet slid off screen at 50 degrees; switched to swinging the camera around the surface point.
+- **Steering:** PM-delegated subagent, no human steering.

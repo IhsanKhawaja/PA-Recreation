@@ -368,7 +368,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (S1): an in-game system view (zoom out past the planet to the orbit view). Today it is the `-demo-system` flag only.
     - [ ] Follow-up (S1): the night side of a base gets dark for ~15 of every 30 minutes. If playtests find it hard to read, raise `ambientTerrain`/`ambientUnits` (client/sun.go) or slow the year (`HomePeriodTicks`).
     - [ ] Follow-up (S1, for S2): the analytic sphere shadows don't cover units or structures. S2 needs its own blob/decal or shadow-map pass; the lit shader already has world `fragPos` and a `shadow` factor to multiply into.
-  - [ ] **S2 — unit shadows** 👁: cheap shadows under units and structures (blob or projected decals via V1, or shadow-map if S1 adds one).
+  - [x] **S2 — unit shadows** 👁 *(done: soft blob decals under units/structures via V1 `decalBatch`, away from the sun, fade at night, small and faint for air; `shadows.go`)*: cheap shadows under units and structures (blob or projected decals via V1, or shadow-map if S1 adds one).
 - **PA unit reference** (docs/PA_UNITS.md, added by Ihsan): lower priority, for when we approach a real playable build. Tasks R1–R6 are defined there:
   - R1: display names plus stable def IDs
   - R2: first roster 🔒
@@ -380,19 +380,23 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] R1 · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
 
 - **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):
-  - [ ] **L1: brighter world** 👁. The world is too dark.
+  - [x] **L1: brighter world** 👁 *(done: fogLight 0.45 to 0.61, ambientTerrain 0.15 to 0.164, ambientUnits 0.22 to 0.241, new lightExposure 1.05)*. The world is too dark.
     - Fog-of-war darkening is about 35% less strong.
     - Dark areas (night side, shadows) are about 15% brighter.
     - Everything, bright areas included, is about 5% brighter overall.
     - Bundled with S2, since both touch the lighting shader.
+  - [x] **CAM1: zooming out enters a free system camera** 👁.
+    - [ ] Follow-up (S2): blobs ignore eclipses (moon shadow) and the fog; a real shadow map would also shade units on slopes.
   - [ ] **CAM1: zooming out enters a free system camera** 👁.
     - Scrolling out past a threshold detaches the camera from the planet into a free camera around the solar system, with orbit paths drawn (S1 has `-demo-system` and orbit rings).
     - Zooming back in on a body re-attaches to it.
-  - [ ] **CAM2: tilt the camera with right-drag** 👁.
+  - [x] **CAM2: tilt the camera with right-drag** 👁.
     - Holding right-click with nothing selected and dragging changes the camera's elevation angle.
     - The default view is tilted slightly off top-down, about 6.7° (Ihsan: "about 6.7%"; confirm when reviewing).
     - Right-click with a selection still gives orders.
+    - Follow-ups: right-drag tilt is not in the U1 action map (it is a mouse binding, the map is keys only); system view hides units instead of drawing markers; double-click on a body in system view does not re-focus yet (zoom in only).
   - [ ] **G10: box select picks combat or support by majority** 👁.
+  - [x] **G10: box select picks combat or support by majority** 👁.
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.
