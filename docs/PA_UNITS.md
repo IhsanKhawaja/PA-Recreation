@@ -373,18 +373,31 @@ Orbital weapon **ranges are ours**, because our orbit-to-ground geometry differs
 | Rigger | 75 | PA |
 | Wrench | 64 | PA |
 | Hoverwright | 89 | PA |
-| Shipwright | **70** | **Our guess.** PA's value wasn't captured. |
+| Shipwright | **57.1** | PA, from palobby (800 E/s at build rate 14). E2 |
+| Bot / Vehicle / Air Factory | **45** | PA, 675 E/s at build rate 15. E2 |
+| Naval Factory | **40** | PA, 800 E/s at build rate 20. E2 |
+| Orbital Launcher | 33.3 | PA's Orbital Factory ratio (2000 E/s at rate 60) |
+
+**E2 (2026-12-04):** every unit and structure now costs **metal only** (`Cost.Energy` is 0).
+Energy is drained by whoever builds it: `metal rate x builder EPM` per second, for the
+commander, fabricators, factories and assisting fabricators alike (each at its own EPM). The
+efficiency throttle (`min(1, supply/demand)` per resource) is unchanged. Sources:
+https://palobby.com/units/unit/bot_factory, `/vehicle_factory`, `/air_factory`,
+`/naval_factory`, `/fabrication_ship`.
 
 ### Our values where PA had no data
 | Item | Our value | Note |
 |---|---|---|
-| Unit energy cost | 3× metal (air and orbital 4×) | **PA units cost metal only.** Energy in PA is drained by the builder's EPM. Used by factory production. See open question Q1. |
-| Structure energy cost | ~¼–⅓ of metal | Same caveat as above |
-| Metal storage capacity | +1,000 metal | PA value not captured |
-| Energy storage capacity | +3,000 energy | PA value not captured. Weak next to the commander's 45,000. |
+| Metal storage capacity | +1,000 metal | **Guess**, not found on palobby (see `ASKS.md`) |
+| Energy storage capacity | +3,000 energy | **Guess**, same. Weak next to the commander's 45,000. |
 | Energy plant built-in storage | 300 E | Ours |
-| Sight (vision) range | 1.3 × weapon range (commander 130) | PA has per-unit vision values (e.g. commander 150, Firefly 250). Revisit with fog of war (G7). |
+| Sight (vision) range | 1.3 x weapon range (commander 130) | PA values found (below), not applied yet: several are shorter than our weapon ranges. Revisit with fog of war (G7). |
 | Orbital launcher build rate | 20 | Ours |
+
+**PA vision radii** (palobby): Scrapper/Dox 105; Grenadier, Ant, all four fabricators, AA bot,
+factories and storages 100; Kite/Fighter 150; Anvil/Bomber 200; Sentinel/Frigate and
+Cutlass/Destroyer 180; Laser Tower 130; Metal Extractor 75. Not found: commander.
+Example: https://palobby.com/units/unit/fighter.
 
 ### Deliberate deviations from PA
 | Unit | PA | Ours | Why |
@@ -406,7 +419,7 @@ Proper V5 models for both are a follow-up.
 - **Skyhooks shred Kites:** 3 Skyhooks (450 metal) vs 2 Kites (440). The Kites die and no Skyhook takes damage.
 - **Bulwarks beat equal-cost Scrappers:** 3 Bulwarks vs 10 Scrappers (450 metal each).
 - **Scrappers outrun Bulwarks** (speed 20 vs 10).
-- EPM drain follows each builder's ratio. Unit builds use the unit's own cost.
+- EPM drain follows each builder's ratio. Units cost metal only; a factory and an assisting fabricator each drain at their own EPM (E2).
 
 **Pacing note for playtesting:** at PA values the commander walks at speed 8, an extractor
 (170 metal) takes ~6 s from the commander, and a bot factory makes a Scrapper every 3 s.
@@ -433,12 +446,12 @@ Flag it if the commander feels too slow.
 | Anvil / Sentinel (R2a) | Sustained-damage bomber; single all-target gun (see section 10) |
 
 ### Open questions
-- **Q1. Unit energy costs:** PA units cost only metal, and energy is consumed through the
-  builder's energy-per-metal ratio. We currently also give units an energy cost (3–4× metal),
-  used by factories. Keep that, or match PA by giving factories their own EPM and dropping unit
-  energy costs? (PA factory EPM values weren't captured. Check palobby.com/units.)
-- **Q2. Missing PA data** worth collecting: energy/metal storage capacities, Fabrication
-  Ship EPM, factory EPM, per-unit vision radii (needed for G7 fog of war).
+- **Q1. Unit energy costs: RESOLVED (E2, 2026-12-04).** Ihsan: energy works like PA builders.
+  Units and structures cost metal only; factories got `EnergyPerMetal` and drain
+  `metal rate x EPM`; assisting fabricators drain at their own EPM. All `Cost.Energy` are 0.
+- **Q2. Missing PA data: RESOLVED (E2).** Found: factory EPMs, Fabrication Ship EPM (57.1),
+  per-unit vision radii (see section 10). Not found, guessed and listed in `ASKS.md`: metal and
+  energy storage capacity. Vision radii are recorded but not applied (G7).
 
 ---
 

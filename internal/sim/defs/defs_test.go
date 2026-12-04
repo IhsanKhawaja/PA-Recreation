@@ -184,8 +184,8 @@ func TestCostsAndHealthPositive(t *testing.T) {
 		if d.ID == Commander {
 			continue // never built
 		}
-		if d.Cost.Metal <= 0 || d.Cost.Energy <= 0 {
-			t.Errorf("%s: cost %+v must be positive", d.ID, d.Cost)
+		if d.Cost.Metal <= 0 || d.Cost.Energy != 0 {
+			t.Errorf("%s: cost %+v must be metal only", d.ID, d.Cost)
 		}
 	}
 }
@@ -246,7 +246,8 @@ func TestValidateCatchesErrors(t *testing.T) {
 		return nil
 	}
 	mutate("bad chassis", func(tab []Def) { find(tab, BotRaider).Chassis = protocol.ChassisCone })
-	mutate("zero cost", func(tab []Def) { find(tab, EnergyPlant).Cost.Energy = 0 })
+	mutate("zero cost", func(tab []Def) { find(tab, EnergyPlant).Cost.Metal = 0 })
+	mutate("energy cost", func(tab []Def) { find(tab, EnergyPlant).Cost.Energy = 5 })
 	mutate("dup hotkey", func(tab []Def) { find(tab, BotHeavy).Hotkey = find(tab, BotRaider).Hotkey })
 	mutate("bad hotkey", func(tab []Def) { find(tab, BotHeavy).Hotkey = "1" })
 	mutate("unknown build", func(tab []Def) { find(tab, BotFactory).Builds[0] = "nope" })
@@ -274,7 +275,8 @@ func TestValidateCatchesErrors(t *testing.T) {
 		d.CanTransfer, d.TransferSpeed = true, 100
 	})
 	mutate("builder without energy ratio", func(tab []Def) { find(tab, BotFabricator).EnergyPerMetal = 0 })
-	mutate("energy ratio on a factory", func(tab []Def) { find(tab, BotFactory).EnergyPerMetal = 50 })
+	mutate("factory without energy ratio", func(tab []Def) { find(tab, BotFactory).EnergyPerMetal = 0 })
+	mutate("energy ratio on a turret", func(tab []Def) { find(tab, DefenseTurret).EnergyPerMetal = 50 })
 	mutate("transfer without speed", func(tab []Def) { find(tab, OrbitalLander).TransferSpeed = 0 })
 	mutate("lands as a structure", func(tab []Def) { find(tab, OrbitalLander).LandsAs = MetalExtractor })
 	mutate("lands as unknown", func(tab []Def) { find(tab, OrbitalLander).LandsAs = "nope" })
@@ -350,27 +352,6 @@ func TestVision(t *testing.T) {
 	for i, c := range cases {
 		if got := c.d.Vision(); math.Abs(got-c.want) > 1e-9 {
 			t.Errorf("case %d: Vision() = %v, want %v", i, got, c.want)
-		}
-	}
-}
-
-// E1 (energy direction): metal is what things are made of, energy powers
-// fabrication. Every buildable structure costs more metal than energy, and
-// every buildable unit costs at least twice as much energy as metal.
-func TestEnergyDirection(t *testing.T) {
-	for _, d := range All {
-		if d.Cost.Metal <= 0 && d.Cost.Energy <= 0 {
-			continue // never built (the commander)
-		}
-		switch d.Kind {
-		case protocol.DefStructure:
-			if d.Cost.Metal <= d.Cost.Energy {
-				t.Errorf("%s: structure costs %v metal, %v energy; want more metal than energy", d.ID, d.Cost.Metal, d.Cost.Energy)
-			}
-		case protocol.DefUnit:
-			if d.Cost.Energy < 2*d.Cost.Metal {
-				t.Errorf("%s: unit costs %v metal, %v energy; want energy >= 2x metal", d.ID, d.Cost.Metal, d.Cost.Energy)
-			}
 		}
 	}
 }

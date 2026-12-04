@@ -46,7 +46,9 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 
 	if d.Cost.Metal > 0 || d.Cost.Energy > 0 {
 		add(tipMetal, "Cost: %.0f metal", d.Cost.Metal)
-		t.Lines[len(t.Lines)-1].Text += fmt.Sprintf("  %.0f energy", d.Cost.Energy)
+		if d.Cost.Energy > 0 {
+			t.Lines[len(t.Lines)-1].Text += fmt.Sprintf("  %.0f energy", d.Cost.Energy)
+		}
 		if builderRate > 0 {
 			total := d.Cost.Metal // build rate is metal per second (econ.RequestFor)
 			if total <= 0 {
@@ -58,6 +60,10 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 	df := defs.Get(d.ID)
 	if df == nil {
 		return t
+	}
+	if df.EnergyPerMetal > 0 { // E2: builders and factories pay for energy, not items
+		add(tipEnergy, "Drains %s energy per metal built (%s energy/s at full rate)",
+			num(df.EnergyPerMetal), num(float64(df.EnergyPerMetal*df.BuildRate)))
 	}
 	if p := df.Production; p.Metal > 0 || p.Energy > 0 {
 		if p.Metal > 0 {

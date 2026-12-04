@@ -161,12 +161,67 @@ func TestBuilderEnergyPerMetal(t *testing.T) {
 		perMetal(defs.BotFabricator) < perMetal(defs.AirFabricator)) {
 		t.Error("energy per metal should rise commander < fab vehicle < fab bot < fab aircraft")
 	}
-	// A factory building a unit, and a fab assisting it, spend the unit's cost ratio.
+	// E2: a factory building a unit, and a fab assisting it, drain at their own EPM.
 	tank := defs.Get(defs.VehicleTank)
 	for _, id := range []protocol.DefID{defs.VehicleFactory, defs.BotFabricator} {
-		r := buildRequest(defs.Get(id), tank)
-		if math.Abs(r.Energy/r.Metal-tank.Cost.Energy/tank.Cost.Metal) > 1e-9 {
-			t.Errorf("%s on a unit: energy/metal %v, want the cost's %v", id, r.Energy/r.Metal, tank.Cost.Energy/tank.Cost.Metal)
+		b := defs.Get(id)
+		r := buildRequest(b, tank)
+		if math.Abs(r.Energy/r.Metal-b.EnergyPerMetal) > 1e-9 {
+			t.Errorf("%s on a unit: energy/metal %v, want its EPM %v", id, r.Energy/r.Metal, b.EnergyPerMetal)
 		}
+	}
+}
+
+// E2: units and structures cost metal only; every builder and factory has an EPM.
+func TestItemsCostMetalOnly(t *testing.T) {
+	for _, d := range defs.All {
+		if d.Cost.Energy != 0 {
+			t.Errorf("%s: energy cost %v, want 0", d.ID, d.Cost.Energy)
+		}
+		if (d.BuildRate > 0) != (d.EnergyPerMetal > 0) {
+			t.Errorf("%s: build rate %v but EPM %v", d.ID, d.BuildRate, d.EnergyPerMetal)
+		}
+	}
+	for id, want := range map[protocol.DefID]float64{defs.BotFactory: 45, defs.VehicleFactory: 45, defs.AirFactory: 45, defs.NavalFactory: 40, defs.NavalFabricator: 57.1} {
+		if got := defs.Get(id).EnergyPerMetal; got != want {
+			t.Errorf("%s EPM %v, want %v", id, got, want)
+		}
+	}
+}
+
+// E2: a producing factory drains metal rate x EPM, an assisting fabricator adds
+// its own build rate x its own EPM, and a starved energy supply throttles the
+// whole player by min(1, supply/demand).
+func TestFactoryAndAssistantDrainAtOwnEPM(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	f := factoryFor(t, w, defs.BotFactory)
+	fab := w.SpawnUnit(defs.Get(defs.BotFabricator), f.Owner, f.Body, nearDir(w, f.Pos.Norm(), 20))
+	if fab == nil {
+		t.Fatal("spawn failed")
+	}
+	p := &w.Players[0]
+	p.Metal.Stored, p.Energy.Stored = p.Metal.Capacity, p.Energy.Capacity
+	queue(w, f, defs.BotHeavy, 1, false)
+	w.Step(nil)
+	want := float64(f.Def.BuildRate * f.Def.EnergyPerMetal)
+	if math.Abs(p.Energy.Demand-want) > 1e-9 {
+		t.Fatalf("factory alone: energy demand %v, want %v", p.Energy.Demand, want)
+	}
+	assist(w, fab, f.ID, false)
+	w.Step(nil)
+	want += float64(fab.Def.BuildRate * fab.Def.EnergyPerMetal)
+	if math.Abs(p.Energy.Demand-want) > 1e-9 {
+		t.Fatalf("with assistant: energy demand %v, want %v", p.Energy.Demand, want)
+	}
+	// Starve energy: supply below demand throttles builds by supply/demand.
+	broke := *commander(w, 0).Def
+	broke.Production = protocol.Cost{Metal: 20, Energy: want / 4}
+	broke.Storage = protocol.Cost{}
+	commander(w, 0).Def = &broke
+	p.Energy.Stored = 0
+	w.Step(nil)
+	if p.Eff.EnergyEff < 0.24 || p.Eff.EnergyEff > 0.26 {
+		t.Fatalf("energy efficiency %v, want about 0.25", p.Eff.EnergyEff)
 	}
 }
