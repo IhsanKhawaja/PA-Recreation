@@ -407,6 +407,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **S3: sun-projected silhouette shadows** 👁 (done: `shadows.go` `shadowProjection`; every model flattened onto the ground plane along the sun, length capped at 5x height, faded at the terminator, fainter for air, animation poses included; S2 blob kept only as the no-model fallback).
     - [ ] Follow-up (S3): overlapping parts of one model darken twice (no stencil); shadows lie on the tangent plane so they clip on steep slopes; no eclipse/fog handling.
   - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
+  - [x] **CAM3: fully free camera** 👁. Quaternion-free frame (Dir, Up), no pole limits, right-drag rotates, middle-drag pans in system view, scroll onto a body focuses it. Follow-ups: right-drag no longer changes tilt (CAM2 drag removed; default 6.7° stays, `-tilt` works); unit orders in system view are still disabled.
   - [x] **I1: strategic 2D icons** 👁 (done: `strategicicon*.go`; follow-ups: icon hover tooltip in icon view, health bars on icons, unit-count merge for dense clusters).
   - [x] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
   - [ ] **I1: strategic 2D icons** 👁.
