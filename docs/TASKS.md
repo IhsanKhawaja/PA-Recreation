@@ -294,6 +294,18 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Done: a mobile builder that put progress into something last tick (hashed `combatState.buildFace`, a copy of `Unit.building`) and has no weapon target turns its body toward it through A3's code path (`turnBody`): in place when stationary, strafing at the A3 speed factors when a land builder walks while building, hovering air fabricators turn, flying ones don't. Assisting a factory faces the factory center (the sim has no build point). Weapon target wins over build target. Factories don't turn. Build speed is unchanged. 40-seed sweep: wins 21/19 → 22/18, 0 unfinished, mean length 12.7 → 12.6 min.
     - [ ] Follow-up (B1): if V4 adds a factory build point to the sim, face that instead of the factory center.
 
+- **Combat feel** (Ihsan, 2026-12-03, after testing A3/V4/A4):
+  - [ ] **C1 — straight-line projectiles that hit the first enemy in their path** (sim).
+    - Shots are aimed point-and-click and no longer home. They fly in a straight line, and the first non-friendly unit they touch takes the damage.
+    - Terrain blocks them, if that's cheap.
+    - Each shot starts at the weapon's muzzle (the turret or barrel tip) instead of the unit's center; per-def muzzle offset (C3, bundled).
+    - Balance changes, so this needs a sweep.
+  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+    - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
+    - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
+    - Needs C1 first, since both change combat.go.
+  - [ ] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too.
+
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
 2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
