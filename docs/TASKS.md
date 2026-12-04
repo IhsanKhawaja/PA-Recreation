@@ -466,7 +466,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
   **Overnight rules (Ihsan, 2026-12-04):** every Round 7 item is **pre-approved**. The reviewer merges Round 7 PRs marked 👁 (after checking the screenshots) and additive 🔒 without waiting for Ihsan. Open game-design choices: pick the PA-like option, note it in the PR and under "Decisions made overnight" below. Everything else in CLAUDE.md still applies.
 
-  - [ ] **SC1: feasibility scope** (docs/SCOPE.md): more planets, planet designer, every PA unit/building, multiplayer, expanded play menu.
+  - [x] **SC1: feasibility scope** (docs/SCOPE.md): more planets, planet designer, every PA unit/building, multiplayer, expanded play menu.
   - [ ] **T2: cliffs, ravines and plateaus** 👁 (raise cell count 1.5–2× if needed; all start/metal regions reachable).
   - [ ] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
   - [ ] **I3: icons 9–28 px, appear 2.3× further out** 👁.
