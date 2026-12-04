@@ -45,6 +45,12 @@ type Unit struct {
 	transit transitState // Phase 3: interplanetary transfer; while set, Body is 0 and Pos is in system coordinates (transfer.go)
 
 	Rally mathx.Vec3 // factories: planet-local point on Body that new units move to; zero = none (T10, build.go)
+
+	// building is what this unit put build progress into this tick (P1, for
+	// V4; UnitState.Building), set by updateConstruction. It is derived each
+	// tick from hashed state and read only by Snapshot, so it is not part of
+	// Hash.
+	building protocol.EntityID
 }
 
 // OrderKind is what a unit has been told to do.

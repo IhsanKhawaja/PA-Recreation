@@ -253,11 +253,15 @@ func (f *Unit) queueProgress() float64 {
 // updateConstruction applies this tick's granted progress, then executes
 // build orders and factory queues in unit-ID order.
 func (w *World) updateConstruction() {
+	for _, u := range w.Units {
+		u.building = 0
+	}
 	for _, j := range w.builds {
 		p := float64(j.Req.Progress * j.Factor * TickDT)
 		if j.Target != 0 && !j.Assist {
 			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
 				grow(t, p)
+				w.markBuilding(j.Builder, t.ID, p)
 			}
 			continue
 		}
@@ -270,6 +274,7 @@ func (w *World) updateConstruction() {
 				f.build.def, f.build.progress = f.Queue[0], 0
 			}
 			f.build.progress = min(1, f.build.progress+p)
+			w.markBuilding(j.Builder, f.ID, p) // units in production are not entities yet: the factory stands in
 		}
 	}
 	w.builds = w.builds[:0]
@@ -282,6 +287,18 @@ func (w *World) updateConstruction() {
 		} else {
 			w.updateBuildOrder(u)
 		}
+	}
+}
+
+// markBuilding records that builder put progress p into target this tick
+// (UnitState.Building, for V4 build beams). A stalled job (p = 0, efficiency
+// 0) does not count.
+func (w *World) markBuilding(builder, target protocol.EntityID, p float64) {
+	if p <= 0 {
+		return
+	}
+	if b := w.Unit(builder); b != nil {
+		b.building = target
 	}
 }
 

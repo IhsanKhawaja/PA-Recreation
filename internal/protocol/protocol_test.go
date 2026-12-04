@@ -95,7 +95,7 @@ func TestP1TypesRoundTrip(t *testing.T) {
 		Tick:   7,
 		Viewer: 2,
 		Units: []UnitState{{
-			ID: 5, Def: "commander", Owner: 2, Layer: LayerLand, Body: 1, Orders: 3,
+			ID: 5, Def: "commander", Owner: 2, Layer: LayerLand, Body: 1, Orders: 3, Building: 8,
 			OrderQueue: []OrderState{
 				{Kind: OrderMove, Body: 1, Pos: mathx.Vec3{X: 500}},
 				{Kind: OrderBuild, Body: 1, Pos: mathx.Vec3{Y: 501}, Target: 8, Def: "energy_plant", Facing: mathx.Vec3{Z: 1}},

@@ -256,6 +256,88 @@ func TestDeleteStructures(t *testing.T) {
 	}
 }
 
+func TestSnapshotBuildingWalkThenSite(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	c := commander(w, 0)
+	build(w, c, defs.EnergyPlant, nearDir(w, c.Pos.Norm(), 200), false)
+	if len(structuresOf(w, defs.EnergyPlant)) != 0 {
+		t.Fatalf("far site placed before the commander got there")
+	}
+	var site *Unit
+	walked := 0
+	ok := stepUntil(w, 60*TickRate, func() bool {
+		if s := structuresOf(w, defs.EnergyPlant); len(s) > 0 {
+			site = s[0]
+		}
+		b := snapUnit(t, w.Snapshot(), c.ID).Building
+		if site == nil {
+			walked++
+			if b != 0 {
+				t.Fatalf("walking builder reads Building %d", b)
+			}
+			return false
+		}
+		return b == site.ID
+	})
+	if !ok || walked < 10 {
+		t.Fatalf("Building never read the site (walked %d ticks, site %v)", walked, site)
+	}
+	// Throttled progress (empty metal store, 0 < efficiency < 1) still counts.
+	w.Players[0].Metal.Stored = 0
+	w.Step(nil)
+	if eff := w.Players[0].Eff.MetalEff; eff <= 0 || eff >= 1 {
+		t.Fatalf("metal efficiency %v, want throttled", eff)
+	}
+	if b := snapUnit(t, w.Snapshot(), c.ID).Building; b != site.ID {
+		t.Errorf("throttled builder reads Building %d, want %d", b, site.ID)
+	}
+	// Stop: no progress, no beam.
+	w.Step([]protocol.Command{{Player: c.Owner, Kind: protocol.CmdStop, Units: []protocol.EntityID{c.ID}}})
+	if b := snapUnit(t, w.Snapshot(), c.ID).Building; b != 0 {
+		t.Errorf("stopped builder reads Building %d", b)
+	}
+}
+
+func TestSnapshotBuildingAssistAndFactory(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	c := commander(w, 0)
+	fab := w.SpawnUnit(defs.Get(defs.BotFabricator), c.Owner, c.Body, nearDir(w, c.Pos.Norm(), -30))
+	build(w, c, defs.EnergyPlant, nearDir(w, c.Pos.Norm(), 20), false)
+	site := structuresOf(w, defs.EnergyPlant)[0]
+	assist(w, fab, site.ID, false)
+	if !stepUntil(w, 20*TickRate, func() bool {
+		s := w.Snapshot()
+		return snapUnit(t, s, fab.ID).Building == site.ID && snapUnit(t, s, c.ID).Building == site.ID
+	}) {
+		t.Fatalf("commander and assisting fabricator never both read the shared site")
+	}
+
+	f := factoryFor(t, w, defs.BotFactory)
+	w.Step(nil)
+	if b := snapUnit(t, w.Snapshot(), f.ID).Building; b != 0 {
+		t.Errorf("idle factory reads Building %d", b)
+	}
+	queue(w, f, defs.BotRaider, 1, false)
+	w.Step(nil)
+	if b := snapUnit(t, w.Snapshot(), f.ID).Building; b != f.ID {
+		t.Errorf("producing factory reads Building %d, want its own ID %d", b, f.ID)
+	}
+	// A builder assisting the factory reads the factory.
+	assist(w, fab, f.ID, false)
+	if !stepUntil(w, 20*TickRate, func() bool { return snapUnit(t, w.Snapshot(), fab.ID).Building == f.ID }) {
+		t.Errorf("fabricator assisting the factory never read it")
+	}
+	if !stepUntil(w, 120*TickRate, func() bool { return len(f.Queue) == 0 }) {
+		t.Fatalf("raider never finished")
+	}
+	w.Step(nil)
+	if b := snapUnit(t, w.Snapshot(), f.ID).Building; b != 0 {
+		t.Errorf("factory with an empty queue reads Building %d", b)
+	}
+}
+
 func TestSnapshotEfficiency(t *testing.T) {
 	w := New(DefaultConfig())
 	allLand(w)

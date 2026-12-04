@@ -226,6 +226,15 @@ type UnitState struct {
 	// war lands it is only filled for the Viewer's own units.
 	OrderQueue []OrderState
 
+	// Building is what this unit actually put build progress into this tick
+	// (P1, for V4 build beams); 0 = none. A builder on a construction site:
+	// the site. A builder assisting a factory: the factory. A factory
+	// producing: its own ID (a unit in production is not an entity until it
+	// is finished). It is 0 while a builder is still walking to its site and
+	// when progress stalls completely (efficiency 0); throttled progress
+	// (0 < efficiency < 1) still counts. The target may have died the same tick.
+	Building EntityID
+
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
 }
