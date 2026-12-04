@@ -32,6 +32,7 @@ func main() {
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
 	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
 	demoBeam := flag.String("demo-beams", "", "with -screenshot: commander, two assisting fabricators and a factory all building (V4 build beams): 'full' (100% efficiency) or 'low' (metal stalled, below 60%)")
+	demoHolo := flag.Bool("demo-holograms", false, "with -screenshot: commander queues 5 energy plants, the first is under construction, commander selected (V3 build-queue holograms)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
@@ -81,6 +82,14 @@ func main() {
 	// is beaming at the asked-for efficiency, then aims the camera at the base.
 	if *demoBeam != "" && *shot != "" {
 		if dir, ok := demoBeams(world, game, *demoBeam); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-holograms queues 5 energy plants on the commander (commands
+	// only) and runs until the first is under construction.
+	if *demoHolo && *shot != "" {
+		if dir, ok := demoHolograms(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}

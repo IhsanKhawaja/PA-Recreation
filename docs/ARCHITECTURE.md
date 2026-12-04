@@ -732,6 +732,19 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - Selected units get a ring painted on the terrain (V1, see "Surface decals" below), and the drag box is drawn while dragging.
   A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
 
+**Build-queue holograms (`holograms.go`) — V3.** Drawn last in the 3D pass, from `UnitState.OrderQueue` (P1):
+- `queueShown` picks the builders: the local player's, with orders, selected (or every one while Shift
+  is held). `buildQueueItems` lists their `OrderBuild` entries in queue order and marks each as started
+  (a construction site exists: the order's `Target` is in the snapshot, or it is the current order while
+  `Building` is set, or an unfinished own structure of that def stands within 1 unit of `Pos`) or not.
+- Unstarted items are drawn as holograms: the def's V5 model at full size, facing `Facing`, through
+  `unitRenderer.drawModel(..., mono=true, alpha=110)` with emissive 0.5 and depth writes off, so they
+  never hide what is behind them. A site queued by several selected builders is drawn once.
+- `queueChain` + `queueArc` + `decalBatch.polyline` draw the line builder → each item (sites and
+  holograms) as great-circle arcs projected with V1's `projectPoint`, in one decal batch.
+- No client state: a started build turns into the normal construction visual, and a cancelled one
+  disappears, on the next snapshot.
+
 **Surface decals (`surfacedecal.go`, V1).** Shapes painted onto a body's terrain. Selection rings use them;
 V2 order markers and V3 holograms are meant to reuse them.
 - `planetMesh.surfaceAt(dir)` returns the exact point on the *rendered* mesh along a planet-local direction

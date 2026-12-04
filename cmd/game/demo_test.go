@@ -236,3 +236,32 @@ func TestDemoBattleFailure(t *testing.T) {
 		t.Fatalf("ok=%v world=%v game=%v, want false, nil, nil", ok, world != nil, game != nil)
 	}
 }
+
+func TestDemoHolograms(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoHolograms(world, game); !ok {
+				t.Fatal("demoHolograms failed")
+			}
+			notOver(t, world)
+			c := world.Players[0].Commander
+			for _, u := range game.Snapshot().Units {
+				if u.ID != c {
+					continue
+				}
+				builds := 0
+				for _, o := range u.OrderQueue {
+					if o.Kind == protocol.OrderBuild && o.Def == defs.EnergyPlant {
+						builds++
+					}
+				}
+				if builds != demoHoloPlants || u.Building == 0 {
+					t.Fatalf("commander has %d plant orders (building %d), want %d and building", builds, u.Building, demoHoloPlants)
+				}
+				return
+			}
+			t.Fatal("commander not in snapshot")
+		})
+	}
+}
