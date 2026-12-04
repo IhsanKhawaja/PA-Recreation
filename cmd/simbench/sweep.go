@@ -13,6 +13,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -65,7 +66,16 @@ type playerStats struct {
 	lost     int
 	kills    int    // enemy units and structures destroyed (T15 kill attribution)
 	firstFac uint64 // tick the first factory finished (0 = never)
+
+	// E1: ticks this player was alive, and of those, ticks where its energy
+	// (or metal) efficiency was below 1, i.e. storage ran dry with demand
+	// above income, so every build of that player was throttled.
+	ticks, energyLimited, metalLimited int
 }
+
+// limited reports whether a's efficiency was below 1 this tick: after
+// econ.Step, storage is empty and demand exceeds income exactly then.
+func limited(a econ.Account) bool { return a.Stored <= 1e-9 && a.Demand > a.Income }
 
 // gameResult is one seed's outcome.
 type gameResult struct {
@@ -209,6 +219,17 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 			lost[pi] += r.players[pi].lost
 		}
 	}
+	var eLim, mLim, alive [2]int
+	for _, r := range results {
+		for pi := 0; pi < 2 && pi < len(r.players); pi++ {
+			eLim[pi] += r.players[pi].energyLimited
+			mLim[pi] += r.players[pi].metalLimited
+			alive[pi] += r.players[pi].ticks
+		}
+	}
+	pct := func(n, d int) float64 { return 100 * float64(n) / float64(max(d, 1)) }
+	fmt.Fprintf(out, "throttled ticks (energy eff < 1 / metal eff < 1): p1 %.1f%% / %.1f%%, p2 %.1f%% / %.1f%%\n",
+		pct(eLim[0], alive[0]), pct(mLim[0], alive[0]), pct(eLim[1], alive[1]), pct(mLim[1], alive[1]))
 	fmt.Fprintf(out, "kills (all games): p1 %d, p2 %d (lost: p1 %d, p2 %d; losses without a killer are units destroyed by elimination)\n",
 		kills[0], kills[1], lost[0], lost[1])
 	total := map[protocol.DefID]int{}
@@ -226,6 +247,11 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		}
 	}
 	fmt.Fprintf(out, "built (all games): %s\n", strings.Join(parts, ", "))
+	if n := len(results); n > 0 {
+		fmt.Fprintf(out, "per game: %.1f energy plants, %.1f extractors, %.1f factories (both players)\n",
+			float64(total[defs.EnergyPlant])/float64(n), float64(total[defs.MetalExtractor])/float64(n),
+			float64(total[defs.BotFactory]+total[defs.VehicleFactory]+total[defs.AirFactory]+total[defs.NavalFactory])/float64(n))
+	}
 	return nil
 }
 
@@ -283,6 +309,15 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 				r.players[pi].income5 = p.Metal.Income
 			}
 			r.players[pi].lost = p.Lost
+			if p.Alive {
+				r.players[pi].ticks++
+				if limited(p.Energy) {
+					r.players[pi].energyLimited++
+				}
+				if limited(p.Metal) {
+					r.players[pi].metalLimited++
+				}
+			}
 			r.players[pi].kills = p.Kills
 		}
 		for _, u := range w.Units {

@@ -602,7 +602,13 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - a drag is `boxSelect`;
   - shift adds;
   - clicking empty ground deselects;
-  - only `localPlayer` (1) units can be selected.
+  - only `localPlayer` (1) units can be selected;
+  - double-click (G2): `clickTracker` sees two clicks within `doubleClickInterval` (0.3 s) and
+    `doubleClickMaxDist` (6 px); time and position are passed in, so it is tested without raylib. The first
+    click is an ordinary click. On the second, `doubleClickSelect` picks the friendly unit under the cursor
+    and selects `sameTypeOnScreen`: own units with the same `Def` that are `Visible` and project inside the
+    viewport rectangle (structures too). Shift adds. A drag disarms the tracker; a triple-click is one
+    double-click plus a fresh click.
 - `selection` is a sorted ID set. `prune` drops dead units and units that changed owner every frame.
 - Right-click order:
   - decided by `rightClickCommands` (`rightclick.go`, pure and tested, T10);
@@ -622,10 +628,17 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
   `ctxFactory` → `ctxUnits`. Build-list letters come from the catalog `Hotkey`s. A factory letter shadows
   a global one; that's how later context keys work (P = fabricator in a factory menu, P = patrol with
-  units selected): add a binding, no rewrite. Esc cancels placement, then closes the menu, then quits.
+  units selected): add a binding, no rewrite. Esc cancels placement, then attack-move, then quits.
+  `ctxBuildMenu` has no fixed keys (there is no B key since U2); it is active while the menu is shown.
 - `selectionRoles` splits the selection into builders (mobile units with `Builds`) and finished
-  factories of the first factory's def.
-- **Build menu** (B, bottom-left): picking a structure starts placement.
+  factories of the first factory's def. Builders are also grouped into one `builderTab` per def
+  (`buildmenu.go`, U2), sorted by `compareSelectionOrder`: commander, other builders, combat units,
+  structures, then by name. The selection panel (U4) should reuse that order.
+- **Build menu** (bottom-left, U2): shown whenever the selection holds a builder, hidden otherwise.
+  With two or more builder types it has a tab strip. The last clicked type is remembered (`buildTab`)
+  and falls back to the first tab when that type leaves the selection. A build order from a tab goes
+  to that tab's builders only (`tabBuilders`). Factories are not builders here: they keep the factory
+  panel. Picking a structure starts placement.
 - **Placement:** `placeEnv.place` does two client-side snaps, then calls `placement.Check` (T12), the
   same rules the sim applies:
   - metal-spot defs snap to the nearest spot within `metalSnapDist` (none in reach: rejected);

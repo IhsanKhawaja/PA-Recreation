@@ -6,13 +6,20 @@
 // Numbers are first-pass and meant to be tuned, but the ratios are deliberate:
 //
 //   - Build time = (Metal + Energy) / BuildRate seconds (see econ.RequestFor).
-//     The commander (rate 20) builds an extractor in 8 s, an energy plant in
-//     10 s and a factory in 30–35 s. Factories (rate 15) produce a light
+//     The commander (rate 20) builds an extractor in 4 s, an energy plant in
+//     about 6 s and a factory in 16–20 s. Factories (rate 20) produce a light
 //     unit in 8–30 s and a heavy unit in 20–60 s (naval is the slowest).
-//   - Income: the commander alone gives 2 metal/s and 50 energy/s. Each
-//     extractor adds 2 metal/s and each plant adds 30 energy/s. Metal is the
-//     scarce resource, so units cost about 2x more energy than metal, and
-//     expanding onto metal spots is what grows an army.
+//   - Energy direction (E1, Ihsan): metal is what units and buildings are
+//     made of; energy powers fabrication. Structures cost 3–4x more metal
+//     than energy; units cost 3x more energy than metal (air and orbital 4x).
+//     So a busy factory is the main energy sink (a factory at full speed
+//     draws 15 energy/s and 5 metal/s), an idle one draws nothing, and
+//     building structures barely touches energy.
+//   - Income: the commander alone gives 2 metal/s and 20 energy/s (enough for
+//     one busy factory). Each extractor adds 2 metal/s and each plant adds
+//     20 energy/s, so about one plant per 3 extractors keeps factories at full
+//     speed. Metal is still the scarce resource, and expanding onto metal
+//     spots is what grows an army; skipping plants throttles every build.
 //   - Classes: bots are cheap, slow-ish and short-ranged. Vehicles are tougher
 //     and faster for the same metal. Air is fast and pays extra energy. Naval
 //     is the most expensive and the toughest per unit.
@@ -34,15 +41,16 @@
 //     scouts, and the other pairs end within ~15% of even. Shots-to-kill is
 //     what flips these duels (a 75-damage tank two-shots a 150 HP raider),
 //     so check it when changing damage or health.
-//   - Orbital (Phase 3): the launcher costs about 2.5x a factory and is
-//     energy-heavy (orbit gives energy a use). The orbital fighter only hits
+//   - Orbital (Phase 3): the launcher costs about 1.8x a factory in metal;
+//     its satellites are the most energy-hungry units in the game. The orbital fighter only hits
 //     orbit; the laser satellite is slow and expensive, hits land and naval
 //     from orbit (Range 200 > the ~150 orbit height, reaching ~110 sideways
 //     on the ground) and nothing on the ground can shoot back. Its counter is
 //     your own orbital fighters (three of them kill one in ~12 s).
 //   - The turret outranging every land unit (120) is deliberate: it is static
-//     and fragile for its cost. 600 metal of any land unit kills one (300
-//     metal-equivalent) losing at most one unit.
+//     and fragile for its cost. 600 metal of any land unit kills one (150
+//     metal) losing at most one unit (measured before E1, when the turret
+//     cost 150 metal + 150 energy; its metal cost is unchanged).
 //
 // Lanes may ADD fields (call it out in the PR), never rename or remove them.
 package defs
@@ -195,8 +203,8 @@ var All = []Def{
 		Radius: 9, MaxHealth: 5000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
 		BuildRate: 20, BuildRange: 40, Builds: structureMenu,
-		Production: cost(2, 50),
-		Storage:    cost(500, 5000),
+		Production: cost(2, 20),
+		Storage:    cost(500, 1500),
 		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, ProjectileSpeed: 160, Targets: anyLayer},
 		SightRange: 104,
 	},
@@ -205,44 +213,44 @@ var All = []Def{
 	{
 		ID: MetalExtractor, Name: "Metal Extractor", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "m",
-		Radius: 6, MaxHealth: 400, Cost: cost(60, 100),
+		Radius: 6, MaxHealth: 400, Cost: cost(60, 20),
 		Production: cost(2, 0), NeedsMetalSpot: true,
 	},
 	{
 		ID: EnergyPlant, Name: "Energy Plant", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "e",
-		Radius: 8, MaxHealth: 600, Cost: cost(120, 80),
-		Production: cost(0, 30), Storage: cost(0, 500),
+		Radius: 8, MaxHealth: 600, Cost: cost(100, 25),
+		Production: cost(0, 20), Storage: cost(0, 300),
 	},
 	{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
-		Radius: 6, MaxHealth: 1500, Cost: cost(150, 150),
+		Radius: 6, MaxHealth: 1500, Cost: cost(150, 50),
 		Weapon:     Weapon{Damage: 30, Range: 120, Reload: 1, ProjectileSpeed: 200, Targets: surface},
 		SightRange: 156,
 	},
 	{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "o",
-		Radius: 14, MaxHealth: 2500, Cost: cost(250, 350), BuildRate: 15,
+		Radius: 14, MaxHealth: 2500, Cost: cost(250, 80), BuildRate: 20,
 		Builds: []protocol.DefID{BotFabricator, BotRaider, BotHeavy},
 	},
 	{
 		ID: VehicleFactory, Name: "Vehicle Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "v",
-		Radius: 15, MaxHealth: 3000, Cost: cost(250, 350), BuildRate: 15,
+		Radius: 15, MaxHealth: 3000, Cost: cost(250, 80), BuildRate: 20,
 		Builds: []protocol.DefID{VehicleFabricator, VehicleScout, VehicleTank},
 	},
 	{
 		ID: AirFactory, Name: "Air Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "i",
-		Radius: 15, MaxHealth: 2500, Cost: cost(250, 450), BuildRate: 15,
+		Radius: 15, MaxHealth: 2500, Cost: cost(250, 100), BuildRate: 20,
 		Builds: []protocol.DefID{AirFabricator, AirFighter, AirBomber},
 	},
 	{
 		ID: NavalFactory, Name: "Naval Factory", Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "n",
-		Radius: 16, MaxHealth: 3500, Cost: cost(300, 400), BuildRate: 15,
+		Radius: 16, MaxHealth: 3500, Cost: cost(300, 100), BuildRate: 20,
 		Builds: []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer},
 	},
 
@@ -250,20 +258,20 @@ var All = []Def{
 	{
 		ID: BotFabricator, Name: "Bot Fabricator", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "f",
-		Radius: 4, MaxHealth: 200, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(50, 100),
+		Radius: 4, MaxHealth: 200, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(50, 150),
 		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
 	},
 	{
 		ID: BotRaider, Name: "Raider Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
-		Radius: 3, MaxHealth: 150, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(40, 80),
+		Radius: 3, MaxHealth: 150, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(40, 120),
 		Weapon:     Weapon{Damage: 8, Range: 60, Reload: 0.5, ProjectileSpeed: 150, Targets: surface},
 		SightRange: 78,
 	},
 	{
 		ID: BotHeavy, Name: "Heavy Bot", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
-		Radius: 5, MaxHealth: 560, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 200),
+		Radius: 5, MaxHealth: 560, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 300),
 		Weapon:     Weapon{Damage: 55, Range: 90, Reload: 2, ProjectileSpeed: 120, Targets: surface},
 		SightRange: 117,
 	},
@@ -272,20 +280,20 @@ var All = []Def{
 	{
 		ID: VehicleFabricator, Name: "Vehicle Fabricator", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "f",
-		Radius: 5, MaxHealth: 350, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 120),
+		Radius: 5, MaxHealth: 350, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 180),
 		BuildRate: 10, BuildRange: 30, Builds: structureMenu,
 	},
 	{
 		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
-		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 120),
+		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 180),
 		Weapon:     Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
 		SightRange: 91,
 	},
 	{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
-		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 300),
+		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
 		Weapon:     Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
 		SightRange: 130,
 	},
@@ -294,20 +302,20 @@ var All = []Def{
 	{
 		ID: AirFabricator, Name: "Air Fabricator", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
-		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 200),
+		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 240),
 		BuildRate: 10, BuildRange: 40, Builds: structureMenu,
 	},
 	{
 		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
-		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 250),
+		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 320),
 		Weapon:     Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
 		SightRange: 91,
 	},
 	{
 		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
-		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(160, 450),
+		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(160, 640),
 		Weapon:     Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
 		SightRange: 65,
 	},
@@ -316,20 +324,20 @@ var All = []Def{
 	{
 		ID: NavalFabricator, Name: "Naval Fabricator", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
-		Radius: 6, MaxHealth: 500, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 200),
+		Radius: 6, MaxHealth: 500, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 300),
 		BuildRate: 12, BuildRange: 40, Builds: structureMenu,
 	},
 	{
 		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
-		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 300),
+		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
 		Weapon:     Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
 		SightRange: 143,
 	},
 	{
 		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
-		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 600),
+		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 900),
 		Weapon:     Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
 		SightRange: 195,
 	},
@@ -342,20 +350,20 @@ var All = []Def{
 	{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
-		Radius: 13, MaxHealth: 2500, Cost: cost(350, 1000), BuildRate: 15,
+		Radius: 13, MaxHealth: 2500, Cost: cost(450, 150), BuildRate: 20,
 		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander},
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "r",
-		Radius: 5, MaxHealth: 400, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 400),
+		Radius: 5, MaxHealth: 400, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 480),
 		Weapon:     Weapon{Damage: 20, Range: 80, Reload: 0.5, ProjectileSpeed: 300, Targets: orbitalOnly},
 		SightRange: 104,
 	},
 	{
 		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
-		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 1500),
+		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 2000),
 		Weapon:     Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
 		SightRange: 260,
 	},
@@ -367,7 +375,7 @@ var All = []Def{
 	{
 		ID: OrbitalLander, Name: "Orbital Lander", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "t",
-		Radius: 6, MaxHealth: 300, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 400),
+		Radius: 6, MaxHealth: 300, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(120, 480),
 		CanTransfer: true, TransferSpeed: 150, LandsAs: BotFabricator,
 	},
 }
