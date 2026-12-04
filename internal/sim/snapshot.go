@@ -53,7 +53,7 @@ func (w *World) Snapshot() protocol.Snapshot {
 		}
 		s.Units = append(s.Units, protocol.UnitState{
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
-			Pos: u.Pos, Forward: u.Forward,
+			Pos: u.Pos, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
 			Queue:  slices.Clone(u.Queue), // a copy: snapshots share no memory with the World
 			Orders: len(u.Orders),
