@@ -59,6 +59,19 @@ const (
 	RetargetMargin = 0.1
 )
 
+// Retaliation tuning (C3).
+const (
+	// RetaliateTTL is how many ticks a unit remembers who hit it while it is
+	// unable to act on it (busy, or ordered elsewhere) before forgetting.
+	RetaliateTTL = 3 * TickRate
+	// RetaliateJoin scales a friendly unit's weapon range into the radius
+	// (around the victim) within which it joins in.
+	RetaliateJoin = 1.5
+	// RetaliateLeash scales a retaliating unit's weapon range into how far
+	// from where it started it may chase the attacker (at least its sight).
+	RetaliateLeash = 2.0
+)
+
 // combatState is per-unit weapon bookkeeping. Not part of the protocol.
 type combatState struct {
 	target      protocol.EntityID // unit the weapon is aimed at (0 = none); always valid and in range after updateCombat
@@ -72,6 +85,16 @@ type combatState struct {
 	engage     protocol.EntityID // target of the OrderEngage we inserted and have not seen end (0 = none)
 	engageFrom mathx.Vec3        // where u was when that engagement started: the center of its leash
 	engageSkip protocol.EntityID // a target not to engage by sight again (it left the leash or was unreachable)
+	// engageLeash (C3) is the leash radius of the current engagement around
+	// engageFrom: 0 for a sight engagement (SightRange), else a retaliation's.
+	engageLeash float64
+
+	// Retaliation (C3). hitBy is who last damaged u (set by hit, consumed at
+	// the start of the next updateCombat); alert is the attacker u means to
+	// fight back against, forgotten after alertTTL ticks.
+	hitBy    protocol.EntityID
+	alert    protocol.EntityID
+	alertTTL int32
 
 	killedBy protocol.PlayerID // owner of the hit that took Health to <= 0 (0 = alive, or destroyed without a killer)
 
@@ -104,6 +127,9 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(uint64(c.killedBy)<<32 | uint64(c.buildFace))
 	vec(c.facing)
 	u64(uint64(c.focus))
+	u64(uint64(c.hitBy)<<32 | uint64(c.alert))
+	u64(uint64(uint32(c.alertTTL)))
+	u64(math.Float64bits(c.engageLeash))
 }
 
 // Facing is the way u's body (and so a fixed weapon) points, tangent to the
@@ -370,6 +396,7 @@ func reloadTicks(reload float64) int32 {
 func (w *World) updateCombat() {
 	w.sampleVelocities()
 	w.buildCombatGrid()
+	w.updateRetaliation()
 	for _, u := range w.Units {
 		c := &u.combat
 		if c.cooldown > 0 {
@@ -411,7 +438,11 @@ func (w *World) updateCombat() {
 				seen = s
 			}
 		}
-		w.updateEngage(u, seen)
+		leash := 0.0
+		if c.alert != 0 {
+			seen, leash = w.retaliate(u, seen)
+		}
+		w.updateEngage(u, seen, leash)
 		if c.target == 0 {
 			w.idleFacing(u)
 		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
@@ -472,7 +503,7 @@ func canEngage(u *Unit) bool {
 //     unreachable for u's layer) or a command replaces it; that target is
 //     not engaged by sight again either, so an unreachable enemy costs at
 //     most one path search.
-func (w *World) updateEngage(u *Unit, seen *Unit) {
+func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 	c := &u.combat
 	cur := len(u.Orders) > 0 && u.Orders[0].Kind == OrderEngage
 	if c.engage != 0 && !cur {
@@ -485,7 +516,7 @@ func (w *World) updateEngage(u *Unit, seen *Unit) {
 		case c.target != 0 || !validTarget(u, t):
 			u.popOrder()
 			c.engage = 0
-		case !withinSight(c.engageFrom, u, t):
+		case !withinLeash(c.engageFrom, c.engageLeash, u, t):
 			u.popOrder()
 			c.engage, c.engageSkip = 0, t.ID
 		case c.repath == 0 && o.Pos.Sub(t.Pos).Len() > u.Def.Weapon.Range/2:
@@ -500,8 +531,128 @@ func (w *World) updateEngage(u *Unit, seen *Unit) {
 	}
 	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderEngage, Body: u.Body, Pos: seen.Pos, Target: seen.ID, Group: 1})
 	u.move = moveState{}
-	c.engage, c.engageFrom, c.engageSkip = seen.ID, u.rangePos(), 0
+	c.engage, c.engageFrom, c.engageSkip, c.engageLeash = seen.ID, u.rangePos(), 0, leash
 	c.repath = ChaseRepath
+}
+
+// withinLeash reports whether t is within an engagement's leash around from:
+// leash (0 = u's SightRange), measured like weapon range.
+func withinLeash(from mathx.Vec3, leash float64, u, t *Unit) bool {
+	if leash <= 0 {
+		return withinSight(from, u, t)
+	}
+	r := leash + t.Def.Radius
+	return from.Sub(t.rangePos()).LenSq() <= r*r
+}
+
+// hit applies damage (see damage) from shooter and records the shooter as
+// t's last attacker for retaliation (C3). Shooter 0 records nothing.
+func (w *World) hit(t *Unit, amount float64, by protocol.PlayerID, shooter protocol.EntityID) {
+	w.damage(t, amount, by)
+	if shooter != 0 && t.Health > 0 {
+		t.combat.hitBy = shooter
+	}
+}
+
+// updateRetaliation (C3) turns the hits recorded since last tick into
+// alerts, in unit-ID order. A unit hit by an enemy it is not already
+// fighting remembers it (alert); idle or attack-moving friendly combat units
+// within RetaliateJoin x their weapon range (at least their sight) of the
+// victim, found through the combat grid, are alerted too. The first alert
+// wins, so ties go to the lowest ID. retaliate acts on an alert.
+//
+// Fog (G7): alerted units may act on an attacker their team cannot see: the
+// attack is itself the reveal. The engagement chases the attacker's true
+// position, bounded by the leash (RetaliateLeash x range, at least sight)
+// around where the chase began and by RetaliateTTL. A hit tells the victim
+// the shooter is within weapon range, so no shot-origin search is needed.
+func (w *World) updateRetaliation() {
+	var done []protocol.EntityID // attackers already broadcast this tick
+	for _, v := range w.Units {
+		a := v.combat.hitBy
+		if a == 0 {
+			continue
+		}
+		v.combat.hitBy = 0
+		at := w.Unit(a)
+		if at == nil || at.Health <= 0 || at.Owner == v.Owner || v.Health <= 0 {
+			continue
+		}
+		w.alertUnit(v, at)
+		if slices.Contains(done, a) {
+			continue
+		}
+		done = append(done, a)
+		w.alertNear(v, at)
+	}
+}
+
+// alertUnit makes u remember attacker at, unless u already has an alert, is
+// already fighting it, or cannot shoot it.
+func (w *World) alertUnit(u, at *Unit) {
+	c := &u.combat
+	if c.alert != 0 || c.target == at.ID || u.Def.Weapon.Range <= 0 || u.Built < 1 || !validTarget(u, at) {
+		return
+	}
+	c.alert, c.alertTTL = at.ID, RetaliateTTL
+}
+
+// alertNear alerts the friendly units that can engage around victim v.
+func (w *World) alertNear(v, at *Unit) {
+	g := &w.cgrid
+	reach := 0.0
+	for _, d := range defs.All {
+		reach = math.Max(reach, math.Max(d.SightRange, float64(RetaliateJoin*d.Weapon.Range)))
+	}
+	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
+	from := v.rangePos()
+	cx, cy, cz := combatCellOf(from)
+	for _, layer := range [...]protocol.Layer{protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir} {
+		for dx := -n; dx <= n; dx++ {
+			for dy := -n; dy <= n; dy++ {
+				lo := gridKey(v.Body, layer, cx+dx, cy+dy, cz-n)
+				hi := gridKey(v.Body, layer, cx+dx, cy+dy, cz+n)
+				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
+				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
+					u := g.entries[j].u
+					if u == v || u.Owner != v.Owner || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
+						continue
+					}
+					r := math.Max(u.Def.SightRange, float64(RetaliateJoin*u.Def.Weapon.Range))
+					if from.Sub(u.rangePos()).LenSq() <= r*r {
+						w.alertUnit(u, at)
+					}
+				}
+			}
+		}
+	}
+}
+
+// retaliate (C3) acts on u's alert after its target selection. It returns the
+// enemy u should now engage (replacing seen) and the engagement's leash. The
+// alert is dropped when u has a target (if the attacker was in range the
+// normal scan has already weighed it by score), the attacker is gone, or the
+// time ran out. A unit that cannot chase (a plain move or other order, a
+// builder, a structure) keeps it until it expires, so retaliation never
+// overrides an order: such units only shoot back what is in range, as always.
+// The chase starts only if the attacker is within the leash of u's position.
+func (w *World) retaliate(u *Unit, seen *Unit) (*Unit, float64) {
+	c := &u.combat
+	a := w.Unit(c.alert)
+	c.alertTTL--
+	if c.target != 0 || c.alertTTL <= 0 || !validTarget(u, a) {
+		c.alert = 0
+		return seen, 0
+	}
+	if seen != nil || !canEngage(u) || len(u.Orders) > 0 && u.Orders[0].Kind == OrderEngage {
+		return seen, 0
+	}
+	c.alert = 0
+	leash := math.Max(u.Def.SightRange, float64(RetaliateLeash*u.Def.Weapon.Range))
+	if !withinLeash(u.rangePos(), leash, u, a) {
+		return seen, 0
+	}
+	return a, leash
 }
 
 // face aims u at its target t for this tick and reports whether t is within

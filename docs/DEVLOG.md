@@ -975,3 +975,9 @@ Agent-driven development log. One entry per task.
 Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
 Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - C3 retaliation
+
+Worked: hits record the shooter (hit/hitBy); next tick victims and idle or attack-moving friendly units within max(sight, 1.5x range) (combat grid query, first alert wins by ID) get an alert, which starts an OrderEngage with a leash of max(sight, 2x range) around where the chase began (engageLeash). Plain moves, builders and structures never chase; an alert expires after 3 s. Fog: the engagement tracks the attacker true position (the hit is the reveal), bounded by the leash. Leash exit stops the unit (no walk back).
+Went wrong: TestTurretKillsBot asserted an out-of-range bot never damages the turret; with retaliation it chases, so that assertion was dropped.
+Steering: PM-delegated subagent, no human steering.
