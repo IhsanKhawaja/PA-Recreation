@@ -314,12 +314,13 @@ func (a *App) drawSelection(alpha float64) {
 		if !a.input.sel.has(v.state.ID) {
 			continue
 		}
-		ground := v.ground.Add(v.up.Scale(1.5)) // just above the surface
 		if v.state.Rally != (mathx.Vec3{}) && v.state.Body != 0 {
-			drawRally(ground, a.bodyPos(v.state.Body, alpha).Add(v.state.Rally), v.state.Rally.Norm())
+			a.drawRally(v, alpha)
 		}
 	}
 }
+
+var rallyDecals decalBatch
 
 var rallyColor = rl.NewColor(110, 200, 255, 255)
 
@@ -345,16 +346,32 @@ func (a *App) drawLandingGhost(alpha float64) {
 	}
 }
 
-// drawRally draws a factory's rally marker: a line from the factory to the
-// point and a flag (post and two rings) there. from and at are world space;
-// up is the surface normal at the rally point (bodies don't rotate, so it is
-// the planet-local direction).
-func drawRally(from, at, up mathx.Vec3) {
-	lift := up.Scale(2)
-	rl.DrawLine3D(vec(from.Add(lift)), vec(at.Add(lift)), rallyColor)
-	rl.DrawLine3D(vec(at), vec(at.Add(up.Scale(12))), rallyColor)
-	drawRing(at.Add(lift), up, 4, rallyColor)
-	drawRing(at.Add(lift), up, 6, rallyColor)
+const rallyLineW = 0.9 // rally line width, planet units
+
+// rallyArc is the factory-to-rally line: a great-circle arc projected onto
+// the terrain (L3), so it follows hills instead of cutting through them.
+func rallyArc(dst []mathx.Vec3, surf surfaceFunc, from, rally mathx.Vec3) []mathx.Vec3 {
+	return queueArc(dst, surf, from, rally, queueArcStep)
+}
+
+var rallyPts []mathx.Vec3
+
+// drawRally draws a selected factory's rally marker: a terrain-following
+// line, two painted rings and a post at the rally point.
+func (a *App) drawRally(v *unitView, alpha float64) {
+	origin := a.bodyPos(v.state.Body, alpha)
+	up := v.state.Rally.Norm()
+	surf := a.surfaceOf(v.state.Body)
+	b := &rallyDecals
+	b.reset()
+	rallyPts = rallyArc(rallyPts[:0], surf, v.ground.Sub(origin), v.state.Rally)
+	b.polyline(origin, rallyPts, rallyLineW, rallyColor)
+	end := rallyPts[len(rallyPts)-1]
+	b.ring(surf, origin, v.state.Rally, 4, 0.7, 32, rallyColor)
+	b.ring(surf, origin, v.state.Rally, 6, 0.7, 40, rallyColor)
+	b.draw(a.camView().Pos)
+	top := origin.Add(end)
+	rl.DrawLine3D(vec(top), vec(top.Add(up.Scale(12))), rallyColor)
 }
 
 func drawRing(center, up mathx.Vec3, r float64, col rl.Color) {

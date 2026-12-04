@@ -1046,3 +1046,8 @@ Steering: PM-delegated subagent, no human steering.
 ## 2026-12-03 - holo icon fix (Round 6)
 
 Cause: the I1 hologram bake pass copied the icon render texture with a positive-height source rect, so the stored icon was flipped relative to what every consumer expects (they draw with negative height). Fix: bakeSrcRect with negative height. Hologram strength x0.7 (tint mix 0.7, scanline contrast 0.14, rim x0.7, alpha unchanged). Steering: PM-delegated subagent, no human steering.
+
+### 2026-12-03: L3 lights tuning and V8 rally line
+- **What worked:** light peak 0.066, pool radius +25%, lights fade out smoothly as direct sunlight reaches 50% (reusing the S2 sun-facing smoothstep), sun-lit shader term x0.95 through a `SUNPEAK` constant. The rally line reuses V3's `queueArc` and `polyline`, the flag rings use `decalBatch.ring`. Pure tests for all of it.
+- **Went wrong:** the brief named a `decalBatch.arc`, which does not exist; `queueArc`/`polyline` already did that job. The `-demo-air` shot ends in a game over, so the rally screenshots use `-demo-factory`.
+- **Steering:** PM-delegated subagent, no human steering.

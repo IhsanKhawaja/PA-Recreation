@@ -82,14 +82,14 @@ void main() {
         float w = max(t * ang * 0.5, 0.03 * r);
         shadow *= smoothstep(r - w, r + w, miss);
     }
-    vec3 light = ambient * vec3(0.8, 0.9, 1.25) + (1.0 - ambient) * diffuse * shadow * vec3(1.0, 0.97, 0.9);
+    vec3 light = ambient * vec3(0.8, 0.9, 1.25) + (1.0 - ambient) * SUNPEAK * diffuse * shadow * vec3(1.0, 0.97, 0.9);
     light = mix(light * EXPOSURE, vec3(1.0), emissive);
     finalColor = vec4(fragColor.rgb * colDiffuse.rgb * light, fragColor.a * colDiffuse.a);
 }
 `
 
 // litFS is litFSSrc with the exposure constant (sun.go) filled in.
-var litFS = strings.ReplaceAll(litFSSrc, "EXPOSURE", fmt.Sprintf("%.3f", lightExposure))
+var litFS = strings.ReplaceAll(strings.ReplaceAll(litFSSrc, "EXPOSURE", fmt.Sprintf("%.3f", lightExposure)), "SUNPEAK", fmt.Sprintf("%.3f", sunPeakScale))
 
 // lighting holds the two shaders. Materials borrow them; lighting owns them.
 type lighting struct {
