@@ -31,6 +31,15 @@ func followSetup(w *World, def protocol.DefID, n int) (*Unit, []*Unit) {
 
 // leaderRoute queues the commander out dist along +X, then back past where it
 // started (so followers that trailed it end up in front of it on the way back).
+// faceRoute turns u to face along the leader route (the nearDir tangent), so
+// the followers' slots (behind it) sit on the route's back side whatever the
+// start; otherwise the commander drives through followers placed on its path.
+func faceRoute(w *World, u *Unit) {
+	dir := u.Pos.Norm()
+	_, fwd := advance(dir, nearDir(w, dir, 1).Sub(dir).ProjectOnPlane(dir).Norm(), 0)
+	w.place(u, w.Body(u.Body), dir, fwd)
+}
+
 func leaderRoute(w *World, c *Unit, dist float64) {
 	r := w.Bodies[0].Radius
 	start := c.Pos.Norm()
@@ -74,11 +83,10 @@ func TestFollowSpreadKeepsUpWithoutBlocking(t *testing.T) {
 			alone := leaderTicks(t, w0, commander(w0, 0), nil)
 
 			w := New(DefaultConfig())
-			// Pinned start (M3): the overlap metric depends on where the
-			// commander stands (on main, seeds 4 and 10 already exceeded the
-			// tank limit at their spawn), so spawn changes shouldn't move it.
+			// faceRoute makes the result independent of where the commander
+			// spawns (it used to depend on its start heading vs the route).
 			allLand(w)
-			moveTo(w, commander(w, 0), mathx.V3(0, 0, 1))
+			faceRoute(w, commander(w, 0))
 			c, fs := followSetup(w, tc.def, 5)
 			stepUntil(w, 8*TickRate, func() bool { return false }) // take up the slots
 			b := w.Bodies[0]
