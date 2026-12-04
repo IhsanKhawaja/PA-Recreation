@@ -204,8 +204,16 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (V1): the hover ring and placement-ghost ring (`hudraw.go`), the transfer landing ring and the rally flag rings (`input.go`) still use flat `drawRing`. Move them onto `decalBatch` once U1 is done with those files (V2 can do the rally/landing ones).
     - [ ] Follow-up (V1): if V6 (hex tiles) changes the terrain mesh, `planetMesh.surfaceAt` must follow the new triangles, or decals will float or sink again.
     - [ ] Follow-up (V1): no move-order click marker exists yet. V2's markers should be built on `decalBatch.ring`.
-  - [ ] **V2** — order lines and markers for selected units 👁 🔒 (needs P1).
-  - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
+  - [x] **V2** — order lines and markers for selected units 👁 🔒. `client/orderlines.go`: every order in an own unit's `OrderQueue` gets a ring marker at its destination (`decalBatch.ring`), chained unit → first → second … by great-circle lines projected onto the terrain (`arcPoints` + reusable `decalBatch.arc`), all in one decal batch. Move = green, attack / attack-move / engage = red, follow / assist = blue (to the target as drawn); lines are a darker shade. Build orders draw nothing (V3) but move the chain to their site. Reads `Settings.Gameplay.OrderLines`. `-demo-orders N`; screenshots `docs/screenshots/v2-orders-{before,after,stress}.png`.
+    - [ ] Follow-up (V2, sim): `appendOrderStates` leaves `Body` 0 on target orders (attack, assist, follow, engage); it should copy the target's body (`st.Body = t.Body`). The client treats Body 0 on a target order as "same body" meanwhile.
+    - [ ] Follow-up (V2): lines run into the middle of each marker ring and under units; trimming them at the ring and at the unit's selection ring would read cleaner.
+    - [ ] Follow-up (V2): no click feedback marker when an order is given (a short-lived pulse at the right-click point); the queue marker appears on the next snapshot only.
+    - [ ] Follow-up (V1/V2): the factory rally line and flag (`input.go`) are still flat `drawRing`/`DrawLine3D`; they could use `decalBatch.arc` / `ring` now.
+    - [ ] Follow-up (V2/V3): V3's `queueArc` + `decalBatch.polyline` (holograms.go) and V2's `arcPoints` + `decalBatch.arc` (orderlines.go) both sample great circles on `projectPoint` and build ribbons. Unify on one helper (V3 can call `decalBatch.arc` per leg) in a follow-up PR.
+  - [x] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5). `client/holograms.go`: while a builder is selected, every build order in its `OrderQueue` that has no construction site yet is drawn as a mono-green V5 model at 43% opacity (`drawModel(..., mono=true)`, half emissive, after every opaque pass with depth writes off), and a line on the terrain runs builder → current site → next hologram → … in queue order. Shift shows every own builder's queue. Started = the order's `Target` exists, or it is the current order while `Building` is set, or an unfinished own structure of that def stands at its Pos. `-demo-holograms`; screenshots `docs/screenshots/v3-holograms-{before,after}.png`.
+    - [ ] Follow-up (V3): `queueArc` (great-circle sampler on V1's `projectPoint`) and `decalBatch.polyline` duplicate what V2's order lines need; unify with `orderlines.go` once both are on main.
+    - [ ] Follow-up (V3): holograms are one draw call per model part (`drawModel`). Fine for a few builders; with Shift held over a big base (hundreds of queued structures) they should go through instanced buckets with a per-bucket alpha.
+    - [ ] Follow-up (V3): the queue line is one color. Non-build orders between builds (a move queued between two plants) are skipped by the line; V2's order lines cover those.
   - [x] **V4** — build beam from builder to target, dimmer at low efficiency 👁. `client/buildbeam.go`: a beam per build nozzle while `UnitState.Building != 0`; producing factories (and builders assisting them) beam to a build point in front of the factory; below 100% efficiency (min of metal and energy) beams get thinner and flicker from the frame clock. All beams are one instanced draw. `-demo-beams full|low`; screenshots `docs/screenshots/v4-beams-before.png`, `v4-beams-full.png`, `v4-beams-low.png`.
     - [ ] Follow-up (V4): the beam's color is fixed (one instanced draw has one color), so "weaker" is thinner and flickering, not dimmer. A per-instance color/alpha attribute in the instanced shader would allow a real fade.
     - [ ] Follow-up (V4): no spark/glow at the beam's end or at the factory build point. That would be a second instanced draw (sphere).
@@ -276,10 +284,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - A stationary unit turns its whole body toward the target.
   - There are no animations.
   - [x] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it. *Done in A1: filled for every armed unit and structure; `Forward` (already in `UnitState`) stays the hull facing, so no extra field was needed.*
-    - [ ] Follow-up (A1, for G7): `WeaponTarget` can name an entity the viewer cannot see (a unit with weapon range beyond its team's vision). That leaks only an ID, not a position, but G7 may want to zero it when the target is filtered out. A2 must handle a target missing from `Units` either way.
-  - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
+    - [x] Follow-up (A1, for G7): `WeaponTarget` can name an entity the viewer cannot see (a unit with weapon range beyond its team's vision). That leaks only an ID, not a position, but G7 may want to zero it when the target is filtered out. A2 must handle a target missing from `Units` either way.
+  - [x] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
     - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
     - Covers tanks, ships, the defense turret, and any other model with a turret.
+    - Done: tank, scout, frigate, destroyer (both mounts; the aft one never swings through the bow) and defense turret slew at 3 rad/s, barrels elevate at 1.5 rad/s (-15° to +60°), and a tracking turret counter-turns against the hull's turn. `WeaponTarget` 0 or not in the snapshot (fog, death): hold the last aim 1 s, then ease back to rest in about 1 s. `-demo-aim` screenshot flag. `BenchmarkAnimUpdate` 0.10 ms (main) → 0.10–0.11 ms; with all 500 units aiming 0.13 ms.
+    - [ ] Follow-up (A2): the laser satellite is turreted in the sim but its model has no turret group, so nothing turns. Give it a rotating emitter group if it should visibly aim.
+    - [ ] Follow-up (A2): C1 spawns shots at the muzzle from the sim's per-def offset, which doesn't know the client's turret angle. If shots should leave the drawn barrel tip, the sim would need its own turret heading (or the client would draw the shot's first segment from the barrel).
   - [x] **A3 — turreted vs fixed-weapon combat** (sim):
     - Each def gets a `Turreted` flag. Turreted units fire in any direction while moving.
     - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
@@ -298,7 +309,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
     - Done: `anim.go` + groups in `models.go`, `-demo-anim` lineup. About +0.2 ms/frame at 500 units (2.86–2.90 → 3.02–3.14 ms) and +0.35 ms at 2000 (3.93–4.02 → 4.29–4.33 ms), uncapped.
     - [ ] Follow-up (A4): the shooter is guessed from where a new projectile appears, and hitscan weapons aren't seen at all. An additive `ProjectileState.Shooter` (the sim's `Projectile` already has it), or a "fired this tick" flag on `UnitState`, would make recoil exact. That needs a protocol change, so it was left out.
-    - [ ] Follow-up (A4): A2 fills `animInput.aiming`/`aimYaw` from A1's `WeaponTarget`. The groups, pivots and rest headings are already there and tested.
+    - [x] Follow-up (A4): A2 fills `animInput.aiming`/`aimYaw` from A1's `WeaponTarget`. The groups, pivots and rest headings are already there and tested.
     - [ ] Follow-up (A4): there is no animation toggle in Settings. The cost is small, but a "reduce motion" option would be a one-line check in `animate`.
   - [x] **B1 — builders face what they're building** (sim; Ihsan: "treat the beams as a target as well … same as strafing while shooting"):
     - Done: a mobile builder that put progress into something last tick (hashed `combatState.buildFace`, a copy of `Unit.building`) and has no weapon target turns its body toward it through A3's code path (`turnBody`): in place when stationary, strafing at the A3 speed factors when a land builder walks while building, hovering air fabricators turn, flying ones don't. Assisting a factory faces the factory center (the sim has no build point). Weapon target wins over build target. Factories don't turn. Build speed is unchanged. 40-seed sweep: wins 21/19 → 22/18, 0 unfinished, mean length 12.7 → 12.6 min.
@@ -319,7 +330,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
     - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
     - Needs C1 first, since both change combat.go.
-  - [ ] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too.
+  - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.

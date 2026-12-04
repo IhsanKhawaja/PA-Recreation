@@ -33,13 +33,16 @@ func main() {
 	demoFacU := flag.Bool("demo-factory-unfinished", false, "with -screenshot: commander half-builds a bot factory, 3 raiders are queued on it, and it is shown selected (G3)")
 	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
 	demoBeam := flag.String("demo-beams", "", "with -screenshot: commander, two assisting fabricators and a factory all building (V4 build beams): 'full' (100% efficiency) or 'low' (metal stalled, below 60%)")
+	demoHolo := flag.Bool("demo-holograms", false, "with -screenshot: commander queues 5 energy plants, the first is under construction, commander selected (V3 build-queue holograms)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
 	demoShot := flag.Bool("demo-shots", false, "with -screenshot -ai=false: a turret, tank, heavy bot and the commander fire a volley at unarmed targets, camera side-on so the shots show leaving the barrels (C1)")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
+	demoOrd := flag.Int("demo-orders", 0, "with -screenshot: spawn units with order queues next to the commander and select them (V2 order lines): a raider with 4 waypoints, a group of this many tanks, an attack and an attack-move; above 6 every tank also queues 2 more waypoints (stress test)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
 	lineup := flag.Bool("demo-lineup", false, "show every unit and structure model side by side instead of the game (works with -screenshot)")
+	demoAimF := flag.Bool("demo-aim", false, "with -screenshot: three tanks drive past two enemy bots while their turrets and a defense turret track them (A2)")
 	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
@@ -95,6 +98,14 @@ func main() {
 		}
 	}
 
+	// -demo-holograms queues 5 energy plants on the commander (commands
+	// only) and runs until the first is under construction.
+	if *demoHolo && *shot != "" {
+		if dir, ok := demoHolograms(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	// -demo-battle plays AI vs AI (commands only), finds the game's biggest
 	// fight, replays a fresh world to it, and aims the camera at it unless
 	// -yaw/-pitch say otherwise. If it finds no fight it exits non-zero
@@ -113,7 +124,7 @@ func main() {
 		if *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
-				*dist = 1.5
+				*dist = 1.3
 			}
 		}
 	}
@@ -131,6 +142,25 @@ func main() {
 	// sits near the planet's limb at the default zoom.
 	if *demoAirF && *shot != "" {
 		if dir, ok := demoAir(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-aim spawns tanks, a defense turret and enemy bots next to each
+	// other and starts the tanks driving past the bots (A2 turret aim).
+	if *demoAimF && *shot != "" {
+		if dir, ok := demoAim(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+			if *dist == 0 {
+				*dist = 1.3
+			}
+		}
+	}
+
+	// -demo-orders spawns units next to the commander and gives them orders
+	// (commands), then aims the camera at them.
+	if *demoOrd > 0 && *shot != "" {
+		if dir, ok := demoOrders(world, game, *demoOrd); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
@@ -171,6 +201,7 @@ func main() {
 		Focus:     protocol.BodyID(*focus),
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
+		DemoOrders:   *demoOrd > 0,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,
