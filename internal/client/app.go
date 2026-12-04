@@ -31,6 +31,9 @@ type Config struct {
 	// there, and exits. Used for headless-ish visual self-checks.
 	ScreenshotPath   string
 	ScreenshotFrames int
+	// Audio opens the audio device for sound and music (AU1). Off for
+	// screenshots, tests and -mute.
+	Audio            bool
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
 	CamTilt          float64 // initial camera tilt in degrees when non-zero (CAM2)
@@ -125,6 +128,7 @@ type App struct {
 	fakeBody   protocol.BodyID                     // body the fake units live on
 	quit       bool                                // Quit to Desktop in the pause menu
 	restartReq bool                                // Enter on the game-over screen, or Restart Match
+	audio      audio                               // AU1 sound (audio.go)
 	settings   Settings                            // player preferences (settings.go)
 	keys       ActionMap                           // keyboard bindings, from settings.Keys (actionmap.go)
 	pause      pauseState                          // pause menu / Settings panel (pausemenu.go); open = sim paused
@@ -250,6 +254,10 @@ func (a *App) Run() {
 	rl.InitWindow(w, h, a.cfg.Title)
 	rl.SetExitKey(rl.KeyNull) // Esc opens the pause menu (U1); only Quit to Desktop quits
 	defer rl.CloseWindow()
+	if a.cfg.Audio { // AU1: real play only; no device = silence
+		a.initAudio()
+		defer a.closeAudio()
+	}
 	rl.SetTargetFPS(int32(g.FPSCap))
 	if g.Fullscreen {
 		rl.ToggleBorderlessWindowed()
@@ -317,6 +325,7 @@ func (a *App) Run() {
 			a.pending = a.pending[:0]
 			a.prev, a.curr = a.curr, a.snapshot()
 			a.noteSnapshot()
+			a.audioSnapshot(a.prev, a.curr)
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
@@ -333,10 +342,18 @@ func (a *App) Run() {
 		a.anim.update(a.units, animStep(frame, paused))
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
+		a.updateAudio(frame)
 		if paused {
+			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+				a.play(sfxClick, 1)
+			}
 			a.pauseInput() // the menu is modal: no selection or orders
 		} else {
+			n := len(a.pending)
 			a.handleInput(alpha)
+			if len(a.pending) > n {
+				a.play(sfxAck, 1) // unit acknowledgement
+			}
 		}
 		if a.restartReq {
 			a.restart()

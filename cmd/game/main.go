@@ -48,6 +48,7 @@ func main() {
 	demoAimF := flag.Bool("demo-aim", false, "with -screenshot: three tanks drive past two enemy bots while their turrets and a defense turret track them (A2)")
 	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
+	mute := flag.Bool("mute", false, "no sound or music (AU1)")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun at the system origin (S1); -sun=false keeps it still")
@@ -243,7 +244,7 @@ func main() {
 
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
-		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
+		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:      protocol.BodyID(*focus),
 		SystemView: *demoSys, DemoCam: *demoCam, DemoSunAngle: *demoSunF,
 		DemoTooltip: protocol.DefID(*demoTip),

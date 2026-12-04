@@ -238,7 +238,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (U4): no per-group health in the boxes (FEEDBACK didn't ask). A thin bar under each icon with the group's total health would be cheap if playtests want it.
     - [ ] Follow-up (U4): the top-left "selected: N units" text is now redundant with the panel; drop it or move the total into the panel.
   - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
-    - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
+    - [ ] Follow-up (U1): saved but not applied yet: UI scale, order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
     - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
     - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
@@ -455,4 +455,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (AT1): drawing models under the icons costs ~8 ms/frame at 500 units in icon view (2.2 → 10.6 ms, still ~95 FPS uncapped). Culling models below a pixel size when zoomed far out would win it back.
     - [ ] Follow-up (AT1): `-demo-air` fails on main too ("units not built after 24000 ticks").
     - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). The moon's eclipse shadow does not darken the air.
-
+- [x] AU1: procedural sound effects (fire, death, placed, finished, click, ack) and a quiet ambient pad; rate-limited, distance-attenuated, `-mute`. Follow-ups: per-weapon fire sounds, hitscan sounds, live volume changes from Settings.

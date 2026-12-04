@@ -1089,3 +1089,10 @@ Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot
 ## 2026-12-03 - SK1: galaxy skybox
 
 Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point stars) with tests for determinism and the `skyStrength` cap; computed per pixel in a fragment shader (the baked equirect texture looked stretched), drawn on a camera-centred sphere with depth off. No prior starfield existed, so nothing to merge. Went wrong: stars baked into the texture smeared into streaks when magnified, so they became 3D points instead. Per Ihsan the stars (one mesh draw call) became 6000 with alpha 0.02-0.10 (squared weighting). Frame time with 100 fake units is unchanged (17.1 ms, vsync-bound). Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 — AU1: sound effects and ambient music
+
+- **Task:** procedural audio, no assets. `internal/client/audiosynth.go` (pure synth: tones, noise explosion, chime, a 16 s seamless detuned sine/triangle pad, PCM16, rate limiter, distance gain) and `audio.go` (raylib device, snapshot-diff triggers).
+- **What worked:** fire = new projectile IDs, death = a damaged unit that vanished, placed/finished = own units' build state; ack on any issued command, click in the pause menu. Each sound is capped at N plays per 100 ms and attenuated by camera distance. Master 0.5, music 0.25, SFX 0.35, multiplied by the existing Settings audio sliders (read at startup).
+- **What went wrong / limits:** built under a 5-minute cap. One fire sound for all weapons, hitscan weapons are silent, slider changes apply on the next launch, and the agent never listened to it.
+- **Steering:** the PM set the time cap and the volume levels. Audio opens only for real play (`-screenshot` and `-mute` skip it; no device = silence).
