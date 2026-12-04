@@ -39,7 +39,7 @@ func main() {
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
 	demoShot := flag.Bool("demo-shots", false, "with -screenshot -ai=false: a turret, tank, heavy bot and the commander fire a volley at unarmed targets, camera side-on so the shots show leaving the barrels (C1)")
 	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
-	demoBoxF := flag.String("demo-box", "", "with -screenshot: tanks and fabricators by the commander, selected as a drag box would (G10): 'before' (every mobile unit) or 'after' (combat/support majority)")
+	demoBoxF := flag.String("demo-box", "", "with -screenshot: tanks and fabricators by the commander, selected as a drag box would (G10): 'before' (every mobile unit) or 'after' (combat/support majority), 'drag' (a drag box held over units and a factory, with the live preview, U7)")
 	demoOrd := flag.Int("demo-orders", 0, "with -screenshot: spawn units with order queues next to the commander and select them (V2 order lines): a raider with 4 waypoints, a group of this many tanks, an attack and an attack-move; above 6 every tank also queues 2 more waypoints (stress test)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, orbital units are spawned over it and shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
@@ -170,7 +170,7 @@ func main() {
 	}
 
 	if *demoBoxF != "" && *shot != "" {
-		if dir, ok := demoBox(world, game); ok && *yaw == 0 && *pitch == 0 {
+		if dir, ok := demoBox(world, game, *demoBoxF == "drag"); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
 				*dist = 1.3

@@ -288,9 +288,10 @@ func (a *App) drawSelectionRings(alpha float64) {
 	b := &selectionDecals
 	b.reset()
 	cam := a.camView().Pos
+	shown := a.input.shownSel()
 	for i := range a.units {
 		v := &a.units[i]
-		if !a.input.sel.has(v.state.ID) {
+		if !shown.has(v.state.ID) {
 			continue
 		}
 		r := selectRingRadius(v.info)

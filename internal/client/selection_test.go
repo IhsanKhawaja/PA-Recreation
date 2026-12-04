@@ -120,29 +120,6 @@ func TestBoxSelect(t *testing.T) {
 	}
 }
 
-// G1: a box keeps only mobile units or only structures, whichever group is
-// larger; a tie goes to units.
-func TestPreferUnitsOrStructures(t *testing.T) {
-	ids := func(xs ...protocol.EntityID) []protocol.EntityID { return xs }
-	cases := []struct {
-		name               string
-		mobile, structures []protocol.EntityID
-		want               []protocol.EntityID
-	}{
-		{"3 tanks + 2 structures -> tanks", ids(1, 2, 3), ids(10, 11), ids(1, 2, 3)},
-		{"1 tank + 4 structures -> structures", ids(1), ids(10, 11, 12, 13), ids(10, 11, 12, 13)},
-		{"tie -> units", ids(1, 2), ids(10, 11), ids(1, 2)},
-		{"structures only", nil, ids(10), ids(10)},
-		{"units only", ids(1), nil, ids(1)},
-		{"empty", nil, nil, nil},
-	}
-	for _, c := range cases {
-		if got := preferUnitsOrStructures(c.mobile, c.structures); !slices.Equal(got, c.want) {
-			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
-		}
-	}
-}
-
 // mixedBase lays out own mobile units and structures across the front of the
 // test planet, plus an enemy structure that must never count.
 func mixedBase(tanks, structures int) []projectedUnit {
@@ -164,7 +141,8 @@ func mixedBase(tanks, structures int) []projectedUnit {
 	return projectUnits(views, testCam, testProject, origin, nil)
 }
 
-func TestBoxSelectFiltersUnitsOrStructures(t *testing.T) {
+// U7: a box never picks structures, whatever the counts.
+func TestBoxSelectExcludesStructures(t *testing.T) {
 	whole := rectFrom(screenPt{50, 50}, screenPt{750, 550})
 	cases := []struct {
 		name              string
@@ -172,14 +150,51 @@ func TestBoxSelectFiltersUnitsOrStructures(t *testing.T) {
 		want              []protocol.EntityID
 	}{
 		{"3 tanks + 2 structures", 3, 2, []protocol.EntityID{1, 2, 3}},
-		{"1 tank + 4 structures", 1, 4, []protocol.EntityID{2, 3, 4, 5}},
-		{"2 tanks + 2 structures (tie)", 2, 2, []protocol.EntityID{1, 2}},
+		{"1 tank + 4 structures", 1, 4, []protocol.EntityID{1}},
+		{"structures only", 0, 3, nil},
 	}
 	for _, c := range cases {
 		got := boxSelect(mixedBase(c.tanks, c.structures), whole, localPlayer)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// A box over only structures leaves the selection as it was; an empty box
+// still clears it.
+func TestStructuresOnlyBoxKeepsSelection(t *testing.T) {
+	pu := mixedBase(0, 3)
+	a, b := screenPt{50, 50}, screenPt{750, 550}
+	sel := leftRelease(selection{99}, pu, a, b, false, localPlayer)
+	if want := (selection{99}); !slices.Equal(sel, want) {
+		t.Errorf("structures-only box = %v, want %v", sel, want)
+	}
+	sel = leftRelease(selection{99}, pu, screenPt{5, 5}, screenPt{20, 20}, false, localPlayer)
+	if len(sel) != 0 {
+		t.Errorf("empty box = %v, want cleared", sel)
+	}
+}
+
+// U7: the live preview and the release use the same function, and the preview
+// never mutates the real selection.
+func TestDragPreviewEqualsRelease(t *testing.T) {
+	pu := mixedBase(3, 2)
+	a, b := screenPt{50, 50}, screenPt{750, 550}
+	for _, shift := range []bool{false, true} {
+		real := selection{4, 77}
+		orig := slices.Clone(real)
+		prev := dragResult(real, pu, a, b, shift, localPlayer)
+		if !slices.Equal(real, orig) {
+			t.Fatalf("preview mutated the selection: %v", real)
+		}
+		rel := leftRelease(real, pu, a, b, shift, localPlayer)
+		if !slices.Equal(prev, rel) {
+			t.Errorf("shift=%v: preview %v != release %v", shift, prev, rel)
+		}
+	}
+	if got := dragResult(selection{4}, pu, a, b, true, localPlayer); !slices.Equal(got, selection{1, 2, 3, 4}) {
+		t.Errorf("shift preview = %v, want current + box units", got)
 	}
 }
 
@@ -281,5 +296,16 @@ func TestRingPoints(t *testing.T) {
 		if math.Abs(d.Len()-7) > 1e-9 || math.Abs(d.Dot(up)) > 1e-9 {
 			t.Fatalf("ring point %v not on a radius-7 circle in the tangent plane", p)
 		}
+	}
+}
+
+// BenchmarkDragPreview500 is the per-frame cost of the U7 preview (the
+// projection pass it reuses is shared with picking and is not counted).
+func BenchmarkDragPreview500(b *testing.B) {
+	pu := mixedBase(400, 100)
+	a, c := screenPt{50, 50}, screenPt{750, 550}
+	b.ReportAllocs()
+	for range b.N {
+		dragResult(nil, pu, a, c, false, localPlayer)
 	}
 }
