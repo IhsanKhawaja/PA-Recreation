@@ -59,11 +59,11 @@ and an AI opponent.
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then right click | Attack-move |
 | S | Stop |
-| B | Build menu (then the letter shown next to each structure; left click places, Shift keeps placing) |
+| Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | Middle drag / arrow keys | Orbit camera |
 | Scroll wheel | Zoom |
-| Esc | Cancel / close menu; quit |
+| Esc | Cancel placement / attack-move; quit |
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera.
@@ -100,6 +100,7 @@ The first build takes a while because raylib's C code is compiled.
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
 | `-demo-battle` | With `-screenshot`: AI plays both sides until a fight, camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
+| `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot -ai=false`: build a launcher and orbital units. |

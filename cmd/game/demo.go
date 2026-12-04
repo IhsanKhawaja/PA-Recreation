@@ -67,6 +67,29 @@ func demoFactory(world *sim.World, game client.Sim, n int) (mathx.Vec3, bool) {
 	return facs[0].Pos.Norm(), true
 }
 
+// demoBuilders scripts a build-menu screenshot (U2): demoFactory builds a
+// bot factory and queues raiders then a fabricator, and the game runs until
+// player 1 has a finished bot fabricator. The client then selects every own
+// mobile unit (commander, raiders, fabricator), so the build menu shows a
+// Commander tab and a Bot Fabricator tab.
+func demoBuilders(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
+	dir, ok := demoFactory(world, game, 1)
+	if !ok {
+		return mathx.Vec3{}, false
+	}
+	owner := world.Players[0].ID
+	for range demoFactoryMaxTicks {
+		if slices.ContainsFunc(game.Snapshot().Units, func(u protocol.UnitState) bool {
+			return u.Owner == owner && u.Def == defs.BotFabricator && u.Built >= 1
+		}) {
+			return dir, true
+		}
+		game.Step(nil)
+	}
+	fmt.Fprintf(os.Stderr, "demo-builders: no bot fabricator after %d ticks\n", demoFactoryMaxTicks)
+	return dir, false
+}
+
 // demoBuildFactory has commander c build one factory of def on the closest
 // valid site and runs the game until it is finished.
 func demoBuildFactory(world *sim.World, game client.Sim, c *sim.Unit, def protocol.DefID) (protocol.UnitState, bool) {
