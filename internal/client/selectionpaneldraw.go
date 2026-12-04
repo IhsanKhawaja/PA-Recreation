@@ -137,12 +137,7 @@ func (a *App) drawSelectionPanel() {
 		}
 		rl.DrawRectangle(x, y, w, h, bg)
 		rl.DrawRectangleLines(x, y, w, h, rl.NewColor(90, 100, 130, 255))
-		if tex, ok := a.icons.icon(g.def.ID); ok {
-			const pad = 3
-			src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height)) // render textures are upside down
-			dst := rl.NewRectangle(float32(r.Min.X)+pad, float32(r.Min.Y)+pad, float32(w)-2*pad, float32(h)-2*pad)
-			rl.DrawTexturePro(tex, src, dst, rl.Vector2{}, 0, rl.White)
-		} else {
+		if !a.drawTileIcon(g.def.ID, r, 0) { // I1: 2D icon
 			rl.DrawText(fitText(g.def.Name, 12, w-6), x+3, y+4, 12, rl.RayWhite)
 		}
 		count := fmt.Sprint(len(g.ids))

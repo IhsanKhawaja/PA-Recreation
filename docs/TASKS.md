@@ -405,7 +405,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
   - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
-  - [ ] **I1: strategic 2D icons** 👁.
+  - [x] **I1: strategic 2D icons** 👁 (done: `strategicicon*.go`; follow-ups: icon hover tooltip in icon view, health bars on icons, unit-count merge for dense clusters).
     - Design a simple 2D icon for every unit and building.
     - Zooming out toward the orbital layer, a little before CAM1's system view, draws units and buildings as these icons in team color.
     - The fabrication menus (U5 build/factory tiles, and U4 selection icons) use the 2D icons too.

@@ -1,0 +1,251 @@
+package client
+
+import (
+	"math"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// stratCell is the side of one icon cell in the atlas. Each def has two
+// cells: the shape (white with a grey outline, tinted by team color when
+// drawn) and the glyph (white with a dark halo, never tinted).
+const stratCell = 64
+
+// stratIcons is the cached atlas of every def's 2D icon, rendered once.
+type stratIcons struct {
+	index map[protocol.DefID]int
+	rt    rl.RenderTexture2D
+}
+
+func newStratIcons(catalog []protocol.DefInfo) *stratIcons {
+	s := &stratIcons{index: make(map[protocol.DefID]int, len(catalog))}
+	s.rt = rl.LoadRenderTexture(int32(2*len(catalog)*stratCell), stratCell)
+	rl.BeginTextureMode(s.rt)
+	rl.ClearBackground(rl.Blank)
+	for i, d := range catalog {
+		s.index[d.ID] = i
+		spec := iconSpecFor(d)
+		drawIconShape(spec.Shape, float32(2*i*stratCell)+stratCell/2, stratCell/2)
+		drawIconGlyph(spec.Glyph, float32((2*i+1)*stratCell)+stratCell/2, stratCell/2)
+	}
+	rl.EndTextureMode()
+	rl.GenTextureMipmaps(&s.rt.Texture)
+	rl.SetTextureFilter(s.rt.Texture, rl.FilterTrilinear)
+	return s
+}
+
+func (s *stratIcons) unload() {
+	if s != nil {
+		rl.UnloadRenderTexture(s.rt)
+	}
+}
+
+// draw draws def's icon centered at (cx, cy), size px square: the shape in
+// tint, the glyph in white (both at tint's alpha). It reports whether def
+// has an icon.
+func (s *stratIcons) draw(def protocol.DefID, cx, cy, size float32, tint rl.Color) bool {
+	if s == nil {
+		return false
+	}
+	i, ok := s.index[def]
+	if !ok {
+		return false
+	}
+	dst := rl.NewRectangle(cx-size/2, cy-size/2, size, size)
+	for k, col := range [2]rl.Color{tint, {R: 255, G: 255, B: 255, A: tint.A}} {
+		src := rl.NewRectangle(float32((2*i+k)*stratCell), 0, stratCell, -stratCell) // render textures are upside down
+		rl.DrawTexturePro(s.rt.Texture, src, dst, rl.Vector2{}, 0, col)
+	}
+	return true
+}
+
+// drawTileIcon fills r (padded) with def's icon in the local player's color.
+func (a *App) drawTileIcon(def protocol.DefID, r screenRect, bottomPad float64) bool {
+	const pad = 3.0
+	w, h := r.Max.X-r.Min.X-2*pad, r.Max.Y-r.Min.Y-2*pad-bottomPad
+	side := float32(math.Min(w, h))
+	return a.stratIcons.draw(def, float32(r.Min.X+pad+w/2), float32(r.Min.Y+pad+h/2), side, teamColors[int(localPlayer)%len(teamColors)])
+}
+
+var (
+	iconOutline = rl.NewColor(70, 74, 86, 255)
+	iconHalo    = rl.NewColor(0, 0, 0, 190)
+)
+
+func drawIconShape(sh iconShape, cx, cy float32) {
+	c := rl.NewVector2(cx, cy)
+	fill := func(r float32, col rl.Color) {
+		switch sh {
+		case shapeCircle:
+			rl.DrawCircleV(c, r, col)
+		case shapeSquare:
+			rl.DrawRectangleV(rl.NewVector2(cx-r*0.9, cy-r*0.9), rl.NewVector2(r*1.8, r*1.8), col)
+		case shapeTriangle:
+			triangle(rl.NewVector2(cx, cy-r*1.05), rl.NewVector2(cx-r*1.05, cy+r*0.85), rl.NewVector2(cx+r*1.05, cy+r*0.85), col)
+		case shapeDiamond:
+			rl.DrawPoly(c, 4, r*1.12, 0, col)
+		case shapeRing:
+			rl.DrawCircleV(c, r*0.74, col)
+		case shapeHexagon:
+			rl.DrawPoly(c, 6, r, 0, col)
+		case shapePlate:
+			rl.DrawRectangleRounded(rl.NewRectangle(cx-r, cy-r*0.8, r*2, r*1.6), 0.3, 6, col)
+		}
+	}
+	fill(29, iconOutline)
+	fill(25.5, rl.White)
+	if sh == shapeRing {
+		rl.DrawRing(c, 26, 29, 0, 360, 32, rl.White)
+	}
+}
+
+// triangle fills a triangle whichever way its points wind.
+func triangle(a, b, c rl.Vector2, col rl.Color) {
+	if (b.X-a.X)*(c.Y-a.Y)-(b.Y-a.Y)*(c.X-a.X) > 0 {
+		rl.DrawTriangle(a, c, b, col)
+		return
+	}
+	rl.DrawTriangle(a, b, c, col)
+}
+
+// drawIconGlyph draws the glyph twice: a dark halo, then white.
+func drawIconGlyph(g iconGlyph, cx, cy float32) {
+	glyphPass(g, cx, cy, iconHalo, 4)
+	glyphPass(g, cx, cy, rl.White, 0)
+}
+
+func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
+	const u = 15.0 // glyph radius
+	P := func(x, y float32) rl.Vector2 { return rl.NewVector2(cx+x*u, cy+y*u) }
+	line := func(a, b rl.Vector2, w float32) { rl.DrawLineEx(a, b, w+grow, col) }
+	poly := func(w float32, pts ...rl.Vector2) {
+		for i := 0; i+1 < len(pts); i++ {
+			line(pts[i], pts[i+1], w)
+			rl.DrawCircleV(pts[i+1], (w+grow)/2, col)
+		}
+		rl.DrawCircleV(pts[0], (w+grow)/2, col)
+	}
+	dot := func(p rl.Vector2, r float32) { rl.DrawCircleV(p, r+grow/2, col) }
+	gear := func() {
+		rl.DrawRing(P(0, 0), u*0.62-grow/2, u*0.92+grow/2, 0, 360, 24, col)
+		for i := 0; i < 8; i++ {
+			a := float64(i) * math.Pi / 4
+			cs, sn := float32(math.Cos(a)), float32(math.Sin(a))
+			line(P(cs*0.85, sn*0.85), P(cs*1.25, sn*1.25), 5)
+		}
+	}
+	switch g {
+	case glyphDot:
+		dot(P(0, 0), 6)
+	case glyphPlus:
+		line(P(-1, 0), P(1, 0), 5.5)
+		line(P(0, -1), P(0, 1), 5.5)
+	case glyphArrow:
+		poly(5, P(0, 1), P(0, -1))
+		poly(5, P(-0.7, -0.25), P(0, -1), P(0.7, -0.25))
+	case glyphDoubleBar:
+		line(P(-0.9, -0.4), P(0.9, -0.4), 5.5)
+		line(P(-0.9, 0.4), P(0.9, 0.4), 5.5)
+	case glyphBar:
+		line(P(0, -1.1), P(0, 0.7), 6.5)
+		dot(P(0, 0.85), 4)
+	case glyphDotArc:
+		dot(P(-0.85, 0.35), 3.8)
+		dot(P(0, -0.4), 3.8)
+		dot(P(0.85, 0.35), 3.8)
+	case glyphUpChevron:
+		poly(5.5, P(-1, 0.45), P(0, -0.55), P(1, 0.45))
+	case glyphGearBot:
+		gear()
+		dot(P(0, 0), 4)
+	case glyphGearVehicle:
+		gear()
+		rl.DrawRectangleV(P(-0.28, -0.28), rl.NewVector2(0.56*u+grow, 0.56*u+grow), col)
+	case glyphGearAir:
+		gear()
+		triangle(P(0, -0.38), P(-0.38, 0.28), P(0.38, 0.28), col)
+	case glyphGearNaval:
+		gear()
+		rl.DrawPoly(P(0, 0), 4, 0.42*u+grow/2, 0, col)
+	case glyphM:
+		poly(4.8, P(-0.95, 0.95), P(-0.95, -0.95), P(0, 0.05), P(0.95, -0.95), P(0.95, 0.95))
+	case glyphBolt:
+		poly(5, P(0.35, -1.05), P(-0.45, 0.1), P(0.4, 0.1), P(-0.35, 1.05))
+	case glyphBarrel:
+		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.6*u-grow/2, cy-0.9*u-grow/2, 1.2*u+grow, 1.8*u+grow), 4+grow, col)
+		line(P(-0.6, 0), P(0.6, 0), 3.5)
+	case glyphBattery:
+		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.8*u-grow/2, cy-0.6*u-grow/2, 1.4*u+grow, 1.2*u+grow), 4+grow, col)
+		rl.DrawRectangleV(P(0.65, -0.25), rl.NewVector2(0.3*u+grow, 0.5*u+grow), col)
+	case glyphCrosshair:
+		rl.DrawRing(P(0, 0), u*0.55-grow/2, u*0.8+grow/2, 0, 360, 24, col)
+		line(P(-1.15, 0), P(-0.4, 0), 3.5)
+		line(P(0.4, 0), P(1.15, 0), 3.5)
+		line(P(0, -1.15), P(0, -0.4), 3.5)
+		line(P(0, 1.15), P(0, 0.4), 3.5)
+	case glyphStar:
+		var pts [10]rl.Vector2
+		for i := range pts {
+			r, a := 1.15, -math.Pi/2+float64(i)*math.Pi/5
+			if i%2 == 1 {
+				r = 0.5
+			}
+			pts[i] = P(float32(math.Cos(a)*r), float32(math.Sin(a)*r))
+		}
+		for i := range pts {
+			triangle(P(0, 0), pts[i], pts[(i+1)%10], col)
+		}
+	}
+}
+
+// showStratIcons is whether this frame draws icons instead of 3D models.
+func (a *App) showStratIcons() bool { return a.iconMode && a.sys.mix < 0.3 }
+
+// drawStrategicIcons draws every visible unit and structure, and every G8
+// ghost, as a screen-space icon of constant pixel size. Structures go first
+// so units sit on top; selected ones get a ring.
+func (a *App) drawStrategicIcons(alpha float64) {
+	in := &a.input
+	if len(in.projected) != len(a.units) {
+		return
+	}
+	cam := a.camView()
+	camera := a.camera3D()
+	for i := range a.ghosts { // faded, under everything else
+		v := &a.ghosts[i]
+		if v.state.Body != a.focus || iconBehind(cam, v.center) {
+			continue
+		}
+		if c, r := a.bodyPos(v.state.Body, alpha), a.bodyRadius(v.state.Body); hiddenByBody(cam.Pos, v.center, c, r) {
+			continue
+		}
+		p := rl.GetWorldToScreen(vec(v.center), camera)
+		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info)), ghostTint(v.state.Owner))
+	}
+	for pass := 0; pass < 2; pass++ {
+		for i := range a.units {
+			v := &a.units[i]
+			p := &in.projected[i]
+			if !p.Visible || (v.info.Kind == protocol.DefStructure) != (pass == 0) {
+				continue
+			}
+			size := float32(iconScreenPx(v.info))
+			x, y := float32(p.Screen.X), float32(p.Screen.Y)
+			tint := teamColors[int(v.state.Owner)%len(teamColors)]
+			if v.state.Built < 1 {
+				tint.A = ghostAlpha + 40
+			}
+			if !a.stratIcons.draw(v.state.Def, x, y, size, tint) {
+				rl.DrawCircleV(rl.NewVector2(x, y), size/3, tint)
+			}
+			if in.sel.has(v.state.ID) {
+				rl.DrawRing(rl.NewVector2(x, y), size*0.62, size*0.62+2, 0, 360, 24, selectColor)
+			}
+		}
+	}
+}
+
+func iconBehind(cam camView, p mathx.Vec3) bool { return cam.Pos.Sub(p).Dot(cam.Forward) >= 0 }

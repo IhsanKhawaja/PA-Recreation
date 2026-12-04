@@ -40,12 +40,8 @@ func (a *App) hoveredTile() (d protocol.DefInfo, r screenRect, rate float64, ok 
 func (a *App) drawTile(r screenRect, bg rl.Color, d protocol.DefInfo, count int, progress []float64, metal, energy float64) {
 	x, y, w, h := int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
 	rl.DrawRectangle(x, y, w, h, bg)
-	if tex, ok := a.icons.icon(d.ID); ok {
-		const pad = 3
-		src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height))
-		dst := rl.NewRectangle(float32(x)+pad, float32(y)+pad, float32(w)-2*pad, float32(h)-2*pad-8)
-		rl.DrawTexturePro(tex, src, dst, rl.Vector2{}, 0, rl.White)
-	} else {
+	if !a.drawTileIcon(d.ID, r, 8) { // I1: 2D icon
+
 		rl.DrawText(fitText(d.Name, 12, w-6), x+3, y+4, 12, rl.RayWhite)
 	}
 	rl.DrawRectangleLines(x, y, w, h, rl.NewColor(90, 100, 130, 255))
