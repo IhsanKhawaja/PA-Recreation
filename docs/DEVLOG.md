@@ -1224,3 +1224,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** `placeTerrain` in internal/ai now passes `Cliff: p.td.Cliff`, so the AI's `placement.Check` rejects cliff sites like the sim. Test `TestPlaceTerrainCarriesCliffs`. 40-seed sweep: main mean 15.3 min, branch 16.3 min, 0 unfinished both, 15/25 wins both.
 - **Went wrong:** I reverted ai.go with `git checkout HEAD` before committing and lost the fix once; reapplied.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-05 - overnight PM run, Round 7
+- **Task:** PM session in place of Ihsan: plan, delegate, review and merge Round 7 (docs/FEEDBACK.md → Round 7), then easy follow-ups (Ihsan's instruction mid-run: keep going with low-risk tasks; merge unless it's a design or feel question).
+- **What worked:** 16 PRs merged (#129–#139, #142–#146): 9 of 12 Round 7 items plus 7 follow-ups, main green throughout (0 unfinished in every 40-seed sweep). Coders on Sonnet for client and small tasks, Opus for M3, T2, G14 and the G14 conflict fix; fresh Haiku reviewers per PR. Doc-only conflicts were handled with scripts/pm/refresh.sh; where a PR had passed review and refresh changed only docs, the PM merged it directly.
+- **What went wrong:** the permission system denies `git push origin --delete` (remote branch cleanup) and one reviewer's merge of #140 (its command chained the merge with branch deletion and a forced worktree removal). Per the rules nobody retried a denied action on another agent's behalf: #140 (G14) stays open, which blocked G15 and G12. Reviewers often stopped at doc-only conflicts as briefed, so most merges needed a PM refresh. The 40-seed split drifted from 22/18 to 15/25 after T2 (still 0 unfinished). One reviewer killed its own slow -race run; the PM re-ran it.
+- **Steering:** PM-delegated subagents. Ihsan gave one instruction during the run (continue with simple follow-ups after the pre-approved queue).
