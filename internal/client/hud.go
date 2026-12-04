@@ -37,6 +37,8 @@ const (
 	actPickStructure // build menu: start placing def
 	actQueueUnit     // factory: queue def
 	actDelete        // ask to delete the selected own structures (G9)
+	actMove          // the next ground click is a move (G14)
+	actPatrol        // the next ground press-and-drag is a patrol (G14)
 )
 
 type action struct {
@@ -49,11 +51,11 @@ type action struct {
 // build menu has no fixed keys: it opens and closes with the selection (U2,
 // buildmenu.go). Build lists add their own letters at lookup time from the
 // catalog's Hotkey fields. Esc is not here: resolveEsc (pausemenu.go) decides
-// what it closes. A future binding such as P = patrol in ctxUnits goes here
-// (plus an Action) without touching the factory's P, because the factory
-// context is consulted first.
+// what it closes. Build-list letters win over these (their context comes
+// first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
-	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete},
+	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
+		ActMove: actMove, ActPatrol: actPatrol},
 }
 
 // contextStack lists the active contexts, most specific first.

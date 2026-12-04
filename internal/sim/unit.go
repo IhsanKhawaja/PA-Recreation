@@ -49,6 +49,10 @@ type Unit struct {
 
 	Rally mathx.Vec3 // factories: planet-local point on Body that new units move to; zero = none (T10, build.go)
 
+	// RallyRadius (G14) > 0 makes the rally point a patrol: new units get an
+	// OrderPatrol of the circle (Rally, RallyRadius) instead of a move.
+	RallyRadius float64
+
 	// building is what this unit put build progress into this tick (P1, for
 	// V4; UnitState.Building), set by updateConstruction. It is derived each
 	// tick from hashed state and read only by Snapshot, so it is not part of
@@ -69,6 +73,7 @@ const (
 	OrderAssist               // help factory Target (Def = its def, Pos = its direction) build its queue (T10)
 	OrderEngage               // walk toward enemy Target seen within sight range (inserted by combat.go, T15); Pos = where it was last re-planned
 	OrderFollow               // follow own unit Target, keeping a short distance (follow.go, P1/G5); never completes on its own
+	OrderPatrol               // wander inside the circle (Pos, Radius) via attack-move legs (patrol.go, G14); never completes on its own
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -79,6 +84,13 @@ type Order struct {
 	Target protocol.EntityID
 	Def    protocol.DefID
 	Group  int // Lane A: how many units got this move order together (crowded arrival)
+
+	// G14 patrol (patrol.go). OrderPatrol: Radius is the circle's radius and
+	// Leg counts the waypoints picked so far (the hash input for the next).
+	// An attack-move leg a patrol inserted in front of itself carries the
+	// patrol's Radius too, so Radius > 0 on an OrderAttackMove marks a leg.
+	Radius float64
+	Leg    uint32
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).
@@ -273,7 +285,9 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if u.Def.Kind != protocol.DefStructure || len(u.Def.Builds) == 0 || c.Body != u.Body {
 			return
 		}
-		u.Rally = c.Pos
+		u.Rally, u.RallyRadius = c.Pos, 0
+	case protocol.CmdPatrol:
+		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:
 		t := w.Unit(c.Target)
 		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.Body != u.Body || t.InTransit() {

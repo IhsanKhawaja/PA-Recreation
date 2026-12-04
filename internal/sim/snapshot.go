@@ -107,6 +107,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
 			us.Rally = u.Rally
+			us.RallyRadius = u.RallyRadius
 		}
 		s.Units = append(s.Units, us)
 	}
@@ -165,6 +166,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderAssist:     protocol.OrderAssist,
 	OrderEngage:     protocol.OrderEngage,
 	OrderFollow:     protocol.OrderFollow,
+	OrderPatrol:     protocol.OrderPatrol,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -192,7 +194,13 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 				continue
 			}
 		}
+		if o.patrolLeg() {
+			continue // G14: the patrol order behind it shows the circle
+		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
+		if o.Kind == OrderPatrol {
+			st.Radius = o.Radius
+		}
 		t := w.Unit(o.Target)
 		switch {
 		case o.Target == 0:
@@ -335,6 +343,8 @@ func (w *World) Hash() uint64 {
 			u64(uint64(o.Target))
 			str(string(o.Def))
 			u64(uint64(o.Group))
+			f64(o.Radius) // G14 patrol
+			u64(uint64(o.Leg))
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		u64(uint64(len(u.Queue)))
@@ -358,6 +368,7 @@ func (w *World) Hash() uint64 {
 			str(string(a.Def))
 		}
 		vec(u.Rally)                 // T10 factory rally point
+		f64(u.RallyRadius)           // G14 patrol rally
 		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)
 		u.transit.hashInto(u64, vec) // Phase 3 transfer bookkeeping (transfer.go)
 	}

@@ -39,6 +39,7 @@ var (
 	orderMoveColor   = rl.NewColor(110, 235, 120, 230)
 	orderAttackColor = rl.NewColor(255, 90, 75, 230)
 	orderFollowColor = rl.NewColor(95, 170, 255, 230)
+	orderPatrolColor = rl.NewColor(255, 200, 60, 230) // G14
 )
 
 // orderColor is the marker color of an order kind. ok is false for kinds V2
@@ -51,6 +52,8 @@ func orderColor(k protocol.OrderKind) (rl.Color, bool) {
 		return orderAttackColor, true
 	case protocol.OrderFollow, protocol.OrderAssist:
 		return orderFollowColor, true
+	case protocol.OrderPatrol:
+		return orderPatrolColor, true
 	}
 	return rl.Color{}, false
 }
@@ -80,6 +83,7 @@ type orderLeg struct {
 	from, to mathx.Vec3
 	color    rl.Color // marker color; the line uses orderLineColor
 	line     bool     // false: from and to (almost) coincide, marker only
+	radius   float64  // > 0: a patrol circle of this radius around to (G14)
 }
 
 // hasTarget reports whether an order kind aims at a unit (Pos follows it).
@@ -128,7 +132,14 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 			}
 			continue
 		}
-		dst = append(dst, orderLeg{from: prev, to: to, color: col, line: prev.Dist(to) >= orderMinLeg})
+		leg := orderLeg{from: prev, to: to, color: col, line: prev.Dist(to) >= orderMinLeg}
+		if o.Kind == protocol.OrderPatrol {
+			// G14: the circle, and a line to its center only from outside it
+			// (a unit wandering inside would draw a line jumping around).
+			leg.radius = o.Radius
+			leg.line = leg.line && prev.Norm().AngleTo(to.Norm())*to.Len() > o.Radius
+		}
+		dst = append(dst, leg)
 		prev = to
 	}
 	return dst
@@ -191,6 +202,7 @@ func (b *decalBatch) arc(surf surfaceFunc, origin, from, to mathx.Vec3, width fl
 type orderDrawn struct {
 	from, to mathx.Vec3
 	color    rl.Color
+	radius   float64 // patrol circles (G14)
 }
 
 // orderDecals, orderLegs and orderSeen are reused every frame by
@@ -246,14 +258,17 @@ func (a *App) drawOrderLines(alpha float64) {
 		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, v.state.OrderQueue, targetPos)
 		for _, l := range orderLegs {
 			d := cam.Dist(origin.Add(l.to))
-			if l.line && firstTime(orderDrawn{l.from, l.to, l.color}) {
+			if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) {
 				w := decalWidth(min(cam.Dist(origin.Add(l.from)), d), orderLinePx, orderLineMinW)
 				b.arc(surf, origin, l.from, l.to, w, orderLineColor(l.color))
 			}
-			if !firstTime(orderDrawn{to: l.to, color: l.color}) {
+			if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) {
 				continue
 			}
 			b.ring(surf, origin, l.to, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, l.color)
+			if l.radius > 0 {
+				b.ring(surf, origin, l.to, l.radius, decalWidth(d, orderLinePx, orderLineMinW), 96, l.color)
+			}
 		}
 	}
 	b.draw(cam)

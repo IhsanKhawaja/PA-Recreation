@@ -83,16 +83,18 @@ and an AI opponent.
 | Right-drag | Solar-system view only: rotate the camera (trackball, no pole limit). In the planet view a drag does nothing; a right click gives orders in both |
 | Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
-| A, then right click | Attack-move |
+| A, then left or right click | Attack-move |
+| Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
+| P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
 | S | Stop |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | Arrow keys | Orbit camera |
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
-| Esc | Cancel placement / attack-move; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
+| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Enter, Tab,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, Enter, Tab,
 arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
 `<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
 
@@ -140,6 +142,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 | `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them (A2 turret aim). |
 | `-demo-selection N` | With `-screenshot`: N combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, every own unit selected (U4 selection panel). Try `-dist 1.7`. |
 | `-demo-orders N` | With `-screenshot`: units with orders next to the commander, selected (V2 order lines): a raider with 4 queued waypoints, a group of N tanks, an attack and an attack-move. Above 6, every tank queues 2 more waypoints (stress test). Try `-dist 1.75`. |
+| `-demo-patrol on` | With `-screenshot`: the commander patrols a circle around itself and a second patrol circle is held mid-drag beside it, with the command panel shown (G14). |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot`: build a launcher, then 3 orbital fighters and a laser satellite are spawned in orbit over it. |

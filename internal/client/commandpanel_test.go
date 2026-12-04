@@ -1,0 +1,173 @@
+package client
+
+import (
+	"math"
+	"testing"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+func TestCommandPanelRects(t *testing.T) {
+	for _, sz := range [][2]float64{{1280, 800}, {1920, 1080}, {2560, 1440}} {
+		rs := commandPanelRects(sz[0], sz[1])
+		if len(rs) != len(commandButtons) {
+			t.Fatalf("%d rects for %d buttons", len(rs), len(commandButtons))
+		}
+		for i, r := range rs {
+			if r.Max.X > sz[0] || r.Min.X < sz[0]/2 || r.Min.Y < 0 || r.Max.Y > hudBottomFor(sz[1]) {
+				t.Errorf("%v: button %d at %+v is not on the right edge, on screen", sz, i, r)
+			}
+			if i > 0 && r.Min.Y < rs[i-1].Max.Y {
+				t.Errorf("%v: buttons %d and %d overlap", sz, i-1, i)
+			}
+		}
+	}
+}
+
+func hudBottomFor(sh float64) float64 { return sh - 40 }
+
+// The panel shows each button's current binding.
+func TestCommandButtonHotkeys(t *testing.T) {
+	keys := DefaultActionMap()
+	want := []string{"Q", "A", "P"}
+	for i, b := range commandButtons {
+		if got := buttonHotkey(b, keys); got != want[i] {
+			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
+		}
+	}
+	_ = keys.Rebind(ActPatrol, rl.KeyF5)
+	if got := buttonHotkey(commandButtons[2], keys); got != "F5" {
+		t.Errorf("rebound patrol shows %q", got)
+	}
+}
+
+// P patrols and Q moves with a commander selected (its build menu is open,
+// and build letters come first), and Energy Storage moved off P to Y.
+func TestPatrolHotkeyFreeInRealMenus(t *testing.T) {
+	cat := map[protocol.DefID]protocol.DefInfo{}
+	for _, d := range defs.Catalog() {
+		cat[d.ID] = d
+	}
+	build := menuDefs(cat[defs.Commander].Builds, cat)
+	for _, fac := range []protocol.DefID{defs.BotFactory, defs.VehicleFactory, defs.AirFactory, defs.NavalFactory, defs.OrbitalLauncher} {
+		factory := menuDefs(cat[fac].Builds, cat)
+		stack := contextStack(false, true, true, true)
+		if got := resolveKey(stack, rl.KeyP, DefaultActionMap(), build, factory); got.kind != actPatrol {
+			t.Errorf("%s + commander: P = %+v, want patrol", fac, got)
+		}
+		stack = contextStack(false, false, true, true)
+		if got := resolveKey(stack, rl.KeyQ, DefaultActionMap(), build, factory); got.kind != actMove {
+			t.Errorf("%s: Q = %+v, want move", fac, got)
+		}
+	}
+	stack := contextStack(false, true, false, true)
+	if got := resolveKey(stack, rl.KeyY, DefaultActionMap(), build, nil); got.def != defs.EnergyStorage {
+		t.Errorf("Y = %+v, want energy storage", got)
+	}
+}
+
+func TestPatrolRadius(t *testing.T) {
+	const r = 500.0
+	c := mathx.V3(0, r, 0)
+	q := mathx.V3(r*math.Sin(0.1), r*math.Cos(0.1), 0).Scale(1.02) // terrain height does not matter
+	if got := patrolRadius(c, q, r); math.Abs(got-50) > 1e-6 {
+		t.Errorf("radius %v, want 50", got)
+	}
+	if patrolRadius(mathx.Vec3{}, q, r) != 0 {
+		t.Error("no center: radius should be 0")
+	}
+	if got := patrolDragRadius(80, 2); got != patrolClickRadius {
+		t.Errorf("a click gives %v, want the click radius", got)
+	}
+	if got := patrolDragRadius(3, 50); got != patrolMinRadius {
+		t.Errorf("a tiny drag gives %v, want the minimum", got)
+	}
+	if got := patrolDragRadius(80, 50); got != 80 {
+		t.Errorf("a drag gives %v, want 80", got)
+	}
+}
+
+func TestPatrolCommand(t *testing.T) {
+	cat := testCatalog()
+	units := []protocol.UnitState{
+		{ID: 1, Def: "commander", Owner: 1, Built: 1},
+		{ID: 3, Def: "raider", Owner: 1, Built: 1},
+		{ID: 4, Def: "bots", Owner: 1, Built: 1},
+		{ID: 6, Def: "plant", Owner: 1, Built: 1},
+	}
+	pos := mathx.V3(0, 0, 100)
+	cmd, ok := patrolCommand(1, selection{1, 3, 4, 6}, units, cat, 1, pos, 60, true)
+	if !ok || cmd.Kind != protocol.CmdPatrol || cmd.Radius != 60 || cmd.Pos != pos || cmd.Body != 1 || !cmd.Append {
+		t.Fatalf("got %+v %v", cmd, ok)
+	}
+	if want := []protocol.EntityID{1, 3, 4}; !slicesEqual(cmd.Units, want) {
+		t.Errorf("units %v, want %v (mobile units and the factory, not the plant)", cmd.Units, want)
+	}
+	if _, ok := patrolCommand(1, selection{6}, units, cat, 1, pos, 60, false); ok {
+		t.Error("a plant alone can't patrol")
+	}
+	if _, ok := patrolCommand(1, selection{3}, units, cat, 1, pos, 0, false); ok {
+		t.Error("zero radius")
+	}
+	if !commandPanelShown(selection{4}, units, cat) || commandPanelShown(selection{6}, units, cat) {
+		t.Error("panel: shown for a factory, hidden for a plant")
+	}
+}
+
+func slicesEqual(a, b []protocol.EntityID) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func TestOrderModes(t *testing.T) {
+	var in inputState
+	in.setMode(modePatrol)
+	in.patrol.on = true
+	if in.mode() != modePatrol || in.attackMode || in.moveMode {
+		t.Fatal("patrol mode")
+	}
+	in.setMode(modeAttack)
+	if in.mode() != modeAttack || in.patrol.on {
+		t.Fatal("switching mode should drop the drag")
+	}
+	in.setMode(modeNone)
+	if in.mode() != modeNone {
+		t.Fatal("cancel")
+	}
+	for _, m := range []orderMode{modeMove, modeAttack, modePatrol} {
+		if modeHint(m) == "" {
+			t.Errorf("mode %d has no hint", m)
+		}
+	}
+	if armIf(modeMove, false) != modeNone || armIf(modeMove, true) != modeMove {
+		t.Error("armIf")
+	}
+}
+
+// A patrol order draws its circle; the line to the center only from outside.
+func TestOrderChainPatrol(t *testing.T) {
+	const r = 500.0
+	center := mathx.V3(0, r, 0)
+	q := []protocol.OrderState{{Kind: protocol.OrderPatrol, Body: 1, Pos: center, Radius: 60}}
+	inside := mathx.V3(r*math.Sin(0.05), r*math.Cos(0.05), 0) // 25 from the center
+	legs := orderChain(nil, inside, inside, 1, q, nil)
+	if len(legs) != 1 || legs[0].radius != 60 || legs[0].line || legs[0].color != orderPatrolColor {
+		t.Fatalf("inside: %+v", legs)
+	}
+	outside := mathx.V3(r*math.Sin(0.3), r*math.Cos(0.3), 0) // 150 away
+	legs = orderChain(nil, outside, outside, 1, q, nil)
+	if len(legs) != 1 || !legs[0].line {
+		t.Fatalf("outside: %+v", legs)
+	}
+}
