@@ -26,6 +26,9 @@ const (
 	sfxFinished
 	sfxClick
 	sfxAck
+	sfxAlertInfo // AL1 cues
+	sfxAlertWarn
+	sfxAlertLost
 	sfxCount
 )
 
@@ -68,8 +71,12 @@ func (a *App) initAudio() {
 		sfxFinished: synthChime(0.5, 660, 990),
 		sfxClick:    synthTone(0.04, 1800, 1500, 80, 0, 4),
 		sfxAck:      synthTone(0.1, 500, 700, 25, 0, 5),
+
+		sfxAlertInfo: synthChime(0.4, 520, 780),
+		sfxAlertWarn: synthTone(0.2, 420, 360, 12, 0, 6),
+		sfxAlertLost: synthChime(0.5, 440, 330),
 	}
-	limits := [sfxCount]int{sfxFire: 4, sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1}
+	limits := [sfxCount]int{sfxFire: 4, sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1, sfxAlertInfo: 1, sfxAlertWarn: 1, sfxAlertLost: 1}
 	for i, s := range sounds {
 		au.sfx[i] = sfx{snd: loadSound(s), limit: rateLimiter{max: limits[i], window: 0.1}}
 	}

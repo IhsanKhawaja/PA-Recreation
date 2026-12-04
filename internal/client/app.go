@@ -139,6 +139,7 @@ type App struct {
 	fakeBody   protocol.BodyID                     // body the fake units live on
 	quit       bool                                // Quit to Desktop in the pause menu
 	restartReq bool                                // Enter on the game-over screen, or Restart Match
+	alerts     alertTracker                        // AL1 (alerts.go)
 	audio      audio                               // AU1 sound (audio.go)
 	settings   Settings                            // player preferences (settings.go)
 	keys       ActionMap                           // keyboard bindings, from settings.Keys (actionmap.go)
@@ -342,6 +343,7 @@ func (a *App) Run() {
 			a.prev, a.curr = a.curr, a.snapshot()
 			a.noteSnapshot()
 			a.audioSnapshot(a.prev, a.curr)
+			a.noteAlerts(a.prev, a.curr)
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
@@ -564,6 +566,7 @@ func (a *App) draw(alpha float64) {
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	a.drawDeleteDialog() // deletedialog.go
+	a.drawAlerts()       // alertsdraw.go (AL1)
 	k := func(act Action) string { return keyName(a.keys.Key(act)) }
 	orbit := "arrows"
 	if d := DefaultActionMap(); a.keys.keys[ActCamLeft] != d.keys[ActCamLeft] || a.keys.keys[ActCamRight] != d.keys[ActCamRight] ||

@@ -1153,4 +1153,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** `tiltFarDist` now uses the full air+orbit altitude (2× the old halfway), `maxTilt` is 85°. The icon trigger kept its old curve (own `iconCurveMaxTilt` 80°, old half altitude) and `reachIconTrigger` stretches its distance from MinDist by 2.3, so CAM6 does not shift it. Before/after screenshots checked by eye (`docs/screenshots/cam6-i3-*`).
 - **What went wrong:** nothing notable; icon/tilt tests had to be re-pointed at the old curve.
 - **Follow-up:** if the trigger passes MaxDist on a small camera range, icons never turn on; not seen on the default planet.
+
+## 2026-12-04 - AL1: alerts
+
+- **Worked:** client-only. `alerts.go` diffs consecutive snapshots (merge walk, no protocol change) into four alert kinds: enemy type first sighted, own unit damaged, own unit lost, enemy commander sighted (again each time it re-enters view). Per-kind cooldowns (sighted 5 s, damage 8 s, lost 3 s, commander 20 s) stop spam; up to 3 banners stack at top center for 5 s and fade. Three soft synthesized cues go through the AU1 `play` path, so the Effects/Master sliders control them. Tests cover each kind, rate limit and expiry. Screenshot from `-demo-battle`.
+- **Went wrong:** first banner position overlapped the low-metal warning and the body label; moved lower. "Lost" is heuristic (a vanished own unit counts only if it was under 50% health or recently hit) so deleting healthy structures does not alert; a one-shot kill of a healthy unit is missed.
+- **Cut:** click-to-jump (optional) to avoid touching the camera, which CAM6 is changing.
 - **Steering:** PM-delegated subagent, no human steering.

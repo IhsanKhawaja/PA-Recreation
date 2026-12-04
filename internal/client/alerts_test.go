@@ -1,0 +1,115 @@
+package client
+
+import (
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+)
+
+func alertName(d protocol.DefID) string { return string(d) }
+
+func snap(tick uint64, us ...protocol.UnitState) protocol.Snapshot {
+	return protocol.Snapshot{Tick: tick, Units: us}
+}
+
+func au(id protocol.EntityID, owner protocol.PlayerID, def protocol.DefID, hp float64) protocol.UnitState {
+	return protocol.UnitState{ID: id, Owner: owner, Def: def, Health: hp, MaxHealth: 100, Built: 1}
+}
+
+func kinds(as []alert) []alertKind {
+	var k []alertKind
+	for _, a := range as {
+		k = append(k, a.Kind)
+	}
+	return k
+}
+
+func TestAlertEnemySightedOnce(t *testing.T) {
+	var tr alertTracker
+	a := tr.note(snap(1), snap(2, au(5, 2, "tank", 100)), 1, alertName)
+	if len(a) != 1 || a[0].Kind != alertSighted {
+		t.Fatalf("want one sighted alert, got %v", a)
+	}
+	// Out of view and back, long after the cooldown: still only the first time.
+	tr.note(snap(2, au(5, 2, "tank", 100)), snap(3), 1, alertName)
+	if a := tr.note(snap(3), snap(500, au(5, 2, "tank", 100)), 1, alertName); len(a) != 0 {
+		t.Fatalf("second sighting of the same type alerted: %v", a)
+	}
+}
+
+func TestAlertCommanderEachSight(t *testing.T) {
+	var tr alertTracker
+	c := au(9, 2, defs.Commander, 100)
+	a := tr.note(snap(1), snap(2, c), 1, alertName)
+	if len(a) != 1 || a[0].Kind != alertCommander {
+		t.Fatalf("want commander alert, got %v", a)
+	}
+	if a := tr.note(snap(2, c), snap(3, c), 1, alertName); len(a) != 0 {
+		t.Fatalf("still in view should not repeat: %v", a)
+	}
+	tr.note(snap(3, c), snap(4), 1, alertName)
+	if a := tr.note(snap(4), snap(600, c), 1, alertName); len(a) != 1 {
+		t.Fatalf("re-sighted after cooldown should alert: %v", a)
+	}
+}
+
+func TestAlertDamageAndRateLimit(t *testing.T) {
+	var tr alertTracker
+	got := 0
+	for k := uint64(1); k <= 30; k++ { // 30 ticks of continuous damage
+		a := tr.note(snap(k, au(1, 1, "tank", 100-float64(k))), snap(k+1, au(1, 1, "tank", 99-float64(k))), 1, alertName)
+		got += len(a)
+	}
+	if got != 1 {
+		t.Fatalf("30 ticks of damage inside the cooldown gave %d alerts, want 1", got)
+	}
+	if a := tr.note(snap(300, au(1, 1, "tank", 50)), snap(301, au(1, 1, "tank", 40)), 1, alertName); len(a) != 1 {
+		t.Fatalf("damage after the cooldown should alert again")
+	}
+}
+
+func TestAlertIgnoresEnemyDamageAndConstruction(t *testing.T) {
+	var tr alertTracker
+	tr.seenDefs = map[protocol.DefID]bool{"tank": true}
+	if a := tr.note(snap(1, au(1, 2, "tank", 100)), snap(2, au(1, 2, "tank", 50)), 1, alertName); len(a) != 0 {
+		t.Fatalf("enemy damage alerted: %v", a)
+	}
+	b := au(2, 1, "plant", 10)
+	b.Built = 0.5
+	c := b
+	c.Health = 20
+	if a := tr.note(snap(1, b), snap(2, c), 1, alertName); len(a) != 0 {
+		t.Fatalf("construction alerted: %v", a)
+	}
+}
+
+func TestAlertLost(t *testing.T) {
+	var tr alertTracker
+	// Hurt unit vanishes: lost.
+	a := tr.note(snap(1, au(1, 1, "tank", 20)), snap(2), 1, alertName)
+	if len(a) != 1 || a[0].Kind != alertLost {
+		t.Fatalf("want lost, got %v", kinds(a))
+	}
+	// Healthy unit vanishes (deleted): not lost.
+	if a := tr.note(snap(100, au(2, 1, "tank", 100)), snap(101), 1, alertName); len(a) != 0 {
+		t.Fatalf("deleted healthy unit alerted: %v", a)
+	}
+	// Recently hit, then vanishes: lost.
+	tr.note(snap(200, au(3, 1, "tank", 100)), snap(201, au(3, 1, "tank", 90)), 1, alertName)
+	if a := tr.note(snap(201, au(3, 1, "tank", 90)), snap(202), 1, alertName); len(a) != 1 || a[0].Kind != alertLost {
+		t.Fatalf("recently hit unit vanishing should be lost, got %v", kinds(a))
+	}
+}
+
+func TestAlertExpiry(t *testing.T) {
+	var tr alertTracker
+	tr.note(snap(1), snap(2, au(5, 2, "tank", 100)), 1, alertName)
+	if len(tr.active) != 1 {
+		t.Fatal("banner missing")
+	}
+	tr.note(snap(2), snap(2+alertLife, au(5, 2, "tank", 100)), 1, alertName)
+	if len(tr.active) != 0 {
+		t.Fatalf("banner should expire, have %d", len(tr.active))
+	}
+}
