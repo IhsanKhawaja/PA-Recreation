@@ -29,11 +29,13 @@ var (
 // hudBottom is the y of the bottom edge of the panels (above the help line).
 func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 40 }
 
-// layoutPanels places the build menu (bottom-left) and factory panel
-// (bottom-right) rows for this frame's selection.
+// layoutPanels places the build menu (bottom-left), factory panel
+// (bottom-right) and selection panel (bottom center, U4) for this frame's
+// selection.
 func (a *App) layoutPanels() {
 	in := &a.input
 	in.buildRows, in.factoryRows, in.tabRows = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0]
+	in.selRows = selectionPanelRects(len(in.selGroups), float64(rl.GetScreenWidth()), hudBottom())
 	if in.menuOpen {
 		in.buildRows = menuRects(len(tabMenu(in.roles.tabs, in.tab)), 12, hudBottom())
 		if len(in.buildRows) > 0 {
@@ -67,12 +69,13 @@ func (a *App) drawPlacementGhost(alpha float64) {
 	drawRing(ground.Add(up.Scale(1)), up, info.Radius, col)
 }
 
-// drawHUD draws the resource bar, build menu, factory panel and placement
-// hint (2D pass).
+// drawHUD draws the resource bar, selection panel, build menu, factory
+// panel and placement hint (2D pass).
 func (a *App) drawHUD() {
 	in := &a.input
 	mouse := mousePt()
 	a.drawResourceBar()
+	a.drawSelectionPanel() // selectionpaneldraw.go (U4)
 
 	if in.menuOpen && len(in.buildRows) > 0 {
 		tab := in.roles.tabs[in.tab]

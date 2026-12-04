@@ -206,6 +206,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 	switch c.Kind {
 	case protocol.CmdStop:
 		u.clearOrders()
+		u.combat.focus = 0 // stop also forgets the focus target (C2)
 	case protocol.CmdMove, protocol.CmdAttackMove:
 		if !mobile || c.Body != u.Body || w.Body(c.Body) == nil {
 			return

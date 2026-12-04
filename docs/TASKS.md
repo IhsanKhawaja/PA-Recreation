@@ -232,7 +232,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed. Tab logic in `client/buildmenu.go`; factories are not builders (they keep the factory panel); `-demo-builders` screenshot flag.
     - [ ] Follow-up (U2): the commander is recognized by its def ID (`"commander"`). An `IsCommander` flag on `protocol.DefInfo` would be cleaner (U4 needs the same rank).
     - [x] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1. *U1: Esc never quits; with nothing else open it opens the pause menu.*
-  - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
+  - [x] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models). *Done: bottom-center panel, one box per def in `compareSelectionOrder`, icon rendered once at startup from the V5 model into a render texture, count bottom-right. Click narrows, shift+click or right-click removes that type. `-demo-selection N`. Screenshots `docs/screenshots/u4-*.png`.*
+    - [ ] Follow-up (U4): UI scale (U1) is saved but not applied anywhere yet; the selection panel uses fixed pixel sizes like the other panels. Apply the scale to every panel at once.
+    - [ ] Follow-up (U4): no per-group health in the boxes (FEEDBACK didn't ask). A thin bar under each icon with the group's total health would be cheap if playtests want it.
+    - [ ] Follow-up (U4): the top-left "selected: N units" text is now redundant with the panel; drop it or move the total into the panel.
   - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
     - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
     - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
@@ -331,10 +334,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (C1): the heavy bot fires only from its right shoulder cannon, and the destroyer only from its fore turret. Alternating barrels would need per-unit barrel state.
     - [ ] Follow-up (C1): the client still guesses the shooter for recoil (A4 follow-up). With muzzle spawn the nearest-unit guess is better, but `ProjectileState.Shooter` would make it exact.
     - [ ] Follow-up (C1): the lead uses last tick's displacement, so a unit pushed by separation is led by that push too. Fine in the sweep; revisit if shots look off at crowded fronts.
-  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+  - [x] **C2 — units keep their assigned target through move orders** (sim).
     - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
     - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
     - Needs C1 first, since both change combat.go.
+    - Done: `combat.focus` (hashed) = target of the last attack order, kept through move/attack-move/build orders and shot whenever in range; cleared by stop, replaced by a new attack, dropped on death or when the team loses sight of it. Auto-acquire uses `score` (distance/range + named `Score*` constants in combat.go), with `RetargetMargin` hysteresis.
+    - [ ] Follow-up (C2): a unit already shooting an armed threat only rescans if its target can't hurt it, so a commander walking into range doesn't pull fire off a tank. Rescanning everyone each ScanInterval would fix it at about twice the scan cost.
+    - [ ] Follow-up (C2): the client draws no marker for a focus target once the attack order is gone. It would need an additive `UnitState` field.
   - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
 **PM order:**
