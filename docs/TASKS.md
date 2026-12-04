@@ -346,6 +346,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Round 3 feedback** (Ihsan, 2026-12-03, after V6/U4):
   - [x] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness. *Done: `-terrain` and the style setting are gone; outlines default on, band 0.035 (was 0.07); the lift reuses the previous unit's cell as a hint (not measured at 500 units). Open: decal edge sample, `a.ground`/readout/placement still on the smooth surface.*
   - [ ] **M1 — stronger metal income** (sim balance): metal feels weak.
+  - [ ] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness.
+  - [x] **M1 — stronger metal income** (sim balance): metal feels weak.
     - In docs/PA_UNITS.md a T1 extractor makes 7 metal/s for 170 metal and the commander makes 20/s. Ours are 2/s each.
     - Move toward PA's ratios, about 3–4× the current metal income (commander most of all), keeping E1's energy rules.
     - Needs the 40-seed sweep.
