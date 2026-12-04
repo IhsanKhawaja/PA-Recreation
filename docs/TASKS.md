@@ -327,10 +327,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (C1): the heavy bot fires only from its right shoulder cannon, and the destroyer only from its fore turret. Alternating barrels would need per-unit barrel state.
     - [ ] Follow-up (C1): the client still guesses the shooter for recoil (A4 follow-up). With muzzle spawn the nearest-unit guess is better, but `ProjectileState.Shooter` would make it exact.
     - [ ] Follow-up (C1): the lead uses last tick's displacement, so a unit pushed by separation is led by that push too. Fine in the sweep; revisit if shots look off at crowded fronts.
-  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+  - [x] **C2 — units keep their assigned target through move orders** (sim).
     - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
     - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
     - Needs C1 first, since both change combat.go.
+    - Done: `combat.focus` (hashed) = target of the last attack order, kept through move/attack-move/build orders and shot whenever in range; cleared by stop, replaced by a new attack, dropped on death or when the team loses sight of it. Auto-acquire uses `score` (distance/range + named `Score*` constants in combat.go), with `RetargetMargin` hysteresis.
+    - [ ] Follow-up (C2): a unit already shooting an armed threat only rescans if its target can't hurt it, so a commander walking into range doesn't pull fire off a tank. Rescanning everyone each ScanInterval would fix it at about twice the scan cost.
+    - [ ] Follow-up (C2): the client draws no marker for a focus target once the attack order is gone. It would need an additive `UnitState` field.
   - [x] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too. Done in A2.
 
 **PM order:**

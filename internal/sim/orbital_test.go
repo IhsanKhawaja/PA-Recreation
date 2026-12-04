@@ -212,11 +212,17 @@ func TestLaserSatelliteHitsLandFromOrbit(t *testing.T) {
 	w, base := combatWorld()
 	sat := spawn(t, w, defs.OrbitalLaser, 1, base)
 	tank := spawn(t, w, defs.VehicleTank, 2, at(w, base, 30, 0))
-	spawn(t, w, defs.Commander, 2, at(w, base, -30, 0)) // anyLayer weapon, but no orbit
+	cmdr := spawn(t, w, defs.Commander, 2, at(w, base, -30, 0)) // anyLayer weapon, but no orbit
 	w.SpawnUnit(testSurfaceGun, 2, 1, at(w, base, 0, 30))
 	if !inRange(sat, tank) {
 		t.Fatalf("setup: tank should be in the satellite's range (%.0f)", sat.Pos.Sub(tank.Pos).Len())
 	}
+	// C2: the commander is a priority target, so the satellite shoots it
+	// first; with it gone, the tank.
+	if !stepUntil(w, 10*TickRate, func() bool { return cmdr.Health < cmdr.Def.MaxHealth }) {
+		t.Fatalf("laser satellite did not hit the commander below it in 10 s (target %d)", sat.combat.target)
+	}
+	w.removeUnit(cmdr.ID)
 	if !stepUntil(w, 30*TickRate, gone(w, tank)) {
 		t.Fatalf("laser satellite did not kill a tank below it in 30 s (health %.0f)", tank.Health)
 	}
