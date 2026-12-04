@@ -21,7 +21,7 @@ type escContext struct {
 	capturing    bool // Settings > Controls is waiting for a key
 	settingsOpen bool // the Settings panel replaces the pause menu
 	paused       bool // the pause menu is open
-	dialogOpen   bool // a confirmation dialog (G9 will add one)
+	dialogOpen   bool // a confirmation dialog (G9 delete structures)
 	submenuOpen  bool // a closable submenu (none since U2; kept for later)
 	placing      bool // a structure ghost follows the cursor
 	attackMode   bool // the next right-click is an attack-move
@@ -374,7 +374,7 @@ func resetTab(s *Settings, tab settingsTab) {
 // Settings panel geometry, in pixels.
 const (
 	setPanelW     = 880
-	setPanelH     = 580
+	setPanelH     = 620 // 11 Controls rows since G9
 	setTabH       = 34
 	setRowH       = 32
 	setRowGap     = 4

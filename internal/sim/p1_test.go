@@ -256,6 +256,60 @@ func TestDeleteStructures(t *testing.T) {
 	}
 }
 
+// Deleting an unfinished factory with a queue cancels the site and its queue:
+// nothing is spent on it afterwards and nothing comes out of it (G9, for G3).
+func TestDeleteUnfinishedFactoryWithQueue(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	c := commander(w, 0)
+	build(w, c, defs.BotFactory, nearDir(w, c.Pos.Norm(), 30), false)
+	var site *Unit
+	if !stepUntil(w, 60*TickRate, func() bool {
+		if s := structuresOf(w, defs.BotFactory); len(s) > 0 && s[0].Built > 0 {
+			site = s[0]
+			return true
+		}
+		return false
+	}) {
+		t.Fatal("factory site never started")
+	}
+	queue(w, site, defs.BotRaider, 3, false)
+	if site.Built >= 1 || len(site.Queue) != 3 {
+		t.Fatalf("want an unfinished site with 3 queued, got built %v queue %v", site.Built, site.Queue)
+	}
+	if w.Players[0].Metal.Demand <= 0 {
+		t.Fatalf("building the site spends no metal")
+	}
+	units := len(w.Units)
+
+	deleteStructures(w, c.Owner, site.ID)
+	if w.Unit(site.ID) != nil {
+		t.Fatal("unfinished factory not deleted")
+	}
+	metal, energy := w.Players[0].Metal.Stored, w.Players[0].Energy.Stored
+	for range 30 * TickRate {
+		w.Step(nil)
+	}
+	p := w.Players[0]
+	if p.Metal.Demand != 0 || p.Energy.Demand != 0 {
+		t.Errorf("demand after deleting the site: metal %v energy %v, want 0", p.Metal.Demand, p.Energy.Demand)
+	}
+	if p.Metal.Stored < metal || p.Energy.Stored < energy {
+		t.Errorf("stores fell after the delete: metal %v -> %v, energy %v -> %v", metal, p.Metal.Stored, energy, p.Energy.Stored)
+	}
+	if len(w.Units) != units-1 {
+		t.Errorf("%d entities after the delete, want %d (did the queue produce something?)", len(w.Units), units-1)
+	}
+	for _, u := range w.Units {
+		if u.Def.ID == defs.BotRaider {
+			t.Errorf("raider %d produced by a deleted factory", u.ID)
+		}
+	}
+	if len(c.Orders) != 0 {
+		t.Errorf("commander kept an order on the deleted site: %+v", c.Orders)
+	}
+}
+
 func TestSnapshotBuildingWalkThenSite(t *testing.T) {
 	w := New(DefaultConfig())
 	allLand(w)
