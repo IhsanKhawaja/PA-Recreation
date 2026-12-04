@@ -7,6 +7,7 @@
 - **How the PM runs:** `docs/auto-manager.md` is the starting prompt. Coder and reviewer briefs are in `docs/pm/`. `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts.
 - **Open decisions for Ihsan:** ASKS.md (storage capacities, sight ranges, orbital launcher build rate). PA vision radii are recorded but not applied (several are shorter than weapon ranges). The 1-40 sweep leans slightly to p1.
 - **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), proper models for the Skyhook and AA Turret, AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, the pause menu's "Main Menu" button.
+- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), proper models for the Skyhook and AA Turret, AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, live volume changes.
 - **Branches:** merged branches were deleted on 2026-12-04. The locked `.claude/worktrees/lane-a|b|c` worktrees are from the retired lane sessions and can be removed by Ihsan.
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick deterministic smoke test; `-seeds 1-40 -ticks 40000` a fuller one.
 
@@ -233,7 +234,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
     - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
-    - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
+    - [x] Follow-up (U1): Main Menu done (shares returnToMenu with game over); Save Game and Load Game stay disabled "coming soon".
 - **Client: art**
   - [x] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4. *Done: `client/models.go` is a table of parts per def ID (mesh, offset, rotation, scale, color class), 5–13 parts each, plus a code-built wedge mesh. Team color on bodies, grey/dark accents, glowing yellow nozzles only on builders. One `DrawMeshInstanced` per (mesh, palette color, ghost); 4000 fake units still at the 60 FPS vsync cap. `-demo-lineup` shows every model. `unitRenderer.drawModel(def, chassis, frame, tint, mono, alpha)` is the hook for V3/U4. Screenshots `docs/screenshots/v5-*.png`.*
     - [ ] Follow-up (V5): the placement ghost (`hudraw.go`, U3's file during V5) still draws the old one-primitive chassis. Switch it to `drawModel(..., mono=true, alpha)`; V3 will do this anyway.
@@ -471,7 +472,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
   - [x] **I3: icons 9–28 px, appear 2.3× further out** 👁.
   - [x] **I4: health bar under each icon**, hidden at full health 👁.
-    - Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go once V9 lands.
+    - [x] Follow-up: with "Icons at all times" the 3D bars above models still draw next to the icon bars (drawBars only skips in icon view); suppress them in app.go.
   - [x] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
   - [ ] **M3: metal in clusters**; bigger planet = fewer, richer clusters.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).

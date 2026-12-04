@@ -1182,6 +1182,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-04 - Pause Main Menu + hide 3D bars with icons
+- **Worked:** client-only. Pause menu "Main Menu" is enabled and calls the new shared `App.returnToMenu` (extracted from the game-over path). `drawBars` is skipped whenever `showStratIcons()` is true. Pure test checks the item is enabled.
+
 ## 2026-12-04 - Live volume changes
 - **Worked:** client-only. `audioLevels` (pure, tested) gives master and music from settings; `applyVolumes` runs each frame in `updateAudio` and pushes changes to raylib (effects already read per play). No pausemenu change needed.
 - **Went wrong:** nothing notable.
