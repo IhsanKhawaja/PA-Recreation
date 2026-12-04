@@ -117,6 +117,11 @@ type App struct {
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix // their instance transforms; reused
 	anim       animState   // unit animation state (anim.go)
+
+	// Fog of war shading (fog.go, G7).
+	fogDone   bool   // the fog masks were built at least once
+	fogBucket uint64 // Tick / vision.Interval of the last fog rebuild
+	fogOff    bool   // the last rebuild saw an unfiltered snapshot (everything visible)
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -241,6 +246,7 @@ func (a *App) Run() {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon))
 	}
+	a.updateFog(true) // fog.go (G7)
 	defer func() {
 		for _, pm := range a.planets {
 			pm.unload()
@@ -337,6 +343,7 @@ func (a *App) restart() {
 	a.hoverUnit = -1
 	a.combat.fx = a.combat.fx[:0]
 	a.combat.shots = a.combat.shots[:0]
+	a.updateFog(true)
 }
 
 // bodyPos interpolates body id's position between the last two snapshots.

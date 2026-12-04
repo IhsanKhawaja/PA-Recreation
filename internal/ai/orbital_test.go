@@ -390,7 +390,13 @@ func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
 				case isStrike(u.Def.ID) && strikeOwner == 0:
 					strikeOwner = u.Owner
 					// T16: the commander, or an enemy turret/factory first.
+					// G7: with the commander out of sight, an attack-move
+					// toward its base is fine too.
 					tgt := w.Unit(c.Target)
+					enemy := w.Unit(w.Players[2-u.Owner].Commander)
+					if c.Kind == protocol.CmdAttackMove && enemy != nil && dist(c.Pos, enemy.Pos) <= enemyBase {
+						break
+					}
 					if c.Kind != protocol.CmdAttack || tgt == nil || tgt.Owner == u.Owner ||
 						c.Target != w.Players[2-u.Owner].Commander && (tgt.Def.Kind != protocol.DefStructure || dpsOf(tgt.Def) <= 0 && len(tgt.Def.Builds) == 0) {
 						t.Errorf("seed %d: laser %d: want an attack on the enemy commander or a turret/factory, got %+v", seed, id, c)

@@ -44,7 +44,7 @@ func TestIsFactory(t *testing.T) {
 		want bool
 	}{
 		{protocol.UnitState{Def: "bots", Built: 1}, true},
-		{protocol.UnitState{Def: "bots", Built: 0.5}, false},    // unfinished
+		{protocol.UnitState{Def: "bots", Built: 0.5}, true},     // unfinished still takes a queue (G3)
 		{protocol.UnitState{Def: "plant", Built: 1}, false},     // structure that builds nothing
 		{protocol.UnitState{Def: "commander", Built: 1}, false}, // builder, not a structure
 	}
@@ -104,9 +104,9 @@ func TestSelectionRoles(t *testing.T) {
 	units := []protocol.UnitState{
 		{ID: 1, Def: "commander", Owner: 1, Built: 1},
 		{ID: 2, Def: "bots", Owner: 1, Built: 1, Queue: []protocol.DefID{"fab", "raider", "raider"}},
-		{ID: 3, Def: "bots", Owner: 1, Built: 0.5}, // unfinished: not a factory yet
-		{ID: 4, Def: "boats", Owner: 1, Built: 1},  // different factory type
-		{ID: 5, Def: "raider", Owner: 1, Built: 1}, // builds nothing
+		{ID: 3, Def: "bots", Owner: 1, Built: 0.5, Queue: []protocol.DefID{"raider"}}, // unfinished: a waiting factory (G3)
+		{ID: 4, Def: "boats", Owner: 1, Built: 1},                                     // different factory type
+		{ID: 5, Def: "raider", Owner: 1, Built: 1},                                    // builds nothing
 		{ID: 6, Def: "bots", Owner: 1, Built: 1},
 		{ID: 7, Def: "fab", Owner: 1, Built: 1},
 	}
@@ -120,11 +120,15 @@ func TestSelectionRoles(t *testing.T) {
 	if len(r.tabs[0].menu) != 3 || r.tabs[0].menu[0].ID != "mex" || len(r.tabs[1].menu) != 2 {
 		t.Errorf("tab menus = %v / %v", r.tabs[0].menu, r.tabs[1].menu)
 	}
-	if !slices.Equal(r.factories, []protocol.EntityID{2, 6}) || r.factory.ID != "bots" {
-		t.Errorf("factories = %v (%s), want [2 6] (bots)", r.factories, r.factory.ID)
+	if !slices.Equal(r.factories, []protocol.EntityID{2, 3, 6}) || r.factory.ID != "bots" {
+		t.Errorf("factories = %v (%s), want [2 3 6] (bots)", r.factories, r.factory.ID)
 	}
-	if queueCount(r.queue, "raider") != 2 || queueCount(r.queue, "fab") != 1 {
+	if queueCount(r.queue, "raider") != 3 || queueCount(r.queue, "fab") != 1 {
 		t.Errorf("queue = %v", r.queue)
+	}
+	want := []factoryFront{{def: "fab"}, {def: "raider", waiting: true}, {}}
+	if !slices.Equal(r.fronts, want) {
+		t.Errorf("fronts = %+v, want %+v", r.fronts, want)
 	}
 }
 

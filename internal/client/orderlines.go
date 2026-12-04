@@ -22,7 +22,7 @@ import (
 // there. decalBatch.arc is the reusable piece V3 can draw its chain with.
 
 const (
-	orderArcStep      = 2.0  // max spacing between arc samples, planet units
+	orderArcStep      = 4.0  // max spacing between arc samples, planet units
 	orderArcMaxPoints = 256  // per arc
 	orderMinLeg       = 0.75 // a leg shorter than this gets no line (planet units)
 	orderMarkerRadius = 3.5  // planet units
@@ -189,11 +189,30 @@ func (b *decalBatch) arc(surf surfaceFunc, origin, from, to mathx.Vec3, width fl
 	}
 }
 
-// orderDecals and orderLegs are reused every frame by drawOrderLines.
+// orderDrawn identifies a marker (from zero) or a line already in this
+// frame's batch: a group moved together shares its destinations and every
+// waypoint-to-waypoint leg, and each is drawn once.
+type orderDrawn struct {
+	from, to mathx.Vec3
+	color    rl.Color
+}
+
+// orderDecals, orderLegs and orderSeen are reused every frame by
+// drawOrderLines (the client draws from one thread only).
 var (
 	orderDecals decalBatch
 	orderLegs   []orderLeg
+	orderSeen   = map[orderDrawn]struct{}{}
 )
+
+// firstTime records k in orderSeen and reports whether it was new.
+func firstTime(k orderDrawn) bool {
+	if _, ok := orderSeen[k]; ok {
+		return false
+	}
+	orderSeen[k] = struct{}{}
+	return true
+}
 
 // drawOrderLines draws the order chains of own units that the OrderLines
 // setting shows, all in one decal batch (3D pass).
@@ -204,6 +223,7 @@ func (a *App) drawOrderLines(alpha float64) {
 	}
 	b := &orderDecals
 	b.reset()
+	clear(orderSeen)
 	cam := a.camView().Pos
 	var body protocol.BodyID // of the unit whose chain is being built
 	targetPos := func(id protocol.EntityID) (mathx.Vec3, bool) {
@@ -230,9 +250,12 @@ func (a *App) drawOrderLines(alpha float64) {
 		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, v.state.OrderQueue, targetPos)
 		for _, l := range orderLegs {
 			d := cam.Dist(origin.Add(l.to))
-			if l.line {
+			if l.line && firstTime(orderDrawn{l.from, l.to, l.color}) {
 				w := decalWidth(min(cam.Dist(origin.Add(l.from)), d), orderLinePx, orderLineMinW)
 				b.arc(surf, origin, l.from, l.to, w, orderLineColor(l.color))
+			}
+			if !firstTime(orderDrawn{to: l.to, color: l.color}) {
+				continue
 			}
 			b.ring(surf, origin, l.to, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, l.color)
 		}

@@ -1,0 +1,106 @@
+package ai
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Fog of war (G7): the AI only ever knows enemies its team can see.
+func TestAIViewHasNoHiddenEnemies(t *testing.T) {
+	w, d := newGame(t, 3, 1, 2)
+	var hiddenSeen, contacts int
+	var guessed bool
+	for tick := 0; tick < 12*60*sim.TickRate && !w.Snapshot().GameOver; tick++ {
+		think := tick%ThinkEvery == 0
+		visible := map[protocol.PlayerID][]protocol.EntityID{}
+		if think {
+			full := w.Snapshot()
+			for _, p := range d.ais {
+				for _, u := range w.SnapshotFor(p.ID()).Units {
+					visible[p.ID()] = append(visible[p.ID()], u.ID)
+				}
+				for _, u := range full.Units {
+					if u.Owner != p.ID() && !slices.Contains(visible[p.ID()], u.ID) {
+						hiddenSeen++
+					}
+				}
+			}
+		}
+		d.Step(nil)
+		if !think {
+			continue
+		}
+		for _, p := range d.ais {
+			for _, e := range p.enemies {
+				contacts++
+				if !slices.Contains(visible[p.ID()], e.id) {
+					t.Fatalf("tick %d: AI %d knows enemy %d (%s), which its team cannot see", tick, p.ID(), e.id, e.def)
+				}
+			}
+			if p.seeCmdr && !slices.Contains(visible[p.ID()], p.enemyCmdr.id) {
+				t.Fatalf("tick %d: AI %d 'sees' a hidden commander", tick, p.ID())
+			}
+			if tick == 0 {
+				// Nothing seen yet, but the enemy start is known map info.
+				if p.seeCmdr || !p.haveEnemy || p.enemyCmdr.id != 0 {
+					t.Errorf("AI %d at start: seeCmdr %v haveEnemy %v id %d; want a start guess", p.ID(), p.seeCmdr, p.haveEnemy, p.enemyCmdr.id)
+				}
+				enemy := w.Unit(w.Players[2-p.ID()].Commander)
+				if dist(p.enemyCmdr.pos, enemy.Pos) > 1 {
+					t.Errorf("AI %d guesses the enemy at %v, enemy started at %v", p.ID(), p.enemyCmdr.pos, enemy.Pos)
+				}
+				guessed = true
+			}
+		}
+	}
+	if !guessed || hiddenSeen == 0 || contacts == 0 {
+		t.Fatalf("test proves nothing: guessed %v, hidden enemy sightings %d, AI contacts %d", guessed, hiddenSeen, contacts)
+	}
+	t.Logf("hidden enemy unit-thinks %d, visible AI contacts %d, game over %v at tick %d", hiddenSeen, contacts, w.Snapshot().GameOver, w.Tick())
+}
+
+// A remembered commander position that turns out empty is dropped, and
+// with nothing else known the waves search metal spots, nearest to where
+// it was last known first.
+func TestAISearchesWhenTheEnemyIsLost(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	for i := range firstWave {
+		sc.add(2, protocol.EntityID(10+i), defs.BotRaider, sc.at(20, float64(i)), 0)
+	}
+	last := sc.unit(1).Pos
+	got := army(p.Think(sc.snap(0)))
+	if len(got) != 1 || got[0].Pos != last {
+		t.Fatalf("want the wave sent at the commander %v, got %+v", last, got)
+	}
+	// It leaves sight: the wave keeps going for where it was.
+	sc.remove(1)
+	for i := range firstWave {
+		sc.unit(protocol.EntityID(10 + i)).Orders = 1
+	}
+	if got := army(p.Think(sc.snap(reaimEvery))); len(got) != 0 || !p.haveEnemy || p.seeCmdr || p.enemyCmdr.pos != last {
+		t.Fatalf("out of sight: want the wave to keep its course to the last known spot, got %+v (haveEnemy %v)", got, p.haveEnemy)
+	}
+	// A raider gets there and finds nothing: search the nearest metal spot.
+	sc.unit(10).Pos = last
+	got = army(p.Think(sc.snap(2 * reaimEvery)))
+	if p.haveEnemy || len(got) != 1 || got[0].Kind != protocol.CmdAttackMove {
+		t.Fatalf("want a search order, got %+v (haveEnemy %v)", got, p.haveEnemy)
+	}
+	want, bestD := mathx.Vec3{}, -1.0
+	for _, c := range sc.td.MetalSpots {
+		pos := sc.td.Cells[c].Scale(sc.td.Radius)
+		if d := dist(pos, last); !math.IsInf(p.walk[c], 1) && (bestD < 0 || d < bestD) {
+			want, bestD = pos, d
+		}
+	}
+	if got[0].Pos != want {
+		t.Errorf("search goes to %v, want the walkable spot nearest the last sighting %v", got[0].Pos, want)
+	}
+}

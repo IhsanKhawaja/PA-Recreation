@@ -218,14 +218,19 @@ func (b *decalBatch) draw(cam mathx.Vec3) {
 	rl.DisableDepthMask()
 	rl.DisableBackfaceCulling()
 	rl.Begin(rl.Triangles)
+	var last rl.Color
 	for i, p := range b.verts {
 		toCam := cam.Sub(p)
 		d := toCam.Len()
 		if d > 1e-9 {
 			p = p.Add(toCam.Scale(min(decalDepthBias(d), d*0.5) / d))
 		}
-		c := b.cols[i]
-		rl.Color4ub(c.R, c.G, c.B, c.A)
+		// rlgl keeps the current color, so only send it when it changes
+		// (each call is a cgo crossing).
+		if c := b.cols[i]; i == 0 || c != last {
+			rl.Color4ub(c.R, c.G, c.B, c.A)
+			last = c
+		}
 		rl.Vertex3f(float32(p.X), float32(p.Y), float32(p.Z))
 	}
 	rl.End()
