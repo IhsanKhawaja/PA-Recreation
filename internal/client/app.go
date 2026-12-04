@@ -31,6 +31,9 @@ type Config struct {
 	// there, and exits. Used for headless-ish visual self-checks.
 	ScreenshotPath   string
 	ScreenshotFrames int
+	// Audio opens the audio device for sound and music (AU1). Off for
+	// screenshots, tests and -mute.
+	Audio            bool
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
 	CamTilt          float64 // initial camera tilt in degrees when non-zero (CAM2)
@@ -96,12 +99,21 @@ type Config struct {
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
 	Restart func() Sim
+
+	// MainMenu (G11) starts on the main menu; the Sim passed to New is the
+	// menu's background battle. NewGame builds the real game from the setup
+	// screen; MenuBackground builds a fresh background battle for the
+	// game-over "Return to menu" button (nil = no button).
+	MainMenu       bool
+	NewGame        func(GameSetup) (Sim, []protocol.TerrainData)
+	MenuBackground func() (Sim, []protocol.TerrainData)
 }
 
 // App owns the window, camera and render state.
 type App struct {
 	sky      skybox // skyboxdraw.go (SK1)
 	cfg      Config
+	menu     mainMenu    // mainmenu.go (G11)
 	tip      *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim      Sim
 	terrain  []protocol.TerrainData
@@ -127,6 +139,7 @@ type App struct {
 	fakeBody   protocol.BodyID                     // body the fake units live on
 	quit       bool                                // Quit to Desktop in the pause menu
 	restartReq bool                                // Enter on the game-over screen, or Restart Match
+	audio      audio                               // AU1 sound (audio.go)
 	settings   Settings                            // player preferences (settings.go)
 	keys       ActionMap                           // keyboard bindings, from settings.Keys (actionmap.go)
 	pause      pauseState                          // pause menu / Settings panel (pausemenu.go); open = sim paused
@@ -163,7 +176,7 @@ const maxStepsPerFrame = 5
 // New creates an App. terrain (every body's terrain) and catalog (every
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
-	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}}
+	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
 		if err != nil {
@@ -252,6 +265,10 @@ func (a *App) Run() {
 	rl.InitWindow(w, h, a.cfg.Title)
 	rl.SetExitKey(rl.KeyNull) // Esc opens the pause menu (U1); only Quit to Desktop quits
 	defer rl.CloseWindow()
+	if a.cfg.Audio { // AU1: real play only; no device = silence
+		a.initAudio()
+		defer a.closeAudio()
+	}
 	rl.SetTargetFPS(int32(g.FPSCap))
 	if g.Fullscreen {
 		rl.ToggleBorderlessWindowed()
@@ -310,6 +327,7 @@ func (a *App) Run() {
 			timed++
 			timedSum += frame
 		}
+		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
 		a.demoPause(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
@@ -323,6 +341,7 @@ func (a *App) Run() {
 			a.pending = a.pending[:0]
 			a.prev, a.curr = a.curr, a.snapshot()
 			a.noteSnapshot()
+			a.audioSnapshot(a.prev, a.curr)
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
@@ -332,17 +351,32 @@ func (a *App) Run() {
 		}
 		alpha := a.acc / dt
 
-		a.updateSystemCam(frame, alpha, a.camControls(paused))
+		if a.menuOn() {
+			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
+			a.cam.Orbit(frame*0.04, 0) // the background battle slowly turns
+		} else {
+			a.updateSystemCam(frame, alpha, a.camControls(paused))
+		}
 		a.rightDragInput(paused) // CAM3
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.anim.update(a.units, animStep(frame, paused))
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
+		a.updateAudio(frame)
 		if paused {
+			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+				a.play(sfxClick, 1)
+			}
 			a.pauseInput() // the menu is modal: no selection or orders
+		} else if a.menuOn() {
+			a.pressed = a.pressed[:0] // the main menu takes no game input
 		} else {
+			n := len(a.pending)
 			a.handleInput(alpha)
+			if len(a.pending) > n {
+				a.play(sfxAck, 1) // unit acknowledgement
+			}
 		}
 		if a.restartReq {
 			a.restart()
@@ -496,8 +530,14 @@ func (a *App) draw(alpha float64) {
 	if a.showStratIcons() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
 	}
-	if !a.iconMode && a.sys.mix < 0.3 {
+	if !a.iconMode && a.sys.mix < 0.3 && !a.menuOn() {
 		a.drawBars()
+	}
+	if a.menuOn() {
+		a.drawMainMenu()  // mainmenu.go (G11)
+		a.drawPauseMenu() // Settings, opened from the menu
+		rl.EndDrawing()
+		return
 	}
 
 	rl.DrawFPS(12, 12)
@@ -535,7 +575,8 @@ func (a *App) draw(alpha float64) {
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}
-	a.drawGameOver()  // gameover.go: on top of the game
-	a.drawPauseMenu() // pausemenudraw.go: on top of everything
+	a.drawGameOver()     // gameover.go: on top of the game
+	a.drawReturnToMenu() // mainmenu.go (G11)
+	a.drawPauseMenu()    // pausemenudraw.go: on top of everything
 	rl.EndDrawing()
 }

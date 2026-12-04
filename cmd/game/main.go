@@ -49,6 +49,7 @@ func main() {
 	demoAimF := flag.Bool("demo-aim", false, "with -screenshot: three tanks drive past two enemy bots while their turrets and a defense turret track them (A2)")
 	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
+	mute := flag.Bool("mute", false, "no sound or music (AU1)")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun at the system origin (S1); -sun=false keeps it still")
@@ -242,9 +243,21 @@ func main() {
 		}
 	}
 
+	// G11: a plain `go run ./cmd/game` starts on the main menu, over an
+	// AI-vs-AI battle; demo and screenshot runs skip it.
+	freq, spectate := 0, false
+	menuBattle := func() (client.Sim, []protocol.TerrainData) {
+		w, _, td := newGame(*seed, false, *moon, *sun)
+		return bothAI(w, td), td
+	}
+	menu := !menuSkipped()
+	if menu {
+		view, terrain = menuBattle()
+	}
+
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
-		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
+		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:      protocol.BodyID(*focus),
 		SystemView: *demoSys, DemoCam: *demoCam, DemoSunAngle: *demoSunF,
 		DemoTooltip: protocol.DefID(*demoTip),
@@ -258,13 +271,56 @@ func main() {
 		DemoLineup:     *lineup || *demoAnim,
 		DemoIconLegend: *demoLegend,
 		DemoAnim:       *demoAnim,
-		// Enter on the game-over screen: a fresh world with the same seed and AI.
+		// Enter on the game-over screen: a fresh world with the same setup.
 		Restart: func() client.Sim {
-			_, g, _ := newGame(*seed, *useAI, *moon, *sun)
-			return playerView(g, *fog)
+			w, g, td := newGameSized(*seed, *useAI, *moon, *sun, freq)
+			if spectate {
+				g = bothAI(w, td)
+			}
+			return playerView(g, *fog && !spectate)
 		},
+		MainMenu: menu,
+		NewGame: func(st client.GameSetup) (client.Sim, []protocol.TerrainData) {
+			*seed, *moon, freq, spectate = st.Seed, st.Planets >= 2, setupFreqs[st.Size], st.AIvsAI
+			w, g, td := newGameSized(*seed, *useAI, *moon, *sun, freq)
+			if spectate {
+				g = bothAI(w, td)
+			}
+			return playerView(g, *fog && !spectate), td
+		},
+		MenuBackground: menuBattle,
 	}, view, terrain, world.DefCatalog())
 	app.Run()
+}
+
+// setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
+var setupFreqs = [3]int{32, 45, 64}
+
+// menuSkipped reports whether any flag other than -seed/-ai/-moon/-sun/-fog/-settings
+// was set (a demo, screenshot or camera flag): those runs skip the main menu (G11).
+func menuSkipped() bool {
+	skip := false
+	flag.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "seed", "ai", "moon", "sun", "fog", "settings":
+		default:
+			skip = true
+		}
+	})
+	return skip
+}
+
+// bothAI is a game where the AI plays every side of w (spectating, G11).
+func bothAI(w *sim.World, terrain []protocol.TerrainData) client.Sim {
+	home, ok := homeTerrain(terrain)
+	if !ok {
+		return w
+	}
+	var ais []*ai.Player
+	for _, p := range w.Players {
+		ais = append(ais, ai.New(p.ID, home))
+	}
+	return ai.NewDriver(w, ais...)
 }
 
 // newGame builds a world for seed and the Sim the client talks to. With
@@ -272,7 +328,15 @@ func main() {
 // computer player's (player 2) commands to each step (same interface as the
 // world). terrain is every body's static terrain.
 func newGame(seed uint64, useAI, moon, sun bool) (*sim.World, client.Sim, []protocol.TerrainData) {
+	return newGameSized(seed, useAI, moon, sun, 0)
+}
+
+// newGameSized is newGame with a home planet frequency (0 = the default).
+func newGameSized(seed uint64, useAI, moon, sun bool, freq int) (*sim.World, client.Sim, []protocol.TerrainData) {
 	cfg := sim.DefaultConfig()
+	if freq > 0 {
+		cfg.Freq = freq
+	}
 	cfg.Seed = seed
 	cfg.Moon = moon
 	cfg.Sun = sun

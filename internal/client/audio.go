@@ -1,0 +1,168 @@
+package client
+
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// AU1: sound effects and ambient music, all synthesized at startup
+// (audiosynth.go). Audio is only opened for real play (Config.Audio); a
+// missing device just means silence.
+
+const (
+	audioMaster = 0.5
+	audioMusic  = 0.25
+	audioSFX    = 0.35
+)
+
+type sfxID int
+
+const (
+	sfxFire sfxID = iota
+	sfxBoom
+	sfxPlaced
+	sfxFinished
+	sfxClick
+	sfxAck
+	sfxCount
+)
+
+type sfx struct {
+	snd   rl.Sound
+	limit rateLimiter
+}
+
+type audio struct {
+	ok     bool
+	music  rl.Sound
+	sfx    [sfxCount]sfx
+	clock  float64
+	musicV float32
+}
+
+func loadSound(s []float64) rl.Sound {
+	w := rl.NewWave(uint32(len(s)), audioRate, 16, 1, pcm16(s))
+	return rl.LoadSoundFromWave(w)
+}
+
+// initAudio opens the device and synthesizes every sound. Safe to call
+// with no audio device: it leaves the audio disabled.
+func (a *App) initAudio() {
+	rl.InitAudioDevice()
+	if !rl.IsAudioDeviceReady() {
+		return
+	}
+	au := &a.audio
+	au.ok = true
+	set := a.settings.Audio
+	rl.SetMasterVolume(float32(audioMaster * set.Master))
+	au.musicV = float32(audioMusic * set.Music)
+	au.music = loadSound(synthPad(16))
+	rl.SetSoundVolume(au.music, au.musicV)
+	sounds := [sfxCount][]float64{
+		sfxFire:     synthTone(0.12, 1200, 300, 30, 0.35, 1),
+		sfxBoom:     synthExplosion(0.9, 2),
+		sfxPlaced:   synthTone(0.15, 300, 450, 18, 0.1, 3),
+		sfxFinished: synthChime(0.5, 660, 990),
+		sfxClick:    synthTone(0.04, 1800, 1500, 80, 0, 4),
+		sfxAck:      synthTone(0.1, 500, 700, 25, 0, 5),
+	}
+	limits := [sfxCount]int{sfxFire: 4, sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1}
+	for i, s := range sounds {
+		au.sfx[i] = sfx{snd: loadSound(s), limit: rateLimiter{max: limits[i], window: 0.1}}
+	}
+}
+
+func (a *App) closeAudio() {
+	au := &a.audio
+	if !au.ok {
+		return
+	}
+	for _, s := range au.sfx {
+		rl.UnloadSound(s.snd)
+	}
+	rl.UnloadSound(au.music)
+	rl.CloseAudioDevice()
+	au.ok = false
+}
+
+// updateAudio advances the clock and keeps the music looping.
+func (a *App) updateAudio(frame float64) {
+	au := &a.audio
+	if !au.ok {
+		return
+	}
+	au.clock += frame
+	if !rl.IsSoundPlaying(au.music) {
+		rl.PlaySound(au.music)
+	}
+}
+
+// play plays a sound at gain (0..1), if its rate limit allows.
+func (a *App) play(id sfxID, gain float64) {
+	au := &a.audio
+	if !au.ok || gain < 0.02 {
+		return
+	}
+	s := &au.sfx[id]
+	if !s.limit.allow(au.clock) {
+		return
+	}
+	rl.SetSoundVolume(s.snd, float32(audioSFX*a.settings.Audio.Effects*gain))
+	rl.PlaySound(s.snd)
+}
+
+// playAt plays a sound for an event at a planet-local position, quieter the
+// further it is from the camera. Events off the focused body are skipped.
+func (a *App) playAt(id sfxID, body protocol.BodyID, pos mathx.Vec3) {
+	if !a.audio.ok || body != a.focus {
+		return
+	}
+	c := a.camera3D()
+	cam := mathx.Vec3{X: float64(c.Position.X), Y: float64(c.Position.Y), Z: float64(c.Position.Z)}
+	world := a.bodyPos(body, 1).Add(pos)
+	a.play(id, distanceGain(world.Dist(cam), a.bodyRadius(body)))
+}
+
+// audioSnapshot triggers sounds from the difference between two snapshots.
+func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
+	if !a.audio.ok {
+		return
+	}
+	var maxPrev protocol.ProjectileID
+	for _, p := range prev.Projectiles {
+		maxPrev = max(maxPrev, p.ID)
+	}
+	for _, p := range curr.Projectiles {
+		if p.ID > maxPrev {
+			a.playAt(sfxFire, p.Body, p.Pos)
+		}
+	}
+	// Units are listed in ID order, so a merge walk finds removed, new and
+	// newly finished units without a map.
+	i, j := 0, 0
+	for i < len(prev.Units) || j < len(curr.Units) {
+		switch {
+		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
+			// A damaged unit that vanished died; a healthy one most likely
+			// just left vision (fog of war).
+			if u := prev.Units[i]; u.Health < 0.5*u.MaxHealth {
+				a.playAt(sfxBoom, u.Body, u.Pos)
+			}
+			i++
+		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
+			if u := curr.Units[j]; u.Built < 1 && u.Owner == localPlayer {
+				a.playAt(sfxPlaced, u.Body, u.Pos)
+			}
+			j++
+		default:
+			if u := curr.Units[j]; prev.Units[i].Built < 1 && u.Built >= 1 && u.Owner == localPlayer {
+				a.playAt(sfxFinished, u.Body, u.Pos)
+			}
+			i++
+			j++
+		}
+	}
+}

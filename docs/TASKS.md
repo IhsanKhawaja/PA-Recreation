@@ -238,7 +238,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (U4): no per-group health in the boxes (FEEDBACK didn't ask). A thin bar under each icon with the group's total health would be cheap if playtests want it.
     - [ ] Follow-up (U4): the top-left "selected: N units" text is now redundant with the panel; drop it or move the total into the panel.
   - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
-    - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
+    - [ ] Follow-up (U1): saved but not applied yet: UI scale, order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
     - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
     - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
@@ -398,6 +398,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Follow-ups: right-drag tilt is not in the U1 action map (it is a mouse binding, the map is keys only); system view hides units instead of drawing markers; double-click on a body in system view does not re-focus yet (zoom in only).
   - [ ] **G10: box select picks combat or support by majority** 👁.
   - [x] **G10: box select picks combat or support by majority** 👁.
+  - [x] **G11: main menu and game setup screen** 👁. Menu (Play/Settings/Quit) over an AI-vs-AI battle, setup (seed, size 32/45/64, you vs AI or AI vs AI, 1-2 planets), Return to menu on game over. Follow-ups: pause menu "Main Menu" button; no unit tests for the menu UI.
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.
@@ -456,4 +457,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (AT1): `-demo-air` fails on main too ("units not built after 24000 ticks").
   - [x] **I2: a unique strategic icon for every unit and building** 👁. Why they read as dots: the glyphs were ~3 px at the 12 px minimum size, and fakes had no table entry. Now bold marks (about 1.5x), a thick dark outline, naval = boat hull, fighter = up arrow, bomber = down arrow, factories = solid class shape, "?" fallback by class for unknown defs. `-demo-iconlegend` shows the legend; fake units borrow real def IDs. Follow-up: none.
     - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). The moon's eclipse shadow does not darken the air.
-
+- [x] AU1: procedural sound effects (fire, death, placed, finished, click, ack) and a quiet ambient pad; rate-limited, distance-attenuated, `-mute`. Follow-ups: per-weapon fire sounds, hitscan sounds, live volume changes from Settings.
