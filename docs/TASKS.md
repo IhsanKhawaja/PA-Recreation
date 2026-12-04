@@ -138,7 +138,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [x] Follow-up (T4): game length varies a lot (seed 7 takes 23886 ticks, ~20 min). Improved in T5 (900 walk for extractors, up to 6 factories while metal floats): 155 of 200 games in 8–15 min, mean 12.0, sd 4.3, but 9 of 200 still don't end by 40000 ticks, because defenders win at their own base. Waves trickle into the enemy's turrets and defenders; ideas: retreat a wave when it falls below half strength, merge it with the next wave, or attack weaker targets (outlying extractors) first. Done in T9a: all three. 0 of 200 unfinished, mean 11.9, sd 3.6, 7 over 20 min (longest 32.8 min, seed 152).
     - [ ] Follow-up (T9a): raids cut 5-min metal income ~17% (18.9 → 15.6/s), and the richer player now wins 152 of 174 decided games (was 127 of 168). That may sharpen the start-position effect (Decisions for Ihsan). Re-run the side-swap check if starts get reworked.
     - [ ] Follow-up (T9a): strength is hp × dps per group (Lanchester), ignoring range, so turrets (120) and heavies count the same as short-range units with equal hp × dps. The enemy commander is left out of "defenders" on purpose (it's the target). Tune here if raids look too cautious or too eager.
-    - [ ] Follow-up (T9a): the AI sees all enemy units (no fog of war in the snapshot). If fog is ever added, raid and recall decisions need "last seen" memory.
+    - [ ] Follow-up (T9a): the AI sees all enemy units (no fog of war in the snapshot). If fog is ever added, raid and recall decisions need "last seen" memory. *G7: fog is in; the AI remembers the enemy commander (last sighting, else the start) but raids, recalls and threat counts use only enemies in sight.*
     - [ ] Follow-up (T9a): retreating units walk home by `CmdMove` with no regrouping on the way, and units still walking home miss a launch (they join the one after).
   - [ ] Follow-up (T4): the AI uses walking distance (Dijkstra over land cells) only for extractor sites. Waves and defenders still attack-move by straight-line target choice, and base sites (within 300 of the base) are picked by straight-line distance too.
   - [x] Follow-up (T4): defense ignores air/naval threats specifically and never pulls a wave back home. If the base is attacked while the army is away, only new units and the commander respond. *Wave recall done in T9a:* 3+ enemies within 300 of the base that are stronger than the home units + turrets recall the wave (except units within 200 of the enemy commander). Air/naval threats are still not handled specifically. *Done in T9b:* each defender attacks the nearest threat its weapon can hit (per layer: fighters at bombers, land units at raiders and ships), and every factory that can builds anti-air first while the enemy has more armed air than the AI has anti-air (at least 3). Turrets can't hit air in the current defs.
@@ -243,14 +243,22 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G4): optional terrain shadow dot under air units (client-only, skipped to stay clear of V5's unit-drawing rewrite).
     - [ ] Follow-up (G4): air still follows the terrain exactly every tick, so fast units hop up and down over sharp ridges. If that looks jumpy, smooth the absolute height (e.g. ride the max of nearby cells) rather than per-cell snapping.
     - [ ] Follow-up (G4): there is no landing yet (air units never land). `updateAltitude` already descends at the same climb rate if a future feature lowers `Alt`'s target.
-  - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
+  - [x] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
+    - [x] Follow-up (G3): deleting an unfinished factory clears its queue. Covered by G9's `TestDeleteUnfinishedFactoryWithQueue` (`internal/sim/p1_test.go`).
+    - [ ] Follow-up (G3): the AI still queues only on finished factories. Queueing earlier gains nothing today, since it refills queues every think, so it was left alone.
   - [x] **G5** — right-click a friendly unit to follow it 🔒 (needs P1). Followers take slots in rings behind the leader, step around it when it turns back, and give way to it in separation.
     - [ ] Follow-up (G5): tanks (speed 22) are slower than the commander (30), so tanks following a moving commander trail it (up to ~110 over a 250 leg) and catch up when it stops. Balance call: speed up tanks, or have a leader slow to its slowest follower (that would be a leader-side "formation" order, not follow).
     - [ ] Follow-up (G5): V2 should draw the follow line (`OrderQueue` already lists `OrderFollow` with the target's ID and current position).
     - [ ] Follow-up (G5): input.go's right-click comment still says "Attack, assist, rally or move" (input.go was V1's file); add "follow". No cursor/marker feedback for a follow click yet.
   - [ ] **G6** — builders following a builder assist its construction (needs G5).
 - **Sim: visibility**
-  - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
+  - [x] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1). *Done: per-body, per-team cell grids (`sim/visibility.go`), updated every 4 ticks from every unit's `Def.Vision()` with the shared `internal/vision` rule; `SnapshotFor` drops enemies outside vision, enemy projectiles over fogged cells, enemy intentions (orders, queues, rally) and enemy economy; the grids are in `Hash`. The AI gets its own team's view and remembers the enemy commander (start position as known map info, then last sighting, then a metal-spot search). The client darkens fogged tiles from a mask it derives from its own units (no new protocol). `-fog=false` reveals the map. Sweep 40×40000 (after merging A1/B1/V4): wins 22/18 → 18/22, 0 unfinished, mean 12.6 → 12.3 min (max 21.7 → 22.8). Update 0.40 ms per 500 units, every 4 ticks. Screenshots `docs/screenshots/g7-*.png`.*
+    - [ ] Follow-up (G7): combat ignores fog. Units auto-engage within `SightRange` (always inside their own vision), but an attack order on a target that walks into the fog keeps chasing it, and `CmdAttack` on a hidden unit's ID is accepted. Make the sim reject or stop attack orders on targets the team can't see, if that matters in play.
+    - [ ] Follow-up (G7): the AI places structures knowing only visible enemy structures, so near a hidden enemy base its sites can be rejected by the sim. It has never shown up in sweeps (the AI builds at home).
+    - [ ] Follow-up (G7 sweep): seed 4 had two naval destroyers stuck for 30 s on a sim-inserted engage order toward a target out of reach over water (the game still ended). This is the engage leash/pathing for naval units, not fog logic.
+    - [ ] Follow-up (G7): units in interplanetary transit are invisible to everyone but their owner (no grid for space). Revisit with an orbital/space vision rule.
+    - [ ] Follow-up (G7): the client's death/impact flash is skipped for anything that vanishes next to a fogged cell (it may have just left sight), so kills at the edge of vision don't flash.
+    - [ ] Follow-up (G7, for G8): the grid already stores "last seen" per cell (`bodyVision.seen` holds 1 + the update tick, see `visibility.go`). Ghosts need the structure list as last seen, plus an "is this spot visible now" check (`CellVisible`).
   - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
   - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
     - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
@@ -293,6 +301,18 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **B1 — builders face what they're building** (sim; Ihsan: "treat the beams as a target as well … same as strafing while shooting"):
     - Done: a mobile builder that put progress into something last tick (hashed `combatState.buildFace`, a copy of `Unit.building`) and has no weapon target turns its body toward it through A3's code path (`turnBody`): in place when stationary, strafing at the A3 speed factors when a land builder walks while building, hovering air fabricators turn, flying ones don't. Assisting a factory faces the factory center (the sim has no build point). Weapon target wins over build target. Factories don't turn. Build speed is unchanged. 40-seed sweep: wins 21/19 → 22/18, 0 unfinished, mean length 12.7 → 12.6 min.
     - [ ] Follow-up (B1): if V4 adds a factory build point to the sim, face that instead of the factory center.
+
+- **Combat feel** (Ihsan, 2026-12-03, after testing A3/V4/A4):
+  - [ ] **C1 — straight-line projectiles that hit the first enemy in their path** (sim).
+    - Shots are aimed point-and-click and no longer home. They fly in a straight line, and the first non-friendly unit they touch takes the damage.
+    - Terrain blocks them, if that's cheap.
+    - Each shot starts at the weapon's muzzle (the turret or barrel tip) instead of the unit's center; per-def muzzle offset (C3, bundled).
+    - Balance changes, so this needs a sweep.
+  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+    - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
+    - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
+    - Needs C1 first, since both change combat.go.
+  - [ ] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.

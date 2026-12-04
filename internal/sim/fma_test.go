@@ -16,7 +16,7 @@ import (
 // fmaDirs are the packages whose float math decides sim state, plus the AI,
 // whose float math decides the commands fed into it (lockstep and replays with
 // AI players need the same rounding, T14).
-var fmaDirs = []string{".", "mathx", "nav", "planet", "econ", "defs", "../geo", "../placement", "../ai"}
+var fmaDirs = []string{".", "mathx", "nav", "planet", "econ", "defs", "../geo", "../placement", "../vision", "../ai"}
 
 // nonPortableMath are math functions whose results differ across architectures
 // (arm64 fuses their internals into FMA, amd64 has assembly for some). The sim

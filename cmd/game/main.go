@@ -30,6 +30,7 @@ func main() {
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
+	demoFacU := flag.Bool("demo-factory-unfinished", false, "with -screenshot: commander half-builds a bot factory, 3 raiders are queued on it, and it is shown selected (G3)")
 	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
 	demoBeam := flag.String("demo-beams", "", "with -screenshot: commander, two assisting fabricators and a factory all building (V4 build beams): 'full' (100% efficiency) or 'low' (metal stalled, below 60%)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
@@ -46,6 +47,7 @@ func main() {
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
 	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
 	flag.Parse()
 
@@ -65,6 +67,14 @@ func main() {
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
 	if *demoFac && *shot != "" {
 		if dir, ok := demoFactory(world, game, *demoFacN); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-factory-unfinished (G3) stops while the factory is half built,
+	// with 3 raiders queued on it.
+	if *demoFacU && *shot != "" {
+		if dir, ok := demoUnfinishedFactory(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
@@ -162,7 +172,7 @@ func main() {
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
 		Focus:     protocol.BodyID(*focus),
-		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
+		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
@@ -172,9 +182,9 @@ func main() {
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
 			_, g, _ := newGame(*seed, *useAI, *moon)
-			return g
+			return playerView(g, *fog)
 		},
-	}, game, terrain, world.DefCatalog())
+	}, playerView(game, *fog), terrain, world.DefCatalog())
 	app.Run()
 }
 
@@ -210,4 +220,38 @@ func homeTerrain(terrain []protocol.TerrainData) (protocol.TerrainData, bool) {
 		}
 	}
 	return protocol.TerrainData{}, false
+}
+
+// localPlayer is the player the window controls (the client's localPlayer).
+const localPlayer protocol.PlayerID = 1
+
+// fogView is the client's view of the game under fog of war (G7): Snapshot
+// returns what localPlayer's team sees (sim.World.SnapshotFor), so hidden
+// enemies never reach the client. Once the local player can no longer play
+// (eliminated, or the game is over) it reveals the whole map, as a spectator.
+type fogView struct {
+	client.Sim
+	view ai.ViewSource
+}
+
+// playerView wraps game in a fogView when fog is on and game can filter
+// (sim.World and ai.Driver both can); otherwise it returns game unchanged.
+func playerView(game client.Sim, fog bool) client.Sim {
+	vs, ok := game.(ai.ViewSource)
+	if !fog || !ok {
+		return game
+	}
+	return fogView{Sim: game, view: vs}
+}
+
+func (f fogView) Snapshot() protocol.Snapshot {
+	s := f.view.SnapshotFor(localPlayer)
+	alive := false
+	for _, p := range s.Players {
+		alive = alive || p.ID == localPlayer && p.Alive
+	}
+	if s.GameOver || !alive {
+		return f.Sim.Snapshot()
+	}
+	return s
 }
