@@ -239,16 +239,18 @@ type UnitState struct {
 
 	// WeaponTarget is the entity this unit's weapon is aimed at this tick
 	// (A1, for turret aim); 0 = none (unarmed, idle, or no valid target in
-	// range). It is set for every armed unit and structure, including the
-	// defense turret. The weapon points from Pos toward the target's Pos;
-	// Forward stays the hull facing, so the client can turn a turret or
-	// barrel separately from the body.
+	// range), OR the target is not visible to this viewer: aim unknown.
+	// Fog of war (G7) zeroes a target outside the Viewer's vision, so a
+	// turret firing into the fog reads 0 (the client holds its last aim
+	// briefly, then eases back to rest; A2). It is set for every armed unit
+	// and structure, including the defense turret. The weapon points from
+	// Pos toward the target's Pos; Forward stays the hull facing, so the
+	// client can turn a turret or barrel separately from the body.
 	//
-	// The target may be missing from the same Snapshot. Once fog of war
-	// (G7) filters snapshots, a visible unit can aim at something outside the
-	// Viewer's vision, and the target may also have died this tick. Clients
-	// must treat a WeaponTarget not found in Units as "aim unknown" (for
-	// example keep the last aim or fall back to Forward), never as an error.
+	// A nonzero target may still be missing from the same Snapshot (it may
+	// have died this tick). Clients must treat a WeaponTarget not found in
+	// Units as "aim unknown" too (for example keep the last aim or fall back
+	// to Forward), never as an error.
 	WeaponTarget EntityID
 }
 

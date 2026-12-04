@@ -693,8 +693,14 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - Firing has no event in the snapshot: `findShooters` attributes each new projectile to the nearest
     same-owner unit on its body (in `prev`) within `shotReach`, because the sim spawns shots at the
     shooter. Hitscan weapons aren't seen.
-  - **A2 hook:** `animInput.aiming`/`aimYaw[i]` (heading relative to the hull, + = right) turns turret i
-    from its `restYaw`; A4 never sets it.
+  - **Turret aim (A2):** `animInput.aiming`/`aimYaw[i]` (heading relative to the hull, + = right) turns turret i
+    from its `restYaw`, and `aimPitch[i]` elevates its barrels about the turret's horizontal axis.
+    `unitAnim.aim[i]` holds each turret's offset from rest; `stepAim` finds `WeaponTarget` among the
+    frame's views (binary search, views are sorted by ID), aims from the turret pivot at the target's
+    drawn center (`aimAt`), and `stepTurret` slews at `turretRate`/`pitchRate`, counter-turning
+    against the hull's turn. No target, or one not in the snapshot (G7 zeroes hidden ones): hold
+    `aimHold`, then `easeToRest`. grpTurret takes the short way through ±π; grpTurret2 (the
+    destroyer's aft mount) stays within ±π of its rest, so it never swings through the bow.
 
 **Build beams (`buildbeam.go`) — V4.** Drawn right after the units, from `UnitState.Building` (P1):
 - `beamFor` gives one beam per build nozzle (`colBuild` parts of the model; a model without nozzles
