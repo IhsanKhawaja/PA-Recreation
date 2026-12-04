@@ -145,12 +145,13 @@ func TestOrderChainKinds(t *testing.T) {
 	start, self := mathx.V3(500, 0, 0), mathx.V3(500, 0.5, 0)
 	site := mathx.V3(490, 50, 0)
 	enemy := mathx.V3(480, 0, 60)
+	snapPos := mathx.V3(470, 40, 60)
 	q := []protocol.OrderState{
 		{Kind: protocol.OrderBuild, Body: 1, Pos: site, Def: "energy_plant"},
 		{Kind: protocol.OrderMove, Body: 1, Pos: mathx.V3(495, 50, 20)},
-		{Kind: protocol.OrderAttack, Body: 0, Pos: enemy, Target: 9},                // the sim leaves Body 0 on target orders
-		{Kind: protocol.OrderAttack, Body: 0, Pos: self, Target: 10},                // hidden or gone target (fog): Pos is the unit's own
-		{Kind: protocol.OrderAttack, Body: 0, Pos: mathx.V3(400, 0, 0), Target: 12}, // Body 0 and not drawn on this body: skipped
+		{Kind: protocol.OrderAttack, Body: 1, Pos: enemy, Target: 9},    // target drawn on this body
+		{Kind: protocol.OrderAttack, Body: 1, Pos: self, Target: 10},    // hidden or gone target (fog): Pos is the unit's own
+		{Kind: protocol.OrderAttack, Body: 1, Pos: snapPos, Target: 12}, // target not drawn here: the snapshot Pos
 		{Kind: protocol.OrderFollow, Body: 1, Pos: mathx.V3(470, 0, 80), Target: 11},
 		{Kind: protocol.OrderMove, Body: 2, Pos: mathx.V3(10, 0, 0)}, // another body: chain ends
 		{Kind: protocol.OrderMove, Body: 1, Pos: mathx.V3(1, 2, 3)},
@@ -166,8 +167,8 @@ func TestOrderChainKinds(t *testing.T) {
 		return mathx.Vec3{}, false
 	}
 	legs := orderChain(nil, start, self, 1, q, targetPos)
-	if len(legs) != 3 {
-		t.Fatalf("%d legs, want 3 (move, attack, follow): %+v", len(legs), legs)
+	if len(legs) != 4 {
+		t.Fatalf("%d legs, want 4 (move, attack, attack, follow): %+v", len(legs), legs)
 	}
 	if legs[0].from != site || legs[0].color != orderMoveColor {
 		t.Errorf("move after a build should start at the site, green: %+v", legs[0])
@@ -175,8 +176,11 @@ func TestOrderChainKinds(t *testing.T) {
 	if legs[1].to != enemy || legs[1].color != orderAttackColor {
 		t.Errorf("attack leg: %+v", legs[1])
 	}
-	if legs[2].from != enemy || legs[2].to != drawn || legs[2].color != orderFollowColor {
-		t.Errorf("follow leg should end at the leader as drawn: %+v", legs[2])
+	if legs[2].from != enemy || legs[2].to != snapPos || legs[2].color != orderAttackColor {
+		t.Errorf("attack on a target not drawn here should end at the snapshot Pos: %+v", legs[2])
+	}
+	if legs[3].from != snapPos || legs[3].to != drawn || legs[3].color != orderFollowColor {
+		t.Errorf("follow leg should end at the leader as drawn: %+v", legs[3])
 	}
 	for i, l := range legs {
 		if l.to == self || l.to == start {

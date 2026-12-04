@@ -96,9 +96,10 @@ func hasTarget(k protocol.OrderKind) bool {
 // planet-local on body. targetPos, if not nil, gives a target unit's drawn
 // position (smoother than the snapshot Pos); ok false falls back to Pos.
 //
-// Orders on another body end the chain. Target orders with Body 0 count as
-// on body, but with targetPos set they are skipped when the target is not
-// drawn on body. Build orders draw nothing (V3) but move the chain on to
+// Orders on another body end the chain (the sim gives target orders the
+// target's body, or the unit's own when the target is hidden or gone).
+// targetPos only reports targets drawn on body; otherwise the snapshot Pos
+// is used. Build orders draw nothing (V3) but move the chain on to
 // their site. A target order whose Pos is self is on a
 // hidden or gone target (fog filtering): it is skipped entirely, never drawn
 // as a line to the unit itself.
@@ -106,9 +107,7 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 	targetPos func(protocol.EntityID) (mathx.Vec3, bool)) []orderLeg {
 	prev := start
 	for _, o := range q {
-		// The sim leaves Body 0 on orders that aim at a unit (only the
-		// target knows its body); those count as this body.
-		if o.Body != body && (o.Body != 0 || !hasTarget(o.Kind)) {
+		if o.Body != body {
 			break
 		}
 		to := o.Pos
@@ -117,11 +116,8 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 				continue
 			}
 			if targetPos != nil {
-				p, ok := targetPos(o.Target)
-				if ok {
+				if p, ok := targetPos(o.Target); ok {
 					to = p
-				} else if o.Body == 0 {
-					continue // body unknown and not drawn here
 				}
 			}
 		}

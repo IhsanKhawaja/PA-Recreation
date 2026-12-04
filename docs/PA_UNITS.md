@@ -1,0 +1,425 @@
+# Planetary Annihilation: TITANS — Unit Reference
+
+**Purpose:** a reference for re-implementing PA-style units in our game. It records what
+each unit *is*, its role, its key numbers, and any mechanics it needs that we don't have yet.
+This is **not** a spec. Specs go in `FEEDBACK.md` / GitHub issues once Ihsan picks which
+units to build.
+
+**Source:** the PA Lobby unit database (https://palobby.com/units/), which tracks current
+TITANS balance. Collected 2026-12-03. Descriptions are paraphrased. Numbers are copied as
+listed.
+
+**Caveats**
+- The database shares pages with the Legion Expansion mod. Only vanilla TITANS units are
+  listed here.
+- A few per-weapon numbers on the source pages don't add up (noted where it matters). Treat
+  every number as **a balance ratio to copy, not a fixed truth.**
+- Rows marked *(not captured)* exist in the game but weren't collected. Check the database
+  before implementing them.
+- PA has many commander skins. In vanilla they share the same stats, so only one commander
+  is listed.
+
+---
+
+## 1. How PA's numbers work (read this before copying stats)
+
+| Concept | How PA does it | What it means for us |
+|---|---|---|
+| **Build rate** | A builder's build rate = **metal per second** it can put into construction. Build time ≈ `cost ÷ build rate`. A Dox (45 metal) from a bot factory (rate 15) takes ~3 s. | Our flow economy already works this way. Copy costs and build rates directly and build times fall out. |
+| **Energy per metal** | Each builder also drains energy while building, at its own ratio: fab bot 75 E per metal, fab vehicle ~64, fab aircraft ~89, commander ~58. | A cheap way to make builders feel different. Add `EnergyPerMetal` to builder defs. |
+| **Tiers** | T1 (basic factories/fabs) → T2 (advanced factories, built by advanced fabs). Basic units can also come out of T2 factories, faster. (PA also has T3 "Titan" super-units, left out of this doc on purpose.) | We have T1 only. T2 = new factories + advanced fabs, a later phase. |
+| **Movement classes** | Land, Amphibious (walks on the sea floor), Hover (crosses land, water, and lava), Naval surface, Submarine, Air, Orbital. | We have Land / Naval / Air (+ Orbital reserved). **Amphibious, Hover, and Underwater are new classes.** See questions. |
+| **Weapon target layers** | Every weapon lists what it can hit: land, water surface, sea floor, underwater, air, orbital. AA weapons hit *only* air. Most ground guns can't hit air. | Add `TargetLayers` to weapon defs (a bitmask). This one field drives most of the rock-paper-scissors. |
+| **Energy-per-shot weapons** | Some weapons spend energy per shot: commander Uber Cannon (10,000 E), Spark (200 E), Pelter (1,000 E), Holkins (37,500 E). | Optional mechanic. Ties combat to the economy. |
+| **Death explosions** | The commander and the Manhattan explode on death and damage everything nearby, allies included. | Simple to add: a weapon that fires on death. |
+| **Auto-repair / reclaim** | Support units repair nearby friendlies and "reclaim" wreckage back into metal automatically. | Reclaim needs a wreckage system first. See questions. |
+| **Scale** | Typical ranges: 75–150 for T1 combat, 240–600 for artillery. Speeds: tanks 10, bots 12–20, air 30–90. | Our planet radius is 500, similar to a small PA planet, so ranges and speeds can be copied roughly 1:1 at first and tuned in playtesting. |
+
+---
+
+## 2. Commander
+
+| Stat | Value |
+|---|---|
+| Cost / HP | not buildable (25,000 nominal) / **12,500 HP** |
+| Speed | 8 (slow), **amphibious** |
+| Weapons | main gun 80 DPS, range 100 · **Uber Cannon**: 700 damage every 4 s, range 100, costs 10,000 energy per shot · anti-air 200 DPS, range 150 · torpedoes 250 DPS, range 160 |
+| Death explosion | 3,000 damage, radius 130 |
+| Build arm | rate 30, range 45 (30 metal/s, 1,750 E/s) |
+| Economy | **produces 20 metal/s + 2,000 energy/s**, stores 1,500 metal / 45,000 energy |
+| Vision | 150 |
+
+**Role:** your king and best early builder. It can fight off small raids but dies to a
+committed attack. Losing it loses the game. Its built-in income is what lets a match start
+from nothing.
+
+**For us:** we already have a commander. Its economy numbers set the starting pace: 20
+metal/s ≈ 3 metal extractors' worth.
+
+**Decided:** our commander gets **only the main gun + Uber Cannon** for now (no anti-air,
+no torpedoes). See task R3.
+
+---
+
+## 3. Bots (Bot Factory)
+
+**Bot Factory:** 600 metal, 6,000 HP, build rate 15.
+**Advanced Bot Factory:** 4,800 metal, 30,000 HP, build rate 45 (builds all T1 bots plus the T2 bots).
+
+Bots are generally **faster and cheaper** than vehicles, but more fragile.
+
+### T1 bots
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Dox** | 45 | 40 | 20 | 18 DPS, range 75 | Cheap, fast, disposable raider. Amphibious. The early-game workhorse. |
+| **Boom** | 45 | 20 | **40** | Self-destructs: 600 damage + 600 splash (radius 15) | Suicide bomber. Very fast. Kills clumps and fabricators. |
+| **Grenadier** | 100 | 80 | 12 | ~60 DPS, range 140, arcing shells | Light artillery. Shells arc over walls. Hits ships and the sea floor. |
+| **Stinger** | 110 | 55 | 18 | 30 DPS, range 75, **air only** | Light mobile anti-air. Homing missiles. |
+| **Spark** | 105 | 130 | 14 | 80 DPS, range 67.5, splash | Short-range tesla bot. **Uses 200 energy per shot.** Ground only. |
+| **Fabrication Bot** | 150 | 50 | 16 | — | Basic builder. Build rate 7, range 45 (75 E per metal). Cheap but slow-building. |
+| **Stitch** | 250 | 50 | 12 | — | Combat fabricator. Build rate 30, range 60. **Repairs units**, lays mines, builds teleporters. Can't assist structure construction. |
+
+### T2 bots
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Slammer** | 500 | 360 | 14 | Cannon 360 DPS, range 110 + torpedoes 187.5 DPS, range 160 | Fast, hard-hitting amphibious assault bot. |
+| **Bluehawk** | 700 | 800 | 12 | Missiles ~105 DPS, range 160 (ground) + anti-orbital + anti-air missiles | Mobile tactical missile launcher. Hits ground, air, and orbit. |
+| **Gil-E** | 800 | 150 | 12 | Sniper 600 damage every 5 s, range 200 + missile-interceptor beam | Long-range sniper. Very fragile. Shoots down tactical missiles. Vision 200. |
+| **Locusts** | 500 | 160 | **30** | 200 DPS beam, range 30 | Fast nanobot swarm. Very short range, very high damage. (The source tags its damage as "metal" damage. In game they devour targets. Check before implementing.) |
+| **Advanced Fabrication Bot** | 1,800 | 150 | 16 | — | Builds T2 structures. Build rate 45, range 45. |
+| **Mend** | 1,000 | 350 | 12 | — | Advanced combat fab. Build rate 60, range 75. Auto-repairs and auto-reclaims. Builds defenses, mines, and teleporters. |
+| **Colonel** | 6,000 | 8,000 | 12 | 400 DPS, range 100 (everything except orbital) | "Support commander": a tanky, amphibious combat builder. Build rate 80. |
+
+---
+
+## 4. Vehicles (Vehicle Factory)
+
+**Vehicle Factory:** 600 metal, 6,000 HP, build rate 15.
+**Advanced Vehicle Factory:** *(not captured)*.
+
+Vehicles are generally **slower, tougher, and more expensive per unit** than bots.
+
+### T1 vehicles
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Skitter** | 75 | 10 | 25 | none | Unarmed scout. Vision 200. **Detects mines.** |
+| **Stryker** | 55 | 60 | 14 | 30 DPS, range 80, **hits ground and air** | Cheap, fast skirmisher. Rare T1 unit that can shoot aircraft. |
+| **Ant** | 150 | 250 | 10 | ~46 DPS, range 100 | Reliable all-round light tank. The vehicle line unit. |
+| **Spinner** | 150 | 160 | 10 | 60 DPS, range 130, **air only** | Mobile anti-air. Outranges the Stinger. |
+| **Inferno** | 225 | **1,000** | 10 | **400 DPS, range 20** (flamethrower beam) | Very tough, very short-range brawler. Melts anything that gets close. |
+| **Drifter** | 210 | 250 | 14 | 50 DPS, range 110 | **Hover tank**: crosses land, water, and lava. |
+| **Fabrication Vehicle** | 200 | 150 | 12 | — | Builder. Build rate 11, range 45 (~64 E per metal). The sturdiest T1 fab. |
+
+### T2 vehicles
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Leveler** | 800 | 1,300 | 10 | 500 DPS, range 120, splash | Heavy main-battle tank. Weak when flanked. |
+| **Sheller** | 1,200 | **125** | 10 | 100 DPS (400 damage every 4 s), **range 260**, splash 300 (radius 15) | Long-range mortar. Glass cannon. Prioritizes commanders and defenses. |
+| **Vanguard** | 1,500 | **5,000** | 10 | 1,000 DPS, range 50, splash | Super-heavy short-range tank. |
+| **Storm** | 750 | 400 | 10 | 60 DPS flak, range 100, **wide splash (radius 80)**, air only | Anti-air against swarms of aircraft. |
+| **Nyx** | 500 | 1,000 | 10 | none | Mobile **radar (radius 260) + radar jammer (radius 75)**. |
+| **Manhattan** | 8,000 | 15,000 | 10 | Nuclear explosion on death: 33,000 damage, radius 150 (allies too). Can self-destruct on command. | Mobile nuke. Drive it into the enemy base and blow it up. |
+| **Ward** | 8,000 | 3,000 | 10 | Anti-nuke interceptor, range 300. Each interceptor costs 7,500 metal, ~100 s recharge. | Mobile anti-nuke. Hovers. Radar 310. |
+| **Advanced Fabrication Vehicle** | *(not captured)* | | | | T2 builder. |
+
+---
+
+## 5. Aircraft (Air Factory)
+
+**Air Factory:** 600 metal, 6,000 HP, build rate 15.
+**Advanced Air Factory:** *(not captured)*.
+
+Aircraft are **fast and fragile**. Their counters are AA units, AA turrets, and fighters.
+
+### T1 air
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Firefly** | 100 | 85 | 90 | none | Air scout. Vision 250. |
+| **Pelican** | 140 | 120 | 70 | none | **Transport.** Carries a land unit (capacity not listed; one unit in game). |
+| **Hummingbird** | 220 | 120 | 90 | 80 DPS, range 100, **air only** | Fighter. Wins air superiority and protects against bombers. |
+| **Bumblebee** | 320 | 100 | 75 | Carpet bombs: 75 damage + 50 splash (radius 12) per bomb, 7.5 bombs/s | Bomber. Devastating on clumps and bases. Fragile. Also hits naval and underwater targets. |
+| **Fabrication Aircraft** | 225 | 100 | 30 | — | Flying builder. Build rate 9, range 45 (~89 E per metal). Reaches anywhere, but the weakest fab. |
+| **Icarus** | 150 | 50 | 50 | Chain lightning 200 DPS, range 105, up to 4 targets (source lists air-only targets) | Flying **solar drone: produces 175 energy/s.** Economy on wings. |
+
+### T2 air
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Kestrel** | 800 | 300 | 60 | 160 DPS, range 60, ground/naval | Gunship. Sturdy close-support air. |
+| **Phoenix** | 820 | 240 | 80 | 450 DPS, range 120, air only | Advanced fighter. **Can fly between planets.** |
+| **Hornet** | 3,200 | 600 | 30 | Missile: 1,000 damage every 2.5 s, range 190 | Long-range missile bomber. **Prioritizes commanders**, then AA. Ignores shields. |
+| **Horsefly** | 1,800 | 1,250 | 70 | 240 DPS, range 150, **ground + naval + air** | Heavy strafing gunship. Tough, and hits everything. |
+| **Wyrm** | 3,300 | 3,000 | 30 | Bombs: 2,500 damage, splash radius 20 | Siege bomber. Slow and tough. Flattens bases. |
+| **Angel** | 4,000 | 1,200 | 40 | Missile interceptor, range 160 | Support aircraft: **auto-repairs** nearby units and auto-reclaims wreckage. No ground attack. |
+| **Advanced Fab Aircraft** | *(not captured)* | | | | T2 builder. |
+
+---
+
+## 6. Naval (Naval Factory)
+
+**Naval Factory:** 600 metal, 6,000 HP, **build rate 20** (faster than the other T1 factories).
+**Advanced Naval Factory:** *(not captured)*.
+
+### T1 naval
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Piranha** | 150 | 150 | 18 | 40 DPS, range 105 | Cheap, fast gunboat. Water-hover. Raids shorelines. |
+| **Narwhal** | 450 | 750 | 12 | Cannon (range 150) + AA (range 120) + torpedoes (range 150), ~217 DPS total | Frigate. All-rounder: hits ground, air, and sea. |
+| **Orca** | 600 | 1,500 | 12 | 120 DPS, range 180 | Destroyer. Tough, and outranges T1 land units. |
+| **Barracuda** | 500 | 550 | 14 | 150 DPS torpedoes, range 150 | **Submarine.** Underwater, so immune to normal cannons. Hunts ships. |
+| **Fabrication Ship** | 200 | 150 | 12 | — | Naval builder. Build rate 14, range 45. |
+| **Barnacle** | 550 | 500 | 14 | — | Support barge. Build rate 45, range 65. Auto-repairs ships, auto-reclaims, lays mines. Can't assist unit production. |
+
+### T2 naval
+
+| Unit | Cost | HP | Speed | Weapon | Role |
+|---|---|---|---|---|---|
+| **Stingray** | 3,200 | 3,000 | 11 | Tactical missiles (range 260, hits ground/sea/air/orbit) + AA + anti-orbital missiles. Listed at ~1,130 DPS total (looks high, verify). | Missile cruiser. Strong anti-air. Has radar. |
+| **Leviathan** | 4,800 | 6,000 | 11 | 4 artillery guns, 480 DPS total, **range 400** | Battleship. Shells the coast from very far away. |
+| **Kraken** | 1,800 | 2,100 | 12 | ~1,150 DPS total, range 150 (torpedoes + guns) | Advanced sub. **Invisible to radar.** Hits land, surface, and underwater. |
+| **Kaiju** | 1,500 | 2,000 | 11 | 600 DPS total, ranges 180 / 110 | **Hover destroyer**: can drive onto land and lava. |
+| **Typhoon** | 5,200 | 5,000 | 11 | Launches missile drones, range 250. Bursts of 20, then a 10 s recharge. Each drone costs 30 metal. | Drone carrier. Hits everything. |
+| **Advanced Fabrication Ship** | *(not captured)* | | | | T2 naval builder. |
+
+---
+
+## 7. Orbital (Orbital Launcher → Orbital Factory)
+
+**Orbital Launcher** (built on the ground by T1 fabs): 900 metal, 6,000 HP. Builds basic orbital units.
+**Orbital Factory** (built **in orbit** by the Orbital Fabrication Bot): 4,200 metal, 9,000 HP. Builds basic + advanced orbital units.
+
+Orbital units sit in a layer above air. **Most ground weapons can't hit them**, and most of
+them can't hit the ground. Dedicated anti-orbital (Umbrella, Bluehawk, Catapult, Stingray)
+is the counter.
+
+| Unit | Tier | Cost | HP | Speed | Weapon / ability | Role |
+|---|---|---|---|---|---|---|
+| **Astraeus** | T1 | 200 | 150 | 50 | — | **Lander: carries one unit to another planet.** The basic way to expand. |
+| **Avenger** | T1 | 300 | 50 | 65 | 40 DPS, range 100, orbital only | Orbital fighter. Controls the orbital layer. |
+| **Hermes** | T1 | 200 | 50 | 75 | — | Cheap **interplanetary scout probe.** Vision 200 (ground), 600 (orbital). |
+| **ARKYD** | T1 | 800 | 600 | 15 | Radar 600, vision 300 | Radar satellite. Reveals a large area. |
+| **Orbital Fabrication Bot** | T1 | 1,300 | 100 | 20 | Build rate 45, range 30 | Builds in orbit: Orbital Factory, Anchor, Jig, teleporters, metal extractors (on moons). |
+| **Anchor** | T2 | 1,500 | 2,000 | stationary | Ground laser 100 DPS (range 80) + 2 anti-orbital beams (range 150) | Orbital defense platform. |
+| **SXX-1304 Laser Platform** | T2 | 4,000 | 1,100 | 25 | Orbital laser: 1,000 damage every 4 s, range 40, hits ground/sea/air | Orbit-to-ground strike platform. |
+| **Artemis** | T2 | 2,000 | 350 | 30 | Railgun: 300 damage every 5 s, **range 350**, orbital only, 1,000 E per shot | Long-range anti-orbital sniper. |
+| **Omega** | T2 | 14,000 | 4,000 | 15 | ~630 DPS, hits orbital, ground, sea, and air | Orbital battleship. |
+| **Solar Array** | T2 | 1,600 | 1,000 | stationary | **Produces 2,800 energy/s** | Orbital power plant. |
+| **Jig** | T2 | 4,000 | 3,000 | stationary | **Produces 30 metal/s** | Mining platform. **Only works above gas giants.** |
+| **Advanced Radar Satellite** | T2 | *(not captured)* | | | | Bigger radar. |
+| **Kessler** | T0 | *(not captured)* | | | | Orbital mine. |
+
+---
+
+## 8. Structures
+
+### Economy
+
+| Structure | Tier | Cost | HP | Effect |
+|---|---|---|---|---|
+| **Metal Extractor** | T1 | 170 | 1,000 | **+7 metal/s.** Metal spots only. |
+| **Energy Plant** | T1 | 400 | 1,000 | **+600 energy/s** |
+| **Metal Storage** | T1 | 450 | 3,500 | Raises metal capacity (amount not captured) |
+| **Energy Storage** | T1 | 450 | 3,500 | Raises energy capacity (amount not captured) |
+| **Adv. Metal Extractor** | T2 | 1,800 | 3,000 | **+18 metal/s.** Metal spots only. |
+| **Adv. Energy Plant** | T2 | 2,800 | 3,000 | **+6,000 energy/s** |
+
+**Useful ratio:** one T1 fab bot building non-stop spends 7 metal/s, exactly one extractor's
+output, and 525 E/s, close to one energy plant. PA's economy is tuned around that: each new
+builder needs about one extractor + one plant to keep it fed.
+
+### Factories
+
+| Structure | Tier | Cost | HP | Build rate | Builds |
+|---|---|---|---|---|---|
+| Bot Factory | T1 | 600 | 6,000 | 15 | Dox, Boom, Grenadier, Stinger, Spark, Fab Bot, Stitch |
+| Vehicle Factory | T1 | 600 | 6,000 | 15 | Skitter, Stryker, Ant, Spinner, Inferno, Drifter, Fab Vehicle |
+| Air Factory | T1 | 600 | 6,000 | 15 | Firefly, Pelican, Hummingbird, Bumblebee, Fab Aircraft, Icarus |
+| Naval Factory | T1 | 600 | 6,000 | **20** | Piranha, Narwhal, Orca, Barracuda, Fab Ship, Barnacle |
+| Orbital Launcher | T1 | 900 | 6,000 | — | Astraeus, Avenger, Hermes, ARKYD, Orbital Fab Bot |
+| Advanced Bot Factory | T2 | 4,800 | 30,000 | 45 | All T1 bots + Slammer, Bluehawk, Gil-E, Locusts, Adv. Fab Bot, Mend, Colonel |
+| Adv. Vehicle / Air / Naval Factory | T2 | *(not captured)* | | | Their T1 lines + the T2 units listed above |
+| Orbital Factory | T2 | 4,200 | 9,000 | — | (in orbit) T1 orbital + Artemis, Omega, SXX, Solar Array, Adv. Radar Sat |
+| **Unit Cannon** | T2 | 5,600 | 18,000 | — | Builds basic land units and **fires batches of up to 16 to anywhere in the system** |
+
+### Defense
+
+| Structure | Tier | Cost | HP | Weapon | Notes |
+|---|---|---|---|---|---|
+| Single Laser Defense Tower | T1 | 225 | 400 | 120 DPS, range 100 | Cheap point defense |
+| Laser Defense Tower | T1 | 350 | 1,500 | 150 DPS, range 110 | Standard T1 turret |
+| Advanced Laser Defense Tower | T2 | 900 | 4,000 | 750 DPS, range 120 | |
+| **Galata Turret** | T1 | 225 | 1,000 | 100 DPS, range 150, **air only** | Basic AA turret |
+| Flak Cannon | T2 | 900 | 2,000 | 192 DPS, range 120, splash, air only | Heavy AA |
+| Torpedo Launcher | T1 | 350 | 2,000 | 150 DPS, range 200, naval/underwater | Coastal defense |
+| Advanced Torpedo Launcher | T2 | *(not captured)* | | | |
+| **Pelter** | T1 | 900 | 1,000 | 300 splash damage every 5 s, **range 240**, 1,000 E per shot | T1 artillery turret |
+| **Holkins** | T2 | 10,000 | 5,000 | 5,000 damage every 15 s, **range 600**, 37,500 E per shot | Long-range siege artillery |
+| **Umbrella** | T1 | 900 | 900 | ~1,000 DPS, range 300, **orbital** (+ air) | Anti-orbital. Shoots down drop pods. |
+| **Catapult** | T2 | 2,000 | 1,500 | 1,000-damage missile every 4 s (range 280) + anti-orbital missile | Tactical missile launcher |
+| **Lob** | T1 | 1,200 | 1,000 | Builds Dox and **fires them** up to range 340 | Fun one: a catapult that throws infantry |
+| **Nuclear Missile Launcher** | T2 | 14,400 | 1,500 | Each missile costs **30,000 metal** (~5.5 min to build). 33,000 damage, radius 150, **range covers the whole system** | Hits allies too |
+| **Anti-Nuke Launcher** | T2 | 12,000 | 3,500 | Interceptor (5,000 metal each), range 300 | |
+| Land Mine / Wall | T0/T1 | *(not captured)* | | | Mines are hidden. Walls block movement and shots. |
+
+### Intel & transport
+
+| Structure | Tier | Cost | HP | Effect |
+|---|---|---|---|---|
+| **Radar** | T1 | 200 | 500 | Radar radius 450 (vision 100). Uses 150 E/s. Shows enemy units as blips without full vision. |
+| Advanced Radar | T2 | *(not captured)* | | Bigger radius |
+| Radar Jamming Station | T2 | *(not captured)* | | Hides your units from enemy radar |
+| **Teleporter** | T1 | 1,000 | 7,000 | Moves units instantly to another **linked** teleporter, even on another planet. Uses 1,000 E/s. |
+
+---
+
+## 9. First roster for our game
+
+Our `CLAUDE.md` scope is **commander + 4 factories, each building 1 fabricator + 2 combat
+units**. Here's a set of 12 that covers PA's core rock-paper-scissors: raid, line, artillery,
+anti-air, air superiority, bombing, naval.
+
+**Naming rule (decided):** we use **our own display names**, not PA's. Each unit also gets
+a generic internal def ID (like PA's own data files) that never changes. Display names are
+data and can be renamed freely. The names below are **proposals**. Ihsan can change any of
+them before or after R1 lands.
+
+| Factory | Role | Def ID | Proposed name | Based on (PA) |
+|---|---|---|---|---|
+| — | Commander | `commander` | Commander | Commander |
+| Bot | Fabricator | `fab_bot` | **Rigger** | Fabrication Bot |
+| Bot | Fast raider | `assault_bot` | **Scrapper** | Dox |
+| Bot | Light artillery | `artillery_bot` | **Lobber** | Grenadier |
+| Vehicle | Fabricator | `fab_vehicle` | **Wrench** | Fabrication Vehicle |
+| Vehicle | Line tank | `light_tank` | **Bulwark** | Ant |
+| Vehicle | Mobile AA | `aa_vehicle` | **Skyhook** | Spinner |
+| Air | Fabricator | `fab_air` | **Hoverwright** | Fabrication Aircraft |
+| Air | Fighter | `fighter` | **Kite** | Hummingbird |
+| Air | Bomber | `bomber` | **Anvil** | Bumblebee |
+| Naval | Fabricator | `fab_ship` | **Shipwright** | Fabrication Ship |
+| Naval | Destroyer | `destroyer` | **Cutlass** | Orca |
+| Naval | Frigate (guns + AA + torpedoes) | `frigate` | **Sentinel** | Narwhal |
+
+**Structures:** Metal Extractor (`metal_extractor`), Energy Plant (`energy_plant`), Laser
+Tower (`laser_tower`, based on the Laser Defense Tower), AA Turret (`aa_turret`, based on the
+Galata), plus the 4 factories. Generic names are fine for structures.
+
+**Mechanics this roster needs:**
+- `TargetLayers` on weapons (AA-only vs ground-only). This creates the counters.
+- Splash damage (Lobber, Anvil).
+- Arcing (ballistic) projectiles for artillery (Lobber). Direct fire for the rest.
+
+**Good next additions, in rough order** (each needs our own name when picked):
+1. **Boom, Stryker, Skitter, Firefly:** cheap units with distinct roles; scouting matters once fog of war (G7) lands.
+2. **Inferno, Stinger, Piranha:** fill out each factory to 3 combat units.
+3. **Pelter + Radar:** artillery defense and intel (Radar comes with R5).
+4. **Orbital Launcher + Astraeus + Avenger:** the start of interplanetary play (stretch goal).
+5. **T2 factories:** a big chunk of work. Treat it as its own phase.
+
+---
+
+## 10. Decisions
+
+| Topic | Decision |
+|---|---|
+| Unit names | **Our own display names** + generic internal def IDs (R1) |
+| Hover / amphibious / submarine movement | **Later.** Too ambitious for now. Kept in the backlog, no task yet. |
+| Energy-per-shot weapons | **Yes, as a task** (R4) |
+| Wreckage + reclaim | **Yes, low priority** (R6) |
+| Radar separate from vision | **Yes** (R5, after fog of war G7) |
+| Commander weapons | **Main gun + Uber Cannon only** for now (R3) |
+| Titans (T3) | Out of scope. Removed from this doc. |
+
+---
+
+## 11. Tasks
+
+IDs continue the FEEDBACK.md style. Reference them in issues, branches, and PRs
+(e.g. `R2: first roster`). Stats come from the tables above. Treat them as starting ratios
+and tune by playtesting. 🔒 = touches `internal/protocol`, human review.
+
+### R1 — Unit naming: display names + stable def IDs
+**Priority:** high (do before or together with R2, so new units arrive named correctly).
+- Every unit and structure def has a stable internal `ID` (snake_case, from the table in
+  section 9) and a separate `DisplayName`.
+- All UI (selection panel, build menu, tooltips) shows `DisplayName`. Logic, saves, and
+  tests use `ID` only.
+- Rename existing defs to match the table. Remove any PA names from player-facing text.
+
+**Done when:** grepping the UI code for PA unit names (Dox, Ant, Bumblebee...) finds nothing,
+and changing a `DisplayName` in the defs table updates every place it shows in game.
+
+### R2 — First roster: 12 units + 4 structures 🔒
+**Priority:** high. **Depends on:** R1.
+- Add or replace the defs to match section 9, using the PA stats from sections 3–8 as
+  starting values (cost, HP, speed, weapon DPS/range, build rate, energy per metal).
+- Weapons get `TargetLayers` (bitmask: Land, Naval, Air, Orbital). AA weapons hit only Air.
+  Ground weapons can't hit Air unless their PA source could.
+- Add splash damage (radius + falloff) and ballistic (arcing) projectiles. The Lobber uses arcs.
+- Builders get `EnergyPerMetal` (fab bot ~75, fab vehicle ~64, fab aircraft ~89, commander ~58).
+
+**Done when:** sim tests show the counters working: Skyhooks shred Kites, Kites beat Anvils,
+Anvils devastate clumped ground units, Lobbers outrange Laser Towers, Bulwarks beat equal-cost
+Scrappers in a straight fight, and Scrappers outrun Bulwarks. Each factory builds exactly its
+3 units. V5 models exist for all of them (coordinate with the art lane).
+
+### R3 — Commander loadout: main gun + Uber Cannon
+**Priority:** high. **Depends on:** R4 (the Uber Cannon costs energy per shot).
+- The commander has exactly two weapons: **main gun** (~80 DPS, range 100, ground/naval) and
+  **Uber Cannon** (700 damage per shot, 4 s reload, range 100, **10,000 energy per shot**).
+- The Uber Cannon only fires if the team has enough stored energy. Otherwise it waits.
+- No anti-air and no torpedoes for now (planned later).
+
+**Done when:** a test shows the Uber Cannon draining 10,000 energy per shot and refusing to
+fire when storage is too low, while the main gun keeps firing.
+
+### R4 — Energy-per-shot weapons
+**Priority:** normal.
+- Weapon defs get an optional `EnergyPerShot`. When the weapon fires, that amount comes out of
+  the team's **stored** energy. If storage doesn't have enough, the weapon doesn't fire.
+- It follows the flow-economy rules (doesn't break efficiency throttling for builders). This
+  is an instant draw from storage, not a continuous demand.
+- The UI shows it: the weapon tooltip lists the energy cost, and the U3 resource tooltip
+  includes energy spent on weapons.
+
+**Done when:** sim tests cover firing with enough energy, not firing without it, and several
+weapons competing for the same storage in a deterministic order.
+
+### R5 — Radar (separate from vision) 🔒
+**Priority:** normal. **Depends on:** G7 (fog of war).
+- New def field `RadarRadius` (structures and some units). Inside a team's radar coverage,
+  enemy units and structures that aren't in *vision* appear as **radar blips**: position only,
+  a generic marker, no type, no health, no model.
+- Add a **Radar** structure (T1: ~200 metal, radar radius ~450, uses ~150 E/s; it turns off
+  when energy runs out).
+- Blips are computed in the sim per team (deterministic) and sent in the filtered Snapshot,
+  the same way as G7's visibility.
+- Leave room for later: radar jamming (hides units from enemy radar) and radar-invisible units.
+
+**Done when:** an enemy unit inside your radar but outside your vision shows as a blip with
+no type. Moving into vision shows the real unit. Destroying the Radar or running out of energy
+removes your radar coverage.
+
+### R6 — Wreckage + reclaim
+**Priority:** low (ambitious, do after the core loop is solid).
+- Destroyed units and structures leave **wreckage** holding a share of their metal cost
+  (start with ~50%, tunable).
+- Builders can be ordered to **reclaim** wreckage (and optionally terrain features later),
+  which returns metal to the team over time, at the builder's build rate.
+- Wreckage decays or stays permanently (decide during implementation, propose in the PR).
+- Prepares for later support units with auto-reclaim / auto-repair (PA's Angel, Mend, Barnacle).
+
+**Done when:** killing a unit leaves wreckage. A fab told to reclaim it raises team metal by
+the wreckage's value over time, then the wreckage disappears. Reclaim respects the flow-economy rules.
+
+### Backlog (not tasks yet)
+- **Hover** movement (crosses land + water), **amphibious** (walks on the sea floor),
+  **submarines** (underwater layer). Recommended order once picked up: hover first.
+- Commander anti-air + torpedo weapons.
+- T2 factories and advanced fabricators.
+- Orbital layer units (Astraeus, Avenger, Hermes, Orbital Launcher).
