@@ -172,7 +172,7 @@ func TestDemoBattle(t *testing.T) {
 				w, g, _ := newGame(seed, true, true)
 				return w, g
 			}
-			world, game, dir, ok := runDemoBattle(newWorld, home)
+			world, game, dir, ok := runDemoBattle(newWorld, home, demoBattleMinShots)
 			if !ok || dir.Len() < 0.5 {
 				t.Fatalf("no fight (ok=%v dir=%v)", ok, dir)
 			}
@@ -181,5 +181,24 @@ func TestDemoBattle(t *testing.T) {
 				t.Fatalf("%d shots near one spot, want %d+", n, demoBattleMinShots)
 			}
 		})
+	}
+}
+
+// TestDemoBattleFailure: when no fight is big enough, runDemoBattle reports
+// failure and hands back no world, so main exits instead of capturing the
+// end of the AI game with an unaimed camera.
+func TestDemoBattleFailure(t *testing.T) {
+	if testing.Short() {
+		t.Skip("plays a whole AI game")
+	}
+	_, _, terrain := newGame(1, true, true)
+	home, _ := homeTerrain(terrain)
+	newWorld := func() (*sim.World, client.Sim) {
+		w, g, _ := newGame(1, true, true)
+		return w, g
+	}
+	world, game, _, ok := runDemoBattle(newWorld, home, 1000)
+	if ok || world != nil || game != nil {
+		t.Fatalf("ok=%v world=%v game=%v, want false, nil, nil", ok, world != nil, game != nil)
 	}
 }
