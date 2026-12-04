@@ -1105,3 +1105,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** the table keyed by def ID already existed; the problem was legibility (thin glyphs, 3 px at 12 px) plus fake units having no entry. Made marks bolder and the outline thicker, naval is now a hull, bomber/fighter have down/up arrows, factories use a solid class shape, unknown defs get class shape plus a "?". Tests: every def has an entry, no two share shape+mark, fallback. Added `-demo-iconlegend`.
 - **Went wrong:** `hull` collided with a name in models.go; the first legend used the neutral team color.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-04, docs: README brought up to date (PM)
+
+- Quick start (clone + `go run ./cmd/game`, requirements, `-mute`) moved to the top; features now list the main menu, audio and the round 5/6 visuals; controls match the CAM3-5 camera; flag table notes which flags skip the menu.
+- Done directly by the PM at Ihsan's request, merged immediately.
