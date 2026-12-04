@@ -5,6 +5,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
 func TestStepAdvancesOneTick(t *testing.T) {
@@ -92,7 +93,7 @@ func TestHomePlanetTerrain(t *testing.T) {
 	if !ok {
 		t.Fatal("home planet has no terrain")
 	}
-	if len(td.Cells) != 10242 || len(td.Heights) != len(td.Cells) || len(td.Water) != len(td.Cells) {
+	if len(td.Cells) != planet.GeodesicVertexCount(DefaultFreq) || len(td.Heights) != len(td.Cells) || len(td.Water) != len(td.Cells) {
 		t.Fatalf("unexpected terrain sizes: %d cells", len(td.Cells))
 	}
 	if len(td.MetalSpots) != 24 {

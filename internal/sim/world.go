@@ -27,7 +27,8 @@ const TickDT = 1.0 / TickRate
 type Config struct {
 	Seed          uint64
 	PlanetRadius  float64 // base radius of the home planet
-	Subdiv        int     // icosphere subdivision level
+	Subdiv        int     // icosphere subdivision level (used when Freq is 0)
+	Freq          int     // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The moon uses about half (moonFreq).
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // number of metal spots on the home planet
 	Players       int     // number of players (IDs 1..Players)
@@ -45,12 +46,17 @@ type Config struct {
 	Sun bool
 }
 
+// DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
+// cells, about twice the 10242 of the old icosphere level 5.
+const DefaultFreq = 45
+
 // DefaultConfig returns the standard one-planet, two-player setup.
 func DefaultConfig() Config {
 	return Config{
 		Seed:          1,
 		PlanetRadius:  500,
 		Subdiv:        5,
+		Freq:          DefaultFreq,
 		WaterFraction: 0.35,
 		MetalSpots:    24,
 		Players:       2,
@@ -130,6 +136,7 @@ func New(cfg Config) *World {
 	home := planet.Generate(w.rng, planet.Params{
 		Radius:        cfg.PlanetRadius,
 		Subdiv:        cfg.Subdiv,
+		Freq:          cfg.Freq,
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
 	})

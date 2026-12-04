@@ -17,7 +17,7 @@ and an AI opponent.
 
 ## Features (what's on `main` today)
 
-- **Spherical planet:** an icosphere (10,242 cells) with seeded noise terrain, a sea level that
+- **Spherical planet:** a geodesic sphere (20,252 cells, frequency 45) with seeded noise terrain, a sea level that
   splits land from water, and metal spots. The cells are both the terrain mesh and the nav graph.
 - **Three movement layers:** land (bots, vehicles), naval (water only) and air (fixed altitude,
   ignores terrain). A* over icosphere cells per layer, path smoothing, local avoidance and
@@ -138,7 +138,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
 ```
 
-Other flags: `-seed N`, `-subdiv N` (icosphere subdivision level), `-moon=false`.
+Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 45), `-subdiv N` (old icosphere level instead), `-moon=false`.
 
 ## Project layout
 

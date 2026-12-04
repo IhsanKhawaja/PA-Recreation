@@ -89,9 +89,10 @@ func TestSpawnEffectsSkipsHidden(t *testing.T) {
 }
 
 // BenchmarkFogRebuild500 is the client's share of fog of war: rebuilding the
-// mask from 500 own units (once per vision.Interval ticks) on a level-5 planet.
+// mask from 500 own units (once per vision.Interval ticks) on the default
+// frequency-45 planet (20252 cells, T1; 0.47 ms at level 5's 10242).
 func BenchmarkFogRebuild500(b *testing.B) {
-	ico := planet.NewIcosphere(5)
+	ico := planet.NewGeodesic(45)
 	td := protocol.TerrainData{Body: 1, Radius: 500, Cells: ico.Verts, Neighbors: ico.Neighbors, Triangles: ico.Triangles}
 	m := newFogMask(td, geo.NewLocator(ico.Verts, ico.Neighbors, ico.Triangles))
 	s := protocol.Snapshot{Viewer: 1}
