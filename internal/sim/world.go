@@ -72,6 +72,13 @@ type Player struct {
 
 	Metal  econ.Account // flow economy, updated by updateEconomy (Lane B)
 	Energy econ.Account
+
+	// Eff is this tick's efficiency per resource from econ.Step (P1, shown
+	// by the U3 resource bar). It is a per-tick output, recomputed from the
+	// state above every tick before anything reads it, so it is not part of
+	// Hash. Before the first tick it reads as 1 (see Snapshot).
+	Eff    econ.Result
+	effSet bool // Eff was computed at least once
 }
 
 // World is the entire simulation state.
@@ -98,6 +105,7 @@ type World struct {
 	builds       []BuildJob          // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 	cgrid        combatGrid          // target-search scratch, rebuilt every tick (combat.go)
 	deadScratch  []protocol.EntityID // removeDead scratch (combat.go)
+	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
@@ -179,6 +187,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 func (w *World) Step(cmds []protocol.Command) {
 	w.applyCommands(cmds)
 	w.updateCombat()
+	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
 	w.updateTransit()

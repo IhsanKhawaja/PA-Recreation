@@ -100,8 +100,25 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (T10) goes to mobile builders and targets an own structure on the same body: unfinished → an `OrderBuild` with
   `Target` already set (it joins that build), finished factory → an `OrderAssist`. `CmdSetRally` (T10) goes to
   structures that build units (finished or not) and sets `Unit.Rally`; zero `Pos` clears it.
+  `CmdFollow` (P1) gives a mobile unit an `OrderFollow` on another own unit on the same body (follow.go).
+  `CmdDeleteStructures` (P1) sets an own structure's health to 0 with no killer; `applyCommands` then runs
+  `removeDead` at once, so a deleted construction site can't grow back this tick. No refund; it counts in `Lost`.
+- **Follow (follow.go, P1 minimal version for G5):** `updateFollow` runs between combat and movement. A
+  follower holds within `radius + radius + FollowGap` of its target and, once the target is `FollowSlack` times
+  that far away, inserts a chase `OrderMove` (with `Target` set) in front of the `OrderFollow`, re-pointed when
+  the target moves `FollowRepath` away and dropped once close. The follow ends when the target dies or leaves
+  the body. `OrderFollow.Pos` remembers where the target was when the last chase began, so an unreachable
+  target costs no path search per tick.
+- **Snapshot extras (P1):** `UnitState.OrderQueue` lists each unit's orders, sharing one backing array per
+  snapshot. Approach and chase moves the sim inserted are left out; build orders carry the ground position and
+  the facing the structure will get. `PlayerState.*.Efficiency` is the factor `econ.Step` granted this tick.
+  `UnitState.Building` is what the unit put progress into this tick: the site for builders, the factory for
+  assisting builders and for factories producing. It is set in `updateConstruction` via `markBuilding`, and
+  progress of 0 doesn't count. Neither value is part of `Hash` (both are derived per tick).
+  `SnapshotFor(viewer)`, `Snapshot.Viewer`, `Snapshot.Ghosts` and `defs.Def.Vision()` / `DefInfo.VisionRadius`
+  are the fog-of-war contract. They are stubbed until G7/G8: nothing is filtered yet and there are no ghosts.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
-  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateMovement` (movement.go, Lane A) →
+  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and

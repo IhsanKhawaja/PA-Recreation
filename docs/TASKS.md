@@ -186,12 +186,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - Most energy should be spent during unit fabrication, and by buildings that are powering an active task (a factory producing, the orbital launcher building).
 - Constructing buildings should cost more metal than energy.
 
-- [ ] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
+- [x] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
   - unit order queues and build queues in `Snapshot` (V2/V3);
   - a `Follow{TargetID}` command (G5/G6);
   - a `DeleteStructures{IDs}` command (G9);
   - a per-team filtered `Snapshot` with a ghost list, and a vision radius in defs (G7/G8).
   - Logic that isn't built yet is stubbed. Blocks V2, V3, G5, G6, G7, G8 and G9.
+  - Also added: `Resource.Efficiency`, the sim's exact granted factor (for U3), and `UnitState.Building`, what a unit put build progress into this tick (for V4).
+  - Real now: order queues, `Resource.Efficiency`, delete, and a minimal follow. Stubbed: fog filtering and ghosts (`SnapshotFor` sends everything).
+  - Follow-ups: G5 refines follow spacing (followers spread around the target instead of separation alone) and makes the client issue `CmdFollow`. G7 makes `cmd/game` and the AI use `SnapshotFor(player)`, and fills `OrderQueue` only for the viewer's own units. U3 can switch from its client-side efficiency estimate to `Resource.Efficiency`. Decide whether deleted structures should count in `Player.Lost` (they do now).
 - [x] **E1 — energy economy rework** (sim/defs costs and econ, AI tuning, sweep). Implements the energy direction above. *Done: structures cost 3–4x more metal than energy, units 3x more energy than metal (air/orbital 4x); factory/launcher build rate 15 → 20 keeps unit build times; commander energy 50 → 20/s (storage 5000 → 1500), plant 30 → 20/s. No new defs field: a factory's energy draw comes from its unit costs, so it draws only while producing. The AI keeps energy income ≥ 1.4x metal income and reacts to a dry energy store. 40-seed sweep: energy throttles 7% of AI ticks (0% before; 33–46% when the AI ignores energy), 2.9 plants per player per game (1.0 before).*
   - [ ] Follow-up (E1): structures are about half their old total cost, so they build ~2x faster (commander: extractor 8 → 4 s, factory 30 → 16.5 s) and the first AI factory lands ~20 s sooner (5-min metal income 12.5 → 17/s). Game length didn't move (mean 12.9 → 12.1 min). Lowering builder rates (tried 15/8/10) didn't change the sweep, so they were left alone; revisit if the opening feels rushed in play.
   - [ ] Follow-up (E1): the T19 urgent-build hold still looks only at metal. Energy now throttles builds, so it could hold for energy too.
