@@ -216,22 +216,33 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpTurret, box(colTeamDark, v(0, 0.82, -0.15), v(0.62, 0.36, 0.72))),
 		in(grpBarrel, barrel(colGrey, v(0, 0.84, 0.2), 0.07, 1.0)),
 	),
-	// Skyhook (R2 placeholder on the old scout's wheeled wedge): a raised
-	// launcher block with two glowing missile pods reads as anti-air.
+	// Skyhook (mobile AA): a low tracked hull carrying a turntable with a
+	// rack of four angled missile tubes (glowing tips) and a mast with a
+	// flat radar dish, so it reads as "points at the sky" from any side.
 	"aa_vehicle": cat(
-		in(grpBase, pair(cyl(colDark, v(0.68, 0.25, 0.5), 0.25, 0.2).rotated(0, 0, 90))...),
-		in(grpBase, pair(cyl(colDark, v(0.68, 0.25, -0.5), 0.25, 0.2).rotated(0, 0, 90))...),
+		in(grpBase, pair(box(colDark, v(0.6, 0.2, 0), v(0.3, 0.4, 1.7)))...),
 		[]modelPart{
-			wedge(colTeam, v(0, 0.45, 0.05), v(0.8, 0.32, 1.5)),
+			box(colTeam, v(0, 0.45, 0), v(1.0, 0.3, 1.5)),
+			wedge(colTeam, v(0, 0.45, 0.9), v(1.0, 0.3, 0.4)),
 		},
 		in(grpTurret,
-			box(colGrey, v(0, 0.72, -0.35), v(0.6, 0.22, 0.5)),
-			box(colTeamDark, v(0.2, 0.95, -0.3), v(0.18, 0.24, 0.55)),
-			box(colTeamDark, v(-0.2, 0.95, -0.3), v(0.18, 0.24, 0.55)),
-			box(colGlow, v(0.2, 0.95, -0.02), v(0.12, 0.14, 0.04)),
-			box(colGlow, v(-0.2, 0.95, -0.02), v(0.12, 0.14, 0.04)),
+			cyl(colGrey, v(0, 0.6, -0.1), 0.45, 0.14),
+			box(colTeamDark, v(0, 0.8, -0.25), v(0.7, 0.26, 0.6)),
+			// Radar mast and dish at the back.
+			cyl(colGrey, v(0, 0.9, -0.62), 0.05, 0.6),
+			cone(colTeam, v(0, 1.62, -0.62), 0.3, 0.12).rotated(180, 0, 0).rotated(-30, 0, 0),
 		),
-		in(grpBarrel, barrel(colDark, v(0, 0.74, -0.2), 0.05, 0.9)),
+		in(grpBarrel,
+			// Four tubes in two columns, pitched 60 degrees up.
+			cyl(colDark, v(0.2, 0.85, -0.05), 0.1, 0.9).rotated(60, 0, 0),
+			cyl(colDark, v(-0.2, 0.85, -0.05), 0.1, 0.9).rotated(60, 0, 0),
+			cyl(colDark, v(0.2, 1.0, -0.2), 0.1, 0.9).rotated(60, 0, 0),
+			cyl(colDark, v(-0.2, 1.0, -0.2), 0.1, 0.9).rotated(60, 0, 0),
+			ballR(colGlow, v(0.2, 1.3, 0.73), 0.09),
+			ballR(colGlow, v(-0.2, 1.3, 0.73), 0.09),
+			ballR(colGlow, v(0.2, 1.45, 0.58), 0.09),
+			ballR(colGlow, v(-0.2, 1.45, 0.58), 0.09),
+		),
 	),
 	"fab_vehicle": cat(
 		in(grpBase, pair(box(colDark, v(0.6, 0.19, 0), v(0.3, 0.38, 1.3)))...),
@@ -378,21 +389,26 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		),
 		in(grpBarrel, barrel(colDark, v(0, 1.05, 0.4), 0.09, 0.85)),
 	),
-	// AA Turret (R2 placeholder on the laser tower base): twin missile pods
-	// with glowing tips instead of the laser turret.
+	// AA Turret: a squat, wide-based bunker (two stacked discs) with a team
+	// colored turret ring and two long barrels pitched 65 degrees skyward on
+	// either side of a glowing sensor; clearly different from the laser
+	// tower's flat cannon.
 	"aa_turret": cat(
 		[]modelPart{
-			cyl(colDark, v(0, 0, 0), 0.9, 0.28),
-			cyl(colGrey, v(0, 0.28, 0), 0.42, 0.55),
+			cyl(colDark, v(0, 0, 0), 1.0, 0.2),
+			cyl(colGrey, v(0, 0.2, 0), 0.75, 0.3),
+			cyl(colTeam, v(0, 0.5, 0), 0.55, 0.2),
 		},
 		in(grpTurret,
-			box(colGrey, v(0, 0.95, 0), v(0.5, 0.3, 0.5)),
-			box(colTeam, v(0.35, 1.2, 0.05), v(0.28, 0.4, 0.8)),
-			box(colTeam, v(-0.35, 1.2, 0.05), v(0.28, 0.4, 0.8)),
-			box(colGlow, v(0.35, 1.2, 0.47), v(0.18, 0.24, 0.05)),
-			box(colGlow, v(-0.35, 1.2, 0.47), v(0.18, 0.24, 0.05)),
+			box(colTeamDark, v(0, 0.85, 0), v(0.9, 0.34, 0.6)),
+			ballR(colGlow, v(0, 1.08, 0.1), 0.14),
 		),
-		in(grpBarrel, barrel(colDark, v(0, 1.05, 0.4), 0.06, 0.6)),
+		in(grpBarrel,
+			cyl(colDark, v(0.3, 0.9, 0), 0.09, 1.15).rotated(65, 0, 0),
+			cyl(colDark, v(-0.3, 0.9, 0), 0.09, 1.15).rotated(65, 0, 0),
+			cyl(colGrey, v(0.3, 1.386, 1.042), 0.12, 0.2).rotated(65, 0, 0),
+			cyl(colGrey, v(-0.3, 1.386, 1.042), 0.12, 0.2).rotated(65, 0, 0),
+		),
 	),
 
 	// Factories: each has its own footprint and silhouette. Bot: a tall arch
