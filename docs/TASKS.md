@@ -216,14 +216,22 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G2): unfinished structures of the same def are selected too; exclude blueprints if that feels wrong in play.
   - [x] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed. Tab logic in `client/buildmenu.go`; factories are not builders (they keep the factory panel); `-demo-builders` screenshot flag.
     - [ ] Follow-up (U2): the commander is recognized by its def ID (`"commander"`). An `IsCommander` flag on `protocol.DefInfo` would be cleaner (U4 needs the same rank).
-    - [ ] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1.
+    - [x] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1. *U1: Esc never quits; with nothing else open it opens the pause menu.*
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
-  - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
+  - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
+    - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
+    - [ ] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
+    - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
+    - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
+    - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
 - **Client: art**
   - [ ] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4.
   - [ ] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks.
 - **Sim: orders and movement**
-  - [ ] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing.
+  - [x] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing. `Def.CruiseAltitude` (70 on the three air defs), `Unit.Alt` climbing at `ClimbRate` 30/s from the air factory (`sim/air.go`); weapon range ignores altitude (`rangePos`). Demo: `go run ./cmd/game -ai=false -demo-air -screenshot out.png`.
+    - [ ] Follow-up (G4): optional terrain shadow dot under air units (client-only, skipped to stay clear of V5's unit-drawing rewrite).
+    - [ ] Follow-up (G4): air still follows the terrain exactly every tick, so fast units hop up and down over sharp ridges. If that looks jumpy, smooth the absolute height (e.g. ride the max of nearby cells) rather than per-cell snapping.
+    - [ ] Follow-up (G4): there is no landing yet (air units never land). `updateAltitude` already descends at the same climb rate if a future feature lowers `Alt`'s target.
   - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
   - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
   - [ ] **G6** — builders following a builder assist its construction (needs G5).

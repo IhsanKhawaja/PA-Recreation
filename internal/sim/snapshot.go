@@ -129,7 +129,7 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit) []protocol
 			case b != nil && b.Terrain != nil:
 				dir := o.Pos.Norm() // build orders store the snapped site direction
 				if d := defs.Get(o.Def); d != nil {
-					r, _ := surfaceRadius(b, d.Layer, dir, -1)
+					r, _ := surfaceRadius(b, d.Layer, dir, -1, 0) // structures: alt only matters for air
 					st.Pos = dir.Scale(r)
 				}
 				st.Facing = defaultForward(dir) // what SpawnUnit will give it
@@ -227,6 +227,7 @@ func (w *World) Hash() uint64 {
 		f64(u.Health)
 		f64(u.Built)
 		u64(uint64(int64(u.Cell)))
+		f64(u.Alt) // G4 air altitude
 		u64(uint64(len(u.Orders)))
 		for _, o := range u.Orders {
 			u64(uint64(o.Kind)<<16 | uint64(o.Body))

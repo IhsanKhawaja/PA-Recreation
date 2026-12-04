@@ -83,8 +83,13 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
   (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
   `SpawnUnit` snaps to the surface for the unit's layer through `surfaceRadius`: land = ground
-  height, naval = sea level, air = max(ground, sea) + `AirAltitude`, orbital = `OrbitRadius(body)`
+  height, naval = sea level, air = max(ground, sea) + `Unit.Alt`, orbital = `OrbitRadius(body)`
   (`OrbitRadiusFactor` 1.3 × body radius, constant). `Unit(id)` is a binary search.
+  Air altitude (G4, `air.go`): each air def has a `CruiseAltitude` (70 today). `Unit.Alt` moves
+  toward it by at most `ClimbRate` (30/s) per tick in `updateAltitude` (before movement), so units
+  built by the air factory take off from near the ground instead of appearing at altitude.
+  Weapon range and sight measure air units from the ground point under them (`rangePos`; the
+  combat grid is keyed the same way), so altitude never changes who can hit whom.
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
@@ -113,7 +118,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `SnapshotFor(viewer)`, `Snapshot.Viewer`, `Snapshot.Ghosts` and `defs.Def.Vision()` / `DefInfo.VisionRadius`
   are the fog-of-war contract. They are stubbed until G7/G8: nothing is filtered yet and there are no ghosts.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
-  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updateMovement` (movement.go, Lane A) →
+  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
@@ -542,13 +547,17 @@ The client sees the world only through `TerrainData` and `DefInfo` (sent once at
 go into the next `Sim.Step`. It never imports `internal/sim`. **Pure vs raylib split:** every file
 with real logic has no raylib calls and is unit tested (`selection.go`, `chassis.go`, `hud.go`,
 `fake.go`). The raylib files (`input.go`, `unitdraw.go`, `hudraw.go`, `shader.go`, `planetmesh.go`,
-`camera.go`, `app.go`) read input, draw, and call into them.
+`camera.go`, `app.go`, `pausemenudraw.go`) read input, draw, and call into them.
 
 **Frame loop (`App.Run`).** Window with MSAA and vsync, a 60 FPS target, clip planes 1..20000 (raylib's
-default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first. Each frame:
-- add the frame time to an accumulator and take fixed `1/TickRate` sim steps (at most 5 per frame);
+default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first (MSAA, vsync, FPS cap, window size and fullscreen
+come from the player's settings since U1). Each frame:
+- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab and Settings key capture and leaves the rest for `handleInput`;
+- unless the pause menu is open, add the frame time to an accumulator and take fixed `1/TickRate` sim steps
+  (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
+  state, the accumulator freezes, and the game resumes from the same tick;
 - `interpolateUnits` with `alpha = acc/dt`;
-- `demoMouse` (screenshot mode only), then `updateHover`, `handleInput`;
+- `demoMouse` (screenshot mode only), then `updateHover`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
 - draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
 
 **Lighting (`shader.go`).** One model for everything: a fixed `sunDir`, Lambert plus a 0.3 ambient floor.
@@ -631,7 +640,8 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
   `ctxFactory` → `ctxUnits`. Build-list letters come from the catalog `Hotkey`s. A factory letter shadows
   a global one; that's how later context keys work (P = fabricator in a factory menu, P = patrol with
-  units selected): add a binding, no rewrite. Esc cancels placement, then attack-move, then quits.
+  units selected): add a binding, no rewrite. Fixed bindings are keyed by `Action`, not by key: the key
+  comes from the action map. Esc is not in the keymap (see "Action map, pause menu, settings").
   `ctxBuildMenu` has no fixed keys (there is no B key since U2); it is active while the menu is shown.
 - `selectionRoles` splits the selection into builders (mobile units with `Builds`) and finished
   factories of the first factory's def. Builders are also grouped into one `builderTab` per def
@@ -699,11 +709,29 @@ and hold still on ticks where the sway would leave their terrain.
 **Game over / spectating (`gameover.go`).** Once `Snapshot.GameOver` is set (or the local player is
 eliminated while others fight on), `handleInput` hands over to `spectatorInput`: the selection, build
 menu, placement ghost, factory panel and attack-move are cleared, no commands are queued, and only
-Esc (quit) and Enter (restart) do anything. The camera still works. Restart is **Enter**, not a letter:
+Esc (pause menu, since U1) and Enter (restart, the `ActConfirm` action) do anything. The camera still works. Restart is **Enter**, not a letter:
 letters are reserved for hotkeys and R is the factories' raider key. `Config.Restart` (set by
 `cmd/game` to a fresh `newGame` with the same seed and AI) supplies the new Sim; `App.restart` resets all
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
-`Config.Restart` the overlay only offers Esc.
+`Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
+
+**Action map, pause menu, settings (`actionmap.go`, `settings.go`, `pausemenu.go`, `pausemenudraw.go`; U1).**
+- **Action map:** every keyboard input goes through `ActionMap` (Action → raylib key). `actionDefs` holds each
+  action's stable settings name, label, default key and whether it moves the camera (camera actions refuse
+  letters). Rebinds take effect at once and are saved. Conflicts are allowed but warned about in Controls.
+  To add an action (G9 Delete): a constant, an `actionDefs` entry, and a case where keys are dispatched.
+  Build and factory letters are not actions: they are catalog data (`Hotkey`). Shift is a modifier.
+- **Esc priority** is the pure `resolveEsc`: key capture → Settings (back) → pause menu (resume) → dialog →
+  placement → submenu → attack-move → open the pause menu. Esc never quits; Quit to Desktop does.
+- **Pause menu:** Resume, Settings, Restart Match (the game-over restart path, `App.restart`), Quit to Desktop,
+  plus disabled Save/Load/Main Menu placeholders with a "coming soon" tooltip.
+- **Settings:** tabs General / Graphics / Audio / Controls / Gameplay, built from `settingItems` (toggle,
+  choice, slider, key rows). `Settings` is JSON at `os.UserConfigDir()/orbitfall/settings.json`
+  (`Config.SettingsPath`, empty in screenshot mode so captures don't depend on the machine). A missing file
+  gives defaults; a corrupt one gives defaults and a logged error; values are clamped/validated by `normalize`.
+  Applied now: camera rotate/zoom speed, invert zoom, edge panning, fullscreen (borderless), resolution, vsync,
+  FPS cap, health-bar mode (`unitBars`). Saved only: UI scale, audio, order lines (V2), tile outlines (V6);
+  MSAA after a restart.
 
 **Camera (`camera.go`, `focus.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
 speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
@@ -752,6 +780,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-factories N` | with `-demo-factory`: build N bot factories (default 1); 2+ shows the multi-factory panel |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
+| `-demo-air` | with `-screenshot` (best with `-ai=false`): `cmd/game/demoair.go` has the commander build a bot factory and an air factory, both rally to one point, 4 raiders and 2 fighters + 2 bombers gather there, and the camera is tilted 1 rad off that point so it sits near the limb at the default zoom and air altitude shows in profile (G4) |
 | `-demo-transfer transit\|landed\|ready` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`); `ready` stops before the transfer, for the landing preview (`-focus 2 -demo-target water -ai=false`) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |

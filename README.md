@@ -63,10 +63,12 @@ and an AI opponent.
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | Middle drag / arrow keys | Orbit camera |
 | Scroll wheel | Zoom |
-| Esc | Cancel placement / attack-move; quit |
+| Esc | Cancel placement / attack-move; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera.
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Enter, Tab,
+arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
+`<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
 
 ## Requirements
 
@@ -104,7 +106,10 @@ The first build takes a while because raylib's C code is compiled.
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot -ai=false`: build a launcher and orbital units. |
+| `-demo-air` | With `-screenshot -ai=false`: raiders and air units gather near the planet's limb, so air altitude shows (G4). |
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
+| `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
+| `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |

@@ -510,6 +510,9 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		if o := out.ProjectOnPlane(u.Pos.Norm()).Norm(); o != (mathx.Vec3{}) {
 			u.Forward = o
 		}
+		if u.Layer == protocol.LayerAir {
+			w.takeOff(u, b) // G4: start near the ground and climb to cruise altitude
+		}
 		if f.Rally != (mathx.Vec3{}) && d.Speed > 0 {
 			u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: f.Rally, Group: rallyGroup})
 		}

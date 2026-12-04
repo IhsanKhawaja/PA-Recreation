@@ -187,7 +187,8 @@ func (w *World) Body(id protocol.BodyID) *Body {
 func (w *World) Step(cmds []protocol.Command) {
 	w.applyCommands(cmds)
 	w.updateCombat()
-	w.updateFollow()
+	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
+	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
 	w.updateTransit()
 	w.updateEconomy()

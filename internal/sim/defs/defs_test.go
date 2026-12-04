@@ -13,6 +13,25 @@ func TestTableValid(t *testing.T) {
 	}
 }
 
+// G4: altitude is per unit, in the table: every air unit cruises well above
+// the old global 30, and nothing else has a cruise altitude.
+func TestCruiseAltitudeOnAirDefsOnly(t *testing.T) {
+	for _, d := range All {
+		air := d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir
+		switch {
+		case air && d.CruiseAltitude < 60:
+			t.Errorf("%s: cruise altitude %v, want at least 60 (2x the old 30)", d.ID, d.CruiseAltitude)
+		case !air && d.CruiseAltitude != 0:
+			t.Errorf("%s: not an air unit but has cruise altitude %v", d.ID, d.CruiseAltitude)
+		}
+	}
+	for _, id := range []protocol.DefID{AirFabricator, AirFighter, AirBomber} {
+		if Get(id).CruiseAltitude <= 0 {
+			t.Errorf("%s has no cruise altitude", id)
+		}
+	}
+}
+
 func TestGet(t *testing.T) {
 	c := Get(Commander)
 	if c == nil || c.ID != Commander || c.Layer != protocol.LayerLand {
