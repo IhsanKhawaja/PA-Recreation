@@ -479,7 +479,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
     - [ ] Follow-up: click a banner to jump the camera there (cut: camera is in flux with CAM6); alerts use only snapshot diffs, so a one-shot kill of a full-health unit gives no "lost" alert.
   - [ ] **G15: formation line**: hold right-drag to draw a line, units spread evenly along it.
-  - [ ] **V9: merged light-blue vision outline** for selected units 👁.
+  - [x] **V9: merged light-blue vision outline** for selected units 👁. Follow-up: the outline steps at the 5 Hz vision tick, so it lags a moving unit slightly.
 
   **Decisions made overnight** (for Ihsan to review in the morning):
   - *(none yet)*
