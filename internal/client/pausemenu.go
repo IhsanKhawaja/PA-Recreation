@@ -1,0 +1,426 @@
+package client
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Pause menu and Settings panel logic (U1). Pure: no raylib calls.
+// pausemenudraw.go reads the mouse and keyboard, draws, and applies changes.
+//
+// Pausing is a client-side choice not to call Sim.Step (single player): the
+// sim has no pause state, and the tick counter simply stops.
+
+// ---------------------------------------------------------------- Esc priority
+
+// escContext is what is open when Esc is pressed.
+type escContext struct {
+	capturing    bool // Settings > Controls is waiting for a key
+	settingsOpen bool // the Settings panel replaces the pause menu
+	paused       bool // the pause menu is open
+	dialogOpen   bool // a confirmation dialog (G9 will add one)
+	submenuOpen  bool // a closable submenu (none since U2; kept for later)
+	placing      bool // a structure ghost follows the cursor
+	attackMode   bool // the next right-click is an attack-move
+}
+
+// escResult is what Esc does.
+type escResult uint8
+
+const (
+	escOpenPause escResult = iota
+	escCancelCapture
+	escCloseSettings // back to the pause menu
+	escResume        // close the pause menu, the sim continues
+	escCloseDialog
+	escCloseSubmenu
+	escCancelPlacing
+	escCancelAttackMove
+)
+
+// resolveEsc picks what Esc closes: the innermost open thing first, and the
+// pause menu only when nothing else is open. Esc never quits the game.
+func resolveEsc(c escContext) escResult {
+	switch {
+	case c.capturing:
+		return escCancelCapture
+	case c.settingsOpen:
+		return escCloseSettings
+	case c.paused:
+		return escResume
+	case c.dialogOpen:
+		return escCloseDialog
+	case c.placing:
+		return escCancelPlacing
+	case c.submenuOpen:
+		return escCloseSubmenu
+	case c.attackMode:
+		return escCancelAttackMove
+	}
+	return escOpenPause
+}
+
+// ---------------------------------------------------------------- pause menu
+
+// menuScreen is which overlay is shown.
+type menuScreen uint8
+
+const (
+	menuClosed menuScreen = iota
+	menuPause
+	menuSettings
+)
+
+// pauseState is the pause menu and Settings panel UI state.
+type pauseState struct {
+	screen  menuScreen
+	tab     settingsTab
+	capture Action // Controls: waiting for a key for this action (ActNone = no)
+	slider  int    // row index of the slider being dragged, -1 = none
+	status  string // last message (saved, refused rebind, restart needed)
+}
+
+func (p *pauseState) open() bool { return p.screen != menuClosed }
+
+type pauseItemID uint8
+
+const (
+	pauseResume pauseItemID = iota
+	pauseSettings
+	pauseRestart
+	pauseQuit
+	pauseSave
+	pauseLoad
+	pauseMainMenu
+)
+
+// pauseItem is one pause menu button.
+type pauseItem struct {
+	id      pauseItemID
+	label   string
+	enabled bool
+	tip     string // tooltip for disabled items
+}
+
+// pauseItems lists the pause menu buttons. Restart is disabled when the game
+// was started without a restart hook.
+func pauseItems(canRestart bool) []pauseItem {
+	restartTip := ""
+	if !canRestart {
+		restartTip = "not available in this game"
+	}
+	return []pauseItem{
+		{pauseResume, "Resume", true, ""},
+		{pauseSettings, "Settings", true, ""},
+		{pauseRestart, "Restart Match", canRestart, restartTip},
+		{pauseQuit, "Quit to Desktop", true, ""},
+		{pauseSave, "Save Game", false, "coming soon"},
+		{pauseLoad, "Load Game", false, "coming soon"},
+		{pauseMainMenu, "Main Menu", false, "coming soon"},
+	}
+}
+
+// Pause menu geometry, in pixels.
+const (
+	pauseBtnW   = 280
+	pauseBtnH   = 40
+	pauseBtnGap = 8
+	pauseSepGap = 22 // extra gap before the disabled "coming soon" group
+)
+
+// pauseMenuRects lays out the items as a centered column on a sw x sh screen.
+// The disabled placeholders (from pauseSave on) sit a little apart.
+func pauseMenuRects(items []pauseItem, sw, sh float64) []screenRect {
+	total := float64(len(items))*pauseBtnH + float64(len(items)-1)*pauseBtnGap + pauseSepGap
+	x, y := sw/2-pauseBtnW/2, sh/2-total/2+20
+	out := make([]screenRect, len(items))
+	for i, it := range items {
+		if it.id == pauseSave {
+			y += pauseSepGap
+		}
+		out[i] = screenRect{Min: screenPt{x, y}, Max: screenPt{x + pauseBtnW, y + pauseBtnH}}
+		y += pauseBtnH + pauseBtnGap
+	}
+	return out
+}
+
+// ---------------------------------------------------------------- settings tabs
+
+type settingsTab uint8
+
+const (
+	tabGeneral settingsTab = iota
+	tabGraphics
+	tabAudio
+	tabControls
+	tabGameplay
+	numTabs
+)
+
+var tabNames = [numTabs]string{"General", "Graphics", "Audio", "Controls", "Gameplay"}
+
+type settingKind uint8
+
+const (
+	kindToggle settingKind = iota
+	kindChoice
+	kindSlider
+	kindKey
+)
+
+// settingItem is one row of a Settings tab. Which fields are used depends on kind.
+type settingItem struct {
+	label string
+	kind  settingKind
+	note  string // shown dim after the value: "restart required", "no audio yet", ...
+
+	flag func(*Settings) *bool // kindToggle
+
+	choices []string                 // kindChoice: labels
+	get     func(*Settings) int      // kindChoice: current index (-1 if none matches)
+	set     func(*Settings, int)     // kindChoice: select index
+	val     func(*Settings) *float64 // kindSlider
+	lo, hi  float64                  // kindSlider range
+	format  func(float64) string     // kindSlider value text
+
+	action Action // kindKey
+}
+
+// choiceOf builds a kindChoice item over a string field.
+func choiceOf(label, note string, labels, values []string, field func(*Settings) *string) settingItem {
+	return settingItem{
+		label: label, kind: kindChoice, note: note, choices: labels,
+		get: func(s *Settings) int { return slices.Index(values, *field(s)) },
+		set: func(s *Settings, i int) { *field(s) = values[i] },
+	}
+}
+
+func multiplier(v float64) string { return fmt.Sprintf("%.2fx", v) }
+func percent(v float64) string    { return fmt.Sprintf("%d%%", int(v*100+0.5)) }
+
+// settingItems lists the rows of a tab.
+func settingItems(tab settingsTab) []settingItem {
+	switch tab {
+	case tabGeneral:
+		return []settingItem{
+			{label: "Camera rotate speed", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
+				lo: speedRange[0], hi: speedRange[1], format: multiplier},
+			{label: "Zoom speed", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.ZoomSpeed },
+				lo: speedRange[0], hi: speedRange[1], format: multiplier},
+			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
+			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
+			{label: "UI scale", kind: kindSlider, note: "saved, not applied yet", val: func(s *Settings) *float64 { return &s.General.UIScale },
+				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
+		}
+	case tabGraphics:
+		fps := make([]string, len(fpsCaps))
+		for i, f := range fpsCaps {
+			fps[i] = fmt.Sprint(f)
+			if f == 0 {
+				fps[i] = "unlimited"
+			}
+		}
+		return []settingItem{
+			{label: "Display mode", kind: kindChoice, choices: []string{"Windowed", "Fullscreen"},
+				get: func(s *Settings) int { return boolIndex(s.Graphics.Fullscreen) },
+				set: func(s *Settings, i int) { s.Graphics.Fullscreen = i == 1 }},
+			choiceOf("Resolution", "windowed size", resolutions, resolutions, func(s *Settings) *string { return &s.Graphics.Resolution }),
+			{label: "VSync", kind: kindToggle, flag: func(s *Settings) *bool { return &s.Graphics.VSync }},
+			{label: "FPS cap", kind: kindChoice, choices: fps,
+				get: func(s *Settings) int { return slices.Index(fpsCaps, s.Graphics.FPSCap) },
+				set: func(s *Settings, i int) { s.Graphics.FPSCap = fpsCaps[i] }},
+			{label: "MSAA 4x", kind: kindToggle, note: "restart required", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
+			{label: "Tile outlines", kind: kindToggle, note: "used by hex tiles (V6)", flag: func(s *Settings) *bool { return &s.Graphics.TileOutlines }},
+		}
+	case tabAudio:
+		vol := func(label string, f func(*Settings) *float64) settingItem {
+			return settingItem{label: label, kind: kindSlider, note: "no audio yet", val: f, lo: 0, hi: 1, format: percent}
+		}
+		return []settingItem{
+			vol("Master volume", func(s *Settings) *float64 { return &s.Audio.Master }),
+			vol("Music volume", func(s *Settings) *float64 { return &s.Audio.Music }),
+			vol("Effects volume", func(s *Settings) *float64 { return &s.Audio.Effects }),
+		}
+	case tabControls:
+		out := make([]settingItem, len(actionDefs))
+		for i, d := range actionDefs {
+			out[i] = settingItem{label: d.label, kind: kindKey, action: d.act}
+		}
+		return out
+	case tabGameplay:
+		return []settingItem{
+			choiceOf("Health bars", "", []string{"Always", "Damaged only", "Selected only"},
+				healthBarModes, func(s *Settings) *string { return &s.Gameplay.HealthBars }),
+			choiceOf("Order lines", "used by order lines (V2)", []string{"On", "Selected only", "Off"},
+				orderLineModes, func(s *Settings) *string { return &s.Gameplay.OrderLines }),
+		}
+	}
+	return nil
+}
+
+func boolIndex(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// activate applies a click on a toggle or choice row: dir +1 = next choice
+// (left click), -1 = previous (right click). It reports whether s changed.
+func (it settingItem) activate(s *Settings, dir int) bool {
+	switch it.kind {
+	case kindToggle:
+		p := it.flag(s)
+		*p = !*p
+		return true
+	case kindChoice:
+		n := len(it.choices)
+		i := it.get(s)
+		if i < 0 {
+			i = 0
+		} else {
+			i = ((i+dir)%n + n) % n
+		}
+		it.set(s, i)
+		return true
+	}
+	return false
+}
+
+// setFrac sets a slider row from a 0..1 position along its track, snapped
+// to 1/20 steps of the range. It reports whether s changed.
+func (it settingItem) setFrac(s *Settings, f float64) bool {
+	if it.kind != kindSlider {
+		return false
+	}
+	f = mathx.Clamp(f, 0, 1)
+	steps := 20.0
+	f = float64(int(f*steps+0.5)) / steps
+	v := it.lo + (it.hi-it.lo)*f
+	p := it.val(s)
+	if *p == v {
+		return false
+	}
+	*p = v
+	return true
+}
+
+// frac is a slider row's position along its track, 0..1.
+func (it settingItem) frac(s *Settings) float64 {
+	if it.kind != kindSlider || it.hi <= it.lo {
+		return 0
+	}
+	return mathx.Clamp((*it.val(s)-it.lo)/(it.hi-it.lo), 0, 1)
+}
+
+// value is the row's value text.
+func (it settingItem) value(s *Settings, keys ActionMap) string {
+	switch it.kind {
+	case kindToggle:
+		if *it.flag(s) {
+			return "On"
+		}
+		return "Off"
+	case kindChoice:
+		if i := it.get(s); i >= 0 {
+			return it.choices[i]
+		}
+		return "?"
+	case kindSlider:
+		return it.format(*it.val(s))
+	case kindKey:
+		return keyName(keys.Key(it.action))
+	}
+	return ""
+}
+
+// conflictText is the warning for a key row that shares its key with other
+// actions ("" if none).
+func conflictText(keys ActionMap, a Action) string {
+	others := keys.ConflictsWith(a)
+	if len(others) == 0 {
+		return ""
+	}
+	names := make([]string, len(others))
+	for i, o := range others {
+		d, _ := defOf(o)
+		names[i] = d.label
+	}
+	return "conflicts with " + strings.Join(names, ", ")
+}
+
+// resetTab restores one tab's defaults (Controls: every key binding).
+func resetTab(s *Settings, tab settingsTab) {
+	d := DefaultSettings()
+	switch tab {
+	case tabGeneral:
+		s.General = d.General
+	case tabGraphics:
+		s.Graphics = d.Graphics
+	case tabAudio:
+		s.Audio = d.Audio
+	case tabControls:
+		s.Keys = d.Keys
+	case tabGameplay:
+		s.Gameplay = d.Gameplay
+	}
+}
+
+// ---------------------------------------------------------------- settings layout
+
+// Settings panel geometry, in pixels.
+const (
+	setPanelW  = 760
+	setPanelH  = 520
+	setTabH    = 34
+	setRowH    = 36
+	setRowGap  = 4
+	setBtnW    = 180
+	setBtnH    = 36
+	setPad     = 20
+	setLabelW  = 260 // label column; the value widget starts after it
+	setWidgetW = 200 // value widget (button or slider track)
+)
+
+// settingsLayout is the Settings panel's clickable areas for one frame.
+type settingsLayout struct {
+	panel screenRect
+	tabs  []screenRect // one per settingsTab
+	rows  []screenRect // value widget of each row of the current tab
+	back  screenRect
+	reset screenRect
+}
+
+// layoutSettings places the panel centered on a sw x sh screen with nRows rows.
+func layoutSettings(sw, sh float64, nRows int) settingsLayout {
+	x0, y0 := sw/2-setPanelW/2, sh/2-setPanelH/2
+	l := settingsLayout{panel: screenRect{Min: screenPt{x0, y0}, Max: screenPt{x0 + setPanelW, y0 + setPanelH}}}
+	tabW := (setPanelW - 2*setPad) / float64(numTabs)
+	ty := y0 + 52
+	for i := range int(numTabs) {
+		x := x0 + setPad + float64(i)*tabW
+		l.tabs = append(l.tabs, screenRect{Min: screenPt{x + 2, ty}, Max: screenPt{x + tabW - 2, ty + setTabH}})
+	}
+	ry := ty + setTabH + 18
+	wx := x0 + setPad + setLabelW
+	for i := range nRows {
+		y := ry + float64(i)*(setRowH+setRowGap)
+		l.rows = append(l.rows, screenRect{Min: screenPt{wx, y}, Max: screenPt{wx + setWidgetW, y + setRowH}})
+	}
+	by := y0 + setPanelH - setPad - setBtnH
+	l.back = screenRect{Min: screenPt{x0 + setPad, by}, Max: screenPt{x0 + setPad + setBtnW, by + setBtnH}}
+	rx := x0 + setPanelW - setPad - setBtnW
+	l.reset = screenRect{Min: screenPt{rx, by}, Max: screenPt{rx + setBtnW, by + setBtnH}}
+	return l
+}
+
+// resetLabel is the reset button's text for a tab.
+func resetLabel(tab settingsTab) string {
+	if tab == tabControls {
+		return "Reset to defaults"
+	}
+	return "Reset tab"
+}

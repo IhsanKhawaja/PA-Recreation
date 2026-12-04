@@ -1,0 +1,150 @@
+package client
+
+import (
+	"testing"
+)
+
+func TestResolveEsc(t *testing.T) {
+	tests := []struct {
+		name string
+		c    escContext
+		want escResult
+	}{
+		{"nothing open opens the pause menu", escContext{}, escOpenPause},
+		{"attack-move mode cancels first", escContext{attackMode: true}, escCancelAttackMove},
+		{"placement before attack-move", escContext{placing: true, attackMode: true}, escCancelPlacing},
+		{"submenu before attack-move", escContext{submenuOpen: true, attackMode: true}, escCloseSubmenu},
+		{"placement before submenu", escContext{placing: true, submenuOpen: true}, escCancelPlacing},
+		{"dialog before placement", escContext{dialogOpen: true, placing: true}, escCloseDialog},
+		{"paused: Esc resumes", escContext{paused: true, placing: true}, escResume},
+		{"settings go back to the pause menu", escContext{paused: true, settingsOpen: true}, escCloseSettings},
+		{"key capture cancels first", escContext{paused: true, settingsOpen: true, capturing: true}, escCancelCapture},
+	}
+	for _, tt := range tests {
+		if got := resolveEsc(tt.c); got != tt.want {
+			t.Errorf("%s: got %d, want %d", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestPauseItems(t *testing.T) {
+	items := pauseItems(true)
+	want := []string{"Resume", "Settings", "Restart Match", "Quit to Desktop", "Save Game", "Load Game", "Main Menu"}
+	if len(items) != len(want) {
+		t.Fatalf("%d items, want %d", len(items), len(want))
+	}
+	for i, it := range items {
+		if it.label != want[i] {
+			t.Errorf("item %d = %q, want %q", i, it.label, want[i])
+		}
+		placeholder := it.id >= pauseSave
+		if it.enabled == placeholder {
+			t.Errorf("%s enabled = %v", it.label, it.enabled)
+		}
+		if placeholder && it.tip != "coming soon" {
+			t.Errorf("%s tooltip = %q", it.label, it.tip)
+		}
+	}
+	if pauseItems(false)[2].enabled {
+		t.Error("restart enabled without a restart hook")
+	}
+	rects := pauseMenuRects(items, 1280, 800)
+	for i := 1; i < len(rects); i++ {
+		if rects[i].Min.Y < rects[i-1].Max.Y {
+			t.Errorf("buttons %d and %d overlap", i-1, i)
+		}
+	}
+	if rects[0].Min.Y < 0 || rects[len(rects)-1].Max.Y > 800 {
+		t.Error("menu off screen")
+	}
+}
+
+func TestSettingItemsCoverEveryTab(t *testing.T) {
+	s := DefaultSettings()
+	keys := DefaultActionMap()
+	for tab := range numTabs {
+		items := settingItems(tab)
+		if len(items) == 0 {
+			t.Errorf("tab %s is empty", tabNames[tab])
+		}
+		l := layoutSettings(1280, 800, len(items))
+		if last := l.rows[len(l.rows)-1]; last.Max.Y > l.back.Min.Y {
+			t.Errorf("tab %s rows run into the buttons", tabNames[tab])
+		}
+		for _, it := range items {
+			if it.value(&s, keys) == "" || it.value(&s, keys) == "?" {
+				t.Errorf("%s / %s has no value text", tabNames[tab], it.label)
+			}
+		}
+	}
+	if n := len(settingItems(tabControls)); n != len(actionDefs) {
+		t.Errorf("controls tab lists %d keybinds, want all %d", n, len(actionDefs))
+	}
+}
+
+func TestSettingItemActivate(t *testing.T) {
+	s := DefaultSettings()
+	gp := settingItems(tabGameplay)
+	hb := gp[0]
+	if hb.value(&s, ActionMap{}) != "Damaged only" {
+		t.Fatalf("default health bars = %q", hb.value(&s, ActionMap{}))
+	}
+	hb.activate(&s, 1)
+	if s.Gameplay.HealthBars != healthBarsSelected {
+		t.Errorf("next = %q", s.Gameplay.HealthBars)
+	}
+	hb.activate(&s, 1) // wraps
+	if s.Gameplay.HealthBars != healthBarsAlways {
+		t.Errorf("wrap = %q", s.Gameplay.HealthBars)
+	}
+	hb.activate(&s, -1) // backwards wraps
+	if s.Gameplay.HealthBars != healthBarsSelected {
+		t.Errorf("previous = %q", s.Gameplay.HealthBars)
+	}
+
+	gen := settingItems(tabGeneral)
+	gen[2].activate(&s, 1) // invert zoom
+	if !s.General.InvertZoom {
+		t.Error("toggle did not flip")
+	}
+	if !gen[0].setFrac(&s, 1) || s.General.CamRotateSpeed != speedRange[1] {
+		t.Errorf("slider max = %v", s.General.CamRotateSpeed)
+	}
+	if gen[0].setFrac(&s, 1.4) {
+		t.Error("clamped slider reported a change")
+	}
+	gen[0].setFrac(&s, 0)
+	if s.General.CamRotateSpeed != speedRange[0] || gen[0].frac(&s) != 0 {
+		t.Errorf("slider min = %v", s.General.CamRotateSpeed)
+	}
+
+	g := settingItems(tabGraphics)
+	g[0].activate(&s, 1)
+	if !s.Graphics.Fullscreen || g[0].value(&s, ActionMap{}) != "Fullscreen" {
+		t.Error("display mode did not switch to fullscreen")
+	}
+	g[3].activate(&s, -1) // FPS cap 60 -> 30
+	if s.Graphics.FPSCap != 30 {
+		t.Errorf("fps cap = %d", s.Graphics.FPSCap)
+	}
+}
+
+func TestResetTab(t *testing.T) {
+	s := DefaultSettings()
+	s.General.InvertZoom = true
+	s.Audio.Master = 0.1
+	keys := DefaultActionMap()
+	_ = keys.Rebind(ActStop, keys.Key(ActAttackMove))
+	s.Keys = keys.Export()
+	resetTab(&s, tabControls)
+	if ActionMapFrom(s.Keys) != DefaultActionMap() {
+		t.Error("controls reset kept a rebind")
+	}
+	if !s.General.InvertZoom || s.Audio.Master != 0.1 {
+		t.Error("controls reset touched other tabs")
+	}
+	resetTab(&s, tabGeneral)
+	if s.General.InvertZoom {
+		t.Error("general reset kept invert zoom")
+	}
+}
