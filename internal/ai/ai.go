@@ -109,7 +109,7 @@ const (
 
 	// Orbital (T9c).
 	orbitAfter  = 8    // extractors before the launcher (sooner against enemy orbital strike units)
-	orbitIncome = 18.0 // ... and metal income per second
+	orbitIncome = 60.0 // ... and metal income per second (M1: income is ~3.5x what it was)
 	maxStrike   = 3    // orbital strike units (laser satellites), finished + queued
 
 	// Urgent-build priority (T19).
