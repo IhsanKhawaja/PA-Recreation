@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -37,7 +38,7 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 // spectating reports whether player me can no longer play: the game is over,
 // or me was eliminated while others fight on. The client then sends no
 // commands, hides the build menu and placement ghost, and only the camera,
-// Esc (quit) and Enter (restart, when available) still respond.
+// Esc (pause menu) and Enter (restart, when available) still respond.
 func spectating(s protocol.Snapshot, me protocol.PlayerID) bool {
 	_, ok := gameOverFor(s, me)
 	return ok
@@ -48,30 +49,29 @@ type spectatorAction uint8
 
 const (
 	specNone spectatorAction = iota
-	specQuit
 	specRestart
 )
 
-// spectatorKey maps a key (keyRune value) to its spectator action. Restart
-// uses Enter rather than a letter: every letter is reserved for hotkeys and
-// R is already the factories' "raider" key. canRestart is false when the
-// game was started without a restart hook.
-func spectatorKey(key rune, canRestart bool) spectatorAction {
-	switch {
-	case key == keyEsc:
-		return specQuit
-	case key == keyEnter && canRestart:
+// spectatorKey maps the actions bound to a pressed key to its spectator
+// action. Restart is ActConfirm (Enter by default) rather than a letter:
+// every letter is reserved for hotkeys and R is already the factories'
+// "raider" key. canRestart is false when the game was started without a
+// restart hook. Esc is not here: it opens the pause menu (U1), which also
+// has Restart Match and Quit to Desktop.
+func spectatorKey(acts []Action, canRestart bool) spectatorAction {
+	if canRestart && slices.Contains(acts, ActConfirm) {
 		return specRestart
 	}
 	return specNone
 }
 
 // gameOverHint is the key help line under the game-over banner.
-func gameOverHint(canRestart bool) string {
+func gameOverHint(canRestart bool, keys ActionMap) string {
+	menu := keyName(keys.Key(ActMenu)) + ": menu (restart / quit)"
 	if canRestart {
-		return "Enter to restart   Esc to quit   arrows / middle-drag / scroll: look around"
+		return keyName(keys.Key(ActConfirm)) + " to restart   " + menu + "   arrows / middle-drag / scroll: look around"
 	}
-	return "Esc to quit   arrows / middle-drag / scroll: look around"
+	return menu + "   arrows / middle-drag / scroll: look around"
 }
 
 // enterSpectator drops everything that could still issue orders: the
@@ -79,13 +79,15 @@ func gameOverHint(canRestart bool) string {
 func (in *inputState) enterSpectator() {
 	in.sel = in.sel[:0]
 	in.dragging, in.attackMode = false, false
+	in.del.cancel()
 	in.menuOpen, in.placing, in.placeShown = false, "", false
 	in.roles = roles{}
 	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
 }
 
 // drawGameOver draws the game-over overlay for the local player on top of
-// everything else. Esc quits; Enter restarts when Config.Restart is set.
+// everything else. Enter restarts when Config.Restart is set; Esc opens the
+// pause menu.
 func (a *App) drawGameOver() {
 	b, ok := gameOverFor(a.curr, localPlayer)
 	if !ok {
@@ -103,5 +105,5 @@ func (a *App) drawGameOver() {
 	}
 	center(b.title, bandY+22, 72, b.col)
 	center(b.sub, bandY+104, 22, rl.RayWhite)
-	center(gameOverHint(a.cfg.Restart != nil), bandY+134, 18, rl.Gray)
+	center(gameOverHint(a.cfg.Restart != nil, a.keys), bandY+134, 18, rl.Gray)
 }

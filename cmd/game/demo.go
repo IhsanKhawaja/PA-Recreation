@@ -34,7 +34,7 @@ func demoFactory(world *sim.World, game client.Sim, n int) (mathx.Vec3, bool) {
 	}
 	var facs []protocol.UnitState
 	for range max(n, 1) {
-		f, ok := demoBuildFactory(world, game, c)
+		f, ok := demoBuildFactory(world, game, c, defs.BotFactory)
 		if !ok {
 			return mathx.Vec3{}, false
 		}
@@ -90,19 +90,19 @@ func demoBuilders(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 	return dir, false
 }
 
-// demoBuildFactory has commander c build one bot factory on the closest
+// demoBuildFactory has commander c build one factory of def on the closest
 // valid site and runs the game until it is finished.
-func demoBuildFactory(world *sim.World, game client.Sim, c *sim.Unit) (protocol.UnitState, bool) {
-	pos, ok := demoFactorySite(world, c, defs.BotFactory)
+func demoBuildFactory(world *sim.World, game client.Sim, c *sim.Unit, def protocol.DefID) (protocol.UnitState, bool) {
+	pos, ok := demoFactorySite(world, c, def)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "demo-factory: no valid bot factory site near the commander")
+		fmt.Fprintf(os.Stderr, "demo: no valid %s site near the commander\n", def)
 		return protocol.UnitState{}, false
 	}
 	game.Step([]protocol.Command{{Player: c.Owner, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
-		Body: c.Body, Pos: pos, Def: defs.BotFactory}})
+		Body: c.Body, Pos: pos, Def: def}})
 	for range demoFactoryMaxTicks {
 		for _, u := range game.Snapshot().Units {
-			if u.Owner == c.Owner && u.Def == defs.BotFactory && u.Built >= 1 && u.Pos.Norm().AngleTo(pos.Norm()) < 1e-3 {
+			if u.Owner == c.Owner && u.Def == def && u.Built >= 1 && u.Pos.Norm().AngleTo(pos.Norm()) < 1e-3 {
 				return u, true
 			}
 		}
@@ -164,106 +164,128 @@ func demoFactorySite(w *sim.World, c *sim.Unit, def protocol.DefID) (mathx.Vec3,
 	return mathx.Vec3{}, false
 }
 
-// demoOrbitalMaxTicks bounds how long demoOrbital waits for its orbital units.
+// demoOrbitalMaxTicks bounds how long demoOrbital waits for its launcher.
 const demoOrbitalMaxTicks = 20 * 60 * sim.TickRate
 
+// demoOrbitalUnits is what demoOrbital puts in orbit: 3 fighters and a
+// laser satellite.
+var demoOrbitalUnits = []protocol.DefID{defs.OrbitalFighter, defs.OrbitalFighter, defs.OrbitalFighter, defs.OrbitalLaser}
+
 // demoOrbital scripts an orbital screenshot before the window opens: player
-// 1's commander builds an orbital launcher next to it, the launcher queues 3
-// orbital fighters and a laser satellite, and once they exist they fly a
-// little away from the launcher (spread out) so the capture shows them in
-// orbit over the base. Commands only, through game.Step; world is read to
-// choose the site. It returns a camera direction offset from the base, so
-// the orbit height shows against the planet.
+// 1's commander builds an orbital launcher next to it (a command, through
+// game.Step), then 3 orbital fighters and a laser satellite are spawned in
+// orbit around the launcher and the game runs 2 s. The units are spawned
+// directly (world.SpawnUnit), like demoGameOver writes Health: a
+// screenshot-only shortcut, because building ~1300 metal of orbital units on
+// the commander's income alone takes minutes, and with the AI on, player 1
+// lost before they were done once balance changed (E1). It returns a camera
+// direction offset from the base, so the orbit height shows against the
+// planet.
 func demoOrbital(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 	p := world.Players[0]
 	c := world.Unit(p.Commander)
 	if c == nil {
 		return mathx.Vec3{}, false
 	}
+	body := c.Body
 	pos, ok := demoFactorySite(world, c, defs.OrbitalLauncher)
 	if !ok {
 		fmt.Fprintln(os.Stderr, "demo-orbital: no valid launcher site near the commander")
 		return mathx.Vec3{}, false
 	}
 	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
-		Body: c.Body, Pos: pos, Def: defs.OrbitalLauncher}})
-	queued := false
+		Body: body, Pos: pos, Def: defs.OrbitalLauncher}})
+	built := false
 	for range demoOrbitalMaxTicks {
-		var orbital []protocol.UnitState
-		for _, u := range game.Snapshot().Units {
-			if u.Owner != p.ID {
-				continue
-			}
-			if !queued && u.Def == defs.OrbitalLauncher && u.Built >= 1 {
-				ids := []protocol.EntityID{u.ID}
-				game.Step([]protocol.Command{
-					{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.OrbitalFighter, Count: 3, Append: true},
-					{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: ids, Def: defs.OrbitalLaser, Count: 1, Append: true},
-				})
-				queued = true
-			}
-			if u.Layer == protocol.LayerOrbital {
-				orbital = append(orbital, u)
-			}
-		}
-		if len(orbital) == 4 {
-			return demoOrbitalSpread(game, p.ID, c.Body, pos, orbital), true
+		if built = slices.ContainsFunc(game.Snapshot().Units, func(u protocol.UnitState) bool {
+			return u.Owner == p.ID && u.Def == defs.OrbitalLauncher && u.Built >= 1
+		}); built {
+			break
 		}
 		game.Step(nil)
 	}
-	fmt.Fprintf(os.Stderr, "demo-orbital: orbital units not built after %d ticks\n", demoOrbitalMaxTicks)
-	return mathx.Vec3{}, false
-}
-
-// demoOrbitalSpread moves each orbital unit to its own point around the
-// launcher at site, runs 10 s so they get there, and returns the camera
-// direction: 25° from the site, so the units sit up off the planet's face.
-func demoOrbitalSpread(game client.Sim, player protocol.PlayerID, body protocol.BodyID, site mathx.Vec3, units []protocol.UnitState) mathx.Vec3 {
-	up := site.Norm()
+	if !built {
+		fmt.Fprintf(os.Stderr, "demo-orbital: orbital launcher not built after %d ticks\n", demoOrbitalMaxTicks)
+		return mathx.Vec3{}, false
+	}
+	up := pos.Norm()
 	e1 := mathx.V3(0, 1, 0).ProjectOnPlane(up).Norm()
 	if e1 == (mathx.Vec3{}) {
 		e1 = up.AnyPerp()
 	}
 	e2 := up.Cross(e1)
-	var cmds []protocol.Command
-	for i, u := range units {
-		a := float64(i) * 2 * math.Pi / float64(len(units))
+	for i, def := range demoOrbitalUnits {
+		a := float64(i) * 2 * math.Pi / float64(len(demoOrbitalUnits))
 		off := e1.Scale(math.Cos(a)).Add(e2.Scale(math.Sin(a))).Scale(0.06)
-		cmds = append(cmds, protocol.Command{Player: player, Kind: protocol.CmdMove, Units: []protocol.EntityID{u.ID},
-			Body: body, Pos: up.Add(off).Norm()})
-	}
-	game.Step(cmds)
-	for range 10 * sim.TickRate {
-		game.Step(nil)
-	}
-	return up.Scale(math.Cos(0.45)).Sub(e2.Scale(math.Sin(0.45))).Norm()
-}
-
-// demoBattleMaxTicks bounds how long demoBattle waits for a fight.
-const demoBattleMaxTicks = 40 * 60 * sim.TickRate
-
-// demoBattleMinShots is how many projectiles must be in flight near one spot
-// for runDemoBattle to call it a fight.
-const demoBattleMinShots = 9
-
-// runDemoBattle scripts a combat screenshot before the window opens: the
-// computer opponent also plays player 1 (on top of game, which may already
-// drive player 2), so both sides build up and attack. Everything goes
-// through protocol Commands and game.Step. It stops at the first tick with
-// at least demoBattleMinShots projectiles within demoBattleRadius of each
-// other and returns that spot's planet-local direction for the camera.
-func runDemoBattle(world *sim.World, game client.Sim, td protocol.TerrainData) (mathx.Vec3, bool) {
-	drv := ai.NewDriver(game, ai.New(world.Players[0].ID, td))
-	for tick := range demoBattleMaxTicks {
-		drv.Step(nil)
-		s := game.Snapshot()
-		if dir, n := densestShots(s.Projectiles); n >= demoBattleMinShots {
-			fmt.Fprintf(os.Stderr, "demo-battle: %d shots in flight near one spot after %d ticks\n", n, tick+1)
-			return dir, true
+		if world.SpawnUnit(defs.Get(def), p.ID, body, up.Add(off)) == nil {
+			fmt.Fprintf(os.Stderr, "demo-orbital: could not spawn %s\n", def)
+			return mathx.Vec3{}, false
 		}
 	}
-	fmt.Fprintf(os.Stderr, "demo-battle: no fight after %d ticks\n", demoBattleMaxTicks)
-	return mathx.Vec3{}, false
+	for range 2 * sim.TickRate {
+		game.Step(nil)
+	}
+	// Camera 25° from the site, so the units sit up off the planet's face.
+	return up.Scale(math.Cos(0.45)).Sub(e2.Scale(math.Sin(0.45))).Norm(), true
+}
+
+// demoBattleMaxTicks bounds how long runDemoBattle watches the AI game.
+const demoBattleMaxTicks = 40 * 60 * sim.TickRate
+
+// demoBattleMinShots is the fewest projectiles near one spot that
+// runDemoBattle accepts as a fight worth a screenshot. It was 9 when the
+// demo stopped at the first fight that big, but after E1/G4 the AI games on
+// seeds 1, 2, 3 and 6 never got past 7-8 shots at once. runDemoBattle now
+// picks the game's biggest fight anyway, so this is only a floor against
+// capturing a lone stray shot: 4 still means several units firing together.
+const demoBattleMinShots = 4
+
+// runDemoBattle scripts a combat screenshot before the window opens: the
+// computer opponent also plays player 1 (on top of whatever newWorld's game
+// already drives), so both sides build up and attack. Everything goes
+// through protocol Commands and Step.
+//
+// It does not stop at the first fight above a fixed size (that broke
+// whenever balance changed how many shots fly at once). Pass 1 plays the
+// game until it ends or demoBattleMaxTicks pass, and records the tick with
+// the most projectiles within demoBattleRadius of each other (the earliest
+// on a tie). Pass 2 replays a fresh world from newWorld to that tick (the
+// sim and AI are deterministic) and returns that world and game, with the
+// fight's planet-local direction for the camera. It fails, printing why and
+// returning nil world and game, if the best fight has fewer than minShots
+// shots or the replay diverges.
+func runDemoBattle(newWorld func() (*sim.World, client.Sim), td protocol.TerrainData, minShots int) (*sim.World, client.Sim, mathx.Vec3, bool) {
+	start := func() (*sim.World, client.Sim, *ai.Driver) {
+		w, g := newWorld()
+		return w, g, ai.NewDriver(g, ai.New(w.Players[0].ID, td))
+	}
+	w, g, drv := start()
+	bestTick, bestN := 0, 0
+	for tick := 1; tick <= demoBattleMaxTicks; tick++ {
+		drv.Step(nil)
+		if over, _, _ := w.GameOver(); over {
+			break
+		}
+		if _, n := densestShots(g.Snapshot().Projectiles); n > bestN {
+			bestTick, bestN = tick, n
+		}
+	}
+	if bestN < minShots {
+		fmt.Fprintf(os.Stderr, "demo-battle: no fight with %d+ shots near one spot in %d ticks (best %d)\n",
+			minShots, w.Tick(), bestN)
+		return nil, nil, mathx.Vec3{}, false
+	}
+	w, g, drv = start()
+	for range bestTick {
+		drv.Step(nil)
+	}
+	dir, n := densestShots(g.Snapshot().Projectiles)
+	if n != bestN {
+		fmt.Fprintf(os.Stderr, "demo-battle: replay diverged at tick %d (%d shots, want %d)\n", bestTick, n, bestN)
+		return nil, nil, mathx.Vec3{}, false
+	}
+	fmt.Fprintf(os.Stderr, "demo-battle: %d shots in flight near one spot after %d ticks\n", n, bestTick)
+	return w, g, dir, true
 }
 
 // demoBattleRadius is the neighborhood densestShots counts shots in.

@@ -28,11 +28,18 @@ const (
 	// ceil(reach/combatCell) cells in each direction.
 	combatCell = 40.0
 
-	// FireArcCos is the cosine of the half-angle of a stationary mobile
-	// unit's firing arc (30°): it turns toward its target at its TurnRate and
-	// fires only once the target is within the arc (T15). Moving units and
-	// structures fire in any direction.
+	// FireArcCos is the cosine of the half-angle of a mobile unit's firing
+	// arc (30°): it turns toward its target at its TurnRate and fires only
+	// once the target is within the arc (T15). Structures and moving
+	// Turreted units fire in any direction (A3, see face).
 	FireArcCos = 0.8660254037844386
+
+	// Strafe speed (A3): a strafing unit's speed factor by the angle between
+	// its body facing and its movement direction, linear in the cosine of
+	// that angle: 1 walking forward, StrafeSide sideways, StrafeBack walking
+	// backward.
+	StrafeSide = 0.7
+	StrafeBack = 0.5
 )
 
 // combatState is per-unit weapon bookkeeping. Not part of the protocol.
@@ -49,6 +56,18 @@ type combatState struct {
 	engageSkip protocol.EntityID // a target not to engage by sight again (it left the leash or was unreachable)
 
 	killedBy protocol.PlayerID // owner of the hit that took Health to <= 0 (0 = alive, or destroyed without a killer)
+
+	// facing (A3) is the body facing of a strafing unit: a moving
+	// fixed-weapon land unit that turns its body toward its target while its
+	// heading (Unit.Forward) keeps following the path. Zero = the body faces
+	// Forward. Tangent at Pos (re-projected before use, since movement does
+	// not transport it).
+	facing mathx.Vec3
+
+	// buildFace (B1) is the entity this unit put build progress into last
+	// tick (a copy of Unit.building that survives into the next tick's
+	// updateCombat, which faces it; see faceBuild). 0 = not building.
+	buildFace protocol.EntityID
 }
 
 func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
@@ -57,7 +76,65 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.chaseFrom)
 	u64(uint64(c.engage)<<32 | uint64(c.engageSkip))
 	vec(c.engageFrom)
-	u64(uint64(c.killedBy))
+	u64(uint64(c.killedBy)<<32 | uint64(c.buildFace))
+	vec(c.facing)
+}
+
+// Facing is the way u's body (and so a fixed weapon) points, tangent to the
+// surface: Forward, except while strafing (A3), when the body turns toward
+// the target while Forward keeps following the path. The snapshot reports
+// this as UnitState.Forward.
+func (u *Unit) Facing() mathx.Vec3 {
+	if u.combat.facing != (mathx.Vec3{}) {
+		return u.combat.facing
+	}
+	return u.Forward
+}
+
+// bodyFacing is u's Facing projected onto the tangent plane at up and
+// normalized (a deterministic default if degenerate).
+func (u *Unit) bodyFacing(up mathx.Vec3) mathx.Vec3 {
+	f := u.Facing().ProjectOnPlane(up).Norm()
+	if f == (mathx.Vec3{}) {
+		f = defaultForward(up)
+	}
+	return f
+}
+
+// strafeSpeed is the speed factor for a unit whose body faces body while it
+// moves along heading (both unit tangents): 1 forward, StrafeSide sideways,
+// StrafeBack backward, linear in the cosine between them.
+func strafeSpeed(body, heading mathx.Vec3) float64 {
+	c := mathx.Clamp(body.Dot(heading), -1, 1)
+	if c >= 0 {
+		return StrafeSide + float64((1-StrafeSide)*c)
+	}
+	return StrafeSide + float64((StrafeSide-StrafeBack)*c)
+}
+
+// relaxFacing returns a strafing unit's body to its heading once it has no
+// target (A3): turning at its TurnRate while it moves, at once when it has
+// stopped (a stopped unit's heading is just where its body points).
+func (w *World) relaxFacing(u *Unit) {
+	c := &u.combat
+	if c.facing == (mathx.Vec3{}) {
+		return
+	}
+	up := u.Pos.Norm()
+	if !u.moving() {
+		u.Forward, c.facing = u.bodyFacing(up), mathx.Vec3{}
+		return
+	}
+	fwd := u.Forward.ProjectOnPlane(up).Norm()
+	if fwd == (mathx.Vec3{}) {
+		c.facing = mathx.Vec3{}
+		return
+	}
+	if f := turnToward(up, u.bodyFacing(up), fwd, float64(turnRate(u.Def)*TickDT)); f == fwd {
+		c.facing = mathx.Vec3{}
+	} else {
+		c.facing = f
+	}
 }
 
 // WeaponTarget returns the unit u's weapon is aimed at (0 = none). Read-only,
@@ -107,7 +184,7 @@ func (w *World) buildCombatGrid() {
 		if u.Health <= 0 {
 			continue
 		}
-		x, y, z := combatCellOf(u.Pos)
+		x, y, z := combatCellOf(u.rangePos()) // indexed where range is measured from (G4)
 		g.entries = append(g.entries, combatEntry{key: gridKey(u.Body, u.Layer, x, y, z), u: u})
 		g.maxRadius = math.Max(g.maxRadius, u.Def.Radius)
 	}
@@ -124,10 +201,11 @@ func validTarget(u, t *Unit) bool {
 }
 
 // inRange reports whether t is within u's weapon range: 3D distance between
-// centers at most Range + t's radius.
+// centers at most Range + t's radius, with air units at the ground point
+// under them (rangePos, G4).
 func inRange(u, t *Unit) bool {
 	r := u.Def.Weapon.Range + t.Def.Radius
-	return u.Pos.Sub(t.Pos).LenSq() <= r*r
+	return u.rangePos().Sub(t.rangePos()).LenSq() <= r*r
 }
 
 // priority ranks t as a target for u, lower first (T15):
@@ -164,10 +242,11 @@ func (p *pick) offer(t *Unit, prio int, d float64) {
 }
 
 // withinSight reports whether t is within u's sight range of the point from
-// (measured like weapon range: 3D distance, plus t's radius).
+// (measured like weapon range: 3D distance to t's rangePos, plus t's radius).
+// from is a rangePos too.
 func withinSight(from mathx.Vec3, u, t *Unit) bool {
 	r := u.Def.SightRange + t.Def.Radius
-	return from.Sub(t.Pos).LenSq() <= r*r
+	return from.Sub(t.rangePos()).LenSq() <= r*r
 }
 
 // acquire returns the best valid enemy in u's weapon range (see priority),
@@ -190,7 +269,8 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 		reach = math.Max(reach, u.Def.SightRange)
 	}
 	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
-	cx, cy, cz := combatCellOf(u.Pos)
+	from := u.rangePos()
+	cx, cy, cz := combatCellOf(from)
 	var rng, sig pick
 	for li, layer := range wp.Targets {
 		if slices.Contains(wp.Targets[:li], layer) {
@@ -206,11 +286,11 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 					if !validTarget(u, t) {
 						continue
 					}
-					d := u.Pos.Sub(t.Pos).LenSq()
+					d := from.Sub(t.rangePos()).LenSq()
 					if r := wp.Range + t.Def.Radius; d <= r*r {
 						rng.offer(t, priority(u, t), d)
 					}
-					if sight && t.ID != skip && withinSight(u.Pos, u, t) {
+					if sight && t.ID != skip && withinSight(from, u, t) {
 						sig.offer(t, priority(u, t), d)
 					}
 				}
@@ -245,8 +325,16 @@ func reloadTicks(reload float64) int32 {
 //   - OrderAttackMove units hold position while they have a target
 //     (updateMovement skips them) and move on when it is gone. Units on a
 //     plain OrderMove keep moving and fire on the way; they never divert.
-//   - A stationary mobile unit turns to face its target and fires only
-//     within its firing arc (face).
+//   - Facing (face, A3): a stationary mobile unit turns its whole body to
+//     its target and fires only within its firing arc. While moving, a
+//     Turreted unit fires in any direction (its hull follows its path); a
+//     fixed-weapon land unit strafes (its body turns to the target while it
+//     keeps walking its path, slower when not facing forward, and fires
+//     within the arc); other fixed-weapon units (air, orbital fighters)
+//     cannot strafe and fire only when the target is within the arc of
+//     their heading.
+//   - Building (B1): a mobile builder with no weapon target faces what it is
+//     building, turning the same way (faceBuild). A weapon target wins.
 func (w *World) updateCombat() {
 	w.buildCombatGrid()
 	for _, u := range w.Units {
@@ -263,6 +351,7 @@ func (w *World) updateCombat() {
 		forced := w.updateAttackOrder(u)
 		if u.Def.Weapon.Range <= 0 || u.Built < 1 {
 			c.target = 0
+			w.idleFacing(u)
 			continue
 		}
 		var seen *Unit // best enemy within sight, when this tick looked for one
@@ -288,7 +377,9 @@ func (w *World) updateCombat() {
 			}
 		}
 		w.updateEngage(u, seen)
-		if c.target != 0 && w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
+		if c.target == 0 {
+			w.idleFacing(u)
+		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
 			w.fire(u, w.Unit(c.target))
 			c.cooldown = reloadTicks(u.Def.Weapon.Reload)
 		}
@@ -355,31 +446,90 @@ func (w *World) updateEngage(u *Unit, seen *Unit) {
 	}
 	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderEngage, Body: u.Body, Pos: seen.Pos, Target: seen.ID, Group: 1})
 	u.move = moveState{}
-	c.engage, c.engageFrom, c.engageSkip = seen.ID, u.Pos, 0
+	c.engage, c.engageFrom, c.engageSkip = seen.ID, u.rangePos(), 0
 	c.repath = ChaseRepath
 }
 
-// face turns a stationary mobile unit toward its target t at its TurnRate
-// and reports whether t is within its firing arc (FireArcCos). Structures,
-// moving units (they fire on the move) and targets almost straight above or
-// below (horizontal distance within the two radii) are always in the arc.
+// face aims u at its target t for this tick and reports whether t is within
+// its firing arc (FireArcCos). Structures and moving Turreted units are
+// always in the arc; any other unit turns its body with turnBody (A3).
 func (w *World) face(u, t *Unit) bool {
-	if u.Def.Speed <= 0 || u.moving() {
+	if u.Def.Speed <= 0 {
 		return true
 	}
+	if u.moving() && u.Def.Turreted {
+		return true
+	}
+	return turnBody(u, t.Pos, t.Def.Radius)
+}
+
+// idleFacing points a unit that has no weapon target (B1): toward what it is
+// building if it is building (faceBuild), otherwise back toward its heading
+// (relaxFacing).
+func (w *World) idleFacing(u *Unit) {
+	if !w.faceBuild(u) {
+		w.relaxFacing(u)
+	}
+}
+
+// faceBuild turns a mobile builder's body toward the entity it put build
+// progress into last tick (combat.buildFace: a construction site, or a
+// factory it assists, whose center stands in for the unit in production;
+// the sim has no separate factory build point) and reports whether u is
+// building. The turn is the one used for weapon targets (turnBody), minus
+// the Turreted shortcut since the build nozzle is on the body: a stationary
+// builder turns in place, a land builder still walking its path (T17 builds
+// from just beyond reach) strafes at the A3 speed factors, and an air
+// builder turns only while it hovers (air cannot strafe). Facing is cosmetic
+// for building: progress never depends on it. A weapon target wins
+// (updateCombat calls this only when u has none): shooting needs the arc,
+// building doesn't.
+func (w *World) faceBuild(u *Unit) bool {
+	if u.combat.buildFace == 0 || u.Def.Speed <= 0 {
+		return false
+	}
+	t := w.Unit(u.combat.buildFace)
+	if t == nil || t.ID == u.ID || t.Body != u.Body {
+		return false
+	}
+	turnBody(u, t.Pos, t.Def.Radius)
+	return true
+}
+
+// turnBody turns mobile unit u's body one tick toward point p (the center of
+// something of radius r) and reports whether p is then within its firing arc
+// (FireArcCos). A point almost straight above or below (horizontal distance
+// within the two radii) is always in the arc and turns nothing. Otherwise
+// (A3):
+//   - stationary: the whole unit turns toward p at its TurnRate;
+//   - moving land unit: it strafes, turning only its body (combat.facing)
+//     toward p; its heading keeps following the path and steer slows it by
+//     strafeSpeed;
+//   - moving air or orbital unit: it cannot strafe and does not turn off its
+//     path; p must already be within the arc of its heading. Attack-moving,
+//     engaging and chasing all point it at its target anyway.
+func turnBody(u *Unit, p mathx.Vec3, r float64) bool {
+	moving := u.moving()
 	up := u.Pos.Norm()
-	h := t.Pos.Sub(u.Pos).ProjectOnPlane(up)
-	if r := u.Def.Radius + t.Def.Radius; h.LenSq() <= r*r {
+	h := p.Sub(u.Pos).ProjectOnPlane(up)
+	if rr := u.Def.Radius + r; h.LenSq() <= rr*rr {
 		return true
 	}
 	want := h.Norm()
-	fwd := u.Forward.ProjectOnPlane(up).Norm()
-	if fwd == (mathx.Vec3{}) {
-		fwd = defaultForward(up)
+	step := float64(turnRate(u.Def) * TickDT)
+	switch {
+	case !moving:
+		fwd := turnToward(up, u.bodyFacing(up), want, step)
+		u.Forward, u.combat.facing = fwd, mathx.Vec3{}
+		return fwd.Dot(want) >= FireArcCos
+	case u.Layer == protocol.LayerLand:
+		body := turnToward(up, u.bodyFacing(up), want, step)
+		u.combat.facing = body
+		return body.Dot(want) >= FireArcCos
+	default:
+		fwd := u.Forward.ProjectOnPlane(up).Norm()
+		return fwd.Dot(want) >= FireArcCos
 	}
-	fwd = turnToward(up, fwd, want, float64(turnRate(u.Def)*TickDT))
-	u.Forward = fwd
-	return fwd.Dot(want) >= FireArcCos
 }
 
 // isChase reports whether u's current order is a chase move we inserted in

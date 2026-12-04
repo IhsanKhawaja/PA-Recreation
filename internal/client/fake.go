@@ -16,7 +16,7 @@ import (
 const fakeIDBase protocol.EntityID = 1 << 30
 
 // fakeAirAltitude is how high fake air units fly above the surface.
-const fakeAirAltitude = 30.0
+const fakeAirAltitude = 70.0 // matches the air defs' CruiseAltitude (G4)
 
 // fakeOrbitAltitude is how high fake orbital units fly above the surface
 // (roughly the sim's orbit, 1.3 × a 500-radius planet).

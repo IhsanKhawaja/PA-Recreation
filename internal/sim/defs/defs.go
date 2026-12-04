@@ -31,8 +31,9 @@
 //   - Weapons (Phase 2): bots are short-ranged and fast-firing, vehicles hit
 //     harder, naval outranges everything, and the turret outranges every land
 //     unit. Only the commander, fighters and frigates can hit air; fighters
-//     can only hit air and are hitscan. Bombers need Range > AirAltitude (30)
-//     to reach the ground. Projectiles take about 0.5 s to reach max range.
+//     can only hit air and are hitscan. Weapon range ignores an air unit's
+//     altitude (it is measured from the ground point under it), so raising
+//     CruiseAltitude does not change who can hit whom. Projectiles take about 0.5 s to reach max range.
 //   - Playtest (2026-12-03, equal-metal duels of 1200 metal a side on flat
 //     land): heavies used to lose to everything (heavy bot 0 survivors vs
 //     raiders, scouts and tanks; tank lost to raiders and scouts). With the
@@ -81,6 +82,11 @@ type Def struct {
 	TurnRate   float64 // how fast the heading turns, radians per second
 	ArriveDist float64 // surface distance at which a move order counts as done
 
+	// CruiseAltitude (G4) is how far above max(ground, sea level) an air unit
+	// flies. Air units must set it; every other def leaves it 0. New air units
+	// leave the factory near the ground and climb to it at sim.ClimbRate.
+	CruiseAltitude float64
+
 	Cost       protocol.Cost    // total resources to build (spent continuously while building)
 	BuildRate  float64          // builders/factories: cost (metal + energy) applied per second
 	BuildRange float64          // builders: max distance from a structure they are building
@@ -92,13 +98,29 @@ type Def struct {
 	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
 	Weapon         Weapon // zero value = unarmed
 
+	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
+	// its own: the unit fires in any direction while moving and its hull
+	// follows its movement. A fixed weapon (false) points where the body
+	// faces: a moving land unit strafes (turns its body toward the target
+	// while still walking its path, slower when not facing forward) and
+	// fires only within sim.FireArcCos; other moving fixed-weapon units
+	// (air, orbital) fire only within the arc of their heading. Armed
+	// structures must set it. Only meaningful with a weapon.
+	Turreted bool
+
 	// SightRange (T15, sim/combat.go) is how far an armed unit sees enemies
 	// to engage: an idle (non-builder) or attack-moving unit walks toward a
 	// valid target within it. Measured like Weapon.Range (3D between centers,
-	// plus the target's radius). Armed defs need SightRange >= Weapon.Range
+	// air units at the ground point under them, plus the target's radius). Armed defs need SightRange >= Weapon.Range
 	// (the table uses ~1.3x); unarmed defs leave it 0. Structures carry one
 	// too but never move, so for them it is unused.
 	SightRange float64
+
+	// VisionRadius (P1, for fog of war G7) is how far this def reveals the
+	// map for its team. 0 = derived: use Vision(), which falls back to
+	// SightRange or a per-kind default, so table entries only set it to
+	// override.
+	VisionRadius float64
 
 	// Interplanetary transfer (Phase 3, T7b; sim/transfer.go). A def with
 	// CanTransfer accepts protocol.CmdTransfer: it leaves its body and flies
@@ -112,8 +134,9 @@ type Def struct {
 
 // Weapon is a unit's single weapon (sim/combat.go). Range 0 means no weapon.
 // Range is measured in 3D between unit centers and extended by the target's
-// Radius, so air units (AirAltitude up) need Range > AirAltitude to hit the
-// ground below them.
+// Radius, except that an air unit counts as being at the ground point under it
+// (its altitude is ignored, G4): a bomber hits what is below it, and AA reach
+// does not depend on CruiseAltitude.
 type Weapon struct {
 	Damage          float64          // per shot
 	Range           float64          // world units
@@ -186,6 +209,12 @@ var (
 const (
 	turnStd   = 2 * math.Pi
 	arriveStd = 0.5
+
+	// airCruise is the cruise altitude of every air unit today (G4: ~2.3x the
+	// old global 30, so air reads clearly above ground units). 75 (2.5x) was
+	// tried, but over the highest possible ground (+6% relief = 530 on a 500
+	// planet) it left air only 45 below the orbital layer (650); 70 keeps 50.
+	airCruise = 70.0
 )
 
 func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e} }
@@ -220,6 +249,7 @@ var All = []Def{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
 		Radius: 6, MaxHealth: 1500, Cost: cost(150, 50),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 30, Range: 120, Reload: 1, ProjectileSpeed: 200, Targets: surface},
 		SightRange: 156,
 	},
@@ -281,6 +311,7 @@ var All = []Def{
 		ID: VehicleScout, Name: "Scout Vehicle", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 4, MaxHealth: 250, Speed: 45, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(60, 180),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 10, Range: 70, Reload: 0.5, ProjectileSpeed: 160, Targets: surface},
 		SightRange: 91,
 	},
@@ -288,6 +319,7 @@ var All = []Def{
 		ID: VehicleTank, Name: "Tank", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 900, Speed: 22, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 70, Range: 100, Reload: 2, ProjectileSpeed: 130, Targets: surface},
 		SightRange: 130,
 	},
@@ -296,20 +328,20 @@ var All = []Def{
 	{
 		ID: AirFabricator, Name: "Air Fabricator", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
-		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 240),
+		Radius: 4, MaxHealth: 150, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(80, 240),
 		BuildRate: 10, BuildRange: 40, Builds: structureMenu,
 	},
 	{
 		ID: AirFighter, Name: "Fighter", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
-		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(80, 320),
+		Radius: 4, MaxHealth: 180, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(80, 320),
 		Weapon:     Weapon{Damage: 15, Range: 70, Reload: 0.5, ProjectileSpeed: 0, Targets: airOnly},
 		SightRange: 91,
 	},
 	{
 		ID: AirBomber, Name: "Bomber", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
-		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(160, 640),
+		Radius: 6, MaxHealth: 400, Speed: 55, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(160, 640),
 		Weapon:     Weapon{Damage: 120, Range: 50, Reload: 3, ProjectileSpeed: 80, Targets: surface},
 		SightRange: 65,
 	},
@@ -325,6 +357,7 @@ var All = []Def{
 		ID: NavalFrigate, Name: "Frigate", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 800, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 450),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 25, Range: 110, Reload: 1, ProjectileSpeed: 220, Targets: anyLayer},
 		SightRange: 143,
 	},
@@ -332,6 +365,7 @@ var All = []Def{
 		ID: NavalDestroyer, Name: "Destroyer", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 2000, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 900),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 90, Range: 150, Reload: 2.5, ProjectileSpeed: 150, Targets: surface},
 		SightRange: 195,
 	},
@@ -358,6 +392,7 @@ var All = []Def{
 		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
 		Radius: 8, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 2000),
+		Turreted:   true,
 		Weapon:     Weapon{Damage: 90, Range: 200, Reload: 3, ProjectileSpeed: 400, Targets: surface},
 		SightRange: 260,
 	},
@@ -392,12 +427,33 @@ func Get(id protocol.DefID) *Def {
 	return nil
 }
 
+// Default vision radii for defs that set neither VisionRadius nor a larger
+// SightRange (see Def.Vision).
+const (
+	DefaultUnitVision      = 100.0
+	DefaultStructureVision = 60.0
+)
+
+// Vision is d's fog-of-war vision radius: VisionRadius if set, otherwise the
+// larger of SightRange and the per-kind default (DefaultUnitVision or
+// DefaultStructureVision). Always use this, never VisionRadius directly.
+func (d *Def) Vision() float64 {
+	if d.VisionRadius > 0 {
+		return d.VisionRadius
+	}
+	if d.Kind == protocol.DefStructure {
+		return max(d.SightRange, DefaultStructureVision)
+	}
+	return max(d.SightRange, DefaultUnitVision)
+}
+
 // Info returns the client-facing part of d.
 func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
 		NeedsMetalSpot: d.NeedsMetalSpot, CanTransfer: d.CanTransfer,
+		VisionRadius: d.Vision(),
 	}
 }
 
@@ -427,6 +483,9 @@ func Validate() error {
 		if d.Radius <= 0 || d.MaxHealth <= 0 {
 			return fmt.Errorf("%s: radius and max health must be positive", d.ID)
 		}
+		if d.VisionRadius < 0 {
+			return fmt.Errorf("%s: vision radius must not be negative", d.ID)
+		}
 		if d.Kind == protocol.DefStructure && d.Speed != 0 {
 			return fmt.Errorf("%s: structures cannot move", d.ID)
 		}
@@ -441,6 +500,9 @@ func Validate() error {
 		}
 		if err := checkShape(d); err != nil {
 			return err
+		}
+		if air := d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir; air != (d.CruiseAltitude > 0) || d.CruiseAltitude < 0 {
+			return fmt.Errorf("%s: air units need a positive cruise altitude and nothing else has one (got %v)", d.ID, d.CruiseAltitude)
 		}
 		if d.Kind == protocol.DefUnit && len(d.Builds) > 0 && d.BuildRange <= 0 {
 			return fmt.Errorf("%s builds things but has no build range", d.ID)
@@ -479,18 +541,21 @@ func Validate() error {
 
 // checkWeapon: an armed def (Range > 0) needs positive damage and reload, a
 // non-negative projectile speed, at least one real target layer and a sight
-// range of at least its weapon range; an unarmed def carries no weapon stats
-// and no sight range at all.
+// range of at least its weapon range; an armed structure must be Turreted. An
+// unarmed def carries no weapon stats, no sight range and no turret at all.
 func checkWeapon(d *Def) error {
 	w := d.Weapon
 	if w.Range < 0 {
 		return fmt.Errorf("%s: negative weapon range", d.ID)
 	}
 	if w.Range == 0 {
-		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 || d.SightRange != 0 {
-			return fmt.Errorf("%s: weapon stats or sight range without a weapon range", d.ID)
+		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || len(w.Targets) != 0 || d.SightRange != 0 || d.Turreted {
+			return fmt.Errorf("%s: weapon stats, sight range or turret without a weapon range", d.ID)
 		}
 		return nil
+	}
+	if d.Kind == protocol.DefStructure && !d.Turreted {
+		return fmt.Errorf("%s: armed structures cannot turn, so their weapon must be Turreted", d.ID)
 	}
 	if d.SightRange < w.Range {
 		return fmt.Errorf("%s: sight range %v must be at least the weapon range %v", d.ID, d.SightRange, w.Range)

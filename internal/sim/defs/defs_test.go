@@ -13,6 +13,25 @@ func TestTableValid(t *testing.T) {
 	}
 }
 
+// G4: altitude is per unit, in the table: every air unit cruises well above
+// the old global 30, and nothing else has a cruise altitude.
+func TestCruiseAltitudeOnAirDefsOnly(t *testing.T) {
+	for _, d := range All {
+		air := d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir
+		switch {
+		case air && d.CruiseAltitude < 60:
+			t.Errorf("%s: cruise altitude %v, want at least 60 (2x the old 30)", d.ID, d.CruiseAltitude)
+		case !air && d.CruiseAltitude != 0:
+			t.Errorf("%s: not an air unit but has cruise altitude %v", d.ID, d.CruiseAltitude)
+		}
+	}
+	for _, id := range []protocol.DefID{AirFabricator, AirFighter, AirBomber} {
+		if Get(id).CruiseAltitude <= 0 {
+			t.Errorf("%s has no cruise altitude", id)
+		}
+	}
+}
+
 func TestGet(t *testing.T) {
 	c := Get(Commander)
 	if c == nil || c.ID != Commander || c.Layer != protocol.LayerLand {
@@ -238,6 +257,8 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("zero reload", func(tab []Def) { find(tab, BotRaider).Weapon.Reload = 0 })
 	mutate("negative projectile speed", func(tab []Def) { find(tab, DefenseTurret).Weapon.ProjectileSpeed = -1 })
 	mutate("no target layers", func(tab []Def) { find(tab, AirFighter).Weapon.Targets = nil })
+	mutate("fixed-weapon structure", func(tab []Def) { find(tab, DefenseTurret).Turreted = false })
+	mutate("unarmed turret", func(tab []Def) { find(tab, BotFabricator).Turreted = true })
 	mutate("unknown target layer", func(tab []Def) {
 		find(tab, AirFighter).Weapon.Targets = []protocol.Layer{protocol.LayerNone}
 	})
@@ -300,6 +321,32 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 	}
 }
 
+func TestVision(t *testing.T) {
+	for i := range All {
+		d := &All[i]
+		if v := d.Vision(); v <= 0 || v < d.SightRange {
+			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
+		}
+		if got := Info(d).VisionRadius; got != d.Vision() {
+			t.Errorf("%s: DefInfo.VisionRadius = %v, want Vision() %v", d.ID, got, d.Vision())
+		}
+	}
+	cases := []struct {
+		d    Def
+		want float64
+	}{
+		{Def{Kind: protocol.DefUnit}, DefaultUnitVision},
+		{Def{Kind: protocol.DefStructure}, DefaultStructureVision},
+		{Def{Kind: protocol.DefUnit, SightRange: 250}, 250},
+		{Def{Kind: protocol.DefUnit, SightRange: 250, VisionRadius: 40}, 40}, // an explicit radius wins
+	}
+	for i, c := range cases {
+		if got := c.d.Vision(); got != c.want {
+			t.Errorf("case %d: Vision() = %v, want %v", i, got, c.want)
+		}
+	}
+}
+
 // E1 (energy direction): metal is what things are made of, energy powers
 // fabrication. Every buildable structure costs more metal than energy, and
 // every buildable unit costs at least twice as much energy as metal.
@@ -317,6 +364,33 @@ func TestEnergyDirection(t *testing.T) {
 			if d.Cost.Energy < 2*d.Cost.Metal {
 				t.Errorf("%s: unit costs %v metal, %v energy; want energy >= 2x metal", d.ID, d.Cost.Metal, d.Cost.Energy)
 			}
+		}
+	}
+}
+
+// A3: which weapons are on turrets. Tanks, scouts (a turret block on the V5
+// model), ships, the laser satellite and the defense turret fire in any
+// direction while moving; bots (commander included), aircraft and the
+// orbital fighter carry fixed weapons. Unarmed defs have no turret.
+func TestTurretedTable(t *testing.T) {
+	want := map[protocol.DefID]bool{
+		DefenseTurret: true, VehicleScout: true, VehicleTank: true,
+		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
+	}
+	for _, d := range All {
+		if d.Turreted != want[d.ID] {
+			t.Errorf("%s: Turreted = %v, want %v", d.ID, d.Turreted, want[d.ID])
+		}
+		if d.Turreted && d.Weapon.Range <= 0 {
+			t.Errorf("%s: turreted but unarmed", d.ID)
+		}
+		if d.Kind == protocol.DefStructure && d.Weapon.Range > 0 && !d.Turreted {
+			t.Errorf("%s: armed structure without a turret", d.ID)
+		}
+	}
+	for _, id := range []protocol.DefID{Commander, BotRaider, BotHeavy, AirFighter, AirBomber} {
+		if Get(id).Turreted {
+			t.Errorf("%s should have a fixed weapon", id)
 		}
 	}
 }

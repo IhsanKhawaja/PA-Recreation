@@ -186,21 +186,30 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - Most energy should be spent during unit fabrication, and by buildings that are powering an active task (a factory producing, the orbital launcher building).
 - Constructing buildings should cost more metal than energy.
 
-- [ ] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
+- [x] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
   - unit order queues and build queues in `Snapshot` (V2/V3);
   - a `Follow{TargetID}` command (G5/G6);
   - a `DeleteStructures{IDs}` command (G9);
   - a per-team filtered `Snapshot` with a ghost list, and a vision radius in defs (G7/G8).
   - Logic that isn't built yet is stubbed. Blocks V2, V3, G5, G6, G7, G8 and G9.
+  - Also added: `Resource.Efficiency`, the sim's exact granted factor (for U3), and `UnitState.Building`, what a unit put build progress into this tick (for V4).
+  - Real now: order queues, `Resource.Efficiency`, delete, and a minimal follow. Stubbed: fog filtering and ghosts (`SnapshotFor` sends everything).
+  - Follow-ups: G5 refines follow spacing (followers spread around the target instead of separation alone) and makes the client issue `CmdFollow`. G7 makes `cmd/game` and the AI use `SnapshotFor(player)`, and fills `OrderQueue` only for the viewer's own units. U3 can switch from its client-side efficiency estimate to `Resource.Efficiency`. Decide whether deleted structures should count in `Player.Lost` (they do now).
 - [x] **E1 — energy economy rework** (sim/defs costs and econ, AI tuning, sweep). Implements the energy direction above. *Done: structures cost 3–4x more metal than energy, units 3x more energy than metal (air/orbital 4x); factory/launcher build rate 15 → 20 keeps unit build times; commander energy 50 → 20/s (storage 5000 → 1500), plant 30 → 20/s. No new defs field: a factory's energy draw comes from its unit costs, so it draws only while producing. The AI keeps energy income ≥ 1.4x metal income and reacts to a dry energy store. 40-seed sweep: energy throttles 7% of AI ticks (0% before; 33–46% when the AI ignores energy), 2.9 plants per player per game (1.0 before).*
   - [ ] Follow-up (E1): structures are about half their old total cost, so they build ~2x faster (commander: extractor 8 → 4 s, factory 30 → 16.5 s) and the first AI factory lands ~20 s sooner (5-min metal income 12.5 → 17/s). Game length didn't move (mean 12.9 → 12.1 min). Lowering builder rates (tried 15/8/10) didn't change the sweep, so they were left alone; revisit if the opening feels rushed in play.
   - [ ] Follow-up (E1): the T19 urgent-build hold still looks only at metal. Energy now throttles builds, so it could hold for energy too.
   - [ ] Follow-up (E1): optional per-def "active energy" (a factory drawing extra energy/s while producing, on top of unit costs) was not needed; add it if factories should cost energy beyond their units.
 - **Client: readability**
-  - [ ] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3.
+  - [x] **V1** — selection ring projected onto the terrain 👁. Its projection helper is reused by V2/V3. `client/surfacedecal.go`: `projectCircle` / `projectRibbon` onto the exact rendered mesh, `decalBatch` draws every ring in one batch with a view-ray depth bias. Screenshots `docs/screenshots/v1-unit-slope-{before,after}.png`, `v1-structure-{before,after}.png`.
+    - [ ] Follow-up (V1): the hover ring and placement-ghost ring (`hudraw.go`), the transfer landing ring and the rally flag rings (`input.go`) still use flat `drawRing`. Move them onto `decalBatch` once U1 is done with those files (V2 can do the rally/landing ones).
+    - [ ] Follow-up (V1): if V6 (hex tiles) changes the terrain mesh, `planetMesh.surfaceAt` must follow the new triangles, or decals will float or sink again.
+    - [ ] Follow-up (V1): no move-order click marker exists yet. V2's markers should be built on `decalBatch.ring`.
   - [ ] **V2** — order lines and markers for selected units 👁 🔒 (needs P1).
   - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
-  - [ ] **V4** — build beam from builder to target, dimmer at low efficiency 👁.
+  - [x] **V4** — build beam from builder to target, dimmer at low efficiency 👁. `client/buildbeam.go`: a beam per build nozzle while `UnitState.Building != 0`; producing factories (and builders assisting them) beam to a build point in front of the factory; below 100% efficiency (min of metal and energy) beams get thinner and flicker from the frame clock. All beams are one instanced draw. `-demo-beams full|low`; screenshots `docs/screenshots/v4-beams-before.png`, `v4-beams-full.png`, `v4-beams-low.png`.
+    - [ ] Follow-up (V4): the beam's color is fixed (one instanced draw has one color), so "weaker" is thinner and flickering, not dimmer. A per-instance color/alpha attribute in the instanced shader would allow a real fade.
+    - [ ] Follow-up (V4): no spark/glow at the beam's end or at the factory build point. That would be a second instanced draw (sphere).
+    - [ ] Follow-up (V4): when A4 animates builder arms, `beamFor` should read the animated nozzle transform instead of the static `model.local`.
 - **Client: UI**
   - [x] **U3** — net rate on the resource bar, with the breakdown on hover. Each bar shows `METAL 299/500  -3.0/s` (net = snapshot `Income − Demand`; green up, red down, white when it rounds to 0.0). Hover shows income, spending, net and build efficiency %; the low-resource warning stays. Pure helpers in `hud.go` (`netRate`, `formatRate`, `rateSign`, `resourceTooltip`, `lowResourceWarning`, `resourceBarRects`), tested in `hud_test.go`. Screenshots `docs/screenshots/u3-before.png`, `u3-after.png`, `u3-after-tooltip.png`.
     - [ ] Follow-up (U3): the efficiency % (tooltip and warning) is the client's estimate from the snapshot (`min(1, (stored + income·dt) / (demand·dt))` on post-tick storage), not the factor the sim granted that tick. Exact would need an additive `Efficiency` field on `protocol.Resource`; fold it into a later protocol batch if the estimate is ever visibly off.
@@ -213,21 +222,89 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G2): unfinished structures of the same def are selected too; exclude blueprints if that feels wrong in play.
   - [x] **U2** — build menu opens automatically for builders, with one tab per builder type; the `B` key is removed. Tab logic in `client/buildmenu.go`; factories are not builders (they keep the factory panel); `-demo-builders` screenshot flag.
     - [ ] Follow-up (U2): the commander is recognized by its def ID (`"commander"`). An `IsCommander` flag on `protocol.DefInfo` would be cleaner (U4 needs the same rank).
-    - [ ] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1.
+    - [x] Follow-up (U2): Esc with a builder selected now quits (it used to close the menu first). Consider Esc = clear selection before quit, as part of U1. *U1: Esc never quits; with nothing else open it opens the pause menu.*
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
-  - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
+  - [x] **U1** — pause menu, settings, and an action map for rebindable keys. Esc pauses (the client stops calling `Sim.Step`); `client/actionmap.go` (Action → key, rebind, conflicts, reset), `settings.go` (JSON in `os.UserConfigDir()/orbitfall/settings.json`), `pausemenu.go` (Esc priority, menu and tab logic) + `pausemenudraw.go`; `-demo-pause` / `-settings` flags.
+    - [ ] Follow-up (U1): saved but not applied yet: UI scale, audio volumes (no audio), order lines (V2 reads `Settings.Gameplay.OrderLines`), tile outlines (V6 reads `Settings.Graphics.TileOutlines`). MSAA applies after a restart (raylib picks it before the window opens).
+    - [x] Follow-up (U1): G9 registers its Delete/Backspace action in `actionDefs` (the comment at the top of `actionmap.go` lists the three steps).
+    - [ ] Follow-up (U1): build/factory letters come from the catalog's `Hotkey`s and aren't rebindable; Controls doesn't warn when a rebound action shares a letter with one (the menu letter wins while that menu is shown).
+    - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
+    - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
 - **Client: art**
-  - [ ] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4.
+  - [x] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4. *Done: `client/models.go` is a table of parts per def ID (mesh, offset, rotation, scale, color class), 5–13 parts each, plus a code-built wedge mesh. Team color on bodies, grey/dark accents, glowing yellow nozzles only on builders. One `DrawMeshInstanced` per (mesh, palette color, ghost); 4000 fake units still at the 60 FPS vsync cap. `-demo-lineup` shows every model. `unitRenderer.drawModel(def, chassis, frame, tint, mono, alpha)` is the hook for V3/U4. Screenshots `docs/screenshots/v5-*.png`.*
+    - [ ] Follow-up (V5): the placement ghost (`hudraw.go`, U3's file during V5) still draws the old one-primitive chassis. Switch it to `drawModel(..., mono=true, alpha)`; V3 will do this anyway.
+    - [ ] Follow-up (V5): turret heads and unit guns don't track targets: the snapshot has no per-unit target or aim. If P1 or a later batch adds one, rotate the parts above the turret ring (a model needs a "turret" part group).
+    - [ ] Follow-up (V5): fake units (`-fakeunits`) draw one fallback model per chassis (`chassisFallback`), not all 24 models. Cycling fakes through the real catalog would make the stress test cover every model.
+    - [ ] Follow-up (V5): `chassisShapes` / `protocol.Chassis` now matter only for the placement ghost and the fallback. Once the ghost uses models, `chassisShapes` can go (keep `Chassis` in protocol: it's additive-only).
+    - [ ] Follow-up (V5): small units (raider r=3, scouts) are ~10 px at the default zoom. That's the def radius, not the model. If they're too hard to read, a client-side minimum draw size or strategic icons (PA-style) at far zoom would help.
   - [ ] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks.
 - **Sim: orders and movement**
-  - [ ] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing.
+  - [x] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing. `Def.CruiseAltitude` (70 on the three air defs), `Unit.Alt` climbing at `ClimbRate` 30/s from the air factory (`sim/air.go`); weapon range ignores altitude (`rangePos`). Demo: `go run ./cmd/game -ai=false -demo-air -screenshot out.png`.
+    - [ ] Follow-up (G4): optional terrain shadow dot under air units (client-only, skipped to stay clear of V5's unit-drawing rewrite).
+    - [ ] Follow-up (G4): air still follows the terrain exactly every tick, so fast units hop up and down over sharp ridges. If that looks jumpy, smooth the absolute height (e.g. ride the max of nearby cells) rather than per-cell snapping.
+    - [ ] Follow-up (G4): there is no landing yet (air units never land). `updateAltitude` already descends at the same climb rate if a future feature lowers `Alt`'s target.
   - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
-  - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
+  - [x] **G5** — right-click a friendly unit to follow it 🔒 (needs P1). Followers take slots in rings behind the leader, step around it when it turns back, and give way to it in separation.
+    - [ ] Follow-up (G5): tanks (speed 22) are slower than the commander (30), so tanks following a moving commander trail it (up to ~110 over a 250 leg) and catch up when it stops. Balance call: speed up tanks, or have a leader slow to its slowest follower (that would be a leader-side "formation" order, not follow).
+    - [ ] Follow-up (G5): V2 should draw the follow line (`OrderQueue` already lists `OrderFollow` with the target's ID and current position).
+    - [ ] Follow-up (G5): input.go's right-click comment still says "Attack, assist, rally or move" (input.go was V1's file); add "follow". No cursor/marker feedback for a follow click yet.
   - [ ] **G6** — builders following a builder assist its construction (needs G5).
 - **Sim: visibility**
   - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
   - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
-  - [ ] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+  - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
+    - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
+    - [ ] Follow-up (G9): no refund. Revisit with reclaim (FEEDBACK decision table).
+- **Tooling**
+  - [x] **Demo flags fix** — `-demo-orbital` and `-demo-battle` broke after E1/G4. `-demo-orbital` builds the launcher by command, then spawns its 3 fighters and laser satellite directly (`SpawnUnit`; the commander's 2 metal/s couldn't pay for them before the AI won). `-demo-battle` plays the AI game to its end, picks the tick with the most shots near one spot, and replays a fresh world to it, so seeds 1–6 all find a fight. `cmd/game/demo_test.go` runs every sim-side demo headless, so a balance change that breaks one fails `go test`.
+    - [ ] Follow-up (demo fix): `-demo-air` with the AI on can lose raiders to an early AI attack before the capture (README says `-ai=false`, and the test only covers that). Spawning its units like `-demo-orbital` would make it AI-proof.
+    - [ ] Follow-up (demo fix): the best "fight" `-demo-battle` finds is now often only 7–8 shots (the commander-kill fight). If the hero image looks thin, aim at the biggest cluster of units instead of shots.
+
+- **Unit liveliness** (Ihsan, 2026-12-03, after reviewing V5: "detail makes a game feel more alive, and attacking while moving is a big thing"). State on main at the time:
+  - Turret parts are static.
+  - A moving unit fires in any direction without visibly aiming.
+  - A stationary unit turns its whole body toward the target.
+  - There are no animations.
+  - [x] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it. *Done in A1: filled for every armed unit and structure; `Forward` (already in `UnitState`) stays the hull facing, so no extra field was needed.*
+    - [ ] Follow-up (A1, for G7): `WeaponTarget` can name an entity the viewer cannot see (a unit with weapon range beyond its team's vision). That leaks only an ID, not a position, but G7 may want to zero it when the target is filtered out. A2 must handle a target missing from `Units` either way.
+  - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
+    - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
+    - Covers tanks, ships, the defense turret, and any other model with a turret.
+  - [x] **A3 — turreted vs fixed-weapon combat** (sim):
+    - Each def gets a `Turreted` flag. Turreted units fire in any direction while moving.
+    - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
+    - Balance changes, so this needs a sweep.
+    - Done: turreted = tank, scout, frigate, destroyer, laser satellite, defense turret. Bots (commander included) strafe at 100/70/50% speed (forward/side/back). Fixed-weapon air and the orbital fighter fire only within the arc of their heading while moving. `UnitState.Forward` is now the body facing. 40-seed sweep: wins 21/19 → 21/19, 0 unfinished, mean length 12.6 → 12.7 min.
+    - [x] Follow-up (A3): the client could show a strafing bot's legs walking sideways/backward (A4 leg swing reads velocity, so it may come for free). Check once A4 lands. Done in A4: the legs swing at the unit's speed in any direction, and the cycle runs in reverse when it moves against its body facing. There is no sideways step: legs only swing fore and aft.
+    - [ ] Follow-up (A3): the AI doesn't account for strafing (a commander fleeing while shooting walks at half speed). Consider whether a retreating unit should stop shooting to run at full speed.
+  - [x] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
+    - bots: leg swing while walking;
+    - vehicles: body bob and tilt;
+    - aircraft: banking and hover bob;
+    - drone fabricator: spinning rotors;
+    - builders: nozzle and arm motion while building;
+    - weapons: muzzle flash or recoil when firing;
+    - factories: arm motion while producing.
+    - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
+    - Done: `anim.go` + groups in `models.go`, `-demo-anim` lineup. About +0.2 ms/frame at 500 units (2.86–2.90 → 3.02–3.14 ms) and +0.35 ms at 2000 (3.93–4.02 → 4.29–4.33 ms), uncapped.
+    - [ ] Follow-up (A4): the shooter is guessed from where a new projectile appears, and hitscan weapons aren't seen at all. An additive `ProjectileState.Shooter` (the sim's `Projectile` already has it), or a "fired this tick" flag on `UnitState`, would make recoil exact. That needs a protocol change, so it was left out.
+    - [ ] Follow-up (A4): A2 fills `animInput.aiming`/`aimYaw` from A1's `WeaponTarget`. The groups, pivots and rest headings are already there and tested.
+    - [ ] Follow-up (A4): there is no animation toggle in Settings. The cost is small, but a "reduce motion" option would be a one-line check in `animate`.
+  - [x] **B1 — builders face what they're building** (sim; Ihsan: "treat the beams as a target as well … same as strafing while shooting"):
+    - Done: a mobile builder that put progress into something last tick (hashed `combatState.buildFace`, a copy of `Unit.building`) and has no weapon target turns its body toward it through A3's code path (`turnBody`): in place when stationary, strafing at the A3 speed factors when a land builder walks while building, hovering air fabricators turn, flying ones don't. Assisting a factory faces the factory center (the sim has no build point). Weapon target wins over build target. Factories don't turn. Build speed is unchanged. 40-seed sweep: wins 21/19 → 22/18, 0 unfinished, mean length 12.7 → 12.6 min.
+    - [ ] Follow-up (B1): if V4 adds a factory build point to the sim, face that instead of the factory center.
+
+- **Combat feel** (Ihsan, 2026-12-03, after testing A3/V4/A4):
+  - [ ] **C1 — straight-line projectiles that hit the first enemy in their path** (sim).
+    - Shots are aimed point-and-click and no longer home. They fly in a straight line, and the first non-friendly unit they touch takes the damage.
+    - Terrain blocks them, if that's cheap.
+    - Each shot starts at the weapon's muzzle (the turret or barrel tip) instead of the unit's center; per-def muzzle offset (C3, bundled).
+    - Balance changes, so this needs a sweep.
+  - [ ] **C2 — units keep their assigned target through move orders** (sim).
+    - A unit told to attack X keeps attacking X when it later gets a move order: it fires on the move, strafes (A3), and turrets track.
+    - When X dies, the unit picks a new target using a mix of distance and priority. Priority goes to whatever can hurt it, and to the commander.
+    - Needs C1 first, since both change combat.go.
+  - [ ] **A2 note:** buildings with weapons (the defense turret) rotate their turret toward their target too.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.

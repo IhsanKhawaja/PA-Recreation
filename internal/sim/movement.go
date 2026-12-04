@@ -268,8 +268,13 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	fwd = turnToward(cur, fwd, want, float64(turnRate(u.Def)*TickDT))
 
 	// Speed falls off with heading error: full speed when facing the goal,
-	// zero when facing more than 90° away (turn first, then go).
+	// zero when facing more than 90° away (turn first, then go). A strafing
+	// unit (A3, combat.go) is slower again when its body does not face where
+	// it walks.
 	speed := float64(u.Def.Speed * math.Max(0, fwd.Dot(want)))
+	if u.combat.facing != (mathx.Vec3{}) {
+		speed = float64(speed * strafeSpeed(u.bodyFacing(cur), fwd))
+	}
 	dist := math.Min(float64(speed*TickDT), remaining)
 	if dist <= 0 {
 		u.Forward = fwd
@@ -422,7 +427,7 @@ func (w *World) passableStep(u *Unit, b *Body, next mathx.Vec3) bool {
 // place puts u at direction dir on b, snapped to its layer's surface, with
 // heading fwd (re-projected onto the tangent plane).
 func (w *World) place(u *Unit, b *Body, dir, fwd mathx.Vec3) {
-	r, cell := surfaceRadius(b, u.Layer, dir, u.Cell)
+	r, cell := surfaceRadius(b, u.Layer, dir, u.Cell, u.Alt)
 	u.Pos = dir.Scale(r)
 	u.Cell = cell
 	if f := fwd.ProjectOnPlane(dir).Norm(); f != (mathx.Vec3{}) {

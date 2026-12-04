@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -60,30 +62,40 @@ func TestResolveKey(t *testing.T) {
 	cases := []struct {
 		name                                 string
 		placing, menu, hasFactories, hasUnit bool
-		key                                  rune
+		key                                  int32
 		want                                 action
 	}{
-		{"S stops units", false, false, false, true, 's', action{kind: actStop}},
-		{"B is unbound (the menu opens with the selection)", false, false, false, true, 'b', action{}},
-		{"A arms attack-move", false, false, false, true, 'a', action{kind: actAttackMove}},
-		{"menu letter picks a structure", false, true, false, true, 'm', action{kind: actPickStructure, def: "mex"}},
-		{"B is unbound with the menu shown", false, true, false, true, 'b', action{}},
-		{"Esc with the menu shown falls through (cancel attack-move / quit)", false, true, false, true, keyEsc, action{}},
-		{"S still stops with the menu open", false, true, false, true, 's', action{kind: actStop}},
-		{"Esc cancels placement first", true, true, false, true, keyEsc, action{kind: actCancelPlacing}},
-		{"a menu letter while placing switches structure", true, true, false, true, 'e', action{kind: actPickStructure, def: "plant"}},
-		{"factory letter queues", false, false, true, true, 'f', action{kind: actQueueUnit, def: "fab"}},
+		{"S stops units", false, false, false, true, rl.KeyS, action{kind: actStop}},
+		{"B is unbound (the menu opens with the selection)", false, false, false, true, rl.KeyB, action{}},
+		{"A arms attack-move", false, false, false, true, rl.KeyA, action{kind: actAttackMove}},
+		{"menu letter picks a structure", false, true, false, true, rl.KeyM, action{kind: actPickStructure, def: "mex"}},
+		{"B is unbound with the menu shown", false, true, false, true, rl.KeyB, action{}},
+		{"Esc is not a keymap key (resolveEsc decides)", false, true, false, true, rl.KeyEscape, action{}},
+		{"S still stops with the menu open", false, true, false, true, rl.KeyS, action{kind: actStop}},
+		{"Esc while placing is resolveEsc's too", true, true, false, true, rl.KeyEscape, action{}},
+		{"a menu letter while placing switches structure", true, true, false, true, rl.KeyE, action{kind: actPickStructure, def: "plant"}},
+		{"factory letter queues", false, false, true, true, rl.KeyF, action{kind: actQueueUnit, def: "fab"}},
 		// Context precedence: the factory's 's' (raider) shadows the global stop,
 		// the same way a future factory 'p' and units-selected 'p' (patrol) can coexist.
-		{"factory context shadows units context", false, false, true, true, 's', action{kind: actQueueUnit, def: "raider"}},
-		{"nothing selected: no action", false, false, false, false, 's', action{}},
-		{"unbound letter", false, false, false, true, 'z', action{}},
+		{"factory context shadows units context", false, false, true, true, rl.KeyS, action{kind: actQueueUnit, def: "raider"}},
+		{"nothing selected: no action", false, false, false, false, rl.KeyS, action{}},
+		{"unbound letter", false, false, false, true, rl.KeyZ, action{}},
 	}
 	for _, c := range cases {
 		stack := contextStack(c.placing, c.menu, c.hasFactories, c.hasUnit)
-		if got := resolveKey(stack, c.key, build, factory); got != c.want {
+		if got := resolveKey(stack, c.key, DefaultActionMap(), build, factory); got != c.want {
 			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
 		}
+	}
+	// A rebind takes effect at once: Stop on H, and S no longer stops.
+	keys := DefaultActionMap()
+	_ = keys.Rebind(ActStop, rl.KeyH)
+	units := contextStack(false, false, false, true)
+	if got := resolveKey(units, rl.KeyH, keys, build, factory); got.kind != actStop {
+		t.Errorf("rebound H = %+v, want stop", got)
+	}
+	if got := resolveKey(units, rl.KeyS, keys, build, factory); got.kind != actNone {
+		t.Errorf("S after rebind = %+v, want nothing", got)
 	}
 }
 

@@ -63,10 +63,12 @@ and an AI opponent.
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | Middle drag / arrow keys | Orbit camera |
 | Scroll wheel | Zoom |
-| Esc | Cancel placement / attack-move; quit |
+| Esc | Cancel placement / attack-move; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera.
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Enter, Tab,
+arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
+`<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
 
 ## Requirements
 
@@ -98,13 +100,18 @@ The first build takes a while because raylib's C code is compiled.
 | `-ai=false` | No computer opponent for player 2. |
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-battle` | With `-screenshot`: AI plays both sides until a fight, camera aimed at it. |
+| `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
+| `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency (V4 build beams). |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
-| `-demo-orbital` | With `-screenshot -ai=false`: build a launcher and orbital units. |
+| `-demo-orbital` | With `-screenshot`: build a launcher, then 3 orbital fighters and a laser satellite are spawned in orbit over it. |
+| `-demo-air` | With `-screenshot -ai=false`: raiders and air units gather near the planet's limb, so air altitude shows (G4). |
+| `-demo-lineup` | Show every unit and structure model side by side (orbit/zoom to inspect; works with `-screenshot`). |
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
+| `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
+| `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |

@@ -18,6 +18,7 @@ type inputState struct {
 	dragStart  screenPt
 	clicks     clickTracker // double-click detection (G2)
 	attackMode bool         // A was pressed: the next right-click is an attack-move
+	del        deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
 	roles       roles          // what the selection can build, this frame
 	menuOpen    bool           // build menu shown: the selection has builders (U2)
@@ -101,23 +102,17 @@ func (a *App) handleInput(alpha float64) {
 
 	mouse, shift := mousePt(), shiftDown()
 
-	// Keys go through the context keymap (hud.go). Letters only: the camera owns the arrows.
-	for k := rl.GetKeyPressed(); k != 0 && a.cfg.ScreenshotPath == ""; k = rl.GetKeyPressed() { // captures ignore stray keys
-		key := keyRune(k)
-		if key == 0 {
-			continue
-		}
-		stack := contextStack(in.placing != "", in.menuOpen, len(in.roles.factories) > 0, len(in.sel) > 0)
-		act := resolveKey(stack, key, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu)
-		if act.kind == actNone && key == keyEsc {
-			if in.attackMode {
-				in.attackMode = false
-			} else {
-				a.quit = true
+	// Keys go through the action map and the context keymap (hud.go). Esc
+	// and Tab were handled before this (menuKeys, pausemenudraw.go).
+	for _, k := range a.pressed {
+		if in.del.open() { // the dialog is modal for keys: Enter confirms, the rest is swallowed
+			if cmd, ok := in.del.key(a.keys.ActionsFor(k), localPlayer); ok {
+				a.pending = append(a.pending, cmd)
 			}
 			continue
 		}
-		a.doAction(act, shift)
+		stack := contextStack(in.placing != "", in.menuOpen, len(in.roles.factories) > 0, len(in.sel) > 0)
+		a.doAction(resolveKey(stack, k, a.keys, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu), shift)
 	}
 	a.layoutPanels()
 
@@ -225,16 +220,13 @@ func (a *App) handleInput(alpha float64) {
 }
 
 // spectatorInput replaces handleInput once the local player can no longer
-// play (game over or eliminated): no orders, no menus, only quit and restart.
+// play (game over or eliminated): no orders, no menus, only restart (Esc still opens the pause menu).
 // The camera keeps working (it reads its own input in OrbitCamera.Update).
 func (a *App) spectatorInput() {
 	a.input.enterSpectator()
 	a.pending = a.pending[:0]
-	for k := rl.GetKeyPressed(); k != 0 && a.cfg.ScreenshotPath == ""; k = rl.GetKeyPressed() {
-		switch spectatorKey(keyRune(k), a.cfg.Restart != nil) {
-		case specQuit:
-			a.quit = true
-		case specRestart:
+	for _, k := range a.pressed {
+		if spectatorKey(a.keys.ActionsFor(k), a.cfg.Restart != nil) == specRestart {
 			a.restartReq = true
 		}
 	}
@@ -259,8 +251,8 @@ func (a *App) doAction(act action, shift bool) {
 		in.attackMode = false
 	case actAttackMove:
 		in.attackMode = len(in.sel) > 0
-	case actCancelPlacing:
-		in.placing = ""
+	case actDelete:
+		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	case actPickStructure:
 		in.placing, in.attackMode = act.def, false
 	case actQueueUnit:
@@ -268,19 +260,6 @@ func (a *App) doAction(act action, shift bool) {
 			a.pending = append(a.pending, cmd)
 		}
 	}
-}
-
-// keyRune maps a raylib key to the keymap's key value: 'a'..'z', keyEsc or keyEnter.
-func keyRune(k int32) rune {
-	switch {
-	case k >= rl.KeyA && k <= rl.KeyZ:
-		return 'a' + rune(k-rl.KeyA)
-	case k == rl.KeyEscape:
-		return keyEsc
-	case k == rl.KeyEnter || k == rl.KeyKpEnter:
-		return keyEnter
-	}
-	return 0
 }
 
 var (
@@ -297,15 +276,13 @@ func (a *App) drawSelection(alpha float64) {
 	if in := &a.input; in.landingShown {
 		a.drawLandingGhost(alpha)
 	}
+	a.drawSelectionRings(alpha) // painted on the terrain (V1, surfacedecal.go)
 	for i := range a.units {
 		v := &a.units[i]
 		if !a.input.sel.has(v.state.ID) {
 			continue
 		}
 		ground := v.ground.Add(v.up.Scale(1.5)) // just above the surface
-		for _, r := range []float64{v.radius * 1.25, v.radius * 1.35} {
-			drawRing(ground, v.up, r, selectColor)
-		}
 		if v.state.Rally != (mathx.Vec3{}) && v.state.Body != 0 {
 			drawRally(ground, a.bodyPos(v.state.Body, alpha).Add(v.state.Rally), v.state.Rally.Norm())
 		}

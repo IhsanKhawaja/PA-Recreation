@@ -33,12 +33,17 @@ func checkOrbit(t *testing.T, w *World, u *Unit) {
 	}
 }
 
-// The orbit is well above air and above every bit of ground.
+// The orbit is well above air (at the highest cruise altitude, over the
+// highest ground) and above every bit of ground.
 func TestOrbitAboveAirAndGround(t *testing.T) {
 	w := New(DefaultConfig())
 	b := w.Bodies[0]
 	maxGround := slices.Max(b.Terrain.Heights)
-	if top := math.Max(maxGround, b.Terrain.SeaLevel) + AirAltitude; OrbitRadius(b) < top+50 {
+	cruise := 0.0
+	for _, d := range defs.All {
+		cruise = math.Max(cruise, d.CruiseAltitude)
+	}
+	if top := math.Max(maxGround, b.Terrain.SeaLevel) + cruise; OrbitRadius(b) < top+50 {
 		t.Fatalf("orbit radius %v is not well above the highest air altitude %v", OrbitRadius(b), top)
 	}
 }

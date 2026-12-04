@@ -9,9 +9,6 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// AirAltitude is how far above max(ground, sea) air units fly. Lane A may tune it.
-const AirAltitude = 30.0
-
 // OrbitRadiusFactor sets the orbital layer's height: orbital units fly at a
 // constant radius of OrbitRadiusFactor × the body's radius (650 on the default
 // 500-radius planet, so at least ~120 above the highest ground and far above
@@ -35,6 +32,11 @@ type Unit struct {
 
 	Cell int32 // nearest terrain cell; also the hint for O(1) CellAtFrom/HeightAtFrom
 
+	// Alt (G4) is an air unit's current height above max(ground, sea level).
+	// It moves toward Def.CruiseAltitude by at most ClimbRate per second
+	// (air.go), so takeoff is smooth. 0 for every other layer.
+	Alt float64
+
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
 
@@ -45,6 +47,12 @@ type Unit struct {
 	transit transitState // Phase 3: interplanetary transfer; while set, Body is 0 and Pos is in system coordinates (transfer.go)
 
 	Rally mathx.Vec3 // factories: planet-local point on Body that new units move to; zero = none (T10, build.go)
+
+	// building is what this unit put build progress into this tick (P1, for
+	// V4; UnitState.Building), set by updateConstruction. It is derived each
+	// tick from hashed state and read only by Snapshot, so it is not part of
+	// Hash.
+	building protocol.EntityID
 }
 
 // OrderKind is what a unit has been told to do.
@@ -59,6 +67,7 @@ const (
 	OrderBuild                // build Def at Pos on Body (Lane B)
 	OrderAssist               // help factory Target (Def = its def, Pos = its direction) build its queue (T10)
 	OrderEngage               // walk toward enemy Target seen within sight range (inserted by combat.go, T15); Pos = where it was last re-planned
+	OrderFollow               // follow own unit Target, keeping a short distance (follow.go, P1/G5); never completes on its own
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -95,7 +104,11 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 	if dir == (mathx.Vec3{}) {
 		dir = mathx.V3(0, 1, 0)
 	}
-	r, cell := surfaceRadius(b, def.Layer, dir, -1)
+	alt := 0.0
+	if def.Layer == protocol.LayerAir {
+		alt = def.CruiseAltitude // already flying; factories start theirs low (spawnFromFactory)
+	}
+	r, cell := surfaceRadius(b, def.Layer, dir, -1, alt)
 	u := &Unit{
 		ID:      w.NewEntityID(),
 		Def:     def,
@@ -107,6 +120,7 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 		Health:  def.MaxHealth,
 		Built:   1,
 		Cell:    cell,
+		Alt:     alt,
 	}
 	w.Units = append(w.Units, u) // IDs only grow, so the slice stays sorted
 	return u
@@ -119,11 +133,12 @@ func (w *World) removeUnit(id protocol.EntityID) {
 
 // surfaceRadius returns the radius a unit of the given layer sits at above
 // direction dir on body b, and the nearest cell. hint < 0 means no hint.
+// alt is the unit's altitude (Unit.Alt), used only by air.
 //   - land (and land structures): interpolated ground height
 //   - naval: sea level
-//   - air: max(ground, sea) + AirAltitude
+//   - air: max(ground, sea) + alt
 //   - orbital: OrbitRadiusFactor × body radius (constant)
-func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (float64, int32) {
+func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32, alt float64) (float64, int32) {
 	t := b.Terrain
 	cell := t.CellAtFrom(dir, hint)
 	if hint < 0 {
@@ -134,7 +149,7 @@ func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32) (f
 	case protocol.LayerNaval:
 		return t.SeaLevel, cell
 	case protocol.LayerAir:
-		return math.Max(ground, t.SeaLevel) + AirAltitude, cell
+		return math.Max(ground, t.SeaLevel) + alt, cell
 	case protocol.LayerOrbital:
 		return OrbitRadius(b), cell
 	default:
@@ -174,6 +189,12 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 			}
 			w.applyToUnit(u, c)
 		}
+	}
+	if w.deleted {
+		// CmdDeleteStructures: remove them now, before construction could
+		// grow a deleted site's health back above 0 this tick.
+		w.deleted = false
+		w.removeDead()
 	}
 }
 
@@ -242,6 +263,24 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return
 		}
 		u.Rally = c.Pos
+	case protocol.CmdFollow:
+		t := w.Unit(c.Target)
+		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.Body != u.Body || t.InTransit() {
+			return
+		}
+		// Pos is where the target was when the last chase began (follow.go);
+		// zero = not chased yet.
+		u.addOrder(Order{Kind: OrderFollow, Body: t.Body, Target: t.ID, Group: 1}, c.Append)
+	case protocol.CmdDeleteStructures:
+		// Own structures only (applyCommands checked the owner), finished or
+		// under construction; no refund. Health 0 with no killer: removeDead
+		// (run right after the commands) removes it and cleans up orders
+		// that point at it, and builders on a deleted site drop their order.
+		if u.Def.Kind == protocol.DefStructure {
+			u.Health = 0
+			u.combat.killedBy = 0
+			w.deleted = true
+		}
 	}
 }
 

@@ -55,6 +55,24 @@ type Config struct {
 	// has a factory build a fabricator first), so the build menu shows one
 	// tab per builder type.
 	DemoBuilders bool
+	// DemoPause, in screenshot mode, opens the pause menu ("menu") or a
+	// Settings tab ("general", "graphics", "audio", "controls", "gameplay")
+	// after a few frames (U1).
+	DemoPause string
+	// DemoDelete, in screenshot mode, opens the delete-structures dialog for
+	// the selection's own structures (G9; cmd/game -demo-delete).
+	DemoDelete bool
+
+	// SettingsPath is the settings file (U1, settings.go), loaded at startup
+	// and saved on every change. "" = defaults, never saved (screenshots).
+	SettingsPath string
+	// DemoLineup shows every catalog model side by side on a flat plane
+	// instead of the game (lineup.go). Works with or without ScreenshotPath.
+	DemoLineup bool
+	// DemoAnim animates the lineup (A4): every model walks, drives, banks,
+	// builds and fires in place (lineupPose). With ScreenshotPath the clock
+	// is the frame number / 60, so -frames picks a repeatable moment.
+	DemoAnim bool
 
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
@@ -77,17 +95,25 @@ type App struct {
 	hover    hoverInfo
 
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
+	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
 	fakeBody   protocol.BodyID                     // body the fake units live on
-	quit       bool                                // Esc with nothing to cancel
-	restartReq bool                                // Enter on the game-over screen
+	quit       bool                                // Quit to Desktop in the pause menu
+	restartReq bool                                // Enter on the game-over screen, or Restart Match
+	settings   Settings                            // player preferences (settings.go)
+	keys       ActionMap                           // keyboard bindings, from settings.Keys (actionmap.go)
+	pause      pauseState                          // pause menu / Settings panel (pausemenu.go); open = sim paused
+	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
 	unitR      *unitRenderer
-	input      inputState // selection, drag box, attack-move mode
-	combat     combatView // projectiles, death/impact flashes (combatdraw.go)
+	input      inputState  // selection, drag box, attack-move mode
+	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
+	beams      []beam      // this frame's build beams (buildbeam.go); reused
+	beamMats   []rl.Matrix // their instance transforms; reused
+	anim       animState   // unit animation state (anim.go)
 }
 
 // hoverInfo is the terrain point under the mouse cursor this frame.
@@ -104,8 +130,17 @@ const maxStepsPerFrame = 5
 // New creates an App. terrain (every body's terrain) and catalog (every
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
-	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1}
+	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}}
+	if cfg.SettingsPath != "" {
+		s, err := LoadSettings(cfg.SettingsPath)
+		if err != nil {
+			fmt.Println("settings:", err)
+		}
+		a.settings = s
+	}
+	a.keys = ActionMapFrom(a.settings.Keys)
 	a.catalog = make(map[protocol.DefID]protocol.DefInfo, len(catalog))
+	a.defOrder = catalog
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
@@ -165,11 +200,26 @@ func (a *App) setFocus(id protocol.BodyID) {
 // Run opens the window and runs the frame loop until it is closed.
 // It must be called from the main OS thread.
 func (a *App) Run() {
-	rl.SetConfigFlags(rl.FlagMsaa4xHint | rl.FlagWindowResizable | rl.FlagVsyncHint)
-	rl.InitWindow(a.cfg.Width, a.cfg.Height, a.cfg.Title)
-	rl.SetExitKey(rl.KeyNull) // Esc cancels menus first; handleInput sets a.quit
+	g := a.settings.Graphics
+	flags := uint32(rl.FlagWindowResizable)
+	if g.MSAA {
+		flags |= rl.FlagMsaa4xHint // MSAA can only be chosen before the window opens
+	}
+	if g.VSync {
+		flags |= rl.FlagVsyncHint
+	}
+	rl.SetConfigFlags(flags)
+	w, h := a.cfg.Width, a.cfg.Height
+	if rw, rh, ok := resolutionSize(g.Resolution); ok && a.cfg.SettingsPath != "" {
+		w, h = int32(rw), int32(rh)
+	}
+	rl.InitWindow(w, h, a.cfg.Title)
+	rl.SetExitKey(rl.KeyNull) // Esc opens the pause menu (U1); only Quit to Desktop quits
 	defer rl.CloseWindow()
-	rl.SetTargetFPS(60)
+	rl.SetTargetFPS(int32(g.FPSCap))
+	if g.Fullscreen {
+		rl.ToggleBorderlessWindowed()
+	}
 	rl.SetClipPlanes(1, 20000)
 
 	light, err := loadLighting()
@@ -180,6 +230,10 @@ func (a *App) Run() {
 	defer a.light.unload()
 	a.unitR = newUnitRenderer(a.light)
 	defer a.unitR.unload()
+	if a.cfg.DemoLineup {
+		a.runLineup()
+		return
+	}
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon))
@@ -202,13 +256,20 @@ func (a *App) Run() {
 			timed++
 			timedSum += frame
 		}
-		a.acc += frame
+		a.pollKeys()
+		a.demoPause(frameNo)
+		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
+		paused := a.pause.open()
+		if !paused { // pausing = not calling Sim.Step; the tick counter stops (U1)
+			a.acc += frame
+		}
 		steps := 0
-		for a.acc >= dt && steps < maxStepsPerFrame {
+		for !paused && a.acc >= dt && steps < maxStepsPerFrame {
 			a.sim.Step(a.pending)
 			a.pending = a.pending[:0]
 			a.prev, a.curr = a.curr, a.snapshot()
 			a.noteSnapshot()
+			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
 		}
@@ -217,18 +278,21 @@ func (a *App) Run() {
 		}
 		alpha := a.acc / dt
 
-		if a.cfg.ScreenshotPath == "" && rl.IsKeyPressed(rl.KeyTab) {
-			a.setFocus(nextFocus(a.focus, a.curr))
-		}
 		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
-		a.cam.Update(frame, a.bodyRadius(a.focus))
+		a.cam.Update(frame, a.bodyRadius(a.focus), a.camControls(paused))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
+		a.anim.update(a.units, animStep(frame, paused))
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
-		a.handleInput(alpha)
+		if paused {
+			a.pauseInput() // the menu is modal: no selection or orders
+		} else {
+			a.handleInput(alpha)
+		}
 		if a.restartReq {
 			a.restart()
 			alpha = 0
+			a.anim.reset()
 			a.units = a.interpolateUnits(alpha, a.units[:0])
 		}
 		a.draw(alpha)
@@ -260,6 +324,7 @@ func (a *App) snapshot() protocol.Snapshot {
 // kept: the restart uses the same seed, so the planet is identical.
 func (a *App) restart() {
 	a.restartReq = false
+	a.pause.screen, a.pause.capture = menuClosed, ActNone
 	a.sim = a.cfg.Restart()
 	a.curr = a.snapshot()
 	a.prev = a.curr
@@ -342,6 +407,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	a.drawUnits()
+	a.drawBuildBeams()
 	a.drawCombat(alpha)
 	a.drawSelection(alpha)
 	a.drawPlacementGhost(alpha)
@@ -369,10 +435,19 @@ func (a *App) draw(alpha float64) {
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
-	help := "left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   S: stop   A: attack-move   middle-drag / arrows: orbit   scroll: zoom   tab: next planet   esc: cancel / quit"
+	a.drawDeleteDialog() // deletedialog.go
+	k := func(act Action) string { return keyName(a.keys.Key(act)) }
+	orbit := "arrows"
+	if d := DefaultActionMap(); a.keys.keys[ActCamLeft] != d.keys[ActCamLeft] || a.keys.keys[ActCamRight] != d.keys[ActCamRight] ||
+		a.keys.keys[ActCamUp] != d.keys[ActCamUp] || a.keys.keys[ActCamDown] != d.keys[ActCamDown] {
+		orbit = k(ActCamLeft) + "/" + k(ActCamRight) + "/" + k(ActCamUp) + "/" + k(ActCamDown)
+	}
+	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit   scroll: zoom   %s: next planet   %s: cancel / menu",
+		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}
-	a.drawGameOver() // gameover.go: on top of everything
+	a.drawGameOver()  // gameover.go: on top of the game
+	a.drawPauseMenu() // pausemenudraw.go: on top of everything
 	rl.EndDrawing()
 }
