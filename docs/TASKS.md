@@ -350,7 +350,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Move toward PA's ratios, about 3–4× the current metal income (commander most of all), keeping E1's energy rules.
     - Needs the 40-seed sweep.
   - [ ] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
-  - [ ] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
+  - [x] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
   - [ ] **U6 — rich tooltips on build icons** 👁 (after U5). Hovering a building or unit icon shows:
     - its name, a short description and cost;
     - key stats: metal or energy produced per second for economy buildings; damage per hit, DPS and range for weapons; HP and speed.

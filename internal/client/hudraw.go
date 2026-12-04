@@ -37,14 +37,14 @@ func (a *App) layoutPanels() {
 	in.buildRows, in.factoryRows, in.tabRows = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0]
 	in.selRows = selectionPanelRects(len(in.selGroups), float64(rl.GetScreenWidth()), hudBottom())
 	if in.menuOpen {
-		in.buildRows = menuRects(len(tabMenu(in.roles.tabs, in.tab)), 12, hudBottom())
+		in.buildRows = tileRects(len(tabMenu(in.roles.tabs, in.tab)), 12, hudBottom())
 		if len(in.buildRows) > 0 {
 			// Tabs sit above the title line that is above the first row.
 			in.tabRows = tabRects(len(in.roles.tabs), 12, in.buildRows[0].Min.Y-24)
 		}
 	}
 	if len(in.roles.factories) > 0 {
-		in.factoryRows = menuRects(len(in.roles.factoryMenu), float64(rl.GetScreenWidth())-panelWidth-12, hudBottom())
+		in.factoryRows = tileRects(len(in.roles.factoryMenu), float64(rl.GetScreenWidth())-panelWidth-12, hudBottom())
 	}
 }
 
@@ -74,6 +74,10 @@ func (a *App) drawPlacementGhost(alpha float64) {
 func (a *App) drawHUD() {
 	in := &a.input
 	mouse := mousePt()
+	var metal, energy float64 = math.Inf(1), math.Inf(1)
+	if p, ok := findPlayer(a.curr, localPlayer); ok {
+		metal, energy = p.Metal.Stored, p.Energy.Stored
+	}
 	a.drawResourceBar()
 	a.drawSelectionPanel() // selectionpaneldraw.go (U4)
 
@@ -106,7 +110,7 @@ func (a *App) drawHUD() {
 			case r.contains(mouse):
 				bg = panelHover
 			}
-			drawRow(r, bg, d, "")
+			a.drawTile(r, bg, d, 0, nil, metal, energy)
 		}
 	}
 	if len(in.factoryRows) > 0 {
@@ -118,13 +122,11 @@ func (a *App) drawHUD() {
 			if r.contains(mouse) {
 				bg = panelHover
 			}
-			extra := ""
-			if n := queueCount(ro.queue, d.ID); n > 0 {
-				extra = fmt.Sprintf("x%d", n)
-			}
-			drawRow(r, bg, d, extra)
-			drawProgress(r, frontProgress(ro.fronts, d.ID))
+			a.drawTile(r, bg, d, queueCount(ro.queue, d.ID), frontProgress(ro.fronts, d.ID), metal, energy)
 		}
+	}
+	if d, ok := a.hoveredDef(); ok {
+		a.drawTileName(d)
 	}
 	if info, ok := a.catalog[in.placing]; ok {
 		msg := "placing " + info.Name + ": left-click build (shift = keep placing), right-click/Esc cancel"
@@ -150,27 +152,10 @@ func drawPanelTitle(firstRow screenRect, title string) {
 	rl.DrawText(title, max(x, 4), int32(firstRow.Min.Y)-20, 16, textDim)
 }
 
-func drawRow(r screenRect, bg rl.Color, d protocol.DefInfo, extra string) {
-	x, y := int32(r.Min.X), int32(r.Min.Y)
-	rl.DrawRectangle(x, y, int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y), bg)
-	key := "[ ]"
-	if d.Hotkey != "" {
-		key = "[" + string(rune(d.Hotkey[0]-'a'+'A')) + "]"
-	}
-	rl.DrawText(key, x+6, y+4, 18, rl.White)
-	rl.DrawText(d.Name, x+40, y+4, 18, rl.RayWhite)
-	cost := fmt.Sprintf("%.0f", d.Cost.Metal)
-	rl.DrawText(cost, x+200, y+4, 18, metalCol)
-	rl.DrawText(fmt.Sprintf("%.0f", d.Cost.Energy), x+250, y+4, 18, energyCol)
-	if extra != "" {
-		rl.DrawText(extra, int32(r.Max.X)-36, y+4, 18, selectColor)
-	}
-}
-
 // drawProgress draws production progress bars (each 0..1) along the bottom
 // of row r: one segment per factory producing the row's item, side by side.
 func drawProgress(r screenRect, ps []float64) {
-	const h = 4
+	const h = 5
 	for _, s := range progressSegments(r.Min.X, r.Max.X, len(ps)) {
 		x, y := int32(s.x0), int32(r.Max.Y)-h
 		w := s.x1 - s.x0
@@ -185,7 +170,7 @@ func drawProgress(r screenRect, ps []float64) {
 // rally flag in the -demo-factory shot).
 func drawPanelHeader(firstRow screenRect, lines []string) {
 	const lineH, size = 18, 16
-	x, w := int32(firstRow.Min.X), int32(firstRow.Max.X-firstRow.Min.X)
+	x, w := int32(firstRow.Min.X), int32(panelWidth) // the column width, not the (narrower) first tile
 	top := int32(firstRow.Min.Y) - int32(len(lines))*lineH - 6
 	rl.DrawRectangle(x, top, w, int32(len(lines))*lineH+4, panelBG)
 	for i, l := range lines {
