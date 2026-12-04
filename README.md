@@ -45,8 +45,11 @@ and an AI opponent.
   replanning when blocked.
 - **Flow economy like PA:** metal and energy with income, storage and continuous spending while
   building. When demand outruns supply, every build slows by the same efficiency factor.
+- **PA balance:** costs, HP, DPS, ranges, speeds, build rates and the economy use Planetary
+  Annihilation's values 1:1 (`docs/PA_UNITS.md` section 10). Units and structures cost metal
+  only; builders and factories drain energy per metal, like PA.
 - **Units and structures from one data table** (`internal/sim/defs`): commander; metal extractor
-  (metal spots only), energy plant, storage, Laser Tower; bot, vehicle, air and naval factories, each
+  (metal spots only), energy plant, storage, Laser Tower, AA Turret; bot, vehicle, air and naval factories, each
   building a fabricator plus two combat units with a build queue.
 - **Combat:** health, weapons with range/reload, projectiles, targeting by layer with priority
   (armed units first), sight range (idle and attack-moving units engage what they see), units

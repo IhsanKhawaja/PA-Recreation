@@ -46,6 +46,15 @@ problems before the human sees the PR. Be specific and skeptical; do not praise.
 - Look for obvious bugs: off-by-one in build queues, division by zero in economy
   efficiency, units snapping inside terrain, NaN from normalizing a zero vector.
 
+## Merging and cleanup (PM mode)
+
+When the PM delegates merge authority (see `docs/pm/reviewer-brief.md` for the exact rules):
+- Merge with `gh pr merge <N> --merge --match-head-commit <sha>` so nothing pushed after your
+  review gets merged unseen.
+- After confirming the PR shows MERGED, you may close out its branch: delete the remote branch
+  (`git push origin --delete <branch>`) and remove any worktree you made for the review.
+- Don't delete a branch that has an open PR or commits that aren't on `main`.
+
 ## Output format
 
 Start with one line: `VERDICT: READY` or `VERDICT: CHANGES NEEDED`.
