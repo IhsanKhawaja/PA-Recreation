@@ -276,7 +276,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     its heading (`Forward`) keeps following the path, walking at `strafeSpeed` (100/70/50% forward/side/
     back) and firing within the arc; other fixed-weapon units (fighters, bombers, orbital fighter)
     don't turn off course and fire only when the target is within the arc of their heading. With no
-    target the body turns back to the heading (`relaxFacing`). `Unit.Facing()` (the body) is what the
+    target the body turns back to the heading (`relaxFacing`), unless the unit is building (B1,
+    `faceBuild`): then it turns the same way (`turnBody`, without the Turreted shortcut) toward what it
+    put progress into last tick (hashed `combatState.buildFace`: a site, or the center of a factory it
+    assists). A weapon target wins over a build target; facing never affects build speed. `Unit.Facing()` (the body) is what the
     snapshot reports as `UnitState.Forward`. Structures always fire in any direction (armed ones must be
     `Turreted`), and so does a unit whose target is almost straight above or below it (horizontal
     distance within the two radii, e.g. a bomber over its target). With `TurnRate` 2π the worst case delays
