@@ -249,6 +249,33 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
     - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
     - [ ] Follow-up (G9): no refund. Revisit with reclaim (FEEDBACK decision table).
+- **Tooling**
+  - [x] **Demo flags fix** — `-demo-orbital` and `-demo-battle` broke after E1/G4. `-demo-orbital` builds the launcher by command, then spawns its 3 fighters and laser satellite directly (`SpawnUnit`; the commander's 2 metal/s couldn't pay for them before the AI won). `-demo-battle` plays the AI game to its end, picks the tick with the most shots near one spot, and replays a fresh world to it, so seeds 1–6 all find a fight. `cmd/game/demo_test.go` runs every sim-side demo headless, so a balance change that breaks one fails `go test`.
+    - [ ] Follow-up (demo fix): `-demo-air` with the AI on can lose raiders to an early AI attack before the capture (README says `-ai=false`, and the test only covers that). Spawning its units like `-demo-orbital` would make it AI-proof.
+    - [ ] Follow-up (demo fix): the best "fight" `-demo-battle` finds is now often only 7–8 shots (the commander-kill fight). If the hero image looks thin, aim at the biggest cluster of units instead of shots.
+
+- **Unit liveliness** (Ihsan, 2026-12-03, after reviewing V5: "detail makes a game feel more alive, and attacking while moving is a big thing"). State on main at the time:
+  - Turret parts are static.
+  - A moving unit fires in any direction without visibly aiming.
+  - A stationary unit turns its whole body toward the target.
+  - There are no animations.
+  - [ ] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it.
+  - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
+    - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
+    - Covers tanks, ships, the defense turret, and any other model with a turret.
+  - [ ] **A3 — turreted vs fixed-weapon combat** (sim):
+    - Each def gets a `Turreted` flag. Turreted units fire in any direction while moving.
+    - Fixed-weapon units (bots, aircraft) must face the target to fire, so they strafe: they keep following their path while turning the body toward the target, maybe at reduced speed.
+    - Balance changes, so this needs a sweep.
+  - [ ] **A4 — minor animations** 👁 (client only, driven by time and interpolated velocity, staying instanced):
+    - bots: leg swing while walking;
+    - vehicles: body bob and tilt;
+    - aircraft: banking and hover bob;
+    - drone fabricator: spinning rotors;
+    - builders: nozzle and arm motion while building;
+    - weapons: muzzle flash or recoil when firing;
+    - factories: arm motion while producing.
+    - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
