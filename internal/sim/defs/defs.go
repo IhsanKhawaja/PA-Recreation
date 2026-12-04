@@ -467,6 +467,9 @@ func Get(id protocol.DefID) *Def {
 const (
 	DefaultUnitVision      = 100.0
 	DefaultStructureVision = 60.0
+	// VisionScale multiplies every vision radius (F1: +67%). One knob keeps
+	// the ratios between defs intact.
+	VisionScale = 1.67
 )
 
 // Vision is d's fog-of-war vision radius: VisionRadius if set, otherwise the
@@ -474,12 +477,12 @@ const (
 // DefaultStructureVision). Always use this, never VisionRadius directly.
 func (d *Def) Vision() float64 {
 	if d.VisionRadius > 0 {
-		return d.VisionRadius
+		return float64(d.VisionRadius * VisionScale)
 	}
 	if d.Kind == protocol.DefStructure {
-		return max(d.SightRange, DefaultStructureVision)
+		return float64(max(d.SightRange, DefaultStructureVision) * VisionScale)
 	}
-	return max(d.SightRange, DefaultUnitVision)
+	return float64(max(d.SightRange, DefaultUnitVision) * VisionScale)
 }
 
 // Info returns the client-facing part of d.

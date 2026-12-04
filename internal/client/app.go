@@ -465,6 +465,7 @@ func (a *App) draw(alpha float64) {
 	}
 	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
 		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
+		a.drawLights(alpha)  // lights.go (L2): additive light pools
 		a.drawUnits()
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
