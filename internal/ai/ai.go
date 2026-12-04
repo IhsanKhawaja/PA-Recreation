@@ -294,8 +294,9 @@ type Player struct {
 	fabs        int // finished + queued fabricators
 	fabsReady   int // finished fabricators
 	mine        map[protocol.DefID]int
-	enemies     []contact // enemy units and structures on the AI's body, by ID
-	turrets     []contact // the AI's own finished armed structures, by ID
+	enemies     []contact    // enemy units and structures on the AI's body, by ID
+	ghosts      []mathx.Vec3 // last-seen positions of enemy structures out of view on the AI's body (G8), by ID
+	turrets     []contact    // the AI's own finished armed structures, by ID
 	enemyCmdr   contact
 	haveEnemy   bool
 	seeCmdr     bool
@@ -363,6 +364,12 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.builders = p.builders[:0]
 	p.factories = p.factories[:0]
 	p.enemies = p.enemies[:0]
+	p.ghosts = p.ghosts[:0]
+	for _, g := range s.Ghosts { // sorted by ID
+		if g.Body == p.td.Body {
+			p.ghosts = append(p.ghosts, g.Pos)
+		}
+	}
 	p.turrets = p.turrets[:0]
 	p.fabs = 0
 	p.fabsReady = 0
@@ -1262,8 +1269,10 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 
 // waveTarget is what waves attack: the enemy commander (seen or
 // remembered), or else the visible enemy structure closest to the base, or
+// else the remembered (ghost, G8) enemy structure closest to the base, or
 // else a metal spot to search (fog of war, G7). ok is false when there is
-// nothing to attack or search.
+// nothing to attack or search. A ghost is only a position: waves
+// attack-move there, and the sim drops the ghost once they see the spot.
 func (p *Player) waveTarget() (contact, bool) {
 	if p.haveEnemy {
 		return p.enemyCmdr, true
@@ -1274,6 +1283,14 @@ func (p *Player) waveTarget() (contact, bool) {
 	for _, e := range p.enemies {
 		if d := dist(e.pos, base); e.structure && (bestD < 0 || d < bestD) {
 			best, bestD = e, d
+		}
+	}
+	if bestD >= 0 {
+		return best, true
+	}
+	for _, g := range p.ghosts {
+		if d := dist(g, base); bestD < 0 || d < bestD {
+			best, bestD = contact{pos: g, layer: protocol.LayerLand, structure: true}, d
 		}
 	}
 	if bestD >= 0 {

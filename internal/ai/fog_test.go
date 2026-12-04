@@ -104,3 +104,28 @@ func TestAISearchesWhenTheEnemyIsLost(t *testing.T) {
 		t.Errorf("search goes to %v, want the walkable spot nearest the last sighting %v", got[0].Pos, want)
 	}
 }
+
+// With the commander lost, a remembered enemy structure (a ghost, G8) is
+// the wave target before any search.
+func TestAIAttacksGhostBeforeSearching(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	for i := range firstWave {
+		sc.add(2, protocol.EntityID(10+i), defs.BotRaider, sc.at(20, float64(i)), 0)
+	}
+	last := sc.unit(1).Pos
+	p.Think(sc.snap(0))
+	sc.remove(1)
+	for i := range firstWave {
+		sc.unit(protocol.EntityID(10 + i)).Orders = 1
+	}
+	p.Think(sc.snap(reaimEvery))
+	sc.unit(10).Pos = last // finds nothing at the last sighting
+	ghost := sc.at(-40, 5)
+	s := sc.snap(2 * reaimEvery)
+	s.Ghosts = []protocol.GhostState{{ID: 99, Def: defs.EnergyPlant, Owner: 1, Body: sc.td.Body, Pos: ghost, Built: 1}}
+	got := army(p.Think(s))
+	if p.haveEnemy || len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || got[0].Pos != ghost {
+		t.Fatalf("want an attack-move to the ghost %v, got %+v (haveEnemy %v)", ghost, got, p.haveEnemy)
+	}
+}
