@@ -48,7 +48,11 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		add(tipMetal, "Cost: %.0f metal", d.Cost.Metal)
 		t.Lines[len(t.Lines)-1].Text += fmt.Sprintf("  %.0f energy", d.Cost.Energy)
 		if builderRate > 0 {
-			add(tipDim, "Build time: %.0fs at build rate %.0f", (d.Cost.Metal+d.Cost.Energy)/builderRate, builderRate)
+			total := d.Cost.Metal // build rate is metal per second (econ.RequestFor)
+			if total <= 0 {
+				total = d.Cost.Energy
+			}
+			add(tipDim, "Build time: %.0fs at build rate %.0f", total/builderRate, builderRate)
 		}
 	}
 	df := defs.Get(d.ID)
@@ -84,7 +88,7 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			dps = w.Damage / w.Reload
 		}
 		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(w.Damage), num(dps))
-		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.Targets))
+		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.TargetLayers.Layers()))
 	}
 	if df.BuildRate > 0 {
 		add(tipPlain, "Build rate %s/s", num(df.BuildRate))

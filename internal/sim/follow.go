@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -302,7 +301,7 @@ func (w *World) followBuild(u *Unit) (BuildJob, bool) {
 		d = s.producing()
 	}
 	return BuildJob{Builder: u.ID, Target: s.ID, Owner: u.Owner, Assist: factory,
-		Req: econ.RequestFor(d.Cost, u.Def.BuildRate)}, true
+		Req: buildRequest(u.Def, d)}, true
 }
 
 // assistPoint is where follower u walks to help build site: assistReachMargin

@@ -70,11 +70,13 @@ func TestFollowersAssistLeaderBuild(t *testing.T) {
 			t.Errorf("fab %d never built (no beam)", i)
 		}
 	}
-	// Rates 20 + 10 + 10: ideally half the time. Allow for the one-tick lag
-	// and the fabs walking into reach.
-	t.Logf("alone %d ticks, with 2 following fabs %d ticks", alone, helped)
-	if float64(helped) > 0.65*float64(alone) {
-		t.Fatalf("assist too slow: %d ticks vs %d alone (ideal %d)", helped, alone, alone/2)
+	// Commander + 2 fabs: ideally alone × cmdr rate / total rate. Allow for
+	// the one-tick lag and the fabs walking into reach.
+	cr, fr := c.Def.BuildRate, fs[0].Def.BuildRate
+	ideal := float64(alone) * cr / (cr + 2*fr)
+	t.Logf("alone %d ticks, with 2 following fabs %d ticks (ideal %.0f)", alone, helped, ideal)
+	if float64(helped) > 1.15*ideal {
+		t.Fatalf("assist too slow: %d ticks vs %d alone (ideal %.0f)", helped, alone, ideal)
 	}
 }
 
@@ -102,7 +104,7 @@ func TestFollowerThatCannotBuildOnlyFollows(t *testing.T) {
 		}
 	})
 	d := defs.Get(defs.EnergyPlant)
-	want := int(math.Round((d.Cost.Metal + d.Cost.Energy) / c.Def.BuildRate * TickRate))
+	want := int(math.Round(d.Cost.Metal / c.Def.BuildRate * TickRate))
 	if ticks < want-1 {
 		t.Fatalf("plant took %d ticks, faster than the commander alone (%d)", ticks, want)
 	}
@@ -124,7 +126,7 @@ func TestFollowersResumeFollowWhenLeaderMovesOn(t *testing.T) {
 	if e.Built > built+0.05 {
 		t.Errorf("plant kept growing after the leader left: %.3f → %.3f", built, e.Built)
 	}
-	if !stepUntil(w, 15*TickRate, func() bool { return len(c.Orders) == 0 }) {
+	if !stepUntil(w, 30*TickRate, func() bool { return len(c.Orders) == 0 }) {
 		t.Fatalf("commander did not arrive")
 	}
 	stepUntil(w, 4*TickRate, func() bool { return false })
@@ -155,7 +157,7 @@ func TestFollowAssistThrottled(t *testing.T) {
 			stepUntil(w, 4*TickRate, func() bool { return false })
 		}
 		broke := *c.Def
-		broke.Production = protocol.Cost{Metal: 2, Energy: 2}
+		broke.Production = protocol.Cost{Metal: 2, Energy: 1e6} // metal-limited only
 		broke.Storage = protocol.Cost{}
 		c.Def = &broke
 		w.Players[0].Metal.Stored, w.Players[0].Energy.Stored = 0, 0

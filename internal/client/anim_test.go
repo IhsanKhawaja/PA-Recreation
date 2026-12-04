@@ -149,7 +149,7 @@ func TestIdleUnitsStandStill(t *testing.T) {
 	for _, d := range defs.Catalog() {
 		cat[d.ID] = d
 	}
-	for _, id := range []protocol.DefID{defs.BotRaider, defs.Commander, defs.BotHeavy, defs.VehicleTank, defs.VehicleScout} {
+	for _, id := range []protocol.DefID{defs.BotRaider, defs.Commander, defs.BotHeavy, defs.VehicleTank, defs.VehicleAA} {
 		m := models[id]
 		in := animInput{motion: motionOf(cat[id], m), radius: cat[id].Radius, clock: 12.3, phase: 0.4, walk: 0.3, fired: longAgo}
 		var p animPose
@@ -194,7 +194,7 @@ func defInfo(id protocol.DefID) *protocol.DefInfo {
 // A2 reuses the turret and barrel groups: every model with a gun on a
 // turret has both, with the barrels under the turret's pivot.
 func TestTurretGroups(t *testing.T) {
-	for _, id := range []protocol.DefID{defs.VehicleTank, defs.VehicleScout, defs.NavalFrigate, defs.NavalDestroyer, defs.DefenseTurret} {
+	for _, id := range []protocol.DefID{defs.VehicleTank, defs.VehicleAA, defs.NavalFrigate, defs.NavalDestroyer, defs.DefenseTurret} {
 		m := models[id]
 		if !m.rig[grpTurret].used || !m.rig[grpBarrel].used {
 			t.Errorf("%s: turret %v barrel %v, want both", id, m.rig[grpTurret].used, m.rig[grpBarrel].used)

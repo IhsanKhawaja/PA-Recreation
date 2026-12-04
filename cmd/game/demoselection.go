@@ -18,7 +18,7 @@ import (
 var demoSelectionMix = []protocol.DefID{defs.BotFabricator, defs.BotFabricator, defs.AirFabricator, defs.BotFactory}
 
 // demoSelectionCombat are the combat units -demo-selection cycles through.
-var demoSelectionCombat = []protocol.DefID{defs.VehicleTank, defs.BotRaider, defs.VehicleTank, defs.BotHeavy, defs.VehicleScout}
+var demoSelectionCombat = []protocol.DefID{defs.VehicleTank, defs.BotRaider, defs.VehicleTank, defs.BotHeavy, defs.VehicleAA}
 
 // demoSelection scripts a selection-panel screenshot (U4) before the window
 // opens: next to player 1's commander it spawns (world.SpawnUnit, a

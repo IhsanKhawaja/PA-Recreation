@@ -63,7 +63,7 @@ func TestDemoSelection(t *testing.T) {
 			if n[defs.BotFabricator] != 2 || n[defs.AirFabricator] != 1 || n[defs.BotFactory] != 1 || n[defs.Commander] != 1 {
 				t.Errorf("mix = %v", n)
 			}
-			if got := n[defs.VehicleTank] + n[defs.BotRaider] + n[defs.BotHeavy] + n[defs.VehicleScout]; got != 60 {
+			if got := n[defs.VehicleTank] + n[defs.BotRaider] + n[defs.BotHeavy] + n[defs.VehicleAA]; got != 60 {
 				t.Errorf("%d combat units, want 60", got)
 			}
 		})

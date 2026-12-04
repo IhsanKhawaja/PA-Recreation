@@ -51,7 +51,7 @@ func gone(w *World, u *Unit) func() bool { return func() bool { return w.Unit(u.
 func TestTurretKillsBot(t *testing.T) {
 	w, base := combatWorld()
 	turret := spawn(t, w, defs.DefenseTurret, 1, base)
-	bot := spawn(t, w, defs.BotRaider, 2, at(w, base, 100, 0))
+	bot := spawn(t, w, defs.BotRaider, 2, at(w, base, 106, 0))
 	if !inRange(turret, bot) || inRange(bot, turret) || inSight(bot, turret) {
 		t.Fatalf("setup: turret should outrange the bot and be beyond its sight (distance %.1f)", turret.Pos.Sub(bot.Pos).Len())
 	}
@@ -258,7 +258,7 @@ func TestDeadCommanderRemoved(t *testing.T) {
 	allLand(w)
 	c := commander(w, 1)
 	tank := spawn(t, w, defs.VehicleTank, 1, at(w, c.Pos.Norm(), 50, 0))
-	c.Health = 50
+	c.Health = 40
 	if !stepUntil(w, 5*TickRate, gone(w, c)) {
 		t.Fatalf("commander survived (health %.0f)", c.Health)
 	}
@@ -295,7 +295,7 @@ func TestConstructionSiteCanBeKilled(t *testing.T) {
 // through one another.
 func battle(t testing.TB, n int) *World {
 	w, base := combatWorld()
-	kinds := []protocol.DefID{defs.BotRaider, defs.VehicleTank, defs.BotHeavy, defs.VehicleScout, defs.AirFighter}
+	kinds := []protocol.DefID{defs.BotRaider, defs.VehicleTank, defs.BotHeavy, defs.VehicleAA, defs.AirFighter}
 	side := int(math.Ceil(math.Sqrt(float64(n))))
 	var ids [3][]protocol.EntityID
 	for p := protocol.PlayerID(1); p <= 2; p++ {

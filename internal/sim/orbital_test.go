@@ -15,10 +15,10 @@ import (
 var (
 	testSurfaceGun = &defs.Def{ID: "test_surface_gun", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 5, MaxHealth: 1e6,
 		Weapon: defs.Weapon{Damage: 10, Range: 400, Reload: 0.5, ProjectileSpeed: 400,
-			Targets: []protocol.Layer{protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir}}}
+			TargetLayers: protocol.MaskOf(protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir)}}
 	testOrbitalGun = &defs.Def{ID: "test_orbital_gun", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 5, MaxHealth: 1e6,
 		Weapon: defs.Weapon{Damage: 10, Range: 400, Reload: 0.5, ProjectileSpeed: 400,
-			Targets: []protocol.Layer{protocol.LayerOrbital}}}
+			TargetLayers: protocol.MaskOf(protocol.LayerOrbital)}}
 )
 
 // checkOrbit fails unless u is on the orbital sphere with a unit tangent heading.

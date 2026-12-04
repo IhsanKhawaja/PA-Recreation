@@ -72,12 +72,16 @@ const (
 	maxTurrets   = 2
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
 	reserveTicks = 60 * 20
-	firstWave    = 6
-	waveStep     = 2
-	maxWave      = 16
-	wantFabs     = 2 // fabricators per AI (the commander builds too)
-	maxFactories = 6
-	minFactories = 2 // built unconditionally; more only while metal piles up
+	// Waves are sized by the metal cost of their units, not by count, so
+	// they stay as strong when unit costs change (R2a). The first wave is
+	// main's old 6 units at its ~80-metal average; the cap is lower than
+	// main's 16 units because bigger caps stalled games in the 40-seed sweep.
+	firstWaveMetal = 480.0
+	waveStepMetal  = 120.0
+	maxWaveMetal   = 1000.0
+	wantFabs       = 2 // fabricators per AI (the commander builds too)
+	maxFactories   = 6
+	minFactories   = 2 // built unconditionally; more only while metal piles up
 
 	// assistDist is the shared placement rule's: an order this close to an
 	// unfinished structure of the same def and owner joins it rather than overlapping.
@@ -241,7 +245,7 @@ type contact struct {
 // canHit reports whether def's weapon can hit something on layer l.
 func canHit(def protocol.DefID, l protocol.Layer) bool {
 	d := defs.Get(def)
-	return d != nil && d.Weapon.Range > 0 && slices.Contains(d.Weapon.Targets, l)
+	return d != nil && d.Weapon.Range > 0 && d.Weapon.TargetLayers.Has(l)
 }
 
 // Player is one AI-controlled player.
@@ -1363,8 +1367,8 @@ func (p *Player) plan(w *wave) {
 	w.raid, w.target = ok, t.id
 }
 
-// launchWave sends the home units out once there are enough of them, or
-// after waveWait with at least half a wave. Every home unit that can hit the
+// launchWave sends the home units out once their metal cost reaches the wave
+// threshold, or after waveWait with at least half of it. Every home unit that can hit the
 // target goes, including units still walking (a defender whose threat left,
 // a retreating unit within homeRadius): they have move orders but are home
 // units. Units that came back from a broken wave merge into this one this
@@ -1376,13 +1380,15 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 		return cmds
 	}
 	var ids []protocol.EntityID
+	metal := 0.0
 	for _, s := range p.army {
 		if s.role == roleHome && canHit(s.def, t.layer) {
 			ids = append(ids, s.id)
+			metal += defs.Get(s.def).Cost.Metal
 		}
 	}
-	want := min(firstWave+waveStep*p.waves, maxWave)
-	if len(ids) < want && (p.tick < p.lastWave+waveWait || len(ids) < (want+1)/2) {
+	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), maxWaveMetal)
+	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
 		return cmds
 	}
 	p.waves++

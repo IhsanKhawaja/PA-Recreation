@@ -216,14 +216,22 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpTurret, box(colTeamDark, v(0, 0.82, -0.15), v(0.62, 0.36, 0.72))),
 		in(grpBarrel, barrel(colGrey, v(0, 0.84, 0.2), 0.07, 1.0)),
 	),
-	"vehicle_scout": cat(
+	// Skyhook (R2 placeholder on the old scout's wheeled wedge): a raised
+	// launcher block with two glowing missile pods reads as anti-air.
+	"aa_vehicle": cat(
 		in(grpBase, pair(cyl(colDark, v(0.68, 0.25, 0.5), 0.25, 0.2).rotated(0, 0, 90))...),
 		in(grpBase, pair(cyl(colDark, v(0.68, 0.25, -0.5), 0.25, 0.2).rotated(0, 0, 90))...),
 		[]modelPart{
 			wedge(colTeam, v(0, 0.45, 0.05), v(0.8, 0.32, 1.5)),
 		},
-		in(grpTurret, box(colGrey, v(0, 0.7, -0.35), v(0.5, 0.18, 0.4))),
-		in(grpBarrel, barrel(colDark, v(0, 0.72, -0.2), 0.05, 0.9)),
+		in(grpTurret,
+			box(colGrey, v(0, 0.72, -0.35), v(0.6, 0.22, 0.5)),
+			box(colTeamDark, v(0.2, 0.95, -0.3), v(0.18, 0.24, 0.55)),
+			box(colTeamDark, v(-0.2, 0.95, -0.3), v(0.18, 0.24, 0.55)),
+			box(colGlow, v(0.2, 0.95, -0.02), v(0.12, 0.14, 0.04)),
+			box(colGlow, v(-0.2, 0.95, -0.02), v(0.12, 0.14, 0.04)),
+		),
+		in(grpBarrel, barrel(colDark, v(0, 0.74, -0.2), 0.05, 0.9)),
 	),
 	"fab_vehicle": cat(
 		in(grpBase, pair(box(colDark, v(0.6, 0.19, 0), v(0.3, 0.38, 1.3)))...),
@@ -369,6 +377,22 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			box(colTeamDark, v(0, 1.33, -0.15), v(0.4, 0.12, 0.4)),
 		),
 		in(grpBarrel, barrel(colDark, v(0, 1.05, 0.4), 0.09, 0.85)),
+	),
+	// AA Turret (R2 placeholder on the laser tower base): twin missile pods
+	// with glowing tips instead of the laser turret.
+	"aa_turret": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.9, 0.28),
+			cyl(colGrey, v(0, 0.28, 0), 0.42, 0.55),
+		},
+		in(grpTurret,
+			box(colGrey, v(0, 0.95, 0), v(0.5, 0.3, 0.5)),
+			box(colTeam, v(0.35, 1.2, 0.05), v(0.28, 0.4, 0.8)),
+			box(colTeam, v(-0.35, 1.2, 0.05), v(0.28, 0.4, 0.8)),
+			box(colGlow, v(0.35, 1.2, 0.47), v(0.18, 0.24, 0.05)),
+			box(colGlow, v(-0.35, 1.2, 0.47), v(0.18, 0.24, 0.05)),
+		),
+		in(grpBarrel, barrel(colDark, v(0, 1.05, 0.4), 0.06, 0.6)),
 	),
 
 	// Factories: each has its own footprint and silhouette. Bot: a tall arch

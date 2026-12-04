@@ -128,6 +128,7 @@ func TestAntipodalTarget(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := New(DefaultConfig())
 			pl := allLand(w) // only geometry matters
+			clearUnits(w)    // a slow commander (PA speed 8) in the path would only step aside slowly
 			start := mathx.V3(0.3, 0.8, 0.5).Norm()
 			target := start.Neg()
 			if name == "near" {
@@ -141,7 +142,7 @@ func TestAntipodalTarget(t *testing.T) {
 				checkInvariants(t, w, u)
 			}
 			if len(u.Orders) > 0 {
-				t.Fatalf("did not arrive within %d ticks", limit)
+				t.Fatalf("did not arrive within %d ticks: %.1f left, orders %+v", limit, u.Pos.Norm().AngleTo(target)*u.Pos.Len(), u.Orders)
 			}
 			if d := u.Pos.Norm().AngleTo(target) * u.Pos.Len(); d > 2 {
 				t.Fatalf("arrived %v units from target", d)

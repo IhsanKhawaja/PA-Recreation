@@ -102,7 +102,7 @@ func TestAIOrbitalFightersEscortSatellites(t *testing.T) {
 func TestAIFightersEscortBombers(t *testing.T) {
 	sc := newScene(t)
 	p := New(2, sc.td)
-	for i := range firstWave {
+	for i := range unitsFor(defs.AirBomber) {
 		sc.add(2, protocol.EntityID(20+i), defs.AirBomber, sc.at(20, float64(i)), 0)
 	}
 	sc.add(2, 30, defs.AirFighter, sc.at(25, 0), 0)
@@ -110,7 +110,7 @@ func TestAIFightersEscortBombers(t *testing.T) {
 	if len(got) != 1 || slices.Contains(got[0].Units, 30) {
 		t.Fatalf("want a bomber wave without the fighter, got %+v", got)
 	}
-	for i := range firstWave {
+	for i := range unitsFor(defs.AirBomber) {
 		sc.unit(protocol.EntityID(20 + i)).Orders = 1
 		sc.unit(protocol.EntityID(20 + i)).Pos = sc.at(400, 0.1*float64(i))
 	}

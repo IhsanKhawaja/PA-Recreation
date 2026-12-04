@@ -29,6 +29,19 @@ func launch(t *testing.T, sc *scene, p *Player, first protocol.EntityID, n int) 
 	return ids, got[0]
 }
 
+// raidersFor is how many Scrappers it takes to reach metal.
+func raidersFor(metal float64) int {
+	return int(math.Ceil(metal / defs.Get(defs.BotRaider).Cost.Metal))
+}
+
+// unitsFor is how many units of def make a first wave.
+func unitsFor(def protocol.DefID) int {
+	return int(math.Ceil(firstWaveMetal / defs.Get(def).Cost.Metal))
+}
+
+// firstWave is the number of Scrappers that launches the first wave.
+var firstWave = raidersFor(firstWaveMetal)
+
 // moves returns the move commands in cmds.
 func moves(cmds []protocol.Command) []protocol.Command {
 	var out []protocol.Command
@@ -50,15 +63,16 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 		sc.unit(id).Pos = sc.at(800, float64(i)*0.05)
 	}
 	// Exactly half left: keep fighting.
-	for _, id := range wave[:3] {
+	half := firstWave / 2
+	for _, id := range wave[:half] {
 		sc.remove(id)
 	}
 	if got := moves(p.Think(sc.snap(20))); len(got) != 0 {
 		t.Fatalf("half a wave retreated: %+v", got)
 	}
-	// Below half: the two survivors go home.
-	sc.remove(wave[3])
-	survivors := wave[4:]
+	// Below half: the survivors go home.
+	sc.remove(wave[half])
+	survivors := wave[half+1:]
 	base := sc.base.Scale(sc.td.Radius)
 	got := moves(p.Think(sc.snap(40)))
 	if len(got) != 1 || !slices.Equal(got[0].Units, survivors) {
@@ -77,8 +91,8 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 	}
 	p.Think(sc.snap(80))
 	var next []protocol.EntityID
-	for i := range firstWave + waveStep - len(survivors) {
-		id := protocol.EntityID(30 + i)
+	for i := range raidersFor(firstWaveMetal+waveStepMetal) - len(survivors) {
+		id := protocol.EntityID(100 + i)
 		next = append(next, id)
 		sc.add(2, id, defs.BotRaider, sc.at(20, float64(i)), 0)
 	}
@@ -99,12 +113,12 @@ func TestAIRaidsOutlyingExtractor(t *testing.T) {
 		sc.add(1, 60, defs.MetalExtractor, sc.at(far-400, 0), 0)   // outlying, unguarded: the raid target
 		sc.add(1, 61, defs.MetalExtractor, sc.at(far-100, 1), 0)   // too close to the commander
 		sc.add(1, 62, defs.MetalExtractor, sc.at(far-450, 0.5), 0) // nearer the wave, but guarded
-		for i := range 4 {
+		for i := range 12 {
 			sc.add(1, protocol.EntityID(80+i), defs.VehicleTank, sc.at(far-450, 0.5+0.02*float64(i+1)), 0)
 		}
 		if defended {
-			for i := range 8 {
-				sc.add(1, protocol.EntityID(70+i), defs.VehicleTank, sc.at(far-40, float64(i)), 0)
+			for i := range 24 {
+				sc.add(1, protocol.EntityID(200+i), defs.VehicleTank, sc.at(far-40, float64(i)), 0)
 			}
 		}
 		return sc, New(2, sc.td)

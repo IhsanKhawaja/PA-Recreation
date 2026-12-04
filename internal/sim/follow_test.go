@@ -44,7 +44,7 @@ func leaderTicks(t *testing.T, w *World, c *Unit, each func()) int {
 	leaderRoute(w, c, 250)
 	n := 0
 	for len(c.Orders) > 0 {
-		if n > 60*TickRate {
+		if n > 180*TickRate {
 			t.Fatalf("commander did not finish its route")
 		}
 		w.Step(nil)
@@ -61,10 +61,10 @@ func TestFollowSpreadKeepsUpWithoutBlocking(t *testing.T) {
 		def     protocol.DefID
 		maxDist float64 // follower-commander distance allowed while it moves
 	}{
-		// Scouts (45) are faster than the commander (30): they keep their slots.
-		{defs.VehicleScout, 60},
-		// Tanks (22) are slower: they trail by up to the speed gap times the
-		// leg time (8/s × ~9 s), then catch up when it turns back or stops.
+		// Scrappers (40) are faster than the commander (30): they keep their slots.
+		{defs.BotRaider, 60},
+		// Tanks (20) are slower: they trail by up to the speed gap times the
+		// leg time (10/s × ~9 s), then catch up when it turns back or stops.
 		{defs.VehicleTank, 130},
 	} {
 		t.Run(defs.Get(tc.def).Name, func(t *testing.T) {
@@ -150,11 +150,11 @@ func TestFollowEndsWhenTargetDiesMidMove(t *testing.T) {
 	w := New(DefaultConfig())
 	allLand(w)
 	c := commander(w, 0)
-	leader := w.SpawnUnit(defs.Get(defs.VehicleScout), c.Owner, c.Body, nearDir(w, c.Pos.Norm(), 60))
+	leader := w.SpawnUnit(defs.Get(defs.VehicleAA), c.Owner, c.Body, nearDir(w, c.Pos.Norm(), 60))
 	var fs []*Unit
 	var ids []protocol.EntityID
 	for i := range 4 {
-		f := w.SpawnUnit(defs.Get(defs.VehicleScout), c.Owner, c.Body, nearDir(w, leader.Pos.Norm(), float64(-20-12*i)))
+		f := w.SpawnUnit(defs.Get(defs.VehicleAA), c.Owner, c.Body, nearDir(w, leader.Pos.Norm(), float64(-20-12*i)))
 		fs, ids = append(fs, f), append(ids, f.ID)
 	}
 	w.Step([]protocol.Command{{Player: c.Owner, Kind: protocol.CmdFollow, Units: ids, Target: leader.ID}})

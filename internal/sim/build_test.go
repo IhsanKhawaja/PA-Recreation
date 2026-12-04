@@ -97,10 +97,10 @@ func TestBuildTimeMatchesBuildRate(t *testing.T) {
 	e := structuresOf(w, defs.EnergyPlant)[0]
 	ticks := 0
 	stepUntil(w, 60*TickRate, func() bool { ticks++; return e.Built >= 1 })
-	// (metal + energy) / build rate seconds of progress, plus the placement
-	// tick: (100 + 25) / 20 = 6.25 s = 125 ticks with the E1 numbers.
+	// metal / build rate seconds of progress (PA: build rate is metal per
+	// second), plus the placement tick: 400 / 30 = 13.3 s = 267 ticks.
 	d := defs.Get(defs.EnergyPlant)
-	want := int(math.Round((d.Cost.Metal + d.Cost.Energy) / c.Def.BuildRate * TickRate))
+	want := int(math.Round(d.Cost.Metal / c.Def.BuildRate * TickRate))
 	if ticks < want-1 || ticks > want+3 {
 		t.Fatalf("energy plant took %d ticks, want ~%d", ticks, want)
 	}
@@ -249,8 +249,8 @@ func TestGroupBuildAssists(t *testing.T) {
 	if len(e) != 1 || e[0].Built < 1 {
 		t.Fatalf("want one finished plant, got %v", e)
 	}
-	// Combined rate 30 → 200/30 ≈ 6.7 s instead of 10 s.
-	if w.Tick() > 8*TickRate {
+	// Combined rate 37 → 400/37 ≈ 10.8 s instead of 13.3 s alone.
+	if alone := defs.Get(defs.EnergyPlant).Cost.Metal / c.Def.BuildRate; w.Tick() >= uint64(alone*TickRate) {
 		t.Fatalf("assist did not speed up the build: %d ticks", w.Tick())
 	}
 }
@@ -273,7 +273,7 @@ func TestStallAndResume(t *testing.T) {
 	if e.Built != 0 {
 		t.Fatalf("build progressed with no resources: %v", e.Built)
 	}
-	broke.Production = protocol.Cost{Metal: 100, Energy: 100}
+	broke.Production = protocol.Cost{Metal: 100, Energy: 5000} // the commander drains 58 E per metal
 	if !stepUntil(w, 30*TickRate, func() bool { return e.Built >= 1 }) {
 		t.Fatalf("build did not resume: %v", e.Built)
 	}
@@ -387,9 +387,9 @@ func TestCancelQueue(t *testing.T) {
 	allLand(w)
 	f := factoryFor(t, w, defs.VehicleFactory)
 	queue(w, f, defs.VehicleTank, 3, false)
-	queue(w, f, defs.VehicleScout, 1, false)
+	queue(w, f, defs.VehicleAA, 1, false)
 	queue(w, f, defs.VehicleTank, 2, true) // cancels the two most recent tanks
-	if want := []protocol.DefID{defs.VehicleTank, defs.VehicleScout}; !equalIDs(f.Queue, want) {
+	if want := []protocol.DefID{defs.VehicleTank, defs.VehicleAA}; !equalIDs(f.Queue, want) {
 		t.Fatalf("queue %v, want %v", f.Queue, want)
 	}
 	for range 40 {
@@ -400,10 +400,10 @@ func TestCancelQueue(t *testing.T) {
 	}
 	queue(w, f, defs.VehicleTank, 1, true) // cancel the tank in production
 	w.Step(nil)
-	if !equalIDs(f.Queue, []protocol.DefID{defs.VehicleScout}) {
+	if !equalIDs(f.Queue, []protocol.DefID{defs.VehicleAA}) {
 		t.Fatalf("queue %v", f.Queue)
 	}
-	if f.build.def != defs.VehicleScout || f.build.progress > 0.01 {
+	if f.build.def != defs.VehicleAA || f.build.progress > 0.015 {
 		t.Fatalf("progress not reset after cancelling the current item: %+v", f.build)
 	}
 }
@@ -483,7 +483,7 @@ func TestSnapshotCarriesFactoryQueue(t *testing.T) {
 	allLand(w)
 	f := factoryFor(t, w, defs.VehicleFactory)
 	queue(w, f, defs.VehicleTank, 2, false)
-	queue(w, f, defs.VehicleScout, 1, false)
+	queue(w, f, defs.VehicleAA, 1, false)
 	var got []protocol.DefID
 	snap := w.Snapshot()
 	for _, u := range snap.Units {
@@ -491,12 +491,12 @@ func TestSnapshotCarriesFactoryQueue(t *testing.T) {
 			got = u.Queue
 		}
 	}
-	want := []protocol.DefID{defs.VehicleTank, defs.VehicleTank, defs.VehicleScout}
+	want := []protocol.DefID{defs.VehicleTank, defs.VehicleTank, defs.VehicleAA}
 	if !equalIDs(got, want) {
 		t.Fatalf("snapshot queue %v, want %v", got, want)
 	}
 	// The snapshot must not share memory with the World.
-	got[0] = defs.VehicleScout
+	got[0] = defs.VehicleAA
 	if f.Queue[0] != defs.VehicleTank {
 		t.Fatal("snapshot queue aliases the factory's queue")
 	}

@@ -258,11 +258,11 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("zero damage", func(tab []Def) { find(tab, VehicleTank).Weapon.Damage = 0 })
 	mutate("zero reload", func(tab []Def) { find(tab, BotRaider).Weapon.Reload = 0 })
 	mutate("negative projectile speed", func(tab []Def) { find(tab, DefenseTurret).Weapon.ProjectileSpeed = -1 })
-	mutate("no target layers", func(tab []Def) { find(tab, AirFighter).Weapon.Targets = nil })
+	mutate("no target layers", func(tab []Def) { find(tab, AirFighter).Weapon.TargetLayers = 0 })
 	mutate("fixed-weapon structure", func(tab []Def) { find(tab, DefenseTurret).Turreted = false })
 	mutate("unarmed turret", func(tab []Def) { find(tab, BotFabricator).Turreted = true })
 	mutate("unknown target layer", func(tab []Def) {
-		find(tab, AirFighter).Weapon.Targets = []protocol.Layer{protocol.LayerNone}
+		find(tab, AirFighter).Weapon.TargetLayers = protocol.MaskOf(protocol.LayerNone)
 	})
 	mutate("orbital chassis on air", func(tab []Def) { find(tab, AirFighter).Chassis = protocol.ChassisOrbital })
 	mutate("orbital layer on a bot chassis", func(tab []Def) { find(tab, OrbitalFighter).Chassis = protocol.ChassisSphere })
@@ -273,6 +273,8 @@ func TestValidateCatchesErrors(t *testing.T) {
 		d := find(tab, BotRaider)
 		d.CanTransfer, d.TransferSpeed = true, 100
 	})
+	mutate("builder without energy ratio", func(tab []Def) { find(tab, BotFabricator).EnergyPerMetal = 0 })
+	mutate("energy ratio on a factory", func(tab []Def) { find(tab, BotFactory).EnergyPerMetal = 50 })
 	mutate("transfer without speed", func(tab []Def) { find(tab, OrbitalLander).TransferSpeed = 0 })
 	mutate("lands as a structure", func(tab []Def) { find(tab, OrbitalLander).LandsAs = MetalExtractor })
 	mutate("lands as unknown", func(tab []Def) { find(tab, OrbitalLander).LandsAs = "nope" })
@@ -290,24 +292,27 @@ func TestWeaponStats(t *testing.T) {
 			continue
 		}
 		armed++
-		if w.Damage <= 0 || w.Reload <= 0 || w.ProjectileSpeed < 0 || len(w.Targets) == 0 {
+		if w.Damage <= 0 || w.Reload <= 0 || w.ProjectileSpeed < 0 || w.TargetLayers == 0 {
 			t.Errorf("%s: bad weapon %+v", d.ID, w)
 		}
-		if d.Layer == protocol.LayerAir && slices.Contains(w.Targets, protocol.LayerLand) && w.Range <= 30 {
+		if d.Layer == protocol.LayerAir && w.TargetLayers.Has(protocol.LayerLand) && w.Range <= 30 {
 			t.Errorf("%s: air-to-ground range %v cannot reach the ground from altitude", d.ID, w.Range)
 		}
 	}
 	if armed < 10 {
 		t.Errorf("only %d armed defs; the commander, turret and 8 combat units should all be armed", armed)
 	}
-	hitsAir := func(id protocol.DefID) bool { return slices.Contains(Get(id).Weapon.Targets, protocol.LayerAir) }
-	for _, id := range []protocol.DefID{DefenseTurret, BotRaider, BotHeavy, VehicleScout, VehicleTank, AirBomber} {
+	hitsAir := func(id protocol.DefID) bool { return Get(id).Weapon.TargetLayers.Has(protocol.LayerAir) }
+	for _, id := range []protocol.DefID{DefenseTurret, BotRaider, BotHeavy, VehicleTank, AirBomber} {
 		if hitsAir(id) {
 			t.Errorf("%s should not hit air", id)
 		}
 	}
-	if f := Get(AirFighter).Weapon.Targets; !slices.Equal(f, []protocol.Layer{protocol.LayerAir}) {
-		t.Errorf("fighter targets %v, want air only", f)
+	// R2: AA weapons hit only air.
+	for _, id := range []protocol.DefID{AirFighter, VehicleAA, AATurret} {
+		if f := Get(id).Weapon.TargetLayers; f != protocol.MaskOf(protocol.LayerAir) {
+			t.Errorf("%s targets %v, want air only", id, f.Layers())
+		}
 	}
 	if !hitsAir(Commander) || !hitsAir(NavalFrigate) {
 		t.Error("commander and frigate should hit air")
@@ -376,7 +381,7 @@ func TestEnergyDirection(t *testing.T) {
 // orbital fighter carry fixed weapons. Unarmed defs have no turret.
 func TestTurretedTable(t *testing.T) {
 	want := map[protocol.DefID]bool{
-		DefenseTurret: true, VehicleScout: true, VehicleTank: true,
+		DefenseTurret: true, AATurret: true, VehicleAA: true, VehicleTank: true,
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 	}
 	for _, d := range All {

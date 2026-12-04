@@ -141,7 +141,7 @@ func TestAIDefendsStructures(t *testing.T) {
 	sc.add(2, 10, defs.BotRaider, sc.at(20, 0), 0)
 	p.Think(sc.snap(0))
 	enemy := sc.at(580, 0)
-	sc.add(1, 50, defs.VehicleScout, enemy, 1)
+	sc.add(1, 50, defs.VehicleAA, enemy, 1)
 	got := army(p.Think(sc.snap(20)))
 	if len(got) != 1 || got[0].Pos != enemy {
 		t.Fatalf("want attack-move at the raider near the extractor, got %+v", got)

@@ -28,7 +28,7 @@ func tipFor(t *testing.T, id string, rate float64) string {
 
 func TestTooltipExtractorShowsProduction(t *testing.T) {
 	s := tipFor(t, "metal_extractor", 20)
-	for _, want := range []string{"Metal Extractor", "Produces +6 metal/s", "Cost: 100 metal  25 energy", "Build time: 6s", "metal spot"} {
+	for _, want := range []string{"Metal Extractor", "Produces +7 metal/s", "Cost: 170 metal  40 energy", "Build time: 8s", "metal spot"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
@@ -37,8 +37,8 @@ func TestTooltipExtractorShowsProduction(t *testing.T) {
 
 func TestTooltipTankShowsDPS(t *testing.T) {
 	s := tipFor(t, "light_tank", 0)
-	// 70 damage every 2s = 35 DPS.
-	for _, want := range []string{"70 dmg/hit, 35 DPS", "Range 100", "land/naval", "HP 900", "Speed 22"} {
+	// 57.5 damage every 1.25s = 46 DPS (PA's Ant).
+	for _, want := range []string{"57.5 dmg/hit, 46 DPS", "Range 100", "land/naval", "HP 250", "Speed 10"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
