@@ -94,11 +94,21 @@ type Config struct {
 	// Restart, if set, builds a fresh game (same seed, so the same terrain
 	// and catalog) for Enter on the game-over screen. nil = no restart.
 	Restart func() Sim
+
+	// MainMenu (G11) starts on the main menu; the Sim passed to New is the
+	// menu's background battle. NewGame builds the real game from the setup
+	// screen; MenuBackground builds a fresh background battle for the
+	// game-over "Return to menu" button (nil = no button).
+	MainMenu       bool
+	NewGame        func(GameSetup) (Sim, []protocol.TerrainData)
+	MenuBackground func() (Sim, []protocol.TerrainData)
 }
 
 // App owns the window, camera and render state.
 type App struct {
+	sky      skybox // skyboxdraw.go (SK1)
 	cfg      Config
+	menu     mainMenu    // mainmenu.go (G11)
 	tip      *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim      Sim
 	terrain  []protocol.TerrainData
@@ -129,6 +139,7 @@ type App struct {
 	pause      pauseState                          // pause menu / Settings panel (pausemenu.go); open = sim paused
 	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
+	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
 	unitR      *unitRenderer
 	icons      *iconSet    // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
 	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
@@ -159,7 +170,7 @@ const maxStepsPerFrame = 5
 // New creates an App. terrain (every body's terrain) and catalog (every
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
-	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}}
+	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
 		if err != nil {
@@ -262,6 +273,10 @@ func (a *App) Run() {
 	defer a.light.unload()
 	a.unitR = newUnitRenderer(a.light)
 	defer a.unitR.unload()
+	if r, err := newAtmoRenderer(); err == nil { // AT1: a failed shader just means no air
+		a.atmo = r
+		defer r.unload()
+	}
 	if a.cfg.DemoLineup {
 		a.runLineup()
 		return
@@ -298,6 +313,7 @@ func (a *App) Run() {
 			timed++
 			timedSum += frame
 		}
+		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
 		a.demoPause(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
@@ -320,7 +336,12 @@ func (a *App) Run() {
 		}
 		alpha := a.acc / dt
 
-		a.updateSystemCam(frame, alpha, a.camControls(paused))
+		if a.menuOn() {
+			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
+			a.cam.Orbit(frame*0.04, 0) // the background battle slowly turns
+		} else {
+			a.updateSystemCam(frame, alpha, a.camControls(paused))
+		}
 		a.rightDragInput(paused) // CAM3
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
@@ -329,6 +350,8 @@ func (a *App) Run() {
 		a.updateHover(alpha)
 		if paused {
 			a.pauseInput() // the menu is modal: no selection or orders
+		} else if a.menuOn() {
+			a.pressed = a.pressed[:0] // the main menu takes no game input
 		} else {
 			a.handleInput(alpha)
 		}
@@ -450,6 +473,7 @@ func (a *App) draw(alpha float64) {
 
 	cam := a.camera3D()
 	rl.BeginMode3D(cam)
+	a.drawSkybox(cam)   // SK1
 	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
 	a.drawSun(cam)
 	if a.sys.mix > 0 {
@@ -465,7 +489,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
-	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
+	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
 		a.drawLights(alpha) // lights.go (L2): additive light pools
 		a.drawUnits()
 		a.drawBuildBeams()
@@ -477,13 +501,20 @@ func (a *App) draw(alpha float64) {
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
 		a.drawShadows(alpha)     // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
+	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
 	rl.EndMode3D()
 	a.endScene() // studio light for the selection panel's 3D icons
 	if a.showStratIcons() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
 	}
-	if !a.iconMode && a.sys.mix < 0.3 {
+	if !a.iconMode && a.sys.mix < 0.3 && !a.menuOn() {
 		a.drawBars()
+	}
+	if a.menuOn() {
+		a.drawMainMenu()  // mainmenu.go (G11)
+		a.drawPauseMenu() // Settings, opened from the menu
+		rl.EndDrawing()
+		return
 	}
 
 	rl.DrawFPS(12, 12)
@@ -521,7 +552,8 @@ func (a *App) draw(alpha float64) {
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}
-	a.drawGameOver()  // gameover.go: on top of the game
-	a.drawPauseMenu() // pausemenudraw.go: on top of everything
+	a.drawGameOver()     // gameover.go: on top of the game
+	a.drawReturnToMenu() // mainmenu.go (G11)
+	a.drawPauseMenu()    // pausemenudraw.go: on top of everything
 	rl.EndDrawing()
 }

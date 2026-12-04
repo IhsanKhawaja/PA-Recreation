@@ -207,7 +207,8 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	}
 }
 
-// showStratIcons is whether this frame draws icons instead of 3D models.
+// showStratIcons is whether this frame draws 2D icons over the 3D models
+// (zoomed-out icon view or the "Icons at all times" setting; same overlay, AT1).
 func (a *App) showStratIcons() bool {
 	return (a.iconMode || a.settings.Graphics.AlwaysIcons) && a.sys.mix < 0.3
 }
@@ -231,7 +232,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			continue
 		}
 		p := rl.GetWorldToScreen(vec(v.center), camera)
-		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info)), iconGhostTint(v.state.Owner))
+		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len())), iconGhostTint(v.state.Owner))
 	}
 	for pass := 0; pass < 2; pass++ {
 		for i := range a.units {
@@ -240,7 +241,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			if !p.Visible || (v.info.Kind == protocol.DefStructure) != (pass == 0) {
 				continue
 			}
-			size := float32(iconScreenPx(v.info))
+			size := float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len()))
 			x, y := float32(p.Screen.X), float32(p.Screen.Y)
 			tint := teamColors[int(v.state.Owner)%len(teamColors)]
 			tint.A = iconAlpha(255)

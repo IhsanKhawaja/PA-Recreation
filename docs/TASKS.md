@@ -404,6 +404,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Follow-ups: right-drag tilt is not in the U1 action map (it is a mouse binding, the map is keys only); system view hides units instead of drawing markers; double-click on a body in system view does not re-focus yet (zoom in only).
   - [ ] **G10: box select picks combat or support by majority** 👁.
   - [x] **G10: box select picks combat or support by majority** 👁.
+  - [x] **G11: main menu and game setup screen** 👁. Menu (Play/Settings/Quit) over an AI-vs-AI battle, setup (seed, size 32/45/64, you vs AI or AI vs AI, 1-2 planets), Return to menu on game over. Follow-ups: pause menu "Main Menu" button; no unit tests for the menu UI.
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.
@@ -453,4 +454,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Fabrication icons upside down + hologram effect ~30% weaker (client/holo-icon-fix): hologram bake pass now flips once (bakeSrcRect); tint 1.0->0.7, scanline 0.20->0.14, rim x0.7.
   - [x] **CAM4: system camera fixes** 👁. Blended camera now uses the system camera's up (the sun flip / inverted middle-drag), right-drag moves the camera in system view only, zooming out keeps eye and look direction. Follow-ups: none.
   - [x] **CAM5: tilt follows zoom** 👁. Planet view tilt eases (quadratic) from 6.7° at max zoom-out to 80° (10° under the horizon) at closest zoom; `OrbitCamera.TiltOff` adds a user offset, total clamped to [0, 80°]. Follow-ups: nothing drives `TiltOff` yet; help line still clips at 1280px.
+  - [x] **SK1: galaxy skybox** 👁. Procedural sky (faint Milky Way band, muted dusky-blue/purple/teal nebulae, 6000 point stars of alpha 0.02-0.10) computed per pixel in a fragment shader on a camera-centred inside-out sphere, drawn first with no depth. Brightness capped by `skyStrength` (0.18) in `skybox.go`. Follow-ups: none.
+  - [x] **AT1 👁🔒: atmospheres on non-moon planets** (v2 after Ihsan's review). Additive `protocol.TerrainData.Atmosphere` (height, density, color; zero = airless) plus `AirAltitude`/`OrbitAltitude`. Home atmosphere height 0.40 ± 0.05 R per seed (SplitMix hash of seed and body, not the world RNG); moon airless. Soft exponential density that reaches 0 at the shell top (16-step ray integration in the shader). Air cruises at 0.9 × atmosphere height (`AirAltitudeFactor`; defs keep their ratios via `defs.AirCruise`); the moon keeps the def's 70. I1 icon view starts at the air altitude (exit at 0.9×). CAM5 tilt eases 80° → 4.5° at the halfway altitude between the air and orbital layers and holds 4.5° beyond it. Icon view now overlays the 2D icons on the 3D models (with S3 shadows and L2 lights) instead of replacing them; health bars stay hidden there.
+    - [x] AT1 decision (Ihsan): orbital layer now flies at the per-body `OrbitAltitude` (Radius + 2.5 x atmosphere height; the airless moon keeps 1.3 R). Orbital range is measured from the ground point below, like air (`Unit.Alt` = orbit altitude, `rangePos`). Laser satellite keeps range 200.
+    - [ ] Follow-up (AT1): seed 31 of the 40-seed sweep is still unfinished at 40000 ticks (a stalemate; it ended at 45494 before this change).
+    - [ ] Follow-up (AT1): with icons from the air altitude up, the 3D-model view is always below the air units, which fly at or above the camera.
+    - [ ] Follow-up (AT1): drawing models under the icons costs ~8 ms/frame at 500 units in icon view (2.2 → 10.6 ms, still ~95 FPS uncapped). Culling models below a pixel size when zoomed far out would win it back.
+    - [ ] Follow-up (AT1): `-demo-air` fails on main too ("units not built after 24000 ticks").
+    - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). The moon's eclipse shadow does not darken the air.
 

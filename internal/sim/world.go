@@ -73,6 +73,8 @@ type Body struct {
 	Terrain *planet.Planet // nil for bodies without terrain
 	Nav     *nav.Mesh      // pathfinding graph built from Terrain at load; nil without terrain
 	Orbit   *Orbit         // circular orbit around a parent body; nil = Pos integrates Vel
+
+	Atmosphere protocol.Atmosphere // render-only air shell (AT1); zero = airless
 }
 
 // Player is one participant.
@@ -140,7 +142,7 @@ func New(cfg Config) *World {
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
 	})
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg)})
+	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(cfg.Seed, 1)})
 	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
