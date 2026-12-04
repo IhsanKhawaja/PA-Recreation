@@ -5,13 +5,13 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"os"
 	"runtime"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 func init() {
@@ -76,16 +76,20 @@ func main() {
 
 	// -demo-battle plays AI vs AI (commands only), finds the game's biggest
 	// fight, replays a fresh world to it, and aims the camera at it unless
-	// -yaw/-pitch say otherwise.
+	// -yaw/-pitch say otherwise. If it finds no fight it exits non-zero
+	// (runDemoBattle prints why) rather than saving an unaimed capture.
 	if home, found := homeTerrain(terrain); *demoBattle && *shot != "" && found {
 		newWorld := func() (*sim.World, client.Sim) {
 			w, g, _ := newGame(*seed, *useAI, *moon)
 			return w, g
 		}
-		var dir mathx.Vec3
-		var ok bool
-		world, game, dir, ok = runDemoBattle(newWorld, home)
-		if ok && *yaw == 0 && *pitch == 0 {
+		w, g, dir, ok := runDemoBattle(newWorld, home, demoBattleMinShots)
+		if !ok {
+			fmt.Fprintln(os.Stderr, "demo-battle: failed, no screenshot saved")
+			os.Exit(1)
+		}
+		world, game = w, g
+		if *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
 				*dist = 1.5

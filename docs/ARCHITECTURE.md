@@ -264,8 +264,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     anything in range but never stop or chase; idle and attack-moving units also engage within sight (above).
   - **Facing (T15, `face`):** a stationary mobile unit (not `moving()`: idle, holding an attack-move,
     attacking in range, building) turns its `Forward` toward its target at its `TurnRate` and fires only
-    when the target is within ±30° (`FireArcCos`). Moving units fire in any direction (as if turreted),
-    structures always do, and so does a unit whose target is almost straight above or below it (horizontal
+    when the target is within ±30° (`FireArcCos`). While moving (A3) it depends on `Def.Turreted`: a
+    turreted unit fires in any direction and its hull follows its path; a fixed-weapon land unit (bots,
+    the commander) strafes, turning only its body (`combatState.facing`, hashed) toward the target while
+    its heading (`Forward`) keeps following the path, walking at `strafeSpeed` (100/70/50% forward/side/
+    back) and firing within the arc; other fixed-weapon units (fighters, bombers, orbital fighter)
+    don't turn off course and fire only when the target is within the arc of their heading. With no
+    target the body turns back to the heading (`relaxFacing`). `Unit.Facing()` (the body) is what the
+    snapshot reports as `UnitState.Forward`. Structures always fire in any direction (armed ones must be
+    `Turreted`), and so does a unit whose target is almost straight above or below it (horizontal
     distance within the two radii, e.g. a bomber over its target). With `TurnRate` 2π the worst case delays
     a shot by ~0.4 s.
   - **Shots:** a ready weapon (`cooldown` = `round(Reload·20)` ticks) fires a `Projectile` (own

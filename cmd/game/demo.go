@@ -233,7 +233,11 @@ func demoOrbital(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 const demoBattleMaxTicks = 40 * 60 * sim.TickRate
 
 // demoBattleMinShots is the fewest projectiles near one spot that
-// runDemoBattle accepts as a fight worth a screenshot.
+// runDemoBattle accepts as a fight worth a screenshot. It was 9 when the
+// demo stopped at the first fight that big, but after E1/G4 the AI games on
+// seeds 1, 2, 3 and 6 never got past 7-8 shots at once. runDemoBattle now
+// picks the game's biggest fight anyway, so this is only a floor against
+// capturing a lone stray shot: 4 still means several units firing together.
 const demoBattleMinShots = 4
 
 // runDemoBattle scripts a combat screenshot before the window opens: the
@@ -247,9 +251,10 @@ const demoBattleMinShots = 4
 // the most projectiles within demoBattleRadius of each other (the earliest
 // on a tie). Pass 2 replays a fresh world from newWorld to that tick (the
 // sim and AI are deterministic) and returns that world and game, with the
-// fight's planet-local direction for the camera. It fails with a message if
-// the best fight has fewer than demoBattleMinShots shots.
-func runDemoBattle(newWorld func() (*sim.World, client.Sim), td protocol.TerrainData) (*sim.World, client.Sim, mathx.Vec3, bool) {
+// fight's planet-local direction for the camera. It fails, printing why and
+// returning nil world and game, if the best fight has fewer than minShots
+// shots or the replay diverges.
+func runDemoBattle(newWorld func() (*sim.World, client.Sim), td protocol.TerrainData, minShots int) (*sim.World, client.Sim, mathx.Vec3, bool) {
 	start := func() (*sim.World, client.Sim, *ai.Driver) {
 		w, g := newWorld()
 		return w, g, ai.NewDriver(g, ai.New(w.Players[0].ID, td))
@@ -265,10 +270,10 @@ func runDemoBattle(newWorld func() (*sim.World, client.Sim), td protocol.Terrain
 			bestTick, bestN = tick, n
 		}
 	}
-	if bestN < demoBattleMinShots {
+	if bestN < minShots {
 		fmt.Fprintf(os.Stderr, "demo-battle: no fight with %d+ shots near one spot in %d ticks (best %d)\n",
-			demoBattleMinShots, w.Tick(), bestN)
-		return w, g, mathx.Vec3{}, false
+			minShots, w.Tick(), bestN)
+		return nil, nil, mathx.Vec3{}, false
 	}
 	w, g, drv = start()
 	for range bestTick {
@@ -277,7 +282,7 @@ func runDemoBattle(newWorld func() (*sim.World, client.Sim), td protocol.Terrain
 	dir, n := densestShots(g.Snapshot().Projectiles)
 	if n != bestN {
 		fmt.Fprintf(os.Stderr, "demo-battle: replay diverged at tick %d (%d shots, want %d)\n", bestTick, n, bestN)
-		return w, g, mathx.Vec3{}, false
+		return nil, nil, mathx.Vec3{}, false
 	}
 	fmt.Fprintf(os.Stderr, "demo-battle: %d shots in flight near one spot after %d ticks\n", n, bestTick)
 	return w, g, dir, true
