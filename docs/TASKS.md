@@ -206,7 +206,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (V1): no move-order click marker exists yet. V2's markers should be built on `decalBatch.ring`.
   - [ ] **V2** — order lines and markers for selected units 👁 🔒 (needs P1).
   - [ ] **V3** — holograms for queued buildings 👁 🔒 (needs P1 and V5).
-  - [ ] **V4** — build beam from builder to target, dimmer at low efficiency 👁.
+  - [x] **V4** — build beam from builder to target, dimmer at low efficiency 👁. `client/buildbeam.go`: a beam per build nozzle while `UnitState.Building != 0`; producing factories (and builders assisting them) beam to a build point in front of the factory; below 100% efficiency (min of metal and energy) beams get thinner and flicker from the frame clock. All beams are one instanced draw. `-demo-beams full|low`; screenshots `docs/screenshots/v4-beams-before.png`, `v4-beams-full.png`, `v4-beams-low.png`.
+    - [ ] Follow-up (V4): the beam's color is fixed (one instanced draw has one color), so "weaker" is thinner and flickering, not dimmer. A per-instance color/alpha attribute in the instanced shader would allow a real fade.
+    - [ ] Follow-up (V4): no spark/glow at the beam's end or at the factory build point. That would be a second instanced draw (sphere).
+    - [ ] Follow-up (V4): when A4 animates builder arms, `beamFor` should read the animated nozzle transform instead of the static `model.local`.
 - **Client: UI**
   - [x] **U3** — net rate on the resource bar, with the breakdown on hover. Each bar shows `METAL 299/500  -3.0/s` (net = snapshot `Income − Demand`; green up, red down, white when it rounds to 0.0). Hover shows income, spending, net and build efficiency %; the low-resource warning stays. Pure helpers in `hud.go` (`netRate`, `formatRate`, `rateSign`, `resourceTooltip`, `lowResourceWarning`, `resourceBarRects`), tested in `hud_test.go`. Screenshots `docs/screenshots/u3-before.png`, `u3-after.png`, `u3-after-tooltip.png`.
     - [ ] Follow-up (U3): the efficiency % (tooltip and warning) is the client's estimate from the snapshot (`min(1, (stored + income·dt) / (demand·dt))` on post-tick storage), not the factor the sim granted that tick. Exact would need an additive `Efficiency` field on `protocol.Resource`; fold it into a later protocol batch if the estimate is ever visibly off.
@@ -262,7 +265,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - A moving unit fires in any direction without visibly aiming.
   - A stationary unit turns its whole body toward the target.
   - There are no animations.
-  - [ ] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it.
+  - [x] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it. *Done in A1: filled for every armed unit and structure; `Forward` (already in `UnitState`) stays the hull facing, so no extra field was needed.*
+    - [ ] Follow-up (A1, for G7): `WeaponTarget` can name an entity the viewer cannot see (a unit with weapon range beyond its team's vision). That leaks only an ID, not a position, but G7 may want to zero it when the target is filtered out. A2 must handle a target missing from `Units` either way.
   - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
     - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
     - Covers tanks, ships, the defense turret, and any other model with a turret.

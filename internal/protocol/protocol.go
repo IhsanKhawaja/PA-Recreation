@@ -237,6 +237,20 @@ type UnitState struct {
 
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
+
+	// WeaponTarget is the entity this unit's weapon is aimed at this tick
+	// (A1, for turret aim); 0 = none (unarmed, idle, or no valid target in
+	// range). It is set for every armed unit and structure, including the
+	// defense turret. The weapon points from Pos toward the target's Pos;
+	// Forward stays the hull facing, so the client can turn a turret or
+	// barrel separately from the body.
+	//
+	// The target may be missing from the same Snapshot. Once fog of war
+	// (G7) filters snapshots, a visible unit can aim at something outside the
+	// Viewer's vision, and the target may also have died this tick. Clients
+	// must treat a WeaponTarget not found in Units as "aim unknown" (for
+	// example keep the last aim or fall back to Forward), never as an error.
+	WeaponTarget EntityID
 }
 
 // PlayerState is one player's economy and status.

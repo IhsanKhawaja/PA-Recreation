@@ -649,6 +649,17 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   - **A2 hook:** `animInput.aiming`/`aimYaw[i]` (heading relative to the hull, + = right) turns turret i
     from its `restYaw`; A4 never sets it.
 
+**Build beams (`buildbeam.go`) — V4.** Drawn right after the units, from `UnitState.Building` (P1):
+- `beamFor` gives one beam per build nozzle (`colBuild` parts of the model; a model without nozzles
+  beams from its top) to the target's drawn center. A producing factory (`Building` == its own ID)
+  beams to `factoryBuildPoint`, just past the front of its model, and so does a builder assisting a
+  producing factory. No beam if the target isn't drawn or is on another body.
+- `beamIntensity(eff, t)` uses the owner's `min(Metal.Efficiency, Energy.Efficiency)`: a steady 1 at
+  full efficiency; below that at most 0.8, scaled by efficiency, with a flicker from two sines of the
+  frame clock (`rl.GetTime()` plus a per-builder phase from its ID), deeper as efficiency drops. The
+  intensity sets the beam's radius (30%–100% of 0.9).
+- All beams are one instanced cylinder draw (`drawBucket(meshCylinder, ...)`, emissive 1).
+
 **Selection and orders (`selection.go`, `input.go`).**
 - `projectUnits` projects each unit to the screen through a `projectFunc`, so tests use a fake
   orthographic projection. Units behind the camera, or hidden by their own body, are not selectable.
@@ -847,6 +858,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
 | `-demo-air` | with `-screenshot` (best with `-ai=false`): `cmd/game/demoair.go` has the commander build a bot factory and an air factory, both rally to one point, 4 raiders and 2 fighters + 2 bombers gather there, and the camera is tilted 1 rad off that point so it sits near the limb at the default zoom and air altitude shows in profile (G4) |
 | `-demo-transfer transit\|landed\|ready` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`); `ready` stops before the transfer, for the landing preview (`-focus 2 -demo-target water -ai=false`) |
+| `-demo-beams full\|low` | with `-screenshot`: `cmd/game/demobeam.go` has the commander build a bot factory, which makes 2 fabricators then raiders; the commander starts a vehicle factory, one fabricator assists it and the other assists the bot factory. `full` stops while all four beam at 100% efficiency, `low` once metal is empty and efficiency is below 60%. The camera sits 0.1 rad beside the builders, so the cursor's hover marker misses them (V4) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |
 
