@@ -274,6 +274,7 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 		OrbitAltitude:    layerOrbitAltitude(b),
 		CamAirAltitude:   camAirAltitude(b),
 		CamOrbitAltitude: camOrbitAltitude(b),
+		Cliff:            slices.Clone(t.Cliff),
 	}, true
 }
 

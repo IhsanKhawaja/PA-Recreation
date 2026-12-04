@@ -334,12 +334,16 @@ func newGame(seed uint64, useAI, moon, sun bool) (*sim.World, client.Sim, []prot
 // newGameSized is newGame with a home planet frequency (0 = the default).
 func newGameSized(seed uint64, useAI, moon, sun bool, freq int) (*sim.World, client.Sim, []protocol.TerrainData) {
 	cfg := sim.DefaultConfig()
+	if freq <= 0 {
+		freq = *demoFreq // democliffs.go
+	}
 	if freq > 0 {
 		cfg.Freq = freq
 	}
 	cfg.Seed = seed
 	cfg.Moon = moon
 	cfg.Sun = sun
+	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
 	world := sim.New(cfg)
 
 	var terrain []protocol.TerrainData

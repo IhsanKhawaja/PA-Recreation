@@ -29,9 +29,9 @@ imports raylib, the client or the AI.
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
 | `internal/vision` | The fog-of-war rule (G7), shared by sim (authoritative grid) and client (its own mask): `Stamper.Cap(start, dir, r)` lists the cells within vision radius `r` (straight-line distance on the body's base radius, breadth-first from the unit's cell), and `Interval` (4) is the update cadence. In `fmaDirs`. | mathx |
-| `internal/sim/planet` | Icosphere (`NewIcosphere`, 4× per level) and geodesic sphere (`NewGeodesic`, 10·n²+2 cells; the default since T1: n = 45, 20252 cells), seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
+| `internal/sim/planet` | Icosphere (`NewIcosphere`, 4× per level) and geodesic sphere (`NewGeodesic`, 10·n²+2 cells; the default since T1: n = 45, 20252 cells), seeded noise, sea level, metal spots, plateaus/ravines/cliffs with ramps (T2, `cliffs.go`, `Params.Cliffs`; `Walkable` = land and not cliff); `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
-| `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
+| `internal/sim/nav` | Per-layer passability (land = `Planet.Walkable`, naval = water; `NewLayers`), connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 8 structures and 15 units (incl. the orbital launcher and 2 orbital units), with a balance-intent comment block. | protocol |
 | `internal/sim/econ` | Pure flow-economy math: `Account`, `Request`, `RequestFor`, `Step` (efficiency, throttling, storage). No World types. | protocol |
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, placement, raylib |
@@ -187,7 +187,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (aiming `Lookahead` ahead on the planned segment, so they stay on the line the planner proved
   passable). Heading turns at the def's `TurnRate` (rad/s), and speed scales with cos(heading error). A final target counts as reached within the def's `ArriveDist`. Both are per-def fields in `sim/defs` (every unit has 2π and 0.5 for now); `DefaultTurnRate`/`DefaultArriveDist` only cover test defs that leave them zero. Each step is an exact
   rotation on the sphere, and units are snapped to their layer's surface every tick. Land never enters a water
-  cell and naval never a land cell. A blocked unit slides along the boundary (sliding counts as blocked).
+  cell and naval never a land cell; land units also never enter a cliff cell (T2: `passableStep` asks `Body.Nav.Passable`). A blocked unit slides along the boundary (sliding counts as blocked).
   After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
   Bookkeeping is in the unexported `Unit.move`, which `Hash()` includes (`moveState.hashInto`).
 - **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body

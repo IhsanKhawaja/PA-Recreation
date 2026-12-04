@@ -164,3 +164,62 @@ func TestPatrolRallyPoint(t *testing.T) {
 		t.Error("a plain rally point should clear the patrol")
 	}
 }
+
+// G14 + T2: a land unit's patrol waypoints never land on a cliff cell (cliffs
+// are impassable for land), even when the circle straddles a cliff edge, and
+// the unit never stands on one while patrolling.
+func TestPatrolAvoidsCliffs(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Seed, cfg.Cliffs = 1, true
+	w := New(cfg)
+	b := w.Bodies[0]
+	pl := b.Terrain
+	cmdr := w.Unit(w.Players[0].Commander)
+	// Center the circle on a walkable cell next to a cliff, reachable from
+	// the commander, closest to it.
+	center, best := int32(-1), 10.0
+	for i, cl := range pl.Cliff {
+		if !cl {
+			continue
+		}
+		for _, n := range pl.Neighbors[i] {
+			if !pl.Walkable(n) || !b.Nav.Reachable(protocol.LayerLand, cmdr.Cell, n) {
+				continue
+			}
+			if a := pl.Cells[n].AngleTo(pl.Cells[cmdr.Cell]); a < best {
+				center, best = n, a
+			}
+		}
+	}
+	if center < 0 {
+		t.Fatal("no walkable cell next to a cliff")
+	}
+	const radius = 40.0
+	cliffsInCircle := 0
+	for i, cl := range pl.Cliff {
+		if cl && patrolDist(w, pl.Cells[center], pl.Cells[i]) < radius {
+			cliffsInCircle++
+		}
+	}
+	if cliffsInCircle == 0 {
+		t.Fatal("test circle contains no cliff cells")
+	}
+	p := &Order{Kind: OrderPatrol, Body: b.ID, Pos: pl.Cells[center].Scale(b.Radius), Radius: radius}
+	for range 300 {
+		pt := w.patrolWaypoint(cmdr, b, p)
+		if c := pl.CellAt(pt.Norm()); pl.Cliff[c] {
+			t.Fatalf("leg %d: waypoint on cliff cell %d", p.Leg, c)
+		}
+	}
+	// Walk the commander there and let it patrol.
+	patrol(w, 1, []protocol.EntityID{cmdr.ID}, pl.Cells[center], radius)
+	for range 90 * TickRate {
+		w.Step(nil)
+		if pl.Cliff[cmdr.Cell] {
+			t.Fatalf("tick %d: commander on cliff cell %d", w.tick, cmdr.Cell)
+		}
+	}
+	if leg := cmdr.Orders[len(cmdr.Orders)-1].Leg; leg < 3 {
+		t.Errorf("commander picked only %d waypoints", leg)
+	}
+}

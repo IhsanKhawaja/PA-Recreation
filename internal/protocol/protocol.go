@@ -340,6 +340,10 @@ type TerrainData struct {
 	// so lowering the units does not move the camera thresholds.
 	CamAirAltitude   float64
 	CamOrbitAltitude float64
+
+	// Cliff (T2, additive) marks cliff rim cells: land cells a terrace step
+	// above a neighbor, impassable for land units. Nil = no cliffs.
+	Cliff []bool
 }
 
 // Atmosphere describes a body's air shell (AT1). It is static, like the
