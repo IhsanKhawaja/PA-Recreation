@@ -12,15 +12,15 @@ import (
 // Strong on the night side, faint by day (the inverse of S2's shadow fade).
 
 const (
-	lightTile        = 5.0 // about one flat hex tile, planet units
-	lightTilesUnit   = 5.0 // pool radius beyond the footprint, in tiles (L3: was 4, +25%)
-	lightTilesStruct = 8.75 // (L3: was 7, +25%)
-	lightAirScale    = 0.6    // air units: a smaller pool on the ground below
+	lightTile        = 5.0   // about one flat hex tile, planet units
+	lightTilesUnit   = 5.0   // pool radius beyond the footprint, in tiles (L3: was 4, +25%)
+	lightTilesStruct = 8.75  // (L3: was 7, +25%)
+	lightAirScale    = 0.6   // air units: a smaller pool on the ground below
 	lightPeak        = 0.066 // pool center strength at night, 0..1 (L3: 12% of the first version's 0.55; was 0.1375)
 	lightSunOff      = 0.5   // direct-sun share at which lights are fully off (L3)
-	lightDarkLo      = -0.10  // n.L at which the night side is fully dark ...
-	lightDarkHi      = 0.35   // ... and where daylight has taken over
-	lightRings       = 5      // gradient steps from center to rim
+	lightDarkLo      = -0.10 // n.L at which the night side is fully dark ...
+	lightDarkHi      = 0.35  // ... and where daylight has taken over
+	lightRings       = 5     // gradient steps from center to rim
 	lightSegments    = 16
 )
 
