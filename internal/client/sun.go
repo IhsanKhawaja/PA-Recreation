@@ -13,17 +13,23 @@ import (
 // shader in shader.go mirrors sunLight.
 
 const (
-	sunRadiusFactor = 2.5  // drawn sun radius / home planet radius
-	sunFallbackDist = 24.0 // home radii from the home planet when it sits at the origin (sim -sun=false)
-	maxOccluders    = 4    // bodies that can cast shadows (shader array size)
-	selfShadowSkip  = 1.2  // a body casts no shadow on points within this many of its radii (its own night side is Lambert's job)
-	minPenumbra     = 0.03 // shadow edge half-width floor, in occluder radii
-	penumbraScale   = 0.5  // the drawn sun is huge (6 degrees); half its angular size keeps eclipse shadows readable instead of a planet-wide dimming
-	ambientTerrain  = 0.15 // night-side brightness of planets
-	ambientUnits    = 0.22 // night-side brightness of units and structures (kept readable)
-	ambientStudio   = 0.3  // icons, the lineup and the selection panel: the old flat look
+	sunRadiusFactor = 2.5   // drawn sun radius / home planet radius
+	sunFallbackDist = 24.0  // home radii from the home planet when it sits at the origin (sim -sun=false)
+	maxOccluders    = 4     // bodies that can cast shadows (shader array size)
+	selfShadowSkip  = 1.2   // a body casts no shadow on points within this many of its radii (its own night side is Lambert's job)
+	minPenumbra     = 0.03  // shadow edge half-width floor, in occluder radii
+	penumbraScale   = 0.5   // the drawn sun is huge (6 degrees); half its angular size keeps eclipse shadows readable instead of a planet-wide dimming
+	ambientTerrain  = 0.164 // night-side brightness of planets (L1: was 0.15)
+	ambientUnits    = 0.241 // (L1: was 0.22) night-side brightness of units and structures (kept readable)
+	ambientStudio   = 0.3   // icons, the lineup and the selection panel: the old flat look
 	termLo, termHi  = -0.1, 0.3
+	// lightExposure scales all lighting (L1): +5% everywhere. The ambient
+	// floors above are 1.095x their old value, so dark areas land at +15%.
+	lightExposure = 1.05
 )
+
+// demoSunAngle is Config.DemoSunAngle (-demo-sun), -1 normally.
+var demoSunAngle = -1.0
 
 // studioSunDir is the fixed light direction for model previews (icons, the
 // lineup) and, from the home planet, the sun's direction when the home
@@ -38,6 +44,16 @@ func sunPosition(s protocol.Snapshot) mathx.Vec3 {
 		return studioSunDir.Scale(1e6)
 	}
 	home := s.Bodies[0]
+	if demoSunAngle >= 0 {
+		for _, u := range s.Units {
+			if u.Owner == 1 && u.Body == home.ID {
+				up := u.Pos.Norm()
+				a := demoSunAngle * math.Pi / 180
+				dir := up.Scale(math.Cos(a)).Add(up.AnyPerp().Norm().Scale(math.Sin(a)))
+				return home.Pos.Add(dir.Scale(sunFallbackDist * home.Radius))
+			}
+		}
+	}
 	if home.Pos.Len() > 3*home.Radius {
 		return mathx.Vec3{}
 	}

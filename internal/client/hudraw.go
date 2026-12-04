@@ -310,6 +310,22 @@ func (a *App) demoSetup() {
 			}
 		}
 	}
+	if a.cfg.DemoBox != "" {
+		var mobile, support []protocol.EntityID
+		for _, u := range a.curr.Units {
+			info := a.catalog[u.Def]
+			if u.Owner == localPlayer && u.ID < fakeIDBase && info.Kind == protocol.DefUnit {
+				mobile = append(mobile, u.ID)
+				if isSupport(info) {
+					support = append(support, u.ID)
+				}
+			}
+		}
+		if a.cfg.DemoBox == "after" {
+			mobile = preferCombatOrSupport(mobile, support)
+		}
+		in.sel = in.sel[:0].set(mobile, false)
+	}
 	if a.cfg.DemoPlace != "" {
 		in.placing = a.cfg.DemoPlace // the menu itself opens because builders are selected
 	}

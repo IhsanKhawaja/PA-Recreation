@@ -37,6 +37,10 @@ type Config struct {
 	// SystemView (-demo-system, S1) frames the whole home orbit around the
 	// sun, with orbit rings, instead of the focused body.
 	SystemView bool
+	// DemoSunAngle (-demo-sun, L1/S2) is set to degrees >= 0 to put the sun
+	// that far from the zenith of player 1's commander (0 overhead, ~85 at
+	// the terminator, 120 night), for screenshots. Negative = the real sun.
+	DemoSunAngle float64
 	// Focus is the body the camera starts on (0 = the local player's start body).
 	Focus protocol.BodyID
 
@@ -64,6 +68,9 @@ type Config struct {
 	// DemoOrders selects only the local player's units that have orders
 	// (V2 order lines; cmd/game -demo-orders gives some units orders first).
 	DemoOrders bool
+	// DemoBox selects the local mobile units as a drag box would (G10):
+	// "before" keeps every one, "after" applies the combat/support majority.
+	DemoBox string
 	// DemoPause, in screenshot mode, opens the pause menu ("menu") or a
 	// Settings tab ("general", "graphics", "audio", "controls", "gameplay")
 	// after a few frames (U1).
@@ -272,6 +279,7 @@ func (a *App) Run() {
 	if a.cfg.SystemView {
 		a.setupSystemView() // sundraw.go
 	}
+	demoSunAngle = a.cfg.DemoSunAngle
 	dt := 1.0 / float64(a.cfg.TickRate)
 	if a.cfg.ScreenshotPath != "" {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
@@ -452,6 +460,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view
+		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
 		a.drawUnits()
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
