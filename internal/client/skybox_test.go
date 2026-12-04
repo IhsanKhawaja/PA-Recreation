@@ -1,51 +1,21 @@
 package client
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 )
 
-func TestSkyDeterministic(t *testing.T) {
-	for _, p := range [][2]int{{0, 0}, {100, 200}, {1023, 511}, {512, 256}} {
-		r1, g1, b1 := skyPixel(p[0], p[1], skyTexW, skyTexH, skySeed)
-		r2, g2, b2 := skyPixel(p[0], p[1], skyTexW, skyTexH, skySeed)
-		if r1 != r2 || g1 != g2 || b1 != b2 {
-			t.Fatalf("pixel %v not deterministic", p)
+func TestSkyShaderConstants(t *testing.T) {
+	fs := skyFS()
+	for _, want := range []string{fmt.Sprintf("SEED = %du", skySeed), fmt.Sprintf("STRENGTH = %g", skyStrength)} {
+		if !strings.Contains(fs, want) {
+			t.Fatalf("shader missing %q", want)
 		}
 	}
-	// A different seed must change the sky somewhere.
-	diff := false
-	for x := 0; x < 256 && !diff; x++ {
-		r1, g1, b1 := skyPixel(x*4, 200, skyTexW, skyTexH, skySeed)
-		r2, g2, b2 := skyPixel(x*4, 200, skyTexW, skyTexH, skySeed+1)
-		diff = r1 != r2 || g1 != g2 || b1 != b2
-	}
-	if !diff {
-		t.Fatal("seed has no effect")
-	}
-}
-
-func TestSkyBrightnessCapped(t *testing.T) {
-	capF := skyStrength * 255
-	limit := uint8(math.Round(capF))
-	var maxv uint8
-	lit := 0
-	for y := 0; y < skyTexH; y += 2 {
-		for x := 0; x < skyTexW; x += 2 {
-			r, g, b := skyPixel(x, y, skyTexW, skyTexH, skySeed)
-			for _, c := range [3]uint8{r, g, b} {
-				if c > limit {
-					t.Fatalf("pixel (%d,%d) channel %d exceeds cap %d", x, y, c, limit)
-				}
-				maxv = max(maxv, c)
-			}
-			if r+g+b > 0 {
-				lit++
-			}
-		}
-	}
-	if maxv < limit/2 || lit == 0 {
-		t.Fatalf("sky is empty (max %d, lit %d)", maxv, lit)
+	if skyStrength > 0.2 {
+		t.Fatalf("skyStrength %v above the 20%% ceiling", skyStrength)
 	}
 }
 

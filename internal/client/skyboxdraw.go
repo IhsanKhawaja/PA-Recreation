@@ -19,18 +19,9 @@ type skybox struct {
 }
 
 func (s *skybox) bake() {
-	img := rl.GenImageColor(skyTexW, skyTexH, rl.Black)
-	for y := 0; y < skyTexH; y++ {
-		for x := 0; x < skyTexW; x++ {
-			r, g, b := skyPixel(x, y, skyTexW, skyTexH, skySeed)
-			rl.ImageDrawPixel(img, int32(x), int32(y), rl.NewColor(r, g, b, 255))
-		}
-	}
-	s.tex = rl.LoadTextureFromImage(img)
-	rl.UnloadImage(img)
-	rl.SetTextureFilter(s.tex, rl.FilterBilinear)
 	s.model = rl.LoadModelFromMesh(rl.GenMeshSphere(1, 32, 48))
-	rl.SetMaterialTexture(s.model.Materials, rl.MapDiffuse, s.tex)
+	mats := s.model.GetMaterials()
+	mats[0].Shader = rl.LoadShaderFromMemory(skyVS, skyFS())
 	s.bakeStars()
 	s.ready = true
 }

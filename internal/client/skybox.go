@@ -1,6 +1,9 @@
 package client
 
-import "math"
+import (
+	"fmt"
+	"math"
+)
 
 // SK1: procedural galaxy skybox. Pure generator, no raylib: skyPixel gives
 // the colour of one texel of an equirectangular map, baked once at startup
@@ -12,8 +15,6 @@ const (
 	skyStrength = 0.18
 	// skySeed is fixed so the sky is the same every run and every restart.
 	skySeed uint32 = 0x5EED51C1
-	// skyTexW and skyTexH are the baked map size (2:1 equirectangular).
-	skyTexW, skyTexH = 1024, 512
 	// skyStarCount is the number of single-pixel stars (drawn as points,
 	// not baked, so they stay crisp).
 	skyStarCount = 6000
@@ -21,9 +22,6 @@ const (
 	// are weighted toward the faint end.
 	skyStarAlphaMin, skyStarAlphaMax = 0.02, 0.10
 )
-
-// Muted nebula tints: dusky blue, purple, teal.
-var skyTints = [3][3]float64{{0.25, 0.35, 0.80}, {0.55, 0.28, 0.75}, {0.15, 0.62, 0.62}}
 
 func skyHash(x, y, z int, seed uint32) float64 {
 	h := uint32(x)*0x8da6b343 ^ uint32(y)*0xd8163841 ^ uint32(z)*0xcb1ab31f ^ seed
@@ -35,73 +33,70 @@ func skyHash(x, y, z int, seed uint32) float64 {
 	return float64(h) / 4294967296
 }
 
-// skyNoise is smooth 3D value noise in [0,1].
-func skyNoise(x, y, z float64, seed uint32) float64 {
-	ix, iy, iz := int(math.Floor(x)), int(math.Floor(y)), int(math.Floor(z))
-	fx, fy, fz := x-float64(ix), y-float64(iy), z-float64(iz)
-	fx, fy, fz = fx*fx*(3-2*fx), fy*fy*(3-2*fy), fz*fz*(3-2*fz)
-	lerp := func(a, b, t float64) float64 { return a + (b-a)*t }
-	var c [2][2][2]float64
-	for i := range c {
-		for j := range c[i] {
-			for k := range c[i][j] {
-				c[i][j][k] = skyHash(ix+i, iy+j, iz+k, seed)
-			}
-		}
-	}
-	return lerp(lerp(lerp(c[0][0][0], c[1][0][0], fx), lerp(c[0][1][0], c[1][1][0], fx), fy),
-		lerp(lerp(c[0][0][1], c[1][0][1], fx), lerp(c[0][1][1], c[1][1][1], fx), fy), fz)
+// skyVS/skyFSFmt are the sky shader: the Milky Way band and nebulae are procedural
+// noise on the unit view direction, so there is no texture, seam or pole
+// pinching. Every channel is capped at skyStrength.
+const skyVS = `#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+out vec3 dir;
+void main() {
+    dir = vertexPosition;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
 }
+`
 
-func skyFBM(x, y, z float64, oct int, seed uint32) float64 {
-	sum, amp, norm := 0.0, 0.5, 0.0
-	for i := 0; i < oct; i++ {
-		sum += amp * skyNoise(x, y, z, seed+uint32(i)*7919)
-		norm += amp
-		x, y, z, amp = x*2.03, y*2.03, z*2.03, amp*0.5
-	}
-	return sum / norm
+const skyFSFmt = `#version 330
+in vec3 dir;
+out vec4 finalColor;
+const uint SEED = %du;
+const float STRENGTH = %g;
+float hash(ivec3 p, uint s) {
+    uvec3 q = uvec3(p) * uvec3(0x8da6b343u, 0xd8163841u, 0xcb1ab31fu);
+    uint h = q.x ^ q.y ^ q.z ^ SEED ^ s;
+    h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12; h *= 0x297a2d39u; h ^= h >> 15;
+    return float(h) / 4294967296.0;
 }
-
-func skySmooth(a, b, x float64) float64 {
-	t := math.Min(1, math.Max(0, (x-a)/(b-a)))
-	return t * t * (3 - 2*t)
+float noise(vec3 p, uint s) {
+    ivec3 i = ivec3(floor(p));
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float c[8];
+    for (int k = 0; k < 8; k++) c[k] = hash(i + ivec3(k & 1, (k >> 1) & 1, k >> 2), s);
+    return mix(mix(mix(c[0], c[1], f.x), mix(c[2], c[3], f.x), f.y),
+               mix(mix(c[4], c[5], f.x), mix(c[6], c[7], f.x), f.y), f.z);
 }
-
-// skyDirColor is the star-free sky colour seen along unit direction (x,y,z),
-// each channel in [0,1] before the skyStrength scale.
-func skyDirColor(x, y, z float64, seed uint32) (r, g, b float64) {
-	// Milky Way: a soft band around a fixed tilted plane, patchy and dusty.
-	const nx, ny, nz = 0.30, 0.86, 0.41
-	d := x*nx + y*ny + z*nz
-	band := math.Exp(-(d * d) / (2 * 0.16 * 0.16))
-	patch := skyFBM(x*3, y*3, z*3, 4, seed)
-	dust := skySmooth(0.5, 0.7, skyFBM(x*6+9, y*6, z*6, 3, seed+11))
-	mw := band * (0.35 + 0.65*patch) * (1 - 0.7*dust)
-	core := math.Exp(-((x-0.8)*(x-0.8) + (y-0.1)*(y-0.1) + (z-0.5)*(z-0.5)) * 3) // brighter bulge
-	mw = math.Min(1, mw*(0.55+0.6*core))
-	r, g, b = 0.85*mw, 0.82*mw, 0.95*mw
-
-	// Nebulae: soft clouds, tint drifting between the three palette colours.
-	cloud := skySmooth(0.5, 0.78, skyFBM(x*2+3, y*2, z*2, 5, seed+101)) * 0.55
-	t := skyFBM(x*1.3, y*1.3+5, z*1.3, 2, seed+202) * 3
-	for i, c := range skyTints {
-		w := math.Max(0, 1-math.Abs(t-float64(i)-0.5)) // triangular blend weight
-		r, g, b = r+cloud*w*c[0], g+cloud*w*c[1], b+cloud*w*c[2]
-	}
-	return math.Min(1, r), math.Min(1, g), math.Min(1, b)
+float fbm(vec3 p, int oct, uint s) {
+    float sum = 0.0, amp = 0.5, norm = 0.0;
+    for (int i = 0; i < oct; i++) {
+        sum += amp * noise(p, s + uint(i) * 7919u);
+        norm += amp; p *= 2.03; amp *= 0.5;
+    }
+    return sum / norm;
 }
-
-// skyPixel is texel (px,py) of the w x h equirectangular map as 8-bit RGB.
-// No channel exceeds skyStrength*255.
-func skyPixel(px, py, w, h int, seed uint32) (r8, g8, b8 uint8) {
-	lon := (float64(px) + 0.5) / float64(w) * 2 * math.Pi
-	lat := (0.5 - (float64(py)+0.5)/float64(h)) * math.Pi
-	cl := math.Cos(lat)
-	r, g, b := skyDirColor(cl*math.Cos(lon), math.Sin(lat), cl*math.Sin(lon), seed)
-	q := func(c float64) uint8 { return uint8(math.Round(c * skyStrength * 255)) }
-	return q(r), q(g), q(b)
+void main() {
+    vec3 d = normalize(dir);
+    float dd = dot(d, vec3(0.30, 0.86, 0.41));
+    float band = exp(-(dd * dd) / (2.0 * 0.16 * 0.16));
+    float patch = fbm(d * 3.0, 4, 0u);
+    float dust = smoothstep(0.5, 0.7, fbm(d * 6.0 + vec3(9.0, 0.0, 0.0), 3, 11u));
+    float mw = band * (0.35 + 0.65 * patch) * (1.0 - 0.7 * dust);
+    vec3 bc = d - vec3(0.8, 0.1, 0.5);
+    float core = exp(-dot(bc, bc) * 3.0);
+    mw = min(1.0, mw * (0.55 + 0.6 * core));
+    vec3 col = vec3(0.85, 0.82, 0.95) * mw;
+    float cloud = smoothstep(0.5, 0.78, fbm(d * 2.0 + vec3(3.0, 0.0, 0.0), 5, 101u)) * 0.55;
+    float t = fbm(d * 1.3 + vec3(0.0, 5.0, 0.0), 2, 202u) * 3.0;
+    // Muted tints: dusky blue, purple, teal.
+    col += cloud * max(0.0, 1.0 - abs(t - 0.5)) * vec3(0.25, 0.35, 0.80);
+    col += cloud * max(0.0, 1.0 - abs(t - 1.5)) * vec3(0.55, 0.28, 0.75);
+    col += cloud * max(0.0, 1.0 - abs(t - 2.5)) * vec3(0.15, 0.62, 0.62);
+    finalColor = vec4(min(col, vec3(1.0)) * STRENGTH, 1.0);
 }
+`
+
+// skyFS bakes the constants into the fragment shader source.
+func skyFS() string { return fmt.Sprintf(skyFSFmt, skySeed, skyStrength) }
 
 // skyStar is one star: a unit direction, a tint and an opacity.
 type skyStar struct {
