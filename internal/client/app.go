@@ -112,6 +112,7 @@ type App struct {
 	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
 	unitR      *unitRenderer
+	icons      *iconSet    // selection panel icons, one per def (selectionpaneldraw.go, U4)
 	input      inputState  // selection, drag box, attack-move mode
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
@@ -242,6 +243,8 @@ func (a *App) Run() {
 		a.runLineup()
 		return
 	}
+	a.icons = newIconSet(a.unitR, a.defOrder)
+	defer a.icons.unload()
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon))
