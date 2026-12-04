@@ -54,6 +54,30 @@ func TestDemoFactory(t *testing.T) {
 	}
 }
 
+func TestDemoUnfinishedFactory(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoUnfinishedFactory(world, game); !ok {
+				t.Fatal("demoUnfinishedFactory failed")
+			}
+			notOver(t, world)
+			found := false
+			for _, u := range game.Snapshot().Units {
+				if u.Owner == world.Players[0].ID && u.Def == defs.BotFactory {
+					found = true
+					if u.Built >= 1 || len(u.Queue) != 3 {
+						t.Fatalf("factory built %.2f queue %v, want unfinished with 3 queued", u.Built, u.Queue)
+					}
+				}
+			}
+			if !found {
+				t.Fatal("no bot factory")
+			}
+		})
+	}
+}
+
 func TestDemoBuilders(t *testing.T) {
 	for _, useAI := range aiModes {
 		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {

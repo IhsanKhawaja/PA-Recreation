@@ -30,6 +30,7 @@ func main() {
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
+	demoFacU := flag.Bool("demo-factory-unfinished", false, "with -screenshot: commander half-builds a bot factory, 3 raiders are queued on it, and it is shown selected (G3)")
 	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
 	demoBeam := flag.String("demo-beams", "", "with -screenshot: commander, two assisting fabricators and a factory all building (V4 build beams): 'full' (100% efficiency) or 'low' (metal stalled, below 60%)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides, the game's biggest fight is replayed, camera aimed at it")
@@ -64,6 +65,14 @@ func main() {
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
 	if *demoFac && *shot != "" {
 		if dir, ok := demoFactory(world, game, *demoFacN); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-factory-unfinished (G3) stops while the factory is half built,
+	// with 3 raiders queued on it.
+	if *demoFacU && *shot != "" {
+		if dir, ok := demoUnfinishedFactory(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
@@ -150,7 +159,7 @@ func main() {
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
 		Focus:     protocol.BodyID(*focus),
-		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
+		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
