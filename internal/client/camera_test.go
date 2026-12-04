@@ -48,6 +48,7 @@ func TestNoPoleClamp(t *testing.T) {
 	if c.Up.Y >= 0 {
 		t.Fatalf("pitch 2.6 should be upside down, Up = %+v", c.Up)
 	}
+	c.Dist = c.MaxDist // far out the tilt is small
 	cam := c.Camera3D()
 	if cam.Up != c.Up {
 		t.Fatal("raylib camera does not use the frame's up")

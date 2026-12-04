@@ -1051,3 +1051,10 @@ Cause: the I1 hologram bake pass copied the icon render texture with a positive-
 - **What worked:** light peak 0.066, pool radius +25%, lights fade out smoothly as direct sunlight reaches 50% (reusing the S2 sun-facing smoothstep), sun-lit shader term x0.95 through a `SUNPEAK` constant. The rally line reuses V3's `queueArc` and `polyline`, the flag rings use `decalBatch.ring`. Pure tests for all of it.
 - **Went wrong:** the brief named a `decalBatch.arc`, which does not exist; `queueArc`/`polyline` already did that job. The `-demo-air` shot ends in a game over, so the rally screenshots use `-demo-factory`.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 CAM5: tilt follows zoom
+
+- **Worked:** `zoomTilt` eases tilt with zoom; the existing pivot-on-surface tilt keeps the eye above ground at closest zoom (screenshot checked, plus a test on altitude and look direction). Picking uses the same `Camera3D`, so it follows.
+- **Went wrong:** the old pole test assumed a small tilt at default distance; it now sets max zoom-out. Did not fix help-line clipping.
+- **Steering:** PM-delegated subagent, no human steering.
+
