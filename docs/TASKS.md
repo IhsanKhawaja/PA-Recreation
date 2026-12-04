@@ -215,7 +215,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **U4** — selection panel with unit icons and counts 👁 (icons come from the V5 models).
   - [ ] **U1** — pause menu, settings, and an action map for rebindable keys. Must land before G9's keybind.
 - **Client: art**
-  - [ ] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4.
+  - [x] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4. *Done: `client/models.go` is a table of parts per def ID (mesh, offset, rotation, scale, color class), 3–14 parts each, plus a code-built wedge mesh. Team color on bodies, grey/dark accents, glowing yellow nozzles only on builders. One `DrawMeshInstanced` per (mesh, palette color, ghost); 4000 fake units still at the 60 FPS vsync cap. `-demo-lineup` shows every model. `unitRenderer.drawModel(def, chassis, frame, tint, mono, alpha)` is the hook for V3/U4. Screenshots `docs/screenshots/v5-*.png`.*
+    - [ ] Follow-up (V5): the placement ghost (`hudraw.go`, U3's file during V5) still draws the old one-primitive chassis. Switch it to `drawModel(..., mono=true, alpha)`; V3 will do this anyway.
+    - [ ] Follow-up (V5): turret heads and unit guns don't track targets: the snapshot has no per-unit target or aim. If P1 or a later batch adds one, rotate the parts above the turret ring (a model needs a "turret" part group).
+    - [ ] Follow-up (V5): fake units (`-fakeunits`) draw one fallback model per chassis (`chassisFallback`), not all 24 models. Cycling fakes through the real catalog would make the stress test cover every model.
+    - [ ] Follow-up (V5): `chassisShapes` / `protocol.Chassis` now matter only for the placement ghost and the fallback. Once the ghost uses models, `chassisShapes` can go (keep `Chassis` in protocol: it's additive-only).
+    - [ ] Follow-up (V5): small units (raider r=3, scouts) are ~10 px at the default zoom. That's the def radius, not the model. If they're too hard to read, a client-side minimum draw size or strategic icons (PA-style) at far zoom would help.
   - [ ] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks.
 - **Sim: orders and movement**
   - [ ] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing.
