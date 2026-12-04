@@ -379,6 +379,26 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   Each is ticked here when done.
   - [ ] R1 · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
 
+- **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):
+  - [ ] **L1: brighter world** 👁. The world is too dark.
+    - Fog-of-war darkening is about 35% less strong.
+    - Dark areas (night side, shadows) are about 15% brighter.
+    - Everything, bright areas included, is about 5% brighter overall.
+    - Bundled with S2, since both touch the lighting shader.
+  - [ ] **CAM1: zooming out enters a free system camera** 👁.
+    - Scrolling out past a threshold detaches the camera from the planet into a free camera around the solar system, with orbit paths drawn (S1 has `-demo-system` and orbit rings).
+    - Zooming back in on a body re-attaches to it.
+  - [ ] **CAM2: tilt the camera with right-drag** 👁.
+    - Holding right-click with nothing selected and dragging changes the camera's elevation angle.
+    - The default view is tilted slightly off top-down, about 6.7° (Ihsan: "about 6.7%"; confirm when reviewing).
+    - Right-click with a selection still gives orders.
+  - [ ] **G10: box select picks combat or support by majority** 👁.
+    - Each unit is support (anything that can build: fabricators, the commander?) or combat.
+    - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
+    - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.
+  - [ ] **Commander basic attack one-shots a raider**: on hold until R3 (commander main gun plus Uber Cannon) lands and docs/PA_UNITS.md has been reviewed.
+  - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
+
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.
 2. **Wave B:** G2 after G1, U2 after U3, G4 after E1, V1 after V5 (both edit the client's unit-drawing files, and V1's ring sizes to the V5 footprints).
