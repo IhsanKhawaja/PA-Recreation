@@ -62,6 +62,7 @@ func (w *World) Snapshot() protocol.Snapshot {
 			Rally:         u.Rally,
 			OrderQueue:    queue,
 			Building:      u.building,
+			WeaponTarget:  u.combat.target,
 		})
 	}
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
