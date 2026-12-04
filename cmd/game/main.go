@@ -28,6 +28,7 @@ func main() {
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
+	demoBuild := flag.Bool("demo-builders", false, "with -screenshot: a bot factory builds a fabricator, then every own mobile unit is selected (build menu with a tab per builder type)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
@@ -45,6 +46,14 @@ func main() {
 	// opens, then aims the camera at the finished factory unless -yaw/-pitch say otherwise.
 	if *demoFac && *shot != "" {
 		if dir, ok := demoFactory(world, game, *demoFacN); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-builders does the same, then waits for a fabricator, so the
+	// capture shows the build menu with a Commander and a Bot Fabricator tab.
+	if *demoBuild && *shot != "" {
+		if dir, ok := demoBuilders(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
@@ -95,7 +104,8 @@ func main() {
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
 		Focus:     protocol.BodyID(*focus),
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac, DemoOrbital: *demoOrb,
-		DemoLineup: *lineup,
+		DemoBuilders: *demoBuild,
+		DemoLineup:   *lineup,
 		// Enter on the game-over screen: a fresh world with the same seed and AI.
 		Restart: func() client.Sim {
 			_, g, _ := newGame(*seed, *useAI, *moon)

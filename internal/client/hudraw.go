@@ -33,9 +33,13 @@ func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 40 }
 // (bottom-right) rows for this frame's selection.
 func (a *App) layoutPanels() {
 	in := &a.input
-	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
+	in.buildRows, in.factoryRows, in.tabRows = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0]
 	if in.menuOpen {
-		in.buildRows = menuRects(len(in.roles.buildMenu), 12, hudBottom())
+		in.buildRows = menuRects(len(tabMenu(in.roles.tabs, in.tab)), 12, hudBottom())
+		if len(in.buildRows) > 0 {
+			// Tabs sit above the title line that is above the first row.
+			in.tabRows = tabRects(len(in.roles.tabs), 12, in.buildRows[0].Min.Y-24)
+		}
 	}
 	if len(in.roles.factories) > 0 {
 		in.factoryRows = menuRects(len(in.roles.factoryMenu), float64(rl.GetScreenWidth())-panelWidth-12, hudBottom())
@@ -71,9 +75,26 @@ func (a *App) drawHUD() {
 	a.drawResourceBar()
 
 	if in.menuOpen && len(in.buildRows) > 0 {
-		title := "BUILD  (letter = pick, B/Esc = close)"
+		tab := in.roles.tabs[in.tab]
+		title := fmt.Sprintf("BUILD: %s x%d  (letter = pick)", tab.def.Name, len(tab.builders))
 		drawPanelTitle(in.buildRows[0], title)
-		for i, d := range in.roles.buildMenu {
+		for i, t := range in.roles.tabs {
+			if i >= len(in.tabRows) {
+				break
+			}
+			r := in.tabRows[i]
+			bg := panelBG
+			switch {
+			case i == in.tab:
+				bg = panelActive
+			case r.contains(mouse):
+				bg = panelHover
+			}
+			rl.DrawRectangle(int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y), bg)
+			label := fitText(fmt.Sprintf("%s (%d)", t.def.Name, len(t.builders)), 16, int32(r.Max.X-r.Min.X)-8)
+			rl.DrawText(label, int32(r.Min.X)+4, int32(r.Min.Y)+5, 16, rl.RayWhite)
+		}
+		for i, d := range tab.menu {
 			r := in.buildRows[i]
 			bg := panelBG
 			switch {
@@ -272,7 +293,8 @@ func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
 // demoSetup, in screenshot mode only, preselects the local player's real
 // units, and with Config.DemoPlace opens the build menu and starts placing.
 // With Config.DemoFactory it selects only finished local factories instead,
-// and with Config.DemoOrbital only orbital units.
+// with Config.DemoOrbital only orbital units, and with Config.DemoBuilders
+// only mobile units (so the build menu shows a tab per builder type).
 func (a *App) demoSetup() {
 	if a.cfg.ScreenshotPath == "" {
 		return
@@ -286,13 +308,16 @@ func (a *App) demoSetup() {
 			if a.cfg.DemoOrbital && u.Layer != protocol.LayerOrbital {
 				continue
 			}
+			if a.cfg.DemoBuilders && a.catalog[u.Def].Kind != protocol.DefUnit {
+				continue
+			}
 			if u.Owner == localPlayer && u.ID < fakeIDBase {
 				in.sel = append(in.sel, u.ID)
 			}
 		}
 	}
 	if a.cfg.DemoPlace != "" {
-		in.menuOpen, in.placing = true, a.cfg.DemoPlace
+		in.placing = a.cfg.DemoPlace // the menu itself opens because builders are selected
 	}
 }
 
