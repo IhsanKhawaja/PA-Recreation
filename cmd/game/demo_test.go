@@ -103,6 +103,21 @@ func TestDemoBeams(t *testing.T) {
 	}
 }
 
+func TestDemoShots(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoShots(world, game); !ok {
+				t.Fatal("demoShots failed")
+			}
+			notOver(t, world)
+			if n := len(game.Snapshot().Projectiles); n < 3 {
+				t.Fatalf("%d shots in flight, want a volley of 3+", n)
+			}
+		})
+	}
+}
+
 // TestDemoAir uses -ai=false only, as the README says: the units take ~5
 // minutes to build, and with the AI on its raiders may already be picking
 // off player 1's.
