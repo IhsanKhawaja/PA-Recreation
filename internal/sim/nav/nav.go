@@ -1,7 +1,7 @@
 // Package nav plans paths over a body's icosphere cells, per movement layer.
 //
 // A Mesh is built once per body at planet load. It precomputes per-layer
-// passability (land = !Water, naval = Water) and connected-component labels,
+// passability (land = walkable: not water, not a cliff (T2); naval = Water) and connected-component labels,
 // so a request for an unreachable target is answered without searching.
 // FindPath runs A* over the cell neighbor graph with great-circle distance as
 // both edge cost and heuristic, then string-pulls the result into a short list
@@ -16,6 +16,7 @@ package nav
 
 import (
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -83,8 +84,9 @@ type Mesh struct {
 }
 
 // FromPlanet builds the navigation mesh of a generated planet.
+// Land units may not stand on cliff cells (T2); naval units only on water.
 func FromPlanet(pl *planet.Planet) *Mesh {
-	return New(pl.Cells, pl.Neighbors, pl.Water, pl.Locator())
+	return NewLayers(pl.Cells, pl.Neighbors, pl.LandWalkable(), pl.Water, pl.Locator())
 }
 
 // New builds a navigation mesh from plain per-cell data. cells are unit
@@ -92,17 +94,23 @@ func FromPlanet(pl *planet.Planet) *Mesh {
 // flag. loc may be nil, in which case one is built (without triangles, which
 // nav does not need).
 func New(cells []mathx.Vec3, neighbors [][]int32, water []bool, loc *geo.Locator) *Mesh {
+	land := make([]bool, len(cells))
+	for i, w := range water {
+		land[i] = !w
+	}
+	return NewLayers(cells, neighbors, land, water, loc)
+}
+
+// NewLayers is New with explicit per-layer passability: land[i] (a land unit
+// may stand on cell i) and naval[i]. They need not be complements: cliff
+// cells (T2) are neither.
+func NewLayers(cells []mathx.Vec3, neighbors [][]int32, land, naval []bool, loc *geo.Locator) *Mesh {
 	if loc == nil {
 		loc = geo.NewLocator(cells, neighbors, nil)
 	}
 	m := &Mesh{cells: cells, neighbors: neighbors, loc: loc}
-	land := make([]bool, len(cells))
-	naval := make([]bool, len(cells))
-	for i, w := range water {
-		land[i], naval[i] = !w, w
-	}
-	m.land = m.label(land)
-	m.naval = m.label(naval)
+	m.land = m.label(slices.Clone(land))
+	m.naval = m.label(slices.Clone(naval))
 
 	n := len(cells)
 	m.s = search{

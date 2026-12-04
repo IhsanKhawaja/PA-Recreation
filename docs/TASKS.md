@@ -468,7 +468,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   **Overnight rules (Ihsan, 2026-12-04):** every Round 7 item is **pre-approved**. The reviewer merges Round 7 PRs marked 👁 (after checking the screenshots) and additive 🔒 without waiting for Ihsan. Open game-design choices: pick the PA-like option, note it in the PR and under "Decisions made overnight" below. Everything else in CLAUDE.md still applies.
 
   - [x] **SC1: feasibility scope** (docs/SCOPE.md): more planets, planet designer, every PA unit/building, multiplayer, expanded play menu.
-  - [ ] **T2: cliffs, ravines and plateaus** 👁 (raise cell count 1.5–2× if needed; all start/metal regions reachable).
+  - [x] **T2: cliffs, ravines and plateaus** 👁. `planet/cliffs.go`: ~20% of land raised a 14-unit step (plateaus), ~6% lowered (ravines, canyons through plateaus), seeded from a hash of the base noise. Cliff rim cells (~4–5% of land) are impassable for land via `nav.NewLayers`; naval/air/orbital unaffected. Ramps every ≥100 units along cliffs plus a 0-1 BFS join for any region still cut off, so every landmass stays one walkable region (tested at 45/64/80). `Config.Cliffs` (off in `DefaultConfig`, on in cmd/game and simbench), additive `TerrainData.Cliff`, dark rim tiles in the client. `DefaultFreq` stays 45.
+    - Follow-up: structure placement (`placement`, AI sites) still allows cliff cells; a structure on a ramp only adds avoid cost, but placement should probably refuse cliff cells.
+    - Follow-up: `-yaw/-pitch` are overridden by G13's `FocusOwnCommander` in screenshot mode, so demo shots can only frame the commander.
+    - Follow-up: the cliff face is drawn as the smooth slope between rim and low cells (dark rim tile); true vertical walls would need tile-surface changes (lift/picking).
   - [x] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
   - [x] **I3: icons 9–28 px, appear 2.3× further out** 👁.
   - [x] **I4: health bar under each icon**, hidden at full health 👁.
@@ -487,4 +490,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **V9: merged light-blue vision outline** for selected units 👁. Follow-up: the outline steps at the 5 Hz vision tick, so it lags a moving unit slightly.
 
   **Decisions made overnight** (for Ihsan to review in the morning):
-  - *(none yet)*
+  - T2: `sim.DefaultFreq` stays 45. Features are sized in world units (plateau noise on the sphere, ramps every 100 units), so the largest plateau is a fraction of the map at every size; more cells only make the rim finer. Cliffs are one terrace step (2.8% of radius); a ramp at least every 100 units along any cliff (PA-like: cliffs shape routes, never wall off a region).

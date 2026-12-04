@@ -39,19 +39,19 @@ const (
 	spawnRingOut         = spawnClose - planet.ClusterRadius // ... and at most this far, so all its spots are within spawnClose
 )
 
-// startCells picks one inland land cell per player (all neighbors land, not a
-// metal spot). For two players it picks a fair pair (see above). For other
+// startCells picks one inland land cell per player (it and all its
+// neighbors walkable: no water or cliff (T2); not a metal spot). For two players it picks a fair pair (see above). For other
 // counts it keeps the greedy rule: a random first start, then each next one
 // the candidate farthest from those already chosen (ties to the lower index).
 func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 	var cand []int32
 	for i := range pl.Cells {
-		if pl.Water[i] || slices.Contains(pl.MetalSpots, int32(i)) {
+		if !pl.Walkable(int32(i)) || slices.Contains(pl.MetalSpots, int32(i)) {
 			continue
 		}
 		inland := true
 		for _, n := range pl.Neighbors[i] {
-			if pl.Water[n] {
+			if !pl.Walkable(n) { // T2: not next to water or a cliff
 				inland = false
 				break
 			}

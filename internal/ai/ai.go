@@ -553,8 +553,8 @@ func (p *Player) cellsNear(dir mathx.Vec3, r float64) []int32 {
 }
 
 // landDistances returns, per cell, the shortest walk from cell start over
-// land cells (Dijkstra along the cell graph, edge length = arc between cell
-// centers). Water and unreachable cells get +Inf. The heap breaks distance
+// walkable land cells (Dijkstra along the cell graph, edge length = arc
+// between cell centers). Water, cliff (T2) and unreachable cells get +Inf. The heap breaks distance
 // ties by cell index, so the result is deterministic.
 func (p *Player) landDistances(start int32) []float64 {
 	dist := make([]float64, len(p.td.Cells))
@@ -564,6 +564,7 @@ func (p *Player) landDistances(start int32) []float64 {
 	if p.td.Water[start] {
 		return dist
 	}
+	cliff := p.td.Cliff
 	dist[start] = 0
 	h := &cellHeap{{start, 0}}
 	for h.Len() > 0 {
@@ -572,7 +573,7 @@ func (p *Player) landDistances(start int32) []float64 {
 			continue // stale entry
 		}
 		for _, n := range p.td.Neighbors[cur.c] {
-			if p.td.Water[n] {
+			if p.td.Water[n] || cliff != nil && cliff[n] {
 				continue
 			}
 			if d := cur.d + float64(p.td.Cells[cur.c].AngleTo(p.td.Cells[n])*p.td.Radius); d < dist[n] {
