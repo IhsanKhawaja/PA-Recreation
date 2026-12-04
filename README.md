@@ -106,6 +106,7 @@ The first build takes a while because raylib's C code is compiled.
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot -ai=false`: build a launcher and orbital units. |
+| `-demo-air` | With `-screenshot -ai=false`: raiders and air units gather near the planet's limb, so air altitude shows (G4). |
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |

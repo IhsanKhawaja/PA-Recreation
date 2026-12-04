@@ -34,7 +34,7 @@ func demoFactory(world *sim.World, game client.Sim, n int) (mathx.Vec3, bool) {
 	}
 	var facs []protocol.UnitState
 	for range max(n, 1) {
-		f, ok := demoBuildFactory(world, game, c)
+		f, ok := demoBuildFactory(world, game, c, defs.BotFactory)
 		if !ok {
 			return mathx.Vec3{}, false
 		}
@@ -90,19 +90,19 @@ func demoBuilders(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
 	return dir, false
 }
 
-// demoBuildFactory has commander c build one bot factory on the closest
+// demoBuildFactory has commander c build one factory of def on the closest
 // valid site and runs the game until it is finished.
-func demoBuildFactory(world *sim.World, game client.Sim, c *sim.Unit) (protocol.UnitState, bool) {
-	pos, ok := demoFactorySite(world, c, defs.BotFactory)
+func demoBuildFactory(world *sim.World, game client.Sim, c *sim.Unit, def protocol.DefID) (protocol.UnitState, bool) {
+	pos, ok := demoFactorySite(world, c, def)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "demo-factory: no valid bot factory site near the commander")
+		fmt.Fprintf(os.Stderr, "demo: no valid %s site near the commander\n", def)
 		return protocol.UnitState{}, false
 	}
 	game.Step([]protocol.Command{{Player: c.Owner, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
-		Body: c.Body, Pos: pos, Def: defs.BotFactory}})
+		Body: c.Body, Pos: pos, Def: def}})
 	for range demoFactoryMaxTicks {
 		for _, u := range game.Snapshot().Units {
-			if u.Owner == c.Owner && u.Def == defs.BotFactory && u.Built >= 1 && u.Pos.Norm().AngleTo(pos.Norm()) < 1e-3 {
+			if u.Owner == c.Owner && u.Def == def && u.Built >= 1 && u.Pos.Norm().AngleTo(pos.Norm()) < 1e-3 {
 				return u, true
 			}
 		}

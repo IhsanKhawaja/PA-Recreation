@@ -107,7 +107,7 @@ func (w *World) buildCombatGrid() {
 		if u.Health <= 0 {
 			continue
 		}
-		x, y, z := combatCellOf(u.Pos)
+		x, y, z := combatCellOf(u.rangePos()) // indexed where range is measured from (G4)
 		g.entries = append(g.entries, combatEntry{key: gridKey(u.Body, u.Layer, x, y, z), u: u})
 		g.maxRadius = math.Max(g.maxRadius, u.Def.Radius)
 	}
@@ -124,10 +124,11 @@ func validTarget(u, t *Unit) bool {
 }
 
 // inRange reports whether t is within u's weapon range: 3D distance between
-// centers at most Range + t's radius.
+// centers at most Range + t's radius, with air units at the ground point
+// under them (rangePos, G4).
 func inRange(u, t *Unit) bool {
 	r := u.Def.Weapon.Range + t.Def.Radius
-	return u.Pos.Sub(t.Pos).LenSq() <= r*r
+	return u.rangePos().Sub(t.rangePos()).LenSq() <= r*r
 }
 
 // priority ranks t as a target for u, lower first (T15):
@@ -164,10 +165,11 @@ func (p *pick) offer(t *Unit, prio int, d float64) {
 }
 
 // withinSight reports whether t is within u's sight range of the point from
-// (measured like weapon range: 3D distance, plus t's radius).
+// (measured like weapon range: 3D distance to t's rangePos, plus t's radius).
+// from is a rangePos too.
 func withinSight(from mathx.Vec3, u, t *Unit) bool {
 	r := u.Def.SightRange + t.Def.Radius
-	return from.Sub(t.Pos).LenSq() <= r*r
+	return from.Sub(t.rangePos()).LenSq() <= r*r
 }
 
 // acquire returns the best valid enemy in u's weapon range (see priority),
@@ -190,7 +192,8 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 		reach = math.Max(reach, u.Def.SightRange)
 	}
 	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
-	cx, cy, cz := combatCellOf(u.Pos)
+	from := u.rangePos()
+	cx, cy, cz := combatCellOf(from)
 	var rng, sig pick
 	for li, layer := range wp.Targets {
 		if slices.Contains(wp.Targets[:li], layer) {
@@ -206,11 +209,11 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 					if !validTarget(u, t) {
 						continue
 					}
-					d := u.Pos.Sub(t.Pos).LenSq()
+					d := from.Sub(t.rangePos()).LenSq()
 					if r := wp.Range + t.Def.Radius; d <= r*r {
 						rng.offer(t, priority(u, t), d)
 					}
-					if sight && t.ID != skip && withinSight(u.Pos, u, t) {
+					if sight && t.ID != skip && withinSight(from, u, t) {
 						sig.offer(t, priority(u, t), d)
 					}
 				}
@@ -355,7 +358,7 @@ func (w *World) updateEngage(u *Unit, seen *Unit) {
 	}
 	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderEngage, Body: u.Body, Pos: seen.Pos, Target: seen.ID, Group: 1})
 	u.move = moveState{}
-	c.engage, c.engageFrom, c.engageSkip = seen.ID, u.Pos, 0
+	c.engage, c.engageFrom, c.engageSkip = seen.ID, u.rangePos(), 0
 	c.repath = ChaseRepath
 }
 
