@@ -149,6 +149,9 @@ func (r *unitRenderer) draw(units []unitView) {
 	r.begin()
 	for i := range units {
 		v := &units[i]
+		if v.tiny {
+			continue
+		}
 		var pose *animPose
 		if v.animated {
 			pose = &v.pose
