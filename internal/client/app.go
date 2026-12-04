@@ -34,6 +34,7 @@ type Config struct {
 	CamYaw, CamPitch float64 // initial camera angles when non-zero
 	CamDist          float64 // initial camera distance in planet radii when non-zero
 	CamTilt          float64 // initial camera tilt in degrees when non-zero (CAM2)
+	DemoCam          string  // with SystemView: 'pan' or 'focus' stage the CAM3 free camera
 	// SystemView (-demo-system, S1) frames the whole home orbit around the
 	// sun, with orbit rings, instead of the focused body.
 	SystemView bool
@@ -192,7 +193,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	radius := a.bodyRadius(a.focus)
 	a.cam = NewOrbitCamera(radius)
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 {
-		a.cam.Yaw, a.cam.Pitch = cfg.CamYaw, cfg.CamPitch
+		a.cam.SetYawPitch(cfg.CamYaw, cfg.CamPitch)
 	}
 	if cfg.CamTilt != 0 {
 		a.cam.Tilt = clampTilt(cfg.CamTilt * math.Pi / 180)
@@ -278,6 +279,7 @@ func (a *App) Run() {
 
 	if a.cfg.SystemView {
 		a.setupSystemView() // sundraw.go
+		a.setupCamDemo()    // democam.go
 	}
 	demoSunAngle = a.cfg.DemoSunAngle
 	dt := 1.0 / float64(a.cfg.TickRate)
@@ -315,7 +317,7 @@ func (a *App) Run() {
 		alpha := a.acc / dt
 
 		a.updateSystemCam(frame, alpha, a.camControls(paused))
-		a.tiltInput(paused) // CAM2
+		a.rightDragInput(paused) // CAM3
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.anim.update(a.units, animStep(frame, paused))
@@ -506,7 +508,7 @@ func (a *App) draw(alpha float64) {
 		a.keys.keys[ActCamUp] != d.keys[ActCamUp] || a.keys.keys[ActCamDown] != d.keys[ActCamDown] {
 		orbit = k(ActCamLeft) + "/" + k(ActCamRight) + "/" + k(ActCamUp) + "/" + k(ActCamDown)
 	}
-	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit   right-drag (nothing selected): tilt   scroll: zoom (far out: solar system)   %s: next planet   %s: cancel / menu",
+	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit (solar system: pan)   right-drag: rotate view   scroll: zoom (far out: solar system; zoom onto a planet to orbit it)   %s: next planet   %s: cancel / menu",
 		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
 	if !spectating(a.curr, localPlayer) {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)

@@ -15,7 +15,8 @@ type inputState struct {
 	sel        selection
 	projected  []projectedUnit // this frame's units in screen space
 	dragging   bool            // left button is down
-	tilting    bool            // right button is down with nothing selected: dragging tilts the camera (CAM2)
+	rightHold  rightHold       // right press in progress: click = orders, drag = camera rotation (CAM3)
+	rightClick bool            // a right click (no drag) just finished: give orders this frame
 	dragStart  screenPt
 	clicks     clickTracker // double-click detection (G2)
 	attackMode bool         // A was pressed: the next right-click is an attack-move
@@ -207,10 +208,13 @@ func (a *App) handleInput(alpha float64) {
 			if cmd, ok := queueCommand(localPlayer, in.roles.factories, in.roles.factoryMenu[factoryRow].ID, queueBatch(shift), true); ok {
 				a.pending = append(a.pending, cmd)
 			}
+		}
+	}
+	if in.rightClick { // CAM3: orders and placing-cancel fire on release, only if the mouse did not drag
+		switch {
 		case overUI:
 		case in.placing != "":
 			in.placing = ""
-		case in.tilting: // nothing selected: the drag tilts the camera (tiltInput); a bare click does nothing
 		default:
 			// Attack, assist, rally or move, by selection and target (rightclick.go).
 			tgt := rightClickTarget{ground: a.hover.ok}

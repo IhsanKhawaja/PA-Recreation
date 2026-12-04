@@ -405,6 +405,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
   - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
+  - [x] **CAM3: fully free camera** 👁. Quaternion-free frame (Dir, Up), no pole limits, right-drag rotates, middle-drag pans in system view, scroll onto a body focuses it. Follow-ups: right-drag no longer changes tilt (CAM2 drag removed; default 6.7° stays, `-tilt` works); unit orders in system view are still disabled.
   - [ ] **I1: strategic 2D icons** 👁.
     - Design a simple 2D icon for every unit and building.
     - Zooming out toward the orbital layer, a little before CAM1's system view, draws units and buildings as these icons in team color.

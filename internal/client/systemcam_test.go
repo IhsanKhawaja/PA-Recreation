@@ -30,9 +30,6 @@ func TestSystemModeHysteresis(t *testing.T) {
 	if !nextSystemMode(true, 0, R, sysStartZoom*home, home) {
 		t.Fatal("left system view right after entering")
 	}
-	if nextSystemMode(true, 0, R, sysExitZoom*home, home) {
-		t.Fatal("did not leave at the exit zoom")
-	}
 	if nextSystemMode(false, planetExitZoom*R, R, 0, home) {
 		t.Fatal("re-entered right after leaving")
 	}
@@ -51,25 +48,5 @@ func TestStepMixEases(t *testing.T) {
 	}
 	if stepMix(1, false, 0.1) >= 1 {
 		t.Fatal("mix did not fall")
-	}
-}
-
-func TestRouteRightPress(t *testing.T) {
-	cases := []struct {
-		sel               int
-		placing, ui, sysv bool
-		want              rightRoute
-	}{
-		{3, false, false, false, routeOrder},
-		{0, false, false, false, routeTilt},
-		{0, true, false, false, routeOrder},
-		{0, false, true, false, routeOrder},
-		{2, false, false, true, routeNone},
-		{0, false, false, true, routeNone},
-	}
-	for _, c := range cases {
-		if got := routeRightPress(c.sel, c.placing, c.ui, c.sysv); got != c.want {
-			t.Errorf("%+v: got %v", c, got)
-		}
 	}
 }

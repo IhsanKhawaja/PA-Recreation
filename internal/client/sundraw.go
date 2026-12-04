@@ -90,7 +90,7 @@ func (a *App) setupSystemView() {
 	a.sys.mix = 1
 	a.setClipPlanes()
 	if a.cfg.CamYaw != 0 || a.cfg.CamPitch != 0 {
-		a.sys.cam.Yaw, a.sys.cam.Pitch = a.cfg.CamYaw, a.cfg.CamPitch
+		a.sys.cam.SetYawPitch(a.cfg.CamYaw, a.cfg.CamPitch)
 	}
 	if a.cfg.CamDist != 0 {
 		a.sys.cam.Dist = mathx.Clamp(a.cfg.CamDist*a.homeOrbitRadius(), a.sys.cam.MinDist, a.sys.cam.MaxDist)

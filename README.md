@@ -55,7 +55,9 @@ and an AI opponent.
 | Left click / left drag | Select / box select (Shift adds to selection) |
 | Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
-| Tab | Switch the camera to the next body (home planet / moon) |
+| Tab | Switch the camera to the next body (optional: scrolling onto a body in the solar-system view also focuses it) |
+| Right-drag | Rotate the camera (left/right spins, up/down changes elevation; no pole limit). A right click without dragging still gives orders |
+| Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then right click | Attack-move |
 | S | Stop |
