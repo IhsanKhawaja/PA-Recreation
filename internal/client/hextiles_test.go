@@ -146,23 +146,38 @@ func TestTileSurfaceMatchesMesh(t *testing.T) {
 	}
 }
 
-// Every tile is flat at its own height; lifting a sim position
-// lands it on the face.
-func TestTerracedSurface(t *testing.T) {
+// Land keeps the land exactly on the old smooth triangles (so units,
+// which the sim snaps to them, need no lift there); water is flat at sea level.
+func TestFlatTilesSurface(t *testing.T) {
 	ts := tileTerrain(t, 4, 4)
-	r := rand.New(rand.NewPCG(7, 8))
+	pm := &planetMesh{terrain: *ts.td, loc: ts.loc, surface: ts.surface, decalHint: -1} // the pre-V6 triangle path
+	r := rand.New(rand.NewPCG(5, 6))
+	land, water := 0, 0
 	for range 3000 {
 		dir := mathx.V3(r.Float64()*2-1, r.Float64()*2-1, r.Float64()*2-1).Norm()
 		p, _, c := ts.at(dir, -1)
-		if math.Abs(p.Len()-ts.surface[c]) > 0.05 {
-			t.Fatalf("tile %d at radius %v, want %v", c, p.Len(), ts.surface[c])
+		if ts.td.Water[c] {
+			water++
+			if math.Abs(p.Len()-ts.td.SeaLevel) > 0.05 { // chord sag only
+				t.Fatalf("water tile %d at radius %v, sea level %v", c, p.Len(), ts.td.SeaLevel)
+			}
+			continue
 		}
-		sim := dir.Scale(ts.loc.Interpolate(dir, ts.surface)) // where the sim would snap a unit
-		l, _ := ts.lift(dir, -1)
-		lifted := sim.Add(dir.Scale(l))
-		if lifted.Dist(p) > 1e-6 {
-			t.Fatalf("lifted %v, face %v", lifted, p)
+		land++
+		q, _, ok := pm.surfaceAt(dir)
+		if !ok || p.Dist(q) > 1e-6 {
+			t.Fatalf("land tile %d: %v, smooth mesh %v", c, p, q)
 		}
+		// The sim's interpolated radius is not exactly the planar triangle;
+		// the lift closes that small gap (it existed before V6 too).
+		sim := dir.Scale(ts.loc.Interpolate(dir, ts.surface))
+		lf, _ := ts.lift(dir, -1)
+		if lifted := sim.Add(dir.Scale(lf)); lifted.Dist(p) > 1e-6 {
+			t.Fatalf("land tile %d: lifted %v, face %v", c, lifted, p)
+		}
+	}
+	if land == 0 || water == 0 {
+		t.Fatalf("sampled %d land, %d water", land, water)
 	}
 }
 
