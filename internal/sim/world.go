@@ -142,7 +142,7 @@ func New(cfg Config) *World {
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
 	})
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: HomeAtmosphere})
+	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(cfg.Seed, 1)})
 	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}

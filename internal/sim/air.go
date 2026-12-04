@@ -8,7 +8,8 @@ import (
 )
 
 // Air altitude (G4). An air unit flies Unit.Alt above max(ground, sea level),
-// following the terrain. Alt moves toward the def's CruiseAltitude by at most
+// following the terrain. Alt moves toward the cruise altitude (the def's
+// CruiseAltitude, scaled by the body's atmosphere: cruiseAltitude, AT1) by at most
 // ClimbRate per second, so a unit leaving the air factory climbs smoothly
 // instead of appearing at altitude, and one that is above its cruise
 // altitude descends the same way.
@@ -23,7 +24,7 @@ const climbStep = float64(ClimbRate * TickDT)
 // takeOff puts a freshly built air unit on the ground (its radius up, so the
 // cone isn't sunk into the terrain) to climb from there.
 func (w *World) takeOff(u *Unit, b *Body) {
-	u.Alt = math.Min(u.Def.Radius, u.Def.CruiseAltitude)
+	u.Alt = math.Min(u.Def.Radius, cruiseAltitude(u.Def, b))
 	w.place(u, b, u.Pos.Norm(), u.Forward)
 }
 
@@ -32,14 +33,18 @@ func (w *World) takeOff(u *Unit, b *Body) {
 // units to the new altitude.
 func (w *World) updateAltitude() {
 	for _, u := range w.Units {
-		if u.Layer != protocol.LayerAir || u.InTransit() || u.Alt == u.Def.CruiseAltitude {
+		if u.Layer != protocol.LayerAir || u.InTransit() {
 			continue
 		}
 		b := w.Body(u.Body)
 		if b == nil || b.Terrain == nil {
 			continue
 		}
-		u.Alt = approach(u.Alt, u.Def.CruiseAltitude, climbStep)
+		cruise := cruiseAltitude(u.Def, b) // AT1: set by the body's atmosphere
+		if u.Alt == cruise {
+			continue
+		}
+		u.Alt = approach(u.Alt, cruise, climbStep)
 		w.place(u, b, u.Pos.Norm(), u.Forward)
 	}
 }

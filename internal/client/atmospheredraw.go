@@ -32,6 +32,7 @@ uniform float inner;
 uniform float outer;
 uniform float density;
 uniform vec3 dayColor;
+uniform float grazing; // atmoGrazingDepth
 out vec4 finalColor;
 vec2 raySphere(vec3 o, vec3 d, float r) {
     vec3 oc = o - center;
@@ -41,6 +42,12 @@ vec2 raySphere(vec3 o, vec3 d, float r) {
     float s = sqrt(disc);
     return vec2(-b - s, -b + s);
 }
+float density01(float alt, float top) {
+    if (alt >= top) return 0.0;
+    float x = max(alt, 0.0) / top;
+    float fade = 1.0 - x;
+    return exp(-SCALE * x) * fade * fade;
+}
 void main() {
     vec3 d = normalize(fragPos - camPos);
     vec2 t = raySphere(camPos, d, outer);
@@ -49,20 +56,36 @@ void main() {
     float t1 = t.y;
     vec2 g = raySphere(camPos, d, inner);
     if (g.x <= g.y && g.x > t0) t1 = min(t1, g.x);
-    float frac = clamp((t1 - t0) / (2.0 * sqrt(outer * outer - inner * inner)), 0.0, 1.0);
-    vec3 mid = camPos + d * (0.5 * (t0 + t1));
-    float mu = dot(normalize(mid - center), normalize(sunPos - mid));
-    float limb = (1.0 - exp(-CHORD_GAIN * frac)) / (1.0 - exp(-CHORD_GAIN));
-    float sunW = NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * smoothstep(DAY_LO, DAY_HI, mu);
-    vec3 lit = mix(vec3(SUNSET), dayColor, smoothstep(SUNSET_LO, SUNSET_HI, mu));
-    vec3 col = mix(dayColor * NIGHT_FACTOR, lit, smoothstep(DAY_LO, 0.05, mu));
-    finalColor = vec4(col, density * limb * sunW);
+    if (t1 <= t0) discard;
+    float top = outer - inner;
+    float ds = (t1 - t0) / SAMPLES;
+    float depth = 0.0, lit = 0.0;
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < int(SAMPLES); i++) {
+        vec3 p = camPos + d * (t0 + ds * (float(i) + 0.5));
+        vec3 rel = p - center;
+        float r = length(rel);
+        float rho = density01(r - inner, top) * ds;
+        float mu = dot(rel / r, normalize(sunPos - p));
+        float w = rho * (NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * smoothstep(DAY_LO, DAY_HI, mu));
+        vec3 sunsetMix = mix(vec3(SUNSET), dayColor, smoothstep(SUNSET_LO, SUNSET_HI, mu));
+        vec3 col = mix(dayColor * NIGHT_FACTOR, sunsetMix, smoothstep(DAY_LO, 0.05, mu));
+        depth += rho;
+        lit += w;
+        acc += col * w;
+    }
+    if (lit <= 0.0) discard;
+    float rel = depth / grazing;
+    float strength = density * (1.0 - exp(-GAIN * rel)) / (1.0 - exp(-GAIN)) * (lit / depth);
+    finalColor = vec4(acc / lit, clamp(strength, 0.0, 1.0));
 }
 `
 
 // atmoFS is atmoFSSrc with the atmosphere.go constants filled in.
 var atmoFS = strings.NewReplacer(
-	"CHORD_GAIN", glf(atmoChordGain),
+	"SAMPLES", glf(atmoSamples),
+	"SCALE", glf(atmoScale),
+	"GAIN", glf(atmoGain),
 	"NIGHT_FLOOR", glf(atmoNightFloor),
 	"NIGHT_FACTOR", glf(atmoNightFactor),
 	"DAY_LO", glf(atmoDayLo),
@@ -79,7 +102,7 @@ type atmoRenderer struct {
 	mesh   rl.Mesh
 	mat    rl.Material
 	shader rl.Shader
-	locs   struct{ cam, center, sun, inner, outer, density, color int32 }
+	locs   struct{ cam, center, sun, inner, outer, density, color, grazing int32 }
 }
 
 func newAtmoRenderer() (*atmoRenderer, error) {
@@ -93,6 +116,7 @@ func newAtmoRenderer() (*atmoRenderer, error) {
 	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
 	r.locs.cam, r.locs.center, r.locs.sun = loc("camPos"), loc("center"), loc("sunPos")
 	r.locs.inner, r.locs.outer, r.locs.density, r.locs.color = loc("inner"), loc("outer"), loc("density"), loc("dayColor")
+	r.locs.grazing = loc("grazing")
 	return r, nil
 }
 
@@ -132,6 +156,7 @@ func (a *App) drawAtmospheres(alpha float64) {
 		rl.SetShaderValue(r.shader, r.locs.outer, []float32{float32(outer)}, rl.ShaderUniformFloat)
 		rl.SetShaderValue(r.shader, r.locs.density, []float32{float32(at.Density)}, rl.ShaderUniformFloat)
 		rl.SetShaderValue(r.shader, r.locs.color, v3f(at.Color), rl.ShaderUniformVec3)
+		rl.SetShaderValue(r.shader, r.locs.grazing, []float32{float32(atmoGrazingDepth(inner, outer))}, rl.ShaderUniformFloat)
 		s := float32(outer)
 		m := rl.MatrixMultiply(rl.MatrixScale(s, s, s), rl.MatrixTranslate(float32(c.X), float32(c.Y), float32(c.Z)))
 		rl.DrawMesh(r.mesh, r.mat, m)

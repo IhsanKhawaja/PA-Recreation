@@ -236,6 +236,11 @@ const (
 	airCruise = 70.0
 )
 
+// AirCruise is the standard air def's CruiseAltitude. On a body with an
+// atmosphere (AT1) the sim scales every air def's CruiseAltitude by
+// (body air altitude / AirCruise); on an airless body it is used as is.
+const AirCruise = airCruise
+
 func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e} }
 
 // All is the definitions table, in a fixed order (menus and catalogs follow it).

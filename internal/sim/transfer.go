@@ -178,7 +178,7 @@ func (w *World) arrive(u *Unit, to *Body) {
 		return
 	}
 	u.Health = land.MaxHealth * u.Health / u.Def.MaxHealth
-	u.Def, u.Layer, u.Alt = land, land.Layer, land.CruiseAltitude
+	u.Def, u.Layer, u.Alt = land, land.Layer, cruiseAltitude(land, to)
 	r, cell = surfaceRadius(to, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
 }

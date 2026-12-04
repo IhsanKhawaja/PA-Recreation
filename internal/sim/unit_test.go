@@ -110,7 +110,7 @@ func TestSnapToLayer(t *testing.T) {
 	if u := w.SpawnUnit(naval, 1, 1, dir); math.Abs(u.Pos.Len()-pl.SeaLevel) > 1e-9 {
 		t.Errorf("naval at radius %v, want sea level %v", u.Pos.Len(), pl.SeaLevel)
 	}
-	want := math.Max(pl.HeightAt(dir), pl.SeaLevel) + air.CruiseAltitude
+	want := math.Max(pl.HeightAt(dir), pl.SeaLevel) + cruiseAltitude(air, b)
 	if u := w.SpawnUnit(air, 1, 1, dir.Scale(3)); math.Abs(u.Pos.Len()-want) > 1e-9 {
 		t.Errorf("air at radius %v, want %v", u.Pos.Len(), want)
 	}

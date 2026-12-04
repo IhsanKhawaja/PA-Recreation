@@ -292,6 +292,13 @@ type TerrainData struct {
 	// Atmosphere is the body's air shell, drawn by the client (AT1). The
 	// zero value means airless (a moon).
 	Atmosphere Atmosphere
+
+	// AirAltitude is the standard air unit's cruise height above
+	// max(ground, sea level) on this body, and OrbitAltitude the orbital
+	// layer's height above Radius (AT1). The client uses them for the
+	// icon-view and camera-tilt thresholds.
+	AirAltitude   float64
+	OrbitAltitude float64
 }
 
 // Atmosphere describes a body's air shell (AT1). It is static, like the

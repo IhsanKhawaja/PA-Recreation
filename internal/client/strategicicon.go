@@ -116,11 +116,25 @@ const (
 	iconExitZoom  = 3.9
 )
 
+// iconExitFrac (AT1): icon view starts when the camera's altitude above
+// the surface reaches the body's air-layer altitude, and ends below this
+// fraction of it, so hovering at the edge does not flicker.
+const iconExitFrac = 0.9
+
 // nextIconMode applies the thresholds with hysteresis. dist and radius are
-// the planet camera's distance and the focused body's radius.
-func nextIconMode(on bool, dist, radius float64) bool {
+// the planet camera's distance (from the body center) and the focused body's
+// radius; airAlt is the body's air altitude (TerrainData.AirAltitude). With
+// airAlt 0 the old zoom thresholds apply.
+func nextIconMode(on bool, dist, radius, airAlt float64) bool {
 	if radius <= 0 {
 		return false
+	}
+	if airAlt > 0 {
+		alt := dist - radius
+		if on {
+			return alt >= float64(iconExitFrac*airAlt)
+		}
+		return alt >= airAlt
 	}
 	if on {
 		return dist > iconExitZoom*radius

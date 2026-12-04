@@ -106,7 +106,7 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 	}
 	alt := 0.0
 	if def.Layer == protocol.LayerAir {
-		alt = def.CruiseAltitude // already flying; factories start theirs low (spawnFromFactory)
+		alt = cruiseAltitude(def, b) // already flying; factories start theirs low (spawnFromFactory)
 	}
 	r, cell := surfaceRadius(b, def.Layer, dir, -1, alt)
 	u := &Unit{

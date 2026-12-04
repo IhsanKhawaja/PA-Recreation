@@ -20,27 +20,32 @@ type OrbitCamera struct {
 	Radius  float64 // body radius: the tilt pivots on the surface point below the camera
 	Tilt    float64 // radians off straight-down at max zoom-out (CAM2); zooming in tilts further (CAM5)
 	TiltOff float64 // user tilt added to the automatic tilt, radians
+	// TiltFar (AT1) is the camera distance where the tilt has eased all the
+	// way to Tilt: halfway between the body's air and orbital layers
+	// (tiltFarDist). 0 = MaxDist, as in CAM5.
+	TiltFar float64
 }
 
 // Tilt (CAM2): at 0 the camera looks straight down at the ground under the
 // screen center. A tilt swings the camera around that ground point, toward
 // the horizon. CAM3 keeps the default but no longer has a drag to change it.
 const (
-	defaultTilt = 6.7 * math.Pi / 180 // base view: ~6.7° off straight down
-	maxTilt     = 80 * math.Pi / 180  // 10 degrees under the local horizon: the view at closest zoom
+	defaultTilt = 4.5 * math.Pi / 180 // far view: 95% top-down (5% of 90°), never fully straight down (AT1)
+	minTilt     = defaultTilt
+	maxTilt     = 80 * math.Pi / 180 // 10 degrees under the local horizon: the view at closest zoom
 )
 
-// clampTilt keeps a tilt within [0, maxTilt].
-func clampTilt(t float64) float64 { return math.Max(0, math.Min(maxTilt, t)) }
+// clampTilt keeps a tilt within [minTilt, maxTilt].
+func clampTilt(t float64) float64 { return math.Max(minTilt, math.Min(maxTilt, t)) }
 
-// zoomTilt (CAM5) is the tilt for a camera at dist: base at maxDist, maxTilt at
-// minDist, eased in (quadratic) so most of the leaning happens near the
-// surface. off is added, and the total stays within [0, maxTilt] so the view
-// never looks above the horizon.
-func zoomTilt(base, off, dist, minDist, maxDist float64) float64 {
+// zoomTilt (CAM5, AT1) is the tilt for a camera at dist: maxTilt at minDist,
+// easing (quadratic) to base at farDist and holding base beyond it, so most
+// of the leaning happens near the surface. off is added, and the total stays
+// within [minTilt, maxTilt]: never above the horizon, never fully top-down.
+func zoomTilt(base, off, dist, minDist, farDist float64) float64 {
 	z := 1.0
-	if maxDist > minDist {
-		z = math.Max(0, math.Min(1, (maxDist-dist)/(maxDist-minDist)))
+	if farDist > minDist {
+		z = math.Max(0, math.Min(1, (farDist-dist)/(farDist-minDist)))
 	}
 	return clampTilt(base + (maxTilt-base)*z*z + off)
 }
@@ -50,7 +55,11 @@ func (c *OrbitCamera) EffectiveTilt() float64 {
 	if c.Radius <= 0 {
 		return c.Tilt
 	}
-	return zoomTilt(c.Tilt, c.TiltOff, c.Dist, c.MinDist, c.MaxDist)
+	far := c.MaxDist
+	if c.TiltFar > c.MinDist {
+		far = math.Min(c.TiltFar, c.MaxDist)
+	}
+	return zoomTilt(c.Tilt, c.TiltOff, c.Dist, c.MinDist, far)
 }
 
 // rotDragRate is radians of camera rotation per pixel of right/middle drag.

@@ -50,21 +50,21 @@ func TestIconModeHysteresisAndOrder(t *testing.T) {
 	}
 	const r = 100.0
 	on := false
-	on = nextIconMode(on, 4.0*r, r)
+	on = nextIconMode(on, 4.0*r, r, 0)
 	if on {
 		t.Error("below the enter threshold must stay off")
 	}
-	on = nextIconMode(on, iconEnterZoom*r, r)
+	on = nextIconMode(on, iconEnterZoom*r, r, 0)
 	if !on {
 		t.Error("at the enter threshold must switch on")
 	}
-	if !nextIconMode(on, 4.2*r, r) {
+	if !nextIconMode(on, 4.2*r, r, 0) {
 		t.Error("between exit and enter must stay on (hysteresis)")
 	}
-	if nextIconMode(on, iconExitZoom*r, r) {
+	if nextIconMode(on, iconExitZoom*r, r, 0) {
 		t.Error("at the exit threshold must switch off")
 	}
-	if nextIconMode(false, 4.2*r, r) {
+	if nextIconMode(false, 4.2*r, r, 0) {
 		t.Error("between exit and enter must stay off (hysteresis)")
 	}
 }
@@ -86,5 +86,24 @@ func TestIconPixelSizeConstantAcrossZoom(t *testing.T) {
 	}
 	if iconScreenPx(protocol.DefInfo{Kind: protocol.DefStructure}) <= iconScreenPx(protocol.DefInfo{}) {
 		t.Error("structures should draw larger than units")
+	}
+}
+
+// AT1: icons appear when the camera's altitude reaches the air layer and go
+// away a little below it (hysteresis).
+func TestIconModeAtAirAltitude(t *testing.T) {
+	const r, air = 500.0, 180.0
+	if nextIconMode(false, r+air-1, r, air) {
+		t.Error("below the air altitude must stay off")
+	}
+	if !nextIconMode(false, r+air, r, air) {
+		t.Error("at the air altitude must switch on")
+	}
+	mid := r + float64(air*(1+iconExitFrac)/2)
+	if !nextIconMode(true, mid, r, air) || nextIconMode(false, mid, r, air) {
+		t.Error("inside the band must keep the current mode")
+	}
+	if nextIconMode(true, r+float64(iconExitFrac*air)-1, r, air) {
+		t.Error("below the band must switch off")
 	}
 }
