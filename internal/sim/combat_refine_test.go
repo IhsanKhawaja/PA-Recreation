@@ -78,7 +78,7 @@ func TestPriorityRetargetsToArmedUnit(t *testing.T) {
 	if !stepUntil(w, ScanInterval+1, func() bool { return tank.combat.target == plant.ID }) {
 		t.Fatal("setup: tank never targeted the structure")
 	}
-	scout := spawn(t, w, defs.VehicleScout, 2, at(w, base, -90, 0))
+	scout := spawn(t, w, defs.BotRaider, 2, at(w, base, -90, 0))
 	if !stepUntil(w, ScanInterval+1, func() bool { return tank.combat.target == scout.ID }) {
 		t.Fatalf("tank kept shooting %d instead of the armed scout %d", tank.combat.target, scout.ID)
 	}
@@ -154,7 +154,7 @@ func TestAttackMoveDivertsWithinSight(t *testing.T) {
 	run := func(kind protocol.CommandKind) (killed bool, raiderDone bool) {
 		w, base := combatWorld()
 		raider := spawn(t, w, defs.BotRaider, 1, base)
-		fab := spawn(t, w, defs.BotFabricator, 2, at(w, base, 120, 76))
+		fab := spawn(t, w, defs.BotFabricator, 2, at(w, base, 120, 88))
 		dest := at(w, base, 300, 0)
 		w.Step([]protocol.Command{{Player: 1, Kind: kind, Units: []protocol.EntityID{raider.ID}, Body: 1, Pos: dest}})
 		minD := 1e9
@@ -244,7 +244,7 @@ func TestKillAttribution(t *testing.T) {
 func TestKillCreditsLethalHitOnly(t *testing.T) {
 	w, base := combatWorld()
 	u := spawn(t, w, defs.BotFabricator, 2, base)
-	w.damage(u, 50, 1)
+	w.damage(u, u.Health/2, 1)
 	if u.combat.killedBy != 0 {
 		t.Fatalf("non-lethal hit recorded a killer: %d", u.combat.killedBy)
 	}

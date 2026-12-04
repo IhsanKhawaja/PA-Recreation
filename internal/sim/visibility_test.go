@@ -135,7 +135,7 @@ func TestFogClientMaskMatchesSim(t *testing.T) {
 	w := New(cfg)
 	c := commander(w, 0)
 	// Some spread-out units, including air, so the mask is not one disc.
-	for i, id := range []protocol.DefID{defs.VehicleScout, defs.AirFighter, defs.BotRaider, defs.VehicleTank} {
+	for i, id := range []protocol.DefID{defs.VehicleAA, defs.AirFighter, defs.BotRaider, defs.VehicleTank} {
 		u := spawn(t, w, id, 1, nearDir(w, c.Pos.Norm(), float64(40+50*i)))
 		move(w, u, nearDir(w, c.Pos.Norm(), float64(-200-60*i)).Scale(w.Bodies[0].Radius), false)
 	}
@@ -174,7 +174,7 @@ func TestFogDeterministic(t *testing.T) {
 	run := func() (*World, []protocol.Snapshot) {
 		w := New(DefaultConfig())
 		c1 := commander(w, 0)
-		scout := spawn(t, w, defs.VehicleScout, 1, nearDir(w, c1.Pos.Norm(), 30))
+		scout := spawn(t, w, defs.VehicleAA, 1, nearDir(w, c1.Pos.Norm(), 30))
 		target := commander(w, 1).Pos
 		w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdAttackMove, Units: []protocol.EntityID{scout.ID}, Body: 1, Pos: target}})
 		var snaps []protocol.Snapshot
@@ -207,7 +207,7 @@ func TestFogDeterministic(t *testing.T) {
 func BenchmarkVisionUpdate(b *testing.B) {
 	w := New(DefaultConfig())
 	pl := w.Bodies[0].Terrain
-	ids := []protocol.DefID{defs.BotRaider, defs.VehicleTank, defs.AirFighter, defs.VehicleScout, defs.BotHeavy}
+	ids := []protocol.DefID{defs.BotRaider, defs.VehicleTank, defs.AirFighter, defs.VehicleAA, defs.BotHeavy}
 	n := 0
 	for i := 0; n < 500 && i < len(pl.Cells); i += 7 {
 		if pl.Water[i] {

@@ -179,7 +179,7 @@ func leadPoint(muzzle mathx.Vec3, t *Unit, speed float64) mathx.Vec3 {
 func (w *World) fire(u, t *Unit) {
 	wp := &u.Def.Weapon
 	from := muzzlePos(u, t)
-	mask := layerMask(wp.Targets)
+	mask := uint8(wp.TargetLayers)
 	if wp.ProjectileSpeed <= 0 {
 		// The grid built at the start of updateCombat is current: nothing
 		// has moved yet this tick.

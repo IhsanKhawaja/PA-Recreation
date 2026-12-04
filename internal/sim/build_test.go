@@ -387,9 +387,9 @@ func TestCancelQueue(t *testing.T) {
 	allLand(w)
 	f := factoryFor(t, w, defs.VehicleFactory)
 	queue(w, f, defs.VehicleTank, 3, false)
-	queue(w, f, defs.VehicleScout, 1, false)
+	queue(w, f, defs.VehicleAA, 1, false)
 	queue(w, f, defs.VehicleTank, 2, true) // cancels the two most recent tanks
-	if want := []protocol.DefID{defs.VehicleTank, defs.VehicleScout}; !equalIDs(f.Queue, want) {
+	if want := []protocol.DefID{defs.VehicleTank, defs.VehicleAA}; !equalIDs(f.Queue, want) {
 		t.Fatalf("queue %v, want %v", f.Queue, want)
 	}
 	for range 40 {
@@ -400,10 +400,10 @@ func TestCancelQueue(t *testing.T) {
 	}
 	queue(w, f, defs.VehicleTank, 1, true) // cancel the tank in production
 	w.Step(nil)
-	if !equalIDs(f.Queue, []protocol.DefID{defs.VehicleScout}) {
+	if !equalIDs(f.Queue, []protocol.DefID{defs.VehicleAA}) {
 		t.Fatalf("queue %v", f.Queue)
 	}
-	if f.build.def != defs.VehicleScout || f.build.progress > 0.01 {
+	if f.build.def != defs.VehicleAA || f.build.progress > 0.015 {
 		t.Fatalf("progress not reset after cancelling the current item: %+v", f.build)
 	}
 }
@@ -483,7 +483,7 @@ func TestSnapshotCarriesFactoryQueue(t *testing.T) {
 	allLand(w)
 	f := factoryFor(t, w, defs.VehicleFactory)
 	queue(w, f, defs.VehicleTank, 2, false)
-	queue(w, f, defs.VehicleScout, 1, false)
+	queue(w, f, defs.VehicleAA, 1, false)
 	var got []protocol.DefID
 	snap := w.Snapshot()
 	for _, u := range snap.Units {
@@ -491,12 +491,12 @@ func TestSnapshotCarriesFactoryQueue(t *testing.T) {
 			got = u.Queue
 		}
 	}
-	want := []protocol.DefID{defs.VehicleTank, defs.VehicleTank, defs.VehicleScout}
+	want := []protocol.DefID{defs.VehicleTank, defs.VehicleTank, defs.VehicleAA}
 	if !equalIDs(got, want) {
 		t.Fatalf("snapshot queue %v, want %v", got, want)
 	}
 	// The snapshot must not share memory with the World.
-	got[0] = defs.VehicleScout
+	got[0] = defs.VehicleAA
 	if f.Queue[0] != defs.VehicleTank {
 		t.Fatal("snapshot queue aliases the factory's queue")
 	}

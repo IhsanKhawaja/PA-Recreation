@@ -379,6 +379,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - R6: wreckage and reclaim
   Each is ticked here when done.
   - [x] R1 *(done: defs renamed to the PA_UNITS.md IDs, display names set; vehicle_scout and orbital defs keep their IDs until R2)* · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
+  - [x] R2a *(done: section 9 roster with PA stats scaled ×0.4 for metal/HP/DPS, Skyhook replaces the scout, AA Turret added, weapon `TargetLayers` bitmask, builder `EnergyPerMetal`, DefInfo stats 🔒, placeholder models; counter tests in sim/roster_test.go)*
+    - [ ] R2b: splash damage (radius + falloff) and ballistic arcs; Lobber gets the arc, Lobber and Anvil get splash. Tests: Lobbers outrange Laser Towers, Anvils devastate clumped ground units, Kites beat Anvils.
+    - [ ] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (placeholders reuse the scout wedge and laser tower base).
+    - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
+    - [ ] Follow-up (R2a): the AI never builds AA Turrets yet; it only reacts to enemy air with mobile AA.
 
 - **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):
   - [x] **L1: brighter world** 👁 *(done: fogLight 0.45 to 0.61, ambientTerrain 0.15 to 0.164, ambientUnits 0.22 to 0.241, new lightExposure 1.05)*. The world is too dark.

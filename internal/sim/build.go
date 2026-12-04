@@ -192,6 +192,15 @@ func (b *buildState) holds(o Order) bool {
 	return b.worked && b.working == orderKey(o)
 }
 
+// buildRequest is builder b's full-speed request for item: econ.RequestFor
+// its cost, with the energy rate set by b's EnergyPerMetal when b is a mobile
+// builder working on a structure (R2, defs.EnergyRate).
+func buildRequest(b, item *defs.Def) econ.Request {
+	r := econ.RequestFor(item.Cost, b.BuildRate)
+	r.Energy = defs.EnergyRate(b, item, r.Metal, r.Energy)
+	return r
+}
+
 // collectBuilds returns this tick's builds in progress, sorted by Builder ID,
 // each with its full-speed econ.Request. updateEconomy grants them a Factor.
 // It reuses w.builds' storage and does not change any unit.
@@ -208,7 +217,7 @@ func (w *World) collectBuilds() []BuildJob {
 			}
 			if d := f.producing(); d != nil {
 				jobs = append(jobs, BuildJob{Builder: u.ID, Target: f.ID, Owner: u.Owner, Assist: true,
-					Req: econ.RequestFor(d.Cost, u.Def.BuildRate)})
+					Req: buildRequest(u.Def, d)})
 			}
 			continue
 		}
@@ -218,7 +227,7 @@ func (w *World) collectBuilds() []BuildJob {
 				continue
 			}
 			jobs = append(jobs, BuildJob{Builder: u.ID, Target: t.ID, Owner: u.Owner,
-				Req: econ.RequestFor(t.Def.Cost, u.Def.BuildRate)})
+				Req: buildRequest(u.Def, t.Def)})
 			continue
 		}
 		if j, ok := w.followBuild(u); ok { // G6: a follower helping its leader build
@@ -228,7 +237,7 @@ func (w *World) collectBuilds() []BuildJob {
 		if u.Def.Kind == protocol.DefStructure {
 			if d := u.producing(); d != nil {
 				jobs = append(jobs, BuildJob{Builder: u.ID, Owner: u.Owner,
-					Req: econ.RequestFor(d.Cost, u.Def.BuildRate)})
+					Req: buildRequest(u.Def, d)})
 			}
 		}
 	}

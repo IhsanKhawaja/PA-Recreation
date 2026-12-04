@@ -70,11 +70,13 @@ func TestFollowersAssistLeaderBuild(t *testing.T) {
 			t.Errorf("fab %d never built (no beam)", i)
 		}
 	}
-	// Rates 20 + 10 + 10: ideally half the time. Allow for the one-tick lag
-	// and the fabs walking into reach.
-	t.Logf("alone %d ticks, with 2 following fabs %d ticks", alone, helped)
-	if float64(helped) > 0.65*float64(alone) {
-		t.Fatalf("assist too slow: %d ticks vs %d alone (ideal %d)", helped, alone, alone/2)
+	// Commander + 2 fabs: ideally alone × cmdr rate / total rate. Allow for
+	// the one-tick lag and the fabs walking into reach.
+	cr, fr := c.Def.BuildRate, fs[0].Def.BuildRate
+	ideal := float64(alone) * cr / (cr + 2*fr)
+	t.Logf("alone %d ticks, with 2 following fabs %d ticks (ideal %.0f)", alone, helped, ideal)
+	if float64(helped) > 1.15*ideal {
+		t.Fatalf("assist too slow: %d ticks vs %d alone (ideal %.0f)", helped, alone, ideal)
 	}
 }
 

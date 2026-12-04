@@ -98,7 +98,7 @@ func demoOrders(world *sim.World, game client.Sim, group int) (mathx.Vec3, bool)
 		attackers = append(attackers, id)
 	}
 	cmds = append(cmds, protocol.Command{Player: p.ID, Kind: protocol.CmdAttack, Units: attackers, Target: enemy})
-	scout, ok := spawn(defs.VehicleScout, p.ID, 30, -2.4)
+	scout, ok := spawn(defs.VehicleAA, p.ID, 30, -2.4)
 	if !ok {
 		return mathx.Vec3{}, false
 	}

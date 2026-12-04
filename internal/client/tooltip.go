@@ -84,7 +84,7 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			dps = w.Damage / w.Reload
 		}
 		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(w.Damage), num(dps))
-		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.Targets))
+		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.TargetLayers.Layers()))
 	}
 	if df.BuildRate > 0 {
 		add(tipPlain, "Build rate %s/s", num(df.BuildRate))

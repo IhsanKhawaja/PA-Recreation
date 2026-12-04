@@ -235,7 +235,7 @@ func (w *World) buildCombatGrid() {
 // interplanetary transit (Body 0) are on no body: they neither shoot nor get shot.
 func validTarget(u, t *Unit) bool {
 	return t != nil && t != u && t.Owner != u.Owner && t.Health > 0 && t.Body == u.Body && t.Body != 0 &&
-		slices.Contains(u.Def.Weapon.Targets, t.Layer)
+		u.Def.Weapon.TargetLayers.Has(t.Layer)
 }
 
 // inRange reports whether t is within u's weapon range: 3D distance between
@@ -249,7 +249,7 @@ func inRange(u, t *Unit) bool {
 // threat reports whether t can damage u: finished, armed, and its weapon
 // targets u's layer.
 func threat(u, t *Unit) bool {
-	return t.Built >= 1 && t.Def.Weapon.Range > 0 && slices.Contains(t.Def.Weapon.Targets, u.Layer)
+	return t.Built >= 1 && t.Def.Weapon.Range > 0 && t.Def.Weapon.TargetLayers.Has(u.Layer)
 }
 
 // score rates t as a target for u, lower first (C2): t's distance from u
@@ -324,10 +324,7 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 	from := u.rangePos()
 	cx, cy, cz := combatCellOf(from)
 	var rng, sig pick
-	for li, layer := range wp.Targets {
-		if slices.Contains(wp.Targets[:li], layer) {
-			continue // duplicate entry
-		}
+	for _, layer := range wp.TargetLayers.Layers() {
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(u.Body, layer, cx+dx, cy+dy, cz-n)

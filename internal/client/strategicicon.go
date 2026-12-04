@@ -58,6 +58,7 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.MetalExtractor:  {shapeHexagon, glyphM},
 	defs.EnergyPlant:     {shapeHexagon, glyphBolt},
 	defs.DefenseTurret:   {shapeHexagon, glyphCrosshair},
+	defs.AATurret:        {shapeHexagon, glyphUpChevron},
 	defs.MetalStorage:    {shapePlate, glyphBarrel},
 	defs.EnergyStorage:   {shapePlate, glyphBattery},
 	defs.BotFactory:      {shapeHexagon, glyphGearBot},
@@ -71,7 +72,7 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.BotHeavy:      {shapeCircle, glyphDoubleBar},
 
 	defs.VehicleFabricator: {shapeSquare, glyphPlus},
-	defs.VehicleScout:      {shapeSquare, glyphArrow},
+	defs.VehicleAA:         {shapeSquare, glyphUpChevron},
 	defs.VehicleTank:       {shapeSquare, glyphBar},
 
 	defs.AirFabricator: {shapeTriangle, glyphPlus},

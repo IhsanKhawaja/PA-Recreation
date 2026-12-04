@@ -49,6 +49,32 @@ func (l Layer) String() string {
 	return "none"
 }
 
+// LayerMask is a set of layers, bit 1<<Layer (R2: a weapon's TargetLayers).
+type LayerMask uint8
+
+// MaskOf returns the set holding layers.
+func MaskOf(layers ...Layer) LayerMask {
+	var m LayerMask
+	for _, l := range layers {
+		m |= 1 << l
+	}
+	return m
+}
+
+// Has reports whether l is in m.
+func (m LayerMask) Has(l Layer) bool { return m&(1<<l) != 0 }
+
+// Layers returns m's layers in enum order (Land, Naval, Air, Orbital).
+func (m LayerMask) Layers() []Layer {
+	var out []Layer
+	for l := LayerLand; l <= LayerOrbital; l++ {
+		if m.Has(l) {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // CommandKind says what a Command asks for.
 type CommandKind uint8
 
@@ -338,4 +364,14 @@ type DefInfo struct {
 	CanTransfer    bool // accepts CmdTransfer (Phase 3, added after the others)
 
 	VisionRadius float64 // how far it sees for fog of war, world units (P1, used by G7)
+
+	// Stats (R2, for the U6 tooltip; added after the others). Zero when the
+	// def has no such stat.
+	MaxHealth      float64
+	Speed          float64
+	BuildRate      float64   // builders/factories: cost (metal + energy) per second
+	EnergyPerMetal float64   // builders: energy drained per metal spent (see sim/defs)
+	WeaponDPS      float64   // damage per second of its weapon
+	WeaponRange    float64   // world units
+	TargetLayers   LayerMask // layers its weapon can hit
 }
