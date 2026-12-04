@@ -77,8 +77,8 @@ func (a *App) drawTileIcon(def protocol.DefID, r screenRect, bottomPad float64) 
 }
 
 var (
-	iconOutline = rl.NewColor(70, 74, 86, 255)
-	iconHalo    = rl.NewColor(0, 0, 0, 190)
+	iconOutline = rl.NewColor(22, 24, 32, 255)
+	iconHalo    = rl.NewColor(0, 0, 0, 230)
 )
 
 func drawIconShape(sh iconShape, cx, cy float32) {
@@ -91,8 +91,8 @@ func drawIconShape(sh iconShape, cx, cy float32) {
 			rl.DrawRectangleV(rl.NewVector2(cx-r*0.9, cy-r*0.9), rl.NewVector2(r*1.8, r*1.8), col)
 		case shapeTriangle:
 			triangle(rl.NewVector2(cx, cy-r*1.05), rl.NewVector2(cx-r*1.05, cy+r*0.85), rl.NewVector2(cx+r*1.05, cy+r*0.85), col)
-		case shapeDiamond:
-			rl.DrawPoly(c, 4, r*1.12, 0, col)
+		case shapeHull:
+			iconHull(cx, cy, r*1.08, col)
 		case shapeRing:
 			rl.DrawCircleV(c, r*0.74, col)
 		case shapeHexagon:
@@ -101,11 +101,19 @@ func drawIconShape(sh iconShape, cx, cy float32) {
 			rl.DrawRectangleRounded(rl.NewRectangle(cx-r, cy-r*0.8, r*2, r*1.6), 0.3, 6, col)
 		}
 	}
-	fill(29, iconOutline)
-	fill(25.5, rl.White)
+	fill(31, iconOutline)
+	fill(24.5, rl.White)
 	if sh == shapeRing {
 		rl.DrawRing(c, 26, 29, 0, 360, 32, rl.White)
 	}
+}
+
+// iconHull fills a boat hull: a trapezoid, wide at the deck and narrow at the keel.
+func iconHull(cx, cy, r float32, col rl.Color) {
+	tl, tr := rl.NewVector2(cx-r, cy-r*0.55), rl.NewVector2(cx+r, cy-r*0.55)
+	bl, br := rl.NewVector2(cx-r*0.55, cy+r*0.65), rl.NewVector2(cx+r*0.55, cy+r*0.65)
+	triangle(tl, tr, br, col)
+	triangle(tl, br, bl, col)
 }
 
 // triangle fills a triangle whichever way its points wind.
@@ -119,12 +127,12 @@ func triangle(a, b, c rl.Vector2, col rl.Color) {
 
 // drawIconGlyph draws the glyph twice: a dark halo, then white.
 func drawIconGlyph(g iconGlyph, cx, cy float32) {
-	glyphPass(g, cx, cy, iconHalo, 4)
+	glyphPass(g, cx, cy, iconHalo, 7)
 	glyphPass(g, cx, cy, rl.White, 0)
 }
 
 func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
-	const u = 15.0 // glyph radius
+	const u = 19.0 // glyph radius
 	P := func(x, y float32) rl.Vector2 { return rl.NewVector2(cx+x*u, cy+y*u) }
 	line := func(a, b rl.Vector2, w float32) { rl.DrawLineEx(a, b, w+grow, col) }
 	poly := func(w float32, pts ...rl.Vector2) {
@@ -135,69 +143,63 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 		rl.DrawCircleV(pts[0], (w+grow)/2, col)
 	}
 	dot := func(p rl.Vector2, r float32) { rl.DrawCircleV(p, r+grow/2, col) }
-	gear := func() {
-		rl.DrawRing(P(0, 0), u*0.62-grow/2, u*0.92+grow/2, 0, 360, 24, col)
-		for i := 0; i < 8; i++ {
-			a := float64(i) * math.Pi / 4
-			cs, sn := float32(math.Cos(a)), float32(math.Sin(a))
-			line(P(cs*0.85, sn*0.85), P(cs*1.25, sn*1.25), 5)
-		}
-	}
 	switch g {
 	case glyphDot:
-		dot(P(0, 0), 6)
+		dot(P(0, 0), 8)
 	case glyphPlus:
-		line(P(-1, 0), P(1, 0), 5.5)
-		line(P(0, -1), P(0, 1), 5.5)
+		line(P(-1, 0), P(1, 0), 8)
+		line(P(0, -1), P(0, 1), 8)
 	case glyphArrow:
-		poly(5, P(0, 1), P(0, -1))
-		poly(5, P(-0.7, -0.25), P(0, -1), P(0.7, -0.25))
+		poly(8, P(0, 1), P(0, -1))
+		poly(8, P(-0.75, -0.2), P(0, -1), P(0.75, -0.2))
+	case glyphDownArrow:
+		poly(8, P(0, -1), P(0, 1))
+		poly(8, P(-0.75, 0.2), P(0, 1), P(0.75, 0.2))
 	case glyphDoubleBar:
-		line(P(-0.9, -0.4), P(0.9, -0.4), 5.5)
-		line(P(-0.9, 0.4), P(0.9, 0.4), 5.5)
+		line(P(-0.9, -0.5), P(0.9, -0.5), 8)
+		line(P(-0.9, 0.5), P(0.9, 0.5), 8)
 	case glyphBar:
-		line(P(0, -1.1), P(0, 0.7), 6.5)
-		dot(P(0, 0.85), 4)
+		line(P(-0.9, 0), P(0.9, 0), 9)
 	case glyphDotArc:
-		dot(P(-0.85, 0.35), 3.8)
-		dot(P(0, -0.4), 3.8)
-		dot(P(0.85, 0.35), 3.8)
+		dot(P(-0.85, 0.4), 5.5)
+		dot(P(0, -0.45), 5.5)
+		dot(P(0.85, 0.4), 5.5)
 	case glyphUpChevron:
-		poly(5.5, P(-1, 0.45), P(0, -0.55), P(1, 0.45))
-	case glyphGearBot:
-		gear()
-		dot(P(0, 0), 4)
-	case glyphGearVehicle:
-		gear()
-		rl.DrawRectangleV(P(-0.28, -0.28), rl.NewVector2(0.56*u+grow, 0.56*u+grow), col)
-	case glyphGearAir:
-		gear()
-		triangle(P(0, -0.38), P(-0.38, 0.28), P(0.38, 0.28), col)
-	case glyphGearNaval:
-		gear()
-		rl.DrawPoly(P(0, 0), 4, 0.42*u+grow/2, 0, col)
+		poly(8, P(-1, 0.5), P(0, -0.6), P(1, 0.5))
+	case glyphFactoryBot:
+		dot(P(0, 0), 0.8*u)
+	case glyphFactoryVehicle:
+		rl.DrawRectangleV(P(-0.75, -0.75), rl.NewVector2(1.5*u+grow, 1.5*u+grow), col)
+	case glyphFactoryAir:
+		triangle(P(0, -0.95), P(-0.95, 0.75), P(0.95, 0.75), col)
+	case glyphFactoryNaval:
+		iconHull(cx, cy, 0.95*u+grow/2, col)
 	case glyphM:
-		poly(4.8, P(-0.95, 0.95), P(-0.95, -0.95), P(0, 0.05), P(0.95, -0.95), P(0.95, 0.95))
+		poly(7, P(-0.9, 0.9), P(-0.9, -0.9), P(0, 0.1), P(0.9, -0.9), P(0.9, 0.9))
 	case glyphBolt:
-		poly(5, P(0.35, -1.05), P(-0.45, 0.1), P(0.4, 0.1), P(-0.35, 1.05))
+		poly(7.5, P(0.4, -1.05), P(-0.45, 0.1), P(0.45, 0.1), P(-0.4, 1.05))
 	case glyphBarrel:
-		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.6*u-grow/2, cy-0.9*u-grow/2, 1.2*u+grow, 1.8*u+grow), 4+grow, col)
-		line(P(-0.6, 0), P(0.6, 0), 3.5)
+		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.65*u-grow/2, cy-0.95*u-grow/2, 1.3*u+grow, 1.9*u+grow), 6+grow, col)
+		line(P(-0.65, 0), P(0.65, 0), 6)
 	case glyphBattery:
-		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.8*u-grow/2, cy-0.6*u-grow/2, 1.4*u+grow, 1.2*u+grow), 4+grow, col)
-		rl.DrawRectangleV(P(0.65, -0.25), rl.NewVector2(0.3*u+grow, 0.5*u+grow), col)
+		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.9*u-grow/2, cy-0.65*u-grow/2, 1.5*u+grow, 1.3*u+grow), 6+grow, col)
+		rl.DrawRectangleV(P(0.7, -0.3), rl.NewVector2(0.35*u+grow, 0.6*u+grow), col)
 	case glyphCrosshair:
-		rl.DrawRing(P(0, 0), u*0.55-grow/2, u*0.8+grow/2, 0, 360, 24, col)
-		line(P(-1.15, 0), P(-0.4, 0), 3.5)
-		line(P(0.4, 0), P(1.15, 0), 3.5)
-		line(P(0, -1.15), P(0, -0.4), 3.5)
-		line(P(0, 1.15), P(0, 0.4), 3.5)
+		rl.DrawRing(P(0, 0), u*0.5-grow/2, u*0.85+grow/2, 0, 360, 24, col)
+		line(P(-1.15, 0), P(-0.4, 0), 6)
+		line(P(0.4, 0), P(1.15, 0), 6)
+		line(P(0, -1.15), P(0, -0.4), 6)
+		line(P(0, 1.15), P(0, 0.4), 6)
+	case glyphQuestion:
+		rl.DrawRing(P(0, -0.45), u*0.3-grow/2, u*0.75+grow/2, -200, 90, 24, col)
+		line(P(0, 0.25), P(0, 0.45), 8)
+		dot(P(0, 1.0), 5)
 	case glyphStar:
 		var pts [10]rl.Vector2
 		for i := range pts {
-			r, a := 1.15, -math.Pi/2+float64(i)*math.Pi/5
+			r, a := 1.2, -math.Pi/2+float64(i)*math.Pi/5
 			if i%2 == 1 {
-				r = 0.5
+				r = 0.55
 			}
 			pts[i] = P(float32(math.Cos(a)*r), float32(math.Sin(a)*r))
 		}

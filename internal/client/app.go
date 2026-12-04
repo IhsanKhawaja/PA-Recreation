@@ -86,6 +86,8 @@ type Config struct {
 	// DemoLineup shows every catalog model side by side on a flat plane
 	// instead of the game (lineup.go). Works with or without ScreenshotPath.
 	DemoLineup bool
+	// DemoIconLegend shows every strategic icon with its name (iconlegend.go).
+	DemoIconLegend bool
 	// DemoAnim animates the lineup (A4): every model walks, drives, banks,
 	// builds and fires in place (lineupPose). With ScreenshotPath the clock
 	// is the frame number / 60, so -frames picks a repeatable moment.
@@ -276,6 +278,10 @@ func (a *App) Run() {
 	defer a.icons.unload()
 	a.stratIcons = newStratIcons(a.defOrder)
 	defer a.stratIcons.unload()
+	if a.cfg.DemoIconLegend {
+		a.runIconLegend()
+		return
+	}
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))

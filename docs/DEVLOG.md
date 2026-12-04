@@ -1089,3 +1089,8 @@ Renamed 12 def IDs to the PA_UNITS.md table (fab_bot, assault_bot, artillery_bot
 ## 2026-12-03 - SK1: galaxy skybox
 
 Worked: pure generator (`skybox.go`: value-noise fbm band, nebula tints, point stars) with tests for determinism and the `skyStrength` cap; computed per pixel in a fragment shader (the baked equirect texture looked stretched), drawn on a camera-centred sphere with depth off. No prior starfield existed, so nothing to merge. Went wrong: stars baked into the texture smeared into streaks when magnified, so they became 3D points instead. Per Ihsan the stars (one mesh draw call) became 6000 with alpha 0.02-0.10 (squared weighting). Frame time with 100 fake units is unchanged (17.1 ms, vsync-bound). Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - I2: unique strategic icons (👁)
+- **Worked:** the table keyed by def ID already existed; the problem was legibility (thin glyphs, 3 px at 12 px) plus fake units having no entry. Made marks bolder and the outline thicker, naval is now a hull, bomber/fighter have down/up arrows, factories use a solid class shape, unknown defs get class shape plus a "?". Tests: every def has an entry, no two share shape+mark, fallback. Added `-demo-iconlegend`.
+- **Went wrong:** `hull` collided with a name in models.go; the first legend used the neutral team color.
+- **Steering:** PM-delegated subagent, no human steering.
