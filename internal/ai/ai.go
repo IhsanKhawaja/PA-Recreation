@@ -105,11 +105,18 @@ const (
 	seriousUnits = 3     // a serious attack (recalls waves) needs at least this many enemies at the base
 
 	// Air and naval (T9b).
-	airAfter   = 5     // extractors before the air factory (sooner once enemy air shows up)
-	navalWalk  = 450.0 // a naval factory site must touch land within this walk of the base
-	coastReach = 250.0 // ... and its sea must come this close to the enemy's start
-	fleetSize  = 3     // naval combat units sail once this many are ready
-	minAA      = 3     // anti-air units wanted once the enemy has any armed air
+	airAfter   = 5        // extractors before the air factory (sooner once enemy air shows up)
+	navalWalk  = 450.0    // a naval factory site must touch land within this walk of the base
+	coastReach = 250.0    // ... and its sea must come this close to the enemy's start
+	fleetSize  = 3        // naval combat units sail once this many are ready
+	minAA      = 3        // anti-air units wanted once the enemy has any armed air
+	maxAA      = 10       // ... and at most this many, however much air was seen
+	airMemory  = 150 * 20 // enemy air stays "seen" this long after it was last in view (ticks)
+	maxWaveAA  = 2
+	maxAATurr  = 4 // AA turrets, at most; one once air is seen, one more per aaTurrPer enemy air seen
+	aaTurrPer  = 3
+	aaWavePer  = 6    // a wave takes one mobile AA unit per this many enemy air seen, at most maxWaveAA
+	aaEconomy  = 60.0 // every second AA turret stands within this of one of the AI's extractors
 
 	// Orbital (T9c).
 	orbitAfter  = 8    // extractors before the launcher (sooner against enemy orbital strike units)
@@ -305,6 +312,8 @@ type Player struct {
 	haveEnemy   bool
 	seeCmdr     bool
 	enemyAir    int // armed enemy air units on the AI's body
+	airSeen     int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
+	airSeenAt   uint64
 	myAA        int // the AI's finished combat units that can hit air
 	enemyOrbit  int // armed enemy orbital units on the AI's body
 	enemyStrike int // ... of which can hit the surface (laser satellites)
@@ -510,6 +519,11 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		}
 	}
+	if p.enemyAir > 0 {
+		p.airSeen, p.airSeenAt = max(p.airSeen, p.enemyAir), p.tick
+	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
+		p.airSeen = 0
+	}
 	p.remember(s, commander)
 	if commander == nil {
 		p.alive = false
@@ -702,7 +716,8 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.EnergyPlant, p.count(defs.EnergyPlant) < 1, 0},
 		{defs.BotFactory, factories < 1, 0},
 		{defs.EnergyPlant, energyTight, 0},
-		{launcher, noLauncher && p.wantAO(), 0}, // counter enemy orbit first
+		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
+		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalExtractor, true, spotRadius},
 		{defs.VehicleFactory, factories < minFactories, 0},
 		{defs.AirFactory, wantAir, 0},
@@ -719,6 +734,8 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		var ok bool
 		if step.def == defs.MetalExtractor {
 			dir, ok = p.spotSite(from, step.reach, leash)
+		} else if step.def == defs.AATurret {
+			dir, ok = p.aaSite()
 		} else {
 			dir, ok = p.baseSite(step.def)
 		}
@@ -902,7 +919,53 @@ func (p *Player) wantEscort() bool {
 // wantAA reports whether the AI should build anti-air units: the enemy has
 // armed air and the AI has fewer air-capable units than max(minAA, its count).
 func (p *Player) wantAA() bool {
-	return p.enemyAir > 0 && p.myAA < max(minAA, p.enemyAir)
+	return p.airSeen > 0 && p.myAA < min(maxAA, max(minAA, p.airSeen))
+}
+
+// wantAATurrets is how many AA turrets the AI wants: none until it has seen
+// armed enemy air, then one, and one more per aaTurrPer enemy air seen, up to
+// maxAATurr.
+func (p *Player) wantAATurrets() int {
+	if p.airSeen == 0 {
+		return 0
+	}
+	return min(maxAATurr, 1+p.airSeen/aaTurrPer)
+}
+
+// aaSite places AA turrets alternately at the base (nearest free cell) and
+// beside an extractor (the free cell nearest the base within aaEconomy of
+// one), falling back to the base.
+func (p *Player) aaSite() (mathx.Vec3, bool) {
+	if p.count(defs.AATurret)%2 == 1 {
+		d := defs.Get(defs.AATurret)
+		for _, c := range p.near {
+			dir := p.td.Cells[c]
+			near := false
+			for _, s := range p.structs {
+				if s.def == defs.MetalExtractor && s.owner == p.id && dir.AngleTo(s.dir)*p.td.Radius < aaEconomy {
+					near = true
+					break
+				}
+			}
+			if !near || p.coversSpot(dir, d.Radius+spacing) || p.reservedNear(defs.AATurret, dir, spacing) {
+				continue
+			}
+			crowded := false
+			for _, s := range p.structs {
+				if dir.AngleTo(s.dir)*p.td.Radius < d.Radius+s.radius+spacing {
+					crowded = true
+					break
+				}
+			}
+			if crowded {
+				continue
+			}
+			if site, ok := p.canPlace(defs.AATurret, dir); ok {
+				return site, true
+			}
+		}
+	}
+	return p.baseSite(defs.AATurret)
 }
 
 // urgent reports whether an urgent build is underway (T19): while enemy
@@ -1386,6 +1449,17 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 		if s.role == roleHome && canHit(s.def, t.layer) {
 			ids = append(ids, s.id)
 			metal += defs.Get(s.def).Cost.Metal
+		}
+	}
+	// Mobile anti-air that can't hit the target (a Skyhook against a land
+	// commander) still escorts the wave against the enemy's bombers: one per
+	// aaWavePer enemy air seen. Air units stay home (T16 escorts them).
+	if n := min(maxWaveAA, (p.airSeen+aaWavePer-1)/aaWavePer); n > 0 && len(ids) > 0 {
+		for _, s := range p.army {
+			if n > 0 && s.role == roleHome && s.layer != protocol.LayerAir && !canHit(s.def, t.layer) && canHit(s.def, protocol.LayerAir) {
+				ids = append(ids, s.id)
+				n--
+			}
 		}
 	}
 	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), maxWaveMetal)

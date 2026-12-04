@@ -380,7 +380,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (R2a), done in E2: units and structures cost metal only; factories and the Shipwright got PA EPMs (45/40/57.1); energy drain is `metal rate x builder EPM`. Storage capacities remain guesses, see `ASKS.md`.
     - [ ] Follow-up (E2): apply PA vision radii (section 10) once G7 fog of war lands; several are shorter than our weapon ranges.
     - [ ] Follow-up (R2a): the commander moves at PA speed 8 (was 30) and ground units at PA speed (10-20). Check the game feel in playtest.
-    - [ ] Follow-up (R2a): the AI never builds AA Turrets yet; it only reacts to enemy air with mobile AA.
+    - [x] Follow-up (R2a): the AI never builds AA Turrets yet. Done (ai/anti-air): 1 + airSeen/3 AA Turrets (max 4), mobile AA in waves.
 
 - **Round 4 feedback** (Ihsan, 2026-12-03, after S1/V6c/U6):
   - [x] **L1: brighter world** 👁 *(done: fogLight 0.45 to 0.61, ambientTerrain 0.15 to 0.164, ambientUnits 0.22 to 0.241, new lightExposure 1.05)*. The world is too dark.
@@ -480,7 +480,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **M3: metal in clusters**; bigger planet = fewer, richer clusters. 24 spots = 8×3 / 6×4 / 4×6 at freq 45/64/80 (`planet.ClusterSizeFor`), `Planet.MetalClusters` for G12, starts next to a cluster (ring 65–105 from its center, ≥126° apart).
     - [x] Follow-up done: `TestFollowSpreadKeepsUpWithoutBlocking` was a test-setup artifact, not a sim bug (see DEVLOG 2026-12-04, follow test). The follow spacing itself could still use a look.
     - Follow-up: expose `MetalClusters` in `protocol.TerrainData` when G12 needs it on the client (additive).
-    - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover.
+    - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover. Done (ai/anti-air): a wave takes 1 Skyhook per 6 enemy air seen (max 2); AA Turrets at the base and beside extractors. Follow-up: seed 78 (41-80 sweep) still ends in a 40000-tick stalemate, on main too.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
   - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
   - [ ] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it.
