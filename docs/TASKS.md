@@ -241,7 +241,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G4): air still follows the terrain exactly every tick, so fast units hop up and down over sharp ridges. If that looks jumpy, smooth the absolute height (e.g. ride the max of nearby cells) rather than per-cell snapping.
     - [ ] Follow-up (G4): there is no landing yet (air units never land). `updateAltitude` already descends at the same climb rate if a future feature lowers `Alt`'s target.
   - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
-  - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
+  - [x] **G5** — right-click a friendly unit to follow it 🔒 (needs P1). Followers take slots in rings behind the leader, step around it when it turns back, and give way to it in separation.
+    - [ ] Follow-up (G5): tanks (speed 22) are slower than the commander (30), so tanks following a moving commander trail it (up to ~110 over a 250 leg) and catch up when it stops. Balance call: speed up tanks, or have a leader slow to its slowest follower (that would be a leader-side "formation" order, not follow).
+    - [ ] Follow-up (G5): V2 should draw the follow line (`OrderQueue` already lists `OrderFollow` with the target's ID and current position).
+    - [ ] Follow-up (G5): input.go's right-click comment still says "Attack, assist, rally or move" (input.go was V1's file); add "follow". No cursor/marker feedback for a follow click yet.
   - [ ] **G6** — builders following a builder assist its construction (needs G5).
 - **Sim: visibility**
   - [ ] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1).
