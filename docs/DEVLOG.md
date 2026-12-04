@@ -1047,6 +1047,18 @@ Steering: PM-delegated subagent, no human steering.
 
 Cause: the I1 hologram bake pass copied the icon render texture with a positive-height source rect, so the stored icon was flipped relative to what every consumer expects (they draw with negative height). Fix: bakeSrcRect with negative height. Hologram strength x0.7 (tint mix 0.7, scanline contrast 0.14, rim x0.7, alpha unchanged). Steering: PM-delegated subagent, no human steering.
 
+### 2026-12-03: L3 lights tuning and V8 rally line
+- **What worked:** light peak 0.066, pool radius +25%, lights fade out smoothly as direct sunlight reaches 50% (reusing the S2 sun-facing smoothstep), sun-lit shader term x0.95 through a `SUNPEAK` constant. The rally line reuses V3's `queueArc` and `polyline`, the flag rings use `decalBatch.ring`. Pure tests for all of it.
+- **Went wrong:** the brief named a `decalBatch.arc`, which does not exist; `queueArc`/`polyline` already did that job. The `-demo-air` shot ends in a game over, so the rally screenshots use `-demo-factory`.
+- **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 CAM5: tilt follows zoom
+
+- **Worked:** `zoomTilt` eases tilt with zoom; the existing pivot-on-surface tilt keeps the eye above ground at closest zoom (screenshot checked, plus a test on altitude and look direction). Picking uses the same `Camera3D`, so it follows.
+- **Went wrong:** the old pole test assumed a small tilt at default distance; it now sets max zoom-out. Did not fix help-line clipping.
+- **Steering:** PM-delegated subagent, no human steering.
+
+
 ## 2026-12-03 — AT1: atmospheres on non-moon planets (👁🔒)
 - **Worked:** whether a body has air is data: an additive `Atmosphere` field on `protocol.TerrainData` (static, sent once per body), filled from `sim.HomeAtmosphere` for the home planet; the moon's zero value means airless. The sim never reads it, so state hashes are unchanged from main. The client draws one 64×64 sphere per airy body at 1.06 R with a small shader: per pixel it intersects the view ray with the shell and the sea-level sphere, and the air path length (as a fraction of the grazing path) gives a soft limb glow that fades to 0 at the shell edge. The sun angle at the path's midpoint gives blue day, a red terminator band and a 12% night rim. Drawing only the back faces, with the depth test on and depth writes off, means the planet, units and decals always occlude the glow. The same trick gives a blue sky above the horizon when the camera is inside the shell, with no pop at the boundary (tested). A pure Go mirror (`atmoGlow`) is tested for the limb profile, continuity and sun-side weighting.
 - **Perf:** 500 fake units, uncapped, `-dist 3.2`: main 13.0–14.5 ms/frame, branch 11.5–12.3 ms. The atmosphere's cost is below run-to-run noise (the branch was consistently *faster*, which is noise or GPU clocking, not the feature).

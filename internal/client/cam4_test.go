@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -102,5 +103,55 @@ func TestEnterSystemCamKeepsEyeAndLook(t *testing.T) {
 				t.Fatal("up changed")
 			}
 		})
+	}
+}
+
+func TestZoomTilt(t *testing.T) {
+	const lo, hi = 112.0, 800.0
+	if got := zoomTilt(defaultTilt, 0, hi, lo, hi); math.Abs(got-defaultTilt) > 1e-9 {
+		t.Fatalf("far tilt = %v", got)
+	}
+	if got := zoomTilt(defaultTilt, 0, lo, lo, hi); math.Abs(got*180/math.Pi-80) > 1e-9 {
+		t.Fatalf("closest tilt = %v deg, want 80", got*180/math.Pi)
+	}
+	prev := -1.0
+	for d := hi; d >= lo; d -= 5 {
+		got := zoomTilt(defaultTilt, 0, d, lo, hi)
+		if got < prev {
+			t.Fatalf("tilt not monotonic at %v", d)
+		}
+		prev = got
+	}
+	// Ease-in: halfway through the zoom range is less than halfway in tilt.
+	if mid := zoomTilt(defaultTilt, 0, (lo+hi)/2, lo, hi); mid >= (defaultTilt+maxTilt)/2 {
+		t.Fatalf("not eased in: %v", mid)
+	}
+}
+
+func TestZoomTiltOffsetClamped(t *testing.T) {
+	const lo, hi = 112.0, 800.0
+	if got := zoomTilt(defaultTilt, 0.2, hi, lo, hi); math.Abs(got-(defaultTilt+0.2)) > 1e-9 {
+		t.Fatalf("offset not added: %v", got)
+	}
+	if got := zoomTilt(defaultTilt, 0.5, lo, lo, hi); got != maxTilt {
+		t.Fatalf("closest + offset = %v, want clamp %v", got, maxTilt)
+	}
+	if got := zoomTilt(defaultTilt, -3, hi, lo, hi); got != 0 {
+		t.Fatalf("negative total = %v, want 0", got)
+	}
+}
+
+// At the closest zoom the eye stays above the sphere and looks below the horizon.
+func TestClosestZoomStaysAboveGround(t *testing.T) {
+	c := NewOrbitCamera(100)
+	c.Dist = c.MinDist
+	cam := c.Camera3D()
+	if alt := rl.Vector3Length(cam.Position) - 100; alt < 1 {
+		t.Fatalf("eye altitude %v at closest zoom", alt)
+	}
+	look := rl.Vector3Normalize(rl.Vector3Subtract(cam.Target, cam.Position))
+	up := rl.Vector3Normalize(cam.Position)
+	if rl.Vector3DotProduct(look, up) >= 0 {
+		t.Fatal("looking above the horizon")
 	}
 }

@@ -26,6 +26,8 @@ const (
 	// lightExposure scales all lighting (L1): +5% everywhere. The ambient
 	// floors above are 1.095x their old value, so dark areas land at +15%.
 	lightExposure = 1.05
+	// sunPeakScale (L3) trims the sun-lit term by 5%; ambient is untouched.
+	sunPeakScale = 0.95
 )
 
 // demoSunAngle is Config.DemoSunAngle (-demo-sun), -1 normally.
