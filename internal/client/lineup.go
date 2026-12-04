@@ -117,6 +117,9 @@ func lineupViews(slots []lineupSlot) []unitView {
 // surge, aircraft weave left and right, every builder builds, and armed
 // models fire every 1.5 s.
 func lineupPose(v *unitView, clock float64) {
+	if v.model == nil {
+		return
+	}
 	r := lineupRadius(v.info)
 	phase := unitPhase(v.state.ID)
 	in := animInput{

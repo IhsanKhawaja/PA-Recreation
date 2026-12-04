@@ -279,11 +279,7 @@ func (a *App) Run() {
 		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
 		a.cam.Update(frame, a.bodyRadius(a.focus), a.camControls(paused))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
-		animDT := frame
-		if paused {
-			animDT = 0 // a paused game is a still picture
-		}
-		a.anim.update(a.units, animDT)
+		a.anim.update(a.units, animStep(frame, paused))
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		if paused {

@@ -282,7 +282,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - weapons: muzzle flash or recoil when firing;
     - factories: arm motion while producing.
     - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
-    - Done: `anim.go` + groups in `models.go`, `-demo-anim` lineup. +0.15 ms/frame at 500 units, +0.35 ms at 2000 (uncapped).
+    - Done: `anim.go` + groups in `models.go`, `-demo-anim` lineup. About +0.2 ms/frame at 500 units (2.86–2.90 → 3.02–3.14 ms) and +0.35 ms at 2000 (3.93–4.02 → 4.29–4.33 ms), uncapped.
     - [ ] Follow-up (A4): the shooter is guessed from where a new projectile appears, and hitscan weapons aren't seen at all. An additive `ProjectileState.Shooter` (the sim's `Projectile` already has it), or a "fired this tick" flag on `UnitState`, would make recoil exact. That needs a protocol change, so it was left out.
     - [ ] Follow-up (A4): A2 fills `animInput.aiming`/`aimYaw` from A1's `WeaponTarget`. The groups, pivots and rest headings are already there and tested.
     - [ ] Follow-up (A4): there is no animation toggle in Settings. The cost is small, but a "reduce motion" option would be a one-line check in `animate`.

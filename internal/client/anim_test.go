@@ -320,3 +320,22 @@ func BenchmarkAnimUpdate(b *testing.B) {
 		s.update(views, 1.0/60)
 	}
 }
+
+func TestAnimStep(t *testing.T) {
+	for _, c := range []struct {
+		frame  float64
+		paused bool
+		want   float64
+	}{
+		{1.0 / 60, false, 1.0 / 60},
+		{0.1, false, maxAnimStep},
+		{2.5, false, maxAnimStep}, // a stall
+		{-0.01, false, 0},
+		{1.0 / 60, true, 0},
+		{2.5, true, 0},
+	} {
+		if got := animStep(c.frame, c.paused); got != c.want {
+			t.Errorf("animStep(%v, %v) = %v, want %v", c.frame, c.paused, got, c.want)
+		}
+	}
+}

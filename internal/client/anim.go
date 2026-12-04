@@ -509,11 +509,11 @@ func (s *animState) reset() {
 const shotReach = 30.0
 
 // findShooters appends to out the units in prev that most likely fired the
-// projectiles new in curr, and returns out sorted. The snapshot does not name a projectile's
-// shooter, but the sim spawns it at the shooter's position and then moves
-// it one tick, so the nearest same-owner unit on the same body within
-// shotReach of it is the shooter. Hitscan weapons leave no projectile and
-// are not detected. Pure.
+// projectiles new in curr, and returns out sorted. The snapshot does not
+// name a projectile's shooter, but the sim spawns it at the shooter's
+// position and then moves it one tick, so the nearest same-owner unit on
+// the same body within shotReach of it is the shooter. Hitscan weapons
+// leave no projectile and are not detected. Pure.
 func findShooters(prev, curr protocol.Snapshot, out []protocol.EntityID) []protocol.EntityID {
 	j := 0
 	for _, p := range curr.Projectiles {
@@ -548,6 +548,19 @@ func sortIDs(ids []protocol.EntityID) {
 			ids[k], ids[k-1] = ids[k-1], ids[k]
 		}
 	}
+}
+
+// maxAnimStep caps one frame's animation time step (seconds), so a stall
+// (window drag, breakpoint, slow frame) can't jump walk phases or smoothing.
+const maxAnimStep = 0.1
+
+// animStep is the animation time step for a frame of frame seconds: 0 while
+// paused (a paused game is a still picture), else clamped to [0, maxAnimStep].
+func animStep(frame float64, paused bool) float64 {
+	if paused {
+		return 0
+	}
+	return mathx.Clamp(frame, 0, maxAnimStep)
 }
 
 // update advances the clock by dt and every view's animation state, then
