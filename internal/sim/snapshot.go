@@ -271,14 +271,8 @@ func (w *World) Hash() uint64 {
 	u64(w.gameOverTick)
 	u64(uint64(w.nextProjID))
 	u64(uint64(len(w.Projectiles)))
-	for _, p := range w.Projectiles {
-		u64(uint64(p.ID)<<32 | uint64(p.Owner)<<16 | uint64(p.Body))
-		u64(uint64(p.Shooter)<<32 | uint64(p.Target))
-		vec(p.Pos)
-		vec(p.Aim)
-		f64(p.Speed)
-		f64(p.Damage)
-		u64(uint64(p.Age))
+	for i := range w.Projectiles {
+		w.Projectiles[i].hashInto(u64, f64, vec) // projectile.go
 	}
 	return h.Sum64()
 }
