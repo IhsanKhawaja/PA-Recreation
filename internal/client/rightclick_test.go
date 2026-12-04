@@ -15,14 +15,15 @@ func TestRightClickCommands(t *testing.T) {
 		{ID: 1, Def: "commander", Owner: 1, Built: 1},
 		{ID: 2, Def: "fab", Owner: 1, Built: 1},
 		{ID: 3, Def: "raider", Owner: 1, Built: 1},
-		{ID: 4, Def: "bots", Owner: 1, Built: 1},      // finished own factory
-		{ID: 5, Def: "plant", Owner: 1, Built: 0.4},   // unfinished own structure
-		{ID: 6, Def: "plant", Owner: 1, Built: 1},     // finished own non-factory
-		{ID: 7, Def: "raider", Owner: 2, Built: 1},    // enemy
-		{ID: 8, Def: "bots", Owner: 1, Built: 0.5},    // unfinished own factory
-		{ID: 9, Def: "plant", Owner: 2, Built: 0.5},   // enemy unfinished structure
-		{ID: 10, Def: "boats", Owner: 1, Built: 1},    // second factory type
-		{ID: 11, Def: "raider", Owner: 1, Built: 0.0}, // own mobile unit to hover
+		{ID: 4, Def: "bots", Owner: 1, Built: 1},             // finished own factory
+		{ID: 5, Def: "plant", Owner: 1, Built: 0.4},          // unfinished own structure
+		{ID: 6, Def: "plant", Owner: 1, Built: 1},            // finished own non-factory
+		{ID: 7, Def: "raider", Owner: 2, Built: 1},           // enemy
+		{ID: 8, Def: "bots", Owner: 1, Built: 0.5},           // unfinished own factory
+		{ID: 9, Def: "plant", Owner: 2, Built: 0.5},          // enemy unfinished structure
+		{ID: 10, Def: "boats", Owner: 1, Built: 1},           // second factory type
+		{ID: 11, Def: "raider", Owner: 1, Built: 0.0},        // own mobile unit to hover
+		{ID: 12, Def: "raider", Owner: 1, Built: 1, Body: 2}, // own mobile unit on another body
 	}
 	unit := func(id protocol.EntityID) *protocol.UnitState {
 		for i := range units {
@@ -72,8 +73,24 @@ func TestRightClickCommands(t *testing.T) {
 			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(3), Body: 1, Pos: pos}}},
 		{"finished non-factory: move", selection{1}, over(6), false, rcMove,
 			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(1), Body: 1, Pos: pos}}},
-		{"own mobile unit: move", selection{1}, over(11), false, rcMove,
-			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(1), Body: 1, Pos: pos}}},
+		{"own mobile unit: follow", selection{1}, over(11), false, rcFollow,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: ids(1), Target: 11}}},
+		{"follow: builders and combat units all follow", selection{1, 2, 3}, over(11), false, rcFollow,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: ids(1, 2, 3), Target: 11}}},
+		{"follow: the hovered unit itself is left out", selection{3, 11}, over(11), false, rcFollow,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: ids(3), Target: 11}}},
+		{"follow: factories in the selection don't follow", selection{3, 4}, over(11), false, rcFollow,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: ids(3), Target: 11}}},
+		{"only the hovered unit selected: move", selection{11}, over(11), false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(11), Body: 1, Pos: pos}}},
+		{"own unit on another body: move", selection{3}, over(12), false, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(3), Body: 1, Pos: pos}}},
+		{"only factories over own unit: rally", selection{4}, over(11), false, rcRally,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4), Body: 1, Pos: pos}}},
+		{"attack-move mode over own unit: attack-move", selection{3}, over(11), true, rcMove,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttackMove, Units: ids(3), Body: 1, Pos: pos}}},
+		{"follow on the sky edge", selection{3}, rightClickTarget{unit: unit(11)}, false, rcFollow,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: ids(3), Target: 11}}},
 		{"enemy unfinished structure: attack, not assist", selection{1}, over(9), false, rcAttack,
 			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttack, Units: ids(1), Target: 9}}},
 		{"attack-move mode over unfinished structure: attack-move", selection{1}, over(5), true, rcMove,
@@ -106,6 +123,10 @@ func TestRightClickCommands(t *testing.T) {
 	_, got := rightClickCommands(1, selection{2}, units, cat, over(5), false, true)
 	if len(got) != 1 || !got[0].Append {
 		t.Errorf("shift assist not appended: %+v", got)
+	}
+	// Shift queues follows too.
+	if _, got := rightClickCommands(1, selection{3}, units, cat, over(11), false, true); len(got) != 1 || got[0].Kind != protocol.CmdFollow || !got[0].Append {
+		t.Errorf("shift follow not appended: %+v", got)
 	}
 }
 

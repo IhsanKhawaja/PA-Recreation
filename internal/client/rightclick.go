@@ -20,6 +20,7 @@ const (
 	rcAssist            // builders help build the hovered own structure (unfinished, or a factory's queue)
 	rcRally             // only factories selected: set their rally point at the ground point
 	rcRallyClear        // only factories selected, clicking one of them: clear their rally points
+	rcFollow            // mobile units follow the hovered own mobile unit (G5)
 )
 
 // rightClickTarget is what is under the cursor when the right button goes down.
@@ -45,6 +46,11 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //     mobile units move to the click point;
 //   - hovering one of the selected factories with only factories (no
 //     mobile units) selected: clear their rally points;
+//   - hovering another of the player's own mobile units: the selected
+//     mobile units on its body follow it (G5). Assist comes first, so
+//     builders over an unfinished structure still help build it; own
+//     structures that can't be assisted are not follow targets (the click
+//     moves there, as before);
 //   - on the ground with only factories (no mobile units) selected: set
 //     their rally point there;
 //   - on the ground otherwise: move (or attack-move) there.
@@ -78,6 +84,11 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		if h.Owner == player && sel.has(h.ID) && len(mobileUnits(sel, units, catalog, nil)) == 0 {
 			if cmds := rallyClearCommands(player, sel, units, catalog); len(cmds) > 0 {
 				return rcRallyClear, cmds
+			}
+		}
+		if h.Owner == player && catalog[h.Def].Kind == protocol.DefUnit {
+			if fs := followers(sel, units, catalog, *h); len(fs) > 0 {
+				return rcFollow, []protocol.Command{{Player: player, Kind: protocol.CmdFollow, Units: fs, Target: h.ID, Append: appendIt}}
 			}
 		}
 	}
@@ -126,6 +137,18 @@ func mobileUnits(sel selection, units []protocol.UnitState, catalog map[protocol
 	var out selection
 	forSelected(sel, units, func(u *protocol.UnitState) {
 		if _, skipped := slices.BinarySearch(skip, u.ID); !skipped && catalog[u.Def].Kind == protocol.DefUnit {
+			out = append(out, u.ID)
+		}
+	})
+	return out
+}
+
+// followers returns the selected mobile units that can follow leader: on its
+// body, and not the leader itself (the sim rejects the rest).
+func followers(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, leader protocol.UnitState) []protocol.EntityID {
+	var out []protocol.EntityID
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if u.ID != leader.ID && u.Body == leader.Body && catalog[u.Def].Kind == protocol.DefUnit {
 			out = append(out, u.ID)
 		}
 	})

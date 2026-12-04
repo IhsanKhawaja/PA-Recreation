@@ -370,13 +370,18 @@ func (s *separation) interact(i, j int) {
 		dir = coincidentDir(up, a.ID, b.ID)
 	}
 	share := 0.5
-	if b.Def.Speed <= 0 {
-		share = 1 // b is a structure: a takes the whole correction
+	yield := a.follows(b.ID) // G5: followers make way for the unit they follow
+	switch {
+	case !yield && b.follows(a.ID):
+		return // b makes way for a; a is not pushed
+	case b.Def.Speed <= 0 || yield:
+		share = 1 // b is a structure (or a's leader): a takes the whole correction
 	}
 	s.push[i] = s.push[i].Add(dir.Scale(float64(overlap * share * SeparationStiffness)))
-	// Slide around structures always, and around settled units unless close
-	// to the final target (there, crowded arrival decides where it stops).
-	if a.moving() && (b.Def.Speed <= 0 || !b.moving() && !a.nearGoal()) {
+	// Slide around structures (and the leader) always, and around settled
+	// units unless close to the final target (there, crowded arrival decides
+	// where it stops).
+	if a.moving() && (b.Def.Speed <= 0 || yield || !b.moving() && !a.nearGoal()) {
 		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(float64(overlap * SlideStiffness)))
 	}
 }

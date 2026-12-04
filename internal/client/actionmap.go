@@ -32,11 +32,13 @@ const (
 	ActStop              // stop the selected units
 	ActAttackMove        // the next right-click is an attack-move
 	ActNextBody          // camera focus: next planet / moon
-	ActConfirm           // Enter: restart on the game-over screen
+	ActConfirm           // Enter: confirm a dialog; restart on the game-over screen
 	ActCamLeft           // orbit the camera
 	ActCamRight
 	ActCamUp
 	ActCamDown
+	ActDelete    // delete the selected own structures (asks first, G9)
+	ActDeleteAlt // second key for ActDelete (an action has one key)
 	numActions
 )
 
@@ -56,7 +58,9 @@ var actionDefs = []actionDef{
 	{ActMenu, "menu", "Pause menu / cancel", rl.KeyEscape, false},
 	{ActStop, "stop", "Stop", rl.KeyS, false},
 	{ActAttackMove, "attack_move", "Attack-move", rl.KeyA, false},
-	{ActConfirm, "confirm", "Confirm / restart (game over)", rl.KeyEnter, false},
+	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
+	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},
+	{ActConfirm, "confirm", "Confirm dialog / restart", rl.KeyEnter, false},
 	{ActNextBody, "next_body", "Next planet", rl.KeyTab, true},
 	{ActCamLeft, "cam_left", "Camera orbit left", rl.KeyLeft, true},
 	{ActCamRight, "cam_right", "Camera orbit right", rl.KeyRight, true},

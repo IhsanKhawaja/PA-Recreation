@@ -67,6 +67,7 @@ func (a *App) escape() {
 		capturing:    a.pause.capture != ActNone,
 		settingsOpen: a.pause.screen == menuSettings,
 		paused:       a.pause.screen == menuPause,
+		dialogOpen:   in.del.open(),
 		placing:      in.placing != "",
 		attackMode:   in.attackMode,
 	}) {
@@ -76,6 +77,8 @@ func (a *App) escape() {
 		a.pause.screen, a.pause.slider = menuPause, -1
 	case escResume:
 		a.pause.screen = menuClosed
+	case escCloseDialog:
+		in.del.cancel()
 	case escCancelPlacing:
 		in.placing = ""
 	case escCancelAttackMove:
