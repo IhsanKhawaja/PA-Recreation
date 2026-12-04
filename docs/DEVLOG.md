@@ -969,3 +969,9 @@ Agent-driven development log. One entry per task.
 - **What worked:** restored style (a) from the pre-V6b `hextiles.go` (the `flat` flag, `triPlane`, smooth-triangle branches of `at`/`build`, `smoothNormals`); the flat flag is now just `td.Water`. Outlines stay on by default at 0.035; the Settings toggle is kept. The S1 sun/shadow shader works unchanged on the mesh (eclipse checked with `-demo-eclipse`). Land tests restored (land equals the old `surfaceAt`, picking hits the drawn surface); terraced test dropped. Sim hashes untouched.
 - **What went wrong / not done:** I kept the lift with its cell hint: land needs only the tiny planar-vs-interpolated gap closed, but water cells sit at sea level where the sim surface can be slightly above it.
 - **Steering:** Ihsan mixed up (a) and (b) in V6/V6b feedback and asked for (a); PM-delegated subagent, no human steering during the work.
+
+## 2026-12-03 - U6 rich build-icon tooltips
+
+Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
+Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
+Steering: PM-delegated subagent, no human steering.

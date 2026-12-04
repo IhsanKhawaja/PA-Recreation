@@ -78,6 +78,7 @@ func (a *App) drawHUD() {
 	if p, ok := findPlayer(a.curr, localPlayer); ok {
 		metal, energy = p.Metal.Stored, p.Energy.Stored
 	}
+	a.tip = nil
 	a.drawResourceBar()
 	a.drawSelectionPanel() // selectionpaneldraw.go (U4)
 
@@ -125,9 +126,10 @@ func (a *App) drawHUD() {
 			a.drawTile(r, bg, d, queueCount(ro.queue, d.ID), frontProgress(ro.fronts, d.ID), metal, energy)
 		}
 	}
-	if d, ok := a.hoveredDef(); ok {
-		a.drawTileName(d)
+	if d, r, rate, ok := a.hoveredTile(); ok {
+		a.drawTooltip(tooltipFor(d, rate), "", r)
 	}
+	defer a.flushTooltip() // last, so it sits above every other HUD element
 	if info, ok := a.catalog[in.placing]; ok {
 		msg := "placing " + info.Name + ": left-click build (shift = keep placing), right-click/Esc cancel"
 		col := textDim
@@ -327,6 +329,21 @@ func isFactory(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo
 // over the visible "metal" spot or "water"/"land" cell nearest the screen
 // center, so the capture shows the ghost there. Runs before updateHover.
 func (a *App) demoMouse(alpha float64) {
+	if a.cfg.ScreenshotPath != "" && a.cfg.DemoTooltip != "" {
+		in := &a.input
+		on := func(rows []screenRect, menu []protocol.DefInfo) bool {
+			i := slices.IndexFunc(menu, func(d protocol.DefInfo) bool { return d.ID == a.cfg.DemoTooltip })
+			if i < 0 || i >= len(rows) {
+				return false
+			}
+			c := rows[i]
+			rl.SetMousePosition(int((c.Min.X+c.Max.X)/2), int((c.Min.Y+c.Max.Y)/2))
+			return true
+		}
+		if !on(in.buildRows, tabMenu(in.roles.tabs, in.tab)) {
+			on(in.factoryRows, in.roles.factoryMenu)
+		}
+	}
 	if a.cfg.ScreenshotPath == "" || a.cfg.DemoTarget == "" {
 		return
 	}

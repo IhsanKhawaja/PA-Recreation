@@ -360,9 +360,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
     - [ ] M2 follow-up: the AI does not build storage yet (it rarely nears the cap); add "build storage once stored stays near cap" if it ever floats.
   - [ ] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
-  - [ ] **U6 — rich tooltips on build icons** 👁 (after U5). Hovering a building or unit icon shows:
+  - [x] **U6 — rich tooltips on build icons** 👁 (after U5). *Done: client/tooltip*.go, also on U4 selection icons; stats are read from sim/defs because DefInfo lacks them.* Hovering a building or unit icon shows:
     - its name, a short description and cost;
     - key stats: metal or energy produced per second for economy buildings; damage per hit, DPS and range for weapons; HP and speed.
+    - [ ] Follow-up (U6, protocol): move the stats the tooltip reads from sim/defs (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` so the client no longer imports sim/defs.
   - [x] **S1 — a visible sun, planet orbit, shadows** 👁: draw a sun in the sky and have the home planet orbit it. Lighting follows the sun direction, and the planets cast shadows. Sim side, if bodies move: positions stay deterministic (multi-body rule). *Done: `Config.Sun` (on in cmd/game and simbench) puts body 1 on a 24-radius, 30-minute orbit around the origin; transit units keep the launch system's drift. Client: sun sphere with glow, per-fragment sun direction, soft terminator, cool night ambient, analytic sphere shadows (moon eclipses, planet shadow on orbiting units), `-demo-system` and `-demo-eclipse`.*
     - [ ] Follow-up (S1): an in-game system view (zoom out past the planet to the orbit view). Today it is the `-demo-system` flag only.
     - [ ] Follow-up (S1): the night side of a base gets dark for ~15 of every 30 minutes. If playtests find it hard to read, raise `ambientTerrain`/`ambientUnits` (client/sun.go) or slow the year (`HomePeriodTicks`).

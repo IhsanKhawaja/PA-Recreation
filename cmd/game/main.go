@@ -28,6 +28,7 @@ func main() {
 	frames := flag.Int("frames", 30, "with -screenshot: frames to render before saving")
 	demoPlace := flag.String("demo-place", "", "with -screenshot: select own units and place this structure def")
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
+	demoTip := flag.String("demo-tooltip", "", "with -screenshot: put the cursor on the build or factory tile of this def ID to show its tooltip (U6)")
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
 	demoFacU := flag.Bool("demo-factory-unfinished", false, "with -screenshot: commander half-builds a bot factory, 3 raiders are queued on it, and it is shown selected (G3)")
@@ -230,9 +231,10 @@ func main() {
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
-		Focus:      protocol.BodyID(*focus),
-		SystemView: *demoSys,
-		DemoPlace:  protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
+		Focus:       protocol.BodyID(*focus),
+		SystemView:  *demoSys,
+		DemoTooltip: protocol.DefID(*demoTip),
+		DemoPlace:   protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoOrders:   *demoOrd > 0,
 		DemoPause:    *demoPause,
