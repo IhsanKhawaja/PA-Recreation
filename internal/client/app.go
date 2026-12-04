@@ -36,6 +36,10 @@ type Config struct {
 	// SystemView (-demo-system, S1) frames the whole home orbit around the
 	// sun, with orbit rings, instead of the focused body.
 	SystemView bool
+	// DemoSunAngle (-demo-sun, L1/S2) is set to degrees >= 0 to put the sun
+	// that far from the zenith of player 1's commander (0 overhead, ~85 at
+	// the terminator, 120 night), for screenshots. Negative = the real sun.
+	DemoSunAngle float64
 	// Focus is the body the camera starts on (0 = the local player's start body).
 	Focus protocol.BodyID
 
@@ -267,6 +271,7 @@ func (a *App) Run() {
 	if a.cfg.SystemView {
 		a.setupSystemView() // sundraw.go
 	}
+	demoSunAngle = a.cfg.DemoSunAngle
 	dt := 1.0 / float64(a.cfg.TickRate)
 	if a.cfg.ScreenshotPath != "" {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
@@ -445,6 +450,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawCylinderEx(vec(base), vec(base.Add(up.Scale(1.5))), 7, 7, 16, rl.NewColor(255, 255, 255, 140))
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
+	a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
 	a.drawUnits()
 	a.drawBuildBeams()
 	a.drawCombat(alpha)
