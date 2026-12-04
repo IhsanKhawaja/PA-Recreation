@@ -262,7 +262,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - A moving unit fires in any direction without visibly aiming.
   - A stationary unit turns its whole body toward the target.
   - There are no animations.
-  - [ ] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it.
+  - [x] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it. *Done in A1: filled for every armed unit and structure; `Forward` (already in `UnitState`) stays the hull facing, so no extra field was needed.*
+    - [ ] Follow-up (A1, for G7): `WeaponTarget` can name an entity the viewer cannot see (a unit with weapon range beyond its team's vision). That leaks only an ID, not a position, but G7 may want to zero it when the target is filtered out. A2 must handle a target missing from `Units` either way.
   - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
     - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
     - Covers tanks, ships, the defense turret, and any other model with a turret.
