@@ -141,6 +141,7 @@ func (w *World) Hash() uint64 {
 		f64(u.Health)
 		f64(u.Built)
 		u64(uint64(int64(u.Cell)))
+		f64(u.Alt) // G4 air altitude
 		u64(uint64(len(u.Orders)))
 		for _, o := range u.Orders {
 			u64(uint64(o.Kind)<<16 | uint64(o.Body))

@@ -422,7 +422,7 @@ func (w *World) passableStep(u *Unit, b *Body, next mathx.Vec3) bool {
 // place puts u at direction dir on b, snapped to its layer's surface, with
 // heading fwd (re-projected onto the tangent plane).
 func (w *World) place(u *Unit, b *Body, dir, fwd mathx.Vec3) {
-	r, cell := surfaceRadius(b, u.Layer, dir, u.Cell)
+	r, cell := surfaceRadius(b, u.Layer, dir, u.Cell, u.Alt)
 	u.Pos = dir.Scale(r)
 	u.Cell = cell
 	if f := fwd.ProjectOnPlane(dir).Norm(); f != (mathx.Vec3{}) {
