@@ -292,7 +292,7 @@ func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
 
 // demoSetup, in screenshot mode only, preselects the local player's real
 // units, and with Config.DemoPlace opens the build menu and starts placing.
-// With Config.DemoFactory it selects only finished local factories instead,
+// With Config.DemoFactory it selects only local factories (finished or not, G3) instead,
 // with Config.DemoOrbital only orbital units, and with Config.DemoBuilders
 // only mobile units (so the build menu shows a tab per builder type).
 func (a *App) demoSetup() {
@@ -324,10 +324,11 @@ func (a *App) demoSetup() {
 	}
 }
 
-// isFactory reports whether u is a finished structure that builds units.
+// isFactory reports whether u is a structure that builds units, finished or
+// not (an unfinished factory already takes a queue, G3).
 func isFactory(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	info := catalog[u.Def]
-	return info.Kind == protocol.DefStructure && len(info.Builds) > 0 && u.Built >= 1
+	return info.Kind == protocol.DefStructure && len(info.Builds) > 0
 }
 
 // demoMouse, in screenshot mode with Config.DemoTarget set, puts the cursor

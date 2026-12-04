@@ -67,6 +67,39 @@ func demoFactory(world *sim.World, game client.Sim, n int) (mathx.Vec3, bool) {
 	return facs[0].Pos.Norm(), true
 }
 
+// demoUnfinishedFactory scripts a G3 screenshot: player 1's commander starts
+// a bot factory on the closest valid site, the game runs until it is about
+// half built, and 3 raiders are queued on it. Commands only, through
+// game.Step. The client (DemoFactory) then selects it, so the factory panel
+// shows the queue and "waiting for construction". It returns the factory's
+// direction for the camera.
+func demoUnfinishedFactory(world *sim.World, game client.Sim) (mathx.Vec3, bool) {
+	p := world.Players[0]
+	c := world.Unit(p.Commander)
+	if c == nil {
+		return mathx.Vec3{}, false
+	}
+	pos, ok := demoFactorySite(world, c, defs.BotFactory)
+	if !ok {
+		fmt.Fprintln(os.Stderr, "demo-factory-unfinished: no valid bot factory site near the commander")
+		return mathx.Vec3{}, false
+	}
+	game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: []protocol.EntityID{c.ID},
+		Body: c.Body, Pos: pos, Def: defs.BotFactory}})
+	for range demoFactoryMaxTicks {
+		for _, u := range game.Snapshot().Units {
+			if u.Owner == p.ID && u.Def == defs.BotFactory && u.Built >= 0.5 && u.Built < 1 {
+				game.Step([]protocol.Command{{Player: p.ID, Kind: protocol.CmdQueueUnit,
+					Units: []protocol.EntityID{u.ID}, Def: defs.BotRaider, Count: 3}})
+				return u.Pos.Norm(), true
+			}
+		}
+		game.Step(nil)
+	}
+	fmt.Fprintf(os.Stderr, "demo-factory-unfinished: factory not half built after %d ticks\n", demoFactoryMaxTicks)
+	return mathx.Vec3{}, false
+}
+
 // demoBuilders scripts a build-menu screenshot (U2): demoFactory builds a
 // bot factory and queues raiders then a fabricator, and the game runs until
 // player 1 has a finished bot fabricator. The client then selects every own
