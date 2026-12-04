@@ -186,12 +186,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - Most energy should be spent during unit fabrication, and by buildings that are powering an active task (a factory producing, the orbital launcher building).
 - Constructing buildings should cost more metal than energy.
 
-- [ ] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
+- [x] **P1 — protocol batch** 🔒 (one PR, Ihsan merges). Covers:
   - unit order queues and build queues in `Snapshot` (V2/V3);
   - a `Follow{TargetID}` command (G5/G6);
   - a `DeleteStructures{IDs}` command (G9);
   - a per-team filtered `Snapshot` with a ghost list, and a vision radius in defs (G7/G8).
   - Logic that isn't built yet is stubbed. Blocks V2, V3, G5, G6, G7, G8 and G9.
+  - Also added: `Resource.Efficiency`, the sim's exact granted factor (for U3), and `UnitState.Building`, what a unit put build progress into this tick (for V4).
+  - Real now: order queues, `Resource.Efficiency`, delete, and a minimal follow. Stubbed: fog filtering and ghosts (`SnapshotFor` sends everything).
+  - Follow-ups: G5 refines follow spacing (followers spread around the target instead of separation alone) and makes the client issue `CmdFollow`. G7 makes `cmd/game` and the AI use `SnapshotFor(player)`, and fills `OrderQueue` only for the viewer's own units. U3 can switch from its client-side efficiency estimate to `Resource.Efficiency`. Decide whether deleted structures should count in `Player.Lost` (they do now).
 - [x] **E1 — energy economy rework** (sim/defs costs and econ, AI tuning, sweep). Implements the energy direction above. *Done: structures cost 3–4x more metal than energy, units 3x more energy than metal (air/orbital 4x); factory/launcher build rate 15 → 20 keeps unit build times; commander energy 50 → 20/s (storage 5000 → 1500), plant 30 → 20/s. No new defs field: a factory's energy draw comes from its unit costs, so it draws only while producing. The AI keeps energy income ≥ 1.4x metal income and reacts to a dry energy store. 40-seed sweep: energy throttles 7% of AI ticks (0% before; 33–46% when the AI ignores energy), 2.9 plants per player per game (1.0 before).*
   - [ ] Follow-up (E1): structures are about half their old total cost, so they build ~2x faster (commander: extractor 8 → 4 s, factory 30 → 16.5 s) and the first AI factory lands ~20 s sooner (5-min metal income 12.5 → 17/s). Game length didn't move (mean 12.9 → 12.1 min). Lowering builder rates (tried 15/8/10) didn't change the sweep, so they were left alone; revisit if the opening feels rushed in play.
   - [ ] Follow-up (E1): the T19 urgent-build hold still looks only at metal. Energy now throttles builds, so it could hold for energy too.
@@ -222,7 +225,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (U1): shift (add to selection / queue 5) is a modifier, not a bindable action. The G2 double-click interval could become a setting here.
     - [ ] Follow-up (U1): Save Game, Load Game and Main Menu are disabled "coming soon" placeholders.
 - **Client: art**
-  - [ ] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4.
+  - [x] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4. *Done: `client/models.go` is a table of parts per def ID (mesh, offset, rotation, scale, color class), 5–13 parts each, plus a code-built wedge mesh. Team color on bodies, grey/dark accents, glowing yellow nozzles only on builders. One `DrawMeshInstanced` per (mesh, palette color, ghost); 4000 fake units still at the 60 FPS vsync cap. `-demo-lineup` shows every model. `unitRenderer.drawModel(def, chassis, frame, tint, mono, alpha)` is the hook for V3/U4. Screenshots `docs/screenshots/v5-*.png`.*
+    - [ ] Follow-up (V5): the placement ghost (`hudraw.go`, U3's file during V5) still draws the old one-primitive chassis. Switch it to `drawModel(..., mono=true, alpha)`; V3 will do this anyway.
+    - [ ] Follow-up (V5): turret heads and unit guns don't track targets: the snapshot has no per-unit target or aim. If P1 or a later batch adds one, rotate the parts above the turret ring (a model needs a "turret" part group).
+    - [ ] Follow-up (V5): fake units (`-fakeunits`) draw one fallback model per chassis (`chassisFallback`), not all 24 models. Cycling fakes through the real catalog would make the stress test cover every model.
+    - [ ] Follow-up (V5): `chassisShapes` / `protocol.Chassis` now matter only for the placement ghost and the fallback. Once the ghost uses models, `chassisShapes` can go (keep `Chassis` in protocol: it's additive-only).
+    - [ ] Follow-up (V5): small units (raider r=3, scouts) are ~10 px at the default zoom. That's the def radius, not the model. If they're too hard to read, a client-side minimum draw size or strategic icons (PA-style) at far zoom would help.
   - [ ] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks.
 - **Sim: orders and movement**
   - [x] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing. `Def.CruiseAltitude` (70 on the three air defs), `Unit.Alt` climbing at `ClimbRate` 30/s from the air factory (`sim/air.go`); weapon range ignores altitude (`rangePos`). Demo: `go run ./cmd/game -ai=false -demo-air -screenshot out.png`.
