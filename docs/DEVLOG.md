@@ -993,3 +993,9 @@ Steering: PM-delegated subagent, no human steering.
 - **Worked:** `systemcam.go` holds pure mode/route logic (zoom thresholds with hysteresis, right-press routing) plus a blended camera (`App.camera3D`) used everywhere that projects or picks. Tilt pivots around the ground point under the camera.
 - **Went wrong:** the first tilt rotated the view about the camera, so the planet slid off screen at 50 degrees; switched to swinging the camera around the surface point.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03: L2 (unit and building light pools)
+
+- **Worked:** `lights.go` paints one additive radial-gradient decal per unit and structure with the V1 `decalBatch`, one batch per frame, drawn right after the S2 shadows. Pool radius is footprint plus 4 tiles (7 for structures, 0.6x for air), tinted 25% from warm white toward team color. Strength is S2's night fade inverted: full on the night side, 12% by day. Enemies only glow while `fogHidden` says they are in sight. At 500 fake units uncapped: 5.7 ms before, about 7.7 ms after (+2 ms, still 130 FPS).
+- **Went wrong:** `-dist` is in planet radii, so my first screenshots were system views or clamped; 1.6 frames the base. A sandbox denial of `git reset --hard` meant I fast-forwarded to main instead.
+- **Steering:** PM-delegated subagent, no human steering.

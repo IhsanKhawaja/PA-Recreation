@@ -410,7 +410,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Zooming out toward the orbital layer, a little before CAM1's system view, draws units and buildings as these icons in team color.
     - The fabrication menus (U5 build/factory tiles, and U4 selection icons) use the 2D icons too.
     - The U6 hover tooltip shows the 3D model.
-  - [ ] **L2: units and buildings give off light** 👁. Each gives a small glow covering a handful of tiles around it. Do it cheaply, e.g. additive light decals, and keep 60 FPS at 500 units.
+  - [x] **L2: units and buildings give off light** 👁. Each gives a small glow covering a handful of tiles around it. Do it cheaply, e.g. additive light decals, and keep 60 FPS at 500 units.
+    - [ ] L2 follow-up: hide the pools in the icon view once I1 lands (only the `sys.mix` system-view gate applies today); air units glow smaller on the ground below, tune if it looks odd.
   - [ ] **T1: double the tile count** (sim and client).
     - Today there are 10242 cells. Icosphere levels jump 4× (level 6 = 40962), so doubling needs a geodesic frequency subdivision (about 20k cells) or a decision for Ihsan.
     - Cells are both the nav graph and the fog grid, so this changes the sim. It needs perf checks and a sweep.
