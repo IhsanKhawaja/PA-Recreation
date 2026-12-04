@@ -10,18 +10,21 @@ import (
 // draws it.
 
 // factoryFront is the item a factory is producing (its Queue[0]) and its
-// progress, 0..1. def is "" for an idle factory.
+// progress, 0..1. def is "" for an idle factory. waiting marks a factory
+// still under construction (G3): it takes a queue but produces nothing yet.
 type factoryFront struct {
 	def      protocol.DefID
 	progress float64
+	waiting  bool
 }
 
 // frontProgress returns the progress of every selected factory currently
-// producing def (in ID order), for the panel's per-factory bars.
+// producing def (in ID order), for the panel's per-factory bars. A factory
+// waiting for construction is not producing.
 func frontProgress(fronts []factoryFront, def protocol.DefID) []float64 {
 	var out []float64
 	for _, f := range fronts {
-		if f.def == def {
+		if f.def == def && !f.waiting {
 			out = append(out, f.progress)
 		}
 	}
@@ -30,11 +33,15 @@ func frontProgress(fronts []factoryFront, def protocol.DefID) []float64 {
 
 // factoryHeader is the text above the factory panel: name, how many
 // factories, the total queue and (with several) how many are producing,
-// then the controls. Each line fits the panel width at font size 16.
+// a "waiting for construction" line when any selected factory is unfinished
+// (G3), then the controls. Each line fits the panel width at font size 16.
 func factoryHeader(name string, factories, queued int, fronts []factoryFront) []string {
-	busy := 0
+	busy, waiting := 0, 0
 	for _, f := range fronts {
-		if f.def != "" {
+		switch {
+		case f.waiting:
+			waiting++
+		case f.def != "":
 			busy++
 		}
 	}
@@ -42,11 +49,18 @@ func factoryHeader(name string, factories, queued int, fronts []factoryFront) []
 	if factories > 1 {
 		first += fmt.Sprintf("  (%d producing)", busy)
 	}
-	return []string{
-		first,
+	lines := []string{first}
+	switch {
+	case waiting == 0:
+	case factories == 1:
+		lines = append(lines, "waiting for construction")
+	default:
+		lines = append(lines, fmt.Sprintf("%d waiting for construction", waiting))
+	}
+	return append(lines,
 		"click/key +1  shift +5  right-click row -1",
 		"right-click map: rally  factory: clear",
-	}
+	)
 }
 
 // progressSeg is one factory's slice of a panel row's progress bar.
