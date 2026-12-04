@@ -375,7 +375,7 @@ func resetTab(s *Settings, tab settingsTab) {
 // Settings panel geometry, in pixels.
 const (
 	setPanelW     = 880
-	setPanelH     = 620 // 11 Controls rows since G9
+	setPanelH     = 700 // 13 Controls rows since G14
 	setTabH       = 34
 	setRowH       = 32
 	setRowGap     = 4

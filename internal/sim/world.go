@@ -213,6 +213,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.applyCommands(cmds)
 	w.updateCombat()
 	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
+	w.updatePatrol()   // patrol.go: patrol orders insert attack-move legs (G14)
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
 	w.updateTransit()

@@ -95,6 +95,9 @@ const (
 	// Phase 5 protocol batch (P1).
 	CmdFollow           // Units follow Target, an own unit: move with it, keeping a short distance (G5/G6)
 	CmdDeleteStructures // Units are own structures to remove (finished or under construction); no refund (G9)
+
+	// G14 (additive).
+	CmdPatrol // Units wander inside the circle (Pos, Radius) on Body, engaging like attack-move; factories (Units) get it as a patrol rally point
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -109,6 +112,7 @@ type Command struct {
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
 	Count  int        // CmdQueueUnit / CmdCancelQueue
 	Append bool       // add to the order queue instead of replacing it (shift)
+	Radius float64    // CmdPatrol: circle radius around Pos, world units along the surface (G14)
 }
 
 // ProjectileID identifies a projectile in flight. Projectiles have their own
@@ -175,6 +179,7 @@ const (
 	OrderAssist               // help factory Target build its queue (Pos = its position)
 	OrderEngage               // walking toward enemy Target it spotted (inserted by the sim, not the player; Pos = its position)
 	OrderFollow               // follow own unit Target (Pos = its current position) (G5)
+	OrderPatrol               // wander inside the circle (Pos, Radius), engaging enemies; never completes (G14)
 )
 
 func (k OrderKind) String() string {
@@ -193,6 +198,8 @@ func (k OrderKind) String() string {
 		return "engage"
 	case OrderFollow:
 		return "follow"
+	case OrderPatrol:
+		return "patrol"
 	}
 	return "none"
 }
@@ -206,6 +213,7 @@ type OrderState struct {
 	Target EntityID   // attack/assist/engage/follow target, or the placed construction site of a build; 0 = none
 	Def    DefID      // OrderBuild: the structure to build
 	Facing mathx.Vec3 // OrderBuild: planet-local heading the structure will face (tangent at Pos)
+	Radius float64    // OrderPatrol: circle radius around Pos (G14)
 }
 
 // ProjectileState is one projectile in flight. The client interpolates it
@@ -262,6 +270,7 @@ type UnitState struct {
 
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
+	RallyRadius   float64    // factories: > 0 = new units patrol the circle (Rally, RallyRadius) instead of moving there (G14)
 
 	// WeaponTarget is the entity this unit's weapon is aimed at this tick
 	// (A1, for turret aim); 0 = none (unarmed, idle, or no valid target in

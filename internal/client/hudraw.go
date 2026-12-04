@@ -46,6 +46,7 @@ func (a *App) layoutPanels() {
 	if len(in.roles.factories) > 0 {
 		in.factoryRows = tileRects(len(in.roles.factoryMenu), float64(rl.GetScreenWidth())-panelWidth-12, hudBottom())
 	}
+	a.layoutCommandPanel() // G14, commandpaneldraw.go
 }
 
 // drawPlacementGhost draws the structure being placed (3D pass).
@@ -81,6 +82,7 @@ func (a *App) drawHUD() {
 	a.tip = nil
 	a.drawResourceBar()
 	a.drawSelectionPanel() // selectionpaneldraw.go (U4)
+	a.drawCommandPanel()   // commandpaneldraw.go (G14)
 
 	if in.menuOpen && len(in.buildRows) > 0 {
 		tab := in.roles.tabs[in.tab]
@@ -334,6 +336,7 @@ func (a *App) demoSetup() {
 	if a.cfg.DemoDelete {
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	}
+	a.demoPatrolSetup() // G14, commandpaneldraw.go
 }
 
 // isFactory reports whether u is a structure that builds units, finished or

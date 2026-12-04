@@ -28,8 +28,9 @@
 //     the most expensive and the toughest per unit.
 //   - Each factory builds 1 fabricator, a light combat unit and a heavy one.
 //     Fabricators build at PA's rate relative to the commander (23–47%).
-//   - Hotkeys: the commander/fabricator menu avoids A, B and S because they are
-//     global hotkeys (attack-move, build menu, stop). Factory menus reuse the
+//   - Hotkeys: the commander/fabricator menu avoids A, B, S, P and Q because
+//     they are global hotkeys (attack-move, build menu, stop, patrol, move;
+//     G14). Factory menus reuse the
 //     same letters (f = fabricator, r = light, h = heavy).
 //   - Weapons: TargetLayers (R2) is what makes the counters. AA (Skyhook,
 //     Kite, AA Turret) hits only air; ground guns can't hit air unless their
@@ -284,7 +285,7 @@ var All = []Def{
 	},
 	{
 		ID: EnergyStorage, Name: "Energy Storage", Kind: structure, Layer: land,
-		Chassis: protocol.ChassisCylinder, Hotkey: "p",
+		Chassis: protocol.ChassisCylinder, Hotkey: "y", // G14: was "p", now Patrol
 		Radius: 7, MaxHealth: 3500, Cost: cost(450, 0),
 		Storage: cost(0, 3000),
 	},

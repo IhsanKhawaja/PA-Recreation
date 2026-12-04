@@ -476,7 +476,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **M3: metal in clusters**; bigger planet = fewer, richer clusters.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
   - [ ] **G13: start on your commander**, selected.
-  - [ ] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it.
+  - [x] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it. Energy Storage is now Y, Move is Q. Factories take a patrol as a patrol rally point.
+    - Follow-up: the bottom help line (app.go) does not list Q move / P patrol yet (app.go was G13's file).
+    - Follow-up: the AI never patrols; it could patrol its base with a few units.
+    - Follow-up: a patrolling unit's engagement leash is measured from where the engagement starts, so a chase can leave the circle by about the sight range before it returns.
   - [x] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
     - [ ] Follow-up: click a banner to jump the camera there (cut: camera is in flux with CAM6); alerts use only snapshot diffs, so a one-shot kill of a full-health unit gives no "lost" alert.
   - [ ] **G15: formation line**: hold right-drag to draw a line, units spread evenly along it.
