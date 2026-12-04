@@ -5,6 +5,10 @@ each unit *is*, its role, its key numbers, and any mechanics it needs that we do
 This is **not** a spec. Specs go in `FEEDBACK.md` / GitHub issues once Ihsan picks which
 units to build.
 
+**Status (2026-12-04):** the first roster has been implemented (R2a). **PA values are used
+1:1, with no scaling factors** (Ihsan's decision). Where PA had no data, or our engine works
+differently, our own values are recorded in [section 10](#10-our-implemented-values-r2a).
+
 **Source:** the PA Lobby unit database (https://palobby.com/units/), which tracks current
 TITANS balance. Collected 2026-12-03. Descriptions are paraphrased. Numbers are copied as
 listed.
@@ -25,15 +29,15 @@ listed.
 
 | Concept | How PA does it | What it means for us |
 |---|---|---|
-| **Build rate** | A builder's build rate = **metal per second** it can put into construction. Build time ≈ `cost ÷ build rate`. A Dox (45 metal) from a bot factory (rate 15) takes ~3 s. | Our flow economy already works this way. Copy costs and build rates directly and build times fall out. |
-| **Energy per metal** | Each builder also drains energy while building, at its own ratio: fab bot 75 E per metal, fab vehicle ~64, fab aircraft ~89, commander ~58. | A cheap way to make builders feel different. Add `EnergyPerMetal` to builder defs. |
+| **Build rate** | A builder's build rate = **metal per second** it can put into construction. Build time ≈ `cost ÷ build rate`. A Dox (45 metal) from a bot factory (rate 15) takes ~3 s. | **Implemented (R2a):** build time = `metal ÷ build rate`. Energy flows alongside at the item's energy-to-metal ratio. (Before R2a, the sim used `(metal + energy) ÷ build rate`, which would have made PA build rates give ~4× PA build times.) |
+| **Energy per metal** | Each builder also drains energy while building, at its own ratio: fab bot 75 E per metal, fab vehicle ~64, fab aircraft ~89, commander ~58. | **Implemented (R2a):** mobile builders have `EnergyPerMetal`. A builder working on a structure drains `metal rate × EPM` energy/s (a Rigger at full speed: 7 metal/s, 525 E/s). Factories, and fabs assisting unit production, use the unit's own energy cost instead (see section 10). |
 | **Tiers** | T1 (basic factories/fabs) → T2 (advanced factories, built by advanced fabs). Basic units can also come out of T2 factories, faster. (PA also has T3 "Titan" super-units, left out of this doc on purpose.) | We have T1 only. T2 = new factories + advanced fabs, a later phase. |
 | **Movement classes** | Land, Amphibious (walks on the sea floor), Hover (crosses land, water, and lava), Naval surface, Submarine, Air, Orbital. | We have Land / Naval / Air (+ Orbital reserved). **Amphibious, Hover, and Underwater are new classes.** See questions. |
-| **Weapon target layers** | Every weapon lists what it can hit: land, water surface, sea floor, underwater, air, orbital. AA weapons hit *only* air. Most ground guns can't hit air. | Add `TargetLayers` to weapon defs (a bitmask). This one field drives most of the rock-paper-scissors. |
+| **Weapon target layers** | Every weapon lists what it can hit: land, water surface, sea floor, underwater, air, orbital. AA weapons hit *only* air. Most ground guns can't hit air. | **Implemented (R2a):** `protocol.LayerMask` (bit `1<<Layer`, with `MaskOf` / `Has` / `Layers` helpers) replaced the old `Targets []Layer`. This one field drives most of the rock-paper-scissors. |
 | **Energy-per-shot weapons** | Some weapons spend energy per shot: commander Uber Cannon (10,000 E), Spark (200 E), Pelter (1,000 E), Holkins (37,500 E). | Optional mechanic. Ties combat to the economy. |
 | **Death explosions** | The commander and the Manhattan explode on death and damage everything nearby, allies included. | Simple to add: a weapon that fires on death. |
 | **Auto-repair / reclaim** | Support units repair nearby friendlies and "reclaim" wreckage back into metal automatically. | Reclaim needs a wreckage system first. See questions. |
-| **Scale** | Typical ranges: 75–150 for T1 combat, 240–600 for artillery. Speeds: tanks 10, bots 12–20, air 30–90. | Our planet radius is 500, similar to a small PA planet, so ranges and speeds can be copied roughly 1:1 at first and tuned in playtesting. |
+| **Scale** | Typical ranges: 75–150 for T1 combat, 240–600 for artillery. Speeds: tanks 10, bots 12–20, air 30–90. | **Decided 2026-12-04: copy PA 1:1** (econ, HP, DPS, ranges, speeds). *"No reason to re-invent balance."* Our planet radius (500) is close to a small PA planet. |
 
 ---
 
@@ -57,7 +61,8 @@ from nothing.
 metal/s ≈ 3 metal extractors' worth.
 
 **Decided:** our commander gets **only the main gun + Uber Cannon** for now (no anti-air,
-no torpedoes). See task R3.
+no torpedoes). See task R3. The main gun uses PA's value as is: **80 DPS, range 100** (an
+earlier 32-DPS nerf was reverted).
 
 ---
 
@@ -323,7 +328,93 @@ Galata), plus the 4 factories. Generic names are fine for structures.
 
 ---
 
-## 10. Decisions
+## 10. Our implemented values (R2a)
+
+What's actually in the game as of the R2a PR (2026-12-04). It follows the PA tables above 1:1
+except where noted. Update this section when stats change, so it stays the record of
+**our** balance. Sections 2–8 stay the record of **PA's**.
+
+### Units and structures
+
+| Unit / structure | Def ID | Cost | HP | DPS | Range | Speed | Build rate | Hits |
+|---|---|---|---|---|---|---|---|---|
+| Commander | `commander` | — | 12,500 | 80 | 100 | 8 | 30 (range 45) | everything (until R3) |
+| Rigger (Fab Bot) | `fab_bot` | 150 | 50 | — | — | 16 | 7 | — |
+| Wrench (Fab Vehicle) | `fab_vehicle` | 200 | 150 | — | — | 12 | 11 | — |
+| Hoverwright (Fab Aircraft) | `fab_air` | 225 | 100 | — | — | 30 | 9 | — |
+| Shipwright (Fab Ship) | `fab_ship` | 200 | 150 | — | — | 12 | 14 | — |
+| Scrapper (Dox) | `assault_bot` | 45 | 40 | 18 | 75 | 20 | | Land, Naval |
+| Lobber (Grenadier) | `artillery_bot` | 100 | 80 | 60 | 140 | 12 | | Land, Naval |
+| Skyhook (Spinner) | `aa_vehicle` | 150 | 160 | 60 | 130 | 10 | | **Air only** |
+| Bulwark (Ant) | `light_tank` | 150 | 250 | 46 | 100 | 10 | | Land, Naval |
+| Kite (Hummingbird) | `fighter` | 220 | 120 | 80 | 100 | 90 | | **Air only** |
+| Anvil (Bumblebee) | `bomber` | 320 | 100 | 90 (sustained) | 50 | 75 | | Land, Naval |
+| Sentinel (Narwhal) | `frigate` | 450 | 750 | 100 | 130 | 12 | | everything (one gun) |
+| Cutlass (Orca) | `destroyer` | 600 | 1,500 | 120 | 180 | 12 | | Land, Naval |
+| Laser Tower | `laser_tower` | 350 | 1,500 | 150 | 110 | — | | Land, Naval |
+| AA Turret (Galata) · hotkey **G** | `aa_turret` | 225 | 1,000 | 100 | 150 | — | | **Air only** |
+| Bot / Vehicle / Air Factory | | 600 | 6,000 | | | | 15 | |
+| Naval Factory | | 600 | 6,000 | | | | 20 | |
+| Metal Extractor | `metal_extractor` | 170 | 1,000 | +7 metal/s | | | | |
+| Energy Plant | `energy_plant` | 400 | 1,000 | +600 E/s | | | | |
+| Metal / Energy Storage | | 450 | 3,500 | | | | | |
+
+**Commander economy:** produces 20 metal/s + 2,000 E/s. Storage 1,500 metal / 45,000 energy.
+
+**Orbital (pre-roster units, kept):** Orbital Launcher 900 / 6,000 HP, build rate 20 (ours) ·
+orbital fighter 300 / 50 HP / 40 DPS / speed 65 · laser satellite 4,000 / 1,100 HP / 250 DPS /
+speed 25 · lander 200 / 150 HP / speed 50. Costs and HP follow PA (Avenger, SXX-1304, Astraeus).
+Orbital weapon **ranges are ours**, because our orbit-to-ground geometry differs from PA's.
+
+### Builder energy per metal
+| Builder | EPM | Source |
+|---|---|---|
+| Commander | 58 | PA |
+| Rigger | 75 | PA |
+| Wrench | 64 | PA |
+| Hoverwright | 89 | PA |
+| Shipwright | **70** | **Our guess.** PA's value wasn't captured. |
+
+### Our values where PA had no data
+| Item | Our value | Note |
+|---|---|---|
+| Unit energy cost | 3× metal (air and orbital 4×) | **PA units cost metal only.** Energy in PA is drained by the builder's EPM. Used by factory production. See open question Q1. |
+| Structure energy cost | ~¼–⅓ of metal | Same caveat as above |
+| Metal storage capacity | +1,000 metal | PA value not captured |
+| Energy storage capacity | +3,000 energy | PA value not captured. Weak next to the commander's 45,000. |
+| Energy plant built-in storage | 300 E | Ours |
+| Sight (vision) range | 1.3 × weapon range (commander 130) | PA has per-unit vision values (e.g. commander 150, Firefly 250). Revisit with fog of war (G7). |
+| Orbital launcher build rate | 20 | Ours |
+
+### Deliberate deviations from PA
+| Unit | PA | Ours | Why |
+|---|---|---|---|
+| **Anvil** (Bumblebee) | 7.5 bombs/s carpet-bomb burst during a single pass | Sustained **225 damage per 2.5 s (90 DPS)**, range 50 | We have no bombing passes yet. PA's 562 DPS is a burst, not sustained damage. |
+| **Sentinel** (Narwhal) | 3 weapons: cannon (range 150) + AA (range 120) + torpedoes (range 150), ~217 DPS total | **One gun that hits everything**, 100 DPS, range 130 | Our units have one weapon slot. 100 DPS ≈ the cannon's share. |
+| **Lobber** / **Anvil** | Arcing shells / splash bombs | Plain direct fire, no splash | Splash and arcs come in R2b. |
+| **Skyhook** | — | Replaces our old `vehicle_scout` | The vehicle factory builds exactly 3 units |
+
+### Placeholder models
+- **Skyhook:** scout wedge + twin-pod launcher.
+- **AA Turret:** laser tower base + twin missile pods.
+
+Proper V5 models for both are a follow-up.
+
+### Verified by tests (`sim/roster_test.go`, at PA values)
+- Each factory builds exactly its 3 units. Every section-9 structure is on the build menu.
+- AA can't hit ground: Skyhook and AA Turret ignore an adjacent Scrapper.
+- **Skyhooks shred Kites:** 3 Skyhooks (450 metal) vs 2 Kites (440). The Kites die and no Skyhook takes damage.
+- **Bulwarks beat equal-cost Scrappers:** 3 Bulwarks vs 10 Scrappers (450 metal each).
+- **Scrappers outrun Bulwarks** (speed 20 vs 10).
+- EPM drain follows each builder's ratio. Unit builds use the unit's own cost.
+
+**Pacing note for playtesting:** at PA values the commander walks at speed 8, an extractor
+(170 metal) takes ~6 s from the commander, and a bot factory makes a Scrapper every 3 s.
+Flag it if the commander feels too slow.
+
+---
+
+## 11. Decisions
 
 | Topic | Decision |
 |---|---|
@@ -334,10 +425,24 @@ Galata), plus the 4 factories. Generic names are fine for structures.
 | Radar separate from vision | **Yes** (R5, after fog of war G7) |
 | Commander weapons | **Main gun + Uber Cannon only** for now (R3) |
 | Titans (T3) | Out of scope. Removed from this doc. |
+| **Balance source** (2026-12-04) | **PA values 1:1** for econ, HP, DPS, ranges, speeds. All scaling factors dropped. |
+| Commander main gun (2026-12-04) | PA value: **80 DPS, range 100** |
+| Build-time formula (R2a) | `metal ÷ build rate` (PA semantics). Energy flows at the item's E/M ratio. |
+| Vehicle factory lineup (R2a) | Skyhook replaces the old Scout |
+| AA Turret hotkey (R2a) | **G** |
+| Anvil / Sentinel (R2a) | Sustained-damage bomber; single all-target gun (see section 10) |
+
+### Open questions
+- **Q1. Unit energy costs:** PA units cost only metal, and energy is consumed through the
+  builder's energy-per-metal ratio. We currently also give units an energy cost (3–4× metal),
+  used by factories. Keep that, or match PA by giving factories their own EPM and dropping unit
+  energy costs? (PA factory EPM values weren't captured. Check palobby.com/units.)
+- **Q2. Missing PA data** worth collecting: energy/metal storage capacities, Fabrication
+  Ship EPM, factory EPM, per-unit vision radii (needed for G7 fog of war).
 
 ---
 
-## 11. Tasks
+## 12. Tasks
 
 IDs continue the FEEDBACK.md style. Reference them in issues, branches, and PRs
 (e.g. `R2: first roster`). Stats come from the tables above. Treat them as starting ratios
@@ -355,6 +460,12 @@ and tune by playtesting. 🔒 = touches `internal/protocol`, human review.
 and changing a `DisplayName` in the defs table updates every place it shows in game.
 
 ### R2 — First roster: 12 units + 4 structures 🔒
+**Status:** split. **R2a ✅ done** (2026-12-04): all 12 units + AA Turret, `TargetLayers`,
+EPM, PA build-time semantics, PA stats 1:1 (details in section 10). **R2b is open:** splash
+damage, ballistic arcs, and the three counter tests that need them (Lobbers outrange Laser
+Towers, Anvils devastate clumps, Kites beat Anvils). Proper V5 models for the Skyhook and
+AA Turret are also still to do.
+
 **Priority:** high. **Depends on:** R1.
 - Add or replace the defs to match section 9, using the PA stats from sections 3–8 as
   starting values (cost, HP, speed, weapon DPS/range, build rate, energy per metal).
@@ -374,6 +485,8 @@ Scrappers in a straight fight, and Scrappers outrun Bulwarks. Each factory build
   **Uber Cannon** (700 damage per shot, 4 s reload, range 100, **10,000 energy per shot**).
 - The Uber Cannon only fires if the team has enough stored energy. Otherwise it waits.
 - No anti-air and no torpedoes for now (planned later).
+- Note: after R2a, the commander's gun still hits **everything** (air included). R3 limits it
+  to ground/naval.
 
 **Done when:** a test shows the Uber Cannon draining 10,000 energy per shot and refusing to
 fire when storage is too low, while the main gun keeps firing.
