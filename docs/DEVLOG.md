@@ -1020,6 +1020,10 @@ Steering: PM-delegated subagent, no human steering.
 - Not done: hover tooltip over icons in icon view (hover is still ray-based), health bars on icons.
 - Steering: PM-delegated subagent, no human steering.
 
+## 2026-12-03 - S3: sun-projected silhouette shadows
+- What worked: a planar projection matrix (tangent plane at the unit, capped 1/cos factor, 2% residual height so the matrix stays invertible and normals stay finite) folded into each instance transform; `unitRenderer.add` gets a shadow mode that queues the same animated parts into per-opacity buckets. One extra pass, +1.15 ms at 500 fake units uncapped (11.35 -> 12.5 ms). Terminator fade reuses S2's `shadowFor`.
+- What went wrong: first test expected the wrong clamp length (forgot the tangent factor). Overlapping translucent parts double-darkened (Ihsan spotted it in review). raylib-go has no stencil, so fixed with a depth-only pass then a color pass that only the nearest fragment per pixel passes (LEQUAL); shadows now draw last in the scene. +1.08 ms at 500 fake units (11.82 -> 12.90) after merging T1.
+- Steering: PM-delegated subagent, no human steering.
 ## 2026-12-03: CAM3 (fully free camera)
 
 - **Worked:** `OrbitCamera` now stores an orthonormal frame (Dir, Up) and turns it with Rodrigues rotations, so there are no pole limits and the view can be upside down; picking already derived its basis from the raylib camera Up, so it stayed correct. Right-drag rotates (spin about the look axis, elevation about screen-right) and orders fire on right-release only if the mouse moved under 5 px (`rightHold`). The system camera keeps its own target: middle-drag pans it, scroll pulls it toward the body under the cursor (else nearest the screen center) and focus switches at 5.25 radii. Demo flag `-demo-cam3 pan|focus` for screenshots.

@@ -1,13 +1,18 @@
 package client
 
 import (
+	"math"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Unit and structure shadows (S2): a soft dark blob painted on the terrain
+// Unit and structure shadows. S3: the real model, flattened onto the ground
+// plane along the sun direction (silhouette; see shadowProjection and
+// drawShadows). S2's soft blob (below) is now only the fallback for a unit
+// without a model. S2: a soft dark blob painted on the terrain
 // under each one with the V1 decal helpers, pushed away from the sun and
 // faded out on the night side (no direct light, no shadow). One decalBatch
 // per frame. Pure math first; the draw is at the bottom.
@@ -22,6 +27,11 @@ const (
 	shadowFadeLo       = 0.0  // n.L at which the shadow is gone ...
 	shadowFadeHi       = 0.25 // ... and fully there
 	shadowSegments     = 14   // rim samples per blob
+
+	shadowMinCos  = 0.2  // S3: cap on 1/cos(zenith): a shadow is at most 5x its caster's height long
+	shadowFlatten = 0.02 // S3: the flattened model keeps this fraction of its height (a singular matrix would give NaN normals)
+	shadowLift    = 0.25 // S3: lift above the tangent plane, against z-fighting with the terrain
+	shadowLevels  = 8    // S3: opacity steps (instances of one level share a color)
 )
 
 // shadowBlob is a unit's blob: radius and shift away from the sun in ground
@@ -71,11 +81,44 @@ func (b *decalBatch) blob(surf surfaceFunc, origin, center mathx.Vec3, radius fl
 	}
 }
 
+// shadowProjection is the planar shadow transform (S3): it flattens a caster
+// onto the tangent plane at ground (normal up, both unit) along the sun
+// direction sunDir (unit, toward the sun). A point h above the plane lands
+// h/cos(zenith) along the plane away from the sun, with the factor capped at
+// 1/shadowMinCos so a grazing sun does not stretch shadows to infinity. The
+// result keeps shadowFlatten of the height (and lifts by shadowLift).
+func shadowProjection(ground, up, sunDir mathx.Vec3) affine {
+	cosz := up.Dot(sunDir)
+	k := 1 / math.Max(cosz, shadowMinCos)
+	lt := sunDir.Sub(up.Scale(cosz)) // tangent part of the light direction
+	// p' = p - w*(up.(p-ground)) + lift*up, with w the way a height unit is carried.
+	w := up.Scale(1 - shadowFlatten).Add(lt.Scale(k))
+	d := up.Dot(ground)
+	col := func(e mathx.Vec3) mathx.Vec3 { return e.Sub(w.Scale(up.Dot(e))) }
+	return affine{
+		X: col(mathx.V3(1, 0, 0)), Y: col(mathx.V3(0, 1, 0)), Z: col(mathx.V3(0, 0, 1)),
+		T: w.Scale(d).Add(up.Scale(shadowLift)),
+	}
+}
+
+// shadowLevel quantizes an opacity 0..1 into 0..shadowLevels (0 = skip).
+func shadowLevel(alpha float64) int {
+	return int(math.Round(math.Max(0, math.Min(1, alpha)) * shadowLevels))
+}
+
 var shadowDecals decalBatch
 
-// drawShadows paints a blob under every unit that stands on terrain, before
-// the units themselves (decals write no depth).
+// drawShadows paints every unit's shadow before the units themselves: the
+// model's parts flattened by shadowProjection (animation poses included),
+// dark and translucent, through the instanced path with no depth writes.
+// Opacity fades across the terminator (shadowFor) and air units are fainter;
+// each pixel is shaded once (see flushShadows). Called after the other
+// depth-writing draws, since its depth pass would hide ground-level decals.
 func (a *App) drawShadows(alpha float64) {
+	r := a.unitR
+	for i := range r.shadowB {
+		r.shadowB[i] = r.shadowB[i][:0]
+	}
 	b := &shadowDecals
 	b.reset()
 	sun := sunPosition(a.curr)
@@ -84,17 +127,62 @@ func (a *App) drawShadows(alpha float64) {
 		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital {
 			continue
 		}
-		surf := a.surfaceOf(v.state.Body)
-		if surf == nil {
-			continue
-		}
-		sb := shadowFor(v.info, v.up, sunDirAt(sun, v.ground))
+		sd := sunDirAt(sun, v.ground)
+		sb := shadowFor(v.info, v.up, sd)
 		if sb.alpha < 0.01 {
 			continue
 		}
-		origin := a.bodyPos(v.state.Body, alpha)
-		center := v.ground.Sub(origin).Add(sb.away.Scale(sb.offset))
-		b.blob(surf, origin, center, sb.radius*buildScale(v.state.Built), shadowSegments, uint8(255*sb.alpha))
+		if v.model == nil { // fallback: S2 blob
+			surf := a.surfaceOf(v.state.Body)
+			if surf == nil {
+				continue
+			}
+			origin := a.bodyPos(v.state.Body, alpha)
+			center := v.ground.Sub(origin).Add(sb.away.Scale(sb.offset))
+			b.blob(surf, origin, center, sb.radius*buildScale(v.state.Built), shadowSegments, uint8(255*sb.alpha))
+			continue
+		}
+		lvl := shadowLevel(sb.alpha / shadowAlpha) // sb.alpha already has the air factor
+		if lvl == 0 {
+			continue
+		}
+		var pose *animPose
+		if v.animated {
+			pose = &v.pose
+		}
+		r.shadowLvl = lvl - 1
+		r.add(v.model, shadowProjection(v.ground, v.up, sd).then(v.xform), v.state.Owner, false, pose)
 	}
+	r.shadowLvl = -1
+	r.flushShadows()
 	b.draw(a.camView().Pos)
+}
+
+// flushShadows draws the queued shadow instances in two passes so every
+// pixel is shaded once (no darker overlaps, within one model or between
+// units): pass 1 writes only depth (nearest shadow fragment per pixel, still
+// depth-tested against everything already drawn); pass 2 draws the color with
+// no depth writes, and the default LEQUAL test lets only that nearest
+// fragment through. One call per (opacity level, mesh) per pass.
+func (r *unitRenderer) flushShadows() {
+	rl.DrawRenderBatchActive()
+	rl.ColorMask(false, false, false, false)
+	r.drawShadowBuckets(rl.NewColor(0, 0, 0, 255), false)
+	rl.ColorMask(true, true, true, true)
+	rl.DisableDepthMask()
+	r.drawShadowBuckets(rl.Color{}, true)
+	rl.EnableDepthMask()
+}
+
+func (r *unitRenderer) drawShadowBuckets(col rl.Color, tint bool) {
+	for lvl := range shadowLevels {
+		if tint {
+			col = rl.NewColor(0, 0, 0, uint8(255*shadowAlpha*float64(lvl+1)/shadowLevels))
+		}
+		for m := range numMeshKinds {
+			if mats := r.shadowB[lvl*int(numMeshKinds)+int(m)]; len(mats) > 0 {
+				r.drawBucket(m, col, mats)
+			}
+		}
+	}
 }

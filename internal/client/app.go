@@ -466,8 +466,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	if a.sys.mix < 0.3 && !a.iconMode { // CAM1: units are hidden in system view; I1: icons when far out
-		a.drawShadows(alpha) // shadows.go (S2): blobs under units, before them
-		a.drawLights(alpha)  // lights.go (L2): additive light pools
+		a.drawLights(alpha) // lights.go (L2): additive light pools
 		a.drawUnits()
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
@@ -476,6 +475,7 @@ func (a *App) draw(alpha float64) {
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
+		a.drawShadows(alpha)     // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
 	rl.EndMode3D()
 	a.endScene() // studio light for the selection panel's 3D icons

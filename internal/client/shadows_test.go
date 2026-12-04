@@ -80,3 +80,65 @@ func TestBrightnessConstants(t *testing.T) {
 		t.Errorf("fogLight %v out of range", fogLight)
 	}
 }
+
+// S3: planar shadow projection.
+
+func TestShadowProjectionNoonStraightDown(t *testing.T) {
+	up := mathx.V3(0, 1, 0)
+	g := mathx.V3(3, 10, -4)
+	m := shadowProjection(g, up, up)
+	p := m.apply(g.Add(up.Scale(8)))
+	if math.Hypot(p.X-g.X, p.Z-g.Z) > 1e-9 {
+		t.Fatalf("noon shadow of a point overhead = %v, want straight under it at %v", p, g)
+	}
+	if h := p.Y - g.Y; h < 0 || h > shadowLift+shadowFlatten*8+1e-9 {
+		t.Fatalf("shadow height above ground %v, want flat", h)
+	}
+}
+
+func shadowLen(sunElevDeg float64) float64 {
+	up := mathx.V3(0, 1, 0)
+	e := sunElevDeg * math.Pi / 180
+	sun := mathx.V3(math.Cos(e), math.Sin(e), 0)
+	p := shadowProjection(mathx.Vec3{}, up, sun).apply(mathx.V3(0, 10, 0))
+	if p.X > 1e-9 { // must fall away from the sun (-X)
+		return -1
+	}
+	return -p.X
+}
+
+func TestShadowLengthGrowsAndClamps(t *testing.T) {
+	l60, l30, l10 := shadowLen(60), shadowLen(30), shadowLen(10)
+	if !(l60 > 0 && l30 > l60 && l10 > l30) {
+		t.Fatalf("lengths 60/30/10 deg = %v %v %v, want increasing", l60, l30, l10)
+	}
+	if math.Abs(l30-10/math.Tan(30*math.Pi/180)) > 1e-6 {
+		t.Fatalf("30 deg length %v, want height/tan", l30)
+	}
+	maxLen := 10 / shadowMinCos
+	for _, e := range []float64{5, 1, 0, -10} {
+		if l := shadowLen(e); l > maxLen+1e-9 {
+			t.Fatalf("elevation %v: length %v exceeds clamp %v", e, l, maxLen)
+		}
+	}
+}
+
+func TestShadowTerminatorFade(t *testing.T) {
+	up := mathx.V3(0, 1, 0)
+	at := func(elevDeg float64) float64 {
+		e := elevDeg * math.Pi / 180
+		return shadowFor(protocol.DefInfo{Radius: 4}, up, mathx.V3(math.Cos(e), math.Sin(e), 0)).alpha
+	}
+	if a := at(60); math.Abs(a-shadowAlpha) > 1e-9 {
+		t.Fatalf("day alpha %v, want %v", a, shadowAlpha)
+	}
+	if a := at(0); a != 0 {
+		t.Fatalf("terminator alpha %v, want 0", a)
+	}
+	if a, b := at(5), at(10); !(a > 0 && b > a) {
+		t.Fatalf("fade not monotonic: %v %v", a, b)
+	}
+	if shadowLevel(0) != 0 || shadowLevel(1) != shadowLevels {
+		t.Fatal("shadowLevel endpoints")
+	}
+}
