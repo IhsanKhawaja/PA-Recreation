@@ -23,13 +23,14 @@ type planetMesh struct {
 
 	terrain   protocol.TerrainData
 	loc       *geo.Locator
-	surface   []float64    // smooth surface radius per cell: max(height, sea level)
-	tiles     *tileSurface // the rendered surface (decals, picking, unit lift)
-	cellCol   [][3]uint8   // band color per cell
-	outlines  bool         // tile outlines shown (Settings.Graphics.TileOutlines)
-	fog       *fogMask     // local team's visibility, for fog shading (fog.go, G7); nil until the first update
-	liftHint  int32        // last cell liftLocal landed in: speeds up the next unit's lookup
-	decalHint int32        // last cell surfaceAt landed near: speeds up the next lookup
+	surface   []float64      // smooth surface radius per cell: max(height, sea level)
+	tiles     *tileSurface   // the rendered surface (decals, picking, unit lift)
+	cellCol   [][3]uint8     // band color per cell
+	outlines  bool           // tile outlines shown (Settings.Graphics.TileOutlines)
+	fog       *fogMask       // local team's visibility, for fog shading (fog.go, G7); nil until the first update
+	vision    *visionOutline // selected units' sight outline cache (visionoutlinedraw.go, V9)
+	liftHint  int32          // last cell liftLocal landed in: speeds up the next unit's lookup
+	decalHint int32          // last cell surfaceAt landed near: speeds up the next lookup
 }
 
 // newPlanetMesh builds and uploads the mesh. It must run after the window is
