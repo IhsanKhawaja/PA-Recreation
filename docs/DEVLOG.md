@@ -1043,3 +1043,9 @@ Steering: PM-delegated subagent, no human steering.
 - **Went wrong:** the tilted planet camera's up is not perpendicular to its view, so the continuity test compares screen-right instead of up. The `-demo-system` setup had to set mix before entering, to keep its sun-centered framing.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-03 CAM5: tilt follows zoom
+
+- **Worked:** `zoomTilt` eases tilt with zoom; the existing pivot-on-surface tilt keeps the eye above ground at closest zoom (screenshot checked, plus a test on altitude and look direction). Picking uses the same `Camera3D`, so it follows.
+- **Went wrong:** the old pole test assumed a small tilt at default distance; it now sets max zoom-out. Did not fix help-line clipping.
+- **Steering:** PM-delegated subagent, no human steering.
+
