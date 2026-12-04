@@ -211,3 +211,60 @@ func BenchmarkSelectionRings(b *testing.B) {
 		}
 	}
 }
+
+// Units in transit (body 0), orbital units and bodies without terrain get the
+// flat ring; everything else on a body with terrain is painted.
+func TestPaintedRing(t *testing.T) {
+	cases := []struct {
+		name    string
+		body    protocol.BodyID
+		layer   protocol.Layer
+		surface bool
+		want    bool
+	}{
+		{"land on planet", 1, protocol.LayerLand, true, true},
+		{"naval on planet", 1, protocol.LayerNaval, true, true},
+		{"air on planet", 1, protocol.LayerAir, true, true},
+		{"orbital", 1, protocol.LayerOrbital, true, false},
+		{"in transit", 0, protocol.LayerLand, false, false},
+		{"in transit, surface claimed", 0, protocol.LayerLand, true, false},
+		{"body without terrain", 3, protocol.LayerLand, false, false},
+	}
+	for _, c := range cases {
+		if got := paintedRing(c.body, c.layer, c.surface); got != c.want {
+			t.Errorf("%s: painted %v, want %v", c.name, got, c.want)
+		}
+	}
+	// Body 0 never has a planet mesh, so its surface lookup is nil as well.
+	pm := ruggedPlanet(2, 500, 10, 1)
+	pm.body = 1
+	a := &App{planets: []*planetMesh{pm}}
+	if a.surfaceOf(0) != nil || a.surfaceOf(2) != nil || a.surfaceOf(1) == nil {
+		t.Error("surfaceOf: want a surface only for body 1")
+	}
+}
+
+// The flat fallback ring goes into the same batch: a ribbon in the plane
+// perpendicular to up, between radius ± width/2.
+func TestFlatRingBatched(t *testing.T) {
+	var b decalBatch
+	center, up := mathx.V3(10, 20, 30), mathx.V3(1, 1, 0).Norm()
+	b.flatRing(center, up, 8, 1, 40, selectColor)
+	if len(b.verts) == 0 || len(b.verts)%6 != 0 || len(b.verts) != len(b.cols) {
+		t.Fatalf("batch has %d verts, %d colors", len(b.verts), len(b.cols))
+	}
+	for _, p := range b.verts {
+		d := p.Sub(center)
+		if math.Abs(d.Dot(up)) > 1e-9 {
+			t.Fatalf("vertex %v off the ring plane by %v", p, d.Dot(up))
+		}
+		if r := d.Len(); math.Abs(r-7.5) > 1e-9 && math.Abs(r-8.5) > 1e-9 {
+			t.Fatalf("vertex at radius %v, want 7.5 or 8.5", r)
+		}
+	}
+	n := len(b.verts)
+	b.ring(nil, mathx.Vec3{}, mathx.V3(0, 0, 100), 5, 1, 16, selectColor)
+	if len(b.verts) <= n {
+		t.Error("painted and flat rings must share one batch")
+	}
+}

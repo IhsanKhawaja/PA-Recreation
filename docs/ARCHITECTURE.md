@@ -628,7 +628,9 @@ V2 order markers and V3 holograms are meant to reuse them.
   the terrain under it at every zoom (no z-fighting), while hills and units in front still hide it.
   Ribbon width scales with camera distance (`decalWidth`, about 2.5 px, at least 0.6 units).
 - Ring radius = def footprint × 1.3 for units and × 1.5 for structures (box corners stay inside).
-  Orbital units and units in transit keep a flat line ring at the unit.
+  Orbital units, units in transit (body 0) and bodies without terrain get a flat, unprojected ribbon
+  around the unit instead (`paintedRing` decides; `decalBatch.flatRing`), in the same batch, so the
+  selection costs one draw batch per frame.
 
 **Build menu, placement, factory queue, resource bar (`hud.go`, `hudraw.go`).**
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or

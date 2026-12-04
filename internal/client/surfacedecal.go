@@ -171,6 +171,23 @@ func (b *decalBatch) ring(surf surfaceFunc, origin, center mathx.Vec3, radius, w
 	k := decalPoints(radius+width/2, n)
 	b.in = projectCircleInto(b.in[:0], surf, center, max(radius-width/2, 0), k)
 	b.out = projectCircleInto(b.out[:0], surf, center, radius+width/2, k)
+	b.strip(origin, col)
+}
+
+// flatRing adds an unprojected ribbon ring in the plane perpendicular to up
+// around the world-space point center: for units with no ground under them
+// (orbital, in transit). It goes in the same batch as the painted rings.
+func (b *decalBatch) flatRing(center, up mathx.Vec3, radius, width float64, n int, col rl.Color) {
+	k := decalPoints(radius+width/2, n)
+	b.in = circleInto(b.in[:0], center, up, max(radius-width/2, 0), k)
+	b.out = circleInto(b.out[:0], center, up, radius+width/2, k)
+	b.strip(mathx.Vec3{}, col)
+}
+
+// strip turns the paired closed edges b.in / b.out (offset by origin) into
+// ribbon triangles.
+func (b *decalBatch) strip(origin mathx.Vec3, col rl.Color) {
+	k := len(b.in)
 	for i := range k {
 		j := (i + 1) % k
 		i0, i1 := origin.Add(b.in[i]), origin.Add(b.in[j])
@@ -180,6 +197,16 @@ func (b *decalBatch) ring(surf surfaceFunc, origin, center mathx.Vec3, radius, w
 			b.cols = append(b.cols, col)
 		}
 	}
+}
+
+// circleInto appends n points of a flat circle around center, perpendicular to up.
+func circleInto(dst []mathx.Vec3, center, up mathx.Vec3, radius float64, n int) []mathx.Vec3 {
+	e1, e2 := tangentBasis(up.Norm())
+	for i := range n {
+		a := 2 * math.Pi * float64(i) / float64(n)
+		dst = append(dst, center.Add(e1.Scale(radius*math.Cos(a))).Add(e2.Scale(radius*math.Sin(a))))
+	}
+	return dst
 }
 
 // draw renders the batch from camera position cam (inside BeginMode3D).
@@ -235,9 +262,17 @@ func selectRingRadius(d protocol.DefInfo) float64 {
 	return r * selectRingScale
 }
 
-// drawSelectionRings draws a ring painted on the terrain under every selected
-// unit, all in one batch. Orbital units and units in transit have no ground
-// under them: they keep a flat ring around themselves.
+// paintedRing reports whether a selected unit's ring is painted on the
+// terrain. Units in transit (body 0) and orbital units have no ground under
+// them, and neither does a body without terrain (hasSurface false): those get
+// a flat ring around the unit instead.
+func paintedRing(body protocol.BodyID, layer protocol.Layer, hasSurface bool) bool {
+	return body != 0 && layer != protocol.LayerOrbital && hasSurface
+}
+
+// drawSelectionRings draws a ring under every selected unit, all in one
+// batch: painted on the terrain where there is ground (paintedRing), flat
+// around the unit otherwise.
 func (a *App) drawSelectionRings(alpha float64) {
 	b := &selectionDecals
 	b.reset()
@@ -248,13 +283,16 @@ func (a *App) drawSelectionRings(alpha float64) {
 			continue
 		}
 		r := selectRingRadius(v.info)
-		surf := a.surfaceOf(v.state.Body)
-		if surf == nil || v.info.Layer == protocol.LayerOrbital {
-			drawRing(v.ground.Add(v.up.Scale(1.5)), v.up, r, selectColor)
+		w := decalWidth(cam.Dist(v.ground), selectRingPx, selectRingMinW)
+		var surf surfaceFunc
+		if v.state.Body != 0 {
+			surf = a.surfaceOf(v.state.Body)
+		}
+		if !paintedRing(v.state.Body, v.info.Layer, surf != nil) {
+			b.flatRing(v.ground.Add(v.up.Scale(1.5)), v.up, r, w, selectRingN, selectColor)
 			continue
 		}
 		origin := a.bodyPos(v.state.Body, alpha)
-		w := decalWidth(cam.Dist(v.ground), selectRingPx, selectRingMinW)
 		b.ring(surf, origin, v.ground.Sub(origin), r, w, selectRingN, selectColor)
 	}
 	b.draw(cam)
