@@ -106,10 +106,12 @@ The first build takes a while because raylib's C code is compiled.
 | `-demo-holograms` | With `-screenshot`: the commander queues 5 energy plants in a row and is shown selected while building the first (V3 build-queue holograms). |
 | `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency (V4 build beams). |
 | `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them (A2 turret aim). |
+| `-demo-orders N` | With `-screenshot`: units with orders next to the commander, selected (V2 order lines): a raider with 4 queued waypoints, a group of N tanks, an attack and an attack-move. Above 6, every tank queues 2 more waypoints (stress test). Try `-dist 1.75`. |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot`: build a launcher, then 3 orbital fighters and a laser satellite are spawned in orbit over it. |
 | `-demo-air` | With `-screenshot -ai=false`: raiders and air units gather near the planet's limb, so air altitude shows (G4). |
+| `-demo-shots` | With `-screenshot -ai=false -dist 1.35`: a turret, a tank, a heavy bot and the commander fire a volley at unarmed targets, so the shots show leaving the barrels (C1). |
 | `-demo-lineup` | Show every unit and structure model side by side (orbit/zoom to inspect; works with `-screenshot`). |
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |

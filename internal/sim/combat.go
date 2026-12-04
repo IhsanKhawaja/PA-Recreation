@@ -20,10 +20,6 @@ const (
 	// move toward a moving OrderAttack target (each re-plan is one A* search).
 	ChaseRepath = TickRate
 
-	// ProjectileLife is how many ticks a projectile may fly before it expires
-	// without hitting (a safety net; real shots land in about a second).
-	ProjectileLife = 10 * TickRate
-
 	// combatCell is the edge of a target-search grid cell. A scan visits
 	// ceil(reach/combatCell) cells in each direction.
 	combatCell = 40.0
@@ -68,9 +64,16 @@ type combatState struct {
 	// tick (a copy of Unit.building that survives into the next tick's
 	// updateCombat, which faces it; see faceBuild). 0 = not building.
 	buildFace protocol.EntityID
+
+	// lastPos and vel (C1, projectile.go sampleVelocities) are where u was at
+	// the start of the previous updateCombat and how far it moved since, per
+	// tick: what shooters lead it by. Zero while in transit or just spawned.
+	lastPos, vel mathx.Vec3
 }
 
 func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
+	vec(c.lastPos)
+	vec(c.vel)
 	u64(uint64(c.target)<<32 | uint64(uint32(c.cooldown)))
 	u64(uint64(c.chaseTarget)<<32 | uint64(uint32(c.repath)))
 	vec(c.chaseFrom)
@@ -141,22 +144,6 @@ func (w *World) relaxFacing(u *Unit) {
 // for tools such as simbench's health checks.
 func (u *Unit) WeaponTarget() protocol.EntityID { return u.combat.target }
 
-// Projectile is a shot in flight. It homes on Target and damages it on
-// arrival; if Target is gone it flies on to the last place it saw it and
-// expires there without effect.
-type Projectile struct {
-	ID      protocol.ProjectileID
-	Owner   protocol.PlayerID
-	Shooter protocol.EntityID
-	Target  protocol.EntityID
-	Body    protocol.BodyID
-	Pos     mathx.Vec3 // planet-local
-	Aim     mathx.Vec3 // planet-local: Target's position last tick it existed
-	Speed   float64    // world units per second
-	Damage  float64
-	Age     int32 // ticks in flight
-}
-
 // combatEntry is one unit in the target-search grid.
 type combatEntry struct {
 	key uint64 // gridKey(body, layer, cell)
@@ -169,6 +156,7 @@ type combatEntry struct {
 type combatGrid struct {
 	entries   []combatEntry
 	maxRadius float64
+	maxAlt    float64 // highest Unit.Alt: air units are indexed at the ground point under them
 }
 
 func combatCellOf(p mathx.Vec3) (x, y, z int32) {
@@ -179,7 +167,7 @@ func combatCellOf(p mathx.Vec3) (x, y, z int32) {
 func (w *World) buildCombatGrid() {
 	g := &w.cgrid
 	g.entries = g.entries[:0]
-	g.maxRadius = 0
+	g.maxRadius, g.maxAlt = 0, 0
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			continue
@@ -187,6 +175,7 @@ func (w *World) buildCombatGrid() {
 		x, y, z := combatCellOf(u.rangePos()) // indexed where range is measured from (G4)
 		g.entries = append(g.entries, combatEntry{key: gridKey(u.Body, u.Layer, x, y, z), u: u})
 		g.maxRadius = math.Max(g.maxRadius, u.Def.Radius)
+		g.maxAlt = math.Max(g.maxAlt, u.Alt)
 	}
 	// Units are in ID order, so a stable sort by key gives (key, ID).
 	slices.SortStableFunc(g.entries, func(a, b combatEntry) int { return cmp.Compare(a.key, b.key) })
@@ -336,6 +325,7 @@ func reloadTicks(reload float64) int32 {
 //   - Building (B1): a mobile builder with no weapon target faces what it is
 //     building, turning the same way (faceBuild). A weapon target wins.
 func (w *World) updateCombat() {
+	w.sampleVelocities()
 	w.buildCombatGrid()
 	for _, u := range w.Units {
 		c := &u.combat
@@ -597,21 +587,6 @@ func (w *World) updateAttackOrder(u *Unit) *Unit {
 	return nil
 }
 
-// fire shoots u's weapon at t: a projectile, or instant damage for hitscan
-// weapons (ProjectileSpeed 0).
-func (w *World) fire(u, t *Unit) {
-	wp := &u.Def.Weapon
-	if wp.ProjectileSpeed <= 0 {
-		w.damage(t, wp.Damage, u.Owner)
-		return
-	}
-	w.nextProjID++
-	w.Projectiles = append(w.Projectiles, Projectile{
-		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: t.ID, Body: u.Body,
-		Pos: u.Pos, Aim: t.Pos, Speed: wp.ProjectileSpeed, Damage: wp.Damage,
-	})
-}
-
 // damage applies amount to t on behalf of player by. The hit that takes t's
 // Health from above 0 to 0 or below records by as the killer (T15);
 // overkill on an already-dying unit changes nothing. removeDead credits the
@@ -623,46 +598,12 @@ func (w *World) damage(t *Unit, amount float64, by protocol.PlayerID) {
 	t.Health -= amount
 }
 
-// updateProjectiles moves every projectile one tick in ID order. A projectile
-// homes in a straight line (planet-local, ignoring terrain) on its target's
-// current position and damages it on arrival. Projectiles whose target is
-// gone fly to its last position and vanish. The slice stays sorted by ID.
-func (w *World) updateProjectiles() {
-	keep := w.Projectiles[:0]
-	for _, p := range w.Projectiles {
-		p.Age++
-		t := w.Unit(p.Target)
-		if t != nil && t.Body != p.Body {
-			t = nil
-		}
-		if t != nil {
-			p.Aim = t.Pos
-		}
-		step := float64(p.Speed * TickDT)
-		d := p.Aim.Sub(p.Pos)
-		dist := d.Len()
-		if dist <= step {
-			if t != nil {
-				w.damage(t, p.Damage, p.Owner) // overkill on an already-dying unit is fine
-			}
-			continue
-		}
-		if p.Age >= ProjectileLife {
-			continue
-		}
-		p.Pos = p.Pos.Add(d.Scale(step / dist))
-		keep = append(keep, p)
-	}
-	clear(w.Projectiles[len(keep):])
-	w.Projectiles = keep
-}
-
 // removeDead deletes every unit with Health <= 0, at the end of Step, and
 // drops what referred to them: other units' attack orders, chase moves and
 // engagements on them, and weapon targets. Each death counts as a loss for
 // its owner and, if a hit killed it, a kill for the shooter's owner. Build orders on a destroyed construction site
 // are ended by updateBuildOrder next tick (it already handles a missing
-// target). Projectiles on the way fizzle (updateProjectiles). A dead
+// target). Projectiles fired at them fly on (they never home, projectile.go). A dead
 // commander is removed like any unit; updateGameOver (gameover.go) then
 // eliminates its owner.
 func (w *World) removeDead() {

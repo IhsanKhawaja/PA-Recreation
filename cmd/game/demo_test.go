@@ -127,6 +127,21 @@ func TestDemoBeams(t *testing.T) {
 	}
 }
 
+func TestDemoShots(t *testing.T) {
+	for _, useAI := range aiModes {
+		t.Run(fmt.Sprintf("ai=%v", useAI), func(t *testing.T) {
+			world, game, _ := newGame(1, useAI, true)
+			if _, ok := demoShots(world, game); !ok {
+				t.Fatal("demoShots failed")
+			}
+			notOver(t, world)
+			if n := len(game.Snapshot().Projectiles); n < 3 {
+				t.Fatalf("%d shots in flight, want a volley of 3+", n)
+			}
+		})
+	}
+}
+
 // TestDemoAim: all three tanks are alive and at least two of player 1's
 // turreted units are aiming at something (A2's screenshot needs both).
 func TestDemoAim(t *testing.T) {
@@ -267,6 +282,15 @@ func TestDemoBattle(t *testing.T) {
 			notOver(t, world)
 			if _, n := densestShots(game.Snapshot().Projectiles); n < demoBattleMinShots {
 				t.Fatalf("%d shots near one spot, want %d+", n, demoBattleMinShots)
+			}
+			// The client gets the same fog-filtered view as a normal game
+			// (G7): main wraps the returned game in playerView.
+			view, ok := playerView(game, true).(fogView)
+			if !ok {
+				t.Fatalf("demo game %T is not fog-filtered", game)
+			}
+			if f, all := len(view.Snapshot().Units), len(game.Snapshot().Units); f >= all {
+				t.Errorf("fog view shows %d of %d units, want some hidden", f, all)
 			}
 		})
 	}

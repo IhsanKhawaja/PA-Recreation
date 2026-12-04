@@ -1,0 +1,260 @@
+package client
+
+import (
+	"cmp"
+	"math"
+	"slices"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Order lines (V2): where own units are going. Every order in a unit's
+// OrderQueue becomes a marker on the surface at its destination, and the
+// orders are chained, unit -> first destination -> second -> ..., by lines
+// that follow the planet's curve just above the terrain. Everything is
+// painted through the V1 decal helper (surfacedecal.go) into one batch.
+//
+// Build orders are left to V3 (holograms and the build chain); a build still
+// moves the chain's start to its site, so a move queued after a build starts
+// there. decalBatch.arc is the reusable piece V3 can draw its chain with.
+
+const (
+	orderArcStep      = 4.0  // max spacing between arc samples, planet units
+	orderArcMaxPoints = 256  // per arc
+	orderMinLeg       = 0.75 // a leg shorter than this gets no line (planet units)
+	orderMarkerRadius = 3.5  // planet units
+	orderMarkerN      = 20   // minimum samples per marker ring
+	orderLinePx       = 1.6  // line width on screen, about
+	orderLineMinW     = 0.35 // planet units
+	orderMarkerPx     = 2.2  // marker ring width on screen, about
+	orderMarkerMinW   = 0.5  // planet units
+	orderHiddenEps    = 1e-6 // a target order whose Pos is the unit's own: target hidden or gone (fog, G7)
+)
+
+// Marker colors per order kind; lines use a darker shade (orderLineColor).
+var (
+	orderMoveColor   = rl.NewColor(110, 235, 120, 230)
+	orderAttackColor = rl.NewColor(255, 90, 75, 230)
+	orderFollowColor = rl.NewColor(95, 170, 255, 230)
+)
+
+// orderColor is the marker color of an order kind. ok is false for kinds V2
+// draws nothing for (build: V3; none).
+func orderColor(k protocol.OrderKind) (rl.Color, bool) {
+	switch k {
+	case protocol.OrderMove:
+		return orderMoveColor, true
+	case protocol.OrderAttack, protocol.OrderAttackMove, protocol.OrderEngage:
+		return orderAttackColor, true
+	case protocol.OrderFollow, protocol.OrderAssist:
+		return orderFollowColor, true
+	}
+	return rl.Color{}, false
+}
+
+// orderLineColor is the slightly darker shade of a marker color used for lines.
+func orderLineColor(c rl.Color) rl.Color {
+	return rl.NewColor(uint8(float64(c.R)*0.75), uint8(float64(c.G)*0.75), uint8(float64(c.B)*0.75), c.A)
+}
+
+// orderLinesShown reports whether a unit's order lines are drawn in mode
+// (Settings.Gameplay.OrderLines). Only own units ever get lines.
+func orderLinesShown(mode string, own, selected bool) bool {
+	if !own {
+		return false
+	}
+	switch mode {
+	case orderLinesOn:
+		return true
+	case orderLinesSelected:
+		return selected
+	}
+	return false
+}
+
+// orderLeg is one link of a unit's order chain, planet-local on one body.
+type orderLeg struct {
+	from, to mathx.Vec3
+	color    rl.Color // marker color; the line uses orderLineColor
+	line     bool     // false: from and to (almost) coincide, marker only
+}
+
+// hasTarget reports whether an order kind aims at a unit (Pos follows it).
+func hasTarget(k protocol.OrderKind) bool {
+	switch k {
+	case protocol.OrderAttack, protocol.OrderAssist, protocol.OrderEngage, protocol.OrderFollow:
+		return true
+	}
+	return false
+}
+
+// orderChain appends the legs of a unit's order chain to dst. start is where
+// the chain begins (the unit as drawn) and self its snapshot position, both
+// planet-local on body. targetPos, if not nil, gives a target unit's drawn
+// position (smoother than the snapshot Pos); ok false falls back to Pos.
+//
+// Orders on another body end the chain (the sim gives target orders the
+// target's body, or the unit's own when the target is hidden or gone).
+// targetPos only reports targets drawn on body; otherwise the snapshot Pos
+// is used. Build orders draw nothing (V3) but move the chain on to
+// their site. A target order whose Pos is self is on a
+// hidden or gone target (fog filtering): it is skipped entirely, never drawn
+// as a line to the unit itself.
+func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q []protocol.OrderState,
+	targetPos func(protocol.EntityID) (mathx.Vec3, bool)) []orderLeg {
+	prev := start
+	for _, o := range q {
+		if o.Body != body {
+			break
+		}
+		to := o.Pos
+		if hasTarget(o.Kind) {
+			if o.Target == 0 || o.Pos.ApproxEq(self, orderHiddenEps) {
+				continue
+			}
+			if targetPos != nil {
+				if p, ok := targetPos(o.Target); ok {
+					to = p
+				}
+			}
+		}
+		col, ok := orderColor(o.Kind)
+		if !ok {
+			if o.Kind == protocol.OrderBuild {
+				prev = to
+			}
+			continue
+		}
+		dst = append(dst, orderLeg{from: prev, to: to, color: col, line: prev.Dist(to) >= orderMinLeg})
+		prev = to
+	}
+	return dst
+}
+
+// arcPoints appends the samples of the great-circle arc from planet-local
+// from to to: directions slerped, each projected onto the surface and lifted
+// decalLift (projectPoint), so the line hugs the terrain and never cuts
+// through the planet. The first and last samples are from and to projected.
+// Without terrain (surf nil) the radius is interpolated instead.
+func arcPoints(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3) []mathx.Vec3 {
+	a, b := from.Norm(), to.Norm()
+	ra, rb := from.Len(), to.Len()
+	n := int(math.Ceil(a.AngleTo(b) * max(ra, rb) / orderArcStep))
+	n = min(max(n, 1), orderArcMaxPoints-1)
+	for i := range n + 1 {
+		t := float64(i) / float64(n)
+		dir := a.Slerp(b, t)
+		dst = append(dst, projectPoint(surf, dir.Scale(ra+(rb-ra)*t)))
+	}
+	return dst
+}
+
+// arc adds a line of the given width along the surface of a body from
+// planet-local from to to (arcPoints); origin moves planet-local points to
+// world space. Reusable for any surface line (V3's build chain).
+func (b *decalBatch) arc(surf surfaceFunc, origin, from, to mathx.Vec3, width float64, col rl.Color) {
+	b.in = arcPoints(b.in[:0], surf, from, to)
+	pts := b.in
+	if len(pts) < 2 {
+		return
+	}
+	h := width / 2
+	var l0, r0 mathx.Vec3
+	for i, p := range pts {
+		var dir mathx.Vec3
+		switch {
+		case i == 0:
+			dir = pts[1].Sub(p)
+		case i == len(pts)-1:
+			dir = p.Sub(pts[i-1])
+		default:
+			dir = pts[i+1].Sub(pts[i-1])
+		}
+		side := p.Norm().Cross(dir).Norm().Scale(h)
+		l1, r1 := origin.Add(p.Sub(side)), origin.Add(p.Add(side))
+		if i > 0 {
+			b.verts = append(b.verts, l0, r0, r1, l0, r1, l1)
+			for range 6 {
+				b.cols = append(b.cols, col)
+			}
+		}
+		l0, r0 = l1, r1
+	}
+}
+
+// orderDrawn identifies a marker (from zero) or a line already in this
+// frame's batch: a group moved together shares its destinations and every
+// waypoint-to-waypoint leg, and each is drawn once.
+type orderDrawn struct {
+	from, to mathx.Vec3
+	color    rl.Color
+}
+
+// orderDecals, orderLegs and orderSeen are reused every frame by
+// drawOrderLines (the client draws from one thread only).
+var (
+	orderDecals decalBatch
+	orderLegs   []orderLeg
+	orderSeen   = map[orderDrawn]struct{}{}
+)
+
+// firstTime records k in orderSeen and reports whether it was new.
+func firstTime(k orderDrawn) bool {
+	if _, ok := orderSeen[k]; ok {
+		return false
+	}
+	orderSeen[k] = struct{}{}
+	return true
+}
+
+// drawOrderLines draws the order chains of own units that the OrderLines
+// setting shows, all in one decal batch (3D pass).
+func (a *App) drawOrderLines(alpha float64) {
+	mode := a.settings.Gameplay.OrderLines
+	if mode == orderLinesOff {
+		return
+	}
+	b := &orderDecals
+	b.reset()
+	clear(orderSeen)
+	cam := a.camView().Pos
+	var body protocol.BodyID // of the unit whose chain is being built
+	targetPos := func(id protocol.EntityID) (mathx.Vec3, bool) {
+		i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int {
+			return cmp.Compare(v.state.ID, id)
+		})
+		if !ok || a.units[i].state.Body != body {
+			return mathx.Vec3{}, false
+		}
+		v := &a.units[i]
+		return v.ground.Sub(a.bodyPos(v.state.Body, alpha)), true
+	}
+	for i := range a.units {
+		v := &a.units[i]
+		if len(v.state.OrderQueue) == 0 || v.state.Body == 0 {
+			continue
+		}
+		if !orderLinesShown(mode, v.state.Owner == localPlayer, a.input.sel.has(v.state.ID)) {
+			continue
+		}
+		body = v.state.Body
+		origin := a.bodyPos(body, alpha)
+		surf := a.surfaceOf(body)
+		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, v.state.OrderQueue, targetPos)
+		for _, l := range orderLegs {
+			d := cam.Dist(origin.Add(l.to))
+			if l.line && firstTime(orderDrawn{l.from, l.to, l.color}) {
+				w := decalWidth(min(cam.Dist(origin.Add(l.from)), d), orderLinePx, orderLineMinW)
+				b.arc(surf, origin, l.from, l.to, w, orderLineColor(l.color))
+			}
+			if !firstTime(orderDrawn{to: l.to, color: l.color}) {
+				continue
+			}
+			b.ring(surf, origin, l.to, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, l.color)
+		}
+	}
+	b.draw(cam)
+}
