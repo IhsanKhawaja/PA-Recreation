@@ -148,6 +148,7 @@ func playOrbitGame(seed uint64, ticks int) orbitGame {
 	cfg := sim.DefaultConfig()
 	cfg.Seed = seed
 	cfg.Moon = true
+	cfg.Sun = true
 	w := sim.New(cfg)
 	td, _ := w.Terrain(1)
 	d := NewDriver(w, New(1, td), New(2, td))

@@ -358,7 +358,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **U6 — rich tooltips on build icons** 👁 (after U5). Hovering a building or unit icon shows:
     - its name, a short description and cost;
     - key stats: metal or energy produced per second for economy buildings; damage per hit, DPS and range for weapons; HP and speed.
-  - [ ] **S1 — a visible sun, planet orbit, shadows** 👁: draw a sun in the sky and have the home planet orbit it. Lighting follows the sun direction, and the planets cast shadows. Sim side, if bodies move: positions stay deterministic (multi-body rule).
+  - [x] **S1 — a visible sun, planet orbit, shadows** 👁: draw a sun in the sky and have the home planet orbit it. Lighting follows the sun direction, and the planets cast shadows. Sim side, if bodies move: positions stay deterministic (multi-body rule). *Done: `Config.Sun` (on in cmd/game and simbench) puts body 1 on a 24-radius, 30-minute orbit around the origin; transit units keep the launch system's drift. Client: sun sphere with glow, per-fragment sun direction, soft terminator, cool night ambient, analytic sphere shadows (moon eclipses, planet shadow on orbiting units), `-demo-system` and `-demo-eclipse`.*
+    - [ ] Follow-up (S1): an in-game system view (zoom out past the planet to the orbit view). Today it is the `-demo-system` flag only.
+    - [ ] Follow-up (S1): the night side of a base gets dark for ~15 of every 30 minutes. If playtests find it hard to read, raise `ambientTerrain`/`ambientUnits` (client/sun.go) or slow the year (`HomePeriodTicks`).
+    - [ ] Follow-up (S1, for S2): the analytic sphere shadows don't cover units or structures. S2 needs its own blob/decal or shadow-map pass; the lit shader already has world `fragPos` and a `shadow` factor to multiply into.
   - [ ] **S2 — unit shadows** 👁: cheap shadows under units and structures (blob or projected decals via V1, or shadow-map if S1 adds one).
 - **PA unit reference** (docs/PA_UNITS.md, added by Ihsan): lower priority, for when we approach a real playable build. Tasks R1–R6 are defined there:
   - R1: display names plus stable def IDs

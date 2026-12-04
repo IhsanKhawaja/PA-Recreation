@@ -81,6 +81,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   projectiles (a target on another body is dropped), `CmdMove`/`CmdBuild` (must name the unit's body) and
   placement overlap (same body only). So units on different bodies never interact (`TestUnitsOnDifferentBodiesNeverInteract`).
   Moving units between bodies is T7b.
+- **Sun and home orbit** (`bodies.go`, S1): the sun is at the system origin and is not a `Body`. `Config.Sun`
+  gives body 1 an `Orbit` with `Parent` 0 (= the origin): radius 24 × home radius, 36000 ticks (30 min), phase
+  -2.34 rad, in the XZ plane. The moon's orbit is relative to body 1, so it follows. Off in `DefaultConfig`,
+  on in `cmd/game` and `simbench` (`-sun`). Units are planet-local, so only body `Pos`/`Vel` (hashed) change.
+  A unit in transit keeps its launch system's sun-orbit velocity (`transitState.drift`, the root ancestor's
+  `Vel` at launch, hashed), so the moving home system doesn't leave it behind.
 - **Unit** (`unit.go`): one type for mobile units and structures. Fields: `ID`, `Def *defs.Def`,
   `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
   (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
@@ -653,7 +659,15 @@ come from the player's settings since U1). Each frame:
 - `demoMouse` (screenshot mode only), then `updateHover`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
 - draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
 
-**Lighting (`shader.go`).** One model for everything: a fixed `sunDir`, Lambert plus a 0.3 ambient floor.
+**Lighting (`shader.go`, S1: `sun.go`, `sundraw.go`).** One model for everything. The light direction is
+per fragment, from the sun's position (`sunPosition`: the origin, or a fixed far point when the home planet
+doesn't orbit). The terminator is a soft ramp (`terminator`), the night side has a cool ambient floor (0.15
+planets, 0.22 units), and each body is a shadow-casting sphere (`occluders` uniform, up to 4; penumbra from the
+sun's angular size), so the moon eclipses the planet and the planet shadows units in orbit on its night side.
+`sun.go` holds a pure Go mirror of the shader (`sunLight`) for tests. `beginScene` sets the uniforms each frame
+and `endScene` restores the flat studio light (old `sunDir`, 0.3 ambient) for icons and the lineup. The sun is
+drawn first, unlit with additive glow shells and no depth writes; past the far plane it is pulled in along the
+view ray at its apparent size (`sunPlacement`).
 Two vertex shaders share one fragment shader:
 - `litVS`, for the planet through `DrawMesh`;
 - `litInstancedVS`, for units, ghosts and metal pads through `DrawMeshInstanced`. It uses raylib's
@@ -1067,6 +1081,6 @@ the whole allocation behind the pointer, and a struct that also holds other Go p
 - Combat is in the sim and the client draws projectiles, health bars and death flashes. Commander
   death ends the game (game-over overlay in `client/gameover.go`). AI waves re-aim and focus the
   commander, but don't retreat or regroup.
-- The sun is fixed (`sunDir` in `shader.go`). A moving sun would only need that uniform updated per frame.
+- The sun is at the system origin (S1); `sunPosition` in `client/sun.go` infers it from the home planet's position rather than from the snapshot.
 - Placement rules live once, in `internal/placement` (T12); sim, client and AI all call `Check`.
 - The client doesn't draw planned paths (not in the protocol).
