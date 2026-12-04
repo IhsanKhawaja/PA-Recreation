@@ -175,8 +175,14 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
 		t := w.Unit(o.Target)
 		switch {
-		case o.Target == 0 || o.Kind == OrderBuild:
-			// No target, or an own construction site (handled below).
+		case o.Target == 0:
+		case o.Kind == OrderBuild:
+			// The placed construction site: always the builder's own.
+			// Without one (not placed yet, or gone) the site on the ground
+			// is filled in below.
+			if t != nil {
+				st.Pos = t.Pos
+			}
 		case t == nil:
 			// The target is gone. o.Pos may be where combat.go's chase last
 			// saw it, fog or not, so it could reveal where a hidden enemy
