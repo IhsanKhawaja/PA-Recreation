@@ -58,6 +58,7 @@ func main() {
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
 	demoSys := flag.Bool("demo-system", false, "frame the whole home orbit around the sun, with orbit rings (S1; works with -screenshot)")
+	demoSunF := flag.Float64("demo-sun", -1, "with -screenshot: put the sun this many degrees from the zenith of player 1's commander (0 overhead, 85 terminator, 120 night; L1/S2)")
 	demoEcl := flag.Bool("demo-eclipse", false, "with -screenshot: run (commands only) to the next tick the moon's shadow falls on the home planet and aim the camera at it from the sun's side (S1; use -ai=false)")
 	flag.Parse()
 
@@ -241,8 +242,8 @@ func main() {
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
-		Focus:       protocol.BodyID(*focus),
-		SystemView:  *demoSys,
+		Focus:      protocol.BodyID(*focus),
+		SystemView: *demoSys, DemoSunAngle: *demoSunF,
 		DemoTooltip: protocol.DefID(*demoTip),
 		DemoPlace:   protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
