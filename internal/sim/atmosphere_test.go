@@ -52,13 +52,13 @@ func TestLayerAltitudesFromAtmosphere(t *testing.T) {
 	home, moon := w.Body(1), w.Body(MoonID)
 	atmo := float64(home.Atmosphere.Height * home.Radius)
 	fighter := defs.Get(defs.AirFighter)
-	if got, want := cruiseAltitude(fighter, home), float64(0.9*atmo); math.Abs(got-want) > 1e-9 {
+	if got, want := cruiseAltitude(fighter, home), float64(0.405*atmo); math.Abs(got-want) > 1e-9 {
 		t.Errorf("home cruise %.2f, want %.2f", got, want)
 	}
 	if got := cruiseAltitude(fighter, moon); got != fighter.CruiseAltitude {
 		t.Errorf("moon cruise %.2f, want the def's %.2f", got, fighter.CruiseAltitude)
 	}
-	if got, want := OrbitAltitude(home), float64(2.5*atmo); math.Abs(got-want) > 1e-9 {
+	if got, want := OrbitAltitude(home), float64(1.125*atmo); math.Abs(got-want) > 1e-9 {
 		t.Errorf("orbit altitude %.2f, want %.2f", got, want)
 	}
 	if OrbitAltitude(moon) != 0 || AirAltitude(moon) != 0 {
@@ -66,7 +66,29 @@ func TestLayerAltitudesFromAtmosphere(t *testing.T) {
 	}
 	// A spawned air unit on the home planet flies at the scaled altitude.
 	u := w.SpawnUnit(fighter, 1, 1, w.Units[0].Pos)
-	if u.Layer != protocol.LayerAir || math.Abs(u.Alt-float64(0.9*atmo)) > 1e-9 {
-		t.Errorf("spawned fighter alt %.2f, want %.2f", u.Alt, float64(0.9*atmo))
+	if u.Layer != protocol.LayerAir || math.Abs(u.Alt-float64(0.405*atmo)) > 1e-9 {
+		t.Errorf("spawned fighter alt %.2f, want %.2f", u.Alt, float64(0.405*atmo))
+	}
+}
+
+// AT2: layers are 45% of their AT1 heights; the camera reference altitudes
+// (and so the tilt curve) keep the AT1 values; the system-view entry is fixed.
+func TestAT2LowerLayersCameraRefsUnchanged(t *testing.T) {
+	w := New(moonConfig(3))
+	home, moon := w.Body(1), w.Body(MoonID)
+	atmo := float64(home.Atmosphere.Height * home.Radius)
+	td, _ := w.Terrain(1)
+	if math.Abs(td.AirAltitude-float64(0.405*atmo)) > 1e-9 || math.Abs(td.OrbitAltitude-float64(1.125*atmo)) > 1e-9 {
+		t.Errorf("layers %v/%v, want %v/%v", td.AirAltitude, td.OrbitAltitude, 0.405*atmo, 1.125*atmo)
+	}
+	if math.Abs(td.CamAirAltitude-float64(0.9*atmo)) > 1e-9 || math.Abs(td.CamOrbitAltitude-float64(2.5*atmo)) > 1e-9 {
+		t.Errorf("camera refs %v/%v, want AT1 %v/%v", td.CamAirAltitude, td.CamOrbitAltitude, 0.9*atmo, 2.5*atmo)
+	}
+	mt, _ := w.Terrain(MoonID)
+	if math.Abs(mt.AirAltitude-31.5) > 1e-9 || math.Abs(mt.OrbitAltitude-float64(0.135*moon.Radius)) > 1e-9 {
+		t.Errorf("moon layers %v/%v", mt.AirAltitude, mt.OrbitAltitude)
+	}
+	if math.Abs(mt.CamAirAltitude-70) > 1e-9 || math.Abs(mt.CamOrbitAltitude-float64(0.3*moon.Radius)) > 1e-9 {
+		t.Errorf("moon camera refs %v/%v", mt.CamAirAltitude, mt.CamOrbitAltitude)
 	}
 }

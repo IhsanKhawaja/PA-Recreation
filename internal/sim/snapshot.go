@@ -252,18 +252,20 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 		nb[i] = slices.Clone(n)
 	}
 	return protocol.TerrainData{
-		Body:          b.ID,
-		Radius:        t.Radius,
-		SeaLevel:      t.SeaLevel,
-		Cells:         slices.Clone(t.Cells),
-		Heights:       slices.Clone(t.Heights),
-		Water:         slices.Clone(t.Water),
-		Triangles:     slices.Clone(t.Triangles),
-		Neighbors:     nb,
-		MetalSpots:    slices.Clone(t.MetalSpots),
-		Atmosphere:    b.Atmosphere,
-		AirAltitude:   layerAirAltitude(b),
-		OrbitAltitude: layerOrbitAltitude(b),
+		Body:             b.ID,
+		Radius:           t.Radius,
+		SeaLevel:         t.SeaLevel,
+		Cells:            slices.Clone(t.Cells),
+		Heights:          slices.Clone(t.Heights),
+		Water:            slices.Clone(t.Water),
+		Triangles:        slices.Clone(t.Triangles),
+		Neighbors:        nb,
+		MetalSpots:       slices.Clone(t.MetalSpots),
+		Atmosphere:       b.Atmosphere,
+		AirAltitude:      layerAirAltitude(b),
+		OrbitAltitude:    layerOrbitAltitude(b),
+		CamAirAltitude:   camAirAltitude(b),
+		CamOrbitAltitude: camOrbitAltitude(b),
 	}, true
 }
 

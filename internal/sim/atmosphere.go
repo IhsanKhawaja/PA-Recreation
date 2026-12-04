@@ -17,11 +17,17 @@ const (
 	AtmoHeightSpread = 0.05 // ... ± this much, picked per seed
 	// AirAltitudeFactor: air units cruise this fraction of the atmosphere
 	// height above max(ground, sea level), just below the top of the air.
-	AirAltitudeFactor = 0.9
+	AirAltitudeFactor = 0.405 // AT2: 45% of the old 0.9
 	// OrbitAltitudeFactor: the orbital layer sits this many atmosphere
 	// heights above the base radius.
-	OrbitAltitudeFactor = 2.5
-	atmoSeedSalt        = 0x61746D6F5F415431 // "atmo_AT1"
+	OrbitAltitudeFactor = 1.125 // AT2: 45% of the old 2.5
+	// Camera reference altitudes (AT2): the pre-AT2 layer heights, so the
+	// zoom-tilt curve and icon trigger do not move when units fly lower.
+	CamAirAltitudeFactor   = 0.9
+	CamOrbitAltitudeFactor = 2.5
+	camAirMoon             = 70.0               // pre-AT2 airless air altitude
+	camOrbitMoonFactor     = 1.3                // pre-AT2 airless orbit radius factor
+	atmoSeedSalt           = 0x61746D6F5F415431 // "atmo_AT1"
 )
 
 // homeAtmosphere is the air shell of body id for seed: a blue layer whose
@@ -91,4 +97,21 @@ func cruiseAltitude(d *defs.Def, b *Body) float64 {
 		return d.CruiseAltitude
 	}
 	return float64(d.CruiseAltitude*air) / defs.AirCruise
+}
+
+// camAirAltitude is the air reference altitude for the client camera: the
+// pre-AT2 air layer height, independent of how low units fly now.
+func camAirAltitude(b *Body) float64 {
+	if b == nil || !b.Atmosphere.HasAir() {
+		return camAirMoon
+	}
+	return float64(CamAirAltitudeFactor * float64(b.Atmosphere.Height*b.Radius))
+}
+
+// camOrbitAltitude is the orbital reference altitude for the client camera.
+func camOrbitAltitude(b *Body) float64 {
+	if b == nil || !b.Atmosphere.HasAir() {
+		return float64(camOrbitMoonFactor*b.Radius) - b.Radius
+	}
+	return float64(CamOrbitAltitudeFactor * float64(b.Atmosphere.Height*b.Radius))
 }

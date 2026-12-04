@@ -17,11 +17,11 @@ import (
 const fakeIDBase protocol.EntityID = 1 << 30
 
 // fakeAirAltitude is how high fake air units fly above the surface.
-const fakeAirAltitude = 180.0 // the sim air altitude on a 500-radius home planet (AT1: 0.9 × 0.40 R)
+const fakeAirAltitude = 81.0 // the sim air altitude on a 500-radius home planet (AT2: 0.405 × 0.40 R)
 
 // fakeOrbitAltitude is how high fake orbital units fly above the surface
 // (roughly the sim's orbit, 1.3 × a 500-radius planet).
-const fakeOrbitAltitude = 150.0
+const fakeOrbitAltitude = 67.5
 
 // Fake unit drift: air units circle the body's Y axis; land and naval units
 // sway back and forth in longitude by up to fakeSway radians, and hold their

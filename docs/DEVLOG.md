@@ -1110,3 +1110,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 - Quick start (clone + `go run ./cmd/game`, requirements, `-mute`) moved to the top; features now list the main menu, audio and the round 5/6 visuals; controls match the CAM3-5 camera; flag table notes which flags skip the menu.
 - Done directly by the PM at Ihsan's request, merged immediately.
+
+## 2026-12-04 - AT2: air/orbital layers 55% lower, icon trigger 35% further (👁)
+- **Worked:** sim factors x0.45 (air 0.405, orbit 1.125 atmosphere heights; moon fallbacks x0.45). The camera tilt curve and icon trigger read new additive `TerrainData.CamAirAltitude/CamOrbitAltitude` (the AT1 heights), so only the unit altitudes move; icon trigger altitude is x1.35 via `scaleIconTrigger`.
+- **Went wrong:** two old tests had hard-coded the 70 cruise (one only worked by coincidence of the body size); they now read `cruiseAltitude`. A `git reset --hard` was denied by the permission system, so the branch was synced with `merge --ff-only` instead.
+- **Steering:** PM-delegated subagent, no human steering.
