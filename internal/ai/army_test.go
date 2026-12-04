@@ -236,7 +236,7 @@ func TestAICommandsDeterministic(t *testing.T) {
 // is measured along land paths, so straight-line distance is bounded too),
 // and army orders are not spammed.
 func TestAIvsAIKillsACommander(t *testing.T) {
-	const limit = 20000  // ticks; seed 1 ends near 13000
+	const limit = 40000  // ticks; seed 1 ends near 23000 (F1 vision +67%)
 	const settled = 6000 // by 5 min each AI has a fabricator and its commander is home
 	w, d := newGame(t, 1, 1, 2)
 	var homes [2]mathx.Vec3
