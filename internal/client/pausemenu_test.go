@@ -68,7 +68,7 @@ func TestSettingItemsCoverEveryTab(t *testing.T) {
 			t.Errorf("tab %s is empty", tabNames[tab])
 		}
 		l := layoutSettings(1280, 800, len(items))
-		if last := l.rows[len(l.rows)-1]; last.Max.Y > l.back.Min.Y {
+		if last := l.rows[len(l.rows)-1]; last.Max.Y > l.back.Min.Y-settingsFootH {
 			t.Errorf("tab %s rows run into the buttons", tabNames[tab])
 		}
 		for _, it := range items {
@@ -126,6 +126,27 @@ func TestSettingItemActivate(t *testing.T) {
 	g[3].activate(&s, -1) // FPS cap 60 -> 30
 	if s.Graphics.FPSCap != 30 {
 		t.Errorf("fps cap = %d", s.Graphics.FPSCap)
+	}
+}
+
+func TestEdgeDirs(t *testing.T) {
+	const w, h = 1280, 800
+	cases := []struct {
+		p      screenPt
+		dx, dy int
+	}{
+		{screenPt{640, 400}, 0, 0},
+		{screenPt{2, 400}, -1, 0},
+		{screenPt{1278, 400}, 1, 0},
+		{screenPt{640, 1}, 0, -1},
+		{screenPt{640, 799}, 0, 1},
+		{screenPt{0, 0}, -1, -1},
+		{screenPt{-50, 400}, 0, 0}, // outside the window: no pan
+	}
+	for _, c := range cases {
+		if dx, dy := edgeDirs(c.p, w, h); dx != c.dx || dy != c.dy {
+			t.Errorf("edgeDirs(%v) = %d,%d want %d,%d", c.p, dx, dy, c.dx, c.dy)
+		}
 	}
 }
 

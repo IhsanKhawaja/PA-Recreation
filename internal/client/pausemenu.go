@@ -373,16 +373,17 @@ func resetTab(s *Settings, tab settingsTab) {
 
 // Settings panel geometry, in pixels.
 const (
-	setPanelW  = 760
-	setPanelH  = 520
-	setTabH    = 34
-	setRowH    = 36
-	setRowGap  = 4
-	setBtnW    = 180
-	setBtnH    = 36
-	setPad     = 20
-	setLabelW  = 260 // label column; the value widget starts after it
-	setWidgetW = 200 // value widget (button or slider track)
+	setPanelW     = 880
+	setPanelH     = 580
+	setTabH       = 34
+	setRowH       = 32
+	setRowGap     = 4
+	setBtnW       = 180
+	setBtnH       = 36
+	setPad        = 20
+	setLabelW     = 300 // label column; the value widget starts after it
+	settingsFootH = 40  // status / hint line above the buttons
+	setWidgetW    = 200 // value widget (button or slider track)
 )
 
 // settingsLayout is the Settings panel's clickable areas for one frame.

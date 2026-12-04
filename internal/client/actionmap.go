@@ -182,6 +182,15 @@ func ActionMapFrom(saved map[string]string) ActionMap {
 
 func isLetter(key int32) bool { return key >= rl.KeyA && key <= rl.KeyZ }
 
+// keyRune maps a letter key to 'a'..'z' (the catalog's Hotkey letters), and
+// every other key to 0.
+func keyRune(k int32) rune {
+	if isLetter(k) {
+		return 'a' + rune(k-rl.KeyA)
+	}
+	return 0
+}
+
 // keyNames names every bindable key. Keys missing here can't be bound.
 var keyNames = func() map[int32]string {
 	m := map[int32]string{

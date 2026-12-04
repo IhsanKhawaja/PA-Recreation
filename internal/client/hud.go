@@ -28,19 +28,12 @@ const (
 	ctxPlacing                   // a structure ghost follows the cursor
 )
 
-// keyEsc is the key value used for Escape in the keymap (letters are 'a'..'z').
-const keyEsc rune = 0x1b
-
-// keyEnter is the key value used for Enter (only the spectator screen uses it).
-const keyEnter rune = '\r'
-
 type actionKind uint8
 
 const (
 	actNone actionKind = iota
 	actStop
 	actAttackMove
-	actCancelPlacing
 	actPickStructure // build menu: start placing def
 	actQueueUnit     // factory: queue def
 )
@@ -50,14 +43,16 @@ type action struct {
 	def  protocol.DefID
 }
 
-// keymap holds the fixed bindings per context. The build menu has no fixed
-// keys: it opens and closes with the selection (U2, buildmenu.go). Build lists add their own
-// letters at lookup time from the catalog's Hotkey fields. A future binding
-// such as P = patrol in ctxUnits goes here without touching the factory's
-// P, because the factory context is consulted first.
-var keymap = map[inputCtx]map[rune]actionKind{
-	ctxUnits:   {'s': actStop, 'a': actAttackMove},
-	ctxPlacing: {keyEsc: actCancelPlacing},
+// keymap holds the fixed bindings per context, by Action: which key each
+// action is on comes from the player's ActionMap (actionmap.go, U1). The
+// build menu has no fixed keys: it opens and closes with the selection (U2,
+// buildmenu.go). Build lists add their own letters at lookup time from the
+// catalog's Hotkey fields. Esc is not here: resolveEsc (pausemenu.go) decides
+// what it closes. A future binding such as P = patrol in ctxUnits goes here
+// (plus an Action) without touching the factory's P, because the factory
+// context is consulted first.
+var keymap = map[inputCtx]map[Action]actionKind{
+	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove},
 }
 
 // contextStack lists the active contexts, most specific first.
@@ -77,9 +72,12 @@ func contextStack(placing, menuOpen, hasFactories, hasUnits bool) []inputCtx {
 	return s
 }
 
-// resolveKey finds what key means in the given context stack. buildMenu and
-// factoryMenu are the defs the active build lists offer.
-func resolveKey(stack []inputCtx, key rune, buildMenu, factoryMenu []protocol.DefInfo) action {
+// resolveKey finds what raylib key k means in the given context stack, with
+// the player's bindings keys. buildMenu and factoryMenu are the defs the
+// active build lists offer.
+func resolveKey(stack []inputCtx, k int32, keys ActionMap, buildMenu, factoryMenu []protocol.DefInfo) action {
+	key := keyRune(k)
+	acts := keys.ActionsFor(k)
 	for _, c := range stack {
 		switch c {
 		case ctxBuildMenu:
@@ -91,14 +89,19 @@ func resolveKey(stack []inputCtx, key rune, buildMenu, factoryMenu []protocol.De
 				return action{kind: actQueueUnit, def: d}
 			}
 		}
-		if k, ok := keymap[c][key]; ok {
-			return action{kind: k}
+		for _, a := range acts {
+			if kind, ok := keymap[c][a]; ok {
+				return action{kind: kind}
+			}
 		}
 	}
 	return action{}
 }
 
 func menuHotkey(menu []protocol.DefInfo, key rune) (protocol.DefID, bool) {
+	if key == 0 {
+		return "", false
+	}
 	for _, d := range menu {
 		if len(d.Hotkey) == 1 && rune(d.Hotkey[0]) == key {
 			return d.ID, true
