@@ -27,7 +27,7 @@ func TestFrameStaysOrthonormalOverPoles(t *testing.T) {
 	c := NewOrbitCamera(100)
 	for i := 0; i < 20000; i++ {
 		c.Orbit(0.013, 0.021)
-		c.Spin(0.007)
+		c.Rotate(c.Dir, 0.007)
 		c.Rotate(c.Right(), -0.011)
 	}
 	orthonormal(t, c)

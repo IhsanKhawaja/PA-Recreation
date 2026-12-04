@@ -168,15 +168,25 @@ void main() {
     float px = 1.0 / 128.0;
     float n = texture(texture0, fragTexCoord + vec2(px, 0)).a + texture(texture0, fragTexCoord - vec2(px, 0)).a
             + texture(texture0, fragTexCoord + vec2(0, px)).a + texture(texture0, fragTexCoord - vec2(0, px)).a;
-    float rim = clamp(c.a - n * 0.25, 0.0, 1.0) * 2.0 + clamp(n * 0.25 - c.a, 0.0, 1.0) * 1.5;
+    float rim = (clamp(c.a - n * 0.25, 0.0, 1.0) * 2.0 + clamp(n * 0.25 - c.a, 0.0, 1.0) * 1.5) * 0.7;
     float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
-    vec3 col = mix(vec3(0.15, 0.5, 1.0), vec3(0.75, 0.97, 1.0), lum) * 1.25;
-    col *= 0.8 + 0.2 * sin(fragTexCoord.y * 128.0 * 1.2566);
+    vec3 holo = mix(vec3(0.15, 0.5, 1.0), vec3(0.75, 0.97, 1.0), lum) * 1.25;
+    vec3 col = mix(c.rgb, holo, 0.7);
+    col *= 0.86 + 0.14 * sin(fragTexCoord.y * 128.0 * 1.2566);
     col += rim * vec3(0.3, 0.7, 1.0);
     float a = clamp(c.a * 0.88 + rim * 0.3, 0.0, 1.0);
     finalColor = vec4(col * a, a);
 }
 `
+
+// bakeSrcRect is the source rectangle for copying a render texture of w x h
+// into another one: negative height, because render textures are stored
+// upside down. Every consumer draws icons with one flip (negative height) to
+// undo the first bake; the hologram pass must flip once too, or the icons
+// come out upside down.
+func bakeSrcRect(w, h int) rl.Rectangle {
+	return rl.NewRectangle(0, 0, float32(w), -float32(h))
+}
 
 // holoIcon redraws rt through the hologram shader and returns the result
 // (rt is unloaded). Premultiplied output, so it is drawn with plain tinting.
@@ -185,7 +195,7 @@ func holoIcon(rt rl.RenderTexture2D, sh rl.Shader) rl.RenderTexture2D {
 	rl.BeginTextureMode(out)
 	rl.ClearBackground(rl.Blank)
 	rl.BeginShaderMode(sh)
-	rl.DrawTextureRec(rt.Texture, rl.NewRectangle(0, 0, iconPx, iconPx), rl.Vector2{}, rl.White)
+	rl.DrawTextureRec(rt.Texture, bakeSrcRect(iconPx, iconPx), rl.Vector2{}, rl.White)
 	rl.EndShaderMode()
 	rl.EndTextureMode()
 	rl.UnloadRenderTexture(rt)

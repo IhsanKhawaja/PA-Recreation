@@ -1037,6 +1037,16 @@ Steering: PM-delegated subagent, no human steering.
 - **Went wrong:** two AI tests depended on the old terrain. In the fog-search test, a metal spot now sits 14 units from the antipode the test used. In the orbital test, one seed lacked spots on one side, and the setup failed the test instead of counting a miss. Both are fixed in the tests. Before merging F1, the branch sweep had stalemates: 3/40 unfinished, and 1/40 on seeds 41-80. A frequency-32 control (same cell count as main, different maps) had 0. After merging F1 (+67% vision), the branch had 0/80 unfinished. Small cells plus short vision may have made armies lose track of each other, so this is worth watching.
 - **Steering:** PM-delegated subagent, no human steering.
 
+## 2026-12-03 CAM4: system camera fixes
+
+- **Worked:** root cause of "poles affect the sun" and inverted middle-drag: `blendCamera` copied the planet camera's up vector, so at mix=1 the system view rendered with the wrong up while input used the system frame. It now blends and normalizes up. Right-drag moves the camera only in system view (trackball `Orbit`, `Spin` removed); planet view drag does nothing. Entering system view builds the camera at the planet camera's eye with the same look direction, pivot = point on the view ray at the planet's depth. Tests sweep the whole sphere of orientations (blend up, pan and rotate direction, button routing, enter continuity).
+- **Went wrong:** the tilted planet camera's up is not perpendicular to its view, so the continuity test compares screen-right instead of up. The `-demo-system` setup had to set mix before entering, to keep its sun-centered framing.
+- **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-03 - holo icon fix (Round 6)
+
+Cause: the I1 hologram bake pass copied the icon render texture with a positive-height source rect, so the stored icon was flipped relative to what every consumer expects (they draw with negative height). Fix: bakeSrcRect with negative height. Hologram strength x0.7 (tint mix 0.7, scanline contrast 0.14, rim x0.7, alpha unchanged). Steering: PM-delegated subagent, no human steering.
+
 ### 2026-12-03: L3 lights tuning and V8 rally line
 - **What worked:** light peak 0.066, pool radius +25%, lights fade out smoothly as direct sunlight reaches 50% (reusing the S2 sun-facing smoothstep), sun-lit shader term x0.95 through a `SUNPEAK` constant. The rally line reuses V3's `queueArc` and `polyline`, the flag rings use `decalBatch.ring`. Pure tests for all of it.
 - **Went wrong:** the brief named a `decalBatch.arc`, which does not exist; `queueArc`/`polyline` already did that job. The `-demo-air` shot ends in a game over, so the rally screenshots use `-demo-factory`.

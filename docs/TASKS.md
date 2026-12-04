@@ -444,3 +444,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Round 6 feedback** (Ihsan, 2026-12-03):
   - [x] **L3: lights tuning + sun highlight -5%** 👁. Light peak 0.1375 -> 0.066 (12% of the original 0.55), radius +25% (4 -> 5 tiles units, 7 -> 8.75 structures), lights fade out as local direct sunlight goes 0 -> 50% (off at >= 50%), sun-lit shader term x0.95.
   - [x] **V8: rally line on the ground** 👁. Factory rally line is a terrain-following great-circle arc (`queueArc` + `polyline`); flag rings use `decalBatch.ring`.
+  - [x] Fabrication icons upside down + hologram effect ~30% weaker (client/holo-icon-fix): hologram bake pass now flips once (bakeSrcRect); tint 1.0->0.7, scanline 0.20->0.14, rim x0.7.
+  - [x] **CAM4: system camera fixes** 👁. Blended camera now uses the system camera's up (the sun flip / inverted middle-drag), right-drag moves the camera in system view only, zooming out keeps eye and look direction. Follow-ups: none.
+
