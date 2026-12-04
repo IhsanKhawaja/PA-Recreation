@@ -437,3 +437,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.
 - [ ] Final DEVLOG reflection
+
+- **Round 6 feedback** (Ihsan, 2026-12-03):
+  - [x] Fabrication icons upside down + hologram effect ~30% weaker (client/holo-icon-fix): hologram bake pass now flips once (bakeSrcRect); tint 1.0->0.7, scanline 0.20->0.14, rim x0.7.
