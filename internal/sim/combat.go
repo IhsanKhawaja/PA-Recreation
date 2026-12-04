@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -38,9 +39,30 @@ const (
 	StrafeBack = 0.5
 )
 
+// Target scoring (C2, see score). A candidate's score is its distance as a
+// fraction of the weapon's range (the reach searched, for sight scans) plus
+// these terms; the lowest score wins, ties to the lower ID.
+const (
+	// ScoreNotThreat is added for a target that cannot damage u's layer
+	// (unarmed, unfinished, or its weapon can't hit that layer).
+	ScoreNotThreat = 0.6
+	// ScoreStructure is added on top for a structure that is not a threat
+	// (extractors, plants, factories, sites).
+	ScoreStructure = 0.3
+	// ScoreTargetingMe is added (a bonus) for a target whose weapon is aimed at u.
+	ScoreTargetingMe = -0.2
+	// ScoreCommander is added (a bonus) for an enemy commander.
+	ScoreCommander = -0.4
+	// RetargetMargin is how much better (lower) a scan's best score must be
+	// than the current target's before a unit switches, so two similar
+	// targets don't trade places every scan.
+	RetargetMargin = 0.1
+)
+
 // combatState is per-unit weapon bookkeeping. Not part of the protocol.
 type combatState struct {
 	target      protocol.EntityID // unit the weapon is aimed at (0 = none); always valid and in range after updateCombat
+	focus       protocol.EntityID // last explicitly attacked unit (C2): kept through later orders, shot whenever in range (0 = none)
 	cooldown    int32             // ticks until the weapon can fire again
 	repath      int32             // ticks until a chase move may re-plan toward its moving target
 	chaseTarget protocol.EntityID // target of the last chase move we inserted (0 = none)
@@ -81,6 +103,7 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.engageFrom)
 	u64(uint64(c.killedBy)<<32 | uint64(c.buildFace))
 	vec(c.facing)
+	u64(uint64(c.focus))
 }
 
 // Facing is the way u's body (and so a fixed weapon) points, tangent to the
@@ -197,36 +220,50 @@ func inRange(u, t *Unit) bool {
 	return u.rangePos().Sub(t.rangePos()).LenSq() <= r*r
 }
 
-// priority ranks t as a target for u, lower first (T15):
-//
-//	0  armed units that can shoot back at u's layer
-//	1  such armed structures (turrets)
-//	2  other units (unarmed, unfinished, or unable to hit u's layer)
-//	3  other structures
-//
-// Threat first, then units over structures. Among equals the nearest wins,
-// then the lower ID.
-func priority(u, t *Unit) int {
-	p := 0
-	if t.Built < 1 || t.Def.Weapon.Range <= 0 || !slices.Contains(t.Def.Weapon.Targets, u.Layer) {
-		p += 2
+// threat reports whether t can damage u: finished, armed, and its weapon
+// targets u's layer.
+func threat(u, t *Unit) bool {
+	return t.Built >= 1 && t.Def.Weapon.Range > 0 && slices.Contains(t.Def.Weapon.Targets, u.Layer)
+}
+
+// score rates t as a target for u, lower first (C2): t's distance from u
+// (dist, as a fraction of norm, the reach searched) plus ScoreNotThreat for a
+// target that can't hurt u (and ScoreStructure more for a structure),
+// ScoreTargetingMe for one aimed at u, and ScoreCommander for a commander.
+// Distance and priority mix: an armed threat a bit farther away beats a
+// harmless fabricator close by, but only up to a point.
+func score(u, t *Unit, dist, norm float64) float64 {
+	s := dist / norm
+	if !threat(u, t) {
+		s += ScoreNotThreat
+		if t.Def.Kind == protocol.DefStructure {
+			s += ScoreStructure
+		}
 	}
-	if t.Def.Kind == protocol.DefStructure {
-		p++
+	if t.combat.target == u.ID {
+		s += ScoreTargetingMe
 	}
-	return p
+	if t.Def.ID == defs.Commander {
+		s += ScoreCommander
+	}
+	return s
+}
+
+// targetScore is score for t at its current distance from u, normalized by
+// u's weapon range (the measure a weapon-range scan uses).
+func targetScore(u, t *Unit) float64 {
+	return score(u, t, u.rangePos().Sub(t.rangePos()).Len(), u.Def.Weapon.Range)
 }
 
 // pick is the best target found so far by a scan.
 type pick struct {
-	u    *Unit
-	prio int
-	d    float64 // squared distance
+	u *Unit
+	s float64 // score, lower is better
 }
 
-func (p *pick) offer(t *Unit, prio int, d float64) {
-	if p.u == nil || prio < p.prio || prio == p.prio && (d < p.d || d == p.d && t.ID < p.u.ID) {
-		*p = pick{u: t, prio: prio, d: d}
+func (p *pick) offer(t *Unit, s float64) {
+	if p.u == nil || s < p.s || s == p.s && t.ID < p.u.ID {
+		*p = pick{u: t, s: s}
 	}
 }
 
@@ -238,7 +275,7 @@ func withinSight(from mathx.Vec3, u, t *Unit) bool {
 	return from.Sub(t.rangePos()).LenSq() <= r*r
 }
 
-// acquire returns the best valid enemy in u's weapon range (see priority),
+// acquire returns the best valid enemy in u's weapon range (see score),
 // or nil.
 func (w *World) acquire(u *Unit) *Unit {
 	t, _ := w.scan(u, false, 0)
@@ -277,10 +314,10 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 					}
 					d := from.Sub(t.rangePos()).LenSq()
 					if r := wp.Range + t.Def.Radius; d <= r*r {
-						rng.offer(t, priority(u, t), d)
+						rng.offer(t, score(u, t, math.Sqrt(d), wp.Range))
 					}
 					if sight && t.ID != skip && withinSight(from, u, t) {
-						sig.offer(t, priority(u, t), d)
+						sig.offer(t, score(u, t, math.Sqrt(d), reach))
 					}
 				}
 			}
@@ -303,11 +340,17 @@ func reloadTicks(reload float64) int32 {
 //   - OrderAttack: the ordered target, if in range; otherwise the unit chases
 //     it (an OrderMove with Target set is inserted in front) and meanwhile
 //     auto-targets whatever else is in range.
-//   - Everything else (idle, moving, building, attack-moving): the best valid
-//     enemy in range by priority (armed threats, then units, then nearest,
-//     then lowest ID). A target is kept while it stays valid and in range,
-//     but a unit aiming at anything other than an armed unit rescans every
-//     ScanInterval ticks and switches to a higher-priority target.
+//   - Focus (C2): the target of u's last attack order stays u's focus after
+//     the order is replaced (by a move, attack-move, build...). Whenever the
+//     focus is in range u shoots it, so it keeps firing at it while walking
+//     past (within its arc, see Facing below). Stop or a new attack order
+//     replace it; its death or leaving u's team's vision clears it.
+//   - Everything else (idle, moving, building, attack-moving, or focus out of
+//     range): the best valid enemy in range by score (distance mixed with
+//     threat, targeting-me and commander priority, lowest ID on ties). A
+//     target is kept while it stays valid and in range, but a unit aiming at
+//     something that can't hurt it rescans every ScanInterval ticks and
+//     switches if the best score beats it by RetargetMargin.
 //   - Sight (T15): an idle non-builder or an attack-moving unit with nothing
 //     in range walks toward the best enemy within its SightRange (an
 //     OrderEngage inserted in front; see updateEngage).
@@ -347,6 +390,8 @@ func (w *World) updateCombat() {
 		var seen *Unit // best enemy within sight, when this tick looked for one
 		if forced != nil {
 			c.target = forced.ID
+		} else if f := w.focusTarget(u); f != nil && inRange(u, f) {
+			c.target = f.ID
 		} else {
 			scanTick := (w.tick+uint64(u.ID))%ScanInterval == 0
 			lost := false
@@ -356,11 +401,11 @@ func (w *World) updateCombat() {
 					c.target, cur, lost = 0, nil, true
 				}
 			}
-			upgrade := cur != nil && scanTick && priority(u, cur) > 0
+			upgrade := cur != nil && scanTick && !threat(u, cur)
 			if cur == nil && (lost || scanTick) || upgrade {
 				sight := cur == nil && scanTick && canEngage(u)
 				t, s := w.scan(u, sight, c.engageSkip)
-				if t != nil && (cur == nil || priority(u, t) < priority(u, cur)) {
+				if t != nil && (cur == nil || targetScore(u, t)+RetargetMargin < targetScore(u, cur)) {
 					c.target = t.ID
 				}
 				seen = s
@@ -374,6 +419,25 @@ func (w *World) updateCombat() {
 			c.cooldown = reloadTicks(u.Def.Weapon.Reload)
 		}
 	}
+}
+
+// focusTarget returns u's focus target (C2) while it is still a valid target
+// that u's team can see (fog, G7), clearing the focus otherwise. Range is the
+// caller's business: an out-of-range focus is kept and shot once it is back
+// in range. Auto-acquire ignores fog (it only sees what is in weapon range,
+// which sight covers), but a remembered target is tracked at any distance,
+// so it must not follow a unit its team has lost sight of.
+func (w *World) focusTarget(u *Unit) *Unit {
+	c := &u.combat
+	if c.focus == 0 {
+		return nil
+	}
+	t := w.Unit(c.focus)
+	if !validTarget(u, t) || !w.unitVisibleTo(u.Owner, t) {
+		c.focus = 0
+		return nil
+	}
+	return t
 }
 
 // canEngage reports whether u may walk toward an enemy it sees: a mobile
@@ -554,6 +618,7 @@ func (w *World) updateAttackOrder(u *Unit) *Unit {
 		u.combat.chaseTarget = 0
 		return nil
 	}
+	u.combat.focus = t.ID // the last thing u was told to attack (C2)
 	if inRange(u, t) {
 		if chase {
 			u.popOrder() // close enough: stop and shoot
@@ -641,6 +706,9 @@ func (w *World) removeDead() {
 		}
 		if isDead(u.combat.target) {
 			u.combat.target = 0
+		}
+		if isDead(u.combat.focus) {
+			u.combat.focus = 0
 		}
 		if isDead(u.combat.chaseTarget) {
 			u.combat.chaseTarget = 0
