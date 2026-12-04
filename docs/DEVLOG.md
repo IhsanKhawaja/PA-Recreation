@@ -1181,3 +1181,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** client-only. `startfocus.go`: `findCommander` (pure, tested) and `App.FocusOwnCommander(sel)` set the camera direction to the commander position and select it. Called at the end of `NewApp` (no main menu), after the setup menu Start, and after a restart. AI-vs-AI: centers on player 1 commander, selects nothing. Screenshot `docs/screenshots/g13-start.png`.
 - **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-04 - Live volume changes
+- **Worked:** client-only. `audioLevels` (pure, tested) gives master and music from settings; `applyVolumes` runs each frame in `updateAudio` and pushes changes to raylib (effects already read per play). No pausemenu change needed.
+- **Went wrong:** nothing notable.
+- **Steering:** PM-delegated subagent, no human steering.

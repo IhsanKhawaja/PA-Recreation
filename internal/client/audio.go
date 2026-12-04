@@ -43,6 +43,29 @@ type audio struct {
 	sfx    [sfxCount]sfx
 	clock  float64
 	musicV float32
+	master float32 // last values pushed to raylib, to skip redundant calls
+}
+
+// audioLevels is the effective master and music volume for the settings:
+// the AU1 cap times the slider, each clamped to 0..1.
+func audioLevels(s AudioSettings) (master, music float32) {
+	c := func(v float64) float64 { return min(1, max(0, v)) }
+	return float32(audioMaster * c(s.Master)), float32(audioMusic * c(s.Music))
+}
+
+// applyVolumes pushes the current settings to the master and music volume,
+// so Settings sliders take effect immediately (effects are read per play).
+func (a *App) applyVolumes() {
+	au := &a.audio
+	m, mu := audioLevels(a.settings.Audio)
+	if m != au.master {
+		au.master = m
+		rl.SetMasterVolume(m)
+	}
+	if mu != au.musicV {
+		au.musicV = mu
+		rl.SetSoundVolume(au.music, mu)
+	}
 }
 
 func loadSound(s []float64) rl.Sound {
@@ -60,9 +83,9 @@ func (a *App) initAudio() {
 	au := &a.audio
 	au.ok = true
 	set := a.settings.Audio
-	rl.SetMasterVolume(float32(audioMaster * set.Master))
-	au.musicV = float32(audioMusic * set.Music)
 	au.music = loadSound(synthPad(16))
+	au.master, au.musicV = audioLevels(set)
+	rl.SetMasterVolume(au.master)
 	rl.SetSoundVolume(au.music, au.musicV)
 	sounds := [sfxCount][]float64{
 		sfxFire:     synthTone(0.12, 1200, 300, 30, 0.35, 1),
@@ -102,6 +125,7 @@ func (a *App) updateAudio(frame float64) {
 		return
 	}
 	au.clock += frame
+	a.applyVolumes()
 	if !rl.IsSoundPlaying(au.music) {
 		rl.PlaySound(au.music)
 	}
