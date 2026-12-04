@@ -104,7 +104,7 @@ func TestFollowerThatCannotBuildOnlyFollows(t *testing.T) {
 		}
 	})
 	d := defs.Get(defs.EnergyPlant)
-	want := int(math.Round((d.Cost.Metal + d.Cost.Energy) / c.Def.BuildRate * TickRate))
+	want := int(math.Round(d.Cost.Metal / c.Def.BuildRate * TickRate))
 	if ticks < want-1 {
 		t.Fatalf("plant took %d ticks, faster than the commander alone (%d)", ticks, want)
 	}
@@ -126,7 +126,7 @@ func TestFollowersResumeFollowWhenLeaderMovesOn(t *testing.T) {
 	if e.Built > built+0.05 {
 		t.Errorf("plant kept growing after the leader left: %.3f → %.3f", built, e.Built)
 	}
-	if !stepUntil(w, 15*TickRate, func() bool { return len(c.Orders) == 0 }) {
+	if !stepUntil(w, 30*TickRate, func() bool { return len(c.Orders) == 0 }) {
 		t.Fatalf("commander did not arrive")
 	}
 	stepUntil(w, 4*TickRate, func() bool { return false })
@@ -157,7 +157,7 @@ func TestFollowAssistThrottled(t *testing.T) {
 			stepUntil(w, 4*TickRate, func() bool { return false })
 		}
 		broke := *c.Def
-		broke.Production = protocol.Cost{Metal: 2, Energy: 2}
+		broke.Production = protocol.Cost{Metal: 2, Energy: 1e6} // metal-limited only
 		broke.Storage = protocol.Cost{}
 		c.Def = &broke
 		w.Players[0].Metal.Stored, w.Players[0].Energy.Stored = 0, 0

@@ -45,10 +45,10 @@ type Request struct {
 }
 
 // RequestFor returns the full-speed request of a builder with buildRate
-// (metal-equivalent per second) working on an item that costs cost.
-// The build takes totalCost/buildRate seconds, where totalCost is
-// Metal + Energy, and each resource is spent evenly over that time:
-// rate = cost × buildRate / totalCost.
+// (metal per second, like PA) working on an item that costs cost.
+// The build takes Metal/buildRate seconds, and each resource is spent
+// evenly over that time: rate = cost × buildRate / Metal. An item with no
+// metal cost falls back to Energy/buildRate.
 //
 // A free item (zero cost) has Progress = +Inf, meaning it completes on the
 // first tick; callers clamp progress to 1. No build rate requests nothing.
@@ -56,7 +56,10 @@ func RequestFor(cost protocol.Cost, buildRate float64) Request {
 	if buildRate <= 0 {
 		return Request{}
 	}
-	total := cost.Metal + cost.Energy
+	total := cost.Metal
+	if total <= 0 {
+		total = cost.Energy
+	}
 	if total <= 0 {
 		return Request{Progress: math.Inf(1)}
 	}

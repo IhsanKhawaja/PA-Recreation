@@ -189,7 +189,7 @@ func TestAttackMoveDivertsWithinSight(t *testing.T) {
 func TestIdleBuilderDoesNotEngage(t *testing.T) {
 	w, base := combatWorld()
 	c := spawn(t, w, defs.Commander, 1, base)
-	fab := spawn(t, w, defs.BotFabricator, 2, at(w, base, 100, 0))
+	fab := spawn(t, w, defs.BotFabricator, 2, at(w, base, 120, 0))
 	if inRange(c, fab) || !inSight(c, fab) {
 		t.Fatal("setup: target should be in sight but out of range")
 	}

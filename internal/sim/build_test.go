@@ -97,10 +97,10 @@ func TestBuildTimeMatchesBuildRate(t *testing.T) {
 	e := structuresOf(w, defs.EnergyPlant)[0]
 	ticks := 0
 	stepUntil(w, 60*TickRate, func() bool { ticks++; return e.Built >= 1 })
-	// (metal + energy) / build rate seconds of progress, plus the placement
-	// tick: (100 + 25) / 20 = 6.25 s = 125 ticks with the E1 numbers.
+	// metal / build rate seconds of progress (PA: build rate is metal per
+	// second), plus the placement tick: 400 / 30 = 13.3 s = 267 ticks.
 	d := defs.Get(defs.EnergyPlant)
-	want := int(math.Round((d.Cost.Metal + d.Cost.Energy) / c.Def.BuildRate * TickRate))
+	want := int(math.Round(d.Cost.Metal / c.Def.BuildRate * TickRate))
 	if ticks < want-1 || ticks > want+3 {
 		t.Fatalf("energy plant took %d ticks, want ~%d", ticks, want)
 	}
@@ -249,8 +249,8 @@ func TestGroupBuildAssists(t *testing.T) {
 	if len(e) != 1 || e[0].Built < 1 {
 		t.Fatalf("want one finished plant, got %v", e)
 	}
-	// Combined rate 30 → 200/30 ≈ 6.7 s instead of 10 s.
-	if w.Tick() > 8*TickRate {
+	// Combined rate 37 → 400/37 ≈ 10.8 s instead of 13.3 s alone.
+	if alone := defs.Get(defs.EnergyPlant).Cost.Metal / c.Def.BuildRate; w.Tick() >= uint64(alone*TickRate) {
 		t.Fatalf("assist did not speed up the build: %d ticks", w.Tick())
 	}
 }
@@ -273,7 +273,7 @@ func TestStallAndResume(t *testing.T) {
 	if e.Built != 0 {
 		t.Fatalf("build progressed with no resources: %v", e.Built)
 	}
-	broke.Production = protocol.Cost{Metal: 100, Energy: 100}
+	broke.Production = protocol.Cost{Metal: 100, Energy: 5000} // the commander drains 58 E per metal
 	if !stepUntil(w, 30*TickRate, func() bool { return e.Built >= 1 }) {
 		t.Fatalf("build did not resume: %v", e.Built)
 	}

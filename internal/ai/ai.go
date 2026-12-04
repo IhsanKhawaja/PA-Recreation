@@ -72,12 +72,15 @@ const (
 	maxTurrets   = 2
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
 	reserveTicks = 60 * 20
-	firstWave    = 10 // R2a: units cost ~0.4x what they did, so waves are bigger
-	waveStep     = 4
-	maxWave      = 48
-	wantFabs     = 2 // fabricators per AI (the commander builds too)
-	maxFactories = 6
-	minFactories = 2 // built unconditionally; more only while metal piles up
+	// Waves are sized by the metal cost of their units, not by count, so
+	// they stay as strong when unit costs change (R2a). About main's old
+	// 6 / +2 / max 16 units at its ~80-metal average unit.
+	firstWaveMetal = 480.0
+	waveStepMetal  = 160.0
+	maxWaveMetal   = 1300.0
+	wantFabs       = 2 // fabricators per AI (the commander builds too)
+	maxFactories   = 6
+	minFactories   = 2 // built unconditionally; more only while metal piles up
 
 	// assistDist is the shared placement rule's: an order this close to an
 	// unfinished structure of the same def and owner joins it rather than overlapping.
@@ -1363,8 +1366,8 @@ func (p *Player) plan(w *wave) {
 	w.raid, w.target = ok, t.id
 }
 
-// launchWave sends the home units out once there are enough of them, or
-// after waveWait with at least half a wave. Every home unit that can hit the
+// launchWave sends the home units out once their metal cost reaches the wave
+// threshold, or after waveWait with at least half of it. Every home unit that can hit the
 // target goes, including units still walking (a defender whose threat left,
 // a retreating unit within homeRadius): they have move orders but are home
 // units. Units that came back from a broken wave merge into this one this
@@ -1376,13 +1379,15 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 		return cmds
 	}
 	var ids []protocol.EntityID
+	metal := 0.0
 	for _, s := range p.army {
 		if s.role == roleHome && canHit(s.def, t.layer) {
 			ids = append(ids, s.id)
+			metal += defs.Get(s.def).Cost.Metal
 		}
 	}
-	want := min(firstWave+waveStep*p.waves, maxWave)
-	if len(ids) < want && (p.tick < p.lastWave+waveWait || len(ids) < (want+1)/2) {
+	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), maxWaveMetal)
+	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
 		return cmds
 	}
 	p.waves++

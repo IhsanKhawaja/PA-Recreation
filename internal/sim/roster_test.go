@@ -55,7 +55,7 @@ func TestAACannotHitGround(t *testing.T) {
 	}
 }
 
-// Skyhooks shred Kites: equal metal (3 Skyhooks, 180; 2 Kites, 176) and the
+// Skyhooks shred Kites: equal metal (3 Skyhooks, 450; 2 Kites, 440) and the
 // Kites die fast without scratching the Skyhooks (Kites only hit air).
 func TestSkyhooksShredKites(t *testing.T) {
 	w, base := combatWorld()
@@ -84,8 +84,8 @@ func TestSkyhooksShredKites(t *testing.T) {
 	}
 }
 
-// Bulwarks beat equal-cost Scrappers in a straight fight: 3 Bulwarks (180
-// metal) against 10 Scrappers (180), both attack-moving at each other.
+// Bulwarks beat equal-cost Scrappers in a straight fight: 3 Bulwarks (450
+// metal) against 10 Scrappers (450), both attack-moving at each other.
 func TestBulwarksBeatEqualCostScrappers(t *testing.T) {
 	w, base := combatWorld()
 	var tanks, bots []protocol.EntityID
@@ -142,13 +142,13 @@ func TestScrappersOutrunBulwarks(t *testing.T) {
 }
 
 // EnergyPerMetal: a mobile builder on a structure drains energy at its own
-// PA ratio (scaled); factories and unit builds keep the item's cost.
+// PA ratio (1:1); factories and unit builds keep the item's cost.
 func TestBuilderEnergyPerMetal(t *testing.T) {
 	plant := defs.Get(defs.EnergyPlant)
 	for _, id := range []protocol.DefID{defs.Commander, defs.BotFabricator, defs.VehicleFabricator, defs.AirFabricator} {
 		b := defs.Get(id)
 		r := buildRequest(b, plant)
-		want := float64(r.Metal * float64(b.EnergyPerMetal*defs.EnergyPerMetalScale))
+		want := float64(r.Metal * b.EnergyPerMetal)
 		if r.Metal <= 0 || math.Abs(r.Energy-want) > 1e-12 {
 			t.Errorf("%s: energy %v for metal %v, want %v", id, r.Energy, r.Metal, want)
 		}

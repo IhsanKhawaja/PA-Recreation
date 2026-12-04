@@ -44,7 +44,7 @@ func leaderTicks(t *testing.T, w *World, c *Unit, each func()) int {
 	leaderRoute(w, c, 250)
 	n := 0
 	for len(c.Orders) > 0 {
-		if n > 60*TickRate {
+		if n > 180*TickRate {
 			t.Fatalf("commander did not finish its route")
 		}
 		w.Step(nil)

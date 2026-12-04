@@ -342,7 +342,7 @@ func TestGroupsPathAroundWater(t *testing.T) {
 			target := pl.Cells[to]
 			w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids, Body: 1, Pos: target.Scale(pl.Radius)}})
 			stopAt := make([]mathx.Vec3, len(units))
-			for tick := 0; tick < 4000; tick++ {
+			for tick := 0; tick < 8000; tick++ {
 				w.Step(nil)
 				busy := false
 				for i, u := range units {
@@ -361,7 +361,7 @@ func TestGroupsPathAroundWater(t *testing.T) {
 			lim := groupArriveDist(units[0], len(units)) + 2*units[0].Def.Radius
 			for i, u := range units {
 				if len(u.Orders) > 0 {
-					t.Errorf("seed %d group %d: tank %d still moving after 4000 ticks", seed, g, u.ID)
+					t.Errorf("seed %d group %d: tank %d still moving after 8000 ticks", seed, g, u.ID)
 				} else if d := stopAt[i].Norm().AngleTo(target) * pl.Radius; d > lim {
 					t.Errorf("seed %d group %d: tank %d stopped %.1f from target (limit %.1f)", seed, g, u.ID, d, lim)
 				}

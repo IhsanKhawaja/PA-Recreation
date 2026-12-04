@@ -182,8 +182,9 @@ func TestStorageDrainsThenThrottles(t *testing.T) {
 
 func TestRequestFor(t *testing.T) {
 	r := RequestFor(protocol.Cost{Metal: 100, Energy: 400}, 10)
-	// totalCost = 500, so 10/500 = 0.02 of the build per second.
-	if !near(r.Progress, 0.02) || !near(r.Metal, 2) || !near(r.Energy, 8) {
+	// Build rate is metal per second (PA): 10/100 = 0.1 of the build per
+	// second, and energy flows at the same pace (400 × 0.1).
+	if !near(r.Progress, 0.1) || !near(r.Metal, 10) || !near(r.Energy, 40) {
 		t.Fatalf("RequestFor = %+v", r)
 	}
 	if r := RequestFor(protocol.Cost{Metal: 100}, 0); r != (Request{}) {
