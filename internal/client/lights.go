@@ -15,16 +15,14 @@ const (
 	lightTile        = 5.0 // about one flat hex tile, planet units
 	lightTilesUnit   = 4.0 // pool radius beyond the footprint, in tiles
 	lightTilesStruct = 7.0
-	lightAirScale    = 0.6   // air units: a smaller pool on the ground below
-	lightPeak        = 0.55  // pool center strength at night, 0..1
-	lightDayFloor    = 0.12  // share of that left in full daylight
-	lightDarkLo      = -0.10 // n.L at which the night side is fully dark ...
-	lightDarkHi      = 0.35  // ... and where daylight has taken over
-	lightTeamTint    = 0.25  // warm white -> team color
+	lightAirScale    = 0.6    // air units: a smaller pool on the ground below
+	lightPeak        = 0.1375 // pool center strength at night, 0..1 (25% of the first version)
+	lightDayFloor    = 0.12   // share of that left in full daylight
+	lightDarkLo      = -0.10  // n.L at which the night side is fully dark ...
+	lightDarkHi      = 0.35   // ... and where daylight has taken over
+	lightRings       = 5      // gradient steps from center to rim
 	lightSegments    = 16
 )
-
-var lightWarm = [3]float64{255, 225, 170}
 
 // lightRadius is the pool radius of a def: its footprint plus a few tiles,
 // more for structures.
@@ -55,27 +53,38 @@ func lightVisible(owner, local protocol.PlayerID, fogHidden bool) bool {
 	return owner == local || !fogHidden
 }
 
-// lightColor tints warm white toward the team color.
-func lightColor(team rl.Color) [3]uint8 {
-	t := [3]float64{float64(team.R), float64(team.G), float64(team.B)}
-	var out [3]uint8
-	for i := range out {
-		out[i] = uint8(lightWarm[i] + (t[i]-lightWarm[i])*lightTeamTint)
-	}
-	return out
-}
+// lightColor is the full team color.
+func lightColor(team rl.Color) [3]uint8 { return [3]uint8{team.R, team.G, team.B} }
 
-// pool adds a radial gradient (bright center, transparent rim) as additive
-// triangles; premultiplied by alpha so black = no light.
+// lightFalloff is the share of the center strength left at fraction t (0
+// center, 1 rim) of the radius: smoothstep down to exactly 0, no hot core.
+func lightFalloff(t float64) float64 { return 1 - smoothstep(0, 1, t) }
+
+// pool adds a radial gradient (strongest at the center, 0 at the rim) as
+// additive triangles over lightRings steps; black = no light.
 func (b *decalBatch) pool(surf surfaceFunc, origin, center mathx.Vec3, radius float64, n int, rgb [3]uint8, strength float64) {
-	b.in = projectCircleInto(b.in[:0], surf, center, radius, n)
+	col := func(t float64) rl.Color {
+		return rl.NewColor(rgb[0], rgb[1], rgb[2], uint8(255*strength*lightFalloff(t)))
+	}
 	c := origin.Add(projectPoint(surf, center))
-	mid := rl.NewColor(rgb[0], rgb[1], rgb[2], uint8(255*strength))
-	rim := rl.NewColor(rgb[0], rgb[1], rgb[2], 0)
+	b.in = projectCircleInto(b.in[:0], surf, center, radius/lightRings, n)
+	cc := col(0)
 	for i := range n {
 		j := (i + 1) % n
 		b.verts = append(b.verts, c, origin.Add(b.in[i]), origin.Add(b.in[j]))
-		b.cols = append(b.cols, mid, rim, rim)
+		b.cols = append(b.cols, cc, col(1/float64(lightRings)), col(1/float64(lightRings)))
+	}
+	for k := 2; k <= lightRings; k++ {
+		b.out = projectCircleInto(b.out[:0], surf, center, radius*float64(k)/lightRings, n)
+		c0, c1 := col(float64(k-1)/lightRings), col(float64(k)/lightRings)
+		for i := range n {
+			j := (i + 1) % n
+			i0, i1 := origin.Add(b.in[i]), origin.Add(b.in[j])
+			o0, o1 := origin.Add(b.out[i]), origin.Add(b.out[j])
+			b.verts = append(b.verts, i0, o0, o1, i0, o1, i1)
+			b.cols = append(b.cols, c0, c1, c1, c0, c1, c0)
+		}
+		b.in, b.out = b.out, b.in
 	}
 }
 

@@ -44,3 +44,21 @@ func TestLightVisible(t *testing.T) {
 		t.Fatal("visible enemy glows")
 	}
 }
+
+func TestLightFalloff(t *testing.T) {
+	if lightFalloff(0) != 1 || lightFalloff(1) != 0 {
+		t.Fatal("falloff must run from 1 at the center to 0 at the rim")
+	}
+	for x := 0.0; x < 1; x += 0.05 {
+		if lightFalloff(x+0.05) > lightFalloff(x) {
+			t.Fatal("falloff must be monotonic")
+		}
+	}
+	if lightPeak > 0.14 {
+		t.Fatal("center peak should be a quarter of the original 0.55")
+	}
+	c := lightColor(teamColors[1])
+	if c[0] != teamColors[1].R || c[2] != teamColors[1].B {
+		t.Fatal("light uses the full team color")
+	}
+}
