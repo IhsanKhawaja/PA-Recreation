@@ -69,6 +69,40 @@ func TestDemoBuilders(t *testing.T) {
 	}
 }
 
+func TestDemoBeams(t *testing.T) {
+	for _, mode := range []string{"full", "low"} {
+		for _, useAI := range aiModes {
+			t.Run(fmt.Sprintf("%s/ai=%v", mode, useAI), func(t *testing.T) {
+				world, game, _ := newGame(1, useAI, true)
+				if _, ok := demoBeams(world, game, mode); !ok {
+					t.Fatal("demoBeams failed")
+				}
+				notOver(t, world)
+				s := game.Snapshot()
+				p := world.Players[0].ID
+				building := 0
+				for _, u := range s.Units {
+					if u.Owner == p && u.Building != 0 {
+						building++
+					}
+				}
+				if building < 4 {
+					t.Fatalf("%d units building, want 4", building)
+				}
+				eff := 1.0
+				for _, ps := range s.Players {
+					if ps.ID == p {
+						eff = min(ps.Metal.Efficiency, ps.Energy.Efficiency)
+					}
+				}
+				if mode == "full" && eff < 1 || mode == "low" && eff >= 0.6 {
+					t.Fatalf("efficiency %.2f in mode %s", eff, mode)
+				}
+			})
+		}
+	}
+}
+
 // TestDemoAir uses -ai=false only, as the README says: the units take ~5
 // minutes to build, and with the AI on its raiders may already be picking
 // off player 1's.
