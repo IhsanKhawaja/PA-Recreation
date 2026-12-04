@@ -83,8 +83,13 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Owner`, `Body`, `Layer`, planet-local `Pos`/`Forward`, `Health`, `Built` (0..1), `Cell`
   (nearest cell, also the geo hint), `Orders []Order` (front = current), and a factory `Queue []DefID`.
   `SpawnUnit` snaps to the surface for the unit's layer through `surfaceRadius`: land = ground
-  height, naval = sea level, air = max(ground, sea) + `AirAltitude`, orbital = `OrbitRadius(body)`
+  height, naval = sea level, air = max(ground, sea) + `Unit.Alt`, orbital = `OrbitRadius(body)`
   (`OrbitRadiusFactor` 1.3 × body radius, constant). `Unit(id)` is a binary search.
+  Air altitude (G4, `air.go`): each air def has a `CruiseAltitude` (70 today). `Unit.Alt` moves
+  toward it by at most `ClimbRate` (30/s) per tick in `updateAltitude` (before movement), so units
+  built by the air factory take off from near the ground instead of appearing at altitude.
+  Weapon range and sight measure air units from the ground point under them (`rangePos`; the
+  combat grid is keyed the same way), so altitude never changes who can hit whom.
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
@@ -728,6 +733,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 | `-demo-factories N` | with `-demo-factory`: build N bot factories (default 1); 2+ shows the multi-factory panel |
 | `-demo-battle` | with `-screenshot`: before the window opens, an extra AI plays player 1 (protocol Commands through `Step`) until 9+ projectiles are in flight near one spot, then the camera aims there (`-dist 1.5` unless set) |
 | `-demo-orbital` | with `-screenshot` (and `-ai=false`): before the window opens, `cmd/game/demo.go` has the commander build an orbital launcher, which builds 3 orbital fighters and a laser satellite. They spread out above the base, the camera looks across them (`-dist 2.2` unless set) so they stand off the limb, and the client selects only orbital units |
+| `-demo-air` | with `-screenshot` (best with `-ai=false`): `cmd/game/demoair.go` has the commander build a bot factory and an air factory, both rally to one point, 4 raiders and 2 fighters + 2 bombers gather there, and the camera is tilted 1 rad off that point so it sits near the limb at the default zoom and air altitude shows in profile (G4) |
 | `-demo-transfer transit\|landed\|ready` | with `-screenshot`: before the window opens the commander builds a launcher, it builds a lander, and the lander transfers to a land metal spot on the moon. `transit` stops halfway and frames home, lander and moon (`-dist 10` unless set); `landed` waits for the landing, orders an extractor on the spot and runs 4 s (add `-focus 2`); `ready` stops before the transfer, for the landing preview (`-focus 2 -demo-target water -ai=false`) |
 | `-demo-gameover victory\|defeat\|draw` | with `-screenshot`: kills the losing commander(s) directly (screenshot-only sim write) so the game-over overlay shows; camera at player 1's start |
 | `-fakeunits N` | rendering and selection stress test |

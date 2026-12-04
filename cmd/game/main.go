@@ -29,6 +29,7 @@ func main() {
 	demoFac := flag.Bool("demo-factory", false, "with -screenshot: commander builds a bot factory, it queues units, and it is shown selected")
 	demoFacN := flag.Int("demo-factories", 1, "with -demo-factory: how many bot factories to build (2+ shows the multi-factory panel)")
 	demoBattle := flag.Bool("demo-battle", false, "with -screenshot: AI plays both sides until a fight, camera aimed at it")
+	demoAirF := flag.Bool("demo-air", false, "with -screenshot: raiders and air units gather at one rally point, camera tilted so the air altitude shows (G4)")
 	demoOrb := flag.Bool("demo-orbital", false, "with -screenshot: commander builds an orbital launcher, it builds orbital units, and they are shown selected")
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
@@ -56,6 +57,15 @@ func main() {
 			if *dist == 0 {
 				*dist = 1.5
 			}
+		}
+	}
+
+	// -demo-air runs the game forward (commands only) until raiders and air
+	// units have gathered at one point, then aims the camera so that point
+	// sits near the planet's limb at the default zoom.
+	if *demoAirF && *shot != "" {
+		if dir, ok := demoAir(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
 

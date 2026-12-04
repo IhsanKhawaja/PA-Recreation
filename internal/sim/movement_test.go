@@ -73,7 +73,7 @@ func checkInvariants(t *testing.T, w *World, u *Unit) {
 			t.Fatalf("tick %d: naval unit %v off sea level", w.Tick(), d)
 		}
 	case protocol.LayerAir:
-		if d := math.Abs(u.Pos.Len() - (math.Max(pl.HeightAt(dir), pl.SeaLevel) + AirAltitude)); d > 0.01 {
+		if d := math.Abs(u.Pos.Len() - (math.Max(pl.HeightAt(dir), pl.SeaLevel) + u.Alt)); d > 0.01 {
 			t.Fatalf("tick %d: air unit %v off altitude", w.Tick(), d)
 		}
 	}

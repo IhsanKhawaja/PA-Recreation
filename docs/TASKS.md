@@ -218,7 +218,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **V5** — distinct multi-part models for every unit and structure 👁. Unblocks V3 and U4.
   - [ ] **V6** — flat hex-tile terrain 👁. Render both (a) smooth heights and (b) terraced tiles; Ihsan picks.
 - **Sim: orders and movement**
-  - [ ] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing.
+  - [x] **G4** — air units fly higher; altitude is a per-def field, with smooth takeoff and landing. `Def.CruiseAltitude` (70 on the three air defs), `Unit.Alt` climbing at `ClimbRate` 30/s from the air factory (`sim/air.go`); weapon range ignores altitude (`rangePos`). Demo: `go run ./cmd/game -ai=false -demo-air -screenshot out.png`.
+    - [ ] Follow-up (G4): optional terrain shadow dot under air units (client-only, skipped to stay clear of V5's unit-drawing rewrite).
+    - [ ] Follow-up (G4): air still follows the terrain exactly every tick, so fast units hop up and down over sharp ridges. If that looks jumpy, smooth the absolute height (e.g. ride the max of nearby cells) rather than per-cell snapping.
+    - [ ] Follow-up (G4): there is no landing yet (air units never land). `updateAltitude` already descends at the same climb rate if a future feature lowers `Alt`'s target.
   - [ ] **G3** — queue units on an unfinished factory; nothing is spent until production starts.
   - [ ] **G5** — right-click a friendly unit to follow it 🔒 (needs P1).
   - [ ] **G6** — builders following a builder assist its construction (needs G5).
