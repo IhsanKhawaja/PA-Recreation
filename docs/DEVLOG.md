@@ -1019,3 +1019,8 @@ Steering: PM-delegated subagent, no human steering.
 - Went wrong: first triangle helper swapped the winding twice, so air shapes and the commander star vanished until I looked at the screenshot. BSD sed rejected my one-liners; used Edit/python.
 - Not done: hover tooltip over icons in icon view (hover is still ray-based), health bars on icons.
 - Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - S3: sun-projected silhouette shadows
+- What worked: a planar projection matrix (tangent plane at the unit, capped 1/cos factor, 2% residual height so the matrix stays invertible and normals stay finite) folded into each instance transform; `unitRenderer.add` gets a shadow mode that queues the same animated parts into per-opacity buckets. One extra pass, +1.15 ms at 500 fake units uncapped (11.35 -> 12.5 ms). Terminator fade reuses S2's `shadowFor`.
+- What went wrong: first test expected the wrong clamp length (forgot the tangent factor). Overlapping translucent parts double-darken (no stencil); accepted.
+- Steering: PM-delegated subagent, no human steering.

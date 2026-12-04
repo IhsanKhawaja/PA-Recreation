@@ -404,6 +404,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
+  - [x] **S3: sun-projected silhouette shadows** 👁 (done: `shadows.go` `shadowProjection`; every model flattened onto the ground plane along the sun, length capped at 5x height, faded at the terminator, fainter for air, animation poses included; S2 blob kept only as the no-model fallback).
+    - [ ] Follow-up (S3): overlapping parts of one model darken twice (no stencil); shadows lie on the tangent plane so they clip on steep slopes; no eclipse/fog handling.
   - [ ] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
   - [x] **I1: strategic 2D icons** 👁 (done: `strategicicon*.go`; follow-ups: icon hover tooltip in icon view, health bars on icons, unit-count merge for dense clusters).
   - [x] **V7: raider bot drawn 50% bigger** 👁. It's hard to see. Scale the model only; the sim hit radius stays the same unless a gameplay change is wanted.
