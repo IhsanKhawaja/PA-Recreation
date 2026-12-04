@@ -265,7 +265,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - A moving unit fires in any direction without visibly aiming.
   - A stationary unit turns its whole body toward the target.
   - There are no animations.
-  - [ ] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it.
+  - [x] **A1 — weapon aim in the snapshot** 🔒: add a `UnitState.WeaponTarget` field (the sim already has `Unit.WeaponTarget()`). Small and additive, so Ihsan merges it. *Done in A1: filled for every armed unit and structure; `Forward` (already in `UnitState`) stays the hull facing, so no extra field was needed.*
+    - [ ] Follow-up (A1, for G7): `WeaponTarget` can name an entity the viewer cannot see (a unit with weapon range beyond its team's vision). That leaks only an ID, not a position, but G7 may want to zero it when the target is filtered out. A2 must handle a target missing from `Units` either way.
   - [ ] **A2 — turrets rotate independently of the hull** 👁 (needs A1 and A4's part pivots).
     - Turret and barrel parts yaw toward the weapon target at a turn rate; the hull keeps facing its movement.
     - Covers tanks, ships, the defense turret, and any other model with a turret.
@@ -285,6 +286,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - weapons: muzzle flash or recoil when firing;
     - factories: arm motion while producing.
     - Introduces part groups and pivots in the V5 model data, which A2 reuses. Keep the cost negligible at 500 units.
+  - [x] **B1 — builders face what they're building** (sim; Ihsan: "treat the beams as a target as well … same as strafing while shooting"):
+    - Done: a mobile builder that put progress into something last tick (hashed `combatState.buildFace`, a copy of `Unit.building`) and has no weapon target turns its body toward it through A3's code path (`turnBody`): in place when stationary, strafing at the A3 speed factors when a land builder walks while building, hovering air fabricators turn, flying ones don't. Assisting a factory faces the factory center (the sim has no build point). Weapon target wins over build target. Factories don't turn. Build speed is unchanged. 40-seed sweep: wins 21/19 → 22/18, 0 unfinished, mean length 12.7 → 12.6 min.
+    - [ ] Follow-up (B1): if V4 adds a factory build point to the sim, face that instead of the factory center.
 
 **PM order:**
 1. **Wave A, in parallel:** P1, E1, U3, G1, V5.

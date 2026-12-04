@@ -63,6 +63,11 @@ type combatState struct {
 	// Forward. Tangent at Pos (re-projected before use, since movement does
 	// not transport it).
 	facing mathx.Vec3
+
+	// buildFace (B1) is the entity this unit put build progress into last
+	// tick (a copy of Unit.building that survives into the next tick's
+	// updateCombat, which faces it; see faceBuild). 0 = not building.
+	buildFace protocol.EntityID
 }
 
 func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
@@ -71,7 +76,7 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.chaseFrom)
 	u64(uint64(c.engage)<<32 | uint64(c.engageSkip))
 	vec(c.engageFrom)
-	u64(uint64(c.killedBy))
+	u64(uint64(c.killedBy)<<32 | uint64(c.buildFace))
 	vec(c.facing)
 }
 
@@ -328,6 +333,8 @@ func reloadTicks(reload float64) int32 {
 //     within the arc); other fixed-weapon units (air, orbital fighters)
 //     cannot strafe and fire only when the target is within the arc of
 //     their heading.
+//   - Building (B1): a mobile builder with no weapon target faces what it is
+//     building, turning the same way (faceBuild). A weapon target wins.
 func (w *World) updateCombat() {
 	w.buildCombatGrid()
 	for _, u := range w.Units {
@@ -344,7 +351,7 @@ func (w *World) updateCombat() {
 		forced := w.updateAttackOrder(u)
 		if u.Def.Weapon.Range <= 0 || u.Built < 1 {
 			c.target = 0
-			w.relaxFacing(u)
+			w.idleFacing(u)
 			continue
 		}
 		var seen *Unit // best enemy within sight, when this tick looked for one
@@ -371,7 +378,7 @@ func (w *World) updateCombat() {
 		}
 		w.updateEngage(u, seen)
 		if c.target == 0 {
-			w.relaxFacing(u)
+			w.idleFacing(u)
 		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
 			w.fire(u, w.Unit(c.target))
 			c.cooldown = reloadTicks(u.Def.Weapon.Reload)
@@ -444,27 +451,68 @@ func (w *World) updateEngage(u *Unit, seen *Unit) {
 }
 
 // face aims u at its target t for this tick and reports whether t is within
-// its firing arc (FireArcCos). Structures, moving Turreted units, and
-// targets almost straight above or below (horizontal distance within the two
-// radii) are always in the arc. Otherwise (A3):
-//   - stationary: the whole unit turns toward t at its TurnRate;
-//   - moving fixed-weapon land unit: it strafes, turning only its body
-//     (combat.facing) toward t; its heading keeps following the path and
-//     steer slows it by strafeSpeed;
-//   - moving fixed-weapon air or orbital unit: it cannot strafe and does not
-//     turn off its path; t must already be within the arc of its heading.
-//     Attack-moving, engaging and chasing all point it at its target anyway.
+// its firing arc (FireArcCos). Structures and moving Turreted units are
+// always in the arc; any other unit turns its body with turnBody (A3).
 func (w *World) face(u, t *Unit) bool {
 	if u.Def.Speed <= 0 {
 		return true
 	}
-	moving := u.moving()
-	if moving && u.Def.Turreted {
+	if u.moving() && u.Def.Turreted {
 		return true
 	}
+	return turnBody(u, t.Pos, t.Def.Radius)
+}
+
+// idleFacing points a unit that has no weapon target (B1): toward what it is
+// building if it is building (faceBuild), otherwise back toward its heading
+// (relaxFacing).
+func (w *World) idleFacing(u *Unit) {
+	if !w.faceBuild(u) {
+		w.relaxFacing(u)
+	}
+}
+
+// faceBuild turns a mobile builder's body toward the entity it put build
+// progress into last tick (combat.buildFace: a construction site, or a
+// factory it assists, whose center stands in for the unit in production;
+// the sim has no separate factory build point) and reports whether u is
+// building. The turn is the one used for weapon targets (turnBody), minus
+// the Turreted shortcut since the build nozzle is on the body: a stationary
+// builder turns in place, a land builder still walking its path (T17 builds
+// from just beyond reach) strafes at the A3 speed factors, and an air
+// builder turns only while it hovers (air cannot strafe). Facing is cosmetic
+// for building: progress never depends on it. A weapon target wins
+// (updateCombat calls this only when u has none): shooting needs the arc,
+// building doesn't.
+func (w *World) faceBuild(u *Unit) bool {
+	if u.combat.buildFace == 0 || u.Def.Speed <= 0 {
+		return false
+	}
+	t := w.Unit(u.combat.buildFace)
+	if t == nil || t.ID == u.ID || t.Body != u.Body {
+		return false
+	}
+	turnBody(u, t.Pos, t.Def.Radius)
+	return true
+}
+
+// turnBody turns mobile unit u's body one tick toward point p (the center of
+// something of radius r) and reports whether p is then within its firing arc
+// (FireArcCos). A point almost straight above or below (horizontal distance
+// within the two radii) is always in the arc and turns nothing. Otherwise
+// (A3):
+//   - stationary: the whole unit turns toward p at its TurnRate;
+//   - moving land unit: it strafes, turning only its body (combat.facing)
+//     toward p; its heading keeps following the path and steer slows it by
+//     strafeSpeed;
+//   - moving air or orbital unit: it cannot strafe and does not turn off its
+//     path; p must already be within the arc of its heading. Attack-moving,
+//     engaging and chasing all point it at its target anyway.
+func turnBody(u *Unit, p mathx.Vec3, r float64) bool {
+	moving := u.moving()
 	up := u.Pos.Norm()
-	h := t.Pos.Sub(u.Pos).ProjectOnPlane(up)
-	if r := u.Def.Radius + t.Def.Radius; h.LenSq() <= r*r {
+	h := p.Sub(u.Pos).ProjectOnPlane(up)
+	if rr := u.Def.Radius + r; h.LenSq() <= rr*rr {
 		return true
 	}
 	want := h.Norm()

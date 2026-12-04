@@ -117,6 +117,21 @@ func TestP1TypesRoundTrip(t *testing.T) {
 	}
 }
 
+// A1: UnitState.WeaponTarget survives a round trip alongside Forward (hull
+// facing), which the client keeps separate from the weapon's aim.
+func TestWeaponTargetRoundTrip(t *testing.T) {
+	in := Snapshot{
+		Tick: 11,
+		Units: []UnitState{
+			{ID: 3, Def: "defense_turret", Owner: 1, Layer: LayerLand, Body: 1, Forward: mathx.Vec3{X: 1}, Built: 1, WeaponTarget: 9},
+			{ID: 9, Def: "bot_raider", Owner: 2, Layer: LayerLand, Body: 1, Forward: mathx.Vec3{Y: 1}, Built: 1},
+		},
+	}
+	if out := roundTrip(t, in); !reflect.DeepEqual(in, out) {
+		t.Fatalf("got %+v want %+v", out, in)
+	}
+}
+
 func TestOrderKindString(t *testing.T) {
 	want := map[OrderKind]string{
 		OrderNone: "none", OrderMove: "move", OrderAttackMove: "attack-move", OrderAttack: "attack",
