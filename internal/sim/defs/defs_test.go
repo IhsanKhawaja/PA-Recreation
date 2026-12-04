@@ -3,6 +3,7 @@ package defs
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -392,6 +393,22 @@ func TestTurretedTable(t *testing.T) {
 	for _, id := range []protocol.DefID{Commander, BotRaider, BotHeavy, AirFighter, AirBomber} {
 		if Get(id).Turreted {
 			t.Errorf("%s should have a fixed weapon", id)
+		}
+	}
+}
+
+// R1: every def has a display Name distinct from its snake_case ID, and no
+// Planetary Annihilation unit names leak into player-facing text.
+func TestDisplayNames(t *testing.T) {
+	banned := []string{"dox", "ant", "bumblebee", "grenadier", "spinner", "hummingbird", "orca", "narwhal", "galata", "fabrication"}
+	for _, d := range All {
+		if d.Name == "" || d.Name == string(d.ID) {
+			t.Errorf("%s: needs a display Name distinct from its ID, got %q", d.ID, d.Name)
+		}
+		for _, b := range banned {
+			if slices.Contains(strings.Fields(strings.ToLower(d.Name)), b) {
+				t.Errorf("%s: display name %q contains PA name %q", d.ID, d.Name, b)
+			}
 		}
 	}
 }
