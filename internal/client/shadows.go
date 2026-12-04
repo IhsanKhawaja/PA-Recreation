@@ -112,7 +112,8 @@ var shadowDecals decalBatch
 // model's parts flattened by shadowProjection (animation poses included),
 // dark and translucent, through the instanced path with no depth writes.
 // Opacity fades across the terminator (shadowFor) and air units are fainter;
-// overlapping parts of one model double up a little (no stencil).
+// each pixel is shaded once (see flushShadows). Called after the other
+// depth-writing draws, since its depth pass would hide ground-level decals.
 func (a *App) drawShadows(alpha float64) {
 	r := a.unitR
 	for i := range r.shadowB {
@@ -157,17 +158,31 @@ func (a *App) drawShadows(alpha float64) {
 	b.draw(a.camView().Pos)
 }
 
-// flushShadows draws the queued shadow instances: one call per (opacity
-// level, mesh), blended, no depth writes.
+// flushShadows draws the queued shadow instances in two passes so every
+// pixel is shaded once (no darker overlaps, within one model or between
+// units): pass 1 writes only depth (nearest shadow fragment per pixel, still
+// depth-tested against everything already drawn); pass 2 draws the color with
+// no depth writes, and the default LEQUAL test lets only that nearest
+// fragment through. One call per (opacity level, mesh) per pass.
 func (r *unitRenderer) flushShadows() {
+	rl.DrawRenderBatchActive()
+	rl.ColorMask(false, false, false, false)
+	r.drawShadowBuckets(rl.NewColor(0, 0, 0, 255), false)
+	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
+	r.drawShadowBuckets(rl.Color{}, true)
+	rl.EnableDepthMask()
+}
+
+func (r *unitRenderer) drawShadowBuckets(col rl.Color, tint bool) {
 	for lvl := range shadowLevels {
-		col := rl.NewColor(0, 0, 0, uint8(255*shadowAlpha*float64(lvl+1)/shadowLevels))
+		if tint {
+			col = rl.NewColor(0, 0, 0, uint8(255*shadowAlpha*float64(lvl+1)/shadowLevels))
+		}
 		for m := range numMeshKinds {
 			if mats := r.shadowB[lvl*int(numMeshKinds)+int(m)]; len(mats) > 0 {
 				r.drawBucket(m, col, mats)
 			}
 		}
 	}
-	rl.EnableDepthMask()
 }
