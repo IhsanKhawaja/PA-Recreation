@@ -348,6 +348,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Round 3 feedback** (Ihsan, 2026-12-03, after V6/U4):
   - [x] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness. *Done: `-terrain` and the style setting are gone; outlines default on, band 0.035 (was 0.07); the lift reuses the previous unit's cell as a hint (not measured at 500 units). Open: decal edge sample, `a.ground`/readout/placement still on the smooth surface.*
+  - [x] **V6c — flat tiles, not terraced** 👁: Ihsan mixed (a) and (b) up and wants (a): smooth land heights with flat-colored hex tiles, thin outlines kept (on by default, 0.035). Restored as the only style (`hextiles.go`); terraced code deleted. Land is the old smooth surface, so unit lift is about 0 on land.
   - [ ] **M1 — stronger metal income** (sim balance): metal feels weak.
   - [ ] **V6b — terraced terrain by default, with thinner outlines** 👁: (b) terraced is the chosen style. Make it the default and delete the smooth-tiles option. Turn tile outlines on by default at half the current thickness.
   - [x] **M1 — stronger metal income** (sim balance): metal feels weak.
