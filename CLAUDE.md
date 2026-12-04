@@ -45,7 +45,10 @@ cmd/simbench/      headless: runs the sim N ticks, prints stats (agents use this
 internal/protocol/ THE CONTRACT: Command and Snapshot types shared by sim and client
 internal/sim/      deterministic game simulation (pure Go, NO raylib import, ever)
 internal/client/   rendering, camera, input, UI (raylib lives only here)
-docs/              ARCHITECTURE.md, DEVLOG.md, TASKS.md
+docs/              ARCHITECTURE.md, DEVLOG.md, TASKS.md, FEEDBACK.md, PA_UNITS.md
+docs/pm/           PM-mode briefs for coding and reviewer subagents
+scripts/pm/        PM helper scripts (refresh.sh: merge main into a PR branch)
+ASKS.md            guessed numbers and open questions waiting on the human
 ```
 
 **Data flow:** client → `[]protocol.Command` → sim.Step() → `protocol.Snapshot` → client renders.
@@ -78,7 +81,8 @@ testable, replayable, and network-ready.
 
 ## Planet & movement
 
-- Planet = icosphere (subdivision level ~5–6). Its cells are both the terrain mesh and the nav graph.
+- Planet = geodesic sphere (frequency N, 10·N²+2 cells; default N=45). Its cells are both the
+  terrain mesh and the nav graph.
 - Terrain height comes from seeded noise. Sea level divides land cells from water cells.
 - "Up" anywhere is the normalized position vector. Units move tangent to the surface and
   are snapped to the terrain height.
@@ -87,6 +91,10 @@ testable, replayable, and network-ready.
 - Air units fly at a fixed altitude above the terrain and ignore passability.
 
 ## Economy rules (flow-based, like PA)
+
+- **Balance source:** Planetary Annihilation's values 1:1 (`docs/PA_UNITS.md`, section 10 is
+  our record). Don't invent scaling factors. If a number isn't known, guess, and add a row to
+  `ASKS.md`.
 
 - Each player has metal and energy: income/sec, storage cap, current stored amount.
 - Builders spend resources *continuously* while building, at a rate set by the item's cost
@@ -102,9 +110,11 @@ testable, replayable, and network-ready.
 - Use instanced drawing per unit type. Target: **500 units at 60 FPS** on an M5 Pro MacBook.
 - Picking: ray–sphere intersection for ground clicks. Box select: project unit positions to
   screen space and test against the rectangle.
-- Controls: left-drag select, right-click command, middle-drag/arrow keys orbit camera, scroll zoom.
+- Controls: left-drag box-selects units (never structures), right-click commands, middle-drag/arrow
+  keys orbit the planet, right-drag rotates only in the solar-system view, scroll zooms (and
+  focuses a body in the solar-system view).
   Letter keys (including WASD) are reserved for hotkeys and never move the camera.
-  Hotkeys: B = build menu, S = stop, A = attack-move.
+  Hotkeys: S = stop, A = attack-move; selecting a builder opens its build menu.
 
 ## Workflow
 
@@ -122,6 +132,27 @@ testable, replayable, and network-ready.
   went wrong, how the human had to steer. (This is the record for the honors project. Be honest.)
 - Keep `docs/TASKS.md` current: check off what's done, add follow-ups you discover.
 - If a task is ambiguous or would take more than about 2 hours, stop and propose a smaller version.
+- **Sim, AI or balance changes** run the 40-seed sweep (`go run ./cmd/simbench -seeds 1-40 -ticks 40000`)
+  on main and the branch: 0 unfinished games, no NaN/panic. If games stall, tune the AI, not
+  the balance numbers.
+- **Visual (👁) PRs** include before/after screenshots that the author has opened and checked
+  actually show the feature, plus frame time at 500 units for anything drawn per unit.
+- Demo/screenshot flags go in their own `cmd/game/demo*.go` files; `cmd/game/main.go` is a
+  merge-conflict hotspot.
+- Merge `origin/main` into your branch before opening the PR and rerun the checks.
+
+## PM mode (delegated work)
+
+When a PM session manages subagents instead of the human (starting prompt: `docs/auto-manager.md`):
+- One task per coding subagent, each in its own worktree and branch; at most 2–3 at once, with
+  non-overlapping files. Briefs: `docs/pm/coder-brief.md` and `docs/pm/reviewer-brief.md`.
+- A fresh small reviewer per PR. It merges with `gh pr merge --match-head-commit`, and may delete
+  the branch afterwards. 👁 and 🔒 PRs wait for the human unless the human pre-approved that
+  round in `docs/TASKS.md`.
+- Open game-design choices go to the human, or, in a pre-approved round, take the most PA-like
+  option and get logged under "Decisions made overnight".
+- A command the permission system denies is never retried through another agent or session.
+  Report it to the human.
 
 ## Commands
 
