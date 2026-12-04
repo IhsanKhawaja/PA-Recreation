@@ -392,7 +392,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Holding right-click with nothing selected and dragging changes the camera's elevation angle.
     - The default view is tilted slightly off top-down, about 6.7° (Ihsan: "about 6.7%"; confirm when reviewing).
     - Right-click with a selection still gives orders.
-  - [ ] **G10: box select picks combat or support by majority** 👁.
+  - [x] **G10: box select picks combat or support by majority** 👁.
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.

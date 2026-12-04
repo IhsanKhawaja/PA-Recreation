@@ -975,3 +975,9 @@ Agent-driven development log. One entry per task.
 Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
 Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03 - G10 box select keeps combat or support
+
+Worked: isSupport (mobile + has a build list, same test as selectionRank) and preferCombatOrSupport in client/selection.go, applied after the G1 units-vs-structures filter and only when mobile units won; shift+drag and click/double-click are untouched. New -demo-box before|after flag for the screenshots.
+Went wrong: a box with only structures never reaches the new filter, by design. Nothing else.
+Steering: PM-delegated subagent, no human steering.
