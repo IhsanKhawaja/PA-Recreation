@@ -15,11 +15,62 @@ func defaultParams() Params {
 
 func TestIcosphereTopology(t *testing.T) {
 	for level := 0; level <= 5; level++ {
-		ico := NewIcosphere(level)
-		if got, want := len(ico.Verts), VertexCount(level); got != want {
+		checkTopology(t, NewIcosphere(level), level, VertexCount(level), 20*(1<<(2*level)))
+	}
+}
+
+// T1: frequency-n geodesic spheres have 10·n²+2 cells and the same topology.
+func TestGeodesicTopology(t *testing.T) {
+	if got := GeodesicVertexCount(45); got != 20252 {
+		t.Fatalf("GeodesicVertexCount(45) = %d, want 20252", got)
+	}
+	if got := GeodesicVertexCount(32); got != VertexCount(5) {
+		t.Fatalf("frequency 32 has %d cells, level 5 has %d", got, VertexCount(5))
+	}
+	for _, n := range []int{1, 2, 3, 7, 23, 45} {
+		checkTopology(t, NewGeodesic(n), n, GeodesicVertexCount(n), 20*n*n)
+		checkWinding(t, NewGeodesic(n))
+	}
+}
+
+// The geodesic mesh is built from slices in a fixed traversal order, so two
+// builds are identical (vertex order, triangles, neighbors).
+func TestGeodesicDeterministic(t *testing.T) {
+	a, b := NewGeodesic(45), NewGeodesic(45)
+	if !reflect.DeepEqual(a, b) {
+		t.Fatal("two NewGeodesic(45) builds differ")
+	}
+	// Pin the order itself, not just run-to-run equality: corners first,
+	// then the first edge's vertices.
+	if a.Verts[0] != NewIcosphere(0).Verts[0] || a.Triangles[0] != 0 {
+		t.Fatalf("unexpected first vertex/triangle: %v %d", a.Verts[0], a.Triangles[0])
+	}
+}
+
+// Cells stay roughly even in size: the largest cell's nearest-neighbor gap
+// is under 1.5× the smallest's (flat-face subdivision bunches cells near the
+// icosahedron's corners a little).
+func TestGeodesicCellSpread(t *testing.T) {
+	g := NewGeodesic(45)
+	lo, hi := math.Inf(1), 0.0
+	for i, nb := range g.Neighbors {
+		for _, j := range nb {
+			d := g.Verts[i].AngleTo(g.Verts[j])
+			lo, hi = math.Min(lo, d), math.Max(hi, d)
+		}
+	}
+	if hi/lo > 1.5 {
+		t.Fatalf("edge length spread %.3f (min %g, max %g)", hi/lo, lo, hi)
+	}
+}
+
+func checkTopology(t *testing.T, ico *Icosphere, level, wantVerts, wantTris int) {
+	t.Helper()
+	{
+		if got, want := len(ico.Verts), wantVerts; got != want {
 			t.Fatalf("level %d: %d verts, want %d", level, got, want)
 		}
-		if got, want := len(ico.Triangles)/3, 20*(1<<(2*level)); got != want {
+		if got, want := len(ico.Triangles)/3, wantTris; got != want {
 			t.Fatalf("level %d: %d tris, want %d", level, got, want)
 		}
 		fives := 0
@@ -51,7 +102,11 @@ func TestIcosphereTopology(t *testing.T) {
 // Triangles must wind counter-clockwise seen from outside (normal points outward),
 // or the client would back-face cull the planet.
 func TestTriangleWinding(t *testing.T) {
-	ico := NewIcosphere(3)
+	checkWinding(t, NewIcosphere(3))
+}
+
+func checkWinding(t *testing.T, ico *Icosphere) {
+	t.Helper()
 	for f := 0; f < len(ico.Triangles); f += 3 {
 		a, b, c := ico.Verts[ico.Triangles[f]], ico.Verts[ico.Triangles[f+1]], ico.Verts[ico.Triangles[f+2]]
 		n := b.Sub(a).Cross(c.Sub(a))
@@ -129,6 +184,14 @@ func TestDeterministic(t *testing.T) {
 func BenchmarkGenerateLevel5(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		Generate(rngFor(1), defaultParams())
+	}
+}
+
+func BenchmarkGenerateFreq45(b *testing.B) {
+	p := defaultParams()
+	p.Freq = 45
+	for range b.N {
+		Generate(rngFor(1), p)
 	}
 }
 

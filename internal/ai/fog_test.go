@@ -74,6 +74,20 @@ func TestAISearchesWhenTheEnemyIsLost(t *testing.T) {
 	for i := range firstWave {
 		sc.add(2, protocol.EntityID(10+i), defs.BotRaider, sc.at(20, float64(i)), 0)
 	}
+	// Put the enemy commander where no metal spot is within reaimDist: next
+	// to one, the wave already heading there rightly keeps its order and the
+	// search issues nothing (T1's terrain has a spot 14 from the antipode).
+	for turn := 0.0; turn < 6; turn += 0.25 {
+		pos := sc.at(1200, turn)
+		near := false
+		for _, c := range sc.td.MetalSpots {
+			near = near || dist(sc.td.Cells[c].Scale(sc.td.Radius), pos) <= reaimDist
+		}
+		if !near {
+			sc.unit(1).Pos = pos
+			break
+		}
+	}
 	last := sc.unit(1).Pos
 	got := army(p.Think(sc.snap(0)))
 	if len(got) != 1 || got[0].Pos != last {

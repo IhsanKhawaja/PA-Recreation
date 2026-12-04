@@ -25,7 +25,18 @@ const (
 	moonSeedSalt2                       = 0xC2B2AE3D27D4EB4F
 	moonMinSubdiv                       = 2
 	moonSubdivBelowHome                 = 1 // half the radius at one level less keeps the home planet's cell size
+	moonMinFreq                         = 4
 )
+
+// moonFreq is the moon's geodesic frequency for a home frequency (T1): half,
+// rounded up, so at half the radius the moon keeps the home cell size
+// (45 → 23: 5292 cells). 0 stays 0 (Subdiv is used).
+func moonFreq(home int) int {
+	if home <= 0 {
+		return 0
+	}
+	return max((home+1)/2, moonMinFreq)
+}
 
 // The sun (S1) sits at the system origin. It is not a Body: nothing lives on
 // it or targets it, it only anchors the home planet's orbit and the client's
@@ -83,6 +94,7 @@ func newMoon(cfg Config) *Body {
 	t := planet.Generate(rng, planet.Params{
 		Radius:        radius,
 		Subdiv:        max(cfg.Subdiv-moonSubdivBelowHome, moonMinSubdiv),
+		Freq:          moonFreq(cfg.Freq),
 		WaterFraction: MoonWaterFraction,
 		MetalSpots:    MoonMetalSpots,
 	})
