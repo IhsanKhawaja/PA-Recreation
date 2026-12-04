@@ -114,6 +114,7 @@ type World struct {
 	deadScratch  []protocol.EntityID // removeDead scratch (combat.go)
 	vis          []bodyVision        // fog of war: per body, per team visibility grids (visibility.go, G7)
 	visTick      uint64              // tick of the last visibility update
+	ghosts       [][]ghost           // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
 	starts       []mathx.Vec3        // per player (index ID-1): planet-local start position on body 1 (known map info)
 	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }

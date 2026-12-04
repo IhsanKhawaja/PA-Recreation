@@ -139,10 +139,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   assisting builders and for factories producing. It is set in `updateConstruction` via `markBuilding`, and
   progress of 0 doesn't count. Neither value is part of `Hash` (both are derived per tick).
   `SnapshotFor(viewer)`, `Snapshot.Viewer`, `Snapshot.Ghosts` and `defs.Def.Vision()` / `DefInfo.VisionRadius`
-  are the fog-of-war contract (G7 below; ghosts stay empty until G8).
+  are the fog-of-war contract (G7 and G8 below).
 - **Fog of war (G7, `visibility.go`):** `World.vis` holds, per body with terrain and per player, one
   `uint64` per terrain cell: 1 + the tick of the last update in which the cell was in that team's vision
-  (0 = never). Visible now = `seen[c] == visTick+1`; the "last seen" tick is already there for G8 ghosts.
+  (0 = never). Visible now = `seen[c] == visTick+1`.
+- **Ghosts (G8, `ghosts.go`):** `World.ghosts` holds, per player, every enemy structure that team has seen
+  (a `protocol.GhostState` as of the last update that saw it, plus its cell), sorted by ID. `updateGhosts`
+  runs at the end of every `updateVision`: visible enemy structures are upserted (LastSeen = visTick), then
+  entries whose cell is visible but which were not refreshed are dropped (the structure is gone). Entries
+  with LastSeen != visTick are the ghosts `SnapshotFor` sends; viewer 0 gets none. Hashed (`hashGhosts`).
+  The client draws them in `internal/client/ghosts.go` (holoBatch per owner, faded team color, hover info,
+  right-click = attack-move to the spot); the AI's `waveTarget` falls back to the nearest ghost.
   `updateVision` runs at tick 0 (`New`) and after every `Step` that leaves `Tick` a multiple of
   `vision.Interval` (4): every unit and structure on a body (finished or not, any layer; air and orbital see
   from the ground point under them) marks `vision.Stamper.Cap(u.Cell, u.Pos.Norm(), u.Def.Vision())`.

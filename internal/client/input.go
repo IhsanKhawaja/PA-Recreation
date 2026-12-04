@@ -213,6 +213,9 @@ func (a *App) handleInput(alpha float64) {
 			if a.hoverUnit >= 0 {
 				st := a.units[a.hoverUnit].state
 				tgt.unit = &st
+			} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
+				g := a.ghosts[i].state
+				tgt.ghost = &g
 			}
 			kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, in.attackMode, shift)
 			if kind == rcMove {

@@ -52,6 +52,7 @@ func main() {
 	demoSel := flag.Int("demo-selection", 0, "with -screenshot: spawn this many combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, and select every own unit (U4 selection panel)")
 	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	demoGhost := flag.String("demo-ghosts", "", "with -screenshot: a scout sees a cluster of enemy structures ('seen'), then walks away so they become ghosts ('ghost'); 'before' is 'ghost' with ghosts hidden, as before G8 (use -ai=false)")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
 	terrainStyle := flag.String("terrain", "", "terrain style, overriding the setting: 'tiles' (smooth heights, flat-colored hex tiles) or 'terraced' (each hex at its own height) (V6)")
@@ -216,6 +217,18 @@ func main() {
 		}
 	}
 
+	// -demo-ghosts spawns enemy structures and a scout beside them, then
+	// walks the scout away so they become ghosts (G8).
+	view := playerView(game, *fog)
+	if *demoGhost != "" && *shot != "" {
+		if dir, ok := demoGhosts(world, game, *demoGhost); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+		if *demoGhost == "before" {
+			view = noGhosts{view}
+		}
+	}
+
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
@@ -235,7 +248,7 @@ func main() {
 			_, g, _ := newGame(*seed, *useAI, *moon, *sun)
 			return playerView(g, *fog)
 		},
-	}, playerView(game, *fog), terrain, world.DefCatalog())
+	}, view, terrain, world.DefCatalog())
 	app.Run()
 }
 
