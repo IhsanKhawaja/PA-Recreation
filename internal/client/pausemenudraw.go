@@ -136,6 +136,9 @@ func (a *App) changeSettings(edit func(*Settings)) {
 	a.settings.normalize()
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)
+	for _, pm := range a.planets {
+		pm.setOutlines(a.tileOutlines())
+	}
 	if a.cfg.SettingsPath == "" {
 		return
 	}

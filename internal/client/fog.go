@@ -90,13 +90,16 @@ func shadeFog(base []uint8, visible []bool, dst []uint8) {
 	for i, v := range visible {
 		r, g, b := float64(base[4*i]), float64(base[4*i+1]), float64(base[4*i+2])
 		if !v {
-			l := 0.3*r + 0.59*g + 0.11*b
-			r = (r + (l-r)*fogDesat) * fogLight
-			g = (g + (l-g)*fogDesat) * fogLight
-			b = (b + (l-b)*fogDesat) * fogLight
+			r, g, b = fogRGB(r, g, b)
 		}
 		dst[4*i], dst[4*i+1], dst[4*i+2], dst[4*i+3] = byteOf(r), byteOf(g), byteOf(b), base[4*i+3]
 	}
+}
+
+// fogRGB darkens and desaturates one color for a cell that is not visible.
+func fogRGB(r, g, b float64) (float64, float64, float64) {
+	l := 0.3*r + 0.59*g + 0.11*b
+	return (r + (l-r)*fogDesat) * fogLight, (g + (l-g)*fogDesat) * fogLight, (b + (l-b)*fogDesat) * fogLight
 }
 
 // updateFog rebuilds every body's fog mask when a new visibility update is

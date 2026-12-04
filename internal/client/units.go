@@ -64,6 +64,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
 			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
 		}
+		local = a.liftLocal(u.Body, local) // onto the drawn tiles (V6)
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
 		v.speed, v.turn, v.backward = speed, turn, backward

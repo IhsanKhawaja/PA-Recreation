@@ -53,6 +53,8 @@ func main() {
 	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
+	terrainStyle := flag.String("terrain", "", "terrain style, overriding the setting: 'tiles' (smooth heights, flat-colored hex tiles) or 'terraced' (each hex at its own height) (V6)")
+	outlines := flag.Bool("outlines", false, "force thin dark tile outlines on (otherwise Settings > Graphics decides)")
 	flag.Parse()
 
 	// Settings (U1) are client-only. Screenshots use the defaults so they
@@ -211,6 +213,7 @@ func main() {
 		DemoPlace: protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders: *demoBuild,
 		DemoOrders:   *demoOrd > 0,
+		TerrainStyle: *terrainStyle, Outlines: *outlines,
 		DemoPause:    *demoPause,
 		DemoDelete:   *demoDel,
 		SettingsPath: *settingsPath,

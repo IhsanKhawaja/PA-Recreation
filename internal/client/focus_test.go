@@ -101,7 +101,7 @@ func TestReframeKeepsRelativeZoom(t *testing.T) {
 }
 
 func TestMoonLandIsGrey(t *testing.T) {
-	green := landColor(0.2)
+	green := biomeColors[biomeGrass]
 	g := moonLand(green)
 	spread := func(c mathx.Vec3) float64 {
 		return math.Max(c.X, math.Max(c.Y, c.Z)) - math.Min(c.X, math.Min(c.Y, c.Z))

@@ -233,7 +233,8 @@ func settingItems(tab settingsTab) []settingItem {
 				get: func(s *Settings) int { return slices.Index(fpsCaps, s.Graphics.FPSCap) },
 				set: func(s *Settings, i int) { s.Graphics.FPSCap = fpsCaps[i] }},
 			{label: "MSAA 4x", kind: kindToggle, note: "restart required", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
-			{label: "Tile outlines", kind: kindToggle, note: "used by hex tiles (V6)", flag: func(s *Settings) *bool { return &s.Graphics.TileOutlines }},
+			{label: "Tile outlines", kind: kindToggle, note: "thin dark tile borders", flag: func(s *Settings) *bool { return &s.Graphics.TileOutlines }},
+			choiceOf("Terrain style", "restart required", []string{"Smooth tiles", "Terraced"}, terrainStyles, func(s *Settings) *string { return &s.Graphics.TerrainStyle }),
 		}
 	case tabAudio:
 		vol := func(label string, f func(*Settings) *float64) settingItem {
