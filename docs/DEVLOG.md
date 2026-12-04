@@ -1176,4 +1176,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 - **Worked:** client-only. `visionoutline.go` marks the cells covered by any selected unit's sight (the fog's own `vision.Stamper` rule) and keeps only the dual-tile edges between a covered and an uncovered cell, so any number of overlapping discs give one outer boundary. `visionoutlinedraw.go` caches the segments per body (rebuilt on selection change or every `vision.Interval` ticks), paints them on the terrain and draws one light-blue decal batch. Test covers single disc, stacked units (same edge count), union shorter than two separate rings, zero radius. Screenshots with 1 and 65 selected checked by eye. Frame time outline on vs off at 125 and 505 units selected: 17.5 vs 17.6 ms and 18.6 vs 18.4 ms (screenshot runs are vsync-capped near 60 Hz, so only "no measurable cost" is claimed).
 - **Went wrong:** first line width (2 px) was too faint at far zoom; raised to 3.5 px.
+
+## 2026-12-04 - G13: start on your commander
+- **Worked:** client-only. `startfocus.go`: `findCommander` (pure, tested) and `App.FocusOwnCommander(sel)` set the camera direction to the commander position and select it. Called at the end of `NewApp` (no main menu), after the setup menu Start, and after a restart. AI-vs-AI: centers on player 1 commander, selects nothing. Screenshot `docs/screenshots/g13-start.png`.
+- **Went wrong:** nothing notable. G12 must call `FocusOwnCommander(true)` after landing.
 - **Steering:** PM-delegated subagent, no human steering.

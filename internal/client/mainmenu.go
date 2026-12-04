@@ -79,6 +79,7 @@ func (a *App) menuFrame() {
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
 		a.menu.screen = mmOff
+		a.FocusOwnCommander(!st.AIvsAI) // G13: spectating only centers
 	case maReturn:
 		if a.cfg.MenuBackground == nil {
 			return
