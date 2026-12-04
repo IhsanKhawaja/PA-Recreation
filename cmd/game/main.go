@@ -40,6 +40,7 @@ func main() {
 	demoOver := flag.String("demo-gameover", "", "with -screenshot: end the game before the window opens: 'victory', 'defeat' or 'draw' for player 1")
 	demoXfer := flag.String("demo-transfer", "", "with -screenshot: a lander flies to the moon: 'transit' (halfway, home view) , 'landed' (fabricator building on the moon; add -focus 2) or 'ready' (lander built, not sent: with -focus 2 -demo-target water|land shows the landing preview)")
 	lineup := flag.Bool("demo-lineup", false, "show every unit and structure model side by side instead of the game (works with -screenshot)")
+	demoAimF := flag.Bool("demo-aim", false, "with -screenshot: three tanks drive past two enemy bots while their turrets and a defense turret track them (A2)")
 	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
@@ -121,7 +122,7 @@ func main() {
 		if *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 			if *dist == 0 {
-				*dist = 1.5
+				*dist = 1.3
 			}
 		}
 	}
@@ -132,6 +133,17 @@ func main() {
 	if *demoAirF && *shot != "" {
 		if dir, ok := demoAir(world, game); ok && *yaw == 0 && *pitch == 0 {
 			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
+	// -demo-aim spawns tanks, a defense turret and enemy bots next to each
+	// other and starts the tanks driving past the bots (A2 turret aim).
+	if *demoAimF && *shot != "" {
+		if dir, ok := demoAim(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+			if *dist == 0 {
+				*dist = 1.3
+			}
 		}
 	}
 
