@@ -276,8 +276,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G7 sweep): seed 4 had two naval destroyers stuck for 30 s on a sim-inserted engage order toward a target out of reach over water (the game still ended). This is the engage leash/pathing for naval units, not fog logic.
     - [ ] Follow-up (G7): units in interplanetary transit are invisible to everyone but their owner (no grid for space). Revisit with an orbital/space vision rule.
     - [ ] Follow-up (G7): the client's death/impact flash is skipped for anything that vanishes next to a fogged cell (it may have just left sight), so kills at the edge of vision don't flash.
-    - [ ] Follow-up (G7, for G8): the grid already stores "last seen" per cell (`bodyVision.seen` holds 1 + the update tick, see `visibility.go`). Ghosts need the structure list as last seen, plus an "is this spot visible now" check (`CellVisible`).
-  - [ ] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
+    - [x] Follow-up (G7, for G8): the grid already stores "last seen" per cell (`bodyVision.seen` holds 1 + the update tick, see `visibility.go`). Ghosts need the structure list as last seen, plus an "is this spot visible now" check (`CellVisible`).
+  - [x] **G8** — ghosts 🔒 (last-seen snapshots) of enemy structures (needs G7).
+    - [ ] Follow-up (G8): ghosts are hover-only (like enemy units, they can't be selected). If an info panel for enemies is ever added, show ghosts there too.
+    - [ ] Follow-up (G8): the AI uses ghosts only as wave targets (after the commander and visible structures). Its structure placement (`p.structs`) still ignores them; see the G7 placement follow-up above.
+    - [ ] Follow-up (G8): ghost memory is never trimmed for a player who is eliminated; harmless (the game ends at one player left) but grows with team count if teams come later.
   - [x] **G9** — delete your own structures 🔒, with a confirmation and no refund (needs P1, and U1 for the keybind).
     - [ ] Follow-up (G9): the delete dialog is modal for keys only. Mouse clicks still select and order while it is open; it keeps the IDs it opened with. Consider closing it when the selection changes.
     - [ ] Follow-up (G9): no refund. Revisit with reclaim (FEEDBACK decision table).

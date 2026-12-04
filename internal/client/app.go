@@ -107,6 +107,8 @@ type App struct {
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
+	ghosts     []ghostView                         // this frame's ghosts of enemy structures (ghosts.go, G8)
+	hoverGhost int                                 // index into ghosts under the cursor (no unit hovered), -1 if none
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
 	fakeBody   protocol.BodyID                     // body the fake units live on
@@ -145,7 +147,7 @@ const maxStepsPerFrame = 5
 // New creates an App. terrain (every body's terrain) and catalog (every
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
-	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}}
+	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
 		if err != nil {
@@ -299,6 +301,7 @@ func (a *App) Run() {
 		a.cam.Target = vec(a.bodyPos(a.focus, alpha))
 		a.cam.Update(frame, a.bodyRadius(a.focus), a.camControls(paused))
 		a.units = a.interpolateUnits(alpha, a.units[:0])
+		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.anim.update(a.units, animStep(frame, paused))
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
@@ -312,6 +315,7 @@ func (a *App) Run() {
 			alpha = 0
 			a.anim.reset()
 			a.units = a.interpolateUnits(alpha, a.units[:0])
+			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
 		a.draw(alpha)
 
@@ -350,6 +354,7 @@ func (a *App) restart() {
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.hoverUnit = -1
+	a.hoverGhost = -1
 	a.combat.fx = a.combat.fx[:0]
 	a.combat.shots = a.combat.shots[:0]
 	a.updateFog(true)
@@ -405,8 +410,11 @@ func (a *App) updateHover(alpha float64) {
 	// A unit in front of the terrain hit takes precedence.
 	a.hoverUnit = -1
 	nd := dir.Norm()
+	a.hoverGhost = -1
 	if i, t := a.pickUnit(origin, nd); i >= 0 && t < bestDist {
 		a.hoverUnit = i
+	} else if i, t := a.pickGhost(origin, nd); i >= 0 && t < bestDist {
+		a.hoverGhost = i // ghosts.go (G8): hover info only
 	}
 }
 
@@ -431,6 +439,7 @@ func (a *App) draw(alpha float64) {
 	a.drawOrderLines(alpha) // orderlines.go (V2)
 	a.drawSelection(alpha)
 	a.drawPlacementGhost(alpha)
+	a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
 	a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
 	rl.EndMode3D()
 	a.drawBars()
@@ -452,6 +461,8 @@ func (a *App) draw(alpha float64) {
 	}
 	if a.hoverUnit >= 0 {
 		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
+	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
+		rl.DrawText(describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate), 12, 102, 18, rl.LightGray)
 	}
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
