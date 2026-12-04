@@ -1,0 +1,142 @@
+package client
+
+import (
+	"fmt"
+	"strings"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Drawing atmospheres (AT1). The math and the reasoning are in atmosphere.go;
+// atmoFS mirrors atmoGlow there.
+
+const atmoVS = `#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+uniform mat4 matModel;
+out vec3 fragPos;
+void main() {
+    fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+`
+
+const atmoFSSrc = `#version 330
+in vec3 fragPos;
+uniform vec3 camPos;
+uniform vec3 center;
+uniform vec3 sunPos;
+uniform float inner;
+uniform float outer;
+uniform float density;
+uniform vec3 dayColor;
+out vec4 finalColor;
+vec2 raySphere(vec3 o, vec3 d, float r) {
+    vec3 oc = o - center;
+    float b = dot(oc, d);
+    float disc = b * b - (dot(oc, oc) - r * r);
+    if (disc < 0.0) return vec2(1.0, -1.0);
+    float s = sqrt(disc);
+    return vec2(-b - s, -b + s);
+}
+void main() {
+    vec3 d = normalize(fragPos - camPos);
+    vec2 t = raySphere(camPos, d, outer);
+    if (t.y <= 0.0 || t.x > t.y) discard;
+    float t0 = max(t.x, 0.0);
+    float t1 = t.y;
+    vec2 g = raySphere(camPos, d, inner);
+    if (g.x <= g.y && g.x > t0) t1 = min(t1, g.x);
+    float frac = clamp((t1 - t0) / (2.0 * sqrt(outer * outer - inner * inner)), 0.0, 1.0);
+    vec3 mid = camPos + d * (0.5 * (t0 + t1));
+    float mu = dot(normalize(mid - center), normalize(sunPos - mid));
+    float limb = (1.0 - exp(-CHORD_GAIN * frac)) / (1.0 - exp(-CHORD_GAIN));
+    float sunW = NIGHT_FLOOR + (1.0 - NIGHT_FLOOR) * smoothstep(DAY_LO, DAY_HI, mu);
+    vec3 lit = mix(vec3(SUNSET), dayColor, smoothstep(SUNSET_LO, SUNSET_HI, mu));
+    vec3 col = mix(dayColor * NIGHT_FACTOR, lit, smoothstep(DAY_LO, 0.05, mu));
+    finalColor = vec4(col, density * limb * sunW);
+}
+`
+
+// atmoFS is atmoFSSrc with the atmosphere.go constants filled in.
+var atmoFS = strings.NewReplacer(
+	"CHORD_GAIN", glf(atmoChordGain),
+	"NIGHT_FLOOR", glf(atmoNightFloor),
+	"NIGHT_FACTOR", glf(atmoNightFactor),
+	"DAY_LO", glf(atmoDayLo),
+	"DAY_HI", glf(atmoDayHi),
+	"SUNSET_LO", glf(atmoSunsetLo),
+	"SUNSET_HI", glf(atmoSunsetHi),
+	"SUNSET", glf(atmoSunset.X)+", "+glf(atmoSunset.Y)+", "+glf(atmoSunset.Z),
+).Replace(atmoFSSrc)
+
+func glf(v float64) string { return fmt.Sprintf("%.4f", v) }
+
+// atmoRenderer owns the shell mesh and shader, shared by every body with air.
+type atmoRenderer struct {
+	mesh   rl.Mesh
+	mat    rl.Material
+	shader rl.Shader
+	locs   struct{ cam, center, sun, inner, outer, density, color int32 }
+}
+
+func newAtmoRenderer() (*atmoRenderer, error) {
+	sh := rl.LoadShaderFromMemory(atmoVS, atmoFS)
+	if !rl.IsShaderValid(sh) {
+		return nil, fmt.Errorf("client: atmosphere shader failed to compile (see raylib log)")
+	}
+	r := &atmoRenderer{shader: sh, mesh: rl.GenMeshSphere(1, atmoSegments, atmoSegments)}
+	r.mat = rl.LoadMaterialDefault()
+	r.mat.Shader = sh
+	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
+	r.locs.cam, r.locs.center, r.locs.sun = loc("camPos"), loc("center"), loc("sunPos")
+	r.locs.inner, r.locs.outer, r.locs.density, r.locs.color = loc("inner"), loc("outer"), loc("density"), loc("dayColor")
+	return r, nil
+}
+
+// unload frees the mesh and the material (which unloads the shader with it).
+func (r *atmoRenderer) unload() {
+	rl.UnloadMesh(&r.mesh)
+	rl.UnloadMaterial(r.mat)
+}
+
+func v3f(v mathx.Vec3) []float32 { return []float32{float32(v.X), float32(v.Y), float32(v.Z)} }
+
+// drawAtmospheres draws every body's air shell. Call it last in the world
+// pass, after all opaque and translucent geometry: back faces only, depth
+// test on, depth writes off, additive.
+func (a *App) drawAtmospheres(alpha float64) {
+	r := a.atmo
+	if r == nil {
+		return
+	}
+	cam := mvec(a.camera3D().Position)
+	sun := sunPosition(a.curr)
+	rl.DrawRenderBatchActive() // flush batched shapes before the cull state changes
+	rl.DisableDepthMask()
+	rl.SetCullFace(0) // RL_CULL_FACE_FRONT: draw only the far side of the shell
+	rl.BeginBlendMode(rl.BlendAdditive)
+	for _, pm := range a.planets {
+		inner, outer, ok := atmoShell(pm.terrain)
+		if !ok {
+			continue
+		}
+		c := a.bodyPos(pm.body, alpha)
+		at := pm.terrain.Atmosphere
+		rl.SetShaderValue(r.shader, r.locs.cam, v3f(cam), rl.ShaderUniformVec3)
+		rl.SetShaderValue(r.shader, r.locs.center, v3f(c), rl.ShaderUniformVec3)
+		rl.SetShaderValue(r.shader, r.locs.sun, v3f(sun), rl.ShaderUniformVec3)
+		rl.SetShaderValue(r.shader, r.locs.inner, []float32{float32(inner)}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(r.shader, r.locs.outer, []float32{float32(outer)}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(r.shader, r.locs.density, []float32{float32(at.Density)}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(r.shader, r.locs.color, v3f(at.Color), rl.ShaderUniformVec3)
+		s := float32(outer)
+		m := rl.MatrixMultiply(rl.MatrixScale(s, s, s), rl.MatrixTranslate(float32(c.X), float32(c.Y), float32(c.Z)))
+		rl.DrawMesh(r.mesh, r.mat, m)
+	}
+	rl.EndBlendMode()
+	rl.SetCullFace(1) // RL_CULL_FACE_BACK, raylib's default
+	rl.EnableDepthMask()
+}

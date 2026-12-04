@@ -28,6 +28,15 @@ const (
 	moonMinFreq                         = 4
 )
 
+// HomeAtmosphere is the home planet's air shell (AT1): a thin blue layer.
+// The moon has none (zero value). Render-only: the sim never reads it, so it
+// is not part of Hash().
+var HomeAtmosphere = protocol.Atmosphere{
+	Height:  0.06,
+	Density: 0.85,
+	Color:   mathx.V3(0.35, 0.62, 1.0),
+}
+
 // moonFreq is the moon's geodesic frequency for a home frequency (T1): half,
 // rounded up, so at half the radius the moon keeps the home cell size
 // (45 → 23: 5292 cells). 0 stays 0 (Subdiv is used).

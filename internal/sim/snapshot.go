@@ -261,6 +261,7 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 		Triangles:  slices.Clone(t.Triangles),
 		Neighbors:  nb,
 		MetalSpots: slices.Clone(t.MetalSpots),
+		Atmosphere: b.Atmosphere,
 	}, true
 }
 

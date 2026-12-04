@@ -433,6 +433,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 4. **Once P1 is merged:** V2, G5 → G6, G7 → G8, G9, V3.
 5. **Last:** V6.
 
+## Round 6 feedback
+
+- [x] **AT1 👁🔒: atmospheres on non-moon planets.** Additive `protocol.TerrainData.Atmosphere` (height, density, color; zero = airless), set from `sim.HomeAtmosphere` on body 1, none on the moon. Client draws a 1.06 R shell (`internal/client/atmosphere*.go`): analytic chord-length limb glow, blue by day, red at the terminator, faint night rim; back faces only, depth test on, no depth writes, additive, so units and decals are never covered. From inside the shell it becomes a sky over the horizon.
+  - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). It could key off `Atmosphere.HasAir()` or a per-body palette instead.
+  - [ ] Follow-up (AT1): no haze over the terrain itself at low altitude (optional in the brief); the moon's eclipse shadow does not darken the air.
+
 ## Phase 4 — Wrap (hours 34–36)
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.

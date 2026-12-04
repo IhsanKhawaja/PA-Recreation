@@ -58,6 +58,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - `Snapshot()` and `Terrain()` return deep copies, so the client can never alias sim memory.
 - Static data (terrain as `TerrainData`, definitions as `DefInfo`) is sent once rather than in
   every snapshot. The client never imports `sim/defs`.
+- A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
+  set per body in the sim (`sim.HomeAtmosphere`). The client draws it last in the world pass
+  (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
 

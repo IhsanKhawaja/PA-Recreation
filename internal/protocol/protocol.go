@@ -288,7 +288,22 @@ type TerrainData struct {
 	Triangles  []int32      // index triples into Cells
 	Neighbors  [][]int32    // cell adjacency
 	MetalSpots []int32      // cell indices
+
+	// Atmosphere is the body's air shell, drawn by the client (AT1). The
+	// zero value means airless (a moon).
+	Atmosphere Atmosphere
 }
+
+// Atmosphere describes a body's air shell (AT1). It is static, like the
+// rest of TerrainData, and only affects rendering.
+type Atmosphere struct {
+	Height  float64    // shell top above Radius, as a fraction of Radius; 0 = no atmosphere
+	Density float64    // peak opacity of the limb glow, 0..1
+	Color   mathx.Vec3 // day-side scattering color, 0..1 per channel
+}
+
+// HasAir reports whether the atmosphere is drawn at all.
+func (a Atmosphere) HasAir() bool { return a.Height > 0 && a.Density > 0 }
 
 // DefKind says whether a definition is a mobile unit or a structure.
 type DefKind uint8
