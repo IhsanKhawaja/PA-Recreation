@@ -15,8 +15,14 @@ import (
 // (its corner ring walks all the cell's triangles once), convex, wound
 // counter-clockwise from outside, and its edges shared with the right neighbor.
 func TestDualTiles(t *testing.T) {
-	for _, level := range []int{0, 1, 3, 5} {
-		ico := planet.NewIcosphere(level)
+	// level >= 100: geodesic frequency level-100 (T1)
+	for _, level := range []int{0, 1, 3, 5, 107, 145} {
+		var ico *planet.Icosphere
+		if level >= 100 {
+			ico = planet.NewGeodesic(level - 100)
+		} else {
+			ico = planet.NewIcosphere(level)
+		}
 		d := geo.NewDual(ico.Verts, ico.Triangles)
 		if len(d.Tiles) != len(ico.Verts) || len(d.Corners) != len(ico.Triangles)/3 {
 			t.Fatalf("level %d: %d tiles for %d cells, %d corners for %d triangles", level, len(d.Tiles), len(ico.Verts), len(d.Corners), len(ico.Triangles)/3)

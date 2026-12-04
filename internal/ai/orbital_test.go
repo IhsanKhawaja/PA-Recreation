@@ -267,10 +267,10 @@ func builds(cmds []protocol.Command) []protocol.Command {
 // placeNear spawns a finished def for owner on the valid site (World.CanPlace)
 // nearest to center that is at least minDist (surface distance) from it.
 // Metal extractors only consider metal spots; sites closer to avoid than to
-// center (e.g. near the enemy start) are skipped. It fails the test if
-// no site qualifies.
-func placeNear(t *testing.T, w *sim.World, owner protocol.PlayerID, id protocol.DefID, center, avoid mathx.Vec3, minDist float64) {
-	t.Helper()
+// center (e.g. near the enemy start) are skipped. It returns false if no
+// site qualifies: the caller treats that seed as a miss (T1: a terrain
+// can have too few metal spots on one side).
+func placeNear(w *sim.World, owner protocol.PlayerID, id protocol.DefID, center, avoid mathx.Vec3, minDist float64) bool {
 	td, _ := w.Terrain(1)
 	def := defs.Get(id)
 	cells := make([]int32, 0, len(td.Cells))
@@ -294,9 +294,10 @@ func placeNear(t *testing.T, w *sim.World, owner protocol.PlayerID, id protocol.
 		}
 	}
 	if best < 0 {
-		t.Fatalf("setup: no site for %s near player %d", id, owner)
+		return false
 	}
 	w.SpawnUnit(def, owner, 1, td.Cells[best])
+	return true
 }
 
 // orbitalSeeds are the terrains TestAIUsesOrbital builds its scenario on.
@@ -349,16 +350,20 @@ func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
 	w, d := newGame(t, seed, 1, 2)
 	home1 := w.Unit(w.Players[0].Commander).Pos
 	home2 := w.Unit(w.Players[1].Commander).Pos
+	placed := true
 	for range orbitAfter + 1 {
-		placeNear(t, w, 2, defs.MetalExtractor, home2, home1, 0)
+		placed = placed && placeNear(w, 2, defs.MetalExtractor, home2, home1, 0)
 	}
 	for _, id := range []protocol.DefID{defs.BotFactory, defs.VehicleFactory, defs.EnergyPlant, launcher} {
-		placeNear(t, w, 2, id, home2, home1, 40)
+		placed = placed && placeNear(w, 2, id, home2, home1, 40)
 	}
 	for range orbitAfter - 3 {
-		placeNear(t, w, 1, defs.MetalExtractor, home1, home2, 0)
+		placed = placed && placeNear(w, 1, defs.MetalExtractor, home1, home2, 0)
 	}
-	placeNear(t, w, 1, defs.EnergyPlant, home1, home2, 40)
+	placed = placed && placeNear(w, 1, defs.EnergyPlant, home1, home2, 40)
+	if !placed {
+		return false, "setup: too few sites on one side of this terrain"
+	}
 	for _, p := range w.Players {
 		w.Unit(p.Commander).Health = 1e7
 	}

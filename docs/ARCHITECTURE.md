@@ -29,7 +29,7 @@ imports raylib, the client or the AI.
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
 | `internal/vision` | The fog-of-war rule (G7), shared by sim (authoritative grid) and client (its own mask): `Stamper.Cap(start, dir, r)` lists the cells within vision radius `r` (straight-line distance on the body's base radius, breadth-first from the unit's cell), and `Interval` (4) is the update cadence. In `fmaDirs`. | mathx |
-| `internal/sim/planet` | Icosphere, seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
+| `internal/sim/planet` | Icosphere (`NewIcosphere`, 4× per level) and geodesic sphere (`NewGeodesic`, 10·n²+2 cells; the default since T1: n = 45, 20252 cells), seeded noise, sea level, metal spots; `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability, connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
 | `internal/sim/defs` | Data-driven unit/structure table: `Def`, `All`, `Get`, `Catalog`, `Validate`. 8 structures and 15 units (incl. the orbital launcher and 2 orbital units), with a balance-intent comment block. | protocol |
@@ -68,7 +68,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, `Terrain *planet.Planet`,
   `Nav *nav.Mesh` (built from the terrain at load), and an optional `Orbit`. There is no global planet. Code looks bodies up with `World.Body(id)`.
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
-  an icosphere one level coarser (the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
+  half the home geodesic frequency (T1: 23 vs 45, 5292 cells; the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
   terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns
   and all later world RNG draws are identical with or without it (`simbench -seeds` output is byte-identical
   either way). `Orbit{Parent, Radius, PeriodTicks, Phase, Inclination}`: radius 4 × home (2000), period 7200

@@ -17,7 +17,8 @@ import (
 func main() {
 	ticks := flag.Int("ticks", 6000, "number of ticks to simulate")
 	seed := flag.Uint64("seed", 1, "world seed")
-	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level (0 = default)")
+	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level instead of the default geodesic frequency (0 = default)")
+	freq := flag.Int("freq", 0, "home planet geodesic frequency, 10·n²+2 cells (0 = default 45)")
 	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
@@ -33,6 +34,10 @@ func main() {
 	cfg.Sun = *sun
 	if *subdiv > 0 {
 		cfg.Subdiv = *subdiv
+		cfg.Freq = 0
+	}
+	if *freq > 0 {
+		cfg.Freq = *freq
 	}
 
 	if *seeds != "" {

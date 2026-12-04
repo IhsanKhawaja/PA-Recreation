@@ -15,7 +15,8 @@ import (
 // Params controls terrain generation.
 type Params struct {
 	Radius        float64 // base radius
-	Subdiv        int     // icosphere level
+	Subdiv        int     // icosphere level (used when Freq is 0)
+	Freq          int     // geodesic frequency: 10·Freq²+2 cells; 0 = use Subdiv (T1)
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // desired number of metal spots (on land)
 	Relief        float64 // max height deviation as a fraction of Radius; 0 = default
@@ -43,7 +44,12 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	if p.Relief == 0 {
 		p.Relief = defaultRelief
 	}
-	ico := NewIcosphere(p.Subdiv)
+	var ico *Icosphere
+	if p.Freq > 0 {
+		ico = NewGeodesic(p.Freq)
+	} else {
+		ico = NewIcosphere(p.Subdiv)
+	}
 	pl := &Planet{
 		Radius:    p.Radius,
 		Cells:     ico.Verts,
