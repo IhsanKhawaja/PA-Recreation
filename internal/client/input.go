@@ -15,6 +15,7 @@ type inputState struct {
 	sel        selection
 	projected  []projectedUnit // this frame's units in screen space
 	dragging   bool            // left button is down
+	tilting    bool            // right button is down with nothing selected: dragging tilts the camera (CAM2)
 	dragStart  screenPt
 	clicks     clickTracker // double-click detection (G2)
 	attackMode bool         // A was pressed: the next right-click is an attack-move
@@ -59,7 +60,7 @@ func shiftDown() bool { return rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.
 
 // camView returns the current camera in sim vector types.
 func (a *App) camView() camView {
-	c := a.cam.Camera3D()
+	c := a.camera3D()
 	pos, target := mvec(c.Position), mvec(c.Target)
 	fwd := target.Sub(pos).Norm()
 	right := fwd.Cross(mvec(c.Up)).Norm()
@@ -75,10 +76,15 @@ func (a *App) handleInput(alpha float64) {
 		a.spectatorInput()
 		return
 	}
+	if a.sys.on { // CAM1: commands and selection are disabled in system view
+		in.dragging, in.placeShown, in.landingShown = false, false, false
+		in.sel = in.sel.prune(a.curr.Units, localPlayer)
+		return
+	}
 	a.demoSetup()
 	in.sel = in.sel.prune(a.curr.Units, localPlayer)
 
-	cam := a.cam.Camera3D()
+	cam := a.camera3D()
 	project := func(p mathx.Vec3) screenPt {
 		s := rl.GetWorldToScreen(vec(p), cam)
 		return screenPt{float64(s.X), float64(s.Y)}
@@ -204,6 +210,7 @@ func (a *App) handleInput(alpha float64) {
 		case overUI:
 		case in.placing != "":
 			in.placing = ""
+		case in.tilting: // nothing selected: the drag tilts the camera (tiltInput); a bare click does nothing
 		default:
 			// Attack, assist, rally or move, by selection and target (rightclick.go).
 			tgt := rightClickTarget{ground: a.hover.ok}

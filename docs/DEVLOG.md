@@ -987,3 +987,9 @@ Steering: PM-delegated subagent, no human steering.
 Worked: isSupport (mobile + has a build list, same test as selectionRank) and preferCombatOrSupport in client/selection.go, applied after the G1 units-vs-structures filter and only when mobile units won; shift+drag and click/double-click are untouched. New -demo-box before|after flag for the screenshots.
 Went wrong: a box with only structures never reaches the new filter, by design. Nothing else.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03: CAM1 + CAM2 (system camera, right-drag tilt)
+
+- **Worked:** `systemcam.go` holds pure mode/route logic (zoom thresholds with hysteresis, right-press routing) plus a blended camera (`App.camera3D`) used everywhere that projects or picks. Tilt pivots around the ground point under the camera.
+- **Went wrong:** the first tilt rotated the view about the camera, so the planet slid off screen at 50 degrees; switched to swinging the camera around the surface point.
+- **Steering:** PM-delegated subagent, no human steering.

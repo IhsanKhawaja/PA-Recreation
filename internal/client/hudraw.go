@@ -369,7 +369,7 @@ func (a *App) demoMouse(alpha float64) {
 	}
 	pm := a.planets[i]
 	td := &pm.terrain
-	cam := a.cam.Camera3D()
+	cam := a.camera3D()
 	camPos := mvec(cam.Position)
 	center := a.bodyPos(pm.body, alpha)
 	sc := screenPt{float64(rl.GetScreenWidth()) / 2, float64(rl.GetScreenHeight()) / 2}

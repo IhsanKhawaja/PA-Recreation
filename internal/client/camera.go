@@ -15,9 +15,25 @@ type OrbitCamera struct {
 	Dist    float64
 	MinDist float64
 	MaxDist float64
+	Radius  float64 // body radius: the tilt pivots on the surface point below the camera
+	Tilt    float64 // radians the view leans off straight-down toward the horizon (CAM2)
 }
 
 const maxPitch = 1.45 // ~83°
+
+// Tilt (CAM2): at 0 the camera looks straight down at the ground under the
+// screen center. A tilt swings the camera around that ground point, toward
+// the horizon.
+const (
+	defaultTilt = 6.7 * math.Pi / 180 // base view: ~6.7° off straight down
+	maxTilt     = 70 * math.Pi / 180
+)
+
+// clampTilt keeps a tilt within [0, maxTilt].
+func clampTilt(t float64) float64 { return math.Max(0, math.Min(maxTilt, t)) }
+
+// tiltDragRate is radians of tilt per pixel of right-drag.
+const tiltDragRate = 0.005
 
 // NewOrbitCamera frames a body of the given radius.
 func NewOrbitCamera(radius float64) OrbitCamera {
@@ -26,7 +42,9 @@ func NewOrbitCamera(radius float64) OrbitCamera {
 		Pitch:   0.35,
 		Dist:    radius * 3.2,
 		MinDist: radius * 1.12,
-		MaxDist: radius * 6,
+		MaxDist: radius * planetMaxZoom,
+		Tilt:    defaultTilt,
+		Radius:  radius,
 	}
 }
 
@@ -37,7 +55,7 @@ func (c *OrbitCamera) Reframe(oldR, newR float64) {
 		return
 	}
 	fresh := NewOrbitCamera(newR)
-	c.MinDist, c.MaxDist = fresh.MinDist, fresh.MaxDist
+	c.MinDist, c.MaxDist, c.Radius = fresh.MinDist, fresh.MaxDist, newR
 	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist/oldR*newR))
 }
 
@@ -131,9 +149,22 @@ func (c *OrbitCamera) Camera3D() rl.Camera3D {
 		float32(c.Dist*sp),
 		float32(c.Dist*cp*math.Sin(c.Yaw)),
 	)
+	pos := rl.Vector3Add(c.Target, off)
+	target := c.Target
+	if c.Tilt != 0 && c.Radius > 0 {
+		// Pivot around the surface point under the camera: the camera swings
+		// toward the screen-down side, still looking at that point.
+		n := rl.Vector3Normalize(off)
+		up := rl.NewVector3(0, 1, 0)
+		u := rl.Vector3Normalize(rl.Vector3Subtract(up, rl.Vector3Scale(n, rl.Vector3DotProduct(up, n))))
+		surf := rl.Vector3Add(c.Target, rl.Vector3Scale(n, float32(c.Radius)))
+		h := float32(math.Max(c.Dist-c.Radius, 0))
+		dir := rl.Vector3Subtract(rl.Vector3Scale(n, float32(math.Cos(c.Tilt))), rl.Vector3Scale(u, float32(math.Sin(c.Tilt))))
+		pos, target = rl.Vector3Add(surf, rl.Vector3Scale(dir, h)), surf
+	}
 	return rl.Camera3D{
-		Position:   rl.Vector3Add(c.Target, off),
-		Target:     c.Target,
+		Position:   pos,
+		Target:     target,
 		Up:         rl.NewVector3(0, 1, 0),
 		Fovy:       45,
 		Projection: rl.CameraPerspective,
