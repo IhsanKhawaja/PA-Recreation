@@ -26,7 +26,9 @@ records the process and the lessons learned applying them. Written at the end of
 | Process (this file) | `docs/WORKFLOW.md` |
 | Session transcripts | `Chats/` |
 | Screenshots for PRs | `docs/screenshots/` |
-| PR review checklist (reviewer subagent) | `docs/reviewer.md`. As of 2026-12-03 it's only in Ihsan's local main checkout, not pushed; commit it so other sessions can read it |
+| PR review checklist (reviewer subagent) | `docs/reviewer.md` |
+| PM mode: starting prompt, coder/reviewer briefs, refresh script | `docs/auto-manager.md`, `docs/pm/`, `scripts/pm/refresh.sh` |
+| Guessed balance numbers waiting on Ihsan | `ASKS.md` |
 
 ## Lane ownership (who edits what) — Phase 1, now historical
 Use this as a map of who built what. The still-binding parts are the additive-only rule for
@@ -139,6 +141,21 @@ main unless a major issue, real conflict or important decision comes up. Then it
   `CmdCancelQueue` `Append`).
 - Check its report against GitHub before relaying it. Its findings have been accurate, but status can be stale (the #19 case above). It also
   stopped correctly on a same-line TASKS conflict between two docs PRs that agreed (#25 vs #26).
+
+## PM mode (from 2026-12-03)
+
+A PM session manages the work instead of lane sessions: it spawns one coding subagent per task
+(worktree, branch, PR), a fresh small reviewer per PR, and keeps docs-only conflicts out of the
+way with `scripts/pm/refresh.sh`. Briefs are in `docs/pm/`; the starting prompt is
+`docs/auto-manager.md`. What worked:
+- One task per agent, at most 2–3 in parallel, chosen so their files don't overlap.
+- Fresh reviewers (Haiku) per PR instead of one long-lived reviewer (resumes re-send the whole
+  context).
+- Merging with `--match-head-commit` so a push after the review is never merged unseen.
+- 👁 PRs carry screenshots the agent has opened itself; several "done" PRs had screenshots that
+  didn't show the feature (noon instead of dusk, invisible icons), caught only by looking.
+- `cmd/game/main.go` and `docs/DEVLOG.md` are the conflict hotspots; demo flags go in their own
+  `cmd/game/demo*.go` files.
 
 ## Lanes after Phase 1
 Phase 1 is complete (#1–#10 closed) and the per-lane agents are retired (2026-12-03). The ownership

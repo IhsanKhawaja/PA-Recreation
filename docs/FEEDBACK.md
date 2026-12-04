@@ -474,6 +474,114 @@ in parallel from the start.)
 
 ---
 
-## Round 2
+## Rounds 2–6
 
-*(more feedback coming, to be appended here)*
+Rounds 2–6 were given in chat and recorded directly as task lines in `docs/TASKS.md`
+(sections "Round 3 feedback" to "Round 6 feedback"). All of them are done.
+
+---
+
+## Round 7 (Ihsan, 2026-12-04, before the overnight run)
+
+**Pre-approved.** Ihsan approved every Round 7 item in advance because he is asleep while they
+are built. The reviewer may merge Round 7 PRs marked 👁 (after opening the screenshots and
+checking they show the feature) and 🔒 (additive protocol changes only) without waiting for him.
+When an item leaves a game-design choice open, pick the option that best matches Planetary
+Annihilation, record it in the PR, and add it to "Decisions made overnight" in `docs/TASKS.md`
+so he can reverse it in the morning. CLAUDE.md, the determinism rules and the done checks still
+apply in full.
+
+### SC1 — Feasibility scope for the next big features (docs only)
+Write `docs/SCOPE.md`: for each of **more planets**, **a planet designer**, **every PA unit and
+building**, **multiplayer**, and **a more expansive play menu**, give what exists today, what's
+missing, a rough size (S/M/L/XL in agent-hours), risks, dependencies, and a suggested first
+slice. Read the code (multi-body `Body`s, `TerrainData`, defs table, deterministic sim,
+`mainmenu.go`) and docs/PA_UNITS.md. **Done when** the file exists with one section per feature
+and a recommended order. No code changes.
+
+### T2 — Terrain depth: cliffs, ravines and plateaus 👁
+Planets need terrain challenges: steep cliffs, ravines and plateaus that land units must path
+around, with ramps or gaps so no region is sealed off. If a single ravine or plateau would cover
+too much of the map, raise the cell count 1.5–2× (geodesic frequency 45 → about 55–64; see W1,
+which changes the default size).
+**Acceptance criteria**
+- Seeded generation (hash of the seed, not the shared RNG); same seed, same planet.
+- Cliff edges are impassable for land units (per-layer passability in the nav graph); air and
+  orbital ignore them; naval unaffected.
+- Every land region that contains a start or metal is reachable from every start (test it).
+- Cliffs read clearly on screen (height steps and a darker cliff face or edge outline).
+- 40-seed sweep: 0 unfinished. Report frame time and nav/A* cost before and after.
+
+### CAM6 — Tilt starts twice as early 👁
+Today the zoom tilt eases from 4.5° (95% top-down) at the altitude halfway between the air and
+orbital layers down to 80° (10° under the horizon) at the closest zoom.
+**Change:** the tilt starts changing at **twice the altitude** it does now (so it begins
+tilting sooner as you scroll in from space) and reaches **5° under the horizon (85° from
+straight down)** at the same closest-zoom point. Keep the ease smooth and the user offset
+clamp. Don't move the system-view entry (7 R).
+
+### I3 — Icons smaller, and appear 2.3× later 👁
+- Icons are a few pixels smaller: clamp 12–32 px → **9–28 px** (keep the distance scaling).
+- Measured from the closest zoom, it takes **2.3× as much zoom-out distance** before icons
+  appear as it does now. Keep the hysteresis band.
+
+### I4 — Health bar under each strategic icon 👁
+In the icon view (and with "Icons at all times"), draw a small health bar under each unit's and
+building's icon, so the player can judge at a glance who is winning. The bar is **hidden at full
+health**. Team-colored or green→red; readable at the 9 px minimum icon size; cheap at 500 units.
+
+### W1 — "Medium" world is today's Large
+In the game setup screen, Medium becomes today's Large (frequency 64). Rescale Small and Large
+around it (for example Small 45, Medium 64, Large 80; check T2's final cell count and the
+frame/sim cost at Large). Medium is the default.
+
+### M3 — Metal comes in clumps
+Metal spots are grouped into clusters. Bigger planets get **fewer clusters with more spots in
+each**, so metal is scarcer to find but richer when found. Starts must still be fair (each start
+area gets comparable metal; reuse the existing start scoring). 40-seed sweep: 0 unfinished.
+
+### G12 — Landing phase: pick your spawn 🔒
+Before the game starts, each player is offered a random spawn zone around a metal cluster (no
+two players share a zone) and clicks a spot inside it to land the commander. The AI picks
+automatically. A short timer (e.g. 30 s) lands anyone who hasn't chosen at the zone's center.
+Additive protocol: a pre-game phase in the snapshot and a "choose landing spot" command. Depends
+on M3. The sim stays deterministic (zones from the seed; choices are commands).
+
+### G13 — Start on your commander
+When a game starts (after G12's landing, once it exists), the camera is centered on the player's
+commander and the commander is selected. Always.
+
+### G14 — Patrol 🔒
+- Units and factory rally points get a **Patrol** order. Hotkey **P** with units selected.
+  P is currently the Energy Storage build hotkey: move storage to another free letter and say
+  which.
+- A command panel on the right side of the screen holds **Move, Attack (attack-move) and
+  Patrol** buttons (with their hotkeys shown).
+- Patrol input: press and drag; the start point is the center and the drag length is the
+  radius, drawn as a circle (terrain-following decal) while dragging. Selected units then
+  wander randomly inside that circle (seeded, deterministic) and engage enemies like
+  attack-move.
+- Additive protocol: a patrol order (center, radius) for units and rally points.
+
+### AL1 — Alerts
+A notification at the top of the screen and a soft sound for: an enemy **sighted for the first
+time**, a friendly unit **taking damage**, a friendly unit **lost**, and the **enemy commander
+sighted**. Rate-limit per type (no spam in big fights); quiet sounds via the AU1 audio system and
+its volume settings. Optional: clicking an alert jumps the camera there.
+
+### G15 — Draw a formation line
+With units selected, **hold right-click and drag** to draw a line along the mouse path; on
+release the units spread out **evenly along that line** (each gets its own move target, nearest
+assignment so paths don't cross much). A short right-click still issues the normal order. Draw
+the line on the terrain while dragging. Client-side (one move command per unit) unless a
+protocol change is clearly better.
+
+### V9 — Vision outline for selected units 👁
+Selected units show their vision (fog-of-war sight) range as a **light blue outline** on the
+terrain. With several units selected, the circles **merge into one crisp outline** (the outer
+boundary of the union), not a pile of overlapping rings. Cheap at 100+ selected units.
+
+### Suggested order for the overnight run
+1. In parallel: **SC1** (docs), **CAM6 + I3** (camera/icons; one agent), **AL1** (client alerts).
+2. **I4**, **G13**, **V9** (client) while **W1 → M3 → T2** run one at a time (sim/terrain).
+3. **G14** then **G15** (both touch selection input), then **G12** (needs M3).

@@ -1,23 +1,14 @@
 # Tasks
 
-## Handoff summary (2026-12-03, after the overnight PM run; PR #46 merged by Ihsan)
-- **Where things stand:** Phases 0–3 are done. Phase 2 (combat, game over, AI that fights, playtest pass) and the Phase 3 stretch goals (orbital layer, moon, interplanetary transfer) were built overnight by PM-delegated subagents, each PR reviewed and merged by a reviewer subagent (PRs #30–#55). `go run ./cmd/game` is a full game against the AI on a planet with a moon. Replays and multiplayer are not started; the sim is deterministic across normal, `-race` and amd64 builds (T11/T14), which is the groundwork.
-- **Waiting on Ihsan:**
-  - **Phase 5 (playtest feedback round 1)** is in progress; see the Phase 5 section. P1 (protocol batch) and every 👁 visual PR wait for your merge.
-  - **Stale reviewer worktree:** `.claude/worktrees/agent-a04a1d83dd3333ac7` has staged DEVLOG/TASKS changes from a reviewer's mistaken `git checkout origin/main -- .` (nothing committed or pushed). `git reset --hard` was refused for the subagent and was deliberately not routed through another agent. Ihsan will clean it up later; remove it with `git worktree remove <path> --force`. The other `.claude/worktrees/agent-*` folders from the night are obsolete too.
-  - **Try by hand** (never pressed at a real keyboard overnight): Enter to restart after game over (T5c); select landers → Tab → right-click a moon land spot (T7b); right-click assist/rally/clear-rally (T10/T13).
-- **Decisions for Ihsan** (PM-accepted defaults are already merged; reverse any of them):
-  - Start position still decides most AI games even though starts score equally (T5). Accept for v1, or a richer start score / mirrored maps?
-  - ~~Energy never limits anything~~ Decided by Ihsan (2026-12-03): energy powers fabrication, and buildings cost more metal than energy. This is task E1 in Phase 5. Done in E1.
-  - Turrets are fragile and can't hit air or orbit (T5/T6). Buff them? Add a ground anti-orbit weapon? When only one side gets satellites it wins 55 of 58 sweep games (T9c). T19 sped up the AI's counter-launcher and spread satellite targets, but the snowball held (65 of 66): the counter starts only after the enemy satellite exists. Fix options are gameplay calls: react to the enemy launcher, or add a ground anti-orbit def.
-  - PM-accepted combat defaults (T1/T15): units fire while moving; only attack-move stops to fight; projectiles home and ignore terrain (replaced in C1: shots are led, fly straight and hit the first enemy on their path); idle armed non-builders engage enemies within sight (1.3 × range); turrets rank above unarmed units; builders (incl. the commander) don't engage by sight.
-  - PM-accepted rules: a commander dying after game over changes nothing (T2); an eliminated player's units and in-flight shots are removed (T2/T15); `CmdQueueUnit` always appends (T10); a lander converts into a bot fabricator rather than carrying a unit (T7b); once started, a builder keeps building from up to its own radius beyond reach (T17). Structures are solid for land/naval unit centers from placement on, but a unit may overlap one by up to its own radius, squeezes past softly when pinned against the coast, and gives up an order after 10 s pressed with no progress (T18; stricter settings wedged units in the AI's narrow base gaps: 82 of 200 games stuck with a fully hard footprint).
-  - `PR #45` suggests a CLAUDE.md rule: "write float products as `float64(a*b)` and use `mathx` trig in sim/ai" (already enforced by `TestNoFusableFloatMath`).
-- **Health of main (200-seed AI-vs-AI sweep, `simbench -seeds 1-200 -ticks 40000`, after #55):** wins 106/94, 0 unfinished, 1 stuck game (a scout in a terrain pocket on seed 153, unrelated to structures; T18), no NaN/panic, mean 12.5 min (sd 3.6), max 28.1 min. `BenchmarkBattle500` 0.48 ms/tick.
-- **Biggest open follow-ups:** paths don't model unit size, so units may overlap structures by up to their radius (T18); shots have no line-of-fire check (C1: terrain stops only misses); no area damage; the moon outpost has no army; replays (the deterministic sim makes them a command log + seed).
-- **Lane sessions are retired.** Lane ownership in `docs/WORKFLOW.md` is historical: it tells you who wrote what, not who may edit it.
-- **How to verify anything:** the done checks in `docs/WORKFLOW.md` (incl. the cross-build comparison). `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick deterministic smoke test; `-seeds 1-40 -ticks 40000` a fuller one.
-- **Per-task detail:** each task's DEVLOG entry (2026-12-03 night) and its PR description. The per-task summary lines that used to be here are folded into the Phase 2/3 checklists below.
+## Handoff summary (2026-12-04, end of the PM session; next: overnight PM run on Round 7)
+- **Where things stand:** main is a full game: main menu and game setup → play vs the AI (or AI vs AI) on a planet with a moon, with sound and music. Rounds 1–6 of Ihsan's playtest feedback are all merged (PRs #56–#126). Balance is **PA values 1:1** (docs/PA_UNITS.md section 10), with PA-style energy (units and structures cost metal only; every builder and factory drains energy per metal). Guessed numbers live in `ASKS.md`.
+- **Health of main** (after #126, `simbench -seeds 1-40 -ticks 40000`): p1 22 / p2 18, 0 unfinished, no NaN/panic, mean 17.3 min. Seeds 41–80 had 1 long game (seed 42) before #126. Hashes: `-ticks 3000` e30cffe75dd20e26, `-ai 1,2 -ticks 6000` 9fed2c0749f1e828.
+- **Next work:** Round 7 below (details and acceptance criteria in `docs/FEEDBACK.md` → Round 7). **All Round 7 items are pre-approved by Ihsan** (see Overnight rules).
+- **How the PM runs:** `docs/auto-manager.md` is the starting prompt. Coder and reviewer briefs are in `docs/pm/`. `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts.
+- **Open decisions for Ihsan:** ASKS.md (storage capacities, sight ranges, orbital launcher build rate). PA vision radii are recorded but not applied (several are shorter than weapon ranges). The 1-40 sweep leans slightly to p1.
+- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), proper models for the Skyhook and AA Turret, AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, live volume changes, the pause menu's "Main Menu" button.
+- **Branches:** merged branches were deleted on 2026-12-04. The locked `.claude/worktrees/lane-a|b|c` worktrees are from the retired lane sessions and can be removed by Ihsan.
+- **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick deterministic smoke test; `-seeds 1-40 -ticks 40000` a fuller one.
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
@@ -461,7 +452,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **SK1: galaxy skybox** 👁. Procedural sky (faint Milky Way band, muted dusky-blue/purple/teal nebulae, 6000 point stars of alpha 0.02-0.10) computed per pixel in a fragment shader on a camera-centred inside-out sphere, drawn first with no depth. Brightness capped by `skyStrength` (0.18) in `skybox.go`. Follow-ups: none.
   - [x] **AT1 👁🔒: atmospheres on non-moon planets** (v2 after Ihsan's review). Additive `protocol.TerrainData.Atmosphere` (height, density, color; zero = airless) plus `AirAltitude`/`OrbitAltitude`. Home atmosphere height 0.40 ± 0.05 R per seed (SplitMix hash of seed and body, not the world RNG); moon airless. Soft exponential density that reaches 0 at the shell top (16-step ray integration in the shader). Air cruises at 0.9 × atmosphere height (`AirAltitudeFactor`; defs keep their ratios via `defs.AirCruise`); the moon keeps the def's 70. I1 icon view starts at the air altitude (exit at 0.9×). CAM5 tilt eases 80° → 4.5° at the halfway altitude between the air and orbital layers and holds 4.5° beyond it. Icon view now overlays the 2D icons on the 3D models (with S3 shadows and L2 lights) instead of replacing them; health bars stay hidden there.
     - [x] AT1 decision (Ihsan): orbital layer now flies at the per-body `OrbitAltitude` (Radius + 2.5 x atmosphere height; the airless moon keeps 1.3 R). Orbital range is measured from the ground point below, like air (`Unit.Alt` = orbit altitude, `rangePos`). Laser satellite keeps range 200.
-    - [ ] Follow-up (AT1): seed 31 of the 40-seed sweep is still unfinished at 40000 ticks (a stalemate; it ended at 45494 before this change).
+    - [x] Follow-up (AT1): seed 31 of the 40-seed sweep is still unfinished at 40000 ticks. *Resolved by R2a/E2 (#123, #126): seeds 1-40 have 0 unfinished.*
     - [ ] Follow-up (AT1): with icons from the air altitude up, the 3D-model view is always below the air units, which fly at or above the camera.
     - [ ] Follow-up (AT1): drawing models under the icons costs ~8 ms/frame at 500 units in icon view (2.2 → 10.6 ms, still ~95 FPS uncapped). Culling models below a pixel size when zoomed far out would win it back.
     - [ ] Follow-up (AT1): `-demo-air` fails on main too ("units not built after 24000 ticks").
@@ -470,3 +461,24 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). The moon's eclipse shadow does not darken the air.
   - [x] **U7: box select changes** 👁. Box select picks mobile units only (never structures; a single click or double-click still selects a building). While dragging, the units the release would select get the green ring and show in the U4 panel (`dragResult`, shared with the release; shift previews current + box). A box over only structures leaves the selection unchanged. `-demo-box drag` for screenshots. Follow-up: strategic icons and health bars still follow the real selection during a drag.
 - [x] AU1: procedural sound effects (fire, death, placed, finished, click, ack) and a quiet ambient pad; rate-limited, distance-attenuated, `-mute`. Follow-ups: per-weapon fire sounds, hitscan sounds, live volume changes from Settings.
+
+- **Round 7 feedback** (Ihsan, 2026-12-04). Details and acceptance criteria: `docs/FEEDBACK.md` → Round 7.
+
+  **Overnight rules (Ihsan, 2026-12-04):** every Round 7 item is **pre-approved**. The reviewer merges Round 7 PRs marked 👁 (after checking the screenshots) and additive 🔒 without waiting for Ihsan. Open game-design choices: pick the PA-like option, note it in the PR and under "Decisions made overnight" below. Everything else in CLAUDE.md still applies.
+
+  - [ ] **SC1: feasibility scope** (docs/SCOPE.md): more planets, planet designer, every PA unit/building, multiplayer, expanded play menu.
+  - [ ] **T2: cliffs, ravines and plateaus** 👁 (raise cell count 1.5–2× if needed; all start/metal regions reachable).
+  - [ ] **CAM6: tilt starts at 2× the altitude** 👁, ends at 85° (5° under the horizon) at closest zoom.
+  - [ ] **I3: icons 9–28 px, appear 2.3× further out** 👁.
+  - [ ] **I4: health bar under each icon**, hidden at full health 👁.
+  - [ ] **W1: Medium world = today's Large** (default), Small/Large rescaled around it.
+  - [ ] **M3: metal in clusters**; bigger planet = fewer, richer clusters.
+  - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
+  - [ ] **G13: start on your commander**, selected.
+  - [ ] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it.
+  - [ ] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
+  - [ ] **G15: formation line**: hold right-drag to draw a line, units spread evenly along it.
+  - [ ] **V9: merged light-blue vision outline** for selected units 👁.
+
+  **Decisions made overnight** (for Ihsan to review in the morning):
+  - *(none yet)*
