@@ -1147,4 +1147,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 - **Worked:** read the Body/Orbit/TerrainData types, planet.Params, the defs table, transfer and the main menu code, then wrote `docs/SCOPE.md`: one section per feature (today, missing, size, risks, dependencies, first slice) and a recommended order (menu widgets, designer, more planets, PA units by tier, multiplayer).
 - **Went wrong:** sizes are estimates from reading code, not measured; I did not read every file in depth.
+
+## 2026-12-04 — CAM6 + I3 (tilt starts earlier, smaller icons that appear further out)
+- **Task:** CAM6 tilt eases from twice the altitude and reaches 85° at closest zoom; I3 icons 9–28 px and trigger 2.3× further from the closest zoom.
+- **What worked:** `tiltFarDist` now uses the full air+orbit altitude (2× the old halfway), `maxTilt` is 85°. The icon trigger kept its old curve (own `iconCurveMaxTilt` 80°, old half altitude) and `reachIconTrigger` stretches its distance from MinDist by 2.3, so CAM6 does not shift it. Before/after screenshots checked by eye (`docs/screenshots/cam6-i3-*`).
+- **What went wrong:** nothing notable; icon/tilt tests had to be re-pointed at the old curve.
+- **Follow-up:** if the trigger passes MaxDist on a small camera range, icons never turn on; not seen on the default planet.
 - **Steering:** PM-delegated subagent, no human steering.

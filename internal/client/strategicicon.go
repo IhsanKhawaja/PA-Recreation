@@ -129,6 +129,14 @@ const (
 	iconBandFrac = 0.03
 )
 
+// iconCurveMaxTilt is the closest-zoom tilt the icon trigger was tuned on
+// (before CAM6 raised maxTilt to 85 degrees); the trigger keeps its own curve.
+const iconCurveMaxTilt = 80 * math.Pi / 180
+
+// iconTriggerReach (I3): icons appear this many times as far out from the
+// closest zoom as before.
+const iconTriggerReach = 2.3
+
 // iconTriggerDist is the camera distance at which zoomTilt (base tilt,
 // no offset) equals iconTiltDeg, for a camera zooming from minDist to
 // farDist. 0 if the range is empty or farDist is unknown.
@@ -137,7 +145,7 @@ func iconTriggerDist(minDist, farDist float64) float64 {
 		return 0
 	}
 	want := iconTiltDeg * math.Pi / 180
-	z := math.Sqrt(math.Max(0, (want-defaultTilt)/(maxTilt-defaultTilt)))
+	z := math.Sqrt(math.Max(0, (want-defaultTilt)/(iconCurveMaxTilt-defaultTilt)))
 	return farDist - float64(z*(farDist-minDist))
 }
 
@@ -186,8 +194,8 @@ func iconAlpha(a uint8) uint8 { return uint8(float64(a) * iconAlphaScale) }
 // icon-size constants live here.
 const (
 	iconSizeNumer   = 16000.0 // unit icon px * camera distance (world units)
-	iconMinPx       = 12.0
-	iconMaxPx       = 32.0
+	iconMinPx       = 9.0
+	iconMaxPx       = 28.0
 	iconStructScale = 1.25
 	iconCmdrScale   = 1.4
 )
@@ -203,4 +211,12 @@ func iconScreenPx(d protocol.DefInfo, dist float64) float64 {
 		px *= iconStructScale
 	}
 	return math.Max(iconMinPx, math.Min(iconMaxPx, px))
+}
+
+// reachIconTrigger (I3) stretches trig's distance from minDist by iconTriggerReach.
+func reachIconTrigger(trig, minDist float64) float64 {
+	if trig <= 0 {
+		return 0
+	}
+	return minDist + float64(iconTriggerReach*(trig-minDist))
 }

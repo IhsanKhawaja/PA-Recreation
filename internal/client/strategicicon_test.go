@@ -103,7 +103,8 @@ func TestIconSizeScalesWithDistanceAndClamps(t *testing.T) {
 func TestIconTriggerIsNineDegreeTilt(t *testing.T) {
 	const minD, farD = 560.0, 1500.0
 	trig := iconTriggerDist(minD, farD)
-	got := zoomTilt(defaultTilt, 0, trig, minD, farD) * 180 / math.Pi
+	zz := (farD - trig) / (farD - minD)
+	got := (defaultTilt + (iconCurveMaxTilt-defaultTilt)*zz*zz) * 180 / math.Pi
 	if math.Abs(got-iconTiltDeg) > 1e-6 {
 		t.Errorf("tilt at trigger = %v deg, want %v", got, iconTiltDeg)
 	}
@@ -142,5 +143,15 @@ func TestIconTriggerScaledOut(t *testing.T) {
 	}
 	if scaleIconTrigger(0, radius) != 0 {
 		t.Error("0 trigger must stay 0")
+	}
+}
+
+// I3: icons appear 2.3x as far from the closest zoom as before.
+func TestReachIconTrigger(t *testing.T) {
+	if got := reachIconTrigger(1000, 560); math.Abs(got-(560+2.3*440)) > 1e-9 {
+		t.Errorf("got %v", got)
+	}
+	if reachIconTrigger(0, 560) != 0 {
+		t.Error("0 must stay 0")
 	}
 }
