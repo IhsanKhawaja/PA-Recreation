@@ -415,7 +415,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Today there are 10242 cells. Icosphere levels jump 4× (level 6 = 40962), so doubling needs a geodesic frequency subdivision (about 20k cells) or a decision for Ihsan.
     - Cells are both the nav graph and the fog grid, so this changes the sim. It needs perf checks and a sweep.
   - [ ] **F1: vision radius +67% for every unit and building** (sim defs). Needs a sweep.
-  - [ ] **C3: retaliation**.
+  - [x] **C3: retaliation** (retaliate.go tests; combat.go updateRetaliation). Follow-up: a leash-exit retaliator stops where it is rather than walking back to its start.
     - A unit under attack fights back, even if idle or out of range, within a leash.
     - Nearby friendly combat units join in.
     - Player move orders still win over retaliation. Needs a sweep.
