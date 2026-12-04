@@ -27,7 +27,8 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     order aimed at an enemy the team cannot see, or at a target that is
 //     gone (it may have died in the fog), shows the ordering unit's own
 //     position instead of the target's;
-//   - a visible enemy's Building is only kept when its target is visible;
+//   - a visible enemy's Building and WeaponTarget, and an own unit's
+//     WeaponTarget, are only kept when the target is visible (else 0);
 //   - other players' economy is zeroed: only ID, Alive and Kills remain
 //     (who is still in the game and the score are public; stockpiles and
 //     income would reveal the enemy's base size).
@@ -83,14 +84,17 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
 			Pos: u.Pos, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
-			Building: u.building,
+			Building:     u.building,
+			WeaponTarget: u.combat.target,
 		}
-		if us.Building != 0 && viewer != 0 && u.Owner != viewer {
-			// A visible enemy builder's target must be visible too, or its ID
-			// would reveal a hidden construction (G7).
-			if t := w.Unit(us.Building); t == nil || !w.unitVisibleTo(viewer, t) {
-				us.Building = 0
-			}
+		if viewer != 0 && u.Owner != viewer {
+			// A visible enemy's build and weapon targets must be visible
+			// too, or their IDs would reveal hidden units (G7). The
+			// protocol lets clients treat a missing target as "unknown".
+			us.Building = w.visibleID(viewer, us.Building)
+			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget)
+		} else if viewer != 0 {
+			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget) // own units can aim into the fog (air, long range)
 		}
 		if viewer == 0 || u.Owner == viewer { // intentions: own units only
 			start := len(orders)
@@ -116,6 +120,17 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		})
 	}
 	return s
+}
+
+// visibleID returns id if viewer's team sees that unit, else 0.
+func (w *World) visibleID(viewer protocol.PlayerID, id protocol.EntityID) protocol.EntityID {
+	if id == 0 {
+		return 0
+	}
+	if t := w.Unit(id); t != nil && w.unitVisibleTo(viewer, t) {
+		return id
+	}
+	return 0
 }
 
 // projectileVisibleTo reports whether viewer's team sees the cell projectile

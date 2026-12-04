@@ -77,4 +77,22 @@ func TestFogEnemyBuildingTargetHidden(t *testing.T) {
 	if b := snapUnit(t, w.Snapshot(), builder.ID).Building; b != site.ID {
 		t.Errorf("unfiltered snapshot: Building = %d, want %d", b, site.ID)
 	}
+
+	// Weapon aim (A1): a target out of the viewer's sight reads as 0, for own
+	// and visible enemy units alike; a visible target is kept.
+	own := spawn(t, w, defs.VehicleTank, 1, nearDir(w, home, 30))
+	w.updateVision()
+	own.combat.target = site.ID
+	builder.combat.target = site.ID
+	s = w.SnapshotFor(1)
+	if a, b := snapUnit(t, s, own.ID).WeaponTarget, snapUnit(t, s, builder.ID).WeaponTarget; a != 0 || b != 0 {
+		t.Errorf("WeaponTarget shows a hidden unit: own %d, enemy %d", a, b)
+	}
+	builder.combat.target = own.ID
+	if got := snapUnit(t, w.SnapshotFor(1), builder.ID).WeaponTarget; got != own.ID {
+		t.Errorf("enemy aiming at my unit: WeaponTarget = %d, want %d", got, own.ID)
+	}
+	if got := snapUnit(t, w.Snapshot(), own.ID).WeaponTarget; got != site.ID {
+		t.Errorf("unfiltered snapshot: WeaponTarget = %d, want %d", got, site.ID)
+	}
 }

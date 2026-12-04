@@ -105,8 +105,10 @@ type App struct {
 	pressed    []int32                             // keys pressed this frame, not yet consumed
 	light      *lighting
 	unitR      *unitRenderer
-	input      inputState // selection, drag box, attack-move mode
-	combat     combatView // projectiles, death/impact flashes (combatdraw.go)
+	input      inputState  // selection, drag box, attack-move mode
+	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
+	beams      []beam      // this frame's build beams (buildbeam.go); reused
+	beamMats   []rl.Matrix // their instance transforms; reused
 
 	// Fog of war shading (fog.go, G7).
 	fogDone   bool   // the fog masks were built at least once
@@ -404,6 +406,7 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	a.drawUnits()
+	a.drawBuildBeams()
 	a.drawCombat(alpha)
 	a.drawSelection(alpha)
 	a.drawPlacementGhost(alpha)
