@@ -1,6 +1,7 @@
 package client
 
 import (
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"math"
 	"testing"
 
@@ -136,8 +137,35 @@ func TestZoomTiltOffsetClamped(t *testing.T) {
 	if got := zoomTilt(defaultTilt, 0.5, lo, lo, hi); got != maxTilt {
 		t.Fatalf("closest + offset = %v, want clamp %v", got, maxTilt)
 	}
-	if got := zoomTilt(defaultTilt, -3, hi, lo, hi); got != 0 {
-		t.Fatalf("negative total = %v, want 0", got)
+	if got := zoomTilt(defaultTilt, -3, hi, lo, hi); got != minTilt {
+		t.Fatalf("negative total = %v, want the 4.5° floor %v", got, minTilt)
+	}
+}
+
+// AT1: 4.5° (95% top-down) at the halfway altitude between the air and
+// orbital layers and at every higher altitude; 80° at the closest zoom.
+func TestZoomTiltHalfwayLayers(t *testing.T) {
+	td := airTerrain()
+	td.AirAltitude, td.OrbitAltitude = 180, 500
+	c := NewOrbitCamera(500)
+	c.TiltFar = tiltFarDist(td, 500)
+	if c.TiltFar != 500+340 {
+		t.Fatalf("far dist %v, want 840", c.TiltFar)
+	}
+	deg := func(d float64) float64 { c.Dist = d; return c.EffectiveTilt() * 180 / math.Pi }
+	if got := deg(c.MinDist); math.Abs(got-80) > 1e-9 {
+		t.Errorf("closest %v°, want 80", got)
+	}
+	for _, d := range []float64{c.TiltFar, c.TiltFar + 50, c.MaxDist} {
+		if got := deg(d); math.Abs(got-4.5) > 1e-9 {
+			t.Errorf("dist %v: %v°, want 4.5", d, got)
+		}
+	}
+	if got := deg((c.MinDist + c.TiltFar) / 2); got <= 4.5 || got >= 80 {
+		t.Errorf("between: %v°", got)
+	}
+	if tiltFarDist(protocol.TerrainData{}, 500) != 0 {
+		t.Error("no layer altitudes should fall back to MaxDist")
 	}
 }
 

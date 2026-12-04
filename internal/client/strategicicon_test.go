@@ -1,6 +1,9 @@
 package client
 
 import (
+	"math"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -50,41 +53,81 @@ func TestIconModeHysteresisAndOrder(t *testing.T) {
 	}
 	const r = 100.0
 	on := false
-	on = nextIconMode(on, 4.0*r, r)
+	on = nextIconMode(on, 4.0*r, r, 0, 0)
 	if on {
 		t.Error("below the enter threshold must stay off")
 	}
-	on = nextIconMode(on, iconEnterZoom*r, r)
+	on = nextIconMode(on, iconEnterZoom*r, r, 0, 0)
 	if !on {
 		t.Error("at the enter threshold must switch on")
 	}
-	if !nextIconMode(on, 4.2*r, r) {
+	if !nextIconMode(on, 4.2*r, r, 0, 0) {
 		t.Error("between exit and enter must stay on (hysteresis)")
 	}
-	if nextIconMode(on, iconExitZoom*r, r) {
+	if nextIconMode(on, iconExitZoom*r, r, 0, 0) {
 		t.Error("at the exit threshold must switch off")
 	}
-	if nextIconMode(false, 4.2*r, r) {
+	if nextIconMode(false, 4.2*r, r, 0, 0) {
 		t.Error("between exit and enter must stay off (hysteresis)")
 	}
 }
 
-func TestIconPixelSizeConstantAcrossZoom(t *testing.T) {
-	// The size depends on the def only: never on the camera distance.
+func TestIconSizeScalesWithDistanceAndClamps(t *testing.T) {
+	u := protocol.DefInfo{}
+	st := protocol.DefInfo{Kind: protocol.DefStructure}
+	if got := iconScreenPx(u, 1); got != iconMaxPx {
+		t.Errorf("very near unit icon = %v, want max %v", got, iconMaxPx)
+	}
+	if got := iconScreenPx(u, 1e6); got != iconMinPx {
+		t.Errorf("very far unit icon = %v, want min %v", got, iconMinPx)
+	}
+	// Between the clamps the size is inversely proportional to distance.
+	d := iconSizeNumer / 20
+	if a, b := iconScreenPx(u, d), iconScreenPx(u, 1.2*d); !(a > b && b > iconMinPx) {
+		t.Errorf("nearer must be bigger: %v vs %v", a, b)
+	}
+	if iconScreenPx(st, d*1.1) <= iconScreenPx(u, d*1.1) {
+		t.Error("structures should draw larger than units")
+	}
 	for i := range defs.All {
 		info := defs.Info(&defs.All[i])
-		a := iconScreenPx(info)
-		if a <= 0 {
-			t.Fatalf("%s: icon size %v", info.ID, a)
-		}
-		for _, z := range []float64{4.5, 5, 6, 7} {
-			_ = z
-			if b := iconScreenPx(info); b != a {
-				t.Errorf("%s: size changed with zoom: %v vs %v", info.ID, a, b)
+		for _, dist := range []float64{100, 1000, 3000} {
+			if p := iconScreenPx(info, dist); p < iconMinPx || p > iconMaxPx {
+				t.Errorf("%s at %v: %v px outside [%v, %v]", info.ID, dist, p, iconMinPx, iconMaxPx)
 			}
 		}
 	}
-	if iconScreenPx(protocol.DefInfo{Kind: protocol.DefStructure}) <= iconScreenPx(protocol.DefInfo{}) {
-		t.Error("structures should draw larger than units")
+}
+
+// AT1: the icon view trigger is the camera distance where the zoom tilt is 9 degrees.
+func TestIconTriggerIsNineDegreeTilt(t *testing.T) {
+	const minD, farD = 560.0, 1500.0
+	trig := iconTriggerDist(minD, farD)
+	got := zoomTilt(defaultTilt, 0, trig, minD, farD) * 180 / math.Pi
+	if math.Abs(got-iconTiltDeg) > 1e-6 {
+		t.Errorf("tilt at trigger = %v deg, want %v", got, iconTiltDeg)
+	}
+	if mid := (minD + farD) / 2; !(trig > mid-1 && trig < farD) {
+		t.Errorf("trigger %v should be a little before the far distance %v and past the midpoint %v", trig, farD, mid)
+	}
+	const band = 20.0
+	if nextIconMode(false, trig-1, 500, trig, band) || !nextIconMode(false, trig, 500, trig, band) {
+		t.Error("must switch on at the trigger")
+	}
+	if !nextIconMode(true, trig-band/2, 500, trig, band) || nextIconMode(true, trig-band-1, 500, trig, band) {
+		t.Error("hysteresis band wrong")
+	}
+}
+
+// AT1: the 2D icon overlay is drawn after the 3D models and outside 3D mode.
+func TestIconOverlayDrawnAfterModels(t *testing.T) {
+	b, err := os.ReadFile("app.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	units, end, icons := strings.Index(s, "a.drawUnits()"), strings.Index(s, "rl.EndMode3D()"), strings.Index(s, "a.drawStrategicIcons(alpha)")
+	if units < 0 || end < 0 || icons < 0 || !(units < end && end < icons) {
+		t.Errorf("order wrong: drawUnits %d, EndMode3D %d, icons %d", units, end, icons)
 	}
 }
