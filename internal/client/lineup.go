@@ -19,13 +19,14 @@ import (
 type lineupSlot struct {
 	info protocol.DefInfo
 	x, z float64
+	col  int // position in its row (labels alternate height by it)
 }
 
 // Lineup spacing, in world units.
 const (
 	lineupFootprint = 2.6 // a model's slot width, in radii (models reach about 1.2 radii out)
-	lineupGap       = 6   // between neighbors in a row
-	lineupRowGap    = 10  // between rows
+	lineupGap       = 9   // between neighbors in a row
+	lineupRowGap    = 18  // between rows (room for two label lines)
 )
 
 // lineupRow groups the catalog into rows, front (0) to back: land units;
@@ -76,9 +77,9 @@ func lineupLayout(defs []protocol.DefInfo) []lineupSlot {
 		}
 		prevDepth = depth
 		x := -total / 2
-		for _, d := range row {
+		for i, d := range row {
 			w := width(d)
-			out = append(out, lineupSlot{info: d, x: x + w/2, z: z})
+			out = append(out, lineupSlot{info: d, x: x + w/2, z: z, col: i})
 			x += w + lineupGap
 		}
 	}
@@ -153,8 +154,9 @@ func (a *App) runLineup() {
 			p := rl.GetWorldToScreen(vec(mathx.V3(s.x, 0, s.z+r*1.25)), c3)
 			name := s.info.Name
 			w := rl.MeasureText(name, 14)
-			rl.DrawText(name, int32(p.X)-w/2+1, int32(p.Y)+5, 14, rl.Black)
-			rl.DrawText(name, int32(p.X)-w/2, int32(p.Y)+4, 14, rl.RayWhite)
+			y := int32(p.Y) + 4 + int32(s.col%2)*16 // alternate heights so neighbors' names don't overlap
+			rl.DrawText(name, int32(p.X)-w/2+1, y+1, 14, rl.Black)
+			rl.DrawText(name, int32(p.X)-w/2, y, 14, rl.RayWhite)
 		}
 		rl.DrawText(fmt.Sprintf("model lineup: %d defs   arrows / middle-drag: orbit   scroll: zoom   esc: quit", len(slots)), 12, 12, 18, rl.RayWhite)
 		rl.EndDrawing()

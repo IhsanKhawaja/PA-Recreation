@@ -182,7 +182,8 @@ var modelParts = map[protocol.DefID][]modelPart{
 
 	// Vehicles: tracks or wheels under a low hull. The tank has a sloped
 	// front, turret and barrel; the scout is a wedge on four wheels; the
-	// fabricator has a cab and a two-segment crane arm instead of a turret.
+	// fabricator is short and square, with a flatbed, a cab and a thick
+	// two-segment crane instead of a turret.
 	"vehicle_tank": cat(
 		pair(box(colDark, v(0.6, 0.2, 0), v(0.34, 0.4, 1.9))),
 		[]modelPart{
@@ -202,15 +203,16 @@ var modelParts = map[protocol.DefID][]modelPart{
 		},
 	),
 	"vehicle_fabricator": cat(
-		pair(box(colDark, v(0.55, 0.19, 0), v(0.3, 0.38, 1.7))),
+		pair(box(colDark, v(0.6, 0.19, 0), v(0.3, 0.38, 1.3))),
 		[]modelPart{
-			box(colTeam, v(0, 0.45, 0), v(0.95, 0.36, 1.5)),
-			box(colGrey, v(0, 0.78, 0.45), v(0.7, 0.32, 0.45)),
-			cyl(colDark, v(0, 0.63, -0.35), 0.2, 0.15),
-			cyl(colGrey, v(0, 0.75, -0.35), 0.07, 0.75).rotated(-15, 0, 0),
-			ballR(colDark, v(0, 1.47, -0.54), 0.1),
-			cyl(colGrey, v(0, 1.47, -0.54), 0.07, 0.95).rotated(105, 0, 0),
-			ballR(colBuild, v(0, 1.22, 0.38), 0.12),
+			box(colTeam, v(0, 0.42, 0), v(1.1, 0.3, 1.2)),
+			box(colGrey, v(0, 0.6, -0.25), v(0.95, 0.06, 0.65)),
+			box(colTeamDark, v(0, 0.78, 0.38), v(0.8, 0.42, 0.4)),
+			cyl(colDark, v(0, 0.63, -0.3), 0.22, 0.15),
+			cyl(colTeam, v(0, 0.75, -0.3), 0.1, 0.75).rotated(-15, 0, 0),
+			ballR(colDark, v(0, 1.47, -0.49), 0.13),
+			cyl(colTeam, v(0, 1.47, -0.49), 0.09, 0.95).rotated(105, 0, 0),
+			ballR(colBuild, v(0, 1.224, 0.428), 0.14),
 		},
 	),
 
@@ -271,12 +273,13 @@ var modelParts = map[protocol.DefID][]modelPart{
 		pair(cyl(colDark, v(0.05, 0.4, -0.85), 0.03, 0.4).rotated(-90, 0, 0)),
 	),
 	"naval_fabricator": cat(
-		hull(colTeam, 0.9, 1.9, 0.5, 0.3),
+		hull(colTeam, 1.0, 1.8, 0.25, 0.3),
 		[]modelPart{
-			box(colGrey, v(0, 0.45, -0.5), v(0.6, 0.3, 0.5)),
-			cyl(colDark, v(0, 0.3, 0.1), 0.12, 0.25),
-			cyl(colGrey, v(0, 0.5, 0.1), 0.05, 0.9).rotated(50, 0, 0),
-			ballR(colBuild, v(0, 1.08, 0.79), 0.12),
+			box(colGrey, v(0, 0.32, 0.05), v(0.85, 0.04, 1.1)),
+			box(colLight, v(0, 0.48, -0.6), v(0.6, 0.32, 0.4)),
+			cyl(colDark, v(0, 0.3, 0.2), 0.16, 0.25),
+			cyl(colTeam, v(0, 0.5, 0.2), 0.08, 0.85).rotated(50, 0, 0),
+			ballR(colBuild, v(0, 1.05, 0.85), 0.14),
 		},
 	),
 
