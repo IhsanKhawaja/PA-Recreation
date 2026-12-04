@@ -20,7 +20,8 @@ type unitView struct {
 	center mathx.Vec3 // world-space center of the drawn shape (for picking)
 	local  mathx.Vec3 // the same center, planet-local (for aiming new shots)
 	radius float64    // picking radius: covers the drawn shape
-	xform  affine     // mesh space -> world space for the chassis mesh
+	model  *model     // what it looks like (models.go)
+	xform  affine     // unit frame -> world space for its model (modelFrame)
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
 }
@@ -49,28 +50,37 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 		}
-		info := a.catalog[u.Def]
-		r := info.Radius
-		if r <= 0 {
-			r = 5
-		}
-		shape := shapeOf(info.Chassis)
-		s := buildScale(u.Built)
-		up := local.Norm()
 		ground := a.bodyPos(u.Body, alpha).Add(local)
-		half := shape.height * r * s / 2
-		out = append(out, unitView{
-			state:  u,
-			info:   info,
-			center: ground.Add(up.Scale(half)),
-			local:  local.Add(up.Scale(half)),
-			radius: max(half, r*s*1.2),
-			xform:  instanceTransform(shape, ground, up, fwd, r, s),
-			ground: ground,
-			up:     up,
-		})
+		out = append(out, makeView(u, a.catalog[u.Def], ground, local, fwd))
 	}
 	return out
+}
+
+// makeView places one unit for drawing and picking. ground is the world-space
+// point under it, local the same point planet-local (its direction is "up"),
+// and fwd its heading (zero for structures).
+func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd mathx.Vec3) unitView {
+	r := info.Radius
+	if r <= 0 {
+		r = 5
+	}
+	m := modelOf(u.Def, info.Chassis)
+	s := buildScale(u.Built)
+	up := local.Norm()
+	k := r * s
+	mid := (m.lo.Y + m.hi.Y) / 2 * k // the model's vertical middle (air models float above their origin)
+	half := (m.hi.Y - m.lo.Y) / 2 * k
+	return unitView{
+		state:  u,
+		info:   info,
+		center: ground.Add(up.Scale(mid)),
+		local:  local.Add(up.Scale(mid)),
+		radius: max(half, k*1.2),
+		model:  m,
+		xform:  modelFrame(ground, up, fwd, r, s),
+		ground: ground,
+		up:     up,
+	}
 }
 
 func (a *App) drawUnits() {

@@ -89,18 +89,19 @@ func TestUnitFrameDegenerateForward(t *testing.T) {
 	}
 }
 
-func TestBucketIndexUnique(t *testing.T) {
+func TestPartBucketUnique(t *testing.T) {
 	seen := map[int]bool{}
-	for c := 0; c < numChassis; c++ {
-		for o := 0; o < len(teamColors); o++ {
+	n := int(numMeshKinds) * paletteSize * 2
+	for m := meshKind(0); m < numMeshKinds; m++ {
+		for pal := 0; pal < paletteSize; pal++ {
 			for _, g := range []bool{false, true} {
-				b := bucketIndex(protocol.Chassis(c), protocol.PlayerID(o), g)
-				if seen[b] || b < 0 || b >= numChassis*len(teamColors)*2 {
-					t.Fatalf("bucket %d for (%d,%d,%v) repeated or out of range", b, c, o, g)
+				b := partBucket(m, pal, g)
+				if seen[b] || b < 0 || b >= n {
+					t.Fatalf("bucket %d for (%d,%d,%v) repeated or out of range", b, m, pal, g)
 				}
 				seen[b] = true
-				if bc := b / 2 / len(teamColors); bc != c {
-					t.Fatalf("bucket %d decodes to chassis %d, want %d", b, bc, c)
+				if bm, bp := meshKind(b/2/paletteSize), (b/2)%paletteSize; bm != m || bp != pal {
+					t.Fatalf("bucket %d decodes to (%d,%d), want (%d,%d)", b, bm, bp, m, pal)
 				}
 			}
 		}

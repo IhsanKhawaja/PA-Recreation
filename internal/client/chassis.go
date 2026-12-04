@@ -24,8 +24,9 @@ func (a affine) then(b affine) affine {
 	return affine{X: a.applyDir(b.X), Y: a.applyDir(b.Y), Z: a.applyDir(b.Z), T: a.apply(b.T)}
 }
 
-// meshKind is the raylib primitive a chassis is built from. All are generated
-// at unit size, with raylib's conventions noted below.
+// meshKind is a primitive mesh that chassis shapes and model parts are built
+// from. All are generated at unit size, with raylib's conventions noted below
+// (the wedge is built in code).
 type meshKind uint8
 
 const (
@@ -33,6 +34,8 @@ const (
 	meshCube                     // 1x1x1, centered on the origin
 	meshCone                     // base radius 1 at y=0, apex at y=1
 	meshCylinder                 // radius 1, from y=0 to y=1
+	meshWedge                    // 1x1x1 ramp centered on the origin, high at the back (-Z), sharp edge at the bottom front (models.go)
+	numMeshKinds
 )
 
 // chassisShape says how to draw a chassis for a unit of radius 1 in the unit
@@ -87,10 +90,17 @@ func unitFrame(up, forward mathx.Vec3) (right, upN, fwd mathx.Vec3) {
 // instanceTransform maps mesh space to world space for one unit standing at
 // ground (world space), oriented by up/forward, of radius r and build scale s.
 func instanceTransform(shape chassisShape, ground, up, forward mathx.Vec3, r, s float64) affine {
+	return modelFrame(ground, up, forward, r, s).then(shape.local)
+}
+
+// modelFrame maps the unit frame of a radius-1 unit (X right, Y up, Z
+// forward, origin on the ground; the space models and chassis shapes are
+// defined in) to world space for a unit standing at ground, oriented by
+// up/forward, of radius r and build scale s.
+func modelFrame(ground, up, forward mathx.Vec3, r, s float64) affine {
 	right, upN, fwd := unitFrame(up, forward)
 	k := r * s
-	frame := affine{X: right.Scale(k), Y: upN.Scale(k), Z: fwd.Scale(k), T: ground}
-	return frame.then(shape.local)
+	return affine{X: right.Scale(k), Y: upN.Scale(k), Z: fwd.Scale(k), T: ground}
 }
 
 // buildScale is how big a unit under construction is drawn: it grows from 30%
@@ -98,3 +108,6 @@ func instanceTransform(shape chassisShape, ground, up, forward mathx.Vec3, r, s 
 func buildScale(built float64) float64 {
 	return 0.3 + 0.7*mathx.Clamp(built, 0, 1)
 }
+
+// numChassis is the number of chassis shapes (protocol.Chassis values).
+const numChassis = len(chassisShapes)

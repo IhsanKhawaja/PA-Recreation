@@ -578,29 +578,36 @@ level and colored by depth; land comes from a height ramp. The vertex colors are
 the shader applies the sun. Metal spots are instanced bright-gold cylinder pads, mostly emissive so they
 stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
 
-**Units (`units.go`, `chassis.go`, `unitdraw.go`).**
+**Units (`units.go`, `models.go`, `chassis.go`, `unitdraw.go`) — V5 models.**
 - `interpolateUnits` merge-joins `prev`/`curr` by ID and lerps `Pos` and `Forward`. New units are drawn
-  where they spawn. Each `unitView` gets:
-  - `xform`, the chassis transform;
+  where they spawn. `makeView` gives each `unitView`:
+  - `model` (from `modelOf(def, chassis)`) and `xform`, the unit frame → world transform (`modelFrame`);
   - `ground` and `up`, used for rings;
-  - `center` and `radius`, used for picking.
-- `chassisShapes` maps each `protocol.Chassis` to a raylib unit primitive and a local affine. Every
-  shape rests on the ground, with the unit frame X = right, Y = up (surface normal), Z = forward:
-
-  | Chassis | Primitive |
-  |---|---|
-  | bot | sphere |
-  | vehicle | box |
-  | air | cone lying nose-forward |
-  | naval | flat box |
-  | structures | cylinder or block |
-  | orbital | flattened sphere (saucer), drawn at the orbit height the sim gives it |
-
-- `instanceTransform` builds the world matrix. `unitFrame` falls back to any tangent when `Forward` is
-  zero or parallel to up. Units under construction are drawn at 30%→100% size (`buildScale`) and translucent.
-- `unitRenderer` makes one `DrawMeshInstanced` call per (chassis, team, finished/ghost) bucket. Opaque
-  units are drawn first, ghosts after. Measured at the 60 FPS vsync cap with 500, 2000 and 5000 units,
-  and with 2000 selected.
+  - `center` (the model's vertical middle) and `radius`, used for picking.
+- **Models are data** (`models.go`, pure): `modelParts` maps each def ID to a list of `modelPart`s:
+  primitive mesh (sphere, cube, cylinder, cone, wedge), `at` offset, `rot` in degrees (applied Z, then
+  X, then Y), mesh-space `size`, and a `colorClass`. They are defined in the frame of a radius-1 unit
+  (X = right, Y = up, Z = forward, origin on the ground) and scaled by the def radius. `compileModels`
+  precomputes each part's affine and the model's bounding box. Color classes: `colTeam`/`colTeamDark`
+  follow the owner; grey, dark, light and panel are fixed accents; `colBuild` (yellow nozzles, only on
+  builders) and `colGlow` (cyan emitters) are drawn mostly emissive. A def without an entry (the fake
+  stress-test defs) falls back to a real model of its chassis (`chassisFallback`). Tests check that every
+  def in `sim/defs` has a model with ≥ 3 parts, team and accent parts, nozzles exactly on builders,
+  distinct part lists, ground contact and footprint.
+- The wedge mesh (`wedgeTriangles`) is built in code; the rest are raylib `GenMesh*` primitives at low
+  segment counts (low-poly look).
+- `unitRenderer` batches parts: `begin` / `add(model, frame, owner, ghost)` / `flush`. Each part goes into
+  a bucket keyed by (mesh, palette color, finished/ghost), and each non-empty bucket is one
+  `DrawMeshInstanced` call, so the draw-call count is bounded by meshes × colors × 2, not by units.
+  Opaque buckets first, ghosts (under construction, 30%→100% size via `buildScale`) after. Measured at
+  the 60 FPS vsync cap with 500, 2000 and 4000 fake units.
+- `drawModel(def, chassis, frame, tint, mono, alpha)` draws one model immediately (a draw call per part),
+  for holograms (V3, `mono`) and icons (U4).
+- `chassisShapes` (one primitive per `protocol.Chassis`) is legacy: only the placement ghost
+  (`hudraw.go`) still uses it, through `shapeOf`/`instanceTransform`/`drawBucket`.
+- **Model lineup** (`lineup.go`, `-demo-lineup`): every catalog def side by side at true scale on a flat
+  plane with labels, drawn through the same batched renderer; orbit/zoom to inspect, works with
+  `-screenshot` (and `-dist/-yaw/-pitch` for close-ups).
 
 **Selection and orders (`selection.go`, `input.go`).**
 - `projectUnits` projects each unit to the screen through a `projectFunc`, so tests use a fake
