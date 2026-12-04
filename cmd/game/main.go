@@ -25,6 +25,7 @@ func main() {
 	yaw := flag.Float64("yaw", 0, "initial camera yaw in radians (0 = default)")
 	pitch := flag.Float64("pitch", 0, "initial camera pitch in radians (0 = default)")
 	dist := flag.Float64("dist", 0, "initial camera distance in planet radii (0 = default)")
+	tilt := flag.Float64("tilt", 0, "initial camera tilt off straight-down in degrees (0 = default 6.7)")
 	frames := flag.Int("frames", 30, "with -screenshot: frames to render before saving")
 	demoPlace := flag.String("demo-place", "", "with -screenshot: select own units and place this structure def")
 	demoTarget := flag.String("demo-target", "", "with -screenshot: put the cursor on a 'metal' spot, 'water' or 'land'")
@@ -230,7 +231,7 @@ func main() {
 
 	app := client.New(client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
-		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, FakeUnits: *fake,
+		ScreenshotPath: *shot, ScreenshotFrames: *frames, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:       protocol.BodyID(*focus),
 		SystemView:  *demoSys,
 		DemoTooltip: protocol.DefID(*demoTip),

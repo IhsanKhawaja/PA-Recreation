@@ -385,13 +385,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Dark areas (night side, shadows) are about 15% brighter.
     - Everything, bright areas included, is about 5% brighter overall.
     - Bundled with S2, since both touch the lighting shader.
-  - [ ] **CAM1: zooming out enters a free system camera** 👁.
+  - [x] **CAM1: zooming out enters a free system camera** 👁.
     - Scrolling out past a threshold detaches the camera from the planet into a free camera around the solar system, with orbit paths drawn (S1 has `-demo-system` and orbit rings).
     - Zooming back in on a body re-attaches to it.
-  - [ ] **CAM2: tilt the camera with right-drag** 👁.
+  - [x] **CAM2: tilt the camera with right-drag** 👁.
     - Holding right-click with nothing selected and dragging changes the camera's elevation angle.
     - The default view is tilted slightly off top-down, about 6.7° (Ihsan: "about 6.7%"; confirm when reviewing).
     - Right-click with a selection still gives orders.
+    - Follow-ups: right-drag tilt is not in the U1 action map (it is a mouse binding, the map is keys only); system view hides units instead of drawing markers; double-click on a body in system view does not re-focus yet (zoom in only).
   - [ ] **G10: box select picks combat or support by majority** 👁.
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.

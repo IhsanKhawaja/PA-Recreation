@@ -975,3 +975,9 @@ Agent-driven development log. One entry per task.
 Worked: pure tooltip builder (client/tooltip.go) plus a client-side description table; drawn last in the HUD pass so it sits above everything, clamped to the screen; also used for U4 selection icons. New `-demo-tooltip <def>` screenshot flag.
 Went wrong: DefInfo has no HP/speed/weapon/production/storage/build-rate, and changing the protocol is a locked item, so the client reads the static sim/defs table for those instead (follow-up filed). The tank is not reachable in the demo flags (no vehicle factory demo), so its screenshot uses the heavy bot; the tank DPS is covered by a test.
 Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-03: CAM1 + CAM2 (system camera, right-drag tilt)
+
+- **Worked:** `systemcam.go` holds pure mode/route logic (zoom thresholds with hysteresis, right-press routing) plus a blended camera (`App.camera3D`) used everywhere that projects or picks. Tilt pivots around the ground point under the camera.
+- **Went wrong:** the first tilt rotated the view about the camera, so the planet slid off screen at 50 degrees; switched to swinging the camera around the surface point.
+- **Steering:** PM-delegated subagent, no human steering.
