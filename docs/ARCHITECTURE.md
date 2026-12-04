@@ -623,7 +623,31 @@ stay easy to find from the default camera. `pick` uses `geo.RaySurface`.
   (`hudraw.go`) still uses it, through `shapeOf`/`instanceTransform`/`drawBucket`.
 - **Model lineup** (`lineup.go`, `-demo-lineup`): every catalog def side by side at true scale on a flat
   plane with labels, drawn through the same batched renderer; orbit/zoom to inspect, works with
-  `-screenshot` (and `-dist/-yaw/-pitch` for close-ups).
+  `-screenshot` (and `-dist/-yaw/-pitch` for close-ups). `-demo-anim` is the same lineup animated with
+  made-up motion (`lineupPose`); in screenshot mode its clock is frame/60, so `-frames` picks a moment.
+- **Animations (`anim.go`, pure; A4).** Client-only. Every `modelPart` has a `group` (`grpBody` by
+  default; `grpBase` tracks/wheels, `grpLegL/R`, `grpTurret`+`grpBarrel`, `grpTurret2`+`grpBarrel2`,
+  `grpRotor`, `grpArm`), tagged in the model table with `in(group, parts...)` and `legs(part)`.
+  `compileRig` gives each used group a pivot and axis (defaults from the group's bounds: hips for legs,
+  vertical middle line for turrets; builder-arm pivots are explicit in `modelRigs`) and each turret a
+  `restYaw` (where its guns point). Parents: turret/rotor/arm under body, barrel under its turret.
+  - Per frame, `interpolateUnits` puts the snapshot-pair `speed`, signed `turn` rate and `backward` on
+    each view; `animState.update` merge-joins the views with per-unit smoothed state (sorted by ID, no
+    maps: speed, accel, turn, walk phase, building blend, time since last shot) and calls
+    `computePose`. The pose is one affine per group plus mesh-space per-part effects: rotor spin (about
+    each part's own mesh Y), barrel recoil (along the barrel's mesh Y), nozzle pulse (`colBuild` parts)
+    and a muzzle-flash ball at each barrel tip. `unitRenderer.add(..., pose)` composes them while filling
+    the same buckets, so animation adds no draw calls. Units under construction and idle structures get
+    no pose (old path).
+  - Motion by kind (`motionOf`): walkers swing legs and bob by speed; vehicles bounce and pitch on
+    acceleration; ships rock; aircraft bank by turn rate, rotorcraft hover-bob; builders/factories
+    swing, slew or slide their arm group and pulse nozzles while `UnitState.Building != 0`; the
+    extractor's crossbars turn. `unitPhase(id)` desyncs time-based motion.
+  - Firing has no event in the snapshot: `findShooters` attributes each new projectile to the nearest
+    same-owner unit on its body (in `prev`) within `shotReach`, because the sim spawns shots at the
+    shooter. Hitscan weapons aren't seen.
+  - **A2 hook:** `animInput.aiming`/`aimYaw[i]` (heading relative to the hull, + = right) turns turret i
+    from its `restYaw`; A4 never sets it.
 
 **Build beams (`buildbeam.go`) — V4.** Drawn right after the units, from `UnitState.Building` (P1):
 - `beamFor` gives one beam per build nozzle (`colBuild` parts of the model; a model without nozzles
