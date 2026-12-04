@@ -15,10 +15,10 @@
 //     So a busy factory is the main energy sink (a factory at full speed
 //     draws 15 energy/s and 5 metal/s), an idle one draws nothing, and
 //     building structures barely touches energy.
-//   - Income: the commander alone gives 2 metal/s and 20 energy/s (enough for
-//     one busy factory). Each extractor adds 2 metal/s and each plant adds
-//     20 energy/s, so about one plant per 3 extractors keeps factories at full
-//     speed. Metal is still the scarce resource, and expanding onto metal
+//   - Income (M1, Ihsan: metal felt weak; ~3.5x): the commander alone gives 8
+//     metal/s and 30 energy/s. Each extractor (100 metal, pays back in about
+//     17 s, PA's is 24 s) adds 6 metal/s and each plant adds 30 energy/s, so
+//     about one plant per 4 extractors keeps factories at full speed. Metal is still the scarce resource, and expanding onto metal
 //     spots is what grows an army; skipping plants throttles every build.
 //   - Classes: bots are cheap, slow-ish and short-ranged. Vehicles are tougher
 //     and faster for the same metal. Air is fast and pays extra energy. Naval
@@ -243,7 +243,7 @@ var All = []Def{
 		Radius: 9, MaxHealth: 5000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
 		BuildRate: 20, BuildRange: 40, Builds: structureMenu,
-		Production: cost(2, 20),
+		Production: cost(8, 30),
 		Storage:    cost(500, 1500),
 		Weapon:     Weapon{Damage: 40, Range: 80, Reload: 1, ProjectileSpeed: 160, Targets: anyLayer, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
 		SightRange: 104,
@@ -253,14 +253,14 @@ var All = []Def{
 	{
 		ID: MetalExtractor, Name: "Metal Extractor", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "m",
-		Radius: 6, MaxHealth: 400, Cost: cost(60, 20),
-		Production: cost(2, 0), NeedsMetalSpot: true,
+		Radius: 6, MaxHealth: 400, Cost: cost(100, 25),
+		Production: cost(6, 0), NeedsMetalSpot: true,
 	},
 	{
 		ID: EnergyPlant, Name: "Energy Plant", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "e",
 		Radius: 8, MaxHealth: 600, Cost: cost(100, 25),
-		Production: cost(0, 20), Storage: cost(0, 300),
+		Production: cost(0, 30), Storage: cost(0, 300),
 	},
 	{
 		ID: DefenseTurret, Name: "Defense Turret", Kind: structure, Layer: land,

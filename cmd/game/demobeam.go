@@ -111,6 +111,11 @@ func demoBeams(world *sim.World, game client.Sim, mode string) (mathx.Vec3, bool
 		}
 		return eff < 0.6
 	}
+	if mode == "low" {
+		// Income is high enough that the starting stock would last the whole
+		// build; spend it so the shortage shows at once (M1).
+		world.Players[0].Metal.Stored = 0
+	}
 	for range demoBeamsMaxTicks {
 		if done() {
 			return demoBeamsView(center.Norm()), true
