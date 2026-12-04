@@ -43,6 +43,10 @@ import (
 // set), for as long as the factory exists (an empty queue just idles it),
 // until the builder gets another order.
 //
+// Follow assist (G6): a builder following a unit that is building helps build
+// the same target while keeping its follow order (followBuild in follow.go
+// adds its job here; updateFollow walks it into reach and back).
+//
 // Rally points (T10, CmdSetRally): a factory with a Rally point gives each
 // unit it spawns a move order there.
 
@@ -215,6 +219,10 @@ func (w *World) collectBuilds() []BuildJob {
 			}
 			jobs = append(jobs, BuildJob{Builder: u.ID, Target: t.ID, Owner: u.Owner,
 				Req: econ.RequestFor(t.Def.Cost, u.Def.BuildRate)})
+			continue
+		}
+		if j, ok := w.followBuild(u); ok { // G6: a follower helping its leader build
+			jobs = append(jobs, j)
 			continue
 		}
 		if u.Def.Kind == protocol.DefStructure {
