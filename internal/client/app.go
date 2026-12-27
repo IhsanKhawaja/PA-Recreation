@@ -105,8 +105,8 @@ type Config struct {
 	// screen; MenuBackground builds a fresh background battle for the
 	// game-over "Return to menu" button (nil = no button).
 	MainMenu bool
-	// DemoMenu, with MainMenu in screenshot mode, opens the setup screen
-	// ("setup") or setup with the World size dropdown open ("setup-open").
+	// DemoMenu, with MainMenu in screenshot mode, opens the setup screen; see
+	// mainMenu.demoSetup for the values.
 	DemoMenu       string
 	NewGame        func(GameSetup) (Sim, []protocol.TerrainData)
 	MenuBackground func() (Sim, []protocol.TerrainData)

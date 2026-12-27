@@ -18,12 +18,17 @@ type BuildJob struct {
 	Assist  bool         // T10: Target is a finished factory; progress goes to its current queue item
 }
 
-// initEconomy starts every player with full storage.
+// initEconomy starts every player with full storage, or with Config.StartMetal
+// metal. Metal above the capacity can be spent but not refilled (econ.Account.Over).
 func (w *World) initEconomy() {
 	w.refreshIncome()
 	for i := range w.Players {
 		p := &w.Players[i]
 		p.Metal.Stored = p.Metal.Capacity
+		if w.cfg.StartMetal > 0 {
+			p.Metal.Stored = w.cfg.StartMetal
+			p.Metal.Over = max(0, p.Metal.Stored-p.Metal.Capacity)
+		}
 		p.Energy.Stored = p.Energy.Capacity
 	}
 }

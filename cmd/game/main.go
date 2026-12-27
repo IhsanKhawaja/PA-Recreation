@@ -50,7 +50,7 @@ func main() {
 	demoAnim := flag.Bool("demo-anim", false, "the model lineup, animated: units walk, drive, bank, build and fire in place (A4; works with -screenshot, -frames picks the moment)")
 	fake := flag.Int("fakeunits", 0, "client-only stress test: draw this many fake units of every chassis")
 	mute := flag.Bool("mute", false, "no sound or music (AU1)")
-	useAI := flag.Bool("ai", true, "player 2 is controlled by the computer opponent")
+	useAI := flag.Bool("ai", true, "the other players are controlled by the computer opponent")
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) orbiting the home planet")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun at the system origin (S1); -sun=false keeps it still")
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
@@ -138,6 +138,15 @@ func main() {
 			if *dist == 0 {
 				*dist = 1.3
 			}
+		}
+	}
+
+	// -demo-colors plays every side until all players' units are near one
+	// spot, then aims the camera at it (demoplayers.go).
+	if *demoColors && *shot != "" {
+		g, dir, ok := runDemoColors(world, terrain)
+		if game = g; ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
 		}
 	}
 
@@ -245,7 +254,7 @@ func main() {
 
 	// G11: a plain `go run ./cmd/game` starts on the main menu, over an
 	// AI-vs-AI battle; demo and screenshot runs skip it.
-	freq, spectate := 0, false
+	match, spectate := gameConfig(*seed, *moon, *sun), false
 	menuBattle := func() (client.Sim, []protocol.TerrainData) {
 		w, _, td := newGame(*seed, false, *moon, *sun)
 		return bothAI(w, td), td
@@ -273,7 +282,7 @@ func main() {
 		DemoAnim:       *demoAnim,
 		// Enter on the game-over screen: a fresh world with the same setup.
 		Restart: func() client.Sim {
-			w, g, td := newGameSized(*seed, *useAI, *moon, *sun, freq)
+			w, g, td := newMatch(match, *useAI)
 			if spectate {
 				g = bothAI(w, td)
 			}
@@ -282,8 +291,9 @@ func main() {
 		MainMenu: menu,
 		DemoMenu: *demoMenu,
 		NewGame: func(st client.GameSetup) (client.Sim, []protocol.TerrainData) {
-			*seed, *moon, freq, spectate = st.Seed, st.Planets >= 2, setupFreqs[st.Size], st.AIvsAI
-			w, g, td := newGameSized(*seed, *useAI, *moon, *sun, freq)
+			match, spectate = setupConfig(st, *sun), st.Spectate()
+			*seed, *moon = match.Seed, match.Moon // the menu battle after this match uses the same world
+			w, g, td := newMatch(match, *useAI)
 			if spectate {
 				g = bothAI(w, td)
 			}
@@ -293,9 +303,6 @@ func main() {
 	}, view, terrain, world.DefCatalog())
 	app.Run()
 }
-
-// setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
-var setupFreqs = [3]int{45, 64, 80}
 
 // menuSkipped reports whether any flag other than -seed/-ai/-moon/-sun/-fog/-settings
 // was set (a demo, screenshot or camera flag): those runs skip the main menu (G11).
@@ -322,43 +329,6 @@ func bothAI(w *sim.World, terrain []protocol.TerrainData) client.Sim {
 		ais = append(ais, ai.New(p.ID, home))
 	}
 	return ai.NewDriver(w, ais...)
-}
-
-// newGame builds a world for seed and the Sim the client talks to. With
-// useAI the client talks to the world through the AI driver, which adds the
-// computer player's (player 2) commands to each step (same interface as the
-// world). terrain is every body's static terrain.
-func newGame(seed uint64, useAI, moon, sun bool) (*sim.World, client.Sim, []protocol.TerrainData) {
-	return newGameSized(seed, useAI, moon, sun, 0)
-}
-
-// newGameSized is newGame with a home planet frequency (0 = the default).
-func newGameSized(seed uint64, useAI, moon, sun bool, freq int) (*sim.World, client.Sim, []protocol.TerrainData) {
-	cfg := sim.DefaultConfig()
-	if freq <= 0 {
-		freq = *demoFreq // democliffs.go
-	}
-	if freq > 0 {
-		cfg.Freq = freq
-	}
-	cfg.Seed = seed
-	cfg.Moon = moon
-	cfg.Sun = sun
-	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
-	world := sim.New(cfg)
-
-	var terrain []protocol.TerrainData
-	for _, b := range world.Bodies {
-		if td, ok := world.Terrain(b.ID); ok {
-			terrain = append(terrain, td)
-		}
-	}
-
-	var game client.Sim = world
-	if home, ok := homeTerrain(terrain); useAI && ok && len(world.Players) >= 2 {
-		game = ai.NewDriver(world, ai.New(world.Players[1].ID, home))
-	}
-	return world, game, terrain
 }
 
 // homeTerrain is the terrain of body 1, where every player starts.

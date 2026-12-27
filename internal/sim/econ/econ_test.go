@@ -194,3 +194,35 @@ func TestRequestFor(t *testing.T) {
 		t.Fatalf("free item should be instant, got %+v", r)
 	}
 }
+
+// A stockpile above Capacity (Account.Over) can be spent, is not refilled, and
+// is gone once Stored is back within Capacity.
+func TestStepStockpileAboveCapacity(t *testing.T) {
+	m := Account{Stored: 300, Capacity: 100, Income: 10, Over: 200}
+	e := Account{Stored: 1000, Capacity: 1000}
+	Step(&m, &e, nil, 1, nil)
+	if m.Stored != 300 || m.Over != 200 {
+		t.Fatalf("idle: %v stored, %v over, want 300 and 200", m.Stored, m.Over)
+	}
+	req := []Request{{Metal: 60, Progress: 0.1}}
+	res, _ := Step(&m, &e, req, 1, nil)
+	if m.Stored != 250 || m.Over != 150 || res.MetalEff != 1 {
+		t.Fatalf("spending: %v stored, %v over, efficiency %v, want 250, 150 and 1", m.Stored, m.Over, res.MetalEff)
+	}
+	Step(&m, &e, nil, 1, nil)
+	if m.Stored != 250 {
+		t.Fatalf("idle again: %v stored, want 250 (no refill)", m.Stored)
+	}
+	for range 4 {
+		Step(&m, &e, req, 1, nil)
+	}
+	if m.Stored != 50 || m.Over != 0 {
+		t.Fatalf("spent below capacity: %v stored, %v over, want 50 and 0", m.Stored, m.Over)
+	}
+	for range 20 {
+		Step(&m, &e, nil, 1, nil)
+	}
+	if m.Stored != 100 {
+		t.Errorf("refilled to %v, want the capacity 100", m.Stored)
+	}
+}
