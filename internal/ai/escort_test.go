@@ -58,6 +58,27 @@ func TestAILaserTargetsDefensesFirst(t *testing.T) {
 	want(5*reaimEvery, 65)
 }
 
+// BAL-1 stalemate breaker: from strikeCommanderAfter on, a laser satellite
+// that sees the enemy commander shoots it, even with defenses on its path;
+// before that it takes the defenses first (as above). Out of sight, it still
+// flies to where the commander is believed to be.
+func TestAILaserSnipesCommanderInLongGames(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	sc.unit(1).Pos = sc.at(1200, 0)
+	sc.addOrbital(2, 10, defs.OrbitalLaser, sc.at(40, 0), 0)
+	sc.add(1, 61, defs.VehicleFactory, sc.at(600, 0.08), 0) // on the path
+	sc.add(1, 62, defs.DefenseTurret, sc.at(1150, 0.1), 0)  // near the commander
+	before := uint64(strikeCommanderAfter - reaimEvery)
+	if got := attacksBy(p.Think(sc.snap(before)), 10); len(got) != 1 || got[0].Target != 61 {
+		t.Fatalf("tick %d (before the breaker): want laser 10 on the factory 61, got %+v", before, got)
+	}
+	sc.unit(10).Orders = 1
+	if got := attacksBy(p.Think(sc.snap(strikeCommanderAfter)), 10); len(got) != 1 || got[0].Target != 1 {
+		t.Fatalf("tick %d: want laser 10 to attack the enemy commander 1, got %+v", uint64(strikeCommanderAfter), got)
+	}
+}
+
 // The AI's orbital fighters escort its laser satellites while no enemy
 // orbital unit needs hunting, and go after one as soon as it shows up.
 func TestAIOrbitalFightersEscortSatellites(t *testing.T) {

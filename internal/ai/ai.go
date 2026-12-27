@@ -38,6 +38,9 @@
 // distinct targets, and the launcher builds escort fighters with the first
 // satellites.
 //
+// BAL-1: after 15 minutes (strikeCommanderAfter), satellites shoot the enemy
+// commander whenever it is in sight, ending long ground stalemates.
+//
 // G7 fog of war (fog.go): the AI gets the snapshot its own team sees, so it
 // knows only enemies in its vision. It remembers where the enemy commander
 // was last seen (before that, the enemy start: known map info), attacks it
@@ -139,6 +142,12 @@ const (
 
 	// Satellite targeting (T16).
 	strikePath = 150.0 // satellites take out turrets/factories this close to their path to the enemy commander first
+	// BAL-1 stalemate breaker: from this tick on, satellites skip the
+	// turrets and factories and shoot the enemy commander whenever it is in
+	// sight. Before it, games play out as before; after it, a long ground
+	// stalemate ends (40-seed sweep: with PA's launcher build rate 30, two
+	// games ran past 40,000 ticks without it).
+	strikeCommanderAfter = 15 * 60 * 20
 
 	// Moon expansion (T16).
 	maxLanders        = 3     // landers sent in all: a lost outpost is retried this often
@@ -1751,7 +1760,9 @@ func (p *Player) strikeCandidates(s *soldier) []contact {
 // switch every pass; then the others take, in ID order, their closest
 // candidate that no satellite has yet. When every candidate is taken, a
 // satellite focuses fire: on its current target if that is a candidate, else
-// on its closest. A satellite with no candidate attacks the commander.
+// on its closest. A satellite with no candidate attacks the commander. From
+// strikeCommanderAfter on, no satellite has candidates while the commander is
+// in sight (stalemate breaker, BAL-1).
 func (p *Player) strikeTargets(sats []*soldier) []contact {
 	out := make([]contact, len(sats))
 	cands := make([][]contact, len(sats))
@@ -1760,8 +1771,11 @@ func (p *Player) strikeTargets(sats []*soldier) []contact {
 	has := func(cs []contact, id protocol.EntityID) int {
 		return slices.IndexFunc(cs, func(c contact) bool { return c.id == id })
 	}
+	snipe := p.seeCmdr && p.tick >= strikeCommanderAfter
 	for i, s := range sats {
-		cands[i] = p.strikeCandidates(s)
+		if !snipe {
+			cands[i] = p.strikeCandidates(s)
+		}
 		if s.orders == 0 || s.aimID == 0 || slices.Contains(taken, s.aimID) {
 			continue
 		}
