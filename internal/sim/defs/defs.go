@@ -9,9 +9,10 @@
 //     cost, HP, weapon DPS, build rates, commander income and storage,
 //     extractor and plant output, builder EnergyPerMetal and ground speeds
 //     come straight from docs/PA_UNITS.md sections 2–8. Ranges are 1:1.
-//     Where PA_UNITS has no value we keep ours: storage capacity, the
-//     plant's built-in storage, sight ranges (1.3 × weapon range) and the
-//     orbital launcher's build rate. Items cost metal only (E2): energy is
+//     Where PA_UNITS has no value we keep ours: sight ranges (1.3 × weapon
+//     range). Storage capacity, the plant's (zero) storage, the orbital
+//     launcher's build rate and the commander's vision are PA's (BAL-1).
+//     Items cost metal only (E2): energy is
 //     drained by the builder or factory at its EnergyPerMetal.
 //   - Build time = Metal / BuildRate seconds: like PA, a build rate is metal
 //     per second (econ.RequestFor).
@@ -255,10 +256,11 @@ var All = []Def{
 		Radius: 9, MaxHealth: 12500, Speed: 8, TurnRate: turnStd, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
 		BuildRate: 30, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 58,
-		Production: cost(20, 2000),
-		Storage:    cost(1500, 45000),
-		Weapon:     Weapon{Damage: 80, Range: 100, Reload: 1, ProjectileSpeed: 160, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
-		SightRange: 130, // 1.3 × range
+		Production:   cost(20, 2000),
+		Storage:      cost(1500, 45000),
+		Weapon:       Weapon{Damage: 80, Range: 100, Reload: 1, ProjectileSpeed: 160, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		SightRange:   130, // 1.3 × range: how far it engages (ASKS: sight ranges)
+		VisionRadius: 150, // PA commander vision_radius (PA_UNITS §2), before VisionScale
 	},
 
 	// Structures (commander/fabricator menu): PA cost, HP and output.
@@ -272,22 +274,21 @@ var All = []Def{
 		ID: EnergyPlant, Name: "Energy Plant", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "e",
 		Radius: 8, MaxHealth: 1000, Cost: cost(400, 0),
-		Production: cost(0, 600), Storage: cost(0, 300),
+		Production: cost(0, 600), // PA plants store nothing
 	},
-	// Storage: PA's cost and HP. PA_UNITS has no capacity, so the M1/E1
-	// amounts stay (+1000 metal, +3000 energy); next to PA's commander
-	// storage (1500 / 45000) the energy one is now weak (follow-up).
+	// Storage: PA's cost, HP and capacity (palobby economy table, BAL-1):
+	// +20,000 metal, +300,000 energy.
 	{
 		ID: MetalStorage, Name: "Metal Storage", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "k",
 		Radius: 7, MaxHealth: 3500, Cost: cost(450, 0),
-		Storage: cost(1000, 0),
+		Storage: cost(20000, 0),
 	},
 	{
 		ID: EnergyStorage, Name: "Energy Storage", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "y", // G14: was "p", now Patrol
 		Radius: 7, MaxHealth: 3500, Cost: cost(450, 0),
-		Storage: cost(0, 3000),
+		Storage: cost(0, 300000),
 	},
 	// Laser Tower = PA Laser Defense Tower (350 m, 1500 HP, 150 DPS, range 110).
 	{
@@ -439,7 +440,7 @@ var All = []Def{
 	{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
-		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 20, EnergyPerMetal: 33.3, // PA orbital factory ratio
+		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 30, EnergyPerMetal: 33.3, // PA orbital launcher rate (palobby factories table); orbital factory E/M ratio
 		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander},
 	},
 	{
