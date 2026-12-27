@@ -35,6 +35,33 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	return gameOverBanner{}, false
 }
 
+// gameOverBandH is the height of the game-over band, centered on the screen.
+// The "Return to menu" button (drawReturnToMenu) sits just below it.
+const gameOverBandH = 200
+
+// killEntry is one player's part of the game-over kill tally (T15).
+type killEntry struct {
+	text string // e.g. "Player 2: 45 kills"
+	col  rl.Color
+}
+
+// gameOverKills lists every player's kills (PlayerState.Kills) in snapshot
+// order, each in its team color.
+func gameOverKills(s protocol.Snapshot) []killEntry {
+	out := make([]killEntry, 0, len(s.Players))
+	for _, p := range s.Players {
+		noun := "kills"
+		if p.Kills == 1 {
+			noun = "kill"
+		}
+		out = append(out, killEntry{
+			text: fmt.Sprintf("Player %d: %d %s", p.ID, p.Kills, noun),
+			col:  teamColors[int(p.ID)%len(teamColors)],
+		})
+	}
+	return out
+}
+
 // spectating reports whether player me can no longer play: the game is over,
 // or me was eliminated while others fight on. The client then sends no
 // commands, hides the build menu and placement ghost, and only the camera,
@@ -96,7 +123,7 @@ func (a *App) drawGameOver() {
 	}
 	sw, sh := rl.GetScreenWidth(), rl.GetScreenHeight()
 	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, 120))
-	bandH := int32(170)
+	bandH := int32(gameOverBandH)
 	bandY := int32(sh)/2 - bandH/2
 	rl.DrawRectangle(0, bandY, int32(sw), bandH, rl.NewColor(10, 12, 22, 220))
 	rl.DrawRectangle(0, bandY, int32(sw), 3, b.col)
@@ -106,5 +133,24 @@ func (a *App) drawGameOver() {
 	}
 	center(b.title, bandY+22, 72, b.col)
 	center(b.sub, bandY+104, 22, rl.RayWhite)
-	center(gameOverHint(a.cfg.Restart != nil, a.keys), bandY+134, 18, rl.Gray)
+	drawKillTally(gameOverKills(a.curr), int32(sw)/2, bandY+136, 20)
+	center(gameOverHint(a.cfg.Restart != nil, a.keys), bandY+166, 18, rl.Gray)
+}
+
+// drawKillTally draws the entries on one line centered on cx, a fixed gap
+// apart.
+func drawKillTally(entries []killEntry, cx, y, size int32) {
+	const gap = 48
+	total := int32(0)
+	for i, e := range entries {
+		if i > 0 {
+			total += gap
+		}
+		total += rl.MeasureText(e.text, size)
+	}
+	x := cx - total/2
+	for _, e := range entries {
+		rl.DrawText(e.text, x, y, size, e.col)
+		x += rl.MeasureText(e.text, size) + gap
+	}
 }

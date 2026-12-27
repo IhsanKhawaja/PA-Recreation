@@ -35,6 +35,30 @@ func TestGameOverBanner(t *testing.T) {
 	}
 }
 
+func TestGameOverKills(t *testing.T) {
+	s := protocol.Snapshot{
+		GameOver: true, Winner: 2,
+		Players: []protocol.PlayerState{{ID: 1, Kills: 29}, {ID: 2, Alive: true, Kills: 1}, {ID: 3}},
+	}
+	got := gameOverKills(s)
+	want := []killEntry{
+		{"Player 1: 29 kills", teamColors[1]},
+		{"Player 2: 1 kill", teamColors[2]},
+		{"Player 3: 0 kills", teamColors[3]},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d entries, want %d: %+v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("entry %d: got %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	if n := len(gameOverKills(protocol.Snapshot{})); n != 0 {
+		t.Errorf("no players: %d entries, want 0", n)
+	}
+}
+
 func TestSpectatorMode(t *testing.T) {
 	playing := protocol.Snapshot{Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2, Alive: true}}}
 	over := protocol.Snapshot{Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2}}, GameOver: true, Winner: 1}
