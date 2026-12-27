@@ -104,7 +104,10 @@ type Config struct {
 	// menu's background battle. NewGame builds the real game from the setup
 	// screen; MenuBackground builds a fresh background battle for the
 	// game-over "Return to menu" button (nil = no button).
-	MainMenu       bool
+	MainMenu bool
+	// DemoMenu, with MainMenu in screenshot mode, opens the setup screen
+	// ("setup") or setup with the World size dropdown open ("setup-open").
+	DemoMenu       string
 	NewGame        func(GameSetup) (Sim, []protocol.TerrainData)
 	MenuBackground func() (Sim, []protocol.TerrainData)
 }
@@ -177,7 +180,7 @@ const maxStepsPerFrame = 5
 // New creates an App. terrain (every body's terrain) and catalog (every
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
-	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu)}
+	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu, cfg.DemoMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
 		if err != nil {

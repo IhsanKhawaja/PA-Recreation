@@ -51,7 +51,7 @@ func (a *App) menuKeys() {
 		switch {
 		case slices.Contains(acts, ActMenu):
 			a.escape()
-		case slices.Contains(acts, ActNextBody) && !a.pause.open():
+		case slices.Contains(acts, ActNextBody) && !a.pause.open() && !a.menuOn(): // on the menu Tab moves widget focus
 			a.setFocus(nextFocus(a.focus, a.curr))
 		default:
 			rest = append(rest, k)
@@ -62,6 +62,10 @@ func (a *App) menuKeys() {
 
 // escape applies Esc: the innermost open thing closes first (resolveEsc).
 func (a *App) escape() {
+	if a.menuOn() && !a.pause.open() {
+		a.menuEscape() // MN-1: Esc on a menu screen goes back
+		return
+	}
 	in := &a.input
 	switch resolveEsc(escContext{
 		capturing:    a.pause.capture != ActNone,
