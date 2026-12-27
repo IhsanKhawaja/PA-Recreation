@@ -414,6 +414,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **G10: box select picks combat or support by majority** 👁.
   - [x] **G10: box select picks combat or support by majority** 👁.
   - [x] **G11: main menu and game setup screen** 👁. Menu (Play/Settings/Quit) over an AI-vs-AI battle, setup (seed, size 32/45/64, you vs AI or AI vs AI, 1-2 planets), Return to menu on game over. Follow-ups: pause menu "Main Menu" button; no unit tests for the menu UI.
+    - [x] Follow-up (G11, from Ihsan's click-through 2026-12-27): after a match, Pause > Main Menu (and game-over Return to menu) showed the menu over the match's zoomed-in camera, with the grey hover marker and line under the cursor. *Done: `resetMenuView` gives the menu the launch camera (and leaves system view); the cursor picks nothing while the main menu is up (`hoverPicks`). Tested. Screenshots `docs/screenshots/menu-after-match-{before,after}.png`, `menu-launch.png`.*
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.

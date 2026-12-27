@@ -463,13 +463,18 @@ func findBody(s protocol.Snapshot, id protocol.BodyID) (protocol.BodyState, bool
 	return protocol.BodyState{}, false
 }
 
+// hoverPicks reports whether the cursor picks terrain and units this frame:
+// not in system view (CAM1: nothing to pick) and not on the main menu, which
+// takes no game input, so no hover marker shows under the menu.
+func hoverPicks(systemView, menu bool) bool { return !systemView && !menu }
+
 // updateHover picks the terrain under the mouse cursor. Only the focused
 // body is picked, so ground orders and placement always target it.
 func (a *App) updateHover(alpha float64) {
 	a.hover = hoverInfo{}
 	a.hoverUnit, a.hoverGhost = -1, -1
-	if a.sys.on {
-		return // CAM1: nothing to pick in system view
+	if !hoverPicks(a.sys.on, a.menuOn()) {
+		return
 	}
 	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.camera3D())
 	origin, dir := mvec(ray.Position), mvec(ray.Direction)
