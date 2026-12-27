@@ -152,6 +152,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
+| `-demo-menu main\|setup\|setup-open` | With `-screenshot`: show the main menu, the setup screen, or setup with the World size list open (MN-1). |
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
