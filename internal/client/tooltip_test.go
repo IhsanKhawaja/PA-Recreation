@@ -91,10 +91,85 @@ func TestPlaceTooltipClamps(t *testing.T) {
 	}
 }
 
-func TestWrapText(t *testing.T) {
-	measure := func(s string) int32 { return int32(len(s)) }
-	got := wrapText("aaa bbb ccc ddd", 7, measure)
-	if len(got) != 2 || got[0] != "aaa bbb" || got[1] != "ccc ddd" {
-		t.Errorf("got %q", got)
+// approxMeasure stands in for rl.MeasureText (which needs a window): about
+// 0.6 em per character, close to raylib's default font.
+func approxMeasure(s string, size int32) int32 { return int32(len(s)) * size * 6 / 10 }
+
+var testTipLayout = tipLayout{Width: tipWidth, Pad: tipPad, Font: tipFont, LineGap: tipLineGap, ModelPx: tipModelPx}
+
+func TestLayoutTooltipWraps(t *testing.T) {
+	l := tipLayout{Width: 40, Pad: 2, Font: 10, LineGap: 2, ModelPx: 0}
+	measure := func(s string, _ int32) int32 { return int32(len(s)) * 5 }
+	// inner width 36 = 7 characters.
+	lines, h := layoutTooltip(tipContent{Title: "T", Lines: []tipRow{{"aaa bbb ccc ddd", tipEnergy}}}, "", false, l, measure)
+	if len(lines) != 3 || lines[1].Text != "aaa bbb" || lines[2].Text != "ccc ddd" || lines[2].Kind != tipEnergy {
+		t.Fatalf("got %+v", lines)
+	}
+	if !lines[0].Title || lines[1].Y != 2+16 || lines[2].Y != 2+16+12 {
+		t.Errorf("title/offsets wrong: %+v", lines)
+	}
+	if h != 2+16+12+12+2+4 {
+		t.Errorf("height %d", h)
+	}
+}
+
+// TestTooltipLinesFitTheBox lays out every def's tooltip (with and without
+// the 3D model and a footer) and checks each line fits its width, the lines
+// beside the model wrap narrower, no words are lost, and the box is tall
+// enough. Before this, stat lines such as the factories' "Drains 45 energy
+// per metal built (675 energy/s at full rate)" ran past the right edge.
+func TestTooltipLinesFitTheBox(t *testing.T) {
+	l := testTipLayout
+	inner := l.Width - 2*l.Pad
+	for i := range defs.All {
+		d := &defs.All[i]
+		c := tooltipFor(defs.Info(d), 30)
+		const extra = "Shift-click queues 5. Right-click removes one from the queue."
+		for _, model := range []bool{false, true} {
+			lines, h := layoutTooltip(c, extra, model, l, approxMeasure)
+			var got []string
+			for _, ln := range lines {
+				size := l.Font
+				if ln.Title {
+					size += 3
+				}
+				w := inner
+				if model && ln.Y < l.Pad+l.ModelPx {
+					w -= l.ModelPx + l.Pad
+				}
+				if mw := approxMeasure(ln.Text, size); mw > w && strings.Contains(ln.Text, " ") {
+					t.Errorf("%s (model %v): %q is %d px, box allows %d", d.ID, model, ln.Text, mw, w)
+				}
+				if ln.Y+size > h-l.Pad {
+					t.Errorf("%s: line %q at y %d is below the box (h %d)", d.ID, ln.Text, ln.Y, h)
+				}
+				got = append(got, strings.Fields(ln.Text)...)
+			}
+			want := strings.Fields(c.Title + " " + c.Desc)
+			for _, r := range c.Lines {
+				want = append(want, strings.Fields(r.Text)...)
+			}
+			want = append(want, strings.Fields(extra)...)
+			if strings.Join(got, " ") != strings.Join(want, " ") {
+				t.Errorf("%s: text changed by wrapping:\n got %q\nwant %q", d.ID, got, want)
+			}
+		}
+	}
+}
+
+func TestVehicleFactoryDrainLineWraps(t *testing.T) {
+	c := tooltipFor(defs.Info(defs.Get(protocol.DefID("vehicle_factory"))), 0)
+	if !strings.Contains(tipText(c), "Drains 45 energy per metal built (675 energy/s at full rate)") {
+		t.Fatalf("drain line changed:\n%s", tipText(c))
+	}
+	lines, _ := layoutTooltip(c, "", true, testTipLayout, approxMeasure)
+	n := 0
+	for _, ln := range lines {
+		if ln.Kind == tipEnergy {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Errorf("the drain line should wrap onto 2+ lines, got %d: %+v", n, lines)
 	}
 }

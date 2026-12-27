@@ -121,27 +121,74 @@ func layerList(ls []protocol.Layer) string {
 	return strings.Join(parts, "/")
 }
 
-// wrapText breaks s into lines no wider than maxW by the measure func,
-// splitting on spaces (a single over-long word gets its own line).
-func wrapText(s string, maxW int32, measure func(string) int32) []string {
-	var out []string
-	cur := ""
-	for _, w := range strings.Fields(s) {
-		next := w
-		if cur != "" {
-			next = cur + " " + w
+// tipLaidLine is one laid-out tooltip line: its text, its color kind, whether it
+// is the (larger) title, and its y offset from the tooltip's top edge.
+type tipLaidLine struct {
+	Text  string
+	Kind  tipKind
+	Title bool
+	Y     int32
+}
+
+// tipLayout sizes. The 3D model sits in the top-right corner, so lines that
+// start within tipModelPx of the top wrap tipModelPx+tipPad narrower.
+type tipLayout struct {
+	Width, Pad, Font, LineGap, ModelPx int32
+}
+
+// layoutTooltip wraps every part of the tooltip (title, description, stat
+// lines and the extra footer) to fit inside the box, so no line runs past its
+// edge, and returns the lines with their y offsets plus the box height.
+// measure(s, size) is the text width at a font size.
+func layoutTooltip(c tipContent, extra string, hasModel bool, l tipLayout, measure func(string, int32) int32) ([]tipLaidLine, int32) {
+	inner := l.Width - 2*l.Pad
+	lineH := l.Font + l.LineGap
+	modelBottom := l.Pad + l.ModelPx
+	var out []tipLaidLine
+	y := l.Pad
+	add := func(text string, kind tipKind, title bool) {
+		size, step := l.Font, lineH
+		if title {
+			size, step = l.Font+3, lineH+4
 		}
-		if cur != "" && measure(next) > maxW {
-			out = append(out, cur)
-			cur = w
-		} else {
+		widthAt := func(y int32) int32 {
+			if hasModel && y < modelBottom {
+				return inner - l.ModelPx - l.Pad
+			}
+			return inner
+		}
+		cur := ""
+		flush := func() {
+			out = append(out, tipLaidLine{cur, kind, title, y})
+			y += step
+			cur = ""
+		}
+		for _, w := range strings.Fields(text) {
+			next := w
+			if cur != "" {
+				next = cur + " " + w
+			}
+			if cur != "" && measure(next, size) > widthAt(y) {
+				flush()
+				next = w
+			}
 			cur = next
 		}
+		if cur != "" {
+			flush()
+		}
 	}
-	if cur != "" {
-		out = append(out, cur)
+	add(c.Title, tipPlain, true)
+	add(c.Desc, tipDim, false)
+	for _, r := range c.Lines {
+		add(r.Text, r.Kind, false)
 	}
-	return out
+	add(extra, tipDim, false)
+	h := y + l.Pad + 4
+	if hasModel {
+		h = max(h, l.ModelPx+2*l.Pad)
+	}
+	return out, h
 }
 
 // placeTooltip positions a w x h tooltip next to the anchor tile: centered
