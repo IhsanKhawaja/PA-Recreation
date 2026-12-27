@@ -1248,3 +1248,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** a second `splitmix64` collided with atmosphere.go's (reused it); the Settings > Controls tab overflowed with 13 actions (panel 620 -> 700 px). Not measured: frame time, the panel is 3 rects and one decal batch while dragging.
 - **Decisions:** attack-move mode now also takes a left click on the ground (was: left click cancels), so the panel buttons work with the left mouse; Esc or a click off the planet cancels. A click without drag patrols a 40-unit circle, minimum drag radius 10, max radius 1 x body radius. Shift keeps the mode armed. The leg the patrol inserts is hidden from the order queue sent to the client; the line to the circle is only drawn from outside it.
 - **Steering:** PM-delegated subagent, no human steering.
+
+## 2026-12-04: Skyhook and AA Turret models (R2a follow-up)
+
+- Worked: replaced both placeholders in models.go. Skyhook: tracked hull, turntable, four tubes pitched 60 degrees with glowing tips, radar mast and dish. AA Turret: squat stacked discs, team-colored ring, two barrels pitched 65 degrees skyward either side of a glowing sensor. Tubes sit in the barrel group so the anim tests still hold.
+- Went wrong: AA barrel muzzle caps floated off first (wrong height); caught in the screenshot. A close-up needed a throwaway env filter on the lineup (not committed).
+- Steering: PM-delegated subagent, no human steering.
