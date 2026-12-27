@@ -237,7 +237,7 @@ func (a *App) drawReturnToMenu() {
 		return
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	a.menuButton(sw/2-140, sh/2+100, 280, 44, "Return to menu", maReturn)
+	a.menuButton(sw/2-140, sh/2+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn)
 }
 
 // newMainMenu is the menu state for Config.MainMenu.
