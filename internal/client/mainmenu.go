@@ -1,7 +1,6 @@
 package client
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"strconv"
 
@@ -23,7 +22,8 @@ type GameSetup struct {
 // SizeNames labels GameSetup.Size.
 var SizeNames = [3]string{"Small", "Medium", "Large"}
 
-// mainMenuScreen is which main-menu page is shown.
+// mainMenuScreen is one main-menu page. The menu keeps a stack of them
+// (mainMenu.stack): Play pushes the setup screen, Back or Esc pops it.
 type mainMenuScreen uint8
 
 const (
@@ -46,14 +46,103 @@ const (
 )
 
 type mainMenu struct {
-	screen    mainMenuScreen
+	stack     []mainMenuScreen // empty = mmOff; the first entry is the root (mmMain)
 	setup     GameSetup
 	seedFocus bool
 	action    menuAction
+	ui        setupUI
+}
+
+// top is the screen showing (mmOff when the menu is closed).
+func (m *mainMenu) top() mainMenuScreen {
+	if len(m.stack) == 0 {
+		return mmOff
+	}
+	return m.stack[len(m.stack)-1]
+}
+
+func (m *mainMenu) push(s mainMenuScreen) { m.stack = append(m.stack, s) }
+
+// pop goes back one screen. The root screen stays: Back on the main menu
+// does nothing (Esc never quits).
+func (m *mainMenu) pop() {
+	if len(m.stack) > 1 {
+		m.stack = m.stack[:len(m.stack)-1]
+	}
+}
+
+// reset replaces the whole stack with s (or closes the menu for mmOff).
+func (m *mainMenu) reset(s mainMenuScreen) {
+	m.stack = m.stack[:0]
+	if s != mmOff {
+		m.stack = append(m.stack, s)
+	}
+}
+
+// setupUI is the widgets of the setup screen. Tab order is the field order:
+// seed text, Random, World size, Players, Planets, Back, Start.
+type setupUI struct {
+	focus                  focusRing
+	random, back, start    Button
+	size, players, planets Dropdown
+}
+
+const (
+	suSeed = iota
+	suRandom
+	suSize
+	suPlayers
+	suPlanets
+	suBack
+	suStart
+	suCount
+)
+
+func newSetupUI() setupUI {
+	return setupUI{
+		focus:   newFocusRing(suCount),
+		random:  Button{Label: "Random"},
+		back:    Button{Label: "Back"},
+		start:   Button{Label: "Start"},
+		size:    Dropdown{Options: SizeNames[:]},
+		players: Dropdown{Options: []string{"You vs AI", "AI vs AI (watch)"}},
+		planets: Dropdown{Options: []string{"1", "2"}},
+	}
+}
+
+func (u *setupUI) dropdowns() []*Dropdown { return []*Dropdown{&u.size, &u.players, &u.planets} }
+
+// openDropdown is the open dropdown, or nil.
+func (u *setupUI) openDropdown() *Dropdown {
+	for _, d := range u.dropdowns() {
+		if d.Open {
+			return d
+		}
+	}
+	return nil
+}
+
+// closeDropdowns cancels any open dropdown.
+func (u *setupUI) closeDropdowns() {
+	for _, d := range u.dropdowns() {
+		d.Open = false
+	}
+}
+
+// menuEscape is Esc (or Back) on the menu: an open dropdown closes first,
+// otherwise the screen stack pops.
+func (a *App) menuEscape() {
+	if a.menu.ui.openDropdown() != nil {
+		a.menu.ui.closeDropdowns()
+		return
+	}
+	a.menu.pop()
+	a.menu.ui.focus.Cur = -1
+	a.menu.seedFocus = false
 }
 
 // menuOn reports whether the main menu or setup screen is showing.
-func (a *App) menuOn() bool { return a.menu.screen != mmOff }
+func (a *App) menuOn() bool { return a.menu.top() != mmOff }
 
 // returnToMenu loads the menu background world and shows the main menu
 // (game-over "Return to menu" and the pause menu's "Main Menu").
@@ -63,7 +152,7 @@ func (a *App) returnToMenu() {
 	}
 	s, td := a.cfg.MenuBackground()
 	a.loadGame(s, td)
-	a.menu.screen = mmMain
+	a.menu.reset(mmMain)
 	a.resetMenuView()
 }
 
@@ -81,9 +170,10 @@ func (a *App) menuFrame() {
 	a.menu.action = maNone
 	switch act {
 	case maPlay:
-		a.menu.screen = mmSetup
+		a.menu.push(mmSetup)
+		a.menu.ui = newSetupUI()
 	case maBack:
-		a.menu.screen = mmMain
+		a.menuEscape()
 	case maSettings:
 		a.pause.screen = menuSettings
 	case maQuit:
@@ -98,7 +188,7 @@ func (a *App) menuFrame() {
 		}
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
-		a.menu.screen = mmOff
+		a.menu.reset(mmOff)
 		a.FocusOwnCommander(!st.AIvsAI) // G13: spectating only centers
 	case maReturn:
 		a.returnToMenu()
@@ -182,7 +272,7 @@ func (a *App) drawMainMenu() {
 	rl.DrawText(title, cx-rl.MeasureText(title, 80)/2, sh/5, 80, rl.NewColor(230, 236, 255, 255))
 	bw, bh := int32(280), int32(48)
 	y := sh/5 + 140
-	if a.menu.screen == mmMain {
+	if a.menu.top() == mmMain {
 		for _, b := range []struct {
 			l string
 			a menuAction
@@ -192,49 +282,106 @@ func (a *App) drawMainMenu() {
 		}
 		return
 	}
+	a.drawSetup(cx, y, bw, bh)
+}
+
+// drawSetup is the setup screen: the widgets of a.menu.ui laid out from y,
+// updated from this frame's input, then drawn (open dropdown lists last).
+func (a *App) drawSetup(cx, y, bw, bh int32) {
 	st := &a.menu.setup
+	u := &a.menu.ui
+	if u.focus.N == 0 {
+		*u = newSetupUI()
+	}
+	in := readWInput()
 	lx := cx - 260
-	row := func(label string) {
-		rl.DrawText(label, lx, y+13, 22, rl.LightGray)
-	}
-	// Seed: a text field and a Random button.
-	row("Seed")
-	fr := rl.NewRectangle(float32(cx-60), float32(y), 200, float32(bh))
-	rl.DrawRectangleRec(fr, rl.NewColor(10, 14, 26, 230))
-	col := rl.NewColor(120, 150, 220, 255)
-	if a.menu.seedFocus {
-		col = rl.Yellow
-	}
-	rl.DrawRectangleLinesEx(fr, 1, col)
-	rl.DrawText(st.seedText, cx-50, y+13, 22, rl.RayWhite)
-	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
-		a.menu.seedFocus = rl.CheckCollisionPointRec(rl.GetMousePosition(), fr)
-	}
-	if a.menuButton(cx+150, y, 110, bh, "Random", maNone) {
-		st.seedText = strconv.FormatUint(rand.Uint64N(1_000_000), 10)
-	}
+	rowRect := func() wRect { return wRect{float32(cx - 60), float32(y), 320, float32(bh)} }
+
+	// Layout (the rows are drawn below as it goes).
+	seedR := wRect{float32(cx - 60), float32(y), 200, float32(bh)}
+	u.random.R = wRect{float32(cx + 150), float32(y), 110, float32(bh)}
 	y += bh + 14
-	row("World size")
-	if a.menuButton(cx-60, y, 320, bh, SizeNames[st.Size], maNone) {
-		st.Size = (st.Size + 1) % len(SizeNames)
-	}
+	u.size.R = rowRect()
 	y += bh + 14
-	row("Players")
-	mode := "You vs AI"
-	if st.AIvsAI {
-		mode = "AI vs AI (watch)"
-	}
-	if a.menuButton(cx-60, y, 320, bh, mode, maNone) {
-		st.AIvsAI = !st.AIvsAI
-	}
+	u.players.R = rowRect()
 	y += bh + 14
-	row("Planets")
-	if a.menuButton(cx-60, y, 320, bh, fmt.Sprintf("%d", st.Planets), maNone) {
-		st.Planets = 3 - st.Planets
-	}
+	u.planets.R = rowRect()
 	y += bh + 30
-	a.menuButton(cx-bw-10, y, bw, bh, "Back", maBack)
-	a.menuButton(cx+10, y, bw, bh, "Start", maStart)
+	u.back.R = wRect{float32(cx - bw - 10), float32(y), float32(bw), float32(bh)}
+	u.start.R = wRect{float32(cx + 10), float32(y), float32(bw), float32(bh)}
+
+	// Widgets mirror GameSetup.
+	u.size.Sel = st.Size
+	u.players.Sel = 0
+	if st.AIvsAI {
+		u.players.Sel = 1
+	}
+	u.planets.Sel = st.Planets - 1
+
+	// An open dropdown owns the mouse and the keys; the others see nothing.
+	modal := u.openDropdown()
+	if modal == nil {
+		u.focus.Update(in)
+		if in.Pressed {
+			u.focus.Cur = -1 // a click on a widget focuses it below
+			if seedR.contains(in.MouseX, in.MouseY) {
+				u.focus.Cur = suSeed
+			}
+		}
+	}
+	idle := in.noMouse()
+	idle.Keys = nil
+	input := func(w *Dropdown) wInput {
+		if modal != nil && modal != w {
+			return idle
+		}
+		return in
+	}
+	ctl := func() wInput {
+		if modal != nil {
+			return idle
+		}
+		return in
+	}
+	foc := func(i int) bool { return u.focus.Cur == i }
+	for i, d := range []*Dropdown{&u.size, &u.players, &u.planets} {
+		r := d.Update(input(d), foc(suSize+i))
+		if r.Clicked {
+			u.focus.Cur = suSize + i
+		}
+	}
+	if r := u.random.Update(ctl(), foc(suRandom)); r.Fired {
+		st.seedText = strconv.FormatUint(rand.Uint64N(1_000_000), 10)
+		u.focus.Cur = suRandom
+	}
+	if r := u.back.Update(ctl(), foc(suBack)); r.Fired {
+		a.menu.action = maBack
+	}
+	if r := u.start.Update(ctl(), foc(suStart)); r.Fired {
+		a.menu.action = maStart
+	}
+	st.Size = u.size.Sel
+	st.AIvsAI = u.players.Sel == 1
+	st.Planets = u.planets.Sel + 1
+	a.menu.seedFocus = u.focus.Cur == suSeed
+
+	// Draw.
+	y0 := int32(seedR.Y)
+	for i, l := range []string{"Seed", "World size", "Players", "Planets"} {
+		rl.DrawText(l, lx, y0+int32(i)*(bh+14)+13, 22, rl.LightGray)
+	}
+	rl.DrawRectangleRec(seedR.rl(), rl.NewColor(10, 14, 26, 230))
+	rl.DrawRectangleLinesEx(seedR.rl(), 1, wBorderFor(a.menu.seedFocus))
+	rl.DrawText(st.seedText, cx-50, y0+13, 22, rl.RayWhite)
+	drawButtonW(&u.random, foc(suRandom))
+	drawDropdown(&u.size, foc(suSize))
+	drawDropdown(&u.players, foc(suPlayers))
+	drawDropdown(&u.planets, foc(suPlanets))
+	drawButtonW(&u.back, foc(suBack))
+	drawButtonW(&u.start, foc(suStart))
+	for _, d := range u.dropdowns() {
+		drawDropdownList(d)
+	}
 }
 
 // drawReturnToMenu draws the game-over "Return to menu" button (G11).
@@ -251,11 +398,14 @@ func (a *App) drawReturnToMenu() {
 
 // newMainMenu is the menu state for Config.MainMenu.
 func newMainMenu(on bool, demo string) mainMenu {
-	m := mainMenu{setup: GameSetup{Seed: 1, Size: 1, Planets: 2, seedText: "1"}}
+	m := mainMenu{setup: GameSetup{Seed: 1, Size: 1, Planets: 2, seedText: "1"}, ui: newSetupUI()}
 	if on {
-		m.screen = mmMain
+		m.reset(mmMain)
 		if demo == "setup" || demo == "setup-open" {
-			m.screen = mmSetup
+			m.push(mmSetup)
+		}
+		if demo == "setup-open" {
+			m.ui.size.Open, m.ui.size.Cursor = true, m.setup.Size
 		}
 	}
 	return m
