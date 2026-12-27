@@ -93,7 +93,7 @@ type gameResult struct {
 
 func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList string) error {
 	if aiList == "" {
-		aiList = "1,2"
+		aiList = allPlayers(cfg.Players)
 	}
 	results := make([]gameResult, len(seeds))
 	errs := make([]error, len(seeds))
@@ -124,8 +124,11 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		}
 	}
 
-	fmt.Fprintf(out, "%5s %7s %6s | %-34s | %-34s | %s\n", "seed", "winner", "tick",
-		"p1 spots water inc5 peak lost fac", "p2 spots water inc5 peak lost fac", "issues")
+	fmt.Fprintf(out, "%5s %7s %6s |", "seed", "winner", "tick")
+	for pi := range cfg.Players {
+		fmt.Fprintf(out, " %-34s |", fmt.Sprintf("p%d spots water inc5 peak lost fac", pi+1))
+	}
+	fmt.Fprintln(out, " issues")
 	wins := map[protocol.PlayerID]int{}
 	var lengths []float64
 	unfinished := 0
@@ -144,11 +147,6 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 			wins[r.winner]++
 			lengths = append(lengths, float64(r.tick)*sim.TickDT/60)
 		}
-		var ps [2]string
-		for i := 0; i < 2 && i < len(r.players); i++ {
-			p := r.players[i]
-			ps[i] = fmt.Sprintf("%8d %5.0f%% %4.0f %4.0f %4d %5d", p.spots, 100*p.water, p.income5, p.maxInc, p.lost, p.firstFac)
-		}
 		var issues []string
 		if r.panicked != "" {
 			issues = append(issues, "PANIC "+r.panicked)
@@ -159,9 +157,14 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		if r.stuck > 0 {
 			issues = append(issues, fmt.Sprintf("stuck %d", r.stuck))
 		}
-		fmt.Fprintf(out, "%5d %7s %6d | %-34s | %-34s | %s\n", r.seed, win, r.tick, ps[0], ps[1], strings.Join(issues, ", "))
+		fmt.Fprintf(out, "%5d %7s %6d |", r.seed, win, r.tick)
+		for _, p := range r.players {
+			fmt.Fprintf(out, " %-34s |", fmt.Sprintf("%8d %5.0f%% %4.0f %4.0f %4d %5d", p.spots, 100*p.water, p.income5, p.maxInc, p.lost, p.firstFac))
+		}
+		fmt.Fprintf(out, " %s\n", strings.Join(issues, ", "))
 	}
-	fmt.Fprintf(out, "wins: p1 %d, p2 %d, draws %d, unfinished %d (of %d)\n", wins[1], wins[2], wins[0], unfinished, len(results))
+	fmt.Fprintf(out, "wins: %s, draws %d, unfinished %d (of %d)\n",
+		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(wins[protocol.PlayerID(pi+1)]) }), wins[0], unfinished, len(results))
 	if len(lengths) > 0 {
 		slices.Sort(lengths)
 		mean, sd := meanSD(lengths)
@@ -182,7 +185,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		}
 		fmt.Fprintf(out, "length buckets: <8 min %d, 8-15 %d, 15-20 %d, 20+ %d, unfinished %d\n", under8, to15, to20, over20, unfinished)
 	}
-	for pi := 0; pi < 2; pi++ {
+	for pi := range cfg.Players {
 		var spots, water, inc float64
 		for _, r := range results {
 			if pi < len(r.players) {
@@ -197,41 +200,46 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 	}
 	richer, decided := 0, 0
 	for _, r := range results {
-		if !r.over || r.winner == 0 || len(r.players) < 2 || r.players[0].income5 == r.players[1].income5 {
+		if !r.over || r.winner == 0 || len(r.players) < 2 {
+			continue
+		}
+		hi, tied := 0, false // the player with the highest income; tied if another has the same
+		for pi := 1; pi < len(r.players); pi++ {
+			switch a, b := r.players[pi].income5, r.players[hi].income5; {
+			case a > b:
+				hi, tied = pi, false
+			case a == b:
+				tied = true
+			}
+		}
+		if tied {
 			continue
 		}
 		decided++
-		hi := protocol.PlayerID(1)
-		if r.players[1].income5 > r.players[0].income5 {
-			hi = 2
-		}
-		if r.winner == hi {
+		if r.winner == protocol.PlayerID(hi+1) {
 			richer++
 		}
 	}
 	if decided > 0 {
 		fmt.Fprintf(out, "higher 5-min income won %d of %d decided games\n", richer, decided)
 	}
-	var kills, lost [2]int
+	sum := make([]playerStats, cfg.Players)
 	for _, r := range results {
-		for pi := 0; pi < 2 && pi < len(r.players); pi++ {
-			kills[pi] += r.players[pi].kills
-			lost[pi] += r.players[pi].lost
-		}
-	}
-	var eLim, mLim, alive [2]int
-	for _, r := range results {
-		for pi := 0; pi < 2 && pi < len(r.players); pi++ {
-			eLim[pi] += r.players[pi].energyLimited
-			mLim[pi] += r.players[pi].metalLimited
-			alive[pi] += r.players[pi].ticks
+		for pi, p := range r.players {
+			sum[pi].kills += p.kills
+			sum[pi].lost += p.lost
+			sum[pi].energyLimited += p.energyLimited
+			sum[pi].metalLimited += p.metalLimited
+			sum[pi].ticks += p.ticks
 		}
 	}
 	pct := func(n, d int) float64 { return 100 * float64(n) / float64(max(d, 1)) }
-	fmt.Fprintf(out, "throttled ticks (energy eff < 1 / metal eff < 1): p1 %.1f%% / %.1f%%, p2 %.1f%% / %.1f%%\n",
-		pct(eLim[0], alive[0]), pct(mLim[0], alive[0]), pct(eLim[1], alive[1]), pct(mLim[1], alive[1]))
-	fmt.Fprintf(out, "kills (all games): p1 %d, p2 %d (lost: p1 %d, p2 %d; losses without a killer are units destroyed by elimination)\n",
-		kills[0], kills[1], lost[0], lost[1])
+	fmt.Fprintf(out, "throttled ticks (energy eff < 1 / metal eff < 1): %s\n", perPlayer(cfg.Players, func(pi int) string {
+		return fmt.Sprintf("%.1f%% / %.1f%%", pct(sum[pi].energyLimited, sum[pi].ticks), pct(sum[pi].metalLimited, sum[pi].ticks))
+	}))
+	fmt.Fprintf(out, "kills (all games): %s (lost: %s; losses without a killer are units destroyed by elimination)\n",
+		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].kills) }),
+		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].lost) }))
 	total := map[protocol.DefID]int{}
 	for _, r := range results {
 		for _, p := range r.players {
@@ -248,11 +256,33 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 	}
 	fmt.Fprintf(out, "built (all games): %s\n", strings.Join(parts, ", "))
 	if n := len(results); n > 0 {
-		fmt.Fprintf(out, "per game: %.1f energy plants, %.1f extractors, %.1f factories (both players)\n",
+		who := "both players"
+		if cfg.Players != 2 {
+			who = "all players"
+		}
+		fmt.Fprintf(out, "per game: %.1f energy plants, %.1f extractors, %.1f factories (%s)\n",
 			float64(total[defs.EnergyPlant])/float64(n), float64(total[defs.MetalExtractor])/float64(n),
-			float64(total[defs.BotFactory]+total[defs.VehicleFactory]+total[defs.AirFactory]+total[defs.NavalFactory])/float64(n))
+			float64(total[defs.BotFactory]+total[defs.VehicleFactory]+total[defs.AirFactory]+total[defs.NavalFactory])/float64(n), who)
 	}
 	return nil
+}
+
+// allPlayers is the -ai list with every player in it: "1,2" for two.
+func allPlayers(players int) string {
+	ids := make([]string, players)
+	for i := range ids {
+		ids[i] = strconv.Itoa(i + 1)
+	}
+	return strings.Join(ids, ",")
+}
+
+// perPlayer formats one value per player: "p1 20, p2 20".
+func perPlayer(players int, value func(pi int) string) string {
+	parts := make([]string, players)
+	for pi := range parts {
+		parts[pi] = fmt.Sprintf("p%d %s", pi+1, value(pi))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func meanSD(xs []float64) (float64, float64) {

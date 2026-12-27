@@ -190,6 +190,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 
 ```sh
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
+go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```
 
 Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 45), `-subdiv N` (old icosphere level instead), `-moon=false`.
