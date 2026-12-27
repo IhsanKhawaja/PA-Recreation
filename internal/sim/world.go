@@ -32,6 +32,7 @@ type Config struct {
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // number of metal spots on the home planet
 	Players       int     // number of players (IDs 1..Players)
+	StartMetal    float64 // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
 
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
 	// its own terrain from a seed-derived RNG, in a circular orbit around

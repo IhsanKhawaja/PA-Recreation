@@ -37,7 +37,7 @@ imports raylib, the client or the AI.
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, placement, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, placement, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2). `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -244,7 +244,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
   their own group. Measured: 50 tanks to one point settle in 88 ticks; 500 moving units take 0.40 ms/tick.
 - **Economy** (`economy.go` + `econ`, Lane B): each tick, Income and Capacity are summed from finished
-  units' `Production`/`Storage`. Players start with full storage. `econ.Step` runs per player in ID order
+  units' `Production`/`Storage`. Players start with full storage, or with
+  `Config.StartMetal` metal (MN-2): what lies above the capacity (`Account.Over`) can be spent but not refilled. `econ.Step` runs per player in ID order
   over that player's `BuildJob`s (sorted by builder). Efficiency per resource is `min(1, (stored + income·dt) /
   (demand·dt))`, so storage drains before throttling. A build progresses at the minimum efficiency of the
   resources it requests and consumes both at that rate. Surplus above capacity is wasted.
@@ -964,6 +965,11 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 `cmd/game` to a fresh `newGame` with the same seed and AI) supplies the new Sim; `App.restart` resets all
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
+
+**Setup screen (`skirmish.go`; G11, MN-1, MN-2).** `GameSetup` holds the choices, `setupUI.update` changes them from one
+`wInput` without raylib, and `drawSetup` draws the result. `Slots[i]` is player i+1. The filled slots are always the
+first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be You, because the window controls player 1.
+`cmd/game/setup.go` turns a `GameSetup` into a `sim.Config` (`setupConfig`) and builds the match with one AI per other player (`newMatch`).
 
 **Action map, pause menu, settings (`actionmap.go`, `settings.go`, `pausemenu.go`, `pausemenudraw.go`; U1).**
 - **Action map:** every keyboard input goes through `ActionMap` (Action → raylib key). `actionDefs` holds each

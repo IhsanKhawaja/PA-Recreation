@@ -30,7 +30,8 @@ and an AI opponent.
 ## Features (what's on `main` today)
 
 - **Main menu and game setup:** Play / Settings / Quit over a live AI battle. Setup picks the seed
-  (or Random), world size (small / medium / large), You vs AI or AI vs AI, and 1 or 2 planets.
+  (or Random), world size (small / medium / large), 1 or 2 planets, starting metal, and who plays in
+  each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
   "Return to menu" after a game ends.
 - **Sound:** procedurally generated sound effects (fire, deaths, construction, acknowledgements,
   UI clicks) and a quiet ambient space track, all generated in Go at startup with no audio files.
@@ -143,7 +144,7 @@ installed app.
 | Flag | What it does |
 |---|---|
 | `-seed N` | World seed (terrain, spots, starts). Default 1. |
-| `-ai=false` | No computer opponent for player 2. |
+| `-ai=false` | No computer opponents. |
 | `-mute` | Start with audio off. |
 
 Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips the main menu and starts a game directly.
@@ -152,7 +153,9 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-menu main\|setup\|setup-open` | With `-screenshot`: show the main menu, the setup screen, or setup with the World size list open (MN-1). |
+| `-demo-menu main\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the World size list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). |
+| `-demo-players N` | Players when the game starts without the setup screen, 2 to 4 (MN-2). |
+| `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it (MN-2). |
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |

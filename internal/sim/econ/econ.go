@@ -35,6 +35,12 @@ type Account struct {
 	Capacity float64
 	Income   float64 // production per second, set by the caller each tick
 	Demand   float64 // full-speed request per second, set by Step
+
+	// Over is how much of Stored may sit above Capacity (MN-2: a large
+	// starting stockpile). It only ever shrinks: the surplus can be spent but
+	// not refilled. After every Step it is max(0, Stored-Capacity), so it is
+	// 0 in every game that starts within its capacity.
+	Over float64
 }
 
 // Request is what one build in progress asks for at full speed, per second.
@@ -77,7 +83,7 @@ type Result struct {
 // Demand, grants every request a factor in [0, 1] (written to factors, which
 // is reused if large enough and returned), deducts what the granted requests
 // consume, adds income, and clamps storage to [0, Capacity] (excess income is
-// wasted). A build's progress this tick is req.Progress × factor × dt.
+// wasted; see Account.Over for a stockpile above Capacity). A build's progress this tick is req.Progress × factor × dt.
 func Step(metal, energy *Account, reqs []Request, dt float64, factors []float64) (Result, []float64) {
 	metal.Demand, energy.Demand = 0, 0
 	for _, r := range reqs {
@@ -118,5 +124,7 @@ func efficiency(a *Account, dt float64) float64 {
 
 // settle applies income and consumption (both per second) to storage.
 func settle(a *Account, used, dt float64) {
-	a.Stored = min(max(a.Stored+float64((a.Income-used)*dt), 0), a.Capacity)
+	limit := max(a.Capacity, min(a.Stored, a.Capacity+a.Over)) // Capacity unless a stockpile sits above it
+	a.Stored = min(max(a.Stored+float64((a.Income-used)*dt), 0), limit)
+	a.Over = max(0, a.Stored-a.Capacity)
 }

@@ -1,0 +1,70 @@
+package main
+
+import (
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+)
+
+// Building a game: from the command line flags (newGame) or from the setup
+// screen (setupConfig + newMatch).
+
+// setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
+var setupFreqs = [3]int{45, 64, 80}
+
+// gameConfig is the world the flags ask for, without the setup screen.
+func gameConfig(seed uint64, moon, sun bool) sim.Config {
+	cfg := sim.DefaultConfig()
+	if *demoFreq > 0 { // democliffs.go
+		cfg.Freq = *demoFreq
+	}
+	if *demoPlayers > 0 { // demoplayers.go
+		cfg.Players = *demoPlayers
+	}
+	cfg.Seed = seed
+	cfg.Moon = moon
+	cfg.Sun = sun
+	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
+	return cfg
+}
+
+// setupConfig is the world the setup screen asks for (MN-2). The default
+// setup plays the same game as before there were slots (TestSetupDefaultHash).
+func setupConfig(st client.GameSetup, sun bool) sim.Config {
+	cfg := gameConfig(st.Seed, st.Planets >= 2, sun)
+	cfg.Freq = setupFreqs[st.Size]
+	cfg.Players = st.Players()
+	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
+	return cfg
+}
+
+// newMatch builds cfg's world and the Sim the client talks to. With useAI the
+// client talks to the world through the AI driver, which adds the commands of
+// every player but the first to each step (same interface as the world).
+// terrain is every body's static terrain.
+func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.TerrainData) {
+	world := sim.New(cfg)
+
+	var terrain []protocol.TerrainData
+	for _, b := range world.Bodies {
+		if td, ok := world.Terrain(b.ID); ok {
+			terrain = append(terrain, td)
+		}
+	}
+
+	var game client.Sim = world
+	if home, ok := homeTerrain(terrain); useAI && ok && len(world.Players) >= 2 {
+		var ais []*ai.Player
+		for _, p := range world.Players[1:] {
+			ais = append(ais, ai.New(p.ID, home))
+		}
+		game = ai.NewDriver(world, ais...)
+	}
+	return world, game, terrain
+}
+
+// newGame is newMatch for the flags' world.
+func newGame(seed uint64, useAI, moon, sun bool) (*sim.World, client.Sim, []protocol.TerrainData) {
+	return newMatch(gameConfig(seed, moon, sun), useAI)
+}

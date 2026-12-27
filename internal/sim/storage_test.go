@@ -42,3 +42,44 @@ func TestStorageBuildingRaisesAndLowersCap(t *testing.T) {
 		}
 	}
 }
+
+// MN-2: Config.StartMetal is every player's starting metal. Metal above the
+// capacity stays until it is spent, and is not refilled.
+func TestStartMetal(t *testing.T) {
+	start := func(metal float64) *World {
+		cfg := DefaultConfig()
+		cfg.Players = 3
+		cfg.StartMetal = metal
+		return New(cfg)
+	}
+	for _, c := range []struct{ start, want float64 }{{0, 1500}, {1500, 1500}, {3000, 3000}, {20000, 20000}} {
+		w := start(c.start)
+		for range 40 {
+			w.Step(nil) // idle: 40 ticks of income change nothing
+		}
+		for _, p := range w.Players {
+			if p.Metal.Stored != c.want || p.Metal.Capacity != 1500 || p.Energy.Stored != 45000 {
+				t.Errorf("start %v: player %d has %v/%v metal and %v energy, want %v/1500 and 45000",
+					c.start, p.ID, p.Metal.Stored, p.Metal.Capacity, p.Energy.Stored, c.want)
+			}
+		}
+	}
+	// Storage built under the stockpile makes room for it, and losing that
+	// storage does not bring the old allowance back.
+	w := start(20000)
+	c := w.Unit(w.Players[0].Commander)
+	u := w.SpawnUnit(defs.Get(defs.MetalStorage), 1, 1, c.Pos.Norm())
+	u.Built = 1
+	for range 20 {
+		w.Step(nil)
+	}
+	p := &w.Players[0]
+	if p.Metal.Stored <= 20000 || p.Metal.Over != 0 {
+		t.Fatalf("with a storage building: %v stored, %v over; want income to add up again", p.Metal.Stored, p.Metal.Over)
+	}
+	w.removeUnit(u.ID)
+	w.Step(nil)
+	if p.Metal.Stored != 1500 {
+		t.Errorf("after losing it: %v stored, want 1500", p.Metal.Stored)
+	}
+}
