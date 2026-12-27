@@ -1,5 +1,14 @@
 # Tasks
 
+## Handoff summary (2026-12-04, end of the PM session; next: overnight PM run on Round 7)
+- **Where things stand:** main is a full game: main menu and game setup → play vs the AI (or AI vs AI) on a planet with a moon, with sound and music. Rounds 1–6 of Ihsan's playtest feedback are all merged (PRs #56–#126). Balance is **PA values 1:1** (docs/PA_UNITS.md section 10), with PA-style energy (units and structures cost metal only; every builder and factory drains energy per metal). Guessed numbers live in `ASKS.md`.
+- **Health of main** (after #126, `simbench -seeds 1-40 -ticks 40000`): p1 22 / p2 18, 0 unfinished, no NaN/panic, mean 17.3 min. Seeds 41–80 had 1 long game (seed 42) before #126. Hashes: `-ticks 3000` e30cffe75dd20e26, `-ai 1,2 -ticks 6000` 9fed2c0749f1e828.
+- **Next work:** Round 7 below (details and acceptance criteria in `docs/FEEDBACK.md` → Round 7). **All Round 7 items are pre-approved by Ihsan** (see Overnight rules).
+- **How the PM runs:** `docs/auto-manager.md` is the starting prompt. Coder and reviewer briefs are in `docs/pm/`. `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts.
+- **Open decisions for Ihsan:** ASKS.md (storage capacities, sight ranges, orbital launcher build rate). PA vision radii are recorded but not applied (several are shorter than weapon ranges). The 1-40 sweep leans slightly to p1.
+- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, the pause menu's "Main Menu" button.
+- **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, live volume changes.
+- **Branches:** merged branches were deleted on 2026-12-04. The locked `.claude/worktrees/lane-a|b|c` worktrees are from the retired lane sessions and can be removed by Ihsan.
 ## Handoff summary (2026-12-05, end of the overnight PM run on Round 7)
 - **Where things stand:** main is a full game: main menu and setup → play vs the AI (or AI vs AI) on a planet with a moon, sound and music, now with cliffs and plateaus, clustered metal, alerts, icon health bars, a vision outline and AI anti-air. Rounds 1–6 plus 9 of the 12 Round 7 items are merged. Balance is **PA values 1:1** (docs/PA_UNITS.md section 10); guessed numbers live in `ASKS.md`.
 - **Merged overnight:** Round 7: #129 SC1 (docs/SCOPE.md), #130 CAM6+I3, #131 AL1, #132 W1, #133 I4, #134 V9, #135 G13, #138 M3, #143 T2. Follow-ups: #136 pause-menu "Main Menu" + no 3D bars when icons show, #137 live volume, #139 icon-view model culling (~2 ms), #142 follow test made start-independent, #144 no building on cliffs, #145 AI builds AA turrets and adds Skyhooks to waves, #146 AI placement honors cliffs.
@@ -375,7 +384,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] R1 *(done: defs renamed to the PA_UNITS.md IDs, display names set; vehicle_scout and orbital defs keep their IDs until R2)* · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
   - [x] R2a *(done: section 9 roster with PA_UNITS stats 1:1 (cost, HP, DPS, build rates, economy, speeds; build rate is now metal/s), Skyhook replaces the scout, AA Turret added, weapon `TargetLayers` bitmask, builder `EnergyPerMetal`, DefInfo stats 🔒, AI waves sized by metal, placeholder models; counter tests in sim/roster_test.go)*
     - [ ] R2b: splash damage (radius + falloff) and ballistic arcs; Lobber gets the arc, Lobber and Anvil get splash. Tests: Lobbers outrange Laser Towers, Anvils devastate clumped ground units, Kites beat Anvils.
-    - [ ] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (placeholders reuse the scout wedge and laser tower base).
+    - [x] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (done: tracked hull with four angled missile tubes and a radar dish; squat discs with twin skyward barrels).
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
     - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
     - [ ] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats.
@@ -445,6 +454,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.
 - [ ] Final DEVLOG reflection
+- [x] Mac app: `scripts/macapp.sh` builds `dist/Orbitfall.app` (Info.plist, ad hoc signature) and installs it to `~/Applications` (README "Mac app").
+  - [ ] Follow-up: no app icon yet (Finder shows the generic one). An `.icns` drawn from a team-colored planet with `iconutil` would fit the primitive-shapes art.
+  - [ ] Follow-up: the build is native arch only; a universal (arm64 + amd64) app would need a cross cgo build and `lipo`.
 
 - **Round 6 feedback** (Ihsan, 2026-12-03):
   - [x] **L3: lights tuning + sun highlight -5%** 👁. Light peak 0.1375 -> 0.066 (12% of the original 0.55), radius +25% (4 -> 5 tiles units, 7 -> 8.75 structures), lights fade out as local direct sunlight goes 0 -> 50% (off at >= 50%), sun-lit shader term x0.95.
@@ -485,6 +497,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover. Done (ai/anti-air): a wave takes 1 Skyhook per 6 enemy air seen (max 2); AA Turrets at the base and beside extractors. Follow-up: seed 78 (41-80 sweep) still ends in a 40000-tick stalemate, on main too.
   - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
   - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
+  - [x] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it. Energy Storage is now Y, Move is Q. Factories take a patrol as a patrol rally point.
+    - Follow-up: the bottom help line (app.go) does not list Q move / P patrol yet (app.go was G13's file).
+    - Follow-up: the AI never patrols; it could patrol its base with a few units.
+    - Follow-up: a patrolling unit's engagement leash is measured from where the engagement starts, so a chase can leave the circle by about the sight range before it returns.
   - [ ] **G14: patrol** 🔒 (PR #140 READY, waiting for Ihsan to merge): right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it.
   - [x] **AL1: alerts**: enemy first sighted, unit damaged, unit lost, enemy commander sighted; top notification + soft sound, rate-limited.
     - [ ] Follow-up: click a banner to jump the camera there (cut: camera is in flux with CAM6); alerts use only snapshot diffs, so a one-shot kill of a full-health unit gives no "lost" alert.

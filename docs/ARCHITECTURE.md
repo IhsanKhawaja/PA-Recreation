@@ -128,6 +128,14 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (follower stops where it is) when the target dies or leaves the body. `OrderFollow.Pos` remembers the point the
   chase last aimed at, so an unreachable slot costs no path search per tick. Client: right-clicking an own
   mobile unit sends `CmdFollow`, after the enemy-attack and builder-assist cases (rightclick.go).
+- **Patrol (patrol.go, G14):** `CmdPatrol` (Pos, Radius) gives a mobile unit an `OrderPatrol`, or makes a
+  factory's rally point a patrol (`Unit.RallyRadius`; new units get the patrol order). The patrol never completes:
+  whenever it is the current order, every `PatrolPickInterval` ticks, `updatePatrol` inserts an `OrderAttackMove`
+  leg (marked by `Radius > 0`, left out of `OrderQueue`) to a waypoint inside the circle, so engagement is plain
+  attack-move. Waypoint k is `splitmix64(seed, unit ID, k)` (`Order.Leg` counts them), uniform over the circle's
+  area, skipping up to 6 points the layer can't stand on or reach (nav component); no world-RNG draws.
+  Client: command panel (commandpanel.go, right edge: Move Q / Attack A / Patrol P) arms an order mode; patrol is a
+  press-and-drag circle painted with the surface decal ring.
 - **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
   (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
   target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
@@ -170,7 +178,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `StartPositions()` returns each player's start (known map info for the AI). Combat does not consult
   vision (see the TASKS follow-up).
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
-  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
+  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` (projectile.go, C1) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and

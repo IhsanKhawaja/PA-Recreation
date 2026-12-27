@@ -1,0 +1,141 @@
+package client
+
+import (
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Command panel and patrol input (G14). Pure (no raylib calls);
+// commandpaneldraw.go draws it and input.go wires the mouse.
+//
+// The panel sits on the right edge of the screen while the selection has
+// own mobile units or factories. Its buttons arm an order mode, the same as
+// their hotkeys: Move (Q), Attack = attack-move (A) and Patrol (P). With a
+// mode armed, a left click on the ground gives the order (a right click
+// does too); Esc or a left click off the planet cancels it. Patrol is a
+// press and drag: the press point is the circle's center and the drag
+// length its radius, drawn on the terrain while dragging. A plain click (or
+// right click) patrols a circle of patrolClickRadius.
+
+// orderMode is the order the next ground click gives.
+type orderMode uint8
+
+const (
+	modeNone orderMode = iota
+	modeMove
+	modeAttack
+	modePatrol
+)
+
+// cmdButton is one command panel button.
+type cmdButton struct {
+	label string
+	act   Action     // its hotkey binding (shown on the button)
+	kind  actionKind // what clicking it does (doAction)
+	mode  orderMode  // the mode it arms, for highlighting
+}
+
+// commandButtons are the panel's buttons, top to bottom.
+var commandButtons = []cmdButton{
+	{"Move", ActMove, actMove, modeMove},
+	{"Attack", ActAttackMove, actAttackMove, modeAttack},
+	{"Patrol", ActPatrol, actPatrol, modePatrol},
+}
+
+// Command panel geometry, in pixels.
+const (
+	cmdBtnW      = 132.0
+	cmdBtnH      = 38.0
+	cmdBtnGap    = 6.0
+	cmdMargin    = 12.0
+	cmdTopFactor = 0.30 // the first button's top, as a fraction of screen height
+)
+
+// Patrol radii, planet units along the surface.
+const (
+	patrolClickRadius = 40.0 // a click (no drag) patrols this circle
+	patrolMinRadius   = 10.0 // a drag never makes a smaller one
+)
+
+// commandPanelRects lays the buttons out top to bottom on the right edge of
+// a sw x sh screen.
+func commandPanelRects(sw, sh float64) []screenRect {
+	out := make([]screenRect, len(commandButtons))
+	x := sw - cmdMargin - cmdBtnW
+	y := sh * cmdTopFactor
+	for i := range out {
+		top := y + float64(i)*(cmdBtnH+cmdBtnGap)
+		out[i] = screenRect{Min: screenPt{x, top}, Max: screenPt{x + cmdBtnW, top + cmdBtnH}}
+	}
+	return out
+}
+
+// commandPanelShown reports whether the selection has something the panel's
+// orders apply to: an own mobile unit or a factory (patrol rally points).
+func commandPanelShown(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	return len(mobileUnits(sel, units, catalog, nil)) > 0 || len(factoriesIn(sel, units, catalog)) > 0
+}
+
+// buttonHotkey is the key text shown on a button, e.g. "Q" ("" if unbound).
+func buttonHotkey(b cmdButton, keys ActionMap) string { return keyName(keys.Key(b.act)) }
+
+// patrolRadius is the surface distance from the drag's center to the cursor,
+// both planet-local, on a body of radius bodyR: the patrol circle's radius.
+func patrolRadius(center, cursor mathx.Vec3, bodyR float64) float64 {
+	if center == (mathx.Vec3{}) || cursor == (mathx.Vec3{}) {
+		return 0
+	}
+	return center.Norm().AngleTo(cursor.Norm()) * bodyR
+}
+
+// patrolDragRadius is the radius a finished patrol drag gives: the click
+// radius when the mouse barely moved (dragPx below dragThreshold), else the
+// dragged radius, at least patrolMinRadius.
+func patrolDragRadius(dragged, dragPx float64) float64 {
+	if dragPx < dragThreshold {
+		return patrolClickRadius
+	}
+	return max(dragged, patrolMinRadius)
+}
+
+// patrolCommand builds a patrol of the circle (center, radius) on body for
+// the selection's mobile units and factories (factories get it as a patrol
+// rally point). ok is false when nothing in the selection can patrol.
+func patrolCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo,
+	body protocol.BodyID, center mathx.Vec3, radius float64, appendIt bool) (protocol.Command, bool) {
+	if body == 0 || radius <= 0 || center == (mathx.Vec3{}) {
+		return protocol.Command{}, false
+	}
+	ids := append(mobileUnits(sel, units, catalog, nil), factoriesIn(sel, units, catalog)...)
+	if len(ids) == 0 {
+		return protocol.Command{}, false
+	}
+	slices.Sort(ids)
+	return protocol.Command{
+		Player: player, Kind: protocol.CmdPatrol, Units: ids,
+		Body: body, Pos: center, Radius: radius, Append: appendIt,
+	}, true
+}
+
+// armIf is m when ok, else modeNone.
+func armIf(m orderMode, ok bool) orderMode {
+	if ok {
+		return m
+	}
+	return modeNone
+}
+
+// modeHint is the cursor text for an armed order mode ("" for none).
+func modeHint(m orderMode) string {
+	switch m {
+	case modeMove:
+		return "MOVE: click a point (Esc cancels)"
+	case modeAttack:
+		return "ATTACK-MOVE: click a target point (Esc cancels)"
+	case modePatrol:
+		return "PATROL: press and drag a circle (Esc cancels)"
+	}
+	return ""
+}
