@@ -444,6 +444,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.
 - [ ] Final DEVLOG reflection
+- [x] Mac app: `scripts/macapp.sh` builds `dist/Orbitfall.app` (Info.plist, ad hoc signature) and installs it to `~/Applications` (README "Mac app").
+  - [ ] Follow-up: no app icon yet (Finder shows the generic one). An `.icns` drawn from a team-colored planet with `iconutil` would fit the primitive-shapes art.
+  - [ ] Follow-up: the build is native arch only; a universal (arm64 + amd64) app would need a cross cgo build and `lipo`.
 
 - **Round 6 feedback** (Ihsan, 2026-12-03):
   - [x] **L3: lights tuning + sun highlight -5%** 👁. Light peak 0.1375 -> 0.066 (12% of the original 0.55), radius +25% (4 -> 5 tiles units, 7 -> 8.75 structures), lights fade out as local direct sunlight goes 0 -> 50% (off at >= 50%), sun-lit shader term x0.95.

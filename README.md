@@ -118,6 +118,24 @@ go test ./...                # run all tests
 
 The first build takes a while because raylib's C code is compiled.
 
+### Mac app (`scripts/macapp.sh`)
+
+```sh
+scripts/macapp.sh               # build dist/Orbitfall.app and install it to ~/Applications
+scripts/macapp.sh --no-install  # only build dist/Orbitfall.app
+open ~/Applications/Orbitfall.app
+```
+
+Builds `./cmd/game` for this Mac's architecture into `dist/Orbitfall.app` with an `Info.plist`
+(name Orbitfall, bundle ID `io.github.ihsankhawaja.orbitfall`, high-resolution display on,
+version `0.1.<commit count>`, the commit hash under `OrbitfallCommit`), signs it ad hoc
+(`codesign --sign -`, fine for this Mac, not for distribution) and copies it to
+`~/Applications`, replacing any older copy, so Launchpad, Spotlight and `open` list it. Uses only
+Go and tools that ship with macOS. The app behaves like `go run ./cmd/game`: it opens on the main
+menu and uses the same settings file. Flags pass through `open`, e.g.
+`open ~/Applications/Orbitfall.app --args -mute`. Rerun the script after pulling to update the
+installed app.
+
 ### Useful flags (`cmd/game`)
 
 | Flag | What it does |
