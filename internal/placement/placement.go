@@ -41,6 +41,7 @@ type Terrain struct {
 	Radius     float64      // base radius: overlap is measured at it
 	Cells      []mathx.Vec3 // unit direction per cell
 	Water      []bool       // per cell
+	Cliff      []bool       // per cell; nil means no cliffs. Land structures are refused on cliff cells
 	MetalSpots []int32      // cell indices, ascending
 	Loc        *geo.Locator // nearest-cell lookup over Cells
 }
@@ -66,6 +67,7 @@ const (
 	NeedsMetalSpot
 	NeedsWater
 	NeedsLand
+	OnCliff
 	Overlap
 )
 
@@ -84,6 +86,8 @@ func (r Reason) String() string {
 		return "must be on water"
 	case NeedsLand:
 		return "must be on land"
+	case OnCliff:
+		return "too steep to build on"
 	case Overlap:
 		return "overlaps a structure"
 	}
@@ -106,6 +110,7 @@ type Result struct {
 //   - def must be a structure;
 //   - a metal-spot structure must be on a metal spot, and is snapped to its center;
 //   - the cell under the site must be water for the naval layer and land otherwise;
+//   - a non-naval structure must not be on a cliff cell (too steep);
 //   - it must not overlap (great-circle distance < sum of radii) another
 //     structure, except the owner's own unfinished structure of the same def
 //     within AssistDist of the site: the build then helps finish that one.
@@ -134,6 +139,9 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 			return Result{Dir: dir, Reason: NeedsLand}
 		}
 		return Result{Dir: dir, Reason: NeedsWater}
+	}
+	if t.Cliff != nil && t.Cliff[cell] && def.Layer != protocol.LayerNaval {
+		return Result{Dir: dir, Reason: OnCliff}
 	}
 	dn := dir.Norm() // overlap is measured against the renormalized site, as the sim always has
 	var assist protocol.EntityID

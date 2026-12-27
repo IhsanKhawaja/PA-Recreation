@@ -414,3 +414,52 @@ func BenchmarkNewMesh(b *testing.B) {
 		FromPlanet(pl)
 	}
 }
+
+// T2: worst-case A* on the default home planet (frequency 45), smooth and
+// with cliffs, so the cost cliffs add is measured on the same terrain size.
+func worstCaseFreq45(tb testing.TB, cliffs bool) (*Mesh, int32, int32) {
+	tb.Helper()
+	pl := planet.Generate(rand.New(rand.NewPCG(1, 2)), planet.Params{Radius: 500, Freq: 45, WaterFraction: 0.35, MetalSpots: 24, Cliffs: cliffs})
+	m := FromPlanet(pl)
+	from := m.loc.Nearest(mathx.V3(0, 1, 0))
+	from = m.closestIn(&m.land, m.cells[from], func(int32) bool { return true })
+	comp := m.land.comp[from]
+	to := m.closestIn(&m.land, m.cells[from].Neg(), func(c int32) bool { return m.land.comp[c] == comp })
+	return m, from, to
+}
+
+func BenchmarkFindPathFreq45Smooth(b *testing.B) {
+	m, from, to := worstCaseFreq45(b, false)
+	for b.Loop() {
+		m.FindPath(land, from, to)
+	}
+}
+
+func BenchmarkFindPathFreq45Cliffs(b *testing.B) {
+	m, from, to := worstCaseFreq45(b, true)
+	for b.Loop() {
+		m.FindPath(land, from, to)
+	}
+}
+
+// T2: cliff cells are impassable for land, naval stays the water, air and
+// orbital ignore both.
+func TestCliffPassability(t *testing.T) {
+	pl := planet.Generate(rand.New(rand.NewPCG(3, 4)), planet.Params{Radius: 500, Subdiv: 5, WaterFraction: 0.35, MetalSpots: 24, Cliffs: true})
+	m := FromPlanet(pl)
+	if pl.CliffCount() == 0 {
+		t.Fatal("no cliffs generated")
+	}
+	for i := range pl.Cells {
+		c := int32(i)
+		if m.Passable(land, c) != pl.Walkable(c) {
+			t.Fatalf("cell %d: land passable %v, walkable %v", c, m.Passable(land, c), pl.Walkable(c))
+		}
+		if m.Passable(protocol.LayerNaval, c) != pl.Water[c] {
+			t.Fatalf("cell %d: naval passability differs from water", c)
+		}
+		if !m.Passable(protocol.LayerAir, c) || !m.Passable(protocol.LayerOrbital, c) {
+			t.Fatalf("cell %d: air/orbital blocked", c)
+		}
+	}
+}

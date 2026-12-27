@@ -3,7 +3,6 @@ package sim
 import (
 	"math"
 
-	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
@@ -407,21 +406,14 @@ func waypointDist(u *Unit) float64 { return math.Max(arriveDist(u.Def), u.Def.Ra
 // terrain. A unit already on an impassable cell (e.g. spawned on the shore) may
 // move anywhere, so it can walk out.
 func (w *World) passableStep(u *Unit, b *Body, next mathx.Vec3) bool {
-	pl := b.Terrain
-	var water bool
-	switch u.Layer {
-	case protocol.LayerLand:
-		water = false
-	case protocol.LayerNaval:
-		water = true
-	default:
+	if !nav.Paths(u.Layer) || b.Nav == nil {
 		return true
 	}
-	if pl.Water[u.Cell] != water {
+	// Per-layer passability from the nav mesh: land units also stop at cliffs (T2).
+	if !b.Nav.Passable(u.Layer, u.Cell) {
 		return true
 	}
-	c := pl.CellAtFrom(next, u.Cell)
-	return pl.Water[c] == water
+	return b.Nav.Passable(u.Layer, b.Terrain.CellAtFrom(next, u.Cell))
 }
 
 // place puts u at direction dir on b, snapped to its layer's surface, with

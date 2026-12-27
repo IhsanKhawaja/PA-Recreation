@@ -65,6 +65,10 @@ var biomeColors = [...]mathx.Vec3{
 	biomeSnow:    mathx.V3(240, 242, 246),
 }
 
+// cliffColor is the dark rock of a cliff rim tile (T2): the top of each
+// terrace step, where land units can't go, reads as a dark edge line.
+var cliffColor = mathx.V3(66, 54, 44)
+
 // Band edges. Water: depth below sea level as a fraction of the deepest
 // point. Land: height above sea level as a fraction of the highest peak.
 const (
@@ -98,7 +102,8 @@ func biomeOf(h, sea, minH, maxH float64, water bool) biome {
 	return biomeSnow
 }
 
-// cellColors returns each cell's band color (greyed for a moon).
+// cellColors returns each cell's band color (greyed for a moon); cliff rim
+// cells (T2) are cliffColor.
 func cellColors(td *protocol.TerrainData, moon bool) [][3]uint8 {
 	out := make([][3]uint8, len(td.Cells))
 	if len(td.Heights) == 0 {
@@ -107,6 +112,9 @@ func cellColors(td *protocol.TerrainData, moon bool) [][3]uint8 {
 	minH, maxH := slices.Min(td.Heights), slices.Max(td.Heights)
 	for i, h := range td.Heights {
 		col := biomeColors[biomeOf(h, td.SeaLevel, minH, maxH, td.Water[i])]
+		if td.Cliff != nil && td.Cliff[i] {
+			col = cliffColor
+		}
 		if moon && !td.Water[i] {
 			col = moonLand(col)
 		}

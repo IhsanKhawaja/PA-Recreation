@@ -44,6 +44,11 @@ type Config struct {
 	// so only body positions, velocities and transit drift change. Off in
 	// DefaultConfig like Moon; cmd/game and simbench turn it on.
 	Sun bool
+
+	// Cliffs adds plateaus, ravines and impassable cliff rims to every body's
+	// terrain (T2, planet/cliffs.go). Off in DefaultConfig like Moon, so
+	// existing tests keep their smooth worlds; cmd/game and simbench turn it on.
+	Cliffs bool
 }
 
 // DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
@@ -141,6 +146,7 @@ func New(cfg Config) *World {
 		Freq:          cfg.Freq,
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
+		Cliffs:        cfg.Cliffs,
 	})
 	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(cfg.Seed, 1)})
 	starts := startCells(w.rng, home, cfg.Players)
@@ -213,6 +219,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.applyCommands(cmds)
 	w.updateCombat()
 	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
+	w.updatePatrol()   // patrol.go: patrol orders insert attack-move legs (G14)
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
 	w.updateTransit()

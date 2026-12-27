@@ -25,6 +25,7 @@ func main() {
 	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default "1,2") on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) like cmd/game does; -moon=false gives the one-planet world of the tests")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun (S1) like cmd/game does")
+	cliffs := flag.Bool("cliffs", true, "plateaus, ravines and cliffs (T2) like cmd/game does")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
 
@@ -32,6 +33,7 @@ func main() {
 	cfg.Seed = *seed
 	cfg.Moon = *moon
 	cfg.Sun = *sun
+	cfg.Cliffs = *cliffs
 	if *subdiv > 0 {
 		cfg.Subdiv = *subdiv
 		cfg.Freq = 0

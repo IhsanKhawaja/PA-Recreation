@@ -20,6 +20,10 @@ type inputState struct {
 	dragStart  screenPt
 	clicks     clickTracker // double-click detection (G2)
 	attackMode bool         // A was pressed: the next right-click is an attack-move
+	moveMode   bool         // Q / Move button (G14): the next ground click is a move
+	patrolMode bool         // P / Patrol button (G14): the next ground press-and-drag is a patrol
+	patrol     patrolDrag   // the patrol circle being dragged (G14)
+	cmdRows    []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	del        deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
 	roles       roles          // what the selection can build, this frame
@@ -44,6 +48,35 @@ type inputState struct {
 	landingShown bool
 	landingBody  protocol.BodyID
 	landingN     int // how many selected units would transfer
+}
+
+// patrolDrag is a patrol circle being dragged (G14): center and body from
+// the press, radius from the cursor.
+type patrolDrag struct {
+	on     bool
+	body   protocol.BodyID
+	center mathx.Vec3 // planet-local
+	radius float64    // surface distance, planet units
+	start  screenPt   // where the press was, to tell a click from a drag
+}
+
+// mode is the armed order mode (G14).
+func (in *inputState) mode() orderMode {
+	switch {
+	case in.patrolMode:
+		return modePatrol
+	case in.moveMode:
+		return modeMove
+	case in.attackMode:
+		return modeAttack
+	}
+	return modeNone
+}
+
+// setMode arms m (modeNone cancels) and drops a patrol drag in progress.
+func (in *inputState) setMode(m orderMode) {
+	in.moveMode, in.attackMode, in.patrolMode = m == modeMove, m == modeAttack, m == modePatrol
+	in.patrol = patrolDrag{}
 }
 
 // shownSel is the selection to display: the drag preview while a box is being
@@ -128,7 +161,7 @@ func (a *App) handleInput(alpha float64) {
 		in.placing = ""
 	}
 	if len(in.sel) == 0 {
-		in.attackMode = false
+		in.setMode(modeNone)
 	}
 
 	mouse, shift := mousePt(), shiftDown()
@@ -167,8 +200,8 @@ func (a *App) handleInput(alpha float64) {
 	}
 
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
-	selRow := hitRow(in.selRows, mouse)
-	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0
+	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
+	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0 || cmdRow >= 0
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
@@ -190,6 +223,8 @@ func (a *App) handleInput(alpha float64) {
 			a.doAction(action{kind: actPickStructure, def: tabMenu(in.roles.tabs, in.tab)[buildRow].ID}, shift)
 		case factoryRow >= 0:
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
+		case cmdRow >= 0:
+			a.doAction(action{kind: commandButtons[cmdRow].kind}, shift)
 		case in.placing != "":
 			if in.placeShown && in.place.OK {
 				if cmd, ok := buildCommand(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.place.Pos, shift); ok {
@@ -199,8 +234,8 @@ func (a *App) handleInput(alpha float64) {
 					in.placing = ""
 				}
 			}
-		case in.attackMode:
-			in.attackMode = false
+		case in.mode() != modeNone:
+			a.modeClick(mouse, shift) // G14: give the armed order, or cancel off the planet
 		default:
 			in.dragging, in.dragStart = true, mouse
 		}
@@ -231,11 +266,17 @@ func (a *App) handleInput(alpha float64) {
 			}
 		}
 	}
+	a.updatePatrolDrag(mouse, shift)
+
 	if in.rightClick { // CAM3: orders and placing-cancel fire on release, only if the mouse did not drag
 		switch {
 		case overUI:
 		case in.placing != "":
 			in.placing = ""
+		case in.patrolMode:
+			if a.hover.ok { // G14: a right click patrols the click-radius circle
+				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
+			}
 		default:
 			// Attack, assist, rally or move, by selection and target (rightclick.go).
 			tgt := rightClickTarget{ground: a.hover.ok}
@@ -261,7 +302,7 @@ func (a *App) handleInput(alpha float64) {
 			}
 			a.pending = append(a.pending, cmds...)
 			if kind != rcNone {
-				in.attackMode = false
+				in.setMode(modeNone)
 			}
 		}
 	}
@@ -296,13 +337,18 @@ func (a *App) doAction(act action, shift bool) {
 		if cmd, ok := stopCommand(localPlayer, in.sel); ok {
 			a.pending = append(a.pending, cmd)
 		}
-		in.attackMode = false
+		in.setMode(modeNone)
 	case actAttackMove:
-		in.attackMode = len(in.sel) > 0
+		in.setMode(armIf(modeAttack, len(in.sel) > 0))
+	case actMove:
+		in.setMode(armIf(modeMove, len(in.sel) > 0))
+	case actPatrol:
+		in.setMode(armIf(modePatrol, commandPanelShown(in.sel, a.curr.Units, a.catalog)))
 	case actDelete:
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	case actPickStructure:
-		in.placing, in.attackMode = act.def, false
+		in.placing = act.def
+		in.setMode(modeNone)
 	case actQueueUnit:
 		if cmd, ok := queueCommand(localPlayer, in.roles.factories, act.def, queueBatch(shift), false); ok {
 			a.pending = append(a.pending, cmd)
@@ -337,6 +383,7 @@ func (a *App) drawSelection(alpha float64) {
 			a.drawRally(v, alpha)
 		}
 	}
+	a.drawPatrolDrag(alpha) // G14
 }
 
 var rallyDecals decalBatch
@@ -386,6 +433,9 @@ func (a *App) drawRally(v *unitView, alpha float64) {
 	rallyPts = rallyArc(rallyPts[:0], surf, v.ground.Sub(origin), v.state.Rally)
 	b.polyline(origin, rallyPts, rallyLineW, rallyColor)
 	end := rallyPts[len(rallyPts)-1]
+	if r := v.state.RallyRadius; r > 0 { // G14 patrol rally: the circle new units patrol
+		b.ring(surf, origin, v.state.Rally, r, 0.9, 64, orderPatrolColor)
+	}
 	b.ring(surf, origin, v.state.Rally, 4, 0.7, 32, rallyColor)
 	b.ring(surf, origin, v.state.Rally, 6, 0.7, 40, rallyColor)
 	b.draw(a.camView().Pos)
@@ -415,18 +465,18 @@ func (a *App) drawSelectionOverlay() {
 			rl.DrawText(t, 12, 146, 16, selectColor)
 		}
 	}
-	if a.hoverUnit >= 0 && !a.input.attackMode && len(a.input.roles.builders) > 0 {
+	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && assistable(h, a.catalog) {
 			rl.DrawText("right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
 	}
-	if a.hoverUnit >= 0 && !a.input.attackMode {
+	if a.hoverUnit >= 0 && a.input.mode() == modeNone {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
 			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
 			rl.DrawText("right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
 		}
 	}
-	if in := &a.input; in.landingShown && !in.attackMode {
+	if in := &a.input; in.landingShown && in.mode() == modeNone {
 		col := selectColor
 		if !in.landing.OK {
 			col = warnCol
@@ -435,9 +485,15 @@ func (a *App) drawSelectionOverlay() {
 		x := min(int32(mouse.X)+16, int32(rl.GetScreenWidth())-rl.MeasureText(msg, 16)-8)
 		rl.DrawText(msg, x, int32(mouse.Y)+16, 16, col)
 	}
-	if a.input.attackMode {
-		rl.DrawText("ATTACK-MOVE: right-click a target point (left-click cancels)",
-			int32(mouse.X)+16, int32(mouse.Y)+16, 16, attackColor)
+	if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
+		col := attackColor
+		switch m {
+		case modeMove:
+			col = orderMoveColor
+		case modePatrol:
+			col = orderPatrolColor
+		}
+		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
 	}
 }
 

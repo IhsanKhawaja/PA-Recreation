@@ -119,7 +119,7 @@ func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.
 // placeTerrain is b's terrain as placement sees it (b.Terrain must be set).
 func placeTerrain(b *Body) placement.Terrain {
 	pl := b.Terrain
-	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water,
+	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water, Cliff: pl.Cliff,
 		MetalSpots: pl.MetalSpots, Loc: pl.Locator()}
 }
 
@@ -532,7 +532,11 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 			w.takeOff(u, b) // G4: start near the ground and climb to cruise altitude
 		}
 		if f.Rally != (mathx.Vec3{}) && d.Speed > 0 {
-			u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: f.Rally, Group: rallyGroup})
+			if f.RallyRadius > 0 { // G14 patrol rally (patrol.go)
+				u.Orders = append(u.Orders, Order{Kind: OrderPatrol, Body: f.Body, Pos: f.Rally, Radius: f.RallyRadius, Group: 1})
+			} else {
+				u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: f.Rally, Group: rallyGroup})
+			}
 		}
 		return true
 	}
