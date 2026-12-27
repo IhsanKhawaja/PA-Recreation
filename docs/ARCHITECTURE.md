@@ -37,7 +37,7 @@ imports raylib, the client or the AI.
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, placement, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, placement, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2). `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -392,11 +392,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   The pair at least 144° apart and on the same landmass (any landmass if no such pair) with the closest
   scores wins, then the richest, then the farthest apart; a coin flip decides who gets which. The old rule
   (random first start, then the farthest candidate) gave player 2 coastal or island starts: 33% vs 25%
-  water nearby on average over 200 seeds, and 1 metal/s less income at 5 min. Other player counts keep
-  the old greedy farthest rule.
+  water nearby on average over 200 seeds, and 1 metal/s less income at 5 min.
   M3: before that, the same search runs over the inland cells 65–105 units from a metal cluster's center
   (128 samples, same landmass only, at least 126° apart), so both commanders start next to a whole cluster;
   only if that finds no pair does the rule above run.
+  MN-3: 3 and 4 players use the same search for a group (`fairGroup`, 256 samples; a pair is the group of
+  two, with unchanged results). The gap between the best and the worst score is minimized. The minimum angle
+  starts at 0.7 of the best possible spacing (84° for 3, 77° for 4) and narrows by 10% at a time, down to
+  34° (the areas within 150 don't overlap), until a group scores within 0.75. 5 or more players keep the old
+  greedy farthest rule.
 - **Orbital layer** (Phase 3, T6): orbital units live on `LayerOrbital` on the same body at a constant
   radius `OrbitRadiusFactor` (1.3) × body radius: 650 on the default planet, at least ~120 above the highest
   ground and far above air. Only `surfaceRadius` knows about it. Everything else already worked by layer:
