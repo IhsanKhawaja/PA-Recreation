@@ -250,10 +250,13 @@ func (a *App) drawReturnToMenu() {
 }
 
 // newMainMenu is the menu state for Config.MainMenu.
-func newMainMenu(on bool) mainMenu {
+func newMainMenu(on bool, demo string) mainMenu {
 	m := mainMenu{setup: GameSetup{Seed: 1, Size: 1, Planets: 2, seedText: "1"}}
 	if on {
 		m.screen = mmMain
+		if demo == "setup" || demo == "setup-open" {
+			m.screen = mmSetup
+		}
 	}
 	return m
 }

@@ -250,7 +250,7 @@ func main() {
 		w, _, td := newGame(*seed, false, *moon, *sun)
 		return bothAI(w, td), td
 	}
-	menu := !menuSkipped()
+	menu := !menuSkipped() || *demoMenu != "" // demomenu.go
 	if menu {
 		view, terrain = menuBattle()
 	}
@@ -280,6 +280,7 @@ func main() {
 			return playerView(g, *fog && !spectate)
 		},
 		MainMenu: menu,
+		DemoMenu: *demoMenu,
 		NewGame: func(st client.GameSetup) (client.Sim, []protocol.TerrainData) {
 			*seed, *moon, freq, spectate = st.Seed, st.Planets >= 2, setupFreqs[st.Size], st.AIvsAI
 			w, g, td := newGameSized(*seed, *useAI, *moon, *sun, freq)
