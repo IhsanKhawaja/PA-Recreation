@@ -119,7 +119,7 @@ func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.
 // placeTerrain is b's terrain as placement sees it (b.Terrain must be set).
 func placeTerrain(b *Body) placement.Terrain {
 	pl := b.Terrain
-	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water,
+	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water, Cliff: pl.Cliff,
 		MetalSpots: pl.MetalSpots, Loc: pl.Locator()}
 }
 

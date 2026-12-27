@@ -34,7 +34,7 @@ func TestSimPlacementIsSharedCheck(t *testing.T) {
 	if !ok {
 		t.Fatal("no terrain")
 	}
-	terrain := placement.Terrain{Radius: td.Radius, Cells: td.Cells, Water: td.Water, MetalSpots: td.MetalSpots,
+	terrain := placement.Terrain{Radius: td.Radius, Cells: td.Cells, Water: td.Water, Cliff: td.Cliff, MetalSpots: td.MetalSpots,
 		Loc: geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)}
 	catalog := map[protocol.DefID]protocol.DefInfo{}
 	for _, d := range w.DefCatalog() {
