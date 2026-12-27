@@ -64,6 +64,15 @@ func (a *App) returnToMenu() {
 	s, td := a.cfg.MenuBackground()
 	a.loadGame(s, td)
 	a.menu.screen = mmMain
+	a.resetMenuView()
+}
+
+// resetMenuView gives the menu the camera it has at launch (App.New): the
+// whole planet at the default distance and angles, out of system view. Without
+// it, returning from a match kept the match's zoom, tilt and system view.
+func (a *App) resetMenuView() {
+	a.sys = systemCam{}
+	a.cam = NewOrbitCamera(a.bodyRadius(a.focus))
 }
 
 // menuFrame runs last frame's clicked button.
