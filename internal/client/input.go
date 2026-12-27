@@ -1,7 +1,6 @@
 package client
 
 import (
-	"fmt"
 	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -459,10 +458,11 @@ func (a *App) drawSelectionOverlay() {
 		rl.DrawRectangle(x, y, w, h, rl.NewColor(120, 255, 140, 40))
 		rl.DrawRectangleLines(x, y, w, h, selectColor)
 	}
-	if n := len(a.input.sel); n > 0 {
-		rl.DrawText(selectionText(n), 12, 124, 18, selectColor)
+	// The selection count lives in the U4 selection panel; only the
+	// transfer hint is drawn top left.
+	if len(a.input.sel) > 0 {
 		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
-			rl.DrawText(t, 12, 146, 16, selectColor)
+			rl.DrawText(t, 12, 124, 16, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
@@ -495,11 +495,4 @@ func (a *App) drawSelectionOverlay() {
 		}
 		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
 	}
-}
-
-func selectionText(n int) string {
-	if n == 1 {
-		return "selected: 1 unit"
-	}
-	return fmt.Sprintf("selected: %d units", n)
 }

@@ -1254,3 +1254,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - Worked: replaced both placeholders in models.go. Skyhook: tracked hull, turntable, four tubes pitched 60 degrees with glowing tips, radar mast and dish. AA Turret: squat stacked discs, team-colored ring, two barrels pitched 65 degrees skyward either side of a glowing sensor. Tubes sit in the barrel group so the anim tests still hold.
 - Went wrong: AA barrel muzzle caps floated off first (wrong height); caught in the screenshot. A close-up needed a throwaway env filter on the lineup (not committed).
 - Steering: PM-delegated subagent, no human steering.
+
+## 2026-12-26 - U4 follow-up: drop the "selected: N units" text
+- **Worked:** `drawSelectionOverlay` no longer draws the top-left "selected: N units" line (the U4 selection panel shows the counts); `selectionText` and the `fmt` import in input.go are gone. The lander transfer hint, which sat under that line, moved up into its row (y 146 → 124). Before/after with `-demo-box before`: `docs/screenshots/u4-seltext-{before,after}.png`.
+- **Went wrong:** `-demo-selection 12` (the U4 demo) selects only the commander on main, because cmd/game passes no client flag for it, so the shots use `-demo-box before`; logged as a follow-up. The transfer hint's new position wasn't captured (no demo selects a ready lander). No unit test: the change removes a draw call and its string helper, and nothing pure is left to test.
+- **Steering:** Ihsan's brief (a minor change to learn the project and process); no steering during the task.
