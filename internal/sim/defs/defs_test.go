@@ -220,6 +220,29 @@ func TestEconomyStructures(t *testing.T) {
 	}
 }
 
+// BAL-1: the five numbers that used to be guesses in ASKS.md are PA's now
+// (palobby economy and factory tables, PA_UNITS §2).
+func TestPAValuesFromAsks(t *testing.T) {
+	cases := []struct {
+		name      string
+		got, want float64
+	}{
+		{"metal storage capacity", Get(MetalStorage).Storage.Metal, 20000},
+		{"energy storage capacity", Get(EnergyStorage).Storage.Energy, 300000},
+		{"energy plant storage", Get(EnergyPlant).Storage.Energy + Get(EnergyPlant).Storage.Metal, 0},
+		{"orbital launcher build rate", Get(OrbitalLauncher).BuildRate, 30},
+		{"commander vision radius", Get(Commander).VisionRadius, 150},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s = %v, want %v", c.name, c.got, c.want)
+		}
+	}
+	if got, want := Get(Commander).Vision(), float64(150*VisionScale); math.Abs(got-want) > 1e-9 {
+		t.Errorf("commander Vision() = %v, want 150 x VisionScale = %v", got, want)
+	}
+}
+
 // Validate must reject the mistakes the table tests guard against.
 func TestValidateCatchesErrors(t *testing.T) {
 	orig := All

@@ -229,8 +229,8 @@ is the counter.
 |---|---|---|---|---|
 | **Metal Extractor** | T1 | 170 | 1,000 | **+7 metal/s.** Metal spots only. |
 | **Energy Plant** | T1 | 400 | 1,000 | **+600 energy/s** |
-| **Metal Storage** | T1 | 450 | 3,500 | Raises metal capacity (amount not captured) |
-| **Energy Storage** | T1 | 450 | 3,500 | Raises energy capacity (amount not captured) |
+| **Metal Storage** | T1 | 450 | 3,500 | **+20,000 metal capacity** (palobby economy table) |
+| **Energy Storage** | T1 | 450 | 3,500 | **+300,000 energy capacity** (palobby economy table) |
 | **Adv. Metal Extractor** | T2 | 1,800 | 3,000 | **+18 metal/s.** Metal spots only. |
 | **Adv. Energy Plant** | T2 | 2,800 | 3,000 | **+6,000 energy/s** |
 
@@ -357,11 +357,11 @@ except where noted. Update this section when stats change, so it stays the recor
 | Naval Factory | | 600 | 6,000 | | | | 20 | |
 | Metal Extractor | `metal_extractor` | 170 | 1,000 | +7 metal/s | | | | |
 | Energy Plant | `energy_plant` | 400 | 1,000 | +600 E/s | | | | |
-| Metal / Energy Storage | | 450 | 3,500 | | | | | |
+| Metal / Energy Storage | | 450 | 3,500 | +20,000 metal / +300,000 E capacity | | | | |
 
 **Commander economy:** produces 20 metal/s + 2,000 E/s. Storage 1,500 metal / 45,000 energy.
 
-**Orbital (pre-roster units, kept):** Orbital Launcher 900 / 6,000 HP, build rate 20 (ours) ·
+**Orbital (pre-roster units, kept):** Orbital Launcher 900 / 6,000 HP, build rate 30 (PA, BAL-1) ·
 orbital fighter 300 / 50 HP / 40 DPS / speed 65 · laser satellite 4,000 / 1,100 HP / 250 DPS /
 speed 25 · lander 200 / 150 HP / speed 50. Costs and HP follow PA (Avenger, SXX-1304, Astraeus).
 Orbital weapon **ranges are ours**, because our orbit-to-ground geometry differs from PA's.
@@ -388,15 +388,22 @@ https://palobby.com/units/unit/bot_factory, `/vehicle_factory`, `/air_factory`,
 ### Our values where PA had no data
 | Item | Our value | Note |
 |---|---|---|
-| Metal storage capacity | +1,000 metal | **Guess**, not found on palobby (see `ASKS.md`) |
-| Energy storage capacity | +3,000 energy | **Guess**, same. Weak next to the commander's 45,000. |
-| Energy plant built-in storage | 300 E | Ours |
-| Sight (vision) range | 1.3 x weapon range (commander 130) | PA values found (below), not applied yet: several are shorter than our weapon ranges. Revisit with fog of war (G7). |
-| Orbital launcher build rate | 20 | Ours |
+| Sight (vision) range | 1.3 x weapon range (commander 130) | PA values found (below), not applied yet: several are shorter than our weapon ranges. Revisit with fog of war (G7). The commander's fog-of-war vision is PA's 150 (BAL-1); its `SightRange` (how far it engages) stays 130. |
+
+**BAL-1 (2026-12-27): former guesses, now PA values** (Ihsan picked them; the rows left
+`ASKS.md`):
+
+| Item | Old | Now | Source |
+|---|---|---|---|
+| Metal Storage capacity | +1,000 | **+20,000 metal** | https://palobby.com/units/table/economy |
+| Energy Storage capacity | +3,000 | **+300,000 energy** | same |
+| Energy Plant built-in storage | 300 E | **0** (PA plants store nothing) | same |
+| Orbital Launcher build rate | 20 | **30** | https://palobby.com/units/table/factories |
+| Commander vision radius | 130 (1.3 x range) | **150** (x `VisionScale`) | section 2 |
 
 **PA vision radii** (palobby): Scrapper/Dox 105; Grenadier, Ant, all four fabricators, AA bot,
 factories and storages 100; Kite/Fighter 150; Anvil/Bomber 200; Sentinel/Frigate and
-Cutlass/Destroyer 180; Laser Tower 130; Metal Extractor 75. Not found: commander.
+Cutlass/Destroyer 180; Laser Tower 130; Metal Extractor 75; commander 150 (section 2, applied in BAL-1).
 Example: https://palobby.com/units/unit/fighter.
 
 ### Deliberate deviations from PA
@@ -450,8 +457,9 @@ Flag it if the commander feels too slow.
   Units and structures cost metal only; factories got `EnergyPerMetal` and drain
   `metal rate x EPM`; assisting fabricators drain at their own EPM. All `Cost.Energy` are 0.
 - **Q2. Missing PA data: RESOLVED (E2).** Found: factory EPMs, Fabrication Ship EPM (57.1),
-  per-unit vision radii (see section 10). Not found, guessed and listed in `ASKS.md`: metal and
-  energy storage capacity. Vision radii are recorded but not applied (G7).
+  per-unit vision radii (see section 10). Storage capacities were guesses until BAL-1, now PA's
+  (+20,000 metal, +300,000 energy). Vision radii are recorded but not applied (G7), except the
+  commander's 150.
 
 ---
 

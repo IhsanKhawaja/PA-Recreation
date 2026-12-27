@@ -525,3 +525,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - AI anti-air: after seeing armed enemy air, build 1 + airSeen/3 AA Turrets (max 4), Skyhook production follows air seen (3–10), each wave takes 1 Skyhook per 6 air seen (max 2), memory 150 s.
   - Icon-view culling: a model is skipped only when it projects smaller than its own icon (no visual change).
   - T2: `sim.DefaultFreq` stays 45. Features are sized in world units (plateau noise on the sphere, ramps every 100 units), so the largest plateau is a fraction of the map at every size; more cells only make the rim finer. Cliffs are one terrace step (2.8% of radius); a ramp at least every 100 units along any cliff (PA-like: cliffs shape routes, never wall off a region).
+
+- **Balance: ASKS numbers** (Ihsan picked PA values, 2026-12-27):
+  - [x] **BAL-1: replace the guessed numbers in `ASKS.md`**: Metal Storage +20,000, Energy Storage +300,000, Energy Plant stores nothing, Orbital Launcher build rate 30, commander vision 150 (x `VisionScale`). The "sight ranges, all units" row stays until radar exists. AI fix for the two stalls this caused: after 15 minutes laser satellites shoot the enemy commander whenever it is in sight (`strikeCommanderAfter`). Sweep 1-40: 0 unfinished (main 0), p1 20 / p2 20 (main 15 / 25), mean 14.2 min (main 16.3).
+    - [ ] Follow-up: the commander's engagement `SightRange` stays 130 while its vision is 150; decide with the sight-ranges ask.
+    - [ ] Follow-up: the AI still never builds storage (M2 follow-up). With +20,000 per building, "build storage when it floats" would now change its economy a lot; test it with a sweep.
+    - [ ] Follow-up: `internal/sim/defs/defs.go-E` is a stray tracked file (a BSD `sed -i -E` backup) on main; delete it.
+    - [ ] Follow-up: long AI games are mid-map trickle stalemates (small waves stream in and die one by one, deaths peak halfway between the bases in seed 37). The satellite breaker ends them, but ground waves that regroup before attacking would be the better fix.
