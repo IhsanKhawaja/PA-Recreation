@@ -1,9 +1,13 @@
 package sim
 
 import (
+	"fmt"
 	"math"
+	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
@@ -47,6 +51,113 @@ func TestStartsAreFair(t *testing.T) {
 		t.Errorf("one side always has the better start: first %d, second %d", firstBetter, secondBetter)
 	}
 	t.Logf("worst score difference %.2f; better start: first %d, second %d", worst, firstBetter, secondBetter)
+}
+
+// startsOf returns the start cells of a new world, by player, with its terrain.
+func startsOf(cfg Config) ([]int32, *planet.Planet) {
+	w := New(cfg)
+	cells := make([]int32, len(w.Players))
+	for i, p := range w.Players {
+		cells[i] = w.Unit(p.Commander).Cell
+	}
+	return cells, w.Bodies[0].Terrain
+}
+
+// MN-3: with 3 and 4 players the starts are as fair as with 2 (scores within
+// spawnMaxDiff over 40 seeds, smooth and with cliffs), each has a full metal
+// cluster in reach, no two share one, every start can walk to every other,
+// and no player systematically gets the best start.
+func TestGroupStartsAreFair(t *testing.T) {
+	const seeds = 40
+	for _, players := range []int{3, 4} {
+		for _, cliffs := range []bool{false, true} {
+			t.Run(fmt.Sprintf("players=%d/cliffs=%v", players, cliffs), func(t *testing.T) {
+				t.Parallel()
+				worst, closest := 0.0, math.Inf(1)
+				best := make([]int, players)
+				for seed := uint64(1); seed <= seeds; seed++ {
+					cfg := DefaultConfig()
+					cfg.Seed, cfg.Players, cfg.Cliffs = seed, players, cliffs
+					cells, pl := startsOf(cfg)
+					comp := landComponents(pl)
+					mesh := nav.FromPlanet(pl)
+					lo, hi, top := math.Inf(1), math.Inf(-1), 0
+					for i, c := range cells {
+						s := startScore(pl, comp, c)
+						lo = min(lo, s)
+						if s > hi {
+							hi, top = s, i
+						}
+						near := 0
+						for _, m := range pl.MetalSpots {
+							if comp[m] == comp[c] && float64(pl.Cells[m].AngleTo(pl.Cells[c])*pl.Radius) <= spawnClose {
+								near++
+							}
+						}
+						if size := planet.ClusterSizeFor(len(pl.Cells)); near < size {
+							t.Errorf("seed %d: player %d has %d metal spots within %.0f, want >= %d", seed, i+1, near, spawnClose, size)
+						}
+						for j, d := range cells[:i] {
+							closest = min(closest, pl.Cells[c].AngleTo(pl.Cells[d]))
+							if !mesh.Reachable(protocol.LayerLand, c, d) {
+								t.Errorf("seed %d: no land path between the starts of players %d and %d", seed, i+1, j+1)
+							}
+						}
+					}
+					best[top]++
+					worst = max(worst, hi-lo)
+					if hi-lo > spawnMaxDiff {
+						t.Errorf("seed %d: start scores differ by %.2f, want <= %.2f", seed, hi-lo, spawnMaxDiff)
+					}
+				}
+				if floor := 2 * spawnClose / DefaultConfig().PlanetRadius; closest < floor-1e-9 {
+					t.Errorf("closest starts %.2f rad apart, want >= %.2f", closest, floor)
+				}
+				for i, n := range best {
+					if n < seeds/players/3 {
+						t.Errorf("player %d has the best start on only %d of %d seeds: %v", i+1, n, seeds, best)
+					}
+				}
+				t.Logf("worst score difference %.2f; closest starts %.0f°; best start by player %v", worst, closest*180/math.Pi, best)
+			})
+		}
+	}
+}
+
+// Two players' starts must not move when the rule for more players changes:
+// these are the cells main picked before MN-3.
+func TestPairStartsUnchanged(t *testing.T) {
+	for _, c := range []struct {
+		seed   uint64
+		freq   int
+		cliffs bool
+		want   []int32
+	}{
+		{1, 45, false, []int32{12948, 5516}},
+		{2, 45, false, []int32{10844, 2815}},
+		{3, 45, false, []int32{14109, 1693}},
+		{1, 45, true, []int32{19249, 15730}},
+		{2, 45, true, []int32{14309, 3293}},
+		{3, 45, true, []int32{15495, 8201}},
+		{1, 64, false, []int32{22381, 7918}},
+		{2, 64, false, []int32{24779, 19014}},
+		{3, 64, false, []int32{24991, 4327}},
+		{1, 64, true, []int32{37632, 1281}},
+		{2, 64, true, []int32{26679, 20035}},
+		{3, 64, true, []int32{27770, 1052}},
+		{1, 80, false, []int32{41682, 7230}},
+		{2, 80, false, []int32{34496, 10456}},
+		{3, 80, false, []int32{48389, 22068}},
+		{1, 80, true, []int32{53655, 30646}},
+		{2, 80, true, []int32{59061, 20309}},
+		{3, 80, true, []int32{63383, 24161}},
+	} {
+		cfg := DefaultConfig()
+		cfg.Seed, cfg.Freq, cfg.Cliffs = c.seed, c.freq, c.cliffs
+		if got, _ := startsOf(cfg); !slices.Equal(got, c.want) {
+			t.Errorf("seed %d freq %d cliffs %v: starts %v, want %v", c.seed, c.freq, c.cliffs, got, c.want)
+		}
+	}
 }
 
 // M3: on the three setup sizes, both starts sit next to a metal cluster (a full
@@ -94,7 +205,7 @@ func TestStartsNearComparableMetal(t *testing.T) {
 
 // The sampled pair search is deterministic and works for odd cases.
 func TestStartCellsCounts(t *testing.T) {
-	for _, players := range []int{1, 2, 3} {
+	for _, players := range []int{1, 2, 3, 4, 5} {
 		cfg := DefaultConfig()
 		cfg.Players = players
 		a, b := New(cfg), New(cfg)

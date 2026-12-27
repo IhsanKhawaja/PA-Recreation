@@ -19,10 +19,11 @@ func main() {
 	seed := flag.Uint64("seed", 1, "world seed")
 	subdiv := flag.Int("subdiv", 0, "icosphere subdivision level instead of the default geodesic frequency (0 = default)")
 	freq := flag.Int("freq", 0, "home planet geodesic frequency, 10·n²+2 cells (0 = default 45)")
+	players := flag.Int("players", 2, "number of players, 1 to 4; add -ai to drive them")
 	aiPlayers := flag.String("ai", "", `comma-separated player IDs driven by the computer opponent, e.g. "2" or "1,2"`)
 	scenario := flag.String("scenario", "", `scripted scenario: "build" (commander builds an economy and a bot factory, prints the economy every 10 s)`)
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
-	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default "1,2") on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
+	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default all of them) on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) like cmd/game does; -moon=false gives the one-planet world of the tests")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun (S1) like cmd/game does")
 	cliffs := flag.Bool("cliffs", true, "plateaus, ravines and cliffs (T2) like cmd/game does")
@@ -31,6 +32,11 @@ func main() {
 
 	cfg := sim.DefaultConfig()
 	cfg.Seed = *seed
+	if *players < 1 || *players > 4 {
+		fmt.Fprintf(os.Stderr, "-players: %d, want 1 to 4\n", *players)
+		os.Exit(2)
+	}
+	cfg.Players = *players
 	cfg.Moon = *moon
 	cfg.Sun = *sun
 	cfg.Cliffs = *cliffs
