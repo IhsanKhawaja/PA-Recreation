@@ -277,6 +277,7 @@ type contact struct {
 	layer     protocol.Layer
 	structure bool
 	hp, dps   float64
+	owner     protocol.PlayerID
 }
 
 // canHit reports whether def's weapon can hit something on layer l.
@@ -327,12 +328,12 @@ type Player struct {
 	eyes          []eye      // the AI's own units and how far they see, rebuilt on every Think (fog.go)
 
 	// Fog of war memory (G7, fog.go).
-	starts    []mathx.Vec3 // every player's start position on body 1 (SetStarts), index = ID-1
-	guessed   bool         // the enemy start has been put into memory (once)
-	memCmdr   contact      // where the enemy commander was last seen (or the enemy start)
-	memOK     bool         // memCmdr is still believed (not looked at and found empty)
-	lastKnown mathx.Vec3   // the last memCmdr position, where a search starts
-	searched  []bool       // per td.MetalSpots entry: looked at since the commander was last seen
+	starts    []mathx.Vec3      // every player's start position on body 1 (SetStarts), index = ID-1
+	guessed   bool              // the enemy starts have been put into memory (once)
+	rivals    []rival           // what it knows of every enemy player, by ID (rivals.go)
+	prey      protocol.PlayerID // the rival it attacks
+	lastKnown mathx.Vec3        // where the last rival it attacked was believed to be: where a search starts
+	searched  []bool            // per td.MetalSpots entry: looked at since the commander was last seen
 	// enemyCmdr (below) is the enemy commander seen now, else remembered;
 	// haveEnemy says it is set; seeCmdr says it is in this snapshot, so it
 	// can be attacked by ID.
@@ -471,7 +472,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		if u.Built >= 1 {
 			dps = dpsOf(d)
 		}
-		c := contact{u.ID, u.Def, u.Pos, u.Layer, d.Kind == protocol.DefStructure, u.Health, dps}
+		c := contact{u.ID, u.Def, u.Pos, u.Layer, d.Kind == protocol.DefStructure, u.Health, dps, u.Owner}
 		if u.Owner != p.id {
 			if u.Owner != 0 {
 				p.enemies = append(p.enemies, c)
@@ -483,9 +484,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 					if isStrike(u.Def) {
 						p.enemyStrike++
 					}
-				}
-				if u.Def == defs.Commander && !p.haveEnemy {
-					p.enemyCmdr, p.haveEnemy = c, true
 				}
 			}
 			continue
@@ -568,7 +566,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.airSeen = 0
 	}
 	p.openEyes(s)
-	p.remember(commander)
+	p.remember(s, commander)
 	p.rememberFoes()
 	p.rememberTurrets(s)
 	if commander == nil {
@@ -647,7 +645,7 @@ func (p *Player) landDistances(start int32) []float64 {
 
 // waterBodies labels connected water cells (0, 1, ... in order of their
 // lowest cell index; -1 on land) and reports, per water body, whether any of
-// its cells is within coastReach of the enemy commander (as first seen): a
+// its cells is within coastReach of an enemy commander (as first seen): a
 // fleet launched there can reach the enemy's coast.
 func (p *Player) waterBodies() (label []int32, ok []bool) {
 	label = make([]int32, len(p.td.Cells))
@@ -666,7 +664,7 @@ func (p *Player) waterBodies() (label []int32, ok []bool) {
 		for len(queue) > 0 {
 			c := queue[0]
 			queue = queue[1:]
-			if p.haveEnemy && dist(p.td.Cells[c].Scale(p.td.Radius), p.enemyCmdr.pos) <= coastReach {
+			if !reaches && p.nearRival(p.td.Cells[c].Scale(p.td.Radius), coastReach) {
 				reaches = true
 			}
 			for _, nb := range p.td.Neighbors[c] {

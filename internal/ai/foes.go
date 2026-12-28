@@ -95,6 +95,6 @@ func (p *Player) rememberTurrets(s protocol.Snapshot) {
 		if g.Body != p.td.Body || d == nil || g.Built < 1 || !canHit(g.Def, protocol.LayerLand) {
 			continue
 		}
-		p.ghostArms = append(p.ghostArms, contact{g.ID, g.Def, g.Pos, d.Layer, true, d.MaxHealth, dpsOf(d)})
+		p.ghostArms = append(p.ghostArms, contact{g.ID, g.Def, g.Pos, d.Layer, true, d.MaxHealth, dpsOf(d), g.Owner})
 	}
 }

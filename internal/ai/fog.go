@@ -52,61 +52,28 @@ type ViewSource interface {
 // Positions are planet-local on body 1; a zero position means unknown.
 func (p *Player) SetStarts(starts []mathx.Vec3) { p.starts = slices.Clone(starts) }
 
-// enemyStart is the start position the AI assumes the enemy began at: of the
-// starts other than its own (the one closest to its commander at home), the
-// one closest to home. ok is false without starts on the AI's body.
-func (p *Player) enemyStart(home mathx.Vec3) (mathx.Vec3, bool) {
-	if p.td.Body != 1 {
-		return mathx.Vec3{}, false
-	}
-	own, ownD := -1, 0.0
-	for i, s := range p.starts {
-		if s == (mathx.Vec3{}) {
-			continue
-		}
-		if d := dist(s, home); own < 0 || d < ownD {
-			own, ownD = i, d
-		}
-	}
-	best, bestD := -1, 0.0
-	for i, s := range p.starts {
-		if i == own || s == (mathx.Vec3{}) {
-			continue
-		}
-		if d := dist(s, home); best < 0 || d < bestD {
-			best, bestD = i, d
-		}
-	}
-	if best < 0 {
-		return mathx.Vec3{}, false
-	}
-	return p.starts[best], true
-}
-
-// remember runs at the end of observe's unit pass (which set haveEnemy and
-// enemyCmdr only for a commander in this snapshot). It updates the memory and
-// turns haveEnemy/enemyCmdr into "where the AI believes the enemy commander
-// is": seen now, last seen, or the enemy start, until that spot is looked at
-// and found empty. commander is the AI's own (nil if it has none).
-func (p *Player) remember(commander *protocol.UnitState) {
-	p.seeCmdr = p.haveEnemy
-	if p.seeCmdr {
-		p.memCmdr, p.memOK, p.lastKnown = p.enemyCmdr, true, p.enemyCmdr.pos
-		clear(p.searched)
-		return
-	}
+// remember runs at the end of observe's unit pass. It updates what the AI
+// knows of its rivals (rivals.go) and sets haveEnemy/enemyCmdr to where the
+// commander of the one it attacks is believed to be: seen now, last seen, or
+// its start, until that spot is looked at and found empty. commander is the
+// AI's own (nil if it has none).
+func (p *Player) remember(s protocol.Snapshot, commander *protocol.UnitState) {
 	if !p.guessed && commander != nil {
 		p.guessed = true
-		if pos, ok := p.enemyStart(commander.Pos); ok {
-			p.memCmdr = contact{def: defs.Commander, pos: pos, layer: protocol.LayerLand}
-			p.memOK, p.lastKnown = true, pos
+		if !p.started {
+			p.base = commander.Pos.Norm() // rivals are compared by their distance from here
 		}
+		p.guessRivals()
 	}
-	if p.memOK && p.inView(p.memCmdr.pos) {
-		p.memOK = false // looked there: it's gone
-	}
-	if p.memOK {
-		p.enemyCmdr, p.haveEnemy = p.memCmdr, true
+	p.updateRivals(s)
+	p.haveEnemy, p.seeCmdr = false, false
+	if r := p.chooseRival(); r != nil {
+		p.enemyCmdr, p.haveEnemy, p.seeCmdr = r.cmdr, true, r.seen
+		p.lastKnown = r.cmdr.pos
+		if r.seen {
+			clear(p.searched)
+			return
+		}
 	}
 	if len(p.searched) > 0 {
 		for i, c := range p.td.MetalSpots {
