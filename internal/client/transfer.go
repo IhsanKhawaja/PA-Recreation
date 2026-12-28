@@ -54,7 +54,7 @@ func inTransit(sel selection, units []protocol.UnitState) int {
 		for j < len(units) && units[j].ID < id {
 			j++
 		}
-		if j < len(units) && units[j].ID == id && units[j].Body == 0 {
+		if j < len(units) && units[j].ID == id && units[j].Body == 0 && units[j].Aboard == 0 {
 			n++
 		}
 	}
@@ -86,8 +86,16 @@ func transferHint(sel selection, units []protocol.UnitState, catalog map[protoco
 			j++
 		}
 		if j < len(units) && units[j].ID == id && catalog[units[j].Def].CanTransfer {
-			if len(transferUnits(sel, units, catalog, focus)) > 0 {
-				return "right-click here to send the landers to this body"
+			away := len(transferUnits(sel, units, catalog, focus)) > 0
+			switch carries, loaded := catalog[units[j].Def].Carries > 0, units[j].Cargo != 0; {
+			case carries && away && loaded:
+				return "right-click here to fly to this body and set the load down"
+			case away:
+				return "right-click here to send them to this body"
+			case carries && loaded:
+				return "right-click the ground to set the load down, or Tab to another body first"
+			case carries:
+				return "right-click a land unit to pick it up"
 			}
 			return "transfer: Tab to another body, then right-click a land spot"
 		}

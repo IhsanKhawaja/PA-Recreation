@@ -90,6 +90,7 @@ and an AI opponent.
 | Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
 | Right click a teleporter, or another body, with land units selected | Send them through |
+| Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then left or right click | Attack-move |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |

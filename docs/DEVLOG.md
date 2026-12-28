@@ -1580,6 +1580,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nearly every letter is taken. The teleporter shares D with the commander's Uber Cannon, so the commander can't build it.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 13:50 — TP-2: the orbital transport
+- **Session/branch:** sim/transport (cloud thread)
+- **What was built:** A transport that carries one land unit between planets or across one, and comes back. The load hangs visibly between its clamps.
+- **What worked:** A unit aboard is on no body, which is what a lander in flight already was, so targeting, orders and fog needed no new rules.
+- **What went wrong:** Ten transports sent to one point push each other away from it and never all get there, so each sets its load down below itself once it is close.
+
 ## 2026-12-28 11:00 — Planet designer screen
 - **Session/branch:** client/planet-designer (cloud thread)
 - **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.

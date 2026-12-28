@@ -451,7 +451,7 @@ func (u *Unit) moving() bool {
 		return false
 	}
 	k := u.Orders[0].Kind
-	return k == OrderMove || k == OrderEngage || k == OrderTeleport || k == OrderAttackMove && !u.holds()
+	return k == OrderMove || k == OrderEngage || k == OrderTeleport || k == OrderLoad || k == OrderUnload || k == OrderAttackMove && !u.holds()
 }
 
 // groupArriveDist is how close to the final target a unit of a group must be

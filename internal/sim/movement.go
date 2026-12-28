@@ -170,7 +170,7 @@ func (w *World) updateMovement() {
 			}
 			switch {
 			case r == steerMoving:
-			case o.Kind != OrderTeleport:
+			case o.Kind != OrderTeleport && o.Kind != OrderLoad && o.Kind != OrderUnload:
 				u.popOrder()
 			case r == steerGaveUp:
 				u.move = moveState{} // try another way
@@ -189,7 +189,7 @@ func (u *Unit) steers() bool {
 		return false
 	}
 	switch u.Orders[0].Kind {
-	case OrderMove, OrderEngage, OrderTeleport:
+	case OrderMove, OrderEngage, OrderTeleport, OrderLoad, OrderUnload:
 		return true
 	case OrderAttackMove:
 		return !u.holds()
