@@ -1386,3 +1386,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** blips are computed when a player's snapshot is made, from the radars it owns and the grid fog of war already keeps, so nothing new has to be simulated. A radar's energy use is one more request in the economy step, which throttles it like a build. PA's vision radii replace our 1.3 x weapon range.
 - **Went wrong / limits:** blips have no ID on purpose, so the client can only guess which one moved where between two ticks. The AI uses neither building yet.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - High paints a third cheaper
+- **Task:** seventh fix after the horde test. With the simulation out of the way the graphics card limits High. Leaving out one part at a time on the M5 Pro showed two costs nobody would guess: how the generated textures are filtered (4.9 ms of a 13 ms frame over 1,000 small units, 6.4 of 18 in the titan battle) and the glow (1.3 to 3.2 ms).
+- **Cause:** raylib's setting for anisotropic filtering does not turn mipmaps on, so every texture was read at its full size, however far away. That is slow, because hardly two pixels share what they read, and grainy.
+- **Worked:** the textures are read through their mipmaps, and the shaders pick the size by the narrow side of what a pixel covers (`slantSize`), which keeps slanted ground crisp. The glow took a pass for every size down and up again, each waiting for the one before: 11 of them. Now the card makes the sizes as mipmaps in one go and the last pass smooths and adds them.
+- **Looks:** units, light and effects are the same. From high up the ground is less grainy, so sand comes out a little paler and dry grass a little greener than before, and it shimmers about a third less when the camera moves.
+- **Went wrong:** plain trilinear filtering blurred the lava cracks and the tint of dry grass near the horizon. The review found that glow from sizes that do not halve evenly could flicker, and that raylib logs a line for every mipmap it makes.
+- **Dropped:** the five-point shortcut for shadows from the fifth fix. It gained nothing on the Mac and made shadows one texel wide a little grainier.
+- **Steering:** none during the task.

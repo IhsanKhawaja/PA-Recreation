@@ -2,7 +2,6 @@ package client
 
 import (
 	"fmt"
-	"slices"
 	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -259,7 +258,7 @@ func (r *lookRenderer) unload() {
 
 func (p *lookPost) unload() {
 	p.free()
-	for _, s := range []*passShader{&p.aoFS, &p.blurFS, &p.brightFS, &p.downFS, &p.upFS, &p.finalFS} {
+	for _, s := range []*passShader{&p.aoFS, &p.blurFS, &p.brightFS, &p.finalFS} {
 		if s.ID != 0 {
 			rl.UnloadShader(s.Shader)
 		}
@@ -277,7 +276,7 @@ func (p *lookPost) free() {
 		rl.UnloadRenderTexture(t.scene)
 	}
 	p.spare = nil
-	for _, t := range slices.Concat(p.ao[:], p.bloom[:], p.bloomUp[:]) {
+	for _, t := range append(p.ao[:], p.bloom) {
 		rl.UnloadRenderTexture(t)
 	}
 }
