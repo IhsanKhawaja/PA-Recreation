@@ -107,6 +107,10 @@ const (
 
 	// G12 (additive).
 	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on
+
+	// Teleporters (additive).
+	CmdLink     // Units (one DefInfo.Teleporter) and Target, another own one, become a pair; Target zero or itself takes its link away
+	CmdTeleport // Units (land) walk through Target, an own linked teleporter
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -237,6 +241,7 @@ const (
 	OrderPatrol               // wander inside the circle (Pos, Radius), engaging enemies; never completes (G14)
 	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (R3)
 	OrderReclaim              // take the metal out of wreckage at Pos, or in the circle (Pos, Radius) (R6)
+	OrderTeleport             // walk through own teleporter Target (Pos = its position); the orders behind it are for the other side
 )
 
 func (k OrderKind) String() string {
@@ -261,6 +266,8 @@ func (k OrderKind) String() string {
 		return "special"
 	case OrderReclaim:
 		return "reclaim"
+	case OrderTeleport:
+		return "teleport"
 	}
 	return "none"
 }
@@ -362,6 +369,12 @@ type UnitState struct {
 	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this
 	// tick (R6), 0 = none.
 	Reclaiming EntityID
+
+	// Link is the teleporter an own teleporter is paired with, 0 = none. Open
+	// says units can walk through it now: both ends are finished and the
+	// energy is there. Of a visible enemy's only Open is sent.
+	Link EntityID
+	Open bool
 }
 
 // PlayerState is one player's economy and status.
@@ -484,6 +497,7 @@ type DefInfo struct {
 	NeedsMetalSpot bool  // structure must be placed on a metal spot
 	Upgrades       DefID // the structure it may be built on top of, and replaces once finished
 	CanTransfer    bool  // accepts CmdTransfer (Phase 3, added after the others)
+	Teleporter     bool  // links to another one with CmdLink; EnergyUse counts while it is linked
 
 	VisionRadius float64 // how far it sees for fog of war, world units (P1, used by G7)
 

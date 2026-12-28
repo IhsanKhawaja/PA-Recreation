@@ -107,6 +107,10 @@ type Def struct {
 	RadarRadius float64
 	EnergyUse   float64
 
+	// Teleporter (sim/teleport.go): land units walk into it and come out of the
+	// one it is linked to. It uses EnergyUse only while it is linked.
+	Teleporter bool
+
 	NeedsMetalSpot bool // structure must be placed on a planet metal spot
 	// Upgrades is the structure this one may be built on top of, by the same
 	// owner. The old one works until the new one is finished, and is then gone.
@@ -229,6 +233,7 @@ const (
 	EnergyStorage  protocol.DefID = "energy_storage"
 	Radar          protocol.DefID = "radar"
 	Artillery      protocol.DefID = "artillery_turret"
+	Teleporter     protocol.DefID = "teleporter"
 	BotFactory     protocol.DefID = "bot_factory"
 	VehicleFactory protocol.DefID = "vehicle_factory"
 	AirFactory     protocol.DefID = "air_factory"
@@ -295,8 +300,9 @@ var structureMenu = []protocol.DefID{
 }
 
 // fabMenu is what every fabricator can build: PA's commander builds neither
-// radar nor artillery.
-var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery)
+// radar nor artillery. It does build teleporters; ours doesn't, because their
+// key is the one its Uber Cannon has.
+var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
@@ -433,6 +439,13 @@ var All = []Def{
 		SightRange: 240, VisionRadius: 100,
 	},
 	// Factories = PA T1 factories (600 m, 6000 HP, rate 15; naval 20).
+	// Teleporter = PA's (1000 m, 7000 HP, 1000 energy/s while linked).
+	{
+		ID: Teleporter, Name: "Teleporter", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "d",
+		Radius: 15, MaxHealth: 7000, Cost: cost(1000, 0),
+		Teleporter: true, EnergyUse: 1000, VisionRadius: 100,
+	},
 	{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "o",
@@ -876,7 +889,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, CanTransfer: d.CanTransfer,
+		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, CanTransfer: d.CanTransfer, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
