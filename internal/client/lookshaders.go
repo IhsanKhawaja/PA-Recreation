@@ -323,7 +323,7 @@ void main() {
         albedo = mix(albedo, vec3(0.018, 0.016, 0.015), soot);
         rough = mix(rough, 0.9, soot);
         metal *= 1.0 - soot;
-        glow *= 1.0 - 0.8 * soot;
+        glow *= fragHurt > 0.999 ? 0.0 : 1.0 - 0.8 * soot; // a wreck's are dead
     }
     float shade = sunShadow(fragPos, n, s.L);
     vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, shade);

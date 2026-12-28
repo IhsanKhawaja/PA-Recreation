@@ -87,7 +87,8 @@ func (w *World) updateVision() {
 			bv.eyes[team] = eyes[:0]
 		}
 	}
-	w.updateGhosts() // ghosts.go (G8): needs the fresh grids
+	w.updateGhosts()     // ghosts.go (G8): needs the fresh grids
+	w.updateWreckSight() // wreck.go (R6): the same
 }
 
 // bodyVis returns the grids of body id, or nil if it has none.

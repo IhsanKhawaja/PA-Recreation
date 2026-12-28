@@ -184,8 +184,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `RadarSupply` (0.9) energy efficiency all of p's radars are off. The client draws blips as red diamonds
   (`client/blips.go`) and a green outline around what the selected radars cover. Combat still doesn't consult
   vision, so artillery fires at whatever is in range, seen or not.
+- **Wreckage** (`wreck.go`, R6): `removeDead` turns what dies into a `Wreck` with the unit's ID and half its metal
+  (less overkill; unfinished: its share; none for deleted structures or orbit). Wrecks block nothing and stay
+  until reclaimed; past `MaxWrecks` (4,000) the smallest go. `CmdReclaim` names one, or a circle (nearest first);
+  `updateReclaim` walks the builder there with an `Approach` move and lists the jobs, `runEconomy` charges their
+  energy and takes the metal, which is income of the next tick (`Player.reclaimed`). A builder takes no more than
+  the metal storage has room for (`Player.reclaimRoom`), and waits while there is none. Each team knows a wreck as it last saw it (`Wreck.seen`, updated with the vision grids).
+  `Snapshot.Wrecks` is one list per viewer, made anew when something changes and **shared between snapshots**, so
+  thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt and
+  fallen (`client/wrecks.go`). The AI's idle builders salvage near them (`ai/salvage.go`).
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
-  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
+  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateReclaim` (wreck.go, R6) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` (projectile.go, C1) → `updateBlasts` (special.go, R3) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → `updateShotRates` (special.go, R4) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and

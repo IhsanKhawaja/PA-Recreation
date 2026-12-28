@@ -42,6 +42,7 @@ var (
 	orderPatrolColor = rl.NewColor(255, 200, 60, 230) // G14
 
 	orderSpecialColor = rl.NewColor(190, 130, 255, 230) // R3
+	orderReclaimColor = rl.NewColor(80, 225, 205, 230)  // R6
 )
 
 // orderColor is the marker color of an order kind. ok is false for kinds V2
@@ -56,6 +57,8 @@ func orderColor(k protocol.OrderKind) (rl.Color, bool) {
 		return orderFollowColor, true
 	case protocol.OrderPatrol:
 		return orderPatrolColor, true
+	case protocol.OrderReclaim:
+		return orderReclaimColor, true
 	case protocol.OrderSpecial:
 		return orderSpecialColor, true
 	}
@@ -137,7 +140,7 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 			continue
 		}
 		leg := orderLeg{from: prev, to: to, color: col, line: prev.Dist(to) >= orderMinLeg}
-		if o.Kind == protocol.OrderPatrol {
+		if o.Kind == protocol.OrderPatrol || o.Kind == protocol.OrderReclaim && o.Radius > 0 {
 			// G14: the circle, and a line to its center only from outside it
 			// (a unit wandering inside would draw a line jumping around).
 			leg.radius = o.Radius

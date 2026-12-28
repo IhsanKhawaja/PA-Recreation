@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -408,11 +409,14 @@ func layoutSettings(sw, sh float64, nRows int) settingsLayout {
 	}
 	ry := ty + setTabH + 18
 	wx := x0 + setPad + setLabelW
-	for i := range nRows {
-		y := ry + float64(i)*(setRowH+setRowGap)
-		l.rows = append(l.rows, screenRect{Min: screenPt{wx, y}, Max: screenPt{wx + setWidgetW, y + setRowH}})
-	}
 	by := y0 + setPanelH - setPad - setBtnH
+	// A long tab (Controls) closes its rows up to stay clear of the buttons.
+	pitch := math.Min(setRowH+setRowGap, (by-settingsFootH-ry)/math.Max(float64(nRows), 1))
+	h := math.Min(setRowH, pitch-2)
+	for i := range nRows {
+		y := ry + float64(i)*pitch
+		l.rows = append(l.rows, screenRect{Min: screenPt{wx, y}, Max: screenPt{wx + setWidgetW, y + h}})
+	}
 	l.back = screenRect{Min: screenPt{x0 + setPad, by}, Max: screenPt{x0 + setPad + setBtnW, by + setBtnH}}
 	rx := x0 + setPanelW - setPad - setBtnW
 	l.reset = screenRect{Min: screenPt{rx, by}, Max: screenPt{rx + setBtnW, by + setBtnH}}

@@ -124,6 +124,27 @@ var stages = []struct {
 		s.look(-190, 250, 60, 90, 0)
 		s.play(1)
 	}},
+	// The morning after: builders taking metal out of a battlefield (R6).
+	{"wrecks", func(s *stage) {
+		kinds := []protocol.DefID{defs.VehicleTank, defs.BotRaider, defs.BotHeavy, defs.VehicleTank, defs.BotRaider, defs.VehicleAA}
+		var dead []protocol.EntityID
+		for i := range 34 {
+			a, r := float64(i)*2.4, 10*math.Sqrt(float64(i)+0.6)
+			dead = append(dead, s.put(kinds[i%len(kinds)], protocol.PlayerID(1+i%2), r*math.Cos(a), r*math.Sin(a), math.Cos(3*a), math.Sin(3*a)))
+		}
+		dead = append(dead, s.put(defs.DefenseTurret, s.enemy, 34, -30, 0, 0), s.put(defs.AirBomber, s.me, -4, -34, 40, 9))
+		for _, id := range dead {
+			s.w.Unit(id).Health = 0
+		}
+		s.put(defs.MetalStorage, s.me, -120, 60, 0, 0)
+		s.play(4)
+		a, b := s.put(defs.BotFabricator, s.me, -24, 14, 0, 0), s.put(defs.VehicleFabricator, s.me, -20, -22, 0, 0)
+		s.w.Player(s.me).Metal.Stored = 0
+		at := s.dir(0, 0).Scale(s.w.Bodies[0].Radius)
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdReclaim, Units: []protocol.EntityID{a, b}, Body: 1, Pos: at, Radius: 60}})
+		s.look(-62, 26, 30, -2, -4)
+		s.play(3)
+	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {
 		c := s.put(defs.Commander, s.me, 0, 0, 40, 0)

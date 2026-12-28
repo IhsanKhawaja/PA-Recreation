@@ -558,15 +558,18 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: bombers hover over their target; PA's fly passes. Needs air movement that doesn't stop to shoot.
     - [ ] Follow-up: shells still ignore hills until they pass their aim point.
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
+    - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
-    - [ ] Follow-up: the AI builds neither yet, and doesn't read `Snapshot.Blips`.
+    - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`.
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
     - [ ] Follow-up: the lineup (`-demo-lineup -look high`) shows no models with software rendering.
-    - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
+  - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
+    - [ ] Follow-up: builders on patrol reclaim by themselves in PA; shots don't hurt wrecks yet; the commander leaves none.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
   - R3: the Uber Cannon fires only on command, like PA's. The shot goes in front of the commander's orders, and it carries on with them afterwards. The main gun no longer hits aircraft (PA_UNITS R3).
   - R3: the commander's death explosion hurts its own side too. The AI uses its cannon on groups, keeping 10,000 energy in reserve.
   - R5: the "sight ranges, all units" ask is settled with PA's vision radii now that radar exists. With `VisionScale` everything still sees farther than it shoots, artillery excepted.
+  - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
   - R5: the Artillery Turret (PA's Pelter) came along, since radar and artillery belong together.

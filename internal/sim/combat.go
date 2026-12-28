@@ -885,12 +885,16 @@ func (w *World) removeDead() {
 			dead = append(dead, u.ID) // Units is sorted, so dead is too
 			w.countLoss(u.Owner)
 			w.countKill(u.combat.killedBy, u.Owner)
+			if !w.deleting { // a structure its owner deletes leaves nothing: no refund (G9)
+				w.leaveWreck(u)
+			}
 		}
 	}
 	w.deadScratch = dead
 	if len(dead) == 0 {
 		return
 	}
+	w.sortWrecks()
 	w.Units = slices.DeleteFunc(w.Units, func(u *Unit) bool { return u.Health <= 0 })
 	isDead := func(id protocol.EntityID) bool {
 		_, ok := slices.BinarySearch(dead, id)
@@ -900,6 +904,10 @@ func (w *World) removeDead() {
 		for i := 0; i < len(u.Orders); {
 			o := u.Orders[i]
 			if (o.Kind == OrderAttack || o.Kind == OrderEngage || o.Kind == OrderSpecial || o.Kind == OrderMove && o.Target != 0) && isDead(o.Target) {
+				if i > 0 && o.Kind == OrderSpecial && u.Orders[i-1].Approach { // and the walk to it
+					i--
+					u.Orders = slices.Delete(u.Orders, i, i+1)
+				}
 				u.Orders = slices.Delete(u.Orders, i, i+1)
 				if i == 0 {
 					u.move = moveState{}
