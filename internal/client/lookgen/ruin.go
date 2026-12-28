@@ -14,14 +14,34 @@ const ruinCell = 0.18
 // Ruin returns m at rest as one lump with few triangles, for a wreck seen
 // from far away: thousands of those can lie on one battlefield, black with
 // soot. All corners in one cell of a grid become one, their middle, and what
-// is flat after that goes.
+// is flat after that goes. A model that would fall apart, being mostly thin
+// rings and struts, only becomes one part.
 func Ruin(m *Model) *Model {
+	whole := lump(m, 1e-4)
+	if r := lump(m, ruinCell); roof(r) > 0.6*roof(whole) {
+		return r
+	}
+	return whole
+}
+
+// roof is the area of m that faces up, seen from above.
+func roof(m *Model) float64 {
+	sum := 0.0
+	b := &m.Groups[Body]
+	for i := 0; i < len(b.I); i += 3 {
+		p := b.V[b.I[i]].P
+		sum += math.Max(0, b.V[b.I[i+1]].P.Sub(p).Cross(b.V[b.I[i+2]].P.Sub(p)).Y) / 2
+	}
+	return sum
+}
+
+func lump(m *Model, cell float64) *Model {
 	type spot [3]int32
 	id := map[spot]int{}
 	var sum []mathx.Vec3
 	var n []float64
 	corner := func(p mathx.Vec3) int {
-		k := spot{int32(math.Floor(p.X / ruinCell)), int32(math.Floor(p.Y / ruinCell)), int32(math.Floor(p.Z / ruinCell))}
+		k := spot{int32(math.Floor(p.X / cell)), int32(math.Floor(p.Y / cell)), int32(math.Floor(p.Z / cell))}
 		i, ok := id[k]
 		if !ok {
 			i = len(sum)

@@ -251,6 +251,9 @@ func (r *lookRenderer) receive() {
 // level is the detail level to draw u at when lod is wanted: lod itself, or
 // the next one that is ready while lod is being made.
 func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
+	if lod == lodRuin && !u.lod[lod].ready { // cannot be made later, but is there from the start
+		lod = lookgen.LOD2
+	}
 	l := &u.lod[lod]
 	if !l.ready && !l.asked {
 		l.asked = true

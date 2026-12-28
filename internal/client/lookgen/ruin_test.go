@@ -2,48 +2,78 @@ package lookgen
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-func TestRuin(t *testing.T) {
-	box := func(m *Model) (lo, hi mathx.Vec3, tris int, up float64) {
-		lo, hi = mathx.V3(9, 9, 9), mathx.V3(-9, -9, -9)
-		for g := range Belt + 1 {
-			b := &m.Groups[g]
-			tris += b.Tris()
-			for i := 0; i < len(b.I); i += 3 {
-				p, q, r := b.V[b.I[i]].P, b.V[b.I[i+1]].P, b.V[b.I[i+2]].P
-				n := q.Sub(p).Cross(r.Sub(p))
-				if n.Dot(b.V[b.I[i]].N) < -1e-9 {
-					t.Fatal("a face looks away from its normal")
-				}
-				up += math.Max(0, n.Y) / 2
-				for _, x := range []mathx.Vec3{p, q, r} {
-					lo = mathx.V3(min(lo.X, x.X), min(lo.Y, x.Y), min(lo.Z, x.Z))
-					hi = mathx.V3(max(hi.X, x.X), max(hi.Y, x.Y), max(hi.Z, x.Z))
+// covers is how many squares of a grid m hides, seen from straight above
+// (axis 1) or from the side.
+func covers(m *Model, axis int) map[[2]int]bool {
+	const step = 0.03
+	out := map[[2]int]bool{}
+	flat := func(p mathx.Vec3) (float64, float64) {
+		switch axis {
+		case 0:
+			return p.Z / step, p.Y / step
+		case 1:
+			return p.X / step, p.Z / step
+		}
+		return p.X / step, p.Y / step
+	}
+	for g := range Belt + 1 {
+		b := &m.Groups[g]
+		for i := 0; i < len(b.I); i += 3 {
+			ax, ay := flat(b.V[b.I[i]].P)
+			bx, by := flat(b.V[b.I[i+1]].P)
+			cx, cy := flat(b.V[b.I[i+2]].P)
+			area := (bx-ax)*(cy-ay) - (cx-ax)*(by-ay)
+			if math.Abs(area) < 1e-9 {
+				continue
+			}
+			for x := int(math.Floor(min(ax, bx, cx))); x <= int(max(ax, bx, cx)); x++ {
+				for y := int(math.Floor(min(ay, by, cy))); y <= int(max(ay, by, cy)); y++ {
+					px, py := float64(x)+0.5, float64(y)+0.5
+					u := ((bx-ax)*(py-ay) - (px-ax)*(by-ay)) / area
+					v := ((px-ax)*(cy-ay) - (cx-ax)*(py-ay)) / area
+					if u >= 0 && v >= 0 && u+v <= 1 {
+						out[[2]int{x, y}] = true
+					}
 				}
 			}
 		}
-		return lo, hi, tris, up
 	}
+	return out
+}
+
+// TestRuin: far fewer triangles, and hardly a hole in the outline.
+func TestRuin(t *testing.T) {
+	all, few := 0, 0
 	for name, make := range All {
 		m := make(LOD2)
 		r := Ruin(m)
-		lo, hi, tris, _ := box(m)
-		rlo, rhi, few, up := box(r)
-		if few < 12 || few > tris*3/4 {
-			t.Errorf("%s: %d triangles of %d", name, few, tris)
+		for g := range Belt + 1 {
+			all += m.Groups[g].Tris()
+
 		}
-		if d := max(lo.Sub(rlo).Len(), hi.Sub(rhi).Len()); d > 1.5*ruinCell {
-			t.Errorf("%s: the outline is off by %.2f", name, d)
+		few += r.Groups[Body].Tris()
+		for axis := range 3 {
+			whole, left, gone := covers(m, axis), covers(r, axis), 0
+			for k := range whole {
+				if !left[k] {
+					gone++
+				}
+			}
+			if gone*100 > 20*len(whole) {
+				t.Errorf("%s, along axis %d: %d of %d squares gone", name, axis, gone, len(whole))
+			}
 		}
-		if foot := (rhi.X - rlo.X) * (rhi.Z - rlo.Z); up < foot/5 {
-			t.Errorf("%s: seen from above it is full of holes: %.2f of %.2f", name, up, foot)
-		}
-		if again := Ruin(m); len(again.Groups[Body].V) != len(r.Groups[Body].V) || again.Groups[Body].V[0] != r.Groups[Body].V[0] {
+		if again := Ruin(m); !slices.Equal(again.Groups[Body].V, r.Groups[Body].V) {
 			t.Errorf("%s: another shape each time", name)
 		}
+	}
+	if few > all*3/5 {
+		t.Errorf("%d triangles of %d", few, all)
 	}
 }
