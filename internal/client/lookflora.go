@@ -337,7 +337,7 @@ func dustOf(c lookgen.Clime) [3]float32 {
 func (f *flora) lodOf(p *lookgen.Plant, d float64) (int, bool) {
 	s := p.Size
 	switch {
-	case d > 330*s || f.low && d > 160*s:
+	case d > 330*s || f.low && (d > 160*s || p.Kind == lookgen.Bush && d > 45):
 		return 0, false
 	case d < math.Max(8*s, 45) && !f.low:
 		return lookgen.LOD0, true
