@@ -30,11 +30,46 @@ import (
 type lookUnit struct {
 	def                        protocol.DefID
 	make                       func(int) *lookgen.Model
-	lod                        [lookgen.NumLODs]lookLOD
+	lod                        [numUnitLODs]lookLOD
 	pivot                      [lookgen.NumGroups]mathx.Vec3
 	muzzles, nozzles, exhausts []lookgen.Mark
 	belt                       float64 // length of a track link, model units
 	top, bottom                float64
+}
+
+// Between LOD1 and LOD2 a unit's triangles drop to a twentieth. An army is
+// mostly seen at the sizes between, so two more levels are thinned out of LOD1
+// there. thinBy is how far that may move the surface, in model units: about a
+// third of a pixel where each level is used.
+const (
+	lodThin = lookgen.NumLODs + iota
+	lodThinner
+	numUnitLODs
+)
+
+var thinBy = map[int]float64{lodThin: 0.006, lodThinner: 0.013}
+
+// build makes a detail level; any goroutine may.
+func (u *lookUnit) build(lod int) *lookgen.Model {
+	if tol := thinBy[lod]; tol > 0 {
+		return lookgen.Simplify(u.make(lookgen.LOD1), tol)
+	}
+	return u.make(lod)
+}
+
+// unitLOD is the detail level for a unit px pixels across.
+func unitLOD(px float64, q Quality) int {
+	switch {
+	case px > 230 && q == QualityHigh:
+		return lookgen.LOD0
+	case px > 120:
+		return lookgen.LOD1
+	case px > 70:
+		return lodThin
+	case px > 34 && q == QualityHigh:
+		return lodThinner
+	}
+	return lookgen.LOD2
 }
 
 // lookLOD is one detail level: its meshes, and this frame's instances.
@@ -135,12 +170,12 @@ func packModel(m *lookgen.Model) packedModel {
 	return out
 }
 
-// buildUnits makes the two lighter detail levels of every def, on every
+// buildUnits makes the lighter detail levels of every def, on every
 // core; the finest is made when a unit first comes that close.
 func (r *lookRenderer) buildUnits() {
 	r.built = make(chan lookJob, 64)
-	lods := []int{lookgen.LOD2, lookgen.LOD1}
-	jobs := make([]lookJob, 0, 2*len(lookgen.All))
+	lods := []int{lookgen.LOD2, lookgen.LOD1, lodThin, lodThinner}
+	jobs := make([]lookJob, 0, len(lods)*len(lookgen.All))
 	for _, id := range lookDefOrder() {
 		u := &lookUnit{def: id, make: lookgen.All[string(id)]}
 		r.units[id] = u
@@ -156,7 +191,7 @@ func (r *lookRenderer) buildUnits() {
 		go func() {
 			defer wg.Done()
 			gate <- struct{}{}
-			jobs[i].model = packModel(jobs[i].u.make(jobs[i].lod))
+			jobs[i].model = packModel(jobs[i].u.build(jobs[i].lod))
 			<-gate
 		}()
 	}
@@ -222,12 +257,12 @@ func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
 		if r.wait {
 			from := time.Now()
 			defer func() { r.waited += time.Since(from).Seconds() }()
-			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
+			j := lookJob{u: u, lod: lod, model: packModel(u.build(lod))}
 			r.install(&j)
 		} else {
 			want := lod // lod itself changes below
 			go func() {
-				j := lookJob{u: u, lod: want, model: packModel(u.make(want))}
+				j := lookJob{u: u, lod: want, model: packModel(u.build(want))}
 				select {
 				case r.built <- j:
 				case <-r.gone:
@@ -299,13 +334,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 		return false
 	}
 	px := modelPx(v.radius, v.center.Dist(cam), screenH, 45)
-	lod := lookgen.LOD2
-	switch {
-	case px > 230 && r.q == QualityHigh:
-		lod = lookgen.LOD0
-	case px > 70 || px > 34 && r.q == QualityHigh:
-		lod = lookgen.LOD1
-	}
+	lod := unitLOD(px, r.q)
 	owner := float32(2 + int(v.state.Owner)%len5) // the shader's team color
 	base := v.xform
 	cut := float32(0)

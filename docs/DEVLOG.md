@@ -1374,3 +1374,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Task:** fifth fix after the horde test. High draws the scene twice from the sun, into a tight and a wide shadow map, and nearly everything went into both. Each lit pixel then read 12 points of one or both maps.
 - **Worked:** units, ground and plants now go only into the map that is asked about them, and the ground's night side into neither (`internal/client/lookcast.go`). In the shaders five points around the rim are read first, and the other seven only where those disagree, which is at the edges of shadows. Stills of the same moment match main's: 0.01% of the pixels differ by more than 8 of 255.
 - **Steering:** none during the task.
+
+## 2026-12-28 - Lighter models for the sizes an army is seen at
+- **Task:** sixth fix after the horde test. A unit's triangles dropped from 13,570 to 315 (light tank) in one step at 34 pixels, so an army 40 to 120 pixels a unit was drawn with far more triangles than pixels to show them.
+- **Worked:** two levels between, thinned out of LOD1 when the game loads by pulling corners onto their neighbors where that moves the surface least (Garland and Heckbert's quadric method, `internal/client/lookgen/simplify.go`). They stay within about a third of a pixel of the full model at the sizes they are used, and keep colors, wear and hard edges. Side by side, stills look the same.
+- **Limits:** tracks stay the heaviest part of a tank, every link is a solid of its own.
+- **Steering:** none during the task.
