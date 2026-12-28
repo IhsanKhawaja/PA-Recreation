@@ -20,7 +20,7 @@ type scene struct {
 	units []protocol.UnitState
 }
 
-func newScene(t *testing.T) *scene {
+func newScene(t testing.TB) *scene {
 	t.Helper()
 	w := sim.New(sim.DefaultConfig())
 	td, ok := w.Terrain(1)

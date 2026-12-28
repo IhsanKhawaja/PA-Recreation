@@ -5,9 +5,11 @@
 // Behavior (CLAUDE.md "simple AI"): builders put up extractors, energy and
 // factories around the base; factories make a couple of fabricators, then
 // alternate light and heavy combat units; when enough combat units are idle,
-// they attack-move at the enemy commander in a wave. Waves re-aim every few
-// seconds as the commander moves, and units near it attack it directly. A
-// wave that loses over half its units walks home and joins the next one; a
+// they attack-move at the enemy commander in a wave. Waves walk in legs and
+// gather at each stop, wait for the next wave when the enemies ahead are too
+// strong, and attack together (AI-2, march.go). They re-aim every few seconds
+// as the commander moves, and units near it attack it directly. A wave that is
+// losing pulls back to the wave behind it or home; a
 // wave weaker than the enemy's home defenders raids an outlying extractor
 // instead. Enemy units near the base or its structures draw the units at
 // home out to fight them, and a serious attack recalls the waves. The
@@ -76,12 +78,14 @@ const (
 	spacing      = 6.0 // extra gap the AI leaves between its own structures
 	reserveTicks = 60 * 20
 	// Waves are sized by the metal cost of their units, not by count, so
-	// they stay as strong when unit costs change (R2a). The first wave is
-	// main's old 6 units at its ~80-metal average; the cap is lower than
-	// main's 16 units because bigger caps stalled games in the 40-seed sweep.
+	// they stay as strong when unit costs change (R2a). The first ones are
+	// small (early pressure); from the third on a wave is about what the AI
+	// earns in waveIncome seconds (AI-2), so armies grow with the economy
+	// instead of leaving in steady trickles of 1,000 metal.
 	firstWaveMetal = 480.0
-	waveStepMetal  = 120.0
-	maxWaveMetal   = 1000.0
+	waveStepMetal  = 1000.0
+	minWaveCap     = 1000.0
+	waveIncome     = 60.0
 	wantFabs       = 2 // fabricators per AI (the commander builds too)
 	maxFactories   = 6
 	minFactories   = 2 // built unconditionally; more only while metal piles up
@@ -91,13 +95,13 @@ const (
 	assistDist = placement.AssistDist
 
 	// Army.
-	commanderLeash = 250.0   // once a fabricator is out, the commander builds only within this walk of the base
-	reaimEvery     = 5 * 20  // ticks between wave re-aims (5 s)
-	reaimDist      = 60.0    // re-issue an order when its target moved this far
-	focusDist      = 200.0   // wave units this close to the enemy commander attack it directly
-	defendRadius   = 300.0   // enemy units this close to the base are a threat
-	guardRadius    = 120.0   // ... or this close to one of the AI's structures
-	waveWait       = 75 * 20 // launch a smaller wave after waiting this long (ticks); M3: 90 s → 75 s (40-seed sweep: 2 stalemates at 90 s)
+	commanderLeash = 250.0    // once a fabricator is out, the commander builds only within this walk of the base
+	reaimEvery     = 5 * 20   // ticks between wave re-aims (5 s)
+	reaimDist      = 60.0     // re-issue an order when its target moved this far
+	focusDist      = 200.0    // wave units this close to the enemy commander attack it directly
+	defendRadius   = 300.0    // enemy units this close to the base are a threat
+	guardRadius    = 120.0    // ... or this close to one of the AI's structures
+	waveWait       = 300 * 20 // launch a wave of at least half the size after waiting this long (ticks)
 
 	// Retreat, raids and recall (T9a).
 	homeRadius   = 150.0 // a retreating unit this close to the base is home again
@@ -224,6 +228,13 @@ type wave struct {
 	size   int               // units at launch (minus any recalled home)
 	raid   bool              // attacking an outlying extractor instead of the commander
 	target protocol.EntityID // raid: the extractor
+
+	// Marching together (march.go).
+	stops  []mathx.Vec3 // the stops on its way to goal
+	stop   int          // the stop it walks to; len(stops) = attacking
+	stopAt uint64       // tick the first units reached that stop (0 = not yet)
+	holdAt uint64       // tick the wave gathered there but was too weak to go on (0 = it isn't waiting for more)
+	goal   mathx.Vec3   // where the route leads
 }
 
 // strength is a group's fighting value: total health times total damage per
@@ -293,6 +304,12 @@ type Player struct {
 	others     []outpost           // the other bodies (AddTerrain), by body ID
 	sent       []protocol.EntityID // landers sent with CmdTransfer, by ID
 	hold       bool                // non-urgent factory production is held for an urgent build (T19)
+
+	// What the AI knows of the enemy's army (foes.go).
+	foes, foesBuf []foe      // armed enemy units seen lately, by ID (foesBuf: spare, reused)
+	ghostArms     []contact  // armed enemy structures out of view, by ID
+	walks         []goalWalk // walking distances to recent wave targets (march.go)
+	eyes          []eye      // the AI's own units and how far they see, rebuilt on every Think (fog.go)
 
 	// Fog of war memory (G7, fog.go).
 	starts    []mathx.Vec3 // every player's start position on body 1 (SetStarts), index = ID-1
@@ -535,7 +552,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
 		p.airSeen = 0
 	}
-	p.remember(s, commander)
+	p.openEyes(s)
+	p.remember(commander)
+	p.rememberFoes()
+	p.rememberTurrets(s)
 	if commander == nil {
 		p.alive = false
 		return
@@ -1120,6 +1140,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.retreat(cmds)
 	cmds = p.defend(cmds)
 	cmds = p.launchWave(cmds)
+	cmds = p.march(cmds)
 	cmds = p.reaim(cmds)
 	cmds = p.sail(cmds)
 	cmds = p.strike(cmds)
@@ -1312,9 +1333,10 @@ func (p *Player) rally() mathx.Vec3 {
 	return p.base.Scale(mathx.Cos(a)).Add(toward.Norm().Scale(mathx.Sin(a))).Scale(p.td.Radius)
 }
 
-// retreat sends a wave home once fewer than half of its units at launch are
-// left: a broken wave would otherwise die piecemeal at the enemy's defenses.
-// Retreating units walk to the rally point and become home units when they
+// retreat pulls broken waves (see broken) out of the fight: they would
+// otherwise die piecemeal at the enemy's defenses. They join a wave on its way
+// behind them if there is one (fallBack), else they go home. Units going home
+// walk to the rally point and become home units when they
 // get there, so they join the next wave. Units are home again once they are
 // within homeRadius of the base or their move order is done.
 func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
@@ -1328,7 +1350,10 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 	rally := p.rally()
 	var ids []protocol.EntityID
 	for _, w := range p.active {
-		if n, _, _ := p.members(w.n); 2*n >= w.size {
+		if !p.broken(w) {
+			continue
+		}
+		if p.fallBack(w, &cmds) {
 			continue
 		}
 		for i := range p.army {
@@ -1473,30 +1498,32 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 			}
 		}
 	}
-	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), maxWaveMetal)
+	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), max(minWaveCap, float64(waveIncome*p.metal.Income)))
 	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
 		return cmds
 	}
 	p.waves++
 	p.lastWave = p.tick
 	w := wave{n: p.waves, size: len(ids)}
-	for i := range p.army {
-		if s := &p.army[i]; slices.Contains(ids, s.id) {
-			s.role, s.wave = roleWave, w.n
+	for _, id := range ids {
+		if i, ok := slices.BinarySearchFunc(p.army, id, func(s soldier, id protocol.EntityID) int { return cmp.Compare(s.id, id) }); ok {
+			p.army[i].role, p.army[i].wave = roleWave, w.n
 		}
 	}
 	p.plan(&w)
 	if w.raid {
 		t, _ = p.enemy(w.target)
 	}
+	p.plotRoute(&w, p.base, t.pos)
+	to := w.heading(t.pos)
 	for i := range p.army {
 		if s := &p.army[i]; s.wave == w.n && s.role == roleWave {
-			s.order(roleWave, t.pos, 0)
+			s.order(roleWave, to, 0)
 		}
 	}
 	p.active = append(p.active, w)
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-		Units: ids, Body: p.td.Body, Pos: t.pos})
+		Units: ids, Body: p.td.Body, Pos: to})
 }
 
 // reaim, every reaimEvery ticks, points each wave's units at its current
@@ -1520,6 +1547,17 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		if w.raid {
 			t, _ = p.enemy(w.target)
 		}
+		n, _, center := p.members(w.n)
+		if n == 0 {
+			continue
+		}
+		// A wave waiting for backup stays where it is, whatever its target
+		// does; it gets a new route once it goes on.
+		if dist(t.pos, w.goal) > rerouteDist && w.holdAt == 0 {
+			from, _ := p.nearestMember(w.n, center)
+			p.plotRoute(w, from, t.pos)
+		}
+		to, marching := w.heading(t.pos), w.stop < len(w.stops)
 		var move, focus []protocol.EntityID
 		for i := range p.army {
 			s := &p.army[i]
@@ -1536,14 +1574,17 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 			if s.orders > 0 && s.aimID != 0 && s.aimID == p.enemyCmdr.id && p.haveEnemy {
 				continue // already chasing the commander
 			}
-			if s.orders == 0 || s.aimID != 0 || dist(s.aim, t.pos) > reaimDist {
-				s.order(roleWave, t.pos, 0)
+			if marching && s.orders == 0 && s.aimID == 0 && dist(s.aim, to) <= reaimDist && dist(s.pos, to) <= stopReach(n) {
+				continue // at the stop, waiting for the others
+			}
+			if s.orders == 0 || s.aimID != 0 || dist(s.aim, to) > reaimDist {
+				s.order(roleWave, to, 0)
 				move = append(move, s.id)
 			}
 		}
 		if len(move) > 0 {
 			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-				Units: move, Body: p.td.Body, Pos: t.pos})
+				Units: move, Body: p.td.Body, Pos: to})
 		}
 		if len(focus) > 0 {
 			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack,

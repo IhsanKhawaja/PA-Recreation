@@ -5,7 +5,7 @@
 - **Health of main** (after #126, `simbench -seeds 1-40 -ticks 40000`): p1 22 / p2 18, 0 unfinished, no NaN/panic, mean 17.3 min. Seeds 41–80 had 1 long game (seed 42) before #126. Hashes: `-ticks 3000` e30cffe75dd20e26, `-ai 1,2 -ticks 6000` 9fed2c0749f1e828.
 - **Next work:** Round 7 below (details and acceptance criteria in `docs/FEEDBACK.md` → Round 7). **All Round 7 items are pre-approved by Ihsan** (see Overnight rules).
 - **How the PM runs:** `docs/auto-manager.md` is the starting prompt. Coder and reviewer briefs are in `docs/pm/`. `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts.
-- **Open decisions for Ihsan:** ASKS.md (storage capacities, sight ranges, orbital launcher build rate). PA vision radii are recorded but not applied (several are shorter than weapon ranges). The 1-40 sweep leans slightly to p1.
+- **Open decisions for Ihsan:** ASKS.md (storage capacities, sight ranges, orbital launcher build rate). The 1-40 sweep leans slightly to p1.
 - **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, the pause menu's "Main Menu" button.
 - **Biggest open follow-ups:** R2b (splash damage, artillery arcs, and their counter tests), R3 (commander loadout + Uber Cannon), AI that builds AA turrets, culling models when zoomed far out (~8 ms at 500 units in icon view), per-weapon fire sounds, live volume changes.
 - **Branches:** merged branches were deleted on 2026-12-04. The locked `.claude/worktrees/lane-a|b|c` worktrees are from the retired lane sessions and can be removed by Ihsan.
@@ -143,7 +143,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
     - [ ] Follow-up (T9a): raids cut 5-min metal income ~17% (18.9 → 15.6/s), and the richer player now wins 152 of 174 decided games (was 127 of 168). That may sharpen the start-position effect (Decisions for Ihsan). Re-run the side-swap check if starts get reworked.
     - [ ] Follow-up (T9a): strength is hp × dps per group (Lanchester), ignoring range, so turrets (120) and heavies count the same as short-range units with equal hp × dps. The enemy commander is left out of "defenders" on purpose (it's the target). Tune here if raids look too cautious or too eager.
     - [ ] Follow-up (T9a): the AI sees all enemy units (no fog of war in the snapshot). If fog is ever added, raid and recall decisions need "last seen" memory. *G7: fog is in; the AI remembers the enemy commander (last sighting, else the start) but raids, recalls and threat counts use only enemies in sight.*
-    - [ ] Follow-up (T9a): retreating units walk home by `CmdMove` with no regrouping on the way, and units still walking home miss a launch (they join the one after).
+    - [x] Follow-up (T9a): retreating units walk home by `CmdMove` with no regrouping on the way, and units still walking home miss a launch (they join the one after). *Done in AI-2: they join the wave behind them.*
   - [ ] Follow-up (T4): the AI uses walking distance (Dijkstra over land cells) only for extractor sites. Waves and defenders still attack-move by straight-line target choice, and base sites (within 300 of the base) are picked by straight-line distance too.
   - [x] Follow-up (T4): defense ignores air/naval threats specifically and never pulls a wave back home. If the base is attacked while the army is away, only new units and the commander respond. *Wave recall done in T9a:* 3+ enemies within 300 of the base that are stronger than the home units + turrets recall the wave (except units within 200 of the enemy commander). Air/naval threats are still not handled specifically. *Done in T9b:* each defender attacks the nearest threat its weapon can hit (per layer: fighters at bombers, land units at raiders and ships), and every factory that can builds anti-air first while the enemy has more armed air than the AI has anti-air (at least 3). Turrets can't hit air in the current defs.
   - [x] Follow-up (T9a): the commander's short leash only held while a fabricator was alive; after they died it walked out to far extractors again. It now keeps the leash once any fabricator has been finished. T9b (PR #39 review): `TestAICommanderLeashOutlivesFabricators` kills every fabricator for 5 minutes and checks the commander stays within the leash (fails at 321 from home with the old check); `hadFab` is set once per Think.
@@ -276,7 +276,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (G6): a follower that can't reach build range of the site (e.g. naval fab following the commander inland) just keeps following; there is no approach-retry like `approach` has for build orders.
 - **Sim: visibility**
   - [x] **G7** — fog of war 🔒, per team in the sim, with a filtered snapshot. The AI obeys it (needs P1). *Done: per-body, per-team cell grids (`sim/visibility.go`), updated every 4 ticks from every unit's `Def.Vision()` with the shared `internal/vision` rule; `SnapshotFor` drops enemies outside vision, enemy projectiles over fogged cells, enemy intentions (orders, queues, rally) and enemy economy; the grids are in `Hash`. The AI gets its own team's view and remembers the enemy commander (start position as known map info, then last sighting, then a metal-spot search). The client darkens fogged tiles from a mask it derives from its own units (no new protocol). `-fog=false` reveals the map. Sweep 40×40000 (after merging A1/B1/V4): wins 22/18 → 18/22, 0 unfinished, mean 12.6 → 12.3 min (max 21.7 → 22.8). Update 0.40 ms per 500 units, every 4 ticks. Screenshots `docs/screenshots/g7-*.png`.*
-    - [ ] Follow-up (G7): combat ignores fog. Units auto-engage within `SightRange` (always inside their own vision), but an attack order on a target that walks into the fog keeps chasing it, and `CmdAttack` on a hidden unit's ID is accepted. Make the sim reject or stop attack orders on targets the team can't see, if that matters in play.
+    - [ ] Follow-up (G7): combat ignores fog. Units auto-engage within `SightRange` (always inside their own vision; artillery turrets fire at anything in range), but an attack order on a target that walks into the fog keeps chasing it, and `CmdAttack` on a hidden unit's ID is accepted. Make the sim reject or stop attack orders on targets the team can't see, if that matters in play.
     - [ ] Follow-up (G7): the AI places structures knowing only visible enemy structures, so near a hidden enemy base its sites can be rejected by the sim. It has never shown up in sweeps (the AI builds at home).
     - [ ] Follow-up (G7 sweep): seed 4 had two naval destroyers stuck for 30 s on a sim-inserted engage order toward a target out of reach over water (the game still ended). This is the engage leash/pathing for naval units, not fog logic.
     - [ ] Follow-up (G7): units in interplanetary transit are invisible to everyone but their owner (no grid for space). Revisit with an orbital/space vision rule.
@@ -391,7 +391,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
     - [ ] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats.
     - [x] Follow-up (R2a), done in E2: units and structures cost metal only; factories and the Shipwright got PA EPMs (45/40/57.1); energy drain is `metal rate x builder EPM`. Storage capacities remain guesses, see `ASKS.md`.
-    - [ ] Follow-up (E2): apply PA vision radii (section 10) once G7 fog of war lands; several are shorter than our weapon ranges.
+    - [x] Follow-up (E2): apply PA vision radii (section 10) once G7 fog of war lands (done with R5).
     - [ ] Follow-up (R2a): the commander moves at PA speed 8 (was 30) and ground units at PA speed (10-20). Check the game feel in playtest.
     - [x] Follow-up (R2a): the AI never builds AA Turrets yet. Done (ai/anti-air): 1 + airSeen/3 AA Turrets (max 4), mobile AA in waves.
 
@@ -538,7 +538,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the commander's engagement `SightRange` stays 130 while its vision is 150; decide with the sight-ranges ask.
     - [ ] Follow-up: the AI still never builds storage (M2 follow-up). With +20,000 per building, "build storage when it floats" would now change its economy a lot; test it with a sweep.
     - [ ] Follow-up: `internal/sim/defs/defs.go-E` is a stray tracked file (a BSD `sed -i -E` backup) on main; delete it.
-    - [ ] Follow-up: long AI games are mid-map trickle stalemates (small waves stream in and die one by one, deaths peak halfway between the bases in seed 37). The satellite breaker ends them, but ground waves that regroup before attacking would be the better fix.
+    - [x] Follow-up: long AI games are mid-map trickle stalemates (small waves stream in and die one by one, deaths peak halfway between the bases in seed 37). The satellite breaker ends them, but ground waves that regroup before attacking would be the better fix. *Done in AI-2 below.*
+
+- **Smarter AI** (overnight round, 2026-12-28; technical changes pre-approved by Ihsan):
+  - [x] **AI-2: waves regroup before they attack.** Waves march in legs, gather at each stop, wait for the next wave when the enemies they know of ahead are too strong, and pull back when they lose. Wave size follows income (60 s of it). `simbench` sweeps now print attack sizes, how many friends a lost unit had beside it, how long games stay even, and metal lost to full storage.
+    - [ ] Follow-up (AI-2): the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
@@ -554,9 +558,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: bombers hover over their target; PA's fly passes. Needs air movement that doesn't stop to shoot.
     - [ ] Follow-up: shells still ignore hills until they pass their aim point.
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
+  - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
+    - [ ] Follow-up: the AI builds neither yet, and doesn't read `Snapshot.Blips`.
+    - [ ] Follow-up: radar jammers, radar on units (T2 has some).
+    - [ ] Follow-up: the lineup (`-demo-lineup -look high`) shows no models with software rendering.
     - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
   - R3: the Uber Cannon fires only on command, like PA's. The shot goes in front of the commander's orders, and it carries on with them afterwards. The main gun no longer hits aircraft (PA_UNITS R3).
   - R3: the commander's death explosion hurts its own side too. The AI uses its cannon on groups, keeping 10,000 energy in reserve.
+  - R5: the "sight ranges, all units" ask is settled with PA's vision radii now that radar exists. With `VisionScale` everything still sees farther than it shoots, artillery excepted.
+  - R5: the Artillery Turret (PA's Pelter) came along, since radar and artillery belong together.

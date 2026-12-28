@@ -184,6 +184,13 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	case glyphBattery:
 		rl.DrawRectangleLinesEx(rl.NewRectangle(cx-0.9*u-grow/2, cy-0.65*u-grow/2, 1.5*u+grow, 1.3*u+grow), 6+grow, col)
 		rl.DrawRectangleV(P(0.7, -0.3), rl.NewVector2(0.35*u+grow, 0.6*u+grow), col)
+	case glyphRadar:
+		dot(P(0, 0.75), 5)
+		rl.DrawRing(P(0, 0.75), u*0.62-grow/2, u*0.92+grow/2, 215, 325, 24, col)
+		rl.DrawRing(P(0, 0.75), u*1.28-grow/2, u*1.58+grow/2, 215, 325, 24, col)
+	case glyphMortar:
+		rl.DrawRing(P(-0.05, 0.75), u*0.85-grow/2, u*1.15+grow/2, 180, 330, 24, col)
+		dot(P(0.85, 0.55), 6.5)
 	case glyphCrosshair:
 		rl.DrawRing(P(0, 0), u*0.5-grow/2, u*0.85+grow/2, 0, 360, 24, col)
 		line(P(-1.15, 0), P(-0.4, 0), 6)

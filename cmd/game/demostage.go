@@ -95,6 +95,35 @@ var stages = []struct {
 		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{c}, Body: 1, Pos: d.Scale(s.w.Bodies[0].Radius)}})
 		s.play(0.55)
 	}},
+	// A radar and two artillery turrets shelling a column they can't see (R5).
+	{"outpost", func(s *stage) {
+		s.put(defs.Radar, s.me, -8, 12, 60, 0)
+		s.put(defs.Artillery, s.me, 14, -10, 60, 0)
+		s.put(defs.Artillery, s.me, 16, 20, 60, 0)
+		s.put(defs.EnergyStorage, s.me, -34, -4, 60, 0)
+		s.w.Player(s.me).Energy.Stored = 45000
+		for i := range 12 {
+			s.put(defs.VehicleTank, s.enemy, 180+float64(i%4)*14, float64(i/4)*14-14, 0, 0)
+		}
+		s.look(-34, 17, 34, 8, 4)
+		s.play(5.8)
+	}},
+	// What a radar shows (R5): run it without -fog=false and -clean.
+	{"radar", func(s *stage) {
+		s.put(defs.Radar, s.me, 0, 0, 60, 0)
+		s.put(defs.BotFactory, s.me, -30, 30, 60, 0)
+		s.put(defs.VehicleTank, s.me, 30, 0, 60, 0)
+		var tanks []protocol.EntityID
+		for i := range 14 {
+			tanks = append(tanks, s.put(defs.VehicleTank, s.enemy, 230+float64(i%5)*13, float64(i/5)*14-90, 0, 0))
+		}
+		s.put(defs.EnergyPlant, s.enemy, 180, 130, 0, 0)
+		s.put(defs.BotFactory, s.enemy, 260, 90, 0, 0)
+		s.put(defs.AirFighter, s.enemy, 200, 20, 0, 0)
+		s.order(protocol.CmdMove, s.enemy, 0, 0, tanks...)
+		s.look(-190, 250, 60, 90, 0)
+		s.play(1)
+	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {
 		c := s.put(defs.Commander, s.me, 0, 0, 40, 0)

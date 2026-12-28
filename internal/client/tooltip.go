@@ -105,6 +105,12 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 	if b := df.Blast; b.Damage > 0 {
 		add(tipPlain, "Explodes on death: %s dmg within %s", num(b.Damage), num(b.Radius))
 	}
+	if df.RadarRadius > 0 {
+		add(tipPlain, "Radar range %s", num(df.RadarRadius))
+	}
+	if df.EnergyUse > 0 {
+		add(tipEnergy, "Uses %s energy/s, off when energy runs short", num(df.EnergyUse))
+	}
 	if df.BuildRate > 0 {
 		add(tipPlain, "Build rate %s/s", num(df.BuildRate))
 	}

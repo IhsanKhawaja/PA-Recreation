@@ -794,7 +794,8 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 	if t := v.state.WeaponTarget; t != 0 && v.state.Built >= 1 {
 		k = findView(views, t)
 	}
-	has := k >= 0
+	aim := v.state.Aim // into the fog: only the direction is known
+	has := k >= 0 || aim != (mathx.Vec3{}) && v.state.Built >= 1
 	if has {
 		a.lost = 0
 	} else {
@@ -810,7 +811,11 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 		}
 		var want turretAim
 		if has {
-			yaw, pitch := aimAt(v.xform, g.pivot, views[k].center)
+			at := v.xform.apply(g.pivot).Add(aim.Scale(100))
+			if k >= 0 {
+				at = views[k].center
+			}
+			yaw, pitch := aimAt(v.xform, g.pivot, at)
 			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch - lookRestPitch[v.state.Def]}
 		}
 		a.aim[i] = stepTurret(a.aim[i], want, has, a.lost, v.turn, dt, t == grpTurret)
