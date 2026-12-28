@@ -550,7 +550,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Ihsan: hex tiles on or off in the new look? Off: the outlines and their setting are removed at every level.
   - [x] Livelier planets 👁: smooth coasts and cliffs over the unchanged sim cells, nine biomes, 11 kinds of plants and rocks that make way for buildings.
   - [x] The "Art: primitive shapes only" item in `CLAUDE.md` now describes the generated art (Ihsan: "Merge it").
-  - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested. If it struggles, pick the first quality by a short speed test at first launch.
+  - [x] Follow-up: pick the first quality by a short speed test at first launch. *Done: `firstquality.go`, High or Low.*
+  - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested.
   - [x] Follow-up: turn `-fast` on for Classic too (same picture, 91 to 201 FPS close up). *Done: the slow way and the flag are gone.*
 
 - **Hordes at 60 FPS** (overnight, 2026-12-28; technical changes pre-approved by Ihsan). The game must hold 500+ small units, 100+ large ones or 1,000+ titans on screen. `-horde tiny|large|titans` stages each, `docs/measure/MEASURE.md` says how to time them.

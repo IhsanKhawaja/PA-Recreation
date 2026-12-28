@@ -138,6 +138,7 @@ func (a *App) camControls(paused bool) camControls {
 
 // changeSettings edits the settings, applies them (bindings, window) and saves.
 func (a *App) changeSettings(edit func(*Settings)) {
+	a.trial.on = false // the player has chosen, or the trial has (firstquality.go)
 	old := a.settings
 	edit(&a.settings)
 	a.settings.normalize()

@@ -188,6 +188,7 @@ type App struct {
 	quit       bool         // Quit to Desktop in the pause menu
 	restartReq bool         // Enter on the game-over screen, or Restart Match
 	alerts     alertTracker // AL1 (alerts.go)
+	trial      speedTrial   // first launch: which quality (firstquality.go)
 	pulses     []clickPulse // where the orders just given landed (clickpulse.go)
 	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
 	audio      audio        // AU1 sound (audio.go)
@@ -230,6 +231,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	fakeDetailed = cfg.FakeDetailed
 	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu, cfg.DemoMenu)}
 	if cfg.SettingsPath != "" {
+		a.trial.on = firstLaunch(cfg.SettingsPath) // and more, once the quality is known (Run)
 		s, err := LoadSettings(cfg.SettingsPath)
 		if err != nil {
 			fmt.Println("settings:", err)
@@ -350,6 +352,7 @@ func (a *App) Run() {
 		a.settings.Graphics.Quality = got.String()
 	}
 	defer a.unloadGraphics()
+	a.trial.on = wantsTrial(&a.cfg, a.trial.on, a.menuOn(), a.quality)
 	rl.SetTraceLogLevel(rl.LogWarning) // from here on raylib would note every frame's mipmaps
 	if a.cfg.DemoIconLegend {
 		a.runIconLegend()
@@ -374,6 +377,8 @@ func (a *App) Run() {
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		a.frameNo = frameNo
+		a.trialVerdict() // firstquality.go
+		a.trial.begin(time.Now())
 		frame := float64(rl.GetFrameTime())
 		if frameNo > 10 {
 			timed++
@@ -710,6 +715,7 @@ func (a *App) draw(alpha float64) {
 	}
 	if a.menuOn() {
 		a.drawMainMenu()  // mainmenu.go (G11)
+		a.drawTrial()     // firstquality.go
 		a.drawPauseMenu() // Settings, opened from the menu
 		a.endDrawing()
 		return

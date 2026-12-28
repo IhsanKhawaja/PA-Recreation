@@ -1477,3 +1477,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Classic pictures with and without `-fast` are the same to the byte in four scenes; in a fifth, 14 pixels at one mark's edge differ. The banner click and the ring were tried with a real mouse in a window.
 - **What went wrong:** The horde scene holds its own camera, so the first try at clicking a banner there seemed to do nothing.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 07:30 — The first launch picks a quality
+- **Session/branch:** client/first-quality (cloud thread)
+- **What was built:** On the first launch, before there is a settings file, the game times itself for two seconds on the battle behind the main menu. If a frame takes more than 12 ms of work on High, it goes to Low, says so on the menu, and saves that like a choice made in Settings. Starting a match or changing a setting first ends the test.
+- **What worked:** It times the work and not the wait for the display, so a 60 Hz screen doesn't make a quick computer look slow.
+- **What went wrong:** raylib has no "wait for the graphics card" call, so the test reads the picture back, twice: the second read tells what reading itself costs.
+- **How I steered / corrected the agent:** none, overnight round.

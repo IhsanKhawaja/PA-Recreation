@@ -205,6 +205,7 @@ func (a *App) perfCamera() {
 // endDrawing is rl.EndDrawing, timed.
 func (a *App) endDrawing() {
 	a.perf.lap(perfHUD)
+	a.trialFrame() // firstquality.go
 	rl.EndDrawing()
 	a.perf.lap(perfSwap)
 }
