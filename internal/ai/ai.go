@@ -209,6 +209,7 @@ const (
 	roleFleet               // naval: sails with the fleet, never in waves or defense
 	roleStrike              // orbital strike unit: attacks the enemy commander on its own
 	roleEscort              // follows units on its layer that it can protect (escort, T16)
+	roleAway                // on its way to another body through the teleporters (gates.go)
 )
 
 // soldier is one of the AI's finished combat units. Role, wave and aim
@@ -227,6 +228,7 @@ type soldier struct {
 	wave   int               // roleWave: number of its wave (see Player.active)
 	aim    mathx.Vec3        // where its last AI order sent it (planet-local)
 	aimID  protocol.EntityID // target of its last CmdAttack, if any
+	to     protocol.BodyID   // roleAway: where to
 }
 
 // wave is one launched attack wave. Its units are the soldiers with roleWave
@@ -326,6 +328,7 @@ type Player struct {
 	lastOrbit  uint64    // tick of the last strike order pass
 	lastEscort uint64    // tick of the last escort order pass
 	others     []outpost // the other bodies (AddTerrain), by body ID
+	gates      []gate    // the AI's own teleporters on every body, by ID (gates.go)
 	hold       bool      // non-urgent factory production is held for an urgent build (T19)
 
 	// What the AI knows of the enemy's army (foes.go).
@@ -451,6 +454,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.enemyAir, p.myAA = 0, 0
 	p.enemyOrbit, p.enemyStrike, p.myOrbital, p.myAO, p.myStrike = 0, 0, 0, 0, 0
 	p.landers, p.idleLanders = 0, p.idleLanders[:0]
+	p.gates = p.gates[:0]
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -474,6 +478,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 		// threats, targets nor the AI's army (TestAIIgnoresOtherBodies).
 		if d == nil {
 			continue
+		}
+		if d.Teleporter && u.Owner == p.id {
+			p.gates = append(p.gates, gate{u.ID, u.Body, u.Pos, u.Built >= 1, u.Link})
 		}
 		if u.Body != p.td.Body {
 			p.observeOther(u, d)
@@ -574,7 +581,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 					old = old[1:]
 				}
 				if len(old) > 0 && old[0].id == u.ID {
-					s.role, s.wave, s.aim, s.aimID = old[0].role, old[0].wave, old[0].aim, old[0].aimID
+					s.role, s.wave, s.aim, s.aimID, s.to = old[0].role, old[0].wave, old[0].aim, old[0].aimID, old[0].to
+					if s.role == roleAway && s.orders == 0 {
+						s.role = roleHome // the way is gone
+					}
 				}
 				p.army = append(p.army, s)
 			}
@@ -760,7 +770,16 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			cmds = append(cmds, cmd)
 			continue
 		}
-		def, dir, ok := p.nextBuild(b.Pos.Norm(), leash)
+		var def protocol.DefID
+		var dir mathx.Vec3
+		ok := false
+		if buildsGates(b.Def) && p.wantHomeGate() {
+			def = defs.Teleporter
+			dir, ok = p.baseSite(def)
+		}
+		if !ok {
+			def, dir, ok = p.nextBuild(b.Pos.Norm(), leash)
+		}
 		if !ok {
 			if cmd, ok := p.salvage(&b, true); ok {
 				cmds = append(cmds, cmd)
@@ -977,7 +996,7 @@ func (p *Player) wantEnergy() bool {
 			soon += d.Production.Energy
 		}
 	}
-	if p.enrg.Income+soon < float64(energyRatio*p.budget()) {
+	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gateEnergy() {
 		return true
 	}
 	return p.energyStalled() && soon == 0
@@ -1298,6 +1317,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.retreat(cmds)
 	cmds = p.defend(cmds)
+	cmds = p.crossings(cmds)
 	cmds = p.launchWave(cmds)
 	cmds = p.march(cmds)
 	cmds = p.reaim(cmds)
@@ -1375,7 +1395,7 @@ func (p *Player) threats() threatSet {
 func (p *Player) homeStrength() strength {
 	var s strength
 	for _, u := range p.army {
-		if u.role != roleWave && u.role != roleFleet && u.role != roleStrike && u.role != roleEscort {
+		if u.role != roleWave && u.role != roleFleet && u.role != roleStrike && u.role != roleEscort && u.role != roleAway {
 			s.add(u.hp, u.dps)
 		}
 	}
@@ -1408,7 +1428,7 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 	var groups []group // in order of their first unit's ID
 	for i := range p.army {
 		s := &p.army[i]
-		if s.role == roleFleet || s.role == roleStrike {
+		if s.role == roleFleet || s.role == roleStrike || s.role == roleAway {
 			continue
 		}
 		t, ok := th.target(s.def)
