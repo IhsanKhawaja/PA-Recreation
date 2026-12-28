@@ -443,6 +443,14 @@ https://palobby.com/units/unit/artillery_short.
 **Vision radii are PA's now** (the list above, times `VisionScale` 1.67). The AA Turret and the orbital units have
 no PA number here and keep 1.3 x their weapon range. How far idle units go to meet an enemy is unchanged.
 
+### Wreckage and reclaim (R6, 2026-12-28)
+| What | Value | Source |
+|---|---|---|
+| Metal in a wreck | half the cost, less the killing blow's overkill | PA patch notes, June 2025: https://steamdb.info/patchnotes/18998565; overkill: https://forums.planetaryannihilation.com/posts/1113484 |
+| Reclaim speed | 1 metal/s per point of build rate | inferred from https://forums.planetaryannihilation.com/posts/1130563/ |
+| Reclaim energy | what building that much would cost | that it costs energy: https://forums.planetaryannihilation.com/goto/post?id=1067788; how much is a guess (ASKS) |
+| Decay | none (Ihsan: wreckage stays) | |
+
 ### Uber Cannon, energy per shot, death explosion (R3 and R4, 2026-12-28)
 From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com/units/json/uber_cannon.
 
@@ -581,6 +589,8 @@ no type. Moving into vision shows the real unit. Destroying the Radar or running
 removes your radar coverage.
 
 ### R6 — Wreckage + reclaim
+**Done** (2026-12-28). Wreckage stays until reclaimed.
+
 **Priority:** low (ambitious, do after the core loop is solid).
 - Destroyed units and structures leave **wreckage** holding a share of their metal cost
   (start with ~50%, tunable).

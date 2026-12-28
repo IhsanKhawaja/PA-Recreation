@@ -277,6 +277,11 @@ func canHit(def protocol.DefID, l protocol.Layer) bool {
 
 // Player is one AI-controlled player.
 type Player struct {
+	wrecks    []protocol.WreckState        // wreckage it knows of (salvage.go)
+	salvaged  map[protocol.EntityID]uint64 // wreck: the tick from which a builder may be sent to it again
+	salvaging map[protocol.EntityID]bool   // builders with a reclaim order
+	salvagers []protocol.UnitState         // the finished ones among them, for this look
+
 	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
 	id       protocol.PlayerID
 	td       protocol.TerrainData
@@ -375,6 +380,9 @@ func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 		td:   td,
 		loc:  geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
 		mine: map[protocol.DefID]int{},
+
+		salvaged:  map[protocol.EntityID]uint64{},
+		salvaging: map[protocol.EntityID]bool{},
 	}
 }
 
@@ -402,9 +410,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.tick = s.Tick
 	p.alive = false
 	p.structs = p.structs[:0]
-	p.builders = p.builders[:0]
+	p.builders, p.salvagers = p.builders[:0], p.salvagers[:0]
 	p.factories = p.factories[:0]
 	p.enemies = p.enemies[:0]
+	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
 	p.ghosts = p.ghosts[:0]
 	for _, g := range s.Ghosts { // sorted by ID
 		if g.Body == p.td.Body {
@@ -478,9 +487,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		switch {
 		case u.Def == defs.Commander:
 			commander = u
-			if u.Built >= 1 && u.Orders == 0 {
-				p.builders = append(p.builders, *u)
-			}
+			p.sortBuilder(u)
 		case d.Kind == protocol.DefStructure:
 			if dps > 0 {
 				p.turrets = append(p.turrets, c)
@@ -509,9 +516,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if u.Built >= 1 {
 				p.fabsReady++
 			}
-			if u.Built >= 1 && u.Orders == 0 {
-				p.builders = append(p.builders, *u)
-			}
+			p.sortBuilder(u)
 		case d.CanTransfer: // a lander: not a combat unit (see expand)
 			p.landers++
 			if u.Built >= 1 && u.Orders == 0 {
@@ -704,6 +709,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 	if p.fabsReady > 0 {
 		p.hadFab = true
 	}
+	p.breakOffSalvage()
 	for _, b := range p.builders {
 		leash := spotRadius
 		if b.ID == p.commander && p.hadFab {
@@ -711,8 +717,15 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			// even after they die (new ones get queued).
 			leash = commanderLeash
 		}
+		if cmd, ok := p.salvage(&b, false); ok {
+			cmds = append(cmds, cmd)
+			continue
+		}
 		def, dir, ok := p.nextBuild(b.Pos.Norm(), leash)
 		if !ok {
+			if cmd, ok := p.salvage(&b, true); ok {
+				cmds = append(cmds, cmd)
+			}
 			continue
 		}
 		p.reserved = append(p.reserved, reservation{def, dir, p.tick + reserveTicks})

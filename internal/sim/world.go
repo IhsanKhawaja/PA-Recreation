@@ -101,6 +101,13 @@ type Player struct {
 	Eff    econ.Result
 	effSet bool // Eff was computed at least once
 
+	// reclaimed is the metal per second its builders took from wrecks last
+	// tick (wreck.go, R6), part of this tick's income.
+	reclaimed float64
+	// reclaimRoom is how much metal the storage could still take from wrecks
+	// last tick: builders wait at them while it is 0 or less.
+	reclaimRoom float64
+
 	upkeep float64 // energy per second its finished units run on (R5), set with the income
 
 	// Energy its weapons used this tick, and the average per second over the
@@ -123,6 +130,11 @@ type World struct {
 	Projectiles []Projectile          // shots in flight, sorted by ID (combat.go)
 	nextProjID  protocol.ProjectileID // last projectile ID handed out; own ID space, never reused
 
+	Wrecks    []Wreck                             // sorted by ID (wreck.go, R6)
+	wreckNews [maxTeams + 1]bool                  // per viewer: wreckList is out of date
+	wreckList [maxTeams + 1][]protocol.WreckState // what snapshots show, shared by them and never written again
+	reclaims  []reclaimJob                        // this tick's reclaiming, by unit ID
+
 	gameOver     bool              // at most one player left (gameover.go); commands are ignored from then on
 	winner       protocol.PlayerID // the survivor; 0 = draw (or not over)
 	gameOverTick uint64            // Tick() right after the Step that ended the game
@@ -137,6 +149,7 @@ type World struct {
 	visTick      uint64              // tick of the last visibility update
 	ghosts       [][]ghost           // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
 	starts       []mathx.Vec3        // per player (index ID-1): planet-local start position on body 1 (known map info)
+	deleting     bool                // removeDead is sweeping up deleted structures (unit.go)
 	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
@@ -229,6 +242,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateCombat()
 	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
 	w.updatePatrol()   // patrol.go: patrol orders insert attack-move legs (G14)
+	w.updateReclaim()  // wreck.go: reclaim orders walk to wrecks and take metal (R6)
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
 	w.updateTransit()
