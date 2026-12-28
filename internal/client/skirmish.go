@@ -519,11 +519,15 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 
 // demoSetup opens the setup screen for a screenshot (Config.DemoMenu):
 // "setup", "setup-open" (Solar system list open), "setup-players" (four players,
-// double metal), "setup-slot" (the same with player 4's list open) or
+// double metal), "online" (Multiplayer), "setup-slot" (the same with player 4's list open) or
 // "setup-metal" (the Starting metal list open). Anything else stays on the
 // main menu.
 func (m *mainMenu) demoSetup(demo string) {
 	m.demoDesign(demo)
+	if demo == "online" {
+		m.online = newOnlineUI()
+		m.push(mmOnline)
+	}
 	switch demo {
 	case "setup", "setup-open", "setup-players", "setup-slot", "setup-metal":
 		m.push(mmSetup)
