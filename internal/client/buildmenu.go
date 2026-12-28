@@ -62,7 +62,23 @@ func addBuilder(tabs []builderTab, info protocol.DefInfo, id protocol.EntityID, 
 			return tabs
 		}
 	}
-	return append(tabs, builderTab{def: info, builders: []protocol.EntityID{id}, menu: menuDefs(info.Builds, catalog)})
+	return append(tabs, builderTab{def: info, builders: []protocol.EntityID{id}, menu: builderMenu(info, catalog)})
+}
+
+// specialLetter is the key special weapons have unless the player moves them.
+const specialLetter = "d"
+
+// builderMenu is what builder d offers. Next to a special weapon nothing has that
+// one's letter (the commander's teleporter, whose D is the Uber Cannon's): it is
+// click only there.
+func builderMenu(d protocol.DefInfo, catalog map[protocol.DefID]protocol.DefInfo) []protocol.DefInfo {
+	menu := menuDefs(d.Builds, catalog)
+	for i := range menu {
+		if d.SpecialRange > 0 && menu[i].Hotkey == specialLetter {
+			menu[i].Hotkey = ""
+		}
+	}
+	return menu
 }
 
 // sortTabs puts tabs in selection-panel order.

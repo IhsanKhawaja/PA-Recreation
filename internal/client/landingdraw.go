@@ -84,7 +84,7 @@ func (a *App) landingInput() {
 
 var landingDecals decalBatch
 
-// drawLanding paints every zone on the ground, the spot chosen or offered, and
+// drawLanding paints the player's zone on the ground, the spot chosen or offered, and
 // the commander's footprint under the cursor (3D pass).
 func (a *App) drawLanding(alpha float64) {
 	if !a.curr.Landing.On || a.menuOn() {
@@ -94,17 +94,11 @@ func (a *App) drawLanding(alpha float64) {
 	b.reset()
 	cam := a.camView().Pos
 	foot := a.catalog[commanderDef].Radius
-	for _, z := range a.curr.Landing.Zones {
+	if z, ok := landingZoneOf(a.curr.Landing, localPlayer); ok {
 		surf, origin := a.surfaceOf(z.Body), a.bodyPos(z.Body, alpha)
 		d := cam.Dist(origin.Add(z.Center))
-		w := decalWidth(d, 2.5, 0.8)
-		if z.Player == localPlayer {
-			w *= 1.8
-		}
+		w := 1.8 * decalWidth(d, 2.5, 0.8)
 		b.ring(surf, origin, z.Center, z.Radius, w, decalMaxPoints, teamColors[int(z.Player)%len(teamColors)])
-		if z.Spot == (mathx.Vec3{}) || z.Player != localPlayer {
-			continue
-		}
 		b.ring(surf, origin, z.Spot, foot, w*0.7, 40, selectColor)
 		b.ring(surf, origin, z.Spot, foot*0.4, w*0.7, 24, selectColor)
 		up := z.Spot.Norm()

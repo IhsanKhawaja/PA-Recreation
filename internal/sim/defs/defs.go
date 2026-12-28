@@ -128,6 +128,11 @@ type Def struct {
 	// (protocol.CmdSpecial, sim/special.go), one shot each. Zero = none.
 	Special Weapon
 
+	// Second is a weapon that works beside the main one, by itself: it picks its
+	// own targets and fires in every direction, whatever the unit is doing (the
+	// commander's anti-air missiles). Zero = none.
+	Second Weapon
+
 	// Blast (R3) is the explosion when it dies: like splash, but it hurts
 	// friends too. Zero = none.
 	Blast Blast
@@ -350,16 +355,19 @@ const (
 	OrbitalTransport protocol.DefID = "orbital_transport"
 )
 
-// structureMenu is what the commander can build.
+// structureMenu is what the commander and every fabricator can build.
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret, AATurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
 	OrbitalLauncher, OrbitTurret,
 }
 
-// fabMenu is what every fabricator can build: PA's commander builds neither
-// radar nor artillery. It does build teleporters; ours doesn't, because their
-// key is the one its Uber Cannon has.
+// commanderMenu is what the commander can build: as in PA teleporters too, but
+// neither radar nor artillery. In its menu the teleporter has no key, because D
+// is its Uber Cannon's (client, buildmenu.go).
+var commanderMenu = append(slices.Clone(structureMenu), Teleporter)
+
+// fabMenu is what every fabricator can build.
 var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
@@ -411,18 +419,20 @@ func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e
 
 // All is the definitions table, in a fixed order (menus and catalogs follow it).
 var All = []Def{
-	// Commander: PA's HP, speed, build arm, economy, main gun (80 DPS, range
-	// 100, ground and sea), Uber Cannon and death explosion (R3).
+	// Commander: PA's HP, speed, build arm, economy, main gun (160 DPS, range
+	// 100, ground and sea), Uber Cannon, anti-air missiles and death explosion (R3).
 	{
 		ID: Commander, Name: "Commander", Kind: unit, Layer: land, Chassis: protocol.ChassisSphere,
 		Radius: 9, MaxHealth: 12500, Speed: 8, TurnRate: turnStd, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
-		BuildRate: 30, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 58,
+		BuildRate: 30, BuildRange: 45, Builds: commanderMenu, EnergyPerMetal: 58,
 		Production: cost(20, 2000),
 		Storage:    cost(1500, 45000),
-		Weapon:     Weapon{Damage: 80, Range: 100, Reload: 1, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		Weapon:     Weapon{Damage: 80, Range: 100, Reload: 0.5, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
 		Special: Weapon{Damage: 700, Range: 100, Reload: 4, ProjectileSpeed: 100, TargetLayers: anyLayer, Splash: 700, SplashRadius: 20, SplashFull: 5, EnergyPerShot: 10000,
 			Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		Second: Weapon{Damage: 200, Range: 150, Reload: 0.5, ProjectileSpeed: 260, TargetLayers: airOnly, Splash: 10, SplashRadius: 1.5, SplashFull: 0.75,
+			Muzzle: Muzzle{Height: 15.5, Side: 6.5}},
 		Blast:        Blast{Damage: 3000, Radius: 130, Full: 30},
 		SightRange:   130, // 1.3 × range: how far it engages (ASKS: sight ranges)
 		VisionRadius: 150, // PA commander vision_radius (PA_UNITS §2), before VisionScale
@@ -1152,7 +1162,14 @@ func Info(d *Def) protocol.DefInfo {
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
 		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept,
 		Production: d.Production, Storage: d.Storage,
+		SecondDamage: d.Second.Damage, SecondDPS: d.Second.DPS(), SecondRange: d.Second.Range, SecondLayers: d.Second.TargetLayers,
 	}
+}
+
+// Hits reports whether one of the weapons d fires by itself can hit something on
+// layer l.
+func (d *Def) Hits(l protocol.Layer) bool {
+	return d.Weapon.Range > 0 && d.Weapon.TargetLayers.Has(l) || d.Second.Range > 0 && d.Second.TargetLayers.Has(l)
 }
 
 // DPS is w's damage per second (0 if unarmed).
@@ -1291,6 +1308,9 @@ func checkWeapon(d *Def) error {
 		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || w.TargetLayers != 0 || w.Muzzle != (Muzzle{}) || d.SightRange != 0 || d.Turreted {
 			return fmt.Errorf("%s: weapon stats, sight range or turret without a weapon range", d.ID)
 		}
+		if d.Second != (Weapon{}) {
+			return fmt.Errorf("%s: a second weapon needs a main one", d.ID)
+		}
 		if d.Special != (Weapon{}) {
 			if d.Magazine == 0 {
 				return fmt.Errorf("%s: a special weapon needs a main one, or missiles", d.ID)
@@ -1307,6 +1327,14 @@ func checkWeapon(d *Def) error {
 			return fmt.Errorf("%s: a special weapon needs a range", d.ID)
 		}
 		if err := checkStats(d, &d.Special); err != nil {
+			return err
+		}
+	}
+	if s := &d.Second; *s != (Weapon{}) {
+		if s.Range <= 0 || s.Range > d.Vision() || s.Stomp || s.Burst > 1 {
+			return fmt.Errorf("%s: a second weapon needs a range, as far as it sees at most, and fires single shots", d.ID)
+		}
+		if err := checkStats(d, s); err != nil {
 			return err
 		}
 	}

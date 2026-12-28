@@ -32,9 +32,9 @@ func (p *Player) salvage(b *protocol.UnitState, spare bool) (protocol.Command, b
 	if stored > salvageFull || !spare && (stored > salvageShort || p.fabsReady == 0 || b.ID == p.commander) {
 		return protocol.Command{}, false
 	}
-	best := salvageReach
+	best, leash := salvageReach, math.Inf(1)
 	if b.ID == p.commander {
-		best = salvageLeash
+		best, leash = salvageLeash, commanderLeash // or it would go from wreck to wreck, out to the front
 	}
 	var first *protocol.WreckState
 	for i := range p.wrecks {
@@ -42,7 +42,7 @@ func (p *Player) salvage(b *protocol.UnitState, spare bool) (protocol.Command, b
 		if k.Body != p.td.Body {
 			continue
 		}
-		if d := k.Pos.Dist(b.Pos); d < best && p.tick >= p.salvaged[k.ID] && !math.IsInf(p.walk[p.loc.Nearest(k.Pos.Norm())], 1) {
+		if d := k.Pos.Dist(b.Pos); d < best && p.tick >= p.salvaged[k.ID] && p.walk[p.loc.Nearest(k.Pos.Norm())] < leash {
 			first, best = k, d
 		}
 	}

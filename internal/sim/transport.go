@@ -80,7 +80,7 @@ func (w *World) updateTransports() {
 				if surfaceDist(w.Body(u.Body), u.Pos, t.Pos) <= loadReach {
 					u.popOrder()
 					t.clearOrders()
-					t.combat = combatState{cooldown: t.combat.cooldown, burst: t.combat.burst, special: t.combat.special}
+					t.combat = combatState{cooldown: t.combat.cooldown, burst: t.combat.burst, special: t.combat.special, second: gunState{cooldown: t.combat.second.cooldown}}
 					u.cargo, t.aboard, t.Body = t.ID, u.ID, 0
 				}
 			case OrderUnload:

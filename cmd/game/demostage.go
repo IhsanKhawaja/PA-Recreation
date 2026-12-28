@@ -105,6 +105,20 @@ var stages = []struct {
 		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{c}, Body: 1, Pos: d.Scale(s.w.Bodies[0].Radius)}})
 		s.play(0.55)
 	}},
+	// The commander's anti-air missiles against bombers, its gun on a tank (second.go).
+	{"antiair", func(s *stage) {
+		s.put(defs.Commander, s.me, 0, 0, 40, 0)
+		s.put(defs.VehicleTank, s.enemy, 66, 14, 0, 0)
+		s.put(defs.VehicleTank, s.enemy, 70, -12, 0, 0)
+		var ids []protocol.EntityID
+		for i := range 9 {
+			ids = append(ids, s.put(defs.AirBomber, s.enemy, 120+float64(i%3)*24, float64(i/3)*24+20, 0, 0))
+		}
+		s.look(-74, 40, -58, 60, 20)
+		client.StageCam[1] = client.StageCam[1].Scale(1.09) // up, where the bombers are
+		s.order(protocol.CmdAttackMove, s.enemy, 0, 0, ids...)
+		s.play(0.6)
+	}},
 	// A radar and two artillery turrets shelling a column they can't see (R5).
 	{"outpost", func(s *stage) {
 		s.put(defs.Radar, s.me, -8, 12, 60, 0)

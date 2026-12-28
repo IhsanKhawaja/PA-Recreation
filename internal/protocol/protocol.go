@@ -177,18 +177,18 @@ type Snapshot struct {
 type LandingState struct {
 	On        bool
 	TicksLeft int           // until everybody lands, chosen or not
-	Zones     []LandingZone // one per player, by player ID
+	Zones     []LandingZone // the Viewer's own; one per player, by player ID, for Viewer 0
 }
 
-// LandingZone is where one player may land. Zones are known to everyone; the
-// spot another player has chosen is not.
+// LandingZone is where one player may land. A Viewer gets only its own: where
+// the others land is for it to find out.
 type LandingZone struct {
 	Player PlayerID
 	Body   BodyID
 	Center mathx.Vec3 // planet-local
 	Radius float64    // over the ground, world units
 	Cells  []int32    // the cells a commander can land on, ascending; shared between snapshots: never write to it
-	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it gets without choosing; zero for other players' zones
+	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it gets without choosing
 	Chosen bool
 }
 
@@ -308,6 +308,7 @@ type ProjectileState struct {
 	Splash float64 // radius it hurts around where it lands; 0 = only what it hits (R2b)
 
 	Special bool // From's special weapon fired it (R3)
+	Second  bool // From's second weapon fired it, the one that works by itself beside the main one
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -551,4 +552,10 @@ type DefInfo struct {
 	BlastDamage float64 // damage of its death explosion
 	Production  Cost    // resources per second once finished
 	Storage     Cost    // storage capacity it adds once finished
+
+	// Second weapon: it fires by itself beside the main one. Zero = none.
+	SecondDamage float64   // damage of one hit
+	SecondDPS    float64   // damage per second
+	SecondRange  float64   // world units
+	SecondLayers LayerMask // layers it can hit
 }
