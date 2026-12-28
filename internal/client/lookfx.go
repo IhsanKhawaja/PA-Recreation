@@ -110,7 +110,8 @@ type lookFX struct {
 	mats     []rl.Matrix
 	order    []fxOrder
 	rng      uint64
-	kite     map[protocol.EntityID]float64 // seconds until a hitscan gun's next tracer
+	trail    map[protocol.ProjectileID]mathx.Vec3 // where a missile last left smoke
+	kite     map[protocol.EntityID]float64        // seconds until a hitscan gun's next tracer
 }
 
 type fxOrder struct {
@@ -119,7 +120,7 @@ type fxOrder struct {
 }
 
 func newLookFX(q Quality) *lookFX {
-	f := &lookFX{amount: 1, limit: 5000, shots: map[protocol.ProjectileID]shotInfo{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
+	f := &lookFX{amount: 1, limit: 5000, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
 	if q == QualityLow {
 		f.amount, f.limit = 0.45, 1200
 	}
@@ -184,6 +185,7 @@ func (f *lookFX) light(l lamp) {
 func (f *lookFX) reset() {
 	f.puffs, f.chunks, f.lamps = f.puffs[:0], f.chunks[:0], f.lamps[:0]
 	clear(f.shots)
+	clear(f.trail)
 	clear(f.kite)
 }
 
@@ -360,6 +362,7 @@ func (f *lookFX) note(a *App) {
 			s = shotInfo{power: 1}
 		}
 		delete(f.shots, p.ID)
+		delete(f.trail, p.ID)
 		if hidden(p.Body, p.Pos, p.Owner) {
 			return
 		}
@@ -628,6 +631,9 @@ func (f *lookFX) lampUniforms(a *App, alpha float64, shaders ...*lookShader) {
 		}
 		k := float32(1 - l.age/l.life)
 		k *= k
+		if a.look.q == QualityLow { // no light buffer to spread a bright spot over
+			k *= 0.4
+		}
 		p := a.bodyPos(l.body, alpha).Add(l.p)
 		copy(pos[4*n:], []float32{float32(p.X), float32(p.Y), float32(p.Z), float32(l.reach)})
 		copy(col[4*n:], []float32{l.col[0] * k, l.col[1] * k, l.col[2] * k, 0})
@@ -684,8 +690,17 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 		case shotMissile:
 			f.now(fxShot, w.Sub(dir.Scale(1.4)), dir.Scale(1.4), 0.3, colHot, 1, 0, 0)
 			f.now(fxGlow, w.Sub(dir), dir, 1.2, colFireLight, 0.8, 0, 0)
-			if dt > 0 && f.rnd() < 40*dt*(0.4+0.6*f.amount) {
-				f.add(puff{kind: fxSmoke, body: s.body, p: s.local.Sub(dir.Scale(1.8)), v: f.ball().Scale(0.6), s0: 0.35, s1: 1.4, life: f.span(0.6, 1.2), col: colSteam, a: 0.4})
+			if dt > 0 { // puffs a fixed way apart, so the trail has no gaps at any speed
+				id, tail, step := a.curr.Projectiles[i].ID, s.local.Sub(dir.Scale(1.8)), 1.9-0.9*f.amount
+				from, ok := f.trail[id]
+				if gap := tail.Dist(from); !ok || gap > 40 {
+					f.trail[id] = tail
+				} else if gap >= step {
+					for t := step; t <= gap; t += step {
+						f.trail[id] = from.Lerp(tail, t/gap)
+						f.add(puff{kind: fxSmoke, body: s.body, p: f.trail[id], v: f.ball().Scale(0.5), s0: 0.45, s1: f.span(1.1, 1.7), life: f.span(0.8, 1.4), col: colSteam, a: 0.42})
+					}
+				}
 			}
 		case shotBomb:
 			f.now(fxShot, w, dir.Scale(1), 0.35, colSmokeGrey, 0.4, 0, 0)
