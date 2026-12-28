@@ -1344,6 +1344,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Also fixed:** the review's race-detector run found an older bug: a detail model built in the background could be the wrong level, and the one that was wanted never came (`lookunits.go`).
 - **Steering:** none during the task.
 
+## 2026-12-28 - R2b: splash damage, artillery arcs, bomb runs
+- **Task:** first item of the overnight Titans combat round: splash with falloff, arcing shells, and the three counter tests from PA_UNITS R2.
+- **Worked:** `Weapon` got `Splash`/`SplashRadius`/`SplashFull`, `Arc`, `Scatter` and `Burst`/`BurstGap`, all data. Splash and the hit test share the combat grid, so a bomb in a crowd of 1,000 costs about 2 µs. The Lobber and the Anvil have PA's real numbers now (palobby lists shell speed, bombs per stick and reload). Snapshots say what fired a shot and how far it splashes, so the client no longer guesses the shooter by distance. `-demo-stage NAME` stages combat scenes on a meadow with a fixed camera; `barrage` is the first.
+- **Checks:** sweep 1-40: 0 unfinished, p1 22 / p2 18, mean 14.2 min (main: 0 unfinished, 20 / 20, 14.2).
+- **Went wrong / limits:** the reviewer found that a bomber interrupted after five bombs never refilled its stick, and that missed shells were drawn bursting on their target; both fixed. Smoke trails stop when the effects are half full, so big battles keep their explosions. Frame rates are not measured on a graphics card yet. Bombers still hover instead of flying passes, so the Anvil keeps our range of 50 and a guessed scatter. The camera of the older demos jumps to the commander (G13), hence the new staged camera.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 - Marks of a selected army
 - **Task:** third fix after the horde test. With a whole army of 500 selected, the rings, order lines and sight outline took 15.5 ms of every frame on the M5 Pro (40 FPS instead of 95).
 - **Worked:** a ring 9 pixels wide had 80 points, each found on the ground separately. Rings and lines now get only the points that show at their distance (never more than 0.4 pixels off), all cores find them, and the sight outline of more than 40 units is worked out in the background (`internal/client/decalcrowd.go`, `visionoutlinedraw.go`).

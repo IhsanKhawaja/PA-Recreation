@@ -147,6 +147,28 @@ type Weapon struct {
 	ProjectileSpeed float64            // world units/s; 0 = hitscan (damage applies the tick it fires)
 	TargetLayers    protocol.LayerMask // layers it can hit (R2: AA hits only air)
 
+	// Splash (R2b) is the damage a hit deals to the enemies around it, on the
+	// layers the weapon targets: all of it within SplashFull of the point of
+	// impact, falling off linearly to nothing at SplashRadius. Distances run
+	// to a unit's hit sphere, not its center. The unit that was hit takes
+	// Damage instead. A shot that misses still bursts where it lands. Friendly
+	// units are never hurt.
+	Splash       float64
+	SplashRadius float64
+	SplashFull   float64
+
+	// Arc (R2b) lobs the shot: it climbs to Arc times the distance to its aim
+	// point halfway there, flying over whatever stands in between (0.25 is a
+	// 45 degree shot, 0 a flat one). ProjectileSpeed is the speed over the
+	// ground. Scatter is how far from its aim point a shot may land.
+	Arc     float64
+	Scatter float64
+
+	// Burst (R2b) is how many shots one trigger pull fires, BurstGap seconds
+	// apart, before the Reload (0 and 1 both mean single shots).
+	Burst    int
+	BurstGap float64
+
 	// Muzzle (C1) is where shots leave the weapon, so they start at the
 	// barrel tip rather than the unit's center. Zero = the unit's origin.
 	Muzzle Muzzle
@@ -348,12 +370,13 @@ var All = []Def{
 		Weapon:     Weapon{Damage: 9, Range: 75, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 3.6, Forward: 3.15, Side: 1.2}},
 		SightRange: 98,
 	},
-	// Lobber: R2a fires a plain direct shot; splash and a ballistic arc are R2b.
+	// Lobber = PA Grenadier: two 60-damage shells every 2 s, 80 units/s, lobbed
+	// over whatever is in the way. PA lists 15 area damage within 2 for them.
 	{
 		ID: BotHeavy, Name: "Lobber", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
 		Radius: 5, MaxHealth: 80, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 0),
-		Weapon:     Weapon{Damage: 90, Range: 140, Reload: 1.5, ProjectileSpeed: 200, TargetLayers: surface, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
+		Weapon:     Weapon{Damage: 60, Range: 140, Reload: 1, ProjectileSpeed: 80, TargetLayers: surface, Splash: 15, SplashRadius: 2, Arc: 0.25, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
 		SightRange: 182,
 	},
 
@@ -395,13 +418,13 @@ var All = []Def{
 		Weapon:     Weapon{Damage: 40, Range: 100, Reload: 0.5, ProjectileSpeed: 0, TargetLayers: airOnly, Muzzle: Muzzle{Height: 2.4, Forward: 4.4}},
 		SightRange: 130,
 	},
-	// Anvil: PA's 7.5 bombs/s is one pass's burst; with no bombing passes
-	// we use a sustained rate (one 3-bomb salvo per 2.5 s). Splash is R2b.
+	// Anvil = PA Bumblebee: a stick of 6 bombs, 75 damage and 50 splash each,
+	// 7.5 a second (0.15 s is the nearest whole tick), then 4.25 s to reload.
 	{
 		ID: AirBomber, Name: "Anvil", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
 		Radius: 6, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(320, 0),
-		Weapon:     Weapon{Damage: 225, Range: 50, Reload: 2.5, ProjectileSpeed: 80, TargetLayers: surface, Muzzle: Muzzle{Height: 1.5}},
+		Weapon:     Weapon{Damage: 75, Range: 50, Reload: 4.25, ProjectileSpeed: 80, TargetLayers: surface, Splash: 50, SplashRadius: 12, SplashFull: 1, Scatter: 6, Burst: 6, BurstGap: 0.15, Muzzle: Muzzle{Height: 1.5}},
 		SightRange: 65,
 	},
 
@@ -528,7 +551,8 @@ func (w *Weapon) DPS() float64 {
 	if w.Range <= 0 || w.Reload <= 0 {
 		return 0
 	}
-	return w.Damage / w.Reload
+	n := float64(max(w.Burst, 1))
+	return float64(n*w.Damage) / (w.Reload + float64((n-1)*w.BurstGap))
 }
 
 // EnergyRate is the energy per second builder b drains while spending
@@ -654,6 +678,15 @@ func checkWeapon(d *Def) error {
 	}
 	if w.Damage <= 0 || w.Reload <= 0 {
 		return fmt.Errorf("%s: armed, so damage %v and reload %v must be positive", d.ID, w.Damage, w.Reload)
+	}
+	if w.Splash < 0 || (w.Splash > 0) != (w.SplashRadius > 0) || w.SplashFull < 0 || w.SplashFull > w.SplashRadius {
+		return fmt.Errorf("%s: splash %v needs a radius %v, and full damage only within it (got %v)", d.ID, w.Splash, w.SplashRadius, w.SplashFull)
+	}
+	if w.Arc < 0 || w.Scatter < 0 || (w.Arc > 0 || w.Scatter > 0) && w.ProjectileSpeed == 0 {
+		return fmt.Errorf("%s: arc %v and scatter %v need a projectile", d.ID, w.Arc, w.Scatter)
+	}
+	if w.Burst < 0 || (w.Burst > 1) != (w.BurstGap > 0) {
+		return fmt.Errorf("%s: a burst of %d needs a gap, single shots have none (got %v)", d.ID, w.Burst, w.BurstGap)
 	}
 	if w.ProjectileSpeed < 0 {
 		return fmt.Errorf("%s: negative projectile speed", d.ID)

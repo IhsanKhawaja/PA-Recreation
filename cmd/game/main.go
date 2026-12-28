@@ -225,6 +225,10 @@ func main() {
 		}
 	}
 
+	if home, found := homeTerrain(terrain); found { // -demo-stage (demostage.go)
+		stageDemo(world, game, home)
+	}
+
 	// -demo-gameover kills commanders directly (screenshot only) so the
 	// overlay can be captured, and aims the camera at player 1's start.
 	if *demoOver != "" && *shot != "" {

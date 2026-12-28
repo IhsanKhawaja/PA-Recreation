@@ -89,11 +89,10 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		}
 	}
 	if w := df.Weapon; w.Range > 0 && w.Damage > 0 {
-		dps := w.Damage
-		if w.Reload > 0 {
-			dps = w.Damage / w.Reload
+		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(w.Damage), num(w.DPS()))
+		if w.Splash > 0 {
+			add(tipPlain, "Splash: %s dmg within %s", num(w.Splash), num(w.SplashRadius))
 		}
-		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(w.Damage), num(dps))
 		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.TargetLayers.Layers()))
 	}
 	if df.BuildRate > 0 {

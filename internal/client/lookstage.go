@@ -79,8 +79,17 @@ type lookStage struct {
 	shot string            // film: the view it was picked for
 }
 
-// stageLook aims the camera for -look-shot.
+// StageCam is the fixed camera of a -demo-stage scene (cmd/game): where on the
+// home planet it stands and the point it looks at, planet-local.
+var StageCam *[2]mathx.Vec3
+
+// stageLook aims the camera for -look-shot and -demo-stage.
 func (a *App) stageLook(alpha float64) {
+	if StageCam != nil {
+		o := a.bodyPos(1, alpha)
+		a.lookCam = &rl.Camera3D{Position: vec(o.Add(StageCam[0])), Target: vec(o.Add(StageCam[1])), Up: vec(StageCam[1].Norm()), Fovy: 42, Projection: rl.CameraPerspective}
+		return
+	}
 	if a.cfg.LookShot == "" {
 		return
 	}
