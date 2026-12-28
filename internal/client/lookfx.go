@@ -87,7 +87,7 @@ const (
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
-	"light_tank": shotShell, "artillery_bot": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
+	"light_tank": shotShell, "artillery_bot": shotMortar, "artillery_turret": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
 }
 
@@ -372,7 +372,7 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 // styleOf is how def's shots look and how hard they hit.
 func (a *App) styleOf(def protocol.DefID) shotInfo {
 	p := map[protocol.DefID]float64{"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
-		"laser_tower": 1.4, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5}[def]
+		"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5}[def]
 	if p == 0 {
 		p = 1
 	}

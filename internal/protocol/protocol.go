@@ -150,7 +150,18 @@ type Snapshot struct {
 
 	// Fog of war (P1 protocol batch, logic in G7/G8; Ghosts is nil until G8).
 	Viewer PlayerID     // whose view this is; 0 = unfiltered (everything)
+	Blips  []BlipState  // enemies on Viewer's radar that it cannot see (R5)
 	Ghosts []GhostState // last-seen enemy structures now outside Viewer's vision, sorted by ID (G8)
+}
+
+// BlipState is an enemy unit or structure inside the Viewer's radar coverage
+// and outside its vision (R5). A blip says where it is and nothing else: not
+// what, not whose, and no ID, so it cannot be targeted. Blips are sorted by
+// position, so their order says nothing either. Structures that are in
+// Ghosts have no blip.
+type BlipState struct {
+	Body BodyID
+	Pos  mathx.Vec3 // planet-local
 }
 
 // GhostState is the Viewer's memory of an enemy structure it saw and cannot
@@ -298,6 +309,11 @@ type UnitState struct {
 	// Units as "aim unknown" too (for example keep the last aim or fall back
 	// to Forward), never as an error.
 	WeaponTarget EntityID
+
+	// Aim is the direction (planet-local, unit length) from an own unit to a
+	// weapon target its team can't see, when WeaponTarget is 0 for that reason:
+	// artillery firing by radar (R5). Zero otherwise.
+	Aim mathx.Vec3
 }
 
 // PlayerState is one player's economy and status.
@@ -435,4 +451,7 @@ type DefInfo struct {
 	SpecialRange  float64 // range of its special weapon, fired with CmdSpecial; 0 = none (R3)
 	SpecialEnergy float64 // stored energy each special shot takes
 	BlastRadius   float64 // how far its death explosion reaches; 0 = none (R3)
+
+	RadarRadius float64 // how far it finds enemies as blips; 0 = no radar (R5)
+	EnergyUse   float64 // energy per second it runs on once finished (R5)
 }

@@ -411,6 +411,33 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		),
 	),
 
+	// Radar: a wide scanner turning on a mast over a hexagonal bunker.
+	"radar": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.0, 0.18),
+			cyl(colTeam, v(0, 0.18, 0), 0.6, 0.35),
+			cyl(colGrey, v(0, 0.53, 0), 0.12, 0.95),
+			ballR(colGlow, v(0, 1.48, 0), 0.16),
+			cyl(colGrey, v(0, 1.45, 0), 0.2, 0.1),
+		},
+		in(grpRotor, box(colTeamDark, v(0, 1.79, 0), v(1.5, 0.5, 0.12))),
+	),
+	// Artillery Turret: one thick gun raised at 40 degrees over a ring of armor.
+	"artillery_turret": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.0, 0.25),
+			cyl(colTeamDark, v(0, 0.25, 0), 0.7, 0.12),
+		},
+		in(grpTurret,
+			box(colTeam, v(0, 0.62, -0.08), v(0.85, 0.5, 0.95)),
+			box(colGrey, v(0, 0.92, -0.2), v(0.5, 0.2, 0.6)),
+		),
+		in(grpBarrel,
+			cyl(colDark, v(0, 0.75, 0.05), 0.13, 1.25).rotated(50, 0, 0),
+			cyl(colGrey, v(0, 1.45, 0.89), 0.17, 0.18).rotated(50, 0, 0),
+		),
+	),
+
 	// Factories: each has its own footprint and silhouette. Bot: a tall arch
 	// with two arms. Vehicle: wide, low garage open at the front with three
 	// arms on the roof. Air: a round landing pad, control tower and ramp.

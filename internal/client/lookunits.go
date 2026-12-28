@@ -102,6 +102,8 @@ func lookSetRest(on bool) {
 	clear(lookRestPitch)
 	if on {
 		lookRestPitch["aa_vehicle"], lookRestPitch["aa_turret"] = 28*math.Pi/180, 30*math.Pi/180
+		// The artillery turret's gun rests at the angle it lobs shells at, so it
+		// keeps that and follows its target from there.
 	}
 }
 

@@ -1368,12 +1368,24 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** a def can have a second, `Special` weapon that fires on an order (`CmdSpecial`), any weapon can cost energy (`EnergyPerShot`), and a def can explode when it dies (`Blast`). The order goes in front of the unit's others, so a commander that is building shoots and goes back to work. The computer player uses the cannon on groups. `-demo-stage uber` and `-demo-stage blast` show them.
 - **Checks:** sweep 1-40: 0 unfinished, p1 20 / p2 20, mean 13.7 min (main: 0 unfinished, 22 / 18, 14.2).
 - **Went wrong / limits:** the first version let the cannon fire by itself; PA's data says `manual_fire`, so it is an order. Old tests had bombers and commanders shooting with empty storage, and a commander shooting planes, which R3 takes away. The commander's only answer to aircraft is now the cannon.
+
+## 2026-12-28 - AI-2: waves regroup before they attack
+- **Task:** first item of the overnight AI round. Waves of about 9 units left every 30 s and died one after another halfway across the map.
+- **Worked:** a wave walks its route in legs and gathers at each stop (`internal/ai/march.go`), remembers enemy units it saw in the last 45 s (`foes.go`), waits for the next wave when those are too strong, and pulls back to the wave behind it when it is losing. Waves are now 60 s of income instead of at most 1,000 metal. The sweep measures it: attack sizes, friends beside each lost unit, how long the armies stay even.
+- **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, p1-p2 wins 22-18 / 19-21, mean length 14.2 / 14.0 min, even until 10.5 / 10.1 min. Units attacking a base at once: mean 9.9 / 14.8, p90 21 / 30. Friends beside a land unit when it died: 9.5 / 15.5; units lost with fewer than 3 friends near: 12% / 6%. Against the old AI, both sides of 40 seeds: 47 wins of 80. A decision with 1,000 units on each side costs 2.8 ms, once a second (2.0 before), plus about 4 ms when a wave gets a new target.
+- **Went wrong:** bigger waves alone changed nothing. Units arrived strung out, and a wave that came through with half its launch size turned around while it was winning. Judging "losing" by the enemies around the wave fixed that. The review found that survivors standing just off a stop could wait there forever, that a waiting wave attacked when its target moved, and that most waves missed each other at the stops; all fixed, with tests. Many wins still come from the laser satellites after 15 minutes.
 - **Steering:** none, overnight round.
 
 ## 2026-12-28 - High's shadows without the waste
 - **Task:** fifth fix after the horde test. High draws the scene twice from the sun, into a tight and a wide shadow map, and nearly everything went into both. Each lit pixel then read 12 points of one or both maps.
 - **Worked:** units, ground and plants now go only into the map that is asked about them, and the ground's night side into neither (`internal/client/lookcast.go`). In the shaders five points around the rim are read first, and the other seven only where those disagree, which is at the edges of shadows. Stills of the same moment match main's: 0.01% of the pixels differ by more than 8 of 255.
 - **Steering:** none during the task.
+
+## 2026-12-28 - R5: radar and the Artillery Turret
+- **Task:** third item of the Titans combat round, plus the structure that needs radar most.
+- **Worked:** blips are computed when a player's snapshot is made, from the radars it owns and the grid fog of war already keeps, so nothing new has to be simulated. A radar's energy use is one more request in the economy step, which throttles it like a build. PA's vision radii replace our 1.3 x weapon range.
+- **Went wrong / limits:** blips have no ID on purpose, so the client can only guess which one moved where between two ticks. The AI uses neither building yet.
+- **Steering:** none, overnight round.
 
 ## 2026-12-28 - High paints a third cheaper
 - **Task:** seventh fix after the horde test. With the simulation out of the way the graphics card limits High. Leaving out one part at a time on the M5 Pro showed two costs nobody would guess: how the generated textures are filtered (4.9 ms of a 13 ms frame over 1,000 small units, 6.4 of 18 in the titan battle) and the glow (1.3 to 3.2 ms).

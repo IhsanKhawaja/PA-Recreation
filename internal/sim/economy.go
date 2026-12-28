@@ -56,6 +56,9 @@ func (w *World) runEconomy() {
 				idx = append(idx, j)
 			}
 		}
+		if p.upkeep > 0 {
+			reqs = append(reqs, econ.Request{Energy: p.upkeep}) // radars (R5): throttled like a build
+		}
 		p.Eff, factors = econ.Step(&p.Metal, &p.Energy, reqs, TickDT, factors)
 		p.effSet = true
 		for k, j := range idx {
@@ -72,6 +75,7 @@ func (w *World) refreshIncome() {
 		p := &w.Players[i]
 		p.Metal.Income, p.Metal.Capacity = 0, 0
 		p.Energy.Income, p.Energy.Capacity = 0, 0
+		p.upkeep = 0
 	}
 	for _, u := range w.Units {
 		if u.Built < 1 {
@@ -83,6 +87,7 @@ func (w *World) refreshIncome() {
 		}
 		p.Metal.Income += u.Def.Production.Metal
 		p.Energy.Income += u.Def.Production.Energy
+		p.upkeep += u.Def.EnergyUse
 		p.Metal.Capacity += u.Def.Storage.Metal
 		p.Energy.Capacity += u.Def.Storage.Energy
 	}

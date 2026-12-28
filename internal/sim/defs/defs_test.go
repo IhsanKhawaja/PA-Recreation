@@ -356,7 +356,9 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 func TestVision(t *testing.T) {
 	for i := range All {
 		d := &All[i]
-		if v := d.Vision(); v <= 0 || v < d.SightRange {
+		// Nothing sets off toward an enemy it can't see. Artillery stands still and
+		// shoots past what it sees: that is what radar is for.
+		if v := d.Vision(); v <= 0 || v < d.SightRange && d.ID != Artillery {
 			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
 		}
 		if got := Info(d).VisionRadius; got != d.Vision() {
@@ -385,7 +387,7 @@ func TestVision(t *testing.T) {
 // orbital fighter carry fixed weapons. Unarmed defs have no turret.
 func TestTurretedTable(t *testing.T) {
 	want := map[protocol.DefID]bool{
-		DefenseTurret: true, AATurret: true, VehicleAA: true, VehicleTank: true,
+		DefenseTurret: true, AATurret: true, Artillery: true, VehicleAA: true, VehicleTank: true,
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 	}
 	for _, d := range All {

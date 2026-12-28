@@ -46,6 +46,8 @@ const (
 	glyphCrosshair
 	glyphStar
 	glyphDownArrow
+	glyphRadar    // two arcs over a dot
+	glyphMortar   // a dot at the end of an arc
 	glyphQuestion // fallback for defs without a table entry
 )
 
@@ -63,6 +65,8 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.EnergyPlant:     {shapeHexagon, glyphBolt},
 	defs.DefenseTurret:   {shapeHexagon, glyphCrosshair},
 	defs.AATurret:        {shapeHexagon, glyphArrow}, // the orbital launcher took the chevron (I2)
+	defs.Radar:           {shapeHexagon, glyphRadar},
+	defs.Artillery:       {shapeHexagon, glyphMortar},
 	defs.MetalStorage:    {shapePlate, glyphBarrel},
 	defs.EnergyStorage:   {shapePlate, glyphBattery},
 	defs.BotFactory:      {shapeHexagon, glyphFactoryBot},
