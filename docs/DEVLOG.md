@@ -1463,3 +1463,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** No protocol change was needed. Working out 500 places takes 1.3 ms a frame while drawing, and 5 ms once on release (on a slow cloud core). On the Mac, with 500 units a side fighting, the whole army selected, a line held and 500 separate orders given every 5 seconds, High runs at 99 FPS and Low at 120 (120 and 157 with the army only selected).
 - **What went wrong:** The first version gave every unit the nearest place by total distance. Rear rows then filled first and the units for the front row had to push through them: 39 of 120 never got to their places. Counting long ways more (squared distances) keeps the army's order, and all arrive. A review then found the edge cases: 500 units on a 5-unit line marched off in a column a quarter of the way around the planet, a ring put two units on one spot, and rows behind the line could stand in a lake.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 06:20 — G12: the landing phase
+- **Session/branch:** sim/landing (cloud thread)
+- **What was built:** A match from the setup screen opens over the player's landing zone, a circle around a metal cluster, with 30 seconds to click a spot. The commander comes down there and the game begins once everybody has chosen.
+- **What worked:** The commanders already exist during the phase and are only left out of snapshots, so IDs, the economy, the AI and every hash of a game without the phase stay as they were. The sim lists the cells that are open, and the client asks that list instead of repeating the rules; a test compares the two on 1,600 spots. Clicked through with a real mouse from the main menu to the landing.
+- **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
+- **How I steered / corrected the agent:** none, overnight round.

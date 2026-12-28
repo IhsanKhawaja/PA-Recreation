@@ -50,6 +50,11 @@ type Config struct {
 	// terrain (T2, planet/cliffs.go). Off in DefaultConfig like Moon, so
 	// existing tests keep their smooth worlds; cmd/game and simbench turn it on.
 	Cliffs bool
+
+	// Landing opens the game with the landing phase (G12, landing.go): every
+	// player chooses where its commander comes down. Off in DefaultConfig, so
+	// tests, simbench and the demos start at once; the setup screen turns it on.
+	Landing bool
 }
 
 // DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
@@ -149,6 +154,7 @@ type World struct {
 	visTick      uint64              // tick of the last visibility update
 	ghosts       [][]ghost           // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
 	starts       []mathx.Vec3        // per player (index ID-1): planet-local start position on body 1 (known map info)
+	landing      landing             // the landing phase (landing.go, G12)
 	deleting     bool                // removeDead is sweeping up deleted structures (unit.go)
 	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
@@ -199,6 +205,9 @@ func New(cfg Config) *World {
 	}
 	w.updateBodies(false)
 	w.initEconomy()
+	if cfg.Landing && len(starts) == cfg.Players {
+		w.initLanding(starts)
+	}
 	w.initVision()
 	return w
 }
@@ -249,7 +258,13 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //
 // A unit killed during a tick still finishes that tick's later phases and
 // is removed at the end, so every phase sees the same set of units.
+//
+// While the landing phase lasts (landing.go, G12), none of them run.
 func (w *World) Step(cmds []protocol.Command) {
+	if w.landing.on {
+		w.stepLanding(cmds)
+		return
+	}
 	w.applyCommands(cmds)
 	w.updateCombat()
 	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
@@ -273,5 +288,6 @@ func (w *World) Step(cmds []protocol.Command) {
 // StartPositions returns each player's start position (index = player ID -
 // 1), planet-local on body 1, where every player starts. Starting positions
 // are known map information (like spawn points shown before a match), so
-// the AI may use them to find the enemy under fog of war (G7). Static after New.
+// the AI may use them to find the enemy under fog of war (G7). Static after
+// New, or after the landing phase, which moves them to where everyone landed.
 func (w *World) StartPositions() []mathx.Vec3 { return slices.Clone(w.starts) }

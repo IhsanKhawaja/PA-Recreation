@@ -104,6 +104,9 @@ const (
 
 	// R6 (additive).
 	CmdReclaim // Units (builders) take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) on Body
+
+	// G12 (additive).
+	CmdLand // Player's commander comes down at Pos on Body, in Player's own LandingZone; only while Snapshot.Landing is on
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -156,6 +159,29 @@ type Snapshot struct {
 	Wrecks []WreckState // wreckage as Viewer last saw it, sorted by ID (R6); shared between snapshots: never write to it
 	Blips  []BlipState  // enemies on Viewer's radar that it cannot see (R5)
 	Ghosts []GhostState // last-seen enemy structures now outside Viewer's vision, sorted by ID (G8)
+
+	Landing LandingState // the landing phase before the game begins (G12); zero = the game is on
+}
+
+// LandingState is the phase before the game begins, in which every player
+// chooses where its commander lands (G12). There are no units yet, and every
+// command but CmdLand is ignored.
+type LandingState struct {
+	On        bool
+	TicksLeft int           // until everybody lands, chosen or not
+	Zones     []LandingZone // one per player, by player ID
+}
+
+// LandingZone is where one player may land. Zones are known to everyone; the
+// spot another player has chosen is not.
+type LandingZone struct {
+	Player PlayerID
+	Body   BodyID
+	Center mathx.Vec3 // planet-local
+	Radius float64    // over the ground, world units
+	Cells  []int32    // the cells a commander can land on, ascending; shared between snapshots: never write to it
+	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it gets without choosing; zero for other players' zones
+	Chosen bool
 }
 
 // WreckState is what is left of a destroyed unit or structure (R6). It has no
