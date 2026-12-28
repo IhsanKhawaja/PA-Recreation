@@ -50,7 +50,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		local, fwd := u.Pos, u.Forward
 		var speed, turn float64
 		backward := false
-		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body {
+		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body && !leapt(prev[j].Pos, u.Pos) {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 			tick := 1 / float64(max(a.cfg.TickRate, 1))

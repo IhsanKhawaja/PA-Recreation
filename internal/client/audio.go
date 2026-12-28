@@ -41,6 +41,7 @@ const (
 	sfxLance
 	sfxUber
 	sfxBlast // and the death of something big
+	sfxGate  // a unit going through a teleporter
 	sfxCount
 )
 
@@ -113,8 +114,9 @@ func (a *App) initAudio() {
 		sfxAlertInfo: synthChime(0.4, 520, 780),
 		sfxAlertWarn: synthTone(0.2, 420, 360, 12, 0, 6),
 		sfxAlertLost: synthChime(0.5, 440, 330),
+		sfxGate:      synthWhoosh(0.7, 9),
 	}
-	limits := [sfxCount]int{sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1, sfxAlertInfo: 1, sfxAlertWarn: 1, sfxAlertLost: 1}
+	limits := [sfxCount]int{sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1, sfxAlertInfo: 1, sfxAlertWarn: 1, sfxAlertLost: 1, sfxGate: 2}
 	for id, v := range shotVoices {
 		sounds[id], limits[id] = synthShot(v, uint32(id)+7), 2
 	}
@@ -228,6 +230,10 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			u := curr.Units[j]
 			if curr.Tick%2 == 0 && u.Body == a.focus && a.gunFiring(&u, curr) { // no projectile to hear
 				hear(sfxGun, 0.8, u.Body, u.Pos)
+			}
+			if p, ok := passed(&prev.Units[i], &u); ok {
+				hear(sfxGate, 1, p.fromBody, p.from)
+				hear(sfxGate, 1, p.toBody, p.to)
 			}
 			if prev.Units[i].Built < 1 && u.Built >= 1 && u.Owner == localPlayer {
 				hear(sfxFinished, 1, u.Body, u.Pos)

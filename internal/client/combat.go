@@ -250,10 +250,11 @@ func upgradedOver(u *protocol.UnitState, now []protocol.UnitState, catalog map[p
 }
 
 // leftWhole reports whether u, gone from now, went in one piece: an upgrade took
-// its place, or somebody else's lander took off to another planet, where it is
-// out of sight (one's own stay in the snapshot).
+// its place, or somebody else's lander took off to another planet, or their unit
+// went through their teleporter, where it is out of sight (one's own stay in the
+// snapshot).
 func leftWhole(u *protocol.UnitState, now []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
-	return u.Owner != localPlayer && u.Built >= 1 && catalog[u.Def].CanTransfer && u.Health > 0.5*u.MaxHealth || upgradedOver(u, now, catalog)
+	return u.Owner != localPlayer && u.Built >= 1 && catalog[u.Def].CanTransfer && u.Health > 0.5*u.MaxHealth || upgradedOver(u, now, catalog) || wentThrough(u, now, catalog)
 }
 
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or

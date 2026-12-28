@@ -16,9 +16,10 @@ import (
 
 // combatView is the client's per-frame combat render state.
 type combatView struct {
-	shots []projectileView
-	mats  [][]rl.Matrix // per team color; reused every frame
-	fx    []effect
+	shots  []projectileView
+	mats   [][]rl.Matrix // per team color; reused every frame
+	fx     []effect
+	passes []gatePass // through teleporters in the last tick
 }
 
 // ground returns the visible ground radius under dir on body (for lifting shots).
@@ -69,6 +70,7 @@ func radiusOf(catalog map[protocol.DefID]protocol.DefInfo, def protocol.DefID) f
 // sight (fog of war, G7: the fog mask is updated first).
 func (a *App) noteSnapshot() {
 	a.updateFog(false)
+	a.noteGates() // teleportfx.go
 	if a.lookOn() {
 		a.look.fx.note(a) // lookfx.go
 		return
@@ -107,6 +109,7 @@ func (a *App) drawCombat(alpha float64) {
 	}
 	a.light.setEmissive(0)
 
+	a.drawGates() // teleportfx.go
 	c.fx = ageEffects(c.fx, float64(rl.GetFrameTime()))
 	for _, e := range c.fx {
 		col := rl.NewColor(255, 240, 180, 255) // impact: pale yellow
