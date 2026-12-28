@@ -3,13 +3,16 @@ package sim
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Missiles (R8), as in Planetary Annihilation. A launcher (Def.Magazine) is a
 // factory whose product stays inside: each finished missile adds one to
-// Unit.Ammo, and production waits while the magazine is full. A nuke is a shot
-// of the launcher's special weapon (CmdSpecial, special.go), anywhere on its
+// Unit.Ammo, and production waits while the magazine is full. The silo makes two
+// kinds and holds one of either (Unit.Loaded): the ICBM for its own planet, and
+// the IPBM for all others (across.go). A nuke is a shot
+// of the launcher's special weapon (CmdSpecial, special.go). The ICBM lands anywhere on its
 // planet: it climbs, comes down on the spot it was sent to and hurts everybody
 // there, friends too. Everybody sees it coming. A launcher with Intercept fires
 // one missile of its own at each enemy nuke that comes within that distance
@@ -20,6 +23,24 @@ const interceptSpeed = 1500
 
 // interceptTicks is the least time an interceptor takes, so that it is seen.
 const interceptTicks = 4
+
+// missile is what launcher u has ready, or would have if it has none.
+func (u *Unit) missile() *defs.Def {
+	if u.Loaded != "" {
+		return defs.Get(u.Loaded)
+	}
+	return defs.Get(u.Def.Builds[0])
+}
+
+// load puts a finished missile into u's magazine.
+func (u *Unit) load(d *defs.Def) { u.Ammo, u.Loaded = u.Ammo+1, d.ID }
+
+// spend takes one out.
+func (u *Unit) spend() {
+	if u.Ammo--; u.Ammo == 0 {
+		u.Loaded = ""
+	}
+}
 
 // nuke reports whether p is a missile launched on orders.
 func (p *Projectile) nuke() bool { return p.Special && p.From != nil && p.From.Magazine > 0 }
@@ -64,7 +85,7 @@ func (w *World) intercept(u *Unit, p *Projectile) {
 		q.Pos = q.advance()
 	}
 	p.Doom = n
-	u.Ammo--
+	u.spend()
 	w.nextProjID++
 	s := Projectile{
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Body: u.Body,

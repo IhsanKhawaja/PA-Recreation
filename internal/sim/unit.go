@@ -41,6 +41,7 @@ type Unit struct {
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
 	Ammo   int              // launchers: missiles ready to fire (nuke.go)
+	Loaded protocol.DefID   // and which kind they are
 
 	move   moveState   // Lane A: movement bookkeeping for Orders[0] (movement.go)
 	build  buildState  // Lane B: build-order and factory bookkeeping (build.go)
@@ -283,6 +284,9 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		// Always appends (the usual RTS behavior); Append is ignored here.
 		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {
 			return
+		}
+		if len(w.Bodies) < 2 && defs.Get(c.Def).Interplanetary {
+			return // nowhere to send it
 		}
 		for i := 0; i < max(c.Count, 1); i++ {
 			u.Queue = append(u.Queue, c.Def)

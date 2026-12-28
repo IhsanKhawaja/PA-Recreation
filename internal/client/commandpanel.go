@@ -85,7 +85,7 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 		out[0].label = "Rally point"
 	}
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
-		out[i].label = "Launch"
+		out[i].label = launchLabel(launchKinds(sel, units, catalog))
 	}
 	return out
 }
@@ -134,17 +134,23 @@ func launching(sel selection, units []protocol.UnitState, catalog map[protocol.D
 	return missile
 }
 
-// specialUnits are the selected units that the next special order goes to (R3).
-// With only missile launchers selected it is one that has a missile, so one
-// click is one missile; next to a commander they stay out of its order.
+// specialUnits are the selected units that the next special order goes to (R3),
+// wherever it is sent (specialUnitsFor).
 func specialUnits(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) selection {
+	return specialUnitsFor(sel, units, catalog, 0)
+}
+
+// specialUnitsFor are those for an order on body, 0 for any.
+// With only missile launchers selected it is one that has a missile for it, so one
+// click is one missile; next to a commander they stay out of its order.
+func specialUnitsFor(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID) selection {
 	var out, silo selection
 	forSelected(sel, units, func(u *protocol.UnitState) {
 		switch d := catalog[u.Def]; {
 		case d.SpecialRange <= 0 || u.Built < 1 || u.Body == 0:
 		case d.Magazine == 0:
 			out = append(out, u.ID)
-		case u.Ammo > 0 && silo == nil:
+		case u.Ammo > 0 && silo == nil && (body == 0 || reachesBody(u, catalog, body)):
 			silo = selection{u.ID}
 		}
 	})
@@ -158,7 +164,11 @@ func specialUnits(sel selection, units []protocol.UnitState, catalog map[protoco
 // ground at pos when target is nil or not an enemy.
 func specialCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo,
 	target *protocol.UnitState, body protocol.BodyID, pos mathx.Vec3, appendIt bool) (protocol.Command, bool) {
-	c := protocol.Command{Player: player, Kind: protocol.CmdSpecial, Units: specialUnits(sel, units, catalog), Append: appendIt}
+	on := body
+	if target != nil {
+		on = target.Body
+	}
+	c := protocol.Command{Player: player, Kind: protocol.CmdSpecial, Units: specialUnitsFor(sel, units, catalog, on), Append: appendIt}
 	switch {
 	case len(c.Units) == 0:
 		return protocol.Command{}, false

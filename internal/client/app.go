@@ -183,6 +183,7 @@ type App struct {
 	look       *lookRenderer  // Low and High (look.go); nil = Classic
 	tourStop   int            // -look-shot tour: the stop it is at, from 1
 	biomeAt    *[2]mathx.Vec3 // -look-shot biome:...: the place and the way to look
+	across     acrossCam      // staged missile shot (acrossstage.go)
 	lookCam    *rl.Camera3D   // overrides the camera in staged look shots
 	lift       camLift        // camground.go
 	lookStage  *lookStage

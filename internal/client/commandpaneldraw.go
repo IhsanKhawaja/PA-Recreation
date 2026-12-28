@@ -105,8 +105,11 @@ func (a *App) fireSpecial(shift bool) {
 	if a.hover.ok {
 		body = a.hover.planet.body
 	}
-	if cmd, ok := specialCommand(localPlayer, in.sel, a.curr.Units, a.catalog, t, body, a.hover.local, shift); ok {
+	cmd, ok := specialCommand(localPlayer, in.sel, a.curr.Units, a.catalog, t, body, a.hover.local, shift)
+	if ok {
 		a.pending = append(a.pending, cmd)
+	} else if launching(in.sel, a.curr.Units, a.catalog) {
+		return // no missile goes there: stay armed, the hint says why
 	}
 	if !shift {
 		in.setMode(modeNone)
@@ -140,7 +143,7 @@ func (a *App) drawSpecialReach(alpha float64) {
 			splash = max(splash, v.info.SpecialRadius)
 		}
 	}
-	if a.hover.ok {
+	if a.hover.ok && len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, a.hover.planet.body)) > 0 {
 		ring(a.hover.planet.body, a.hover.local, splash)
 	}
 	b.draw(cam)

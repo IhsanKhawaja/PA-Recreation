@@ -167,6 +167,9 @@ func (a *App) handleInput(alpha float64) {
 	}
 
 	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
+	if len(a.curr.Bodies) < 2 { // nowhere to send an IPBM
+		in.roles.factoryMenu = slices.DeleteFunc(in.roles.factoryMenu, func(d protocol.DefInfo) bool { return d.Interplanetary })
+	}
 	in.tab = activeTab(in.roles.tabs, in.buildTab)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
 	in.previewOn = false
@@ -549,7 +552,13 @@ func (a *App) drawSelectionOverlay() {
 	} else if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
 		hint, col := modeHint(m), modeColor(m)
 		if m == modeSpecial && launching(a.input.sel, a.curr.Units, a.catalog) {
-			hint, col = "MISSILE: click where it comes down (Esc cancels)", nukeColor
+			here, across := launchKinds(a.input.sel, a.curr.Units, a.catalog)
+			on := protocol.BodyID(0)
+			if a.hover.ok {
+				on = a.hover.planet.body
+			}
+			hint, _ = launchHint(here, across, on != 0, len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, on)) > 0)
+			col = nukeColor
 		}
 		rl.DrawText(hint, int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
 	}

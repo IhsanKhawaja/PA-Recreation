@@ -132,7 +132,7 @@ func (a *App) drawHUD() {
 	}
 	if len(in.factoryRows) > 0 {
 		ro := &in.roles
-		drawPanelHeader(in.factoryRows[0], factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, a.missilesReady(ro.factories), ro.factory.Magazine))
+		drawPanelHeader(in.factoryRows[0], factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, missilesReady(ro.factories, a.curr.Units, a.catalog), ro.factory.Magazine))
 		for i, d := range ro.factoryMenu {
 			r := in.factoryRows[i]
 			bg := panelBG

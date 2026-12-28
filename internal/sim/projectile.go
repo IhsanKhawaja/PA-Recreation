@@ -87,6 +87,12 @@ type Projectile struct {
 	Layers  uint8   // bit 1<<Layer for each layer it can hit (its weapon's Targets)
 	Cell    int32   // terrain cell under it (hint for the terrain check)
 	Doom    int32   // ticks until an interceptor reaches it (nuke.go); 0 = none on its way
+
+	// A missile for another body (across.go).
+	To    protocol.BodyID // where it is going; 0 = it stays on Body
+	Leg   uint8           // legRise, legSpace, legFall
+	Dest  mathx.Vec3      // the spot, planet-local on To
+	Drift mathx.Vec3      // the motion it takes along from where it was launched, as units in transit do
 }
 
 func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx.Vec3)) {
@@ -112,6 +118,11 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 		u64(2)
 	}
 	u64(uint64(uint32(p.Doom)))
+	if p.To != 0 {
+		u64(uint64(p.To)<<8 | uint64(p.Leg))
+		vec(p.Dest)
+		vec(p.Drift)
+	}
 }
 
 // weapon is what fired p.
@@ -233,7 +244,7 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 	}
 	if special && u.Def.Magazine > 0 { // a missile: it goes where it was sent, over everything
 		at, t, mask = w.groundAt(u.Body, at), nil, 0
-		u.Ammo--
+		u.spend()
 	}
 	aim := at
 	if t != nil {
@@ -346,6 +357,11 @@ func (w *World) updateProjectiles() {
 			if p.Doom--; p.Doom == 0 {
 				continue // shot down, without going off
 			}
+		}
+		if p.Leg == legSpace || p.Leg == legRise && p.Age >= p.ToAim {
+			w.fly(&p)
+			keep = append(keep, p)
+			continue
 		}
 		b := w.Body(p.Body)
 		if b == nil || b.Terrain == nil {

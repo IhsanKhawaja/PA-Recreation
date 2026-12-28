@@ -444,6 +444,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       `Unit.Ammo` instead of spawning. Its `Special` fires one: a projectile that hits nothing on its way, bursts at its
       aim point and hurts friends too. Every player gets it in the snapshot. `updateIntercepts` lets launchers with
       `Def.Intercept` shoot enemy ones down: the nuke's `Doom` counts to the tick the interceptor meets it.
+      `Unit.Loaded` says which missile is in the magazine. One with `Def.Interplanetary` (the IPBM, `across.go`) is
+      refused on its own body and flies in three legs: up as a shot on its body, through space as a shot on Body 0 in
+      system coordinates, aimed anew every tick and around orbits like landers, and down as a shot on `Projectile.To`.
+      Interceptors work on the first and the last leg, which are at least 150 high (`acrossDrop`) for that. The client smooths the change of frames (`crossBodies`).
     - **Death explosions (R3):** `Def.Blast` goes off in `updateBlasts`, before the dead are removed. It is the one
       kind of splash that hurts friends, and it can set off other blasts.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,

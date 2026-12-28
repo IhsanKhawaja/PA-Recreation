@@ -832,6 +832,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 // skip runs a frame's effects without drawing it.
 func (r *lookRenderer) skip(a *App, alpha float64) {
 	a.combat.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, a.combat.shots[:0])
+	a.crossBodies(a.combat.shots, alpha)
 	r.updateFlora(a, alpha, a.frameDt)
 	r.fx.prepare(a, r, a.frameDt, alpha)
 	r.fx.drawShots(a, alpha, a.frameDt)

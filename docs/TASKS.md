@@ -617,7 +617,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
     - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
   - [x] **R8: nuclear missiles and the defence against them** 🔒👁. The Doomsday Silo builds a missile of 30,000 metal and launches it anywhere on its planet (D or the Launch button, then a click): 33,000 damage within 125, friends too, and everybody is warned. The Aegis Battery shoots enemy missiles down by itself, one interceptor each. Both from the advanced fabricators, click only. `-demo-stage silo`, `nuke`.
-    - [ ] Follow-up: missiles don't reach other planets; PA's do.
+    - [x] Follow-up: missiles don't reach other planets; PA's do. *The IPBM does.*
     - [ ] Follow-up: the AI builds neither, and doesn't get out of the way of one.
     - [ ] Follow-up: burning ground after the blast.
   - [x] **R9: Skylance and Ballista** 🔒👁. The Skylance shoots satellites from the ground, which nothing on land could. The Ballista is an advanced missile tower against land, sea and orbit. Both click only.
@@ -667,5 +667,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the computer opponents still know where everybody starts (`SetStarts`).
   - [x] **The commander can build teleporters**, click only: D is its Uber Cannon.
   - [x] The controls line in `CLAUDE.md` names the formation line (Ihsan approved the wording).
-  - [ ] **Two kinds of nuclear missiles from the same silo**: one for its own planet, one for the others.
+  - [x] **Two kinds of nuclear missiles from the same silo**: the ICBM for its own planet, the IPBM for the others. Both 30,000 metal, the same blast, one in the silo at a time. `-demo-stage across`.
   - To judge in a match: whether the AI is too easy without radar, artillery and missiles; whether fighters that stop to shoot look parked; whether satellites end matches too cheaply after minute 18.

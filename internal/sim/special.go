@@ -66,6 +66,10 @@ func (w *World) orderSpecial(u *Unit, c protocol.Command) {
 	if u.Def.Special.Range <= 0 || u.Built < 1 || u.Def.Magazine > 0 && u.Ammo == 0 {
 		return
 	}
+	if u.Def.Magazine > 0 && u.missile().Interplanetary {
+		w.launchAcross(u, c)
+		return
+	}
 	at := u.Body
 	if c.Append {
 		at, _ = w.endOf(u)

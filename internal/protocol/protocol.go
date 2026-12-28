@@ -309,6 +309,8 @@ type ProjectileState struct {
 
 	Special bool // From's special weapon fired it (R3)
 	Second  bool // From's second weapon fired it, the one that works by itself beside the main one
+
+	To BodyID // a missile for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -354,6 +356,7 @@ type UnitState struct {
 
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
 	Ammo          int        // missile launchers: missiles ready to fire (R8), own units only
+	Loaded        DefID      // and which kind they are; "" = none
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
 	RallyRadius   float64    // factories: > 0 = new units patrol the circle (Rally, RallyRadius) instead of moving there (G14)
 
@@ -558,4 +561,6 @@ type DefInfo struct {
 	SecondDPS    float64   // damage per second
 	SecondRange  float64   // world units
 	SecondLayers LayerMask // layers it can hit
+
+	Interplanetary bool // a missile that flies to other bodies, and only to those
 }
