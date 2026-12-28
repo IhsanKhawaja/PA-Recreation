@@ -1363,3 +1363,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checks:** sweep 1-40: 0 unfinished, p1 20 / p2 20, mean 13.7 min (main: 0 unfinished, 22 / 18, 14.2).
 - **Went wrong / limits:** the first version let the cannon fire by itself; PA's data says `manual_fire`, so it is an order. Old tests had bombers and commanders shooting with empty storage, and a commander shooting planes, which R3 takes away. The commander's only answer to aircraft is now the cannon.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - R5: radar and the Artillery Turret
+- **Task:** third item of the Titans combat round, plus the structure that needs radar most.
+- **Worked:** blips are computed when a player's snapshot is made, from the radars it owns and the grid fog of war already keeps, so nothing new has to be simulated. A radar's energy use is one more request in the economy step, which throttles it like a build. PA's vision radii replace our 1.3 x weapon range.
+- **Went wrong / limits:** blips have no ID on purpose, so the client can only guess which one moved where between two ticks. The AI uses neither building yet.
+- **Steering:** none, overnight round.

@@ -98,6 +98,13 @@ type Def struct {
 	Production protocol.Cost // resources produced per second once finished
 	Storage    protocol.Cost // storage capacity added once finished
 
+	// Radar (R5, sim/radar.go): inside RadarRadius of a finished def the team
+	// sees enemies outside its vision as blips. It works while the owner's
+	// energy covers at least RadarSupply of the demand, which EnergyUse (per
+	// second, once finished) is part of. Not scaled by VisionScale.
+	RadarRadius float64
+	EnergyUse   float64
+
 	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
 	Weapon         Weapon // zero value = unarmed
 
@@ -215,6 +222,8 @@ const (
 	AATurret       protocol.DefID = "aa_turret"
 	MetalStorage   protocol.DefID = "metal_storage"
 	EnergyStorage  protocol.DefID = "energy_storage"
+	Radar          protocol.DefID = "radar"
+	Artillery      protocol.DefID = "artillery_turret"
 	BotFactory     protocol.DefID = "bot_factory"
 	VehicleFactory protocol.DefID = "vehicle_factory"
 	AirFactory     protocol.DefID = "air_factory"
@@ -242,12 +251,16 @@ const (
 	OrbitalLander   protocol.DefID = "orbital_lander"
 )
 
-// structureMenu is what the commander and every fabricator can build.
+// structureMenu is what the commander can build.
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret, AATurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
 	OrbitalLauncher,
 }
+
+// fabMenu is what every fabricator can build: PA's commander builds neither
+// radar nor artillery.
+var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery)
 
 const (
 	land      = protocol.LayerLand
@@ -312,12 +325,14 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder, Hotkey: "m",
 		Radius: 6, MaxHealth: 1000, Cost: cost(170, 0),
 		Production: cost(7, 0), NeedsMetalSpot: true,
+		VisionRadius: 75,
 	},
 	{
 		ID: EnergyPlant, Name: "Energy Plant", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "e",
 		Radius: 8, MaxHealth: 1000, Cost: cost(400, 0),
-		Production: cost(0, 600), // PA plants store nothing
+		Production:   cost(0, 600), // PA plants store nothing
+		VisionRadius: 100,
 	},
 	// Storage: PA's cost, HP and capacity (palobby economy table, BAL-1):
 	// +20,000 metal, +300,000 energy.
@@ -325,22 +340,25 @@ var All = []Def{
 		ID: MetalStorage, Name: "Metal Storage", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "k",
 		Radius: 7, MaxHealth: 3500, Cost: cost(450, 0),
-		Storage: cost(20000, 0),
+		Storage:      cost(20000, 0),
+		VisionRadius: 100,
 	},
 	{
 		ID: EnergyStorage, Name: "Energy Storage", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "y", // G14: was "p", now Patrol
 		Radius: 7, MaxHealth: 3500, Cost: cost(450, 0),
-		Storage: cost(0, 300000),
+		Storage:      cost(0, 300000),
+		VisionRadius: 100,
 	},
 	// Laser Tower = PA Laser Defense Tower (350 m, 1500 HP, 150 DPS, range 110).
 	{
 		ID: DefenseTurret, Name: "Laser Tower", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "t",
 		Radius: 6, MaxHealth: 1500, Cost: cost(350, 0),
-		Turreted:   true,
-		Weapon:     Weapon{Damage: 150, Range: 110, Reload: 1, ProjectileSpeed: 200, TargetLayers: surface, Muzzle: Muzzle{Height: 6.3, Forward: 7.5}},
-		SightRange: 143,
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 150, Range: 110, Reload: 1, ProjectileSpeed: 200, TargetLayers: surface, Muzzle: Muzzle{Height: 6.3, Forward: 7.5}},
+		SightRange:   143,
+		VisionRadius: 130,
 	},
 	// AA Turret = PA Galata (225 m, 1000 HP, 100 DPS, range 150, air only).
 	{
@@ -351,30 +369,52 @@ var All = []Def{
 		Weapon:     Weapon{Damage: 50, Range: 150, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 6.3, Forward: 7.5}},
 		SightRange: 195,
 	},
+	// Radar = PA T1 Radar (200 m, 500 HP, radar 450, 150 energy/s).
+	{
+		ID: Radar, Name: "Radar", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "r",
+		Radius: 6, MaxHealth: 500, Cost: cost(200, 0),
+		RadarRadius: 450, EnergyUse: 150, VisionRadius: 100,
+	},
+	// Artillery Turret = PA Pelter (900 m, 1000 HP, 60 DPS, range 240): slow
+	// shells that take 1,000 energy each. It outranges everything a T1 army has.
+	{
+		ID: Artillery, Name: "Artillery Turret", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "u",
+		Radius: 8, MaxHealth: 1000, Cost: cost(900, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 300, Range: 240, Reload: 5, ProjectileSpeed: 150, TargetLayers: surface, Splash: 300, SplashRadius: 12, SplashFull: 2,
+			Arc: 0.25, EnergyPerShot: 1000, Muzzle: Muzzle{Height: 13.3, Forward: 8.1}},
+		SightRange: 240, VisionRadius: 100,
+	},
 	// Factories = PA T1 factories (600 m, 6000 HP, rate 15; naval 20).
 	{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "o",
 		Radius: 14, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds: []protocol.DefID{BotFabricator, BotRaider, BotHeavy},
+		Builds:       []protocol.DefID{BotFabricator, BotRaider, BotHeavy},
+		VisionRadius: 100,
 	},
 	{
 		ID: VehicleFactory, Name: "Vehicle Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "v",
 		Radius: 15, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds: []protocol.DefID{VehicleFabricator, VehicleAA, VehicleTank},
+		Builds:       []protocol.DefID{VehicleFabricator, VehicleAA, VehicleTank},
+		VisionRadius: 100,
 	},
 	{
 		ID: AirFactory, Name: "Air Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "i",
 		Radius: 15, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds: []protocol.DefID{AirFabricator, AirFighter, AirBomber},
+		Builds:       []protocol.DefID{AirFabricator, AirFighter, AirBomber},
+		VisionRadius: 100,
 	},
 	{
 		ID: NavalFactory, Name: "Naval Factory", Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "n",
 		Radius: 16, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 20, EnergyPerMetal: 40,
-		Builds: []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer},
+		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer},
+		VisionRadius: 100,
 	},
 
 	// Bots (sphere, land). PA: Fabrication Bot, Dox, Grenadier.
@@ -382,14 +422,16 @@ var All = []Def{
 		ID: BotFabricator, Name: "Rigger", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "f",
 		Radius: 4, MaxHealth: 50, Speed: 16, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
-		BuildRate: 7, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 75,
+		BuildRate: 7, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 75,
+		VisionRadius: 100,
 	},
 	{
 		ID: BotRaider, Name: "Scrapper", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
 		Radius: 3, MaxHealth: 40, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(45, 0),
-		Weapon:     Weapon{Damage: 9, Range: 75, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 3.6, Forward: 3.15, Side: 1.2}},
-		SightRange: 98,
+		Weapon:       Weapon{Damage: 9, Range: 75, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 3.6, Forward: 3.15, Side: 1.2}},
+		SightRange:   98,
+		VisionRadius: 105,
 	},
 	// Lobber = PA Grenadier: two 60-damage shells every 2 s, 80 units/s, lobbed
 	// over whatever is in the way. PA lists 15 area damage within 2 for them.
@@ -397,8 +439,9 @@ var All = []Def{
 		ID: BotHeavy, Name: "Lobber", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
 		Radius: 5, MaxHealth: 80, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 0),
-		Weapon:     Weapon{Damage: 60, Range: 140, Reload: 1, ProjectileSpeed: 80, TargetLayers: surface, Splash: 15, SplashRadius: 2, Arc: 0.25, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
-		SightRange: 182,
+		Weapon:       Weapon{Damage: 60, Range: 140, Reload: 1, ProjectileSpeed: 80, TargetLayers: surface, Splash: 15, SplashRadius: 2, Arc: 0.25, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
+		SightRange:   182,
+		VisionRadius: 100,
 	},
 
 	// Vehicles (box, land). PA: Fabrication Vehicle, Spinner, Ant.
@@ -406,23 +449,26 @@ var All = []Def{
 		ID: VehicleFabricator, Name: "Wrench", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "f",
 		Radius: 5, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
-		BuildRate: 11, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 64,
+		BuildRate: 11, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 64,
+		VisionRadius: 100,
 	},
 	{
 		ID: VehicleAA, Name: "Skyhook", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 5, MaxHealth: 160, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
-		Turreted:   true,
-		Weapon:     Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25}},
-		SightRange: 169,
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25}},
+		SightRange:   169,
+		VisionRadius: 100,
 	},
 	{
 		ID: VehicleTank, Name: "Bulwark", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
 		Radius: 6, MaxHealth: 250, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
-		Turreted:   true,
-		Weapon:     Weapon{Damage: 57.5, Range: 100, Reload: 1.25, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 5, Pivot: -0.9, Forward: 8.1}},
-		SightRange: 130,
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 57.5, Range: 100, Reload: 1.25, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 5, Pivot: -0.9, Forward: 8.1}},
+		SightRange:   130,
+		VisionRadius: 100,
 	},
 
 	// Air (cone, air). PA: Fabrication Aircraft, Hummingbird, Bumblebee.
@@ -430,14 +476,16 @@ var All = []Def{
 		ID: AirFabricator, Name: "Hoverwright", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
 		Radius: 4, MaxHealth: 100, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(225, 0),
-		BuildRate: 9, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 89,
+		BuildRate: 9, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 89,
+		VisionRadius: 100,
 	},
 	{
 		ID: AirFighter, Name: "Kite", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "r",
 		Radius: 4, MaxHealth: 120, Speed: 90, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(220, 0),
-		Weapon:     Weapon{Damage: 40, Range: 100, Reload: 0.5, ProjectileSpeed: 0, TargetLayers: airOnly, Muzzle: Muzzle{Height: 2.4, Forward: 4.4}},
-		SightRange: 130,
+		Weapon:       Weapon{Damage: 40, Range: 100, Reload: 0.5, ProjectileSpeed: 0, TargetLayers: airOnly, Muzzle: Muzzle{Height: 2.4, Forward: 4.4}},
+		SightRange:   130,
+		VisionRadius: 150,
 	},
 	// Anvil = PA Bumblebee: a stick of 6 bombs, 75 damage and 50 splash each,
 	// 7.5 a second (0.15 s is the nearest whole tick), then 4.25 s to reload.
@@ -445,8 +493,9 @@ var All = []Def{
 		ID: AirBomber, Name: "Anvil", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
 		Radius: 6, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(320, 0),
-		Weapon:     Weapon{Damage: 75, Range: 50, Reload: 4.25, ProjectileSpeed: 80, TargetLayers: surface, Splash: 50, SplashRadius: 12, SplashFull: 1, Scatter: 6, Burst: 6, BurstGap: 0.15, EnergyPerShot: 75, Muzzle: Muzzle{Height: 1.5}},
-		SightRange: 65,
+		Weapon:       Weapon{Damage: 75, Range: 50, Reload: 4.25, ProjectileSpeed: 80, TargetLayers: surface, Splash: 50, SplashRadius: 12, SplashFull: 1, Scatter: 6, Burst: 6, BurstGap: 0.15, EnergyPerShot: 75, Muzzle: Muzzle{Height: 1.5}},
+		SightRange:   65,
+		VisionRadius: 200,
 	},
 
 	// Naval (flat box, naval). PA: Fabrication Ship, Narwhal, Orca.
@@ -454,7 +503,8 @@ var All = []Def{
 		ID: NavalFabricator, Name: "Shipwright", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
 		Radius: 6, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
-		BuildRate: 14, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 57.1,
+		BuildRate: 14, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 57.1,
+		VisionRadius: 100,
 	},
 	// Sentinel: PA's Narwhal has cannon + AA + torpedoes (~217 DPS total);
 	// with one weapon slot it gets one gun that hits everything, at about
@@ -463,17 +513,19 @@ var All = []Def{
 		ID: NavalFrigate, Name: "Sentinel", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 750, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(450, 0),
-		Turreted:   true,
-		Weapon:     Weapon{Damage: 100, Range: 130, Reload: 1, ProjectileSpeed: 220, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 2.7, Pivot: 3.15, Forward: 3.85}},
-		SightRange: 169,
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 100, Range: 130, Reload: 1, ProjectileSpeed: 220, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 2.7, Pivot: 3.15, Forward: 3.85}},
+		SightRange:   169,
+		VisionRadius: 180,
 	},
 	{
 		ID: NavalDestroyer, Name: "Cutlass", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(600, 0),
-		Turreted:   true,
-		Weapon:     Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5}},
-		SightRange: 234,
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5}},
+		SightRange:   234,
+		VisionRadius: 180,
 	},
 
 	// Orbital (Phase 3 stretch). The launcher is a land structure that builds
@@ -565,6 +617,7 @@ func Info(d *Def) protocol.DefInfo {
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
 		SpecialRange: d.Special.Range, SpecialEnergy: d.Special.EnergyPerShot, BlastRadius: d.Blast.Radius,
+		RadarRadius: d.RadarRadius, EnergyUse: d.EnergyUse,
 	}
 }
 
@@ -617,6 +670,9 @@ func Validate() error {
 		}
 		if d.VisionRadius < 0 {
 			return fmt.Errorf("%s: vision radius must not be negative", d.ID)
+		}
+		if d.RadarRadius < 0 || d.EnergyUse < 0 {
+			return fmt.Errorf("%s: radar radius and energy use must not be negative", d.ID)
 		}
 		if d.Kind == protocol.DefStructure && d.Speed != 0 {
 			return fmt.Errorf("%s: structures cannot move", d.ID)

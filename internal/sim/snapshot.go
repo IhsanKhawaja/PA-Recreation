@@ -34,7 +34,8 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     income would reveal the enemy's base size).
 //
 // Ghosts holds the viewer's last-seen enemy structures that it cannot see
-// now (G8, ghosts.go). Viewer 0 is the same as Snapshot() (no ghosts).
+// now (G8, ghosts.go), Blips what its radar finds beyond its vision (R5,
+// radar.go). Viewer 0 is the same as Snapshot() (no ghosts).
 func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
 	return w.snapshot(viewer)
 }
@@ -124,6 +125,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		})
 	}
 	s.Ghosts = w.ghostStates(viewer)
+	s.Blips = w.blips(viewer, s.Ghosts)
 	return s
 }
 

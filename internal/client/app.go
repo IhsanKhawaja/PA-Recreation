@@ -168,6 +168,7 @@ type App struct {
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
+	blipPos    []mathx.Vec3                        // scratch: this frame's radar blips (blips.go, R5)
 	ghosts     []ghostView                         // this frame's ghosts of enemy structures (ghosts.go, G8)
 	hoverGhost int                                 // index into ghosts under the cursor (no unit hovered), -1 if none
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
@@ -689,6 +690,7 @@ func (a *App) draw(alpha float64) {
 	if a.showStratIcons() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
 	}
+	a.drawBlips(alpha) // blips.go (R5)
 	if !a.iconMode && !a.showStratIcons() && a.sys.mix < 0.3 && !a.menuOn() {
 		a.drawBars()
 	}

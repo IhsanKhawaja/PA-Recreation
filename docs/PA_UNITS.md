@@ -431,6 +431,18 @@ Ours, not PA's: splash falls off in a straight line between the two radii, runs 
 hurts friends, and does not add to the damage of the unit that was hit. A shell peaks at a quarter of the
 distance it flies.
 
+### Radar, artillery and vision (R5, 2026-12-28)
+| Structure | Def ID | Cost | HP | What it does |
+|---|---|---|---|---|
+| Radar | `radar` | 200 | 500 | radar radius 450, uses 150 energy/s, off below 90% energy supply |
+| Artillery Turret (Pelter) | `artillery_turret` | 900 | 1,000 | 300 damage every 5 s, range 240, splash 300 within 12 (full within 2), shell speed 150, 1,000 energy a shell |
+
+Only fabricators build them, as in PA. Sources: https://palobby.com/units/unit/radar,
+https://palobby.com/units/unit/artillery_short.
+
+**Vision radii are PA's now** (the list above, times `VisionScale` 1.67). The AA Turret and the orbital units have
+no PA number here and keep 1.3 x their weapon range. How far idle units go to meet an enemy is unchanged.
+
 ### Uber Cannon, energy per shot, death explosion (R3 and R4, 2026-12-28)
 From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com/units/json/uber_cannon.
 
@@ -553,6 +565,8 @@ fire when storage is too low, while the main gun keeps firing.
 weapons competing for the same storage in a deterministic order.
 
 ### R5 — Radar (separate from vision) 🔒
+**Done** (2026-12-28), without jamming.
+
 **Priority:** normal. **Depends on:** G7 (fog of war).
 - New def field `RadarRadius` (structures and some units). Inside a team's radar coverage,
   enemy units and structures that aren't in *vision* appear as **radar blips**: position only,

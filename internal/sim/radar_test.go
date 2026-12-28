@@ -1,0 +1,125 @@
+package sim
+
+import (
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/vision"
+)
+
+// radarWorld has a powered radar of player 1 in the middle.
+func radarWorld(t *testing.T) (*World, *Unit, func(x, z float64, def protocol.DefID) *Unit) {
+	w, base := flatWorld()
+	radar := spawn(t, w, defs.Radar, 1, base)
+	spawn(t, w, defs.EnergyPlant, 1, at(w, base, -40, 0))
+	return w, radar, func(x, z float64, def protocol.DefID) *Unit { return spawn(t, w, def, 2, at(w, base, x, z)) }
+}
+
+func see(w *World) {
+	for range vision.Interval + 1 {
+		w.Step(nil)
+	}
+}
+
+// An enemy inside radar and outside vision is a blip: a position, no type.
+// Vision shows the unit itself. The owner of the unit gets no blip.
+func TestRadarBlips(t *testing.T) {
+	w, _, enemy := radarWorld(t)
+	far := enemy(300, 0, defs.BotFabricator)
+	near := enemy(60, 0, defs.BotFabricator)
+	enemy(480, 0, defs.BotFabricator) // beyond the radar
+	plane := enemy(0, 350, defs.AirFabricator)
+	see(w)
+	s := w.SnapshotFor(1)
+	want := []protocol.BlipState{{Body: 1, Pos: far.Pos}, {Body: 1, Pos: plane.Pos}}
+	if len(s.Blips) != 2 || s.Blips[0] != want[0] || s.Blips[1] != want[1] {
+		t.Fatalf("blips %+v, want %+v", s.Blips, want)
+	}
+	for _, u := range s.Units {
+		if u.ID == far.ID {
+			t.Error("a radar contact came through as a unit")
+		}
+	}
+	if w.unitVisibleTo(1, near) != true {
+		t.Fatal("setup: the near unit should be in vision")
+	}
+	if b := w.SnapshotFor(2).Blips; b != nil {
+		t.Errorf("player 2 has no radar but gets %+v", b)
+	}
+	if b := w.Snapshot().Blips; b != nil {
+		t.Errorf("the spectator sees everything already, but gets %+v", b)
+	}
+}
+
+// No blips without the radar: destroyed, unfinished, or short of energy.
+func TestRadarNeedsPower(t *testing.T) {
+	w, radar, enemy := radarWorld(t)
+	enemy(300, 0, defs.BotFabricator)
+	see(w)
+	blips := func() int { return len(w.SnapshotFor(1).Blips) }
+	if blips() != 1 {
+		t.Fatal("setup: no blip")
+	}
+	if d := w.Players[0].Energy.Demand; d != radar.Def.EnergyUse {
+		t.Errorf("energy demand %v, want the radar's %v", d, radar.Def.EnergyUse)
+	}
+	radar.Built = 0.5
+	see(w)
+	if blips() != 0 {
+		t.Error("an unfinished radar works")
+	}
+	radar.Built = 1
+	for _, u := range w.Units { // blow up the power plant
+		if u.Def.ID == defs.EnergyPlant {
+			u.Health = 0
+		}
+	}
+	w.Players[0].Energy.Stored = 0
+	see(w)
+	if blips() != 0 {
+		t.Error("the radar works without energy")
+	}
+	spawn(t, w, defs.EnergyPlant, 1, at(w, radar.Pos.Norm(), 0, 40))
+	see(w)
+	if blips() != 1 {
+		t.Error("the radar did not come back on")
+	}
+	radar.Health = 0
+	see(w)
+	if blips() != 0 {
+		t.Error("a destroyed radar still works")
+	}
+}
+
+// A structure the team remembers is a ghost, not a blip on top of one.
+func TestRadarLeavesGhostsAlone(t *testing.T) {
+	w, radar, enemy := radarWorld(t)
+	enemy(300, 0, defs.EnergyPlant)
+	hidden := enemy(0, 300, defs.EnergyPlant)
+	scout := spawn(t, w, defs.AirFighter, 1, at(w, radar.Pos.Norm(), 290, 0))
+	see(w)
+	w.removeUnit(scout.ID)
+	see(w)
+	s := w.SnapshotFor(1)
+	if len(s.Ghosts) != 1 || len(s.Blips) != 1 || s.Blips[0].Pos != hidden.Pos {
+		t.Errorf("%d ghosts, blips %+v; want the seen plant as a ghost and the other as a blip", len(s.Ghosts), s.Blips)
+	}
+}
+
+// The Artillery Turret takes down a Laser Tower far outside the tower's reach,
+// and only while there is energy for its shells.
+func TestArtilleryTurret(t *testing.T) {
+	for _, power := range []bool{true, false} {
+		w, base := flatWorld()
+		spawn(t, w, defs.Artillery, 1, base)
+		if power {
+			spawn(t, w, defs.EnergyStorage, 1, at(w, base, -60, 0))
+			w.Players[0].Energy.Stored = 1e5
+		}
+		tower := spawn(t, w, defs.DefenseTurret, 2, at(w, base, 200, 0))
+		if fell := stepUntil(w, 60*TickRate, gone(w, tower)); fell != power {
+			t.Errorf("energy %v: tower gone %v (health %.0f)", power, fell, tower.Health)
+		}
+	}
+}
