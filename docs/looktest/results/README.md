@@ -297,3 +297,30 @@ differs). Only the mp4s are committed.
 
 High now holds 60 FPS in section 3: its slowest view is 11.6 ms (86 FPS). Low is faster than classic everywhere measured.
 High is faster than classic on the baseline scene but slower in the match (6.5 vs 5.8 ms at 1280x800). Loading times are unchanged.
+
+## Look test round 5: experiment/look-test 571c414 ("measure: round 5, final clips; docs for the full upgrade")
+
+Built and run the same way (same Mac, settings file S, own worktree). Every command in that commit's
+`docs/looktest/MEASURE.md` was run as written; nothing was skipped. Files are in `measure-571c414/`. Every run
+exited with status 0, and no log has a panic.
+
+### 1. Speed check (one run each, 1280x800)
+
+| scene | round 4 | round 5 |
+|---|---|---|
+| match, High (1190 timed frames, 121 units) | 6.44 / 6.46 ms | **6.45 ms (155.0 FPS)** |
+| staged battle `war-base`, High (440 timed frames, 35 units) | 11.56 ms | **11.52 ms (86.8 FPS)** |
+
+The speed held.
+
+### 2. Clips
+
+All joined as before (H.264, 1280x800, 60.00 fps measured, every frame 1/60 s apart, every consecutive pair
+differs). Only the mp4s are committed.
+
+| file | frames | length | size |
+|---|---|---|---|
+| `match-high.mp4` | 1680 | 28.0 s | 35 MB |
+| `match-low.mp4` | 840 | 14.0 s | 17 MB |
+| `battle-high.mp4` | 1140 | 19.0 s | 24 MB |
+| `battle-low.mp4` | 1140 | 19.0 s | 24 MB |
