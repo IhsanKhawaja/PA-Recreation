@@ -116,8 +116,11 @@ func TestPatrolCommand(t *testing.T) {
 	if _, ok := patrolCommand(1, selection{3}, units, cat, 1, pos, 0, false); ok {
 		t.Error("zero radius")
 	}
-	if !commandPanelShown(selection{4}, units, cat) || commandPanelShown(selection{6}, units, cat) {
-		t.Error("panel: shown for a factory, hidden for a plant")
+	if b := buttonsFor(selection{4}, units, cat); len(b) != 1 || b[0].mode != modePatrol {
+		t.Errorf("a factory only sends its units on patrol, got %v", b)
+	}
+	if b := buttonsFor(selection{6}, units, cat); len(b) != 0 {
+		t.Errorf("a plant takes no orders, got %v", b)
 	}
 }
 
@@ -152,9 +155,6 @@ func TestOrderModes(t *testing.T) {
 		if modeHint(m) == "" {
 			t.Errorf("mode %d has no hint", m)
 		}
-	}
-	if armIf(modeMove, false) != modeNone || armIf(modeMove, true) != modeMove {
-		t.Error("armIf")
 	}
 }
 
