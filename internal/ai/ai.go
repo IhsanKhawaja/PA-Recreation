@@ -1682,9 +1682,10 @@ func (p *Player) plan(w *wave) {
 	w.raid, w.target = ok, t.id
 }
 
-// farFactor is how many times its usual size a wave to pos is.
-func (p *Player) farFactor(pos mathx.Vec3) float64 {
-	walk := p.walkTo(p.loc.Nearest(pos.Norm()))[p.loc.Nearest(p.base.Norm())]
+// farFactor is how many times the metal of a usual wave one goes for that
+// walks this far to its target. A target no unit can walk to (+Inf) gets the
+// usual wave.
+func farFactor(walk float64) float64 {
 	if math.IsInf(walk, 1) {
 		return 1
 	}
@@ -1723,11 +1724,9 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 		}
 	}
 	steps, income := firstWaveMetal+float64(waveStepMetal*float64(p.waves)), float64(waveIncome*p.metal.Income)
-	enough := func(want float64) bool {
-		return metal >= want || p.tick >= p.lastWave+waveWait && metal >= float64(want*0.5)
-	}
-	// The walk is looked up only once the usual size is there: the first look at a target costs a search.
-	if !enough(min(steps, max(minWaveCap, income))) || !enough(min(steps, max(minWaveCap, float64(income*p.farFactor(t.pos))))) {
+	size := func(income float64) float64 { return min(steps, max(minWaveCap, income)) }
+	usual, far := size(income), size(float64(income*farFactor(p.walk[p.loc.Nearest(t.pos.Norm())])))
+	if metal < far && (p.tick < p.lastWave+waveWait || metal < float64(usual*0.5)) {
 		return cmds
 	}
 	p.waves++

@@ -209,7 +209,7 @@ func TestAIFarWavesAreLarger(t *testing.T) {
 			farthest, walk = sc.td.Cells[c].Scale(sc.td.Radius), d
 		}
 	}
-	launches := func(far bool, units int) bool {
+	game := func(far, wait bool, units int) bool {
 		sc := newScene(t)
 		sc.unit(1).Pos = sc.at(800, 0)
 		if far {
@@ -222,19 +222,43 @@ func TestAIFarWavesAreLarger(t *testing.T) {
 		p.waves = 100 // long past the small first ones
 		s := sc.snap(0)
 		s.Players[1].Metal.Income = income
+		if wait {
+			p.Think(newScene(t).snap(0)) // the wait counts from the first look
+			s.Tick = waveWait
+		}
 		return len(army(p.Think(s))) > 0
 	}
+	launches := func(far bool, units int) bool { return game(far, false, units) }
+	late := func(units int) bool { return game(true, true, units) }
 	if !launches(false, usual) || launches(false, usual-2) {
 		t.Errorf("a wave for a close enemy isn't %d Scrappers", usual)
 	}
-	f := p.farFactor(farthest)
+	f := farFactor(walk)
 	if f < 1.1 || f > maxFar {
 		t.Fatalf("factor %.2f for a walk of %.0f", f, walk)
 	}
 	if launches(true, usual) || !launches(true, int(math.Ceil(float64(usual)*f))+1) {
 		t.Errorf("a wave across the planet isn't %.2f times as large", f)
 	}
-	if got := p.farFactor(sc.at(700, 0)); got != 1 {
-		t.Errorf("factor %.2f for a target close by", got)
+	// Half a usual wave still leaves after waveWait, however far it goes.
+	for _, half := range []struct {
+		units int
+		leave bool
+	}{{usual/2 + 1, true}, {usual/2 - 2, false}} {
+		if got := late(half.units); got != half.leave {
+			t.Errorf("after waveWait, %d of %d Scrappers leave: %v", half.units, usual, got)
+		}
+	}
+}
+
+// How much larger a wave gets with the walk.
+func TestAIFarFactor(t *testing.T) {
+	for _, c := range []struct{ walk, want float64 }{
+		{0, 1}, {farWalk, 1}, {farWalk + farStep/2, 1.5}, {farWalk + farStep, 2},
+		{farWalk + (maxFar-1)*farStep, maxFar}, {9000, maxFar}, {math.Inf(1), 1},
+	} {
+		if got := farFactor(c.walk); got != c.want {
+			t.Errorf("factor %.2f for a walk of %.0f, want %.2f", got, c.walk, c.want)
+		}
 	}
 }
