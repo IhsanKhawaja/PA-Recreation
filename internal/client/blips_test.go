@@ -16,8 +16,8 @@ func TestBlipPositions(t *testing.T) {
 	if len(got) != 2 || got[0].X != 1 || got[1].X != 90 {
 		t.Errorf("same count: %+v, want x 1 (halfway) and 90 (somebody else)", got)
 	}
-	got = blipPositions(nil, []protocol.BlipState{at(0), at(50)}, []protocol.BlipState{at(50)}, 1, 0.5)
-	if len(got) != 1 || got[0].X != 50 {
-		t.Errorf("one gone: %+v, want x 50", got)
+	got = blipPositions(nil, []protocol.BlipState{at(0), at(50), at(54)}, []protocol.BlipState{at(53)}, 1, 0.5)
+	if len(got) != 1 || got[0].X != 53.5 {
+		t.Errorf("two gone: %+v, want x 53.5, from the closest", got)
 	}
 }

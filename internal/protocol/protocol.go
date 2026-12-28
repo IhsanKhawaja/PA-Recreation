@@ -156,7 +156,8 @@ type Snapshot struct {
 
 // BlipState is an enemy unit or structure inside the Viewer's radar coverage
 // and outside its vision (R5). A blip says where it is and nothing else: not
-// what, not whose, and no ID, so it cannot be targeted. Structures that are in
+// what, not whose, and no ID, so it cannot be targeted. Blips are sorted by
+// position, so their order says nothing either. Structures that are in
 // Ghosts have no blip.
 type BlipState struct {
 	Body BodyID
@@ -308,6 +309,11 @@ type UnitState struct {
 	// Units as "aim unknown" too (for example keep the last aim or fall back
 	// to Forward), never as an error.
 	WeaponTarget EntityID
+
+	// Aim is the direction (planet-local, unit length) from an own unit to a
+	// weapon target its team can't see, when WeaponTarget is 0 for that reason:
+	// artillery firing by radar (R5). Zero otherwise.
+	Aim mathx.Vec3
 }
 
 // PlayerState is one player's economy and status.

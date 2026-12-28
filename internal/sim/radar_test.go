@@ -30,9 +30,13 @@ func TestRadarBlips(t *testing.T) {
 	near := enemy(60, 0, defs.BotFabricator)
 	enemy(480, 0, defs.BotFabricator) // beyond the radar
 	plane := enemy(0, 350, defs.AirFabricator)
+	enemy(-300, 0, defs.OrbitalFighter) // above radar
 	see(w)
 	s := w.SnapshotFor(1)
 	want := []protocol.BlipState{{Body: 1, Pos: far.Pos}, {Body: 1, Pos: plane.Pos}}
+	if want[0].Pos.X > want[1].Pos.X { // sorted by position, not by who was built first
+		want[0], want[1] = want[1], want[0]
+	}
 	if len(s.Blips) != 2 || s.Blips[0] != want[0] || s.Blips[1] != want[1] {
 		t.Fatalf("blips %+v, want %+v", s.Blips, want)
 	}
@@ -120,6 +124,52 @@ func TestArtilleryTurret(t *testing.T) {
 		tower := spawn(t, w, defs.DefenseTurret, 2, at(w, base, 200, 0))
 		if fell := stepUntil(w, 60*TickRate, gone(w, tower)); fell != power {
 			t.Errorf("energy %v: tower gone %v (health %.0f)", power, fell, tower.Health)
+		}
+	}
+}
+
+// The line between on and off is RadarSupply.
+func TestRadarSupplyThreshold(t *testing.T) {
+	for _, c := range []struct {
+		income float64
+		want   int
+	}{{0.88, 0}, {0.92, 1}} {
+		w, _, enemy := radarWorld(t)
+		enemy(300, 0, defs.BotFabricator)
+		see(w)
+		for _, u := range w.Units {
+			if u.Def.ID == defs.EnergyPlant {
+				d := *u.Def
+				d.Production.Energy = c.income * defs.Get(defs.Radar).EnergyUse
+				u.Def = &d
+			}
+		}
+		w.Players[0].Energy.Stored = 0
+		see(w)
+		if n := len(w.SnapshotFor(1).Blips); n != c.want {
+			t.Errorf("at %.0f%% supply: %d blips, want %d", 100*c.income, n, c.want)
+		}
+	}
+}
+
+// Artillery firing at what its team can't see: the owner learns which way it
+// aims, and no ID from the turret or its shells.
+func TestArtilleryHidesItsTarget(t *testing.T) {
+	w, base := flatWorld()
+	gun := spawn(t, w, defs.Artillery, 1, base)
+	spawn(t, w, defs.EnergyStorage, 1, at(w, base, -60, 0))
+	w.Players[0].Energy.Stored = 1e5
+	far := spawn(t, w, defs.EnergyPlant, 2, at(w, base, 220, 0))
+	if !stepUntil(w, 5*TickRate, func() bool { return len(w.Projectiles) > 0 }) {
+		t.Fatal("it never fired")
+	}
+	s := w.SnapshotFor(1)
+	if s.Projectiles[0].Target != 0 {
+		t.Error("the shell names its hidden target")
+	}
+	for _, u := range s.Units {
+		if u.ID == gun.ID && (u.WeaponTarget != 0 || u.Aim.Dot(far.Pos.Sub(gun.Pos).Norm()) < 0.999) {
+			t.Errorf("weapon target %d, aim %v", u.WeaponTarget, u.Aim)
 		}
 	}
 }

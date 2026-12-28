@@ -80,7 +80,9 @@ func TestFollowersAssistLeaderBuild(t *testing.T) {
 	}
 }
 
-func TestFollowerThatCannotBuildOnlyFollows(t *testing.T) {
+// Fighters only follow. Every builder helps, also with what its own menu
+// doesn't have (R5: the commander's lacks radar), like an assist order.
+func TestFollowerHelpsWhateverItsMenu(t *testing.T) {
 	w := New(DefaultConfig())
 	allLand(w)
 	c := commander(w, 0)
@@ -93,10 +95,12 @@ func TestFollowerThatCannotBuildOnlyFollows(t *testing.T) {
 		Units: []protocol.EntityID{tank.ID, fab.ID}, Target: c.ID}})
 	stepUntil(w, 4*TickRate, func() bool { return false })
 
+	helped := false
 	_, ticks := assistBuild(t, w, c, func(*Unit) {
+		helped = helped || fab.building != 0
 		for _, u := range []*Unit{tank, fab} {
-			if u.building != 0 {
-				t.Fatalf("%s built %d though it can't build energy plants", u.Def.Name, u.building)
+			if u == tank && u.building != 0 {
+				t.Fatalf("%s built %d though it is no builder", u.Def.Name, u.building)
 			}
 			if !isFollowing(u, c.ID) {
 				t.Fatalf("%s lost its follow order: %v", u.Def.Name, u.Orders)
@@ -105,8 +109,8 @@ func TestFollowerThatCannotBuildOnlyFollows(t *testing.T) {
 	})
 	d := defs.Get(defs.EnergyPlant)
 	want := int(math.Round(d.Cost.Metal / c.Def.BuildRate * TickRate))
-	if ticks < want-1 {
-		t.Fatalf("plant took %d ticks, faster than the commander alone (%d)", ticks, want)
+	if !helped || ticks >= want {
+		t.Fatalf("fabricator helped %v; plant took %d ticks, the commander alone needs %d", helped, ticks, want)
 	}
 }
 

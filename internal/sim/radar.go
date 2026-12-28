@@ -31,7 +31,8 @@ type radarEye struct {
 	minDot float64
 }
 
-// blips is what viewer's radars find beyond its vision, in unit ID order.
+// blips is what viewer's radars find beyond its vision, sorted by position:
+// in ID order the first would be the enemy commander.
 // ghosts are the structures it remembers: the client draws those already.
 func (w *World) blips(viewer protocol.PlayerID, ghosts []protocol.GhostState) []protocol.BlipState {
 	p := w.player(viewer)
@@ -67,5 +68,8 @@ func (w *World) blips(viewer protocol.PlayerID, ghosts []protocol.GhostState) []
 		}
 		out = append(out, protocol.BlipState{Body: u.Body, Pos: u.Pos})
 	}
+	slices.SortFunc(out, func(a, b protocol.BlipState) int {
+		return cmp.Or(cmp.Compare(a.Body, b.Body), cmp.Compare(a.Pos.X, b.Pos.X), cmp.Compare(a.Pos.Y, b.Pos.Y), cmp.Compare(a.Pos.Z, b.Pos.Z))
+	})
 	return out
 }

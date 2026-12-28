@@ -388,7 +388,7 @@ https://palobby.com/units/unit/bot_factory, `/vehicle_factory`, `/air_factory`,
 ### Our values where PA had no data
 | Item | Our value | Note |
 |---|---|---|
-| Sight (vision) range | 1.3 x weapon range (commander 130) | PA values found (below), not applied yet: several are shorter than our weapon ranges. Revisit with fog of war (G7). The commander's fog-of-war vision is PA's 150 (BAL-1); its `SightRange` (how far it engages) stays 130. |
+| Sight (vision) range | 1.3 x weapon range (commander 130) | This is how far a unit engages (`SightRange`), never farther than it sees. Fog-of-war vision is PA's since R5 (below). |
 
 **BAL-1 (2026-12-27): former guesses, now PA values** (Ihsan picked them; the rows left
 `ASKS.md`):
@@ -496,8 +496,7 @@ Flag it if the commander feels too slow.
   `metal rate x EPM`; assisting fabricators drain at their own EPM. All `Cost.Energy` are 0.
 - **Q2. Missing PA data: RESOLVED (E2).** Found: factory EPMs, Fabrication Ship EPM (57.1),
   per-unit vision radii (see section 10). Storage capacities were guesses until BAL-1, now PA's
-  (+20,000 metal, +300,000 energy). Vision radii are recorded but not applied (G7), except the
-  commander's 150.
+  (+20,000 metal, +300,000 energy). Vision radii are PA's since R5.
 
 ---
 

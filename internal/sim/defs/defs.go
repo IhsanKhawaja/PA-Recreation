@@ -440,7 +440,7 @@ var All = []Def{
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
 		Radius: 5, MaxHealth: 80, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 0),
 		Weapon:       Weapon{Damage: 60, Range: 140, Reload: 1, ProjectileSpeed: 80, TargetLayers: surface, Splash: 15, SplashRadius: 2, Arc: 0.25, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
-		SightRange:   182,
+		SightRange:   167, // as far as it sees
 		VisionRadius: 100,
 	},
 
@@ -458,7 +458,7 @@ var All = []Def{
 		Radius: 5, MaxHealth: 160, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25}},
-		SightRange:   169,
+		SightRange:   167,
 		VisionRadius: 100,
 	},
 	{

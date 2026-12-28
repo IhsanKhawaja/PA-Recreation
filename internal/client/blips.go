@@ -24,18 +24,28 @@ var (
 )
 
 // blipPositions is where to draw curr's blips on body, alpha of the way from
-// prev. Blips carry no ID, but both lists are in the same hidden order, so
-// while the count holds, one that is still close to its old place moved there.
+// prev. Blips carry no ID, so each is taken to come from the closest old one
+// within blipJump. Both lists are sorted by body and X, so only a short stretch
+// of prev can hold it.
 func blipPositions(dst []mathx.Vec3, prev, curr []protocol.BlipState, body protocol.BodyID, alpha float64) []mathx.Vec3 {
-	for i, b := range curr {
+	lo := 0
+	for _, b := range curr {
 		if b.Body != body {
 			continue
 		}
-		p := b.Pos
-		if len(prev) == len(curr) && prev[i].Body == body && prev[i].Pos.Dist(p) < blipJump {
-			p = prev[i].Pos.Lerp(p, alpha)
+		for lo < len(prev) && (prev[lo].Body < body || prev[lo].Body == body && prev[lo].Pos.X < b.Pos.X-blipJump) {
+			lo++
 		}
-		dst = append(dst, p)
+		from, best := b.Pos, blipJump
+		for _, o := range prev[lo:] {
+			if o.Body != body || o.Pos.X > b.Pos.X+blipJump {
+				break
+			}
+			if d := o.Pos.Dist(b.Pos); d < best {
+				from, best = o.Pos, d
+			}
+		}
+		dst = append(dst, from.Lerp(b.Pos, alpha))
 	}
 	return dst
 }

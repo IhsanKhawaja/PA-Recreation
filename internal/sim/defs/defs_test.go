@@ -356,9 +356,10 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 func TestVision(t *testing.T) {
 	for i := range All {
 		d := &All[i]
-		// Everything sees as far as it shoots, but artillery: that is what radar is for.
-		if v := d.Vision(); v <= 0 || v < d.Weapon.Range && d.ID != Artillery {
-			t.Errorf("%s: Vision() = %v, want > 0 and >= its weapon range %v", d.ID, v, d.Weapon.Range)
+		// Nothing sets off toward an enemy it can't see. Artillery stands still and
+		// shoots past what it sees: that is what radar is for.
+		if v := d.Vision(); v <= 0 || v < d.SightRange && d.ID != Artillery {
+			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
 		}
 		if got := Info(d).VisionRadius; got != d.Vision() {
 			t.Errorf("%s: DefInfo.VisionRadius = %v, want Vision() %v", d.ID, got, d.Vision())
