@@ -96,3 +96,62 @@ upper bound on launch to first frame (it also includes two frames, saving a PNG 
 - With 500 remade models in daylight, High is 15.7 ms (64 FPS); 1500 of them is 30.6 ms (33 FPS).
 - The 1728x980 window costs no more than 1280x800 (15.71 vs 15.70 ms High, 13.54 vs 13.52 ms Low).
 - `-look-scale 1` saves 0.1 ms at 1280x800 and 0.4 ms at 1728x980.
+
+## Look test round 2: experiment/look-test dac0568 ("measure: round 2, skip unseen units and upload decals in one go")
+
+Built and run the same way as round 1 (same Mac, settings file S, 1280x800 window), in its own worktree.
+Every command in that commit's `docs/looktest/MEASURE.md` was run as written; nothing was skipped. Files are in
+`measure-dac0568/`.
+
+### 1. Same scene as the baseline (`-fakeunits 500`, 501 units)
+
+| look | -dist | run 1 | run 2 | run 3 | mean |
+|---|---|---|---|---|---|
+| classic | 3.2 | 9.37 ms (106.8) | 9.53 ms (104.9) | 9.51 ms (105.1) | **9.47 ms (105.6)** |
+| classic -fast | 3.2 | 6.74 ms (148.4) | 6.73 ms (148.6) | 6.72 ms (148.9) | **6.73 ms (148.6)** |
+| low | 3.2 | 8.16 ms (122.6) | 8.30 ms (120.4) | 8.24 ms (121.3) | **8.23 ms (121.5)** |
+| high | 3.2 | 12.48 ms (80.1) | 12.53 ms (79.8) | 12.53 ms (79.8) | **12.51 ms (79.9)** |
+| classic | 1.5 | 11.01 ms (90.8) | 10.99 ms (91.0) | 10.98 ms (91.0) | **10.99 ms (91.0)** |
+| classic -fast | 1.5 | 4.96 ms (201.6) | 4.96 ms (201.8) | 5.01 ms (199.4) | **4.98 ms (200.9)** |
+| low | 1.5 | 5.56 ms (179.8) | 5.78 ms (173.1) | 5.60 ms (178.5) | **5.65 ms (177.1)** |
+| high | 1.5 | 13.09 ms (76.4) | 13.14 ms (76.1) | 13.01 ms (76.9) | **13.08 ms (76.5)** |
+
+### 2. Only the two remade models, daylight (`-fake-detailed -demo-sun 40 -fog=false -dist 1.5`)
+
+| look | units | run 1 | run 2 | mean |
+|---|---|---|---|---|
+| low | 503 | 5.31 ms (188.2) | 5.08 ms (196.9) | **5.20 ms (192.5)** |
+| low | 1503 | 8.50 ms (117.7) | 8.46 ms (118.2) | **8.48 ms (117.9)** |
+| high | 503 | 10.14 ms (98.6) | 10.25 ms (97.5) | **10.20 ms (98.1)** |
+| high | 1503 | 12.96 ms (77.1) | 12.96 ms (77.2) | **12.96 ms (77.2)** |
+| classic | 1504 | 26.81 ms (37.3) | 26.67 ms (37.5) | **26.74 ms (37.4)** |
+
+### 3. Staged scene (one run each)
+
+| look | tank | factory | base | rts |
+|---|---|---|---|---|
+| classic | 2.08 ms (481.6) | 1.80 ms (555.5) | 1.81 ms (551.9) | 1.82 ms (548.0) |
+| low | 2.04 ms (490.5) | 2.04 ms (491.1) | 2.00 ms (499.2) | 2.13 ms (468.6) |
+| high | 7.65 ms (130.8) | 7.54 ms (132.5) | 8.72 ms (114.6) | 9.56 ms (104.6) |
+
+### 4. The clip again
+
+`clip-high-60fps.mp4`: 1200 recorded frames joined as in round 1. H.264, 1280x800, 20.000 s, 60.00 fps
+measured, every frame 1/60 s apart, all 1199 consecutive frame pairs differ, 25 MB. Only the mp4 is committed.
+
+### Round 2 against round 1 and the baseline
+
+| scene | baseline (main) | round 1 | round 2 |
+|---|---|---|---|
+| classic, -dist 3.2 | 9.84 ms | 9.48 ms | 9.47 ms (classic -fast: 6.73 ms) |
+| classic, -dist 1.5 | 11.00 ms | 11.05 ms | 10.99 ms (classic -fast: 4.98 ms) |
+| low, -dist 3.2 | | 10.05 ms | 8.23 ms |
+| low, -dist 1.5 | | 12.09 ms | 5.65 ms |
+| high, -dist 3.2 | | 12.98 ms | 12.51 ms |
+| high, -dist 1.5 | | 15.17 ms | 13.08 ms |
+| remade models, high, 500 | | 15.70 ms | 10.20 ms |
+| remade models, high, 1500 | | 30.55 ms | 12.96 ms |
+
+Low is now faster than classic without `-fast`. High at 500 units still costs about 12.5–13 ms on the baseline
+scene, close to round 1; the staged High scenes went from 8.6–9.8 ms to 7.5–9.6 ms.
+In the `-fast` screenshot of the baseline scene the visible units are all there (`s1-classicfast-d1.5-run1.png`).
