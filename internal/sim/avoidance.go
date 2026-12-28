@@ -239,6 +239,9 @@ func (w *World) solidHit(u *Unit, b *Body, cur, next mathx.Vec3) *Unit {
 		if dn <= cur.Dot(od)+1e-12 {
 			continue // not deeper than before (walking out, or sliding along)
 		}
+		if u.entering(o) {
+			continue // an open teleporter
+		}
 		return o
 	}
 	return nil
@@ -361,7 +364,7 @@ func (s *separation) interact(i, j int) {
 	delta := a.Pos.Sub(b.Pos).ProjectOnPlane(up) // tangent offset from b to a
 	d := delta.Len()
 	sum := a.Def.Radius + b.Def.Radius
-	if d >= sum*(1+TouchMargin) {
+	if d >= sum*(1+TouchMargin) || a.entering(b) {
 		return
 	}
 	if !b.moving() {
@@ -448,7 +451,7 @@ func (u *Unit) moving() bool {
 		return false
 	}
 	k := u.Orders[0].Kind
-	return k == OrderMove || k == OrderEngage || k == OrderAttackMove && !u.holds()
+	return k == OrderMove || k == OrderEngage || k == OrderTeleport || k == OrderAttackMove && !u.holds()
 }
 
 // groupArriveDist is how close to the final target a unit of a group must be

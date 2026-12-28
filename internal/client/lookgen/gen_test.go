@@ -66,3 +66,15 @@ func TestTexturesTile(t *testing.T) {
 		}
 	}
 }
+
+// A tank (0.4 across its radius, in the gate's units) goes through the
+// teleporter without touching it.
+func TestTeleporterIsOpen(t *testing.T) {
+	for lod := range NumLODs {
+		for _, v := range Teleporter(lod).Groups[Body].V {
+			if math.Abs(v.P.X) < 0.5 && v.P.Y > 0.08 && v.P.Y < 0.6 {
+				t.Fatalf("LOD%d: something in the way at %v", lod, v.P)
+			}
+		}
+	}
+}

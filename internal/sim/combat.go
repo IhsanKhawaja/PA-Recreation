@@ -936,6 +936,10 @@ func (w *World) removeDead() {
 	for _, u := range w.Units {
 		for i := 0; i < len(u.Orders); {
 			o := u.Orders[i]
+			if o.Kind == OrderTeleport && isDead(o.Target) { // what comes behind it is for the other side
+				u.cutOrders(i)
+				break
+			}
 			if (o.Kind == OrderAttack || o.Kind == OrderEngage || o.Kind == OrderSpecial || o.Kind == OrderMove && o.Target != 0) && isDead(o.Target) {
 				if i > 0 && o.Kind == OrderSpecial && u.Orders[i-1].Approach { // and the walk to it
 					i--
@@ -949,8 +953,9 @@ func (w *World) removeDead() {
 			}
 			i++
 		}
-		if len(u.Orders) == 0 {
-			u.Orders = nil
+		u.dropStranded()
+		if isDead(u.gate.link) {
+			u.gate.link, u.gate.open = 0, false
 		}
 		if isDead(u.combat.target) {
 			u.combat.target = 0

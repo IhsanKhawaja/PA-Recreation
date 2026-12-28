@@ -121,7 +121,7 @@ func (w *World) refreshIncome() {
 		p.Energy.Capacity += u.Def.Storage.Energy
 	}
 	for _, u := range w.Units {
-		if p := w.player(u.Owner); p != nil && u.Built >= 1 && p.powers(u.Def) {
+		if p := w.player(u.Owner); p != nil && u.Built >= 1 && p.powers(u.Def) && (!u.Def.Teleporter || w.paired(u)) {
 			p.upkeep += u.Def.EnergyUse
 		}
 	}

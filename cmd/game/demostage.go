@@ -264,6 +264,25 @@ var stages = []struct {
 		s.game.Step(spots)
 		s.play(16)
 	}},
+	// Two linked teleporters, and a column walking through the near one.
+	{"gate", func(s *stage) {
+		near := s.put(defs.Teleporter, s.me, -52, -6, -200, -6)
+		far := s.put(defs.Teleporter, s.me, 66, 22, 20, -120)
+		s.put(defs.EnergyStorage, s.me, 10, 60, 0, -60)
+		s.w.Player(s.me).Energy.Stored = 45000
+		if near == 0 || far == 0 {
+			return
+		}
+		var column []protocol.EntityID
+		for i := range 5 {
+			column = append(column, s.put(defs.VehicleTank, s.me, -78-float64(i)*17, -6, 0, -6),
+				s.put(defs.BotRaider, s.me, -87-float64(i)*17, -11, 0, -11), s.put(defs.BotRaider, s.me, -87-float64(i)*17, -1, 0, -1))
+		}
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdLink, Units: []protocol.EntityID{near}, Target: far}})
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdTeleport, Units: column, Target: near}})
+		s.look(-10, 62, -118, 8, 6)
+		s.play(2.2)
+	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {
 		c := s.put(defs.Commander, s.me, 0, 0, 40, 0)

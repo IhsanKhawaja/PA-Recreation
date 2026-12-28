@@ -43,6 +43,8 @@ var (
 
 	orderSpecialColor = rl.NewColor(190, 130, 255, 230) // R3
 	orderReclaimColor = rl.NewColor(80, 225, 205, 230)  // R6
+
+	orderTeleportColor = rl.NewColor(150, 225, 255, 230)
 )
 
 // orderColor is the marker color of an order kind. ok is false for kinds V2
@@ -61,6 +63,8 @@ func orderColor(k protocol.OrderKind) (rl.Color, bool) {
 		return orderReclaimColor, true
 	case protocol.OrderSpecial:
 		return orderSpecialColor, true
+	case protocol.OrderTeleport:
+		return orderTeleportColor, true
 	}
 	return rl.Color{}, false
 }
@@ -116,7 +120,7 @@ func hasTarget(k protocol.OrderKind) bool {
 // as a line to the unit itself.
 func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q []protocol.OrderState,
 	targetPos func(protocol.EntityID) (mathx.Vec3, bool)) []orderLeg {
-	prev := start
+	prev, through := start, false
 	for _, o := range q {
 		if o.Body != body {
 			break
@@ -139,7 +143,8 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 			}
 			continue
 		}
-		leg := orderLeg{from: prev, to: to, color: col, line: prev.Dist(to) >= orderMinLeg}
+		leg := orderLeg{from: prev, to: to, color: col, line: prev.Dist(to) >= orderMinLeg && !through}
+		through = o.Kind == protocol.OrderTeleport // the next one starts at the other end, not here
 		if o.Kind == protocol.OrderPatrol || o.Kind == protocol.OrderReclaim && o.Radius > 0 {
 			// G14: the circle, and a line to its center only from outside it
 			// (a unit wandering inside would draw a line jumping around).

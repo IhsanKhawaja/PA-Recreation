@@ -3,6 +3,7 @@ package client
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -944,6 +945,23 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		),
 	),
 
+	// Teleporter: a broken ring of heavy blocks over a low lane, on two banks
+	// of machinery. The opening is as wide as the detailed model's.
+	"teleporter": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.04, 0.03),
+			box(colGrey, v(0, 0.03, 0), v(1.06, 0.06, 2.3)),
+			box(colGlow, v(0, 0.055, 0), v(1.0, 0.03, 0.06)),
+		},
+		pair(box(colDark, v(0.78, 0.09, 0), v(0.44, 0.18, 1.3))),
+		pair(box(colTeam, v(0.98, 0.36, 0), v(0.24, 0.5, 0.42))),
+		pair(gateBlock(colTeamDark, 118, 0.42, 0.42)),
+		pair(gateBlock(colTeam, 92, 0.42, 0.36)),
+		pair(gateBlock(colTeam, 63, 0.4, 0.3)),
+		pair(gateBlock(colGrey, 37, 0.36, 0.22)),
+		pair(ballR(colGlow, v(0.29, 1.53, 0), 0.06)),
+	),
+
 	// Factories: each has its own footprint and silhouette. Bot: a tall arch
 	// with two arms. Vehicle: wide, low garage open at the front with three
 	// arms on the roof. Air: a round landing pad, control tower and ramp.
@@ -1119,6 +1137,12 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
 	"titan_air": titanAir, "titan_air_frame": titanAir,
 })
+
+// gateBlock is a block of the teleporter's ring, deg degrees from the top.
+func gateBlock(c colorClass, deg, long, deep float64) modelPart {
+	s, k := math.Sincos(deg * math.Pi / 180)
+	return box(c, v(0.93*s, lookgen.GateY+0.93*k, 0), v(long, 0.22, deep)).rotated(0, 0, -deg)
+}
 
 // titanBot is the Colossus: a broad body with a small head on two legs that
 // end in enormous feet. It has no gun.

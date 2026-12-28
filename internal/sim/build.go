@@ -465,17 +465,12 @@ func (w *World) updateBuildOrder(u *Unit) {
 func (w *World) startAssist(u *Unit, c protocol.Command) {
 	t := w.Unit(c.Target)
 	if len(u.Def.Builds) == 0 || u.Def.BuildRate <= 0 || t == nil || t.Owner != u.Owner ||
-		t.Body != u.Body || t.Def.Kind != protocol.DefStructure {
+		t.Def.Kind != protocol.DefStructure || t.Built >= 1 && len(t.Def.Builds) == 0 || !w.reach(u, t.Body, &c.Append, len(c.Units)) {
 		return
 	}
 	o := Order{Body: t.Body, Pos: t.Pos.Norm(), Def: t.Def.ID, Target: t.ID}
-	switch {
-	case t.Built < 1:
-		o.Kind = OrderBuild
-	case len(t.Def.Builds) > 0:
+	if o.Kind = OrderBuild; t.Built >= 1 {
 		o.Kind = OrderAssist
-	default:
-		return // a finished structure that builds nothing
 	}
 	u.addOrder(o, c.Append)
 }

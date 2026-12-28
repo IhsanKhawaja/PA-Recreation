@@ -49,6 +49,26 @@ func synthExplosion(sec float64, seed uint32) []float64 {
 	return normalize(out, 0.9)
 }
 
+// synthWhoosh is air rushing up to a point and away: noise through a narrow
+// filter whose pitch climbs and falls, over a low hum that follows it.
+func synthWhoosh(sec float64, seed uint32) []float64 {
+	n := samplesFor(sec)
+	out := make([]float64, n)
+	nz := noise(seed)
+	var low, band, phase float64
+	for i := range out {
+		k := float64(i) / float64(max(n-1, 1))
+		swell := math.Pow(math.Sin(math.Pi*math.Pow(k, 0.7)), 2) // loudest at about a third
+		f := 260 + 1900*swell
+		g := 2 * math.Sin(math.Pi*f/audioRate)
+		low += g * band
+		band += g * (nz.next() - low - 0.35*band)
+		phase += 2 * math.Pi * (70 + 130*swell) / audioRate
+		out[i] = swell * (band + 0.5*math.Sin(phase))
+	}
+	return normalize(out, 0.8)
+}
+
 // synthChime is two sines one after the other (a soft two-note chime).
 func synthChime(sec, f0, f1 float64) []float64 {
 	n := samplesFor(sec)

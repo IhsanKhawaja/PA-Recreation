@@ -29,6 +29,7 @@ const (
 	fxRing
 	fxScorch
 	fxWake
+	fxGate // the light in an open teleporter
 )
 
 // puff is one live particle.
@@ -570,6 +571,9 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 			continue
 		}
 		d := v.center.Dist(cam)
+		if v.state.Open {
+			f.gate(a, v, d, dt)
+		}
 		if d > 420 {
 			continue
 		}

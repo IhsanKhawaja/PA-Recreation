@@ -22,6 +22,9 @@ const (
 	rcRallyClear         // only factories selected, clicking one of them: clear their rally points
 	rcFollow             // mobile units follow the hovered own mobile unit (G5)
 	rcReclaim            // builders reclaim the wreck under the cursor (R6)
+	rcLink               // a teleporter selected: link it to the hovered one (teleporter.go)
+	rcUnlink             // ... or take its link away
+	rcTeleport           // land units go through the hovered teleporter
 	rcAttackGhost        // attack-move to the hovered ghost of an enemy structure (G8)
 )
 
@@ -50,6 +53,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //     mobile units move to the click point;
 //   - hovering one of the selected factories with only factories (no
 //     mobile units) selected: clear their rally points;
+//   - hovering an own teleporter: link it to the selected one, or send the
+//     selected land units through (gateCommands);
 //   - hovering another of the player's own mobile units: the selected
 //     mobile units on its body follow it (G5). Assist comes first, so
 //     builders over an unfinished structure still help build it; own
@@ -87,6 +92,11 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 				}
 			}
 			return rcAssist, cmds
+		}
+		if h.Owner == player && catalog[h.Def].Teleporter {
+			if kind, cmds := gateCommands(player, sel, units, catalog, h, tgt, appendIt); kind != rcNone {
+				return kind, cmds
+			}
 		}
 		// Right-clicking one of the selected factories themselves (only
 		// factories selected) clears their rally points.
