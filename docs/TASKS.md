@@ -578,7 +578,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
     - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`.
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
-    - [ ] Follow-up: the lineup (`-demo-lineup -look high`) shows no models with software rendering.
+    - [x] Follow-up: the lineup (`-demo-lineup`) showed no models in the detailed looks.
   - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
     - [ ] Follow-up: builders on patrol reclaim by themselves in PA; shots don't hurt wrecks yet; the commander leaves none.
 

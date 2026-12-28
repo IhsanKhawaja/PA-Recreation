@@ -1422,6 +1422,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Putting all corners of a grid cell together loses thin gun barrels when the cells are wide, so a test holds every wreck's outline.
 - **How I steered / corrected the agent:** —
 
+## 2026-12-28 04:00 — The lineup shows the detailed models again
+- **Session/branch:** client/lineup-look (cloud thread)
+- **What was built:** `flushUnits` sets the shader's tint itself. The batches it draws have no material, so the tint was whatever the last single model had left, and in the lineup nothing had set it: every model came out fully see-through.
+- **What worked:** All 29 models show on Low and High.
+- **What went wrong:** The batches that came with the new look (#158) had this from the start; matches hid it, because metal spots set the tint before the units are drawn.
+- **How I steered / corrected the agent:** —
+
 ## 2026-12-28 - AI-3: sieges, storage and stockpiles
 - **Task:** second and third item of the overnight AI round: artillery against turrets, and storage when metal is near its cap.
 - **Sieges:** a wave that meets turrets sends its Lobbers (range 140) at them and keeps everyone else out of the towers' reach (110). Land army only, against a commander behind 6, 16 or 40 Laser Towers (20 seeds each, before / after): 13 / 5, 26 / 5 and 78 / 7 units lost; the ring of 40 falls after 7.4 min instead of 12.1. A turret that holds out for a minute is attacked by everyone.
