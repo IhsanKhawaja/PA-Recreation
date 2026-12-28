@@ -246,7 +246,7 @@ func TestAStarOptimal(t *testing.T) {
 		if a < 0 {
 			continue
 		}
-		got := pathCost(m, m.astar(&m.land, a, b))
+		got := pathCost(m, m.astar(newSearch(len(m.cells)), &m.land, a, b))
 		want := dijkstra(m, &m.land, a, b)
 		if math.Abs(got-want) > 1e-9 {
 			t.Fatalf("A* %d->%d cost %v, Dijkstra %v", a, b, got, want)
@@ -404,7 +404,7 @@ func BenchmarkFindPathWorstCase(b *testing.B) {
 func BenchmarkAStarWorstCase(b *testing.B) {
 	m, from, to := worstCase(b)
 	for b.Loop() {
-		m.astar(&m.land, from, to)
+		m.astar(newSearch(len(m.cells)), &m.land, from, to)
 	}
 }
 
