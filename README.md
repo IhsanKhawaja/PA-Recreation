@@ -79,9 +79,10 @@ and an AI opponent.
 |---|---|
 | Left click / left drag | Select / box select (Shift adds to selection) |
 | Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
+| Right-drag with units selected | Draw a line: on release the units spread out evenly along it, in several rows if they are too many for one. With A pressed first they attack-move there, with Shift it is queued. Left click or Esc takes the line back |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
 | Scroll toward a body (solar-system view) | Focus and orbit that body (Tab also cycles bodies) |
-| Right-drag | Solar-system view only: rotate the camera (trackball, no pole limit). In the planet view a drag does nothing; a right click gives orders in both |
+| Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
 | Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then left or right click | Attack-move |
