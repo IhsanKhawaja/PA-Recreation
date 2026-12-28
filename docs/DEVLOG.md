@@ -1610,6 +1610,6 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 ## 2026-12-28 15:30 — Main tested as a whole; planet labels keep clear
 - **Session/branch:** client/marker-overlap (cloud thread)
 - **What was built:** The arrows to planets off the screen no longer cover the build panel or each other. It showed as soon as a match had more than two planets.
-- **What worked:** 135 matches between computer opponents over the setups of the skirmish screen: no crash, none endless. The game was walked through with a real mouse: menu, setup, landing, pause, settings, restart, back to the menu.
+- **What worked:** 150 matches between computer opponents over 45 of the 108 setups of the skirmish screen: no crash, none endless. The game was walked through with a real mouse: menu, setup, landing, pause, settings, restart, back to the menu.
 - **What went wrong:** Nothing else that needed a fix.
 - **How I steered / corrected the agent:** none, overnight round.
