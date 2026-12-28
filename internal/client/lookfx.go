@@ -96,6 +96,7 @@ var shotStyles = map[protocol.DefID]shotStyle{
 	"missile_ship": shotMissile, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm,
+	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
 }
 
 type shotInfo struct {
@@ -413,7 +414,7 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 		f.add(puff{kind: fxRing, body: body, p: up.Scale(floor + 0.3), axis: slope, s0: 3 * k, s1: 9 * k, life: 0.3, a: 0.8})
 		for range 2 {
 			f.bolt(s.start, p, func(mid, half mathx.Vec3) {
-				f.add(puff{kind: fxShot, body: body, p: mid, v: half, s0: 1.4, s1: 0.2, life: f.span(0.15, 0.3), col: colIon, a: 1})
+				f.add(puff{kind: fxShot, body: body, p: mid, v: half, s0: 0.4 * k, s1: 0.06 * k, life: f.span(0.15, 0.3), col: colIon, a: 1})
 			})
 		}
 	}
@@ -470,6 +471,7 @@ var shotPowers = map[protocol.DefID]float64{
 	"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
 	"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7,
 	"titan_vehicle": 3.6, "titan_air": 3.4,
+	"bot_tesla": 0.9, "bot_aa": 0.5, "bot_bomb": 2.6, "attack_vehicle": 0.5, "tank_armor": 1, "sea_scout": 0.7,
 }
 
 // styleOf is how def's shots look and how hard they hit.
@@ -879,11 +881,11 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			f.now(fxGlow, w, dir, 0.7, [3]float32{1, 0.2, 0.1}, 0.9, 0, 0)
 		case shotStomp:
 		case shotStorm:
-			f.bolt(w.Add(in.start.Sub(s.local)).Sub(dir.Scale(14)), w, func(mid, half mathx.Vec3) { // drawn anew each frame, so it flickers
-				f.now(fxShot, mid, half, 0.8, white3, 1, 0, 0)
-				f.now(fxShot, mid, half, 2.2, colIon, 0.55, 0, 0)
+			f.bolt(w.Add(in.start.Sub(s.local)).Sub(dir.Scale(4*k)), w, func(mid, half mathx.Vec3) { // drawn anew each frame, so it flickers
+				f.now(fxShot, mid, half, 0.24*k, white3, 1, 0, 0)
+				f.now(fxShot, mid, half, 0.65*k, colIon, 0.55, 0, 0)
 			})
-			f.now(fxGlow, w, dir, 7, colIon, 0.9, 0, 0)
+			f.now(fxGlow, w, dir, 2*k, colIon, 0.9, 0, 0)
 		case shotLance:
 			f.now(fxShot, w.Sub(dir.Scale(22)), dir.Scale(22), 1.5, team, 1.4, 0, 0)
 			f.now(fxGlow, w, dir, 7, team, 1, 0, 0)

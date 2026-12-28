@@ -152,3 +152,32 @@ func TestTransportFleet(t *testing.T) {
 		t.Fatalf("hashes %x and %x", a, b)
 	}
 }
+
+// Orders can be queued for a ferry, one transport sets down where it was told,
+// and never on the other side of a wall.
+func TestTransportQueueAndAim(t *testing.T) {
+	w, base, _ := transportWorld(t)
+	tr := spawn(t, w, defs.OrbitalTransport, 1, base)
+	a, b := spawn(t, w, defs.VehicleTank, 1, at(w, base, 40, 0)), spawn(t, w, defs.Commander, 1, at(w, base, 40, 40))
+	b.combat.special = 5000
+	to := at(w, base, 0, 200)
+	for i, c := range []protocol.Command{{Kind: protocol.CmdLoad, Target: a.ID}, {Kind: protocol.CmdUnload, Body: 1, Pos: to}, {Kind: protocol.CmdLoad, Target: b.ID}, {Kind: protocol.CmdUnload, Body: 1, Pos: base}} {
+		c.Append = i > 0
+		give(w, tr, c)
+	}
+	if len(tr.Orders) != 4 {
+		t.Fatalf("queue: %+v", tr.Orders)
+	}
+	if !stepUntil(w, 30*TickRate, func() bool { return tr.cargo == b.ID }) {
+		t.Fatalf("second one not picked up: %+v", tr.Orders)
+	}
+	if d := surfaceDist(w.Body(1), a.Pos, to); d > loadReach+1 {
+		t.Errorf("set down %v off", d)
+	}
+	if b.combat.special == 0 {
+		t.Error("the ride reloaded the Uber Cannon")
+	}
+	if !stepUntil(w, 30*TickRate, func() bool { return b.Body == 1 }) {
+		t.Fatal("second one not set down")
+	}
+}

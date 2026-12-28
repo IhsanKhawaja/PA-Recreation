@@ -20,6 +20,7 @@ func TestTransportClicks(t *testing.T) {
 	units := []protocol.UnitState{
 		u(1, defs.OrbitalTransport, 1, 0), u(2, defs.OrbitalTransport, 1, 5), u(3, defs.OrbitalTransport, 1, 9), u(4, defs.OrbitalTransport, 2, 0),
 		u(5, defs.VehicleTank, 1, 100), u(6, defs.VehicleTank, 1, 160), u(7, defs.VehicleTank, 1, 120), u(8, defs.VehicleTitan, 1, 101), u(9, defs.VehicleTank, 0, 0),
+		u(10, defs.Commander, 1, -60), u(11, defs.VehicleFabricator, 1, -61),
 	}
 	units[2].Cargo, units[8].Aboard = 9, 3
 	pos := mathx.V3(0, 500, 90)
@@ -39,6 +40,7 @@ func TestTransportClicks(t *testing.T) {
 	}{
 		{"one picks one up", selection{1}, over(4), rcLoad, []protocol.Command{load(1, 5)}},
 		{"two take the closest two", selection{1, 2, 3, 4}, over(4), rcLoad, []protocol.Command{load(1, 5), load(2, 7)}},
+		{"the commander only when clicked", selection{1, 2}, over(9), rcLoad, []protocol.Command{load(1, 10)}},
 		{"too big: follow", selection{1}, over(7), rcFollow, []protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: []protocol.EntityID{1}, Target: 8}}},
 		{"set down, the rest moves", selection{3, 5}, ground, rcUnload, []protocol.Command{
 			{Player: 1, Kind: protocol.CmdUnload, Units: []protocol.EntityID{3}, Body: 1, Pos: pos},
@@ -49,6 +51,20 @@ func TestTransportClicks(t *testing.T) {
 			t.Errorf("%s: %d %+v", c.name, kind, cmds)
 		}
 	}
+	if n := inTransit(selection{3, 9}, units); n != 0 {
+		t.Errorf("%d in transit to another planet, but it hangs in a transport", n)
+	}
+	// Queued orders count: with Shift, what it will have aboard by then decides.
+	units[0].OrderQueue = []protocol.OrderState{{Kind: protocol.OrderLoad}}
+	if kind, _ := rightClickCommands(1, selection{1}, units, catalog, ground, false, true); kind != rcUnload {
+		t.Errorf("Shift and a click on the ground after a pick-up: %d", kind)
+	}
+	units[2].OrderQueue = []protocol.OrderState{{Kind: protocol.OrderUnload}}
+	if kind, _ := rightClickCommands(1, selection{3}, units, catalog, over(4), false, true); kind != rcLoad {
+		t.Errorf("Shift and a click on a unit after a set-down: %d", kind)
+	}
+	units[0].OrderQueue, units[2].OrderQueue = nil, nil
+
 	if transportHint(selection{1}, units, catalog, &units[4], 1) == "" || transportHint(selection{3}, units, catalog, nil, 1) == "" || transportHint(selection{1}, units, catalog, nil, 1) != "" {
 		t.Error("hints")
 	}
