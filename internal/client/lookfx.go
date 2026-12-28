@@ -556,6 +556,8 @@ func (f *lookFX) note(a *App) {
 				s.style, s.power = shotNuke, 6
 			} else if p.Special {
 				s.style, s.power = shotUber, 4.5
+			} else if p.Second {
+				s.style, s.power = shotMissile, 1
 			}
 			s.start = p.Pos
 		} else {

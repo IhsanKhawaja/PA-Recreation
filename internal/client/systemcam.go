@@ -163,6 +163,9 @@ func (a *App) camera3D() rl.Camera3D {
 		return *a.lookCam
 	}
 	c := a.overGround(a.cam.Camera3D())
+	if a.menu.top() == mmDesign {
+		c = besidePanel(c, designPanelRight, float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())) // designerdraw.go
+	}
 	if a.sys.mix > 0 {
 		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)
 	}

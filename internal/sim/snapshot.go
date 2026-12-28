@@ -134,7 +134,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: target,
-			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special,
+			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second,
 		})
 	}
 	s.Ghosts = w.ghostStates(viewer)

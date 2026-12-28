@@ -584,6 +584,9 @@ func findShooters(prev, curr protocol.Snapshot, out []protocol.EntityID) []proto
 		if j < len(prev.Projectiles) && prev.Projectiles[j].ID == p.ID {
 			continue // already in flight
 		}
+		if p.Second {
+			continue // not the gun the model moves
+		}
 		best, bestD := protocol.EntityID(0), shotReach*shotReach
 		for k := range prev.Units {
 			u := &prev.Units[k]

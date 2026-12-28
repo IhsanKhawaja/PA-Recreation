@@ -424,7 +424,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
       - [x] Follow-up: keyboard focus for the main menu buttons: Tab or the arrows, then Enter. *Done: `mainKeys`.*
       - [ ] Follow-up: the game-over "Return to menu" button, the pause menu and Settings are still mouse-only (Enter restarts there).
       - [ ] Follow-up: the seed text field is not a widget yet (digits and Backspace only, no cursor).
-  - [ ] **Commander basic attack one-shots a raider**: R3 is in, so this is ready to decide. It is what PA's numbers do: 80 damage against a Scrapper's 40 health (PA's main gun even fires twice as often). Ihsan picks: leave it, or smaller, faster shots for the same 80 DPS.
+  - [x] **Commander basic attack one-shots a raider**: it is what PA's numbers do: 80 damage against a Scrapper's 40 health. *Settled 2026-12-28: Ihsan took PA's gun as it is, 80 damage twice a second.*
   - [x] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`. *Done 2026-12-28: every stat comes from `DefInfo`; only the 2D icon table still names IDs from `sim/defs`.*
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
@@ -515,7 +515,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **V9: merged light-blue vision outline** for selected units 👁. Follow-up: the outline steps at the 5 Hz vision tick, so it lags a moving unit slightly.
 
   **Decisions made overnight** (for Ihsan to review in the morning):
-  - G12: the zone is centered on the metal cluster, not on the start, so whoever runs out of time lands on the fair start `spawn.go` picks beside the cluster and not on the metal in the middle. That spot is marked, and Enter takes it. With only AI opponents the game starts as soon as you choose. The AIs always take their marked spot, and as before they know where everybody starts. AI against AI skips the phase. You see everybody's zone, so you know roughly where each rival starts, which the fog hid before.
+  - G12: the zone is centered on the metal cluster, not on the start, so whoever runs out of time lands on the fair start `spawn.go` picks beside the cluster and not on the metal in the middle. That spot is marked, and Enter takes it. With only AI opponents the game starts as soon as you choose. The AIs always take their marked spot, and as before they know where everybody starts. AI against AI skips the phase. You see everybody's zone, so you know roughly where each rival starts, which the fog hid before. *Changed on Ihsan's word: you see only your own.*
   - G15: too many units for one row stand in more rows behind the line, and a line too short for a big army is made longer, so it stands in a block. Aircraft and ships each get the whole line for themselves. Water and cliffs under the line are left out. A right-press may move 14 pixels (was 5) and still be a click; before, a small slip gave no order at all.
   - W1: setup sizes Small 45 / Medium 64 (default) / Large 80; `sim.DefaultFreq` stays 45 so simbench baselines are comparable. Sim cost at 80: ~192 µs/tick (AI vs AI).
   - CAM6+I3: the icon trigger keeps its pre-CAM6 curve and is stretched 2.3× from the closest zoom, so CAM6's tilt change doesn't move it. Checked to stay below MaxDist on every planet size and the moon.
@@ -557,8 +557,13 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Planet designer** (overnight round, 2026-12-28; SCOPE.md section 2):
   - [x] **PD-1: planets as data.** `Config.Planet` takes a designed home planet (seed, size, water, relief, metal), checked so that everyone has land, metal and a way to the others, saved as JSON. `-planet FILE` plays one. Without it nothing changes.
+  - [x] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Approved by Ihsan after a video of it. Pictures at every window size in `docs/screenshots/planet-designer/`.*
+    - [x] Deleting a saved planet, and a question before changes that aren't saved are dropped or another planet is replaced.
+    - [ ] Follow-up (PD-1): about 3 in 100 AI matches on the largest planet are still going after 37 minutes: equal armies grind each other down in the middle. Larger waves for longer walks (branch `ai/long-marches`) were tried and made no clear difference over 100 paired games.
+    - [ ] Follow-up (PD-2): designing the moons, sliders for plateaus and ravines, and biomes.
 
   **Decisions made overnight** (for Ihsan to review):
+  - PD-2: the setup screen's World size row is now Home planet, with your planet as a fourth choice beside Small, Medium and Large. The list shows the 10 newest saved planets.
   - PD-1: a planet has its own seed, so it looks the same in every match, and the match seed only picks the starts. Only the home planet can be designed; its moons stay the usual ones. Islands are refused, because the AI attacks mostly on land. Metal stays as designed with 3 or 4 players, so a planet with little is refused instead of getting more.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):
@@ -590,7 +595,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: fighters still stop to shoot. Tried passes for them: they cut a fighter's damage by 60%, since it can fire only ahead; tight circles are worse. PA's fighters chase and overshoot.
     - [ ] Follow-up: shells still ignore hills until they pass their aim point.
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
-    - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
+    - [x] Follow-up: the commander has no answer to aircraft but the cannon. *It has PA's anti-air missiles now (`sim/second.go`).*
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
     - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`. *Tried on 2026-12-28: a radar at 45 metal a second and up to two Artillery Turrets at 70 lost 53 of 80 games to the AI without them, so it has to use the blips first.*
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
@@ -644,7 +649,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   **Decisions made overnight** (for Ihsan to review):
   - TP-3: the computer opponent builds teleporters only on a planet where it has an outpost and has met an enemy, and sends as many units as the target takes instead of a whole wave. Whoever holds the home planet still wins.
   - TP-1: as in PA, a pair is linked by hand, each end has one link, and the two together use 2,000 energy a second for as long as they are linked, also when nobody walks. They close when energy runs short, and units wait in front.
-  - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon.
+  - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon. *Changed on Ihsan's word: it can, click only.*
   - TP-2: the Orbital Lander stays as it is, a one-way trip that brings its own fabricator for the same price. The transport is a unit of its own.
   - TP-2: a right-click on the ground sets the load down, where PA has an unload command. A move with Q keeps it aboard.
   - TP-1: small units go through faster than big ones: 100 Scrappers in 13 seconds, 60 Bulwarks in 30.
@@ -654,3 +659,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Buildings showed buttons for orders they can't carry out. Now a button is there, and its key works, only when somebody selected can: a factory has Rally point (it said Move) and Patrol, for the units it builds, and the Doomsday Silo has Launch once a missile is ready.
   - [ ] 👁 The line about the unit under the cursor (top left) can run into the alert banners.
   - [ ] `TestModels` takes several minutes and can hit Go's 10-minute limit on a busy machine.
+
+- **Overnight decisions, settled by Ihsan** (2026-12-28). He went through the choices above that differ from Planetary Annihilation. What isn't named here stays as it is.
+  - [x] **Commander's main gun: PA's 160 damage a second** (was 80, PA's damage per shot).
+  - [x] **The commander shoots at aircraft by itself**: PA's missiles, 400 damage a second, range 150. `-demo-stage antiair`.
+  - [x] **Death explosions keep hurting their own side**, commander's and titans', on purpose unlike PA.
+  - [x] **You see only your own landing zone**, so rivals have to be found.
+    - [ ] Follow-up: the computer opponents still know where everybody starts (`SetStarts`).
+  - [x] **The commander can build teleporters**, click only: D is its Uber Cannon.
+  - [x] The controls line in `CLAUDE.md` names the formation line (Ihsan approved the wording).
+  - [ ] **Two kinds of nuclear missiles from the same silo**: one for its own planet, one for the others.
+  - To judge in a match: whether the AI is too easy without radar, artillery and missiles; whether fighters that stop to shoot look parked; whether satellites end matches too cheaply after minute 18.

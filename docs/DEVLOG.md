@@ -1585,6 +1585,19 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What was built:** A transport that carries one land unit between planets or across one, and comes back. The load hangs visibly between its clamps.
 - **What worked:** A unit aboard is on no body, which is what a lander in flight already was, so targeting, orders and fog needed no new rules.
 - **What went wrong:** Ten transports sent to one point push each other away from it and never all get there, so each sets its load down below itself once it is close.
+
+## 2026-12-28 11:00 — Planet designer screen
+- **Session/branch:** client/planet-designer (cloud thread)
+- **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.
+- **What worked:** The preview is the match's own planet, drawn by the match's own renderer, so there is no second look to keep in step.
+- **What went wrong:** The first camera distance cut the largest planet off at the panel. The review found that an old "press Save again" could still replace a planet after more changes, that a planet still being made stayed in memory for the whole match, that Back lost the design, and that the verdict waited for the picture. A second one, of deleting and the questions, found that by keyboard the Enter that raised a question also dismissed it. All fixed.
+- **How I steered / corrected the agent:** none, overnight round. As a whole new screen it waited for Ihsan, who approved it after a video of it.
+
+## 2026-12-28 14:15 — AI-7: larger waves for long walks, tried and dropped
+- **Session/branch:** ai/long-marches (cloud thread, not merged)
+- **What was built:** Nothing that stays. One of 48 AI games on designed planets hadn't ended after 33 minutes, on the largest one. Traces of two such games showed equal armies of up to 480 a side meeting in the middle. The walk there is longer, so a wave grew with it, up to three times its size.
+- **What worked:** Writing down before the last test what would count as better. Over 100 paired games (seeds 101 to 200, 37 minutes each) 1 was unfinished with the change and 3 without, and the mean length was the same (20.9 and 20.8 minutes).
+- **What went wrong:** The first trials looked good (10 of 10 finished against 8 of 10), but were far too few for something that happens in about 3 of 100 games. Three settings that seemed to confirm each other had played nearly the same games, because the limit per wave bound in most launches, not the walk.
 - **How I steered / corrected the agent:** none, overnight round.
 
 ## 2026-12-28 - Nuclear missiles and the defence against them (R8)
@@ -1614,6 +1627,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing else that needed a fix.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - The Colossus on six legs
+- **Task:** remake the bot titan as a six-legged spider mech after a reference picture, without the gun on top.
+- **Worked:** all six legs are one mesh, bent to wherever each foot is, so six legs draw as cheaply as two did. The feet that are down stand still on the ground while the body moves over them, on slopes and when it turns, and the front pair rears up before a stomp and lands with the shock wave.
+- **Went wrong / limits:** the first hull was too slim for its legs. Working out 6,000 feet a frame took ten times as long as it does now; far away it looks the ground up once per titan instead of six times.
+- **Steering:** the two big feet looked awkward; six legs, low hull, high knees, clawed feet. After the first clip: legs that step one after another instead of three at a time, a little bigger (radius 23, was 20) and a little slower (11, was 13).
+
 ## 2026-12-28 16:00 — The hitch with four players, and the buttons on buildings
 - **Session/branch:** ai/hitch and client/building-buttons (cloud thread)
 - **What was built:** The computer opponents plan in turn instead of all at once, and buildings show only the buttons they can use.
@@ -1621,8 +1640,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** On small planets the longest ticks on the Mac are not work: the same tick of the same match takes 3 ms on a slower machine. They wait for something else, so this change helps large planets most.
 - **How I steered / corrected the agent:** none, overnight round.
 
-## 2026-12-28 - The Colossus on six legs
-- **Task:** remake the bot titan as a six-legged spider mech after a reference picture, without the gun on top.
-- **Worked:** all six legs are one mesh, bent to wherever each foot is, so six legs draw as cheaply as two did. The feet that are down stand still on the ground while the body moves over them, on slopes and when it turns, and the front pair rears up before a stomp and lands with the shock wave.
-- **Went wrong / limits:** the first hull was too slim for its legs. Working out 6,000 feet a frame took ten times as long as it does now; far away it looks the ground up once per titan instead of six times.
-- **Steering:** the two big feet looked awkward; six legs, low hull, high knees, clawed feet. After the first clip: legs that step one after another instead of three at a time, a little bigger (radius 23, was 20) and a little slower (11, was 13).
+## 2026-12-28 12:10 — The commander's guns, and landing zones nobody else sees
+- **Session/branch:** sim/commander-guns (cloud thread)
+- **What was built:** Four of the overnight decisions as Ihsan settled them. The commander's gun does PA's 160 damage a second, anti-air missiles fire beside it by themselves, it can build teleporters, and the landing screen shows only your own zone.
+- **What worked:** The second weapon is one field in the table and 50 lines beside the usual targeting. Sweep 1-40: 0 unfinished, 20 / 20, mean 16.6 min.
+- **What went wrong:** The 80 came from our own table, which had taken PA's damage per shot for its damage per second. A build menu's letters come before the other hotkeys, so the teleporter would have taken the Uber Cannon's D; next to a special weapon that letter is left out now. Review found that scouts circling the commander drew its missiles away from bombers; it turns to what can hurt it now. A computer opponent's commander, killing more now, also followed the wreckage from pile to pile out to the front; it collects only near its base now.
+- **How I steered / corrected the agent:** Ihsan got the overnight choices that differ from Planetary Annihilation as a list and answered each: death explosions keep hurting friends, and nuclear missiles become two kinds (next).

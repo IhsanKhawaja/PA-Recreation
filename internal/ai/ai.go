@@ -300,10 +300,10 @@ type contact struct {
 	owner     protocol.PlayerID
 }
 
-// canHit reports whether def's weapon can hit something on layer l.
+// canHit reports whether one of def's weapons can hit something on layer l.
 func canHit(def protocol.DefID, l protocol.Layer) bool {
 	d := defs.Get(def)
-	return d != nil && d.Weapon.Range > 0 && d.Weapon.TargetLayers.Has(l)
+	return d != nil && d.Hits(l)
 }
 
 // Player is one AI-controlled player.

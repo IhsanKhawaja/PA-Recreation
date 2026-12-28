@@ -157,8 +157,8 @@ func (w *World) land() {
 	w.updateVision()
 }
 
-// landingState is the phase as viewer sees it: everybody's zone, but only its
-// own choice of spot.
+// landingState is the phase as viewer sees it: its own zone and spot. Where the
+// others land it has to find out (viewer 0 sees them all).
 func (w *World) landingState(viewer protocol.PlayerID) protocol.LandingState {
 	l := &w.landing
 	if !l.on {
@@ -167,12 +167,11 @@ func (w *World) landingState(viewer protocol.PlayerID) protocol.LandingState {
 	pl := w.Bodies[0].Terrain
 	s := protocol.LandingState{On: true, TicksLeft: l.left}
 	for _, z := range l.zones {
-		p := protocol.LandingZone{Player: z.player, Body: w.Bodies[0].ID, Center: z.center.Scale(pl.HeightAt(z.center)),
-			Radius: z.radius, Cells: z.cells, Chosen: z.chosen}
-		if viewer == 0 || viewer == z.player {
-			p.Spot = z.spot.Scale(pl.HeightAt(z.spot))
+		if viewer != 0 && viewer != z.player {
+			continue
 		}
-		s.Zones = append(s.Zones, p)
+		s.Zones = append(s.Zones, protocol.LandingZone{Player: z.player, Body: w.Bodies[0].ID, Center: z.center.Scale(pl.HeightAt(z.center)),
+			Radius: z.radius, Cells: z.cells, Spot: z.spot.Scale(pl.HeightAt(z.spot)), Chosen: z.chosen})
 	}
 	return s
 }

@@ -1,8 +1,6 @@
 package client
 
 import (
-	"strconv"
-
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -16,6 +14,7 @@ const (
 	mmOff mainMenuScreen = iota // in a real game
 	mmMain
 	mmSetup
+	mmDesign // the planet designer (designer.go)
 )
 
 // menuAction is a button clicked this frame, run at the start of the next.
@@ -29,6 +28,8 @@ const (
 	maStart
 	maBack
 	maReturn // game over: Return to menu
+	maDesign // setup: open the planet designer
+	maUse    // designer: play on this planet
 )
 
 type mainMenu struct {
@@ -38,6 +39,8 @@ type mainMenu struct {
 	action    menuAction
 	ui        setupUI
 	focus     focusRing // the main menu's buttons, for the keyboard
+	design    designer  // designer.go
+	notice    string    // setup: why the match can't start
 }
 
 // top is the screen showing (mmOff when the menu is closed).
@@ -69,6 +72,13 @@ func (m *mainMenu) reset(s mainMenuScreen) {
 // menuEscape is Esc (or Back) on the menu: an open dropdown closes first,
 // otherwise the screen stack pops.
 func (a *App) menuEscape() {
+	if d := &a.menu.design; a.menu.top() == mmDesign && (d.saved.Open || d.ask != nil) {
+		d.saved.Open = false
+		if d.ask != nil {
+			d.unask()
+		}
+		return
+	}
 	if a.menu.ui.openDropdown() != nil {
 		a.menu.ui.closeDropdowns()
 		return
@@ -76,6 +86,12 @@ func (a *App) menuEscape() {
 	a.menu.pop()
 	a.menu.ui.focus.Cur = -1
 	a.menu.seedFocus = false
+	if a.menu.top() == mmMain {
+		a.menu.design.preview.drop()
+		if a.menu.design.backdrop {
+			a.returnToMenu() // the battle instead of the planet
+		}
+	}
 }
 
 // menuOn reports whether the main menu or setup screen is showing.
@@ -109,42 +125,72 @@ func (a *App) menuFrame() {
 	case maPlay:
 		a.menu.push(mmSetup)
 		a.menu.ui = newSetupUI()
+		a.menu.notice = ""
 	case maBack:
 		a.menuEscape()
 	case maSettings:
 		a.pause.screen = menuSettings
 	case maQuit:
-		a.quit = true
+		a.quitMenu()
 	case maStart:
 		if a.cfg.NewGame == nil {
 			return
 		}
-		st := a.menu.setup
-		if v, err := strconv.ParseUint(st.seedText, 10, 64); err == nil {
-			st.Seed = v
+		st := a.menu.setup.parsed()
+		if st.Designed && a.cfg.PreviewPlanet != nil { // the seed or the players may have changed since
+			if _, err := a.cfg.PreviewPlanet(st)(); err != nil {
+				a.menu.notice = sentence(err)
+				return
+			}
 		}
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
 		a.menu.reset(mmOff)
+		a.resetMenuView()                   // not as the designer left it
 		a.FocusOwnCommander(!st.Spectate()) // G13: spectating only centers
 	case maReturn:
 		a.returnToMenu()
+	case maDesign:
+		a.openDesigner()
+	case maUse:
+		a.useDesign()
 	}
 	// Closing Settings from the main menu goes back to the menu, not the pause menu.
 	if a.menuOn() && a.pause.screen == menuPause {
 		a.pause.screen = menuClosed
 	}
-	if a.menuOn() && a.menu.seedFocus {
-		for c := rl.GetCharPressed(); c != 0; c = rl.GetCharPressed() {
-			if c >= '0' && c <= '9' && len(a.menu.setup.seedText) < 19 {
-				a.menu.setup.seedText += string(rune(c))
+	switch {
+	case !a.menuOn():
+	case a.menu.top() == mmDesign:
+		a.designFrame()
+	default:
+		a.takeDesign(a.menu.design.preview.poll()) // one asked for just before leaving the designer
+		if old := a.menu.setup.seedText; a.menu.seedFocus {
+			if a.menu.setup.seedText = typed(old, maxSeedText, isDigit); a.menu.setup.seedText != old {
+				a.menu.notice = ""
 			}
 		}
-		if (rl.IsKeyPressed(rl.KeyBackspace) || rl.IsKeyPressedRepeat(rl.KeyBackspace)) && len(a.menu.setup.seedText) > 0 {
-			t := a.menu.setup.seedText
-			a.menu.setup.seedText = t[:len(t)-1]
+	}
+}
+
+// maxSeedText is the most digits of a seed that always fit a uint64.
+const maxSeedText = 19
+
+func isDigit(r rune) bool { return r >= '0' && r <= '9' }
+
+// typed is s after this frame's typing: the characters ok allows, up to most
+// of them, and Backspace.
+func typed(s string, most int, ok func(rune) bool) string {
+	t := []rune(s)
+	for c := rl.GetCharPressed(); c != 0; c = rl.GetCharPressed() {
+		if ok(rune(c)) && len(t) < most {
+			t = append(t, rune(c))
 		}
 	}
+	if (rl.IsKeyPressed(rl.KeyBackspace) || rl.IsKeyPressedRepeat(rl.KeyBackspace)) && len(t) > 0 {
+		t = t[:len(t)-1]
+	}
+	return string(t)
 }
 
 // loadGame swaps in a different game (new terrain too): planet meshes are
@@ -153,15 +199,23 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 	if a.lookOn() {
 		drawLoading("Loading...")
 	}
+	a.dropBackdrop() // designer.go
+	a.swapGame(s, terrain, func() {
+		for _, td := range terrain {
+			a.addPlanet(td)
+		}
+	})
+}
+
+// swapGame puts another game in place of this one; add makes its planets.
+func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.unloadPlanets()
 	a.terrain = terrain
 	a.step.drop()
 	a.sim = s
 	a.curr = a.snapshot()
 	a.prev = a.curr
-	for _, td := range a.terrain {
-		a.addPlanet(td)
-	}
+	add()
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
 	a.acc = 0
@@ -230,8 +284,12 @@ func (a *App) drawMainMenu() {
 		return // Settings is drawn by drawPauseMenu
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 70))
 	cx := sw / 2
+	if a.menu.top() == mmDesign {
+		a.drawDesigner(sh) // designerdraw.go
+		return
+	}
+	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 70))
 	title := "ORBITFALL"
 	rl.DrawText(title, cx-rl.MeasureText(title, 80)/2, sh/5, 80, rl.NewColor(230, 236, 255, 255))
 	bw, bh := int32(280), int32(48)
@@ -266,7 +324,7 @@ func newMainMenu(on bool, demo string) mainMenu {
 	m := mainMenu{setup: defaultSetup(), ui: newSetupUI(), focus: newFocusRing(len(mainButtons))}
 	if on {
 		m.reset(mmMain)
-		m.demoSetup(demo) // skirmish.go
+		m.demoSetup(demo) // skirmish.go; the designer's: designer.go
 	}
 	return m
 }

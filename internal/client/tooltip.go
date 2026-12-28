@@ -98,6 +98,10 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		}
 		add(tipPlain, "Range %s   Hits %s", num(d.WeaponRange), layerList(d.TargetLayers.Layers()))
 	}
+	if d.SecondRange > 0 {
+		add(tipPlain, "Second gun: %s dmg/hit, %s DPS", num(d.SecondDamage), num(d.SecondDPS))
+		add(tipPlain, "Range %s   Hits %s", num(d.SecondRange), layerList(d.SecondLayers.Layers()))
+	}
 	if d.Magazine > 0 {
 		add(tipPlain, "Holds %d", d.Magazine)
 	}
