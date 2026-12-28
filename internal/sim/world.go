@@ -122,6 +122,7 @@ type World struct {
 	gameOverTick uint64            // Tick() right after the Step that ended the game
 
 	pathRequests uint64              // A* searches run so far (movement.go); stats and tests only
+	paths        pathScratch         // this tick's path searches (movement.go)
 	sep          separation          // separation scratch, reused every tick (avoidance.go)
 	builds       []BuildJob          // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 	cgrid        combatGrid          // target-search scratch, rebuilt every tick (combat.go)

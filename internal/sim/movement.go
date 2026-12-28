@@ -1,8 +1,13 @@
 package sim
 
 import (
+	"fmt"
 	"math"
+	"runtime"
+	"sync"
+	"sync/atomic"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
@@ -121,17 +126,12 @@ const (
 // reachable cell instead.
 func (w *World) updateMovement() {
 	w.indexSolids()
+	w.findPaths() // the searches this tick's planPath calls need, all at once
 	for _, u := range w.Units {
-		if u.Def.Speed <= 0 || len(u.Orders) == 0 {
+		if !u.steers() {
 			continue
 		}
 		o := u.Orders[0]
-		if o.Kind != OrderMove && o.Kind != OrderAttackMove && o.Kind != OrderEngage {
-			continue
-		}
-		if o.Kind == OrderAttackMove && u.combat.target != 0 {
-			continue // engaging (combat.go): hold position, resume when the target is gone
-		}
 		b := w.Body(u.Body)
 		if b == nil || b.Terrain == nil || o.Body != u.Body {
 			u.popOrder()
@@ -139,7 +139,7 @@ func (w *World) updateMovement() {
 		}
 		if !u.move.planned {
 			w.planPath(u, b, o.Pos)
-		} else if u.move.blocked >= ReplanAfter && u.move.replans < MaxReplans {
+		} else if u.replans() {
 			u.move.replans++
 			u.move.blocked = 0
 			w.planPath(u, b, o.Pos)
@@ -168,6 +168,126 @@ func (w *World) updateMovement() {
 	w.separate()
 }
 
+// steers reports whether u follows a movement order this tick.
+func (u *Unit) steers() bool {
+	if u.Def.Speed <= 0 || len(u.Orders) == 0 {
+		return false
+	}
+	switch u.Orders[0].Kind {
+	case OrderMove, OrderEngage:
+		return true
+	case OrderAttackMove:
+		return u.combat.target == 0 // else engaging (combat.go): hold position, resume when the target is gone
+	}
+	return false
+}
+
+// replans reports whether u, on a planned path, needs a fresh one.
+func (u *Unit) replans() bool { return u.move.blocked >= ReplanAfter && u.move.replans < MaxReplans }
+
+// pathKey is what a path search depends on, besides the body's nav mesh.
+type pathKey struct {
+	body     protocol.BodyID
+	layer    protocol.Layer
+	from, to int32
+}
+
+// pathJob is one search of findPaths.
+type pathJob struct {
+	key  pathKey
+	mesh *nav.Mesh
+	path nav.Path
+}
+
+// pathScratch is findPaths' reusable state. found is only ever looked up,
+// never ranged over.
+type pathScratch struct {
+	jobs  []pathJob
+	found map[pathKey]int
+}
+
+// findPaths runs every path search this tick's movement will ask planPath for,
+// before any unit moves. An army given one order plans hundreds of paths in
+// one tick, by far the longest ticks of a big battle. The searches only read
+// the nav mesh and where the units stand, and a unit's own step cannot change
+// another's search, so they can share the processor's cores: each writes its
+// own slot, and the result is the same in whatever order they finish. Units in
+// the same cell with the same goal share one search.
+func (w *World) findPaths() {
+	s := &w.paths
+	s.jobs = s.jobs[:0]
+	clear(s.found)
+	for _, u := range w.Units {
+		if !u.steers() || u.move.planned && !u.replans() || !nav.Paths(u.Layer) {
+			continue
+		}
+		o := &u.Orders[0]
+		b := w.Body(u.Body)
+		if b == nil || b.Terrain == nil || b.Nav == nil || o.Body != u.Body {
+			continue
+		}
+		goal := o.Pos.Norm()
+		if goal == (mathx.Vec3{}) {
+			continue
+		}
+		k := pathKey{u.Body, u.Layer, u.Cell, b.Terrain.CellAt(goal)}
+		if _, ok := s.found[k]; ok {
+			continue
+		}
+		if s.found == nil {
+			s.found = map[pathKey]int{}
+		}
+		s.found[k] = len(s.jobs)
+		s.jobs = append(s.jobs, pathJob{key: k, mesh: b.Nav})
+	}
+	parallel(len(s.jobs), func(i int) {
+		j := &s.jobs[i]
+		j.path = j.mesh.FindPath(j.key.layer, j.key.from, j.key.to)
+	})
+}
+
+// findPath is Nav.FindPath, from findPaths' results when it is there.
+func (w *World) findPath(b *Body, layer protocol.Layer, from, to int32) nav.Path {
+	if i, ok := w.paths.found[pathKey{b.ID, layer, from, to}]; ok {
+		return w.paths.jobs[i].path
+	}
+	return b.Nav.FindPath(layer, from, to)
+}
+
+// parallel calls f(0) to f(n-1), spread over the processor's cores. f must not
+// write anything another call reads. A panic in f comes out of parallel, as in
+// a plain loop.
+func parallel(n int, f func(i int)) {
+	workers := min(runtime.GOMAXPROCS(0), n)
+	if workers <= 1 {
+		for i := range n {
+			f(i)
+		}
+		return
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	var failed atomic.Value
+	run := func() {
+		defer func() {
+			if v := recover(); v != nil {
+				failed.CompareAndSwap(nil, fmt.Sprint(v))
+			}
+		}()
+		for i := int(next.Add(1)) - 1; i < n; i = int(next.Add(1)) - 1 {
+			f(i)
+		}
+	}
+	for range workers - 1 {
+		wg.Go(run)
+	}
+	run()
+	wg.Wait()
+	if v := failed.Load(); v != nil {
+		panic(v)
+	}
+}
+
 // planPath computes u's waypoints toward target for the current order. Called
 // once per order. Land and naval units path over the body's nav mesh; if the
 // target is reachable the final waypoint is the exact ordered point, otherwise
@@ -187,7 +307,7 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 		return
 	}
 	w.pathRequests++
-	p := b.Nav.FindPath(u.Layer, u.Cell, b.Terrain.CellAt(goal))
+	p := w.findPath(b, u.Layer, u.Cell, b.Terrain.CellAt(goal))
 	path := make([]mathx.Vec3, 0, len(p.Waypoints)+1)
 	for _, c := range p.Waypoints {
 		path = append(path, b.Terrain.Cells[c])

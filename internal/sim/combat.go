@@ -231,6 +231,31 @@ func (w *World) buildCombatGrid() {
 	slices.SortStableFunc(g.entries, func(a, b combatEntry) int { return cmp.Compare(a.key, b.key) })
 }
 
+// seek returns the first entry at or after from whose key is at least key,
+// for a loop whose keys only grow: the next column is nearly always a few
+// entries on, so it steps out from where the last one ended in doubling
+// strides instead of searching the whole grid again.
+func (g *combatGrid) seek(from int, key uint64) int {
+	e := g.entries
+	if from >= len(e) || e[from].key >= key {
+		return from
+	}
+	lo, step := from, 1 // e[lo].key < key
+	for lo+step < len(e) && e[lo+step].key < key {
+		lo += step
+		step *= 2
+	}
+	hi := min(lo+step, len(e)) // the answer is in (lo, hi]
+	for lo+1 < hi {
+		if m := int(uint(lo+hi) / 2); e[m].key < key {
+			lo = m
+		} else {
+			hi = m
+		}
+	}
+	return hi
+}
+
 // validTarget reports whether u's weapon may shoot t at all (ignoring range):
 // an enemy, alive, on the same body, on a layer the weapon targets. Units in
 // interplanetary transit (Body 0) are on no body: they neither shoot nor get shot.
@@ -312,8 +337,8 @@ func (w *World) acquire(u *Unit) *Unit {
 // scan searches the combat grid around u. It returns the best valid enemy in
 // weapon range and, when sight is set, the best valid enemy within sight
 // range other than skip (for engagement). Only grid cells within reach are
-// visited, one binary search per (target layer, x, y) column, so the cost is
-// bounded by the reach, not the number of units.
+// visited, one seek per (target layer, x, y) column, so the cost is bounded by
+// the reach, not the number of units.
 func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSight *Unit) {
 	g := &w.cgrid
 	wp := &u.Def.Weapon
@@ -326,12 +351,12 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 	cx, cy, cz := combatCellOf(from)
 	var rng, sig pick
 	for _, layer := range wp.TargetLayers.Layers() {
+		j := 0
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(u.Body, layer, cx+dx, cy+dy, cz-n)
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
-				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
+				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
 					if !validTarget(u, t) {
 						continue
@@ -621,12 +646,12 @@ func (w *World) alertNear(v, at *Unit) {
 	from := v.rangePos()
 	cx, cy, cz := combatCellOf(from)
 	for _, layer := range [...]protocol.Layer{protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir} {
+		j := 0
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(v.Body, layer, cx+dx, cy+dy, cz-n)
 				hi := gridKey(v.Body, layer, cx+dx, cy+dy, cz+n)
-				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
+				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					u := g.entries[j].u
 					if u == v || u.Owner != v.Owner || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
 						continue

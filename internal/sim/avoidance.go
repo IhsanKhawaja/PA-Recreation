@@ -294,25 +294,12 @@ func (w *World) separate() {
 	clear(s.crowded)
 
 	// Read phase.
-	for i := range s.entries {
-		e := s.entries[i]
-		if e.u.Def.Speed <= 0 {
-			continue // structures are not pushed
+	const chunk = 64
+	parallel((len(s.entries)+chunk-1)/chunk, func(k int) { // entry i only writes push[i] and crowded[i]
+		for i := k * chunk; i < min((k+1)*chunk, len(s.entries)); i++ {
+			s.pushOn(i)
 		}
-		// 9 columns of 3 cells each: one binary search per column.
-		for dx := int32(-1); dx <= 1; dx++ {
-			for dy := int32(-1); dy <= 1; dy++ {
-				lo := gridKey(e.u.Body, e.u.Layer, e.cx+dx, e.cy+dy, e.cz-1)
-				hi := gridKey(e.u.Body, e.u.Layer, e.cx+dx, e.cy+dy, e.cz+1)
-				j, _ := slices.BinarySearchFunc(s.entries, lo, func(e sepEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(s.entries) && s.entries[j].key <= hi; j++ {
-					if j != i {
-						s.interact(i, j)
-					}
-				}
-			}
-		}
-	}
+	})
 
 	// Write phase.
 	for i, e := range s.entries {
@@ -342,6 +329,27 @@ func (w *World) separate() {
 		}
 		if w.passableStep(u, b, dir) {
 			w.place(u, b, dir, u.Forward)
+		}
+	}
+}
+
+// pushOn is the read phase for entry i: the push from everything it touches.
+func (s *separation) pushOn(i int) {
+	e := s.entries[i]
+	if e.u.Def.Speed <= 0 {
+		return // structures are not pushed
+	}
+	// 9 columns of 3 cells each: one binary search per column.
+	for dx := int32(-1); dx <= 1; dx++ {
+		for dy := int32(-1); dy <= 1; dy++ {
+			lo := gridKey(e.u.Body, e.u.Layer, e.cx+dx, e.cy+dy, e.cz-1)
+			hi := gridKey(e.u.Body, e.u.Layer, e.cx+dx, e.cy+dy, e.cz+1)
+			j, _ := slices.BinarySearchFunc(s.entries, lo, func(e sepEntry, k uint64) int { return cmp.Compare(e.key, k) })
+			for ; j < len(s.entries) && s.entries[j].key <= hi; j++ {
+				if j != i {
+					s.interact(i, j)
+				}
+			}
 		}
 	}
 }

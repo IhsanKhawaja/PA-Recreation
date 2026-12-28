@@ -10,13 +10,15 @@
 // Air and orbital layers never path: they get the target as their only waypoint.
 //
 // Pure, deterministic Go: no wall clock, no rand, no map iteration. Ties are
-// broken by cell index. A Mesh reuses internal scratch buffers, so it is not
-// safe for concurrent FindPath calls; the sim calls it from the tick goroutine.
+// broken by cell index. FindPath only reads the Mesh (its scratch buffers come
+// from a pool), so any number of searches may run at once, each with the same
+// result as on its own. SetAvoid must not run at the same time as a search.
 package nav
 
 import (
 	"math"
 	"slices"
+	"sync"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -80,7 +82,12 @@ type Mesh struct {
 	land      layerGraph
 	naval     layerGraph
 
-	s search
+	// steps are the great-circle angles to each cell's neighbors, in
+	// neighbors' order; cell c's start at first[c].
+	steps []float64
+	first []int32
+
+	pool sync.Pool // *search
 }
 
 // FromPlanet builds the navigation mesh of a generated planet.
@@ -113,12 +120,14 @@ func NewLayers(cells []mathx.Vec3, neighbors [][]int32, land, naval []bool, loc 
 	m.naval = m.label(slices.Clone(naval))
 
 	n := len(cells)
-	m.s = search{
-		g:      make([]float64, n),
-		parent: make([]int32, n),
-		stamp:  make([]uint32, n),
-		closed: make([]uint32, n),
+	m.first = make([]int32, n)
+	for i, c := range cells {
+		m.first[i] = int32(len(m.steps))
+		for _, nb := range neighbors[i] {
+			m.steps = append(m.steps, arc(c, cells[nb]))
+		}
 	}
+	m.pool.New = func() any { return newSearch(n) }
 	return m
 }
 
@@ -254,7 +263,9 @@ func (m *Mesh) FindPath(layer protocol.Layer, from, to int32) Path {
 		reached = false
 	}
 
-	cells := m.astar(g, start, goal)
+	s := m.pool.Get().(*search)
+	cells := m.astar(s, g, start, goal)
+	m.pool.Put(s)
 	if start != from {
 		// Prepend the real start so smoothing's first segment begins where the unit is.
 		cells = append([]int32{from}, cells...)

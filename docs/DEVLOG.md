@@ -1330,6 +1330,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **First numbers (cloud computer, simulation only, no sharing of work between cores):** 1,000 small units 8.6 ms a tick on average and 44 at worst; 1,000 titans 12 and 194. The peaks are path searches when a whole army gets one order, and fog of war every fourth tick.
 - **Steering:** none during the task.
 
+## 2026-12-28 - Simulation speed at horde size
+- **Task:** the first fixes after the horde test. Its slowest ticks came from path searches when a whole army gets one order, and from fog of war.
+- **Worked:** same results to the bit (state hashes and the 40-seed sweep match main). (1) All path searches of a tick run at once on every core before anything moves (`findPaths`); a nav mesh can now be searched from several goroutines, keeps its edge lengths, and remembers distances to a shared goal. (2) Fog of war floods outward from a whole team instead of stamping each unit's circle (`vision.Stamper.Union`), with a test that it gives exactly the same cells; the client's fog uses it too. (3) The read half of pushing units apart runs in parallel, and the target scan steps from column to column instead of searching from scratch.
+- **Numbers (cloud computer, 4 cores, ms per tick, mean / worst):** 1,000 small units 8.7 / 43 to 3.6 / 9; 200 large 1.6 / 10 to 0.8 / 4; 1,000 titans 12.2 / 197 to 4.7 / 49.
+- **Went wrong / limits:** the first idea for paths, one search from the goal shared by the group, would have changed which of two equally short paths a unit takes. Kept for later if the parallel searches are not enough.
+- **Steering:** none during the task.
+
 ## 2026-12-28 - R2b: splash damage, artillery arcs, bomb runs
 - **Task:** first item of the overnight Titans combat round: splash with falloff, arcing shells, and the three counter tests from PA_UNITS R2.
 - **Worked:** `Weapon` got `Splash`/`SplashRadius`/`SplashFull`, `Arc`, `Scatter` and `Burst`/`BurstGap`, all data. Splash and the hit test share the combat grid, so a bomb in a crowd of 1,000 costs about 2 µs. The Lobber and the Anvil have PA's real numbers now (palobby lists shell speed, bombs per stick and reload). Snapshots say what fired a shot and how far it splashes, so the client no longer guesses the shooter by distance. `-demo-stage NAME` stages combat scenes on a meadow with a fixed camera; `barrage` is the first.
