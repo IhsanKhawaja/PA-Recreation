@@ -511,7 +511,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up done: `TestFollowSpreadKeepsUpWithoutBlocking` was a test-setup artifact, not a sim bug (see DEVLOG 2026-12-04, follow test). The follow spacing itself could still use a look.
     - Follow-up: expose `MetalClusters` in `protocol.TerrainData` when G12 needs it on the client (additive).
     - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover. Done (ai/anti-air): a wave takes 1 Skyhook per 6 enemy air seen (max 2); AA Turrets at the base and beside extractors. Follow-up: seed 78 (41-80 sweep) still ends in a 40000-tick stalemate, on main too.
-  - [ ] **G12: landing phase** 🔒: random unique spawn zones near metal clusters, click to land (needs M3).
+  - [x] **G12: landing phase** 🔒👁: random unique spawn zones near metal clusters, click to land (needs M3). *Done in `sim/landing.go` and `client/landing.go`; additive `CmdLand` and `Snapshot.Landing`. simbench and the demos start at once as before; `-landing` turns it on without the menu.*
+    - [ ] Follow-up (G12): the commander simply appears. PA drops it from orbit in a pod; an entry with a dust cloud would fit.
+    - [ ] Follow-up (G12): a zone on the night side is hard to read; the phase could light it.
   - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
   - [x] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it. Energy Storage is now Y, Move is Q. Factories take a patrol as a patrol rally point.
     - Follow-up: the bottom help line (app.go) does not list Q move / P patrol yet (app.go was G13's file).
@@ -525,6 +527,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **V9: merged light-blue vision outline** for selected units 👁. Follow-up: the outline steps at the 5 Hz vision tick, so it lags a moving unit slightly.
 
   **Decisions made overnight** (for Ihsan to review in the morning):
+  - G12: the zone is centered on the metal cluster, not on the start, so whoever runs out of time lands on the fair start `spawn.go` picks beside the cluster and not on the metal in the middle. That spot is marked, and Enter takes it. With only AI opponents the game starts as soon as you choose. The AIs always take their marked spot, and as before they know where everybody starts. AI against AI skips the phase. You see everybody's zone, so you know roughly where each rival starts, which the fog hid before.
   - G15: too many units for one row stand in more rows behind the line, and a line too short for a big army is made longer, so it stands in a block. Aircraft and ships each get the whole line for themselves. Water and cliffs under the line are left out. A right-press may move 14 pixels (was 5) and still be a click; before, a small slip gave no order at all.
   - W1: setup sizes Small 45 / Medium 64 (default) / Large 80; `sim.DefaultFreq` stays 45 so simbench baselines are comparable. Sim cost at 80: ~192 µs/tick (AI vs AI).
   - CAM6+I3: the icon trigger keeps its pre-CAM6 curve and is stretched 2.3× from the closest zoom, so CAM6's tilt change doesn't move it. Checked to stay below MaxDist on every planet size and the moon.

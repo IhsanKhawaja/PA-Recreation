@@ -1464,6 +1464,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version gave every unit the nearest place by total distance. Rear rows then filled first and the units for the front row had to push through them: 39 of 120 never got to their places. Counting long ways more (squared distances) keeps the army's order, and all arrive. A review then found the edge cases: 500 units on a 5-unit line marched off in a column a quarter of the way around the planet, a ring put two units on one spot, and rows behind the line could stand in a lake.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 06:20 — G12: the landing phase
+- **Session/branch:** sim/landing (cloud thread)
+- **What was built:** A match from the setup screen opens over the player's landing zone, a circle around a metal cluster, with 30 seconds to click a spot. The commander comes down there and the game begins once everybody has chosen.
+- **What worked:** The commanders already exist during the phase and are only left out of snapshots, so IDs, the economy, the AI and every hash of a game without the phase stay as they were. The sim lists the cells that are open, and the client asks that list instead of repeating the rules; a test compares the two on 1,600 spots. Clicked through with a real mouse from the main menu to the landing.
+- **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
+- **How I steered / corrected the agent:** none, overnight round.
+
 ## 2026-12-28 - AI-5: ships, satellites and walking distance
 - **Task:** the loose ends of the computer opponent: ships parked out of range, satellites met too late, routes that ignored cliffs and water.
 - **Ships:** a fleet that can't reach the commander shells the buildings it can reach (`fleet.go`): about 39,000 metal of buildings destroyed by ships over 80 games, against 25,000 for the old AI.

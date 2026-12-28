@@ -1942,6 +1942,10 @@ func (d *Driver) Step(cmds []protocol.Command) {
 			if fog {
 				snap = vs.SnapshotFor(p.ID()) // each AI sees only what its team sees (G7)
 			}
+			if snap.Landing.On { // G12: every AI lands on the spot it is offered, which is a fair one
+				d.buf = append(d.buf, land(snap, p.ID())...)
+				continue
+			}
 			if i == 0 {
 				d.addBodies(snap)
 			}
@@ -1951,6 +1955,16 @@ func (d *Driver) Step(cmds []protocol.Command) {
 	d.last = d.buf
 	d.sim.Step(d.buf)
 	d.tick++
+}
+
+// land chooses player's offered spot in the landing phase, once.
+func land(snap protocol.Snapshot, player protocol.PlayerID) []protocol.Command {
+	for _, z := range snap.Landing.Zones {
+		if z.Player == player && !z.Chosen {
+			return []protocol.Command{{Player: player, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot}}
+		}
+	}
+	return nil
 }
 
 // addBodies hands each body's terrain to the AIs, once, if the sim is a
