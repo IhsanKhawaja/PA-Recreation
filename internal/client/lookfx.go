@@ -162,7 +162,7 @@ type lookFX struct {
 	mats     []rl.Matrix
 	order    []fxOrder
 	high     []rl.Matrix // what is above the clouds, when the camera is below them
-	cover    []float64   // how much of the window each puff covers
+	cover    []float64   // how much of the window each large puff covers
 	rng      uint64
 	trail    map[protocol.ProjectileID]mathx.Vec3 // where a missile last left smoke
 	kite     map[protocol.EntityID]float64        // seconds until a hitscan gun's next tracer
@@ -227,8 +227,7 @@ func (f *lookFX) count(n float64) int { return int(n*f.amount*f.thin(f.rank) + f
 // thin is the share of its puffs an effect of rank r gets: all of them until
 // what matters as much takes up two fifths of the room, then fewer, and none
 // from four fifths on. So in a
-// crowd every explosion is thinner, instead of most of them missing: its flash
-// and rings, which add asks for one by one, always find room.
+// crowd every explosion is thinner, instead of most of them missing.
 func (f *lookFX) thin(r fxRank) float64 {
 	n := 0
 	for _, k := range f.ranks[r:] {
@@ -263,7 +262,11 @@ func (f *lookFX) add(p puff) {
 // makeRoom takes a tenth of all puffs away for one that matters more than
 // they do, those closest to fading out first. It reports whether it could.
 func (f *lookFX) makeRoom() bool {
-	if f.rank == rankMinor {
+	below := 0
+	for _, n := range f.ranks[:f.rank] {
+		below += n
+	}
+	if below == 0 {
 		return false
 	}
 	const steps = 32
@@ -274,7 +277,7 @@ func (f *lookFX) makeRoom() bool {
 			n[gone(p)]++
 		}
 	}
-	want, from := max(1, f.limit/10), steps
+	want, from := min(below, max(1, f.limit/10)), steps
 	for sum := 0; from > 0 && sum < want; {
 		from--
 		sum += n[from]
@@ -339,7 +342,10 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 		fl = floor
 	}
 	f.add(puff{kind: fxFlash, body: body, p: p, s0: r * 3.6, s1: r * 4.6, life: 0.16 * big, col: colHot, a: 0.5})
-	f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 5, s1: r * 4, life: 0.4 * big, col: colFireLight, a: 0.4})
+	full := f.rnd() < 2*f.thin(f.rank) // when hundreds die at once, some get the flash alone, so that all have one
+	if full {
+		f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 5, s1: r * 4, life: 0.4 * big, col: colFireLight, a: 0.4})
+	}
 	f.light(lamp{body: body, p: p.Add(up.Scale(r * 0.8)), col: [3]float32{40, 19, 6.5}, reach: r * 9, life: 0.7 * big})
 	for range f.count(15 * big) {
 		f.add(puff{kind: fxFire, body: body, p: at(0.55), v: lift(13), s0: r * f.span(0.25, 0.5), s1: r * f.span(0.8, 1.35), life: f.span(0.45, 0.95) * big, age: -f.rnd() * 0.12, drag: 2.6, fall: -4, col: white3, a: 1, floor: fl})
@@ -359,7 +365,7 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 		f.chunks = append(f.chunks, chunk{body: body, p: at(0.5), v: lift(11).Add(up.Scale(7)), axis: f.ball().Norm(), w: f.span(-14, 14),
 			size: r * f.span(0.12, 0.3), life: f.span(3, 6), floor: floor, mesh: int(f.rnd() * 3), owner: int(owner) % len5, seed: float32(f.rnd())})
 	}
-	if !grounded {
+	if !grounded || !full {
 		return
 	}
 	g := up.Scale(floor + 0.25)
@@ -485,7 +491,11 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 		f.mushroom(body, p, nukeReach, floor, slope)
 		return
 	}
-	if s.style != shotUber {
+	switch s.style {
+	case shotUber:
+	case shotNuke: // shot down
+		defer f.as(rankNuke)()
+	default:
 		defer f.as(rankMinor)()
 	}
 	up := p.Norm()
@@ -1075,9 +1085,8 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 		p, c := &f.puffs[i], 0.0
 		if p.kind <= fxFire && p.age >= 0 {
 			d := a.bodyPos(p.body, alpha).Add(p.p).Sub(pos)
-			if c = windowShare(d.Dot(right), d.Dot(up), d.Dot(fwd), p.sizeNow(), wide, tall); c < largePuff {
-				c = 0
-			}
+			c = windowShare(d.Dot(right), d.Dot(up), d.Dot(fwd), p.sizeNow(), wide, tall)
+			c *= smoothstep(largePuff, 3*largePuff, c)
 			clouds += c
 		}
 		f.cover = append(f.cover, c)
@@ -1111,7 +1120,8 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 			axis = p.v
 		}
 		if f.cover[i] > 0 {
-			k := layerShown(p.seed, clouds)
+			// f.cover starts from nothing at largePuff, so a puff that grows past it fades instead of vanishing.
+			k := 1 - (1-layerShown(p.seed, clouds))*float32(math.Min(1, f.cover[i]/(3*largePuff)))
 			if k <= 0 {
 				continue
 			}

@@ -88,7 +88,9 @@ func (a *App) queueCombat(alpha float64) {
 	a.drawNukes(alpha)
 	if a.lookOn() {
 		a.look.fx.drawShots(a, alpha, a.frameDt)
-		a.look.fx.sort(a, alpha, a.camera3D())
+		if !a.skips("effects") {
+			a.look.fx.sort(a, alpha, a.camera3D())
+		}
 	}
 }
 

@@ -136,7 +136,7 @@ func TestEveryDeathShowsInCrowds(t *testing.T) {
 				}
 			}
 		}
-		if shown < deaths || q == QualityHigh && fires < 2*deaths { // Low has room for a flash, a glow and a ring each
+		if shown < deaths || q == QualityHigh && fires < 2*deaths { // Low has room for little more than the flashes
 			t.Errorf("%v: of %d deaths %d flash, with %d balls of fire in all", q, deaths, shown, fires)
 		}
 	}
@@ -182,6 +182,42 @@ func TestSmokeLayersBounded(t *testing.T) {
 		}
 		if layers <= mostLayers && math.Abs(sum-layers) > 1e-6 || sum > mostLayers*1.1 || layers <= 80 && sum < min(layers, mostLayers)*0.9 {
 			t.Errorf("%v layers of smoke become %v", layers, sum)
+		}
+	}
+}
+
+// A missile kills hundreds in one tick: each still flashes on High, a third of
+// them on Low, which has room for so many.
+func TestMassKill(t *testing.T) {
+	for q, want := range map[Quality]int{QualityLow: 200, QualityHigh: 595} {
+		f := crowdedFX(q, 4)
+		f.mushroom(1, fxSpot, nukeReach, 500, fxSpot.Norm())
+		n := 0
+		for range 600 {
+			was := len(f.puffs)
+			f.explode(1, fxSpot, 4, 500, fxSpot.Norm(), true, 1)
+			for _, p := range f.puffs[min(was, len(f.puffs)):] {
+				if p.kind == fxFlash && p.age == 0 {
+					n++
+					break
+				}
+			}
+		}
+		if n < want {
+			t.Errorf("%v: %d of 600 flash, want %d", q, n, want)
+		}
+	}
+}
+
+// BenchmarkMassKill is 600 units dying in one tick of a full battle.
+func BenchmarkMassKill(b *testing.B) {
+	for b.Loop() {
+		b.StopTimer()
+		f := crowdedFX(QualityHigh, 2)
+		f.mushroom(1, fxSpot, nukeReach, 500, fxSpot.Norm())
+		b.StartTimer()
+		for range 600 {
+			f.explode(1, fxSpot, 4, 500, fxSpot.Norm(), true, 1)
 		}
 	}
 }
