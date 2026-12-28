@@ -1591,7 +1591,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.
 - **What worked:** The preview is the match's own planet, drawn by the match's own renderer, so there is no second look to keep in step.
 - **What went wrong:** The first camera distance cut the largest planet off at the panel. The review found that an old "press Save again" could still replace a planet after more changes, that a planet still being made stayed in memory for the whole match, that Back lost the design, and that the verdict waited for the picture. A second one, of deleting and the questions, found that by keyboard the Enter that raised a question also dismissed it. All fixed.
-- **How I steered / corrected the agent:** none, overnight round. The pull request stays open for Ihsan, because it is a whole new screen.
+- **How I steered / corrected the agent:** none, overnight round. As a whole new screen it waited for Ihsan, who approved it after a video of it.
 
 ## 2026-12-28 14:15 — AI-7: larger waves for long walks, tried and dropped
 - **Session/branch:** ai/long-marches (cloud thread, not merged)

@@ -557,7 +557,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Planet designer** (overnight round, 2026-12-28; SCOPE.md section 2):
   - [x] **PD-1: planets as data.** `Config.Planet` takes a designed home planet (seed, size, water, relief, metal), checked so that everyone has land, metal and a way to the others, saved as JSON. `-planet FILE` plays one. Without it nothing changes.
-  - [ ] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Built; the pull request waits for Ihsan's look, because it is a new screen. Pictures at every window size in `docs/screenshots/planet-designer/`.*
+  - [x] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Approved by Ihsan after a video of it. Pictures at every window size in `docs/screenshots/planet-designer/`.*
     - [x] Deleting a saved planet, and a question before changes that aren't saved are dropped or another planet is replaced.
     - [ ] Follow-up (PD-1): about 3 in 100 AI matches on the largest planet are still going after 37 minutes: equal armies grind each other down in the middle. Larger waves for longer walks (branch `ai/long-marches`) were tried and made no clear difference over 100 paired games.
     - [ ] Follow-up (PD-2): designing the moons, sliders for plateaus and ravines, and biomes.
