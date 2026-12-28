@@ -1,0 +1,503 @@
+package client
+
+import (
+	"encoding/hex"
+	"fmt"
+	"hash/fnv"
+	"math"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// The planet designer (PD-2): a screen of the main menu, opened from the
+// setup screen, with sliders for what a planetspec.Spec holds. The planet
+// itself turns beside them, drawn as in a match. This file is the logic and
+// the preview; designerdraw.go is the layout and drawing.
+
+// Tab order of the designer.
+const (
+	dsSaved = iota
+	dsName
+	dsSeed
+	dsRandom
+	dsSliders // one per designSliders
+	dsSave    = dsSliders + len(designSliders)
+	dsBack    = dsSave + 1
+	dsUse     = dsBack + 1
+	dsCount   = dsUse + 1
+)
+
+// designSlider is one number of a Spec.
+type designSlider struct {
+	label string
+	r     planetspec.Range
+	step  float64
+	get   func(*planetspec.Spec) float64
+	set   func(*planetspec.Spec, float64)
+	show  func(float64) string
+}
+
+func designPercent(v float64) string { return fmt.Sprintf("%.0f%%", 100*v) }
+func designWhole(v float64) string   { return fmt.Sprintf("%.0f", v) }
+
+var designSliders = [4]designSlider{
+	{"Size", planetspec.RadiusRange, 50, func(s *planetspec.Spec) float64 { return s.Radius }, func(s *planetspec.Spec, v float64) { s.Radius = v }, designWhole},
+	{"Water", planetspec.WaterRange, 0.05, func(s *planetspec.Spec) float64 { return s.Water }, func(s *planetspec.Spec, v float64) { s.Water = v }, designPercent},
+	{"Mountains", planetspec.ReliefRange, 0.01, func(s *planetspec.Spec) float64 { return s.Relief }, func(s *planetspec.Spec, v float64) { s.Relief = v }, designPercent},
+	{"Metal spots", planetspec.MetalRange, 2, func(s *planetspec.Spec) float64 { return float64(s.Metal) }, func(s *planetspec.Spec, v float64) { s.Metal = int(v) }, designWhole},
+}
+
+// savedPlanet is a planet file.
+type savedPlanet struct {
+	path string
+	spec planetspec.Spec
+}
+
+// designer is the designer's state.
+type designer struct {
+	spec     planetspec.Spec
+	seedText string
+
+	files  []savedPlanet // newest first; saved lists them after "New planet"
+	dir    string        // where they are; "" = nowhere to save
+	path   string        // the file spec came from or was saved to
+	ask    string        // the file Save has asked about replacing
+	note   string        // what the last button did
+	bad    bool          // note is a problem
+	focus  focusRing
+	saved  Dropdown
+	name   wRect
+	seed   wRect
+	random Button
+	slider [len(designSliders)]Slider
+	save   Button
+	back   Button
+	use    Button
+
+	preview  designPreview
+	backdrop bool // the designed planet is what the menu shows, instead of a battle
+}
+
+// maxListed is how many saved planets the list shows; more wouldn't fit the
+// smallest window.
+const maxListed = 10
+
+// open shows spec, with the planets saved in dir to choose from.
+func (d *designer) open(spec planetspec.Spec, dir string) {
+	keep, back := d.preview, d.backdrop
+	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back,
+		random: Button{Label: "Random"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
+	for i, s := range designSliders {
+		d.slider[i] = Slider{Min: s.r.Min, Max: s.r.Max, Step: s.step}
+	}
+	d.set(spec)
+	d.list()
+	for _, f := range d.files {
+		if f.spec == spec {
+			d.path = f.path
+		}
+	}
+	d.show()
+}
+
+// set replaces the whole planet.
+func (d *designer) set(s planetspec.Spec) {
+	d.spec, d.seedText = s, strconv.FormatUint(s.Seed, 10)
+	d.ask, d.note, d.bad = "", "", false
+}
+
+// list reads the saved planets. A file that isn't one is left out.
+func (d *designer) list() {
+	d.files = nil
+	if d.dir == "" {
+		return
+	}
+	names, _ := filepath.Glob(filepath.Join(d.dir, "*.json"))
+	when := map[string]time.Time{}
+	for _, p := range names {
+		s, err := planetspec.Load(p)
+		if err != nil {
+			continue
+		}
+		if st, err := os.Stat(p); err == nil {
+			when[p] = st.ModTime()
+		}
+		d.files = append(d.files, savedPlanet{p, s})
+	}
+	slices.SortStableFunc(d.files, func(a, b savedPlanet) int { return when[b.path].Compare(when[a.path]) })
+	d.files = d.files[:min(len(d.files), maxListed)]
+}
+
+// show makes the widgets show the planet.
+func (d *designer) show() {
+	d.saved.Options, d.saved.Sel = []string{"New planet"}, 0
+	for i, f := range d.files {
+		d.saved.Options = append(d.saved.Options, f.spec.Name)
+		if f.path == d.path {
+			d.saved.Sel = i + 1
+		}
+	}
+	for i, s := range designSliders {
+		d.slider[i].Value = s.get(&d.spec)
+	}
+}
+
+// newPlanet is the usual planet with a random seed.
+func newPlanet() planetspec.Spec {
+	s := planetspec.Default()
+	s.Seed = rand.Uint64N(1_000_000)
+	return s
+}
+
+// update runs one frame of input and returns maBack or maUse when that button
+// fired. Typing is type's.
+func (d *designer) update(in wInput) menuAction {
+	d.show()
+	act := maNone
+	rest := in
+	if d.saved.Open { // it owns the mouse and the keys
+		rest = in.noMouse()
+		rest.Keys = nil
+	} else {
+		d.focus.Update(in)
+		if in.Pressed {
+			d.focus.Cur = -1 // a click on a widget focuses it below
+			switch {
+			case d.name.contains(in.MouseX, in.MouseY):
+				d.focus.Cur = dsName
+			case d.seed.contains(in.MouseX, in.MouseY):
+				d.focus.Cur = dsSeed
+			}
+		}
+	}
+	if r := d.saved.Update(in, d.focus.Cur == dsSaved); r.Changed {
+		if i := d.saved.Sel - 1; i >= 0 {
+			d.set(d.files[i].spec)
+			d.path = d.files[i].path
+		} else {
+			d.set(newPlanet())
+			d.path = ""
+		}
+	} else if r.Clicked {
+		d.focus.Cur = dsSaved
+	}
+	if d.random.Update(rest, d.focus.Cur == dsRandom).Fired {
+		d.spec.Seed = rand.Uint64N(1_000_000)
+		d.seedText = strconv.FormatUint(d.spec.Seed, 10)
+		d.focus.Cur, d.note = dsRandom, ""
+	}
+	for i, s := range designSliders {
+		r := d.slider[i].Update(rest, d.focus.Cur == dsSliders+i)
+		if r.Clicked {
+			d.focus.Cur = dsSliders + i
+		}
+		if r.Changed {
+			s.set(&d.spec, math.Round(d.slider[i].Value*1000)/1000)
+			d.note = ""
+		}
+	}
+	if d.save.Update(rest, d.focus.Cur == dsSave).Fired {
+		d.focus.Cur = dsSave
+		d.store()
+	}
+	if d.back.Update(rest, d.focus.Cur == dsBack).Fired {
+		act = maBack
+	}
+	if d.use.Update(rest, d.focus.Cur == dsUse).Fired {
+		if d.spec.Check() == nil {
+			act = maUse
+		}
+	}
+	d.show()
+	return act
+}
+
+// nameRune reports whether the game's font can show r in a name.
+func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) }
+
+// type is a frame's typing into the field that has the focus: change gets the
+// field's text, its most characters and which it takes.
+func (d *designer) typing(change func(s string, most int, ok func(rune) bool) string) {
+	if d.saved.Open {
+		return
+	}
+	switch d.focus.Cur {
+	case dsName:
+		if s := change(d.spec.Name, planetspec.MaxName, nameRune); s != d.spec.Name {
+			d.spec.Name, d.ask, d.note = s, "", ""
+		}
+	case dsSeed:
+		if s := change(d.seedText, maxSeedText, isDigit); s != d.seedText {
+			d.seedText, d.note = s, ""
+			if v, err := strconv.ParseUint(s, 10, 64); err == nil {
+				d.spec.Seed = v
+			}
+		}
+	}
+}
+
+// planetFile is the file name for a planet called name.
+func planetFile(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "-"):
+			b.WriteByte('-')
+		}
+	}
+	s := strings.TrimSuffix(b.String(), "-")
+	if s == "" { // no letter a file name surely takes
+		h := fnv.New32a()
+		h.Write([]byte(name))
+		s = "planet-" + hex.EncodeToString(h.Sum(nil))
+	}
+	return s + ".json"
+}
+
+// store is the Save button. A file of another planet is replaced only when
+// Save is pressed a second time.
+func (d *designer) store() {
+	fail := func(s string) { d.note, d.bad = s, true }
+	if err := d.spec.Check(); err != nil {
+		fail(sentence(err))
+		return
+	}
+	if d.dir == "" {
+		fail("This computer has no folder for the game's settings, so planets can't be saved.")
+		return
+	}
+	path := filepath.Join(d.dir, planetFile(d.spec.Name))
+	if _, err := os.Stat(path); err == nil && path != d.path && path != d.ask {
+		d.ask = path
+		name := d.spec.Name
+		if old, err := planetspec.Load(path); err == nil {
+			name = old.Name
+		}
+		fail(fmt.Sprintf("%s is already saved. Press Save again to replace it.", name))
+		return
+	}
+	if err := d.spec.Save(path); err != nil {
+		fail("The planet couldn't be saved: " + err.Error())
+		return
+	}
+	d.path, d.ask = path, ""
+	d.note, d.bad = "Saved.", false
+	d.list()
+}
+
+// sentence is err as one for the player: "too little land: try less water"
+// becomes "Too little land. Try less water."
+func sentence(err error) string {
+	parts := strings.SplitN(err.Error(), ": ", 2)
+	for i, p := range parts {
+		r := []rune(p)
+		if len(r) > 0 {
+			r[0] = unicode.ToUpper(r[0])
+		}
+		parts[i] = string(r) + "."
+	}
+	return strings.Join(parts, " ")
+}
+
+// ---------------------------------------------------------------- preview
+
+// designKey is everything the preview depends on.
+type designKey struct {
+	spec    planetspec.Spec // without its name
+	seed    uint64          // the match's
+	players int
+	q       Quality
+}
+
+// designResult is a planet ready to be shown.
+type designResult struct {
+	key  designKey
+	td   protocol.TerrainData
+	err  error // why a match on it wouldn't work
+	pm   *planetMesh
+	body builtBody // on Low and High
+}
+
+// designPreview makes planets on another core, one at a time, always the
+// newest one asked for: dragging a slider never makes the menu wait.
+type designPreview struct {
+	busy bool
+	done chan designResult
+	key  designKey // of the planet on the screen
+	has  bool
+	err  error
+}
+
+// next returns a finished planet, if there is one, and starts on want if it
+// is another. With wait it makes want now (screenshots).
+func (p *designPreview) next(want designKey, wait bool, build func(designKey) designResult) (r designResult, ok bool) {
+	if wait && !p.busy && (!p.has || p.key != want) {
+		r, ok = build(want), true
+	}
+	if p.busy {
+		select {
+		case r = <-p.done:
+			p.busy, ok = false, true
+		default:
+		}
+	}
+	if ok {
+		p.key, p.has, p.err = r.key, true, r.err
+	}
+	if !p.busy && (!p.has || p.key != want) {
+		p.busy = true
+		if p.done == nil {
+			p.done = make(chan designResult, 1)
+		}
+		go func() { p.done <- build(want) }()
+	}
+	return r, ok
+}
+
+// stillSim shows one body and nothing on it.
+type stillSim struct{ snap protocol.Snapshot }
+
+func (s stillSim) Step([]protocol.Command)     {}
+func (s stillSim) Snapshot() protocol.Snapshot { return s.snap }
+
+// designSetup is the match the preview is for.
+func (a *App) designSetup() GameSetup {
+	st := a.menu.setup.parsed()
+	s := a.menu.design.spec
+	st.Design, st.Designed = &s, true
+	return st
+}
+
+// designFrame is a frame of the designer before anything is drawn: typing,
+// and the planet.
+func (a *App) designFrame() {
+	d := &a.menu.design
+	d.typing(typed)
+	if a.cfg.PreviewPlanet == nil {
+		return
+	}
+	st := a.designSetup()
+	key := designKey{*st.Design, st.Seed, st.Players(), a.quality}
+	key.spec.Name = ""
+	r, ok := d.preview.next(key, a.cfg.ScreenshotPath != "", func(k designKey) designResult {
+		st, spec := st, k.spec
+		spec.Name = "Preview"
+		st.Design = &spec
+		td, err := a.cfg.PreviewPlanet(st)
+		r := designResult{key: k, td: td, err: err, pm: buildPlanetMesh(td, false)}
+		if k.q != QualityClassic {
+			r.body = buildLookBody(r.pm, false, k.q)
+		}
+		return r
+	})
+	if ok && r.key.q == a.quality {
+		a.showDesign(r)
+	}
+}
+
+// showDesign puts a finished planet behind the menu.
+func (a *App) showDesign(r designResult) {
+	a.swapGame(stillSim{protocol.Snapshot{Bodies: []protocol.BodyState{{ID: r.td.Body, Radius: r.td.Radius}}}}, []protocol.TerrainData{r.td}, func() {
+		r.pm.upload(a.light)
+		a.planets = append(a.planets, r.pm)
+		if a.lookOn() {
+			a.look.uploadBody(r.td.Body, r.body)
+		}
+	})
+	a.menu.design.backdrop = true
+	a.sys = systemCam{}
+	a.turnMenuPlanet(0)
+}
+
+// designDist is how far the camera is from a designed planet: small ones look
+// small beside large ones, but not lost.
+func designDist(radius float64) float64 { return 1.9*radius + 1050 }
+
+// turnMenuPlanet turns the menu's planet. The sun goes with the camera around
+// a designed one, so the side in view is always lit.
+func (a *App) turnMenuPlanet(frame float64) {
+	speed := 0.04
+	if a.menu.design.backdrop {
+		speed = 0.12
+	}
+	a.cam.Orbit(frame*speed, 0)
+	if !a.menu.design.backdrop {
+		return
+	}
+	a.cam.Dist = mathx.Clamp(designDist(a.bodyRadius(a.focus)), a.cam.MinDist, a.cam.MaxDist)
+	c := a.cam.Camera3D()
+	at, up := mvec(c.Position).Sub(mvec(c.Target)).Norm(), mvec(c.Up).Norm()
+	sun := at.Add(up.Scale(0.55)).Add(at.Cross(up).Norm().Scale(0.75)).Norm() // over the left shoulder
+	LookSunDir = &sun
+}
+
+// dropBackdrop ends the designed planet's light before another game shows.
+func (a *App) dropBackdrop() {
+	if a.menu.design.backdrop {
+		a.menu.design.backdrop, LookSunDir = false, nil
+	}
+	a.menu.design.preview.has = false // whatever it was, it is off the screen
+}
+
+// ---------------------------------------------------------------- the menu's side
+
+// planetDir is where designed planets are saved: beside the settings.
+func (a *App) planetDir() string {
+	if a.cfg.SettingsPath == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(a.cfg.SettingsPath), "planets")
+}
+
+// openDesigner opens the designer on the planet the setup has, or a new one.
+func (a *App) openDesigner() {
+	s := newPlanet()
+	if p := a.menu.setup.Design; p != nil {
+		s = *p
+	}
+	a.menu.design.open(s, a.planetDir())
+	a.menu.seedFocus = false
+	a.menu.push(mmDesign)
+}
+
+// useDesign is the designer's Use it: the setup plays on this planet.
+func (a *App) useDesign() {
+	s := a.menu.design.spec
+	a.menu.setup.Design, a.menu.setup.Designed = &s, true
+	a.menuEscape()
+}
+
+// demoDesign opens the designer for a screenshot (Config.DemoMenu):
+// "designer", "designer-islands" (a planet that is refused), "designer-small"
+// or "setup-designed" (the setup screen with a designed planet).
+func (m *mainMenu) demoDesign(demo string) {
+	s := planetspec.Spec{Name: "Highlands", Seed: 2, Radius: 500, Water: 0.3, Relief: 0.09, Metal: 30}
+	switch demo {
+	case "designer":
+	case "designer-islands":
+		s = planetspec.Spec{Name: "Archipelago", Seed: 3, Radius: 650, Water: 0.7, Relief: 0.05, Metal: 30}
+	case "designer-small":
+		s = planetspec.Spec{Name: "Pebble", Seed: 5, Radius: 300, Water: 0.2, Relief: 0.12, Metal: 20}
+	case "setup-designed":
+		m.push(mmSetup)
+		m.setup.Design, m.setup.Designed = &s, true
+		return
+	default:
+		return
+	}
+	m.push(mmSetup)
+	m.push(mmDesign)
+	m.design.open(s, "")
+}

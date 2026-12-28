@@ -1558,3 +1558,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The search for fair starts took most of a second for four players on a planet with hardly any metal, always in vain, so that is refused first now. The review found that a planet can suit one match and not the next near the water limit, so it is checked before every match, and that `-planet` stayed on for later matches from the menu.
 - **Checked:** AI against AI on six planets (small, wet, large, dry, flat, poor in metal), 8 games each: 47 of 48 finished within 33 minutes, the last on the largest planet didn't.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 11:00 — Planet designer screen
+- **Session/branch:** client/planet-designer (cloud thread)
+- **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving and loading. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.
+- **What worked:** The preview is the match's own planet, drawn by the match's own renderer, so there is no second look to keep in step.
+- **What went wrong:** The first camera distance cut the largest planet off at the panel.
+- **How I steered / corrected the agent:** none, overnight round. The pull request stays open for Ihsan, because it is a whole new screen.

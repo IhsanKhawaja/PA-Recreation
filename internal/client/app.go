@@ -137,8 +137,12 @@ type Config struct {
 	MainMenu bool
 	// DemoMenu, with MainMenu in screenshot mode, opens the setup screen; see
 	// mainMenu.demoSetup for the values.
-	DemoMenu       string
-	NewGame        func(GameSetup) (Sim, []protocol.TerrainData)
+	DemoMenu string
+	NewGame  func(GameSetup) (Sim, []protocol.TerrainData)
+	// PreviewPlanet is the home planet NewGame would make, quickly, and why a
+	// match on it wouldn't work (planet designer, PD-2). It is called from
+	// other goroutines.
+	PreviewPlanet  func(GameSetup) (protocol.TerrainData, error)
 	MenuBackground func() (Sim, []protocol.TerrainData)
 }
 
@@ -430,7 +434,7 @@ func (a *App) Run() {
 
 		if a.menuOn() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
-			a.cam.Orbit(frame*0.04, 0) // the background battle slowly turns
+			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
 			a.updateSystemCam(frame, alpha, a.camControls(paused))
 		}
