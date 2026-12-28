@@ -1395,3 +1395,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** plain trilinear filtering blurred the lava cracks and the tint of dry grass near the horizon. The review found that glow from sizes that do not halve evenly could flicker, and that raylib logs a line for every mipmap it makes.
 - **Dropped:** the five-point shortcut for shadows from the fifth fix. It gained nothing on the Mac and made shadows one texel wide a little grainier.
 - **Steering:** none during the task.
+
+## 2026-12-28 03:05 — Horde speed: unit lights and grass off the drawing's core
+- **Session/branch:** client/horde-lights (cloud thread)
+- **What was built:** The pools of light around units go through `decalCrowd`, which builds them on several cores, like the rings of a selected army. The grass and pebbles around the camera's focus are looked for in the background (`lookprops.go`); the last ones stay until the next are ready. Recordings and screenshots still wait for them, so they give the same pictures every time.
+- **What worked:** Stills of the titan and the small-unit battle are the same to the pixel as before. On the Mac the grass search was the worst moment left in High's frames: up to 7 ms at once whenever the camera had moved 6 units.
+- **What went wrong:** Lighter models for big armies (#169) were built and dropped: after the texture fix (#171) the graphics card has time to spare, and models that keep every light and stripe hardly get lighter.
+- **How I steered / corrected the agent:** —
