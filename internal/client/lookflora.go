@@ -86,9 +86,9 @@ type flora struct {
 	sunAt        mathx.Vec3
 	leaves       instBatch
 	rocks        instBatch
-	shade        instBatch // shadow casters
-	fallL, fallR instBatch // falling now: rebuilt every frame
-	sort         [2][lookgen.NumSpecies][lookgen.FloraVariants][lookgen.NumLODs][]rl.Matrix
+	shade        [2]instBatch // shadow casters for each shadow map; Low's flat shadows use the first
+	fallL, fallR instBatch    // falling now: rebuilt every frame
+	sort         [3][lookgen.NumSpecies][lookgen.FloraVariants][lookgen.NumLODs][]rl.Matrix
 }
 
 func newFlora(plants []lookgen.Plant, q Quality) *flora {
@@ -395,7 +395,11 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	focus := r.focus.Sub(center)
 	moved := math.Max(1.5, 0.02*(eye.Len()-b.td.Radius))
 	sun := sunDirAt(sunPosition(a.curr), r.focus)
-	if !f.dirty && eye.Dist(f.camPos) < moved && cam.Forward.Dot(f.camFwd) > 0.9996 && aspect == f.aspect && focus.Dist(f.focus) < 4*moved && (!f.low || sun.Dot(f.sunAt) > 0.99999) {
+	turned := 0.9995 // High: its shadow maps turn with the sun, and 4*moved below covers less than two degrees
+	if f.low {
+		turned = 0.99999
+	}
+	if !f.dirty && eye.Dist(f.camPos) < moved && cam.Forward.Dot(f.camFwd) > 0.9996 && aspect == f.aspect && focus.Dist(f.focus) < 4*moved && sun.Dot(f.sunAt) > turned {
 		return
 	}
 	f.dirty, f.camPos, f.camFwd, f.aspect, f.focus, f.sunAt = false, eye, cam.Forward, aspect, focus, sun
@@ -421,7 +425,16 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 			}
 			switch {
 			case casts:
-				f.sort[1][q.Kind][q.Variant][min(l+1, lookgen.LOD2)] = append(f.sort[1][q.Kind][q.Variant][min(l+1, lookgen.LOD2)], f.mats[i])
+				// The list outlives small moves of the camera, so it takes in
+				// what those could need.
+				at, r2 := center.Add(q.Pos), 1.5*q.Size+4*moved
+				l = min(l+1, lookgen.LOD2)
+				if r.casts.near.holds(&r.casts, at, r2) {
+					f.sort[1][q.Kind][q.Variant][l] = append(f.sort[1][q.Kind][q.Variant][l], f.mats[i])
+				}
+				if r.casts.castsFar(at, r2) {
+					f.sort[2][q.Kind][q.Variant][l] = append(f.sort[2][q.Kind][q.Variant][l], f.mats[i])
+				}
 			case f.low && seen && q.Up.Dot(sun) > 0.05 && q.Size > 2.5:
 				x := shadowProjection(q.Pos, q.Up, sun).then(fromMatrix(&f.mats[i]))
 				m := toMatrix(x)
@@ -432,9 +445,11 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	}
 	f.leaves.reset()
 	f.rocks.reset()
-	f.shade.reset()
+	f.shade[0].reset()
+	f.shade[1].reset()
 	f.pack(&r.flora, 0, &f.leaves, &f.rocks)
-	f.pack(&r.flora, 1, &f.shade, &f.shade)
+	f.pack(&r.flora, 1, &f.shade[0], &f.shade[0])
+	f.pack(&r.flora, 2, &f.shade[1], &f.shade[1])
 }
 
 func fromMatrix(m *rl.Matrix) affine {
@@ -456,8 +471,9 @@ func (f *flora) pack(m *floraMeshes, set int, leaves, rocks *instBatch) {
 	}
 }
 
-// drawFlora draws the plants and boulders, or with mat their shadows.
-func (r *lookRenderer) drawFlora(planet mathx.Vec3, mat *rl.Material) {
+// drawFlora draws the plants and boulders, or with mat their
+// shadows into shadow map 0 or 1.
+func (r *lookRenderer) drawFlora(planet mathx.Vec3, mat *rl.Material, shadowMap int) {
 	b := r.bodies[r.floraOf]
 	if b == nil || b.flora == nil {
 		return
@@ -473,7 +489,7 @@ func (r *lookRenderer) drawFlora(planet mathx.Vec3, mat *rl.Material) {
 	rl.DrawRenderBatchActive()
 	if mat != nil {
 		rl.DisableBackfaceCulling()
-		f.shade.draw(sh, &r.stats)
+		f.shade[shadowMap].draw(sh, &r.stats)
 		if !f.low { // standing up, they are no shadows
 			f.fallL.draw(sh, &r.stats)
 			f.fallR.draw(sh, &r.stats)
@@ -493,7 +509,7 @@ func (r *lookRenderer) drawFlora(planet mathx.Vec3, mat *rl.Material) {
 }
 
 func (f *flora) unload() {
-	for _, b := range []*instBatch{&f.leaves, &f.rocks, &f.shade, &f.fallL, &f.fallR} {
+	for _, b := range []*instBatch{&f.leaves, &f.rocks, &f.shade[0], &f.shade[1], &f.fallL, &f.fallR} {
 		b.unload()
 	}
 }

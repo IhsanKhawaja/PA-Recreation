@@ -47,7 +47,7 @@ type lookGroup struct {
 	g      lookgen.Group
 	mesh   lookMesh
 	mats   []rl.Matrix
-	shadow []rl.Matrix
+	shadow [2][]rl.Matrix // per shadow map; Low's flat shadows use the first
 }
 
 const len5 = 5 // len(teamColors), as a constant
@@ -321,8 +321,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 		hurt = float32(1 - mathx.Clamp(v.state.Health/v.state.MaxHealth, 0, 1))
 	}
 	seed := float32(unitPhase(v.state.ID))
-	casts := v.info.Layer != protocol.LayerOrbital
-	put := func(l *lookLOD, shadow bool) {
+	put := func(l *lookLOD, shadow int) { // the picture, or shadow map 1 or 2
 		for i := range l.groups {
 			lg := &l.groups[i]
 			f, ok := u.frame(lg.g, base, pose)
@@ -331,16 +330,24 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 			}
 			m := toMatrix(f)
 			m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
-			if shadow {
-				lg.shadow = append(lg.shadow, m)
+			if shadow > 0 {
+				lg.shadow[shadow-1] = append(lg.shadow[shadow-1], m)
 			} else {
 				lg.mats = append(lg.mats, m)
 			}
 		}
 	}
-	put(r.level(u, lod), false)
-	if r.q == QualityHigh && casts {
-		put(r.level(u, min(lod+1, lookgen.LOD2)), true)
+	put(r.level(u, lod), 0)
+	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital {
+		// Models reach past their footprint, and a building site stands at full
+		// size from the start.
+		reach := max(v.radius, castReach*v.info.Radius)
+		if r.casts.near.holds(&r.casts, v.center, reach) {
+			put(r.level(u, min(lod+1, lookgen.LOD2)), 1)
+		}
+		if r.casts.castsFar(v.center, reach) {
+			put(r.level(u, lookgen.LOD2), 2)
+		}
 	}
 	return true
 }
@@ -350,14 +357,15 @@ func (r *lookRenderer) reset() {
 		for l := range u.lod {
 			for i := range u.lod[l].groups {
 				g := &u.lod[l].groups[i]
-				g.shadow = g.shadow[:0]
+				g.shadow[0], g.shadow[1] = g.shadow[0][:0], g.shadow[1][:0]
 				g.mats = g.mats[:0]
 			}
 		}
 	}
 	r.stats = lookStats{}
 	r.solid.reset()
-	r.shade.reset()
+	r.shade[0].reset()
+	r.shade[1].reset()
 }
 
 // eachGroup visits every group that has instances.
@@ -380,11 +388,11 @@ func (r *lookRenderer) flushUnits() {
 	b.draw(r.unit.Shader, &r.stats)
 }
 
-// flushUnitDepth draws the queued shadow casters.
-func (r *lookRenderer) flushUnitDepth() {
-	b := &r.shade
+// flushUnitDepth draws shadow map i's queued casters.
+func (r *lookRenderer) flushUnitDepth(i int) {
+	b := &r.shade[i]
 	if !b.keep {
-		r.eachGroup(func(g *lookGroup) { b.add(&g.mesh, g.shadow) })
+		r.eachGroup(func(g *lookGroup) { b.add(&g.mesh, g.shadow[i]) })
 	}
 	b.draw(r.depthInst.Shader, &r.stats)
 }
@@ -492,18 +500,18 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 			}
 			m := toMatrix(f)
 			m.M7 = float32(sb.alpha)
-			g.shadow = append(g.shadow, m)
+			g.shadow[0] = append(g.shadow[0], m)
 		}
 	}
 	planet := a.bodyPos(a.focus, alpha)
 	rl.DrawRenderBatchActive()
 	rl.ColorMask(false, false, false, false)
-	r.flushUnitDepth()
-	r.drawFlora(planet, &r.depthInst.Material)
+	r.flushUnitDepth(0)
+	r.drawFlora(planet, &r.depthInst.Material, 0)
 	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
-	r.flushUnitDepth()
-	r.drawFlora(planet, &r.depthInst.Material)
+	r.flushUnitDepth(0)
+	r.drawFlora(planet, &r.depthInst.Material, 0)
 	rl.EnableDepthMask()
 }
 

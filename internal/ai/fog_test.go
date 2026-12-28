@@ -90,7 +90,7 @@ func TestAISearchesWhenTheEnemyIsLost(t *testing.T) {
 	}
 	last := sc.unit(1).Pos
 	got := army(p.Think(sc.snap(0)))
-	if len(got) != 1 || got[0].Pos != last {
+	if len(got) != 1 || len(p.active) != 1 || p.active[0].goal != last {
 		t.Fatalf("want the wave sent at the commander %v, got %+v", last, got)
 	}
 	// It leaves sight: the wave keeps going for where it was.
@@ -103,9 +103,10 @@ func TestAISearchesWhenTheEnemyIsLost(t *testing.T) {
 	}
 	// A raider gets there and finds nothing: search the nearest metal spot.
 	sc.unit(10).Pos = last
-	got = army(p.Think(sc.snap(2 * reaimEvery)))
-	if p.haveEnemy || len(got) != 1 || got[0].Kind != protocol.CmdAttackMove {
-		t.Fatalf("want a search order, got %+v (haveEnemy %v)", got, p.haveEnemy)
+	p.Think(sc.snap(2 * reaimEvery))
+	search, ok := p.waveTarget()
+	if p.haveEnemy || !ok {
+		t.Fatalf("want a search target, got %+v (haveEnemy %v)", search, p.haveEnemy)
 	}
 	want, bestD := mathx.Vec3{}, -1.0
 	for _, c := range sc.td.MetalSpots {
@@ -114,8 +115,8 @@ func TestAISearchesWhenTheEnemyIsLost(t *testing.T) {
 			want, bestD = pos, d
 		}
 	}
-	if got[0].Pos != want {
-		t.Errorf("search goes to %v, want the walkable spot nearest the last sighting %v", got[0].Pos, want)
+	if search.pos != want {
+		t.Errorf("search goes to %v, want the walkable spot nearest the last sighting %v", search.pos, want)
 	}
 }
 

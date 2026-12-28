@@ -215,7 +215,7 @@ func (r *lookRenderer) unload() {
 			}
 		}
 	}
-	for _, b := range []*instBatch{&r.solid, &r.shade, &r.rockB, &r.grassB} {
+	for _, b := range []*instBatch{&r.solid, &r.shade[0], &r.shade[1], &r.rockB, &r.grassB} {
 		b.unload()
 	}
 	r.flora.unload()

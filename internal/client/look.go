@@ -98,9 +98,9 @@ type lookRenderer struct {
 	wait    bool         // screenshots and recordings: build missing detail before drawing
 	waited  float64      // seconds spent on missing detail because of wait
 	fx      *lookFX
-	solid   instBatch // every unit this frame
-	shade   instBatch // the same as shadow casters
-	rockB   instBatch // rocks and grass near the view, planet-local; kept until it moves
+	solid   instBatch    // every unit this frame
+	shade   [2]instBatch // the same as shadow casters
+	rockB   instBatch    // rocks and grass near the view, planet-local; kept until it moves
 	grassB  instBatch
 	sun     lookSun
 	scratch []rl.Matrix
@@ -116,6 +116,7 @@ type lookRenderer struct {
 	propOK  bool
 
 	shadowRT [2]rl.RenderTexture2D
+	casts    sunMaps // what they cover this frame
 	post     *lookPost
 	ease     easeOff
 	focus    mathx.Vec3 // world point the camera looks at
@@ -718,7 +719,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	r.drawSpots(pm, center, a.unitR)
 	if pm.body == a.focus && !a.skips("plants") {
 		r.drawProps(center, nil, r.q == QualityHigh)
-		r.drawFlora(center, nil)
+		r.drawFlora(center, nil, 0)
 	}
 }
 
@@ -769,27 +770,19 @@ func (r *lookRenderer) drawClouds(a *App, alpha float64) {
 // map around what the camera looks at and a wide one around that.
 func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 	planet := a.bodyPos(a.focus, alpha)
-	L := sunDirAt(sunPosition(a.curr), r.focus)
-	ax := mathx.V3(0, 1, 0).ProjectOnPlane(L)
-	if ax.LenSq() < 1e-6 {
-		ax = L.AnyPerp()
-	}
-	upv := ax.Norm()
-	side := upv.Cross(L)
-	half := [2]float64{mathx.Clamp(r.dist*0.95, 24, 420), mathx.Clamp(r.dist*4.2, 110, 1100)}
+	L := r.casts.to
 	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
 	var vp [2]rl.Matrix
 	const back = 900.0
 	for i := range r.shadowRT {
-		// Snap to whole shadow texels so edges do not crawl as the camera moves.
-		texel := 2 * half[i] / lookShadowSize
-		local := r.focus.Sub(planet)
-		snap := func(d mathx.Vec3) mathx.Vec3 { x := local.Dot(d); return d.Scale(math.Round(x/texel) * texel) }
-		c := planet.Add(snap(side)).Add(snap(upv)).Add(L.Scale(local.Dot(L)))
+		half, c := r.casts.near.half, r.casts.near.center
+		if i == 1 {
+			half, c = r.casts.wide.half, r.casts.wide.center
+		}
 		rl.SetClipPlanes(1, 2*back)
 		rl.BeginTextureMode(r.shadowRT[i])
 		rl.ClearBackground(rl.White)
-		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(upv), Fovy: float32(2 * half[i]), Projection: rl.CameraOrthographic})
+		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(r.casts.y), Fovy: float32(2 * half), Projection: rl.CameraOrthographic})
 		vp[i] = rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
 		if a.skips("shadows") || i == 1 && a.skips("wide") {
 			rl.EndMode3D()
@@ -798,22 +791,28 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		}
 		if b := r.bodies[a.focus]; b != nil {
 			r.drawPatches(b.land, r.depthMesh.Material, planet, func(p *lookPatch) bool {
-				d := planet.Add(p.center).Sub(c)
-				return d.Sub(L.Scale(d.Dot(L))).Len() < half[i]*1.42+p.radius && d.Dot(L) > -back/2
+				if p.center.Dot(L) < -0.4*p.center.Len()-p.radius {
+					return false // night, too deep for its hills to shade the day
+				}
+				at := planet.Add(p.center)
+				if i == 0 {
+					return r.casts.near.holds(&r.casts, at, p.radius)
+				}
+				return r.casts.castsFar(at, p.radius)
 			})
 			if i == 0 {
 				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
 			}
-			r.drawFlora(planet, &r.depthInst.Material)
+			r.drawFlora(planet, &r.depthInst.Material, i)
 		}
-		r.flushUnitDepth()
+		r.flushUnitDepth(i)
 		r.fx.drawChunks(r, &r.depthInst.Material)
 		a.unitR.flushDepth(r.depthInst.Material)
 		rl.EndMode3D()
 		rl.EndTextureMode()
 	}
 	rl.SetClipPlanes(near, far)
-	info := []float32{float32(2 * half[0] / lookShadowSize), float32(2 * half[1] / lookShadowSize), lookShadowSize, 1}
+	info := []float32{float32(r.casts.near.texel()), float32(r.casts.wide.texel()), lookShadowSize, 1}
 	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.fx.shader} {
 		if s.vp0 >= 0 {
 			rl.SetShaderValueMatrix(s.Shader, s.vp0, vp[0])
@@ -839,6 +838,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	r.receive()
 	a.unitR.look = r
 	r.setPlain(1)
+	r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
 	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	a.perf.lap(perfQueue)

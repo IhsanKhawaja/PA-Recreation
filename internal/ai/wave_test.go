@@ -53,8 +53,9 @@ func moves(cmds []protocol.Command) []protocol.Command {
 	return out
 }
 
-// A wave that drops below half its launch size walks home, and its survivors
-// join the next wave.
+// A wave that loses most of its units to a stronger enemy walks home, and its
+// survivors join the next wave. Losses alone don't turn it around: a wave
+// that is winning, or has nothing in front of it, goes on.
 func TestAIWaveRetreatsAndMerges(t *testing.T) {
 	sc := newScene(t)
 	p := New(2, sc.td)
@@ -62,17 +63,19 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 	for i, id := range wave {
 		sc.unit(id).Pos = sc.at(800, float64(i)*0.05)
 	}
-	// Exactly half left: keep fighting.
+	// Below half, but nothing is there: keep going.
 	half := firstWave / 2
-	for _, id := range wave[:half] {
+	for _, id := range wave[:half+1] {
 		sc.remove(id)
 	}
-	if got := moves(p.Think(sc.snap(20))); len(got) != 0 {
-		t.Fatalf("half a wave retreated: %+v", got)
-	}
-	// Below half: the survivors go home.
-	sc.remove(wave[half])
 	survivors := wave[half+1:]
+	if got := moves(p.Think(sc.snap(20))); len(got) != 0 {
+		t.Fatalf("a wave with no enemy near retreated: %+v", got)
+	}
+	// Tanks ahead: the survivors go home.
+	for i := range 4 {
+		sc.add(1, protocol.EntityID(60+i), defs.VehicleTank, sc.at(860, float64(i)*0.05), 0)
+	}
 	base := sc.base.Scale(sc.td.Radius)
 	got := moves(p.Think(sc.snap(40)))
 	if len(got) != 1 || !slices.Equal(got[0].Units, survivors) {
@@ -80,6 +83,9 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 	}
 	if d := got[0].Pos.Sub(base).Len(); d < rallyDist/2 || d > homeRadius {
 		t.Fatalf("rally point %.0f from the base, want beside it (≈%v)", d, rallyDist)
+	}
+	for i := range 4 {
+		sc.remove(protocol.EntityID(60 + i))
 	}
 	// They are not ordered back out while walking home.
 	if got := army(p.Think(sc.snap(60))); len(got) != 0 {
@@ -136,15 +142,19 @@ func TestAIRaidsOutlyingExtractor(t *testing.T) {
 		t.Fatalf("defended: want raid on extractor 60 at %v, got %v", x, cmd.Pos)
 	}
 	// The extractor dies: nothing else is worth raiding, so the wave goes
-	// for the commander (it would rather raid, but 61 and 62 don't qualify).
+	// for the commander (it would rather raid, but 61 doesn't qualify).
 	sc.remove(60)
+	sc.remove(62)
+	for i := range 12 { // ... and its guards, which would break the wave
+		sc.remove(protocol.EntityID(80 + i))
+	}
 	for i, id := range wave {
 		sc.unit(id).Pos = sc.at(math.Pi*sc.td.Radius-420, 0.01*float64(i))
 		sc.unit(id).Orders = 0
 	}
-	got := army(p.Think(sc.snap(reaimEvery)))
-	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || got[0].Pos != sc.unit(1).Pos || !slices.Equal(got[0].Units, wave) {
-		t.Fatalf("want the wave re-aimed at the commander, got %+v", got)
+	p.Think(sc.snap(foeMemory + reaimEvery))
+	if w := p.active[0]; w.raid || w.goal != sc.unit(1).Pos {
+		t.Fatalf("want the wave re-aimed at the commander, got %+v", w)
 	}
 }
 
