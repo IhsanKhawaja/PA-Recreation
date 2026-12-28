@@ -23,6 +23,7 @@ var All = map[string]func(int) *Model{
 	"aa_turret":           Flak,
 	"radar":               RadarMast,
 	"artillery_turret":    Howitzer,
+	"teleporter":          Teleporter,
 	"bot_factory":         BotFactory,
 	"vehicle_factory":     Factory,
 	"air_factory":         AirFactory,

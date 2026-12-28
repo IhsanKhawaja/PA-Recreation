@@ -13,6 +13,7 @@ var tooltipDescs = map[protocol.DefID]string{
 	"energy_storage":      "Raises how much energy you can stockpile.",
 	"radar":               "Shows enemies far beyond what you can see, as blips.",
 	"artillery_turret":    "Lobs heavy shells very far, over anything in the way.",
+	"teleporter":          "Sends land units to the teleporter it is linked to, on any planet.",
 	"laser_tower":         "Fixed gun that shoots enemies in range.",
 	"bot_factory":         "Builds bots: a fabricator and combat bots.",
 	"vehicle_factory":     "Builds vehicles: a fabricator, anti-air and tanks.",

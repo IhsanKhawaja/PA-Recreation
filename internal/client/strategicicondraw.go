@@ -210,6 +210,11 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 			line(P(0.1, -1.15), P(-0.58, 0.2), 1)
 			line(P(0.1, -1.15), P(0.58, 0.2), 1)
 		}
+	case glyphGate:
+		for _, s := range []float32{1, -1} {
+			poly(6.5, P(-0.95*s, -0.45*s), P(0.9*s, -0.45*s))
+			poly(6.5, P(0.4*s, -0.95*s), P(0.95*s, -0.45*s))
+		}
 	case glyphQuestion:
 		rl.DrawRing(P(0, -0.45), u*0.3-grow/2, u*0.75+grow/2, -200, 90, 24, col)
 		line(P(0, 0.25), P(0, 0.45), 8)
