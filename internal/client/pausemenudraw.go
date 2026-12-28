@@ -73,7 +73,7 @@ func (a *App) escape() {
 		paused:       a.pause.screen == menuPause,
 		dialogOpen:   in.del.open(),
 		placing:      in.placing != "",
-		attackMode:   in.mode() != modeNone, // any armed order mode (G14)
+		attackMode:   in.mode() != modeNone || in.line.shown, // any armed order mode (G14), or a line being drawn (G15)
 	}) {
 	case escCancelCapture:
 		a.pause.capture, a.pause.status = ActNone, ""
@@ -87,6 +87,9 @@ func (a *App) escape() {
 		in.placing = ""
 	case escCancelAttackMove:
 		in.setMode(modeNone)
+		if in.line.shown {
+			in.dropLine()
+		}
 	case escOpenPause:
 		a.pause.screen, a.pause.status = menuPause, ""
 		in.dragging = false

@@ -1457,6 +1457,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that. The review found worse: with several rivals a wave left an enemy base it stood in as soon as the commander wasn't at home, or turned round for a raider with the commander in sight.
 - **Steering:** none, overnight round.
 
+## 2026-12-28 05:40 — G15: draw a formation line
+- **Session/branch:** client/formation-line (cloud thread)
+- **What was built:** Hold the right button and draw: a line and a mark for every unit show on the ground, and on release each unit gets its own move there. Works with attack-move (A) and queueing (Shift). Checked with a real mouse in a window (box select, line, take back, short slip), not only through tests.
+- **What worked:** No protocol change was needed. Working out 500 places takes 1.3 ms a frame while drawing, and 5 ms once on release (on a slow cloud core). On the Mac, with 500 units a side fighting, the whole army selected, a line held and 500 separate orders given every 5 seconds, High runs at 99 FPS and Low at 120 (120 and 157 with the army only selected).
+- **What went wrong:** The first version gave every unit the nearest place by total distance. Rear rows then filled first and the units for the front row had to push through them: 39 of 120 never got to their places. Counting long ways more (squared distances) keeps the army's order, and all arrive. A review then found the edge cases: 500 units on a 5-unit line marched off in a column a quarter of the way around the planet, a ring put two units on one spot, and rows behind the line could stand in a lake.
+- **How I steered / corrected the agent:** none, overnight round.
+
 ## 2026-12-28 - AI-5: ships, satellites and walking distance
 - **Task:** the loose ends of the computer opponent: ships parked out of range, satellites met too late, routes that ignored cliffs and water.
 - **Ships:** a fleet that can't reach the commander shells the buildings it can reach (`fleet.go`): about 39,000 metal of buildings destroyed by ships over 80 games, against 25,000 for the old AI.

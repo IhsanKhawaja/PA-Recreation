@@ -136,6 +136,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   area, skipping up to 6 points the layer can't stand on or reach (nav component); no world-RNG draws.
   Client: command panel (commandpanel.go, right edge: Move Q / Attack A / Patrol P) arms an order mode; patrol is a
   press-and-drag circle painted with the surface decal ring.
+- **Formation lines (client/formation.go, G15):** a right-drag in the planet view collects points under the cursor
+  (`formationDrag`). `formationSpots` cuts the line into short pieces, leaves out those the layer can't stand on (sea,
+  cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes
+  from. `formationAssign` decides who goes where: units in line order, then swaps while the sum of squared ways gets
+  shorter. The result is one ordinary `CmdMove` or `CmdAttackMove` per unit, so the sim knows nothing about lines.
 - **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
   (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
   target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
