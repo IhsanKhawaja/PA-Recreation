@@ -522,15 +522,19 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 		}
 		u := r.unitOf(v.state.Def, v.info.Chassis)
 		sd := sunDirAt(sun, v.ground)
-		sb := shadowFor(v.info, v.up, sd)
-		if u == nil || sb.alpha < 0.01 {
+		if u == nil {
+			continue
+		}
+		g, up, ok := shadowGround(v, sd, a.groundOf(v.state.Body))
+		sb := shadowFor(v.info, up, sd)
+		if !ok || sb.alpha < 0.01 {
 			continue
 		}
 		var pose *animPose
 		if v.animated {
 			pose = &v.pose
 		}
-		flat := shadowProjection(v.ground, v.up, sd).then(v.xform)
+		flat := shadowProjection(g, up, sd).then(v.xform)
 		l := &u.lod[lookgen.LOD2]
 		for k := range l.groups {
 			g := &l.groups[k]

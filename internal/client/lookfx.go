@@ -85,6 +85,8 @@ const (
 	shotMortar // an arcing shell that trails smoke
 	shotFire   // a ball of burning fuel
 	shotUber   // the commander's Uber Cannon: a ball of light
+	shotStomp  // a titan's foot: nothing to see until it lands
+	shotStorm  // lightning
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
@@ -92,6 +94,7 @@ var shotStyles = map[protocol.DefID]shotStyle{
 	"tank_adv": shotShell, "mortar_tank": shotMortar, "flame_tank": shotFire,
 	"missile_ship": shotMissile, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
+	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm,
 }
 
 type shotInfo struct {
@@ -99,6 +102,7 @@ type shotInfo struct {
 	power float64    // about 1 for a tank's gun
 	at    mathx.Vec3 // where it was in the last snapshot, and its flight during that tick
 	step  mathx.Vec3
+	start mathx.Vec3 // where it was first seen
 }
 
 // landing is where a shot that vanished most likely burst: at its target if
@@ -318,6 +322,45 @@ func (f *lookFX) blast(body protocol.BodyID, p mathx.Vec3, reach, floor float64,
 	}
 }
 
+// quakeReach is how far a stomp does its full damage (sim/defs, the Colossus).
+const quakeReach = 80
+
+// quake is a titan's stomp that flattens everything within reach: rings that run
+// over the ground, a wall of dust and flying dirt.
+func (f *lookFX) quake(body protocol.BodyID, p mathx.Vec3, reach, floor float64, slope mathx.Vec3) {
+	up := p.Norm()
+	g := up.Scale(floor + 0.3)
+	for i := range 3 {
+		f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.12, s1: reach * (1.15 - 0.2*float64(i)), life: 0.7 + 0.2*float64(i), age: -0.1 * float64(i), a: 0.9})
+	}
+	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.16), axis: slope, s0: reach * 0.22, s1: reach * 0.22, life: 14, turn: f.rnd() * 6, a: 0.6})
+	side := up.AnyPerp().Norm()
+	for range f.count(46) {
+		d := rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side)
+		f.add(puff{kind: fxSmoke, body: body, p: g.Add(d.Scale(reach * f.span(0.12, 0.3))), v: d.Scale(reach * f.span(0.7, 1.3)).Add(up.Scale(f.span(2, 6))),
+			s0: reach * 0.04, s1: reach * f.span(0.09, 0.16), life: f.span(0.9, 1.8), drag: 1.7, col: colDust, a: 0.6, floor: floor})
+	}
+	for range f.count(40) {
+		d := rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side)
+		f.add(puff{kind: fxSpark, body: body, p: g.Add(d.Scale(reach * 0.2)), v: d.Scale(f.span(10, 34)).Add(up.Scale(f.span(8, 26))), s0: 0.3, s1: 0.12, life: f.span(0.6, 1.3), fall: 30, a: 0.7})
+	}
+}
+
+// bolt is a jagged line of lightning between two points, as legs.
+func (f *lookFX) bolt(from, to mathx.Vec3, leg func(mid, half mathx.Vec3)) {
+	const n = 7
+	way, at := to.Sub(from), from
+	for i := 1; i <= n; i++ {
+		next := from.Add(way.Scale(float64(i) / n))
+		if i < n {
+			next = next.Add(f.ball().Scale(way.Len() * 0.07))
+		}
+		h := next.Sub(at).Scale(0.5)
+		leg(at.Add(h), h)
+		at = next
+	}
+}
+
 // touchdown is a commander arriving from orbit (G12): the trail it came down
 // in, and the dust it stands in.
 func (f *lookFX) touchdown(body protocol.BodyID, p mathx.Vec3, r, floor float64, slope mathx.Vec3) {
@@ -349,6 +392,10 @@ func (f *lookFX) touchdown(body protocol.BodyID, p mathx.Vec3, r, floor float64,
 
 // hit is a shot landing.
 func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float64, slope mathx.Vec3, team [3]float32) {
+	if s.style == shotStomp {
+		f.quake(body, p, quakeReach, floor, slope)
+		return
+	}
 	up := p.Norm()
 	k := s.power
 	low := p.Len()-floor < 3.5
@@ -359,6 +406,15 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 	col := colHot
 	if s.style == shotBolt || s.style == shotLance {
 		col = team
+	}
+	if s.style == shotStorm {
+		col = colIon
+		f.add(puff{kind: fxRing, body: body, p: up.Scale(floor + 0.3), axis: slope, s0: 3 * k, s1: 9 * k, life: 0.3, a: 0.8})
+		for range 2 {
+			f.bolt(s.start, p, func(mid, half mathx.Vec3) {
+				f.add(puff{kind: fxShot, body: body, p: mid, v: half, s0: 1.4, s1: 0.2, life: f.span(0.15, 0.3), col: colIon, a: 1})
+			})
+		}
 	}
 	f.add(puff{kind: fxFlash, body: body, p: p, s0: 3.2 * k, s1: 4 * k, life: 0.12, col: col, a: 0.9})
 	f.light(lamp{body: body, p: p.Add(up), col: [3]float32{14 * col[0] * float32(k), 14 * col[1] * float32(k), 14 * col[2] * float32(k)}, reach: 12 * k, life: 0.18})
@@ -383,14 +439,19 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 
 // muzzle is a gun firing from p along d.
 func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team [3]float32) {
+	if s.style == shotStomp {
+		return
+	}
 	k := s.power
 	col := colHot
-	if s.style == shotBolt || s.style == shotLance {
+	if s.style == shotStorm {
+		col = colIon
+	} else if s.style == shotBolt || s.style == shotLance {
 		col = [3]float32{0.5 + team[0]/2, 0.5 + team[1]/2, 0.5 + team[2]/2}
 	}
 	f.add(puff{kind: fxFlash, body: body, p: p.Add(d.Scale(0.4 * k)), s0: 2.6 * k, s1: 3.4 * k, life: 0.09, col: col, a: 1})
 	f.light(lamp{body: body, p: p.Add(d.Scale(1.5)), col: [3]float32{12 * col[0] * float32(k), 12 * col[1] * float32(k), 12 * col[2] * float32(k)}, reach: 13 * k, life: 0.12})
-	if s.style == shotBolt || s.style == shotLance || s.style == shotBomb {
+	if s.style == shotBolt || s.style == shotLance || s.style == shotBomb || s.style == shotStorm {
 		return
 	}
 	for i := range f.count(3 * k) {
@@ -407,6 +468,7 @@ var shotPowers = map[protocol.DefID]float64{
 	"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5,
 	"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
 	"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7,
+	"titan_vehicle": 3.6, "titan_air": 3.4,
 }
 
 // styleOf is how def's shots look and how hard they hit.
@@ -484,6 +546,7 @@ func (f *lookFX) note(a *App) {
 			if p.Special {
 				s.style, s.power = shotUber, 4.5
 			}
+			s.start = p.Pos
 		} else {
 			s.step = p.Pos.Sub(s.at)
 		}
@@ -810,6 +873,13 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 		case shotBomb:
 			f.now(fxShot, w, dir.Scale(1), 0.35, colSmokeGrey, 0.4, 0, 0)
 			f.now(fxGlow, w, dir, 0.7, [3]float32{1, 0.2, 0.1}, 0.9, 0, 0)
+		case shotStomp:
+		case shotStorm:
+			f.bolt(w.Add(in.start.Sub(s.local)).Sub(dir.Scale(14)), w, func(mid, half mathx.Vec3) { // drawn anew each frame, so it flickers
+				f.now(fxShot, mid, half, 0.8, white3, 1, 0, 0)
+				f.now(fxShot, mid, half, 2.2, colIon, 0.55, 0, 0)
+			})
+			f.now(fxGlow, w, dir, 7, colIon, 0.9, 0, 0)
 		case shotLance:
 			f.now(fxShot, w.Sub(dir.Scale(22)), dir.Scale(22), 1.5, team, 1.4, 0, 0)
 			f.now(fxGlow, w, dir, 7, team, 1, 0, 0)

@@ -184,3 +184,21 @@ func TestTooltipEnergyPerShot(t *testing.T) {
 		t.Errorf("bomber tooltip:\n%s", s)
 	}
 }
+
+// A titan's frame tells about the titan, at the frame's price.
+func TestTooltipFrameShowsTheTitan(t *testing.T) {
+	a := &App{catalog: map[protocol.DefID]protocol.DefInfo{}}
+	for _, d := range defs.Catalog() {
+		a.catalog[d.ID] = d
+	}
+	frame := a.catalog[defs.VehicleTitanFrame]
+	got := tipText(tooltipFor(a.tipInfo(frame), 60))
+	for _, want := range []string{"30000 metal", "Speed 10", "Range 400"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %s", want, got)
+		}
+	}
+	if tank := a.catalog[defs.VehicleTank]; a.tipInfo(tank).ID != tank.ID || a.tipInfo(tank).Name != tank.Name {
+		t.Error("a tank's tooltip is about something else")
+	}
+}

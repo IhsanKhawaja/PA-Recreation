@@ -60,9 +60,17 @@ func (w *World) updateGhosts() {
 				mem = slices.Insert(mem, i, g)
 			}
 		}
-		// Not refreshed although its cell is in view: it is gone.
+		// Not refreshed although its cell is in view: it is gone. Or it was a
+		// titan's frame, and the titan is in view somewhere else.
 		mem = slices.DeleteFunc(mem, func(g ghost) bool {
-			return g.st.LastSeen != w.visTick && w.CellVisible(team, g.st.Body, g.cell)
+			if g.st.LastSeen == w.visTick {
+				return false
+			}
+			if w.CellVisible(team, g.st.Body, g.cell) {
+				return true
+			}
+			u := w.Unit(g.st.ID)
+			return u != nil && u.Def.ID != g.st.Def && w.unitVisibleTo(team, u)
 		})
 		w.ghosts[ti] = mem
 	}

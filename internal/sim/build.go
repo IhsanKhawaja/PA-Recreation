@@ -281,6 +281,9 @@ func (w *World) updateConstruction() {
 				if t.Built >= 1 && t.Def.Upgrades != "" {
 					w.dropUpgraded(t)
 				}
+				if t.Built >= 1 && t.Def.Becomes != "" {
+					w.become(t)
+				}
 				w.markBuilding(j.Builder, t.ID, p)
 			}
 			continue
@@ -307,6 +310,43 @@ func (w *World) updateConstruction() {
 		} else {
 			w.updateBuildOrder(u)
 		}
+	}
+}
+
+// become turns the finished frame t into the titan it was built as: the same
+// entity (selections, groups and orders on it stay), now free to move.
+func (w *World) become(t *Unit) {
+	b, d := w.Body(t.Body), defs.Get(t.Def.Becomes)
+	for _, u := range w.Units { // done for builders still on their way, too: the site is free again, and they would start another
+		if u.Owner == t.Owner {
+			w.dropBuildOrders(u, t, b)
+		}
+	}
+	t.Def, t.Layer, t.Health = d, d.Layer, d.MaxHealth*t.Health/t.Def.MaxHealth // an air titan climbs by itself (updateAltitude)
+	t.Orders, t.move = nil, moveState{}
+}
+
+// dropBuildOrders takes the orders to build t, and the walks there, off u's list.
+func (w *World) dropBuildOrders(u, t *Unit, b *Body) {
+	builds := func(o *Order) bool {
+		return o.Kind == OrderBuild && o.Def == t.Def.ID && o.Body == t.Body && surfaceDist(b, o.Pos, t.Pos) <= placement.AssistDist
+	}
+	for i := len(u.Orders) - 1; i >= 0; i-- {
+		if !builds(&u.Orders[i]) {
+			continue
+		}
+		from := i
+		if i == 1 && u.Orders[0].Kind == OrderMove && u.Orders[0].Pos == u.Orders[1].Pos {
+			from = 0
+		}
+		if from == 0 {
+			u.move = moveState{}
+		}
+		u.Orders = slices.Delete(u.Orders, from, i+1)
+		i = from
+	}
+	if len(u.Orders) == 0 {
+		u.Orders = nil
 	}
 }
 

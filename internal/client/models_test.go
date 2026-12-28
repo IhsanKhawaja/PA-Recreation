@@ -59,6 +59,12 @@ func TestSilhouettesDistinct(t *testing.T) {
 	}
 	seen := map[string]protocol.DefID{}
 	for _, d := range defs.All {
+		if d.Becomes != "" { // the frame a titan is built in looks like the titan
+			if shape(d.ID) != shape(d.Becomes) {
+				t.Errorf("%s does not look like %s", d.ID, d.Becomes)
+			}
+			continue
+		}
 		k := shape(d.ID)
 		if other, dup := seen[k]; dup {
 			t.Errorf("%s and %s have the same parts", d.ID, other)
