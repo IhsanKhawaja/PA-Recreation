@@ -194,7 +194,7 @@ func defInfo(id protocol.DefID) *protocol.DefInfo {
 // A2 reuses the turret and barrel groups: every model with a gun on a
 // turret has both, with the barrels under the turret's pivot.
 func TestTurretGroups(t *testing.T) {
-	for _, id := range []protocol.DefID{defs.VehicleTank, defs.VehicleAA, defs.NavalFrigate, defs.NavalDestroyer, defs.DefenseTurret} {
+	for _, id := range []protocol.DefID{defs.VehicleTank, defs.VehicleAA, defs.NavalFrigate, defs.NavalDestroyer, defs.DefenseTurret, defs.AdvAATurret, defs.NavalMissile, defs.NavalBattleship, defs.AdvArtillery} {
 		m := models[id]
 		if !m.rig[grpTurret].used || !m.rig[grpBarrel].used {
 			t.Errorf("%s: turret %v barrel %v, want both", id, m.rig[grpTurret].used, m.rig[grpBarrel].used)
@@ -236,10 +236,12 @@ func TestRigGroups(t *testing.T) {
 			}
 		}
 	}
-	if !models[defs.AirFabricator].rig[grpRotor].used {
-		t.Error("the drone has no rotors")
+	for _, id := range []protocol.DefID{defs.AirFabricator, defs.AdvAirFabricator, defs.AirGunship} {
+		if !models[id].rig[grpRotor].used {
+			t.Errorf("%s has no rotors", id)
+		}
 	}
-	for _, id := range []protocol.DefID{defs.Commander, defs.BotFabricator, defs.VehicleFabricator, defs.NavalFabricator, defs.BotFactory, defs.VehicleFactory, defs.NavalFactory, defs.AdvVehicleFabricator, defs.AdvVehicleFactory} {
+	for _, id := range []protocol.DefID{defs.Commander, defs.BotFabricator, defs.VehicleFabricator, defs.NavalFabricator, defs.BotFactory, defs.VehicleFactory, defs.NavalFactory, defs.AdvVehicleFabricator, defs.AdvVehicleFactory, defs.AdvAirFabricator, defs.AdvAirFactory, defs.AdvNavalFabricator, defs.AdvNavalFactory} {
 		if !models[id].rig[grpArm].used {
 			t.Errorf("%s: no arm group", id)
 		}
@@ -256,10 +258,11 @@ func TestFindShooters(t *testing.T) {
 		Projectiles: []protocol.ProjectileState{{ID: 5, Owner: 2, Body: 1, Pos: mathx.V3(30, 0, 500)}},
 	}
 	curr := protocol.Snapshot{Projectiles: []protocol.ProjectileState{
-		{ID: 5, Owner: 2, Body: 1, Pos: mathx.V3(25, 0, 500)},  // already in flight: ignored
-		{ID: 6, Owner: 1, Body: 1, Pos: mathx.V3(46, 0, 500)},  // unit 2 (unit 3 is closer but an enemy)
-		{ID: 7, Owner: 1, Body: 1, Pos: mathx.V3(-3, 0, 500)},  // unit 1
-		{ID: 8, Owner: 1, Body: 1, Pos: mathx.V3(400, 0, 500)}, // nobody near
+		{ID: 5, Owner: 2, Body: 1, Pos: mathx.V3(25, 0, 500)},                    // already in flight: ignored
+		{ID: 6, Owner: 1, Body: 1, Pos: mathx.V3(46, 0, 500)},                    // unit 2 (unit 3 is closer but an enemy)
+		{ID: 7, Owner: 1, Body: 1, Pos: mathx.V3(-3, 0, 500)},                    // unit 1
+		{ID: 8, Owner: 1, Body: 1, Pos: mathx.V3(400, 0, 500)},                   // nobody near
+		{ID: 9, Owner: 1, Body: 1, Pos: mathx.V3(5, 0, 500), From: "battleship"}, // unit 1 is no battleship
 	}}
 	got := findShooters(prev, curr, nil)
 	if len(got) != 2 || got[0] != 1 || got[1] != 2 {
@@ -531,6 +534,53 @@ func TestDestroyerMounts(t *testing.T) {
 		heading := wrapAngle(m.rig[g].restYaw + a[i].yaw)
 		if math.Abs(heading-0.1) > 0.05 {
 			t.Errorf("mount %d heading %v, want ≈0.1", i, heading)
+		}
+	}
+}
+
+// The battleship's long guns never swing through its bridge: a target out of
+// a turntable's arc is left to the other one.
+func TestBattleshipMounts(t *testing.T) {
+	const dt = 1.0 / 60
+	m := models[defs.NavalBattleship]
+	if m.rig[grpTurret2].restYaw == 0 {
+		t.Fatal("the aft turntable faces forward")
+	}
+	for deg := 0.0; deg < 360; deg += 30 {
+		var s animState
+		a := deg * math.Pi / 180
+		views := aimViews(defs.NavalBattleship, 10, mathx.V3(math.Sin(a)*200, 500, math.Cos(a)*200))
+		for range 180 {
+			s.update(views, dt)
+		}
+		aimed := 0
+		for i, g := range turretGroups {
+			yaw := s.units[0].aim[i].yaw
+			if math.Abs(yaw) > mountArc[defs.NavalBattleship]+1e-9 {
+				t.Errorf("target at %v: turntable %d turned by %v", deg, i, yaw)
+			}
+			if math.Abs(wrapAngle(m.rig[g].restYaw+yaw-a)) < 0.12 {
+				aimed++
+			}
+		}
+		if aimed == 0 {
+			t.Errorf("target at %v: neither turntable points at it: %+v", deg, s.units[0].aim)
+		}
+	}
+	var s animState // the hull turns half round under guns that are out to one side
+	for i := range 240 {
+		h := mathx.Clamp(float64(i-120)/90, 0, 1) * math.Pi
+		views := aimViews(defs.NavalBattleship, 10, mathx.V3(190, 500, -40))
+		pole := mathx.V3(0, 500, 0)
+		views[0] = makeView(views[0].state, *defInfo(defs.NavalBattleship), pole, pole, mathx.V3(math.Sin(h), 0, math.Cos(h)))
+		if i > 120 && i <= 210 {
+			views[0].turn = math.Pi / 1.5
+		}
+		s.update(views, dt)
+		for k := range turretGroups {
+			if yaw := s.units[0].aim[k].yaw; math.Abs(yaw) > mountArc[defs.NavalBattleship]+1e-9 {
+				t.Fatalf("turning hull: turntable %d turned by %v", k, yaw)
+			}
 		}
 	}
 }

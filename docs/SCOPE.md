@@ -76,7 +76,7 @@ structures, artillery/nukes, orbital tree).
 tweak); the AI must know each new unit or it is dead content; PA data gaps (see `ASKS.md`); icon
 legend and build menu space.
 **Depends on:** nothing technically; AI waves are sized by metal value, so they scale.
-**2026-12-28:** radar, artillery, storage and the advanced land tier are in (12 defs); aircraft and ships follow.
+**2026-12-28:** radar, artillery, storage and the advanced land tier are in (12 defs), and so are advanced aircraft, ships, flak and the siege cannon (11).
 **First slice:** T1 support structures (Metal/Energy Storage, Radar) plus the T2 factory tier
 (factory upgrade, Advanced Fabricator) with 2 T2 units per factory; the AI builds them last.
 
