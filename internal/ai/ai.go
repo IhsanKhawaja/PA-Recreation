@@ -59,7 +59,6 @@ package ai
 
 import (
 	"cmp"
-	"container/heap"
 	"math"
 	"slices"
 
@@ -327,6 +326,7 @@ type Player struct {
 	base    mathx.Vec3 // direction of the commander at the first observation
 	near    []int32    // cells within baseRadius of base, sorted by distance (then index)
 	walk    []float64  // per cell: land path length from the base (+Inf if water or unreachable)
+	paths   *walkMap   // the body as a graph for walking, (walk.go)
 	sea     []int32    // per cell: water body label (-1 on land), see waterBodies
 	seaOK   []bool     // per water body: it comes within coastReach of the enemy's start
 	shores  [][]int32  // per water body: the cell of it closest to each cell, made when first needed (shore)
@@ -416,10 +416,11 @@ type structure struct {
 // New returns an AI for player id on the body described by td.
 func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 	return &Player{
-		id:   id,
-		td:   td,
-		loc:  geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
-		mine: map[protocol.DefID]int{},
+		id:    id,
+		td:    td,
+		loc:   geo.NewLocator(td.Cells, td.Neighbors, td.Triangles),
+		paths: newWalkMap(&td), // here, while the match loads
+		mine:  map[protocol.DefID]int{},
 
 		salvaged:  map[protocol.EntityID]uint64{},
 		salvaging: map[protocol.EntityID]bool{},
@@ -667,32 +668,7 @@ func (p *Player) cellsNear(dir mathx.Vec3, r float64) []int32 {
 // between cell centers). Water, cliff (T2) and unreachable cells get +Inf. The heap breaks distance
 // ties by cell index, so the result is deterministic.
 func (p *Player) landDistances(start int32) []float64 {
-	dist := make([]float64, len(p.td.Cells))
-	for i := range dist {
-		dist[i] = math.Inf(1)
-	}
-	if p.td.Water[start] {
-		return dist
-	}
-	cliff := p.td.Cliff
-	dist[start] = 0
-	h := &cellHeap{{start, 0}}
-	for h.Len() > 0 {
-		cur := heap.Pop(h).(cellDist)
-		if cur.d > dist[cur.c] {
-			continue // stale entry
-		}
-		for _, n := range p.td.Neighbors[cur.c] {
-			if p.td.Water[n] || cliff != nil && cliff[n] {
-				continue
-			}
-			if d := cur.d + float64(p.td.Cells[cur.c].AngleTo(p.td.Cells[n])*p.td.Radius); d < dist[n] {
-				dist[n] = d
-				heap.Push(h, cellDist{n, d})
-			}
-		}
-	}
-	return dist
+	return p.paths.from(start)
 }
 
 // waterBodies labels connected water cells (0, 1, ... in order of their
@@ -729,27 +705,6 @@ func (p *Player) waterBodies() (label []int32, ok []bool) {
 		ok = append(ok, reaches)
 	}
 	return label, ok
-}
-
-type cellDist struct {
-	c int32
-	d float64
-}
-
-// cellHeap is a min-heap of cellDist by distance, then cell index.
-type cellHeap []cellDist
-
-func (h cellHeap) Len() int { return len(h) }
-func (h cellHeap) Less(i, j int) bool {
-	return h[i].d < h[j].d || h[i].d == h[j].d && h[i].c < h[j].c
-}
-func (h cellHeap) Swap(i, j int) { h[i], h[j] = h[j], h[i] }
-func (h *cellHeap) Push(x any)   { *h = append(*h, x.(cellDist)) }
-func (h *cellHeap) Pop() any {
-	old := *h
-	x := old[len(old)-1]
-	*h = old[:len(old)-1]
-	return x
 }
 
 // count returns how many of def the AI has (finished, under construction, or
@@ -2032,7 +1987,7 @@ type TerrainSource interface {
 
 // Driver wraps a Sim and adds the AI players' commands to each Step. It
 // satisfies the same interface, so the client (or simbench) uses it in place
-// of the world. The AIs think every ThinkEvery ticks, each on the snapshot
+// of the world. The AIs think every ThinkEvery ticks, in turn, each on the snapshot
 // its own team sees if the sim is a ViewSource (fog of war, G7), else on a
 // shared unfiltered snapshot. It hands the AIs the bodies' terrain
 // (TerrainSource) and the start positions (StartSource) once.
@@ -2052,23 +2007,21 @@ func NewDriver(s Sim, ais ...*Player) *Driver { return &Driver{sim: s, ais: ais}
 // Step sends cmds plus any AI commands to the sim.
 func (d *Driver) Step(cmds []protocol.Command) {
 	d.buf = append(d.buf[:0], cmds...)
-	if len(d.ais) > 0 && d.tick%ThinkEvery == 0 {
-		vs, fog := d.sim.(ViewSource)
-		var snap protocol.Snapshot
-		if !fog {
-			snap = d.sim.Snapshot()
-		}
-		for i, p := range d.ais {
-			if fog {
+	for i, p := range d.ais {
+		// They take turns: all of them on one tick, and all the paths their
+		// units then look for, made that tick up to 50 ms long on a large planet.
+		if (d.tick+uint64(i*ThinkEvery/len(d.ais)))%ThinkEvery == 0 {
+			var snap protocol.Snapshot
+			if vs, ok := d.sim.(ViewSource); ok {
 				snap = vs.SnapshotFor(p.ID()) // each AI sees only what its team sees (G7)
+			} else {
+				snap = d.sim.Snapshot()
 			}
 			if snap.Landing.On { // G12: every AI lands on the spot it is offered, which is a fair one
 				d.buf = append(d.buf, land(snap, p.ID())...)
 				continue
 			}
-			if i == 0 {
-				d.addBodies(snap)
-			}
+			d.addBodies(snap)
 			d.buf = append(d.buf, p.Think(snap)...)
 		}
 	}
