@@ -1626,3 +1626,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** 150 matches between computer opponents over 45 of the 108 setups of the skirmish screen: no crash, none endless. The game was walked through with a real mouse: menu, setup, landing, pause, settings, restart, back to the menu.
 - **What went wrong:** Nothing else that needed a fix.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 16:00 — The hitch with four players, and the buttons on buildings
+- **Session/branch:** ai/hitch and client/building-buttons (cloud thread)
+- **What was built:** The computer opponents plan in turn instead of all at once, and buildings show only the buttons they can use.
+- **What worked:** Timing every tick of whole matches before touching anything: planning was 85% of the longest ones, and most of that was working out the same 380,000 distances again.
+- **What went wrong:** On small planets the longest ticks on the Mac are not work: the same tick of the same match takes 3 ms on a slower machine. They wait for something else, so this change helps large planets most.
+- **How I steered / corrected the agent:** none, overnight round.

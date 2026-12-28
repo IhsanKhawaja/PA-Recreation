@@ -653,8 +653,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - TP-2: a right-click on the ground sets the load down, where PA has an unload command. A move with Q keeps it aboard.
   - TP-1: small units go through faster than big ones: 100 Scrappers in 13 seconds, 60 Bulwarks in 30.
 - **Seen while testing main as a whole** (2026-12-28), not fixed:
-  - [ ] With four players on one planet the computer opponents all plan on the same tick. One such tick took 64 ms on the Mac, a visible hitch.
+  - [x] With four players the computer opponents all planned on the same tick. On a large planet that made ticks of up to 50 ms. Now they plan in turn, and measuring the walks across a planet takes a quarter of the time.
   - [ ] The first time many new models come into view, one frame can take up to 82 ms.
-  - [ ] 👁 Buildings show the Move, Attack and Patrol buttons, which do nothing useful for them. The Doomsday Silo gets its Launch button only once a missile is ready.
+  - [x] Buildings showed buttons for orders they can't carry out. Now a button is there, and its key works, only when somebody selected can: a factory has Rally point (it said Move) and Patrol, for the units it builds, and the Doomsday Silo has Launch once a missile is ready.
   - [ ] 👁 The line about the unit under the cursor (top left) can run into the alert banners.
   - [ ] `TestModels` takes several minutes and can hit Go's 10-minute limit on a busy machine.

@@ -34,6 +34,8 @@ func TestLaunchCommand(t *testing.T) {
 		for _, b := range buttonsFor(c.sel, units, cat) {
 			if b.mode == modeSpecial {
 				label = b.label
+			} else if !c.sel.has(1) {
+				t.Errorf("a silo has a %s button", b.label)
 			}
 		}
 		cmd, ok := specialCommand(1, c.sel, units, cat, nil, 1, mathx.V3(0, 500, 0), false)

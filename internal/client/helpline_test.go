@@ -14,7 +14,7 @@ var helpStates = map[string]helpState{
 	"placing":    {placing: true, selected: true, units: true},
 	"units":      {units: true, selected: true},
 	"commander":  {units: true, selected: true, reclaim: true, special: true},
-	"factories":  {factories: true, selected: true, deletable: true},
+	"factories":  {factories: true, rally: true, selected: true, deletable: true},
 	"structures": {selected: true, deletable: true},
 	"attack":     {mode: modeAttack, units: true, selected: true},
 	"patrol":     {mode: modePatrol, units: true, selected: true},

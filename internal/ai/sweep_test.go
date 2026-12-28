@@ -162,14 +162,15 @@ func playOrbitGame(seed uint64, ticks int) orbitGame {
 		if over, _, _ := w.GameOver(); over {
 			break
 		}
-		think := d.tick%ThinkEvery == 0
+		think := make([]bool, len(d.ais))
+		for pi := range d.ais {
+			think[pi] = d.thinks(pi)
+		}
 		d.Step(nil)
 		tick := int(w.Tick())
-		if think {
-			for pi, p := range d.ais {
-				if p.hold {
-					g.players[pi].holdThinks++
-				}
+		for pi, p := range d.ais {
+			if think[pi] && p.hold {
+				g.players[pi].holdThinks++
 			}
 		}
 		var laserUp [3]bool
