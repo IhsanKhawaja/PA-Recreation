@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -22,10 +23,10 @@ import (
 // unchanged. Water tiles are flat at sea level, with a short wall where
 // land meets them.
 //
+// The detailed look (look.go) draws a smoother ground of its own instead of
+// the tiles; tileSurface answers for that one then (setFine).
+//
 // Everything here is pure (no raylib): planetmesh.go uploads the chunks.
-
-// tileOutlines reports whether tile outlines are shown (Settings.Graphics.TileOutlines).
-func (a *App) tileOutlines() bool { return a.settings.Graphics.TileOutlines }
 
 // liftLocal moves a planet-local position on body (snapped by the sim to
 // the smooth surface) onto the drawn tiles. Bodies without terrain, and
@@ -126,15 +127,12 @@ func cellColors(td *protocol.TerrainData, moon bool) [][3]uint8 {
 // Vertex kinds, for coloring.
 const (
 	kindTop  uint8 = iota // the tile's face
-	kindBand              // the outline band at the face's rim (dark with Settings.Graphics.TileOutlines)
 	kindWall              // a side wall
 )
 
 const (
-	outlineShade = 0.55  // band brightness with outlines on
-	wallShade    = 0.72  // walls are a little darker than the face
-	outlineFrac  = 0.035 // band width as a fraction of the center-to-rim distance
-	wallSkirt    = 0.05  // walls reach this far below the lower tile, hiding hairline cracks
+	wallShade    = 0.72 // walls are a little darker than the face
+	wallSkirt    = 0.05 // walls reach this far below the lower tile, hiding hairline cracks
 	maxChunkVert = 65000
 )
 
@@ -148,6 +146,7 @@ type tileSurface struct {
 	flat    []bool    // cell is drawn flat at surface[c] (water); else cut from the smooth triangles
 	minR    float64
 	maxR    float64
+	fine    *lookgen.Surface // the detailed look's ground, drawn in place of the tiles; nil in Classic
 }
 
 func newTileSurface(td *protocol.TerrainData, loc *geo.Locator, surface []float64) *tileSurface {
@@ -157,6 +156,13 @@ func newTileSurface(td *protocol.TerrainData, loc *geo.Locator, surface []float6
 		ts.minR, ts.maxR = min(ts.minR, r), max(ts.maxR, r)
 	}
 	return ts
+}
+
+// setFine makes f the drawn ground.
+func (ts *tileSurface) setFine(f *lookgen.Surface) {
+	ts.fine = f
+	lo, hi := f.Range()
+	ts.minR, ts.maxR = max(lo, ts.td.SeaLevel), hi
 }
 
 // vert returns the surface point of cell i on the smooth (pre-V6) mesh.
@@ -182,6 +188,14 @@ func onPlane(dir, p, n mathx.Vec3) mathx.Vec3 { return dir.Scale(n.Dot(p) / n.Do
 func (ts *tileSurface) at(dir mathx.Vec3, hint int32) (mathx.Vec3, mathx.Vec3, int32) {
 	dir = dir.Norm()
 	c := ts.loc.NearestFrom(dir, hint)
+	if ts.fine != nil {
+		t, w := ts.loc.TriangleFrom(dir, c)
+		p, n := ts.fine.At(t, dir, w)
+		if p.Len() < ts.td.SeaLevel {
+			return dir.Scale(ts.td.SeaLevel), dir, c
+		}
+		return p, n, c
+	}
 	if !ts.flat[c] {
 		// Smooth land tile: it lies on the old triangles around c, and the
 		// triangle dir crosses is one of them.
@@ -279,7 +293,7 @@ type tileChunk struct {
 	verts   []float32
 	normals []float32
 	cell    []int32 // per vertex: its tile, for colors and fog
-	kind    []uint8 // per vertex: kindTop / kindBand / kindWall
+	kind    []uint8 // per vertex: kindTop / kindWall
 	indices []uint16
 }
 
@@ -325,30 +339,16 @@ func (b *tileBuilder) flush(cell int32) {
 	b.pos, b.nrm, b.kind, b.tris = b.pos[:0], b.nrm[:0], b.kind[:0], b.tris[:0]
 }
 
-// face adds a tile face: a fan from center over the closed rim, with an
-// outline band (its own vertices, so it can be recolored) at the rim.
+// face adds a tile face: a fan from center over the closed rim.
 // normal is the face's flat-shading normal.
 func (b *tileBuilder) face(center mathx.Vec3, rim []mathx.Vec3, normal mathx.Vec3) {
 	c := b.vertex(center, normal, kindTop)
 	n := int32(len(rim))
-	inner := func(p mathx.Vec3) mathx.Vec3 { return center.Lerp(p, 1-outlineFrac) }
-	top := c + 1
 	for _, p := range rim {
-		b.vertex(inner(p), normal, kindTop)
-	}
-	bandIn := top + n
-	for _, p := range rim {
-		b.vertex(inner(p), normal, kindBand)
-	}
-	bandOut := bandIn + n
-	for _, p := range rim {
-		b.vertex(p, normal, kindBand)
+		b.vertex(p, normal, kindTop)
 	}
 	for k := range n {
-		k1 := (k + 1) % n
-		b.tri(c, top+k, top+k1, normal)
-		b.tri(bandIn+k, bandOut+k, bandOut+k1, normal)
-		b.tri(bandIn+k, bandOut+k1, bandIn+k1, normal)
+		b.tri(c, c+1+k, c+1+(k+1)%n, normal)
 	}
 }
 
@@ -440,20 +440,15 @@ func (ts *tileSurface) build() []tileChunk {
 }
 
 // tileColors writes the RGBA vertex colors of ch into dst: the tile's band
-// color, darkened for walls and (with outlines) for the rim band, then fogged
-// where visible says so (visible nil = everything visible).
-func tileColors(dst []uint8, ch *tileChunk, cellCol [][3]uint8, visible []bool, outlines bool) {
+// color, darkened for walls, then fogged where
+// visible says so (visible nil = everything visible).
+func tileColors(dst []uint8, ch *tileChunk, cellCol [][3]uint8, visible []bool) {
 	for i, c := range ch.cell {
 		col := cellCol[c]
 		r, g, b := float64(col[0]), float64(col[1]), float64(col[2])
 		f := 1.0
-		switch ch.kind[i] {
-		case kindWall:
+		if ch.kind[i] == kindWall {
 			f = wallShade
-		case kindBand:
-			if outlines {
-				f = outlineShade
-			}
 		}
 		r, g, b = float64(r*f), float64(g*f), float64(b*f)
 		if visible != nil && !visible[c] {

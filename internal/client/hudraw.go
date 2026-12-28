@@ -64,8 +64,10 @@ func (a *App) drawPlacementGhost(alpha float64) {
 	up := in.place.Pos.Norm()
 	ground := a.bodyPos(in.placeBody, alpha).Add(a.liftLocal(in.placeBody, in.place.Pos))
 	xf := instanceTransform(shape, ground, up, mathx.Vec3{}, info.Radius, 1)
-	a.unitR.scratch = append(a.unitR.scratch[:0], toMatrix(xf))
-	a.unitR.drawBucket(shape.mesh, col, a.unitR.scratch)
+	if !a.lookOn() || !a.look.drawNow(in.placing, info.Chassis, modelFrame(ground, up, mathx.Vec3{}, info.Radius, 1), rl.NewColor(col.R, col.G, col.B, 255), true) {
+		a.unitR.scratch = append(a.unitR.scratch[:0], toMatrix(xf))
+		a.unitR.drawBucket(shape.mesh, col, a.unitR.scratch)
+	}
 	col.A = 255
 	drawRing(ground.Add(up.Scale(1)), up, info.Radius, col)
 }

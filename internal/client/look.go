@@ -1,0 +1,858 @@
+package client
+
+import (
+	"fmt"
+	"math"
+	"slices"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// The graphics look test (docs/looktest/README.md): a second way to draw the
+// world, chosen with -look. Classic is the game as it was. Low and High draw
+// the light tank and the vehicle factory as generated detailed models on
+// textured ground; High adds shadow maps, reflections, grass, soft contact
+// shadows, glow and a film-like finish. Nothing here touches the sim.
+
+// Quality is a graphics level.
+type Quality int
+
+const (
+	QualityClassic Quality = iota
+	QualityLow
+	QualityHigh
+)
+
+// qualityNames are the values of the quality setting and the -look flag.
+var qualityNames = []string{"classic", "low", "high"}
+
+func (q Quality) String() string { return qualityNames[q] }
+
+// ParseQuality reads a quality's name.
+func ParseQuality(s string) (Quality, error) {
+	if i := slices.Index(qualityNames, s); i >= 0 {
+		return Quality(i), nil
+	}
+	return 0, fmt.Errorf("unknown look %q: want classic, low or high", s)
+}
+
+// Texture units the look textures stay bound to. raylib's own draws use unit 0.
+const (
+	unitShadow0 = 3 + iota
+	unitShadow1
+	unitDetail
+	unitWaves
+	unitGroundA
+	unitGroundB
+	unitGroundC
+	unitGroundD
+	unitNormalAB
+	unitNormalCD
+	unitScene
+	unitDepth
+	unitAux
+)
+
+const (
+	lookShadowSize = 3072
+	lookGrassReach = 95.0 // world units from the camera's focus that grass is drawn to
+)
+
+// lookMesh is one uploaded mesh, split where it passes 65k vertices. The
+// buffers are Go-owned and must outlive it.
+type lookMesh struct {
+	parts []rl.Mesh
+	keep  []any
+	tris  int
+}
+
+type lookShader struct {
+	rl.Shader
+	mat borrowedMaterial
+	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, direct,
+	vp0, vp1, shadowInfo, time,
+	lampAt, lampCol, lampN int32
+}
+
+// lookRenderer owns everything the look test adds.
+type lookRenderer struct {
+	q     Quality
+	scale float64       // High: scene pixels per window pixel, each way; 0 = lookScaleFor the window
+	gone  chan struct{} // closed by unload
+
+	unit, ground, water, prop lookShader
+	cloud                     lookShader // High only
+	shell                     rl.Mesh
+	depthInst, depthMesh      borrowedMaterial
+	overlay                   rl.Shader
+
+	tex     []rl.Texture2D // bound to unitDetail..unitNormalCD
+	units   map[protocol.DefID]*lookUnit
+	order   []*lookUnit  // table order, so frames draw the same way
+	built   chan lookJob // finished LOD0 meshes, waiting for upload
+	spot    lookMesh     // metal deposit
+	wait    bool         // screenshots and recordings: build missing detail before drawing
+	waited  float64      // seconds spent on missing detail because of wait
+	fx      *lookFX
+	solid   instBatch // every unit this frame
+	shade   instBatch // the same as shadow casters
+	rockB   instBatch // rocks and grass near the view, planet-local; kept until it moves
+	grassB  instBatch
+	sun     lookSun
+	scratch []rl.Matrix
+
+	bodies  map[protocol.BodyID]*lookBody
+	flora   floraMeshes
+	floraOf protocol.BodyID // the body whose plants are gathered
+	rocks   [4]lookMesh
+	tufts   [4]lookMesh
+	grass   [4][]rl.Matrix // planet-local
+	stones  [4][]rl.Matrix
+	propAt  mathx.Vec3
+	propOK  bool
+
+	shadowRT [2]rl.RenderTexture2D
+	post     *lookPost
+	focus    mathx.Vec3 // world point the camera looks at
+	dist     float64
+	clock    float64
+	stats    lookStats
+	plainLoc int32
+}
+
+type lookStats struct{ tris, draws int }
+
+type lookPatch struct {
+	mesh   lookMesh
+	center mathx.Vec3
+	radius float64
+	aux    []float32
+	tri    []int32 // per run of len(bary) vertices: its sim triangle
+	bary   [][2]float32
+}
+
+type lookBody struct {
+	surf        *lookgen.Surface
+	td          *protocol.TerrainData
+	seen        []float32 // per cell: how far it is out of the fog, blended with its neighbors
+	land, water []lookPatch
+	sea         float64
+	moon        bool
+	flora       *flora
+}
+
+func (a *App) lookOn() bool { return a.look != nil }
+
+// packedMesh is a generated mesh laid out for the GPU. Packing needs no
+// window, so it runs on any goroutine.
+type packedMesh struct {
+	parts []packedPart
+	tris  int
+}
+
+type packedPart struct {
+	pos, nrm, t1, t2 []float32
+	col              []uint8
+	idx              []uint16
+}
+
+func packLook(m *lookgen.Mesh) packedMesh {
+	out := packedMesh{tris: m.Tris()}
+	const limit = 65000
+	loc := make([]int32, len(m.V)) // index in the current part + 1
+	for from := 0; from < len(m.I); {
+		clear(loc)
+		var p packedPart
+		n := 0
+		for from < len(m.I) && n < limit-3 {
+			for _, i := range m.I[from : from+3] {
+				if loc[i] == 0 {
+					n++
+					loc[i] = int32(n)
+					v := &m.V[i]
+					p.pos = append(p.pos, float32(v.P.X), float32(v.P.Y), float32(v.P.Z))
+					p.nrm = append(p.nrm, float32(v.N.X), float32(v.N.Y), float32(v.N.Z))
+					team := uint8(0)
+					if v.Mat.Team {
+						team = 255
+					}
+					metal := v.Mat.Metal
+					if v.Mat.Emit > 0 {
+						metal = 2 + v.Mat.Emit
+					}
+					p.col = append(p.col, v.Mat.Col[0], v.Mat.Col[1], v.Mat.Col[2], team)
+					p.t1 = append(p.t1, v.Edge, 1-v.AO)
+					p.t2 = append(p.t2, metal, v.Mat.Rough-0.5)
+				}
+				p.idx = append(p.idx, uint16(loc[i]-1))
+			}
+			from += 3
+		}
+		out.parts = append(out.parts, p)
+	}
+	return out
+}
+
+func (m *packedMesh) upload() lookMesh {
+	out := lookMesh{tris: m.tris}
+	for i := range m.parts {
+		p := &m.parts[i]
+		mesh := &rl.Mesh{ // standalone, for the cgo reason in newPlanetMesh
+			VertexCount: int32(len(p.pos) / 3), TriangleCount: int32(len(p.idx) / 3),
+			Vertices: &p.pos[0], Normals: &p.nrm[0], Texcoords: &p.t1[0], Texcoords2: &p.t2[0], Colors: &p.col[0], Indices: &p.idx[0],
+		}
+		rl.UploadMesh(mesh, false)
+		out.parts = append(out.parts, *mesh)
+		out.keep = append(out.keep, p.pos, p.nrm, p.t1, p.t2, p.col, p.idx)
+	}
+	return out
+}
+
+// uploadLook packs and uploads a generated mesh.
+func uploadLook(m *lookgen.Mesh) lookMesh {
+	p := packLook(m)
+	return p.upload()
+}
+
+func uploadPatch(p *lookgen.Patch) lookPatch {
+	mesh := &rl.Mesh{
+		VertexCount: int32(len(p.Pos) / 3), TriangleCount: int32(len(p.Idx) / 3),
+		Vertices: &p.Pos[0], Normals: &p.Nrm[0], Texcoords: &p.Aux[0], Tangents: &p.Clime[0], Colors: &p.Mix[0], Indices: &p.Idx[0],
+	}
+	rl.UploadMesh(mesh, true)
+	return lookPatch{
+		mesh:   lookMesh{parts: []rl.Mesh{*mesh}, keep: []any{p.Pos, p.Nrm, p.Aux, p.Mix, p.Idx, p.Clime}, tris: len(p.Idx) / 3},
+		center: p.Center, radius: p.Radius, aux: p.Aux, tri: p.Tri, bary: p.Bary,
+	}
+}
+
+func lookTexture(px []byte, n int) rl.Texture2D {
+	img := rl.NewImage(px, int32(n), int32(n), 1, rl.UncompressedR8g8b8a8)
+	t := rl.LoadTextureFromImage(img)
+	rl.GenTextureMipmaps(&t)
+	rl.SetTextureFilter(t, rl.FilterAnisotropic8x)
+	rl.SetTextureWrap(t, rl.WrapRepeat)
+	return t
+}
+
+func newLookShader(vs, fs string) (lookShader, error) {
+	sh := rl.LoadShaderFromMemory(vs, fs)
+	if !rl.IsShaderValid(sh) || sh.ID == rl.GetShaderIdDefault() {
+		return lookShader{}, fmt.Errorf("client: a look shader failed to compile (see raylib log)")
+	}
+	return wrapLookShader(sh), nil
+}
+
+func wrapLookShader(sh rl.Shader) lookShader {
+	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
+	s := lookShader{Shader: sh, camPos: loc("camPos"), sunPos: loc("sunPos"), sunRadius: loc("sunRadius"), planetPos: loc("planetPos"),
+		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), direct: loc("direct"),
+		vp0: loc("shadowVP0"), vp1: loc("shadowVP1"), shadowInfo: loc("shadowInfo"), time: loc("time"),
+		lampAt: loc("lampAt"), lampCol: loc("lampCol"), lampN: loc("lampN")}
+	s.mat = newBorrowedMaterial(sh)
+	for name, unit := range map[string]int32{
+		"shadowMap0": unitShadow0, "shadowMap1": unitShadow1, "detailMap": unitDetail, "waveMap": unitWaves,
+		"groundA": unitGroundA, "groundB": unitGroundB, "groundC": unitGroundC, "groundD": unitGroundD,
+		"normalAB": unitNormalAB, "normalCD": unitNormalCD,
+	} {
+		setSampler(sh, name, unit)
+	}
+	return s
+}
+
+// setSampler points a sampler uniform at a texture unit, once.
+func setSampler(sh rl.Shader, name string, unit int32) {
+	if l := rl.GetShaderLocation(sh, name); l >= 0 {
+		rl.EnableShader(sh.ID)
+		rl.SetUniform(l, []int32{unit}, int32(rl.ShaderUniformInt), 1)
+		rl.DisableShader()
+	}
+}
+
+// newLookRenderer builds the look for quality q. light's instanced shader is
+// the look's unit shader already (loadLighting).
+func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, error) {
+	r := &lookRenderer{q: q, scale: scale, gone: make(chan struct{}), units: map[protocol.DefID]*lookUnit{}, bodies: map[protocol.BodyID]*lookBody{}}
+	var err error
+	r.fx = newLookFX(q)
+	r.unit = wrapLookShader(light.instanced)
+	r.plainLoc = rl.GetShaderLocation(light.instanced, "plainMesh")
+	teams := make([]float32, 0, 3*len5)
+	for _, c := range teamColors {
+		teams = append(teams, float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
+	}
+	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, len5)
+	if r.ground, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookMacro, lookGroundFS)); err != nil {
+		return r, err
+	}
+	if r.water, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookWaterFS)); err != nil {
+		return r, err
+	}
+	if q == QualityHigh {
+		if r.cloud, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookCloudFS)); err != nil {
+			return r, err
+		}
+		r.shell = rl.GenMeshSphere(1, 64, 64)
+	}
+	if r.prop, err = newLookShader(lookPropVS, lookFS(q, lookLib, lookMacro, lookPropFS)); err != nil {
+		return r, err
+	}
+
+	if err = r.sun.load(); err != nil {
+		return r, err
+	}
+
+	n := 1024
+	if q == QualityLow {
+		n = 512
+	}
+	g := lookgen.NewGround(n)
+	for _, px := range [][]byte{lookgen.Detail(n), lookgen.Waves(n), g.Albedo[lookgen.Grass], g.Albedo[lookgen.Dirt], g.Albedo[lookgen.Stone], g.Albedo[lookgen.Sand], g.Normal[0], g.Normal[1]} {
+		r.tex = append(r.tex, lookTexture(px, n))
+	}
+	r.buildUnits()
+	spotLOD := lookgen.LOD0
+	if q == QualityLow {
+		spotLOD = lookgen.LOD1
+	}
+	r.spot = uploadLook(lookgen.MetalSpot(spotLOD))
+	if err = r.fx.load(q); err != nil {
+		return r, err
+	}
+	r.flora.load(q)
+	for i := range r.rocks {
+		lod := lookgen.LOD0
+		if q == QualityLow {
+			lod = lookgen.LOD1
+		}
+		r.rocks[i] = uploadLook(lookgen.Rock(i+1, lod))
+	}
+	if q == QualityLow {
+		r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookFlatVS, lookFlatFS))
+		return r, nil
+	}
+	for i := range r.tufts {
+		r.tufts[i] = uploadLook(lookgen.Tuft(i+1, 16))
+	}
+	r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookDepthInstVS, lookDepthFS))
+	r.depthMesh = newBorrowedMaterial(rl.LoadShaderFromMemory(lookDepthVS, lookDepthFS))
+	r.overlay = rl.LoadShaderFromMemory("", lookOverlayFS)
+	decalMat = rl.LoadMaterialDefault()
+	decalMat.Shader = r.overlay
+	r.setGain(overlayGain)
+	for i := range r.shadowRT {
+		if r.shadowRT[i], err = depthTarget(lookShadowSize, lookShadowSize); err != nil {
+			return r, err
+		}
+	}
+	r.post, err = newLookPost()
+	return r, err
+}
+
+// lookPixels is about how many pixels High draws a frame when nothing sets
+// its scale: 2 x 2 per window pixel at 1280 x 800, fewer in a bigger window,
+// so a large screen gets smoother edges only as far as the speed allows.
+const lookPixels = 1280 * 800 * 4
+
+func (r *lookRenderer) sceneScale() float64 {
+	if r.scale > 0 {
+		return r.scale
+	}
+	return lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight())
+}
+
+func lookScaleFor(w, h int) float64 {
+	s := math.Sqrt(lookPixels / math.Max(1, float64(w*h)))
+	return mathx.Clamp(math.Round(s*8)/8, 1, 2)
+}
+
+// depthTarget is a framebuffer with only a depth texture.
+func depthTarget(w, h int32) (rl.RenderTexture2D, error) {
+	id := rl.LoadFramebuffer()
+	rl.EnableFramebuffer(id)
+	d := rl.LoadTextureDepth(w, h, false)
+	rl.FramebufferAttach(id, d, rl.AttachmentDepth, rl.AttachmentTexture2d, 0)
+	ok := rl.FramebufferComplete(id)
+	rl.DisableFramebuffer()
+	if !ok {
+		return rl.RenderTexture2D{}, fmt.Errorf("client: no depth-only framebuffer on this graphics card")
+	}
+	return rl.RenderTexture2D{ID: id, Texture: rl.Texture2D{Width: w, Height: h, Mipmaps: 1}, Depth: rl.Texture2D{ID: d, Width: w, Height: h, Mipmaps: 1}}, nil
+}
+
+func bindTexture(unit int32, id uint32) {
+	rl.ActiveTextureSlot(unit)
+	rl.EnableTexture(id)
+	rl.ActiveTextureSlot(0)
+}
+
+// addBody builds the refined ground of pm's body and has everything on it
+// stand on that.
+func (r *lookRenderer) addBody(pm *planetMesh, moon bool) {
+	td := pm.terrain
+	fine := 2.3 // world units between the ground's vertices
+	if r.q == QualityLow {
+		fine = 3.4
+	}
+	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))
+	k := max(1, min(6, int(math.Round(gap/fine))))
+	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, moon, k), td: &pm.terrain, sea: td.SeaLevel, moon: moon}
+	pm.tiles.setFine(b.surf)
+	pm.placeMetal() // on the new ground
+	b.flora = newFlora(b.surf.Grow(), r.q)
+	land, water := b.surf.Build()
+	for i := range land {
+		b.land = append(b.land, uploadPatch(&land[i]))
+	}
+	for i := range water {
+		b.water = append(b.water, uploadPatch(&water[i]))
+	}
+	r.bodies[td.Body] = b
+}
+
+// applyFog writes the fog of war into the ground and water vertices. The
+// cells' yes or no is blended with their neighbors' first, so the edge of
+// sight is a smooth line (the shader draws it where the blend passes half).
+func (r *lookRenderer) applyFog(id protocol.BodyID, visible []bool) {
+	b := r.bodies[id]
+	if b == nil {
+		return
+	}
+	next := softCells(visible, b.td.Neighbors)
+	t := b.td.Triangles
+	same := func(f int32) bool {
+		if b.seen == nil {
+			return false
+		}
+		for _, c := range t[3*f : 3*f+3] {
+			if next[c] != b.seen[c] {
+				return false
+			}
+		}
+		return true
+	}
+	for _, list := range [2][]lookPatch{b.land, b.water} {
+		for i := range list {
+			p := &list[i]
+			dirty := false
+			for j, f := range p.tri {
+				if same(f) {
+					continue
+				}
+				dirty = true
+				v0, v1, v2 := next[t[3*f]], next[t[3*f+1]], next[t[3*f+2]]
+				o := 2*j*len(p.bary) + 1
+				for x, w := range p.bary {
+					p.aux[o+2*x] = v0 + (v1-v0)*w[0] + (v2-v0)*w[1]
+				}
+			}
+			if dirty {
+				rl.UpdateMeshBuffer(p.mesh.parts[0], 1, floatBytes(p.aux), 0)
+			}
+		}
+	}
+	b.seen = next
+}
+
+// softCells blends a yes or no per cell with its neighbors': the line where
+// the result passes 0.5 runs smoothly between the cells instead of around
+// their corners.
+func softCells(in []bool, neighbors [][]int32) []float32 {
+	a, b := make([]float32, len(in)), make([]float32, len(in))
+	for i, v := range in {
+		if v {
+			a[i] = 1
+		}
+	}
+	for range 2 {
+		for i, nb := range neighbors {
+			s := float32(0)
+			for _, n := range nb {
+				s += a[n]
+			}
+			b[i] = 0.4*a[i] + 0.6*s/float32(max(len(nb), 1))
+		}
+		a, b = b, a
+	}
+	return a
+}
+
+// ---------------------------------------------------------------- per frame
+
+// sceneUniforms gives every look shader this frame's camera and sun.
+func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
+	sun, occ := sunPosition(a.curr), sceneOccluders(a.curr, func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) })
+	flat := make([]float32, 4*maxOccluders)
+	n := min(len(occ), maxOccluders)
+	for i := range n {
+		copy(flat[4*i:], []float32{float32(occ[i].center.X), float32(occ[i].center.Y), float32(occ[i].center.Z), float32(occ[i].radius)})
+	}
+	direct := float32(1)
+	if r.q == QualityHigh {
+		direct = 0
+	}
+	for i, t := range r.tex {
+		bindTexture(int32(unitDetail+i), t.ID)
+	}
+	planet := a.bodyPos(a.focus, alpha)
+	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.cloud, &r.fx.shader} {
+		if s.ID == 0 {
+			continue
+		}
+		f := func(loc int32, v ...float32) {
+			if loc >= 0 {
+				rl.SetShaderValue(s.Shader, loc, v, [5]rl.ShaderUniformDataType{0, rl.ShaderUniformFloat, rl.ShaderUniformVec2, rl.ShaderUniformVec3, rl.ShaderUniformVec4}[len(v)])
+			}
+		}
+		f(s.camPos, cam.Position.X, cam.Position.Y, cam.Position.Z)
+		f(s.sunPos, v3f(sun)...)
+		f(s.sunRadius, float32(sunRadius(a.curr)))
+		f(s.planetPos, v3f(planet)...)
+		f(s.occN, float32(n))
+		f(s.ambient, float32(ambientUnits))
+		f(s.direct, direct)
+		f(s.time, float32(r.clock))
+		if s.occ >= 0 {
+			rl.SetShaderValueV(s.Shader, s.occ, flat, rl.ShaderUniformVec4, maxOccluders)
+		}
+	}
+}
+
+// lookAt finds the ground point the camera is looking at and how far it is.
+func (r *lookRenderer) lookAt(a *App, alpha float64, cam rl.Camera3D) {
+	pos, dir := mvec(cam.Position), mvec(cam.Target).Sub(mvec(cam.Position)).Norm()
+	c, rad := a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)
+	oc := pos.Sub(c)
+	b := oc.Dot(dir)
+	disc := b*b - oc.LenSq() + rad*rad
+	alt := math.Max(oc.Len()-rad, 1)
+	t := alt * 4
+	if disc > 0 && -b-math.Sqrt(disc) > 0 {
+		t = math.Min(-b-math.Sqrt(disc), alt*8)
+	}
+	if a.lookCam != nil { // staged shots know what they look at
+		t = mvec(cam.Target).Dist(pos)
+	}
+	r.focus, r.dist = pos.Add(dir.Scale(t)), t
+}
+
+// overlayGain is how much light raylib's own shapes give off per unit of
+// display color; lightPoolGain is the same for the pools under units at night,
+// which are faint in display color but would be floodlights as light.
+const (
+	overlayGain   = 1.6
+	lightPoolGain = 0.16
+)
+
+func (r *lookRenderer) setGain(g float32) {
+	rl.DrawRenderBatchActive() // what is queued keeps the old value
+	rl.SetShaderValue(r.overlay, rl.GetShaderLocation(r.overlay, "gain"), []float32{g}, rl.ShaderUniformFloat)
+}
+
+// setPlain tells the unit shader whether the next draws are old primitives,
+// which carry no wear or material data.
+func (r *lookRenderer) setPlain(v float32) {
+	rl.SetShaderValue(r.unit.Shader, r.plainLoc, []float32{v}, rl.ShaderUniformFloat)
+}
+
+func (r *lookRenderer) drawInstanced(m *lookMesh, mat rl.Material, mats []rl.Matrix) {
+	for _, p := range m.parts {
+		rl.DrawMeshInstanced(p, mat, mats, len(mats))
+		r.stats.draws++
+	}
+	r.stats.tris += m.tris * len(mats)
+}
+
+// inView is a cheap test of a sphere against the camera cone, and against the
+// planet's own horizon.
+func inView(cam camView, aspect float64, center mathx.Vec3, radius float64, planet mathx.Vec3, planetR float64) bool {
+	d := center.Sub(cam.Pos)
+	z := d.Dot(cam.Forward)
+	if z < -radius {
+		return false
+	}
+	half := math.Atan(math.Tan(22.5*math.Pi/180) * math.Hypot(1, aspect))
+	side := math.Sqrt(math.Max(d.LenSq()-z*z, 0))
+	if side*math.Cos(half)-z*math.Sin(half) > radius {
+		return false
+	}
+	// Beyond the horizon: the far side of the planet.
+	n := center.Sub(planet).Norm()
+	alt := cam.Pos.Sub(planet)
+	cosH := math.Min(1, (planetR-6)/math.Max(alt.Len(), 1))
+	ang := math.Acos(mathx.Clamp(n.Dot(alt.Norm()), -1, 1))
+	return ang < math.Acos(cosH)+math.Acos(math.Min(1, (planetR-6)/(planetR+30)))+radius/planetR
+}
+
+func (r *lookRenderer) drawPatches(list []lookPatch, mat rl.Material, at mathx.Vec3, keep func(p *lookPatch) bool) {
+	m := rl.MatrixTranslate(float32(at.X), float32(at.Y), float32(at.Z))
+	for i := range list {
+		p := &list[i]
+		if !keep(p) {
+			continue
+		}
+		rl.DrawMesh(p.mesh.parts[0], mat, m)
+		r.stats.draws++
+		r.stats.tris += p.mesh.tris
+	}
+}
+
+// updateProps refreshes the scattered rocks and grass when the view has moved
+// far enough.
+func (r *lookRenderer) updateProps(a *App, alpha float64) {
+	b := r.bodies[a.focus]
+	if b == nil || b.moon {
+		r.propOK = false
+		return
+	}
+	c := a.bodyPos(a.focus, alpha)
+	at := r.focus.Sub(c)
+	if r.propOK && at.Dist(r.propAt) < 6 {
+		return
+	}
+	r.propAt, r.propOK = at, true
+	type site struct {
+		p mathx.Vec3
+		r float64
+	}
+	var built []site
+	for i := range a.units {
+		v := &a.units[i]
+		if v.info.Kind == protocol.DefStructure && v.state.Body == a.focus {
+			built = append(built, site{v.ground.Sub(c), v.info.Radius * 1.25})
+		}
+	}
+	keep := func(p mathx.Vec3) bool {
+		for _, s := range built {
+			if p.Dist(s.p) < s.r {
+				return false
+			}
+		}
+		return true
+	}
+	density := 1.0
+	reach := lookGrassReach
+	if r.q == QualityLow {
+		density = 0
+		reach = 180
+	}
+	for i := range r.grass {
+		r.grass[i], r.stones[i] = r.grass[i][:0], r.stones[i][:0]
+	}
+	for _, s := range b.surf.Scatter(at, reach, density, keep) {
+		fwd := rotateAbout(mathx.Vec3{}, s.Up, s.Turn).applyDir(s.Up.AnyPerp().Norm())
+		m := toMatrix(modelFrame(s.Pos, s.Up, fwd, s.Size, 1))
+		setClime(&m, s.Clime)
+		if s.Kind == lookgen.SpotRock {
+			r.stones[s.Variant%4] = append(r.stones[s.Variant%4], m)
+		} else {
+			r.grass[s.Variant%4] = append(r.grass[s.Variant%4], m)
+		}
+	}
+	r.rockB.reset()
+	r.grassB.reset()
+	for i := range r.rocks {
+		r.rockB.add(&r.rocks[i], r.stones[i])
+	}
+	for i := range r.tufts {
+		r.grassB.add(&r.tufts[i], r.grass[i])
+	}
+}
+
+// drawProps draws the rocks and grass with mat (nil = their own shader).
+func (r *lookRenderer) drawProps(planet mathx.Vec3, mat *rl.Material, grass bool) {
+	if !r.propOK {
+		return
+	}
+	sh := r.prop.Shader
+	if mat != nil {
+		sh = mat.Shader
+	}
+	kindLoc, originLoc := rl.GetShaderLocation(r.prop.Shader, "kind"), rl.GetShaderLocation(sh, "origin")
+	rl.SetShaderValue(sh, originLoc, v3f(planet), rl.ShaderUniformVec3)
+	defer rl.SetShaderValue(sh, originLoc, []float32{0, 0, 0}, rl.ShaderUniformVec3)
+	rl.SetShaderValue(r.prop.Shader, kindLoc, []float32{1}, rl.ShaderUniformFloat)
+	r.rockB.draw(sh, &r.stats)
+	if !grass {
+		return
+	}
+	rl.SetShaderValue(r.prop.Shader, kindLoc, []float32{0}, rl.ShaderUniformFloat)
+	rl.DisableBackfaceCulling()
+	r.grassB.draw(sh, &r.stats)
+	rl.EnableBackfaceCulling()
+}
+
+// drawGround replaces planetMesh.draw: textured land, then the metal spots.
+func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
+	b := r.bodies[pm.body]
+	if b == nil {
+		return
+	}
+	moon := float32(0)
+	if b.moon {
+		moon = 1
+	}
+	set := func(s *lookShader) {
+		rl.SetShaderValue(s.Shader, s.planetPos, v3f(center), rl.ShaderUniformVec3)
+	}
+	set(&r.ground)
+	rl.SetShaderValue(r.prop.Shader, rl.GetShaderLocation(r.prop.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "seaLevel"), []float32{float32(b.sea)}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
+	cam := a.camView()
+	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	see := func(p *lookPatch) bool {
+		return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
+	}
+	r.drawPatches(b.land, r.ground.mat.Material, center, see)
+	r.drawSpots(pm, center, a.unitR)
+	if pm.body == a.focus {
+		r.drawProps(center, nil, r.q == QualityHigh)
+		r.drawFlora(center, nil)
+	}
+}
+
+// drawWater goes after every solid thing: it is see-through at the shore.
+func (r *lookRenderer) drawWater(a *App, alpha float64) {
+	cam := a.camView()
+	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	rl.DisableDepthMask()
+	for _, pm := range a.planets {
+		b := r.bodies[pm.body]
+		if b == nil {
+			continue
+		}
+		center := a.bodyPos(pm.body, alpha)
+		rl.SetShaderValue(r.water.Shader, r.water.planetPos, v3f(center), rl.ShaderUniformVec3)
+		r.drawPatches(b.water, r.water.mat.Material, center, func(p *lookPatch) bool {
+			return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
+		})
+	}
+	rl.EnableDepthMask()
+}
+
+// drawClouds draws the focused body's clouds, from below only.
+func (r *lookRenderer) drawClouds(a *App, alpha float64) {
+	td, ok := a.terrainOf(a.focus)
+	if !ok || r.cloud.ID == 0 || td.Atmosphere.Height <= 0 {
+		return
+	}
+	const height = 190.0
+	c := a.bodyPos(a.focus, alpha)
+	fade := 1 - smoothstep(0.35, 0.8, (a.camView().Pos.Sub(c).Len()-td.Radius)/height)
+	if fade <= 0 {
+		return
+	}
+	rl.SetShaderValue(r.cloud.Shader, rl.GetShaderLocation(r.cloud.Shader, "fade"), []float32{float32(fade)}, rl.ShaderUniformFloat)
+	k := float32(td.Radius + height)
+	rl.DisableDepthMask()
+	rl.DisableBackfaceCulling()
+	rl.DrawMesh(r.shell, r.cloud.mat.Material, rl.MatrixMultiply(rl.MatrixScale(k, k, k), rl.MatrixTranslate(float32(c.X), float32(c.Y), float32(c.Z))))
+	rl.EnableBackfaceCulling()
+	rl.EnableDepthMask()
+}
+
+// drawShadowMaps renders the scene's depth as the sun sees it, twice: a tight
+// map around what the camera looks at and a wide one around that.
+func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
+	planet := a.bodyPos(a.focus, alpha)
+	L := sunDirAt(sunPosition(a.curr), r.focus)
+	ax := mathx.V3(0, 1, 0).ProjectOnPlane(L)
+	if ax.LenSq() < 1e-6 {
+		ax = L.AnyPerp()
+	}
+	upv := ax.Norm()
+	side := upv.Cross(L)
+	half := [2]float64{mathx.Clamp(r.dist*0.95, 24, 420), mathx.Clamp(r.dist*4.2, 110, 1100)}
+	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
+	var vp [2]rl.Matrix
+	const back = 900.0
+	for i := range r.shadowRT {
+		// Snap to whole shadow texels so edges do not crawl as the camera moves.
+		texel := 2 * half[i] / lookShadowSize
+		local := r.focus.Sub(planet)
+		snap := func(d mathx.Vec3) mathx.Vec3 { x := local.Dot(d); return d.Scale(math.Round(x/texel) * texel) }
+		c := planet.Add(snap(side)).Add(snap(upv)).Add(L.Scale(local.Dot(L)))
+		rl.SetClipPlanes(1, 2*back)
+		rl.BeginTextureMode(r.shadowRT[i])
+		rl.ClearBackground(rl.White)
+		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(upv), Fovy: float32(2 * half[i]), Projection: rl.CameraOrthographic})
+		vp[i] = rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
+		if b := r.bodies[a.focus]; b != nil {
+			r.drawPatches(b.land, r.depthMesh.Material, planet, func(p *lookPatch) bool {
+				d := planet.Add(p.center).Sub(c)
+				return d.Sub(L.Scale(d.Dot(L))).Len() < half[i]*1.42+p.radius && d.Dot(L) > -back/2
+			})
+			if i == 0 {
+				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
+			}
+			r.drawFlora(planet, &r.depthInst.Material)
+		}
+		r.flushUnitDepth()
+		r.fx.drawChunks(r, &r.depthInst.Material)
+		a.unitR.flushDepth(r.depthInst.Material)
+		rl.EndMode3D()
+		rl.EndTextureMode()
+	}
+	rl.SetClipPlanes(near, far)
+	info := []float32{float32(2 * half[0] / lookShadowSize), float32(2 * half[1] / lookShadowSize), lookShadowSize, 1}
+	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.fx.shader} {
+		if s.vp0 >= 0 {
+			rl.SetShaderValueMatrix(s.Shader, s.vp0, vp[0])
+			rl.SetShaderValueMatrix(s.Shader, s.vp1, vp[1])
+			rl.SetShaderValue(s.Shader, s.shadowInfo, info, rl.ShaderUniformVec4)
+		}
+	}
+	bindTexture(unitShadow0, r.shadowRT[0].Depth.ID)
+	bindTexture(unitShadow1, r.shadowRT[1].Depth.ID)
+}
+
+// begin prepares a frame: batches, shadow maps, and in High the light buffer
+// that replaces the window as the target until end.
+func (r *lookRenderer) begin(a *App, alpha float64) {
+	cam := a.camera3D()
+	r.lookAt(a, alpha, cam)
+	if a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" {
+		r.clock = float64(a.frameNo) / 60
+	} else {
+		r.clock = math.Mod(r.clock+float64(rl.GetFrameTime()), 3600)
+	}
+	r.reset()
+	r.receive()
+	a.unitR.look = r
+	r.setPlain(1)
+	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
+	r.updateFlora(a, alpha, a.frameDt)
+	if a.sys.mix < 0.3 {
+		r.updateProps(a, alpha)
+	} else {
+		r.propOK = false
+	}
+	r.fx.prepare(a, r, a.frameDt, alpha)
+	r.sceneUniforms(a, alpha, cam)
+	r.fx.lampUniforms(a, alpha, &r.unit, &r.ground, &r.prop)
+	if r.q != QualityHigh {
+		return
+	}
+	r.drawShadowMaps(a, alpha)
+	r.post.begin(r.sceneScale())
+}
+
+// skip runs a frame's effects without drawing it.
+func (r *lookRenderer) skip(a *App, alpha float64) {
+	a.combat.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, a.combat.shots[:0])
+	r.updateFlora(a, alpha, a.frameDt)
+	r.fx.prepare(a, r, a.frameDt, alpha)
+	r.fx.drawShots(a, alpha, a.frameDt)
+}
+
+// end finishes a High frame: the light buffer becomes the picture.
+func (r *lookRenderer) end(a *App) {
+	if r.q == QualityHigh {
+		r.post.end(a, r.sceneScale())
+	}
+}

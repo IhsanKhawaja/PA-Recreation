@@ -165,6 +165,8 @@ type decalBatch struct {
 	cols  []rl.Color
 	in    []mathx.Vec3 // scratch for ribbon edges
 	out   []mathx.Vec3
+	pos   []float32 // scratch for drawBulk
+	rgba  []uint8
 }
 
 func (b *decalBatch) reset() {
@@ -221,6 +223,10 @@ func (b *decalBatch) draw(cam mathx.Vec3) {
 		return
 	}
 	rl.DrawRenderBatchActive()
+	if fastDraw {
+		b.drawBulk(cam)
+		return
+	}
 	rl.DisableDepthMask()
 	rl.DisableBackfaceCulling()
 	rl.Begin(rl.Triangles)
@@ -243,6 +249,39 @@ func (b *decalBatch) draw(cam mathx.Vec3) {
 	rl.DrawRenderBatchActive()
 	rl.EnableBackfaceCulling()
 	rl.EnableDepthMask()
+}
+
+// fastDraw (Config.FastDraw) turns on two speed-ups of the look test: decals
+// go to the graphics card in one upload instead of two calls per corner, and
+// units out of view are skipped (App.cullUnits).
+var fastDraw bool
+
+// decalMat is the material of drawBulk; the High look swaps its shader.
+var decalMat rl.Material
+
+// drawBulk is draw with a single upload.
+func (b *decalBatch) drawBulk(cam mathx.Vec3) {
+	b.pos, b.rgba = b.pos[:0], b.rgba[:0]
+	for i, p := range b.verts {
+		toCam := cam.Sub(p)
+		if d := toCam.Len(); d > 1e-9 {
+			p = p.Add(toCam.Scale(min(decalDepthBias(d), d*0.5) / d))
+		}
+		c := b.cols[i]
+		b.pos = append(b.pos, float32(p.X), float32(p.Y), float32(p.Z))
+		b.rgba = append(b.rgba, c.R, c.G, c.B, c.A)
+	}
+	if decalMat.Maps == nil {
+		decalMat = rl.LoadMaterialDefault()
+	}
+	m := &rl.Mesh{VertexCount: int32(len(b.verts)), TriangleCount: int32(len(b.verts) / 3), Vertices: &b.pos[0], Colors: &b.rgba[0]}
+	rl.UploadMesh(m, true)
+	rl.DisableDepthMask()
+	rl.DisableBackfaceCulling()
+	rl.DrawMesh(*m, decalMat, rl.MatrixIdentity())
+	rl.EnableBackfaceCulling()
+	rl.EnableDepthMask()
+	rl.UnloadMesh(m)
 }
 
 // selectionDecals is reused every frame by drawSelectionRings (the client

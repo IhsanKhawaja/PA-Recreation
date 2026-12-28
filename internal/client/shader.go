@@ -95,6 +95,8 @@ var litFS = strings.ReplaceAll(strings.ReplaceAll(litFSSrc, "EXPOSURE", fmt.Spri
 type lighting struct {
 	plain, instanced rl.Shader
 	emissiveLoc      int32 // "emissive" in the instanced shader
+	directLoc        int32 // "direct" in the look's unit shader (look.go)
+	look             bool
 	locs             [2]sceneLocs
 }
 
@@ -112,6 +114,12 @@ func (l *lighting) setScene(sun mathx.Vec3, sunR float64, occ []occluder) {
 // useStudio restores the flat preview lighting (a far sun along
 // studioSunDir, no shadows) for icons, the lineup and the selection panel.
 func (l *lighting) useStudio() {
+	if l.look { // previews go straight to the screen, lit from above by a sky at the origin
+		rl.SetShaderValue(l.instanced, l.directLoc, []float32{1}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(l.instanced, rl.GetShaderLocation(l.instanced, "planetPos"), []float32{0, -1e5, 0}, rl.ShaderUniformVec3)
+		rl.SetShaderValue(l.instanced, rl.GetShaderLocation(l.instanced, "plainMesh"), []float32{1}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(l.instanced, rl.GetShaderLocation(l.instanced, "shadowInfo"), []float32{0, 0, 1, 0}, rl.ShaderUniformVec4)
+	}
 	l.apply(studioSunDir.Scale(1e6), 0, nil, ambientStudio, ambientStudio)
 }
 
@@ -142,10 +150,14 @@ func (l *lighting) setEmissive(v float32) {
 	rl.SetShaderValue(l.instanced, l.emissiveLoc, []float32{v}, rl.ShaderUniformFloat)
 }
 
-func loadLighting() (*lighting, error) {
-	l := &lighting{
-		plain:     rl.LoadShaderFromMemory(litVS, litFS),
-		instanced: rl.LoadShaderFromMemory(litInstancedVS, litFS),
+func loadLighting(q Quality) (*lighting, error) {
+	l := &lighting{plain: rl.LoadShaderFromMemory(litVS, litFS)}
+	if q == QualityClassic {
+		l.instanced = rl.LoadShaderFromMemory(litInstancedVS, litFS)
+	} else { // look.go: every unit, old primitives included, goes through the look's materials
+		l.instanced = rl.LoadShaderFromMemory(lookUnitVS, lookFS(q, lookLib, lookUnitFS))
+		l.directLoc = rl.GetShaderLocation(l.instanced, "direct")
+		l.look = true
 	}
 	if !rl.IsShaderValid(l.plain) || !rl.IsShaderValid(l.instanced) {
 		return nil, fmt.Errorf("client: lit shaders failed to compile (see raylib log)")

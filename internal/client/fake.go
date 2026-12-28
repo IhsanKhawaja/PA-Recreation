@@ -84,6 +84,12 @@ func fakeDefID(c protocol.Chassis) protocol.DefID {
 // defs of that chassis in turn (never the commander), so the 2D icons of a
 // fake crowd are the real ones (I2). Falls back to the per-chassis fake def.
 func fakeIconDef(c protocol.Chassis, n int) protocol.DefID {
+	if fakeDetailed {
+		if c == protocol.ChassisBlock {
+			return simdefs.VehicleFactory
+		}
+		return simdefs.VehicleTank
+	}
 	var ids []protocol.DefID
 	for i := range simdefs.All {
 		if d := &simdefs.All[i]; d.Chassis == c && d.ID != simdefs.Commander {
@@ -97,7 +103,19 @@ func fakeIconDef(c protocol.Chassis, n int) protocol.DefID {
 }
 
 // fakeChassis is the chassis of fake unit i: they cycle through every chassis.
-func fakeChassis(i int) protocol.Chassis { return protocol.Chassis(i % numChassis) }
+func fakeChassis(i int) protocol.Chassis {
+	if fakeDetailed { // look test: tanks, and a factory for every 19
+		if i%20 == 7 {
+			return protocol.ChassisBlock
+		}
+		return protocol.ChassisBox
+	}
+	return protocol.Chassis(i % numChassis)
+}
+
+// fakeDetailed (Config.FakeDetailed) makes every fake unit one of the two
+// models the look test remade, to measure a whole army of them.
+var fakeDetailed bool
 
 // fibonacci returns point i of an m-point Fibonacci lattice on the unit sphere.
 func fibonacci(i, m int) mathx.Vec3 {

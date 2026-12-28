@@ -349,6 +349,11 @@ type animPose struct {
 	flash  float64 // muzzle flash scale at barrel tips, 0 = none
 	kick   bool    // recoil is not the identity
 	puls   bool    // pulse is not the identity
+
+	// For the detailed models (lookunits.go), which have parts the
+	// primitives lack: knees, separate rotors and track links.
+	walk, swing, spinA float64 // walk phase in cycles, leg swing 0..1, rotor angle in radians
+	fired              bool    // a shot left this frame
 }
 
 var identity = affine{X: mathx.V3(1, 0, 0), Y: mathx.V3(0, 1, 0), Z: mathx.V3(0, 0, 1)}
@@ -390,6 +395,7 @@ func computePose(m *model, in animInput, out *animPose) {
 	if r <= 0 {
 		r = 1
 	}
+	out.walk, out.swing, out.spinA, out.fired = in.walk, speedFrac(in.speed, r), 0, in.fired == 0
 	body := identity
 	bp := m.rig[grpBody].pivot
 	switch in.motion {
@@ -477,7 +483,8 @@ func computePose(m *model, in animInput, out *animPose) {
 		if in.motion == motionNone {
 			hz = extractorHz
 		}
-		out.spin = rotateAbout(mathx.Vec3{}, mathx.V3(0, 1, 0), 2*math.Pi*math.Mod(in.clock*hz+in.phase, 1))
+		out.spinA = 2 * math.Pi * math.Mod(in.clock*hz+in.phase, 1)
+		out.spin = rotateAbout(mathx.Vec3{}, mathx.V3(0, 1, 0), out.spinA)
 	}
 	out.recoil, out.kick = identity, false
 	if k := recoilAt(in.fired); k > 0 {
@@ -804,7 +811,7 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 		var want turretAim
 		if has {
 			yaw, pitch := aimAt(v.xform, g.pivot, views[k].center)
-			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch}
+			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch - lookRestPitch[v.state.Def]}
 		}
 		a.aim[i] = stepTurret(a.aim[i], want, has, a.lost, v.turn, dt, t == grpTurret)
 	}

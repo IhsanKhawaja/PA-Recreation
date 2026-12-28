@@ -23,6 +23,7 @@ type unitRenderer struct {
 	shadowB   [][]rl.Matrix
 	shadowLvl int
 	light     *lighting
+	look      *lookRenderer // the graphics look test (look.go); nil = classic
 
 	// Go-owned vertex buffers of the wedge mesh, kept alive while it is loaded.
 	wedgeVerts, wedgeNormals []float32
@@ -146,6 +147,15 @@ func toMatrix(a affine) rl.Matrix {
 // translucent ghosts (under construction) after them so they blend over
 // what is behind.
 func (r *unitRenderer) draw(units []unitView) {
+	if r.look != nil { // queued by lookRenderer.begin, before the shadow maps
+		r.look.setPlain(1)
+		r.flush()
+		r.look.setPlain(0)
+		r.look.flushUnits()
+		r.look.fx.drawChunks(r.look, nil)
+		r.look.setPlain(1) // everything else drawn through this shader is a primitive
+		return
+	}
 	r.begin()
 	for i := range units {
 		v := &units[i]
@@ -159,6 +169,35 @@ func (r *unitRenderer) draw(units []unitView) {
 		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1, pose)
 	}
 	r.flush()
+}
+
+// queueUnits fills the buckets for the look: detailed models go to look's
+// batches, the rest stay primitives.
+func (r *unitRenderer) queueUnits(units []unitView, cam mathx.Vec3, screenH float64) {
+	r.begin()
+	for i := range units {
+		v := &units[i]
+		if v.tiny {
+			continue
+		}
+		var pose *animPose
+		if v.animated {
+			pose = &v.pose
+		}
+		if r.look.queue(v, pose, cam, screenH) {
+			continue
+		}
+		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1, pose)
+	}
+}
+
+// flushDepth draws every solid part with mat, for the look's shadow maps.
+func (r *unitRenderer) flushDepth(mat rl.Material) {
+	for b, mats := range r.buckets {
+		if len(mats) > 0 && b%2 == 0 {
+			rl.DrawMeshInstanced(r.meshes[meshKind(b/2/paletteSize)], mat, mats, len(mats))
+		}
+	}
 }
 
 // begin empties the buckets for a new batch.

@@ -154,6 +154,9 @@ func (a *App) zoomBodies(alpha float64) []zoomBody {
 // camera3D is the camera for this frame, blended between the planet and
 // the system camera. Everything that projects or picks must use it.
 func (a *App) camera3D() rl.Camera3D {
+	if a.lookCam != nil { // staged look shots (lookstage.go)
+		return *a.lookCam
+	}
 	c := a.cam.Camera3D()
 	if a.sys.mix > 0 {
 		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)

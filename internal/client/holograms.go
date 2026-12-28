@@ -300,7 +300,11 @@ func (a *App) drawBuildQueues(alpha float64) {
 				r = fallbackRadius
 			}
 			ground := a.bodyPos(it.body, alpha).Add(it.pos)
-			hb.add(modelOf(it.def, info.Chassis), modelFrame(ground, it.pos.Norm(), it.facing, r, 1))
+			frame := modelFrame(ground, it.pos.Norm(), it.facing, r, 1)
+			if a.lookOn() && a.look.drawNow(it.def, info.Chassis, frame, holoColor, true) {
+				continue
+			}
+			hb.add(modelOf(it.def, info.Chassis), frame)
 		}
 	}
 	b.draw(cam)

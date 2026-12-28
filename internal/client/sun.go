@@ -30,6 +30,9 @@ const (
 	sunPeakScale = 0.95
 )
 
+// LookSunDir, if set, is the fixed direction of the sun from the home planet.
+var LookSunDir *mathx.Vec3
+
 // demoSunAngle is Config.DemoSunAngle (-demo-sun), -1 normally.
 var demoSunAngle = -1.0
 
@@ -46,6 +49,9 @@ func sunPosition(s protocol.Snapshot) mathx.Vec3 {
 		return studioSunDir.Scale(1e6)
 	}
 	home := s.Bodies[0]
+	if LookSunDir != nil { // staged look shots (lookstage.go)
+		return home.Pos.Add(LookSunDir.Scale(sunFallbackDist * home.Radius))
+	}
 	if demoSunAngle >= 0 {
 		for _, u := range s.Units {
 			if u.Owner == 1 && u.Body == home.ID {

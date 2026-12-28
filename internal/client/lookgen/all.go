@@ -1,0 +1,32 @@
+package lookgen
+
+// All maps def IDs (internal/sim/defs) to their models.
+var All = map[string]func(int) *Model{
+	"commander":        Commander,
+	"fab_bot":          Rigger,
+	"assault_bot":      Scrapper,
+	"artillery_bot":    Lobber,
+	"light_tank":       Tank,
+	"aa_vehicle":       Skyhook,
+	"fab_vehicle":      Wrench,
+	"fighter":          Kite,
+	"bomber":           Anvil,
+	"fab_air":          Hoverwright,
+	"frigate":          Sentinel,
+	"destroyer":        Cutlass,
+	"fab_ship":         Shipwright,
+	"metal_extractor":  Extractor,
+	"energy_plant":     Generator,
+	"metal_storage":    MetalStore,
+	"energy_storage":   EnergyStore,
+	"laser_tower":      LaserTower,
+	"aa_turret":        Flak,
+	"bot_factory":      BotFactory,
+	"vehicle_factory":  Factory,
+	"air_factory":      AirFactory,
+	"naval_factory":    NavalFactory,
+	"orbital_launcher": Launcher,
+	"orbital_fighter":  Dart,
+	"orbital_laser":    Sunlance,
+	"orbital_lander":   Lander,
+}

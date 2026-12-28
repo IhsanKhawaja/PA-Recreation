@@ -25,6 +25,10 @@ type combatView struct {
 func (a *App) ground(body protocol.BodyID, dir mathx.Vec3) (float64, bool) {
 	for _, pm := range a.planets {
 		if pm.body == body {
+			if pm.tiles.fine != nil {
+				p, _, _ := pm.tiles.at(dir, -1)
+				return p.Len(), true
+			}
 			return pm.loc.Interpolate(dir, pm.surface), true
 		}
 	}
@@ -54,6 +58,10 @@ func (a *App) unitRadius(def protocol.DefID) float64 {
 // sight (fog of war, G7: the fog mask is updated first).
 func (a *App) noteSnapshot() {
 	a.updateFog(false)
+	if a.lookOn() {
+		a.look.fx.note(a) // lookfx.go
+		return
+	}
 	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.unitRadius, a.ground, a.fogHidden, a.combat.fx)
 }
 
@@ -62,6 +70,11 @@ func (a *App) noteSnapshot() {
 func (a *App) drawCombat(alpha float64) {
 	c := &a.combat
 	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
+	if a.lookOn() {
+		a.look.fx.drawShots(a, alpha, a.frameDt)
+		a.look.fx.draw(a, alpha, a.camera3D())
+		return
+	}
 	if len(c.mats) != len(teamColors) {
 		c.mats = make([][]rl.Matrix, len(teamColors))
 	}

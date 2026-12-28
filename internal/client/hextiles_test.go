@@ -29,12 +29,6 @@ func tileTerrain(t *testing.T, level int, amp float64) *tileSurface {
 	return newTileSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), surface)
 }
 
-func TestTileOutlinesDefaultOn(t *testing.T) {
-	if !DefaultSettings().Graphics.TileOutlines {
-		t.Fatal("tile outlines should default on")
-	}
-}
-
 func TestBiomeBands(t *testing.T) {
 	const sea, minH, maxH = 100.0, 80.0, 120.0
 	cases := []struct {
@@ -119,24 +113,30 @@ func TestTileMeshChunks(t *testing.T) {
 	}
 }
 
-// The query surface is the drawn surface: every face vertex of the mesh is
-// where surfaceAt-style projection puts its direction. That is what keeps
+// The query surface is the drawn surface: a point near every corner
+// of a face is where surfaceAt-style projection puts its direction. That is what keeps
 // decals (V1/V2/V3), metal pads and lifted units on the tiles.
 func TestTileSurfaceMatchesMesh(t *testing.T) {
 	{
 		ts := tileTerrain(t, 4, 4)
 		for _, ch := range ts.build() {
-			for i, c := range ch.cell {
-				if ch.kind[i] != kindTop { // rim/wall vertices sit on borders shared with a neighbor
+			vert := func(u uint16) mathx.Vec3 {
+				i := int(u)
+				return mathx.V3(float64(ch.verts[3*i]), float64(ch.verts[3*i+1]), float64(ch.verts[3*i+2]))
+			}
+			for f := 0; f < len(ch.indices); f += 3 {
+				i, j := ch.indices[f], ch.indices[f+1] // the middle of the tile, and a corner of its rim
+				if ch.kind[i] != kindTop {
 					continue
 				}
-				v := mathx.V3(float64(ch.verts[3*i]), float64(ch.verts[3*i+1]), float64(ch.verts[3*i+2]))
+				c := ch.cell[i]
+				v := vert(i).Lerp(vert(j), 0.96) // the rim itself is shared with a neighbor
 				p, n, cell := ts.at(v, -1)
 				if cell != c {
-					t.Fatalf("face vertex of tile %d projects into tile %d", c, cell)
+					t.Fatalf("a face of tile %d projects into tile %d", c, cell)
 				}
 				if p.Dist(v) > 1e-4 {
-					t.Fatalf("tile %d vertex %v, surface says %v", c, v, p)
+					t.Fatalf("tile %d face at %v, surface says %v", c, v, p)
 				}
 				if n.Dot(v.Norm()) < 0.5 {
 					t.Fatalf("tile %d surface normal %v not outward", c, n)

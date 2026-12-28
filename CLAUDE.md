@@ -34,8 +34,9 @@ launcher/interplanetary transfer, replays.
 
 - Go (latest stable). Rendering/input/audio: `github.com/gen2brain/raylib-go/raylib`
 - **No other dependencies without asking the human first.** The standard library is preferred.
-- Art: primitive shapes only, colored by team. Bot = sphere, vehicle = box,
-  air = cone, naval = flat box, structures = cylinders/boxes. No asset pipeline yet.
+- Art: models, textures and ground are generated in Go (`internal/client/lookgen`), colored by team, with
+  three detail levels. Low and High settings; Low must stay as fast as the old look. No asset files from
+  anyone else without asking first.
 
 ## Architecture
 

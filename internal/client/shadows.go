@@ -115,6 +115,10 @@ var shadowDecals decalBatch
 // each pixel is shaded once (see flushShadows). Called after the other
 // depth-writing draws, since its depth pass would hide ground-level decals.
 func (a *App) drawShadows(alpha float64) {
+	if a.lookOn() {
+		a.look.drawFlatShadows(a, alpha) // lookunits.go
+		return
+	}
 	r := a.unitR
 	for i := range r.shadowB {
 		r.shadowB[i] = r.shadowB[i][:0]

@@ -986,7 +986,7 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
   (`Config.SettingsPath`, empty in screenshot mode so captures don't depend on the machine). A missing file
   gives defaults; a corrupt one gives defaults and a logged error; values are clamped/validated by `normalize`.
   Applied now: camera rotate/zoom speed, invert zoom, edge panning, fullscreen (borderless), resolution, vsync,
-  FPS cap, health-bar mode (`unitBars`). Saved only: UI scale, audio, order lines (V2), tile outlines (V6);
+  FPS cap, health-bar mode (`unitBars`). Saved only: UI scale, audio, order lines (V2);
   MSAA after a restart.
 
 **Camera (`camera.go`, `focus.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,

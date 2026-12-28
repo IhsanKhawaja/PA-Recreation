@@ -140,9 +140,6 @@ func (a *App) changeSettings(edit func(*Settings)) {
 	a.settings.normalize()
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)
-	for _, pm := range a.planets {
-		pm.setOutlines(a.tileOutlines())
-	}
 	if a.cfg.SettingsPath == "" {
 		return
 	}
@@ -169,6 +166,11 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 	if cur.Resolution != old.Resolution || (old.Fullscreen && !cur.Fullscreen) {
 		if w, h, ok := resolutionSize(cur.Resolution); ok && !cur.Fullscreen {
 			rl.SetWindowSize(w, h)
+		}
+	}
+	if cur.Quality != old.Quality {
+		if q, err := ParseQuality(cur.Quality); err == nil {
+			a.setQuality(q)
 		}
 	}
 	if cur.MSAA != old.MSAA {

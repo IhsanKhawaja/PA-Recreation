@@ -264,7 +264,15 @@ func main() {
 		view, terrain = menuBattle()
 	}
 
-	app := client.New(client.Config{
+	if *lookScene != "" {
+		if stageLook(world, game); laterCmds != nil { // demolook.go
+			view = &later{Sim: view}
+		}
+	}
+	if *lookMatch > 0 {
+		view = stageMatch(world, terrain)
+	}
+	cfg := client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:      protocol.BodyID(*focus),
@@ -300,7 +308,9 @@ func main() {
 			return playerView(g, *fog && !spectate), td
 		},
 		MenuBackground: menuBattle,
-	}, view, terrain, world.DefCatalog())
+	}
+	setupLook(&cfg) // demolook.go
+	app := client.New(cfg, view, terrain, world.DefCatalog())
 	app.Run()
 }
 
@@ -310,7 +320,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "sun", "fog", "settings":
+		case "seed", "ai", "moon", "sun", "fog", "settings", "look", "look-scale", "fast":
 		default:
 			skip = true
 		}

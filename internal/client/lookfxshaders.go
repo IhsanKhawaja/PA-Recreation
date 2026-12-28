@@ -1,0 +1,131 @@
+package client
+
+// One instanced quad draws every effect: smoke, fire, sparks, shots, rings,
+// scorch marks and wakes. An instance's matrix is not a transform but sixteen
+// numbers (fxQuad.matrix packs them):
+//
+//	column 0  position, size
+//	column 1  axis (stretch direction or surface normal), turn
+//	column 2  color, strength
+//	column 3  kind, age 0..1, seed, ground radius
+const lookFXVS = `#version 330
+in vec3 vertexPosition;
+in mat4 instanceTransform;
+uniform mat4 mvp;
+uniform vec3 camPos;
+uniform vec3 camRight;
+uniform vec3 camUp;
+out vec2 uv;
+out vec3 fragPos;
+flat out vec4 col;
+flat out vec4 info;
+flat out float size;
+void main() {
+    vec3 at = instanceTransform[0].xyz, ax = instanceTransform[1].xyz;
+    size = instanceTransform[0].w;
+    col = instanceTransform[2];
+    info = instanceTransform[3];
+    float turn = instanceTransform[1].w, k = info.x;
+    uv = vertexPosition.xy;
+    vec3 p;
+    if (k > 1.5 && k < 3.5) { // streaks: as long as their axis, turned to face the camera
+        vec3 side = cross(ax, camPos - at);
+        side *= size / max(length(side), 1e-4);
+        p = at + ax * uv.y + side * uv.x;
+    } else if (k > 5.5) { // flat on the ground
+        vec3 t = normalize(cross(ax, abs(ax.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), b = cross(ax, t);
+        vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * uv;
+        p = at + (t * q.x + b * q.y) * size;
+    } else {
+        vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * uv;
+        p = at + (camRight * q.x + camUp * q.y) * size;
+    }
+    fragPos = p;
+    gl_Position = mvp * vec4(p, 1.0);
+    if (k > 3.5 && k < 5.5) { // light has no surface: test its depth from in front, or the ground cuts it in a line
+        vec3 to = camPos - p;
+        vec4 q = mvp * vec4(p + to * min(size * 1.2 / max(length(to), 1e-3), 0.6), 1.0);
+        gl_Position.z = q.z / q.w * gl_Position.w;
+    }
+}
+`
+
+const lookFXFS = `
+in vec2 uv;
+in vec3 fragPos;
+flat in vec4 col;
+flat in vec4 info;
+flat in float size;
+uniform vec3 camRight;
+uniform vec3 camUp;
+out vec4 finalColor;
+void main() {
+    int kind = int(info.x + 0.5);
+    float t = info.y, seed = info.z, r = length(uv);
+    vec3 tint = toLinear(col.rgb), body = vec3(0.0), emit = vec3(0.0);
+    float a = 0.0;
+    float rim = smoothstep(1.0, 0.78, max(abs(uv.x), abs(uv.y))); // a ragged puff must not end at its square's edge
+    vec2 q = uv * 0.21 + vec2(seed * 7.3, seed * 3.1);
+    float up = length(fragPos - planetPos) - info.w; // height over the ground, to fade where a puff would cut into it
+    float soft = info.w > 0.0 ? smoothstep(-0.1, 0.35, up / max(size, 0.1)) : 1.0;
+    if (kind == 0) { // smoke and dust
+        float n = texture(detailMap, q + t * 0.05).g * 0.65 + texture(detailMap, q * 2.7 - t * 0.09).g * 0.35;
+        float d = smoothstep(1.0, 0.25, r + (n - 0.5) * 1.3 + t * 0.12) * rim;
+        a = d * col.a * soft;
+        if (a < 0.004) discard;
+        vec3 N = normalize(camRight * uv.x + camUp * uv.y + cross(camRight, camUp) * sqrt(max(1.0 - r * r, 0.05)) + (n - 0.5) * 0.9);
+        Sky s = skyAt(fragPos);
+        body = tint * (s.sun * (0.10 + 0.22 * max(dot(N, s.L) * 0.6 + 0.4, 0.0)) * (0.55 + 0.9 * (n - 0.3)) + skyLight(s, N, 1.0) * 0.75);
+    } else if (kind == 1) { // fire: hot in the middle and early, sooty at the edge and late
+        float n = texture(detailMap, q + vec2(t * 0.10, -t * 0.22)).g * 0.6 + texture(detailMap, q * 2.9 + t * 0.2).g * 0.4;
+        float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.5 + t * 0.25) * rim;
+        float heat = clamp(d * 1.5 - t * 1.25 + (n - 0.5) * 0.6, 0.0, 1.0);
+        emit = mix(mix(vec3(0.9, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, heat)), vec3(1.0, 0.80, 0.42), smoothstep(0.45, 1.0, heat)) * heat * heat * 6.0 * col.a;
+        a = d * (1.0 - t) * 0.75 * soft;
+        body = vec3(0.022, 0.017, 0.014);
+        emit *= soft;
+    } else if (kind == 2) { // spark
+        float w = (1.0 - uv.x * uv.x), l = smoothstep(-1.0, 0.8, uv.y) * smoothstep(1.0, 0.85, uv.y);
+        emit = mix(vec3(1.0, 0.30, 0.06), vec3(1.0, 0.75, 0.36), 1.0 - t) * w * w * l * 14.0 * (1.0 - t) * col.a;
+    } else if (kind == 3) { // shot: a white-hot core in a colored sheath
+        float x = uv.x, y = uv.y * 0.5 + 0.5;
+        float tail = pow(y, 1.6) * smoothstep(1.0, 0.93, y);
+        float core = exp(-x * x * 26.0), sheath = exp(-x * x * 5.0);
+        emit = (vec3(1.0) * core * 9.0 + tint * sheath * 5.0) * tail * col.a;
+    } else if (kind == 4) { // flash
+        float an = atan(uv.y, uv.x);
+        float ray = pow(0.5 + 0.5 * sin(an * 5.0 + seed * 40.0), 3.0) * 0.6 + 0.4;
+        float g = exp(-r * r * 9.0) * 1.6 + exp(-r * 6.0) * ray;
+        emit = tint * g * smoothstep(1.0, 0.6, r) * 11.0 * col.a * (1.0 - t);
+    } else if (kind == 5) { // soft glow
+        float g = smoothstep(1.0, 0.0, r);
+        emit = tint * (g * g * g * 1.1 + exp(-r * r * 40.0) * 2.0) * col.a * (1.0 - t);
+    } else if (kind == 6) { // shock ring on the ground
+        float n = texture(detailMap, uv / max(r, 0.01) * 0.30 + seed * 5.0).g, m = texture(detailMap, uv * 1.4 + seed).g;
+        float w = smoothstep(0.66 + 0.16 * n, 0.95, r) * smoothstep(1.0, 0.95, r - 0.05 * (1.0 - n)) * smoothstep(0.25, 0.7, n * 0.6 + m * 0.6);
+        a = w * (1.0 - t) * (1.0 - t) * 0.38 * col.a;
+        Sky s = skyAt(fragPos);
+        body = vec3(0.45, 0.38, 0.30) * (s.sun * 0.22 + skyLight(s, s.up, 1.0) * 0.6);
+        emit = vec3(1.0, 0.45, 0.14) * w * pow(1.0 - t, 4.0) * 1.8 * col.a;
+    } else if (kind == 7) { // scorched ground, embers glowing at first
+        float n = texture(detailMap, q).g * 0.6 + texture(detailMap, q * 3.1).g * 0.4;
+        float d = smoothstep(0.95, 0.25, r + (n - 0.5) * 1.1) * rim;
+        a = d * 0.88 * col.a * smoothstep(1.0, 0.75, t);
+        body = vec3(0.010, 0.009, 0.008) * (0.4 + skyAt(fragPos).day);
+        emit = vec3(1.0, 0.22, 0.03) * d * smoothstep(0.52, 0.75, n) * 3.5 * exp(-t * 14.0) * col.a;
+    } else { // wake: foam lying on the water
+        float n = texture(detailMap, q + t * 0.03).a * 0.6 + texture(detailMap, q * 2.3).g * 0.4;
+        float d = smoothstep(1.0, 0.2, r) * smoothstep(0.42 + 0.3 * t, 0.70, n + 0.18 * (1.0 - t));
+        a = d * col.a * (1.0 - t);
+        Sky s = skyAt(fragPos);
+        body = vec3(0.80) * (s.sun * 0.26 + skyLight(s, s.up, 1.0) * 0.7);
+    }
+    if (direct > 0.5) { // Low draws display colors, where light adds up much faster
+        float g = dot(body, vec3(0.3, 0.59, 0.11));
+        body = mix(body, vec3(g), 0.5) * (kind == 8 ? 1.0 : 0.6);
+        vec3 e = max(tone(emit * (kind == 5 || kind == 4 ? 0.06 : (kind == 1 ? 0.20 : 0.45))) - 0.004, 0.0);
+        finalColor = vec4(tone(body) * a + e, a);
+    }
+    else finalColor = vec4(body * a + emit, a);
+}
+`
