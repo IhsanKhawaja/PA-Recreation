@@ -60,6 +60,7 @@ func stageHorde(w *sim.World, terrain []protocol.TerrainData, fog bool) client.S
 	for range int(*hordeWarm * sim.TickRate) {
 		g.Step(nil)
 	}
+	stageHordeNuke(staged, g.Step) // demohordenuke.go
 	return playerView(g, fog)
 }
 

@@ -198,8 +198,10 @@ func (r *lookRenderer) unload() {
 	if r.fx != nil {
 		r.dropBodies()
 		r.fx.shader.unload()
-		if quad := r.fx.quad; quad.VaoID != 0 {
-			rl.UnloadMesh(&quad)
+		for _, mesh := range []rl.Mesh{r.fx.quad, r.fx.sheet} {
+			if mesh.VaoID != 0 {
+				rl.UnloadMesh(&mesh)
+			}
 		}
 		for i := range r.fx.chunkM {
 			r.fx.chunkM[i].unload()

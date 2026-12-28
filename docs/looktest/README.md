@@ -47,7 +47,9 @@ No new dependency, no model or texture files, nothing by anyone else.
   are built at start; the finest is built in the background the first time a unit comes close.
 - `lookinst.go` sends a whole pass of units to the graphics card in one upload.
 - `lookfx.go` is the effects: explosions, smoke, sparks, wreckage, scorch marks, muzzle flashes, trails,
-  wakes, dust and engine flames, with up to eight moving lights.
+  wakes, dust and engine flames, with up to eight moving lights. There is room for 5,000 particles (1,200 on Low).
+  When they run short, missiles go before commanders and titans, those before other explosions, and guns, trails and
+  dust come last. Smoke never covers the window more than 24 times over. The sky is drawn before all of it.
 - `graphics.go` loads and frees everything that depends on the quality.
 
 **High** has shadow maps, physically based materials, HDR with bloom and a film tone curve, ambient occlusion,

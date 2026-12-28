@@ -49,3 +49,16 @@ G -demo-match 7 -demo-players 4 -fog=false -demo-sun 40 -look high -perf 20 -per
 
 /tmp/simbench-horde -seed 5 -horde tiny,large,titans -ticks 800 > R/sim.txt
 ```
+
+## Explosions in a horde
+
+Since the smoke of flying wreckage no longer takes every particle, a battle of 1,000 shows its explosions, which cover
+far more of the screen than before. Run this on main and on the branch. 12 runs of 20 s for each, about 5 minutes. The
+missile comes down 3 s in. Target: no second under 60 FPS.
+
+```sh
+for q in high low; do for cam in army front close; do
+  G -horde tiny   -horde-cam $cam -look $q -fog=false -horde-warm 12 -horde-nuke 3 -perf 20 -perf-out R/nuke-tiny-$cam-$q.txt
+  G -horde titans -horde-cam $cam -look $q -fog=false -horde-warm 12 -horde-nuke 3 -perf 20 -perf-out R/nuke-titans-$cam-$q.txt
+done; done
+```

@@ -659,6 +659,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Buildings showed buttons for orders they can't carry out. Now a button is there, and its key works, only when somebody selected can: a factory has Rally point (it said Move) and Patrol, for the units it builds, and the Doomsday Silo has Launch once a missile is ready.
   - [ ] 👁 The line about the unit under the cursor (top left) can run into the alert banners.
   - [ ] `TestModels` takes several minutes and can hit Go's 10-minute limit on a busy machine.
+- **Seen while filming the trailer** (2026-12-28):
+  - [x] 👁 Smoke, fire and trails above the horizon lay under the air and the clouds. Now they lie over them.
+  - [x] 👁 In battles of about 1,000 units no explosion showed, a missile's least of all: the smoke of flying wreckage took all 5,000 particles. Now what matters most gets its room first. `-horde tiny -horde-nuke 3 -horde-low`.
+    - [ ] Follow-up: time it on the Mac (`docs/measure/MEASURE.md`, "Explosions in a horde"). The earlier horde numbers were taken with hardly an explosion on screen.
 
 - **Overnight decisions, settled by Ihsan** (2026-12-28). He went through the choices above that differ from Planetary Annihilation. What isn't named here stays as it is.
   - [x] **Commander's main gun: PA's 160 damage a second** (was 80, PA's damage per shot).

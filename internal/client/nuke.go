@@ -173,6 +173,7 @@ const nukeHalf = 12.0
 
 // nukeFlame is the engine of missile s: a long flame and a thick trail.
 func (f *lookFX) nukeFlame(id protocol.ProjectileID, s projectileView, w, dir mathx.Vec3, dt float64) {
+	defer f.as(rankNuke)()
 	tail := dir.Scale(-nukeHalf)
 	f.now(fxShot, w.Add(tail).Sub(dir.Scale(9)), dir.Scale(9), 2.6, colHot, 1, 0, 0)
 	f.now(fxGlow, w.Add(tail), dir, 16, colFireLight, 0.8, 0, 0)
@@ -197,6 +198,7 @@ var nukeColor = rl.NewColor(255, 70, 50, 235)
 // mushroom is a missile going off: a flash, a wall of dust running out to
 // reach, and a cloud that climbs on its stem and stands for a while.
 func (f *lookFX) mushroom(body protocol.BodyID, p mathx.Vec3, reach, floor float64, slope mathx.Vec3) {
+	defer f.as(rankNuke)()
 	up := p.Norm()
 	g := up.Scale(floor + 0.5)
 	c := up.Scale(floor + reach*0.12)

@@ -15,6 +15,7 @@ uniform mat4 mvp;
 uniform vec3 camPos;
 uniform vec3 camRight;
 uniform vec3 camUp;
+uniform vec3 planetPos;
 out vec2 uv;
 out vec3 fragPos;
 flat out vec4 col;
@@ -36,6 +37,7 @@ void main() {
         vec3 t = normalize(cross(ax, abs(ax.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), b = cross(ax, t);
         vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * uv;
         p = at + (t * q.x + b * q.y) * size;
+        if (k < 8.5 && size > SHEET) p -= ax * dot(p - at, p - at) / (2.0 * max(distance(at, planetPos), 1.0)); // the ground curves away under a large mark
     } else {
         vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * uv;
         p = at + (camRight * q.x + camUp * q.y) * size;
@@ -81,7 +83,7 @@ void main() {
         float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.5 + t * 0.25) * rim;
         float heat = clamp(d * 1.5 - t * 1.25 + (n - 0.5) * 0.6, 0.0, 1.0);
         emit = mix(mix(vec3(0.9, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, heat)), vec3(1.0, 0.80, 0.42), smoothstep(0.45, 1.0, heat)) * heat * heat * 6.0 * col.a;
-        a = d * (1.0 - t) * 0.75 * soft;
+        a = d * (1.0 - t) * 0.75 * soft * min(col.a * 1.25, 1.0);
         body = vec3(0.022, 0.017, 0.014);
         emit *= soft;
     } else if (kind == 2) { // spark
@@ -129,6 +131,11 @@ void main() {
         a = d * col.a * (1.0 - t);
         Sky s = skyAt(fragPos);
         body = vec3(0.80) * (s.sun * 0.26 + skyLight(s, s.up, 1.0) * 0.7);
+    }
+    if ((kind == 6 || kind == 7) && size > SHEET) { // over a dip a large mark hangs in the air: don't show its edge against the sky
+        float k = smoothstep(0.0, 0.10, abs(dot(normalize(fragPos - planetPos), normalize(fragPos - camPos))));
+        a *= k;
+        emit *= k;
     }
     if (direct > 0.5) { // Low draws display colors, where light adds up much faster
         float g = dot(body, vec3(0.3, 0.59, 0.11));

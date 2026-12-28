@@ -78,9 +78,10 @@ func (a *App) noteSnapshot() {
 	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.catalog, a.ground, a.fogHidden, a.combat.fx)
 }
 
-// drawCombat draws projectiles and effects (3D pass). Effects age by the
-// frame time.
-func (a *App) drawCombat(alpha float64) {
+// queueCombat works out where the shots are, draws the missiles among them,
+// which are solid, and sorts the detailed look's effects for drawSky and
+// drawCombat (3D pass).
+func (a *App) queueCombat(alpha float64) {
 	c := &a.combat
 	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
 	a.crossBodies(c.shots, alpha)
@@ -88,7 +89,18 @@ func (a *App) drawCombat(alpha float64) {
 	if a.lookOn() {
 		a.look.fx.drawShots(a, alpha, a.frameDt)
 		if !a.skips("effects") {
-			a.look.fx.draw(a, alpha, a.camera3D())
+			a.look.fx.sort(a, alpha, a.camera3D())
+		}
+	}
+}
+
+// drawCombat draws projectiles and effects (3D pass). Effects age by the
+// frame time.
+func (a *App) drawCombat(alpha float64) {
+	c := &a.combat
+	if a.lookOn() {
+		if !a.skips("effects") {
+			a.look.fx.draw()
 		}
 		return
 	}
