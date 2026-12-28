@@ -159,8 +159,8 @@ const (
 	strikeCommanderAfter = 15 * 60 * 20
 
 	// Moon expansion (T16).
-	maxLanders        = 3     // landers sent in all: a lost outpost is retried this often
-	outpostWalk       = 500.0 // outpost extractors: metal spots within this walk of the builder
+	maxLanders        = 3     // landers sent to each body: a lost outpost is retried this often
+	outpostWalk       = 500.0 // outpost extractors: metal spots within this walk of the builder come first, then the ones farther off
 	outpostCluster    = 150.0 // landing: the metal spot with the most other spots this close
 	outpostGuard      = 150.0 // landing: never at a spot with an enemy structure this close
 	outpostTurrets    = 1     // turrets per outpost, after outpostTurretAt extractors
@@ -314,18 +314,17 @@ type Player struct {
 	reserved   []reservation // sites ordered but maybe not started yet
 	hadFab     bool          // a fabricator has been finished (the commander's leash shortens for good)
 	waves      int
-	produced   int                 // combat units queued so far (alternates light/heavy)
-	army       []soldier           // finished combat units, by ID (merged by observe)
-	active     []wave              // launched waves that still have units, by n
-	lastReaim  uint64              // tick of the last wave re-aim
-	lastWave   uint64              // tick the last wave launched (or the first observation)
-	fleetOut   bool                // the fleet has sailed (until it has no units left)
-	lastFleet  uint64              // tick of the last fleet order pass
-	lastOrbit  uint64              // tick of the last strike order pass
-	lastEscort uint64              // tick of the last escort order pass
-	others     []outpost           // the other bodies (AddTerrain), by body ID
-	sent       []protocol.EntityID // landers sent with CmdTransfer, by ID
-	hold       bool                // non-urgent factory production is held for an urgent build (T19)
+	produced   int       // combat units queued so far (alternates light/heavy)
+	army       []soldier // finished combat units, by ID (merged by observe)
+	active     []wave    // launched waves that still have units, by n
+	lastReaim  uint64    // tick of the last wave re-aim
+	lastWave   uint64    // tick the last wave launched (or the first observation)
+	fleetOut   bool      // the fleet has sailed (until it has no units left)
+	lastFleet  uint64    // tick of the last fleet order pass
+	lastOrbit  uint64    // tick of the last strike order pass
+	lastEscort uint64    // tick of the last escort order pass
+	others     []outpost // the other bodies (AddTerrain), by body ID
+	hold       bool      // non-urgent factory production is held for an urgent build (T19)
 
 	// What the AI knows of the enemy's army (foes.go).
 	foes, foesBuf []foe      // armed enemy units seen lately, by ID (foesBuf: spare, reused)
@@ -452,6 +451,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.landers, p.idleLanders = 0, p.idleLanders[:0]
 	for i := range p.others {
 		p.others[i].reset(p.tick)
+	}
+	for _, g := range s.Ghosts {
+		p.observeOtherGhost(g)
 	}
 	for _, pl := range s.Players {
 		if pl.ID == p.id {

@@ -1488,6 +1488,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** `TestAdvancedWeapons` puts every advanced weapon in front of its typical target at the distance it should manage. It covers shells over the horizon (560 away on a planet of radius 500), missiles into orbit and flak in one table.
 - **Client:** the Dreadnought's two turntables each keep to their own arc (`mountArc`), so no gun swings through the bridge.
 - **Went wrong / limits:** the table's targets stood still, so it missed that a Tempest never hit a passing plane: shots led their target along a straight line, off the round planet. A fresh review measured it. Shots now lead along the curve, bombers keep the bombs they have left when a target gets away, and a bomber without energy flies on instead of parking over the enemy. One muzzle per def means twin guns fire from the right-hand one in the simulation.
+
+## 2026-12-28 - MP-1: up to four planets
+- **Task:** the first slice of "more planets" in `SCOPE.md` that needs no new screen.
+- **Worked:** `newGame` builds its bodies from a table: the moon, a small dry world and a large one farther out. The setup screen's Planets list goes to 4. Landers reach the farthest in 40 seconds. The AI settles one world after the other; in 12 test matches each of the moons and planets was settled in 7, and the moon in all 12.
+- **Numbers (AI against AI, seeds 1-40, 2 bodies / 4 bodies):** unfinished 0 / 0, mean length 15.9 / 16.4 min, most units alive at once 167 / 175 on average. A tick costs the same.
+- **Went wrong:** the review found the AI sending lander after lander to the enemy turret that had killed the one before, because it forgot the turret once its builder was dead. Worlds with one or two bodies are bit for bit the ones from before.
 - **Steering:** none, overnight round.
 
 ## 2026-12-28 07:00 — Small client leftovers

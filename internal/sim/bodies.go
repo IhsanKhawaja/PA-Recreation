@@ -28,16 +28,6 @@ const (
 	moonMinFreq                         = 4
 )
 
-// moonFreq is the moon's geodesic frequency for a home frequency (T1): half,
-// rounded up, so at half the radius the moon keeps the home cell size
-// (45 → 23: 5292 cells). 0 stays 0 (Subdiv is used).
-func moonFreq(home int) int {
-	if home <= 0 {
-		return 0
-	}
-	return max((home+1)/2, moonMinFreq)
-}
-
 // The sun (S1) sits at the system origin. It is not a Body: nothing lives on
 // it or targets it, it only anchors the home planet's orbit and the client's
 // lighting. With Config.Sun the home planet orbits it slowly; the moon keeps
@@ -85,31 +75,75 @@ func (o Orbit) At(tick uint64) (pos, vel mathx.Vec3) {
 	return pos, vel
 }
 
-// newMoon generates the second body from cfg. It draws from its own RNG,
-// seeded from cfg.Seed, so turning the moon on or off leaves the home planet,
-// the spawns and every later world RNG draw unchanged.
-func newMoon(cfg Config) *Body {
-	rng := rand.New(rand.NewPCG(cfg.Seed^moonSeedSalt, cfg.Seed*moonSeedSalt2+1))
-	radius := float64(cfg.PlanetRadius * MoonRadiusFactor)
+// satellite is the plan for a body in orbit around the home planet (MP-1).
+// Sizes and distances are in home radii.
+type satellite struct {
+	radius, orbit float64
+	period        uint64  // ticks
+	inclination   float64 // radians
+	water         float64
+	spots         int
+	salt          uint64 // its RNG stream, independent of the world RNG
+}
+
+// satellites are the bodies a world can have besides the home planet, by ID:
+// the moon is body 2. The farther ones are worth the longer flight: a small
+// dry world with as much metal as the moon on half the ground, and a large
+// one with the most. The client's shadows know four bodies, so this is all.
+var satellites = [...]satellite{
+	{MoonRadiusFactor, MoonOrbitFactor, MoonPeriodTicks, MoonInclination, MoonWaterFraction, MoonMetalSpots, moonSeedSalt},
+	{0.35, 8, 14400, -0.25, 0, 10, 0x736D616C6C5F4D50},
+	{0.6, 12, 24000, 0.12, 0.3, 16, 0x6C617267655F4D50},
+}
+
+// MaxBodies is the most bodies a world can have (Config.Bodies).
+const MaxBodies = 1 + len(satellites)
+
+// bodies is how many bodies cfg asks for, the home planet included.
+func (cfg Config) bodies() int {
+	n := cfg.Bodies
+	if n == 0 && cfg.Moon {
+		n = 2
+	}
+	return min(max(n, 1), MaxBodies)
+}
+
+// satFreq is a satellite's geodesic frequency for a home frequency (T1): its
+// share of the radius, rounded up, so it keeps the home cell size (45 → 23 for
+// the moon: 5292 cells). 0 stays 0 (Subdiv is used).
+func satFreq(home int, radius float64) int {
+	if home <= 0 {
+		return 0
+	}
+	return max(int(math.Ceil(float64(float64(home)*radius))), moonMinFreq)
+}
+
+// newSatellite generates body id (2 and up) from cfg. It draws from its own
+// RNG, seeded from cfg.Seed, so the number of bodies leaves the home planet,
+// the other bodies, the spawns and every later world RNG draw unchanged.
+func newSatellite(cfg Config, id protocol.BodyID) *Body {
+	s := satellites[id-2]
+	rng := rand.New(rand.NewPCG(cfg.Seed^s.salt, cfg.Seed*moonSeedSalt2+1))
+	radius := float64(cfg.PlanetRadius * s.radius)
 	t := planet.Generate(rng, planet.Params{
 		Radius:        radius,
 		Subdiv:        max(cfg.Subdiv-moonSubdivBelowHome, moonMinSubdiv),
-		Freq:          moonFreq(cfg.Freq),
-		WaterFraction: MoonWaterFraction,
-		MetalSpots:    MoonMetalSpots,
+		Freq:          satFreq(cfg.Freq, s.radius),
+		WaterFraction: s.water,
+		MetalSpots:    s.spots,
 		Cliffs:        cfg.Cliffs,
 	})
 	return &Body{
-		ID:      MoonID,
+		ID:      id,
 		Radius:  radius,
 		Terrain: t,
 		Nav:     nav.FromPlanet(t),
 		Orbit: &Orbit{
 			Parent:      1,
-			Radius:      float64(cfg.PlanetRadius * MoonOrbitFactor),
-			PeriodTicks: MoonPeriodTicks,
+			Radius:      float64(cfg.PlanetRadius * s.orbit),
+			PeriodTicks: s.period,
 			Phase:       float64(rng.Float64() * 2 * math.Pi),
-			Inclination: MoonInclination,
+			Inclination: s.inclination,
 		},
 	}
 }
