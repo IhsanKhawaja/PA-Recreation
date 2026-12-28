@@ -543,6 +543,21 @@ From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com
 (170 metal) takes ~6 s from the commander, and a bot factory makes a Scrapper every 3 s.
 Flag it if the commander feels too slow.
 
+
+### Missiles (R8)
+
+Read on palobby.com, 2026-12-28.
+
+| Ours | ID | PA | Metal | HP | What it does | Changed |
+|---|---|---|---|---|---|---|
+| Doomsday Silo | `nuke_launcher` | Nuclear Missile Launcher | 14,400 | 1,500 | Builds one missile at 90 metal a second and launches it anywhere on its planet | PA's reaches other planets too |
+| Doomsday Missile | `nuke_missile` | its missile | 30,000 | | 33,000 damage within 125 of where it lands, falling to 0 at 150, friends too; flies at 75 | PA's leaves burning ground |
+| Aegis Battery | `anti_nuke_launcher` | Anti-Nuke Launcher | 12,000 | 3,500 | Holds 3 interceptors, built at 60 metal a second; shoots down every enemy missile that comes within 300; radar 310 | |
+| Interceptor | `interceptor` | its interceptor | 5,000 | | One takes out one missile; flies at 1,500 | |
+
+A launcher is a factory whose product stays inside (`Def.Ammo`, `Def.Magazine`). The missile is a shot of its special weapon, so it
+is ordered like the Uber Cannon: key D or the Launch button, then a click. Everybody sees a missile in flight and gets a warning.
+
 ---
 
 ## 11. Decisions
@@ -666,6 +681,9 @@ removes your radar coverage.
 
 **Done when:** killing a unit leaves wreckage. A fab told to reclaim it raises team metal by
 the wreckage's value over time, then the wreckage disappears. Reclaim respects the flow-economy rules.
+
+### R8 — Nuclear missiles and the defence against them
+**Done** (2026-12-28), on one planet at a time. Numbers in section 10.
 
 ### Backlog (not tasks yet)
 - **Hover** movement (crosses land + water), **amphibious** (walks on the sea floor),

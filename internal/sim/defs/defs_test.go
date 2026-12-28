@@ -195,7 +195,7 @@ func TestHotkeysUniquePerMenu(t *testing.T) {
 		keys := map[string]protocol.DefID{}
 		for _, id := range d.Builds {
 			b := Get(id)
-			if b.ID == AdvRadar {
+			if b.ID == AdvRadar || b.ID == NukeLauncher || b.ID == AntiNuke {
 				continue // click only: that menu is out of letters
 			}
 			if len(b.Hotkey) != 1 || b.Hotkey[0] < 'a' || b.Hotkey[0] > 'z' {

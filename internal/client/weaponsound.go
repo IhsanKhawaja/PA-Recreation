@@ -68,7 +68,7 @@ func synthShot(v shotVoice, seed uint32) []float64 {
 // others. special is its special weapon.
 func fireSound(s shotInfo, special bool) (sfxID, float64) {
 	gain := min(0.55+0.2*s.power, 1)
-	if special {
+	if special && s.style != shotNuke {
 		return sfxUber, 1
 	}
 	switch s.style {
@@ -77,6 +77,8 @@ func fireSound(s shotInfo, special bool) (sfxID, float64) {
 			return sfxCannon, gain
 		}
 		return sfxShell, gain
+	case shotNuke:
+		return sfxMissile, 1
 	case shotMissile:
 		return sfxMissile, gain
 	case shotLance:

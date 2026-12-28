@@ -52,7 +52,7 @@ func TestCastReachCoversTheModels(t *testing.T) {
 	for _, info := range defs.Catalog() {
 		id := info.ID
 		build := lookgen.All[string(id)]
-		if build == nil || info.Layer == protocol.LayerOrbital {
+		if build == nil || info.Layer == protocol.LayerOrbital || info.Ammo { // a missile is drawn without a shadow
 			continue
 		}
 		m := build(lookgen.LOD2)

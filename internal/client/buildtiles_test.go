@@ -87,7 +87,7 @@ func TestHotkeysMapToDefs(t *testing.T) {
 		seen := map[string]protocol.DefID{}
 		for _, m := range menuDefs(d.Builds, cat) {
 			k := hotkeyLabel(m)
-			if m.ID == defs.AdvRadar {
+			if m.ID == defs.AdvRadar || m.ID == defs.NukeLauncher || m.ID == defs.AntiNuke {
 				continue // click only: that menu is out of letters
 			}
 			if k == "" {
