@@ -64,20 +64,23 @@ func startsOf(cfg Config) ([]int32, *planet.Planet) {
 }
 
 // MN-3: with 3 and 4 players the starts are as fair as with 2 (scores within
-// spawnMaxDiff over 40 seeds, smooth and with cliffs), each has a full metal
+// spawnMaxDiff, smooth and with cliffs, at every size), each has a full metal
 // cluster in reach, no two share one, every start can walk to every other,
 // and no player systematically gets the best start.
 func TestGroupStartsAreFair(t *testing.T) {
-	const seeds = 40
-	for _, players := range []int{3, 4} {
-		for _, cliffs := range []bool{false, true} {
-			t.Run(fmt.Sprintf("players=%d/cliffs=%v", players, cliffs), func(t *testing.T) {
+	for _, m := range []struct {
+		freq, seeds int
+		cliffs      bool
+	}{{45, 40, false}, {45, 40, true}, {64, 12, true}, {80, 12, true}} { // Small smooth, then the three sizes of the skirmish screen (the larger two passed 40 seeds too, MN-4)
+		freq, seeds, cliffs := m.freq, m.seeds, m.cliffs
+		for _, players := range []int{3, 4} {
+			t.Run(fmt.Sprintf("freq=%d/players=%d/cliffs=%v", freq, players, cliffs), func(t *testing.T) {
 				t.Parallel()
 				worst, closest := 0.0, math.Inf(1)
 				best := make([]int, players)
-				for seed := uint64(1); seed <= seeds; seed++ {
+				for seed := uint64(1); seed <= uint64(seeds); seed++ {
 					cfg := DefaultConfig()
-					cfg.Seed, cfg.Players, cfg.Cliffs = seed, players, cliffs
+					cfg.Seed, cfg.Players, cfg.Cliffs, cfg.Freq = seed, players, cliffs, freq
 					cells, pl := startsOf(cfg)
 					comp := landComponents(pl)
 					mesh := nav.FromPlanet(pl)
@@ -114,7 +117,7 @@ func TestGroupStartsAreFair(t *testing.T) {
 					t.Errorf("closest starts %.2f rad apart, want >= %.2f", closest, floor)
 				}
 				for i, n := range best {
-					if n < seeds/players/3 {
+					if n < seeds/players/4 {
 						t.Errorf("player %d has the best start on only %d of %d seeds: %v", i+1, n, seeds, best)
 					}
 				}

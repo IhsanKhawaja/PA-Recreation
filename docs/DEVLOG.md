@@ -1415,3 +1415,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** After a minute of 1,000 small units fighting, 3,700 wrecks lie in view and send four times the triangles of the living, which the timing didn't show before.
 - **What went wrong:** Nothing.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 - MN-4: enough metal for 3 and 4 players
+- **Task:** fairer 4-player starts on Large maps, where 5 of 40 seeds missed the limit because there were 4 metal clusters for 4 starts.
+- **Worked:** with 3 or 4 players the home planet has at least three metal clusters each (`planet.Params.MinClusters`), so 72 spots for four on Large instead of 24. Worst score gap over 40 seeds: 3.17 before, 0.66 now on Large, 0.63 on Medium, 0.66 on Small (limit 0.75). Two clusters each still missed it on one seed (0.88). One and two players keep the maps they had, to the cell.
+- **Numbers (4 AIs, Large, 12 seeds, main / branch):** unfinished 0 / 0, mean length 14.7 / 15.3 min, even until 12.0 / 14.2 min, most units alive at once 177 / 244 on average and 225 / 400 at most.
+- **Went wrong:** nothing much; the fair-start test over all sizes took 26 s a case, so the suite runs 12 seeds on the two larger ones.
+- **Steering:** none, overnight round.

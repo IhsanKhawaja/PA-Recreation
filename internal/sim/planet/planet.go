@@ -20,6 +20,7 @@ type Params struct {
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // desired number of metal spots (on land), in clusters (M3)
 	ClusterSize   int     // metal spots per cluster; 0 = from the cell count (ClusterSizeFor)
+	MinClusters   int     // at least this many clusters: MetalSpots grows if it doesn't fill them (MN-4)
 	Relief        float64 // max height deviation as a fraction of Radius; 0 = default
 	Cliffs        bool    // add plateaus, ravines and cliffs (T2, cliffs.go)
 }
@@ -117,7 +118,11 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 	if size <= 0 {
 		size = ClusterSizeFor(len(pl.Cells))
 	}
-	pl.MetalSpots, pl.MetalClusters = placeMetal(rng, pl, p.MetalSpots, size)
+	spots := p.MetalSpots
+	if spots > 0 {
+		spots = max(spots, size*p.MinClusters)
+	}
+	pl.MetalSpots, pl.MetalClusters = placeMetal(rng, pl, spots, size)
 	pl.loc = geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)
 	return pl
 }
