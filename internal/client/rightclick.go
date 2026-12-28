@@ -21,6 +21,7 @@ const (
 	rcRally              // only factories selected: set their rally point at the ground point
 	rcRallyClear         // only factories selected, clicking one of them: clear their rally points
 	rcFollow             // mobile units follow the hovered own mobile unit (G5)
+	rcReclaim            // builders reclaim the wreck under the cursor (R6)
 	rcAttackGhost        // attack-move to the hovered ghost of an enemy structure (G8)
 )
 
@@ -28,6 +29,7 @@ const (
 type rightClickTarget struct {
 	unit   *protocol.UnitState // the hovered unit, nil if none
 	ghost  *protocol.UnitState // the hovered ghost (G8) when no unit is hovered, nil if none
+	wreck  protocol.EntityID   // the wreck under the cursor when nothing else is, 0 if none (R6)
 	ground bool                // the cursor is on a body's surface
 	body   protocol.BodyID     // that body, when ground
 	pos    mathx.Vec3          // planet-local surface point, when ground
@@ -56,6 +58,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //   - hovering a ghost of an enemy structure (G8): attack-move to where it
 //     was last seen (it may be gone, so this is not an attack order on its
 //     ID; units fight it if it is still there);
+//   - hovering a wreck with builders selected (R6): they reclaim it, and any
+//     other selected mobile units move to the click point;
 //   - on the ground with only factories (no mobile units) selected: set
 //     their rally point there;
 //   - on the ground otherwise: move (or attack-move) there.
@@ -105,6 +109,15 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 	}
 	if !tgt.ground {
 		return rcNone, nil
+	}
+	if ids := reclaimers(sel, units, catalog); tgt.wreck != 0 && !attackMode && len(ids) > 0 {
+		cmds := []protocol.Command{{Player: player, Kind: protocol.CmdReclaim, Units: ids, Target: tgt.wreck, Append: appendIt}}
+		if others := mobileUnits(sel, units, catalog, ids); len(others) > 0 {
+			if cmd, ok := moveCommand(player, others, tgt.body, tgt.pos, false, appendIt); ok {
+				cmds = append(cmds, cmd)
+			}
+		}
+		return rcReclaim, cmds
 	}
 	if !attackMode && len(mobileUnits(sel, units, catalog, nil)) == 0 {
 		if facs := factoriesIn(sel, units, catalog); len(facs) > 0 {

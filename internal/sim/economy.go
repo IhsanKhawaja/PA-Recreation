@@ -59,11 +59,39 @@ func (w *World) runEconomy() {
 		if p.upkeep > 0 {
 			reqs = append(reqs, econ.Request{Energy: p.upkeep}) // radars (R5): throttled like a build
 		}
+		first := len(reqs)
+		for _, j := range w.reclaims { // R6: reclaiming costs the energy building would
+			if j.unit.Owner == p.ID {
+				reqs = append(reqs, reclaimRequest(j.unit))
+			}
+		}
 		p.Eff, factors = econ.Step(&p.Metal, &p.Energy, reqs, TickDT, factors)
 		p.effSet = true
 		for k, j := range idx {
 			w.builds[j].Factor = factors[k]
 		}
+		// No more than the storage can take: what is free now, and what next
+		// tick uses beyond the rest of the income.
+		m, used, want := &p.Metal, 0.0, 0.0
+		for k := range first {
+			used += float64(reqs[k].Metal * factors[k])
+		}
+		p.reclaimRoom = max(m.Capacity-m.Stored, 0) + float64((used-(m.Income-p.reclaimed))*TickDT)
+		for k := first; k < len(reqs); k++ {
+			want += float64(float64(reqs[k].Progress*factors[k]) * TickDT)
+		}
+		part := 1.0
+		if want > p.reclaimRoom {
+			part = max(p.reclaimRoom, 0) / want
+		}
+		got, k := 0.0, first
+		for _, j := range w.reclaims {
+			if j.unit.Owner == p.ID {
+				got += w.takeMetal(j.wreck, float64(float64(reqs[k].Progress*factors[k])*float64(TickDT*part)))
+				k++
+			}
+		}
+		p.reclaimed = float64(got * TickRate)
 	}
 }
 
@@ -76,6 +104,7 @@ func (w *World) refreshIncome() {
 		p.Metal.Income, p.Metal.Capacity = 0, 0
 		p.Energy.Income, p.Energy.Capacity = 0, 0
 		p.upkeep = 0
+		p.Metal.Income = p.reclaimed
 	}
 	for _, u := range w.Units {
 		if u.Built < 1 {

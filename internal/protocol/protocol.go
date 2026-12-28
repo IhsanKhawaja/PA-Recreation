@@ -101,6 +101,9 @@ const (
 
 	// R3 (additive).
 	CmdSpecial // Units fire their special weapon once, at Target or else at the ground at Pos on Body, then carry on with their orders
+
+	// R6 (additive).
+	CmdReclaim // Units (builders) take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) on Body
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -109,13 +112,13 @@ type Command struct {
 	Player PlayerID
 	Kind   CommandKind
 	Units  []EntityID // the ordered units (or the factory, for queue commands)
-	Target EntityID   // CmdAttack / CmdAssist / CmdFollow
+	Target EntityID   // CmdAttack / CmdAssist / CmdFollow / CmdReclaim (a WreckState)
 	Body   BodyID     // body that Pos is on (CmdTransfer: the destination body)
 	Pos    mathx.Vec3 // planet-local position
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
 	Count  int        // CmdQueueUnit / CmdCancelQueue
 	Append bool       // add to the order queue instead of replacing it (shift)
-	Radius float64    // CmdPatrol: circle radius around Pos, world units along the surface (G14)
+	Radius float64    // CmdPatrol / CmdReclaim: circle radius around Pos, world units along the surface (G14)
 }
 
 // ProjectileID identifies a projectile in flight. Projectiles have their own
@@ -150,8 +153,20 @@ type Snapshot struct {
 
 	// Fog of war (P1 protocol batch, logic in G7/G8; Ghosts is nil until G8).
 	Viewer PlayerID     // whose view this is; 0 = unfiltered (everything)
+	Wrecks []WreckState // wreckage as Viewer last saw it, sorted by ID (R6); shared between snapshots: never write to it
 	Blips  []BlipState  // enemies on Viewer's radar that it cannot see (R5)
 	Ghosts []GhostState // last-seen enemy structures now outside Viewer's vision, sorted by ID (G8)
+}
+
+// WreckState is what is left of a destroyed unit or structure (R6). It has no
+// owner: any builder can reclaim it.
+type WreckState struct {
+	ID      EntityID // the ID the unit had
+	Def     DefID
+	Body    BodyID
+	Pos     mathx.Vec3 // planet-local
+	Forward mathx.Vec3 // planet-local
+	Metal   float64    // metal left in it when Viewer last saw it
 }
 
 // BlipState is an enemy unit or structure inside the Viewer's radar coverage
@@ -195,6 +210,7 @@ const (
 	OrderFollow               // follow own unit Target (Pos = its current position) (G5)
 	OrderPatrol               // wander inside the circle (Pos, Radius), engaging enemies; never completes (G14)
 	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (R3)
+	OrderReclaim              // take the metal out of wreckage at Pos, or in the circle (Pos, Radius) (R6)
 )
 
 func (k OrderKind) String() string {
@@ -217,6 +233,8 @@ func (k OrderKind) String() string {
 		return "patrol"
 	case OrderSpecial:
 		return "special"
+	case OrderReclaim:
+		return "reclaim"
 	}
 	return "none"
 }
@@ -314,6 +332,10 @@ type UnitState struct {
 	// weapon target its team can't see, when WeaponTarget is 0 for that reason:
 	// artillery firing by radar (R5). Zero otherwise.
 	Aim mathx.Vec3
+
+	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this
+	// tick (R6), 0 = none.
+	Reclaiming EntityID
 }
 
 // PlayerState is one player's economy and status.

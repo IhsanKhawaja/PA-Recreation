@@ -42,6 +42,7 @@ const (
 	ActMove      // the next click on the ground is a move (G14 command panel)
 	ActPatrol    // the next press-and-drag on the ground is a patrol (G14)
 	ActSpecial   // the next click fires the special weapon there (R3)
+	ActReclaim   // the next press-and-drag on the ground is a circle to reclaim (R6)
 	numActions
 )
 
@@ -63,6 +64,7 @@ var actionDefs = []actionDef{
 	{ActAttackMove, "attack_move", "Attack-move", rl.KeyA, false},
 	{ActMove, "move", "Move", rl.KeyQ, false},
 	{ActPatrol, "patrol", "Patrol", rl.KeyP, false},
+	{ActReclaim, "reclaim", "Reclaim", rl.KeyC, false},
 	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},

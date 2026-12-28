@@ -40,6 +40,9 @@ const (
 // beamColor is a brighter version of the nozzle yellow (colBuild).
 var beamColor = rl.NewColor(255, 214, 90, beamAlpha)
 
+// reclaimBeamColor is what metal coming out of a wreck looks like (R6).
+var reclaimBeamColor = rl.NewColor(90, 235, 215, beamAlpha)
+
 // factoryBuildPoint is where a factory's beams meet, in its model frame
 // (radius 1): just past the front of the model, low, where units roll out.
 func factoryBuildPoint(m *model) mathx.Vec3 {
@@ -141,18 +144,42 @@ func (a *App) unitView(id protocol.EntityID) (*unitView, bool) {
 	return &a.units[i], true
 }
 
-// drawBuildBeams draws every build beam in one instanced draw (3D pass).
+// reclaimBeams appends b's beams to the wreck it is reclaiming (R6): the same
+// nozzles, another color.
+func (a *App) reclaimBeams(dst []beam, b *unitView) []beam {
+	at, ok := a.wreckCenter(b.state.Reclaiming)
+	if b.state.Reclaiming == 0 || !ok {
+		return dst
+	}
+	u, k := *b, unitView{center: b.ground.Sub(a.liftLocal(b.state.Body, b.state.Pos)).Add(at)}
+	u.state.Building, k.state.Body = b.state.Reclaiming, b.state.Body
+	return beamFor(dst, &u, func(protocol.EntityID) (*unitView, bool) { return &k, true })
+}
+
+// drawBuildBeams draws every build and reclaim beam, in one instanced draw
+// for each color (3D pass).
 func (a *App) drawBuildBeams() {
 	a.beams = a.beams[:0]
 	for i := range a.units {
 		a.beams = beamFor(a.beams, &a.units[i], a.unitView)
 	}
-	if len(a.beams) == 0 {
+	n := len(a.beams)
+	for i := range a.units {
+		if v := &a.units[i]; v.state.Reclaiming != 0 {
+			a.beams = a.reclaimBeams(a.beams, v)
+		}
+	}
+	a.drawBeams(a.beams[:n], beamColor)
+	a.drawBeams(a.beams[n:], reclaimBeamColor)
+}
+
+func (a *App) drawBeams(beams []beam, color rl.Color) {
+	if len(beams) == 0 {
 		return
 	}
 	t := rl.GetTime()
 	a.beamMats = a.beamMats[:0]
-	for _, b := range a.beams {
+	for _, b := range beams {
 		k := beamIntensity(playerEfficiency(a.curr, b.owner), t+b.phase)
 		r := beamRadius * (beamMinRadius + (1-beamMinRadius)*k)
 		if a.lookOn() {
@@ -162,19 +189,19 @@ func (a *App) drawBuildBeams() {
 	}
 	if a.lookOn() {
 		a.light.setEmissive(5)
-		a.unitR.drawBucket(meshCylinder, beamColor, a.beamMats)
+		a.unitR.drawBucket(meshCylinder, color, a.beamMats)
 		a.beamMats = a.beamMats[:0]
-		for i, b := range a.beams { // a spark where they meet
-			if i == 0 || a.beams[i-1].to != b.to {
+		for i, b := range beams { // a spark where they meet
+			if i == 0 || beams[i-1].to != b.to {
 				s := 0.5 + 0.12*math.Sin(t*31+b.phase*9)
 				a.beamMats = append(a.beamMats, toMatrix(scaleAffine(s, s, s, b.to)))
 			}
 		}
-		a.unitR.drawBucket(meshSphere, beamColor, a.beamMats)
+		a.unitR.drawBucket(meshSphere, color, a.beamMats)
 		a.light.setEmissive(0)
 		return
 	}
 	a.light.setEmissive(1) // beams glow regardless of the sun
-	a.unitR.drawBucket(meshCylinder, beamColor, a.beamMats)
+	a.unitR.drawBucket(meshCylinder, color, a.beamMats)
 	a.light.setEmissive(0)
 }

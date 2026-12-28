@@ -14,7 +14,8 @@ import (
 
 // Snapshot returns the current dynamic state as plain protocol data, with
 // nothing hidden (Viewer 0: spectator/debug/stats). Players get SnapshotFor.
-// It shares no memory with the World.
+// It shares no memory with the World (Wrecks is shared, but only between
+// snapshots: the World never writes to a list it has handed out).
 func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 
 // SnapshotFor returns the Snapshot as player viewer's team sees it under fog
@@ -113,6 +114,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.QueueProgress = u.queueProgress()
 			us.Rally = u.Rally
 			us.RallyRadius = u.RallyRadius
+			us.Reclaiming = u.reclaiming
 		}
 		s.Units = append(s.Units, us)
 	}
@@ -133,6 +135,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	}
 	s.Ghosts = w.ghostStates(viewer)
 	s.Blips = w.blips(viewer, s.Ghosts)
+	s.Wrecks = w.wreckStates(viewer)
 	return s
 }
 
@@ -179,6 +182,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderFollow:     protocol.OrderFollow,
 	OrderPatrol:     protocol.OrderPatrol,
 	OrderSpecial:    protocol.OrderSpecial,
+	OrderReclaim:    protocol.OrderReclaim,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -210,8 +214,13 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 			continue // G14: the patrol order behind it shows the circle
 		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
-		if o.Kind == OrderPatrol {
+		if o.Kind == OrderPatrol || o.Kind == OrderReclaim {
 			st.Radius = o.Radius
+		}
+		if o.Kind == OrderReclaim { // its target is a wreck, which stays where it is
+			st.Target = 0
+			dst = append(dst, st)
+			continue
 		}
 		t := w.Unit(o.Target)
 		switch {
@@ -330,6 +339,8 @@ func (w *World) Hash() uint64 {
 		u64(uint64(p.Commander))
 		u64(uint64(p.Lost))
 		u64(uint64(p.Kills))
+		f64(p.reclaimed)
+		f64(p.reclaimRoom)
 		for _, a := range []econ.Account{p.Metal, p.Energy} {
 			f64(a.Stored)
 			f64(a.Capacity)
@@ -398,6 +409,7 @@ func (w *World) Hash() uint64 {
 	u64(uint64(w.nextProjID))
 	w.hashVision(h)             // G7 fog of war grids
 	w.hashGhosts(u64, f64, vec) // G8 last-seen enemy structures
+	w.hashWrecks(u64, f64, vec) // R6
 	u64(uint64(len(w.Projectiles)))
 	for i := range w.Projectiles {
 		w.Projectiles[i].hashInto(u64, f64, vec) // projectile.go

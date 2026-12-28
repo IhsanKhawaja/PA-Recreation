@@ -17,11 +17,8 @@ func (a *App) layoutCommandPanel() {
 	in := &a.input
 	in.cmdRows = in.cmdRows[:0]
 	if commandPanelShown(in.sel, a.curr.Units, a.catalog) {
-		n := len(commandButtons)
-		if len(specialUnits(in.sel, a.curr.Units, a.catalog)) == 0 {
-			n--
-		}
-		in.cmdRows = append(in.cmdRows, commandPanelRects(n, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
+		in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
+		in.cmdRows = append(in.cmdRows, commandPanelRects(len(in.cmdButtons), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
 	}
 }
 
@@ -34,7 +31,7 @@ func (a *App) drawCommandPanel() {
 	}
 	mouse := mousePt()
 	for i, r := range in.cmdRows {
-		b := commandButtons[i]
+		b := in.cmdButtons[i]
 		x, y := int32(r.Min.X), int32(r.Min.Y)
 		w, h := int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
 		bg := panelBG
@@ -64,6 +61,8 @@ func modeColor(m orderMode) rl.Color {
 		return attackColor
 	case modePatrol:
 		return orderPatrolColor
+	case modeReclaim:
+		return orderReclaimColor
 	case modeSpecial:
 		return orderSpecialColor
 	}
@@ -85,7 +84,7 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 	}
 	body, pos := a.hover.planet.body, a.hover.local
 	switch m := in.mode(); m {
-	case modePatrol:
+	case modePatrol, modeReclaim:
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
 	case modeMove, modeAttack:
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
@@ -161,11 +160,16 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 	a.givePatrol(p.body, p.center, patrolDragRadius(p.radius, p.start.dist(mouse)), shift)
 }
 
-// givePatrol sends a patrol of (center, radius) for the selection. Shift
+// givePatrol sends a patrol of (center, radius) for the selection, or a
+// reclaim order in reclaim mode. Shift
 // keeps patrol mode armed.
 func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64, shift bool) {
 	in := &a.input
-	if cmd, ok := patrolCommand(localPlayer, in.sel, a.curr.Units, a.catalog, body, center, radius, shift); ok {
+	give := patrolCommand
+	if in.reclaimMode { // R6: the same circle, for the builders
+		give = reclaimCommand
+	}
+	if cmd, ok := give(localPlayer, in.sel, a.curr.Units, a.catalog, body, center, radius, shift); ok {
 		a.pending = append(a.pending, cmd)
 	}
 	if shift {
@@ -190,9 +194,9 @@ func (a *App) drawPatrolDrag(alpha float64) {
 	b := &patrolDecals
 	b.reset()
 	if p.radius >= 1 {
-		b.ring(surf, origin, p.center, p.radius, decalWidth(d, orderMarkerPx*1.4, orderMarkerMinW*1.6), 96, orderPatrolColor)
+		b.ring(surf, origin, p.center, p.radius, decalWidth(d, orderMarkerPx*1.4, orderMarkerMinW*1.6), 96, modeColor(a.input.mode()))
 	}
-	b.ring(surf, origin, p.center, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, orderPatrolColor)
+	b.ring(surf, origin, p.center, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, modeColor(a.input.mode()))
 	b.draw(a.camView().Pos)
 }
 
