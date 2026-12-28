@@ -66,6 +66,14 @@ func hordeEnemyAI(b *horde.Battle, terrain []protocol.TerrainData) client.Sim {
 	return ai.NewDriver(b, ai.New(b.Players[1].ID, home))
 }
 
+// hordeCatalog adds the test's stand-in units to the client's catalog.
+func hordeCatalog(c []protocol.DefInfo) []protocol.DefInfo {
+	if staged == nil {
+		return c
+	}
+	return append(c, horde.Infos()...)
+}
+
 var staged *horde.Battle
 
 // setupPerf fills cfg for -perf and -horde, and starts the profile. The
@@ -73,9 +81,6 @@ var staged *horde.Battle
 func setupPerf(cfg *client.Config) func() {
 	if staged != nil || *perfTime > 0 {
 		p := &client.PerfConfig{Path: *perfOut, Seconds: *perfTime, Label: *hordeKind + " " + *hordeCam, Select: *hordeSelect}
-		if *perfTime <= 0 {
-			p.Seconds = math.Inf(1)
-		}
 		if staged != nil {
 			p.Look, p.Tilt = staged.Center, staged.Along
 			army := math.Min(staged.Angle, 1.25) // far enough for the whole battlefield, over the horizon at most

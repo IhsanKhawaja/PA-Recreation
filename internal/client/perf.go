@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"os"
@@ -54,6 +55,10 @@ type perfFrame struct {
 	draws, tris int
 }
 
+// timed reports whether the run times its frames and quits (Perf also
+// carries the camera of an untimed staged battle).
+func (c *PerfConfig) timed() bool { return c != nil && c.Seconds > 0 }
+
 type perfMeter struct {
 	from, last, first time.Time
 	cur               perfFrame
@@ -65,7 +70,7 @@ type perfMeter struct {
 // PerfConfig is Config.Perf: a timed run.
 type PerfConfig struct {
 	Path    string  // the report goes here as well as to the terminal; "" = terminal only
-	Seconds float64 // how long to time
+	Seconds float64 // how long to time; 0 = only the camera below
 	Label   string
 	// Look is the direction the camera hangs in, and Dist how far out in body
 	// radii; it sways a little, as a player's would. Zero = the player's own.
@@ -237,7 +242,7 @@ func (a *App) perfReport() {
 	out("  memory: %.0f KB a frame, %d collections, paused %.2f ms in all", float64(end.TotalAlloc-p.mem.TotalAlloc)/n/1024, end.NumGC-p.mem.NumGC, float64(end.PauseTotalNs-p.mem.PauseTotalNs)/1e6)
 	out("  part         mean ms   99%% ms  worst ms   in slowest 1%%")
 	order := slices.Clone(fs)
-	slices.SortFunc(order, func(x, y perfFrame) int { return int(math.Copysign(1, y.total-x.total)) })
+	slices.SortFunc(order, func(x, y perfFrame) int { return cmp.Compare(y.total, x.total) })
 	slow := order[:max(1, len(order)/100)]
 	for k := range numPerfParts {
 		f := func(p *perfFrame) float64 { return p.parts[k] }

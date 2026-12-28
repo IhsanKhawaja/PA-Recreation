@@ -55,7 +55,7 @@ func runHordes(out io.Writer, seed uint64, ticks int, aiPlayers string) error {
 				return err
 			}
 		}
-		n := min(ticks, 60*sim.TickRate)
+		n := max(1, min(ticks, 60*sim.TickRate))
 		step, snap := make([]float64, 0, n), make([]float64, 0, n)
 		var m0, m1 runtime.MemStats
 		runtime.ReadMemStats(&m0)

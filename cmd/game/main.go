@@ -10,7 +10,6 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/horde"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
@@ -315,7 +314,7 @@ func main() {
 	}
 	setupLook(&cfg) // demolook.go
 	defer setupPerf(&cfg)()
-	app := client.New(cfg, view, terrain, append(world.DefCatalog(), horde.Infos()...))
+	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	app.Run()
 }
 

@@ -361,9 +361,10 @@ func (a *App) Run() {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
 		rl.SetMousePosition(int(a.cfg.Width)/2, int(a.cfg.Height)/2)
 	}
-	if a.cfg.Perf != nil {
+	if a.cfg.Perf.timed() {
 		now := time.Now()
 		a.perf = &perfMeter{from: now, last: now}
+		defer a.perfReport()
 	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
@@ -459,7 +460,6 @@ func (a *App) Run() {
 			return
 		}
 		if a.perfFrame() {
-			a.perfReport()
 			if a.cfg.ScreenshotPath != "" {
 				img := rl.LoadImageFromScreen()
 				rl.ExportImage(*img, a.cfg.ScreenshotPath)
