@@ -77,7 +77,7 @@ func (p *Player) guessRivals() {
 func (p *Player) updateRivals(s protocol.Snapshot) {
 	for i := range p.rivals {
 		p.rivals[i].seen = false
-		p.rivals[i].grudge *= grudgeKeep
+		p.rivals[i].grudge = float64(p.rivals[i].grudge * grudgeKeep)
 	}
 	for _, pl := range s.Players {
 		if pl.ID != p.id && !pl.Alive {
