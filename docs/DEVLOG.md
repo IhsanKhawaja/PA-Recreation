@@ -1606,3 +1606,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** both are table entries, a model and an icon. Nothing on land could shoot at Laser Satellites before.
 - **Went wrong / limits:** no letters left in the build menus, so both are click only. The AI won more with one or two Skylances, but 1 match in 40 no longer ended, because its satellites are what breaks a stalemate; so it builds none for now. A fresh review found that the Skylance couldn't see what it could reach (its vision now covers its range).
 - **Steering:** none, overnight round.
+
+## 2026-12-28 15:30 — Main tested as a whole; planet labels keep clear
+- **Session/branch:** client/marker-overlap (cloud thread)
+- **What was built:** The arrows to planets off the screen no longer cover the build panel or each other. It showed as soon as a match had more than two planets.
+- **What worked:** 135 matches between computer opponents over the setups of the skirmish screen: no crash, none endless. The game was walked through with a real mouse: menu, setup, landing, pause, settings, restart, back to the menu.
+- **What went wrong:** Nothing else that needed a fix.
+- **How I steered / corrected the agent:** none, overnight round.
