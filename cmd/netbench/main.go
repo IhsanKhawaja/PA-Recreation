@@ -6,12 +6,19 @@
 //	go run ./cmd/netbench -host 127.0.0.1:7777 -guests 1
 //	go run ./cmd/netbench -join 127.0.0.1:7777
 //
+// With -point they meet as the game does, by a join code from a meeting point
+// (cmd/meetpoint):
+//
+//	go run ./cmd/netbench -point http://127.0.0.1:8080 -guests 1
+//	go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF
+//
 // -lag, -jitter and -slow make this copy's connection or computer worse,
 // -leave makes it go away in the middle, and -horde plays the battles the
 // speed is tested with.
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -19,10 +26,13 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/connect"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/horde"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/meet"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netmatch"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -31,7 +41,10 @@ import (
 
 var (
 	hostAt   = flag.String("host", "", "make a match and wait for the others at this address")
-	joinAt   = flag.String("join", "", "join the match at this address")
+	joinAt   = flag.String("join", "", "join the match at this address, or with -point the one with this code")
+	point    = flag.String("point", "", "the meeting point's address; without -join or -host this copy makes a match there")
+	stun     = flag.String("stun", "", "with -point: STUN servers, separated by commas (default: public ones)")
+	only     = flag.String("only", "", `with -point: connect only this way, "direct" or "relayed"`)
 	name     = flag.String("name", "", "this player's name")
 	guests   = flag.Int("guests", 1, "with -host: how many others to wait for")
 	computer = flag.Int("ai", 0, "with -host: how many computer players besides")
@@ -87,13 +100,13 @@ func fail(err error) {
 
 func main() {
 	flag.Parse()
-	if (*hostAt == "") == (*joinAt == "") {
+	if *joinAt == "" && *hostAt == "" && *point == "" || *joinAt != "" && *hostAt != "" {
 		fail(errors.New("say either -host or -join"))
 	}
 	var c *netplay.Client
 	var h *netplay.Host
 	var err error
-	if *hostAt != "" {
+	if *joinAt == "" {
 		h, c, err = host()
 	} else {
 		c, err = join()
@@ -108,6 +121,7 @@ func main() {
 	if h != nil {
 		h.Close()
 	}
+	connect.Finish(2 * time.Second)
 }
 
 func host() (*netplay.Host, *netplay.Client, error) {
@@ -130,11 +144,23 @@ func host() (*netplay.Host, *netplay.Client, error) {
 			h.SetSlot(i, netplay.SlotClosed)
 		}
 	}
-	l, err := net.Listen("tcp", *hostAt)
-	if err != nil {
+	var l net.Listener
+	if *point != "" {
+		m, err := connect.Listen(online())
+		if err != nil {
+			return nil, nil, err
+		}
+		for code := ""; code == ""; time.Sleep(20 * time.Millisecond) {
+			if code, _ = m.Code(); code != "" {
+				fmt.Println("join code", meet.Pretty(code))
+			}
+		}
+		l = m
+	} else if l, err = net.Listen("tcp", *hostAt); err != nil {
 		return nil, nil, err
+	} else {
+		fmt.Println("waiting at", l.Addr())
 	}
-	fmt.Println("waiting at", l.Addr())
 	go h.Serve(l)
 	if *guests < 0 || *guests >= netplay.MaxPlayers {
 		return nil, nil, errors.New("-guests: 0 to 3")
@@ -154,10 +180,29 @@ func host() (*netplay.Host, *netplay.Client, error) {
 	return h, c, nil
 }
 
+func online() connect.Options {
+	o := connect.Options{Point: *point, Only: connect.Way(*only), Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
+	if *stun != "" {
+		o.STUN = strings.Split(*stun, ",")
+	}
+	return o
+}
+
 func join() (*netplay.Client, error) {
 	var conn net.Conn
 	var err error
+	if *point != "" {
+		began := time.Now()
+		var c *connect.Conn
+		if c, err = connect.Dial(context.Background(), online(), *joinAt); err == nil {
+			fmt.Printf("connected, %s, after %v\n", c.Way, time.Since(began).Round(time.Millisecond))
+			conn = c
+		}
+	}
 	for range 100 { // the host may still be starting
+		if *point != "" {
+			break
+		}
 		if conn, err = net.Dial("tcp", *joinAt); err == nil {
 			break
 		}
