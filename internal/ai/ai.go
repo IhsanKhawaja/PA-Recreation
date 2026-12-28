@@ -584,6 +584,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.base = commander.Pos.Norm()
 		p.near = p.cellsNear(p.base, baseRadius)
 		p.walk = p.landDistances(p.loc.Nearest(p.base))
+		p.nearestOnFoot()
 		p.sea, p.seaOK = p.waterBodies()
 		p.lastWave = p.tick
 	}
@@ -823,6 +824,25 @@ func (p *Player) spotSite(from mathx.Vec3, reach, leash float64) (mathx.Vec3, bo
 		}
 	}
 	return best, bestD >= 0
+}
+
+// nearestOnFoot sorts p.near by the walk from the base instead of the straight
+// line: a site just across a cliff or an inlet is not near for the builder, nor
+// for what a factory there makes. Cells nobody can walk to (water, for the
+// naval factory; other landmasses) come last, still closest first.
+func (p *Player) nearestOnFoot() {
+	slices.SortStableFunc(p.near, func(a, b int32) int {
+		if math.IsInf(p.walk[a], 1) && math.IsInf(p.walk[b], 1) {
+			return 0
+		}
+		return cmp.Compare(p.walk[a], p.walk[b])
+	})
+}
+
+// onFoot reports whether land units can get to pos (true while the base isn't
+// known yet).
+func (p *Player) onFoot(pos mathx.Vec3) bool {
+	return p.walk == nil || !math.IsInf(p.walk[p.loc.Nearest(pos.Norm())], 1)
 }
 
 // baseSite returns the valid cell nearest the base for def, leaving spacing
@@ -1447,8 +1467,8 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 }
 
 // waveTarget is what waves attack: the enemy commander (seen or
-// remembered), or else the visible enemy structure closest to the base, or
-// else the remembered (ghost, G8) enemy structure closest to the base, or
+// remembered), or else the visible enemy structure the shortest walk from the
+// base, or else the remembered (ghost, G8) one the shortest walk away, or
 // else a metal spot to search (fog of war, G7). ok is false when there is
 // nothing to attack or search. A ghost is only a position: waves
 // attack-move there, and the sim drops the ghost once they see the spot.
@@ -1456,11 +1476,13 @@ func (p *Player) waveTarget() (contact, bool) {
 	if p.haveEnemy {
 		return p.enemyCmdr, true
 	}
-	base := p.base.Scale(p.td.Radius)
 	var best contact
 	bestD := -1.0
 	for _, e := range p.enemies {
-		if d := dist(e.pos, base); e.structure && (bestD < 0 || d < bestD) {
+		if !e.structure {
+			continue
+		}
+		if d := p.walkFromBase(e.pos); bestD < 0 || d < bestD {
 			best, bestD = e, d
 		}
 	}
@@ -1468,7 +1490,7 @@ func (p *Player) waveTarget() (contact, bool) {
 		return best, true
 	}
 	for _, g := range p.ghosts {
-		if d := dist(g, base); bestD < 0 || d < bestD {
+		if d := p.walkFromBase(g); bestD < 0 || d < bestD {
 			best, bestD = contact{pos: g, layer: protocol.LayerLand, structure: true}, d
 		}
 	}
@@ -1497,7 +1519,8 @@ func (p *Player) guards(pos mathx.Vec3, r float64) strength {
 // raid instead of the enemy commander: if the commander's defenders (armed
 // units and turrets within enemyBase of it) are stronger than the wave, the
 // enemy extractor nearest the wave that is at least outlyingDist from the
-// commander and whose own guards are weaker than the wave. ok is false when
+// commander, can be reached on foot and whose own guards are weaker than the
+// wave. ok is false when
 // the wave should attack the commander (it is strong enough, or nothing is
 // worth raiding).
 func (p *Player) raidTarget(power strength, center mathx.Vec3) (contact, bool) {
@@ -1507,7 +1530,7 @@ func (p *Player) raidTarget(power strength, center mathx.Vec3) (contact, bool) {
 	var best contact
 	bestD := -1.0
 	for _, e := range p.enemies { // by ID: ties go to the lower ID
-		if e.def != defs.MetalExtractor || dist(e.pos, p.enemyCmdr.pos) < outlyingDist {
+		if e.def != defs.MetalExtractor || dist(e.pos, p.enemyCmdr.pos) < outlyingDist || !p.onFoot(e.pos) {
 			continue
 		}
 		if p.guards(e.pos, raidGuard).value() >= power.value() {
