@@ -85,6 +85,10 @@ var StageCam *[2]mathx.Vec3
 
 // stageLook aims the camera for -look-shot and -demo-stage.
 func (a *App) stageLook(alpha float64) {
+	if StageAcross != nil {
+		a.stageAcross(alpha) // acrossstage.go
+		return
+	}
 	if StageCam != nil {
 		o := a.bodyPos(1, alpha)
 		a.lookCam = &rl.Camera3D{Position: vec(o.Add(StageCam[0])), Target: vec(o.Add(StageCam[1])), Up: vec(StageCam[1].Norm()), Fovy: 42, Projection: rl.CameraPerspective}

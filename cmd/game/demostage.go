@@ -237,6 +237,8 @@ var stages = []struct {
 			}
 		}
 	}},
+	// An IPBM from its silo to a base on the moon, with -moon (demoacross.go).
+	{"across", stageAcross},
 	// Skylances against satellites and Ballistas against a column (R9).
 	{"defences", func(s *stage) {
 		for i := range 2 {

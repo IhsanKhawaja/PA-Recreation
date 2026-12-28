@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"math"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
@@ -8,7 +10,7 @@ import (
 // can't be sent to a spot on the planet it stands on. It flies in three legs:
 //
 //   - legRise: straight up from the silo to the orbit sphere, as a shot on its body;
-//   - legSpace: Body 0 and system coordinates, toward the orbit above its spot,
+//   - legSpace: Body 0 and system coordinates, toward a point high above its spot,
 //     the way units in transit fly (transfer.go): it aims anew every tick,
 //     because bodies move, and goes around the ones in its way;
 //   - legFall: straight down on the spot, as a shot on that body, where it goes
@@ -25,6 +27,13 @@ const (
 // acrossSpeed is how fast it flies between planets, units per second: as fast as
 // landers and transports.
 const acrossSpeed = 150
+
+// acrossDrop is the least height it comes down from: two seconds, for the
+// batteries there. Orbits around small moons are lower than that.
+const acrossDrop = 150
+
+// overhead is how far from b's middle an IPBM leaves space and turns down.
+func overhead(b *Body) float64 { return math.Max(OrbitRadius(b), b.Radius+acrossDrop) }
 
 // launchAcross fires u's IPBM at the enemy or the spot c names on another body.
 func (w *World) launchAcross(u *Unit, c protocol.Command) {
@@ -56,7 +65,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 }
 
 // fly moves p through space for one tick, out of the orbit it has risen to and
-// into the one over its spot.
+// into the sky over its spot.
 func (w *World) fly(p *Projectile) {
 	if p.Leg == legRise {
 		p.Leg, p.Pos, p.Body = legSpace, w.Body(p.Body).Pos.Add(p.Aim), 0
@@ -65,12 +74,12 @@ func (w *World) fly(p *Projectile) {
 	p.Pos = p.Pos.Add(p.Drift.Scale(TickDT))
 	up := p.Dest.Norm()
 	step := float64(acrossSpeed * TickDT)
-	off := to.Pos.Add(up.Scale(OrbitRadius(to))).Sub(p.Pos)
+	off := to.Pos.Add(up.Scale(overhead(to))).Sub(p.Pos)
 	if off.Len() > step {
 		p.Pos = w.outsideOrbits(p.Pos.Add(w.avoidOrbits(p.Pos, off.Norm()).Scale(step)))
 		return
 	}
 	p.Leg, p.Body, p.Age, p.Cell = legFall, to.ID, 0, to.Terrain.CellAt(up)
-	p.Pos, p.Aim = up.Scale(OrbitRadius(to)), p.Dest
+	p.Pos, p.Aim = up.Scale(overhead(to)), p.Dest
 	p.plan(0)
 }
