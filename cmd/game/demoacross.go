@@ -19,7 +19,7 @@ func stageAcross(s *stage) {
 		os.Exit(2)
 	}
 	silo := s.put(defs.NukeLauncher, s.me, 0, 0, 0, 0)
-	s.w.Unit(silo).Ammo, s.w.Unit(silo).Loaded = 1, defs.NukeAcross
+	s.arm(silo, defs.NukeAcross)
 	s.put(defs.AntiNuke, s.me, 46, 20, 0, 0)
 	s.put(defs.EnergyStorage, s.me, -34, 34, 0, 0)
 	s.put(defs.AdvPlant, s.me, 20, 62, 0, 0)

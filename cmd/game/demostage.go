@@ -54,6 +54,13 @@ func (s *stage) put(def protocol.DefID, owner protocol.PlayerID, x, z, fx, fz fl
 	return u.ID
 }
 
+// arm puts a missile into silo id.
+func (s *stage) arm(id protocol.EntityID, missile protocol.DefID) {
+	if u := s.w.Unit(id); u != nil {
+		u.Ammo, u.Loaded = 1, missile
+	}
+}
+
 func (s *stage) order(kind protocol.CommandKind, owner protocol.PlayerID, x, z float64, ids ...protocol.EntityID) {
 	d := s.dir(x, z)
 	s.game.Step([]protocol.Command{{Player: owner, Kind: kind, Units: ids, Body: 1, Pos: d.Scale(s.w.Bodies[0].Radius)}})
@@ -215,7 +222,8 @@ var stages = []struct {
 	{"silo", func(s *stage) {
 		a, b := s.put(defs.NukeLauncher, s.me, -20, -24, 0, 0), s.put(defs.NukeLauncher, s.me, -8, 26, 0, 0)
 		s.put(defs.AntiNuke, s.me, 32, -10, 0, 0)
-		s.w.Unit(a).Ammo, s.w.Unit(b).Ammo = 1, 1
+		s.arm(a, defs.NukeAcross)
+		s.arm(b, defs.NukeMissile)
 		s.order(protocol.CmdSpecial, s.me, 260, 60, b)
 		s.look(-64, 34, -44, 4, 22)
 		s.play(0.9)
@@ -223,7 +231,7 @@ var stages = []struct {
 	// A missile landing in an army (R8).
 	{"nuke", func(s *stage) {
 		a := s.put(defs.NukeLauncher, s.me, -260, -40, 0, 0)
-		s.w.Unit(a).Ammo = 1
+		s.arm(a, defs.NukeMissile)
 		for i := range 90 {
 			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy, defs.VehicleAssault}[i%3], s.enemy, float64(i/10)*20-80, float64(i%10)*20-90, 200, 0)
 		}

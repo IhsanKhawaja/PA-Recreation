@@ -568,13 +568,16 @@ Read on palobby.com, 2026-12-28.
 
 | Ours | ID | PA | Metal | HP | What it does | Changed |
 |---|---|---|---|---|---|---|
-| Doomsday Silo | `nuke_launcher` | Nuclear Missile Launcher | 14,400 | 1,500 | Builds one missile at 90 metal a second and launches it anywhere on its planet | PA's reaches other planets too |
-| Doomsday Missile | `nuke_missile` | its missile | 30,000 | | 33,000 damage within 125 of where it lands, falling to 0 at 150, friends too; flies at 75 | PA's leaves burning ground |
+| Doomsday Silo | `nuke_launcher` | Nuclear Missile Launcher | 14,400 | 1,500 | Builds either missile at 90 metal a second, holds one, and launches it | PA has one missile for every planet |
+| ICBM | `nuke_missile` | its missile | 30,000 | | Anywhere on the silo's own planet, and only there. 33,000 damage within 125 of where it lands, falling to 0 at 150, friends too; flies at 75 | PA's leaves burning ground |
+| IPBM | `nuke_missile_ip` | its missile | 30,000 | | Anywhere on every other planet and moon, and only there. The same blast. Rises at 75, crosses space at 150 like landers, comes straight down at 75 from at least 150 up | ours: Ihsan split PA's missile in two |
 | Aegis Battery | `anti_nuke_launcher` | Anti-Nuke Launcher | 12,000 | 3,500 | Holds 3 interceptors, built at 60 metal a second; shoots down every enemy missile that comes within 300; radar 310 | |
 | Interceptor | `interceptor` | its interceptor | 5,000 | | One takes out one missile; flies at 1,500 | |
 
 A launcher is a factory whose product stays inside (`Def.Ammo`, `Def.Magazine`). The missile is a shot of its special weapon, so it
-is ordered like the Uber Cannon: key D or the Launch button, then a click. Everybody sees a missile in flight and gets a warning.
+is ordered like the Uber Cannon: key D or the Launch button, then a click. Everybody sees a missile in flight and gets a warning,
+for an IPBM a second one when it comes down. The silo's panel builds ICBMs (N) and IPBMs (M) and says which one is ready; so does the
+button. Batteries stop an IPBM over the planet it leaves and over the one it comes to, not in space. With one planet there are no IPBMs.
 
 ---
 
@@ -588,6 +591,7 @@ is ordered like the Uber Cannon: key D or the Launch button, then a click. Every
 | Wreckage + reclaim | **Yes, low priority** (R6) |
 | Radar separate from vision | **Yes** (R5, after fog of war G7) |
 | Commander weapons | Main gun + Uber Cannon (R3), and since 2026-12-28 PA's **anti-air missiles** |
+| Nuclear missiles | Two kinds from one silo, for diversity (Ihsan, 2026-12-28): the **ICBM** stays on its planet, the **IPBM** only goes to others. PA has one that does both |
 | Titans (T3) | In since 2026-12-28 (three of six): see "The titans" in section 10. |
 | **Balance source** (2026-12-04) | **PA values 1:1** for econ, HP, DPS, ranges, speeds. All scaling factors dropped. |
 | Commander main gun (2026-12-28) | PA's value: **160 DPS, range 100** (was 80 since 2026-12-04, PA's damage per shot) |
@@ -706,7 +710,7 @@ removes your radar coverage.
 the wreckage's value over time, then the wreckage disappears. Reclaim respects the flow-economy rules.
 
 ### R8 — Nuclear missiles and the defence against them
-**Done** (2026-12-28), on one planet at a time. Numbers in section 10.
+**Done** (2026-12-28). Two kinds of missiles since the same day, one for the own planet and one for the others. Numbers in section 10.
 
 ### Backlog (not tasks yet)
 - **Hover** movement (crosses land + water), **amphibious** (walks on the sea floor),
