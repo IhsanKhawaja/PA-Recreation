@@ -38,7 +38,8 @@ type decalCrowd struct {
 const (
 	decalChunk    = 24 // items worth a goroutine
 	decalMaxParts = 8  // each is one draw call
-	// decalPx is one pixel at distance 1, as in decalWidth.
+	// decalPx is one pixel at distance 1 in a window 700 pixels high, as in
+	// decalWidth. A higher one shows more, in finer pixels.
 	decalPx = 0.0012
 	// decalSidePx and arcStepPx are how long a ring's sides and a line's
 	// pieces may be on screen. A side of 5 pixels strays a third of a pixel

@@ -5,6 +5,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/vision"
 )
@@ -25,7 +26,9 @@ type visionOutline struct {
 	built bool
 	busy  bool
 	done  chan [][2]mathx.Vec3
-	trace visionTrace // the background's own while busy
+	trace visionTrace         // the background's own while busy
+	ids   []protocol.EntityID // selected now, in ascending order
+	of    []protocol.EntityID // selected when segs, or what busy makes, was started
 	srcs  []sightSource
 	segs  [][2]mathx.Vec3
 	batch decalBatch
@@ -59,13 +62,14 @@ func (a *App) drawVisionOutline(alpha float64) {
 		}
 		// Rebuild on a selection change or each vision bucket; the key mixes both.
 		key := uint64(a.curr.Tick/vision.Interval)*0x9E3779B97F4A7C15 + uint64(len(shown))
-		vo.srcs = vo.srcs[:0]
+		vo.srcs, vo.ids = vo.srcs[:0], vo.ids[:0]
 		for i := range a.units {
 			v := &a.units[i]
 			if !shown.has(v.state.ID) {
 				continue
 			}
 			key = key*1099511628211 + uint64(v.state.ID)
+			vo.ids = append(vo.ids, v.state.ID)
 			if v.state.Body != pm.body || v.state.Owner != localPlayer || v.state.ID >= fakeIDBase || v.info.VisionRadius <= 0 {
 				continue
 			}
@@ -105,18 +109,26 @@ const fewSights = 40
 // update takes a finished outline and starts the next if key asks for one.
 // With wait, or for a few units, it also waits for that one.
 func (vo *visionOutline) update(pm *planetMesh, key uint64, wait bool) {
+	now := wait || len(vo.srcs) <= fewSights
 	if vo.busy {
-		select {
-		case vo.segs = <-vo.done:
-			vo.busy = false
-		default:
+		if now { // it holds vo.trace
+			vo.segs, vo.busy = <-vo.done, false
+		} else {
+			select {
+			case vo.segs = <-vo.done:
+				vo.busy = false
+			default:
+			}
 		}
+	}
+	if !sameArmy(vo.ids, vo.of) {
+		vo.segs = nil // another selection's
 	}
 	if vo.busy || vo.built && key == vo.key {
 		return
 	}
-	vo.key, vo.built = key, true
-	if wait || len(vo.srcs) <= fewSights {
+	vo.key, vo.built, vo.of = key, true, append(vo.of[:0], vo.ids...)
+	if now {
 		vo.segs = vo.trace.outline(pm, vo.srcs)
 		return
 	}
@@ -126,6 +138,23 @@ func (vo *visionOutline) update(pm *planetMesh, key uint64, wait bool) {
 	tiles := *pm.tiles
 	ground := &planetMesh{terrain: pm.terrain, loc: pm.loc, surface: pm.surface, tiles: &tiles}
 	go func() { vo.done <- vo.trace.outline(ground, srcs) }()
+}
+
+// sameArmy reports whether two selections (ascending) share at least half of
+// the bigger one: an army that lost a few units, not another one.
+func sameArmy(a, b []protocol.EntityID) bool {
+	both := 0
+	for i, j := 0, 0; i < len(a) && j < len(b); {
+		switch {
+		case a[i] == b[j]:
+			both, i, j = both+1, i+1, j+1
+		case a[i] < b[j]:
+			i++
+		default:
+			j++
+		}
+	}
+	return 2*both >= max(len(a), len(b))
 }
 
 func newVisionTrace(pm *planetMesh) visionTrace {
