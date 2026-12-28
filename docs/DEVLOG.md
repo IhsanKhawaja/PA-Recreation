@@ -1386,3 +1386,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** blips are computed when a player's snapshot is made, from the radars it owns and the grid fog of war already keeps, so nothing new has to be simulated. A radar's energy use is one more request in the economy step, which throttles it like a build. PA's vision radii replace our 1.3 x weapon range.
 - **Went wrong / limits:** blips have no ID on purpose, so the client can only guess which one moved where between two ticks. The AI uses neither building yet.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - AI-3: sieges, storage and stockpiles
+- **Task:** second and third item of the overnight AI round: artillery against turrets, and storage when metal is near its cap.
+- **Sieges:** built and thrown away. Lobbers shot turrets from out of reach while the rest waited outside their range. Against a commander behind 6, 16 or 40 Laser Towers (20 seeds each) it lost as many units as the plain attack (10 / 7 / 7 against 9 / 8 / 6) and won no more games. Attack-moving Lobbers already stop at 140, towers reach 110. `TestAIBreaksAFort` keeps that true.
+- **Storage:** the AI builds one Metal Storage when six factories run and metal is about to go to waste. Its "metal is piling up" checks now compare with the commander's storage, or +20,000 capacity would have switched them off. More than six land factories when income or stockpile needs them.
+- **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, wins 21-19 / 20-20, mean length 14.0 / 14.1 min, even until 10.3 / 10.4 min, units attacking a base at once 15.0 / 14.5. Starting with 20,000 metal (20 seeds): most units alive at once 182 / 205 on average, 234 / 343 at most.
+- **Went wrong:** building the storage after two factories stopped all waste and still lost 46 of 80 games to the AI without it.
+- **Steering:** none, overnight round.

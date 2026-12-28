@@ -86,9 +86,11 @@ const (
 	waveStepMetal  = 1000.0
 	minWaveCap     = 1000.0
 	waveIncome     = 60.0
-	wantFabs       = 2 // fabricators per AI (the commander builds too)
-	maxFactories   = 6
-	minFactories   = 2 // built unconditionally; more only while metal piles up
+	wantFabs       = 2     // fabricators per AI (the commander builds too)
+	maxFactories   = 6     // land factories, more only for income above what these spend (factoryCap)
+	stockTime      = 120.0 // a stockpile above the usual capacity should be spent in this many seconds
+	maxStorage     = 1     // metal storages, built when metal would go to waste
+	minFactories   = 2     // built unconditionally; more only while metal piles up
 
 	// assistDist is the shared placement rule's: an order this close to an
 	// unfinished structure of the same def and owner joins it rather than overlapping.
@@ -749,12 +751,13 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.EnergyPlant, energyTight, 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
+		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
 		{defs.MetalExtractor, true, spotRadius},
 		{defs.VehicleFactory, factories < minFactories, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
 		{launcher, noLauncher && p.orbitReady() && floating, 0},
-		{defs.VehicleFactory, factories < maxFactories && floating, 0},
+		{defs.VehicleFactory, factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < maxTurrets, 0},
 	}
 	for _, step := range plan {
@@ -920,8 +923,30 @@ func (p *Player) orbitReady() bool {
 		p.metal.Income >= orbitIncome
 }
 
-// floating reports whether metal is piling up: over half of storage.
-func (p *Player) floating() bool { return p.metal.Stored > 0.5*p.metal.Capacity }
+// floating reports whether metal is piling up: over half of the usual capacity.
+func (p *Player) floating() bool { return p.metal.Stored > float64(0.5*p.usualCap()) }
+
+// usualCap is the metal capacity the thresholds here are fractions of: the
+// commander's own storage. A Metal Storage adds 13 times as much, which
+// would put half of capacity out of reach.
+func (p *Player) usualCap() float64 {
+	return min(p.metal.Capacity, defs.Get(defs.Commander).Storage.Metal)
+}
+
+// nearCap reports whether metal is about to go to waste.
+func (p *Player) nearCap() bool {
+	return p.metal.Stored > float64(0.9*p.metal.Capacity) && p.metal.Income > p.metal.Demand
+}
+
+// factoryCap is how many land factories the AI builds while metal piles up:
+// maxFactories, plus what it takes to spend the income and the stockpile
+// (over stockTime) that those, the air and the naval factory can't.
+func (p *Player) factoryCap() int {
+	rate := defs.Get(defs.VehicleFactory).BuildRate
+	have := p.metal.Income + max(0, p.metal.Stored-p.usualCap())/stockTime
+	spare := have - float64(rate*(maxFactories+2))
+	return maxFactories + int(max(0, spare)/rate)
+}
 
 // orbitThreat reports whether enemy orbital units threaten the AI: it has
 // strike units that can hit the AI's surface units, or armed orbital units
@@ -1043,9 +1068,9 @@ func (p *Player) updateHold() {
 	switch m := p.metal; {
 	case !p.urgent():
 		p.hold = false
-	case m.Stored >= holdHigh*m.Capacity:
+	case m.Stored >= float64(holdHigh*p.usualCap()):
 		p.hold = false
-	case m.Stored < holdLow*m.Capacity && m.Demand > m.Income:
+	case m.Stored < float64(holdLow*p.usualCap()) && m.Demand > m.Income:
 		p.hold = true
 	}
 }

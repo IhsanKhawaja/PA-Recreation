@@ -363,7 +363,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
   - [x] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
   - [x] **M2 — metal and energy storage buildings** (sim and defs, plus models): raise the storage cap. PA's Metal Storage costs 450 metal. Add the AI, if it's cheap.
-    - [ ] M2 follow-up: the AI does not build storage yet (it rarely nears the cap); add "build storage once stored stays near cap" if it ever floats.
+    - [x] M2 follow-up (done in AI-3): the AI does not build storage yet (it rarely nears the cap); add "build storage once stored stays near cap" if it ever floats.
   - [ ] **U5 — icon build menus** 👁: the build menu (U2) and factory panel (G3) use icon tiles like U4's selection panel instead of text rows, so the UI stays tidy as the roster grows.
   - [x] **U6 — rich tooltips on build icons** 👁 (after U5). *Done: client/tooltip*.go, also on U4 selection icons; stats are read from sim/defs because DefInfo lacks them.* Hovering a building or unit icon shows:
     - its name, a short description and cost;
@@ -389,7 +389,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (done: tracked hull with four angled missile tubes and a radar dish; squat discs with twin skyward barrels).
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
     - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
-    - [ ] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats.
+    - [x] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats. *Done in AI-2: 0 unfinished on seeds 1-80.*
     - [x] Follow-up (R2a), done in E2: units and structures cost metal only; factories and the Shipwright got PA EPMs (45/40/57.1); energy drain is `metal rate x builder EPM`. Storage capacities remain guesses, see `ASKS.md`.
     - [x] Follow-up (E2): apply PA vision radii (section 10) once G7 fog of war lands (done with R5).
     - [ ] Follow-up (R2a): the commander moves at PA speed 8 (was 30) and ground units at PA speed (10-20). Check the game feel in playtest.
@@ -536,12 +536,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Balance: ASKS numbers** (Ihsan picked PA values, 2026-12-27):
   - [x] **BAL-1: replace the guessed numbers in `ASKS.md`**: Metal Storage +20,000, Energy Storage +300,000, Energy Plant stores nothing, Orbital Launcher build rate 30, commander vision 150 (x `VisionScale`). The "sight ranges, all units" row stays until radar exists. AI fix for the two stalls this caused: after 15 minutes laser satellites shoot the enemy commander whenever it is in sight (`strikeCommanderAfter`). Sweep 1-40: 0 unfinished (main 0), p1 20 / p2 20 (main 15 / 25), mean 14.2 min (main 16.3).
     - [ ] Follow-up: the commander's engagement `SightRange` stays 130 while its vision is 150; decide with the sight-ranges ask.
-    - [ ] Follow-up: the AI still never builds storage (M2 follow-up). With +20,000 per building, "build storage when it floats" would now change its economy a lot; test it with a sweep.
+    - [x] Follow-up: the AI still never builds storage (M2 follow-up). With +20,000 per building, "build storage when it floats" would now change its economy a lot; test it with a sweep. *Done in AI-3: "piling up" is now measured against the commander's own storage.*
     - [ ] Follow-up: `internal/sim/defs/defs.go-E` is a stray tracked file (a BSD `sed -i -E` backup) on main; delete it.
     - [x] Follow-up: long AI games are mid-map trickle stalemates (small waves stream in and die one by one, deaths peak halfway between the bases in seed 37). The satellite breaker ends them, but ground waves that regroup before attacking would be the better fix. *Done in AI-2 below.*
 
 - **Smarter AI** (overnight round, 2026-12-28; technical changes pre-approved by Ihsan):
   - [x] **AI-2: waves regroup before they attack.** Waves march in legs, gather at each stop, wait for the next wave when the enemies they know of ahead are too strong, and pull back when they lose. Wave size follows income (60 s of it). `simbench` sweeps now print attack sizes, how many friends a lost unit had beside it, how long games stay even, and metal lost to full storage.
+  - [x] **AI-3: sieges, storage and stockpiles.** A Metal Storage once six factories run and metal would go to waste, and more than six land factories when income or a big starting stockpile calls for them. Sieges needed no new orders, see DEVLOG; a test keeps it that way (`TestAIBreaksAFort`).
+    - [ ] Follow-up (AI-3): building the storage earlier (after two factories) ended the waste (2.3% to 0.1%) but lost 46 of 80 games to the AI without it: 450 metal hurts early.
     - [ ] Follow-up (AI-2): the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):

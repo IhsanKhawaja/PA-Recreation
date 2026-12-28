@@ -180,7 +180,7 @@ func printAttacks(out io.Writer, results []gameResult) {
 			alone++
 		}
 	}
-	fmt.Fprintf(out, "land units lost with friends beside them: %s; %.0f%% had fewer than 3\n", line(died), 100*float64(alone)/float64(max(len(died), 1)))
+	fmt.Fprintf(out, "land units lost: %.1f per game, with friends beside them: %s; %.0f%% had fewer than 3\n", float64(len(died))/float64(len(results)), line(died), 100*float64(alone)/float64(max(len(died), 1)))
 	fmt.Fprintf(out, "even until (min): %s; mean %.0f%% of the game\n", line(evenMin), mean(share))
 	fmt.Fprintf(out, "combat units alive at once, all players: %s\n", line(peak))
 }
