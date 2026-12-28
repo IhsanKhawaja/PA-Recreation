@@ -361,6 +361,7 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
 	from := u.rangePos()
 	cx, cy, cz := combatCellOf(from)
+	far := outranges(u)
 	var rng, sig pick
 	for _, layer := range wp.TargetLayers.Layers() {
 		j := 0
@@ -370,7 +371,7 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
 				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
-					if !validTarget(u, t) {
+					if !validTarget(u, t) || far && !w.spotted(u, t) {
 						continue
 					}
 					d := from.Sub(t.rangePos()).LenSq()
@@ -475,7 +476,7 @@ func (w *World) updateCombat() {
 			lost := false
 			var cur *Unit
 			if c.target != 0 {
-				if cur = w.Unit(c.target); !validTarget(u, cur) || !inRange(u, cur) {
+				if cur = w.Unit(c.target); !validTarget(u, cur) || !inRange(u, cur) || outranges(u) && !w.spotted(u, cur) {
 					c.target, cur, lost = 0, nil, true
 				}
 			}
@@ -511,8 +512,8 @@ func (w *World) updateCombat() {
 // focusTarget returns u's focus target (C2) while it is still a valid target
 // that u's team can see (fog, G7), clearing the focus otherwise. Range is the
 // caller's business: an out-of-range focus is kept and shot once it is back
-// in range. Auto-acquire ignores fog (it only sees what is in weapon range,
-// which sight covers), but a remembered target is tracked at any distance,
+// in range. Auto-acquire ignores fog where a weapon's range is no more than
+// its unit sees (the others: spotted, radar.go), but a remembered target is tracked at any distance,
 // so it must not follow a unit its team has lost sight of.
 func (w *World) focusTarget(u *Unit) *Unit {
 	c := &u.combat

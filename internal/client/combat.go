@@ -239,13 +239,24 @@ func spawnEffects(prev, curr protocol.Snapshot, radius func(protocol.DefID) floa
 	return spawnEffectsSeen(prev, curr, radius, ground, nil, fx)
 }
 
+// upgradedOver reports whether u vanished because something it can be upgraded to
+// was finished on top of it: no explosion then.
+func upgradedOver(u *protocol.UnitState, now []protocol.UnitState) bool {
+	for i := range now {
+		if n := &now[i]; n.Built >= 1 && n.Owner == u.Owner && n.Body == u.Body && defs.Get(n.Def) != nil && defs.Get(n.Def).Upgrades == u.Def && n.Pos.Dist(u.Pos) < 2 {
+			return true
+		}
+	}
+	return false
+}
+
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
 // projectile that vanished where hidden(body, pos, owner) is true may just
 // have left sight, so it gets no flash. nil hidden = nothing is hidden.
 func spawnEffectsSeen(prev, curr protocol.Snapshot, radius func(protocol.DefID) float64, ground groundFunc,
 	hidden func(protocol.BodyID, mathx.Vec3, protocol.PlayerID) bool, fx []effect) []effect {
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) {
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || upgradedOver(&u, curr.Units) {
 			return
 		}
 		r := radius(u.Def)

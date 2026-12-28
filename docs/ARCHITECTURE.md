@@ -195,6 +195,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `RadarSupply` (0.9) energy efficiency all of p's radars are off. The client draws blips as red diamonds
   (`client/blips.go`) and a green outline around what the selected radars cover. Combat still doesn't consult
   vision, so artillery fires at whatever is in range, seen or not.
+- **Advanced tier** (T2): plain table entries with `Def.Advanced`. `Def.Upgrades` lets a structure be placed on the
+  owner's own finished one of that def (`placement.Check`); `dropUpgraded` (build.go) takes the old one away the
+  tick the new one is finished. A weapon that outranges its unit's vision aims
+  by itself only at what is `spotted` (radar.go). The AI climbs the tier in `ai/advance.go`.
 - **Wreckage** (`wreck.go`, R6): `removeDead` turns what dies into a `Wreck` with the unit's ID and half its metal
   (less overkill; unfinished: its share; none for deleted structures or orbit). Wrecks block nothing and stay
   until reclaimed; past `MaxWrecks` (4,000) the smallest go. `CmdReclaim` names one, or a circle (nearest first);
