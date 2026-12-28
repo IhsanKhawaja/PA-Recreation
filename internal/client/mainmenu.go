@@ -140,7 +140,7 @@ func (a *App) menuFrame() {
 				a.menu.setup.seedText += string(rune(c))
 			}
 		}
-		if rl.IsKeyPressed(rl.KeyBackspace) && len(a.menu.setup.seedText) > 0 {
+		if (rl.IsKeyPressed(rl.KeyBackspace) || rl.IsKeyPressedRepeat(rl.KeyBackspace)) && len(a.menu.setup.seedText) > 0 {
 			t := a.menu.setup.seedText
 			a.menu.setup.seedText = t[:len(t)-1]
 		}

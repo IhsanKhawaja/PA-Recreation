@@ -119,6 +119,7 @@ func TestAudioSnapshot(t *testing.T) {
 	unit := func(id protocol.EntityID, def protocol.DefID, health, built float64) protocol.UnitState {
 		return protocol.UnitState{ID: id, Def: def, Owner: 2, Body: 1, Pos: top.Scale(500), Health: health, MaxHealth: 100, Built: built, Forward: mathx.Vec3{X: 1}}
 	}
+	own := func(u protocol.UnitState) protocol.UnitState { u.Owner = localPlayer; return u }
 	foe := unit(9, "bomber", 100, 1)
 	foe.Pos = mathx.Vec3{X: 50, Y: 500}
 	behind := foe
@@ -130,16 +131,17 @@ func TestAudioSnapshot(t *testing.T) {
 		prev, curr protocol.Snapshot
 		want       sfxID // sfxCount = silence
 	}{
-		"one shot kill":       {one(unit(1, "assault_bot", 100, 1)), one(), sfxBoom},
-		"factory":             {one(unit(1, "bot_factory", 10, 1)), one(), sfxBlast},
-		"site shot down":      {one(unit(1, "bot_factory", 5, 0.9)), one(), sfxBlast},
-		"site called off":     {one(unit(1, "bot_factory", 90, 0.9)), one(), sfxCount},
-		"lander takes off":    {one(unit(1, "orbital_lander", 100, 1)), one(), sfxCount},
-		"extractor upgraded":  {one(unit(1, "metal_extractor", 100, 1), unit(2, "metal_extractor_adv", 90, 0.9)), one(unit(2, "metal_extractor_adv", 100, 1)), sfxCount},
-		"fighter fires":       {one(fighter, foe), one(fighter, foe), sfxGun},
-		"fighter turns":       {one(fighter, behind), one(fighter, behind), sfxCount},
-		"a tank fires":        {one(), protocol.Snapshot{Projectiles: []protocol.ProjectileState{{ID: 1, Body: 1, Pos: top.Scale(500), From: "light_tank"}}}, sfxShell},
-		"on the other planet": {one(), protocol.Snapshot{Projectiles: []protocol.ProjectileState{{ID: 1, Body: 2, Pos: top.Scale(500), From: "light_tank"}}}, sfxCount},
+		"one shot kill":        {one(unit(1, "assault_bot", 100, 1)), one(), sfxBoom},
+		"factory":              {one(unit(1, "bot_factory", 10, 1)), one(), sfxBlast},
+		"site shot down":       {one(unit(1, "bot_factory", 5, 0.9)), one(), sfxBlast},
+		"site called off":      {one(unit(1, "bot_factory", 90, 0.9)), one(), sfxCount},
+		"lander takes off":     {one(unit(1, "orbital_lander", 100, 1)), one(), sfxCount},
+		"own lander shot down": {one(own(unit(1, "orbital_lander", 100, 1))), one(), sfxBoom},
+		"extractor upgraded":   {one(unit(1, "metal_extractor", 100, 1), unit(2, "metal_extractor_adv", 90, 0.9)), one(unit(2, "metal_extractor_adv", 100, 1)), sfxCount},
+		"fighter fires":        {one(fighter, foe), one(fighter, foe), sfxGun},
+		"fighter turns":        {one(fighter, behind), one(fighter, behind), sfxCount},
+		"a tank fires":         {one(), protocol.Snapshot{Projectiles: []protocol.ProjectileState{{ID: 1, Body: 1, Pos: top.Scale(500), From: "light_tank"}}}, sfxShell},
+		"on the other planet":  {one(), protocol.Snapshot{Projectiles: []protocol.ProjectileState{{ID: 1, Body: 2, Pos: top.Scale(500), From: "light_tank"}}}, sfxCount},
 	} {
 		a := audible()
 		a.audioSnapshot(c.prev, c.curr)

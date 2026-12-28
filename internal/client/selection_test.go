@@ -289,16 +289,6 @@ func TestStopCommand(t *testing.T) {
 	}
 }
 
-func TestRingPoints(t *testing.T) {
-	center, up := mathx.V3(0, 0, 100), mathx.V3(0, 0, 1)
-	for _, p := range ringPoints(center, up, 7, 16) {
-		d := p.Sub(center)
-		if math.Abs(d.Len()-7) > 1e-9 || math.Abs(d.Dot(up)) > 1e-9 {
-			t.Fatalf("ring point %v not on a radius-7 circle in the tangent plane", p)
-		}
-	}
-}
-
 // BenchmarkDragPreview500 is the per-frame cost of the U7 preview (the
 // projection pass it reuses is shared with picking and is not counted).
 func BenchmarkDragPreview500(b *testing.B) {

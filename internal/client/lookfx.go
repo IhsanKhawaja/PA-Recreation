@@ -376,8 +376,9 @@ func (f *lookFX) touchdown(body protocol.BodyID, p mathx.Vec3, r, floor float64,
 		f.add(puff{kind: fxSmoke, body: body, p: g.Add(d.Scale(r * f.span(0.6, 1.4))), v: d.Scale(r * f.span(2, 5)).Add(up.Scale(f.span(1, 5))),
 			s0: r * 0.3, s1: r * f.span(0.9, 1.6), life: f.span(1.2, 2.6), drag: 1.6, col: colDust, a: 0.6, floor: floor})
 	}
-	for i := range f.count(46) { // the trail, thinner the higher
-		h := float64(i) / 46
+	n := f.count(46)
+	for i := range n { // the trail, thinner the higher
+		h := float64(i) / float64(n)
 		q := up.Scale(floor + r*(1+26*h)).Add(f.ball().Scale(r * 0.35))
 		f.add(puff{kind: fxSmoke, body: body, p: q, v: f.ball().Scale(1.2), s0: r * (0.75 - 0.5*h), s1: r * (1.5 - 0.7*h), life: f.span(1.6, 3.2), drag: 0.8, fall: -1, col: colSmokeGrey, a: float32(0.6 - 0.35*h)})
 		if h < 0.5 {
@@ -509,7 +510,7 @@ func (f *lookFX) note(a *App) {
 	hidden := func(b protocol.BodyID, p mathx.Vec3, o protocol.PlayerID) bool { return a.fogHidden(b, p, o) }
 	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
 	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || upgradedOver(&u, a.curr.Units, a.catalog) {
+		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || leftWhole(&u, a.curr.Units, a.catalog) {
 			return
 		}
 		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {

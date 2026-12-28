@@ -127,9 +127,8 @@ func (a *App) gunFiring(u *protocol.UnitState, s protocol.Snapshot) bool {
 // it just left sight (fog of war) or the planet, gave way to its upgrade, or
 // was a building site somebody called off.
 func (a *App) died(u *protocol.UnitState, now protocol.Snapshot) bool {
-	healthy := u.Health > 0.5*u.MaxHealth*u.Built
-	if healthy && (u.Built < 1 || a.catalog[u.Def].CanTransfer) {
+	if u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built {
 		return false
 	}
-	return !a.fogHidden(u.Body, u.Pos, u.Owner) && !upgradedOver(u, now.Units, a.catalog)
+	return !a.fogHidden(u.Body, u.Pos, u.Owner) && !leftWhole(u, now.Units, a.catalog)
 }

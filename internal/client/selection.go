@@ -345,17 +345,3 @@ func stopCommand(player protocol.PlayerID, sel selection) (protocol.Command, boo
 	}
 	return protocol.Command{Player: player, Kind: protocol.CmdStop, Units: slices.Clone(sel)}, true
 }
-
-// ringPoints returns n points on a circle of radius r around center, in the
-// plane perpendicular to up (the surface tangent plane). up must be non-zero.
-func ringPoints(center, up mathx.Vec3, r float64, n int) []mathx.Vec3 {
-	up = up.Norm()
-	e1 := up.AnyPerp().Norm()
-	e2 := up.Cross(e1)
-	pts := make([]mathx.Vec3, n)
-	for i := range pts {
-		a := 2 * math.Pi * float64(i) / float64(n)
-		pts[i] = center.Add(e1.Scale(r * math.Cos(a))).Add(e2.Scale(r * math.Sin(a)))
-	}
-	return pts
-}

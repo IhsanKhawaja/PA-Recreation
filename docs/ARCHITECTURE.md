@@ -835,8 +835,8 @@ emissive so they stay easy to find from the default camera.
   the 60 FPS vsync cap with 500, 2000 and 4000 fake units.
 - `drawModel(def, chassis, frame, tint, mono, alpha)` draws one model immediately (a draw call per part),
   for holograms (V3, `mono`) and icons (U4).
-- `chassisShapes` (one primitive per `protocol.Chassis`) is legacy: only the placement ghost
-  (`hudraw.go`) still uses it, through `shapeOf`/`instanceTransform`/`drawBucket`.
+- `chassisShapes` (one primitive per `protocol.Chassis`) is legacy: only the metal pads
+  (`planetmesh.go`) still use it, through `instanceTransform`/`drawBucket`.
 - **Model lineup** (`lineup.go`, `-demo-lineup`): every catalog def side by side at true scale on a flat
   plane with labels, drawn through the same batched renderer; orbit/zoom to inspect, works with
   `-screenshot` (and `-dist/-yaw/-pitch` for close-ups). `-demo-anim` is the same lineup animated with
