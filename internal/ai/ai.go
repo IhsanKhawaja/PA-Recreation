@@ -570,6 +570,12 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.airSeen = 0
 	}
 	p.watchOrbit(s)
+	if commander != nil && !p.started { // before remember: rivals are compared by the walk from here
+		p.base = commander.Pos.Norm()
+		p.near = p.cellsNear(p.base, baseRadius)
+		p.walk = p.landDistances(p.loc.Nearest(p.base))
+		p.nearestOnFoot()
+	}
 	p.openEyes(s)
 	p.remember(s, commander)
 	p.rememberFoes()
@@ -581,10 +587,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.commander = commander.ID
 	if !p.started {
 		p.started = true
-		p.base = commander.Pos.Norm()
-		p.near = p.cellsNear(p.base, baseRadius)
-		p.walk = p.landDistances(p.loc.Nearest(p.base))
-		p.nearestOnFoot()
 		p.sea, p.seaOK = p.waterBodies()
 		p.lastWave = p.tick
 	}
