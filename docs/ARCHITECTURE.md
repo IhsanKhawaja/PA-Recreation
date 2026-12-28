@@ -535,8 +535,10 @@ without the client importing the sim.
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
   short, farther extractors (within a 900 walk of the base), a vehicle factory (2 land factories
-  first), an air factory and a naval factory (T9b, below), more vehicle factories (up to 6 land
-  factories, only while metal storage is over half full), 2 turrets. (Playtest: with a 600 walk and 3
+  first), an air factory and a naval factory (T9b, below), more vehicle factories (6 land
+  factories, more if income or a stockpile calls for them (`factoryCap`), only while metal is piling up:
+  over half of the commander's own storage), one Metal Storage when 6 factories run and metal is about to
+  go to waste (AI-3), 2 turrets. (Playtest: with a 600 walk and 3
   factories, AIs took ~5 of the 24 spots each and then sat at full metal storage with idle builders.) Non-extractor sites
   are the nearest valid cells to the base with a 6-unit gap, never covering a metal spot. Sites are
   reserved for 60 s, so builders don't pick the same one. Factories queue one item at a time: a fabricator
@@ -570,6 +572,9 @@ without the client importing the sim.
     distances to the target, one search shared by the waves after it) with the last stop 400 before the target. At each stop it waits until 80% of its metal has
     arrived, at most 25 s. If the enemies it knows of around that stop and the next are more than its own
     strength / 1.5, it waits for the next waves, which join it there, for at most 3 minutes per stop.
+  - *Siege* (AI-3, `siege.go`): turrets within 320 of a wave that could hurt it are taken down first. Units
+    that outrange the closest one shoot it, the others wait 40 outside its range; after 60 s everyone attacks.
+    Turrets count toward "losing" only when they reach the wave.
   - *Memory* (`foes.go`): armed enemy units count for 45 s after they were last in view, unless the AI
     looks at the spot and it is empty; turrets count for as long as their ghost lasts.
   - *Launch:* home units leave as a wave (480 metal first, then what the AI earns in 60 s and at least
@@ -618,7 +623,7 @@ without the client importing the sim.
   transport (`CanTransfer`); anti-orbit is `canHit(def, LayerOrbital)`. Transports (the orbital lander) are never
   soldiers; since T16 the launcher queues them only for moon expansion (below).
   - *Launcher, late game:* a build-plan step after the naval factory: no launcher yet, ≥ 8 extractors, ≥ 2 land
-    factories, ≥ 18 metal/s, and metal floating (storage over half full), so orbit starts on surplus.
+    factories, ≥ 18 metal/s, and metal floating (over half of the commander's storage), so orbit starts on surplus.
   - *Laser satellites:* the launcher builds strike units while the economy gate (without floating) holds, at most 3
     finished + queued. Role `roleStrike`: never in waves, defense or retreats. `strike` (every 5 s) sends each one
     `CmdAttack` on its `strikeTarget` (T16, below), or attack-moves at the nearest enemy structure if there is no
@@ -633,7 +638,7 @@ without the client importing the sim.
     metal runs out, so a counter-launcher competing with the factories crawled (~7% speed in T15's scenario). While an
     orbital threat holds and the launcher is ordered (reserved) or unfinished, or it is up and `wantAO` still holds or a
     factory is building an anti-orbit unit, the build is *urgent*. Then, once metal demand exceeds income and storage is
-    below 10%, `produce` queues nothing but anti-orbit units (`Player.hold`) until storage is back above 50% or nothing
+    below 10% (of the commander's own 1,500), `produce` queues nothing but anti-orbit units (`Player.hold`) until storage is back above 50% or nothing
     urgent is left (the gap stops it flapping). Items already in a queue finish; holding sends no commands.
   - *Escorts (T19, `wantEscort`):* with the economy gate (`orbitReady`) the launcher builds an orbital fighter after
     each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,

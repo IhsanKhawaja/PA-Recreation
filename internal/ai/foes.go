@@ -56,23 +56,35 @@ func (p *Player) keepFoe(f foe) {
 // turrets remembered as ghosts. The commander doesn't count, nor does
 // anything that can't hit land units.
 func (p *Player) foesNear(pos mathx.Vec3, r float64) strength {
+	s := p.unitsNear(pos, r)
+	p.addTurrets(&s, func(t contact) bool { return dist(t.pos, pos) <= r })
+	return s
+}
+
+// unitsNear is foesNear without the turrets.
+func (p *Player) unitsNear(pos mathx.Vec3, r float64) strength {
 	var s strength
 	for _, f := range p.foes {
 		if canHit(f.def, protocol.LayerLand) && dist(f.pos, pos) <= r {
 			s.add(f.hp, f.dps)
 		}
 	}
+	return s
+}
+
+// addTurrets adds to s the enemy turrets that can hit land units, in view or
+// remembered, for which keep is true.
+func (p *Player) addTurrets(s *strength, keep func(contact) bool) {
 	for _, e := range p.enemies {
-		if e.structure && e.dps > 0 && canHit(e.def, protocol.LayerLand) && dist(e.pos, pos) <= r {
+		if e.structure && e.dps > 0 && canHit(e.def, protocol.LayerLand) && keep(e) {
 			s.add(e.hp, e.dps)
 		}
 	}
 	for _, g := range p.ghostArms {
-		if dist(g.pos, pos) <= r {
+		if keep(g) {
 			s.add(g.hp, g.dps)
 		}
 	}
-	return s
 }
 
 // rememberTurrets notes the enemy's armed structures that are out of view (G8).

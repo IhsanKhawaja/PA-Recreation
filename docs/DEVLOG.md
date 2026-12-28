@@ -1414,7 +1414,27 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What was built:** Timed runs report how many wrecks are in view, and `-perf-skip wrecks` leaves them out. `docs/measure/MEASURE.md` is now the list to run after any change to drawing or simulation. `docs/TASKS.md` has the round's choices.
 - **What worked:** After a minute of 1,000 small units fighting, 3,700 wrecks lie in view and send four times the triangles of the living, which the timing didn't show before.
 - **What went wrong:** Nothing.
+
+## 2026-12-28 03:55 — Horde speed: one light lump per far-off wreck
+- **Session/branch:** client/wreck-lod (cloud thread)
+- **What was built:** Wrecks under 26 pixels on screen are drawn from a lump made of their model (`lookgen.Ruin`): one part instead of up to a dozen, and about half the triangles. Between 34 and 70 pixels High takes the simple model for wrecks, as Low does.
+- **What worked:** After a minute of the small-unit battle, 3,700 wrecks sent 2.2 million triangles; now 1.2 million, and queueing them takes a third of the time off the processor. In the stills 0.9% of the pixels change by more than 8 of 255.
+- **What went wrong:** Putting all corners of a grid cell together loses thin gun barrels when the cells are wide, so a test holds every wreck's outline.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 04:00 — The lineup shows the detailed models again
+- **Session/branch:** client/lineup-look (cloud thread)
+- **What was built:** `flushUnits` sets the shader's tint itself. The batches it draws have no material, so the tint was whatever the last single model had left, and in the lineup nothing had set it: every model came out fully see-through.
+- **What worked:** All 29 models show on Low and High.
+- **What went wrong:** The batches that came with the new look (#158) had this from the start; matches hid it, because metal spots set the tint before the units are drawn.
+- **How I steered / corrected the agent:** —
+
+## 2026-12-28 - AI-3: sieges, storage and stockpiles
+- **Task:** second and third item of the overnight AI round: artillery against turrets, and storage when metal is near its cap.
+- **Sieges:** a wave that meets turrets sends its Lobbers (range 140) at them and keeps everyone else out of the towers' reach (110). Land army only, against a commander behind 6, 16 or 40 Laser Towers (20 seeds each, before / after): 13 / 5, 26 / 5 and 78 / 7 units lost; the ring of 40 falls after 7.4 min instead of 12.1. A turret that holds out for a minute is attacked by everyone.
+- **Storage:** the AI builds one Metal Storage when six factories run and metal is about to go to waste. Its "metal is piling up" checks now compare with the commander's storage, or +20,000 capacity would have switched them off. A large stockpile gets more than six land factories and the power plants to run them.
+- **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, wins 17-23 / 18-22, mean length 14.8 / 14.4 min, even until 11.8 / 11.0 min, units attacking a base at once 15.5 / 15.6. Starting with 20,000 metal (20 seeds): builds ran short of energy 39% / 3% of the time, most units alive at once 185 / 171.
+- **Went wrong:** I first measured sieges as useless and dropped them. The review found that ships had broken the test fort from the sea, in the test and in my measurements. Without ships, aircraft and satellites the difference was plain. Building the storage after two factories stopped all waste and still lost 46 of 80 games to the AI without it. A second review found a wave besieging two turrets in turn forever, and one that called itself beaten at its own siege line.
 
 ## 2026-12-28 - MN-4: enough metal for 3 and 4 players
 - **Task:** fairer 4-player starts on Large maps, where 5 of 40 seeds missed the limit because there were 4 metal clusters for 4 starts.
