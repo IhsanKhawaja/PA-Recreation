@@ -183,6 +183,7 @@ func init() {
 			s.lay(defs.VehicleTank, s.me, 32, 8, -6, -52, 14, 15, 60)
 			s.lay(defs.BotRaider, s.me, 30, 10, 52, -52, 9, 11, 60)
 			s.lay(defs.VehicleInferno, s.me, 8, 8, 72, -52, 14, 15, 60)
+			s.clear(24, -52, 58)
 			s.film.Cam = s.path(key{0, -50, 74, -128, 24, 0, -44, 44}, key{2.6, -46, 70, -124, 30, 0, -44, 44}, key{4.8, -20, 58, -120, 60, 0, -36, 44})
 			s.film.Hand = func(h *client.FilmHand) {
 				h.Move(h.Point(0.1, 0.24), 0.4)
@@ -203,16 +204,16 @@ func init() {
 		s.film.WhiteIn, s.film.Fade, s.film.Sway = 1.1, 1.3, 0.15
 		s.sun(0.9, 0.35, 0.72)
 		s.film.Texts = []client.FilmText{
-			{Text: "ORBITFALL", X: 0.5, Y: 0.455, Size: 118, Space: 0.34, Weight: 0.115, In: 0.75, Fade: 0.7, SpreadOut: 0.006, Rule: true},
-			{Text: "A REAL-TIME STRATEGY GAME IN DEVELOPMENT", X: 0.5, Y: 0.605, Size: 23, Space: 0.32, Weight: 0.115, In: 1.7, Fade: 0.6, Alpha: 0.92},
-			{Text: "EVERY MODEL, WORLD AND SOUND IS MADE IN CODE", X: 0.5, Y: 0.668, Size: 17, Space: 0.3, Weight: 0.12, In: 2.3, Fade: 0.6, Alpha: 0.65},
+			{Text: "ORBITFALL", X: 0.5, Y: 0.37, Size: 124, Space: 0.34, Weight: 0.115, In: 0.75, Fade: 0.7, SpreadOut: 0.006, Rule: true},
+			{Text: "A REAL-TIME STRATEGY GAME IN DEVELOPMENT", X: 0.5, Y: 0.525, Size: 24, Space: 0.32, Weight: 0.115, In: 1.7, Fade: 0.6, Alpha: 0.92},
+			{Text: "EVERY MODEL, WORLD AND SOUND IS MADE IN CODE", X: 0.5, Y: 0.59, Size: 19, Space: 0.3, Weight: 0.12, In: 2.3, Fade: 0.6, Alpha: 0.8},
 		}
 		s.film.Cam = func(_ client.FilmView, t, _ float64) client.FilmCam {
 			u := t / 6
 			a := (0.18 + 0.07*u) * math.Pi
-			d := 1750 + 130*u
+			d := 1330 + 90*u
 			dir := s.r.Scale(math.Sin(a)).Add(s.up.Scale(0.1)).Sub(s.f.Scale(math.Cos(a))).Norm()
-			return client.FilmCam{Eye: dir.Scale(d), To: s.up.Scale(330), Up: s.up, Fov: 40}
+			return client.FilmCam{Eye: dir.Scale(d), To: s.up.Scale(690), Up: s.up, Fov: 40}
 		}
 	}})...)
 }

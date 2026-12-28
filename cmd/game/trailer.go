@@ -222,7 +222,7 @@ func caption(s string) []client.FilmText {
 	if s == "" {
 		return nil
 	}
-	return []client.FilmText{{Text: strings.ToUpper(s), X: 0.052, Y: 0.9365, Left: true, Size: 20, Space: 0.16, Weight: 0.115, In: 0.12, Fade: 0.28, Alpha: 0.92}}
+	return []client.FilmText{{Text: strings.ToUpper(s), X: 0.052, Y: 0.9365, Left: true, Size: 23, Space: 0.16, Weight: 0.115, In: 0.12, Fade: 0.28, Alpha: 0.92}}
 }
 
 const bars = 0.105 // 2.25 to 1

@@ -87,6 +87,8 @@ var shots = []shot{
 		m := s.lay(defs.VehicleMortar, s.me, 6, 6, -10, 0, -12, 18, 60)
 		b := s.lay(defs.VehicleTank, s.enemy, 48, 8, 84, 0, 13, 13, -60)
 		s.tough(2, b...)
+		s.tough(8, m...)
+		s.tough(2, a...)
 		s.attack(0.05, s.me, 95, 0, cat(a, m)...)
 		s.film.Pre = 1.4
 		s.clear(20, 0, 95)
@@ -98,18 +100,23 @@ var shots = []shot{
 		m := s.lay(defs.BotAssault, s.me, 12, 6, 2, 0, -44, 16, 60)
 		b := s.lay(defs.VehicleTank, s.enemy, 48, 8, 60, 0, 14, 14, -60)
 		t := s.lay(defs.VehicleAssault, s.enemy, 8, 8, 150, 0, 14, 18, -60)
-		s.tough(1.5, w...)
+		s.tough(3, w...)
+		s.tough(12, fl...)
+		s.tough(3, m...)
 		s.tough(5, b...)
 		s.attack(0.05, s.me, 200, 0, cat(fl, w, m)...)
 		s.attack(0.05, s.enemy, -100, 0, cat(b, t)...)
 		s.film.Pre = 1.6
 		s.clear(20, -20, 95)
 		s.sun(-0.6, 0.42, -0.4)
-		s.film.Cam = s.path(key{0, 50, 8, -52, 8, 6, 0, 44}, key{1.8, 34, 13, -66, 22, 4, 0, 42}, key{3.6, -4, 20, -78, 42, 2, 2, 40})
+		s.film.Cam = s.path(key{0, 64, 13, -70, 14, 5, 0, 44}, key{1.8, 40, 17, -80, 26, 3, 0, 42}, key{3.6, 0, 24, -88, 42, 2, 2, 42})
 	}},
 	{"16-longshots", 4, 7, "tundra", 0, "Longshot", func(s *set) {
 		a := s.lay(defs.BotSniper, s.me, 10, 5, -70, 0, -14, 13, 60)
 		b := s.lay(defs.VehicleTank, s.enemy, 30, 10, 95, 0, 14, 12, -60)
+		for i, id := range a {
+			s.w.Unit(id).Hold(5.0 + 0.23*float64((i*7)%10))
+		}
 		s.attack(0.05, s.me, -40, 0, a...)
 		_ = b
 		s.film.Pre = 4.9
@@ -127,11 +134,12 @@ var shots = []shot{
 		s.put(defs.Artillery, s.me, -44, 14, 60, 0)
 		s.put(defs.MissileTower, s.me, -40, 48, 60, 0)
 		s.put(defs.MissileTower, s.me, -66, -4, 60, 0)
-		b := s.lay(defs.VehicleTank, s.enemy, 60, 10, 120, 0, 13, 13, -60)
+		b := s.lay(defs.VehicleTank, s.enemy, 60, 10, 92, 0, 13, 13, -60)
+		s.tough(3, b...)
 		s.attack(0.05, s.enemy, -20, 0, b...)
-		s.film.Pre = 3
+		s.film.Pre = 2.2
 		s.clear(10, 0, 110)
-		s.film.Cam = s.path(key{0, -98, 40, -62, 30, 4, 8, 44}, key{3.6, -70, 24, -84, 52, 3, 2, 40})
+		s.film.Cam = s.path(key{0, -98, 40, -62, 30, 4, 8, 44}, key{3.6, -46, 30, -96, 58, 2, 2, 42})
 	}},
 	{"20-dogfight", 4, 1, "meadow", 0, "Kite  ·  Falcon", func(s *set) {
 		a := s.lay(defs.AirFighter, s.me, 14, 7, -60, 0, -16, 15, 60)
@@ -172,13 +180,14 @@ var shots = []shot{
 		a := s.lay(defs.NavalDestroyer, s.me, 6, 3, -60, 0, -34, 34, 60)
 		f := s.lay(defs.NavalFrigate, s.me, 6, 3, -30, 0, -90, 30, 60)
 		m := s.lay(defs.NavalScout, s.me, 4, 4, -10, 0, -20, 22, 60)
-		b := cat(s.lay(defs.NavalDestroyer, s.enemy, 8, 4, 110, 0, 34, 30, -60), s.lay(defs.NavalFrigate, s.enemy, 6, 3, 80, 0, 20, 28, -60))
-		s.tough(2, cat(a, f, m)...)
+		b := cat(s.lay(defs.NavalDestroyer, s.enemy, 8, 4, 96, 0, 30, 30, -60), s.lay(defs.NavalFrigate, s.enemy, 6, 3, 66, 0, 20, 28, -60))
+		s.tough(3, cat(a, f, m)...)
+		s.tough(2, b...)
 		s.attack(0.05, s.me, 200, 0, cat(a, f, m)...)
 		s.attack(0.05, s.enemy, -200, 0, b...)
 		s.film.Pre = 3
 		s.sun(-0.6, 0.3, 0.4)
-		s.film.Cam = s.chase(a[:3], 1, key{0, 34, 5, -44, 6, 4, 0, 42}, key{2.4, 14, 7, -56, 24, 4, 0, 40})
+		s.film.Cam = s.chase(a[:3], 1, key{0, 26, 12, -62, 26, 2, 0, 44}, key{2.4, 14, 17, -76, 40, 1, 0, 42})
 	}},
 	{"24-dreadnoughts", 4, 1, "sea", 0, "Dreadnought  ·  Tempest", func(s *set) {
 		a := s.lay(defs.NavalBattleship, s.me, 2, 2, -20, 0, -50, 56, 60)
@@ -210,15 +219,16 @@ var shots = []shot{
 		s.rich()
 		h := s.orbit()
 		a := s.lay(defs.OrbitalLaser, s.enemy, 7, 7, 10, 0, 18, 30, -60)
-		s.tough(3, a...)
-		for i := range 12 {
-			s.put(defs.OrbitTurret, s.me, -36+float64(i%4)*26, float64(i/4)*34-30, 60, 0)
+		s.tough(1.6, a...)
+		for i := range 24 {
+			id := s.put(defs.OrbitTurret, s.me, -36+float64(i%6)*17, float64(i/6)*26-40, 60, 0)
+			s.w.Unit(id).Hold(0.6 + 0.17*float64((i*11)%14))
 		}
 		s.attack(0.05, s.enemy, 0, 0, a...)
 		s.film.Pre = 1.0
 		s.clear(0, -20, 80)
 		s.sun(-0.5, 0.6, -0.5)
-		s.film.Cam = s.path(key{0, -50, h + 14, -76, 10, h - 44, 0, 54}, key{2.4, -14, h + 10, -86, 8, h - 46, 0, 52})
+		s.film.Cam = s.path(key{0, -46, h + 40, -66, 10, h - 30, 0, 52}, key{2.4, -20, h + 40, -80, 10, h - 28, 0, 52})
 	}},
 	{"30-silo", 4, 6, "meadow", 0, "Doomsday silo", func(s *set) {
 		a := s.put(defs.NukeLauncher, s.me, 0, 0, 0, -60)
