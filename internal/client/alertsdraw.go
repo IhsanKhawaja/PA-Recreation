@@ -7,13 +7,14 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
 	alertDamage:    rl.NewColor(240, 140, 70, 255),
 	alertLost:      rl.NewColor(235, 85, 70, 255),
 	alertCommander: rl.NewColor(230, 110, 230, 255),
+	alertNuke:      rl.NewColor(255, 60, 40, 255),
 }
 
 // noteAlerts (AL1) diffs the new snapshot, shows banners and plays the cues.

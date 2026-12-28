@@ -71,4 +71,10 @@ var All = map[string]func(int) *Model{
 	"air_scout":           Gnat,
 	"sea_scout":           Minnow,
 	"radar_adv":           AdvRadar,
+	"nuke_launcher":       DoomsdaySilo,
+	"nuke_missile":        DoomsdayMissile,
+	"anti_nuke_launcher":  AegisBattery,
+	"interceptor":         Interceptor,
+	"anti_orbital_turret": Skylance,
+	"missile_tower":       Ballista,
 }

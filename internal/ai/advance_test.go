@@ -69,6 +69,9 @@ func TestAIAdvances(t *testing.T) {
 	}
 	site.Built = 1
 	adv := w.SpawnUnit(defs.Get(defs.AdvBotFabricator), 1, 1, cmd.Pos.Add(side.Scale(50)))
+	if f := advFactoryOf(adv.Def.ID); f != defs.AdvBotFactory {
+		t.Errorf("the advanced fabricator's factory is %s", f)
+	}
 	if c := orders()[adv.ID]; c.Def != defs.AdvExtractor {
 		t.Errorf("the advanced fabricator got %+v, want an advanced extractor", c)
 	}

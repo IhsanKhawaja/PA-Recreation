@@ -116,6 +116,8 @@ var lookBuildPoint = map[protocol.DefID]mathx.Vec3{
 	"vehicle_factory_adv": {Y: 0.2, Z: 0.62},
 	"air_factory_adv":     {Y: 0.32, Z: 0.13},
 	"naval_factory_adv":   {Y: 0.12, Z: 0.24},
+	"nuke_launcher":       {Y: 1.0},
+	"anti_nuke_launcher":  {Y: 0.9, Z: 0.74},
 }
 
 // lookRestPitch is how far up a detailed model's guns point at rest,

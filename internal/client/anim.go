@@ -84,6 +84,9 @@ var modelRigs = map[protocol.DefID][]rigOverride{
 	"air_factory_adv":     {{group: grpArm, pivot: v(0, 0, 0.13), axis: v(0, 1, 0)}},                // arms ride the rail around the pad
 	"fab_ship_adv":        {{group: grpArm, pivot: v(0, 0.3, 0.22), axis: v(0, 0, 1), slide: true}}, // gantry rides along both hulls
 	"naval_factory_adv":   {{group: grpArm, pivot: v(0, 0, 0.24), axis: v(0, 0, 1), slide: true}},   // gantry runs along the dock
+	// Guns that rest pointing well up tilt about their trunnions, low on them.
+	"anti_orbital_turret": {{group: grpBarrel, pivot: v(0, 1.06, 0), axis: v(1, 0, 0)}},
+	"missile_tower":       {{group: grpBarrel, pivot: v(0, 1.02, 0), axis: v(1, 0, 0)}},
 }
 
 // defaultRig derives a group's pivot and axis from its bounds: legs swing
@@ -464,7 +467,7 @@ func computePose(m *model, in animInput, out *animPose) {
 		// The barrels' right-hand side at rest; a positive rotation about it
 		// dips their muzzles, so elevation turns the other way.
 		axis := mathx.V3(math.Cos(g.restYaw), 0, -math.Sin(g.restYaw))
-		pivot := mathx.V3(g.pivot.X, (b.lo.Y+b.hi.Y)/2, g.pivot.Z)
+		pivot := mathx.V3(g.pivot.X, b.pivot.Y, g.pivot.Z)
 		out.group[t.barrel] = out.group[t.turret].then(rotateAbout(pivot, axis, -in.aimPitch[i]))
 	}
 	out.group[grpRotor] = body
@@ -710,6 +713,12 @@ const (
 // turn all the way round.
 var mountArc = map[protocol.DefID]float64{"battleship": 105 * math.Pi / 180}
 
+// raisedRest is how far up guns point at rest, radians, where both looks'
+// models have them raised: elevation is measured from there, so the Skylance's
+// lance goes straight up at 20° more and never tips past it.
+// (lookRestPitch is the same for the detailed models alone.)
+var raisedRest = map[protocol.DefID]float64{"anti_orbital_turret": 70 * math.Pi / 180, "missile_tower": 45 * math.Pi / 180}
+
 // turretGroups are the groups unitAnim.aim[i] drives.
 var turretGroups = [numTurretIdx]partGroup{grpTurret, grpTurret2}
 
@@ -830,7 +839,7 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 				at = views[k].center
 			}
 			yaw, pitch := aimAt(v.xform, g.pivot, at)
-			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch - lookRestPitch[v.state.Def]}
+			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch - lookRestPitch[v.state.Def] - raisedRest[v.state.Def]}
 		}
 		arc := mountArc[v.state.Def]
 		if arc > 0 && math.Abs(want.yaw) > arc {

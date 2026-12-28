@@ -437,6 +437,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       unit's other orders, which carry on afterwards. The unit walks into range (an `Approach` move), and waits
       there for the reload and the energy while its main weapon works on. The AI gives the order when one shot
       reaches at least 250 enemy health and 20,000 energy is stored (`ai/cannon.go`).
+    - **Missiles (R8, `nuke.go`):** a launcher (`Def.Magazine`) is a factory whose product (`Def.Ammo`) adds to
+      `Unit.Ammo` instead of spawning. Its `Special` fires one: a projectile that hits nothing on its way, bursts at its
+      aim point and hurts friends too. Every player gets it in the snapshot. `updateIntercepts` lets launchers with
+      `Def.Intercept` shoot enemy ones down: the nuke's `Doom` counts to the tick the interceptor meets it.
     - **Death explosions (R3):** `Def.Blast` goes off in `updateBlasts`, before the dead are removed. It is the one
       kind of splash that hurts friends, and it can set off other blasts.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
@@ -707,6 +711,14 @@ without the client importing the sim.
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
     satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
     minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
+  - *Armies on other planets (TP-3, `gates.go`):* once an enemy shows up on a body where the AI has two extractors, and
+    it makes 100 metal a second, the outpost's builder puts up a teleporter and a fabricator the other end at home. Every
+    second `crossings` looks at each outpost: an enemy at one of its structures, or else the closest enemy structure it
+    knows of there. If the troops there can't beat what guards that (1.5 times its strength), units waiting at home go
+    through, as few as can, at least 5, and nobody while the base is under attack. They gather next to the far end, attack
+    together, pull back to it when they are losing, and come home when nothing is left. The pair is linked only while
+    somebody uses it, because it takes 2,000 energy a second; the AI builds no power plants for it, and units that
+    can't get through within 90 seconds go home.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.

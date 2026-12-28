@@ -1599,3 +1599,30 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Writing down before the last test what would count as better. Over 100 paired games (seeds 101 to 200, 37 minutes each) 1 was unfinished with the change and 3 without, and the mean length was the same (20.9 and 20.8 minutes).
 - **What went wrong:** The first trials looked good (10 of 10 finished against 8 of 10), but were far too few for something that happens in about 3 of 100 games. Three settings that seemed to confirm each other had played nearly the same games, because the limit per wave bound in most launches, not the walk.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - Nuclear missiles and the defence against them (R8)
+- **Task:** Planetary Annihilation's nuclear launcher and anti-nuke launcher, the last big thing its advanced tier had and ours didn't.
+- **Worked:** the pieces were there. A launcher is a factory that keeps what it makes, a missile is a special shot like the Uber Cannon's, and an interception is worked out in advance, because a missile's path never changes. The cloud is a few hundred of the puffs that every explosion uses.
+- **Went wrong / limits:** the first blast was invisible: the 90 units it killed had used up the room for effects before its cloud came. A fresh review found that a rich AI took the silo for an advanced factory and built it, and that a commander selected together with a silo launched the missile under the Uber Cannon's name; fixed, with tests. One planet at a time, and the AI has neither the missile nor the defence.
+- **Also tried:** the AI with a radar and artillery lost 53 of 80 games to the AI without, so that stays out.
+- **Steering:** none, overnight round.
+
+## 2026-12-28 14:20 — TP-3: the computer opponent's armies on other planets
+- **Session/branch:** ai/gates (cloud thread)
+- **What was built:** Two computer opponents that settle the same moon now fight over it: they send groups through teleporters, and bring them home when they are done.
+- **What worked:** The rules the waves already had (go only when stronger, gather first, pull back when losing) fit here as they are.
+- **What went wrong:** Nothing big. Keeping a pair linked all the time would have cost as much energy as a third of the factories, so it links it only when somebody goes through.
+- **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - Skylance and Ballista (R9)
+- **Task:** two of Planetary Annihilation's defences: the tower against satellites and the tactical missile launcher.
+- **Worked:** both are table entries, a model and an icon. Nothing on land could shoot at Laser Satellites before.
+- **Went wrong / limits:** no letters left in the build menus, so both are click only. The AI won more with one or two Skylances, but 1 match in 40 no longer ended, because its satellites are what breaks a stalemate; so it builds none for now. A fresh review found that the Skylance couldn't see what it could reach (its vision now covers its range).
+- **Steering:** none, overnight round.
+
+## 2026-12-28 15:30 — Main tested as a whole; planet labels keep clear
+- **Session/branch:** client/marker-overlap (cloud thread)
+- **What was built:** The arrows to planets off the screen no longer cover the build panel or each other. It showed as soon as a match had more than two planets.
+- **What worked:** 150 matches between computer opponents over 45 of the 108 setups of the skirmish screen: no crash, none endless. The game was walked through with a real mouse: menu, setup, landing, pause, settings, restart, back to the menu.
+- **What went wrong:** Nothing else that needed a fix.
+- **How I steered / corrected the agent:** none, overnight round.

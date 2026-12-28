@@ -230,7 +230,7 @@ func TestTurretGroups(t *testing.T) {
 func TestRigGroups(t *testing.T) {
 	for _, d := range defs.All {
 		m := models[d.ID]
-		if d.Layer == protocol.LayerLand && d.Kind == protocol.DefUnit && d.Chassis == protocol.ChassisSphere {
+		if !d.Ammo && d.Layer == protocol.LayerLand && d.Kind == protocol.DefUnit && d.Chassis == protocol.ChassisSphere {
 			if !m.rig[grpLegL].used || !m.rig[grpLegR].used {
 				t.Errorf("%s: a bot without both legs", d.ID)
 			}

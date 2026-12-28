@@ -80,7 +80,7 @@ func TestModelsRestOnGround(t *testing.T) {
 			continue // reported by TestEveryDefHasAModel
 		}
 		k := max(1, visualScale[d.ID]) // V7: some models are drawn bigger than their radius
-		if m.hi.Y <= m.lo.Y || m.hi.Y > 2.5*k {
+		if m.hi.Y <= m.lo.Y || m.hi.Y > 2.5*k && !d.Ammo {
 			t.Errorf("%s: height range %v..%v", d.ID, m.lo.Y, m.hi.Y)
 		}
 		// Footprint stays near the def radius (selection rings, spacing).

@@ -147,7 +147,7 @@ func TestOrbitalMovesAtConstantAltitude(t *testing.T) {
 // turret, the commander, air fighters and every other existing weapon can't,
 // and a long-range surface gun ignores an orbital unit in range while the
 // same gun with orbital targets shoots it.
-// The one exception is the Tempest, whose missiles reach orbit.
+// The Tempest's and the Ballista's missiles and the Skylance reach orbit.
 func TestOnlyOrbitalWeaponsTargetOrbit(t *testing.T) {
 	w, base := combatWorld()
 	sat := spawn(t, w, defs.OrbitalLaser, 2, base)
@@ -157,7 +157,7 @@ func TestOnlyOrbitalWeaponsTargetOrbit(t *testing.T) {
 			continue
 		}
 		u := &Unit{ID: 1 << 30, Def: d, Owner: 1, Body: 1, Layer: d.Layer, Health: 1}
-		want := d.ID == defs.OrbitalFighter || d.ID == defs.NavalMissile
+		want := slices.Contains([]protocol.DefID{defs.OrbitalFighter, defs.NavalMissile, defs.OrbitTurret, defs.MissileTower}, d.ID)
 		if got := validTarget(u, sat); got != want {
 			t.Errorf("%s may target orbit: %v, want %v", d.ID, got, want)
 		}
@@ -283,5 +283,34 @@ func TestOrbitalDeterminism(t *testing.T) {
 	}
 	if a, b := run(), run(); a != b {
 		t.Fatalf("state differs: %x vs %x", a, b)
+	}
+}
+
+// The Skylance shoots satellites down and leaves the ground alone; the Ballista
+// hits both, but not aircraft (R9).
+func TestDefencesAgainstOrbit(t *testing.T) {
+	for _, c := range []struct {
+		turret, foe protocol.DefID
+		hits        bool
+	}{
+		{defs.OrbitTurret, defs.OrbitalLaser, true},
+		{defs.OrbitTurret, defs.EnergyPlant, false},
+		{defs.MissileTower, defs.OrbitalLaser, true},
+		{defs.MissileTower, defs.EnergyPlant, true},
+		{defs.MissileTower, defs.AirBomber, false},
+	} {
+		w, base := flatWorld()
+		spawn(t, w, c.turret, 1, base)
+		foe := spawn(t, w, c.foe, 2, at(w, base, 120, 0))
+		d := *foe.Def
+		d.Weapon, d.Speed = defs.Weapon{}, 0
+		foe.Def = &d
+		see(w)
+		for range 8 * TickRate {
+			w.Step(nil)
+		}
+		if hit := gone(w, foe)() || foe.Health < foe.Def.MaxHealth; hit != c.hits {
+			t.Errorf("%s at %s: hit %v", c.turret, c.foe, hit)
+		}
 	}
 }

@@ -597,7 +597,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
     - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
-    - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`.
+    - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`. *Tried on 2026-12-28: a radar at 45 metal a second and up to two Artillery Turrets at 70 lost 53 of 80 games to the AI without them, so it has to use the blips first.*
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
     - [x] Follow-up: the lineup (`-demo-lineup`) showed no models in the detailed looks.
   - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
@@ -616,6 +616,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the AI builds no scouts, Firecrackers or radars.
     - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
     - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
+  - [x] **R8: nuclear missiles and the defence against them** 🔒👁. The Doomsday Silo builds a missile of 30,000 metal and launches it anywhere on its planet (D or the Launch button, then a click): 33,000 damage within 125, friends too, and everybody is warned. The Aegis Battery shoots enemy missiles down by itself, one interceptor each. Both from the advanced fabricators, click only. `-demo-stage silo`, `nuke`.
+    - [ ] Follow-up: missiles don't reach other planets; PA's do.
+    - [ ] Follow-up: the AI builds neither, and doesn't get out of the way of one.
+    - [ ] Follow-up: burning ground after the blast.
+  - [x] **R9: Skylance and Ballista** 🔒👁. The Skylance shoots satellites from the ground, which nothing on land could. The Ballista is an advanced missile tower against land, sea and orbit. Both click only.
+    - [ ] Follow-up: the AI builds neither. *Tried on 2026-12-28: up to two Skylances against enemy satellites won it 97 of 159 matches against itself without, but 1 match in 40 no longer ended: its satellites are what breaks a stalemate.*
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
@@ -636,10 +642,19 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TP-2): a transport picks up and sets down from orbit at once; PA's comes down for it.
     - [ ] Follow-up (TP-2): a transport sent to another planet before it has picked up its unit leaves empty; it should wait.
     - [ ] Follow-up (TP-2): an enemy's transport doesn't show what it carries.
+  - [x] **TP-3: the computer opponent uses teleporters**: attacks what an enemy has on another planet and sends help to its outposts.
+    - [ ] Follow-up (TP-3): it doesn't build transports, and never looks for an enemy it hasn't seen on another planet.
 
   **Decisions made overnight** (for Ihsan to review):
+  - TP-3: the computer opponent builds teleporters only on a planet where it has an outpost and has met an enemy, and sends as many units as the target takes instead of a whole wave. Whoever holds the home planet still wins.
   - TP-1: as in PA, a pair is linked by hand, each end has one link, and the two together use 2,000 energy a second for as long as they are linked, also when nobody walks. They close when energy runs short, and units wait in front.
   - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon.
   - TP-2: the Orbital Lander stays as it is, a one-way trip that brings its own fabricator for the same price. The transport is a unit of its own.
   - TP-2: a right-click on the ground sets the load down, where PA has an unload command. A move with Q keeps it aboard.
   - TP-1: small units go through faster than big ones: 100 Scrappers in 13 seconds, 60 Bulwarks in 30.
+- **Seen while testing main as a whole** (2026-12-28), not fixed:
+  - [ ] With four players on one planet the computer opponents all plan on the same tick. One such tick took 64 ms on the Mac, a visible hitch.
+  - [ ] The first time many new models come into view, one frame can take up to 82 ms.
+  - [ ] 👁 Buildings show the Move, Attack and Patrol buttons, which do nothing useful for them. The Doomsday Silo gets its Launch button only once a missile is ready.
+  - [ ] 👁 The line about the unit under the cursor (top left) can run into the alert banners.
+  - [ ] `TestModels` takes several minutes and can hit Go's 10-minute limit on a busy machine.

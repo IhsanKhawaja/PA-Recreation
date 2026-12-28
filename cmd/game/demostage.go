@@ -197,6 +197,45 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 120, 10, ids...)
 		s.look(-90, 260, -150, 62, 14)
 	}},
+	// A missile standing ready in its silo beside a battery, and one on its way up (R8).
+	{"silo", func(s *stage) {
+		a, b := s.put(defs.NukeLauncher, s.me, -20, -24, 0, 0), s.put(defs.NukeLauncher, s.me, -8, 26, 0, 0)
+		s.put(defs.AntiNuke, s.me, 32, -10, 0, 0)
+		s.w.Unit(a).Ammo, s.w.Unit(b).Ammo = 1, 1
+		s.order(protocol.CmdSpecial, s.me, 260, 60, b)
+		s.look(-64, 34, -44, 4, 22)
+		s.play(0.9)
+	}},
+	// A missile landing in an army (R8).
+	{"nuke", func(s *stage) {
+		a := s.put(defs.NukeLauncher, s.me, -260, -40, 0, 0)
+		s.w.Unit(a).Ammo = 1
+		for i := range 90 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy, defs.VehicleAssault}[i%3], s.enemy, float64(i/10)*20-80, float64(i%10)*20-90, 200, 0)
+		}
+		s.put(defs.AdvVehicleFactory, s.enemy, 60, 120, 0, 0)
+		s.order(protocol.CmdSpecial, s.me, 0, 0, a)
+		s.look(-300, 190, -230, 0, 10)
+		for range 60 * sim.TickRate {
+			s.play(1.0 / sim.TickRate)
+			if p := s.w.Projectiles; len(p) == 0 || p[0].ToAim-p[0].Age < 4 {
+				break
+			}
+		}
+	}},
+	// Skylances against satellites and Ballistas against a column (R9).
+	{"defences", func(s *stage) {
+		for i := range 2 {
+			s.put(defs.OrbitTurret, s.me, -24, float64(i)*30-22, 100, 0)
+			s.put(defs.MissileTower, s.me, 8, float64(i)*32-10, 100, 0)
+			s.put(defs.OrbitalLaser, s.enemy, 70+float64(i)*24, float64(i)*60-40, 0, 0)
+		}
+		for i := range 12 {
+			s.put(defs.VehicleTank, s.enemy, 100+float64(i%4)*14, float64(i/4)*20-10, 0, 0)
+		}
+		s.look(-88, 26, -62, 40, 14)
+		s.play(0.6)
+	}},
 	// The rest of the basic roster in a fight (R7).
 	{"skirmish", func(s *stage) {
 		var ids []protocol.EntityID
@@ -298,6 +337,35 @@ var stages = []struct {
 		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdTeleport, Units: column, Target: near}})
 		s.look(-10, 62, -118, 8, 6)
 		s.play(2.2)
+	}},
+	// 500 Scrappers on their way through four pairs of teleporters under 100
+	// loaded transports, to time (docs/measure).
+	{"crossing", func(s *stage) {
+		var cmds []protocol.Command
+		var army [4][]protocol.EntityID
+		for i := range 4 {
+			x := float64(i)*70 - 105
+			near, far := s.put(defs.Teleporter, s.me, x, -30, x, -200), s.put(defs.Teleporter, s.me, x, 110, x, 300)
+			s.put(defs.AdvPlant, s.me, x-10, 240, 0, 0)
+			cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdLink, Units: []protocol.EntityID{near}, Target: far})
+			for j := range 125 {
+				army[i] = append(army[i], s.put(defs.BotRaider, s.me, x-30+float64(j%10)*6.5, -65-float64(j/10)*6.5, x, -30))
+			}
+			cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdTeleport, Units: army[i], Target: near})
+		}
+		s.w.Player(s.me).Energy.Stored = 45000
+		var fleet []protocol.EntityID
+		for i := range 100 {
+			x, z := float64(i%10)*22-100, float64(i/10)*22+140
+			tr, load := s.put(defs.OrbitalTransport, s.me, x, z, x, -200), s.put(defs.VehicleTank, s.me, x, z, x, -200)
+			cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdLoad, Units: []protocol.EntityID{tr}, Target: load})
+			fleet = append(fleet, tr)
+		}
+		s.game.Step(cmds)
+		s.play(1)
+		s.order(protocol.CmdUnload, s.me, 0, -260, fleet...)
+		s.look(-20, 95, -190, 60, 45)
+		s.play(1.5)
 	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {

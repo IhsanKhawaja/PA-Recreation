@@ -11,7 +11,9 @@ delete the row. Agents: add a row whenever you guess a number.
 | Bomb range, Anvil | 50 | PA's bombers drop from range 10; ours lets go earlier on its pass | same |
 | Splash falloff, all weapons | a straight line from full to zero | palobby lists the two radii, not the curve between them | In game |
 | Firecracker | full damage within 10, goes for enemies within 50, sees 50 | PA lists only the splash radius (15) and a vision of 25 | https://palobby.com/units/unit/bot_bomb |
-| Missile speed, Needler and Tempest | 260 | PA's missiles home in, ours fly straight, so they have to be quicker (PA: 120) | In game |
+| Missile speed, Needler, Tempest and Ballista | 260 | PA's missiles home in, ours fly straight, so they have to be quicker (PA: 120) | In game |
 | Metal clusters with 3 or 4 players | 3 per player | PA scatters far more metal than we do; three is the fewest that gave fair starts on all 40 seeds | In game |
 | Time a teleporter needs per unit | half a tick per unit of its radius (Bulwark 0.15 s) | PA lists none, and a forum post guesses one unit a second; ours is faster so that a big army gets through | In game |
 | Energy to reclaim, all builders | the same per metal as building | Forum posts say reclaiming costs energy like building, without a number | In game |
+| Missile path | climbs to 0.4 of the distance | PA's missile turns in flight, ours flies one curve | In game |
+| Interceptor | takes at least 0.2 s, so that it can be seen | PA lists 1,500 a second, which we use beyond that | https://palobby.com/units/unit/anti_nuke_launcher |

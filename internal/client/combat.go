@@ -274,7 +274,8 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 		}
 	})
 	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
-		if hidden != nil && hidden(p.Body, p.Pos, p.Owner) {
+		nuke := isNuke(&p, catalog)
+		if hidden != nil && hidden(p.Body, p.Pos, p.Owner) && !nuke {
 			return
 		}
 		local := p.Pos
@@ -282,6 +283,9 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 			local = liftAbove(local, g+projectileClearance)
 		}
 		fx = append(fx, effect{body: p.Body, local: local, size: max(impactSize, 0.8*p.Splash), life: impactLife})
+		if g, ok := ground(p.Body, p.Pos); nuke && ok && p.Pos.Len()-g < nukeLow {
+			fx = append(fx, effect{body: p.Body, local: local, size: p.Splash, life: 5 * deathLife, death: true})
+		}
 	})
 	if over := len(fx) - maxEffects; over > 0 {
 		fx = append(fx[:0], fx[over:]...) // keep the newest
