@@ -1,9 +1,11 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -138,5 +140,23 @@ func TestThreeAIsPlay(t *testing.T) {
 		if (built[id] > 0) != (id > 1) {
 			t.Errorf("player %d has %d units and structures after a minute", id, built[id])
 		}
+	}
+}
+
+// The designed planet of the setup screen is the one the match and the
+// preview are on.
+func TestSetupDesigned(t *testing.T) {
+	s := planetspec.Default()
+	s.Radius = 350
+	st := client.GameSetup{Seed: 4, Planets: 2, Slots: [client.MaxSlots]client.SlotKind{client.SlotYou, client.SlotAI}, Design: &s}
+	if setupConfig(st, true).Planet != nil {
+		t.Error("a design that isn't chosen is used")
+	}
+	st.Designed = true
+	cfg := setupConfig(st, true)
+	_, _, terrain := newMatch(cfg, false)
+	td, err := sim.Preview(cfg)
+	if err != nil || terrain[0].Radius != 350 || !slices.Equal(td.Heights, terrain[0].Heights) {
+		t.Errorf("radius %v, preview %v: %v", terrain[0].Radius, td.Radius, err)
 	}
 }
