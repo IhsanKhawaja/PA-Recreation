@@ -395,7 +395,11 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	focus := r.focus.Sub(center)
 	moved := math.Max(1.5, 0.02*(eye.Len()-b.td.Radius))
 	sun := sunDirAt(sunPosition(a.curr), r.focus)
-	if !f.dirty && eye.Dist(f.camPos) < moved && cam.Forward.Dot(f.camFwd) > 0.9996 && aspect == f.aspect && focus.Dist(f.focus) < 4*moved && (!f.low || sun.Dot(f.sunAt) > 0.99999) {
+	turned := 0.9995 // High: its shadow maps turn with the sun, and 4*moved below covers less than two degrees
+	if f.low {
+		turned = 0.99999
+	}
+	if !f.dirty && eye.Dist(f.camPos) < moved && cam.Forward.Dot(f.camFwd) > 0.9996 && aspect == f.aspect && focus.Dist(f.focus) < 4*moved && sun.Dot(f.sunAt) > turned {
 		return
 	}
 	f.dirty, f.camPos, f.camFwd, f.aspect, f.focus, f.sunAt = false, eye, cam.Forward, aspect, focus, sun

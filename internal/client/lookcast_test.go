@@ -4,6 +4,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -40,5 +43,33 @@ func TestSunMapsHoldEveryShadow(t *testing.T) {
 	}
 	if far < 1000 {
 		t.Errorf("only %d points tested the wide map", far)
+	}
+}
+
+// Every part of every model that casts a shadow lies within the reach queue
+// allows for, half built and finished.
+func TestCastReachCoversTheModels(t *testing.T) {
+	for _, info := range defs.Catalog() {
+		id := info.ID
+		build := lookgen.All[string(id)]
+		if build == nil || info.Layer == protocol.LayerOrbital {
+			continue
+		}
+		m := build(lookgen.LOD2)
+		for _, built := range []float64{0.01, 1} {
+			v := makeView(protocol.UnitState{Def: id, Built: built, Pos: mathx.V3(0, 500, 0)}, info, mathx.V3(0, 500, 0), mathx.V3(0, 500, 0), mathx.V3(0, 0, 1))
+			f, k := v.xform, 1/buildScale(built) // full size, as queue draws it
+			f.X, f.Y, f.Z = f.X.Scale(k), f.Y.Scale(k), f.Z.Scale(k)
+			reach := max(v.radius, castReach*info.Radius)
+			for g := range m.Groups {
+				for _, p := range m.Groups[g].V {
+					if g := lookgen.Group(g); g < lookgen.LegL || g == lookgen.Turret { // the others hang from another part's pivot
+						if d := f.apply(p.P).Dist(v.center); d > reach {
+							t.Fatalf("%s at %.0f%%: a corner is %.1f from the middle, reach %.1f", id, built*100, d, reach)
+						}
+					}
+				}
+			}
+		}
 	}
 }

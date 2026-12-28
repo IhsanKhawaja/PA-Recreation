@@ -29,6 +29,9 @@ const (
 	// sunMapReach is how many texels beside a point its shadow is looked up
 	// at most: up to 4.2 along the ground's slope and 2.6 for soft edges.
 	sunMapReach = 7
+	// castReach is how far a model reaches from its middle at most, in
+	// footprint radii.
+	castReach = 2
 )
 
 func newSunMaps(sun, planet, focus mathx.Vec3, dist float64) sunMaps {

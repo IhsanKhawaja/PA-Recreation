@@ -337,10 +337,13 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 	}
 	put(r.level(u, lod), 0)
 	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital {
-		if r.casts.near.holds(&r.casts, v.center, v.radius) {
+		// Models reach past their footprint, and a building site stands at full
+		// size from the start.
+		reach := max(v.radius, castReach*v.info.Radius)
+		if r.casts.near.holds(&r.casts, v.center, reach) {
 			put(r.level(u, min(lod+1, lookgen.LOD2)), 1)
 		}
-		if r.casts.castsFar(v.center, v.radius) {
+		if r.casts.castsFar(v.center, reach) {
 			put(r.level(u, lookgen.LOD2), 2)
 		}
 	}
