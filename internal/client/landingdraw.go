@@ -48,7 +48,10 @@ func (a *App) noteLanding(prev, curr protocol.Snapshot) {
 		a.look.arrive()
 		for i := range curr.Units {
 			if u := &curr.Units[i]; u.Def == commanderDef {
-				floor, _ := a.ground(u.Body, u.Pos)
+				floor, ok := a.ground(u.Body, u.Pos)
+				if !ok {
+					floor = u.Pos.Len()
+				}
 				a.look.fx.touchdown(u.Body, u.Pos, a.unitRadius(u.Def), floor, a.slopeAt(u.Body, u.Pos))
 			}
 		}

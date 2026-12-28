@@ -89,7 +89,7 @@ func TestLandingLightsTheMap(t *testing.T) {
 func TestLandingArrival(t *testing.T) {
 	f := forest(21)
 	before, _ := standing(f, 9)
-	a := &App{look: &lookRenderer{q: QualityHigh, bodies: map[protocol.BodyID]*lookBody{1: {flora: f}}}, cam: NewOrbitCamera(500), focus: 1}
+	a := &App{look: &lookRenderer{q: QualityHigh, fx: newLookFX(QualityHigh), bodies: map[protocol.BodyID]*lookBody{1: {flora: f}}}, cam: NewOrbitCamera(500), focus: 1}
 	bodies := []protocol.BodyState{{ID: 1, Radius: 500}}
 	waiting := protocol.Snapshot{Viewer: 1, Bodies: bodies, Landing: protocol.LandingState{On: true}}
 	down := protocol.Snapshot{Viewer: 1, Bodies: bodies, Units: []protocol.UnitState{{ID: 1, Owner: 1, Def: "commander", Body: 1, Built: 1, Pos: mathx.V3(0, 500, 0)}}}
@@ -104,5 +104,14 @@ func TestLandingArrival(t *testing.T) {
 	}
 	if a.sys.on || !a.input.sel.has(1) || a.cam.Dir.Y < 0.99 {
 		t.Errorf("system view %v, selection %v, camera %v: want the commander in view and selected", a.sys.on, a.input.sel, a.cam.Dir)
+	}
+	dust := 0
+	for _, p := range a.look.fx.puffs {
+		if p.kind == fxSmoke && p.p.Y > 495 {
+			dust++
+		}
+	}
+	if dust < 50 {
+		t.Errorf("%d clouds of dust around the commander", dust)
 	}
 }
