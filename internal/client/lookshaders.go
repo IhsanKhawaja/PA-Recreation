@@ -99,18 +99,17 @@ float cloudAt(vec3 up) {
     return smoothstep(0.50, 0.74, n);
 }
 
-// slantSize picks the size (mipmap) of a generated texture for a surface at
-// place p, for coordinates p; add log2(k) for p * k. Seen at a slant, a pixel
-// covers a strip of the surface. The card's own choice goes by the strip's
-// length and blurs; this goes by its width, up to a strip five times as long
-// as wide, and High's extra pixels average what lies along it. Anisotropic
-// filtering does that better, but took a third of a frame of an M5 Pro in a
-// big battle.
+// slantSize picks the size (mipmap) of a generated texture (all are as big as
+// detailMap) for a surface at place p, for coordinates p; add log2(k) for p * k.
+// Seen at a slant, a pixel covers a strip of the surface. The card's own choice
+// goes by the strip's length and blurs. This goes by its width, up to a strip
+// five times as long as wide, and half a size finer still: High's extra pixels
+// average the rest.
 float slantSize(vec3 p) {
     vec3 x = dFdx(p), y = dFdy(p), c = cross(x, y);
     float a = dot(x, x) + dot(y, y), area = dot(c, c);
     float most = 0.5 * (a + sqrt(max(a * a - 4.0 * area, 0.0))); // the strip's length, squared
-    return 0.5 * log2(max(max(area / max(most, 1e-20), most * 0.04), 1e-12)) + log2(float(textureSize(detailMap, 0).x));
+    return 0.5 * log2(max(max(area / max(most, 1e-20), most * 0.04), 1e-12)) + log2(float(textureSize(detailMap, 0).x)) - 0.5;
 }
 
 struct Sky { vec3 L; vec3 up; vec3 sun; float day; };
@@ -543,12 +542,11 @@ vec3 wave(vec3 p, vec3 b, float k, vec2 v, float size) {
     return vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z;
 }
 void main() {
-    float depth = max(fragAux.x, 0.0);
+    float depth = max(fragAux.x, 0.0), size = slantSize(fragLocal);
     vec3 up = normalize(fragLocal), b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
     float dist = length(camPos - fragPos), calm = 1.0 / (1.0 + dist * 0.006);
     vec3 n = up;
 #ifndef LOW
-    float size = slantSize(fragLocal);
     n += wave(fragLocal, b, 0.021, vec2(time * 0.012, time * 0.007), size) * 0.30 * calm;
     n += wave(fragLocal.yzx, b.yzx, 0.057, vec2(-time * 0.021, time * 0.016), size).zxy * 0.22 * calm;
 #endif
@@ -574,8 +572,8 @@ void main() {
 #ifndef LOW
     // Foam lapping at the shore.
     vec3 fq = fragLocal * 0.06 + time * 0.006, fw = fragLocal * 0.05 - time * 0.01;
-    float f = (texture(detailMap, fq.zy).a * b.x + texture(detailMap, fq.xz).a * b.y + texture(detailMap, fq.xy).a * b.z) * 0.6;
-    f += (texture(waveMap, fw.zy).z * b.x + texture(waveMap, fw.xz).z * b.y + texture(waveMap, fw.xy).z * b.z) * 0.5;
+    float f = (textureLod(detailMap, fq.zy, size - 4.06).a * b.x + textureLod(detailMap, fq.xz, size - 4.06).a * b.y + textureLod(detailMap, fq.xy, size - 4.06).a * b.z) * 0.6;
+    f += (textureLod(waveMap, fw.zy, size - 4.32).z * b.x + textureLod(waveMap, fw.xz, size - 4.32).z * b.y + textureLod(waveMap, fw.xy, size - 4.32).z * b.z) * 0.5;
     float band = depth + 0.35 * sin(time * 0.9 + f * 5.0) * 0.4;
     float foam = (1.0 - smoothstep(0.0, 0.55, band)) * smoothstep(0.38, 0.62, f);
     c = mix(c, vec3(0.80) * (s.sun * 0.28 * shade + skyLight(s, up, 1.0) * 0.7), foam * 0.85);
@@ -586,8 +584,8 @@ void main() {
     float icy = 1.0 - smoothstep(0.10, 0.27, fragClime.x);
     if (icy > 0.0) {
         vec3 iq = fragLocal * 0.0105 + time * 0.00004, ir = fragLocal * 0.043;
-        float v = texture(detailMap, iq.zy).g * b.x + texture(detailMap, iq.xz).g * b.y + texture(detailMap, iq.xy).g * b.z;
-        v += 0.30 * (texture(detailMap, ir.zy).g * b.x + texture(detailMap, ir.xz).g * b.y + texture(detailMap, ir.xy).g * b.z - 0.5);
+        float v = textureLod(detailMap, iq.zy, size - 6.57).g * b.x + textureLod(detailMap, iq.xz, size - 6.57).g * b.y + textureLod(detailMap, iq.xy, size - 6.57).g * b.z;
+        v += 0.30 * (textureLod(detailMap, ir.zy, size - 4.54).g * b.x + textureLod(detailMap, ir.xz, size - 4.54).g * b.y + textureLod(detailMap, ir.xy, size - 4.54).g * b.z - 0.5);
         float floe = smoothstep(0.0, 0.03, v - 0.78 + 0.42 * icy);
         vec3 snow = vec3(0.80, 0.86, 0.92) * (0.75 + 0.35 * v);
         vec3 ic = snow * (s.sun * max(dot(up, s.L), 0.0) * shade / PI + skyLight(s, up, 1.0) * 0.62);

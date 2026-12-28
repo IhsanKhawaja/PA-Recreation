@@ -104,7 +104,10 @@ func (p *lookPost) resize(outW, outH int32, scale float64) {
 		rl.SetTextureFilter(p.ao[i].Texture, rl.FilterBilinear)
 		rl.SetTextureWrap(p.ao[i].Texture, rl.WrapClamp)
 	}
-	p.bloom = lightTarget(max(outW/2, 1<<bloomLevels), max(outH/2, 1<<bloomLevels))
+	// Sides that halve evenly all the way down, or light would count more in
+	// some places than in others.
+	const even = 1 << (bloomLevels - 1)
+	p.bloom = lightTarget((outW/2+even-1)/even*even, (outH/2+even-1)/even*even)
 	rl.GenTextureMipmaps(&p.bloom.Texture)
 	rl.SetTextureFilter(p.bloom.Texture, rl.FilterTrilinear)
 }
