@@ -703,8 +703,11 @@ vec3 viewPos(vec2 uv) {
 // filled by nearby geometry, from the depth buffer alone.
 const lookAOFS = lookPassHead + `
 uniform vec2 full;
+// Depth is read at whole scene pixels: between two of them, rounding picks
+// either one, row by row, which showed as dark lines on flat water.
+vec2 snap(vec2 uv) { return (floor(uv * full - 0.25) + 0.5) / full; }
 void main() {
-    vec2 uv = gl_FragCoord.xy / res;
+    vec2 uv = snap(gl_FragCoord.xy / res);
     vec3 p = viewPos(uv);
     if (-p.z > 900.0) { finalColor = vec4(1.0); return; }
     vec2 t = 1.0 / full;
@@ -718,7 +721,7 @@ void main() {
     for (int i = 0; i < 14; i++) {
         float k = (float(i) + 0.5) / 14.0, g = a + float(i) * 2.39996;
         vec2 o = vec2(cos(g) / lens.w, sin(g)) * px * k;
-        vec3 v = viewPos(uv + o) - p;
+        vec3 v = viewPos(snap(uv + o)) - p;
         float dd = dot(v, v);
         occ += max(dot(v, n) - 0.012 * -p.z * 0.12, 0.0) / (sqrt(dd) + 1e-4) * smoothstep(reach * reach * 1.4, 0.0, dd);
     }
