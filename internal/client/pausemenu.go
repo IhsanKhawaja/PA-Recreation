@@ -354,7 +354,7 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 	if k := keys.Key(a); isLetter(k) && a != ActConfirm { // which only acts where no menu does
 		letter := keyRune(k)
 		for _, d := range catalog {
-			if d.Hotkey != "" && []rune(d.Hotkey)[0] == letter {
+			if d.Hotkey != "" && []rune(d.Hotkey)[0] == letter && (a != ActSpecial || besideSpecial(d.ID, catalog)) {
 				names = append(names, "building "+d.Name)
 				break // one is enough to see why
 			}
@@ -364,6 +364,14 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 		return ""
 	}
 	return "conflicts with " + strings.Join(names, ", ")
+}
+
+// besideSpecial reports whether something with a special weapon builds id. What
+// only others build may have the special weapon's key.
+func besideSpecial(id protocol.DefID, catalog []protocol.DefInfo) bool {
+	return slices.ContainsFunc(catalog, func(d protocol.DefInfo) bool {
+		return d.SpecialRange > 0 && slices.Contains(d.Builds, id)
+	})
 }
 
 // resetTab restores one tab's defaults (Controls: every key binding).

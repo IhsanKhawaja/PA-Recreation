@@ -20,6 +20,8 @@ func TestEveryDefHasIconSpec(t *testing.T) {
 		}
 		var want []iconShape
 		switch {
+		case defs.All[i].Becomes != "": // shows as the titan (TestIconSpecsAreUnique)
+			continue
 		case info.Kind == protocol.DefStructure:
 			want = []iconShape{shapeHexagon, shapePlate}
 		case info.Layer == protocol.LayerAir:

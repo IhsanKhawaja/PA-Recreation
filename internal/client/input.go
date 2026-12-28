@@ -190,7 +190,7 @@ func (a *App) handleInput(alpha float64) {
 		if in.del.open() { // the dialog is modal for keys: Enter confirms, the rest is swallowed
 			if cmd, ok := in.del.key(a.keys.ActionsFor(k), localPlayer); ok {
 				a.pending = append(a.pending, cmd)
-				a.alerts.noteDeleted(cmd.Units)
+				a.alerts.noteDeleted(deletableStructures(cmd.Units, a.curr.Units, a.catalog, localPlayer)) // a titan's frame may have got up meanwhile
 			}
 			continue
 		}
@@ -503,6 +503,8 @@ func (a *App) drawSelectionOverlay() {
 	if len(a.input.sel) > 0 {
 		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
 			rl.DrawText(t, 12, 124, 16, selectColor)
+		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
+			rl.DrawText(t, 12, 124, 16, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
@@ -514,6 +516,19 @@ func (a *App) drawSelectionOverlay() {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
 			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
 			rl.DrawText("right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+		}
+	}
+	if m := a.input.mode(); (m == modeNone || m == modeMove || m == modeAttack) && !a.input.landingShown && len(a.input.sel) > 0 {
+		t := ""
+		if a.hoverUnit < 0 {
+			if a.hover.ok {
+				t = wayHint(a.input.sel, a.curr.Units, a.catalog, a.hover.planet.body)
+			}
+		} else if h := a.units[a.hoverUnit].state; m == modeNone && h.Owner == localPlayer && a.catalog[h.Def].Teleporter {
+			t = gateHint(a.input.sel, a.curr.Units, a.catalog, &h)
+		}
+		if t != "" {
+			rl.DrawText(t, int32(mouse.X)+16, int32(mouse.Y)+34, 16, selectColor)
 		}
 	}
 	if in := &a.input; in.landingShown && in.mode() == modeNone {

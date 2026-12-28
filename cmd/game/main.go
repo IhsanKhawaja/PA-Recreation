@@ -76,6 +76,10 @@ func main() {
 		}
 	}
 
+	if err := loadFlagPlanet(*seed); err != nil {
+		fmt.Fprintf(os.Stderr, "-planet %s: %v\n", *planetFile, err)
+		os.Exit(2)
+	}
 	world, game, terrain := newGame(*seed, *useAI, *moon, *sun)
 
 	// -demo-factory runs the game forward (commands only) before the window

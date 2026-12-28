@@ -31,7 +31,8 @@ type Kind struct {
 // four Scrappers to a Lobber. Large: 100 a side, about 1.7 tanks wide.
 // Titans: 1,000 in all, 2.5 tanks wide, which is about as many as fit on the
 // half of the planet that one screen can show, so the test's world is nearly
-// all land.
+// all land. Colossi: the game's real titans, which take three times the ground
+// of those stand-ins, so 240 fill the same half.
 var Kinds = []Kind{
 	{Name: "tiny", Side: 500, Spacing: 9, Gap: 190, units: []*defs.Def{defs.Get(defs.BotRaider), defs.Get(defs.BotRaider), defs.Get(defs.BotRaider), defs.Get(defs.BotHeavy), defs.Get(defs.BotRaider)}},
 	{Name: "large", Side: 100, Spacing: 23, Gap: 210, units: []*defs.Def{
@@ -42,6 +43,7 @@ var Kinds = []Kind{
 		standIn(defs.VehicleTank, "horde_titan_tank", "Titan tank (test)", 2.5, 9000, 900, 2, 150),
 		standIn(defs.BotHeavy, "horde_titan_bot", "Titan bot (test)", 3, 9000, 700, 1.5, 150),
 	}},
+	{Name: "colossi", Side: 120, Spacing: 54, Gap: 230, Water: 0.03, units: []*defs.Def{defs.Get(defs.BotTitan), defs.Get(defs.VehicleTitan), defs.Get(defs.BotTitan), defs.Get(defs.AirTitan)}},
 }
 
 // standIn is base made k times bigger, with its own health and gun.
@@ -67,7 +69,7 @@ func Find(name string) (Kind, error) {
 			return k, nil
 		}
 	}
-	return Kind{}, fmt.Errorf("unknown horde %q: want tiny, large or titans", name)
+	return Kind{}, fmt.Errorf("unknown horde %q: want tiny, large, titans or colossi", name)
 }
 
 // Infos describes the stand-ins, for the client's catalog.

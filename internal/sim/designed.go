@@ -1,0 +1,151 @@
+package sim
+
+import (
+	"errors"
+	"math"
+	"math/rand/v2"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
+)
+
+// Designed planets (PD-1). Config.Planet replaces what the home planet is made
+// from and nothing else: the moon, the other satellites and the orbits stay
+// those of the usual planet, and where the players start still comes from
+// Config.Seed. Without it every world is what it always was.
+
+// usualRadius is the radius DefaultFreq is meant for (DefaultConfig). A designed
+// planet's cells are as large as the usual planet's, so units find their way
+// equally well on every size.
+const usualRadius = 500
+
+// home is the terrain of the home planet and the seed its air comes from.
+func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
+	if cfg.Planet == nil {
+		return planet.Generate(world, planet.Params{
+			Radius:        cfg.PlanetRadius,
+			Subdiv:        cfg.Subdiv,
+			Freq:          cfg.Freq,
+			WaterFraction: cfg.WaterFraction,
+			MetalSpots:    cfg.MetalSpots,
+			MinClusters:   minClusters(cfg.Players),
+			Cliffs:        cfg.Cliffs,
+		}), cfg.Seed
+	}
+	s := cfg.Planet.Fit() // a caller that skipped CheckHome still gets a planet
+	return planet.Generate(rand.New(rand.NewPCG(s.Seed, s.Seed^0x9E3779B97F4A7C15)), planet.Params{
+		Radius:        s.Radius,
+		Freq:          int(math.Ceil(float64(float64(DefaultFreq*s.Radius) / usualRadius))),
+		WaterFraction: s.Water,
+		MetalSpots:    s.Metal, // as designed, whatever the number of players
+		Relief:        s.Relief,
+		Cliffs:        cfg.Cliffs,
+	}), s.Seed
+}
+
+// newRNG is the world's RNG at the start of a game.
+func newRNG(seed uint64) (*rand.PCG, *rand.Rand) {
+	pcg := rand.NewPCG(seed, seed^0x9E3779B97F4A7C15)
+	return pcg, rand.New(pcg)
+}
+
+// newHome is body 1, without its Nav.
+func newHome(cfg Config, rng *rand.Rand) *Body {
+	t, airSeed := cfg.home(rng)
+	return &Body{ID: 1, Radius: t.Radius, Terrain: t, Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(airSeed, 1)}
+}
+
+// Preview is the home planet New(cfg) would make, without making the world,
+// and what CheckHome says about it.
+//
+// It takes around 50 ms, up to most of a second for four players on a large
+// planet, so a screen that calls it while a slider moves does so on the side.
+func Preview(cfg Config) (protocol.TerrainData, error) {
+	_, rng := newRNG(cfg.Seed)
+	b := newHome(cfg, rng)
+	if err := checkMetal(cfg, b.Terrain); err != nil { // the search for starts would be long and in vain
+		return terrainData(b), err
+	}
+	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players))
+}
+
+// CheckHome says why a match on w's home planet wouldn't work, in words for
+// the player, or nil. It is for designed planets, before the first Step. The
+// answer is for this seed and this number of players: near the most water a
+// planet can have, one seed can find starts where another doesn't.
+func (w *World) CheckHome() error {
+	pl := w.Bodies[0].Terrain
+	var starts []int32
+	for _, s := range w.starts {
+		if s != (mathx.Vec3{}) {
+			starts = append(starts, pl.CellAt(s))
+		}
+	}
+	return checkHome(w.cfg, pl, starts)
+}
+
+// What CheckHome asks for. A smaller planet or less metal fails these before
+// it breaks anything else.
+const (
+	checkNear = 2 // metal spots every player needs next to the start ...
+	checkLand = 4 // ... and, for each player, on the landmass they share
+)
+
+var errMetal = errors.New("there is not enough metal in reach for everyone: try more metal or less water")
+
+// checkMetal is the part of checkHome that needs no starts: the Spec's own
+// numbers, and whether a designed planet has metal for everyone at all.
+func checkMetal(cfg Config, pl *planet.Planet) error {
+	if cfg.Planet == nil {
+		return nil
+	}
+	if err := cfg.Planet.Check(); err != nil {
+		return err
+	}
+	if len(pl.MetalSpots) < checkLand*cfg.Players || len(pl.MetalClusters) < cfg.Players {
+		return errMetal
+	}
+	return nil
+}
+
+func checkHome(cfg Config, pl *planet.Planet, starts []int32) error {
+	if err := checkMetal(cfg, pl); err != nil {
+		return err
+	}
+	if len(starts) < cfg.Players {
+		return errors.New("there is not enough land for everyone to start on: try less water")
+	}
+	if cfg.Players < 2 {
+		return nil // nobody to be fair to: the start is any open ground
+	}
+	comp := landComponents(pl)
+	reach := 0 // spots on the landmass of the first start
+	for _, m := range pl.MetalSpots {
+		if comp[m] == comp[starts[0]] {
+			reach++
+		}
+	}
+	for i, s := range starts {
+		if comp[s] != comp[starts[0]] {
+			return errors.New("the players would start on separate islands: try less water or another seed")
+		}
+		for _, o := range starts[:i] {
+			if float64(pl.Cells[s].AngleTo(pl.Cells[o])*pl.Radius) < 2*spawnClose {
+				return errors.New("the players would start too close together: try a larger planet or less water")
+			}
+		}
+	}
+	for _, s := range starts {
+		near := 0
+		for _, m := range pl.MetalSpots {
+			if comp[m] == comp[s] && float64(pl.Cells[m].AngleTo(pl.Cells[s])*pl.Radius) <= spawnClose {
+				near++
+			}
+		}
+		if near < checkNear || reach < checkLand*len(starts) {
+			return errMetal
+		}
+	}
+	return nil
+}

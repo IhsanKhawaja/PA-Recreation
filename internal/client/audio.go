@@ -40,6 +40,8 @@ const (
 	sfxFlame
 	sfxLance
 	sfxUber
+	sfxStomp
+	sfxThunder
 	sfxBlast // and the death of something big
 	sfxGate  // a unit going through a teleporter
 	sfxCount

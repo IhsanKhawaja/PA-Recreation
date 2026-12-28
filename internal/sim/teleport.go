@@ -1,0 +1,311 @@
+package sim
+
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
+)
+
+// Teleporters, as in Planetary Annihilation. CmdLink pairs two of a player's
+// teleporters, on the same body or on two. Land units walk into one and come
+// out of the other. Each has one link at a time.
+//
+// A pair uses EnergyUse at both ends from the moment both are finished. It is
+// open while the owner's energy covers all of its demand; units wait in front
+// of it otherwise.
+//
+// Units use it with CmdTeleport, or by themselves: a move, attack-move, patrol,
+// attack or build order on another body goes through the nearest pairs that lead
+// there (reach). Either way it is an OrderTeleport with the orders for the other
+// side behind it.
+
+const (
+	// TeleportSupply is the share of the owner's energy demand that has to be
+	// covered for its teleporters to work (PA's energy_efficiency_requirement
+	// is 1; this leaves room for rounding).
+	TeleportSupply = 0.999
+
+	// gateReach is how close to the middle of a teleporter a unit has to get,
+	// as a share of the teleporter's radius. Half its own radius comes on top.
+	gateReach = 0.7
+
+	// gateGap is how many ticks a teleporter needs after a unit, per unit of
+	// its radius: small units go through faster than big ones.
+	gateGap = 0.5
+
+	// gateClear is how far from the pad units without further orders stop, so
+	// that the next ones get out.
+	gateClear = 12.0
+)
+
+// gateState is a teleporter's state.
+type gateState struct {
+	link protocol.EntityID // the other end, 0 = none; its link is always this one
+	busy int32             // ticks until the next unit can go in
+	out  uint32            // units that came out here, to spread them
+	open bool              // units can go in; worked out every tick (updateGates), so not hashed
+}
+
+func (g *gateState) hashInto(u64 func(uint64)) {
+	if *g == (gateState{}) {
+		return
+	}
+	u64(uint64(g.link)<<32 | uint64(uint32(g.busy)))
+	u64(uint64(g.out))
+}
+
+// linkGate handles CmdLink for teleporter u.
+func (w *World) linkGate(u *Unit, target protocol.EntityID) {
+	if !u.Def.Teleporter {
+		return
+	}
+	t := w.Unit(target)
+	if target != 0 && t != u && (t == nil || t.Owner != u.Owner || !t.Def.Teleporter || t.Health <= 0) {
+		return
+	}
+	if target != 0 && u.gate.link == target {
+		return
+	}
+	w.unlinkGate(u)
+	if t == nil || t == u {
+		return
+	}
+	w.unlinkGate(t)
+	u.gate.link, t.gate.link = t.ID, u.ID
+}
+
+func (w *World) unlinkGate(u *Unit) {
+	if o := w.Unit(u.gate.link); o != nil {
+		o.gate.link, o.gate.open = 0, false
+	}
+	u.gate.link, u.gate.open = 0, false
+}
+
+// paired reports whether u is one end of a finished pair of teleporters.
+func (w *World) paired(u *Unit) bool {
+	o := w.Unit(u.gate.link)
+	return o != nil && u.Built >= 1 && o.Built >= 1
+}
+
+// updateGates works out which teleporters are open this tick, before anybody
+// moves.
+func (w *World) updateGates() {
+	for _, u := range w.Units {
+		if !u.Def.Teleporter {
+			continue
+		}
+		if u.gate.busy > 0 {
+			u.gate.busy--
+		}
+		p := w.player(u.Owner)
+		u.gate.open = w.paired(u) && p != nil && (!p.effSet || p.Eff.EnergyEff >= TeleportSupply)
+	}
+}
+
+// entering reports whether u is on its way into teleporter g and can walk in:
+// g is no obstacle to it.
+func (u *Unit) entering(g *Unit) bool {
+	return g.gate.open && len(u.Orders) > 0 && u.Orders[0].Kind == OrderTeleport && u.Orders[0].Target == g.ID
+}
+
+// updateTeleports sends the units that have reached an open teleporter through
+// it, in unit-ID order. It runs after movement.
+func (w *World) updateTeleports() {
+	for _, u := range w.Units {
+		if len(u.Orders) == 0 || u.Orders[0].Kind != OrderTeleport || u.Health <= 0 {
+			continue
+		}
+		g := w.Unit(u.Orders[0].Target)
+		if g == nil || g.Owner != u.Owner || g.Body != u.Body || g.gate.link == 0 {
+			u.cutOrders(0)
+			continue
+		}
+		if !g.gate.open || g.gate.busy > 0 || surfaceDist(w.Body(g.Body), u.Pos, g.Pos) > float64(gateReach*g.Def.Radius)+u.Def.Radius/2 {
+			continue
+		}
+		w.pass(u, g, w.Unit(g.gate.link))
+	}
+}
+
+// pass moves u from teleporter g to its other end to. It comes out facing its
+// next order, on the side of the gate that is closer to it, and without one
+// walks clear of the pad.
+func (w *World) pass(u, g, to *Unit) {
+	b := w.Body(to.Body)
+	o := u.Orders[0]
+	u.popOrder()
+	if len(u.Orders) > 0 && u.Orders[0].Body != 0 && u.Orders[0].Body != to.Body {
+		u.cutOrders(0) // the link has been changed: this is not where the rest was meant for
+	}
+	up := to.Pos.Norm()
+	fwd := to.Forward.ProjectOnPlane(up).Norm()
+	if len(u.Orders) > 0 {
+		next := u.Orders[0].Pos
+		if t := w.Unit(u.Orders[0].Target); t != nil && t.Body == to.Body {
+			next = t.Pos
+		}
+		if next.Sub(to.Pos).Dot(fwd) < 0 {
+			fwd = fwd.Neg()
+		}
+	}
+	left := up.Cross(fwd)
+	dir, out := up, fwd
+	for k := range uint32(3) { // straight ahead, or a little to one side, one after the other
+		a := float64(0.6 * float64((to.gate.out+k)%3))
+		if a > 1 {
+			a = -0.6
+		}
+		h := fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
+		d, f := advance(up, h, float64(to.Def.Radius*0.6)/b.Radius)
+		if b.Nav == nil || b.Nav.Passable(u.Layer, b.Terrain.CellAt(d)) {
+			dir, out = d, f
+			break
+		}
+	}
+	gap := int32(math.Ceil(float64(u.Def.Radius * gateGap)))
+	g.gate.busy = gap
+	to.gate.out++
+	cooldown := u.combat.cooldown
+	u.combat = combatState{cooldown: cooldown}
+	u.Body, u.Forward = to.Body, out
+	r, cell := surfaceRadius(b, u.Layer, dir, -1, u.Alt)
+	u.Pos, u.Cell = dir.Scale(r), cell
+	if len(u.Orders) == 0 {
+		far := to.Def.Radius + gateClear + float64(2*groupArriveDist(u, o.Group))
+		d, _ := advance(up, fwd, float64(math.Min(far, float64(b.Radius*0.5)))/b.Radius)
+		u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: to.Body, Pos: d.Scale(b.Radius), Group: o.Group})
+	}
+}
+
+// cutOrders drops u's orders from the i-th on.
+func (u *Unit) cutOrders(i int) {
+	u.Orders = u.Orders[:i]
+	if i == 0 {
+		u.Orders = nil
+		u.move = moveState{}
+		u.build.forgetOrder()
+	}
+}
+
+// walks reports whether u can use teleporters.
+func (u *Unit) walks() bool {
+	return u.Def.Speed > 0 && u.Def.Kind == protocol.DefUnit && u.Layer == protocol.LayerLand
+}
+
+// orderTeleport handles CmdTeleport for u.
+func (w *World) orderTeleport(u *Unit, c protocol.Command) {
+	g := w.Unit(c.Target)
+	if g == nil || g.Owner != u.Owner || g.gate.link == 0 || !u.walks() {
+		return
+	}
+	body, pos := u.Body, u.Pos
+	if c.Append {
+		body, pos = w.endOf(u)
+	}
+	if g.Body == body && w.walkable(u.Layer, body, pos, g.Pos) {
+		u.addOrder(teleportOrder(g, len(c.Units)), c.Append)
+	}
+}
+
+func teleportOrder(g *Unit, group int) Order {
+	return Order{Kind: OrderTeleport, Body: g.Body, Pos: g.Pos, Target: g.ID, Group: group}
+}
+
+// endOf is where u's orders leave it: the body, and the last place named on it.
+// Body 0 means nobody can tell.
+func (w *World) endOf(u *Unit) (protocol.BodyID, mathx.Vec3) {
+	body, pos := u.Body, u.Pos
+	for _, o := range u.Orders {
+		switch {
+		case o.Kind == OrderTeleport:
+			g := w.Unit(o.Target)
+			if g == nil {
+				return 0, pos
+			}
+			to := w.Unit(g.gate.link)
+			if to == nil {
+				return 0, pos
+			}
+			body, pos = to.Body, to.Pos
+		case o.Body == body && o.Pos != (mathx.Vec3{}):
+			pos = o.Pos
+		}
+	}
+	return body, pos
+}
+
+// walkable reports whether a unit of layer can walk from one planet-local point
+// to the other. Water and cliffs in between can make that impossible.
+func (w *World) walkable(layer protocol.Layer, body protocol.BodyID, from, to mathx.Vec3) bool {
+	b := w.Body(body)
+	if b == nil || b.Terrain == nil {
+		return false
+	}
+	if b.Nav == nil || !nav.Paths(layer) {
+		return true
+	}
+	return b.Nav.Component(layer, b.Terrain.CellAt(from.Norm())) == b.Nav.Component(layer, b.Terrain.CellAt(to.Norm()))
+}
+
+// reach gets u to body to, for an order there that comes next: nothing to do if
+// its orders leave it there already, else it adds the walks through the
+// teleporters on the way and sets *appendIt, so that the order lands behind
+// them. It reports false, and changes nothing, if there is no way.
+func (w *World) reach(u *Unit, to protocol.BodyID, appendIt *bool, group int) bool {
+	body, pos := u.Body, u.Pos
+	if *appendIt {
+		body, pos = w.endOf(u)
+	}
+	if body == to || body == 0 || !u.walks() {
+		return body == to
+	}
+	// Breadth first over the bodies; at most MaxBodies of them.
+	type stop struct {
+		body protocol.BodyID
+		pos  mathx.Vec3
+		from int   // index of the stop before
+		gate *Unit // teleporter taken there
+	}
+	stops := []stop{{body: body, pos: pos, from: -1}}
+	for i := 0; i < len(stops); i++ {
+		s := stops[i]
+		if s.body == to {
+			var way []*Unit
+			for k := i; stops[k].gate != nil; k = stops[k].from {
+				way = append(way, stops[k].gate)
+			}
+			for k := len(way) - 1; k >= 0; k-- {
+				u.addOrder(teleportOrder(way[k], group), *appendIt)
+				*appendIt = true
+			}
+			return true
+		}
+		for _, next := range w.Bodies {
+			seen := false
+			for _, t := range stops {
+				seen = seen || t.body == next.ID
+			}
+			if seen {
+				continue
+			}
+			var best *Unit
+			for _, g := range w.Units {
+				if !g.Def.Teleporter || g.Owner != u.Owner || g.Body != s.body || g.gate.link == 0 {
+					continue
+				}
+				if o := w.Unit(g.gate.link); o == nil || o.Body != next.ID {
+					continue
+				}
+				if (best == nil || g.Pos.Sub(s.pos).LenSq() < best.Pos.Sub(s.pos).LenSq()) && w.walkable(u.Layer, s.body, s.pos, g.Pos) {
+					best = g
+				}
+			}
+			if best != nil {
+				stops = append(stops, stop{next.ID, w.Unit(best.gate.link).Pos, i, best})
+			}
+		}
+	}
+	return false
+}

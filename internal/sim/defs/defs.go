@@ -115,7 +115,10 @@ type Def struct {
 	// Upgrades is the structure this one may be built on top of, by the same
 	// owner. The old one works until the new one is finished, and is then gone.
 	Upgrades protocol.DefID
-	Weapon   Weapon // zero value = unarmed
+	// Becomes is the unit this structure turns into once finished: a titan is
+	// built in place, by fabricators, and then walks away.
+	Becomes protocol.DefID
+	Weapon  Weapon // zero value = unarmed
 
 	// Special (R3) is a second weapon that fires only on orders
 	// (protocol.CmdSpecial, sim/special.go), one shot each. Zero = none.
@@ -187,6 +190,10 @@ type Weapon struct {
 	// ground. Scatter is how far from its aim point a shot may land.
 	Arc     float64
 	Scatter float64
+
+	// Stomp marks a weapon that goes off under its own unit, whatever it aims
+	// at: only its splash reaches anybody. It needs no aiming.
+	Stomp bool
 
 	// Burst (R2b) is how many shots one trigger pull fires, BurstGap seconds
 	// apart, before the Reload (0 and 1 both mean single shots).
@@ -285,6 +292,14 @@ const (
 	AdvNavalFabricator protocol.DefID = "fab_ship_adv"
 	NavalMissile       protocol.DefID = "missile_ship"
 	NavalBattleship    protocol.DefID = "battleship"
+
+	// Titans, and the frames they are built in (Def.Becomes).
+	BotTitan          protocol.DefID = "titan_bot"
+	VehicleTitan      protocol.DefID = "titan_vehicle"
+	AirTitan          protocol.DefID = "titan_air"
+	BotTitanFrame     protocol.DefID = "titan_bot_frame"
+	VehicleTitanFrame protocol.DefID = "titan_vehicle_frame"
+	AirTitanFrame     protocol.DefID = "titan_air_frame"
 
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
@@ -614,7 +629,7 @@ var All = []Def{
 		ID: AdvBotFabricator, Name: "Foreman", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "e",
 		Radius: 5, MaxHealth: 150, Speed: 16, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1800, 0),
-		BuildRate: 45, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory)...), EnergyPerMetal: 40,
+		BuildRate: 45, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory, BotTitanFrame)...), EnergyPerMetal: 40,
 		VisionRadius: 100,
 	},
 	// Slammer: PA fires 60 six times a second; 72 five times is the same.
@@ -644,7 +659,7 @@ var All = []Def{
 		ID: AdvVehicleFabricator, Name: "Gantry", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "e",
 		Radius: 6.5, MaxHealth: 400, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(2025, 0),
-		BuildRate: 60, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvVehicleFactory)...), EnergyPerMetal: 37.5,
+		BuildRate: 60, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvVehicleFactory, VehicleTitanFrame)...), EnergyPerMetal: 37.5,
 		VisionRadius: 100,
 	},
 	// Leveler: two 250 shells a second, one after the other here.
@@ -712,7 +727,7 @@ var All = []Def{
 		ID: AdvAirFabricator, Name: "Skywright", Advanced: true, Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "e",
 		Radius: 6, MaxHealth: 100, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(2200, 0),
-		BuildRate: 54, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvAirFactory)...), EnergyPerMetal: 41.7,
+		BuildRate: 54, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvAirFactory, AirTitanFrame)...), EnergyPerMetal: 41.7,
 		VisionRadius: 100,
 	},
 	// Kestrel: two guns of 80 DPS each.
@@ -805,6 +820,61 @@ var All = []Def{
 		VisionRadius: 200,
 	},
 
+	// Titans. PA: Atlas, Ares, Zeus. An advanced fabricator of the class builds
+	// one in place (the frame), at 30,000 metal, and it walks or flies off.
+	{
+		ID: BotTitanFrame, Name: "Colossus", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "w",
+		Radius: 20, MaxHealth: 60000, Cost: cost(30000, 0), Becomes: BotTitan, VisionRadius: 100,
+	},
+	{
+		ID: VehicleTitanFrame, Name: "Behemoth", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "w",
+		Radius: 24, MaxHealth: 50000, Cost: cost(30000, 0), Becomes: VehicleTitan, VisionRadius: 100,
+	},
+	{
+		ID: AirTitanFrame, Name: "Thunderhead", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "w",
+		Radius: 22, MaxHealth: 12000, Cost: cost(30000, 0), Becomes: AirTitan, VisionRadius: 100,
+	},
+	// Atlas: it stomps, and everything within 80 takes 8000; that falls off to
+	// nothing at 140. PA's range is 135, where the stomp does next to nothing;
+	// ours walks up to 90 first.
+	{
+		ID: BotTitan, Name: "Colossus", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere,
+		Radius:  20, MaxHealth: 60000, Speed: 13, TurnRate: math.Pi / 3, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Weapon: Weapon{Damage: 8000, Range: 90, Reload: 5, ProjectileSpeed: 100, TargetLayers: surface, Splash: 8000, SplashRadius: 140, SplashFull: 80, Stomp: true,
+			Muzzle: Muzzle{Height: 10}},
+		Blast:        Blast{Damage: 5000, Radius: 60, Full: 30},
+		SightRange:   176,
+		VisionRadius: 200,
+	},
+	// Ares: four 800 damage guns, 400 away. Its three small turrets are left
+	// out: one weapon a unit.
+	{
+		ID: VehicleTitan, Name: "Behemoth", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox,
+		Radius:  24, MaxHealth: 50000, Speed: 10, TurnRate: math.Pi / 6, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 800, Range: 400, Reload: 3.05, ProjectileSpeed: 190, TargetLayers: surface, Splash: 800, SplashRadius: 15, SplashFull: 5, Scatter: 4,
+			Arc: 0.15, Burst: 4, BurstGap: 0.1, Muzzle: Muzzle{Height: 24, Pivot: -4, Forward: 38.3, Side: 4}},
+		Blast:        Blast{Damage: 5000, Radius: 70, Full: 40},
+		SightRange:   400,
+		VisionRadius: 250,
+	},
+	// Zeus: a bolt of lightning every 1.8 s, for 10,000 energy each.
+	{
+		ID: AirTitan, Name: "Thunderhead", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone,
+		Radius:  22, MaxHealth: 12000, Speed: 30, TurnRate: math.Pi / 3.6, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(30000, 0),
+		Weapon: Weapon{Damage: 1500, Range: 100, Reload: 1.8, ProjectileSpeed: 240, TargetLayers: anyLayer, Splash: 500, SplashRadius: 50, SplashFull: 5, EnergyPerShot: 10000,
+			Muzzle: Muzzle{Height: 1.5}},
+		Blast:        Blast{Damage: 5000, Radius: 70, Full: 20},
+		SightRange:   130,
+		VisionRadius: 200,
+	},
+
 	// Orbital (Phase 3 stretch). The launcher is a land structure that builds
 	// orbital units like a factory; they fly at sim.OrbitRadiusFactor × the body
 	// radius (650 on the default planet, 120+ above any ground). Only weapons
@@ -889,7 +959,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, CanTransfer: d.CanTransfer, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -940,6 +1010,11 @@ func Validate() error {
 		d := &All[i]
 		if d.ID == "" {
 			return fmt.Errorf("def with empty ID: %+v", d)
+		}
+		if d.Becomes != "" {
+			if u := Get(d.Becomes); d.Kind != protocol.DefStructure || d.Weapon.Range > 0 || u == nil || u.Kind != protocol.DefUnit || u.Radius != d.Radius {
+				return fmt.Errorf("%s: becomes %q, but only an unarmed structure becomes a unit, of its own size", d.ID, d.Becomes)
+			}
 		}
 		if seen[d.ID] {
 			return fmt.Errorf("duplicate def ID %q", d.ID)
@@ -1041,6 +1116,9 @@ func checkWeapon(d *Def) error {
 		if err := checkStats(d, &d.Special); err != nil {
 			return err
 		}
+	}
+	if w.Stomp && (w.SplashFull <= 0 || w.ProjectileSpeed <= 0 || w.TargetLayers.Has(protocol.LayerAir) || w.TargetLayers.Has(protocol.LayerOrbital)) {
+		return fmt.Errorf("%s: a stomp needs splash and a projectile, and stays on the ground", d.ID)
 	}
 	if d.Kind == protocol.DefStructure && !d.Turreted {
 		return fmt.Errorf("%s: armed structures cannot turn, so their weapon must be Turreted", d.ID)

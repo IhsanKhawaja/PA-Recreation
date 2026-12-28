@@ -987,12 +987,102 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		cyl(colGrey, v(-0.175, 0.42, -0.303), 0.04, 0.5).rotated(0, 120, -143),
 		cyl(colGrey, v(-0.175, 0.42, 0.303), 0.04, 0.5).rotated(0, 240, -143),
 	},
+
+	// Titans, and the frames they are built in, which are the same thing
+	// standing on the ground.
+	"titan_bot": titanBot, "titan_bot_frame": titanBot,
+	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
+	"titan_air": titanAir, "titan_air_frame": titanAir,
 })
 
 // gateBlock is a block of the teleporter's ring, deg degrees from the top.
 func gateBlock(c colorClass, deg, long, deep float64) modelPart {
 	s, k := math.Sincos(deg * math.Pi / 180)
 	return box(c, v(0.93*s, lookgen.GateY+0.93*k, 0), v(long, 0.22, deep)).rotated(0, 0, -deg)
+}
+
+// titanBot is the Colossus: a broad body with a small head on two legs that
+// end in enormous feet. It has no gun.
+var titanBot = cat(
+	legs(box(colTeam, v(0.56, 1.12, 0.05), v(0.42, 0.6, 0.44))),
+	legs(box(colGrey, v(0.56, 0.6, 0.06), v(0.4, 0.6, 0.46))),
+	legs(box(colTeam, v(0.56, 0.21, 0), v(0.68, 0.24, 1.2))),
+	legs(box(colDark, v(0.56, 0.05, 0), v(0.74, 0.1, 1.36))),
+	[]modelPart{
+		box(colDark, v(0, 1.42, 0), v(1.0, 0.34, 0.6)),
+		box(colTeam, v(0, 1.86, 0.02), v(1.08, 0.5, 0.98)),
+		box(colTeamDark, v(0, 2.18, 0.3), v(0.34, 0.18, 0.42)),
+		box(colGlow, v(0, 2.18, 0.51), v(0.3, 0.05, 0.04)),
+		box(colDark, v(0, 1.86, -0.62), v(0.76, 0.48, 0.32)),
+	},
+	pair(box(colTeam, v(0.82, 1.87, -0.04), v(0.5, 0.36, 0.86)).rotated(0, 0, -7)),
+	pair(cyl(colGlow, v(0.23, 1.7, -0.8), 0.1, 0.32)),
+	pair(cyl(colDark, v(0.3, 2.04, -0.58), 0.08, 0.38)),
+)
+
+// titanVehicle is the Behemoth: a hull with a bow on four track units, one
+// turret as broad as itself, four guns abreast.
+var titanVehicle = cat(
+	in(grpBase, pair(box(colDark, v(0.81, 0.21, 0.6), v(0.32, 0.42, 0.9)))...),
+	in(grpBase, pair(box(colDark, v(0.81, 0.21, -0.6), v(0.32, 0.42, 0.9)))...),
+	[]modelPart{
+		box(colTeamDark, v(0, 0.45, -0.25), v(1.1, 0.5, 1.6)),
+		wedge(colTeamDark, v(0, 0.45, 0.83), v(1.1, 0.5, 0.56)),
+		box(colGrey, v(0, 0.74, 0.62), v(0.4, 0.14, 0.24)),
+	},
+	pair(box(colTeam, v(0.8, 0.53, 0.58), v(0.42, 0.22, 0.86))),
+	pair(box(colTeam, v(0.8, 0.53, -0.58), v(0.42, 0.22, 0.86))),
+	// The turret's middle is its pivot: the detailed model turns about it too.
+	in(grpTurret,
+		box(colTeam, v(0, 0.95, -1.0/6), v(1.24, 0.32, 1.1)),
+		box(colGrey, v(0, 1.2, -0.38), v(0.42, 0.2, 0.42)),
+		box(colTeam, v(0, 1.38, -0.38), v(0.4, 0.16, 0.4)),
+		box(colGlow, v(0, 1.38, -0.17), v(0.3, 0.05, 0.03)),
+		cyl(colDark, v(0.4, 1.49, -0.38), 0.035, 0.8).rotated(0, 0, 90),
+	),
+	in(grpBarrel, pair(barrel(colDark, v(1.0/6, 1, 0.3), 0.07, 0.99))...),
+	in(grpBarrel, pair(barrel(colDark, v(0.42, 1, 0.3), 0.07, 0.99))...),
+	in(grpBarrel, pair(barrel(colGlow, v(1.0/6, 1, 0.68), 0.085, 0.1))...),
+	in(grpBarrel, pair(barrel(colGlow, v(0.42, 1, 0.68), 0.085, 0.1))...),
+)
+
+// titanAir is the Thunderhead: a ring around one great fan, a ball of light
+// in the middle, a long engine on both sides and an emitter underneath.
+var titanAir = cat(
+	around(8, 0, func(yaw, s, c float64) modelPart {
+		return box(colTeam, v(0.72*s, 0.61, 0.72*c), v(0.64, 0.3, 0.26)).rotated(0, yaw, 0)
+	}),
+	around(6, 30, func(yaw, s, c float64) modelPart {
+		return box(colTeamDark, v(0.72*s, 0.98, 0.72*c), v(0.09, 0.56, 0.12)).rotated(-24, yaw, 0)
+	}),
+	around(4, 45, func(yaw, s, c float64) modelPart {
+		return box(colDark, v(0.6*s, 0.24, 0.6*c), v(0.1, 0.48, 0.14)).rotated(0, yaw, 0)
+	}),
+	[]modelPart{
+		box(colTeam, v(0, 0.64, 0.86), v(0.6, 0.34, 0.5)),
+		box(colGlow, v(0, 0.88, 0.76), v(0.34, 0.12, 0.3)),
+		box(colTeamDark, v(0, 0.66, -0.8), v(0.72, 0.4, 0.36)),
+		cyl(colDark, v(0, 0.42, 0), 0.2, 0.34),
+		ballR(colGlow, v(0, 0.9, 0), 0.18),
+		cone(colGrey, v(0, 0.45, 0), 0.26, 0.4).rotated(180, 0, 0),
+		ballR(colGlow, v(0, 0.15, 0), 0.08),
+	},
+	pair(box(colTeam, v(0.91, 0.64, 0), v(0.28, 0.32, 1.12))),
+	pair(cyl(colDark, v(0.91, 0.62, -0.72), 0.11, 0.2).rotated(90, 0, 0)),
+	pair(cyl(colDark, v(0.185, 0.61, -1.12), 0.14, 0.2).rotated(90, 0, 0)),
+	in(grpRotor, box(colDark, v(0, 0.64, 0), v(1.14, 0.03, 0.2)), box(colDark, v(0, 0.62, 0), v(1.14, 0.03, 0.2)).rotated(0, 90, 0)),
+)
+
+// around is n parts in a ring about the middle, the first yaw0 degrees to the
+// right of straight ahead; f gets each one's yaw and its sine and cosine.
+func around(n int, yaw0 float64, f func(yaw, s, c float64) modelPart) []modelPart {
+	var out []modelPart
+	for i := range n {
+		yaw := yaw0 + 360*float64(i)/float64(n)
+		s, c := math.Sincos(yaw * math.Pi / 180)
+		out = append(out, f(yaw, s, c))
+	}
+	return out
 }
 
 // railArms is a pair of the advanced air factory's arms: carriages on the

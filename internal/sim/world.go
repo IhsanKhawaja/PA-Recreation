@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
@@ -60,6 +61,12 @@ type Config struct {
 	// player chooses where its commander comes down. Off in DefaultConfig, so
 	// tests, simbench and the demos start at once; the setup screen turns it on.
 	Landing bool
+
+	// Planet replaces the home planet by a designed one (PD-1, designed.go):
+	// its own seed, radius, water, relief and metal instead of those above.
+	// nil = the usual planet. New takes any Spec; CheckHome says whether a
+	// match on it works.
+	Planet *planetspec.Spec
 }
 
 // DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
@@ -178,22 +185,12 @@ func minClusters(players int) int {
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
 func New(cfg Config) *World {
-	pcg := rand.NewPCG(cfg.Seed, cfg.Seed^0x9E3779B97F4A7C15)
-	w := &World{
-		cfg: cfg,
-		pcg: pcg,
-		rng: rand.New(pcg),
-	}
-	home := planet.Generate(w.rng, planet.Params{
-		Radius:        cfg.PlanetRadius,
-		Subdiv:        cfg.Subdiv,
-		Freq:          cfg.Freq,
-		WaterFraction: cfg.WaterFraction,
-		MetalSpots:    cfg.MetalSpots,
-		MinClusters:   minClusters(cfg.Players),
-		Cliffs:        cfg.Cliffs,
-	})
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(cfg.Seed, 1)})
+	w := &World{cfg: cfg.clone()} // the caller may go on designing
+	w.pcg, w.rng = newRNG(cfg.Seed)
+	b := newHome(cfg, w.rng) // designed.go
+	home := b.Terrain
+	b.Nav = nav.FromPlanet(home)
+	w.Bodies = append(w.Bodies, b)
 	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
@@ -219,7 +216,16 @@ func New(cfg Config) *World {
 }
 
 // Config returns the configuration the world was created with.
-func (w *World) Config() Config { return w.cfg }
+func (w *World) Config() Config { return w.cfg.clone() }
+
+// clone is cfg with a Planet of its own.
+func (cfg Config) clone() Config {
+	if cfg.Planet != nil {
+		p := *cfg.Planet
+		cfg.Planet = &p
+	}
+	return cfg
+}
 
 // Tick returns the number of Steps taken so far.
 func (w *World) Tick() uint64 { return w.tick }
@@ -252,6 +258,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	applyCommands      unit.go      commands -> unit orders (shared)
 //	updateCombat       combat.go    attack orders, targeting, firing (Phase 2)
 //	updateMovement     movement.go  Lane A
+//	updateTeleports    teleport.go  units walking into a teleporter come out of the other one
 //	updateTransit      transfer.go  units flying between bodies (Phase 3)
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
@@ -278,6 +285,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateReclaim()  // wreck.go: reclaim orders walk to wrecks and take metal (R6)
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
+	w.updateTeleports() // teleport.go: units that have walked into a teleporter come out of the other
 	w.updateTransit()
 	w.updateEconomy()
 	w.updateConstruction()

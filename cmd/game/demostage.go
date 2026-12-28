@@ -185,6 +185,32 @@ var stages = []struct {
 		s.look(-84, 44, -66, 34, 4)
 		s.play(1.5)
 	}},
+	// The three titans against an army (docs/PA_UNITS.md).
+	{"titans", func(s *stage) {
+		ids := []protocol.EntityID{s.put(defs.BotTitan, s.me, -12, 0, 80, 0), s.put(defs.VehicleTitan, s.me, -58, -44, 80, 0), s.put(defs.AirTitan, s.me, 52, 70, 120, 20)}
+		s.put(defs.EnergyStorage, s.me, -150, 60, 0, 0)
+		s.w.Player(s.me).Energy.Stored = 45000
+		for i := range 96 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotAssault, defs.VehicleTank, defs.BotHeavy}[i%4], s.enemy, 104+float64(i/12)*13, float64(i%12)*14-80, 0, 0)
+		}
+		s.put(defs.AdvTurret, s.enemy, 160, 30, 0, 0)
+		s.order(protocol.CmdAttackMove, s.me, 120, 10, ids...)
+		s.look(-90, 260, -150, 62, 14)
+	}},
+	// Thunderheads over a column.
+	{"storm", func(s *stage) {
+		var ids []protocol.EntityID
+		for i := range 4 {
+			ids = append(ids, s.put(defs.AirTitan, s.me, -20+float64(i%2)*52, float64(i/2)*60-30, 90, float64(i/2)*60-30))
+		}
+		s.w.Player(s.me).Energy.Stored = 45000
+		for i := range 40 {
+			s.put(defs.VehicleAssault, s.enemy, 20+float64(i%5)*16, float64(i/5)*16-56, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 60, 0, ids...)
+		s.look(-90, 210, -190, 40, 60)
+		s.play(0.55)
+	}},
 	// The morning after: builders taking metal out of a battlefield (R6).
 	{"wrecks", func(s *stage) {
 		kinds := []protocol.DefID{defs.VehicleTank, defs.BotRaider, defs.BotHeavy, defs.VehicleTank, defs.BotRaider, defs.VehicleAA}

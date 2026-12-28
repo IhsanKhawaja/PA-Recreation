@@ -35,6 +35,7 @@ func pulseOf(c protocol.Command) (clickPulse, bool) {
 		protocol.CmdMove: protocol.OrderMove, protocol.CmdAttackMove: protocol.OrderAttackMove, protocol.CmdAttack: protocol.OrderAttack,
 		protocol.CmdFollow: protocol.OrderFollow, protocol.CmdAssist: protocol.OrderAssist, protocol.CmdPatrol: protocol.OrderPatrol,
 		protocol.CmdSpecial: protocol.OrderSpecial, protocol.CmdReclaim: protocol.OrderReclaim,
+		protocol.CmdTeleport: protocol.OrderTeleport, protocol.CmdLink: protocol.OrderTeleport,
 	}
 	col := rallyColor
 	if c.Kind != protocol.CmdSetRally && c.Kind != protocol.CmdTransfer {

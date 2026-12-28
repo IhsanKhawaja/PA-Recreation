@@ -320,6 +320,11 @@ func meanSD(xs []float64) (float64, float64) {
 func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error) {
 	r.seed = cfg.Seed
 	w := sim.New(cfg)
+	if cfg.Planet != nil {
+		if err := w.CheckHome(); err != nil { // depends on the seed
+			return r, fmt.Errorf("seed %d: %w", cfg.Seed, err)
+		}
+	}
 	stepper, err := withAI(w, aiList)
 	if err != nil {
 		return r, err

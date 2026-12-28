@@ -55,4 +55,10 @@ var All = map[string]func(int) *Model{
 	"battleship":          Dreadnought,
 	"naval_factory_adv":   AdvNavalFactory,
 	"siege_cannon":        SiegeCannon,
+	"titan_bot":           Colossus,
+	"titan_vehicle":       Behemoth,
+	"titan_air":           Thunderhead,
+	"titan_bot_frame":     Colossus,
+	"titan_vehicle_frame": Behemoth,
+	"titan_air_frame":     Thunderhead,
 }

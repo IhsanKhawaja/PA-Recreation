@@ -496,6 +496,7 @@ type DefInfo struct {
 
 	NeedsMetalSpot bool  // structure must be placed on a metal spot
 	Upgrades       DefID // the structure it may be built on top of, and replaces once finished
+	Becomes        DefID // the unit this structure turns into once finished (a titan's frame)
 	CanTransfer    bool  // accepts CmdTransfer (Phase 3, added after the others)
 	Teleporter     bool  // links to another one with CmdLink; EnergyUse counts while it is linked
 

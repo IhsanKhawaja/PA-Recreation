@@ -555,6 +555,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - AI-5: two orbital fighters stay home per enemy satellite seen, six at most, until minute 18; after that satellites have to be able to end a stalemate. The moon outpost gets no extra defense, because armies can't fly there yet.
   - MP-1: sizes, distances and metal of the two new worlds are mine; the default match still has the home planet and its moon.
 
+- **Planet designer** (overnight round, 2026-12-28; SCOPE.md section 2):
+  - [x] **PD-1: planets as data.** `Config.Planet` takes a designed home planet (seed, size, water, relief, metal), checked so that everyone has land, metal and a way to the others, saved as JSON. `-planet FILE` plays one. Without it nothing changes.
+
+  **Decisions made overnight** (for Ihsan to review):
+  - PD-1: a planet has its own seed, so it looks the same in every match, and the match seed only picks the starts. Only the home planet can be designed; its moons stay the usual ones. Islands are refused, because the AI attacks mostly on land. Metal stays as designed with 3 or 4 players, so a planet with little is refused instead of getting more.
+
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
   - [x] All 27 models, effects, and Classic, Low and High in Settings (Ihsan: "Full upgrade").
@@ -569,7 +575,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Staged battles, frame timing (`-perf`, `-perf-skip`) and `simbench -horde`.
   - [x] Simulation: 4 to 14 times shorter worst ticks with the same results, and the next tick is worked out on another core while the current one is drawn.
   - [x] Drawing: textures and glow read through mipmaps, shadows without the waste, army marks and lights on several cores, High's extra edge smoothing eases off while frames run late.
-  - [ ] Follow-up: real titans. The test stands in a scaled-up light tank and Lobber for them; time it again when titans exist.
+  - [x] Real titans (2026-12-28): `-horde colossi` stages 120 a side of the game's own, which cover the half planet one screen shows (they are 20 to 24 in radius; 1,000 don't fit on the default planet). 1.3 ms per tick on the cloud machine. `-horde titans` keeps the smaller stand-ins for the count of 1,000.
 
   **Decisions made overnight** (for Ihsan to review):
   - Stand-ins: small = Scrappers and Lobbers as they are; large = a light tank and a Lobber drawn 1.7 and 2 times as big; titans = the same two 2.5 and 3 times as big, with 9,000 health. The big ones exist only in the test.
@@ -596,6 +602,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **Advanced (T2) aircraft and ships** 🔒👁. The Hoverwright and Shipwright build theirs (B): the Skywright, Vulture, Falcon and Stormcrow; the Dockmaster, Tempest and Dreadnought. Every advanced fabricator also builds the Flak Cannon and the Siege Cannon. `-demo-stage airstrike`, `seabattle`, `harbor`.
     - [ ] Follow-up: the AI builds no Shipwrights, so it never gets the advanced naval factory, and it builds neither Flak nor Siege Cannons yet.
     - [ ] Follow-up: bombers hover and drop instead of making passes, the Stormcrow too.
+    - [ ] Follow-up: the AI sends its Laser Satellites past Tempests as if nothing on the ground could hit them.
+  - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
+    - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.
+    - [ ] Follow-up: walking titans push small units aside and don't crush them; check in PA which it is.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.

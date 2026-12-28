@@ -90,6 +90,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
 			Building:     u.building,
 			WeaponTarget: u.combat.target,
+			Open:         u.gate.open,
 		}
 		if viewer != 0 && u.Owner != viewer {
 			// A visible enemy's build and weapon targets must be visible
@@ -115,6 +116,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Rally = u.Rally
 			us.RallyRadius = u.RallyRadius
 			us.Reclaiming = u.reclaiming
+			us.Link = u.gate.link
 		}
 		s.Units = append(s.Units, us)
 	}
@@ -184,6 +186,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderPatrol:     protocol.OrderPatrol,
 	OrderSpecial:    protocol.OrderSpecial,
 	OrderReclaim:    protocol.OrderReclaim,
+	OrderTeleport:   protocol.OrderTeleport,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -276,6 +279,10 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 	if b == nil || b.Terrain == nil {
 		return td, false
 	}
+	return terrainData(b), true
+}
+
+func terrainData(b *Body) protocol.TerrainData {
 	t := b.Terrain
 	nb := make([][]int32, len(t.Neighbors))
 	for i, n := range t.Neighbors {
@@ -297,7 +304,7 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 		CamAirAltitude:   camAirAltitude(b),
 		CamOrbitAltitude: camOrbitAltitude(b),
 		Cliff:            slices.Clone(t.Cliff),
-	}, true
+	}
 }
 
 // Hash returns an FNV-1a hash of the full simulation state, including the RNG.
@@ -316,6 +323,9 @@ func (w *World) Hash() uint64 {
 	u64(uint64(w.nextID))
 	rngState, _ := w.pcg.MarshalBinary() // cannot fail for PCG
 	h.Write(rngState)
+	if w.cfg.Planet != nil { // PD-1; the usual planet's hashes stay what they were
+		u64(w.cfg.Planet.Hash())
+	}
 	for _, b := range w.Bodies {
 		u64(uint64(b.ID))
 		f64(b.Pos.X)
@@ -399,6 +409,7 @@ func (w *World) Hash() uint64 {
 		f64(u.RallyRadius)           // G14 patrol rally
 		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)
 		u.transit.hashInto(u64, vec) // Phase 3 transfer bookkeeping (transfer.go)
+		u.gate.hashInto(u64)         // teleport.go
 	}
 	if w.gameOver {
 		u64(1)

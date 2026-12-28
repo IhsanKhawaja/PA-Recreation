@@ -33,6 +33,8 @@ var shotVoices = map[sfxID]shotVoice{
 	sfxFlame:   {0.40, 110, 70, 9, 0.2, 700, 1800, 6, 0.04},        // burning fuel
 	sfxLance:   {0.60, 1900, 260, 5, 0.8, 5200, 900, 7, 0.003},     // the satellite's beam
 	sfxUber:    {1.10, 95, 28, 3.2, 0.55, 2600, 120, 4.5, 0.01},    // the Uber Cannon
+	sfxStomp:   {1.30, 58, 22, 3.6, 0.6, 700, 80, 4, 0.004},        // a titan puts its foot down
+	sfxThunder: {1.00, 320, 60, 9, 0.2, 7000, 260, 5, 0.0008},      // a crack and its rumble
 	sfxBlast:   {1.60, 70, 24, 2.6, 0.4, 1500, 90, 3.2, 0.006},     // something big blows up
 }
 
@@ -85,6 +87,10 @@ func fireSound(s shotInfo, special bool) (sfxID, float64) {
 		return sfxMortar, gain
 	case shotFire:
 		return sfxFlame, gain
+	case shotStomp:
+		return sfxStomp, 1
+	case shotStorm:
+		return sfxThunder, gain
 	}
 	if s.power >= 1 {
 		return sfxBolt, gain

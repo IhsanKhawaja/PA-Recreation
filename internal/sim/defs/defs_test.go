@@ -425,7 +425,7 @@ func TestTurretedTable(t *testing.T) {
 		DefenseTurret: true, AATurret: true, Artillery: true, VehicleAA: true, VehicleTank: true,
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
-		AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true,
+		VehicleTitan: true, AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {
@@ -458,5 +458,33 @@ func TestDisplayNames(t *testing.T) {
 				t.Errorf("%s: display name %q contains PA name %q", d.ID, d.Name, b)
 			}
 		}
+	}
+}
+
+// Every titan has a frame on an advanced fabricator's menu, and only that.
+func TestTitanFrames(t *testing.T) {
+	menus := map[protocol.DefID]int{}
+	for i := range All {
+		for _, id := range All[i].Builds {
+			menus[id]++
+		}
+	}
+	n := 0
+	for i := range All {
+		d := &All[i]
+		if d.Becomes == "" {
+			continue
+		}
+		n++
+		titan := Get(d.Becomes)
+		if menus[d.ID] != 1 || menus[titan.ID] != 0 {
+			t.Errorf("%s is on %d menus and %s on %d, want 1 and 0", d.ID, menus[d.ID], titan.ID, menus[titan.ID])
+		}
+		if titan.Cost != d.Cost || titan.MaxHealth != d.MaxHealth || titan.Name != d.Name {
+			t.Errorf("%s and %s differ in cost, health or name", d.ID, titan.ID)
+		}
+	}
+	if n != 3 {
+		t.Errorf("%d frames", n)
 	}
 }

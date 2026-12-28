@@ -143,7 +143,7 @@ func (a *App) drawHUD() {
 		}
 	}
 	if d, r, rate, ok := a.hoveredTile(); ok {
-		a.drawTooltip(tooltipFor(d, rate), "", r)
+		a.drawTooltip(tooltipFor(a.tipInfo(d), rate), "", r)
 	}
 	defer a.flushTooltip() // last, so it sits above every other HUD element
 	if info, ok := a.catalog[in.placing]; ok {

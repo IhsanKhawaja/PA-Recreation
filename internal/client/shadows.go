@@ -28,10 +28,11 @@ const (
 	shadowFadeHi       = 0.25 // ... and fully there
 	shadowSegments     = 14   // rim samples per blob
 
-	shadowMinCos  = 0.2  // S3: cap on 1/cos(zenith): a shadow is at most 5x its caster's height long
-	shadowFlatten = 0.02 // S3: the flattened model keeps this fraction of its height (a singular matrix would give NaN normals)
-	shadowLift    = 0.25 // S3: lift above the tangent plane, against z-fighting with the terrain
-	shadowLevels  = 8    // S3: opacity steps (instances of one level share a color)
+	shadowAirMinCos = 0.35 // an aircraft's shadow falls so far away that a lower sun there would stand it on edge
+	shadowMinCos    = 0.2  // S3: cap on 1/cos(zenith): a shadow is at most 5x its caster's height long
+	shadowFlatten   = 0.02 // S3: the flattened model keeps this fraction of its height (a singular matrix would give NaN normals)
+	shadowLift      = 0.25 // S3: lift above the tangent plane, against z-fighting with the terrain
+	shadowLevels    = 8    // S3: opacity steps (instances of one level share a color)
 )
 
 // shadowBlob is a unit's blob: radius and shift away from the sun in ground
@@ -101,6 +102,36 @@ func shadowProjection(ground, up, sunDir mathx.Vec3) affine {
 	}
 }
 
+// shadowGround is the point on the ground that v's shadow is flattened at, and
+// up there: under v, or for aircraft (whose own place is up in the air) where
+// the sun puts their shadow. height is how far the ground is from the body's
+// center in a direction. ok is false when the shadow misses the planet
+// or barely grazes it.
+func shadowGround(v *unitView, sunDir mathx.Vec3, height func(mathx.Vec3) (float64, bool)) (ground, up mathx.Vec3, ok bool) {
+	if v.info.Layer != protocol.LayerAir {
+		return v.ground, v.up, true
+	}
+	r, ok := height(v.up)
+	b := v.local.Dot(sunDir)
+	in := b*b - (v.local.LenSq() - r*r)
+	if !ok || in < 0 || b < 0 {
+		return ground, up, false
+	}
+	up = v.local.Sub(sunDir.Scale(b - math.Sqrt(in))).Norm()
+	if up.Dot(sunDir) < shadowAirMinCos {
+		return ground, up, false
+	}
+	if h, ok := height(up); ok {
+		r = h
+	}
+	return v.center.Sub(v.local).Add(up.Scale(r)), up, true
+}
+
+// groundOf is the height of the drawn ground of body, for shadowGround.
+func (a *App) groundOf(body protocol.BodyID) func(mathx.Vec3) (float64, bool) {
+	return func(dir mathx.Vec3) (float64, bool) { return a.ground(body, dir) }
+}
+
 // shadowLevel quantizes an opacity 0..1 into 0..shadowLevels (0 = skip).
 func shadowLevel(alpha float64) int {
 	return int(math.Round(math.Max(0, math.Min(1, alpha)) * shadowLevels))
@@ -132,8 +163,9 @@ func (a *App) drawShadows(alpha float64) {
 			continue
 		}
 		sd := sunDirAt(sun, v.ground)
-		sb := shadowFor(v.info, v.up, sd)
-		if sb.alpha < 0.01 {
+		g, up, ok := shadowGround(v, sd, a.groundOf(v.state.Body))
+		sb := shadowFor(v.info, up, sd)
+		if !ok || sb.alpha < 0.01 {
 			continue
 		}
 		if v.model == nil { // fallback: S2 blob
@@ -142,7 +174,7 @@ func (a *App) drawShadows(alpha float64) {
 				continue
 			}
 			origin := a.bodyPos(v.state.Body, alpha)
-			center := v.ground.Sub(origin).Add(sb.away.Scale(sb.offset))
+			center := g.Sub(origin).Add(sb.away.Scale(sb.offset))
 			b.blob(surf, origin, center, sb.radius*buildScale(v.state.Built), shadowSegments, uint8(255*sb.alpha))
 			continue
 		}
@@ -155,7 +187,7 @@ func (a *App) drawShadows(alpha float64) {
 			pose = &v.pose
 		}
 		r.shadowLvl = lvl - 1
-		r.add(v.model, shadowProjection(v.ground, v.up, sd).then(v.xform), v.state.Owner, false, pose)
+		r.add(v.model, shadowProjection(g, up, sd).then(v.xform), v.state.Owner, false, pose)
 	}
 	r.shadowLvl = -1
 	r.flushShadows()

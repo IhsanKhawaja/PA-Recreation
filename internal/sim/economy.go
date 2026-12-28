@@ -116,7 +116,9 @@ func (w *World) refreshIncome() {
 		}
 		p.Metal.Income += u.Def.Production.Metal
 		p.Energy.Income += u.Def.Production.Energy
-		p.upkeep += u.Def.EnergyUse
+		if !u.Def.Teleporter || w.paired(u) {
+			p.upkeep += u.Def.EnergyUse
+		}
 		p.Metal.Capacity += u.Def.Storage.Metal
 		p.Energy.Capacity += u.Def.Storage.Energy
 	}

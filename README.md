@@ -91,6 +91,7 @@ and an AI opponent.
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
+| W (an advanced fabricator selected) | Its titan |
 | C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | S | Stop |
@@ -186,6 +187,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
+| `-planet FILE` | Play on a designed home planet (PD-1), e.g. `docs/planets/highlands.json`. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |
@@ -205,6 +207,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 
 ```sh
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
+go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```
 

@@ -13,6 +13,12 @@ func TestIconSpecsAreUnique(t *testing.T) {
 	for i := range defs.All {
 		id := defs.All[i].ID
 		spec := iconSpecs[id]
+		if t2 := defs.All[i].Becomes; t2 != "" { // a titan's frame shows as the titan
+			if spec != iconSpecs[t2] {
+				t.Errorf("%s and %s have different icons", id, t2)
+			}
+			continue
+		}
 		if other, dup := seen[spec]; dup {
 			t.Errorf("%s and %s share the icon %+v", id, other, spec)
 		}
