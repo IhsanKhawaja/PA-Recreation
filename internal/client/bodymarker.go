@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -50,6 +51,64 @@ func edgeMarker(cam camView, project projectFunc, target mathx.Vec3, w, h, margi
 		s = math.Min(s, ey/math.Abs(dy))
 	}
 	return screenPt{c.X + dx*s, c.Y + dy*s}, math.Atan2(dy, dx), true
+}
+
+// squareAt is the square of half-size r around p.
+func squareAt(p screenPt, r float64) screenRect {
+	return screenRect{Min: screenPt{p.X - r, p.Y - r}, Max: screenPt{p.X + r, p.Y + r}}
+}
+
+func (r screenRect) overlaps(o screenRect) bool {
+	return r.Min.X < o.Max.X && o.Min.X < r.Max.X && r.Min.Y < o.Max.Y && o.Min.Y < r.Max.Y
+}
+
+// placeMarker moves the marker at pt up or down until neither its arrow nor its
+// label (tw wide, size high, on the side of the screen's center) covers
+// anything in taken, and returns its place and the label's. It stays where it
+// is when there is no such place on the w by h screen.
+func placeMarker(pt screenPt, angle, tw, size, w, h float64, taken []screenRect) (screenPt, screenRect) {
+	dx, dy := math.Cos(angle), math.Sin(angle)
+	back := 16 + float64(math.Abs(dx)*tw/2) + float64(math.Abs(dy)*size) // clear of the arrow
+	label := func(p screenPt) screenRect {
+		x := mathx.Clamp(p.X-float64(dx*back)-tw/2, 4, w-tw-4)
+		y := mathx.Clamp(p.Y-float64(dy*back)-size/2, 4, h-size-4)
+		return screenRect{Min: screenPt{x, y}, Max: screenPt{x + tw, y + size}}
+	}
+	for step := 0.0; step < h; step++ {
+		for _, y := range [2]float64{pt.Y - step, pt.Y + step} {
+			p := screenPt{pt.X, y}
+			l := label(p)
+			hit := func(r screenRect) bool { return r.overlaps(l) || r.overlaps(squareAt(p, 14)) }
+			if y >= bodyMarkerMargin-0.5 && y <= h-bodyMarkerMargin+0.5 && !slices.ContainsFunc(taken, hit) {
+				return p, l
+			}
+		}
+	}
+	return pt, label(pt)
+}
+
+// panels is where the build, factory, selection and command panels are, with
+// their titles.
+func (in *inputState) panels() []screenRect {
+	var out []screenRect
+	for _, p := range []struct {
+		rows  []screenRect
+		title float64
+		w     float64 // at least this wide: the factory panel's header is wider than its tiles
+	}{{in.buildRows, 24, 0}, {in.tabRows, 24, 0}, {in.factoryRows, 80, panelWidth}, {in.selRows, 0, 0}, {in.cmdRows, 0, 0}} {
+		if len(p.rows) == 0 {
+			continue
+		}
+		all := p.rows[0]
+		for _, r := range p.rows[1:] {
+			all.Min = screenPt{math.Min(all.Min.X, r.Min.X), math.Min(all.Min.Y, r.Min.Y)}
+			all.Max = screenPt{math.Max(all.Max.X, r.Max.X), math.Max(all.Max.Y, r.Max.Y)}
+		}
+		all.Min.Y -= p.title
+		all.Max.X = math.Max(all.Max.X, all.Min.X+p.w)
+		out = append(out, all)
+	}
+	return out
 }
 
 // bodyMarkerText is the label next to an off-screen body's arrow: its name

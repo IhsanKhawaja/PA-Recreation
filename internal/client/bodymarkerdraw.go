@@ -21,6 +21,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom() // keep clear of the help line
+	taken := append(a.input.panels(), resourceBarRects(w)...)
 	for _, b := range a.curr.Bodies {
 		if b.ID == a.focus {
 			continue
@@ -30,6 +31,10 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		if !off {
 			continue
 		}
+		const size = 16
+		text := bodyMarkerText(bodyLabel(b.ID, a.curr), cam.Pos.Dist(pos), b.Radius)
+		pt, label := placeMarker(pt, ang, float64(rl.MeasureText(text, size)), size, w, h, taken)
+		taken = append(taken, label, squareAt(pt, 14))
 		d := mathx.V3(math.Cos(ang), math.Sin(ang), 0)
 		at := func(along, across float64) rl.Vector2 {
 			return rl.NewVector2(float32(pt.X+d.X*along-d.Y*across), float32(pt.Y+d.Y*along+d.X*across))
@@ -37,14 +42,6 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		tip, l, r := at(14, 0), at(-6, 9), at(-6, -9)
 		rl.DrawTriangle(tip, l, r, bodyMarkerCol) // one winding is culled; draw both
 		rl.DrawTriangle(tip, r, l, bodyMarkerCol)
-
-		text := bodyMarkerText(bodyLabel(b.ID, a.curr), cam.Pos.Dist(pos), b.Radius)
-		const size = 16
-		tw := float64(rl.MeasureText(text, size))
-		back := 16 + math.Abs(d.X)*tw/2 + math.Abs(d.Y)*size // toward the screen center, clear of the arrow
-		anchor := screenPt{pt.X - d.X*back, pt.Y - d.Y*back}
-		x := mathx.Clamp(anchor.X-tw/2, 4, w-tw-4)
-		y := mathx.Clamp(anchor.Y-size/2, 4, h-size-4)
-		rl.DrawText(text, int32(x), int32(y), size, bodyMarkerCol)
+		rl.DrawText(text, int32(label.Min.X), int32(label.Min.Y), size, bodyMarkerCol)
 	}
 }
