@@ -1539,6 +1539,18 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - AI-6: a better army
+- **Task:** let the AI build what trades best.
+- **Worked:** counting metal destroyed against metal lost per unit over 40 games: Lobbers 1.25, Bulwarks 0.40, Scrappers 0.17. So extra factories are for bots and vehicles in turn, and after the first 12 units a bot factory makes a Scrapper only every sixth time (`nextFactory`, `pick`). Each change alone wins 50 and 49 of 80 games against the old mix, both together 54, and 47 of 80 on seeds 41-80.
+- **Numbers (seeds 1-40, before / after):** unfinished 0 / 0, wins 22-18 / 21-19, mean length 15.8 / 16.0 min, most units alive at once 165 / 175 on average, the largest tenth of attacks 31 / 37 units.
+- **Went wrong / limits:** the ratios flatter the back row: Bulwarks take the hits that Lobbers would. An army of the best ratio alone was not tried.
+
+## 2026-12-28 - The first three titans
+- **Task:** Colossus, Behemoth and Thunderhead with Planetary Annihilation's numbers, built in place by the advanced fabricators.
+- **Worked:** the frame is a normal structure until it is finished, and one function turns it into the unit. The stomp is a shot straight down that hits nothing on its way, so the splash code did the rest.
+- **Went wrong / limits:** the pictures showed that aircraft on Low and Classic have always had their shadow on a plane right under their belly, in mid-air. It now lies on the ground where the sun puts it, and is left out when the light passes the planet by. A fresh review found what a structure that gets up and leaves breaks: a builder who came late found the site free and started a second titan, and an enemy who had seen the frame saw the titan twice. 1,000 titans of this size don't fit on a planet of radius 500.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 10:15 — Planets as data
 - **Session/branch:** sim/planet-spec (cloud thread)
 - **What was built:** The simulation takes a designed home planet: its own seed, size, water, relief and metal, checked, hashed and saved as JSON. `-planet FILE` plays one. This is the base for the planet designer.

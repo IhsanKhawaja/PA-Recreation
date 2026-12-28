@@ -11,7 +11,8 @@ import (
 // The advanced (T2) tier. Once the basic economy stands, a fabricator puts
 // up its class's advanced factory with the other builders' help. That factory
 // makes an advanced fabricator first, which turns the extractors near the base
-// into advanced ones, and then advanced combat units.
+// into advanced ones, and then advanced combat units. With a really big income
+// the advanced fabricators build titans, one at a time.
 //
 // It is a big investment: played against an AI without it, one that started
 // at 80 metal per second with everybody helping lost 8 games of 80 it would
@@ -21,9 +22,12 @@ const (
 	advFactories  = 3     // and land factories
 	advIncome     = 130.0 // and metal per second to spend (budget)
 	advMore       = 150.0 // more for each further advanced factory
-	advHelpers    = 2     // builders on an advanced factory at once; the commander stays out of it
+	advHelpers    = 2     // builders on an advanced factory at once; the commander stays out of it (but see rich)
 	advFabs       = 2     // advanced fabricators
 	advTurrets    = 2     // advanced laser towers
+	advTitan      = 250.0 // metal per second to spend before a titan is worth its 30,000
+	titanHelpers  = 4     // builders on a titan at once, and on such a factory when rich
+	titanMin      = 120.0 // and what it takes to go on with one
 )
 
 func isExtractor(def protocol.DefID) bool {
@@ -42,13 +46,24 @@ func advFactoryOf(def protocol.DefID) protocol.DefID {
 	return ""
 }
 
+// titanOf is the frame of the titan def can build, "" if none.
+func titanOf(def protocol.DefID) protocol.DefID {
+	for _, id := range defs.Get(def).Builds {
+		if defs.Get(id).Becomes != "" {
+			return id
+		}
+	}
+	return ""
+}
+
 // advance is what idle builder b does for the advanced tier, if anything.
 func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command, bool) {
 	if p.urgent() || p.energyStalled() {
 		return protocol.Command{}, false
 	}
 	cmd := protocol.Command{Player: p.id, Kind: protocol.CmdBuild, Units: []protocol.EntityID{b.ID}, Body: p.td.Body}
-	factories, dir := 0, b.Pos.Norm()
+	factories, titan, busy, dir := 0, false, false, b.Pos.Norm()
+	rich := p.rich()
 	for _, s := range p.structs {
 		d := defs.Get(s.def)
 		if s.owner != p.id || !d.Advanced {
@@ -57,9 +72,19 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		most := 1 // somebody else's work, abandoned
 		if len(d.Builds) > 0 {
 			factories++
+			busy = busy || s.built < 1
 			most = advHelpers
+			if rich {
+				most = titanHelpers
+			}
 		}
-		if s.built < 1 && b.ID != p.commander && p.workers(s.id) < most && dir.AngleTo(s.dir)*p.td.Radius < leash {
+		if d.Becomes != "" {
+			titan, most = true, titanHelpers
+			if p.budget() < titanMin {
+				continue // it can wait, the economy can't
+			}
+		}
+		if s.built < 1 && (rich || b.ID != p.commander) && p.workers(s.id) < most && dir.AngleTo(s.dir)*p.td.Radius < leash {
 			p.helping[b.ID] = s.id
 			cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
 			return cmd, true
@@ -68,9 +93,12 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 	for _, r := range p.reserved {
 		if d := defs.Get(r.def); d.Advanced && len(d.Builds) > 0 && !p.standsAt(r) {
 			factories++
+			busy = true
+		} else if d.Becomes != "" {
+			titan = true
 		}
 	}
-	if f := advFactoryOf(b.Def); f != "" && p.wantAdvanced(factories) {
+	if f := advFactoryOf(b.Def); f != "" && !busy && p.wantAdvanced(factories) {
 		if site, ok := p.baseSite(f); ok {
 			cmd.Def, cmd.Pos = f, site
 			return cmd, true
@@ -89,6 +117,12 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		cmd.Def, cmd.Pos = defs.AdvExtractor, site
 		return cmd, true
 	}
+	if t := titanOf(b.Def); t != "" && !titan && p.budget() >= advTitan {
+		if site, ok := p.baseSite(t); ok {
+			cmd.Def, cmd.Pos = t, site
+			return cmd, true
+		}
+	}
 	if p.count(defs.AdvTurret) < advTurrets {
 		if site, ok := p.baseSite(defs.AdvTurret); ok {
 			cmd.Def, cmd.Pos = defs.AdvTurret, site
@@ -97,6 +131,10 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 	}
 	return protocol.Command{}, false
 }
+
+// rich reports whether metal is no object, however the AI came by it: then
+// everybody helps with the tier, the commander too.
+func (p *Player) rich() bool { return p.budget() >= 2*advIncome }
 
 // wantAdvanced reports whether it is time for one more advanced factory, with
 // n standing or on the way. It costs as much as thirty tanks, so the income
@@ -112,7 +150,7 @@ func (p *Player) wantAdvanced(n int) bool {
 			}
 		}
 	}
-	return extractors >= advExtractors && factories >= advFactories && p.budget() >= advIncome+float64(advMore*float64(n))
+	return (extractors >= advExtractors || p.rich()) && factories >= advFactories && p.budget() >= advIncome+float64(advMore*float64(n))
 }
 
 // standsAt reports whether the structure of reservation r has been started.

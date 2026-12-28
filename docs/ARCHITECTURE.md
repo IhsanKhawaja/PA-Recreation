@@ -216,7 +216,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Advanced tier** (T2): plain table entries with `Def.Advanced`. `Def.Upgrades` lets a structure be placed on the
   owner's own finished one of that def (`placement.Check`); `dropUpgraded` (build.go) takes the old one away the
   tick the new one is finished. A weapon that outranges its unit's vision aims
-  by itself only at what is `spotted` (radar.go). The AI climbs the tier in `ai/advance.go`.
+  by itself only at what is `spotted` (radar.go). The AI climbs the tier in `ai/advance.go`, with every
+  builder's help once it is `rich`.
+- **Titans**: a structure def with `Def.Becomes` (the frame, on an advanced fabricator's menu) is built like any
+  other; `World.become` turns the finished one into the unit, keeping its ID. Model, icon and tooltip show the titan.
+  `Weapon.Stomp` goes off under its own unit and only splashes: a shot straight down that can hit nothing on its way.
 - **Wreckage** (`wreck.go`, R6): `removeDead` turns what dies into a `Wreck` with the unit's ID and half its metal
   (less overkill; unfinished: its share; none for deleted structures or orbit). Wrecks block nothing and stay
   until reclaimed; past `MaxWrecks` (4,000) the smallest go. `CmdReclaim` names one, or a circle (nearest first);
@@ -571,7 +575,7 @@ without the client importing the sim.
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
   short, farther extractors (within a 900 walk of the base), a vehicle factory (2 land factories
-  first), an air factory and a naval factory (T9b, below), more vehicle factories (6 land
+  first), an air factory and a naval factory (T9b, below), more land factories, for bots and vehicles in turn (`nextFactory`, AI-6; 6 land
   factories, more if income or a stockpile calls for them (`factoryCap`), only while metal is piling up:
   over half of the commander's own storage), one Metal Storage when 6 factories run and metal is about to
   go to waste (AI-3), 2 turrets. (Playtest: with a 600 walk and 3

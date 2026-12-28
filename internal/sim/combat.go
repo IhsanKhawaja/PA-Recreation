@@ -735,7 +735,7 @@ func (w *World) face(u, t *Unit) bool {
 	if u.Def.Speed <= 0 {
 		return true
 	}
-	if u.moving() && u.Def.Turreted {
+	if u.moving() && u.Def.Turreted || u.Def.Weapon.Stomp {
 		return true
 	}
 	return turnBody(u, t.Pos, t.Def.Radius)

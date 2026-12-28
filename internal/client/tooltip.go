@@ -32,6 +32,16 @@ type tipContent struct {
 	Lines []tipRow
 }
 
+// tipInfo is what d's tooltip describes: d, or for a titan's frame the titan it
+// becomes, at the frame's cost.
+func (a *App) tipInfo(d protocol.DefInfo) protocol.DefInfo {
+	if t, ok := a.catalog[d.Becomes]; ok && d.Becomes != "" {
+		t.ID, t.Cost = d.ID, d.Cost
+		return t
+	}
+	return d
+}
+
 // tooltipFor builds the tooltip for d. builderRate is the build rate of the
 // builder or factory that would build it (0 = unknown, no build time line).
 func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {

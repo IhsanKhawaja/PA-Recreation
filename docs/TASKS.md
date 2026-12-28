@@ -539,9 +539,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **AI-2: waves regroup before they attack.** Waves march in legs, gather at each stop, wait for the next wave when the enemies they know of ahead are too strong, and pull back when they lose. Wave size follows income (60 s of it). `simbench` sweeps now print attack sizes, how many friends a lost unit had beside it, how long games stay even, and metal lost to full storage.
   - [x] **AI-3: sieges, storage and stockpiles.** Lobbers take turrets down from outside their range while the rest of the wave waits. A Metal Storage once six factories run and metal would go to waste, and more than six land factories (with the energy for them) when income or a big starting stockpile calls for it.
     - [ ] Follow-up (AI-3): building the storage earlier (after two factories) ended the waste (2.3% to 0.1%) but lost 46 of 80 games to the AI without it: 450 metal hurts early.
-    - [ ] Follow-up: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
+    - [x] Follow-up, done in AI-6: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
   - [x] **AI-4: a rival at a time.** With three or four players the AI remembers where every enemy commander was last seen, attacks the closest on foot, turns on whoever raids its base, and goes straight to the next one when a rival is out.
   - [x] **AI-5: ships, satellites and walking distance.** Fleets shell buildings along the coast when the commander is out of reach. The AI keeps orbital fighters home as soon as it finds an enemy launcher or satellite. Building sites, raids and targets go by the walk, not the straight line.
+  - [x] **AI-6: a better army.** As many bot as vehicle factories, and few Scrappers after the opening: Lobbers behind Bulwarks. 101 wins of 160 against the old mix.
+    - [ ] Follow-up (AI-6): the mix doesn't react to what the enemy builds.
   - [x] **MP-1: up to four planets.** The Planets list on the setup screen goes to 4: the moon, a small dry world and a large one farther out, all with metal. The AI settles them one after the other. `-bodies 4` does the same from the command line.
     - [ ] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports.
     - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.
@@ -573,7 +575,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Staged battles, frame timing (`-perf`, `-perf-skip`) and `simbench -horde`.
   - [x] Simulation: 4 to 14 times shorter worst ticks with the same results, and the next tick is worked out on another core while the current one is drawn.
   - [x] Drawing: textures and glow read through mipmaps, shadows without the waste, army marks and lights on several cores, High's extra edge smoothing eases off while frames run late.
-  - [ ] Follow-up: real titans. The test stands in a scaled-up light tank and Lobber for them; time it again when titans exist.
+  - [x] Real titans (2026-12-28): `-horde colossi` stages 120 a side of the game's own, which cover the half planet one screen shows (they are 20 to 24 in radius; 1,000 don't fit on the default planet). 1.3 ms per tick on the cloud machine. `-horde titans` keeps the smaller stand-ins for the count of 1,000.
 
   **Decisions made overnight** (for Ihsan to review):
   - Stand-ins: small = Scrappers and Lobbers as they are; large = a light tank and a Lobber drawn 1.7 and 2 times as big; titans = the same two 2.5 and 3 times as big, with 9,000 health. The big ones exist only in the test.
@@ -600,6 +602,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **Advanced (T2) aircraft and ships** 🔒👁. The Hoverwright and Shipwright build theirs (B): the Skywright, Vulture, Falcon and Stormcrow; the Dockmaster, Tempest and Dreadnought. Every advanced fabricator also builds the Flak Cannon and the Siege Cannon. `-demo-stage airstrike`, `seabattle`, `harbor`.
     - [ ] Follow-up: the AI builds no Shipwrights, so it never gets the advanced naval factory, and it builds neither Flak nor Siege Cannons yet.
     - [ ] Follow-up: bombers hover and drop instead of making passes, the Stormcrow too.
+    - [ ] Follow-up: the AI sends its Laser Satellites past Tempests as if nothing on the ground could hit them.
+  - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
+    - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.
+    - [ ] Follow-up: walking titans push small units aside and don't crush them; check in PA which it is.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.

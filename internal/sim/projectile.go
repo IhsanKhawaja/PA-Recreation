@@ -199,10 +199,14 @@ func leadPoint(muzzle mathx.Vec3, t *Unit, speed float64) mathx.Vec3 {
 func (w *World) fire(u, t *Unit) { w.shoot(u, &u.Def.Weapon, false, t, hitCenter(t)) }
 
 // shoot fires u's weapon wp (its special one, or its main one) at unit t, or at
-// the point at when t is nil (a special shot at the ground).
+// the point at when t is nil (a special shot at the ground). A Stomp goes off
+// under u itself.
 func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.Vec3) {
 	from := muzzlePos(u, wp, at)
 	mask := uint8(wp.TargetLayers)
+	if wp.Stomp { // straight down: it hits nothing on the way, and its splash does the rest
+		at, t, mask = u.Pos, nil, 0
+	}
 	if wp.ProjectileSpeed <= 0 {
 		// The grid built at the start of updateCombat is current: nothing
 		// has moved yet this tick.
@@ -317,7 +321,7 @@ func (w *World) updateProjectiles() {
 			continue
 		}
 		if p.Age >= p.ToAim {
-			if p.Special && p.Target == 0 { // aimed at the ground: it goes off there, even where the land falls away behind
+			if p.Target == 0 && (p.Special || p.Layers == 0) { // aimed at the ground: it goes off there, even where the land falls away behind
 				w.burst(&p, p.Aim, nil)
 				continue
 			}

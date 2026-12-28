@@ -483,6 +483,7 @@ type DefInfo struct {
 
 	NeedsMetalSpot bool  // structure must be placed on a metal spot
 	Upgrades       DefID // the structure it may be built on top of, and replaces once finished
+	Becomes        DefID // the unit this structure turns into once finished (a titan's frame)
 	CanTransfer    bool  // accepts CmdTransfer (Phase 3, added after the others)
 
 	VisionRadius float64 // how far it sees for fog of war, world units (P1, used by G7)

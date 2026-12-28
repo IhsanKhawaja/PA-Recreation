@@ -190,7 +190,7 @@ func (a *App) handleInput(alpha float64) {
 		if in.del.open() { // the dialog is modal for keys: Enter confirms, the rest is swallowed
 			if cmd, ok := in.del.key(a.keys.ActionsFor(k), localPlayer); ok {
 				a.pending = append(a.pending, cmd)
-				a.alerts.noteDeleted(cmd.Units)
+				a.alerts.noteDeleted(deletableStructures(cmd.Units, a.curr.Units, a.catalog, localPlayer)) // a titan's frame may have got up meanwhile
 			}
 			continue
 		}
