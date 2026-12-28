@@ -168,7 +168,7 @@ func (w *World) pass(u, g, to *Unit) {
 	g.gate.busy = gap
 	to.gate.out++
 	c := u.combat
-	u.combat = combatState{cooldown: c.cooldown, burst: c.burst, special: c.special}
+	u.combat = combatState{cooldown: c.cooldown, burst: c.burst, special: c.special, second: gunState{cooldown: c.second.cooldown}}
 	u.Forward = out
 	r, cell := surfaceRadius(b, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell

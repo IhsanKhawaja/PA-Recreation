@@ -191,7 +191,8 @@ func (w *World) groundAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
 
 // updateBlasts sets off the death explosion (Def.Blast) of every unit that died
 // this tick, before removeDead takes them away. It hurts everyone near, friends
-// too, on purpose: PA spares them since 2025, Ihsan wants them hurt. A unit it kills that has a blast of its own goes off as well.
+// too, on purpose: PA spares them since 2025, Ihsan wants them hurt. A unit it
+// kills that has a blast of its own goes off as well.
 func (w *World) updateBlasts() {
 	indexed := false
 	for again := true; again; {

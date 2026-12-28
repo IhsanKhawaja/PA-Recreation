@@ -407,15 +407,15 @@ func TestQueuedOrdersStayOnTheirBody(t *testing.T) {
 	_ = b
 }
 
-// A commander's Uber Cannon goes on reloading on the other side, and a hidden
+// A commander's Uber Cannon and missiles go on reloading on the other side, and a hidden
 // enemy's body stays a secret.
 func TestTeleportDetails(t *testing.T) {
 	w, base, moon, a, _ := gateWorld(t)
 	c := spawn(t, w, defs.Commander, 1, at(w, base, 30, 0))
 	give(w, c, protocol.Command{Kind: protocol.CmdTeleport, Target: a.ID})
-	c.combat.special = 1000
-	if !stepUntil(w, 20*TickRate, func() bool { return c.Body == MoonID }) || c.combat.special < 500 {
-		t.Fatalf("body %d, special weapon ready in %d", c.Body, c.combat.special)
+	c.combat.special, c.combat.second.cooldown = 1000, 1000
+	if !stepUntil(w, 20*TickRate, func() bool { return c.Body == MoonID }) || c.combat.special < 500 || c.combat.second.cooldown < 500 {
+		t.Fatalf("body %d, special weapon ready in %d, second in %d", c.Body, c.combat.special, c.combat.second.cooldown)
 	}
 	w.removeUnit(c.ID)
 	hidden := spawnOn(t, w, defs.VehicleTank, 2, MoonID, moon.Neg())
