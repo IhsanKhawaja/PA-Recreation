@@ -393,7 +393,7 @@ func TestVision(t *testing.T) {
 		d := &All[i]
 		// Nothing sets off toward an enemy it can't see. Artillery
 		// shoots past what it sees: others or radar have to spot for it.
-		if v := d.Vision(); v <= 0 || v < d.SightRange && d.ID != Artillery && d.ID != VehicleMortar {
+		if v := d.Vision(); v <= 0 || v < d.SightRange && !slices.Contains([]protocol.DefID{Artillery, VehicleMortar, AdvArtillery, NavalBattleship}, d.ID) {
 			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
 		}
 		if got := Info(d).VisionRadius; got != d.Vision() {
@@ -425,6 +425,7 @@ func TestTurretedTable(t *testing.T) {
 		DefenseTurret: true, AATurret: true, Artillery: true, VehicleAA: true, VehicleTank: true,
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
+		AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {

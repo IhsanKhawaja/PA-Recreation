@@ -93,18 +93,23 @@ func TestBurst(t *testing.T) {
 	}
 }
 
-// A bomber whose target is gone before the last bomb reloads its whole stick.
+// A bomber whose target is gone before the last bomb has a whole stick again
+// after the time of a reload, and not before.
 func TestBurstCutShortReloads(t *testing.T) {
 	w, base := flatWorld()
 	b := spawn(t, w, defs.AirBomber, 1, base)
 	b.combat.burst = 2 // four of six bombs dropped, then nothing left to bomb
 	w.Step(nil)
 	wp := &b.Def.Weapon
-	if b.combat.burst != 0 || b.combat.cooldown != reloadTicks(wp.Reload) {
-		t.Fatalf("burst %d, cooldown %d after losing its target", b.combat.burst, b.combat.cooldown)
-	}
-	for range reloadTicks(wp.Reload) {
+	for range reloadTicks(wp.Reload) - 2 {
 		w.Step(nil)
+	}
+	if b.combat.burst != 2 {
+		t.Fatalf("burst %d before the reload's time is over", b.combat.burst)
+	}
+	w.Step(nil)
+	if b.combat.burst != 0 {
+		t.Fatalf("burst %d after a reload's time", b.combat.burst)
 	}
 	spawn(t, w, defs.EnergyStorage, 1, at(w, base, -80, 0))
 	w.Players[0].Energy.Stored = 1e5

@@ -105,6 +105,28 @@ func hull(c colorClass, width, length, bow, height float64) []modelPart {
 	}
 }
 
+// shift moves parts by dx along X.
+func shift(dx float64, parts []modelPart) []modelPart {
+	for i := range parts {
+		parts[i].at.X += dx
+	}
+	return parts
+}
+
+// tripleGuns is two sets of three barrels side by side at height y, from z
+// and length long; a negative length points them astern.
+func tripleGuns(y, z, length float64) []modelPart {
+	var out []modelPart
+	for _, x := range []float64{0.08, 0.15, 0.22} {
+		p := barrel(colDark, v(x, y, z), 0.022, math.Abs(length))
+		if length < 0 {
+			p = p.rotated(-90, 0, 0)
+		}
+		out = append(out, pair(p)...)
+	}
+	return out
+}
+
 // in tags parts with an animation group (anim.go) and returns them.
 func in(g partGroup, parts ...modelPart) []modelPart {
 	for i := range parts {
@@ -417,6 +439,75 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpRotor, pair(box(colDark, v(0.6, 0.755, -0.6), v(0.7, 0.02, 0.08)).rotated(0, 90, 0))...),
 	),
 
+	// Advanced aircraft: the Skywright has a longer body with tanks, a glowing
+	// lifter between the rotors on each side and two arms past its nose; the
+	// Vulture two big fans with claws hooked forward around its guns; the
+	// Falcon a nacelle and a long gun on both sides of its nose; the Stormcrow
+	// a slab with six engines and two tail booms.
+	"fab_air_adv": cat(
+		[]modelPart{
+			ball(colTeam, v(0, 0.62, -0.02), v(0.32, 0.24, 0.66)),
+			box(colDark, v(0, 0.68, 0.6), v(1.2, 0.07, 0.1)),
+			box(colDark, v(0, 0.68, -0.4), v(1.2, 0.07, 0.1)),
+			box(colGrey, v(0, 0.62, -0.02), v(1.0, 0.09, 0.2)),
+		},
+		pair(cyl(colGrey, v(0.13, 0.86, -0.5), 0.11, 0.6).rotated(90, 0, 0)),
+		pair(cyl(colTeamDark, v(0.57, 0.53, -0.02), 0.21, 0.16)),
+		pair(cyl(colGlow, v(0.57, 0.6, -0.02), 0.14, 0.1)),
+		pair(cyl(colTeam, v(0.73, 0.66, 0.6), 0.35, 0.06)),
+		pair(cyl(colTeam, v(0.73, 0.66, -0.64), 0.35, 0.06)),
+		in(grpRotor, pair(box(colDark, v(0.73, 0.74, 0.6), v(0.64, 0.02, 0.1)))...),
+		in(grpRotor, pair(box(colDark, v(0.73, 0.74, -0.64), v(0.64, 0.02, 0.1)).rotated(0, 90, 0))...),
+		in(grpArm, pair(cyl(colGrey, v(0.2, 0.42, 0.3), 0.06, 0.52).rotated(94, 0, 0))...),
+		in(grpArm, pair(cyl(colGrey, v(0.2, 0.4, 0.8), 0.055, 0.34).rotated(146, 0, 0))...),
+		in(grpArm, pair(ballR(colBuild, v(0.2, 0.08, 1.02), 0.09))...),
+	),
+	"gunship": cat(
+		[]modelPart{
+			ball(colTeam, v(0, 0.64, 0.05), v(0.28, 0.25, 0.5)),
+			wedge(colTeamDark, v(0, 0.52, 0.6), v(0.28, 0.18, 0.36)),
+			cyl(colDark, v(0, 0.68, -0.9), 0.08, 0.6).rotated(90, 0, 0),
+			box(colTeam, v(0, 0.7, -0.92), v(0.8, 0.04, 0.24)),
+			box(colGlow, v(0, 0.87, -0.06), v(0.05, 0.05, 0.4)),
+		},
+		pair(cyl(colGrey, v(0.6, 0.57, -0.08), 0.36, 0.1)),
+		pair(box(colTeam, v(0.6, 0.62, 0.35), v(0.8, 0.1, 0.18))),
+		pair(box(colTeamDark, v(0.99, 0.62, 0.0), v(0.14, 0.13, 0.5))),
+		pair(box(colTeam, v(0.98, 0.62, 0.52), v(0.13, 0.1, 0.62)).rotated(0, -8, 0)),
+		pair(cyl(colDark, v(0.2, 0.72, -0.56), 0.075, 0.4).rotated(90, 0, 0)),
+		in(grpRotor, pair(box(colDark, v(0.6, 0.69, -0.08), v(0.64, 0.02, 0.1)))...),
+		in(grpBarrel, pair(barrel(colDark, v(0.43, 0.5, 0.2), 0.065, 0.85))...),
+	),
+	"fighter_adv": cat(
+		[]modelPart{
+			cone(colTeam, v(0, 0.6, -0.7), 0.24, 1.8).rotated(90, 0, 0),
+			box(colTeamDark, v(0, 0.76, -0.2), v(0.14, 0.12, 0.8)),
+			cyl(colDark, v(0, 0.62, -0.95), 0.1, 0.3).rotated(90, 0, 0),
+		},
+		pair(box(colGrey, v(0.32, 0.6, -0.2), v(0.23, 0.23, 1.1))),
+		pair(cyl(colDark, v(0.32, 0.6, -0.98), 0.12, 0.3).rotated(90, 0, 0)),
+		pair(wedge(colTeam, v(0.75, 0.58, -0.32), v(0.06, 0.64, 1.08)).rotated(0, 0, -90)),
+		pair(wedge(colTeam, v(0.42, 0.88, -0.7), v(0.05, 0.46, 0.6)).rotated(0, 0, -16)),
+		in(grpBarrel, pair(barrel(colDark, v(0.355, 0.635, 0.3), 0.05, 0.7))...),
+		in(grpBarrel, pair(barrel(colGlow, v(0.355, 0.635, 0.5), 0.06, 0.08))...),
+	),
+	"bomber_adv": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.64, 0), v(0.4, 0.42, 1.1)),
+			ball(colTeamDark, v(0, 0.6, 0.55), v(0.2, 0.2, 0.42)),
+			box(colGrey, v(0, 0.64, 0), v(2.1, 0.09, 0.56)),
+			box(colGrey, v(0, 0.86, -0.05), v(0.2, 0.06, 0.8)),
+			box(colTeam, v(0, 0.74, -0.93), v(1.1, 0.05, 0.24)),
+		},
+		pair(box(colTeam, v(0.29, 0.64, 0), v(0.24, 0.26, 0.96))),
+		pair(box(colTeam, v(0.56, 0.65, -0.02), v(0.34, 0.12, 0.74))),
+		pair(cyl(colDark, v(0.525, 0.585, -0.5), 0.095, 1.0).rotated(90, 0, 0)),
+		pair(cyl(colDark, v(0.745, 0.59, -0.48), 0.085, 0.85).rotated(90, 0, 0)),
+		pair(cyl(colDark, v(0.945, 0.6, -0.44), 0.075, 0.68).rotated(90, 0, 0)),
+		pair(box(colDark, v(0.31, 0.7, -0.74), v(0.08, 0.08, 0.56))),
+		pair(box(colTeam, v(0.33, 0.9, -0.95), v(0.05, 0.36, 0.26)).rotated(0, 0, -8)),
+	),
+
 	// Naval: pointed hulls. The frigate has a bridge, mast and one turret;
 	// the destroyer is longer with a funnel and turrets fore and aft; the
 	// fabricator is short and wide with a crane.
@@ -453,6 +544,57 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			cyl(colTeam, v(0, 0.5, 0.2), 0.08, 0.85).rotated(50, 0, 0),
 			ballR(colBuild, v(0, 1.05, 0.85), 0.14),
 		),
+	),
+
+	// Advanced ships. The Dockmaster has two hulls, a wheelhouse across the
+	// stern and a gantry over the gap; the Tempest two great missiles on one
+	// launcher, a pyramid with a turning radar and a dish astern; the
+	// Dreadnought a tower between two turntables, each with two triple turrets.
+	"fab_ship_adv": cat(
+		shift(0.43, hull(colTeam, 0.34, 2.05, 0.4, 0.28)),
+		shift(-0.43, hull(colTeam, 0.34, 2.05, 0.4, 0.28)),
+		[]modelPart{
+			box(colGrey, v(0, 0.2, -0.56), v(0.6, 0.2, 0.84)),
+			box(colLight, v(0, 0.38, -0.66), v(0.8, 0.2, 0.46)),
+			box(colTeamDark, v(0, 0.56, -0.64), v(0.7, 0.18, 0.36)),
+		},
+		in(grpArm, pair(box(colGrey, v(0.43, 0.6, 0.22), v(0.14, 0.64, 0.3)))...),
+		in(grpArm,
+			box(colTeam, v(0, 0.96, 0.22), v(1.04, 0.13, 0.26)),
+			box(colTeamDark, v(0, 1.06, 0.34), v(0.2, 0.1, 1.05)),
+			ballR(colBuild, v(0, 0.84, 0.86), 0.13),
+		),
+		in(grpArm, pair(ballR(colBuild, v(0.2, 0.76, 0.2), 0.08))...),
+	),
+	"missile_ship": cat(
+		hull(colTeam, 0.76, 2.3, 0.7, 0.28),
+		[]modelPart{
+			box(colLight, v(0, 0.35, -0.45), v(0.6, 0.14, 0.6)),
+			box(colTeamDark, v(0, 0.61, -0.36), v(0.34, 0.38, 0.34)),
+			cyl(colGrey, v(0, 0.28, -0.93), 0.05, 0.16),
+			cyl(colGrey, v(0, 0.4, -0.92), 0.21, 0.05).rotated(-38, 0, 0),
+		},
+		in(grpRotor, box(colTeam, v(0, 0.92, -0.36), v(0.62, 0.22, 0.08))),
+		in(grpTurret, cyl(colGrey, v(0, 0.28, 0.42), 0.2, 0.24)),
+		in(grpBarrel, pair(cyl(colLight, v(0.155, 0.437, 0.06), 0.08, 0.82).rotated(64, 0, 0))...),
+		in(grpBarrel, pair(cone(colTeam, v(0.155, 0.796, 0.797), 0.08, 0.18).rotated(64, 0, 0))...),
+	),
+	"battleship": cat(
+		hull(colTeam, 0.78, 2.4, 0.8, 0.29),
+		[]modelPart{
+			box(colLight, v(0, 0.35, -0.1), v(0.62, 0.14, 0.58)),
+			box(colTeamDark, v(0, 0.49, -0.03), v(0.44, 0.14, 0.34)),
+			box(colLight, v(0, 0.7, 0), v(0.26, 0.3, 0.2)),
+			box(colTeam, v(0, 0.89, 0.02), v(0.36, 0.1, 0.24)),
+			cyl(colDark, v(0, 0.42, -0.29), 0.1, 0.36),
+		},
+		// Two triple turrets on each turntable; the aft one rests facing backward.
+		in(grpTurret, cyl(colGrey, v(0, 0.29, 0.54), 0.27, 0.08)),
+		in(grpTurret, pair(box(colTeam, v(0.146, 0.44, 0.53), v(0.2, 0.14, 0.36)))...),
+		in(grpBarrel, tripleGuns(0.477, 0.68, 0.56)...),
+		in(grpTurret2, cyl(colGrey, v(0, 0.29, -0.73), 0.27, 0.05)),
+		in(grpTurret2, pair(box(colTeam, v(0.146, 0.41, -0.72), v(0.2, 0.14, 0.36)))...),
+		in(grpBarrel2, tripleGuns(0.447, -0.87, -0.41)...),
 	),
 
 	// Economy and defense.
@@ -587,6 +729,30 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		),
 	),
 
+	// Flak Cannon: the AA Turret a story taller, with magazines on the corners,
+	// two stacked pairs of fat barrels and a big dish.
+	"flak_cannon": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.0, 0.22),
+			cyl(colGrey, v(0, 0.22, 0), 0.8, 0.22),
+			cyl(colTeam, v(0, 0.44, 0), 0.64, 0.34),
+		},
+		pair(box(colTeamDark, v(0.56, 0.3, 0.56), v(0.4, 0.38, 0.36)).rotated(0, 45, 0)),
+		pair(box(colTeamDark, v(0.56, 0.3, -0.56), v(0.4, 0.38, 0.36)).rotated(0, 135, 0)),
+		in(grpTurret,
+			box(colTeamDark, v(0, 0.98, -0.06), v(0.4, 0.44, 0.8)),
+			ballR(colGlow, v(0, 1.18, 0.22), 0.14),
+			cone(colGrey, v(0, 1.64, -0.2), 0.3, 0.16).rotated(-132, 0, 0),
+			cyl(colGrey, v(0, 1.15, -0.3), 0.05, 0.42),
+		),
+		in(grpTurret, pair(box(colTeam, v(0.62, 1.02, -0.04), v(0.16, 0.5, 0.64)))...),
+		in(grpTurret, cyl(colDark, v(0.57, 1.1, 0), 0.08, 1.14).rotated(0, 0, 90)), // axle
+		in(grpBarrel, pair(box(colTeam, v(0.375, 1.12, 0.04), v(0.24, 0.34, 0.5)).rotated(-30, 0, 0))...),
+		in(grpBarrel, pair(cyl(colDark, v(0.375, 1.18, -0.05), 0.065, 1.156).rotated(60, 0, 0))...),
+		in(grpBarrel, pair(cyl(colDark, v(0.375, 1.02, 0.05), 0.065, 1.156).rotated(60, 0, 0))...),
+		in(grpBarrel, pair(box(colGrey, v(0.375, 1.47, 0.63), v(0.17, 0.35, 0.12)).rotated(-30, 0, 0))...),
+	),
+
 	// Radar: a wide scanner turning on a mast over a hexagonal bunker.
 	"radar": cat(
 		[]modelPart{
@@ -611,6 +777,27 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpBarrel,
 			cyl(colDark, v(0, 0.75, 0.05), 0.13, 1.25).rotated(50, 0, 0),
 			cyl(colGrey, v(0, 1.45, 0.89), 0.17, 0.18).rotated(50, 0, 0),
+		),
+	),
+
+	// Siege Cannon: a stepped barrel as long as its emplacement is wide.
+	"siege_cannon": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.05, 0.2),
+			cyl(colGrey, v(0, 0.2, 0), 0.76, 0.14),
+		},
+		pair(box(colTeam, v(0.9, 0.22, 0), v(0.36, 0.44, 0.28))),
+		pair(box(colTeam, v(0.45, 0.22, 0.78), v(0.28, 0.44, 0.36)).rotated(0, 30, 0)),
+		pair(box(colTeam, v(0.45, 0.22, -0.78), v(0.28, 0.44, 0.36)).rotated(0, -30, 0)),
+		in(grpTurret, box(colTeamDark, v(0, 0.44, 0), v(1.0, 0.2, 1.0))),
+		in(grpTurret, pair(box(colTeam, v(0.35, 0.74, -0.08), v(0.15, 0.5, 0.56)))...),
+		in(grpBarrel,
+			cyl(colTeam, v(0, 0.532, -0.497), 0.22, 0.6).rotated(48, 0, 0),
+			cyl(colDark, v(0, 0.907, -0.081), 0.155, 0.5).rotated(48, 0, 0),
+			cyl(colDark, v(0, 1.2, 0.246), 0.105, 0.8).rotated(48, 0, 0),
+			cyl(colGrey, v(0, 1.67, 0.766), 0.14, 0.18).rotated(48, 0, 0),
+			cyl(colGlow, v(0, 1.05, 0.08), 0.17, 0.05).rotated(48, 0, 0),
+			cyl(colGlow, v(0, 1.12, 0.154), 0.17, 0.05).rotated(48, 0, 0),
 		),
 	),
 
@@ -688,6 +875,26 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		wedge(colTeam, v(-0.2, 0.34, 0.3), v(0.5, 0.4, 0.9)).rotated(0, 180, 0),
 		ballR(colBuild, v(-0.62, 0.3, -0.55), 0.09),
 	},
+	// Advanced Air Factory: a wide hangar with a second pad on its roof and a
+	// control tower, behind a pad ringed by four arms on carriages.
+	"air_factory_adv": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.04, 0.16),
+			cyl(colGrey, v(0, 0.16, 0.13), 0.58, 0.03),
+			cyl(colTeam, v(0, 0.19, 0.13), 0.34, 0.03),
+			box(colTeam, v(0, 0.7, -0.8), v(1.96, 0.2, 0.46)),
+			box(colGrey, v(0, 0.36, -0.94), v(1.8, 0.5, 0.14)),
+			box(colGrey, v(0, 0.36, -0.8), v(0.14, 0.5, 0.36)),
+			cyl(colDark, v(-0.52, 0.8, -0.8), 0.28, 0.1),
+			cyl(colTeam, v(-0.52, 0.9, -0.8), 0.17, 0.03),
+			cyl(colGrey, v(0.7, 0.8, -0.8), 0.12, 0.62),
+			box(colTeamDark, v(0.7, 1.52, -0.8), v(0.48, 0.26, 0.48)),
+			box(colGlow, v(0.7, 1.52, -0.8), v(0.5, 0.08, 0.5)),
+			box(colTeamDark, v(0.7, 1.71, -0.8), v(0.26, 0.12, 0.26)),
+		},
+		pair(box(colTeam, v(0.9, 0.36, -0.8), v(0.16, 0.5, 0.42))),
+		railArms(62), railArms(118),
+	),
 	"naval_factory": cat(
 		[]modelPart{
 			box(colDark, v(0, 0.26, -0.78), v(1.8, 0.52, 0.36)),
@@ -700,6 +907,28 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			ballR(colBuild, v(0, 1.05, 0.2), 0.09),
 		),
 		in(grpArm, pair(cyl(colGrey, v(0.72, 0.32, 0.2), 0.06, 0.85))...),
+	),
+
+	// Advanced Naval Factory: the same dock, its head inside a tall hall with
+	// stacks, under a double gantry with four nozzles.
+	"naval_factory_adv": cat(
+		[]modelPart{
+			box(colDark, v(0, 0.13, -0.88), v(2.1, 0.26, 0.36)),
+			box(colTeam, v(0, 0.64, -0.98), v(1.4, 0.8, 0.14)),
+			box(colTeamDark, v(0, 1.12, -0.72), v(2.0, 0.2, 0.62)),
+			box(colLight, v(-0.78, 1.4, -0.7), v(0.28, 0.4, 0.3)),
+		},
+		pair(box(colDark, v(0.82, 0.12, 0.16), v(0.46, 0.24, 1.76))),
+		pair(box(colTeam, v(0.83, 0.62, -0.72), v(0.36, 0.8, 0.64))),
+		pair(box(colTeamDark, v(0.83, 0.38, 0.92), v(0.34, 0.28, 0.24))),
+		pair(cyl(colGrey, v(0.36, 1.2, -0.84), 0.09, 0.42)),
+		in(grpArm, box(colTeam, v(0, 1.2, 0.06), v(1.9, 0.14, 0.12)), box(colTeam, v(0, 1.2, 0.42), v(1.9, 0.14, 0.12))),
+		in(grpArm, pair(box(colGrey, v(0.82, 0.68, 0.04), v(0.13, 0.9, 0.16)))...),
+		in(grpArm, pair(box(colGrey, v(0.82, 0.68, 0.44), v(0.13, 0.9, 0.16)))...),
+		in(grpArm, pair(cyl(colDark, v(0.17, 0.9, 0.24), 0.05, 0.3))...),
+		in(grpArm, pair(cyl(colDark, v(0.46, 0.9, 0.24), 0.05, 0.3))...),
+		in(grpArm, pair(ballR(colBuild, v(0.17, 0.86, 0.24), 0.075))...),
+		in(grpArm, pair(ballR(colBuild, v(0.46, 0.86, 0.24), 0.075))...),
 	),
 
 	// Orbital: a rocket on a pad; a satellite fighter with solar wings; the
@@ -741,6 +970,20 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		cyl(colGrey, v(-0.175, 0.42, 0.303), 0.04, 0.5).rotated(0, 240, -143),
 	},
 })
+
+// railArms is a pair of the advanced air factory's arms: carriages on the
+// pad's rail, yaw degrees to either side of straight ahead, reaching over the
+// middle.
+func railArms(yaw float64) []modelPart {
+	s, c := math.Sincos(yaw * math.Pi / 180)
+	at := func(r, y float64) mathx.Vec3 { return v(r*s, y, 0.13+r*c) }
+	return in(grpArm, cat(
+		pair(box(colTeamDark, at(0.757, 0.23), v(0.22, 0.14, 0.16)).rotated(0, yaw, 0)),
+		pair(cyl(colGrey, at(0.757, 0.28), 0.045, 0.34).rotated(-38, yaw, 0)),
+		pair(cyl(colGrey, at(0.55, 0.55), 0.04, 0.25).rotated(-122, yaw, 0)),
+		pair(ballR(colBuild, at(0.34, 0.42), 0.055)),
+	)...)
+}
 
 // visualScale draws a model bigger (or smaller) than its def radius implies,
 // without touching the sim radius (V7: the raider was hard to see; the sniper

@@ -1475,6 +1475,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** the far-away wreck of a unit with a thin mast lost a fifth of its outline (`TestRuin` caught it). A fresh review played the AI with the tier against the AI without it, which no sweep of equals would show: starting early lost games. It now waits for a big income, so few matches get there.
 - **Steering:** none, overnight round.
 
+## 2026-12-28 - Advanced (T2) aircraft and ships
+- **Task:** the other half of the second tier: eleven defs, all numbers from Planetary Annihilation.
+- **Worked:** `TestAdvancedWeapons` puts every advanced weapon in front of its typical target at the distance it should manage. It covers shells over the horizon (560 away on a planet of radius 500), missiles into orbit and flak in one table.
+- **Client:** the Dreadnought's two turntables each keep to their own arc (`mountArc`), so no gun swings through the bridge.
+- **Went wrong / limits:** the table's targets stood still, so it missed that a Tempest never hit a passing plane: shots led their target along a straight line, off the round planet. A fresh review measured it. Shots now lead along the curve, bombers keep the bombs they have left when a target gets away, and a bomber without energy flies on instead of parking over the enemy. One muzzle per def means twin guns fire from the right-hand one in the simulation.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 07:00 — Small client leftovers
 - **Session/branch:** client/leftovers (cloud thread)
 - **What was built:** The help line says what the mouse and keys do right now (`helpline.go`): it changes with the view, the selection and an armed order, and fits the default window. "Unit lost" also comes up for units killed in one shot; before, a unit had to be hurt first. A click on an alert banner turns the camera to where it happened. A ring closes in on every spot or target you give an order for (`clickpulse.go`). `-yaw` and `-pitch` work again in screenshots. Classic draws ground marks the fast way too, so the slow way and `-fast` are gone. The stray `defs.go-E` is deleted, and TASKS.md no longer lists finished work as open.

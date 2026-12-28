@@ -108,6 +108,20 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleMortar:        {shapeSquare, glyphMortar, true},
 	defs.VehicleFlame:         {shapeSquare, glyphFlame, true},
 
+	defs.AdvAATurret:     {shapeHexagon, glyphArrow, true},
+	defs.AdvArtillery:    {shapeHexagon, glyphMortar, true},
+	defs.AdvAirFactory:   {shapeHexagon, glyphFactoryAir, true},
+	defs.AdvNavalFactory: {shapeHexagon, glyphFactoryNaval, true},
+
+	defs.AdvAirFabricator: {shapeTriangle, glyphPlus, true},
+	defs.AirGunship:       {shapeTriangle, glyphDoubleBar, true},
+	defs.AdvAirFighter:    {shapeTriangle, glyphArrow, true},
+	defs.AdvAirBomber:     {shapeTriangle, glyphDownArrow, true},
+
+	defs.AdvNavalFabricator: {shapeHull, glyphPlus, true},
+	defs.NavalMissile:       {shapeHull, glyphUpChevron, true},
+	defs.NavalBattleship:    {shapeHull, glyphDotArc, true},
+
 	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
 	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},
 	defs.OrbitalLander:  {Shape: shapeRing, Glyph: glyphDot},

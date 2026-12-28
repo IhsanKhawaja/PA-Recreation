@@ -80,6 +80,10 @@ var modelRigs = map[protocol.DefID][]rigOverride{
 	"naval_factory":       {{group: grpArm, pivot: v(0, 0, 0.2), axis: v(0, 0, 1), slide: true}},    // gantry runs along the dock
 	"fab_vehicle_adv":     {{group: grpArm, pivot: v(0, 0.63, -0.36), axis: v(0, 1, 0)}},            // crane slews
 	"vehicle_factory_adv": {{group: grpArm, pivot: v(0, 0, 0.2), axis: v(0, 0, 1), slide: true}},    // bridge crane runs along the bay
+	"fab_air_adv":         {{group: grpArm, pivot: v(0, 0.42, 0.36), axis: v(1, 0, 0)}},             // both shoulders
+	"air_factory_adv":     {{group: grpArm, pivot: v(0, 0, 0.13), axis: v(0, 1, 0)}},                // arms ride the rail around the pad
+	"fab_ship_adv":        {{group: grpArm, pivot: v(0, 0.3, 0.22), axis: v(0, 0, 1), slide: true}}, // gantry rides along both hulls
+	"naval_factory_adv":   {{group: grpArm, pivot: v(0, 0, 0.24), axis: v(0, 0, 1), slide: true}},   // gantry runs along the dock
 }
 
 // defaultRig derives a group's pivot and axis from its bounds: legs swing
@@ -484,7 +488,7 @@ func computePose(m *model, in animInput, out *animPose) {
 	out.spin = identity
 	if m.rig[grpRotor].used {
 		hz := rotorHz
-		if in.motion == motionNone {
+		if in.motion == motionNone || in.motion == motionNaval { // machinery, a ship's radar
 			hz = extractorHz
 		}
 		out.spinA = 2 * math.Pi * math.Mod(in.clock*hz+in.phase, 1)
@@ -537,15 +541,15 @@ func (s *animState) reset() {
 }
 
 // shotReach is how far (world units) a new projectile can be from its
-// shooter's previous position: the fastest projectile's one-tick flight
-// (400/s at 20 Hz) plus slack.
-const shotReach = 30.0
+// shooter's previous position: the longest guns' muzzles are 26 from the
+// middle of their unit, and a shot flies up to 20 more in its first tick.
+const shotReach = 46.0
 
 // findShooters appends to out the units in prev that most likely fired the
 // projectiles new in curr, and returns out sorted. The snapshot does not
 // name a projectile's shooter, but the sim spawns it at the shooter's
-// position and then moves it one tick, so the nearest same-owner unit on
-// the same body within shotReach of it is the shooter. Hitscan weapons
+// position and then moves it one tick, so the nearest same-owner unit of its
+// kind on the same body within shotReach of it is the shooter. Hitscan weapons
 // leave no projectile and are not detected. Pure.
 func findShooters(prev, curr protocol.Snapshot, out []protocol.EntityID) []protocol.EntityID {
 	j := 0
@@ -559,7 +563,7 @@ func findShooters(prev, curr protocol.Snapshot, out []protocol.EntityID) []proto
 		best, bestD := protocol.EntityID(0), shotReach*shotReach
 		for k := range prev.Units {
 			u := &prev.Units[k]
-			if u.Owner != p.Owner || u.Body != p.Body {
+			if u.Owner != p.Owner || u.Body != p.Body || p.From != "" && u.Def != p.From {
 				continue
 			}
 			if d := u.Pos.Sub(p.Pos).LenSq(); d < bestD {
@@ -700,6 +704,11 @@ const (
 	numTurretIdx   = 2    // grpTurret, grpTurret2
 )
 
+// mountArc is how far a def's turrets can turn from rest to either side,
+// radians, where their guns are too long to pass the ship's bridge; the others
+// turn all the way round.
+var mountArc = map[protocol.DefID]float64{"battleship": 105 * math.Pi / 180}
+
 // turretGroups are the groups unitAnim.aim[i] drives.
 var turretGroups = [numTurretIdx]partGroup{grpTurret, grpTurret2}
 
@@ -822,6 +831,13 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 			yaw, pitch := aimAt(v.xform, g.pivot, at)
 			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch - lookRestPitch[v.state.Def]}
 		}
-		a.aim[i] = stepTurret(a.aim[i], want, has, a.lost, v.turn, dt, t == grpTurret)
+		arc := mountArc[v.state.Def]
+		if arc > 0 && math.Abs(want.yaw) > arc {
+			want = turretAim{} // left to the other mount
+		}
+		a.aim[i] = stepTurret(a.aim[i], want, has, a.lost, v.turn, dt, t == grpTurret && arc == 0)
+		if arc > 0 {
+			a.aim[i].yaw = mathx.Clamp(a.aim[i].yaw, -arc, arc) // a turning hull can't push the guns through the bridge
+		}
 	}
 }
