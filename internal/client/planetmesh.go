@@ -34,9 +34,17 @@ type planetMesh struct {
 }
 
 // newPlanetMesh builds and uploads the mesh. It must run after the window is
-// open. moon greys the land (moonLand) so a moon is easy to tell from the
-// home planet.
+// open.
 func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh {
+	pm := buildPlanetMesh(td, moon)
+	pm.upload(l)
+	return pm
+}
+
+// buildPlanetMesh is the part of newPlanetMesh that needs no window and runs on
+// any goroutine. moon greys the land (moonLand) so a moon is easy to tell from
+// the home planet.
+func buildPlanetMesh(td protocol.TerrainData, moon bool) *planetMesh {
 	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1, liftHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
 	pm.surface = make([]float64, len(td.Cells))
@@ -51,6 +59,15 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh 
 		cols := make([]uint8, 4*len(ch.cell))
 		tileColors(cols, ch, pm.cellCol, nil)
 		pm.colors = append(pm.colors, cols)
+	}
+	pm.placeMetal()
+	return pm
+}
+
+// upload sends the mesh to the graphics card.
+func (pm *planetMesh) upload(l *lighting) {
+	for i := range pm.chunks {
+		ch, cols := &pm.chunks[i], pm.colors[i]
 		// Upload from a standalone Mesh: cgo checks the whole allocation
 		// behind the pointer, and a Mesh inside planetMesh would sit next to
 		// other (unpinned) Go pointers ("Go pointer to unpinned Go pointer").
@@ -66,9 +83,6 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh 
 		pm.meshes = append(pm.meshes, *mesh)
 	}
 	pm.material = newBorrowedMaterial(l.plain)
-
-	pm.placeMetal()
-	return pm
 }
 
 // placeMetal stands the metal spot markers on the drawn ground.

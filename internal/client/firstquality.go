@@ -95,7 +95,7 @@ func (a *App) trialFrame() {
 	if !t.on {
 		return
 	}
-	if !a.menuOn() { // the player was faster: try again next time, unless another setting was saved meanwhile
+	if !a.menuOn() || a.menu.top() == mmDesign || a.menu.design.backdrop { // the player was faster, or the battle is gone: try again next time, unless another setting was saved meanwhile
 		t.on = false
 		return
 	}
