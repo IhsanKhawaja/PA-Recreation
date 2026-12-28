@@ -1,6 +1,6 @@
 # The detailed look: Low and High graphics
 
-On `experiment/look-test`, not merged. Every unit, building, the ground, the sky and the effects have a new
+Every unit, building, the ground, the sky and the effects have a new
 look, made entirely in code. The original look is still there as Classic.
 
 ## Try it
@@ -85,11 +85,3 @@ Full tables: `experiment/look-test-results`. **Only this Mac was measured. Low h
 - Water does not mirror units. The home planet is the only body with biomes; the moon has boulders. Lava is only for looks. The panels and icons keep their old style.
 - Classic still sends ground decals corner by corner; `-fast` fixes that with the same picture and could
   become the default.
-
-## Needs Ihsan before it can merge
-
-`CLAUDE.md` says "Art: primitive shapes only … No asset pipeline yet." Agents don't edit that file. Proposed:
-
-> - Art: models, textures and ground are generated in Go (`internal/client/lookgen`), colored by team, with
->   three detail levels. Low and High settings; Low must stay as fast as the old look. No asset files from
->   anyone else without asking first.
