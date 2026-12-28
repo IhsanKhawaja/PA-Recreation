@@ -324,3 +324,59 @@ differs). Only the mp4s are committed.
 | `match-low.mp4` | 840 | 14.0 s | 17 MB |
 | `battle-high.mp4` | 1140 | 19.0 s | 24 MB |
 | `battle-low.mp4` | 1140 | 19.0 s | 24 MB |
+
+## Look test round 6: experiment/look-test 8d866c8 ("Low: no far bushes")
+
+Commit 8d866c8 exactly (the newest on the branch; its message does not start with "measure:"), following its
+`docs/looktest/MEASURE.md` ("round 6, livelier planets"). Built with `go build -o /tmp/orbitfall-look ./cmd/game` in
+its own worktree; same Mac, same settings file S (vsync off, `fps_cap` 0, MSAA on), 1280x800 window. Files are
+in `round6-8d866c8/`. Every run exited with status 0, and no log has a panic.
+
+One change from the file as written: the `-demo-quality` run was given a copy of S, not S itself, because in
+rounds 3 and 4 that run wrote `"quality":"high"` into its settings file, which would have changed S for the later
+runs. This time the copy came back without a `quality` value, so S would not have changed either way.
+
+### 1. Speed (one run each; anything under 90 FPS repeated once)
+
+| run | timed frames | units | frame time | FPS |
+|---|---|---|---|---|
+| `match-high` | 1190 | 121 | 6.42 ms | 155.8 |
+| `match-low` | 1190 | 121 | 2.11 ms | 473.4 |
+| `high-war-base` | 440 | 35 | 11.84 ms | **84.5** |
+| `high-war-base`, repeat | 440 | 35 | 11.93 ms | **83.8** |
+| `high-jungle` | 390 | 2 | 5.87 ms | 170.2 |
+| `low-jungle` | 390 | 2 | 0.78 ms | 1281.9 |
+| `high-orbit` | 390 | 2 | 8.72 ms | 114.6 |
+
+`high-war-base` is the only run under 90 FPS, in both tries. In round 5 the same run was 11.52 ms (86.8 FPS),
+so it is about 0.4 ms slower with the livelier planets. The match on High is unchanged (6.45 → 6.42 ms).
+
+Loading times printed by the `-demo-quality low,high` run (`quality.png`):
+
+```
+quality low loaded in 0.61 s
+quality high loaded in 0.85 s
+```
+
+Round 4 had 0.54 s for Low and 0.79–0.80 s for High.
+
+### Pictures
+
+I looked at `high-jungle.png`, `low-jungle.png`, `high-orbit.png` and a frame of the site clip; they show what
+the file describes (dense jungle with trees and palms, the planet from orbit with biomes, snow, lava and rivers,
+and a building site in the jungle). `low-jungle.png` has a plain gradient sky with no clouds, while High has
+clouds; I have not checked whether Low is meant to have clouds.
+
+### 2. Clips
+
+All joined as in earlier rounds with a small Swift program using macOS's built-in AVFoundation (nothing
+installed): H.264, 1280x800, 60.00 fps measured, every frame 1/60 s apart, every consecutive pair differs.
+
+| file | frames | length | size |
+|---|---|---|---|
+| `tour-high.mp4` | 1440 | 24.0 s | 30 MB |
+| `site-high.mp4` | 660 | 11.0 s | 14 MB |
+| `match-high.mp4` | 1440 | 24.0 s | 29 MB |
+
+Only the mp4s are committed. This round's PNG frames were deleted after joining. (Frames from rounds 1 to 5 are
+still in the measuring session's scratch folder; deleting them was refused then.)
