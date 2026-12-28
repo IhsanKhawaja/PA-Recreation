@@ -223,6 +223,17 @@ var stages = []struct {
 			}
 		}
 	}},
+	// The same from the launch on, for a clip.
+	{"launch", func(s *stage) {
+		a := s.put(defs.NukeLauncher, s.me, -260, -40, 0, 0)
+		s.w.Unit(a).Ammo = 1
+		for i := range 90 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy, defs.VehicleAssault}[i%3], s.enemy, float64(i/10)*20-80, float64(i%10)*20-90, 200, 0)
+		}
+		s.put(defs.AdvVehicleFactory, s.enemy, 60, 120, 0, 0)
+		s.order(protocol.CmdSpecial, s.me, 0, 0, a)
+		s.look(-330, 170, -260, -70, 10)
+	}},
 	// The rest of the basic roster in a fight (R7).
 	{"skirmish", func(s *stage) {
 		var ids []protocol.EntityID
