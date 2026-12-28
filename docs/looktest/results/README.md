@@ -155,3 +155,71 @@ measured, every frame 1/60 s apart, all 1199 consecutive frame pairs differ, 25 
 Low is now faster than classic without `-fast`. High at 500 units still costs about 12.5–13 ms on the baseline
 scene, close to round 1; the staged High scenes went from 8.6–9.8 ms to 7.5–9.6 ms.
 In the `-fast` screenshot of the baseline scene the visible units are all there (`s1-classicfast-d1.5-run1.png`).
+
+## Look test round 3: experiment/look-test 5f95886 ("measure: round 3, full upgrade with all models and effects")
+
+Built and run the same way (same Mac, settings file S, own worktree). S2 is S plus `"resolution":"1920x1080"`.
+Every command in that commit's `docs/looktest/MEASURE.md` was run as written; nothing was skipped. Files are in
+`measure-5f95886/`. Every run exited with status 0, and no log has a panic.
+
+### 1. Same scene as the baseline (`-fakeunits 500`, 501 units, 1280x800)
+
+| look | -dist | run 1 | run 2 | mean |
+|---|---|---|---|---|
+| classic | 3.2 | 9.57 ms (104.5) | 9.43 ms (106.0) | **9.50 ms (105.3)** |
+| classic | 1.5 | 10.98 ms (91.0) | 10.97 ms (91.1) | **10.98 ms (91.1)** |
+| low | 3.2 | 8.22 ms (121.7) | 8.10 ms (123.5) | **8.16 ms (122.5)** |
+| low | 1.5 | 8.33 ms (120.0) | 8.32 ms (120.2) | **8.32 ms (120.1)** |
+| high | 3.2 | 11.63 ms (86.0) | 11.62 ms (86.1) | **11.62 ms (86.0)** |
+| high | 1.5 | 15.85 ms (63.1) | 15.85 ms (63.1) | **15.85 ms (63.1)** |
+
+### 2. Real match, two AIs, seed 5 (`-demo-match 7.8`, 1190 timed frames, about 120 units)
+
+S2 asks for 1920x1080; the real window was **1728 x 980** (limited by the display).
+
+| look | window | run 1 | run 2 | mean |
+|---|---|---|---|---|
+| classic | 1280x800 | 5.74 ms (174.1) | 5.63 ms (177.7) | **5.69 ms (175.9)** |
+| classic | 1728x980 | 5.83 ms (171.5) | 5.72 ms (174.8) | **5.78 ms (173.2)** |
+| low | 1280x800 | 5.87 ms (170.4) | 5.68 ms (175.9) | **5.78 ms (173.2)** |
+| low | 1728x980 | 6.19 ms (161.5) | 6.08 ms (164.5) | **6.13 ms (163.0)** |
+| high | 1280x800 | 14.38 ms (69.5) | 14.28 ms (70.0) | **14.33 ms (69.8)** |
+| high | 1728x980 | 14.47 ms (69.1) | 14.43 ms (69.3) | **14.45 ms (69.2)** |
+
+### 3. Staged battle (one run each, 35 units, 440 timed frames, 1280x800)
+
+| look | war | war-low | war-base | war-top | fleet |
+|---|---|---|---|---|---|
+| low | 10.76 ms (92.9) | 10.43 ms (95.8) | 11.05 ms (90.5) | 11.13 ms (89.9) | 11.31 ms (88.4) |
+| high | 18.01 ms (55.5) | 18.76 ms (53.3) | 18.88 ms (53.0) | 16.22 ms (61.7) | 14.84 ms (67.4) |
+
+### 4. Loading times (`-demo-quality low,high,classic,high,low,high`, on a copy of S)
+
+```
+quality low loaded in 0.53 s
+quality high loaded in 0.82 s
+quality classic loaded in 0.07 s
+quality high loaded in 0.79 s
+quality low loaded in 0.52 s
+quality high loaded in 0.79 s
+```
+
+The copy of S ended with `"quality":"high"` written into it.
+
+### 5. Clips
+
+All joined as before (H.264, 1280x800, 60.00 fps measured, every frame 1/60 s apart, every consecutive pair
+differs). Only the mp4s are committed.
+
+| file | frames | length | size |
+|---|---|---|---|
+| `match-high.mp4` | 1680 | 28.0 s | 35 MB |
+| `match-low.mp4` | 840 | 14.0 s | 18 MB |
+| `battle-high.mp4` | 600 | 10.0 s | 13 MB |
+
+### Round 3 in short
+
+- Baseline scene, 500 units: classic 9.5 / 11.0 ms (unchanged), Low 8.2 / 8.3 ms, High 11.6 / 15.9 ms (at -dist 3.2 / 1.5).
+- Real match: classic 5.7 ms, Low 5.8 ms, High 14.3 ms (about 70 FPS); the bigger window adds at most 0.4 ms.
+- Staged battle: Low 10.4–11.3 ms; High 14.8–18.9 ms, so High drops under 60 FPS (53–56) in the three `war` views at 1280x800.
+- Switching quality live: High loads in 0.79–0.82 s, Low in 0.52–0.53 s, classic in 0.07 s.
