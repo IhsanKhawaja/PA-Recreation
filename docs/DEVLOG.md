@@ -1409,6 +1409,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Lighter models for big armies (#169) were built and dropped: after the texture fix (#171) the graphics card has time to spare, and models that keep every light and stripe hardly get lighter.
 - **How I steered / corrected the agent:** —
 
+## 2026-12-28 03:35 — Horde speed: wrecks in the timing, last Mac round
+- **Session/branch:** tools/horde-last (cloud thread)
+- **What was built:** Timed runs report how many wrecks are in view, and `-perf-skip wrecks` leaves them out. `docs/measure/MEASURE.md` is now the list to run after any change to drawing or simulation. `docs/TASKS.md` has the round's choices.
+- **What worked:** After a minute of 1,000 small units fighting, 3,700 wrecks lie in view and send four times the triangles of the living, which the timing didn't show before.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** —
+
 ## 2026-12-28 - AI-3: sieges, storage and stockpiles
 - **Task:** second and third item of the overnight AI round: artillery against turrets, and storage when metal is near its cap.
 - **Sieges:** a wave that meets turrets sends its Lobbers (range 140) at them and keeps everyone else out of the towers' reach (110). Land army only, against a commander behind 6, 16 or 40 Laser Towers (20 seeds each, before / after): 13 / 12, 26 / 22 and 78 / 23 units lost; the ring of 40 falls after 9.3 min instead of 12.1.
