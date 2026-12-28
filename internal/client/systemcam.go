@@ -157,7 +157,7 @@ func (a *App) camera3D() rl.Camera3D {
 	if a.lookCam != nil { // staged look shots (lookstage.go)
 		return *a.lookCam
 	}
-	c := a.cam.Camera3D()
+	c := a.overGround(a.cam.Camera3D())
 	if a.sys.mix > 0 {
 		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)
 	}

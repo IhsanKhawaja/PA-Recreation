@@ -35,7 +35,7 @@ const (
 	spawnSamples         = 64
 	spawnNearSamples     = 128                               // samples from the cluster rings (M3): fewer good pairs there, so look harder
 	spawnMinAngle        = 0.8 * math.Pi                     // 144°: starts stay roughly antipodal
-	spawnClusterMinAngle = 0.7 * math.Pi                     // 126° for starts next to clusters: with 4–8 clusters few pairs reach 144°, and those few are often lopsided
+	spawnClusterMinAngle = 0.7 * math.Pi                     // 126° for starts next to clusters: with the 4–8 clusters of a two-player map few pairs reach 144°, and those few are often lopsided
 	spawnClose           = 150.0                             // metal spots this close (on the same landmass) count double (the opening's reach)
 	spawnNear            = 300.0                             // ... this close count fully
 	spawnFar             = 500.0                             // ... and half from here down to spawnNear

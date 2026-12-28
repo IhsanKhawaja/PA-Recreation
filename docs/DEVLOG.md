@@ -1435,7 +1435,20 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Storage:** the AI builds one Metal Storage when six factories run and metal is about to go to waste. Its "metal is piling up" checks now compare with the commander's storage, or +20,000 capacity would have switched them off. A large stockpile gets more than six land factories and the power plants to run them.
 - **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, wins 17-23 / 18-22, mean length 14.8 / 14.4 min, even until 11.8 / 11.0 min, units attacking a base at once 15.5 / 15.6. Starting with 20,000 metal (20 seeds): builds ran short of energy 39% / 3% of the time, most units alive at once 185 / 171.
 - **Went wrong:** I first measured sieges as useless and dropped them. The review found that ships had broken the test fort from the sea, in the test and in my measurements. Without ships, aircraft and satellites the difference was plain. Building the storage after two factories stopped all waste and still lost 46 of 80 games to the AI without it. A second review found a wave besieging two turrets in turn forever, and one that called itself beaten at its own siege line.
+
+## 2026-12-28 - MN-4: enough metal for 3 and 4 players
+- **Task:** fairer 4-player starts on Large maps, where 5 of 40 seeds missed the limit because there were 4 metal clusters for 4 starts.
+- **Worked:** with 3 or 4 players the home planet has at least three metal clusters each (`planet.Params.MinClusters`), so 72 spots for four on Large instead of 24. Worst score gap over 40 seeds: 3.17 before, 0.66 now on Large, 0.63 on Medium, 0.66 on Small (limit 0.75). Two clusters each still missed it on one seed (0.88). One and two players keep the maps they had, to the cell.
+- **Numbers (4 AIs, Large, 12 seeds, main / branch):** unfinished 0 / 0, mean length 14.7 / 15.3 min, even until 12.0 / 14.2 min, most units alive at once 177 / 244 on average and 225 / 400 at most.
+- **Went wrong:** nothing much; the fair-start test over all sizes took 26 s a case, so the suite runs 12 seeds on the two larger ones.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 04:20 — The camera stays above the hills
+- **Session/branch:** client/cam-ground (cloud thread)
+- **What was built:** Fully zoomed in, the camera hung five units over the planet's average radius, and over hills and plateaus that is under the ground: the world showed from below, upside down. Now it rides at least four units over the ground (`camground.go`), and starts climbing before a cliff so it doesn't jump up it.
+- **What worked:** The horde test's close-up of small units, wrong since round 1, shows the battle. Views from farther out are the same to the pixel.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** —
 
 ## 2026-12-28 - AI-4: one rival at a time
 - **Task:** the AI went for the nearest enemy start, whoever that was, and with three or four players it knew of only one enemy at a time.
