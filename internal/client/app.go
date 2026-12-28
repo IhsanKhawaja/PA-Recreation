@@ -643,7 +643,9 @@ func (a *App) draw(alpha float64) {
 		if high {
 			a.look.setGain(overlayGain)
 		}
-		a.drawUnits()
+		if !a.skips("units") {
+			a.drawUnits()
+		}
 		a.perf.lap(perfBodies)
 		if a.lookOn() {
 			a.look.drawWater(a, alpha)

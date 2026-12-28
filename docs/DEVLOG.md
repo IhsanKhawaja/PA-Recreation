@@ -1351,6 +1351,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** the reviewer found that a bomber interrupted after five bombs never refilled its stick, and that missed shells were drawn bursting on their target; both fixed. Smoke trails stop when the effects are half full, so big battles keep their explosions. Frame rates are not measured on a graphics card yet. Bombers still hover instead of flying passes, so the Anvil keeps our range of 50 and a guessed scatter. The camera of the older demos jumps to the commander (G13), hence the new staged camera.
 - **Steering:** none, overnight round.
 
+## 2026-12-28 - Marks of a selected army
+- **Task:** third fix after the horde test. With a whole army of 500 selected, the rings, order lines and sight outline took 15.5 ms of every frame on the M5 Pro (40 FPS instead of 95).
+- **Worked:** a ring 9 pixels wide had 80 points, each found on the ground separately. Rings and lines now get only the points that show at their distance (never more than 0.4 pixels off in a window 700 pixels high, about one on a 4K screen), all cores find them, and the sight outline of more than 40 units is worked out in the background (`internal/client/decalcrowd.go`, `visionoutlinedraw.go`).
+- **Also:** the timing report says how many triangles each part draws, and `-perf-skip` leaves parts out, which is the only way to see what each costs the graphics card.
+- **Steering:** none during the task.
+
 ## 2026-12-28 - R3 and R4: Uber Cannon, energy per shot, the commander's death
 - **Task:** second item of the Titans combat round. Both specs are in PA_UNITS section 12; the numbers come from palobby's unit data.
 - **Worked:** a def can have a second, `Special` weapon that fires on an order (`CmdSpecial`), any weapon can cost energy (`EnergyPerShot`), and a def can explode when it dies (`Blast`). The order goes in front of the unit's others, so a commander that is building shoots and goes back to work. The computer player uses the cannon on groups. `-demo-stage uber` and `-demo-stage blast` show them.

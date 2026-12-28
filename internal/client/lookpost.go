@@ -126,6 +126,10 @@ func (p *lookPost) end(a *App, scale float64) {
 	lens := [4]float32{float32(rl.GetCullDistanceNear()), float32(rl.GetCullDistanceFar()), float32(math.Tan(float64(cam.Fovy) * math.Pi / 360)), float32(p.w) / float32(p.h)}
 	bindTexture(unitScene, p.scene.Texture.ID)
 	bindTexture(unitDepth, p.depth)
+	if a.skips("glow") {
+		p.finish(scale, lens, p.bloomUp[0])
+		return
+	}
 	p.pass(&p.aoFS, &p.ao[0], lens)
 	bindTexture(unitAux, p.ao[0].Texture.ID)
 	p.pass(&p.blurFS, &p.ao[1], lens)
@@ -141,9 +145,14 @@ func (p *lookPost) end(a *App, scale float64) {
 		p.pass(&p.upFS, &p.bloomUp[i], lens)
 		last = p.bloomUp[i]
 	}
+	p.finish(scale, lens, last)
+}
+
+// finish turns the light buffer into the picture.
+func (p *lookPost) finish(scale float64, lens [4]float32, glow rl.RenderTexture2D) {
 	bindTexture(unitScene, p.scene.Texture.ID)
 	bindTexture(unitAux, p.ao[1].Texture.ID)
-	bindTexture(unitShadow0, last.Texture.ID)
+	bindTexture(unitShadow0, glow.Texture.ID)
 	rl.SetShaderValue(p.finalFS.Shader, p.finalFS.ssaa, []float32{float32(scale)}, rl.ShaderUniformFloat)
 	p.pass(&p.finalFS, nil, lens)
 }
