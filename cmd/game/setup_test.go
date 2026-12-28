@@ -76,7 +76,10 @@ func TestSetupLanding(t *testing.T) {
 		g.Step(nil)
 	}
 	s := view.Snapshot()
-	if !s.Landing.On || len(s.Units) != 0 || s.Landing.Zones[0].Chosen || !s.Landing.Zones[1].Chosen || !s.Landing.Zones[2].Chosen {
+	if len(s.Landing.Zones) != 1 {
+		t.Fatalf("the player sees %d landing zones, want its own alone", len(s.Landing.Zones))
+	}
+	if all := w.Snapshot().Landing.Zones; !s.Landing.On || len(s.Units) != 0 || all[0].Chosen || !all[1].Chosen || !all[2].Chosen {
 		t.Fatalf("after 2 seconds: landing %v, %d units", s.Landing.On, len(s.Units))
 	}
 	z := s.Landing.Zones[0]

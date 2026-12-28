@@ -165,8 +165,8 @@ func TestEnergyPerShotGoesToLowestIDs(t *testing.T) {
 	}
 }
 
-// The commander's guns reach what R3 says: the main gun ground and sea only,
-// the Uber Cannon aircraft too.
+// The commander's guns have PA's numbers and reach what they should: the main gun
+// ground and sea only, the Uber Cannon aircraft too, the missiles only those.
 func TestCommanderLoadout(t *testing.T) {
 	d := defs.Get(defs.Commander)
 	if d.Weapon.TargetLayers.Has(protocol.LayerAir) || !d.Weapon.TargetLayers.Has(protocol.LayerNaval) {
@@ -174,6 +174,9 @@ func TestCommanderLoadout(t *testing.T) {
 	}
 	if !d.Special.TargetLayers.Has(protocol.LayerAir) || d.Special.EnergyPerShot != 10000 {
 		t.Errorf("Uber Cannon %+v", d.Special)
+	}
+	if a, b := d.Weapon.DPS(), d.Second.DPS(); a != 160 || b != 400 || d.Second.TargetLayers != protocol.MaskOf(protocol.LayerAir) || d.Second.Range != 150 {
+		t.Errorf("main gun %v a second, want 160; anti-air %+v, want 400", a, d.Second)
 	}
 }
 
@@ -274,7 +277,7 @@ func TestSpecialGroundShotsLand(t *testing.T) {
 			continue
 		}
 		to := w.groundAt(1, dir.Scale(tr.Heights[c]))
-		w.shoot(cmd, &cmd.Def.Special, true, nil, to)
+		w.shoot(cmd, &cmd.Def.Special, nil, to)
 		p := w.Projectiles[len(w.Projectiles)-1]
 		shots++
 		if p.Aim.Dist(to) > 1 || p.ToAim > p.Life {

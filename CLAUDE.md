@@ -113,9 +113,9 @@ testable, replayable, and network-ready.
   `docs/measure/MEASURE.md`).
 - Picking: ray–sphere intersection for ground clicks. Box select: project unit positions to
   screen space and test against the rectangle.
-- Controls: left-drag box-selects units (never structures), right-click commands, middle-drag/arrow
-  keys orbit the planet, right-drag rotates only in the solar-system view, scroll zooms (and
-  focuses a body in the solar-system view).
+- Controls: left-drag box-selects units (never structures), right-click commands, right-drag draws a
+  formation line for the selected units (in the solar-system view it rotates instead), middle-drag/arrow
+  keys orbit the planet, scroll zooms (and focuses a body in the solar-system view).
   Letter keys (including WASD) are reserved for hotkeys and never move the camera.
   Hotkeys: S = stop, A = attack-move; selecting a builder opens its build menu.
 

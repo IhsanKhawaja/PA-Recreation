@@ -175,10 +175,11 @@ func (p *Player) finishGate(b *protocol.UnitState, body protocol.BodyID, reserve
 	return protocol.Command{}, false
 }
 
-// buildsGates reports whether def can build teleporters.
+// buildsGates reports whether def builds the AI's teleporters. Its commander could,
+// but has better things to do at home.
 func buildsGates(def protocol.DefID) bool {
 	d := defs.Get(def)
-	return d != nil && slices.Contains(d.Builds, defs.Teleporter)
+	return d != nil && def != defs.Commander && slices.Contains(d.Builds, defs.Teleporter)
 }
 
 // strengthOn is the strength of the enemies within r of pos on o: units in

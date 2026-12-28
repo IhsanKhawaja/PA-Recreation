@@ -74,6 +74,7 @@ type Projectile struct {
 	Age     int32     // ticks in flight
 	From    *defs.Def // what fired it: its weapon's splash, and what the client draws
 	Special bool      // From's special weapon fired it (R3), not its main one
+	Second  bool      // or its second one (second.go)
 
 	Axis    mathx.Vec3 // unit normal of the great circle it flies along
 	CosStep float64    // cos and sin of the angle it turns per tick about Axis
@@ -107,6 +108,9 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 	if p.Special {
 		u64(1)
 	}
+	if p.Second {
+		u64(2)
+	}
 	u64(uint64(uint32(p.Doom)))
 }
 
@@ -114,6 +118,9 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 func (p *Projectile) weapon() *defs.Weapon {
 	if p.Special {
 		return &p.From.Special
+	}
+	if p.Second {
+		return &p.From.Second
 	}
 	return &p.From.Weapon
 }
@@ -198,12 +205,13 @@ func leadPoint(muzzle mathx.Vec3, t *Unit, speed float64) mathx.Vec3 {
 // fire shoots u's weapon at t: a projectile from the muzzle, or for hitscan
 // weapons (ProjectileSpeed 0) an instant trace from the muzzle to t that
 // damages the first enemy on the line.
-func (w *World) fire(u, t *Unit) { w.shoot(u, &u.Def.Weapon, false, t, hitCenter(t)) }
+func (w *World) fire(u, t *Unit) { w.shoot(u, &u.Def.Weapon, t, hitCenter(t)) }
 
-// shoot fires u's weapon wp (its special one, or its main one) at unit t, or at
+// shoot fires wp, one of the weapons of u's def, at unit t, or at
 // the point at when t is nil (a special shot at the ground). A Stomp goes off
 // under u itself.
-func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.Vec3) {
+func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
+	special := wp == &u.Def.Special
 	from := muzzlePos(u, wp, at)
 	mask := uint8(wp.TargetLayers)
 	target := protocol.EntityID(0)
@@ -238,7 +246,7 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.
 	p := Projectile{
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: target, Body: u.Body,
 		Pos: from, Aim: aim, Speed: wp.ProjectileSpeed, Damage: wp.Damage,
-		Layers: mask, Cell: u.Cell, From: u.Def, Special: special,
+		Layers: mask, Cell: u.Cell, From: u.Def, Special: special, Second: wp == &u.Def.Second,
 	}
 	p.plan(wp.Range)
 	p.Arc = float64(wp.Arc * aim.Sub(from).Len())

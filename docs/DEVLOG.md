@@ -1613,3 +1613,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** 150 matches between computer opponents over 45 of the 108 setups of the skirmish screen: no crash, none endless. The game was walked through with a real mouse: menu, setup, landing, pause, settings, restart, back to the menu.
 - **What went wrong:** Nothing else that needed a fix.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 12:10 — The commander's guns, and landing zones nobody else sees
+- **Session/branch:** sim/commander-guns (cloud thread)
+- **What was built:** Four of the overnight decisions as Ihsan settled them. The commander's gun does PA's 160 damage a second, anti-air missiles fire beside it by themselves, it can build teleporters, and the landing screen shows only your own zone.
+- **What worked:** The second weapon is one field in the table and 50 lines beside the usual targeting. Sweep 1-40: 0 unfinished, 20 / 20, mean 16.6 min.
+- **What went wrong:** The 80 came from our own table, which had taken PA's damage per shot for its damage per second. A build menu's letters come before the other hotkeys, so the teleporter would have taken the Uber Cannon's D; next to a special weapon that letter is left out now.
+- **How I steered / corrected the agent:** Ihsan got the overnight choices that differ from Planetary Annihilation as a list and answered each: death explosions keep hurting friends, and nuclear missiles become two kinds (next).

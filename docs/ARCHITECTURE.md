@@ -161,7 +161,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   only `stepLanding` until every player has sent `CmdLand` or `LandingTime` is over. Zones come from the seed: the metal
   cluster beside the player's start, with the cells one can land on (`LandingZone.Cells`, shared by snapshots). The
   commanders exist from `New` on, on the starts `spawn.go` picked, but are in no snapshot; `land` moves them and
-  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). `Snapshot.Landing` is all the client needs
+  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). A viewer is told of its own zone only. `Snapshot.Landing` is all the client needs
   (client/landing.go); `FocusOwnCommander` centers on the zone first and on the commander once it is down.
 - **Formation lines (client/formation.go, G15):** a right-drag in the planet view collects points under the cursor
   (`formationDrag`). `formationSpots` cuts the line into short pieces, leaves out those the layer can't stand on (sea,
@@ -437,6 +437,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       unit's other orders, which carry on afterwards. The unit walks into range (an `Approach` move), and waits
       there for the reload and the energy while its main weapon works on. The AI gives the order when one shot
       reaches at least 250 enemy health and 20,000 energy is stored (`ai/cannon.go`).
+    - **Second weapons (`second.go`):** `Def.Second` (the commander's anti-air missiles) works beside the main weapon and
+      by itself: its own target and reload (`combatState.second`), every direction, no orders. `ProjectileState.Second`
+      marks its shots.
     - **Missiles (R8, `nuke.go`):** a launcher (`Def.Magazine`) is a factory whose product (`Def.Ammo`) adds to
       `Unit.Ammo` instead of spawning. Its `Special` fires one: a projectile that hits nothing on its way, bursts at its
       aim point and hurts friends too. Every player gets it in the snapshot. `updateIntercepts` lets launchers with

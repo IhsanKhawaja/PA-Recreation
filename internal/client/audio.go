@@ -212,6 +212,8 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			style := a.styleOf(p.From)
 			if isNuke(&p, a.catalog) {
 				style.style = shotNuke
+			} else if p.Second {
+				style.style, style.power = shotMissile, 1
 			}
 			id, gain := fireSound(style, p.Special)
 			hear(id, gain, p.Body, p.Pos)

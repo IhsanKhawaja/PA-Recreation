@@ -47,7 +47,7 @@ listed.
 |---|---|
 | Cost / HP | not buildable (25,000 nominal) / **12,500 HP** |
 | Speed | 8 (slow), **amphibious** |
-| Weapons | main gun 80 DPS, range 100 · **Uber Cannon**: 700 damage every 4 s, range 100, costs 10,000 energy per shot · anti-air 200 DPS, range 150 · torpedoes 250 DPS, range 160 |
+| Weapons | main gun 160 DPS (80 every 0.5 s), range 100 · **Uber Cannon**: 700 damage every 4 s, range 100, costs 10,000 energy per shot · anti-air 400 DPS (200 every 0.5 s), range 150 · torpedoes 250 DPS, range 160 |
 | Death explosion | 3,000 damage, radius 130 |
 | Build arm | rate 30, range 45 (30 metal/s, 1,750 E/s) |
 | Economy | **produces 20 metal/s + 2,000 energy/s**, stores 1,500 metal / 45,000 energy |
@@ -60,9 +60,9 @@ from nothing.
 **For us:** we already have a commander. Its economy numbers set the starting pace: 20
 metal/s ≈ 3 metal extractors' worth.
 
-**Decided:** our commander gets **only the main gun + Uber Cannon** for now (no anti-air,
-no torpedoes). See task R3. The main gun uses PA's value as is: **80 DPS, range 100** (an
-earlier 32-DPS nerf was reverted).
+**Decided:** main gun, Uber Cannon and, since 2026-12-28, the anti-air missiles; no torpedoes, because
+nothing of ours is under water. See task R3. The main gun is PA's as it is now: 80 damage twice a second,
+**160 DPS, range 100** (the table above had the damage of one shot as its DPS).
 
 ---
 
@@ -338,7 +338,7 @@ except where noted. Update this section when stats change, so it stays the recor
 
 | Unit / structure | Def ID | Cost | HP | DPS | Range | Speed | Build rate | Hits |
 |---|---|---|---|---|---|---|---|---|
-| Commander | `commander` | — | 12,500 | 80, and the Uber Cannon | 100 | 8 | 30 (range 45) | main gun: land, naval; Uber Cannon: air too |
+| Commander | `commander` | — | 12,500 | 160, 400 against aircraft, and the Uber Cannon | 100, 150 against aircraft | 8 | 30 (range 45) | main gun: land, naval; missiles: air; Uber Cannon: all three |
 | Rigger (Fab Bot) | `fab_bot` | 150 | 50 | — | — | 16 | 7 | — |
 | Wrench (Fab Vehicle) | `fab_vehicle` | 200 | 150 | — | — | 12 | 11 | — |
 | Hoverwright (Fab Aircraft) | `fab_air` | 225 | 100 | — | — | 30 | 9 | — |
@@ -526,7 +526,14 @@ From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com
 | Anvil | 75 energy a bomb |
 | Commander's death | 3,000 damage within 130, full within 30; hurts both sides |
 
-**Main gun:** palobby now lists 80 damage every 0.5 s (160 DPS). Ours keeps the 80 DPS decided in section 11.
+**Main gun:** 80 damage every 0.5 s (160 DPS), as on palobby.
+
+**Anti-air missiles:** 200 damage every 0.5 s (400 DPS), range 150, splash 10 within 1.5, aircraft only. They are the
+commander's second weapon (`Def.Second`, `sim/second.go`): it fires by itself, in every direction, whatever the
+commander is doing. PA's missiles home in at 150, ours fly straight at 260 like our other missiles.
+
+**Death explosions hurt their own side too** (commander and titans). PA's stopped doing that in 2025
+(https://steamdb.info/patchnotes/18998565); Ihsan wants ours to (2026-12-28).
 
 ### Verified by tests (`sim/roster_test.go`, at PA values)
 - Each factory builds exactly its 3 units. Every section-9 structure is on the build menu.
@@ -580,10 +587,13 @@ is ordered like the Uber Cannon: key D or the Launch button, then a click. Every
 | Energy-per-shot weapons | **Yes, as a task** (R4) |
 | Wreckage + reclaim | **Yes, low priority** (R6) |
 | Radar separate from vision | **Yes** (R5, after fog of war G7) |
-| Commander weapons | **Main gun + Uber Cannon only** for now (R3) |
+| Commander weapons | Main gun + Uber Cannon (R3), and since 2026-12-28 PA's **anti-air missiles** |
 | Titans (T3) | In since 2026-12-28 (three of six): see "The titans" in section 10. |
 | **Balance source** (2026-12-04) | **PA values 1:1** for econ, HP, DPS, ranges, speeds. All scaling factors dropped. |
-| Commander main gun (2026-12-04) | PA value: **80 DPS, range 100** |
+| Commander main gun (2026-12-28) | PA's value: **160 DPS, range 100** (was 80 since 2026-12-04, PA's damage per shot) |
+| Commander's build menu (2026-12-28) | PA's **teleporter** is on it, click only |
+| Death explosions (2026-12-28) | They **hurt their own side too**, on purpose unlike PA |
+| Landing phase (2026-12-28) | Everybody sees **only their own zone**: rivals have to be found |
 | Build-time formula (R2a) | `metal ÷ build rate` (PA semantics). Energy flows at the item's E/M ratio. |
 | Vehicle factory lineup (R2a) | Skyhook replaces the old Scout |
 | AA Turret hotkey (R2a) | **G** |

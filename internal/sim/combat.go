@@ -99,9 +99,10 @@ type combatState struct {
 	alert    protocol.EntityID
 	alertTTL int32
 
-	special int32 // ticks until the special weapon can fire again (special.go)
-	tried   bool  // the special shot at the front of the orders has walked toward its target already
-	blown   bool  // its death explosion went off (updateBlasts, within the tick it died)
+	special int32    // ticks until the special weapon can fire again (special.go)
+	second  gunState // the second weapon (second.go)
+	tried   bool     // the special shot at the front of the orders has walked toward its target already
+	blown   bool     // its death explosion went off (updateBlasts, within the tick it died)
 
 	killedBy protocol.PlayerID // owner of the hit that took Health to <= 0 (0 = alive, or destroyed without a killer)
 
@@ -142,6 +143,7 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 		s |= 1
 	}
 	u64(s)
+	u64(uint64(c.second.target)<<32 | uint64(uint32(c.second.cooldown)))
 	u64(math.Float64bits(c.engageLeash))
 }
 
@@ -286,15 +288,18 @@ func canHit(u *Unit, wp *defs.Weapon, t *Unit) bool {
 // inRange reports whether t is within u's weapon range: 3D distance between
 // centers at most Range + t's radius, with air units at the ground point
 // under them (rangePos, G4).
-func inRange(u, t *Unit) bool {
-	r := u.Def.Weapon.Range + t.Def.Radius
+func inRange(u, t *Unit) bool { return reaches(u, &u.Def.Weapon, t) }
+
+// reaches is inRange for any of u's weapons.
+func reaches(u *Unit, wp *defs.Weapon, t *Unit) bool {
+	r := wp.Range + t.Def.Radius
 	return u.rangePos().Sub(t.rangePos()).LenSq() <= r*r
 }
 
-// threat reports whether t can damage u: finished, armed, and its weapon
+// threat reports whether t can damage u: finished, armed, and one of its weapons
 // targets u's layer.
 func threat(u, t *Unit) bool {
-	return t.Built >= 1 && t.Def.Weapon.Range > 0 && t.Def.Weapon.TargetLayers.Has(u.Layer)
+	return t.Built >= 1 && t.Def.Hits(u.Layer)
 }
 
 // score rates t as a target for u, lower first (C2): t's distance from u
@@ -349,18 +354,17 @@ func withinSight(from mathx.Vec3, u, t *Unit) bool {
 // acquire returns the best valid enemy in u's weapon range (see score),
 // or nil.
 func (w *World) acquire(u *Unit) *Unit {
-	t, _ := w.scan(u, false, 0)
+	t, _ := w.scan(u, &u.Def.Weapon, false, 0)
 	return t
 }
 
-// scan searches the combat grid around u. It returns the best valid enemy in
-// weapon range and, when sight is set, the best valid enemy within sight
+// scan searches the combat grid around u. It returns the best enemy in range of
+// its weapon wp and, when sight is set, the best valid enemy within sight
 // range other than skip (for engagement). Only grid cells within reach are
 // visited, one seek per (target layer, x, y) column, so the cost is bounded by
 // the reach, not the number of units.
-func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSight *Unit) {
+func (w *World) scan(u *Unit, wp *defs.Weapon, sight bool, skip protocol.EntityID) (inRng, inSight *Unit) {
 	g := &w.cgrid
-	wp := &u.Def.Weapon
 	reach := wp.Range
 	if sight {
 		reach = math.Max(reach, u.Def.SightRange)
@@ -368,7 +372,7 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
 	from := u.rangePos()
 	cx, cy, cz := combatCellOf(from)
-	far := outranges(u)
+	far := wp.Range > u.Def.Vision()
 	var rng, sig pick
 	for _, layer := range wp.TargetLayers.Layers() {
 		j := 0
@@ -378,7 +382,7 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
 				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
-					if !validTarget(u, t) || far && !w.spotted(u, t) {
+					if !canHit(u, wp, t) || far && !w.spotted(u, t) {
 						continue
 					}
 					d := from.Sub(t.rangePos()).LenSq()
@@ -473,6 +477,9 @@ func (w *World) updateCombat() {
 		if u.Def.Special.Range > 0 {
 			aiming = w.updateSpecial(u)
 		}
+		if u.Def.Second.Range > 0 {
+			w.updateSecond(u)
+		}
 		forced := w.updateAttackOrder(u)
 		if u.Def.Weapon.Range <= 0 || u.Built < 1 {
 			c.target = 0
@@ -496,7 +503,7 @@ func (w *World) updateCombat() {
 			upgrade := cur != nil && scanTick && !threat(u, cur)
 			if cur == nil && (lost || scanTick) || upgrade {
 				sight := cur == nil && scanTick && canEngage(u)
-				t, s := w.scan(u, sight, c.engageSkip)
+				t, s := w.scan(u, &u.Def.Weapon, sight, c.engageSkip)
 				if t != nil && (cur == nil || (!u.passing() || threat(u, t)) && targetScore(u, t)+RetargetMargin < targetScore(u, cur)) {
 					c.target = t.ID
 				}
@@ -960,6 +967,9 @@ func (w *World) removeDead() {
 		}
 		if isDead(u.combat.target) {
 			u.combat.target = 0
+		}
+		if isDead(u.combat.second.target) {
+			u.combat.second.target = 0
 		}
 		if isDead(u.combat.focus) {
 			u.combat.focus = 0
