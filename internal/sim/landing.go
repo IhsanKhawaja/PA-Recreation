@@ -149,6 +149,11 @@ func (w *World) land() {
 		w.starts[i] = u.Pos
 	}
 	w.landing = landing{}
+	for _, bv := range w.vis { // nobody has seen the places the commanders waited at
+		for _, seen := range bv.seen {
+			clear(seen)
+		}
+	}
 	w.updateVision()
 }
 

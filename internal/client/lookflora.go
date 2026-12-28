@@ -347,6 +347,15 @@ func (f *flora) lodOf(p *lookgen.Plant, d float64) (int, bool) {
 	return lookgen.LOD2, true
 }
 
+// arrive makes the next clearSites treat everyone as there from the start: a
+// commander that has just landed (G12) stands still, and still needs the
+// plants under it gone.
+func (r *lookRenderer) arrive() {
+	for _, b := range r.bodies {
+		b.flora.primed = false
+	}
+}
+
 // updateFlora clears what is in the way and gathers the plants in view.
 func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	for id, b := range r.bodies {

@@ -63,6 +63,12 @@ func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.Te
 			ais = append(ais, ai.New(p.ID, home))
 		}
 		game = ai.NewDriver(world, ais...)
+	} else if zones := world.Snapshot().Landing.Zones; len(zones) > 1 { // G12: nobody chooses for the others
+		var cmds []protocol.Command
+		for _, z := range zones[1:] {
+			cmds = append(cmds, protocol.Command{Player: z.Player, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})
+		}
+		world.Step(cmds)
 	}
 	return world, game, terrain
 }

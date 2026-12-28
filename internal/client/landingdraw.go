@@ -24,6 +24,7 @@ func (a *App) focusZone() {
 	if !ok {
 		return
 	}
+	a.leaveSystemView()
 	if z.Body != a.focus {
 		a.setFocus(z.Body)
 	}
@@ -32,12 +33,23 @@ func (a *App) focusZone() {
 	a.cam.Dist = mathx.Clamp(landingView*a.bodyRadius(z.Body), a.cam.MinDist, a.cam.MaxDist)
 }
 
+// leaveSystemView brings the camera back to the planet.
+func (a *App) leaveSystemView() {
+	if a.sys.on {
+		a.setSystemView(false)
+	}
+}
+
 // noteLanding turns to the commander once everybody has landed.
 func (a *App) noteLanding(prev, curr protocol.Snapshot) {
 	if !prev.Landing.On || curr.Landing.On || a.menuOn() {
 		return
 	}
+	if a.lookOn() {
+		a.look.arrive()
+	}
 	a.updateFog(true)
+	a.leaveSystemView()
 	a.FocusOwnCommander(true)
 	a.play(sfxPlaced, 1)
 }

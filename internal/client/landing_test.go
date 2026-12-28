@@ -27,7 +27,8 @@ func TestLandingCheckMatchesSim(t *testing.T) {
 	yes, no := 0, map[string]int{}
 	for i := range 40 {
 		for j := range 40 {
-			p := up.Scale(td.Radius).Add(e1.Scale(float64(i-20) * 9)).Add(e2.Scale(float64(j-20) * 9)).Norm().Scale(td.Radius)
+			p := up.Scale(td.Radius).Add(e1.Scale(float64(i-20) * 7)).Add(e2.Scale(float64(j-20) * 7)).Norm()
+			p = p.Scale(td.Heights[loc.Nearest(p)]) // where the cursor meets the ground
 			ok, why := landingCheck(z, loc, 1, p)
 			w.Step([]protocol.Command{landCommand(localPlayer, 1, p)})
 			now, _ := landingZoneOf(w.SnapshotFor(localPlayer).Landing, localPlayer)
@@ -80,5 +81,28 @@ func TestLandingLightsTheMap(t *testing.T) {
 	s.Landing.On = false
 	if unfogged(s) {
 		t.Error("the fog stays away after the landing")
+	}
+}
+
+// When the commander is down, the camera is back on the planet and on it, and
+// the plants it stands in are gone.
+func TestLandingArrival(t *testing.T) {
+	f := forest(21)
+	before, _ := standing(f, 9)
+	a := &App{look: &lookRenderer{q: QualityHigh, bodies: map[protocol.BodyID]*lookBody{1: {flora: f}}}, cam: NewOrbitCamera(500), focus: 1}
+	bodies := []protocol.BodyState{{ID: 1, Radius: 500}}
+	waiting := protocol.Snapshot{Viewer: 1, Bodies: bodies, Landing: protocol.LandingState{On: true}}
+	down := protocol.Snapshot{Viewer: 1, Bodies: bodies, Units: []protocol.UnitState{{ID: 1, Owner: 1, Def: "commander", Body: 1, Built: 1, Pos: mathx.V3(0, 500, 0)}}}
+	a.curr = waiting
+	f.clearSites(nil, 1, mathx.Vec3{})
+	a.sys.on = true
+	a.curr = down
+	a.noteLanding(waiting, down)
+	f.clearSites([]unitView{siteView(1, protocol.DefUnit, 9, 1, 0)}, 1, mathx.Vec3{})
+	if after, _ := standing(f, 5); before == 0 || after != 0 {
+		t.Errorf("%d plants stood there, %d still do under the commander", before, after)
+	}
+	if a.sys.on || !a.input.sel.has(1) || a.cam.Dir.Y < 0.99 {
+		t.Errorf("system view %v, selection %v, camera %v: want the commander in view and selected", a.sys.on, a.input.sel, a.cam.Dir)
 	}
 }

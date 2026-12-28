@@ -95,6 +95,17 @@ func TestSetupLanding(t *testing.T) {
 	}
 }
 
+// Without AIs nobody chooses for the other players, so the game doesn't wait
+// for them.
+func TestSetupLandingWithoutAI(t *testing.T) {
+	w, g, _ := newMatch(setupConfig(testSetup(client.SlotYou, client.SlotAI), true), false)
+	z := w.SnapshotFor(1).Landing.Zones[0]
+	g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: 1, Pos: z.Spot}})
+	if w.Snapshot().Landing.On {
+		t.Fatal("the game waits for a player that isn't there")
+	}
+}
+
 // With four slots filled, every AI slot plays (it builds) and the human's
 // commander is left alone.
 func TestThreeAIsPlay(t *testing.T) {

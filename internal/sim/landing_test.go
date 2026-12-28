@@ -7,6 +7,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/vision"
 )
 
 func landingConfig(seed uint64, players, freq int) Config {
@@ -100,6 +101,9 @@ func TestLandingChoice(t *testing.T) {
 	if s := w.SnapshotFor(1).Landing; !s.On || !s.Zones[0].Chosen || s.Zones[0].Spot.Norm().AngleTo(want) > 1e-9 {
 		t.Fatal("the choice was not taken, or the game did not wait for player 2")
 	}
+	for w.tick%vision.Interval != 0 { // the tick that lights the map
+		w.Step(nil)
+	}
 	w.Step(landCmd(2, w.Snapshot().Landing.Zones[1].Spot))
 	s := w.SnapshotFor(1)
 	if s.Landing.On || len(s.Landing.Zones) != 0 {
@@ -111,6 +115,23 @@ func TestLandingChoice(t *testing.T) {
 	c := w.Unit(w.Players[0].Commander)
 	if c.Cell != w.Bodies[0].Terrain.CellAt(want) || w.StartPositions()[0] != c.Pos || !w.CellVisible(1, 1, c.Cell) {
 		t.Fatal("cell, start position or vision was left behind at the old start")
+	}
+	seen := 0
+	for cell := range w.Bodies[0].Terrain.Cells {
+		if w.CellVisible(1, 1, int32(cell)) {
+			seen++
+		}
+	}
+	for w.tick%vision.Interval != 1 {
+		w.Step(nil)
+	}
+	for cell := range w.Bodies[0].Terrain.Cells {
+		if w.CellVisible(1, 1, int32(cell)) {
+			seen--
+		}
+	}
+	if seen != 0 {
+		t.Fatalf("%d cells were lit after landing that the commander can't see", seen)
 	}
 	if w.Players[0].Metal.Stored != metal {
 		t.Fatal("the economy ran before the game began")

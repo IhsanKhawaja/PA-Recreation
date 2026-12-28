@@ -26,13 +26,16 @@ func landingZoneOf(s protocol.LandingState, player protocol.PlayerID) (protocol.
 // on body) in zone z, and if not why.
 func landingCheck(z protocol.LandingZone, loc *geo.Locator, body protocol.BodyID, pos mathx.Vec3) (ok bool, reason string) {
 	dir := pos.Norm()
-	if body != z.Body || dir == (mathx.Vec3{}) || z.Center.Norm().AngleTo(dir)*pos.Len() > z.Radius*1.05 {
+	if body != z.Body || dir == (mathx.Vec3{}) {
 		return false, "outside your landing zone"
 	}
-	if _, ok := slices.BinarySearch(z.Cells, loc.Nearest(dir)); !ok {
-		return false, "no room to land here"
+	if _, ok := slices.BinarySearch(z.Cells, loc.Nearest(dir)); ok {
+		return true, ""
 	}
-	return true, ""
+	if z.Center.Norm().AngleTo(dir)*pos.Len() > z.Radius {
+		return false, "outside your landing zone"
+	}
+	return false, "no room to land here"
 }
 
 // landCommand is the choice of pos.
