@@ -1436,3 +1436,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, wins 17-23 / 18-22, mean length 14.8 / 14.4 min, even until 11.8 / 11.0 min, units attacking a base at once 15.5 / 15.6. Starting with 20,000 metal (20 seeds): builds ran short of energy 39% / 3% of the time, most units alive at once 185 / 171.
 - **Went wrong:** I first measured sieges as useless and dropped them. The review found that ships had broken the test fort from the sea, in the test and in my measurements. Without ships, aircraft and satellites the difference was plain. Building the storage after two factories stopped all waste and still lost 46 of 80 games to the AI without it. A second review found a wave besieging two turrets in turn forever, and one that called itself beaten at its own siege line.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 04:20 — The camera stays above the hills
+- **Session/branch:** client/cam-ground (cloud thread)
+- **What was built:** Fully zoomed in, the camera hung five units over the planet's average radius, and over hills and plateaus that is under the ground: the world showed from below, upside down. Now it rides at least four units over the ground (`camground.go`), and starts climbing before a cliff so it doesn't jump up it.
+- **What worked:** The horde test's close-up of small units, wrong since round 1, shows the battle. Views from farther out are the same to the pixel.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** —
