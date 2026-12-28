@@ -206,7 +206,7 @@ func (f *lookFX) ball() mathx.Vec3 {
 func (f *lookFX) count(n float64) int { return int(n*f.amount + f.rnd()) }
 
 func (f *lookFX) add(p puff) {
-	if len(f.puffs) >= f.limit {
+	if len(f.puffs) >= max(f.limit, filmPuffs) {
 		return
 	}
 	p.seed = float32(f.rnd())

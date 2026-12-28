@@ -212,6 +212,15 @@ func (f *flora) clearSites(units []unitView, body protocol.BodyID, center mathx.
 			f.drop(i, dir.Norm(), 0, true, !f.primed)
 		})
 	}
+	if !f.primed && filmClear != nil {
+		for i := range f.plants {
+			for _, c := range filmClear {
+				if f.plants[i].Pos.Norm().Scale(c.At.Len()).Dist(c.At) < c.R {
+					f.gone[i] = true
+				}
+			}
+		}
+	}
 	f.primed = true
 	return fresh
 }

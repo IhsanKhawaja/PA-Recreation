@@ -16,6 +16,14 @@ import (
 // captures ignore stray keys.
 func (a *App) pollKeys() {
 	a.pressed = a.pressed[:0]
+	if a.film != nil {
+		for rl.GetKeyPressed() != 0 {
+		}
+		if a.film.hand != nil {
+			a.pressed = append(a.pressed, a.film.hand.keys...)
+		}
+		return
+	}
 	for k := rl.GetKeyPressed(); k != 0; k = rl.GetKeyPressed() {
 		if a.cfg.ScreenshotPath == "" {
 			a.pressed = append(a.pressed, k)
@@ -191,7 +199,7 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 func (a *App) pauseInput() {
 	mouse := mousePt()
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	left, right := rl.IsMouseButtonPressed(rl.MouseButtonLeft), rl.IsMouseButtonPressed(rl.MouseButtonRight)
+	left, right := mousePressed(rl.MouseButtonLeft), mousePressed(rl.MouseButtonRight)
 	switch a.pause.screen {
 	case menuPause:
 		if !left {
@@ -219,7 +227,7 @@ func (a *App) pauseInput() {
 		items := settingItems(a.pause.tab)
 		l := layoutSettings(sw, sh, len(items))
 		if a.pause.slider >= 0 {
-			if a.pause.slider < len(items) && rl.IsMouseButtonDown(rl.MouseButtonLeft) {
+			if a.pause.slider < len(items) && mouseDown(rl.MouseButtonLeft) {
 				it, r := items[a.pause.slider], l.rows[a.pause.slider]
 				f := (mouse.X - r.Min.X) / (r.Max.X - r.Min.X)
 				if probe := a.settings; it.setFrac(&probe, f) { // save only when the value moves

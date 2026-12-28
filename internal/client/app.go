@@ -110,6 +110,8 @@ type Config struct {
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
+	// Film is a shot to film (film.go).
+	Film *Film
 
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
@@ -183,6 +185,7 @@ type App struct {
 	lift       camLift        // camground.go
 	lookStage  *lookStage
 	frameNo    int
+	film       *filmState // film.go; nil = playing
 	perf       *perfMeter
 	frameDt    float64      // seconds the game moved on this frame; 0 while paused
 	quit       bool         // Quit to Desktop in the pause menu
@@ -315,6 +318,9 @@ func (a *App) Run() {
 	if g.VSync {
 		flags |= rl.FlagVsyncHint
 	}
+	if a.cfg.Film != nil {
+		flags = flags&^uint32(rl.FlagVsyncHint|rl.FlagWindowResizable) | rl.FlagWindowUndecorated
+	}
 	rl.SetConfigFlags(flags)
 	w, h := a.cfg.Width, a.cfg.Height
 	if rw, rh, ok := resolutionSize(g.Resolution); ok && a.cfg.SettingsPath != "" {
@@ -327,10 +333,13 @@ func (a *App) Run() {
 		a.initAudio()
 		defer a.closeAudio()
 	}
-	rl.SetTargetFPS(int32(g.FPSCap))
+	if a.cfg.Film == nil {
+		rl.SetTargetFPS(int32(g.FPSCap))
+	}
 	if g.Fullscreen {
 		rl.ToggleBorderlessWindowed()
 	}
+	a.startFilm()
 	rl.SetClipPlanes(1, 20000)
 
 	q := a.startQuality()
@@ -388,6 +397,9 @@ func (a *App) Run() {
 		if a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 {
 			frame = 1.0 / 60
 		}
+		if a.film != nil {
+			frame = a.filmFrame()
+		}
 		a.perfCamera()
 		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
@@ -410,7 +422,9 @@ func (a *App) Run() {
 			a.prev, a.curr = a.curr, a.withFakes(r.snap)
 			a.noteSnapshot()
 			a.audioSnapshot(a.prev, a.curr)
-			a.noteAlerts(a.prev, a.curr)
+			if a.film == nil {
+				a.noteAlerts(a.prev, a.curr)
+			}
 			a.noteLanding(a.prev, a.curr) // G12
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
@@ -445,7 +459,7 @@ func (a *App) Run() {
 		a.updateHover(alpha)
 		a.updateAudio(frame)
 		if paused {
-			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+			if mousePressed(rl.MouseButtonLeft) {
 				a.play(sfxClick, 1)
 			}
 			a.pauseInput() // the menu is modal: no selection or orders
@@ -468,13 +482,21 @@ func (a *App) Run() {
 		}
 		a.perf.lap(perfInput)
 		a.stageLook(alpha) // lookstage.go
-		a.direct(alpha)    // lookdirector.go
+		a.filmAim(alpha)
+		if a.film != nil && !a.filmDraws() {
+			a.look.skip(a, alpha)
+			if a.filmDone() {
+				return
+			}
+			continue
+		}
+		a.direct(alpha) // lookdirector.go
 		if frameNo <= a.cfg.RecordFrom && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
 		}
 		a.draw(alpha)
-		if a.recordFrame() {
+		if a.film != nil && a.filmDone() || a.recordFrame() {
 			return
 		}
 		if a.perfFrame() {
@@ -505,7 +527,7 @@ func (a *App) Run() {
 // exactTiming reports whether this run must give the same pictures every
 // time (recordings and screenshots), so every tick waits for its frame.
 func (a *App) exactTiming() bool {
-	return a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed()
+	return a.cfg.Film != nil || a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed()
 }
 
 // snapshot reads the sim's snapshot, plus fake units when stress testing.
@@ -585,7 +607,7 @@ func (a *App) updateHover(alpha float64) {
 	if !hoverPicks(a.sys.on, a.menuOn()) {
 		return
 	}
-	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.camera3D())
+	ray := rl.GetScreenToWorldRay(mouseAt(), a.camera3D())
 	origin, dir := mvec(ray.Position), mvec(ray.Direction)
 	bestDist := math.Inf(1)
 	for _, pm := range a.planets {
@@ -644,7 +666,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean {
+	if h := a.hover; h.ok && !a.cfg.Clean && a.film == nil {
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)
@@ -670,6 +692,12 @@ func (a *App) draw(alpha float64) {
 			a.look.drawWater(a, alpha)
 		}
 		a.perf.lap(perfGround)
+		if a.film != nil { // the air behind the smoke, not over it
+			a.drawAtmospheres(alpha)
+			if high {
+				a.look.drawClouds(a, alpha)
+			}
+		}
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
 		a.perf.lap(perfCombat)
@@ -690,9 +718,11 @@ func (a *App) draw(alpha float64) {
 			a.perf.lap(perfShadow)
 		} // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
-	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
-	if high && a.sys.mix < 0.3 {
-		a.look.drawClouds(a, alpha)
+	if a.film == nil || a.sys.mix >= 0.3 {
+		a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
+		if high && a.sys.mix < 0.3 && a.film == nil {
+			a.look.drawClouds(a, alpha)
+		}
 	}
 	if high {
 		rl.EndShaderMode()
@@ -722,12 +752,14 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	rl.DrawFPS(12, 12)
-	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
-	if !a.curr.Landing.On { // the banner goes there (G12)
+	if a.film == nil {
+		rl.DrawFPS(12, 12)
+		rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
+	}
+	if a.film == nil && !a.curr.Landing.On { // the banner goes there (G12)
 		rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
 	}
-	if h := a.hover; h.ok && !a.curr.Landing.On {
+	if h := a.hover; h.ok && !a.curr.Landing.On && a.film == nil {
 		td := h.planet.terrain
 		kind := "land"
 		if td.Water[h.cell] {
@@ -739,7 +771,9 @@ func (a *App) draw(alpha float64) {
 		rl.DrawText(fmt.Sprintf("cursor: cell %d  %s  ground %+.1f vs sea", h.cell, kind, td.Heights[h.cell]-td.SeaLevel),
 			12, 80, 18, rl.RayWhite)
 	}
-	if a.hoverUnit >= 0 {
+	if a.film != nil {
+		// no words in the corner
+	} else if a.hoverUnit >= 0 {
 		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
 	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
 		rl.DrawText(describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate), 12, 102, 18, rl.LightGray)

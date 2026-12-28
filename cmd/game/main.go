@@ -65,6 +65,9 @@ func main() {
 	demoEcl := flag.Bool("demo-eclipse", false, "with -screenshot: run (commands only) to the next tick the moon's shadow falls on the home planet and aim the camera at it from the sun's side (S1; use -ai=false)")
 	demoCam := flag.String("demo-cam3", "", "with -demo-system -screenshot: 'pan' (target moved off the sun) or 'focus' (free camera zoomed onto the moon, which takes focus) (CAM3)")
 	flag.Parse()
+	if runFilm() { // trailer.go
+		return
+	}
 
 	// Settings (U1) are client-only. Screenshots use the defaults so they
 	// don't depend on the machine, unless -settings names a file.

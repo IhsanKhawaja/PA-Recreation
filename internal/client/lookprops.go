@@ -66,6 +66,12 @@ func (r *lookRenderer) updateProps(a *App, alpha float64, wait bool) {
 			built = append(built, site{v.ground.Sub(c), v.info.Radius * 1.25})
 		}
 	}
+	for _, c := range filmClear {
+		if c.R > 30 {
+			continue // grass may stay on the big ones
+		}
+		built = append(built, site{c.At, c.R})
+	}
 	density, reach := 1.0, lookGrassReach
 	if r.q == QualityLow {
 		density, reach = 0, 180

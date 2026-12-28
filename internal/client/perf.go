@@ -206,6 +206,7 @@ func (a *App) perfCamera() {
 func (a *App) endDrawing() {
 	a.perf.lap(perfHUD)
 	a.trialFrame() // firstquality.go
+	a.filmOverlay()
 	rl.EndDrawing()
 	a.perf.lap(perfSwap)
 }

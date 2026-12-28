@@ -775,7 +775,9 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 func (r *lookRenderer) begin(a *App, alpha float64) {
 	cam := a.camera3D()
 	r.lookAt(a, alpha, cam)
-	if a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" {
+	if a.film != nil {
+		r.clock = a.film.clock
+	} else if a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" {
 		r.clock = float64(a.frameNo) / 60
 	} else {
 		r.clock = math.Mod(r.clock+float64(rl.GetFrameTime()), 3600)

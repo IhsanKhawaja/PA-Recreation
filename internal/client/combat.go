@@ -20,6 +20,7 @@ const projectileClearance = 2.0
 
 // projectileView is one projectile as drawn this frame.
 type projectileView struct {
+	from  protocol.DefID
 	owner protocol.PlayerID
 	body  protocol.BodyID
 	local mathx.Vec3 // planet-local, lifted above the ground
@@ -47,11 +48,16 @@ func interpolateProjectiles(prev, curr []protocol.ProjectileState, alpha float64
 		for j < len(prev) && prev[j].ID < p.ID {
 			j++
 		}
-		v := projectileView{owner: p.Owner, body: p.Body, local: p.Pos}
+		v := projectileView{from: p.From, owner: p.Owner, body: p.Body, local: p.Pos}
 		if j < len(prev) && prev[j].ID == p.ID && prev[j].Body == p.Body {
 			v.local = prev[j].Pos.Lerp(p.Pos, alpha)
 			if d := p.Pos.Sub(prev[j].Pos); d.LenSq() > 1e-12 {
 				v.dir = d.Norm()
+			}
+		} else if next, ok := filmAhead(p.ID); ok { // out of the barrel, not standing at its end for a tick
+			if d := next.Sub(p.Pos); d.LenSq() > 1e-12 {
+				v.dir = d.Norm()
+				v.local = p.Pos.Sub(v.dir.Scale(min(4, d.Len()*(1-alpha))))
 			}
 		} else if target != nil && p.Target != 0 {
 			if t, ok := target(p.Target, p.Body); ok {

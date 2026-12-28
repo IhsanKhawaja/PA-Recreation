@@ -53,6 +53,9 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body && !leapt(prev[j].Pos, u.Pos) {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
+			if a.film != nil {
+				local, fwd = a.film.delay.smooth(u.ID, prev[j].Pos, u.Pos, prev[j].Forward, u.Forward, alpha)
+			}
 			tick := 1 / float64(max(a.cfg.TickRate, 1))
 			speed = u.Pos.Sub(prev[j].Pos).Len() / tick
 			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
@@ -128,7 +131,9 @@ func (a *App) drawUnits() {
 	}
 	if i := a.hoverUnit; i >= 0 && !a.cfg.Clean {
 		v := &a.units[i]
-		rl.DrawSphereWires(vec(v.center), float32(pickRadius(v)*1.15), 8, 12, rl.White)
+		if a.film == nil {
+			rl.DrawSphereWires(vec(v.center), float32(pickRadius(v)*1.15), 8, 12, rl.White)
+		}
 	}
 }
 

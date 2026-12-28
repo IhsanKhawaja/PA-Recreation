@@ -307,7 +307,7 @@ func dragCamera(c *OrbitCamera, dx, dy, rate float64, pan bool) {
 // so the body grows and eventually takes focus.
 func (a *App) zoomTowardBody(wheel float64, bodies []zoomBody) {
 	cam := a.camera3D()
-	rays := []rl.Vector2{rl.GetMousePosition(), rl.NewVector2(float32(rl.GetScreenWidth())/2, float32(rl.GetScreenHeight())/2)}
+	rays := []rl.Vector2{mouseAt(), rl.NewVector2(float32(rl.GetScreenWidth())/2, float32(rl.GetScreenHeight())/2)}
 	for _, p := range rays {
 		ray := rl.GetScreenToWorldRay(p, cam)
 		if id, ok := pickZoomBody(mvec(ray.Position), mvec(ray.Direction), bodies); ok {
@@ -353,7 +353,7 @@ func (a *App) rightDragInput(paused bool) {
 		return
 	}
 	mouse := mousePt()
-	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
+	if mousePressed(rl.MouseButtonRight) {
 		overUI := hitRow(in.buildRows, mouse) >= 0 || hitRow(in.factoryRows, mouse) >= 0 ||
 			hitRow(in.tabRows, mouse) >= 0 || hitRow(in.selRows, mouse) >= 0 || hitRow(in.cmdRows, mouse) >= 0
 		slack := formationDragPx
@@ -362,12 +362,12 @@ func (a *App) rightDragInput(paused bool) {
 		}
 		in.rightHold.press(mouse, overUI, slack)
 	}
-	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
-		d := rl.GetMouseDelta()
+	if mouseDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
+		d := mouseMoved()
 		c := &a.sys.cam
 		dragCamera(c, float64(d.X), float64(d.Y), rotDragRate, false)
 	}
-	if rl.IsMouseButtonReleased(rl.MouseButtonRight) {
+	if mouseReleased(rl.MouseButtonRight) {
 		in.rightClick = in.rightHold.release()
 	}
 }

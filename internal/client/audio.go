@@ -163,6 +163,9 @@ func (a *App) updateAudio(frame float64) {
 // play plays a sound at gain (0..1), if its rate limit allows.
 func (a *App) play(id sfxID, gain float64) {
 	au := &a.audio
+	if a.film != nil && !a.film.pre && gain > 0 {
+		a.film.events = append(a.film.events, filmEvent{a.film.t, gain, 0, id})
+	}
 	if !au.ok || gain < 0.02 {
 		return
 	}
@@ -188,13 +191,15 @@ func (l *snapshotSounds) hear(id sfxID, gain float64, pos, cam mathx.Vec3, radiu
 
 // audioSnapshot triggers sounds from the difference between two snapshots.
 func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
-	if !a.audio.ok {
+	if !a.audio.ok && a.film == nil {
 		return
 	}
 	var loud snapshotSounds
 	cam, origin, radius := a.camView().Pos, a.bodyPos(a.focus, 1), a.bodyRadius(a.focus)
 	hear := func(id sfxID, gain float64, body protocol.BodyID, pos mathx.Vec3) {
-		if body == a.focus {
+		if body == a.focus && a.film != nil {
+			a.filmHear(id, gain, origin.Add(pos))
+		} else if body == a.focus {
 			loud.hear(id, gain, origin.Add(pos), cam, radius)
 		}
 	}

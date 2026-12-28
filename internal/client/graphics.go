@@ -60,7 +60,7 @@ func (a *App) tryGraphics(q Quality) error {
 		return err
 	}
 	lookSetRest(true)
-	r.wait = a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed() || a.cfg.RecordDir != "" || a.cfg.LineupSheet != ""
+	r.wait = a.cfg.Film != nil || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed() || a.cfg.RecordDir != "" || a.cfg.LineupSheet != ""
 	return nil
 }
 

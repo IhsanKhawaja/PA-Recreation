@@ -183,7 +183,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 // menuButton draws a button and records act when it is clicked.
 func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused bool) bool {
 	r := rl.NewRectangle(float32(x), float32(y), float32(w), float32(h))
-	hot := rl.CheckCollisionPointRec(rl.GetMousePosition(), r)
+	hot := rl.CheckCollisionPointRec(mouseAt(), r)
 	bg := rl.NewColor(20, 26, 44, 220)
 	if hot {
 		bg = rl.NewColor(50, 70, 120, 235)
@@ -191,7 +191,7 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 	rl.DrawRectangleRec(r, bg)
 	rl.DrawRectangleLinesEx(r, 1, wBorderFor(focused))
 	rl.DrawText(label, x+w/2-rl.MeasureText(label, 22)/2, y+h/2-11, 22, rl.RayWhite)
-	clicked := hot && rl.IsMouseButtonPressed(rl.MouseButtonLeft)
+	clicked := hot && mousePressed(rl.MouseButtonLeft)
 	if clicked && act != maNone {
 		a.menu.action = act
 	}

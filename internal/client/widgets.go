@@ -314,7 +314,7 @@ func wBorderFor(focused bool) rl.Color {
 }
 
 func wHot(r wRect) bool {
-	m := rl.GetMousePosition()
+	m := mouseAt()
 	return r.contains(m.X, m.Y)
 }
 
@@ -401,12 +401,12 @@ func drawDropdownList(d *Dropdown) {
 
 // readWInput gathers this frame's mouse and keys from raylib.
 func readWInput() wInput {
-	m := rl.GetMousePosition()
+	m := mouseAt()
 	in := wInput{
 		MouseX: m.X, MouseY: m.Y,
-		Down:     rl.IsMouseButtonDown(rl.MouseButtonLeft),
-		Pressed:  rl.IsMouseButtonPressed(rl.MouseButtonLeft),
-		Released: rl.IsMouseButtonReleased(rl.MouseButtonLeft),
+		Down:     mouseDown(rl.MouseButtonLeft),
+		Pressed:  mousePressed(rl.MouseButtonLeft),
+		Released: mouseReleased(rl.MouseButtonLeft),
 	}
 	add := func(wk wKey, keys ...int32) {
 		for _, k := range keys {
