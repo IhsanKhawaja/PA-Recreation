@@ -1,0 +1,41 @@
+perf large army  high  1280x800
+  units          mean       201  most       201
+  units in view  mean       200  most       200
+  wrecks in view mean        93  most       178
+  shots          mean        96  most       110
+  particles      mean      3729  most      4968
+  draw calls     mean       407  most       471
+  triangles      mean   9329435  most   9560406
+  scene scale    mean      2.00  least     2.00
+all         2543 frames   127.1 FPS  mean   7.87 ms  median   7.95  95%   8.55  99%   9.09  worst   10.57  slowest 1% 105.2 FPS  over 16.7 ms   0.0%
+fighting    2543 frames   127.1 FPS  mean   7.87 ms  median   7.95  95%   8.55  99%   9.09  worst   10.57  slowest 1% 105.2 FPS  over 16.7 ms   0.0%
+with tick    401 frames   123.6 FPS  mean   8.09 ms  median   8.07  95%   9.16  99%   9.60  worst   10.57  slowest 1%  97.0 FPS  over 16.7 ms   0.0%
+no tick     2142 frames   127.8 FPS  mean   7.82 ms  median   7.93  95%   8.49  99%   8.70  worst    9.26  slowest 1% 112.8 FPS  over 16.7 ms   0.0%
+  simulation: 401 ticks, mean 0.45 ms  median 0.41  99% 0.76  worst 0.80 (a tick is due every 50 ms)
+  memory: 189 KB a frame, 0 collections, paused 0.00 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%   triangles
+  simulation      0.07     0.69      0.80       0.59               0
+  changes         0.04     1.05      1.18       0.95               0
+  units           0.22     0.29      0.34       0.23               0
+  input           0.03     0.05      0.08       0.04               0
+  queue           0.13     0.16      0.19       0.13               0
+  plants          0.16     0.70      0.79       0.09               0
+  effects         0.08     0.11      0.14       0.09               0
+  shadows         2.50     3.40      3.65       2.39         4174474
+  ground          0.84     1.18      1.35       0.95         3669682
+  models          1.05     1.46      1.65       1.10         1485279
+  shots           0.71     0.89      0.97       0.75               0
+  marks           0.12     1.05      1.15       0.95               0
+  finish          0.33     0.48      0.64       0.27               0
+  panels          0.07     0.10      0.15       0.07               0
+  present         0.60     1.99      2.84       0.79               0
+  rest            0.92     1.11      1.23       0.11               0
+  slowest frames:
+     16.45 s    10.57 ms:  shadows 2.2  ground 1.2  present 2.0
+     16.65 s    10.39 ms:  shadows 2.3  ground 1.1  models 1.0  present 1.8
+     13.65 s    10.21 ms:  changes 1.0  shadows 2.0  marks 1.1  present 1.8
+     12.45 s    10.08 ms:  changes 1.0  shadows 2.0  models 1.2  marks 1.0  present 1.2
+     16.85 s     9.60 ms:  changes 1.0  shadows 2.7  ground 1.1  models 1.1  marks 1.0
+     13.45 s     9.58 ms:  changes 1.1  shadows 2.6  ground 1.0  models 1.2  marks 1.0
+  by second:  FPS / worst ms / shots
+    136/9/81 133/9/110 131/9/90 129/9/104 127/9/95 127/9/93 126/9/91 126/9/101 126/9/88 126/10/99 125/9/94 125/9/99 124/10/91 124/10/104 125/9/85 126/9/101 124/11/98 124/9/102 125/9/99 125/9/107
