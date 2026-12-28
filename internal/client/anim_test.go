@@ -194,7 +194,7 @@ func defInfo(id protocol.DefID) *protocol.DefInfo {
 // A2 reuses the turret and barrel groups: every model with a gun on a
 // turret has both, with the barrels under the turret's pivot.
 func TestTurretGroups(t *testing.T) {
-	for _, id := range []protocol.DefID{defs.VehicleTank, defs.VehicleAA, defs.NavalFrigate, defs.NavalDestroyer, defs.DefenseTurret, defs.AdvAATurret, defs.NavalMissile, defs.NavalBattleship, defs.AdvArtillery} {
+	for _, id := range []protocol.DefID{defs.VehicleTank, defs.VehicleAA, defs.VehicleRaider, defs.VehicleInferno, defs.NavalFrigate, defs.NavalDestroyer, defs.DefenseTurret, defs.AdvAATurret, defs.NavalMissile, defs.NavalBattleship, defs.AdvArtillery} {
 		m := models[id]
 		if !m.rig[grpTurret].used || !m.rig[grpBarrel].used {
 			t.Errorf("%s: turret %v barrel %v, want both", id, m.rig[grpTurret].used, m.rig[grpBarrel].used)

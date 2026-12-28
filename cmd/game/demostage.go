@@ -197,6 +197,29 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 120, 10, ids...)
 		s.look(-90, 260, -150, 62, 14)
 	}},
+	// The rest of the basic roster in a fight (R7).
+	{"skirmish", func(s *stage) {
+		var ids []protocol.EntityID
+		put := func(def protocol.DefID, n int, x, dz float64) {
+			for i := range n {
+				ids = append(ids, s.put(def, s.me, x, (float64(i)-float64(n-1)/2)*dz, 60, 0))
+			}
+		}
+		put(defs.VehicleInferno, 4, 26, 17)
+		put(defs.BotTesla, 6, 2, 13)
+		put(defs.VehicleRaider, 6, -14, 14)
+		put(defs.BotAA, 4, -28, 14)
+		put(defs.BotBomb, 5, 12, 18)
+		s.put(defs.VehicleScout, s.me, -40, -20, 60, 0)
+		s.put(defs.AirScout, s.me, 20, -30, 80, 0)
+		s.put(defs.EnergyStorage, s.me, -120, 40, 0, 0)
+		s.w.Player(s.me).Energy.Stored = 20000
+		for i := range 18 {
+			s.put([]protocol.DefID{defs.VehicleInferno, defs.VehicleTank, defs.VehicleInferno}[i/6], s.enemy, 58+float64(i/6)*17, float64(i%6)*17-42, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 110, 0, ids...)
+		s.look(24, 92, -112, 44, 2)
+	}},
 	// Thunderheads over a column.
 	{"storm", func(s *stage) {
 		var ids []protocol.EntityID

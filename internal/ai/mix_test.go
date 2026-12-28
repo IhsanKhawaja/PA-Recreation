@@ -13,23 +13,47 @@ import (
 func TestAIArmyMix(t *testing.T) {
 	sc := newScene(t)
 	p := New(2, sc.td)
-	bots := []protocol.DefID{defs.BotRaider, defs.BotHeavy}
+	fights := func(factory protocol.DefID) (out []protocol.DefID) {
+		for _, id := range defs.Get(factory).Builds {
+			if canHit(id, protocol.LayerLand) && !defs.Get(id).Weapon.SelfDestruct {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	bots, vehicles := fights(defs.BotFactory), fights(defs.VehicleFactory)
+	close, made := 0, map[protocol.DefID]int{}
 	count := func(from, to int) (raiders int) {
 		for p.produced = from; p.produced < to; p.produced++ {
-			if p.pick(bots) == defs.BotRaider {
+			b, v := p.pick(bots), p.pick(vehicles)
+			if b == defs.BotRaider {
 				raiders++
 			}
-			if got := p.pick([]protocol.DefID{defs.VehicleTank}); got != defs.VehicleTank {
-				t.Fatalf("a vehicle factory makes %q", got)
+			if fightsClose(b) {
+				close++
 			}
+			made[b]++
+			made[v]++
 		}
 		return raiders
 	}
-	if n := count(0, earlyUnits); n != earlyUnits/2 {
-		t.Errorf("%d Scrappers among the first %d units of a bot factory, want half", n, earlyUnits)
+	if n := count(0, earlyUnits); n < earlyUnits/3 || n > earlyUnits/2 {
+		t.Errorf("%d Scrappers among the first %d units of a bot factory, want nearly half", n, earlyUnits)
 	}
-	if n := count(earlyUnits, earlyUnits+60); n != 60/scrapperEvery {
-		t.Errorf("%d Scrappers among 60 later ones, want %d", n, 60/scrapperEvery)
+	close = 0
+	if n := count(earlyUnits, earlyUnits+60); n < 60/scrapperEvery/2 || n > 60/scrapperEvery {
+		t.Errorf("%d Scrappers among 60 later ones, want about %d", n, 60/scrapperEvery)
+	}
+	if close != 60/closeEvery {
+		t.Errorf("%d bots that fight up close among 60, want %d", close, 60/closeEvery)
+	}
+	for _, id := range append(bots, vehicles...) {
+		if made[id] == 0 {
+			t.Errorf("no %s", id)
+		}
+	}
+	if made[defs.BotHeavy] < made[defs.BotTesla]*3 || made[defs.VehicleTank] < made[defs.VehicleInferno]*2 {
+		t.Errorf("the mix is %v", made)
 	}
 	sc.add(2, 6, defs.BotFactory, sc.at(60, 1), 0)
 	sc.add(2, 7, defs.VehicleFactory, sc.at(60, 2), 0)

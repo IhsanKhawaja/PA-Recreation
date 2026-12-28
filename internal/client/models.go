@@ -282,6 +282,44 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		),
 	),
 
+	// Arclight: a copper coil across its shoulders, two conductors reaching
+	// forward from its ends, and the ball they charge.
+	"bot_tesla": cat(
+		legs(box(colDark, v(0.3, 0.34, 0), v(0.26, 0.68, 0.36))),
+		[]modelPart{
+			box(colTeam, v(0, 1.08, 0.04), v(0.72, 0.6, 0.64)),
+			box(colTeamDark, v(0, 1.46, 0.12), v(0.28, 0.18, 0.34)),
+			cyl(colGrey, v(0.62, 1.27, -0.36), 0.27, 1.24).rotated(0, 0, 90),
+		},
+		pair(box(colTeam, v(0.6, 1.17, 0.04), v(0.15, 0.2, 0.76))),
+		pair(box(colTeam, v(0.44, 1.105, 0.66), v(0.12, 0.15, 0.7)).rotated(0, -34, 0)),
+		in(grpBarrel, barrel(colDark, v(0, 1.105, 0.34), 0.07, 0.62), ballR(colGlow, v(0, 1.105, 1.03), 0.12)),
+	),
+	// Needler: thin legs, a small body and a pair of missiles on each
+	// shoulder, half raised.
+	"bot_aa": cat(
+		legs(box(colDark, v(0.23, 0.4, 0), v(0.18, 0.8, 0.26))),
+		[]modelPart{
+			box(colTeam, v(0, 1.18, 0), v(0.5, 0.56, 0.5)),
+			ballR(colGlow, v(0, 1.5, 0.14), 0.13),
+			cyl(colDark, v(0.5, 1.3, -0.04), 0.08, 1.0).rotated(0, 0, 90), // axle of the launchers
+		},
+		pair(box(colTeamDark, v(0.24, 1.46, -0.42), v(0.04, 0.2, 0.44)).rotated(-28, -26, -24)),
+		in(grpBarrel, pair(box(colTeamDark, v(0.55, 1.32, -0.04), v(0.3, 0.24, 0.56)).rotated(-42, 0, 0))...),
+		in(grpBarrel, pair(barrel(colLight, v(0.62, 1.4, 0.05), 0.05, 0.64).rotated(48, 0, 0))...),
+		in(grpBarrel, pair(barrel(colLight, v(0.48, 1.4, 0.05), 0.05, 0.64).rotated(48, 0, 0))...),
+	),
+	// Firecracker: a fat shell on two short legs, no gun.
+	"bot_bomb": cat(
+		legs(box(colDark, v(0.44, 0.36, 0.04), v(0.17, 0.72, 0.3))),
+		[]modelPart{
+			barrel(colTeam, v(0, 0.98, -0.6), 0.46, 1.0),
+			barrel(colLight, v(0, 0.98, -0.12), 0.49, 0.26),
+			ball(colTeamDark, v(0, 0.98, 0.4), v(0.44, 0.44, 0.34)),
+			cyl(colLight, v(0, 1.4, -0.32), 0.13, 0.2),
+		},
+	),
+
 	// Vehicles: tracks or wheels under a low hull. The tank has a sloped
 	// front, turret and barrel; the scout is a wedge on four wheels; the
 	// fabricator is short and square, with a flatbed, a cab and a thick
@@ -403,6 +441,56 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			ball(colGlow, v(0, 0.69, 0.98), v(0.17, 0.17, 0.05)),
 		),
 	),
+	// Ripper: an open buggy, four big wheels around a narrow hull, twin guns on
+	// a post at the back.
+	"attack_vehicle": cat(
+		in(grpBase, pair(cyl(colDark, v(0.58, 0.3, 0.61), 0.3, 0.25).rotated(0, 0, -90))...),
+		in(grpBase, pair(cyl(colDark, v(0.58, 0.3, -0.62), 0.3, 0.25).rotated(0, 0, -90))...),
+		[]modelPart{
+			box(colGrey, v(0, 0.33, 0), v(1.1, 0.08, 1.1)),
+			box(colTeam, v(0, 0.44, -0.25), v(0.56, 0.28, 1.35)),
+			wedge(colTeam, v(0, 0.44, 0.72), v(0.5, 0.28, 0.62)),
+		},
+		pair(box(colTeam, v(0.71, 0.64, 0.61), v(0.28, 0.05, 0.52))),
+		pair(box(colTeam, v(0.71, 0.64, -0.62), v(0.28, 0.05, 0.52))),
+		in(grpTurret,
+			cyl(colGrey, v(0, 0.58, -0.28), 0.12, 0.3),
+			box(colTeamDark, v(0, 0.98, -0.28), v(0.68, 0.3, 0.24)),
+		),
+		in(grpBarrel, pair(barrel(colDark, v(0.105, 0.98, -0.16), 0.055, 0.9))...),
+	),
+	// Kiln: a slab of a prow, a wide flat nozzle glowing at the end, and two
+	// fuel tanks lying at the back.
+	"tank_armor": cat(
+		in(grpBase, pair(box(colDark, v(0.66, 0.2, -0.05), v(0.32, 0.4, 1.6)))...),
+		[]modelPart{
+			box(colTeam, v(0, 0.46, -0.12), v(1.3, 0.28, 1.5)),
+			box(colTeamDark, v(0, 0.36, 0.84), v(1.8, 0.5, 0.18)).rotated(-20, 0, 0),
+		},
+		pair(barrel(colLight, v(0.285, 0.665, -0.95), 0.18, 0.54)),
+		in(grpTurret, box(colTeamDark, v(0, 0.78, 0.12), v(0.8, 0.36, 0.66))),
+		in(grpBarrel,
+			barrel(colDark, v(0, 0.8, 0.4), 0.13, 0.3),
+			box(colGrey, v(0, 0.8, 0.82), v(0.88, 0.24, 0.34)),
+			box(colGlow, v(0, 0.8, 0.99), v(0.72, 0.12, 0.04)),
+		),
+	),
+	// Skimmer: a dart on three wheels under a mast with a turning scanner.
+	"land_scout": cat(
+		in(grpBase, pair(cyl(colDark, v(0.63, 0.25, 0.42), 0.25, 0.18).rotated(0, 0, -90))...),
+		in(grpBase, cyl(colDark, v(-0.14, 0.33, -0.74), 0.33, 0.28).rotated(0, 0, -90)),
+		[]modelPart{
+			box(colTeam, v(0, 0.43, -0.15), v(0.5, 0.34, 0.6)),
+			wedge(colTeam, v(0, 0.43, 0.6), v(0.5, 0.34, 0.9)),
+			box(colGrey, v(0, 0.33, 0.36), v(1.3, 0.07, 0.24)),
+			box(colTeamDark, v(0, 0.69, -0.74), v(0.32, 0.06, 0.7)),
+			cyl(colGrey, v(0, 0.6, -0.14), 0.06, 0.66),
+			cyl(colDark, v(0, 1.24, -0.14), 0.14, 0.26),
+			ballR(colGlow, v(0, 1.52, -0.14), 0.07),
+		},
+		pair(box(colTeam, v(0.72, 0.53, 0.42), v(0.22, 0.05, 0.5))),
+		in(grpRotor, box(colTeamDark, v(0, 1.38, -0.14), v(1.0, 0.3, 0.08))),
+	),
 
 	// Air: the fighter is a cone fuselage with swept wings and a tail fin; the
 	// bomber a fat fuselage with straight wings and two engines; the
@@ -437,6 +525,20 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		// Rotor blades, spinning about their own centers (anim.go).
 		in(grpRotor, pair(box(colDark, v(0.6, 0.755, 0.6), v(0.7, 0.02, 0.08)))...),
 		in(grpRotor, pair(box(colDark, v(0.6, 0.755, -0.6), v(0.7, 0.02, 0.08)).rotated(0, 90, 0))...),
+	),
+
+	// The scout plane: wings swept forward, a glowing eye and a sensor disc.
+	"air_scout": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.6, -0.55), 0.17, 1.15).rotated(90, 0, 0),
+			ballR(colGlow, v(0, 0.6, 0.64), 0.15),
+			cyl(colDark, v(0, 0.6, -0.8), 0.13, 0.28).rotated(90, 0, 0),
+			cyl(colDark, v(0, 0.72, -0.13), 0.05, 0.14),
+			cyl(colLight, v(0, 0.84, -0.13), 0.32, 0.09),
+		},
+		pair(box(colTeam, v(0.52, 0.61, 0.0), v(0.92, 0.06, 0.34)).rotated(0, -28, 0)),
+		pair(cyl(colGrey, v(0.94, 0.61, 0.0), 0.05, 0.5).rotated(90, 0, 0)),
+		pair(box(colTeamDark, v(0.24, 0.82, -0.68), v(0.05, 0.42, 0.28)).rotated(0, 0, -38)),
 	),
 
 	// Advanced aircraft: the Skywright has a longer body with tanks, a glowing
@@ -544,6 +646,23 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			cyl(colTeam, v(0, 0.5, 0.2), 0.08, 0.85).rotated(50, 0, 0),
 			ballR(colBuild, v(0, 1.05, 0.85), 0.14),
 		),
+	),
+
+	// The patrol boat: a narrow hull between two floats, with a twin gun.
+	"sea_scout": cat(
+		hull(colTeam, 0.42, 2.1, 0.8, 0.29),
+		[]modelPart{
+			box(colTeamDark, v(0, 0.2, -0.44), v(1.2, 0.08, 0.56)),
+			box(colLight, v(0, 0.39, -0.14), v(0.3, 0.2, 0.52)),
+			box(colTeam, v(0, 0.51, -0.2), v(0.26, 0.05, 0.44)),
+			cyl(colDark, v(0, 0.3, -0.62), 0.03, 0.36),
+			box(colGrey, v(0, 0.68, -0.62), v(0.3, 0.05, 0.06)),
+		},
+		pair(box(colTeam, v(0.62, 0.11, -0.45), v(0.16, 0.22, 1.05))),
+		pair(cone(colTeam, v(0.62, 0.11, 0.07), 0.1, 0.32).rotated(90, 0, 0)),
+		pair(cyl(colGlow, v(0.13, 0.2, -1.09), 0.06, 0.06).rotated(90, 0, 0)),
+		in(grpTurret, cyl(colGrey, v(0, 0.29, 0.46), 0.14, 0.14)),
+		in(grpBarrel, pair(barrel(colDark, v(0.045, 0.38, 0.52), 0.026, 0.41))...),
 	),
 
 	// Advanced ships. The Dockmaster has two hulls, a wheelhouse across the
@@ -763,6 +882,30 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			cyl(colGrey, v(0, 1.45, 0), 0.2, 0.1),
 		},
 		in(grpRotor, box(colTeamDark, v(0, 1.79, 0), v(1.5, 0.5, 0.12))),
+	),
+	// Advanced Radar: two scanners back to back on a braced tower, a dome on
+	// top and glowing coils around its foot.
+	"radar_adv": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 1.05, 0.2),
+			cyl(colGrey, v(0, 0.2, 0), 0.76, 0.14),
+			cyl(colTeam, v(0, 0.34, 0), 0.48, 0.34),
+			cyl(colGrey, v(0, 0.68, 0), 0.27, 0.5),
+			cyl(colGlow, v(0, 0.86, 0), 0.3, 0.07),
+			cyl(colDark, v(0, 1.18, 0), 0.4, 0.14),
+		},
+		pair(box(colTeam, v(0.52, 0.5, 0), v(0.62, 0.5, 0.18))),
+		[]modelPart{box(colTeam, v(0, 0.5, 0.52), v(0.18, 0.5, 0.62)), box(colTeam, v(0, 0.5, -0.52), v(0.18, 0.5, 0.62))},
+		pair(cyl(colGlow, v(0.47, 0.34, 0.47), 0.11, 0.36)),
+		pair(cyl(colGlow, v(0.47, 0.34, -0.47), 0.11, 0.36)),
+		// Everything on the axis: rotor parts spin about their own centers.
+		in(grpRotor,
+			box(colDark, v(0, 1.42, 0), v(0.4, 0.24, 0.4)),
+			box(colTeamDark, v(0, 1.82, 0), v(1.76, 0.72, 0.4)),
+			box(colGrey, v(0, 1.82, 0), v(1.52, 0.5, 0.46)),
+			box(colGlow, v(0, 1.72, 0), v(0.36, 0.08, 1.4)),
+		),
+		[]modelPart{ballR(colLight, v(0, 2.2, 0), 0.18)},
 	),
 	// Artillery Turret: one thick gun raised at 40 degrees over a ring of armor.
 	"artillery_turret": cat(

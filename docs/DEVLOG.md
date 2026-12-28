@@ -1558,3 +1558,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The search for fair starts took most of a second for four players on a planet with hardly any metal, always in vain, so that is refused first now. The review found that a planet can suit one match and not the next near the water limit, so it is checked before every match, and that `-planet` stayed on for later matches from the menu.
 - **Checked:** AI against AI on six planets (small, wet, large, dry, flat, poor in metal), 8 games each: 47 of 48 finished within 33 minutes, the last on the largest planet didn't.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - The rest of the basic roster (R7)
+- **Task:** the eight first-tier units of Planetary Annihilation that were missing from the four basic factories, and its big radar.
+- **Worked:** the Colossus's stomp plus one flag gives the bot that blows itself up.
+- **Measured:** 80 matches of an AI with these units against one without: 39 to 41, so they make armies more varied and not weaker. A fresh review counted shots first: with the menus simply cycled, half the bot metal went into Arclights that fired less than once each before they died.
+- **Went wrong / limits:** the build menu of the advanced fabricators has run out of letters.
+- **Steering:** none, overnight round.
