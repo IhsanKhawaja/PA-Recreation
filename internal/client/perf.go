@@ -52,7 +52,7 @@ type perfFrame struct {
 	heavy [numPerfParts]int // triangles sent in each part
 	steps int               // sim ticks run in it
 	scale float64           // High: scene pixels per window pixel, each way
-	units, seen, shots, puffs,
+	units, seen, wrecks, shots, puffs,
 	draws, tris int
 }
 
@@ -86,15 +86,14 @@ type PerfConfig struct {
 	Film []float64
 	// Select keeps every own unit selected.
 	Select bool
-	// Skip leaves these PerfParts out of the detailed looks, to find what they
-	// cost the graphics card.
+	// Skip leaves these PerfParts out of the picture, to find what they cost.
 	Skip []string
 }
 
 // PerfParts is what PerfConfig.Skip can leave out. wide is the wide shadow
 // map, glow the finish except its last step (its picture is not right, as the
-// contact shadows are left over).
-var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "effects", "glow"}
+// contact shadows are left over). Without units there are no wrecks either.
+var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "wrecks", "effects", "glow"}
 
 // skips reports whether a timed run leaves part out of its frames.
 func (a *App) skips(part string) bool {
@@ -149,6 +148,7 @@ func (a *App) perfFrame() bool {
 		}
 		c.puffs, c.draws, c.tris = len(a.look.fx.puffs), a.look.stats.draws, a.look.stats.tris
 	}
+	c.wrecks = len(a.wrecks.drawn)
 	switch p.warm++; {
 	case p.warm < perfWarm:
 	case p.warm == perfWarm:
@@ -251,7 +251,7 @@ func (a *App) perfReport() {
 	for _, c := range []struct {
 		name string
 		f    func(*perfFrame) int
-	}{{"units", func(f *perfFrame) int { return f.units }}, {"units in view", func(f *perfFrame) int { return f.seen }}, {"shots", func(f *perfFrame) int { return f.shots }},
+	}{{"units", func(f *perfFrame) int { return f.units }}, {"units in view", func(f *perfFrame) int { return f.seen }}, {"wrecks in view", func(f *perfFrame) int { return f.wrecks }}, {"shots", func(f *perfFrame) int { return f.shots }},
 		{"particles", func(f *perfFrame) int { return f.puffs }}, {"draw calls", func(f *perfFrame) int { return f.draws }}, {"triangles", func(f *perfFrame) int { return f.tris }}} {
 		mean, top := count(c.f)
 		out("  %-14s mean %9.0f  most %9.0f", c.name, mean, top)

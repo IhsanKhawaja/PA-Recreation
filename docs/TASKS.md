@@ -553,6 +553,20 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested. If it struggles, pick the first quality by a short speed test at first launch.
   - [ ] Follow-up: turn `-fast` on for Classic too (same picture, 91 to 201 FPS close up).
 
+- **Hordes at 60 FPS** (overnight, 2026-12-28; technical changes pre-approved by Ihsan). The game must hold 500+ small units, 100+ large ones or 1,000+ titans on screen. `-horde tiny|large|titans` stages each, `docs/measure/MEASURE.md` says how to time them.
+  - [x] Staged battles, frame timing (`-perf`, `-perf-skip`) and `simbench -horde`.
+  - [x] Simulation: 4 to 14 times shorter worst ticks with the same results, and the next tick is worked out on another core while the current one is drawn.
+  - [x] Drawing: textures and glow read through mipmaps, shadows without the waste, army marks and lights on several cores, High's extra edge smoothing eases off while frames run late.
+  - [ ] Follow-up: real titans. The test stands in a scaled-up light tank and Lobber for them; time it again when titans exist.
+  - [ ] Follow-up: Low on a weak computer is still untimed.
+
+  **Decisions made overnight** (for Ihsan to review):
+  - Stand-ins: small = Scrappers and Lobbers as they are; large = a light tank and a Lobber drawn 1.7 and 2 times as big; titans = the same two 2.5 and 3 times as big, with 9,000 health. The big ones exist only in the test.
+  - Once a tick takes more than 1.5 ms, the next one is worked out early, so an order given just before it can take effect one tick (1/20 s) later than before.
+  - High draws up to 2 x 2 pixels per screen pixel (fewer in a large window). Under 60 FPS it eases off when that helps, so edges get a little less smooth.
+  - The ground is slightly less grainy than before, with paler sand and greener dry grass from high up.
+  - Lighter models for big armies (#169) were built and dropped: they no longer gained anything.
+
 - **Titans combat** (overnight, 2026-12-28). Pre-approved: technical changes and new units are merged once they are reviewed; remodels of existing units and major UI changes wait. Facts come from palobby.com and the PA forums; guesses go to `ASKS.md`.
   - [x] **R2b: splash damage, artillery arcs and bomb runs.** Lobbers lob slow shells over what stands in the way; Anvils drop sticks of 6 bombs with splash. `-demo-stage barrage` shows both.
     - [ ] Follow-up: bombers hover over their target; PA's fly passes. Needs air movement that doesn't stop to shoot.

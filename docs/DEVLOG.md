@@ -1408,3 +1408,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Stills of the titan and the small-unit battle are the same to the pixel as before. On the Mac the grass search was the worst moment left in High's frames: up to 7 ms at once whenever the camera had moved 6 units.
 - **What went wrong:** Lighter models for big armies (#169) were built and dropped: after the texture fix (#171) the graphics card has time to spare, and models that keep every light and stripe hardly get lighter.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 03:35 — Horde speed: wrecks in the timing, last Mac round
+- **Session/branch:** tools/horde-last (cloud thread)
+- **What was built:** Timed runs report how many wrecks are in view, and `-perf-skip wrecks` leaves them out. `docs/measure/MEASURE.md` is now the list to run after any change to drawing or simulation. `docs/TASKS.md` has the round's choices.
+- **What worked:** After a minute of 1,000 small units fighting, 3,700 wrecks lie in view and send four times the triangles of the living, which the timing didn't show before.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** —
