@@ -87,6 +87,9 @@ func TestHotkeysMapToDefs(t *testing.T) {
 		seen := map[string]protocol.DefID{}
 		for _, m := range menuDefs(d.Builds, cat) {
 			k := hotkeyLabel(m)
+			if m.ID == defs.AdvRadar {
+				continue // click only: that menu is out of letters
+			}
 			if k == "" {
 				t.Errorf("%s has no hotkey in %s's menu", m.ID, d.ID)
 				continue

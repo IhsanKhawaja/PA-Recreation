@@ -1559,6 +1559,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checked:** AI against AI on six planets (small, wet, large, dry, flat, poor in metal), 8 games each: 47 of 48 finished within 33 minutes, the last on the largest planet didn't.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - The rest of the basic roster (R7)
+- **Task:** the eight first-tier units of Planetary Annihilation that were missing from the four basic factories, and its big radar.
+- **Worked:** the Colossus's stomp plus one flag gives the bot that blows itself up.
+- **Measured:** 80 matches of an AI with these units against one without: 39 to 41, so they make armies more varied and not weaker. A fresh review counted shots first: with the menus simply cycled, half the bot metal went into Arclights that fired less than once each before they died.
+- **Went wrong / limits:** the build menu of the advanced fabricators has run out of letters.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 11:00 — Planet designer screen
 - **Session/branch:** client/planet-designer (cloud thread)
 - **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.

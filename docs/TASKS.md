@@ -610,6 +610,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
     - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.
     - [ ] Follow-up: walking titans push small units aside and don't crush them; check in PA which it is.
+  - [x] **R7: the rest of the basic roster** 🔒👁. Bots: Arclight (lightning), Needler (anti-air), Firecracker (blows itself up). Vehicles: Ripper, Kiln (flamethrower), Skimmer (scout). Gnat (scout plane), Minnow (patrol boat). Advanced Radar, which reaches over four fifths of the default planet, for the advanced fabricators (no key: their menu is out of letters). `-demo-stage skirmish`.
+    - [ ] Follow-up: the AI builds no scouts, Firecrackers or radars.
+    - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
+    - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
