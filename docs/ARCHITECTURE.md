@@ -1071,7 +1071,8 @@ a `planetspec.Spec` with the same widgets. The planet beside the panel is the re
 values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a
 match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it; the sun goes
 with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
-saved in `planets` beside the settings file. Replacing, deleting or leaving a planet with unsaved changes puts a
+saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
+from the main menu with unsaved changes, puts a
 `designQuestion` in place of the buttons, and nothing else works until it is answered. Start asks `PreviewPlanet` again, since the seed or the number of players may
 have changed, and shows why when a match wouldn't work.
 

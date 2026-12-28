@@ -73,7 +73,10 @@ func (m *mainMenu) reset(s mainMenuScreen) {
 // otherwise the screen stack pops.
 func (a *App) menuEscape() {
 	if d := &a.menu.design; a.menu.top() == mmDesign && (d.saved.Open || d.ask != nil) {
-		d.saved.Open, d.ask = false, nil
+		d.saved.Open = false
+		if d.ask != nil {
+			d.unask()
+		}
 		return
 	}
 	if a.menu.ui.openDropdown() != nil {
@@ -128,7 +131,7 @@ func (a *App) menuFrame() {
 	case maSettings:
 		a.pause.screen = menuSettings
 	case maQuit:
-		a.quit = true
+		a.quitMenu()
 	case maStart:
 		if a.cfg.NewGame == nil {
 			return

@@ -125,7 +125,13 @@ func (d *designer) unsaved() bool { return d.spec != d.base }
 type designQuestion struct {
 	text    string
 	answers [3]designAnswer // in place of Save, Back and Use it; one without a label isn't there
+	at      time.Time       // when it was asked
+	focus   int             // where the keys go back to
 }
+
+// questionPause is how long a question takes no click, so that a double click
+// on the button before it doesn't answer it unread.
+const questionPause = 350 * time.Millisecond
 
 // designAnswer is one of the buttons. Without a do it only closes the question.
 type designAnswer struct {
@@ -135,7 +141,7 @@ type designAnswer struct {
 
 // question asks, with the keys on the answer that changes nothing.
 func (d *designer) question(text string, answers ...designAnswer) {
-	q := &designQuestion{text: text}
+	q := &designQuestion{text: text, at: time.Now(), focus: d.focus.Cur}
 	copy(q.answers[:], answers)
 	d.ask, d.focus.Cur = q, dsSave
 	for i, a := range answers {
@@ -148,6 +154,9 @@ func (d *designer) question(text string, answers ...designAnswer) {
 // answer runs a frame of the question.
 func (d *designer) answer(in wInput) {
 	q := d.ask
+	if in.Pressed && time.Since(q.at) < questionPause {
+		in = in.noMouse()
+	}
 	n := 0
 	for _, a := range q.answers {
 		if a.label != "" {
@@ -159,7 +168,7 @@ func (d *designer) answer(in wInput) {
 	d.focus.Cur = dsSave + max(ring.Cur, 0)
 	for i, b := range d.buttons()[:n] {
 		if b.Update(in, d.focus.Cur == dsSave+i).Fired {
-			d.ask, d.focus.Cur = nil, -1
+			d.unask()
 			if do := q.answers[i].do; do != nil {
 				do()
 			}
@@ -167,6 +176,9 @@ func (d *designer) answer(in wInput) {
 		}
 	}
 }
+
+// unask takes the question back.
+func (d *designer) unask() { d.focus.Cur, d.ask = d.ask.focus, nil }
 
 func (d *designer) buttons() []*Button { return []*Button{&d.save, &d.back, &d.use} }
 
@@ -190,11 +202,7 @@ func (d *designer) openSaved(path string) {
 		return
 	}
 	d.question(fmt.Sprintf("%s has changes that aren't saved.", d.title()),
-		designAnswer{"Save", func() {
-			if d.store(); d.ask == nil && !d.bad {
-				open()
-			}
-		}}, designAnswer{label: "Cancel"}, designAnswer{"Drop them", open})
+		designAnswer{"Save", func() { d.store(open) }}, designAnswer{label: "Cancel"}, designAnswer{"Drop them", open})
 }
 
 // title is the planet's name for a sentence.
@@ -219,8 +227,12 @@ func (d *designer) remove() {
 			return
 		}
 		d.list()
-		d.set(newPlanet(), "")
-		d.note = f.spec.Name + " is deleted."
+		if d.unsaved() { // what it was changed into stays, as a new planet
+			d.path = ""
+		} else {
+			d.set(newPlanet(), "")
+		}
+		d.note, d.bad = f.spec.Name+" is deleted.", false
 	}}, designAnswer{label: "Cancel"})
 }
 
@@ -302,9 +314,16 @@ func (d *designer) update(in wInput) menuAction {
 	} else if r.Clicked {
 		d.focus.Cur = dsSaved
 	}
+	if d.ask != nil { // the key or click that raised the question doesn't answer it
+		d.show()
+		return act
+	}
 	if d.delete.Update(rest, d.focus.Cur == dsDelete).Fired {
 		d.focus.Cur = dsDelete
-		d.remove()
+		if d.remove(); d.ask != nil {
+			d.show()
+			return act
+		}
 	}
 	if d.random.Update(rest, d.focus.Cur == dsRandom).Fired {
 		d.spec.Seed = rand.Uint64N(1_000_000)
@@ -324,7 +343,10 @@ func (d *designer) update(in wInput) menuAction {
 	}
 	if d.save.Update(rest, d.focus.Cur == dsSave).Fired {
 		d.focus.Cur = dsSave
-		d.store()
+		if d.store(nil); d.ask != nil {
+			d.show()
+			return act
+		}
 	}
 	if d.back.Update(rest, d.focus.Cur == dsBack).Fired {
 		act = maBack
@@ -387,8 +409,9 @@ func planetFile(name string) string {
 	return s + ".json"
 }
 
-// store is the Save button. It asks before it replaces another planet.
-func (d *designer) store() {
+// store is the Save button. It asks before it replaces another planet, and
+// goes on with then once the planet is saved.
+func (d *designer) store(then func()) {
 	fail := func(s string) { d.note, d.bad = s, true }
 	if err := d.spec.Check(); err != nil {
 		fail(sentence(err))
@@ -399,6 +422,9 @@ func (d *designer) store() {
 		return
 	}
 	path := filepath.Join(d.dir, planetFile(d.spec.Name))
+	if d.path != "" && d.spec.Name == d.base.Name { // a file somebody named keeps its name
+		path = d.path
+	}
 	write := func() {
 		if err := d.spec.Save(path); err != nil {
 			fail("The planet couldn't be saved: " + err.Error())
@@ -407,13 +433,16 @@ func (d *designer) store() {
 		d.path, d.base = path, d.spec
 		d.note, d.bad = "Saved.", false
 		d.list()
+		if then != nil {
+			then()
+		}
 	}
 	if _, err := os.Stat(path); err == nil && path != d.path {
 		name := d.spec.Name
 		if old, err := planetspec.Load(path); err == nil {
 			name = old.Name
 		}
-		d.question(fmt.Sprintf("%s is already saved. Replace it?", name), designAnswer{"Replace", write}, designAnswer{label: "Cancel"})
+		d.question(fmt.Sprintf("%s is already saved. Replace it?", name), designAnswer{label: "Cancel"}, designAnswer{"Replace", write})
 		return
 	}
 	write()
@@ -658,6 +687,20 @@ func (a *App) openDesigner() {
 	d.base, d.path = base, path
 	a.menu.seedFocus = false
 	a.menu.push(mmDesign)
+}
+
+// quitMenu is Quit on the main menu. It goes back to a planet that isn't saved
+// and asks first.
+func (a *App) quitMenu() {
+	d := &a.menu.design
+	quit := func() { a.quit = true }
+	if !d.unsaved() || a.planetDir() == "" {
+		quit()
+		return
+	}
+	a.menu.push(mmSetup)
+	a.openDesigner()
+	d.question(fmt.Sprintf("%s isn't saved.", d.title()), designAnswer{"Save", func() { d.store(quit) }}, designAnswer{label: "Cancel"}, designAnswer{"Quit", quit})
 }
 
 // useDesign is the designer's Use it: the setup plays on this planet.
