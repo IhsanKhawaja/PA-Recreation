@@ -21,6 +21,7 @@ type helpState struct {
 	reclaim   bool      // ... and reclaim
 	special   bool      // ... and fire the Uber Cannon
 	factories bool      // the selection has factories
+	rally     bool      // ... whose units leave them
 	selected  bool      // anything is selected
 	deletable bool      // the selection has own structures
 }
@@ -70,7 +71,9 @@ func helpText(s helpState, keys ActionMap) string {
 		if s.special {
 			add(k(ActSpecial), "launch the missile")
 		}
-		add("right-click the ground", "rally point")
+		if s.rally {
+			add("right-click the ground", "rally point")
+		}
 		add(k(ActDelete), "delete")
 	case s.selected:
 		if s.deletable {
@@ -115,6 +118,7 @@ func (a *App) helpState() helpState {
 		reclaim:   len(reclaimers(in.sel, units, cat)) > 0,
 		special:   len(specialUnits(in.sel, units, cat)) > 0,
 		factories: len(in.roles.factories) > 0,
+		rally:     len(patrollers(in.sel, units, cat)) > 0,
 		selected:  len(in.sel) > 0,
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}
