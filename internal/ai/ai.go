@@ -304,6 +304,7 @@ type Player struct {
 	walk    []float64  // per cell: land path length from the base (+Inf if water or unreachable)
 	sea     []int32    // per cell: water body label (-1 on land), see waterBodies
 	seaOK   []bool     // per water body: it comes within coastReach of the enemy's start
+	shores  [][]int32  // per water body: the cell of it closest to each cell, made when first needed (shore)
 
 	reserved   []reservation // sites ordered but maybe not started yet
 	hadFab     bool          // a fabricator has been finished (the commander's leash shortens for good)
@@ -1664,97 +1665,6 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		if len(focus) > 0 {
 			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack,
 				Units: focus, Target: p.enemyCmdr.id})
-		}
-	}
-	return cmds
-}
-
-// seaTarget returns the cell of water body sea closest to pos (ties go to the
-// lower index), as a planet-local surface point. ok is false if sea has no
-// cells.
-func (p *Player) seaTarget(sea int32, pos mathx.Vec3) (mathx.Vec3, bool) {
-	dir := pos.Norm()
-	best, bestA := int32(-1), 0.0
-	for c := range p.td.Cells {
-		if p.sea[c] != sea {
-			continue
-		}
-		if a := p.td.Cells[c].AngleTo(dir); best < 0 || a < bestA {
-			best, bestA = int32(c), a
-		}
-	}
-	if best < 0 {
-		return mathx.Vec3{}, false
-	}
-	return p.td.Cells[best].Scale(p.td.Radius), true
-}
-
-// sail runs the fleet (the naval combat units), every reaimEvery ticks.
-// Once fleetSize of them are ready they sail, and from then on every naval
-// unit attack-moves to the water cell (of its own water body) closest to the
-// wave target, usually the enemy commander, and shells what is in range. A
-// unit is re-ordered only when idle away from that cell or when the cell
-// moved more than reaimDist. When the last naval unit dies, the next fleet
-// waits for fleetSize again. The fleet never retreats or defends: it is
-// slow, and naval units can't reach land threats anyway.
-func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastFleet+reaimEvery {
-		return cmds
-	}
-	p.lastFleet = p.tick
-	n := 0
-	for _, s := range p.army {
-		if s.role == roleFleet {
-			n++
-		}
-	}
-	if n == 0 {
-		p.fleetOut = false
-		return cmds
-	}
-	if n < fleetSize && !p.fleetOut {
-		return cmds
-	}
-	goal, ok := p.waveTarget()
-	if !ok {
-		return cmds
-	}
-	p.fleetOut = true
-	type group struct {
-		sea    int32
-		target mathx.Vec3
-		ids    []protocol.EntityID
-	}
-	var groups []group // one per water body, in order of its first unit's ID
-	for i := range p.army {
-		s := &p.army[i]
-		if s.role != roleFleet {
-			continue
-		}
-		sea := p.sea[p.loc.Nearest(s.pos.Norm())]
-		if sea < 0 {
-			continue // nearest cell is land (a ship at the shore): leave it be
-		}
-		gi := slices.IndexFunc(groups, func(g group) bool { return g.sea == sea })
-		if gi < 0 {
-			t, ok := p.seaTarget(sea, goal.pos)
-			if !ok {
-				continue
-			}
-			groups = append(groups, group{sea: sea, target: t})
-			gi = len(groups) - 1
-		}
-		t := groups[gi].target
-		if s.orders == 0 && dist(s.pos, t) <= reaimDist || s.orders > 0 && dist(s.aim, t) <= reaimDist {
-			continue
-		}
-		s.order(roleFleet, t, 0)
-		groups[gi].ids = append(groups[gi].ids, s.id)
-	}
-	for _, g := range groups {
-		if len(g.ids) > 0 {
-			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-				Units: g.ids, Body: p.td.Body, Pos: g.target})
 		}
 	}
 	return cmds
