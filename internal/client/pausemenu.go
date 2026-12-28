@@ -239,7 +239,7 @@ func settingItems(tab settingsTab) []settingItem {
 		}
 	case tabAudio:
 		vol := func(label string, f func(*Settings) *float64) settingItem {
-			return settingItem{label: label, kind: kindSlider, note: "no audio yet", val: f, lo: 0, hi: 1, format: percent}
+			return settingItem{label: label, kind: kindSlider, val: f, lo: 0, hi: 1, format: percent}
 		}
 		return []settingItem{
 			vol("Master volume", func(s *Settings) *float64 { return &s.Audio.Master }),
@@ -256,8 +256,10 @@ func settingItems(tab settingsTab) []settingItem {
 		return []settingItem{
 			choiceOf("Health bars", "", []string{"Always", "Damaged only", "Selected only"},
 				healthBarModes, func(s *Settings) *string { return &s.Gameplay.HealthBars }),
-			choiceOf("Order lines", "used by order lines (V2)", []string{"On", "Selected only", "Off"},
+			choiceOf("Order lines", "where units are going", []string{"On", "Selected only", "Off"},
 				orderLineModes, func(s *Settings) *string { return &s.Gameplay.OrderLines }),
+			choiceOf("Player colors", "white for player 3 instead of green", []string{"Standard", "Red-green clear"},
+				playerColorSets, func(s *Settings) *string { return &s.Gameplay.PlayerColors }),
 		}
 	}
 	return nil

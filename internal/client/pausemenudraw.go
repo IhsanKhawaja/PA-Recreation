@@ -143,6 +143,9 @@ func (a *App) changeSettings(edit func(*Settings)) {
 	a.settings.normalize()
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)
+	if c := a.settings.Gameplay.PlayerColors; c != old.Gameplay.PlayerColors {
+		a.setPlayerColors(c)
+	}
 	if a.cfg.SettingsPath == "" {
 		return
 	}

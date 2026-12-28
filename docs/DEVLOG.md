@@ -1491,3 +1491,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The tooltips of every unit and building are the same to the letter before and after. A test compares every stat with the table and fails if no unit has one, so it can't pass empty.
 - **What went wrong:** Nothing.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 08:30 — Menu by keyboard, and clearer player colors
+- **Session/branch:** client/menu-keys (cloud thread)
+- **What was built:** Tab or the arrows and Enter work on the main menu. Settings > Gameplay > Player colors has a second set, in which player 3 is white instead of green, for people who can't tell red from green. It changes while the game runs. Two notes in Settings that were out of date ("no audio yet") are gone.
+- **What worked:** A test works out how both sets look with each kind of red-green color blindness: red and green are 20 apart, and the closest two of the new set 32. A search over a few hundred colors found nothing brighter that did much better than white.
+- **What went wrong:** The best set by the numbers had a navy blue nobody would see at night, so brightness became a rule.
+- **How I steered / corrected the agent:** none, overnight round.

@@ -37,15 +37,6 @@ type unitView struct {
 	pose     animPose // per-group transforms and effects
 }
 
-// teamColors is indexed by owner (0 = unowned).
-var teamColors = []rl.Color{
-	rl.NewColor(180, 180, 180, 255), // 0: neutral
-	rl.NewColor(60, 140, 255, 255),  // 1: blue
-	rl.NewColor(235, 70, 60, 255),   // 2: red
-	rl.NewColor(80, 210, 110, 255),  // 3: green
-	rl.NewColor(240, 200, 60, 255),  // 4: yellow
-}
-
 // interpolateUnits builds this frame's unit views, lerping each unit between
 // the previous and current snapshot. Both Units slices are sorted by ID, so a
 // merge-join pairs them in O(n). Units new this tick are drawn where they are.

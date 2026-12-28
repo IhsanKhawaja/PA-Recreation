@@ -237,6 +237,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 		a.settings = s
 	}
 	a.keys = ActionMapFrom(a.settings.Keys)
+	teamColors = teamColorSet(a.settings.Gameplay.PlayerColors)
 	a.catalog = make(map[protocol.DefID]protocol.DefInfo, len(catalog))
 	a.defOrder = catalog
 	for _, d := range catalog {
