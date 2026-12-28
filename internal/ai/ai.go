@@ -93,18 +93,19 @@ const (
 	// minutes meets everything the enemy has built in that time, and its next
 	// one is still at home. On the largest designed planet (PD-1) equal AIs
 	// traded waves in the middle for 50 minutes without one reaching a base.
-	farWalk       = 1500.0 // a wave has its usual size up to this walk to the target ...
-	farStep       = 500.0  // ... and that much again for every farStep more
-	maxFar        = 3.0    // ... up to this many times
-	earlyUnits    = 12     // combat units before Scrappers get rare (pick)
-	scrapperEvery = 6      // ... to every this many-th
-	closeEvery    = 6      // every this many-th unit is one that fights up close
-	closeReach    = 70.0   // which means a weapon range below this
-	wantFabs      = 2      // fabricators per AI (the commander builds too)
-	maxFactories  = 6      // land factories, more only for income above what these spend (factoryCap)
-	stockTime     = 120.0  // a stockpile above the usual capacity should be spent in this many seconds
-	maxStorage    = 1      // metal storages, built when metal would go to waste
-	minFactories  = 2      // built unconditionally; more only while metal piles up
+	farWalk = 1500.0 // a wave has its usual size up to this walk to the target ...
+	farStep = 500.0  // ... and that much again for every farStep more
+	maxFar  = 3.0    // ... up to this many times
+
+	earlyUnits    = 12    // combat units before Scrappers get rare (pick)
+	scrapperEvery = 6     // ... to every this many-th
+	closeEvery    = 6     // every this many-th unit is one that fights up close
+	closeReach    = 70.0  // which means a weapon range below this
+	wantFabs      = 2     // fabricators per AI (the commander builds too)
+	maxFactories  = 6     // land factories, more only for income above what these spend (factoryCap)
+	stockTime     = 120.0 // a stockpile above the usual capacity should be spent in this many seconds
+	maxStorage    = 1     // metal storages, built when metal would go to waste
+	minFactories  = 2     // built unconditionally; more only while metal piles up
 
 	// assistDist is the shared placement rule's: an order this close to an
 	// unfinished structure of the same def and owner joins it rather than overlapping.
