@@ -1436,3 +1436,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers (4 AIs, before / after):** RIVAL_NUMBERS
 - **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - AI-5: ships, satellites and walking distance
+- **Task:** the loose ends of the computer opponent: ships parked out of range, satellites met too late, routes that ignored cliffs and water.
+- **Ships:** a fleet that can't reach the commander shells the buildings it can reach (`fleet.go`): about 40% more metal in buildings destroyed by ships over 80 games.
+- **Satellites:** three laser satellites used to decide half of all games. The AI now builds orbital fighters when it finds an enemy launcher and keeps two home per satellite seen. Against the AI without them it wins 51 of 80 games, and loses its commander to satellites 10 times instead of 29.
+- **Walking distance:** base sites, raid targets and leftover buildings are ranked by the walk, and what can't be reached on foot is no raid target.
+- **Numbers (seeds 1-40, before / after):** WALK_NUMBERS
+- **Went wrong:** a planned defense for the moon outpost was dropped after a check: in 12 games nothing ever attacked one.
+- **Steering:** none, overnight round.
