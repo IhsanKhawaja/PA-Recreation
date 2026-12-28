@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -14,7 +15,8 @@ import (
 // Attack sizes and how long games stay even, for the sweep. Both are read
 // from the world every checkEvery ticks, so they work for any AI.
 const (
-	attackNear = 250.0 // a combat unit this close to an enemy structure or commander is attacking
+	attackNear = 300.0 // a combat unit this close to an enemy commander or factory is attacking the base
+	friendNear = 200.0 // friendly combat units this close to a dying one were fighting beside it
 	attackGap  = 600   // an attack is over once nobody attacked for this many ticks (30 s)
 	attackMin  = 2     // attacks that never had more units than this at once are single raiders, not attacks
 	evenRatio  = 1.5   // two sides are even while neither has more than this times the other's army
@@ -34,6 +36,17 @@ type matchTracker struct {
 	attacks []attack // finished attacks, any player
 	even    uint64   // the last tick at which no player's army led every other's by evenRatio
 	peak    int      // most combat units alive at once, all players
+
+	company []companion // the combat units alive at the last check, by ID
+	died    []float64   // per combat unit lost: how many friends it had around it
+}
+
+// companion is a surface combat unit and its friends within friendNear.
+type companion struct {
+	id      protocol.EntityID
+	owner   protocol.PlayerID
+	pos     mathx.Vec3
+	friends int
 }
 
 func newMatchTracker(players int) *matchTracker {
@@ -50,10 +63,11 @@ func (m *matchTracker) check(w *sim.World) {
 	n := len(w.Players)
 	army := make([]float64, n)
 	now := make([]attack, n)
-	targets := make([][]mathx.Vec3, n) // per owner: structures and commander on body 1
+	targets := make([][]mathx.Vec3, n) // per owner: factories and commander on body 1
+	var alive []companion
 	total := 0
 	for _, u := range w.Units {
-		if u.Body == 1 && (u.Def.Kind == protocol.DefStructure || u.Def.ID == defs.Commander) {
+		if u.Body == 1 && (u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 || u.Def.ID == defs.Commander) {
 			targets[u.Owner-1] = append(targets[u.Owner-1], u.Pos)
 		}
 	}
@@ -66,8 +80,8 @@ func (m *matchTracker) check(w *sim.World) {
 		if u.Body != 1 || u.Layer == protocol.LayerOrbital {
 			continue
 		}
-		if slices.ContainsFunc(targets[u.Owner-1], func(p mathx.Vec3) bool { return p.Sub(u.Pos).Len() <= attackNear }) {
-			continue // at home (or beside one of its own extractors): defending, not attacking
+		if u.Layer == protocol.LayerLand {
+			alive = append(alive, companion{id: u.ID, owner: u.Owner, pos: u.Pos})
 		}
 	enemies:
 		for o := range targets {
@@ -84,6 +98,22 @@ func (m *matchTracker) check(w *sim.World) {
 		}
 	}
 	m.peak = max(m.peak, total)
+	for i := range alive {
+		for j := range i {
+			if a, b := &alive[i], &alive[j]; a.owner == b.owner && a.pos.Sub(b.pos).LenSq() <= friendNear*friendNear {
+				a.friends++
+				b.friends++
+			}
+		}
+	}
+	if over, _, _ := w.GameOver(); !over { // elimination removes a whole army at once
+		for _, c := range m.company {
+			if _, ok := slices.BinarySearchFunc(alive, c.id, func(a companion, id protocol.EntityID) int { return cmp.Compare(a.id, id) }); !ok {
+				m.died = append(m.died, float64(c.friends))
+			}
+		}
+	}
+	m.company = alive
 	t := w.Tick()
 	for pi, a := range now {
 		if a.units > 0 {
@@ -118,12 +148,13 @@ func (m *matchTracker) finish() {
 
 // printAttacks prints the sweep's lines on attacks and even games.
 func printAttacks(out io.Writer, results []gameResult) {
-	var units, metal, share, evenMin, peak []float64
+	var units, metal, share, evenMin, peak, died []float64
 	for _, r := range results {
 		for _, a := range r.attacks {
 			units = append(units, float64(a.units))
 			metal = append(metal, a.metal)
 		}
+		died = append(died, r.died...)
 		peak = append(peak, float64(r.peak))
 		if r.tick > 0 {
 			evenMin = append(evenMin, float64(r.even)*sim.TickDT/60)
@@ -141,8 +172,15 @@ func printAttacks(out io.Writer, results []gameResult) {
 		mean, _ := meanSD(xs)
 		return fmt.Sprintf("mean %.1f, median %.1f, p90 %.1f, max %.0f", mean, xs[len(xs)/2], xs[len(xs)*9/10], xs[len(xs)-1])
 	}
-	fmt.Fprintf(out, "attacks: %.1f per game; units at once: %s\n", float64(len(units))/float64(len(results)), line(units))
+	fmt.Fprintf(out, "attacks on a base: %.1f per game; units at once: %s\n", float64(len(units))/float64(len(results)), line(units))
 	fmt.Fprintf(out, "attack metal: %s\n", line(metal))
+	alone := 0
+	for _, f := range died {
+		if f < 3 {
+			alone++
+		}
+	}
+	fmt.Fprintf(out, "land units lost with friends beside them: %s; %.0f%% had fewer than 3\n", line(died), 100*float64(alone)/float64(max(len(died), 1)))
 	fmt.Fprintf(out, "even until (min): %s; mean %.0f%% of the game\n", line(evenMin), mean(share))
 	fmt.Fprintf(out, "combat units alive at once, all players: %s\n", line(peak))
 }

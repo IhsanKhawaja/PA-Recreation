@@ -71,6 +71,8 @@ type playerStats struct {
 	// (or metal) efficiency was below 1, i.e. storage ran dry with demand
 	// above income, so every build of that player was throttled.
 	ticks, energyLimited, metalLimited int
+
+	earned, wasted float64 // metal income in all, and what was lost to full storage
 }
 
 // limited reports whether a's efficiency was below 1 this tick: after
@@ -88,10 +90,11 @@ type gameResult struct {
 	stuck    int // distinct units ever flagged stuck
 	panicked string
 	hash     uint64
-	attacks  []attack // attacks.go: every attack's peak size
-	even     uint64   // attacks.go: tick until which the armies stayed even
-	peak     int      // attacks.go: most combat units alive at once
-	debug    []string // -debugstuck lines, printed in seed order after all games finish
+	attacks  []attack  // attacks.go: every attack's peak size
+	even     uint64    // attacks.go: tick until which the armies stayed even
+	peak     int       // attacks.go: most combat units alive at once
+	died     []float64 // attacks.go: friends beside each land unit lost
+	debug    []string  // -debugstuck lines, printed in seed order after all games finish
 }
 
 func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList string) error {
@@ -234,11 +237,16 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 			sum[pi].energyLimited += p.energyLimited
 			sum[pi].metalLimited += p.metalLimited
 			sum[pi].ticks += p.ticks
+			sum[pi].earned += p.earned
+			sum[pi].wasted += p.wasted
 		}
 	}
 	pct := func(n, d int) float64 { return 100 * float64(n) / float64(max(d, 1)) }
 	fmt.Fprintf(out, "throttled ticks (energy eff < 1 / metal eff < 1): %s\n", perPlayer(cfg.Players, func(pi int) string {
 		return fmt.Sprintf("%.1f%% / %.1f%%", pct(sum[pi].energyLimited, sum[pi].ticks), pct(sum[pi].metalLimited, sum[pi].ticks))
+	}))
+	fmt.Fprintf(out, "metal lost to full storage: %s\n", perPlayer(cfg.Players, func(pi int) string {
+		return fmt.Sprintf("%.1f%% of %.0f/s", 100*sum[pi].wasted/max(sum[pi].earned, 1), sum[pi].earned/(float64(max(sum[pi].ticks, 1))*sim.TickDT))
 	}))
 	fmt.Fprintf(out, "kills (all games): %s (lost: %s; losses without a killer are units destroyed by elimination)\n",
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].kills) }),
@@ -352,6 +360,10 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 				if limited(p.Metal) {
 					r.players[pi].metalLimited++
 				}
+				r.players[pi].earned += p.Metal.Income * sim.TickDT
+				if m := p.Metal; m.Stored >= m.Capacity && m.Income > m.Demand {
+					r.players[pi].wasted += (m.Income - m.Demand) * sim.TickDT
+				}
 			}
 			r.players[pi].kills = p.Kills
 		}
@@ -402,7 +414,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 		}
 	}
 	match.finish()
-	r.attacks, r.even, r.peak = match.attacks, match.even, match.peak
+	r.attacks, r.even, r.peak, r.died = match.attacks, match.even, match.peak, match.died
 	r.over, r.winner, r.tick = w.GameOver()
 	if !r.over {
 		r.tick = w.Tick()
