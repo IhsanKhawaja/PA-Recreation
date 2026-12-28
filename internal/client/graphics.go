@@ -97,7 +97,7 @@ func (a *App) unloadGraphics() {
 
 // addPlanet builds the drawn ground of one body.
 func (a *App) addPlanet(td protocol.TerrainData) {
-	a.lift = camLift{} // the ground is another one
+	a.lift = camLift{}                                               // the ground is another one
 	moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 	pm := newPlanetMesh(td, a.light, moon)
 	a.planets = append(a.planets, pm)
