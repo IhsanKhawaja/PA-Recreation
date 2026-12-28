@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
@@ -64,5 +65,41 @@ func TestVisionOutline(t *testing.T) {
 	visionCover(covered, st, loc, []sightSource{{a, 0}})
 	if e := outlineEdges(nil, dual, covered); len(e) != 0 {
 		t.Errorf("zero radius: %d edges", len(e))
+	}
+}
+
+// An army's outline comes from the background and is the one a wait gives.
+func TestVisionOutlineInBackground(t *testing.T) {
+	pm := ruggedPlanet(4, 500, 12, 3)
+	pm.terrain.Radius = 500
+	pm.terrain.Water = make([]bool, len(pm.terrain.Cells))
+	pm.tiles = newTileSurface(&pm.terrain, pm.loc, pm.surface)
+	army := func(n int, y float64) (srcs []sightSource) {
+		for i := range n {
+			srcs = append(srcs, sightSource{mathx.V3(1, y+0.002*float64(i), 0.001*float64(i%9)).Norm(), 60})
+		}
+		return srcs
+	}
+	a := &visionOutline{done: make(chan [][2]mathx.Vec3, 1), trace: newVisionTrace(pm)}
+	b := &visionOutline{done: make(chan [][2]mathx.Vec3, 1), trace: newVisionTrace(pm)}
+	for key := range uint64(3) {
+		srcs := army(fewSights+20, 0.1*float64(key))
+		a.srcs, b.srcs = srcs, srcs
+		b.update(pm, key, true)
+		a.update(pm, key, false)
+		if !a.busy || b.busy {
+			t.Fatalf("busy %v and %v, want the first only", a.busy, b.busy)
+		}
+		a.srcs = a.srcs[:0] // reused by the next frame
+		for a.busy {
+			a.update(pm, key, false)
+		}
+		if len(a.segs) == 0 || !slices.Equal(a.segs, b.segs) {
+			t.Fatalf("outline %d: %d segments, want the %d that waiting gives", key, len(a.segs), len(b.segs))
+		}
+	}
+	a.srcs = army(3, 0)
+	if a.update(pm, 9, false); a.busy {
+		t.Error("a few units' outline did not come at once")
 	}
 }

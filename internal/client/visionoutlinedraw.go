@@ -1,6 +1,8 @@
 package client
 
 import (
+	"slices"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -16,14 +18,26 @@ const (
 
 // visionOutline is the cached outline of one body: segments in planet-local
 // coordinates, rebuilt when the selection or a vision tick changes.
+// A big army's takes milliseconds to find, so it is built in the background
+// and the last one stays up until it is done.
 type visionOutline struct {
-	key     uint64
-	built   bool
+	key   uint64 // of what segs shows, or will once busy ends
+	built bool
+	busy  bool
+	done  chan [][2]mathx.Vec3
+	trace visionTrace // the background's own while busy
+	srcs  []sightSource
+	segs  [][2]mathx.Vec3
+	batch decalBatch
+}
+
+// visionTrace is what finding an outline works with. It shares nothing that
+// changes with the main thread.
+type visionTrace struct {
+	st      *vision.Stamper
 	covered []bool
 	edges   [][2]int32
-	srcs    []sightSource
-	segs    [][2]mathx.Vec3
-	batch   decalBatch
+	hint    int32 // for planetMesh.surfaceNear
 }
 
 // drawVisionOutline draws the outline of the selected own units' combined
@@ -40,7 +54,7 @@ func (a *App) drawVisionOutline(alpha float64) {
 		}
 		vo := pm.vision
 		if vo == nil {
-			vo = &visionOutline{covered: make([]bool, len(pm.terrain.Cells))}
+			vo = &visionOutline{done: make(chan [][2]mathx.Vec3, 1), trace: newVisionTrace(pm)}
 			pm.vision = vo
 		}
 		// Rebuild on a selection change or each vision bucket; the key mixes both.
@@ -60,10 +74,7 @@ func (a *App) drawVisionOutline(alpha float64) {
 		if len(vo.srcs) == 0 {
 			continue
 		}
-		if key != vo.key || !vo.built {
-			vo.key, vo.built = key, true
-			vo.rebuild(pm)
-		}
+		vo.update(pm, key, a.exactTiming())
 		origin := a.bodyPos(pm.body, alpha)
 		w := decalWidth(cam.Dist(origin.Add(vo.srcs[0].dir.Scale(pm.terrain.Radius))), visionOutlinePx, visionOutlineMinW)
 		b := &vo.batch
@@ -87,34 +98,68 @@ func (a *App) drawVisionOutline(alpha float64) {
 	}
 }
 
-// rebuild recomputes the union of the sources' sight and its boundary
-// segments, painted onto the terrain.
-func (vo *visionOutline) rebuild(pm *planetMesh) {
-	if pm.fog == nil {
-		pm.fog = newFogMask(pm.terrain, pm.loc)
+// fewSights is how many units' sight is outlined at once, without waiting for
+// the background.
+const fewSights = 40
+
+// update takes a finished outline and starts the next if key asks for one.
+// With wait, or for a few units, it also waits for that one.
+func (vo *visionOutline) update(pm *planetMesh, key uint64, wait bool) {
+	if vo.busy {
+		select {
+		case vo.segs = <-vo.done:
+			vo.busy = false
+		default:
+		}
 	}
-	visionCover(vo.covered, pm.fog.st, pm.loc, vo.srcs)
-	vo.segs = vo.segs[:0]
+	if vo.busy || vo.built && key == vo.key {
+		return
+	}
+	vo.key, vo.built = key, true
+	if wait || len(vo.srcs) <= fewSights {
+		vo.segs = vo.trace.outline(pm, vo.srcs)
+		return
+	}
+	vo.busy = true
+	srcs := slices.Clone(vo.srcs)
+	// The ground as it is now: a change of graphics quality swaps it.
+	tiles := *pm.tiles
+	ground := &planetMesh{terrain: pm.terrain, loc: pm.loc, surface: pm.surface, tiles: &tiles}
+	go func() { vo.done <- vo.trace.outline(ground, srcs) }()
+}
+
+func newVisionTrace(pm *planetMesh) visionTrace {
+	td := &pm.terrain
+	return visionTrace{st: vision.NewStamper(td.Cells, td.Neighbors, td.Radius), covered: make([]bool, len(td.Cells)), hint: -1}
+}
+
+// outline returns the boundary segments of the union of the sources' sight,
+// painted onto the terrain.
+func (vt *visionTrace) outline(pm *planetMesh, srcs []sightSource) [][2]mathx.Vec3 {
+	surf := func(dir mathx.Vec3) (mathx.Vec3, mathx.Vec3, bool) { return pm.surfaceNear(dir, &vt.hint) }
+	visionCover(vt.covered, vt.st, pm.loc, srcs)
+	var segs [][2]mathx.Vec3
 	if pm.tiles.fine != nil { // no tiles to trace: a smooth line where the ground's own fog would end
-		soft := softCells(vo.covered, pm.terrain.Neighbors)
+		soft := softCells(vt.covered, pm.terrain.Neighbors)
 		eachSoftEdge(pm.terrain.Cells, pm.terrain.Triangles, soft, func(p, q mathx.Vec3) {
 			const n = 4 // short pieces, to follow the ground between
-			last := projectPoint(pm.surfaceAt, p)
+			last := projectPoint(surf, p)
 			for i := 1; i <= n; i++ {
-				next := projectPoint(pm.surfaceAt, p.Lerp(q, float64(i)/n))
-				vo.segs = append(vo.segs, [2]mathx.Vec3{last, next})
+				next := projectPoint(surf, p.Lerp(q, float64(i)/n))
+				segs = append(segs, [2]mathx.Vec3{last, next})
 				last = next
 			}
 		})
-		return
+		return segs
 	}
-	vo.edges = outlineEdges(vo.edges[:0], pm.tiles.dual, vo.covered)
+	vt.edges = outlineEdges(vt.edges[:0], pm.tiles.dual, vt.covered)
 	corners := pm.tiles.dual.Corners
-	for _, e := range vo.edges {
-		p0 := projectPoint(pm.surfaceAt, corners[e[0]].Scale(pm.terrain.Radius))
-		p1 := projectPoint(pm.surfaceAt, corners[e[1]].Scale(pm.terrain.Radius))
-		vo.segs = append(vo.segs, [2]mathx.Vec3{p0, p1})
+	for _, e := range vt.edges {
+		p0 := projectPoint(surf, corners[e[0]].Scale(pm.terrain.Radius))
+		p1 := projectPoint(surf, corners[e[1]].Scale(pm.terrain.Radius))
+		segs = append(segs, [2]mathx.Vec3{p0, p1})
 	}
+	return segs
 }
 
 // eachSoftEdge walks the line where soft (softCells) passes 0.5: one straight

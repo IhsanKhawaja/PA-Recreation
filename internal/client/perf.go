@@ -49,7 +49,8 @@ type perfFrame struct {
 	at    float64 // seconds since the first timed frame
 	total float64 // ms
 	parts [numPerfParts]float64
-	steps int // sim ticks run in it
+	heavy [numPerfParts]int // triangles sent in each part
+	steps int               // sim ticks run in it
 	units, seen, shots, puffs,
 	draws, tris int
 }
@@ -63,6 +64,8 @@ type perfMeter struct {
 	cur               perfFrame
 	frames            []perfFrame
 	warm              int
+	sent              *int // triangles sent so far this frame, nil in Classic
+	seen              int  // of them, already given to a part
 	mem               runtime.MemStats
 	ticks             []float64 // ms each tick took, wherever it ran
 }
@@ -82,6 +85,15 @@ type PerfConfig struct {
 	Film []float64
 	// Select keeps every own unit selected.
 	Select bool
+	// Skip leaves these out of the detailed looks, to find what they cost the
+	// graphics card: shadows, wide (the wide shadow map), ground, water,
+	// plants, units, effects, glow (the finish except the last step).
+	Skip []string
+}
+
+// skips reports whether a timed run leaves part out of its frames.
+func (a *App) skips(part string) bool {
+	return a.cfg.Perf != nil && slices.Contains(a.cfg.Perf.Skip, part)
 }
 
 const filmLeg = 4.0 // seconds
@@ -95,6 +107,12 @@ func (p *perfMeter) lap(k perfPart) {
 	now := time.Now()
 	p.cur.parts[k] += now.Sub(p.last).Seconds() * 1000
 	p.last = now
+	if p.sent != nil {
+		if *p.sent > p.seen {
+			p.cur.heavy[k] += *p.sent - p.seen
+		}
+		p.seen = *p.sent
+	}
 }
 
 // tick notes how long a tick took.
@@ -133,7 +151,10 @@ func (a *App) perfFrame() bool {
 		c.at = p.from.Sub(p.first).Seconds()
 		p.frames = append(p.frames, *c)
 	}
-	p.from, p.cur = p.last, perfFrame{}
+	p.from, p.cur, p.sent = p.last, perfFrame{}, nil
+	if a.lookOn() {
+		p.sent = &a.look.stats.tris
+	}
 	return p.warm > perfWarm && p.last.Sub(p.first).Seconds() >= a.cfg.Perf.Seconds
 }
 
@@ -255,14 +276,15 @@ func (a *App) perfReport() {
 	}
 	n := float64(len(fs))
 	out("  memory: %.0f KB a frame, %d collections, paused %.2f ms in all", float64(end.TotalAlloc-p.mem.TotalAlloc)/n/1024, end.NumGC-p.mem.NumGC, float64(end.PauseTotalNs-p.mem.PauseTotalNs)/1e6)
-	out("  part         mean ms   99%% ms  worst ms   in slowest 1%%")
+	out("  part         mean ms   99%% ms  worst ms   in slowest 1%%   triangles")
 	order := slices.Clone(fs)
 	slices.SortFunc(order, func(x, y perfFrame) int { return cmp.Compare(y.total, x.total) })
 	slow := order[:max(1, len(order)/100)]
 	for k := range numPerfParts {
 		f := func(p *perfFrame) float64 { return p.parts[k] }
 		s := perfSorted(fs, f)
-		out("  %-11s %8.2f %8.2f  %8.2f   %8.2f", perfNames[k], perfMean(fs, f), perfAt(s, 0.99), s[len(s)-1], perfMean(slow, f))
+		tris := perfMean(fs, func(p *perfFrame) float64 { return float64(p.heavy[k]) })
+		out("  %-11s %8.2f %8.2f  %8.2f   %8.2f       %9.0f", perfNames[k], perfMean(fs, f), perfAt(s, 0.99), s[len(s)-1], perfMean(slow, f), tris)
 	}
 	out("  slowest frames:")
 	for i := range min(6, len(order)) {

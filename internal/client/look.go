@@ -708,9 +708,11 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	see := func(p *lookPatch) bool {
 		return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
 	}
-	r.drawPatches(b.land, r.ground.mat.Material, center, see)
+	if !a.skips("ground") {
+		r.drawPatches(b.land, r.ground.mat.Material, center, see)
+	}
 	r.drawSpots(pm, center, a.unitR)
-	if pm.body == a.focus {
+	if pm.body == a.focus && !a.skips("plants") {
 		r.drawProps(center, nil, r.q == QualityHigh)
 		r.drawFlora(center, nil)
 	}
@@ -718,6 +720,9 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 
 // drawWater goes after every solid thing: it is see-through at the shore.
 func (r *lookRenderer) drawWater(a *App, alpha float64) {
+	if a.skips("water") {
+		return
+	}
 	cam := a.camView()
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	rl.DisableDepthMask()
@@ -782,6 +787,11 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		rl.ClearBackground(rl.White)
 		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(upv), Fovy: float32(2 * half[i]), Projection: rl.CameraOrthographic})
 		vp[i] = rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
+		if a.skips("shadows") || i == 1 && a.skips("wide") {
+			rl.EndMode3D()
+			rl.EndTextureMode()
+			continue
+		}
 		if b := r.bodies[a.focus]; b != nil {
 			r.drawPatches(b.land, r.depthMesh.Material, planet, func(p *lookPatch) bool {
 				d := planet.Add(p.center).Sub(c)
