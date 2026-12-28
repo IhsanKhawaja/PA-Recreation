@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"path/filepath"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -145,6 +146,10 @@ func lineupPose(v *unitView, clock float64) {
 func (a *App) runLineup() {
 	slots := lineupLayout(a.defOrder)
 	views := lineupViews(slots)
+	if a.cfg.LineupSheet != "" {
+		a.lineupSheet(slots)
+		return
+	}
 	lo, hi := mathx.V3(math.Inf(1), 0, math.Inf(1)), mathx.V3(math.Inf(-1), 0, math.Inf(-1))
 	for _, s := range slots {
 		r := lineupFootprint * lineupRadius(s.info) / 2
@@ -189,7 +194,11 @@ func (a *App) runLineup() {
 		rl.ClearBackground(rl.NewColor(24, 28, 40, 255))
 		rl.BeginMode3D(c3)
 		rl.DrawPlane(vec(center.Add(mathx.V3(0, -0.05, 0))), rl.NewVector2(float32(span*1.6), float32(span*1.6)), ground)
-		a.unitR.draw(views)
+		if a.lookOn() {
+			a.look.drawPreview(a, views, c3)
+		} else {
+			a.unitR.draw(views)
+		}
 		rl.EndMode3D()
 		for _, s := range slots {
 			r := lineupRadius(s.info)
@@ -209,5 +218,39 @@ func (a *App) runLineup() {
 			rl.UnloadImage(img)
 			return
 		}
+	}
+}
+
+// lineupSheet saves a close-up of every model as DIR/<def>.png, for judging
+// them one by one.
+func (a *App) lineupSheet(slots []lineupSlot) {
+	clock := 0.4
+	for _, s := range slots {
+		s.x, s.z = 0, 0
+		view := lineupViews([]lineupSlot{s})
+		if a.cfg.DemoAnim {
+			lineupPose(&view[0], clock)
+		}
+		v := &view[0]
+		cam := OrbitCamera{Dist: v.radius * 2.9, MinDist: 1, MaxDist: 1000}
+		cam.SetYawPitch(math.Pi/2+0.3, 0.42)
+		cam.Target = vec(v.center)
+		c3 := cam.Camera3D()
+		for range 2 {
+			rl.BeginDrawing()
+			rl.ClearBackground(rl.NewColor(96, 108, 124, 255))
+			rl.BeginMode3D(c3)
+			rl.DrawPlane(vec(mathx.V3(0, -0.05, 0)), rl.NewVector2(400, 400), rl.NewColor(92, 98, 88, 255))
+			if a.lookOn() {
+				a.look.drawPreview(a, view, c3)
+			} else {
+				a.unitR.draw(view)
+			}
+			rl.EndMode3D()
+			rl.EndDrawing()
+		}
+		img := rl.LoadImageFromScreen()
+		rl.ExportImage(*img, filepath.Join(a.cfg.LineupSheet, string(s.info.ID)+".png"))
+		rl.UnloadImage(img)
 	}
 }

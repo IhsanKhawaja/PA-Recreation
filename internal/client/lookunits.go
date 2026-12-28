@@ -1,0 +1,447 @@
+package client
+
+import (
+	"math"
+	"runtime"
+	"sync"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Detailed units (lookgen) in the game: building them in the background,
+// posing them with the same rig as the primitives (anim.go), and drawing them
+// in one instanced call per mesh and owner.
+//
+// The bottom row of an instance's matrix, always 0 0 0 1 for an affine
+// transform, carries per-unit data to the shader instead:
+//
+//	M3   how far it is built: 0 = done, else 100 + the height reached, in
+//	     model units; everything above that height is a hologram
+//	M7   damage, 0..1
+//	M11  a number in 0..1 that is the unit's own, so paint wear differs
+//	     between units and stays put as they move
+
+// lookUnit is one def's model on the GPU.
+type lookUnit struct {
+	def                        protocol.DefID
+	make                       func(int) *lookgen.Model
+	lod                        [lookgen.NumLODs]lookLOD
+	pivot                      [lookgen.NumGroups]mathx.Vec3
+	muzzles, nozzles, exhausts []lookgen.Mark
+	belt                       float64 // length of a track link, model units
+	top, bottom                float64
+}
+
+// lookLOD is one detail level: its meshes, and this frame's instances.
+type lookLOD struct {
+	ready, asked bool
+	groups       []lookGroup
+}
+
+type lookGroup struct {
+	g      lookgen.Group
+	mesh   lookMesh
+	mats   [len5][]rl.Matrix // per owner
+	shadow []rl.Matrix
+}
+
+const len5 = 5 // len(teamColors), as a constant
+
+// lookJob is a detail level built off the main thread.
+type lookJob struct {
+	u     *lookUnit
+	lod   int
+	model packedModel
+}
+
+type packedModel struct {
+	groups []lookgen.Group
+	mesh   []packedMesh
+	src    *lookgen.Model
+}
+
+// lookGroups maps the generator's groups to the animation rig's.
+var lookGroups = func() (m [lookgen.NumGroups]partGroup) {
+	m[lookgen.Body], m[lookgen.Base] = grpBody, grpBase
+	m[lookgen.LegL], m[lookgen.LegR], m[lookgen.ShinL], m[lookgen.ShinR] = grpLegL, grpLegR, grpLegL, grpLegR
+	m[lookgen.Turret], m[lookgen.Barrel], m[lookgen.Turret2], m[lookgen.Barrel2] = grpTurret, grpBarrel, grpTurret2, grpBarrel2
+	m[lookgen.Arm] = grpArm
+	for g := lookgen.Rotor; g <= lookgen.Rotor3; g++ {
+		m[g] = grpRotor
+	}
+	for g := lookgen.Belt; g < lookgen.NumGroups; g++ {
+		m[g] = grpBase
+	}
+	return m
+}()
+
+// lookLive is the renderer in use, for the few places that only need a
+// model's marks (build beams, effects); nil = classic.
+var lookLive *lookRenderer
+
+// lookBuildPoint is where a factory's beams meet, in its model frame.
+var lookBuildPoint = map[protocol.DefID]mathx.Vec3{
+	"vehicle_factory":  {Y: 0.2, Z: 0.62},
+	"bot_factory":      {Y: 0.32, Z: 0.1},
+	"air_factory":      {X: 0.02, Y: 0.28, Z: 0.16},
+	"naval_factory":    {Y: 0.12, Z: 0.2},
+	"orbital_launcher": {Y: 0.9},
+}
+
+// lookRestPitch is how far up a detailed model's guns point at rest,
+// radians, where that is not level: aiming is measured from there. Filled
+// while the look is on.
+var lookRestPitch = map[protocol.DefID]float64{}
+
+func lookSetRest(on bool) {
+	clear(lookRestPitch)
+	if on {
+		lookRestPitch["aa_vehicle"], lookRestPitch["aa_turret"] = 28*math.Pi/180, 30*math.Pi/180
+	}
+}
+
+func lookNozzles(def protocol.DefID) []lookgen.Mark {
+	if lookLive == nil {
+		return nil
+	}
+	if u := lookLive.units[def]; u != nil {
+		return u.nozzles
+	}
+	return nil
+}
+
+// lookMark is where a mark of v's model is this frame, in world space.
+func lookMark(v *unitView, m lookgen.Mark) mathx.Vec3 {
+	f := v.xform
+	if v.animated {
+		f = f.then(v.pose.group[lookGroups[m.Group]])
+	}
+	return f.apply(m.P)
+}
+
+func packModel(m *lookgen.Model) packedModel {
+	out := packedModel{src: m}
+	for g := range m.Groups {
+		if len(m.Groups[g].I) > 0 {
+			out.groups = append(out.groups, lookgen.Group(g))
+			out.mesh = append(out.mesh, packLook(&m.Groups[g]))
+		}
+	}
+	return out
+}
+
+// buildUnits makes the two lighter detail levels of every def, on every
+// core; the finest is made when a unit first comes that close.
+func (r *lookRenderer) buildUnits() {
+	r.built = make(chan lookJob, 64)
+	lods := []int{lookgen.LOD2, lookgen.LOD1}
+	jobs := make([]lookJob, 0, 2*len(lookgen.All))
+	for _, id := range lookDefOrder() {
+		u := &lookUnit{def: id, make: lookgen.All[string(id)]}
+		r.units[id] = u
+		r.order = append(r.order, u)
+		for _, l := range lods {
+			jobs = append(jobs, lookJob{u: u, lod: l})
+		}
+	}
+	var wg sync.WaitGroup
+	gate := make(chan struct{}, runtime.NumCPU())
+	for i := range jobs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			gate <- struct{}{}
+			jobs[i].model = packModel(jobs[i].u.make(jobs[i].lod))
+			<-gate
+		}()
+	}
+	wg.Wait()
+	for i := range jobs {
+		r.install(&jobs[i])
+	}
+}
+
+// lookDefOrder is lookgen.All's keys in the model table's fixed order.
+func lookDefOrder() []protocol.DefID {
+	var out []protocol.DefID
+	for id := range lookgen.All {
+		out = append(out, protocol.DefID(id))
+	}
+	for i := 1; i < len(out); i++ {
+		for k := i; k > 0 && out[k] < out[k-1]; k-- {
+			out[k], out[k-1] = out[k-1], out[k]
+		}
+	}
+	return out
+}
+
+// install uploads a finished detail level.
+func (r *lookRenderer) install(j *lookJob) {
+	l := &j.u.lod[j.lod]
+	for i, g := range j.model.groups {
+		l.groups = append(l.groups, lookGroup{g: g, mesh: j.model.mesh[i].upload()})
+	}
+	l.ready = true
+	if m := j.model.src; len(j.u.muzzles)+len(j.u.nozzles)+len(j.u.exhausts) == 0 || j.lod == lookgen.LOD1 {
+		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts
+	}
+	if m := j.model.src; m.BeltLink > 0 && j.lod == lookgen.LOD0 || j.u.belt == 0 {
+		j.u.belt = m.BeltLink
+	}
+	for g := range j.model.src.Groups {
+		for i := range j.model.src.Groups[g].V {
+			y := j.model.src.Groups[g].V[i].P.Y
+			j.u.top, j.u.bottom = math.Max(j.u.top, y), math.Min(j.u.bottom, y)
+		}
+	}
+}
+
+// receive uploads detail that finished in the background, a little each frame.
+func (r *lookRenderer) receive() {
+	for range 2 {
+		select {
+		case j := <-r.built:
+			r.install(&j)
+		default:
+			return
+		}
+	}
+}
+
+// level is the detail level to draw u at when lod is wanted: lod itself, or
+// the next one that is ready while lod is being made.
+func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
+	l := &u.lod[lod]
+	if !l.ready && !l.asked {
+		l.asked = true
+		if r.wait {
+			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
+			r.install(&j)
+		} else {
+			go func() { r.built <- lookJob{u: u, lod: lod, model: packModel(u.make(lod))} }()
+		}
+	}
+	for ; lod < lookgen.NumLODs-1 && !u.lod[lod].ready; lod++ {
+	}
+	return &u.lod[lod]
+}
+
+// unit is the detailed model for a def; one without its own (the stress
+// test's stand-ins) borrows its chassis' fallback.
+func (r *lookRenderer) unitOf(id protocol.DefID, c protocol.Chassis) *lookUnit {
+	if u := r.units[id]; u != nil {
+		return u
+	}
+	if int(c) < len(chassisFallback) {
+		return r.units[chassisFallback[c]]
+	}
+	return nil
+}
+
+// kneeBend is how far a shin folds back as its leg swings forward, radians.
+const kneeBend = 52 * math.Pi / 180
+
+// frame places one group of u for this frame; ok is false for a track
+// position that does not show.
+func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, bool) {
+	if pose == nil {
+		return base, g < lookgen.Belt || g == lookgen.Belt
+	}
+	f := base.then(pose.group[lookGroups[g]])
+	switch {
+	case g == lookgen.ShinL || g == lookgen.ShinR:
+		c := math.Cos(2 * math.Pi * pose.walk)
+		if g == lookgen.ShinR {
+			c = -c
+		}
+		if b := kneeBend * pose.swing * math.Max(0, c); b > 0 {
+			f = f.then(rotateAbout(u.pivot[g], mathx.V3(1, 0, 0), b))
+		}
+	case g >= lookgen.Rotor && g <= lookgen.Rotor3:
+		a := pose.spinA * [4]float64{1, -1, -1, 1}[g-lookgen.Rotor]
+		f = f.then(rotateAbout(u.pivot[g], mathx.V3(0, 1, 0), a))
+	case g >= lookgen.Belt:
+		if u.belt <= 0 {
+			return f, g == lookgen.Belt
+		}
+		step := pose.walk * strideRadii / u.belt // links the ground has passed under
+		step -= math.Floor(step)
+		return f, g == lookgen.Belt+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
+	case (g == lookgen.Barrel || g == lookgen.Barrel2) && pose.kick:
+		k := pose.recoil.T.Y * 0.7
+		if g == lookgen.Barrel2 {
+			k = -k
+		}
+		f = f.then(translate(mathx.V3(0, 0, k)))
+	}
+	return f, true
+}
+
+// queue adds v to this frame's instances. It reports false for a def with no
+// detailed model.
+func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screenH float64) bool {
+	u := r.unitOf(v.state.Def, v.info.Chassis)
+	if u == nil {
+		return false
+	}
+	px := modelPx(v.radius, v.center.Dist(cam), screenH, 45)
+	lod := lookgen.LOD2
+	switch {
+	case px > 230 && r.q == QualityHigh:
+		lod = lookgen.LOD0
+	case px > 70 || px > 34 && r.q == QualityHigh:
+		lod = lookgen.LOD1
+	}
+	owner := int(v.state.Owner) % len5
+	base := v.xform
+	cut := float32(0)
+	if v.state.Built < 1 { // full size from the start, filled in from the ground up
+		s := 1 / buildScale(v.state.Built)
+		base.X, base.Y, base.Z = base.X.Scale(s), base.Y.Scale(s), base.Z.Scale(s)
+		cut = 100 + float32(u.bottom+(u.top-u.bottom)*mathx.Clamp(v.state.Built, 0, 1))
+	}
+	hurt := float32(0)
+	if v.state.Built >= 1 && v.state.MaxHealth > 0 {
+		hurt = float32(1 - mathx.Clamp(v.state.Health/v.state.MaxHealth, 0, 1))
+	}
+	seed := float32(unitPhase(v.state.ID))
+	casts := v.info.Layer != protocol.LayerOrbital
+	put := func(l *lookLOD, shadow bool) {
+		for i := range l.groups {
+			lg := &l.groups[i]
+			f, ok := u.frame(lg.g, base, pose)
+			if !ok {
+				continue
+			}
+			m := toMatrix(f)
+			m.M3, m.M7, m.M11 = cut, hurt, seed
+			if shadow {
+				lg.shadow = append(lg.shadow, m)
+			} else {
+				lg.mats[owner] = append(lg.mats[owner], m)
+			}
+		}
+	}
+	put(r.level(u, lod), false)
+	if r.q == QualityHigh && casts {
+		put(r.level(u, min(lod+1, lookgen.LOD2)), true)
+	}
+	return true
+}
+
+func (r *lookRenderer) reset() {
+	for _, u := range r.order {
+		for l := range u.lod {
+			for i := range u.lod[l].groups {
+				g := &u.lod[l].groups[i]
+				g.shadow = g.shadow[:0]
+				for o := range g.mats {
+					g.mats[o] = g.mats[o][:0]
+				}
+			}
+		}
+	}
+	r.stats = lookStats{}
+}
+
+// eachGroup visits every group that has instances.
+func (r *lookRenderer) eachGroup(f func(g *lookGroup)) {
+	for _, u := range r.order {
+		for l := range u.lod {
+			for i := range u.lod[l].groups {
+				f(&u.lod[l].groups[i])
+			}
+		}
+	}
+}
+
+// flushUnits draws the queued units.
+func (r *lookRenderer) flushUnits() {
+	for o := range len5 {
+		r.unit.mat.GetMap(rl.MapDiffuse).Color = teamColors[o]
+		r.eachGroup(func(g *lookGroup) {
+			if len(g.mats[o]) > 0 {
+				r.drawInstanced(&g.mesh, r.unit.mat.Material, g.mats[o])
+			}
+		})
+	}
+}
+
+// flushUnitDepth draws the queued shadow casters.
+func (r *lookRenderer) flushUnitDepth() {
+	r.eachGroup(func(g *lookGroup) {
+		if len(g.shadow) > 0 {
+			r.drawInstanced(&g.mesh, r.depthInst.Material, g.shadow)
+		}
+	})
+}
+
+// drawNow draws one model straight away, for the few that are not units:
+// panel icons, and with holo set placement previews, queued buildings and
+// remembered enemy structures, which show as light in color col.
+func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame affine, col rl.Color, holo bool) bool {
+	u := r.unitOf(def, c)
+	if u == nil {
+		return false
+	}
+	r.setPlain(0)
+	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
+	l := r.level(u, lookgen.LOD1)
+	for i := range l.groups {
+		if g := &l.groups[i]; g.g <= lookgen.Belt {
+			m := toMatrix(frame)
+			if holo {
+				m.M3 = 50 // nothing is built yet
+			}
+			r.scratch = append(r.scratch[:0], m)
+			r.drawInstanced(&g.mesh, r.unit.mat.Material, r.scratch)
+		}
+	}
+	r.setPlain(1)
+	return true
+}
+
+// drawSpots draws a body's metal deposits.
+func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3) {
+	r.scratch = r.scratch[:0]
+	for i, m := range pm.metal {
+		m.T = m.T.Add(center)
+		m.Y = m.Y.Norm().Scale(m.X.Len()) // the old pads were flattened
+		x := toMatrix(m)
+		x.M11 = float32(unitPhase(protocol.EntityID(i + 1)))
+		r.scratch = append(r.scratch, x)
+	}
+	if len(r.scratch) == 0 {
+		return
+	}
+	r.setPlain(0)
+	r.unit.mat.GetMap(rl.MapDiffuse).Color = rl.White
+	r.drawInstanced(&r.spot, r.unit.mat.Material, r.scratch)
+	r.setPlain(1)
+}
+
+// drawPreview draws views under studio light, straight to the window (the
+// lineup).
+func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
+	r.reset()
+	r.receive()
+	for i, t := range r.tex {
+		bindTexture(int32(unitDetail+i), t.ID)
+	}
+	rl.SetShaderValue(r.unit.Shader, r.unit.camPos, []float32{cam.Position.X, cam.Position.Y, cam.Position.Z}, rl.ShaderUniformVec3)
+	for i := range views {
+		v := &views[i]
+		var pose *animPose
+		if v.animated {
+			pose = &v.pose
+		}
+		r.queue(v, pose, mvec(cam.Position), float64(rl.GetScreenHeight()))
+	}
+	r.setPlain(0)
+	r.flushUnits()
+	r.setPlain(1)
+}

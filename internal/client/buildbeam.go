@@ -73,16 +73,12 @@ func beamFor(dst []beam, b *unitView, target func(protocol.EntityID) (*unitView,
 	}
 	phase := float64(b.state.ID%16) * 0.137
 	n := len(dst)
-	if lookBeams && b.state.Def == "vehicle_factory" { // the look test's arms end elsewhere (look.go)
+	if nz := lookNozzles(b.state.Def); len(nz) > 0 { // the detailed models' emitters (lookunits.go)
 		if id == b.state.ID {
-			to = b.xform.apply(mathx.V3(0, 0.2, 0.62))
+			to = b.xform.apply(lookBuildPoint[b.state.Def])
 		}
-		f := b.xform
-		if b.animated {
-			f = f.then(b.pose.group[grpArm])
-		}
-		for _, p := range lookNozzles {
-			dst = append(dst, beam{from: f.apply(p), to: to, owner: b.state.Owner, phase: phase})
+		for _, p := range nz {
+			dst = append(dst, beam{from: lookMark(b, p), to: to, owner: b.state.Owner, phase: phase})
 		}
 		return dst
 	}

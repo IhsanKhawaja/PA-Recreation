@@ -9,7 +9,7 @@ import (
 // Every model must be closed enough to light: unit normals, no NaN, faces
 // wound outward, and each detail level lighter than the one before.
 func TestModels(t *testing.T) {
-	for name, f := range map[string]func(int) *Model{"tank": Tank, "factory": Factory} {
+	for name, f := range All {
 		last := math.MaxInt
 		for lod := range NumLODs {
 			start := time.Now()

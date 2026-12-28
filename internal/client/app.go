@@ -107,6 +107,8 @@ type Config struct {
 	// DemoLineup shows every catalog model side by side on a flat plane
 	// instead of the game (lineup.go). Works with or without ScreenshotPath.
 	DemoLineup bool
+	// LineupSheet: with DemoLineup, save a close-up of every model in this folder and quit.
+	LineupSheet string
 	// DemoIconLegend shows every strategic icon with its name (iconlegend.go).
 	DemoIconLegend bool
 	// DemoAnim animates the lineup (A4): every model walks, drives, banks,
@@ -319,7 +321,8 @@ func (a *App) Run() {
 		if err != nil {
 			panic(err)
 		}
-		a.look = r
+		a.look, lookLive = r, r
+		r.wait = a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" || a.cfg.LineupSheet != ""
 		defer r.unload()
 	}
 	if r, err := newAtmoRenderer(a.cfg.Look == QualityHigh); err == nil { // AT1: a failed shader just means no air

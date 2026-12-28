@@ -21,6 +21,7 @@ var (
 	lookClean  = flag.Bool("clean", false, "hide panels, rings and labels")
 	lookRecord = flag.String("record", "", "save -frames frames as PNGs in this folder, the game advancing 1/60 s per frame")
 	lookFast   = flag.Bool("fast", false, "skip units out of view and upload ground decals in one go; always on with -look low and high")
+	lookSheet  = flag.String("lineup-sheet", "", "with -demo-lineup: save a close-up of every model in this folder and quit")
 	lookArmy   = flag.Bool("fake-detailed", false, "with -fakeunits: only light tanks and vehicle factories (the two remade models)")
 )
 
@@ -33,6 +34,7 @@ func setupLook(cfg *client.Config) {
 	}
 	cfg.Look, cfg.LookScale, cfg.LookShot = q, *lookScale, *lookScene
 	cfg.FastDraw = *lookFast || q != client.QualityClassic
+	cfg.LineupSheet = *lookSheet
 	cfg.Clean, cfg.RecordDir, cfg.FakeDetailed = *lookClean, *lookRecord, *lookArmy
 }
 

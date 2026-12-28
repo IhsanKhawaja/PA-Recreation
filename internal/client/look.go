@@ -61,43 +61,12 @@ const (
 	lookGrassReach = 95.0 // world units from the camera's focus that grass is drawn to
 )
 
-// lookModels maps defs to their detailed models; other defs keep their primitives.
-var lookModels = map[protocol.DefID]func(int) *lookgen.Model{
-	"light_tank":      lookgen.Tank,
-	"vehicle_factory": lookgen.Factory,
-}
-
-// lookBeams is on while the detailed factory is in use, whose builder arms end
-// at lookNozzles.
-var (
-	lookBeams   bool
-	lookNozzles = lookgen.FactoryNozzles()
-)
-
-// lookGroups maps the generator's groups to the animation rig's.
-var lookGroups = [lookgen.NumGroups]partGroup{
-	lookgen.Body: grpBody, lookgen.Base: grpBase, lookgen.Turret: grpTurret, lookgen.Barrel: grpBarrel, lookgen.Arm: grpArm,
-}
-
 // lookMesh is one uploaded mesh, split where it passes 65k vertices. The
 // buffers are Go-owned and must outlive it.
 type lookMesh struct {
 	parts []rl.Mesh
 	keep  []any
 	tris  int
-}
-
-// lookUnit is one def's uploaded model: meshes per detail level and group.
-type lookUnit struct {
-	lod [lookgen.NumLODs][lookgen.NumGroups]lookMesh
-}
-
-// lookBatch is the instances of one mesh in one color.
-type lookBatch struct {
-	mesh  *lookMesh
-	mats  []rl.Matrix
-	owner int
-	ghost bool
 }
 
 type lookShader struct {
@@ -118,11 +87,14 @@ type lookRenderer struct {
 	depthInst, depthMesh      borrowedMaterial
 	overlay                   rl.Shader
 
-	tex    []rl.Texture2D // bound to unitDetail..unitNormalCD
-	units  map[protocol.DefID]*lookUnit
-	batch  map[lookKey]*lookBatch
-	shadow map[lookKey]*lookBatch
-	order  []lookKey // first-use order, so frames draw the same way
+	tex     []rl.Texture2D // bound to unitDetail..unitNormalCD
+	units   map[protocol.DefID]*lookUnit
+	order   []*lookUnit  // table order, so frames draw the same way
+	built   chan lookJob // finished LOD0 meshes, waiting for upload
+	spot    lookMesh     // metal deposit
+	wait    bool         // screenshots and recordings: build missing detail before drawing
+	fx      *lookFX
+	scratch []rl.Matrix
 
 	bodies map[protocol.BodyID]*lookBody
 	rocks  [4]lookMesh
@@ -144,14 +116,6 @@ type lookRenderer struct {
 
 type lookStats struct{ tris, draws int }
 
-type lookKey struct {
-	def   protocol.DefID
-	lod   int
-	group lookgen.Group
-	owner int
-	ghost bool
-}
-
 type lookPatch struct {
 	mesh   lookMesh
 	center mathx.Vec3
@@ -169,25 +133,35 @@ type lookBody struct {
 
 func (a *App) lookOn() bool { return a.look != nil }
 
-// uploadLook sends a generated mesh to the GPU. aux says what goes in the two
-// texture coordinate pairs.
-func uploadLook(m *lookgen.Mesh) lookMesh {
-	out := lookMesh{tris: m.Tris()}
+// packedMesh is a generated mesh laid out for the GPU. Packing needs no
+// window, so it runs on any goroutine.
+type packedMesh struct {
+	parts []packedPart
+	tris  int
+}
+
+type packedPart struct {
+	pos, nrm, t1, t2 []float32
+	col              []uint8
+	idx              []uint16
+}
+
+func packLook(m *lookgen.Mesh) packedMesh {
+	out := packedMesh{tris: m.Tris()}
 	const limit = 65000
+	loc := make([]int32, len(m.V)) // index in the current part + 1
 	for from := 0; from < len(m.I); {
-		loc := map[uint32]uint16{}
-		var pos, nrm, t1, t2 []float32
-		var col []uint8
-		var idx []uint16
-		for from < len(m.I) && len(loc) < limit-3 {
+		clear(loc)
+		var p packedPart
+		n := 0
+		for from < len(m.I) && n < limit-3 {
 			for _, i := range m.I[from : from+3] {
-				j, ok := loc[i]
-				if !ok {
-					j = uint16(len(loc))
-					loc[i] = j
+				if loc[i] == 0 {
+					n++
+					loc[i] = int32(n)
 					v := &m.V[i]
-					pos = append(pos, float32(v.P.X), float32(v.P.Y), float32(v.P.Z))
-					nrm = append(nrm, float32(v.N.X), float32(v.N.Y), float32(v.N.Z))
+					p.pos = append(p.pos, float32(v.P.X), float32(v.P.Y), float32(v.P.Z))
+					p.nrm = append(p.nrm, float32(v.N.X), float32(v.N.Y), float32(v.N.Z))
 					team := uint8(0)
 					if v.Mat.Team {
 						team = 255
@@ -196,23 +170,38 @@ func uploadLook(m *lookgen.Mesh) lookMesh {
 					if v.Mat.Emit > 0 {
 						metal = 2 + v.Mat.Emit
 					}
-					col = append(col, v.Mat.Col[0], v.Mat.Col[1], v.Mat.Col[2], team)
-					t1 = append(t1, v.Edge, 1-v.AO)
-					t2 = append(t2, metal, v.Mat.Rough-0.5)
+					p.col = append(p.col, v.Mat.Col[0], v.Mat.Col[1], v.Mat.Col[2], team)
+					p.t1 = append(p.t1, v.Edge, 1-v.AO)
+					p.t2 = append(p.t2, metal, v.Mat.Rough-0.5)
 				}
-				idx = append(idx, j)
+				p.idx = append(p.idx, uint16(loc[i]-1))
 			}
 			from += 3
 		}
+		out.parts = append(out.parts, p)
+	}
+	return out
+}
+
+func (m *packedMesh) upload() lookMesh {
+	out := lookMesh{tris: m.tris}
+	for i := range m.parts {
+		p := &m.parts[i]
 		mesh := &rl.Mesh{ // standalone, for the cgo reason in newPlanetMesh
-			VertexCount: int32(len(loc)), TriangleCount: int32(len(idx) / 3),
-			Vertices: &pos[0], Normals: &nrm[0], Texcoords: &t1[0], Texcoords2: &t2[0], Colors: &col[0], Indices: &idx[0],
+			VertexCount: int32(len(p.pos) / 3), TriangleCount: int32(len(p.idx) / 3),
+			Vertices: &p.pos[0], Normals: &p.nrm[0], Texcoords: &p.t1[0], Texcoords2: &p.t2[0], Colors: &p.col[0], Indices: &p.idx[0],
 		}
 		rl.UploadMesh(mesh, false)
 		out.parts = append(out.parts, *mesh)
-		out.keep = append(out.keep, pos, nrm, t1, t2, col, idx)
+		out.keep = append(out.keep, p.pos, p.nrm, p.t1, p.t2, p.col, p.idx)
 	}
 	return out
+}
+
+// uploadLook packs and uploads a generated mesh.
+func uploadLook(m *lookgen.Mesh) lookMesh {
+	p := packLook(m)
+	return p.upload()
 }
 
 func uploadPatch(p *lookgen.Patch) lookPatch {
@@ -272,9 +261,7 @@ func setSampler(sh rl.Shader, name string, unit int32) {
 // newLookRenderer builds the look for quality q. light's instanced shader is
 // the look's unit shader already (loadLighting).
 func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, error) {
-	r := &lookRenderer{q: q, scale: scale, units: map[protocol.DefID]*lookUnit{}, bodies: map[protocol.BodyID]*lookBody{},
-		batch: map[lookKey]*lookBatch{}, shadow: map[lookKey]*lookBatch{}}
-	lookBeams = true
+	r := &lookRenderer{q: q, scale: scale, units: map[protocol.DefID]*lookUnit{}, bodies: map[protocol.BodyID]*lookBody{}}
 	var err error
 	r.unit = wrapLookShader(light.instanced)
 	r.plainLoc = rl.GetShaderLocation(light.instanced, "plainMesh")
@@ -302,24 +289,12 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	for _, px := range [][]byte{lookgen.Detail(n), lookgen.Waves(n), g.Albedo[lookgen.Grass], g.Albedo[lookgen.Dirt], g.Albedo[lookgen.Stone], g.Albedo[lookgen.Sand], g.Normal[0], g.Normal[1]} {
 		r.tex = append(r.tex, lookTexture(px, n))
 	}
-	for id, make := range lookModels {
-		u := &lookUnit{}
-		for lod := range lookgen.NumLODs {
-			if q == QualityLow && lod == lookgen.LOD0 {
-				continue // Low starts at the middle level
-			}
-			m := make(lod)
-			for g := range m.Groups {
-				if len(m.Groups[g].I) > 0 {
-					u.lod[lod][g] = uploadLook(&m.Groups[g])
-				}
-			}
-		}
-		if q == QualityLow {
-			u.lod[lookgen.LOD0] = u.lod[lookgen.LOD1]
-		}
-		r.units[id] = u
+	r.buildUnits()
+	spotLOD := lookgen.LOD0
+	if q == QualityLow {
+		spotLOD = lookgen.LOD1
 	}
+	r.spot = uploadLook(lookgen.MetalSpot(spotLOD))
 	for i := range r.rocks {
 		lod := lookgen.LOD0
 		if q == QualityLow {
@@ -470,57 +445,6 @@ func (r *lookRenderer) lookAt(a *App, alpha float64, cam rl.Camera3D) {
 	r.focus, r.dist = pos.Add(dir.Scale(t)), t
 }
 
-// queue sorts this frame's detailed units into batches. It reports false for
-// units that keep their primitives.
-func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screenH float64) bool {
-	u := r.units[v.state.Def]
-	if u == nil {
-		return false
-	}
-	px := modelPx(v.radius, v.center.Dist(cam), screenH, 45)
-	lod := lookgen.LOD2
-	switch {
-	case px > 230:
-		lod = lookgen.LOD0
-	case px > 34:
-		lod = lookgen.LOD1
-	}
-	if r.q == QualityLow && px < 70 {
-		lod = lookgen.LOD2
-	}
-	owner := int(v.state.Owner) % len(teamColors)
-	ghost := v.state.Built < 1
-	add := func(m map[lookKey]*lookBatch, lod int, g lookgen.Group, mat rl.Matrix) {
-		mesh := &u.lod[lod][g]
-		if len(mesh.parts) == 0 {
-			return
-		}
-		k := lookKey{v.state.Def, lod, g, owner, ghost}
-		b := m[k]
-		if b == nil {
-			b = &lookBatch{mesh: mesh, owner: owner, ghost: ghost}
-			m[k] = b
-			r.order = append(r.order, k)
-		}
-		b.mats = append(b.mats, mat)
-	}
-	for g := range lookgen.NumGroups {
-		f := v.xform
-		if pose != nil && v.model.rig[lookGroups[g]].used {
-			f = v.xform.then(pose.group[lookGroups[g]])
-			if g == lookgen.Barrel && pose.kick {
-				f = f.then(translate(mathx.V3(0, 0, pose.recoil.T.Y)))
-			}
-		}
-		m := toMatrix(f)
-		add(r.batch, lod, g, m)
-		if r.q == QualityHigh && !ghost && v.info.Layer != protocol.LayerOrbital {
-			add(r.shadow, min(lod+1, lookgen.LOD2), g, m)
-		}
-	}
-	return true
-}
-
 // overlayGain is how much light raylib's own shapes give off per unit of
 // display color; lightPoolGain is the same for the pools under units at night,
 // which are faint in display color but would be floodlights as light.
@@ -540,49 +464,12 @@ func (r *lookRenderer) setPlain(v float32) {
 	rl.SetShaderValue(r.unit.Shader, r.plainLoc, []float32{v}, rl.ShaderUniformFloat)
 }
 
-func (r *lookRenderer) reset() {
-	for _, m := range []map[lookKey]*lookBatch{r.batch, r.shadow} {
-		for _, b := range m {
-			b.mats = b.mats[:0]
-		}
-	}
-	r.stats = lookStats{}
-}
-
 func (r *lookRenderer) drawInstanced(m *lookMesh, mat rl.Material, mats []rl.Matrix) {
 	for _, p := range m.parts {
 		rl.DrawMeshInstanced(p, mat, mats, len(mats))
 		r.stats.draws++
 	}
 	r.stats.tris += m.tris * len(mats)
-}
-
-// flushUnits draws the queued detailed units, solid ones first.
-func (r *lookRenderer) flushUnits() {
-	for _, ghost := range [2]bool{false, true} {
-		for _, k := range r.order {
-			b := r.batch[k]
-			if b == nil || len(b.mats) == 0 || b.ghost != ghost {
-				continue
-			}
-			col := teamColors[b.owner]
-			if ghost {
-				col.A = ghostAlpha
-			}
-			r.unit.mat.GetMap(rl.MapDiffuse).Color = col
-			r.drawInstanced(b.mesh, r.unit.mat.Material, b.mats)
-		}
-	}
-	// Forget keys that were not used, so order does not grow.
-	live := r.order[:0]
-	seen := map[lookKey]bool{}
-	for _, k := range r.order {
-		if !seen[k] {
-			seen[k] = true
-			live = append(live, k)
-		}
-	}
-	r.order = live
 }
 
 // inView is a cheap test of a sphere against the camera cone, and against the
@@ -732,7 +619,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
 	}
 	r.drawPatches(b.land, r.ground.mat.Material, center, see)
-	pm.drawMetal(center, a.unitR)
+	r.drawSpots(pm, center)
 	if pm.body == a.focus {
 		r.drawProps(center, nil, r.q == QualityHigh)
 	}
@@ -813,11 +700,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
 			}
 		}
-		for _, k := range r.order {
-			if sb := r.shadow[k]; sb != nil && len(sb.mats) > 0 {
-				r.drawInstanced(sb.mesh, r.depthInst.Material, sb.mats)
-			}
-		}
+		r.flushUnitDepth()
 		a.unitR.flushDepth(r.depthInst.Material)
 		rl.EndMode3D()
 		rl.EndTextureMode()
@@ -846,6 +729,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 		r.clock = math.Mod(r.clock+float64(rl.GetFrameTime()), 3600)
 	}
 	r.reset()
+	r.receive()
 	a.unitR.look = r
 	r.setPlain(1)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))

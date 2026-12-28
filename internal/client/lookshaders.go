@@ -177,18 +177,24 @@ flat out vec3 fragAxisZ;
 out vec2 wearIn;     // edge wear, blocked sky
 out vec2 surfIn;     // metalness (2 + glow for lights), roughness - 0.5
 flat out float fragSeed;
+flat out float fragHurt;
+flat out float fragBuild; // 0 = finished
+out float fragOver;  // height above what is built so far, model units
 void main() {
-    vec4 w = instanceTransform * vec4(vertexPosition, 1.0);
-    fragPos = w.xyz;
+    // The bottom row of the matrix is per-unit data (lookunits.go).
     mat3 m = mat3(instanceTransform);
+    fragBuild = instanceTransform[0][3];
+    fragHurt = instanceTransform[1][3];
+    fragSeed = instanceTransform[2][3];
+    fragOver = vertexPosition.y - (fragBuild - 100.0);
+    fragPos = m * vertexPosition + instanceTransform[3].xyz;
     fragNormal = transpose(inverse(m)) * vertexNormal;
     fragLocal = vertexPosition * vec3(length(m[0]), length(m[1]), length(m[2]));
     fragAxisX = normalize(m[0]); fragAxisY = normalize(m[1]); fragAxisZ = normalize(m[2]);
     fragColor = vertexColor;
     wearIn = vertexTexCoord;
     surfIn = vertexTexCoord2;
-    fragSeed = fract(sin(dot(floor(instanceTransform[1].xyz * 37.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-    gl_Position = mvp * w;
+    gl_Position = mvp * vec4(fragPos, 1.0);
 }
 `
 
@@ -203,6 +209,9 @@ flat in vec3 fragAxisZ;
 in vec2 wearIn;
 in vec2 surfIn;
 flat in float fragSeed;
+flat in float fragHurt;
+flat in float fragBuild;
+in float fragOver;
 uniform vec4 colDiffuse;
 uniform float emissive;
 uniform float plainMesh; // 1 = an old primitive, whose texture coordinates mean something else
@@ -211,6 +220,17 @@ void main() {
     vec2 fragWear = plainMesh > 0.5 ? vec2(0.0) : wearIn;
     vec2 fragSurf = plainMesh > 0.5 ? vec2(0.0) : surfIn;
     vec3 n = normalize(fragNormal);
+    if (fragBuild > 0.5 && fragOver > 0.0) { // not built yet: a projection of what will stand here
+        vec3 V = normalize(camPos - fragPos);
+        float rim = pow(1.0 - abs(dot(n, V)), 2.0);
+        float band = smoothstep(0.55, 0.75, abs(fract(fragLocal.y * 0.9 - time * 0.35) * 2.0 - 1.0));
+        float seam = smoothstep(0.35, 0.9, wearIn.x);
+        float a = clamp(0.07 + 0.55 * rim + 0.16 * band + 0.6 * seam, 0.0, 0.9);
+        if (a < ign(gl_FragCoord.xy)) discard;
+        vec3 tint = toLinear(colDiffuse.rgb);
+        finalColor = outColor(tint * 0.9 + vec3(0.10, 0.16, 0.22), 1.0);
+        return;
+    }
     float team = fragColor.a;
     vec3 owner = toLinear(colDiffuse.rgb);
     owner = mix(owner, vec3(dot(owner, vec3(0.33))), 0.16) * 0.92; // paint, not a pure screen color
@@ -252,8 +272,19 @@ void main() {
         metal *= 1.0 - dust * 0.6;
     }
 #endif
+    // Battle damage: soot spreads over the hull and its lights go out.
+    if (fragHurt > 0.02) {
+        vec3 hq = fragLocal * 0.16 + fragSeed * 5.1;
+        float soot = fragHurt * 1.25 - 0.35 + (texture(detailMap, hq.xz + hq.y * 0.7).g - 0.5) * 1.5;
+        soot = smoothstep(0.0, 0.5, soot) * 0.85;
+        albedo = mix(albedo, vec3(0.018, 0.016, 0.015), soot);
+        rough = mix(rough, 0.9, soot);
+        metal *= 1.0 - soot;
+        glow *= 1.0 - 0.8 * soot;
+    }
     float shade = sunShadow(fragPos, n, s.L);
     vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, shade);
+    if (fragBuild > 0.5) c += vec3(1.0, 0.62, 0.20) * 7.0 * smoothstep(-0.045, 0.0, fragOver); // the weld line
     c = mix(c, albedo * 2.2 * max(emissive, 1.0), min(emissive, 1.0));
     c += toLinear(fragColor.rgb) * glow;
     if (direct < 0.5) c = haze(s, c, fragPos);
@@ -572,7 +603,11 @@ const lookDepthInstVS = `#version 330
 in vec3 vertexPosition;
 in mat4 instanceTransform;
 uniform mat4 mvp;
-void main() { gl_Position = mvp * instanceTransform * vec4(vertexPosition, 1.0); }
+void main() {
+    vec3 p = vertexPosition;
+    if (instanceTransform[0][3] > 0.5) p.y = min(p.y, instanceTransform[0][3] - 100.0); // only what is built casts a shadow
+    gl_Position = mvp * vec4(mat3(instanceTransform) * p + instanceTransform[3].xyz, 1.0);
+}
 `
 
 const lookDepthVS = `#version 330

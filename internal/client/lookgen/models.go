@@ -11,6 +11,18 @@ import (
 // ground), posed at rest.
 type Model struct {
 	Groups [NumGroups]Mesh
+	Pivot  [NumGroups]mathx.Vec3 // what shins and rotors turn about
+
+	Muzzles  []Mark  // where shots leave
+	Nozzles  []Mark  // where build beams start
+	Exhausts []Mark  // where smoke rises or engines burn
+	BeltLink float64 // length of one track link, 0 = no tracks
+}
+
+// Mark is a point that rides along with a group.
+type Mark struct {
+	Group Group
+	P     mathx.Vec3
 }
 
 // Tris is the triangle count of the whole model.
@@ -44,13 +56,17 @@ var (
 )
 
 func (b *builder) finish(rays int, reach float64) *Model {
-	m := &Model{Groups: b.out}
-	if rays > 0 {
-		var all []*Mesh
-		for i := range m.Groups {
-			all = append(all, &m.Groups[i])
+	m := &Model{Groups: b.out, Pivot: b.pivot, Muzzles: b.muzzle, Nozzles: b.nozzle, Exhausts: b.exhaust, BeltLink: b.beltLink}
+	var still []*Mesh
+	for g := range Belt {
+		still = append(still, &m.Groups[g])
+	}
+	occ := append(append([]*Mesh{}, still...), &m.Groups[Belt])
+	bakeAO(still, occ, rays, reach, true)
+	for g := Belt; g < NumGroups; g++ { // each belt position sees itself, not the others
+		if len(m.Groups[g].I) > 0 {
+			bakeAO([]*Mesh{&m.Groups[g]}, append(append([]*Mesh{}, still...), &m.Groups[g]), max(rays/2, 8), reach, true)
 		}
-		bakeAO(all, all, rays, reach, true)
 	}
 	return m
 }
@@ -82,73 +98,7 @@ func Tank(lod int) *Model {
 	b.maxLen = 0.13
 
 	// ---- running gear
-	b.group = Base
-	b.both(func() {
-		const x, w = 0.62, 0.27
-		const z0, z1, cy, r = -0.72, 0.74, 0.215, 0.19
-		if lod == LOD2 {
-			b.mat = trackMat
-			b.slab(x-w/2, x+w/2, [2]float64{-0.72, 0}, [2]float64{0.74, 0}, [2]float64{0.95, 0.22}, [2]float64{0.74, 0.42}, [2]float64{-0.72, 0.42}, [2]float64{-0.93, 0.22})
-			return
-		}
-		// Belt core, then a plate, two shoes and a guide horn per link.
-		b.mat = black
-		n := 44
-		if lod == LOD1 {
-			n = 26
-		}
-		for i := range n {
-			pz, py, nz, ny := stadium((float64(i)+0.5)/float64(n), z0, z1, cy, r)
-			t := Xf{X: V(1, 0, 0), Y: V(0, ny, nz), Z: V(0, -nz, ny), T: V(x, py, pz)}
-			l := (2*(z1-z0) + 2*math.Pi*r) / float64(n)
-			b.with(t, func() {
-				old := b.maxLen
-				b.maxLen = 1
-				b.mat = trackMat
-				b.box(0, 0, 0, w, 0.03, l*0.86)
-				if lod == LOD0 {
-					b.mat = rubber
-					b.box(-w*0.25, 0.022, 0, w*0.4, 0.026, l*0.5)
-					b.box(w*0.25, 0.022, 0, w*0.4, 0.026, l*0.5)
-					b.mat = steel
-					b.box(0, -0.03, 0, 0.03, 0.045, l*0.3)
-					b.box(w*0.5, 0, 0, 0.018, 0.024, l*0.4)
-				}
-				b.maxLen = old
-			})
-		}
-		wheel := func(z, y, r float64, sprocket bool) {
-			b.with(move(V(x-w*0.36, y, z)).mul(rotZ(-90)), func() {
-				b.mat = rubber
-				b.lathe(22, [2]float64{0, 0.02}, [2]float64{r * 0.8, 0.02}, [2]float64{r, 0.02}, [2]float64{r, w * 0.7}, [2]float64{r * 0.8, w * 0.7})
-				b.mat = dark
-				b.lathe(22, [2]float64{r * 0.8, w * 0.7}, [2]float64{r * 0.74, w * 0.62}, [2]float64{r * 0.42, w * 0.56}, [2]float64{r * 0.36, w * 0.76}, [2]float64{r * 0.2, w * 0.8}, [2]float64{0, w * 0.8})
-				b.mat = steel
-				for i := range 6 {
-					a := float64(i) * math.Pi / 3
-					b.bolt(r*0.57*math.Cos(a), w*0.585, r*0.57*math.Sin(a), r*0.07)
-				}
-				if sprocket && lod == LOD0 {
-					b.mat = gunmetal
-					for i := range 12 {
-						b.with(rotY(float64(i)*30), func() { b.box(r*1.04, w*0.36, 0, r*0.2, w*0.12, r*0.16) })
-					}
-				}
-			})
-		}
-		for i := range 5 {
-			wheel(-0.56+float64(i)*0.285, 0.155, 0.135, false)
-		}
-		wheel(z1, cy, 0.15, true)
-		wheel(z0, cy, 0.15, true)
-		if lod == LOD0 {
-			b.mat = gunmetal
-			for i := range 5 { // swing arms
-				z := -0.56 + float64(i)*0.285
-				b.rod(8, 0.022, V(0.47, 0.25, z-0.09), V(0.47, 0.155, z))
-			}
-		}
-	})
+	b.tracks(trackSpec{x: 0.62, w: 0.27, z0: -0.72, z1: 0.74, cy: 0.215, r: 0.19, wheels: 5, wheelR: 0.135})
 
 	// ---- hull
 	b.group = Body
@@ -207,6 +157,7 @@ func Tank(lod int) *Model {
 			b.mat = gunmetal
 			b.with(move(V(0.52, 0.56, -0.8)).mul(rotX(-100)), func() {
 				b.lathe(14, [2]float64{0, 0}, [2]float64{0.05, 0}, [2]float64{0.05, 0.16}, [2]float64{0.038, 0.16}, [2]float64{0.036, 0.06}, [2]float64{0, 0.06})
+				b.exhaustAt(0, 0.17, 0)
 			})
 			// Stowage bins on the fenders.
 			b.mat = armor
@@ -339,6 +290,7 @@ func Tank(lod int) *Model {
 			[2]float64{0.055, 1.01}, [2]float64{0.074, 1.015}, [2]float64{0.07, 1.05}, [2]float64{0.04, 1.05})
 		b.mat = black
 		b.lathe(24, [2]float64{0.04, 1.05}, [2]float64{0.036, 0.95}, [2]float64{0, 0.95})
+		b.muzzleAt(0, 1.08, 0)
 		// Coil rings near the breech glow in the team's energy color.
 		b.mat = copper
 		for i := range 3 {
@@ -622,6 +574,7 @@ func Factory(lod int) *Model {
 						b.lathe(16, [2]float64{0.032, 0}, [2]float64{0.042, 0.01}, [2]float64{0.042, 0.05}, [2]float64{0.022, 0.1}, [2]float64{0, 0.1})
 						b.mat = glowBuild
 						b.at(0, 0.098, 0, func() { b.ball(12, 0.026) })
+						b.nozzleAt(0, 0.12, 0)
 						b.at(0, 0.02, 0, func() {
 							b.lathe(16, [2]float64{0.042, 0}, [2]float64{0.0455, 0.002}, [2]float64{0.0455, 0.014}, [2]float64{0.042, 0.016})
 						})
@@ -634,17 +587,6 @@ func Factory(lod int) *Model {
 	arm(0.5)
 	arm(-0.5)
 	return b.finish(aoRays(lod), 0.42)
-}
-
-// FactoryNozzles are the tips of the builder arms at rest, where the build
-// beams start.
-func FactoryNozzles() []mathx.Vec3 {
-	var out []mathx.Vec3
-	for _, x := range []float64{0, 0.5, -0.5} {
-		t := move(V(x, 1.0, 0.2)).mul(rotX(-45)).mul(move(V(0, 0, 0.35))).mul(rotX(72)).mul(move(V(0, 0, 0.24)))
-		out = append(out, t.at(V(0, 0, 0.12)))
-	}
-	return out
 }
 
 // Rock is a boulder: a sphere pushed about by noise and flattened into facets.

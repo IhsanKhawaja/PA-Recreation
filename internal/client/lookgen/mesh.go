@@ -11,6 +11,8 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
+type vec3 = mathx.Vec3
+
 // V is shorthand for a vector.
 func V(x, y, z float64) mathx.Vec3 { return mathx.V3(x, y, z) }
 
@@ -58,11 +60,25 @@ type Group int
 const (
 	Body Group = iota
 	Base
+	LegL // the thigh; the shin hangs from it
+	LegR
+	ShinL
+	ShinR
 	Turret
 	Barrel
+	Turret2
+	Barrel2
 	Arm
-	NumGroups
+	Rotor // four of them, each spinning about its own Pivot
+	Rotor1
+	Rotor2
+	Rotor3
+	Belt      // the tracks, in BeltPhases positions along one link
+	NumGroups = Belt + BeltPhases
 )
+
+// BeltPhases is how many steps a track takes to roll by one link.
+const BeltPhases = 4
 
 // Xf is a transform: p' = X*p.x + Y*p.y + Z*p.z + T.
 type Xf struct{ X, Y, Z, T mathx.Vec3 }
@@ -96,16 +112,20 @@ func rotZ(d float64) Xf {
 
 // builder collects shapes into one mesh per group.
 type builder struct {
-	lod    int
-	mat    Mat
-	xf     Xf
-	mirror bool // also add every shape mirrored across X = 0
-	group  Group
-	out    [NumGroups]Mesh
-	bevel  float64 // chamfer width
-	wear   float64 // how far the worn band reaches into a face
-	maxLen float64 // longest edge at LOD0, for baked occlusion
-	seen   [NumGroups]map[vkey]uint32
+	lod                     int
+	mat                     Mat
+	xf                      Xf
+	mirror                  bool // also add every shape mirrored across X = 0
+	group                   Group
+	out                     [NumGroups]Mesh
+	bevel                   float64 // chamfer width
+	wear                    float64 // how far the worn band reaches into a face
+	maxLen                  float64 // longest edge at LOD0, for baked occlusion
+	seen                    [NumGroups]map[vkey]uint32
+	pivot                   [NumGroups]mathx.Vec3
+	muzzle, nozzle, exhaust []Mark
+	beltLink                float64
+	plain                   bool // no chamfers: for the many small links of a track
 }
 
 type vkey struct {
@@ -253,7 +273,7 @@ func (b *builder) hull(pts []mathx.Vec3, faces [][]int) {
 		}
 	}
 	bev := math.Min(b.bevel, shortest*0.22)
-	if b.lod == LOD2 {
+	if b.lod == LOD2 || b.plain {
 		bev = 0
 	}
 	inset := func(f []int, d float64) []mathx.Vec3 {
@@ -276,7 +296,7 @@ func (b *builder) hull(pts []mathx.Vec3, faces [][]int) {
 	for i, f := range faces {
 		rims[i] = inset(f, bev)
 		wear := math.Min(bev+b.wear, shortest*0.42)
-		if b.lod > LOD0 || wear <= bev*1.05 || shortest < 0.05 { // too small to show a worn band
+		if b.lod > LOD0 || b.plain || wear <= bev*1.05 || shortest < 0.05 { // too small to show a worn band
 			fan(rims[i], nrm[i], 0)
 			continue
 		}
@@ -443,6 +463,27 @@ func (b *builder) lathe(n int, prof ...[2]float64) {
 			}
 			s = append(s, sec{lerp(prof[i], prof[i-1], d/math.Max(back, 1e-9)), n0, e}, sec{lerp(prof[i], prof[i+1], d/math.Max(fwd, 1e-9)), n1, e})
 		}
+	}
+	// Wear stays near the edges: a long face between two of them is clean in
+	// the middle.
+	if b.lod == LOD0 {
+		var t []sec
+		for i := range s {
+			t = append(t, s[i])
+			if i+1 == len(s) || s[i].e+s[i+1].e == 0 || s[i].n != s[i+1].n {
+				continue
+			}
+			l := math.Hypot(s[i+1].p[0]-s[i].p[0], s[i+1].p[1]-s[i].p[1])
+			if l < 2.4*b.wear {
+				continue
+			}
+			k := b.wear / l
+			mid := func(f float64) sec {
+				return sec{[2]float64{s[i].p[0] + (s[i+1].p[0]-s[i].p[0])*f, s[i].p[1] + (s[i+1].p[1]-s[i].p[1])*f}, s[i].n, 0}
+			}
+			t = append(t, mid(k), mid(1-k))
+		}
+		s = t
 	}
 	pt := func(q sec, k int) cv {
 		a := 2 * math.Pi * float64(k) / float64(n)

@@ -184,20 +184,10 @@ func (r *unitRenderer) queueUnits(units []unitView, cam mathx.Vec3, screenH floa
 			pose = &v.pose
 		}
 		if r.look.queue(v, pose, cam, screenH) {
-			if pose != nil && pose.flash > 0 {
-				r.addFlash(v, pose)
-			}
 			continue
 		}
 		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1, pose)
 	}
-}
-
-// addFlash queues the glowing ball at a detailed gun's muzzle.
-func (r *unitRenderer) addFlash(v *unitView, pose *animPose) {
-	k := 0.11 * flashSize * pose.flash
-	b := partBucket(meshSphere, paletteIndex(colBuild, v.state.Owner), false)
-	r.buckets[b] = append(r.buckets[b], toMatrix(v.xform.then(pose.group[grpBarrel]).then(scaleAffine(k, k, k*1.6, mathx.V3(0, 0.8, 1.52)))))
 }
 
 // flushDepth draws every solid part with mat, for the look's shadow maps.
