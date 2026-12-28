@@ -128,6 +128,10 @@ func (w *World) updateMovement() {
 	w.indexSolids()
 	w.findPaths() // the searches this tick's planPath calls need, all at once
 	for _, u := range w.Units {
+		if u.passing() {
+			w.flyPass(u)
+			continue
+		}
 		if !u.steers() {
 			continue
 		}

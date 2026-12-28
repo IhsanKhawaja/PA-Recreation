@@ -116,6 +116,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `SpawnUnit` snaps to the surface for the unit's layer through `surfaceRadius`: land = ground
   height, naval = sea level, air = max(ground, sea) + `Unit.Alt`, orbital = `OrbitRadius(body)`
   (`OrbitRadiusFactor` 1.3 × body radius, constant). `Unit(id)` is a binary search.
+  Attack passes (`Def.Passes`, `flyPass` in `air.go`): a bomber with a target in range flies over it at full
+  speed, on until 0.6 of its weapon's range away, then turns (180 degrees a second) and comes back. Other
+  aircraft hold still to shoot.
   Air altitude (G4, `air.go`): each air def has a `CruiseAltitude` (70 today). `Unit.Alt` moves
   toward it by at most `ClimbRate` (30/s) per tick in `updateAltitude` (before movement), so units
   built by the air factory take off from near the ground instead of appearing at altitude.

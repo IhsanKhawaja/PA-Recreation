@@ -590,7 +590,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Titans combat** (overnight, 2026-12-28). Pre-approved: technical changes and new units are merged once they are reviewed; remodels of existing units and major UI changes wait. Facts come from palobby.com and the PA forums; guesses go to `ASKS.md`.
   - [x] **R2b: splash damage, artillery arcs and bomb runs.** Lobbers lob slow shells over what stands in the way; Anvils drop sticks of 6 bombs with splash. `-demo-stage barrage` shows both.
-    - [ ] Follow-up: bombers hover over their target; PA's fly passes. Needs air movement that doesn't stop to shoot.
+    - [x] Follow-up: bombers hovered over their target; they fly passes now, as in PA (`Def.Passes`, `flyPass` in air.go).
+    - [ ] Follow-up: fighters still stop to shoot. Tried passes for them: they cut a fighter's damage by 60%, since it can fire only ahead; tight circles are worse. PA's fighters chase and overshoot.
     - [ ] Follow-up: shells still ignore hills until they pass their aim point.
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
     - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
@@ -605,7 +606,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: both barrels of the Warhammer flash at every shot; the Siegebreaker's feet don't fold when it drives.
   - [x] **Advanced (T2) aircraft and ships** 🔒👁. The Hoverwright and Shipwright build theirs (B): the Skywright, Vulture, Falcon and Stormcrow; the Dockmaster, Tempest and Dreadnought. Every advanced fabricator also builds the Flak Cannon and the Siege Cannon. `-demo-stage airstrike`, `seabattle`, `harbor`.
     - [ ] Follow-up: the AI builds no Shipwrights, so it never gets the advanced naval factory, and it builds neither Flak nor Siege Cannons yet.
-    - [ ] Follow-up: bombers hover and drop instead of making passes, the Stormcrow too.
+    - [x] Follow-up: bombers hovered and dropped instead of making passes, the Stormcrow too.
     - [ ] Follow-up: the AI sends its Laser Satellites past Tempests as if nothing on the ground could hit them.
   - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
     - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.

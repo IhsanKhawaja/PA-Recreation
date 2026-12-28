@@ -409,7 +409,7 @@ Example: https://palobby.com/units/unit/fighter.
 ### Deliberate deviations from PA
 | Unit | PA | Ours | Why |
 |---|---|---|---|
-| **Anvil** (Bumblebee) | 6 bombs in 0.8 s during a pass, range 10, 75 energy per bomb | The same 6 bombs and reload (R2b), but it hovers over its target instead of making passes: range 50, bombs land up to 6 units off | We have no bombing passes yet. |
+| **Anvil** (Bumblebee) | 6 bombs in 0.8 s during a pass, range 10, 75 energy per bomb | The same 6 bombs and reload (R2b), dropped on passes over the target: range 50, bombs land up to 6 units off | It drops from 50 away, not from right above. |
 | **Sentinel** (Narwhal) | 3 weapons: cannon (range 150) + AA (range 120) + torpedoes (range 150), ~217 DPS total | **One gun that hits everything**, 100 DPS, range 130 | Our units have one weapon slot. 100 DPS ≈ the cannon's share. |
 | **Skyhook** | — | Replaces our old `vehicle_scout` | The vehicle factory builds exactly 3 units |
 
@@ -459,7 +459,7 @@ Aircraft, ships and the last two turrets (same day, same source):
 | Dockmaster | fabrication_ship_adv | 2400 | 600 | 10 | | rate 80, 31.2 |
 | Vulture | gunship (Kestrel) | 800 | 300 | 60 | 160 DPS, range 60 | our sight range, 100 |
 | Falcon | fighter_adv (Phoenix) | 820 | 240 | 80 | 450 DPS, range 120 | doesn't fly between planets yet |
-| Stormcrow | bomber_heavy (Wyrm) | 3300 | 3000 | 30 | six bombs of 2500 a second apart, 750 energy each; it keeps the bombs it has left when its target gets away | hovers over its target like our other bomber; reload 4 s from the last bomb (PA: 3 s to refill) |
+| Stormcrow | bomber_heavy (Wyrm) | 3300 | 3000 | 30 | six bombs of 2500 a second apart, 750 energy each; it keeps the bombs it has left when its target gets away | flies passes like our other bomber; reload 4 s from the last bomb (PA: 3 s to refill) |
 | Tempest | missile_ship (Stingray) | 3200 | 3000 | 11 | 1000 every 4 s, range 260, hits orbit too; missile speed 260 is a guess (PA's home in) | radar 350; its 800 DPS anti-air rack is left out |
 | Dreadnought | battleship (Leviathan) | 4800 | 6000 | 11 | 480 DPS, range 400, splash 200 in 7 | twelve shots in one burst instead of four turrets |
 | Flak Cannon | air_defense_adv | 900 | 2000 | | 192 DPS, range 120, splash in 20 | four 40 damage bursts are one of 160 |

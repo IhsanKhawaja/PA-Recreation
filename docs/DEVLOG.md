@@ -1566,6 +1566,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** the build menu of the advanced fabricators has run out of letters.
 - **Steering:** none, overnight round.
 
+## 2026-12-28 - Bombers fly attack passes
+- **Task:** bombers stopped over their target and hovered there. In Planetary Annihilation they fly over it, turn and come back.
+- **Worked:** one flag and one small mover beside the usual steering. The Anvil loses about 12% of its damage to the turns, the Stormcrow 16 to 25%.
+- **Went wrong / limits:** fighters got the same at first and lost 60% of their damage, so they still stop to shoot. The first sweep panicked: an idle unit counted as moving had no order to look up. A fresh review found bombers changing target on every pass and wandering through a base (a passing bomber now leaves its target only for something that can hurt it), and circling with no energy to drop; both fixed, with a test.
+- **Measured:** sweep 1-40, 0 unfinished, 20 / 20, mean 16.0 min.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 11:00 — Planet designer screen
 - **Session/branch:** client/planet-designer (cloud thread)
 - **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.

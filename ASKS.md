@@ -8,7 +8,7 @@ delete the row. Agents: add a row whenever you guess a number.
 |---|---|---|---|
 | Engagement range, all units | 1.3 x weapon range | How far an idle unit walks to meet an enemy; PA's "roam" distance isn't on palobby. Vision radii are PA's since R5 | In game |
 | Bomb scatter, Anvil | each bomb lands up to 6 from its aim point | PA lists a spread angle for its low bombing passes, which we don't have | https://palobby.com/units/unit/bomber |
-| Bomb range, Anvil | 50 | PA's bombers pass over at range 10; ours hovers | same |
+| Bomb range, Anvil | 50 | PA's bombers drop from range 10; ours lets go earlier on its pass | same |
 | Splash falloff, all weapons | a straight line from full to zero | palobby lists the two radii, not the curve between them | In game |
 | Firecracker | full damage within 10, goes for enemies within 50, sees 50 | PA lists only the splash radius (15) and a vision of 25 | https://palobby.com/units/unit/bot_bomb |
 | Missile speed, Needler and Tempest | 260 | PA's missiles home in, ours fly straight, so they have to be quicker (PA: 120) | In game |
