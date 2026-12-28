@@ -22,13 +22,7 @@ func (a *App) noteAlerts(prev, curr protocol.Snapshot) {
 	if a.menuOn() || spectating(curr, localPlayer) { // an eliminated player loses everything at once
 		return
 	}
-	name := func(d protocol.DefID) string {
-		if i, ok := a.catalog[d]; ok {
-			return i.Name
-		}
-		return string(d)
-	}
-	for _, al := range a.alerts.note(prev, curr, localPlayer, name) {
+	for _, al := range a.alerts.note(prev, curr, localPlayer, a.catalog) {
 		a.play(alertSound[al.Kind], 0.7)
 	}
 }

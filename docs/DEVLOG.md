@@ -1484,3 +1484,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Classic pictures with and without `-fast` are the same to the byte in four scenes; in a fifth, 14 pixels at one mark's edge differ. The banner click and the ring were tried with a real mouse in a window.
 - **What went wrong:** The horde scene holds its own camera, so the first try at clicking a banner there seemed to do nothing.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 08:00 — Unit stats come from the protocol
+- **Session/branch:** protocol/definfo (cloud thread)
+- **What was built:** `protocol.DefInfo` carries the rest of what a tooltip says: damage per hit, splash, energy per shot, the Uber Cannon's splash, the death blast, production and storage. The client reads all of it from there and no longer from the sim's own table, so a game over the network could send it.
+- **What worked:** The tooltips of every unit and building are the same to the letter before and after. A test compares every stat with the table and fails if no unit has one, so it can't pass empty.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** none, overnight round.

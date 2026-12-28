@@ -2,7 +2,6 @@ package client
 
 import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -49,9 +48,14 @@ type alertTracker struct {
 }
 
 // note diffs prev -> curr for player me, appends the alerts that pass the
-// rate limit and returns them (so the caller can play their sounds). name maps
-// a def to its display name.
-func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, name func(protocol.DefID) string) []alert {
+// rate limit and returns them (so the caller can play their sounds).
+func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, catalog map[protocol.DefID]protocol.DefInfo) []alert {
+	name := func(d protocol.DefID) string {
+		if i, ok := catalog[d]; ok {
+			return i.Name
+		}
+		return string(d)
+	}
 	if t.seenDefs == nil {
 		t.seenDefs = map[protocol.DefID]bool{}
 	}
@@ -71,7 +75,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		if u.Owner == me || u.Owner == 0 {
 			return
 		}
-		if u.Def == defs.Commander {
+		if u.Def == commanderDef {
 			cmdr, cmdrUnit = true, u
 		} else if !t.seenDefs[u.Def] {
 			t.seenDefs[u.Def] = true
@@ -87,7 +91,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// one-shot kills included, unless the player deleted it or a
 			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !upgradedOver(&u, curr.Units) {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !upgradedOver(&u, curr.Units, catalog) {
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)

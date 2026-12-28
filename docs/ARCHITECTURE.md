@@ -47,7 +47,7 @@ raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 ```
           once at startup                          every tick (20 Hz)
 sim.World ──Terrain(id)──► []protocol.TerrainData ──► client builds GPU meshes
-sim.World ──DefCatalog()─► []protocol.DefInfo     ──► client: names, chassis, radius, builds, hotkeys
+sim.World ──DefCatalog()─► []protocol.DefInfo     ──► client: names, chassis, radius, builds, hotkeys, stats
 
 client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapshot() ──► client
                                                      (prev, curr kept for interpolation)
@@ -57,7 +57,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   satisfies it today. A network proxy can satisfy it later without changing the client.
 - `Snapshot()` and `Terrain()` return deep copies, so the client can never alias sim memory.
 - Static data (terrain as `TerrainData`, definitions as `DefInfo`) is sent once rather than in
-  every snapshot. The client never imports `sim/defs`.
+  every snapshot. The client takes every stat from `DefInfo`; only the 2D icon table names IDs from `sim/defs`.
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
   set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
   body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)

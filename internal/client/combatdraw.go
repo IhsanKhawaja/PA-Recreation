@@ -54,9 +54,11 @@ func (a *App) targetRadius(id protocol.EntityID) float64 {
 	return a.unitRadius(a.units[i].state.Def)
 }
 
-// unitRadius is a def's drawn radius (5 when unknown, like interpolateUnits).
-func (a *App) unitRadius(def protocol.DefID) float64 {
-	if r := a.catalog[def].Radius; r > 0 {
+func (a *App) unitRadius(def protocol.DefID) float64 { return radiusOf(a.catalog, def) }
+
+// radiusOf is a def's drawn radius (5 when unknown, like interpolateUnits).
+func radiusOf(catalog map[protocol.DefID]protocol.DefInfo, def protocol.DefID) float64 {
+	if r := catalog[def].Radius; r > 0 {
 		return r
 	}
 	return 5
@@ -71,7 +73,7 @@ func (a *App) noteSnapshot() {
 		a.look.fx.note(a) // lookfx.go
 		return
 	}
-	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.unitRadius, a.ground, a.fogHidden, a.combat.fx)
+	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.catalog, a.ground, a.fogHidden, a.combat.fx)
 }
 
 // drawCombat draws projectiles and effects (3D pass). Effects age by the

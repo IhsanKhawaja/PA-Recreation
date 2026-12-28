@@ -422,7 +422,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
       - [ ] Follow-up: keyboard focus for the main menu buttons (Play/Settings/Quit still use mouse-only `menuButton`) and for the game-over "Return to menu" button.
       - [ ] Follow-up: the seed text field is not a widget yet (digits and Backspace only, no cursor or Backspace repeat).
   - [ ] **Commander basic attack one-shots a raider**: R3 is in, so this is ready to decide. It is what PA's numbers do: 80 damage against a Scrapper's 40 health (PA's main gun even fires twice as often). Ihsan picks: leave it, or smaller, faster shots for the same 80 DPS.
-  - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
+  - [x] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`. *Done 2026-12-28: every stat comes from `DefInfo`; only the 2D icon table still names IDs from `sim/defs`.*
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
   - [x] **S3: sun-projected silhouette shadows** 👁 (done: `shadows.go` `shadowProjection`; every model flattened onto the ground plane along the sun, length capped at 5x height, faded at the terminator, fainter for air, animation poses included; S2 blob kept only as the no-model fallback).
