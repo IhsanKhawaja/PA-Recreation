@@ -1,0 +1,39 @@
+perf  army  low  1280x800
+  units          mean       714  most       714
+  units in view  mean       712  most       712
+  wrecks in view mean         0  most         0
+  shots          mean         0  most         0
+  particles      mean       867  most      1200
+  draw calls     mean       122  most       140
+  triangles      mean   2075671  most   2526587
+all         8620 frames   431.0 FPS  mean   2.32 ms  median   2.19  95%   3.67  99%   3.89  worst   11.76  slowest 1% 243.5 FPS  over 16.7 ms   0.0%
+with tick    400 frames   338.1 FPS  mean   2.96 ms  median   3.00  95%   3.78  99%   3.88  worst    4.21  slowest 1% 251.3 FPS  over 16.7 ms   0.0%
+no tick     8220 frames   436.8 FPS  mean   2.29 ms  median   2.16  95%   3.65  99%   3.89  worst   11.76  slowest 1% 243.1 FPS  over 16.7 ms   0.0%
+  simulation: 400 ticks, mean 0.73 ms  median 0.75  99% 0.96  worst 1.02 (a tick is due every 50 ms)
+  memory: 25 KB a frame, 1 collections, paused 0.05 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%   triangles
+  simulation      0.03     0.82      1.02       0.03               0
+  changes         0.00     0.06      0.07       0.00               0
+  units           0.45     0.51      0.60       0.48               0
+  input           0.12     0.14      0.21       0.13               0
+  queue           0.06     0.14      0.18       0.11               0
+  plants          0.02     0.09      0.13       0.02               0
+  effects         0.04     0.05      0.10       0.05               0
+  shadows         0.12     0.24      0.29       0.19          201545
+  ground          0.30     0.37      1.12       0.30          230991
+  models          0.09     0.13      0.30       0.08         1643135
+  shots           0.30     0.56      0.59       0.45               0
+  marks           0.07     0.56      0.67       0.08               0
+  finish          0.00     0.01      0.03       0.00               0
+  panels          0.12     0.15      0.19       0.14               0
+  present         0.51     1.88      9.46       1.99               0
+  rest            0.06     0.08      0.24       0.06               0
+  slowest frames:
+      0.05 s    11.76 ms:  present 9.5
+      2.99 s     4.87 ms:  shots 0.5  present 2.7
+      1.99 s     4.73 ms:  units 0.5  shots 0.5  present 2.5
+      5.98 s     4.69 ms:  shots 0.6  present 2.6
+      3.99 s     4.51 ms:  units 0.5  shots 0.6  present 2.4
+      4.99 s     4.29 ms:  units 0.5  shots 0.5  present 2.2
+  by second:  FPS / worst ms / shots
+    380/12/0 374/5/0 369/5/0 359/5/0 364/4/0 372/5/0 376/4/0 406/4/0 422/4/0 452/4/0 459/4/0 466/4/0 473/4/0 472/4/0 474/3/0 475/3/0 477/3/0 479/3/0 480/3/0 481/4/0
