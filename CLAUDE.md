@@ -108,7 +108,9 @@ testable, replayable, and network-ready.
 
 - Call `runtime.LockOSThread()` in `main`'s `init()`. Raylib/OpenGL must stay on the main
   thread (macOS crashes otherwise).
-- Use instanced drawing per unit type. Target: **500 units at 60 FPS** on an M5 Pro MacBook.
+- Use instanced drawing per unit type. Target: **1,000 units fighting at 60 FPS** on an M5 Pro MacBook, on Low and High:
+  500 small units a side, 100 large ones a side, or 1,000 titans in all (`-horde tiny`, `large`, `titans`; see
+  `docs/measure/MEASURE.md`).
 - Picking: ray–sphere intersection for ground clicks. Box select: project unit positions to
   screen space and test against the rectangle.
 - Controls: left-drag box-selects units (never structures), right-click commands, middle-drag/arrow
