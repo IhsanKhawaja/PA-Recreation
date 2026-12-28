@@ -79,12 +79,21 @@ func TestAIBuildsTeleporters(t *testing.T) {
 	on(2, 220, defs.Teleporter, got[0].Pos.Norm().Scale(spot(0).Len()))
 	sc.unit(220).Built = 0.1
 	sc.add(2, 230, defs.VehicleFabricator, sc.at(40, 1), 0)
-	got = gates(rich(sc, 60))
+	if got := gates(rich(sc, 60)); len(got) != 0 {
+		t.Fatalf("the other end before the first is finished: %+v", got)
+	}
+	// Its builder has died: the next one there goes on with it.
+	tick := uint64(60 + reserveTicks)
+	if got := ofKind(p.Think(rich(sc, tick)), protocol.CmdAssist, ""); len(got) != 1 || got[0].Target != 220 || got[0].Units[0] != 210 {
+		t.Fatalf("want 210 to finish it, got %+v", got)
+	}
+	sc.unit(220).Built = 1
+	got = gates(rich(sc, tick+20))
 	if len(got) != 1 || got[0].Body != sc.td.Body || !slices.Equal(got[0].Units, []protocol.EntityID{230}) {
 		t.Fatalf("want one at home by 230, got %+v", got)
 	}
 	sc.add(2, 221, defs.Teleporter, got[0].Pos.Norm().Scale(sc.td.Radius), 0)
-	if got := gates(rich(sc, 80)); len(got) != 0 {
+	if got := gates(rich(sc, tick+40)); len(got) != 0 {
 		t.Fatalf("has both: %+v", got)
 	}
 }
@@ -141,7 +150,9 @@ func TestAIAttacksThroughTeleporters(t *testing.T) {
 		}
 	}
 	arrive(sent[:2])
-	think()
+	if ids := away(think(), protocol.CmdAttackMove, sim.MoonID); slices.ContainsFunc(ids, func(id protocol.EntityID) bool { return !slices.Contains(sent, id) }) {
+		t.Errorf("sent more while the first are still crossing: %v", ids)
+	}
 	if p.others[0].army.out {
 		t.Fatal("attacks before all are there")
 	}
@@ -200,5 +211,69 @@ func TestAIHelpsOutpost(t *testing.T) {
 		if sent == atHome {
 			t.Errorf("base under attack %v: help sent %v", atHome, sent)
 		}
+	}
+}
+
+// Units that can't get through a closed teleporter go home and stay there for a
+// while; two outposts don't share a teleporter at home; an army that has lost
+// its way home gets a new one.
+func TestAITeleporterTroubles(t *testing.T) {
+	sc, p, moon, spot, on := gateScene(t)
+	beside := func(i int) mathx.Vec3 {
+		return spot(i).Norm().AnyPerp().Scale(60).Add(spot(i)).Norm().Scale(moon.Radius)
+	}
+	on(2, 220, defs.Teleporter, beside(0))
+	sc.add(2, 221, defs.Teleporter, sc.at(150, 3), 0)
+	sc.add(2, 223, defs.Teleporter, sc.at(150, 4), 0)
+	on(1, 300, defs.MetalExtractor, spot(6))
+	for i := range 30 {
+		sc.add(2, protocol.EntityID(400+i), defs.VehicleTank, sc.at(50, float64(i)), 0)
+	}
+	sends, most, next := 0, 0, protocol.EntityID(430)
+	for tick := uint64(20); tick < 200*20; tick += ThinkEvery {
+		for _, c := range p.Think(rich(sc, tick)) {
+			switch {
+			case c.Kind == protocol.CmdLink && c.Target != 0:
+				sc.unit(221).Link, sc.unit(220).Link = 220, 221
+			case c.Kind == protocol.CmdAttackMove && c.Body == sim.MoonID:
+				sends++
+				for _, id := range c.Units {
+					sc.unit(id).Orders = 2
+				}
+			}
+		}
+		most = max(most, p.crossing(&p.others[0]))
+		if tick%400 == 0 { // the factories go on
+			sc.add(2, next, defs.VehicleTank, sc.at(60, float64(next)), 0)
+			next++
+		}
+	}
+	if sends != 1 || most > 8 || p.crossing(&p.others[0]) != 0 {
+		t.Errorf("closed teleporter: sent %d times, up to %d waiting, %d still", sends, most, p.crossing(&p.others[0]))
+	}
+
+	// Two outposts at once: each has its own teleporter at home.
+	a, b := p.gates[slices.IndexFunc(p.gates, func(g gate) bool { return g.id == 221 })], gate{id: 900, body: 3, built: true}
+	for i := range p.gates {
+		p.gates[i].link = 0
+	}
+	p.gates = append(p.gates, b)
+	a.link = 0
+	p.link(a, p.gates[slices.IndexFunc(p.gates, func(g gate) bool { return g.id == 220 })])
+	if near, _, ok := p.pair(&outpost{td: protocol.TerrainData{Body: 3}}); !ok || near.id != 223 {
+		t.Errorf("the second outpost gets %+v", near)
+	}
+
+	// The teleporter on the moon is gone and so is the enemy.
+	sc.remove(220)
+	sc.remove(300)
+	sc.unit(221).Link = 0
+	on(2, 210, defs.BotFabricator, spot(3))
+	on(2, 390, defs.VehicleTank, spot(3))
+	sc.remove(200)
+	sc.remove(201)
+	got := ofKind(p.Think(rich(sc, contestedFor+20000)), protocol.CmdBuild, defs.Teleporter)
+	if len(got) != 1 || got[0].Body != sim.MoonID {
+		t.Errorf("the army on the moon needs a way home, got %+v", got)
 	}
 }

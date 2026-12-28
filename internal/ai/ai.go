@@ -475,7 +475,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.others[i].reset(p.tick)
 	}
 	for _, g := range s.Ghosts {
-		p.observeOtherGhost(g)
+		if !out(s, g.Owner) {
+			p.observeOtherGhost(g)
+		}
 	}
 	for _, pl := range s.Players {
 		if pl.ID == p.id {
@@ -783,6 +785,10 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			if cmd.Kind == protocol.CmdBuild {
 				p.reserved = append(p.reserved, reservation{cmd.Def, cmd.Pos, p.tick + reserveTicks})
 			}
+			cmds = append(cmds, cmd)
+			continue
+		}
+		if cmd, ok := p.finishGate(&b, p.td.Body, &p.reserved); ok {
 			cmds = append(cmds, cmd)
 			continue
 		}

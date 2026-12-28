@@ -17,7 +17,7 @@ import (
 // at the far end, attack together, and come home when nothing is left there.
 //
 // A pair uses a lot of energy while it is linked, so the AI links it only
-// while somebody goes through. It builds no extra power plants for them: of 80
+// while somebody is on the way. It builds no extra power plants for them: of 80
 // games in which only one side had teleporters, that side won 40, but 31 when
 // it did. When energy is too short to open a pair, those waiting go home.
 const (
@@ -28,6 +28,7 @@ const (
 	gateLinger   = 15 * 20  // the link stays this long after the last use (ticks)
 	gateSpread   = 130.0    // the far teleporter goes this close to the outpost's extractors
 	gateMuster   = 45.0     // units gather this far from the far teleporter's middle
+	sortieRest   = 180 * 20 // nobody is sent for this long after a pair stayed closed on them (ticks)
 	contestedFor = 8 * 1200 // an enemy seen on a body makes teleporters there worth it for this long (8 minutes)
 )
 
@@ -48,6 +49,7 @@ type sortie struct {
 
 	enemyAt uint64 // when an enemy was last seen or remembered there (0 = never)
 	sentAt  uint64 // when units were last sent there
+	restTo  uint64 // ... and nobody is before this
 	useAt   uint64 // when somebody last had a reason to go through
 	aimedAt uint64 // when the troops last got orders
 	out     bool   // the troops are attacking (or gathering)
@@ -127,24 +129,50 @@ func (p *Player) wantGate(o *outpost) bool {
 			pairs++
 		}
 	}
-	return p.gatesOn(o.td.Body) == 0 && p.contested(o) && o.extractors >= outpostTurretAt &&
-		p.orbitReady() && p.metal.Income >= float64(gateIncome*float64(pairs)) && !p.energyStalled() &&
+	stranded := len(o.army.troops) > 0 // the army there has lost its way home
+	return p.gatesOn(o.td.Body) == 0 && p.orbitReady() && !p.energyStalled() &&
+		(stranded || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(gateIncome*float64(pairs))) &&
 		!slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.Teleporter })
 }
 
 // gateSite is where the builder at from puts the teleporter on o.
 func (p *Player) gateSite(o *outpost, from mathx.Vec3) (mathx.Vec3, bool) {
 	v := p.view(o, from)
-	v.near = slices.DeleteFunc(v.cellsNear(o.anchor.Norm(), gateSpread), func(c int32) bool {
+	at := o.anchor
+	if o.extractors == 0 {
+		at = from
+	}
+	v.near = slices.DeleteFunc(v.cellsNear(at.Norm(), gateSpread), func(c int32) bool {
 		return math.IsInf(v.walk[c], 1) || p.guarded(o, o.td.Cells[c], true)
 	})
 	return v.baseSite(defs.Teleporter)
 }
 
-// wantHomeGate reports whether a teleporter on another body still needs its
-// other end at home.
+// wantHomeGate reports whether a teleporter that is of use on another body
+// still needs its other end at home.
 func (p *Player) wantHomeGate() bool {
-	return len(p.gates)-p.gatesOn(p.td.Body) > p.count(defs.Teleporter)
+	n := 0
+	for i := range p.others {
+		o := &p.others[i]
+		if _, far, _ := p.pair(o); far.id != 0 && (p.contested(o) || len(o.army.troops) > 0) {
+			n++
+		}
+	}
+	return n > p.count(defs.Teleporter) && p.threats().atBase == 0
+}
+
+// finishGate sends builder b to a teleporter on body that somebody has left
+// unfinished: the order for it (in reserved) has run out.
+func (p *Player) finishGate(b *protocol.UnitState, body protocol.BodyID, reserved *[]reservation) (protocol.Command, bool) {
+	for _, g := range p.gates {
+		dir := g.pos.Norm()
+		if g.body != body || g.built || !buildsGates(b.Def) || slices.ContainsFunc(*reserved, func(r reservation) bool { return r.def == defs.Teleporter && r.dir.Dot(dir) > 0.9999 }) {
+			continue
+		}
+		*reserved = append(*reserved, reservation{defs.Teleporter, dir, p.tick + reserveTicks})
+		return protocol.Command{Player: p.id, Kind: protocol.CmdAssist, Units: []protocol.EntityID{b.ID}, Target: g.id}, true
+	}
+	return protocol.Command{}, false
 }
 
 // buildsGates reports whether def can build teleporters.
@@ -250,15 +278,10 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		target, threat, found := p.quarry(o, from)
 		guard := p.strengthOn(o, target, raidGuard)
-		if linked && found {
+		if linked && found && p.crossing(o) == 0 && p.tick >= a.restTo {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
 		}
-		crossing := 0
-		for _, s := range p.army {
-			if s.role == roleAway && s.to == o.td.Body {
-				crossing++
-			}
-		}
+		crossing := p.crossing(o)
 		if crossing > 0 {
 			a.useAt = p.tick
 			if p.tick >= a.sentAt+sortieGather {
@@ -296,6 +319,17 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 	return cmds
 }
 
+// crossing counts the units at home on their way to o.
+func (p *Player) crossing(o *outpost) int {
+	n := 0
+	for _, s := range p.army {
+		if s.role == roleAway && s.to == o.td.Body {
+			n++
+		}
+	}
+	return n
+}
+
 // nearestTo is the position of the soldier closest to at.
 func nearestTo(ss []soldier, at mathx.Vec3) mathx.Vec3 {
 	best := ss[0].pos
@@ -307,10 +341,19 @@ func nearestTo(ss []soldier, at mathx.Vec3) mathx.Vec3 {
 	return best
 }
 
-// link returns the command that links near to far, if they aren't yet.
+// link returns the command that links near to far, if they aren't yet, and
+// notes it, so that another outpost doesn't take near in the same Think.
 func (p *Player) link(near, far gate) []protocol.Command {
 	if near.link == far.id {
 		return nil
+	}
+	for i := range p.gates {
+		switch p.gates[i].id {
+		case near.id:
+			p.gates[i].link = far.id
+		case far.id:
+			p.gates[i].link = near.id
+		}
 	}
 	return []protocol.Command{{Player: p.id, Kind: protocol.CmdLink, Units: []protocol.EntityID{near.id}, Target: far.id}}
 }
@@ -371,6 +414,7 @@ func (p *Player) orderTroops(cmds []protocol.Command, o *outpost, pos mathx.Vec3
 
 // callBack gives up on those who still haven't got through to o.
 func (p *Player) callBack(cmds []protocol.Command, o *outpost) []protocol.Command {
+	o.army.restTo = p.tick + sortieRest
 	var ids []protocol.EntityID
 	to := p.rally()
 	for i := range p.army {

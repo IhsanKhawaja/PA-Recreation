@@ -172,6 +172,10 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	for i := range p.others {
 		o := &p.others[i]
 		for _, b := range o.builders {
+			if cmd, ok := p.finishGate(&b, o.td.Body, &o.reserved); ok {
+				cmds = append(cmds, cmd)
+				continue
+			}
 			var def protocol.DefID
 			var dir mathx.Vec3
 			ok := false
