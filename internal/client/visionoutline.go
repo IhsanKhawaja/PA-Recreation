@@ -24,13 +24,14 @@ type sightSource struct {
 // cell within the sight of any source.
 func visionCover(covered []bool, st *vision.Stamper, loc *geo.Locator, srcs []sightSource) {
 	clear(covered)
+	eyes := make([]vision.Eye, 0, len(srcs))
 	for _, s := range srcs {
-		if s.radius <= 0 {
-			continue
+		if s.radius > 0 {
+			eyes = append(eyes, vision.Eye{Cell: loc.Nearest(s.dir), Dir: s.dir, R: s.radius})
 		}
-		for _, c := range st.Cap(loc.Nearest(s.dir), s.dir, s.radius) {
-			covered[c] = true
-		}
+	}
+	for _, c := range st.Union(eyes) {
+		covered[c] = true
 	}
 }
 

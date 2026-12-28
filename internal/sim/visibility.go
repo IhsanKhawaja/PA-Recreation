@@ -29,7 +29,8 @@ import (
 type bodyVision struct {
 	body protocol.BodyID
 	st   *vision.Stamper
-	seen [][]uint64 // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never
+	seen [][]uint64     // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never
+	eyes [][]vision.Eye // per player: updateVision's scratch
 }
 
 // initVision builds the (empty) grids. Called once from New, after the bodies exist.
@@ -42,6 +43,7 @@ func (w *World) initVision() {
 		bv := bodyVision{body: b.ID, st: vision.NewStamper(t.Cells, t.Neighbors, t.Radius)}
 		for range w.Players {
 			bv.seen = append(bv.seen, make([]uint64, len(t.Cells)))
+			bv.eyes = append(bv.eyes, nil)
 		}
 		w.vis = append(w.vis, bv)
 	}
@@ -57,11 +59,10 @@ func (w *World) maybeUpdateVision() {
 
 // updateVision recomputes every team's visible cells from the current unit
 // positions, visiting units in ID order. Cells are only ever set (to this
-// update's mark), so the result does not depend on that order. Every unit
-// stamps its own cap: skipping units "covered" by a neighbor's cap would make
-// the grid depend on cap-containment edge cases the client (which rebuilds the
-// mask with Stamper.Cap per unit) would have to mirror exactly. Cost: see
-// BenchmarkVisionUpdate.
+// update's mark), so the result does not depend on that order. The grid is
+// exactly every unit's own cap (vision.Stamper.Cap) put together; Union finds
+// it for a whole team at once, since an army's caps overlap almost entirely.
+// Cost: see BenchmarkVisionUpdate.
 func (w *World) updateVision() {
 	w.visTick = w.tick
 	mark := w.tick + 1
@@ -74,9 +75,16 @@ func (w *World) updateVision() {
 			continue
 		}
 		team := int(u.Owner) - 1
-		seen := bv.seen[team]
-		for _, c := range bv.st.Cap(u.Cell, u.Pos.Norm(), u.Def.Vision()) {
-			seen[c] = mark
+		bv.eyes[team] = append(bv.eyes[team], vision.Eye{Cell: u.Cell, Dir: u.Pos.Norm(), R: u.Def.Vision()})
+	}
+	for i := range w.vis {
+		bv := &w.vis[i]
+		for team, eyes := range bv.eyes {
+			seen := bv.seen[team]
+			for _, c := range bv.st.Union(eyes) {
+				seen[c] = mark
+			}
+			bv.eyes[team] = eyes[:0]
 		}
 	}
 	w.updateGhosts() // ghosts.go (G8): needs the fresh grids
