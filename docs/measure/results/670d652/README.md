@@ -45,5 +45,5 @@ lava-cracked ground; no "?" icons (round 1 had them on every titan).
   titans army 61.2 → 103.4.
 - What is left on High is small: shadows 0.5–0.6 ms, units 0.3–0.8 ms, effects about 0.25 ms; ground, plants and
   glow under 0.2 ms.
-- Titans, army camera on Low (131 FPS, 7.6 ms) is the slowest Low scene, slower than titans front on High (118 FPS);
-  its parts were not broken down in this round.
+- Titans, army camera on Low (131 FPS, 7.6 ms) is the slowest Low scene by far, only a little faster than
+  titans army on High (103 FPS); its parts were not broken down in this round.
