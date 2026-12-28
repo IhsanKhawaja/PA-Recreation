@@ -317,6 +317,10 @@ func (w *World) updateProjectiles() {
 			continue
 		}
 		if p.Age >= p.ToAim {
+			if p.Special && p.Target == 0 { // aimed at the ground: it goes off there, even where the land falls away behind
+				w.burst(&p, p.Aim, nil)
+				continue
+			}
 			dir := next.Norm()
 			t := b.Terrain
 			p.Cell = t.CellAtFrom(dir, p.Cell)

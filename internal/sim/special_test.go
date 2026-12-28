@@ -198,9 +198,97 @@ func TestCommanderBlast(t *testing.T) {
 	if far.Health != far.Def.MaxHealth {
 		t.Errorf("a tank out of the blast's reach lost %.0f", far.Def.MaxHealth-far.Health)
 	}
-	h := near.Health
+	hurt := spawn(t, w, defs.VehicleTank, 2, at(w, base, 60, 0)) // came in after the blast
 	w.updateBlasts()
-	if near.Health != h {
+	if hurt.Health != hurt.Def.MaxHealth {
 		t.Error("the blast went off twice")
+	}
+}
+
+// Through a whole Step: the dead are credited, and two commanders that take
+// each other with them end the game in a draw.
+func TestCommanderBlastCanDraw(t *testing.T) {
+	w := gameWorld(t)
+	c1, c2 := cmdr(w, 1), cmdr(w, 2)
+	c2.Pos = at(w, c1.Pos.Norm(), 40, 0).Scale(c1.Pos.Len())
+	c2.Cell = w.Body(1).Terrain.CellAt(c2.Pos.Norm())
+	c2.Health = 100
+	c1.Health = 0
+	w.Step(nil)
+	if over, winner, _ := w.GameOver(); !over || winner != 0 {
+		t.Errorf("GameOver() = %v, winner %d; want a draw", over, winner)
+	}
+	if k := w.Players[0].Kills; k != 1 {
+		t.Errorf("player 1 has %d kills, want the one its blast made", k)
+	}
+}
+
+// The target dies while the commander walks toward it: the walk ends too, and
+// the commander goes on with its queue.
+func TestSpecialTargetDiesDuringApproach(t *testing.T) {
+	w, cmd, _ := duel(t, 45000)
+	base := cmd.Pos.Norm()
+	target := spawn(t, w, defs.BotFabricator, 2, at(w, base, 130, 0))
+	see := spawn(t, w, defs.AirFabricator, 1, at(w, base, 130, 20))
+	for range vision.Interval + 1 {
+		w.Step(nil)
+	}
+	_ = see
+	special(w, cmd, target, mathx.Vec3{})
+	for range TickRate {
+		w.Step(nil)
+	}
+	if len(cmd.Orders) != 2 || !cmd.Orders[0].Approach {
+		t.Fatalf("setup: orders %+v, want an approach and the shot", cmd.Orders)
+	}
+	target.Health = 0
+	w.removeDead() // as after a shell from somebody else, late in the tick
+	w.Step(nil)
+	if len(cmd.Orders) != 0 {
+		t.Errorf("still walking: %+v", cmd.Orders)
+	}
+}
+
+// Stop, then the same shot again: the second one walks up like the first.
+func TestSpecialAfterStop(t *testing.T) {
+	w, cmd, _ := duel(t, 45000)
+	spot := at(w, cmd.Pos.Norm(), 0, 200).Scale(505)
+	special(w, cmd, nil, spot)
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdStop, Units: []protocol.EntityID{cmd.ID}}})
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{cmd.ID}, Body: 1, Pos: spot, Append: true}})
+	w.Step(nil)
+	if len(cmd.Orders) != 2 {
+		t.Errorf("the shot after a stop was dropped: %+v", cmd.Orders)
+	}
+}
+
+// On real terrain every shot at the ground bursts where it was aimed, also on
+// a crest or at a cliff's edge.
+func TestSpecialGroundShotsLand(t *testing.T) {
+	w := gameWorld(t)
+	cmd := cmdr(w, 1)
+	tr := w.Body(1).Terrain
+	shots, late := 0, 0
+	for c, dir := range tr.Cells {
+		if d := cmd.Pos.Norm().AngleTo(dir) * tr.Radius; d < 40 || d > 95 {
+			continue
+		}
+		to := w.groundAt(1, dir.Scale(tr.Heights[c]))
+		w.shoot(cmd, &cmd.Def.Special, true, nil, to)
+		p := w.Projectiles[len(w.Projectiles)-1]
+		shots++
+		if p.Aim.Dist(to) > 1 || p.ToAim > p.Life {
+			late++
+		}
+		for range p.ToAim {
+			w.updateProjectiles()
+		}
+		if len(w.Projectiles) != 0 {
+			late++
+			w.Projectiles = w.Projectiles[:0]
+		}
+	}
+	if shots < 20 || late > 0 {
+		t.Errorf("%d of %d shots at the ground flew on past their spot", late, shots)
 	}
 }

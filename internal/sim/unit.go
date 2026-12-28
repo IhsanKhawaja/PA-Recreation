@@ -329,6 +329,7 @@ func (u *Unit) clearOrders() {
 	u.Orders = nil
 	u.move = moveState{}
 	u.build.forgetOrder()
+	u.combat.tried = false
 }
 
 func (w *World) playerAlive(id protocol.PlayerID) bool {

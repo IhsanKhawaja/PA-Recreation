@@ -75,8 +75,12 @@ func (in *inputState) mode() orderMode {
 	return modeNone
 }
 
-// setMode arms m (modeNone cancels) and drops a patrol drag in progress.
+// setMode arms m (modeNone cancels) and drops a patrol drag in progress and,
+// when arming, a structure picked for placement: the next click is m's.
 func (in *inputState) setMode(m orderMode) {
+	if m != modeNone {
+		in.placing, in.placeShown = "", false
+	}
 	in.moveMode, in.attackMode, in.patrolMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeSpecial
 	in.patrol = patrolDrag{}
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // The commander's Uber Cannon (R3). It never fires by itself, so the AI orders
@@ -19,6 +20,11 @@ const (
 func (p *Player) cannon(cmds []protocol.Command, s *protocol.Snapshot) []protocol.Command {
 	d := defs.Get(defs.Commander)
 	wp := &d.Special
+	if o := waitingShot(s, p.id); o != nil && o.Pos.Dist(o.from) > wp.Range*1.1 {
+		// The target got away. The order would walk the commander after it,
+		// out of the base: drop it, and the builder gets new work.
+		return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdStop, Units: []protocol.EntityID{o.unit}})
+	}
 	if p.tick < p.cannonAt || p.enrg.Stored < wp.EnergyPerShot+cannonSpare || len(p.enemies) == 0 {
 		return cmds
 	}
@@ -55,4 +61,22 @@ func (p *Player) cannon(cmds []protocol.Command, s *protocol.Snapshot) []protoco
 	}
 	p.cannonAt = p.tick + uint64(math.Round(float64(wp.Reload*20)))
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{me.ID}, Target: best})
+}
+
+// shotOrder is a cannon shot the commander has yet to fire.
+type shotOrder struct {
+	protocol.OrderState
+	unit protocol.EntityID
+	from mathx.Vec3
+}
+
+// waitingShot is the special order at the front of player id's commander, or nil.
+func waitingShot(s *protocol.Snapshot, id protocol.PlayerID) *shotOrder {
+	for i := range s.Units {
+		u := &s.Units[i]
+		if u.Def == defs.Commander && u.Owner == id && len(u.OrderQueue) > 0 && u.OrderQueue[0].Kind == protocol.OrderSpecial {
+			return &shotOrder{u.OrderQueue[0], u.ID, u.Pos}
+		}
+	}
+	return nil
 }
