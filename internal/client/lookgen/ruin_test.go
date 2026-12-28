@@ -51,8 +51,8 @@ func covers(m *Model, axis int) map[[2]int]bool {
 func TestRuin(t *testing.T) {
 	all, few := 0, 0
 	for name, make := range All {
-		m := make(LOD2).Spread()
-		r := Ruin(m)
+		one := make(LOD2)
+		m, r := one.Spread(Fallen), Ruin(one)
 		for g := range Belt + 1 {
 			all += m.Groups[g].Tris()
 

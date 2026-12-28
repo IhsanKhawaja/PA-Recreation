@@ -42,7 +42,7 @@ type gait struct {
 // gaitOf is the gait of a unit of radius r.
 func gaitOf(in animInput, r float64) gait {
 	g := gait{cycle: in.walk * spiderSteps, rear: in.rear, sink: stompSinkAt(in.fired)}
-	pace := in.speed/r + math.Abs(in.turn) // as walkCycles counts it
+	pace := math.Abs(in.speed)/r + math.Abs(in.turn) // as stepSix counts it
 	if pace < 1e-3 {
 		return g
 	}
@@ -50,9 +50,6 @@ func gaitOf(in animInput, r float64) gait {
 	g.amount = f * f * (3 - 2*f)
 	perStep := 1 / (math.Min(pace/strideRadii, maxWalkHz) * spiderSteps) // seconds
 	g.ahead, g.turn = in.speed/r*perStep, in.turn*perStep
-	if in.backward {
-		g.turn = -g.turn // the walk runs in reverse
-	}
 	return g
 }
 
@@ -68,6 +65,19 @@ func stompSinkAt(since float64) float64 {
 	}
 	t := since - stompLand
 	return stompSink * math.Exp(-2.8*t) * math.Cos(4.5*t)
+}
+
+// stepSix is step for a six-legged unit that moves at speed: how much of a walk
+// cycle dt is. The cycle always runs forward, and the feet step back when the
+// unit does, so that nothing jumps if it is pushed around.
+func (a *unitAnim) stepSix(v *unitView, speed, dt float64) float64 {
+	if v.backward {
+		speed = -speed
+	}
+	a.ahead = smooth(a.ahead, speed, dt, speedTau)
+	a.stepRear(v, dt)
+	r := max(v.info.Radius, 1)
+	return walkCycles(math.Abs(a.ahead)+math.Abs(a.turn)*r, r, dt) // they step round to turn, too
 }
 
 // stepRear raises the front legs when the next stomp is due and there is
@@ -112,7 +122,8 @@ func (g *gait) step(i int, p mathx.Vec3) (off mathx.Vec3, air float64) {
 	return off, air
 }
 
-// spiderStance is one unit's legs this frame, in the unit frame.
+// spiderStance is one unit's legs this frame, in the unit frame: what moves the
+// model's one leg to each of the six places.
 type spiderStance struct {
 	body affine
 	part [lookgen.Claw - lookgen.Limb + 1][lookgen.NumLegs]affine
@@ -130,27 +141,33 @@ type spiderPlace struct {
 	local mathx.Vec3
 	at    surfaceNearFunc
 	hint  *int32
-	tilt  mathx.Vec3 // set by smooth: the slope there, in the unit frame
+	even  bool // set by smooth: the ground is a plane, this high under the unit
+	base  float64
+	slope mathx.Vec3
 }
 
-// smooth looks the ground up once and takes all of it to slope as it does under
-// the unit: for one so far away that nobody sees its feet, and thousands may be.
+// smooth looks the ground up at three points around the unit and takes it to be
+// a plane through them: for one so far away that nobody sees each foot, as
+// thousands may be.
 func (s *spiderPlace) smooth() {
 	if s.at == nil {
 		return
 	}
-	if _, n, ok := s.at(s.local.Norm(), s.hint); ok {
-		if y := n.Dot(s.frame.Y); y > 0 {
-			s.tilt = mathx.V3(n.Dot(s.frame.X)/y, 0, n.Dot(s.frame.Z)/y)
-		}
-	}
-	s.at = nil
+	const side = 0.866 // the points are 1 radius out, a third of a turn apart
+	h0, _ := s.ground(mathx.V3(0, 0, 1))
+	h1, _ := s.ground(mathx.V3(side, 0, -0.5))
+	h2, _ := s.ground(mathx.V3(-side, 0, -0.5))
+	s.even, s.base = true, (h0+h1+h2)/3
+	s.slope = mathx.V3((h1-h2)/(2*side), 0, (h0-(h1+h2)/2)/1.5)
 }
 
 // ground is how far the ground at (p.X, p.Z) lies above the unit's own
 // footing, and which way is up there, in the unit frame.
 func (s *spiderPlace) ground(p mathx.Vec3) (float64, mathx.Vec3) {
 	up := mathx.V3(0, 1, 0)
+	if s.even {
+		return s.base + s.slope.X*p.X + s.slope.Z*p.Z, up.Sub(s.slope).Norm()
+	}
 	size := s.frame.Y.Len()
 	R := s.local.Len()
 	if R < 1 {
@@ -164,7 +181,7 @@ func (s *spiderPlace) ground(p mathx.Vec3) (float64, mathx.Vec3) {
 			return d.Dot(s.frame.Y) * k, mathx.V3(n.Dot(s.frame.X), n.Dot(s.frame.Y), n.Dot(s.frame.Z)).Norm()
 		}
 	}
-	return -flat.LenSq()/(2*R*size) - s.tilt.X*p.X - s.tilt.Z*p.Z, up.Add(s.tilt).Add(mathx.V3(p.X, 0, p.Z).Scale(size / R)).Norm()
+	return -flat.LenSq() / (2 * R * size), up.Add(mathx.V3(p.X, 0, p.Z).Scale(size / R)).Norm()
 }
 
 // stand works out where every part of the six legs is: feet on the ground,
@@ -201,15 +218,16 @@ func (st *spiderStance) stand(l *lookgen.Legs, g gait, hull affine, at *spiderPl
 		p = p.Sub(b.T)
 		return mathx.V3(p.Dot(b.X), p.Dot(b.Y), p.Dot(b.Z))
 	}
+	toLimb, toCalf, toClaw := l.Copies()
 	for i := range foot {
 		ankle := foot[i].Add(normal[i].Scale(l.Height))
 		limb, calf, claw := l.Bend(i, back(ankle))
-		st.part[0][i] = b.then(affine(limb))
-		st.part[1][i] = b.then(affine(calf))
+		st.part[0][i] = b.then(affine(limb)).then(affine(toLimb))
+		st.part[1][i] = b.then(affine(calf)).then(affine(toCalf))
 		// The claw lies on the ground, whatever the leg does.
 		c := affine{T: b.apply(claw.T), Y: normal[i]}
 		c.X = c.Y.Cross(b.applyDir(claw.Z)).Norm()
 		c.Z = c.X.Cross(c.Y)
-		st.part[2][i] = c
+		st.part[2][i] = c.then(affine(toClaw))
 	}
 }

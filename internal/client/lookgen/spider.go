@@ -8,7 +8,8 @@ import (
 
 // Six legs would be six times the triangles to store and eighteen parts to
 // draw. They are all alike, so a model has one of them, in the groups Limb,
-// Calf and Claw, and Legs says where its six copies go.
+// Calf and Claw, standing where the middle right one does at rest, and Legs says
+// where its six copies go.
 
 // NumLegs is how many legs a model with Legs has.
 const NumLegs = 6
@@ -18,6 +19,7 @@ const NumLegs = 6
 type Legs struct {
 	Hip, Foot           [NumLegs]mathx.Vec3 // Foot is where it stands at rest, on the ground
 	Thigh, Shin, Height float64             // lengths; Height is the ankle's above the sole
+	copies              [3]Xf               // see Copies
 }
 
 // Bend is leg i with its ankle at at: the frames of its limb (from the hip
@@ -59,14 +61,31 @@ func (a Xf) back() Xf {
 	return b
 }
 
+// kept is the leg that a model has.
+const kept = 1
+
+// Copies turns where Bend puts leg parts into what moves the model's one leg
+// there.
+func (l *Legs) Copies() (limb, calf, claw Xf) { return l.copies[0], l.copies[1], l.copies[2] }
+
+// ready works out Copies, once the stance is set.
+func (l *Legs) ready() *Legs {
+	limb, calf, claw := l.Rest(kept)
+	l.copies = [3]Xf{limb.back(), calf.back(), claw.back()}
+	return l
+}
+
 // Rest is Bend as the model stands.
 func (l *Legs) Rest(i int) (limb, calf, claw Xf) {
 	return l.Bend(i, l.Foot[i].Add(V(0, l.Height, 0)))
 }
 
-// Spread is m with its six legs in place, as part of the body: for whatever
-// needs the whole shape and none of the motion.
-func (m *Model) Spread() *Model {
+// Fallen is how far a dead one's body hangs down between its legs.
+const Fallen = 0.42
+
+// Spread is m with its six legs in place, as part of the body, which hangs down
+// lower than at rest: for whatever needs the whole shape and none of the motion.
+func (m *Model) Spread(down float64) *Model {
 	if m.Legs == nil {
 		return m
 	}
@@ -74,11 +93,15 @@ func (m *Model) Spread() *Model {
 	out.Legs = nil
 	b := &out.Groups[Body]
 	b.V, b.I = append([]Vert{}, b.V...), append([]uint32{}, b.I...)
-	for i := range NumLegs {
-		limb, calf, claw := m.Legs.Rest(i)
-		b.add(&m.Groups[Limb], limb)
-		b.add(&m.Groups[Calf], calf)
-		b.add(&m.Groups[Claw], claw)
+	toLimb, toCalf, toClaw := m.Legs.Copies()
+	for i := range NumLegs { // around a body that stays where it is
+		limb, calf, claw := m.Legs.Bend(i, m.Legs.Foot[i].Add(V(0, m.Legs.Height+down, 0)))
+		b.add(&m.Groups[Limb], limb.mul(toLimb))
+		b.add(&m.Groups[Calf], calf.mul(toCalf))
+		b.add(&m.Groups[Claw], claw.mul(toClaw))
+	}
+	for i := range b.V {
+		b.V[i].P.Y -= down
 	}
 	for g := Limb; g <= Claw; g++ {
 		out.Groups[g] = Mesh{}
@@ -99,21 +122,16 @@ func (m *Mesh) add(o *Mesh, x Xf) {
 }
 
 // bakeLegs is finish's work for a six-legged model: the body is shaded by all
-// its legs, and the one leg as the middle right one is.
+// its legs, and the one leg where it stands.
 func (m *Model) bakeLegs(rays int, reach float64) {
-	whole := m.Spread()
-	bakeAO([]*Mesh{&m.Groups[Body]}, []*Mesh{&whole.Groups[Body]}, rays, reach, true)
-	limb, calf, claw := m.Legs.Rest(1)
-	var leg Mesh
-	leg.add(&m.Groups[Limb], limb)
-	leg.add(&m.Groups[Calf], calf)
-	leg.add(&m.Groups[Claw], claw)
-	bakeAO([]*Mesh{&leg}, []*Mesh{&m.Groups[Body], &leg}, rays, reach, true)
-	n := 0
-	for g := Limb; g <= Claw; g++ {
-		for i := range m.Groups[g].V {
-			m.Groups[g].V[i].AO = leg.V[n].AO
-			n++
-		}
+	limb, calf, claw := m.Legs.Rest(kept)
+	for i, x := range [...]Xf{limb, calf, claw} {
+		var stood Mesh
+		stood.add(&m.Groups[Limb+Group(i)], x)
+		m.Groups[Limb+Group(i)] = stood
 	}
+	whole := m.Spread(0)
+	bakeAO([]*Mesh{&m.Groups[Body]}, []*Mesh{&whole.Groups[Body]}, rays, reach, true)
+	leg := []*Mesh{&m.Groups[Limb], &m.Groups[Calf], &m.Groups[Claw]}
+	bakeAO(leg, []*Mesh{leg[0], leg[1], leg[2], &m.Groups[Body]}, rays, reach, true)
 }

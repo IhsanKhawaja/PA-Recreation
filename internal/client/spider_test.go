@@ -17,20 +17,23 @@ var spiderLegs = lookgen.Colossus(lookgen.LOD2).Legs
 // are down, and three or more of the six always are.
 func TestSpiderFeetStayPut(t *testing.T) {
 	const r, dt = 20.0, 1.0 / 120
-	for _, c := range []struct{ speed, turn float64 }{{13, 0}, {13, 0.4}, {13, -0.4}, {0, 1}, {6, 0.2}} {
-		var a unitAnim
-		a.speed, a.turn, a.fired = c.speed, c.turn, longAgo
+	for _, c := range []struct{ speed, turn float64 }{{13, 0}, {13, 0.4}, {13, -0.4}, {0, 1}, {6, 0.2}, {-13, 0}, {-8, -0.3}} {
+		v := unitView{state: protocol.UnitState{Def: defs.BotTitan, Built: 1}, speed: math.Abs(c.speed), turn: c.turn, backward: c.speed < 0}
+		v.info.Radius = r
+		a := unitAnim{fired: longAgo, lost: longAgo}
+		for range 1000 {
+			a.step(&v, dt) // up to speed
+		}
 		x, z, yaw := 0.0, 0.0, 0.0 // the body on flat ground, radii
 		var was [lookgen.NumLegs]mathx.Vec3
 		var down [lookgen.NumLegs]bool
 		steps := 0
 		for range 1200 {
-			walk := a.walk + walkCycles(a.speed+math.Abs(a.turn)*r, r, dt)
-			a.walk = math.Mod(walk, 1)
+			a.step(&v, dt)
 			yaw += c.turn * dt
 			s, co := math.Sincos(yaw)
 			x, z = x+s*c.speed/r*dt, z+co*c.speed/r*dt
-			g := gaitOf(animInput{speed: a.speed, turn: a.turn, walk: a.walk, fired: a.fired}, r)
+			g := gaitOf(animInput{speed: a.ahead, turn: a.turn, walk: a.walk, fired: a.fired}, r)
 			standing := 0
 			for i, p := range spiderLegs.Foot {
 				off, air := g.step(i, p)
@@ -39,7 +42,7 @@ func TestSpiderFeetStayPut(t *testing.T) {
 				if air == 0 {
 					standing++
 					// Walking a bend is taken as a turn and a straight line.
-					if d := at.Dist(was[i]) / dt; down[i] && d > 0.04+0.2*math.Abs(c.turn)*c.speed/r {
+					if d := at.Dist(was[i]) / dt; down[i] && d > 0.04+0.2*math.Abs(c.turn*c.speed)/r {
 						t.Fatalf("speed %v turn %v: foot %d slides at %.3f radii/s", c.speed, c.turn, i, d)
 					}
 				} else if down[i] {
@@ -87,29 +90,27 @@ func TestSpiderFeetOnTheGround(t *testing.T) {
 			st.stand(l, g, g.body(mathx.V3(0, 1, 0)), &at)
 			for i := range lookgen.NumLegs {
 				limb, calf, claw := st.part[0][i], st.part[1][i], st.part[2][i]
-				if d := limb.apply(mathx.V3(0, 0, l.Thigh)).Dist(calf.T); d > 1e-9 {
+				atLimb, atCalf, atClaw := l.Rest(1) // where the model's one leg is
+				if d := limb.apply(affine(atLimb).apply(mathx.V3(0, 0, l.Thigh))).Dist(calf.apply(atCalf.T)); d > 1e-9 {
 					t.Fatalf("%s: leg %d is apart at the knee by %v", name, i, d)
 				}
-				if d := calf.apply(mathx.V3(0, -l.Shin, 0)).Dist(claw.T); d > 1e-9 {
+				if d := calf.apply(affine(atCalf).apply(mathx.V3(0, -l.Shin, 0))).Dist(claw.apply(atClaw.T)); d > 1e-9 {
 					t.Fatalf("%s: leg %d is apart at the ankle by %v", name, i, d)
 				}
-				if calf.T.Y < 0.9 && name == "flat" {
-					t.Errorf("%s: knee %d at %.2f", name, i, calf.T.Y)
+				if calf.apply(atCalf.T).Y < 0.9 && name == "flat" {
+					t.Errorf("%s: knee %d at %.2f", name, i, calf.apply(atCalf.T).Y)
 				}
 				front := i%(lookgen.NumLegs/2) == 0
 				if _, air := g.step(i, l.Foot[i]); air > 0 || front && g.rear > 0 {
 					continue
 				}
-				sole := claw.apply(mathx.V3(0, -l.Height, 0))
+				sole := claw.apply(l.Foot[1])
 				h := 0.0
 				switch name {
 				case "moon": // the ground falls away from under it
 					p := frame.apply(sole).Add(base)
 					h = p.Len() - base.Len()
-				case "far": // looked up once, so the ball's curve comes on top
-					h = frame.apply(sole).Dot(slope)
-					h += sole.X*sole.X*r*r/300 + sole.Z*sole.Z*r*r/300
-				case "slope":
+				case "slope", "far":
 					h = frame.apply(sole).Dot(slope)
 				default:
 					h = sole.Y * r
@@ -167,5 +168,40 @@ func BenchmarkSpiderStand(b *testing.B) {
 	var st spiderStance
 	for b.Loop() {
 		st.stand(spiderLegs, g, identity, &at)
+	}
+}
+
+// A unit that is pushed back and forth while it turns doesn't throw its feet
+// about.
+func TestSpiderPushedAround(t *testing.T) {
+	const r, dt = 20.0, 1.0 / 60
+	v := unitView{state: protocol.UnitState{Def: defs.BotTitan, Built: 1}, speed: 5, turn: 1}
+	v.info.Radius = r
+	a := unitAnim{fired: longAgo, lost: longAgo}
+	var was [lookgen.NumLegs]mathx.Vec3
+	for k := range 600 {
+		v.backward = k/7%2 == 0
+		a.step(&v, dt)
+		g := gaitOf(animInput{speed: a.ahead, turn: a.turn, walk: a.walk, fired: a.fired}, r)
+		for i, p := range spiderLegs.Foot {
+			off, _ := g.step(i, p)
+			if d := off.Dist(was[i]); k > 60 && d > 0.12 {
+				t.Fatalf("frame %d: foot %d jumps %.2f radii", k, i, d)
+			}
+			was[i] = off
+		}
+	}
+}
+
+// What a building site shows up to some height is measured on the model as it
+// is kept, so its one leg must stand on the ground there.
+func TestSpiderLegKeptUpright(t *testing.T) {
+	m := lookgen.Colossus(lookgen.LOD1)
+	for g, want := range map[lookgen.Group][2]float64{lookgen.Limb: {0.7, 1.5}, lookgen.Calf: {0.1, 1.5}, lookgen.Claw: {-0.02, 0.3}} {
+		for _, p := range m.Groups[g].V {
+			if p.P.Y < want[0] || p.P.Y > want[1] {
+				t.Fatalf("group %d has a corner at height %.2f, want within %v", g, p.P.Y, want)
+			}
+		}
 	}
 }

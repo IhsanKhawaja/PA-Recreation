@@ -14,7 +14,7 @@ var colossusLegs = func() *Legs {
 		hip.X, foot.X = -hip.X, -foot.X
 		l.Hip[i+3], l.Foot[i+3] = hip, foot
 	}
-	return l
+	return l.ready()
 }()
 
 // Colossus is the bot titan: a low fortress slung between six legs with their
@@ -31,7 +31,7 @@ func Colossus(lod int) *Model {
 	if b.some() {
 		b.in(Claw, b.colossusClaw)
 	} else { // one part less to place for each of thousands of legs
-		_, calf, claw := colossusLegs.Rest(1)
+		_, calf, claw := colossusLegs.Rest(kept)
 		b.in(Calf, func() { b.with(calf.back().mul(claw), b.colossusClaw) })
 	}
 	b.maxLen = 0.25

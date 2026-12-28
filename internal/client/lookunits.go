@@ -240,7 +240,7 @@ func (r *lookRenderer) install(j *lookJob) {
 	if m := j.model.src; m.BeltLink > 0 && j.lod == lookgen.LOD0 || j.u.belt == 0 {
 		j.u.belt = m.BeltLink
 	}
-	whole := j.model.src.Spread()
+	whole := j.model.src.Spread(0)
 	for g := range whole.Groups {
 		for i := range whole.Groups[g].V {
 			y := whole.Groups[g].V[i].P.Y
@@ -365,9 +365,9 @@ func (u *lookUnit) each(g lookgen.Group, base affine, pose *animPose, st *spider
 const footPx = 120
 
 // stance is where the legs of v, drawn as u and px pixels across, are; nil if it
-// has no six. A wreck, or one that is only a picture (lying), stands on flat
+// has no six. A wreck (dead) and one that is only a picture stand on flat
 // ground.
-func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float64, lying bool) *spiderStance {
+func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float64, dead bool) *spiderStance {
 	if u.legs == nil {
 		return nil
 	}
@@ -375,7 +375,7 @@ func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float
 	if s := buildScale(v.state.Built); s < 1 { // full size from the start (queue)
 		at.frame.X, at.frame.Y, at.frame.Z = at.frame.X.Scale(1/s), at.frame.Y.Scale(1/s), at.frame.Z.Scale(1/s)
 	}
-	if !lying && r.terrain != nil && v.state.Body == r.body {
+	if !dead && r.terrain != nil && v.state.Body == r.body {
 		at.local, at.at = v.ground.Sub(r.planet), r.terrain
 		if px < footPx {
 			at.smooth()
@@ -384,6 +384,9 @@ func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float
 	g, hull := gait{}, identity
 	if pose != nil {
 		g, hull = pose.gait, pose.group[grpBody]
+	}
+	if dead { // collapsed between its legs, as its simplest model is (lookgen.Ruin)
+		hull = translate(mathx.V3(0, -lookgen.Fallen, 0))
 	}
 	r.legs.stand(u.legs, g, hull, &at)
 	return &r.legs
@@ -502,7 +505,7 @@ func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame aff
 	r.setPlain(0)
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
 	l := r.level(u, lookgen.LOD1)
-	st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, true)
+	st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, false)
 	for i := range l.groups {
 		if g := &l.groups[i]; g.g <= lookgen.Belt {
 			r.scratch = r.scratch[:0]
@@ -573,6 +576,7 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 // passes so overlaps stay even.
 func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 	sun := sunPosition(a.curr)
+	cam, high := a.camView().Pos, float64(rl.GetScreenHeight())
 	for i := range a.units {
 		v := &a.units[i]
 		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny || v.state.Built < 0.3 {
@@ -594,7 +598,7 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 		}
 		flat := shadowProjection(g, up, sd).then(v.xform)
 		l := &u.lod[lookgen.LOD2]
-		st := r.stance(u, v, pose, 0, false)
+		st := r.stance(u, v, pose, modelPx(v.radius, v.center.Dist(cam), high, 45), false)
 		for k := range l.groups {
 			g := &l.groups[k]
 			u.each(g.g, flat, pose, st, func(f affine) {

@@ -55,7 +55,7 @@ func TestCastReachCoversTheModels(t *testing.T) {
 		if build == nil || info.Layer == protocol.LayerOrbital || info.Ammo { // a missile is drawn without a shadow
 			continue
 		}
-		m := build(lookgen.LOD2)
+		m := build(lookgen.LOD2).Spread(0)
 		for _, built := range []float64{0.01, 1} {
 			v := makeView(protocol.UnitState{Def: id, Built: built, Pos: mathx.V3(0, 500, 0)}, info, mathx.V3(0, 500, 0), mathx.V3(0, 500, 0), mathx.V3(0, 0, 1))
 			f, k := v.xform, 1/buildScale(built) // full size, as queue draws it

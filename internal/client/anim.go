@@ -334,18 +334,17 @@ func smooth(cur, target, dt, tau float64) float64 {
 
 // animInput is everything a pose depends on, for one unit this frame.
 type animInput struct {
-	motion   motionKind
-	radius   float64 // world units per model unit
-	clock    float64 // seconds of animation time
-	phase    float64 // unitPhase
-	speed    float64 // world units/s, smoothed
-	accel    float64 // world units/s², smoothed
-	turn     float64 // rad/s, + = right, smoothed
-	walk     float64 // walk cycle phase, cycles
-	work     float64 // 0..1: building (fades in and out)
-	fired    float64 // seconds since its last shot (longAgo if none)
-	rear     float64 // six-legged units: front legs up for a stomp, 0..1
-	backward bool    // the walk runs in reverse
+	motion motionKind
+	radius float64 // world units per model unit
+	clock  float64 // seconds of animation time
+	phase  float64 // unitPhase
+	speed  float64 // world units/s, smoothed
+	accel  float64 // world units/s², smoothed
+	turn   float64 // rad/s, + = right, smoothed
+	walk   float64 // walk cycle phase, cycles
+	work   float64 // 0..1: building (fades in and out)
+	fired  float64 // seconds since its last shot (longAgo if none)
+	rear   float64 // six-legged units: front legs up for a stomp, 0..1
 
 	// A2 hook: turret aim. When aiming is set, aimYaw[i] is the heading
 	// (radians, relative to the hull's forward, + = right) that turret i
@@ -535,6 +534,7 @@ type unitAnim struct {
 	work  float64
 	fired float64
 	rear  float64 // six-legged units: how far the front legs are up for a stomp, 0..1
+	ahead float64 // six-legged units: speed, less than 0 when backing off
 
 	// Turret aim (A2): each turret's heading and barrel elevation as
 	// offsets from rest, and seconds since the unit last had a visible
@@ -665,13 +665,10 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 		a.accel = smooth(a.accel, (a.speed-old)/dt, dt, accelTau)
 	}
 	a.turn = smooth(a.turn, v.turn, dt, turnTau)
-	stepping := a.speed
+	step := walkCycles(a.speed, r, dt)
 	if sixLegged[v.state.Def] {
-		stepping += math.Abs(a.turn) * r // they step round to turn, too
-		a.stepRear(v, dt)
-	}
-	step := walkCycles(stepping, r, dt)
-	if v.backward {
+		step = a.stepSix(v, speed, dt)
+	} else if v.backward {
 		step = -step
 	}
 	a.walk = math.Mod(a.walk+step+1, 1)
@@ -693,14 +690,17 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 		return
 	}
 	m := v.model
-	motion := motionOf(v.info, m)
+	motion, speed := motionOf(v.info, m), a.speed
+	if motion == motionSpider {
+		speed = a.ahead
+	}
 	aiming := a.aim != [2]turretAim{}
 	if motion == motionNone && a.work == 0 && !m.rig[grpRotor].used && a.fired >= recoilTime && !aiming {
 		return
 	}
 	in := animInput{
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
-		speed: a.speed, accel: a.accel, turn: a.turn, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear, backward: v.backward,
+		speed: speed, accel: a.accel, turn: a.turn, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
 		aiming: aiming,
 	}
 	for i, t := range [...]partGroup{grpTurret, grpTurret2} {

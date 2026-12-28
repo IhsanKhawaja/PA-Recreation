@@ -78,7 +78,7 @@ func wreckFrame(frame affine, m *model, info protocol.DefInfo, id protocol.Entit
 	h := (m.hi.Y - m.lo.Y) * squash
 	sink += m.lo.Y * squash
 	axis, back := mathx.V3(math.Cos(spin), 0, math.Sin(spin)), 0.0
-	if info.Kind == protocol.DefUnit && info.Chassis == protocol.ChassisSphere { // bots fall flat, their middle where they stood
+	if info.Kind == protocol.DefUnit && info.Chassis == protocol.ChassisSphere && !sixLegged[info.ID] { // bots fall flat, their middle where they stood
 		tilt, sink, back = 74+14*luck, -0.22, h/2
 	}
 	gone := 1 - mathx.Clamp(left, 0, 1)
