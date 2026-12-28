@@ -58,6 +58,8 @@ mkdir -p "$contents/MacOS" "$contents/Resources"
 # Native arch only (raylib needs cgo; cross-arch builds need extra setup).
 CGO_ENABLED=1 go build -trimpath -o "$contents/MacOS/$EXEC_NAME" ./cmd/game
 
+go run ./cmd/appicon "$contents/Resources/$APP_NAME.icns"
+
 plist="$contents/Info.plist"
 cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -72,6 +74,8 @@ cat >"$plist" <<EOF
 	<string>$BUNDLE_ID</string>
 	<key>CFBundleExecutable</key>
 	<string>$EXEC_NAME</string>
+	<key>CFBundleIconFile</key>
+	<string>$APP_NAME</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
