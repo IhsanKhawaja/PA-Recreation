@@ -121,6 +121,13 @@ type lookRenderer struct {
 	clock    float64
 	stats    lookStats
 	plainLoc int32
+
+	// Under the units, for feet (spider.go); terrain is nil for a picture.
+	terrain surfaceNearFunc
+	planet  mathx.Vec3
+	body    protocol.BodyID
+	hint    int32
+	legs    spiderStance // of the unit being queued
 }
 
 type lookStats struct{ tris, draws int }
@@ -793,6 +800,10 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	r.receive()
 	a.unitR.look = r
 	r.setPlain(1)
+	r.terrain, r.planet, r.body = nil, a.bodyPos(a.focus, alpha), a.focus
+	if pm := a.meshOf(a.focus); pm != nil {
+		r.terrain = pm.surfaceNear
+	}
 	r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
 	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))

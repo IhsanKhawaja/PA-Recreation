@@ -64,6 +64,9 @@ const (
 	LegR
 	ShinL
 	ShinR
+	Limb // a six-legged model's one leg, in three parts; see Legs
+	Calf
+	Claw
 	Turret
 	Barrel
 	Turret2
@@ -125,6 +128,7 @@ type builder struct {
 	pivot                   [NumGroups]mathx.Vec3
 	muzzle, nozzle, exhaust []Mark
 	beltLink                float64
+	legSet                  *Legs
 	plain                   bool // no chamfers: for the many small links of a track
 }
 

@@ -1627,6 +1627,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing else that needed a fix.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - The Colossus on six legs
+- **Task:** remake the bot titan as a six-legged spider mech after a reference picture, without the gun on top.
+- **Worked:** all six legs are one mesh, bent to wherever each foot is, so six legs draw as cheaply as two did. The feet that are down stand still on the ground while the body moves over them, on slopes and when it turns, and the front pair rears up before a stomp and lands with the shock wave.
+- **Went wrong / limits:** the first hull was too slim for its legs. Working out 6,000 feet a frame took ten times as long as it does now; far away it looks the ground up once per titan instead of six times.
+- **Steering:** the two big feet looked awkward; six legs, low hull, high knees, clawed feet. After the first clip: legs that step one after another instead of three at a time, a little bigger (radius 23, was 20) and a little slower (11, was 13).
+
 ## 2026-12-28 16:00 — The hitch with four players, and the buttons on buildings
 - **Session/branch:** ai/hitch and client/building-buttons (cloud thread)
 - **What was built:** The computer opponents plan in turn instead of all at once, and buildings show only the buttons they can use.

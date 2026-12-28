@@ -283,6 +283,30 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 110, 0, ids...)
 		s.look(24, 92, -112, 44, 2)
 	}},
+	// A Colossus walking past, seen from the side, up to a tank.
+	{"colossus", func(s *stage) {
+		id := s.put(defs.BotTitan, s.me, -50, 6, 80, 6)
+		s.order(protocol.CmdMove, s.me, 130, 6, id)
+		s.put(defs.VehicleTank, s.me, 56, -32, -80, -60)
+		s.look(2, 24, -126, 2, 0)
+		client.StageCam[1] = client.StageCam[1].Add(client.StageCam[1].Norm().Scale(11)) // its middle, not the grass
+		s.play(0.7)
+	}},
+	// A Colossus stamping on an outpost, and on those who come to its help.
+	{"stomp", func(s *stage) {
+		id := s.put(defs.BotTitan, s.me, -62, 0, 80, 0)
+		s.put(defs.AdvVehicleFactory, s.enemy, 52, 10, 0, 0)
+		for i := range 14 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy}[i%2], s.enemy, 8+float64(i%2)*15, float64(i/2)*17-58, -100, 0)
+		}
+		var more []protocol.EntityID
+		for i := range 10 {
+			more = append(more, s.put(defs.VehicleTank, s.enemy, 84+float64(i/5)*15, float64(i%5)*16-84, -100, 0))
+		}
+		s.order(protocol.CmdAttackMove, s.me, 40, 0, id)
+		s.order(protocol.CmdMove, s.enemy, -30, -48, more...)
+		s.look(0, 78, -136, -8, -4)
+	}},
 	// Thunderheads over a column.
 	{"storm", func(s *stage) {
 		var ids []protocol.EntityID
