@@ -1057,12 +1057,12 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
   Applied now: camera rotate/zoom speed, invert zoom, edge panning, fullscreen (borderless), resolution, vsync,
   FPS cap, health-bar mode (`unitBars`). Saved only: UI scale, audio, order lines (V2);
   MSAA after a restart.
-
-**Camera (`camera.go`, `focus.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
-speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
 - **First launch** (`firstquality.go`): with no settings file yet, the main menu's frames are timed (work only, on High
   with all its pixels) and the quality saved as High or Low.
 - **Player colors** (`teamcolors.go`): `teamColors` holds one of two sets; changing it loads the renderers again.
+
+**Camera (`camera.go`, `focus.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
+speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
 - **Focus body (T7a):** `App.focus` starts on the body of the local player's first unit (`Config.Focus` /
   `-focus N` overrides it). **Tab** cycles through the snapshot's bodies; Tab was unused, letters are hotkeys and the arrows are the camera.
   The camera target follows the focused body's interpolated position every frame. `OrbitCamera.Reframe` keeps the
