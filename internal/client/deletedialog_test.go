@@ -150,3 +150,14 @@ func TestDeleteKeys(t *testing.T) {
 		t.Error("delete bindings did not survive a save/load round trip")
 	}
 }
+
+// While the dialog is open a click beside it cancels, and one on it doesn't.
+func TestDeleteDialogClick(t *testing.T) {
+	d := deleteDialog{ids: []protocol.EntityID{3}, box: screenRect{Min: screenPt{100, 100}, Max: screenPt{300, 160}}}
+	if d.click(screenPt{200, 130}); !d.open() {
+		t.Error("a click on the dialog closed it")
+	}
+	if d.click(screenPt{200, 170}); d.open() {
+		t.Error("a click beside the dialog left it open")
+	}
+}

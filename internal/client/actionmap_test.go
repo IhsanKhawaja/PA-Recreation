@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 func TestActionMapDefaults(t *testing.T) {
@@ -75,11 +77,28 @@ func TestActionMapConflicts(t *testing.T) {
 	if got := m.ActionsFor(rl.KeyA); !slices.Equal(got, []Action{ActStop, ActAttackMove}) {
 		t.Errorf("A triggers %v, want stop then attack-move (actionDefs order)", got)
 	}
-	if conflictText(m, ActStop) != "conflicts with Attack-move" {
-		t.Errorf("conflict text = %q", conflictText(m, ActStop))
+	if conflictText(m, ActStop, nil) != "conflicts with Attack-move" {
+		t.Errorf("conflict text = %q", conflictText(m, ActStop, nil))
 	}
-	if conflictText(m, ActMenu) != "" {
-		t.Errorf("menu has no conflict, got %q", conflictText(m, ActMenu))
+	if conflictText(m, ActMenu, nil) != "" {
+		t.Errorf("menu has no conflict, got %q", conflictText(m, ActMenu, nil))
+	}
+}
+
+// A menu's letter beats an action's, so binding one to the other must warn; the
+// defaults must not.
+func TestActionMapMenuLetters(t *testing.T) {
+	m := DefaultActionMap()
+	for _, d := range actionDefs {
+		if c := conflictText(m, d.act, defs.Catalog()); c != "" {
+			t.Errorf("default key of %s %s", d.label, c)
+		}
+	}
+	if err := m.Rebind(ActStop, rl.KeyM); err != nil {
+		t.Fatal(err)
+	}
+	if c := conflictText(m, ActStop, defs.Catalog()); c != "conflicts with Metal Extractor (its menu wins)" {
+		t.Errorf("stop on M: %q", c)
 	}
 }
 

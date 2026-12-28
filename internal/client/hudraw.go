@@ -60,17 +60,29 @@ func (a *App) drawPlacementGhost(alpha float64) {
 	if !in.place.OK {
 		col = ghostBad
 	}
-	shape := shapeOf(info.Chassis)
 	up := in.place.Pos.Norm()
 	ground := a.bodyPos(in.placeBody, alpha).Add(a.liftLocal(in.placeBody, in.place.Pos))
-	xf := instanceTransform(shape, ground, up, mathx.Vec3{}, info.Radius, 1)
-	if !a.lookOn() || !a.look.drawNow(in.placing, info.Chassis, modelFrame(ground, up, mathx.Vec3{}, info.Radius, 1), rl.NewColor(col.R, col.G, col.B, 255), true) {
-		a.unitR.scratch = append(a.unitR.scratch[:0], toMatrix(xf))
-		a.unitR.drawBucket(shape.mesh, col, a.unitR.scratch)
+	solid := col
+	solid.A = 255
+	b := &placeDecals // first, to show through the ghost
+	b.reset()
+	cam := a.camView().Pos
+	b.ring(a.surfaceOf(in.placeBody), a.bodyPos(in.placeBody, alpha), in.place.Pos, info.Radius, decalWidth(cam.Dist(ground), selectRingPx, selectRingMinW), 48, solid)
+	b.draw(cam)
+	frame := modelFrame(ground, up, mathx.Vec3{}, info.Radius, 1)
+	if a.lookOn() && a.look.drawNow(in.placing, info.Chassis, frame, solid, true) {
+		return
 	}
-	col.A = 255
-	drawRing(ground.Add(up.Scale(1)), up, info.Radius, col)
+	placeHolo.reset()
+	placeHolo.add(modelOf(in.placing, info.Chassis), frame)
+	col.A = holoAlpha
+	placeHolo.flushTint(a.unitR, col, holoEmissive)
 }
+
+var placeHolo holoBatch
+
+// placeDecals holds the rings under what is being placed or landed.
+var placeDecals decalBatch
 
 // drawHUD draws the resource bar, selection panel, build menu, factory
 // panel and placement hint (2D pass).

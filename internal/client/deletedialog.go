@@ -42,6 +42,7 @@ func deletableStructures(sel selection, units []protocol.UnitState, catalog map[
 // so the count the player confirms is the count that is sent.
 type deleteDialog struct {
 	ids []protocol.EntityID // nil = closed
+	box screenRect          // where it was last drawn
 }
 
 func (d *deleteDialog) open() bool { return len(d.ids) > 0 }
@@ -71,6 +72,14 @@ func (d *deleteDialog) key(acts []Action, player protocol.PlayerID) (protocol.Co
 	return cmd, true
 }
 
+// click handles a left click while the dialog is open: beside the box cancels,
+// on it does nothing. No click reaches the game.
+func (d *deleteDialog) click(p screenPt) {
+	if !d.box.contains(p) {
+		d.cancel()
+	}
+}
+
 // text is the dialog line, with the player's current key names.
 func (d *deleteDialog) text(keys ActionMap) string {
 	n := len(d.ids)
@@ -94,6 +103,7 @@ func (a *App) drawDeleteDialog() {
 	w := rl.MeasureText(text, size) + 2*pad
 	h := size + 2*pad
 	x, y := sw/2-w/2, sh/2-h/2
+	d.box = screenRect{Min: screenPt{float64(x), float64(y)}, Max: screenPt{float64(x + w), float64(y + h)}}
 	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 90)) // dim the game behind it
 	rl.DrawRectangle(x, y, w, h, rl.NewColor(10, 12, 22, 230))
 	rl.DrawRectangleLines(x, y, w, h, attackColor)

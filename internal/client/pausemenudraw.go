@@ -117,7 +117,7 @@ func (a *App) captureKey(k int32) {
 	a.changeSettings(func(s *Settings) { s.Keys = keys.Export() })
 	d, _ := defOf(act)
 	a.pause.status = fmt.Sprintf("%s = %s", d.label, keyName(k))
-	if c := conflictText(a.keys, act); c != "" {
+	if c := conflictText(a.keys, act, a.defOrder); c != "" {
 		a.pause.status += "  (warning: " + c + ")"
 	}
 }
@@ -397,7 +397,7 @@ func (a *App) drawSettings(sw, sh float64) {
 		}
 		note, noteCol := it.note, menuDimText
 		if it.kind == kindKey {
-			if c := conflictText(a.keys, it.action); c != "" {
+			if c := conflictText(a.keys, it.action, a.defOrder); c != "" {
 				note, noteCol = c, warnCol
 			}
 		}

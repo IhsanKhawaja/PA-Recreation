@@ -1517,3 +1517,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** `ProjectileState.From` already said what fired a shot, "for how it looks and sounds".
 - **What went wrong / limits:** the review found that macOS garbles small PNGs inside an app's icon, so the two smallest are packed channels, and that fighters sounded whenever they had a target instead of when it was ahead. The icon hasn't been seen in Finder and nobody has listened to the sounds. The sounds are checked by numbers only: length, loudness, no clicks at the ends, bigger guns lower than smaller ones.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 09:30 — Small fixes from the task list
+- **Session/branch:** client/small-fixes (cloud thread)
+- **What was built:** While the delete dialog is open no mouse click reaches the game, and a click beside it cancels; before, you could still select and order behind it. Settings > Controls warns when a key you choose is also a build menu's letter. On Classic a building you place shows as its real model instead of a box, and its ring lies on the ground under it, on every quality. Backspace repeats in the setup screen's seed field.
+- **What worked:** The holograms of queued buildings already drew exactly what the placement ghost needed.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** none, overnight round.
