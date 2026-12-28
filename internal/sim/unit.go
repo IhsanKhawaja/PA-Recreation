@@ -40,6 +40,7 @@ type Unit struct {
 
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
+	Ammo   int              // launchers: missiles ready to fire (nuke.go)
 
 	move   moveState   // Lane A: movement bookkeeping for Orders[0] (movement.go)
 	build  buildState  // Lane B: build-order and factory bookkeeping (build.go)

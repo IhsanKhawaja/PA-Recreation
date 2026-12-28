@@ -36,10 +36,13 @@ func isExtractor(def protocol.DefID) bool {
 
 func (p *Player) extractors() int { return p.count(defs.MetalExtractor) + p.count(defs.AdvExtractor) }
 
+// isAdvFactory reports whether d is an advanced factory, not a missile launcher.
+func isAdvFactory(d *defs.Def) bool { return d.Advanced && len(d.Builds) > 0 && d.Magazine == 0 }
+
 // advFactoryOf is the advanced factory def can build, "" if none.
 func advFactoryOf(def protocol.DefID) protocol.DefID {
 	for _, id := range defs.Get(def).Builds {
-		if d := defs.Get(id); d.Advanced && len(d.Builds) > 0 && d.Layer != protocol.LayerNaval {
+		if d := defs.Get(id); isAdvFactory(d) && d.Layer != protocol.LayerNaval {
 			return id
 		}
 	}
@@ -70,7 +73,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			continue
 		}
 		most := 1 // somebody else's work, abandoned
-		if len(d.Builds) > 0 {
+		if isAdvFactory(d) {
 			factories++
 			busy = busy || s.built < 1
 			most = advHelpers
@@ -91,7 +94,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		}
 	}
 	for _, r := range p.reserved {
-		if d := defs.Get(r.def); d.Advanced && len(d.Builds) > 0 && !p.standsAt(r) {
+		if d := defs.Get(r.def); isAdvFactory(d) && !p.standsAt(r) {
 			factories++
 			busy = true
 		} else if d.Becomes != "" {

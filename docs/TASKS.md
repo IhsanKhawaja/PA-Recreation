@@ -592,7 +592,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
     - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
-    - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`.
+    - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`. *Tried on 2026-12-28: a radar at 45 metal a second and up to two Artillery Turrets at 70 lost 53 of 80 games to the AI without them, so it has to use the blips first.*
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
     - [x] Follow-up: the lineup (`-demo-lineup`) showed no models in the detailed looks.
   - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
@@ -611,6 +611,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the AI builds no scouts, Firecrackers or radars.
     - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
     - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
+  - [x] **R8: nuclear missiles and the defence against them** 🔒👁. The Doomsday Silo builds a missile of 30,000 metal and launches it anywhere on its planet (D or the Launch button, then a click): 33,000 damage within 125, friends too, and everybody is warned. The Aegis Battery shoots enemy missiles down by itself, one interceptor each. Both from the advanced fabricators, click only. `-demo-stage silo`, `nuke`.
+    - [ ] Follow-up: missiles don't reach other planets; PA's do.
+    - [ ] Follow-up: the AI builds neither, and doesn't get out of the way of one.
+    - [ ] Follow-up: burning ground after the blast.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.

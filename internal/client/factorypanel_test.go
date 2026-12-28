@@ -9,7 +9,7 @@ import (
 // no progress bar.
 func TestFactoryHeaderWaitingForConstruction(t *testing.T) {
 	one := []factoryFront{{def: "raider", waiting: true}}
-	h := factoryHeader("Bot Factory", 1, 3, one)
+	h := factoryHeader("Bot Factory", 1, 3, one, 0, 0)
 	if h[0] != "Bot Factory x1  queue 3" || h[1] != "waiting for construction" || len(h) != 4 {
 		t.Errorf("single unfinished factory header %q", h)
 	}
@@ -18,7 +18,7 @@ func TestFactoryHeaderWaitingForConstruction(t *testing.T) {
 	}
 
 	mixed := []factoryFront{{def: "raider", progress: 0.5}, {def: "raider", waiting: true}, {waiting: true}}
-	h = factoryHeader("Bot Factory", 3, 4, mixed)
+	h = factoryHeader("Bot Factory", 3, 4, mixed, 0, 0)
 	if h[0] != "Bot Factory x3  queue 4  (1 producing)" || h[1] != "2 waiting for construction" {
 		t.Errorf("mixed header %q", h)
 	}
@@ -26,7 +26,7 @@ func TestFactoryHeaderWaitingForConstruction(t *testing.T) {
 		t.Errorf("mixed progress %v, want [0.5]", got)
 	}
 
-	if h := factoryHeader("Bot Factory", 1, 0, []factoryFront{{}}); len(h) != 3 {
+	if h := factoryHeader("Bot Factory", 1, 0, []factoryFront{{}}, 0, 0); len(h) != 3 {
 		t.Errorf("finished idle factory header %q, want no waiting line", h)
 	}
 }

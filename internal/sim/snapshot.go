@@ -113,6 +113,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
+			us.Ammo = u.Ammo
 			us.Rally = u.Rally
 			us.RallyRadius = u.RallyRadius
 			us.Reclaiming = u.reclaiming
@@ -123,7 +124,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
 	for i := range w.Projectiles {
 		p := &w.Projectiles[i]
-		if viewer != 0 && p.Owner != viewer && !w.projectileVisibleTo(viewer, p) {
+		if viewer != 0 && p.Owner != viewer && !p.nuke() && !w.projectileVisibleTo(viewer, p) {
 			continue
 		}
 		target := p.Target
@@ -385,7 +386,7 @@ func (w *World) Hash() uint64 {
 			}
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
-		u64(uint64(len(u.Queue)))
+		u64(uint64(len(u.Queue))<<32 | uint64(u.Ammo))
 		for _, d := range u.Queue {
 			str(string(d))
 		}

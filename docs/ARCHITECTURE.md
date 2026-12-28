@@ -437,6 +437,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       unit's other orders, which carry on afterwards. The unit walks into range (an `Approach` move), and waits
       there for the reload and the energy while its main weapon works on. The AI gives the order when one shot
       reaches at least 250 enemy health and 20,000 energy is stored (`ai/cannon.go`).
+    - **Missiles (R8, `nuke.go`):** a launcher (`Def.Magazine`) is a factory whose product (`Def.Ammo`) adds to
+      `Unit.Ammo` instead of spawning. Its `Special` fires one: a projectile that hits nothing on its way, bursts at its
+      aim point and hurts friends too. Every player gets it in the snapshot. `updateIntercepts` lets launchers with
+      `Def.Intercept` shoot enemy ones down: the nuke's `Doom` counts to the tick the interceptor meets it.
     - **Death explosions (R3):** `Def.Blast` goes off in `updateBlasts`, before the dead are removed. It is the one
       kind of splash that hurts friends, and it can set off other blasts.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,

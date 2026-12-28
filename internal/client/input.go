@@ -543,6 +543,10 @@ func (a *App) drawSelectionOverlay() {
 	if a.input.line.shown {
 		rl.DrawText(a.formationHint(), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(a.formationMode()))
 	} else if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
-		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(m))
+		hint, col := modeHint(m), modeColor(m)
+		if m == modeSpecial && launching(a.input.sel, a.curr.Units, a.catalog) {
+			hint, col = "MISSILE: click where it comes down (Esc cancels)", nukeColor
+		}
+		rl.DrawText(hint, int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
 	}
 }

@@ -197,6 +197,32 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 120, 10, ids...)
 		s.look(-90, 260, -150, 62, 14)
 	}},
+	// A missile standing ready in its silo beside a battery, and one on its way up (R8).
+	{"silo", func(s *stage) {
+		a, b := s.put(defs.NukeLauncher, s.me, -20, -24, 0, 0), s.put(defs.NukeLauncher, s.me, -8, 26, 0, 0)
+		s.put(defs.AntiNuke, s.me, 32, -10, 0, 0)
+		s.w.Unit(a).Ammo, s.w.Unit(b).Ammo = 1, 1
+		s.order(protocol.CmdSpecial, s.me, 260, 60, b)
+		s.look(-64, 34, -44, 4, 22)
+		s.play(0.9)
+	}},
+	// A missile landing in an army (R8).
+	{"nuke", func(s *stage) {
+		a := s.put(defs.NukeLauncher, s.me, -260, -40, 0, 0)
+		s.w.Unit(a).Ammo = 1
+		for i := range 90 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy, defs.VehicleAssault}[i%3], s.enemy, float64(i/10)*20-80, float64(i%10)*20-90, 200, 0)
+		}
+		s.put(defs.AdvVehicleFactory, s.enemy, 60, 120, 0, 0)
+		s.order(protocol.CmdSpecial, s.me, 0, 0, a)
+		s.look(-300, 190, -230, 0, 10)
+		for range 60 * sim.TickRate {
+			s.play(1.0 / sim.TickRate)
+			if p := s.w.Projectiles; len(p) == 0 || p[0].ToAim-p[0].Age < 4 {
+				break
+			}
+		}
+	}},
 	// The rest of the basic roster in a fight (R7).
 	{"skirmish", func(s *stage) {
 		var ids []protocol.EntityID

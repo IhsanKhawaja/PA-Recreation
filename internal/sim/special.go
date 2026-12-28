@@ -63,7 +63,7 @@ func (w *World) updateShotRates() {
 // orderSpecial puts a shot of u's special weapon in front of its orders (or at
 // the back with Append). A second order replaces a shot still waiting.
 func (w *World) orderSpecial(u *Unit, c protocol.Command) {
-	if u.Def.Special.Range <= 0 || u.Built < 1 {
+	if u.Def.Special.Range <= 0 || u.Built < 1 || u.Def.Magazine > 0 && u.Ammo == 0 {
 		return
 	}
 	at := u.Body
@@ -79,7 +79,7 @@ func (w *World) orderSpecial(u *Unit, c protocol.Command) {
 	} else if c.Body != at || c.Pos.LenSq() < 1 {
 		return
 	}
-	if c.Append {
+	if c.Append && u.Def.Magazine == 0 {
 		u.Orders = append(u.Orders, o)
 		return
 	}

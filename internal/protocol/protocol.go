@@ -342,6 +342,7 @@ type UnitState struct {
 	Building EntityID
 
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
+	Ammo          int        // missile launchers: missiles ready to fire (R8), own units only
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
 	RallyRadius   float64    // factories: > 0 = new units patrol the circle (Rally, RallyRadius) instead of moving there (G14)
 
@@ -526,7 +527,11 @@ type DefInfo struct {
 	WeaponEnergy       float64 // stored energy each shot takes
 	SpecialSplash      float64 // damage of a special shot, all of it splash
 	SpecialRadius      float64 // how far that reaches
-	BlastDamage        float64 // damage of its death explosion
-	Production         Cost    // resources per second once finished
-	Storage            Cost    // storage capacity it adds once finished
+
+	Ammo        bool    // a missile: made in its launcher, never a unit on the map (R8)
+	Magazine    int     // launchers: missiles it holds
+	Intercept   float64 // launchers: how far it shoots down enemy missiles
+	BlastDamage float64 // damage of its death explosion
+	Production  Cost    // resources per second once finished
+	Storage     Cost    // storage capacity it adds once finished
 }

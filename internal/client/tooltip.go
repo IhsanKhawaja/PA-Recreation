@@ -81,7 +81,7 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			add(tipEnergy, "Stores +%s energy", num(s.Energy))
 		}
 	}
-	if d.MaxHealth > 0 {
+	if d.MaxHealth > 0 && !d.Ammo {
 		if d.Speed > 0 {
 			add(tipPlain, "HP %s   Speed %s", num(d.MaxHealth), num(d.Speed))
 		} else {
@@ -98,8 +98,16 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		}
 		add(tipPlain, "Range %s   Hits %s", num(d.WeaponRange), layerList(d.TargetLayers.Layers()))
 	}
+	if d.Magazine > 0 {
+		add(tipPlain, "Holds %d", d.Magazine)
+	}
+	if d.Intercept > 0 {
+		add(tipPlain, "Shoots down missiles within %s", num(d.Intercept))
+	}
 	if d.SpecialRange > 0 {
-		add(tipPlain, "Uber Cannon: %s dmg within %s", num(d.SpecialSplash), num(d.SpecialRadius))
+		add(tipPlain, "%s: %s dmg within %s", specialName(d), num(d.SpecialSplash), num(d.SpecialRadius))
+	}
+	if d.SpecialEnergy > 0 {
 		add(tipEnergy, "Fires on command, %s energy a shot", num(d.SpecialEnergy))
 	}
 	if d.BlastDamage > 0 {
@@ -116,7 +124,7 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 	if d.BuildRate > 0 {
 		add(tipPlain, "Build rate %s/s", num(d.BuildRate))
 	}
-	if v := d.VisionRadius; v > 0 {
+	if v := d.VisionRadius; v > 0 && !d.Ammo {
 		add(tipDim, "Vision %s", num(v))
 	}
 	return t
