@@ -66,13 +66,17 @@ func (w *World) orderSpecial(u *Unit, c protocol.Command) {
 	if u.Def.Special.Range <= 0 || u.Built < 1 {
 		return
 	}
-	o := Order{Kind: OrderSpecial, Body: u.Body, Pos: c.Pos}
+	at := u.Body
+	if c.Append {
+		at, _ = w.endOf(u)
+	}
+	o := Order{Kind: OrderSpecial, Body: at, Pos: c.Pos}
 	if t := w.Unit(c.Target); c.Target != 0 {
-		if t == nil || !canHit(u, &u.Def.Special, t) {
+		if at != u.Body || t == nil || !canHit(u, &u.Def.Special, t) {
 			return
 		}
 		o.Target, o.Pos = t.ID, t.Pos
-	} else if c.Body != u.Body || c.Pos.LenSq() < 1 {
+	} else if c.Body != at || c.Pos.LenSq() < 1 {
 		return
 	}
 	if c.Append {

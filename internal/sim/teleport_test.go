@@ -330,3 +330,101 @@ func TestTeleporterSnapshot(t *testing.T) {
 		t.Errorf("enemy's: link %d, open %v", u.Link, u.Open)
 	}
 }
+
+// A titan gets in past a building next to the teleporter, from every side, and
+// two streams of them pass each other.
+func TestTitansGetIn(t *testing.T) {
+	through := func(w *World, us []*Unit, body protocol.BodyID) func() bool {
+		return func() bool {
+			w.Players[0].Energy.Stored = 45000
+			for _, u := range us {
+				if u.Body != body {
+					return false
+				}
+			}
+			return true
+		}
+	}
+	for i := range 5 {
+		w, base, _, a, _ := gateWorld(t)
+		spawn(t, w, defs.VehicleFactory, 1, at(w, base, 0, 31))
+		x, y := mathx.Cos(float64(i)*1.256), mathx.Sin(float64(i)*1.256)
+		u := spawn(t, w, defs.VehicleTitan, 1, at(w, base, 110*x, 110*y))
+		give(w, u, protocol.Command{Kind: protocol.CmdTeleport, Target: a.ID})
+		if !stepUntil(w, 60*TickRate, through(w, []*Unit{u}, MoonID)) {
+			t.Errorf("from side %d: stuck %v from the middle", i, surfaceDist(w.Body(1), u.Pos, a.Pos))
+		}
+	}
+	w, base, moon, a, b := gateWorld(t)
+	var here, there []*Unit
+	for i := range 4 {
+		u, v := spawn(t, w, defs.VehicleTitan, 1, at(w, base, 80+float64(i)*50, 0)), spawnOn(t, w, defs.VehicleTitan, 1, MoonID, at(w, moon, 40+float64(i)*25, 0))
+		give(w, u, protocol.Command{Kind: protocol.CmdTeleport, Target: a.ID})
+		give(w, v, protocol.Command{Kind: protocol.CmdTeleport, Target: b.ID})
+		here, there = append(here, u), append(there, v)
+	}
+	ok1, ok2 := through(w, here, MoonID), through(w, there, 1)
+	if !stepUntil(w, 150*TickRate, func() bool { a, b := ok1(), ok2(); return a && b }) {
+		t.Error("two-way traffic is stuck")
+	}
+}
+
+// Orders queued behind a teleporter are for the other side: they are taken with
+// targets there, and end if the unit never gets there.
+func TestQueuedOrdersStayOnTheirBody(t *testing.T) {
+	w, base, moon, a, b := gateWorld(t)
+	fab := spawn(t, w, defs.VehicleFabricator, 1, at(w, base, 60, 0))
+	here := spawn(t, w, defs.EnergyPlant, 1, at(w, base, 0, 90))
+	there := spawnOn(t, w, defs.EnergyPlant, 1, MoonID, at(w, moon, 0, 60))
+	here.Built, there.Built = 0.5, 0.5
+	give(w, fab, protocol.Command{Kind: protocol.CmdTeleport, Target: a.ID})
+	give(w, fab, protocol.Command{Kind: protocol.CmdMove, Body: MoonID, Pos: at(w, moon, 0, 50), Append: true})
+	give(w, fab, protocol.Command{Kind: protocol.CmdAssist, Target: there.ID, Append: true})
+	give(w, fab, protocol.Command{Kind: protocol.CmdAssist, Target: here.ID, Append: true}) // and back again
+	if !stepUntil(w, 120*TickRate, func() bool {
+		w.Players[0].Energy.Stored = 45000
+		if fab.Body == MoonID && here.Built > 0.5 {
+			t.Fatal("builds on the other body")
+		}
+		return there.Built >= 1 && here.Built >= 1
+	}) {
+		t.Fatalf("built %v and %v, orders %+v", there.Built, here.Built, fab.Orders)
+	}
+
+	// The link goes to another place while the unit is on its way.
+	c := spawn(t, w, defs.Teleporter, 1, at(w, base, -150, 0))
+	give(w, fab, protocol.Command{Kind: protocol.CmdMove, Body: 1, Pos: at(w, base, 100, 0)})
+	give(w, fab, protocol.Command{Kind: protocol.CmdBuild, Body: MoonID, Def: defs.EnergyPlant, Pos: at(w, moon, 40, 80), Append: true})
+	link(w, a, c)
+	n := len(w.Units)
+	for range 90 * TickRate {
+		w.Players[0].Energy.Stored = 45000
+		w.Step(nil)
+	}
+	if len(w.Units) != n || fab.Body != 1 || len(fab.Orders) != 0 {
+		t.Fatalf("%d units, want %d; body %d, orders %+v", len(w.Units), n, fab.Body, fab.Orders)
+	}
+	_ = b
+}
+
+// A commander's Uber Cannon goes on reloading on the other side, and a hidden
+// enemy's body stays a secret.
+func TestTeleportDetails(t *testing.T) {
+	w, base, moon, a, _ := gateWorld(t)
+	c := spawn(t, w, defs.Commander, 1, at(w, base, 30, 0))
+	give(w, c, protocol.Command{Kind: protocol.CmdTeleport, Target: a.ID})
+	c.combat.special = 1000
+	if !stepUntil(w, 20*TickRate, func() bool { return c.Body == MoonID }) || c.combat.special < 500 {
+		t.Fatalf("body %d, special weapon ready in %d", c.Body, c.combat.special)
+	}
+	w.removeUnit(c.ID)
+	hidden := spawnOn(t, w, defs.VehicleTank, 2, MoonID, moon.Neg())
+	tank := spawn(t, w, defs.VehicleTank, 1, at(w, base, 100, 0))
+	w.updateVision()
+	w.applyCommands([]protocol.Command{{Player: 1, Kind: protocol.CmdAttack, Units: []protocol.EntityID{tank.ID}, Target: hidden.ID}})
+	for _, o := range tank.Orders {
+		if o.Kind == OrderTeleport {
+			t.Fatal("the way to a hidden enemy gives its body away")
+		}
+	}
+}

@@ -341,10 +341,19 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 // popOrder removes the current order and resets movement state.
 func (u *Unit) popOrder() {
 	u.Orders = u.Orders[1:]
+	u.dropStranded()
+	u.move = moveState{}
+}
+
+// dropStranded drops the orders at the front that are for a body u is not on:
+// it never got through the teleporter to them (teleport.go).
+func (u *Unit) dropStranded() {
+	for len(u.Orders) > 0 && u.Orders[0].Body != 0 && u.Orders[0].Body != u.Body {
+		u.Orders, u.move = u.Orders[1:], moveState{}
+	}
 	if len(u.Orders) == 0 {
 		u.Orders = nil
 	}
-	u.move = moveState{}
 }
 
 // steer moves u one tick along the segment from → target on body b (both
@@ -378,7 +387,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	} else if remaining <= arriveDist(u.Def) {
 		w.place(u, b, goal, u.Forward)
 		return steerArrived
-	} else if remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) {
+	} else if u.Orders[0].Kind != OrderTeleport && remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) {
 		// The target is crowded: stop if touching a settled unit, or if the
 		// crowd has stopped us making progress.
 		return steerArrived

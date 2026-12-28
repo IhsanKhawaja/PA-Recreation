@@ -937,9 +937,7 @@ func (w *World) removeDead() {
 			}
 			i++
 		}
-		if len(u.Orders) == 0 {
-			u.Orders = nil
-		}
+		u.dropStranded()
 		if isDead(u.gate.link) {
 			u.gate.link, u.gate.open = 0, false
 		}
