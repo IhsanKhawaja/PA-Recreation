@@ -176,7 +176,7 @@ const (
 type settingItem struct {
 	label string
 	kind  settingKind
-	note  string // shown dim after the value: "restart required", "no audio yet", ...
+	note  string // shown dim after the value: "restart required", ...
 
 	flag func(*Settings) *bool // kindToggle
 
