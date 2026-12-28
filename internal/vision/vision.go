@@ -4,7 +4,7 @@
 // The sim keeps the authoritative per-team grid (sim/visibility.go) and
 // filters snapshots with it. The client and the AI cannot import the sim, so
 // they rebuild the viewer's own mask from its units in the snapshot with the
-// same code (Stamper.Cap) and the same cadence (Interval), which gives the
+// same code (Stamper.Union) and the same cadence (Interval), which gives the
 // same cells as the sim's grid. Like geo and placement it works on plain
 // slices (protocol.TerrainData or planet.Planet), is deterministic, and
 // imports only mathx.
@@ -63,6 +63,7 @@ func (s *Stamper) Cap(start int32, dir mathx.Vec3, r float64) []int32 {
 	s.gen++
 	if s.gen == 0 { // wrapped: old marks could collide with the new generation
 		clear(s.mark)
+		clear(s.tested)
 		s.gen = 1
 	}
 	// Chord between unit vectors: |a-b|^2 = 2 - 2 a.b, so |a-b| <= k
