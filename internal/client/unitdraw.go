@@ -184,7 +184,7 @@ func (r *unitRenderer) queueUnits(units []unitView, cam mathx.Vec3, screenH floa
 		if v.animated {
 			pose = &v.pose
 		}
-		if r.look.queue(v, pose, cam, screenH) {
+		if r.look.queue(v, pose, false, cam, screenH) {
 			continue
 		}
 		r.add(v.model, v.xform, v.state.Owner, v.state.Built < 1, pose)
