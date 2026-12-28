@@ -1,45 +1,29 @@
-# Horde speed test: what to measure on the Mac
+# Horde speed test, round 2: what costs the graphics card the most
 
 Only building, running and recording the game. Results go to branch `measure-results/horde`, in
-`docs/measure/results/<short commit>/`, with a `README.md` that says which Mac, macOS and settings were used.
+`docs/measure/results/<short commit>/`, with a short `README.md`. Same Mac, same settings file and same rules as
+round 1 (vsync off, `fps_cap` 0, MSAA on, 1280x800, window in front, nothing heavy running).
 
 ```sh
 go build -o /tmp/orbitfall-horde ./cmd/game && go build -o /tmp/simbench-horde ./cmd/simbench
 ```
 
-`G` is `/tmp/orbitfall-horde -mute -settings S -seed 5`, where `S` is the baseline settings file (vsync off, `fps_cap`
-0, MSAA on, 1280x800). `R` is the results folder. Every run times itself, writes its report to `-perf-out` and quits. Nothing else heavy should
-be running on the Mac, and the window should be in front.
-
-## 1. The battles
-
-Each run is 40 seconds: the armies march at each other, then fight at full strength. 18 runs, about 14 minutes.
+`G` is `/tmp/orbitfall-horde -mute -settings S -seed 5 -look high -horde-warm 12 -perf 10`, and `R` is the results
+folder. Every run quits by itself. 27 short runs, about 8 minutes. No pictures or clip needed this time.
 
 ```sh
-for q in high low; do for cam in army front close; do
-  G -horde tiny   -horde-cam $cam -look $q -perf 40 -perf-out R/tiny-$cam-$q.txt   -screenshot R/tiny-$cam-$q.png
-  G -horde large  -horde-cam $cam -look $q -perf 40 -perf-out R/large-$cam-$q.txt  -screenshot R/large-$cam-$q.png
-  G -horde titans -horde-cam $cam -look $q -perf 40 -perf-out R/titans-$cam-$q.txt -screenshot R/titans-$cam-$q.png -fog=false
-done; done
-```
+# Each part left out in turn. "none" is the full picture.
+for part in none shadows wide ground water plants units effects glow; do
+  G -horde titans -horde-cam army  -fog=false -perf-skip $part -perf-out R/titans-army-skip-$part.txt
+  G -horde titans -horde-cam front -fog=false -perf-skip $part -perf-out R/titans-front-skip-$part.txt
+done
+for part in none shadows ground plants effects glow; do
+  G -horde tiny -horde-cam army -perf-skip $part -perf-out R/tiny-army-skip-$part.txt
+done
 
-## 2. What limits it
-
-```sh
-G -horde titans -horde-cam army -look high -look-scale 1 -fog=false -horde-warm 12 -perf 15 -perf-out R/titans-army-high-scale1.txt
-G -horde tiny   -horde-cam army -look high -look-scale 1 -horde-warm 12 -perf 15 -perf-out R/tiny-army-high-scale1.txt
-G -horde tiny   -horde-cam front -look high -horde-warm 12 -horde-select -perf 15 -perf-out R/tiny-front-high-selected.txt
-G -horde tiny   -horde-cam army -look high -horde-ai -horde-warm 12 -perf 15 -perf-out R/tiny-army-high-ai.txt
-G -demo-match 7.8 -fog=false -demo-sun 40 -look high -perf 20 -perf-out R/match-high.txt
-G -horde titans -horde-cam army -look high -fog=false -horde-warm 12 -perf 20 -cpuprofile /tmp/titans.prof
-G -horde tiny   -horde-cam front -look high -horde-warm 12 -perf 20 -cpuprofile /tmp/tiny.prof
-go tool pprof -top -nodecount 45 /tmp/orbitfall-horde /tmp/titans.prof > R/titans-prof.txt
-go tool pprof -top -cum -nodecount 70 /tmp/orbitfall-horde /tmp/titans.prof >> R/titans-prof.txt
-go tool pprof -top -nodecount 45 /tmp/orbitfall-horde /tmp/tiny.prof > R/tiny-prof.txt
-go tool pprof -top -cum -nodecount 70 /tmp/orbitfall-horde /tmp/tiny.prof >> R/tiny-prof.txt
+# The fixes so far: a whole army selected, the enemy AI playing, and Low.
+G -horde tiny -horde-cam front -horde-select -perf-out R/tiny-front-high-selected.txt
+G -horde tiny -horde-cam army -horde-ai -perf-out R/tiny-army-high-ai.txt
+G -horde titans -horde-cam army -look low -fog=false -perf-out R/titans-army-low.txt
 /tmp/simbench-horde -seed 5 -horde tiny,large,titans -ticks 800 > R/sim.txt
 ```
-
-## 3. Not in this round
-
-No clip yet: it comes with the last round, after the speed fixes.
