@@ -30,7 +30,7 @@ type Config struct {
 	Subdiv        int     // icosphere subdivision level (used when Freq is 0)
 	Freq          int     // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The moon uses about half (moonFreq).
 	WaterFraction float64 // fraction of cells below sea level, 0..1
-	MetalSpots    int     // number of metal spots on the home planet
+	MetalSpots    int     // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
 	Players       int     // number of players (IDs 1..Players)
 	StartMetal    float64 // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
 

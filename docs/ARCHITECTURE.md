@@ -482,6 +482,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Metal spots (M3):** in clusters. `Planet.MetalClusters` lists them (center cell, indices into
   `MetalSpots`, sorted by center) for spawn and G12. `ClusterSizeFor` sets spots per cluster from the
   cell count (freq < 40: 2, < 56: 3, < 72: 4, else 6), so 24 spots are 8/6/4 clusters at freq 45/64/80.
+  With 3 or 4 players `MinClusters` asks for three clusters per player, which makes 36/48/72 spots for four players at 45/64/80.
   Every spot is within `ClusterRadius` (45) of its center, 20+ apart, connected to the center over land.
   The first two clusters are as far apart as the largest landmass allows; the rest are spread greedily
   with a spacing that shrinks to the no-overlap minimum; leftovers become single-spot clusters.
