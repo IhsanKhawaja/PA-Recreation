@@ -1356,3 +1356,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** a ring 9 pixels wide had 80 points, each found on the ground separately. Rings and lines now get only the points that show at their distance (never more than 0.4 pixels off in a window 700 pixels high, about one on a 4K screen), all cores find them, and the sight outline of more than 40 units is worked out in the background (`internal/client/decalcrowd.go`, `visionoutlinedraw.go`).
 - **Also:** the timing report says how many triangles each part draws, and `-perf-skip` leaves parts out, which is the only way to see what each costs the graphics card.
 - **Steering:** none during the task.
+
+## 2026-12-28 - AI-2: waves regroup before they attack
+- **Task:** first item of the overnight AI round. Waves of about 9 units left every 30 s and died one after another halfway across the map.
+- **Worked:** a wave walks its route in legs and gathers at each stop (`internal/ai/march.go`), remembers enemy units it saw in the last 45 s (`foes.go`), waits for the next wave when those are too strong, and pulls back to the wave behind it when it is losing. Waves are now 60 s of income instead of at most 1,000 metal. The sweep measures it: attack sizes, friends beside each lost unit, how long the armies stay even.
+- **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, p1-p2 wins 22-18 / 20-20, mean length 14.2 / 14.1 min, even until 10.5 / 10.1 min. Units attacking a base at once: mean 9.9 / 16.0, p90 21 / 37. Friends beside a land unit when it died: 9.5 / 14.7; units lost with fewer than 3 friends near: 12% / 6%. Seeds 41-80: 0 unfinished, mean 14.3 min. Against the old AI, both sides of 40 seeds: 49 wins of 80. A decision with 1,000 units on each side costs 2.8 ms, once a second (2.0 before).
+- **Went wrong:** bigger waves alone changed nothing. Units arrived strung out, and a wave that came through with half its launch size turned around while it was winning. Judging "losing" by the enemies around the wave fixed that. Many wins still come from the laser satellites after 15 minutes.
+- **Steering:** none, overnight round.
