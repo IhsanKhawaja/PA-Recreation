@@ -89,6 +89,8 @@ const (
 	waveStepMetal  = 1000.0
 	minWaveCap     = 1000.0
 	waveIncome     = 60.0
+	earlyUnits     = 12    // combat units before Scrappers get rare (pick)
+	scrapperEvery  = 6     // ... to every this many-th
 	wantFabs       = 2     // fabricators per AI (the commander builds too)
 	maxFactories   = 6     // land factories, more only for income above what these spend (factoryCap)
 	stockTime      = 120.0 // a stockpile above the usual capacity should be spent in this many seconds
@@ -806,7 +808,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
 		{launcher, noLauncher && (p.orbitReady() && floating || p.wantGuard()), 0},
-		{defs.VehicleFactory, factories < p.factoryCap() && floating, 0},
+		{p.nextFactory(), factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < maxTurrets, 0},
 	}
 	for _, step := range plan {
@@ -1052,6 +1054,26 @@ func (p *Player) wantAO() bool {
 	return p.orbitThreat() && p.myAO < p.enemyOrbit
 }
 
+// nextFactory is the land factory the AI adds once metal piles up: as many for
+// bots as for vehicles. Bot factories make the Lobbers, which destroy more
+// metal than they cost, but they need the vehicles' tanks in front (AI-6).
+func (p *Player) nextFactory() protocol.DefID {
+	if p.count(defs.BotFactory) < p.count(defs.VehicleFactory) {
+		return defs.BotFactory
+	}
+	return defs.VehicleFactory
+}
+
+// pick is the next combat unit among those a factory can make: each in turn,
+// but after the first few of a match only every scrapperEvery-th from a bot
+// factory is a Scrapper. They win early raids and die in a battle line (AI-6).
+func (p *Player) pick(combat []protocol.DefID) protocol.DefID {
+	if p.produced >= earlyUnits && len(combat) > 1 && combat[0] == defs.BotRaider && p.produced%scrapperEvery != 0 {
+		combat = combat[1:]
+	}
+	return combat[p.produced%len(combat)]
+}
+
 // wantEscort reports whether the AI should build an escort for its
 // satellites (T19): with the economy established, fewer orbit-capable units
 // (finished or queued) than strike units, and fewer than maxEscorts. So the
@@ -1166,7 +1188,7 @@ func (p *Player) updateHold() {
 }
 
 // produce keeps every finished factory busy with one item at a time. Combat
-// units alternate among those that can hit the ground (the enemy commander's
+// units are picked (pick) among those that can hit the ground (the enemy commander's
 // layer); units that can only hit air are built while wantAA holds, and then
 // every factory that can make an air-capable unit makes that first. While
 // production is held for an urgent build, only anti-orbit units are queued.
@@ -1232,7 +1254,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			if len(combat) == 0 {
 				continue
 			}
-			item = combat[p.produced%len(combat)]
+			item = p.pick(combat)
 			p.produced++
 		case p.hold:
 			item = ao // the counter itself is urgent
@@ -1257,7 +1279,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			item = ao
 			p.myAO++
 		case len(combat) > 0:
-			item = combat[p.produced%len(combat)]
+			item = p.pick(combat)
 			p.produced++
 			if isStrike(item) {
 				p.myStrike++

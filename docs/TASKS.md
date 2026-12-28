@@ -539,9 +539,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **AI-2: waves regroup before they attack.** Waves march in legs, gather at each stop, wait for the next wave when the enemies they know of ahead are too strong, and pull back when they lose. Wave size follows income (60 s of it). `simbench` sweeps now print attack sizes, how many friends a lost unit had beside it, how long games stay even, and metal lost to full storage.
   - [x] **AI-3: sieges, storage and stockpiles.** Lobbers take turrets down from outside their range while the rest of the wave waits. A Metal Storage once six factories run and metal would go to waste, and more than six land factories (with the energy for them) when income or a big starting stockpile calls for it.
     - [ ] Follow-up (AI-3): building the storage earlier (after two factories) ended the waste (2.3% to 0.1%) but lost 46 of 80 games to the AI without it: 450 metal hurts early.
-    - [ ] Follow-up: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
+    - [x] Follow-up, done in AI-6: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
   - [x] **AI-4: a rival at a time.** With three or four players the AI remembers where every enemy commander was last seen, attacks the closest on foot, turns on whoever raids its base, and goes straight to the next one when a rival is out.
   - [x] **AI-5: ships, satellites and walking distance.** Fleets shell buildings along the coast when the commander is out of reach. The AI keeps orbital fighters home as soon as it finds an enemy launcher or satellite. Building sites, raids and targets go by the walk, not the straight line.
+  - [x] **AI-6: a better army.** As many bot as vehicle factories, and few Scrappers after the opening: Lobbers behind Bulwarks. 101 wins of 160 against the old mix.
+    - [ ] Follow-up (AI-6): the mix doesn't react to what the enemy builds.
   - [x] **MP-1: up to four planets.** The Planets list on the setup screen goes to 4: the moon, a small dry world and a large one farther out, all with metal. The AI settles them one after the other. `-bodies 4` does the same from the command line.
     - [ ] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports.
     - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.

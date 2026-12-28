@@ -564,7 +564,7 @@ without the client importing the sim.
 - **Behavior:** idle builders (`UnitState.Orders == 0`) take the first entry of a priority list that has a
   valid site: nearby extractors (within 150 of the builder), an energy plant, a bot factory, energy when
   short, farther extractors (within a 900 walk of the base), a vehicle factory (2 land factories
-  first), an air factory and a naval factory (T9b, below), more vehicle factories (6 land
+  first), an air factory and a naval factory (T9b, below), more land factories, for bots and vehicles in turn (`nextFactory`, AI-6; 6 land
   factories, more if income or a stockpile calls for them (`factoryCap`), only while metal is piling up:
   over half of the commander's own storage), one Metal Storage when 6 factories run and metal is about to
   go to waste (AI-3), 2 turrets. (Playtest: with a 600 walk and 3
