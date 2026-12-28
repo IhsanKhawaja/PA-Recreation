@@ -132,8 +132,71 @@ func TestAIHoldsAGrudge(t *testing.T) {
 	}
 }
 
-// Four computer players on one planet: the match ends, and each of them
-// finds every rival it outlives.
+// A wave at the prey's door doesn't turn round for a raider, nor leave the
+// prey's base while buildings stand there. A player who is out leaves
+// nothing worth attacking.
+func TestAIFinishesARival(t *testing.T) {
+	sc, p := fourPlayers(t)
+	p.Think(sc.four(0))
+	prey, spot := p.prey, p.enemyCmdr.pos
+	other := 7 - prey // 3 or 4
+	var wave []protocol.EntityID
+	for i := range firstWave {
+		id := protocol.EntityID(10 + i)
+		wave = append(wave, id)
+		sc.add(2, id, defs.BotRaider, sc.at(20, float64(i)), 0)
+	}
+	tick := uint64(0)
+	think := func(n int, gone ...protocol.PlayerID) {
+		for range n {
+			tick += ThinkEvery
+			p.Think(sc.four(tick, gone...))
+		}
+	}
+	think(1)
+	if len(p.active) != 1 {
+		t.Fatalf("no wave went out: %+v", p.active)
+	}
+	near := p.td.Cells[p.loc.Nearest(spot.Add(sc.base.Scale(300)).Norm())].Scale(p.td.Radius)
+	for _, id := range wave {
+		sc.unit(id).Pos, sc.unit(id).Orders = near, 1
+	}
+	for i := range 12 {
+		sc.add(other, protocol.EntityID(100+i), defs.VehicleTank, sc.at(120, float64(i)/4), 0)
+	}
+	think(20)
+	if p.prey != prey {
+		t.Fatalf("a wave %.0f from player %d's commander turned round for player %d", dist(near, spot), prey, p.prey)
+	}
+	for i := range 12 {
+		sc.remove(protocol.EntityID(100 + i))
+	}
+	// They get there: no commander, but a factory.
+	plant := p.td.Cells[p.td.Neighbors[p.loc.Nearest(spot.Norm())][0]].Scale(p.td.Radius)
+	sc.add(prey, 90, defs.BotFactory, plant, 0)
+	for _, id := range wave {
+		sc.unit(id).Pos = spot
+	}
+	think(1)
+	if goal, ok := p.waveTarget(); p.prey != prey || !ok || goal.id != 90 {
+		t.Fatalf("player %d's factory stands, but the wave goes for %+v (player %d)", prey, goal, p.prey)
+	}
+	// ... and it goes for the next one once that is gone.
+	sc.remove(90)
+	think(1)
+	if p.prey != other || !p.haveEnemy {
+		t.Fatalf("nothing left of player %d, but the AI fights player %d (haveEnemy %v)", prey, p.prey, p.haveEnemy)
+	}
+	// Ghosts of a player who is out are no targets.
+	s := sc.four(tick+ThinkEvery, 1, 3, 4)
+	s.Ghosts = []protocol.GhostState{{ID: 95, Def: defs.DefenseTurret, Owner: 4, Body: sc.td.Body, Pos: sc.at(300, 0), Built: 1}}
+	p.Think(s)
+	if len(p.ghosts) != 0 || len(p.ghostArms) != 0 {
+		t.Errorf("remembers buildings of a player who is out: %+v", p.ghosts)
+	}
+}
+
+// Four computer players on one planet: the match ends.
 func TestAIFourPlayers(t *testing.T) {
 	if testing.Short() {
 		t.Skip("a whole match")

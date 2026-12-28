@@ -2,6 +2,7 @@ package ai
 
 import (
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -14,14 +15,15 @@ import (
 // searched the map for the others. It now remembers every rival by itself
 // (where its commander was last seen, or its start), and picks one to attack:
 // the closest on foot, with a pull toward whoever attacks the AI's base. It
-// sticks to a rival until that one is out of the game, its spot turns out
+// sticks to a rival until that one is out of the game, its base turns out
 // empty, or another is much closer.
 const (
-	switchShare = 0.6    // another rival must be this much closer to switch to it
-	grudgePull  = 0.4    // the rival that raided the AI's base the most lately counts as this much closer. Below switchShare, or it could never change the choice
-	grudgeMin   = 5000.0 // ... if it is more than a scout passing by
-	grudgeKeep  = 0.98   // what is left of a grudge after each Think (half after 34 s)
-	noWalk      = 2000.0 // added to the straight line for a rival that can't be reached on foot
+	switchShare = 0.6     // another rival must be this much closer to switch to it
+	grudgePull  = 0.4     // a rival that raided the AI's base lately counts as down to this much closer. Below switchShare, or it could never change the choice
+	grudgeFull  = 20000.0 // the grudge that has the whole pull (ten tanks for some ten seconds); less has its share of it
+	tooLate     = 450.0   // no other rival while a wave is this close to the commander it attacks
+	grudgeKeep  = 0.98    // what is left of a grudge after each Think (half after 34 s)
+	noWalk      = 2000.0  // added to the straight line for a rival that can't be reached on foot
 )
 
 // rival is one enemy player.
@@ -102,27 +104,25 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 }
 
 // chooseRival picks the rival to attack among those whose commander's place
-// is believed known. nil if there is none.
+// is believed known. nil if there is none, or if the commander of the one it
+// attacks wasn't where it was believed to be but buildings around there are
+// left to destroy (waveTarget then goes for those).
 func (p *Player) chooseRival() *rival {
-	worst := 0.0
-	for _, r := range p.rivals {
-		worst = max(worst, r.grudge)
-	}
-	far := func(r *rival) float64 {
-		d := p.walkFromBase(r.cmdr.pos)
-		if worst >= grudgeMin && r.grudge == worst {
-			d = float64(d * grudgePull)
-		}
-		return d
-	}
 	var best, cur *rival
 	bestD, curD := 0.0, 0.0
 	for i := range p.rivals {
 		r := &p.rivals[i]
-		if !r.known || !r.alive {
+		if !r.alive {
 			continue
 		}
-		d := far(r)
+		if !r.known {
+			if r.id == p.prey && p.baseLeft() {
+				return nil
+			}
+			continue
+		}
+		pull := 1 - float64((1-grudgePull)*min(1, r.grudge/grudgeFull))
+		d := float64(p.walkFromBase(r.cmdr.pos) * pull)
 		if best == nil || d < bestD {
 			best, bestD = r, d
 		}
@@ -130,13 +130,44 @@ func (p *Player) chooseRival() *rival {
 			cur, curD = r, d
 		}
 	}
-	if cur != nil && bestD >= float64(switchShare*curD) {
+	if cur != nil && (bestD >= float64(switchShare*curD) || p.committed(cur)) {
 		best = cur
 	}
 	if best != nil {
 		p.prey = best.id
 	}
 	return best
+}
+
+// committed reports whether a wave is close to r's commander (or where it is
+// believed to be): too late to turn round for anyone else.
+func (p *Player) committed(r *rival) bool {
+	for i := range p.army {
+		if s := &p.army[i]; s.role == roleWave && dist(s.pos, r.cmdr.pos) <= tooLate {
+			return true
+		}
+	}
+	return false
+}
+
+// baseLeft reports whether the AI knows of buildings around the place where
+// it last believed the commander of the rival it attacks.
+func (p *Player) baseLeft() bool {
+	left := func(c contact) bool { return c.structure && p.ofBase(c) }
+	return slices.ContainsFunc(p.enemies, left) || slices.ContainsFunc(p.ghosts, left)
+}
+
+// ofBase reports whether building b is one baseLeft looks for: the rival's, a
+// short way from there and to be reached on foot.
+func (p *Player) ofBase(b contact) bool {
+	return b.owner == p.prey && p.lastKnown != (mathx.Vec3{}) && dist(b.pos, p.lastKnown) <= enemyBase &&
+		p.onFoot(b.pos)
+}
+
+// out reports whether player id is out of the game.
+func out(s protocol.Snapshot, id protocol.PlayerID) bool {
+	i := slices.IndexFunc(s.Players, func(p protocol.PlayerState) bool { return p.ID == id })
+	return i >= 0 && !s.Players[i].Alive
 }
 
 // walkFromBase is the land walk from the AI's base to pos, or the straight

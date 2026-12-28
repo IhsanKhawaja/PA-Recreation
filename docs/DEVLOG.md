@@ -1422,19 +1422,39 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Putting all corners of a grid cell together loses thin gun barrels when the cells are wide, so a test holds every wreck's outline.
 - **How I steered / corrected the agent:** —
 
+## 2026-12-28 04:00 — The lineup shows the detailed models again
+- **Session/branch:** client/lineup-look (cloud thread)
+- **What was built:** `flushUnits` sets the shader's tint itself. The batches it draws have no material, so the tint was whatever the last single model had left, and in the lineup nothing had set it: every model came out fully see-through.
+- **What worked:** All 29 models show on Low and High.
+- **What went wrong:** The batches that came with the new look (#158) had this from the start; matches hid it, because metal spots set the tint before the units are drawn.
+- **How I steered / corrected the agent:** —
+
 ## 2026-12-28 - AI-3: sieges, storage and stockpiles
 - **Task:** second and third item of the overnight AI round: artillery against turrets, and storage when metal is near its cap.
 - **Sieges:** a wave that meets turrets sends its Lobbers (range 140) at them and keeps everyone else out of the towers' reach (110). Land army only, against a commander behind 6, 16 or 40 Laser Towers (20 seeds each, before / after): 13 / 5, 26 / 5 and 78 / 7 units lost; the ring of 40 falls after 7.4 min instead of 12.1. A turret that holds out for a minute is attacked by everyone.
 - **Storage:** the AI builds one Metal Storage when six factories run and metal is about to go to waste. Its "metal is piling up" checks now compare with the commander's storage, or +20,000 capacity would have switched them off. A large stockpile gets more than six land factories and the power plants to run them.
 - **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, wins 17-23 / 18-22, mean length 14.8 / 14.4 min, even until 11.8 / 11.0 min, units attacking a base at once 15.5 / 15.6. Starting with 20,000 metal (20 seeds): builds ran short of energy 39% / 3% of the time, most units alive at once 185 / 171.
 - **Went wrong:** I first measured sieges as useless and dropped them. The review found that ships had broken the test fort from the sea, in the test and in my measurements. Without ships, aircraft and satellites the difference was plain. Building the storage after two factories stopped all waste and still lost 46 of 80 games to the AI without it. A second review found a wave besieging two turrets in turn forever, and one that called itself beaten at its own siege line.
+
+## 2026-12-28 - MN-4: enough metal for 3 and 4 players
+- **Task:** fairer 4-player starts on Large maps, where 5 of 40 seeds missed the limit because there were 4 metal clusters for 4 starts.
+- **Worked:** with 3 or 4 players the home planet has at least three metal clusters each (`planet.Params.MinClusters`), so 72 spots for four on Large instead of 24. Worst score gap over 40 seeds: 3.17 before, 0.66 now on Large, 0.63 on Medium, 0.66 on Small (limit 0.75). Two clusters each still missed it on one seed (0.88). One and two players keep the maps they had, to the cell.
+- **Numbers (4 AIs, Large, 12 seeds, main / branch):** unfinished 0 / 0, mean length 14.7 / 15.3 min, even until 12.0 / 14.2 min, most units alive at once 177 / 244 on average and 225 / 400 at most.
+- **Went wrong:** nothing much; the fair-start test over all sizes took 26 s a case, so the suite runs 12 seeds on the two larger ones.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 04:20 — The camera stays above the hills
+- **Session/branch:** client/cam-ground (cloud thread)
+- **What was built:** Fully zoomed in, the camera hung five units over the planet's average radius, and over hills and plateaus that is under the ground: the world showed from below, upside down. Now it rides at least four units over the ground (`camground.go`), and starts climbing before a cliff so it doesn't jump up it.
+- **What worked:** The horde test's close-up of small units, wrong since round 1, shows the battle. Views from farther out are the same to the pixel.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** —
 
 ## 2026-12-28 - AI-4: one rival at a time
 - **Task:** the AI went for the nearest enemy start, whoever that was, and with three or four players it knew of only one enemy at a time.
-- **Worked:** `rivals.go` keeps a memory per enemy. The AI attacks the closest on foot and sticks to it; raiding its base makes a rival count as closer. When one is out it marches on the next without searching the map first. Matches between two players play out exactly as before (same results on seeds 1-12).
-- **Numbers (4 AIs, before / after):** RIVAL_NUMBERS
-- **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that.
+- **Worked:** `rivals.go` keeps a memory per enemy. The AI attacks the closest on foot and sticks to it; raiding its base makes a rival count as closer. When one is out it marches on the next without searching the map first. Between two players only one thing changes: a wave that doesn't find the commander destroys that base before anything closer to home. Seeds 1-40: 0 unfinished, 19-21, 14.3 min.
+- **Numbers (4 AIs, before / after):** on the same 24 seeds: unfinished 0 / 0, mean length 15.0 / 14.7 min, even until 12.6 / 12.1 min, units attacking a base at once 13.8 / 12.8. Over 64 seeds nobody fails to finish and the wins are spread 23 / 12 / 17 / 12.
+- **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that. The review found worse: with several rivals a wave left an enemy base it stood in as soon as the commander wasn't at home, or turned round for a raider with the commander in sight.
 - **Steering:** none, overnight round.
 
 ## 2026-12-28 - AI-5: ships, satellites and walking distance

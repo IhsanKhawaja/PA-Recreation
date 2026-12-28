@@ -221,6 +221,7 @@ type soldier struct {
 	hp     float64
 	dps    float64
 	role   role
+	guard  bool              // stays home against satellites, for this Think (guard.go)
 	wave   int               // roleWave: number of its wave (see Player.active)
 	aim    mathx.Vec3        // where its last AI order sent it (planet-local)
 	aimID  protocol.EntityID // target of its last CmdAttack, if any
@@ -348,9 +349,9 @@ type Player struct {
 	fabs         int // finished + queued fabricators
 	fabsReady    int // finished fabricators
 	mine         map[protocol.DefID]int
-	enemies      []contact    // enemy units and structures on the AI's body, by ID
-	ghosts       []mathx.Vec3 // last-seen positions of enemy structures out of view on the AI's body (G8), by ID
-	turrets      []contact    // the AI's own finished armed structures, by ID
+	enemies      []contact // enemy units and structures on the AI's body, by ID
+	ghosts       []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
+	turrets      []contact // the AI's own finished armed structures, by ID
 	enemyCmdr    contact
 	haveEnemy    bool
 	seeCmdr      bool
@@ -430,8 +431,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
 	p.ghosts = p.ghosts[:0]
 	for _, g := range s.Ghosts { // sorted by ID
-		if g.Body == p.td.Body {
-			p.ghosts = append(p.ghosts, g.Pos)
+		if g.Body == p.td.Body && !out(s, g.Owner) {
+			p.ghosts = append(p.ghosts, contact{def: g.Def, pos: g.Pos, layer: protocol.LayerLand, structure: true, owner: g.Owner})
 		}
 	}
 	p.turrets = p.turrets[:0]
@@ -568,7 +569,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
 		p.airSeen = 0
 	}
-	p.watchOrbit(s)
+	p.watchOrbit()
 	if commander != nil && !p.started { // before remember: rivals are compared by the walk from here
 		p.base = commander.Pos.Norm()
 		p.near = p.cellsNear(p.base, baseRadius)
@@ -1117,7 +1118,7 @@ func (p *Player) urgent() bool {
 		return true // the launcher is up and the counter units are still wanted
 	}
 	for _, f := range p.factories {
-		if len(f.Queue) > 0 && canHit(f.Queue[0], protocol.LayerOrbital) {
+		if len(f.Queue) > 0 && canHit(f.Queue[0], protocol.LayerOrbital) && p.myAO <= p.enemyOrbit {
 			return true
 		}
 	}
@@ -1332,8 +1333,10 @@ func (p *Player) homeStrength() strength {
 // of those plus the base turrets (a serious attack), wave units are recalled
 // to defend too, except those already within focusDist of the enemy
 // commander. When no threat a unit can hit is left, it goes back to waiting
-// for the next wave. The fleet never defends.
+// for the next wave. The fleet never defends, and guards (guard.go) leave
+// orbital threats that aren't over the base to the other fighters.
 func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
+	p.postGuards()
 	th := p.threats()
 	serious := th.atBase >= seriousUnits && th.power.value() > p.homeStrength().value()
 	type group struct {
@@ -1347,6 +1350,9 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		t, ok := th.target(s.def)
+		if ok && s.guard && t.layer == protocol.LayerOrbital && p.fromBase(t.pos) > guardReach {
+			ok = false // not over the base: the others hunt it
+		}
 		switch {
 		case s.role == roleWave:
 			if !serious || !ok || p.haveEnemy && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
@@ -1468,40 +1474,47 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 }
 
 // waveTarget is what waves attack: the enemy commander (seen or
-// remembered), or else the visible enemy structure the shortest walk from the
-// base, or else the remembered (ghost, G8) one the shortest walk away, or
-// else a metal spot to search (fog of war, G7). ok is false when there is
-// nothing to attack or search. A ghost is only a position: waves
-// attack-move there, and the sim drops the ghost once they see the spot.
+// remembered), or else an enemy structure (leftover), or else a metal spot to
+// search (fog of war, G7). ok is false when there is nothing to attack or
+// search. A ghost is only a position: waves attack-move there, and the sim
+// drops the ghost once they see the spot.
 func (p *Player) waveTarget() (contact, bool) {
 	if p.haveEnemy {
 		return p.enemyCmdr, true
 	}
-	var best contact
-	bestD := -1.0
-	for _, e := range p.enemies {
-		if !e.structure {
-			continue
-		}
-		if d := p.walkFromBase(e.pos); bestD < 0 || d < bestD {
-			best, bestD = e, d
-		}
-	}
-	if bestD >= 0 {
-		return best, true
-	}
-	for _, g := range p.ghosts {
-		if d := p.walkFromBase(g); bestD < 0 || d < bestD {
-			best, bestD = contact{pos: g, layer: protocol.LayerLand, structure: true}, d
-		}
-	}
-	if bestD >= 0 {
-		return best, true
+	if c, ok := p.leftover(); ok {
+		return c, true
 	}
 	if pos, ok := p.searchTarget(); ok { // fog: nothing known, go and look (G7)
 		return contact{pos: pos, layer: protocol.LayerLand}, true
 	}
 	return contact{}, false
+}
+
+// leftover picks a structure to attack while the enemy commander is lost:
+// first what is left around the place it was believed to be (ofBase), then
+// anything in sight, then anything remembered (ghosts, G8); of those the
+// shortest walk from the base (ties: lower ID).
+func (p *Player) leftover() (contact, bool) {
+	var best contact
+	bestRank, bestD := 3, 0.0
+	try := func(c contact, rank int) {
+		if p.ofBase(c) {
+			rank = 0
+		}
+		if d := p.walkFromBase(c.pos); rank < bestRank || rank == bestRank && d < bestD {
+			best, bestRank, bestD = c, rank, d
+		}
+	}
+	for _, e := range p.enemies {
+		if e.structure {
+			try(e, 1)
+		}
+	}
+	for _, g := range p.ghosts {
+		try(g, 2)
+	}
+	return best, bestRank < 3
 }
 
 // guards returns the strength of the enemy's armed units and turrets within
