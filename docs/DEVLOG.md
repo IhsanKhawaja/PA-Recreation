@@ -1421,3 +1421,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** After a minute of the small-unit battle, 3,700 wrecks sent 2.2 million triangles; now 1.2 million, and queueing them takes a third of the time off the processor. In the stills 0.9% of the pixels change by more than 8 of 255.
 - **What went wrong:** Putting all corners of a grid cell together loses thin gun barrels when the cells are wide, so a test holds every wreck's outline.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 04:00 — The lineup shows the detailed models again
+- **Session/branch:** client/lineup-look (cloud thread)
+- **What was built:** `flushUnits` sets the shader's tint itself. The batches it draws have no material, so the tint was whatever the last single model had left, and in the lineup nothing had set it: every model came out fully see-through.
+- **What worked:** All 29 models show on Low and High.
+- **What went wrong:** The batches that came with the new look (#158) had this from the start; matches hid it, because metal spots set the tint before the units are drawn.
+- **How I steered / corrected the agent:** —
