@@ -154,6 +154,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 	}
 	a.unloadPlanets()
 	a.terrain = terrain
+	a.step.drop()
 	a.sim = s
 	a.curr = a.snapshot()
 	a.prev = a.curr
