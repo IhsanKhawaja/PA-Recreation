@@ -21,6 +21,7 @@ type Patch struct {
 	Mix      []uint8   // per vertex: dirt, stone, sand, snow (grass is the rest)
 	Aux      []float32 // per vertex: terrain: open sky 0..1, visibility; water: depth, visibility
 	Cell     []int32   // per vertex: the sim cell it belongs to, for fog
+	Bary     []float32 // per vertex: the first two of its weights in the sim triangle, for the tile borders
 	Idx      []uint16
 	Center   mathx.Vec3
 	Radius   float64
@@ -220,10 +221,16 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 		vs[i].n = sum[id[i]].Norm()
 	}
 
-	type part struct {
-		p   *Patch
-		loc map[int32]uint16
+	type part struct{ p *Patch }
+	// Neighboring triangles do not share vertices: each needs its own weights
+	// for the tile borders to be drawn from.
+	bary := make([][2]float32, 0, per)
+	for i := 0; i <= k; i++ {
+		for j := 0; i+j <= k; j++ {
+			bary = append(bary, [2]float32{float32(i) / float32(k), float32(j) / float32(k)})
+		}
 	}
+	local := make([]int32, per)
 	emit := func(parts map[int]*part, out *[]*Patch, f int, sea bool) {
 		var mid mathx.Vec3
 		for q := range 3 {
@@ -232,19 +239,20 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 		pk := patchKey(mid)
 		pt := parts[pk]
 		if pt == nil || len(pt.p.Cell)+per > 65000 {
-			pt = &part{p: &Patch{}, loc: map[int32]uint16{}}
+			pt = &part{p: &Patch{}}
 			parts[pk] = pt
 			*out = append(*out, pt.p)
 		}
 		p := pt.p
 		o := f * per
+		clear(local)
 		add := func(x int) uint16 {
 			v := &vs[o+x]
-			if i, ok := pt.loc[id[o+x]]; ok {
-				return i
+			if local[x] > 0 {
+				return uint16(local[x] - 1)
 			}
 			i := uint16(len(p.Cell))
-			pt.loc[id[o+x]] = i
+			local[x] = int32(i) + 1
 			pos, nrm, aux := v.p, v.n, float32(v.ao)
 			if sea {
 				nrm = v.p.Norm()
@@ -255,6 +263,7 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 			p.Mix = append(p.Mix, b8(v.w[1]), b8(v.w[2]), b8(v.w[3]), b8(v.w[4]))
 			p.Aux = append(p.Aux, aux, 1)
 			p.Cell = append(p.Cell, v.cell)
+			p.Bary = append(p.Bary, bary[x][0], bary[x][1])
 			return i
 		}
 		for _, q := range small {

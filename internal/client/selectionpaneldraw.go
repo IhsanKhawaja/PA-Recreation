@@ -90,9 +90,11 @@ func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 		rl.ClearBackground(rl.Blank)
 		rl.BeginMode3D(rl.Camera3D{Position: vec(c.pos), Target: vec(c.target), Up: vec(c.up),
 			Fovy: float32(c.fovy), Projection: rl.CameraOrthographic})
-		r.begin()
-		r.add(m, frame, localPlayer, false, nil)
-		r.flush()
+		if lookLive == nil || !lookLive.drawIcon(d, frame, c) {
+			r.begin()
+			r.add(m, frame, localPlayer, false, nil)
+			r.flush()
+		}
 		rl.EndMode3D()
 		rl.EndTextureMode()
 		rt = holoIcon(rt, holo) // I1: blue hologram look, applied once here

@@ -309,6 +309,7 @@ in vec3 vertexPosition;
 in vec3 vertexNormal;
 in vec4 vertexColor;
 in vec2 vertexTexCoord;
+in vec2 vertexTexCoord2;
 uniform mat4 mvp;
 uniform mat4 matModel;
 out vec3 fragPos;
@@ -316,12 +317,14 @@ out vec3 fragLocal;
 out vec3 fragNormal;
 out vec4 fragMix;
 out vec2 fragAux;
+out vec2 fragBary;
 void main() {
     fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
     fragLocal = vertexPosition;
     fragNormal = vertexNormal;
     fragMix = vertexColor;
     fragAux = vertexTexCoord;
+    fragBary = vertexTexCoord2;
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 }
 `
@@ -346,6 +349,8 @@ in vec4 fragMix;
 in vec2 fragAux;
 uniform float seaLevel;
 uniform float moon;
+uniform float tiles; // 1 = show the sim's hex tiles
+in vec2 fragBary;
 uniform sampler2D groundA;
 uniform sampler2D groundB;
 uniform sampler2D groundC;
@@ -415,6 +420,11 @@ void main() {
         }
 #endif
     }
+    if (w[3] > 0.015) { // sand ripples blur out far away and under water
+        float still = max(far * 0.75, smoothstep(0.4, -1.2, high) * 0.8);
+        alb[3] = mix(alb[3], toLinear(textureLod(groundD, vec2(0.5), 9.0).rgb), still);
+        bump[3] *= 1.0 - still;
+    }
     alb[4] = vec3(0.86, 0.89, 0.94); bump[4] = bump[3] * 0.4; hgt[4] = 0.55 + hgt[3] * 0.3;
     alb[0] *= macro;
     alb[1] *= 0.85 + 0.3 * patchy;
@@ -443,6 +453,14 @@ void main() {
     ao = fragAux.x; // one texture layer is already contrasty
     albedo *= 1.25;
 #endif
+    if (tiles > 0.5) { // a tile's border is where two corners of a sim triangle weigh the same
+        vec3 w3 = vec3(1.0 - fragBary.x - fragBary.y, fragBary);
+        float hi = max(w3.x, max(w3.y, w3.z)), lo = min(w3.x, min(w3.y, w3.z));
+        float gap = hi - (1.0 - hi - lo); // 0 on the border, 1 at the tile's middle
+        float px1 = fwidth(gap), line = 1.0 - smoothstep(0.028, 0.028 + max(px1 * 1.5, 0.02), gap);
+        line *= 0.030 / max(0.030, px1 * 0.6) * (1.0 - smoothstep(500.0, 1100.0, dist));
+        albedo *= 1.0 - 0.42 * line;
+    }
     Sky s = skyAt(fragPos);
     float shade = sunShadow(fragPos, normalize(fragNormal), s.L);
     vec3 c = surface(s, fragPos, n, albedo, 0.0, rough, ao, shade);
@@ -620,6 +638,25 @@ void main() {
     if (instanceTransform[0][3] > 0.5) p.y = min(p.y, instanceTransform[0][3] - 100.0); // only what is built casts a shadow
     gl_Position = mvp * vec4(mat3(instanceTransform) * p + instanceTransform[3].xyz, 1.0);
 }
+`
+
+// Low has no shadow maps: units cast their own shape, flattened onto the
+// ground (shadows.go). An instance's opacity is in its matrix.
+const lookFlatVS = `#version 330
+in vec3 vertexPosition;
+in mat4 instanceTransform;
+uniform mat4 mvp;
+flat out float alpha;
+void main() {
+    alpha = instanceTransform[1][3];
+    gl_Position = mvp * vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz, 1.0);
+}
+`
+
+const lookFlatFS = `#version 330
+flat in float alpha;
+out vec4 finalColor;
+void main() { finalColor = vec4(0.0, 0.0, 0.0, alpha); }
 `
 
 const lookDepthVS = `#version 330

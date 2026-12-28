@@ -208,11 +208,11 @@ func uploadLook(m *lookgen.Mesh) lookMesh {
 func uploadPatch(p *lookgen.Patch) lookPatch {
 	mesh := &rl.Mesh{
 		VertexCount: int32(len(p.Cell)), TriangleCount: int32(len(p.Idx) / 3),
-		Vertices: &p.Pos[0], Normals: &p.Nrm[0], Texcoords: &p.Aux[0], Colors: &p.Mix[0], Indices: &p.Idx[0],
+		Vertices: &p.Pos[0], Normals: &p.Nrm[0], Texcoords: &p.Aux[0], Texcoords2: &p.Bary[0], Colors: &p.Mix[0], Indices: &p.Idx[0],
 	}
 	rl.UploadMesh(mesh, true)
 	return lookPatch{
-		mesh:   lookMesh{parts: []rl.Mesh{*mesh}, keep: []any{p.Pos, p.Nrm, p.Aux, p.Mix, p.Idx}, tris: len(p.Idx) / 3},
+		mesh:   lookMesh{parts: []rl.Mesh{*mesh}, keep: []any{p.Pos, p.Nrm, p.Aux, p.Mix, p.Idx, p.Bary}, tris: len(p.Idx) / 3},
 		center: p.Center, radius: p.Radius, aux: p.Aux, cell: p.Cell,
 	}
 }
@@ -308,6 +308,7 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		r.rocks[i] = uploadLook(lookgen.Rock(i+1, lod))
 	}
 	if q == QualityLow {
+		r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookFlatVS, lookFlatFS))
 		return r, nil
 	}
 	for i := range r.tufts {
@@ -618,6 +619,11 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	set(&r.ground)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "seaLevel"), []float32{float32(b.sea)}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
+	tiles := float32(0)
+	if a.tileOutlines() {
+		tiles = 1
+	}
+	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "tiles"), []float32{tiles}, rl.ShaderUniformFloat)
 	cam := a.camView()
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	see := func(p *lookPatch) bool {

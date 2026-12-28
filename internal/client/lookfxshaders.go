@@ -92,7 +92,8 @@ void main() {
         float g = exp(-r * r * 9.0) * 1.6 + exp(-r * 6.0) * ray;
         emit = tint * g * smoothstep(1.0, 0.6, r) * 11.0 * col.a * (1.0 - t);
     } else if (kind == 5) { // soft glow
-        emit = tint * exp(-r * r * 5.0) * smoothstep(1.0, 0.5, r) * col.a * 3.0;
+        float g = smoothstep(1.0, 0.0, r);
+        emit = tint * (g * g * g * 1.1 + exp(-r * r * 40.0) * 2.0) * col.a * (1.0 - t);
     } else if (kind == 6) { // shock ring on the ground
         float n = texture(detailMap, q).g;
         float w = smoothstep(0.55, 0.92, r) * smoothstep(1.0, 0.94, r);
@@ -113,7 +114,12 @@ void main() {
         Sky s = skyAt(fragPos);
         body = vec3(0.80) * (s.sun * 0.26 + skyLight(s, s.up, 1.0) * 0.7);
     }
-    if (direct > 0.5) finalColor = vec4(tone(body) * a + tone(emit) * (dot(emit, vec3(1.0)) > 0.0 ? 1.0 : 0.0), a);
+    if (direct > 0.5) { // Low draws display colors, where light adds up much faster
+        float g = dot(body, vec3(0.3, 0.59, 0.11));
+        body = mix(body, vec3(g), 0.5) * (kind == 8 ? 1.0 : 0.6);
+        vec3 e = max(tone(emit * (kind == 5 || kind == 4 ? 0.06 : 0.45)) - 0.004, 0.0);
+        finalColor = vec4(tone(body) * a + e, a);
+    }
     else finalColor = vec4(body * a + emit, a);
 }
 `

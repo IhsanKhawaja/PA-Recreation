@@ -213,13 +213,18 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 		fl = floor
 	}
 	f.add(puff{kind: fxFlash, body: body, p: p, s0: r * 4.5, s1: r * 5.5, life: 0.16 * big, col: colHot, a: 1})
-	f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 6, s1: r * 4, life: 0.5 * big, col: colFireLight, a: 0.8})
+	f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 5, s1: r * 4, life: 0.4 * big, col: colFireLight, a: 0.7})
 	f.light(lamp{body: body, p: p.Add(up.Scale(r * 0.8)), col: [3]float32{60, 28, 9}, reach: r * 9, life: 0.7 * big})
 	for range f.count(15 * big) {
 		f.add(puff{kind: fxFire, body: body, p: at(0.55), v: lift(13), s0: r * f.span(0.25, 0.5), s1: r * f.span(0.8, 1.35), life: f.span(0.45, 0.95) * big, age: -f.rnd() * 0.12, drag: 2.6, fall: -4, col: white3, a: 1, floor: fl})
 	}
 	for range f.count(11 * big) {
 		f.add(puff{kind: fxSmoke, body: body, p: at(0.6), v: lift(5).Add(up.Scale(3 * big)), s0: r * f.span(0.4, 0.7), s1: r * f.span(1.3, 2.2), life: f.span(1.6, 3.4) * big, age: -f.span(0.12, 0.4), drag: 1.1, fall: -1.2, col: colSmokeDark, a: 0.75, floor: fl})
+	}
+	if grounded { // a column that hangs over the wreck
+		for i := range f.count(10 * big) {
+			f.add(puff{kind: fxSmoke, body: body, p: at(0.35), v: up.Scale(f.span(4, 7) * big), s0: r * 0.35, s1: r * f.span(1.2, 2), life: f.span(2.5, 4.5) * big, age: -0.3 - 0.22*float64(i), drag: 0.35, col: colSmokeDark, a: 0.6, floor: fl})
+		}
 	}
 	for range f.count(26 * big) {
 		f.add(puff{kind: fxSpark, body: body, p: at(0.3), v: lift(38), s0: 0.13 * big, s1: 0.05, life: f.span(0.4, 1.2), drag: 0.7, fall: 26, a: 1})
@@ -719,7 +724,7 @@ func (f *lookFX) draw(a *App, alpha float64, cam rl.Camera3D) {
 		axis := p.axis
 		switch p.kind {
 		case fxSmoke:
-			alpha01 *= float32(math.Min(1, t*8) * (1 - t) * (1 - t*0.3))
+			alpha01 *= float32(math.Min(1, t*8) * (1 - t*t) * 1.35)
 		case fxSpark:
 			axis = p.v.Scale(0.022)
 		case fxShot:

@@ -32,10 +32,10 @@ var lookShots = map[string]lookShot{
 	"factory":  {at: mathx.V3(27, 15, 47), to: mathx.V3(0, 5.5, 0), fovy: 40},
 	"base":     {at: mathx.V3(-46, 24, 62), to: mathx.V3(3, 1, 8), fovy: 42},
 	"war":      {at: mathx.V3(62, 34, 34), to: mathx.V3(2, 2, 96), fovy: 42},
-	"war-low":  {at: mathx.V3(-34, 8, 48), to: mathx.V3(6, 3, 100), fovy: 40},
+	"war-low":  {at: mathx.V3(-62, 16, 128), to: mathx.V3(14, 3, 118), fovy: 40},
 	"war-base": {at: mathx.V3(-70, 46, 78), to: mathx.V3(2, 4, -12), fovy: 45},
 	"war-top":  {at: mathx.V3(20, 150, 40), to: mathx.V3(0, 0, 95), fovy: 45},
-	"fleet":    {at: mathx.V3(-30, 15, -34), to: mathx.V3(4, 1, 16), fovy: 42, around: "destroyer"},
+	"fleet":    {at: mathx.V3(46, 20, -4), to: mathx.V3(-2, 1, 22), fovy: 42, around: "destroyer"},
 	"rts":      {at: mathx.V3(30, 120, 105), to: mathx.V3(4, 0, 12), fovy: 45},
 }
 

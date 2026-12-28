@@ -445,3 +445,58 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 	r.flushUnits()
 	r.setPlain(1)
 }
+
+// drawFlatShadows is Low's version of drawShadows: every unit's lightest
+// model flattened along the sun, in two passes so overlaps stay even.
+func (r *lookRenderer) drawFlatShadows(a *App) {
+	sun := sunPosition(a.curr)
+	any := false
+	for i := range a.units {
+		v := &a.units[i]
+		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny || v.state.Built < 0.3 {
+			continue
+		}
+		u := r.unitOf(v.state.Def, v.info.Chassis)
+		sd := sunDirAt(sun, v.ground)
+		sb := shadowFor(v.info, v.up, sd)
+		if u == nil || sb.alpha < 0.01 {
+			continue
+		}
+		var pose *animPose
+		if v.animated {
+			pose = &v.pose
+		}
+		flat := shadowProjection(v.ground, v.up, sd).then(v.xform)
+		l := &u.lod[lookgen.LOD2]
+		for k := range l.groups {
+			g := &l.groups[k]
+			f, ok := u.frame(g.g, flat, pose)
+			if !ok {
+				continue
+			}
+			m := toMatrix(f)
+			m.M7 = float32(sb.alpha)
+			g.shadow = append(g.shadow, m)
+			any = true
+		}
+	}
+	if !any {
+		return
+	}
+	rl.DrawRenderBatchActive()
+	rl.ColorMask(false, false, false, false)
+	r.flushUnitDepth()
+	rl.ColorMask(true, true, true, true)
+	rl.DisableDepthMask()
+	r.flushUnitDepth()
+	rl.EnableDepthMask()
+}
+
+// drawIcon draws d's model for a panel icon.
+func (r *lookRenderer) drawIcon(d protocol.DefInfo, frame affine, c iconCam) bool {
+	for i, t := range r.tex {
+		bindTexture(int32(unitDetail+i), t.ID)
+	}
+	rl.SetShaderValue(r.unit.Shader, r.unit.camPos, v3f(c.pos), rl.ShaderUniformVec3)
+	return r.drawNow(d.ID, d.Chassis, frame, teamColors[localPlayer], false)
+}

@@ -76,6 +76,9 @@ func (a *App) drawGhosts() {
 	}
 	for i := range a.ghosts {
 		v := &a.ghosts[i]
+		if a.lookOn() && a.look.drawNow(v.state.Def, v.info.Chassis, v.xform, ghostTint(v.state.Owner), true) {
+			continue
+		}
 		slot := int(v.state.Owner) % len(ghostBatches)
 		ghostBatches[slot].add(v.model, v.xform)
 	}
