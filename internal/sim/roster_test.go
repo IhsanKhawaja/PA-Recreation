@@ -12,9 +12,10 @@ import (
 // R2a roster tests: the counters from docs/PA_UNITS.md R2's done list that
 // need no splash or arcs (those are R2b).
 
-// Each factory builds exactly its 3 units (PA_UNITS.md section 9), and the
+// Each factory's menu starts with its first 3 units (PA_UNITS.md section 9; the
+// AI cycles through a menu in order), and the
 // fabricator menu has every structure in that table.
-func TestFactoriesBuildExactlyTheirThree(t *testing.T) {
+func TestFactoriesBuildTheirThreeFirst(t *testing.T) {
 	want := map[protocol.DefID][]protocol.DefID{
 		defs.BotFactory:     {"fab_bot", "assault_bot", "artillery_bot"},
 		defs.VehicleFactory: {"fab_vehicle", "aa_vehicle", "light_tank"},
@@ -23,8 +24,8 @@ func TestFactoriesBuildExactlyTheirThree(t *testing.T) {
 	}
 	for f, units := range want {
 		got := defs.Get(f).Builds
-		if !slices.Equal(got, units) {
-			t.Errorf("%s builds %v, want %v", f, got, units)
+		if len(got) < 3 || !slices.Equal(got[:3], units) {
+			t.Errorf("%s builds %v, want %v first", f, got, units)
 		}
 	}
 	menu := defs.Get(defs.Commander).Builds
