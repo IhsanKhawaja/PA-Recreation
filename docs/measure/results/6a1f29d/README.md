@@ -43,7 +43,7 @@ recording exited with status 0. Orbitfall was not open.
   120 / 104 / 107 → 120 / 107 / 106 FPS, tiny High 148 / 118 / 132 → 153 / 127 / 153 FPS). No run has more than 0.1%
   of frames over 16.7 ms; the slowest 1% of frames stays above 69 FPS.
 - Late battles with wrecks: tiny High 118 → 120 FPS, titans High 113 → 115, tiny Low 179 → 192, titans Low 167 → 164.
-  Tiny High with wrecks is now the same as round 5 without wrecks drew (120 vs 142 FPS: still 1.3 ms behind).
+  Tiny High with wrecks (120 FPS) is still 1.3 ms a frame behind round 5 without wrecks (142 FPS).
 
 ## Pictures
 
