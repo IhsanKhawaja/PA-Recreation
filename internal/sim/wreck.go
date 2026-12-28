@@ -171,24 +171,26 @@ func (w *World) wreckStates(viewer protocol.PlayerID) []protocol.WreckState {
 // applyReclaim handles CmdReclaim for u: Target names one wreck, else every
 // wreck in the circle (Pos, Radius) is meant.
 func (w *World) applyReclaim(u *Unit, c protocol.Command) {
-	b := w.Body(u.Body)
-	if b == nil || u.Def.Speed <= 0 || u.Def.BuildRate <= 0 || u.Def.BuildRange <= 0 {
+	if u.Def.Speed <= 0 || u.Def.BuildRate <= 0 || u.Def.BuildRange <= 0 {
 		return
 	}
-	o := Order{Kind: OrderReclaim, Body: u.Body}
+	o := Order{Kind: OrderReclaim, Body: c.Body}
 	if c.Target != 0 {
 		k := w.wreckAt(c.Target) // maybe gone by now: the builder finds out when it gets there
-		if k == nil || k.Body != u.Body || !w.knowsWreck(u.Owner, k) {
+		if k == nil || !w.knowsWreck(u.Owner, k) {
 			return
 		}
-		o.Target, o.Pos = k.ID, k.Pos
+		o.Target, o.Pos, o.Body = k.ID, k.Pos, k.Body
 	} else {
-		if c.Body != u.Body || c.Radius <= 0 || c.Pos == (mathx.Vec3{}) {
+		b := w.Body(c.Body)
+		if b == nil || c.Radius <= 0 || c.Pos == (mathx.Vec3{}) {
 			return
 		}
 		o.Pos, o.Radius = c.Pos, clampPatrolRadius(b, c.Radius)
 	}
-	u.addOrder(o, c.Append)
+	if w.reach(u, o.Body, &c.Append, len(c.Units)) {
+		u.addOrder(o, c.Append)
+	}
 }
 
 func (w *World) knowsWreck(p protocol.PlayerID, k *Wreck) bool {

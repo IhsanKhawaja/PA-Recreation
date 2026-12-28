@@ -86,6 +86,8 @@ and an AI opponent.
 | Scroll toward a body (solar-system view) | Focus and orbit that body (Tab also cycles bodies) |
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
 | Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
+| Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
+| Right click a teleporter, or another body, with land units selected | Send them through |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then left or right click | Attack-move |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |

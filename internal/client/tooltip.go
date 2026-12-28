@@ -108,7 +108,9 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 	if d.RadarRadius > 0 {
 		add(tipPlain, "Radar range %s", num(d.RadarRadius))
 	}
-	if d.EnergyUse > 0 {
+	if d.Teleporter {
+		add(tipEnergy, "Uses %s energy/s while linked, closed when energy runs short", num(d.EnergyUse))
+	} else if d.EnergyUse > 0 {
 		add(tipEnergy, "Uses %s energy/s, off when energy runs short", num(d.EnergyUse))
 	}
 	if d.BuildRate > 0 {

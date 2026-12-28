@@ -167,9 +167,11 @@ type World struct {
 	visTick      uint64                  // tick of the last visibility update
 	ghosts       [][]ghost               // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
 	starts       []mathx.Vec3            // per player (index ID-1): planet-local start position on body 1 (known map info)
-	landing      landing                 // the landing phase (landing.go, G12)
-	deleting     bool                    // removeDead is sweeping up deleted structures (unit.go)
-	deleted      bool                    // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
+	linkedGates  []*Unit                 // the linked teleporters of the player whose command is applied, while gatesKnown (teleport.go)
+	gatesKnown   bool
+	landing      landing // the landing phase (landing.go, G12)
+	deleting     bool    // removeDead is sweeping up deleted structures (unit.go)
+	deleted      bool    // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
 // minClusters is how many metal clusters the home planet needs for players
@@ -258,6 +260,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	applyCommands      unit.go      commands -> unit orders (shared)
 //	updateCombat       combat.go    attack orders, targeting, firing (Phase 2)
 //	updateMovement     movement.go  Lane A
+//	updateTeleports    teleport.go  units walking into a teleporter come out of the other one
 //	updateTransit      transfer.go  units flying between bodies (Phase 3)
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
@@ -284,6 +287,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateReclaim()  // wreck.go: reclaim orders walk to wrecks and take metal (R6)
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
+	w.updateTeleports() // teleport.go: units that have walked into a teleporter come out of the other
 	w.updateTransit()
 	w.updateEconomy()
 	w.updateConstruction()

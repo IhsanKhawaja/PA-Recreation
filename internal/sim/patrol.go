@@ -44,10 +44,13 @@ const (
 // with Pos zero clears its rally point, as with CmdSetRally).
 func (w *World) applyPatrol(u *Unit, c protocol.Command, mobile bool) {
 	b := w.Body(c.Body)
-	if b == nil || c.Body != u.Body {
+	if b == nil {
 		return
 	}
 	if u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 {
+		if c.Body != u.Body {
+			return
+		}
 		if c.Pos == (mathx.Vec3{}) {
 			u.Rally, u.RallyRadius = mathx.Vec3{}, 0
 			return
@@ -57,7 +60,7 @@ func (w *World) applyPatrol(u *Unit, c protocol.Command, mobile bool) {
 		}
 		return
 	}
-	if !mobile || c.Radius <= 0 || c.Pos == (mathx.Vec3{}) {
+	if !mobile || c.Radius <= 0 || c.Pos == (mathx.Vec3{}) || !w.reach(u, c.Body, &c.Append, 1) {
 		return
 	}
 	u.addOrder(Order{Kind: OrderPatrol, Body: c.Body, Pos: c.Pos, Radius: clampPatrolRadius(b, c.Radius), Group: 1}, c.Append)

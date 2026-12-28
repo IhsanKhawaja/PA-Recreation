@@ -1572,3 +1572,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** fighters got the same at first and lost 60% of their damage, so they still stop to shoot. The first sweep panicked: an idle unit counted as moving had no order to look up. A fresh review found bombers changing target on every pass and wandering through a base (a passing bomber now leaves its target only for something that can hurt it), and circling with no energy to drop; both fixed, with a test.
 - **Measured:** sweep 1-40, 0 unfinished, 20 / 20, mean 16.0 min.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 13:30 — TP-1: teleporters
+- **Session/branch:** sim/teleporter (cloud thread)
+- **What was built:** Two linked teleporters carry land units between planets, and an order on another planet leads through them by itself, over two pairs if it takes two.
+- **What worked:** The walk is an ordinary order in the queue with the orders for the other side behind it, so building, patrolling and attacking over there needed next to nothing. Games without teleporters have the same hashes as before.
+- **What went wrong:** Nearly every letter is taken. The teleporter shares D with the commander's Uber Cannon, so the commander can't build it.
+- **How I steered / corrected the agent:** none, overnight round.

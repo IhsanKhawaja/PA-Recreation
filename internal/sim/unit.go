@@ -45,6 +45,8 @@ type Unit struct {
 	build  buildState  // Lane B: build-order and factory bookkeeping (build.go)
 	combat combatState // Phase 2: weapon target, cooldown, chase bookkeeping (combat.go)
 
+	gate gateState // teleporters (teleport.go)
+
 	transit transitState // Phase 3: interplanetary transfer; while set, Body is 0 and Pos is in system coordinates (transfer.go)
 
 	Rally mathx.Vec3 // factories: planet-local point on Body that new units move to; zero = none (T10, build.go)
@@ -80,6 +82,7 @@ const (
 	OrderPatrol               // wander inside the circle (Pos, Radius) via attack-move legs (patrol.go, G14); never completes on its own
 	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (special.go, R3)
 	OrderReclaim              // take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) (wreck.go, R6); Leg counts walks that fell short
+	OrderTeleport             // walk into own teleporter Target; the orders behind it are for where that leads (teleport.go)
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -212,6 +215,7 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 		if !w.playerAlive(c.Player) {
 			continue
 		}
+		w.gatesKnown = false // teleport.go
 		for _, id := range c.Units {
 			u := w.Unit(id)
 			if u == nil || u.Owner != c.Player {
@@ -239,7 +243,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		u.clearOrders()
 		u.combat.focus = 0 // stop also forgets the focus target (C2)
 	case protocol.CmdMove, protocol.CmdAttackMove:
-		if !mobile || c.Body != u.Body || w.Body(c.Body) == nil {
+		if !mobile || w.Body(c.Body) == nil || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return
 		}
 		kind := OrderMove
@@ -252,17 +256,20 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if t == nil || t.Owner == u.Owner || t.InTransit() {
 			return
 		}
+		if w.unitVisibleTo(u.Owner, t) { // else the way there would say which planet it is on
+			w.reach(u, t.Body, &c.Append, len(c.Units)) // no way there: the order ends at once
+		}
 		u.addOrder(Order{Kind: OrderAttack, Target: c.Target}, c.Append)
 	case protocol.CmdBuild:
 		// Placement (metal spots, land/water, overlap) is checked now, so an
 		// invalid site is rejected with no structure and no cost, and again
 		// when the structure is placed (the site may have been taken since).
 		// The order stores the snapped site (a unit direction).
-		if !mobile || !slices.Contains(u.Def.Builds, c.Def) || c.Body != u.Body {
+		if !mobile || !slices.Contains(u.Def.Builds, c.Def) {
 			return
 		}
 		site, _, ok := w.placement(u.Owner, defs.Get(c.Def), c.Body, c.Pos)
-		if !ok {
+		if !ok || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return
 		}
 		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: site, Def: c.Def}, c.Append)
@@ -295,6 +302,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return
 		}
 		u.Rally, u.RallyRadius = c.Pos, 0
+	case protocol.CmdLink:
+		w.linkGate(u, c.Target) // teleport.go
+	case protocol.CmdTeleport:
+		w.orderTeleport(u, c)
 	case protocol.CmdReclaim:
 		w.applyReclaim(u, c) // wreck.go
 	case protocol.CmdSpecial:
@@ -303,7 +314,14 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:
 		t := w.Unit(c.Target)
-		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.Body != u.Body || t.InTransit() {
+		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.InTransit() {
+			return
+		}
+		at := u.Body
+		if c.Append {
+			at, _ = w.endOf(u)
+		}
+		if t.Body != at {
 			return
 		}
 		// Pos is where the target was when the last chase began (follow.go);

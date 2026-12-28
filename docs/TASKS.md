@@ -545,7 +545,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **AI-6: a better army.** As many bot as vehicle factories, and few Scrappers after the opening: Lobbers behind Bulwarks. 101 wins of 160 against the old mix.
     - [ ] Follow-up (AI-6): the mix doesn't react to what the enemy builds.
   - [x] **MP-1: up to four planets.** The Planets list on the setup screen goes to 4: the moon, a small dry world and a large one farther out, all with metal. The AI settles them one after the other. `-bodies 4` does the same from the command line.
-    - [ ] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports.
+    - [x] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports. *See "Armies between planets" at the end.*
     - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.
 
   **Decisions made overnight** (for Ihsan to review):
@@ -620,3 +620,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - T2: names are ours (Foreman, Gantry, Mauler, Longshot, Warhammer, Siegebreaker, Juggernaut), numbers PA's. The basic extractor works until the advanced one on top of it is done. One weapon a unit, so PA's second weapons (torpedoes, missile defence) are left out. Weapons that shoot farther than their unit sees (the Siegebreaker, and now the Artillery Turret) aim by themselves only at what somebody sees or radar finds.
   - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
   - R5: the Artillery Turret (PA's Pelter) came along, since radar and artillery belong together.
+
+- **Armies between planets** (overnight, 2026-12-28; technical changes pre-approved by Ihsan). Facts come from palobby.com and the PA forums.
+  - [x] **TP-1: teleporters** 🔒👁. Fabricators build one (D, 1,000 metal). Select it and right-click another one, on this planet or after Tab on the next, to link the two. Then right-click it with land units to send them through, or give them an order on the other planet: they find the way themselves. `-demo-stage gate`.
+    - [ ] Follow-up (TP-1): aircraft and ships can't go through.
+    - [ ] Follow-up (TP-1): a factory's rally point can't lie behind a teleporter yet.
+    - [ ] Follow-up (TP-1): units that follow another one stop when it goes through.
+    - [ ] Follow-up (TP-1): in PA units can use an enemy's teleporter.
+
+  **Decisions made overnight** (for Ihsan to review):
+  - TP-1: as in PA, a pair is linked by hand, each end has one link, and the two together use 2,000 energy a second for as long as they are linked, also when nobody walks. They close when energy runs short, and units wait in front.
+  - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon.
+  - TP-1: small units go through faster than big ones: 100 Scrappers in 13 seconds, 60 Bulwarks in 30.

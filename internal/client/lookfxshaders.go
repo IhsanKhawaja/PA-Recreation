@@ -113,6 +113,16 @@ void main() {
         a = d * 0.88 * col.a * smoothstep(1.0, 0.75, t);
         body = vec3(0.010, 0.009, 0.008) * (0.4 + skyAt(fragPos).day);
         emit = vec3(1.0, 0.22, 0.03) * d * smoothstep(0.52, 0.75, n) * 3.5 * exp(-t * 14.0) * col.a;
+    } else if (kind == 9) { // an open teleporter: ripples running in to a bright rim (t counts seconds)
+        float an = atan(uv.y, uv.x);
+        float n = texture(detailMap, uv * 0.35 + vec2(t * 0.021, -t * 0.033)).g, m = texture(detailMap, uv * 0.8 + vec2(-t * 0.05, t * 0.037)).g;
+        float w = r + (n - 0.5) * 0.45;
+        float wave = 0.5 + 0.5 * sin(w * 21.0 + t * 3.4 + 2.0 * sin(an * 2.0 + t * 0.5));
+        float veil = 0.25 + 0.75 * smoothstep(0.30, 0.75, m * 0.6 + wave * 0.4);
+        float hem = smoothstep(0.72, 0.99, r + (m - 0.5) * 0.10), edge = smoothstep(1.0, 0.975, r);
+        a = (0.5 + 0.2 * r) * edge * col.a;
+        body = tint * 0.05;
+        emit = (tint * tint * (0.22 + 0.75 * veil * veil + 2.4 * hem) + tint * pow(wave * m * 1.4, 5.0) * 0.5) * edge * col.a;
     } else { // wake: foam lying on the water
         float n = texture(detailMap, q + t * 0.03).a * 0.6 + texture(detailMap, q * 2.3).g * 0.4;
         float d = smoothstep(1.0, 0.2, r) * smoothstep(0.42 + 0.3 * t, 0.70, n + 0.18 * (1.0 - t));
