@@ -81,7 +81,9 @@ func (a *App) drawCombat(alpha float64) {
 	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
 	if a.lookOn() {
 		a.look.fx.drawShots(a, alpha, a.frameDt)
-		a.look.fx.draw(a, alpha, a.camera3D())
+		if !a.skips("effects") {
+			a.look.fx.draw(a, alpha, a.camera3D())
+		}
 		return
 	}
 	if len(c.mats) != len(teamColors) {

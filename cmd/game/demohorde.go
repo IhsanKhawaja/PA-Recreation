@@ -6,6 +6,8 @@ import (
 	"math"
 	"os"
 	"runtime/pprof"
+	"slices"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
@@ -25,6 +27,7 @@ var (
 	hordeSelect = flag.Bool("horde-select", false, "with -horde: keep the whole own army selected")
 	perfTime    = flag.Float64("perf", 0, "time every frame for this many seconds, print where the time went and quit")
 	perfOut     = flag.String("perf-out", "", "with -perf: write the report here too")
+	perfSkip    = flag.String("perf-skip", "", "with -perf: leave these out of the picture, to find what they cost (comma-separated: shadows, wide, ground, water, plants, units, effects, glow)")
 	cpuProfile  = flag.String("cpuprofile", "", "write a CPU profile of the run here")
 )
 
@@ -80,7 +83,13 @@ var staged *horde.Battle
 // returned function ends it.
 func setupPerf(cfg *client.Config) func() {
 	if staged != nil || *perfTime > 0 {
-		p := &client.PerfConfig{Path: *perfOut, Seconds: *perfTime, Label: *hordeKind + " " + *hordeCam, Select: *hordeSelect}
+		for _, s := range strings.Split(*perfSkip, ",") {
+			if s != "" && s != "none" && !slices.Contains(client.PerfParts, s) {
+				fmt.Fprintf(os.Stderr, "-perf-skip: no part %q, only %s\n", s, strings.Join(client.PerfParts, ", "))
+				os.Exit(2)
+			}
+		}
+		p := &client.PerfConfig{Path: *perfOut, Seconds: *perfTime, Label: *hordeKind + " " + *hordeCam, Select: *hordeSelect, Skip: strings.Split(*perfSkip, ",")}
 		if staged != nil {
 			p.Look, p.Tilt = staged.Center, staged.Along
 			army := math.Min(staged.Angle, 1.25) // far enough for the whole battlefield, over the horizon at most
