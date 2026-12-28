@@ -60,9 +60,6 @@ func (p *Player) SetStarts(starts []mathx.Vec3) { p.starts = slices.Clone(starts
 func (p *Player) remember(s protocol.Snapshot, commander *protocol.UnitState) {
 	if !p.guessed && commander != nil {
 		p.guessed = true
-		if !p.started {
-			p.base = commander.Pos.Norm() // rivals are compared by their distance from here
-		}
 		p.guessRivals()
 	}
 	p.updateRivals(s)
