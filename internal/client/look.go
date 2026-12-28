@@ -90,20 +90,21 @@ type lookRenderer struct {
 	depthInst, depthMesh      borrowedMaterial
 	overlay                   rl.Shader
 
-	tex     []rl.Texture2D // bound to unitDetail..unitNormalCD
-	units   map[protocol.DefID]*lookUnit
-	order   []*lookUnit  // table order, so frames draw the same way
-	built   chan lookJob // finished LOD0 meshes, waiting for upload
-	spot    lookMesh     // metal deposit
-	wait    bool         // screenshots and recordings: build missing detail before drawing
-	waited  float64      // seconds spent on missing detail because of wait
-	fx      *lookFX
-	solid   instBatch    // every unit this frame
-	shade   [2]instBatch // the same as shadow casters
-	rockB   instBatch    // rocks and grass near the view, planet-local; kept until it moves
-	grassB  instBatch
-	sun     lookSun
-	scratch []rl.Matrix
+	tex      []rl.Texture2D // bound to unitDetail..unitNormalCD
+	units    map[protocol.DefID]*lookUnit
+	order    []*lookUnit  // table order, so frames draw the same way
+	built    chan lookJob // finished LOD0 meshes, waiting for upload
+	incoming *lookJob     // finished detail that is part of the way to the graphics card
+	spot     lookMesh     // metal deposit
+	wait     bool         // screenshots and recordings: build missing detail before drawing
+	waited   float64      // seconds spent on missing detail because of wait
+	fx       *lookFX
+	solid    instBatch    // every unit this frame
+	shade    [2]instBatch // the same as shadow casters
+	rockB    instBatch    // rocks and grass near the view, planet-local; kept until it moves
+	grassB   instBatch
+	sun      lookSun
+	scratch  []rl.Matrix
 
 	bodies  map[protocol.BodyID]*lookBody
 	flora   floraMeshes

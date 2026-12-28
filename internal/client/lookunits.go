@@ -84,6 +84,8 @@ type packedModel struct {
 	groups []lookgen.Group
 	mesh   []packedMesh
 	src    *lookgen.Model
+
+	top, bottom float64
 }
 
 // lookGroups maps the generator's groups to the animation rig's.
@@ -164,6 +166,10 @@ func packModel(m *lookgen.Model) packedModel {
 			out.groups = append(out.groups, lookgen.Group(g))
 			out.mesh = append(out.mesh, packLook(&m.Groups[g]))
 		}
+		for i := range m.Groups[g].V {
+			y := m.Groups[g].V[i].P.Y
+			out.top, out.bottom = math.Max(out.top, y), math.Min(out.bottom, y)
+		}
 	}
 	return out
 }
@@ -224,13 +230,23 @@ func lookDefOrder() []protocol.DefID {
 
 // install uploads a finished detail level.
 func (r *lookRenderer) install(j *lookJob) {
+	for !r.installPart(j) {
+	}
+}
+
+// installPart uploads the next group of a finished detail level, and reports
+// whether that was the last one: the level is then ready to be drawn.
+func (r *lookRenderer) installPart(j *lookJob) bool {
 	l := &j.u.lod[j.lod]
-	for i, g := range j.model.groups {
-		l.groups = append(l.groups, lookGroup{g: g, mesh: j.model.mesh[i].upload()})
+	if i := len(l.groups); i < len(j.model.groups) {
+		l.groups = append(l.groups, lookGroup{g: j.model.groups[i], mesh: j.model.mesh[i].upload()})
+	}
+	if len(l.groups) < len(j.model.groups) {
+		return false
 	}
 	l.ready = true
 	if j.lod == lodRuin {
-		return // no marks, and nothing of it moves
+		return true // no marks, and nothing of it moves
 	}
 	if m := j.model.src; len(j.u.muzzles)+len(j.u.nozzles)+len(j.u.exhausts) == 0 || j.lod == lookgen.LOD1 {
 		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts
@@ -238,22 +254,31 @@ func (r *lookRenderer) install(j *lookJob) {
 	if m := j.model.src; m.BeltLink > 0 && j.lod == lookgen.LOD0 || j.u.belt == 0 {
 		j.u.belt = m.BeltLink
 	}
-	for g := range j.model.src.Groups {
-		for i := range j.model.src.Groups[g].V {
-			y := j.model.src.Groups[g].V[i].P.Y
-			j.u.top, j.u.bottom = math.Max(j.u.top, y), math.Min(j.u.bottom, y)
-		}
-	}
+	j.u.top, j.u.bottom = math.Max(j.u.top, j.model.top), math.Min(j.u.bottom, j.model.bottom)
+	return true
 }
+
+// uploadTris is about how many triangles of new detail go to the graphics card
+// in one frame. A whole model at once took up to 30 ms on an M5 Pro.
+const uploadTris = 12000
 
 // receive uploads detail that finished in the background, a little each frame.
 func (r *lookRenderer) receive() {
-	for range 2 {
-		select {
-		case j := <-r.built:
-			r.install(&j)
-		default:
-			return
+	for tris := 0; tris < uploadTris; {
+		if r.incoming == nil {
+			select {
+			case j := <-r.built:
+				r.incoming = &j
+			default:
+				return
+			}
+		}
+		j := r.incoming
+		if i := len(j.u.lod[j.lod].groups); i < len(j.model.mesh) {
+			tris += j.model.mesh[i].tris
+		}
+		if r.installPart(j) {
+			r.incoming = nil
 		}
 	}
 }
