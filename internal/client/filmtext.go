@@ -152,3 +152,48 @@ func strokeText(s string, size, space, weight float64) *rl.Image {
 }
 
 var filmTextKeep [][]byte
+
+// softened is an image from strokeText with its letters spread into a soft
+// shade, r pixels to each side at a time.
+func softened(img *rl.Image, r int) *rl.Image {
+	r = max(1, r)
+	w0, h0, m := int(img.Width), int(img.Height), 3*r
+	src := rl.LoadImageColors(img)
+	w, h := w0+2*m, h0+2*m
+	a, b := make([]float32, w*h), make([]float32, w*h)
+	for y := range h0 {
+		for x := range w0 {
+			a[(y+m)*w+x+m] = float32(src[y*w0+x].A)
+		}
+	}
+	line := func(n, step, at int) {
+		sum := float32(0)
+		for i := -r; i < n; i++ {
+			if i+r < n {
+				sum += a[at+(i+r)*step]
+			}
+			if i-r-1 >= 0 {
+				sum -= a[at+(i-r-1)*step]
+			}
+			if i >= 0 {
+				b[at+i*step] = sum / float32(2*r+1)
+			}
+		}
+	}
+	for range 3 {
+		for y := range h {
+			line(w, 1, y*w)
+		}
+		a, b = b, a
+		for x := range w {
+			line(h, w, x)
+		}
+		a, b = b, a
+	}
+	pix := make([]byte, w*h*4)
+	for i, v := range a {
+		pix[i*4], pix[i*4+1], pix[i*4+2], pix[i*4+3] = 255, 255, 255, byte(max(0, min(255, v)))
+	}
+	filmTextKeep = append(filmTextKeep, pix)
+	return rl.NewImage(pix, int32(w), int32(h), 1, rl.UncompressedR8g8b8a8)
+}

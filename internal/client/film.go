@@ -130,23 +130,23 @@ type filmEvent struct {
 
 type filmState struct {
 	*Film
-	frame     int     // from 1, of the film
-	t         float64 // film seconds
-	clock     float64 // game seconds, for everything that moves by itself
-	pre       bool
-	trauma    float64
-	delay     *delaySim
-	hand      *FilmHand
-	next      func() (struct{}, bool)
-	events    []filmEvent
-	pipe      io.WriteCloser
-	buf       *bufio.Writer
-	cmd       *exec.Cmd
-	texts     []rl.Texture2D
-	drew      int
-	last      []byte
-	twins     int
-	gameTicks int
+	frame         int     // from 1, of the film
+	t             float64 // film seconds
+	clock         float64 // game seconds, for everything that moves by itself
+	pre           bool
+	trauma        float64
+	delay         *delaySim
+	hand          *FilmHand
+	next          func() (struct{}, bool)
+	events        []filmEvent
+	pipe          io.WriteCloser
+	buf           *bufio.Writer
+	cmd           *exec.Cmd
+	texts, shades []rl.Texture2D
+	drew          int
+	last          []byte
+	twins         int
+	gameTicks     int
 }
 
 // delaySim runs the game one tick ahead of what the client shows, so that
@@ -383,6 +383,9 @@ func (a *App) filmOverlay() {
 			rl.GenTextureMipmaps(&t)
 			rl.SetTextureFilter(t, rl.FilterTrilinear)
 			f.texts = append(f.texts, t)
+			// a soft shade under it, or white letters are lost on white clouds
+			shade := softened(img, int(x.Size*k*0.22))
+			f.shades = append(f.shades, rl.LoadTextureFromImage(shade))
 		}
 	}
 	for i, x := range f.Texts {
@@ -407,6 +410,11 @@ func (a *App) filmOverlay() {
 		px, py := x.X*w-tw/2, x.Y*h-th/2
 		if x.Left {
 			px = x.X * w
+		}
+		s := f.shades[i]
+		sw, sh := float64(s.Width)*grow, float64(s.Height)*grow
+		for range 3 {
+			rl.DrawTexturePro(s, rl.NewRectangle(0, 0, float32(s.Width), float32(s.Height)), rl.NewRectangle(float32(px+tw/2-sw/2), float32(py+th/2-sh/2), float32(sw), float32(sh)), rl.Vector2{}, 0, rl.NewColor(8, 14, 26, byteOf(255*v*al)))
 		}
 		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), float32(t.Height)), rl.NewRectangle(float32(px), float32(py), float32(tw), float32(th)), rl.Vector2{}, 0, rl.NewColor(255, 255, 255, byteOf(255*v*al)))
 		if x.Rule {
