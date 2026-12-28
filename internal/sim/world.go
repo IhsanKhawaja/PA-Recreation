@@ -30,7 +30,7 @@ type Config struct {
 	Subdiv        int     // icosphere subdivision level (used when Freq is 0)
 	Freq          int     // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The moon uses about half (moonFreq).
 	WaterFraction float64 // fraction of cells below sea level, 0..1
-	MetalSpots    int     // number of metal spots on the home planet
+	MetalSpots    int     // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
 	Players       int     // number of players (IDs 1..Players)
 	StartMetal    float64 // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
 
@@ -153,6 +153,17 @@ type World struct {
 	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
+// minClusters is how many metal clusters the home planet needs for players
+// (MN-4): three each, one to start on and two to expand to. For one or two
+// players every map keeps its usual metal. Large has 4 clusters, which left four
+// players no choice of start: some began with no metal in reach.
+func minClusters(players int) int {
+	if players <= 2 {
+		return 0
+	}
+	return 3 * players
+}
+
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
 func New(cfg Config) *World {
 	pcg := rand.NewPCG(cfg.Seed, cfg.Seed^0x9E3779B97F4A7C15)
@@ -167,6 +178,7 @@ func New(cfg Config) *World {
 		Freq:          cfg.Freq,
 		WaterFraction: cfg.WaterFraction,
 		MetalSpots:    cfg.MetalSpots,
+		MinClusters:   minClusters(cfg.Players),
 		Cliffs:        cfg.Cliffs,
 	})
 	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(cfg.Seed, 1)})
