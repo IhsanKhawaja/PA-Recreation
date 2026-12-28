@@ -305,9 +305,10 @@ type Player struct {
 	hold       bool                // non-urgent factory production is held for an urgent build (T19)
 
 	// What the AI knows of the enemy's army (foes.go).
-	foes, foesBuf []foe     // armed enemy units seen lately, by ID (foesBuf: spare, reused)
-	ghostArms     []contact // armed enemy structures out of view, by ID
-	eyes          []eye     // the AI's own units and how far they see, rebuilt on every Think (fog.go)
+	foes, foesBuf []foe      // armed enemy units seen lately, by ID (foesBuf: spare, reused)
+	ghostArms     []contact  // armed enemy structures out of view, by ID
+	walks         []goalWalk // walking distances to recent wave targets (march.go)
+	eyes          []eye      // the AI's own units and how far they see, rebuilt on every Think (fog.go)
 
 	// Fog of war memory (G7, fog.go).
 	starts    []mathx.Vec3 // every player's start position on body 1 (SetStarts), index = ID-1
@@ -1544,12 +1545,15 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		if w.raid {
 			t, _ = p.enemy(w.target)
 		}
-		if dist(t.pos, w.goal) > rerouteDist {
-			n, _, center := p.members(w.n)
-			if n == 0 {
-				continue
-			}
-			p.plotRoute(w, center, t.pos)
+		n, _, center := p.members(w.n)
+		if n == 0 {
+			continue
+		}
+		// A wave waiting for backup stays where it is, whatever its target
+		// does; it gets a new route once it goes on.
+		if dist(t.pos, w.goal) > rerouteDist && w.holdAt == 0 {
+			from, _ := p.nearestMember(w.n, center)
+			p.plotRoute(w, from, t.pos)
 		}
 		to, marching := w.heading(t.pos), w.stop < len(w.stops)
 		var move, focus []protocol.EntityID
@@ -1568,7 +1572,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 			if s.orders > 0 && s.aimID != 0 && s.aimID == p.enemyCmdr.id && p.haveEnemy {
 				continue // already chasing the commander
 			}
-			if marching && s.orders == 0 && s.aimID == 0 && dist(s.aim, to) <= reaimDist && dist(s.pos, to) <= stopReach(w.size) {
+			if marching && s.orders == 0 && s.aimID == 0 && dist(s.aim, to) <= reaimDist && dist(s.pos, to) <= stopReach(n) {
 				continue // at the stop, waiting for the others
 			}
 			if s.orders == 0 || s.aimID != 0 || dist(s.aim, to) > reaimDist {

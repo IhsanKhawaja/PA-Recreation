@@ -23,34 +23,55 @@ const (
 	stopWait    = 25 * 20 // ... or this long after the first tenth arrived (ticks)
 	stopFirst   = 0.1
 	scoutRange  = 350.0 // enemies this close to a wave's stop or its next one are ahead of it
+	maxWalks    = 4
 	rerouteDist = 250.0 // the target moved this far from where the route leads: plan a new one
 
 	// Strength checks. Strengths are health times damage (see strength), so a
 	// ratio of 1.5 is about 22% more units.
 	holdRatio   = 1.5      // a wave goes on only if it is this many times as strong as the enemies known ahead ...
-	holdMax     = 180 * 20 // ... or after waiting this long for the next waves (ticks)
+	holdMax     = 180 * 20 // ... or after waiting this long at a stop for the next waves (ticks)
 	brokenRatio = 0.4      // a wave below this share of the strength of the enemies around it is broken
 	brokenRange = 250.0    // ... within this distance
 )
 
-// route returns the stops of a wave that walks from the cell nearest from to
-// goal: one every legLength along the land path, the last one musterDist
-// before goal. It is empty when goal is closer than that or can't be walked
-// to (the wave then goes straight there).
-func (p *Player) route(from, goal mathx.Vec3) []mathx.Vec3 {
-	start, end := p.loc.Nearest(from.Norm()), p.loc.Nearest(goal.Norm())
-	walk := p.walk
-	if home := p.loc.Nearest(p.base); start != home {
-		walk = p.landDistances(start)
+// goalWalk is the land walk from every cell to a goal cell.
+type goalWalk struct {
+	goal int32
+	walk []float64
+}
+
+// walkTo returns, per cell, the land walk to goal. It keeps the last few
+// goals: every wave after the same target shares one search (about 4 ms).
+func (p *Player) walkTo(goal int32) []float64 {
+	for _, g := range p.walks {
+		if g.goal == goal {
+			return g.walk
+		}
 	}
-	if walk == nil || math.IsInf(walk[end], 1) {
+	if len(p.walks) == maxWalks {
+		p.walks = append(p.walks[:0], p.walks[1:]...)
+	}
+	p.walks = append(p.walks, goalWalk{goal, p.landDistances(goal)})
+	return p.walks[len(p.walks)-1].walk
+}
+
+// route returns the stops of a wave that walks from the cell nearest from to
+// goal: one every legLength along the land path, counted back from the last
+// one, musterDist before goal, so waves after the same target stop at the
+// same distances from it. It is empty when goal is closer than that or can't
+// be walked to (the wave then goes straight there).
+func (p *Player) route(from, goal mathx.Vec3) []mathx.Vec3 {
+	c := p.loc.Nearest(from.Norm())
+	walk := p.walkTo(p.loc.Nearest(goal.Norm()))
+	if math.IsInf(walk[c], 1) || walk[c] <= musterDist {
 		return nil
 	}
-	// Walk back from the goal, always to the neighbor closest to the start,
-	// and note the cells where the next stop is due.
+	// The number of whole legs before the muster point. The first leg may be
+	// up to half as long again: no stop right outside the base.
+	legs := math.Floor(float64(walk[c]-musterDist)/legLength - 0.5)
+	next := musterDist + float64(legLength*max(legs, 0))
 	var stops []mathx.Vec3
-	next := walk[end] - musterDist
-	for c := end; next > 0 && c != start; {
+	for next >= musterDist {
 		best := c
 		for _, n := range p.td.Neighbors[c] {
 			if walk[n] < walk[best] {
@@ -58,19 +79,13 @@ func (p *Player) route(from, goal mathx.Vec3) []mathx.Vec3 {
 			}
 		}
 		if best == c {
-			break
+			break // at the goal
 		}
 		c = best
 		if walk[c] <= next {
 			stops = append(stops, p.td.Cells[c].Scale(p.td.Radius))
 			next -= legLength
-			if next < legLength/2 {
-				break // the first leg may be longer: no stop right outside the base
-			}
 		}
-	}
-	for i, j := 0, len(stops)-1; i < j; i, j = i+1, j-1 {
-		stops[i], stops[j] = stops[j], stops[i]
 	}
 	return stops
 }
@@ -85,11 +100,25 @@ func (w *wave) heading(t mathx.Vec3) mathx.Vec3 {
 
 // plotRoute gives wave w the stops of its way to goal.
 func (p *Player) plotRoute(w *wave, from, goal mathx.Vec3) {
-	w.stops, w.stop, w.stopAt, w.goal = p.route(from, goal), 0, 0, goal
+	w.stops, w.stop, w.stopAt, w.holdAt, w.goal = p.route(from, goal), 0, 0, 0, goal
 }
 
 // stopReach is how close to a stop a unit of a wave of n units has arrived.
 func stopReach(n int) float64 { return stopRadius + float64(stopPerUnit*math.Sqrt(float64(n))) }
+
+// nearestMember is the position of the unit of wave n closest to center (the
+// mean position itself can be over water). ok is false for an empty wave.
+func (p *Player) nearestMember(n int, center mathx.Vec3) (pos mathx.Vec3, ok bool) {
+	best := 0.0
+	for i := range p.army {
+		if s := &p.army[i]; s.role == roleWave && s.wave == n {
+			if d := dist(s.pos, center); !ok || d < best {
+				pos, best, ok = s.pos, d, true
+			}
+		}
+	}
+	return pos, ok
+}
 
 // gather is wave w's unit count and metal, and the metal and strength of
 // the units within r of pos (r = stopReach).
@@ -113,7 +142,7 @@ func (p *Player) gather(w *wave, at mathx.Vec3) (n int, all, here float64, power
 // march moves each wave on to its next stop once stopShare of its metal is at
 // the current one, or stopWait after the first units got there. A wave that
 // is weaker than the enemies known around it and its next stop waits for the
-// waves behind it to join, for at most holdMax.
+// waves behind it to join, for at most holdMax per stop.
 func (p *Player) march(cmds []protocol.Command) []protocol.Command {
 	for wi := range p.active {
 		w := &p.active[wi]
@@ -163,14 +192,16 @@ func (p *Player) march(cmds []protocol.Command) []protocol.Command {
 }
 
 // join merges wave w, gathered at its stop at, into another wave that waits
-// within r of it. It reports whether it did.
+// for more within half a leg (plus r) of it; w's units then walk to that
+// wave's stop. It reports whether it did.
 func (p *Player) join(w *wave, at mathx.Vec3, r float64) bool {
 	for i := range p.active {
 		o := &p.active[i]
-		if o.n == w.n || o.raid || w.raid || o.holdAt == 0 || o.stop >= len(o.stops) || dist(o.stops[o.stop], at) > r {
+		if o.n == w.n || o.raid || w.raid || o.holdAt == 0 || o.stop >= len(o.stops) || dist(o.stops[o.stop], at) > legLength/2+r {
 			continue
 		}
 		p.merge(w, o)
+		p.lastReaim = 0
 		return true
 	}
 	return false

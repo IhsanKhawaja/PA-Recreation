@@ -52,17 +52,54 @@ func TestAIRouteStops(t *testing.T) {
 	if w.goal != sc.unit(1).Pos {
 		t.Fatalf("route leads to %v, want the enemy commander at %v", w.goal, sc.unit(1).Pos)
 	}
-	at := func(pos mathx.Vec3) float64 { return p.walk[p.loc.Nearest(pos.Norm())] }
-	last := 0.0
-	for i, s := range w.stops {
-		d := at(s)
-		if math.IsInf(d, 1) || d <= last || i > 0 && math.Abs(d-last-legLength) > 40 {
-			t.Errorf("stop %d is %.0f from the base after %.0f, want a leg of %v", i, d, last, legLength)
-		}
-		last = d
+	walk := p.walkTo(p.loc.Nearest(w.goal.Norm()))
+	left := func(pos mathx.Vec3) float64 { return walk[p.loc.Nearest(pos.Norm())] }
+	if first := left(sc.base) - left(w.stops[0]); first < legLength/2-40 || first > legLength*3/2+40 {
+		t.Errorf("the first leg is %.0f, want about %v", first, legLength)
 	}
-	if left := at(w.goal) - last; math.Abs(left-musterDist) > 40 {
-		t.Errorf("last stop %.0f before the goal, want %v", left, musterDist)
+	for i, s := range w.stops {
+		if want := musterDist + legLength*float64(len(w.stops)-1-i); math.Abs(left(s)-want) > 40 {
+			t.Errorf("stop %d is %.0f before the goal, want %v", i, left(s), want)
+		}
+	}
+}
+
+// Survivors standing a little off their stop don't wait there forever: they
+// are sent on to it or count as arrived (a wave used to stall between the
+// two, see the review of AI-2).
+func TestAIWaveNeverStalls(t *testing.T) {
+	sc, p, wave := marchScene(t)
+	p.active[0].size = 300 // a horde that lost nearly everyone on the way
+	stop := p.active[0].stops[0]
+	side := stop.Norm().AnyPerp().Scale(170)
+	sc.put(wave, stop.Add(side), 0)
+	got := army(p.Think(sc.snap(reaimEvery)))
+	if p.active[0].stop == 0 && (len(got) != 1 || !slices.Equal(got[0].Units, wave)) {
+		t.Fatalf("idle units off their stop got no orders: %+v", got)
+	}
+}
+
+// A wave that waits for backup stays at its stop when its target moves.
+func TestAIWaitingWaveKeepsItsStop(t *testing.T) {
+	sc, p, wave := marchScene(t)
+	w := &p.active[0]
+	w.stop = len(w.stops) - 1
+	sc.put(wave, w.stops[w.stop], 0)
+	for i := range 30 {
+		sc.add(1, protocol.EntityID(500+i), defs.VehicleTank, w.goal, 0)
+	}
+	// The AI has seen them: put one scout next to the enemy commander.
+	sc.add(2, 900, defs.VehicleAA, w.goal, 1)
+	p.Think(sc.snap(reaimEvery))
+	if p.active[0].holdAt == 0 {
+		t.Fatalf("want the wave to wait for backup, got %+v", p.active[0])
+	}
+	stop := p.active[0].stops[p.active[0].stop]
+	sideways := stop.Cross(sc.unit(1).Pos).Norm().Scale(275)
+	sc.unit(1).Pos = sc.unit(1).Pos.Add(sideways).Norm().Scale(sc.td.Radius)
+	got := army(p.Think(sc.snap(2 * reaimEvery)))
+	if p.active[0].holdAt == 0 || len(got) != 0 {
+		t.Fatalf("the waiting wave left its stop: %+v, %+v", p.active[0], got)
 	}
 }
 

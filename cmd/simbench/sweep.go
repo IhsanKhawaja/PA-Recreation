@@ -360,9 +360,9 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 				if limited(p.Metal) {
 					r.players[pi].metalLimited++
 				}
-				r.players[pi].earned += p.Metal.Income * sim.TickDT
+				r.players[pi].earned += float64(p.Metal.Income * sim.TickDT)
 				if m := p.Metal; m.Stored >= m.Capacity && m.Income > m.Demand {
-					r.players[pi].wasted += (m.Income - m.Demand) * sim.TickDT
+					r.players[pi].wasted += float64((m.Income - m.Demand) * sim.TickDT)
 				}
 			}
 			r.players[pi].kills = p.Kills

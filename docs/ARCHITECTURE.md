@@ -540,9 +540,9 @@ without the client importing the sim.
     defend and retreat units plus turrets within 300) also recalls wave units, except those within 200
     of the enemy commander. Recalled units come off their wave's size, so they don't count as losses.
   - *March* (AI-2, `march.go`): a wave walks its land route in legs of 350 (`route`, from the walking
-    distances) with the last stop 400 before the target. At each stop it waits until 80% of its metal has
+    distances to the target, one search shared by the waves after it) with the last stop 400 before the target. At each stop it waits until 80% of its metal has
     arrived, at most 25 s. If the enemies it knows of around that stop and the next are more than its own
-    strength / 1.5, it waits for the next waves, which join it there, for at most 3 minutes.
+    strength / 1.5, it waits for the next waves, which join it there, for at most 3 minutes per stop.
   - *Memory* (`foes.go`): armed enemy units count for 45 s after they were last in view, unless the AI
     looks at the spot and it is empty; turrets count for as long as their ghost lasts.
   - *Launch:* home units leave as a wave (480 metal first, then what the AI earns in 60 s and at least
