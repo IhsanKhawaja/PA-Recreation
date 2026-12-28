@@ -1362,3 +1362,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** when frames come later than 60 a second, High draws fewer extra pixels (steps of a quarter, down to one for one), and takes them back when there is time (`internal/client/easeoff.go`). Units, light and effects stay the same; edges are a little less smooth meanwhile. If fewer pixels do not help, the processor is what is slow, and they come straight back.
 - **Limits:** with a frame rate cap a frame never tells how much room is left, so going back up is a try. A miss costs about a fifth of a second and is tried half as often each time.
 - **Steering:** none during the task.
+
+## 2026-12-28 - High's shadows without the waste
+- **Task:** fifth fix after the horde test. High draws the scene twice from the sun, into a tight and a wide shadow map, and nearly everything went into both. Each lit pixel then read 12 points of one or both maps.
+- **Worked:** units, ground and plants now go only into the map that is asked about them, and the ground's night side into neither (`internal/client/lookcast.go`). In the shaders five points around the rim are read first, and the other seven only where those disagree, which is at the edges of shadows. Stills of the same moment match main's: 0.01% of the pixels differ by more than 8 of 255.
+- **Steering:** none during the task.
