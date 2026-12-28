@@ -328,7 +328,7 @@ func TestWeaponStats(t *testing.T) {
 		t.Errorf("only %d armed defs; the commander, turret and 8 combat units should all be armed", armed)
 	}
 	hitsAir := func(id protocol.DefID) bool { return Get(id).Weapon.TargetLayers.Has(protocol.LayerAir) }
-	for _, id := range []protocol.DefID{DefenseTurret, BotRaider, BotHeavy, VehicleTank, AirBomber} {
+	for _, id := range []protocol.DefID{Commander, DefenseTurret, BotRaider, BotHeavy, VehicleTank, AirBomber} {
 		if hitsAir(id) {
 			t.Errorf("%s should not hit air", id)
 		}
@@ -339,8 +339,8 @@ func TestWeaponStats(t *testing.T) {
 			t.Errorf("%s targets %v, want air only", id, f.Layers())
 		}
 	}
-	if !hitsAir(Commander) || !hitsAir(NavalFrigate) {
-		t.Error("commander and frigate should hit air")
+	if !hitsAir(NavalFrigate) || !Get(Commander).Special.TargetLayers.Has(protocol.LayerAir) {
+		t.Error("the frigate and the Uber Cannon should hit air")
 	}
 }
 

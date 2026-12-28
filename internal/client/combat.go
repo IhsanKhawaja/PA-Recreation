@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -250,6 +251,9 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, radius func(protocol.DefID) 
 		r := radius(u.Def)
 		up := u.Pos.Norm()
 		fx = append(fx, effect{body: u.Body, local: u.Pos.Add(up.Scale(r)), size: r * 2, life: deathLife, death: true})
+		if b := defs.Get(u.Def); b != nil && b.Blast.Radius > 0 {
+			fx = append(fx, effect{body: u.Body, local: u.Pos, size: b.Blast.Radius * 0.6, life: 2 * deathLife, death: true})
+		}
 	})
 	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
 		if hidden != nil && hidden(p.Body, p.Pos, p.Owner) {

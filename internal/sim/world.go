@@ -100,6 +100,10 @@ type Player struct {
 	// Hash. Before the first tick it reads as 1 (see Snapshot).
 	Eff    econ.Result
 	effSet bool // Eff was computed at least once
+
+	// Energy its weapons used this tick, and the average per second over the
+	// last few seconds (R4, special.go). Read only by Snapshot, so not hashed.
+	shotEnergy, shotRate float64
 }
 
 // World is the entire simulation state.
@@ -210,6 +214,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
+//	updateBlasts       special.go   death explosions of units with Health <= 0 (R3)
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
 //	updateGameOver     gameover.go  dead commanders eliminate their owner; last one standing wins
 //	updateBodies       bodies.go    after tick++: orbits from the tick, other bodies integrate Vel
@@ -228,8 +233,10 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateEconomy()
 	w.updateConstruction()
 	w.updateProjectiles()
+	w.updateBlasts() // special.go: what dies with a bang takes others along
 	w.removeDead()
 	w.updateGameOver()
+	w.updateShotRates()
 	w.tick++
 	w.updateBodies(true)  // bodies.go: orbits are placed for the new tick
 	w.maybeUpdateVision() // visibility.go: fog of war grids, every vision.Interval ticks (G7)

@@ -97,6 +97,10 @@ type combatState struct {
 	alert    protocol.EntityID
 	alertTTL int32
 
+	special int32 // ticks until the special weapon can fire again (special.go)
+	tried   bool  // the special shot at the front of the orders has walked toward its target already
+	blown   bool  // its death explosion went off (updateBlasts, within the tick it died)
+
 	killedBy protocol.PlayerID // owner of the hit that took Health to <= 0 (0 = alive, or destroyed without a killer)
 
 	// facing (A3) is the body facing of a strafing unit: a moving
@@ -130,6 +134,11 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(uint64(c.focus))
 	u64(uint64(c.hitBy)<<32 | uint64(c.alert))
 	u64(uint64(uint32(c.burst))<<32 | uint64(uint32(c.alertTTL)))
+	s := uint64(uint32(c.special)) << 1
+	if c.tried {
+		s |= 1
+	}
+	u64(s)
 	u64(math.Float64bits(c.engageLeash))
 }
 
@@ -259,9 +268,12 @@ func (g *combatGrid) seek(from int, key uint64) int {
 // validTarget reports whether u's weapon may shoot t at all (ignoring range):
 // an enemy, alive, on the same body, on a layer the weapon targets. Units in
 // interplanetary transit (Body 0) are on no body: they neither shoot nor get shot.
-func validTarget(u, t *Unit) bool {
+func validTarget(u, t *Unit) bool { return canHit(u, &u.Def.Weapon, t) }
+
+// canHit is validTarget for any of u's weapons.
+func canHit(u *Unit, wp *defs.Weapon, t *Unit) bool {
 	return t != nil && t != u && t.Owner != u.Owner && t.Health > 0 && t.Body == u.Body && t.Body != 0 &&
-		u.Def.Weapon.TargetLayers.Has(t.Layer)
+		wp.TargetLayers.Has(t.Layer)
 }
 
 // inRange reports whether t is within u's weapon range: 3D distance between
@@ -443,6 +455,10 @@ func (w *World) updateCombat() {
 		if u.Health <= 0 {
 			continue // dies at the end of this Step
 		}
+		aiming := false // turning to fire the special weapon (special.go)
+		if u.Def.Special.Range > 0 {
+			aiming = w.updateSpecial(u)
+		}
 		forced := w.updateAttackOrder(u)
 		if u.Def.Weapon.Range <= 0 || u.Built < 1 {
 			c.target = 0
@@ -482,8 +498,10 @@ func (w *World) updateCombat() {
 			if c.burst > 0 { // a burst cut short still needs its reload
 				c.burst, c.cooldown = 0, reloadTicks(u.Def.Weapon.Reload)
 			}
-			w.idleFacing(u)
-		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
+			if !aiming {
+				w.idleFacing(u)
+			}
+		} else if !aiming && w.face(u, w.Unit(c.target)) && c.cooldown == 0 && w.pay(u.Owner, &u.Def.Weapon) {
 			w.fire(u, w.Unit(c.target))
 			c.cooldown = nextShot(&u.Def.Weapon, &c.burst)
 		}
@@ -881,7 +899,7 @@ func (w *World) removeDead() {
 	for _, u := range w.Units {
 		for i := 0; i < len(u.Orders); {
 			o := u.Orders[i]
-			if (o.Kind == OrderAttack || o.Kind == OrderEngage || o.Kind == OrderMove && o.Target != 0) && isDead(o.Target) {
+			if (o.Kind == OrderAttack || o.Kind == OrderEngage || o.Kind == OrderSpecial || o.Kind == OrderMove && o.Target != 0) && isDead(o.Target) {
 				u.Orders = slices.Delete(u.Orders, i, i+1)
 				if i == 0 {
 					u.move = moveState{}

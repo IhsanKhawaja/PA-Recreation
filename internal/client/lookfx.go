@@ -83,6 +83,7 @@ const (
 	shotLance                    // the satellite's beam
 	shotBomb
 	shotMortar // an arcing shell that trails smoke
+	shotUber   // the commander's Uber Cannon: a ball of light
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
@@ -280,6 +281,40 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 	}
 }
 
+// blast is a death explosion that reaches reach: a flash, a wall of dust
+// running outward, and a rolling cloud (R3).
+func (f *lookFX) blast(body protocol.BodyID, p mathx.Vec3, reach, floor float64, slope mathx.Vec3) {
+	up := p.Norm()
+	c := up.Scale(floor + reach*0.06)
+	f.add(puff{kind: fxFlash, body: body, p: c, s0: reach * 0.7, s1: reach * 1.3, life: 0.35, col: white3, a: 1})
+	f.add(puff{kind: fxGlow, body: body, p: c, s0: reach * 1.5, s1: reach * 1.1, life: 1.6, col: colFireLight, a: 0.8})
+	f.light(lamp{body: body, p: up.Scale(floor + reach*0.25), col: [3]float32{90, 60, 34}, reach: reach * 1.6, life: 1.4})
+	g := up.Scale(floor + 0.3)
+	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.08, s1: reach, life: 0.9, a: 1})
+	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.04, s1: reach * 0.6, life: 1.3, age: -0.12, a: 1})
+	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.16), axis: slope, s0: reach * 0.3, s1: reach * 0.3, life: 45, a: 1})
+	side := up.AnyPerp().Norm()
+	for range f.count(70) {
+		d := rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side)
+		f.add(puff{kind: fxSmoke, body: body, p: g.Add(d.Scale(reach * f.span(0.05, 0.2))), v: d.Scale(reach * f.span(0.5, 0.9)).Add(up.Scale(f.span(2, 7))),
+			s0: reach * 0.05, s1: reach * f.span(0.1, 0.18), life: f.span(1.4, 2.8), drag: 1.1, col: colDust, a: 0.6, floor: floor})
+	}
+	for range f.count(60) {
+		q := c.Add(f.ball().Scale(reach * 0.13))
+		f.add(puff{kind: fxFire, body: body, p: q, v: q.Sub(c).Scale(1.6).Add(up.Scale(reach * f.span(0.1, 0.32))), s0: reach * 0.06, s1: reach * f.span(0.12, 0.22),
+			life: f.span(0.8, 1.7), age: -f.rnd() * 0.2, drag: 1.5, col: white3, a: 1, floor: floor})
+	}
+	for i := range f.count(50) { // the column and its cap
+		h := reach * f.span(0.05, 0.5)
+		q := up.Scale(floor + h).Add(f.ball().Scale(reach * (0.04 + 0.2*h/reach)))
+		f.add(puff{kind: fxSmoke, body: body, p: q, v: up.Scale(reach * f.span(0.05, 0.13)), s0: reach * 0.08, s1: reach * f.span(0.18, 0.28),
+			life: f.span(3, 6), age: -0.25 - 0.012*float64(i), drag: 0.5, col: colSmokeDark, a: 0.7, floor: floor})
+	}
+	for range f.count(90) {
+		f.add(puff{kind: fxSpark, body: body, p: c, v: f.ball().Add(up.Scale(0.5)).Scale(reach * 0.8), s0: 0.35, s1: 0.1, life: f.span(0.7, 2), drag: 0.6, fall: 26, a: 1})
+	}
+}
+
 // hit is a shot landing.
 func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float64, slope mathx.Vec3, team [3]float32) {
 	up := p.Norm()
@@ -383,6 +418,9 @@ func (f *lookFX) note(a *App) {
 		r := a.unitRadius(u.Def)
 		lay := a.catalog[u.Def].Layer
 		grounded := lay == protocol.LayerLand
+		if b := a.catalog[u.Def].BlastRadius; b > 0 {
+			f.blast(u.Body, u.Pos, b, floorAt(u.Body, u.Pos), a.slopeAt(u.Body, u.Pos))
+		}
 		f.explode(u.Body, u.Pos.Add(u.Pos.Norm().Scale(r*0.6)), r, floorAt(u.Body, u.Pos), a.slopeAt(u.Body, u.Pos), grounded, u.Owner)
 	})
 	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
@@ -404,6 +442,9 @@ func (f *lookFX) note(a *App) {
 		s, ok := f.shots[p.ID]
 		if !ok {
 			s = a.styleOf(p.From)
+			if p.Special {
+				s.style, s.power = shotUber, 4.5
+			}
 		} else {
 			s.step = p.Pos.Sub(s.at)
 		}
@@ -706,6 +747,11 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 		case shotShell:
 			f.now(fxShot, w.Sub(dir.Scale(2.6*k)), dir.Scale(2.6*k), 0.30*k, colFireLight, 1, 0, 0)
 			f.now(fxGlow, w, dir, 1.3*k, colFireLight, 0.55, 0, 0)
+		case shotUber:
+			f.now(fxGlow, w, dir, 9, colIon, 0.8, 0, 0)
+			f.now(fxGlow, w, dir, 4.5, white3, 1, 0, 0)
+			f.now(fxShot, w.Sub(dir.Scale(7)), dir.Scale(7), 1.1, colIon, 1, 0, 0)
+			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1.6, 0.2)
 		case shotMortar:
 			f.now(fxShot, w.Sub(dir.Scale(1.6*k)), dir.Scale(1.6*k), 0.42*k, colHot, 1, 0, 0)
 			f.now(fxGlow, w, dir, 1.7*k, colFireLight, 0.7, 0, 0)

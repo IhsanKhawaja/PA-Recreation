@@ -98,6 +98,9 @@ const (
 
 	// G14 (additive).
 	CmdPatrol // Units wander inside the circle (Pos, Radius) on Body, engaging like attack-move; factories (Units) get it as a patrol rally point
+
+	// R3 (additive).
+	CmdSpecial // Units fire their special weapon once, at Target or else at the ground at Pos on Body, then carry on with their orders
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -180,6 +183,7 @@ const (
 	OrderEngage               // walking toward enemy Target it spotted (inserted by the sim, not the player; Pos = its position)
 	OrderFollow               // follow own unit Target (Pos = its current position) (G5)
 	OrderPatrol               // wander inside the circle (Pos, Radius), engaging enemies; never completes (G14)
+	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (R3)
 )
 
 func (k OrderKind) String() string {
@@ -200,6 +204,8 @@ func (k OrderKind) String() string {
 		return "follow"
 	case OrderPatrol:
 		return "patrol"
+	case OrderSpecial:
+		return "special"
 	}
 	return "none"
 }
@@ -228,6 +234,8 @@ type ProjectileState struct {
 
 	From   DefID   // what fired it (R2b, for how it looks and sounds)
 	Splash float64 // radius it hurts around where it lands; 0 = only what it hits (R2b)
+
+	Special bool // From's special weapon fired it (R3)
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -312,6 +320,11 @@ type Resource struct {
 	// resource this tick: min(1, supply/demand) once storage is empty, else 1
 	// (P1, for the U3 resource bar). 1 when nothing is throttled.
 	Efficiency float64
+
+	// Weapons is the stored energy weapons use per second, averaged over the
+	// last few seconds (R4). It comes straight out of Stored, so it is not
+	// part of Demand. Energy only.
+	Weapons float64
 }
 
 // TerrainData is a body's static terrain. It is produced once per body at startup
@@ -418,4 +431,8 @@ type DefInfo struct {
 	WeaponDPS      float64   // damage per second of its weapon
 	WeaponRange    float64   // world units
 	TargetLayers   LayerMask // layers its weapon can hit
+
+	SpecialRange  float64 // range of its special weapon, fired with CmdSpecial; 0 = none (R3)
+	SpecialEnergy float64 // stored energy each special shot takes
+	BlastRadius   float64 // how far its death explosion reaches; 0 = none (R3)
 }

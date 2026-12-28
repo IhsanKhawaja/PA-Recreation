@@ -206,7 +206,7 @@ func TestGameOverDeterministic(t *testing.T) {
 func TestOutcomeFrozenAfterGameOver(t *testing.T) {
 	w := gameWorld(t)
 	c1 := cmdr(w, 1)
-	bot1 := spawn(t, w, defs.BotRaider, 1, c1.Pos.Norm())
+	bot1 := spawn(t, w, defs.BotRaider, 1, at(w, c1.Pos.Norm(), 200, 0)) // clear of the commander's blast
 	cmdr(w, 2).Health = 0
 	w.Step(nil)
 	if over, winner, _ := w.GameOver(); !over || winner != 1 {

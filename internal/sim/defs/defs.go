@@ -101,6 +101,14 @@ type Def struct {
 	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
 	Weapon         Weapon // zero value = unarmed
 
+	// Special (R3) is a second weapon that fires only on orders
+	// (protocol.CmdSpecial, sim/special.go), one shot each. Zero = none.
+	Special Weapon
+
+	// Blast (R3) is the explosion when it dies: like splash, but it hurts
+	// friends too. Zero = none.
+	Blast Blast
+
 	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
 	// its own: the unit fires in any direction while moving and its hull
 	// follows its movement. A fixed weapon (false) points where the body
@@ -169,9 +177,19 @@ type Weapon struct {
 	Burst    int
 	BurstGap float64
 
+	// EnergyPerShot (R4) is taken from the owner's stored energy for every
+	// shot. Without that much in storage the weapon doesn't fire.
+	EnergyPerShot float64
+
 	// Muzzle (C1) is where shots leave the weapon, so they start at the
 	// barrel tip rather than the unit's center. Zero = the unit's origin.
 	Muzzle Muzzle
+}
+
+// Blast is a death explosion: Damage within Full of it, falling off to nothing
+// at Radius.
+type Blast struct {
+	Damage, Radius, Full float64
 }
 
 // Muzzle (C1, sim/combat.go muzzlePos) places a weapon's barrel tip relative
@@ -271,16 +289,19 @@ func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e
 
 // All is the definitions table, in a fixed order (menus and catalogs follow it).
 var All = []Def{
-	// Commander: R3 owns its loadout (Uber Cannon etc.); R2 sets PA's HP,
-	// speed, build arm, economy and main gun (80 DPS, range 100).
+	// Commander: PA's HP, speed, build arm, economy, main gun (80 DPS, range
+	// 100, ground and sea), Uber Cannon and death explosion (R3).
 	{
 		ID: Commander, Name: "Commander", Kind: unit, Layer: land, Chassis: protocol.ChassisSphere,
 		Radius: 9, MaxHealth: 12500, Speed: 8, TurnRate: turnStd, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
 		BuildRate: 30, BuildRange: 45, Builds: structureMenu, EnergyPerMetal: 58,
-		Production:   cost(20, 2000),
-		Storage:      cost(1500, 45000),
-		Weapon:       Weapon{Damage: 80, Range: 100, Reload: 1, ProjectileSpeed: 160, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		Production: cost(20, 2000),
+		Storage:    cost(1500, 45000),
+		Weapon:     Weapon{Damage: 80, Range: 100, Reload: 1, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		Special: Weapon{Damage: 700, Range: 100, Reload: 4, ProjectileSpeed: 100, TargetLayers: anyLayer, Splash: 700, SplashRadius: 20, SplashFull: 5, EnergyPerShot: 10000,
+			Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
+		Blast:        Blast{Damage: 3000, Radius: 130, Full: 30},
 		SightRange:   130, // 1.3 × range: how far it engages (ASKS: sight ranges)
 		VisionRadius: 150, // PA commander vision_radius (PA_UNITS §2), before VisionScale
 	},
@@ -424,7 +445,7 @@ var All = []Def{
 		ID: AirBomber, Name: "Anvil", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
 		Radius: 6, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(320, 0),
-		Weapon:     Weapon{Damage: 75, Range: 50, Reload: 4.25, ProjectileSpeed: 80, TargetLayers: surface, Splash: 50, SplashRadius: 12, SplashFull: 1, Scatter: 6, Burst: 6, BurstGap: 0.15, Muzzle: Muzzle{Height: 1.5}},
+		Weapon:     Weapon{Damage: 75, Range: 50, Reload: 4.25, ProjectileSpeed: 80, TargetLayers: surface, Splash: 50, SplashRadius: 12, SplashFull: 1, Scatter: 6, Burst: 6, BurstGap: 0.15, EnergyPerShot: 75, Muzzle: Muzzle{Height: 1.5}},
 		SightRange: 65,
 	},
 
@@ -543,6 +564,7 @@ func Info(d *Def) protocol.DefInfo {
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
+		SpecialRange: d.Special.Range, SpecialEnergy: d.Special.EnergyPerShot, BlastRadius: d.Blast.Radius,
 	}
 }
 
@@ -668,13 +690,35 @@ func checkWeapon(d *Def) error {
 		if w.Damage != 0 || w.Reload != 0 || w.ProjectileSpeed != 0 || w.TargetLayers != 0 || w.Muzzle != (Muzzle{}) || d.SightRange != 0 || d.Turreted {
 			return fmt.Errorf("%s: weapon stats, sight range or turret without a weapon range", d.ID)
 		}
+		if d.Special != (Weapon{}) {
+			return fmt.Errorf("%s: a special weapon needs a main one", d.ID)
+		}
 		return nil
+	}
+	if b := d.Blast; b.Damage < 0 || (b.Damage > 0) != (b.Radius > 0) || b.Full < 0 || b.Full > b.Radius {
+		return fmt.Errorf("%s: death explosion %+v needs damage and a radius", d.ID, b)
+	}
+	if d.Special != (Weapon{}) {
+		if d.Special.Range <= 0 {
+			return fmt.Errorf("%s: a special weapon needs a range", d.ID)
+		}
+		if err := checkStats(d, &d.Special); err != nil {
+			return err
+		}
 	}
 	if d.Kind == protocol.DefStructure && !d.Turreted {
 		return fmt.Errorf("%s: armed structures cannot turn, so their weapon must be Turreted", d.ID)
 	}
 	if d.SightRange < w.Range {
 		return fmt.Errorf("%s: sight range %v must be at least the weapon range %v", d.ID, d.SightRange, w.Range)
+	}
+	return checkStats(d, &w)
+}
+
+// checkStats checks one armed weapon of d by itself.
+func checkStats(d *Def, w *Weapon) error {
+	if w.EnergyPerShot < 0 {
+		return fmt.Errorf("%s: negative energy per shot", d.ID)
 	}
 	if w.Damage <= 0 || w.Reload <= 0 {
 		return fmt.Errorf("%s: armed, so damage %v and reload %v must be positive", d.ID, w.Damage, w.Reload)

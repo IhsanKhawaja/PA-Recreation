@@ -87,6 +87,7 @@ and an AI opponent.
 | A, then left or right click | Attack-move |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
+| D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | S | Stop |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
@@ -95,7 +96,7 @@ and an AI opponent.
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, Enter, Tab,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, D, Enter, Tab,
 arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
 `<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
 

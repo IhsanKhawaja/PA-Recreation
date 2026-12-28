@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"strings"
@@ -80,6 +81,35 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 62, 20, planes...)
 		s.look(-20, 55, -120, 15, 0)
 		s.play(2.2)
+	}},
+	// The commander's Uber Cannon on its way into a crowd (R3).
+	{"uber", func(s *stage) {
+		c := s.put(defs.Commander, s.me, -45, 0, 40, 0)
+		for i := range 30 {
+			s.put(defs.BotRaider, s.enemy, 38+float64(i%6)*8, float64(i/6)*8-16, -45, 0)
+		}
+		s.look(-95, 34, -70, 10, 4)
+		s.play(0.5)
+		s.w.Player(s.me).Energy.Stored = 45000
+		d := s.dir(56, 0)
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{c}, Body: 1, Pos: d.Scale(s.w.Bodies[0].Radius)}})
+		s.play(0.55)
+	}},
+	// A commander going up, with both armies around it (R3).
+	{"blast", func(s *stage) {
+		c := s.put(defs.Commander, s.me, 0, 0, 40, 0)
+		for i := range 36 {
+			a := float64(i) * math.Pi / 18
+			r := 45 + float64(i%3)*38
+			who := s.enemy
+			if i%6 == 0 {
+				who = s.me
+			}
+			s.put(defs.VehicleTank, who, r*math.Cos(a), r*math.Sin(a), 0, 0)
+		}
+		s.look(-40, 85, -235, 0, 10)
+		s.play(0.3)
+		s.w.Unit(c).Health = 1
 	}},
 }
 

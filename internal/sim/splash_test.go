@@ -23,7 +23,7 @@ func TestSplash(t *testing.T) {
 	plane := spawn(t, w, defs.AirBomber, 2, at(w, base, 0, 0))
 	wp := &defs.Weapon{Damage: 1, Range: 50, Splash: 100, SplashRadius: 16, SplashFull: 2, TargetLayers: protocol.MaskOf(protocol.LayerLand)}
 	w.buildCombatGrid()
-	w.splash(wp, 1, hitCenter(near), nil, 1, 0)
+	w.splash(wp, 1, hitCenter(near), nil, 1, 1, 0)
 	lost := func(u *Unit) float64 { return u.Def.MaxHealth - u.Health }
 	if lost(near) != 100 {
 		t.Errorf("the unit at the impact lost %v, want all 100", lost(near))
@@ -35,7 +35,7 @@ func TestSplash(t *testing.T) {
 	if lost(far) != 0 || lost(friend) != 0 || lost(plane) != 0 {
 		t.Errorf("splash hurt out of range %v, a friend %v, the air %v", lost(far), lost(friend), lost(plane))
 	}
-	w.splash(wp, 1, hitCenter(near), near, 1, 0)
+	w.splash(wp, 1, hitCenter(near), near, 1, 1, 0)
 	if lost(near) != 100 {
 		t.Errorf("splash hit the unit that took the direct hit again (%v)", lost(near))
 	}
@@ -106,6 +106,8 @@ func TestBurstCutShortReloads(t *testing.T) {
 	for range reloadTicks(wp.Reload) {
 		w.Step(nil)
 	}
+	spawn(t, w, defs.EnergyStorage, 1, at(w, base, -80, 0))
+	w.Players[0].Energy.Stored = 1e5
 	spawn(t, w, defs.MetalExtractor, 2, at(w, base, 10, 0))
 	shots := 0
 	for range 2 * TickRate {
@@ -162,6 +164,8 @@ func TestLobbersOutrangeLaserTowers(t *testing.T) {
 func bombRun(t *testing.T, n int, gap float64) int {
 	w, base := flatWorld()
 	bomber := spawn(t, w, defs.AirBomber, 1, at(w, base, -60, 0))
+	spawn(t, w, defs.EnergyStorage, 1, at(w, base, -90, 0))
+	w.Players[0].Energy.Stored = 1e5
 	var bots []protocol.EntityID
 	side := int(math.Ceil(math.Sqrt(float64(n))))
 	for i := range n {
@@ -236,6 +240,6 @@ func BenchmarkSplash(b *testing.B) {
 	w.buildCombatGrid()
 	wp, c := &defs.Get(defs.AirBomber).Weapon, at(w, base, 110, 110).Scale(505)
 	for b.Loop() {
-		w.splash(wp, 1, c, nil, 1, 0)
+		w.splash(wp, 1, c, nil, 1, 1, 0)
 	}
 }

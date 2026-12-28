@@ -88,6 +88,9 @@ func (w *World) refreshIncome() {
 	}
 }
 
+// Player returns the player with id, or nil (screenshot stages and tools).
+func (w *World) Player(id protocol.PlayerID) *Player { return w.player(id) }
+
 // player returns the player with id, or nil.
 func (w *World) player(id protocol.PlayerID) *Player {
 	for i := range w.Players {
