@@ -1481,7 +1481,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 ## 2026-12-28 07:30 — The first launch picks a quality
 - **Session/branch:** client/first-quality (cloud thread)
 - **What was built:** On the first launch, before there is a settings file, the game times itself for two seconds on the battle behind the main menu. If a frame takes more than 12 ms of work on High, it goes to Low, says so on the menu, and saves that like a choice made in Settings. Starting a match or changing a setting first ends the test.
-- **What worked:** It times the work and not the wait for the display, so a 60 Hz screen doesn't make a quick computer look slow.
+- **What worked:** It times the work and not the wait for the display, so a 60 Hz screen doesn't make a quick computer look slow. On the Mac (M5 Pro) five first launches took 7.5 to 8.0 ms and stayed on High, three seconds after the window opened. Its big battles run at 127 FPS and up, so a computer right at the limit still has about 80.
 - **What went wrong:** raylib has no "wait for the graphics card" call, so the test reads the picture back, twice: the second read tells what reading itself costs.
 - **How I steered / corrected the agent:** none, overnight round.
 
