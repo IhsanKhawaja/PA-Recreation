@@ -1350,3 +1350,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checks:** sweep 1-40: 0 unfinished, p1 22 / p2 18, mean 14.2 min (main: 0 unfinished, 20 / 20, 14.2).
 - **Went wrong / limits:** the reviewer found that a bomber interrupted after five bombs never refilled its stick, and that missed shells were drawn bursting on their target; both fixed. Smoke trails stop when the effects are half full, so big battles keep their explosions. Frame rates are not measured on a graphics card yet. Bombers still hover instead of flying passes, so the Anvil keeps our range of 50 and a guessed scatter. The camera of the older demos jumps to the commander (G13), hence the new staged camera.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - R3 and R4: Uber Cannon, energy per shot, the commander's death
+- **Task:** second item of the Titans combat round. Both specs are in PA_UNITS section 12; the numbers come from palobby's unit data.
+- **Worked:** a def can have a second, `Special` weapon that fires on an order (`CmdSpecial`), any weapon can cost energy (`EnergyPerShot`), and a def can explode when it dies (`Blast`). The order goes in front of the unit's others, so a commander that is building shoots and goes back to work. The computer player uses the cannon on groups. `-demo-stage uber` and `-demo-stage blast` show them.
+- **Checks:** sweep 1-40: 0 unfinished, p1 20 / p2 20, mean 13.7 min (main: 0 unfinished, 22 / 18, 14.2).
+- **Went wrong / limits:** the first version let the cannon fire by itself; PA's data says `manual_fire`, so it is an order. Old tests had bombers and commanders shooting with empty storage, and a commander shooting planes, which R3 takes away. The commander's only answer to aircraft is now the cannon.
+- **Steering:** none, overnight round.

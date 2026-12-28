@@ -93,7 +93,17 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		if w.Splash > 0 {
 			add(tipPlain, "Splash: %s dmg within %s", num(w.Splash), num(w.SplashRadius))
 		}
+		if w.EnergyPerShot > 0 {
+			add(tipEnergy, "Uses %s energy per shot", num(w.EnergyPerShot))
+		}
 		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.TargetLayers.Layers()))
+	}
+	if w := df.Special; w.Range > 0 {
+		add(tipPlain, "Uber Cannon: %s dmg within %s", num(w.Splash), num(w.SplashRadius))
+		add(tipEnergy, "Fires on command, %s energy a shot", num(w.EnergyPerShot))
+	}
+	if b := df.Blast; b.Damage > 0 {
+		add(tipPlain, "Explodes on death: %s dmg within %s", num(b.Damage), num(b.Radius))
 	}
 	if df.BuildRate > 0 {
 		add(tipPlain, "Build rate %s/s", num(df.BuildRate))

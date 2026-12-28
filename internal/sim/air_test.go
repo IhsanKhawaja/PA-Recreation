@@ -103,18 +103,18 @@ func TestAirClearsMountain(t *testing.T) {
 	}
 }
 
-// G4: weapon range ignores altitude. A commander hits a fighter 70 away
-// horizontally (70 up; 3D that is ~99, beyond 80 + radius), and a bomber
+// G4: weapon range ignores altitude. An AA Turret hits a fighter 140 away
+// horizontally (in 3D that is beyond its range of 150), and a bomber
 // hits a bot 40 away horizontally from 70 up.
 func TestRangeIgnoresAltitude(t *testing.T) {
 	w, base := combatWorld()
-	c := spawn(t, w, defs.Commander, 1, base)
-	fighter := spawn(t, w, defs.AirFighter, 2, at(w, base, 70, 0))
+	c := spawn(t, w, defs.AATurret, 1, base)
+	fighter := spawn(t, w, defs.AirFighter, 2, at(w, base, 140, 0))
 	if d := c.Pos.Sub(fighter.Pos).Len(); d <= c.Def.Weapon.Range+fighter.Def.Radius {
 		t.Fatalf("setup: fighter is within 3D range anyway (%v)", d)
 	}
 	if !inRange(c, fighter) {
-		t.Fatal("commander cannot reach a fighter 70 away horizontally")
+		t.Fatal("AA turret cannot reach a fighter 140 away horizontally")
 	}
 	bomber := spawn(t, w, defs.AirBomber, 1, at(w, base, 0, 200))
 	bot := spawn(t, w, defs.BotFabricator, 2, at(w, base, 40, 200))
@@ -126,6 +126,6 @@ func TestRangeIgnoresAltitude(t *testing.T) {
 		t.Fatal("bomber never hit the bot below it")
 	}
 	if fighter.Health >= fighter.Def.MaxHealth {
-		t.Error("commander never hit the fighter")
+		t.Error("AA turret never hit the fighter")
 	}
 }

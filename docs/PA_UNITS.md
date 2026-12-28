@@ -338,7 +338,7 @@ except where noted. Update this section when stats change, so it stays the recor
 
 | Unit / structure | Def ID | Cost | HP | DPS | Range | Speed | Build rate | Hits |
 |---|---|---|---|---|---|---|---|---|
-| Commander | `commander` | — | 12,500 | 80 | 100 | 8 | 30 (range 45) | everything (until R3) |
+| Commander | `commander` | — | 12,500 | 80, and the Uber Cannon | 100 | 8 | 30 (range 45) | main gun: land, naval; Uber Cannon: air too |
 | Rigger (Fab Bot) | `fab_bot` | 150 | 50 | — | — | 16 | 7 | — |
 | Wrench (Fab Vehicle) | `fab_vehicle` | 200 | 150 | — | — | 12 | 11 | — |
 | Hoverwright (Fab Aircraft) | `fab_air` | 225 | 100 | — | — | 30 | 9 | — |
@@ -431,6 +431,18 @@ Ours, not PA's: splash falls off in a straight line between the two radii, runs 
 hurts friends, and does not add to the damage of the unit that was hit. A shell peaks at a quarter of the
 distance it flies.
 
+### Uber Cannon, energy per shot, death explosion (R3 and R4, 2026-12-28)
+From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com/units/json/uber_cannon.
+
+| What | Value |
+|---|---|
+| Uber Cannon | 700 damage, splash 700 within 20 (full within 5), 4 s reload, range 100, shell speed 100, 10,000 energy a shot |
+| How it fires | only on command, as in PA (`manual_fire` true, `auto_attack` false) |
+| Anvil | 75 energy a bomb |
+| Commander's death | 3,000 damage within 130, full within 30; hurts both sides |
+
+**Main gun:** palobby now lists 80 damage every 0.5 s (160 DPS). Ours keeps the 80 DPS decided in section 11.
+
 ### Verified by tests (`sim/roster_test.go`, at PA values)
 - Each factory builds exactly its 3 units. Every section-9 structure is on the build menu.
 - AA can't hit ground: Skyhook and AA Turret ignore an adjacent Scrapper.
@@ -513,6 +525,8 @@ Scrappers in a straight fight, and Scrappers outrun Bulwarks. Each factory build
 3 units. V5 models exist for all of them (coordinate with the art lane).
 
 ### R3 — Commander loadout: main gun + Uber Cannon
+**Done** (2026-12-28), with R4. Numbers in section 10.
+
 **Priority:** high. **Depends on:** R4 (the Uber Cannon costs energy per shot).
 - The commander has exactly two weapons: **main gun** (~80 DPS, range 100, ground/naval) and
   **Uber Cannon** (700 damage per shot, 4 s reload, range 100, **10,000 energy per shot**).
@@ -525,6 +539,8 @@ Scrappers in a straight fight, and Scrappers outrun Bulwarks. Each factory build
 fire when storage is too low, while the main gun keeps firing.
 
 ### R4 — Energy-per-shot weapons
+**Done** (2026-12-28).
+
 **Priority:** normal.
 - Weapon defs get an optional `EnergyPerShot`. When the weapon fires, that amount comes out of
   the team's **stored** energy. If storage doesn't have enough, the weapon doesn't fire.

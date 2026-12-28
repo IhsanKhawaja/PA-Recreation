@@ -40,6 +40,8 @@ var (
 	orderAttackColor = rl.NewColor(255, 90, 75, 230)
 	orderFollowColor = rl.NewColor(95, 170, 255, 230)
 	orderPatrolColor = rl.NewColor(255, 200, 60, 230) // G14
+
+	orderSpecialColor = rl.NewColor(190, 130, 255, 230) // R3
 )
 
 // orderColor is the marker color of an order kind. ok is false for kinds V2
@@ -54,6 +56,8 @@ func orderColor(k protocol.OrderKind) (rl.Color, bool) {
 		return orderFollowColor, true
 	case protocol.OrderPatrol:
 		return orderPatrolColor, true
+	case protocol.OrderSpecial:
+		return orderSpecialColor, true
 	}
 	return rl.Color{}, false
 }
@@ -115,7 +119,7 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 			break
 		}
 		to := o.Pos
-		if hasTarget(o.Kind) {
+		if hasTarget(o.Kind) || o.Kind == protocol.OrderSpecial && o.Target != 0 {
 			if o.Target == 0 || o.Pos.ApproxEq(self, orderHiddenEps) {
 				continue
 			}

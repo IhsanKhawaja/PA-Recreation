@@ -66,6 +66,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Metal:  resource(p.Metal, eff.MetalEff),
 			Energy: resource(p.Energy, eff.EnergyEff),
 		})
+		s.Players[len(s.Players)-1].Energy.Weapons = p.shotRate
 	}
 	s.Units = make([]protocol.UnitState, 0, len(w.Units))
 	// Every unit's OrderQueue is a sub-slice of one shared backing array, so
@@ -119,7 +120,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: p.Target,
-			From: p.From.ID, Splash: p.From.Weapon.SplashRadius,
+			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special,
 		})
 	}
 	s.Ghosts = w.ghostStates(viewer)
@@ -168,6 +169,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderEngage:     protocol.OrderEngage,
 	OrderFollow:     protocol.OrderFollow,
 	OrderPatrol:     protocol.OrderPatrol,
+	OrderSpecial:    protocol.OrderSpecial,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -191,7 +193,7 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 			next := u.Orders[i+1]
 			approach := (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body
 			chase := o.Target != 0 && next.Target == o.Target // combat.go's attack chase, follow.go's chase leg
-			if approach || chase {
+			if approach || chase || o.Approach {
 				continue
 			}
 		}
@@ -347,6 +349,9 @@ func (w *World) Hash() uint64 {
 			u64(uint64(o.Group))
 			f64(o.Radius) // G14 patrol
 			u64(uint64(o.Leg))
+			if o.Approach {
+				u64(1)
+			}
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		u64(uint64(len(u.Queue)))

@@ -180,7 +180,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
-  `updateProjectiles` (projectile.go, C1) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
+  `updateProjectiles` (projectile.go, C1) → `updateShotRates`, `updateBlasts` (special.go, R3/R4) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -370,6 +370,16 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       cells nearby (about 2 µs in a crowd of 1,000).
     - **Bursts and scatter (R2b):** `Burst` shots come `BurstGap` apart, then the `Reload` (`nextShot`,
       `combatState.burst`). `Scatter` moves each aim point sideways by a hash of the shot's ID.
+    - **Energy per shot (R4):** a weapon with `EnergyPerShot` takes that much from its owner's stored energy
+      when it fires (`pay`) and stays silent without it. Units shoot in ID order, so the lowest IDs get the last
+      of it. `protocol.Resource.Weapons` is the 5 s average per second, for the energy tooltip.
+    - **Special weapons (R3, `special.go`):** `Def.Special` (the commander's Uber Cannon) fires only on
+      `CmdSpecial`, one shot per order, at an enemy or a point on the ground. The order goes in front of the
+      unit's other orders, which carry on afterwards. The unit walks into range (an `Approach` move), and waits
+      there for the reload and the energy while its main weapon works on. The AI gives the order when one shot
+      reaches at least 250 enemy health and 20,000 energy is stored (`ai/cannon.go`).
+    - **Death explosions (R3):** `Def.Blast` goes off in `updateBlasts`, before the dead are removed. It is the one
+      kind of splash that hurts friends, and it can set off other blasts.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
       with the same first-enemy rule.
     Units under construction can be hit.

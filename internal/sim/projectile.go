@@ -73,6 +73,7 @@ type Projectile struct {
 	Damage  float64
 	Age     int32     // ticks in flight
 	From    *defs.Def // what fired it: its weapon's splash, and what the client draws
+	Special bool      // From's special weapon fired it (R3), not its main one
 
 	Axis    mathx.Vec3 // unit normal of the great circle it flies along
 	CosStep float64    // cos and sin of the angle it turns per tick about Axis
@@ -102,6 +103,17 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 	f64(p.Flight)
 	u64(uint64(p.Layers)<<32 | uint64(uint32(p.Cell)))
 	u64(uint64(uint32(p.ToAim)))
+	if p.Special {
+		u64(1)
+	}
+}
+
+// weapon is what fired p.
+func (p *Projectile) weapon() *defs.Weapon {
+	if p.Special {
+		return &p.From.Special
+	}
+	return &p.From.Weapon
 }
 
 // layerMask is the bit set of layers.
@@ -142,11 +154,11 @@ func (w *World) sampleVelocities() {
 	}
 }
 
-// muzzlePos is where u's weapon fires from when shooting at t: the def's
+// muzzlePos is where u's weapon wp fires from when shooting at the point at: its
 // Muzzle offsets applied in the frame of the aim direction (horizontal; toward
-// t from the turret pivot for a Turreted weapon, the body facing otherwise).
-func muzzlePos(u, t *Unit) mathx.Vec3 {
-	m := u.Def.Weapon.Muzzle
+// at from the turret pivot for a Turreted weapon, the body facing otherwise).
+func muzzlePos(u *Unit, wp *defs.Weapon, at mathx.Vec3) mathx.Vec3 {
+	m := wp.Muzzle
 	if m == (defs.Muzzle{}) {
 		return u.Pos
 	}
@@ -155,7 +167,7 @@ func muzzlePos(u, t *Unit) mathx.Vec3 {
 	aim := body
 	pivot := u.Pos.Add(body.Scale(m.Pivot))
 	if u.Def.Turreted {
-		if h := hitCenter(t).Sub(pivot).ProjectOnPlane(up); h.LenSq() > 1e-12 {
+		if h := at.Sub(pivot).ProjectOnPlane(up); h.LenSq() > 1e-12 {
 			aim = h.Norm()
 		}
 	}
@@ -184,29 +196,34 @@ func leadPoint(muzzle mathx.Vec3, t *Unit, speed float64) mathx.Vec3 {
 // fire shoots u's weapon at t: a projectile from the muzzle, or for hitscan
 // weapons (ProjectileSpeed 0) an instant trace from the muzzle to t that
 // damages the first enemy on the line.
-func (w *World) fire(u, t *Unit) {
-	wp := &u.Def.Weapon
-	from := muzzlePos(u, t)
+func (w *World) fire(u, t *Unit) { w.shoot(u, &u.Def.Weapon, false, t, hitCenter(t)) }
+
+// shoot fires u's weapon wp (its special one, or its main one) at unit t, or at
+// the point at when t is nil (a special shot at the ground).
+func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.Vec3) {
+	from := muzzlePos(u, wp, at)
 	mask := uint8(wp.TargetLayers)
 	if wp.ProjectileSpeed <= 0 {
 		// The grid built at the start of updateCombat is current: nothing
 		// has moved yet this tick.
-		to := hitCenter(t)
-		if hit, s := w.traceHit(u.Body, u.Owner, mask, from, to); hit != nil {
+		if hit, s := w.traceHit(u.Body, u.Owner, mask, from, at); hit != nil {
 			w.hit(hit, wp.Damage, u.Owner, u.ID)
-			w.splash(wp, u.Body, from.Lerp(to, s), hit, u.Owner, u.ID)
+			w.splash(wp, u.Body, from.Lerp(at, s), hit, u.Owner, u.Owner, u.ID)
 		}
 		return
 	}
-	aim := leadPoint(from, t, wp.ProjectileSpeed)
+	aim, target := at, protocol.EntityID(0)
+	if t != nil {
+		aim, target = leadPoint(from, t, wp.ProjectileSpeed), t.ID
+	}
 	w.nextProjID++
 	if wp.Scatter > 0 {
 		aim = scatter(aim, wp.Scatter, w.nextProjID)
 	}
 	p := Projectile{
-		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: t.ID, Body: u.Body,
+		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: target, Body: u.Body,
 		Pos: from, Aim: aim, Speed: wp.ProjectileSpeed, Damage: wp.Damage,
-		Layers: mask, Cell: u.Cell, From: u.Def,
+		Layers: mask, Cell: u.Cell, From: u.Def, Special: special,
 	}
 	p.plan(wp.Range)
 	p.Arc = float64(wp.Arc * aim.Sub(from).Len())
@@ -326,16 +343,17 @@ func (w *World) updateProjectiles() {
 // has any. direct is the unit it hit, or nil for the ground.
 func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
 	if p.From != nil {
-		w.splash(&p.From.Weapon, p.Body, at, direct, p.Owner, p.Shooter)
+		w.splash(p.weapon(), p.Body, at, direct, p.Owner, p.Owner, p.Shooter)
 	}
 }
 
-// splash (R2b) hurts every enemy of owner around at on the layers wp targets,
+// splash (R2b) hurts every unit around at that isn't spare's (0 spares nobody),
+// on by's behalf, on the layers wp targets,
 // except direct, which took the hit itself: wp.Splash within SplashFull of its
 // hit sphere, falling off linearly to nothing at SplashRadius. Like traceHit
 // it searches only the combat grid cells nearby, so its cost depends on how
 // many units stand there and not on the size of the armies.
-func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, direct *Unit, owner protocol.PlayerID, shooter protocol.EntityID) {
+func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, direct *Unit, spare, by protocol.PlayerID, shooter protocol.EntityID) {
 	if wp.Splash <= 0 {
 		return
 	}
@@ -356,11 +374,11 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
-					if t == direct || t.Health <= 0 || t.Owner == owner || t.Body != body {
+					if t == direct || t.Health <= 0 || t.Owner == spare || t.Body != body {
 						continue
 					}
 					if dmg := splashAt(wp, hitCenter(t).Sub(at).Len()-t.Def.Radius); dmg > 0 {
-						w.hit(t, dmg, owner, shooter)
+						w.hit(t, dmg, by, shooter)
 					}
 				}
 			}

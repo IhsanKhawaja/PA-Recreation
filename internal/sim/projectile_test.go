@@ -169,10 +169,10 @@ func TestLandShotIgnoresAirInPath(t *testing.T) {
 	if hit, _ := w.traceHit(1, 1, uint8(defs.Get(defs.VehicleTank).Weapon.TargetLayers), a, b); hit != nil {
 		t.Fatalf("tank shot hit %d (%s) in the air", hit.ID, hit.Def.ID)
 	}
-	if hit, _ := w.traceHit(1, 1, uint8(defs.Get(defs.Commander).Weapon.TargetLayers), a, b); hit != plane {
-		t.Fatalf("commander shot (targets air) hit %v, want the plane", hit)
+	if hit, _ := w.traceHit(1, 1, uint8(defs.Get(defs.NavalFrigate).Weapon.TargetLayers), a, b); hit != plane {
+		t.Fatalf("frigate shot (targets air) hit %v, want the plane", hit)
 	}
-	if hit, _ := w.traceHit(1, 2, uint8(defs.Get(defs.Commander).Weapon.TargetLayers), a, b); hit != nil {
+	if hit, _ := w.traceHit(1, 2, uint8(defs.Get(defs.NavalFrigate).Weapon.TargetLayers), a, b); hit != nil {
 		t.Fatalf("the plane's own team hit it: %v", hit)
 	}
 

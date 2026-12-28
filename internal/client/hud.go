@@ -39,6 +39,7 @@ const (
 	actDelete        // ask to delete the selected own structures (G9)
 	actMove          // the next ground click is a move (G14)
 	actPatrol        // the next ground press-and-drag is a patrol (G14)
+	actSpecial       // the next click fires the special weapon there (R3)
 )
 
 type action struct {
@@ -55,7 +56,7 @@ type action struct {
 // first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
 	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
-		ActMove: actMove, ActPatrol: actPatrol},
+		ActMove: actMove, ActPatrol: actPatrol, ActSpecial: actSpecial},
 }
 
 // contextStack lists the active contexts, most specific first.
@@ -390,13 +391,17 @@ type tipLine struct {
 // resourceTooltip is the hover breakdown for a bar: income, spending
 // (demand), net and build efficiency.
 func resourceTooltip(r protocol.Resource) []tipLine {
-	net := netRate(r)
-	return []tipLine{
+	net := netRate(r) - r.Weapons
+	lines := []tipLine{
 		{label: "Income", value: formatRate(r.Income), sign: rateSign(r.Income)},
 		{label: "Spending", value: formatRate(-r.Demand), sign: rateSign(-r.Demand)},
 		{label: "Net", value: formatRate(net), sign: rateSign(net)},
 		{label: "Build efficiency", value: fmt.Sprintf("%.0f%%", effPercent(r)), warn: efficiency(r) < 1},
 	}
+	if r.Weapons >= 0.05 { // R4: what weapons take straight out of storage
+		lines = slices.Insert(lines, 2, tipLine{label: "Weapons", value: formatRate(-r.Weapons), sign: -1})
+	}
+	return lines
 }
 
 // Resource bar geometry: two bars side by side, centered at the top.

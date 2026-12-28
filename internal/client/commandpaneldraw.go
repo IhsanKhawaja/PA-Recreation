@@ -6,6 +6,7 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -16,7 +17,11 @@ func (a *App) layoutCommandPanel() {
 	in := &a.input
 	in.cmdRows = in.cmdRows[:0]
 	if commandPanelShown(in.sel, a.curr.Units, a.catalog) {
-		in.cmdRows = append(in.cmdRows, commandPanelRects(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
+		n := len(commandButtons)
+		if len(specialUnits(in.sel, a.curr.Units, a.catalog)) == 0 {
+			n--
+		}
+		in.cmdRows = append(in.cmdRows, commandPanelRects(n, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
 	}
 }
 
@@ -28,8 +33,8 @@ func (a *App) drawCommandPanel() {
 		return
 	}
 	mouse := mousePt()
-	for i, b := range commandButtons {
-		r := in.cmdRows[i]
+	for i, r := range in.cmdRows {
+		b := commandButtons[i]
 		x, y := int32(r.Min.X), int32(r.Min.Y)
 		w, h := int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
 		bg := panelBG
@@ -59,6 +64,8 @@ func modeColor(m orderMode) rl.Color {
 		return attackColor
 	case modePatrol:
 		return orderPatrolColor
+	case modeSpecial:
+		return orderSpecialColor
 	}
 	return textDim
 }
@@ -68,6 +75,10 @@ func modeColor(m orderMode) rl.Color {
 // Off the planet it cancels the mode. Shift keeps the mode armed (queueing).
 func (a *App) modeClick(mouse screenPt, shift bool) {
 	in := &a.input
+	if in.mode() == modeSpecial && (a.hover.ok || a.hoverUnit >= 0) {
+		a.fireSpecial(shift)
+		return
+	}
 	if !a.hover.ok {
 		in.setMode(modeNone)
 		return
@@ -85,6 +96,54 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 		}
 	}
 }
+
+// fireSpecial orders the selection's special weapons to fire at what is under
+// the cursor (R3). Shift keeps the mode armed.
+func (a *App) fireSpecial(shift bool) {
+	in := &a.input
+	var t *protocol.UnitState
+	if a.hoverUnit >= 0 {
+		t = &a.units[a.hoverUnit].state
+	}
+	var body protocol.BodyID
+	if a.hover.ok {
+		body = a.hover.planet.body
+	}
+	if cmd, ok := specialCommand(localPlayer, in.sel, a.curr.Units, a.catalog, t, body, a.hover.local, shift); ok {
+		a.pending = append(a.pending, cmd)
+	}
+	if !shift {
+		in.setMode(modeNone)
+	}
+}
+
+// drawSpecialReach paints how far the selection's special weapons reach while
+// one is being aimed, and the ground its shot would hurt (3D pass).
+func (a *App) drawSpecialReach(alpha float64) {
+	if a.input.mode() != modeSpecial {
+		return
+	}
+	b := &patrolDecals
+	b.reset()
+	cam := a.camView().Pos
+	ring := func(body protocol.BodyID, at mathx.Vec3, r float64) {
+		origin := a.bodyPos(body, alpha)
+		b.ring(a.surfaceOf(body), origin, at, r, decalWidth(cam.Dist(origin.Add(at)), orderMarkerPx, orderMarkerMinW), 96, orderSpecialColor)
+	}
+	for _, id := range specialUnits(a.input.sel, a.curr.Units, a.catalog) {
+		if i := findView(a.units, id); i >= 0 {
+			v := &a.units[i]
+			ring(v.state.Body, v.state.Pos, v.info.SpecialRange)
+		}
+	}
+	if a.hover.ok {
+		ring(a.hover.planet.body, a.hover.local, specialSplash)
+	}
+	b.draw(cam)
+}
+
+// specialSplash is the splash radius drawn around the cursor.
+var specialSplash = defs.Get(defs.Commander).Special.SplashRadius
 
 // updatePatrolDrag follows the cursor while a patrol circle is dragged and
 // gives the patrol when the left button is up again.
