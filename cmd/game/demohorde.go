@@ -27,7 +27,7 @@ var (
 	hordeSelect = flag.Bool("horde-select", false, "with -horde: keep the whole own army selected")
 	perfTime    = flag.Float64("perf", 0, "time every frame for this many seconds, print where the time went and quit")
 	perfOut     = flag.String("perf-out", "", "with -perf: write the report here too")
-	perfSkip    = flag.String("perf-skip", "", "with -perf: leave these out of the picture, to find what they cost (comma-separated: shadows, wide, ground, water, plants, units, effects, glow)")
+	perfSkip    = flag.String("perf-skip", "", "with -perf: leave these out of the picture, to find what they cost (comma-separated: shadows, wide, ground, water, plants, units, wrecks, effects, glow)")
 	cpuProfile  = flag.String("cpuprofile", "", "write a CPU profile of the run here")
 )
 

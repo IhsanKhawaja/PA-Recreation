@@ -1409,6 +1409,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Lighter models for big armies (#169) were built and dropped: after the texture fix (#171) the graphics card has time to spare, and models that keep every light and stripe hardly get lighter.
 - **How I steered / corrected the agent:** —
 
+## 2026-12-28 03:35 — Horde speed: wrecks in the timing, last Mac round
+- **Session/branch:** tools/horde-last (cloud thread)
+- **What was built:** Timed runs report how many wrecks are in view, and `-perf-skip wrecks` leaves them out. `docs/measure/MEASURE.md` is now the list to run after any change to drawing or simulation. `docs/TASKS.md` has the round's choices.
+- **What worked:** After a minute of 1,000 small units fighting, 3,700 wrecks lie in view and send four times the triangles of the living, which the timing didn't show before.
+- **What went wrong:** Nothing.
+
 ## 2026-12-28 03:55 — Horde speed: one light lump per far-off wreck
 - **Session/branch:** client/wreck-lod (cloud thread)
 - **What was built:** Wrecks under 26 pixels on screen are drawn from a lump made of their model (`lookgen.Ruin`): one part instead of up to a dozen, and about half the triangles. Between 34 and 70 pixels High takes the simple model for wrecks, as Low does.
