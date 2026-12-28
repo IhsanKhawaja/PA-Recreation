@@ -245,14 +245,15 @@ func (w *World) collectBuilds() []BuildJob {
 }
 
 // producing returns the def factory f is building right now: the front of
-// its queue, unless that is already finished and waiting for room to spawn.
+// its queue, unless that is already finished and waiting for room to spawn, or
+// a missile it has no room for.
 // nil if there is nothing to build.
 func (f *Unit) producing() *defs.Def {
 	if len(f.Queue) == 0 {
 		return nil
 	}
 	d := defs.Get(f.Queue[0])
-	if d == nil || (f.build.def == d.ID && f.build.progress >= 1) {
+	if d == nil || (f.build.def == d.ID && f.build.progress >= 1) || d.Ammo && f.Ammo >= f.Def.Magazine {
 		return nil
 	}
 	return d
@@ -539,7 +540,9 @@ func (w *World) updateFactory(f *Unit) {
 	if f.build.progress < 1 {
 		return
 	}
-	if d := defs.Get(f.build.def); d != nil && !w.spawnFromFactory(f, d) {
+	if d := defs.Get(f.build.def); d != nil && d.Ammo {
+		f.Ammo++
+	} else if d != nil && !w.spawnFromFactory(f, d) {
 		return // no free exit cell this tick; try again next tick
 	}
 	f.Queue = slices.Delete(f.Queue, 0, 1)

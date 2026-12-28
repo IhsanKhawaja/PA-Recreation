@@ -132,6 +132,15 @@ type Def struct {
 	// friends too. Zero = none.
 	Blast Blast
 
+	// Missiles (R8, sim/nuke.go). Ammo marks a def that is a missile: it is made
+	// in a launcher and stays in it, and never stands on the map as a unit. A
+	// launcher is a factory for its one kind of missile and holds up to
+	// Magazine of them; its Special weapon fires one at a time. Intercept is
+	// how far a launcher's own missiles shoot down enemy ones, by themselves.
+	Ammo      bool
+	Magazine  int
+	Intercept float64
+
 	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
 	// its own: the unit fires in any direction while moving and its hull
 	// follows its movement. A fixed weapon (false) points where the body
@@ -315,6 +324,12 @@ const (
 	NavalScout     protocol.DefID = "sea_scout"
 	AdvRadar       protocol.DefID = "radar_adv"
 
+	// Missiles and their launchers (R8).
+	NukeLauncher protocol.DefID = "nuke_launcher"
+	AntiNuke     protocol.DefID = "anti_nuke_launcher"
+	NukeMissile  protocol.DefID = "nuke_missile"
+	Interceptor  protocol.DefID = "interceptor"
+
 	// Titans, and the frames they are built in (Def.Becomes).
 	BotTitan          protocol.DefID = "titan_bot"
 	VehicleTitan      protocol.DefID = "titan_vehicle"
@@ -346,7 +361,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, AdvRadar}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, AdvRadar, NukeLauncher, AntiNuke}
 
 func menu(base []protocol.DefID, more ...protocol.DefID) []protocol.DefID {
 	return append(slices.Clone(base), more...)
@@ -921,6 +936,38 @@ var All = []Def{
 		RadarRadius: 900, EnergyUse: 4000, VisionRadius: 300,
 	},
 
+	// Doomsday Silo = PA Nuclear Missile Launcher (14,400 m, 1500 HP, rate 90):
+	// one missile of 30,000 metal, 33,000 damage within 125 of where it lands
+	// and nothing beyond 150, friends too. Click only, like the big radar.
+	{
+		ID: NukeLauncher, Name: "Doomsday Silo", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  16, MaxHealth: 1500, Cost: cost(14400, 0), BuildRate: 90, EnergyPerMetal: 66.7,
+		Builds: []protocol.DefID{NukeMissile}, Magazine: 1,
+		Special: Weapon{Damage: 33000, Range: 5000, Reload: 1, ProjectileSpeed: 75, TargetLayers: anyLayer, Splash: 33000, SplashRadius: 150, SplashFull: 125, Arc: 0.4,
+			Muzzle: Muzzle{Height: 16}},
+		VisionRadius: 100,
+	},
+	{
+		ID: NukeMissile, Name: "Doomsday Missile", Advanced: true, Kind: unit, Layer: land, Ammo: true,
+		Chassis: protocol.ChassisSphere, Hotkey: "n",
+		Radius: 7, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(30000, 0), VisionRadius: 1,
+	},
+	// Aegis Battery = PA Anti-Nuke Launcher (12,000 m, 3500 HP, rate 60):
+	// up to three interceptors of 5000 metal, range 300, radar 310.
+	{
+		ID: AntiNuke, Name: "Aegis Battery", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock,
+		Radius:  14, MaxHealth: 3500, Cost: cost(12000, 0), BuildRate: 60, EnergyPerMetal: 66.7,
+		Builds: []protocol.DefID{Interceptor}, Magazine: 3, Intercept: 300,
+		RadarRadius: 310, VisionRadius: 100,
+	},
+	{
+		ID: Interceptor, Name: "Interceptor", Advanced: true, Kind: unit, Layer: land, Ammo: true,
+		Chassis: protocol.ChassisSphere, Hotkey: "i",
+		Radius: 4, MaxHealth: 100, Speed: 1500, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(5000, 0), VisionRadius: 1,
+	},
+
 	// Titans. PA: Atlas, Ares, Zeus. An advanced fabricator of the class builds
 	// one in place (the frame), at 30,000 metal, and it walks or flies off.
 	{
@@ -1076,6 +1123,7 @@ func Info(d *Def) protocol.DefInfo {
 		RadarRadius: d.RadarRadius, EnergyUse: d.EnergyUse,
 		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
+		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept,
 		Production: d.Production, Storage: d.Storage,
 	}
 }
@@ -1171,6 +1219,9 @@ func Validate() error {
 		if err := checkTransfer(d); err != nil {
 			return err
 		}
+		if err := checkLauncher(d); err != nil {
+			return err
+		}
 	}
 	for _, d := range All {
 		keys := map[string]protocol.DefID{}
@@ -1214,7 +1265,10 @@ func checkWeapon(d *Def) error {
 			return fmt.Errorf("%s: weapon stats, sight range or turret without a weapon range", d.ID)
 		}
 		if d.Special != (Weapon{}) {
-			return fmt.Errorf("%s: a special weapon needs a main one", d.ID)
+			if d.Magazine == 0 {
+				return fmt.Errorf("%s: a special weapon needs a main one, or missiles", d.ID)
+			}
+			return checkStats(d, &d.Special)
 		}
 		return nil
 	}
@@ -1300,6 +1354,26 @@ func checkTransfer(d *Def) error {
 		if l == nil || l.Kind != protocol.DefUnit || l.CanTransfer {
 			return fmt.Errorf("%s lands as %q, which must be a mobile non-transfer unit", d.ID, d.LandsAs)
 		}
+	}
+	return nil
+}
+
+// checkLauncher: a launcher is a structure that makes one kind of missile, and
+// either fires it on orders or shoots enemy ones down with it.
+func checkLauncher(d *Def) error {
+	if d.Magazine == 0 && d.Intercept == 0 {
+		for _, b := range d.Builds {
+			if m := Get(b); m != nil && m.Ammo {
+				return fmt.Errorf("%s makes %s but has no magazine", d.ID, b)
+			}
+		}
+		return nil
+	}
+	if d.Kind != protocol.DefStructure || d.Magazine <= 0 || len(d.Builds) != 1 || Get(d.Builds[0]) == nil || !Get(d.Builds[0]).Ammo {
+		return fmt.Errorf("%s: a launcher is a structure with a magazine for its one missile", d.ID)
+	}
+	if (d.Intercept > 0) == (d.Special.Range > 0) {
+		return fmt.Errorf("%s: a launcher either fires on orders or intercepts", d.ID)
 	}
 	return nil
 }

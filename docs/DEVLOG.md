@@ -1587,6 +1587,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Ten transports sent to one point push each other away from it and never all get there, so each sets its load down below itself once it is close.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - Nuclear missiles and the defence against them (R8)
+- **Task:** Planetary Annihilation's nuclear launcher and anti-nuke launcher, the last big thing its advanced tier had and ours didn't.
+- **Worked:** the pieces were there. A launcher is a factory that keeps what it makes, a missile is a special shot like the Uber Cannon's, and an interception is worked out in advance, because a missile's path never changes. The cloud is a few hundred of the puffs that every explosion uses.
+- **Went wrong / limits:** the first blast was invisible: the 90 units it killed had used up the room for effects before its cloud came. A fresh review found that a rich AI took the silo for an advanced factory and built it, and that a commander selected together with a silo launched the missile under the Uber Cannon's name; fixed, with tests. One planet at a time, and the AI has neither the missile nor the defence.
+- **Also tried:** the AI with a radar and artillery lost 53 of 80 games to the AI without, so that stays out.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 14:20 — TP-3: the computer opponent's armies on other planets
 - **Session/branch:** ai/gates (cloud thread)
 - **What was built:** Two computer opponents that settle the same moon now fight over it: they send groups through teleporters, and bring them home when they are done.

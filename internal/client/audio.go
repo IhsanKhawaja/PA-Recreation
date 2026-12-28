@@ -209,10 +209,19 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 	}
 	for _, p := range curr.Projectiles {
 		if p.ID > maxPrev && p.Body == a.focus {
-			id, gain := fireSound(a.styleOf(p.From), p.Special)
+			style := a.styleOf(p.From)
+			if isNuke(&p, a.catalog) {
+				style.style = shotNuke
+			}
+			id, gain := fireSound(style, p.Special)
 			hear(id, gain, p.Body, p.Pos)
 		}
 	}
+	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+		if g, ok := a.ground(p.Body, p.Pos); ok && p.Body == a.focus && isNuke(&p, a.catalog) && p.Pos.Len()-g < nukeLow {
+			hear(sfxBlast, 1, p.Body, p.Pos)
+		}
+	})
 	// Units are listed in ID order, so a merge walk finds removed, new and
 	// newly finished units without a map.
 	i, j := 0, 0

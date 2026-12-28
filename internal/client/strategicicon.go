@@ -138,6 +138,11 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.NavalScout:     {Shape: shapeHull, Glyph: glyphBar},
 	defs.AdvRadar:       {shapeHexagon, glyphRadar, true},
 
+	defs.NukeLauncher: {shapeHexagon, glyphBurst, true},
+	defs.AntiNuke:     {shapeHexagon, glyphUpChevron, true},
+	defs.NukeMissile:  {shapeCircle, glyphBurst, true},
+	defs.Interceptor:  {shapeCircle, glyphUpChevron, true},
+
 	// A titan's frame shows as the titan.
 	defs.BotTitan:          {shapeCircle, glyphCrown, true},
 	defs.BotTitanFrame:     {shapeCircle, glyphCrown, true},

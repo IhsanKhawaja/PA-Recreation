@@ -78,10 +78,15 @@ func commandPanelRects(n int, sw, sh float64) []screenRect {
 
 // buttonsFor are the panel's buttons for a selection.
 func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []cmdButton {
-	return slices.DeleteFunc(slices.Clone(commandButtons), func(b cmdButton) bool {
-		return b.mode == modeSpecial && len(specialUnits(sel, units, catalog)) == 0 ||
+	special := specialUnits(sel, units, catalog)
+	out := slices.DeleteFunc(slices.Clone(commandButtons), func(b cmdButton) bool {
+		return b.mode == modeSpecial && len(special) == 0 ||
 			b.mode == modeReclaim && len(reclaimers(sel, units, catalog)) == 0
 	})
+	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
+		out[i].label = "Launch"
+	}
+	return out
 }
 
 // commandPanelShown reports whether the selection has something the panel's
@@ -90,14 +95,37 @@ func commandPanelShown(sel selection, units []protocol.UnitState, catalog map[pr
 	return len(mobileUnits(sel, units, catalog, nil)) > 0 || len(factoriesIn(sel, units, catalog)) > 0
 }
 
-// specialUnits are the selected units with a special weapon (R3).
+// specialName is what d's special weapon is called.
+func specialName(d protocol.DefInfo) string {
+	if d.Magazine > 0 {
+		return "Missile"
+	}
+	return "Uber Cannon"
+}
+
+// launching reports whether the selection's special order launches a missile.
+func launching(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) (missile bool) {
+	forSelected(specialUnits(sel, units, catalog), units, func(u *protocol.UnitState) { missile = catalog[u.Def].Magazine > 0 })
+	return missile
+}
+
+// specialUnits are the selected units that the next special order goes to (R3).
+// With only missile launchers selected it is one that has a missile, so one
+// click is one missile; next to a commander they stay out of its order.
 func specialUnits(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) selection {
-	var out selection
+	var out, silo selection
 	forSelected(sel, units, func(u *protocol.UnitState) {
-		if catalog[u.Def].SpecialRange > 0 && u.Built >= 1 && u.Body != 0 {
+		switch d := catalog[u.Def]; {
+		case d.SpecialRange <= 0 || u.Built < 1 || u.Body == 0:
+		case d.Magazine == 0:
 			out = append(out, u.ID)
+		case u.Ammo > 0 && silo == nil:
+			silo = selection{u.ID}
 		}
 	})
+	if out == nil {
+		return silo
+	}
 	return out
 }
 

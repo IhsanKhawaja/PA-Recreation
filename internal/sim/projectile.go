@@ -85,6 +85,7 @@ type Projectile struct {
 	ToAim   int32   // ticks of flight until it reaches its aim point (terrain stops it only after that)
 	Layers  uint8   // bit 1<<Layer for each layer it can hit (its weapon's Targets)
 	Cell    int32   // terrain cell under it (hint for the terrain check)
+	Doom    int32   // ticks until an interceptor reaches it (nuke.go); 0 = none on its way
 }
 
 func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx.Vec3)) {
@@ -106,6 +107,7 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 	if p.Special {
 		u64(1)
 	}
+	u64(uint64(uint32(p.Doom)))
 }
 
 // weapon is what fired p.
@@ -221,6 +223,10 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.
 		}
 		return
 	}
+	if special && u.Def.Magazine > 0 { // a missile: it goes where it was sent, over everything
+		at, t, mask = w.groundAt(u.Body, at), nil, 0
+		u.Ammo--
+	}
 	aim := at
 	if t != nil {
 		aim, target = leadPoint(from, t, wp.ProjectileSpeed), t.ID
@@ -262,7 +268,7 @@ func (p *Projectile) plan(rng float64) {
 	sinA := axis.Len()
 	angle := mathx.Atan2(sinA, d0.Dot(d1))
 	if sinA < 1e-12 {
-		axis, angle = d0.AnyPerp(), 0 // straight up or down
+		axis = d0.AnyPerp().Norm() // straight up or down, or to the far side of the planet
 	} else {
 		axis = axis.Scale(1 / sinA)
 	}
@@ -279,7 +285,7 @@ func (p *Projectile) plan(rng float64) {
 	}
 	p.ToAim = int32(math.Ceil(path / step))
 	p.Life = int32(math.Ceil((math.Max(rng, path) + ProjectileMargin) / step))
-	p.Life = min(p.Life, ProjectileLife)
+	p.Life = min(p.Life, max(ProjectileLife, p.ToAim+1))
 }
 
 // scatter moves an aim point up to r sideways (R2b), evenly spread over the
@@ -324,9 +330,15 @@ func (w *World) updateProjectiles() {
 		return
 	}
 	w.buildCombatGrid() // units moved and spawned since updateCombat built it
+	w.updateIntercepts()
 	keep := w.Projectiles[:0]
 	for _, p := range w.Projectiles {
 		p.Age++
+		if p.Doom > 0 {
+			if p.Doom--; p.Doom == 0 {
+				continue // shot down, without going off
+			}
+		}
 		b := w.Body(p.Body)
 		if b == nil || b.Terrain == nil {
 			continue
@@ -368,7 +380,11 @@ func (w *World) updateProjectiles() {
 // has any. direct is the unit it hit, or nil for the ground.
 func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
 	if p.From != nil {
-		w.splash(p.weapon(), p.Body, at, direct, p.Owner, p.Owner, p.Shooter)
+		spare := p.Owner
+		if p.nuke() {
+			spare = 0 // it knows no friends
+		}
+		w.splash(p.weapon(), p.Body, at, direct, spare, p.Owner, p.Shooter)
 	}
 }
 

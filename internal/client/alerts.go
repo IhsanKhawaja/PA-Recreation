@@ -1,6 +1,8 @@
 package client
 
 import (
+	"slices"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -16,12 +18,13 @@ const (
 	alertDamage                     // a friendly unit took damage
 	alertLost                       // a friendly unit died
 	alertCommander                  // the enemy commander came into view
+	alertNuke                       // somebody launched a nuclear missile (R8)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0}
 
 const (
 	alertLife = 100 // ticks a banner stays up
@@ -113,6 +116,19 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		raise(alertCommander, "Enemy commander sighted", cmdrUnit)
 	}
 	t.cmdrShown = cmdr
+	last := protocol.ProjectileID(0) // both lists are sorted by ID, and IDs only grow
+	if n := len(prev.Projectiles); n > 0 {
+		last = prev.Projectiles[n-1].ID
+	}
+	for i := range curr.Projectiles {
+		if p := &curr.Projectiles[i]; p.ID > last && isNuke(p, catalog) {
+			text := "Missile launched"
+			if p.Owner != me {
+				text = "ENEMY MISSILE LAUNCHED"
+			}
+			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
+		}
+	}
 	t.expire(curr.Tick)
 	return out
 }
@@ -138,7 +154,8 @@ func (t *alertTracker) expire(tick uint64) {
 		}
 	}
 	t.active = t.active[:k]
-	if len(t.active) > alertMax {
-		t.active = append(t.active[:0], t.active[len(t.active)-alertMax:]...)
+	for len(t.active) > alertMax { // the oldest goes, but a missile warning stays as long as it can
+		i := max(0, slices.IndexFunc(t.active, func(a alert) bool { return a.Kind != alertNuke }))
+		t.active = slices.Delete(t.active, i, i+1)
 	}
 }

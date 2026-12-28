@@ -86,6 +86,7 @@ const (
 	shotMortar // an arcing shell that trails smoke
 	shotFire   // a ball of burning fuel
 	shotUber   // the commander's Uber Cannon: a ball of light
+	shotNuke   // a planet-killer: the missile itself, on a column of fire (nuke.go)
 	shotStomp  // a titan's foot: nothing to see until it lands
 	shotStorm  // lightning
 )
@@ -93,7 +94,7 @@ const (
 var shotStyles = map[protocol.DefID]shotStyle{
 	"light_tank": shotShell, "artillery_bot": shotMortar, "artillery_turret": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
 	"tank_adv": shotShell, "mortar_tank": shotMortar, "flame_tank": shotFire,
-	"missile_ship": shotMissile, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
+	"missile_ship": shotMissile, "anti_nuke_launcher": shotMissile, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
@@ -398,6 +399,10 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 		f.quake(body, p, quakeReach, floor, slope)
 		return
 	}
+	if s.style == shotNuke && p.Len()-floor < nukeLow {
+		f.mushroom(body, p, nukeReach, floor, slope)
+		return
+	}
 	up := p.Norm()
 	k := s.power
 	low := p.Len()-floor < 3.5
@@ -512,6 +517,22 @@ func (a *App) slopeAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
 func (f *lookFX) note(a *App) {
 	hidden := func(b protocol.BodyID, p mathx.Vec3, o protocol.PlayerID) bool { return a.fogHidden(b, p, o) }
 	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
+	// Shots first: a missile's cloud comes before the units it kills use up the room.
+	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+		s, ok := f.shots[p.ID]
+		if !ok {
+			s = shotInfo{power: 1}
+		}
+		delete(f.shots, p.ID)
+		delete(f.trail, p.ID)
+		if hidden(p.Body, p.Pos, p.Owner) && s.style != shotNuke { // that one everybody sees
+			return
+		}
+		t, seen := a.unitLocal(p.Target, p.Body)
+		at := s.landing(p.Pos, t, a.targetRadius(p.Target), seen)
+		g := floorAt(p.Body, at)
+		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
+	})
 	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
 		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || leftWhole(&u, a.curr.Units, a.catalog) {
 			return
@@ -527,26 +548,13 @@ func (f *lookFX) note(a *App) {
 		}
 		f.explode(u.Body, u.Pos.Add(u.Pos.Norm().Scale(r*0.6)), r, floorAt(u.Body, u.Pos), a.slopeAt(u.Body, u.Pos), grounded, u.Owner)
 	})
-	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
-		s, ok := f.shots[p.ID]
-		if !ok {
-			s = shotInfo{power: 1}
-		}
-		delete(f.shots, p.ID)
-		delete(f.trail, p.ID)
-		if hidden(p.Body, p.Pos, p.Owner) {
-			return
-		}
-		t, seen := a.unitLocal(p.Target, p.Body)
-		at := s.landing(p.Pos, t, a.targetRadius(p.Target), seen)
-		g := floorAt(p.Body, at)
-		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
-	})
 	for _, p := range a.curr.Projectiles {
 		s, ok := f.shots[p.ID]
 		if !ok {
 			s = a.styleOf(p.From)
-			if p.Special {
+			if a.catalog[p.From].Magazine > 0 && p.Special {
+				s.style, s.power = shotNuke, 6
+			} else if p.Special {
 				s.style, s.power = shotUber, 4.5
 			}
 			s.start = p.Pos
@@ -860,6 +868,8 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			f.now(fxGlow, w, dir, 4.5, white3, 1, 0, 0)
 			f.now(fxShot, w.Sub(dir.Scale(7)), dir.Scale(7), 1.1, colIon, 1, 0, 0)
 			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1.6, 0.2)
+		case shotNuke:
+			f.nukeFlame(a.curr.Projectiles[i].ID, s, w, dir, dt)
 		case shotMortar:
 			f.now(fxShot, w.Sub(dir.Scale(1.6*k)), dir.Scale(1.6*k), 0.42*k, colHot, 1, 0, 0)
 			f.now(fxGlow, w, dir, 1.7*k, colFireLight, 0.7, 0, 0)

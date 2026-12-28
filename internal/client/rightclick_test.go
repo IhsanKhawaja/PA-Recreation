@@ -190,11 +190,11 @@ func TestSelectionRolesProgress(t *testing.T) {
 	if got := frontProgress(r.fronts, "heavy"); got != nil {
 		t.Errorf("nothing producing heavy, got %v", got)
 	}
-	h := factoryHeader("Bot Factory", 4, len(r.queue), r.fronts)
+	h := factoryHeader("Bot Factory", 4, len(r.queue), r.fronts, 0, 0)
 	if h[0] != "Bot Factory x4  queue 4  (3 producing)" {
 		t.Errorf("header %q", h[0])
 	}
-	if h := factoryHeader("Bot Factory", 1, 2, r.fronts[:1]); h[0] != "Bot Factory x1  queue 2" {
+	if h := factoryHeader("Bot Factory", 1, 2, r.fronts[:1], 0, 0); h[0] != "Bot Factory x1  queue 2" {
 		t.Errorf("single-factory header %q", h[0])
 	}
 }

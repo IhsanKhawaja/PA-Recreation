@@ -124,15 +124,21 @@ func (a *App) drawSpecialReach(alpha float64) {
 	b := &patrolDecals
 	b.reset()
 	cam := a.camView().Pos
+	col := modeColor(modeSpecial)
+	if launching(a.input.sel, a.curr.Units, a.catalog) {
+		col = nukeColor
+	}
 	ring := func(body protocol.BodyID, at mathx.Vec3, r float64) {
 		origin := a.bodyPos(body, alpha)
-		b.ring(a.surfaceOf(body), origin, at, r, decalWidth(cam.Dist(origin.Add(at)), orderMarkerPx, orderMarkerMinW), 96, orderSpecialColor)
+		b.ring(a.surfaceOf(body), origin, at, r, decalWidth(cam.Dist(origin.Add(at)), orderMarkerPx, orderMarkerMinW), 96, col)
 	}
 	splash := 0.0
 	for _, id := range specialUnits(a.input.sel, a.curr.Units, a.catalog) {
 		if i := findView(a.units, id); i >= 0 {
 			v := &a.units[i]
-			ring(v.state.Body, v.state.Pos, v.info.SpecialRange)
+			if v.info.Magazine == 0 { // a missile reaches everywhere
+				ring(v.state.Body, v.state.Pos, v.info.SpecialRange)
+			}
 			splash = max(splash, v.info.SpecialRadius)
 		}
 	}
