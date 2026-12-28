@@ -4,6 +4,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"math"
@@ -57,7 +58,12 @@ func main() {
 		s, err := planetspec.Load(*planet)
 		if err == nil {
 			cfg.Planet = &s
-			_, err = sim.Preview(cfg)
+			if *seeds == "" { // a sweep checks every seed (playGame)
+				_, err = sim.Preview(cfg)
+			}
+		}
+		if *hordeKinds != "" {
+			err = errors.New("the horde battles have their own planet")
 		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "-planet %s: %v\n", *planet, err)

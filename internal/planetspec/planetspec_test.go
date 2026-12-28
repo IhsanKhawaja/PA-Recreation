@@ -22,6 +22,7 @@ func TestCheck(t *testing.T) {
 	}{
 		"as it is":     {func(*Spec) {}, ""},
 		"no name":      {func(s *Spec) { s.Name = "  " }, "no name"},
+		"invisible":    {func(s *Spec) { s.Name = "\u200b" }, "no name"},
 		"long name":    {func(s *Spec) { s.Name = strings.Repeat("é", MaxName+1) }, "characters"},
 		"longest name": {func(s *Spec) { s.Name = strings.Repeat("é", MaxName) }, ""},
 		"line break":   {func(s *Spec) { s.Name = "a\nb" }, "can't be shown"},
@@ -57,6 +58,11 @@ func TestHash(t *testing.T) {
 	renamed.Name = "Other"
 	if renamed.Hash() != Default().Hash() {
 		t.Error("the name changes the hash")
+	}
+	zero, minus := Default(), Default()
+	zero.Water, minus.Water = 0, math.Copysign(0, -1)
+	if zero.Hash() != minus.Hash() {
+		t.Error("no water has two hashes")
 	}
 	seen := map[uint64]bool{Default().Hash(): true}
 	for i, change := range []func(*Spec){func(s *Spec) { s.Seed++ }, func(s *Spec) { s.Radius++ }, func(s *Spec) { s.Water += 0.01 }, func(s *Spec) { s.Relief += 0.01 }, func(s *Spec) { s.Metal++ }} {
@@ -113,6 +119,7 @@ func TestDecodeRefuses(t *testing.T) {
 		`[]`: "not a planet file",
 		`{}`: "no version",
 		strings.Replace(good, `"version":1`, `"version":2`, 1): "newer version",
+		`{"version":3,"radius":{"km":5}}`:                      "newer version",
 		strings.Replace(good, `"water":0,`, ``, 1):             "whole planet",
 		strings.Replace(good, `"metal":24`, `"metal":1`, 1):    "metal",
 		strings.Replace(good, `"seed":3`, `"seed":-3`, 1):      "not a planet file",

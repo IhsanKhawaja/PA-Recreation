@@ -30,7 +30,7 @@ type Spec struct {
 	Seed   uint64  // the terrain's own seed: the match seed changes who starts where, not the planet
 	Radius float64 // world units
 	Water  float64 // fraction of the surface under water
-	Relief float64 // highest ground above the base radius, as a fraction of it
+	Relief float64 // highest ground above the base radius, as a fraction of it; plateaus keep it at 0.04 or so on the flattest
 	Metal  int     // metal spots
 }
 
@@ -44,7 +44,7 @@ func (r Range) Clamp(v float64) float64 {
 	if !(v >= r.Min) {
 		return r.Min
 	}
-	return min(v, r.Max)
+	return min(v, r.Max) + 0 // + 0 turns -0 into 0
 }
 
 // What a planet can be. Inside these every planet has land and metal; whether
@@ -67,7 +67,7 @@ func Default() Spec {
 // Check says what is wrong with s, or nil.
 func (s Spec) Check() error {
 	switch n := utf8.RuneCountInString(s.Name); {
-	case strings.TrimSpace(s.Name) == "":
+	case !strings.ContainsFunc(s.Name, func(r rune) bool { return unicode.IsGraphic(r) && !unicode.IsSpace(r) }):
 		return errors.New("the planet has no name")
 	case n > MaxName:
 		return fmt.Errorf("the name has %d characters, at most %d fit", n, MaxName)
@@ -93,11 +93,16 @@ func (s Spec) Fit() Spec {
 	return s
 }
 
+// hashSalt begins every Hash. It stays when Version changes, so saved planets
+// keep their hash.
+const hashSalt = 1
+
 // Hash identifies the planet: two Specs have the same hash when they give the
 // same terrain, so the name doesn't count. It is the same on every computer.
 func (s Spec) Hash() uint64 {
+	s = s.Fit()
 	h := uint64(14695981039346656037) // FNV-1a
-	for _, v := range []uint64{Version, s.Seed, math.Float64bits(s.Radius), math.Float64bits(s.Water), math.Float64bits(s.Relief), uint64(s.Metal)} {
+	for _, v := range []uint64{hashSalt, s.Seed, math.Float64bits(s.Radius), math.Float64bits(s.Water), math.Float64bits(s.Relief), uint64(s.Metal)} {
 		for range 8 {
 			h = (h ^ v&0xff) * 1099511628211
 			v >>= 8
@@ -129,6 +134,12 @@ func (s Spec) Encode() ([]byte, error) {
 // Decode reads what Encode wrote, or a file somebody made by hand. It refuses
 // anything that isn't a whole, valid planet.
 func Decode(b []byte) (Spec, error) {
+	var v struct {
+		Version int `json:"version"`
+	}
+	if json.Unmarshal(b, &v) == nil && v.Version > Version {
+		return Spec{}, errors.New("this planet was made with a newer version of the game")
+	}
 	var f file
 	d := json.NewDecoder(bytes.NewReader(b))
 	if err := d.Decode(&f); err != nil {
@@ -140,8 +151,6 @@ func Decode(b []byte) (Spec, error) {
 	switch {
 	case f.Version < 1:
 		return Spec{}, errors.New("not a planet file: it has no version")
-	case f.Version > Version:
-		return Spec{}, errors.New("this planet was made with a newer version of the game")
 	case f.Seed == nil || f.Radius == nil || f.Water == nil || f.Relief == nil || f.Metal == nil:
 		return Spec{}, errors.New("not a whole planet: it needs seed, radius, water, relief and metal")
 	}
@@ -185,7 +194,7 @@ func (s Spec) Save(path string) error {
 		return err
 	}
 	_, err = t.Write(b)
-	err = errors.Join(err, t.Chmod(0o644), t.Close())
+	err = errors.Join(err, t.Chmod(0o644), t.Sync(), t.Close())
 	if err == nil {
 		err = os.Rename(t.Name(), path)
 	}

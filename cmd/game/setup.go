@@ -63,6 +63,7 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg := gameConfig(st.Seed, st.Planets >= 2, sun)
 	cfg.Freq = setupFreqs[st.Size]
 	cfg.Bodies = st.Planets // MP-1
+	cfg.Planet = nil        // -planet is for the match the flags start, where it was checked
 	cfg.Players = st.Players()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once

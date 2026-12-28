@@ -50,8 +50,15 @@ func TestDesignedLikeUsual(t *testing.T) {
 	if s.Radius != d.PlanetRadius || s.Water != d.WaterFraction || s.Metal != d.MetalSpots {
 		t.Errorf("Default %+v is not the usual planet %+v", s, d)
 	}
-	if got, want := len(New(designedConfig(1, s)).Bodies[0].Terrain.Cells), 10*DefaultFreq*DefaultFreq+2; got != want {
-		t.Errorf("%d cells, want %d", got, want)
+	for _, c := range []struct {
+		radius float64
+		cells  int
+	}{{500, 10*45*45 + 2}, {300, 10*27*27 + 2}, {800, 10*72*72 + 2}} {
+		s.Radius = c.radius
+		td, _ := Preview(designedConfig(1, s))
+		if len(td.Cells) != c.cells {
+			t.Errorf("radius %v: %d cells, want %d", c.radius, len(td.Cells), c.cells)
+		}
 	}
 }
 
@@ -69,6 +76,10 @@ func TestDesignedHash(t *testing.T) {
 	if w.Hash() != before {
 		t.Error("the world changed with the caller's Spec")
 	}
+	w.Config().Planet.Metal = 40
+	if w.Hash() != before {
+		t.Error("the world changed with what Config returned")
+	}
 	if New(cfg).Hash() == before {
 		t.Error("another planet has the same hash")
 	}
@@ -80,6 +91,9 @@ func TestPreviewIsTheMatch(t *testing.T) {
 	for _, players := range []int{2, 4} {
 		for seed := uint64(1); seed <= 6; seed++ {
 			s := planetspec.Spec{Name: "Test", Seed: seed, Radius: 350, Water: 0.6, Relief: 0.06, Metal: 24}
+			if seed == 6 {
+				s.Metal = 12 // too little for four: Preview doesn't look for starts
+			}
 			cfg := designedConfig(seed, s)
 			cfg.Players = players
 			td, err := Preview(cfg)
@@ -115,6 +129,9 @@ func TestCheckHome(t *testing.T) {
 	if err := check(2, func(s *planetspec.Spec) { s.Metal = 0 }); err == nil || !strings.Contains(err.Error(), "metal is 0") {
 		t.Errorf("no metal: %v", err)
 	}
+	if err := check(4, func(s *planetspec.Spec) { s.Radius, s.Metal = 800, 18 }); err == nil || !strings.Contains(err.Error(), "metal") {
+		t.Errorf("three clusters for four players: %v", err)
+	}
 	islands := false
 	for seed := uint64(1); seed <= 12 && !islands; seed++ {
 		err := check(2, func(s *planetspec.Spec) { s.Seed, s.Water, s.Metal = seed, 0.7, 60 })
@@ -125,8 +142,46 @@ func TestCheckHome(t *testing.T) {
 	}
 }
 
-// Every planet in range that passes the check can be played: each player's
-// commander can walk to metal and to the others. Any Spec at all gives a world
+// Starts somebody else picked badly are refused, each for its own reason.
+func TestCheckHomeStarts(t *testing.T) {
+	cfg := designedConfig(3, planetspec.Default())
+	b := New(cfg).Bodies[0]
+	pl := b.Terrain
+	comp := landComponents(pl)
+	a := pl.MetalClusters[0]
+	near := func(c int32) int { // spots beside c
+		n := 0
+		for _, m := range pl.MetalSpots {
+			if comp[m] == comp[c] && pl.Cells[m].AngleTo(pl.Cells[c])*pl.Radius <= spawnClose {
+				n++
+			}
+		}
+		return n
+	}
+	pick := func(ok func(c int32, d float64) bool) int32 { // a cell of a's land at a distance d from a
+		for c := range pl.Cells {
+			if comp[c] == comp[a.Center] && ok(int32(c), pl.Cells[c].AngleTo(pl.Cells[a.Center])*pl.Radius) {
+				return int32(c)
+			}
+		}
+		t.Fatal("no such cell")
+		return -1
+	}
+	far := pick(func(c int32, d float64) bool { return d > 400 && near(c) >= checkNear })
+	for want, starts := range map[string][]int32{
+		"":          {a.Center, far},
+		"land":      {a.Center},
+		"too close": {a.Center, pick(func(c int32, d float64) bool { return d > 100 && d < 200 })},
+		"metal":     {a.Center, pick(func(c int32, d float64) bool { return d > 400 && near(c) == 0 })},
+	} {
+		if err := checkHome(cfg, pl, starts); (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", want, err)
+		}
+	}
+}
+
+// Every planet in range that passes the check can be played: every commander can
+// walk to metal and to the others. Any Spec at all gives a world
 // and never a crash.
 func TestDesignedPlanetsPlay(t *testing.T) {
 	r := planetspec.RadiusRange
@@ -154,6 +209,9 @@ func TestDesignedPlanetsPlay(t *testing.T) {
 			c := w.Unit(p.Commander)
 			if !home.Nav.Reachable(first.Layer, first.Cell, c.Cell) {
 				t.Errorf("planet %d: no way from player 1 to player %d", i, p.ID)
+			}
+			if !slices.ContainsFunc(home.Terrain.MetalSpots, func(m int32) bool { return home.Nav.Reachable(c.Layer, c.Cell, m) }) {
+				t.Errorf("planet %d: player %d can't walk to any metal", i, p.ID)
 			}
 		}
 	}

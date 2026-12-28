@@ -86,7 +86,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   match; the match seed still picks the starts. Moons, orbits and everything else stay as they are, and with a nil `Planet`
   nothing changes, hashes included. `World.CheckHome` says in plain words why a match wouldn't work (too little land, starts
   on separate islands or under 300 units apart, under 2 metal spots beside a start or 4 per player on the shared
-  landmass). `Preview(cfg)` gives the same terrain and the same answer without making the world. `Spec.Hash` is part of the
+  landmass). The answer is for one match seed and number of players, so it is asked again
+  before every match; near 70% water it can differ between seeds. `Preview(cfg)` gives the same terrain and the same answer without making the world. `Spec.Hash` is part of the
   state hash. Specs are kept as versioned JSON (`Encode`, `Decode`, `Load`, `Save`); a file that is incomplete, out of
   range or from a newer version is refused. `-planet FILE` plays one, in `cmd/game` and `cmd/simbench`.
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,

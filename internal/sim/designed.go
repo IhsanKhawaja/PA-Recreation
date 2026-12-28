@@ -50,31 +50,30 @@ func newRNG(seed uint64) (*rand.PCG, *rand.Rand) {
 	return pcg, rand.New(pcg)
 }
 
-// newHome is body 1 and the players' start cells.
-func newHome(cfg Config, rng *rand.Rand) (*Body, []int32) {
+// newHome is body 1, without its Nav.
+func newHome(cfg Config, rng *rand.Rand) *Body {
 	t, airSeed := cfg.home(rng)
-	b := &Body{ID: 1, Radius: t.Radius, Terrain: t, Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(airSeed, 1)}
-	return b, startCells(rng, t, cfg.Players)
+	return &Body{ID: 1, Radius: t.Radius, Terrain: t, Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(airSeed, 1)}
 }
 
 // Preview is the home planet New(cfg) would make, without making the world,
 // and what CheckHome says about it.
 //
-// It takes around 50 ms, up to a few hundred for the largest planets, so a
-// screen that calls it while a slider moves does so on the side.
+// It takes around 50 ms, up to most of a second for four players on a large
+// planet, so a screen that calls it while a slider moves does so on the side.
 func Preview(cfg Config) (protocol.TerrainData, error) {
 	_, rng := newRNG(cfg.Seed)
-	if tooLittleMetal(cfg) && cfg.Planet.Check() == nil { // the search for starts would be long and in vain
-		cfg.Players = 0
-		b, _ := newHome(cfg, rng)
-		return terrainData(b), errMetal
+	b := newHome(cfg, rng)
+	if err := checkMetal(cfg, b.Terrain); err != nil { // the search for starts would be long and in vain
+		return terrainData(b), err
 	}
-	b, starts := newHome(cfg, rng)
-	return terrainData(b), checkHome(cfg, b.Terrain, starts)
+	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players))
 }
 
 // CheckHome says why a match on w's home planet wouldn't work, in words for
-// the player, or nil. It is for designed planets, before the first Step.
+// the player, or nil. It is for designed planets, before the first Step. The
+// answer is for this seed and this number of players: near the most water a
+// planet can have, one seed can find starts where another doesn't.
 func (w *World) CheckHome() error {
 	pl := w.Bodies[0].Terrain
 	var starts []int32
@@ -95,20 +94,24 @@ const (
 
 var errMetal = errors.New("there is not enough metal in reach for everyone: try more metal or less water")
 
-// tooLittleMetal reports whether a designed planet has too few spots for
-// everyone, wherever they are.
-func tooLittleMetal(cfg Config) bool {
-	return cfg.Planet != nil && cfg.Planet.Metal < checkLand*cfg.Players
+// checkMetal is the part of checkHome that needs no starts: the Spec's own
+// numbers, and whether a designed planet has metal for everyone at all.
+func checkMetal(cfg Config, pl *planet.Planet) error {
+	if cfg.Planet == nil {
+		return nil
+	}
+	if err := cfg.Planet.Check(); err != nil {
+		return err
+	}
+	if len(pl.MetalSpots) < checkLand*cfg.Players || len(pl.MetalClusters) < cfg.Players {
+		return errMetal
+	}
+	return nil
 }
 
 func checkHome(cfg Config, pl *planet.Planet, starts []int32) error {
-	if cfg.Planet != nil {
-		if err := cfg.Planet.Check(); err != nil {
-			return err
-		}
-	}
-	if tooLittleMetal(cfg) {
-		return errMetal
+	if err := checkMetal(cfg, pl); err != nil {
+		return err
 	}
 	if len(starts) < cfg.Players {
 		return errors.New("there is not enough land for everyone to start on: try less water")

@@ -185,16 +185,13 @@ func minClusters(players int) int {
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
 func New(cfg Config) *World {
-	if cfg.Planet != nil {
-		p := *cfg.Planet // the caller may go on designing
-		cfg.Planet = &p
-	}
-	w := &World{cfg: cfg}
+	w := &World{cfg: cfg.clone()} // the caller may go on designing
 	w.pcg, w.rng = newRNG(cfg.Seed)
-	b, starts := newHome(cfg, w.rng) // designed.go
+	b := newHome(cfg, w.rng) // designed.go
 	home := b.Terrain
 	b.Nav = nav.FromPlanet(home)
 	w.Bodies = append(w.Bodies, b)
+	starts := startCells(w.rng, home, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
 		if i-1 < len(starts) {
@@ -219,7 +216,16 @@ func New(cfg Config) *World {
 }
 
 // Config returns the configuration the world was created with.
-func (w *World) Config() Config { return w.cfg }
+func (w *World) Config() Config { return w.cfg.clone() }
+
+// clone is cfg with a Planet of its own.
+func (cfg Config) clone() Config {
+	if cfg.Planet != nil {
+		p := *cfg.Planet
+		cfg.Planet = &p
+	}
+	return cfg
+}
 
 // Tick returns the number of Steps taken so far.
 func (w *World) Tick() uint64 { return w.tick }
