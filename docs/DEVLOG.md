@@ -1538,3 +1538,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The holograms of queued buildings already drew exactly what the placement ghost needed.
 - **What went wrong:** Nothing.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - AI-6: a better army
+- **Task:** let the AI build what trades best.
+- **Worked:** counting metal destroyed against metal lost per unit over 40 games: Lobbers 1.25, Bulwarks 0.40, Scrappers 0.17. So extra factories are for bots and vehicles in turn, and after the first 12 units a bot factory makes a Scrapper only every sixth time (`nextFactory`, `pick`). Each change alone wins 50 and 49 of 80 games against the old mix, both together 54, and 47 of 80 on seeds 41-80.
+- **Numbers (seeds 1-40, before / after):** unfinished 0 / 0, wins 22-18 / 21-19, mean length 15.8 / 16.0 min, most units alive at once 165 / 175 on average, the largest tenth of attacks 31 / 37 units.
+- **Went wrong / limits:** the ratios flatter the back row: Bulwarks take the hits that Lobbers would. An army of the best ratio alone was not tried.
+- **Steering:** none, overnight round.
