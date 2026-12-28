@@ -47,7 +47,7 @@ type lookGroup struct {
 	g      lookgen.Group
 	mesh   lookMesh
 	mats   []rl.Matrix
-	shadow []rl.Matrix
+	shadow [2][]rl.Matrix // per shadow map; Low's flat shadows use the first
 }
 
 const len5 = 5 // len(teamColors), as a constant
@@ -337,10 +337,10 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 	}
 	put(r.level(u, lod), 0)
 	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital {
-		if r.cast[0].needs(v.center, v.radius) {
+		if r.casts.near.holds(&r.casts, v.center, v.radius) {
 			put(r.level(u, min(lod+1, lookgen.LOD2)), 1)
 		}
-		if r.castsFar(v.center, v.radius) {
+		if r.casts.castsFar(v.center, v.radius) {
 			put(r.level(u, lookgen.LOD2), 2)
 		}
 	}
@@ -495,17 +495,17 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 			}
 			m := toMatrix(f)
 			m.M7 = float32(sb.alpha)
-			g.shadow = append(g.shadow, m)
+			g.shadow[0] = append(g.shadow[0], m)
 		}
 	}
 	planet := a.bodyPos(a.focus, alpha)
 	rl.DrawRenderBatchActive()
 	rl.ColorMask(false, false, false, false)
-	r.flushUnitDepth()
+	r.flushUnitDepth(0)
 	r.drawFlora(planet, &r.depthInst.Material)
 	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
-	r.flushUnitDepth()
+	r.flushUnitDepth(0)
 	r.drawFlora(planet, &r.depthInst.Material)
 	rl.EnableDepthMask()
 }

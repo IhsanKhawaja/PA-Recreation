@@ -98,9 +98,9 @@ type lookRenderer struct {
 	wait    bool         // screenshots and recordings: build missing detail before drawing
 	waited  float64      // seconds spent on missing detail because of wait
 	fx      *lookFX
-	solid   instBatch // every unit this frame
-	shade   instBatch // the same as shadow casters
-	rockB   instBatch // rocks and grass near the view, planet-local; kept until it moves
+	solid   instBatch    // every unit this frame
+	shade   [2]instBatch // the same as shadow casters
+	rockB   instBatch    // rocks and grass near the view, planet-local; kept until it moves
 	grassB  instBatch
 	sun     lookSun
 	scratch []rl.Matrix
@@ -116,6 +116,7 @@ type lookRenderer struct {
 	propOK  bool
 
 	shadowRT [2]rl.RenderTexture2D
+	casts    sunMaps // what they cover this frame
 	post     *lookPost
 	focus    mathx.Vec3 // world point the camera looks at
 	dist     float64
@@ -765,16 +766,19 @@ func (r *lookRenderer) drawClouds(a *App, alpha float64) {
 // map around what the camera looks at and a wide one around that.
 func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 	planet := a.bodyPos(a.focus, alpha)
-	L, side, upv := r.castL, r.castX, r.castY
+	L := r.casts.to
 	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
 	var vp [2]rl.Matrix
 	const back = 900.0
 	for i := range r.shadowRT {
-		half, c := r.cast[i].half, r.cast[i].center
+		half, c := r.casts.near.half, r.casts.near.center
+		if i == 1 {
+			half, c = r.casts.wide.half, r.casts.wide.center
+		}
 		rl.SetClipPlanes(1, 2*back)
 		rl.BeginTextureMode(r.shadowRT[i])
 		rl.ClearBackground(rl.White)
-		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(upv), Fovy: float32(2 * half), Projection: rl.CameraOrthographic})
+		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(r.casts.y), Fovy: float32(2 * half), Projection: rl.CameraOrthographic})
 		vp[i] = rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
 		if a.skips("shadows") || i == 1 && a.skips("wide") {
 			rl.EndMode3D()
@@ -783,11 +787,14 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		}
 		if b := r.bodies[a.focus]; b != nil {
 			r.drawPatches(b.land, r.depthMesh.Material, planet, func(p *lookPatch) bool {
-				if p.center.Dot(L) < -p.radius-nightHills {
-					return false // it is night there
+				if p.center.Dot(L) < -0.4*p.center.Len()-p.radius {
+					return false // night, too deep for its hills to shade the day
 				}
 				at := planet.Add(p.center)
-				return i == 0 && r.cast[0].needs(at, p.radius) || i == 1 && r.castsFar(at, p.radius)
+				if i == 0 {
+					return r.casts.near.holds(&r.casts, at, p.radius)
+				}
+				return r.casts.castsFar(at, p.radius)
 			})
 			if i == 0 {
 				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
@@ -801,7 +808,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		rl.EndTextureMode()
 	}
 	rl.SetClipPlanes(near, far)
-	info := []float32{float32(r.cast[0].texel()), float32(r.cast[1].texel()), lookShadowSize, 1}
+	info := []float32{float32(r.casts.near.texel()), float32(r.casts.wide.texel()), lookShadowSize, 1}
 	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.fx.shader} {
 		if s.vp0 >= 0 {
 			rl.SetShaderValueMatrix(s.Shader, s.vp0, vp[0])
@@ -827,7 +834,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	r.receive()
 	a.unitR.look = r
 	r.setPlain(1)
-	r.placeShadowMaps(a, alpha)
+	r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
 	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	a.perf.lap(perfQueue)
