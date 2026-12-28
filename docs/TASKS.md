@@ -424,6 +424,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
       - [x] **MN-3: fair starts for 3 and 4 players** (T5 follow-up). *Done: `fairGroup` in `spawn.go` generalizes the two-player pair search. Over 40 seeds at Small, scores differ by at most 0.69 (limit 0.75), every start has a full cluster within 150 and a land path to the others. Two-player starts are unchanged. `simbench -players N` runs sweeps with 1 to 4 players.*
         - [ ] Follow-up (MN-3): 4 players on Large have 4 metal clusters for 4 starts, so there is no choice: 5 of 40 seeds (cliffs on) miss the 0.75 limit (worst 3.17), and on 1 of 40 all four start with no cluster within 150. More clusters when there are more players (`placeMetal`) would fix both. Medium misses it on 1 of 40.
         - [x] Follow-up (MN-3): the AI goes for the nearest enemy start first, whoever that is, so with 3 or 4 players distance between starts matters too; the start score doesn't include it. *AI-4: it now goes for the closest on foot, or for whoever raids it. The start score still leaves distance out.*
+        - [x] Follow-up (MN-3), done in MN-4: 3 metal clusters per player with 3 or 4 players, on every size; worst score gap 0.66 over 40 seeds. Before: 4 players on Large have 4 metal clusters for 4 starts, so there is no choice: 5 of 40 seeds (cliffs on) miss the 0.75 limit (worst 3.17), and on 1 of 40 all four start with no cluster within 150. More clusters when there are more players (`placeMetal`) would fix both. Medium misses it on 1 of 40.
+        - [ ] Follow-up (MN-3): the AI goes for the nearest enemy start first, whoever that is, so with 3 or 4 players distance between starts matters too; the start score doesn't include it.
       - [ ] Follow-up: keyboard focus for the main menu buttons (Play/Settings/Quit still use mouse-only `menuButton`) and for the game-over "Return to menu" button.
       - [ ] Follow-up: the seed text field is not a widget yet (digits and Backspace only, no cursor or Backspace repeat).
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
@@ -584,7 +586,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
     - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`.
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
-    - [ ] Follow-up: the lineup (`-demo-lineup -look high`) shows no models with software rendering.
+    - [x] Follow-up: the lineup (`-demo-lineup`) showed no models in the detailed looks.
   - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
     - [ ] Follow-up: builders on patrol reclaim by themselves in PA; shots don't hurt wrecks yet; the commander leaves none.
 

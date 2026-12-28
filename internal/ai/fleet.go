@@ -97,7 +97,7 @@ func (p *Player) fleetTarget(sea int32, center, goal mathx.Vec3, reach float64) 
 		}
 	}
 	for _, g := range p.ghosts {
-		try(g)
+		try(g.pos)
 	}
 	return to, at, true
 }

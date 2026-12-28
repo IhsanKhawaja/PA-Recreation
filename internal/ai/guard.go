@@ -1,11 +1,14 @@
 package ai
 
 import (
+	"slices"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Guards against satellites (AI-6). Laser satellites decide half of the
+// Guards against satellites (AI-5). Laser satellites decide half of the
 // games between two AIs: three of them kill a commander in under 20 seconds,
 // and nothing on the ground can shoot back. Two orbital fighters, at a
 // seventh of the price, kill a satellite in 14. The AI only built fighters
@@ -16,11 +19,12 @@ const (
 	launcherGuards = 1           // fighters kept at home once an enemy launcher has been seen
 	guardsPerSat   = 2           // ... and per enemy satellite seen
 	maxGuards      = 6           // ... at most
+	guardReach     = 500.0       // guards answer satellites this close to the base (a laser reaches 200) and leave the rest to others
 	satMemory      = 5 * 60 * 20 // satellites count for this many ticks after the last sighting: they rarely die
 )
 
 // watchOrbit notes enemy launchers and satellites, after observe's unit pass.
-func (p *Player) watchOrbit(s protocol.Snapshot) {
+func (p *Player) watchOrbit() {
 	if p.enemyStrike > 0 && p.enemyStrike >= p.satsSeen {
 		p.satsSeen, p.satsSeenAt = p.enemyStrike, p.tick
 	} else if p.enemyStrike > 0 && p.tick < p.satsSeenAt+satMemory {
@@ -28,13 +32,26 @@ func (p *Player) watchOrbit(s protocol.Snapshot) {
 	} else if p.tick >= p.satsSeenAt+satMemory {
 		p.satsSeen, p.satsSeenAt = p.enemyStrike, p.tick
 	}
-	p.launcherSeen = false
-	for _, e := range p.enemies {
-		p.launcherSeen = p.launcherSeen || e.def == launcher
+	isLauncher := func(c contact) bool { return c.def == launcher }
+	p.launcherSeen = slices.ContainsFunc(p.enemies, isLauncher) || slices.ContainsFunc(p.ghosts, isLauncher)
+}
+
+// postGuards picks the guards for this Think: the first guardsWanted units
+// that can hit orbit, by ID.
+func (p *Player) postGuards() {
+	n := p.guardsWanted()
+	for i := range p.army {
+		s := &p.army[i]
+		s.guard = n > 0 && s.role != roleWave && s.role != roleStrike && canHit(s.def, protocol.LayerOrbital)
+		if s.guard {
+			n--
+		}
 	}
-	for _, g := range s.Ghosts {
-		p.launcherSeen = p.launcherSeen || g.Def == launcher && g.Owner != p.id && g.Body == p.td.Body
-	}
+}
+
+// fromBase is the distance from the base to the ground below pos.
+func (p *Player) fromBase(pos mathx.Vec3) float64 {
+	return pos.Norm().AngleTo(p.base) * p.td.Radius
 }
 
 // guardsWanted is how many units that can hit orbit the AI keeps at home.
