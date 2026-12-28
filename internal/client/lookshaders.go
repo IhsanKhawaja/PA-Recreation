@@ -396,6 +396,10 @@ void main() {
     rough = mix(rough, 0.32, wet * 0.8);
     n = normalize(n + bn * mix(1.0, 0.35, far));
     float ao = fragAux.x * mix(0.55 + 0.45 * smoothstep(0.05, 0.55, hh), 0.85, far);
+#ifdef LOW
+    ao = fragAux.x; // one texture layer is already contrasty
+    albedo *= 1.25;
+#endif
     Sky s = skyAt(fragPos);
     float shade = sunShadow(fragPos, normalize(fragNormal), s.L);
     vec3 c = surface(s, fragPos, n, albedo, 0.0, rough, ao, shade);
@@ -551,14 +555,15 @@ void main() {
     if (a * fade < 0.004) discard;
     Sky s;
     vec3 to = sunPos - fragPos;
-    s = skyAt(fragPos);
+    s = skyAt(camPos); // the planet is small: light the whole dome by the sun where the camera is
     float thick = cloudAt(normalize(up + s.L * 0.035));
     vec3 V = normalize(fragPos - camPos);
-    vec3 sun = mix(vec3(1.0, 0.95, 0.87), vec3(1.0, 0.6, 0.35), 1.0 - smoothstep(0.0, 0.4, dot(up, s.L))) * 4.6 * s.day;
+    vec3 sun = mix(vec3(1.0, 0.95, 0.87), vec3(1.0, 0.6, 0.35), 1.0 - smoothstep(0.0, 0.3, dot(s.up, s.L))) * 4.6 * s.day;
     vec3 c = sun * mix(0.42, 0.10, thick) + sun * pow(max(dot(V, s.L), 0.0), 8.0) * (1.0 - a) * 0.5;
     c += vec3(0.30, 0.42, 0.62) * s.day;
     float d = length(fragPos - camPos);
-    a *= 1.0 - smoothstep(250.0, 900.0, d) * 0.85;
+    c = mix(c, vec3(0.62, 0.74, 0.92) * s.day, smoothstep(200.0, 620.0, d) * 0.75); // distant clouds sink into the haze
+    a *= 1.0 - smoothstep(300.0, 700.0, d) * 0.9;
     finalColor = vec4(c, a * 0.88 * fade);
 }
 `

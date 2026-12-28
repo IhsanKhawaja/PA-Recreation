@@ -3,6 +3,8 @@ package client
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -37,8 +39,8 @@ var lookClip = []struct {
 	t float64
 	lookShot
 }{
-	{0, lookShot{mathx.V3(20, 3.4, 44), mathx.V3(8.8, 2.4, 32.8), 34}},
-	{4, lookShot{mathx.V3(24, 7.5, 40), mathx.V3(8, 2.4, 31), 36}},
+	{0, lookShot{mathx.V3(24, 4.6, 49.5), mathx.V3(8, 2.8, 32.2), 34}},
+	{4, lookShot{mathx.V3(28.5, 8, 42), mathx.V3(7.6, 2.8, 30), 36}},
 	{8, lookShot{mathx.V3(22, 14, 45), mathx.V3(1, 5, 4), 40}},
 	{12, lookShot{mathx.V3(-26, 17, 50), mathx.V3(1, 4, 5), 42}},
 	{17, lookShot{mathx.V3(-34, 95, 105), mathx.V3(3, 0, 12), 45}},
@@ -68,8 +70,12 @@ func (a *App) stageLook(alpha float64) {
 		a.lookStage = &lookStage{id: v.state.ID}
 	}
 	shot, ok := lookShots[a.cfg.LookShot]
-	if a.cfg.LookShot == "clip" {
-		shot, ok = clipShot(float64(a.frameNo-1)/60), true
+	if at, yes := strings.CutPrefix(a.cfg.LookShot, "clip"); yes { // "clip", or "clip@8" to hold the view at 8 s
+		t := float64(a.frameNo-1) / 60
+		if s, err := strconv.ParseFloat(strings.TrimPrefix(at, "@"), 64); err == nil {
+			t = s
+		}
+		shot, ok = clipShot(t), true
 	}
 	if !ok {
 		return

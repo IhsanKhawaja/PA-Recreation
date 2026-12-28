@@ -336,6 +336,8 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookDepthInstVS, lookDepthFS))
 	r.depthMesh = newBorrowedMaterial(rl.LoadShaderFromMemory(lookDepthVS, lookDepthFS))
 	r.overlay = rl.LoadShaderFromMemory("", lookOverlayFS)
+	decalMat = rl.LoadMaterialDefault()
+	decalMat.Shader = r.overlay
 	r.setGain(overlayGain)
 	for i := range r.shadowRT {
 		if r.shadowRT[i], err = depthTarget(lookShadowSize, lookShadowSize); err != nil {
@@ -843,7 +845,6 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	} else {
 		r.clock = math.Mod(r.clock+float64(rl.GetFrameTime()), 3600)
 	}
-	a.markTinyModels()
 	r.reset()
 	a.unitR.look = r
 	r.setPlain(1)

@@ -315,7 +315,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "sun", "fog", "settings", "look", "look-scale":
+		case "seed", "ai", "moon", "sun", "fog", "settings", "look", "look-scale", "fast":
 		default:
 			skip = true
 		}

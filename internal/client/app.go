@@ -83,6 +83,8 @@ type Config struct {
 	// the selection's own structures (G9; cmd/game -demo-delete).
 	DemoDelete bool
 
+	// FastDraw turns on the look test's speed-ups (surfacedecal.go).
+	FastDraw bool
 	// FakeDetailed makes the fake units light tanks and vehicle factories only.
 	FakeDetailed bool
 	// Look is the graphics look test's quality level (look.go); classic by default.
@@ -201,6 +203,7 @@ const maxStepsPerFrame = 5
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
 	fakeDetailed = cfg.FakeDetailed
+	fastDraw = cfg.FastDraw
 	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu, cfg.DemoMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
@@ -550,6 +553,8 @@ func (a *App) draw(alpha float64) {
 
 	cam := a.camera3D()
 	high := a.lookOn() && a.look.q == QualityHigh
+	a.markTinyModels()
+	a.cullUnits(alpha)
 	if a.lookOn() {
 		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer
 		defer func() { a.unitR.look = nil }()

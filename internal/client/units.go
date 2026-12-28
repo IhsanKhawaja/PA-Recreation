@@ -25,6 +25,7 @@ type unitView struct {
 	xform  affine     // unit frame -> world space for its model (modelFrame)
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
+	off    bool       // out of view, not even its shadow or light shows (cullUnits, only with fastDraw)
 	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
@@ -102,10 +103,30 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 	}
 }
 
-func (a *App) drawUnits() {
-	if !a.lookOn() { // the look marks them before its shadow maps
-		a.markTinyModels()
+// cullUnits marks the units that cannot be seen from the camera: behind it,
+// outside its cone or past the planet's horizon.
+func (a *App) cullUnits(alpha float64) {
+	if !fastDraw || a.sys.mix > 0 {
+		return
 	}
+	cam := a.camView()
+	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	for i := range a.units {
+		v := &a.units[i]
+		if v.state.Body != a.focus || v.info.Layer == protocol.LayerOrbital {
+			continue
+		}
+		reach := v.radius*3 + 30 // its shadow and light pool reach past it
+		if v.info.Layer == protocol.LayerAir {
+			reach += 120
+		}
+		if !inView(cam, aspect, v.ground, reach, a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)) {
+			v.off, v.tiny = true, true
+		}
+	}
+}
+
+func (a *App) drawUnits() {
 	a.unitR.draw(a.units)
 	// Units in transit between bodies are tiny at system scale: ring them.
 	for i := range a.units {

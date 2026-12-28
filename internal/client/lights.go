@@ -98,7 +98,7 @@ func (a *App) drawLights(alpha float64) {
 	sun := sunPosition(a.curr)
 	for i := range a.units {
 		v := &a.units[i]
-		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital {
+		if v.state.Body == 0 || v.off || v.info.Layer == protocol.LayerOrbital {
 			continue
 		}
 		surf := a.surfaceOf(v.state.Body)
