@@ -175,7 +175,7 @@ func (a *App) wreckShows(k *wreckView, at, cam mathx.Vec3, h float64) bool {
 func (a *App) wrecksInView(alpha float64) []*wreckView {
 	s := &a.wrecks
 	s.drawn = s.drawn[:0]
-	if a.sys.mix > 0 || len(s.views) == 0 {
+	if a.sys.mix > 0 || len(s.views) == 0 || a.skips("wrecks") {
 		return nil
 	}
 	cam, origin, radius := a.camView(), a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)
