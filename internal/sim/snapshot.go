@@ -276,6 +276,10 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 	if b == nil || b.Terrain == nil {
 		return td, false
 	}
+	return terrainData(b), true
+}
+
+func terrainData(b *Body) protocol.TerrainData {
 	t := b.Terrain
 	nb := make([][]int32, len(t.Neighbors))
 	for i, n := range t.Neighbors {
@@ -297,7 +301,7 @@ func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
 		CamAirAltitude:   camAirAltitude(b),
 		CamOrbitAltitude: camOrbitAltitude(b),
 		Cliff:            slices.Clone(t.Cliff),
-	}, true
+	}
 }
 
 // Hash returns an FNV-1a hash of the full simulation state, including the RNG.
@@ -316,6 +320,9 @@ func (w *World) Hash() uint64 {
 	u64(uint64(w.nextID))
 	rngState, _ := w.pcg.MarshalBinary() // cannot fail for PCG
 	h.Write(rngState)
+	if w.cfg.Planet != nil { // PD-1; the usual planet's hashes stay what they were
+		u64(w.cfg.Planet.Hash())
+	}
 	for _, b := range w.Bodies {
 		u64(uint64(b.ID))
 		f64(b.Pos.X)

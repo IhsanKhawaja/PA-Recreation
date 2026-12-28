@@ -1538,3 +1538,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The holograms of queued buildings already drew exactly what the placement ghost needed.
 - **What went wrong:** Nothing.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 10:15 — Planets as data
+- **Session/branch:** sim/planet-spec (cloud thread)
+- **What was built:** The simulation takes a designed home planet: its own seed, size, water, relief and metal, checked, hashed and saved as JSON. `-planet FILE` plays one. This is the base for the planet designer.
+- **What worked:** A preview runs the same code as the match, so what it shows and says is what you get. Games on the usual planet have the same hashes as before.
+- **What went wrong:** The search for fair starts took most of a second for four players on a planet with hardly any metal, always in vain, so that is refused first now.
+- **How I steered / corrected the agent:** none, overnight round.

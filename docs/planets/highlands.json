@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "name": "Highlands",
+  "seed": 2,
+  "radius": 400,
+  "water": 0.15,
+  "relief": 0.12,
+  "metal": 30
+}

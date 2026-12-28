@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
@@ -29,6 +30,7 @@ func main() {
 	bodies := flag.Int("bodies", 0, "planets and moons, 1 to 4 (MP-1); 0 = as -moon says")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun (S1) like cmd/game does")
 	cliffs := flag.Bool("cliffs", true, "plateaus, ravines and cliffs (T2) like cmd/game does")
+	planet := flag.String("planet", "", "play on the designed planet saved in this file (PD-1) instead of the usual one")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
 
@@ -49,6 +51,18 @@ func main() {
 	}
 	if *freq > 0 {
 		cfg.Freq = *freq
+	}
+
+	if *planet != "" {
+		s, err := planetspec.Load(*planet)
+		if err == nil {
+			cfg.Planet = &s
+			_, err = sim.Preview(cfg)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "-planet %s: %v\n", *planet, err)
+			os.Exit(2)
+		}
 	}
 
 	if *hordeKinds != "" {

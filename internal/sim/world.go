@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
@@ -60,6 +61,12 @@ type Config struct {
 	// player chooses where its commander comes down. Off in DefaultConfig, so
 	// tests, simbench and the demos start at once; the setup screen turns it on.
 	Landing bool
+
+	// Planet replaces the home planet by a designed one (PD-1, designed.go):
+	// its own seed, radius, water, relief and metal instead of those above.
+	// nil = the usual planet. New takes any Spec; CheckHome says whether a
+	// match on it works.
+	Planet *planetspec.Spec
 }
 
 // DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
@@ -178,23 +185,16 @@ func minClusters(players int) int {
 
 // New creates a World from cfg. Every value it creates is derived from cfg.Seed.
 func New(cfg Config) *World {
-	pcg := rand.NewPCG(cfg.Seed, cfg.Seed^0x9E3779B97F4A7C15)
-	w := &World{
-		cfg: cfg,
-		pcg: pcg,
-		rng: rand.New(pcg),
+	if cfg.Planet != nil {
+		p := *cfg.Planet // the caller may go on designing
+		cfg.Planet = &p
 	}
-	home := planet.Generate(w.rng, planet.Params{
-		Radius:        cfg.PlanetRadius,
-		Subdiv:        cfg.Subdiv,
-		Freq:          cfg.Freq,
-		WaterFraction: cfg.WaterFraction,
-		MetalSpots:    cfg.MetalSpots,
-		MinClusters:   minClusters(cfg.Players),
-		Cliffs:        cfg.Cliffs,
-	})
-	w.Bodies = append(w.Bodies, &Body{ID: 1, Radius: cfg.PlanetRadius, Terrain: home, Nav: nav.FromPlanet(home), Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(cfg.Seed, 1)})
-	starts := startCells(w.rng, home, cfg.Players)
+	w := &World{cfg: cfg}
+	w.pcg, w.rng = newRNG(cfg.Seed)
+	b, starts := newHome(cfg, w.rng) // designed.go
+	home := b.Terrain
+	b.Nav = nav.FromPlanet(home)
+	w.Bodies = append(w.Bodies, b)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
 		if i-1 < len(starts) {
