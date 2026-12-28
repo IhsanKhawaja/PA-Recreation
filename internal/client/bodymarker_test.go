@@ -77,4 +77,16 @@ func TestMarkersKeepClear(t *testing.T) {
 	if pt, _ := placeMarker(screenPt{1244, 300}, 0, tw, size, w, h, nil); pt != (screenPt{1244, 300}) {
 		t.Errorf("moved to %v without need", pt)
 	}
+	// They don't jump: not from rounding at the edge, nor while sliding into a panel.
+	if pt, _ := placeMarker(screenPt{600, math.Nextafter(bodyMarkerMargin, 0)}, -1.5, tw, size, w, h, nil); math.Abs(pt.Y-bodyMarkerMargin) > 1 {
+		t.Errorf("on the top edge it jumps to %v", pt.Y)
+	}
+	last := 0.0
+	for y := 500.0; y < 600; y += 3 {
+		pt, _ := placeMarker(screenPt{36, y}, 3, tw, size, w, h, []screenRect{build})
+		if pt.Y < last-1 {
+			t.Errorf("sliding down it jumps up from %v to %v", last, pt.Y)
+		}
+		last = pt.Y
+	}
 }

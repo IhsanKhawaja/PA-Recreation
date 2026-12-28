@@ -21,7 +21,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom() // keep clear of the help line
-	taken := a.input.panels()
+	taken := append(a.input.panels(), resourceBarRects(w)...)
 	for _, b := range a.curr.Bodies {
 		if b.ID == a.focus {
 			continue

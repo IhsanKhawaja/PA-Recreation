@@ -74,12 +74,12 @@ func placeMarker(pt screenPt, angle, tw, size, w, h float64, taken []screenRect)
 		y := mathx.Clamp(p.Y-float64(dy*back)-size/2, 4, h-size-4)
 		return screenRect{Min: screenPt{x, y}, Max: screenPt{x + tw, y + size}}
 	}
-	for step := 0.0; step < h; step += 10 {
+	for step := 0.0; step < h; step++ {
 		for _, y := range [2]float64{pt.Y - step, pt.Y + step} {
 			p := screenPt{pt.X, y}
 			l := label(p)
 			hit := func(r screenRect) bool { return r.overlaps(l) || r.overlaps(squareAt(p, 14)) }
-			if y >= bodyMarkerMargin && y <= h-bodyMarkerMargin && !slices.ContainsFunc(taken, hit) {
+			if y >= bodyMarkerMargin-0.5 && y <= h-bodyMarkerMargin+0.5 && !slices.ContainsFunc(taken, hit) {
 				return p, l
 			}
 		}
@@ -94,7 +94,8 @@ func (in *inputState) panels() []screenRect {
 	for _, p := range []struct {
 		rows  []screenRect
 		title float64
-	}{{in.buildRows, 24}, {in.tabRows, 24}, {in.factoryRows, 64}, {in.selRows, 0}, {in.cmdRows, 0}} {
+		w     float64 // at least this wide: the factory panel's header is wider than its tiles
+	}{{in.buildRows, 24, 0}, {in.tabRows, 24, 0}, {in.factoryRows, 80, panelWidth}, {in.selRows, 0, 0}, {in.cmdRows, 0, 0}} {
 		if len(p.rows) == 0 {
 			continue
 		}
@@ -104,6 +105,7 @@ func (in *inputState) panels() []screenRect {
 			all.Max = screenPt{math.Max(all.Max.X, r.Max.X), math.Max(all.Max.Y, r.Max.Y)}
 		}
 		all.Min.Y -= p.title
+		all.Max.X = math.Max(all.Max.X, all.Min.X+p.w)
 		out = append(out, all)
 	}
 	return out
