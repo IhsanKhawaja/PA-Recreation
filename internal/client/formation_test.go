@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
 const lineR = 500.0
@@ -198,6 +200,126 @@ func lineWorld(t *testing.T, n int, length float64) (*sim.World, []protocol.Comm
 	return w, cmds
 }
 
+// crowding returns the smallest distance between two spots and the largest
+// from a spot to mid.
+func crowding(spots []mathx.Vec3, mid mathx.Vec3) (closest, farthest float64) {
+	closest = math.Inf(1)
+	for i, p := range spots {
+		farthest = max(farthest, surfaceDist(p, mid))
+		for j := range i {
+			closest = min(closest, surfaceDist(p, spots[j]))
+		}
+	}
+	return closest, farthest
+}
+
+// A big army on a very short line stands in a block around it.
+func TestFormationShortLines(t *testing.T) {
+	for _, n := range []int{2, 40, 120, 500} {
+		for _, length := range []float64{0, 5, 20, 60} {
+			line := []mathx.Vec3{at(0, 0), at(length/2, 0), at(length, 0)}
+			spots := formationSpots(line, lineR, lineUnits(n, protocol.LayerLand, 0, -300), formationGround{}, true)
+			closest, farthest := crowding(spots, line[1])
+			if limit := 22 * math.Sqrt(float64(n)); closest < 6 || farthest > limit {
+				t.Errorf("%d units on a line of %.0f: closest %.1f (want 6), farthest %.0f (want %.0f)", n, length, closest, farthest, limit)
+			}
+			for _, p := range spots {
+				if length > 0 && -p.Z > 0.5 { // without a direction the row lies across the army's way
+					t.Errorf("%d units on a line of %.0f: one stands past the line", n, length)
+					break
+				}
+			}
+		}
+	}
+}
+
+// Rings, tight bends and mixed sizes don't put two units on one spot.
+func TestFormationAwkwardLines(t *testing.T) {
+	curve := func(r, from, to float64) []mathx.Vec3 {
+		var out []mathx.Vec3
+		for i := range 81 {
+			a := from + (to-from)*float64(i)/80
+			out = append(out, at(r*math.Cos(a), r*math.Sin(a)))
+		}
+		return out
+	}
+	mixed := lineUnits(20, protocol.LayerLand, 0, -200)
+	mixed[7].radius = 9 // a commander among Scrappers
+	for _, c := range []struct {
+		name  string
+		line  []mathx.Vec3
+		units []formationUnit
+		want  float64
+	}{
+		{"a ring", curve(40, 0, 2*math.Pi), lineUnits(12, protocol.LayerLand, 0, -200), 7},
+		{"a ring too small for everyone", curve(40, 0, 2*math.Pi), lineUnits(90, protocol.LayerLand, 0, -200), 5},
+		{"the inside of a bend", curve(30, 0, math.Pi), lineUnits(40, protocol.LayerLand, 0, -200), 5},
+		{"the outside of a bend", curve(30, 0, math.Pi), lineUnits(40, protocol.LayerLand, 0, 200), 5},
+		{"mixed sizes", []mathx.Vec3{at(0, 0), at(60, 0)}, mixed, 12},
+	} {
+		spots := formationSpots(c.line, lineR, c.units, formationGround{}, true)
+		if closest, _ := crowding(spots, c.line[0]); closest < c.want {
+			t.Errorf("%s: two units stand %.1f apart, want %.0f", c.name, closest, c.want)
+		}
+	}
+}
+
+// shore is ground with sea wherever wet says so.
+func shore(wet func(x, z float64) bool) formationGround {
+	ico := planet.NewGeodesic(100)
+	td := &protocol.TerrainData{Radius: lineR, Cells: ico.Verts, Neighbors: ico.Neighbors, Triangles: ico.Triangles, Water: make([]bool, len(ico.Verts))}
+	for i, c := range ico.Verts {
+		td.Water[i] = c.Y > 0 && wet(c.X/c.Y*lineR, -c.Z/c.Y*lineR)
+	}
+	return formationGround{td: td, loc: geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)}
+}
+
+// Nobody is sent into the water while there is land by the line, and where
+// there is none everybody still gets a place.
+func TestFormationWater(t *testing.T) {
+	line := []mathx.Vec3{at(-100, 0), at(100, 0)}
+	for _, c := range []struct {
+		name string
+		wet  func(x, z float64) bool
+		dry  bool
+	}{
+		{"the line ends in the sea", func(x, z float64) bool { return x > 40 }, true},
+		{"a lake across the line", func(x, z float64) bool { return math.Abs(x) < 30 }, true},
+		{"a lagoon behind it", func(x, z float64) bool { return z < -12 }, true},
+		{"the line lies in the sea", func(x, z float64) bool { return z > -25 }, true},
+		{"sea everywhere", func(x, z float64) bool { return true }, false},
+	} {
+		g := shore(c.wet)
+		for _, n := range []int{7, 46} {
+			spots := formationSpots(line, lineR, lineUnits(n, protocol.LayerLand, 0, -200), g, true)
+			if len(spots) != n {
+				t.Fatalf("%s: %d places for %d units", c.name, len(spots), n)
+			}
+			swim, hint := 0, int32(0)
+			for _, p := range spots {
+				if !g.stands(protocol.LayerLand, p.Norm(), &hint) {
+					swim++
+				}
+			}
+			if c.dry && swim > 0 {
+				t.Errorf("%s: %d of %d units are sent into the sea", c.name, swim, n)
+			}
+			if closest, _ := crowding(spots, line[0]); closest < 5 {
+				t.Errorf("%s: two of %d units stand %.1f apart", c.name, n, closest)
+			}
+		}
+	}
+}
+
+// Whatever ends the game or cancels the line leaves nothing of it behind.
+func TestFormationDropped(t *testing.T) {
+	in := inputState{line: formationDrag{on: true, shown: true}, rightHold: rightHold{active: true, dragged: true}}
+	in.enterSpectator()
+	if in.line.on || in.line.shown || in.rightHold.release() {
+		t.Fatal("a line outlived the player")
+	}
+}
+
 // The whole way: a drawn line goes through the simulation, and every unit
 // ends up on its own spot.
 func TestFormationArrives(t *testing.T) {
@@ -235,11 +357,12 @@ func BenchmarkFormation500(b *testing.B) {
 
 func benchFormation(b *testing.B, assign bool) {
 	units := lineUnits(500, protocol.LayerLand, 0, -200)
+	ground := shore(func(x, z float64) bool { return math.Abs(x-50) < 20 })
 	var line []mathx.Vec3
 	for i := range 200 {
 		line = append(line, at(-300+float64(i)*3, 60*math.Sin(float64(i)/20)))
 	}
 	for b.Loop() {
-		formationSpots(line, lineR, units, formationGround{}, assign)
+		formationSpots(line, lineR, units, ground, assign)
 	}
 }

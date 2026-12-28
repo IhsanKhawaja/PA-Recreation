@@ -216,7 +216,7 @@ func (a *App) handleInput(alpha float64) {
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
-		case in.line.shown:
+		case in.line.on:
 			in.dropLine() // a left click takes the line back
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only

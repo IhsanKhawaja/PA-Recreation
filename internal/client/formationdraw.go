@@ -16,8 +16,8 @@ import (
 // before the next one.
 func (in *inputState) dropLine() { in.line, in.rightHold = formationDrag{}, rightHold{} }
 
-// canDrawLine reports whether a right-drag draws a line now: units are selected
-// and no other mode is waiting for a click.
+// canDrawLine reports whether a right-drag draws a line now: units on the body
+// in view are selected and no other mode is waiting for a click.
 func (a *App) canDrawLine() bool {
 	in := &a.input
 	switch in.mode() {
@@ -25,7 +25,7 @@ func (a *App) canDrawLine() bool {
 	default:
 		return false
 	}
-	return in.placing == "" && len(mobileUnits(in.sel, a.curr.Units, a.catalog, nil)) > 0
+	return in.placing == "" && len(formationUnits(in.sel, a.curr.Units, a.catalog, a.focus, false)) > 0
 }
 
 // formationMode is the order the line will give: attack-move when that is
@@ -47,12 +47,12 @@ func (a *App) updateFormation(shift bool) {
 		return
 	}
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
-		*l = formationDrag{on: in.rightHold.active && a.canDrawLine()}
+		*l = formationDrag{on: in.rightHold.active && !in.dragging && a.canDrawLine()}
 	}
 	if !l.on {
 		return
 	}
-	if !a.canDrawLine() { // the units died, or a key armed something else
+	if !a.canDrawLine() || l.body != 0 && l.body != a.focus { // the units died, a key armed something else, or Tab went to another body
 		*l = formationDrag{}
 		return
 	}

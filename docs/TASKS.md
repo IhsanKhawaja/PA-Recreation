@@ -523,7 +523,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **V9: merged light-blue vision outline** for selected units 👁. Follow-up: the outline steps at the 5 Hz vision tick, so it lags a moving unit slightly.
 
   **Decisions made overnight** (for Ihsan to review in the morning):
-  - G15: too many units for one row stand in more rows behind the line. Aircraft and ships each get the whole line for themselves. Water and cliffs under the line are left out. A right-press may move 14 pixels (was 5) and still be a click; before, a small slip gave no order at all.
+  - G15: too many units for one row stand in more rows behind the line, and a line too short for a big army is made longer, so it stands in a block. Aircraft and ships each get the whole line for themselves. Water and cliffs under the line are left out. A right-press may move 14 pixels (was 5) and still be a click; before, a small slip gave no order at all.
   - W1: setup sizes Small 45 / Medium 64 (default) / Large 80; `sim.DefaultFreq` stays 45 so simbench baselines are comparable. Sim cost at 80: ~192 µs/tick (AI vs AI).
   - CAM6+I3: the icon trigger keeps its pre-CAM6 curve and is stretched 2.3× from the closest zoom, so CAM6's tilt change doesn't move it. Checked to stay below MaxDist on every planet size and the moon.
   - AL1: "enemy sighted" fires once per enemy unit type; "unit lost" only for units under 50% health or hit in the last 2 s (so deleting healthy structures stays quiet); cooldowns 5 s / 8 s / 3 s / 20 s; click-to-jump cut.

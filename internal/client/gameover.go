@@ -110,6 +110,7 @@ func gameOverHint(canRestart bool, keys ActionMap) string {
 func (in *inputState) enterSpectator() {
 	in.sel = in.sel[:0]
 	in.dragging = false
+	in.dropLine()
 	in.setMode(modeNone)
 	in.del.cancel()
 	in.menuOpen, in.placing, in.placeShown = false, "", false
