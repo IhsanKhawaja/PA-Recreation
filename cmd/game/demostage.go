@@ -25,6 +25,7 @@ var stageFlag = flag.String("demo-stage", "", "staged combat scene, with -ai=fal
 var (
 	paradeFlag = flag.String("demo-parade", "commander", "with -demo-stage parade: the def IDs to show, separated by commas")
 	paradeTurn = flag.Float64("demo-parade-turn", 15, "with -demo-stage parade: degrees the camera stands to the left of straight ahead (180: from behind)")
+	paradeTilt = flag.Float64("demo-parade-tilt", 0, "with -demo-stage parade: how many degrees the camera looks down, 0 = from low down")
 )
 
 // stage places things around the middle of an open stretch of ground: x to
@@ -70,32 +71,9 @@ var stages = []struct {
 	run  func(*stage)
 }{
 	// A close look at the defs named by -demo-parade, side by side.
-	{"parade", func(s *stage) {
-		ids := strings.Split(*paradeFlag, ",")
-		x, tall := 0.0, 0.0
-		at := make([]float64, len(ids))
-		for i, id := range ids {
-			d := defs.Get(protocol.DefID(id))
-			if d == nil {
-				fmt.Fprintf(os.Stderr, "demo-parade: no def %q\n", id)
-				return
-			}
-			if i > 0 {
-				x += 1.35 * d.Radius
-			}
-			at[i] = x
-			x += 1.35 * d.Radius
-			tall = max(tall, d.Radius)
-		}
-		mid := (x - 1.35*defs.Get(protocol.DefID(ids[0])).Radius) / 2
-		for i, id := range ids {
-			s.put(protocol.DefID(id), s.me, at[i]-mid, 0, at[i]-mid-60, -100)
-		}
-		k := *paradeTurn * math.Pi / 180
-		d := max(1.15*mid, 2.6*tall) + 1.5*tall
-		s.look(-d*math.Sin(k), 1.1*tall+0.35*d, -d*math.Cos(k), 0, 0)
-		s.play(0.2)
-	}},
+	{"parade", parade},
+	// The same on open sea, for ships and what stands in the water.
+	{"harbor", parade},
 	// Lobbers shell a packed column over a line of Bulwarks while two Anvils
 	// bomb its other end (R2b).
 	{"barrage", func(s *stage) {
@@ -175,6 +153,38 @@ var stages = []struct {
 		s.look(-92, 44, -42, 40, 4)
 		s.play(3.2)
 	}},
+	// Advanced aircraft over a base with its flak up.
+	{"airstrike", func(s *stage) {
+		var planes []protocol.EntityID
+		for i := range 2 {
+			planes = append(planes, s.put(defs.AdvAirBomber, s.me, -46, float64(i)*44-24, 60, 0))
+		}
+		for i := range 4 {
+			planes = append(planes, s.put(defs.AirGunship, s.me, -4+float64(i%2)*10, float64(i)*22-30, 60, 0), s.put(defs.AdvAirFighter, s.me, -70, float64(i)*20-30, 60, 0))
+		}
+		s.w.Player(s.me).Energy.Stored = 45000
+		s.put(defs.AdvAATurret, s.enemy, 74, -38, 0, 0)
+		s.put(defs.AdvAATurret, s.enemy, 78, 40, 0, 0)
+		s.put(defs.AdvPlant, s.enemy, 60, 0, 0, 0)
+		for i := range 12 {
+			s.put(defs.VehicleTank, s.enemy, 36+float64(i%3)*13, float64(i/3)*22-32, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 60, 0, planes...)
+		s.look(-110, 235, -66, 40, 0)
+		s.play(1.3)
+	}},
+	// Advanced ships shelling the enemy's fleet and shore.
+	{"seabattle", func(s *stage) {
+		var fleet []protocol.EntityID
+		fleet = append(fleet, s.put(defs.NavalBattleship, s.me, -10, 0, 200, 0), s.put(defs.NavalMissile, s.me, -26, 46, 200, 20), s.put(defs.NavalMissile, s.me, -34, -44, 200, -20),
+			s.put(defs.NavalDestroyer, s.me, 24, 34, 200, 0), s.put(defs.NavalDestroyer, s.me, 30, -32, 200, 0))
+		for i := range 8 {
+			s.put(defs.NavalDestroyer, s.enemy, 150+float64(i%2)*26, float64(i/2)*30-45, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 150, 0, fleet...)
+		s.look(-84, 44, -66, 34, 4)
+		s.play(1.5)
+	}},
 	// The morning after: builders taking metal out of a battlefield (R6).
 	{"wrecks", func(s *stage) {
 		kinds := []protocol.DefID{defs.VehicleTank, defs.BotRaider, defs.BotHeavy, defs.VehicleTank, defs.BotRaider, defs.VehicleAA}
@@ -223,10 +233,43 @@ var stages = []struct {
 	}},
 }
 
+// parade lines up the defs named by -demo-parade.
+func parade(s *stage) {
+	ids := strings.Split(*paradeFlag, ",")
+	x, tall := 0.0, 0.0
+	at := make([]float64, len(ids))
+	for i, id := range ids {
+		d := defs.Get(protocol.DefID(id))
+		if d == nil {
+			fmt.Fprintf(os.Stderr, "demo-parade: no def %q\n", id)
+			return
+		}
+		if i > 0 {
+			x += 1.35 * d.Radius
+		}
+		at[i] = x
+		x += 1.35 * d.Radius
+		tall = max(tall, d.Radius)
+	}
+	mid := (x - 1.35*defs.Get(protocol.DefID(ids[0])).Radius) / 2
+	for i, id := range ids {
+		s.put(protocol.DefID(id), s.me, at[i]-mid, 0, at[i]-mid-60, -100)
+	}
+	k := *paradeTurn * math.Pi / 180
+	d := max(1.15*mid, 2.6*tall) + 1.5*tall
+	up := 1.1*tall + 0.35*d
+	if t := *paradeTilt * math.Pi / 180; t > 0 {
+		d, up = d*math.Cos(t), 3+d*math.Sin(t)
+	}
+	s.look(-d*math.Sin(k), up, -d*math.Cos(k), 0, 0)
+	s.play(0.2)
+}
+
 // look puts the camera at (x, up, z) looking at the ground at (tx, tz).
 func (s *stage) look(x, up, z, tx, tz float64) {
 	pos := func(x, h, z float64) mathx.Vec3 {
-		return s.dir(x, z).Scale(s.w.Bodies[0].Terrain.HeightAt(s.dir(x, z)) + h)
+		t := s.w.Bodies[0].Terrain
+		return s.dir(x, z).Scale(max(t.HeightAt(s.dir(x, z)), t.SeaLevel) + h)
 	}
 	client.StageCam = &[2]mathx.Vec3{pos(x, up, z), pos(tx, 3, tz)}
 }
@@ -248,6 +291,10 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintf(os.Stderr, "demo-stage: no scene %q\n", *stageFlag)
 		os.Exit(2)
 	}
+	if *stageFlag == "harbor" || *stageFlag == "seabattle" {
+		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
+		return
+	}
 	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), false, 2)
 	at, toward := ground.Stretch("meadow", 110)
 	if at == (mathx.Vec3{}) {
@@ -257,6 +304,34 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintln(os.Stderr, "demo-stage: this planet has no meadow or savanna; try another -seed")
 		os.Exit(2)
 	}
+	stageAt(w, game, i, at, toward)
+}
+
+// openSea is the middle of the water cell farthest from any land.
+func openSea(td protocol.TerrainData) mathx.Vec3 {
+	far := make([]int, len(td.Cells)) // steps from land, 0 = not reached yet
+	var queue []int
+	for c, wet := range td.Water {
+		if !wet {
+			far[c] = 1
+			queue = append(queue, c)
+		}
+	}
+	last := 0
+	for i := 0; i < len(queue); i++ {
+		last = queue[i]
+		for _, n := range td.Neighbors[last] {
+			if n >= 0 && far[n] == 0 {
+				far[n] = far[last] + 1
+				queue = append(queue, int(n))
+			}
+		}
+	}
+	return td.Cells[last]
+}
+
+// stageAt runs scene i around at, looking toward the given direction.
+func stageAt(w *sim.World, game client.Sim, i int, at, toward mathx.Vec3) {
 	up := at.Norm()
 	r, _, f := client.LookFrame(up, toward)
 	sun := r.Scale(-0.55).Add(up.Scale(0.62)).Add(f.Scale(-0.35)).Norm()

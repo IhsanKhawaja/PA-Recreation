@@ -78,6 +78,8 @@ type combatState struct {
 	focus       protocol.EntityID // last explicitly attacked unit (C2): kept through later orders, shot whenever in range (0 = none)
 	cooldown    int32             // ticks until the weapon can fire again
 	burst       int32             // shots still to come in the current burst (Weapon.Burst)
+	lull        int32             // ticks without a target in the middle of a burst
+	dry         bool              // an aircraft without the energy for a shot; set anew every tick, so not hashed
 	repath      int32             // ticks until a chase move may re-plan toward its moving target
 	chaseTarget protocol.EntityID // target of the last chase move we inserted (0 = none)
 	chaseFrom   mathx.Vec3        // where u was when it inserted that chase move
@@ -134,6 +136,7 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(uint64(c.focus))
 	u64(uint64(c.hitBy)<<32 | uint64(c.alert))
 	u64(uint64(uint32(c.burst))<<32 | uint64(uint32(c.alertTTL)))
+	u64(uint64(uint32(c.lull)))
 	s := uint64(uint32(c.special)) << 1
 	if c.tried {
 		s |= 1
@@ -216,6 +219,7 @@ type combatGrid struct {
 	entries   []combatEntry
 	maxRadius float64
 	maxAlt    float64 // highest Unit.Alt: air units are indexed at the ground point under them
+	alert     float64 // farthest a mobile unit joins a fight from (alertNear)
 }
 
 func combatCellOf(p mathx.Vec3) (x, y, z int32) {
@@ -226,7 +230,7 @@ func combatCellOf(p mathx.Vec3) (x, y, z int32) {
 func (w *World) buildCombatGrid() {
 	g := &w.cgrid
 	g.entries = g.entries[:0]
-	g.maxRadius, g.maxAlt = 0, 0
+	g.maxRadius, g.maxAlt, g.alert = 0, 0, 0
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			continue
@@ -235,6 +239,9 @@ func (w *World) buildCombatGrid() {
 		g.entries = append(g.entries, combatEntry{key: gridKey(u.Body, u.Layer, x, y, z), u: u})
 		g.maxRadius = math.Max(g.maxRadius, u.Def.Radius)
 		g.maxAlt = math.Max(g.maxAlt, u.Alt)
+		if u.Def.Speed > 0 {
+			g.alert = math.Max(g.alert, alertReach(u.Def))
+		}
 	}
 	// Units are in ID order, so a stable sort by key gives (key, ID).
 	slices.SortStableFunc(g.entries, func(a, b combatEntry) int { return cmp.Compare(a.key, b.key) })
@@ -429,7 +436,9 @@ func nextShot(wp *defs.Weapon, left *int32) int32 {
 //     in range walks toward the best enemy within its SightRange (an
 //     OrderEngage inserted in front; see updateEngage).
 //   - OrderAttackMove units hold position while they have a target
-//     (updateMovement skips them) and move on when it is gone. Units on a
+//     (updateMovement skips them) and move on when it is gone. Aircraft also
+//     move on, and start no fight, while there is no energy for a shot, instead of
+//     hanging over the enemy with nothing to drop (holds). Units on a
 //     plain OrderMove keep moving and fire on the way; they never divert.
 //   - Facing (face, A3): a stationary mobile unit turns its whole body to
 //     its target and fires only within its firing arc. While moving, a
@@ -447,6 +456,7 @@ func (w *World) updateCombat() {
 	w.updateRetaliation()
 	for _, u := range w.Units {
 		c := &u.combat
+		c.dry = u.Layer == protocol.LayerAir && !w.canPay(u.Owner, &u.Def.Weapon)
 		if c.cooldown > 0 {
 			c.cooldown--
 		}
@@ -495,9 +505,14 @@ func (w *World) updateCombat() {
 			seen, leash = w.retaliate(u, seen)
 		}
 		w.updateEngage(u, seen, leash)
+		if c.target != 0 {
+			c.lull = 0
+		}
 		if c.target == 0 {
-			if c.burst > 0 { // a burst cut short still needs its reload
-				c.burst, c.cooldown = 0, reloadTicks(u.Def.Weapon.Reload)
+			if c.burst > 0 { // a burst cut short goes on where it stopped, or starts afresh once the time for a reload has passed
+				if c.lull++; c.lull >= reloadTicks(u.Def.Weapon.Reload) {
+					c.burst, c.lull = 0, 0
+				}
 			}
 			if !aiming {
 				w.idleFacing(u)
@@ -583,8 +598,8 @@ func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 		}
 		return
 	}
-	if seen == nil || c.target != 0 {
-		return // nothing seen, or something already in range to shoot
+	if seen == nil || c.target != 0 || c.dry {
+		return // nothing seen, or something already in range to shoot, or nothing to shoot with
 	}
 	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderEngage, Body: u.Body, Pos: seen.Pos, Target: seen.ID, Group: 1})
 	u.move = moveState{}
@@ -654,14 +669,15 @@ func (w *World) alertUnit(u, at *Unit) {
 	c.alert, c.alertTTL = at.ID, RetaliateTTL
 }
 
+// alertReach is how far from a hurt friend a unit of def d joins its fight.
+func alertReach(d *defs.Def) float64 {
+	return math.Max(d.SightRange, float64(RetaliateJoin*d.Weapon.Range))
+}
+
 // alertNear alerts the friendly units that can engage around victim v.
 func (w *World) alertNear(v, at *Unit) {
 	g := &w.cgrid
-	reach := 0.0
-	for _, d := range defs.All {
-		reach = math.Max(reach, math.Max(d.SightRange, float64(RetaliateJoin*d.Weapon.Range)))
-	}
-	n := int32(math.Ceil((reach + g.maxRadius) / combatCell))
+	n := int32(math.Ceil((g.alert + g.maxRadius) / combatCell))
 	from := v.rangePos()
 	cx, cy, cz := combatCellOf(from)
 	for _, layer := range [...]protocol.Layer{protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir} {
@@ -675,7 +691,7 @@ func (w *World) alertNear(v, at *Unit) {
 					if u == v || u.Owner != v.Owner || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
 						continue
 					}
-					r := math.Max(u.Def.SightRange, float64(RetaliateJoin*u.Def.Weapon.Range))
+					r := alertReach(u.Def)
 					if from.Sub(u.rangePos()).LenSq() <= r*r {
 						w.alertUnit(u, at)
 					}

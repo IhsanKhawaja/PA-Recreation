@@ -529,11 +529,15 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 	}
 	left := up.Cross(fwd)
 	dist := f.Def.Radius + d.Radius + 2
-	for k := range 8 {
-		a := float64(k) * math.Pi / 4
+	home := w.waterside(f, b, d.Layer)
+	for k := range 24 {
+		a := float64(k) * math.Pi / 8
+		if k == 16 { // no room all round: farther out
+			dist += float64(1.5 * d.Radius)
+		}
 		h := fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
 		dir, out := advance(up, h, dist/b.Radius)
-		if !passableFor(b, d.Layer, dir) {
+		if !passableFor(b, d.Layer, dir) || home >= 0 && b.Nav.Component(d.Layer, b.Nav.Locator().Nearest(dir)) != home {
 			continue
 		}
 		u := w.SpawnUnit(d, f.Owner, f.Body, dir)
@@ -556,6 +560,15 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		return true
 	}
 	return false
+}
+
+// waterside is the body of water that ship factory f stands on, which its ships
+// must come out in (not in a pond next door), or -1 where that says nothing.
+func (w *World) waterside(f *Unit, b *Body, layer protocol.Layer) int32 {
+	if layer != protocol.LayerNaval || b.Nav == nil {
+		return -1
+	}
+	return b.Nav.Component(layer, f.Cell)
 }
 
 // passableFor reports whether a unit of layer may stand at direction dir.
