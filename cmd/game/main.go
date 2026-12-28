@@ -307,7 +307,7 @@ func main() {
 		DemoMenu: *demoMenu,
 		NewGame: func(st client.GameSetup) (client.Sim, []protocol.TerrainData) {
 			match, spectate = setupConfig(st, *sun), st.Spectate()
-			*seed, *moon = match.Seed, match.Moon // the menu battle after this match uses the same world
+			*seed, *moon, *bodies = match.Seed, match.Moon, match.Bodies // the menu battle after this match uses the same world
 			w, g, td := newMatch(match, *useAI)
 			if spectate {
 				g = bothAI(w, td)
@@ -328,7 +328,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "sun", "fog", "settings", "look", "look-scale", "fast":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast":
 		default:
 			skip = true
 		}

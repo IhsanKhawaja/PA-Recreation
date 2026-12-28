@@ -1,6 +1,8 @@
 package main
 
 import (
+	"flag"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -9,6 +11,8 @@ import (
 
 // Building a game: from the command line flags (newGame) or from the setup
 // screen (setupConfig + newMatch).
+
+var bodies = flag.Int("bodies", 0, "planets and moons, 1 to 4: the home planet, its moon, then two farther worlds (MP-1); 0 = as -moon says")
 
 // setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
 var setupFreqs = [3]int{45, 64, 80}
@@ -24,6 +28,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	}
 	cfg.Seed = seed
 	cfg.Moon = moon
+	cfg.Bodies = *bodies
 	cfg.Sun = sun
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
 	cfg.Landing = *landingFlag // demolanding.go (G12)
@@ -36,6 +41,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg := gameConfig(st.Seed, st.Planets >= 2, sun)
 	cfg.Freq = setupFreqs[st.Size]
+	cfg.Bodies = st.Planets // MP-1
 	cfg.Players = st.Players()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once
