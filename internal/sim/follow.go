@@ -166,9 +166,7 @@ func (w *World) updateFollow() {
 		t := w.Unit(o.Target)
 		if t == nil || t.Body != u.Body || t.InTransit() || w.Body(u.Body) == nil {
 			u.Orders = slices.Delete(u.Orders, 0, i+1) // the chase leg and the follow
-			if len(u.Orders) == 0 {
-				u.Orders = nil
-			}
+			u.dropStranded()
 			u.move = moveState{}
 			continue
 		}

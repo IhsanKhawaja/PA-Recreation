@@ -30,11 +30,13 @@ func soleGate(sel selection, units []protocol.UnitState, catalog map[protocol.De
 	return g
 }
 
-// walkers returns the selected land units.
-func walkers(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) selection {
+// walkers returns the selected land units on the body of teleporter g or of the
+// one it is linked to: a click on either end sends them through.
+func walkers(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, g *protocol.UnitState) selection {
 	var out selection
+	other := unitWith(units, g.Link)
 	forSelected(sel, units, func(u *protocol.UnitState) {
-		if catalog[u.Def].Kind == protocol.DefUnit && u.Layer == protocol.LayerLand && u.Body != 0 {
+		if catalog[u.Def].Kind == protocol.DefUnit && u.Layer == protocol.LayerLand && u.Body != 0 && (u.Body == g.Body || other != nil && u.Body == other.Body) {
 			out = append(out, u.ID)
 		}
 	})
@@ -45,7 +47,7 @@ func walkers(sel selection, units []protocol.UnitState, catalog map[protocol.Def
 // nothing special.
 func gateCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState, tgt rightClickTarget, appendIt bool) (rcKind, []protocol.Command) {
 	if g := soleGate(sel, units, catalog); g != nil {
-		if g.ID == h.ID && g.Link == 0 {
+		if g.ID == h.ID && g.Link == 0 || g.ID != h.ID && g.Link == h.ID {
 			return rcNone, nil
 		}
 		kind := rcLink
@@ -54,7 +56,7 @@ func gateCommands(player protocol.PlayerID, sel selection, units []protocol.Unit
 		}
 		return kind, []protocol.Command{{Player: player, Kind: protocol.CmdLink, Units: []protocol.EntityID{g.ID}, Target: h.ID}}
 	}
-	ws := walkers(sel, units, catalog)
+	ws := walkers(sel, units, catalog, h)
 	if h.Link == 0 || len(ws) == 0 {
 		return rcNone, nil
 	}
@@ -79,7 +81,7 @@ func gateHint(sel selection, units []protocol.UnitState, catalog map[protocol.De
 		return "right-click: wait to go through (" + gateTrouble(h, units) + ")"
 	case kind == rcTeleport:
 		return "right-click: go through"
-	case len(walkers(sel, units, catalog)) > 0:
+	case h.Link == 0 && len(walkers(sel, units, catalog, h)) > 0:
 		return "not linked: select it and right-click another teleporter"
 	}
 	return ""
@@ -87,10 +89,19 @@ func gateHint(sel selection, units []protocol.UnitState, catalog map[protocol.De
 
 // gateTrouble is why linked teleporter g is closed.
 func gateTrouble(g *protocol.UnitState, units []protocol.UnitState) string {
-	if i, ok := slices.BinarySearchFunc(units, g.Link, func(u protocol.UnitState, id protocol.EntityID) int { return int(int64(u.ID) - int64(id)) }); g.Built < 1 || ok && units[i].Built < 1 {
+	if o := unitWith(units, g.Link); g.Built < 1 || o != nil && o.Built < 1 {
 		return "one end is not finished"
 	}
 	return "not enough energy"
+}
+
+// unitWith is the unit with id in units (sorted by ID), or nil.
+func unitWith(units []protocol.UnitState, id protocol.EntityID) *protocol.UnitState {
+	i, ok := slices.BinarySearchFunc(units, id, func(u protocol.UnitState, id protocol.EntityID) int { return int(int64(u.ID) - int64(id)) })
+	if !ok {
+		return nil
+	}
+	return &units[i]
 }
 
 // gateStatus is the HUD line for a selected teleporter, "" for none.

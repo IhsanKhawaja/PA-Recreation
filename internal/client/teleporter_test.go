@@ -49,6 +49,8 @@ func TestRightClickTeleporter(t *testing.T) {
 		{"go through", selection{5}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5)}, "go through"},
 		{"builders too", selection{5, 7}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5, 7)}, "go through"},
 		{"aircraft move there", selection{5, 6}, 0, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 1, 5), move(6)}, "go through"},
+		{"at the far end", selection{5}, 1, rcTeleport, []protocol.Command{cmd(protocol.CmdTeleport, 2, 5)}, "go through"},
+		{"linked already", selection{1}, 1, rcNone, nil, ""},
 		{"not linked: move there", selection{5}, 2, rcMove, []protocol.Command{move(5)}, "not linked"},
 	} {
 		h := units[c.over]

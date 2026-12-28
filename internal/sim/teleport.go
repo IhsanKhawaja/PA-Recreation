@@ -68,6 +68,7 @@ func (w *World) linkGate(u *Unit, target protocol.EntityID) {
 	if target != 0 && u.gate.link == target {
 		return
 	}
+	w.gatesKnown = false
 	w.unlinkGate(u)
 	if t == nil || t == u {
 		return
@@ -135,10 +136,8 @@ func (w *World) updateTeleports() {
 func (w *World) pass(u, g, to *Unit) {
 	b := w.Body(to.Body)
 	o := u.Orders[0]
-	u.popOrder()
-	if len(u.Orders) > 0 && u.Orders[0].Body != 0 && u.Orders[0].Body != to.Body {
-		u.cutOrders(0) // the link has been changed: this is not where the rest was meant for
-	}
+	u.Body = to.Body
+	u.popOrder() // and what was meant for somewhere else, if the link has been changed
 	up := to.Pos.Norm()
 	fwd := to.Forward.ProjectOnPlane(up).Norm()
 	if len(u.Orders) > 0 {
@@ -167,9 +166,9 @@ func (w *World) pass(u, g, to *Unit) {
 	gap := int32(math.Ceil(float64(u.Def.Radius * gateGap)))
 	g.gate.busy = gap
 	to.gate.out++
-	cooldown := u.combat.cooldown
-	u.combat = combatState{cooldown: cooldown}
-	u.Body, u.Forward = to.Body, out
+	c := u.combat
+	u.combat = combatState{cooldown: c.cooldown, burst: c.burst, special: c.special}
+	u.Forward = out
 	r, cell := surfaceRadius(b, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
 	if len(u.Orders) == 0 {
@@ -199,6 +198,9 @@ func (w *World) orderTeleport(u *Unit, c protocol.Command) {
 	g := w.Unit(c.Target)
 	if g == nil || g.Owner != u.Owner || g.gate.link == 0 || !u.walks() {
 		return
+	}
+	if far := w.Unit(g.gate.link); far != nil && far.Body == u.Body && g.Body != u.Body && !c.Append {
+		g = far // clicked at its other end: go there
 	}
 	body, pos := u.Body, u.Pos
 	if c.Append {
@@ -261,6 +263,17 @@ func (w *World) reach(u *Unit, to protocol.BodyID, appendIt *bool, group int) bo
 	if body == to || body == 0 || !u.walks() {
 		return body == to
 	}
+	if !w.gatesKnown {
+		w.gatesKnown, w.linkedGates = true, w.linkedGates[:0]
+		for _, g := range w.Units {
+			if g.Def.Teleporter && g.Owner == u.Owner && g.gate.link != 0 {
+				w.linkedGates = append(w.linkedGates, g)
+			}
+		}
+	}
+	if len(w.linkedGates) == 0 {
+		return false
+	}
 	// Breadth first over the bodies; at most MaxBodies of them.
 	type stop struct {
 		body protocol.BodyID
@@ -291,8 +304,8 @@ func (w *World) reach(u *Unit, to protocol.BodyID, appendIt *bool, group int) bo
 				continue
 			}
 			var best *Unit
-			for _, g := range w.Units {
-				if !g.Def.Teleporter || g.Owner != u.Owner || g.Body != s.body || g.gate.link == 0 {
+			for _, g := range w.linkedGates {
+				if g.Body != s.body {
 					continue
 				}
 				if o := w.Unit(g.gate.link); o == nil || o.Body != next.ID {

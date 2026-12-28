@@ -215,6 +215,7 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 		if !w.playerAlive(c.Player) {
 			continue
 		}
+		w.gatesKnown = false // teleport.go
 		for _, id := range c.Units {
 			u := w.Unit(id)
 			if u == nil || u.Owner != c.Player {
@@ -255,7 +256,9 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if t == nil || t.Owner == u.Owner || t.InTransit() {
 			return
 		}
-		w.reach(u, t.Body, &c.Append, len(c.Units)) // no way there: the order ends at once
+		if w.unitVisibleTo(u.Owner, t) { // else the way there would say which planet it is on
+			w.reach(u, t.Body, &c.Append, len(c.Units)) // no way there: the order ends at once
+		}
 		u.addOrder(Order{Kind: OrderAttack, Target: c.Target}, c.Append)
 	case protocol.CmdBuild:
 		// Placement (metal spots, land/water, overlap) is checked now, so an
@@ -311,7 +314,14 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:
 		t := w.Unit(c.Target)
-		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.Body != u.Body || t.InTransit() {
+		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.InTransit() {
+			return
+		}
+		at := u.Body
+		if c.Append {
+			at, _ = w.endOf(u)
+		}
+		if t.Body != at {
 			return
 		}
 		// Pos is where the target was when the last chase began (follow.go);
