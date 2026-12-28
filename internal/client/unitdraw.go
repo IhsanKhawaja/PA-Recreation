@@ -152,6 +152,7 @@ func (r *unitRenderer) draw(units []unitView) {
 		r.flush()
 		r.look.setPlain(0)
 		r.look.flushUnits()
+		r.look.fx.drawChunks(r.look, nil)
 		r.look.setPlain(1) // everything else drawn through this shader is a primitive
 		return
 	}

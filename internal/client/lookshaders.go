@@ -22,6 +22,9 @@ uniform sampler2D shadowMap1;
 uniform vec4 shadowInfo;  // texel world size x2, map size, on
 uniform sampler2D detailMap; // R scratches, G blotches, B streaks, A fine bump
 uniform float time;
+uniform vec4 lampAt[8];   // explosions and muzzle flashes: place, reach
+uniform vec4 lampCol[8];
+uniform float lampN;
 
 const float PI = 3.14159265;
 vec3 toLinear(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
@@ -148,6 +151,15 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
     vec2 ab = vec2(-1.04, 1.04) * a4 + r.zw;
     float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
     c += skyLight(s, reflect(-V, n), rough) * (f0 * ab.x + ab.y) * so * mix(0.62, 1.0, shade);
+    for (int i = 0; i < 8; i++) {
+        if (float(i) >= lampN) break;
+        vec3 d = lampAt[i].xyz - p;
+        float dd = dot(d, d), w = max(1.0 - dd / (lampAt[i].w * lampAt[i].w), 0.0);
+        if (w <= 0.0) continue;
+        d *= inversesqrt(dd);
+        float sp = pow(max(dot(n, normalize(V + d)), 0.0), mix(90.0, 6.0, rough));
+        c += (dif / PI * max(dot(n, d) * 0.8 + 0.2, 0.0) + f0 * sp * 0.6) * lampCol[i].rgb * w * w;
+    }
     return c;
 }
 

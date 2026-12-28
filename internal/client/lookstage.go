@@ -20,6 +20,7 @@ import (
 type lookShot struct {
 	at, to mathx.Vec3
 	fovy   float64
+	around protocol.DefID // what it stands relative to; "" = the vehicle factory
 }
 
 // The hero tank is parked at lookTankSpot, in the same frame (cmd/game puts
@@ -27,10 +28,15 @@ type lookShot struct {
 var LookTankSpot = mathx.V3(9, 0, 33)
 
 var lookShots = map[string]lookShot{
-	"tank":    {at: mathx.V3(25.5, 6.4, 48), to: mathx.V3(8.2, 2.6, 31.5), fovy: 34},
-	"factory": {at: mathx.V3(27, 15, 47), to: mathx.V3(0, 5.5, 0), fovy: 40},
-	"base":    {at: mathx.V3(-46, 24, 62), to: mathx.V3(3, 1, 8), fovy: 42},
-	"rts":     {at: mathx.V3(30, 120, 105), to: mathx.V3(4, 0, 12), fovy: 45},
+	"tank":     {at: mathx.V3(25.5, 6.4, 48), to: mathx.V3(8.2, 2.6, 31.5), fovy: 34},
+	"factory":  {at: mathx.V3(27, 15, 47), to: mathx.V3(0, 5.5, 0), fovy: 40},
+	"base":     {at: mathx.V3(-46, 24, 62), to: mathx.V3(3, 1, 8), fovy: 42},
+	"war":      {at: mathx.V3(62, 34, 34), to: mathx.V3(2, 2, 96), fovy: 42},
+	"war-low":  {at: mathx.V3(-34, 8, 48), to: mathx.V3(6, 3, 100), fovy: 40},
+	"war-base": {at: mathx.V3(-70, 46, 78), to: mathx.V3(2, 4, -12), fovy: 45},
+	"war-top":  {at: mathx.V3(20, 150, 40), to: mathx.V3(0, 0, 95), fovy: 45},
+	"fleet":    {at: mathx.V3(-30, 15, -34), to: mathx.V3(4, 1, 16), fovy: 42, around: "destroyer"},
+	"rts":      {at: mathx.V3(30, 120, 105), to: mathx.V3(4, 0, 12), fovy: 45},
 }
 
 // lookClip is the path the clip's camera takes: a shot name and when, in
@@ -39,12 +45,12 @@ var lookClip = []struct {
 	t float64
 	lookShot
 }{
-	{0, lookShot{mathx.V3(24, 4.6, 49.5), mathx.V3(8, 2.8, 32.2), 34}},
-	{4, lookShot{mathx.V3(28.5, 8, 42), mathx.V3(7.6, 2.8, 30), 36}},
-	{8, lookShot{mathx.V3(22, 14, 45), mathx.V3(1, 5, 4), 40}},
-	{12, lookShot{mathx.V3(-26, 17, 50), mathx.V3(1, 4, 5), 42}},
-	{17, lookShot{mathx.V3(-34, 95, 105), mathx.V3(3, 0, 12), 45}},
-	{20, lookShot{mathx.V3(-20, 125, 112), mathx.V3(4, 0, 14), 45}},
+	{0, lookShot{mathx.V3(24, 4.6, 49.5), mathx.V3(8, 2.8, 32.2), 34, ""}},
+	{4, lookShot{mathx.V3(28.5, 8, 42), mathx.V3(7.6, 2.8, 30), 36, ""}},
+	{8, lookShot{mathx.V3(22, 14, 45), mathx.V3(1, 5, 4), 40, ""}},
+	{12, lookShot{mathx.V3(-26, 17, 50), mathx.V3(1, 4, 5), 42, ""}},
+	{17, lookShot{mathx.V3(-34, 95, 105), mathx.V3(3, 0, 12), 45, ""}},
+	{20, lookShot{mathx.V3(-20, 125, 112), mathx.V3(4, 0, 14), 45, ""}},
 }
 
 type lookStage struct {
@@ -56,9 +62,14 @@ func (a *App) stageLook(alpha float64) {
 	if a.cfg.LookShot == "" {
 		return
 	}
+	shot, ok := lookShots[a.cfg.LookShot]
+	around := protocol.DefID("vehicle_factory")
+	if shot.around != "" {
+		around = shot.around
+	}
 	var v *unitView
 	for i := range a.units {
-		if u := &a.units[i]; u.state.Def == "vehicle_factory" && (a.lookStage == nil || u.state.ID == a.lookStage.id) {
+		if u := &a.units[i]; u.state.Def == around && (a.lookStage == nil || u.state.ID == a.lookStage.id) {
 			v = u
 			break
 		}
@@ -69,7 +80,6 @@ func (a *App) stageLook(alpha float64) {
 	if a.lookStage == nil {
 		a.lookStage = &lookStage{id: v.state.ID}
 	}
-	shot, ok := lookShots[a.cfg.LookShot]
 	if at, yes := strings.CutPrefix(a.cfg.LookShot, "clip"); yes { // "clip", or "clip@8" to hold the view at 8 s
 		t := float64(a.frameNo-1) / 60
 		if s, err := strconv.ParseFloat(strings.TrimPrefix(at, "@"), 64); err == nil {

@@ -100,6 +100,9 @@ type Config struct {
 	// advancing exactly 1/60 s per frame, so a clip is smooth however slowly
 	// it was drawn.
 	RecordDir string
+	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
+	// 1/60 s first without drawing them.
+	RecordFrom int
 
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
@@ -164,6 +167,7 @@ type App struct {
 	lookCam    *rl.Camera3D                        // overrides the camera in staged look shots
 	lookStage  *lookStage
 	frameNo    int
+	frameDt    float64      // seconds the game moved on this frame; 0 while paused
 	quit       bool         // Quit to Desktop in the pause menu
 	restartReq bool         // Enter on the game-over screen, or Restart Match
 	alerts     alertTracker // AL1 (alerts.go)
@@ -373,7 +377,7 @@ func (a *App) Run() {
 			timed++
 			timedSum += frame
 		}
-		if a.cfg.RecordDir != "" {
+		if a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 {
 			frame = 1.0 / 60
 		}
 		a.menuFrame() // mainmenu.go (G11): last frame's button
@@ -410,7 +414,8 @@ func (a *App) Run() {
 		a.rightDragInput(paused) // CAM3
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
-		a.anim.update(a.units, animStep(frame, paused))
+		a.frameDt = animStep(frame, paused)
+		a.anim.update(a.units, a.frameDt)
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		a.updateAudio(frame)
@@ -436,6 +441,10 @@ func (a *App) Run() {
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
 		a.stageLook(alpha) // lookstage.go
+		if frameNo <= a.cfg.RecordFrom && a.lookOn() {
+			a.look.skip(a, alpha)
+			continue
+		}
 		a.draw(alpha)
 		if a.recordFrame() {
 			return
@@ -478,6 +487,9 @@ func (a *App) restart() {
 	a.hoverUnit = -1
 	a.hoverGhost = -1
 	a.combat.fx = a.combat.fx[:0]
+	if a.lookOn() {
+		a.look.fx.reset()
+	}
 	a.combat.shots = a.combat.shots[:0]
 	a.updateFog(true)
 	a.FocusOwnCommander(true) // G13

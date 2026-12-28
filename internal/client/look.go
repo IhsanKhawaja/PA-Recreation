@@ -73,7 +73,8 @@ type lookShader struct {
 	rl.Shader
 	mat borrowedMaterial
 	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, direct,
-	vp0, vp1, shadowInfo, time int32
+	vp0, vp1, shadowInfo, time,
+	lampAt, lampCol, lampN int32
 }
 
 // lookRenderer owns everything the look test adds.
@@ -237,7 +238,8 @@ func wrapLookShader(sh rl.Shader) lookShader {
 	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
 	s := lookShader{Shader: sh, camPos: loc("camPos"), sunPos: loc("sunPos"), sunRadius: loc("sunRadius"), planetPos: loc("planetPos"),
 		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), direct: loc("direct"),
-		vp0: loc("shadowVP0"), vp1: loc("shadowVP1"), shadowInfo: loc("shadowInfo"), time: loc("time")}
+		vp0: loc("shadowVP0"), vp1: loc("shadowVP1"), shadowInfo: loc("shadowInfo"), time: loc("time"),
+		lampAt: loc("lampAt"), lampCol: loc("lampCol"), lampN: loc("lampN")}
 	s.mat = newBorrowedMaterial(sh)
 	for name, unit := range map[string]int32{
 		"shadowMap0": unitShadow0, "shadowMap1": unitShadow1, "detailMap": unitDetail, "waveMap": unitWaves,
@@ -295,6 +297,9 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		spotLOD = lookgen.LOD1
 	}
 	r.spot = uploadLook(lookgen.MetalSpot(spotLOD))
+	if r.fx, err = newLookFX(q); err != nil {
+		return nil, err
+	}
 	for i := range r.rocks {
 		lod := lookgen.LOD0
 		if q == QualityLow {
@@ -404,7 +409,7 @@ func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
 		bindTexture(int32(unitDetail+i), t.ID)
 	}
 	planet := a.bodyPos(a.focus, alpha)
-	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.cloud} {
+	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.cloud, &r.fx.shader} {
 		if s.ID == 0 {
 			continue
 		}
@@ -701,13 +706,14 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 			}
 		}
 		r.flushUnitDepth()
+		r.fx.drawChunks(r, &r.depthInst.Material)
 		a.unitR.flushDepth(r.depthInst.Material)
 		rl.EndMode3D()
 		rl.EndTextureMode()
 	}
 	rl.SetClipPlanes(near, far)
 	info := []float32{float32(2 * half[0] / lookShadowSize), float32(2 * half[1] / lookShadowSize), lookShadowSize, 1}
-	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop} {
+	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.fx.shader} {
 		if s.vp0 >= 0 {
 			rl.SetShaderValueMatrix(s.Shader, s.vp0, vp[0])
 			rl.SetShaderValueMatrix(s.Shader, s.vp1, vp[1])
@@ -738,12 +744,21 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	} else {
 		r.propOK = false
 	}
+	r.fx.prepare(a, r, a.frameDt, alpha)
 	r.sceneUniforms(a, alpha, cam)
+	r.fx.lampUniforms(a, alpha, &r.unit, &r.ground, &r.prop)
 	if r.q != QualityHigh {
 		return
 	}
 	r.drawShadowMaps(a, alpha)
 	r.post.begin(r.scale)
+}
+
+// skip runs a frame's effects without drawing it.
+func (r *lookRenderer) skip(a *App, alpha float64) {
+	a.combat.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, a.combat.shots[:0])
+	r.fx.prepare(a, r, a.frameDt, alpha)
+	r.fx.drawShots(a, alpha, a.frameDt)
 }
 
 // end finishes a High frame: the light buffer becomes the picture.

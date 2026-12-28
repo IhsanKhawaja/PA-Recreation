@@ -1,3 +1,759 @@
 package client
 
-type lookFX struct{}
+import (
+	"math"
+	"slices"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Effects of the detailed look: explosions, smoke, sparks, shots, dust,
+// wakes and wreckage. All of it is client-side and drawn from what the
+// snapshots show; the sim knows nothing about it. Positions are local to a
+// body, since bodies move.
+
+type fxKind uint8
+
+// Kinds, numbered as in lookFXFS.
+const (
+	fxSmoke fxKind = iota
+	fxFire
+	fxSpark
+	fxShot
+	fxFlash
+	fxGlow
+	fxRing
+	fxScorch
+	fxWake
+)
+
+// puff is one live particle.
+type puff struct {
+	kind        fxKind
+	body        protocol.BodyID
+	p, v        mathx.Vec3
+	axis        mathx.Vec3 // surface normal of flat kinds
+	s0, s1      float64    // size when born and when it dies
+	age, life   float64    // seconds; a negative age waits
+	turn, turnV float64
+	drag, fall  float64 // 1/s, units/s²
+	col         [3]float32
+	a           float32
+	seed        float32
+	floor       float64 // ground radius below, 0 = in the open
+}
+
+// chunk is a piece of wreckage in flight.
+type chunk struct {
+	body      protocol.BodyID
+	p, v      mathx.Vec3
+	axis      mathx.Vec3
+	angle, w  float64
+	size      float64
+	age, life float64
+	floor     float64
+	mesh      int
+	owner     int
+	seed      float32
+}
+
+// lamp is a short-lived light.
+type lamp struct {
+	body      protocol.BodyID
+	p         mathx.Vec3
+	col       [3]float32
+	reach     float64
+	age, life float64
+}
+
+const maxLamps = 8 // as in lookLib
+
+// shotStyle is how a weapon's shots look.
+type shotStyle uint8
+
+const (
+	shotBolt    shotStyle = iota // energy bolt in the team's color
+	shotShell                    // cannon shell: a hot tracer
+	shotMissile                  // smoke trail
+	shotLance                    // the satellite's beam
+	shotBomb
+)
+
+var shotStyles = map[protocol.DefID]shotStyle{
+	"light_tank": shotShell, "artillery_bot": shotShell, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
+	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
+}
+
+type shotInfo struct {
+	style shotStyle
+	power float64 // about 1 for a tank's gun
+}
+
+type lookFX struct {
+	shader   lookShader
+	quad     rl.Mesh
+	keep     []any
+	right    int32
+	up       int32
+	amount   float64 // particles per event: 1 on High
+	limit    int
+	puffs    []puff
+	chunks   []chunk
+	lamps    []lamp
+	chunkM   [3]lookMesh
+	chunkMat [3][len5][]rl.Matrix
+	shots    map[protocol.ProjectileID]shotInfo
+	mats     []rl.Matrix
+	order    []fxOrder
+	rng      uint64
+	kite     map[protocol.EntityID]float64 // seconds until a hitscan gun's next tracer
+}
+
+type fxOrder struct {
+	d float32
+	m rl.Matrix
+}
+
+func newLookFX(q Quality) (*lookFX, error) {
+	f := &lookFX{amount: 1, limit: 5000, shots: map[protocol.ProjectileID]shotInfo{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
+	if q == QualityLow {
+		f.amount, f.limit = 0.45, 1200
+	}
+	var err error
+	if f.shader, err = newLookShader(lookFXVS, lookFS(q, lookLib, lookFXFS)); err != nil {
+		return nil, err
+	}
+	f.right, f.up = rl.GetShaderLocation(f.shader.Shader, "camRight"), rl.GetShaderLocation(f.shader.Shader, "camUp")
+	pos := []float32{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}
+	idx := []uint16{0, 1, 2, 0, 2, 3}
+	mesh := &rl.Mesh{VertexCount: 4, TriangleCount: 2, Vertices: &pos[0], Indices: &idx[0]}
+	rl.UploadMesh(mesh, false)
+	f.quad, f.keep = *mesh, []any{pos, idx}
+	for i := range f.chunkM {
+		f.chunkM[i] = uploadLook(lookgen.Chunk(i))
+	}
+	return f, nil
+}
+
+// rnd is a cheap random number in 0..1 (looks only: never the sim's).
+func (f *lookFX) rnd() float64 {
+	f.rng ^= f.rng << 13
+	f.rng ^= f.rng >> 7
+	f.rng ^= f.rng << 17
+	return float64(f.rng>>11) / (1 << 53)
+}
+
+func (f *lookFX) span(lo, hi float64) float64 { return lo + (hi-lo)*f.rnd() }
+
+// ball is a random point in the unit sphere.
+func (f *lookFX) ball() mathx.Vec3 {
+	for {
+		v := mathx.V3(f.rnd()*2-1, f.rnd()*2-1, f.rnd()*2-1)
+		if v.LenSq() < 1 {
+			return v
+		}
+	}
+}
+
+func (f *lookFX) count(n float64) int { return int(n*f.amount + f.rnd()) }
+
+func (f *lookFX) add(p puff) {
+	if len(f.puffs) >= f.limit {
+		return
+	}
+	p.seed = float32(f.rnd())
+	if p.kind <= fxFire {
+		p.turn, p.turnV = f.rnd()*6.28, f.span(-0.5, 0.5)
+	}
+	f.puffs = append(f.puffs, p)
+}
+
+func (f *lookFX) light(l lamp) {
+	if len(f.lamps) < 64 {
+		f.lamps = append(f.lamps, l)
+	}
+}
+
+func (f *lookFX) reset() {
+	f.puffs, f.chunks, f.lamps = f.puffs[:0], f.chunks[:0], f.lamps[:0]
+	clear(f.shots)
+	clear(f.kite)
+}
+
+var (
+	colSmokeDark = [3]float32{0.26, 0.25, 0.24}
+	colSmokeGrey = [3]float32{0.55, 0.54, 0.53}
+	colSteam     = [3]float32{0.92, 0.93, 0.95}
+	colDust      = [3]float32{0.66, 0.57, 0.44}
+	colFireLight = [3]float32{1.0, 0.52, 0.18}
+	colHot       = [3]float32{1.0, 0.72, 0.38}
+	colWeld      = [3]float32{1.0, 0.76, 0.34}
+	colIon       = [3]float32{0.45, 0.72, 1.0}
+	white3       = [3]float32{1, 1, 1}
+)
+
+func teamLight(owner protocol.PlayerID) [3]float32 {
+	c := teamColors[int(owner)%len(teamColors)]
+	return [3]float32{float32(c.R) / 255, float32(c.G) / 255, float32(c.B) / 255}
+}
+
+// explode blows up something of radius r at local position p. grounded
+// things also scorch the ground and throw dust.
+func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, slope mathx.Vec3, grounded bool, owner protocol.PlayerID) {
+	up := p.Norm()
+	big := math.Sqrt(r / 6) // 1 for a tank
+	at := func(k float64) mathx.Vec3 { return p.Add(f.ball().Scale(r * k)) }
+	lift := func(k float64) mathx.Vec3 { return f.ball().Add(up.Scale(0.5)).Scale(k * big) }
+	fl := 0.0
+	if grounded {
+		fl = floor
+	}
+	f.add(puff{kind: fxFlash, body: body, p: p, s0: r * 4.5, s1: r * 5.5, life: 0.16 * big, col: colHot, a: 1})
+	f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 6, s1: r * 4, life: 0.5 * big, col: colFireLight, a: 0.8})
+	f.light(lamp{body: body, p: p.Add(up.Scale(r * 0.8)), col: [3]float32{60, 28, 9}, reach: r * 9, life: 0.7 * big})
+	for range f.count(15 * big) {
+		f.add(puff{kind: fxFire, body: body, p: at(0.55), v: lift(13), s0: r * f.span(0.25, 0.5), s1: r * f.span(0.8, 1.35), life: f.span(0.45, 0.95) * big, age: -f.rnd() * 0.12, drag: 2.6, fall: -4, col: white3, a: 1, floor: fl})
+	}
+	for range f.count(11 * big) {
+		f.add(puff{kind: fxSmoke, body: body, p: at(0.6), v: lift(5).Add(up.Scale(3 * big)), s0: r * f.span(0.4, 0.7), s1: r * f.span(1.3, 2.2), life: f.span(1.6, 3.4) * big, age: -f.span(0.12, 0.4), drag: 1.1, fall: -1.2, col: colSmokeDark, a: 0.75, floor: fl})
+	}
+	for range f.count(26 * big) {
+		f.add(puff{kind: fxSpark, body: body, p: at(0.3), v: lift(38), s0: 0.13 * big, s1: 0.05, life: f.span(0.4, 1.2), drag: 0.7, fall: 26, a: 1})
+	}
+	for range f.count(5 * big) {
+		f.chunks = append(f.chunks, chunk{body: body, p: at(0.5), v: lift(11).Add(up.Scale(7)), axis: f.ball().Norm(), w: f.span(-14, 14),
+			size: r * f.span(0.12, 0.3), life: f.span(3, 6), floor: floor, mesh: int(f.rnd() * 3), owner: int(owner) % len5, seed: float32(f.rnd())})
+	}
+	if !grounded {
+		return
+	}
+	g := up.Scale(floor + 0.25)
+	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: r * 0.8, s1: r * 5.5, life: 0.5 * big, a: 1})
+	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.15), axis: slope, s0: r * 1.5, s1: r * 1.5, life: 28, turn: f.rnd() * 6, a: 1})
+	side := up.AnyPerp().Norm()
+	for range f.count(12 * big) {
+		d := rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side)
+		f.add(puff{kind: fxSmoke, body: body, p: g.Add(d.Scale(r * 0.8)), v: d.Scale(f.span(9, 17) * big).Add(up.Scale(1.5)), s0: r * 0.3, s1: r * f.span(0.8, 1.3), life: f.span(0.8, 1.7), drag: 2.2, col: colDust, a: 0.5, floor: floor})
+	}
+}
+
+// hit is a shot landing.
+func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float64, slope mathx.Vec3, team [3]float32) {
+	up := p.Norm()
+	k := s.power
+	low := p.Len()-floor < 3.5
+	fl := 0.0
+	if low {
+		fl = floor
+	}
+	col := colHot
+	if s.style == shotBolt || s.style == shotLance {
+		col = team
+	}
+	f.add(puff{kind: fxFlash, body: body, p: p, s0: 3.2 * k, s1: 4 * k, life: 0.12, col: col, a: 0.9})
+	f.light(lamp{body: body, p: p.Add(up), col: [3]float32{14 * col[0] * float32(k), 14 * col[1] * float32(k), 14 * col[2] * float32(k)}, reach: 12 * k, life: 0.18})
+	for range f.count(7 * k) {
+		f.add(puff{kind: fxSpark, body: body, p: p, v: f.ball().Add(up.Scale(0.6)).Scale(22), s0: 0.08, s1: 0.03, life: f.span(0.2, 0.6), fall: 26, a: 0.9})
+	}
+	if s.style != shotBolt {
+		for range f.count(4 * k) {
+			f.add(puff{kind: fxFire, body: body, p: p.Add(f.ball().Scale(0.6 * k)), v: f.ball().Add(up).Scale(5), s0: 0.6 * k, s1: 1.9 * k, life: f.span(0.25, 0.5), drag: 2, col: white3, a: 0.9, floor: fl})
+		}
+	}
+	if !low {
+		return
+	}
+	for range f.count(4 * k) {
+		f.add(puff{kind: fxSmoke, body: body, p: p, v: f.ball().Scale(3).Add(up.Scale(4)), s0: 0.6 * k, s1: 2.6 * k, life: f.span(0.6, 1.3), drag: 1.6, col: colDust, a: 0.45, floor: fl})
+	}
+	if k >= 1.2 {
+		f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.12), axis: slope, s0: 1.8 * k, s1: 1.8 * k, life: 12, turn: f.rnd() * 6, a: 0.8})
+	}
+}
+
+// muzzle is a gun firing from p along d.
+func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team [3]float32) {
+	k := s.power
+	col := colHot
+	if s.style == shotBolt || s.style == shotLance {
+		col = [3]float32{0.5 + team[0]/2, 0.5 + team[1]/2, 0.5 + team[2]/2}
+	}
+	f.add(puff{kind: fxFlash, body: body, p: p.Add(d.Scale(0.4 * k)), s0: 2.6 * k, s1: 3.4 * k, life: 0.09, col: col, a: 1})
+	f.light(lamp{body: body, p: p.Add(d.Scale(1.5)), col: [3]float32{12 * col[0] * float32(k), 12 * col[1] * float32(k), 12 * col[2] * float32(k)}, reach: 13 * k, life: 0.12})
+	if s.style == shotBolt || s.style == shotLance || s.style == shotBomb {
+		return
+	}
+	for i := range f.count(3 * k) {
+		f.add(puff{kind: fxFire, body: body, p: p.Add(d.Scale(float64(i) * 0.5 * k)), v: d.Scale(14 - 3*float64(i)), s0: 0.35 * k, s1: 0.9 * k, life: 0.14, col: white3, a: 1})
+	}
+	for range f.count(4 * k) {
+		f.add(puff{kind: fxSmoke, body: body, p: p, v: d.Scale(f.span(2, 9)).Add(f.ball().Scale(1.5)), s0: 0.4 * k, s1: 1.7 * k, life: f.span(0.5, 1.1), drag: 2.5, fall: -1, col: colSmokeGrey, a: 0.35})
+	}
+}
+
+// styleOf is how def's shots look and how hard they hit.
+func (a *App) styleOf(def protocol.DefID) shotInfo {
+	p := map[protocol.DefID]float64{"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
+		"laser_tower": 1.4, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5}[def]
+	if p == 0 {
+		p = 1
+	}
+	return shotInfo{shotStyles[def], p}
+}
+
+// slopeAt is the ground's normal under a body-local point.
+func (a *App) slopeAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
+	up := p.Norm()
+	e1 := up.AnyPerp().Norm()
+	e2 := up.Cross(e1)
+	at := func(d mathx.Vec3) mathx.Vec3 {
+		q := p.Add(d.Scale(3)).Norm()
+		g, ok := a.ground(body, q)
+		if !ok {
+			g = p.Len()
+		}
+		return q.Scale(g)
+	}
+	n := at(e1).Sub(at(e1.Scale(-1))).Cross(at(e2).Sub(at(e2.Scale(-1))))
+	if n.LenSq() < 1e-9 {
+		return up
+	}
+	n = n.Norm()
+	if n.Dot(up) < 0 {
+		n = n.Scale(-1)
+	}
+	return n
+}
+
+// note turns what changed between two snapshots into effects. It runs after
+// every sim step.
+func (f *lookFX) note(a *App) {
+	hidden := func(b protocol.BodyID, p mathx.Vec3, o protocol.PlayerID) bool { return a.fogHidden(b, p, o) }
+	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
+	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
+		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built {
+			return
+		}
+		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {
+			return
+		}
+		r := a.unitRadius(u.Def)
+		lay := a.catalog[u.Def].Layer
+		grounded := lay == protocol.LayerLand
+		f.explode(u.Body, u.Pos.Add(u.Pos.Norm().Scale(r*0.6)), r, floorAt(u.Body, u.Pos), a.slopeAt(u.Body, u.Pos), grounded, u.Owner)
+	})
+	vanished(a.prev.Projectiles, a.curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+		s, ok := f.shots[p.ID]
+		if !ok {
+			s = shotInfo{power: 1}
+		}
+		delete(f.shots, p.ID)
+		if hidden(p.Body, p.Pos, p.Owner) {
+			return
+		}
+		// The shot vanished on the tick it arrived: burst at its target.
+		at := p.Pos
+		if t, ok := a.unitLocal(p.Target, p.Body); ok && t.Dist(at) < 40 {
+			at = t.Add(at.Sub(t).Norm().Scale(math.Min(at.Dist(t), 3)))
+		}
+		g := floorAt(p.Body, at)
+		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
+	})
+	// Remember what fired each new shot; the snapshot does not say.
+	j := 0
+	for _, p := range a.curr.Projectiles {
+		for j < len(a.prev.Projectiles) && a.prev.Projectiles[j].ID < p.ID {
+			j++
+		}
+		if j < len(a.prev.Projectiles) && a.prev.Projectiles[j].ID == p.ID {
+			continue
+		}
+		best, bestD := protocol.DefID(""), shotReach*shotReach
+		for k := range a.prev.Units {
+			u := &a.prev.Units[k]
+			if u.Owner == p.Owner && u.Body == p.Body && (u.WeaponTarget != 0 || u.Def == "orbital_laser") {
+				if d := u.Pos.Sub(p.Pos).LenSq(); d < bestD {
+					best, bestD = u.Def, d
+				}
+			}
+		}
+		f.shots[p.ID] = a.styleOf(best)
+	}
+}
+
+// each is what a unit gives off as it moves, works, burns and fires.
+func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
+	every := func(perSecond float64) bool { return f.rnd() < perSecond*dt*f.amount }
+	for i := range a.units {
+		v := &a.units[i]
+		if v.off || v.tiny || v.state.Body == 0 || v.state.Built < 1 {
+			continue
+		}
+		u := r.unitOf(v.state.Def, v.info.Chassis)
+		if u == nil {
+			continue
+		}
+		d := v.center.Dist(cam)
+		if d > 420 {
+			continue
+		}
+		body := v.state.Body
+		c := v.center.Sub(v.local) // the body's center
+		R := max(v.info.Radius, 1)
+		floor := v.ground.Sub(c).Len()
+		if v.info.Layer == protocol.LayerAir || v.info.Layer == protocol.LayerOrbital {
+			floor = 0
+		}
+		local := func(m lookgen.Mark) mathx.Vec3 { return lookMark(v, m).Sub(c) }
+		team := teamLight(v.state.Owner)
+
+		if v.animated && v.pose.fired {
+			s := a.styleOf(v.state.Def)
+			for k, m := range u.muzzles {
+				if k > 1 && k != int(f.rnd()*float64(len(u.muzzles))) {
+					continue // a few of a rack's tubes at a time
+				}
+				p := local(m)
+				dir := p.Sub(local(lookgen.Mark{Group: m.Group, P: m.P.Sub(mathx.V3(0, 0, 0.3))})).Norm()
+				f.muzzle(body, p, dir, s, team)
+			}
+		}
+		if v.state.Def == "fighter" && v.state.WeaponTarget != 0 && dt > 0 { // hitscan: no projectile to draw
+			f.kite[v.state.ID] -= dt
+			if t, ok := a.unitView(v.state.WeaponTarget); ok && f.kite[v.state.ID] <= 0 && t.center.Dist(v.center) < 110 {
+				if to := t.center.Sub(v.center); to.Norm().Dot(v.xform.Z.Norm()) > 0.7 {
+					f.kite[v.state.ID] = 0.5
+					p := local(u.muzzles[int(f.rnd()*float64(len(u.muzzles)))%len(u.muzzles)])
+					f.muzzle(body, p, v.xform.Z.Norm(), a.styleOf("fighter"), team)
+					f.add(puff{kind: fxShot, body: body, p: p.Add(to.Scale(0.5)), v: to.Scale(0.5), s0: 0.22, s1: 0.1, life: 0.09, col: team, a: 0.8})
+					f.hit(body, t.local, shotInfo{shotBolt, 0.5}, 0, v.up, team)
+				}
+			}
+		}
+		// Damage: smoke below half health, fire below a quarter.
+		if v.state.MaxHealth > 0 {
+			h := v.state.Health / v.state.MaxHealth
+			if h < 0.5 && every(14*(0.6-h)) {
+				p := v.local.Add(f.ball().Scale(R * 0.4))
+				f.add(puff{kind: fxSmoke, body: body, p: p, v: v.up.Scale(f.span(4, 7)), s0: R * 0.18, s1: R * f.span(0.6, 1), life: f.span(1.2, 2.6), drag: 0.6, col: colSmokeDark, a: 0.6})
+			}
+			if h < 0.25 && every(16) {
+				f.add(puff{kind: fxFire, body: body, p: v.local.Add(f.ball().Scale(R * 0.35)), v: v.up.Scale(4), s0: R * 0.12, s1: R * 0.3, life: f.span(0.3, 0.6), drag: 1, col: white3, a: 0.8})
+			}
+		}
+		pace := speedFrac(v.speed, R)
+		working := v.state.Building != 0
+		switch v.info.Layer {
+		case protocol.LayerLand:
+			if v.info.Kind == protocol.DefStructure {
+				for _, m := range u.exhausts {
+					if working && every(7) {
+						f.add(puff{kind: fxSmoke, body: body, p: local(m), v: v.up.Scale(f.span(3, 5)), s0: R * 0.05, s1: R * f.span(0.18, 0.3), life: f.span(1.4, 2.6), drag: 0.4, col: colSmokeGrey, a: 0.4})
+					}
+				}
+				break
+			}
+			if u.belt > 0 && pace > 0.2 && every(16*pace) { // dust behind the tracks
+				back := v.xform.apply(mathx.V3(0.6*math.Copysign(1, f.rnd()-0.5), 0.08, -0.95)).Sub(c)
+				f.add(puff{kind: fxSmoke, body: body, p: back, v: v.up.Scale(1.4).Add(f.ball()), s0: R * 0.1, s1: R * f.span(0.35, 0.6), life: f.span(0.8, 1.7), drag: 1, col: colDust, a: 0.32, floor: floor})
+			}
+			for _, m := range u.exhausts {
+				if every(1 + 7*pace) {
+					f.add(puff{kind: fxSmoke, body: body, p: local(m), v: v.up.Scale(2).Sub(v.xform.Z.Norm().Scale(1.5)), s0: R * 0.04, s1: R * 0.2, life: f.span(0.5, 1), drag: 1, col: colSmokeGrey, a: 0.28})
+				}
+			}
+		case protocol.LayerNaval:
+			if v.info.Kind == protocol.DefStructure {
+				if len(u.exhausts) > 0 && working && every(6) {
+					f.add(puff{kind: fxSmoke, body: body, p: local(u.exhausts[0]), v: v.up.Scale(4), s0: R * 0.05, s1: R * 0.25, life: 2, drag: 0.4, col: colSmokeGrey, a: 0.4})
+				}
+				break
+			}
+			if pace > 0.15 {
+				sea := v.up.Scale(floor + 0.18)
+				if every(20 * pace) { // a trail astern, and foam peeling off the bow
+					f.add(puff{kind: fxWake, body: body, p: sea.Sub(v.xform.Z.Scale(0.95)).Add(v.xform.X.Scale(f.span(-0.2, 0.2))), axis: v.up, s0: R * 0.25, s1: R * 0.75, life: f.span(2.2, 3.6), turn: f.rnd() * 6, a: 0.55})
+				}
+				if every(16 * pace) {
+					s := math.Copysign(1, f.rnd()-0.5)
+					f.add(puff{kind: fxWake, body: body, p: sea.Add(v.xform.Z.Scale(0.78)).Add(v.xform.X.Scale(0.2 * s)), v: v.xform.X.Norm().Scale(2.4 * s), axis: v.up, s0: R * 0.12, s1: R * 0.4, life: f.span(1.2, 2), turn: f.rnd() * 6, a: 0.7})
+				}
+			}
+			for _, m := range u.exhausts {
+				if every(1.5 + 4*pace) {
+					f.add(puff{kind: fxSmoke, body: body, p: local(m), v: v.up.Scale(2.5), s0: R * 0.05, s1: R * 0.22, life: f.span(1, 1.8), drag: 0.8, col: colSmokeGrey, a: 0.32})
+				}
+			}
+		default: // engines: a flame every frame, longer with speed
+			for _, m := range u.exhausts {
+				p := lookMark(v, m)
+				back := lookMark(v, lookgen.Mark{Group: m.Group, P: m.P.Sub(mathx.V3(0, 0, 0.2))}).Sub(p).Norm()
+				if v.state.Def == "orbital_lander" {
+					back = v.up.Scale(-1)
+				}
+				hot := colIon
+				if v.state.Def == "bomber" || v.state.Def == "orbital_lander" {
+					hot = colFireLight
+				}
+				l := R * (0.10 + 0.22*pace) * (0.85 + 0.3*f.rnd())
+				f.now(fxShot, p.Add(back.Scale(l)), back.Scale(-l), R*0.075, hot, 0.8, 0, 0)
+				f.now(fxGlow, p, v.up, R*0.22, hot, 0.5, 0, 0)
+			}
+		}
+	}
+	if dt <= 0 {
+		return
+	}
+	for i, b := range a.beams { // welding where build beams meet
+		if i > 0 && a.beams[i-1].to == b.to {
+			continue
+		}
+		c := a.bodyPos(a.focus, 0)
+		if every(26) {
+			p := b.to.Sub(c)
+			f.add(puff{kind: fxSpark, body: a.focus, p: p, v: f.ball().Add(p.Norm().Scale(0.8)).Scale(9), s0: 0.05, s1: 0.02, life: f.span(0.25, 0.6), fall: 22, a: 0.8})
+		}
+	}
+}
+
+// now queues a quad for this frame only.
+func (f *lookFX) now(k fxKind, world, axis mathx.Vec3, size float64, col [3]float32, a float32, t, floor float64) {
+	f.mats = append(f.mats, fxMatrix(k, world, axis, size, 0, col, a, float32(t), 0.37, float32(floor)))
+}
+
+func fxMatrix(k fxKind, p, axis mathx.Vec3, size, turn float64, col [3]float32, a, t, seed, floor float32) rl.Matrix {
+	return rl.Matrix{
+		M0: float32(p.X), M1: float32(p.Y), M2: float32(p.Z), M3: float32(size),
+		M4: float32(axis.X), M5: float32(axis.Y), M6: float32(axis.Z), M7: float32(turn),
+		M8: col[0], M9: col[1], M10: col[2], M11: a,
+		M12: float32(k), M13: t, M14: seed, M15: floor,
+	}
+}
+
+// step moves everything on by dt.
+func (f *lookFX) step(dt float64) {
+	live := f.puffs[:0]
+	for _, p := range f.puffs {
+		p.age += dt
+		if p.age >= p.life {
+			continue
+		}
+		if p.age > 0 && p.kind != fxShot && p.v != (mathx.Vec3{}) {
+			up := p.p.Norm()
+			p.v = p.v.Scale(math.Exp(-p.drag * dt)).Sub(up.Scale(p.fall * dt))
+			p.p = p.p.Add(p.v.Scale(dt))
+			p.turn += p.turnV * dt
+			if p.floor > 0 && p.kind <= fxFire && p.p.Len() < p.floor {
+				p.p = up.Scale(p.floor)
+			}
+		}
+		live = append(live, p)
+	}
+	f.puffs = live
+	bits := f.chunks[:0]
+	for _, c := range f.chunks {
+		c.age += dt
+		if c.age >= c.life {
+			continue
+		}
+		up := c.p.Norm()
+		c.v = c.v.Sub(up.Scale(26 * dt))
+		c.p = c.p.Add(c.v.Scale(dt))
+		c.angle += c.w * dt
+		if h := c.floor + c.size*0.15; c.p.Len() < h { // bounce, and settle
+			c.p = c.p.Norm().Scale(h)
+			out := c.v.Dot(up)
+			c.v = c.v.Sub(up.Scale(out)).Scale(0.55).Add(up.Scale(math.Max(0, -out*0.3)))
+			c.w *= 0.4
+			if c.v.Len() < 1.5 {
+				c.v, c.w = mathx.Vec3{}, 0
+			}
+		} else if c.age < 1.2 && f.rnd() < 24*dt*f.amount {
+			f.add(puff{kind: fxSmoke, body: c.body, p: c.p, s0: c.size * 0.4, s1: c.size * 1.5, life: 0.7, col: colSmokeDark, a: 0.4})
+		}
+		bits = append(bits, c)
+	}
+	f.chunks = bits
+	on := f.lamps[:0]
+	for _, l := range f.lamps {
+		if l.age += dt; l.age < l.life {
+			on = append(on, l)
+		}
+	}
+	f.lamps = on
+}
+
+// prepare runs the effects for a frame and queues the wreckage with the
+// units. dt is 0 while the game is paused.
+func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
+	f.mats = f.mats[:0]
+	f.step(dt)
+	f.each(a, r, dt, a.camView().Pos)
+	for m := range f.chunkMat {
+		for o := range f.chunkMat[m] {
+			f.chunkMat[m][o] = f.chunkMat[m][o][:0]
+		}
+	}
+	for _, c := range f.chunks {
+		x := rotateAbout(mathx.Vec3{}, c.axis, c.angle)
+		s := c.size * mathx.Clamp((c.life-c.age)*2, 0, 1)
+		x.X, x.Y, x.Z = x.X.Scale(s), x.Y.Scale(s), x.Z.Scale(s)
+		x.T = a.bodyPos(c.body, alpha).Add(c.p)
+		m := toMatrix(x)
+		m.M7, m.M11 = 0.75, c.seed
+		f.chunkMat[c.mesh][c.owner] = append(f.chunkMat[c.mesh][c.owner], m)
+	}
+}
+
+// lampUniforms gives the scene shaders the strongest lights.
+func (f *lookFX) lampUniforms(a *App, alpha float64, shaders ...*lookShader) {
+	pos, col := make([]float32, 4*maxLamps), make([]float32, 4*maxLamps)
+	n := 0
+	for i := len(f.lamps) - 1; i >= 0 && n < maxLamps; i-- { // newest first
+		l := &f.lamps[i]
+		if l.body != a.focus {
+			continue
+		}
+		k := float32(1 - l.age/l.life)
+		k *= k
+		p := a.bodyPos(l.body, alpha).Add(l.p)
+		copy(pos[4*n:], []float32{float32(p.X), float32(p.Y), float32(p.Z), float32(l.reach)})
+		copy(col[4*n:], []float32{l.col[0] * k, l.col[1] * k, l.col[2] * k, 0})
+		n++
+	}
+	for _, s := range shaders {
+		if s.lampN < 0 || s.ID == 0 {
+			continue
+		}
+		rl.SetShaderValue(s.Shader, s.lampN, []float32{float32(n)}, rl.ShaderUniformFloat)
+		if n > 0 {
+			rl.SetShaderValueV(s.Shader, s.lampAt, pos, rl.ShaderUniformVec4, maxLamps)
+			rl.SetShaderValueV(s.Shader, s.lampCol, col, rl.ShaderUniformVec4, maxLamps)
+		}
+	}
+}
+
+// drawChunks draws the wreckage with the unit shader.
+func (f *lookFX) drawChunks(r *lookRenderer, mat *rl.Material) {
+	for m := range f.chunkMat {
+		for o, mats := range f.chunkMat[m] {
+			if len(mats) == 0 {
+				continue
+			}
+			use := r.unit.mat.Material
+			if mat != nil {
+				use = *mat
+			} else {
+				r.unit.mat.GetMap(rl.MapDiffuse).Color = teamColors[o]
+			}
+			r.drawInstanced(&f.chunkM[m], use, mats)
+		}
+	}
+}
+
+// drawShots queues this frame's projectiles.
+func (f *lookFX) drawShots(a *App, alpha, dt float64) {
+	for i, s := range a.combat.shots {
+		w := a.bodyPos(s.body, alpha).Add(s.local)
+		in, ok := f.shots[a.curr.Projectiles[i].ID]
+		if !ok {
+			in = shotInfo{power: 1}
+		}
+		k := in.power
+		team := teamLight(s.owner)
+		dir := s.dir
+		if dir == (mathx.Vec3{}) {
+			dir = s.local.Norm()
+		}
+		switch in.style {
+		case shotShell:
+			f.now(fxShot, w.Sub(dir.Scale(2.6*k)), dir.Scale(2.6*k), 0.30*k, colFireLight, 1, 0, 0)
+			f.now(fxGlow, w, dir, 1.3*k, colFireLight, 0.55, 0, 0)
+		case shotMissile:
+			f.now(fxShot, w.Sub(dir.Scale(1.4)), dir.Scale(1.4), 0.3, colHot, 1, 0, 0)
+			f.now(fxGlow, w.Sub(dir), dir, 1.2, colFireLight, 0.8, 0, 0)
+			if dt > 0 && f.rnd() < 40*dt*(0.4+0.6*f.amount) {
+				f.add(puff{kind: fxSmoke, body: s.body, p: s.local.Sub(dir.Scale(1.8)), v: f.ball().Scale(0.6), s0: 0.35, s1: 1.4, life: f.span(0.6, 1.2), col: colSteam, a: 0.4})
+			}
+		case shotBomb:
+			f.now(fxShot, w, dir.Scale(1), 0.35, colSmokeGrey, 0.4, 0, 0)
+			f.now(fxGlow, w, dir, 0.7, [3]float32{1, 0.2, 0.1}, 0.9, 0, 0)
+		case shotLance:
+			f.now(fxShot, w.Sub(dir.Scale(22)), dir.Scale(22), 1.5, team, 1.4, 0, 0)
+			f.now(fxGlow, w, dir, 7, team, 1, 0, 0)
+		default:
+			f.now(fxShot, w.Sub(dir.Scale(3.2*k)), dir.Scale(3.2*k), 0.34*k, team, 1, 0, 0)
+			f.now(fxGlow, w.Sub(dir), dir, 1.6*k, team, 0.45, 0, 0)
+		}
+	}
+}
+
+// draw draws every quad, far to near.
+func (f *lookFX) draw(a *App, alpha float64, cam rl.Camera3D) {
+	pos, fwd := mvec(cam.Position), mvec(cam.Target).Sub(mvec(cam.Position)).Norm()
+	right := fwd.Cross(mvec(cam.Up)).Norm()
+	up := right.Cross(fwd)
+	f.order = f.order[:0]
+	put := func(m rl.Matrix, flat bool) {
+		d := float32((float64(m.M0)-pos.X)*fwd.X + (float64(m.M1)-pos.Y)*fwd.Y + (float64(m.M2)-pos.Z)*fwd.Z)
+		if d < -30 {
+			return
+		}
+		if flat { // marks on the ground go under everything
+			d += 1e5
+		}
+		f.order = append(f.order, fxOrder{d, m})
+	}
+	for i := range f.puffs {
+		p := &f.puffs[i]
+		if p.age < 0 {
+			continue
+		}
+		t := p.age / p.life
+		size := p.s0 + (p.s1-p.s0)*math.Sqrt(t)
+		alpha01 := p.a
+		axis := p.axis
+		switch p.kind {
+		case fxSmoke:
+			alpha01 *= float32(math.Min(1, t*8) * (1 - t) * (1 - t*0.3))
+		case fxSpark:
+			axis = p.v.Scale(0.022)
+		case fxShot:
+			axis = p.v
+		}
+		put(fxMatrix(p.kind, a.bodyPos(p.body, alpha).Add(p.p), axis, size, p.turn, p.col, alpha01, float32(t), p.seed, float32(p.floor)), p.kind >= fxRing)
+	}
+	for _, m := range f.mats {
+		put(m, false)
+	}
+	if len(f.order) == 0 {
+		return
+	}
+	slices.SortFunc(f.order, func(x, y fxOrder) int {
+		switch {
+		case x.d > y.d:
+			return -1
+		case x.d < y.d:
+			return 1
+		}
+		return 0
+	})
+	f.mats = f.mats[:0]
+	for _, o := range f.order {
+		f.mats = append(f.mats, o.m)
+	}
+	rl.SetShaderValue(f.shader.Shader, f.right, v3f(right), rl.ShaderUniformVec3)
+	rl.SetShaderValue(f.shader.Shader, f.up, v3f(up), rl.ShaderUniformVec3)
+	rl.DrawRenderBatchActive()
+	rl.DisableDepthMask()
+	rl.DisableBackfaceCulling()
+	rl.BeginBlendMode(rl.BlendAlphaPremultiply)
+	rl.DrawMeshInstanced(f.quad, f.shader.mat.Material, f.mats, len(f.mats))
+	rl.EndBlendMode()
+	rl.EnableBackfaceCulling()
+	rl.EnableDepthMask()
+}
