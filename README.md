@@ -30,7 +30,7 @@ and an AI opponent.
 ## Features (what's on `main` today)
 
 - **Main menu and game setup:** Play / Settings / Quit over a live AI battle. Setup picks the seed
-  (or Random), world size (small / medium / large), 1 or 2 planets, starting metal, and who plays in
+  (or Random), world size (small / medium / large), 1 to 4 planets, starting metal, and who plays in
   each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
   "Return to menu" after a game ends.
 - **Sound:** procedurally generated sound effects (fire, deaths, construction, acknowledgements,
