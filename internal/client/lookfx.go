@@ -45,6 +45,7 @@ type puff struct {
 	col         [3]float32
 	a           float32
 	seed        float32
+	rank        fxRank
 	floor       float64 // ground radius below, 0 = in the open
 }
 
@@ -70,7 +71,20 @@ type lamp struct {
 	col       [3]float32
 	reach     float64
 	age, life float64
+	rank      fxRank
 }
+
+// fxRank is what an effect is worth when there are more than can be drawn,
+// which is always so in a battle of a thousand units.
+type fxRank uint8
+
+const (
+	rankMinor fxRank = iota // guns, hits, dust, exhausts and trails
+	rankPlain               // the rest: above all, a unit blowing up
+	rankBlast               // a commander or a titan going up
+	rankNuke                // a nuclear missile, in flight and going off
+	numRanks
+)
 
 const maxLamps = 8 // as in lookLib
 
@@ -137,6 +151,8 @@ type lookFX struct {
 	up       int32
 	amount   float64 // particles per event: 1 on High
 	limit    int
+	rank     fxRank        // of what is being added
+	ranks    [numRanks]int // puffs alive of each
 	puffs    []puff
 	chunks   []chunk
 	lamps    []lamp
@@ -145,6 +161,8 @@ type lookFX struct {
 	shots    map[protocol.ProjectileID]shotInfo
 	mats     []rl.Matrix
 	order    []fxOrder
+	high     []rl.Matrix // what is above the clouds, when the camera is below them
+	cover    []float64   // how much of the window each puff covers
 	rng      uint64
 	trail    map[protocol.ProjectileID]mathx.Vec3 // where a missile last left smoke
 	kite     map[protocol.EntityID]float64        // seconds until a hitscan gun's next tracer
@@ -156,7 +174,7 @@ type fxOrder struct {
 }
 
 func newLookFX(q Quality) *lookFX {
-	f := &lookFX{amount: 1, limit: 5000, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
+	f := &lookFX{amount: 1, limit: 5000, rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
 	if q == QualityLow {
 		f.amount, f.limit = 0.45, 1200
 	}
@@ -203,12 +221,38 @@ func (f *lookFX) ball() mathx.Vec3 {
 	}
 }
 
-func (f *lookFX) count(n float64) int { return int(n*f.amount + f.rnd()) }
+// count is how many puffs an effect that would like n gets.
+func (f *lookFX) count(n float64) int { return int(n*f.amount*f.thin(f.rank) + f.rnd()) }
+
+// thin is the share of its puffs an effect of rank r gets: all of them until
+// what matters as much takes up two fifths of the room, then fewer, and none
+// from four fifths on. So in a
+// crowd every explosion is thinner, instead of most of them missing: its flash
+// and rings, which add asks for one by one, always find room.
+func (f *lookFX) thin(r fxRank) float64 {
+	n := 0
+	for _, k := range f.ranks[r:] {
+		n += k
+	}
+	return 1 - mathx.Clamp(2.5*float64(n)/float64(f.limit)-1, 0, 1)
+}
+
+// as gives what is added until the returned function is called rank r.
+func (f *lookFX) as(r fxRank) func() {
+	was := f.rank
+	f.rank = r
+	return func() { f.rank = was }
+}
 
 func (f *lookFX) add(p puff) {
-	if len(f.puffs) >= f.limit {
+	if len(f.puffs) >= f.limit && !f.makeRoom() {
 		return
 	}
+	if p.kind == fxScorch { // they lie there longest: a battle's would leave no room for anything else
+		p.life *= max(0.1, f.thin(f.rank))
+	}
+	p.rank = f.rank
+	f.ranks[p.rank]++
 	p.seed = float32(f.rnd())
 	if p.kind <= fxFire {
 		p.turn, p.turnV = f.rnd()*6.28, f.span(-0.5, 0.5)
@@ -216,14 +260,51 @@ func (f *lookFX) add(p puff) {
 	f.puffs = append(f.puffs, p)
 }
 
+// makeRoom takes a tenth of all puffs away for one that matters more than
+// they do, those closest to fading out first. It reports whether it could.
+func (f *lookFX) makeRoom() bool {
+	if f.rank == rankMinor {
+		return false
+	}
+	const steps = 32
+	var n [steps]int // by how far gone they are
+	gone := func(p *puff) int { return int(mathx.Clamp(p.age/p.life, 0, 0.999) * steps) }
+	for i := range f.puffs {
+		if p := &f.puffs[i]; p.rank < f.rank {
+			n[gone(p)]++
+		}
+	}
+	want, from := max(1, f.limit/10), steps
+	for sum := 0; from > 0 && sum < want; {
+		from--
+		sum += n[from]
+	}
+	was := len(f.puffs)
+	f.puffs = slices.DeleteFunc(f.puffs, func(p puff) bool {
+		if want == 0 || p.rank >= f.rank || gone(&p) < from {
+			return false
+		}
+		want--
+		f.ranks[p.rank]--
+		return true
+	})
+	return len(f.puffs) < was
+}
+
 func (f *lookFX) light(l lamp) {
+	l.rank = f.rank
 	if len(f.lamps) < 64 {
 		f.lamps = append(f.lamps, l)
+		return
+	}
+	if i := slices.IndexFunc(f.lamps, func(o lamp) bool { return o.rank < l.rank }); i >= 0 {
+		f.lamps[i] = l
 	}
 }
 
 func (f *lookFX) reset() {
 	f.puffs, f.chunks, f.lamps = f.puffs[:0], f.chunks[:0], f.lamps[:0]
+	f.ranks = [numRanks]int{}
 	clear(f.shots)
 	clear(f.trail)
 	clear(f.kite)
@@ -294,6 +375,7 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 // blast is a death explosion that reaches reach: a flash, a wall of dust
 // running outward, and a rolling cloud (R3).
 func (f *lookFX) blast(body protocol.BodyID, p mathx.Vec3, reach, floor float64, slope mathx.Vec3) {
+	defer f.as(rankBlast)()
 	up := p.Norm()
 	c := up.Scale(floor + reach*0.06)
 	f.add(puff{kind: fxFlash, body: body, p: c, s0: reach * 0.7, s1: reach * 1.3, life: 0.35, col: white3, a: 1})
@@ -403,6 +485,9 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 		f.mushroom(body, p, nukeReach, floor, slope)
 		return
 	}
+	if s.style != shotUber {
+		defer f.as(rankMinor)()
+	}
 	up := p.Norm()
 	k := s.power
 	low := p.Len()-floor < 3.5
@@ -449,6 +534,7 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 	if s.style == shotStomp {
 		return
 	}
+	defer f.as(rankMinor)()
 	k := s.power
 	col := colHot
 	if s.style == shotStorm {
@@ -570,7 +656,9 @@ func (f *lookFX) note(a *App) {
 
 // each is what a unit gives off as it moves, works, burns and fires.
 func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
-	every := func(perSecond float64) bool { return f.rnd() < perSecond*dt*f.amount }
+	defer f.as(rankMinor)()
+	often := dt * f.amount * f.thin(rankMinor)
+	every := func(perSecond float64) bool { return f.rnd() < perSecond*often }
 	for i := range a.units {
 		v := &a.units[i]
 		if v.off || v.tiny || v.state.Body == 0 || v.state.Built < 1 {
@@ -723,11 +811,13 @@ func fxMatrix(k fxKind, p, axis mathx.Vec3, size, turn float64, col [3]float32, 
 // step moves everything on by dt.
 func (f *lookFX) step(dt float64) {
 	live := f.puffs[:0]
+	f.ranks = [numRanks]int{}
 	for _, p := range f.puffs {
 		p.age += dt
 		if p.age >= p.life {
 			continue
 		}
+		f.ranks[p.rank]++
 		if p.age > 0 && p.kind != fxShot && p.v != (mathx.Vec3{}) {
 			up := p.p.Norm()
 			p.v = p.v.Scale(math.Exp(-p.drag * dt)).Sub(up.Scale(p.fall * dt))
@@ -741,6 +831,7 @@ func (f *lookFX) step(dt float64) {
 	}
 	f.puffs = live
 	bits := f.chunks[:0]
+	defer f.as(rankMinor)()
 	for _, c := range f.chunks {
 		c.age += dt
 		if c.age >= c.life {
@@ -758,7 +849,8 @@ func (f *lookFX) step(dt float64) {
 			if c.v.Len() < 1.5 {
 				c.v, c.w = mathx.Vec3{}, 0
 			}
-		} else if !c.stone && c.age < 1.2 && f.rnd() < 24*dt*f.amount {
+		} else if !c.stone && c.age < 1.2 && len(f.puffs) < f.limit/4 && f.rnd() < 24*dt*f.amount {
+			// The first to go without in a battle: the bits of a thousand units would take all the room there is.
 			f.add(puff{kind: fxSmoke, body: c.body, p: c.p, s0: c.size * 0.4, s1: c.size * 1.5, life: 0.7, col: colSmokeDark, a: 0.4})
 		}
 		bits = append(bits, c)
@@ -798,15 +890,26 @@ func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 	}
 }
 
+// brightest is the lights on body that are drawn, as indices: those of the
+// highest rank, and of these the newest.
+func (f *lookFX) brightest(body protocol.BodyID) []int {
+	var out []int
+	for r := numRanks; r > 0; r-- {
+		for i := len(f.lamps) - 1; i >= 0 && len(out) < maxLamps; i-- {
+			if l := &f.lamps[i]; l.rank == r-1 && l.body == body {
+				out = append(out, i)
+			}
+		}
+	}
+	return out
+}
+
 // lampUniforms gives the scene shaders the strongest lights.
 func (f *lookFX) lampUniforms(a *App, alpha float64, shaders ...*lookShader) {
 	pos, col := make([]float32, 4*maxLamps), make([]float32, 4*maxLamps)
 	n := 0
-	for i := len(f.lamps) - 1; i >= 0 && n < maxLamps; i-- { // newest first
+	for _, i := range f.brightest(a.focus) {
 		l := &f.lamps[i]
-		if l.body != a.focus {
-			continue
-		}
 		k := float32(1 - l.age/l.life)
 		k *= k
 		if a.look.q == QualityLow { // no light buffer to spread a bright spot over
@@ -849,6 +952,7 @@ func (f *lookFX) drawChunks(r *lookRenderer, mat *rl.Material) {
 
 // drawShots queues this frame's projectiles.
 func (f *lookFX) drawShots(a *App, alpha, dt float64) {
+	defer f.as(rankMinor)()
 	for i, s := range a.combat.shots {
 		w := a.bodyPos(s.body, alpha).Add(s.local)
 		in, ok := f.shots[a.curr.Projectiles[i].ID]
@@ -928,11 +1032,56 @@ func (f *lookFX) smokeTrail(id protocol.ProjectileID, s projectileView, dir math
 	}
 }
 
-// draw draws every quad, far to near.
-func (f *lookFX) draw(a *App, alpha float64, cam rl.Camera3D) {
+func (p *puff) sizeNow() float64 { return p.s0 + (p.s1-p.s0)*math.Sqrt(max(p.age, 0)/p.life) }
+
+// Smoke costs the graphics card by how much of the window it covers, times
+// the layers. Close to a missile's cloud that would be 80 windows full, of
+// which nobody can see more than the first few. So there is a most, about 6 ms
+// of an M5 Pro's time on High, and beyond it some of the large puffs fade away.
+const (
+	mostLayers = 24.0
+	largePuff  = 0.02 // of the window; smaller ones cost little and always show
+)
+
+// windowShare is how much of the window a square of half-size r covers, at
+// x right, y up and z ahead of the camera, whose view is wide and tall at 1 ahead.
+func windowShare(x, y, z, r, wide, tall float64) float64 {
+	if z < 0.5 {
+		return 0
+	}
+	span := func(at, half float64) float64 {
+		return math.Max(0, math.Min(at+r/z, half)-math.Max(at-r/z, -half)) / (2 * half)
+	}
+	return span(x/z, wide) * span(y/z, tall)
+}
+
+// layerShown is how much a large puff shows when all of them together cover
+// the window layers times. Its seed says when its turn to go comes.
+func layerShown(seed float32, layers float64) float32 {
+	return float32(mathx.Clamp((1.1*mostLayers/math.Max(layers, mostLayers)-float64(seed))*10, 0, 1))
+}
+
+// sort puts every quad of this frame in order, far to near: what is above the
+// clouds in f.high, the rest in f.mats.
+func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 	pos, fwd := mvec(cam.Position), mvec(cam.Target).Sub(mvec(cam.Position)).Norm()
 	right := fwd.Cross(mvec(cam.Up)).Norm()
 	up := right.Cross(fwd)
+	tall := math.Tan(float64(cam.Fovy) * math.Pi / 360)
+	wide := tall * float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	clouds := 0.0 // how many times over large clouds of smoke and fire cover the window
+	f.cover = f.cover[:0]
+	for i := range f.puffs {
+		p, c := &f.puffs[i], 0.0
+		if p.kind <= fxFire && p.age >= 0 {
+			d := a.bodyPos(p.body, alpha).Add(p.p).Sub(pos)
+			if c = windowShare(d.Dot(right), d.Dot(up), d.Dot(fwd), p.sizeNow(), wide, tall); c < largePuff {
+				c = 0
+			}
+			clouds += c
+		}
+		f.cover = append(f.cover, c)
+	}
 	f.order = f.order[:0]
 	put := func(m rl.Matrix, flat bool) {
 		d := float32((float64(m.M0)-pos.X)*fwd.X + (float64(m.M1)-pos.Y)*fwd.Y + (float64(m.M2)-pos.Z)*fwd.Z)
@@ -950,7 +1099,7 @@ func (f *lookFX) draw(a *App, alpha float64, cam rl.Camera3D) {
 			continue
 		}
 		t := p.age / p.life
-		size := p.s0 + (p.s1-p.s0)*math.Sqrt(t)
+		size := p.sizeNow()
 		alpha01 := p.a
 		axis := p.axis
 		switch p.kind {
@@ -961,13 +1110,17 @@ func (f *lookFX) draw(a *App, alpha float64, cam rl.Camera3D) {
 		case fxShot:
 			axis = p.v
 		}
+		if f.cover[i] > 0 {
+			k := layerShown(p.seed, clouds)
+			if k <= 0 {
+				continue
+			}
+			alpha01 *= k
+		}
 		put(fxMatrix(p.kind, a.bodyPos(p.body, alpha).Add(p.p), axis, size, p.turn, p.col, alpha01, float32(t), p.seed, float32(p.floor)), p.kind >= fxRing)
 	}
 	for _, m := range f.mats {
 		put(m, false)
-	}
-	if len(f.order) == 0 {
-		return
 	}
 	slices.SortFunc(f.order, func(x, y fxOrder) int {
 		switch {
@@ -978,17 +1131,32 @@ func (f *lookFX) draw(a *App, alpha float64, cam rl.Camera3D) {
 		}
 		return 0
 	})
-	f.mats = f.mats[:0]
+	f.mats, f.high = f.mats[:0], f.high[:0]
+	ceiling, show := a.look.clouds(a, alpha)
+	center := a.bodyPos(a.focus, alpha)
 	for _, o := range f.order {
+		if show > 0 && mathx.V3(float64(o.m.M0), float64(o.m.M1), float64(o.m.M2)).Dist(center) > ceiling {
+			f.high = append(f.high, o.m)
+			continue
+		}
 		f.mats = append(f.mats, o.m)
 	}
 	rl.SetShaderValue(f.shader.Shader, f.right, v3f(right), rl.ShaderUniformVec3)
 	rl.SetShaderValue(f.shader.Shader, f.up, v3f(up), rl.ShaderUniformVec3)
+}
+
+func (f *lookFX) draw()     { f.drawQuads(f.mats) }
+func (f *lookFX) drawHigh() { f.drawQuads(f.high) }
+
+func (f *lookFX) drawQuads(mats []rl.Matrix) {
+	if len(mats) == 0 {
+		return
+	}
 	rl.DrawRenderBatchActive()
 	rl.DisableDepthMask()
 	rl.DisableBackfaceCulling()
 	rl.BeginBlendMode(rl.BlendAlphaPremultiply)
-	rl.DrawMeshInstanced(f.quad, f.shader.mat.Material, f.mats, len(f.mats))
+	rl.DrawMeshInstanced(f.quad, f.shader.mat.Material, mats, len(mats))
 	rl.EndBlendMode()
 	rl.EnableBackfaceCulling()
 	rl.EnableDepthMask()

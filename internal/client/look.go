@@ -700,20 +700,28 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 	rl.EnableDepthMask()
 }
 
-// drawClouds draws the focused body's clouds, from below only.
-func (r *lookRenderer) drawClouds(a *App, alpha float64) {
+// clouds is how far from the focused body's center its clouds hang and how
+// clearly they show: they are seen from below only, and fade as the camera
+// climbs toward them. fade is 0 where there are none to draw.
+func (r *lookRenderer) clouds(a *App, alpha float64) (base, fade float64) {
 	td, ok := a.terrainOf(a.focus)
 	if !ok || r.cloud.ID == 0 || td.Atmosphere.Height <= 0 {
-		return
+		return 0, 0
 	}
 	const height = 190.0
-	c := a.bodyPos(a.focus, alpha)
-	fade := 1 - smoothstep(0.35, 0.8, (a.camView().Pos.Sub(c).Len()-td.Radius)/height)
+	up := a.camView().Pos.Dist(a.bodyPos(a.focus, alpha)) - td.Radius
+	return td.Radius + height, 1 - smoothstep(0.35, 0.8, up/height)
+}
+
+// drawClouds draws the focused body's clouds.
+func (r *lookRenderer) drawClouds(a *App, alpha float64) {
+	base, fade := r.clouds(a, alpha)
 	if fade <= 0 {
 		return
 	}
+	c := a.bodyPos(a.focus, alpha)
 	rl.SetShaderValue(r.cloud.Shader, rl.GetShaderLocation(r.cloud.Shader, "fade"), []float32{float32(fade)}, rl.ShaderUniformFloat)
-	k := float32(td.Radius + height)
+	k := float32(base)
 	rl.DisableDepthMask()
 	rl.DisableBackfaceCulling()
 	rl.DrawMesh(r.shell, r.cloud.mat.Material, rl.MatrixMultiply(rl.MatrixScale(k, k, k), rl.MatrixTranslate(float32(c.X), float32(c.Y), float32(c.Z))))

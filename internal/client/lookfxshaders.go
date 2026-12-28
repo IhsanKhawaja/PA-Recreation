@@ -81,7 +81,7 @@ void main() {
         float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.5 + t * 0.25) * rim;
         float heat = clamp(d * 1.5 - t * 1.25 + (n - 0.5) * 0.6, 0.0, 1.0);
         emit = mix(mix(vec3(0.9, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, heat)), vec3(1.0, 0.80, 0.42), smoothstep(0.45, 1.0, heat)) * heat * heat * 6.0 * col.a;
-        a = d * (1.0 - t) * 0.75 * soft;
+        a = d * (1.0 - t) * 0.75 * soft * min(col.a * 1.25, 1.0);
         body = vec3(0.022, 0.017, 0.014);
         emit *= soft;
     } else if (kind == 2) { // spark

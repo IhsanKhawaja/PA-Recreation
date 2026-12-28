@@ -617,6 +617,22 @@ func (a *App) updateHover(alpha float64) {
 	}
 }
 
+// drawSky draws the air and the clouds. They are see-through and leave no
+// depth, so whatever is drawn after them lies over them: they come after
+// everything solid and before smoke, fire and the marks, which stand between
+// them and the camera. Only what flies above the clouds comes first.
+func (a *App) drawSky(alpha float64) {
+	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): back faces only
+	if a.lookOn() {
+		if !a.skips("effects") {
+			a.look.fx.drawHigh()
+		}
+		if a.look.q == QualityHigh {
+			a.look.drawClouds(a, alpha)
+		}
+	}
+}
+
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
@@ -675,6 +691,10 @@ func (a *App) draw(alpha float64) {
 			a.look.drawWater(a, alpha)
 		}
 		a.perf.lap(perfGround)
+		a.queueCombat(alpha)
+		a.perf.lap(perfCombat)
+		a.drawSky(alpha)
+		a.perf.lap(perfPost)
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
 		a.perf.lap(perfCombat)
@@ -695,9 +715,8 @@ func (a *App) draw(alpha float64) {
 			a.perf.lap(perfShadow)
 		} // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
-	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
-	if high && a.sys.mix < 0.3 {
-		a.look.drawClouds(a, alpha)
+	if a.sys.mix >= 0.3 {
+		a.drawAtmospheres(alpha) // atmospheredraw.go (AT1)
 	}
 	if high {
 		rl.EndShaderMode()

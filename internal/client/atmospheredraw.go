@@ -132,9 +132,9 @@ func (r *atmoRenderer) unload() {
 
 func v3f(v mathx.Vec3) []float32 { return []float32{float32(v.X), float32(v.Y), float32(v.Z)} }
 
-// drawAtmospheres draws every body's air shell. Call it last in the world
-// pass, after all opaque and translucent geometry: back faces only, depth
-// test on, depth writes off, additive.
+// drawAtmospheres draws every body's air shell. Call it after all opaque
+// geometry and before the translucent: back faces only, depth test on, depth
+// writes off, additive.
 func (a *App) drawAtmospheres(alpha float64) {
 	r := a.atmo
 	if r == nil {
