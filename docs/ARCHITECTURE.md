@@ -536,7 +536,9 @@ without the client importing the sim.
   snapshot) with a role (home, wave, defend, retreat), its wave number, and the target of its last order.
   Launched waves are kept in `Player.active` (number, size at launch, raid target). Group *strength* is
   Lanchester's total health × total damage per second. Each Think, in order:
-  - *Retreat* (T9a): a wave with fewer than half its launch size left walks (`CmdMove`) to a rally point
+  - *Retreat* (T9a, AI-2): a wave pulls out (`CmdMove`) when it is losing (`broken`): below 0.4 of the
+    strength of the enemies around it (250), or weaker than them with fewer than half the units it had at
+    its last stop. It joins the nearest wave still marching behind it (`fallBack`), or else walks to a rally point
     100 from the base, toward the enemy (not the base itself, where the commander builds). Retreating
     units become home units within 150 of the base or when their move ends, so they merge into the next wave.
   - *Defend:* an enemy mobile unit within 300 of the base, or within 120 of one of the AI's structures,
@@ -547,8 +549,14 @@ without the client importing the sim.
     home units. A *serious* attack (3+ enemy units within 300 of the base, stronger than the home,
     defend and retreat units plus turrets within 300) also recalls wave units, except those within 200
     of the enemy commander. Recalled units come off their wave's size, so they don't count as losses.
-  - *Launch:* home units leave as a wave (6, growing by 2 up to 16, but every home unit goes; or half a
-    wave after waiting 90 s). "Home unit" is a role, not a position: it includes units that still have
+  - *March* (AI-2, `march.go`): a wave walks its land route in legs of 350 (`route`, from the walking
+    distances to the target, one search shared by the waves after it) with the last stop 400 before the target. At each stop it waits until 80% of its metal has
+    arrived, at most 25 s. If the enemies it knows of around that stop and the next are more than its own
+    strength / 1.5, it waits for the next waves, which join it there, for at most 3 minutes per stop.
+  - *Memory* (`foes.go`): armed enemy units count for 45 s after they were last in view, unless the AI
+    looks at the spot and it is empty; turrets count for as long as their ghost lasts.
+  - *Launch:* home units leave as a wave (480 metal first, then what the AI earns in 60 s and at least
+    1,000; every home unit goes; or half a wave after waiting 5 minutes). "Home unit" is a role, not a position: it includes units that still have
     move orders, such as a defender whose threat left or a retreating unit that came within 150 of the
     base or finished its move. Only home units whose weapon can hit the target's layer go (T9b), so
     fighters stay home as base anti-air; naval units are never home units (they are the fleet). They attack-move at the enemy commander, or the enemy structure closest to

@@ -88,7 +88,7 @@ func (p *Player) enemyStart(home mathx.Vec3) (mathx.Vec3, bool) {
 // turns haveEnemy/enemyCmdr into "where the AI believes the enemy commander
 // is": seen now, last seen, or the enemy start, until that spot is looked at
 // and found empty. commander is the AI's own (nil if it has none).
-func (p *Player) remember(s protocol.Snapshot, commander *protocol.UnitState) {
+func (p *Player) remember(commander *protocol.UnitState) {
 	p.seeCmdr = p.haveEnemy
 	if p.seeCmdr {
 		p.memCmdr, p.memOK, p.lastKnown = p.enemyCmdr, true, p.enemyCmdr.pos
@@ -102,7 +102,7 @@ func (p *Player) remember(s protocol.Snapshot, commander *protocol.UnitState) {
 			p.memOK, p.lastKnown = true, pos
 		}
 	}
-	if p.memOK && p.inView(s, p.memCmdr.pos) {
+	if p.memOK && p.inView(p.memCmdr.pos) {
 		p.memOK = false // looked there: it's gone
 	}
 	if p.memOK {
@@ -110,23 +110,40 @@ func (p *Player) remember(s protocol.Snapshot, commander *protocol.UnitState) {
 	}
 	if len(p.searched) > 0 {
 		for i, c := range p.td.MetalSpots {
-			if !p.searched[i] && p.inView(s, p.td.Cells[c].Scale(p.td.Radius)) {
+			if !p.searched[i] && p.inView(p.td.Cells[c].Scale(p.td.Radius)) {
 				p.searched[i] = true
 			}
 		}
 	}
 }
 
-// inView reports whether one of the AI's own units on its body is close
-// enough to pos to see what stands there (lookFrac of its vision).
-func (p *Player) inView(s protocol.Snapshot, pos mathx.Vec3) bool {
+// eye is one of the AI's own units or structures: what stands within reach of
+// it is in view.
+type eye struct {
+	pos   mathx.Vec3
+	reach float64 // lookFrac of its vision
+}
+
+// openEyes lists the AI's units on its body, once per Think: the checks below
+// run once per remembered enemy, which adds up with hordes on both sides.
+func (p *Player) openEyes(s protocol.Snapshot) {
+	p.eyes = p.eyes[:0]
 	for i := range s.Units {
 		u := &s.Units[i]
 		if u.Owner != p.id || u.Body != p.td.Body {
 			continue
 		}
-		d := defs.Get(u.Def)
-		if d != nil && dist(u.Pos, pos) <= float64(lookFrac*d.Vision()) {
+		if d := defs.Get(u.Def); d != nil {
+			p.eyes = append(p.eyes, eye{u.Pos, float64(lookFrac * d.Vision())})
+		}
+	}
+}
+
+// inView reports whether one of the AI's own units on its body is close
+// enough to pos to see what stands there (lookFrac of its vision).
+func (p *Player) inView(pos mathx.Vec3) bool {
+	for i := range p.eyes {
+		if e := &p.eyes[i]; e.pos.Sub(pos).LenSq() <= float64(e.reach*e.reach) {
 			return true
 		}
 	}
