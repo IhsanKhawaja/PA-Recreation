@@ -442,6 +442,9 @@ func (a *App) Run() {
 			img := rl.LoadImageFromScreen()
 			rl.ExportImage(*img, a.cfg.ScreenshotPath)
 			rl.UnloadImage(img)
+			if a.lookOn() {
+				timedSum -= a.look.waited // play makes that detail in the background
+			}
 			if timed > 0 {
 				avg := timedSum / timed
 				fmt.Printf("frames %d  avg frame %.2f ms (%.1f FPS)  units %d\n", int(timed), avg*1000, 1/avg, len(a.curr.Units))

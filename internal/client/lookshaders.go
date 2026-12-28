@@ -196,6 +196,9 @@ out vec2 surfIn;     // metalness (2 + glow for lights), roughness - 0.5
 flat out float fragSeed;
 flat out float fragHurt;
 flat out float fragBuild; // 0 = finished
+flat out vec3 fragOwner; // paint
+uniform vec4 colDiffuse;
+uniform vec3 teams[5];
 out float fragOver;  // height above what is built so far, model units
 void main() {
     // The bottom row of the matrix is per-unit data (lookunits.go).
@@ -205,7 +208,9 @@ void main() {
     fragSeed = instanceTransform[2][3];
     fragOver = vertexPosition.y - (fragBuild - 100.0);
     fragPos = m * vertexPosition + instanceTransform[3].xyz;
-    fragNormal = transpose(inverse(m)) * vertexNormal;
+    fragNormal = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * vertexNormal; // right for stretched parts too
+    float team = instanceTransform[3][3];
+    fragOwner = team > 1.5 ? teams[int(team - 1.5)] : colDiffuse.rgb;
     fragLocal = vertexPosition * vec3(length(m[0]), length(m[1]), length(m[2]));
     fragAxisX = normalize(m[0]); fragAxisY = normalize(m[1]); fragAxisZ = normalize(m[2]);
     fragColor = vertexColor;
@@ -229,6 +234,7 @@ flat in float fragSeed;
 flat in float fragHurt;
 flat in float fragBuild;
 in float fragOver;
+flat in vec3 fragOwner;
 uniform vec4 colDiffuse;
 uniform float emissive;
 uniform float plainMesh; // 1 = an old primitive, whose texture coordinates mean something else
@@ -244,12 +250,12 @@ void main() {
         float seam = smoothstep(0.35, 0.9, wearIn.x);
         float a = clamp(0.07 + 0.55 * rim + 0.16 * band + 0.6 * seam, 0.0, 0.9);
         if (a < ign(gl_FragCoord.xy)) discard;
-        vec3 tint = toLinear(colDiffuse.rgb);
+        vec3 tint = toLinear(fragOwner);
         finalColor = outColor(tint * 0.9 + vec3(0.10, 0.16, 0.22), 1.0);
         return;
     }
     float team = fragColor.a;
-    vec3 owner = toLinear(colDiffuse.rgb);
+    vec3 owner = toLinear(fragOwner);
     owner = mix(owner, vec3(dot(owner, vec3(0.33))), 0.16) * 0.92; // paint, not a pure screen color
     vec3 albedo = toLinear(fragColor.rgb) * mix(vec3(1.0), owner, team);
     float metal = min(fragSurf.x, 1.0), rough = clamp(fragSurf.y + 0.5, 0.05, 1.0);
@@ -548,6 +554,7 @@ uniform mat4 mvp;
 uniform vec3 planetPos;
 uniform float time;
 uniform float rock;
+uniform vec3 origin;    // the planet, whose space the instances are in
 out vec3 fragPos;
 out vec3 fragLocal;
 out vec3 fragObject;
@@ -555,8 +562,8 @@ out vec3 fragNormal;
 out vec3 fragColor;
 out float fragAO;
 void main() {
-    vec4 w = instanceTransform * vec4(vertexPosition, 1.0);
-    vec3 local = instanceTransform[3].xyz - planetPos;
+    vec4 w = vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz + origin, 1.0);
+    vec3 local = instanceTransform[3].xyz;
     if (rock < 0.5) {
         // Wind: gusts roll across the field, tips swing furthest.
         float gust = sin(dot(local, vec3(0.055, 0.021, 0.047)) - time * 1.5) * 0.5 + 0.5;
@@ -646,10 +653,11 @@ const lookDepthInstVS = `#version 330
 in vec3 vertexPosition;
 in mat4 instanceTransform;
 uniform mat4 mvp;
+uniform vec3 origin; // for instances in a planet's space
 void main() {
     vec3 p = vertexPosition;
     if (instanceTransform[0][3] > 0.5) p.y = min(p.y, instanceTransform[0][3] - 100.0); // only what is built casts a shadow
-    gl_Position = mvp * vec4(mat3(instanceTransform) * p + instanceTransform[3].xyz, 1.0);
+    gl_Position = mvp * vec4(mat3(instanceTransform) * p + instanceTransform[3].xyz + origin, 1.0);
 }
 `
 

@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 	"sync"
+	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -45,7 +46,7 @@ type lookLOD struct {
 type lookGroup struct {
 	g      lookgen.Group
 	mesh   lookMesh
-	mats   [len5][]rl.Matrix // per owner
+	mats   []rl.Matrix
 	shadow []rl.Matrix
 }
 
@@ -219,6 +220,8 @@ func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
 	if !l.ready && !l.asked {
 		l.asked = true
 		if r.wait {
+			from := time.Now()
+			defer func() { r.waited += time.Since(from).Seconds() }()
 			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
 			r.install(&j)
 		} else {
@@ -302,7 +305,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 	case px > 70 || px > 34 && r.q == QualityHigh:
 		lod = lookgen.LOD1
 	}
-	owner := int(v.state.Owner) % len5
+	owner := float32(2 + int(v.state.Owner)%len5) // the shader's team color
 	base := v.xform
 	cut := float32(0)
 	if v.state.Built < 1 { // full size from the start, filled in from the ground up
@@ -324,11 +327,11 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 				continue
 			}
 			m := toMatrix(f)
-			m.M3, m.M7, m.M11 = cut, hurt, seed
+			m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
 			if shadow {
 				lg.shadow = append(lg.shadow, m)
 			} else {
-				lg.mats[owner] = append(lg.mats[owner], m)
+				lg.mats = append(lg.mats, m)
 			}
 		}
 	}
@@ -345,13 +348,13 @@ func (r *lookRenderer) reset() {
 			for i := range u.lod[l].groups {
 				g := &u.lod[l].groups[i]
 				g.shadow = g.shadow[:0]
-				for o := range g.mats {
-					g.mats[o] = g.mats[o][:0]
-				}
+				g.mats = g.mats[:0]
 			}
 		}
 	}
 	r.stats = lookStats{}
+	r.solid.reset()
+	r.shade.reset()
 }
 
 // eachGroup visits every group that has instances.
@@ -367,23 +370,20 @@ func (r *lookRenderer) eachGroup(f func(g *lookGroup)) {
 
 // flushUnits draws the queued units.
 func (r *lookRenderer) flushUnits() {
-	for o := range len5 {
-		r.unit.mat.GetMap(rl.MapDiffuse).Color = teamColors[o]
-		r.eachGroup(func(g *lookGroup) {
-			if len(g.mats[o]) > 0 {
-				r.drawInstanced(&g.mesh, r.unit.mat.Material, g.mats[o])
-			}
-		})
+	b := &r.solid
+	if !b.keep {
+		r.eachGroup(func(g *lookGroup) { b.add(&g.mesh, g.mats) })
 	}
+	b.draw(r.unit.Shader, &r.stats)
 }
 
 // flushUnitDepth draws the queued shadow casters.
 func (r *lookRenderer) flushUnitDepth() {
-	r.eachGroup(func(g *lookGroup) {
-		if len(g.shadow) > 0 {
-			r.drawInstanced(&g.mesh, r.depthInst.Material, g.shadow)
-		}
-	})
+	b := &r.shade
+	if !b.keep {
+		r.eachGroup(func(g *lookGroup) { b.add(&g.mesh, g.shadow) })
+	}
+	b.draw(r.depthInst.Shader, &r.stats)
 }
 
 // drawNow draws one model straight away, for the few that are not units:

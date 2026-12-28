@@ -1,4 +1,4 @@
-# New graphics: what to measure on the Mac (round 3)
+# New graphics: what to measure on the Mac (round 4)
 
 Only building, running and recording the game. Build with `go build -o /tmp/orbitfall-look ./cmd/game`
 and run it as `G` below, from the same machine state as the baseline (vsync off, `fps_cap` 0, MSAA on).
@@ -6,7 +6,8 @@ Results go in `docs/looktest/results/` on `experiment/look-test-results`, in a n
 `S` is the baseline's settings file; `S2` is the same with `"resolution":"1920x1080"`. Pass a copy of `S` in
 section 4, which writes to its settings file.
 
-New since round 2: all 27 models, effects, tile lines on the new ground, and a Quality setting.
+New since round 3: unit instances go to the graphics card in one upload per pass, times leave out models made on demand and the match camera
+leaves finished fights. High should now hold 60 FPS in section 3.
 
 ## 1. Same scene as the baseline (two runs each)
 
@@ -47,5 +48,6 @@ mp4s, and delete the PNGs.
 ```sh
 G -settings S -mute -seed 5 -demo-match 7.8 -fog=false -demo-sun 40 -clean -look high -frames 1680 -record DIR1   # match-high.mp4
 G -settings S -mute -seed 5 -demo-match 7.8 -fog=false -demo-sun 40 -clean -look low  -frames 840  -record DIR2   # match-low.mp4
-G -settings S -mute -ai=false -fog=false -moon=false -clean -look high -look-shot war     -frames 600 -record DIR3  # battle-high.mp4
+G -settings S -mute -ai=false -fog=false -moon=false -clean -look high -look-shot film -frames 1140 -record DIR3  # battle-high.mp4
+G -settings S -mute -ai=false -fog=false -moon=false -clean -look low  -look-shot film -frames 1140 -record DIR4  # battle-low.mp4
 ```

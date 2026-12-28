@@ -213,6 +213,9 @@ func (r *lookRenderer) unload() {
 			}
 		}
 	}
+	for _, b := range []*instBatch{&r.solid, &r.shade, &r.rockB, &r.grassB} {
+		b.unload()
+	}
 	r.spot.unload()
 	if r.sun.shader.ID != 0 {
 		rl.UnloadShader(r.sun.shader)

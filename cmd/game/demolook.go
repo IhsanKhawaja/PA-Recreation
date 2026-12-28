@@ -20,7 +20,7 @@ var (
 	lookQual   = flag.String("demo-quality", "", "with -screenshot: switch through these qualities while running, one every 10 frames, such as 'low,high,classic'")
 	lookMatch  = flag.Float64("demo-match", 0, "watch the AI play every side, starting this many minutes in; the camera follows the fighting")
 	lookScale  = flag.Float64("look-scale", 0, "at high quality: scene pixels drawn per window pixel, each way (1 = fastest, 2 = smoothest edges, 0 = by window size)")
-	lookScene  = flag.String("look-shot", "", "staged look scene with a fixed camera: 'tank', 'factory', 'base', 'rts', or 'clip' (moves through them)")
+	lookScene  = flag.String("look-shot", "", "staged look scene with a fixed camera: 'tank', 'factory', 'base', 'rts', 'clip' (moves through them), or the battle: 'war', 'war-low', 'war-base', 'war-top', 'fleet', 'film' (cuts between them)")
 	lookClean  = flag.Bool("clean", false, "hide panels, rings and labels")
 	lookRecord = flag.String("record", "", "save -frames frames as PNGs in this folder, the game advancing 1/60 s per frame")
 	lookFrom   = flag.Int("record-from", 0, "with -record or -screenshot: play this many frames of 1/60 s first without drawing them")
@@ -121,7 +121,7 @@ func stageLook(world *sim.World, game client.Sim) bool {
 	if !ok {
 		return false
 	}
-	if strings.HasPrefix(*lookScene, "war") || *lookScene == "fleet" {
+	if strings.HasPrefix(*lookScene, "war") || *lookScene == "fleet" || *lookScene == "film" {
 		return stageWar(world, game, td)
 	}
 	cell, face := lookSite(td)

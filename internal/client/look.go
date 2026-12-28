@@ -96,7 +96,12 @@ type lookRenderer struct {
 	built   chan lookJob // finished LOD0 meshes, waiting for upload
 	spot    lookMesh     // metal deposit
 	wait    bool         // screenshots and recordings: build missing detail before drawing
+	waited  float64      // seconds spent on missing detail because of wait
 	fx      *lookFX
+	solid   instBatch // every unit this frame
+	shade   instBatch // the same as shadow casters
+	rockB   instBatch // rocks and grass near the view, planet-local; kept until it moves
+	grassB  instBatch
 	sun     lookSun
 	scratch []rl.Matrix
 
@@ -107,7 +112,6 @@ type lookRenderer struct {
 	stones [4][]rl.Matrix
 	propAt mathx.Vec3
 	propOK bool
-	props  []rl.Matrix // scratch, world space
 
 	shadowRT [2]rl.RenderTexture2D
 	post     *lookPost
@@ -271,6 +275,11 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	r.fx = newLookFX(q)
 	r.unit = wrapLookShader(light.instanced)
 	r.plainLoc = rl.GetShaderLocation(light.instanced, "plainMesh")
+	teams := make([]float32, 0, 3*len5)
+	for _, c := range teamColors {
+		teams = append(teams, float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
+	}
+	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, len5)
 	if r.ground, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookMacro, lookGroundFS)); err != nil {
 		return r, err
 	}
@@ -588,6 +597,14 @@ func (r *lookRenderer) updateProps(a *App, alpha float64) {
 			r.grass[s.Variant%4] = append(r.grass[s.Variant%4], m)
 		}
 	}
+	r.rockB.reset()
+	r.grassB.reset()
+	for i := range r.rocks {
+		r.rockB.add(&r.rocks[i], r.stones[i])
+	}
+	for i := range r.tufts {
+		r.grassB.add(&r.tufts[i], r.grass[i])
+	}
 }
 
 // drawProps draws the rocks and grass with mat (nil = their own shader).
@@ -595,36 +612,21 @@ func (r *lookRenderer) drawProps(planet mathx.Vec3, mat *rl.Material, grass bool
 	if !r.propOK {
 		return
 	}
-	own := r.prop.mat.Material
-	rockLoc := rl.GetShaderLocation(r.prop.Shader, "rock")
-	put := func(mesh *lookMesh, local []rl.Matrix) {
-		if len(local) == 0 || len(mesh.parts) == 0 {
-			return
-		}
-		r.props = append(r.props[:0], local...)
-		for i := range r.props {
-			r.props[i].M12 += float32(planet.X)
-			r.props[i].M13 += float32(planet.Y)
-			r.props[i].M14 += float32(planet.Z)
-		}
-		m := own
-		if mat != nil {
-			m = *mat
-		}
-		r.drawInstanced(mesh, m, r.props)
+	sh := r.prop.Shader
+	if mat != nil {
+		sh = mat.Shader
 	}
+	rockLoc, originLoc := rl.GetShaderLocation(r.prop.Shader, "rock"), rl.GetShaderLocation(sh, "origin")
+	rl.SetShaderValue(sh, originLoc, v3f(planet), rl.ShaderUniformVec3)
+	defer rl.SetShaderValue(sh, originLoc, []float32{0, 0, 0}, rl.ShaderUniformVec3)
 	rl.SetShaderValue(r.prop.Shader, rockLoc, []float32{1}, rl.ShaderUniformFloat)
-	for i := range r.rocks {
-		put(&r.rocks[i], r.stones[i])
-	}
+	r.rockB.draw(sh, &r.stats)
 	if !grass {
 		return
 	}
 	rl.SetShaderValue(r.prop.Shader, rockLoc, []float32{0}, rl.ShaderUniformFloat)
 	rl.DisableBackfaceCulling()
-	for i := range r.tufts {
-		put(&r.tufts[i], r.grass[i])
-	}
+	r.grassB.draw(sh, &r.stats)
 	rl.EnableBackfaceCulling()
 }
 

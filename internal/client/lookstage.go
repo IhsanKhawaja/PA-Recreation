@@ -53,8 +53,29 @@ var lookClip = []struct {
 	{20, lookShot{mathx.V3(-20, 125, 112), mathx.V3(4, 0, 14), 45, ""}},
 }
 
+// lookFilm is -look-shot film: the staged battle cut together, each view
+// slowly moving in.
+var lookFilm = []struct {
+	until float64 // seconds
+	shot  string
+}{{5.5, "war"}, {9.5, "war-top"}, {14, "fleet"}, {19, "war-base"}}
+
+func filmShot(t float64) (string, lookShot) {
+	from := 0.0
+	for i, c := range lookFilm {
+		if t < c.until || i == len(lookFilm)-1 {
+			s := lookShots[c.shot]
+			s.at = s.at.Lerp(s.to, 0.028*(t-from))
+			return c.shot, s
+		}
+		from = c.until
+	}
+	return "", lookShot{}
+}
+
 type lookStage struct {
-	id protocol.EntityID // the factory everything is placed around
+	id   protocol.EntityID // the unit everything is placed around
+	shot string            // film: the view it was picked for
 }
 
 // stageLook aims the camera for -look-shot.
@@ -63,6 +84,14 @@ func (a *App) stageLook(alpha float64) {
 		return
 	}
 	shot, ok := lookShots[a.cfg.LookShot]
+	film := ""
+	if a.cfg.LookShot == "film" {
+		film, shot = filmShot(float64(a.frameNo-1) / 60)
+		ok = true
+		if a.lookStage != nil && a.lookStage.shot != film {
+			a.lookStage = nil
+		}
+	}
 	around := protocol.DefID("vehicle_factory")
 	if shot.around != "" {
 		around = shot.around
@@ -78,7 +107,7 @@ func (a *App) stageLook(alpha float64) {
 		return
 	}
 	if a.lookStage == nil {
-		a.lookStage = &lookStage{id: v.state.ID}
+		a.lookStage = &lookStage{id: v.state.ID, shot: film}
 	}
 	if at, yes := strings.CutPrefix(a.cfg.LookShot, "clip"); yes { // "clip", or "clip@8" to hold the view at 8 s
 		t := float64(a.frameNo-1) / 60
