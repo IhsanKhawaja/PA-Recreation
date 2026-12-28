@@ -178,7 +178,7 @@ func (a *App) handleInput(alpha float64) {
 	if !in.menuOpen {
 		in.placing = ""
 	}
-	if len(in.sel) == 0 {
+	if m := in.mode(); m != modeNone && a.armed(m) == modeNone { // whoever it was for is gone
 		in.setMode(modeNone)
 	}
 

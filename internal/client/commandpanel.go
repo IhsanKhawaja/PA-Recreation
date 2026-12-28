@@ -81,6 +81,9 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 	out := slices.DeleteFunc(slices.Clone(commandButtons), func(b cmdButton) bool {
 		return !canArm(b.mode, sel, units, catalog)
 	})
+	if len(out) > 0 && out[0].mode == modeMove && len(mobileUnits(sel, units, catalog, nil)) == 0 {
+		out[0].label = "Rally point"
+	}
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
 		out[i].label = "Launch"
 	}
@@ -91,9 +94,9 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 // Its button is there and its hotkey works only then.
 func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	switch mode {
-	case modeMove, modeAttack:
+	case modeAttack:
 		return len(mobileUnits(sel, units, catalog, nil)) > 0
-	case modePatrol:
+	case modeMove, modePatrol: // a move sets a factory's rally point
 		return len(patrollers(sel, units, catalog)) > 0
 	case modeReclaim:
 		return len(reclaimers(sel, units, catalog)) > 0
@@ -103,8 +106,8 @@ func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog m
 	return false
 }
 
-// patrollers are the selected units a patrol order goes to: the mobile ones, and
-// factories, whose units then go on that patrol. A missile launcher builds
+// patrollers are the selected units a move or patrol order goes to: the mobile
+// ones, and factories, whose units then go there or on that patrol. A missile launcher builds
 // nothing that leaves it.
 func patrollers(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) selection {
 	ids := mobileUnits(sel, units, catalog, nil)
