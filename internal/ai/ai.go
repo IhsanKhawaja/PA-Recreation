@@ -242,9 +242,9 @@ type wave struct {
 	goal   mathx.Vec3   // where the route leads
 
 	// Sieges (siege.go).
-	siege     protocol.EntityID // the turret it is taking down (0 = none)
-	siegeAt   uint64            // since when
-	siegeSkip protocol.EntityID // a turret that held out for siegeMax: attacked by everyone
+	siege     protocol.EntityID   // the turret it is taking down (0 = none)
+	siegeAt   uint64              // since when
+	siegeSkip []protocol.EntityID // turrets that held out for siegeMax: attacked by everyone
 }
 
 // strength is a group's fighting value: total health times total damage per
@@ -961,7 +961,12 @@ func (p *Player) nearCap() bool {
 
 // budget is the metal per second the AI can spend: its income, and what it
 // has stored above the usual capacity spread over stockTime.
+// The stockpile counts once the first factories stand: before that the power
+// plants for it would only delay them.
 func (p *Player) budget() float64 {
+	if p.mine[defs.BotFactory]+p.mine[defs.VehicleFactory] < minFactories {
+		return p.metal.Income
+	}
 	return p.metal.Income + max(0, p.metal.Stored-p.usualCap())/stockTime
 }
 
@@ -1618,7 +1623,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 				cmds = p.siege(cmds, w, turret, center)
 				continue
 			}
-			w.siegeSkip = turret.id
+			w.siegeSkip = append(w.siegeSkip, turret.id)
 		}
 		w.siege = 0
 		// A wave waiting for backup stays where it is, whatever its target

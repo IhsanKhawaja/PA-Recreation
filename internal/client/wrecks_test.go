@@ -3,6 +3,7 @@ package client
 import (
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
@@ -37,6 +38,24 @@ func TestWreckFrame(t *testing.T) {
 			if _, again := top(d, id, 1); again != full {
 				t.Errorf("%s wreck %d moved", d.ID, id)
 			}
+		}
+	}
+}
+
+func TestWreckLOD(t *testing.T) {
+	for _, c := range []struct {
+		px    float64
+		q     Quality
+		wreck bool
+		want  int
+	}{
+		{300, QualityHigh, false, lookgen.LOD0}, {300, QualityLow, false, lookgen.LOD1},
+		{50, QualityHigh, false, lookgen.LOD1}, {50, QualityHigh, true, lookgen.LOD2}, {50, QualityLow, false, lookgen.LOD2},
+		{100, QualityHigh, true, lookgen.LOD1},
+		{15, QualityHigh, false, lookgen.LOD2}, {15, QualityHigh, true, lodRuin}, {15, QualityLow, true, lodRuin},
+	} {
+		if got := unitLOD(c.px, c.q, c.wreck); got != c.want {
+			t.Errorf("%v pixels, quality %v, wreck %v: level %d, want %d", c.px, c.q, c.wreck, got, c.want)
 		}
 	}
 }

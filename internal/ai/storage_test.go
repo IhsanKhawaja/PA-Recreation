@@ -25,7 +25,8 @@ func TestAIFactoryCap(t *testing.T) {
 		{90, 1500, 21500, 5000, maxFactories},     // a Metal Storage alone changes nothing
 	} {
 		p := &Player{metal: protocol.Resource{Income: c.income, Stored: c.stored, Capacity: c.capacity},
-			enrg: protocol.Resource{Income: 1000, Demand: 2000, Stored: c.energy, Capacity: 5000}}
+			enrg: protocol.Resource{Income: 1000, Demand: 2000, Stored: c.energy, Capacity: 5000},
+			mine: map[protocol.DefID]int{defs.VehicleFactory: maxFactories}}
 		if got := p.factoryCap(); got != c.want {
 			t.Errorf("income %v, %v of %v stored: %d factories, want %d", c.income, c.stored, c.capacity, got, c.want)
 		}
