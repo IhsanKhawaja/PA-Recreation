@@ -18,7 +18,8 @@ import (
 // empty, or another is much closer.
 const (
 	switchShare = 0.6    // another rival must be this much closer to switch to it
-	grudgePull  = 0.6    // the rival that did the most damage lately counts as this much closer
+	grudgePull  = 0.4    // the rival that raided the AI's base the most lately counts as this much closer. Below switchShare, or it could never change the choice
+	grudgeMin   = 5000.0 // ... if it is more than a scout passing by
 	grudgeKeep  = 0.98   // what is left of a grudge after each Think (half after 34 s)
 	noWalk      = 2000.0 // added to the straight line for a rival that can't be reached on foot
 )
@@ -109,7 +110,7 @@ func (p *Player) chooseRival() *rival {
 	}
 	far := func(r *rival) float64 {
 		d := p.walkFromBase(r.cmdr.pos)
-		if worst > 0 && r.grudge == worst {
+		if worst >= grudgeMin && r.grudge == worst {
 			d = float64(d * grudgePull)
 		}
 		return d

@@ -1429,3 +1429,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers (seeds 1-40, main / branch):** unfinished 0 / 0, wins 17-23 / 18-22, mean length 14.8 / 14.4 min, even until 11.8 / 11.0 min, units attacking a base at once 15.5 / 15.6. Starting with 20,000 metal (20 seeds): builds ran short of energy 39% / 3% of the time, most units alive at once 185 / 171.
 - **Went wrong:** I first measured sieges as useless and dropped them. The review found that ships had broken the test fort from the sea, in the test and in my measurements. Without ships, aircraft and satellites the difference was plain. Building the storage after two factories stopped all waste and still lost 46 of 80 games to the AI without it. A second review found a wave besieging two turrets in turn forever, and one that called itself beaten at its own siege line.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - AI-4: one rival at a time
+- **Task:** the AI went for the nearest enemy start, whoever that was, and with three or four players it knew of only one enemy at a time.
+- **Worked:** `rivals.go` keeps a memory per enemy. The AI attacks the closest on foot and sticks to it; raiding its base makes a rival count as closer. When one is out it marches on the next without searching the map first. Matches between two players play out exactly as before (same results on seeds 1-12).
+- **Numbers (4 AIs, before / after):** RIVAL_NUMBERS
+- **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that.
+- **Steering:** none, overnight round.
