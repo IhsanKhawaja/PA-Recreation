@@ -83,6 +83,10 @@ type Def struct {
 	// leave the factory near the ground and climb to it at sim.ClimbRate.
 	CruiseAltitude float64
 
+	// Passes marks an aircraft that never hovers in a fight: it flies over its
+	// target, turns and comes back, as bombers do in PA.
+	Passes bool
+
 	Cost       protocol.Cost // total resources to build (spent continuously while building)
 	BuildRate  float64       // builders/factories: cost (metal + energy) applied per second
 	BuildRange float64       // builders: max distance from a structure they are building
@@ -735,7 +739,7 @@ var All = []Def{
 	{
 		ID: AirBomber, Name: "Anvil", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "h",
-		Radius: 6, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(320, 0),
+		Radius: 6, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Passes: true, Cost: cost(320, 0),
 		Weapon:       Weapon{Damage: 75, Range: 50, Reload: 4.25, ProjectileSpeed: 80, TargetLayers: surface, Splash: 50, SplashRadius: 12, SplashFull: 1, Scatter: 6, Burst: 6, BurstGap: 0.15, EnergyPerShot: 75, Muzzle: Muzzle{Height: 1.5}},
 		SightRange:   65,
 		VisionRadius: 200,
@@ -771,7 +775,7 @@ var All = []Def{
 	{
 		ID: AdvAirBomber, Name: "Stormcrow", Advanced: true, Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "l",
-		Radius: 11, MaxHealth: 3000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(3300, 0),
+		Radius: 11, MaxHealth: 3000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Passes: true, Cost: cost(3300, 0),
 		Weapon: Weapon{Damage: 2500, Range: 50, Reload: 4, ProjectileSpeed: 80, TargetLayers: surface, Splash: 2500, SplashRadius: 20, SplashFull: 5, Scatter: 6,
 			Burst: 6, BurstGap: 1, EnergyPerShot: 750, Muzzle: Muzzle{Height: 3.75}},
 		SightRange:   65,
