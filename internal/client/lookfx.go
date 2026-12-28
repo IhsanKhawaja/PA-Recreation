@@ -83,11 +83,13 @@ const (
 	shotLance                    // the satellite's beam
 	shotBomb
 	shotMortar // an arcing shell that trails smoke
+	shotFire   // a ball of burning fuel
 	shotUber   // the commander's Uber Cannon: a ball of light
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
 	"light_tank": shotShell, "artillery_bot": shotMortar, "artillery_turret": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
+	"tank_adv": shotShell, "mortar_tank": shotMortar, "flame_tank": shotFire,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
 }
 
@@ -372,7 +374,8 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 // styleOf is how def's shots look and how hard they hit.
 func (a *App) styleOf(def protocol.DefID) shotInfo {
 	p := map[protocol.DefID]float64{"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
-		"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5}[def]
+		"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5,
+		"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6}[def]
 	if p == 0 {
 		p = 1
 	}
@@ -409,7 +412,7 @@ func (f *lookFX) note(a *App) {
 	hidden := func(b protocol.BodyID, p mathx.Vec3, o protocol.PlayerID) bool { return a.fogHidden(b, p, o) }
 	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
 	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built {
+		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || upgradedOver(&u, a.curr.Units) {
 			return
 		}
 		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {
@@ -760,6 +763,14 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			f.now(fxShot, w.Sub(dir.Scale(1.4)), dir.Scale(1.4), 0.3, colHot, 1, 0, 0)
 			f.now(fxGlow, w.Sub(dir), dir, 1.2, colFireLight, 0.8, 0, 0)
 			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1, 0.42)
+		case shotFire:
+			f.now(fxGlow, w, dir, 2.6*k, colFireLight, 0.9, 0, 0)
+			f.now(fxShot, w.Sub(dir.Scale(1.8*k)), dir.Scale(1.8*k), 0.9*k, colHot, 1, 0, 0)
+			if len(f.puffs) < f.limit/2 {
+				for range f.count(2) {
+					f.add(puff{kind: fxFire, body: s.body, p: s.local.Add(f.ball().Scale(0.5 * k)), v: dir.Scale(14), s0: 0.6 * k, s1: 1.3 * k, life: f.span(0.2, 0.4), drag: 2, col: white3, a: 0.9})
+				}
+			}
 		case shotBomb:
 			f.now(fxShot, w, dir.Scale(1), 0.35, colSmokeGrey, 0.4, 0, 0)
 			f.now(fxGlow, w, dir, 0.7, [3]float32{1, 0.2, 0.1}, 0.9, 0, 0)

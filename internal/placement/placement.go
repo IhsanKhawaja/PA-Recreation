@@ -28,12 +28,13 @@ type Def struct {
 	Radius         float64
 	Layer          protocol.Layer // LayerNaval goes on water, everything else on land
 	NeedsMetalSpot bool
+	Upgrades       protocol.DefID // it may stand on the owner's own finished structure of this def
 }
 
 // FromInfo takes a Def from a definition as the protocol publishes it.
 func FromInfo(d protocol.DefInfo) Def {
 	return Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades}
 }
 
 // Terrain is one body's surface, as placement needs it.
@@ -113,7 +114,8 @@ type Result struct {
 //   - a non-naval structure must not be on a cliff cell (too steep);
 //   - it must not overlap (great-circle distance < sum of radii) another
 //     structure, except the owner's own unfinished structure of the same def
-//     within AssistDist of the site: the build then helps finish that one.
+//     within AssistDist of the site: the build then helps finish that one, and
+//     except the owner's own finished one that def upgrades, there too.
 //
 // The caller normalizes the site (pos.Norm()). Before PR #45 rounded every
 // float product explicitly, Go fused Vec3.Dot into FMAs differently depending
@@ -152,6 +154,9 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 		}
 		if assist == 0 && s.Owner == owner && s.Def == def.ID && s.Built < 1 && d <= AssistDist {
 			assist = s.ID
+			continue
+		}
+		if def.Upgrades != "" && s.Owner == owner && s.Def == def.Upgrades && s.Built >= 1 && d <= AssistDist {
 			continue
 		}
 		return Result{Dir: dir, Reason: Overlap, Blocker: s}

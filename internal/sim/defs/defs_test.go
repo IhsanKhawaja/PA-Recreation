@@ -214,8 +214,8 @@ func TestEconomyStructures(t *testing.T) {
 		t.Errorf("energy plant produces no energy: %+v", e)
 	}
 	for _, d := range All {
-		if d.NeedsMetalSpot && d.ID != MetalExtractor {
-			t.Errorf("%s should not need a metal spot", d.ID)
+		if d.NeedsMetalSpot != (d.ID == MetalExtractor || d.ID == AdvExtractor) {
+			t.Errorf("%s NeedsMetalSpot = %v", d.ID, d.NeedsMetalSpot)
 		}
 	}
 }
@@ -347,7 +347,7 @@ func TestWeaponStats(t *testing.T) {
 func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 	// The client mirrors placement from the catalog, so the rule must reach it.
 	for _, info := range Catalog() {
-		if want := info.ID == MetalExtractor; info.NeedsMetalSpot != want {
+		if want := info.ID == MetalExtractor || info.ID == AdvExtractor; info.NeedsMetalSpot != want {
 			t.Errorf("%s: NeedsMetalSpot = %v, want %v", info.ID, info.NeedsMetalSpot, want)
 		}
 	}
@@ -356,9 +356,9 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 func TestVision(t *testing.T) {
 	for i := range All {
 		d := &All[i]
-		// Nothing sets off toward an enemy it can't see. Artillery stands still and
-		// shoots past what it sees: that is what radar is for.
-		if v := d.Vision(); v <= 0 || v < d.SightRange && d.ID != Artillery {
+		// Nothing sets off toward an enemy it can't see. Artillery
+		// shoots past what it sees: others or radar have to spot for it.
+		if v := d.Vision(); v <= 0 || v < d.SightRange && d.ID != Artillery && d.ID != VehicleMortar {
 			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
 		}
 		if got := Info(d).VisionRadius; got != d.Vision() {
@@ -389,6 +389,7 @@ func TestTurretedTable(t *testing.T) {
 	want := map[protocol.DefID]bool{
 		DefenseTurret: true, AATurret: true, Artillery: true, VehicleAA: true, VehicleTank: true,
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
+		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {

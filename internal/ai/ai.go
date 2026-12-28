@@ -294,6 +294,10 @@ type Player struct {
 	salvaging map[protocol.EntityID]bool   // builders with a reclaim order
 	salvagers []protocol.UnitState         // the finished ones among them, for this look
 
+	helping map[protocol.EntityID]protocol.EntityID // builder: the advanced factory it was sent to help build (advance.go)
+	working []work                                  // the busy builders, for this look
+	advFabs int                                     // advanced fabricators, finished or on the way
+
 	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
 	id       protocol.PlayerID
 	td       protocol.TerrainData
@@ -398,6 +402,7 @@ func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 
 		salvaged:  map[protocol.EntityID]uint64{},
 		salvaging: map[protocol.EntityID]bool{},
+		helping:   map[protocol.EntityID]protocol.EntityID{},
 	}
 }
 
@@ -425,7 +430,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.tick = s.Tick
 	p.alive = false
 	p.structs = p.structs[:0]
-	p.builders, p.salvagers = p.builders[:0], p.salvagers[:0]
+	p.builders, p.salvagers, p.working = p.builders[:0], p.salvagers[:0], p.working[:0]
 	p.factories = p.factories[:0]
 	p.enemies = p.enemies[:0]
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
@@ -436,7 +441,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 	}
 	p.turrets = p.turrets[:0]
-	p.fabs = 0
+	p.fabs, p.advFabs = 0, 0
 	p.fabsReady = 0
 	clear(p.mine)
 	p.enrgSoon = 0
@@ -512,6 +517,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 				for _, q := range u.Queue {
 					if qd := defs.Get(q); qd != nil && len(qd.Builds) > 0 {
 						p.fabs++
+						if qd.Advanced {
+							p.advFabs++
+						}
 					} else if canHit(q, protocol.LayerAir) {
 						p.myAA++ // queued anti-air counts, so wantAA doesn't over-order
 					}
@@ -528,6 +536,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		case len(d.Builds) > 0: // fabricator
 			p.fabs++
+			if d.Advanced {
+				p.advFabs++
+			}
 			if u.Built >= 1 {
 				p.fabsReady++
 			}
@@ -740,6 +751,13 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			cmds = append(cmds, cmd)
 			continue
 		}
+		if cmd, ok := p.advance(&b, leash); ok {
+			if cmd.Kind == protocol.CmdBuild {
+				p.reserved = append(p.reserved, reservation{cmd.Def, cmd.Pos, p.tick + reserveTicks})
+			}
+			cmds = append(cmds, cmd)
+			continue
+		}
 		def, dir, ok := p.nextBuild(b.Pos.Norm(), leash)
 		if !ok {
 			if cmd, ok := p.salvage(&b, true); ok {
@@ -764,7 +782,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 // waste, a few turrets. Extractors must be
 // within leash of the base.
 func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, mathx.Vec3, bool) {
-	extractors := p.count(defs.MetalExtractor)
+	extractors := p.extractors()
 	factories := p.count(defs.BotFactory) + p.count(defs.VehicleFactory)
 	wantAir := p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter || p.enemyAir > 0)
 	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter
@@ -924,7 +942,7 @@ func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool)
 		return dir, false
 	}
 	pd := placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades}
 	r := placement.Check(p.placeTerrain(), pd, p.id, dir.Norm(), p.placeStructs)
 	return r.Dir, r.OK
 }
@@ -967,7 +985,7 @@ func (p *Player) wantEnergy() bool {
 // income. It gates starting each strike unit, and (with metal floating, so
 // orbit starts on what the land factories leave over) the launcher.
 func (p *Player) orbitReady() bool {
-	return p.count(defs.MetalExtractor) >= orbitAfter &&
+	return p.extractors() >= orbitAfter &&
 		p.count(defs.BotFactory)+p.count(defs.VehicleFactory) >= minFactories &&
 		p.metal.Income >= orbitIncome
 }
@@ -1070,7 +1088,7 @@ func (p *Player) aaSite() (mathx.Vec3, bool) {
 			dir := p.td.Cells[c]
 			near := false
 			for _, s := range p.structs {
-				if s.def == defs.MetalExtractor && s.owner == p.id && dir.AngleTo(s.dir)*p.td.Radius < aaEconomy {
+				if isExtractor(s.def) && s.owner == p.id && dir.AngleTo(s.dir)*p.td.Radius < aaEconomy {
 					near = true
 					break
 				}
@@ -1163,6 +1181,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		var combat []protocol.DefID
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
+			if fd.Advanced && d != nil && !d.Advanced {
+				continue // the basic factories make those
+			}
 			switch {
 			case d != nil && d.CanTransfer:
 				if lander == "" {
@@ -1197,6 +1218,17 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		switch {
 		case p.hold && (ao == "" || !p.wantAO()):
 			continue // the urgent build needs the metal (T19)
+		case fd.Advanced && fab != "":
+			if p.advFabs < advFabs && (p.advFabs == 0 || p.produced%4 == 0) {
+				item = fab
+				p.advFabs++
+				break
+			}
+			if len(combat) == 0 {
+				continue
+			}
+			item = combat[p.produced%len(combat)]
+			p.produced++
 		case p.hold:
 			item = ao // the counter itself is urgent
 			p.myAO++
@@ -1547,7 +1579,7 @@ func (p *Player) raidTarget(power strength, center mathx.Vec3) (contact, bool) {
 	var best contact
 	bestD := -1.0
 	for _, e := range p.enemies { // by ID: ties go to the lower ID
-		if e.def != defs.MetalExtractor || dist(e.pos, p.enemyCmdr.pos) < outlyingDist || !p.onFoot(e.pos) {
+		if !isExtractor(e.def) || dist(e.pos, p.enemyCmdr.pos) < outlyingDist || !p.onFoot(e.pos) {
 			continue
 		}
 		if p.guards(e.pos, raidGuard).value() >= power.value() {

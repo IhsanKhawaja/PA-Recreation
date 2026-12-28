@@ -90,6 +90,7 @@ and an AI opponent.
 | A, then left or right click | Attack-move |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
+| B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | S | Stop |

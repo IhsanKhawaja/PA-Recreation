@@ -149,19 +149,20 @@ type World struct {
 	winner       protocol.PlayerID // the survivor; 0 = draw (or not over)
 	gameOverTick uint64            // Tick() right after the Step that ended the game
 
-	pathRequests uint64              // A* searches run so far (movement.go); stats and tests only
-	paths        pathScratch         // this tick's path searches (movement.go)
-	sep          separation          // separation scratch, reused every tick (avoidance.go)
-	builds       []BuildJob          // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
-	cgrid        combatGrid          // target-search scratch, rebuilt every tick (combat.go)
-	deadScratch  []protocol.EntityID // removeDead scratch (combat.go)
-	vis          []bodyVision        // fog of war: per body, per team visibility grids (visibility.go, G7)
-	visTick      uint64              // tick of the last visibility update
-	ghosts       [][]ghost           // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
-	starts       []mathx.Vec3        // per player (index ID-1): planet-local start position on body 1 (known map info)
-	landing      landing             // the landing phase (landing.go, G12)
-	deleting     bool                // removeDead is sweeping up deleted structures (unit.go)
-	deleted      bool                // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
+	pathRequests uint64                  // A* searches run so far (movement.go); stats and tests only
+	paths        pathScratch             // this tick's path searches (movement.go)
+	sep          separation              // separation scratch, reused every tick (avoidance.go)
+	builds       []BuildJob              // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
+	eyes         [maxTeams + 1]radarView // each player's radars, made once a tick when a weapon needs them (radar.go, spotted)
+	cgrid        combatGrid              // target-search scratch, rebuilt every tick (combat.go)
+	deadScratch  []protocol.EntityID     // removeDead scratch (combat.go)
+	vis          []bodyVision            // fog of war: per body, per team visibility grids (visibility.go, G7)
+	visTick      uint64                  // tick of the last visibility update
+	ghosts       [][]ghost               // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
+	starts       []mathx.Vec3            // per player (index ID-1): planet-local start position on body 1 (known map info)
+	landing      landing                 // the landing phase (landing.go, G12)
+	deleting     bool                    // removeDead is sweeping up deleted structures (unit.go)
+	deleted      bool                    // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
 // minClusters is how many metal clusters the home planet needs for players
