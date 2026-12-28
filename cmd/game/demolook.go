@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -20,7 +22,7 @@ var (
 	lookQual   = flag.String("demo-quality", "", "with -screenshot: switch through these qualities while running, one every 10 frames, such as 'low,high,classic'")
 	lookMatch  = flag.Float64("demo-match", 0, "watch the AI play every side, starting this many minutes in; the camera follows the fighting")
 	lookScale  = flag.Float64("look-scale", 0, "at high quality: scene pixels drawn per window pixel, each way (1 = fastest, 2 = smoothest edges, 0 = by window size)")
-	lookScene  = flag.String("look-shot", "", "staged look scene with a fixed camera: 'tank', 'factory', 'base', 'rts', 'clip' (moves through them), or the battle: 'war', 'war-low', 'war-base', 'war-top', 'fleet', 'film' (cuts between them)")
+	lookScene  = flag.String("look-shot", "", "staged look scene with a fixed camera: 'tank', 'factory', 'base', 'rts', 'clip' (moves through them), or the battle: 'war', 'war-low', 'war-base', 'war-top', 'fleet', 'film' (cuts between them); 'biome:jungle' and so on looks over a biome, 'site:forest' has a factory built in one")
 	lookClean  = flag.Bool("clean", false, "hide panels, rings and labels")
 	lookRecord = flag.String("record", "", "save -frames frames as PNGs in this folder, the game advancing 1/60 s per frame")
 	lookFrom   = flag.Int("record-from", 0, "with -record or -screenshot: play this many frames of 1/60 s first without drawing them")
@@ -121,6 +123,12 @@ func stageLook(world *sim.World, game client.Sim) bool {
 	if !ok {
 		return false
 	}
+	if strings.HasPrefix(*lookScene, "biome:") {
+		return true
+	}
+	if name, yes := strings.CutPrefix(*lookScene, "site:"); yes {
+		return stageSite(world, game, td, name)
+	}
 	if strings.HasPrefix(*lookScene, "war") || *lookScene == "fleet" || *lookScene == "film" {
 		return stageWar(world, game, td)
 	}
@@ -163,6 +171,46 @@ func stageLook(world *sim.World, game client.Sim) bool {
 	cmds = append(cmds, protocol.Command{Player: p.ID, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{fac.ID}, Def: defs.VehicleTank, Count: 5, Append: true})
 	game.Step(cmds)
 	return true
+}
+
+// stageSite has three fabricators start a vehicle factory in the middle of a
+// biome, to show the site being cleared.
+func stageSite(world *sim.World, game client.Sim, td protocol.TerrainData, biome string) bool {
+	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), false, 2)
+	at, toward := ground.Stretch(biome, client.SiteReach)
+	if at == (mathx.Vec3{}) {
+		return false
+	}
+	p := world.Players[0]
+	p.Metal.Stored, p.Energy.Stored = 1e5, 1e6
+	client.LookSpot = &[2]mathx.Vec3{at, toward}
+	right, up, fwd := client.LookFrame(at, toward)
+	var ids []protocol.EntityID
+	for _, v := range [][2]float64{{-30, -20}, {31, -16}, {-6, -33}} {
+		dir := up.Scale(td.Radius).Add(right.Scale(v[0])).Add(fwd.Scale(v[1])).Norm()
+		if u := world.SpawnUnit(defs.Get(defs.VehicleFabricator), p.ID, 1, dir); u != nil {
+			u.Forward = at.Sub(u.Pos).ProjectOnPlane(dir).Norm()
+			ids = append(ids, u.ID)
+		}
+	}
+	laterCmds = []protocol.Command{{Player: p.ID, Kind: protocol.CmdBuild, Units: ids, Body: 1, Pos: up.Scale(td.Radius), Def: defs.VehicleFactory}}
+	return true
+}
+
+// laterCmds are orders to give one second after the window opens.
+var laterCmds []protocol.Command
+
+// later gives laterCmds.
+type later struct {
+	client.Sim
+	tick int
+}
+
+func (l *later) Step(cmds []protocol.Command) {
+	if l.tick++; l.tick == sim.TickRate {
+		cmds = append(cmds, laterCmds...)
+	}
+	l.Sim.Step(cmds)
 }
 
 // stageWar sets up a base with one of nearly everything, two armies walking

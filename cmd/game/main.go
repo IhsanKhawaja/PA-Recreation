@@ -265,7 +265,9 @@ func main() {
 	}
 
 	if *lookScene != "" {
-		stageLook(world, game) // demolook.go
+		if stageLook(world, game); laterCmds != nil { // demolook.go
+			view = &later{Sim: view}
+		}
 	}
 	if *lookMatch > 0 {
 		view = stageMatch(world, terrain)

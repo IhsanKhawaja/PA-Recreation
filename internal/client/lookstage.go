@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -84,7 +85,11 @@ func (a *App) stageLook(alpha float64) {
 		return
 	}
 	if name, yes := strings.CutPrefix(a.cfg.LookShot, "biome:"); yes {
-		a.biomeShot(name, alpha)
+		a.biomeShot(name, 95, alpha, func(t float64) (float64, float64, float64) { return -78 + 3.5*t, 40, 8 + 3.5*t })
+		return
+	}
+	if name, yes := strings.CutPrefix(a.cfg.LookShot, "site:"); yes { // cmd/game has a factory built there
+		a.biomeShot(name, SiteReach, alpha, func(t float64) (float64, float64, float64) { return -52 + 1.2*t, 42 - 0.5*t, 0 })
 		return
 	}
 	shot, ok := lookShots[a.cfg.LookShot]
@@ -128,16 +133,29 @@ func (a *App) stageLook(alpha float64) {
 	a.lookCam = &rl.Camera3D{Position: vec(place(shot.at)), Target: vec(place(shot.to)), Up: vec(y), Fovy: float32(shot.fovy), Projection: rl.CameraPerspective}
 }
 
+// SiteReach is how much of the biome the building site of -look-shot site:...
+// is looked for in the middle of.
+const SiteReach = 50.0
+
+// LookSpot is where cmd/game put the building site, and the way to look.
+var LookSpot *[2]mathx.Vec3
+
 // biomeShot looks over the largest stretch of the named biome ("jungle",
-// "desert", ...; see lookgen.Biome), drifting slowly forward.
-func (a *App) biomeShot(name string, alpha float64) {
+// "desert", ...; see lookgen.Biome). path says at time t where the camera is
+// (along the view and up) and how far along it looks.
+func (a *App) biomeShot(name string, reach, alpha float64, path func(t float64) (z, y, to float64)) {
 	b := a.look
 	if b == nil || b.bodies[a.focus] == nil {
 		return
 	}
 	pm := a.planets[0]
 	if a.biomeAt == nil {
-		at, toward := b.bodies[pm.body].surf.Stretch(name, 95)
+		at, toward := mathx.Vec3{}, mathx.Vec3{}
+		if LookSpot != nil {
+			at, toward = LookSpot[0], LookSpot[1]
+		} else {
+			at, toward = b.bodies[pm.body].surf.Stretch(name, reach)
+		}
 		a.biomeAt = &[2]mathx.Vec3{at, toward}
 		_, up, fwd := unitFrame(at, toward)
 		sun := up.Scale(0.75).Add(fwd.Cross(up).Scale(0.55)).Sub(fwd.Scale(0.15)).Norm()
@@ -148,9 +166,10 @@ func (a *App) biomeShot(name string, alpha float64) {
 	g, _ := a.ground(pm.body, up)
 	t := float64(a.frameNo) / 60
 	at := func(z, y float64) mathx.Vec3 { return center.Add(up.Scale(g + y)).Add(fwd.Scale(z)) }
-	h, _ := a.ground(pm.body, at(-78+3.5*t, 0).Sub(center).Norm())
-	eye := at(-78+3.5*t, 0)
-	a.lookCam = &rl.Camera3D{Position: vec(eye.Sub(center).Norm().Scale(h + 40).Add(center)), Target: vec(at(8+3.5*t, 2)), Up: vec(up), Fovy: 45, Projection: rl.CameraPerspective}
+	z, y, to := path(t)
+	eye := at(z, 0)
+	h, _ := a.ground(pm.body, eye.Sub(center).Norm())
+	a.lookCam = &rl.Camera3D{Position: vec(eye.Sub(center).Norm().Scale(math.Max(h, g-6) + y).Add(center)), Target: vec(at(to, 2)), Up: vec(up), Fovy: 45, Projection: rl.CameraPerspective}
 }
 
 // clipShot is the clip camera at time t: a smooth curve through lookClip.

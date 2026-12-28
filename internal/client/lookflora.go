@@ -186,7 +186,7 @@ func (f *flora) clearSites(units []unitView, body protocol.BodyID, center mathx.
 			f.known[v.state.ID], fresh = true, true
 			// One that was built out of sight has been here a while.
 			now := !f.primed || v.state.Built > 0.35
-			site := v.info.Radius * 1.15
+			site := v.info.Radius * 1.4
 			f.near(at, site+floraReach, func(i int32, p *lookgen.Plant) {
 				d := p.Pos.Dist(at)
 				if d > site+0.2*p.Size*p.Wide {
@@ -272,7 +272,7 @@ func (f *flora) step(fx *lookFX, body protocol.BodyID, dt float64, put func(p *l
 			if !x.burst {
 				x.burst = true
 				for q := range 4 {
-					fx.rustle(body, p, p.Pos.Add(x.dir.Scale(p.Size*(0.3+0.2*float64(q)))).Norm().Scale(floor+0.4), p.Size*0.16, 3)
+					fx.rustle(body, p, p.Pos.Add(x.dir.Scale(p.Size*(0.3+0.2*float64(q)))).Norm().Scale(floor+0.4), p.Size*0.16, 5)
 				}
 			}
 		}
@@ -316,7 +316,7 @@ func (f *lookFX) rustle(body protocol.BodyID, p *lookgen.Plant, at mathx.Vec3, r
 		if f.rnd() < 0.35 {
 			col = [3]float32{0.34, 0.42, 0.20}
 		}
-		f.add(puff{kind: fxSmoke, body: body, p: at.Add(f.ball().Scale(r)), v: f.ball().Scale(3).Add(p.Up.Scale(1.4)), s0: r * 0.5, s1: r * f.span(1.4, 2.4), life: f.span(0.7, 1.5), drag: 1.7, col: col, a: 0.42, floor: floor})
+		f.add(puff{kind: fxSmoke, body: body, p: at.Add(f.ball().Scale(r)), v: f.ball().Scale(3).Add(p.Up.Scale(1.4)), s0: r * 0.7, s1: r * f.span(1.8, 3.2), life: f.span(0.9, 1.9), drag: 1.7, col: col, a: 0.6, floor: floor})
 	}
 }
 
@@ -339,9 +339,9 @@ func (f *flora) lodOf(p *lookgen.Plant, d float64) (int, bool) {
 	switch {
 	case d > 330*s || f.low && d > 160*s:
 		return 0, false
-	case d < math.Max(7*s, 30) && !f.low:
+	case d < math.Max(8*s, 45) && !f.low:
 		return lookgen.LOD0, true
-	case d < math.Max(14*s, 60) && (!f.low || d < 7*s):
+	case d < math.Max(14*s, 100) && (!f.low || d < 7*s):
 		return lookgen.LOD1, true
 	}
 	return lookgen.LOD2, true

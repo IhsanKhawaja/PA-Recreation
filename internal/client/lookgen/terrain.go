@@ -187,15 +187,18 @@ func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland float64) {
 		}
 		if upW > 1e-9 && loW > 1e-9 {
 			f := upW/(upW+loW) + 0.16*Fbm(d.Scale(R/9).Add(s.off), 3)
-			g := lo/loW + (up/upW-lo/loW)*sstep(0.34, 0.66, f)
-			h += (g - h) * math.Min(1, 3*edge/sum)
+			// The face stands on the cliff's own cells, where nothing on land
+			// goes, not on the ground at its foot.
+			g := lo/loW + (up/upW-lo/loW)*sstep(0.46, 0.76, f)
+			h += (g - h) * math.Min(1, 3*edge/sum) * s.sheer(s.ring[c], ws, hs, mid)
 		}
 	}
 	// The shore runs where land and sea cells weigh the same.
 	inland = 2*land/sum - 1
-	for _, x := range s.ring[near] { // level ground under a metal deposit, for an extractor
+	for _, x := range s.ring[s.loc.NearestFrom(d, near)] { // level ground under a metal deposit, for an extractor
 		if x >= 0 && s.metal[x] {
-			h += (s.td.Heights[x] - h) * sstep(15, 7, s.td.Cells[x].Dist(d)*R)
+			far := math.Min(15, 1.1*s.gap) // no further than ring reaches from anywhere
+			h += (s.td.Heights[x] - h) * sstep(far, far*0.45, s.td.Cells[x].Dist(d)*R)
 		}
 	}
 	sea := s.td.SeaLevel
@@ -209,6 +212,32 @@ func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland float64) {
 		h = math.Min(h, sea+0.9*math.Max(inland, -0.5))
 	}
 	return h, sky, inland
+}
+
+// sheer is how much of the way up past height mid around a point is cliff,
+// 0..1: a ramp climbs in small steps and must stay one.
+func (s *Surface) sheer(ring [ringCells]int32, ws, hs [ringCells]float64, mid float64) float64 {
+	cliff, all := 0.0, 0.0
+	for i, x := range ring {
+		if x < 0 || ws[i] == 0 {
+			continue
+		}
+		for j := i + 1; j < ringCells; j++ {
+			y := ring[j]
+			if y < 0 || ws[j] == 0 || (hs[i]-mid)*(hs[j]-mid) > 0 || !slices.Contains(s.td.Neighbors[x], y) {
+				continue
+			}
+			w := ws[i] * ws[j]
+			all += w
+			if hi := max(hs[i], hs[j]); hi-min(hs[i], hs[j]) > 0.014*s.td.Radius && (s.td.Cliff[x] && hs[i] == hi || s.td.Cliff[y] && hs[j] == hi) {
+				cliff += w
+			}
+		}
+	}
+	if all == 0 {
+		return 1
+	}
+	return sstep(0.35, 0.9, cliff/all)
 }
 
 // relief is the small-scale shape added on top of ground.

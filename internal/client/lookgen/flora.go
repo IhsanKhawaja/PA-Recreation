@@ -175,29 +175,38 @@ func Flora(sp Species, i, lod int) *Mesh {
 	polar := func(a, r, y float64) mathx.Vec3 { return V(r*math.Cos(a), y, r*math.Sin(a)) }
 	switch sp {
 	case Pine:
-		s.limb([]mathx.Vec3{V(0, -0.03, 0), V(0, 0.5, 0), V(0, 0.92, 0)}, 0.035, 0.006, sides, barkBrown)
+		s.limb([]mathx.Vec3{V(0, -0.03, 0), V(0, 0.4, 0), V(0, 0.8, 0)}, 0.035, 0.010, sides, barkBrown)
 		wide := 0.29 + 0.05*float64(i)
-		if lod == LOD2 {
-			for k := range 3 {
-				t := float64(k) / 3
-				y0, y1, r := 0.16+t*0.62, 0.16+t*0.62+0.40-0.06*float64(k), wide*(1-0.72*t)*0.92
+		if lod > LOD0 { // jagged cones, one in the other
+			tiers, arms := 6, 10
+			if lod == LOD2 {
+				tiers, arms = 3, 5
+			}
+			for k := range tiers {
+				t := float64(k) / float64(tiers)
+				y0 := 0.13 + t*0.70
+				y1, r := y0+(1-y0)*(0.62+0.38*t)+0.02, wide*(math.Pow(1-t, 0.9)+0.06)
 				tip := s.v(V(0, math.Min(y1, 1), 0), up, leaf(76, 96, 64), 0.3*y1*y1, 1)
-				for q := range 5 {
-					a0, a1 := float64(q)*2*math.Pi/5+t*3, float64(q+1)*2*math.Pi/5+t*3
-					n0, n1 := polar(a0, 1, 0.5), polar(a1, 1, 0.5)
-					s.m.I = append(s.m.I, tip, s.v(polar(a1, r, y0), n1, leaf(66, 85, 57), 0.2*y0*y0, 0.6), s.v(polar(a0, r, y0), n0, leaf(66, 85, 57), 0.2*y0*y0, 0.6))
+				rim := make([]uint32, arms)
+				for q := range arms {
+					a, rr, y := float64(q)*2*math.Pi/float64(arms)+t*5, r, y0
+					if lod == LOD1 && q%2 == 1 {
+						rr, y = r*0.68, y0+0.045
+					}
+					g := 0.92 + 0.16*Hash3(int32(q), int32(k), 9)
+					rim[q] = s.v(polar(a, rr, y), polar(a, 1, 0.6), leaf(64*g, 83*g, 55*g), 0.2*y0*y0, 0.55)
+				}
+				for q := range arms {
+					s.m.I = append(s.m.I, tip, rim[(q+1)%arms], rim[q])
 				}
 			}
 			return s.m
 		}
 		tiers, arms := 13, 11
-		if lod == LOD1 {
-			tiers, arms = 6, 7
-		}
 		for k := range tiers {
 			t := float64(k) / float64(tiers-1)
 			y := 0.17 + 0.78*t
-			r := wide*math.Pow(1-t, 0.85) + 0.025
+			r := wide*math.Pow(1-t, 0.85) + 0.035
 			for q := range arms {
 				a := (float64(q)+0.5*float64(k%2)+s.span(-0.2, 0.2))*2*math.Pi/float64(arms) + float64(k)*0.4
 				rr := r * s.span(0.78, 1.12)
@@ -205,10 +214,9 @@ func Flora(sp Species, i, lod int) *Mesh {
 				d := polar(a, 1, droop).Norm()
 				g := s.span(0.85, 1.15)
 				n := polar(a, 0.55, 1).Norm()
-				s.blade(V(0, y+0.05, 0), d, n, rr*1.12, rr*[]float64{0.66, 1.0}[lod], leaf(78*g, 98*g, 66*g), 0.12+0.25*y*y, 0.28, 0.95)
-				if lod == LOD0 { // the needles hanging under the bough
-					s.blade(V(0, y+0.01, 0).Add(d.Scale(rr*0.25)), polar(a, 1, droop-0.55).Norm(), polar(a, 0.9, 0.3).Norm(), rr*0.72, rr*0.5, leaf(62*g, 80*g, 54*g), 0.12+0.25*y*y, 0.2, 0.7)
-				}
+				s.blade(V(0, y+0.05, 0), d, n, rr*1.12, rr*0.66, leaf(78*g, 98*g, 66*g), 0.12+0.25*y*y, 0.28, 0.95)
+				// The needles hanging under the bough.
+				s.blade(V(0, y+0.01, 0).Add(d.Scale(rr*0.25)), polar(a, 1, droop-0.55).Norm(), polar(a, 0.9, 0.3).Norm(), rr*0.72, rr*0.5, leaf(62*g, 80*g, 54*g), 0.12+0.25*y*y, 0.2, 0.7)
 			}
 		}
 		s.blade(V(0, 0.9, 0), up, V(0.3, 0.6, 0.7), 0.12, 0.05, leaf(64, 100, 56), 0.35, 0.8, 1)
@@ -316,7 +324,7 @@ func Flora(sp Species, i, lod int) *Mesh {
 		n := []int{4, 3, 2}[lod]
 		for k := range n {
 			a := float64(k) * 2.4
-			s.crown(polar(a, 0.30*math.Min(1, float64(k)), 0.45-0.08*float64(k)), s.span(0.40, 0.55), 0.95, lod, [3]float64{108, 122, 62})
+			s.crown(polar(a, 0.30*math.Min(1, float64(k)), 0.45-0.08*float64(k)), s.span(0.40, 0.55), 0.72, lod, [3]float64{108, 122, 62})
 		}
 	case Fern:
 		n, segs := []int{11, 8, 6}[lod], []int{3, 2, 1}[lod]
@@ -430,7 +438,7 @@ func grows(c Clime, w weights, beach bool) []growth {
 	case Volcanic:
 		return []growth{{DeadTree, 0.045, 6, 10}, {Spire, 0.022, 5, 11}, {Boulder, 0.06, 1, 3}}
 	case Ice:
-		return []growth{{Boulder, 0.020, 1, 3}, {Spire, 0.010, 4, 9}, {Pine, 0.035 * sstep(0.14, 0.24, c.Temp), 6, 10}}
+		return []growth{{Boulder, 0.030, 1, 3.4}, {Spire, 0.018, 3, 10}, {Pine, 0.07 * sstep(0.10, 0.22, c.Temp) * sstep(0.35, 0.6, c.Wet), 6, 11}}
 	case Tundra:
 		return []growth{{Bush, 0.05, 0.8, 1.5}, {Boulder, 0.045, 0.9, 2.8}, {Pine, 0.02 + 0.25*wood, 6, 10}}
 	case Taiga:

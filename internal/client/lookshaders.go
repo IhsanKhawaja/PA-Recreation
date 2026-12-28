@@ -361,9 +361,9 @@ vec3 macroTint(vec3 p, vec3 up) {
 vec3 grassTint(vec4 c) {
     float hot = smoothstep(0.59, 0.70, c.x), wet = smoothstep(0.52, 0.66, c.y);
     vec3 t = mix(vec3(1.0), vec3(0.66, 0.96, 0.60), wet);
-    t = mix(t, vec3(0.92, 0.88, 0.95), 1.0 - smoothstep(0.38, 0.52, c.x));
+    t = mix(t, vec3(1.02, 0.86, 0.98), 1.0 - smoothstep(0.38, 0.52, c.x));
     t = mix(t, vec3(1.90, 1.16, 1.15), 1.0 - smoothstep(0.27, 0.37, c.x));
-    t = mix(t, mix(vec3(1.95, 1.22, 0.52), vec3(0.50, 1.04, 0.42), wet), hot);
+    t = mix(t, mix(vec3(1.95, 1.22, 0.52), vec3(0.64, 0.98, 0.56), wet), hot);
     return mix(t, vec3(0.62, 0.50, 0.42), c.z) * (1.0 - 0.30 * c.w);
 }
 
@@ -371,7 +371,7 @@ vec3 grassTint(vec4 c) {
 vec3 stoneTint(vec4 c) {
     float desert = smoothstep(0.59, 0.70, c.x) * (1.0 - smoothstep(0.38, 0.58, c.y));
     vec3 t = mix(vec3(1.0), vec3(1.55, 0.98, 0.66), desert);
-    t = mix(t, vec3(0.86, 0.98, 1.12), 1.0 - smoothstep(0.20, 0.34, c.x));
+    t = mix(t, vec3(0.74, 0.98, 1.28), 1.0 - smoothstep(0.20, 0.34, c.x));
     return mix(t, vec3(0.24, 0.22, 0.23), c.z);
 }
 `
