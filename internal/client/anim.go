@@ -541,9 +541,10 @@ func (s *animState) reset() {
 }
 
 // shotReach is how far (world units) a new projectile can be from its
-// shooter's previous position: the longest guns' muzzles are 26 from the
-// middle of their unit, and a shot flies up to 20 more in its first tick.
-const shotReach = 46.0
+// shooter's previous position: the longest guns' muzzles are 42 from the
+// middle of their unit (the vehicle titan's), and a shot flies up to 20 more in
+// its first tick.
+const shotReach = 62.0
 
 // findShooters appends to out the units in prev that most likely fired the
 // projectiles new in curr, and returns out sorted. The snapshot does not

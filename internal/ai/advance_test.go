@@ -41,10 +41,11 @@ func TestAIAdvances(t *testing.T) {
 	a := w.SpawnUnit(defs.Get(defs.BotFabricator), 1, 1, cmd.Pos.Add(side.Scale(30)))
 	b := w.SpawnUnit(defs.Get(defs.VehicleFabricator), 1, 1, cmd.Pos.Add(side.Scale(-30)))
 	w.Step(nil)
+	income := 150.0
 	orders := func() map[protocol.EntityID]protocol.Command {
 		s := w.Snapshot()
-		s.Players[0].Metal.Stored, s.Players[0].Metal.Income = 1400, 150
-		s.Players[0].Energy.Income = 20000
+		s.Players[0].Metal.Stored, s.Players[0].Metal.Income = 1400, income
+		s.Players[0].Energy.Income = 60000
 		out := map[protocol.EntityID]protocol.Command{}
 		for _, c := range p.Think(s) {
 			for _, id := range c.Units {
@@ -70,5 +71,26 @@ func TestAIAdvances(t *testing.T) {
 	adv := w.SpawnUnit(defs.Get(defs.AdvBotFabricator), 1, 1, cmd.Pos.Add(side.Scale(50)))
 	if c := orders()[adv.ID]; c.Def != defs.AdvExtractor {
 		t.Errorf("the advanced fabricator got %+v, want an advanced extractor", c)
+	}
+	for _, u := range w.Units {
+		if u.Owner == 1 && u.Def.ID == defs.MetalExtractor {
+			u.Def = defs.Get(defs.AdvExtractor)
+		}
+	}
+	income = 400
+	c := orders()[adv.ID]
+	if c.Def != defs.BotTitanFrame {
+		t.Fatalf("a rich advanced fabricator got %+v, want a titan", c)
+	}
+	frame := w.SpawnUnit(defs.Get(defs.BotTitanFrame), 1, 1, c.Pos)
+	frame.Built = 0.1
+	if c := orders()[a.ID]; c.Kind != protocol.CmdAssist || c.Target != frame.ID {
+		t.Errorf("another fabricator got %+v, want to help with the titan", c)
+	}
+	income = 20
+	for id, c := range orders() {
+		if c.Kind == protocol.CmdAssist && c.Target == frame.ID {
+			t.Errorf("%d helps with a titan although there is no metal", id)
+		}
 	}
 }

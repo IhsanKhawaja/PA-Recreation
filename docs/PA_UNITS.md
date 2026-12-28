@@ -465,6 +465,19 @@ Aircraft, ships and the last two turrets (same day, same source):
 | Flak Cannon | air_defense_adv | 900 | 2000 | | 192 DPS, range 120, splash in 20 | four 40 damage bursts are one of 160 |
 | Siege Cannon | artillery_long (Holkins) | 10,000 | 5000 | | 5000 every 15 s, range 600, 37,500 energy a shot | |
 
+The titans (same day, same source):
+
+| Ours | PA (page id) | Metal | HP | Speed | Turn | Weapon | Death blast |
+|---|---|---|---|---|---|---|---|
+| Colossus | titan_bot (Atlas) | 30,000 | 60,000 | 13 | 60°/s | stomp every 5 s: 8000 to all within 80, falling to nothing at 140 | 5000 within 60 |
+| Behemoth | titan_vehicle (Ares) | 30,000 | 50,000 | 10 | 30°/s | four shells of 800 every 3.35 s, range 400, splash 15 | 5000 within 70 |
+| Thunderhead | titan_air (Zeus) | 30,000 | 12,000 | 30 | 50°/s | 1500 every 1.8 s, range 100, 500 splash within 50, 10,000 energy a bolt | 5000 within 70 |
+
+The advanced fabricator of the class builds its titan in place, as in PA. Where ours differ: the Colossus walks up to 90
+before it stomps (PA's range is 135, where the stomp does next to nothing), the Behemoth's three small turrets are left
+out (one weapon a unit), and the Thunderhead's bolt flies at 240 instead of striking at once, so that it can be seen.
+Helios (orbital), Ragnarok (the bomb building) and the Colonel are not in.
+
 Whether PA's advanced extractor replaces the basic one is unclear (old builds let both stand on one spot,
 https://forums.planetaryannihilation.com/goto/post?id=798127); replacing it is our choice. As in PA, the basic
 fabricators build only their own class's advanced factory, and an advanced factory also makes the basic units.
@@ -528,7 +541,7 @@ Flag it if the commander feels too slow.
 | Wreckage + reclaim | **Yes, low priority** (R6) |
 | Radar separate from vision | **Yes** (R5, after fog of war G7) |
 | Commander weapons | **Main gun + Uber Cannon only** for now (R3) |
-| Titans (T3) | Out of scope. Removed from this doc. |
+| Titans (T3) | In since 2026-12-28 (three of six): see "The titans" in section 10. |
 | **Balance source** (2026-12-04) | **PA values 1:1** for econ, HP, DPS, ranges, speeds. All scaling factors dropped. |
 | Commander main gun (2026-12-04) | PA value: **80 DPS, range 100** |
 | Build-time formula (R2a) | `metal ÷ build rate` (PA semantics). Energy flows at the item's E/M ratio. |

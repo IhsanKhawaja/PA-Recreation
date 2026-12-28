@@ -1531,3 +1531,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** `ProjectileState.From` already said what fired a shot, "for how it looks and sounds".
 - **What went wrong / limits:** the review found that macOS garbles small PNGs inside an app's icon, so the two smallest are packed channels, and that fighters sounded whenever they had a target instead of when it was ahead. The icon hasn't been seen in Finder and nobody has listened to the sounds. The sounds are checked by numbers only: length, loudness, no clicks at the ends, bigger guns lower than smaller ones.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - The first three titans
+- **Task:** Colossus, Behemoth and Thunderhead with Planetary Annihilation's numbers, built in place by the advanced fabricators.
+- **Worked:** the frame is a normal structure until it is finished, and one function turns it into the unit. The stomp is a shot straight down that hits nothing on its way, so the splash code did the rest.
+- **Went wrong / limits:** the pictures showed that aircraft on Low and Classic have always had their shadow on a plane right under their belly, in mid-air. It now lies on the ground where the sun puts it, and is left out when the light passes the planet by. A fresh review found what a structure that gets up and leaves breaks: a builder who came late found the site free and started a second titan, and an enemy who had seen the frame saw the titan twice. 1,000 titans of this size don't fit on a planet of radius 500.
+- **Steering:** none, overnight round.

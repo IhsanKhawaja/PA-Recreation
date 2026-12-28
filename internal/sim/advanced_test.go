@@ -32,6 +32,10 @@ func TestAdvancedWeapons(t *testing.T) {
 		{defs.NavalMissile, defs.OrbitalFighter, 200, 14},
 		{defs.NavalMissile, defs.AdvAirBomber, 200, 20},
 		{defs.NavalBattleship, defs.DefenseTurret, 380, 25},
+		{defs.BotTitan, defs.VehicleAssault, 85, 8},
+		{defs.VehicleTitan, defs.DefenseTurret, 380, 25},
+		{defs.AirTitan, defs.AdvAirBomber, 80, 8},
+		{defs.AirTitan, defs.DefenseTurret, 80, 8},
 	} {
 		w, base := flatWorld()
 		u := spawn(t, w, c.unit, 1, base)

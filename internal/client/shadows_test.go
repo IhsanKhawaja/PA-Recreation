@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -140,5 +141,29 @@ func TestShadowTerminatorFade(t *testing.T) {
 	}
 	if shadowLevel(0) != 0 || shadowLevel(1) != shadowLevels {
 		t.Fatal("shadowLevel endpoints")
+	}
+}
+
+// An aircraft's shadow lies on the ground, where the sun puts it, and not on a
+// plane under its belly.
+func TestAircraftShadowOnTheGround(t *testing.T) {
+	info := *defInfo(defs.AirTitan)
+	for _, deg := range []float64{0, 30, 50} {
+		a := deg * math.Pi / 180
+		sun := mathx.V3(math.Sin(a), math.Cos(a), 0)
+		at := mathx.V3(0, 545, 0)
+		v := makeView(protocol.UnitState{ID: 1, Def: info.ID, Built: 1}, info, at, at, mathx.V3(0, 0, 1))
+		g, up, ok := shadowGround(&v, sun, func(mathx.Vec3) (float64, bool) { return 500, true })
+		if !ok || math.Abs(g.Len()-500) > 0.5 || math.Abs(up.Len()-1) > 1e-9 {
+			t.Errorf("sun %v off the zenith: shadow at height %v", deg, g.Len()-500)
+		}
+		if off := v.local.Sub(g).Cross(sun).Len(); off > 1 {
+			t.Errorf("sun %v off the zenith: %v off the light's way", deg, off)
+		}
+	}
+	at := mathx.V3(0, 600, 0)
+	v := makeView(protocol.UnitState{ID: 1, Def: info.ID, Built: 1}, info, at, at, mathx.V3(0, 0, 1))
+	if _, _, ok := shadowGround(&v, mathx.V3(0.9, 0.436, 0), func(mathx.Vec3) (float64, bool) { return 500, true }); ok {
+		t.Error("a shadow although the light passes the planet by")
 	}
 }

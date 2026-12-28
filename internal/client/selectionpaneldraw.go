@@ -154,7 +154,7 @@ func (a *App) drawSelectionPanel() {
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
 		extra := fmt.Sprintf("x%d selected. Click: select only. Shift/right-click: deselect.", len(g.ids))
-		a.drawTooltip(tooltipFor(g.def, 0), extra, in.selRows[hover])
+		a.drawTooltip(tooltipFor(a.tipInfo(g.def), 0), extra, in.selRows[hover])
 	}
 }
 

@@ -60,6 +60,7 @@ func TestFireSounds(t *testing.T) {
 	for def, want := range map[protocol.DefID]sfxID{
 		"assault_bot": sfxFire, "laser_tower": sfxBolt, "light_tank": sfxShell, "destroyer": sfxCannon, "battleship": sfxCannon,
 		"artillery_bot": sfxMortar, "aa_vehicle": sfxMissile, "bomber": sfxBomb, "flame_tank": sfxFlame, "orbital_laser": sfxLance,
+		"titan_bot": sfxStomp, "titan_vehicle": sfxCannon, "titan_air": sfxThunder,
 	} {
 		if defs.Get(def) == nil {
 			t.Errorf("no def %q", def)
@@ -147,5 +148,12 @@ func TestAudioSnapshot(t *testing.T) {
 				t.Errorf("%s: sound %d played = %v, want only %d", name, id, played, c.want)
 			}
 		}
+	}
+}
+
+// The Colossus's rings run out to where its stomp does full damage.
+func TestQuakeReach(t *testing.T) {
+	if got := defs.Get(defs.BotTitan).Weapon.SplashFull; got != quakeReach {
+		t.Errorf("drawn %v, does full damage within %v", float64(quakeReach), got)
 	}
 }
