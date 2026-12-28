@@ -198,6 +198,14 @@ func (a *App) handleInput(alpha float64) {
 		a.doAction(resolveKey(stack, k, a.keys, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu), shift)
 	}
 	a.layoutPanels()
+	if in.del.open() { // and for the mouse
+		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
+		in.patrol, in.rightHold, in.rightClick = patrolDrag{}, rightHold{}, false
+		if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+			in.del.click(mouse)
+		}
+		return
+	}
 
 	// Placement preview.
 	in.placeShown = false
@@ -438,8 +446,11 @@ func (a *App) drawLandingGhost(alpha float64) {
 	center := a.bodyPos(in.landingBody, alpha)
 	up := in.landing.Pos.Norm()
 	at := center.Add(in.landing.Pos).Add(up.Scale(1.5))
-	drawRing(at, up, 10, col)
-	drawRing(at, up, 14, col)
+	b := &placeDecals
+	b.reset()
+	b.ring(a.surfaceOf(in.landingBody), center, in.landing.Pos, 10, 0.9, 48, col)
+	b.ring(a.surfaceOf(in.landingBody), center, in.landing.Pos, 14, 0.9, 48, col)
+	b.draw(a.camView().Pos)
 	rl.DrawLine3D(vec(at), vec(at.Add(up.Scale(30))), col)
 	rl.DrawSphere(vec(at.Add(up.Scale(30))), 3, col)
 	if in.landing.Snapped && a.hover.ok {
@@ -476,13 +487,6 @@ func (a *App) drawRally(v *unitView, alpha float64) {
 	b.draw(a.camView().Pos)
 	top := origin.Add(end)
 	rl.DrawLine3D(vec(top), vec(top.Add(up.Scale(12))), rallyColor)
-}
-
-func drawRing(center, up mathx.Vec3, r float64, col rl.Color) {
-	pts := ringPoints(center, up, r, 32)
-	for k := range pts {
-		rl.DrawLine3D(vec(pts[k]), vec(pts[(k+1)%len(pts)]), col)
-	}
 }
 
 // drawSelectionOverlay draws the drag box and mode text (2D pass).
