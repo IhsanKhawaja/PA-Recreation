@@ -1322,3 +1322,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** cliff faces first landed on the walkable ground at their foot, and ramps turned into steps; a test now compares the drawn ground with the sim's. Smoke puffs were cut off at their square's edge (older bug, fixed). Classic keeps its flat tiles without outlines: it has no biomes or plants.
 - **Steering:** Ihsan asked for these after seeing the pictures; no steering during the task.
 - **Merged:** Ihsan said to merge it, with the art item in `CLAUDE.md` changed to describe generated art. That is the only change to that file.
+
+## 2026-12-28 - R2b: splash damage, artillery arcs, bomb runs
+- **Task:** first item of the overnight Titans combat round: splash with falloff, arcing shells, and the three counter tests from PA_UNITS R2.
+- **Worked:** `Weapon` got `Splash`/`SplashRadius`/`SplashFull`, `Arc`, `Scatter` and `Burst`/`BurstGap`, all data. Splash and the hit test share the combat grid, so a bomb in a crowd of 1,000 costs about 2 µs. The Lobber and the Anvil have PA's real numbers now (palobby lists shell speed, bombs per stick and reload). Snapshots say what fired a shot and how far it splashes, so the client no longer guesses the shooter by distance. `-demo-stage NAME` stages combat scenes on a meadow with a fixed camera; `barrage` is the first.
+- **Checks:** sweep 1-40: 0 unfinished, p1 23 / p2 17, mean 14.6 min (main: 0 unfinished, 20 / 20, 14.2).
+- **Went wrong / limits:** bombers still hover instead of flying passes, so the Anvil keeps our range of 50 and a guessed scatter. The camera of the older demos jumps to the commander (G13), hence the new staged camera.
+- **Steering:** none, overnight round.

@@ -225,6 +225,9 @@ type ProjectileState struct {
 	Body   BodyID     // body that Pos is relative to
 	Pos    mathx.Vec3 // planet-local
 	Target EntityID   // the unit it is homing on (may already be gone)
+
+	From   DefID   // what fired it (R2b, for how it looks and sounds)
+	Splash float64 // radius it hurts around where it lands; 0 = only what it hits (R2b)
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -412,6 +415,7 @@ type DefInfo struct {
 	Speed          float64
 	BuildRate      float64   // builders/factories: cost (metal + energy) per second
 	EnergyPerMetal float64   // builders: energy drained per metal spent (see sim/defs)
+	WeaponSplash   float64   // radius its weapon's splash reaches; 0 = none (R2b)
 	WeaponDPS      float64   // damage per second of its weapon
 	WeaponRange    float64   // world units
 	TargetLayers   LayerMask // layers its weapon can hit

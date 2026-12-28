@@ -77,6 +77,7 @@ type combatState struct {
 	target      protocol.EntityID // unit the weapon is aimed at (0 = none); always valid and in range after updateCombat
 	focus       protocol.EntityID // last explicitly attacked unit (C2): kept through later orders, shot whenever in range (0 = none)
 	cooldown    int32             // ticks until the weapon can fire again
+	burst       int32             // shots still to come in the current burst (Weapon.Burst)
 	repath      int32             // ticks until a chase move may re-plan toward its moving target
 	chaseTarget protocol.EntityID // target of the last chase move we inserted (0 = none)
 	chaseFrom   mathx.Vec3        // where u was when it inserted that chase move
@@ -128,7 +129,7 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.facing)
 	u64(uint64(c.focus))
 	u64(uint64(c.hitBy)<<32 | uint64(c.alert))
-	u64(uint64(uint32(c.alertTTL)))
+	u64(uint64(uint32(c.burst))<<32 | uint64(uint32(c.alertTTL)))
 	u64(math.Float64bits(c.engageLeash))
 }
 
@@ -354,6 +355,18 @@ func reloadTicks(reload float64) int32 {
 	return int32(max(1, math.Round(float64(reload*TickRate))))
 }
 
+// nextShot is how many ticks after a shot the weapon fires again: its burst
+// gap while a burst (left shots to come) is under way, else its reload.
+func nextShot(wp *defs.Weapon, left *int32) int32 {
+	if *left == 0 {
+		*left = int32(max(wp.Burst, 1))
+	}
+	if *left--; *left > 0 {
+		return reloadTicks(wp.BurstGap)
+	}
+	return reloadTicks(wp.Reload)
+}
+
 // updateCombat runs once per tick before movement, in unit-ID order:
 // executes attack orders (chasing out-of-range targets), picks each armed
 // unit's target, starts and ends sight engagements, and fires weapons that
@@ -444,7 +457,7 @@ func (w *World) updateCombat() {
 			w.idleFacing(u)
 		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
 			w.fire(u, w.Unit(c.target))
-			c.cooldown = reloadTicks(u.Def.Weapon.Reload)
+			c.cooldown = nextShot(&u.Def.Weapon, &c.burst)
 		}
 	}
 }

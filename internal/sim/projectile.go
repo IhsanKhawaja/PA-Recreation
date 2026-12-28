@@ -30,6 +30,9 @@ import (
 //     spent there instead of flying on through the hill. Before the aim point
 //     terrain does not block (no line-of-fire check): ordinary slopes would
 //     eat most shots, and units don't yet know to move for a clear shot.
+//   - A weapon with Arc lobs its shots over what stands in between, and one
+//     with Splash hurts everything around the point where a shot lands, on a
+//     unit or on the ground (R2b, splash).
 //   - Otherwise it expires after max(weapon range, distance to the aim point)
 //     + ProjectileMargin of flight.
 //
@@ -68,12 +71,15 @@ type Projectile struct {
 	Aim     mathx.Vec3 // planet-local point it was aimed at (the target's hit center, led)
 	Speed   float64    // world units per second
 	Damage  float64
-	Age     int32 // ticks in flight
+	Age     int32     // ticks in flight
+	From    *defs.Def // what fired it: its weapon's splash, and what the client draws
 
 	Axis    mathx.Vec3 // unit normal of the great circle it flies along
 	CosStep float64    // cos and sin of the angle it turns per tick about Axis
 	SinStep float64
 	RadStep float64 // change of |Pos| per tick
+	Arc     float64 // how high it climbs above the straight path, midway to its aim point (Weapon.Arc)
+	Flight  float64 // ticks of flight to the aim point, not rounded
 	Life    int32   // ticks of flight left before it expires
 	ToAim   int32   // ticks of flight until it reaches its aim point (terrain stops it only after that)
 	Layers  uint8   // bit 1<<Layer for each layer it can hit (its weapon's Targets)
@@ -92,6 +98,8 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 	f64(p.CosStep)
 	f64(p.SinStep)
 	f64(p.RadStep)
+	f64(p.Arc)
+	f64(p.Flight)
 	u64(uint64(p.Layers)<<32 | uint64(uint32(p.Cell)))
 	u64(uint64(uint32(p.ToAim)))
 }
@@ -183,19 +191,25 @@ func (w *World) fire(u, t *Unit) {
 	if wp.ProjectileSpeed <= 0 {
 		// The grid built at the start of updateCombat is current: nothing
 		// has moved yet this tick.
-		if hit, _ := w.traceHit(u.Body, u.Owner, mask, from, hitCenter(t)); hit != nil {
+		to := hitCenter(t)
+		if hit, s := w.traceHit(u.Body, u.Owner, mask, from, to); hit != nil {
 			w.hit(hit, wp.Damage, u.Owner, u.ID)
+			w.splash(wp, u.Body, from.Lerp(to, s), hit, u.Owner, u.ID)
 		}
 		return
 	}
 	aim := leadPoint(from, t, wp.ProjectileSpeed)
 	w.nextProjID++
+	if wp.Scatter > 0 {
+		aim = scatter(aim, wp.Scatter, w.nextProjID)
+	}
 	p := Projectile{
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: t.ID, Body: u.Body,
 		Pos: from, Aim: aim, Speed: wp.ProjectileSpeed, Damage: wp.Damage,
-		Layers: mask, Cell: u.Cell,
+		Layers: mask, Cell: u.Cell, From: u.Def,
 	}
 	p.plan(wp.Range)
+	p.Arc = float64(wp.Arc * aim.Sub(from).Len())
 	w.Projectiles = append(w.Projectiles, p)
 }
 
@@ -221,6 +235,7 @@ func (p *Projectile) plan(rng float64) {
 	p.Axis, p.CosStep, p.SinStep, p.RadStep = axis, 1, 0, 0
 	if path > 1e-9 {
 		n := path / step // ticks to the aim point
+		p.Flight = n
 		a := angle / n
 		p.CosStep, p.SinStep, p.RadStep = mathx.Cos(a), mathx.Sin(a), dr/n
 	}
@@ -229,13 +244,39 @@ func (p *Projectile) plan(rng float64) {
 	p.Life = min(p.Life, ProjectileLife)
 }
 
-// advance returns where p is one tick further along its path.
+// scatter moves an aim point up to r sideways (R2b), evenly spread over the
+// circle. The offset is a hash of the shot's ID, so it draws nothing from the
+// World's random numbers.
+func scatter(aim mathx.Vec3, r float64, id protocol.ProjectileID) mathx.Vec3 {
+	h := splitmix64(uint64(id))
+	a := float64(2 * math.Pi * (float64(h>>32) / (1 << 32)))
+	d := float64(r * math.Sqrt(float64(h&0xFFFFFFFF)/(1<<32)))
+	up := aim.Norm()
+	e1 := up.AnyPerp().Norm()
+	e2 := up.Cross(e1)
+	return aim.Add(e1.Scale(float64(d * mathx.Cos(a)))).Add(e2.Scale(float64(d * mathx.Sin(a))))
+}
+
+// climb is how much p's height above its straight path changes during its
+// Age-th tick: a parabola that peaks Arc high midway to the aim point, is back
+// on the path there, and keeps falling after it.
+func (p *Projectile) climb() float64 {
+	if p.Arc == 0 || p.Flight <= 0 {
+		return 0
+	}
+	s1 := float64(p.Age) / p.Flight
+	s0 := float64(p.Age-1) / p.Flight
+	return float64(float64(4*p.Arc) * ((s1 - s0) - (float64(s1*s1) - float64(s0*s0))))
+}
+
+// advance returns where p is one tick further along its path (Age already
+// counts that tick).
 func (p *Projectile) advance() mathx.Vec3 {
 	r := p.Pos.Len()
 	d := p.Pos.Scale(1 / r)
 	d = d.Scale(p.CosStep).Add(p.Axis.Cross(d).Scale(p.SinStep))
 	d = d.ProjectOnPlane(p.Axis).Norm() // stay on the great circle despite rounding
-	return d.Scale(r + p.RadStep)
+	return d.Scale(r + p.RadStep + p.climb())
 }
 
 // updateProjectiles moves every projectile one tick in ID order (C1, see the
@@ -253,8 +294,9 @@ func (w *World) updateProjectiles() {
 			continue
 		}
 		next := p.advance()
-		if hit, _ := w.traceHit(p.Body, p.Owner, p.Layers, p.Pos, next); hit != nil {
+		if hit, s := w.traceHit(p.Body, p.Owner, p.Layers, p.Pos, next); hit != nil {
 			w.hit(hit, p.Damage, p.Owner, p.Shooter) // overkill on an already-dying unit is fine
+			w.burst(&p, p.Pos.Lerp(next, s), hit)
 			continue
 		}
 		if p.Age >= p.ToAim {
@@ -266,6 +308,7 @@ func (w *World) updateProjectiles() {
 				ground = math.Max(ground, t.SeaLevel)
 			}
 			if next.Len() < ground {
+				w.burst(&p, dir.Scale(ground), nil)
 				continue // a miss, into the ground (or the sea)
 			}
 		}
@@ -277,6 +320,63 @@ func (w *World) updateProjectiles() {
 	}
 	clear(w.Projectiles[len(keep):])
 	w.Projectiles = keep
+}
+
+// burst is p landing at the planet-local point at: its splash, if its weapon
+// has any. direct is the unit it hit, or nil for the ground.
+func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
+	if p.From != nil {
+		w.splash(&p.From.Weapon, p.Body, at, direct, p.Owner, p.Shooter)
+	}
+}
+
+// splash (R2b) hurts every enemy of owner around at on the layers wp targets,
+// except direct, which took the hit itself: wp.Splash within SplashFull of its
+// hit sphere, falling off linearly to nothing at SplashRadius. Like traceHit
+// it searches only the combat grid cells nearby, so its cost depends on how
+// many units stand there and not on the size of the armies.
+func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, direct *Unit, owner protocol.PlayerID, shooter protocol.EntityID) {
+	if wp.Splash <= 0 {
+		return
+	}
+	g := &w.cgrid
+	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
+		if !wp.TargetLayers.Has(layer) {
+			continue
+		}
+		pad := wp.SplashRadius + float64((2+HitLift)*g.maxRadius)
+		if layer == protocol.LayerAir || layer == protocol.LayerOrbital {
+			pad += g.maxAlt
+		}
+		x0, y0, z0 := combatCellOf(at.Sub(mathx.V3(pad, pad, pad)))
+		x1, y1, z1 := combatCellOf(at.Add(mathx.V3(pad, pad, pad)))
+		for x := x0; x <= x1; x++ {
+			for y := y0; y <= y1; y++ {
+				lo, hi := gridKey(body, layer, x, y, z0), gridKey(body, layer, x, y, z1)
+				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
+				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
+					t := g.entries[j].u
+					if t == direct || t.Health <= 0 || t.Owner == owner || t.Body != body {
+						continue
+					}
+					if dmg := splashAt(wp, hitCenter(t).Sub(at).Len()-t.Def.Radius); dmg > 0 {
+						w.hit(t, dmg, owner, shooter)
+					}
+				}
+			}
+		}
+	}
+}
+
+// splashAt is wp's splash damage d away from the point of impact.
+func splashAt(wp *defs.Weapon, d float64) float64 {
+	switch {
+	case d >= wp.SplashRadius:
+		return 0
+	case d <= wp.SplashFull:
+		return wp.Splash
+	}
+	return float64(wp.Splash * ((wp.SplashRadius - d) / (wp.SplashRadius - wp.SplashFull)))
 }
 
 // traceHit returns the first unit along the segment a→b (planet-local, on

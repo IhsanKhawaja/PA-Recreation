@@ -383,9 +383,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - R5: radar 🔒
   - R6: wreckage and reclaim
   Each is ticked here when done.
-  - [x] R1 *(done: defs renamed to the PA_UNITS.md IDs, display names set; vehicle_scout and orbital defs keep their IDs until R2)* · [ ] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
+  - [x] R1 *(done: defs renamed to the PA_UNITS.md IDs, display names set; vehicle_scout and orbital defs keep their IDs until R2)* · [x] R2 · [ ] R3 · [ ] R4 · [ ] R5 · [ ] R6
   - [x] R2a *(done: section 9 roster with PA_UNITS stats 1:1 (cost, HP, DPS, build rates, economy, speeds; build rate is now metal/s), Skyhook replaces the scout, AA Turret added, weapon `TargetLayers` bitmask, builder `EnergyPerMetal`, DefInfo stats 🔒, AI waves sized by metal, placeholder models; counter tests in sim/roster_test.go)*
-    - [ ] R2b: splash damage (radius + falloff) and ballistic arcs; Lobber gets the arc, Lobber and Anvil get splash. Tests: Lobbers outrange Laser Towers, Anvils devastate clumped ground units, Kites beat Anvils.
+    - [x] R2b (2026-12-28, "Titans combat" at the end): splash damage (radius + falloff) and ballistic arcs; Lobber gets the arc, Lobber and Anvil get splash. Tests: Lobbers outrange Laser Towers, Anvils devastate clumped ground units, Kites beat Anvils.
     - [x] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (done: tracked hull with four angled missile tubes and a radar dish; squat discs with twin skyward barrels).
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
     - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
@@ -548,3 +548,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] The "Art: primitive shapes only" item in `CLAUDE.md` now describes the generated art (Ihsan: "Merge it").
   - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested. If it struggles, pick the first quality by a short speed test at first launch.
   - [ ] Follow-up: turn `-fast` on for Classic too (same picture, 91 to 201 FPS close up).
+
+- **Titans combat** (overnight, 2026-12-28). Pre-approved: technical changes and new units are merged once they are reviewed; remodels of existing units and major UI changes wait. Facts come from palobby.com and the PA forums; guesses go to `ASKS.md`.
+  - [x] **R2b: splash damage, artillery arcs and bomb runs.** Lobbers lob slow shells over what stands in the way; Anvils drop sticks of 6 bombs with splash. `-demo-stage barrage` shows both.
+    - [ ] Follow-up: bombers hover over their target; PA's fly passes. Needs air movement that doesn't stop to shoot.
+    - [ ] Follow-up: shells still ignore hills until they pass their aim point.
+
+  **Decisions made overnight** (for Ihsan to review):
+  - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
