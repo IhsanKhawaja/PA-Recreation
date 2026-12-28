@@ -136,7 +136,7 @@ func TestAILauncherBuildsLasers(t *testing.T) {
 // Against enemy laser satellites the AI builds a launcher early (before
 // farther extractors, without an established economy) and orbital fighters
 // until it has as many orbit-capable units as the enemy has armed orbital
-// units; its fighters attack the satellites wherever they are.
+// units; the fighters it keeps as guards attack satellites near the base.
 func TestAICountersEnemyOrbit(t *testing.T) {
 	sc := newScene(t)
 	p := New(2, sc.td)
@@ -159,10 +159,15 @@ func TestAICountersEnemyOrbit(t *testing.T) {
 	}
 	sc.unit(130).Queue = []protocol.DefID{defs.OrbitalFighter}
 	sc.addOrbital(2, 10, defs.OrbitalFighter, sc.at(40, 0), 0)
+	if got := army(p.Think(incomeSnap(sc, 30, 5))); len(got) != 0 {
+		t.Fatalf("lasers far away: want fighter 10 to guard the base, got %+v", got)
+	}
+	near := sc.at(400, 2)
+	sc.unit(50).Pos = sc.orbit(near)
 	got := army(p.Think(incomeSnap(sc, 40, 5)))
-	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || got[0].Pos != sc.orbit(far) ||
+	if len(got) != 1 || got[0].Kind != protocol.CmdAttackMove || got[0].Pos != sc.orbit(near) ||
 		!slices.Equal(got[0].Units, []protocol.EntityID{10}) {
-		t.Fatalf("want fighter 10 to attack-move at the far laser %v, got %+v", sc.orbit(far), got)
+		t.Fatalf("want fighter 10 to attack-move at the laser near the base %v, got %+v", sc.orbit(near), got)
 	}
 	// One finished, one queued: as many as the enemy's two. The launcher
 	// goes back to lasers only with an established economy.

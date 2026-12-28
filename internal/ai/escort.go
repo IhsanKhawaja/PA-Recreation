@@ -20,7 +20,8 @@ import (
 // heading for its charge (its order's target within reaimDist), or idle next
 // to it, is not re-ordered. An escort whose charges are all gone walks back to the rally
 // point (roleRetreat), so it joins home again. defend runs first: an escort
-// with a threat it can hit at home goes back to defend.
+// with a threat it can hit at home goes back to defend. Guards
+// (guard.go) don't escort: they go home and stay there.
 func (p *Player) escort(cmds []protocol.Command) []protocol.Command {
 	if p.tick < p.lastEscort+reaimEvery {
 		return cmds
@@ -43,6 +44,13 @@ func (p *Player) escort(cmds []protocol.Command) []protocol.Command {
 	for i := range p.army {
 		s := &p.army[i]
 		if s.role != roleHome && s.role != roleEscort {
+			continue
+		}
+		if s.guard {
+			if s.role == roleEscort || s.orders == 0 && p.fromBase(s.pos) > homeRadius {
+				s.order(roleRetreat, p.rally(), 0)
+				home = append(home, s.id)
+			}
 			continue
 		}
 		var mine []*soldier
