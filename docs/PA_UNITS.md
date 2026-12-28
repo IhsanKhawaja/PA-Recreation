@@ -544,6 +544,17 @@ From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com
 Flag it if the commander feels too slow.
 
 
+### Two more defences (R9)
+
+Read on palobby.com, 2026-12-28.
+
+| Ours | ID | PA | Metal | HP | Weapon | Changed |
+|---|---|---|---|---|---|---|
+| Skylance | `anti_orbital_turret` | Umbrella | 900 | 900 | 100 damage every 0.5 s, range 300, orbit only | its gun against dropped units is left out; sees 300 around it, where PA's sees 100 on the ground and 500 in orbit |
+| Ballista | `missile_tower` | Catapult | 2,000 | 1,500 | 1,000 damage every 4 s, range 280, land, sea and orbit | PA's missile homes at 120, ours flies straight at 260 like the Tempest's; second launcher left out |
+
+The Skylance is basic: the commander and every fabricator build it. The Ballista is advanced. Both are click only: no letters left.
+
 ### Missiles (R8)
 
 Read on palobby.com, 2026-12-28.

@@ -324,6 +324,10 @@ const (
 	NavalScout     protocol.DefID = "sea_scout"
 	AdvRadar       protocol.DefID = "radar_adv"
 
+	// Two more defences: against orbit, and at long range (R9).
+	OrbitTurret  protocol.DefID = "anti_orbital_turret"
+	MissileTower protocol.DefID = "missile_tower"
+
 	// Missiles and their launchers (R8).
 	NukeLauncher protocol.DefID = "nuke_launcher"
 	AntiNuke     protocol.DefID = "anti_nuke_launcher"
@@ -350,7 +354,7 @@ const (
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret, AATurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
-	OrbitalLauncher,
+	OrbitalLauncher, OrbitTurret,
 }
 
 // fabMenu is what every fabricator can build: PA's commander builds neither
@@ -361,7 +365,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, AdvRadar, NukeLauncher, AntiNuke}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke}
 
 func menu(base []protocol.DefID, more ...protocol.DefID) []protocol.DefID {
 	return append(slices.Clone(base), more...)
@@ -934,6 +938,29 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder,
 		Radius:  9, MaxHealth: 1500, Cost: cost(2400, 0),
 		RadarRadius: 900, EnergyUse: 4000, VisionRadius: 300,
+	},
+
+	// Skylance = PA Umbrella (900 m, 900 HP): 100 damage every half second, 300
+	// away, at things in orbit only. Its second gun, against dropped units, is
+	// left out: we have none. Click only: no letters left.
+	{
+		ID: OrbitTurret, Name: "Skylance", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  8, MaxHealth: 900, Cost: cost(900, 0),
+		Turreted:   true,
+		Weapon:     Weapon{Damage: 100, Range: 300, Reload: 0.5, ProjectileSpeed: 1000, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 15.25, Forward: 2.45}},
+		SightRange: 300, VisionRadius: 180, // PA: 100, and 500 for things in orbit; this is just enough for its range
+	},
+	// Ballista = PA Catapult (2000 m, 1500 HP): a missile of 1000 every 4 s, 280
+	// away, at land, sea and orbit. As fast as our other big missiles, which
+	// don't home in (PA: 120, homing).
+	{
+		ID: MissileTower, Name: "Ballista", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock,
+		Radius:  10, MaxHealth: 1500, Cost: cost(2000, 0),
+		Turreted:   true,
+		Weapon:     Weapon{Damage: 1000, Range: 280, Reload: 4, ProjectileSpeed: 260, TargetLayers: surface | orbitalOnly, Muzzle: Muzzle{Height: 18.7, Forward: 4.95}},
+		SightRange: 280, VisionRadius: 100,
 	},
 
 	// Doomsday Silo = PA Nuclear Missile Launcher (14,400 m, 1500 HP, rate 90):

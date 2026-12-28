@@ -94,7 +94,7 @@ const (
 var shotStyles = map[protocol.DefID]shotStyle{
 	"light_tank": shotShell, "artillery_bot": shotMortar, "artillery_turret": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
 	"tank_adv": shotShell, "mortar_tank": shotMortar, "flame_tank": shotFire,
-	"missile_ship": shotMissile, "anti_nuke_launcher": shotMissile, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
+	"missile_ship": shotMissile, "anti_nuke_launcher": shotMissile, "missile_tower": shotMissile, "anti_orbital_turret": shotLance, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,

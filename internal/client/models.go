@@ -945,6 +945,55 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		),
 	),
 
+	// Skylance: a slim round tower with a tall fork pointing 70 degrees up,
+	// a glowing coil between its prongs.
+	"anti_orbital_turret": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.98, 0.12),
+			cyl(colGrey, v(0, 0.12, 0), 0.66, 0.14),
+			cyl(colDark, v(0, 0.26, 0), 0.32, 0.48),
+			box(colTeam, v(0, 0.3, 0.58), v(0.22, 0.4, 0.56)),
+		},
+		pair(box(colTeam, v(0.502, 0.3, -0.29), v(0.22, 0.4, 0.56)).rotated(0, 120, 0)),
+		in(grpTurret, cyl(colGrey, v(0, 0.74, 0), 0.44, 0.08)),
+		in(grpTurret, pair(box(colTeam, v(0.4, 1.0, 0), v(0.12, 0.42, 0.42)))...),
+		in(grpBarrel,
+			cyl(colDark, v(0, 0.88, -0.066), 0.16, 0.36).rotated(20, 0, 0),
+			cyl(colGlow, v(0, 1.18, 0.044), 0.1, 0.5).rotated(20, 0, 0),
+		),
+		in(grpBarrel, pair(box(colTeam, v(0.21, 1.36, 0.109), v(0.1, 0.5, 0.2)).rotated(20, 0, 0))...),
+		in(grpBarrel, pair(box(colGrey, v(0.18, 1.755, 0.253), v(0.07, 0.36, 0.13)).rotated(20, 0, 0))...),
+	),
+
+	// Ballista: one big missile on a rail, 45 degrees up, over an armored
+	// square base; two more stand ready behind it under a yellow hoist.
+	"missile_tower": cat(
+		[]modelPart{
+			box(colDark, v(0, 0.08, 0), v(2.02, 0.2, 2.02)),
+			box(colGrey, v(0, 0.28, 0), v(1.7, 0.24, 1.7)),
+		},
+		pair(box(colTeam, v(0.74, 0.3, 0.74), v(0.42, 0.36, 0.42))),
+		pair(box(colTeam, v(0.74, 0.3, -0.74), v(0.42, 0.36, 0.42))),
+		in(grpTurret,
+			cyl(colDark, v(0, 0.4, 0), 0.68, 0.1),
+			box(colTeamDark, v(0, 0.56, 0), v(1.1, 0.14, 1.0)),
+			box(colTeam, v(0, 0.74, -0.7), v(1.2, 0.5, 0.42)),
+			box(colLight, v(0, 1.2, -0.84), v(0.12, 0.5, 0.1)),
+			box(colLight, v(0, 1.48, -0.8), v(1.0, 0.08, 0.12)),
+		),
+		in(grpTurret, pair(box(colTeam, v(0.44, 0.88, 0), v(0.16, 0.56, 0.6)))...),
+		in(grpTurret, pair(cyl(colLight, v(0.36, 0.98, -0.7), 0.14, 0.12))...),
+		in(grpTurret, pair(cone(colTeam, v(0.36, 1.1, -0.7), 0.14, 0.26))...),
+		in(grpBarrel,
+			cyl(colLight, v(0, 0.957, -0.431), 0.15, 0.9).rotated(45, 0, 0),
+			cyl(colTeam, v(0, 1.204, -0.184), 0.158, 0.18).rotated(45, 0, 0),
+			cone(colTeam, v(0, 1.593, 0.205), 0.15, 0.4).rotated(45, 0, 0),
+			box(colTeamDark, v(0, 1.05, -0.338), v(0.04, 0.24, 0.5)).rotated(45, 0, 0),
+		),
+		in(grpBarrel, pair(box(colDark, v(0.13, 1.1, 0.04), v(0.09, 1.0, 0.12)).rotated(45, 0, 0))...),
+		in(grpBarrel, pair(box(colTeamDark, v(0.2, 1.05, -0.338), v(0.1, 0.24, 0.04)).rotated(45, 0, 0))...),
+	),
+
 	// Doomsday Silo: an open shaft in a ring of buttresses, its six blast doors
 	// standing open around it, and a gantry behind.
 	"nuke_launcher": cat(
