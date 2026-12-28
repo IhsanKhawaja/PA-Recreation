@@ -400,7 +400,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       (to the unit's hit sphere). The unit that was hit takes `Damage` instead. It searches the combat grid
       cells nearby (about 2 µs in a crowd of 1,000).
     - **Bursts and scatter (R2b):** `Burst` shots come `BurstGap` apart, then the `Reload` (`nextShot`,
-      `combatState.burst`). `Scatter` moves each aim point sideways by a hash of the shot's ID.
+      `combatState.burst`). A burst whose target gets away goes on with the next one, or is whole again after a reload's time (`lull`). `Scatter` moves each aim point sideways by a hash of the shot's ID.
     - **Energy per shot (R4):** a weapon with `EnergyPerShot` takes that much from its owner's stored energy
       when it fires (`pay`) and stays silent without it. Units shoot in ID order, so the lowest IDs get the last
       of it. `protocol.Resource.Weapons` is the 5 s average per second, for the energy tooltip.

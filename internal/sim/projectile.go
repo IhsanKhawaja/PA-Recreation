@@ -54,7 +54,7 @@ const (
 
 	// leadIterations refines the lead: aim at where the target will be after
 	// the flight time to the previous aim point.
-	leadIterations = 2
+	leadIterations = 5
 )
 
 // Projectile is a shot in flight (C1). It flies a fixed path set when it was
@@ -188,7 +188,7 @@ func leadPoint(muzzle mathx.Vec3, t *Unit, speed float64) mathx.Vec3 {
 	aim := c
 	for range leadIterations {
 		ticks := aim.Sub(muzzle).Len() / step
-		aim = c.Add(v.Scale(ticks))
+		aim = c.Add(v.Scale(ticks)).Norm().Scale(c.Len()) // it keeps its height, it doesn't leave on the tangent
 	}
 	return aim
 }

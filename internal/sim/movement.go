@@ -177,9 +177,15 @@ func (u *Unit) steers() bool {
 	case OrderMove, OrderEngage:
 		return true
 	case OrderAttackMove:
-		return u.combat.target == 0 // else engaging (combat.go): hold position, resume when the target is gone
+		return !u.holds()
 	}
 	return false
+}
+
+// holds reports whether u, on an attack-move, stays where it is to shoot at its
+// target (combat.go).
+func (u *Unit) holds() bool {
+	return u.combat.target != 0 && !u.combat.dry
 }
 
 // replans reports whether u, on a planned path, needs a fresh one.
