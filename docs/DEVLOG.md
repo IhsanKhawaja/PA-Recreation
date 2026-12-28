@@ -1336,3 +1336,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers (cloud computer, 4 cores, ms per tick, mean / worst):** 1,000 small units 8.7 / 43 to 3.6 / 9; 200 large 1.6 / 10 to 0.8 / 4; 1,000 titans 12.2 / 197 to 4.7 / 49.
 - **Went wrong / limits:** the first idea for paths, one search from the goal shared by the group, would have changed which of two equally short paths a unit takes. Kept for later if the parallel searches are not enough.
 - **Steering:** none during the task.
+
+## 2026-12-28 - Slow simulation ticks no longer hold up the picture
+- **Task:** second fix after the horde test. The game ran each tick inside the frame that needed it, so a 20 to 50 ms tick was a visible jerk three times a second at worst.
+- **Worked:** once ticks cost more than 1.5 ms, the next one runs on another core while the screen moves between the last two (`internal/client/stepper.go`). Small matches run as before (one slow tick makes the next second or two of ticks start early). Recordings and screenshots stay in step, so they repeat to the pixel.
+- **Costs:** an order given after a tick has started goes with the next one, 50 ms later at most. The start leaves 1.5 times the slowest recent tick, so with ticks of 4 to 9 ms about a third of orders wait, and in the worst battles most do.
+- **Also fixed:** the review's race-detector run found an older bug: a detail model built in the background could be the wrong level, and the one that was wanted never came (`lookunits.go`).
+- **Steering:** none during the task.

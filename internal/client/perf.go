@@ -24,8 +24,7 @@ import (
 type perfPart int
 
 const (
-	perfSim    perfPart = iota // World.Step, and waiting for it
-	perfSnap                   // World.Snapshot
+	perfSim    perfPart = iota // a tick run in the frame, or waiting for one run ahead (stepper.go)
 	perfNote                   // what changed between snapshots: effects, sounds, alerts, fog
 	perfUnits                  // unit positions and animation
 	perfInput                  // cursor, projection to the screen, orders
@@ -44,7 +43,7 @@ const (
 	numPerfParts
 )
 
-var perfNames = [numPerfParts]string{"simulation", "snapshot", "changes", "units", "input", "queue", "plants", "effects", "shadows", "ground", "models", "shots", "marks", "finish", "panels", "present", "rest"}
+var perfNames = [numPerfParts]string{"simulation", "changes", "units", "input", "queue", "plants", "effects", "shadows", "ground", "models", "shots", "marks", "finish", "panels", "present", "rest"}
 
 type perfFrame struct {
 	at    float64 // seconds since the first timed frame
@@ -65,6 +64,7 @@ type perfMeter struct {
 	frames            []perfFrame
 	warm              int
 	mem               runtime.MemStats
+	ticks             []float64 // ms each tick took, wherever it ran
 }
 
 // PerfConfig is Config.Perf: a timed run.
@@ -95,6 +95,13 @@ func (p *perfMeter) lap(k perfPart) {
 	now := time.Now()
 	p.cur.parts[k] += now.Sub(p.last).Seconds() * 1000
 	p.last = now
+}
+
+// tick notes how long a tick took.
+func (p *perfMeter) tick(r stepResult) {
+	if p != nil && p.warm >= perfWarm {
+		p.ticks = append(p.ticks, (r.step+r.shot)*1000)
+	}
 }
 
 // perfFrame ends one frame's timing and starts the next. It reports whether
@@ -238,6 +245,14 @@ func (a *App) perfReport() {
 	}
 	line("with tick", tick)
 	line("no tick", still)
+	if t := slices.Clone(p.ticks); len(t) > 0 {
+		slices.Sort(t)
+		sum := 0.0
+		for _, x := range t {
+			sum += x
+		}
+		out("  simulation: %d ticks, mean %.2f ms  median %.2f  99%% %.2f  worst %.2f (a tick is due every %.0f ms)", len(t), sum/float64(len(t)), perfAt(t, 0.5), perfAt(t, 0.99), t[len(t)-1], 1000/float64(max(a.cfg.TickRate, 1)))
+	}
 	n := float64(len(fs))
 	out("  memory: %.0f KB a frame, %d collections, paused %.2f ms in all", float64(end.TotalAlloc-p.mem.TotalAlloc)/n/1024, end.NumGC-p.mem.NumGC, float64(end.PauseTotalNs-p.mem.PauseTotalNs)/1e6)
 	out("  part         mean ms   99%% ms  worst ms   in slowest 1%%")
