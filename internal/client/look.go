@@ -825,20 +825,25 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	r.receive()
 	a.unitR.look = r
 	r.setPlain(1)
+	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
+	a.perf.lap(perfQueue)
 	r.updateFlora(a, alpha, a.frameDt)
 	if a.sys.mix < 0.3 {
 		r.updateProps(a, alpha)
 	} else {
 		r.propOK = false
 	}
+	a.perf.lap(perfFlora)
 	r.fx.prepare(a, r, a.frameDt, alpha)
 	r.sceneUniforms(a, alpha, cam)
 	r.fx.lampUniforms(a, alpha, &r.unit, &r.ground, &r.prop)
+	a.perf.lap(perfFX)
 	if r.q != QualityHigh {
 		return
 	}
 	r.drawShadowMaps(a, alpha)
+	a.perf.lap(perfShadow)
 	r.post.begin(r.sceneScale())
 }
 
