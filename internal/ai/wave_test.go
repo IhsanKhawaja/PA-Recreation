@@ -115,12 +115,13 @@ func TestAIWaveRetreatsAndMerges(t *testing.T) {
 func TestAIRaidsOutlyingExtractor(t *testing.T) {
 	setup := func(defended bool) (*scene, *Player) {
 		sc := newScene(t)
-		far := math.Pi * sc.td.Radius                              // the enemy commander is at the antipode
-		sc.add(1, 60, defs.MetalExtractor, sc.at(far-400, 0), 0)   // outlying, unguarded: the raid target
-		sc.add(1, 61, defs.MetalExtractor, sc.at(far-100, 1), 0)   // too close to the commander
-		sc.add(1, 62, defs.MetalExtractor, sc.at(far-450, 0.5), 0) // nearer the wave, but guarded
+		far := math.Pi * sc.td.Radius                               // the enemy commander is at the antipode
+		sc.add(1, 60, defs.MetalExtractor, sc.at(far-400, 6.25), 0) // outlying, unguarded: the raid target
+		sc.add(1, 63, defs.MetalExtractor, sc.at(far-420, 0), 0)    // outlying and unguarded too, but water is in between
+		sc.add(1, 61, defs.MetalExtractor, sc.at(far-100, 1), 0)    // too close to the commander
+		sc.add(1, 62, defs.MetalExtractor, sc.at(far-450, 5.5), 0)  // nearer the wave, but guarded
 		for i := range 12 {
-			sc.add(1, protocol.EntityID(80+i), defs.VehicleTank, sc.at(far-450, 0.5+0.02*float64(i+1)), 0)
+			sc.add(1, protocol.EntityID(80+i), defs.VehicleTank, sc.at(far-450, 5.5+0.02*float64(i+1)), 0)
 		}
 		if defended {
 			for i := range 24 {
@@ -137,9 +138,9 @@ func TestAIRaidsOutlyingExtractor(t *testing.T) {
 	}
 
 	sc, p = setup(true)
-	wave, cmd := launch(t, sc, p, 10, firstWave)
-	if x := sc.unit(60).Pos; cmd.Pos != x {
-		t.Fatalf("defended: want raid on extractor 60 at %v, got %v", x, cmd.Pos)
+	wave, _ := launch(t, sc, p, 10, firstWave)
+	if x, w := sc.unit(60).Pos, p.active[0]; !w.raid || w.goal != x {
+		t.Fatalf("defended: want raid on extractor 60 at %v, got %+v", x, w)
 	}
 	// The extractor dies: nothing else is worth raiding, so the wave goes
 	// for the commander (it would rather raid, but 61 doesn't qualify).

@@ -161,7 +161,7 @@ func (p *Player) baseLeft() bool {
 // short way from there and to be reached on foot.
 func (p *Player) ofBase(b contact) bool {
 	return b.owner == p.prey && p.lastKnown != (mathx.Vec3{}) && dist(b.pos, p.lastKnown) <= enemyBase &&
-		(p.walk == nil || !math.IsInf(p.walk[p.loc.Nearest(b.pos.Norm())], 1))
+		p.onFoot(b.pos)
 }
 
 // out reports whether player id is out of the game.

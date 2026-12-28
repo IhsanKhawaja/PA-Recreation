@@ -104,8 +104,8 @@ func TestAIOrbitalFightersEscortSatellites(t *testing.T) {
 			t.Fatalf("escort on course re-ordered: %+v", c)
 		}
 	}
-	// An enemy satellite appears: the fighters hunt it instead.
-	sc.addOrbital(1, 50, defs.OrbitalLaser, sc.at(600, 3), 0)
+	// An enemy satellite comes close: the fighters hunt it instead.
+	sc.addOrbital(1, 50, defs.OrbitalLaser, sc.at(450, 3), 0)
 	got = army(p.Think(sc.snap(2 * reaimEvery)))
 	hunted := false
 	for _, c := range got {

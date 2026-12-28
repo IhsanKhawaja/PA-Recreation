@@ -65,7 +65,9 @@ func TestAIHoldsProductionForCounterLauncher(t *testing.T) {
 		t.Fatalf("launcher done, counter fighter wanted: want only the fighter queued, got %v", got)
 	}
 	sc.unit(130).Queue = []protocol.DefID{defs.OrbitalFighter}
-	sc.addOrbital(2, 11, defs.OrbitalFighter, sc.at(40, 0), 0) // ... and enough of them
+	for i := range guardsPerSat { // ... and enough of them
+		sc.addOrbital(2, protocol.EntityID(11+i), defs.OrbitalFighter, sc.at(40+10*float64(i), 0), 0)
+	}
 	sc.unit(130).Queue = nil
 	if got := queued(p.Think(metalSnap(sc, 140, 0))); len(got) != 2 {
 		t.Fatalf("counter done: want the land factories to queue again, got %v", got)

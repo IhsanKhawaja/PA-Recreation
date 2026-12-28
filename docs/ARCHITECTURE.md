@@ -611,11 +611,13 @@ without the client importing the sim.
     (focus fire, raiding or not). The others get a new attack-move at the wave's target only if idle or if
     their order's target is now more than 60 off. Units already on course get nothing, so commands aren't
     spammed (~0.2 unit-orders per Think in a full game).
-  - *Fleet* (T9b, `sail`, every 5 s): naval combat units have their own role and never join waves,
-    defense or retreats. Once 3 are ready they sail, and from then on every naval unit attack-moves to
-    the water cell of its own water body closest to the wave target (the enemy commander), shelling
-    what is in range (destroyer 150, frigate 110 and anti-air). A unit is re-ordered only if it is idle
-    away from that cell or the cell moved more than 60. When the last one dies, the next fleet waits for 3.
+  - *Fleet* (T9b and AI-5, `fleet.go`, every 5 s): naval combat units have their own role and never join
+    waves, defense or retreats. Once 3 are ready they sail, and from then on every naval unit attack-moves
+    within its own water body to the water closest to the wave target (the enemy commander) if that brings
+    it into range, else beside the enemy building nearest to the fleet that ships can reach (`fleetTarget`),
+    so they work their way along the coast instead of parking. A unit is re-ordered only if it is idle out of
+    range and away from that water, or the place moved more than 25. When the last one dies, the next fleet
+    waits for 3.
   - *Measured (T9a, 200 seeds):* 0 unfinished games (was 9), mean 11.9 min, sd 3.6 (was 12.0, 4.3), 7 over
     20 min. Over 30 seeds the AIs launched 364 waves and picked 457 raid targets; 846 unit retreats and 249
     unit recalls.
@@ -662,6 +664,11 @@ without the client importing the sim.
   - *Escorts (T19, `wantEscort`):* with the economy gate (`orbitReady`) the launcher builds an orbital fighter after
     each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
     fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
+  - *Guards (AI-5, `guard.go`):* once the AI has found an enemy launcher it keeps one orbital fighter at home, and
+    two for every enemy satellite it has seen in the last 5 minutes (6 at most). It builds its own launcher for
+    them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
+    satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
+    minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.

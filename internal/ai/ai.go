@@ -221,6 +221,7 @@ type soldier struct {
 	hp     float64
 	dps    float64
 	role   role
+	guard  bool              // stays home against satellites, for this Think (guard.go)
 	wave   int               // roleWave: number of its wave (see Player.active)
 	aim    mathx.Vec3        // where its last AI order sent it (planet-local)
 	aimID  protocol.EntityID // target of its last CmdAttack, if any
@@ -308,6 +309,7 @@ type Player struct {
 	walk    []float64  // per cell: land path length from the base (+Inf if water or unreachable)
 	sea     []int32    // per cell: water body label (-1 on land), see waterBodies
 	seaOK   []bool     // per water body: it comes within coastReach of the enemy's start
+	shores  [][]int32  // per water body: the cell of it closest to each cell, made when first needed (shore)
 
 	reserved   []reservation // sites ordered but maybe not started yet
 	hadFab     bool          // a fabricator has been finished (the commander's leash shortens for good)
@@ -343,34 +345,37 @@ type Player struct {
 	// can be attacked by ID.
 
 	// Rebuilt by observe on every Think.
-	tick        uint64
-	alive       bool
-	structs     []structure // all structures on the AI's body, any owner, by ID
-	builders    []protocol.UnitState
-	commander   protocol.EntityID
-	factories   []protocol.UnitState
-	fabs        int // finished + queued fabricators
-	fabsReady   int // finished fabricators
-	mine        map[protocol.DefID]int
-	enemies     []contact // enemy units and structures on the AI's body, by ID
-	ghosts      []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
-	turrets     []contact // the AI's own finished armed structures, by ID
-	enemyCmdr   contact
-	haveEnemy   bool
-	seeCmdr     bool
-	enemyAir    int // armed enemy air units on the AI's body
-	airSeen     int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
-	airSeenAt   uint64
-	myAA        int // the AI's finished combat units that can hit air
-	enemyOrbit  int // armed enemy orbital units on the AI's body
-	enemyStrike int // ... of which can hit the surface (laser satellites)
-	myOrbital   int // the AI's finished orbital units
-	myAO        int // the AI's finished and queued combat units that can hit orbit
-	myStrike    int // the AI's finished and queued orbital strike units
-	landers     int // the AI's landers: queued, on its body, or in transit
-	idleLanders []protocol.EntityID
-	metal, enrg protocol.Resource
-	enrgSoon    float64 // energy income of the AI's unfinished structures (E1)
+	tick         uint64
+	alive        bool
+	structs      []structure // all structures on the AI's body, any owner, by ID
+	builders     []protocol.UnitState
+	commander    protocol.EntityID
+	factories    []protocol.UnitState
+	fabs         int // finished + queued fabricators
+	fabsReady    int // finished fabricators
+	mine         map[protocol.DefID]int
+	enemies      []contact // enemy units and structures on the AI's body, by ID
+	ghosts       []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
+	turrets      []contact // the AI's own finished armed structures, by ID
+	enemyCmdr    contact
+	haveEnemy    bool
+	seeCmdr      bool
+	enemyAir     int // armed enemy air units on the AI's body
+	airSeen      int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
+	airSeenAt    uint64
+	satsSeen     int // most enemy satellites seen at once lately (guard.go)
+	satsSeenAt   uint64
+	launcherSeen bool // an enemy launcher is in sight or remembered
+	myAA         int  // the AI's finished combat units that can hit air
+	enemyOrbit   int  // armed enemy orbital units on the AI's body
+	enemyStrike  int  // ... of which can hit the surface (laser satellites)
+	myOrbital    int  // the AI's finished orbital units
+	myAO         int  // the AI's finished and queued combat units that can hit orbit
+	myStrike     int  // the AI's finished and queued orbital strike units
+	landers      int  // the AI's landers: queued, on its body, or in transit
+	idleLanders  []protocol.EntityID
+	metal, enrg  protocol.Resource
+	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
 }
 
 type reservation struct {
@@ -576,10 +581,12 @@ func (p *Player) observe(s protocol.Snapshot) {
 	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
 		p.airSeen = 0
 	}
+	p.watchOrbit()
 	if commander != nil && !p.started { // before remember: rivals are compared by the walk from here
 		p.base = commander.Pos.Norm()
 		p.near = p.cellsNear(p.base, baseRadius)
 		p.walk = p.landDistances(p.loc.Nearest(p.base))
+		p.nearestOnFoot()
 	}
 	p.openEyes(s)
 	p.remember(s, commander)
@@ -796,7 +803,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.VehicleFactory, factories < minFactories, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
-		{launcher, noLauncher && p.orbitReady() && floating, 0},
+		{launcher, noLauncher && (p.orbitReady() && floating || p.wantGuard()), 0},
 		{defs.VehicleFactory, factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < maxTurrets, 0},
 	}
@@ -838,6 +845,25 @@ func (p *Player) spotSite(from mathx.Vec3, reach, leash float64) (mathx.Vec3, bo
 		}
 	}
 	return best, bestD >= 0
+}
+
+// nearestOnFoot sorts p.near by the walk from the base instead of the straight
+// line: a site just across a cliff or an inlet is not near for the builder, nor
+// for what a factory there makes. Cells nobody can walk to (water, for the
+// naval factory; other landmasses) come last, still closest first.
+func (p *Player) nearestOnFoot() {
+	slices.SortStableFunc(p.near, func(a, b int32) int {
+		if math.IsInf(p.walk[a], 1) && math.IsInf(p.walk[b], 1) {
+			return 0
+		}
+		return cmp.Compare(p.walk[a], p.walk[b])
+	})
+}
+
+// onFoot reports whether land units can get to pos (true while the base isn't
+// known yet).
+func (p *Player) onFoot(pos mathx.Vec3) bool {
+	return p.walk == nil || !math.IsInf(p.walk[p.loc.Nearest(pos.Norm())], 1)
 }
 
 // baseSite returns the valid cell nearest the base for def, leaving spacing
@@ -1031,7 +1057,7 @@ func (p *Player) wantAO() bool {
 // Without it fighters only came against enemy orbital units (wantAO), and
 // the escort logic (escort.go) rarely had anyone to send.
 func (p *Player) wantEscort() bool {
-	return p.orbitReady() && p.myAO < min(maxEscorts, p.myStrike)
+	return p.orbitReady() && p.myAO < p.guardsWanted()+min(maxEscorts, p.myStrike)
 }
 
 // wantAA reports whether the AI should build anti-air units: the enemy has
@@ -1111,7 +1137,7 @@ func (p *Player) urgent() bool {
 		return true // the launcher is up and the counter units are still wanted
 	}
 	for _, f := range p.factories {
-		if len(f.Queue) > 0 && canHit(f.Queue[0], protocol.LayerOrbital) {
+		if len(f.Queue) > 0 && canHit(f.Queue[0], protocol.LayerOrbital) && p.myAO <= p.enemyOrbit {
 			return true
 		}
 	}
@@ -1217,6 +1243,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			item = aa
 			p.myAA++ // queued: don't make every factory answer the same threat
 		case ao != "" && p.wantAO():
+			item = ao
+			p.myAO++
+		case ao != "" && p.wantGuard():
 			item = ao
 			p.myAO++
 		case lander != "" && p.wantLander():
@@ -1342,8 +1371,10 @@ func (p *Player) homeStrength() strength {
 // of those plus the base turrets (a serious attack), wave units are recalled
 // to defend too, except those already within focusDist of the enemy
 // commander. When no threat a unit can hit is left, it goes back to waiting
-// for the next wave. The fleet never defends.
+// for the next wave. The fleet never defends, and guards (guard.go) leave
+// orbital threats that aren't over the base to the other fighters.
 func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
+	p.postGuards()
 	th := p.threats()
 	serious := th.atBase >= seriousUnits && th.power.value() > p.homeStrength().value()
 	type group struct {
@@ -1357,6 +1388,9 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		t, ok := th.target(s.def)
+		if ok && s.guard && t.layer == protocol.LayerOrbital && p.fromBase(t.pos) > guardReach {
+			ok = false // not over the base: the others hunt it
+		}
 		switch {
 		case s.role == roleWave:
 			if !serious || !ok || p.haveEnemy && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
@@ -1498,16 +1532,15 @@ func (p *Player) waveTarget() (contact, bool) {
 // leftover picks a structure to attack while the enemy commander is lost:
 // first what is left around the place it was believed to be (ofBase), then
 // anything in sight, then anything remembered (ghosts, G8); of those the
-// closest to the base (ties: lower ID).
+// shortest walk from the base (ties: lower ID).
 func (p *Player) leftover() (contact, bool) {
-	base := p.base.Scale(p.td.Radius)
 	var best contact
 	bestRank, bestD := 3, 0.0
 	try := func(c contact, rank int) {
 		if p.ofBase(c) {
 			rank = 0
 		}
-		if d := dist(c.pos, base); rank < bestRank || rank == bestRank && d < bestD {
+		if d := p.walkFromBase(c.pos); rank < bestRank || rank == bestRank && d < bestD {
 			best, bestRank, bestD = c, rank, d
 		}
 	}
@@ -1538,7 +1571,8 @@ func (p *Player) guards(pos mathx.Vec3, r float64) strength {
 // raid instead of the enemy commander: if the commander's defenders (armed
 // units and turrets within enemyBase of it) are stronger than the wave, the
 // enemy extractor nearest the wave that is at least outlyingDist from the
-// commander and whose own guards are weaker than the wave. ok is false when
+// commander, can be reached on foot and whose own guards are weaker than the
+// wave. ok is false when
 // the wave should attack the commander (it is strong enough, or nothing is
 // worth raiding).
 func (p *Player) raidTarget(power strength, center mathx.Vec3) (contact, bool) {
@@ -1548,7 +1582,7 @@ func (p *Player) raidTarget(power strength, center mathx.Vec3) (contact, bool) {
 	var best contact
 	bestD := -1.0
 	for _, e := range p.enemies { // by ID: ties go to the lower ID
-		if !isExtractor(e.def) || dist(e.pos, p.enemyCmdr.pos) < outlyingDist {
+		if !isExtractor(e.def) || dist(e.pos, p.enemyCmdr.pos) < outlyingDist || !p.onFoot(e.pos) {
 			continue
 		}
 		if p.guards(e.pos, raidGuard).value() >= power.value() {
@@ -1713,97 +1747,6 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		if len(focus) > 0 {
 			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack,
 				Units: focus, Target: p.enemyCmdr.id})
-		}
-	}
-	return cmds
-}
-
-// seaTarget returns the cell of water body sea closest to pos (ties go to the
-// lower index), as a planet-local surface point. ok is false if sea has no
-// cells.
-func (p *Player) seaTarget(sea int32, pos mathx.Vec3) (mathx.Vec3, bool) {
-	dir := pos.Norm()
-	best, bestA := int32(-1), 0.0
-	for c := range p.td.Cells {
-		if p.sea[c] != sea {
-			continue
-		}
-		if a := p.td.Cells[c].AngleTo(dir); best < 0 || a < bestA {
-			best, bestA = int32(c), a
-		}
-	}
-	if best < 0 {
-		return mathx.Vec3{}, false
-	}
-	return p.td.Cells[best].Scale(p.td.Radius), true
-}
-
-// sail runs the fleet (the naval combat units), every reaimEvery ticks.
-// Once fleetSize of them are ready they sail, and from then on every naval
-// unit attack-moves to the water cell (of its own water body) closest to the
-// wave target, usually the enemy commander, and shells what is in range. A
-// unit is re-ordered only when idle away from that cell or when the cell
-// moved more than reaimDist. When the last naval unit dies, the next fleet
-// waits for fleetSize again. The fleet never retreats or defends: it is
-// slow, and naval units can't reach land threats anyway.
-func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastFleet+reaimEvery {
-		return cmds
-	}
-	p.lastFleet = p.tick
-	n := 0
-	for _, s := range p.army {
-		if s.role == roleFleet {
-			n++
-		}
-	}
-	if n == 0 {
-		p.fleetOut = false
-		return cmds
-	}
-	if n < fleetSize && !p.fleetOut {
-		return cmds
-	}
-	goal, ok := p.waveTarget()
-	if !ok {
-		return cmds
-	}
-	p.fleetOut = true
-	type group struct {
-		sea    int32
-		target mathx.Vec3
-		ids    []protocol.EntityID
-	}
-	var groups []group // one per water body, in order of its first unit's ID
-	for i := range p.army {
-		s := &p.army[i]
-		if s.role != roleFleet {
-			continue
-		}
-		sea := p.sea[p.loc.Nearest(s.pos.Norm())]
-		if sea < 0 {
-			continue // nearest cell is land (a ship at the shore): leave it be
-		}
-		gi := slices.IndexFunc(groups, func(g group) bool { return g.sea == sea })
-		if gi < 0 {
-			t, ok := p.seaTarget(sea, goal.pos)
-			if !ok {
-				continue
-			}
-			groups = append(groups, group{sea: sea, target: t})
-			gi = len(groups) - 1
-		}
-		t := groups[gi].target
-		if s.orders == 0 && dist(s.pos, t) <= reaimDist || s.orders > 0 && dist(s.aim, t) <= reaimDist {
-			continue
-		}
-		s.order(roleFleet, t, 0)
-		groups[gi].ids = append(groups[gi].ids, s.id)
-	}
-	for _, g := range groups {
-		if len(g.ids) > 0 {
-			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-				Units: g.ids, Body: p.td.Body, Pos: g.target})
 		}
 	}
 	return cmds
