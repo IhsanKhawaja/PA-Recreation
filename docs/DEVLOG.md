@@ -1369,3 +1369,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checks:** sweep 1-40: 0 unfinished, p1 20 / p2 20, mean 13.7 min (main: 0 unfinished, 22 / 18, 14.2).
 - **Went wrong / limits:** the first version let the cannon fire by itself; PA's data says `manual_fire`, so it is an order. Old tests had bombers and commanders shooting with empty storage, and a commander shooting planes, which R3 takes away. The commander's only answer to aircraft is now the cannon.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - High's shadows without the waste
+- **Task:** fifth fix after the horde test. High draws the scene twice from the sun, into a tight and a wide shadow map, and nearly everything went into both. Each lit pixel then read 12 points of one or both maps.
+- **Worked:** units, ground and plants now go only into the map that is asked about them, and the ground's night side into neither (`internal/client/lookcast.go`). In the shaders five points around the rim are read first, and the other seven only where those disagree, which is at the edges of shadows. Stills of the same moment match main's: 0.01% of the pixels differ by more than 8 of 255.
+- **Steering:** none during the task.

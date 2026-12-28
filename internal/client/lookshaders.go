@@ -56,9 +56,9 @@ float eclipse(vec3 p, vec3 L, float dist) {
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 #ifndef LOW
-const vec2 disk[12] = vec2[12](vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
-    vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064),
-    vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+const vec2 disk[12] = vec2[12](vec2(0.962, -0.195), vec2(0.519, 0.767), vec2(-0.696, 0.457), vec2(-0.792, -0.598), vec2(0.185, -0.893),
+    vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.203, 0.621), vec2(0.473, -0.480), vec2(0.507, 0.064),
+    vec2(0.896, 0.412), vec2(-0.322, -0.933));
 float tapShadow(sampler2D map, mat4 vp, vec3 p, float spread, out float inside) {
     vec4 h = vp * vec4(p, 1.0);
     vec3 q = h.xyz / h.w * 0.5 + 0.5;
@@ -66,7 +66,10 @@ float tapShadow(sampler2D map, mat4 vp, vec3 p, float spread, out float inside) 
     inside = 1.0 - smoothstep(0.88, 0.98, max(m.x, m.y));
     if (inside <= 0.0 || q.z >= 1.0) return 1.0;
     float a = ign(gl_FragCoord.xy) * 6.2831853, c = cos(a), s = sin(a), lit = 0.0;
+    // The first five lie around the rim. If they agree, so does what is between
+    // them: only the edges of shadows need the rest.
     for (int i = 0; i < 12; i++) {
+        if (i == 5 && (lit < 0.5 || lit > 4.5)) return lit / 5.0;
         vec2 o = vec2(disk[i].x * c - disk[i].y * s, disk[i].x * s + disk[i].y * c) * spread / shadowInfo.z;
         lit += step(q.z - 0.00006, textureLod(map, q.xy + o, 0.0).r);
     }
