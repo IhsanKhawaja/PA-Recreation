@@ -7,6 +7,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // moonTerrain returns the moon's terrain for seed 1 (the scene's seed).
@@ -155,6 +156,61 @@ func TestAIExpandsToEveryBody(t *testing.T) {
 	p.Think(established(sc, tick))
 	if p.wantLander() {
 		t.Error("builders on all bodies but the one given up: want no more landers")
+	}
+}
+
+// The turret that killed the AI's builder is only remembered once the builder
+// is gone: the next lander still keeps away from it, and a body with no spot
+// left away from the enemy is passed over for the next one.
+func TestAILandsAwayFromTurrets(t *testing.T) {
+	sc := newScene(t)
+	cfg := sim.DefaultConfig()
+	cfg.Bodies = 3
+	w := sim.New(cfg)
+	p := New(2, sc.td)
+	for _, b := range w.Bodies {
+		td, _ := w.Terrain(b.ID)
+		p.AddTerrain(td)
+	}
+	sc.add(2, 130, launcher, sc.at(60, 0), 0)
+	sc.unit(130).Queue = []protocol.DefID{defs.BotRaider}
+	sc.addOrbital(2, 140, defs.OrbitalLander, sc.at(60, 0), 0)
+	moon := w.Body(sim.MoonID)
+	var ghosts []protocol.GhostState
+	turret := func(pos mathx.Vec3) {
+		ghosts = append(ghosts, protocol.GhostState{ID: protocol.EntityID(500 + len(ghosts)), Def: defs.DefenseTurret, Owner: 1,
+			Body: sim.MoonID, Pos: pos.Norm().Scale(moon.Radius), Built: 1})
+	}
+	tick := uint64(0)
+	send := func() protocol.Command {
+		t.Helper()
+		tick += ThinkEvery
+		s := established(sc, tick)
+		s.Ghosts = ghosts
+		got := transfers(p.Think(s))
+		if len(got) != 1 {
+			t.Fatalf("want the lander sent, got %+v", got)
+		}
+		return got[0]
+	}
+	for sites := 0; ; sites++ {
+		c := send()
+		if c.Body != sim.MoonID {
+			if sites < 2 {
+				t.Fatalf("only %d landing sites on the moon", sites)
+			}
+			if c.Body != 3 {
+				t.Fatalf("no site left on the moon: lander sent to body %d, want 3", c.Body)
+			}
+			return
+		}
+		for _, g := range ghosts {
+			if d := g.Pos.Norm().AngleTo(c.Pos.Norm()) * moon.Radius; d < outpostGuard-20 {
+				t.Fatalf("landing site %.0f from a remembered turret", d)
+			}
+		}
+		turret(c.Pos)
+		p.others[0].sent = nil // this test is not about giving up
 	}
 }
 

@@ -141,6 +141,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   area, skipping up to 6 points the layer can't stand on or reach (nav component); no world-RNG draws.
   Client: command panel (commandpanel.go, right edge: Move Q / Attack A / Patrol P) arms an order mode; patrol is a
   press-and-drag circle painted with the surface decal ring.
+- **Landing phase (landing.go, G12):** with `Config.Landing` (setup screen, not in simbench or the demos) `Step` runs
+  only `stepLanding` until every player has sent `CmdLand` or `LandingTime` is over. Zones come from the seed: the metal
+  cluster beside the player's start, with the cells one can land on (`LandingZone.Cells`, shared by snapshots). The
+  commanders exist from `New` on, on the starts `spawn.go` picked, but are in no snapshot; `land` moves them and
+  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). `Snapshot.Landing` is all the client needs
+  (client/landing.go); `FocusOwnCommander` centers on the zone first and on the commander once it is down.
 - **Formation lines (client/formation.go, G15):** a right-drag in the planet view collects points under the cursor
   (`formationDrag`). `formationSpots` cuts the line into short pieces, leaves out those the layer can't stand on (sea,
   cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes

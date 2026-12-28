@@ -81,7 +81,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	}
 	orders := make([]protocol.OrderState, 0, total)
 	for _, u := range w.Units {
-		if !w.unitVisibleTo(viewer, u) {
+		if w.landing.on || !w.unitVisibleTo(viewer, u) { // G12: nobody has landed yet
 			continue
 		}
 		us := protocol.UnitState{
@@ -136,6 +136,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	s.Ghosts = w.ghostStates(viewer)
 	s.Blips = w.blips(viewer, s.Ghosts)
 	s.Wrecks = w.wreckStates(viewer)
+	s.Landing = w.landingState(viewer)
 	return s
 }
 
@@ -410,6 +411,7 @@ func (w *World) Hash() uint64 {
 	w.hashVision(h)             // G7 fog of war grids
 	w.hashGhosts(u64, f64, vec) // G8 last-seen enemy structures
 	w.hashWrecks(u64, f64, vec) // R6
+	w.hashLanding(u64, vec)     // G12
 	u64(uint64(len(w.Projectiles)))
 	for i := range w.Projectiles {
 		w.Projectiles[i].hashInto(u64, f64, vec) // projectile.go

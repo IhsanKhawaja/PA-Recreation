@@ -132,6 +132,10 @@ func (a *App) handleInput(alpha float64) {
 		a.spectatorInput()
 		return
 	}
+	if a.curr.Landing.On { // G12: the game hasn't begun
+		a.landingInput()
+		return
+	}
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
 		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)

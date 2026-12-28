@@ -160,7 +160,7 @@ const (
 
 	// Moon expansion (T16).
 	maxLanders        = 3     // landers sent to each body: a lost outpost is retried this often
-	outpostWalk       = 500.0 // outpost extractors: metal spots within this walk of the builder
+	outpostWalk       = 500.0 // outpost extractors: metal spots within this walk of the builder come first, then the ones farther off
 	outpostCluster    = 150.0 // landing: the metal spot with the most other spots this close
 	outpostGuard      = 150.0 // landing: never at a spot with an enemy structure this close
 	outpostTurrets    = 1     // turrets per outpost, after outpostTurretAt extractors
@@ -446,6 +446,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.landers, p.idleLanders = 0, p.idleLanders[:0]
 	for i := range p.others {
 		p.others[i].reset(p.tick)
+	}
+	for _, g := range s.Ghosts {
+		p.observeOtherGhost(g)
 	}
 	for _, pl := range s.Players {
 		if pl.ID == p.id {
@@ -1941,6 +1944,10 @@ func (d *Driver) Step(cmds []protocol.Command) {
 			if fog {
 				snap = vs.SnapshotFor(p.ID()) // each AI sees only what its team sees (G7)
 			}
+			if snap.Landing.On { // G12: every AI lands on the spot it is offered, which is a fair one
+				d.buf = append(d.buf, land(snap, p.ID())...)
+				continue
+			}
 			if i == 0 {
 				d.addBodies(snap)
 			}
@@ -1950,6 +1957,16 @@ func (d *Driver) Step(cmds []protocol.Command) {
 	d.last = d.buf
 	d.sim.Step(d.buf)
 	d.tick++
+}
+
+// land chooses player's offered spot in the landing phase, once.
+func land(snap protocol.Snapshot, player protocol.PlayerID) []protocol.Command {
+	for _, z := range snap.Landing.Zones {
+		if z.Player == player && !z.Chosen {
+			return []protocol.Command{{Player: player, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot}}
+		}
+	}
+	return nil
 }
 
 // addBodies hands each body's terrain to the AIs, once, if the sim is a

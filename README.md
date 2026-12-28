@@ -33,6 +33,8 @@ and an AI opponent.
   (or Random), world size (small / medium / large), 1 to 4 planets, starting metal, and who plays in
   each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
   "Return to menu" after a game ends.
+- **Landing phase:** a match starts with a zone around a metal cluster for every player, and 30 seconds to click where
+  your commander comes down (Enter takes the marked spot).
 - **Sound:** procedurally generated sound effects (fire, deaths, construction, acknowledgements,
   UI clicks) and a quiet ambient space track, all generated in Go at startup with no audio files.
   Volumes are kept low and use the Settings sliders.
@@ -157,6 +159,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
 | `-demo-menu main\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the World size list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). |
+| `-landing` | Without the menu: start with the landing phase (G12), as after Play. |
 | `-demo-players N` | Players when the game starts without the setup screen, 2 to 4 (MN-2). |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it (MN-2). |
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |

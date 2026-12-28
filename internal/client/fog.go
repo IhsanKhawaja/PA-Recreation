@@ -23,17 +23,21 @@ type fogMask struct {
 	eyes    []vision.Eye
 }
 
+// unfogged reports whether the whole map is lit: an unfiltered snapshot, or
+// the landing phase (G12), when nobody is there to see anything yet.
+func unfogged(s protocol.Snapshot) bool { return s.Viewer == 0 || s.Landing.On }
+
 func newFogMask(td protocol.TerrainData, loc *geo.Locator) *fogMask {
 	return &fogMask{st: vision.NewStamper(td.Cells, td.Neighbors, td.Radius), loc: loc, visible: make([]bool, len(td.Cells))}
 }
 
 // rebuild recomputes the mask from snapshot s for player me on body body:
-// with an unfiltered snapshot (Viewer 0: fog off, or spectating) every cell
+// with nothing to hide (unfogged: fog off, spectating, landing) every cell
 // is visible. It reports whether the mask changed. visionOf returns a def's
 // vision radius; skip(u) leaves units out (client-only fake units).
 func (m *fogMask) rebuild(s protocol.Snapshot, me protocol.PlayerID, body protocol.BodyID, visionOf func(protocol.DefID) float64, skip func(protocol.UnitState) bool) bool {
 	next := make([]bool, len(m.visible))
-	if s.Viewer == 0 {
+	if unfogged(s) {
 		for i := range next {
 			next[i] = true
 		}
@@ -111,10 +115,10 @@ func fogRGB(r, g, b float64) (float64, float64, float64) {
 // terrain of the bodies whose mask changed.
 func (a *App) updateFog(force bool) {
 	bucket := a.curr.Tick / vision.Interval
-	if !force && a.fogDone && bucket == a.fogBucket && (a.curr.Viewer == 0) == a.fogOff {
+	if !force && a.fogDone && bucket == a.fogBucket && unfogged(a.curr) == a.fogOff {
 		return
 	}
-	a.fogDone, a.fogBucket, a.fogOff = true, bucket, a.curr.Viewer == 0
+	a.fogDone, a.fogBucket, a.fogOff = true, bucket, unfogged(a.curr)
 	visionOf := func(d protocol.DefID) float64 { return a.catalog[d].VisionRadius }
 	skip := func(u protocol.UnitState) bool { return u.ID >= fakeIDBase }
 	for _, pm := range a.planets {

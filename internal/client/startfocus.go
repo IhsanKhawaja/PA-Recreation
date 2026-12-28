@@ -19,7 +19,14 @@ func findCommander(s protocol.Snapshot, player protocol.PlayerID) (protocol.Unit
 // FocusOwnCommander centers the camera on the local player's commander and
 // selects it (G13). With sel false (AI-vs-AI spectating) it only centers, on
 // player 1's commander, and selects nothing. G12's landing calls this too.
+//
+// During the landing phase there is no commander yet: it centers on the
+// player's landing zone, and noteLanding calls it again afterwards.
 func (a *App) FocusOwnCommander(sel bool) {
+	if a.curr.Landing.On {
+		a.focusZone()
+		return
+	}
 	u, ok := findCommander(a.curr, localPlayer)
 	if !ok {
 		return

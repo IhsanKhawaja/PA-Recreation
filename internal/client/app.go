@@ -406,6 +406,7 @@ func (a *App) Run() {
 			a.noteSnapshot()
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
+			a.noteLanding(a.prev, a.curr) // G12
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
@@ -668,6 +669,7 @@ func (a *App) draw(alpha float64) {
 		if !a.cfg.Clean {
 			a.drawOrderLines(alpha) // orderlines.go (V2)
 			a.drawSelection(alpha)
+			a.drawLanding(alpha) // landingdraw.go (G12)
 		}
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
@@ -713,8 +715,10 @@ func (a *App) draw(alpha float64) {
 
 	rl.DrawFPS(12, 12)
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
-	rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
-	if h := a.hover; h.ok {
+	if !a.curr.Landing.On { // the banner goes there (G12)
+		rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
+	}
+	if h := a.hover; h.ok && !a.curr.Landing.On {
 		td := h.planet.terrain
 		kind := "land"
 		if td.Water[h.cell] {
@@ -736,8 +740,9 @@ func (a *App) draw(alpha float64) {
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
-	a.drawDeleteDialog() // deletedialog.go
-	a.drawAlerts()       // alertsdraw.go (AL1)
+	a.drawDeleteDialog()  // deletedialog.go
+	a.drawAlerts()        // alertsdraw.go (AL1)
+	a.drawLandingBanner() // landingdraw.go (G12)
 	k := func(act Action) string { return keyName(a.keys.Key(act)) }
 	orbit := "arrows"
 	if d := DefaultActionMap(); a.keys.keys[ActCamLeft] != d.keys[ActCamLeft] || a.keys.keys[ActCamRight] != d.keys[ActCamRight] ||
@@ -746,7 +751,7 @@ func (a *App) draw(alpha float64) {
 	}
 	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit (solar system: middle-drag pans, right-drag rotates)   scroll: zoom (far out: solar system; zoom onto a planet to orbit it)   %s: next planet   %s: cancel / menu",
 		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
-	if !spectating(a.curr, localPlayer) {
+	if !spectating(a.curr, localPlayer) && !a.curr.Landing.On {
 		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
 	}
 	a.drawGameOver()     // gameover.go: on top of the game

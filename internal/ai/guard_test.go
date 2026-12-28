@@ -104,4 +104,14 @@ func TestAIGuardsStayHome(t *testing.T) {
 	if n := p.guardsWanted(); n != 0 {
 		t.Errorf("no satellite seen for %d ticks: still want %d guards", satMemory, n)
 	}
+	// Late in a match nobody has to stay either, or it might never end.
+	sc.addOrbital(1, 51, defs.OrbitalLaser, sc.at(1200, 2), 1)
+	p.Think(sc.snap(guardsUntil - ThinkEvery))
+	if n := p.guardsWanted(); n != guardsPerSat {
+		t.Errorf("just before guardsUntil: want %d guards, got %d", guardsPerSat, n)
+	}
+	p.Think(sc.snap(guardsUntil))
+	if n := p.guardsWanted(); n != 0 {
+		t.Errorf("after guardsUntil: still want %d guards", n)
+	}
 }

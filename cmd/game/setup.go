@@ -31,6 +31,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	cfg.Bodies = *bodies
 	cfg.Sun = sun
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
+	cfg.Landing = *landingFlag // demolanding.go (G12)
 	hordeConfig(&cfg)          // demohorde.go
 	return cfg
 }
@@ -40,11 +41,10 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg := gameConfig(st.Seed, st.Planets >= 2, sun)
 	cfg.Freq = setupFreqs[st.Size]
-	if st.Planets > 2 {
-		cfg.Bodies = st.Planets // MP-1; up to 2 is what the moon flag says
-	}
+	cfg.Bodies = st.Planets // MP-1
 	cfg.Players = st.Players()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
+	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once
 	return cfg
 }
 
@@ -69,6 +69,12 @@ func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.Te
 			ais = append(ais, ai.New(p.ID, home))
 		}
 		game = ai.NewDriver(world, ais...)
+	} else if zones := world.Snapshot().Landing.Zones; len(zones) > 1 { // G12: nobody chooses for the others
+		var cmds []protocol.Command
+		for _, z := range zones[1:] {
+			cmds = append(cmds, protocol.Command{Player: z.Player, Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})
+		}
+		world.Step(cmds)
 	}
 	return world, game, terrain
 }

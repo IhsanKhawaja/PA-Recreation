@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
@@ -17,7 +18,7 @@ func testSetup(slots ...client.SlotKind) client.GameSetup {
 // Every option of the setup screen reaches the sim.Config.
 func TestSetupConfig(t *testing.T) {
 	base := setupConfig(testSetup(client.SlotYou, client.SlotAI), true)
-	if base.Seed != 7 || base.Freq != 45 || !base.Moon || !base.Sun || !base.Cliffs || base.Players != 2 || base.StartMetal != 1500 {
+	if !base.Landing || base.Seed != 7 || base.Freq != 45 || !base.Moon || !base.Sun || !base.Cliffs || base.Players != 2 || base.StartMetal != 1500 {
 		t.Fatalf("base config %+v", base)
 	}
 	cases := []struct {
@@ -28,12 +29,12 @@ func TestSetupConfig(t *testing.T) {
 		{"seed", func(s *client.GameSetup) { s.Seed = 9 }, func(c *sim.Config) { c.Seed = 9 }},
 		{"medium", func(s *client.GameSetup) { s.Size = 1 }, func(c *sim.Config) { c.Freq = 64 }},
 		{"large", func(s *client.GameSetup) { s.Size = 2 }, func(c *sim.Config) { c.Freq = 80 }},
-		{"one planet", func(s *client.GameSetup) { s.Planets = 1 }, func(c *sim.Config) { c.Moon = false }},
+		{"one planet", func(s *client.GameSetup) { s.Planets = 1 }, func(c *sim.Config) { c.Moon, c.Bodies = false, 1 }},
 		{"three planets", func(s *client.GameSetup) { s.Planets = 3 }, func(c *sim.Config) { c.Bodies = 3 }},
 		{"all planets", func(s *client.GameSetup) { s.Planets = client.MaxPlanets }, func(c *sim.Config) { c.Bodies = sim.MaxBodies }},
 		{"3 players", func(s *client.GameSetup) { s.SetSlot(2, client.SlotAI) }, func(c *sim.Config) { c.Players = 3 }},
 		{"4 players", func(s *client.GameSetup) { s.SetSlot(3, client.SlotAI) }, func(c *sim.Config) { c.Players = 4 }},
-		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(*sim.Config) {}},
+		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},
 		{"double metal", func(s *client.GameSetup) { s.Metal = 1 }, func(c *sim.Config) { c.StartMetal = 3000 }},
 		{"full storage", func(s *client.GameSetup) { s.Metal = 2 }, func(c *sim.Config) { c.StartMetal = 20000 }},
 	}
@@ -58,10 +59,52 @@ func TestSetupDefaultHash(t *testing.T) {
 		return w.Hash()
 	}
 	cfg := setupConfig(testSetup(client.SlotYou, client.SlotAI), true)
+	cfg.Landing = false // G12: nobody plays during it, so there would be nothing to compare
 	plain := cfg
 	plain.StartMetal = 0
 	if a, b := run(cfg), run(plain); a != b {
 		t.Errorf("hash %x with the setup's Normal metal, %x without", a, b)
+	}
+}
+
+// A game from the setup screen opens with the landing phase (G12): the AIs
+// choose at once, the game waits for the player, and then everybody plays.
+func TestSetupLanding(t *testing.T) {
+	w, g, _ := newMatch(setupConfig(testSetup(client.SlotYou, client.SlotAI, client.SlotAI), true), true)
+	view := playerView(g, true)
+	for range 40 {
+		g.Step(nil)
+	}
+	s := view.Snapshot()
+	if !s.Landing.On || len(s.Units) != 0 || s.Landing.Zones[0].Chosen || !s.Landing.Zones[1].Chosen || !s.Landing.Zones[2].Chosen {
+		t.Fatalf("after 2 seconds: landing %v, %d units", s.Landing.On, len(s.Units))
+	}
+	z := s.Landing.Zones[0]
+	at := w.Bodies[0].Terrain.Cells[z.Cells[len(z.Cells)/2]]
+	g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: 1, Pos: at}})
+	if s = view.Snapshot(); s.Landing.On || len(s.Units) == 0 || s.Units[0].Pos.Norm().AngleTo(at) > 1e-9 {
+		t.Fatal("the commander didn't land where the player chose")
+	}
+	for range 1200 {
+		g.Step(nil)
+	}
+	built := map[protocol.PlayerID]int{}
+	for _, u := range w.Units {
+		built[u.Owner]++
+	}
+	if built[2] < 2 || built[3] < 2 {
+		t.Errorf("a minute after landing the AIs own %d and %d things, want more than a commander", built[2], built[3])
+	}
+}
+
+// Without AIs nobody chooses for the other players, so the game doesn't wait
+// for them.
+func TestSetupLandingWithoutAI(t *testing.T) {
+	w, g, _ := newMatch(setupConfig(testSetup(client.SlotYou, client.SlotAI), true), false)
+	z := w.SnapshotFor(1).Landing.Zones[0]
+	g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: 1, Pos: z.Spot}})
+	if w.Snapshot().Landing.On {
+		t.Fatal("the game waits for a player that isn't there")
 	}
 }
 

@@ -107,6 +107,15 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 	}
 }
 
+// observeOtherGhost records a remembered enemy structure on another body: the
+// AI sees nothing there once its builder is gone, and must not send the next
+// one to the turret that killed it.
+func (p *Player) observeOtherGhost(g protocol.GhostState) {
+	if o, d := p.outpost(g.Body), defs.Get(g.Def); o != nil && d != nil {
+		o.structs = append(o.structs, structure{g.ID, g.Def, g.Owner, g.Pos.Norm(), d.Radius, g.Built})
+	}
+}
+
 // landSpots is how many of o's metal spots are on land.
 func (o *outpost) landSpots() int {
 	n := 0
@@ -119,12 +128,16 @@ func (o *outpost) landSpots() int {
 }
 
 // target returns the body to expand to next: the first other body with a land
-// metal spot left where the AI has no builder and that it didn't lose
-// maxLanders landers on, or nil. Bodies are sorted by ID, so the moon comes
+// metal spot left where the AI has no builder, that it didn't lose maxLanders
+// landers on and that has a landing site away from the enemy, or nil. Bodies are sorted by ID, so the moon comes
 // first and the far ones after it (MP-1).
 func (p *Player) target() *outpost {
 	for i := range p.others {
-		if o := &p.others[i]; o.fabs == 0 && len(o.sent) < maxLanders && o.extractors < o.landSpots() {
+		o := &p.others[i]
+		if o.fabs > 0 || len(o.sent) >= maxLanders || o.extractors >= o.landSpots() {
+			continue
+		}
+		if _, ok := p.landingSite(o); ok {
 			return o
 		}
 	}
@@ -144,7 +157,7 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	if len(p.idleLanders) > 0 {
 		o := p.target()
 		for i := 0; o == nil && i < len(p.others); i++ { // none needs one: better there than idle
-			if p.others[i].landSpots() > 0 {
+			if _, ok := p.landingSite(&p.others[i]); ok {
 				o = &p.others[i]
 			}
 		}
@@ -182,9 +195,18 @@ func (p *Player) sendLanders(cmds []protocol.Command, o *outpost) []protocol.Com
 		Units: slices.Clone(p.idleLanders), Body: o.td.Body, Pos: site.Scale(o.td.Radius)})
 }
 
+// guarded reports whether an enemy structure (seen or remembered) stands
+// within outpostGuard of dir on o; armed counts only those that can shoot.
+func (p *Player) guarded(o *outpost, dir mathx.Vec3, armed bool) bool {
+	return slices.ContainsFunc(o.structs, func(s structure) bool {
+		return s.owner != p.id && (!armed || defs.Get(s.def).Weapon.Range > 0) &&
+			float64(s.dir.AngleTo(dir)*o.td.Radius) <= outpostGuard
+	})
+}
+
 // landingSite picks where a lander lands on o: the land metal spot with the
 // most other land metal spots within outpostCluster (ties go to the lower
-// cell index), skipping spots with an enemy structure within outpostGuard;
+// cell index), skipping spots with an enemy structure (seen or remembered) within outpostGuard;
 // then the lowest-index land neighbor of that spot that isn't a metal spot
 // (so the fabricator doesn't stand on its first build site), or the spot.
 func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
@@ -194,14 +216,7 @@ func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
 		if o.td.Water[s] {
 			continue
 		}
-		guarded := false
-		for _, st := range o.structs {
-			if st.owner != p.id && float64(st.dir.AngleTo(dir)*o.td.Radius) <= outpostGuard {
-				guarded = true
-				break
-			}
-		}
-		if guarded {
+		if p.guarded(o, dir, false) {
 			continue
 		}
 		n := 0
@@ -231,9 +246,16 @@ func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
 
 // outpostBuild picks what an idle builder at from builds on o: extractors
 // on free metal spots within outpostWalk (nearest first), with one turret
-// near the outpost's extractors once it has outpostTurretAt of them.
+// near the outpost's extractors once it has outpostTurretAt of them, then the
+// spots farther off. It keeps away from enemy turrets.
 func (p *Player) outpostBuild(o *outpost, from mathx.Vec3) (protocol.DefID, mathx.Vec3, bool) {
 	v := p.view(o, from)
+	v.td.MetalSpots = nil // without those an enemy turret would kill the builder at
+	for _, s := range o.td.MetalSpots {
+		if !p.guarded(o, o.td.Cells[s], true) {
+			v.td.MetalSpots = append(v.td.MetalSpots, s)
+		}
+	}
 	if o.extractors < outpostTurretAt || o.turrets >= outpostTurrets {
 		if dir, ok := v.spotSite(from, math.Inf(1), outpostWalk); ok {
 			return defs.MetalExtractor, dir, true
@@ -246,8 +268,10 @@ func (p *Player) outpostBuild(o *outpost, from mathx.Vec3) (protocol.DefID, math
 			return defs.DefenseTurret, dir, true
 		}
 	}
-	if dir, ok := v.spotSite(from, math.Inf(1), outpostWalk); ok {
-		return defs.MetalExtractor, dir, true
+	for _, walk := range []float64{outpostWalk, math.MaxFloat64} {
+		if dir, ok := v.spotSite(from, math.Inf(1), walk); ok {
+			return defs.MetalExtractor, dir, true
+		}
 	}
 	return "", mathx.Vec3{}, false
 }
