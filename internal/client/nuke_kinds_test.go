@@ -70,7 +70,8 @@ func TestMissileKinds(t *testing.T) {
 		{true, false, true, false, "own planet", false},
 		{false, true, true, false, "Tab", false},
 		{false, true, false, true, "IPBM: click", true},
-		{true, true, true, true, "any planet", true},
+		{true, true, true, true, "MISSILE: click", true},
+		{true, true, true, false, "None of these", false}, // an ICBM on 1, an IPBM on 2, aimed at 2
 	} {
 		if s, ok := launchHint(c.here, c.across, c.over, c.canGo); !strings.Contains(s, c.want) || ok != c.ok {
 			t.Errorf("%+v: hint %q", c, s)
@@ -103,7 +104,7 @@ func TestAcrossWarning(t *testing.T) {
 		}
 		prev = s
 	}
-	want := []string{"ENEMY IPBM LAUNCHED, bound for moon 2", "IPBM coming down on moon 2"}
+	want := []string{"ENEMY IPBM LAUNCHED, bound for moon 2", "ENEMY IPBM coming down on moon 2"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("warnings %q, want %q", got, want)
 	}

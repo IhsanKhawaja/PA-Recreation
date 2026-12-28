@@ -87,12 +87,14 @@ func launchLabel(here, across bool) string {
 // cursor, over whether there is one.
 func launchHint(here, across, over, canGo bool) (string, bool) {
 	switch {
-	case over && !canGo && across && !here:
+	case over && !canGo && across && here:
+		return "None of these missiles goes to this planet", false
+	case over && !canGo && across:
 		return "An IPBM only hits other planets: press Tab to go to one", false
 	case over && !canGo:
 		return "An ICBM stays on its own planet", false
 	case across && here:
-		return "MISSILE: click where it comes down, on any planet (Esc cancels)", true
+		return "MISSILE: click where it comes down (Esc cancels)", true
 	case across:
 		return "IPBM: click where it comes down (Esc cancels)", true
 	}

@@ -132,7 +132,11 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			}
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
 		} else if p.To != 0 && p.Body == p.To && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
-			raise(alertNuke, name(missileOf(p.From, true, catalog))+" coming down on "+bodyLabel(p.To, curr), protocol.UnitState{Body: p.Body, Pos: p.Pos})
+			text := name(missileOf(p.From, true, catalog)) + " coming down on " + bodyLabel(p.To, curr)
+			if p.Owner != me {
+				text = "ENEMY " + text
+			}
+			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
 		}
 	}
 	t.expire(curr.Tick)

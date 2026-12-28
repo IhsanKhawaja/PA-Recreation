@@ -570,7 +570,7 @@ Read on palobby.com, 2026-12-28.
 |---|---|---|---|---|---|---|
 | Doomsday Silo | `nuke_launcher` | Nuclear Missile Launcher | 14,400 | 1,500 | Builds either missile at 90 metal a second, holds one, and launches it | PA has one missile for every planet |
 | ICBM | `nuke_missile` | its missile | 30,000 | | Anywhere on the silo's own planet, and only there. 33,000 damage within 125 of where it lands, falling to 0 at 150, friends too; flies at 75 | PA's leaves burning ground |
-| IPBM | `nuke_missile_ip` | its missile | 30,000 | | Anywhere on every other planet and moon, and only there. The same blast. Rises at 75, crosses space at 150 like landers, comes straight down at 75 from at least 150 up | ours: Ihsan split PA's missile in two |
+| IPBM | `nuke_missile_ip` | its missile | 30,000 | | Anywhere on every other planet and moon, and only there. The same blast. Rises at 75 to orbit, at least 150 up, crosses space at 150 like landers, comes straight down at 75 | ours: Ihsan split PA's missile in two |
 | Aegis Battery | `anti_nuke_launcher` | Anti-Nuke Launcher | 12,000 | 3,500 | Holds 3 interceptors, built at 60 metal a second; shoots down every enemy missile that comes within 300; radar 310 | |
 | Interceptor | `interceptor` | its interceptor | 5,000 | | One takes out one missile; flies at 1,500 | |
 

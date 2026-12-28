@@ -9,7 +9,7 @@ import (
 // Missiles for other planets: the silo's IPBM (defs.Def.Interplanetary), which
 // can't be sent to a spot on the planet it stands on. It flies in three legs:
 //
-//   - legRise: straight up from the silo to the orbit sphere, as a shot on its body;
+//   - legRise: straight up from the silo to its orbit or higher, as a shot on its body;
 //   - legSpace: Body 0 and system coordinates, toward a point high above its spot,
 //     the way units in transit fly (transfer.go): it aims anew every tick,
 //     because bodies move, and goes around the ones in its way;
@@ -28,11 +28,11 @@ const (
 // landers and transports.
 const acrossSpeed = 150
 
-// acrossDrop is the least height it comes down from: two seconds, for the
-// batteries there. Orbits around small moons are lower than that.
+// acrossDrop is the least height it rises to and comes down from: two seconds,
+// for the batteries there. Orbits around small moons are far lower than that.
 const acrossDrop = 150
 
-// overhead is how far from b's middle an IPBM leaves space and turns down.
+// overhead is how far from b's middle an IPBM leaves b for space, or space for b.
 func overhead(b *Body) float64 { return math.Max(OrbitRadius(b), b.Radius+acrossDrop) }
 
 // launchAcross fires u's IPBM at the enemy or the spot c names on another body.
@@ -55,7 +55,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 	w.nextProjID++
 	p := Projectile{
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Body: u.Body,
-		Pos: muzzle, Aim: muzzle.Norm().Scale(OrbitRadius(from)), Speed: wp.ProjectileSpeed, Damage: wp.Damage,
+		Pos: muzzle, Aim: muzzle.Norm().Scale(overhead(from)), Speed: wp.ProjectileSpeed, Damage: wp.Damage,
 		Cell: u.Cell, From: u.Def, Special: true,
 		To: to, Leg: legRise, Dest: at, Drift: w.rootBody(from).Vel,
 	}
@@ -64,7 +64,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 	u.spend()
 }
 
-// fly moves p through space for one tick, out of the orbit it has risen to and
+// fly moves p through space for one tick, out of the sky it has risen into and
 // into the sky over its spot.
 func (w *World) fly(p *Projectile) {
 	if p.Leg == legRise {

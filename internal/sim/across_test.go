@@ -205,3 +205,42 @@ func TestIPBMDeterminism(t *testing.T) {
 		t.Error("Hash ignores where it is going")
 	}
 }
+
+// From a small moon it rises high enough for a battery there to stop it, and for
+// everybody to see it first.
+func TestIPBMRisesFromMoons(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Bodies = 4
+	for id := protocol.BodyID(2); id <= 4; id++ {
+		for _, armed := range []bool{false, true} {
+			w := New(cfg)
+			b := w.Body(id)
+			c := 0
+			for b.Terrain.Water[c] {
+				c++
+			}
+			up := b.Terrain.Cells[c].Norm()
+			silo := spawnOn(t, w, defs.NukeLauncher, 1, id, up)
+			silo.load(defs.Get(defs.NukeAcross))
+			d, _ := advance(up, defaultForward(up), 100/b.Radius)
+			bat := spawnOn(t, w, defs.AntiNuke, 2, id, d)
+			if armed {
+				bat.load(defs.Get(defs.Interceptor))
+			}
+			launchAt(w, silo, 1, mathx.V3(0, 1, 0))
+			rise, low, was := 0, 0, 0.0
+			for len(w.Projectiles) > 0 && w.Projectiles[0].Body == id && w.Projectiles[0].Special {
+				if r := w.Projectiles[0].Pos.Len(); r < was {
+					low++
+				} else {
+					was = r
+				}
+				rise++
+				w.Step(nil)
+			}
+			if low > 0 || !armed && rise < TickRate || armed && (rise < 3 || bat.Ammo != 0) {
+				t.Errorf("body %d, armed %v: on its way up for %d ticks, down for %d, %d interceptors left", id, armed, rise, low, bat.Ammo)
+			}
+		}
+	}
+}

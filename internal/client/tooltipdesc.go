@@ -66,7 +66,7 @@ var tooltipDescs = map[protocol.DefID]string{
 	"radar_adv":           "Shows enemies on most of the planet. Uses a lot of energy.",
 	"anti_orbital_turret": "Shoots satellites out of orbit, and nothing else.",
 	"missile_tower":       "Long-range missiles against land, sea and orbit. Needs somebody or a radar to spot for it.",
-	"nuke_launcher":       "Builds one huge missile at a time: an ICBM for its own planet, or an IPBM for another one.",
+	"nuke_launcher":       "Builds one huge missile at a time: an ICBM for its own planet, or an IPBM for another one if there is one.",
 	"nuke_missile":        "Intercontinental: lands anywhere on its own planet and destroys everything around, your own units too. Everybody sees it coming.",
 	"nuke_missile_ip":     "Interplanetary: flies to any other planet and destroys everything around where it lands. Everybody sees it coming.",
 	"anti_nuke_launcher":  "Shoots down enemy missiles by itself. Has to build its own first. Has radar.",
