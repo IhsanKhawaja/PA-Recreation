@@ -91,6 +91,8 @@ const (
 	waveIncome     = 60.0
 	earlyUnits     = 12    // combat units before Scrappers get rare (pick)
 	scrapperEvery  = 6     // ... to every this many-th
+	closeEvery     = 6     // every this many-th unit is one that fights up close
+	closeReach     = 70.0  // which means a weapon range below this
 	wantFabs       = 2     // fabricators per AI (the commander builds too)
 	maxFactories   = 6     // land factories, more only for income above what these spend (factoryCap)
 	stockTime      = 120.0 // a stockpile above the usual capacity should be spent in this many seconds
@@ -264,7 +266,21 @@ func dpsOf(d *defs.Def) float64 {
 	if d.Weapon.Range <= 0 || d.Weapon.Reload <= 0 {
 		return 0
 	}
+	if d.Weapon.SelfDestruct { // one shot, not one after the other
+		return d.Weapon.Damage / selfDestructSpan
+	}
 	return d.Weapon.DPS()
+}
+
+// selfDestructSpan is over how many seconds the one shot of a unit that blows
+// itself up counts in comparing strengths: about as long as a tank fights.
+const selfDestructSpan = 15
+
+// antiAir reports whether def counts as anti-air (myAA): it can hit aircraft,
+// and isn't a light land unit that marches with the waves anyway (the Ripper).
+func antiAir(def protocol.DefID) bool {
+	d := defs.Get(def)
+	return canHit(def, protocol.LayerAir) && !(d.Layer == protocol.LayerLand && canHit(def, protocol.LayerLand) && !d.Advanced)
 }
 
 // order records an order the AI is about to send. orders is set to 1 so the
@@ -529,7 +545,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 						if qd.Advanced {
 							p.advFabs++
 						}
-					} else if canHit(q, protocol.LayerAir) {
+					} else if antiAir(q) {
 						p.myAA++ // queued anti-air counts, so wantAA doesn't over-order
 					}
 					if canHit(q, protocol.LayerOrbital) {
@@ -570,7 +586,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 				if u.Layer == protocol.LayerOrbital {
 					p.myOrbital++
 				}
-				if canHit(u.Def, protocol.LayerAir) {
+				if antiAir(u.Def) {
 					p.myAA++
 				}
 				if canHit(u.Def, protocol.LayerOrbital) {
@@ -1086,11 +1102,25 @@ func (p *Player) nextFactory() protocol.DefID {
 // pick is the next combat unit among those a factory can make: each in turn,
 // but after the first few of a match only every scrapperEvery-th from a bot
 // factory is a Scrapper. They win early raids and die in a battle line (AI-6).
+// The basic units that have to get close to do anything are for variety, every
+// closeEvery-th: Lobbers and tanks kill more for their metal.
 func (p *Player) pick(combat []protocol.DefID) protocol.DefID {
+	near := slices.DeleteFunc(slices.Clone(combat), func(id protocol.DefID) bool { return !fightsClose(id) })
+	combat = slices.DeleteFunc(slices.Clone(combat), fightsClose)
+	if len(near) > 0 && (len(combat) == 0 || p.produced%closeEvery == closeEvery-1) {
+		return near[p.produced/closeEvery%len(near)]
+	}
 	if p.produced >= earlyUnits && len(combat) > 1 && combat[0] == defs.BotRaider && p.produced%scrapperEvery != 0 {
 		combat = combat[1:]
 	}
 	return combat[p.produced%len(combat)]
+}
+
+// fightsClose reports whether def is a basic unit with less reach than a
+// Scrapper (Arclight, Kiln).
+func fightsClose(def protocol.DefID) bool {
+	d := defs.Get(def)
+	return !d.Advanced && d.Layer == protocol.LayerLand && d.Weapon.Range < closeReach
 }
 
 // wantEscort reports whether the AI should build an escort for its
@@ -1227,7 +1257,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			}
 			switch {
 			case d != nil && d.CanTransfer:
-				if lander == "" {
+				if lander == "" && d.LandsAs != "" {
 					lander = id // a transport: only for moon expansion (T16)
 				}
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
@@ -1249,6 +1279,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				// while the economy is established (T9c).
 				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady()) {
 					continue
+				}
+				if d.Weapon.SelfDestruct {
+					continue // its waves are too slow and too spread out for these
 				}
 				if canHit(id, protocol.LayerLand) {
 					combat = append(combat, id)

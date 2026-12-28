@@ -221,6 +221,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Titans**: a structure def with `Def.Becomes` (the frame, on an advanced fabricator's menu) is built like any
   other; `World.become` turns the finished one into the unit, keeping its ID. Model, icon and tooltip show the titan.
   `Weapon.Stomp` goes off under its own unit and only splashes: a shot straight down that can hit nothing on its way.
+  With `SelfDestruct` the unit dies of it, without a wreck (the Firecracker); `goesOff` holds it back on a plain
+  move and when others have just gone off for the same target. A radar the income couldn't run at all is off and
+  costs nothing (`powers`).
 - **Wreckage** (`wreck.go`, R6): `removeDead` turns what dies into a `Wreck` with the unit's ID and half its metal
   (less overkill; unfinished: its share; none for deleted structures or orbit). Wrecks block nothing and stay
   until reclaimed; past `MaxWrecks` (4,000) the smallest go. `CmdReclaim` names one, or a circle (nearest first);
@@ -492,6 +495,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   move, attack-move, patrol, attack or build order on another body, breadth first over the pairs, for units that can
   walk there. A teleporter that dies or loses its link takes the orders behind it along (`cutOrders`). The client's
   side is `teleporter.go` (clicks, hints) and `teleportfx.go` (light, flash).
+- **Transports** (`transport.go`, TP-2): a unit with `Def.Carries` picks up one own land unit up to that radius
+  (`OrderLoad`), sets it down (`OrderUnload`) or takes it to another body (`CmdTransfer`, set down on arrival). The load
+  stays in `World.Units` with `aboard` set and Body 0, so it counts as `InTransit`: nothing targets it and it takes no
+  orders. It dies with the transport (`loseCargo`). The client hangs it in the bay (`carryCargo`).
 - **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (today only the
   **Orbital Lander**, launcher hotkey T) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
   destination and `Pos` a planet-local point on it. Accepted only for a finished transfer unit, to an existing

@@ -197,6 +197,29 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 120, 10, ids...)
 		s.look(-90, 260, -150, 62, 14)
 	}},
+	// The rest of the basic roster in a fight (R7).
+	{"skirmish", func(s *stage) {
+		var ids []protocol.EntityID
+		put := func(def protocol.DefID, n int, x, dz float64) {
+			for i := range n {
+				ids = append(ids, s.put(def, s.me, x, (float64(i)-float64(n-1)/2)*dz, 60, 0))
+			}
+		}
+		put(defs.VehicleInferno, 4, 26, 17)
+		put(defs.BotTesla, 6, 2, 13)
+		put(defs.VehicleRaider, 6, -14, 14)
+		put(defs.BotAA, 4, -28, 14)
+		put(defs.BotBomb, 5, 12, 18)
+		s.put(defs.VehicleScout, s.me, -40, -20, 60, 0)
+		s.put(defs.AirScout, s.me, 20, -30, 80, 0)
+		s.put(defs.EnergyStorage, s.me, -120, 40, 0, 0)
+		s.w.Player(s.me).Energy.Stored = 20000
+		for i := range 18 {
+			s.put([]protocol.DefID{defs.VehicleInferno, defs.VehicleTank, defs.VehicleInferno}[i/6], s.enemy, 58+float64(i/6)*17, float64(i%6)*17-42, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 110, 0, ids...)
+		s.look(24, 92, -112, 44, 2)
+	}},
 	// Thunderheads over a column.
 	{"storm", func(s *stage) {
 		var ids []protocol.EntityID
@@ -242,6 +265,22 @@ var stages = []struct {
 		s.play(16)
 	}},
 	// Two linked teleporters, and a column walking through the near one.
+	{"airlift", func(s *stage) {
+		// Orbital transports bring tanks over from the other side.
+		var ids []protocol.EntityID
+		for i := range 5 {
+			x, z := -40-float64(i%3)*24, float64(i)*26-52
+			tr, load := s.put(defs.OrbitalTransport, s.me, x, z, 200, z), s.put([]protocol.DefID{defs.VehicleTank, defs.VehicleFlame, defs.BotSniper}[i%3], s.me, x, z, 200, z)
+			s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdLoad, Units: []protocol.EntityID{tr}, Target: load}})
+			ids = append(ids, tr)
+		}
+		s.play(1)
+		s.order(protocol.CmdMove, s.me, 160, 0, ids...)
+		b := s.w.Bodies[0]
+		r := sim.OrbitRadius(b)
+		client.StageCam = &[2]mathx.Vec3{s.dir(62, -62).Scale(r + 46), s.dir(-8, -4).Scale(r - 4)}
+		s.play(0.6)
+	}},
 	{"gate", func(s *stage) {
 		near := s.put(defs.Teleporter, s.me, -52, -6, -200, -6)
 		far := s.put(defs.Teleporter, s.me, 66, 22, 20, -120)

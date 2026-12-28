@@ -160,6 +160,10 @@ type Def struct {
 	CanTransfer   bool
 	TransferSpeed float64        // world units per second in transit
 	LandsAs       protocol.DefID // "" = stays in orbit on arrival
+
+	// Carries (sim/transport.go) is the radius of the biggest land unit this
+	// transport can carry, one at a time. 0 = it carries nothing.
+	Carries float64
 }
 
 // Weapon is a unit's single weapon (sim/combat.go). Range 0 means no weapon.
@@ -194,6 +198,9 @@ type Weapon struct {
 	// Stomp marks a weapon that goes off under its own unit, whatever it aims
 	// at: only its splash reaches anybody. It needs no aiming.
 	Stomp bool
+
+	// SelfDestruct marks a Stomp that its unit doesn't survive.
+	SelfDestruct bool
 
 	// Burst (R2b) is how many shots one trigger pull fires, BurstGap seconds
 	// apart, before the Reload (0 and 1 both mean single shots).
@@ -293,6 +300,17 @@ const (
 	NavalMissile       protocol.DefID = "missile_ship"
 	NavalBattleship    protocol.DefID = "battleship"
 
+	// The rest of the basic roster (R7).
+	BotTesla       protocol.DefID = "bot_tesla"
+	BotAA          protocol.DefID = "bot_aa"
+	BotBomb        protocol.DefID = "bot_bomb"
+	VehicleRaider  protocol.DefID = "attack_vehicle"
+	VehicleInferno protocol.DefID = "tank_armor"
+	VehicleScout   protocol.DefID = "land_scout"
+	AirScout       protocol.DefID = "air_scout"
+	NavalScout     protocol.DefID = "sea_scout"
+	AdvRadar       protocol.DefID = "radar_adv"
+
 	// Titans, and the frames they are built in (Def.Becomes).
 	BotTitan          protocol.DefID = "titan_bot"
 	VehicleTitan      protocol.DefID = "titan_vehicle"
@@ -305,6 +323,8 @@ const (
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
 	OrbitalLaser    protocol.DefID = "orbital_laser"
 	OrbitalLander   protocol.DefID = "orbital_lander"
+
+	OrbitalTransport protocol.DefID = "orbital_transport"
 )
 
 // structureMenu is what the commander can build.
@@ -322,7 +342,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, AdvRadar}
 
 func menu(base []protocol.DefID, more ...protocol.DefID) []protocol.DefID {
 	return append(slices.Clone(base), more...)
@@ -465,28 +485,28 @@ var All = []Def{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "o",
 		Radius: 14, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds:       []protocol.DefID{BotFabricator, BotRaider, BotHeavy},
+		Builds:       []protocol.DefID{BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb},
 		VisionRadius: 100,
 	},
 	{
 		ID: VehicleFactory, Name: "Vehicle Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "v",
 		Radius: 15, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds:       []protocol.DefID{VehicleFabricator, VehicleAA, VehicleTank},
+		Builds:       []protocol.DefID{VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleScout},
 		VisionRadius: 100,
 	},
 	{
 		ID: AirFactory, Name: "Air Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "i",
 		Radius: 15, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds:       []protocol.DefID{AirFabricator, AirFighter, AirBomber},
+		Builds:       []protocol.DefID{AirFabricator, AirFighter, AirBomber, AirScout},
 		VisionRadius: 100,
 	},
 	{
 		ID: NavalFactory, Name: "Naval Factory", Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "n",
 		Radius: 16, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 20, EnergyPerMetal: 40,
-		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer},
+		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout},
 		VisionRadius: 100,
 	},
 
@@ -544,14 +564,14 @@ var All = []Def{
 		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotFabricator, BotRaider, BotHeavy},
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb},
 		VisionRadius: 110,
 	},
 	{
 		ID: AdvVehicleFactory, Name: "Advanced Vehicle Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFabricator, VehicleAA, VehicleTank},
+		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleScout},
 		VisionRadius: 100,
 	},
 
@@ -559,14 +579,14 @@ var All = []Def{
 		ID: AdvAirFactory, Name: "Advanced Air Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvAirFabricator, AirGunship, AdvAirFighter, AdvAirBomber, AirFabricator, AirFighter, AirBomber},
+		Builds:       []protocol.DefID{AdvAirFabricator, AirGunship, AdvAirFighter, AdvAirBomber, AirFabricator, AirFighter, AirBomber, AirScout},
 		VisionRadius: 100,
 	},
 	{
 		ID: AdvNavalFactory, Name: "Advanced Naval Factory", Advanced: true, Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 23, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 60, EnergyPerMetal: 29.2,
-		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalFabricator, NavalFrigate, NavalDestroyer},
+		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout},
 		VisionRadius: 100,
 	},
 
@@ -820,6 +840,83 @@ var All = []Def{
 		VisionRadius: 200,
 	},
 
+	// The rest of the basic roster (R7). PA: Spark, Stinger, Boom, Stryker,
+	// Inferno, Skitter, Firefly, Piranha.
+	{
+		ID: BotTesla, Name: "Arclight", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "z",
+		Radius: 4.5, MaxHealth: 130, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(105, 0),
+		Weapon: Weapon{Damage: 160, Range: 67.5, Reload: 2, ProjectileSpeed: 180, TargetLayers: surface, Splash: 60, SplashRadius: 10, SplashFull: 5, EnergyPerShot: 200,
+			Muzzle: Muzzle{Height: 5, Forward: 5.1}},
+		SightRange:   88,
+		VisionRadius: 120,
+	},
+	{
+		ID: BotAA, Name: "Needler", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "v",
+		Radius: 3.5, MaxHealth: 55, Speed: 18, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(110, 0),
+		Weapon:       Weapon{Damage: 30, Range: 75, Reload: 1.9, ProjectileSpeed: 260, TargetLayers: airOnly, Burst: 2, BurstGap: 0.1, Muzzle: Muzzle{Height: 6.4, Forward: 1.85, Side: 1.9}},
+		SightRange:   98,
+		VisionRadius: 100,
+	},
+	// Boom: runs up and blows itself up. PA's range is 10; ours goes closer, so
+	// that big targets get the full damage too. The slow shot is seen, once.
+	{
+		ID: BotBomb, Name: "Firecracker", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "x",
+		Radius: 2.5, MaxHealth: 20, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(45, 0),
+		Weapon:       Weapon{Damage: 600, Range: 4, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 600, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
+		SightRange:   50,
+		VisionRadius: 50,
+	},
+	{
+		ID: VehicleRaider, Name: "Ripper", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "v",
+		Radius: 4, MaxHealth: 60, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(55, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 15, Range: 80, Reload: 0.5, ProjectileSpeed: 140, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 3.9, Pivot: -1.1, Forward: 4.1, Side: 0.4}},
+		SightRange:   104,
+		VisionRadius: 110,
+	},
+	{
+		ID: VehicleInferno, Name: "Kiln", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "n",
+		Radius: 7, MaxHealth: 1000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(225, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 100, Range: 20, Reload: 0.25, ProjectileSpeed: 100, TargetLayers: surface, Muzzle: Muzzle{Height: 5.6, Pivot: 0.85, Forward: 6.35}},
+		SightRange:   70,
+		VisionRadius: 100,
+	},
+	{
+		ID: VehicleScout, Name: "Skimmer", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "t",
+		Radius: 3.5, MaxHealth: 10, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(75, 0),
+		VisionRadius: 200,
+	},
+	{
+		ID: AirScout, Name: "Gnat", Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "t",
+		Radius: 3, MaxHealth: 85, Speed: 90, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(100, 0),
+		VisionRadius: 250,
+	},
+	{
+		ID: NavalScout, Name: "Minnow", Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "t",
+		Radius: 5, MaxHealth: 150, Speed: 18, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 20, Range: 105, Reload: 0.5, ProjectileSpeed: 130, TargetLayers: surface, Muzzle: Muzzle{Height: 1.9, Pivot: 2.3, Forward: 2.35}},
+		SightRange:   137,
+		VisionRadius: 150,
+	},
+	// PA's T2 radar: twice the basic one's reach. Out of letters for its menu:
+	// click only.
+	{
+		ID: AdvRadar, Name: "Advanced Radar", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  9, MaxHealth: 1500, Cost: cost(2400, 0),
+		RadarRadius: 900, EnergyUse: 4000, VisionRadius: 300,
+	},
+
 	// Titans. PA: Atlas, Ares, Zeus. An advanced fabricator of the class builds
 	// one in place (the frame), at 30,000 metal, and it walks or flies off.
 	{
@@ -884,7 +981,7 @@ var All = []Def{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
 		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 30, EnergyPerMetal: 33.3, // PA orbital launcher rate (palobby factories table); orbital factory E/M ratio
-		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander},
+		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander, OrbitalTransport},
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
@@ -910,6 +1007,14 @@ var All = []Def{
 		Chassis: protocol.ChassisOrbital, Hotkey: "t",
 		Radius: 6, MaxHealth: 150, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
 		CanTransfer: true, TransferSpeed: 150, LandsAs: BotFabricator,
+	},
+	// Orbital Transport = PA's Astraeus (200 m, 150 HP, speed 50): one unit
+	// there, and back. It lifts everything on land but titans.
+	{
+		ID: OrbitalTransport, Name: "Orbital Transport", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "g",
+		Radius: 7, MaxHealth: 150, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
+		CanTransfer: true, TransferSpeed: 150, Carries: 10,
 	},
 }
 
@@ -959,7 +1064,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -1076,6 +1181,9 @@ func Validate() error {
 			if bd.Cost.Metal <= 0 {
 				return fmt.Errorf("%s: buildable, so its cost %+v must be positive", b, bd.Cost)
 			}
+			if bd.Hotkey == "" && bd.Kind == protocol.DefStructure {
+				continue // click only: the structures' menus are out of letters
+			}
 			if len(bd.Hotkey) != 1 || bd.Hotkey[0] < 'a' || bd.Hotkey[0] > 'z' {
 				return fmt.Errorf("%s: hotkey %q must be one lowercase letter", b, bd.Hotkey)
 			}
@@ -1119,6 +1227,9 @@ func checkWeapon(d *Def) error {
 	}
 	if w.Stomp && (w.SplashFull <= 0 || w.ProjectileSpeed <= 0 || w.TargetLayers.Has(protocol.LayerAir) || w.TargetLayers.Has(protocol.LayerOrbital)) {
 		return fmt.Errorf("%s: a stomp needs splash and a projectile, and stays on the ground", d.ID)
+	}
+	if w.SelfDestruct && !w.Stomp {
+		return fmt.Errorf("%s: a unit that blows itself up does it with a stomp", d.ID)
 	}
 	if d.Kind == protocol.DefStructure && !d.Turreted {
 		return fmt.Errorf("%s: armed structures cannot turn, so their weapon must be Turreted", d.ID)

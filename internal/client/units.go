@@ -64,6 +64,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		v.speed, v.turn, v.backward = speed, turn, backward
 		out = append(out, v)
 	}
+	carryCargo(out)
 	return out
 }
 
@@ -121,7 +122,7 @@ func (a *App) drawUnits() {
 	a.unitR.draw(a.units)
 	// Units in transit between bodies are tiny at system scale: ring them.
 	for i := range a.units {
-		if v := &a.units[i]; v.state.Body == 0 {
+		if v := &a.units[i]; v.state.Body == 0 && v.state.Aboard == 0 {
 			rl.DrawSphereWires(vec(v.center), float32(transitMarker), 6, 8, teamColors[int(v.state.Owner)%len(teamColors)])
 		}
 	}
@@ -137,7 +138,7 @@ func (a *App) pickUnit(origin, dir mathx.Vec3) (int, float64) {
 	best, bestT := -1, 0.0
 	for i := range a.units {
 		v := &a.units[i]
-		if v.state.Body != a.focus && v.state.Body != 0 { // in-transit units are pickable by their marker
+		if v.state.Aboard != 0 || v.state.Body != a.focus && v.state.Body != 0 { // in-transit units are pickable by their marker
 			continue
 		}
 		if t, ok := geo.RaySphere(origin, dir, v.center, pickRadius(v)); ok && (best < 0 || t < bestT) {

@@ -1559,9 +1559,23 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Checked:** AI against AI on six planets (small, wet, large, dry, flat, poor in metal), 8 games each: 47 of 48 finished within 33 minutes, the last on the largest planet didn't.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - The rest of the basic roster (R7)
+- **Task:** the eight first-tier units of Planetary Annihilation that were missing from the four basic factories, and its big radar.
+- **Worked:** the Colossus's stomp plus one flag gives the bot that blows itself up.
+- **Measured:** 80 matches of an AI with these units against one without: 39 to 41, so they make armies more varied and not weaker. A fresh review counted shots first: with the menus simply cycled, half the bot metal went into Arclights that fired less than once each before they died.
+- **Went wrong / limits:** the build menu of the advanced fabricators has run out of letters.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 13:30 — TP-1: teleporters
 - **Session/branch:** sim/teleporter (cloud thread)
 - **What was built:** Two linked teleporters carry land units between planets, and an order on another planet leads through them by itself, over two pairs if it takes two.
 - **What worked:** The walk is an ordinary order in the queue with the orders for the other side behind it, so building, patrolling and attacking over there needed next to nothing. Games without teleporters have the same hashes as before.
 - **What went wrong:** Nearly every letter is taken. The teleporter shares D with the commander's Uber Cannon, so the commander can't build it.
+- **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 13:50 — TP-2: the orbital transport
+- **Session/branch:** sim/transport (cloud thread)
+- **What was built:** A transport that carries one land unit between planets or across one, and comes back. The load hangs visibly between its clamps.
+- **What worked:** A unit aboard is on no body, which is what a lander in flight already was, so targeting, orders and fog needed no new rules.
+- **What went wrong:** Ten transports sent to one point push each other away from it and never all get there, so each sets its load down below itself once it is close.
 - **How I steered / corrected the agent:** none, overnight round.

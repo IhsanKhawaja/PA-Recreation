@@ -606,6 +606,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
     - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.
     - [ ] Follow-up: walking titans push small units aside and don't crush them; check in PA which it is.
+  - [x] **R7: the rest of the basic roster** 🔒👁. Bots: Arclight (lightning), Needler (anti-air), Firecracker (blows itself up). Vehicles: Ripper, Kiln (flamethrower), Skimmer (scout). Gnat (scout plane), Minnow (patrol boat). Advanced Radar, which reaches over four fifths of the default planet, for the advanced fabricators (no key: their menu is out of letters). `-demo-stage skirmish`.
+    - [ ] Follow-up: the AI builds no scouts, Firecrackers or radars.
+    - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
+    - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
@@ -622,8 +626,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TP-1): a factory's rally point can't lie behind a teleporter yet.
     - [ ] Follow-up (TP-1): units that follow another one stop when it goes through.
     - [ ] Follow-up (TP-1): in PA units can use an enemy's teleporter.
+  - [x] **TP-2: the orbital transport** 🔒👁. The Orbital Launcher builds it (G, 200 metal). It carries one land unit, titans excepted, and flies back for the next. With transports selected, right-click a unit to pick it up (several also take the ones next to it), the ground to set it down, or a spot on another planet to fly there and set it down. `-demo-stage airlift`.
+    - [ ] Follow-up (TP-2): a transport picks up and sets down from orbit at once; PA's comes down for it.
+    - [ ] Follow-up (TP-2): a transport sent to another planet before it has picked up its unit leaves empty; it should wait.
+    - [ ] Follow-up (TP-2): an enemy's transport doesn't show what it carries.
 
   **Decisions made overnight** (for Ihsan to review):
   - TP-1: as in PA, a pair is linked by hand, each end has one link, and the two together use 2,000 energy a second for as long as they are linked, also when nobody walks. They close when energy runs short, and units wait in front.
   - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon.
+  - TP-2: the Orbital Lander stays as it is, a one-way trip that brings its own fabricator for the same price. The transport is a unit of its own.
+  - TP-2: a right-click on the ground sets the load down, where PA has an unload command. A move with Q keeps it aboard.
   - TP-1: small units go through faster than big ones: 100 Scrappers in 13 seconds, 60 Bulwarks in 30.

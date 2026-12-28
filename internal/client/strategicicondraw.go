@@ -215,6 +215,16 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 			poly(6.5, P(-0.95*s, -0.45*s), P(0.9*s, -0.45*s))
 			poly(6.5, P(0.4*s, -0.95*s), P(0.95*s, -0.45*s))
 		}
+	case glyphEye:
+		rl.DrawRing(P(0, 0.85), u*1.2-grow/2, u*1.5+grow/2, 225, 315, 24, col)
+		rl.DrawRing(P(0, -0.85), u*1.2-grow/2, u*1.5+grow/2, 45, 135, 24, col)
+		dot(P(0, 0), 6)
+	case glyphBurst:
+		for i := range 4 {
+			a := float64(i) * math.Pi / 4
+			x, y := float32(math.Cos(a)), float32(math.Sin(a))
+			line(P(-x, -y), P(x, y), 5)
+		}
 	case glyphCrown:
 		line(P(-1, 0.75), P(1, 0.75), 6)
 		triangle(P(-1.1, -0.65), P(-0.95, 0.5), P(-0.1, 0.5), col)
@@ -226,6 +236,9 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 			line(P(0, -1.05), P(0.6, 0.5), 1)
 			line(P(1.1, -0.65), P(0.95, 0.5), 1)
 		}
+	case glyphCargo:
+		poly(6, P(-0.72, 0.3), P(-0.72, -0.62), P(0.72, -0.62), P(0.72, 0.3))
+		rl.DrawRectangleV(rl.NewVector2(cx-0.34*u-grow/2, cy-0.1*u-grow/2), rl.NewVector2(0.68*u+grow, 0.68*u+grow), col)
 	case glyphQuestion:
 		rl.DrawRing(P(0, -0.45), u*0.3-grow/2, u*0.75+grow/2, -200, 90, 24, col)
 		line(P(0, 0.25), P(0, 0.45), 8)

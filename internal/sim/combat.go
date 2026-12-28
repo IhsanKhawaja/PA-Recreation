@@ -517,11 +517,24 @@ func (w *World) updateCombat() {
 			if !aiming {
 				w.idleFacing(u)
 			}
-		} else if !aiming && w.face(u, w.Unit(c.target)) && c.cooldown == 0 && w.pay(u.Owner, &u.Def.Weapon) {
+		} else if !aiming && w.face(u, w.Unit(c.target)) && c.cooldown == 0 && w.goesOff(u) && w.pay(u.Owner, &u.Def.Weapon) {
 			w.fire(u, w.Unit(c.target))
 			c.cooldown = nextShot(&u.Def.Weapon, &c.burst)
 		}
 	}
+}
+
+// goesOff holds back a unit that would blow itself up (SelfDestruct): on a plain
+// move it passes everything but the target it was last ordered to attack, and
+// it saves itself when others have just gone off for the same target.
+func (w *World) goesOff(u *Unit) bool {
+	if !u.Def.Weapon.SelfDestruct {
+		return true
+	}
+	if len(u.Orders) > 0 && u.Orders[0].Kind == OrderMove && u.combat.target != u.combat.focus {
+		return false
+	}
+	return !w.doomed(w.Unit(u.combat.target), u.Owner)
 }
 
 // focusTarget returns u's focus target (C2) while it is still a valid target
@@ -896,6 +909,7 @@ func (w *World) damage(t *Unit, amount float64, by protocol.PlayerID) {
 // commander is removed like any unit; updateGameOver (gameover.go) then
 // eliminates its owner.
 func (w *World) removeDead() {
+	w.loseCargo() // transport.go
 	dead := w.deadScratch[:0]
 	for _, u := range w.Units {
 		if u.Health <= 0 {

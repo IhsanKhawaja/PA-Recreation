@@ -205,7 +205,7 @@ is the counter.
 
 | Unit | Tier | Cost | HP | Speed | Weapon / ability | Role |
 |---|---|---|---|---|---|---|
-| **Astraeus** | T1 | 200 | 150 | 50 | — | **Lander: carries one unit to another planet.** The basic way to expand. |
+| **Astraeus** | T1 | 200 | 150 | 50 | — | **Lander: carries one unit to another planet.** The basic way to expand. *Ours: the Orbital Transport (TP-2) and the one-way Orbital Lander.* |
 | **Avenger** | T1 | 300 | 50 | 65 | 40 DPS, range 100, orbital only | Orbital fighter. Controls the orbital layer. |
 | **Hermes** | T1 | 200 | 50 | 75 | — | Cheap **interplanetary scout probe.** Vision 200 (ground), 600 (orbital). |
 | **ARKYD** | T1 | 800 | 600 | 15 | Radar 600, vision 300 | Radar satellite. Reveals a large area. |
@@ -464,6 +464,20 @@ Aircraft, ships and the last two turrets (same day, same source):
 | Dreadnought | battleship (Leviathan) | 4800 | 6000 | 11 | 480 DPS, range 400, splash 200 in 7 | twelve shots in one burst instead of four turrets |
 | Flak Cannon | air_defense_adv | 900 | 2000 | | 192 DPS, range 120, splash in 20 | four 40 damage bursts are one of 160 |
 | Siege Cannon | artillery_long (Holkins) | 10,000 | 5000 | | 5000 every 15 s, range 600, 37,500 energy a shot | |
+
+The rest of the basic roster (R7, same day, same source):
+
+| Ours | PA (page id) | Metal | HP | Speed | Weapon | Vision | Notes |
+|---|---|---|---|---|---|---|---|
+| Arclight | bot_tesla (Spark) | 105 | 130 | 14 | 160 every 2 s, range 67.5, 60 within 10, 200 energy | 120 | |
+| Needler | bot_aa (Stinger) | 110 | 55 | 18 | 2 x 30 every 2 s, range 75, air only | 100 | missile speed 260 is a guess (PA's home in) |
+| Firecracker | bot_bomb (Boom) | 45 | 20 | 40 | blows itself up at 4 (PA: 10): 600 within 15 | 50 (PA 25) | closer than PA's, because our big targets lose damage at 10; full damage within 10 and the distance it goes for enemies (50) are guesses; the 1 energy is left out |
+| Ripper | attack_vehicle (Stryker) | 55 | 60 | 14 | 30 DPS, range 80, ground and air | 110 | |
+| Kiln | tank_armor (Inferno) | 225 | 1000 | 10 | 400 DPS, range 20 | 100 | |
+| Skimmer | land_scout (Skitter) | 75 | 10 | 25 | none | 200 | |
+| Gnat | air_scout (Firefly) | 100 | 85 | 90 | none | 250 | |
+| Minnow | sea_scout (Piranha) | 150 | 150 | 18 | 40 DPS, range 105 | 150 | PA's hovers over shallows too |
+| Advanced Radar | radar_adv | 2400 | 1500 | | radar 900, 4000 energy a second | 300 | |
 
 The titans (same day, same source):
 

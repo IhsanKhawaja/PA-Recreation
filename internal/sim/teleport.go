@@ -14,7 +14,8 @@ import (
 //
 // A pair uses EnergyUse at both ends from the moment both are finished. It is
 // open while the owner's energy covers all of its demand; units wait in front
-// of it otherwise.
+// of it otherwise. One that the owner's income couldn't run on its own stays
+// off and takes nothing, like a radar.
 //
 // Units use it with CmdTeleport, or by themselves: a move, attack-move, patrol,
 // attack or build order on another body goes through the nearest pairs that lead
@@ -101,7 +102,7 @@ func (w *World) updateGates() {
 			u.gate.busy--
 		}
 		p := w.player(u.Owner)
-		u.gate.open = w.paired(u) && p != nil && (!p.effSet || p.Eff.EnergyEff >= TeleportSupply)
+		u.gate.open = w.paired(u) && p != nil && p.powers(u.Def) && (!p.effSet || p.Eff.EnergyEff >= TeleportSupply)
 	}
 }
 
