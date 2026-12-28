@@ -101,6 +101,8 @@ type Player struct {
 	Eff    econ.Result
 	effSet bool // Eff was computed at least once
 
+	upkeep float64 // energy per second its finished units run on (R5), set with the income
+
 	// Energy its weapons used this tick, and the average per second over the
 	// last few seconds (R4, special.go). Read only by Snapshot, so not hashed.
 	shotEnergy, shotRate float64

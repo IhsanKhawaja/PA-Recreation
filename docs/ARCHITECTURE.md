@@ -177,6 +177,13 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `ai.Driver.SnapshotFor` fails closed: it panics if the wrapped sim can't filter (`CanFilter`).
   `StartPositions()` returns each player's start (known map info for the AI). Combat does not consult
   vision (see the TASKS follow-up).
+- **Radar** (`radar.go`, R5): `SnapshotFor(p)` fills `Blips`, the enemies on a body within `RadarRadius` of a
+  finished radar of p's (over the ground, like vision, but not scaled by `VisionScale`) that p does not see.
+  A blip is a body and a position: no ID, type or owner. Orbit is out of reach, and structures p remembers as
+  ghosts have none. `Def.EnergyUse` joins the builds in the economy's demand (`Player.upkeep`); below
+  `RadarSupply` (0.9) energy efficiency all of p's radars are off. The client draws blips as red diamonds
+  (`client/blips.go`) and a green outline around what the selected radars cover. Combat still doesn't consult
+  vision, so artillery fires at whatever is in range, seen or not.
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →

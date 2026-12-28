@@ -1380,3 +1380,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Task:** fifth fix after the horde test. High draws the scene twice from the sun, into a tight and a wide shadow map, and nearly everything went into both. Each lit pixel then read 12 points of one or both maps.
 - **Worked:** units, ground and plants now go only into the map that is asked about them, and the ground's night side into neither (`internal/client/lookcast.go`). In the shaders five points around the rim are read first, and the other seven only where those disagree, which is at the edges of shadows. Stills of the same moment match main's: 0.01% of the pixels differ by more than 8 of 255.
 - **Steering:** none during the task.
+
+## 2026-12-28 - R5: radar and the Artillery Turret
+- **Task:** third item of the Titans combat round, plus the structure that needs radar most.
+- **Worked:** blips are computed when a player's snapshot is made, from the radars it owns and the grid fog of war already keeps, so nothing new has to be simulated. A radar's energy use is one more request in the economy step, which throttles it like a build. PA's vision radii replace our 1.3 x weapon range.
+- **Went wrong / limits:** blips have no ID on purpose, so the client can only guess which one moved where between two ticks. The AI uses neither building yet.
+- **Steering:** none, overnight round.

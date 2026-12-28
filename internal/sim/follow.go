@@ -256,8 +256,7 @@ const assistReachMargin = FollowResume + 2
 // one-tick lag like B1's facing; the same value as the hashed
 // combat.buildFace). It is either an unfinished structure (factory false) or
 // a finished factory whose queue t was helping with (factory true). u helps
-// only if it is a finished builder that could build that structure itself
-// (its def is in u's Builds; for a factory, the factory's def), and the
+// only if it is a finished builder, like an assist order (startAssist), and the
 // target is its owner's, on its body. Otherwise nil: u just follows.
 //
 // Nothing about the assist is stored: the follow order stays as given, and
@@ -267,8 +266,7 @@ func (w *World) followAssist(u, t *Unit) (site *Unit, factory bool) {
 		return nil, false
 	}
 	s := w.Unit(t.building)
-	if s == nil || s.Owner != u.Owner || s.Body != u.Body || s.Def.Kind != protocol.DefStructure ||
-		!slices.Contains(u.Def.Builds, s.Def.ID) {
+	if s == nil || s.Owner != u.Owner || s.Body != u.Body || s.Def.Kind != protocol.DefStructure {
 		return nil, false
 	}
 	switch {

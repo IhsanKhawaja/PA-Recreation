@@ -28,6 +28,7 @@ type planetMesh struct {
 	cellCol   [][3]uint8     // band color per cell
 	fog       *fogMask       // local team's visibility, for fog shading (fog.go, G7); nil until the first update
 	vision    *visionOutline // selected units' sight outline cache (visionoutlinedraw.go, V9)
+	radar     *visionOutline // the same for their radar (R5)
 	liftHint  int32          // last cell liftLocal landed in: speeds up the next unit's lookup
 	decalHint int32          // last cell surfaceAt landed near: speeds up the next lookup
 }
