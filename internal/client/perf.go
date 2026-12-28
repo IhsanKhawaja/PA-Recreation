@@ -86,14 +86,13 @@ type PerfConfig struct {
 	Film []float64
 	// Select keeps every own unit selected.
 	Select bool
-	// Skip leaves these PerfParts out of the detailed looks, to find what they
-	// cost the graphics card.
+	// Skip leaves these PerfParts out of the picture, to find what they cost.
 	Skip []string
 }
 
 // PerfParts is what PerfConfig.Skip can leave out. wide is the wide shadow
 // map, glow the finish except its last step (its picture is not right, as the
-// contact shadows are left over).
+// contact shadows are left over). Without units there are no wrecks either.
 var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "wrecks", "effects", "glow"}
 
 // skips reports whether a timed run leaves part out of its frames.

@@ -562,8 +562,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
   **Decisions made overnight** (for Ihsan to review):
   - Stand-ins: small = Scrappers and Lobbers as they are; large = a light tank and a Lobber drawn 1.7 and 2 times as big; titans = the same two 2.5 and 3 times as big, with 9,000 health. The big ones exist only in the test.
-  - In a battle so big that a tick isn't ready in time, an order can take effect one tick (1/20 s) later than before.
-  - High draws 2 x 2 pixels per screen pixel only while it holds 60 FPS; below that the edges get a little less smooth.
+  - Once a tick takes more than 1.5 ms, the next one is worked out early, so an order given just before it can take effect one tick (1/20 s) later than before.
+  - High draws up to 2 x 2 pixels per screen pixel (fewer in a large window). Under 60 FPS it eases off when that helps, so edges get a little less smooth.
   - The ground is slightly less grainy than before, with paler sand and greener dry grass from high up.
   - Lighter models for big armies (#169) were built and dropped: they no longer gained anything.
 

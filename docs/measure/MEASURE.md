@@ -45,7 +45,7 @@ done
 
 # Ordinary matches between computer opponents: two armies, and four.
 G -demo-match 7.8 -fog=false -demo-sun 40 -look high -perf 20 -perf-out R/match-high.txt
-G -demo-match 9 -demo-players 4 -fog=false -demo-sun 40 -look high -perf 20 -perf-out R/match4-high.txt
+G -demo-match 7 -demo-players 4 -fog=false -demo-sun 40 -look high -perf 20 -perf-out R/match4-high.txt
 
 /tmp/simbench-horde -seed 5 -horde tiny,large,titans -ticks 800 > R/sim.txt
 ```
