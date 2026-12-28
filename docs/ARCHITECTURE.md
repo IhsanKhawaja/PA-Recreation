@@ -485,6 +485,13 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   the ground can shoot back. The Orbital Launcher is a land structure with `Builds`, so the factory queue
   machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI builds it late game or to counter enemy orbit
   (T9c, see AI opponent).
+- **Teleporters** (`teleport.go`, TP-1): `CmdLink` pairs two of a player's teleporters (`gateState.link`, always both
+  ways). A finished pair adds `EnergyUse` at both ends to the energy demand and is open while energy covers all of it.
+  `OrderTeleport` steers a land unit into the open end, which is no obstacle to it (`Unit.entering`), and
+  `updateTeleports` puts it out at the other one, where its next orders are. `reach` puts those walks in front of a
+  move, attack-move, patrol, attack or build order on another body, breadth first over the pairs, for units that can
+  walk there. A teleporter that dies or loses its link takes the orders behind it along (`cutOrders`). The client's
+  side is `teleporter.go` (clicks, hints) and `teleportfx.go` (light, flash).
 - **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (today only the
   **Orbital Lander**, launcher hotkey T) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
   destination and `Pos` a planet-local point on it. Accepted only for a finished transfer unit, to an existing

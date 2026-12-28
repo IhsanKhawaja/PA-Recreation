@@ -257,8 +257,8 @@ var stages = []struct {
 		}
 		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdLink, Units: []protocol.EntityID{near}, Target: far}})
 		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdTeleport, Units: column, Target: near}})
-		s.look(-138, 58, -76, -44, 0)
-		s.play(5)
+		s.look(-10, 62, -118, 8, 6)
+		s.play(2.2)
 	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {

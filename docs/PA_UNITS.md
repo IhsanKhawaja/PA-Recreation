@@ -279,7 +279,7 @@ builder needs about one extractor + one plant to keep it fed.
 | **Radar** | T1 | 200 | 500 | Radar radius 450 (vision 100). Uses 150 E/s. Shows enemy units as blips without full vision. |
 | Advanced Radar | T2 | *(not captured)* | | Bigger radius |
 | Radar Jamming Station | T2 | *(not captured)* | | Hides your units from enemy radar |
-| **Teleporter** | T1 | 1,000 | 7,000 | Moves units instantly to another **linked** teleporter, even on another planet. Uses 1,000 E/s. |
+| **Teleporter** | T1 | 1,000 | 7,000 | Moves units instantly to another **linked** teleporter, even on another planet. Uses 1,000 E/s. *In the game since TP-1, for land units.* |
 
 ---
 

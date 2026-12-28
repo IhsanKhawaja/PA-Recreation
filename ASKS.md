@@ -11,4 +11,5 @@ delete the row. Agents: add a row whenever you guess a number.
 | Bomb range, Anvil | 50 | PA's bombers pass over at range 10; ours hovers | same |
 | Splash falloff, all weapons | a straight line from full to zero | palobby lists the two radii, not the curve between them | In game |
 | Metal clusters with 3 or 4 players | 3 per player | PA scatters far more metal than we do; three is the fewest that gave fair starts on all 40 seeds | In game |
+| Time a teleporter needs per unit | half a tick per unit of its radius (Bulwark 0.15 s) | PA lists none, and a forum post guesses one unit a second; ours is faster so that a big army gets through | In game |
 | Energy to reclaim, all builders | the same per metal as building | Forum posts say reclaiming costs energy like building, without a number | In game |
