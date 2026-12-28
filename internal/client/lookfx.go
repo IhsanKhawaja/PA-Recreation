@@ -318,6 +318,34 @@ func (f *lookFX) blast(body protocol.BodyID, p mathx.Vec3, reach, floor float64,
 	}
 }
 
+// touchdown is a commander arriving from orbit (G12): the trail it came down
+// in, and the dust it stands in.
+func (f *lookFX) touchdown(body protocol.BodyID, p mathx.Vec3, r, floor float64, slope mathx.Vec3) {
+	up := p.Norm()
+	g := up.Scale(floor + 0.3)
+	f.add(puff{kind: fxFlash, body: body, p: up.Scale(floor + r), s0: r * 2, s1: r * 4, life: 0.25, col: white3, a: 1})
+	f.light(lamp{body: body, p: up.Scale(floor + r*2), col: [3]float32{40, 28, 16}, reach: r * 9, life: 0.9})
+	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: r * 0.5, s1: r * 6, life: 0.7, a: 0.8})
+	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.16), axis: slope, s0: r * 1.6, s1: r * 1.6, life: 30, a: 0.9})
+	side := up.AnyPerp().Norm()
+	for range f.count(60) {
+		d := rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side)
+		f.add(puff{kind: fxSmoke, body: body, p: g.Add(d.Scale(r * f.span(0.6, 1.4))), v: d.Scale(r * f.span(2, 5)).Add(up.Scale(f.span(1, 5))),
+			s0: r * 0.3, s1: r * f.span(0.9, 1.6), life: f.span(1.2, 2.6), drag: 1.6, col: colDust, a: 0.6, floor: floor})
+	}
+	for i := range f.count(46) { // the trail, thinner the higher
+		h := float64(i) / 46
+		q := up.Scale(floor + r*(1+26*h)).Add(f.ball().Scale(r * 0.35))
+		f.add(puff{kind: fxSmoke, body: body, p: q, v: f.ball().Scale(1.2), s0: r * (0.75 - 0.5*h), s1: r * (1.5 - 0.7*h), life: f.span(1.6, 3.2), drag: 0.8, fall: -1, col: colSmokeGrey, a: float32(0.6 - 0.35*h)})
+		if h < 0.5 {
+			f.add(puff{kind: fxFire, body: body, p: q, v: up.Scale(-6), s0: r * 0.6, s1: r * 0.2, life: f.span(0.2, 0.55), col: white3, a: 1})
+		}
+	}
+	for range f.count(30) {
+		f.add(puff{kind: fxSpark, body: body, p: g, v: f.ball().Add(up.Scale(0.8)).Scale(r * 4), s0: 0.3, s1: 0.1, life: f.span(0.5, 1.3), drag: 0.6, fall: 26, a: 1})
+	}
+}
+
 // hit is a shot landing.
 func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float64, slope mathx.Vec3, team [3]float32) {
 	up := p.Norm()

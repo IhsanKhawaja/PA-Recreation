@@ -499,7 +499,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Follow-up: expose `MetalClusters` in `protocol.TerrainData` when G12 needs it on the client (additive).
     - Follow-up: AI waves die to enemy bombers on the way in some even games (seed 3 probe: 85 tanks vs 4, no kill for 15 min); waves bring no AA cover. Done (ai/anti-air): a wave takes 1 Skyhook per 6 enemy air seen (max 2); AA Turrets at the base and beside extractors. Follow-up: seed 78 (41-80 sweep) still ends in a 40000-tick stalemate, on main too.
   - [x] **G12: landing phase** 🔒👁: random unique spawn zones near metal clusters, click to land (needs M3). *Done in `sim/landing.go` and `client/landing.go`; additive `CmdLand` and `Snapshot.Landing`. simbench and the demos start at once as before; `-landing` turns it on without the menu.*
-    - [ ] Follow-up (G12): the commander simply appears. PA drops it from orbit in a pod; an entry with a dust cloud would fit.
+    - [x] Follow-up (G12): the commander simply appears. PA drops it from orbit in a pod; an entry with a dust cloud would fit. *Done for Low and High: a trail, a flash and dust (`touchdown`). No pod model.*
     - [ ] Follow-up (G12): a zone on the night side is hard to read; the phase could light it.
   - [x] **G13: start on your commander**, selected. `FocusOwnCommander(sel)` is reusable for G12 (call it after landing).
   - [x] **G14: patrol** 🔒: right-side Move/Attack/Patrol buttons, P hotkey (move Energy Storage's hotkey), drag a circle, units wander inside it. Energy Storage is now Y, Move is Q. Factories take a patrol as a patrol rally point.

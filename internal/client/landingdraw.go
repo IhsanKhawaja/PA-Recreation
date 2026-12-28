@@ -46,11 +46,17 @@ func (a *App) noteLanding(prev, curr protocol.Snapshot) {
 	}
 	if a.lookOn() {
 		a.look.arrive()
+		for i := range curr.Units {
+			if u := &curr.Units[i]; u.Def == commanderDef {
+				floor, _ := a.ground(u.Body, u.Pos)
+				a.look.fx.touchdown(u.Body, u.Pos, a.unitRadius(u.Def), floor, a.slopeAt(u.Body, u.Pos))
+			}
+		}
 	}
 	a.updateFog(true)
 	a.leaveSystemView()
 	a.FocusOwnCommander(true)
-	a.play(sfxPlaced, 1)
+	a.play(sfxBlast, 0.8)
 }
 
 // landingInput replaces handleInput during the phase: a click or Enter chooses
