@@ -84,9 +84,10 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		switch {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
 			// Own units are never hidden by fog, so a vanished one died,
-			// one-shot kills included, unless the player deleted it.
+			// one-shot kills included, unless the player deleted it or a
+			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !upgradedOver(&u, curr.Units) {
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)

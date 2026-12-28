@@ -239,7 +239,7 @@ func TestRigGroups(t *testing.T) {
 	if !models[defs.AirFabricator].rig[grpRotor].used {
 		t.Error("the drone has no rotors")
 	}
-	for _, id := range []protocol.DefID{defs.Commander, defs.BotFabricator, defs.VehicleFabricator, defs.NavalFabricator, defs.BotFactory, defs.VehicleFactory, defs.NavalFactory} {
+	for _, id := range []protocol.DefID{defs.Commander, defs.BotFabricator, defs.VehicleFabricator, defs.NavalFabricator, defs.BotFactory, defs.VehicleFactory, defs.NavalFactory, defs.AdvVehicleFabricator, defs.AdvVehicleFactory} {
 		if !models[id].rig[grpArm].used {
 			t.Errorf("%s: no arm group", id)
 		}

@@ -69,13 +69,17 @@ type rigOverride struct {
 // modelRigs holds the pivots that the defaults (defaultRig) get wrong:
 // mostly where builder arms attach. Keyed by def ID like modelParts.
 var modelRigs = map[protocol.DefID][]rigOverride{
-	"commander":       {{group: grpArm, pivot: v(-0.78, 1.5, 0), axis: v(1, 0, 0)}},          // shoulder
-	"fab_bot":         {{group: grpArm, pivot: v(0, 1.1, 0.1), axis: v(1, 0, 0)}},            // both shoulders
-	"fab_vehicle":     {{group: grpArm, pivot: v(0, 0.63, -0.3), axis: v(0, 1, 0)}},          // crane slews
-	"fab_ship":        {{group: grpArm, pivot: v(0, 0.3, 0.2), axis: v(0, 1, 0)}},            // crane slews
-	"bot_factory":     {{group: grpArm, pivot: v(0, 1.43, 0.1), axis: v(1, 0, 0)}},           // roof arms nod
-	"vehicle_factory": {{group: grpArm, pivot: v(0, 1.0, 0.2), axis: v(1, 0, 0)}},            // roof arms nod
-	"naval_factory":   {{group: grpArm, pivot: v(0, 0, 0.2), axis: v(0, 0, 1), slide: true}}, // gantry runs along the dock
+	"commander":           {{group: grpArm, pivot: v(-0.78, 1.5, 0), axis: v(1, 0, 0)}},             // shoulder
+	"fab_bot":             {{group: grpArm, pivot: v(0, 1.1, 0.1), axis: v(1, 0, 0)}},               // both shoulders
+	"fab_bot_adv":         {{group: grpArm, pivot: v(0, 1.12, 0), axis: v(1, 0, 0)}},                // both shoulders
+	"fab_vehicle":         {{group: grpArm, pivot: v(0, 0.63, -0.3), axis: v(0, 1, 0)}},             // crane slews
+	"fab_ship":            {{group: grpArm, pivot: v(0, 0.3, 0.2), axis: v(0, 1, 0)}},               // crane slews
+	"bot_factory":         {{group: grpArm, pivot: v(0, 1.43, 0.1), axis: v(1, 0, 0)}},              // roof arms nod
+	"bot_factory_adv":     {{group: grpArm, pivot: v(0, 1.33, 0.1), axis: v(0, 0, 1), slide: true}}, // crane runs along the halls
+	"vehicle_factory":     {{group: grpArm, pivot: v(0, 1.0, 0.2), axis: v(1, 0, 0)}},               // roof arms nod
+	"naval_factory":       {{group: grpArm, pivot: v(0, 0, 0.2), axis: v(0, 0, 1), slide: true}},    // gantry runs along the dock
+	"fab_vehicle_adv":     {{group: grpArm, pivot: v(0, 0.63, -0.36), axis: v(0, 1, 0)}},            // crane slews
+	"vehicle_factory_adv": {{group: grpArm, pivot: v(0, 0, 0.2), axis: v(0, 0, 1), slide: true}},    // bridge crane runs along the bay
 }
 
 // defaultRig derives a group's pivot and axis from its bounds: legs swing

@@ -117,6 +117,7 @@ func TestArtilleryTurret(t *testing.T) {
 	for _, power := range []bool{true, false} {
 		w, base := flatWorld()
 		spawn(t, w, defs.Artillery, 1, base)
+		spawn(t, w, defs.AirFighter, 1, at(w, base, 150, 30)) // sees for it
 		if power {
 			spawn(t, w, defs.EnergyStorage, 1, at(w, base, -60, 0))
 			w.Players[0].Energy.Stored = 1e5
@@ -160,6 +161,14 @@ func TestArtilleryHidesItsTarget(t *testing.T) {
 	spawn(t, w, defs.EnergyStorage, 1, at(w, base, -60, 0))
 	w.Players[0].Energy.Stored = 1e5
 	far := spawn(t, w, defs.EnergyPlant, 2, at(w, base, 220, 0))
+	for range 3 * TickRate {
+		w.Step(nil)
+	}
+	if len(w.Projectiles) != 0 || gun.combat.target != 0 {
+		t.Error("it aims at what nobody has found")
+	}
+	spawn(t, w, defs.Radar, 1, at(w, base, 0, 60))
+	spawn(t, w, defs.EnergyPlant, 1, at(w, base, 0, -60))
 	if !stepUntil(w, 5*TickRate, func() bool { return len(w.Projectiles) > 0 }) {
 		t.Fatal("it never fired")
 	}

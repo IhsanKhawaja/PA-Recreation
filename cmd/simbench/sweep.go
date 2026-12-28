@@ -273,8 +273,8 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 			who = "all players"
 		}
 		fmt.Fprintf(out, "per game: %.1f energy plants, %.1f extractors, %.1f factories (%s)\n",
-			float64(total[defs.EnergyPlant])/float64(n), float64(total[defs.MetalExtractor])/float64(n),
-			float64(total[defs.BotFactory]+total[defs.VehicleFactory]+total[defs.AirFactory]+total[defs.NavalFactory])/float64(n), who)
+			float64(total[defs.EnergyPlant]+total[defs.AdvPlant])/float64(n), float64(total[defs.MetalExtractor])/float64(n),
+			float64(total[defs.BotFactory]+total[defs.VehicleFactory]+total[defs.AirFactory]+total[defs.NavalFactory]+total[defs.AdvBotFactory]+total[defs.AdvVehicleFactory])/float64(n), who)
 	}
 	return nil
 }

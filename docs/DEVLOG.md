@@ -1471,6 +1471,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - Advanced (T2) bots and vehicles
+- **Task:** fifth item of the Titans combat round: advanced factories, fabricators and the first advanced units.
+- **Worked:** the table carries nearly all of it. Two sub-agents made the twelve models side by side, each in its own worktree with a written brief and orders to look at every picture; the results fit together because the brief named the kit, the neighbours and the muzzle rule.
+- **New logic:** only the extractor upgrade (`Upgrades`) and the AI's climb (`ai/advance.go`): a factory for 4,800 metal takes one Rigger over eleven minutes, so the other builders have to help.
+- **Went wrong / limits:** the far-away wreck of a unit with a thin mast lost a fifth of its outline (`TestRuin` caught it). A fresh review played the AI with the tier against the AI without it, which no sweep of equals would show: starting early lost games. It now waits for a big income, so few matches get there.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 07:00 — Small client leftovers
 - **Session/branch:** client/leftovers (cloud thread)
 - **What was built:** The help line says what the mouse and keys do right now (`helpline.go`): it changes with the view, the selection and an armed order, and fits the default window. "Unit lost" also comes up for units killed in one shot; before, a unit had to be hurt first. A click on an alert banner turns the camera to where it happened. A ring closes in on every spot or target you give an order for (`clickpulse.go`). `-yaw` and `-pitch` work again in screenshots. Classic draws ground marks the fast way too, so the slow way and `-fast` are gone. The stray `defs.go-E` is deleted, and TASKS.md no longer lists finished work as open.
