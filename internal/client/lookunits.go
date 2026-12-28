@@ -39,23 +39,17 @@ type lookUnit struct {
 
 // Between LOD1 and LOD2 a unit's triangles drop to a twentieth. An army is
 // mostly seen at the sizes between, so two more levels are thinned out of LOD1
-// there. thinBy is how far that may move the surface, in model units: about a
-// third of a pixel where each level is used.
+// there, while the game loads.
 const (
 	lodThin = lookgen.NumLODs + iota
 	lodThinner
 	numUnitLODs
 )
 
-var thinBy = map[int]float64{lodThin: 0.006, lodThinner: 0.013}
-
-// build makes a detail level; any goroutine may.
-func (u *lookUnit) build(lod int) *lookgen.Model {
-	if tol := thinBy[lod]; tol > 0 {
-		return lookgen.Simplify(u.make(lookgen.LOD1), tol)
-	}
-	return u.make(lod)
-}
+// thinBy is how far thinning may move the surface, in model units (a unit is
+// about two of them across): just over half a pixel at the largest size each is
+// used at.
+var thinBy = [...]float64{lodThin: 0.010, lodThinner: 0.016}
 
 // unitLOD is the detail level for a unit px pixels across.
 func unitLOD(px float64, q Quality) int {
@@ -176,15 +170,16 @@ func packModel(m *lookgen.Model) packedModel {
 // core; the finest is made when a unit first comes that close.
 func (r *lookRenderer) buildUnits() {
 	r.built = make(chan lookJob, 64)
-	lods := []int{lookgen.LOD2, lookgen.LOD1, lodThin, lodThinner}
-	jobs := make([]lookJob, 0, len(lods)*len(lookgen.All))
+	jobs := make([][]lookJob, 0, 2*len(lookgen.All))
 	for _, id := range lookDefOrder() {
 		u := &lookUnit{def: id, make: lookgen.All[string(id)]}
 		r.units[id] = u
 		r.order = append(r.order, u)
-		for _, l := range lods {
-			jobs = append(jobs, lookJob{u: u, lod: l})
+		from1 := []lookJob{{u: u, lod: lookgen.LOD1}, {u: u, lod: lodThin}}
+		if r.q == QualityHigh {
+			from1 = append(from1, lookJob{u: u, lod: lodThinner})
 		}
+		jobs = append(jobs, []lookJob{{u: u, lod: lookgen.LOD2}}, from1)
 	}
 	var wg sync.WaitGroup
 	gate := make(chan struct{}, runtime.NumCPU())
@@ -193,13 +188,23 @@ func (r *lookRenderer) buildUnits() {
 		go func() {
 			defer wg.Done()
 			gate <- struct{}{}
-			jobs[i].model = packModel(jobs[i].u.build(jobs[i].lod))
+			m := jobs[i][0].u.make(jobs[i][0].lod)
+			for k := range jobs[i] {
+				j := &jobs[i][k]
+				if j.lod < lookgen.NumLODs {
+					j.model = packModel(m)
+				} else {
+					j.model = packModel(lookgen.Simplify(m, thinBy[j.lod]))
+				}
+			}
 			<-gate
 		}()
 	}
 	wg.Wait()
 	for i := range jobs {
-		r.install(&jobs[i])
+		for k := range jobs[i] {
+			r.install(&jobs[i][k])
+		}
 	}
 }
 
@@ -259,12 +264,12 @@ func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
 		if r.wait {
 			from := time.Now()
 			defer func() { r.waited += time.Since(from).Seconds() }()
-			j := lookJob{u: u, lod: lod, model: packModel(u.build(lod))}
+			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
 			r.install(&j)
 		} else {
 			want := lod // lod itself changes below
 			go func() {
-				j := lookJob{u: u, lod: want, model: packModel(u.build(want))}
+				j := lookJob{u: u, lod: want, model: packModel(u.make(want))}
 				select {
 				case r.built <- j:
 				case <-r.gone:
