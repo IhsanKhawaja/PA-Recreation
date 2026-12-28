@@ -273,6 +273,10 @@ func (p *lookPost) free() {
 	}
 	p.ready = false
 	rl.UnloadRenderTexture(p.scene)
+	for _, t := range p.spare {
+		rl.UnloadRenderTexture(t.scene)
+	}
+	p.spare = nil
 	for _, t := range slices.Concat(p.ao[:], p.bloom[:], p.bloomUp[:]) {
 		rl.UnloadRenderTexture(t)
 	}
