@@ -428,7 +428,7 @@ func (a *App) drawSetup(sw, sh int32) {
 }
 
 // demoSetup opens the setup screen for a screenshot (Config.DemoMenu):
-// "setup", "setup-open" (World size list open), "setup-players" (four players,
+// "setup", "setup-open" (Home planet list open), "setup-players" (four players,
 // double metal), "setup-slot" (the same with player 4's list open) or
 // "setup-metal" (the Starting metal list open). Anything else stays on the
 // main menu.

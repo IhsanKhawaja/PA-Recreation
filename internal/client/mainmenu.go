@@ -83,8 +83,11 @@ func (a *App) menuEscape() {
 	a.menu.pop()
 	a.menu.ui.focus.Cur = -1
 	a.menu.seedFocus = false
-	if a.menu.top() == mmMain && a.menu.design.backdrop {
-		a.returnToMenu() // the battle instead of the planet
+	if a.menu.top() == mmMain {
+		a.menu.design.preview.drop()
+		if a.menu.design.backdrop {
+			a.returnToMenu() // the battle instead of the planet
+		}
 	}
 }
 
@@ -119,6 +122,7 @@ func (a *App) menuFrame() {
 	case maPlay:
 		a.menu.push(mmSetup)
 		a.menu.ui = newSetupUI()
+		a.menu.notice = ""
 	case maBack:
 		a.menuEscape()
 	case maSettings:
@@ -131,7 +135,7 @@ func (a *App) menuFrame() {
 		}
 		st := a.menu.setup.parsed()
 		if st.Designed && a.cfg.PreviewPlanet != nil { // the seed or the players may have changed since
-			if _, err := a.cfg.PreviewPlanet(st); err != nil {
+			if _, err := a.cfg.PreviewPlanet(st)(); err != nil {
 				a.menu.notice = sentence(err)
 				return
 			}
@@ -139,6 +143,7 @@ func (a *App) menuFrame() {
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
 		a.menu.reset(mmOff)
+		a.resetMenuView()                   // not as the designer left it
 		a.FocusOwnCommander(!st.Spectate()) // G13: spectating only centers
 	case maReturn:
 		a.returnToMenu()
@@ -155,8 +160,13 @@ func (a *App) menuFrame() {
 	case !a.menuOn():
 	case a.menu.top() == mmDesign:
 		a.designFrame()
-	case a.menu.seedFocus:
-		a.menu.setup.seedText = typed(a.menu.setup.seedText, maxSeedText, isDigit)
+	default:
+		a.takeDesign(a.menu.design.preview.poll()) // one asked for just before leaving the designer
+		if old := a.menu.setup.seedText; a.menu.seedFocus {
+			if a.menu.setup.seedText = typed(old, maxSeedText, isDigit); a.menu.setup.seedText != old {
+				a.menu.notice = ""
+			}
+		}
 	}
 }
 

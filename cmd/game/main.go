@@ -319,8 +319,9 @@ func main() {
 			return playerView(g, *fog && !spectate), td
 		},
 		MenuBackground: menuBattle,
-		PreviewPlanet: func(st client.GameSetup) (protocol.TerrainData, error) {
-			return sim.Preview(setupConfig(st, *sun))
+		PreviewPlanet: func(st client.GameSetup) func() (protocol.TerrainData, error) {
+			cfg := setupConfig(st, *sun) // reads flags that NewGame changes
+			return func() (protocol.TerrainData, error) { return sim.Preview(cfg) }
 		},
 	}
 	setupLook(&cfg) // demolook.go

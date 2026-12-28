@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -113,8 +114,12 @@ func (d *designer) open(spec planetspec.Spec, dir string) {
 // set replaces the whole planet.
 func (d *designer) set(s planetspec.Spec) {
 	d.spec, d.seedText = s, strconv.FormatUint(s.Seed, 10)
-	d.ask, d.note, d.bad = "", "", false
+	d.changed()
 }
+
+// changed is after any edit: what the last button said is out of date, and so
+// is its question.
+func (d *designer) changed() { d.ask, d.note, d.bad = "", "", false }
 
 // list reads the saved planets. A file that isn't one is left out.
 func (d *designer) list() {
@@ -160,7 +165,7 @@ func newPlanet() planetspec.Spec {
 }
 
 // update runs one frame of input and returns maBack or maUse when that button
-// fired. Typing is type's.
+// fired. The text fields are typing's.
 func (d *designer) update(in wInput) menuAction {
 	d.show()
 	act := maNone
@@ -194,7 +199,8 @@ func (d *designer) update(in wInput) menuAction {
 	if d.random.Update(rest, d.focus.Cur == dsRandom).Fired {
 		d.spec.Seed = rand.Uint64N(1_000_000)
 		d.seedText = strconv.FormatUint(d.spec.Seed, 10)
-		d.focus.Cur, d.note = dsRandom, ""
+		d.focus.Cur = dsRandom
+		d.changed()
 	}
 	for i, s := range designSliders {
 		r := d.slider[i].Update(rest, d.focus.Cur == dsSliders+i)
@@ -203,7 +209,7 @@ func (d *designer) update(in wInput) menuAction {
 		}
 		if r.Changed {
 			s.set(&d.spec, math.Round(d.slider[i].Value*1000)/1000)
-			d.note = ""
+			d.changed()
 		}
 	}
 	if d.save.Update(rest, d.focus.Cur == dsSave).Fired {
@@ -218,6 +224,9 @@ func (d *designer) update(in wInput) menuAction {
 			act = maUse
 		}
 	}
+	if d.seedText == "" && d.focus.Cur != dsSeed { // left empty: the planet still has its seed
+		d.seedText = strconv.FormatUint(d.spec.Seed, 10)
+	}
 	d.show()
 	return act
 }
@@ -225,7 +234,7 @@ func (d *designer) update(in wInput) menuAction {
 // nameRune reports whether the game's font can show r in a name.
 func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) }
 
-// type is a frame's typing into the field that has the focus: change gets the
+// typing is a frame's typing into the field that has the focus: change gets the
 // field's text, its most characters and which it takes.
 func (d *designer) typing(change func(s string, most int, ok func(rune) bool) string) {
 	if d.saved.Open {
@@ -234,11 +243,13 @@ func (d *designer) typing(change func(s string, most int, ok func(rune) bool) st
 	switch d.focus.Cur {
 	case dsName:
 		if s := change(d.spec.Name, planetspec.MaxName, nameRune); s != d.spec.Name {
-			d.spec.Name, d.ask, d.note = s, "", ""
+			d.spec.Name = s
+			d.changed()
 		}
 	case dsSeed:
 		if s := change(d.seedText, maxSeedText, isDigit); s != d.seedText {
-			d.seedText, d.note = s, ""
+			d.seedText = s
+			d.changed()
 			if v, err := strconv.ParseUint(s, 10, 64); err == nil {
 				d.spec.Seed = v
 			}
@@ -330,40 +341,88 @@ type designResult struct {
 	body builtBody // on Low and High
 }
 
-// designPreview makes planets on another core, one at a time, always the
-// newest one asked for: dragging a slider never makes the menu wait.
-type designPreview struct {
-	busy bool
-	done chan designResult
-	key  designKey // of the planet on the screen
-	has  bool
-	err  error
+// designWork makes a planet on any goroutine: it says what a match on it would
+// be like as soon as it knows, long before the ground is ready to be drawn,
+// and stops early once stale is true.
+type designWork func(stale func() bool, say func(error)) designResult
+
+// designJob is a designWork under way. Its channels hold what it sends, so it
+// ends by itself even when nobody asks any more.
+type designJob struct {
+	key   designKey
+	stale atomic.Bool
+	said  chan error
+	done  chan designResult
 }
 
-// next returns a finished planet, if there is one, and starts on want if it
-// is another. With wait it makes want now (screenshots).
-func (p *designPreview) next(want designKey, wait bool, build func(designKey) designResult) (r designResult, ok bool) {
-	if wait && !p.busy && (!p.has || p.key != want) {
-		r, ok = build(want), true
+// designPreview makes planets on another core, one at a time, always the
+// newest one asked for. The menu only waits for the upload.
+type designPreview struct {
+	job  *designJob
+	key  designKey // of the planet on the screen, if has
+	has  bool
+	want designKey // the newest asked for
+
+	judged  designKey // what err is about, if said
+	said    bool
+	verdict error
+}
+
+// poll takes what the job under way has ready.
+func (p *designPreview) poll() (r designResult, ok bool) {
+	if p.job == nil {
+		return r, false
 	}
-	if p.busy {
-		select {
-		case r = <-p.done:
-			p.busy, ok = false, true
-		default:
-		}
+	select {
+	case err := <-p.job.said:
+		p.judged, p.said, p.verdict = p.job.key, true, err
+	default:
 	}
-	if ok {
-		p.key, p.has, p.err = r.key, true, r.err
+	select {
+	case r = <-p.job.done:
+		p.key, p.has, p.job = r.key, true, nil
+		p.judged, p.said, p.verdict = r.key, true, r.err
+		return r, true
+	default:
 	}
-	if !p.busy && (!p.has || p.key != want) {
-		p.busy = true
-		if p.done == nil {
-			p.done = make(chan designResult, 1)
-		}
-		go func() { p.done <- build(want) }()
+	return r, false
+}
+
+// ask is poll, and starts on want if it is another planet and no job is under
+// way. prepare runs here and now, the work it returns doesn't, except with
+// wait (screenshots), when the planet comes back at once.
+func (p *designPreview) ask(want designKey, wait bool, prepare func() designWork) (designResult, bool) {
+	p.want = want
+	r, ok := p.poll()
+	if p.job != nil || p.has && p.key == want {
+		return r, ok
 	}
+	j := &designJob{key: want, said: make(chan error, 1), done: make(chan designResult, 1)}
+	work := prepare()
+	run := func() { j.done <- work(j.stale.Load, func(err error) { j.said <- err }) }
+	p.job = j
+	if wait {
+		run()
+		return p.poll()
+	}
+	go run()
 	return r, ok
+}
+
+// drop forgets everything, the job under way included.
+func (p *designPreview) drop() {
+	if p.job != nil {
+		p.job.stale.Store(true)
+	}
+	*p = designPreview{}
+}
+
+// answer is what a match on the planet asked for would be like, once known.
+func (p *designPreview) answer() (err error, known bool) {
+	if !p.said || p.judged != p.want {
+		return nil, false
+	}
+	return p.verdict, true
 }
 
 // stillSim shows one body and nothing on it.
@@ -391,19 +450,33 @@ func (a *App) designFrame() {
 	st := a.designSetup()
 	key := designKey{*st.Design, st.Seed, st.Players(), a.quality}
 	key.spec.Name = ""
-	r, ok := d.preview.next(key, a.cfg.ScreenshotPath != "", func(k designKey) designResult {
-		st, spec := st, k.spec
-		spec.Name = "Preview"
-		st.Design = &spec
-		td, err := a.cfg.PreviewPlanet(st)
-		r := designResult{key: k, td: td, err: err, pm: buildPlanetMesh(td, false)}
-		if k.q != QualityClassic {
-			r.body = buildLookBody(r.pm, false, k.q)
+	a.takeDesign(d.preview.ask(key, a.cfg.ScreenshotPath != "", func() designWork {
+		st.Design.Name = "Preview" // a missing name says nothing about the planet
+		make := a.cfg.PreviewPlanet(st)
+		return func(stale func() bool, say func(error)) designResult {
+			r := designResult{key: key}
+			r.td, r.err = make()
+			say(r.err)
+			if stale() {
+				return r
+			}
+			r.pm = buildPlanetMesh(r.td, false)
+			if key.q != QualityClassic && !stale() {
+				r.body = buildLookBody(r.pm, false, key.q)
+			}
+			return r
 		}
-		return r
-	})
-	if ok && r.key.q == a.quality {
+	}))
+}
+
+// takeDesign shows a planet that has just been finished, unless the graphics
+// quality has changed since.
+func (a *App) takeDesign(r designResult, ok bool) {
+	switch {
+	case ok && r.key.q == a.quality:
 		a.showDesign(r)
+	case ok:
+		a.menu.design.preview.has = false
 	}
 }
 
@@ -443,12 +516,13 @@ func (a *App) turnMenuPlanet(frame float64) {
 	LookSunDir = &sun
 }
 
-// dropBackdrop ends the designed planet's light before another game shows.
+// dropBackdrop ends the designed planet's light before another game shows, and
+// the work on one that would come too late.
 func (a *App) dropBackdrop() {
 	if a.menu.design.backdrop {
 		a.menu.design.backdrop, LookSunDir = false, nil
 	}
-	a.menu.design.preview.has = false // whatever it was, it is off the screen
+	a.menu.design.preview.drop()
 }
 
 // ---------------------------------------------------------------- the menu's side
@@ -461,11 +535,11 @@ func (a *App) planetDir() string {
 	return filepath.Join(filepath.Dir(a.cfg.SettingsPath), "planets")
 }
 
-// openDesigner opens the designer on the planet the setup has, or a new one.
+// openDesigner opens the designer where it was left, or on a new planet.
 func (a *App) openDesigner() {
-	s := newPlanet()
-	if p := a.menu.setup.Design; p != nil {
-		s = *p
+	s := a.menu.design.spec
+	if s == (planetspec.Spec{}) {
+		s = newPlanet()
 	}
 	a.menu.design.open(s, a.planetDir())
 	a.menu.seedFocus = false
@@ -477,6 +551,17 @@ func (a *App) useDesign() {
 	s := a.menu.design.spec
 	a.menu.setup.Design, a.menu.setup.Designed = &s, true
 	a.menuEscape()
+}
+
+// textFocus reports whether the keys go to a text field of the menu.
+func (a *App) textFocus() bool {
+	switch a.menu.top() {
+	case mmDesign:
+		return a.menu.design.focus.Cur == dsName || a.menu.design.focus.Cur == dsSeed
+	case mmSetup:
+		return a.menu.seedFocus
+	}
+	return false
 }
 
 // demoDesign opens the designer for a screenshot (Config.DemoMenu):
@@ -493,6 +578,7 @@ func (m *mainMenu) demoDesign(demo string) {
 	case "setup-designed":
 		m.push(mmSetup)
 		m.setup.Design, m.setup.Designed = &s, true
+		m.design.spec = s
 		return
 	default:
 		return

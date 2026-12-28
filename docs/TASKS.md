@@ -557,8 +557,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Planet designer** (overnight round, 2026-12-28; SCOPE.md section 2):
   - [x] **PD-1: planets as data.** `Config.Planet` takes a designed home planet (seed, size, water, relief, metal), checked so that everyone has land, metal and a way to the others, saved as JSON. `-planet FILE` plays one. Without it nothing changes.
-  - [ ] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Built; the pull request waits for Ihsan's look, because it is a new screen.*
-    - [ ] Follow-up (PD-2): deleting a saved planet (for now: remove its file from `planets` beside the settings file), designing the moons, sliders for plateaus and ravines, and biomes.
+  - [ ] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Built; the pull request waits for Ihsan's look, because it is a new screen. Pictures at every window size in `docs/screenshots/planet-designer/`.*
+    - [ ] Follow-up (PD-2): deleting a saved planet (for now: remove its file from `planets` beside the settings file), asking before an unsaved planet is dropped for one from the list, designing the moons, sliders for plateaus and ravines, and biomes.
 
   **Decisions made overnight** (for Ihsan to review):
   - PD-2: the setup screen's World size row is now Home planet, with your planet as a fourth choice beside Small, Medium and Large. The list shows the 10 newest saved planets.

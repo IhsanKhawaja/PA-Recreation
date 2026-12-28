@@ -46,7 +46,7 @@ func (d *designer) layout(sh int32) designLayout {
 	d.seed = wRect{x, l.rowY[2], w - 110, setupRowH}
 	d.random.R = wRect{x + w - 100, l.rowY[2], 100, setupRowH}
 	for i := range d.slider {
-		d.slider[i].R = wRect{x, l.rowY[3+i], w - 66, setupRowH}
+		d.slider[i].R = wRect{x, l.rowY[3+i], w - 74, setupRowH}
 	}
 	l.status = l.rowY[len(l.rowY)-1] + designRowStep
 	by, bw := l.status+84, float32(inner-20)/3
@@ -64,12 +64,16 @@ func (d *designer) status() (string, bool) {
 	switch err := d.spec.Check(); {
 	case err != nil:
 		return sentence(err), true
+	case d.bad:
+		return d.note, true
+	}
+	switch err, known := d.preview.answer(); {
+	case known && err != nil:
+		return strings.TrimSpace(d.note + " " + sentence(err)), true
 	case d.note != "":
-		return d.note, d.bad
-	case !d.preview.has || d.preview.busy:
+		return d.note, false
+	case !known:
 		return making, false
-	case d.preview.err != nil:
-		return sentence(d.preview.err), true
 	}
 	return "Everyone has land and metal here.", false
 }
@@ -156,7 +160,11 @@ func (a *App) dragPlanet(panel wRect) {
 		}
 	}
 	v := rl.GetMouseDelta()
-	a.cam.Orbit(-float64(v.X)*0.006, float64(v.Y)*0.006)
+	a.cam.Orbit(-float64(v.X)*0.006, 0)
+	c := a.cam
+	if c.Orbit(0, float64(v.Y)*0.006); c.Up.Y > 0.25 { // never over the poles
+		a.cam = c
+	}
 }
 
 // drawDesignMetal marks the metal spots on the near side: from this far their

@@ -140,9 +140,9 @@ type Config struct {
 	DemoMenu string
 	NewGame  func(GameSetup) (Sim, []protocol.TerrainData)
 	// PreviewPlanet is the home planet NewGame would make, quickly, and why a
-	// match on it wouldn't work (planet designer, PD-2). It is called from
-	// other goroutines.
-	PreviewPlanet  func(GameSetup) (protocol.TerrainData, error)
+	// match on it wouldn't work (planet designer, PD-2). It only prepares the
+	// work; what it returns does it, on any goroutine.
+	PreviewPlanet  func(GameSetup) func() (protocol.TerrainData, error)
 	MenuBackground func() (Sim, []protocol.TerrainData)
 }
 

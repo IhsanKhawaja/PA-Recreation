@@ -1068,8 +1068,8 @@ per-game client state and keeps the planet meshes, catalog and camera (same seed
 **Planet designer (`designer.go`, `designerdraw.go`; PD-2).** A main menu screen (`mmDesign`) over the setup screen that edits
 a `planetspec.Spec` with the same widgets. The planet beside the panel is the real one: `designPreview` asks
 `Config.PreviewPlanet` (`sim.Preview` of the setup's own config) on another core, one at a time and always for the newest
-values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. Until then
-the last planet stays. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it; the sun goes
+values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a
+match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it; the sun goes
 with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
 saved in `planets` beside the settings file. Start asks `PreviewPlanet` again, since the seed or the number of players may
 have changed, and shows why when a match wouldn't work.

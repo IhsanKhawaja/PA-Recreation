@@ -2,10 +2,12 @@ package client
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,8 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
 
 func openTestDesigner(dir string) *designer {
@@ -133,6 +137,11 @@ func TestDesignerTyping(t *testing.T) {
 	if len(d.seedText) != maxSeedText || d.spec.Seed < 1e18 {
 		t.Errorf("seed %q is %d", d.seedText, d.spec.Seed)
 	}
+	d.typing(func(string, int, func(rune) bool) string { return "" })
+	d.update(clickAt(d.name))
+	if d.seedText != strconv.FormatUint(d.spec.Seed, 10) {
+		t.Errorf("an empty field stays: seed %d", d.spec.Seed)
+	}
 }
 
 func TestDesignerSaves(t *testing.T) {
@@ -155,6 +164,11 @@ func TestDesignerSaves(t *testing.T) {
 	other.update(clickAt(other.save.R))
 	if got, _ := planetspec.Load(d.path); got != d.spec || !other.bad || !strings.Contains(other.note, "Mars II is already saved") {
 		t.Errorf("replaced without asking, or said %q", other.note)
+	}
+	other.update(clickAt(other.random.R)) // the question is gone, so the next press asks again
+	other.update(clickAt(other.save.R))
+	if got, _ := planetspec.Load(d.path); got != d.spec || !other.bad {
+		t.Error("an old question let Save replace a planet")
 	}
 	other.update(clickAt(other.save.R))
 	if got, _ := planetspec.Load(d.path); got != other.spec {
@@ -185,6 +199,13 @@ func TestDesignerSaves(t *testing.T) {
 		t.Errorf("New planet gives %+v from %q", d.spec, d.path)
 	}
 
+	d.spec.Name = "Islands"
+	d.update(clickAt(d.save.R))
+	d.preview.said, d.preview.verdict = true, errors.New("separate islands: try less water")
+	if s, bad := d.status(); s != "Saved. Separate islands. Try less water." || !bad {
+		t.Errorf("a saved planet that can't be played: %q", s)
+	}
+
 	nowhere := openTestDesigner("")
 	nowhere.update(clickAt(nowhere.save.R))
 	if !nowhere.bad {
@@ -210,46 +231,172 @@ func TestSentence(t *testing.T) {
 }
 
 // While one planet is being made, only the newest of those asked for
-// meanwhile is made after it, and one on the screen is not made again.
+// meanwhile is made after it, and one on the screen is not made again. What a
+// match would be like is known before the planet is ready.
 func TestDesignPreview(t *testing.T) {
 	var p designPreview
 	gate, made := make(chan bool), []float64{}
-	build := func(k designKey) designResult {
-		<-gate
-		made = append(made, k.spec.Radius)
-		return designResult{key: k}
-	}
 	want := func(r float64) designKey { return designKey{spec: planetspec.Spec{Radius: r}} }
-	for r := 1.0; r <= 5; r++ {
-		if _, ok := p.next(want(r), false, build); ok {
-			t.Fatal("a planet before it was made")
-		}
+	ask := func(k designKey, wait bool) (designResult, bool) {
+		return p.ask(k, wait, func() designWork {
+			return func(stale func() bool, say func(error)) designResult {
+				err := fmt.Errorf("planet %v", k.spec.Radius)
+				say(err)
+				<-gate
+				made = append(made, k.spec.Radius)
+				if stale() {
+					made = append(made, -1)
+				}
+				return designResult{key: k, err: err}
+			}
+		})
 	}
-	get := func(k designKey) designResult {
-		for range 2000 {
-			if r, ok := p.next(k, false, build); ok {
-				return r
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for range 5000 {
+			if ok() {
+				return
 			}
 			time.Sleep(time.Millisecond)
 		}
-		t.Fatal("no planet came")
-		return designResult{}
+		t.Fatal(what)
+	}
+	ask(want(1), false)
+	until("no answer before the planet", func() bool { ask(want(1), false); _, known := p.answer(); return known })
+	for r := 2.0; r <= 5; r++ {
+		if _, ok := ask(want(r), false); ok {
+			t.Fatal("a planet before it was made")
+		}
+	}
+	if err, known := p.answer(); known {
+		t.Errorf("the answer for planet 1 is taken for planet 5's: %v", err)
+	}
+	var got []float64
+	take := func() bool {
+		r, ok := ask(want(5), false)
+		if ok {
+			got = append(got, r.key.spec.Radius)
+		}
+		return ok
 	}
 	gate <- true
-	if r := get(want(5)); r.key != want(1) {
-		t.Errorf("first %v", r.key)
-	}
+	until("no first planet", take)
 	gate <- true
-	if r := get(want(5)); r.key != want(5) {
-		t.Errorf("then %v", r.key)
+	until("no second planet", take)
+	ask(want(5), false)
+	if p.job != nil || !slices.Equal(got, []float64{1, 5}) || !slices.Equal(made, []float64{1, 5}) {
+		t.Errorf("made %v, got %v, still at work: %v", made, got, p.job != nil)
 	}
-	p.next(want(5), false, build)
-	if p.busy || !slices.Equal(made, []float64{1, 5}) {
-		t.Errorf("made %v, busy %v", made, p.busy)
+	if err, known := p.answer(); !known || err.Error() != "planet 5" {
+		t.Errorf("answer %v, %v", err, known)
 	}
 	go func() { gate <- true }()
-	if r, ok := p.next(want(7), true, build); !ok || r.key != want(7) {
+	if r, ok := ask(want(7), true); !ok || r.key != want(7) {
 		t.Error("a screenshot doesn't wait for its planet")
+	}
+
+	ask(want(8), false) // left before it is ready
+	job := p.job
+	p.drop()
+	gate <- true
+	<-job.done
+	if _, ok := p.poll(); ok || p.has || made[len(made)-1] != -1 {
+		t.Errorf("dropped work goes on: made %v, %+v", made, p)
+	}
+}
+
+func menuApp() *App {
+	a := &App{menu: newMainMenu(true, ""), settings: DefaultSettings(), keys: DefaultActionMap()}
+	a.cfg.MenuBackground = func() (Sim, []protocol.TerrainData) { return stillSim{}, nil }
+	return a
+}
+
+// Leaving the designer keeps what was designed, and the main menu gets its
+// battle and its light back.
+func TestLeavingTheDesigner(t *testing.T) {
+	a := menuApp()
+	a.menu.push(mmSetup)
+	a.openDesigner()
+	d := &a.menu.design
+	d.spec.Name, d.spec.Water = "Kept", 0.55
+	a.menuEscape()
+	a.openDesigner()
+	if d.spec.Name != "Kept" || d.spec.Water != 0.55 {
+		t.Errorf("reopened on %+v", d.spec)
+	}
+	d.backdrop = true
+	a.turnMenuPlanet(0.1)
+	if LookSunDir == nil {
+		t.Fatal("no light of its own")
+	}
+	a.useDesign()
+	if a.menu.top() != mmSetup || !a.menu.setup.Designed || a.menu.setup.Design.Name != "Kept" || !d.backdrop {
+		t.Errorf("after Use it: %+v", a.menu.setup)
+	}
+	d.spec.Water = 0.1 // designing on doesn't change the one in use
+	if a.menu.setup.Design.Water != 0.55 {
+		t.Error("the setup's planet changed with the designer's")
+	}
+	a.menuEscape()
+	if a.menu.top() != mmMain || d.backdrop || LookSunDir != nil {
+		t.Errorf("main menu: screen %d, backdrop %v, sun %v", a.menu.top(), d.backdrop, LookSunDir)
+	}
+}
+
+// Start says why a match on the designed planet wouldn't work, and starts one
+// that would, seen from the usual side.
+func TestStartOnDesign(t *testing.T) {
+	a := menuApp()
+	bad, started := true, 0
+	a.cfg.PreviewPlanet = func(GameSetup) func() (protocol.TerrainData, error) {
+		return func() (protocol.TerrainData, error) {
+			if bad {
+				return protocol.TerrainData{}, errors.New("no land: try less water")
+			}
+			return protocol.TerrainData{}, nil
+		}
+	}
+	a.cfg.NewGame = func(GameSetup) (Sim, []protocol.TerrainData) { started++; return stillSim{}, nil }
+	a.menu.push(mmSetup)
+	a.openDesigner()
+	a.useDesign()
+	a.menu.design.backdrop = true
+	a.cam = NewOrbitCamera(500)
+	a.cam.Orbit(1, 2)
+	a.menu.action = maStart
+	a.menuFrame()
+	if started != 0 || a.menu.notice != "No land. Try less water." || a.menu.top() != mmSetup {
+		t.Errorf("started %d, said %q", started, a.menu.notice)
+	}
+	bad = false
+	a.menu.action = maStart
+	a.menuFrame()
+	if started != 1 || a.menuOn() || a.menu.design.backdrop || LookSunDir != nil {
+		t.Errorf("started %d, menu on %v, sun %v", started, a.menuOn(), LookSunDir)
+	}
+	if want := NewOrbitCamera(500); a.cam.Dir != want.Dir || a.cam.Dist != want.Dist {
+		t.Error("the match begins with the designer's camera")
+	}
+}
+
+// A letter typed into a field does nothing else, whatever it is bound to.
+func TestTypingIsNotAShortcut(t *testing.T) {
+	a := menuApp()
+	if err := a.keys.Rebind(ActMenu, rl.KeyP); err != nil {
+		t.Fatal(err)
+	}
+	a.menu.push(mmSetup)
+	a.openDesigner()
+	a.menu.design.focus.Cur = dsName
+	a.pressed = []int32{rl.KeyP}
+	a.menuKeys()
+	if a.menu.top() != mmDesign {
+		t.Fatal("typing p closed the designer")
+	}
+	a.pressed = []int32{rl.KeyEscape}
+	a.menuKeys()
+	if a.menu.top() != mmSetup {
+		t.Error("Esc doesn't close it")
 	}
 }
 
@@ -293,5 +440,24 @@ func TestBesidePanel(t *testing.T) {
 	ndc := at.Dot(side) / at.Dot(view.Norm()) / (math.Tan(45*math.Pi/360) * sw / sh)
 	if x := (ndc + 1) / 2 * sw; math.Abs(x-(right+sw)/2) > 0.5 {
 		t.Errorf("the planet is at x = %.1f, want %d", x, (right+sw)/2)
+	}
+}
+
+// BenchmarkDesignPlanet is how long the designer takes from a slider to the new
+// planet, but for the upload.
+func BenchmarkDesignPlanet(b *testing.B) {
+	for _, radius := range []float64{300, 500, 800} {
+		for _, q := range []Quality{QualityLow, QualityHigh} {
+			b.Run(fmt.Sprintf("%.0f/%s", radius, q), func(b *testing.B) {
+				cfg := sim.DefaultConfig()
+				s := planetspec.Default()
+				s.Radius = radius
+				cfg.Cliffs, cfg.Planet = true, &s
+				for b.Loop() {
+					td, _ := sim.Preview(cfg)
+					buildLookBody(buildPlanetMesh(td, false), false, q)
+				}
+			})
+		}
 	}
 }

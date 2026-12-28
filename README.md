@@ -30,7 +30,7 @@ and an AI opponent.
 ## Features (what's on `main` today)
 
 - **Main menu and game setup:** Play / Settings / Quit over a live AI battle. Setup picks the seed
-  (or Random), world size (small / medium / large), 1 to 4 planets, starting metal, and who plays in
+  (or Random), home planet (small, medium, large or your own), 1 to 4 planets, starting metal, and who plays in
   each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
   "Return to menu" after a game ends.
 - **Planet designer:** Play > Design opens a screen with sliders for size, water, mountains and metal, a turning preview, and
@@ -167,7 +167,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-menu main\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the World size list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). `designer`, `designer-islands`, `designer-small` and `setup-designed` show the planet designer (PD-2). |
+| `-demo-menu main\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the Home planet list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). `designer`, `designer-islands`, `designer-small` and `setup-designed` show the planet designer (PD-2). |
 | `-landing` | Without the menu: start with the landing phase (G12), as after Play. |
 | `-demo-players N` | Players when the game starts without the setup screen, 2 to 4 (MN-2). |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it (MN-2). |

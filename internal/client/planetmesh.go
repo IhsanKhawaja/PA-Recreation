@@ -41,8 +41,9 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh 
 	return pm
 }
 
-// buildPlanetMesh is the part that needs no window and runs on any goroutine. moon greys the land (moonLand) so a moon is easy to tell from the
-// home planet.
+// buildPlanetMesh is the part of newPlanetMesh that needs no window and runs on
+// any goroutine. moon greys the land (moonLand) so a moon is easy to tell from
+// the home planet.
 func buildPlanetMesh(td protocol.TerrainData, moon bool) *planetMesh {
 	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1, liftHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
