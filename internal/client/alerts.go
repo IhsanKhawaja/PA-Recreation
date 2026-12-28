@@ -25,9 +25,8 @@ const (
 var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400}
 
 const (
-	alertLife   = 100 // ticks a banner stays up
-	alertMax    = 3   // banners shown at once
-	lostRecency = 40  // ticks: a vanished unit hit this recently counts as lost
+	alertLife = 100 // ticks a banner stays up
+	alertMax  = 3   // banners shown at once
 )
 
 // alert is one banner.
@@ -41,10 +40,10 @@ type alert struct {
 
 // alertTracker remembers what is needed to diff snapshots.
 type alertTracker struct {
-	seenDefs  map[protocol.DefID]bool      // enemy def types already announced (lookup only)
-	lastHit   map[protocol.EntityID]uint64 // own unit -> tick its health last dropped (lookup only)
-	cmdrShown bool                         // the enemy commander was in view last snapshot
-	last      [alertKinds]uint64           // tick of the last alert per kind
+	seenDefs  map[protocol.DefID]bool    // enemy def types already announced (lookup only)
+	deleted   map[protocol.EntityID]bool // own structures the player deleted: gone, not lost (lookup only)
+	cmdrShown bool                       // the enemy commander was in view last snapshot
+	last      [alertKinds]uint64         // tick of the last alert per kind
 	has       [alertKinds]bool
 	active    []alert // banners, newest last
 }
@@ -55,7 +54,6 @@ type alertTracker struct {
 func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, name func(protocol.DefID) string) []alert {
 	if t.seenDefs == nil {
 		t.seenDefs = map[protocol.DefID]bool{}
-		t.lastHit = map[protocol.EntityID]uint64{}
 	}
 	var out []alert
 	raise := func(k alertKind, text string, u protocol.UnitState) {
@@ -85,16 +83,13 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	for i < len(prev.Units) || j < len(curr.Units) {
 		switch {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
-			// Own units are never hidden by fog, so a vanished one died (or
-			// was deleted: only count it when it was hurt).
+			// Own units are never hidden by fog, so a vanished one died,
+			// one-shot kills included, unless the player deleted it.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 {
-				hit, ok := t.lastHit[u.ID]
-				if u.Health < 0.5*u.MaxHealth || (ok && curr.Tick-hit <= lostRecency) {
-					raise(alertLost, name(u.Def)+" lost", u)
-				}
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] {
+				raise(alertLost, name(u.Def)+" lost", u)
 			}
-			delete(t.lastHit, u.ID)
+			delete(t.deleted, u.ID)
 			i++
 		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
 			see(curr.Units[j])
@@ -102,7 +97,6 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		default:
 			p, u := prev.Units[i], curr.Units[j]
 			if u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health {
-				t.lastHit[u.ID] = curr.Tick
 				raise(alertDamage, name(u.Def)+" under attack", u)
 			}
 			see(u)
@@ -116,6 +110,17 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	t.cmdrShown = cmdr
 	t.expire(curr.Tick)
 	return out
+}
+
+// noteDeleted remembers structures the player is deleting, so that they don't
+// count as lost.
+func (t *alertTracker) noteDeleted(ids []protocol.EntityID) {
+	if t.deleted == nil {
+		t.deleted = map[protocol.EntityID]bool{}
+	}
+	for _, id := range ids {
+		t.deleted[id] = true
+	}
 }
 
 // expire drops banners older than alertLife and keeps the newest alertMax.

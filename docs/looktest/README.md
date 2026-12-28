@@ -83,5 +83,3 @@ Full tables: `experiment/look-test-results`. **Only this Mac was measured. Low h
   sculpted by teams.
 - Every new unit now needs a model function in `lookgen`. Until it has one it borrows its chassis' fallback.
 - Water does not mirror units. The home planet is the only body with biomes; the moon has boulders. Lava is only for looks. The panels and icons keep their old style.
-- Classic still sends ground decals corner by corner; `-fast` fixes that with the same picture and could
-  become the default.

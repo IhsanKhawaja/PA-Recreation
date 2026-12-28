@@ -86,19 +86,37 @@ func TestAlertIgnoresEnemyDamageAndConstruction(t *testing.T) {
 
 func TestAlertLost(t *testing.T) {
 	var tr alertTracker
-	// Hurt unit vanishes: lost.
-	a := tr.note(snap(1, au(1, 1, "tank", 20)), snap(2), 1, alertName)
+	// A healthy unit vanishes: one shot killed it.
+	a := tr.note(snap(1, au(1, 1, "tank", 100)), snap(2), 1, alertName)
 	if len(a) != 1 || a[0].Kind != alertLost {
 		t.Fatalf("want lost, got %v", kinds(a))
 	}
-	// Healthy unit vanishes (deleted): not lost.
+	// The player deleted it: not lost, but the next one is.
+	tr.noteDeleted([]protocol.EntityID{2})
 	if a := tr.note(snap(100, au(2, 1, "tank", 100)), snap(101), 1, alertName); len(a) != 0 {
-		t.Fatalf("deleted healthy unit alerted: %v", a)
+		t.Fatalf("deleted structure alerted: %v", kinds(a))
 	}
-	// Recently hit, then vanishes: lost.
-	tr.note(snap(200, au(3, 1, "tank", 100)), snap(201, au(3, 1, "tank", 90)), 1, alertName)
-	if a := tr.note(snap(201, au(3, 1, "tank", 90)), snap(202), 1, alertName); len(a) != 1 || a[0].Kind != alertLost {
-		t.Fatalf("recently hit unit vanishing should be lost, got %v", kinds(a))
+	if a := tr.note(snap(200, au(3, 1, "tank", 100)), snap(201), 1, alertName); len(a) != 1 || a[0].Kind != alertLost {
+		t.Fatalf("want lost, got %v", kinds(a))
+	}
+	// Construction sites and other players' units don't count.
+	site := au(4, 1, "tank", 100)
+	site.Built = 0.5
+	if a := tr.note(snap(300, site, au(5, 2, "tank", 100)), snap(301), 1, alertName); len(a) == 1 && a[0].Kind == alertLost {
+		t.Fatalf("not ours to lose: %v", kinds(a))
+	}
+}
+
+func TestAlertUnder(t *testing.T) {
+	box := func(y float64) screenRect { return screenRect{Min: screenPt{100, y}, Max: screenPt{300, y + 34}} }
+	a := &App{alertBoxes: []alertBox{{box(84), alert{Text: "new"}}, {box(122), alert{Text: "old"}}}}
+	for _, c := range []struct {
+		p    screenPt
+		want string
+	}{{screenPt{200, 90}, "new"}, {screenPt{200, 130}, "old"}, {screenPt{200, 119}, ""}, {screenPt{50, 90}, ""}} {
+		if al, ok := a.alertUnder(c.p); al.Text != c.want || ok != (c.want != "") {
+			t.Errorf("%v: got %q, want %q", c.p, al.Text, c.want)
+		}
 	}
 }
 

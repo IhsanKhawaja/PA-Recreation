@@ -1470,3 +1470,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The commanders already exist during the phase and are only left out of snapshots, so IDs, the economy, the AI and every hash of a game without the phase stay as they were. The sim lists the cells that are open, and the client asks that list instead of repeating the rules; a test compares the two on 1,600 spots. Clicked through with a real mouse from the main menu to the landing.
 - **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 07:00 — Small client leftovers
+- **Session/branch:** client/leftovers (cloud thread)
+- **What was built:** The help line says what the mouse and keys do right now (`helpline.go`): it changes with the view, the selection and an armed order, and fits the default window. "Unit lost" also comes up for units killed in one shot; before, a unit had to be hurt first. A click on an alert banner turns the camera to where it happened. A ring closes in on every spot or target you give an order for (`clickpulse.go`). `-yaw` and `-pitch` work again in screenshots. Classic draws ground marks the fast way too, so the slow way and `-fast` are gone. The stray `defs.go-E` is deleted, and TASKS.md no longer lists finished work as open.
+- **What worked:** Classic pictures with and without `-fast` are the same to the byte in four scenes; in a fifth, 14 pixels at one mark's edge differ. The banner click and the ring were tried with a real mouse in a window.
+- **What went wrong:** The horde scene holds its own camera, so the first try at clicking a banner there seemed to do nothing.
+- **How I steered / corrected the agent:** none, overnight round.

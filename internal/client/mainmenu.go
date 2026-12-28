@@ -170,6 +170,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 	a.hoverGhost = -1
 	a.combat.fx = a.combat.fx[:0]
 	a.combat.shots = a.combat.shots[:0]
+	a.resetAlerts()
 	a.anim.reset()
 	old := a.bodyRadius(a.focus)
 	a.focus = initialFocus(0, a.curr, localPlayer)

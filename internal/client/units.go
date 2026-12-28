@@ -25,7 +25,7 @@ type unitView struct {
 	xform  affine     // unit frame -> world space for its model (modelFrame)
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
-	off    bool       // out of view, not even its shadow or light shows (cullUnits, only with fastDraw)
+	off    bool       // out of view, not even its shadow or light shows (cullUnits)
 	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
@@ -106,7 +106,7 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 // cullUnits marks the units that cannot be seen from the camera: behind it,
 // outside its cone or past the planet's horizon.
 func (a *App) cullUnits(alpha float64) {
-	if !fastDraw || a.sys.mix > 0 {
+	if a.sys.mix > 0 {
 		return
 	}
 	cam := a.camView()

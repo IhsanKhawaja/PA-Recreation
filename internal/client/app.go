@@ -84,8 +84,6 @@ type Config struct {
 	// the selection's own structures (G9; cmd/game -demo-delete).
 	DemoDelete bool
 
-	// FastDraw turns on the look test's speed-ups (surfacedecal.go).
-	FastDraw bool
 	// FakeDetailed makes the fake units light tanks and vehicle factories only.
 	FakeDetailed bool
 	// Look, when set, overrides the Quality setting: "classic", "low" or
@@ -190,6 +188,8 @@ type App struct {
 	quit       bool         // Quit to Desktop in the pause menu
 	restartReq bool         // Enter on the game-over screen, or Restart Match
 	alerts     alertTracker // AL1 (alerts.go)
+	pulses     []clickPulse // where the orders just given landed (clickpulse.go)
+	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
 	audio      audio        // AU1 sound (audio.go)
 	settings   Settings     // player preferences (settings.go)
 	keys       ActionMap    // keyboard bindings, from settings.Keys (actionmap.go)
@@ -228,7 +228,6 @@ const maxStepsPerFrame = 5
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
 	fakeDetailed = cfg.FakeDetailed
-	fastDraw = cfg.FastDraw
 	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu, cfg.DemoMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
@@ -264,9 +263,6 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	a.prev = a.curr
 	radius := a.bodyRadius(a.focus)
 	a.cam = NewOrbitCamera(radius)
-	if cfg.CamYaw != 0 || cfg.CamPitch != 0 {
-		a.cam.SetYawPitch(cfg.CamYaw, cfg.CamPitch)
-	}
 	if cfg.CamTilt != 0 {
 		a.cam.Tilt = clampTilt(cfg.CamTilt * math.Pi / 180)
 	}
@@ -276,6 +272,9 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	a.setFocus(a.focus)
 	if !a.menuOn() {
 		a.FocusOwnCommander(true) // G13
+	}
+	if cfg.CamYaw != 0 || cfg.CamPitch != 0 { // after the focus, which turns the camera too
+		a.cam.SetYawPitch(cfg.CamYaw, cfg.CamPitch)
 	}
 	return a
 }
@@ -451,6 +450,7 @@ func (a *App) Run() {
 			a.handleInput(alpha)
 			if len(a.pending) > n {
 				a.play(sfxAck, 1) // unit acknowledgement
+				a.addPulses(a.pending[n:])
 			}
 		}
 		if a.restartReq {
@@ -532,6 +532,7 @@ func (a *App) restart() {
 		a.look.fx.reset()
 	}
 	a.combat.shots = a.combat.shots[:0]
+	a.resetAlerts()
 	a.updateFog(true)
 	a.FocusOwnCommander(true) // G13
 }
@@ -669,6 +670,7 @@ func (a *App) draw(alpha float64) {
 		if !a.cfg.Clean {
 			a.drawOrderLines(alpha) // orderlines.go (V2)
 			a.drawSelection(alpha)
+			a.drawPulses(alpha)  // clickpulse.go
 			a.drawLanding(alpha) // landingdraw.go (G12)
 		}
 		a.drawPlacementGhost(alpha)
@@ -743,19 +745,9 @@ func (a *App) draw(alpha float64) {
 	a.drawDeleteDialog()  // deletedialog.go
 	a.drawAlerts()        // alertsdraw.go (AL1)
 	a.drawLandingBanner() // landingdraw.go (G12)
-	k := func(act Action) string { return keyName(a.keys.Key(act)) }
-	orbit := "arrows"
-	if d := DefaultActionMap(); a.keys.keys[ActCamLeft] != d.keys[ActCamLeft] || a.keys.keys[ActCamRight] != d.keys[ActCamRight] ||
-		a.keys.keys[ActCamUp] != d.keys[ActCamUp] || a.keys.keys[ActCamDown] != d.keys[ActCamDown] {
-		orbit = k(ActCamLeft) + "/" + k(ActCamRight) + "/" + k(ActCamUp) + "/" + k(ActCamDown)
-	}
-	help := fmt.Sprintf("left: select (drag = box, double-click = same type on screen, shift = add)   right: move / attack / assist / rally   %s: stop   %s: attack-move   middle-drag / %s: orbit (solar system: middle-drag pans, right-drag rotates)   scroll: zoom (far out: solar system; zoom onto a planet to orbit it)   %s: next planet   %s: cancel / menu",
-		k(ActStop), k(ActAttackMove), orbit, k(ActNextBody), k(ActMenu))
-	if !spectating(a.curr, localPlayer) && !a.curr.Landing.On {
-		rl.DrawText(help, 12, int32(rl.GetScreenHeight())-28, 16, rl.Gray)
-	}
-	a.drawGameOver()     // gameover.go: on top of the game
-	a.drawReturnToMenu() // mainmenu.go (G11)
-	a.drawPauseMenu()    // pausemenudraw.go: on top of everything
+	a.drawHelpLine()      // helpline.go
+	a.drawGameOver()      // gameover.go: on top of the game
+	a.drawReturnToMenu()  // mainmenu.go (G11)
+	a.drawPauseMenu()     // pausemenudraw.go: on top of everything
 	a.endDrawing()
 }
