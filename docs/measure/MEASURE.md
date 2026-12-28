@@ -2,7 +2,8 @@
 
 Only building, running and recording. Install nothing and leave the player's settings file, saved planets and installed
 app alone. Results go to branch `measure-results/planet-hordes`, in `docs/measure/results/<short commit>/`, with a short
-`README.md` (which Mac, macOS and settings, and a table of the runs). Nine runs of about 30 seconds.
+`README.md` (which Mac, macOS and settings, and a table of the runs). Two runs of about 30 seconds: the titans again, without the fog
+that hid some of the thousand.
 
 ```sh
 go build -o /tmp/orbitfall-hordes ./cmd/game
@@ -13,13 +14,9 @@ battle between two moving, fighting armies, times itself and quits. The window s
 running. `titans` is on a planet with less sea because its armies need the ground.
 
 ```sh
-G="/tmp/orbitfall-hordes -mute -settings S -seed 5 -horde-warm 6 -perf 20"
-for k in tiny large titans; do
-  P=docs/planets/largest.json; [ $k = titans ] && P=docs/planets/largest-dry.json
-  $G -look high -horde $k -horde-cam front -planet $P -perf-out R/$k-front-largest-high.txt
-  $G -look high -horde $k -horde-cam army  -planet $P -perf-out R/$k-army-largest-high.txt
-  $G -look low  -horde $k -horde-cam front -planet $P -perf-out R/$k-front-largest-low.txt
-done
+G="/tmp/orbitfall-hordes -mute -settings S -seed 5 -horde-warm 6 -perf 20 -look high -horde titans -fog=false -planet docs/planets/largest-dry.json"
+$G -horde-cam front -perf-out R/titans-front-largest-nofog-high.txt
+$G -horde-cam army  -perf-out R/titans-army-largest-nofog-high.txt
 ```
 
 For each run the table should have the units, FPS, mean ms, 99% ms, slowest 1% FPS and the simulation's mean tick ms.
