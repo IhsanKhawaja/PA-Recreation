@@ -1,0 +1,12 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/IhsanKhawaja/PA-Recreation/internal/client
+cpu: Apple M5 Pro
+BenchmarkDesignPlanet/300/low-18         	       5	  47131208 ns/op
+BenchmarkDesignPlanet/300/high-18        	       5	  55691092 ns/op
+BenchmarkDesignPlanet/500/low-18         	       5	 114899700 ns/op
+BenchmarkDesignPlanet/500/high-18        	       5	 151839625 ns/op
+BenchmarkDesignPlanet/800/low-18         	       5	 284153858 ns/op
+BenchmarkDesignPlanet/800/high-18        	       5	 398501217 ns/op
+PASS
+ok  	github.com/IhsanKhawaja/PA-Recreation/internal/client	5.564s
