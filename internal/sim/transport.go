@@ -20,14 +20,14 @@ import (
 // pick it up, and to a point to set one down.
 const loadReach = 6.0
 
-// canCarry reports whether transport u can pick up t.
+// canCarry reports whether transport u, when empty, can pick up t.
 func canCarry(u, t *Unit) bool {
-	return u.Def.Carries > 0 && u.Built >= 1 && u.cargo == 0 && t != nil && t != u && t.Owner == u.Owner && t.Health > 0 && t.walks() && t.Def.Radius <= u.Def.Carries && t.Body == u.Body && t.Body != 0
+	return u.Def.Carries > 0 && u.Built >= 1 && t != nil && t != u && t.Owner == u.Owner && t.Health > 0 && t.walks() && t.Def.Radius <= u.Def.Carries && t.Body == u.Body && t.Body != 0
 }
 
 // orderLoad handles CmdLoad for u.
 func (w *World) orderLoad(u *Unit, c protocol.Command) {
-	if t := w.Unit(c.Target); canCarry(u, t) {
+	if t := w.Unit(c.Target); canCarry(u, t) && (u.cargo == 0 || c.Append) {
 		u.addOrder(Order{Kind: OrderLoad, Body: u.Body, Pos: t.Pos, Target: t.ID, Group: 1}, c.Append)
 	}
 }
@@ -70,7 +70,7 @@ func (w *World) updateTransports() {
 			switch o.Kind {
 			case OrderLoad:
 				t := w.Unit(o.Target)
-				if !canCarry(u, t) {
+				if u.cargo != 0 || !canCarry(u, t) {
 					u.popOrder()
 					break
 				}
@@ -80,14 +80,26 @@ func (w *World) updateTransports() {
 				if surfaceDist(w.Body(u.Body), u.Pos, t.Pos) <= loadReach {
 					u.popOrder()
 					t.clearOrders()
-					t.combat = combatState{cooldown: t.combat.cooldown}
+					t.combat = combatState{cooldown: t.combat.cooldown, burst: t.combat.burst, special: t.combat.special}
 					u.cargo, t.aboard, t.Body = t.ID, u.ID, 0
 				}
 			case OrderUnload:
 				if u.cargo == 0 {
 					u.popOrder()
-				} else if surfaceDist(w.Body(u.Body), u.Pos, o.Pos) <= loadReach+groupArriveDist(u, o.Group-1) {
-					w.setDown(u, u.Pos.Norm()) // below it: several sent to one point set theirs down side by side
+					break
+				}
+				b, reach := w.Body(u.Body), loadReach
+				if o.Group > 1 {
+					reach += groupArriveDist(u, o.Group-1)
+				}
+				if surfaceDist(b, u.Pos, o.Pos) <= reach {
+					// Below it, so that several sent to one point set theirs down side
+					// by side, but never on the wrong side of a strait or a cliff.
+					at := u.Pos.Norm()
+					if to := o.Pos.Norm(); b.Nav != nil && b.Nav.Component(protocol.LayerLand, b.Terrain.CellAt(at)) != b.Nav.Component(protocol.LayerLand, b.Terrain.CellAt(to)) {
+						at = to
+					}
+					w.setDown(u, at)
 					u.popOrder()
 				}
 			}

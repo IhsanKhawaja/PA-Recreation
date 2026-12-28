@@ -54,7 +54,7 @@ func inTransit(sel selection, units []protocol.UnitState) int {
 		for j < len(units) && units[j].ID < id {
 			j++
 		}
-		if j < len(units) && units[j].ID == id && units[j].Body == 0 {
+		if j < len(units) && units[j].ID == id && units[j].Body == 0 && units[j].Aboard == 0 {
 			n++
 		}
 	}

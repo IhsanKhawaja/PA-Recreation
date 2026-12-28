@@ -14,12 +14,32 @@ import (
 // another body flies there and sets it down there (transfer.go). A plain move
 // (Q) keeps the load aboard.
 
+// loadWithin is how far from the unit clicked the other transports of a group
+// look for something to pick up.
+const loadWithin = 120.0
+
+// willCarry reports whether transport u has a load once it has done its orders
+// (queued) or now.
+func willCarry(u *protocol.UnitState, queued bool) bool {
+	if queued {
+		for _, o := range slices.Backward(u.OrderQueue) {
+			switch o.Kind {
+			case protocol.OrderLoad:
+				return true
+			case protocol.OrderUnload:
+				return false
+			}
+		}
+	}
+	return u.Cargo != 0
+}
+
 // transports returns the selected finished transports on body that carry
-// something (loaded) or nothing.
-func transports(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, loaded bool) selection {
+// something (loaded) or nothing, after their orders so far if queued.
+func transports(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, loaded, queued bool) selection {
 	var out selection
 	forSelected(sel, units, func(u *protocol.UnitState) {
-		if catalog[u.Def].Carries > 0 && u.Built >= 1 && u.Body == body && body != 0 && (u.Cargo != 0) == loaded {
+		if catalog[u.Def].Carries > 0 && u.Built >= 1 && u.Body == body && body != 0 && willCarry(u, queued) == loaded {
 			out = append(out, u.ID)
 		}
 	})
@@ -27,10 +47,10 @@ func transports(sel selection, units []protocol.UnitState, catalog map[protocol.
 }
 
 // loadCommands is what a right-click on own unit h means with empty transports
-// selected: each picks one up, h first and then the closest to it. nil if it
+// selected: each picks one up, h first and then the closest fighting units next to it. nil if it
 // can't be carried or no transport is free.
 func loadCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState, appendIt bool) []protocol.Command {
-	free := transports(sel, units, catalog, h.Body, false)
+	free := transports(sel, units, catalog, h.Body, false, appendIt)
 	if len(free) == 0 {
 		return nil
 	}
@@ -45,7 +65,8 @@ func loadCommands(player protocol.PlayerID, sel selection, units []protocol.Unit
 	}
 	var near []*protocol.UnitState
 	for i := range units {
-		if u := &units[i]; fits(u) && (len(free) > 1 || u.ID == h.ID) {
+		// Nobody has their commander or a builder flown off by a click on something else.
+		if u := &units[i]; fits(u) && (u.ID == h.ID || len(free) > 1 && catalog[u.Def].BuildRate <= 0 && u.Pos.Sub(h.Pos).LenSq() <= loadWithin*loadWithin) {
 			near = append(near, u)
 		}
 	}
@@ -64,7 +85,7 @@ func loadCommands(player protocol.PlayerID, sel selection, units []protocol.Unit
 // unloadCommands has the selected loaded transports on tgt's body set their
 // loads down there, and the rest of the selection move there. nil without any.
 func unloadCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, tgt rightClickTarget, appendIt bool) []protocol.Command {
-	ids := transports(sel, units, catalog, tgt.body, true)
+	ids := transports(sel, units, catalog, tgt.body, true, appendIt)
 	if len(ids) == 0 {
 		return nil
 	}
@@ -81,7 +102,7 @@ func transportHint(sel selection, units []protocol.UnitState, catalog map[protoc
 	switch {
 	case h != nil && len(loadCommands(localPlayer, sel, units, catalog, h, false)) > 0:
 		return "right-click: pick it up"
-	case h == nil && len(transports(sel, units, catalog, body, true)) > 0:
+	case h == nil && len(transports(sel, units, catalog, body, true, false)) > 0:
 		return "right-click: set it down here"
 	}
 	return ""
