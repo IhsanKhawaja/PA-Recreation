@@ -1579,3 +1579,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A unit aboard is on no body, which is what a lander in flight already was, so targeting, orders and fog needed no new rules.
 - **What went wrong:** Ten transports sent to one point push each other away from it and never all get there, so each sets its load down below itself once it is close.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 14:20 — TP-3: the computer opponent's armies on other planets
+- **Session/branch:** ai/gates (cloud thread)
+- **What was built:** Two computer opponents that settle the same moon now fight over it: they send groups through teleporters, and bring them home when they are done.
+- **What worked:** The rules the waves already had (go only when stronger, gather first, pull back when losing) fit here as they are.
+- **What went wrong:** Nothing big. Keeping a pair linked all the time would have cost as much energy as a third of the factories, so it links it only when somebody goes through.
+- **How I steered / corrected the agent:** none, overnight round.

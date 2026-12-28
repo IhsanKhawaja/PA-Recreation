@@ -630,8 +630,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TP-2): a transport picks up and sets down from orbit at once; PA's comes down for it.
     - [ ] Follow-up (TP-2): a transport sent to another planet before it has picked up its unit leaves empty; it should wait.
     - [ ] Follow-up (TP-2): an enemy's transport doesn't show what it carries.
+  - [x] **TP-3: the computer opponent uses teleporters**: attacks what an enemy has on another planet and sends help to its outposts.
+    - [ ] Follow-up (TP-3): it doesn't build transports, and never looks for an enemy it hasn't seen on another planet.
 
   **Decisions made overnight** (for Ihsan to review):
+  - TP-3: the computer opponent builds teleporters only on a planet where it has an outpost and has met an enemy, and sends as many units as the target takes instead of a whole wave. Whoever holds the home planet still wins.
   - TP-1: as in PA, a pair is linked by hand, each end has one link, and the two together use 2,000 energy a second for as long as they are linked, also when nobody walks. They close when energy runs short, and units wait in front.
   - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon.
   - TP-2: the Orbital Lander stays as it is, a one-way trip that brings its own fabricator for the same price. The transport is a unit of its own.
