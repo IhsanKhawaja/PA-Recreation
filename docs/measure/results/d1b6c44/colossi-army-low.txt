@@ -1,0 +1,40 @@
+perf colossi army  low  1280x800
+  units          mean       242  most       242
+  units in view  mean       241  most       241
+  wrecks in view mean        15  most        54
+  shots          mean        92  most       176
+  particles      mean      1098  most      1200
+  draw calls     mean       201  most       238
+  triangles      mean   1296841  most   1348318
+all         8963 frames   358.5 FPS  mean   2.79 ms  median   2.61  95%   3.65  99%   4.10  worst   11.31  slowest 1% 224.9 FPS  over 16.7 ms   0.0%
+fighting    8963 frames   358.5 FPS  mean   2.79 ms  median   2.61  95%   3.65  99%   4.10  worst   11.31  slowest 1% 224.9 FPS  over 16.7 ms   0.0%
+with tick    500 frames   276.7 FPS  mean   3.61 ms  median   3.55  95%   4.30  99%   4.70  worst    4.97  slowest 1% 209.4 FPS  over 16.7 ms   0.0%
+no tick     8463 frames   364.9 FPS  mean   2.74 ms  median   2.60  95%   3.54  99%   3.84  worst   11.31  slowest 1% 239.5 FPS  over 16.7 ms   0.0%
+  simulation: 500 ticks, mean 0.59 ms  median 0.48  99% 1.18  worst 1.39 (a tick is due every 50 ms)
+  memory: 22 KB a frame, 0 collections, paused 0.00 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%   triangles
+  simulation      0.03     0.83      1.39       0.64               0
+  changes         0.00     0.05      0.10       0.04               0
+  units           0.26     0.32      0.45       0.28               0
+  input           0.08     0.10      0.13       0.07               0
+  queue           0.05     0.07      0.13       0.05               0
+  plants          0.06     0.26      0.30       0.08               0
+  effects         0.03     0.04      0.09       0.03               0
+  shadows         0.15     0.18      0.24       0.16          430583
+  ground          0.63     0.77      1.55       0.63          646221
+  models          0.50     0.69      0.99       0.58          220038
+  shots           0.27     0.48      1.50       0.33               0
+  marks           0.07     0.55      0.63       0.38               0
+  finish          0.00     0.01      0.02       0.00               0
+  panels          0.10     0.11      0.16       0.10               0
+  present         0.52     1.71      8.67       1.04               0
+  rest            0.03     0.04      0.34       0.03               0
+  slowest frames:
+      0.04 s    11.31 ms:  present 8.7
+      4.50 s     5.17 ms:  ground 0.7  present 3.1
+     13.51 s     4.97 ms:  ground 0.6  present 2.1
+      1.05 s     4.87 ms:  ground 1.1  models 0.7  shots 1.5  present 0.7
+     13.50 s     4.80 ms:  ground 0.7  present 2.6
+     13.96 s     4.79 ms:  simulation 0.9  ground 0.6  models 0.6  marks 0.5  present 0.9
+  by second:  FPS / worst ms / shots
+    348/11/112 360/5/7 359/5/30 360/5/155 359/5/69 360/5/18 359/5/163 360/5/120 358/5/42 360/4/119 358/5/127 360/4/60 360/4/41 355/5/158 356/5/72 359/4/31 357/4/157 354/5/98 356/5/60 359/4/103 359/4/139 359/4/70 360/4/41 359/4/173 355/5/88
