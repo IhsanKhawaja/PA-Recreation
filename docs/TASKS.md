@@ -422,6 +422,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
         - [ ] Follow-up (MN-2): the setup panel is 1,120 px wide; a window dragged narrower than that cuts it off (every size in Settings fits).
         - [ ] Follow-up: Slider and Toggle (MN-1) are still on no screen.
       - [x] **MN-3: fair starts for 3 and 4 players** (T5 follow-up). *Done: `fairGroup` in `spawn.go` generalizes the two-player pair search. Over 40 seeds at Small, scores differ by at most 0.69 (limit 0.75), every start has a full cluster within 150 and a land path to the others. Two-player starts are unchanged. `simbench -players N` runs sweeps with 1 to 4 players.*
+        - [ ] Follow-up (MN-3): 4 players on Large have 4 metal clusters for 4 starts, so there is no choice: 5 of 40 seeds (cliffs on) miss the 0.75 limit (worst 3.17), and on 1 of 40 all four start with no cluster within 150. More clusters when there are more players (`placeMetal`) would fix both. Medium misses it on 1 of 40.
+        - [x] Follow-up (MN-3): the AI goes for the nearest enemy start first, whoever that is, so with 3 or 4 players distance between starts matters too; the start score doesn't include it. *AI-4: it now goes for the closest on foot, or for whoever raids it. The start score still leaves distance out.*
         - [x] Follow-up (MN-3), done in MN-4: 3 metal clusters per player with 3 or 4 players, on every size; worst score gap 0.66 over 40 seeds. Before: 4 players on Large have 4 metal clusters for 4 starts, so there is no choice: 5 of 40 seeds (cliffs on) miss the 0.75 limit (worst 3.17), and on 1 of 40 all four start with no cluster within 150. More clusters when there are more players (`placeMetal`) would fix both. Medium misses it on 1 of 40.
         - [ ] Follow-up (MN-3): the AI goes for the nearest enemy start first, whoever that is, so with 3 or 4 players distance between starts matters too; the start score doesn't include it.
       - [ ] Follow-up: keyboard focus for the main menu buttons (Play/Settings/Quit still use mouse-only `menuButton`) and for the game-over "Return to menu" button.
@@ -547,6 +549,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **AI-3: sieges, storage and stockpiles.** Lobbers take turrets down from outside their range while the rest of the wave waits. A Metal Storage once six factories run and metal would go to waste, and more than six land factories (with the energy for them) when income or a big starting stockpile calls for it.
     - [ ] Follow-up (AI-3): building the storage earlier (after two factories) ended the waste (2.3% to 0.1%) but lost 46 of 80 games to the AI without it: 450 metal hurts early.
     - [ ] Follow-up: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
+  - [x] **AI-4: a rival at a time.** With three or four players the AI remembers where every enemy commander was last seen, attacks the closest on foot, turns on whoever raids its base, and goes straight to the next one when a rival is out.
+
+  **Decisions made overnight** (for Ihsan to review):
+  - AI-2: a wave is as big as 60 seconds of income buys, and waits at most 3 minutes at a stop for backup.
+  - AI-3: a turret is besieged for at most a minute, then everyone attacks. One Metal Storage, after six factories.
+  - AI-4: computer players don't team up on the human, and they don't pick the weakest; distance and raids decide.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
