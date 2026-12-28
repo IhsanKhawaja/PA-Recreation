@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -52,7 +53,7 @@ func TestPatrolHotkeyFreeInRealMenus(t *testing.T) {
 	for _, d := range defs.Catalog() {
 		cat[d.ID] = d
 	}
-	build := menuDefs(cat[defs.Commander].Builds, cat)
+	build := builderMenu(cat[defs.Commander], cat)
 	for _, fac := range []protocol.DefID{defs.BotFactory, defs.VehicleFactory, defs.AirFactory, defs.NavalFactory, defs.OrbitalLauncher} {
 		factory := menuDefs(cat[fac].Builds, cat)
 		stack := contextStack(false, true, true, true)
@@ -67,6 +68,20 @@ func TestPatrolHotkeyFreeInRealMenus(t *testing.T) {
 	stack := contextStack(false, true, false, true)
 	if got := resolveKey(stack, rl.KeyD, DefaultActionMap(), build, nil); got.kind != actSpecial {
 		t.Errorf("D = %+v, want the Uber Cannon", got)
+	}
+	// The commander's teleporter is click only; a fabricator's keeps the letter.
+	key := func(menu []protocol.DefInfo) string {
+		i := slices.IndexFunc(menu, func(d protocol.DefInfo) bool { return d.ID == defs.Teleporter })
+		if i < 0 {
+			return "none"
+		}
+		return menu[i].Hotkey
+	}
+	if c, f := key(build), key(builderMenu(cat[defs.BotFabricator], cat)); c != "" || f != "d" || cat[defs.Teleporter].Hotkey != "d" {
+		t.Errorf("teleporter key: %q for the commander, %q for a fabricator", c, f)
+	}
+	if s := conflictText(DefaultActionMap(), ActSpecial, defs.Catalog()); s != "" {
+		t.Errorf("the Uber Cannon's key %s", s)
 	}
 	if got := resolveKey(stack, rl.KeyY, DefaultActionMap(), build, nil); got.def != defs.EnergyStorage {
 		t.Errorf("Y = %+v, want energy storage", got)
@@ -116,8 +131,22 @@ func TestPatrolCommand(t *testing.T) {
 	if _, ok := patrolCommand(1, selection{3}, units, cat, 1, pos, 0, false); ok {
 		t.Error("zero radius")
 	}
-	if !commandPanelShown(selection{4}, units, cat) || commandPanelShown(selection{6}, units, cat) {
-		t.Error("panel: shown for a factory, hidden for a plant")
+	if b := buttonsFor(selection{4}, units, cat); len(b) != 2 || b[0].label != "Rally point" || b[1].mode != modePatrol {
+		t.Errorf("a factory sends its units to a point or on patrol, got %v", b)
+	}
+	if b := buttonsFor(selection{6}, units, cat); len(b) != 0 {
+		t.Errorf("a plant takes no orders, got %v", b)
+	}
+	// What is armed goes off with the units it was for.
+	a := &App{curr: protocol.Snapshot{Units: units}, catalog: cat}
+	for _, c := range []struct {
+		sel selection
+		m   orderMode
+		on  bool
+	}{{selection{3, 4}, modeAttack, true}, {selection{4}, modeAttack, false}, {selection{4}, modeMove, true}, {nil, modeMove, false}} {
+		if a.input.sel = c.sel; (a.armed(c.m) == c.m) != c.on {
+			t.Errorf("mode %d with %v selected: want armed %v", c.m, c.sel, c.on)
+		}
 	}
 }
 
@@ -152,9 +181,6 @@ func TestOrderModes(t *testing.T) {
 		if modeHint(m) == "" {
 			t.Errorf("mode %d has no hint", m)
 		}
-	}
-	if armIf(modeMove, false) != modeNone || armIf(modeMove, true) != modeMove {
-		t.Error("armIf")
 	}
 }
 

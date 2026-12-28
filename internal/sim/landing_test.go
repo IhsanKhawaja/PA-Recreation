@@ -81,10 +81,12 @@ func TestLandingChoice(t *testing.T) {
 			t.Fatalf("viewer %d sees %d units before anyone has landed", v, n)
 		}
 	}
-	z := w.SnapshotFor(1).Landing.Zones
-	if z[0].Spot == (mathx.Vec3{}) || z[1].Spot != (mathx.Vec3{}) {
-		t.Fatal("a player should see its own spot and not the other's")
+	for v := protocol.PlayerID(1); v <= 2; v++ {
+		if z := w.SnapshotFor(v).Landing.Zones; len(z) != 1 || z[0].Player != v || z[0].Spot == (mathx.Vec3{}) {
+			t.Fatalf("player %d is told of zones %+v, want its own alone", v, z)
+		}
 	}
+	z := w.Snapshot().Landing.Zones
 	metal := w.Players[0].Metal.Stored
 	want := farCell(w, z[0])
 

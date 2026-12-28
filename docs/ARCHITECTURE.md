@@ -161,7 +161,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   only `stepLanding` until every player has sent `CmdLand` or `LandingTime` is over. Zones come from the seed: the metal
   cluster beside the player's start, with the cells one can land on (`LandingZone.Cells`, shared by snapshots). The
   commanders exist from `New` on, on the starts `spawn.go` picked, but are in no snapshot; `land` moves them and
-  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). `Snapshot.Landing` is all the client needs
+  `StartPositions`. AIs take the spot they are offered (`ai.Driver`). A viewer is told of its own zone only. `Snapshot.Landing` is all the client needs
   (client/landing.go); `FocusOwnCommander` centers on the zone first and on the commander once it is down.
 - **Formation lines (client/formation.go, G15):** a right-drag in the planet view collects points under the cursor
   (`formationDrag`). `formationSpots` cuts the line into short pieces, leaves out those the layer can't stand on (sea,
@@ -437,6 +437,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       unit's other orders, which carry on afterwards. The unit walks into range (an `Approach` move), and waits
       there for the reload and the energy while its main weapon works on. The AI gives the order when one shot
       reaches at least 250 enemy health and 20,000 energy is stored (`ai/cannon.go`).
+    - **Second weapons (`second.go`):** `Def.Second` (the commander's anti-air missiles) works beside the main weapon and
+      by itself: its own target and reload (`combatState.second`), every direction, no orders. `ProjectileState.Second`
+      marks its shots.
     - **Missiles (R8, `nuke.go`):** a launcher (`Def.Magazine`) is a factory whose product (`Def.Ammo`) adds to
       `Unit.Ammo` instead of spawning. Its `Special` fires one: a projectile that hits nothing on its way, bursts at its
       aim point and hurts friends too. Every player gets it in the snapshot. `updateIntercepts` lets launchers with
@@ -711,6 +714,9 @@ without the client importing the sim.
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
     satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
     minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
+  - *When (`Driver`):* each AI thinks once a second, spread evenly over the ticks of that second. All of them on one
+    tick, together with the paths their units then look for, made that tick up to 50 ms long on a large planet. `walk.go`
+    keeps the edges of each planet's cell graph, so a search over 64,000 cells takes 5 ms instead of 17.
   - *Armies on other planets (TP-3, `gates.go`):* once an enemy shows up on a body where the AI has two extractors, and
     it makes 100 metal a second, the outpost's builder puts up a teleporter and a fabricator the other end at home. Every
     second `crossings` looks at each outpost: an enemy at one of its structures, or else the closest enemy structure it
@@ -1093,6 +1099,17 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 `cmd/game` to a fresh `newGame` with the same seed and AI) supplies the new Sim; `App.restart` resets all
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
+
+**Planet designer (`designer.go`, `designerdraw.go`; PD-2).** A main menu screen (`mmDesign`) over the setup screen that edits
+a `planetspec.Spec` with the same widgets. The planet beside the panel is the real one: `designPreview` asks
+`Config.PreviewPlanet` (`sim.Preview` of the setup's own config) on another core, one at a time and always for the newest
+values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a
+match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it; the sun goes
+with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
+saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
+from the main menu with unsaved changes, puts a
+`designQuestion` in place of the buttons, and nothing else works until it is answered. Start asks `PreviewPlanet` again, since the seed or the number of players may
+have changed, and shows why when a match wouldn't work.
 
 **Setup screen (`skirmish.go`; G11, MN-1, MN-2).** `GameSetup` holds the choices, `setupUI.update` changes them from one
 `wInput` without raylib, and `drawSetup` draws the result. `Slots[i]` is player i+1. The filled slots are always the

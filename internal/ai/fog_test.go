@@ -15,13 +15,13 @@ import (
 func TestAIViewHasNoHiddenEnemies(t *testing.T) {
 	w, d := newGame(t, 3, 1, 2)
 	var hiddenSeen, contacts int
-	var guessed bool
+	guessed := map[protocol.PlayerID]bool{}
+	starts := w.StartPositions()
 	for tick := 0; tick < 12*60*sim.TickRate && !w.Snapshot().GameOver; tick++ {
-		think := tick%ThinkEvery == 0
-		visible := map[protocol.PlayerID][]protocol.EntityID{}
-		if think {
-			full := w.Snapshot()
-			for _, p := range d.ais {
+		visible := map[protocol.PlayerID][]protocol.EntityID{} // of the AIs that think on this tick
+		for i, p := range d.ais {
+			if d.thinks(i) {
+				full := w.Snapshot()
 				for _, u := range w.SnapshotFor(p.ID()).Units {
 					visible[p.ID()] = append(visible[p.ID()], u.ID)
 				}
@@ -33,10 +33,10 @@ func TestAIViewHasNoHiddenEnemies(t *testing.T) {
 			}
 		}
 		d.Step(nil)
-		if !think {
-			continue
-		}
 		for _, p := range d.ais {
+			if visible[p.ID()] == nil {
+				continue
+			}
 			for _, e := range p.enemies {
 				contacts++
 				if !slices.Contains(visible[p.ID()], e.id) {
@@ -46,20 +46,19 @@ func TestAIViewHasNoHiddenEnemies(t *testing.T) {
 			if p.seeCmdr && !slices.Contains(visible[p.ID()], p.enemyCmdr.id) {
 				t.Fatalf("tick %d: AI %d 'sees' a hidden commander", tick, p.ID())
 			}
-			if tick == 0 {
+			if !guessed[p.ID()] {
 				// Nothing seen yet, but the enemy start is known map info.
 				if p.seeCmdr || !p.haveEnemy || p.enemyCmdr.id != 0 {
 					t.Errorf("AI %d at start: seeCmdr %v haveEnemy %v id %d; want a start guess", p.ID(), p.seeCmdr, p.haveEnemy, p.enemyCmdr.id)
 				}
-				enemy := w.Unit(w.Players[2-p.ID()].Commander)
-				if dist(p.enemyCmdr.pos, enemy.Pos) > 1 {
-					t.Errorf("AI %d guesses the enemy at %v, enemy started at %v", p.ID(), p.enemyCmdr.pos, enemy.Pos)
+				if enemy := starts[2-p.ID()]; dist(p.enemyCmdr.pos, enemy) > 1 {
+					t.Errorf("AI %d guesses the enemy at %v, enemy started at %v", p.ID(), p.enemyCmdr.pos, enemy)
 				}
-				guessed = true
+				guessed[p.ID()] = true
 			}
 		}
 	}
-	if !guessed || hiddenSeen == 0 || contacts == 0 {
+	if len(guessed) != 2 || hiddenSeen == 0 || contacts == 0 {
 		t.Fatalf("test proves nothing: guessed %v, hidden enemy sightings %d, AI contacts %d", guessed, hiddenSeen, contacts)
 	}
 	t.Logf("hidden enemy unit-thinks %d, visible AI contacts %d, game over %v at tick %d", hiddenSeen, contacts, w.Snapshot().GameOver, w.Tick())

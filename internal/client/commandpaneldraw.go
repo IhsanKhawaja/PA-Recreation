@@ -15,10 +15,8 @@ import (
 func (a *App) layoutCommandPanel() {
 	in := &a.input
 	in.cmdRows = in.cmdRows[:0]
-	if commandPanelShown(in.sel, a.curr.Units, a.catalog) {
-		in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
-		in.cmdRows = append(in.cmdRows, commandPanelRects(len(in.cmdButtons), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
-	}
+	in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
+	in.cmdRows = append(in.cmdRows, commandPanelRects(len(in.cmdButtons), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
 }
 
 // drawCommandPanel draws the Move / Attack / Patrol buttons with their

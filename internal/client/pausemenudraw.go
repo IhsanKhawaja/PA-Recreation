@@ -56,6 +56,12 @@ func (a *App) menuKeys() {
 			continue
 		}
 		acts := a.keys.ActionsFor(k)
+		if a.textFocus() && !a.pause.open() { // letters are text there, whatever they are bound to
+			acts = nil
+			if k == rl.KeyEscape {
+				acts = []Action{ActMenu}
+			}
+		}
 		switch {
 		case slices.Contains(acts, ActMenu):
 			a.escape()

@@ -3,9 +3,12 @@ package client
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 )
 
 // The skirmish setup screen (G11, MN-2): seed, world size, planets and starting
@@ -39,6 +42,9 @@ type GameSetup struct {
 	// IDs have no gaps. Only slot 0 can be You: the window controls player 1.
 	Slots [MaxSlots]SlotKind
 
+	Design   *planetspec.Spec // the planet from the designer, or nil (PD-2); never changed once it is here
+	Designed bool             // play on Design instead of a planet of Size
+
 	Metal    int // index into StartMetals
 	seedText string
 }
@@ -65,6 +71,22 @@ var SizeNames = [3]string{"Small", "Medium", "Large"}
 
 func defaultSetup() GameSetup {
 	return GameSetup{Seed: 1, Size: 1, Planets: 2, Slots: [MaxSlots]SlotKind{SlotYou, SlotAI}, seedText: "1"}
+}
+
+// Planet is the designed home planet to play on, or nil for the usual one.
+func (st GameSetup) Planet() *planetspec.Spec {
+	if !st.Designed {
+		return nil
+	}
+	return st.Design
+}
+
+// parsed is st with the seed that is typed in, if it is one.
+func (st GameSetup) parsed() GameSetup {
+	if v, err := strconv.ParseUint(st.seedText, 10, 64); err == nil {
+		st.Seed = v
+	}
+	return st
 }
 
 // Players is the number of filled slots.
@@ -126,6 +148,7 @@ const (
 	suSeed = iota
 	suRandom
 	suSize
+	suDesign
 	suPlanets
 	suMetal
 	suSlot1
@@ -140,6 +163,7 @@ const (
 type setupUI struct {
 	focus                focusRing
 	random, back, start  Button
+	design               Button
 	size, planets, metal Dropdown
 	slots                [MaxSlots]Dropdown // slots[1] has one choice and is drawn as plain text
 }
@@ -150,6 +174,7 @@ func newSetupUI() setupUI {
 		random:  Button{Label: "Random"},
 		back:    Button{Label: "Back"},
 		start:   Button{Label: "Start"},
+		design:  Button{Label: "Design"},
 		size:    Dropdown{Options: SizeNames[:]},
 		planets: Dropdown{Options: []string{"1", "2", "3", "4"}},
 	}
@@ -210,7 +235,13 @@ func (u *setupUI) closeDropdowns() {
 
 // show makes the widgets show st.
 func (u *setupUI) show(st *GameSetup) {
-	u.size.Sel = st.Size
+	u.size.Options, u.size.Sel = SizeNames[:], st.Size
+	if st.Design != nil {
+		u.size.Options = append(slices.Clone(SizeNames[:]), st.Design.Name)
+		if st.Designed {
+			u.size.Sel = len(SizeNames)
+		}
+	}
 	u.planets.Sel = st.Planets - 1
 	u.metal.Sel = st.Metal
 	for i := range u.slots {
@@ -257,7 +288,9 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		}
 		switch w.focus {
 		case suSize:
-			st.Size = w.d.Sel
+			if st.Designed = w.d.Sel == len(SizeNames); !st.Designed {
+				st.Size = w.d.Sel
+			}
 		case suPlanets:
 			st.Planets = w.d.Sel + 1
 		case suMetal:
@@ -273,6 +306,9 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 	if u.random.Update(rest, u.focus.Cur == suRandom).Fired {
 		st.seedText = strconv.FormatUint(rand.Uint64N(1_000_000), 10)
 		u.focus.Cur = suRandom
+	}
+	if u.design.Update(rest, u.focus.Cur == suDesign).Fired {
+		act = maDesign
 	}
 	if u.back.Update(rest, u.focus.Cur == suBack).Fired {
 		act = maBack
@@ -318,6 +354,8 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 	for i, d := range []*Dropdown{&u.size, &u.planets, &u.metal} {
 		d.R = wRect{lx, l.rowY[i+1], ctl, setupRowH}
 	}
+	u.size.R.W = l.seed.W
+	u.design.R = wRect{lx + 210, l.rowY[1], ctl - 210, setupRowH}
 	for i := range u.slots {
 		u.slots[i].R = wRect{rx, l.rowY[i], ctl, setupRowH}
 	}
@@ -336,7 +374,11 @@ func (a *App) drawSetup(sw, sh int32) {
 		*u = newSetupUI()
 	}
 	l := u.layout(sw, sh)
-	if act := u.update(st, l.seed, readWInput()); act != maNone {
+	in := readWInput()
+	if in.Pressed || len(in.Keys) > 0 {
+		a.menu.notice = ""
+	}
+	if act := u.update(st, l.seed, in); act != maNone {
 		a.menu.action = act
 	}
 	a.menu.seedFocus = u.focus.Cur == suSeed
@@ -346,13 +388,14 @@ func (a *App) drawSetup(sw, sh int32) {
 	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
 	text("Match", l.left, l.headY, rl.RayWhite)
 	text("Players", l.right, l.headY, rl.RayWhite)
-	for i, s := range []string{"Seed", "World size", "Planets", "Starting metal"} {
+	for i, s := range []string{"Seed", "Home planet", "Planets", "Starting metal"} {
 		text(s, l.left, l.rowY[i]+13, rl.LightGray)
 	}
 	rl.DrawRectangleRec(l.seed.rl(), rl.NewColor(10, 14, 26, 230))
 	rl.DrawRectangleLinesEx(l.seed.rl(), 1, wBorderFor(a.menu.seedFocus))
 	text(st.seedText, l.seed.X+10, l.seed.Y+13, rl.RayWhite)
 	drawButtonW(&u.random, u.focus.Cur == suRandom)
+	drawButtonW(&u.design, u.focus.Cur == suDesign)
 
 	for i := range u.slots {
 		col, name := teamColors[i+1], rl.LightGray
@@ -373,17 +416,24 @@ func (a *App) drawSetup(sw, sh int32) {
 	}
 	drawButtonW(&u.back, u.focus.Cur == suBack)
 	drawButtonW(&u.start, u.focus.Cur == suStart)
+	if s := a.menu.notice; s != "" { // under the buttons
+		w := float32(rl.MeasureText(s, wFontPx))
+		x, y := float32(sw)/2-w/2, l.panel.Y+l.panel.H+12
+		rl.DrawRectangleRec(rl.NewRectangle(x-12, y-8, w+24, float32(wFontPx)+16), rl.NewColor(8, 11, 22, 200))
+		text(s, x, y, designBad)
+	}
 	for _, w := range u.dropdowns() {
 		drawDropdownList(w.d)
 	}
 }
 
 // demoSetup opens the setup screen for a screenshot (Config.DemoMenu):
-// "setup", "setup-open" (World size list open), "setup-players" (four players,
+// "setup", "setup-open" (Home planet list open), "setup-players" (four players,
 // double metal), "setup-slot" (the same with player 4's list open) or
 // "setup-metal" (the Starting metal list open). Anything else stays on the
 // main menu.
 func (m *mainMenu) demoSetup(demo string) {
+	m.demoDesign(demo)
 	switch demo {
 	case "setup", "setup-open", "setup-players", "setup-slot", "setup-metal":
 		m.push(mmSetup)

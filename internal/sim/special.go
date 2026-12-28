@@ -164,9 +164,9 @@ func (w *World) updateSpecial(u *Unit) bool {
 		return false
 	}
 	if t != nil {
-		w.shoot(u, wp, true, t, hitCenter(t))
+		w.shoot(u, wp, t, hitCenter(t))
 	} else {
-		w.shoot(u, wp, true, nil, to)
+		w.shoot(u, wp, nil, to)
 	}
 	c.special = reloadTicks(wp.Reload)
 	u.dropSpecial()
@@ -191,7 +191,8 @@ func (w *World) groundAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
 
 // updateBlasts sets off the death explosion (Def.Blast) of every unit that died
 // this tick, before removeDead takes them away. It hurts everyone near, friends
-// too. A unit it kills that has a blast of its own goes off as well.
+// too, on purpose: PA spares them since 2025, Ihsan wants them hurt. A unit it
+// kills that has a blast of its own goes off as well.
 func (w *World) updateBlasts() {
 	indexed := false
 	for again := true; again; {
