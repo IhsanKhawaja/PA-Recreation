@@ -50,6 +50,14 @@ func main() {
 		cfg.Freq = *freq
 	}
 
+	if *hordeKinds != "" {
+		if err := runHordes(os.Stdout, *seed, *ticks, *aiPlayers); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		return
+	}
+
 	if *seeds != "" {
 		list, err := parseSeeds(*seeds)
 		if err == nil {

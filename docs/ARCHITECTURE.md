@@ -361,6 +361,15 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     - **Terrain** stops only a shot that has passed its aim point (`ToAim` ticks): a miss lands in
       the ground or sea. Before that there is no line-of-fire check.
     - **Expiry:** after `max(Range, path to aim) + ProjectileMargin` (30) of flight (`Life` ticks).
+    - **Arcs (R2b):** a weapon with `Arc` lobs its shots: `climb` adds a parabola on top of the path above,
+      `Arc` x the distance high at the midpoint. The hit test uses the real height, so a shell passes over
+      what stands in between, and it keeps falling once past its aim point.
+    - **Splash (R2b):** where a shot lands, on a unit or on the ground, `splash` hurts the enemies around it on
+      the weapon's layers: `Splash` within `SplashFull` of the impact, linearly down to 0 at `SplashRadius`
+      (to the unit's hit sphere). The unit that was hit takes `Damage` instead. It searches the combat grid
+      cells nearby (about 2 µs in a crowd of 1,000).
+    - **Bursts and scatter (R2b):** `Burst` shots come `BurstGap` apart, then the `Reload` (`nextShot`,
+      `combatState.burst`). `Scatter` moves each aim point sideways by a hash of the shot's ID.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
       with the same first-enemy rule.
     Units under construction can be hit.
@@ -945,7 +954,9 @@ sea level. A unit in front of the terrain hit takes precedence, and the overlay 
   from the camera (`barMaxDist`; the default camera sees the near side at 2.2-3.0 radii, so this only
   bites when zoomed out); `barsCulled`. Measured at the vsync cap with 3000 fake units, half of them damaged.
 - **Flashes:** after each sim step, `noteSnapshot` → `spawnEffects` adds an orange death puff for each unit
-  ID that vanished and a small pale impact for each projectile that vanished. They're client-only, capped
+  ID that vanished and a pale impact for each projectile that vanished, as big as its splash
+  (`ProjectileState.Splash`). Low and High burst by what fired it (`From`), where its last tick of flight would have
+  taken it (`shotInfo.landing`). They're client-only, capped
   at 256, aged by frame time, and drawn as translucent immediate-mode spheres. Dead units just drop out of
   `interpolateUnits` (it iterates `curr`), so there's nothing to glitch.
 

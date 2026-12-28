@@ -1,9 +1,11 @@
 package vision
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
@@ -43,5 +45,45 @@ func TestCapIsTheDiscAroundTheUnit(t *testing.T) {
 	}
 	if c := st.Cap(-1, dir, 100); len(c) != 0 {
 		t.Errorf("invalid start: want nothing, got %d cells", len(c))
+	}
+}
+
+// Union must give exactly the cells of all the caps, for spread-out units,
+// packed armies and mixed radii, on every world size.
+func TestUnionIsAllTheCaps(t *testing.T) {
+	rng := rand.New(rand.NewPCG(7, 9))
+	for _, freq := range []int{22, 45, 64, 80} {
+		geod := planet.NewGeodesic(freq)
+		loc := geo.NewLocator(geod.Verts, geod.Neighbors, nil)
+		one, all := NewStamper(geod.Verts, geod.Neighbors, 500), NewStamper(geod.Verts, geod.Neighbors, 500)
+		for round := range 60 {
+			var eyes []Eye
+			home := mathx.V3(rng.Float64()-0.5, rng.Float64()-0.5, rng.Float64()-0.5).Norm()
+			spread := []float64{0.02, 0.15, 0.5, 3}[round%4]
+			for range 1 + rng.IntN(150) {
+				d := home.Add(mathx.V3(rng.Float64()-0.5, rng.Float64()-0.5, rng.Float64()-0.5).Scale(spread)).Norm()
+				eyes = append(eyes, Eye{loc.Nearest(d), d, []float64{0, 5, 40, 98, 130, 260}[rng.IntN(6)]})
+			}
+			want := map[int32]bool{}
+			for _, e := range eyes {
+				for _, c := range one.Cap(e.Cell, e.Dir, e.R) {
+					want[c] = true
+				}
+			}
+			got := all.Union(eyes)
+			seen := map[int32]bool{}
+			for _, c := range got {
+				if seen[c] || !want[c] {
+					t.Fatalf("freq %d round %d: cell %d twice (%v) or not seen", freq, round, c, seen[c])
+				}
+				seen[c] = true
+			}
+			if len(seen) != len(want) {
+				t.Fatalf("freq %d round %d: %d cells, want %d", freq, round, len(seen), len(want))
+			}
+		}
+	}
+	if got := NewStamper([]mathx.Vec3{{X: 1}}, [][]int32{nil}, 1).Union(nil); len(got) != 0 {
+		t.Errorf("no eyes see %v", got)
 	}
 }

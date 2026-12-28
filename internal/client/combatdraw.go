@@ -45,6 +45,15 @@ func (a *App) unitLocal(id protocol.EntityID, body protocol.BodyID) (mathx.Vec3,
 	return a.units[i].local, true
 }
 
+// targetRadius is the drawn radius of the unit with id (0 if it isn't drawn).
+func (a *App) targetRadius(id protocol.EntityID) float64 {
+	i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+	if !ok {
+		return 0
+	}
+	return a.unitRadius(a.units[i].state.Def)
+}
+
 // unitRadius is a def's drawn radius (5 when unknown, like interpolateUnits).
 func (a *App) unitRadius(def protocol.DefID) float64 {
 	if r := a.catalog[def].Radius; r > 0 {
@@ -72,7 +81,9 @@ func (a *App) drawCombat(alpha float64) {
 	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
 	if a.lookOn() {
 		a.look.fx.drawShots(a, alpha, a.frameDt)
-		a.look.fx.draw(a, alpha, a.camera3D())
+		if !a.skips("effects") {
+			a.look.fx.draw(a, alpha, a.camera3D())
+		}
 		return
 	}
 	if len(c.mats) != len(teamColors) {

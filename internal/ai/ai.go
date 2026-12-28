@@ -249,7 +249,7 @@ func dpsOf(d *defs.Def) float64 {
 	if d.Weapon.Range <= 0 || d.Weapon.Reload <= 0 {
 		return 0
 	}
-	return d.Weapon.Damage / d.Weapon.Reload
+	return d.Weapon.DPS()
 }
 
 // order records an order the AI is about to send. orders is set to 1 so the

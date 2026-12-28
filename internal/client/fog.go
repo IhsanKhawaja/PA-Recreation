@@ -20,6 +20,7 @@ type fogMask struct {
 	st      *vision.Stamper
 	loc     *geo.Locator
 	visible []bool // per cell
+	eyes    []vision.Eye
 }
 
 func newFogMask(td protocol.TerrainData, loc *geo.Locator) *fogMask {
@@ -37,14 +38,17 @@ func (m *fogMask) rebuild(s protocol.Snapshot, me protocol.PlayerID, body protoc
 			next[i] = true
 		}
 	} else {
-		for _, u := range s.Units {
-			if u.Owner != me || u.Body != body || skip != nil && skip(u) {
+		m.eyes = m.eyes[:0]
+		for i := range s.Units {
+			u := &s.Units[i]
+			if u.Owner != me || u.Body != body || skip != nil && skip(*u) {
 				continue
 			}
 			dir := u.Pos.Norm()
-			for _, c := range m.st.Cap(m.loc.Nearest(dir), dir, visionOf(u.Def)) {
-				next[c] = true
-			}
+			m.eyes = append(m.eyes, vision.Eye{Cell: m.loc.Nearest(dir), Dir: dir, R: visionOf(u.Def)})
+		}
+		for _, c := range m.st.Union(m.eyes) {
+			next[c] = true
 		}
 	}
 	changed := false

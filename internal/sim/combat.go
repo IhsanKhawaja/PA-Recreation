@@ -77,6 +77,7 @@ type combatState struct {
 	target      protocol.EntityID // unit the weapon is aimed at (0 = none); always valid and in range after updateCombat
 	focus       protocol.EntityID // last explicitly attacked unit (C2): kept through later orders, shot whenever in range (0 = none)
 	cooldown    int32             // ticks until the weapon can fire again
+	burst       int32             // shots still to come in the current burst (Weapon.Burst)
 	repath      int32             // ticks until a chase move may re-plan toward its moving target
 	chaseTarget protocol.EntityID // target of the last chase move we inserted (0 = none)
 	chaseFrom   mathx.Vec3        // where u was when it inserted that chase move
@@ -128,7 +129,7 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.facing)
 	u64(uint64(c.focus))
 	u64(uint64(c.hitBy)<<32 | uint64(c.alert))
-	u64(uint64(uint32(c.alertTTL)))
+	u64(uint64(uint32(c.burst))<<32 | uint64(uint32(c.alertTTL)))
 	u64(math.Float64bits(c.engageLeash))
 }
 
@@ -230,6 +231,31 @@ func (w *World) buildCombatGrid() {
 	slices.SortStableFunc(g.entries, func(a, b combatEntry) int { return cmp.Compare(a.key, b.key) })
 }
 
+// seek returns the first entry at or after from whose key is at least key,
+// for a loop whose keys only grow: the next column is nearly always a few
+// entries on, so it steps out from where the last one ended in doubling
+// strides instead of searching the whole grid again.
+func (g *combatGrid) seek(from int, key uint64) int {
+	e := g.entries
+	if from >= len(e) || e[from].key >= key {
+		return from
+	}
+	lo, step := from, 1 // e[lo].key < key
+	for lo+step < len(e) && e[lo+step].key < key {
+		lo += step
+		step *= 2
+	}
+	hi := min(lo+step, len(e)) // the answer is in (lo, hi]
+	for lo+1 < hi {
+		if m := int(uint(lo+hi) / 2); e[m].key < key {
+			lo = m
+		} else {
+			hi = m
+		}
+	}
+	return hi
+}
+
 // validTarget reports whether u's weapon may shoot t at all (ignoring range):
 // an enemy, alive, on the same body, on a layer the weapon targets. Units in
 // interplanetary transit (Body 0) are on no body: they neither shoot nor get shot.
@@ -311,8 +337,8 @@ func (w *World) acquire(u *Unit) *Unit {
 // scan searches the combat grid around u. It returns the best valid enemy in
 // weapon range and, when sight is set, the best valid enemy within sight
 // range other than skip (for engagement). Only grid cells within reach are
-// visited, one binary search per (target layer, x, y) column, so the cost is
-// bounded by the reach, not the number of units.
+// visited, one seek per (target layer, x, y) column, so the cost is bounded by
+// the reach, not the number of units.
 func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSight *Unit) {
 	g := &w.cgrid
 	wp := &u.Def.Weapon
@@ -325,12 +351,12 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 	cx, cy, cz := combatCellOf(from)
 	var rng, sig pick
 	for _, layer := range wp.TargetLayers.Layers() {
+		j := 0
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(u.Body, layer, cx+dx, cy+dy, cz-n)
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
-				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
+				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
 					if !validTarget(u, t) {
 						continue
@@ -352,6 +378,18 @@ func (w *World) scan(u *Unit, sight bool, skip protocol.EntityID) (inRng, inSigh
 // reloadTicks is the weapon's reload time in whole ticks (at least 1).
 func reloadTicks(reload float64) int32 {
 	return int32(max(1, math.Round(float64(reload*TickRate))))
+}
+
+// nextShot is how many ticks after a shot the weapon fires again: its burst
+// gap while a burst (left shots to come) is under way, else its reload.
+func nextShot(wp *defs.Weapon, left *int32) int32 {
+	if *left == 0 {
+		*left = int32(max(wp.Burst, 1))
+	}
+	if *left--; *left > 0 {
+		return reloadTicks(wp.BurstGap)
+	}
+	return reloadTicks(wp.Reload)
 }
 
 // updateCombat runs once per tick before movement, in unit-ID order:
@@ -441,10 +479,13 @@ func (w *World) updateCombat() {
 		}
 		w.updateEngage(u, seen, leash)
 		if c.target == 0 {
+			if c.burst > 0 { // a burst cut short still needs its reload
+				c.burst, c.cooldown = 0, reloadTicks(u.Def.Weapon.Reload)
+			}
 			w.idleFacing(u)
 		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
 			w.fire(u, w.Unit(c.target))
-			c.cooldown = reloadTicks(u.Def.Weapon.Reload)
+			c.cooldown = nextShot(&u.Def.Weapon, &c.burst)
 		}
 	}
 }
@@ -605,12 +646,12 @@ func (w *World) alertNear(v, at *Unit) {
 	from := v.rangePos()
 	cx, cy, cz := combatCellOf(from)
 	for _, layer := range [...]protocol.Layer{protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir} {
+		j := 0
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {
 				lo := gridKey(v.Body, layer, cx+dx, cy+dy, cz-n)
 				hi := gridKey(v.Body, layer, cx+dx, cy+dy, cz+n)
-				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
+				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					u := g.entries[j].u
 					if u == v || u.Owner != v.Owner || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
 						continue

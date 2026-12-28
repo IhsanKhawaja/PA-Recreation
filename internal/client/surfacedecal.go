@@ -97,21 +97,30 @@ func projectRibbon(surf surfaceFunc, center mathx.Vec3, radius, width float64, n
 // that triangle's normal. With hex tiles (V6, hextiles.go) it is the drawn
 // tile face instead; the triangle path remains for meshes without tiles.
 func (pm *planetMesh) surfaceAt(dir mathx.Vec3) (mathx.Vec3, mathx.Vec3, bool) {
-	if pm == nil || pm.loc == nil {
+	if pm == nil {
+		return mathx.Vec3{}, mathx.Vec3{}, false
+	}
+	return pm.surfaceNear(dir, &pm.decalHint)
+}
+
+// surfaceNear is surfaceAt with the caller's own hint (the last cell it
+// landed near), so several goroutines can ask at once.
+func (pm *planetMesh) surfaceNear(dir mathx.Vec3, hint *int32) (mathx.Vec3, mathx.Vec3, bool) {
+	if pm.loc == nil {
 		return mathx.Vec3{}, mathx.Vec3{}, false
 	}
 	if pm.tiles != nil {
-		p, n, c := pm.tiles.at(dir, pm.decalHint)
-		pm.decalHint = c
+		p, n, c := pm.tiles.at(dir, *hint)
+		*hint = c
 		return p, n, true
 	}
-	t, _ := pm.loc.TriangleFrom(dir, pm.decalHint)
+	t, _ := pm.loc.TriangleFrom(dir, *hint)
 	if t < 0 {
 		return mathx.Vec3{}, mathx.Vec3{}, false
 	}
 	tris := pm.terrain.Triangles
 	ia, ib, ic := tris[3*t], tris[3*t+1], tris[3*t+2]
-	pm.decalHint = ia
+	*hint = ia
 	return rayTriangle(dir,
 		pm.terrain.Cells[ia].Scale(pm.surface[ia]),
 		pm.terrain.Cells[ib].Scale(pm.surface[ib]),
@@ -136,9 +145,17 @@ func rayTriangle(dir, a, b, c mathx.Vec3) (mathx.Vec3, mathx.Vec3, bool) {
 
 // surfaceOf returns the surfaceFunc of body id, or nil if it has no terrain.
 func (a *App) surfaceOf(id protocol.BodyID) surfaceFunc {
+	if pm := a.meshOf(id); pm != nil {
+		return pm.surfaceAt
+	}
+	return nil
+}
+
+// meshOf returns body id's mesh, or nil if it has no terrain.
+func (a *App) meshOf(id protocol.BodyID) *planetMesh {
 	for _, pm := range a.planets {
 		if pm.body == id {
-			return pm.surfaceAt
+			return pm
 		}
 	}
 	return nil
@@ -176,7 +193,11 @@ func (b *decalBatch) reset() {
 // ring adds a ribbon ring on body surf around planet-local center; origin
 // moves planet-local points to world space.
 func (b *decalBatch) ring(surf surfaceFunc, origin, center mathx.Vec3, radius, width float64, n int, col rl.Color) {
-	k := decalPoints(radius+width/2, n)
+	b.ringOf(surf, origin, center, radius, width, decalPoints(radius+width/2, n), col)
+}
+
+// ringOf is ring with exactly k samples.
+func (b *decalBatch) ringOf(surf surfaceFunc, origin, center mathx.Vec3, radius, width float64, k int, col rl.Color) {
 	b.in = projectCircleInto(b.in[:0], surf, center, max(radius-width/2, 0), k)
 	b.out = projectCircleInto(b.out[:0], surf, center, radius+width/2, k)
 	b.strip(origin, col)
@@ -186,7 +207,11 @@ func (b *decalBatch) ring(surf surfaceFunc, origin, center mathx.Vec3, radius, w
 // around the world-space point center: for units with no ground under them
 // (orbital, in transit). It goes in the same batch as the painted rings.
 func (b *decalBatch) flatRing(center, up mathx.Vec3, radius, width float64, n int, col rl.Color) {
-	k := decalPoints(radius+width/2, n)
+	b.flatRingOf(center, up, radius, width, decalPoints(radius+width/2, n), col)
+}
+
+// flatRingOf is flatRing with exactly k samples.
+func (b *decalBatch) flatRingOf(center, up mathx.Vec3, radius, width float64, k int, col rl.Color) {
 	b.in = circleInto(b.in[:0], center, up, max(radius-width/2, 0), k)
 	b.out = circleInto(b.out[:0], center, up, radius+width/2, k)
 	b.strip(mathx.Vec3{}, col)
@@ -261,6 +286,13 @@ var decalMat rl.Material
 
 // drawBulk is draw with a single upload.
 func (b *decalBatch) drawBulk(cam mathx.Vec3) {
+	b.pack(cam)
+	b.drawPacked()
+}
+
+// pack readies the batch for drawPacked. It draws nothing, so it may run on
+// any goroutine.
+func (b *decalBatch) pack(cam mathx.Vec3) {
 	b.pos, b.rgba = b.pos[:0], b.rgba[:0]
 	for i, p := range b.verts {
 		toCam := cam.Sub(p)
@@ -271,6 +303,9 @@ func (b *decalBatch) drawBulk(cam mathx.Vec3) {
 		b.pos = append(b.pos, float32(p.X), float32(p.Y), float32(p.Z))
 		b.rgba = append(b.rgba, c.R, c.G, c.B, c.A)
 	}
+}
+
+func (b *decalBatch) drawPacked() {
 	if decalMat.Maps == nil {
 		decalMat = rl.LoadMaterialDefault()
 	}
@@ -286,7 +321,7 @@ func (b *decalBatch) drawBulk(cam mathx.Vec3) {
 
 // selectionDecals is reused every frame by drawSelectionRings (the client
 // draws from one thread only).
-var selectionDecals decalBatch
+var selectionDecals decalCrowd
 
 const (
 	selectRingScale = 1.3 // ring radius / def footprint radius, units
@@ -334,17 +369,19 @@ func (a *App) drawSelectionRings(alpha float64) {
 			continue
 		}
 		r := selectRingRadius(v.info)
-		w := decalWidth(cam.Dist(v.ground), selectRingPx, selectRingMinW)
-		var surf surfaceFunc
+		d := cam.Dist(v.ground)
+		w := decalWidth(d, selectRingPx, selectRingMinW)
+		k := decalPointsAt(r+w/2, selectRingN, d)
+		var pm *planetMesh
 		if v.state.Body != 0 {
-			surf = a.surfaceOf(v.state.Body)
+			pm = a.meshOf(v.state.Body)
 		}
-		if !paintedRing(v.state.Body, v.info.Layer, surf != nil) {
-			b.flatRing(v.ground.Add(v.up.Scale(1.5)), v.up, r, w, selectRingN, selectColor)
+		if !paintedRing(v.state.Body, v.info.Layer, pm != nil) {
+			b.add(decalItem{from: v.ground.Add(v.up.Scale(1.5)), to: v.up, radius: r, width: w, n: k, col: selectColor})
 			continue
 		}
 		origin := a.bodyPos(v.state.Body, alpha)
-		b.ring(surf, origin, v.ground.Sub(origin), r, w, selectRingN, selectColor)
+		b.add(decalItem{pm: pm, origin: origin, from: v.ground.Sub(origin), radius: r, width: w, n: k, col: selectColor})
 	}
 	b.draw(cam)
 }

@@ -259,7 +259,7 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, radius func(protocol.DefID) 
 		if g, ok := ground(p.Body, local); ok {
 			local = liftAbove(local, g+projectileClearance)
 		}
-		fx = append(fx, effect{body: p.Body, local: local, size: impactSize, life: impactLife})
+		fx = append(fx, effect{body: p.Body, local: local, size: max(impactSize, 0.8*p.Splash), life: impactLife})
 	})
 	if over := len(fx) - maxEffects; over > 0 {
 		fx = append(fx[:0], fx[over:]...) // keep the newest

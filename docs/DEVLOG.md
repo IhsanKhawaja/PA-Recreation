@@ -1322,3 +1322,37 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** cliff faces first landed on the walkable ground at their foot, and ramps turned into steps; a test now compares the drawn ground with the sim's. Smoke puffs were cut off at their square's edge (older bug, fixed). Classic keeps its flat tiles without outlines: it has no biomes or plants.
 - **Steering:** Ihsan asked for these after seeing the pictures; no steering during the task.
 - **Merged:** Ihsan said to merge it, with the art item in `CLAUDE.md` changed to describe generated art. That is the only change to that file.
+
+## 2026-12-28 - Horde speed test: battles at Planetary Annihilation's army sizes, timed frame by frame
+- **Task:** Ihsan wants 500+ small units, 100+ large ones or 1,000+ titans on screen, and every speed test done at those sizes.
+- **Worked:** `-horde tiny|large|titans` stages two armies that march at each other and fight, kept at full strength by fresh units (`internal/horde`, shared with `simbench -horde`). `-perf N` times every frame for N seconds and says where the time went: simulation, snapshot, matrices, shadows, models, particles, waiting for the graphics card, and the slowest frames one by one. Steps for the Mac: `docs/measure/MEASURE.md`.
+- **Stand-ins:** the game has no large or titan unit yet, so the test uses the light tank and the Lobber drawn 1.7 to 3 times bigger, with their own health and guns. They exist only in `internal/horde`. 1,000 titans at 2.5 tanks wide cover nearly the whole visible half of the planet, so that test's world is almost all land.
+- **First numbers (cloud computer, simulation only, no sharing of work between cores):** 1,000 small units 8.6 ms a tick on average and 44 at worst; 1,000 titans 12 and 194. The peaks are path searches when a whole army gets one order, and fog of war every fourth tick.
+- **Steering:** none during the task.
+
+## 2026-12-28 - Simulation speed at horde size
+- **Task:** the first fixes after the horde test. Its slowest ticks came from path searches when a whole army gets one order, and from fog of war.
+- **Worked:** same results to the bit (state hashes and the 40-seed sweep match main). (1) All path searches of a tick run at once on every core before anything moves (`findPaths`); a nav mesh can now be searched from several goroutines, keeps its edge lengths, and remembers distances to a shared goal. (2) Fog of war floods outward from a whole team instead of stamping each unit's circle (`vision.Stamper.Union`), with a test that it gives exactly the same cells; the client's fog uses it too. (3) The read half of pushing units apart runs in parallel, and the target scan steps from column to column instead of searching from scratch.
+- **Numbers (cloud computer, 4 cores, ms per tick, mean / worst):** 1,000 small units 8.7 / 43 to 3.6 / 9; 200 large 1.6 / 10 to 0.8 / 4; 1,000 titans 12.2 / 197 to 4.7 / 49.
+- **Went wrong / limits:** the first idea for paths, one search from the goal shared by the group, would have changed which of two equally short paths a unit takes. Kept for later if the parallel searches are not enough.
+- **Steering:** none during the task.
+
+## 2026-12-28 - Slow simulation ticks no longer hold up the picture
+- **Task:** second fix after the horde test. The game ran each tick inside the frame that needed it, so a 20 to 50 ms tick was a visible jerk three times a second at worst.
+- **Worked:** once ticks cost more than 1.5 ms, the next one runs on another core while the screen moves between the last two (`internal/client/stepper.go`). Small matches run as before (one slow tick makes the next second or two of ticks start early). Recordings and screenshots stay in step, so they repeat to the pixel.
+- **Costs:** an order given after a tick has started goes with the next one, 50 ms later at most. The start leaves 1.5 times the slowest recent tick, so with ticks of 4 to 9 ms about a third of orders wait, and in the worst battles most do.
+- **Also fixed:** the review's race-detector run found an older bug: a detail model built in the background could be the wrong level, and the one that was wanted never came (`lookunits.go`).
+- **Steering:** none during the task.
+
+## 2026-12-28 - R2b: splash damage, artillery arcs, bomb runs
+- **Task:** first item of the overnight Titans combat round: splash with falloff, arcing shells, and the three counter tests from PA_UNITS R2.
+- **Worked:** `Weapon` got `Splash`/`SplashRadius`/`SplashFull`, `Arc`, `Scatter` and `Burst`/`BurstGap`, all data. Splash and the hit test share the combat grid, so a bomb in a crowd of 1,000 costs about 2 µs. The Lobber and the Anvil have PA's real numbers now (palobby lists shell speed, bombs per stick and reload). Snapshots say what fired a shot and how far it splashes, so the client no longer guesses the shooter by distance. `-demo-stage NAME` stages combat scenes on a meadow with a fixed camera; `barrage` is the first.
+- **Checks:** sweep 1-40: 0 unfinished, p1 22 / p2 18, mean 14.2 min (main: 0 unfinished, 20 / 20, 14.2).
+- **Went wrong / limits:** the reviewer found that a bomber interrupted after five bombs never refilled its stick, and that missed shells were drawn bursting on their target; both fixed. Smoke trails stop when the effects are half full, so big battles keep their explosions. Frame rates are not measured on a graphics card yet. Bombers still hover instead of flying passes, so the Anvil keeps our range of 50 and a guessed scatter. The camera of the older demos jumps to the commander (G13), hence the new staged camera.
+- **Steering:** none, overnight round.
+
+## 2026-12-28 - Marks of a selected army
+- **Task:** third fix after the horde test. With a whole army of 500 selected, the rings, order lines and sight outline took 15.5 ms of every frame on the M5 Pro (40 FPS instead of 95).
+- **Worked:** a ring 9 pixels wide had 80 points, each found on the ground separately. Rings and lines now get only the points that show at their distance (never more than 0.4 pixels off in a window 700 pixels high, about one on a 4K screen), all cores find them, and the sight outline of more than 40 units is worked out in the background (`internal/client/decalcrowd.go`, `visionoutlinedraw.go`).
+- **Also:** the timing report says how many triangles each part draws, and `-perf-skip` leaves parts out, which is the only way to see what each costs the graphics card.
+- **Steering:** none during the task.

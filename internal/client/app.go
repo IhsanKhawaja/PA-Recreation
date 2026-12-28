@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -93,6 +94,8 @@ type Config struct {
 	// DemoQuality, in screenshot mode, switches through these qualities, one
 	// every 10 frames, and prints how long each took to load (graphics.go).
 	DemoQuality []string
+	// Perf times every frame of a run and then quits (perf.go); nil = off.
+	Perf *PerfConfig
 	// DemoMatch lets the camera follow the fighting (lookdirector.go).
 	DemoMatch bool
 	// LookScale is how many scene pixels High draws per window pixel, each way.
@@ -157,6 +160,7 @@ type App struct {
 	curr     protocol.Snapshot
 	acc      float64 // seconds of sim time not yet stepped
 	pending  []protocol.Command
+	step     stepper // runs the sim's ticks (stepper.go)
 	cellInfo string
 	hover    hoverInfo
 
@@ -177,6 +181,7 @@ type App struct {
 	lookCam    *rl.Camera3D   // overrides the camera in staged look shots
 	lookStage  *lookStage
 	frameNo    int
+	perf       *perfMeter
 	frameDt    float64      // seconds the game moved on this frame; 0 while paused
 	quit       bool         // Quit to Desktop in the pause menu
 	restartReq bool         // Enter on the game-over screen, or Restart Match
@@ -357,6 +362,11 @@ func (a *App) Run() {
 		// Put the cursor over the planet so the hover readout shows up in the shot.
 		rl.SetMousePosition(int(a.cfg.Width)/2, int(a.cfg.Height)/2)
 	}
+	if a.cfg.Perf.timed() {
+		now := time.Now()
+		a.perf = &perfMeter{from: now, last: now}
+		defer a.perfReport()
+	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		a.frameNo = frameNo
@@ -368,6 +378,7 @@ func (a *App) Run() {
 		if a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 {
 			frame = 1.0 / 60
 		}
+		a.perfCamera()
 		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
 		a.demoPause(frameNo)
@@ -378,19 +389,31 @@ func (a *App) Run() {
 			a.acc += frame
 		}
 		steps := 0
+		a.perf.lap(perfRest)
 		for !paused && a.acc >= dt && steps < maxStepsPerFrame {
-			a.sim.Step(a.pending)
-			a.pending = a.pending[:0]
-			a.prev, a.curr = a.curr, a.snapshot()
+			r, used := a.step.next(a.sim, a.pending)
+			if used {
+				a.pending = a.pending[:0]
+			}
+			a.perf.tick(r)
+			a.perf.lap(perfSim)
+			a.prev, a.curr = a.curr, a.withFakes(r.snap)
 			a.noteSnapshot()
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
 			a.acc -= dt
 			steps++
+			a.perf.lap(perfNote)
+		}
+		if a.perf != nil {
+			a.perf.cur.steps = steps
 		}
 		if steps == maxStepsPerFrame {
 			a.acc = math.Min(a.acc, dt) // drop the backlog after a long stall
+		}
+		if !paused && !a.exactTiming() && a.step.ahead(a.sim, a.pending, dt-a.acc, frame) {
+			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt
 
@@ -401,10 +424,12 @@ func (a *App) Run() {
 			a.updateSystemCam(frame, alpha, a.camControls(paused))
 		}
 		a.rightDragInput(paused) // CAM3
+		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.frameDt = animStep(frame, paused)
 		a.anim.update(a.units, a.frameDt)
+		a.perf.lap(perfUnits)
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		a.updateAudio(frame)
@@ -429,6 +454,7 @@ func (a *App) Run() {
 			a.units = a.interpolateUnits(alpha, a.units[:0])
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
+		a.perf.lap(perfInput)
 		a.stageLook(alpha) // lookstage.go
 		a.direct(alpha)    // lookdirector.go
 		if frameNo <= a.cfg.RecordFrom && a.lookOn() {
@@ -439,8 +465,16 @@ func (a *App) Run() {
 		if a.recordFrame() {
 			return
 		}
+		if a.perfFrame() {
+			if a.cfg.ScreenshotPath != "" {
+				img := rl.LoadImageFromScreen()
+				rl.ExportImage(*img, a.cfg.ScreenshotPath)
+				rl.UnloadImage(img)
+			}
+			return
+		}
 
-		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
+		if a.cfg.ScreenshotPath != "" && a.perf == nil && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
 			img := rl.LoadImageFromScreen()
 			rl.ExportImage(*img, a.cfg.ScreenshotPath)
 			rl.UnloadImage(img)
@@ -456,9 +490,16 @@ func (a *App) Run() {
 	}
 }
 
+// exactTiming reports whether this run must give the same pictures every
+// time (recordings and screenshots), so every tick waits for its frame.
+func (a *App) exactTiming() bool {
+	return a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed()
+}
+
 // snapshot reads the sim's snapshot, plus fake units when stress testing.
-func (a *App) snapshot() protocol.Snapshot {
-	s := a.sim.Snapshot()
+func (a *App) snapshot() protocol.Snapshot { return a.withFakes(a.sim.Snapshot()) }
+
+func (a *App) withFakes(s protocol.Snapshot) protocol.Snapshot {
 	if a.fakeTerr != nil {
 		s.Units = fakeUnits(a.fakeHomes, s.Tick, a.fakeBody, a.fakeTerr, s.Units)
 	}
@@ -471,6 +512,7 @@ func (a *App) snapshot() protocol.Snapshot {
 func (a *App) restart() {
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
+	a.step.drop()
 	a.sim = a.cfg.Restart()
 	a.curr = a.snapshot()
 	a.prev = a.curr
@@ -567,6 +609,7 @@ func (a *App) draw(alpha float64) {
 		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer
 		defer func() { a.unitR.look = nil }()
 	}
+	a.perf.lap(perfRest)
 	rl.BeginMode3D(cam)
 	if high { // raylib's own shapes write light too
 		rl.BeginShaderMode(a.look.overlay)
@@ -584,6 +627,7 @@ func (a *App) draw(alpha float64) {
 		}
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
+	a.perf.lap(perfGround)
 	if h := a.hover; h.ok && !a.cfg.Clean {
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
@@ -599,12 +643,17 @@ func (a *App) draw(alpha float64) {
 		if high {
 			a.look.setGain(overlayGain)
 		}
-		a.drawUnits()
+		if !a.skips("units") {
+			a.drawUnits()
+		}
+		a.perf.lap(perfBodies)
 		if a.lookOn() {
 			a.look.drawWater(a, alpha)
 		}
+		a.perf.lap(perfGround)
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
+		a.perf.lap(perfCombat)
 		if !a.cfg.Clean {
 			a.drawOrderLines(alpha) // orderlines.go (V2)
 			a.drawSelection(alpha)
@@ -612,10 +661,12 @@ func (a *App) draw(alpha float64) {
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
+		a.perf.lap(perfMarks)
 		if high {
 			// shadow maps (look.go) have already done it
 		} else {
 			a.drawShadows(alpha)
+			a.perf.lap(perfShadow)
 		} // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
 	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
@@ -629,9 +680,10 @@ func (a *App) draw(alpha float64) {
 	if a.lookOn() {
 		a.look.end(a)
 	}
+	a.perf.lap(perfPost)
 	a.endScene() // studio light for the selection panel's 3D icons
 	if a.cfg.Clean {
-		rl.EndDrawing()
+		a.endDrawing()
 		return
 	}
 	if a.showStratIcons() {
@@ -643,7 +695,7 @@ func (a *App) draw(alpha float64) {
 	if a.menuOn() {
 		a.drawMainMenu()  // mainmenu.go (G11)
 		a.drawPauseMenu() // Settings, opened from the menu
-		rl.EndDrawing()
+		a.endDrawing()
 		return
 	}
 
@@ -686,5 +738,5 @@ func (a *App) draw(alpha float64) {
 	a.drawGameOver()     // gameover.go: on top of the game
 	a.drawReturnToMenu() // mainmenu.go (G11)
 	a.drawPauseMenu()    // pausemenudraw.go: on top of everything
-	rl.EndDrawing()
+	a.endDrawing()
 }

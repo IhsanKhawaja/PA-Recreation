@@ -151,9 +151,14 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 // through the planet. The first and last samples are from and to projected.
 // Without terrain (surf nil) the radius is interpolated instead.
 func arcPoints(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3) []mathx.Vec3 {
+	return arcPointsEvery(dst, surf, from, to, orderArcStep)
+}
+
+// arcPointsEvery is arcPoints with samples at most step apart.
+func arcPointsEvery(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3, step float64) []mathx.Vec3 {
 	a, b := from.Norm(), to.Norm()
 	ra, rb := from.Len(), to.Len()
-	n := int(math.Ceil(a.AngleTo(b) * max(ra, rb) / orderArcStep))
+	n := int(math.Ceil(a.AngleTo(b) * max(ra, rb) / step))
 	n = min(max(n, 1), orderArcMaxPoints-1)
 	for i := range n + 1 {
 		t := float64(i) / float64(n)
@@ -167,7 +172,12 @@ func arcPoints(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3) []mathx.
 // planet-local from to to (arcPoints); origin moves planet-local points to
 // world space. Reusable for any surface line (V3's build chain).
 func (b *decalBatch) arc(surf surfaceFunc, origin, from, to mathx.Vec3, width float64, col rl.Color) {
-	b.in = arcPoints(b.in[:0], surf, from, to)
+	b.arcEvery(surf, origin, from, to, width, orderArcStep, col)
+}
+
+// arcEvery is arc with samples at most step apart.
+func (b *decalBatch) arcEvery(surf surfaceFunc, origin, from, to mathx.Vec3, width, step float64, col rl.Color) {
+	b.in = arcPointsEvery(b.in[:0], surf, from, to, step)
 	pts := b.in
 	if len(pts) < 2 {
 		return
@@ -208,7 +218,7 @@ type orderDrawn struct {
 // orderDecals, orderLegs and orderSeen are reused every frame by
 // drawOrderLines (the client draws from one thread only).
 var (
-	orderDecals decalBatch
+	orderDecals decalCrowd
 	orderLegs   []orderLeg
 	orderSeen   = map[orderDrawn]struct{}{}
 )
@@ -254,20 +264,23 @@ func (a *App) drawOrderLines(alpha float64) {
 		}
 		body = v.state.Body
 		origin := a.bodyPos(body, alpha)
-		surf := a.surfaceOf(body)
+		pm := a.meshOf(body)
 		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, v.state.OrderQueue, targetPos)
 		for _, l := range orderLegs {
 			d := cam.Dist(origin.Add(l.to))
 			if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) {
-				w := decalWidth(min(cam.Dist(origin.Add(l.from)), d), orderLinePx, orderLineMinW)
-				b.arc(surf, origin, l.from, l.to, w, orderLineColor(l.color))
+				near := min(cam.Dist(origin.Add(l.from)), d)
+				step := arcStepAt(min(near, cam.Dist(origin.Add(l.from.Lerp(l.to, 0.5)))))
+				b.add(decalItem{pm: pm, origin: origin, from: l.from, to: l.to, width: decalWidth(near, orderLinePx, orderLineMinW), step: step, col: orderLineColor(l.color)})
 			}
 			if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) {
 				continue
 			}
-			b.ring(surf, origin, l.to, orderMarkerRadius, decalWidth(d, orderMarkerPx, orderMarkerMinW), orderMarkerN, l.color)
+			w := decalWidth(d, orderMarkerPx, orderMarkerMinW)
+			b.add(decalItem{pm: pm, origin: origin, from: l.to, radius: orderMarkerRadius, width: w, n: decalPointsAt(orderMarkerRadius+w/2, orderMarkerN, d), col: l.color})
 			if l.radius > 0 {
-				b.ring(surf, origin, l.to, l.radius, decalWidth(d, orderLinePx, orderLineMinW), 96, l.color)
+				w := decalWidth(d, orderLinePx, orderLineMinW)
+				b.add(decalItem{pm: pm, origin: origin, from: l.to, radius: l.radius, width: w, n: decalPoints(l.radius+w/2, 96), col: l.color})
 			}
 		}
 	}

@@ -225,6 +225,9 @@ type ProjectileState struct {
 	Body   BodyID     // body that Pos is relative to
 	Pos    mathx.Vec3 // planet-local
 	Target EntityID   // the unit it is homing on (may already be gone)
+
+	From   DefID   // what fired it (R2b, for how it looks and sounds)
+	Splash float64 // radius it hurts around where it lands; 0 = only what it hits (R2b)
 }
 
 // BodyState is a body's position and motion in system coordinates.

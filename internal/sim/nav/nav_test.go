@@ -4,6 +4,8 @@ import (
 	"math"
 	"math/rand/v2"
 	"reflect"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -246,7 +248,7 @@ func TestAStarOptimal(t *testing.T) {
 		if a < 0 {
 			continue
 		}
-		got := pathCost(m, m.astar(&m.land, a, b))
+		got := pathCost(m, m.astar(newSearch(len(m.cells)), &m.land, a, b))
 		want := dijkstra(m, &m.land, a, b)
 		if math.Abs(got-want) > 1e-9 {
 			t.Fatalf("A* %d->%d cost %v, Dijkstra %v", a, b, got, want)
@@ -404,7 +406,7 @@ func BenchmarkFindPathWorstCase(b *testing.B) {
 func BenchmarkAStarWorstCase(b *testing.B) {
 	m, from, to := worstCase(b)
 	for b.Loop() {
-		m.astar(&m.land, from, to)
+		m.astar(newSearch(len(m.cells)), &m.land, from, to)
 	}
 }
 
@@ -460,6 +462,36 @@ func TestCliffPassability(t *testing.T) {
 		}
 		if !m.Passable(protocol.LayerAir, c) || !m.Passable(protocol.LayerOrbital, c) {
 			t.Fatalf("cell %d: air/orbital blocked", c)
+		}
+	}
+}
+
+// Searches running at the same time each find what they would find alone.
+func TestFindPathConcurrent(t *testing.T) {
+	pl := planet.Generate(rand.New(rand.NewPCG(3, 4)), planet.Params{Radius: 500, Freq: 30, WaterFraction: 0.35, MetalSpots: 8})
+	m := FromPlanet(pl)
+	n := int32(m.NumCells())
+	type job struct{ from, to int32 }
+	rng := rand.New(rand.NewPCG(5, 6))
+	jobs := make([]job, 200)
+	want := make([]Path, len(jobs))
+	for i := range jobs {
+		jobs[i] = job{rng.Int32N(n), []int32{7, 1234 % n, rng.Int32N(n)}[i%3]} // shared goals too
+		want[i] = m.FindPath(protocol.LayerLand, jobs[i].from, jobs[i].to)
+	}
+	got := make([]Path, len(jobs))
+	var wg sync.WaitGroup
+	for w := range 8 {
+		wg.Go(func() {
+			for i := w; i < len(jobs); i += 8 {
+				got[i] = m.FindPath(protocol.LayerLand, jobs[i].from, jobs[i].to)
+			}
+		})
+	}
+	wg.Wait()
+	for i := range jobs {
+		if !slices.Equal(got[i].Waypoints, want[i].Waypoints) || !slices.Equal(got[i].Cells, want[i].Cells) || got[i].Reached != want[i].Reached {
+			t.Fatalf("path %d differs", i)
 		}
 	}
 }

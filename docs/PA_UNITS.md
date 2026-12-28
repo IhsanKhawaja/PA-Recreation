@@ -344,11 +344,11 @@ except where noted. Update this section when stats change, so it stays the recor
 | Hoverwright (Fab Aircraft) | `fab_air` | 225 | 100 | — | — | 30 | 9 | — |
 | Shipwright (Fab Ship) | `fab_ship` | 200 | 150 | — | — | 12 | 14 | — |
 | Scrapper (Dox) | `assault_bot` | 45 | 40 | 18 | 75 | 20 | | Land, Naval |
-| Lobber (Grenadier) | `artillery_bot` | 100 | 80 | 60 | 140 | 12 | | Land, Naval |
+| Lobber (Grenadier) | `artillery_bot` | 100 | 80 | 60, arcing, splash 15 (radius 2) | 140 | 12 | | Land, Naval |
 | Skyhook (Spinner) | `aa_vehicle` | 150 | 160 | 60 | 130 | 10 | | **Air only** |
 | Bulwark (Ant) | `light_tank` | 150 | 250 | 46 | 100 | 10 | | Land, Naval |
 | Kite (Hummingbird) | `fighter` | 220 | 120 | 80 | 100 | 90 | | **Air only** |
-| Anvil (Bumblebee) | `bomber` | 320 | 100 | 90 (sustained) | 50 | 75 | | Land, Naval |
+| Anvil (Bumblebee) | `bomber` | 320 | 100 | 6 bombs of 75, splash 50 (radius 12), then 4.25 s | 50 | 75 | | Land, Naval |
 | Sentinel (Narwhal) | `frigate` | 450 | 750 | 100 | 130 | 12 | | everything (one gun) |
 | Cutlass (Orca) | `destroyer` | 600 | 1,500 | 120 | 180 | 12 | | Land, Naval |
 | Laser Tower | `laser_tower` | 350 | 1,500 | 150 | 110 | — | | Land, Naval |
@@ -409,9 +409,8 @@ Example: https://palobby.com/units/unit/fighter.
 ### Deliberate deviations from PA
 | Unit | PA | Ours | Why |
 |---|---|---|---|
-| **Anvil** (Bumblebee) | 7.5 bombs/s carpet-bomb burst during a single pass | Sustained **225 damage per 2.5 s (90 DPS)**, range 50 | We have no bombing passes yet. PA's 562 DPS is a burst, not sustained damage. |
+| **Anvil** (Bumblebee) | 6 bombs in 0.8 s during a pass, range 10, 75 energy per bomb | The same 6 bombs and reload (R2b), but it hovers over its target instead of making passes: range 50, bombs land up to 6 units off | We have no bombing passes yet. |
 | **Sentinel** (Narwhal) | 3 weapons: cannon (range 150) + AA (range 120) + torpedoes (range 150), ~217 DPS total | **One gun that hits everything**, 100 DPS, range 130 | Our units have one weapon slot. 100 DPS ≈ the cannon's share. |
-| **Lobber** / **Anvil** | Arcing shells / splash bombs | Plain direct fire, no splash | Splash and arcs come in R2b. |
 | **Skyhook** | — | Replaces our old `vehicle_scout` | The vehicle factory builds exactly 3 units |
 
 ### Placeholder models
@@ -420,12 +419,27 @@ Example: https://palobby.com/units/unit/fighter.
 
 Proper V5 models for both are a follow-up.
 
+### Splash, arcs and bursts (R2b, 2026-12-28)
+From palobby: https://palobby.com/units/unit/bot_grenadier, https://palobby.com/units/unit/bomber.
+
+| Unit | Shot | Splash | Speed | Timing |
+|---|---|---|---|---|
+| Lobber (Grenadier) | 60 | 15 within 2 (PA's area damage for its shells) | 80, arcing | 1 shell a second (PA: two barrels, 2 s each) |
+| Anvil (Bumblebee) | 75 | 50 within 12, full within 1 | 80 (ours) | 6 bombs, 0.15 s apart (PA 0.13), then 4.25 s |
+
+Ours, not PA's: splash falls off in a straight line between the two radii, runs to the edge of a unit, never
+hurts friends, and does not add to the damage of the unit that was hit. A shell peaks at a quarter of the
+distance it flies.
+
 ### Verified by tests (`sim/roster_test.go`, at PA values)
 - Each factory builds exactly its 3 units. Every section-9 structure is on the build menu.
 - AA can't hit ground: Skyhook and AA Turret ignore an adjacent Scrapper.
 - **Skyhooks shred Kites:** 3 Skyhooks (450 metal) vs 2 Kites (440). The Kites die and no Skyhook takes damage.
 - **Bulwarks beat equal-cost Scrappers:** 3 Bulwarks vs 10 Scrappers (450 metal each).
 - **Scrappers outrun Bulwarks** (speed 20 vs 10).
+- **Lobbers outrange Laser Towers**: three take one down unscratched. **Kites beat Anvils** of equal cost.
+- **Anvils devastate clumps**: two sticks of bombs from one Anvil kill 13 of 16 packed Scrappers, 2 of 16 spread
+  out (`sim/splash_test.go`).
 - EPM drain follows each builder's ratio. Units cost metal only; a factory and an assisting fabricator each drain at their own EPM (E2).
 
 **Pacing note for playtesting:** at PA values the commander walks at speed 8, an extractor
@@ -481,11 +495,9 @@ and tune by playtesting. 🔒 = touches `internal/protocol`, human review.
 and changing a `DisplayName` in the defs table updates every place it shows in game.
 
 ### R2 — First roster: 12 units + 4 structures 🔒
-**Status:** split. **R2a ✅ done** (2026-12-04): all 12 units + AA Turret, `TargetLayers`,
-EPM, PA build-time semantics, PA stats 1:1 (details in section 10). **R2b is open:** splash
-damage, ballistic arcs, and the three counter tests that need them (Lobbers outrange Laser
-Towers, Anvils devastate clumps, Kites beat Anvils). Proper V5 models for the Skyhook and
-AA Turret are also still to do.
+**Status: ✅ done.** R2a (2026-12-04): all 12 units + AA Turret, `TargetLayers`, EPM, PA
+build-time semantics, PA stats 1:1. R2b (2026-12-28): splash damage, ballistic arcs, and the
+three counter tests that need them. Details in section 10.
 
 **Priority:** high. **Depends on:** R1.
 - Add or replace the defs to match section 9, using the PA stats from sections 3–8 as

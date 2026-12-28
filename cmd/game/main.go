@@ -225,6 +225,10 @@ func main() {
 		}
 	}
 
+	if home, found := homeTerrain(terrain); found { // -demo-stage (demostage.go)
+		stageDemo(world, game, home)
+	}
+
 	// -demo-gameover kills commanders directly (screenshot only) so the
 	// overlay can be captured, and aims the camera at player 1's start.
 	if *demoOver != "" && *shot != "" {
@@ -272,6 +276,9 @@ func main() {
 	if *lookMatch > 0 {
 		view = stageMatch(world, terrain)
 	}
+	if *hordeKind != "" {
+		view = stageHorde(world, terrain, *fog) // demohorde.go
+	}
 	cfg := client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
@@ -310,7 +317,8 @@ func main() {
 		MenuBackground: menuBattle,
 	}
 	setupLook(&cfg) // demolook.go
-	app := client.New(cfg, view, terrain, world.DefCatalog())
+	defer setupPerf(&cfg)()
+	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	app.Run()
 }
 

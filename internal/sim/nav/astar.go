@@ -17,6 +17,18 @@ type search struct {
 	closed []uint32
 	gen    uint32
 	open   openHeap
+
+	// h caches the angle from each cell to the goal, for searches that share
+	// one (a whole army sent to one spot): valid when hstamp[cell] == hgen.
+	h      []float64
+	hstamp []uint32
+	hgen   uint32
+	hgoal  int32
+}
+
+func newSearch(n int) *search {
+	return &search{g: make([]float64, n), parent: make([]int32, n), stamp: make([]uint32, n), closed: make([]uint32, n),
+		h: make([]float64, n), hstamp: make([]uint32, n), hgoal: -1}
 }
 
 func (s *search) reset() {
@@ -27,6 +39,26 @@ func (s *search) reset() {
 		s.gen = 1
 	}
 	s.open = s.open[:0]
+}
+
+// aim makes goal the cell h measures to.
+func (s *search) aim(goal int32) {
+	if goal == s.hgoal {
+		return
+	}
+	s.hgoal = goal
+	if s.hgen++; s.hgen == 0 {
+		clear(s.hstamp)
+		s.hgen = 1
+	}
+}
+
+// toGoal is the great-circle angle from cell c to the goal.
+func (s *search) toGoal(m *Mesh, c int32) float64 {
+	if s.hstamp[c] != s.hgen {
+		s.hstamp[c], s.h[c] = s.hgen, arc(m.cells[c], m.cells[s.hgoal])
+	}
+	return s.h[c]
 }
 
 // arc is the great-circle angle between two unit vectors.
@@ -40,16 +72,15 @@ func arc(a, b mathx.Vec3) float64 { return a.AngleTo(b) }
 // Determinism: the open set is ordered by (f, cell index), neighbors are
 // visited in sorted order, and a cell's parent only changes on a strictly
 // shorter g, so equal-cost alternatives always resolve the same way.
-func (m *Mesh) astar(g *layerGraph, start, goal int32) []int32 {
+func (m *Mesh) astar(s *search, g *layerGraph, start, goal int32) []int32 {
 	if start == goal {
 		return []int32{start}
 	}
-	s := &m.s
 	s.reset()
-	gp := m.cells[goal]
+	s.aim(goal)
 
 	s.stamp[start], s.g[start], s.parent[start] = s.gen, 0, -1
-	s.open.push(node{f: arc(m.cells[start], gp), cell: start})
+	s.open.push(node{f: s.toGoal(m, start), cell: start})
 
 	for len(s.open) > 0 {
 		cur := s.open.pop()
@@ -61,12 +92,12 @@ func (m *Mesh) astar(g *layerGraph, start, goal int32) []int32 {
 		if c == goal {
 			break
 		}
-		cp := m.cells[c]
-		for _, nb := range m.neighbors[c] {
+		steps := m.steps[m.first[c]:]
+		for k, nb := range m.neighbors[c] {
 			if !g.passable[nb] || s.closed[nb] == s.gen {
 				continue
 			}
-			step := arc(cp, m.cells[nb])
+			step := steps[k]
 			if g.avoids(nb) && nb != goal {
 				step = float64(step * AvoidPenalty)
 			}
@@ -75,7 +106,7 @@ func (m *Mesh) astar(g *layerGraph, start, goal int32) []int32 {
 				continue
 			}
 			s.stamp[nb], s.g[nb], s.parent[nb] = s.gen, ng, c
-			s.open.push(node{f: ng + arc(m.cells[nb], gp), cell: nb})
+			s.open.push(node{f: ng + s.toGoal(m, nb), cell: nb})
 		}
 	}
 	if s.closed[goal] != s.gen {
