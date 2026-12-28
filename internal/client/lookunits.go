@@ -3,6 +3,7 @@ package client
 import (
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 	"time"
 
@@ -303,6 +304,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 	switch {
 	case px > 230 && r.q == QualityHigh:
 		lod = lookgen.LOD0
+	case slices.Contains(lookTry, "lod") && px < 110:
 	case px > 70 || px > 34 && r.q == QualityHigh:
 		lod = lookgen.LOD1
 	}

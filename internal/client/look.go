@@ -235,7 +235,11 @@ func lookTexture(px []byte, n int) rl.Texture2D {
 	img := rl.NewImage(px, int32(n), int32(n), 1, rl.UncompressedR8g8b8a8)
 	t := rl.LoadTextureFromImage(img)
 	rl.GenTextureMipmaps(&t)
-	rl.SetTextureFilter(t, rl.FilterAnisotropic8x)
+	if slices.Contains(lookTry, "aniso") {
+		rl.SetTextureFilter(t, rl.FilterTrilinear)
+	} else {
+		rl.SetTextureFilter(t, rl.FilterAnisotropic8x)
+	}
 	rl.SetTextureWrap(t, rl.WrapRepeat)
 	return t
 }

@@ -66,6 +66,17 @@ float tapShadow(sampler2D map, mat4 vp, vec3 p, float spread, out float inside) 
     inside = 1.0 - smoothstep(0.88, 0.98, max(m.x, m.y));
     if (inside <= 0.0 || q.z >= 1.0) return 1.0;
     float a = ign(gl_FragCoord.xy) * 6.2831853, c = cos(a), s = sin(a), lit = 0.0;
+#ifdef TRY_TAPS
+    float first = 0.0;
+    const int probe[6] = int[6](1, 2, 4, 6, 7, 10);
+    for (int j = 0; j < 6; j++) {
+        int i = probe[j];
+        vec2 o = vec2(disk[i].x * c - disk[i].y * s, disk[i].x * s + disk[i].y * c) * spread / shadowInfo.z;
+        first += step(q.z - 0.00006, textureLod(map, q.xy + o, 0.0).r);
+    }
+    if (first < 0.5) return 0.0;
+    if (first > 5.5) return 1.0;
+#endif
     for (int i = 0; i < 12; i++) {
         vec2 o = vec2(disk[i].x * c - disk[i].y * s, disk[i].x * s + disk[i].y * c) * spread / shadowInfo.z;
         lit += step(q.z - 0.00006, textureLod(map, q.xy + o, 0.0).r);
@@ -80,6 +91,9 @@ float sunShadow(vec3 p, vec3 n, vec3 L) {
     return 1.0;
 #else
     if (shadowInfo.w < 0.5) return 1.0;
+#ifdef TRY_NOSHADE
+    return 1.0;
+#endif
     float slope = 1.0 - clamp(dot(n, L), 0.0, 1.0);
     float in0, in1;
     float s0 = tapShadow(shadowMap0, shadowVP0, p + n * shadowInfo.x * (1.2 + 3.0 * slope), 2.6, in0);
@@ -91,6 +105,9 @@ float sunShadow(vec3 p, vec3 n, vec3 L) {
 
 // cloudAt is how thick the cloud is over a point given by its up direction.
 float cloudAt(vec3 up) {
+#ifdef TRY_CLOUD
+    return 0.3;
+#endif
     vec3 b = pow(abs(up), vec3(4.0)); b /= b.x + b.y + b.z;
     vec3 p = up * 1.15 + time * 0.0006, q = up * 4.1 - time * 0.0011, r = up * 13.0;
     float n = (texture(detailMap, p.zy).g * b.x + texture(detailMap, p.xz).g * b.y + texture(detailMap, p.xy).g * b.z) * 0.58;
@@ -269,7 +286,7 @@ void main() {
     if (fragSurf.x >= 1.99) metal = 0.0;
     float ao = 1.0 - fragWear.y;
     Sky s = skyAt(fragPos);
-#ifndef LOW
+#if !defined(LOW) && !defined(TRY_UNITTEX)
     // Detail from three sides, in object space so it rides along with the unit.
     vec3 ln = vec3(dot(n, fragAxisX), dot(n, fragAxisY), dot(n, fragAxisZ));
     vec3 bw = pow(abs(ln), vec3(4.0)); bw /= bw.x + bw.y + bw.z;
@@ -350,6 +367,9 @@ void main() {
 // ground and the grass blades share it so they match.
 const lookMacro = `
 vec3 macroTint(vec3 p, vec3 up) {
+#ifdef TRY_MACRO
+    return vec3(1.2, 1.1, 0.7);
+#endif
     vec3 b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
     vec3 q = p * 0.0061, r = p * 0.0237;
     float m = texture(detailMap, q.zy).g * b.x + texture(detailMap, q.xz).g * b.y + texture(detailMap, q.xy).g * b.z;
@@ -393,6 +413,21 @@ uniform sampler2D normalAB;
 uniform sampler2D normalCD;
 out vec4 finalColor;
 
+#ifdef TRY_GRAD
+float lodOf(vec2 gx, vec2 gy) { return 0.25 * log2(max(dot(gx, gx) * dot(gy, gy), 1e-20)) + 10.0; }
+vec4 pick(int m, vec2 uv, vec2 gx, vec2 gy) {
+    float l = lodOf(gx, gy);
+    if (m == 0) return textureLod(groundA, uv, l);
+    if (m == 1) return textureLod(groundB, uv, l);
+    if (m == 2) return textureLod(groundC, uv, l);
+    return textureLod(groundD, uv, l);
+}
+vec2 pickN(int m, vec2 uv, vec2 gx, vec2 gy) {
+    float l = lodOf(gx, gy);
+    vec4 t = m < 2 ? textureLod(normalAB, uv, l) : textureLod(normalCD, uv, l);
+    return ((m == 0 || m == 2) ? t.xy : t.zw) * 2.0 - 1.0;
+}
+#else
 vec4 pick(int m, vec2 uv, vec2 gx, vec2 gy) {
     if (m == 0) return textureGrad(groundA, uv, gx, gy);
     if (m == 1) return textureGrad(groundB, uv, gx, gy);
@@ -403,6 +438,7 @@ vec2 pickN(int m, vec2 uv, vec2 gx, vec2 gy) {
     vec4 t = m < 2 ? textureGrad(normalAB, uv, gx, gy) : textureGrad(normalCD, uv, gx, gy);
     return ((m == 0 || m == 2) ? t.xy : t.zw) * 2.0 - 1.0;
 }
+#endif
 
 void main() {
     vec3 n = normalize(fragNormal), up = normalize(fragLocal);
@@ -428,7 +464,7 @@ void main() {
         alb[m] = vec3(0.0); bump[m] = vec3(0.0); hgt[m] = 0.0;
         if (w[m] < 0.015 && !(m == 3 && w[4] > 0.015)) continue;
         float k = scale[m];
-#ifdef LOW
+#if defined(LOW) || defined(TRY_ONEAXIS)
         // One projection, one scale.
         vec2 uv = b.y > b.x && b.y > b.z ? fragLocal.xz : (b.x > b.z ? fragLocal.zy : fragLocal.xy);
         vec2 gx = b.y > b.x && b.y > b.z ? px.xz : (b.x > b.z ? px.zy : px.xy);
@@ -904,11 +940,16 @@ void main() {
 }
 `
 
+var lookTry []string
+
 // lookFS assembles a scene fragment shader for a quality level.
 func lookFS(q Quality, parts ...string) string {
 	head := "#version 330\n"
 	if q == QualityLow {
 		head += "#define LOW\n"
+	}
+	for _, t := range lookTry { // measuring only (docs/measure/MEASURE.md)
+		head += "#define TRY_" + strings.ToUpper(t) + "\n"
 	}
 	return head + strings.Join(parts, "\n")
 }

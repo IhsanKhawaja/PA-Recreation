@@ -225,6 +225,14 @@ const maxStepsPerFrame = 5
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
 	fakeDetailed = cfg.FakeDetailed
 	fastDraw = cfg.FastDraw
+	if cfg.Perf != nil {
+		lookTry = nil
+		for _, s := range cfg.Perf.Skip {
+			if s != "" {
+				lookTry = append(lookTry, s)
+			}
+		}
+	}
 	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu, cfg.DemoMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)

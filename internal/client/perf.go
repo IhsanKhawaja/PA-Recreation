@@ -94,7 +94,7 @@ type PerfConfig struct {
 // PerfParts is what PerfConfig.Skip can leave out. wide is the wide shadow
 // map, glow the finish except its last step (its picture is not right, as the
 // contact shadows are left over).
-var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "effects", "glow"}
+var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units", "effects", "glow", "ao", "aoblur", "bloom", "taps", "noshade", "cloud", "macro", "grad", "oneaxis", "aniso", "unittex", "lod"}
 
 // skips reports whether a timed run leaves part out of its frames.
 func (a *App) skips(part string) bool {

@@ -152,9 +152,17 @@ func (p *lookPost) end(a *App, scale float64) {
 		p.finish(scale, lens, p.bloomUp[0])
 		return
 	}
-	p.pass(&p.aoFS, &p.ao[0], lens)
-	bindTexture(unitAux, p.ao[0].Texture.ID)
-	p.pass(&p.blurFS, &p.ao[1], lens)
+	if !a.skips("ao") {
+		p.pass(&p.aoFS, &p.ao[0], lens)
+		bindTexture(unitAux, p.ao[0].Texture.ID)
+		if !a.skips("aoblur") {
+			p.pass(&p.blurFS, &p.ao[1], lens)
+		}
+	}
+	if a.skips("bloom") {
+		p.finish(scale, lens, p.bloomUp[0])
+		return
+	}
 	p.pass(&p.brightFS, &p.bloom[0], lens)
 	for i := 1; i < bloomLevels; i++ {
 		bindTexture(unitScene, p.bloom[i-1].Texture.ID)
