@@ -551,12 +551,16 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
   - [x] **AI-4: a rival at a time.** With three or four players the AI remembers where every enemy commander was last seen, attacks the closest on foot, turns on whoever raids its base, and goes straight to the next one when a rival is out.
   - [x] **AI-5: ships, satellites and walking distance.** Fleets shell buildings along the coast when the commander is out of reach. The AI keeps orbital fighters home as soon as it finds an enemy launcher or satellite. Building sites, raids and targets go by the walk, not the straight line.
+  - [x] **MP-1: up to four planets.** The Planets list on the setup screen goes to 4: the moon, a small dry world and a large one farther out, all with metal. The AI settles them one after the other. `-bodies 4` does the same from the command line.
+    - [ ] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports.
+    - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.
 
   **Decisions made overnight** (for Ihsan to review):
   - AI-2: a wave is as big as 60 seconds of income buys, and waits at most 3 minutes at a stop for backup.
   - AI-3: a turret is besieged for at most a minute, then everyone attacks. One Metal Storage, after six factories.
   - AI-4: computer players don't team up on the human, and they don't pick the weakest; distance and raids decide.
   - AI-5: two orbital fighters stay home per enemy satellite seen, six at most, until minute 18; after that satellites have to be able to end a stalemate. The moon outpost gets no extra defense, because nothing can attack it yet.
+  - MP-1: sizes, distances and metal of the two new worlds are mine; the default match still has the home planet and its moon.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.

@@ -1472,3 +1472,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers (seeds 41-100 before, 1-100 after):** unfinished 0 / 0, mean length 14.6 / 15.7 min, longest 20.0 / 25.7, wins 35-25 / 49-51. New against old: 43 of 80, with 18 commanders lost to satellites against 22.
 - **Went wrong:** guards that stay all game were stronger (50 of 80) but 1 to 3 games in 100 never ended: satellites are what ends a stalemate. Sending them in groups, more escorts, more satellites and bigger waves late in the game didn't cure it, so guards stop at minute 18. The review also found that the first guards drifted off after a chase and never came home. A planned defense for the moon outpost was dropped after a check: in 12 games nothing ever attacked one.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - MP-1: up to four planets
+- **Task:** the first slice of "more planets" in `SCOPE.md` that needs no new screen.
+- **Worked:** `newGame` builds its bodies from a table: the moon, a small dry world and a large one farther out. The setup screen's Planets list goes to 4. Landers reach the farthest in 40 seconds. The AI settles one world after the other; in 12 test matches it had metal extractors on all four in 9.
+- **Numbers (AI against AI, seeds 1-40, 2 bodies / 4 bodies):** unfinished 0 / 0, mean length 15.8 / 16.1 min, most units alive at once 162 / 181 on average. A tick costs the same.
+- **Went wrong:** nothing. Matches with the moon are bit for bit the ones from before.
+- **Steering:** none, overnight round.

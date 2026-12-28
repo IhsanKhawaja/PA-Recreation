@@ -19,7 +19,11 @@ M = 3 to 8, L = 8 to 20, XL = 20+. All are estimates from reading the code, not 
 
 ## 1. More planets
 
-**Today:** two bodies work end to end (orbits, eclipses, transfer, focus/system camera, per-body
+**Update (MP-1, 2026-12-28):** the first slice is done. Up to four bodies from a table in `bodies.go`, picked in the
+setup screen, and the AI settles all of them for metal. Still missing: starts on other planets, armies that fly
+between bodies, and orbits a player can choose.
+
+**Before that:** two bodies work end to end (orbits, eclipses, transfer, focus/system camera, per-body
 terrain and nav). The menu offers 1 or 2.
 **Missing:** `newGame` and `setupFreqs` assume exactly home + one moon. N bodies need a generator
 for the body list (orbit radius, period, phase, inclination, size, water, metal), start placement

@@ -37,7 +37,7 @@ imports raylib, the client or the AI.
 | `internal/client` | raylib window and frame loop, lit shaders, planet mesh, instanced unit chassis, selection and orders, build menu, placement ghost, factory panel, resource bar. **Never imports sim.** | protocol, mathx, geo, placement, raylib |
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, placement, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
-| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
+| `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body, `-bodies 4` all of them (MP-1). | sim, defs, ai |
 
 raylib (`github.com/gen2brain/raylib-go/raylib`) is imported only by
 `internal/client`, and the client package itself is imported only by `cmd/game`.
@@ -72,6 +72,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (sorted by ID; IDs only grow, so appending keeps the order).
 - **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, `Terrain *planet.Planet`,
   `Nav *nav.Mesh` (built from the terrain at load), and an optional `Orbit`. There is no global planet. Code looks bodies up with `World.Body(id)`.
+- **More bodies** (`bodies.go`, MP-1): `Config.Bodies` asks for up to `MaxBodies` (4) bodies, the home planet
+  included. The others come from the `satellites` table: the moon (body 2), a small dry world 8 home radii out (0.35 ×
+  home, 10 metal spots) and a large one 12 out (0.6 ×, 16 spots). Each has its own RNG stream, so adding one changes
+  nothing before it, and all work as the moon does below. 0 leaves the count to `Config.Moon`. The setup screen's
+  Planets list goes to 4, `-bodies` does the same for `cmd/game`. Four is the most the client's shadows know (`occluders[4]`).
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
   half the home geodesic frequency (T1: 23 vs 45, 5292 cells; the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
   terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns
@@ -683,10 +688,11 @@ without the client importing the sim.
   rally point (`roleRetreat`) and becomes a home unit again.
 - **Moon expansion (T16, `expand.go`).** Every other body is an `outpost` (terrain, locator, its own reservations, and
   per Think its structures, the AI's builders, extractors and turrets), so decisions stay per body. The expansion
-  target is the first other body with a land metal spot.
+  target (`target`) is the first other body with a land metal spot to spare where the AI has no builder yet, so the
+  moon comes first and the farther worlds follow, one lander at a time (MP-1).
   - *Lander:* the launcher queues one orbital lander (the `CanTransfer` unit) when the economy is established
-    (`orbitReady`), no lander is queued, waiting or in transit, the outpost has no builder, and fewer than 3 were sent
-    in all (a lost outpost is retried). It comes after fabricator, anti-air and anti-orbit, before satellites.
+    (`orbitReady`), no lander is queued, waiting or in transit, and `target` finds a body: at most 3 are sent
+    to each (a lost outpost is retried). It comes after fabricator, anti-air and anti-orbit, before satellites.
   - *Transfer:* an idle lander gets `CmdTransfer` to a land cell next to the outpost's best metal spot: the land spot
     with the most other land spots within 150 (ties: lower cell index), skipping spots with an enemy structure within
     150; it lands on the lowest-index land neighbor that isn't a metal spot.
@@ -1093,6 +1099,7 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 |---|---|
 | `-seed` | world seed |
 | `-moon` | add the second body (default true) |
+| `-bodies n` | planets and moons, 1 to 4 (default 0: as `-moon` says) |
 | `-focus N` | body the camera starts on (default: the local player's start body); Tab cycles in game |
 | `-ai` | computer opponent for player 2 (default true) |
 | `-yaw`, `-pitch`, `-dist` | initial camera; `-dist` is in planet radii |
