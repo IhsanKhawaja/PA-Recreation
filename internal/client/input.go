@@ -522,10 +522,14 @@ func (a *App) drawSelectionOverlay() {
 		t := ""
 		if a.hoverUnit < 0 {
 			if a.hover.ok {
-				t = wayHint(a.input.sel, a.curr.Units, a.catalog, a.hover.planet.body)
+				if t = wayHint(a.input.sel, a.curr.Units, a.catalog, a.hover.planet.body); t == "" && m == modeNone {
+					t = transportHint(a.input.sel, a.curr.Units, a.catalog, nil, a.hover.planet.body)
+				}
 			}
 		} else if h := a.units[a.hoverUnit].state; m == modeNone && h.Owner == localPlayer && a.catalog[h.Def].Teleporter {
 			t = gateHint(a.input.sel, a.curr.Units, a.catalog, &h)
+		} else if m == modeNone && h.Owner == localPlayer {
+			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}
 		if t != "" {
 			rl.DrawText(t, int32(mouse.X)+16, int32(mouse.Y)+34, 16, selectColor)

@@ -896,6 +896,7 @@ func (w *World) damage(t *Unit, amount float64, by protocol.PlayerID) {
 // commander is removed like any unit; updateGameOver (gameover.go) then
 // eliminates its owner.
 func (w *World) removeDead() {
+	w.loseCargo() // transport.go
 	dead := w.deadScratch[:0]
 	for _, u := range w.Units {
 		if u.Health <= 0 {

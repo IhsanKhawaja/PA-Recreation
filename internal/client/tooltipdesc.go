@@ -65,4 +65,5 @@ var tooltipDescs = map[protocol.DefID]string{
 	"orbital_fighter":     "Fighter that operates in orbit.",
 	"orbital_laser":       "Satellite with a long-range laser.",
 	"orbital_lander":      "Carries a builder to another planet.",
+	"orbital_transport":   "Carries one land unit to another planet, and back.",
 }

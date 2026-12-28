@@ -38,6 +38,7 @@ var All = map[string]func(int) *Model{
 	"orbital_fighter":     Dart,
 	"orbital_laser":       Sunlance,
 	"orbital_lander":      Lander,
+	"orbital_transport":   Transport,
 	"fab_vehicle_adv":     Gantry,
 	"tank_adv":            Warhammer,
 	"mortar_tank":         Siegebreaker,

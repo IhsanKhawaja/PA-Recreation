@@ -44,8 +44,9 @@ func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(t.drift)
 }
 
-// InTransit reports whether u is flying between bodies (Body is then 0).
-func (u *Unit) InTransit() bool { return u.transit.to != 0 }
+// InTransit reports whether u is on no body (Body is then 0): it is flying
+// between two, or a transport has it aboard (transport.go).
+func (u *Unit) InTransit() bool { return u.transit.to != 0 || u.aboard != 0 }
 
 // startTransfer validates a CmdTransfer for u and launches it. Rejected
 // (no change) if u cannot transfer, is unfinished, the destination is u's own
@@ -64,7 +65,7 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 	if dir == (mathx.Vec3{}) {
 		return
 	}
-	if d.LandsAs != "" && !landable(to, defs.Get(d.LandsAs), dir) {
+	if d.LandsAs != "" && !landable(to, defs.Get(d.LandsAs), dir) || u.cargo != 0 && to.Terrain.WaterAt(dir) {
 		return
 	}
 	u.clearOrders()
@@ -111,7 +112,7 @@ func landable(b *Body, def *defs.Def, dir mathx.Vec3) bool {
 // this tick's positions.
 func (w *World) updateTransit() {
 	for _, u := range w.Units {
-		if !u.InTransit() || u.Health <= 0 {
+		if u.transit.to == 0 || u.Health <= 0 {
 			continue
 		}
 		to := w.Body(u.transit.to)
@@ -176,6 +177,9 @@ func (w *World) arrive(u *Unit, to *Body) {
 	r, cell := surfaceRadius(to, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
 	u.Forward = defaultForward(dir)
+	if u.cargo != 0 {
+		w.setDown(u, dir)
+	}
 	land := defs.Get(u.Def.LandsAs)
 	if land == nil {
 		return
