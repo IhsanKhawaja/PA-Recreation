@@ -127,7 +127,7 @@ vec3 skyLight(Sky s, vec3 d, float rough) {
     vec3 dome = mix(hor, zen, pow(clamp(y, 0.0, 1.0), mix(0.45, 0.8, rough)));
     vec3 c = mix(gnd, dome, smoothstep(-w, w, y));
     c += vec3(1.0, 0.85, 0.62) * 0.55 * pow(max(dot(d, s.L), 0.0), mix(24.0, 2.0, rough)) * (1.0 - 0.5 * rough);
-    vec3 night = vec3(0.50, 0.66, 1.0) * ambient * 1.7; // moonlight: dark, but you can still play
+    vec3 night = vec3(0.50, 0.66, 1.0) * ambient * 3.2; // moonlight: dark, but you can still play
     return c * 0.92 * s.day + night * mix(0.5, 1.0, smoothstep(-0.5, 0.5, y));
 }
 
@@ -163,11 +163,16 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
     return c;
 }
 
+// aloft is 1 where p is seen from so far up that the ground reads as a map:
+// colors get cleaner there and fine texture gives way to its average.
+float aloft(vec3 p) { return smoothstep(220.0, 700.0, length(camPos - p)); }
+vec3 vivid(vec3 c, float k) { return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + k), 0.0); }
+
 // haze is the air between the camera and p.
 vec3 haze(Sky s, vec3 c, vec3 p) {
     float d = length(camPos - p);
     float f = 1.0 - exp(-min(d, 300.0) * 0.00075); // only so much air, however far up the camera is
-    return mix(c, vec3(0.50, 0.64, 0.86) * 0.95 * s.day, f * 0.85);
+    return mix(c, vec3(0.50, 0.64, 0.86) * 0.95 * s.day, f * 0.85 * (1.0 - 0.75 * aloft(p)));
 }
 `
 
@@ -425,6 +430,12 @@ void main() {
         alb[3] = mix(alb[3], toLinear(textureLod(groundD, vec2(0.5), 9.0).rgb), still);
         bump[3] *= 1.0 - still;
     }
+    float map = aloft(fragPos);
+    if (map > 0.0) {
+        if (w[0] > 0.015) alb[0] = mix(alb[0], toLinear(textureLod(groundA, vec2(0.5), 9.0).rgb), map * 0.8);
+        if (w[1] > 0.015) alb[1] = mix(alb[1], toLinear(textureLod(groundB, vec2(0.5), 9.0).rgb), map * 0.6);
+        if (w[2] > 0.015) alb[2] = mix(alb[2], toLinear(textureLod(groundC, vec2(0.5), 9.0).rgb), map * 0.5);
+    }
     alb[4] = vec3(0.86, 0.89, 0.94); bump[4] = bump[3] * 0.4; hgt[4] = 0.55 + hgt[3] * 0.3;
     alb[0] *= macro;
     alb[1] *= 0.85 + 0.3 * patchy;
@@ -443,6 +454,7 @@ void main() {
         float l = dot(albedo, vec3(0.3, 0.59, 0.11));
         albedo = vec3(1.05, 1.0, 0.95) * mix(0.12, 0.30, clamp(l * 2.2, 0.0, 1.0));
     }
+    albedo = vivid(albedo, map * 0.38);
     // Wet sand by the water, and a sea bed that darkens with depth.
     float wet = (1.0 - smoothstep(0.25, 1.5, high)) * (1.0 - moon);
     albedo *= 1.0 - 0.45 * wet;
@@ -499,14 +511,15 @@ void main() {
     float shade = sunShadow(fragPos, up, s.L);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     vec3 deep = vec3(0.004, 0.030, 0.062), shallow = vec3(0.030, 0.190, 0.205);
-    vec3 body = mix(deep, shallow, exp(-depth * 0.22));
+    float map = aloft(fragPos);
+    vec3 body = mix(deep, shallow, exp(-depth * (0.22 + 0.30 * map)));
     vec3 lit = body * (s.sun * max(dot(up, s.L), 0.0) * (0.35 + 0.65 * shade) * 0.55 + skyLight(s, up, 1.0) * 1.1);
     vec3 r = reflect(-V, n);
     vec3 c = mix(lit, skyLight(s, normalize(r + up * max(0.0, -dot(r, up)) * 2.0), 0.08), fres);
     vec3 H = normalize(V + s.L);
     float nh = max(dot(n, H), 0.0);
-    c += s.sun * shade * pow(nh, 420.0) * 7.0 * (0.05 + fres);
-    float a = clamp(1.0 - exp(-depth * 0.55), 0.0, 1.0);
+    c += s.sun * shade * pow(nh, 420.0) * 7.0 * (0.05 + fres) * (1.0 - 0.8 * map);
+    float a = clamp(1.0 - exp(-depth * (0.55 + 1.6 * map)), 0.0, 1.0);
     a = max(a, fres);
 #ifndef LOW
     // Foam lapping at the shore.

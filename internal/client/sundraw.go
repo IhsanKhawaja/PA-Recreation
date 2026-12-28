@@ -45,6 +45,14 @@ func (a *App) endScene() { a.light.useStudio() }
 func (a *App) drawSun(cam rl.Camera3D) {
 	far := rl.GetCullDistanceFar()
 	pos, r := sunPlacement(mvec(cam.Position), sunPosition(a.curr), sunRadius(a.curr), sunSkyFraction*far)
+	if a.lookOn() {
+		high := a.look.q == QualityHigh
+		a.look.sun.draw(cam, pos, r, a.look.clock, high) // looksun.go
+		if high {
+			rl.BeginShaderMode(a.look.overlay) // as App.draw had it
+		}
+		return
+	}
 	rl.DisableDepthMask()
 	rl.DrawSphereEx(vec(pos), float32(r), 32, 32, sunCore)
 	rl.BeginBlendMode(rl.BlendAdditive)

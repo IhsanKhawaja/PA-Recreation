@@ -149,17 +149,16 @@ func (a *App) menuFrame() {
 // loadGame swaps in a different game (new terrain too): planet meshes are
 // rebuilt and every piece of per-game client state is reset.
 func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
-	for _, pm := range a.planets {
-		pm.unload()
+	if a.lookOn() {
+		drawLoading("Loading...")
 	}
-	a.planets = a.planets[:0]
+	a.unloadPlanets()
 	a.terrain = terrain
 	a.sim = s
 	a.curr = a.snapshot()
 	a.prev = a.curr
 	for _, td := range a.terrain {
-		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID
-		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
+		a.addPlanet(td)
 	}
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone

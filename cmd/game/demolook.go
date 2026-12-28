@@ -16,27 +16,32 @@ import (
 
 // Flags of the graphics look test (docs/looktest/README.md).
 var (
-	lookFlag   = flag.String("look", "classic", "graphics look test: 'classic' (the game as it was), 'low' or 'high'")
-	lookScale  = flag.Float64("look-scale", 2, "with -look high: scene pixels drawn per window pixel, each way (1 = fastest, 2 = smoothest edges)")
+	lookFlag   = flag.String("look", "", "graphics quality: 'classic', 'low' or 'high' (default: the Quality setting)")
+	lookQual   = flag.String("demo-quality", "", "with -screenshot: switch through these qualities while running, one every 10 frames, such as 'low,high,classic'")
+	lookScale  = flag.Float64("look-scale", 0, "at high quality: scene pixels drawn per window pixel, each way (1 = fastest, 2 = smoothest edges, 0 = by window size)")
 	lookScene  = flag.String("look-shot", "", "staged look scene with a fixed camera: 'tank', 'factory', 'base', 'rts', or 'clip' (moves through them)")
 	lookClean  = flag.Bool("clean", false, "hide panels, rings and labels")
 	lookRecord = flag.String("record", "", "save -frames frames as PNGs in this folder, the game advancing 1/60 s per frame")
 	lookFrom   = flag.Int("record-from", 0, "with -record or -screenshot: play this many frames of 1/60 s first without drawing them")
-	lookFast   = flag.Bool("fast", false, "skip units out of view and upload ground decals in one go; always on with -look low and high")
+	lookFast   = flag.Bool("fast", false, "skip units out of view and upload ground decals in one go; always on at low and high quality")
 	lookSheet  = flag.String("lineup-sheet", "", "with -demo-lineup: save a close-up of every model in this folder and quit")
 	lookArmy   = flag.Bool("fake-detailed", false, "with -fakeunits: only light tanks and vehicle factories (the two remade models)")
 )
 
 // setupLook reads the look flags into cfg.
 func setupLook(cfg *client.Config) {
-	q, err := client.ParseQuality(*lookFlag)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+	if *lookFlag != "" {
+		if _, err := client.ParseQuality(*lookFlag); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
 	}
-	cfg.Look, cfg.LookScale, cfg.LookShot = q, *lookScale, *lookScene
-	cfg.FastDraw = *lookFast || q != client.QualityClassic
+	cfg.Look, cfg.LookScale, cfg.LookShot = *lookFlag, *lookScale, *lookScene
+	cfg.FastDraw = *lookFast
 	cfg.RecordFrom = *lookFrom
+	if *lookQual != "" {
+		cfg.DemoQuality = strings.Split(*lookQual, ",")
+	}
 	cfg.LineupSheet = *lookSheet
 	cfg.Clean, cfg.RecordDir, cfg.FakeDetailed = *lookClean, *lookRecord, *lookArmy
 }

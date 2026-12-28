@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -26,15 +27,15 @@ const (
 	QualityHigh
 )
 
-// ParseQuality reads a -look flag value.
+// qualityNames are the values of the quality setting and the -look flag.
+var qualityNames = []string{"classic", "low", "high"}
+
+func (q Quality) String() string { return qualityNames[q] }
+
+// ParseQuality reads a quality's name.
 func ParseQuality(s string) (Quality, error) {
-	switch s {
-	case "", "classic":
-		return QualityClassic, nil
-	case "low":
-		return QualityLow, nil
-	case "high":
-		return QualityHigh, nil
+	if i := slices.Index(qualityNames, s); i >= 0 {
+		return Quality(i), nil
 	}
 	return 0, fmt.Errorf("unknown look %q: want classic, low or high", s)
 }
@@ -80,7 +81,8 @@ type lookShader struct {
 // lookRenderer owns everything the look test adds.
 type lookRenderer struct {
 	q     Quality
-	scale float64 // High: scene pixels per window pixel, each way
+	scale float64       // High: scene pixels per window pixel, each way; 0 = lookScaleFor the window
+	gone  chan struct{} // closed by unload
 
 	unit, ground, water, prop lookShader
 	cloud                     lookShader // High only
@@ -95,6 +97,7 @@ type lookRenderer struct {
 	spot    lookMesh     // metal deposit
 	wait    bool         // screenshots and recordings: build missing detail before drawing
 	fx      *lookFX
+	sun     lookSun
 	scratch []rl.Matrix
 
 	bodies map[protocol.BodyID]*lookBody
@@ -263,24 +266,29 @@ func setSampler(sh rl.Shader, name string, unit int32) {
 // newLookRenderer builds the look for quality q. light's instanced shader is
 // the look's unit shader already (loadLighting).
 func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, error) {
-	r := &lookRenderer{q: q, scale: scale, units: map[protocol.DefID]*lookUnit{}, bodies: map[protocol.BodyID]*lookBody{}}
+	r := &lookRenderer{q: q, scale: scale, gone: make(chan struct{}), units: map[protocol.DefID]*lookUnit{}, bodies: map[protocol.BodyID]*lookBody{}}
 	var err error
+	r.fx = newLookFX(q)
 	r.unit = wrapLookShader(light.instanced)
 	r.plainLoc = rl.GetShaderLocation(light.instanced, "plainMesh")
 	if r.ground, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookMacro, lookGroundFS)); err != nil {
-		return nil, err
+		return r, err
 	}
 	if r.water, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookWaterFS)); err != nil {
-		return nil, err
+		return r, err
 	}
 	if q == QualityHigh {
 		if r.cloud, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookCloudFS)); err != nil {
-			return nil, err
+			return r, err
 		}
 		r.shell = rl.GenMeshSphere(1, 64, 64)
 	}
 	if r.prop, err = newLookShader(lookPropVS, lookFS(q, lookLib, lookMacro, lookPropFS)); err != nil {
-		return nil, err
+		return r, err
+	}
+
+	if err = r.sun.load(); err != nil {
+		return r, err
 	}
 
 	n := 1024
@@ -297,8 +305,8 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		spotLOD = lookgen.LOD1
 	}
 	r.spot = uploadLook(lookgen.MetalSpot(spotLOD))
-	if r.fx, err = newLookFX(q); err != nil {
-		return nil, err
+	if err = r.fx.load(q); err != nil {
+		return r, err
 	}
 	for i := range r.rocks {
 		lod := lookgen.LOD0
@@ -322,11 +330,28 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	r.setGain(overlayGain)
 	for i := range r.shadowRT {
 		if r.shadowRT[i], err = depthTarget(lookShadowSize, lookShadowSize); err != nil {
-			return nil, err
+			return r, err
 		}
 	}
 	r.post, err = newLookPost()
 	return r, err
+}
+
+// lookPixels is about how many pixels High draws a frame when nothing sets
+// its scale: 2 x 2 per window pixel at 1280 x 800, fewer in a bigger window,
+// so a large screen gets smoother edges only as far as the speed allows.
+const lookPixels = 1280 * 800 * 4
+
+func (r *lookRenderer) sceneScale() float64 {
+	if r.scale > 0 {
+		return r.scale
+	}
+	return lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight())
+}
+
+func lookScaleFor(w, h int) float64 {
+	s := math.Sqrt(lookPixels / math.Max(1, float64(w*h)))
+	return mathx.Clamp(math.Round(s*8)/8, 1, 2)
 }
 
 // depthTarget is a framebuffer with only a depth texture.
@@ -630,7 +655,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
 	}
 	r.drawPatches(b.land, r.ground.mat.Material, center, see)
-	r.drawSpots(pm, center)
+	r.drawSpots(pm, center, a.unitR)
 	if pm.body == a.focus {
 		r.drawProps(center, nil, r.q == QualityHigh)
 	}
@@ -757,7 +782,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 		return
 	}
 	r.drawShadowMaps(a, alpha)
-	r.post.begin(r.scale)
+	r.post.begin(r.sceneScale())
 }
 
 // skip runs a frame's effects without drawing it.
@@ -770,16 +795,6 @@ func (r *lookRenderer) skip(a *App, alpha float64) {
 // end finishes a High frame: the light buffer becomes the picture.
 func (r *lookRenderer) end(a *App) {
 	if r.q == QualityHigh {
-		r.post.end(a, r.scale)
+		r.post.end(a, r.sceneScale())
 	}
-}
-
-func (r *lookRenderer) unload() {
-	for _, t := range r.tex {
-		rl.UnloadTexture(t)
-	}
-	for _, s := range []*lookShader{&r.ground, &r.water, &r.prop} {
-		rl.UnloadShader(s.Shader)
-	}
-	// Meshes and framebuffers go with the window: this is a test build.
 }

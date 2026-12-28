@@ -87,8 +87,12 @@ type Config struct {
 	FastDraw bool
 	// FakeDetailed makes the fake units light tanks and vehicle factories only.
 	FakeDetailed bool
-	// Look is the graphics look test's quality level (look.go); classic by default.
-	Look Quality
+	// Look, when set, overrides the Quality setting: "classic", "low" or
+	// "high" (graphics.go).
+	Look string
+	// DemoQuality, in screenshot mode, switches through these qualities, one
+	// every 10 frames, and prints how long each took to load (graphics.go).
+	DemoQuality []string
 	// LookScale is how many scene pixels High draws per window pixel, each way.
 	LookScale float64
 	// LookShot stages a camera for look pictures (lookstage.go): "", "tank",
@@ -163,7 +167,8 @@ type App struct {
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
 	fakeBody   protocol.BodyID                     // body the fake units live on
-	look       *lookRenderer                       // the graphics look test (look.go); nil = classic
+	quality    Quality                             // what loadGraphics loaded
+	look       *lookRenderer                       // Low and High (look.go); nil = Classic
 	lookCam    *rl.Camera3D                        // overrides the camera in staged look shots
 	lookStage  *lookStage
 	frameNo    int
@@ -312,52 +317,30 @@ func (a *App) Run() {
 	}
 	rl.SetClipPlanes(1, 20000)
 
-	light, err := loadLighting(a.cfg.Look)
-	if err != nil {
-		panic(err)
-	}
-	a.light = light
-	defer a.light.unload()
-	a.unitR = newUnitRenderer(a.light)
-	defer a.unitR.unload()
-	if a.cfg.Look != QualityClassic {
-		r, err := newLookRenderer(a.cfg.Look, a.cfg.LookScale, a.light)
-		if err != nil {
+	q := a.startQuality()
+	if a.cfg.DemoLineup {
+		if err := a.tryGraphics(q); err != nil {
 			panic(err)
 		}
-		a.look, lookLive = r, r
-		r.wait = a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" || a.cfg.LineupSheet != ""
-		defer r.unload()
-	}
-	if r, err := newAtmoRenderer(a.cfg.Look == QualityHigh); err == nil { // AT1: a failed shader just means no air
-		a.atmo = r
-		defer r.unload()
-	}
-	if a.cfg.DemoLineup {
+		a.quality = q
+		defer a.unloadGraphics()
 		a.runLineup()
 		return
 	}
-	a.icons = newIconSet(a.unitR, a.defOrder)
-	defer a.icons.unload()
 	a.stratIcons = newStratIcons(a.defOrder)
 	defer a.stratIcons.unload()
+	if q != QualityClassic {
+		drawLoading("Loading...")
+	}
+	if got, err := a.loadGraphics(q); err != nil {
+		fmt.Println("graphics:", err)
+		a.settings.Graphics.Quality = got.String()
+	}
+	defer a.unloadGraphics()
 	if a.cfg.DemoIconLegend {
 		a.runIconLegend()
 		return
 	}
-	for _, td := range a.terrain {
-		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
-		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
-		if a.lookOn() {
-			a.look.addBody(td, moon)
-		}
-	}
-	a.updateFog(true) // fog.go (G7)
-	defer func() {
-		for _, pm := range a.planets {
-			pm.unload()
-		}
-	}()
 
 	if a.cfg.SystemView {
 		a.setupSystemView() // sundraw.go
@@ -383,6 +366,7 @@ func (a *App) Run() {
 		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
 		a.demoPause(frameNo)
+		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		paused := a.pause.open()
 		if !paused { // pausing = not calling Sim.Step; the tick counter stops (U1)

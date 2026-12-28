@@ -22,7 +22,7 @@ func (s *skybox) bake(light bool) {
 	s.model = rl.LoadModelFromMesh(rl.GenMeshSphere(1, 32, 48))
 	mats := s.model.GetMaterials()
 	mats[0].Shader = rl.LoadShaderFromMemory(skyVS, skyShader(light))
-	s.bakeStars()
+	s.bakeStars(light)
 	s.ready = true
 }
 
@@ -48,9 +48,12 @@ func (a *App) drawSkybox(cam rl.Camera3D) {
 
 // bakeStars builds one mesh of tiny camera-facing quads, one per star, with
 // the star's alpha in its vertex colour.
-func (s *skybox) bakeStars() {
+func (s *skybox) bakeStars(light bool) {
 	stars := skyStars(skyStarCount, skySeed)
-	const half = 0.0006 // angular half-size, ~1 px at 45 deg fov / 800 px
+	half := float32(0.0006) // angular half-size, ~1 px at 45 deg fov / 800 px
+	if light {              // High averages smaller pixels, which dims such small stars
+		half = 0.0009
+	}
 	var m rl.Mesh
 	m.VertexCount = int32(len(stars) * 4)
 	m.TriangleCount = int32(len(stars) * 2)
@@ -89,7 +92,7 @@ func mvec3(v [3]float64) rl.Vector3 {
 // skyShader is skyFS, writing light instead of display color for the High look.
 func skyShader(light bool) string {
 	if light {
-		return toLight(skyFS(), "1.0")
+		return toLight(skyFS(), "2.2")
 	}
 	return skyFS()
 }

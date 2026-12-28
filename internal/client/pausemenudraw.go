@@ -171,6 +171,11 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 			rl.SetWindowSize(w, h)
 		}
 	}
+	if cur.Quality != old.Quality {
+		if q, err := ParseQuality(cur.Quality); err == nil {
+			a.setQuality(q)
+		}
+	}
 	if cur.MSAA != old.MSAA {
 		a.pause.status = "MSAA takes effect after restarting the game"
 	}

@@ -140,7 +140,11 @@ func (pm *planetMesh) drawMetal(center mathx.Vec3, ur *unitRenderer) {
 		// Mostly emissive so the pads stay bright gold on the night side and
 		// against dark terrain; a little sun shading keeps their shape readable.
 		ur.light.setEmissive(metalEmissive)
-		ur.drawBucket(meshCylinder, metalColor, mats)
+		col := metalColor
+		if ur.light.look { // glows there: a deeper gold, or it washes out
+			col = rl.NewColor(214, 140, 14, 255)
+		}
+		ur.drawBucket(meshCylinder, col, mats)
 		ur.light.setEmissive(0)
 	}
 }

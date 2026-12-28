@@ -118,14 +118,17 @@ type fxOrder struct {
 	m rl.Matrix
 }
 
-func newLookFX(q Quality) (*lookFX, error) {
+func newLookFX(q Quality) *lookFX {
 	f := &lookFX{amount: 1, limit: 5000, shots: map[protocol.ProjectileID]shotInfo{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
 	if q == QualityLow {
 		f.amount, f.limit = 0.45, 1200
 	}
-	var err error
+	return f
+}
+
+func (f *lookFX) load(q Quality) (err error) {
 	if f.shader, err = newLookShader(lookFXVS, lookFS(q, lookLib, lookFXFS)); err != nil {
-		return nil, err
+		return err
 	}
 	f.right, f.up = rl.GetShaderLocation(f.shader.Shader, "camRight"), rl.GetShaderLocation(f.shader.Shader, "camUp")
 	pos := []float32{-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}
@@ -136,7 +139,7 @@ func newLookFX(q Quality) (*lookFX, error) {
 	for i := range f.chunkM {
 		f.chunkM[i] = uploadLook(lookgen.Chunk(i))
 	}
-	return f, nil
+	return nil
 }
 
 // rnd is a cheap random number in 0..1 (looks only: never the sim's).

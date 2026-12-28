@@ -37,6 +37,7 @@ type GraphicsSettings struct {
 	VSync        bool   `json:"vsync"`
 	FPSCap       int    `json:"fps_cap"` // 0 = unlimited
 	MSAA         bool   `json:"msaa"`    // 4x; takes effect after a restart
+	Quality      string `json:"quality"` // qualityNames (graphics.go)
 	TileOutlines bool   `json:"tile_outlines"`
 	AlwaysIcons  bool   `json:"always_icons"` // I1: 2D strategic icons over units at every zoom
 }
@@ -83,7 +84,7 @@ var (
 	defaultSettings = Settings{
 		Version:  settingsVersion,
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
-		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, TileOutlines: true},
+		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String(), TileOutlines: true},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected},
 	}
@@ -122,6 +123,9 @@ func (s *Settings) normalize() {
 	}
 	if !slices.Contains(fpsCaps, s.Graphics.FPSCap) {
 		s.Graphics.FPSCap = d.Graphics.FPSCap
+	}
+	if !slices.Contains(qualityNames, s.Graphics.Quality) {
+		s.Graphics.Quality = d.Graphics.Quality
 	}
 	if !slices.Contains(healthBarModes, s.Gameplay.HealthBars) {
 		s.Gameplay.HealthBars = d.Gameplay.HealthBars

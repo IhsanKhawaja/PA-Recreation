@@ -63,23 +63,19 @@ func (p *lookPost) resize(outW, outH int32, scale float64) {
 	if p.ready && w == p.w && h == p.h && outW == p.outW {
 		return
 	}
-	if p.ready {
-		rl.UnloadRenderTexture(p.scene)
-		for i := range p.ao {
-			rl.UnloadRenderTexture(p.ao[i])
-		}
-		for i := range p.bloom {
-			rl.UnloadRenderTexture(p.bloom[i])
-			rl.UnloadRenderTexture(p.bloomUp[i])
-		}
-	}
+	p.free()
 	p.w, p.h, p.outW, p.outH, p.ready = w, h, outW, outH, true
 	p.scene = lightTarget(w, h)
 	// Swap the depth buffer for a texture the contact shadows can read.
 	p.depth = rl.LoadTextureDepth(w, h, false)
 	rl.EnableFramebuffer(p.scene.ID)
 	rl.FramebufferAttach(p.scene.ID, p.depth, rl.AttachmentDepth, rl.AttachmentTexture2d, 0)
+	// A framebuffer takes its depth buffer with it: that frees the old one.
+	old := rl.LoadFramebuffer()
+	rl.EnableFramebuffer(old)
+	rl.FramebufferAttach(old, p.scene.Depth.ID, rl.AttachmentDepth, rl.AttachmentRenderbuffer, 0)
 	rl.DisableFramebuffer()
+	rl.UnloadFramebuffer(old)
 	for i := range p.ao {
 		p.ao[i] = rl.LoadRenderTexture(outW, outH)
 		rl.SetTextureFilter(p.ao[i].Texture, rl.FilterBilinear)

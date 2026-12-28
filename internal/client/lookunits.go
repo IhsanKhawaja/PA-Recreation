@@ -222,7 +222,13 @@ func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
 			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
 			r.install(&j)
 		} else {
-			go func() { r.built <- lookJob{u: u, lod: lod, model: packModel(u.make(lod))} }()
+			go func() {
+				j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
+				select {
+				case r.built <- j:
+				case <-r.gone:
+				}
+			}()
 		}
 	}
 	for ; lod < lookgen.NumLODs-1 && !u.lod[lod].ready; lod++ {
@@ -406,7 +412,7 @@ func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame aff
 }
 
 // drawSpots draws a body's metal deposits.
-func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3) {
+func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3, ur *unitRenderer) {
 	r.scratch = r.scratch[:0]
 	for i, m := range pm.metal {
 		m.T = m.T.Add(center)
@@ -422,7 +428,14 @@ func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3) {
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = rl.White
 	r.drawInstanced(&r.spot, r.unit.mat.Material, r.scratch)
 	r.setPlain(1)
+	if r.dist > spotPadDist { // too small to find from up here: bright markers instead
+		pm.drawMetal(center, ur)
+	}
 }
+
+// spotPadDist is the camera distance past which metal deposits also show the
+// classic gold pads.
+const spotPadDist = 240
 
 // drawPreview draws views under studio light, straight to the window (the
 // lineup).

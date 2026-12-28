@@ -1,0 +1,282 @@
+package client
+
+import (
+	"fmt"
+	"slices"
+	"time"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+// The graphics quality (Settings > Graphics > Quality) decides which
+// renderer draws the world: Classic is the original one, Low and High are
+// the detailed look (look.go). Everything that depends on it is loaded and
+// freed here, so changing it needs no restart.
+
+// loadGraphics loads the renderer for quality q, with the icons and the
+// ground of every body. When this graphics card can't run q it falls back to
+// the next simpler level and returns why; without Classic there is no game.
+func (a *App) loadGraphics(q Quality) (Quality, error) {
+	var why error
+	for ; ; q-- {
+		err := a.tryGraphics(q)
+		if err == nil {
+			break
+		}
+		a.unloadGraphics()
+		if q == QualityClassic {
+			panic(err)
+		}
+		why = fmt.Errorf("%s graphics don't work here: %w", q, err)
+	}
+	a.quality = q
+	fastDraw = a.cfg.FastDraw || q != QualityClassic
+	if r, err := newAtmoRenderer(q == QualityHigh); err == nil { // AT1: a failed shader just means no air
+		a.atmo = r
+	}
+	a.icons = newIconSet(a.unitR, a.defOrder)
+	for _, td := range a.terrain {
+		a.addPlanet(td)
+	}
+	a.updateFog(true) // fog.go (G7)
+	return q, why
+}
+
+func (a *App) tryGraphics(q Quality) error {
+	light, err := loadLighting(q)
+	if err != nil {
+		return err
+	}
+	a.light = light
+	a.unitR = newUnitRenderer(light)
+	if q == QualityClassic {
+		return nil
+	}
+	r, err := newLookRenderer(q, a.cfg.LookScale, light)
+	if r != nil {
+		a.look, lookLive = r, r
+	}
+	if err != nil {
+		return err
+	}
+	lookSetRest(true)
+	r.wait = a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" || a.cfg.LineupSheet != ""
+	return nil
+}
+
+// unloadGraphics frees everything loadGraphics made.
+func (a *App) unloadGraphics() {
+	rl.DrawRenderBatchActive()
+	a.unloadPlanets()
+	if a.icons != nil {
+		a.icons.unload()
+		a.icons = nil
+	}
+	if a.sky.ready {
+		a.sky.unload()
+	}
+	if a.atmo != nil {
+		a.atmo.unload()
+		a.atmo = nil
+	}
+	if a.look != nil {
+		a.look.unload()
+		a.look, lookLive = nil, nil
+		lookSetRest(false)
+	}
+	if a.unitR != nil {
+		a.unitR.unload()
+		a.unitR = nil
+	}
+	if a.light != nil {
+		a.light.unload()
+		a.light = nil
+	}
+}
+
+// addPlanet builds the drawn ground of one body.
+func (a *App) addPlanet(td protocol.TerrainData) {
+	moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
+	a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
+	if a.lookOn() {
+		a.look.addBody(td, moon)
+	}
+}
+
+func (a *App) unloadPlanets() {
+	for _, pm := range a.planets {
+		pm.unload()
+	}
+	a.planets = a.planets[:0]
+	if a.lookOn() {
+		a.look.dropBodies()
+	}
+}
+
+// startQuality is the quality to open with: the -look flag, or the setting.
+func (a *App) startQuality() Quality {
+	if a.cfg.Look != "" {
+		if q, err := ParseQuality(a.cfg.Look); err == nil {
+			return q
+		}
+	}
+	q, _ := ParseQuality(a.settings.Graphics.Quality)
+	return q
+}
+
+// setQuality switches the renderer while the game runs.
+func (a *App) setQuality(q Quality) {
+	if q == a.quality {
+		return
+	}
+	drawLoading("Changing graphics quality...")
+	a.unloadGraphics()
+	got, why := a.loadGraphics(q)
+	if why != nil {
+		a.pause.status = why.Error()
+		a.settings.Graphics.Quality = got.String()
+	}
+}
+
+// demoQuality is Config.DemoQuality.
+func (a *App) demoQuality(frameNo int) {
+	i := frameNo/10 - 1
+	if a.cfg.ScreenshotPath == "" || frameNo%10 != 0 || i >= len(a.cfg.DemoQuality) {
+		return
+	}
+	from := time.Now()
+	a.changeSettings(func(s *Settings) { s.Graphics.Quality = a.cfg.DemoQuality[i] })
+	fmt.Printf("quality %s loaded in %.2f s\n", a.quality, time.Since(from).Seconds())
+}
+
+// drawLoading shows one plain frame with text on it before slow work.
+func drawLoading(text string) {
+	rl.BeginDrawing()
+	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
+	rl.DrawText(text, int32(rl.GetScreenWidth())/2-rl.MeasureText(text, 24)/2, int32(rl.GetScreenHeight())/2-12, 24, rl.RayWhite)
+	rl.EndDrawing()
+}
+
+// ---------------------------------------------------------------- freeing the look
+
+func (m *lookMesh) unload() {
+	for i := range m.parts {
+		mesh := m.parts[i] // standalone copy, for the cgo reason in newPlanetMesh
+		rl.UnloadMesh(&mesh)
+	}
+	*m = lookMesh{}
+}
+
+func (s *lookShader) unload() {
+	if s.ID == 0 {
+		return
+	}
+	s.mat.unload()
+	rl.UnloadShader(s.Shader)
+	*s = lookShader{}
+}
+
+func (r *lookRenderer) dropBodies() {
+	for _, b := range r.bodies {
+		for _, list := range [][]lookPatch{b.land, b.water} {
+			for i := range list {
+				list[i].mesh.unload()
+			}
+		}
+	}
+	clear(r.bodies)
+	r.propOK = false
+	r.fx.reset()
+}
+
+func (r *lookRenderer) unload() {
+	close(r.gone) // detail still being made is dropped
+	if r.fx != nil {
+		r.dropBodies()
+		r.fx.shader.unload()
+		if quad := r.fx.quad; quad.VaoID != 0 {
+			rl.UnloadMesh(&quad)
+		}
+		for i := range r.fx.chunkM {
+			r.fx.chunkM[i].unload()
+		}
+	}
+	for _, t := range r.tex {
+		rl.UnloadTexture(t)
+	}
+	for _, u := range r.order {
+		for i := range u.lod {
+			for k := range u.lod[i].groups {
+				u.lod[i].groups[k].mesh.unload()
+			}
+		}
+	}
+	r.spot.unload()
+	if r.sun.shader.ID != 0 {
+		rl.UnloadShader(r.sun.shader)
+	}
+	for i := range r.rocks {
+		r.rocks[i].unload()
+		r.tufts[i].unload()
+	}
+	if r.unit.ID != 0 {
+		r.unit.mat.unload() // the shader is the lighting's
+	}
+	for _, s := range []*lookShader{&r.ground, &r.water, &r.prop, &r.cloud} {
+		s.unload()
+	}
+	for _, m := range []*borrowedMaterial{&r.depthInst, &r.depthMesh} {
+		if m.Maps != nil {
+			sh := m.Shader
+			m.unload()
+			rl.UnloadShader(sh)
+		}
+	}
+	if r.shell.VaoID != 0 {
+		rl.UnloadMesh(&r.shell)
+	}
+	if r.overlay.ID != 0 {
+		rl.UnloadMaterial(decalMat) // and the overlay shader it holds
+		decalMat = rl.Material{}
+	}
+	for _, t := range r.shadowRT {
+		if t.ID != 0 {
+			rl.UnloadFramebuffer(t.ID) // and its depth texture
+		}
+	}
+	if r.post != nil {
+		r.post.unload()
+	}
+}
+
+func (p *lookPost) unload() {
+	p.free()
+	for _, s := range []*passShader{&p.aoFS, &p.blurFS, &p.brightFS, &p.downFS, &p.upFS, &p.finalFS} {
+		if s.ID != 0 {
+			rl.UnloadShader(s.Shader)
+		}
+	}
+}
+
+// free drops the buffers, which follow the window's size.
+func (p *lookPost) free() {
+	if !p.ready {
+		return
+	}
+	p.ready = false
+	rl.UnloadRenderTexture(p.scene)
+	for _, t := range slices.Concat(p.ao[:], p.bloom[:], p.bloomUp[:]) {
+		rl.UnloadRenderTexture(t)
+	}
+}
+
+func (s *skybox) unload() {
+	rl.UnloadShader(s.model.GetMaterials()[0].Shader)
+	rl.UnloadModel(s.model)
+	stars := s.starMesh
+	rl.UnloadMesh(&stars)
+	rl.UnloadMaterial(s.starMat)
+	*s = skybox{}
+}
