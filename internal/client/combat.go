@@ -249,13 +249,20 @@ func upgradedOver(u *protocol.UnitState, now []protocol.UnitState, catalog map[p
 	return false
 }
 
+// leftWhole reports whether u, gone from now, went in one piece: an upgrade took
+// its place, or somebody else's lander took off to another planet, where it is
+// out of sight (one's own stay in the snapshot).
+func leftWhole(u *protocol.UnitState, now []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	return u.Owner != localPlayer && u.Built >= 1 && catalog[u.Def].CanTransfer && u.Health > 0.5*u.MaxHealth || upgradedOver(u, now, catalog)
+}
+
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
 // projectile that vanished where hidden(body, pos, owner) is true may just
 // have left sight, so it gets no flash. nil hidden = nothing is hidden.
 func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, ground groundFunc,
 	hidden func(protocol.BodyID, mathx.Vec3, protocol.PlayerID) bool, fx []effect) []effect {
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || upgradedOver(&u, curr.Units, catalog) {
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) {
 			return
 		}
 		r, blast := radiusOf(catalog, u.Def), catalog[u.Def].BlastRadius

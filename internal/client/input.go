@@ -200,6 +200,7 @@ func (a *App) handleInput(alpha float64) {
 	a.layoutPanels()
 	if in.del.open() { // and for the mouse
 		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
+		in.patrol, in.rightHold, in.rightClick = patrolDrag{}, rightHold{}, false
 		if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			in.del.click(mouse)
 		}

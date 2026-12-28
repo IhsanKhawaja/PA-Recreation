@@ -343,18 +343,19 @@ func (it settingItem) value(s *Settings, keys ActionMap) string {
 }
 
 // conflictText is the warning for a key row that shares its key with other
-// actions, or its letter with something a menu builds ("" if none).
+// actions, or its letter with something a menu builds (the menu's comes first,
+// except before the pause menu's) ("" if none).
 func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 	var names []string
 	for _, o := range keys.ConflictsWith(a) {
 		d, _ := defOf(o)
 		names = append(names, d.label)
 	}
-	if k := keys.Key(a); isLetter(k) {
+	if k := keys.Key(a); isLetter(k) && a != ActConfirm { // which only acts where no menu does
 		letter := keyRune(k)
 		for _, d := range catalog {
 			if d.Hotkey != "" && []rune(d.Hotkey)[0] == letter {
-				names = append(names, d.Name+" (its menu wins)")
+				names = append(names, "building "+d.Name)
 				break // one is enough to see why
 			}
 		}

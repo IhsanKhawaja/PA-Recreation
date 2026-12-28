@@ -97,7 +97,7 @@ func TestActionMapMenuLetters(t *testing.T) {
 	if err := m.Rebind(ActStop, rl.KeyM); err != nil {
 		t.Fatal(err)
 	}
-	if c := conflictText(m, ActStop, defs.Catalog()); c != "conflicts with Metal Extractor (its menu wins)" {
+	if c := conflictText(m, ActStop, defs.Catalog()); c != "conflicts with building Metal Extractor" {
 		t.Errorf("stop on M: %q", c)
 	}
 }

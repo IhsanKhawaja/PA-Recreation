@@ -239,6 +239,7 @@ func (a *App) setSystemView(on bool) {
 		}
 		a.input.dragging, a.input.rightHold, a.input.line, a.input.placing = false, rightHold{}, formationDrag{}, ""
 		a.input.setMode(modeNone)
+		a.input.del.cancel()
 	} else {
 		a.cam.Dist = planetExitZoom * a.bodyRadius(a.focus)
 	}

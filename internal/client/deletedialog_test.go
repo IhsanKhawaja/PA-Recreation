@@ -161,3 +161,20 @@ func TestDeleteDialogClick(t *testing.T) {
 		t.Error("a click beside the dialog left it open")
 	}
 }
+
+// Nothing started before the dialog opened may give an order after it closes.
+func TestDeleteDialogStopsTheMouse(t *testing.T) {
+	a := &App{catalog: map[protocol.DefID]protocol.DefInfo{}, focus: 1, cam: NewOrbitCamera(500), keys: DefaultActionMap()}
+	a.curr = protocol.Snapshot{Viewer: localPlayer, Players: []protocol.PlayerState{{ID: localPlayer, Alive: true}}, Bodies: []protocol.BodyState{{ID: 1, Radius: 500}}}
+	in := &a.input
+	in.del.request([]protocol.EntityID{3})
+	in.dragging, in.placeShown, in.rightClick = true, true, true
+	in.patrol, in.line, in.rightHold = patrolDrag{on: true}, formationDrag{on: true}, rightHold{active: true}
+	a.handleInput(1)
+	if in.dragging || in.placeShown || in.rightClick || in.patrol.on || in.line.on || in.rightHold.active {
+		t.Errorf("still under way behind the dialog: %+v", in)
+	}
+	if !in.del.open() || len(a.pending) != 0 {
+		t.Errorf("open %v, orders %v", in.del.open(), a.pending)
+	}
+}
