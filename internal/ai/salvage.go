@@ -92,8 +92,15 @@ func (p *Player) sortBuilder(u *protocol.UnitState) {
 	case u.Built < 1:
 	case u.Orders == 0:
 		delete(p.salvaging, u.ID)
+		delete(p.helping, u.ID)
 		p.builders = append(p.builders, *u)
-	case p.salvaging[u.ID]:
-		p.salvagers = append(p.salvagers, *u)
+	default:
+		p.working = append(p.working, work{u.ID, u.Building})
+		if p.salvaging[u.ID] {
+			p.salvagers = append(p.salvagers, *u)
+		}
 	}
 }
+
+// work is a busy builder and the structure it is building, if any.
+type work struct{ id, on protocol.EntityID }

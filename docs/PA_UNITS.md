@@ -431,6 +431,28 @@ Ours, not PA's: splash falls off in a straight line between the two radii, runs 
 hurts friends, and does not add to the damage of the unit that was hit. A shell peaks at a quarter of the
 distance it flies.
 
+### Advanced (T2) land tier (2026-12-28)
+PA's numbers from palobby.com unit pages (`https://palobby.com/units/unit/<id>`, read 2026-12-28).
+
+| Ours | PA (page id) | Metal | HP | Speed | Weapon | Notes |
+|---|---|---|---|---|---|---|
+| Advanced Bot Factory | bot_factory_adv | 4800 | 30,000 | | | rate 45, 33.3 energy per metal, vision 110 |
+| Advanced Vehicle Factory | vehicle_factory_adv | 4800 | 30,000 | | | rate 45, 33.3, vision 100 |
+| Foreman | fabrication_bot_adv | 1800 | 150 | 16 | | rate 45, 40 energy per metal, range 45 |
+| Gantry | fabrication_vehicle_adv | 2025 | 400 | 12 | | rate 60, 37.5 |
+| Mauler | assault_bot_adv (Slammer) | 500 | 360 | 14 | 360 DPS, range 110 | no torpedoes: nothing is under water |
+| Longshot | bot_sniper (Gil-E) | 800 | 150 | 12 | 600 every 5 s, range 200, air too | no missile defence; vision 200 |
+| Warhammer | tank_laser_adv (Leveler) | 800 | 1300 | 10 | 500 DPS, range 120, splash 250 in 3 | PA's two shots at once come 0.5 s apart |
+| Siegebreaker | tank_heavy_mortar (Sheller) | 1200 | 125 | 10 | 400 every 4 s, range 260, splash 300 in 15 | |
+| Juggernaut | tank_heavy_armor (Vanguard) | 1500 | 5000 | 10 | 1000 a second, range 50, splash 1000 in 10 | |
+| Advanced Extractor | metal_extractor_adv | 1800 | 3000 | | | +18 metal/s; goes on top of a basic one and replaces it |
+| Advanced Energy Plant | energy_plant_adv | 2800 | 3000 | | | +6000 energy/s |
+| Advanced Laser Tower | laser_defense_adv | 900 | 4000 | | 750 DPS, range 120 | |
+
+Whether PA's advanced extractor replaces the basic one is unclear (old builds let both stand on one spot,
+https://forums.planetaryannihilation.com/goto/post?id=798127); replacing it is our choice. As in PA, the basic
+fabricators build only their own class's advanced factory, and an advanced factory also makes the basic units.
+
 ### Radar, artillery and vision (R5, 2026-12-28)
 | Structure | Def ID | Cost | HP | What it does |
 |---|---|---|---|---|

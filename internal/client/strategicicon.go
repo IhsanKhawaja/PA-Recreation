@@ -48,6 +48,7 @@ const (
 	glyphDownArrow
 	glyphRadar    // two arcs over a dot
 	glyphMortar   // a dot at the end of an arc
+	glyphFlame    // a drop of fire
 	glyphQuestion // fallback for defs without a table entry
 )
 
@@ -55,45 +56,61 @@ const (
 type iconSpec struct {
 	Shape iconShape
 	Glyph iconGlyph
+	Adv   bool // second tier: a double border
 }
 
 // iconSpecs is the icon of every def in sim/defs (a test checks none is missing).
 var iconSpecs = map[protocol.DefID]iconSpec{
-	defs.Commander: {shapeCircle, glyphStar},
+	defs.Commander: {Shape: shapeCircle, Glyph: glyphStar},
 
-	defs.MetalExtractor:  {shapeHexagon, glyphM},
-	defs.EnergyPlant:     {shapeHexagon, glyphBolt},
-	defs.DefenseTurret:   {shapeHexagon, glyphCrosshair},
-	defs.AATurret:        {shapeHexagon, glyphArrow}, // the orbital launcher took the chevron (I2)
-	defs.Radar:           {shapeHexagon, glyphRadar},
-	defs.Artillery:       {shapeHexagon, glyphMortar},
-	defs.MetalStorage:    {shapePlate, glyphBarrel},
-	defs.EnergyStorage:   {shapePlate, glyphBattery},
-	defs.BotFactory:      {shapeHexagon, glyphFactoryBot},
-	defs.VehicleFactory:  {shapeHexagon, glyphFactoryVehicle},
-	defs.AirFactory:      {shapeHexagon, glyphFactoryAir},
-	defs.NavalFactory:    {shapeHexagon, glyphFactoryNaval},
-	defs.OrbitalLauncher: {shapeHexagon, glyphUpChevron},
+	defs.MetalExtractor:  {Shape: shapeHexagon, Glyph: glyphM},
+	defs.EnergyPlant:     {Shape: shapeHexagon, Glyph: glyphBolt},
+	defs.DefenseTurret:   {Shape: shapeHexagon, Glyph: glyphCrosshair},
+	defs.AATurret:        {Shape: shapeHexagon, Glyph: glyphArrow}, // the orbital launcher took the chevron (I2)
+	defs.Radar:           {Shape: shapeHexagon, Glyph: glyphRadar},
+	defs.Artillery:       {Shape: shapeHexagon, Glyph: glyphMortar},
+	defs.MetalStorage:    {Shape: shapePlate, Glyph: glyphBarrel},
+	defs.EnergyStorage:   {Shape: shapePlate, Glyph: glyphBattery},
+	defs.BotFactory:      {Shape: shapeHexagon, Glyph: glyphFactoryBot},
+	defs.VehicleFactory:  {Shape: shapeHexagon, Glyph: glyphFactoryVehicle},
+	defs.AirFactory:      {Shape: shapeHexagon, Glyph: glyphFactoryAir},
+	defs.NavalFactory:    {Shape: shapeHexagon, Glyph: glyphFactoryNaval},
+	defs.OrbitalLauncher: {Shape: shapeHexagon, Glyph: glyphUpChevron},
 
-	defs.BotFabricator: {shapeCircle, glyphPlus},
-	defs.BotRaider:     {shapeCircle, glyphBar},
-	defs.BotHeavy:      {shapeCircle, glyphDoubleBar},
+	defs.BotFabricator: {Shape: shapeCircle, Glyph: glyphPlus},
+	defs.BotRaider:     {Shape: shapeCircle, Glyph: glyphBar},
+	defs.BotHeavy:      {Shape: shapeCircle, Glyph: glyphDoubleBar},
 
-	defs.VehicleFabricator: {shapeSquare, glyphPlus},
-	defs.VehicleAA:         {shapeSquare, glyphUpChevron},
-	defs.VehicleTank:       {shapeSquare, glyphBar},
+	defs.VehicleFabricator: {Shape: shapeSquare, Glyph: glyphPlus},
+	defs.VehicleAA:         {Shape: shapeSquare, Glyph: glyphUpChevron},
+	defs.VehicleTank:       {Shape: shapeSquare, Glyph: glyphBar},
 
-	defs.AirFabricator: {shapeTriangle, glyphPlus},
-	defs.AirFighter:    {shapeTriangle, glyphArrow},
-	defs.AirBomber:     {shapeTriangle, glyphDownArrow},
+	defs.AirFabricator: {Shape: shapeTriangle, Glyph: glyphPlus},
+	defs.AirFighter:    {Shape: shapeTriangle, Glyph: glyphArrow},
+	defs.AirBomber:     {Shape: shapeTriangle, Glyph: glyphDownArrow},
 
-	defs.NavalFabricator: {shapeHull, glyphPlus},
-	defs.NavalFrigate:    {shapeHull, glyphArrow},
-	defs.NavalDestroyer:  {shapeHull, glyphDotArc},
+	defs.NavalFabricator: {Shape: shapeHull, Glyph: glyphPlus},
+	defs.NavalFrigate:    {Shape: shapeHull, Glyph: glyphArrow},
+	defs.NavalDestroyer:  {Shape: shapeHull, Glyph: glyphDotArc},
 
-	defs.OrbitalFighter: {shapeRing, glyphUpChevron},
-	defs.OrbitalLaser:   {shapeRing, glyphCrosshair},
-	defs.OrbitalLander:  {shapeRing, glyphDot},
+	defs.AdvExtractor:      {shapeHexagon, glyphM, true},
+	defs.AdvPlant:          {shapeHexagon, glyphBolt, true},
+	defs.AdvTurret:         {shapeHexagon, glyphCrosshair, true},
+	defs.AdvBotFactory:     {shapeHexagon, glyphFactoryBot, true},
+	defs.AdvVehicleFactory: {shapeHexagon, glyphFactoryVehicle, true},
+
+	defs.AdvBotFabricator: {shapeCircle, glyphPlus, true},
+	defs.BotAssault:       {shapeCircle, glyphDoubleBar, true},
+	defs.BotSniper:        {shapeCircle, glyphCrosshair, true},
+
+	defs.AdvVehicleFabricator: {shapeSquare, glyphPlus, true},
+	defs.VehicleAssault:       {shapeSquare, glyphDoubleBar, true},
+	defs.VehicleMortar:        {shapeSquare, glyphMortar, true},
+	defs.VehicleFlame:         {shapeSquare, glyphFlame, true},
+
+	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
+	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},
+	defs.OrbitalLander:  {Shape: shapeRing, Glyph: glyphDot},
 }
 
 // iconSpecFor is d's icon; a def without an entry (a new unit nobody has
@@ -104,17 +121,17 @@ func iconSpecFor(d protocol.DefInfo) iconSpec {
 	}
 	switch {
 	case d.Kind == protocol.DefStructure:
-		return iconSpec{shapeHexagon, glyphQuestion}
+		return iconSpec{Shape: shapeHexagon, Glyph: glyphQuestion}
 	case d.Layer == protocol.LayerAir:
-		return iconSpec{shapeTriangle, glyphQuestion}
+		return iconSpec{Shape: shapeTriangle, Glyph: glyphQuestion}
 	case d.Layer == protocol.LayerNaval:
-		return iconSpec{shapeHull, glyphQuestion}
+		return iconSpec{Shape: shapeHull, Glyph: glyphQuestion}
 	case d.Layer == protocol.LayerOrbital:
-		return iconSpec{shapeRing, glyphQuestion}
+		return iconSpec{Shape: shapeRing, Glyph: glyphQuestion}
 	case d.Chassis == protocol.ChassisSphere:
-		return iconSpec{shapeCircle, glyphQuestion}
+		return iconSpec{Shape: shapeCircle, Glyph: glyphQuestion}
 	}
-	return iconSpec{shapeSquare, glyphQuestion}
+	return iconSpec{Shape: shapeSquare, Glyph: glyphQuestion}
 }
 
 // Zoom thresholds, in body radii of camera distance. Icon view starts a

@@ -99,6 +99,11 @@ func TestAlertLost(t *testing.T) {
 	if a := tr.note(snap(200, au(3, 1, "tank", 100)), snap(201), 1, alertName); len(a) != 1 || a[0].Kind != alertLost {
 		t.Fatalf("want lost, got %v", kinds(a))
 	}
+	// An upgrade took its place.
+	old, better := au(6, 1, defs.MetalExtractor, 100), au(7, 1, "metal_extractor_adv", 100)
+	if a := tr.note(snap(250, old), snap(251, better), 1, alertName); len(a) != 0 {
+		t.Fatalf("an upgraded extractor isn't lost: %v", kinds(a))
+	}
 	// Construction sites and other players' units don't count.
 	site := au(4, 1, "tank", 100)
 	site.Built = 0.5

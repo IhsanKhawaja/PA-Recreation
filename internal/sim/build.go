@@ -126,7 +126,7 @@ func placeTerrain(b *Body) placement.Terrain {
 // placeDef is def as placement sees it.
 func placeDef(d *defs.Def) placement.Def {
 	return placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades}
 }
 
 // structuresOn yields every structure (finished or not) on body, by ID.
@@ -278,6 +278,9 @@ func (w *World) updateConstruction() {
 		if j.Target != 0 && !j.Assist {
 			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
 				grow(t, p)
+				if t.Built >= 1 && t.Def.Upgrades != "" {
+					w.dropUpgraded(t)
+				}
 				w.markBuilding(j.Builder, t.ID, p)
 			}
 			continue
@@ -303,6 +306,18 @@ func (w *World) updateConstruction() {
 			w.updateFactory(u)
 		} else {
 			w.updateBuildOrder(u)
+		}
+	}
+}
+
+// dropUpgraded takes away the structure that t, just finished, was built on
+// top of. It leaves no wreck and isn't a loss.
+func (w *World) dropUpgraded(t *Unit) {
+	b := w.Body(t.Body)
+	for _, u := range w.Units {
+		if u.Def.ID == t.Def.Upgrades && u.Owner == t.Owner && u.Body == t.Body && surfaceDist(b, u.Pos, t.Pos) <= placement.AssistDist {
+			w.removeUnit(u.ID)
+			return
 		}
 	}
 }

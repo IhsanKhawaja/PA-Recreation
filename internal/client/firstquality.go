@@ -10,30 +10,36 @@ import (
 )
 
 // On the very first launch, before there is a settings file, the game times
-// itself on the battle behind the main menu and drops the graphics quality from
+// itself on the planet behind the main menu and drops the graphics quality from
 // High to Low when High is too slow here. The choice is saved like one made in
 // Settings, so it happens once.
 
 const (
-	trialBudget = 12.0 // ms of work a frame of the menu may take on High: battles with huge armies take longer
-	trialWarm   = time.Second
-	trialTime   = time.Second
-	trialMax    = 5 * time.Second // on a computer so slow that the counts below aren't reached
-	trialSkip   = 10              // frames that don't count: the first ones compile shaders and fill caches
-	trialFrames = 10
-	trialNotice = 12 * time.Second // how long the menu says that the quality was lowered
+	// trialBudget is the ms of work a frame of the menu may take on High with
+	// all its pixels. Battles take up to a quarter longer, and drawing fewer
+	// pixels (easeoff.go) more than makes up for that.
+	trialBudget = 16.0
+	trialSkip   = 10  // frames that don't count: the first ones compile shaders and fill caches
+	trialWarm   = 1.0 // and seconds of them
+	trialFrames = 10  // frames judged
+	trialTime   = 1.0 // and seconds of them
+	// On a slow computer the counts above take too long: this many are enough.
+	trialSlowSkip   = 3
+	trialSlowFrames = 3
+	trialGap        = 1.0              // seconds one frame can add: a longer one is a stall or a hidden window
+	trialNotice     = 12 * time.Second // how long the menu says that the quality was lowered
 )
 
 // speedTrial is the timing under way.
 type speedTrial struct {
-	on       bool
-	start    time.Time // the first frame
-	frame    time.Time // this frame
-	skipped  int
-	ms       []float64
-	ready    bool // enough frames: trialVerdict decides
-	lowered  bool
-	loweredT time.Time
+	on      bool
+	ready   bool // enough frames: trialVerdict decides
+	seen    bool // the first frame is over, which loads too much to count
+	frame   time.Time
+	skipped int
+	spent   float64 // seconds, of the frames skipped and then of those judged
+	ms      []float64
+	lowered time.Time // when this run went to Low
 }
 
 // wantsTrial reports whether this run picks the quality itself: a first
@@ -53,23 +59,25 @@ func firstLaunch(path string) bool {
 }
 
 // begin marks the start of a frame.
-func (t *speedTrial) begin(now time.Time) {
-	if t.start.IsZero() {
-		t.start = now
-	}
-	t.frame = now
-}
+func (t *speedTrial) begin(now time.Time) { t.frame = now }
 
-// add notes one frame's work, done at now. done is true once there is enough
-// to judge by.
-func (t *speedTrial) add(work time.Duration, now time.Time) (done bool) {
-	since := now.Sub(t.start)
-	if since < trialMax && (t.skipped < trialSkip || since < trialWarm) {
+// add notes one frame: the ms of work in it, and the seconds since the frame
+// before. done is true once there is enough to judge by.
+func (t *speedTrial) add(ms, gap float64) (done bool) {
+	if !t.seen {
+		t.seen = true
+		return false
+	}
+	t.spent += min(gap, trialGap)
+	if len(t.ms) == 0 && !(t.skipped >= trialSkip && t.spent >= trialWarm || t.skipped >= trialSlowSkip && t.spent >= 2*trialWarm) {
 		t.skipped++
 		return false
 	}
-	t.ms = append(t.ms, work.Seconds()*1000)
-	return since >= trialMax || len(t.ms) >= trialFrames && since >= trialWarm+trialTime
+	if len(t.ms) == 0 {
+		t.spent = 0
+	}
+	t.ms = append(t.ms, ms)
+	return t.spent >= trialTime && len(t.ms) >= trialFrames || t.spent >= 2*trialTime && len(t.ms) >= trialSlowFrames
 }
 
 // typical is the median frame, so one hiccup doesn't decide.
@@ -96,7 +104,8 @@ func (a *App) trialFrame() {
 	drawn := time.Now()
 	rl.UnloadImage(rl.LoadImageFromScreen())
 	now := time.Now()
-	t.ready = t.add(max(drawn.Sub(t.frame)-now.Sub(drawn), 0), now)
+	work := max(drawn.Sub(t.frame)-now.Sub(drawn), 0)
+	t.ready = t.add(work.Seconds()*1000, float64(rl.GetFrameTime()))
 }
 
 // trialVerdict acts on a finished trial, between two frames.
@@ -109,7 +118,7 @@ func (a *App) trialVerdict() {
 	ms := t.typical()
 	q := QualityHigh
 	if ms > trialBudget {
-		q, t.lowered, t.loweredT = QualityLow, true, time.Now()
+		q, t.lowered = QualityLow, time.Now()
 	}
 	fmt.Printf("first launch: a frame takes %.1f ms on High, starting on %s\n", ms, q)
 	a.changeSettings(func(s *Settings) { s.Graphics.Quality = q.String() })
@@ -122,7 +131,7 @@ func (a *App) drawTrial() {
 	switch {
 	case t.on:
 		text = "Checking which graphics quality suits this computer..."
-	case t.lowered && time.Since(t.loweredT) < trialNotice:
+	case a.quality == QualityLow && time.Since(t.lowered) < trialNotice:
 		text = "Graphics quality is on Low, which suits this computer. You can change it in Settings."
 	default:
 		return

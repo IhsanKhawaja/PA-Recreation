@@ -1471,6 +1471,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - Advanced (T2) bots and vehicles
+- **Task:** fifth item of the Titans combat round: advanced factories, fabricators and the first advanced units.
+- **Worked:** the table carries nearly all of it. Two sub-agents made the twelve models side by side, each in its own worktree with a written brief and orders to look at every picture; the results fit together because the brief named the kit, the neighbours and the muzzle rule.
+- **New logic:** only the extractor upgrade (`Upgrades`) and the AI's climb (`ai/advance.go`): a factory for 4,800 metal takes one Rigger over eleven minutes, so the other builders have to help.
+- **Went wrong / limits:** the far-away wreck of a unit with a thin mast lost a fifth of its outline (`TestRuin` caught it). A fresh review played the AI with the tier against the AI without it, which no sweep of equals would show: starting early lost games. It now waits for a big income, so few matches get there.
+- **Steering:** none, overnight round.
+
 ## 2026-12-28 07:00 — Small client leftovers
 - **Session/branch:** client/leftovers (cloud thread)
 - **What was built:** The help line says what the mouse and keys do right now (`helpline.go`): it changes with the view, the selection and an armed order, and fits the default window. "Unit lost" also comes up for units killed in one shot; before, a unit had to be hurt first. A click on an alert banner turns the camera to where it happened. A ring closes in on every spot or target you give an order for (`clickpulse.go`). `-yaw` and `-pitch` work again in screenshots. Classic draws ground marks the fast way too, so the slow way and `-fast` are gone. The stray `defs.go-E` is deleted, and TASKS.md no longer lists finished work as open.
@@ -1480,7 +1487,8 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 ## 2026-12-28 07:30 — The first launch picks a quality
 - **Session/branch:** client/first-quality (cloud thread)
-- **What was built:** On the first launch, before there is a settings file, the game times itself for two seconds on the battle behind the main menu. If a frame takes more than 12 ms of work on High, it goes to Low, says so on the menu, and saves that like a choice made in Settings. Starting a match or changing a setting first ends the test.
-- **What worked:** It times the work and not the wait for the display, so a 60 Hz screen doesn't make a quick computer look slow.
-- **What went wrong:** raylib has no "wait for the graphics card" call, so the test reads the picture back, twice: the second read tells what reading itself costs.
+- **What was built:** On the first launch, before there is a settings file, the game times itself for two seconds on the planet behind the main menu. If a frame takes more than 16 ms of work on High with all its pixels, it goes to Low, says so on the menu, and saves that like a choice made in Settings. Starting a match or choosing a quality first ends the test.
+- **What worked:** It times the work and not the wait for the display, so a 60 Hz screen doesn't make a quick computer look slow. On the Mac (M5 Pro) five first launches took 7.5 to 8.0 ms and stayed on High, three seconds after the window opened.
+- **What went wrong:** raylib has no "wait for the graphics card" call, so the test reads the picture back, twice: the second read tells what reading itself costs. The review found worse: High draws fewer pixels by itself when frames come late, so a slow computer was timed on an easier picture and could pass where a quicker one failed; and one long stall, like a hidden window, could decide alone. The full picture is timed now, and a stall counts for a second at most.
+- **Limits:** the menu's planet is nearly empty, so this judges the graphics card and not a slow processor. Nobody has tried it on a weak computer yet.
 - **How I steered / corrected the agent:** none, overnight round.

@@ -28,7 +28,7 @@ func newStratIcons(catalog []protocol.DefInfo) *stratIcons {
 	for i, d := range catalog {
 		s.index[d.ID] = i
 		spec := iconSpecFor(d)
-		drawIconShape(spec.Shape, float32(2*i*stratCell)+stratCell/2, stratCell/2)
+		drawIconShape(spec.Shape, spec.Adv, float32(2*i*stratCell)+stratCell/2, stratCell/2)
 		drawIconGlyph(spec.Glyph, float32((2*i+1)*stratCell)+stratCell/2, stratCell/2)
 	}
 	rl.EndTextureMode()
@@ -81,7 +81,7 @@ var (
 	iconHalo    = rl.NewColor(0, 0, 0, 230)
 )
 
-func drawIconShape(sh iconShape, cx, cy float32) {
+func drawIconShape(sh iconShape, adv bool, cx, cy float32) {
 	c := rl.NewVector2(cx, cy)
 	fill := func(r float32, col rl.Color) {
 		switch sh {
@@ -102,7 +102,13 @@ func drawIconShape(sh iconShape, cx, cy float32) {
 		}
 	}
 	fill(31, iconOutline)
-	fill(24.5, rl.White)
+	if adv {
+		fill(28.5, rl.White)
+		fill(24.5, iconOutline)
+		fill(21, rl.White)
+	} else {
+		fill(24.5, rl.White)
+	}
 	if sh == shapeRing {
 		rl.DrawRing(c, 26, 29, 0, 360, 32, rl.White)
 	}
@@ -197,6 +203,13 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 		line(P(0.4, 0), P(1.15, 0), 6)
 		line(P(0, -1.15), P(0, -0.4), 6)
 		line(P(0, 1.15), P(0, 0.4), 6)
+	case glyphFlame:
+		rl.DrawCircleV(P(0, 0.4), u*0.62+grow/2, col)
+		triangle(P(0.1, -1.15), P(-0.58, 0.2), P(0.58, 0.2), col)
+		if grow > 0 {
+			line(P(0.1, -1.15), P(-0.58, 0.2), 1)
+			line(P(0.1, -1.15), P(0.58, 0.2), 1)
+		}
 	case glyphQuestion:
 		rl.DrawRing(P(0, -0.45), u*0.3-grow/2, u*0.75+grow/2, -200, 90, 24, col)
 		line(P(0, 0.25), P(0, 0.45), 8)
