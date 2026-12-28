@@ -159,10 +159,14 @@ func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
 		if !ok {
 			continue
 		}
+		slack := fleetReaim
+		if dist(to, at) > g.reach {
+			slack = reaimDist // nothing to shell there: no need to crowd
+		}
 		var ids []protocol.EntityID
 		for _, s := range g.ships {
-			if s.orders > 0 && dist(s.aim, to) <= fleetReaim ||
-				s.orders == 0 && (dist(s.pos, to) <= fleetReaim || dist(s.pos, at) <= defs.Get(s.def).Weapon.Range) {
+			if s.orders > 0 && dist(s.aim, to) <= slack ||
+				s.orders == 0 && (dist(s.pos, to) <= slack || dist(s.pos, at) <= defs.Get(s.def).Weapon.Range) {
 				continue
 			}
 			s.order(roleFleet, to, 0)
