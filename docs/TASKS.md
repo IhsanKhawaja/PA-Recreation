@@ -555,6 +555,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - AI-5: two orbital fighters stay home per enemy satellite seen, six at most, until minute 18; after that satellites have to be able to end a stalemate. The moon outpost gets no extra defense, because armies can't fly there yet.
   - MP-1: sizes, distances and metal of the two new worlds are mine; the default match still has the home planet and its moon.
 
+- **Planet designer** (overnight round, 2026-12-28; SCOPE.md section 2):
+  - [x] **PD-1: planets as data.** `Config.Planet` takes a designed home planet (seed, size, water, relief, metal), checked so that everyone has land, metal and a way to the others, saved as JSON. `-planet FILE` plays one. Without it nothing changes.
+
+  **Decisions made overnight** (for Ihsan to review):
+  - PD-1: a planet has its own seed, so it looks the same in every match, and the match seed only picks the starts. Only the home planet can be designed; its moons stay the usual ones. Islands are refused, because the AI attacks mostly on land. Metal stays as designed with 3 or 4 players, so a planet with little is refused instead of getting more.
+
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
   - [x] All 27 models, effects, and Classic, Low and High in Settings (Ihsan: "Full upgrade").

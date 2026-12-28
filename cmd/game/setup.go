@@ -5,6 +5,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
@@ -13,6 +14,8 @@ import (
 // screen (setupConfig + newMatch).
 
 var bodies = flag.Int("bodies", 0, "planets and moons, 1 to 4: the home planet, its moon, then two farther worlds (MP-1); 0 = as -moon says")
+
+var planetFile = flag.String("planet", "", "play on the designed planet saved in this file (PD-1) instead of the usual one")
 
 // setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
 var setupFreqs = [3]int{45, 64, 80}
@@ -33,7 +36,25 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
 	cfg.Landing = *landingFlag // demolanding.go (G12)
 	hordeConfig(&cfg)          // demohorde.go
+	cfg.Planet = flagPlanet
 	return cfg
+}
+
+// flagPlanet is the planet -planet names.
+var flagPlanet *planetspec.Spec
+
+// loadFlagPlanet reads -planet, and says why when a match on it wouldn't work.
+func loadFlagPlanet(seed uint64) error {
+	if *planetFile == "" {
+		return nil
+	}
+	s, err := planetspec.Load(*planetFile)
+	if err != nil {
+		return err
+	}
+	flagPlanet = &s
+	_, err = sim.Preview(gameConfig(seed, false, false))
+	return err
 }
 
 // setupConfig is the world the setup screen asks for (MN-2). The default
@@ -42,6 +63,7 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg := gameConfig(st.Seed, st.Planets >= 2, sun)
 	cfg.Freq = setupFreqs[st.Size]
 	cfg.Bodies = st.Planets // MP-1
+	cfg.Planet = nil        // -planet is for the match the flags start, where it was checked
 	cfg.Players = st.Players()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once

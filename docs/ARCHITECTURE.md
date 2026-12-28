@@ -29,6 +29,7 @@ imports raylib, the client or the AI.
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
 | `internal/vision` | The fog-of-war rule (G7), shared by sim (authoritative grid) and client (its own mask): `Stamper.Cap(start, dir, r)` lists the cells within vision radius `r` (straight-line distance on the body's base radius, breadth-first from the unit's cell), and `Interval` (4) is the update cadence. In `fmaDirs`. | mathx |
+| `internal/planetspec` | A designed planet (PD-1): the numbers its terrain is made from, their ranges, a stable hash, and JSON on disk. | stdlib |
 | `internal/sim/planet` | Icosphere (`NewIcosphere`, 4× per level) and geodesic sphere (`NewGeodesic`, 10·n²+2 cells; the default since T1: n = 45, 20252 cells), seeded noise, sea level, metal spots, plateaus/ravines/cliffs with ramps (T2, `cliffs.go`, `Params.Cliffs`; `Walkable` = land and not cliff); `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability (land = `Planet.Walkable`, naval = water; `NewLayers`), connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
@@ -79,6 +80,16 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   home, 10 metal spots) and a large one 12 out (0.6 ×, 16 spots). Each has its own RNG stream, so adding one changes
   nothing before it, and all work as the moon does below. 0 leaves the count to `Config.Moon`. The setup screen's
   Planets list goes to 4, `-bodies` does the same for `cmd/game`. Four is the most the client's shadows know (`occluders[4]`).
+- **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
+  radius 300 to 800, water 0 to 0.7, relief 0.02 to 0.12, 12 to 60 metal spots) that the home planet is generated from,
+  with cells as large as the usual planet's. The terrain comes from the Spec's own seed, so a planet is the same in every
+  match; the match seed still picks the starts. Moons, orbits and everything else stay as they are, and with a nil `Planet`
+  nothing changes, hashes included. `World.CheckHome` says in plain words why a match wouldn't work (too little land, starts
+  on separate islands or under 300 units apart, under 2 metal spots beside a start or 4 per player on the shared
+  landmass). The answer is for one match seed and number of players, so it is asked again
+  before every match; near 70% water it can differ between seeds. `Preview(cfg)` gives the same terrain and the same answer without making the world. `Spec.Hash` is part of the
+  state hash. Specs are kept as versioned JSON (`Encode`, `Decode`, `Load`, `Save`); a file that is incomplete, out of
+  range or from a newer version is refused. `-planet FILE` plays one, in `cmd/game` and `cmd/simbench`.
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
   half the home geodesic frequency (T1: 23 vs 45, 5292 cells; the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
   terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns

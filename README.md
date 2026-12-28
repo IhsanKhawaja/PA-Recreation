@@ -187,6 +187,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
+| `-planet FILE` | Play on a designed home planet (PD-1), e.g. `docs/planets/highlands.json`. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |
@@ -206,6 +207,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 
 ```sh
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
+go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```
 
