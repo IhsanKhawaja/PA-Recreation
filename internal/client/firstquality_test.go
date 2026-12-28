@@ -4,56 +4,59 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
-// trialOf runs a trial of frames that each take work and appear every gap.
-func trialOf(work, gap time.Duration) (ms float64, took time.Duration, frames int) {
+// trialOf runs a trial: frame i takes ms(i) of work and comes gap(i) seconds
+// after the one before.
+func trialOf(ms, gap func(i int) float64) (typical, took float64, frames int) {
 	var tr speedTrial
-	start := time.Unix(100, 0)
-	for now := start; ; now = now.Add(gap) {
-		frames++
-		tr.begin(now)
-		if tr.add(work, now.Add(work)) {
-			return tr.typical(), now.Add(work).Sub(start), frames
+	for i := 0; ; i++ {
+		took += gap(i)
+		if tr.add(ms(i), gap(i)) {
+			return tr.typical(), took, i + 1
 		}
 	}
 }
 
+func same(v float64) func(int) float64 { return func(int) float64 { return v } }
+
 func TestSpeedTrial(t *testing.T) {
 	// A quick computer behind a 60 Hz display: judged by its work.
-	if ms, took, _ := trialOf(4*time.Millisecond, 16667*time.Microsecond); ms != 4 || took < trialWarm+trialTime || took > 3*time.Second {
-		t.Errorf("quick: %.1f ms after %v", ms, took)
+	if ms, took, _ := trialOf(same(4), same(1.0/60)); ms != 4 || took < trialWarm+trialTime || took > 2.5 {
+		t.Errorf("quick: %.1f ms after %.1f s", ms, took)
 	}
-	// 3 frames a second: it must not go on for ages.
-	if ms, took, n := trialOf(333*time.Millisecond, 333*time.Millisecond); ms != 333 || took > trialMax+time.Second {
-		t.Errorf("slow: %.1f ms after %v, %d frames", ms, took, n)
+	// 3 frames a second, and one in 6 seconds: it must not go on for ages.
+	if ms, took, n := trialOf(same(333), same(0.333)); ms != 333 || took > 6 {
+		t.Errorf("slow: %.1f ms after %.1f s, %d frames", ms, took, n)
 	}
-	// Six seconds a frame: one is enough.
-	if ms, _, n := trialOf(6*time.Second, 6*time.Second); ms != 6000 || n != 1 {
+	if ms, _, n := trialOf(same(6000), same(6)); ms != 6000 || n > 8 {
 		t.Errorf("very slow: %.1f ms after %d frames", ms, n)
 	}
 }
 
-func TestSpeedTrialSkipsSlowStart(t *testing.T) {
-	var tr speedTrial
-	now, work := time.Unix(100, 0), 200*time.Millisecond // compiling shaders
-	for i := 0; ; i++ {
-		if i == trialSkip {
-			work = 5 * time.Millisecond
+// A quick computer has a slow start and stalls now and then: loading, a window
+// being dragged or hidden.
+func TestSpeedTrialHiccups(t *testing.T) {
+	for name, bad := range map[string]func(i int) bool{
+		"loading":       func(i int) bool { return i == 0 },
+		"shaders":       func(i int) bool { return i < trialSkip },
+		"hidden early":  func(i int) bool { return i == 5 },
+		"hidden late":   func(i int) bool { return i == 70 },
+		"every eighth":  func(i int) bool { return i%8 == 7 },
+		"load and hide": func(i int) bool { return i == 0 || i == 1 || i == 6 },
+	} {
+		ms := func(i int) float64 {
+			if bad(i) && name == "shaders" {
+				return 200
+			} else if bad(i) {
+				return 5200
+			}
+			return 5
 		}
-		hiccup := work
-		if i%8 == 7 {
-			hiccup = 60 * time.Millisecond
+		gap := func(i int) float64 { return max(ms(i)/1000, 1.0/60) }
+		if got, _, n := trialOf(ms, gap); got != 5 {
+			t.Errorf("%s: %.1f ms after %d frames, want 5", name, got, n)
 		}
-		tr.begin(now)
-		now = now.Add(max(hiccup, 16*time.Millisecond))
-		if tr.add(hiccup, now) {
-			break
-		}
-	}
-	if ms := tr.typical(); ms != 5 {
-		t.Errorf("%.1f ms, want 5", ms)
 	}
 }
 

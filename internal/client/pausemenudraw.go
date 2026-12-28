@@ -138,10 +138,12 @@ func (a *App) camControls(paused bool) camControls {
 
 // changeSettings edits the settings, applies them (bindings, window) and saves.
 func (a *App) changeSettings(edit func(*Settings)) {
-	a.trial.on = false // the player has chosen, or the trial has (firstquality.go)
 	old := a.settings
 	edit(&a.settings)
 	a.settings.normalize()
+	if a.settings.Graphics.Quality != old.Graphics.Quality {
+		a.trial = speedTrial{lowered: a.trial.lowered} // chosen: no need to try (firstquality.go)
+	}
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)
 	if a.cfg.SettingsPath == "" {
