@@ -25,6 +25,8 @@ const (
 	rcLink               // a teleporter selected: link it to the hovered one (teleporter.go)
 	rcUnlink             // ... or take its link away
 	rcTeleport           // land units go through the hovered teleporter
+	rcLoad               // transports pick the hovered land unit up (transport.go)
+	rcUnload             // ... and set what they carry down at the ground point
 	rcAttackGhost        // attack-move to the hovered ghost of an enemy structure (G8)
 )
 
@@ -53,6 +55,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //     mobile units move to the click point;
 //   - hovering one of the selected factories with only factories (no
 //     mobile units) selected: clear their rally points;
+//   - hovering an own land unit with empty transports selected: they pick it up
+//     (loadCommands);
 //   - hovering an own teleporter: link it to the selected one, or send the
 //     selected land units through (gateCommands);
 //   - hovering another of the player's own mobile units: the selected
@@ -65,6 +69,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //     ID; units fight it if it is still there);
 //   - hovering a wreck with builders selected (R6): they reclaim it, and any
 //     other selected mobile units move to the click point;
+//   - on the ground with loaded transports selected: they set their loads down
+//     there (unloadCommands);
 //   - on the ground with only factories (no mobile units) selected: set
 //     their rally point there;
 //   - on the ground otherwise: move (or attack-move) there.
@@ -92,6 +98,9 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 				}
 			}
 			return rcAssist, cmds
+		}
+		if cmds := loadCommands(player, sel, units, catalog, h, appendIt); h.Owner == player && len(cmds) > 0 {
+			return rcLoad, cmds
 		}
 		if h.Owner == player && catalog[h.Def].Teleporter {
 			if kind, cmds := gateCommands(player, sel, units, catalog, h, tgt, appendIt); kind != rcNone {
@@ -128,6 +137,11 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 			}
 		}
 		return rcReclaim, cmds
+	}
+	if !attackMode {
+		if cmds := unloadCommands(player, sel, units, catalog, tgt, appendIt); len(cmds) > 0 {
+			return rcUnload, cmds
+		}
 	}
 	if !attackMode && len(mobileUnits(sel, units, catalog, nil)) == 0 {
 		if facs := factoriesIn(sel, units, catalog); len(facs) > 0 {

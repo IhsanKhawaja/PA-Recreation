@@ -118,6 +118,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.RallyRadius = u.RallyRadius
 			us.Reclaiming = u.reclaiming
 			us.Link = u.gate.link
+			us.Cargo, us.Aboard = u.cargo, u.aboard
 		}
 		s.Units = append(s.Units, us)
 	}
@@ -188,6 +189,8 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderSpecial:    protocol.OrderSpecial,
 	OrderReclaim:    protocol.OrderReclaim,
 	OrderTeleport:   protocol.OrderTeleport,
+	OrderLoad:       protocol.OrderLoad,
+	OrderUnload:     protocol.OrderUnload,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -406,11 +409,14 @@ func (w *World) Hash() uint64 {
 			vec(a.Pos)
 			str(string(a.Def))
 		}
-		vec(u.Rally)                 // T10 factory rally point
-		f64(u.RallyRadius)           // G14 patrol rally
-		u.combat.hashInto(u64, vec)  // Phase 2 weapon bookkeeping (combat.go)
-		u.transit.hashInto(u64, vec) // Phase 3 transfer bookkeeping (transfer.go)
-		u.gate.hashInto(u64)         // teleport.go
+		vec(u.Rally)                       // T10 factory rally point
+		f64(u.RallyRadius)                 // G14 patrol rally
+		u.combat.hashInto(u64, vec)        // Phase 2 weapon bookkeeping (combat.go)
+		u.transit.hashInto(u64, vec)       // Phase 3 transfer bookkeeping (transfer.go)
+		u.gate.hashInto(u64)               // teleport.go
+		if u.cargo != 0 || u.aboard != 0 { // transport.go
+			u64(uint64(u.cargo)<<32 | uint64(u.aboard))
+		}
 	}
 	if w.gameOver {
 		u64(1)

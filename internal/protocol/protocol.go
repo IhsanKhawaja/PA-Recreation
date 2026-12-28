@@ -111,6 +111,10 @@ const (
 	// Teleporters (additive).
 	CmdLink     // Units (one DefInfo.Teleporter) and Target, another own one, become a pair; Target zero or itself takes its link away
 	CmdTeleport // Units (land) walk through Target, an own linked teleporter
+
+	// Transports (additive).
+	CmdLoad   // Units (DefInfo.Carries > 0) pick up Target, an own land unit; each carries one
+	CmdUnload // Units (transports) set down what they carry at Pos on Body, the one they are at; CmdTransfer does so on another
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -242,6 +246,8 @@ const (
 	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (R3)
 	OrderReclaim              // take the metal out of wreckage at Pos, or in the circle (Pos, Radius) (R6)
 	OrderTeleport             // walk through own teleporter Target (Pos = its position); the orders behind it are for the other side
+	OrderLoad                 // transports: pick up own unit Target (Pos = its position)
+	OrderUnload               // transports: set down what is aboard at Pos
 )
 
 func (k OrderKind) String() string {
@@ -268,6 +274,10 @@ func (k OrderKind) String() string {
 		return "reclaim"
 	case OrderTeleport:
 		return "teleport"
+	case OrderLoad:
+		return "load"
+	case OrderUnload:
+		return "unload"
 	}
 	return "none"
 }
@@ -376,6 +386,12 @@ type UnitState struct {
 	// energy is there. Of a visible enemy's only Open is sent.
 	Link EntityID
 	Open bool
+
+	// Cargo is what an own transport carries, and Aboard the transport that
+	// carries this unit; 0 = none. A unit aboard has Body 0, and its Pos is the
+	// transport's in system coordinates.
+	Cargo  EntityID
+	Aboard EntityID
 }
 
 // PlayerState is one player's economy and status.
@@ -495,11 +511,12 @@ type DefInfo struct {
 	Builds  []DefID // what this builder/factory can build, in menu order
 	Hotkey  string  // single lowercase letter; unique within one build menu
 
-	NeedsMetalSpot bool  // structure must be placed on a metal spot
-	Upgrades       DefID // the structure it may be built on top of, and replaces once finished
-	Becomes        DefID // the unit this structure turns into once finished (a titan's frame)
-	CanTransfer    bool  // accepts CmdTransfer (Phase 3, added after the others)
-	Teleporter     bool  // links to another one with CmdLink; EnergyUse counts while it is linked
+	NeedsMetalSpot bool    // structure must be placed on a metal spot
+	Upgrades       DefID   // the structure it may be built on top of, and replaces once finished
+	Becomes        DefID   // the unit this structure turns into once finished (a titan's frame)
+	CanTransfer    bool    // accepts CmdTransfer (Phase 3, added after the others)
+	Carries        float64 // radius of the biggest land unit this transport carries, one at a time; 0 = it is none
+	Teleporter     bool    // links to another one with CmdLink; EnergyUse counts while it is linked
 
 	VisionRadius float64 // how far it sees for fog of war, world units (P1, used by G7)
 

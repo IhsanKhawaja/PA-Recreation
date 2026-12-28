@@ -73,7 +73,7 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 		v := &units[i]
 		center, radius := body(v.state.Body)
 		toCam := cam.Pos.Sub(v.center)
-		visible := toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
+		visible := v.state.Aboard == 0 && toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
 		p := projectedUnit{ID: v.state.ID, Def: v.state.Def, Owner: v.state.Owner, Visible: visible,
 			Structure: v.info.Kind == protocol.DefStructure, Support: isSupport(v.info)}
 		if visible {

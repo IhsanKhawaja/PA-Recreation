@@ -205,7 +205,7 @@ is the counter.
 
 | Unit | Tier | Cost | HP | Speed | Weapon / ability | Role |
 |---|---|---|---|---|---|---|
-| **Astraeus** | T1 | 200 | 150 | 50 | — | **Lander: carries one unit to another planet.** The basic way to expand. |
+| **Astraeus** | T1 | 200 | 150 | 50 | — | **Lander: carries one unit to another planet.** The basic way to expand. *Ours: the Orbital Transport (TP-2) and the one-way Orbital Lander.* |
 | **Avenger** | T1 | 300 | 50 | 65 | 40 DPS, range 100, orbital only | Orbital fighter. Controls the orbital layer. |
 | **Hermes** | T1 | 200 | 50 | 75 | — | Cheap **interplanetary scout probe.** Vision 200 (ground), 600 (orbital). |
 | **ARKYD** | T1 | 800 | 600 | 15 | Radar 600, vision 300 | Radar satellite. Reveals a large area. |

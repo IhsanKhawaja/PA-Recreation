@@ -51,6 +51,7 @@ const (
 	glyphFlame    // a drop of fire
 	glyphGate     // two arrows passing each other
 	glyphCrown    // titans
+	glyphCargo    // a box under a clamp
 	glyphEye      // scouts
 	glyphBurst    // blows itself up
 	glyphQuestion // fallback for defs without a table entry
@@ -153,6 +154,8 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
 	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},
 	defs.OrbitalLander:  {Shape: shapeRing, Glyph: glyphDot},
+
+	defs.OrbitalTransport: {Shape: shapeRing, Glyph: glyphCargo},
 }
 
 // iconSpecFor is d's icon; a def without an entry (a new unit nobody has

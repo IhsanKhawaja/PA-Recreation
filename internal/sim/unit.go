@@ -48,6 +48,9 @@ type Unit struct {
 
 	gate gateState // teleporters (teleport.go)
 
+	cargo  protocol.EntityID // transports: the unit aboard, 0 = none (transport.go)
+	aboard protocol.EntityID // the transport that carries this unit, 0 = none; while set, Body is 0
+
 	transit transitState // Phase 3: interplanetary transfer; while set, Body is 0 and Pos is in system coordinates (transfer.go)
 
 	Rally mathx.Vec3 // factories: planet-local point on Body that new units move to; zero = none (T10, build.go)
@@ -84,6 +87,8 @@ const (
 	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (special.go, R3)
 	OrderReclaim              // take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) (wreck.go, R6); Leg counts walks that fell short
 	OrderTeleport             // walk into own teleporter Target; the orders behind it are for where that leads (teleport.go)
+	OrderLoad                 // transports: pick up own unit Target (transport.go)
+	OrderUnload               // transports: set down what is aboard at Pos
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -307,6 +312,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		w.linkGate(u, c.Target) // teleport.go
 	case protocol.CmdTeleport:
 		w.orderTeleport(u, c)
+	case protocol.CmdLoad:
+		w.orderLoad(u, c) // transport.go
+	case protocol.CmdUnload:
+		w.orderUnload(u, c)
 	case protocol.CmdReclaim:
 		w.applyReclaim(u, c) // wreck.go
 	case protocol.CmdSpecial:

@@ -291,6 +291,22 @@ var stages = []struct {
 		s.play(16)
 	}},
 	// Two linked teleporters, and a column walking through the near one.
+	{"airlift", func(s *stage) {
+		// Orbital transports bring tanks over from the other side.
+		var ids []protocol.EntityID
+		for i := range 5 {
+			x, z := -40-float64(i%3)*24, float64(i)*26-52
+			tr, load := s.put(defs.OrbitalTransport, s.me, x, z, 200, z), s.put([]protocol.DefID{defs.VehicleTank, defs.VehicleFlame, defs.BotSniper}[i%3], s.me, x, z, 200, z)
+			s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdLoad, Units: []protocol.EntityID{tr}, Target: load}})
+			ids = append(ids, tr)
+		}
+		s.play(1)
+		s.order(protocol.CmdMove, s.me, 160, 0, ids...)
+		b := s.w.Bodies[0]
+		r := sim.OrbitRadius(b)
+		client.StageCam = &[2]mathx.Vec3{s.dir(62, -62).Scale(r + 46), s.dir(-8, -4).Scale(r - 4)}
+		s.play(0.6)
+	}},
 	{"gate", func(s *stage) {
 		near := s.put(defs.Teleporter, s.me, -52, -6, -200, -6)
 		far := s.put(defs.Teleporter, s.me, 66, 22, 20, -120)
