@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"unsafe"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -22,12 +24,11 @@ type passShader struct {
 type lookPost struct {
 	outW, outH int32
 	sceneTarget
-	spare                          []sceneTarget // of the sizes used before (easeoff.go)
-	ao                             [2]rl.RenderTexture2D
-	bloom, bloomUp                 [bloomLevels]rl.RenderTexture2D
-	aoFS, blurFS, brightFS, downFS passShader
-	upFS, finalFS                  passShader
-	ready                          bool
+	spare                           []sceneTarget // of the sizes used before (easeoff.go)
+	ao                              [2]rl.RenderTexture2D
+	bloom                           rl.RenderTexture2D // the bright light, half the window's size, and with it mipmaps
+	aoFS, blurFS, brightFS, finalFS passShader
+	ready                           bool
 }
 
 // sceneTarget is the light buffer the scene is drawn into.
@@ -42,8 +43,8 @@ func newLookPost() (*lookPost, error) {
 	for _, s := range []struct {
 		dst *passShader
 		src string
-	}{{&p.aoFS, lookAOFS}, {&p.blurFS, lookAOBlurFS}, {&p.brightFS, lookBrightFS}, {&p.downFS, lookDownFS}, {&p.upFS, lookUpFS},
-		{&p.finalFS, replaceTone(lookFinalFS)}} {
+	}{{&p.aoFS, lookAOFS}, {&p.blurFS, lookAOBlurFS}, {&p.brightFS, lookBrightFS},
+		{&p.finalFS, strings.ReplaceAll(replaceTone(lookFinalFS), "BLOOMLEVELS", strconv.Itoa(bloomLevels))}} {
 		sh := rl.LoadShaderFromMemory("", s.src)
 		if !rl.IsShaderValid(sh) || sh.ID == rl.GetShaderIdDefault() {
 			return nil, fmt.Errorf("client: a finishing shader failed to compile (see raylib log)")
@@ -103,11 +104,9 @@ func (p *lookPost) resize(outW, outH int32, scale float64) {
 		rl.SetTextureFilter(p.ao[i].Texture, rl.FilterBilinear)
 		rl.SetTextureWrap(p.ao[i].Texture, rl.WrapClamp)
 	}
-	bw, bh := outW/2, outH/2
-	for i := range p.bloom {
-		p.bloom[i], p.bloomUp[i] = lightTarget(max(bw, 2), max(bh, 2)), lightTarget(max(bw, 2), max(bh, 2))
-		bw, bh = bw/2, bh/2
-	}
+	p.bloom = lightTarget(max(outW/2, 1<<bloomLevels), max(outH/2, 1<<bloomLevels))
+	rl.GenTextureMipmaps(&p.bloom.Texture)
+	rl.SetTextureFilter(p.bloom.Texture, rl.FilterTrilinear)
 }
 
 // begin makes the light buffer the target.
@@ -149,32 +148,25 @@ func (p *lookPost) end(a *App, scale float64) {
 	bindTexture(unitScene, p.scene.Texture.ID)
 	bindTexture(unitDepth, p.depth)
 	if a.skips("glow") {
-		p.finish(scale, lens, p.bloomUp[0])
+		p.finish(scale, lens)
 		return
 	}
 	p.pass(&p.aoFS, &p.ao[0], lens)
 	bindTexture(unitAux, p.ao[0].Texture.ID)
 	p.pass(&p.blurFS, &p.ao[1], lens)
-	p.pass(&p.brightFS, &p.bloom[0], lens)
-	for i := 1; i < bloomLevels; i++ {
-		bindTexture(unitScene, p.bloom[i-1].Texture.ID)
-		p.pass(&p.downFS, &p.bloom[i], lens)
-	}
-	last := p.bloom[bloomLevels-1]
-	for i := bloomLevels - 2; i >= 0; i-- {
-		bindTexture(unitScene, last.Texture.ID)
-		bindTexture(unitAux, p.bloom[i].Texture.ID)
-		p.pass(&p.upFS, &p.bloomUp[i], lens)
-		last = p.bloomUp[i]
-	}
-	p.finish(scale, lens, last)
+	p.pass(&p.brightFS, &p.bloom, lens)
+	// The glow is this at every size down to 1/64. The card makes the sizes in
+	// one go, and the last pass smooths and adds them. A pass for each, down
+	// and up again, has it wait eleven times for the one before.
+	rl.GenTextureMipmaps(&p.bloom.Texture)
+	p.finish(scale, lens)
 }
 
 // finish turns the light buffer into the picture.
-func (p *lookPost) finish(scale float64, lens [4]float32, glow rl.RenderTexture2D) {
+func (p *lookPost) finish(scale float64, lens [4]float32) {
 	bindTexture(unitScene, p.scene.Texture.ID)
 	bindTexture(unitAux, p.ao[1].Texture.ID)
-	bindTexture(unitShadow0, glow.Texture.ID)
+	bindTexture(unitShadow0, p.bloom.Texture.ID)
 	rl.SetShaderValue(p.finalFS.Shader, p.finalFS.ssaa, []float32{float32(scale)}, rl.ShaderUniformFloat)
 	p.pass(&p.finalFS, nil, lens)
 }

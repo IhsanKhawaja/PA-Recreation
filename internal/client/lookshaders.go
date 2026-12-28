@@ -99,6 +99,20 @@ float cloudAt(vec3 up) {
     return smoothstep(0.50, 0.74, n);
 }
 
+// slantSize picks the size (mipmap) of a generated texture for a surface at
+// place p, for coordinates p; add log2(k) for p * k. Seen at a slant, a pixel
+// covers a strip of the surface. The card's own choice goes by the strip's
+// length and blurs; this goes by its width, up to a strip five times as long
+// as wide, and High's extra pixels average what lies along it. Anisotropic
+// filtering does that better, but took a third of a frame of an M5 Pro in a
+// big battle.
+float slantSize(vec3 p) {
+    vec3 x = dFdx(p), y = dFdy(p), c = cross(x, y);
+    float a = dot(x, x) + dot(y, y), area = dot(c, c);
+    float most = 0.5 * (a + sqrt(max(a * a - 4.0 * area, 0.0))); // the strip's length, squared
+    return 0.5 * log2(max(max(area / max(most, 1e-20), most * 0.04), 1e-12)) + log2(float(textureSize(detailMap, 0).x));
+}
+
 struct Sky { vec3 L; vec3 up; vec3 sun; float day; };
 
 Sky skyAt(vec3 p) {
@@ -273,11 +287,12 @@ void main() {
     // Detail from three sides, in object space so it rides along with the unit.
     vec3 ln = vec3(dot(n, fragAxisX), dot(n, fragAxisY), dot(n, fragAxisZ));
     vec3 bw = pow(abs(ln), vec3(4.0)); bw /= bw.x + bw.y + bw.z;
+    float size = slantSize(fragLocal);
     vec3 q = fragLocal * 0.115 + fragSeed * 3.7;
-    vec4 dx = texture(detailMap, q.zy), dy = texture(detailMap, q.xz), dz = texture(detailMap, q.xy);
+    vec4 dx = textureLod(detailMap, q.zy, size - 3.12), dy = textureLod(detailMap, q.xz, size - 3.12), dz = textureLod(detailMap, q.xy, size - 3.12);
     vec4 d = dx * bw.x + dy * bw.y + dz * bw.z;
     vec3 q2 = fragLocal * 0.41 + fragSeed * 1.3;
-    vec4 e = texture(detailMap, q2.zy) * bw.x + texture(detailMap, q2.xz) * bw.y + texture(detailMap, q2.xy) * bw.z;
+    vec4 e = textureLod(detailMap, q2.zy, size - 1.29) * bw.x + textureLod(detailMap, q2.xz, size - 1.29) * bw.y + textureLod(detailMap, q2.xy, size - 1.29) * bw.z;
     if (glow <= 0.0) {
         float grime = d.g, scratch = max(d.r, e.r * 0.7);
         // Paint worn off the edges down to bare metal.
@@ -349,11 +364,11 @@ void main() {
 // lookMacro is the slow color drift that keeps grass from looking tiled; the
 // ground and the grass blades share it so they match.
 const lookMacro = `
-vec3 macroTint(vec3 p, vec3 up) {
+vec3 macroTint(vec3 p, vec3 up, float size) {
     vec3 b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
     vec3 q = p * 0.0061, r = p * 0.0237;
-    float m = texture(detailMap, q.zy).g * b.x + texture(detailMap, q.xz).g * b.y + texture(detailMap, q.xy).g * b.z;
-    float k = texture(detailMap, r.zy).g * b.x + texture(detailMap, r.xz).g * b.y + texture(detailMap, r.xy).g * b.z;
+    float m = textureLod(detailMap, q.zy, size - 7.36).g * b.x + textureLod(detailMap, q.xz, size - 7.36).g * b.y + textureLod(detailMap, q.xy, size - 7.36).g * b.z;
+    float k = textureLod(detailMap, r.zy, size - 5.40).g * b.x + textureLod(detailMap, r.xz, size - 5.40).g * b.y + textureLod(detailMap, r.xy, size - 5.40).g * b.z;
     return mix(vec3(0.72, 0.90, 0.62), vec3(1.75, 1.30, 0.80), m * 0.6 + k * 0.4);
 }
 
@@ -393,10 +408,6 @@ uniform sampler2D normalAB;
 uniform sampler2D normalCD;
 out vec4 finalColor;
 
-// Seen at a slant, a pixel covers a long strip of the ground. The size halfway
-// between its length and its width (their geometric mean) keeps the ground
-// crisp there; High's extra pixels take care of the rest.
-float sizeOf(vec2 gx, vec2 gy) { return 0.25 * log2(max(dot(gx, gx) * dot(gy, gy), 1e-20)) + log2(float(textureSize(groundA, 0).x)); }
 vec4 pick(int m, vec2 uv, float l) {
     if (m == 0) return textureLod(groundA, uv, l);
     if (m == 1) return textureLod(groundB, uv, l);
@@ -410,6 +421,7 @@ vec2 pickN(int m, vec2 uv, float l) {
 
 void main() {
     vec3 n = normalize(fragNormal), up = normalize(fragLocal);
+    float size = slantSize(fragLocal);
     float w[5];
     w[1] = fragMix.x; w[2] = fragMix.y; w[3] = fragMix.z; w[4] = fragMix.w;
     w[0] = max(1.0 - w[1] - w[2] - w[3] - w[4], 0.0);
@@ -418,13 +430,12 @@ void main() {
     float steep = smoothstep(0.86, 0.70, dot(n, up));
     for (int i = 0; i < 5; i++) w[i] *= 1.0 - steep;
     w[2] += steep;
-    vec3 macro = macroTint(fragLocal, up);
+    vec3 macro = macroTint(fragLocal, up, size);
     float patchy = (macro.x - 0.72) * 0.97;
     w[1] += w[0] * smoothstep(0.62, 0.90, patchy) * 0.8; // bare earth shows through dry grass
     float dist = length(camPos - fragPos);
 
     vec3 b = pow(abs(n), vec3(8.0)); b /= b.x + b.y + b.z;
-    vec3 px = dFdx(fragLocal), py = dFdy(fragLocal);
     float scale[4] = float[4](0.075, 0.085, 0.042, 0.055);
     vec3 alb[5]; vec3 bump[5]; float hgt[5];
     float far = smoothstep(60.0, 260.0, dist);
@@ -435,21 +446,17 @@ void main() {
 #ifdef LOW
         // One projection, one scale.
         vec2 uv = b.y > b.x && b.y > b.z ? fragLocal.xz : (b.x > b.z ? fragLocal.zy : fragLocal.xy);
-        vec2 gx = b.y > b.x && b.y > b.z ? px.xz : (b.x > b.z ? px.zy : px.xy);
-        vec2 gy = b.y > b.x && b.y > b.z ? py.xz : (b.x > b.z ? py.zy : py.xy);
-        vec4 t = pick(m, uv * k, sizeOf(gx * k, gy * k));
+        vec4 t = pick(m, uv * k, size + log2(k));
         alb[m] = toLinear(t.rgb); hgt[m] = t.a;
 #else
         for (int ax = 0; ax < 3; ax++) {
             if (b[ax] < 0.04) continue;
             vec2 uv = ax == 0 ? fragLocal.zy : (ax == 1 ? fragLocal.xz : fragLocal.xy);
-            vec2 gx = ax == 0 ? px.zy : (ax == 1 ? px.xz : px.xy);
-            vec2 gy = ax == 0 ? py.zy : (ax == 1 ? py.xz : py.xy);
-            float size = sizeOf(gx * k, gy * k);
-            vec4 t = pick(m, uv * k, size);
-            vec2 g = pickN(m, uv * k, size);
+            float l = size + log2(k);
+            vec4 t = pick(m, uv * k, l);
+            vec2 g = pickN(m, uv * k, l);
             // A second, larger and turned copy hides the repeats.
-            vec4 t2 = pick(m, mat2(0.80, 0.60, -0.60, 0.80) * uv * k * 0.23, size - 2.12);
+            vec4 t2 = pick(m, mat2(0.80, 0.60, -0.60, 0.80) * uv * k * 0.23, l - 2.12);
             t = mix(t, t2, 0.28 + 0.5 * far);
             alb[m] += toLinear(t.rgb) * b[ax];
             hgt[m] += t.a * b[ax];
@@ -509,8 +516,8 @@ void main() {
     if (hotAsh > 0.0) {
         vec3 lq = fragLocal * 0.0125, lr = fragLocal * 0.047;
         vec3 lb = pow(abs(up), vec3(6.0)); lb /= lb.x + lb.y + lb.z;
-        float v = texture(detailMap, lq.zy).g * lb.x + texture(detailMap, lq.xz).g * lb.y + texture(detailMap, lq.xy).g * lb.z;
-        v += 0.22 * (texture(detailMap, lr.zy).g * lb.x + texture(detailMap, lr.xz).g * lb.y + texture(detailMap, lr.xy).g * lb.z - 0.5);
+        float v = textureLod(detailMap, lq.zy, size - 6.32).g * lb.x + textureLod(detailMap, lq.xz, size - 6.32).g * lb.y + textureLod(detailMap, lq.xy, size - 6.32).g * lb.z;
+        v += 0.22 * (textureLod(detailMap, lr.zy, size - 4.41).g * lb.x + textureLod(detailMap, lr.xz, size - 4.41).g * lb.y + textureLod(detailMap, lr.xy, size - 4.41).g * lb.z - 0.5);
         float crack = 1.0 - smoothstep(0.0, 0.020 + 0.010 * map, abs(v - 0.5));
         c += vec3(1.0, 0.10, 0.01) * hotAsh * 0.5 * exp(-abs(v - 0.5) * 26.0);
         c += vec3(1.0, 0.22, 0.03) * crack * crack * hotAsh * (4.0 + 1.5 * sin(time * 0.8 + v * 60.0));
@@ -529,10 +536,10 @@ in vec2 fragAux;
 in vec4 fragClime;
 uniform sampler2D waveMap;
 out vec4 finalColor;
-vec3 wave(vec3 p, vec3 b, float k, vec2 v) {
-    vec2 x = texture(waveMap, p.zy * k + v).xy * 2.0 - 1.0;
-    vec2 y = texture(waveMap, p.xz * k + v).xy * 2.0 - 1.0;
-    vec2 z = texture(waveMap, p.xy * k + v).xy * 2.0 - 1.0;
+vec3 wave(vec3 p, vec3 b, float k, vec2 v, float size) {
+    vec2 x = textureLod(waveMap, p.zy * k + v, size + log2(k)).xy * 2.0 - 1.0;
+    vec2 y = textureLod(waveMap, p.xz * k + v, size + log2(k)).xy * 2.0 - 1.0;
+    vec2 z = textureLod(waveMap, p.xy * k + v, size + log2(k)).xy * 2.0 - 1.0;
     return vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z;
 }
 void main() {
@@ -541,8 +548,9 @@ void main() {
     float dist = length(camPos - fragPos), calm = 1.0 / (1.0 + dist * 0.006);
     vec3 n = up;
 #ifndef LOW
-    n += wave(fragLocal, b, 0.021, vec2(time * 0.012, time * 0.007)) * 0.30 * calm;
-    n += wave(fragLocal.yzx, b.yzx, 0.057, vec2(-time * 0.021, time * 0.016)).zxy * 0.22 * calm;
+    float size = slantSize(fragLocal);
+    n += wave(fragLocal, b, 0.021, vec2(time * 0.012, time * 0.007), size) * 0.30 * calm;
+    n += wave(fragLocal.yzx, b.yzx, 0.057, vec2(-time * 0.021, time * 0.016), size).zxy * 0.22 * calm;
 #endif
     n = normalize(n);
     Sky s = skyAt(fragPos);
@@ -666,7 +674,7 @@ void main() {
         float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
         float cold = 1.0 - smoothstep(0.22, 0.30, fragClime.x);
         float lush = smoothstep(0.30, 0.60, fragClime.y) * (1.0 - fragClime.z) * (1.0 - moon);
-        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up) * grassTint(fragClime), cap * 0.6 * lush);
+        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up, slantSize(fragLocal)) * grassTint(fragClime), cap * 0.6 * lush);
         albedo = mix(albedo, vec3(0.80, 0.85, 0.92), smoothstep(0.35, 0.65, dot(n, up)) * cold * (1.0 - moon));
         c = surface(s, fragPos, n, albedo, 0.0, 0.82, fragAO, sunShadow(fragPos, n, s.L));
     } else if (kind > 1.5) {
@@ -686,7 +694,7 @@ void main() {
         // Leaves let some light through, so the shaded side is not black.
         c += fragLeaf * albedo * vec3(1.05, 1.2, 0.55) * s.sun * shade * (0.05 + 0.22 * pow(max(dot(-V, s.L), 0.0), 3.0)) * fragAO;
     } else {
-        albedo *= macroTint(fragLocal, up) * grassTint(fragClime) * 0.92;
+        albedo *= macroTint(fragLocal, up, slantSize(fragLocal)) * grassTint(fragClime) * 0.92;
         float shade = sunShadow(fragPos, up, s.L);
         c = surface(s, fragPos, n, albedo, 0.0, rough, fragAO, shade * (0.35 + 0.65 * fragAO));
         // Light through the blades when looking toward the sun.
@@ -843,37 +851,29 @@ void main() {
 }
 `
 
-const lookDownFS = lookPassHead + `
-void main() {
-    vec2 uv = gl_FragCoord.xy / res, t = 1.0 / res;
-    vec3 c = texture(sceneTex, uv).rgb * 4.0;
-    c += texture(sceneTex, uv + t * vec2(0.5, 0.5)).rgb + texture(sceneTex, uv + t * vec2(-0.5, 0.5)).rgb;
-    c += texture(sceneTex, uv + t * vec2(0.5, -0.5)).rgb + texture(sceneTex, uv + t * vec2(-0.5, -0.5)).rgb;
-    finalColor = vec4(c / 8.0, 1.0);
-}
-`
-
-const lookUpFS = lookPassHead + `
-void main() {
-    vec2 uv = gl_FragCoord.xy / res, t = 1.0 / res;
-    vec3 c = vec3(0.0);
-    c += (texture(sceneTex, uv + t * vec2(-1, 0)).rgb + texture(sceneTex, uv + t * vec2(1, 0)).rgb + texture(sceneTex, uv + t * vec2(0, -1)).rgb + texture(sceneTex, uv + t * vec2(0, 1)).rgb) * 2.0;
-    c += texture(sceneTex, uv + t).rgb + texture(sceneTex, uv - t).rgb + texture(sceneTex, uv + t * vec2(1, -1)).rgb + texture(sceneTex, uv + t * vec2(-1, 1)).rgb;
-    c += texture(sceneTex, uv).rgb * 4.0;
-    finalColor = vec4(texture(auxTex, uv).rgb + c / 16.0 * 0.85, 1.0);
-}
-`
-
 const lookFinalFS = lookPassHead + `
 uniform sampler2D bloomTex;
 uniform float ssaa; // scene pixels per window pixel
 LIBTONE
+// spread is size l of the bright light, smoothed so that its pixels, many of
+// the window's wide, do not show: a cubic B-spline in four reads.
+vec3 spread(vec2 uv, float l) {
+    vec2 n = vec2(textureSize(bloomTex, int(l))), p = uv * n - 0.5, f = fract(p);
+    p -= f;
+    vec2 a = f * f, b = a * f;
+    vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * a + 3.0 * b) / 6.0, w3 = b / 6.0, w2 = 1.0 - w0 - w1 - w3;
+    vec2 g0 = w0 + w1, g1 = w2 + w3, q0 = (p - 0.5 + w1 / g0) / n, q1 = (p + 1.5 + w3 / g1) / n;
+    return (textureLod(bloomTex, q0, l).rgb * g0.x + textureLod(bloomTex, vec2(q1.x, q0.y), l).rgb * g1.x) * g0.y +
+        (textureLod(bloomTex, vec2(q0.x, q1.y), l).rgb * g0.x + textureLod(bloomTex, q1, l).rgb * g1.x) * g1.y;
+}
 void main() {
     vec2 uv = gl_FragCoord.xy / res;
     // Average the scene's extra pixels after tone mapping, so bright edges stay smooth.
     int k = int(ceil(ssaa));
     vec3 c = vec3(0.0);
-    vec3 glow = texture(bloomTex, uv).rgb * 0.16;
+    vec3 glow = vec3(0.0);
+    for (int i = BLOOMLEVELS - 1; i > 0; i--) glow = (glow + spread(uv, float(i))) * 0.85;
+    glow = (glow + textureLod(bloomTex, uv, 0.0).rgb) * 0.16;
     for (int y = 0; y < k; y++) for (int x = 0; x < k; x++) {
         vec2 q = uv + ((vec2(x, y) + 0.5) / float(k) - 0.5) / res;
         vec3 l = texture(sceneTex, q).rgb;

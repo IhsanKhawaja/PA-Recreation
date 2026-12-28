@@ -1374,3 +1374,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Task:** fifth fix after the horde test. High draws the scene twice from the sun, into a tight and a wide shadow map, and nearly everything went into both. Each lit pixel then read 12 points of one or both maps.
 - **Worked:** units, ground and plants now go only into the map that is asked about them, and the ground's night side into neither (`internal/client/lookcast.go`). In the shaders five points around the rim are read first, and the other seven only where those disagree, which is at the edges of shadows. Stills of the same moment match main's: 0.01% of the pixels differ by more than 8 of 255.
 - **Steering:** none during the task.
+
+## 2026-12-28 - High paints a third cheaper
+- **Task:** seventh fix after the horde test. With the simulation out of the way the graphics card limits High. Leaving out one part at a time on the M5 Pro showed two costs nobody would guess: anisotropic filtering of the generated textures (4.9 ms of a 13 ms frame over 1,000 small units, 6.4 of 18 in the titan battle) and the glow (1.3 to 3.2 ms).
+- **Worked:** the shaders now pick the size of a texture themselves, by the narrow side of what a pixel covers (`slantSize`), which keeps slanted ground crisp without the card's filtering. The glow took a pass for every size down and up again, each waiting for the one before: 11 of them. Now the card makes the sizes as mipmaps in one go and the last pass smooths and adds them.
+- **Went wrong / limits:** plain trilinear filtering blurred the tint of dry grass and the lava cracks near the horizon, and picking by the average of the two sides still did, a little. Next to main, a still now differs by more than 8 of 255 in 2% of its pixels, mostly fine speckles in slanted grass.
+- **Dropped:** the five-point shortcut for shadows from the fifth fix. It gained nothing on the Mac and made shadows one texel wide a little grainier.
+- **Steering:** none during the task.
