@@ -33,8 +33,9 @@ const (
 	// Below it a tick is not worth the few milliseconds later that an order
 	// would then arrive.
 	aheadCost = 0.0015
-	// aheadMargin is how many times the usual tick time is left for one.
-	aheadMargin = 2.5
+	// aheadMargin is how many times the slowest recent tick is left for one.
+	// More would only make orders wait longer.
+	aheadMargin = 1.5
 )
 
 func runStep(sim Sim, cmds []protocol.Command) stepResult {
@@ -55,7 +56,7 @@ func (s *stepper) next(sim Sim, cmds []protocol.Command) (r stepResult, used boo
 		r, used = runStep(sim, cmds), true
 	}
 	// Up at once, down slowly: one slow tick in ten is what to be ready for.
-	s.cost = math.Max(r.step+r.shot, s.cost*0.97)
+	s.cost = math.Max(r.step+r.shot, s.cost*0.95)
 	return r, used
 }
 

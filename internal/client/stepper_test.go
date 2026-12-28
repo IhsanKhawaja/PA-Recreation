@@ -59,7 +59,7 @@ func TestStepperKeepsOrder(t *testing.T) {
 		if !slices.Equal(sim.orders, given) {
 			t.Errorf("wait %v: orders %v, want %v", wait, sim.orders, given)
 		}
-		if wait > 0 && ahead < 50 || wait == 0 && ahead > 5 {
+		if wait > 0 && ahead < 50 || wait == 0 && ahead > 25 {
 			t.Errorf("wait %v: %d ticks ran ahead", wait, ahead)
 		}
 	}
