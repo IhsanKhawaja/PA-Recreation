@@ -62,12 +62,16 @@ and fire) and team color.
 
 | Scene | Classic | Low | High |
 |---|---|---|---|
-| Real match between two AIs, about 120 units | 5.8 ms, 172 FPS | 1.7 ms, 583 FPS | 6.5 ms, 155 FPS |
+| Real match between two AIs, about 120 units | 5.8 ms, 172 FPS | 2.1 ms, 473 FPS | 6.4 ms, 156 FPS |
 | 500 mixed units, from far (`-dist 3.2`) | 9.4 ms, 106 FPS | 4.0 ms, 247 FPS | 9.0 ms, 112 FPS |
 | 500 mixed units, close (`-dist 1.5`) | 11.0 ms, 91 FPS | 2.5 ms, 394 FPS | 7.6 ms, 131 FPS |
 | The staged battle, five close views | not measured | 6.3 to 6.4 ms, 155 to 160 FPS | 9.6 to 11.6 ms, 87 to 105 FPS |
 
-In a 1728x980 window the match runs at 521 FPS on Low and 145 on High. Loading takes 0.5 s for Low and 0.8 s
+The first row and these are from round 6, with the biomes and plants: a dense jungle 170 FPS on High and 1,282 on Low,
+the planet from orbit 115 on High, and the slowest view of the staged battle 84 on High (87 before). The 500-unit rows,
+the rest of the staged battle and the 1728x980 window are from before them.
+
+In a 1728x980 window the match runs at 521 FPS on Low and 145 on High. Loading takes 0.6 s for Low and 0.9 s
 for High. The times leave out the finest models, which a recording builds before it draws them; in play they
 are built in the background.
 
@@ -78,7 +82,7 @@ Full tables: `experiment/look-test-results`. **Only this Mac was measured. Low h
 - It reads as a polished indie game, not AAA. OpenGL 4.1 on the Mac has no compute shaders, and AAA models are
   sculpted by teams.
 - Every new unit now needs a model function in `lookgen`. Until it has one it borrows its chassis' fallback.
-- No trees. Water does not mirror units. The panels and icons keep their old style.
+- Water does not mirror units. The home planet is the only body with biomes; the moon has boulders. Lava is only for looks. The panels and icons keep their old style.
 - Classic still sends ground decals corner by corner; `-fast` fixes that with the same picture and could
   become the default.
 
