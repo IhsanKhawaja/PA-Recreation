@@ -66,10 +66,7 @@ float tapShadow(sampler2D map, mat4 vp, vec3 p, float spread, out float inside) 
     inside = 1.0 - smoothstep(0.88, 0.98, max(m.x, m.y));
     if (inside <= 0.0 || q.z >= 1.0) return 1.0;
     float a = ign(gl_FragCoord.xy) * 6.2831853, c = cos(a), s = sin(a), lit = 0.0;
-    // The first five lie around the rim. If they agree, so does what is between
-    // them: only the edges of shadows need the rest.
     for (int i = 0; i < 12; i++) {
-        if (i == 5 && (lit < 0.5 || lit > 4.5)) return lit / 5.0;
         vec2 o = vec2(disk[i].x * c - disk[i].y * s, disk[i].x * s + disk[i].y * c) * spread / shadowInfo.z;
         lit += step(q.z - 0.00006, textureLod(map, q.xy + o, 0.0).r);
     }
@@ -396,14 +393,18 @@ uniform sampler2D normalAB;
 uniform sampler2D normalCD;
 out vec4 finalColor;
 
-vec4 pick(int m, vec2 uv, vec2 gx, vec2 gy) {
-    if (m == 0) return textureGrad(groundA, uv, gx, gy);
-    if (m == 1) return textureGrad(groundB, uv, gx, gy);
-    if (m == 2) return textureGrad(groundC, uv, gx, gy);
-    return textureGrad(groundD, uv, gx, gy);
+// Seen at a slant, a pixel covers a long strip of the ground. The size halfway
+// between its length and its width (their geometric mean) keeps the ground
+// crisp there; High's extra pixels take care of the rest.
+float sizeOf(vec2 gx, vec2 gy) { return 0.25 * log2(max(dot(gx, gx) * dot(gy, gy), 1e-20)) + log2(float(textureSize(groundA, 0).x)); }
+vec4 pick(int m, vec2 uv, float l) {
+    if (m == 0) return textureLod(groundA, uv, l);
+    if (m == 1) return textureLod(groundB, uv, l);
+    if (m == 2) return textureLod(groundC, uv, l);
+    return textureLod(groundD, uv, l);
 }
-vec2 pickN(int m, vec2 uv, vec2 gx, vec2 gy) {
-    vec4 t = m < 2 ? textureGrad(normalAB, uv, gx, gy) : textureGrad(normalCD, uv, gx, gy);
+vec2 pickN(int m, vec2 uv, float l) {
+    vec4 t = m < 2 ? textureLod(normalAB, uv, l) : textureLod(normalCD, uv, l);
     return ((m == 0 || m == 2) ? t.xy : t.zw) * 2.0 - 1.0;
 }
 
@@ -436,7 +437,7 @@ void main() {
         vec2 uv = b.y > b.x && b.y > b.z ? fragLocal.xz : (b.x > b.z ? fragLocal.zy : fragLocal.xy);
         vec2 gx = b.y > b.x && b.y > b.z ? px.xz : (b.x > b.z ? px.zy : px.xy);
         vec2 gy = b.y > b.x && b.y > b.z ? py.xz : (b.x > b.z ? py.zy : py.xy);
-        vec4 t = pick(m, uv * k, gx * k, gy * k);
+        vec4 t = pick(m, uv * k, sizeOf(gx * k, gy * k));
         alb[m] = toLinear(t.rgb); hgt[m] = t.a;
 #else
         for (int ax = 0; ax < 3; ax++) {
@@ -444,12 +445,11 @@ void main() {
             vec2 uv = ax == 0 ? fragLocal.zy : (ax == 1 ? fragLocal.xz : fragLocal.xy);
             vec2 gx = ax == 0 ? px.zy : (ax == 1 ? px.xz : px.xy);
             vec2 gy = ax == 0 ? py.zy : (ax == 1 ? py.xz : py.xy);
-            vec4 t = pick(m, uv * k, gx * k, gy * k);
-            vec2 g = pickN(m, uv * k, gx * k, gy * k);
+            float size = sizeOf(gx * k, gy * k);
+            vec4 t = pick(m, uv * k, size);
+            vec2 g = pickN(m, uv * k, size);
             // A second, larger and turned copy hides the repeats.
-            float k2 = k * 0.23;
-            mat2 r = mat2(0.80, 0.60, -0.60, 0.80) * k2;
-            vec4 t2 = pick(m, r * uv, r * gx, r * gy);
+            vec4 t2 = pick(m, mat2(0.80, 0.60, -0.60, 0.80) * uv * k * 0.23, size - 2.12);
             t = mix(t, t2, 0.28 + 0.5 * far);
             alb[m] += toLinear(t.rgb) * b[ax];
             hgt[m] += t.a * b[ax];
