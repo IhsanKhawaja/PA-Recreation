@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"runtime/pprof"
+	"slices"
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
@@ -82,6 +83,12 @@ var staged *horde.Battle
 // returned function ends it.
 func setupPerf(cfg *client.Config) func() {
 	if staged != nil || *perfTime > 0 {
+		for _, s := range strings.Split(*perfSkip, ",") {
+			if s != "" && s != "none" && !slices.Contains(client.PerfParts, s) {
+				fmt.Fprintf(os.Stderr, "-perf-skip: no part %q, only %s\n", s, strings.Join(client.PerfParts, ", "))
+				os.Exit(2)
+			}
+		}
 		p := &client.PerfConfig{Path: *perfOut, Seconds: *perfTime, Label: *hordeKind + " " + *hordeCam, Select: *hordeSelect, Skip: strings.Split(*perfSkip, ",")}
 		if staged != nil {
 			p.Look, p.Tilt = staged.Center, staged.Along

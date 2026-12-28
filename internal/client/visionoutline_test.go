@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/vision"
@@ -98,8 +99,30 @@ func TestVisionOutlineInBackground(t *testing.T) {
 			t.Fatalf("outline %d: %d segments, want the %d that waiting gives", key, len(a.segs), len(b.segs))
 		}
 	}
-	a.srcs = army(3, 0)
-	if a.update(pm, 9, false); a.busy {
+	// A few units' comes at once, even while an army's is under way.
+	a.srcs = army(fewSights+20, 0.5)
+	a.update(pm, 8, false)
+	a.srcs, b.srcs = army(3, 0), army(3, 0)
+	a.update(pm, 9, false)
+	b.update(pm, 9, true)
+	if a.busy || !slices.Equal(a.segs, b.segs) {
 		t.Error("a few units' outline did not come at once")
+	}
+	// Another army never shows this one's; one that lost a unit does.
+	ids := func(from, n int) (out []protocol.EntityID) {
+		for i := range n {
+			out = append(out, protocol.EntityID(from+i))
+		}
+		return out
+	}
+	a.srcs, a.ids = army(fewSights+20, 0.1), ids(1, fewSights+20)
+	a.update(pm, 10, true)
+	a.srcs, a.ids = a.srcs[1:], a.ids[1:]
+	if a.update(pm, 11, false); len(a.segs) == 0 {
+		t.Error("the outline went away with one lost unit")
+	}
+	a.srcs, a.ids = army(fewSights+20, 0.4), ids(1000, fewSights+20)
+	if a.update(pm, 12, false); len(a.segs) != 0 && a.busy {
+		t.Error("another selection shows the last one's outline")
 	}
 }
