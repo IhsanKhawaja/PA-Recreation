@@ -223,6 +223,19 @@ var stages = []struct {
 			}
 		}
 	}},
+	// Skylances against satellites and Ballistas against a column (R9).
+	{"defences", func(s *stage) {
+		for i := range 2 {
+			s.put(defs.OrbitTurret, s.me, -24, float64(i)*30-22, 100, 0)
+			s.put(defs.MissileTower, s.me, 8, float64(i)*32-10, 100, 0)
+			s.put(defs.OrbitalLaser, s.enemy, 70+float64(i)*24, float64(i)*60-40, 0, 0)
+		}
+		for i := range 12 {
+			s.put(defs.VehicleTank, s.enemy, 100+float64(i%4)*14, float64(i/4)*20-10, 0, 0)
+		}
+		s.look(-88, 26, -62, 40, 14)
+		s.play(0.6)
+	}},
 	// The rest of the basic roster in a fight (R7).
 	{"skirmish", func(s *stage) {
 		var ids []protocol.EntityID
