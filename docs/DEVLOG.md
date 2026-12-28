@@ -1428,3 +1428,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** All 29 models show on Low and High.
 - **What went wrong:** The batches that came with the new look (#158) had this from the start; matches hid it, because metal spots set the tint before the units are drawn.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 04:20 — The camera stays above the hills
+- **Session/branch:** client/cam-ground (cloud thread)
+- **What was built:** Fully zoomed in, the camera hung five units over the planet's average radius, and over hills and plateaus that is under the ground: the world showed from below, upside down. Now it rides at least four units over the ground (`camground.go`), and starts climbing before a cliff so it doesn't jump up it.
+- **What worked:** The horde test's close-up of small units, wrong since round 1, shows the battle. Views from farther out are the same to the pixel.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** —
