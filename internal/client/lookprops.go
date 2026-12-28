@@ -12,7 +12,8 @@ import (
 // them takes milliseconds and a moving camera asks every few frames, so it
 // happens in the background, and the last ones stay until the next are ready.
 type props struct {
-	shown bool // in rockB and grassB, on body of, around at
+	shown bool // drawn this frame
+	kept  bool // rockB and grassB hold those on body of, around at
 	stale bool // something was built or cleared there
 	of    protocol.BodyID
 	at    mathx.Vec3
@@ -69,19 +70,18 @@ func (r *lookRenderer) updateProps(a *App, alpha float64, wait bool) {
 	if r.q == QualityLow {
 		density, reach = 0, 180
 	}
-	surf, body := b.surf, a.focus
-	go func() { p.done <- findProps(surf, body, at, reach, density, built) }()
+	surf, body, done := b.surf, a.focus, p.done // p may be another planet's by then
+	go func() { done <- findProps(surf, body, at, reach, density, built) }()
 	if wait {
 		r.takeProps(<-p.done)
+		p.shown = true
 	}
 }
 
 // due reports whether to look for props around at on body now, and counts that
-// search as begun. Props of another body are not shown meanwhile.
+// search as begun. What is there already shows meanwhile, on its own body.
 func (p *props) due(body protocol.BodyID, at mathx.Vec3) bool {
-	if p.of != body {
-		p.shown = false
-	}
+	p.shown = p.kept && p.of == body
 	if p.busy || p.shown && !p.stale && at.Dist(p.at) < propMove {
 		return false
 	}
@@ -122,9 +122,13 @@ func findProps(surf *lookgen.Surface, of protocol.BodyID, at mathx.Vec3, reach, 
 	return l
 }
 
+// forgetProps drops the props of a planet that is going. A search still
+// running answers to the old props, which nobody reads any more.
+func (r *lookRenderer) forgetProps() { r.props = props{} }
+
 func (r *lookRenderer) takeProps(l propLists) {
 	p := &r.props
-	p.busy, p.shown, p.of, p.at = false, true, l.of, l.at
+	p.busy, p.kept, p.of, p.at = false, true, l.of, l.at
 	r.rockB.reset()
 	r.grassB.reset()
 	for i := range r.rocks {

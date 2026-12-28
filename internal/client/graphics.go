@@ -188,7 +188,7 @@ func (r *lookRenderer) dropBodies() {
 		}
 	}
 	clear(r.bodies)
-	r.props = props{} // a search still running answers into the old one
+	r.forgetProps()
 	r.fx.reset()
 }
 
