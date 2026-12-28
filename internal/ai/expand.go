@@ -29,6 +29,7 @@ type outpost struct {
 	walk     []float64           // land walk from walkFrom (see landDistances)
 	sent     []protocol.EntityID // landers sent here, by ID
 	army     sortie              // the AI's army here (gates.go)
+	paths    *walkMap            // the body as a graph for walking (walk.go)
 
 	// Rebuilt by observe on every Think.
 	structs    []structure          // all structures on the body, any owner, by ID
@@ -293,6 +294,14 @@ func (p *Player) outpostBuild(o *outpost, from mathx.Vec3) (protocol.DefID, math
 	return "", mathx.Vec3{}, false
 }
 
+// landDistances is Player.landDistances for o.
+func (o *outpost) landDistances(start int32) []float64 {
+	if o.paths == nil {
+		o.paths = newWalkMap(&o.td)
+	}
+	return o.paths.from(start)
+}
+
 // view returns a Player that sees body o as its own, for reusing the home
 // body's site choice (spotSite, baseSite, canPlace) on an outpost: o's
 // terrain, structures and reservations, with walking distances from the
@@ -301,7 +310,7 @@ func (p *Player) view(o *outpost, from mathx.Vec3) *Player {
 	v := &Player{id: p.id, td: o.td, loc: o.loc, tick: p.tick, structs: o.structs, reserved: o.reserved}
 	if start := o.loc.Nearest(from); start != o.walkFrom {
 		o.walkFrom = start
-		o.walk = v.landDistances(start)
+		o.walk = o.landDistances(start)
 	}
 	v.walk = o.walk
 	return v
