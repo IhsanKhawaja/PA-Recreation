@@ -348,6 +348,7 @@ func (a *App) Run() {
 		a.settings.Graphics.Quality = got.String()
 	}
 	defer a.unloadGraphics()
+	rl.SetTraceLogLevel(rl.LogWarning) // from here on raylib would note every frame's mipmaps
 	if a.cfg.DemoIconLegend {
 		a.runIconLegend()
 		return

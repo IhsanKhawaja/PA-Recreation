@@ -232,11 +232,15 @@ func uploadPatch(p *lookgen.Patch) lookPatch {
 	}
 }
 
+// lookTexture uploads one of the generated textures. It must be read through
+// its mipmaps, which raylib's anisotropic filter setting by itself leaves
+// off: reading the full size everywhere took a third of a frame of an M5 Pro
+// in a big battle. The shaders keep slanted ground crisp (slantSize).
 func lookTexture(px []byte, n int) rl.Texture2D {
 	img := rl.NewImage(px, int32(n), int32(n), 1, rl.UncompressedR8g8b8a8)
 	t := rl.LoadTextureFromImage(img)
 	rl.GenTextureMipmaps(&t)
-	rl.SetTextureFilter(t, rl.FilterAnisotropic8x)
+	rl.SetTextureFilter(t, rl.FilterTrilinear)
 	rl.SetTextureWrap(t, rl.WrapRepeat)
 	return t
 }
