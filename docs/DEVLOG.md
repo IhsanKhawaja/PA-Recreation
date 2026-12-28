@@ -1471,6 +1471,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 - Advanced (T2) bots and vehicles
+- **Task:** fifth item of the Titans combat round: advanced factories, fabricators and the first advanced units.
+- **Worked:** the table carries nearly all of it. Two sub-agents made the twelve models side by side, each in its own worktree with a written brief and orders to look at every picture; the results fit together because the brief named the kit, the neighbours and the muzzle rule.
+- **New logic:** only the extractor upgrade (`Upgrades`) and the AI's climb (`ai/advance.go`): a factory for 4,800 metal takes one Rigger over eleven minutes, so the other builders have to help.
+- **Went wrong / limits:** the far-away wreck of a unit with a thin mast lost a fifth of its outline (`TestRuin` caught it). A fresh review played the AI with the tier against the AI without it, which no sweep of equals would show: starting early lost games. It now waits for a big income, so few matches get there.
+
 ## 2026-12-28 - AI-5: ships, satellites and walking distance
 - **Task:** the loose ends of the computer opponent: ships parked out of range, satellites met too late, routes that ignored cliffs and water.
 - **Ships:** a fleet that can't reach the commander shells the buildings it can reach (`fleet.go`): about 39,000 metal of buildings destroyed by ships over 80 games, against 25,000 for the old AI.

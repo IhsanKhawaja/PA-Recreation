@@ -95,6 +95,8 @@ type Def struct {
 	EnergyPerMetal float64
 	Builds         []protocol.DefID // what this can build, in menu order
 
+	Advanced bool // the second tier (T2): advanced factories, what they make, and what advanced fabricators build
+
 	Production protocol.Cost // resources produced per second once finished
 	Storage    protocol.Cost // storage capacity added once finished
 
@@ -105,8 +107,11 @@ type Def struct {
 	RadarRadius float64
 	EnergyUse   float64
 
-	NeedsMetalSpot bool   // structure must be placed on a planet metal spot
-	Weapon         Weapon // zero value = unarmed
+	NeedsMetalSpot bool // structure must be placed on a planet metal spot
+	// Upgrades is the structure this one may be built on top of, by the same
+	// owner. The old one works until the new one is finished, and is then gone.
+	Upgrades protocol.DefID
+	Weapon   Weapon // zero value = unarmed
 
 	// Special (R3) is a second weapon that fires only on orders
 	// (protocol.CmdSpecial, sim/special.go), one shot each. Zero = none.
@@ -245,6 +250,22 @@ const (
 	NavalFrigate    protocol.DefID = "frigate"
 	NavalDestroyer  protocol.DefID = "destroyer"
 
+	// Advanced (T2) land tier.
+	AdvExtractor      protocol.DefID = "metal_extractor_adv"
+	AdvPlant          protocol.DefID = "energy_plant_adv"
+	AdvTurret         protocol.DefID = "laser_tower_adv"
+	AdvBotFactory     protocol.DefID = "bot_factory_adv"
+	AdvVehicleFactory protocol.DefID = "vehicle_factory_adv"
+
+	AdvBotFabricator protocol.DefID = "fab_bot_adv"
+	BotAssault       protocol.DefID = "assault_bot_adv"
+	BotSniper        protocol.DefID = "sniper_bot"
+
+	AdvVehicleFabricator protocol.DefID = "fab_vehicle_adv"
+	VehicleAssault       protocol.DefID = "tank_adv"
+	VehicleMortar        protocol.DefID = "mortar_tank"
+	VehicleFlame         protocol.DefID = "flame_tank"
+
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
 	OrbitalLaser    protocol.DefID = "orbital_laser"
@@ -261,6 +282,15 @@ var structureMenu = []protocol.DefID{
 // fabMenu is what every fabricator can build: PA's commander builds neither
 // radar nor artillery.
 var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery)
+
+// Advanced (T2) factories: a basic fabricator can build its own class's, and
+// that factory makes the advanced fabricator, which builds everything a basic
+// one does plus the advanced structures.
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret}
+
+func menu(base []protocol.DefID, more ...protocol.DefID) []protocol.DefID {
+	return append(slices.Clone(base), more...)
+}
 
 const (
 	land      = protocol.LayerLand
@@ -417,12 +447,54 @@ var All = []Def{
 		VisionRadius: 100,
 	},
 
+	// Advanced structures = PA's T2 Metal Extractor (1800 m, +18), T2 Energy
+	// Plant (2800 m, +6000) and Advanced Laser Defense Tower (900 m, 750 DPS).
+	{
+		ID: AdvExtractor, Name: "Advanced Extractor", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "x",
+		Radius: 6, MaxHealth: 3000, Cost: cost(1800, 0),
+		Production: cost(18, 0), NeedsMetalSpot: true, Upgrades: MetalExtractor,
+		VisionRadius: 75,
+	},
+	{
+		ID: AdvPlant, Name: "Advanced Energy Plant", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "z",
+		Radius: 12, MaxHealth: 3000, Cost: cost(2800, 0),
+		Production:   cost(0, 6000),
+		VisionRadius: 100,
+	},
+	{
+		ID: AdvTurret, Name: "Advanced Laser Tower", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "h",
+		Radius: 8, MaxHealth: 4000, Cost: cost(900, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 225, Range: 120, Reload: 0.3, ProjectileSpeed: 300, TargetLayers: surface, Muzzle: Muzzle{Height: 10.65, Forward: 11.05}},
+		SightRange:   156,
+		VisionRadius: 130,
+	},
+	// Advanced factories = PA's T2 factories (4800 m, 30,000 HP, rate 45).
+	// They make the basic units of their class too.
+	{
+		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "b",
+		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotFabricator, BotRaider, BotHeavy},
+		VisionRadius: 110,
+	},
+	{
+		ID: AdvVehicleFactory, Name: "Advanced Vehicle Factory", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "b",
+		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
+		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFabricator, VehicleAA, VehicleTank},
+		VisionRadius: 100,
+	},
+
 	// Bots (sphere, land). PA: Fabrication Bot, Dox, Grenadier.
 	{
 		ID: BotFabricator, Name: "Rigger", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "f",
 		Radius: 4, MaxHealth: 50, Speed: 16, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
-		BuildRate: 7, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 75,
+		BuildRate: 7, BuildRange: 45, Builds: menu(fabMenu, AdvBotFactory), EnergyPerMetal: 75,
 		VisionRadius: 100,
 	},
 	{
@@ -449,7 +521,7 @@ var All = []Def{
 		ID: VehicleFabricator, Name: "Wrench", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "f",
 		Radius: 5, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
-		BuildRate: 11, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 64,
+		BuildRate: 11, BuildRange: 45, Builds: menu(fabMenu, AdvVehicleFactory), EnergyPerMetal: 64,
 		VisionRadius: 100,
 	},
 	{
@@ -468,6 +540,76 @@ var All = []Def{
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 57.5, Range: 100, Reload: 1.25, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 5, Pivot: -0.9, Forward: 8.1}},
 		SightRange:   130,
+		VisionRadius: 100,
+	},
+
+	// Advanced bots. PA: Advanced Fabrication Bot, Slammer, Gil-E.
+	{
+		ID: AdvBotFabricator, Name: "Foreman", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "e",
+		Radius: 5, MaxHealth: 150, Speed: 16, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1800, 0),
+		BuildRate: 45, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory)...), EnergyPerMetal: 40,
+		VisionRadius: 100,
+	},
+	// Slammer: PA fires 60 six times a second; 72 five times is the same.
+	// Its torpedoes are left out: there is nothing under water here.
+	{
+		ID: BotAssault, Name: "Mauler", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "m",
+		Radius: 5, MaxHealth: 360, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Weapon:       Weapon{Damage: 72, Range: 110, Reload: 0.2, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 4.9, Forward: 5.8, Side: 4.2}},
+		SightRange:   141, // all it sees
+		VisionRadius: 85,
+	},
+	// Gil-E: 600 damage every 5 s from 200 away, aircraft too. PA's shell
+	// flies at 1000, faster than anything can move out of the way.
+	{
+		ID: BotSniper, Name: "Longshot", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "l",
+		Radius: 4.5, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(800, 0),
+		Weapon:       Weapon{Damage: 600, Range: 200, Reload: 5, ProjectileSpeed: 1000, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 7.45, Forward: 7, Side: 1.6}},
+		SightRange:   260,
+		VisionRadius: 200,
+	},
+
+	// Advanced vehicles. PA: Advanced Fabrication Vehicle, Leveler, Sheller,
+	// Vanguard.
+	{
+		ID: AdvVehicleFabricator, Name: "Gantry", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "e",
+		Radius: 6.5, MaxHealth: 400, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(2025, 0),
+		BuildRate: 60, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvVehicleFactory)...), EnergyPerMetal: 37.5,
+		VisionRadius: 100,
+	},
+	// Leveler: two 250 shells a second, one after the other here.
+	{
+		ID: VehicleAssault, Name: "Warhammer", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "m",
+		Radius: 7.5, MaxHealth: 1300, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(800, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 250, Range: 120, Reload: 0.5, ProjectileSpeed: 160, TargetLayers: surface, Splash: 250, SplashRadius: 3, SplashFull: 1, Muzzle: Muzzle{Height: 6.65, Pivot: -1.05, Forward: 10.45, Side: 1.5}},
+		SightRange:   156,
+		VisionRadius: 100,
+	},
+	// Sheller: a mortar that outranges the Artillery Turret, and sees 167.
+	{
+		ID: VehicleMortar, Name: "Siegebreaker", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "g",
+		Radius: 7.5, MaxHealth: 125, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1200, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 400, Range: 260, Reload: 4, ProjectileSpeed: 140, TargetLayers: surface, Splash: 300, SplashRadius: 15, SplashFull: 1,
+			Arc: 0.25, Muzzle: Muzzle{Height: 11.5, Pivot: -1.2, Forward: 5}},
+		SightRange:   260,
+		VisionRadius: 100,
+	},
+	// Vanguard: slow, very tough, and deadly up close.
+	{
+		ID: VehicleFlame, Name: "Juggernaut", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "j",
+		Radius: 9, MaxHealth: 5000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1500, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 1000, Range: 50, Reload: 1, ProjectileSpeed: 100, TargetLayers: surface, Splash: 1000, SplashRadius: 10, SplashFull: 1, Muzzle: Muzzle{Height: 6.2, Forward: 9.1}},
+		SightRange:   90,
 		VisionRadius: 100,
 	},
 
@@ -612,7 +754,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, CanTransfer: d.CanTransfer,
+		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, CanTransfer: d.CanTransfer,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,

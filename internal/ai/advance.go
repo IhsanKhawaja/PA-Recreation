@@ -1,0 +1,151 @@
+package ai
+
+import (
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// The advanced (T2) tier. Once the basic economy stands, a fabricator puts
+// up its class's advanced factory with the other builders' help. That factory
+// makes an advanced fabricator first, which turns the extractors near the base
+// into advanced ones, and then advanced combat units.
+//
+// It is a big investment: played against an AI without it, one that started
+// at 80 metal per second with everybody helping lost 8 games of 80 it would
+// have won, and one with these numbers none.
+const (
+	advExtractors = 10    // finished extractors before the first advanced factory
+	advFactories  = 3     // and land factories
+	advIncome     = 130.0 // and metal per second to spend (budget)
+	advMore       = 150.0 // more for each further advanced factory
+	advHelpers    = 2     // builders on an advanced factory at once; the commander stays out of it
+	advFabs       = 2     // advanced fabricators
+	advTurrets    = 2     // advanced laser towers
+)
+
+func isExtractor(def protocol.DefID) bool {
+	return def == defs.MetalExtractor || def == defs.AdvExtractor
+}
+
+func (p *Player) extractors() int { return p.count(defs.MetalExtractor) + p.count(defs.AdvExtractor) }
+
+// advFactoryOf is the advanced factory def can build, "" if none.
+func advFactoryOf(def protocol.DefID) protocol.DefID {
+	for _, id := range defs.Get(def).Builds {
+		if d := defs.Get(id); d.Advanced && len(d.Builds) > 0 && d.Layer != protocol.LayerNaval {
+			return id
+		}
+	}
+	return ""
+}
+
+// advance is what idle builder b does for the advanced tier, if anything.
+func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command, bool) {
+	if p.urgent() || p.energyStalled() {
+		return protocol.Command{}, false
+	}
+	cmd := protocol.Command{Player: p.id, Kind: protocol.CmdBuild, Units: []protocol.EntityID{b.ID}, Body: p.td.Body}
+	factories, dir := 0, b.Pos.Norm()
+	for _, s := range p.structs {
+		d := defs.Get(s.def)
+		if s.owner != p.id || !d.Advanced {
+			continue
+		}
+		most := 1 // somebody else's work, abandoned
+		if len(d.Builds) > 0 {
+			factories++
+			most = advHelpers
+		}
+		if s.built < 1 && b.ID != p.commander && p.workers(s.id) < most && dir.AngleTo(s.dir)*p.td.Radius < leash {
+			p.helping[b.ID] = s.id
+			cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
+			return cmd, true
+		}
+	}
+	for _, r := range p.reserved {
+		if d := defs.Get(r.def); d.Advanced && len(d.Builds) > 0 && !p.standsAt(r) {
+			factories++
+		}
+	}
+	if f := advFactoryOf(b.Def); f != "" && p.wantAdvanced(factories) {
+		if site, ok := p.baseSite(f); ok {
+			cmd.Def, cmd.Pos = f, site
+			return cmd, true
+		}
+	}
+	if !defs.Get(b.Def).Advanced {
+		return protocol.Command{}, false
+	}
+	if p.wantEnergy() {
+		if site, ok := p.baseSite(defs.AdvPlant); ok {
+			cmd.Def, cmd.Pos = defs.AdvPlant, site
+			return cmd, true
+		}
+	}
+	if site, ok := p.upgradeSite(dir); ok {
+		cmd.Def, cmd.Pos = defs.AdvExtractor, site
+		return cmd, true
+	}
+	if p.count(defs.AdvTurret) < advTurrets {
+		if site, ok := p.baseSite(defs.AdvTurret); ok {
+			cmd.Def, cmd.Pos = defs.AdvTurret, site
+			return cmd, true
+		}
+	}
+	return protocol.Command{}, false
+}
+
+// wantAdvanced reports whether it is time for one more advanced factory, with
+// n standing or on the way. It costs as much as thirty tanks, so the income
+// that pays for it has to be there first.
+func (p *Player) wantAdvanced(n int) bool {
+	extractors, factories := 0, 0
+	for _, s := range p.structs {
+		if s.owner == p.id && s.built >= 1 {
+			if isExtractor(s.def) {
+				extractors++
+			} else if s.def == defs.BotFactory || s.def == defs.VehicleFactory {
+				factories++
+			}
+		}
+	}
+	return extractors >= advExtractors && factories >= advFactories && p.budget() >= advIncome+float64(advMore*float64(n))
+}
+
+// standsAt reports whether the structure of reservation r has been started.
+func (p *Player) standsAt(r reservation) bool {
+	return slices.ContainsFunc(p.structs, func(s structure) bool {
+		return s.owner == p.id && s.def == r.def && s.dir.AngleTo(r.dir)*p.td.Radius < assistDist
+	})
+}
+
+// upgradeSite is the AI's basic extractor nearest to from that no builder is
+// on its way to replace.
+func (p *Player) upgradeSite(from mathx.Vec3) (mathx.Vec3, bool) {
+	best, least := mathx.Vec3{}, -1.0
+	for _, s := range p.structs {
+		if s.owner != p.id || s.def != defs.MetalExtractor || s.built < 1 {
+			continue
+		}
+		if d := s.dir.AngleTo(from); least < 0 || d < least {
+			if site, ok := p.canPlace(defs.AdvExtractor, s.dir); ok && !p.reservedNear(defs.AdvExtractor, s.dir, 0) {
+				best, least = site, d
+			}
+		}
+	}
+	return best, least >= 0
+}
+
+// workers is how many of the AI's builders work on structure id or are on
+// their way to help with it.
+func (p *Player) workers(id protocol.EntityID) (n int) {
+	for _, w := range p.working {
+		if w.on == id || p.helping[w.id] == id {
+			n++
+		}
+	}
+	return n
+}
