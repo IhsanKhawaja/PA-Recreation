@@ -137,9 +137,10 @@ func NewSurface(td protocol.TerrainData, loc *geo.Locator, moon bool, k int) *Su
 }
 
 // ground is the shape of the land: its radius along d, how much sky it sees,
-// and how far inland it is (0 at the shore, 1 half a cell in; negative at sea).
+// how far inland it is (0 at the shore, 1 half a cell in; negative at sea),
+// and how much it is levelled for a metal deposit, 0..1.
 // near is a cell close to d.
-func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland float64) {
+func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland, pad float64) {
 	R := s.td.Radius
 	// Look a little to the side of d, by smooth noise: straight runs wander.
 	q := d.Scale(R / 46).Add(s.off)
@@ -198,7 +199,9 @@ func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland float64) {
 	for _, x := range s.ring[s.loc.NearestFrom(d, near)] { // level ground under a metal deposit, for an extractor
 		if x >= 0 && s.metal[x] {
 			far := math.Min(15, 1.1*s.gap) // no further than ring reaches from anywhere
-			h += (s.td.Heights[x] - h) * sstep(far, far*0.45, s.td.Cells[x].Dist(d)*R)
+			k := sstep(far, far*0.5, s.td.Cells[x].Dist(d)*R)
+			h += (s.td.Heights[x] - h) * k
+			pad = math.Max(pad, k)
 		}
 	}
 	sea := s.td.SeaLevel
@@ -211,7 +214,7 @@ func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland float64) {
 	} else {
 		h = math.Min(h, sea+0.9*math.Max(inland, -0.5))
 	}
-	return h, sky, inland
+	return h, sky, inland, pad
 }
 
 // sheer is how much of the way up past height mid around a point is cliff,
@@ -271,10 +274,10 @@ func (s *Surface) bake() {
 			for j := 0; i+j <= k; j++ {
 				b, g := float64(i)/float64(k), float64(j)/float64(k)
 				d := c[t[3*f]].Scale(1 - b - g).Add(c[t[3*f+1]].Scale(b)).Add(c[t[3*f+2]].Scale(g)).Norm()
-				h, sky, inland := s.ground(d, t[3*f])
+				h, sky, inland, pad := s.ground(d, t[3*f])
 				cl := s.climate(d, h, inland)
 				w := s.cover(d, h, inland, cl)
-				h += s.relief(d, h, inland, cl, &w)
+				h += s.relief(d, h, inland, cl, &w) * (1 - pad)
 				s.pts[o], s.clim[o], s.mat[o], s.open[o] = d.Scale(h), cl, w, sky
 				o++
 			}
