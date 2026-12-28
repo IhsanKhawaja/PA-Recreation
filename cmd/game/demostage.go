@@ -145,6 +145,15 @@ var stages = []struct {
 		s.look(-62, 26, 30, -2, -4)
 		s.play(3)
 	}},
+	// A formation line held mid-drag (G15), and the same army a while after
+	// the button came up. Run them without -clean.
+	{"line", func(s *stage) { stageLine(s) }},
+	{"line-done", func(s *stage) {
+		spots := stageLine(s)
+		client.DemoLine = nil
+		s.game.Step(spots)
+		s.play(16)
+	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {
 		c := s.put(defs.Commander, s.me, 0, 0, 40, 0)

@@ -14,7 +14,8 @@ type inputState struct {
 	sel         selection
 	projected   []projectedUnit // this frame's units in screen space
 	dragging    bool            // left button is down
-	rightHold   rightHold       // right press in progress: click = orders, drag = camera rotation (CAM3)
+	rightHold   rightHold       // right press in progress: click = orders, drag = camera rotation (CAM3) or a formation line (G15)
+	line        formationDrag   // the formation line being drawn (G15)
 	rightClick  bool            // a right click (no drag) just finished: give orders this frame
 	dragStart   screenPt
 	clicks      clickTracker // double-click detection (G2)
@@ -132,7 +133,7 @@ func (a *App) handleInput(alpha float64) {
 		return
 	}
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
-		in.dragging, in.placeShown, in.landingShown = false, false, false
+		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
 		return
 	}
@@ -215,6 +216,8 @@ func (a *App) handleInput(alpha float64) {
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
+		case in.line.on:
+			in.dropLine() // a left click takes the line back
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only
 			// if the new tab offers it too.
@@ -277,6 +280,7 @@ func (a *App) handleInput(alpha float64) {
 		}
 	}
 	a.updatePatrolDrag(mouse, shift)
+	a.updateFormation(shift)
 
 	if in.rightClick { // CAM3: orders and placing-cancel fire on release, only if the mouse did not drag
 		switch {
@@ -402,6 +406,7 @@ func (a *App) drawSelection(alpha float64) {
 		}
 	}
 	a.drawPatrolDrag(alpha) // G14
+	a.drawFormation(alpha)  // G15
 	a.drawSpecialReach(alpha)
 }
 
@@ -505,7 +510,9 @@ func (a *App) drawSelectionOverlay() {
 		x := min(int32(mouse.X)+16, int32(rl.GetScreenWidth())-rl.MeasureText(msg, 16)-8)
 		rl.DrawText(msg, x, int32(mouse.Y)+16, 16, col)
 	}
-	if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
+	if a.input.line.shown {
+		rl.DrawText(a.formationHint(), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(a.formationMode()))
+	} else if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
 		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(m))
 	}
 }

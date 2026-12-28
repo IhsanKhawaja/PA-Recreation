@@ -52,6 +52,9 @@ func stageHorde(w *sim.World, terrain []protocol.TerrainData, fog bool) client.S
 	if *hordeAI {
 		g = hordeEnemyAI(staged, terrain)
 	}
+	if *hordeLine {
+		g = newHordeLines(g)
+	}
 	sun := staged.Center.Scale(0.75).Add(staged.Along.Scale(0.35)).Add(staged.Center.Cross(staged.Along).Scale(0.55)).Norm()
 	client.LookSunDir = &sun
 	for range int(*hordeWarm * sim.TickRate) {

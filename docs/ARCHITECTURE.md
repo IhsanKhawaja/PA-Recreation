@@ -136,6 +136,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   area, skipping up to 6 points the layer can't stand on or reach (nav component); no world-RNG draws.
   Client: command panel (commandpanel.go, right edge: Move Q / Attack A / Patrol P) arms an order mode; patrol is a
   press-and-drag circle painted with the surface decal ring.
+- **Formation lines (client/formation.go, G15):** a right-drag in the planet view collects points under the cursor
+  (`formationDrag`). `formationSpots` cuts the line into short pieces, leaves out those the layer can't stand on (sea,
+  cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes
+  from. `formationAssign` decides who goes where: units in line order, then swaps while the sum of squared ways gets
+  shorter. The result is one ordinary `CmdMove` or `CmdAttackMove` per unit, so the sim knows nothing about lines.
 - **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
   (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
   target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
@@ -651,7 +656,8 @@ without the client importing the sim.
   - *Guards (AI-5, `guard.go`):* once the AI has found an enemy launcher it keeps one orbital fighter at home, and
     two for every enemy satellite it has seen in the last 5 minutes (6 at most). It builds its own launcher for
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
-    satellite (4,000) in 14 s; before, the AI had as many fighters as armed enemies in sight, and they came late.
+    satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
+    minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.
