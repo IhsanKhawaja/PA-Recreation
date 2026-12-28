@@ -1593,3 +1593,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** the first blast was invisible: the 90 units it killed had used up the room for effects before its cloud came. A fresh review found that a rich AI took the silo for an advanced factory and built it, and that a commander selected together with a silo launched the missile under the Uber Cannon's name; fixed, with tests. One planet at a time, and the AI has neither the missile nor the defence.
 - **Also tried:** the AI with a radar and artillery lost 53 of 80 games to the AI without, so that stays out.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 14:20 — TP-3: the computer opponent's armies on other planets
+- **Session/branch:** ai/gates (cloud thread)
+- **What was built:** Two computer opponents that settle the same moon now fight over it: they send groups through teleporters, and bring them home when they are done.
+- **What worked:** The rules the waves already had (go only when stronger, gather first, pull back when losing) fit here as they are.
+- **What went wrong:** Nothing big. Keeping a pair linked all the time would have cost as much energy as a third of the factories, so it links it only when somebody goes through.
+- **How I steered / corrected the agent:** none, overnight round.

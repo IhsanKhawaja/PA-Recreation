@@ -28,6 +28,7 @@ type outpost struct {
 	walkFrom int32               // cell walk was computed from (-1: none yet)
 	walk     []float64           // land walk from walkFrom (see landDistances)
 	sent     []protocol.EntityID // landers sent here, by ID
+	army     sortie              // the AI's army here (gates.go)
 
 	// Rebuilt by observe on every Think.
 	structs    []structure          // all structures on the body, any owner, by ID
@@ -55,6 +56,8 @@ func (p *Player) AddTerrain(td protocol.TerrainData) {
 func (o *outpost) reset(tick uint64) {
 	o.structs, o.builders = o.structs[:0], o.builders[:0]
 	o.fabs, o.extractors, o.turrets, o.anchor = 0, 0, 0, mathx.Vec3{}
+	o.army.old, o.army.troops = o.army.troops, o.army.old[:0]
+	o.army.foes = o.army.foes[:0]
 	o.reserved = slices.DeleteFunc(o.reserved, func(r reservation) bool { return r.until <= tick })
 }
 
@@ -85,6 +88,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 	if d.Kind == protocol.DefStructure {
 		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
 	}
+	o.observeTroop(u, d, p.id)
 	if u.Owner != p.id {
 		return
 	}
@@ -168,7 +172,20 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	for i := range p.others {
 		o := &p.others[i]
 		for _, b := range o.builders {
-			def, dir, ok := p.outpostBuild(o, b.Pos.Norm())
+			if cmd, ok := p.finishGate(&b, o.td.Body, &o.reserved); ok {
+				cmds = append(cmds, cmd)
+				continue
+			}
+			var def protocol.DefID
+			var dir mathx.Vec3
+			ok := false
+			if buildsGates(b.Def) && p.wantGate(o) {
+				def = defs.Teleporter
+				dir, ok = p.gateSite(o, b.Pos.Norm())
+			}
+			if !ok {
+				def, dir, ok = p.outpostBuild(o, b.Pos.Norm())
+			}
 			if !ok {
 				continue
 			}

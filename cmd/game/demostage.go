@@ -325,6 +325,35 @@ var stages = []struct {
 		s.look(-10, 62, -118, 8, 6)
 		s.play(2.2)
 	}},
+	// 500 Scrappers on their way through four pairs of teleporters under 100
+	// loaded transports, to time (docs/measure).
+	{"crossing", func(s *stage) {
+		var cmds []protocol.Command
+		var army [4][]protocol.EntityID
+		for i := range 4 {
+			x := float64(i)*70 - 105
+			near, far := s.put(defs.Teleporter, s.me, x, -30, x, -200), s.put(defs.Teleporter, s.me, x, 110, x, 300)
+			s.put(defs.AdvPlant, s.me, x-10, 240, 0, 0)
+			cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdLink, Units: []protocol.EntityID{near}, Target: far})
+			for j := range 125 {
+				army[i] = append(army[i], s.put(defs.BotRaider, s.me, x-30+float64(j%10)*6.5, -65-float64(j/10)*6.5, x, -30))
+			}
+			cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdTeleport, Units: army[i], Target: near})
+		}
+		s.w.Player(s.me).Energy.Stored = 45000
+		var fleet []protocol.EntityID
+		for i := range 100 {
+			x, z := float64(i%10)*22-100, float64(i/10)*22+140
+			tr, load := s.put(defs.OrbitalTransport, s.me, x, z, x, -200), s.put(defs.VehicleTank, s.me, x, z, x, -200)
+			cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdLoad, Units: []protocol.EntityID{tr}, Target: load})
+			fleet = append(fleet, tr)
+		}
+		s.game.Step(cmds)
+		s.play(1)
+		s.order(protocol.CmdUnload, s.me, 0, -260, fleet...)
+		s.look(-20, 95, -190, 60, 45)
+		s.play(1.5)
+	}},
 	// A commander going up, with both armies around it (R3).
 	{"blast", func(s *stage) {
 		c := s.put(defs.Commander, s.me, 0, 0, 40, 0)
