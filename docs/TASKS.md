@@ -578,11 +578,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up: the lineup (`-demo-lineup`) showed no models in the detailed looks.
   - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
     - [ ] Follow-up: builders on patrol reclaim by themselves in PA; shots don't hurt wrecks yet; the commander leaves none.
+  - [x] **Advanced (T2) bots and vehicles** 🔒👁. Riggers and Wrenches build their class's advanced factory (B). It makes the Foreman or Gantry, which build the Advanced Extractor (on top of a basic one), Energy Plant and Laser Tower, and the Mauler, Longshot, Warhammer, Siegebreaker and Juggernaut. The AI starts on it at 130 metal per second, or with a big stockpile. `-demo-stage advanced`, `-demo-stage parade -demo-parade <ids>`.
+    - [ ] Follow-up: few AI matches reach that income (3 of 80 AIs). Starting at 80 came to 43 of 80, but lost 8 games of 80 that the AI would have won, against an AI without the tier.
+    - [ ] Follow-up: both barrels of the Warhammer flash at every shot; the Siegebreaker's feet don't fold when it drives.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
   - R3: the Uber Cannon fires only on command, like PA's. The shot goes in front of the commander's orders, and it carries on with them afterwards. The main gun no longer hits aircraft (PA_UNITS R3).
   - R3: the commander's death explosion hurts its own side too. The AI uses its cannon on groups, keeping 10,000 energy in reserve.
   - R5: the "sight ranges, all units" ask is settled with PA's vision radii now that radar exists. With `VisionScale` everything still sees farther than it shoots, artillery excepted.
+  - T2: names are ours (Foreman, Gantry, Mauler, Longshot, Warhammer, Siegebreaker, Juggernaut), numbers PA's. The basic extractor works until the advanced one on top of it is done. One weapon a unit, so PA's second weapons (torpedoes, missile defence) are left out. Weapons that shoot farther than their unit sees (the Siegebreaker, and now the Artillery Turret) aim by themselves only at what somebody sees or radar finds.
   - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
   - R5: the Artillery Turret (PA's Pelter) came along, since radar and artillery belong together.

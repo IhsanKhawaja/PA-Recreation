@@ -107,11 +107,13 @@ var lookLive *lookRenderer
 
 // lookBuildPoint is where a factory's beams meet, in its model frame.
 var lookBuildPoint = map[protocol.DefID]mathx.Vec3{
-	"vehicle_factory":  {Y: 0.2, Z: 0.62},
-	"bot_factory":      {Y: 0.32, Z: 0.1},
-	"air_factory":      {X: 0.02, Y: 0.28, Z: 0.16},
-	"naval_factory":    {Y: 0.12, Z: 0.2},
-	"orbital_launcher": {Y: 0.9},
+	"vehicle_factory":     {Y: 0.2, Z: 0.62},
+	"bot_factory":         {Y: 0.32, Z: 0.1},
+	"air_factory":         {X: 0.02, Y: 0.28, Z: 0.16},
+	"naval_factory":       {Y: 0.12, Z: 0.2},
+	"orbital_launcher":    {Y: 0.9},
+	"bot_factory_adv":     {Y: 0.32, Z: 0.1},
+	"vehicle_factory_adv": {Y: 0.2, Z: 0.62},
 }
 
 // lookRestPitch is how far up a detailed model's guns point at rest,

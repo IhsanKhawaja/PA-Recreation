@@ -22,6 +22,11 @@ import (
 // shortcut, as in the other demos), gives its orders and plays a few seconds.
 var stageFlag = flag.String("demo-stage", "", "staged combat scene, with -ai=false -fog=false: "+strings.Join(stageNames(), ", "))
 
+var (
+	paradeFlag = flag.String("demo-parade", "commander", "with -demo-stage parade: the def IDs to show, separated by commas")
+	paradeTurn = flag.Float64("demo-parade-turn", 15, "with -demo-stage parade: degrees the camera stands to the left of straight ahead (180: from behind)")
+)
+
 // stage places things around the middle of an open stretch of ground: x to
 // the right, z away from the camera's side, in world units.
 type stage struct {
@@ -64,6 +69,33 @@ var stages = []struct {
 	name string
 	run  func(*stage)
 }{
+	// A close look at the defs named by -demo-parade, side by side.
+	{"parade", func(s *stage) {
+		ids := strings.Split(*paradeFlag, ",")
+		x, tall := 0.0, 0.0
+		at := make([]float64, len(ids))
+		for i, id := range ids {
+			d := defs.Get(protocol.DefID(id))
+			if d == nil {
+				fmt.Fprintf(os.Stderr, "demo-parade: no def %q\n", id)
+				return
+			}
+			if i > 0 {
+				x += 1.35 * d.Radius
+			}
+			at[i] = x
+			x += 1.35 * d.Radius
+			tall = max(tall, d.Radius)
+		}
+		mid := (x - 1.35*defs.Get(protocol.DefID(ids[0])).Radius) / 2
+		for i, id := range ids {
+			s.put(protocol.DefID(id), s.me, at[i]-mid, 0, at[i]-mid-60, -100)
+		}
+		k := *paradeTurn * math.Pi / 180
+		d := max(1.15*mid, 2.6*tall) + 1.5*tall
+		s.look(-d*math.Sin(k), 1.1*tall+0.35*d, -d*math.Cos(k), 0, 0)
+		s.play(0.2)
+	}},
 	// Lobbers shell a packed column over a line of Bulwarks while two Anvils
 	// bomb its other end (R2b).
 	{"barrage", func(s *stage) {
@@ -123,6 +155,25 @@ var stages = []struct {
 		s.order(protocol.CmdMove, s.enemy, 0, 0, tanks...)
 		s.look(-190, 250, 60, 90, 0)
 		s.play(1)
+	}},
+	// Advanced units with their fabricator attacking a base behind towers.
+	{"advanced", func(s *stage) {
+		var army []protocol.EntityID
+		for i := range 3 {
+			z := float64(i)*26 - 26
+			army = append(army, s.put(defs.VehicleFlame, s.me, 20, z, 200, z), s.put(defs.VehicleAssault, s.me, -4, z-9, 200, z), s.put(defs.VehicleAssault, s.me, -6, z+8, 200, z),
+				s.put(defs.BotAssault, s.me, 6, z, 200, z), s.put(defs.BotAssault, s.me, 14, z+12, 200, z))
+		}
+		army = append(army, s.put(defs.VehicleMortar, s.me, -40, -16, 200, 0), s.put(defs.VehicleMortar, s.me, -40, 14, 200, 0), s.put(defs.BotSniper, s.me, -26, 2, 200, 0), s.put(defs.BotSniper, s.me, -27, 26, 200, 0))
+		s.put(defs.AdvTurret, s.enemy, 112, -20, 0, 0)
+		s.put(defs.AdvTurret, s.enemy, 112, 24, 0, 0)
+		s.put(defs.AdvBotFactory, s.enemy, 160, 0, 0, 0)
+		for i := range 16 {
+			s.put(defs.VehicleTank, s.enemy, 90+float64(i%4)*12, float64(i/4)*18-27, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 160, 0, army...)
+		s.look(-92, 44, -42, 40, 4)
+		s.play(3.2)
 	}},
 	// The morning after: builders taking metal out of a battlefield (R6).
 	{"wrecks", func(s *stage) {
