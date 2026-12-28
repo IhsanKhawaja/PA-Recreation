@@ -1000,7 +1000,7 @@ var All = []Def{
 	{
 		ID: BotTitanFrame, Name: "Colossus", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "w",
-		Radius: 20, MaxHealth: 60000, Cost: cost(30000, 0), Becomes: BotTitan, VisionRadius: 100,
+		Radius: 23, MaxHealth: 60000, Cost: cost(30000, 0), Becomes: BotTitan, VisionRadius: 100,
 	},
 	{
 		ID: VehicleTitanFrame, Name: "Behemoth", Advanced: true, Kind: structure, Layer: land,
@@ -1018,7 +1018,7 @@ var All = []Def{
 	{
 		ID: BotTitan, Name: "Colossus", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere,
-		Radius:  20, MaxHealth: 60000, Speed: 13, TurnRate: math.Pi / 3, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Radius:  23, MaxHealth: 60000, Speed: 11, TurnRate: math.Pi / 3, ArriveDist: arriveStd, Cost: cost(30000, 0),
 		Weapon: Weapon{Damage: 8000, Range: 90, Reload: 5, ProjectileSpeed: 100, TargetLayers: surface, Splash: 8000, SplashRadius: 140, SplashFull: 80, Stomp: true,
 			Muzzle: Muzzle{Height: 10}},
 		Blast:        Blast{Damage: 5000, Radius: 60, Full: 30},

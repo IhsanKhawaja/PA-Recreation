@@ -1282,12 +1282,12 @@ func gateBlock(c colorClass, deg, long, deep float64) modelPart {
 // titanBot is the Colossus: a low hull with a small cabin, slung between six
 // legs with their knees above its deck. It has no gun.
 var titanBot = cat(
-	spiderLeg(grpLegL, 0.48, 0.52, 40),
-	spiderLeg(grpLegR, 0.48, -0.02, 90),
-	spiderLeg(grpLegL, 0.48, -0.56, 140),
-	spiderLeg(grpLegR, -0.48, 0.52, -40),
-	spiderLeg(grpLegL, -0.48, -0.02, -90),
-	spiderLeg(grpLegR, -0.48, -0.56, -140),
+	spiderLeg(grpLegR, 0.48, 0.52, 40),
+	spiderLeg(grpLegRM, 0.48, -0.02, 90),
+	spiderLeg(grpLegRB, 0.48, -0.56, 140),
+	spiderLeg(grpLegL, -0.48, 0.52, -40),
+	spiderLeg(grpLegLM, -0.48, -0.02, -90),
+	spiderLeg(grpLegLB, -0.48, -0.56, -140),
 	[]modelPart{
 		box(colDark, v(0, 0.74, -0.12), v(0.62, 0.2, 1.4)),
 		box(colTeam, v(0, 0.98, -0.13), v(0.8, 0.3, 1.3)),
@@ -1302,7 +1302,7 @@ var titanBot = cat(
 )
 
 // spiderLeg is a leg of the Colossus from its hip at (x, z), deg degrees to the
-// right of forward, that steps with group g's others: three parts.
+// right of forward, as group g: three parts.
 func spiderLeg(g partGroup, x, z, deg float64) []modelPart {
 	s, c := math.Sincos(deg * math.Pi / 180)
 	at := func(out, y float64) mathx.Vec3 { return v(x+out*s, y, z+out*c) }

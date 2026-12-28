@@ -32,6 +32,10 @@ const (
 	grpTurret2                  // a second turret (destroyer aft)
 	grpBarrel2                  // its guns (child of grpTurret2)
 	grpRotor                    // each part spins about its own mesh Y axis
+	grpLegRM                    // six-legged units: the right middle leg (the front ones are grpLegL and grpLegR)
+	grpLegRB                    // right back
+	grpLegLM                    // left middle
+	grpLegLB                    // left back
 	grpArm                      // builder arms and cranes: swing or slide while building
 	numGroups
 )
@@ -42,6 +46,7 @@ var groupParent = [numGroups]partGroup{
 	grpBody: grpBody, grpBase: grpBase, grpLegL: grpLegL, grpLegR: grpLegR,
 	grpTurret: grpBody, grpBarrel: grpTurret, grpTurret2: grpBody, grpBarrel2: grpTurret2,
 	grpRotor: grpBody, grpArm: grpBody,
+	grpLegRM: grpLegRM, grpLegRB: grpLegRB, grpLegLM: grpLegLM, grpLegLB: grpLegLB,
 }
 
 // isBarrel reports whether parts of group g are guns.
@@ -430,7 +435,7 @@ func computePose(m *model, in animInput, out *animPose) {
 	case motionSpider:
 		out.gait = gaitOf(in, r)
 		body = out.gait.body(bp)
-		for i, g := range [...]partGroup{grpLegL, grpLegR} { // each three legs that step together
+		for i, g := range spiderGroups {
 			at, _ := out.gait.step(i, mathx.Vec3{})
 			out.group[g] = translate(at)
 		}
