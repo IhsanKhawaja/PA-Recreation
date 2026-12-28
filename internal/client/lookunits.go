@@ -502,11 +502,11 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 	rl.DrawRenderBatchActive()
 	rl.ColorMask(false, false, false, false)
 	r.flushUnitDepth(0)
-	r.drawFlora(planet, &r.depthInst.Material)
+	r.drawFlora(planet, &r.depthInst.Material, 0)
 	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
 	r.flushUnitDepth(0)
-	r.drawFlora(planet, &r.depthInst.Material)
+	r.drawFlora(planet, &r.depthInst.Material, 0)
 	rl.EnableDepthMask()
 }
 

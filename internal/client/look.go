@@ -715,7 +715,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	r.drawSpots(pm, center, a.unitR)
 	if pm.body == a.focus && !a.skips("plants") {
 		r.drawProps(center, nil, r.q == QualityHigh)
-		r.drawFlora(center, nil)
+		r.drawFlora(center, nil, 0)
 	}
 }
 
@@ -799,7 +799,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 			if i == 0 {
 				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
 			}
-			r.drawFlora(planet, &r.depthInst.Material)
+			r.drawFlora(planet, &r.depthInst.Material, i)
 		}
 		r.flushUnitDepth(i)
 		r.fx.drawChunks(r, &r.depthInst.Material)
