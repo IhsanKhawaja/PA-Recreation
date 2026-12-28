@@ -1356,3 +1356,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Worked:** a ring 9 pixels wide had 80 points, each found on the ground separately. Rings and lines now get only the points that show at their distance (never more than 0.4 pixels off in a window 700 pixels high, about one on a 4K screen), all cores find them, and the sight outline of more than 40 units is worked out in the background (`internal/client/decalcrowd.go`, `visionoutlinedraw.go`).
 - **Also:** the timing report says how many triangles each part draws, and `-perf-skip` leaves parts out, which is the only way to see what each costs the graphics card.
 - **Steering:** none during the task.
+
+## 2026-12-28 - High eases off when a battle gets too big
+- **Task:** fourth fix after the horde test. High draws up to four scene pixels per window pixel. In a fight between 1,000 titan-size units that made the graphics card the limit: 52 FPS, against 81 with one for one (M5 Pro).
+- **Worked:** when frames come later than 60 a second, High draws fewer extra pixels (steps of a quarter, down to one for one), and takes them back when there is time (`internal/client/easeoff.go`). Units, light and effects stay the same; edges are a little less smooth meanwhile. If fewer pixels do not help, the processor is what is slow, and they come straight back.
+- **Limits:** with a frame rate cap a frame never tells how much room is left, so going back up is a try. A miss costs about a fifth of a second and is tried half as often each time.
+- **Steering:** none during the task.

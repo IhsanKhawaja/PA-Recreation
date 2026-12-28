@@ -117,6 +117,7 @@ type lookRenderer struct {
 
 	shadowRT [2]rl.RenderTexture2D
 	post     *lookPost
+	ease     easeOff
 	focus    mathx.Vec3 // world point the camera looks at
 	dist     float64
 	clock    float64
@@ -361,6 +362,9 @@ const lookPixels = 1280 * 800 * 4
 func (r *lookRenderer) sceneScale() float64 {
 	if r.scale > 0 {
 		return r.scale
+	}
+	if r.ease.scale > 0 {
+		return r.ease.scale
 	}
 	return lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight())
 }
@@ -854,6 +858,16 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	}
 	r.drawShadowMaps(a, alpha)
 	a.perf.lap(perfShadow)
+	if g := a.settings.Graphics; r.scale == 0 && !a.exactTiming() {
+		slowest := 0.0
+		if g.FPSCap > 0 {
+			slowest = 1000 / float64(g.FPSCap)
+		}
+		if hz := rl.GetMonitorRefreshRate(rl.GetCurrentMonitor()); g.VSync && hz > 0 {
+			slowest = max(slowest, 1000/float64(hz))
+		}
+		r.ease.next(1000*float64(rl.GetFrameTime()), lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight()), g.VSync || g.FPSCap > 0, slowest)
+	}
 	r.post.begin(r.sceneScale())
 }
 
