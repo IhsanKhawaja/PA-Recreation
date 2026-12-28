@@ -483,12 +483,12 @@ The titans (same day, same source):
 
 | Ours | PA (page id) | Metal | HP | Speed | Turn | Weapon | Death blast |
 |---|---|---|---|---|---|---|---|
-| Colossus | titan_bot (Atlas) | 30,000 | 60,000 | 13 | 60°/s | stomp every 5 s: 8000 to all within 80, falling to nothing at 140 | 5000 within 60 |
+| Colossus | titan_bot (Atlas) | 30,000 | 60,000 | 11 | 60°/s | stomp every 5 s: 8000 to all within 80, falling to nothing at 140 | 5000 within 60 |
 | Behemoth | titan_vehicle (Ares) | 30,000 | 50,000 | 10 | 30°/s | four shells of 800 every 3.35 s, range 400, splash 15 | 5000 within 70 |
 | Thunderhead | titan_air (Zeus) | 30,000 | 12,000 | 30 | 50°/s | 1500 every 1.8 s, range 100, 500 splash within 50, 10,000 energy a bolt | 5000 within 70 |
 
-The advanced fabricator of the class builds its titan in place, as in PA. Where ours differ: the Colossus walks up to 90
-before it stomps (PA's range is 135, where the stomp does next to nothing), the Behemoth's three small turrets are left
+The advanced fabricator of the class builds its titan in place, as in PA. Where ours differ: the Colossus is a little
+bigger and slower (11, not 13) and walks up to 90 before it stomps (PA's range is 135, where the stomp does next to nothing), the Behemoth's three small turrets are left
 out (one weapon a unit), and the Thunderhead's bolt flies at 240 instead of striking at once, so that it can be seen.
 Helios (orbital), Ragnarok (the bomb building) and the Colonel are not in.
 

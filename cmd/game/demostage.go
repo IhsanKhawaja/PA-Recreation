@@ -259,17 +259,14 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 110, 0, ids...)
 		s.look(24, 92, -112, 44, 2)
 	}},
-	// A Colossus on the march with tanks beside it.
+	// A Colossus walking past, seen from the side, up to a tank.
 	{"colossus", func(s *stage) {
-		id := s.put(defs.BotTitan, s.me, -62, 14, 80, -10)
-		var tanks []protocol.EntityID
-		for i := range 3 {
-			tanks = append(tanks, s.put(defs.VehicleTank, s.me, -34-float64(i)*22, -34, 80, -50))
-		}
-		s.order(protocol.CmdMove, s.me, 120, -18, id)
-		s.order(protocol.CmdMove, s.me, 60, -52, tanks...)
-		s.look(42, 24, -92, -8, 4)
-		s.play(0.5)
+		id := s.put(defs.BotTitan, s.me, -50, 6, 80, 6)
+		s.order(protocol.CmdMove, s.me, 130, 6, id)
+		s.put(defs.VehicleTank, s.me, 56, -32, -80, -60)
+		s.look(2, 24, -126, 2, 0)
+		client.StageCam[1] = client.StageCam[1].Add(client.StageCam[1].Norm().Scale(11)) // its middle, not the grass
+		s.play(0.7)
 	}},
 	// A Colossus stamping on an outpost, and on those who come to its help.
 	{"stomp", func(s *stage) {

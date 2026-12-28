@@ -8,20 +8,19 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Six-legged units. They walk as insects do, on tripods: the front and back
-// legs of one side step together with the middle one of the other, so three
-// feet are always down, and a foot that is down stays where it is on the
-// ground while the body moves over it, also when the unit turns. The detailed
-// models bend each leg to where its foot is (lookgen.Legs), on the ground as
-// it is drawn; the Classic ones move three legs at a time.
+// Six-legged units. Their legs step one after another, one or two in the air at
+// a time, and a foot that is down stays where it is on the ground while the body
+// moves over it, also when the unit turns. The detailed models bend each leg to
+// where its foot is (lookgen.Legs), on the ground as it is drawn; the Classic
+// ones only move their legs as they are.
 
 // sixLegged are the units that walk like this.
 var sixLegged = map[protocol.DefID]bool{"titan_bot": true}
 
 const (
 	spiderSteps  = 3    // times each leg steps in one walk cycle (strideRadii)
-	spiderDown   = 0.58 // part of a step's time its foot is on the ground
-	spiderLift   = 0.26 // how high a foot is raised, radii
+	spiderDown   = 0.72 // part of a step's time its foot is on the ground
+	spiderLift   = 0.28 // how high a foot is raised, radii
 	spiderSpeed  = 0.15 // speed (radii/s) from which steps are full size
 	stompEvery   = 5.0  // seconds between the Colossus's stomps (sim/defs)
 	stompRear    = 0.8  // seconds the front legs take to go up before the next one
@@ -29,6 +28,14 @@ const (
 	stompSink    = 0.2  // how far the body drops into its legs then, radii
 	stompRearing = 0.5  // how high the front feet go, radii
 )
+
+// spiderTurn is when each leg (as in lookgen.Legs) takes its step, as a part of
+// a step's time: a wave runs down each side from front to back, the sides half a
+// step apart, so that the legs go one after another and never bump.
+var spiderTurn = [lookgen.NumLegs]float64{0, 2.0 / 6, 4.0 / 6, 3.0 / 6, 5.0 / 6, 1.0 / 6}
+
+// spiderGroups are the Classic model's legs in the same order.
+var spiderGroups = [lookgen.NumLegs]partGroup{grpLegR, grpLegRM, grpLegRB, grpLegL, grpLegLM, grpLegLB}
 
 // gait is what a six-legged unit's legs are doing.
 type gait struct {
@@ -94,16 +101,16 @@ func (a *unitAnim) stepRear(v *unitView, dt float64) {
 // body is the transform of the hull, which tips about pivot.
 func (g *gait) body(pivot mathx.Vec3) affine {
 	s, c := math.Sincos(2 * math.Pi * g.cycle)
-	up := 0.014*g.amount*(2*s*s-1) + 0.05*ease(g.rear) - g.sink
-	roll := rotateAbout(pivot, mathx.V3(0, 0, 1), 0.012*g.amount*c)
-	pitch := rotateAbout(pivot, mathx.V3(1, 0, 0), 0.35*g.sink-0.15*ease(g.rear))
+	up := 0.012*g.amount*(2*s*s-1) + 0.05*ease(g.rear) - g.sink
+	roll := rotateAbout(pivot, mathx.V3(0, 0, 1), 0.014*g.amount*c)
+	pitch := rotateAbout(pivot, mathx.V3(1, 0, 0), 0.008*g.amount*s+0.35*g.sink-0.15*ease(g.rear))
 	return translate(mathx.V3(0, up, 0)).then(roll).then(pitch)
 }
 
 // step is where the foot of leg i (as in lookgen.Legs) is compared to its rest
 // place p in the unit frame, and how far it is off the ground, 0..1.
 func (g *gait) step(i int, p mathx.Vec3) (off mathx.Vec3, air float64) {
-	at := g.cycle + 0.5*float64(i%2)
+	at := g.cycle - spiderTurn[i]
 	at -= math.Floor(at)
 	// Where p's ground is when the body still has part u of a step's way to go
 	// to stand right over it.

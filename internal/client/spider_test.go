@@ -14,7 +14,7 @@ import (
 var spiderLegs = lookgen.Colossus(lookgen.LOD2).Legs
 
 // A walking, turning unit's feet stay where they are on the ground while they
-// are down, and three or more of the six always are.
+// are down, and four or more of the six always are.
 func TestSpiderFeetStayPut(t *testing.T) {
 	const r, dt = 20.0, 1.0 / 120
 	for _, c := range []struct{ speed, turn float64 }{{13, 0}, {13, 0.4}, {13, -0.4}, {0, 1}, {6, 0.2}, {-13, 0}, {-8, -0.3}} {
@@ -50,7 +50,7 @@ func TestSpiderFeetStayPut(t *testing.T) {
 				}
 				was[i], down[i] = at, air == 0
 			}
-			if standing < lookgen.NumLegs/2 {
+			if standing < lookgen.NumLegs-2 {
 				t.Fatalf("speed %v turn %v: %d feet down", c.speed, c.turn, standing)
 			}
 		}
@@ -202,6 +202,39 @@ func TestSpiderLegKeptUpright(t *testing.T) {
 			if p.P.Y < want[0] || p.P.Y > want[1] {
 				t.Fatalf("group %d has a corner at height %.2f, want within %v", g, p.P.Y, want)
 			}
+		}
+	}
+}
+
+// The legs step one after another, not in sets, and neighbors keep clear of each
+// other all the while.
+func TestSpiderStepsStaggered(t *testing.T) {
+	const r = 23.0
+	var began []int
+	var up [lookgen.NumLegs]bool
+	for k := range 1200 { // one step of each leg, after one to start from
+		g := gaitOf(animInput{speed: 11, walk: math.Mod(float64(k)/600/spiderSteps, 1), fired: longAgo}, r)
+		var at [lookgen.NumLegs]mathx.Vec3
+		for i, p := range spiderLegs.Foot {
+			off, air := g.step(i, p)
+			at[i] = p.Add(off)
+			if air > 0 && !up[i] && k >= 600 {
+				began = append(began, k-600)
+			}
+			up[i] = air > 0
+		}
+		for _, n := range [][2]int{{0, 1}, {1, 2}, {3, 4}, {4, 5}} {
+			if d := math.Hypot(at[n[0]].X-at[n[1]].X, at[n[0]].Z-at[n[1]].Z); d < 0.6 {
+				t.Fatalf("feet %v are %.2f radii apart", n, d)
+			}
+		}
+	}
+	if len(began) != lookgen.NumLegs {
+		t.Fatalf("%d steps begun in one round", len(began))
+	}
+	for i, k := range began {
+		if next := began[(i+1)%len(began)]; (next-k+600)%600 < 90 {
+			t.Errorf("steps begin %d and %d hundredths of a round in", k/6, next/6)
 		}
 	}
 }
