@@ -3,6 +3,7 @@ package client
 import (
 	"math"
 	"slices"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -146,6 +147,7 @@ func (s shotInfo) landing(at, target mathx.Vec3, radius float64, ok bool) mathx.
 type lookFX struct {
 	shader   lookShader
 	quad     rl.Mesh
+	sheet    rl.Mesh // the same as a grid, for marks so large that the ground curves under them
 	keep     []any
 	right    int32
 	up       int32
@@ -161,6 +163,7 @@ type lookFX struct {
 	shots    map[protocol.ProjectileID]shotInfo
 	mats     []rl.Matrix
 	order    []fxOrder
+	sheets   []rl.Matrix // the large marks on the ground
 	high     []rl.Matrix // what is above the clouds, when the camera is below them
 	cover    []float64   // how much of the window each large puff covers
 	rng      uint64
@@ -182,7 +185,7 @@ func newLookFX(q Quality) *lookFX {
 }
 
 func (f *lookFX) load(q Quality) (err error) {
-	if f.shader, err = newLookShader(lookFXVS, lookFS(q, lookLib, lookFXFS)); err != nil {
+	if f.shader, err = newLookShader(strings.ReplaceAll(lookFXVS, "SHEET", glf(sheetSize)), lookFS(q, lookLib, strings.ReplaceAll(lookFXFS, "SHEET", glf(sheetSize)))); err != nil {
 		return err
 	}
 	f.right, f.up = rl.GetShaderLocation(f.shader.Shader, "camRight"), rl.GetShaderLocation(f.shader.Shader, "camUp")
@@ -191,6 +194,20 @@ func (f *lookFX) load(q Quality) (err error) {
 	mesh := &rl.Mesh{VertexCount: 4, TriangleCount: 2, Vertices: &pos[0], Indices: &idx[0]}
 	rl.UploadMesh(mesh, false)
 	f.quad, f.keep = *mesh, []any{pos, idx}
+	const n = 16
+	var gridPos []float32
+	var gridIdx []uint16
+	for y := range n + 1 {
+		for x := range n + 1 {
+			gridPos = append(gridPos, float32(2*x)/n-1, float32(2*y)/n-1, 0)
+			if i := uint16(y*(n+1) + x); x < n && y < n {
+				gridIdx = append(gridIdx, i, i+1, i+n+2, i, i+n+2, i+n+1)
+			}
+		}
+	}
+	grid := &rl.Mesh{VertexCount: int32(len(gridPos) / 3), TriangleCount: int32(len(gridIdx) / 3), Vertices: &gridPos[0], Indices: &gridIdx[0]}
+	rl.UploadMesh(grid, false)
+	f.sheet, f.keep = *grid, append(f.keep, gridPos, gridIdx)
 	for i := range f.chunkM {
 		if i == 3 {
 			f.chunkM[i] = uploadLook(lookgen.Rock(5, lookgen.LOD2))
@@ -249,6 +266,9 @@ func (f *lookFX) add(p puff) {
 	}
 	if p.kind == fxScorch { // they lie there longest: a battle's would leave no room for anything else
 		p.life *= max(0.1, f.thin(f.rank))
+	}
+	if (p.kind == fxRing || p.kind == fxScorch) && max(p.s0, p.s1) > sheetSize {
+		p.axis = p.p.Norm() // the slope of one spot would lift a large mark's far side into the air
 	}
 	p.rank = f.rank
 	f.ranks[p.rank]++
@@ -1141,10 +1161,14 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 		}
 		return 0
 	})
-	f.mats, f.high = f.mats[:0], f.high[:0]
+	f.mats, f.high, f.sheets = f.mats[:0], f.high[:0], f.sheets[:0]
 	ceiling, show := a.look.clouds(a, alpha)
 	center := a.bodyPos(a.focus, alpha)
 	for _, o := range f.order {
+		if k := fxKind(o.m.M12); (k == fxRing || k == fxScorch) && o.m.M3 > sheetSize {
+			f.sheets = append(f.sheets, o.m)
+			continue
+		}
 		if show > 0 && mathx.V3(float64(o.m.M0), float64(o.m.M1), float64(o.m.M2)).Dist(center) > ceiling {
 			f.high = append(f.high, o.m)
 			continue
@@ -1155,10 +1179,17 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 	rl.SetShaderValue(f.shader.Shader, f.up, v3f(up), rl.ShaderUniformVec3)
 }
 
-func (f *lookFX) draw()     { f.drawQuads(f.mats) }
-func (f *lookFX) drawHigh() { f.drawQuads(f.high) }
+// sheetSize is the size from which a mark on the ground is bent to it.
+const sheetSize = 20.0
 
-func (f *lookFX) drawQuads(mats []rl.Matrix) {
+func (f *lookFX) draw() {
+	f.drawQuads(f.sheet, f.sheets) // on the ground, so under everything
+	f.drawQuads(f.quad, f.mats)
+}
+
+func (f *lookFX) drawHigh() { f.drawQuads(f.quad, f.high) }
+
+func (f *lookFX) drawQuads(mesh rl.Mesh, mats []rl.Matrix) {
 	if len(mats) == 0 {
 		return
 	}
@@ -1166,7 +1197,7 @@ func (f *lookFX) drawQuads(mats []rl.Matrix) {
 	rl.DisableDepthMask()
 	rl.DisableBackfaceCulling()
 	rl.BeginBlendMode(rl.BlendAlphaPremultiply)
-	rl.DrawMeshInstanced(f.quad, f.shader.mat.Material, mats, len(mats))
+	rl.DrawMeshInstanced(mesh, f.shader.mat.Material, mats, len(mats))
 	rl.EndBlendMode()
 	rl.EnableBackfaceCulling()
 	rl.EnableDepthMask()
