@@ -277,6 +277,7 @@ type contact struct {
 	layer     protocol.Layer
 	structure bool
 	hp, dps   float64
+	owner     protocol.PlayerID
 }
 
 // canHit reports whether def's weapon can hit something on layer l.
@@ -327,12 +328,12 @@ type Player struct {
 	eyes          []eye      // the AI's own units and how far they see, rebuilt on every Think (fog.go)
 
 	// Fog of war memory (G7, fog.go).
-	starts    []mathx.Vec3 // every player's start position on body 1 (SetStarts), index = ID-1
-	guessed   bool         // the enemy start has been put into memory (once)
-	memCmdr   contact      // where the enemy commander was last seen (or the enemy start)
-	memOK     bool         // memCmdr is still believed (not looked at and found empty)
-	lastKnown mathx.Vec3   // the last memCmdr position, where a search starts
-	searched  []bool       // per td.MetalSpots entry: looked at since the commander was last seen
+	starts    []mathx.Vec3      // every player's start position on body 1 (SetStarts), index = ID-1
+	guessed   bool              // the enemy starts have been put into memory (once)
+	rivals    []rival           // what it knows of every enemy player, by ID (rivals.go)
+	prey      protocol.PlayerID // the rival it attacks
+	lastKnown mathx.Vec3        // where the last rival it attacked was believed to be: where a search starts
+	searched  []bool            // per td.MetalSpots entry: looked at since the commander was last seen
 	// enemyCmdr (below) is the enemy commander seen now, else remembered;
 	// haveEnemy says it is set; seeCmdr says it is in this snapshot, so it
 	// can be attacked by ID.
@@ -347,9 +348,9 @@ type Player struct {
 	fabs        int // finished + queued fabricators
 	fabsReady   int // finished fabricators
 	mine        map[protocol.DefID]int
-	enemies     []contact    // enemy units and structures on the AI's body, by ID
-	ghosts      []mathx.Vec3 // last-seen positions of enemy structures out of view on the AI's body (G8), by ID
-	turrets     []contact    // the AI's own finished armed structures, by ID
+	enemies     []contact // enemy units and structures on the AI's body, by ID
+	ghosts      []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
+	turrets     []contact // the AI's own finished armed structures, by ID
 	enemyCmdr   contact
 	haveEnemy   bool
 	seeCmdr     bool
@@ -426,8 +427,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
 	p.ghosts = p.ghosts[:0]
 	for _, g := range s.Ghosts { // sorted by ID
-		if g.Body == p.td.Body {
-			p.ghosts = append(p.ghosts, g.Pos)
+		if g.Body == p.td.Body && !out(s, g.Owner) {
+			p.ghosts = append(p.ghosts, contact{def: g.Def, pos: g.Pos, layer: protocol.LayerLand, structure: true, owner: g.Owner})
 		}
 	}
 	p.turrets = p.turrets[:0]
@@ -471,7 +472,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		if u.Built >= 1 {
 			dps = dpsOf(d)
 		}
-		c := contact{u.ID, u.Def, u.Pos, u.Layer, d.Kind == protocol.DefStructure, u.Health, dps}
+		c := contact{u.ID, u.Def, u.Pos, u.Layer, d.Kind == protocol.DefStructure, u.Health, dps, u.Owner}
 		if u.Owner != p.id {
 			if u.Owner != 0 {
 				p.enemies = append(p.enemies, c)
@@ -483,9 +484,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 					if isStrike(u.Def) {
 						p.enemyStrike++
 					}
-				}
-				if u.Def == defs.Commander && !p.haveEnemy {
-					p.enemyCmdr, p.haveEnemy = c, true
 				}
 			}
 			continue
@@ -567,8 +565,13 @@ func (p *Player) observe(s protocol.Snapshot) {
 	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
 		p.airSeen = 0
 	}
+	if commander != nil && !p.started { // before remember: rivals are compared by the walk from here
+		p.base = commander.Pos.Norm()
+		p.near = p.cellsNear(p.base, baseRadius)
+		p.walk = p.landDistances(p.loc.Nearest(p.base))
+	}
 	p.openEyes(s)
-	p.remember(commander)
+	p.remember(s, commander)
 	p.rememberFoes()
 	p.rememberTurrets(s)
 	if commander == nil {
@@ -578,9 +581,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.commander = commander.ID
 	if !p.started {
 		p.started = true
-		p.base = commander.Pos.Norm()
-		p.near = p.cellsNear(p.base, baseRadius)
-		p.walk = p.landDistances(p.loc.Nearest(p.base))
 		p.sea, p.seaOK = p.waterBodies()
 		p.lastWave = p.tick
 	}
@@ -647,7 +647,7 @@ func (p *Player) landDistances(start int32) []float64 {
 
 // waterBodies labels connected water cells (0, 1, ... in order of their
 // lowest cell index; -1 on land) and reports, per water body, whether any of
-// its cells is within coastReach of the enemy commander (as first seen): a
+// its cells is within coastReach of an enemy commander (as first seen): a
 // fleet launched there can reach the enemy's coast.
 func (p *Player) waterBodies() (label []int32, ok []bool) {
 	label = make([]int32, len(p.td.Cells))
@@ -666,7 +666,7 @@ func (p *Player) waterBodies() (label []int32, ok []bool) {
 		for len(queue) > 0 {
 			c := queue[0]
 			queue = queue[1:]
-			if p.haveEnemy && dist(p.td.Cells[c].Scale(p.td.Radius), p.enemyCmdr.pos) <= coastReach {
+			if !reaches && p.nearRival(p.td.Cells[c].Scale(p.td.Radius), coastReach) {
 				reaches = true
 			}
 			for _, nb := range p.td.Neighbors[c] {
@@ -1441,38 +1441,48 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 }
 
 // waveTarget is what waves attack: the enemy commander (seen or
-// remembered), or else the visible enemy structure closest to the base, or
-// else the remembered (ghost, G8) enemy structure closest to the base, or
-// else a metal spot to search (fog of war, G7). ok is false when there is
-// nothing to attack or search. A ghost is only a position: waves
-// attack-move there, and the sim drops the ghost once they see the spot.
+// remembered), or else an enemy structure (leftover), or else a metal spot to
+// search (fog of war, G7). ok is false when there is nothing to attack or
+// search. A ghost is only a position: waves attack-move there, and the sim
+// drops the ghost once they see the spot.
 func (p *Player) waveTarget() (contact, bool) {
 	if p.haveEnemy {
 		return p.enemyCmdr, true
 	}
-	base := p.base.Scale(p.td.Radius)
-	var best contact
-	bestD := -1.0
-	for _, e := range p.enemies {
-		if d := dist(e.pos, base); e.structure && (bestD < 0 || d < bestD) {
-			best, bestD = e, d
-		}
-	}
-	if bestD >= 0 {
-		return best, true
-	}
-	for _, g := range p.ghosts {
-		if d := dist(g, base); bestD < 0 || d < bestD {
-			best, bestD = contact{pos: g, layer: protocol.LayerLand, structure: true}, d
-		}
-	}
-	if bestD >= 0 {
-		return best, true
+	if c, ok := p.leftover(); ok {
+		return c, true
 	}
 	if pos, ok := p.searchTarget(); ok { // fog: nothing known, go and look (G7)
 		return contact{pos: pos, layer: protocol.LayerLand}, true
 	}
 	return contact{}, false
+}
+
+// leftover picks a structure to attack while the enemy commander is lost:
+// first what is left around the place it was believed to be (ofBase), then
+// anything in sight, then anything remembered (ghosts, G8); of those the
+// closest to the base (ties: lower ID).
+func (p *Player) leftover() (contact, bool) {
+	base := p.base.Scale(p.td.Radius)
+	var best contact
+	bestRank, bestD := 3, 0.0
+	try := func(c contact, rank int) {
+		if p.ofBase(c) {
+			rank = 0
+		}
+		if d := dist(c.pos, base); rank < bestRank || rank == bestRank && d < bestD {
+			best, bestRank, bestD = c, rank, d
+		}
+	}
+	for _, e := range p.enemies {
+		if e.structure {
+			try(e, 1)
+		}
+	}
+	for _, g := range p.ghosts {
+		try(g, 2)
+	}
+	return best, bestRank < 3
 }
 
 // guards returns the strength of the enemy's armed units and turrets within

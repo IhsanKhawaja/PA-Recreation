@@ -525,7 +525,10 @@ without the client importing the sim.
 - **Fog of war (G7, `fog.go`).** If the sim is an `ai.ViewSource` (`sim.World` is), `Driver` gives each AI
   `SnapshotFor(its ID)` instead of the shared unfiltered snapshot, so the AI knows only what its team sees
   (`TestAIViewHasNoHiddenEnemies`). From an `ai.StartSource` it gets the start positions once
-  (`SetStarts`). `remember` turns `enemyCmdr`/`haveEnemy` into "where the enemy commander is believed to
+  (`SetStarts`). It remembers every rival by itself (AI-4, `rivals.go`): its commander in sight, else where it
+  was last seen, else its start; whether it is still in the game; and a grudge for units it brought to the
+  AI's base. `chooseRival` picks one: the closest on foot, with a raider counting as 0.4 of its distance, and
+  only another at under 0.6 of the current one's distance makes it switch. `remember` turns `enemyCmdr`/`haveEnemy` into "where the enemy commander is believed to
   be": in sight (`seeCmdr`), else its last sighting, else the enemy start. A remembered spot is dropped
   once an own unit is within `lookFrac` (0.75) of its vision radius of it and the commander isn't in the
   snapshot. Waves then target the nearest visible enemy structure, else search metal spots reachable on

@@ -92,9 +92,9 @@ func (p *Player) rememberTurrets(s protocol.Snapshot) {
 	p.ghostArms = p.ghostArms[:0]
 	for _, g := range s.Ghosts { // by ID
 		d := defs.Get(g.Def)
-		if g.Body != p.td.Body || d == nil || g.Built < 1 || !canHit(g.Def, protocol.LayerLand) {
+		if g.Body != p.td.Body || d == nil || g.Built < 1 || out(s, g.Owner) || !canHit(g.Def, protocol.LayerLand) {
 			continue
 		}
-		p.ghostArms = append(p.ghostArms, contact{g.ID, g.Def, g.Pos, d.Layer, true, d.MaxHealth, dpsOf(d)})
+		p.ghostArms = append(p.ghostArms, contact{g.ID, g.Def, g.Pos, d.Layer, true, d.MaxHealth, dpsOf(d), g.Owner})
 	}
 }
