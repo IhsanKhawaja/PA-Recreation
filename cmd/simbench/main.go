@@ -26,6 +26,7 @@ func main() {
 	stopOnEnd := flag.Bool("stop", false, "stop as soon as the game is over (a commander died and at most one player is left)")
 	seeds := flag.String("seeds", "", `sweep: play AI vs AI (players from -ai, default all of them) on each seed, e.g. "1-16", up to -ticks each; prints one line per game, win counts, game lengths and health checks (NaN, stuck units, panics)`)
 	moon := flag.Bool("moon", true, "add the second body (moon, body 2) like cmd/game does; -moon=false gives the one-planet world of the tests")
+	bodies := flag.Int("bodies", 0, "planets and moons, 1 to 4 (MP-1); 0 = as -moon says")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun (S1) like cmd/game does")
 	cliffs := flag.Bool("cliffs", true, "plateaus, ravines and cliffs (T2) like cmd/game does")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
@@ -39,7 +40,7 @@ func main() {
 	}
 	cfg.Players = *players
 	cfg.StartMetal = *startMetal
-	cfg.Moon = *moon
+	cfg.Moon, cfg.Bodies = *moon, *bodies
 	cfg.Sun = *sun
 	cfg.Cliffs = *cliffs
 	if *subdiv > 0 {

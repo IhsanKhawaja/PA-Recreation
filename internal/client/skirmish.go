@@ -34,7 +34,7 @@ func (k SlotKind) String() string {
 type GameSetup struct {
 	Seed    uint64
 	Size    int // 0 small, 1 medium, 2 large (cmd/game maps it to Config.Freq)
-	Planets int // 1 or 2 (2 = the moon)
+	Planets int // 1 to MaxPlanets (2 = the moon, then the farther worlds)
 
 	// Slots[i] plays as player i+1, in that player's team color. The filled
 	// slots are always the first ones (SetSlot keeps it so), because player
@@ -62,6 +62,9 @@ func StartMetals() []StartMetal {
 		{"Full storage", defs.Get(defs.MetalStorage).Storage.Metal},
 	}
 }
+
+// MaxPlanets is the most planets and moons a match can have (sim.MaxBodies).
+const MaxPlanets = 4
 
 // SizeNames labels GameSetup.Size.
 var SizeNames = [3]string{"Small", "Medium", "Large"}
@@ -154,7 +157,7 @@ func newSetupUI() setupUI {
 		back:    Button{Label: "Back"},
 		start:   Button{Label: "Start"},
 		size:    Dropdown{Options: SizeNames[:]},
-		planets: Dropdown{Options: []string{"1", "2"}},
+		planets: Dropdown{Options: []string{"1", "2", "3", "4"}},
 	}
 	for _, m := range StartMetals() {
 		u.metal.Options = append(u.metal.Options, fmt.Sprintf("%s (%s)", m.Name, thousands(m.Amount)))

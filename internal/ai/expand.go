@@ -16,17 +16,18 @@ import (
 // Once the AI has a launcher and an established economy (orbitReady), the
 // launcher builds an orbital lander (the CanTransfer unit); the AI sends it
 // with CmdTransfer to a land cell next to the best metal spot on the first
-// other body that has land metal spots. It lands as a fabricator, which
+// other body where it has no builder yet. It lands as a fabricator, which
 // builds extractors on that body's metal spots and one turret. One lander at
-// a time, only while the outpost has no builder, at most maxLanders in all.
+// a time, and at most maxLanders to each body.
 
 // outpost is the AI's view of another body.
 type outpost struct {
 	td       protocol.TerrainData
 	loc      *geo.Locator
-	reserved []reservation // the outpost's build sites ordered lately
-	walkFrom int32         // cell walk was computed from (-1: none yet)
-	walk     []float64     // land walk from walkFrom (see landDistances)
+	reserved []reservation       // the outpost's build sites ordered lately
+	walkFrom int32               // cell walk was computed from (-1: none yet)
+	walk     []float64           // land walk from walkFrom (see landDistances)
+	sent     []protocol.EntityID // landers sent here, by ID
 
 	// Rebuilt by observe on every Think.
 	structs    []structure          // all structures on the body, any owner, by ID
@@ -106,15 +107,25 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 	}
 }
 
-// target returns the body to expand to: the first other body with a land
-// metal spot, or nil.
+// landSpots is how many of o's metal spots are on land.
+func (o *outpost) landSpots() int {
+	n := 0
+	for _, s := range o.td.MetalSpots {
+		if !o.td.Water[s] {
+			n++
+		}
+	}
+	return n
+}
+
+// target returns the body to expand to next: the first other body with a land
+// metal spot left where the AI has no builder and that it didn't lose
+// maxLanders landers on, or nil. Bodies are sorted by ID, so the moon comes
+// first and the far ones after it (MP-1).
 func (p *Player) target() *outpost {
 	for i := range p.others {
-		o := &p.others[i]
-		for _, s := range o.td.MetalSpots {
-			if !o.td.Water[s] {
-				return o
-			}
+		if o := &p.others[i]; o.fabs == 0 && len(o.sent) < maxLanders && o.extractors < o.landSpots() {
+			return o
 		}
 	}
 	return nil
@@ -122,24 +133,23 @@ func (p *Player) target() *outpost {
 
 // wantLander reports whether the launcher should build a lander: there is a
 // body to expand to, the economy is established, and no lander is queued or
-// out, the outpost has no builder, and fewer than maxLanders were sent.
+// out.
 func (p *Player) wantLander() bool {
-	o := p.target()
-	return o != nil && p.orbitReady() && p.landers == 0 && o.fabs == 0 && len(p.sent) < maxLanders
+	return p.landers == 0 && p.orbitReady() && p.target() != nil
 }
 
 // expand sends idle landers to the expansion body and gives the AI's idle
 // builders on other bodies something to build there.
 func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
-	if o := p.target(); o != nil && len(p.idleLanders) > 0 {
-		if site, ok := p.landingSite(o); ok {
-			for _, id := range p.idleLanders {
-				if i, found := slices.BinarySearch(p.sent, id); !found {
-					p.sent = slices.Insert(p.sent, i, id)
-				}
+	if len(p.idleLanders) > 0 {
+		o := p.target()
+		for i := 0; o == nil && i < len(p.others); i++ { // none needs one: better there than idle
+			if p.others[i].landSpots() > 0 {
+				o = &p.others[i]
 			}
-			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdTransfer,
-				Units: slices.Clone(p.idleLanders), Body: o.td.Body, Pos: site.Scale(o.td.Radius)})
+		}
+		if o != nil {
+			cmds = p.sendLanders(cmds, o)
 		}
 	}
 	for i := range p.others {
@@ -155,6 +165,21 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 		}
 	}
 	return cmds
+}
+
+// sendLanders sends the idle landers to o.
+func (p *Player) sendLanders(cmds []protocol.Command, o *outpost) []protocol.Command {
+	site, ok := p.landingSite(o)
+	if !ok {
+		return cmds
+	}
+	for _, id := range p.idleLanders {
+		if i, found := slices.BinarySearch(o.sent, id); !found {
+			o.sent = slices.Insert(o.sent, i, id)
+		}
+	}
+	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdTransfer,
+		Units: slices.Clone(p.idleLanders), Body: o.td.Body, Pos: site.Scale(o.td.Radius)})
 }
 
 // landingSite picks where a lander lands on o: the land metal spot with the

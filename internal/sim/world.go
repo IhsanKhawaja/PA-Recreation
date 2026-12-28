@@ -28,7 +28,7 @@ type Config struct {
 	Seed          uint64
 	PlanetRadius  float64 // base radius of the home planet
 	Subdiv        int     // icosphere subdivision level (used when Freq is 0)
-	Freq          int     // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The moon uses about half (moonFreq).
+	Freq          int     // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The satellites use less (satFreq).
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // number of metal spots on the home planet
 	Players       int     // number of players (IDs 1..Players)
@@ -39,6 +39,11 @@ type Config struct {
 	// body 1. Off in DefaultConfig so existing tests keep their one-body
 	// worlds; cmd/game and simbench turn it on. Players always start on body 1.
 	Moon bool
+
+	// Bodies is how many bodies there are, the home planet included, up to
+	// MaxBodies (MP-1): 1 is just the home planet, 2 adds the moon, then the
+	// other satellites (bodies.go). 0 leaves it to Moon.
+	Bodies int
 
 	// Sun puts the home planet (body 1) in a slow circular orbit around the
 	// sun at the system origin (S1, see bodies.go). Units are planet-local,
@@ -182,8 +187,8 @@ func New(cfg Config) *World {
 		}
 		w.Players = append(w.Players, p)
 	}
-	if cfg.Moon {
-		w.Bodies = append(w.Bodies, newMoon(cfg))
+	for id := 2; id <= cfg.bodies(); id++ {
+		w.Bodies = append(w.Bodies, newSatellite(cfg, protocol.BodyID(id)))
 	}
 	w.updateBodies(false)
 	w.initEconomy()
