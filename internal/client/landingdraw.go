@@ -8,7 +8,6 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -85,7 +84,7 @@ func (a *App) drawLanding(alpha float64) {
 	b := &landingDecals
 	b.reset()
 	cam := a.camView().Pos
-	foot := defs.Get(defs.Commander).Radius
+	foot := a.catalog[commanderDef].Radius
 	for _, z := range a.curr.Landing.Zones {
 		surf, origin := a.surfaceOf(z.Body), a.bodyPos(z.Body, alpha)
 		d := cam.Dist(origin.Add(z.Center))

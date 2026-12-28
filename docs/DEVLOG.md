@@ -1484,3 +1484,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** It times the work and not the wait for the display, so a 60 Hz screen doesn't make a quick computer look slow.
 - **What went wrong:** raylib has no "wait for the graphics card" call, so the test reads the picture back, twice: the second read tells what reading itself costs.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 08:00 — Unit stats come from the protocol
+- **Session/branch:** protocol/definfo-stats (cloud thread)
+- **What was built:** `protocol.DefInfo` carries the rest of what a tooltip says: damage per hit, splash, energy per shot, the Uber Cannon's splash, the death blast, production and storage. The client reads all of it from there and no longer from the sim's own table, so a game over the network could send it.
+- **What worked:** The tooltips of all 29 units and buildings are the same to the letter before and after. A test compares every stat with the table and fails if no unit has one, so it can't pass empty.
+- **What went wrong:** Nothing.
+- **How I steered / corrected the agent:** none, overnight round.

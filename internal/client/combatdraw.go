@@ -62,6 +62,12 @@ func (a *App) unitRadius(def protocol.DefID) float64 {
 	return 5
 }
 
+// deathSize is how big a def's death looks: its drawn radius, and how far its
+// explosion reaches (0 = it has none).
+func (a *App) deathSize(def protocol.DefID) (radius, blast float64) {
+	return a.unitRadius(def), a.catalog[def].BlastRadius
+}
+
 // noteSnapshot runs after each sim step, once prev/curr have advanced: units
 // and projectiles that vanished get a flash, unless they may just have left
 // sight (fog of war, G7: the fog mask is updated first).
@@ -71,7 +77,7 @@ func (a *App) noteSnapshot() {
 		a.look.fx.note(a) // lookfx.go
 		return
 	}
-	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.unitRadius, a.ground, a.fogHidden, a.combat.fx)
+	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.deathSize, a.ground, a.fogHidden, a.combat.fx)
 }
 
 // drawCombat draws projectiles and effects (3D pass). Effects age by the

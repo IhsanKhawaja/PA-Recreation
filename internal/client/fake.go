@@ -4,7 +4,6 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	simdefs "github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -80,19 +79,19 @@ func fakeDefID(c protocol.Chassis) protocol.DefID {
 	return protocol.DefID("fake_" + string(rune('0'+c)))
 }
 
-// fakeIconDef is the def fake unit n of chassis c stands in for: the real
-// defs of that chassis in turn (never the commander), so the 2D icons of a
+// fakeIconDef is the def fake unit n of chassis c stands in for: the defs of
+// that chassis in the catalog in turn (never the commander), so the 2D icons of a
 // fake crowd are the real ones (I2). Falls back to the per-chassis fake def.
-func fakeIconDef(c protocol.Chassis, n int) protocol.DefID {
+func fakeIconDef(catalog []protocol.DefInfo, c protocol.Chassis, n int) protocol.DefID {
 	if fakeDetailed {
 		if c == protocol.ChassisBlock {
-			return simdefs.VehicleFactory
+			return "vehicle_factory"
 		}
-		return simdefs.VehicleTank
+		return "light_tank"
 	}
 	var ids []protocol.DefID
-	for i := range simdefs.All {
-		if d := &simdefs.All[i]; d.Chassis == c && d.ID != simdefs.Commander {
+	for i := range catalog {
+		if d := &catalog[i]; d.Chassis == c && d.ID != commanderDef {
 			ids = append(ids, d.ID)
 		}
 	}
@@ -189,7 +188,7 @@ func rotateY(v mathx.Vec3, angle float64) mathx.Vec3 {
 // exercised: air circles the Y axis, land and naval sway around their home
 // and stay there on ticks where the sway would leave their terrain.
 // Pure and deterministic.
-func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fakeTerrain, out []protocol.UnitState) []protocol.UnitState {
+func fakeUnits(catalog []protocol.DefInfo, slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fakeTerrain, out []protocol.UnitState) []protocol.UnitState {
 	defs := fakeDefs()
 	for i, home := range slots {
 		c := fakeChassis(i)
@@ -234,7 +233,7 @@ func fakeUnits(slots []mathx.Vec3, tick uint64, body protocol.BodyID, terrain fa
 		}
 		health = min(health, 100*built)
 		out = append(out, protocol.UnitState{
-			ID: fakeIDBase + protocol.EntityID(i), Def: fakeIconDef(c, i/numChassis),
+			ID: fakeIDBase + protocol.EntityID(i), Def: fakeIconDef(catalog, c, i/numChassis),
 			Owner: protocol.PlayerID(1 + (i/numChassis)%2), Layer: layer,
 			Body: body, Pos: dir.Scale(ground), Forward: fwd,
 			Health: health, MaxHealth: 100, Built: built,

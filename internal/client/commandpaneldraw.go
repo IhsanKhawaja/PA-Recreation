@@ -6,7 +6,6 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -129,20 +128,19 @@ func (a *App) drawSpecialReach(alpha float64) {
 		origin := a.bodyPos(body, alpha)
 		b.ring(a.surfaceOf(body), origin, at, r, decalWidth(cam.Dist(origin.Add(at)), orderMarkerPx, orderMarkerMinW), 96, orderSpecialColor)
 	}
+	splash := 0.0
 	for _, id := range specialUnits(a.input.sel, a.curr.Units, a.catalog) {
 		if i := findView(a.units, id); i >= 0 {
 			v := &a.units[i]
 			ring(v.state.Body, v.state.Pos, v.info.SpecialRange)
+			splash = max(splash, v.info.SpecialRadius)
 		}
 	}
 	if a.hover.ok {
-		ring(a.hover.planet.body, a.hover.local, specialSplash)
+		ring(a.hover.planet.body, a.hover.local, splash)
 	}
 	b.draw(cam)
 }
-
-// specialSplash is the splash radius drawn around the cursor.
-var specialSplash = defs.Get(defs.Commander).Special.SplashRadius
 
 // updatePatrolDrag follows the cursor while a patrol circle is dragged and
 // gives the patrol when the left button is up again.

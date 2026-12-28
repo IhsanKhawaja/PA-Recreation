@@ -512,7 +512,7 @@ func (a *App) snapshot() protocol.Snapshot { return a.withFakes(a.sim.Snapshot()
 
 func (a *App) withFakes(s protocol.Snapshot) protocol.Snapshot {
 	if a.fakeTerr != nil {
-		s.Units = fakeUnits(a.fakeHomes, s.Tick, a.fakeBody, a.fakeTerr, s.Units)
+		s.Units = fakeUnits(a.defOrder, a.fakeHomes, s.Tick, a.fakeBody, a.fakeTerr, s.Units)
 	}
 	return s
 }

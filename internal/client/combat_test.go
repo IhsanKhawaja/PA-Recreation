@@ -253,13 +253,13 @@ func TestSpawnEffectsForVanished(t *testing.T) {
 		Units:       []protocol.UnitState{prev.Units[0], prev.Units[2], {ID: 4, Def: "a", Body: 1, Pos: mathx.V3(0, 0, 500)}},
 		Projectiles: []protocol.ProjectileState{prev.Projectiles[1]},
 	}
-	radius := func(d protocol.DefID) float64 {
+	size := func(d protocol.DefID) (radius, blast float64) {
 		if d == "b" {
-			return 6
+			return 6, 0
 		}
-		return 3
+		return 3, 0
 	}
-	fx := spawnEffects(prev, curr, radius, flatGround, nil)
+	fx := spawnEffects(prev, curr, size, flatGround, nil)
 	if len(fx) != 2 {
 		t.Fatalf("got %d effects, want 2 (one death, one impact): %+v", len(fx), fx)
 	}
@@ -271,8 +271,18 @@ func TestSpawnEffectsForVanished(t *testing.T) {
 		t.Errorf("impact effect %+v (should be lifted above ground)", hit)
 	}
 	// Nothing vanished: nothing spawns.
-	if fx := spawnEffects(curr, curr, radius, flatGround, nil); len(fx) != 0 {
+	if fx := spawnEffects(curr, curr, size, flatGround, nil); len(fx) != 0 {
 		t.Errorf("unchanged snapshot spawned %d effects", len(fx))
+	}
+}
+
+// A commander's death shows how far its explosion reaches.
+func TestSpawnEffectsBlast(t *testing.T) {
+	size := func(protocol.DefID) (radius, blast float64) { return 5, 100 }
+	prev := protocol.Snapshot{Units: []protocol.UnitState{{ID: 1, Def: "commander", Body: 1, Pos: mathx.V3(500, 0, 0)}}}
+	fx := spawnEffects(prev, protocol.Snapshot{}, size, flatGround, nil)
+	if len(fx) != 2 || !fx[1].death || fx[1].size != 60 {
+		t.Fatalf("want a death and a blast of 60, got %+v", fx)
 	}
 }
 
@@ -281,7 +291,7 @@ func TestSpawnEffectsCapped(t *testing.T) {
 	for i := range maxEffects + 50 {
 		prev.Projectiles = append(prev.Projectiles, shot(protocol.ProjectileID(i+1), 1, mathx.V3(0, 0, 520)))
 	}
-	fx := spawnEffects(prev, protocol.Snapshot{}, func(protocol.DefID) float64 { return 1 }, flatGround, nil)
+	fx := spawnEffects(prev, protocol.Snapshot{}, func(protocol.DefID) (float64, float64) { return 1, 0 }, flatGround, nil)
 	if len(fx) != maxEffects {
 		t.Errorf("got %d effects, want cap %d", len(fx), maxEffects)
 	}

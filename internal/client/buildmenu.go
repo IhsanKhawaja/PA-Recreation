@@ -18,8 +18,8 @@ import (
 // panel (factorypanel.go), and a selection of factories alone shows no build
 // menu.
 
-// commanderDef is the commander's def ID (sim/defs.Commander). The client
-// keys on it only to sort the commander first; nothing else depends on it.
+// commanderDef is the commander's def ID (sim/defs.Commander, which the client
+// doesn't import; a test compares them).
 const commanderDef protocol.DefID = "commander"
 
 // builderTab is one builder type in the selection.

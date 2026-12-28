@@ -2,7 +2,6 @@ package client
 
 import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -71,7 +70,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		if u.Owner == me || u.Owner == 0 {
 			return
 		}
-		if u.Def == defs.Commander {
+		if u.Def == commanderDef {
 			cmdr, cmdrUnit = true, u
 		} else if !t.seenDefs[u.Def] {
 			t.seenDefs[u.Def] = true
