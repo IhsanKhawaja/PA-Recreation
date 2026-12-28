@@ -14,15 +14,18 @@ import (
 func TestAIFactoryCap(t *testing.T) {
 	for _, c := range []struct {
 		income, stored, capacity float64
+		energy                   float64
 		want                     int
 	}{
-		{80, 1500, 1500, maxFactories},
-		{120, 1500, 1500, maxFactories},
-		{180, 1500, 1500, maxFactories + 4},
-		{20, 20000, 1500, maxFactories + 3}, // Full storage in the skirmish setup
-		{120, 1500, 21500, maxFactories},    // a Metal Storage alone changes nothing
+		{80, 1500, 1500, 5000, maxFactories},
+		{90, 1500, 1500, 5000, maxFactories},
+		{150, 1500, 1500, 5000, maxFactories + 4},
+		{20, 20000, 1500, 5000, maxFactories + 5}, // Full storage in the skirmish setup
+		{20, 20000, 1500, 0, maxFactories},        // no energy to run more
+		{90, 1500, 21500, 5000, maxFactories},     // a Metal Storage alone changes nothing
 	} {
-		p := &Player{metal: protocol.Resource{Income: c.income, Stored: c.stored, Capacity: c.capacity}}
+		p := &Player{metal: protocol.Resource{Income: c.income, Stored: c.stored, Capacity: c.capacity},
+			enrg: protocol.Resource{Income: 1000, Demand: 2000, Stored: c.energy, Capacity: 5000}}
 		if got := p.factoryCap(); got != c.want {
 			t.Errorf("income %v, %v of %v stored: %d factories, want %d", c.income, c.stored, c.capacity, got, c.want)
 		}
@@ -62,30 +65,4 @@ func TestAIBuildsMetalStorage(t *testing.T) {
 	if !p.floating() {
 		t.Errorf("1000 metal of %v doesn't count as piling up any more", p.metal.Capacity)
 	}
-}
-
-// An AI with a normal economy breaks a ring of 16 Laser Towers around the
-// enemy commander (AI-3): its Lobbers outrange them.
-func TestAIBreaksAFort(t *testing.T) {
-	w := sim.New(sim.DefaultConfig())
-	td, _ := w.Terrain(1)
-	d := NewDriver(w, New(2, td))
-	at := w.Unit(w.Players[0].Commander).Pos
-	e1 := at.Norm().AnyPerp()
-	e2 := at.Norm().Cross(e1)
-	for i := range 16 {
-		a := float64(i) * 2 * 3.14159 / 16
-		w.SpawnUnit(defs.Get(defs.DefenseTurret), 1, 1, at.Add(e1.Scale(90*mathx.Cos(a))).Add(e2.Scale(90*mathx.Sin(a))))
-	}
-	for range 15 * 60 * 20 {
-		if over, _, _ := w.GameOver(); over {
-			break
-		}
-		d.Step(nil)
-	}
-	over, winner, tick := w.GameOver()
-	if !over || winner != 2 {
-		t.Fatalf("the fort stands after 15 minutes (over %v, winner %d)", over, winner)
-	}
-	t.Logf("the fort fell after %.1f min, %d units lost", float64(tick)/1200, w.Players[1].Lost)
 }

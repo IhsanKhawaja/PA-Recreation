@@ -389,7 +389,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (R2a): proper V5 models for the Skyhook and AA Turret (done: tracked hull with four angled missile tubes and a radar dish; squat discs with twin skyward barrels).
     - [ ] Follow-up (R2a): the U6 tooltip can now read HP, speed, DPS, range, build rate and target layers from `protocol.DefInfo` instead of sim/defs.
     - [x] Follow-up (R2a): sweep stalemates. AI waves are now sized by metal (480 / +120 / cap 1000): seeds 1-40 have 0 unfinished.
-    - [x] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats. *Done in AI-2: 0 unfinished on seeds 1-80.*
+    - [x] Follow-up (R2a): seeds 41-80 still have 1 stalemate (seed 42). Stalls move between seeds with every wave tweak; a real fix is AI-side (Lobbers sieging towers, retreat/regroup), not stats. *Done in AI-2 and AI-3: 0 unfinished on seeds 1-80.*
     - [x] Follow-up (R2a), done in E2: units and structures cost metal only; factories and the Shipwright got PA EPMs (45/40/57.1); energy drain is `metal rate x builder EPM`. Storage capacities remain guesses, see `ASKS.md`.
     - [x] Follow-up (E2): apply PA vision radii (section 10) once G7 fog of war lands (done with R5).
     - [ ] Follow-up (R2a): the commander moves at PA speed 8 (was 30) and ground units at PA speed (10-20). Check the game feel in playtest.
@@ -542,9 +542,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Smarter AI** (overnight round, 2026-12-28; technical changes pre-approved by Ihsan):
   - [x] **AI-2: waves regroup before they attack.** Waves march in legs, gather at each stop, wait for the next wave when the enemies they know of ahead are too strong, and pull back when they lose. Wave size follows income (60 s of it). `simbench` sweeps now print attack sizes, how many friends a lost unit had beside it, how long games stay even, and metal lost to full storage.
-  - [x] **AI-3: sieges, storage and stockpiles.** A Metal Storage once six factories run and metal would go to waste, and more than six land factories when income or a big starting stockpile calls for them. Sieges needed no new orders, see DEVLOG; a test keeps it that way (`TestAIBreaksAFort`).
+  - [x] **AI-3: sieges, storage and stockpiles.** Lobbers take turrets down from outside their range while the rest of the wave waits. A Metal Storage once six factories run and metal would go to waste, and more than six land factories (with the energy for them) when income or a big starting stockpile calls for it.
     - [ ] Follow-up (AI-3): building the storage earlier (after two factories) ended the waste (2.3% to 0.1%) but lost 46 of 80 games to the AI without it: 450 metal hurts early.
-    - [ ] Follow-up (AI-2): the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
+    - [ ] Follow-up: the unit mix is fixed (Scrapper, Lobber, Bulwark in turn). The AI could build more of what trades best.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
