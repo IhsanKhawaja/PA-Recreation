@@ -1585,6 +1585,19 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What was built:** A transport that carries one land unit between planets or across one, and comes back. The load hangs visibly between its clamps.
 - **What worked:** A unit aboard is on no body, which is what a lander in flight already was, so targeting, orders and fog needed no new rules.
 - **What went wrong:** Ten transports sent to one point push each other away from it and never all get there, so each sets its load down below itself once it is close.
+
+## 2026-12-28 11:00 — Planet designer screen
+- **Session/branch:** client/planet-designer (cloud thread)
+- **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.
+- **What worked:** The preview is the match's own planet, drawn by the match's own renderer, so there is no second look to keep in step.
+- **What went wrong:** The first camera distance cut the largest planet off at the panel. The review found that an old "press Save again" could still replace a planet after more changes, that a planet still being made stayed in memory for the whole match, that Back lost the design, and that the verdict waited for the picture. A second one, of deleting and the questions, found that by keyboard the Enter that raised a question also dismissed it. All fixed.
+- **How I steered / corrected the agent:** none, overnight round. As a whole new screen it waited for Ihsan, who approved it after a video of it.
+
+## 2026-12-28 14:15 — AI-7: larger waves for long walks, tried and dropped
+- **Session/branch:** ai/long-marches (cloud thread, not merged)
+- **What was built:** Nothing that stays. One of 48 AI games on designed planets hadn't ended after 33 minutes, on the largest one. Traces of two such games showed equal armies of up to 480 a side meeting in the middle. The walk there is longer, so a wave grew with it, up to three times its size.
+- **What worked:** Writing down before the last test what would count as better. Over 100 paired games (seeds 101 to 200, 37 minutes each) 1 was unfinished with the change and 3 without, and the mean length was the same (20.9 and 20.8 minutes).
+- **What went wrong:** The first trials looked good (10 of 10 finished against 8 of 10), but were far too few for something that happens in about 3 of 100 games. Three settings that seemed to confirm each other had played nearly the same games, because the limit per wave bound in most launches, not the walk.
 - **How I steered / corrected the agent:** none, overnight round.
 
 ## 2026-12-28 - Nuclear missiles and the defence against them (R8)

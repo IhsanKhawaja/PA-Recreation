@@ -399,9 +399,21 @@ func bindTexture(unit int32, id uint32) {
 // addBody builds the refined ground of pm's body and has everything on it
 // stand on that.
 func (r *lookRenderer) addBody(pm *planetMesh, moon bool) {
+	r.uploadBody(pm.body, buildLookBody(pm, moon, r.q))
+}
+
+// builtBody is a lookBody whose ground isn't on the graphics card yet.
+type builtBody struct {
+	*lookBody
+	landP, waterP []lookgen.Patch
+}
+
+// buildLookBody is the part of addBody that needs no window and runs on any
+// goroutine. pm must not be drawn yet: it gets the finer ground.
+func buildLookBody(pm *planetMesh, moon bool, q Quality) builtBody {
 	td := pm.terrain
 	fine := 2.3 // world units between the ground's vertices
-	if r.q == QualityLow {
+	if q == QualityLow {
 		fine = 3.4
 	}
 	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))
@@ -409,15 +421,19 @@ func (r *lookRenderer) addBody(pm *planetMesh, moon bool) {
 	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, moon, k), td: &pm.terrain, sea: td.SeaLevel, moon: moon}
 	pm.tiles.setFine(b.surf)
 	pm.placeMetal() // on the new ground
-	b.flora = newFlora(b.surf.Grow(), r.q)
+	b.flora = newFlora(b.surf.Grow(), q)
 	land, water := b.surf.Build()
-	for i := range land {
-		b.land = append(b.land, uploadPatch(&land[i]))
+	return builtBody{b, land, water}
+}
+
+func (r *lookRenderer) uploadBody(id protocol.BodyID, b builtBody) {
+	for i := range b.landP {
+		b.land = append(b.land, uploadPatch(&b.landP[i]))
 	}
-	for i := range water {
-		b.water = append(b.water, uploadPatch(&water[i]))
+	for i := range b.waterP {
+		b.water = append(b.water, uploadPatch(&b.waterP[i]))
 	}
-	r.bodies[td.Body] = b
+	r.bodies[id] = b.lookBody
 }
 
 // applyFog writes the fog of war into the ground and water vertices. The

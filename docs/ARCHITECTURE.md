@@ -1104,6 +1104,17 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
 
+**Planet designer (`designer.go`, `designerdraw.go`; PD-2).** A main menu screen (`mmDesign`) over the setup screen that edits
+a `planetspec.Spec` with the same widgets. The planet beside the panel is the real one: `designPreview` asks
+`Config.PreviewPlanet` (`sim.Preview` of the setup's own config) on another core, one at a time and always for the newest
+values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a
+match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it; the sun goes
+with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
+saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
+from the main menu with unsaved changes, puts a
+`designQuestion` in place of the buttons, and nothing else works until it is answered. Start asks `PreviewPlanet` again, since the seed or the number of players may
+have changed, and shows why when a match wouldn't work.
+
 **Setup screen (`skirmish.go`; G11, MN-1, MN-2).** `GameSetup` holds the choices, `setupUI.update` changes them from one
 `wInput` without raylib, and `drawSetup` draws the result. `Slots[i]` is player i+1. The filled slots are always the
 first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be You, because the window controls player 1.

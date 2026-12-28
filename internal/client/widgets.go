@@ -373,7 +373,7 @@ func drawDropdown(d *Dropdown, focused bool) {
 	if len(d.Options) == 0 {
 		return
 	}
-	txt := d.Options[d.Sel]
+	txt := fitText(d.Options[d.Sel], wFontPx, int32(d.R.W)-2*34)
 	x := int32(d.R.X+d.R.W/2) - rl.MeasureText(txt, wFontPx)/2
 	rl.DrawText(txt, x, int32(d.R.Y+d.R.H/2)-wFontPx/2, wFontPx, rl.RayWhite)
 	rl.DrawText("v", int32(d.R.X+d.R.W)-24, int32(d.R.Y+d.R.H/2)-wFontPx/2, wFontPx, rl.LightGray)
@@ -393,6 +393,7 @@ func drawDropdownList(d *Dropdown) {
 		if i == d.Sel {
 			col = rl.Yellow
 		}
+		o = fitText(o, wFontPx, int32(r.W)-16)
 		x := int32(r.X+r.W/2) - rl.MeasureText(o, wFontPx)/2
 		rl.DrawText(o, x, int32(r.Y+r.H/2)-wFontPx/2, wFontPx, col)
 	}
