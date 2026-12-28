@@ -1,0 +1,39 @@
+perf tiny army  high  1280x800
+  units          mean       996  most      1000
+  units in view  mean       995  most       999
+  shots          mean       173  most       210
+  particles      mean      4999  most      5000
+  draw calls     mean       368  most       395
+  triangles      mean   6011589  most   6163448
+all          873 frames    87.2 FPS  mean  11.46 ms  median  11.46  95%  12.50  99%  13.08  worst   14.70  slowest 1%  74.4 FPS  over 16.7 ms   0.0%
+fighting     873 frames    87.2 FPS  mean  11.46 ms  median  11.46  95%  12.50  99%  13.08  worst   14.70  slowest 1%  74.4 FPS  over 16.7 ms   0.0%
+with tick    200 frames    85.0 FPS  mean  11.77 ms  median  11.52  95%  13.01  99%  13.71  worst   14.70  slowest 1%  70.4 FPS  over 16.7 ms   0.0%
+no tick      673 frames    87.9 FPS  mean  11.37 ms  median  11.43  95%  11.85  99%  12.04  worst   13.33  slowest 1%  81.0 FPS  over 16.7 ms   0.0%
+  simulation: 200 ticks, mean 2.00 ms  median 1.96  99% 2.78  worst 2.79 (a tick is due every 50 ms)
+  memory: 133 KB a frame, 0 collections, paused 0.00 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%   triangles
+  simulation      0.00     0.00      0.01       0.00               0
+  changes         0.08     0.93      0.99       0.53               0
+  units           0.89     0.99      1.04       0.88               0
+  input           0.16     0.19      0.21       0.16               0
+  queue           0.62     0.66      0.69       0.61               0
+  plants          0.19     0.43      7.01       3.58               0
+  effects         0.18     0.22      0.25       0.18               0
+  shadows         0.99     1.14      2.43       1.25         3447624
+  ground          4.64     5.67      5.84       3.29         1839919
+  models          1.65     6.16      6.43       0.76          724045
+  shots           1.06     1.17      1.32       1.08               0
+  marks           0.18     0.78      1.32       0.44               0
+  finish          0.05     0.07      0.11       0.04               0
+  panels          0.09     0.12      0.16       0.09               0
+  present         0.61     1.02      1.90       0.47               0
+  rest            0.07     0.11      0.12       0.08               0
+  slowest frames:
+      7.64 s    14.70 ms:  plants 7.0  shadows 2.4
+      5.09 s    13.71 ms:  plants 7.0
+      6.26 s    13.33 ms:  plants 6.8
+      3.89 s    13.29 ms:  plants 6.6
+      0.94 s    13.18 ms:  ground 5.6
+      0.54 s    13.15 ms:  ground 5.7
+  by second:  FPS / worst ms / shots
+    86/13/184 86/13/161 86/13/201 87/13/204 87/13/158 87/14/170 87/13/169 87/15/160 87/13/152 88/12/204
