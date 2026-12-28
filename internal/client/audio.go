@@ -215,9 +215,7 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 	for i < len(prev.Units) || j < len(curr.Units) {
 		switch {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
-			// It died, unless it just left sight (fog of war) or gave way to
-			// its upgrade: the same rule as the flash (spawnEffectsSeen).
-			if u := prev.Units[i]; u.Built >= 1 && u.Body == a.focus && !a.fogHidden(u.Body, u.Pos, u.Owner) && !upgradedOver(&u, curr.Units, a.catalog) {
+			if u := prev.Units[i]; u.Body == a.focus && a.died(&u, curr) {
 				hear(boomSound(a.catalog[u.Def]), 1, u.Body, u.Pos)
 			}
 			i++
@@ -228,7 +226,7 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			j++
 		default:
 			u := curr.Units[j]
-			if hitscan(u.Def) && u.WeaponTarget != 0 && u.Body == a.focus && a.inGunRange(u, curr) { // no projectile to hear
+			if curr.Tick%2 == 0 && u.Body == a.focus && a.gunFiring(&u, curr) { // no projectile to hear
 				hear(sfxGun, 0.8, u.Body, u.Pos)
 			}
 			if prev.Units[i].Built < 1 && u.Built >= 1 && u.Owner == localPlayer {

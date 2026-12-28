@@ -103,8 +103,27 @@ func boomSound(d protocol.DefInfo) sfxID {
 // hitscan reports whether def's weapon hits at once and leaves no projectile.
 func hitscan(def protocol.DefID) bool { return def == "fighter" || def == "fighter_adv" }
 
-// inGunRange reports whether u is close enough to its target to be firing.
-func (a *App) inGunRange(u protocol.UnitState, s protocol.Snapshot) bool {
+// gunFiring reports whether u's hitscan gun is most likely firing: its target
+// is in range and ahead, like for the tracers (lookfx.go).
+func (a *App) gunFiring(u *protocol.UnitState, s protocol.Snapshot) bool {
+	if u.WeaponTarget == 0 || !hitscan(u.Def) {
+		return false
+	}
 	i, ok := slices.BinarySearchFunc(s.Units, u.WeaponTarget, func(v protocol.UnitState, id protocol.EntityID) int { return cmp.Compare(v.ID, id) })
-	return ok && s.Units[i].Pos.Dist(u.Pos) < a.catalog[u.Def].WeaponRange+10
+	if !ok || s.Units[i].Body != u.Body {
+		return false
+	}
+	to := s.Units[i].Pos.Sub(u.Pos)
+	return to.Len() < a.catalog[u.Def].WeaponRange+10 && to.Norm().Dot(u.Forward.Norm()) > 0.7
+}
+
+// died reports whether u, gone from snapshot now, was destroyed. It wasn't if
+// it just left sight (fog of war) or the planet, gave way to its upgrade, or
+// was a building site somebody called off.
+func (a *App) died(u *protocol.UnitState, now protocol.Snapshot) bool {
+	healthy := u.Health > 0.5*u.MaxHealth*u.Built
+	if healthy && (u.Built < 1 || a.catalog[u.Def].CanTransfer) {
+		return false
+	}
+	return !a.fogHidden(u.Body, u.Pos, u.Owner) && !upgradedOver(u, now.Units, a.catalog)
 }

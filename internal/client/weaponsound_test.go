@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -85,14 +87,65 @@ func TestFireSounds(t *testing.T) {
 func TestSnapshotSounds(t *testing.T) {
 	var l snapshotSounds
 	cam := mathx.Vec3{X: 600}
-	for i := range 1000 {
-		l.hear(sfxFire, 0.8, mathx.Vec3{X: 500, Y: float64(100 + i)}, cam, 500)
+	for i := range 1000 { // number 500 is the nearest
+		l.hear(sfxFire, 0.8, mathx.Vec3{X: 500, Y: float64(i - 500)}, cam, 500)
 	}
-	l.hear(sfxFire, 0.8, mathx.Vec3{X: 500}, cam, 500)
 	if want := 0.8 * distanceGain(100, 500); l[sfxFire] != want {
 		t.Errorf("%.3f, want %.3f", l[sfxFire], want)
 	}
 	if l[sfxShell] != 0 {
 		t.Error("nothing else was fired")
+	}
+}
+
+// audible is an App that counts plays: raylib ignores sounds with no data.
+func audible() *App {
+	a := &App{catalog: map[protocol.DefID]protocol.DefInfo{}, focus: 1, settings: DefaultSettings()}
+	for _, d := range defs.Catalog() {
+		a.catalog[d.ID] = d
+	}
+	a.curr = protocol.Snapshot{Bodies: []protocol.BodyState{{ID: 1, Radius: 500}}}
+	a.cam = NewOrbitCamera(500)
+	a.audio.ok = true
+	for i := range a.audio.sfx {
+		a.audio.sfx[i] = sfx{voices: make([]rl.Sound, 1), limit: rateLimiter{max: 9, window: 0.1}}
+	}
+	return a
+}
+
+func TestAudioSnapshot(t *testing.T) {
+	top := mathx.Vec3{Y: 1}
+	unit := func(id protocol.EntityID, def protocol.DefID, health, built float64) protocol.UnitState {
+		return protocol.UnitState{ID: id, Def: def, Owner: 2, Body: 1, Pos: top.Scale(500), Health: health, MaxHealth: 100, Built: built, Forward: mathx.Vec3{X: 1}}
+	}
+	foe := unit(9, "bomber", 100, 1)
+	foe.Pos = mathx.Vec3{X: 50, Y: 500}
+	behind := foe
+	behind.Pos.X = -50
+	fighter := unit(1, "fighter", 100, 1)
+	fighter.WeaponTarget = foe.ID
+	one := func(us ...protocol.UnitState) protocol.Snapshot { return protocol.Snapshot{Tick: 2, Units: us} }
+	for name, c := range map[string]struct {
+		prev, curr protocol.Snapshot
+		want       sfxID // sfxCount = silence
+	}{
+		"one shot kill":       {one(unit(1, "assault_bot", 100, 1)), one(), sfxBoom},
+		"factory":             {one(unit(1, "bot_factory", 10, 1)), one(), sfxBlast},
+		"site shot down":      {one(unit(1, "bot_factory", 5, 0.9)), one(), sfxBlast},
+		"site called off":     {one(unit(1, "bot_factory", 90, 0.9)), one(), sfxCount},
+		"lander takes off":    {one(unit(1, "orbital_lander", 100, 1)), one(), sfxCount},
+		"extractor upgraded":  {one(unit(1, "metal_extractor", 100, 1), unit(2, "metal_extractor_adv", 90, 0.9)), one(unit(2, "metal_extractor_adv", 100, 1)), sfxCount},
+		"fighter fires":       {one(fighter, foe), one(fighter, foe), sfxGun},
+		"fighter turns":       {one(fighter, behind), one(fighter, behind), sfxCount},
+		"a tank fires":        {one(), protocol.Snapshot{Projectiles: []protocol.ProjectileState{{ID: 1, Body: 1, Pos: top.Scale(500), From: "light_tank"}}}, sfxShell},
+		"on the other planet": {one(), protocol.Snapshot{Projectiles: []protocol.ProjectileState{{ID: 1, Body: 2, Pos: top.Scale(500), From: "light_tank"}}}, sfxCount},
+	} {
+		a := audible()
+		a.audioSnapshot(c.prev, c.curr)
+		for id := range sfxCount {
+			if played := len(a.audio.sfx[id].limit.times) > 0; played != (id == c.want) {
+				t.Errorf("%s: sound %d played = %v, want only %d", name, id, played, c.want)
+			}
+		}
 	}
 }

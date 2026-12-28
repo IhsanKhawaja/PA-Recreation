@@ -372,12 +372,17 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 	}
 }
 
+// shotPowers is how hard weapons hit; the others count as 1.
+var shotPowers = map[protocol.DefID]float64{
+	"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
+	"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5,
+	"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
+	"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7,
+}
+
 // styleOf is how def's shots look and how hard they hit.
 func (a *App) styleOf(def protocol.DefID) shotInfo {
-	p := map[protocol.DefID]float64{"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
-		"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5,
-		"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
-		"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7}[def]
+	p := shotPowers[def]
 	if p == 0 {
 		p = 1
 	}

@@ -42,36 +42,72 @@ type slot struct {
 	size int
 }
 
-// icnsTypes are the slots macOS reads as PNG, with their sizes.
-var icnsTypes = []slot{{"icp4", 16}, {"icp5", 32}, {"ic11", 32}, {"ic12", 64}, {"ic07", 128}, {"ic13", 256}, {"ic08", 256}, {"ic14", 512}, {"ic09", 512}, {"ic10", 1024}}
+// icnsTypes are an app icon's slots with their sizes. ic04 and ic05 hold packed
+// channels and the others PNG: macOS garbles small PNGs in an app's icon.
+var icnsTypes = []slot{{"ic04", 16}, {"ic05", 32}, {"ic11", 32}, {"ic12", 64}, {"ic07", 128}, {"ic13", 256}, {"ic08", 256}, {"ic14", 512}, {"ic09", 512}, {"ic10", 1024}}
 
 // encode is the icon as a 1024 PNG, or as an .icns with every size.
 func encode(slots []slot, asPNG bool) ([]byte, error) {
-	pics := map[int][]byte{}
-	for _, t := range slots {
-		if pics[t.size] != nil || asPNG && t.size != 1024 {
-			continue
-		}
-		var b bytes.Buffer
-		if err := png.Encode(&b, draw(t.size)); err != nil {
-			return nil, err
-		}
-		pics[t.size] = b.Bytes()
-	}
 	if asPNG {
-		return pics[1024], nil
+		var b bytes.Buffer
+		err := png.Encode(&b, draw(1024))
+		return b.Bytes(), err
 	}
+	pics := map[int]*image.NRGBA{}
 	var body bytes.Buffer
 	for _, t := range slots {
+		if pics[t.size] == nil {
+			pics[t.size] = draw(t.size)
+		}
+		var b bytes.Buffer
+		if t.code == "ic04" || t.code == "ic05" {
+			b.Write(packARGB(pics[t.size]))
+		} else if err := png.Encode(&b, pics[t.size]); err != nil {
+			return nil, err
+		}
 		body.WriteString(t.code)
-		_ = binary.Write(&body, binary.BigEndian, uint32(8+len(pics[t.size])))
-		body.Write(pics[t.size])
+		_ = binary.Write(&body, binary.BigEndian, uint32(8+b.Len()))
+		body.Write(b.Bytes())
 	}
 	var f bytes.Buffer
 	f.WriteString("icns")
 	_ = binary.Write(&f, binary.BigEndian, uint32(8+body.Len()))
 	f.Write(body.Bytes())
 	return f.Bytes(), nil
+}
+
+// packARGB is img as .icns wants its small pictures: "ARGB", then the alpha,
+// red, green and blue bytes one after the other, each channel packed. A byte n
+// below 128 is followed by n+1 plain bytes, any other by one byte that repeats
+// n-125 times.
+func packARGB(img *image.NRGBA) []byte {
+	out := []byte("ARGB")
+	for _, ch := range [4]int{3, 0, 1, 2} {
+		var v []byte
+		for i := ch; i < len(img.Pix); i += 4 {
+			v = append(v, img.Pix[i])
+		}
+		run := func(i int) int {
+			n := 1
+			for i+n < len(v) && v[i+n] == v[i] && n < 130 {
+				n++
+			}
+			return n
+		}
+		for i := 0; i < len(v); {
+			if n := run(i); n >= 3 {
+				out = append(out, byte(n+125), v[i])
+				i += n
+				continue
+			}
+			from := i
+			for i < len(v) && i-from < 128 && run(i) < 3 {
+				i++
+			}
+			out = append(append(out, byte(i-from-1)), v[from:i]...)
+		}
+	}
+	return out
 }
 
 type vec struct{ x, y, z float64 }
@@ -84,7 +120,7 @@ func (a vec) mix(b vec, k float64) vec { return a.scale(1 - k).add(b.scale(k)) }
 
 // draw renders the icon at size x size, with more samples a pixel the smaller
 // it is.
-func draw(size int) image.Image {
+func draw(size int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	n := min(max(1024*3/size, 3), 12)
 	var wg sync.WaitGroup
