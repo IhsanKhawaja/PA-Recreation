@@ -115,6 +115,9 @@ const (
 	// Transports (additive).
 	CmdLoad   // Units (DefInfo.Carries > 0) pick up Target, an own land unit; each carries one
 	CmdUnload // Units (transports) set down what they carry at Pos on Body, the one they are at; CmdTransfer does so on another
+
+	// Multiplayer (additive).
+	CmdSurrender // Player gives up: its commander blows up, which ends the match for it; also in the landing phase
 )
 
 // Command is one player order. It is a single flat struct for every kind so it

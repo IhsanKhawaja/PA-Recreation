@@ -357,6 +357,9 @@ func (w *World) Hash() uint64 {
 		u64(uint64(p.Commander))
 		u64(uint64(p.Lost))
 		u64(uint64(p.Kills))
+		if p.quit { // only in the landing phase, so other games keep their hashes
+			u64(2)
+		}
 		f64(p.reclaimed)
 		f64(p.reclaimRoom)
 		for _, a := range []econ.Account{p.Metal, p.Energy} {

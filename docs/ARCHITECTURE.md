@@ -39,6 +39,9 @@ imports raylib, the client or the AI.
 | `internal/ai` | Computer opponent. Plays like a client: reads `Snapshot`, sends `Command`s; never touches sim state. `Driver` wraps a sim and adds AI commands to each `Step`. | protocol, geo, mathx, placement, defs |
 | `cmd/game` | Builds a `sim.World`, extracts terrain, hands both to `client.App` (through `ai.Driver`, so player 2 is the AI; `-ai=false` turns it off). | sim, client, ai, protocol |
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body, `-bodies 4` all of them (MP-1). | sim, defs, ai |
+| `internal/netplay` | Matches over the network: messages, the host's lobby and clock, a player's end (see Multiplayer). Knows `net.Conn` and `protocol`, not the sim. | protocol |
+| `internal/netmatch` | Plays a `netplay` match with the real sim and AI, and `Check`, which tells different versions of the game apart. | netplay, sim, ai, defs |
+| `cmd/netbench` | A whole match between processes without a window, with the hashes to compare. `-lag`, `-slow`, `-leave`, `-horde`. | netplay, netmatch, sim, ai, horde |
 | `cmd/appicon` | Draws the Mac app's icon in plain Go (`.icns` or PNG); `scripts/macapp.sh` runs it. | none |
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
 
@@ -1201,6 +1204,33 @@ speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are ne
 **cgo gotcha.** Pass raylib a pointer to a standalone `rl.Mesh`, never `&someStruct.mesh`. cgo checks
 the whole allocation behind the pointer, and a struct that also holds other Go pointers panics with
 "Go pointer to unpinned Go pointer".
+
+## Multiplayer (`internal/netplay`, `internal/netmatch`)
+
+Host-clocked lockstep. Every computer runs the whole simulation, computer players included. Only orders
+cross the network, so the size of an army costs nothing: a thousand units told to move are one order of
+about 2 KB.
+
+- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (four slots: open, closed,
+  AI or a player; ready; start) and then the clock: every 50 ms it closes a turn, one tick and the orders that came
+  in since the last, stamps each order with the player of the connection it came in on, and sends it to everybody.
+  The host's own player is a client like the others, over a pipe.
+- **A player** (`netplay.Client`) plays the turns in order, one `Step` each, and sends orders at any time. They come back
+  in one of the next turns. Nobody waits for anybody's orders, only for the slowest computer: each reports how far it is, the
+  clock slows down from 25 ticks behind and stands still at 60.
+- **Staying the same:** every 100 ticks each computer sends a hash of its state. The host's counts: a
+  computer that disagrees is out, and the match goes on without it. Before that, joining compares `netmatch.Check`, a hash of
+  the unit table and of a short battle, so two different versions don't start a match at all.
+- **Leaving** is `CmdSurrender` in the next turn: the commander blows up, on every computer in the same tick. The same goes for a
+  connection silent for 15 s, or a computer that holds everybody up for a minute. There is no way back into a match yet.
+  When the host leaves, the match is over for all.
+- **Nothing that arrives is trusted**, on either side: messages have a size limit and turns a number, numbers have ranges (no
+  NaN), names are cut to what the font has, a unit is named once per order, and a player has 10,000 units' worth of orders per turn. `FuzzCommand`,
+  `TestHostileGuests` and `TestHostileHost` try it; `TestAnyOrdersAreSafe` gives the simulation random orders.
+- **What isn't protected:** every computer knows the whole world, so somebody who changes their copy of the game can look through
+  the fog of war.
+- `netplay` knows only `net.Conn`, `protocol` and JSON settings it doesn't read; how the computers find each other is somebody else's job.
+  `netmatch.Game` is the simulation on the other side: a `Step` plays the next turn. `cmd/netbench` plays whole matches between processes.
 
 ## Determinism guarantees (tested)
 

@@ -1,0 +1,293 @@
+// Command netbench plays a whole match over the network without a window, to
+// check that computers stay in step: one copy hosts, others join it, and in
+// every copy a computer player gives the orders a person would, through the
+// network. All copies print the same hashes.
+//
+//	go run ./cmd/netbench -host 127.0.0.1:7777 -guests 1
+//	go run ./cmd/netbench -join 127.0.0.1:7777
+//
+// -lag, -jitter and -slow make this copy's connection or computer worse,
+// -leave makes it go away in the middle, and -horde plays the battles the
+// speed is tested with.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"math/rand/v2"
+	"net"
+	"os"
+	"time"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/horde"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netmatch"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+)
+
+var (
+	hostAt   = flag.String("host", "", "make a match and wait for the others at this address")
+	joinAt   = flag.String("join", "", "join the match at this address")
+	name     = flag.String("name", "", "this player's name")
+	guests   = flag.Int("guests", 1, "with -host: how many others to wait for")
+	computer = flag.Int("ai", 0, "with -host: how many computer players besides")
+	seed     = flag.Uint64("seed", 1, "with -host: the match's seed")
+	bodies   = flag.Int("bodies", 2, "with -host: planets and moons")
+	landing  = flag.Bool("landing", true, "with -host: begin with the landing phase")
+	hordes   = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
+	interval = flag.Duration("interval", netplay.DefaultInterval, "with -host: how long a tick takes; less plays faster than the game does")
+
+	ticks     = flag.Uint64("ticks", 60000, "leave after this many ticks, if the match isn't over")
+	leave     = flag.Uint64("leave", 0, "cut the connection at this tick, without a goodbye")
+	lag       = flag.Duration("lag", 0, "what this copy sends and hears takes this much longer, each way")
+	jitter    = flag.Duration("jitter", 0, "and up to this much more, different every time")
+	slow      = flag.Duration("slow", 0, "every tick takes this much longer here")
+	corrupt   = flag.Uint64("corrupt", 0, "at this tick, change this copy's game, to see that it is found out")
+	every     = flag.Uint64("print", 1000, "print the hash every so many ticks")
+	brainless = flag.Bool("idle", false, "give no orders")
+)
+
+// settings is what the host decides for everybody.
+type settings struct {
+	Seed    uint64
+	Bodies  int
+	Landing bool
+	Horde   string
+}
+
+func (s settings) config() (sim.Config, func(*sim.World) ai.Sim, error) {
+	cfg := sim.DefaultConfig()
+	cfg.Seed, cfg.Bodies, cfg.Moon, cfg.Sun, cfg.Cliffs, cfg.Landing = s.Seed, s.Bodies, true, true, true, s.Landing
+	if s.Horde == "" {
+		return cfg, nil, nil
+	}
+	k, err := horde.Find(s.Horde)
+	if err != nil {
+		return cfg, nil, err
+	}
+	cfg.Landing = false
+	k.Adjust(&cfg)
+	return cfg, func(w *sim.World) ai.Sim {
+		b, err := horde.Stage(w, k, 0)
+		if err != nil {
+			fail(err)
+		}
+		return b
+	}, nil
+}
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, "netbench:", err)
+	os.Exit(1)
+}
+
+func main() {
+	flag.Parse()
+	if (*hostAt == "") == (*joinAt == "") {
+		fail(errors.New("say either -host or -join"))
+	}
+	var c *netplay.Client
+	var h *netplay.Host
+	var err error
+	if *hostAt != "" {
+		h, c, err = host()
+	} else {
+		c, err = join()
+	}
+	if err != nil {
+		fail(err)
+	}
+	if err := play(c); err != nil {
+		fmt.Println("ended:", err)
+	}
+	c.Close()
+	if h != nil {
+		h.Close()
+	}
+}
+
+func host() (*netplay.Host, *netplay.Client, error) {
+	s := settings{*seed, *bodies, *landing, *hordes}
+	if _, _, err := s.config(); err != nil {
+		return nil, nil, err
+	}
+	raw, err := json.Marshal(s)
+	if err != nil {
+		return nil, nil, err
+	}
+	h := netplay.NewHost(netplay.HostConfig{Check: netmatch.Check(), Settings: raw, Interval: *interval,
+		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }})
+	for i := 1; i < netplay.MaxPlayers; i++ {
+		switch {
+		case i <= *guests:
+		case i <= *guests+*computer:
+			h.SetSlot(i, netplay.SlotAI)
+		default:
+			h.SetSlot(i, netplay.SlotClosed)
+		}
+	}
+	l, err := net.Listen("tcp", *hostAt)
+	if err != nil {
+		return nil, nil, err
+	}
+	fmt.Println("waiting at", l.Addr())
+	go h.Serve(l)
+	if *guests < 0 || *guests >= netplay.MaxPlayers {
+		return nil, nil, errors.New("-guests: 0 to 3")
+	}
+	c, err := netplay.Join(h.Local(), or(*name, "Host"), netmatch.Check())
+	if err != nil {
+		return nil, nil, err
+	}
+	for here := false; !here || h.Start() != nil; {
+		time.Sleep(20 * time.Millisecond)
+		here = true
+		l := c.Lobby()
+		for _, s := range l.Slots[1 : 1+*guests] {
+			here = here && s.Kind == netplay.SlotPlayer
+		}
+	}
+	return h, c, nil
+}
+
+func join() (*netplay.Client, error) {
+	var conn net.Conn
+	var err error
+	for range 100 { // the host may still be starting
+		if conn, err = net.Dial("tcp", *joinAt); err == nil {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if *lag > 0 || *jitter > 0 {
+		conn = worse(conn, *lag, *jitter)
+	}
+	c, err := netplay.Join(conn, or(*name, "Guest"), netmatch.Check())
+	if err != nil {
+		return nil, err
+	}
+	c.Ready(true)
+	return c, nil
+}
+
+func or(s, other string) string {
+	if s == "" {
+		return other
+	}
+	return s
+}
+
+// play is the match on this computer.
+func play(c *netplay.Client) error {
+	var begin netplay.Start
+	for ok := false; !ok; {
+		if begin, ok = c.Started(); !ok {
+			if err := c.Err(); err != nil {
+				return err
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	var s settings
+	if err := json.Unmarshal(begin.Settings, &s); err != nil {
+		return err
+	}
+	cfg, stage, err := s.config()
+	if err != nil {
+		return err
+	}
+	g := netmatch.New(c, begin, cfg, stage)
+	fmt.Printf("player %d of %d\n", g.You, len(begin.Players))
+	me := ai.New(g.You, g.Terrain[0])
+	for _, td := range g.Terrain[1:] {
+		me.AddTerrain(td)
+	}
+	rng := rand.New(rand.NewPCG(uint64(g.You), 3))
+	w := g.World
+	said := false
+	from, busy, given := time.Now(), time.Duration(0), 0
+	for w.Tick() < *ticks {
+		for _, l := range c.News() {
+			fmt.Printf("tick %d: %s %s\n", w.Tick(), l.Name, l.Why)
+		}
+		if g.Ready() == 0 {
+			if err := c.Err(); err != nil {
+				return err
+			}
+			time.Sleep(time.Millisecond)
+			continue
+		}
+		t := time.Now()
+		var cmds []protocol.Command
+		if w.Tick()%ai.ThinkEvery == uint64(g.You) && !*brainless {
+			cmds = orders(me, g, rng, s.Horde != "")
+			given += len(cmds)
+		}
+		if w.Tick() == *corrupt && *corrupt > 0 {
+			w.Units[0].Health /= 2
+		}
+		g.Step(cmds)
+		busy += time.Since(t)
+		if *slow > 0 {
+			time.Sleep(*slow)
+		}
+		if w.Tick()%*every == 0 {
+			fmt.Printf("tick %6d  units %4d  state %016x\n", w.Tick(), len(w.Units), w.Hash())
+		}
+		if w.Tick() == *leave {
+			os.Exit(0)
+		}
+		if over, winner, at := w.GameOver(); over && !said {
+			said = true
+			fmt.Printf("over at tick %d, player %d wins  state %016x\n", at, winner, w.Hash())
+			*ticks = at + 200 // the others get there too
+		}
+	}
+	fmt.Fprintf(os.Stderr, "%d ticks in %v, %.2f ms each, %d orders given\n", w.Tick(), time.Since(from).Round(time.Millisecond),
+		busy.Seconds()*1000/float64(w.Tick()), given)
+	time.Sleep(300 * time.Millisecond) // for the last hash to get through
+	return nil
+}
+
+// orders is what this copy's player does now.
+func orders(me *ai.Player, g *netmatch.Game, rng *rand.Rand, horde bool) []protocol.Command {
+	snap := g.SnapshotFor(g.You)
+	if snap.Landing.On {
+		var out []protocol.Command
+		for _, z := range snap.Landing.Zones {
+			if !z.Chosen {
+				out = append(out, protocol.Command{Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})
+			}
+		}
+		return out
+	}
+	if !horde {
+		if snap.Tick < 2*ai.ThinkEvery+uint64(sim.TickRate)*30 { // known once everybody has landed
+			me.SetStarts(g.World.StartPositions())
+		}
+		return me.Think(snap)
+	}
+	// The whole army at once, as a player with everything selected would.
+	c := protocol.Command{Kind: protocol.CmdAttackMove, Body: 1}
+	var there protocol.UnitState
+	for _, u := range snap.Units {
+		switch {
+		case u.Owner == g.You:
+			c.Units = append(c.Units, u.ID)
+		case there.ID == 0 || rng.IntN(50) == 0:
+			there = u
+		}
+	}
+	if there.ID == 0 || rng.IntN(4) != 0 {
+		return nil
+	}
+	c.Pos = there.Pos
+	return []protocol.Command{c}
+}

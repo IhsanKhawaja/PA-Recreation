@@ -117,6 +117,9 @@ func (w *World) stepLanding(cmds []protocol.Command) {
 	l := &w.landing
 	pl := w.Bodies[0].Terrain
 	for _, c := range cmds {
+		if c.Kind == protocol.CmdSurrender {
+			w.surrender(c.Player) // gameover.go
+		}
 		if c.Kind != protocol.CmdLand || c.Body != w.Bodies[0].ID || c.Pos.Norm() == (mathx.Vec3{}) {
 			continue
 		}
