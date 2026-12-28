@@ -1,45 +1,29 @@
-# Horde speed test: what to measure on the Mac
+# Horde speed test, round 4: cheaper textures, glow and models
 
 Only building, running and recording the game. Results go to branch `measure-results/horde`, in
-`docs/measure/results/<short commit>/`, with a `README.md` that says which Mac, macOS and settings were used.
+`docs/measure/results/<short commit>/`, with a short `README.md`. Same Mac, same settings file and same rules as
+rounds 1 to 3 (vsync off, `fps_cap` 0, MSAA on, 1280x800, window in front, nothing heavy running).
 
 ```sh
-go build -o /tmp/orbitfall-horde ./cmd/game && go build -o /tmp/simbench-horde ./cmd/simbench
+go build -o /tmp/orbitfall-horde ./cmd/game
 ```
 
-`G` is `/tmp/orbitfall-horde -mute -settings S -seed 5`, where `S` is the baseline settings file (vsync off, `fps_cap`
-0, MSAA on, 1280x800). `R` is the results folder. Every run times itself, writes its report to `-perf-out` and quits. Nothing else heavy should
-be running on the Mac, and the window should be in front.
-
-## 1. The battles
-
-Each run is 40 seconds: the armies march at each other, then fight at full strength. 18 runs, about 14 minutes.
+`G` is `/tmp/orbitfall-horde -mute -settings S -seed 5 -horde-warm 12 -perf 8 -fog=false`, and `R` is the results
+folder. Every run quits by itself. 31 short runs, about 10 minutes. No clip this time.
 
 ```sh
-for q in high low; do for cam in army front close; do
-  G -horde tiny   -horde-cam $cam -look $q -perf 40 -perf-out R/tiny-$cam-$q.txt   -screenshot R/tiny-$cam-$q.png
-  G -horde large  -horde-cam $cam -look $q -perf 40 -perf-out R/large-$cam-$q.txt  -screenshot R/large-$cam-$q.png
-  G -horde titans -horde-cam $cam -look $q -perf 40 -perf-out R/titans-$cam-$q.txt -screenshot R/titans-$cam-$q.png -fog=false
+# Every battle, both looks. High at its full 2 x 2 pixels.
+for kind in tiny large titans; do for cam in army front close; do
+  G -horde $kind -horde-cam $cam -look high -look-scale 2 -perf-out R/$kind-$cam-high.txt
+  G -horde $kind -horde-cam $cam -look low -perf-out R/$kind-$cam-low.txt
 done; done
+
+# What is left to gain.
+for part in shadows ground units plants effects glow; do
+  G -horde titans -horde-cam front -look high -look-scale 2 -perf-skip $part -perf-out R/titans-front-skip-$part.txt
+  G -horde tiny   -horde-cam army  -look high -look-scale 2 -perf-skip $part -perf-out R/tiny-army-skip-$part.txt
+done
+
+# One picture of each, to check that nothing broke on a real graphics card.
+G -horde titans -horde-cam front -look high -perf-out R/titans-front-now.txt -screenshot R/titans-front.png
 ```
-
-## 2. What limits it
-
-```sh
-G -horde titans -horde-cam army -look high -look-scale 1 -fog=false -horde-warm 12 -perf 15 -perf-out R/titans-army-high-scale1.txt
-G -horde tiny   -horde-cam army -look high -look-scale 1 -horde-warm 12 -perf 15 -perf-out R/tiny-army-high-scale1.txt
-G -horde tiny   -horde-cam front -look high -horde-warm 12 -horde-select -perf 15 -perf-out R/tiny-front-high-selected.txt
-G -horde tiny   -horde-cam army -look high -horde-ai -horde-warm 12 -perf 15 -perf-out R/tiny-army-high-ai.txt
-G -demo-match 7.8 -fog=false -demo-sun 40 -look high -perf 20 -perf-out R/match-high.txt
-G -horde titans -horde-cam army -look high -fog=false -horde-warm 12 -perf 20 -cpuprofile /tmp/titans.prof
-G -horde tiny   -horde-cam front -look high -horde-warm 12 -perf 20 -cpuprofile /tmp/tiny.prof
-go tool pprof -top -nodecount 45 /tmp/orbitfall-horde /tmp/titans.prof > R/titans-prof.txt
-go tool pprof -top -cum -nodecount 70 /tmp/orbitfall-horde /tmp/titans.prof >> R/titans-prof.txt
-go tool pprof -top -nodecount 45 /tmp/orbitfall-horde /tmp/tiny.prof > R/tiny-prof.txt
-go tool pprof -top -cum -nodecount 70 /tmp/orbitfall-horde /tmp/tiny.prof >> R/tiny-prof.txt
-/tmp/simbench-horde -seed 5 -horde tiny,large,titans -ticks 800 > R/sim.txt
-```
-
-## 3. Not in this round
-
-No clip yet: it comes with the last round, after the speed fixes.
