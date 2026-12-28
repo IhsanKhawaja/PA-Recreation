@@ -33,7 +33,7 @@ second it fell in), "longest" is the longest frame in ms, and "particles" is the
 with the front camera on High after the fix (second 10). The longest single frame was 23.9 ms, in titans with the close
 camera on High after the fix.
 
-- **The missile costs about 15–20 FPS for a few seconds on High,** in the front and close cameras: after the fix, the
+- **The missile lowers the slowest second by about 10–20 FPS on High,** in the front and close cameras: after the fix, the
   slowest seconds fall at s3–s5, just after the missile lands at 3 s. The exception is the titans front run, whose
   slowest second is s10, while the cloud stands.
 - **Overall it's about the same speed:** the average is within a few FPS of before everywhere, except titans front on
