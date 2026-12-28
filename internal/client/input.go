@@ -137,6 +137,10 @@ func (a *App) handleInput(alpha float64) {
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
 		return
 	}
+	if a.curr.Landing.On { // G12: the game hasn't begun
+		a.landingInput()
+		return
+	}
 	a.demoSetup()
 	in.sel = in.sel.prune(a.curr.Units, localPlayer)
 
