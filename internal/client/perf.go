@@ -51,6 +51,7 @@ type perfFrame struct {
 	parts [numPerfParts]float64
 	heavy [numPerfParts]int // triangles sent in each part
 	steps int               // sim ticks run in it
+	scale float64           // High: scene pixels per window pixel, each way
 	units, seen, shots, puffs,
 	draws, tris int
 }
@@ -143,6 +144,9 @@ func (a *App) perfFrame() bool {
 		}
 	}
 	if a.lookOn() {
+		if a.look.q == QualityHigh {
+			c.scale = a.look.sceneScale()
+		}
 		c.puffs, c.draws, c.tris = len(a.look.fx.puffs), a.look.stats.draws, a.look.stats.tris
 	}
 	switch p.warm++; {
@@ -251,6 +255,9 @@ func (a *App) perfReport() {
 		{"particles", func(f *perfFrame) int { return f.puffs }}, {"draw calls", func(f *perfFrame) int { return f.draws }}, {"triangles", func(f *perfFrame) int { return f.tris }}} {
 		mean, top := count(c.f)
 		out("  %-14s mean %9.0f  most %9.0f", c.name, mean, top)
+	}
+	if s := perfSorted(fs, func(f *perfFrame) float64 { return f.scale }); s[len(s)-1] > 0 {
+		out("  %-14s mean %9.2f  least %8.2f", "scene scale", perfMean(fs, func(f *perfFrame) float64 { return f.scale }), s[0])
 	}
 	march := slices.IndexFunc(fs, func(f perfFrame) bool { return f.shots > 0 })
 	line("all", fs)

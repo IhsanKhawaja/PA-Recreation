@@ -232,7 +232,8 @@ func (a *App) setSystemView(on bool) {
 		} else {
 			a.sys.cam.Target = vec(sunPosition(a.curr))
 		}
-		a.input.dragging, a.input.rightHold, a.input.attackMode, a.input.placing = false, rightHold{}, false, ""
+		a.input.dragging, a.input.rightHold, a.input.placing = false, rightHold{}, ""
+		a.input.setMode(modeNone)
 	} else {
 		a.cam.Dist = planetExitZoom * a.bodyRadius(a.focus)
 	}

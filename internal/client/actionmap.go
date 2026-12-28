@@ -41,6 +41,7 @@ const (
 	ActDeleteAlt // second key for ActDelete (an action has one key)
 	ActMove      // the next click on the ground is a move (G14 command panel)
 	ActPatrol    // the next press-and-drag on the ground is a patrol (G14)
+	ActSpecial   // the next click fires the special weapon there (R3)
 	numActions
 )
 
@@ -62,6 +63,7 @@ var actionDefs = []actionDef{
 	{ActAttackMove, "attack_move", "Attack-move", rl.KeyA, false},
 	{ActMove, "move", "Move", rl.KeyQ, false},
 	{ActPatrol, "patrol", "Patrol", rl.KeyP, false},
+	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},
 	{ActConfirm, "confirm", "Confirm dialog / restart", rl.KeyEnter, false},

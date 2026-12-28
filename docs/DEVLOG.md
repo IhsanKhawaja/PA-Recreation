@@ -1357,6 +1357,18 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Also:** the timing report says how many triangles each part draws, and `-perf-skip` leaves parts out, which is the only way to see what each costs the graphics card.
 - **Steering:** none during the task.
 
+## 2026-12-28 - High eases off when a battle gets too big
+- **Task:** fourth fix after the horde test. High draws up to four scene pixels per window pixel. In a fight between 1,000 titan-size units that made the graphics card the limit: 52 FPS, against 81 with one for one (M5 Pro).
+- **Worked:** when frames come later than 60 a second, High draws fewer extra pixels (steps of a quarter, down to one for one), and takes them back when there is time (`internal/client/easeoff.go`). Units, light and effects stay the same; edges are a little less smooth meanwhile. If fewer pixels do not help, the processor is what is slow, and they come straight back.
+- **Limits:** with a frame rate cap a frame never tells how much room is left, so going back up is a try. A miss costs about a fifth of a second and is tried half as often each time.
+- **Steering:** none during the task.
+
+## 2026-12-28 - R3 and R4: Uber Cannon, energy per shot, the commander's death
+- **Task:** second item of the Titans combat round. Both specs are in PA_UNITS section 12; the numbers come from palobby's unit data.
+- **Worked:** a def can have a second, `Special` weapon that fires on an order (`CmdSpecial`), any weapon can cost energy (`EnergyPerShot`), and a def can explode when it dies (`Blast`). The order goes in front of the unit's others, so a commander that is building shoots and goes back to work. The computer player uses the cannon on groups. `-demo-stage uber` and `-demo-stage blast` show them.
+- **Checks:** sweep 1-40: 0 unfinished, p1 20 / p2 20, mean 13.7 min (main: 0 unfinished, 22 / 18, 14.2).
+- **Went wrong / limits:** the first version let the cannon fire by itself; PA's data says `manual_fire`, so it is an order. Old tests had bombers and commanders shooting with empty storage, and a commander shooting planes, which R3 takes away. The commander's only answer to aircraft is now the cannon.
+
 ## 2026-12-28 - AI-2: waves regroup before they attack
 - **Task:** first item of the overnight AI round. Waves of about 9 units left every 30 s and died one after another halfway across the map.
 - **Worked:** a wave walks its route in legs and gathers at each stop (`internal/ai/march.go`), remembers enemy units it saw in the last 45 s (`foes.go`), waits for the next wave when those are too strong, and pulls back to the wave behind it when it is losing. Waves are now 60 s of income instead of at most 1,000 metal. The sweep measures it: attack sizes, friends beside each lost unit, how long the armies stay even.

@@ -429,7 +429,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - Each unit is support (anything that can build: fabricators, the commander?) or combat.
     - A drag-select keeps only the larger group, so a box over a fight doesn't grab the fabricators.
     - Decide during implementation whether the commander counts as support, and how this works with the G1 filter and shift-add.
-  - [ ] **Commander basic attack one-shots a raider**: on hold until R3 (commander main gun plus Uber Cannon) lands and docs/PA_UNITS.md has been reviewed.
+  - [ ] **Commander basic attack one-shots a raider**: R3 is in, so this is ready to decide. It is what PA's numbers do: 80 damage against a Scrapper's 40 health (PA's main gun even fires twice as often). Ihsan picks: leave it, or smaller, faster shots for the same 80 DPS.
   - [ ] Follow-up (U6): move unit stats (HP, speed, weapon, production, storage, build rate) into `protocol.DefInfo` 🔒, so the client stops importing `sim/defs`.
 
 - **Round 5 feedback** (Ihsan, 2026-12-03):
@@ -557,6 +557,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R2b: splash damage, artillery arcs and bomb runs.** Lobbers lob slow shells over what stands in the way; Anvils drop sticks of 6 bombs with splash. `-demo-stage barrage` shows both.
     - [ ] Follow-up: bombers hover over their target; PA's fly passes. Needs air movement that doesn't stop to shoot.
     - [ ] Follow-up: shells still ignore hills until they pass their aim point.
+  - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
+    - [ ] Follow-up: the commander has no answer to aircraft but the cannon (no anti-air gun, as decided in PA_UNITS section 2).
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
+  - R3: the Uber Cannon fires only on command, like PA's. The shot goes in front of the commander's orders, and it carries on with them afterwards. The main gun no longer hits aircraft (PA_UNITS R3).
+  - R3: the commander's death explosion hurts its own side too. The AI uses its cannon on groups, keeping 10,000 energy in reserve.

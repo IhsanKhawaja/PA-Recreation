@@ -173,3 +173,14 @@ func TestVehicleFactoryDrainLineWraps(t *testing.T) {
 		t.Errorf("the drain line should wrap onto 2+ lines, got %d: %+v", n, lines)
 	}
 }
+
+// R3, R4: the commander's Uber Cannon and the energy a bomb costs.
+func TestTooltipEnergyPerShot(t *testing.T) {
+	s := tipFor(t, "commander", 30)
+	if !strings.Contains(s, "Uber Cannon") || !strings.Contains(s, "10000 energy") {
+		t.Errorf("commander tooltip:\n%s", s)
+	}
+	if s := tipFor(t, string(defs.AirBomber), 10); !strings.Contains(s, "75 energy") {
+		t.Errorf("bomber tooltip:\n%s", s)
+	}
+}
