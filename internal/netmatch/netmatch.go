@@ -1,0 +1,114 @@
+// Package netmatch plays a match over the network (netplay) with the real
+// simulation: the world every computer makes, the computer players in it, and
+// the turns that come from the host.
+package netmatch
+
+import (
+	"fmt"
+	"hash/fnv"
+	"math"
+	"math/rand/v2"
+	"sync"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Game is a match under way on this computer. It is a client.Sim, but each
+// Step plays the host's next turn, which has to be there (Ready).
+type Game struct {
+	World   *sim.World
+	You     protocol.PlayerID
+	Terrain []protocol.TerrainData
+
+	play ai.Sim // World, or World with the computer players
+	net  *netplay.Client
+}
+
+// New makes the match that begin describes, on the world of cfg, and tells the
+// host that this computer is ready for it. Every computer has to pass the
+// same cfg; its Players come from begin. stage, if not nil, may put more into
+// the world before it starts and take the world's place in it (netbench).
+func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*sim.World) ai.Sim) *Game {
+	cfg.Players = len(begin.Players)
+	g := &Game{World: sim.New(cfg), You: begin.You, net: net}
+	for _, b := range g.World.Bodies {
+		if td, ok := g.World.Terrain(b.ID); ok {
+			g.Terrain = append(g.Terrain, td)
+		}
+	}
+	g.play = g.World
+	if stage != nil {
+		g.play = stage(g.World)
+	}
+	var ais []*ai.Player
+	for _, p := range begin.Players {
+		if p.AI {
+			ais = append(ais, ai.New(p.ID, g.Terrain[0])) // the home planet
+		}
+	}
+	if len(ais) > 0 {
+		g.play = ai.NewDriver(g.play, ais...)
+	}
+	net.Loaded()
+	return g
+}
+
+// Ready is how many turns are there to be played.
+func (g *Game) Ready() int { return g.net.Waiting() }
+
+// Send gives this player's orders to the host.
+func (g *Game) Send(cmds []protocol.Command) { g.net.Send(cmds) }
+
+// Step sends cmds and plays the next turn, if it is there. The orders in it
+// are everybody's, cmds with one of the next.
+func (g *Game) Step(cmds []protocol.Command) {
+	g.net.Send(cmds)
+	turn, ok := g.net.Turn()
+	if !ok {
+		return
+	}
+	g.play.Step(turn)
+	g.net.Stepped(g.World.Hash)
+}
+
+// Snapshot is the whole world, SnapshotFor what one player sees of it.
+func (g *Game) Snapshot() protocol.Snapshot { return g.World.Snapshot() }
+
+// SnapshotFor makes Game an ai.ViewSource.
+func (g *Game) SnapshotFor(p protocol.PlayerID) protocol.Snapshot { return g.World.SnapshotFor(p) }
+
+// Check is the same for two copies of the game that play the same match from
+// the same orders: it comes from what units and buildings are, and from a
+// short battle of one of each on this computer. Whatever it misses, the
+// hashes compared during a match find.
+var Check = sync.OnceValue(func() string {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%+v", defs.Catalog())
+	cfg := sim.DefaultConfig()
+	cfg.Freq, cfg.PlanetRadius, cfg.Moon, cfg.Sun, cfg.Cliffs = 24, 300, true, true, true
+	w := sim.New(cfg)
+	rng := rand.New(rand.NewPCG(1, 2))
+	at := w.StartPositions()[0].Norm()
+	for i := range defs.All {
+		for _, p := range w.Players {
+			side := mathx.V3(rng.Float64()-0.5, rng.Float64()-0.5, rng.Float64()-0.5)
+			w.SpawnUnit(&defs.All[i], p.ID, 1, at.Add(side.Scale(0.7)))
+		}
+	}
+	for _, b := range w.Bodies { // the ground, which isn't in the hash
+		for _, r := range b.Terrain.Heights {
+			fmt.Fprintf(h, "%x", math.Float64bits(r))
+		}
+		fmt.Fprint(h, b.Terrain.MetalSpots)
+	}
+	for range 200 {
+		w.Step(nil)
+	}
+	fmt.Fprintf(h, "%016x", w.Hash())
+	return fmt.Sprintf("%d-%016x", netplay.Version, h.Sum64())
+})

@@ -218,6 +218,15 @@ go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs 
 
 Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 45), `-subdiv N` (old icosphere level instead), `-moon=false`.
 
+### Headless matches over the network (`cmd/netbench`)
+
+`netbench` plays a match between separate processes, on one computer or several. Every copy must print the same states.
+
+```sh
+go run ./cmd/netbench -host 127.0.0.1:7777 -interval 1ms     # hosts, faster than real time
+go run ./cmd/netbench -join 127.0.0.1:7777 -lag 40ms         # in another terminal
+```
+
 ## Project layout
 
 | Path | Role |
