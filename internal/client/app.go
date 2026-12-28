@@ -424,7 +424,9 @@ func (a *App) Run() {
 		pace := 1.0
 		if isOnline {
 			a.net.matchFrame(frame)
-			pace = a.net.clock.speed(online.Ready())
+			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {
+				pace = 1 // turnThere waits instead
+			}
 		}
 		if !paused { // pausing = not calling Sim.Step; the tick counter stops (U1)
 			a.acc += frame * pace
@@ -786,7 +788,9 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	rl.DrawFPS(12, 12)
+	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
+		rl.DrawFPS(12, 12)
+	}
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
 	if !a.curr.Landing.On { // the banner goes there (G12)
 		rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
