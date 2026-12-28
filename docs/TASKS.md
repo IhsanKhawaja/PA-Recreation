@@ -650,6 +650,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Seen while testing main as a whole** (2026-12-28), not fixed:
   - [ ] With four players on one planet the computer opponents all plan on the same tick. One such tick took 64 ms on the Mac, a visible hitch.
   - [ ] The first time many new models come into view, one frame can take up to 82 ms.
-  - [ ] 👁 Buildings show the Move, Attack and Patrol buttons, which do nothing useful for them. The Doomsday Silo gets its Launch button only once a missile is ready.
+  - [x] Buildings showed the Move, Attack and Patrol buttons, which did nothing useful for them. Now a button is there, and its key works, only when somebody selected can carry the order out: a factory keeps Patrol, which sends its units on it, and the Doomsday Silo has Launch once a missile is ready.
   - [ ] 👁 The line about the unit under the cursor (top left) can run into the alert banners.
   - [ ] `TestModels` takes several minutes and can hit Go's 10-minute limit on a busy machine.
