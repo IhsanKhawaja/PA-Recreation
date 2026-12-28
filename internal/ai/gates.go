@@ -18,7 +18,7 @@ import (
 //
 // A pair uses a lot of energy while it is linked, so the AI links it only
 // while somebody is on the way. It builds no extra power plants for them: of 80
-// games in which only one side had teleporters, that side won 40, but 31 when
+// games in which only one side had teleporters, that side won 38, but 31 when
 // it did. When energy is too short to open a pair, those waiting go home.
 const (
 	gateIncome   = 100.0    // metal income per second for each pair of teleporters
