@@ -415,6 +415,8 @@ func (r *lookRenderer) flushUnits() {
 	if !b.keep {
 		r.eachGroup(func(g *lookGroup) { b.add(&g.mesh, g.mats) })
 	}
+	// The batch sets no material, and the last single model may have left a tint.
+	rl.SetShaderValue(r.unit.Shader, r.unit.Shader.GetLocation(rl.ShaderLocColorDiffuse), []float32{1, 1, 1, 1}, rl.ShaderUniformVec4)
 	b.draw(r.unit.Shader, &r.stats)
 }
 
