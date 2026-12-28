@@ -139,6 +139,9 @@ func (a *App) handleInput(alpha float64) {
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
 		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
+		if al, ok := a.alertUnder(mousePt()); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+			a.clickAlert(al)
+		}
 		return
 	}
 	a.demoSetup()
@@ -187,6 +190,7 @@ func (a *App) handleInput(alpha float64) {
 		if in.del.open() { // the dialog is modal for keys: Enter confirms, the rest is swallowed
 			if cmd, ok := in.del.key(a.keys.ActionsFor(k), localPlayer); ok {
 				a.pending = append(a.pending, cmd)
+				a.alerts.noteDeleted(cmd.Units)
 			}
 			continue
 		}
@@ -216,12 +220,15 @@ func (a *App) handleInput(alpha float64) {
 
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
 	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
+	alert, onAlert := a.alertUnder(mouse) // orders and placing go through it
 	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0 || cmdRow >= 0
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
 		case in.line.on:
 			in.dropLine() // a left click takes the line back
+		case onAlert && in.placing == "" && in.mode() == modeNone:
+			a.clickAlert(alert)
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only
 			// if the new tab offers it too.
@@ -298,7 +305,7 @@ func (a *App) handleInput(alpha float64) {
 		case in.specialMode:
 			a.fireSpecial(shift)
 		default:
-			// Attack, assist, rally or move, by selection and target (rightclick.go).
+			// Attack, assist, follow, rally or move, by selection and target (rightclick.go).
 			tgt := rightClickTarget{ground: a.hover.ok}
 			if a.hover.ok {
 				tgt.body, tgt.pos = a.hover.planet.body, a.hover.local

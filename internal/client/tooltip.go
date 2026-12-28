@@ -5,16 +5,10 @@ import (
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // Rich tooltips for build and production icons (U6). Pure (no raylib);
 // tooltipdraw.go draws them.
-//
-// DefInfo carries only name, cost, vision and menu data, so the stats (HP,
-// speed, weapon, production, storage, build rate) are read straight from the
-// static sim/defs table. That table is read-only and pure; moving these stats
-// into protocol.DefInfo is a follow-up (a protocol change).
 
 type tipKind int
 
@@ -57,15 +51,11 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			add(tipDim, "Build time: %.0fs at build rate %.0f", total/builderRate, builderRate)
 		}
 	}
-	df := defs.Get(d.ID)
-	if df == nil {
-		return t
-	}
-	if df.EnergyPerMetal > 0 { // E2: builders and factories pay for energy, not items
+	if d.EnergyPerMetal > 0 { // E2: builders and factories pay for energy, not items
 		add(tipEnergy, "Drains %s energy per metal built (%s energy/s at full rate)",
-			num(df.EnergyPerMetal), num(float64(df.EnergyPerMetal*df.BuildRate)))
+			num(d.EnergyPerMetal), num(float64(d.EnergyPerMetal*d.BuildRate)))
 	}
-	if p := df.Production; p.Metal > 0 || p.Energy > 0 {
+	if p := d.Production; p.Metal > 0 || p.Energy > 0 {
 		if p.Metal > 0 {
 			add(tipMetal, "Produces +%s metal/s", num(p.Metal))
 		}
@@ -73,7 +63,7 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			add(tipEnergy, "Produces +%s energy/s", num(p.Energy))
 		}
 	}
-	if s := df.Storage; s.Metal > 0 || s.Energy > 0 {
+	if s := d.Storage; s.Metal > 0 || s.Energy > 0 {
 		if s.Metal > 0 {
 			add(tipMetal, "Stores +%s metal", num(s.Metal))
 		}
@@ -81,40 +71,40 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			add(tipEnergy, "Stores +%s energy", num(s.Energy))
 		}
 	}
-	if df.MaxHealth > 0 {
-		if df.Speed > 0 {
-			add(tipPlain, "HP %s   Speed %s", num(df.MaxHealth), num(df.Speed))
+	if d.MaxHealth > 0 {
+		if d.Speed > 0 {
+			add(tipPlain, "HP %s   Speed %s", num(d.MaxHealth), num(d.Speed))
 		} else {
-			add(tipPlain, "HP %s", num(df.MaxHealth))
+			add(tipPlain, "HP %s", num(d.MaxHealth))
 		}
 	}
-	if w := df.Weapon; w.Range > 0 && w.Damage > 0 {
-		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(w.Damage), num(w.DPS()))
-		if w.Splash > 0 {
-			add(tipPlain, "Splash: %s dmg within %s", num(w.Splash), num(w.SplashRadius))
+	if d.WeaponRange > 0 && d.WeaponDamage > 0 {
+		add(tipPlain, "Weapon: %s dmg/hit, %s DPS", num(d.WeaponDamage), num(d.WeaponDPS))
+		if d.WeaponSplash > 0 {
+			add(tipPlain, "Splash: %s dmg within %s", num(d.WeaponSplash), num(d.WeaponSplashRadius))
 		}
-		if w.EnergyPerShot > 0 {
-			add(tipEnergy, "Uses %s energy per shot", num(w.EnergyPerShot))
+		if d.WeaponEnergy > 0 {
+			add(tipEnergy, "Uses %s energy per shot", num(d.WeaponEnergy))
 		}
-		add(tipPlain, "Range %s   Hits %s", num(w.Range), layerList(w.TargetLayers.Layers()))
+		add(tipPlain, "Range %s   Hits %s", num(d.WeaponRange), layerList(d.TargetLayers.Layers()))
 	}
-	if w := df.Special; w.Range > 0 {
-		add(tipPlain, "Uber Cannon: %s dmg within %s", num(w.Splash), num(w.SplashRadius))
-		add(tipEnergy, "Fires on command, %s energy a shot", num(w.EnergyPerShot))
+	if d.SpecialRange > 0 {
+		add(tipPlain, "Uber Cannon: %s dmg within %s", num(d.SpecialSplash), num(d.SpecialRadius))
+		add(tipEnergy, "Fires on command, %s energy a shot", num(d.SpecialEnergy))
 	}
-	if b := df.Blast; b.Damage > 0 {
-		add(tipPlain, "Explodes on death: %s dmg within %s", num(b.Damage), num(b.Radius))
+	if d.BlastDamage > 0 {
+		add(tipPlain, "Explodes on death: %s dmg within %s", num(d.BlastDamage), num(d.BlastRadius))
 	}
-	if df.RadarRadius > 0 {
-		add(tipPlain, "Radar range %s", num(df.RadarRadius))
+	if d.RadarRadius > 0 {
+		add(tipPlain, "Radar range %s", num(d.RadarRadius))
 	}
-	if df.EnergyUse > 0 {
-		add(tipEnergy, "Uses %s energy/s, off when energy runs short", num(df.EnergyUse))
+	if d.EnergyUse > 0 {
+		add(tipEnergy, "Uses %s energy/s, off when energy runs short", num(d.EnergyUse))
 	}
-	if df.BuildRate > 0 {
-		add(tipPlain, "Build rate %s/s", num(df.BuildRate))
+	if d.BuildRate > 0 {
+		add(tipPlain, "Build rate %s/s", num(d.BuildRate))
 	}
-	if v := df.Vision(); v > 0 {
+	if v := d.VisionRadius; v > 0 {
 		add(tipDim, "Vision %s", num(v))
 	}
 	return t

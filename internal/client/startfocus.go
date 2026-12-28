@@ -2,14 +2,13 @@ package client
 
 import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // findCommander returns player's commander (the lowest ID if there are
 // several) in s. G13.
 func findCommander(s protocol.Snapshot, player protocol.PlayerID) (protocol.UnitState, bool) {
 	for _, u := range s.Units {
-		if u.Owner == player && u.Def == defs.Commander && u.Body != 0 {
+		if u.Owner == player && u.Def == commanderDef && u.Body != 0 {
 			return u, true
 		}
 	}

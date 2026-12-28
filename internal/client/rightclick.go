@@ -123,6 +123,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		if facs := factoriesIn(sel, units, catalog); len(facs) > 0 {
 			return rcRally, []protocol.Command{rallyCommand(player, facs, tgt.body, tgt.pos)}
 		}
+		return rcNone, nil // only structures that can't do anything there
 	}
 	if cmd, ok := moveCommand(player, sel, tgt.body, tgt.pos, attackMode, appendIt); ok {
 		return rcMove, []protocol.Command{cmd}

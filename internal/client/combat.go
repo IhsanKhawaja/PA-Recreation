@@ -5,7 +5,6 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -235,15 +234,15 @@ func vanished[T any, K cmp.Ordered](prev, curr []T, id func(T) K, fn func(T)) {
 // spawnEffects appends a death flash for every unit and an impact flash for
 // every projectile that is in prev but not in curr. radius returns a unit's
 // drawn radius (from the catalog); ground lifts impacts like projectiles.
-func spawnEffects(prev, curr protocol.Snapshot, radius func(protocol.DefID) float64, ground groundFunc, fx []effect) []effect {
-	return spawnEffectsSeen(prev, curr, radius, ground, nil, fx)
+func spawnEffects(prev, curr protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, ground groundFunc, fx []effect) []effect {
+	return spawnEffectsSeen(prev, curr, catalog, ground, nil, fx)
 }
 
 // upgradedOver reports whether u vanished because something it can be upgraded to
 // was finished on top of it: no explosion then.
-func upgradedOver(u *protocol.UnitState, now []protocol.UnitState) bool {
+func upgradedOver(u *protocol.UnitState, now []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	for i := range now {
-		if n := &now[i]; n.Built >= 1 && n.Owner == u.Owner && n.Body == u.Body && defs.Get(n.Def) != nil && defs.Get(n.Def).Upgrades == u.Def && n.Pos.Dist(u.Pos) < 2 {
+		if n := &now[i]; n.Built >= 1 && n.Owner == u.Owner && n.Body == u.Body && catalog[n.Def].Upgrades == u.Def && n.Pos.Dist(u.Pos) < 2 {
 			return true
 		}
 	}
@@ -253,17 +252,17 @@ func upgradedOver(u *protocol.UnitState, now []protocol.UnitState) bool {
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
 // projectile that vanished where hidden(body, pos, owner) is true may just
 // have left sight, so it gets no flash. nil hidden = nothing is hidden.
-func spawnEffectsSeen(prev, curr protocol.Snapshot, radius func(protocol.DefID) float64, ground groundFunc,
+func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, ground groundFunc,
 	hidden func(protocol.BodyID, mathx.Vec3, protocol.PlayerID) bool, fx []effect) []effect {
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || upgradedOver(&u, curr.Units) {
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || upgradedOver(&u, curr.Units, catalog) {
 			return
 		}
-		r := radius(u.Def)
+		r, blast := radiusOf(catalog, u.Def), catalog[u.Def].BlastRadius
 		up := u.Pos.Norm()
 		fx = append(fx, effect{body: u.Body, local: u.Pos.Add(up.Scale(r)), size: r * 2, life: deathLife, death: true})
-		if b := defs.Get(u.Def); b != nil && b.Blast.Radius > 0 {
-			fx = append(fx, effect{body: u.Body, local: u.Pos, size: b.Blast.Radius * 0.6, life: 2 * deathLife, death: true})
+		if blast > 0 {
+			fx = append(fx, effect{body: u.Body, local: u.Pos, size: blast * 0.6, life: 2 * deathLife, death: true})
 		}
 	})
 	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {

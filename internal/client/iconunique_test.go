@@ -48,8 +48,8 @@ func TestUnknownDefFallsBackByClass(t *testing.T) {
 func TestFakeUnitsUseRealIconDefs(t *testing.T) {
 	for c := protocol.Chassis(0); int(c) < numChassis; c++ {
 		for n := 0; n < 4; n++ {
-			if _, ok := iconSpecs[fakeIconDef(c, n)]; !ok {
-				t.Errorf("chassis %d fake %d: def %s has no icon", c, n, fakeIconDef(c, n))
+			if _, ok := iconSpecs[fakeIconDef(defs.Catalog(), c, n)]; !ok {
+				t.Errorf("chassis %d fake %d: def %s has no icon", c, n, fakeIconDef(defs.Catalog(), c, n))
 			}
 		}
 	}

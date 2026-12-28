@@ -53,6 +53,8 @@ type AudioSettings struct {
 type GameplaySettings struct {
 	HealthBars string `json:"health_bars"` // healthBar* constants
 	OrderLines string `json:"order_lines"` // orderLines* constants (read by V2)
+
+	PlayerColors string `json:"player_colors"` // playerColors* constants (teamcolors.go)
 }
 
 // Health bar modes.
@@ -85,7 +87,7 @@ var (
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
 		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
-		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected},
+		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},
 	}
 )
 
@@ -131,6 +133,9 @@ func (s *Settings) normalize() {
 	}
 	if !slices.Contains(orderLineModes, s.Gameplay.OrderLines) {
 		s.Gameplay.OrderLines = d.Gameplay.OrderLines
+	}
+	if !slices.Contains(playerColorSets, s.Gameplay.PlayerColors) {
+		s.Gameplay.PlayerColors = d.Gameplay.PlayerColors
 	}
 	// Round-trip the keys through the action map: unknown names drop out,
 	// missing or invalid ones get their defaults.

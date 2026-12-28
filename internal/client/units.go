@@ -25,7 +25,7 @@ type unitView struct {
 	xform  affine     // unit frame -> world space for its model (modelFrame)
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
-	off    bool       // out of view, not even its shadow or light shows (cullUnits, only with fastDraw)
+	off    bool       // out of view, not even its shadow or light shows (cullUnits)
 	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
@@ -35,15 +35,6 @@ type unitView struct {
 	backward bool     // moving against its heading (a strafing bot backing off): legs cycle in reverse
 	animated bool     // pose applies (false: drawn at rest)
 	pose     animPose // per-group transforms and effects
-}
-
-// teamColors is indexed by owner (0 = unowned).
-var teamColors = []rl.Color{
-	rl.NewColor(180, 180, 180, 255), // 0: neutral
-	rl.NewColor(60, 140, 255, 255),  // 1: blue
-	rl.NewColor(235, 70, 60, 255),   // 2: red
-	rl.NewColor(80, 210, 110, 255),  // 3: green
-	rl.NewColor(240, 200, 60, 255),  // 4: yellow
 }
 
 // interpolateUnits builds this frame's unit views, lerping each unit between
@@ -106,7 +97,7 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 // cullUnits marks the units that cannot be seen from the camera: behind it,
 // outside its cone or past the planet's horizon.
 func (a *App) cullUnits(alpha float64) {
-	if !fastDraw || a.sys.mix > 0 {
+	if a.sys.mix > 0 {
 		return
 	}
 	cam := a.camView()

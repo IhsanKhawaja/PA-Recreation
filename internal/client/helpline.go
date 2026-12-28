@@ -1,0 +1,127 @@
+package client
+
+import (
+	"strings"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+)
+
+// The help line at the bottom left names the mouse buttons and keys that do
+// something right now: they differ between the planet and the system view, and
+// by what is selected. It is one line that fits the default window.
+
+const helpSize = 16
+
+// helpState is what the help line depends on.
+type helpState struct {
+	system    bool      // solar system view
+	placing   bool      // a structure is on the cursor
+	mode      orderMode // the armed order
+	units     bool      // the selection can move
+	reclaim   bool      // ... and reclaim
+	special   bool      // ... and fire the Uber Cannon
+	factories bool      // the selection has factories
+	selected  bool      // anything is selected
+	deletable bool      // the selection has own structures
+}
+
+// helpText is the line for s, with the player's key names.
+func helpText(s helpState, keys ActionMap) string {
+	k := func(act Action) string { return keyName(keys.Key(act)) }
+	var parts []string
+	add := func(key, what string) { parts = append(parts, key+": "+what) }
+	switch {
+	case s.system:
+		add("right-drag", "rotate")
+		add("middle-drag", "pan")
+		add("scroll onto a planet", "go there")
+		add(k(ActNextBody), "next planet")
+		add(k(ActMenu), "menu")
+	case s.placing:
+		add("click", "build")
+		add("shift+click", "build and queue more")
+		add("right-click / "+k(ActMenu), "cancel")
+		add("letters", "other structures")
+	case s.mode != modeNone: // the cursor says what it is (modeHint)
+		add("click", "give the order")
+		add("shift+click", "queue it")
+		if s.units && (s.mode == modeMove || s.mode == modeAttack) {
+			add("right-drag", "form a line")
+		}
+		add(k(ActMenu), "cancel")
+	case s.units:
+		add("right-click", "move, attack, assist")
+		add("right-drag", "form a line")
+		add("shift", "queue")
+		add(k(ActMove), "move")
+		add(k(ActAttackMove), "attack-move")
+		add(k(ActPatrol), "patrol")
+		if s.reclaim {
+			add(k(ActReclaim), "reclaim")
+		}
+		if s.special {
+			add(k(ActSpecial), "Uber Cannon")
+		}
+		add(k(ActStop), "stop")
+	case s.factories:
+		add("letters", "queue")
+		add("shift", "queue 5")
+		add("right-click a tile", "take one off")
+		add("right-click the ground", "rally point")
+		add(k(ActDelete), "delete")
+	case s.selected:
+		if s.deletable {
+			add(k(ActDelete), "delete")
+		}
+		add("shift+click", "select more")
+		add(k(ActMenu), "menu")
+	default:
+		add("click or drag", "select")
+		add("double-click", "all of that type")
+		add(orbitKeys(keys)+" / middle-drag", "turn")
+		add("scroll", "zoom")
+		add(k(ActNextBody), "next planet")
+		add(k(ActMenu), "menu")
+	}
+	return strings.Join(parts, "   ")
+}
+
+// orbitKeys names the camera keys.
+func orbitKeys(keys ActionMap) string {
+	acts := [4]Action{ActCamLeft, ActCamRight, ActCamUp, ActCamDown}
+	names, same := make([]string, len(acts)), true
+	d := DefaultActionMap()
+	for i, act := range acts {
+		names[i] = keyName(keys.Key(act))
+		same = same && keys.Key(act) == d.Key(act)
+	}
+	if same {
+		return "arrows"
+	}
+	return strings.Join(names, "/")
+}
+
+func (a *App) helpState() helpState {
+	in := &a.input
+	units, cat := a.curr.Units, a.catalog
+	return helpState{
+		system:    a.sys.on,
+		placing:   in.placing != "",
+		mode:      in.mode(),
+		units:     len(mobileUnits(in.sel, units, cat, nil)) > 0,
+		reclaim:   len(reclaimers(in.sel, units, cat)) > 0,
+		special:   len(specialUnits(in.sel, units, cat)) > 0,
+		factories: len(in.roles.factories) > 0,
+		selected:  len(in.sel) > 0,
+		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
+	}
+}
+
+func (a *App) drawHelpLine() {
+	if spectating(a.curr, localPlayer) || a.curr.Landing.On { // landingdraw.go has its own
+		return
+	}
+	text, y := helpText(a.helpState(), a.keys), int32(rl.GetScreenHeight())-28
+	rl.DrawText(text, 13, y+1, helpSize, rl.Fade(rl.Black, 0.8)) // a shadow, to read it over bright ground
+	rl.DrawText(text, 12, y, helpSize, rl.LightGray)
+}

@@ -37,6 +37,7 @@ type mainMenu struct {
 	seedFocus bool
 	action    menuAction
 	ui        setupUI
+	focus     focusRing // the main menu's buttons, for the keyboard
 }
 
 // top is the screen showing (mmOff when the menu is closed).
@@ -170,6 +171,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 	a.hoverGhost = -1
 	a.combat.fx = a.combat.fx[:0]
 	a.combat.shots = a.combat.shots[:0]
+	a.resetAlerts()
 	a.anim.reset()
 	old := a.bodyRadius(a.focus)
 	a.focus = initialFocus(0, a.curr, localPlayer)
@@ -179,7 +181,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 }
 
 // menuButton draws a button and records act when it is clicked.
-func (a *App) menuButton(x, y, w, h int32, label string, act menuAction) bool {
+func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused bool) bool {
 	r := rl.NewRectangle(float32(x), float32(y), float32(w), float32(h))
 	hot := rl.CheckCollisionPointRec(rl.GetMousePosition(), r)
 	bg := rl.NewColor(20, 26, 44, 220)
@@ -187,13 +189,39 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction) bool {
 		bg = rl.NewColor(50, 70, 120, 235)
 	}
 	rl.DrawRectangleRec(r, bg)
-	rl.DrawRectangleLinesEx(r, 1, rl.NewColor(120, 150, 220, 255))
+	rl.DrawRectangleLinesEx(r, 1, wBorderFor(focused))
 	rl.DrawText(label, x+w/2-rl.MeasureText(label, 22)/2, y+h/2-11, 22, rl.RayWhite)
 	clicked := hot && rl.IsMouseButtonPressed(rl.MouseButtonLeft)
 	if clicked && act != maNone {
 		a.menu.action = act
 	}
 	return clicked
+}
+
+// mainButtons are the main menu's buttons, top to bottom.
+var mainButtons = []struct {
+	label string
+	act   menuAction
+}{{"Play", maPlay}, {"Settings", maSettings}, {"Quit", maQuit}}
+
+// mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
+// Enter or Space presses the button that has it.
+func (m *mainMenu) mainKeys(in wInput) menuAction {
+	m.focus.N = len(mainButtons)
+	if in.Pressed { // back to the mouse, like the setup screen
+		m.focus.Cur = -1
+	}
+	if in.key(wkDown) {
+		in.Keys = append(in.Keys, wkTab)
+	}
+	if in.key(wkUp) {
+		in.Keys = append(in.Keys, wkBackTab)
+	}
+	m.focus.Update(in)
+	if m.focus.Cur >= 0 && in.key(wkEnter) {
+		return mainButtons[m.focus.Cur].act
+	}
+	return maNone
 }
 
 // drawMainMenu draws the main menu or setup screen over the background battle.
@@ -209,11 +237,11 @@ func (a *App) drawMainMenu() {
 	bw, bh := int32(280), int32(48)
 	y := sh/5 + 140
 	if a.menu.top() == mmMain {
-		for _, b := range []struct {
-			l string
-			a menuAction
-		}{{"Play", maPlay}, {"Settings", maSettings}, {"Quit", maQuit}} {
-			a.menuButton(cx-bw/2, y, bw, bh, b.l, b.a)
+		if act := a.menu.mainKeys(readWInput()); act != maNone {
+			a.menu.action = act
+		}
+		for i, b := range mainButtons {
+			a.menuButton(cx-bw/2, y, bw, bh, b.label, b.act, a.menu.focus.Cur == i)
 			y += bh + 14
 		}
 		return
@@ -230,12 +258,12 @@ func (a *App) drawReturnToMenu() {
 		return
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	a.menuButton(sw/2-140, sh/2+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn)
+	a.menuButton(sw/2-140, sh/2+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn, false)
 }
 
 // newMainMenu is the menu state for Config.MainMenu.
 func newMainMenu(on bool, demo string) mainMenu {
-	m := mainMenu{setup: defaultSetup(), ui: newSetupUI()}
+	m := mainMenu{setup: defaultSetup(), ui: newSetupUI(), focus: newFocusRing(len(mainButtons))}
 	if on {
 		m.reset(mmMain)
 		m.demoSetup(demo) // skirmish.go

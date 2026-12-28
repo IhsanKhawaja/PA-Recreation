@@ -248,47 +248,12 @@ func (b *decalBatch) draw(cam mathx.Vec3) {
 		return
 	}
 	rl.DrawRenderBatchActive()
-	if fastDraw {
-		b.drawBulk(cam)
-		return
-	}
-	rl.DisableDepthMask()
-	rl.DisableBackfaceCulling()
-	rl.Begin(rl.Triangles)
-	var last rl.Color
-	for i, p := range b.verts {
-		toCam := cam.Sub(p)
-		d := toCam.Len()
-		if d > 1e-9 {
-			p = p.Add(toCam.Scale(min(decalDepthBias(d), d*0.5) / d))
-		}
-		// rlgl keeps the current color, so only send it when it changes
-		// (each call is a cgo crossing).
-		if c := b.cols[i]; i == 0 || c != last {
-			rl.Color4ub(c.R, c.G, c.B, c.A)
-			last = c
-		}
-		rl.Vertex3f(float32(p.X), float32(p.Y), float32(p.Z))
-	}
-	rl.End()
-	rl.DrawRenderBatchActive()
-	rl.EnableBackfaceCulling()
-	rl.EnableDepthMask()
-}
-
-// fastDraw (Config.FastDraw) turns on two speed-ups of the look test: decals
-// go to the graphics card in one upload instead of two calls per corner, and
-// units out of view are skipped (App.cullUnits).
-var fastDraw bool
-
-// decalMat is the material of drawBulk; the High look swaps its shader.
-var decalMat rl.Material
-
-// drawBulk is draw with a single upload.
-func (b *decalBatch) drawBulk(cam mathx.Vec3) {
 	b.pack(cam)
 	b.drawPacked()
 }
+
+// decalMat is the material of drawPacked; the High look swaps its shader.
+var decalMat rl.Material
 
 // pack readies the batch for drawPacked. It draws nothing, so it may run on
 // any goroutine.

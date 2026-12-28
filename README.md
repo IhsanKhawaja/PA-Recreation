@@ -98,12 +98,17 @@ and an AI opponent.
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | Arrow keys | Orbit camera |
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
+| Left-click an alert banner | Turn the camera to where it happened |
+| Tab or arrows, Enter | Main menu: choose and press a button |
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Enter, Tab,
 arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
 `<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
+The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
+instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
+who can't tell red from green.
 
 ## Requirements
 
