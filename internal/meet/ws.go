@@ -49,12 +49,11 @@ const (
 
 	maxFrame = 64 << 10 // bytes in a message
 	pieces   = 32 << 10 // a longer Write goes out in several
-
-	// Whoever is silent for this long is gone. Both sides ping several times
-	// in between, which also keeps the services in the middle from hanging up.
-	silence   = 60 * time.Second
-	pingEvery = 20 * time.Second
 )
+
+// Whoever is silent for so long is gone. Both sides ping several times in
+// between, which also keeps the services in the middle from hanging up.
+var silence, pingEvery = 60 * time.Second, 20 * time.Second // variables for the tests
 
 func newConn(c net.Conn, in *bufio.Reader, client bool) *Conn {
 	w := &Conn{Conn: c, in: in, client: client, gone: make(chan struct{})}
@@ -81,7 +80,7 @@ func (c *Conn) Close() error {
 	err := net.ErrClosed
 	c.once.Do(func() {
 		close(c.gone)
-		c.Conn.SetWriteDeadline(time.Now().Add(time.Second))
+		c.Conn.SetWriteDeadline(time.Now().Add(time.Second)) // also for a write that is stuck
 		c.frame(opClose, nil)
 		err = c.Conn.Close()
 	})
@@ -215,6 +214,9 @@ func (c *Conn) frame(op byte, b []byte) error {
 	}
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
+	if c.idle.Load() > 0 && op != opClose { // each write has its own time: one deadline for good would end the pings
+		c.Conn.SetWriteDeadline(time.Now().Add(silence))
+	}
 	_, err := c.Conn.Write(h)
 	return err
 }
@@ -301,7 +303,6 @@ func (c *Conn) Send(n Note) error {
 	if err != nil {
 		return err
 	}
-	c.Conn.SetWriteDeadline(time.Now().Add(silence))
 	return c.frame(opText, b)
 }
 
@@ -353,4 +354,10 @@ func (c *Conn) SetReadDeadline(t time.Time) error {
 func (c *Conn) SetDeadline(t time.Time) error {
 	c.idle.Store(0)
 	return c.Conn.SetDeadline(t)
+}
+
+// SetWriteDeadline is the caller's from now on, too.
+func (c *Conn) SetWriteDeadline(t time.Time) error {
+	c.idle.Store(0)
+	return c.Conn.SetWriteDeadline(t)
 }

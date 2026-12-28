@@ -14,6 +14,33 @@ import (
 	"time"
 )
 
+func TestMain(m *testing.M) {
+	silence, pingEvery = 600*time.Millisecond, 100*time.Millisecond
+	m.Run()
+}
+
+// A host may wait in the lobby for longer than anybody may be silent. (The
+// deadline of its first note once ended the pings, and with them the match.)
+func TestQuietHostStays(t *testing.T) {
+	t.Parallel()
+	_, at := point(t)
+	h, code := open(t, at)
+	joined := make(chan Note, 1)
+	go func() {
+		n, err := h.Receive()
+		if err != nil {
+			t.Error(err)
+		}
+		joined <- n
+	}()
+	time.Sleep(3 * silence)
+	g := dial(t, at)
+	say(t, g, Note{T: "join", Code: code})
+	if n := <-joined; n.T != "join" {
+		t.Error(n)
+	}
+}
+
 func point(t *testing.T) (*Point, string) {
 	p := NewPoint()
 	p.Log = t.Logf

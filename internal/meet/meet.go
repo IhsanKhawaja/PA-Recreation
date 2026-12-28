@@ -412,9 +412,6 @@ func (p *Point) flow(to io.Writer, from *Conn) (n int64) {
 		if room -= float64(len(b)); room < 0 {
 			time.Sleep(time.Duration(-room / float64(p.Limits.Rate) * float64(time.Second)))
 		}
-		if c, ok := to.(*Conn); ok {
-			c.Conn.SetWriteDeadline(time.Now().Add(silence))
-		}
 		if _, err := to.Write(b); err != nil {
 			return n
 		}
