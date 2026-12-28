@@ -1,0 +1,128 @@
+film 01-planet: air at 82, orbit at 221, ground 6 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 01-planet: 576 frames drawn, 4 the same as the one before, 8 sounds, 2 units at the end
+01-planet: 576 of 576 frames in 12 s
+film 02-commander: air at 88, orbit at 244, ground -0 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 02-commander: 432 frames drawn, 0 the same as the one before, 1 sounds, 2 units at the end
+02-commander: 432 of 432 frames in 10 s
+film 03-base: air at 71, orbit at 198, ground -1 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 03-base: 720 frames drawn, 0 the same as the one before, 13 sounds, 4 units at the end
+03-base: 720 of 720 frames in 14 s
+film 04-factory: air at 79, orbit at 215, ground 4 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 04-factory: 576 frames drawn, 0 the same as the one before, 98 sounds, 15 units at the end
+04-factory: 576 of 576 frames in 13 s
+film 05-queue: air at 79, orbit at 215, ground 4 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 05-queue: 576 frames drawn, 0 the same as the one before, 50 sounds, 20 units at the end
+05-queue: 576 of 576 frames in 15 s
+film 06-army: air at 79, orbit at 215, ground 4 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 06-army: 576 frames drawn, 0 the same as the one before, 21 sounds, 86 units at the end
+06-army: 576 of 576 frames in 15 s
+film 10-tanks: air at 88, orbit at 238, ground 6 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 10-tanks: 288 frames drawn, 0 the same as the one before, 119 sounds, 50 units at the end
+10-tanks: 288 of 288 frames in 9 s
+film 11-bots: air at 76, orbit at 208, ground 2 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 11-bots: 288 frames drawn, 0 the same as the one before, 679 sounds, 169 units at the end
+11-bots: 288 of 288 frames in 8 s
+film 12-firecrackers: air at 82, orbit at 220, ground 6 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 12-firecrackers: 288 frames drawn, 0 the same as the one before, 83 sounds, 30 units at the end
+12-firecrackers: 288 of 288 frames in 9 s
+film 13-rippers: air at 79, orbit at 212, ground 6 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 13-rippers: 288 frames drawn, 0 the same as the one before, 189 sounds, 51 units at the end
+13-rippers: 288 of 288 frames in 10 s
+film 14-lobbers: air at 75, orbit at 207, ground 3 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 14-lobbers: 288 frames drawn, 0 the same as the one before, 121 sounds, 75 units at the end
+14-lobbers: 288 of 288 frames in 9 s
+film 15-heavies: air at 72, orbit at 192, ground 9 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 15-heavies: 432 frames drawn, 0 the same as the one before, 378 sounds, 47 units at the end
+15-heavies: 432 of 432 frames in 16 s
+film 16-longshots: air at 87, orbit at 238, ground 3 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 16-longshots: 288 frames drawn, 0 the same as the one before, 30 sounds, 32 units at the end
+16-longshots: 288 of 288 frames in 7 s
+film 17-towers: air at 78, orbit at 211, ground 5 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 17-towers: 432 frames drawn, 0 the same as the one before, 142 sounds, 85 units at the end
+17-towers: 432 of 432 frames in 12 s
+film 20-dogfight: air at 88, orbit at 244, ground 0 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 20-dogfight: 288 frames drawn, 0 the same as the one before, 215 sounds, 20 units at the end
+20-dogfight: 288 of 288 frames in 7 s
+film 21-bombers: air at 82, orbit at 228, ground -0 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 21-bombers: 288 frames drawn, 0 the same as the one before, 111 sounds, 88 units at the end
+21-bombers: 288 of 288 frames in 9 s
+film 22-gunships: air at 86, orbit at 232, ground 7 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 22-gunships: 288 frames drawn, 0 the same as the one before, 190 sounds, 70 units at the end
+22-gunships: 288 of 288 frames in 7 s
+film 23-ships: air at 88, orbit at 247, ground -3 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 23-ships: 288 frames drawn, 0 the same as the one before, 48 sounds, 25 units at the end
+23-ships: 288 of 288 frames in 8 s
+film 24-dreadnoughts: air at 88, orbit at 247, ground -3 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 24-dreadnoughts: 288 frames drawn, 0 the same as the one before, 30 sounds, 15 units at the end
+24-dreadnoughts: 288 of 288 frames in 8 s
+film 25-orbit: air at 76, orbit at 208, ground 2 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 25-orbit: 288 frames drawn, 0 the same as the one before, 158 sounds, 36 units at the end
+25-orbit: 288 of 288 frames in 7 s
+film 26-satellites: air at 82, orbit at 224, ground 3 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 26-satellites: 288 frames drawn, 0 the same as the one before, 101 sounds, 61 units at the end
+26-satellites: 288 of 288 frames in 7 s
+film 30-silo: air at 72, orbit at 192, ground 9 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 30-silo: 288 frames drawn, 0 the same as the one before, 6 sounds, 6 units at the end
+30-silo: 288 of 288 frames in 7 s
+film 40-colossus: air at 87, orbit at 236, ground 5 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 40-colossus: 432 frames drawn, 0 the same as the one before, 173 sounds, 4 units at the end
+40-colossus: 432 of 432 frames in 14 s
+film 41-behemoth: air at 78, orbit at 211, ground 5 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 41-behemoth: 288 frames drawn, 0 the same as the one before, 88 sounds, 40 units at the end
+41-behemoth: 288 of 288 frames in 10 s
+film 42-thunderhead: air at 82, orbit at 229, ground -2 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 42-thunderhead: 288 frames drawn, 0 the same as the one before, 13 sounds, 81 units at the end
+42-thunderhead: 288 of 288 frames in 10 s
+film 50-horde: air at 75, orbit at 191, ground 18 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 50-horde: 432 frames drawn, 0 the same as the one before, 3049 sounds, 998 units at the end
+50-horde: 432 of 432 frames in 14 s
+film 51-nuke: air at 75, orbit at 191, ground 18 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 51-nuke: 720 frames drawn, 0 the same as the one before, 1639 sounds, 1003 units at the end
+51-nuke: 720 of 720 frames in 22 s
+film 60-title: air at 82, orbit at 221, ground 6 over 500
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+film 60-title: 720 frames drawn, 4 the same as the one before, 10 sounds, 2 units at the end
+60-title: 720 of 720 frames in 12 s
+filmed in 301 s
+Orbitfall trailer 1080p120.mp4: 11232 frames, 1920,1080,120/1, 364 MB
+orbitfall-trailer-1080p120.mp4: 11232 frames, 1920,1080,120/1, 87 MB
+orbitfall-trailer-720p120.mp4: 11232 frames, 1280,720,120/1, 27 MB
+all done in 597 s, in /Users/ihsankhawaja/Movies/Orbitfall trailer
+exit 0
+
+--- notes from the Mac session ---
+commit: d7ca3cd1157ab14122ec38dcd71a66f0945aed34 (film/trailer), separate worktree; ffmpeg 8 installed with Homebrew for this run (it was missing)
+started 19:18 UTC 28 Dec 2026; first shot (01-planet) took 12 s; all 28 shots filmed in 301 s; whole run with the three encodes 597 s; exit 0
+every shot came out at 1920x1080, 120 fps, with the frame count it asked for; no shot failed or was refilmed
+on screen: nothing playing up that I could see. I looked at one frame of 01-planet and at a sheet of one frame every 8 s of the 720p cut: titles, HUD shots, unit-class captions, the nuke white-out and the ORBITFALL end card all look right
+the log has one macOS driver line per shot: "UNSUPPORTED (log once): POSSIBLE ISSUE: unit 1 GLD_TEXTURE_INDEX_2D is unloadable ... using zero texture"; I saw no missing texture in the frames I checked
+repeated frames: 01-planet 4, 60-title 4, all other shots 0
+the soundtrack was not listened to
+the 364 MB master "Orbitfall trailer 1080p120.mp4" stays on the Mac in ~/Movies/Orbitfall trailer
