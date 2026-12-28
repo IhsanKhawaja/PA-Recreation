@@ -72,8 +72,8 @@ func (m *mainMenu) reset(s mainMenuScreen) {
 // menuEscape is Esc (or Back) on the menu: an open dropdown closes first,
 // otherwise the screen stack pops.
 func (a *App) menuEscape() {
-	if a.menu.top() == mmDesign && a.menu.design.saved.Open {
-		a.menu.design.saved.Open = false
+	if d := &a.menu.design; a.menu.top() == mmDesign && (d.saved.Open || d.ask != nil) {
+		d.saved.Open, d.ask = false, nil
 		return
 	}
 	if a.menu.ui.openDropdown() != nil {

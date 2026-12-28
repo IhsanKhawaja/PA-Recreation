@@ -35,7 +35,7 @@ func clickAt(r wRect) wInput {
 func TestDesignerLayout(t *testing.T) {
 	d := openTestDesigner("")
 	l := d.layout(800)
-	rects := []wRect{d.saved.R, d.name, d.seed, d.random.R, d.save.R, d.back.R, d.use.R}
+	rects := []wRect{d.saved.R, d.delete.R, d.name, d.seed, d.random.R, d.save.R, d.back.R, d.use.R}
 	for _, s := range d.slider {
 		rects = append(rects, s.R)
 	}
@@ -162,17 +162,24 @@ func TestDesignerSaves(t *testing.T) {
 	other := openTestDesigner(dir) // another planet of that name
 	other.spec.Name = "mars ii"
 	other.update(clickAt(other.save.R))
-	if got, _ := planetspec.Load(d.path); got != d.spec || !other.bad || !strings.Contains(other.note, "Mars II is already saved") {
-		t.Errorf("replaced without asking, or said %q", other.note)
+	if s, _ := other.status(); s != "Mars II is already saved. Replace it?" {
+		t.Errorf("no question before replacing: %q", s)
 	}
-	other.update(clickAt(other.random.R)) // the question is gone, so the next press asks again
-	other.update(clickAt(other.save.R))
-	if got, _ := planetspec.Load(d.path); got != d.spec || !other.bad {
-		t.Error("an old question let Save replace a planet")
+	before := other.spec
+	other.update(clickAt(other.random.R)) // nothing else works meanwhile
+	other.typing(func(string, int, func(rune) bool) string { return "x" })
+	other.update(clickAt(other.use.R)) // no such answer
+	if other.ask == nil || other.spec != before {
+		t.Error("the question doesn't wait")
+	}
+	other.update(wInput{Keys: []wKey{wkEnter}}) // on Cancel
+	if got, _ := planetspec.Load(d.path); got != d.spec || other.ask != nil {
+		t.Error("Enter replaced the planet, or left the question")
 	}
 	other.update(clickAt(other.save.R))
+	other.update(clickAt(other.save.R)) // Replace
 	if got, _ := planetspec.Load(d.path); got != other.spec {
-		t.Error("the second press didn't replace it")
+		t.Error("Replace didn't")
 	}
 	other.spec.Name = "Venus"
 	other.update(clickAt(other.save.R))
@@ -185,7 +192,7 @@ func TestDesignerSaves(t *testing.T) {
 	}
 
 	d = openTestDesigner(dir) // newest first, without the junk
-	if want := []string{"New planet", "Venus", "mars ii"}; !slices.Equal(d.saved.Options, want) {
+	if want := []string{"New", "Venus", "mars ii"}; !slices.Equal(d.saved.Options, want) {
 		t.Fatalf("list %v, want %v", d.saved.Options, want)
 	}
 	d.update(clickAt(d.saved.R))
@@ -193,10 +200,56 @@ func TestDesignerSaves(t *testing.T) {
 	if d.spec != got && d.spec.Name != "mars ii" || d.path == "" || d.saved.Sel != 2 {
 		t.Errorf("picked %+v from %q", d.spec, d.path)
 	}
+	d.focus.Cur = dsSliders // a change would be lost
+	d.update(wInput{Keys: []wKey{wkRight}})
+	changed := d.spec
+	pickNew := func() {
+		d.update(clickAt(d.saved.R))
+		d.update(clickAt(d.saved.ItemRect(0)))
+	}
+	pickNew()
+	if s, _ := d.status(); s != "mars ii has changes that aren't saved." || d.spec != changed {
+		t.Fatalf("no question before dropping changes: %q", s)
+	}
+	d.update(clickAt(d.back.R)) // Cancel
+	if d.spec != changed || d.saved.Sel != 2 || d.ask != nil {
+		t.Error("Cancel opened the other planet")
+	}
+	pickNew()
+	d.update(clickAt(d.save.R)) // Save, then the new one
+	if got, _ := planetspec.Load(filepath.Join(dir, "mars-ii.json")); got != changed || d.path != "" {
+		t.Errorf("saved %+v, open %q", got, d.path)
+	}
+	d.spec.Water = 0.11
 	d.update(clickAt(d.saved.R))
-	d.update(clickAt(d.saved.ItemRect(0)))
+	d.update(clickAt(d.saved.ItemRect(1))) // the one just saved is the newest
+	d.update(clickAt(d.use.R))             // Drop them
+	if d.spec != changed {
+		t.Errorf("dropping the changes opened %+v", d.spec)
+	}
+
+	d.update(clickAt(d.delete.R))
+	if s, _ := d.status(); s != "Delete mars ii for good?" {
+		t.Errorf("no question before deleting: %q", s)
+	}
+	d.update(clickAt(d.back.R))
+	if _, err := os.Stat(d.path); err != nil {
+		t.Error("Cancel deleted it")
+	}
+	d.update(clickAt(d.delete.R))
+	d.update(clickAt(d.save.R)) // Delete
+	if _, err := os.Stat(filepath.Join(dir, "mars-ii.json")); !os.IsNotExist(err) || d.path != "" || slices.Contains(d.saved.Options, "mars ii") {
+		t.Errorf("not deleted: %v, list %v", err, d.saved.Options)
+	}
+	if d.unsaved() {
+		t.Error("a new planet counts as unsaved changes")
+	}
+	d.update(clickAt(d.delete.R)) // nothing to delete
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.json")); d.ask != nil || len(left) != 2 {
+		t.Errorf("left: %v", left)
+	}
 	if d.path != "" || d.spec.Name != planetspec.Default().Name {
-		t.Errorf("New planet gives %+v from %q", d.spec, d.path)
+		t.Errorf("New gives %+v from %q", d.spec, d.path)
 	}
 
 	d.spec.Name = "Islands"
@@ -321,6 +374,13 @@ func TestLeavingTheDesigner(t *testing.T) {
 	d.spec.Name, d.spec.Water = "Kept", 0.55
 	a.menuEscape()
 	a.openDesigner()
+	if !d.unsaved() {
+		t.Error("the changes count as saved after coming back")
+	}
+	d.openSaved("")
+	if a.menuEscape(); a.menu.top() != mmDesign || d.ask != nil {
+		t.Error("Esc doesn't take the question back")
+	}
 	if d.spec.Name != "Kept" || d.spec.Water != 0.55 {
 		t.Errorf("reopened on %+v", d.spec)
 	}

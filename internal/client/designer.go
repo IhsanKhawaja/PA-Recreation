@@ -28,6 +28,7 @@ import (
 // Tab order of the designer.
 const (
 	dsSaved = iota
+	dsDelete
 	dsName
 	dsSeed
 	dsRandom
@@ -69,17 +70,19 @@ type designer struct {
 	spec     planetspec.Spec
 	seedText string
 
-	files  []savedPlanet // newest first; saved lists them after "New planet"
-	dir    string        // where they are; "" = nowhere to save
-	path   string        // the file spec came from or was saved to
-	ask    string        // the file Save has asked about replacing
-	note   string        // what the last button did
-	bad    bool          // note is a problem
+	files  []savedPlanet   // newest first; saved lists them after "New"
+	dir    string          // where they are; "" = nowhere to save
+	path   string          // the file spec came from or was saved to
+	base   planetspec.Spec // spec as it was opened or saved: what differs from it isn't saved
+	ask    *designQuestion // waits for an answer; nothing else works meanwhile
+	note   string          // what the last button did
+	bad    bool            // note is a problem
 	focus  focusRing
 	saved  Dropdown
 	name   wRect
 	seed   wRect
 	random Button
+	delete Button // the saved planet that is open
 	slider [len(designSliders)]Slider
 	save   Button
 	back   Button
@@ -97,29 +100,129 @@ const maxListed = 10
 func (d *designer) open(spec planetspec.Spec, dir string) {
 	keep, back := d.preview, d.backdrop
 	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back,
-		random: Button{Label: "Random"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
+		random: Button{Label: "Random"}, delete: Button{Label: "Delete"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
 	for i, s := range designSliders {
 		d.slider[i] = Slider{Min: s.r.Min, Max: s.r.Max, Step: s.step}
 	}
-	d.set(spec)
+	d.set(spec, "")
 	d.list()
-	for _, f := range d.files {
-		if f.spec == spec {
-			d.path = f.path
-		}
-	}
 	d.show()
 }
 
-// set replaces the whole planet.
-func (d *designer) set(s planetspec.Spec) {
-	d.spec, d.seedText = s, strconv.FormatUint(s.Seed, 10)
+// set replaces the whole planet by the one saved at path ("" = a new one).
+func (d *designer) set(s planetspec.Spec, path string) {
+	d.spec, d.base, d.path, d.seedText = s, s, path, strconv.FormatUint(s.Seed, 10)
 	d.changed()
 }
 
-// changed is after any edit: what the last button said is out of date, and so
-// is its question.
-func (d *designer) changed() { d.ask, d.note, d.bad = "", "", false }
+// changed is after any edit: what the last button said is out of date.
+func (d *designer) changed() { d.note, d.bad = "", false }
+
+// unsaved reports whether opening another planet would lose something.
+func (d *designer) unsaved() bool { return d.spec != d.base }
+
+// designQuestion takes the place of the buttons until it is answered.
+type designQuestion struct {
+	text    string
+	answers [3]designAnswer // in place of Save, Back and Use it; one without a label isn't there
+}
+
+// designAnswer is one of the buttons. Without a do it only closes the question.
+type designAnswer struct {
+	label string
+	do    func()
+}
+
+// question asks, with the keys on the answer that changes nothing.
+func (d *designer) question(text string, answers ...designAnswer) {
+	q := &designQuestion{text: text}
+	copy(q.answers[:], answers)
+	d.ask, d.focus.Cur = q, dsSave
+	for i, a := range answers {
+		if a.do == nil {
+			d.focus.Cur = dsSave + i
+		}
+	}
+}
+
+// answer runs a frame of the question.
+func (d *designer) answer(in wInput) {
+	q := d.ask
+	n := 0
+	for _, a := range q.answers {
+		if a.label != "" {
+			n++
+		}
+	}
+	ring := focusRing{Cur: d.focus.Cur - dsSave, N: n}
+	ring.Update(in)
+	d.focus.Cur = dsSave + max(ring.Cur, 0)
+	for i, b := range d.buttons()[:n] {
+		if b.Update(in, d.focus.Cur == dsSave+i).Fired {
+			d.ask, d.focus.Cur = nil, -1
+			if do := q.answers[i].do; do != nil {
+				do()
+			}
+			return
+		}
+	}
+}
+
+func (d *designer) buttons() []*Button { return []*Button{&d.save, &d.back, &d.use} }
+
+// openSaved opens the planet saved at path, or a new one for "", and asks
+// first if that would lose changes.
+func (d *designer) openSaved(path string) {
+	open := func() {
+		s := newPlanet()
+		if path != "" {
+			var err error
+			if s, err = planetspec.Load(path); err != nil {
+				d.note, d.bad = "The planet couldn't be opened: "+err.Error(), true
+				d.list()
+				return
+			}
+		}
+		d.set(s, path)
+	}
+	if !d.unsaved() {
+		open()
+		return
+	}
+	d.question(fmt.Sprintf("%s has changes that aren't saved.", d.title()),
+		designAnswer{"Save", func() {
+			if d.store(); d.ask == nil && !d.bad {
+				open()
+			}
+		}}, designAnswer{label: "Cancel"}, designAnswer{"Drop them", open})
+}
+
+// title is the planet's name for a sentence.
+func (d *designer) title() string {
+	if s := strings.TrimSpace(d.spec.Name); s != "" {
+		return s
+	}
+	return "This planet"
+}
+
+// remove is the Delete button.
+func (d *designer) remove() {
+	i := slices.IndexFunc(d.files, func(f savedPlanet) bool { return f.path == d.path })
+	if i < 0 {
+		d.note, d.bad = "This planet isn't saved, so there is nothing to delete.", false
+		return
+	}
+	f := d.files[i]
+	d.question(fmt.Sprintf("Delete %s for good?", f.spec.Name), designAnswer{"Delete", func() {
+		if err := os.Remove(f.path); err != nil && !os.IsNotExist(err) {
+			d.note, d.bad = "The planet couldn't be deleted: "+err.Error(), true
+			return
+		}
+		d.list()
+		d.set(newPlanet(), "")
+		d.note = f.spec.Name + " is deleted."
+	}}, designAnswer{label: "Cancel"})
+}
 
 // list reads the saved planets. A file that isn't one is left out.
 func (d *designer) list() {
@@ -145,7 +248,7 @@ func (d *designer) list() {
 
 // show makes the widgets show the planet.
 func (d *designer) show() {
-	d.saved.Options, d.saved.Sel = []string{"New planet"}, 0
+	d.saved.Options, d.saved.Sel = []string{"New"}, 0
 	for i, f := range d.files {
 		d.saved.Options = append(d.saved.Options, f.spec.Name)
 		if f.path == d.path {
@@ -168,6 +271,11 @@ func newPlanet() planetspec.Spec {
 // fired. The text fields are typing's.
 func (d *designer) update(in wInput) menuAction {
 	d.show()
+	if d.ask != nil {
+		d.answer(in)
+		d.show()
+		return maNone
+	}
 	act := maNone
 	rest := in
 	if d.saved.Open { // it owns the mouse and the keys
@@ -186,15 +294,17 @@ func (d *designer) update(in wInput) menuAction {
 		}
 	}
 	if r := d.saved.Update(in, d.focus.Cur == dsSaved); r.Changed {
+		path := ""
 		if i := d.saved.Sel - 1; i >= 0 {
-			d.set(d.files[i].spec)
-			d.path = d.files[i].path
-		} else {
-			d.set(newPlanet())
-			d.path = ""
+			path = d.files[i].path
 		}
+		d.openSaved(path)
 	} else if r.Clicked {
 		d.focus.Cur = dsSaved
+	}
+	if d.delete.Update(rest, d.focus.Cur == dsDelete).Fired {
+		d.focus.Cur = dsDelete
+		d.remove()
 	}
 	if d.random.Update(rest, d.focus.Cur == dsRandom).Fired {
 		d.spec.Seed = rand.Uint64N(1_000_000)
@@ -237,7 +347,7 @@ func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) 
 // typing is a frame's typing into the field that has the focus: change gets the
 // field's text, its most characters and which it takes.
 func (d *designer) typing(change func(s string, most int, ok func(rune) bool) string) {
-	if d.saved.Open {
+	if d.saved.Open || d.ask != nil {
 		return
 	}
 	switch d.focus.Cur {
@@ -277,8 +387,7 @@ func planetFile(name string) string {
 	return s + ".json"
 }
 
-// store is the Save button. A file of another planet is replaced only when
-// Save is pressed a second time.
+// store is the Save button. It asks before it replaces another planet.
 func (d *designer) store() {
 	fail := func(s string) { d.note, d.bad = s, true }
 	if err := d.spec.Check(); err != nil {
@@ -290,22 +399,24 @@ func (d *designer) store() {
 		return
 	}
 	path := filepath.Join(d.dir, planetFile(d.spec.Name))
-	if _, err := os.Stat(path); err == nil && path != d.path && path != d.ask {
-		d.ask = path
+	write := func() {
+		if err := d.spec.Save(path); err != nil {
+			fail("The planet couldn't be saved: " + err.Error())
+			return
+		}
+		d.path, d.base = path, d.spec
+		d.note, d.bad = "Saved.", false
+		d.list()
+	}
+	if _, err := os.Stat(path); err == nil && path != d.path {
 		name := d.spec.Name
 		if old, err := planetspec.Load(path); err == nil {
 			name = old.Name
 		}
-		fail(fmt.Sprintf("%s is already saved. Press Save again to replace it.", name))
+		d.question(fmt.Sprintf("%s is already saved. Replace it?", name), designAnswer{"Replace", write}, designAnswer{label: "Cancel"})
 		return
 	}
-	if err := d.spec.Save(path); err != nil {
-		fail("The planet couldn't be saved: " + err.Error())
-		return
-	}
-	d.path, d.ask = path, ""
-	d.note, d.bad = "Saved.", false
-	d.list()
+	write()
 }
 
 // sentence is err as one for the player: "too little land: try less water"
@@ -537,11 +648,14 @@ func (a *App) planetDir() string {
 
 // openDesigner opens the designer where it was left, or on a new planet.
 func (a *App) openDesigner() {
-	s := a.menu.design.spec
+	d := &a.menu.design
+	s, base, path := d.spec, d.base, d.path
 	if s == (planetspec.Spec{}) {
 		s = newPlanet()
+		base = s
 	}
-	a.menu.design.open(s, a.planetDir())
+	d.open(s, a.planetDir())
+	d.base, d.path = base, path
 	a.menu.seedFocus = false
 	a.menu.push(mmDesign)
 }
@@ -565,12 +679,12 @@ func (a *App) textFocus() bool {
 }
 
 // demoDesign opens the designer for a screenshot (Config.DemoMenu):
-// "designer", "designer-islands" (a planet that is refused), "designer-small"
+// "designer", "designer-islands" (a planet that is refused), "designer-small", "designer-unsaved" (the question before changes are dropped)
 // or "setup-designed" (the setup screen with a designed planet).
 func (m *mainMenu) demoDesign(demo string) {
 	s := planetspec.Spec{Name: "Highlands", Seed: 2, Radius: 500, Water: 0.3, Relief: 0.09, Metal: 30}
 	switch demo {
-	case "designer":
+	case "designer", "designer-unsaved":
 	case "designer-islands":
 		s = planetspec.Spec{Name: "Archipelago", Seed: 3, Radius: 650, Water: 0.7, Relief: 0.05, Metal: 30}
 	case "designer-small":
@@ -586,4 +700,8 @@ func (m *mainMenu) demoDesign(demo string) {
 	m.push(mmSetup)
 	m.push(mmDesign)
 	m.design.open(s, "")
+	if demo == "designer-unsaved" {
+		m.design.spec.Water = 0.4
+		m.design.openSaved("")
+	}
 }

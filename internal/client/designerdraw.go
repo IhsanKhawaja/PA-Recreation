@@ -41,7 +41,8 @@ func (d *designer) layout(sh int32) designLayout {
 		l.rowY[i] = l.panel.Y + 58 + float32(i*designRowStep)
 	}
 	x, w := l.left+designCtlX, float32(inner-designCtlX)
-	d.saved.R = wRect{x, l.rowY[0], w, setupRowH}
+	d.saved.R = wRect{x, l.rowY[0], w - 110, setupRowH}
+	d.delete.R = wRect{x + w - 100, l.rowY[0], 100, setupRowH}
 	d.name = wRect{x, l.rowY[1], w, setupRowH}
 	d.seed = wRect{x, l.rowY[2], w - 110, setupRowH}
 	d.random.R = wRect{x + w - 100, l.rowY[2], 100, setupRowH}
@@ -50,7 +51,7 @@ func (d *designer) layout(sh int32) designLayout {
 	}
 	l.status = l.rowY[len(l.rowY)-1] + designRowStep
 	by, bw := l.status+84, float32(inner-20)/3
-	for i, b := range []*Button{&d.save, &d.back, &d.use} {
+	for i, b := range d.buttons() {
 		b.R = wRect{l.left + float32(i)*(bw+10), by, bw, setupRowH}
 	}
 	return l
@@ -61,6 +62,9 @@ const making = "Making the planet..."
 
 // status is the line under the sliders, and whether it is a problem.
 func (d *designer) status() (string, bool) {
+	if d.ask != nil {
+		return d.ask.text, true
+	}
 	switch err := d.spec.Check(); {
 	case err != nil:
 		return sentence(err), true
@@ -127,10 +131,21 @@ func (a *App) drawDesigner(sh int32) {
 	for i, line := range wrapText(s, func(s string) bool { return rl.MeasureText(s, 20) <= designPanelW-48 }) {
 		rl.DrawText(line, int32(l.left), int32(l.status)+6+int32(i)*24, 20, col)
 	}
-	drawButtonW(&d.save, d.focus.Cur == dsSave)
-	drawButtonW(&d.back, d.focus.Cur == dsBack)
-	drawButtonW(&d.use, d.focus.Cur == dsUse)
+	for i, b := range d.buttons() {
+		show := *b
+		if d.ask != nil {
+			show.Label = d.ask.answers[i].label
+		}
+		if show.Label != "" {
+			drawButtonW(&show, d.focus.Cur == dsSave+i)
+		}
+	}
+	drawButtonW(&d.delete, d.focus.Cur == dsDelete)
 	drawDropdown(&d.saved, d.focus.Cur == dsSaved)
+	if d.ask != nil { // the rest waits
+		top := l.panel.Y + 50
+		rl.DrawRectangleRec(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(8, 11, 22, 150))
+	}
 	drawDropdownList(&d.saved)
 }
 

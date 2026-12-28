@@ -1561,7 +1561,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 ## 2026-12-28 11:00 — Planet designer screen
 - **Session/branch:** client/planet-designer (cloud thread)
-- **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving and loading. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.
+- **What was built:** A screen to design the home planet: sliders for size, water, mountains and metal, a seed, a name, saving, loading and deleting. The planet turns beside the panel as it looks in a match, and a line says whether everyone could start on it.
 - **What worked:** The preview is the match's own planet, drawn by the match's own renderer, so there is no second look to keep in step.
 - **What went wrong:** The first camera distance cut the largest planet off at the panel. The review found that an old "press Save again" could still replace a planet after more changes, that a planet still being made stayed in memory for the whole match, that Back lost the design, and that the verdict waited for the picture. All fixed.
 - **How I steered / corrected the agent:** none, overnight round. The pull request stays open for Ihsan, because it is a whole new screen.
