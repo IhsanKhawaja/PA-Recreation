@@ -108,6 +108,56 @@ func TestAIExpandsToMoon(t *testing.T) {
 	}
 }
 
+// With more bodies (MP-1) the AI settles them one after the other: the next
+// lander goes to the next body once a builder is on the one before, and a body
+// that ate maxLanders landers is given up.
+func TestAIExpandsToEveryBody(t *testing.T) {
+	sc := newScene(t)
+	cfg := sim.DefaultConfig()
+	cfg.Bodies = sim.MaxBodies
+	w := sim.New(cfg)
+	p := New(2, sc.td)
+	for _, b := range w.Bodies {
+		td, _ := w.Terrain(b.ID)
+		p.AddTerrain(td)
+	}
+	sc.add(2, 130, launcher, sc.at(60, 0), 0)
+	sc.unit(130).Queue = []protocol.DefID{defs.BotRaider}
+	tick, lander := uint64(0), protocol.EntityID(140)
+	send := func() protocol.BodyID {
+		t.Helper()
+		lander++
+		sc.addOrbital(2, lander, defs.OrbitalLander, sc.at(60, 0), 0)
+		tick += ThinkEvery
+		got := transfers(p.Think(established(sc, tick)))
+		sc.remove(lander)
+		if len(got) != 1 {
+			t.Fatalf("want lander %d sent somewhere, got %+v", lander, got)
+		}
+		return got[0].Body
+	}
+	for id := protocol.BodyID(2); int(id) <= sim.MaxBodies; id++ {
+		if got := send(); got != id {
+			t.Fatalf("lander sent to body %d, want %d", got, id)
+		}
+		if id == 3 { // it never arrives, nor do the next ones
+			for range maxLanders - 1 {
+				if got := send(); got != id {
+					t.Fatalf("lander lost: the next one went to body %d, want %d again", got, id)
+				}
+			}
+			continue
+		}
+		sc.units = append(sc.units, protocol.UnitState{ID: 200 + protocol.EntityID(id), Def: defs.BotFabricator, Owner: 2, Layer: protocol.LayerLand,
+			Body: id, Pos: w.Body(id).Terrain.Cells[w.Body(id).Terrain.MetalSpots[0]].Scale(w.Body(id).Radius), Health: 200, MaxHealth: 200, Built: 1})
+	}
+	tick += ThinkEvery
+	p.Think(established(sc, tick))
+	if p.wantLander() {
+		t.Error("builders on all bodies but the one given up: want no more landers")
+	}
+}
+
 // The Driver hands every body's terrain to its AIs when the sim can provide
 // it (sim.World can), so the AI knows the moon without a new constructor.
 func TestDriverReadsAllBodies(t *testing.T) {
