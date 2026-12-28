@@ -1452,7 +1452,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 ## 2026-12-28 - AI-4: one rival at a time
 - **Task:** the AI went for the nearest enemy start, whoever that was, and with three or four players it knew of only one enemy at a time.
-- **Worked:** `rivals.go` keeps a memory per enemy. The AI attacks the closest on foot and sticks to it; raiding its base makes a rival count as closer. When one is out it marches on the next without searching the map first. Matches between two players play out exactly as before (same results on seeds 1-12).
-- **Numbers (4 AIs, before / after):** RIVAL_NUMBERS
-- **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that.
+- **Worked:** `rivals.go` keeps a memory per enemy. The AI attacks the closest on foot and sticks to it; raiding its base makes a rival count as closer. When one is out it marches on the next without searching the map first. Between two players only one thing changes: a wave that doesn't find the commander destroys that base before anything closer to home. Seeds 1-40: 0 unfinished, 19-21, 14.3 min.
+- **Numbers (4 AIs, before / after):** on the same 24 seeds: unfinished 0 / 0, mean length 15.0 / 14.7 min, even until 12.6 / 12.1 min, units attacking a base at once 13.8 / 12.8. Over 64 seeds nobody fails to finish and the wins are spread 23 / 12 / 17 / 12.
+- **Went wrong:** the grudge could never change the choice at first: its pull (0.6) was no stronger than the reluctance to switch (0.6). The test for it caught that. The review found worse: with several rivals a wave left an enemy base it stood in as soon as the commander wasn't at home, or turned round for a raider with the commander in sight.
 - **Steering:** none, overnight round.
