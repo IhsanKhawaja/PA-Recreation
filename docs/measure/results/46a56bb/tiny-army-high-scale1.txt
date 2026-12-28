@@ -1,0 +1,39 @@
+perf tiny army  high  1280x800
+  units          mean       996  most      1001
+  units in view  mean       995  most      1000
+  shots          mean       169  most       210
+  particles      mean      4994  most      5000
+  draw calls     mean       361  most       395
+  triangles      mean   6049419  most   6173165
+all         1685 frames   112.3 FPS  mean   8.90 ms  median   7.74  95%  15.09  99%  22.67  worst   27.06  slowest 1%  41.9 FPS  over 16.7 ms   4.9%
+fighting    1685 frames   112.3 FPS  mean   8.90 ms  median   7.74  95%  15.09  99%  22.67  worst   27.06  slowest 1%  41.9 FPS  over 16.7 ms   4.9%
+with tick    300 frames    70.5 FPS  mean  14.19 ms  median  11.82  95%  22.87  99%  24.76  worst   27.06  slowest 1%  39.2 FPS  over 16.7 ms  27.3%
+no tick     1385 frames   128.9 FPS  mean   7.76 ms  median   7.68  95%   8.39  99%   8.86  worst   13.83  slowest 1%  97.6 FPS  over 16.7 ms   0.0%
+  memory: 129 KB a frame, 1 collections, paused 0.06 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%
+  simulation      0.95    11.38     16.94      12.86
+  snapshot        0.01     0.09      0.19       0.07
+  changes         0.19     3.84      3.93       3.31
+  units           0.81     0.89      0.94       0.78
+  input           0.14     0.16      0.18       0.14
+  queue           0.56     0.60      0.64       0.57
+  plants          0.13     0.35      6.25       0.09
+  effects         0.16     0.20      0.22       0.17
+  shadows         0.98     1.16      1.22       0.94
+  ground          0.73     0.92      1.00       0.78
+  models          0.43     0.54      0.62       0.46
+  shots           0.89     0.98      1.07       0.88
+  marks           0.16     0.65      1.08       0.57
+  finish          2.18     2.49      2.72       1.69
+  panels          0.08     0.12      0.15       0.08
+  present         0.44     1.56      2.98       0.38
+  rest            0.06     0.08      0.11       0.07
+  slowest frames:
+     14.56 s    27.06 ms:  simulation 15.4  changes 3.8
+      6.36 s    24.81 ms:  simulation 13.3  changes 3.8
+      7.41 s    24.76 ms:  simulation 16.9
+      4.75 s    24.28 ms:  simulation 12.9  changes 3.6
+      8.95 s    24.14 ms:  simulation 12.7  changes 3.8
+     11.95 s    24.03 ms:  simulation 12.7  changes 3.8
+  by second:  FPS / worst ms / shots
+    111/22/187 111/23/166 110/22/194 112/24/199 111/24/151 113/21/163 112/25/172 110/25/165 113/24/153 113/24/202 114/22/177 114/24/149 111/23/156 113/22/162 110/27/131

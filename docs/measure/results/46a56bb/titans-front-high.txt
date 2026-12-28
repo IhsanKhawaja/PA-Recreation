@@ -1,0 +1,39 @@
+perf titans front  high  1280x800
+  units          mean      1001  most      1002
+  units in view  mean       684  most       713
+  shots          mean       146  most       201
+  particles      mean      4972  most      5000
+  draw calls     mean       303  most       345
+  triangles      mean  10052397  most  10337246
+all         1972 frames    49.3 FPS  mean  20.29 ms  median  17.84  95%  34.75  99%  37.65  worst   90.60  slowest 1%  18.5 FPS  over 16.7 ms  84.7%
+fighting    1972 frames    49.3 FPS  mean  20.29 ms  median  17.84  95%  34.75  99%  37.65  worst   90.60  slowest 1%  18.5 FPS  over 16.7 ms  84.7%
+with tick    800 frames    40.1 FPS  mean  24.94 ms  median  21.51  95%  36.17  99%  55.79  worst   90.60  slowest 1%  14.4 FPS  over 16.7 ms  95.1%
+no tick     1172 frames    58.4 FPS  mean  17.11 ms  median  17.54  95%  18.09  99%  18.89  worst   24.64  slowest 1%  43.9 FPS  over 16.7 ms  77.6%
+  memory: 225 KB a frame, 1 collections, paused 0.08 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%
+  simulation      3.12    19.69     68.17      34.05
+  snapshot        0.02     0.09      0.12       0.06
+  changes         0.05     0.18      0.20       0.13
+  units           1.27     1.42      1.56       1.25
+  input           0.14     0.17      0.19       0.13
+  queue           0.36     0.41      0.44       0.35
+  plants          0.37     0.85      7.69       1.30
+  effects         0.15     0.28      0.30       0.14
+  shadows         1.02     1.25      5.25       0.98
+  ground          0.52     0.72      0.79       0.51
+  models          1.55     1.85      3.13       1.70
+  shots           0.91     1.03      1.09       0.94
+  marks           0.17     0.64      0.90       0.31
+  finish          9.93    11.03     17.27      11.55
+  panels          0.09     0.14      0.16       0.10
+  present         0.40     0.53      1.17       0.41
+  rest            0.22     2.61      4.14       0.08
+  slowest frames:
+      4.07 s    90.60 ms:  simulation 68.2  finish 15.5
+     19.08 s    77.97 ms:  simulation 53.7  finish 16.8
+     34.08 s    76.55 ms:  simulation 52.1  finish 17.3
+      9.08 s    73.35 ms:  simulation 49.8  finish 16.1
+     39.08 s    61.20 ms:  simulation 43.4  finish 10.7
+     14.07 s    60.74 ms:  simulation 43.3  finish 10.4
+  by second:  FPS / worst ms / shots
+    65/31/73 65/30/77 60/34/93 51/36/111 48/91/124 52/34/98 51/36/136 51/34/126 51/39/135 45/73/137 50/35/153 50/36/130 50/34/164 49/35/138 47/61/147 48/35/165 48/35/149 47/38/152 47/38/165 43/78/156 48/36/146 48/38/169 48/37/153 48/35/150 45/60/166 48/35/154 48/36/156 47/38/172 48/36/154 44/56/154 48/37/176 48/35/148 48/36/158 47/38/168 44/77/159 47/37/157 47/38/169 46/36/162 46/36/164 43/61/178

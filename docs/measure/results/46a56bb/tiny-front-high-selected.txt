@@ -1,0 +1,39 @@
+perf tiny front  high  1280x800
+  units          mean       996  most      1001
+  units in view  mean       739  most       772
+  shots          mean       169  most       210
+  particles      mean      5000  most      5000
+  draw calls     mean       276  most       336
+  triangles      mean   6817016  most   6999539
+all          603 frames    40.2 FPS  mean  24.88 ms  median  23.01  95%  36.07  99%  38.16  worst   41.51  slowest 1%  25.1 FPS  over 16.7 ms 100.0%
+fighting     603 frames    40.2 FPS  mean  24.88 ms  median  23.01  95%  36.07  99%  38.16  worst   41.51  slowest 1%  25.1 FPS  over 16.7 ms 100.0%
+with tick    300 frames    35.3 FPS  mean  28.37 ms  median  26.04  95%  37.47  99%  39.78  worst   41.51  slowest 1%  24.6 FPS  over 16.7 ms 100.0%
+no tick      303 frames    46.7 FPS  mean  21.42 ms  median  22.00  95%  23.01  99%  24.21  worst   28.25  slowest 1%  37.1 FPS  over 16.7 ms 100.0%
+  memory: 454 KB a frame, 1 collections, paused 0.05 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%
+  simulation      2.66    12.83     16.98      13.86
+  snapshot        0.03     0.09      0.11       0.06
+  changes         0.51     3.74      3.80       3.09
+  units           0.78     0.86      0.91       0.78
+  input           0.19     0.22      0.27       0.18
+  queue           0.43     0.47      0.51       0.43
+  plants          0.20     0.35      6.23       0.11
+  effects         0.19     0.23      0.26       0.21
+  shadows         1.02     1.23      1.30       0.96
+  ground          0.47     0.70      0.73       0.44
+  models          0.53     0.70      0.72       0.58
+  shots           0.87     0.99      1.05       0.84
+  marks          15.47    17.37     18.08      16.74
+  finish          0.76     0.88      0.94       0.79
+  panels          0.20     0.26      0.31       0.21
+  present         0.49     0.57      0.81       0.49
+  rest            0.08     0.11      0.14       0.08
+  slowest frames:
+     14.09 s    41.51 ms:  simulation 15.4  marks 16.3
+      6.94 s    40.90 ms:  simulation 17.0  marks 17.6
+     11.48 s    39.78 ms:  simulation 12.5  marks 17.5
+      5.89 s    39.27 ms:  simulation 13.3  marks 16.3
+      8.49 s    39.10 ms:  simulation 12.7  marks 16.6
+     10.70 s    38.51 ms:  simulation 12.3  marks 16.2
+  by second:  FPS / worst ms / shots
+    40/37/197 39/38/186 41/36/193 40/38/196 40/38/162 40/39/150 40/41/170 41/35/153 39/39/180 40/36/175 40/39/144 38/40/165 39/38/176 39/38/141 39/42/144

@@ -1,0 +1,131 @@
+File: orbitfall-horde
+Type: cpu
+Time: 2026-12-28 01:41:26 CST
+Duration: 21.70s, Total samples = 20.92s (96.40%)
+Showing nodes accounting for 18.13s, 86.66% of 20.92s total
+Dropped 400 nodes (cum <= 0.10s)
+Showing top 45 nodes out of 166
+      flat  flat%   sum%        cum   cum%
+     8.74s 41.78% 41.78%      8.76s 41.87%  runtime.cgocall
+     1.75s  8.37% 50.14%      2.92s 13.96%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*bvh).hit
+     1.31s  6.26% 56.41%      1.31s  6.26%  runtime.madvise
+     1.17s  5.59% 62.00%      1.17s  5.59%  <unknown>
+     0.97s  4.64% 66.63%      0.98s  4.68%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*bvh).hit.func1 (inline)
+     0.66s  3.15% 69.79%      0.72s  3.44%  github.com/IhsanKhawaja/PA-Recreation/internal/vision.(*Stamper).Cap
+     0.43s  2.06% 71.85%      0.95s  4.54%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*field).fill.func1
+     0.28s  1.34% 73.18%      0.28s  1.34%  runtime.memclrNoHeapPointers
+     0.24s  1.15% 74.33%      0.24s  1.15%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.Hash3 (inline)
+     0.24s  1.15% 75.48%      0.24s  1.15%  github.com/IhsanKhawaja/PA-Recreation/internal/geo.(*Locator).walk
+     0.20s  0.96% 76.43%      0.20s  0.96%  runtime.usleep
+     0.19s  0.91% 77.34%      0.19s  0.91%  runtime.pthread_cond_signal
+     0.19s  0.91% 78.25%      0.19s  0.91%  runtime.pthread_cond_wait
+     0.15s  0.72% 78.97%      0.50s  2.39%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*Surface).bake.func1
+     0.14s  0.67% 79.64%      0.14s  0.67%  runtime.asyncPreempt
+     0.11s  0.53% 80.16%      0.11s  0.53%  github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx.Vec3.Cross (inline)
+     0.10s  0.48% 80.64%      0.22s  1.05%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.NewGround.func5
+     0.10s  0.48% 81.12%      0.13s  0.62%  slices.BinarySearchFunc[go.shape.[]github.com/IhsanKhawaja/PA-Recreation/internal/sim.combatEntry,go.shape.struct { github.com/IhsanKhawaja/PA-Recreation/internal/sim.key uint64; github.com/IhsanKhawaja/PA-Recreation/internal/sim.u *github.com/IhsanKhawaja/PA-Recreation/internal/sim.Unit },go.shape.uint64]
+     0.09s  0.43% 81.55%      0.18s  0.86%  github.com/IhsanKhawaja/PA-Recreation/internal/client.affine.then
+     0.08s  0.38% 81.93%      0.11s  0.53%  slices.partitionCmpFunc[go.shape.struct { github.com/IhsanKhawaja/PA-Recreation/internal/client.d float32; github.com/IhsanKhawaja/PA-Recreation/internal/client.m github.com/gen2brain/raylib-go/raylib.Matrix }]
+     0.07s  0.33% 82.27%      0.25s  1.20%  github.com/IhsanKhawaja/PA-Recreation/internal/client.computePose
+     0.07s  0.33% 82.60%      0.25s  1.20%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.perNoise
+     0.07s  0.33% 82.93%      0.18s  0.86%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.perNoise.func1 (inline)
+     0.06s  0.29% 83.22%      0.29s  1.39%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).queue.func1
+     0.06s  0.29% 83.51%      0.22s  1.05%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookUnit).frame
+     0.06s  0.29% 83.80%      0.16s  0.76%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.Detail.func2
+     0.05s  0.24% 84.03%      0.14s  0.67%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.perCells
+     0.05s  0.24% 84.27%      0.26s  1.24%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.perFbm
+     0.05s  0.24% 84.51%      0.18s  0.86%  github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav.(*Mesh).astar
+     0.04s  0.19% 84.70%      0.51s  2.44%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).interpolateUnits
+     0.04s  0.19% 84.89%      1.50s  7.17%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookFX).draw
+     0.04s  0.19% 85.09%      0.17s  0.81%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*Surface).ground
+     0.04s  0.19% 85.28%      0.18s  0.86%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.NewGround.func4
+     0.04s  0.19% 85.47%      0.13s  0.62%  math.Min
+     0.03s  0.14% 85.61%      0.11s  0.53%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).updateFlora
+     0.03s  0.14% 85.76%      2.96s 14.15%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.bakeAO.func1
+     0.03s  0.14% 85.90%      0.12s  0.57%  github.com/IhsanKhawaja/PA-Recreation/internal/geo.(*Locator).TriangleFrom.func1 (inline)
+     0.03s  0.14% 86.04%      0.27s  1.29%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).scan
+     0.03s  0.14% 86.19%      0.11s  0.53%  math.Max (inline)
+     0.02s 0.096% 86.28%      0.26s  1.24%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*decalBatch).drawBulk
+     0.02s 0.096% 86.38%      0.15s  0.72%  github.com/IhsanKhawaja/PA-Recreation/internal/client.projectUnits
+     0.02s 0.096% 86.47%      0.13s  0.62%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.Fbm
+     0.02s 0.096% 86.57%      0.54s  2.58%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).updateVision
+     0.01s 0.048% 86.62%      0.23s  1.10%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*fogMask).rebuild
+     0.01s 0.048% 86.66%      3.19s 15.25%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).drawInstanced
+File: orbitfall-horde
+Type: cpu
+Time: 2026-12-28 01:41:26 CST
+Duration: 21.70s, Total samples = 20.92s (96.40%)
+Showing nodes accounting for 15.35s, 73.37% of 20.92s total
+Dropped 400 nodes (cum <= 0.10s)
+Showing top 70 nodes out of 166
+      flat  flat%   sum%        cum   cum%
+         0     0%     0%     12.60s 60.23%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).Run
+         0     0%     0%     12.60s 60.23%  main.main
+         0     0%     0%     12.60s 60.23%  runtime.main
+         0     0%     0%      9.39s 44.89%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).draw
+     8.74s 41.78% 41.78%      8.76s 41.87%  runtime.cgocall
+         0     0% 41.78%      4.74s 22.66%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.parallel.func1
+         0     0% 41.78%      4.46s 21.32%  github.com/gen2brain/raylib-go/raylib.DrawMeshInstanced (inline)
+         0     0% 41.78%      4.46s 21.32%  github.com/gen2brain/raylib-go/raylib._Cfunc_DrawMeshInstanced
+         0     0% 41.78%      3.32s 15.87%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).begin
+     0.01s 0.048% 41.83%      3.19s 15.25%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).drawInstanced
+     0.03s  0.14% 41.97%      2.96s 14.15%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.bakeAO.func1
+     1.75s  8.37% 50.33%      2.92s 13.96%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*bvh).hit
+         0     0% 50.33%      2.73s 13.05%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).drawShadowMaps
+         0     0% 50.33%      2.68s 12.81%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookFX).drawChunks
+         0     0% 50.33%      1.68s  8.03%  github.com/gen2brain/raylib-go/raylib.EndShaderMode (inline)
+         0     0% 50.33%      1.68s  8.03%  github.com/gen2brain/raylib-go/raylib._Cfunc_EndShaderMode
+         0     0% 50.33%      1.64s  7.84%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookPost).end
+         0     0% 50.33%      1.64s  7.84%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).end
+         0     0% 50.33%      1.63s  7.79%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookPost).pass
+         0     0% 50.33%      1.56s  7.46%  runtime.systemstack
+         0     0% 50.33%      1.51s  7.22%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).drawCombat
+     0.04s  0.19% 50.53%      1.50s  7.17%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookFX).draw
+         0     0% 50.53%      1.40s  6.69%  github.com/IhsanKhawaja/PA-Recreation/internal/horde.(*Battle).Step
+         0     0% 50.53%      1.40s  6.69%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).Step
+         0     0% 50.53%      1.39s  6.64%  runtime.(*mheap).alloc.func1
+         0     0% 50.53%      1.39s  6.64%  runtime.(*mheap).allocSpan
+     1.31s  6.26% 56.79%      1.31s  6.26%  runtime.madvise
+         0     0% 56.79%      1.30s  6.21%  runtime.sysUsed (inline)
+         0     0% 56.79%      1.30s  6.21%  runtime.sysUsedOS (inline)
+     1.17s  5.59% 62.38%      1.17s  5.59%  <unknown>
+         0     0% 62.38%      1.17s  5.59%  runtime._ExternalCode
+         0     0% 62.38%         1s  4.78%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).endDrawing
+         0     0% 62.38%         1s  4.78%  github.com/gen2brain/raylib-go/raylib.EndDrawing (inline)
+         0     0% 62.38%         1s  4.78%  github.com/gen2brain/raylib-go/raylib._Cfunc_EndDrawing
+     0.97s  4.64% 67.02%      0.98s  4.68%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*bvh).hit.func1 (inline)
+     0.43s  2.06% 69.07%      0.95s  4.54%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*field).fill.func1
+         0     0% 69.07%      0.84s  4.02%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).drawUnits
+         0     0% 69.07%      0.84s  4.02%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*instBatch).draw
+         0     0% 69.07%      0.84s  4.02%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*unitRenderer).draw
+     0.66s  3.15% 72.23%      0.72s  3.44%  github.com/IhsanKhawaja/PA-Recreation/internal/vision.(*Stamper).Cap
+         0     0% 72.23%      0.64s  3.06%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).drawGround
+         0     0% 72.23%      0.57s  2.72%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).drawFlora
+         0     0% 72.23%      0.54s  2.58%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).maybeUpdateVision (inline)
+     0.02s 0.096% 72.32%      0.54s  2.58%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).updateVision
+     0.04s  0.19% 72.51%      0.51s  2.44%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).interpolateUnits
+         0     0% 72.51%      0.50s  2.39%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).drawSpots
+     0.15s  0.72% 73.23%      0.50s  2.39%  github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen.(*Surface).bake.func1
+     0.01s 0.048% 73.28%      0.46s  2.20%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).updateMovement
+         0     0% 73.28%      0.39s  1.86%  github.com/gen2brain/raylib-go/raylib.SetVertexAttribute
+         0     0% 73.28%      0.39s  1.86%  github.com/gen2brain/raylib-go/raylib._Cfunc_rlSetVertexAttribute
+         0     0% 73.28%      0.36s  1.72%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).liftLocal
+         0     0% 73.28%      0.36s  1.72%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*planetMesh).liftLocal
+         0     0% 73.28%      0.36s  1.72%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*tileSurface).lift
+     0.01s 0.048% 73.33%      0.35s  1.67%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*tileSurface).at
+         0     0% 73.33%      0.34s  1.63%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).queue
+         0     0% 73.33%      0.34s  1.63%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*unitRenderer).queueUnits
+         0     0% 73.33%      0.34s  1.63%  runtime.schedule
+         0     0% 73.33%      0.33s  1.58%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*instBatch).upload
+         0     0% 73.33%      0.33s  1.58%  github.com/IhsanKhawaja/PA-Recreation/internal/sim.(*World).updateCombat
+         0     0% 73.33%      0.33s  1.58%  github.com/gen2brain/raylib-go/raylib.LoadVertexBuffer[go.shape.[16]float32]
+         0     0% 73.33%      0.33s  1.58%  github.com/gen2brain/raylib-go/raylib.LoadVertexBuffer[go.shape.[16]float32].func1 (inline)
+         0     0% 73.33%      0.33s  1.58%  github.com/gen2brain/raylib-go/raylib._Cfunc_rlLoadVertexBuffer
+         0     0% 73.33%      0.32s  1.53%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).noteSnapshot
+         0     0% 73.33%      0.32s  1.53%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*lookRenderer).buildUnits.func1
+         0     0% 73.33%      0.32s  1.53%  runtime.gopreempt_m (inline)
+         0     0% 73.33%      0.32s  1.53%  runtime.goschedImpl
+     0.01s 0.048% 73.37%      0.32s  1.53%  runtime.mallocgc
+         0     0% 73.37%      0.31s  1.48%  runtime.morestack
+         0     0% 73.37%      0.31s  1.48%  runtime.newstack
+         0     0% 73.37%      0.30s  1.43%  github.com/IhsanKhawaja/PA-Recreation/internal/client.(*App).updateFog
