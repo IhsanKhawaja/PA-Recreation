@@ -330,7 +330,7 @@ func (a *App) filmHear(id sfxID, gain float64, world mathx.Vec3) {
 	case sfxBlast, sfxUber:
 		f.trauma = math.Min(1.2, f.trauma+0.75*near*gain)
 	case sfxBoom, sfxCannon, sfxMortar, sfxBomb, sfxThunder:
-		f.trauma = math.Min(0.8, f.trauma+0.16*near*gain)
+		f.trauma = math.Max(f.trauma, math.Min(0.42, f.trauma+0.13*near*gain))
 	}
 	if !f.pre {
 		f.events = append(f.events, filmEvent{f.t, gain * near, pan, id})

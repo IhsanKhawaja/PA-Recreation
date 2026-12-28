@@ -276,6 +276,7 @@ var shots = []shot{
 		s.film.Cam = s.path(key{0, 78, 26, -118, -10, 48, 10, 54}, key{2.4, 60, 32, -128, 14, 44, 10, 50})
 	}},
 	{"50-horde", 6, 5, "horde", 0, "", func(s *set) {
+		s.film.Shake = 0.4
 		s.film.Texts = []client.FilmText{{Text: "ONE THOUSAND MACHINES", X: 0.5, Y: 0.2, Size: 40, Space: 0.55, Weight: 0.1, In: 0.3, Out: 3.3, Fade: 0.45, SpreadOut: 0.012}}
 		s.film.Pre = 5
 		s.sun(-0.5, 0.5, -0.5)

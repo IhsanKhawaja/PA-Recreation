@@ -225,6 +225,7 @@ func (h *FilmHand) RightClick() { h.press(&h.right, true) }
 
 func (h *FilmHand) press(b *bool, right bool) {
 	*b, h.ring, h.rightRing = true, 0, right
+	h.f.events = append(h.f.events, filmEvent{h.f.t, 0.6, 0, sfxClick})
 	h.Wait(h.span(0.065, 0.1))
 	*b = false
 	h.yield()
