@@ -581,6 +581,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **Advanced (T2) bots and vehicles** 🔒👁. Riggers and Wrenches build their class's advanced factory (B). It makes the Foreman or Gantry, which build the Advanced Extractor (on top of a basic one), Energy Plant and Laser Tower, and the Mauler, Longshot, Warhammer, Siegebreaker and Juggernaut. The AI starts on it at 130 metal per second, or with a big stockpile. `-demo-stage advanced`, `-demo-stage parade -demo-parade <ids>`.
     - [ ] Follow-up: few AI matches reach that income (3 of 80 AIs). Starting at 80 came to 43 of 80, but lost 8 games of 80 that the AI would have won, against an AI without the tier.
     - [ ] Follow-up: both barrels of the Warhammer flash at every shot; the Siegebreaker's feet don't fold when it drives.
+  - [x] **Advanced (T2) aircraft and ships** 🔒👁. The Hoverwright and Shipwright build theirs (B): the Skywright, Vulture, Falcon and Stormcrow; the Dockmaster, Tempest and Dreadnought. Every advanced fabricator also builds the Flak Cannon and the Siege Cannon. `-demo-stage airstrike`, `seabattle`, `harbor`.
+    - [ ] Follow-up: the AI builds no Shipwrights, so it never gets the advanced naval factory, and it builds neither Flak nor Siege Cannons yet.
+    - [ ] Follow-up: bombers hover and drop instead of making passes, the Stormcrow too.
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.

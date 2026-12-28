@@ -114,6 +114,8 @@ var lookBuildPoint = map[protocol.DefID]mathx.Vec3{
 	"orbital_launcher":    {Y: 0.9},
 	"bot_factory_adv":     {Y: 0.32, Z: 0.1},
 	"vehicle_factory_adv": {Y: 0.2, Z: 0.62},
+	"air_factory_adv":     {Y: 0.32, Z: 0.13},
+	"naval_factory_adv":   {Y: 0.12, Z: 0.24},
 }
 
 // lookRestPitch is how far up a detailed model's guns point at rest,
@@ -125,6 +127,10 @@ func lookSetRest(on bool) {
 	clear(lookRestPitch)
 	if on {
 		lookRestPitch["aa_vehicle"], lookRestPitch["aa_turret"] = 28*math.Pi/180, 30*math.Pi/180
+		lookRestPitch["flak_cannon"] = 30 * math.Pi / 180
+		// The siege cannon's targets are far over the horizon, at least this far
+		// below level: for those its barrel stays as high as it rests.
+		lookRestPitch["siege_cannon"] = -15 * math.Pi / 180
 		// The artillery turret's gun rests at the angle it lobs shells at, so it
 		// keeps that and follows its target from there.
 	}
