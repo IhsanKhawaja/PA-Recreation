@@ -1,0 +1,39 @@
+perf tiny close  low  1280x800
+  units          mean       998  most      1002
+  units in view  mean       597  most       647
+  shots          mean       509  most       575
+  particles      mean      1200  most      1200
+  draw calls     mean       129  most       142
+  triangles      mean   2094077  most   2371857
+all         2367 frames   295.8 FPS  mean   3.38 ms  median   3.19  95%   4.23  99%   4.84  worst    9.03  slowest 1% 193.5 FPS  over 16.7 ms   0.0%
+fighting    2367 frames   295.8 FPS  mean   3.38 ms  median   3.19  95%   4.23  99%   4.84  worst    9.03  slowest 1% 193.5 FPS  over 16.7 ms   0.0%
+with tick    160 frames   281.5 FPS  mean   3.55 ms  median   3.42  95%   4.07  99%   4.14  worst    4.25  slowest 1% 235.6 FPS  over 16.7 ms   0.0%
+no tick     2207 frames   296.9 FPS  mean   3.37 ms  median   3.18  95%   4.26  99%   4.84  worst    9.03  slowest 1% 193.0 FPS  over 16.7 ms   0.0%
+  simulation: 160 ticks, mean 1.88 ms  median 1.84  99% 2.48  worst 2.62 (a tick is due every 50 ms)
+  memory: 45 KB a frame, 0 collections, paused 0.00 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%   triangles
+  simulation      0.00     0.00      0.00       0.00               0
+  changes         0.01     0.24      0.29       0.00               0
+  units           0.76     0.85      0.90       0.79               0
+  input           0.12     0.13      0.16       0.13               0
+  queue           0.18     0.21      0.24       0.19               0
+  plants          0.07     0.13      0.71       0.09               0
+  effects         0.07     0.09      0.11       0.07               0
+  shadows         0.27     0.31      0.34       0.28          736221
+  ground          0.30     0.38      0.91       0.32          189096
+  models          0.40     0.47      0.52       0.42         1168760
+  shots           0.52     0.59      0.74       0.53               0
+  marks           0.10     0.59      0.68       0.10               0
+  finish          0.00     0.01      0.01       0.00               0
+  panels          0.06     0.07      0.10       0.06               0
+  present         0.46     1.85      5.78       2.13               0
+  rest            0.06     0.07      0.13       0.06               0
+  slowest frames:
+      0.02 s     9.03 ms:  present 5.8
+      6.47 s     5.52 ms:  units 0.8  present 2.0
+      5.26 s     5.25 ms:  units 0.8  present 2.4
+      4.26 s     5.11 ms:  units 0.8  present 2.2
+      4.49 s     5.07 ms:  units 0.8  shots 0.5  present 2.1
+      3.85 s     5.00 ms:  units 0.8  shots 0.6  present 2.0
+  by second:  FPS / worst ms / shots
+    289/9/477 296/5/475 300/5/495 296/5/515 296/5/535 296/5/509 297/6/533 292/5/566

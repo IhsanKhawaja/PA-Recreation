@@ -1,0 +1,40 @@
+perf titans front  high  1280x800
+  units          mean      1001  most      1002
+  units in view  mean       711  most       725
+  shots          mean       299  most       336
+  particles      mean      4988  most      5000
+  draw calls     mean       325  most       332
+  triangles      mean   4052161  most   4156203
+  scene scale    mean      2.00  least     2.00
+all         1042 frames   130.1 FPS  mean   7.69 ms  median   8.04  95%   8.58  99%   8.92  worst   14.15  slowest 1%  90.2 FPS  over 16.7 ms   0.0%
+fighting    1042 frames   130.1 FPS  mean   7.69 ms  median   8.04  95%   8.58  99%   8.92  worst   14.15  slowest 1%  90.2 FPS  over 16.7 ms   0.0%
+with tick    160 frames   125.3 FPS  mean   7.98 ms  median   8.15  95%   8.57  99%  13.91  worst   14.15  slowest 1%  70.6 FPS  over 16.7 ms   0.0%
+no tick      882 frames   131.0 FPS  mean   7.63 ms  median   8.00  95%   8.58  99%   8.92  worst   14.06  slowest 1%  96.6 FPS  over 16.7 ms   0.0%
+  simulation: 160 ticks, mean 2.02 ms  median 1.93  99% 4.40  worst 4.76 (a tick is due every 50 ms)
+  memory: 95 KB a frame, 0 collections, paused 0.00 ms in all
+  part         mean ms   99% ms  worst ms   in slowest 1%   triangles
+  simulation      0.00     0.00      0.03       0.00               0
+  changes         0.02     0.18      0.22       0.03               0
+  units           1.23     1.39      1.42       1.25               0
+  input           0.15     0.17      0.18       0.15               0
+  queue           0.39     0.43      0.47       0.40               0
+  plants          0.46     0.65      7.20       3.10               0
+  effects         0.16     0.20      0.24       0.16               0
+  shadows         1.00     1.14      1.49       1.03         2669898
+  ground          0.53     0.68      0.71       0.59         1382263
+  models          1.04     1.23      1.75       1.08               0
+  shots           0.99     1.07      1.17       1.02               0
+  marks           0.11     0.61      0.66       0.10               0
+  finish          0.27     0.38      0.45       0.28               0
+  panels          0.08     0.10      0.12       0.08               0
+  present         1.18     2.30      3.17       1.76               0
+  rest            0.07     0.10      0.18       0.08               0
+  slowest frames:
+      5.18 s    14.15 ms:  plants 7.2
+      7.72 s    14.06 ms:  units 1.4  plants 6.9
+      6.34 s    13.94 ms:  plants 7.2
+      3.97 s    13.91 ms:  plants 7.1
+      6.47 s     9.51 ms:  units 1.2  shadows 1.1  models 1.1  shots 1.0  present 2.8
+      5.47 s     9.37 ms:  units 1.2  models 1.0  shots 1.0  present 3.2
+  by second:  FPS / worst ms / shots
+    121/9/275 122/9/304 126/9/297 132/14/305 134/9/303 136/14/335 133/14/306 134/14/319
