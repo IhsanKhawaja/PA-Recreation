@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"math"
 	"runtime"
 	"sync"
@@ -254,7 +255,8 @@ func (w *World) findPath(b *Body, layer protocol.Layer, from, to int32) nav.Path
 }
 
 // parallel calls f(0) to f(n-1), spread over the processor's cores. f must not
-// write anything another call reads.
+// write anything another call reads. A panic in f comes out of parallel, as in
+// a plain loop.
 func parallel(n int, f func(i int)) {
 	workers := min(runtime.GOMAXPROCS(0), n)
 	if workers <= 1 {
@@ -265,7 +267,13 @@ func parallel(n int, f func(i int)) {
 	}
 	var next atomic.Int64
 	var wg sync.WaitGroup
+	var failed atomic.Value
 	run := func() {
+		defer func() {
+			if v := recover(); v != nil {
+				failed.CompareAndSwap(nil, fmt.Sprint(v))
+			}
+		}()
 		for i := int(next.Add(1)) - 1; i < n; i = int(next.Add(1)) - 1 {
 			f(i)
 		}
@@ -275,6 +283,9 @@ func parallel(n int, f func(i int)) {
 	}
 	run()
 	wg.Wait()
+	if v := failed.Load(); v != nil {
+		panic(v)
+	}
 }
 
 // planPath computes u's waypoints toward target for the current order. Called
