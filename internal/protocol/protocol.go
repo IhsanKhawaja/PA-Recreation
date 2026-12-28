@@ -503,4 +503,15 @@ type DefInfo struct {
 
 	RadarRadius float64 // how far it finds enemies as blips; 0 = no radar (R5)
 	EnergyUse   float64 // energy per second it runs on once finished (R5)
+
+	// The rest of what a tooltip says (U6). Zero when the def has no such stat.
+	WeaponDamage       float64 // damage of one hit
+	WeaponSplash       float64 // damage of one hit to enemies around it
+	WeaponSplashRadius float64 // how far that reaches
+	WeaponEnergy       float64 // stored energy each shot takes
+	SpecialSplash      float64 // damage of a special shot, all of it splash
+	SpecialRadius      float64 // how far that reaches
+	BlastDamage        float64 // damage of its death explosion
+	Production         Cost    // resources per second once finished
+	Storage            Cost    // storage capacity it adds once finished
 }

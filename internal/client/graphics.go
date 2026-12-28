@@ -31,7 +31,6 @@ func (a *App) loadGraphics(q Quality) (Quality, error) {
 		why = fmt.Errorf("%s graphics don't work here: %w", q, err)
 	}
 	a.quality = q
-	fastDraw = a.cfg.FastDraw || q != QualityClassic
 	if r, err := newAtmoRenderer(q == QualityHigh); err == nil { // AT1: a failed shader just means no air
 		a.atmo = r
 	}

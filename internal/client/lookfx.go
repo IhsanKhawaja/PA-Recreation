@@ -414,7 +414,7 @@ func (f *lookFX) note(a *App) {
 	hidden := func(b protocol.BodyID, p mathx.Vec3, o protocol.PlayerID) bool { return a.fogHidden(b, p, o) }
 	floorAt := func(b protocol.BodyID, p mathx.Vec3) float64 { g, _ := a.ground(b, p); return g }
 	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || upgradedOver(&u, a.curr.Units) {
+		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || upgradedOver(&u, a.curr.Units, a.catalog) {
 			return
 		}
 		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {

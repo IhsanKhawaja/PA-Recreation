@@ -141,8 +141,14 @@ func (a *App) changeSettings(edit func(*Settings)) {
 	old := a.settings
 	edit(&a.settings)
 	a.settings.normalize()
+	if a.settings.Graphics.Quality != old.Graphics.Quality {
+		a.trial = speedTrial{} // chosen: no need to try (firstquality.go)
+	}
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)
+	if c := a.settings.Gameplay.PlayerColors; c != old.Gameplay.PlayerColors {
+		a.setPlayerColors(c)
+	}
 	if a.cfg.SettingsPath == "" {
 		return
 	}
@@ -405,8 +411,6 @@ func (a *App) drawSettings(sw, sh float64) {
 	switch a.pause.tab {
 	case tabControls:
 		foot = "Click a key to rebind it. Build and factory letters come from each unit's hotkey."
-	case tabAudio:
-		foot = "There is no audio yet: these volumes are saved for when there is."
 	case tabGeneral:
 		foot = "Letter keys never move the camera: they are reserved for hotkeys."
 	}

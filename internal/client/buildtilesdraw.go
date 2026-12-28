@@ -6,7 +6,6 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // hoveredTile is the def whose build-menu or factory tile is under the
@@ -18,17 +17,11 @@ func (a *App) hoveredTile() (d protocol.DefInfo, r screenRect, rate float64, ok 
 	if in.menuOpen {
 		menu := tabMenu(in.roles.tabs, in.tab)
 		if i := hitRow(in.buildRows, mouse); i >= 0 && i < len(menu) {
-			if df := defs.Get(in.roles.tabs[in.tab].def.ID); df != nil {
-				rate = df.BuildRate
-			}
-			return menu[i], in.buildRows[i], rate, true
+			return menu[i], in.buildRows[i], in.roles.tabs[in.tab].def.BuildRate, true
 		}
 	}
 	if i := hitRow(in.factoryRows, mouse); i >= 0 && i < len(in.roles.factoryMenu) {
-		if df := defs.Get(in.roles.factory.ID); df != nil {
-			rate = df.BuildRate
-		}
-		return in.roles.factoryMenu[i], in.factoryRows[i], rate, true
+		return in.roles.factoryMenu[i], in.factoryRows[i], in.roles.factory.BuildRate, true
 	}
 	return protocol.DefInfo{}, screenRect{}, 0, false
 }

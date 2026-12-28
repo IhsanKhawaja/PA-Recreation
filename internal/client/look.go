@@ -800,7 +800,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	}
 	r.drawShadowMaps(a, alpha)
 	a.perf.lap(perfShadow)
-	if g := a.settings.Graphics; r.scale == 0 && !a.exactTiming() {
+	if g := a.settings.Graphics; r.scale == 0 && !a.exactTiming() && !a.trial.on { // the trial judges the full picture
 		slowest := 0.0
 		if g.FPSCap > 0 {
 			slowest = 1000 / float64(g.FPSCap)

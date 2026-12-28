@@ -6,7 +6,7 @@ look, made entirely in code. The original look is still there as Classic.
 ## Try it
 
 ```sh
-go run ./cmd/game                       # opens in the saved quality, High by default
+go run ./cmd/game                       # opens in the saved quality; the first launch picks High or Low
 go run ./cmd/game -look classic         # or low, high: overrides the setting for one run
 ```
 
@@ -83,5 +83,3 @@ Full tables: `experiment/look-test-results`. **Only this Mac was measured. Low h
   sculpted by teams.
 - Every new unit now needs a model function in `lookgen`. Until it has one it borrows its chassis' fallback.
 - Water does not mirror units. The home planet is the only body with biomes; the moon has boulders. Lava is only for looks. The panels and icons keep their old style.
-- Classic still sends ground decals corner by corner; `-fast` fixes that with the same picture and could
-  become the default.
