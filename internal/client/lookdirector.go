@@ -20,6 +20,17 @@ type director struct {
 	body   protocol.BodyID
 	turn   float64
 	recent []mathx.Vec3 // places just shown
+	quiet  float64      // seconds without a shot in the air here
+}
+
+func (d *director) shotsNear(a *App) int {
+	n := 0
+	for k := range a.curr.Projectiles {
+		if p := &a.curr.Projectiles[k]; p.Body == d.body && p.Pos.Dist(d.at) < directorNear {
+			n++
+		}
+	}
+	return n
 }
 
 // directorShots are height over and distance back from the subject.
@@ -39,12 +50,18 @@ func (a *App) direct(alpha float64) {
 	}
 	d := a.director
 	d.left -= a.frameDt
+	if near := d.shotsNear(a); near > 0 {
+		d.quiet = 0
+	} else if d.quiet += a.frameDt; d.quiet > 2.2 && directorHold-d.left > 3 {
+		d.left = 0 // the fight is over: on to the next
+	}
 	if d.left <= 0 || d.at == (mathx.Vec3{}) {
 		if !d.pick(a, alpha) {
 			return
 		}
 		d.left, d.shot = directorHold, (d.shot+1)%len(directorShots)
 		d.turn += 2.1
+		d.quiet = 0
 	}
 	d.turn += a.frameDt * 0.05
 	center := a.bodyPos(d.body, alpha)
