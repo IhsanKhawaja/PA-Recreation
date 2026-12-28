@@ -481,8 +481,9 @@ type DefInfo struct {
 	Builds  []DefID // what this builder/factory can build, in menu order
 	Hotkey  string  // single lowercase letter; unique within one build menu
 
-	NeedsMetalSpot bool // structure must be placed on a metal spot
-	CanTransfer    bool // accepts CmdTransfer (Phase 3, added after the others)
+	NeedsMetalSpot bool  // structure must be placed on a metal spot
+	Upgrades       DefID // the structure it may be built on top of, and replaces once finished
+	CanTransfer    bool  // accepts CmdTransfer (Phase 3, added after the others)
 
 	VisionRadius float64 // how far it sees for fog of war, world units (P1, used by G7)
 

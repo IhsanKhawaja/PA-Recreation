@@ -1470,3 +1470,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The commanders already exist during the phase and are only left out of snapshots, so IDs, the economy, the AI and every hash of a game without the phase stay as they were. The sim lists the cells that are open, and the client asks that list instead of repeating the rules; a test compares the two on 1,600 spots. Clicked through with a real mouse from the main menu to the landing.
 - **What went wrong:** Without units the fog covered the whole planet, so the phase now lights it. Two setup tests would have compared nothing but the waiting, and had to switch the phase off.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - Advanced (T2) bots and vehicles
+- **Task:** fifth item of the Titans combat round: advanced factories, fabricators and the first advanced units.
+- **Worked:** the table carries nearly all of it. Two sub-agents made the twelve models side by side, each in its own worktree with a written brief and orders to look at every picture; the results fit together because the brief named the kit, the neighbours and the muzzle rule.
+- **New logic:** only the extractor upgrade (`Upgrades`) and the AI's climb (`ai/advance.go`): a factory for 4,800 metal takes one Rigger over eleven minutes, so the other builders have to help.
+- **Went wrong / limits:** the far-away wreck of a unit with a thin mast lost a fifth of its outline (`TestRuin` caught it). A fresh review played the AI with the tier against the AI without it, which no sweep of equals would show: starting early lost games. It now waits for a big income, so few matches get there.
+- **Steering:** none, overnight round.

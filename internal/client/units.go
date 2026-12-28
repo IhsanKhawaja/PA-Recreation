@@ -153,7 +153,26 @@ func (a *App) pickUnit(origin, dir mathx.Vec3) (int, float64) {
 			best, bestT = i, t
 		}
 	}
+	if best >= 0 {
+		best = a.upgradeOf(best)
+	}
 	return best, bestT
+}
+
+// upgradeOf is the unfinished structure going up on top of unit i (an
+// advanced extractor on a basic one), which is hidden inside it, or i.
+func (a *App) upgradeOf(i int) int {
+	old := &a.units[i].state
+	if old.Built < 1 || a.units[i].info.Kind != protocol.DefStructure {
+		return i
+	}
+	for k := range a.units {
+		u := &a.units[k].state
+		if u.Built < 1 && u.Owner == old.Owner && u.Body == old.Body && a.units[k].info.Upgrades == old.Def && u.Pos.Dist(old.Pos) < 2 {
+			return k
+		}
+	}
+	return i
 }
 
 func (v *unitView) describe() string {

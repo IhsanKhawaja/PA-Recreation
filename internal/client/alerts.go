@@ -88,7 +88,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// Own units are never hidden by fog, so a vanished one died (or
 			// was deleted: only count it when it was hurt).
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 {
+			if u.Owner == me && u.Built >= 1 && !upgradedOver(&u, curr.Units) {
 				hit, ok := t.lastHit[u.ID]
 				if u.Health < 0.5*u.MaxHealth || (ok && curr.Tick-hit <= lostRecency) {
 					raise(alertLost, name(u.Def)+" lost", u)
