@@ -351,7 +351,7 @@ func (f *flora) lodOf(p *lookgen.Plant, d float64) (int, bool) {
 func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	for id, b := range r.bodies {
 		if b.flora.clearSites(a.units, id, a.bodyPos(id, alpha)) {
-			r.propOK = false // the grass there too
+			r.props.stale = true // the grass there too
 		}
 	}
 	r.floraOf = a.focus

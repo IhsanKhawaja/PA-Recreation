@@ -24,7 +24,8 @@ func crowdItems(pm *planetMesh, units int, cam mathx.Vec3) []decalItem {
 		out = append(out,
 			decalItem{pm: pm, from: from, radius: 6.5, width: 1, n: decalPointsAt(7, selectRingN, d), col: selectColor},
 			decalItem{pm: pm, from: from, to: to, width: 1, step: arcStepAt(d), col: orderMoveColor},
-			decalItem{from: from, to: from.Norm(), radius: 5, width: 1, n: 40 + i%3, col: selectColor})
+			decalItem{from: from, to: from.Norm(), radius: 5, width: 1, n: 40 + i%3, col: selectColor},
+			decalItem{pm: pm, from: from, radius: 20, n: lightSegments, light: 0.5, col: selectColor})
 	}
 	return out
 }
@@ -38,6 +39,8 @@ func TestDecalCrowdIsEveryItemInOrder(t *testing.T) {
 	var want decalBatch
 	for _, it := range items {
 		switch {
+		case it.light > 0:
+			want.pool(pm.surfaceAt, it.origin, it.from, it.radius, it.n, [3]uint8{it.col.R, it.col.G, it.col.B}, it.light)
 		case it.step > 0:
 			want.arcEvery(pm.surfaceAt, it.origin, it.from, it.to, it.width, it.step, it.col)
 		case it.pm != nil:

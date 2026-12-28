@@ -110,10 +110,7 @@ type lookRenderer struct {
 	floraOf protocol.BodyID // the body whose plants are gathered
 	rocks   [4]lookMesh
 	tufts   [4]lookMesh
-	grass   [4][]rl.Matrix // planet-local
-	stones  [4][]rl.Matrix
-	propAt  mathx.Vec3
-	propOK  bool
+	props   props
 
 	shadowRT [2]rl.RenderTexture2D
 	casts    sunMaps // what they cover this frame
@@ -610,71 +607,9 @@ func (r *lookRenderer) drawPatches(list []lookPatch, mat rl.Material, at mathx.V
 	}
 }
 
-// updateProps refreshes the scattered rocks and grass when the view has moved
-// far enough.
-func (r *lookRenderer) updateProps(a *App, alpha float64) {
-	b := r.bodies[a.focus]
-	if b == nil || b.moon {
-		r.propOK = false
-		return
-	}
-	c := a.bodyPos(a.focus, alpha)
-	at := r.focus.Sub(c)
-	if r.propOK && at.Dist(r.propAt) < 6 {
-		return
-	}
-	r.propAt, r.propOK = at, true
-	type site struct {
-		p mathx.Vec3
-		r float64
-	}
-	var built []site
-	for i := range a.units {
-		v := &a.units[i]
-		if v.info.Kind == protocol.DefStructure && v.state.Body == a.focus {
-			built = append(built, site{v.ground.Sub(c), v.info.Radius * 1.25})
-		}
-	}
-	keep := func(p mathx.Vec3) bool {
-		for _, s := range built {
-			if p.Dist(s.p) < s.r {
-				return false
-			}
-		}
-		return true
-	}
-	density := 1.0
-	reach := lookGrassReach
-	if r.q == QualityLow {
-		density = 0
-		reach = 180
-	}
-	for i := range r.grass {
-		r.grass[i], r.stones[i] = r.grass[i][:0], r.stones[i][:0]
-	}
-	for _, s := range b.surf.Scatter(at, reach, density, keep) {
-		fwd := rotateAbout(mathx.Vec3{}, s.Up, s.Turn).applyDir(s.Up.AnyPerp().Norm())
-		m := toMatrix(modelFrame(s.Pos, s.Up, fwd, s.Size, 1))
-		setClime(&m, s.Clime)
-		if s.Kind == lookgen.SpotRock {
-			r.stones[s.Variant%4] = append(r.stones[s.Variant%4], m)
-		} else {
-			r.grass[s.Variant%4] = append(r.grass[s.Variant%4], m)
-		}
-	}
-	r.rockB.reset()
-	r.grassB.reset()
-	for i := range r.rocks {
-		r.rockB.add(&r.rocks[i], r.stones[i])
-	}
-	for i := range r.tufts {
-		r.grassB.add(&r.tufts[i], r.grass[i])
-	}
-}
-
 // drawProps draws the rocks and grass with mat (nil = their own shader).
 func (r *lookRenderer) drawProps(planet mathx.Vec3, mat *rl.Material, grass bool) {
-	if !r.propOK {
+	if !r.props.shown {
 		return
 	}
 	sh := r.prop.Shader
@@ -851,9 +786,9 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	a.perf.lap(perfQueue)
 	r.updateFlora(a, alpha, a.frameDt)
 	if a.sys.mix < 0.3 {
-		r.updateProps(a, alpha)
+		r.updateProps(a, alpha, a.exactTiming())
 	} else {
-		r.propOK = false
+		r.props.shown = false
 	}
 	a.perf.lap(perfFlora)
 	r.fx.prepare(a, r, a.frameDt, alpha)

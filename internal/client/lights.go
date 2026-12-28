@@ -89,7 +89,7 @@ func (b *decalBatch) pool(surf surfaceFunc, origin, center mathx.Vec3, radius fl
 	}
 }
 
-var lightDecals decalBatch
+var lightDecals decalCrowd
 
 // drawLights paints the pools before the units (decals write no depth).
 func (a *App) drawLights(alpha float64) {
@@ -101,8 +101,8 @@ func (a *App) drawLights(alpha float64) {
 		if v.state.Body == 0 || v.off || v.info.Layer == protocol.LayerOrbital {
 			continue
 		}
-		surf := a.surfaceOf(v.state.Body)
-		if surf == nil {
+		pm := a.meshOf(v.state.Body)
+		if pm == nil {
 			continue
 		}
 		s := lightIntensity(v.up.Dot(sunDirAt(sun, v.ground))) * buildScale(v.state.Built)
@@ -114,9 +114,9 @@ func (a *App) drawLights(alpha float64) {
 			continue
 		}
 		col := lightColor(teamColors[int(v.state.Owner)%len(teamColors)])
-		b.pool(surf, origin, v.ground.Sub(origin), lightRadius(v.info), lightSegments, col, s)
+		b.add(decalItem{pm: pm, origin: origin, from: v.ground.Sub(origin), radius: lightRadius(v.info), n: lightSegments, light: s, col: rl.NewColor(col[0], col[1], col[2], 255)})
 	}
-	if len(b.verts) == 0 {
+	if len(b.items) == 0 {
 		return
 	}
 	rl.BeginBlendMode(rl.BlendAdditive)

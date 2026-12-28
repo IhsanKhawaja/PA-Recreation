@@ -16,7 +16,7 @@ import (
 //   - what is small on screen gets fewer points (decalPointsAt, arcStepAt);
 //   - the work is shared out over the processor's cores (decalCrowd).
 
-// decalItem is one ring or line. On a body (pm set) from and to are
+// decalItem is one ring, line or pool of light. On a body (pm set) from and to are
 // planet-local; a ring without one is flat, around from and square to to.
 type decalItem struct {
 	pm       *planetMesh
@@ -26,6 +26,7 @@ type decalItem struct {
 	n        int     // samples of a ring
 	step     float64 // of a line, between samples; 0 for a ring
 	width    float64
+	light    float64 // of a pool, its strength; 0 for the others
 	col      rl.Color
 }
 
@@ -99,6 +100,8 @@ func (dst *decalBatch) fill(items []decalItem, cam mathx.Vec3) {
 			pm, hint = it.pm, -1
 		}
 		switch {
+		case it.light > 0:
+			b.pool(surf, it.origin, it.from, it.radius, it.n, [3]uint8{it.col.R, it.col.G, it.col.B}, it.light)
 		case it.step > 0 && pm != nil:
 			b.arcEvery(surf, it.origin, it.from, it.to, it.width, it.step, it.col)
 		case it.step > 0:
