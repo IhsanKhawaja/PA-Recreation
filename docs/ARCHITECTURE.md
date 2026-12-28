@@ -714,6 +714,9 @@ without the client importing the sim.
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
     satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
     minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
+  - *When (`Driver`):* each AI thinks once a second, spread evenly over the ticks of that second. All of them on one
+    tick, together with the paths their units then look for, made that tick up to 50 ms long on a large planet. `walk.go`
+    keeps the edges of each planet's cell graph, so a search over 64,000 cells takes 5 ms instead of 17.
   - *Armies on other planets (TP-3, `gates.go`):* once an enemy shows up on a body where the AI has two extractors, and
     it makes 100 metal a second, the outpost's builder puts up a teleporter and a fabricator the other end at home. Every
     second `crossings` looks at each outpost: an enemy at one of its structures, or else the closest enemy structure it

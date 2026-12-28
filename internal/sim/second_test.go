@@ -82,3 +82,25 @@ func TestCommanderStopsBomber(t *testing.T) {
 		t.Errorf("still aimed at unit %d, which is gone", g.target)
 	}
 }
+
+// Scouts circling a commander don't draw its missiles away from bombers.
+func TestCommanderAntiAirPicksBombers(t *testing.T) {
+	w, base := flatWorld()
+	cmd := spawn(t, w, defs.Commander, 1, base)
+	scout := spawn(t, w, defs.AirScout, 2, at(w, base, 40, 0))
+	scout.Health = 1e6
+	if !stepUntil(w, 5*TickRate, func() bool { return cmd.combat.second.target == scout.ID }) {
+		t.Fatal("it left the scout alone")
+	}
+	bomber := spawn(t, w, defs.AirBomber, 2, at(w, base, 120, 0))
+	bomber.Health = 1e6
+	attack(w, bomber, cmd, false)
+	if !stepUntil(w, ScanInterval+1, func() bool { return cmd.combat.second.target == bomber.ID }) {
+		t.Fatal("it kept shooting at the scout")
+	}
+	for range 2 * TickRate {
+		if w.Step(nil); cmd.combat.second.target == scout.ID && canHit(cmd, &cmd.Def.Second, bomber) && reaches(cmd, &cmd.Def.Second, bomber) {
+			t.Fatal("it went back to the scout")
+		}
+	}
+}

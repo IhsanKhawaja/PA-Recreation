@@ -645,7 +645,9 @@ Scrappers in a straight fight, and Scrappers outrun Bulwarks. Each factory build
 3 units. V5 models exist for all of them (coordinate with the art lane).
 
 ### R3 — Commander loadout: main gun + Uber Cannon
-**Done** (2026-12-28), with R4. Numbers in section 10.
+**Done** (2026-12-28), with R4. Numbers in section 10. *Changed later that day, on Ihsan's word:
+the main gun does 160 a second as in PA, and the commander has a third weapon, automatic
+anti-air missiles. The list below is what was asked for at first.*
 
 **Priority:** high. **Depends on:** R4 (the Uber Cannon costs energy per shot).
 - The commander has exactly two weapons: **main gun** (~80 DPS, range 100, ground/naval) and
@@ -709,6 +711,6 @@ the wreckage's value over time, then the wreckage disappears. Reclaim respects t
 ### Backlog (not tasks yet)
 - **Hover** movement (crosses land + water), **amphibious** (walks on the sea floor),
   **submarines** (underwater layer). Recommended order once picked up: hover first.
-- Commander anti-air + torpedo weapons.
+- Commander torpedoes (its anti-air is in since 2026-12-28).
 - T2 factories and advanced fabricators.
 - Orbital layer units (Astraeus, Avenger, Hermes, Orbital Launcher).

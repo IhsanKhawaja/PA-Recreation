@@ -181,7 +181,7 @@ func (a *App) handleInput(alpha float64) {
 	if !in.menuOpen {
 		in.placing = ""
 	}
-	if len(in.sel) == 0 {
+	if m := in.mode(); m != modeNone && a.armed(m) == modeNone { // whoever it was for is gone
 		in.setMode(modeNone)
 	}
 
@@ -379,15 +379,15 @@ func (a *App) doAction(act action, shift bool) {
 		}
 		in.setMode(modeNone)
 	case actAttackMove:
-		in.setMode(armIf(modeAttack, len(in.sel) > 0))
+		in.setMode(a.armed(modeAttack))
 	case actMove:
-		in.setMode(armIf(modeMove, len(in.sel) > 0))
+		in.setMode(a.armed(modeMove))
 	case actPatrol:
-		in.setMode(armIf(modePatrol, commandPanelShown(in.sel, a.curr.Units, a.catalog)))
+		in.setMode(a.armed(modePatrol))
 	case actReclaim:
-		in.setMode(armIf(modeReclaim, len(reclaimers(in.sel, a.curr.Units, a.catalog)) > 0))
+		in.setMode(a.armed(modeReclaim))
 	case actSpecial:
-		in.setMode(armIf(modeSpecial, len(specialUnits(in.sel, a.curr.Units, a.catalog)) > 0))
+		in.setMode(a.armed(modeSpecial))
 	case actDelete:
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	case actPickStructure:

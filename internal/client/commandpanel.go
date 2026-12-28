@@ -10,8 +10,8 @@ import (
 // Command panel and patrol input (G14). Pure (no raylib calls);
 // commandpaneldraw.go draws it and input.go wires the mouse.
 //
-// The panel sits on the right edge of the screen while the selection has
-// own mobile units or factories. Its buttons arm an order mode, the same as
+// The panel sits on the right edge of the screen, with a button for every
+// order somebody in the selection can carry out (canArm). Its buttons arm an order mode, the same as
 // their hotkeys: Move (Q), Attack = attack-move (A) and Patrol (P). With a
 // mode armed, a left click on the ground gives the order (a right click
 // does too); Esc or a left click off the planet cancels it. Patrol is a
@@ -78,21 +78,46 @@ func commandPanelRects(n int, sw, sh float64) []screenRect {
 
 // buttonsFor are the panel's buttons for a selection.
 func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []cmdButton {
-	special := specialUnits(sel, units, catalog)
 	out := slices.DeleteFunc(slices.Clone(commandButtons), func(b cmdButton) bool {
-		return b.mode == modeSpecial && len(special) == 0 ||
-			b.mode == modeReclaim && len(reclaimers(sel, units, catalog)) == 0
+		return !canArm(b.mode, sel, units, catalog)
 	})
+	if len(out) > 0 && out[0].mode == modeMove && len(mobileUnits(sel, units, catalog, nil)) == 0 {
+		out[0].label = "Rally point"
+	}
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
 		out[i].label = launchLabel(launchKinds(sel, units, catalog))
 	}
 	return out
 }
 
-// commandPanelShown reports whether the selection has something the panel's
-// orders apply to: an own mobile unit or a factory (patrol rally points).
-func commandPanelShown(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
-	return len(mobileUnits(sel, units, catalog, nil)) > 0 || len(factoriesIn(sel, units, catalog)) > 0
+// canArm reports whether somebody in the selection can carry out mode's order.
+// Its button is there and its hotkey works only then.
+func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	switch mode {
+	case modeAttack:
+		return len(mobileUnits(sel, units, catalog, nil)) > 0
+	case modeMove, modePatrol: // a move sets a factory's rally point
+		return len(patrollers(sel, units, catalog)) > 0
+	case modeReclaim:
+		return len(reclaimers(sel, units, catalog)) > 0
+	case modeSpecial:
+		return len(specialUnits(sel, units, catalog)) > 0
+	}
+	return false
+}
+
+// patrollers are the selected units a move or patrol order goes to: the mobile
+// ones, and factories, whose units then go there or on that patrol. A missile launcher builds
+// nothing that leaves it.
+func patrollers(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) selection {
+	ids := mobileUnits(sel, units, catalog, nil)
+	forSelected(factoriesIn(sel, units, catalog), units, func(u *protocol.UnitState) {
+		if catalog[u.Def].Magazine == 0 {
+			ids = append(ids, u.ID)
+		}
+	})
+	slices.Sort(ids)
+	return ids
 }
 
 // specialName is what d's special weapon is called.
@@ -187,20 +212,19 @@ func patrolCommand(player protocol.PlayerID, sel selection, units []protocol.Uni
 	if body == 0 || radius <= 0 || center == (mathx.Vec3{}) {
 		return protocol.Command{}, false
 	}
-	ids := append(mobileUnits(sel, units, catalog, nil), factoriesIn(sel, units, catalog)...)
+	ids := patrollers(sel, units, catalog)
 	if len(ids) == 0 {
 		return protocol.Command{}, false
 	}
-	slices.Sort(ids)
 	return protocol.Command{
 		Player: player, Kind: protocol.CmdPatrol, Units: ids,
 		Body: body, Pos: center, Radius: radius, Append: appendIt,
 	}, true
 }
 
-// armIf is m when ok, else modeNone.
-func armIf(m orderMode, ok bool) orderMode {
-	if ok {
+// armed is m when the selection can carry it out, else modeNone.
+func (a *App) armed(m orderMode) orderMode {
+	if canArm(m, a.input.sel, a.curr.Units, a.catalog) {
 		return m
 	}
 	return modeNone
