@@ -160,6 +160,7 @@ type App struct {
 	curr     protocol.Snapshot
 	acc      float64 // seconds of sim time not yet stepped
 	pending  []protocol.Command
+	step     stepper // runs the sim's ticks (stepper.go)
 	cellInfo string
 	hover    hoverInfo
 
@@ -390,11 +391,13 @@ func (a *App) Run() {
 		steps := 0
 		a.perf.lap(perfRest)
 		for !paused && a.acc >= dt && steps < maxStepsPerFrame {
-			a.sim.Step(a.pending)
+			r, used := a.step.next(a.sim, a.pending)
+			if used {
+				a.pending = a.pending[:0]
+			}
+			a.perf.tick(r)
 			a.perf.lap(perfSim)
-			a.pending = a.pending[:0]
-			a.prev, a.curr = a.curr, a.snapshot()
-			a.perf.lap(perfSnap)
+			a.prev, a.curr = a.curr, a.withFakes(r.snap)
 			a.noteSnapshot()
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
@@ -408,6 +411,9 @@ func (a *App) Run() {
 		}
 		if steps == maxStepsPerFrame {
 			a.acc = math.Min(a.acc, dt) // drop the backlog after a long stall
+		}
+		if !paused && !a.exactTiming() && a.step.ahead(a.sim, a.pending, dt-a.acc, frame) {
+			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt
 
@@ -484,9 +490,16 @@ func (a *App) Run() {
 	}
 }
 
+// exactTiming reports whether this run must give the same pictures every
+// time (recordings and screenshots), so every tick waits for its frame.
+func (a *App) exactTiming() bool {
+	return a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed()
+}
+
 // snapshot reads the sim's snapshot, plus fake units when stress testing.
-func (a *App) snapshot() protocol.Snapshot {
-	s := a.sim.Snapshot()
+func (a *App) snapshot() protocol.Snapshot { return a.withFakes(a.sim.Snapshot()) }
+
+func (a *App) withFakes(s protocol.Snapshot) protocol.Snapshot {
 	if a.fakeTerr != nil {
 		s.Units = fakeUnits(a.fakeHomes, s.Tick, a.fakeBody, a.fakeTerr, s.Units)
 	}
@@ -499,6 +512,7 @@ func (a *App) snapshot() protocol.Snapshot {
 func (a *App) restart() {
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
+	a.step.drop()
 	a.sim = a.cfg.Restart()
 	a.curr = a.snapshot()
 	a.prev = a.curr

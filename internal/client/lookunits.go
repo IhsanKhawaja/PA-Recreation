@@ -225,8 +225,9 @@ func (r *lookRenderer) level(u *lookUnit, lod int) *lookLOD {
 			j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
 			r.install(&j)
 		} else {
+			want := lod // lod itself changes below
 			go func() {
-				j := lookJob{u: u, lod: lod, model: packModel(u.make(lod))}
+				j := lookJob{u: u, lod: want, model: packModel(u.make(want))}
 				select {
 				case r.built <- j:
 				case <-r.gone:

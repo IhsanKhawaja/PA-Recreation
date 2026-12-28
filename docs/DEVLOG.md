@@ -1337,6 +1337,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Went wrong / limits:** the first idea for paths, one search from the goal shared by the group, would have changed which of two equally short paths a unit takes. Kept for later if the parallel searches are not enough.
 - **Steering:** none during the task.
 
+## 2026-12-28 - Slow simulation ticks no longer hold up the picture
+- **Task:** second fix after the horde test. The game ran each tick inside the frame that needed it, so a 20 to 50 ms tick was a visible jerk three times a second at worst.
+- **Worked:** once ticks cost more than 1.5 ms, the next one runs on another core while the screen moves between the last two (`internal/client/stepper.go`). Small matches run as before (one slow tick makes the next second or two of ticks start early). Recordings and screenshots stay in step, so they repeat to the pixel.
+- **Costs:** an order given after a tick has started goes with the next one, 50 ms later at most. The start leaves 1.5 times the slowest recent tick, so with ticks of 4 to 9 ms about a third of orders wait, and in the worst battles most do.
+- **Also fixed:** the review's race-detector run found an older bug: a detail model built in the background could be the wrong level, and the one that was wanted never came (`lookunits.go`).
+- **Steering:** none during the task.
+
 ## 2026-12-28 - R2b: splash damage, artillery arcs, bomb runs
 - **Task:** first item of the overnight Titans combat round: splash with falloff, arcing shells, and the three counter tests from PA_UNITS R2.
 - **Worked:** `Weapon` got `Splash`/`SplashRadius`/`SplashFull`, `Arc`, `Scatter` and `Burst`/`BurstGap`, all data. Splash and the hit test share the combat grid, so a bomb in a crowd of 1,000 costs about 2 µs. The Lobber and the Anvil have PA's real numbers now (palobby lists shell speed, bombs per stick and reload). Snapshots say what fired a shot and how far it splashes, so the client no longer guesses the shooter by distance. `-demo-stage NAME` stages combat scenes on a meadow with a fixed camera; `barrage` is the first.
