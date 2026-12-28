@@ -295,5 +295,5 @@ differs). Only the mp4s are committed.
 | match, 1728x980 | 6.0 ms | 6.1 → 1.9 ms | 14.5 → 6.9 ms |
 | staged battle | | 10.4–11.3 → 6.3–6.4 ms | 14.8–18.9 → 9.6–11.6 ms |
 
-High now holds 60 FPS in section 3: its slowest view is 11.6 ms (86 FPS). Low and High are both faster than
-classic everywhere measured except High in the staged battle (no classic run there). Loading times are unchanged.
+High now holds 60 FPS in section 3: its slowest view is 11.6 ms (86 FPS). Low is faster than classic everywhere measured.
+High is faster than classic on the baseline scene but slower in the match (6.5 vs 5.8 ms at 1280x800). Loading times are unchanged.
