@@ -488,7 +488,7 @@ func computePose(m *model, in animInput, out *animPose) {
 	out.spin = identity
 	if m.rig[grpRotor].used {
 		hz := rotorHz
-		if in.motion == motionNone || in.motion == motionNaval { // machinery, a ship's radar
+		if in.motion != motionAir { // machinery, a radar on a ship or a vehicle
 			hz = extractorHz
 		}
 		out.spinA = 2 * math.Pi * math.Mod(in.clock*hz+in.phase, 1)

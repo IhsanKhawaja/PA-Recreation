@@ -2,6 +2,7 @@ package sim
 
 import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
 )
 
@@ -116,10 +117,20 @@ func (w *World) refreshIncome() {
 		}
 		p.Metal.Income += u.Def.Production.Metal
 		p.Energy.Income += u.Def.Production.Energy
-		p.upkeep += u.Def.EnergyUse
 		p.Metal.Capacity += u.Def.Storage.Metal
 		p.Energy.Capacity += u.Def.Storage.Energy
 	}
+	for _, u := range w.Units {
+		if p := w.player(u.Owner); p != nil && u.Built >= 1 && p.powers(u.Def) {
+			p.upkeep += u.Def.EnergyUse
+		}
+	}
+}
+
+// powers reports whether p's income could run a structure of def d at all. One
+// it can't stays off and takes nothing, instead of draining everything else.
+func (p *Player) powers(d *defs.Def) bool {
+	return float64(RadarSupply*d.EnergyUse) <= p.Energy.Income
 }
 
 // Player returns the player with id, or nil (screenshot stages and tools).
