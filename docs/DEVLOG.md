@@ -1600,3 +1600,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The rules the waves already had (go only when stronger, gather first, pull back when losing) fit here as they are.
 - **What went wrong:** Nothing big. Keeping a pair linked all the time would have cost as much energy as a third of the factories, so it links it only when somebody goes through.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 - Skylance and Ballista (R9)
+- **Task:** two of Planetary Annihilation's defences: the tower against satellites and the tactical missile launcher.
+- **Worked:** both are table entries, a model and an icon. Nothing on land could shoot at Laser Satellites before.
+- **Went wrong / limits:** no letters left in the build menus, so both are click only. The AI won more with one or two Skylances, but 1 match in 40 no longer ended, because its satellites are what breaks a stalemate; so it builds none for now. A fresh review found that the Skylance couldn't see what it could reach (its vision now covers its range).
+- **Steering:** none, overnight round.
