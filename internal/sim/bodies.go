@@ -101,6 +101,9 @@ const MaxBodies = 1 + len(satellites)
 
 // bodies is how many bodies cfg asks for, the home planet included.
 func (cfg Config) bodies() int {
+	if m := cfg.moons(); len(m) > 0 {
+		return 1 + len(m)
+	}
 	n := cfg.Bodies
 	if n == 0 && cfg.Moon {
 		n = 2
@@ -122,6 +125,9 @@ func satFreq(home int, radius float64) int {
 // RNG, seeded from cfg.Seed, so the number of bodies leaves the home planet,
 // the other bodies, the spawns and every later world RNG draw unchanged.
 func newSatellite(cfg Config, id protocol.BodyID) *Body {
+	if m := cfg.moons(); len(m) > 0 {
+		return designedMoon(m[id-2], cfg.Cliffs, id) // designed.go
+	}
 	s := satellites[id-2]
 	rng := rand.New(rand.NewPCG(cfg.Seed^s.salt, cfg.Seed*moonSeedSalt2+1))
 	radius := float64(cfg.PlanetRadius * s.radius)

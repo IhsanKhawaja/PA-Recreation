@@ -30,11 +30,11 @@ and an AI opponent.
 ## Features (what's on `main` today)
 
 - **Main menu and game setup:** Play / Settings / Quit over a live AI battle. Setup picks the seed
-  (or Random), home planet (small, medium, large or your own), 1 to 4 planets, starting metal, and who plays in
+  (or Random), solar system (a small, medium or large planet with 1 to 4 bodies, one of four premade systems, or your own), starting metal, and who plays in
   each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
   "Return to menu" after a game ends.
-- **Planet designer:** Play > Design opens a screen with sliders for size, water, mountains and metal, a turning preview, and
-  your saved planets. Use it plays the match there.
+- **Solar system designer:** Play > Design opens a screen that makes the home planet and up to three moons, with sliders for size,
+  water, mountains and metal, and for how far out a moon circles. The one you are at turns beside them. Save keeps the system, Use it plays the match there.
 - **Landing phase:** a match starts with a zone around a metal cluster for every player, and 30 seconds to click where
   your commander comes down (Enter takes the marked spot).
 - **Sound:** procedurally generated sound effects (fire, deaths, construction, acknowledgements,
@@ -192,7 +192,7 @@ Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips t
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
-| `-planet FILE` | Play on a designed home planet (PD-1), e.g. `docs/planets/highlands.json`. |
+| `-planet FILE` | Play in a designed solar system (PD-1, PD-3), e.g. `docs/planets/highlands.json` or `"Four Worlds"`. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |

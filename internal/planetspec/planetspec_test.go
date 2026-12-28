@@ -80,16 +80,16 @@ func TestSaveAndLoad(t *testing.T) {
 	for range 200 { // every value comes back to the last bit
 		in := func(r Range) float64 { return r.Clamp(r.Min + rand.Float64()*(r.Max-r.Min)) }
 		s := Spec{Name: `Bob's "world" é`, Seed: rand.Uint64(), Radius: in(RadiusRange), Water: in(WaterRange), Relief: in(ReliefRange), Metal: int(in(MetalRange))}
-		if err := s.Save(path); err != nil {
+		if err := s.System().Save(path); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := Load(path); err != nil || got != s {
+		if got, err := Load(path); err != nil || got != s.System() {
 			t.Fatalf("saved %+v, loaded %+v, %v", s, got, err)
 		}
 	}
 	bad := Default()
 	bad.Metal = 0
-	if bad.Save(path) == nil {
+	if bad.System().Save(path) == nil {
 		t.Error("saved a planet without metal")
 	}
 	if _, err := Load(path); err != nil {
@@ -111,14 +111,14 @@ func TestSaveAndLoad(t *testing.T) {
 
 func TestDecodeRefuses(t *testing.T) {
 	good := `{"version":1,"name":"A","seed":3,"radius":500,"water":0,"relief":0.06,"metal":24}`
-	if s, err := Decode([]byte(good)); err != nil || s.Water != 0 || s.Seed != 3 {
+	if s, err := Decode([]byte(good)); err != nil || s.Home.Water != 0 || s.Home.Seed != 3 {
 		t.Errorf("%+v, %v", s, err)
 	}
 	for in, want := range map[string]string{
 		``:   "not a planet file",
 		`[]`: "not a planet file",
 		`{}`: "no version",
-		strings.Replace(good, `"version":1`, `"version":2`, 1): "newer version",
+		strings.Replace(good, `"version":1`, `"version":3`, 1): "newer version",
 		`{"version":3,"radius":{"km":5}}`:                      "newer version",
 		strings.Replace(good, `"water":0,`, ``, 1):             "whole planet",
 		strings.Replace(good, `"metal":24`, `"metal":1`, 1):    "metal",

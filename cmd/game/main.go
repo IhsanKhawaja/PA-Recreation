@@ -319,8 +319,11 @@ func main() {
 			return playerView(g, *fog && !spectate), td
 		},
 		MenuBackground: menuBattle,
-		PreviewPlanet: func(st client.GameSetup) func() (protocol.TerrainData, error) {
+		PreviewPlanet: func(st client.GameSetup, body protocol.BodyID) func() (protocol.TerrainData, error) {
 			cfg := setupConfig(st, *sun) // reads flags that NewGame changes
+			if body > 1 {
+				return func() (protocol.TerrainData, error) { td, _ := sim.PreviewMoon(cfg, body); return td, nil }
+			}
 			return func() (protocol.TerrainData, error) { return sim.Preview(cfg) }
 		},
 	}

@@ -42,6 +42,7 @@ func (r wRect) rl() rl.Rectangle { return rl.NewRectangle(r.X, r.Y, r.W, r.H) }
 type wInput struct {
 	MouseX, MouseY          float32
 	Down, Pressed, Released bool
+	Wheel                   float32 // notches, up is positive
 	Keys                    []wKey
 }
 
@@ -57,7 +58,7 @@ func (in wInput) key(k wKey) bool {
 // noMouse is in with the left button ignored (another widget has the mouse).
 func (in wInput) noMouse() wInput {
 	in.Down, in.Pressed, in.Released = false, false, false
-	in.MouseX, in.MouseY = -1, -1
+	in.MouseX, in.MouseY, in.Wheel = -1, -1, 0
 	return in
 }
 
@@ -207,22 +208,40 @@ func (b *Button) Update(in wInput, focused bool) wResult {
 
 // Dropdown picks one of Options. Closed, it shows Options[Sel]. Open, the list
 // hangs below it, one row of R.H per option, and Cursor is the highlighted row.
+// With Most set, a longer list shows that many rows and scrolls.
 type Dropdown struct {
 	R       wRect
 	Options []string
 	Sel     int
 	Open    bool
 	Cursor  int
+	Most    int // rows shown at once; 0 = all
+	top     int // the first row shown
 }
 
-// ItemRect is the rectangle of option i while the list is open.
+// rows is how many rows the open list shows.
+func (d *Dropdown) rows() int {
+	if d.Most > 0 {
+		return min(d.Most, len(d.Options))
+	}
+	return len(d.Options)
+}
+
+// scroll moves the list so that it begins with row top, as far as it goes.
+func (d *Dropdown) scroll(top int) { d.top = max(min(top, len(d.Options)-d.rows()), 0) }
+
+// ItemRect is the rectangle of option i while the list is open, or an empty
+// one if it is scrolled out of sight.
 func (d *Dropdown) ItemRect(i int) wRect {
-	return wRect{d.R.X, d.R.Y + d.R.H*float32(i+1), d.R.W, d.R.H}
+	if i < d.top || i >= d.top+d.rows() {
+		return wRect{}
+	}
+	return wRect{d.R.X, d.R.Y + d.R.H*float32(i-d.top+1), d.R.W, d.R.H}
 }
 
 // ListRect is the whole open list.
 func (d *Dropdown) ListRect() wRect {
-	return wRect{d.R.X, d.R.Y + d.R.H, d.R.W, d.R.H * float32(len(d.Options))}
+	return wRect{d.R.X, d.R.Y + d.R.H, d.R.W, d.R.H * float32(d.rows())}
 }
 
 func (d *Dropdown) pick(i int) bool {
@@ -234,7 +253,10 @@ func (d *Dropdown) pick(i int) bool {
 	return true
 }
 
-func (d *Dropdown) open() { d.Open, d.Cursor = true, d.Sel }
+func (d *Dropdown) open() {
+	d.Open, d.Cursor = true, d.Sel
+	d.scroll(d.Sel - d.rows()/2)
+}
 
 // Update drives the dropdown. Closed: a click or Enter/Down (focused) opens it,
 // Left/Right (focused) step the selection without opening. Open: the mouse
@@ -265,6 +287,13 @@ func (d *Dropdown) Update(in wInput, focused bool) wResult {
 		return res
 	}
 	// Open.
+	if in.Wheel != 0 {
+		step := 1
+		if in.Wheel > 0 {
+			step = -1
+		}
+		d.scroll(d.top + step)
+	}
 	for i := 0; i < n; i++ {
 		if d.ItemRect(i).contains(in.MouseX, in.MouseY) {
 			d.Cursor = i
@@ -284,8 +313,10 @@ func (d *Dropdown) Update(in wInput, focused bool) wResult {
 	switch {
 	case in.key(wkUp):
 		d.Cursor = max(d.Cursor-1, 0)
+		d.scroll(min(d.top, d.Cursor))
 	case in.key(wkDown):
 		d.Cursor = min(d.Cursor+1, n-1)
+		d.scroll(max(d.top, d.Cursor-d.rows()+1))
 	case in.key(wkEnter):
 		res.Changed = d.pick(d.Cursor)
 	case in.key(wkEsc), in.key(wkTab), in.key(wkBackTab):
@@ -386,6 +417,9 @@ func drawDropdownList(d *Dropdown) {
 	rl.DrawRectangleRec(d.ListRect().rl(), wListBG)
 	for i, o := range d.Options {
 		r := d.ItemRect(i)
+		if r.H == 0 {
+			continue
+		}
 		if i == d.Cursor {
 			rl.DrawRectangleRec(r.rl(), wBGHot)
 		}
@@ -397,7 +431,11 @@ func drawDropdownList(d *Dropdown) {
 		x := int32(r.X+r.W/2) - rl.MeasureText(o, wFontPx)/2
 		rl.DrawText(o, x, int32(r.Y+r.H/2)-wFontPx/2, wFontPx, col)
 	}
-	rl.DrawRectangleLinesEx(d.ListRect().rl(), 1, wFocusC)
+	l := d.ListRect()
+	if n := float32(len(d.Options)); d.rows() < len(d.Options) { // where in the list this is
+		rl.DrawRectangleRec(wRect{l.X + l.W - 7, l.Y + l.H*float32(d.top)/n + 2, 4, l.H*float32(d.rows())/n - 4}.rl(), wAccent)
+	}
+	rl.DrawRectangleLinesEx(l.rl(), 1, wFocusC)
 }
 
 // readWInput gathers this frame's mouse and keys from raylib.
@@ -408,6 +446,7 @@ func readWInput() wInput {
 		Down:     rl.IsMouseButtonDown(rl.MouseButtonLeft),
 		Pressed:  rl.IsMouseButtonPressed(rl.MouseButtonLeft),
 		Released: rl.IsMouseButtonReleased(rl.MouseButtonLeft),
+		Wheel:    rl.GetMouseWheelMove(),
 	}
 	add := func(wk wKey, keys ...int32) {
 		for _, k := range keys {

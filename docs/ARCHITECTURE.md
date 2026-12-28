@@ -29,7 +29,7 @@ imports raylib, the client or the AI.
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
 | `internal/vision` | The fog-of-war rule (G7), shared by sim (authoritative grid) and client (its own mask): `Stamper.Cap(start, dir, r)` lists the cells within vision radius `r` (straight-line distance on the body's base radius, breadth-first from the unit's cell), and `Interval` (4) is the update cadence. In `fmaDirs`. | mathx |
-| `internal/planetspec` | A designed planet (PD-1): the numbers its terrain is made from, their ranges, a stable hash, and JSON on disk. | stdlib |
+| `internal/planetspec` | A designed planet (PD-1) and its moons (`System`, PD-3): the numbers their terrain is made from, their ranges, orbits that keep apart, a stable hash, JSON on disk, and the premade systems. | stdlib |
 | `internal/sim/planet` | Icosphere (`NewIcosphere`, 4× per level) and geodesic sphere (`NewGeodesic`, 10·n²+2 cells; the default since T1: n = 45, 20252 cells), seeded noise, sea level, metal spots, plateaus/ravines/cliffs with ramps (T2, `cliffs.go`, `Params.Cliffs`; `Walkable` = land and not cliff); `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability (land = `Planet.Walkable`, naval = water; `NewLayers`), connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
@@ -90,6 +90,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   before every match; near 70% water it can differ between seeds. `Preview(cfg)` gives the same terrain and the same answer without making the world. `Spec.Hash` is part of the
   state hash. Specs are kept as versioned JSON (`Encode`, `Decode`, `Load`, `Save`); a file that is incomplete, out of
   range or from a newer version is refused. `-planet FILE` plays one, in `cmd/game` and `cmd/simbench`.
+- **Designed moons** (PD-3): `Config.Moons`, up to three `planetspec.Moon`, take the place of the usual satellites: own seed, size,
+  water, relief and metal, and an orbit (distance and tilt). `System.Check` keeps the shells that ships fly on apart, so moons never cross.
+  A moon takes longer the farther out it is, at the usual moon's pace. `PreviewMoon` makes one without the world.
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
   half the home geodesic frequency (T1: 23 vs 45, 5292 cells; the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
   terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns
@@ -1104,11 +1107,11 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
 
-**Planet designer (`designer.go`, `designerdraw.go`; PD-2).** A main menu screen (`mmDesign`) over the setup screen that edits
-a `planetspec.Spec` with the same widgets. The planet beside the panel is the real one: `designPreview` asks
+**Solar system designer (`designer.go`, `designerdraw.go`; PD-2, PD-3).** A main menu screen (`mmDesign`) over the setup screen that edits
+a `planetspec.System` with the same widgets: the planet, or the moon whose button is pressed (`designer.body`). The body beside the panel is the real one: `designPreview` asks
 `Config.PreviewPlanet` (`sim.Preview` of the setup's own config) on another core, one at a time and always for the newest
 values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a
-match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it; the sun goes
+match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it. A moon is shown without asking about the match again, because only the home planet decides that, and another distance or tilt makes no new moon; the sun goes
 with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
 saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
 from the main menu with unsaved changes, puts a

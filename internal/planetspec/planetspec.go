@@ -1,28 +1,20 @@
-// Package planetspec describes a planet somebody designed (PD-1): the few
-// numbers its terrain is generated from, and how they are kept as JSON.
+// Package planetspec describes a planet somebody designed (PD-1) and the moons
+// around it (PD-3, system.go): the few numbers their terrain is generated from,
+// and how they are kept as JSON.
 //
 // It is plain data with no raylib and no sim, so the setup screen, the
-// simulation (sim.Config.Planet) and the command line tools share it. The same
-// Spec always gives the same planet.
+// simulation (sim.Config.Planet and Moons) and the command line tools share it.
+// The same numbers always give the same planets.
 package planetspec
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 )
-
-// Version is the file format. A planet saved by a newer game than this one
-// is refused, because it would come out as a different planet.
-const Version = 1
 
 // Spec is a designed home planet.
 type Spec struct {
@@ -74,11 +66,18 @@ func (s Spec) Check() error {
 	case !utf8.ValidString(s.Name) || strings.ContainsFunc(s.Name, unicode.IsControl):
 		return errors.New("the name has characters that can't be shown")
 	}
-	for _, f := range []struct {
-		name string
-		v    float64
-		r    Range
-	}{{"radius", s.Radius, RadiusRange}, {"water", s.Water, WaterRange}, {"relief", s.Relief, ReliefRange}, {"metal", float64(s.Metal), MetalRange}} {
+	return inRange([]limited{{"radius", s.Radius, RadiusRange}, {"water", s.Water, WaterRange}, {"relief", s.Relief, ReliefRange}, {"metal", float64(s.Metal), MetalRange}})
+}
+
+// limited is a number and what it can be.
+type limited struct {
+	name string
+	v    float64
+	r    Range
+}
+
+func inRange(fs []limited) error {
+	for _, f := range fs {
 		if !f.r.has(f.v) {
 			return fmt.Errorf("%s is %v, want %v to %v", f.name, f.v, f.r.Min, f.r.Max)
 		}
@@ -101,105 +100,16 @@ const hashSalt = 1
 // same terrain, so the name doesn't count. It is the same on every computer.
 func (s Spec) Hash() uint64 {
 	s = s.Fit()
-	h := uint64(14695981039346656037) // FNV-1a
-	for _, v := range []uint64{hashSalt, s.Seed, math.Float64bits(s.Radius), math.Float64bits(s.Water), math.Float64bits(s.Relief), uint64(s.Metal)} {
+	return fold(14695981039346656037, hashSalt, s.Seed, math.Float64bits(s.Radius), math.Float64bits(s.Water), math.Float64bits(s.Relief), uint64(s.Metal))
+}
+
+// fold adds vs to an FNV-1a hash.
+func fold(h uint64, vs ...uint64) uint64 {
+	for _, v := range vs {
 		for range 8 {
 			h = (h ^ v&0xff) * 1099511628211
 			v >>= 8
 		}
 	}
 	return h
-}
-
-// file is the JSON. Pointers tell a missing number from a zero.
-type file struct {
-	Version int      `json:"version"`
-	Name    string   `json:"name"`
-	Seed    *uint64  `json:"seed"`
-	Radius  *float64 `json:"radius"`
-	Water   *float64 `json:"water"`
-	Relief  *float64 `json:"relief"`
-	Metal   *int     `json:"metal"`
-}
-
-// Encode is s as JSON. Decode gives back exactly s.
-func (s Spec) Encode() ([]byte, error) {
-	if err := s.Check(); err != nil {
-		return nil, err
-	}
-	b, err := json.MarshalIndent(file{Version, s.Name, &s.Seed, &s.Radius, &s.Water, &s.Relief, &s.Metal}, "", "  ")
-	return append(b, '\n'), err
-}
-
-// Decode reads what Encode wrote, or a file somebody made by hand. It refuses
-// anything that isn't a whole, valid planet.
-func Decode(b []byte) (Spec, error) {
-	var v struct {
-		Version int `json:"version"`
-	}
-	if json.Unmarshal(b, &v) == nil && v.Version > Version {
-		return Spec{}, errors.New("this planet was made with a newer version of the game")
-	}
-	var f file
-	d := json.NewDecoder(bytes.NewReader(b))
-	if err := d.Decode(&f); err != nil {
-		return Spec{}, fmt.Errorf("not a planet file: %w", err)
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return Spec{}, errors.New("not a planet file: something follows the planet")
-	}
-	switch {
-	case f.Version < 1:
-		return Spec{}, errors.New("not a planet file: it has no version")
-	case f.Seed == nil || f.Radius == nil || f.Water == nil || f.Relief == nil || f.Metal == nil:
-		return Spec{}, errors.New("not a whole planet: it needs seed, radius, water, relief and metal")
-	}
-	s := Spec{f.Name, *f.Seed, *f.Radius, *f.Water, *f.Relief, *f.Metal}
-	return s, s.Check()
-}
-
-// maxFile is far more than a planet takes.
-const maxFile = 64 << 10
-
-// Load reads the planet saved at path.
-func Load(path string) (Spec, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return Spec{}, err
-	}
-	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, maxFile+1))
-	if err != nil {
-		return Spec{}, err
-	}
-	if len(b) > maxFile {
-		return Spec{}, errors.New("not a planet file: it is too large")
-	}
-	return Decode(b)
-}
-
-// Save writes s to path, making its folder first. The file is replaced in one
-// step, so a crash leaves the old planet or the new one.
-func (s Spec) Save(path string) error {
-	b, err := s.Encode()
-	if err != nil {
-		return err
-	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	t, err := os.CreateTemp(dir, ".planet-*")
-	if err != nil {
-		return err
-	}
-	_, err = t.Write(b)
-	err = errors.Join(err, t.Chmod(0o644), t.Sync(), t.Close())
-	if err == nil {
-		err = os.Rename(t.Name(), path)
-	}
-	if err != nil {
-		os.Remove(t.Name())
-	}
-	return err
 }

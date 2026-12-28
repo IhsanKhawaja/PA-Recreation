@@ -1660,3 +1660,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Counting which line of code owned the live particles, before changing anything. The report was "a nuke has no explosion in a big battle"; the count showed 4,900 of 5,000 particles were smoke from flying wreckage, and one explosion flash in a battle where 80 units a second die.
 - **What went wrong:** Every horde speed test so far had therefore timed battles with next to no explosions in them. Showing them all covers 8 to 23 windows' worth of smoke instead of 1 to 6, and a missile close up 80, so there is a cap of 24 now. From the Mac's earlier missile run that should cost 2 to 6 ms a frame on High; it still has to be timed there. Watching the clip showed one more thing: a missile's burn mark was a flat disc, which stuck out past the horizon as a dark line in the sky. Large marks bend with the planet now.
 - **How I steered / corrected the agent:** Ihsan asked for both bugs to be fixed after seeing them in the trailer's report.
+
+## 2026-12-28 16:30 — Solar systems from the designer
+- **Session/branch:** client/solar-systems (cloud thread)
+- **What was built:** The planet designer makes whole systems now: the home planet and up to three moons, each with its own terrain, and a distance and tilt for the orbit. Four premade systems come with the game, and the setup screen lists them with the saved ones. It is the choice a multiplayer host needs.
+- **What worked:** A system is the old planet with a list of moons behind it, so saved planets still open and matches without moons of their own play exactly as before (16 AI games, the same to the tick). All four premade systems gave fair starts to two, three and four players on every seed tried, and 32 AI games in them all ended.
+- **What went wrong:** The first map of the orbits covered part of the planet, and the longer list of systems ran off a small window; it shows seven rows and scrolls now.
+- **How I steered / corrected the agent:** Ihsan asked for a choice of premade solar systems out of the planet creator, and for the creator to grow if that needed it.

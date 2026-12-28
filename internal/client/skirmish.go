@@ -3,7 +3,6 @@ package client
 import (
 	"fmt"
 	"math/rand/v2"
-	"slices"
 	"strconv"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -42,8 +41,8 @@ type GameSetup struct {
 	// IDs have no gaps. Only slot 0 can be You: the window controls player 1.
 	Slots [MaxSlots]SlotKind
 
-	Design   *planetspec.Spec // the planet from the designer, or nil (PD-2); never changed once it is here
-	Designed bool             // play on Design instead of a planet of Size
+	Design   *planetspec.System // a system from the designer or a premade one, or nil (PD-2); never changed once it is here
+	Designed bool               // play in Design instead of on a planet of Size
 
 	Metal    int // index into StartMetals
 	seedText string
@@ -73,8 +72,8 @@ func defaultSetup() GameSetup {
 	return GameSetup{Seed: 1, Size: 1, Planets: 2, Slots: [MaxSlots]SlotKind{SlotYou, SlotAI}, seedText: "1"}
 }
 
-// Planet is the designed home planet to play on, or nil for the usual one.
-func (st GameSetup) Planet() *planetspec.Spec {
+// System is the designed system to play in, or nil for the usual one.
+func (st GameSetup) System() *planetspec.System {
 	if !st.Designed {
 		return nil
 	}
@@ -87,6 +86,15 @@ func (st GameSetup) parsed() GameSetup {
 		st.Seed = v
 	}
 	return st
+}
+
+// OwnMoons is how many moons the system brings along. With none, Planets says
+// how many of the usual ones there are.
+func (st GameSetup) OwnMoons() int {
+	if s := st.System(); s != nil {
+		return s.Moons
+	}
+	return 0
 }
 
 // Players is the number of filled slots.
@@ -161,6 +169,7 @@ const (
 
 // setupUI is the widgets of the setup screen.
 type setupUI struct {
+	systems              []planetspec.System // after the sizes in the first list
 	focus                focusRing
 	random, back, start  Button
 	design               Button
@@ -175,7 +184,8 @@ func newSetupUI() setupUI {
 		back:    Button{Label: "Back"},
 		start:   Button{Label: "Start"},
 		design:  Button{Label: "Design"},
-		size:    Dropdown{Options: SizeNames[:]},
+		systems: planetspec.Premade(),
+		size:    Dropdown{Options: SizeNames[:], Most: 7},
 		planets: Dropdown{Options: []string{"1", "2", "3", "4"}},
 	}
 	for _, m := range StartMetals() {
@@ -235,13 +245,7 @@ func (u *setupUI) closeDropdowns() {
 
 // show makes the widgets show st.
 func (u *setupUI) show(st *GameSetup) {
-	u.size.Options, u.size.Sel = SizeNames[:], st.Size
-	if st.Design != nil {
-		u.size.Options = append(slices.Clone(SizeNames[:]), st.Design.Name)
-		if st.Designed {
-			u.size.Sel = len(SizeNames)
-		}
-	}
+	showSystems(&u.size, u.systems, st)
 	u.planets.Sel = st.Planets - 1
 	u.metal.Sel = st.Metal
 	for i := range u.slots {
@@ -250,6 +254,41 @@ func (u *setupUI) show(st *GameSetup) {
 				u.slots[i].Sel = j
 			}
 		}
+	}
+}
+
+// showSystems makes d list the sizes of the usual planet and then systems, with
+// what st plays on selected. A design that isn't in the list comes last.
+func showSystems(d *Dropdown, systems []planetspec.System, st *GameSetup) {
+	d.Options, d.Sel = append(d.Options[:0:0], SizeNames[:]...), st.Size
+	listed := false
+	for i := range systems {
+		d.Options = append(d.Options, systems[i].Home.Name)
+		if st.Design != nil && systems[i] == *st.Design && !listed {
+			listed = true
+			if st.Designed {
+				d.Sel = len(SizeNames) + i
+			}
+		}
+	}
+	if st.Design != nil && !listed {
+		d.Options = append(d.Options, st.Design.Home.Name)
+		if st.Designed {
+			d.Sel = len(d.Options) - 1
+		}
+	}
+}
+
+// pickSystem is option i of that list picked.
+func (st *GameSetup) pickSystem(i int, systems []planetspec.System) {
+	switch j := i - len(SizeNames); {
+	case j < 0:
+		st.Size, st.Designed = i, false
+	case j < len(systems):
+		s := systems[j]
+		st.Design, st.Designed = &s, true
+	default: // the one that isn't in it
+		st.Designed = st.Design != nil
 	}
 }
 
@@ -267,6 +306,9 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		rest.Keys = nil
 	} else {
 		u.focus.Update(in)
+		if u.focus.Cur == suPlanets && st.OwnMoons() > 0 { // nothing to choose there
+			u.focus.Update(in)
+		}
 		if in.Pressed {
 			u.focus.Cur = -1 // a click on a widget focuses it below
 			if seedR.contains(in.MouseX, in.MouseY) {
@@ -275,6 +317,9 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		}
 	}
 	for _, w := range u.dropdowns() {
+		if w.d == &u.planets && st.OwnMoons() > 0 {
+			continue // the system says
+		}
 		win := rest
 		if w.d == modal {
 			win = in
@@ -288,9 +333,7 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		}
 		switch w.focus {
 		case suSize:
-			if st.Designed = w.d.Sel == len(SizeNames); !st.Designed {
-				st.Size = w.d.Sel
-			}
+			st.pickSystem(w.d.Sel, u.systems)
 		case suPlanets:
 			st.Planets = w.d.Sel + 1
 		case suMetal:
@@ -388,7 +431,7 @@ func (a *App) drawSetup(sw, sh int32) {
 	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
 	text("Match", l.left, l.headY, rl.RayWhite)
 	text("Players", l.right, l.headY, rl.RayWhite)
-	for i, s := range []string{"Seed", "Home planet", "Planets", "Starting metal"} {
+	for i, s := range []string{"Seed", "Solar system", "Planets", "Starting metal"} {
 		text(s, l.left, l.rowY[i]+13, rl.LightGray)
 	}
 	rl.DrawRectangleRec(l.seed.rl(), rl.NewColor(10, 14, 26, 230))
@@ -408,10 +451,16 @@ func (a *App) drawSetup(sw, sh int32) {
 	}
 	// Player 2 is always an AI: text, not a control.
 	fixed := u.slots[1]
-	txt := fixed.Options[fixed.Sel]
-	text(txt, fixed.R.X+fixed.R.W/2-float32(rl.MeasureText(txt, wFontPx))/2, fixed.R.Y+13, rl.LightGray)
+	plain := func(r wRect, txt string) {
+		text(txt, r.X+r.W/2-float32(rl.MeasureText(txt, wFontPx))/2, r.Y+13, rl.LightGray)
+	}
+	plain(fixed.R, fixed.Options[fixed.Sel])
 
 	for _, w := range u.dropdowns() {
+		if n := st.OwnMoons(); w.d == &u.planets && n > 0 {
+			plain(w.d.R, fmt.Sprintf("%d, as designed", n+1))
+			continue
+		}
 		drawDropdown(w.d, u.focus.Cur == w.focus)
 	}
 	drawButtonW(&u.back, u.focus.Cur == suBack)
@@ -428,7 +477,7 @@ func (a *App) drawSetup(sw, sh int32) {
 }
 
 // demoSetup opens the setup screen for a screenshot (Config.DemoMenu):
-// "setup", "setup-open" (Home planet list open), "setup-players" (four players,
+// "setup", "setup-open" (Solar system list open), "setup-players" (four players,
 // double metal), "setup-slot" (the same with player 4's list open) or
 // "setup-metal" (the Starting metal list open). Anything else stays on the
 // main menu.
@@ -445,7 +494,7 @@ func (m *mainMenu) demoSetup(demo string) {
 	}
 	m.ui.show(&m.setup)
 	switch demo {
-	case "setup-open":
+	case "setup-open", "setup-systems":
 		m.ui.size.open()
 	case "setup-slot":
 		m.ui.slots[3].open()

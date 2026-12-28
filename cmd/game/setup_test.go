@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -44,7 +45,7 @@ func TestSetupConfig(t *testing.T) {
 		st, want := testSetup(client.SlotYou, client.SlotAI), base
 		c.set(&st)
 		c.want(&want)
-		if got := setupConfig(st, true); got != want {
+		if got := setupConfig(st, true); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: config %+v, want %+v", c.name, got, want)
 		}
 	}
@@ -146,8 +147,9 @@ func TestThreeAIsPlay(t *testing.T) {
 // The designed planet of the setup screen is the one the match and the
 // preview are on.
 func TestSetupDesigned(t *testing.T) {
-	s := planetspec.Default()
-	s.Radius = 350
+	s := planetspec.Default().System()
+	s.Home.Radius = 350
+	s.Add(planetspec.Moon{Seed: 3, Radius: 200, Water: 0.1, Relief: 0.05, Metal: 6, Orbit: 1900})
 	st := client.GameSetup{Seed: 4, Planets: 2, Slots: [client.MaxSlots]client.SlotKind{client.SlotYou, client.SlotAI}, Design: &s}
 	if setupConfig(st, true).Planet != nil {
 		t.Error("a design that isn't chosen is used")
@@ -158,5 +160,8 @@ func TestSetupDesigned(t *testing.T) {
 	td, err := sim.Preview(cfg)
 	if err != nil || terrain[0].Radius != 350 || !slices.Equal(td.Heights, terrain[0].Heights) {
 		t.Errorf("radius %v, preview %v: %v", terrain[0].Radius, td.Radius, err)
+	}
+	if len(terrain) != 2 || terrain[1].Radius != 200 {
+		t.Errorf("%d bodies, want the planet and its own moon", len(terrain))
 	}
 }

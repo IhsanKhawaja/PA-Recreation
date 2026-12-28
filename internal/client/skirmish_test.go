@@ -134,7 +134,9 @@ func TestSetupLayoutFits(t *testing.T) {
 		if !ok {
 			t.Fatalf("bad resolution %q", res)
 		}
-		u := newSetupUI()
+		u, st := newSetupUI(), defaultSetup()
+		u.systems = append(u.systems, u.systems...) // as if some were saved
+		u.show(&st)
 		l := u.layout(int32(w), int32(h))
 		rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R, u.slots[1].R}
 		for _, d := range u.dropdowns() {
