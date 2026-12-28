@@ -17,6 +17,7 @@ type Model struct {
 	Nozzles  []Mark  // where build beams start
 	Exhausts []Mark  // where smoke rises or engines burn
 	BeltLink float64 // length of one track link, 0 = no tracks
+	Legs     *Legs   // six of them, nil = none
 }
 
 // Mark is a point that rides along with a group.
@@ -29,7 +30,11 @@ type Mark struct {
 func (m *Model) Tris() int {
 	n := 0
 	for i := range m.Groups {
-		n += m.Groups[i].Tris()
+		k := m.Groups[i].Tris()
+		if g := Group(i); g >= Limb && g <= Claw {
+			k *= NumLegs
+		}
+		n += k
 	}
 	return n
 }
@@ -56,7 +61,11 @@ var (
 )
 
 func (b *builder) finish(rays int, reach float64) *Model {
-	m := &Model{Groups: b.out, Pivot: b.pivot, Muzzles: b.muzzle, Nozzles: b.nozzle, Exhausts: b.exhaust, BeltLink: b.beltLink}
+	m := &Model{Groups: b.out, Pivot: b.pivot, Muzzles: b.muzzle, Nozzles: b.nozzle, Exhausts: b.exhaust, BeltLink: b.beltLink, Legs: b.legSet}
+	if m.Legs != nil {
+		m.bakeLegs(rays, reach)
+		return m
+	}
 	var still []*Mesh
 	for g := range Belt {
 		still = append(still, &m.Groups[g])

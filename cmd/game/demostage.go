@@ -259,6 +259,19 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 110, 0, ids...)
 		s.look(24, 92, -112, 44, 2)
 	}},
+	// A Colossus walks up with a tank at its feet and stamps on an outpost.
+	{"colossus", func(s *stage) {
+		id := s.put(defs.BotTitan, s.me, -88, 4, 80, 4)
+		tank := s.put(defs.VehicleTank, s.me, -104, -40, 80, -40)
+		s.put(defs.AdvVehicleFactory, s.enemy, 84, 12, 0, 0)
+		s.put(defs.MetalStorage, s.enemy, 58, 56, 0, 0)
+		for i := range 12 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy}[i%2], s.enemy, 44+float64(i%3)*14, float64(i/3)*16-50, -100, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 70, 4, id)
+		s.order(protocol.CmdMove, s.me, -60, -44, tank)
+		s.look(-6, 44, -132, -24, 2)
+	}},
 	// Thunderheads over a column.
 	{"storm", func(s *stage) {
 		var ids []protocol.EntityID

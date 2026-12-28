@@ -17,6 +17,7 @@ const ruinCell = 0.18
 // is flat after that goes. A model that would fall apart, being mostly thin
 // rings and struts, only becomes one part.
 func Ruin(m *Model) *Model {
+	m = m.Spread()
 	whole := lump(m, 1e-4)
 	if r := lump(m, ruinCell); roof(r) > 0.6*roof(whole) {
 		return r

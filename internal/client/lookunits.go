@@ -33,7 +33,8 @@ type lookUnit struct {
 	lod                        [numUnitLODs]lookLOD
 	pivot                      [lookgen.NumGroups]mathx.Vec3
 	muzzles, nozzles, exhausts []lookgen.Mark
-	belt                       float64 // length of a track link, model units
+	belt                       float64       // length of a track link, model units
+	legs                       *lookgen.Legs // six-legged models
 	top, bottom                float64
 }
 
@@ -90,6 +91,7 @@ type packedModel struct {
 var lookGroups = func() (m [lookgen.NumGroups]partGroup) {
 	m[lookgen.Body], m[lookgen.Base] = grpBody, grpBase
 	m[lookgen.LegL], m[lookgen.LegR], m[lookgen.ShinL], m[lookgen.ShinR] = grpLegL, grpLegR, grpLegL, grpLegR
+	m[lookgen.Limb], m[lookgen.Calf], m[lookgen.Claw] = grpBody, grpBody, grpBody
 	m[lookgen.Turret], m[lookgen.Barrel], m[lookgen.Turret2], m[lookgen.Barrel2] = grpTurret, grpBarrel, grpTurret2, grpBarrel2
 	m[lookgen.Arm] = grpArm
 	for g := lookgen.Rotor; g <= lookgen.Rotor3; g++ {
@@ -233,14 +235,15 @@ func (r *lookRenderer) install(j *lookJob) {
 		return // no marks, and nothing of it moves
 	}
 	if m := j.model.src; len(j.u.muzzles)+len(j.u.nozzles)+len(j.u.exhausts) == 0 || j.lod == lookgen.LOD1 {
-		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts
+		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts, j.u.legs = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts, m.Legs
 	}
 	if m := j.model.src; m.BeltLink > 0 && j.lod == lookgen.LOD0 || j.u.belt == 0 {
 		j.u.belt = m.BeltLink
 	}
-	for g := range j.model.src.Groups {
-		for i := range j.model.src.Groups[g].V {
-			y := j.model.src.Groups[g].V[i].P.Y
+	whole := j.model.src.Spread()
+	for g := range whole.Groups {
+		for i := range whole.Groups[g].V {
+			y := whole.Groups[g].V[i].P.Y
 			j.u.top, j.u.bottom = math.Max(j.u.top, y), math.Min(j.u.bottom, y)
 		}
 	}
@@ -339,6 +342,49 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 	return f, true
 }
 
+// each runs f with every place that group g of u shows in this frame; st is
+// where a six-legged one's legs are (stance).
+func (u *lookUnit) each(g lookgen.Group, base affine, pose *animPose, st *spiderStance, f func(affine)) {
+	if st != nil {
+		if g >= lookgen.Limb && g <= lookgen.Claw {
+			for i := range st.part[g-lookgen.Limb] {
+				f(base.then(st.part[g-lookgen.Limb][i]))
+			}
+		} else {
+			f(base.then(st.body))
+		}
+		return
+	}
+	if at, ok := u.frame(g, base, pose); ok {
+		f(at)
+	}
+}
+
+// stance is where the legs of v, drawn as u at detail level lod, are; nil if it
+// has no six. A wreck, or one that is only a picture (lying), stands on flat
+// ground.
+func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, lod int, lying bool) *spiderStance {
+	if u.legs == nil {
+		return nil
+	}
+	at := spiderPlace{frame: v.xform, hint: &r.hint}
+	if s := buildScale(v.state.Built); s < 1 { // full size from the start (queue)
+		at.frame.X, at.frame.Y, at.frame.Z = at.frame.X.Scale(1/s), at.frame.Y.Scale(1/s), at.frame.Z.Scale(1/s)
+	}
+	if !lying && r.terrain != nil && v.state.Body == r.body {
+		at.local, at.at = v.ground.Sub(r.planet), r.terrain
+		if lod >= lookgen.LOD2 {
+			at.smooth()
+		}
+	}
+	g, hull := gait{}, identity
+	if pose != nil {
+		g, hull = pose.gait, pose.group[grpBody]
+	}
+	r.legs.stand(u.legs, g, hull, &at)
+	return &r.legs
+}
+
 // queue adds v to this frame's instances. It reports false for a def with no
 // detailed model.
 func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.Vec3, screenH float64) bool {
@@ -361,20 +407,22 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		hurt = float32(1 - mathx.Clamp(v.state.Health/v.state.MaxHealth, 0, 1))
 	}
 	seed := float32(unitPhase(v.state.ID))
+	st := r.stance(u, v, pose, lod, wreck)
+	if lod == lodRuin {
+		st = nil // one lump
+	}
 	put := func(l *lookLOD, shadow int) { // the picture, or shadow map 1 or 2
 		for i := range l.groups {
 			lg := &l.groups[i]
-			f, ok := u.frame(lg.g, base, pose)
-			if !ok {
-				continue
-			}
-			m := toMatrix(f)
-			m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
-			if shadow > 0 {
-				lg.shadow[shadow-1] = append(lg.shadow[shadow-1], m)
-			} else {
-				lg.mats = append(lg.mats, m)
-			}
+			u.each(lg.g, base, pose, st, func(f affine) {
+				m := toMatrix(f)
+				m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
+				if shadow > 0 {
+					lg.shadow[shadow-1] = append(lg.shadow[shadow-1], m)
+				} else {
+					lg.mats = append(lg.mats, m)
+				}
+			})
 		}
 	}
 	put(r.level(u, lod), 0)
@@ -450,13 +498,17 @@ func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame aff
 	r.setPlain(0)
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
 	l := r.level(u, lookgen.LOD1)
+	st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, lookgen.LOD1, true)
 	for i := range l.groups {
 		if g := &l.groups[i]; g.g <= lookgen.Belt {
-			m := toMatrix(frame)
-			if holo {
-				m.M3 = 50 // nothing is built yet
-			}
-			r.scratch = append(r.scratch[:0], m)
+			r.scratch = r.scratch[:0]
+			u.each(g.g, frame, nil, st, func(f affine) {
+				m := toMatrix(f)
+				if holo {
+					m.M3 = 50 // nothing is built yet
+				}
+				r.scratch = append(r.scratch, m)
+			})
 			r.drawInstanced(&g.mesh, r.unit.mat.Material, r.scratch)
 		}
 	}
@@ -538,15 +590,14 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 		}
 		flat := shadowProjection(g, up, sd).then(v.xform)
 		l := &u.lod[lookgen.LOD2]
+		st := r.stance(u, v, pose, lookgen.LOD2, false)
 		for k := range l.groups {
 			g := &l.groups[k]
-			f, ok := u.frame(g.g, flat, pose)
-			if !ok {
-				continue
-			}
-			m := toMatrix(f)
-			m.M7 = float32(sb.alpha)
-			g.shadow[0] = append(g.shadow[0], m)
+			u.each(g.g, flat, pose, st, func(f affine) {
+				m := toMatrix(f)
+				m.M7 = float32(sb.alpha)
+				g.shadow[0] = append(g.shadow[0], m)
+			})
 		}
 	}
 	planet := a.bodyPos(a.focus, alpha)
