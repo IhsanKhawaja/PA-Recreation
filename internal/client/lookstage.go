@@ -246,6 +246,12 @@ func (a *App) offFilm() bool {
 	if a.cfg.RecordTicks == nil {
 		return false
 	}
+	if a.curr.GameOver { // the end always, and nothing after it
+		if a.net.over++; a.net.over > 60*6 {
+			a.quit = true
+		}
+		return false
+	}
 	for _, r := range a.cfg.RecordTicks {
 		if t := a.curr.Tick; t >= r[0] && t < r[1] {
 			return false

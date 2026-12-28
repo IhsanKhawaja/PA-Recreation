@@ -118,6 +118,7 @@ type session struct {
 	began bool
 
 	frames  int     // of the match, for recordings
+	over    int     // of them since its end
 	stalled float64 // seconds the game has waited for a turn
 	clock   turnClock
 	news    []newsLine
