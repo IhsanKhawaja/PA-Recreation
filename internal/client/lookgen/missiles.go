@@ -189,7 +189,7 @@ func (b *builder) siloGantry() {
 	})
 }
 
-// rocket is what the two missiles share: r thick and l long, standing on its
+// rocket is what the missiles share: r thick and l long, standing on its
 // bell, the nose of its own material from sh on.
 func (b *builder) rocket(r, l, sh, fin float64, nose Mat) {
 	bell := l * 0.09
@@ -273,7 +273,55 @@ func DoomsdayMissile(lod int) *Model {
 	return b.finish(aoRays(lod), 0.6)
 }
 
-// Interceptor is the missile that stops it: a needle with steering jets.
+// DoomsdayCrosser is the one for other planets: a slimmer core with a white and
+// violet nose, on four boosters that lift it out to orbit.
+func DoomsdayCrosser(lod int) *Model {
+	b := newBuilder(lod, 0.018)
+	b.maxLen = 0.45
+	b.group = Body
+	const r, l = 0.42, 3.75
+	violet := Mat{Col: [3]uint8{112, 58, 196}, Rough: 0.35}
+	b.rocket(r, l, 0.74, 0.5, violet)
+	b.round(4, func(int) {
+		b.at(0, 0, r+0.17, func() {
+			b.mat = gunmetal
+			b.lathe(16, [2]float64{0.07, 0.05}, [2]float64{0.13, 0}, [2]float64{0.14, 0}, [2]float64{0.09, 0.16})
+			b.mat = hullGrey
+			b.lathe(18, [2]float64{0, 0.12}, [2]float64{0.155, 0.12}, [2]float64{0.155, 1.0})
+			b.mat = paint
+			b.lathe(18, [2]float64{0.155, 1.0}, [2]float64{0.155, 1.3})
+			b.mat = hullGrey
+			b.lathe(18, [2]float64{0.155, 1.3}, [2]float64{0.155, 1.62}, [2]float64{0.11, 1.86}, [2]float64{0, 2.04})
+			if b.some() {
+				b.mat = black
+				b.ring(18, 0.155, 0.98, 0.04, 0.008)
+				b.mat = dark // what holds it to the core
+				b.small(func() {
+					b.box(0, 0.4, -0.16, 0.12, 0.08, 0.1)
+					b.box(0, 1.45, -0.16, 0.12, 0.08, 0.1)
+				})
+			}
+		})
+	})
+	if b.some() {
+		b.mat = black // the collar under the warhead, striped
+		b.ring(28, r, l*0.695, l*0.036, 0.012)
+		if b.fine() {
+			b.mat = hazard
+			b.sharp(func() {
+				b.round(10, func(int) {
+					b.with(move(V(0, l*0.713, r+0.01)).mul(rotZ(24)), func() { b.box(0, 0, 0, 0.11, l*0.031, 0.018) })
+				})
+			})
+		}
+		b.mat = glow
+		b.ring(28, r*0.95, l*0.8, l*0.008, 0.014)
+		b.ring(28, r, l*0.56, l*0.01, 0.012)
+	}
+	return b.finish(aoRays(lod), 0.6)
+}
+
+// Interceptor is the missile that stops them: a needle with steering jets.
 func Interceptor(lod int) *Model {
 	b := newBuilder(lod, 0.014)
 	b.maxLen = 0.45

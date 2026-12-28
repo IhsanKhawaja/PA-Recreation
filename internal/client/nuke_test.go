@@ -27,7 +27,7 @@ func TestLaunchCommand(t *testing.T) {
 		orders selection
 	}{
 		{selection{2}, "", nil},
-		{selection{2, 3, 4}, "Launch", selection{3}},
+		{selection{2, 3, 4}, "Launch ICBM", selection{3}},
 		{selection{1, 3}, "Uber Cannon", selection{1}},
 	} {
 		label := ""

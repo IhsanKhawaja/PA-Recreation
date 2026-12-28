@@ -1043,6 +1043,21 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			box(colTeamDark, v(0, 0.45, 0), v(0.07, 0.6, 1.5)),
 		},
 	),
+	"nuke_missile_ip": cat( // slimmer, on four boosters
+		[]modelPart{
+			cone(colDark, v(0, 0, 0), 0.32, 0.6),
+			cyl(colLight, v(0, 0.28, 0), 0.42, 2.4),
+			cyl(colTeam, v(0, 1.9, 0), 0.44, 0.35),
+			cyl(colGlow, v(0, 2.6, 0), 0.44, 0.08),
+			cone(colTeamDark, v(0, 2.68, 0), 0.42, 1.07),
+		},
+		pair(cyl(colGrey, v(0.59, 0, 0), 0.16, 1.6)),
+		pair(cone(colTeam, v(0.59, 1.6, 0), 0.16, 0.42)),
+		[]modelPart{
+			cyl(colGrey, v(0, 0, 0.59), 0.16, 1.6), cone(colTeam, v(0, 1.6, 0.59), 0.16, 0.42),
+			cyl(colGrey, v(0, 0, -0.59), 0.16, 1.6), cone(colTeam, v(0, 1.6, -0.59), 0.16, 0.42),
+		},
+	),
 	"interceptor": {
 		cone(colDark, v(0, 0, 0), 0.24, 0.5),
 		cyl(colLight, v(0, 0.25, 0), 0.3, 2.2),

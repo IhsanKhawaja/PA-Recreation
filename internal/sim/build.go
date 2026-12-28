@@ -541,7 +541,7 @@ func (w *World) updateFactory(f *Unit) {
 		return
 	}
 	if d := defs.Get(f.build.def); d != nil && d.Ammo {
-		f.Ammo++
+		f.load(d)
 	} else if d != nil && !w.spawnFromFactory(f, d) {
 		return // no free exit cell this tick; try again next tick
 	}

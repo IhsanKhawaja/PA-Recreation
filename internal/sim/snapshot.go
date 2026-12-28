@@ -114,6 +114,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
+			if u.Ammo > 0 {
+				us.Loaded = u.missile().ID
+			}
 			us.Rally = u.Rally
 			us.RallyRadius = u.RallyRadius
 			us.Reclaiming = u.reclaiming
@@ -134,7 +137,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: target,
-			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second,
+			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, To: p.To,
 		})
 	}
 	s.Ghosts = w.ghostStates(viewer)
@@ -390,6 +393,7 @@ func (w *World) Hash() uint64 {
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		u64(uint64(len(u.Queue))<<32 | uint64(u.Ammo))
+		str(string(u.Loaded))
 		for _, d := range u.Queue {
 			str(string(d))
 		}
