@@ -10,6 +10,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/horde"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
@@ -272,6 +273,9 @@ func main() {
 	if *lookMatch > 0 {
 		view = stageMatch(world, terrain)
 	}
+	if *hordeKind != "" {
+		view = stageHorde(world, terrain, *fog) // demohorde.go
+	}
 	cfg := client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
@@ -310,7 +314,8 @@ func main() {
 		MenuBackground: menuBattle,
 	}
 	setupLook(&cfg) // demolook.go
-	app := client.New(cfg, view, terrain, world.DefCatalog())
+	defer setupPerf(&cfg)()
+	app := client.New(cfg, view, terrain, append(world.DefCatalog(), horde.Infos()...))
 	app.Run()
 }
 
