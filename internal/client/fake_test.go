@@ -17,7 +17,7 @@ func northSea(dir mathx.Vec3) (float64, bool) { return 500, dir.Norm().Y > 0.1 }
 func TestFakeUnits(t *testing.T) {
 	slots := fakeSlots(500, northSea)
 	real := []protocol.UnitState{{ID: 1}, {ID: 2}}
-	a := fakeUnits(slots, 10, 1, northSea, slices.Clone(real))
+	a := fakeUnits(simdefs.Catalog(), slots, 10, 1, northSea, slices.Clone(real))
 	if len(a) != 502 {
 		t.Fatalf("got %d units, want 502", len(a))
 	}
@@ -52,11 +52,11 @@ func TestFakeUnits(t *testing.T) {
 	if len(chassis) != numChassis || len(owners) != 2 {
 		t.Errorf("fakes cover %d chassis and %d owners, want %d and 2", len(chassis), len(owners), numChassis)
 	}
-	b := fakeUnits(slots, 10, 1, northSea, nil)
+	b := fakeUnits(simdefs.Catalog(), slots, 10, 1, northSea, nil)
 	if !reflect.DeepEqual(a[2:], b) {
 		t.Error("fakeUnits is not deterministic")
 	}
-	c := fakeUnits(slots, 11, 1, northSea, nil)
+	c := fakeUnits(simdefs.Catalog(), slots, 11, 1, northSea, nil)
 	if c[0].Pos == b[0].Pos || c[2].Pos == b[2].Pos || c[4].Pos != b[4].Pos {
 		t.Error("mobile fakes (land, air) should move between ticks and structures should not")
 	}
@@ -68,7 +68,7 @@ func TestFakeUnitsLayers(t *testing.T) {
 	slots := fakeSlots(600, northSea)
 	seen := map[protocol.Layer]int{}
 	for _, tick := range []uint64{0, 37, 150, 400, 999} {
-		for _, u := range fakeUnits(slots, tick, 1, northSea, nil) {
+		for _, u := range fakeUnits(simdefs.Catalog(), slots, tick, 1, northSea, nil) {
 			_, water := northSea(u.Pos)
 			seen[u.Layer]++
 			if !layerFits(u.Layer, water) {

@@ -265,7 +265,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 			}
 			size := float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len()))
 			x, y := float32(p.Screen.X), float32(p.Screen.Y)
-			tint := teamColors[int(v.state.Owner)%len(teamColors)]
+			tint := iconTint(v.state.Owner)
 			tint.A = iconAlpha(255)
 			if v.state.Built < 1 {
 				tint.A = iconAlpha(ghostAlpha + 40)

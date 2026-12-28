@@ -353,6 +353,41 @@ func TestCatalogCarriesMetalSpotRule(t *testing.T) {
 	}
 }
 
+// The client reads every stat from DefInfo, so none may be left behind.
+func TestInfoStats(t *testing.T) {
+	seen := map[string]bool{}
+	for i := range All {
+		d := &All[i]
+		in := Info(d)
+		for _, c := range []struct {
+			name      string
+			got, want float64
+		}{
+			{"MaxHealth", in.MaxHealth, d.MaxHealth}, {"Speed", in.Speed, d.Speed},
+			{"BuildRate", in.BuildRate, d.BuildRate}, {"EnergyPerMetal", in.EnergyPerMetal, d.EnergyPerMetal},
+			{"WeaponDPS", in.WeaponDPS, d.Weapon.DPS()}, {"WeaponRange", in.WeaponRange, d.Weapon.Range},
+			{"WeaponDamage", in.WeaponDamage, d.Weapon.Damage}, {"WeaponSplash", in.WeaponSplash, d.Weapon.Splash},
+			{"WeaponSplashRadius", in.WeaponSplashRadius, d.Weapon.SplashRadius}, {"WeaponEnergy", in.WeaponEnergy, d.Weapon.EnergyPerShot},
+			{"SpecialRange", in.SpecialRange, d.Special.Range}, {"SpecialEnergy", in.SpecialEnergy, d.Special.EnergyPerShot},
+			{"SpecialSplash", in.SpecialSplash, d.Special.Splash}, {"SpecialRadius", in.SpecialRadius, d.Special.SplashRadius},
+			{"BlastDamage", in.BlastDamage, d.Blast.Damage}, {"BlastRadius", in.BlastRadius, d.Blast.Radius},
+			{"RadarRadius", in.RadarRadius, d.RadarRadius}, {"EnergyUse", in.EnergyUse, d.EnergyUse},
+			{"Production.Metal", in.Production.Metal, d.Production.Metal}, {"Production.Energy", in.Production.Energy, d.Production.Energy},
+			{"Storage.Metal", in.Storage.Metal, d.Storage.Metal}, {"Storage.Energy", in.Storage.Energy, d.Storage.Energy},
+		} {
+			if c.got != c.want {
+				t.Errorf("%s: DefInfo.%s = %v, want %v", d.ID, c.name, c.got, c.want)
+			}
+			seen[c.name] = seen[c.name] || c.got != 0
+		}
+	}
+	for name, ok := range seen {
+		if !ok {
+			t.Errorf("no def has %s: this test proves nothing about it", name)
+		}
+	}
+}
+
 func TestVision(t *testing.T) {
 	for i := range All {
 		d := &All[i]

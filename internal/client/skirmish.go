@@ -6,8 +6,6 @@ import (
 	"strconv"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
-
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // The skirmish setup screen (G11, MN-2): seed, world size, planets and starting
@@ -54,13 +52,9 @@ type StartMetal struct {
 // StartMetals are the choices, normal first: what the commander stores (the
 // game's usual start), twice that, and what one full Metal Storage holds.
 // Metal above a player's capacity can be spent but not refilled.
+// A test compares them with the unit table.
 func StartMetals() []StartMetal {
-	normal := defs.Get(defs.Commander).Storage.Metal
-	return []StartMetal{
-		{"Normal", normal},
-		{"Double", 2 * normal},
-		{"Full storage", defs.Get(defs.MetalStorage).Storage.Metal},
-	}
+	return []StartMetal{{"Normal", 1500}, {"Double", 3000}, {"Full storage", 20000}}
 }
 
 // MaxPlanets is the most planets and moons a match can have (sim.MaxBodies).

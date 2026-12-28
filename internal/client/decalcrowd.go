@@ -123,9 +123,7 @@ func (c *decalCrowd) draw(cam mathx.Vec3) {
 	parts := c.build(cam)
 	rl.DrawRenderBatchActive()
 	for i := range parts {
-		if !fastDraw {
-			parts[i].draw(cam)
-		} else if len(parts[i].verts) > 0 {
+		if len(parts[i].verts) > 0 {
 			parts[i].drawPacked()
 		}
 	}
