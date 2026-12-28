@@ -95,4 +95,8 @@ func TestMainMenuKeys(t *testing.T) {
 	if act := press(wkEnter); act != maQuit {
 		t.Errorf("up from the top: %v, want Quit", act)
 	}
+	m.mainKeys(wInput{Pressed: true})
+	if act := press(wkEnter); act != maNone {
+		t.Errorf("Enter after a mouse click: %v, want nothing", act)
+	}
 }

@@ -95,7 +95,7 @@ func (a *App) trialFrame() {
 	if !t.on {
 		return
 	}
-	if !a.menuOn() { // the player was faster: ask again next time
+	if !a.menuOn() { // the player was faster: try again next time, unless another setting was saved meanwhile
 		t.on = false
 		return
 	}
@@ -118,10 +118,13 @@ func (a *App) trialVerdict() {
 	ms := t.typical()
 	q := QualityHigh
 	if ms > trialBudget {
-		q, t.lowered = QualityLow, time.Now()
+		q = QualityLow
 	}
 	fmt.Printf("first launch: a frame takes %.1f ms on High, starting on %s\n", ms, q)
 	a.changeSettings(func(s *Settings) { s.Graphics.Quality = q.String() })
+	if q == QualityLow {
+		a.trial.lowered = time.Now() // after loading, which can take a while here
+	}
 }
 
 // drawTrial says on the main menu what is going on.

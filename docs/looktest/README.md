@@ -6,7 +6,7 @@ look, made entirely in code. The original look is still there as Classic.
 ## Try it
 
 ```sh
-go run ./cmd/game                       # opens in the saved quality, High by default
+go run ./cmd/game                       # opens in the saved quality; the first launch picks High or Low
 go run ./cmd/game -look classic         # or low, high: overrides the setting for one run
 ```
 

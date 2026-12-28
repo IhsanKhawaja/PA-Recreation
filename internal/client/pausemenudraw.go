@@ -142,7 +142,7 @@ func (a *App) changeSettings(edit func(*Settings)) {
 	edit(&a.settings)
 	a.settings.normalize()
 	if a.settings.Graphics.Quality != old.Graphics.Quality {
-		a.trial = speedTrial{lowered: a.trial.lowered} // chosen: no need to try (firstquality.go)
+		a.trial = speedTrial{} // chosen: no need to try (firstquality.go)
 	}
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)

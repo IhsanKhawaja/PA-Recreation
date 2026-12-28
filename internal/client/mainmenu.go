@@ -208,6 +208,9 @@ var mainButtons = []struct {
 // Enter or Space presses the button that has it.
 func (m *mainMenu) mainKeys(in wInput) menuAction {
 	m.focus.N = len(mainButtons)
+	if in.Pressed { // back to the mouse, like the setup screen
+		m.focus.Cur = -1
+	}
 	if in.key(wkDown) {
 		in.Keys = append(in.Keys, wkTab)
 	}
