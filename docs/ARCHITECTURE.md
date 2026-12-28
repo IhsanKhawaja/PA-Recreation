@@ -713,7 +713,8 @@ without the client importing the sim.
     knows of there. If the troops there can't beat what guards that (1.5 times its strength), units waiting at home go
     through, as few as can, at least 5, and nobody while the base is under attack. They gather next to the far end, attack
     together, pull back to it when they are losing, and come home when nothing is left. The pair is linked only while
-    somebody uses it, because it takes 2,000 energy a second.
+    somebody uses it, because it takes 2,000 energy a second; the AI builds no power plants for it, and units that
+    can't get through within 90 seconds go home.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.

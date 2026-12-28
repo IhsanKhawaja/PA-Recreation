@@ -1012,7 +1012,7 @@ func (p *Player) wantEnergy() bool {
 			soon += d.Production.Energy
 		}
 	}
-	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gateEnergy() {
+	if p.enrg.Income+soon < float64(energyRatio*p.budget()) {
 		return true
 	}
 	return p.energyStalled() && soon == 0

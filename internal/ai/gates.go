@@ -17,7 +17,9 @@ import (
 // at the far end, attack together, and come home when nothing is left there.
 //
 // A pair uses a lot of energy while it is linked, so the AI links it only
-// while somebody goes through.
+// while somebody goes through. It builds no extra power plants for them: of 80
+// games in which only one side had teleporters, that side won 40, but 31 when
+// it did. When energy is too short to open a pair, those waiting go home.
 const (
 	gateIncome   = 100.0    // metal income per second for each pair of teleporters
 	sortieMin    = 5        // units sent through at once, at least
@@ -151,11 +153,6 @@ func buildsGates(def protocol.DefID) bool {
 	return d != nil && slices.Contains(d.Builds, defs.Teleporter)
 }
 
-// gateEnergy is the energy per second the AI's teleporters take while linked.
-func (p *Player) gateEnergy() float64 {
-	return float64(defs.Get(defs.Teleporter).EnergyUse * float64(len(p.gates)))
-}
-
 // strengthOn is the strength of the enemies within r of pos on o: units in
 // sight, and turrets in sight or remembered.
 func (p *Player) strengthOn(o *outpost, pos mathx.Vec3, r float64) strength {
@@ -264,6 +261,9 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		if crossing > 0 {
 			a.useAt = p.tick
+			if p.tick >= a.sentAt+sortieGather {
+				cmds = p.callBack(cmds, o)
+			}
 		}
 		if len(a.troops) > 0 && p.tick >= a.aimedAt+reaimEvery {
 			a.aimedAt = p.tick
@@ -367,6 +367,19 @@ func (p *Player) orderTroops(cmds []protocol.Command, o *outpost, pos mathx.Vec3
 		return cmds
 	}
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove, Units: ids, Body: o.td.Body, Pos: pos})
+}
+
+// callBack gives up on those who still haven't got through to o.
+func (p *Player) callBack(cmds []protocol.Command, o *outpost) []protocol.Command {
+	var ids []protocol.EntityID
+	to := p.rally()
+	for i := range p.army {
+		if s := &p.army[i]; s.role == roleAway && s.to == o.td.Body {
+			s.order(roleHome, to, 0)
+			ids = append(ids, s.id)
+		}
+	}
+	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdMove, Units: ids, Body: p.td.Body, Pos: to})
 }
 
 // comeHome sends the idle troops on o back through the teleporters.

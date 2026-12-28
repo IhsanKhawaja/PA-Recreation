@@ -154,6 +154,15 @@ func TestAIAttacksThroughTeleporters(t *testing.T) {
 	if !hit {
 		t.Fatalf("want all %d at the turret, got %+v", len(sent), army(cmds))
 	}
+	// Whoever hasn't got through after a while is given up on.
+	u := sc.unit(sent[0])
+	u.Body, u.Orders = sc.td.Body, 2
+	p.army = append(p.army, soldier{id: u.ID, role: roleAway, to: sim.MoonID})
+	slices.SortFunc(p.army, func(a, b soldier) int { return int(a.id) - int(b.id) })
+	tick += sortieGather
+	if ids := away(think(), protocol.CmdMove, sc.td.Body); !slices.Contains(ids, u.ID) {
+		t.Errorf("%d waits at a closed teleporter, called back %v", u.ID, ids)
+	}
 	// It falls: home again, and no link without anybody to use it.
 	sc.remove(300)
 	arrive(sent)
