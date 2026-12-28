@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 	"unsafe"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -19,15 +20,21 @@ type passShader struct {
 }
 
 type lookPost struct {
-	w, h                           int32 // of the scene buffer
-	outW, outH                     int32
-	scene                          rl.RenderTexture2D
-	depth                          uint32
+	outW, outH int32
+	sceneTarget
+	spare                          []sceneTarget // of the sizes used before (easeoff.go)
 	ao                             [2]rl.RenderTexture2D
 	bloom, bloomUp                 [bloomLevels]rl.RenderTexture2D
 	aoFS, blurFS, brightFS, downFS passShader
 	upFS, finalFS                  passShader
 	ready                          bool
+}
+
+// sceneTarget is the light buffer the scene is drawn into.
+type sceneTarget struct {
+	w, h  int32
+	scene rl.RenderTexture2D
+	depth uint32
 }
 
 func newLookPost() (*lookPost, error) {
@@ -58,24 +65,39 @@ func lightTarget(w, h int32) rl.RenderTexture2D {
 	return t
 }
 
-func (p *lookPost) resize(outW, outH int32, scale float64) {
-	w, h := int32(math.Round(float64(outW)*scale)), int32(math.Round(float64(outH)*scale))
-	if p.ready && w == p.w && h == p.h && outW == p.outW {
-		return
-	}
-	p.free()
-	p.w, p.h, p.outW, p.outH, p.ready = w, h, outW, outH, true
-	p.scene = lightTarget(w, h)
+func newSceneTarget(w, h int32) sceneTarget {
+	t := sceneTarget{w: w, h: h, scene: lightTarget(w, h)}
 	// Swap the depth buffer for a texture the contact shadows can read.
-	p.depth = rl.LoadTextureDepth(w, h, false)
-	rl.EnableFramebuffer(p.scene.ID)
-	rl.FramebufferAttach(p.scene.ID, p.depth, rl.AttachmentDepth, rl.AttachmentTexture2d, 0)
+	t.depth = rl.LoadTextureDepth(w, h, false)
+	rl.EnableFramebuffer(t.scene.ID)
+	rl.FramebufferAttach(t.scene.ID, t.depth, rl.AttachmentDepth, rl.AttachmentTexture2d, 0)
 	// A framebuffer takes its depth buffer with it: that frees the old one.
 	old := rl.LoadFramebuffer()
 	rl.EnableFramebuffer(old)
-	rl.FramebufferAttach(old, p.scene.Depth.ID, rl.AttachmentDepth, rl.AttachmentRenderbuffer, 0)
+	rl.FramebufferAttach(old, t.scene.Depth.ID, rl.AttachmentDepth, rl.AttachmentRenderbuffer, 0)
 	rl.DisableFramebuffer()
 	rl.UnloadFramebuffer(old)
+	return t
+}
+
+func (p *lookPost) resize(outW, outH int32, scale float64) {
+	w, h := int32(math.Round(float64(outW)*scale)), int32(math.Round(float64(outH)*scale))
+	if p.ready && w == p.w && h == p.h && outW == p.outW && outH == p.outH {
+		return
+	}
+	if p.ready && outW == p.outW && outH == p.outH { // only the scene's size changes
+		p.spare = append(p.spare, p.sceneTarget)
+		if i := slices.IndexFunc(p.spare, func(t sceneTarget) bool { return t.w == w && t.h == h }); i >= 0 {
+			p.sceneTarget = p.spare[i]
+			p.spare = slices.Delete(p.spare, i, i+1)
+			return
+		}
+		p.sceneTarget = newSceneTarget(w, h)
+		return
+	}
+	p.free()
+	p.outW, p.outH, p.ready = outW, outH, true
+	p.sceneTarget = newSceneTarget(w, h)
 	for i := range p.ao {
 		p.ao[i] = rl.LoadRenderTexture(outW, outH)
 		rl.SetTextureFilter(p.ao[i].Texture, rl.FilterBilinear)
