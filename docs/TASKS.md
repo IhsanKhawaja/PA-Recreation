@@ -605,6 +605,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up: bombers hovered and dropped instead of making passes, the Stormcrow too.
     - [ ] Follow-up: the AI sends its Laser Satellites past Tempests as if nothing on the ground could hit them.
   - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
+    - [x] Follow-up: the Colossus as a six-legged spider mech instead of one with two big feet 👁. `-demo-stage colossus`, `stomp`.
     - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.
     - [ ] Follow-up: walking titans push small units aside and don't crush them; check in PA which it is.
   - [x] **R7: the rest of the basic roster** 🔒👁. Bots: Arclight (lightning), Needler (anti-air), Firecracker (blows itself up). Vehicles: Ripper, Kiln (flamethrower), Skimmer (scout). Gnat (scout plane), Minnow (patrol boat). Advanced Radar, which reaches over four fifths of the default planet, for the advanced fabricators (no key: their menu is out of letters). `-demo-stage skirmish`.

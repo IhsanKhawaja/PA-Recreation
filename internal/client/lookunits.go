@@ -360,10 +360,14 @@ func (u *lookUnit) each(g lookgen.Group, base affine, pose *animPose, st *spider
 	}
 }
 
-// stance is where the legs of v, drawn as u at detail level lod, are; nil if it
+// footPx is how many pixels across a six-legged unit is from which every foot
+// gets its own look at the ground.
+const footPx = 120
+
+// stance is where the legs of v, drawn as u and px pixels across, are; nil if it
 // has no six. A wreck, or one that is only a picture (lying), stands on flat
 // ground.
-func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, lod int, lying bool) *spiderStance {
+func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float64, lying bool) *spiderStance {
 	if u.legs == nil {
 		return nil
 	}
@@ -373,7 +377,7 @@ func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, lod int,
 	}
 	if !lying && r.terrain != nil && v.state.Body == r.body {
 		at.local, at.at = v.ground.Sub(r.planet), r.terrain
-		if lod >= lookgen.LOD2 {
+		if px < footPx {
 			at.smooth()
 		}
 	}
@@ -407,7 +411,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		hurt = float32(1 - mathx.Clamp(v.state.Health/v.state.MaxHealth, 0, 1))
 	}
 	seed := float32(unitPhase(v.state.ID))
-	st := r.stance(u, v, pose, lod, wreck)
+	st := r.stance(u, v, pose, px, wreck)
 	if lod == lodRuin {
 		st = nil // one lump
 	}
@@ -498,7 +502,7 @@ func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame aff
 	r.setPlain(0)
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
 	l := r.level(u, lookgen.LOD1)
-	st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, lookgen.LOD1, true)
+	st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, true)
 	for i := range l.groups {
 		if g := &l.groups[i]; g.g <= lookgen.Belt {
 			r.scratch = r.scratch[:0]
@@ -590,7 +594,7 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 		}
 		flat := shadowProjection(g, up, sd).then(v.xform)
 		l := &u.lod[lookgen.LOD2]
-		st := r.stance(u, v, pose, lookgen.LOD2, false)
+		st := r.stance(u, v, pose, 0, false)
 		for k := range l.groups {
 			g := &l.groups[k]
 			u.each(g.g, flat, pose, st, func(f affine) {

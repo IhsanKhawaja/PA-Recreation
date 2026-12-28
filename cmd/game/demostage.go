@@ -259,18 +259,32 @@ var stages = []struct {
 		s.order(protocol.CmdAttackMove, s.me, 110, 0, ids...)
 		s.look(24, 92, -112, 44, 2)
 	}},
-	// A Colossus walks up with a tank at its feet and stamps on an outpost.
+	// A Colossus on the march with tanks beside it.
 	{"colossus", func(s *stage) {
-		id := s.put(defs.BotTitan, s.me, -88, 4, 80, 4)
-		tank := s.put(defs.VehicleTank, s.me, -104, -40, 80, -40)
-		s.put(defs.AdvVehicleFactory, s.enemy, 84, 12, 0, 0)
-		s.put(defs.MetalStorage, s.enemy, 58, 56, 0, 0)
-		for i := range 12 {
-			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy}[i%2], s.enemy, 44+float64(i%3)*14, float64(i/3)*16-50, -100, 0)
+		id := s.put(defs.BotTitan, s.me, -62, 14, 80, -10)
+		var tanks []protocol.EntityID
+		for i := range 3 {
+			tanks = append(tanks, s.put(defs.VehicleTank, s.me, -34-float64(i)*22, -34, 80, -50))
 		}
-		s.order(protocol.CmdAttackMove, s.me, 70, 4, id)
-		s.order(protocol.CmdMove, s.me, -60, -44, tank)
-		s.look(-6, 44, -132, -24, 2)
+		s.order(protocol.CmdMove, s.me, 120, -18, id)
+		s.order(protocol.CmdMove, s.me, 60, -52, tanks...)
+		s.look(42, 24, -92, -8, 4)
+		s.play(0.5)
+	}},
+	// A Colossus stamping on an outpost, and on those who come to its help.
+	{"stomp", func(s *stage) {
+		id := s.put(defs.BotTitan, s.me, -62, 0, 80, 0)
+		s.put(defs.AdvVehicleFactory, s.enemy, 52, 10, 0, 0)
+		for i := range 14 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy}[i%2], s.enemy, 8+float64(i%2)*15, float64(i/2)*17-58, -100, 0)
+		}
+		var more []protocol.EntityID
+		for i := range 10 {
+			more = append(more, s.put(defs.VehicleTank, s.enemy, 84+float64(i/5)*15, float64(i%5)*16-84, -100, 0))
+		}
+		s.order(protocol.CmdAttackMove, s.me, 40, 0, id)
+		s.order(protocol.CmdMove, s.enemy, -30, -48, more...)
+		s.look(0, 78, -136, -8, -4)
 	}},
 	// Thunderheads over a column.
 	{"storm", func(s *stage) {
