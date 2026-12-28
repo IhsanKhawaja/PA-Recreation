@@ -2,6 +2,7 @@ package client
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -122,11 +123,16 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	for i := range curr.Projectiles {
 		if p := &curr.Projectiles[i]; p.ID > last && isNuke(p, catalog) {
-			text := "Missile launched"
+			text := name(missileOf(p.From, p.To != 0, catalog)) + " launched"
 			if p.Owner != me {
-				text = "ENEMY MISSILE LAUNCHED"
+				text = "ENEMY " + strings.ToUpper(text)
+			}
+			if p.To != 0 {
+				text += ", bound for " + bodyLabel(p.To, curr)
 			}
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
+		} else if p.To != 0 && p.Body == p.To && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
+			raise(alertNuke, name(missileOf(p.From, true, catalog))+" coming down on "+bodyLabel(p.To, curr), protocol.UnitState{Body: p.Body, Pos: p.Pos})
 		}
 	}
 	t.expire(curr.Tick)

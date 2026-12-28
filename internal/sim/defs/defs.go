@@ -139,12 +139,16 @@ type Def struct {
 
 	// Missiles (R8, sim/nuke.go). Ammo marks a def that is a missile: it is made
 	// in a launcher and stays in it, and never stands on the map as a unit. A
-	// launcher is a factory for its one kind of missile and holds up to
+	// launcher is a factory for missiles and holds up to
 	// Magazine of them; its Special weapon fires one at a time. Intercept is
 	// how far a launcher's own missiles shoot down enemy ones, by themselves.
-	Ammo      bool
-	Magazine  int
-	Intercept float64
+	// Interplanetary marks a missile that flies to other bodies, and only to
+	// those; the others stay on the one they are launched from. A launcher that
+	// makes both kinds holds one missile at a time, of either.
+	Ammo           bool
+	Magazine       int
+	Intercept      float64
+	Interplanetary bool
 
 	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
 	// its own: the unit fires in any direction while moving and its hull
@@ -336,7 +340,8 @@ const (
 	// Missiles and their launchers (R8).
 	NukeLauncher protocol.DefID = "nuke_launcher"
 	AntiNuke     protocol.DefID = "anti_nuke_launcher"
-	NukeMissile  protocol.DefID = "nuke_missile"
+	NukeMissile  protocol.DefID = "nuke_missile"    // the ICBM
+	NukeAcross   protocol.DefID = "nuke_missile_ip" // the IPBM
 	Interceptor  protocol.DefID = "interceptor"
 
 	// Titans, and the frames they are built in (Def.Becomes).
@@ -976,18 +981,25 @@ var All = []Def{
 	// Doomsday Silo = PA Nuclear Missile Launcher (14,400 m, 1500 HP, rate 90):
 	// one missile of 30,000 metal, 33,000 damage within 125 of where it lands
 	// and nothing beyond 150, friends too. Click only, like the big radar.
+	// Ihsan split PA's missile in two: the ICBM stays on its planet, the IPBM
+	// only goes to others. Same price, same blast.
 	{
 		ID: NukeLauncher, Name: "Doomsday Silo", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder,
 		Radius:  16, MaxHealth: 1500, Cost: cost(14400, 0), BuildRate: 90, EnergyPerMetal: 66.7,
-		Builds: []protocol.DefID{NukeMissile}, Magazine: 1,
+		Builds: []protocol.DefID{NukeMissile, NukeAcross}, Magazine: 1,
 		Special: Weapon{Damage: 33000, Range: 5000, Reload: 1, ProjectileSpeed: 75, TargetLayers: anyLayer, Splash: 33000, SplashRadius: 150, SplashFull: 125, Arc: 0.4,
 			Muzzle: Muzzle{Height: 16}},
 		VisionRadius: 100,
 	},
 	{
-		ID: NukeMissile, Name: "Doomsday Missile", Advanced: true, Kind: unit, Layer: land, Ammo: true,
+		ID: NukeMissile, Name: "ICBM", Advanced: true, Kind: unit, Layer: land, Ammo: true,
 		Chassis: protocol.ChassisSphere, Hotkey: "n",
+		Radius: 7, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(30000, 0), VisionRadius: 1,
+	},
+	{
+		ID: NukeAcross, Name: "IPBM", Advanced: true, Kind: unit, Layer: land, Ammo: true, Interplanetary: true,
+		Chassis: protocol.ChassisSphere, Hotkey: "m",
 		Radius: 7, MaxHealth: 100, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(30000, 0), VisionRadius: 1,
 	},
 	// Aegis Battery = PA Anti-Nuke Launcher (12,000 m, 3500 HP, rate 60):
@@ -1160,7 +1172,7 @@ func Info(d *Def) protocol.DefInfo {
 		RadarRadius: d.RadarRadius, EnergyUse: d.EnergyUse,
 		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
-		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept,
+		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept, Interplanetary: d.Interplanetary,
 		Production: d.Production, Storage: d.Storage,
 		SecondDamage: d.Second.Damage, SecondDPS: d.Second.DPS(), SecondRange: d.Second.Range, SecondLayers: d.Second.TargetLayers,
 	}
@@ -1413,8 +1425,9 @@ func checkTransfer(d *Def) error {
 	return nil
 }
 
-// checkLauncher: a launcher is a structure that makes one kind of missile, and
-// either fires it on orders or shoots enemy ones down with it.
+// checkLauncher: a launcher is a structure that makes nothing but missiles, and
+// either fires them on orders or shoots enemy ones down with them. With more than
+// one kind it holds a single one, or it wouldn't know which is up.
 func checkLauncher(d *Def) error {
 	if d.Magazine == 0 && d.Intercept == 0 {
 		for _, b := range d.Builds {
@@ -1424,8 +1437,13 @@ func checkLauncher(d *Def) error {
 		}
 		return nil
 	}
-	if d.Kind != protocol.DefStructure || d.Magazine <= 0 || len(d.Builds) != 1 || Get(d.Builds[0]) == nil || !Get(d.Builds[0]).Ammo {
-		return fmt.Errorf("%s: a launcher is a structure with a magazine for its one missile", d.ID)
+	if d.Kind != protocol.DefStructure || d.Magazine <= 0 || len(d.Builds) == 0 || len(d.Builds) > 1 && d.Magazine > 1 {
+		return fmt.Errorf("%s: a launcher is a structure with a magazine for its missile", d.ID)
+	}
+	for _, b := range d.Builds {
+		if m := Get(b); m == nil || !m.Ammo || m.Interplanetary && d.Special.Range <= 0 {
+			return fmt.Errorf("%s: %s is no missile it could launch", d.ID, b)
+		}
 	}
 	if (d.Intercept > 0) == (d.Special.Range > 0) {
 		return fmt.Errorf("%s: a launcher either fires on orders or intercepts", d.ID)

@@ -105,6 +105,9 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 	if d.Magazine > 0 {
 		add(tipPlain, "Holds %d", d.Magazine)
 	}
+	if d.Ammo && d.Interplanetary {
+		add(tipPlain, "Hits other planets only")
+	}
 	if d.Intercept > 0 {
 		add(tipPlain, "Shoots down missiles within %s", num(d.Intercept))
 	}

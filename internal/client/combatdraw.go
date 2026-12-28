@@ -83,6 +83,7 @@ func (a *App) noteSnapshot() {
 func (a *App) drawCombat(alpha float64) {
 	c := &a.combat
 	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
+	a.crossBodies(c.shots, alpha)
 	a.drawNukes(alpha)
 	if a.lookOn() {
 		a.look.fx.drawShots(a, alpha, a.frameDt)

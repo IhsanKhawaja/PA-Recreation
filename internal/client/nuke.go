@@ -1,7 +1,10 @@
 package client
 
 import (
+	"fmt"
 	"math"
+	"slices"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -22,10 +25,88 @@ func isNuke(p *protocol.ProjectileState, catalog map[protocol.DefID]protocol.Def
 	return p.Special && catalog[p.From].Magazine > 0
 }
 
-// missilesReady is how many missiles the player's launchers ids hold.
-func (a *App) missilesReady(ids []protocol.EntityID) (n int) {
-	forSelected(ids, a.curr.Units, func(u *protocol.UnitState) { n += u.Ammo })
-	return n
+// missilesReady names the missiles the launchers ids hold: "ICBM", "2 ICBM, 1 IPBM",
+// "none".
+func missilesReady(ids []protocol.EntityID, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) string {
+	var kinds []protocol.DefID
+	n := map[protocol.DefID]int{}
+	forSelected(ids, units, func(u *protocol.UnitState) {
+		if u.Ammo > 0 {
+			if n[u.Loaded] == 0 {
+				kinds = append(kinds, u.Loaded)
+			}
+			n[u.Loaded] += u.Ammo
+		}
+	})
+	if len(kinds) == 0 {
+		return "none"
+	}
+	slices.Sort(kinds)
+	out := make([]string, len(kinds))
+	for i, k := range kinds {
+		if out[i] = catalog[k].Name; n[k] > 1 || len(ids) > 1 {
+			out[i] = fmt.Sprintf("%d %s", n[k], out[i])
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// reachesBody reports whether u, a launcher with a missile, can send it to body:
+// an IPBM flies to every body but its own, an ICBM only there.
+func reachesBody(u *protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID) bool {
+	return u.Ammo > 0 && catalog[u.Loaded].Interplanetary == (u.Body != body)
+}
+
+// launchKinds reports which kinds of missiles the launchers in sel have ready.
+func launchKinds(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) (here, across bool) {
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if d := catalog[u.Def]; d.Magazine > 0 && d.SpecialRange > 0 && u.Built >= 1 && u.Ammo > 0 {
+			if catalog[u.Loaded].Interplanetary {
+				across = true
+			} else {
+				here = true
+			}
+		}
+	})
+	return here, across
+}
+
+// launchLabel is the command panel's button for them.
+func launchLabel(here, across bool) string {
+	switch {
+	case here && !across:
+		return "Launch ICBM"
+	case across && !here:
+		return "Launch IPBM"
+	}
+	return "Launch"
+}
+
+// launchHint is the text beside the cursor while a missile is being aimed, and
+// whether it can go where the cursor is. canGo is that for the body under the
+// cursor, over whether there is one.
+func launchHint(here, across, over, canGo bool) (string, bool) {
+	switch {
+	case over && !canGo && across && !here:
+		return "An IPBM only hits other planets: press Tab to go to one", false
+	case over && !canGo:
+		return "An ICBM stays on its own planet", false
+	case across && here:
+		return "MISSILE: click where it comes down, on any planet (Esc cancels)", true
+	case across:
+		return "IPBM: click where it comes down (Esc cancels)", true
+	}
+	return "ICBM: click where it comes down (Esc cancels)", true
+}
+
+// missileOf is the kind of missile launcher def makes, for other bodies or its own.
+func missileOf(launcher protocol.DefID, across bool, catalog map[protocol.DefID]protocol.DefInfo) protocol.DefID {
+	for _, id := range catalog[launcher].Builds {
+		if catalog[id].Interplanetary == across {
+			return id
+		}
+	}
+	return ""
 }
 
 // missileFrame is where a missile of radius r is drawn, nose along dir, with its
@@ -37,8 +118,8 @@ func missileFrame(foot, dir mathx.Vec3, r float64) affine {
 // drawNukes draws the missiles in flight, and those of the player's own that
 // stand ready in their launchers (3D pass).
 func (a *App) drawNukes(alpha float64) {
-	put := func(launcher protocol.DefID, foot, dir mathx.Vec3, owner protocol.PlayerID) {
-		m, ok := a.catalog[a.catalog[launcher].Builds[0]]
+	put := func(missile protocol.DefID, foot, dir mathx.Vec3, owner protocol.PlayerID) {
+		m, ok := a.catalog[missile]
 		if !ok {
 			return
 		}
@@ -54,12 +135,33 @@ func (a *App) drawNukes(alpha float64) {
 			if dir == (mathx.Vec3{}) {
 				dir = s.local.Norm()
 			}
-			put(p.From, a.bodyPos(s.body, alpha).Add(s.local).Sub(dir.Scale(nukeHalf)), dir, p.Owner)
+			put(missileOf(p.From, p.To != 0, a.catalog), a.bodyPos(s.body, alpha).Add(s.local).Sub(dir.Scale(nukeHalf)), dir, p.Owner)
 		}
 	}
 	for i := range a.units {
 		if v := &a.units[i]; v.state.Ammo > 0 && v.info.SpecialRange > 0 && !v.off && v.state.Body != 0 {
-			put(v.state.Def, v.ground.Add(v.up.Scale(1)), v.up, v.state.Owner)
+			put(v.state.Loaded, v.ground.Add(v.up.Scale(1)), v.up, v.state.Owner)
+		}
+	}
+}
+
+// crossBodies smooths the tick in which a missile leaves a planet's frame or
+// enters another's: interpolateProjectiles has only one position for it there.
+func (a *App) crossBodies(shots []projectileView, alpha float64) {
+	j := 0
+	for i := range shots {
+		p := &a.curr.Projectiles[i]
+		for j < len(a.prev.Projectiles) && a.prev.Projectiles[j].ID < p.ID {
+			j++
+		}
+		if p.To == 0 || j >= len(a.prev.Projectiles) || a.prev.Projectiles[j].ID != p.ID || a.prev.Projectiles[j].Body == p.Body {
+			continue
+		}
+		q := &a.prev.Projectiles[j]
+		was := a.bodyPos(q.Body, 0).Add(q.Pos).Sub(a.bodyPos(p.Body, 0))
+		shots[i].local = was.Lerp(p.Pos, alpha)
+		if d := p.Pos.Sub(was); d.LenSq() > 1e-12 {
+			shots[i].dir = d.Norm()
 		}
 	}
 }
