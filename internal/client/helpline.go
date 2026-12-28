@@ -66,7 +66,7 @@ func helpText(s helpState, keys ActionMap) string {
 	case s.factories:
 		add("letters", "queue")
 		add("shift", "queue 5")
-		add("right-click a unit", "take one off")
+		add("right-click a tile", "take one off")
 		add("right-click the ground", "rally point")
 		add(k(ActDelete), "delete")
 	case s.selected:

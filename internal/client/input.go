@@ -220,14 +220,14 @@ func (a *App) handleInput(alpha float64) {
 
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
 	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
-	alert, onAlert := a.alertUnder(mouse)
-	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0 || cmdRow >= 0 || onAlert
+	alert, onAlert := a.alertUnder(mouse) // orders and placing go through it
+	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0 || cmdRow >= 0
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
 		case in.line.on:
 			in.dropLine() // a left click takes the line back
-		case onAlert:
+		case onAlert && in.placing == "" && in.mode() == modeNone:
 			a.clickAlert(alert)
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only
