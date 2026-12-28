@@ -131,8 +131,22 @@ func TestPatrolCommand(t *testing.T) {
 	if _, ok := patrolCommand(1, selection{3}, units, cat, 1, pos, 0, false); ok {
 		t.Error("zero radius")
 	}
-	if !commandPanelShown(selection{4}, units, cat) || commandPanelShown(selection{6}, units, cat) {
-		t.Error("panel: shown for a factory, hidden for a plant")
+	if b := buttonsFor(selection{4}, units, cat); len(b) != 2 || b[0].label != "Rally point" || b[1].mode != modePatrol {
+		t.Errorf("a factory sends its units to a point or on patrol, got %v", b)
+	}
+	if b := buttonsFor(selection{6}, units, cat); len(b) != 0 {
+		t.Errorf("a plant takes no orders, got %v", b)
+	}
+	// What is armed goes off with the units it was for.
+	a := &App{curr: protocol.Snapshot{Units: units}, catalog: cat}
+	for _, c := range []struct {
+		sel selection
+		m   orderMode
+		on  bool
+	}{{selection{3, 4}, modeAttack, true}, {selection{4}, modeAttack, false}, {selection{4}, modeMove, true}, {nil, modeMove, false}} {
+		if a.input.sel = c.sel; (a.armed(c.m) == c.m) != c.on {
+			t.Errorf("mode %d with %v selected: want armed %v", c.m, c.sel, c.on)
+		}
 	}
 }
 
@@ -167,9 +181,6 @@ func TestOrderModes(t *testing.T) {
 		if modeHint(m) == "" {
 			t.Errorf("mode %d has no hint", m)
 		}
-	}
-	if armIf(modeMove, false) != modeNone || armIf(modeMove, true) != modeMove {
-		t.Error("armIf")
 	}
 }
 

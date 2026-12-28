@@ -206,8 +206,7 @@ func (p *Player) quarry(o *outpost, from mathx.Vec3) (pos mathx.Vec3, threat, ok
 	reach := func(at mathx.Vec3) bool {
 		a := &o.army
 		if start := o.loc.Nearest(from.Norm()); a.walk == nil || a.walkFrom != start && math.IsInf(a.walk[start], 1) {
-			v := &Player{td: o.td, loc: o.loc}
-			a.walkFrom, a.walk = start, v.landDistances(start)
+			a.walkFrom, a.walk = start, o.landDistances(start)
 		}
 		// A structure's own cell can be next to water or a cliff.
 		c := o.loc.Nearest(at.Norm())

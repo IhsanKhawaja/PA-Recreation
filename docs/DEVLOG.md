@@ -1614,9 +1614,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing else that needed a fix.
 - **How I steered / corrected the agent:** none, overnight round.
 
+## 2026-12-28 16:00 — The hitch with four players, and the buttons on buildings
+- **Session/branch:** ai/hitch and client/building-buttons (cloud thread)
+- **What was built:** The computer opponents plan in turn instead of all at once, and buildings show only the buttons they can use.
+- **What worked:** Timing every tick of whole matches before touching anything: planning was 85% of the longest ones, and most of that was working out the same 380,000 distances again.
+- **What went wrong:** On small planets the longest ticks on the Mac are not work: the same tick of the same match takes 3 ms on a slower machine. They wait for something else, so this change helps large planets most.
+- **How I steered / corrected the agent:** none, overnight round.
+
 ## 2026-12-28 12:10 — The commander's guns, and landing zones nobody else sees
 - **Session/branch:** sim/commander-guns (cloud thread)
 - **What was built:** Four of the overnight decisions as Ihsan settled them. The commander's gun does PA's 160 damage a second, anti-air missiles fire beside it by themselves, it can build teleporters, and the landing screen shows only your own zone.
 - **What worked:** The second weapon is one field in the table and 50 lines beside the usual targeting. Sweep 1-40: 0 unfinished, 20 / 20, mean 16.6 min.
-- **What went wrong:** The 80 came from our own table, which had taken PA's damage per shot for its damage per second. A build menu's letters come before the other hotkeys, so the teleporter would have taken the Uber Cannon's D; next to a special weapon that letter is left out now.
+- **What went wrong:** The 80 came from our own table, which had taken PA's damage per shot for its damage per second. A build menu's letters come before the other hotkeys, so the teleporter would have taken the Uber Cannon's D; next to a special weapon that letter is left out now. Review found that scouts circling the commander drew its missiles away from bombers; it turns to what can hurt it now.
 - **How I steered / corrected the agent:** Ihsan got the overnight choices that differ from Planetary Annihilation as a list and answered each: death explosions keep hurting friends, and nuclear missiles become two kinds (next).
