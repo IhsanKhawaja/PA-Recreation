@@ -52,3 +52,29 @@ func TestBodyMarkerText(t *testing.T) {
 		t.Errorf("inside the radius: %q", got)
 	}
 }
+
+// Markers cover neither the panels nor each other.
+func TestMarkersKeepClear(t *testing.T) {
+	const w, h, tw, size = 1280, 770, 90, 16
+	build := screenRect{Min: screenPt{12, 540}, Max: screenPt{330, 760}}
+	taken := []screenRect{build}
+	for i, m := range []struct {
+		pt  screenPt
+		ang float64
+	}{
+		{screenPt{36, 560}, 2.8}, {screenPt{200, 734}, 1.9}, // on the build panel
+		{screenPt{1244, 700}, 0.4}, {screenPt{1230, 710}, 0.5}, // two in one corner
+		{screenPt{1244, 40}, -0.4},
+	} {
+		pt, label := placeMarker(m.pt, m.ang, tw, size, w, h, taken)
+		for _, r := range taken {
+			if r.overlaps(label) || r.overlaps(squareAt(pt, 14)) {
+				t.Errorf("marker %d at %v, label %v covers %v", i, pt, label, r)
+			}
+		}
+		taken = append(taken, label, squareAt(pt, 14))
+	}
+	if pt, _ := placeMarker(screenPt{1244, 300}, 0, tw, size, w, h, nil); pt != (screenPt{1244, 300}) {
+		t.Errorf("moved to %v without need", pt)
+	}
+}
