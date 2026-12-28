@@ -74,6 +74,7 @@ const (
 	OrderEngage               // walk toward enemy Target seen within sight range (inserted by combat.go, T15); Pos = where it was last re-planned
 	OrderFollow               // follow own unit Target, keeping a short distance (follow.go, P1/G5); never completes on its own
 	OrderPatrol               // wander inside the circle (Pos, Radius) via attack-move legs (patrol.go, G14); never completes on its own
+	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (special.go, R3)
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -91,6 +92,8 @@ type Order struct {
 	// patrol's Radius too, so Radius > 0 on an OrderAttackMove marks a leg.
 	Radius float64
 	Leg    uint32
+
+	Approach bool // an OrderMove inserted to get into range for the special shot behind it (special.go)
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).
@@ -286,6 +289,8 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return
 		}
 		u.Rally, u.RallyRadius = c.Pos, 0
+	case protocol.CmdSpecial:
+		w.orderSpecial(u, c) // special.go
 	case protocol.CmdPatrol:
 		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:
@@ -324,6 +329,7 @@ func (u *Unit) clearOrders() {
 	u.Orders = nil
 	u.move = moveState{}
 	u.build.forgetOrder()
+	u.combat.tried = false
 }
 
 func (w *World) playerAlive(id protocol.PlayerID) bool {

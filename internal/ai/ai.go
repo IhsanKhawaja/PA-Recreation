@@ -266,9 +266,10 @@ func canHit(def protocol.DefID, l protocol.Layer) bool {
 
 // Player is one AI-controlled player.
 type Player struct {
-	id  protocol.PlayerID
-	td  protocol.TerrainData
-	loc *geo.Locator
+	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
+	id       protocol.PlayerID
+	td       protocol.TerrainData
+	loc      *geo.Locator
 
 	started bool
 	base    mathx.Vec3 // direction of the commander at the first observation
@@ -375,6 +376,7 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	cmds = p.produce(cmds)
 	cmds = p.attack(cmds)
 	cmds = p.expand(cmds)
+	cmds = p.cannon(cmds, &s)
 	return cmds
 }
 

@@ -13,7 +13,7 @@ import (
 
 func TestCommandPanelRects(t *testing.T) {
 	for _, sz := range [][2]float64{{1280, 800}, {1920, 1080}, {2560, 1440}} {
-		rs := commandPanelRects(sz[0], sz[1])
+		rs := commandPanelRects(len(commandButtons), sz[0], sz[1])
 		if len(rs) != len(commandButtons) {
 			t.Fatalf("%d rects for %d buttons", len(rs), len(commandButtons))
 		}
@@ -33,7 +33,7 @@ func hudBottomFor(sh float64) float64 { return sh - 40 }
 // The panel shows each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P"}
+	want := []string{"Q", "A", "P", "D"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -65,6 +65,9 @@ func TestPatrolHotkeyFreeInRealMenus(t *testing.T) {
 		}
 	}
 	stack := contextStack(false, true, false, true)
+	if got := resolveKey(stack, rl.KeyD, DefaultActionMap(), build, nil); got.kind != actSpecial {
+		t.Errorf("D = %+v, want the Uber Cannon", got)
+	}
 	if got := resolveKey(stack, rl.KeyY, DefaultActionMap(), build, nil); got.def != defs.EnergyStorage {
 		t.Errorf("Y = %+v, want energy storage", got)
 	}
@@ -145,7 +148,7 @@ func TestOrderModes(t *testing.T) {
 	if in.mode() != modeNone {
 		t.Fatal("cancel")
 	}
-	for _, m := range []orderMode{modeMove, modeAttack, modePatrol} {
+	for _, m := range []orderMode{modeMove, modeAttack, modePatrol, modeSpecial} {
 		if modeHint(m) == "" {
 			t.Errorf("mode %d has no hint", m)
 		}
@@ -169,5 +172,34 @@ func TestOrderChainPatrol(t *testing.T) {
 	legs = orderChain(nil, outside, outside, 1, q, nil)
 	if len(legs) != 1 || !legs[0].line {
 		t.Fatalf("outside: %+v", legs)
+	}
+}
+
+// The Uber Cannon order goes to selected commanders only, at an enemy or at
+// the ground (R3).
+func TestSpecialCommand(t *testing.T) {
+	cat := map[protocol.DefID]protocol.DefInfo{}
+	for _, d := range defs.Catalog() {
+		cat[d.ID] = d
+	}
+	units := []protocol.UnitState{
+		{ID: 1, Def: defs.Commander, Owner: 1, Body: 1, Built: 1},
+		{ID: 2, Def: defs.VehicleTank, Owner: 1, Body: 1, Built: 1},
+		{ID: 3, Def: defs.BotRaider, Owner: 2, Body: 1, Built: 1},
+	}
+	spot := mathx.V3(0, 500, 0)
+	if _, ok := specialCommand(1, selection{2}, units, cat, nil, 1, spot, false); ok {
+		t.Error("a tank has no special weapon")
+	}
+	c, ok := specialCommand(1, selection{1, 2}, units, cat, &units[2], 1, spot, false)
+	if !ok || c.Kind != protocol.CmdSpecial || len(c.Units) != 1 || c.Units[0] != 1 || c.Target != 3 {
+		t.Errorf("at an enemy: %+v, %v", c, ok)
+	}
+	c, ok = specialCommand(1, selection{1}, units, cat, &units[1], 1, spot, false) // own unit: the ground there
+	if !ok || c.Target != 0 || c.Body != 1 || c.Pos != spot {
+		t.Errorf("at the ground: %+v, %v", c, ok)
+	}
+	if _, ok := specialCommand(1, selection{1}, units, cat, nil, 0, spot, false); ok {
+		t.Error("a click off the planet fires nothing")
 	}
 }

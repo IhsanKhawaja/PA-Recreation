@@ -323,6 +323,11 @@ func TestResourceTexts(t *testing.T) {
 	if !slices.Equal(idle, wantIdle) {
 		t.Errorf("idle tooltip = %+v\nwant           %+v", idle, wantIdle)
 	}
+	// R4: energy that weapons take from storage has its own line.
+	guns := resourceTooltip(protocol.Resource{Stored: 500, Capacity: 500, Income: 5, Weapons: 75})
+	if guns[2] != (tipLine{label: "Weapons", value: "-75.0/s", sign: -1}) || guns[3].value != "-70.0/s" {
+		t.Errorf("weapons tooltip = %+v", guns)
+	}
 }
 
 func TestResourceBarHit(t *testing.T) {

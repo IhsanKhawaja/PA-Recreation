@@ -11,19 +11,20 @@ import (
 
 // inputState is the client's selection, menus and in-progress mouse gestures.
 type inputState struct {
-	sel        selection
-	projected  []projectedUnit // this frame's units in screen space
-	dragging   bool            // left button is down
-	rightHold  rightHold       // right press in progress: click = orders, drag = camera rotation (CAM3)
-	rightClick bool            // a right click (no drag) just finished: give orders this frame
-	dragStart  screenPt
-	clicks     clickTracker // double-click detection (G2)
-	attackMode bool         // A was pressed: the next right-click is an attack-move
-	moveMode   bool         // Q / Move button (G14): the next ground click is a move
-	patrolMode bool         // P / Patrol button (G14): the next ground press-and-drag is a patrol
-	patrol     patrolDrag   // the patrol circle being dragged (G14)
-	cmdRows    []screenRect // command panel buttons, when shown (G14, commandpanel.go)
-	del        deleteDialog // delete-structures confirmation (G9, deletedialog.go)
+	sel         selection
+	projected   []projectedUnit // this frame's units in screen space
+	dragging    bool            // left button is down
+	rightHold   rightHold       // right press in progress: click = orders, drag = camera rotation (CAM3)
+	rightClick  bool            // a right click (no drag) just finished: give orders this frame
+	dragStart   screenPt
+	clicks      clickTracker // double-click detection (G2)
+	attackMode  bool         // A was pressed: the next right-click is an attack-move
+	moveMode    bool         // Q / Move button (G14): the next ground click is a move
+	patrolMode  bool         // P / Patrol button (G14): the next ground press-and-drag is a patrol
+	specialMode bool         // D / Uber Cannon button (R3): the next click fires the special weapon there
+	patrol      patrolDrag   // the patrol circle being dragged (G14)
+	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
+	del         deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
 	roles       roles          // what the selection can build, this frame
 	menuOpen    bool           // build menu shown: the selection has builders (U2)
@@ -64,6 +65,8 @@ func (in *inputState) mode() orderMode {
 	switch {
 	case in.patrolMode:
 		return modePatrol
+	case in.specialMode:
+		return modeSpecial
 	case in.moveMode:
 		return modeMove
 	case in.attackMode:
@@ -72,9 +75,13 @@ func (in *inputState) mode() orderMode {
 	return modeNone
 }
 
-// setMode arms m (modeNone cancels) and drops a patrol drag in progress.
+// setMode arms m (modeNone cancels) and drops a patrol drag in progress and,
+// when arming, a structure picked for placement: the next click is m's.
 func (in *inputState) setMode(m orderMode) {
-	in.moveMode, in.attackMode, in.patrolMode = m == modeMove, m == modeAttack, m == modePatrol
+	if m != modeNone {
+		in.placing, in.placeShown = "", false
+	}
+	in.moveMode, in.attackMode, in.patrolMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeSpecial
 	in.patrol = patrolDrag{}
 }
 
@@ -276,6 +283,8 @@ func (a *App) handleInput(alpha float64) {
 			if a.hover.ok { // G14: a right click patrols the click-radius circle
 				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
 			}
+		case in.specialMode:
+			a.fireSpecial(shift)
 		default:
 			// Attack, assist, rally or move, by selection and target (rightclick.go).
 			tgt := rightClickTarget{ground: a.hover.ok}
@@ -343,6 +352,8 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(armIf(modeMove, len(in.sel) > 0))
 	case actPatrol:
 		in.setMode(armIf(modePatrol, commandPanelShown(in.sel, a.curr.Units, a.catalog)))
+	case actSpecial:
+		in.setMode(armIf(modeSpecial, len(specialUnits(in.sel, a.curr.Units, a.catalog)) > 0))
 	case actDelete:
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	case actPickStructure:
@@ -383,6 +394,7 @@ func (a *App) drawSelection(alpha float64) {
 		}
 	}
 	a.drawPatrolDrag(alpha) // G14
+	a.drawSpecialReach(alpha)
 }
 
 var rallyDecals decalBatch
@@ -492,6 +504,8 @@ func (a *App) drawSelectionOverlay() {
 			col = orderMoveColor
 		case modePatrol:
 			col = orderPatrolColor
+		case modeSpecial:
+			col = orderSpecialColor
 		}
 		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
 	}

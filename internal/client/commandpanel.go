@@ -27,6 +27,7 @@ const (
 	modeMove
 	modeAttack
 	modePatrol
+	modeSpecial // R3: fire the special weapon at an enemy or a point on the ground
 )
 
 // cmdButton is one command panel button.
@@ -42,11 +43,12 @@ var commandButtons = []cmdButton{
 	{"Move", ActMove, actMove, modeMove},
 	{"Attack", ActAttackMove, actAttackMove, modeAttack},
 	{"Patrol", ActPatrol, actPatrol, modePatrol},
+	{"Uber Cannon", ActSpecial, actSpecial, modeSpecial}, // last: only shown for units that have one
 }
 
 // Command panel geometry, in pixels.
 const (
-	cmdBtnW      = 132.0
+	cmdBtnW      = 164.0
 	cmdBtnH      = 38.0
 	cmdBtnGap    = 6.0
 	cmdMargin    = 12.0
@@ -59,10 +61,10 @@ const (
 	patrolMinRadius   = 10.0 // a drag never makes a smaller one
 )
 
-// commandPanelRects lays the buttons out top to bottom on the right edge of
-// a sw x sh screen.
-func commandPanelRects(sw, sh float64) []screenRect {
-	out := make([]screenRect, len(commandButtons))
+// commandPanelRects lays the first n buttons out top to bottom on the right
+// edge of a sw x sh screen.
+func commandPanelRects(n int, sw, sh float64) []screenRect {
+	out := make([]screenRect, n)
 	x := sw - cmdMargin - cmdBtnW
 	y := sh * cmdTopFactor
 	for i := range out {
@@ -76,6 +78,35 @@ func commandPanelRects(sw, sh float64) []screenRect {
 // orders apply to: an own mobile unit or a factory (patrol rally points).
 func commandPanelShown(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	return len(mobileUnits(sel, units, catalog, nil)) > 0 || len(factoriesIn(sel, units, catalog)) > 0
+}
+
+// specialUnits are the selected units with a special weapon (R3).
+func specialUnits(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) selection {
+	var out selection
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if catalog[u.Def].SpecialRange > 0 && u.Built >= 1 && u.Body != 0 {
+			out = append(out, u.ID)
+		}
+	})
+	return out
+}
+
+// specialCommand fires the selection's special weapons at an enemy, or at the
+// ground at pos when target is nil or not an enemy.
+func specialCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo,
+	target *protocol.UnitState, body protocol.BodyID, pos mathx.Vec3, appendIt bool) (protocol.Command, bool) {
+	c := protocol.Command{Player: player, Kind: protocol.CmdSpecial, Units: specialUnits(sel, units, catalog), Append: appendIt}
+	switch {
+	case len(c.Units) == 0:
+		return protocol.Command{}, false
+	case target != nil && target.Owner != player && target.Owner != 0:
+		c.Target = target.ID
+	case body == 0:
+		return protocol.Command{}, false
+	default:
+		c.Body, c.Pos = body, pos
+	}
+	return c, true
 }
 
 // buttonHotkey is the key text shown on a button, e.g. "Q" ("" if unbound).
@@ -136,6 +167,8 @@ func modeHint(m orderMode) string {
 		return "ATTACK-MOVE: click a target point (Esc cancels)"
 	case modePatrol:
 		return "PATROL: press and drag a circle (Esc cancels)"
+	case modeSpecial:
+		return "UBER CANNON: click an enemy or a spot (Esc cancels)"
 	}
 	return ""
 }

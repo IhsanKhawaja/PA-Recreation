@@ -109,7 +109,8 @@ func gameOverHint(canRestart bool, keys ActionMap) string {
 // selection, menus, placement and attack-move.
 func (in *inputState) enterSpectator() {
 	in.sel = in.sel[:0]
-	in.dragging, in.attackMode = false, false
+	in.dragging = false
+	in.setMode(modeNone)
 	in.del.cancel()
 	in.menuOpen, in.placing, in.placeShown = false, "", false
 	in.roles = roles{}
