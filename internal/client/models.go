@@ -1131,12 +1131,40 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		cyl(colGrey, v(-0.175, 0.42, 0.303), 0.04, 0.5).rotated(0, 240, -143),
 	},
 
+	// Orbital Transport: a spine on two frames that stand around an open bay,
+	// with an engine pod at each corner.
+	"orbital_transport": cat(
+		[]modelPart{
+			box(colTeam, v(0, 1.16, -0.05), v(0.5, 0.3, 1.2)),
+			wedge(colTeam, v(0, 1.13, 0.72), v(0.44, 0.24, 0.36)),
+			box(colGlow, v(0, 1.29, 0.5), v(0.28, 0.06, 0.12)),
+			box(colDark, v(0, 1.16, -0.72), v(0.36, 0.22, 0.16)),
+			cyl(colGrey, v(0, 1.3, -0.12), 0.04, 0.14),
+			cone(colGrey, v(0, 1.5, -0.12), 0.18, 0.1).rotated(180, 0, 0),
+		},
+		pair(cyl(colGlow, v(0.1, 1.16, -0.98), 0.08, 0.18).rotated(90, 0, 0)),
+		pair(cyl(colLight, v(0.37, 1.3, -0.36), 0.1, 0.7).rotated(90, 0, 0)),
+		transportCorner(-0.46), transportCorner(0.46),
+	),
+
 	// Titans, and the frames they are built in, which are the same thing
 	// standing on the ground.
 	"titan_bot": titanBot, "titan_bot_frame": titanBot,
 	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
 	"titan_air": titanAir, "titan_air_frame": titanAir,
 })
+
+// transportCorner is one of the transport's two frames, at z: its shoulders,
+// legs, clamps and engine pods.
+func transportCorner(z float64) []modelPart {
+	return cat(
+		pair(box(colTeamDark, v(0.6, 1.12, z), v(0.86, 0.18, 0.22))),
+		pair(box(colGrey, v(0.86, 0.68, z), v(0.12, 0.8, 0.2))),
+		pair(box(colDark, v(0.83, 0.25, z), v(0.14, 0.2, 0.26))),
+		pair(cyl(colTeam, v(1.1, 1.1, z-0.2), 0.14, 0.45).rotated(90, 0, 0)),
+		pair(cyl(colGlow, v(1.1, 1.1, z-0.32), 0.1, 0.12).rotated(90, 0, 0)),
+	)
+}
 
 // gateBlock is a block of the teleporter's ring, deg degrees from the top.
 func gateBlock(c colorClass, deg, long, deep float64) modelPart {

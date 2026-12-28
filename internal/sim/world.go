@@ -262,6 +262,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateMovement     movement.go  Lane A
 //	updateTeleports    teleport.go  units walking into a teleporter come out of the other one
 //	updateTransit      transfer.go  units flying between bodies (Phase 3)
+//	updateTransports   transport.go transports pick units up and set them down
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
@@ -289,6 +290,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateMovement()
 	w.updateTeleports() // teleport.go: units that have walked into a teleporter come out of the other
 	w.updateTransit()
+	w.updateTransports() // transport.go
 	w.updateEconomy()
 	w.updateConstruction()
 	w.updateProjectiles()

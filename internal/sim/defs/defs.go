@@ -164,6 +164,10 @@ type Def struct {
 	CanTransfer   bool
 	TransferSpeed float64        // world units per second in transit
 	LandsAs       protocol.DefID // "" = stays in orbit on arrival
+
+	// Carries (sim/transport.go) is the radius of the biggest land unit this
+	// transport can carry, one at a time. 0 = it carries nothing.
+	Carries float64
 }
 
 // Weapon is a unit's single weapon (sim/combat.go). Range 0 means no weapon.
@@ -323,6 +327,8 @@ const (
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
 	OrbitalLaser    protocol.DefID = "orbital_laser"
 	OrbitalLander   protocol.DefID = "orbital_lander"
+
+	OrbitalTransport protocol.DefID = "orbital_transport"
 )
 
 // structureMenu is what the commander can build.
@@ -979,7 +985,7 @@ var All = []Def{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
 		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 30, EnergyPerMetal: 33.3, // PA orbital launcher rate (palobby factories table); orbital factory E/M ratio
-		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander},
+		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander, OrbitalTransport},
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
@@ -1005,6 +1011,14 @@ var All = []Def{
 		Chassis: protocol.ChassisOrbital, Hotkey: "t",
 		Radius: 6, MaxHealth: 150, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
 		CanTransfer: true, TransferSpeed: 150, LandsAs: BotFabricator,
+	},
+	// Orbital Transport = PA's Astraeus (200 m, 150 HP, speed 50): one unit
+	// there, and back. It lifts everything on land but titans.
+	{
+		ID: OrbitalTransport, Name: "Orbital Transport", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "g",
+		Radius: 7, MaxHealth: 150, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
+		CanTransfer: true, TransferSpeed: 150, Carries: 10,
 	},
 }
 
@@ -1054,7 +1068,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,

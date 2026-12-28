@@ -1238,7 +1238,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			}
 			switch {
 			case d != nil && d.CanTransfer:
-				if lander == "" {
+				if lander == "" && d.LandsAs != "" {
 					lander = id // a transport: only for moon expansion (T16)
 				}
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:

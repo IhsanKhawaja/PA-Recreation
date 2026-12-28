@@ -55,7 +55,7 @@ func orderColor(k protocol.OrderKind) (rl.Color, bool) {
 		return orderMoveColor, true
 	case protocol.OrderAttack, protocol.OrderAttackMove, protocol.OrderEngage:
 		return orderAttackColor, true
-	case protocol.OrderFollow, protocol.OrderAssist:
+	case protocol.OrderFollow, protocol.OrderAssist, protocol.OrderLoad:
 		return orderFollowColor, true
 	case protocol.OrderPatrol:
 		return orderPatrolColor, true
@@ -63,7 +63,7 @@ func orderColor(k protocol.OrderKind) (rl.Color, bool) {
 		return orderReclaimColor, true
 	case protocol.OrderSpecial:
 		return orderSpecialColor, true
-	case protocol.OrderTeleport:
+	case protocol.OrderTeleport, protocol.OrderUnload:
 		return orderTeleportColor, true
 	}
 	return rl.Color{}, false
@@ -100,7 +100,7 @@ type orderLeg struct {
 // hasTarget reports whether an order kind aims at a unit (Pos follows it).
 func hasTarget(k protocol.OrderKind) bool {
 	switch k {
-	case protocol.OrderAttack, protocol.OrderAssist, protocol.OrderEngage, protocol.OrderFollow:
+	case protocol.OrderAttack, protocol.OrderAssist, protocol.OrderEngage, protocol.OrderFollow, protocol.OrderLoad:
 		return true
 	}
 	return false

@@ -627,8 +627,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TP-1): a factory's rally point can't lie behind a teleporter yet.
     - [ ] Follow-up (TP-1): units that follow another one stop when it goes through.
     - [ ] Follow-up (TP-1): in PA units can use an enemy's teleporter.
+  - [x] **TP-2: the orbital transport** 🔒👁. The Orbital Launcher builds it (G, 200 metal). It carries one land unit, titans excepted, and flies back for the next. With transports selected, right-click a unit to pick it up (several also take the ones next to it), the ground to set it down, or a spot on another planet to fly there and set it down. `-demo-stage airlift`.
+    - [ ] Follow-up (TP-2): a transport picks up and sets down from orbit at once; PA's comes down for it.
+    - [ ] Follow-up (TP-2): a transport sent to another planet before it has picked up its unit leaves empty; it should wait.
+    - [ ] Follow-up (TP-2): an enemy's transport doesn't show what it carries.
 
   **Decisions made overnight** (for Ihsan to review):
   - TP-1: as in PA, a pair is linked by hand, each end has one link, and the two together use 2,000 energy a second for as long as they are linked, also when nobody walks. They close when energy runs short, and units wait in front.
   - TP-1: the commander can walk through one but can't build one (PA's can): the letters are used up, and D is its Uber Cannon.
+  - TP-2: the Orbital Lander stays as it is, a one-way trip that brings its own fabricator for the same price. The transport is a unit of its own.
+  - TP-2: a right-click on the ground sets the load down, where PA has an unload command. A move with Q keeps it aboard.
   - TP-1: small units go through faster than big ones: 100 Scrappers in 13 seconds, 60 Bulwarks in 30.
