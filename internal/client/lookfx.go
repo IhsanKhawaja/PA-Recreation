@@ -92,7 +92,30 @@ var shotStyles = map[protocol.DefID]shotStyle{
 
 type shotInfo struct {
 	style shotStyle
-	power float64 // about 1 for a tank's gun
+	power float64    // about 1 for a tank's gun
+	at    mathx.Vec3 // where it was in the last snapshot, and its flight during that tick
+	step  mathx.Vec3
+}
+
+// landing is where a shot that vanished most likely burst: at its target if
+// its next tick of flight would have passed through it, else where that tick
+// would have taken it. ok is false when the target is gone.
+func (s shotInfo) landing(at, target mathx.Vec3, radius float64, ok bool) mathx.Vec3 {
+	end := at.Add(s.step)
+	if !ok {
+		return end
+	}
+	near := at
+	if l := s.step.LenSq(); l > 1e-9 {
+		near = at.Lerp(end, mathx.Clamp(target.Sub(at).Dot(s.step)/l, 0, 1))
+	}
+	if s.step == (mathx.Vec3{}) && at.Dist(target) < 40 {
+		near = target // gone on its first tick: it was fired at something close
+	}
+	if near.Dist(target) > 1.3*radius {
+		return end
+	}
+	return target.Add(at.Sub(target).Norm().Scale(math.Min(at.Dist(target), 3)))
 }
 
 type lookFX struct {
@@ -318,7 +341,7 @@ func (a *App) styleOf(def protocol.DefID) shotInfo {
 	if p == 0 {
 		p = 1
 	}
-	return shotInfo{shotStyles[def], p}
+	return shotInfo{style: shotStyles[def], power: p}
 }
 
 // slopeAt is the ground's normal under a body-local point.
@@ -372,18 +395,20 @@ func (f *lookFX) note(a *App) {
 		if hidden(p.Body, p.Pos, p.Owner) {
 			return
 		}
-		// The shot vanished on the tick it arrived: burst at its target.
-		at := p.Pos
-		if t, ok := a.unitLocal(p.Target, p.Body); ok && t.Dist(at) < 40 {
-			at = t.Add(at.Sub(t).Norm().Scale(math.Min(at.Dist(t), 3)))
-		}
+		t, seen := a.unitLocal(p.Target, p.Body)
+		at := s.landing(p.Pos, t, a.targetRadius(p.Target), seen)
 		g := floorAt(p.Body, at)
 		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
 	})
 	for _, p := range a.curr.Projectiles {
-		if _, ok := f.shots[p.ID]; !ok {
-			f.shots[p.ID] = a.styleOf(p.From)
+		s, ok := f.shots[p.ID]
+		if !ok {
+			s = a.styleOf(p.From)
+		} else {
+			s.step = p.Pos.Sub(s.at)
 		}
+		s.at = p.Pos
+		f.shots[p.ID] = s
 	}
 }
 
@@ -432,7 +457,7 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 					p := local(u.muzzles[int(f.rnd()*float64(len(u.muzzles)))%len(u.muzzles)])
 					f.muzzle(body, p, v.xform.Z.Norm(), a.styleOf("fighter"), team)
 					f.add(puff{kind: fxShot, body: body, p: p.Add(to.Scale(0.5)), v: to.Scale(0.5), s0: 0.22, s1: 0.1, life: 0.09, col: team, a: 0.8})
-					f.hit(body, t.local, shotInfo{shotBolt, 0.5}, 0, v.up, team)
+					f.hit(body, t.local, shotInfo{style: shotBolt, power: 0.5}, 0, v.up, team)
 				}
 			}
 		}
@@ -703,9 +728,10 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 }
 
 // smokeTrail leaves puffs behind shot s, a fixed way apart so that the trail
-// has no gaps at any speed: every spread-th of a missile's, a opaque.
+// has no gaps at any speed: every spread-th of a missile's, a opaque. In a big
+// battle the trails stop first, so that explosions keep room for theirs.
 func (f *lookFX) smokeTrail(id protocol.ProjectileID, s projectileView, dir mathx.Vec3, dt, spread float64, a float32) {
-	if dt <= 0 {
+	if dt <= 0 || len(f.puffs) > f.limit/2 {
 		return
 	}
 	tail, step := s.local.Sub(dir.Scale(1.8)), (1.9-0.9*f.amount)*spread

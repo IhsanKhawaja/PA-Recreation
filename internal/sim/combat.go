@@ -454,6 +454,9 @@ func (w *World) updateCombat() {
 		}
 		w.updateEngage(u, seen, leash)
 		if c.target == 0 {
+			if c.burst > 0 { // a burst cut short still needs its reload
+				c.burst, c.cooldown = 0, reloadTicks(u.Def.Weapon.Reload)
+			}
 			w.idleFacing(u)
 		} else if w.face(u, w.Unit(c.target)) && c.cooldown == 0 {
 			w.fire(u, w.Unit(c.target))

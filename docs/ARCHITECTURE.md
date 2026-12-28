@@ -955,7 +955,8 @@ sea level. A unit in front of the terrain hit takes precedence, and the overlay 
   bites when zoomed out); `barsCulled`. Measured at the vsync cap with 3000 fake units, half of them damaged.
 - **Flashes:** after each sim step, `noteSnapshot` → `spawnEffects` adds an orange death puff for each unit
   ID that vanished and a pale impact for each projectile that vanished, as big as its splash
-  (`ProjectileState.Splash`; `From` says what fired it). They're client-only, capped
+  (`ProjectileState.Splash`). Low and High burst by what fired it (`From`), where its last tick of flight would have
+  taken it (`shotInfo.landing`). They're client-only, capped
   at 256, aged by frame time, and drawn as translucent immediate-mode spheres. Dead units just drop out of
   `interpolateUnits` (it iterates `curr`), so there's nothing to glitch.
 

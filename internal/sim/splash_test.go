@@ -93,6 +93,49 @@ func TestBurst(t *testing.T) {
 	}
 }
 
+// A bomber whose target is gone before the last bomb reloads its whole stick.
+func TestBurstCutShortReloads(t *testing.T) {
+	w, base := flatWorld()
+	b := spawn(t, w, defs.AirBomber, 1, base)
+	b.combat.burst = 2 // four of six bombs dropped, then nothing left to bomb
+	w.Step(nil)
+	wp := &b.Def.Weapon
+	if b.combat.burst != 0 || b.combat.cooldown != reloadTicks(wp.Reload) {
+		t.Fatalf("burst %d, cooldown %d after losing its target", b.combat.burst, b.combat.cooldown)
+	}
+	for range reloadTicks(wp.Reload) {
+		w.Step(nil)
+	}
+	spawn(t, w, defs.MetalExtractor, 2, at(w, base, 10, 0))
+	shots := 0
+	for range 2 * TickRate {
+		before := w.nextProjID
+		w.Step(nil)
+		shots += int(w.nextProjID - before)
+	}
+	if shots != wp.Burst {
+		t.Errorf("%d bombs on the next target, want a full stick of %d", shots, wp.Burst)
+	}
+}
+
+// A shell whose target has moved away bursts on the ground and hurts what
+// stands there.
+func TestMissedShellBurstsOnTheGround(t *testing.T) {
+	w, base := flatWorld()
+	bomber := spawn(t, w, defs.AirBomber, 1, base)
+	target := spawn(t, w, defs.BotRaider, 2, at(w, base, 30, 0))
+	near := spawn(t, w, defs.MetalExtractor, 2, at(w, base, 30, 12))
+	w.buildCombatGrid()
+	w.fire(bomber, target)
+	w.removeUnit(target.ID)
+	for range 3 * TickRate {
+		w.updateProjectiles()
+	}
+	if near.Health >= near.Def.MaxHealth {
+		t.Error("a bomb that missed did no splash damage where it landed")
+	}
+}
+
 // Lobbers outrange Laser Towers: they take one down without being scratched.
 func TestLobbersOutrangeLaserTowers(t *testing.T) {
 	w, base := flatWorld()

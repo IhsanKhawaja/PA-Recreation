@@ -415,7 +415,6 @@ type DefInfo struct {
 	Speed          float64
 	BuildRate      float64   // builders/factories: cost (metal + energy) per second
 	EnergyPerMetal float64   // builders: energy drained per metal spent (see sim/defs)
-	WeaponSplash   float64   // radius its weapon's splash reaches; 0 = none (R2b)
 	WeaponDPS      float64   // damage per second of its weapon
 	WeaponRange    float64   // world units
 	TargetLayers   LayerMask // layers its weapon can hit

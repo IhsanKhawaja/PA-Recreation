@@ -113,6 +113,10 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 	if at == (mathx.Vec3{}) {
 		at, toward = ground.Stretch("savanna", 110)
 	}
+	if at == (mathx.Vec3{}) {
+		fmt.Fprintln(os.Stderr, "demo-stage: this planet has no meadow or savanna; try another -seed")
+		os.Exit(2)
+	}
 	up := at.Norm()
 	r, _, f := client.LookFrame(up, toward)
 	sun := r.Scale(-0.55).Add(up.Scale(0.62)).Add(f.Scale(-0.35)).Norm()

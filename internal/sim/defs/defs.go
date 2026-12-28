@@ -542,7 +542,7 @@ func Info(d *Def) protocol.DefInfo {
 		NeedsMetalSpot: d.NeedsMetalSpot, CanTransfer: d.CanTransfer,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
-		WeaponSplash: d.Weapon.SplashRadius, WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
+		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
 	}
 }
 
