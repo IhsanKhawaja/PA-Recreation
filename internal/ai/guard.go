@@ -16,11 +16,12 @@ import (
 // with its own satellites. Now it starts when it finds an enemy launcher, and
 // some fighters always stay home.
 const (
-	launcherGuards = 1           // fighters kept at home once an enemy launcher has been seen
-	guardsPerSat   = 2           // ... and per enemy satellite seen
-	maxGuards      = 6           // ... at most
-	guardReach     = 500.0       // guards answer satellites this close to the base (a laser reaches 200) and leave the rest to others
-	satMemory      = 5 * 60 * 20 // satellites count for this many ticks after the last sighting: they rarely die
+	launcherGuards = 1            // fighters kept at home once an enemy launcher has been seen
+	guardsPerSat   = 2            // ... and per enemy satellite seen
+	maxGuards      = 6            // ... at most
+	guardsUntil    = 18 * 60 * 20 // from here on nobody is kept home: with guards on both sides 1 game in 40 never ended
+	guardReach     = 500.0        // guards answer satellites this close to the base (a laser reaches 200) and leave the rest to others
+	satMemory      = 5 * 60 * 20  // satellites count for this many ticks after the last sighting: they rarely die
 )
 
 // watchOrbit notes enemy launchers and satellites, after observe's unit pass.
@@ -54,8 +55,13 @@ func (p *Player) fromBase(pos mathx.Vec3) float64 {
 	return float64(pos.Norm().AngleTo(p.base) * p.td.Radius)
 }
 
-// guardsWanted is how many units that can hit orbit the AI keeps at home.
+// guardsWanted is how many units that can hit orbit the AI keeps at home: none
+// after guardsUntil, when satellites have to be able to end a stalemate
+// (strikeCommanderAfter).
 func (p *Player) guardsWanted() int {
+	if p.tick >= guardsUntil {
+		return 0
+	}
 	n := min(maxGuards, guardsPerSat*p.satsSeen)
 	if p.launcherSeen {
 		n = max(n, launcherGuards)

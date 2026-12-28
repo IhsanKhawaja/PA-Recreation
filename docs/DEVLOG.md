@@ -1459,9 +1459,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 
 ## 2026-12-28 - AI-5: ships, satellites and walking distance
 - **Task:** the loose ends of the computer opponent: ships parked out of range, satellites met too late, routes that ignored cliffs and water.
-- **Ships:** a fleet that can't reach the commander shells the buildings it can reach (`fleet.go`): about 40% more metal in buildings destroyed by ships over 80 games.
-- **Satellites:** three laser satellites used to decide half of all games. The AI now builds orbital fighters when it finds an enemy launcher and keeps two home per satellite seen. Against the AI without them it wins 51 of 80 games, and loses its commander to satellites 10 times instead of 29.
+- **Ships:** a fleet that can't reach the commander shells the buildings it can reach (`fleet.go`): about 39,000 metal of buildings destroyed by ships over 80 games, against 25,000 for the old AI.
+- **Satellites:** three laser satellites decide half of all games. The AI now builds orbital fighters when it finds an enemy launcher and keeps two home per satellite seen (`guard.go`), until minute 18.
 - **Walking distance:** base sites, raid targets and leftover buildings are ranked by the walk, and what can't be reached on foot is no raid target.
-- **Numbers (seeds 1-40, before / after):** WALK_NUMBERS
-- **Went wrong:** a planned defense for the moon outpost was dropped after a check: in 12 games nothing ever attacked one.
+- **Numbers (seeds 41-100 before, 1-100 after):** unfinished 0 / 0, mean length 14.6 / 15.7 min, longest 20.0 / 25.7, wins 35-25 / 49-51. New against old: 43 of 80, with 18 commanders lost to satellites against 22.
+- **Went wrong:** guards that stay all game were stronger (50 of 80) but 1 to 3 games in 100 never ended: satellites are what ends a stalemate. Sending them in groups, more escorts, more satellites and bigger waves late in the game didn't cure it, so guards stop at minute 18. The review also found that the first guards drifted off after a chase and never came home. A planned defense for the moon outpost was dropped after a check: in 12 games nothing ever attacked one.
 - **Steering:** none, overnight round.

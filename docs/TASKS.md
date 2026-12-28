@@ -554,7 +554,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - AI-2: a wave is as big as 60 seconds of income buys, and waits at most 3 minutes at a stop for backup.
   - AI-3: a turret is besieged for at most a minute, then everyone attacks. One Metal Storage, after six factories.
   - AI-4: computer players don't team up on the human, and they don't pick the weakest; distance and raids decide.
-  - AI-5: two orbital fighters stay home per enemy satellite seen, six at most. The moon outpost gets no extra defense, because nothing can attack it yet.
+  - AI-5: two orbital fighters stay home per enemy satellite seen, six at most, until minute 18; after that satellites have to be able to end a stalemate. The moon outpost gets no extra defense, because nothing can attack it yet.
 
 - **Detailed graphics** (see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.

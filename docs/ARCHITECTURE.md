@@ -651,7 +651,8 @@ without the client importing the sim.
   - *Guards (AI-5, `guard.go`):* once the AI has found an enemy launcher it keeps one orbital fighter at home, and
     two for every enemy satellite it has seen in the last 5 minutes (6 at most). It builds its own launcher for
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
-    satellite (4,000) in 14 s; before, the AI had as many fighters as armed enemies in sight, and they came late.
+    satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
+    minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
   - *Body filter:* `observe` drops every unit not on the AI's body from the home view, so units in transit (Body 0)
     and units on the moon are never contacts, army or structures (`TestAIIgnoresOtherBodies`). Since T16 they go to
     `observeOther` instead: the AI's landers in transit, and per other body its structures and the AI's builders.
