@@ -221,6 +221,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Titans**: a structure def with `Def.Becomes` (the frame, on an advanced fabricator's menu) is built like any
   other; `World.become` turns the finished one into the unit, keeping its ID. Model, icon and tooltip show the titan.
   `Weapon.Stomp` goes off under its own unit and only splashes: a shot straight down that can hit nothing on its way.
+  With `SelfDestruct` the unit dies of it, without a wreck (the Firecracker); `goesOff` holds it back on a plain
+  move and when others have just gone off for the same target. A radar the income couldn't run at all is off and
+  costs nothing (`powers`).
 - **Wreckage** (`wreck.go`, R6): `removeDead` turns what dies into a `Wreck` with the unit's ID and half its metal
   (less overkill; unfinished: its share; none for deleted structures or orbit). Wrecks block nothing and stay
   until reclaimed; past `MaxWrecks` (4,000) the smallest go. `CmdReclaim` names one, or a circle (nearest first);

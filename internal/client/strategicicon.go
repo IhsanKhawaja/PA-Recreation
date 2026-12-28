@@ -51,6 +51,8 @@ const (
 	glyphFlame    // a drop of fire
 	glyphGate     // two arrows passing each other
 	glyphCrown    // titans
+	glyphEye      // scouts
+	glyphBurst    // blows itself up
 	glyphQuestion // fallback for defs without a table entry
 )
 
@@ -124,6 +126,16 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.AdvNavalFabricator: {shapeHull, glyphPlus, true},
 	defs.NavalMissile:       {shapeHull, glyphUpChevron, true},
 	defs.NavalBattleship:    {shapeHull, glyphDotArc, true},
+
+	defs.BotTesla:       {Shape: shapeCircle, Glyph: glyphBolt},
+	defs.BotAA:          {Shape: shapeCircle, Glyph: glyphUpChevron},
+	defs.BotBomb:        {Shape: shapeCircle, Glyph: glyphBurst},
+	defs.VehicleRaider:  {Shape: shapeSquare, Glyph: glyphArrow},
+	defs.VehicleInferno: {Shape: shapeSquare, Glyph: glyphFlame},
+	defs.VehicleScout:   {Shape: shapeSquare, Glyph: glyphEye},
+	defs.AirScout:       {Shape: shapeTriangle, Glyph: glyphEye},
+	defs.NavalScout:     {Shape: shapeHull, Glyph: glyphBar},
+	defs.AdvRadar:       {shapeHexagon, glyphRadar, true},
 
 	// A titan's frame shows as the titan.
 	defs.BotTitan:          {shapeCircle, glyphCrown, true},

@@ -182,3 +182,24 @@ func TestArtilleryHidesItsTarget(t *testing.T) {
 		}
 	}
 }
+
+// A radar far beyond what the player's plants make stays off and costs
+// nothing; a smaller one beside it works.
+func TestRadarBeyondTheIncome(t *testing.T) {
+	w, _, enemy := radarWorld(t)
+	enemy(400, 0, defs.BotFabricator)
+	see(w)
+	use, blips := w.Players[0].upkeep, len(w.SnapshotFor(1).Blips)
+	if use != defs.Get(defs.Radar).EnergyUse || blips != 1 {
+		t.Fatalf("setup: upkeep %v, %d blips", use, blips)
+	}
+	big := *defs.Get(defs.AdvRadar)
+	big.VisionRadius = 1 // it must not see the enemy itself
+	if w.SpawnUnit(&big, 1, 1, w.Units[0].Pos) == nil {
+		t.Fatal("no room")
+	}
+	see(w)
+	if w.Players[0].upkeep != use || len(w.SnapshotFor(1).Blips) != blips {
+		t.Errorf("with a radar it can't run: upkeep %v, %d blips; want %v and %d", w.Players[0].upkeep, len(w.SnapshotFor(1).Blips), use, blips)
+	}
+}

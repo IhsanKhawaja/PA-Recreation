@@ -38,7 +38,7 @@ func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
 		return dst
 	}
 	for _, u := range w.Units {
-		if u.Owner != viewer || u.Def.RadarRadius <= 0 || u.Built < 1 || u.Body == 0 {
+		if u.Owner != viewer || u.Def.RadarRadius <= 0 || u.Built < 1 || u.Body == 0 || !p.powers(u.Def) {
 			continue
 		}
 		if b := w.Body(u.Body); b != nil && b.Radius > 0 {

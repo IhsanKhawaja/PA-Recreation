@@ -204,8 +204,13 @@ func (w *World) fire(u, t *Unit) { w.shoot(u, &u.Def.Weapon, false, t, hitCenter
 func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.Vec3) {
 	from := muzzlePos(u, wp, at)
 	mask := uint8(wp.TargetLayers)
+	target := protocol.EntityID(0)
 	if wp.Stomp { // straight down: it hits nothing on the way, and its splash does the rest
 		at, t, mask = u.Pos, nil, 0
+		if wp.SelfDestruct {
+			target = u.combat.target    // so that no more go off than it takes (doomed)
+			u.Health = -u.Def.MaxHealth // dies at the end of this Step, in too many pieces for a wreck
+		}
 	}
 	if wp.ProjectileSpeed <= 0 {
 		// The grid built at the start of updateCombat is current: nothing
@@ -216,7 +221,7 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.
 		}
 		return
 	}
-	aim, target := at, protocol.EntityID(0)
+	aim := at
 	if t != nil {
 		aim, target = leadPoint(from, t, wp.ProjectileSpeed), t.ID
 	}
@@ -232,6 +237,18 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, special bool, t *Unit, at mathx.
 	p.plan(wp.Range)
 	p.Arc = float64(wp.Arc * aim.Sub(from).Len())
 	w.Projectiles = append(w.Projectiles, p)
+}
+
+// doomed reports whether owner's self-destructs that went off just now are
+// enough to destroy t: their damage lands a moment later.
+func (w *World) doomed(t *Unit, owner protocol.PlayerID) bool {
+	sum := 0.0
+	for i := range w.Projectiles {
+		if p := &w.Projectiles[i]; p.Target == t.ID && p.Owner == owner && p.From != nil && p.From.Weapon.SelfDestruct {
+			sum += p.Damage
+		}
+	}
+	return sum >= t.Health
 }
 
 // plan sets p's flight path from p.Pos toward p.Aim: the great circle through
@@ -321,7 +338,7 @@ func (w *World) updateProjectiles() {
 			continue
 		}
 		if p.Age >= p.ToAim {
-			if p.Target == 0 && (p.Special || p.Layers == 0) { // aimed at the ground: it goes off there, even where the land falls away behind
+			if p.Layers == 0 || p.Special && p.Target == 0 { // aimed at the ground: it goes off there, even where the land falls away behind
 				w.burst(&p, p.Aim, nil)
 				continue
 			}

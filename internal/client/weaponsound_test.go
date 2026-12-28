@@ -61,6 +61,7 @@ func TestFireSounds(t *testing.T) {
 		"assault_bot": sfxFire, "laser_tower": sfxBolt, "light_tank": sfxShell, "destroyer": sfxCannon, "battleship": sfxCannon,
 		"artillery_bot": sfxMortar, "aa_vehicle": sfxMissile, "bomber": sfxBomb, "flame_tank": sfxFlame, "orbital_laser": sfxLance,
 		"titan_bot": sfxStomp, "titan_vehicle": sfxCannon, "titan_air": sfxThunder,
+		"bot_tesla": sfxThunder, "bot_aa": sfxMissile, "tank_armor": sfxFlame,
 	} {
 		if defs.Get(def) == nil {
 			t.Errorf("no def %q", def)
