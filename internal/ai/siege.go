@@ -1,6 +1,8 @@
 package ai
 
 import (
+	"slices"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -22,13 +24,18 @@ const (
 
 // siegeTarget is the turret wave w should take down before it goes on to
 // goal: the closest one to its center that is not behind it, if it is worth a
-// siege and the wave has the artillery for one.
+// siege and the wave has the artillery for one. A wave that waits for backup
+// starts none (it would leave its stop), nor does one that has reached the
+// enemy commander.
 func (p *Player) siegeTarget(w *wave, power strength, center, goal mathx.Vec3) (contact, bool) {
+	if w.holdAt != 0 || p.seeCmdr && dist(center, p.enemyCmdr.pos) <= focusDist {
+		return contact{}, false
+	}
 	var best contact
 	bestD := siegeLook
 	seen := false
 	look := func(c contact) {
-		if c.id == w.siegeSkip || c.dps <= 0 || !canHit(c.def, protocol.LayerLand) {
+		if slices.Contains(w.siegeSkip, c.id) || c.dps <= 0 || !canHit(c.def, protocol.LayerLand) {
 			return
 		}
 		reach := defs.Get(c.def).Weapon.Range

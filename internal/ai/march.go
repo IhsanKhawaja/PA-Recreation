@@ -32,7 +32,7 @@ const (
 	holdMax     = 180 * 20 // ... or after waiting this long at a stop for the next waves (ticks)
 	brokenRatio = 0.4      // a wave below this share of the strength of the enemies around it is broken
 	brokenRange = 250.0    // ... within this distance
-	turretSlack = 60.0     // a turret reaches a wave whose center is this far outside its range: some units are closer
+	turretSlack = 30.0     // a turret reaches a wave whose center is this far outside its range: some units are closer. Less than siegeGap: a wave at its siege line isn't losing
 )
 
 // goalWalk is the land walk from every cell to a goal cell.

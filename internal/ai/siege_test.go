@@ -58,9 +58,43 @@ func TestAIBesiegesTurrets(t *testing.T) {
 	}
 }
 
+// Turrets nobody can bring down hold a wave up once each, not forever.
+func TestAISiegeEnds(t *testing.T) {
+	sc, p, scrappers := marchScene(t)
+	w := &p.active[0]
+	last := w.stops[len(w.stops)-1]
+	w.stop = len(w.stops)
+	toward := w.goal.Sub(last).Norm()
+	var lobbers []protocol.EntityID
+	for i := range 4 {
+		id := protocol.EntityID(300 + i)
+		lobbers = append(lobbers, id)
+		sc.add(2, id, defs.BotHeavy, last, 1)
+		p.army = append(p.army, soldier{id: id, def: defs.BotHeavy, role: roleWave, wave: w.n})
+		w.size++
+	}
+	for i := range 2 {
+		sc.add(1, protocol.EntityID(600+i), defs.DefenseTurret, last.Add(toward.Scale(200+30*float64(i))), 0)
+	}
+	tick := uint64(0)
+	for range 2*siegeMax/reaimEvery + 3 {
+		// They stand at the line the siege put them at, and nothing gives way.
+		sc.put(scrappers, last.Add(toward.Scale(45)), 1)
+		sc.put(lobbers, last.Add(toward.Scale(45)), 1)
+		tick += reaimEvery
+		p.Think(sc.snap(tick))
+	}
+	if len(p.active) != 1 || p.active[0].size != len(scrappers)+len(lobbers) {
+		t.Fatalf("the wave gave up at its siege line: %+v", p.active)
+	}
+	if w := p.active[0]; w.siege != 0 || len(w.siegeSkip) != 2 {
+		t.Fatalf("still besieging after %v ticks: %+v", tick, w)
+	}
+}
+
 // The AI's land army alone breaks a ring of 40 Laser Towers around the enemy
 // commander without bleeding out in front of it: 78 units lost without
-// sieges, about 26 with them (means over 20 seeds).
+// sieges, 23 with them (means over 20 seeds).
 func TestAIBreaksAFort(t *testing.T) {
 	w := sim.New(sim.DefaultConfig())
 	td, _ := w.Terrain(1)
