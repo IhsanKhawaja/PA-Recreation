@@ -1408,3 +1408,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Stills of the titan and the small-unit battle are the same to the pixel as before. On the Mac the grass search was the worst moment left in High's frames: up to 7 ms at once whenever the camera had moved 6 units.
 - **What went wrong:** Lighter models for big armies (#169) were built and dropped: after the texture fix (#171) the graphics card has time to spare, and models that keep every light and stripe hardly get lighter.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 03:55 — Horde speed: one light lump per far-off wreck
+- **Session/branch:** client/wreck-lod (cloud thread)
+- **What was built:** Wrecks under 26 pixels on screen are drawn from a lump made of their model (`lookgen.Ruin`): one part instead of up to a dozen, and about half the triangles. Between 34 and 70 pixels High takes the simple model for wrecks, as Low does.
+- **What worked:** After a minute of the small-unit battle, 3,700 wrecks sent 2.2 million triangles; now 1.2 million, and queueing them takes a third of the time off the processor. In the stills 0.9% of the pixels change by more than 8 of 255.
+- **What went wrong:** Putting all corners of a grid cell together loses thin gun barrels when the cells are wide, so a test holds every wreck's outline.
+- **How I steered / corrected the agent:** —

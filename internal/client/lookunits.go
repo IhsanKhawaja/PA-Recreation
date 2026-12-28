@@ -30,11 +30,32 @@ import (
 type lookUnit struct {
 	def                        protocol.DefID
 	make                       func(int) *lookgen.Model
-	lod                        [lookgen.NumLODs]lookLOD
+	lod                        [numUnitLODs]lookLOD
 	pivot                      [lookgen.NumGroups]mathx.Vec3
 	muzzles, nozzles, exhausts []lookgen.Mark
 	belt                       float64 // length of a track link, model units
 	top, bottom                float64
+}
+
+// After the models' own levels comes one for wrecks that lie far away.
+const (
+	lodRuin     = lookgen.NumLODs
+	numUnitLODs = lodRuin + 1
+
+	ruinPx = 26.0 // wrecks smaller than this on screen use it
+)
+
+// unitLOD is the detail level for a unit, or a wreck, px pixels across.
+func unitLOD(px float64, q Quality, wreck bool) int {
+	switch {
+	case px > 230 && q == QualityHigh:
+		return lookgen.LOD0
+	case px > 70 || px > 34 && q == QualityHigh && !wreck:
+		return lookgen.LOD1
+	case px < ruinPx && wreck:
+		return lodRuin
+	}
+	return lookgen.LOD2
 }
 
 // lookLOD is one detail level: its meshes, and this frame's instances.
@@ -137,12 +158,13 @@ func packModel(m *lookgen.Model) packedModel {
 	return out
 }
 
-// buildUnits makes the two lighter detail levels of every def, on every
-// core; the finest is made when a unit first comes that close.
+// buildUnits makes the two lighter detail levels of every def, and the one
+// for its wreck, on every core; the finest is made when a unit first comes that close.
 func (r *lookRenderer) buildUnits() {
 	r.built = make(chan lookJob, 64)
 	lods := []int{lookgen.LOD2, lookgen.LOD1}
 	jobs := make([]lookJob, 0, 2*len(lookgen.All))
+	ruins := make([]lookJob, 2*len(lookgen.All)) // of the LOD2 jobs
 	for _, id := range lookDefOrder() {
 		u := &lookUnit{def: id, make: lookgen.All[string(id)]}
 		r.units[id] = u
@@ -158,13 +180,21 @@ func (r *lookRenderer) buildUnits() {
 		go func() {
 			defer wg.Done()
 			gate <- struct{}{}
-			jobs[i].model = packModel(jobs[i].u.make(jobs[i].lod))
+			j := &jobs[i]
+			m := j.u.make(j.lod)
+			j.model = packModel(m)
+			if j.lod == lookgen.LOD2 {
+				ruins[i] = lookJob{u: j.u, lod: lodRuin, model: packModel(lookgen.Ruin(m))}
+			}
 			<-gate
 		}()
 	}
 	wg.Wait()
 	for i := range jobs {
 		r.install(&jobs[i])
+		if ruins[i].u != nil {
+			r.install(&ruins[i])
+		}
 	}
 }
 
@@ -189,6 +219,9 @@ func (r *lookRenderer) install(j *lookJob) {
 		l.groups = append(l.groups, lookGroup{g: g, mesh: j.model.mesh[i].upload()})
 	}
 	l.ready = true
+	if j.lod == lodRuin {
+		return // no marks, and nothing of it moves
+	}
 	if m := j.model.src; len(j.u.muzzles)+len(j.u.nozzles)+len(j.u.exhausts) == 0 || j.lod == lookgen.LOD1 {
 		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts
 	}
@@ -295,19 +328,13 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 
 // queue adds v to this frame's instances. It reports false for a def with no
 // detailed model.
-func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screenH float64) bool {
+func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.Vec3, screenH float64) bool {
 	u := r.unitOf(v.state.Def, v.info.Chassis)
 	if u == nil {
 		return false
 	}
 	px := modelPx(v.radius, v.center.Dist(cam), screenH, 45)
-	lod := lookgen.LOD2
-	switch {
-	case px > 230 && r.q == QualityHigh:
-		lod = lookgen.LOD0
-	case px > 70 || px > 34 && r.q == QualityHigh:
-		lod = lookgen.LOD1
-	}
+	lod := unitLOD(px, r.q, wreck)
 	owner := float32(2 + int(v.state.Owner)%len5) // the shader's team color
 	base := v.xform
 	cut := float32(0)
@@ -343,10 +370,10 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, cam mathx.Vec3, screen
 		// size from the start.
 		reach := max(v.radius, castReach*v.info.Radius)
 		if r.casts.near.holds(&r.casts, v.center, reach) {
-			put(r.level(u, min(lod+1, lookgen.LOD2)), 1)
+			put(r.level(u, max(lod, min(lod+1, lookgen.LOD2))), 1)
 		}
 		if r.casts.castsFar(v.center, reach) {
-			put(r.level(u, lookgen.LOD2), 2)
+			put(r.level(u, max(lod, lookgen.LOD2)), 2)
 		}
 	}
 	return true
@@ -463,7 +490,7 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 		if v.animated {
 			pose = &v.pose
 		}
-		r.queue(v, pose, mvec(cam.Position), float64(rl.GetScreenHeight()))
+		r.queue(v, pose, false, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}
 	r.setPlain(0)
 	r.flushUnits()

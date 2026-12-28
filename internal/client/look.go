@@ -781,7 +781,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	for _, k := range a.wrecksInView(alpha) { // the shader's soot does the rest
-		r.queue(a.wrecks.asUnit(a, k, a.bodyPos(a.focus, alpha)), nil, mvec(cam.Position), float64(rl.GetScreenHeight()))
+		r.queue(a.wrecks.asUnit(a, k, a.bodyPos(a.focus, alpha)), nil, true, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}
 	a.perf.lap(perfQueue)
 	r.updateFlora(a, alpha, a.frameDt)
