@@ -188,7 +188,7 @@ func (r *lookRenderer) dropBodies() {
 		}
 	}
 	clear(r.bodies)
-	r.propOK = false
+	r.forgetProps()
 	r.fx.reset()
 }
 

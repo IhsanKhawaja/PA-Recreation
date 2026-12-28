@@ -58,6 +58,10 @@ type Unit struct {
 	// tick from hashed state and read only by Snapshot, so it is not part of
 	// Hash.
 	building protocol.EntityID
+
+	// reclaiming is the wreck it took metal from this tick (wreck.go), like
+	// building an output of the tick, not hashed.
+	reclaiming protocol.EntityID
 }
 
 // OrderKind is what a unit has been told to do.
@@ -75,6 +79,7 @@ const (
 	OrderFollow               // follow own unit Target, keeping a short distance (follow.go, P1/G5); never completes on its own
 	OrderPatrol               // wander inside the circle (Pos, Radius) via attack-move legs (patrol.go, G14); never completes on its own
 	OrderSpecial              // fire the special weapon once at Target, or at the ground at Pos (special.go, R3)
+	OrderReclaim              // take the metal out of wreck Target, or of every wreck in the circle (Pos, Radius) (wreck.go, R6); Leg counts walks that fell short
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -93,7 +98,7 @@ type Order struct {
 	Radius float64
 	Leg    uint32
 
-	Approach bool // an OrderMove inserted to get into range for the special shot behind it (special.go)
+	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go)
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).
@@ -218,8 +223,9 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 	if w.deleted {
 		// CmdDeleteStructures: remove them now, before construction could
 		// grow a deleted site's health back above 0 this tick.
-		w.deleted = false
+		w.deleted, w.deleting = false, true
 		w.removeDead()
+		w.deleting = false
 	}
 }
 
@@ -289,6 +295,8 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return
 		}
 		u.Rally, u.RallyRadius = c.Pos, 0
+	case protocol.CmdReclaim:
+		w.applyReclaim(u, c) // wreck.go
 	case protocol.CmdSpecial:
 		w.orderSpecial(u, c) // special.go
 	case protocol.CmdPatrol:

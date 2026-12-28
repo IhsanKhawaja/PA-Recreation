@@ -22,7 +22,9 @@ type inputState struct {
 	moveMode    bool         // Q / Move button (G14): the next ground click is a move
 	patrolMode  bool         // P / Patrol button (G14): the next ground press-and-drag is a patrol
 	specialMode bool         // D / Uber Cannon button (R3): the next click fires the special weapon there
-	patrol      patrolDrag   // the patrol circle being dragged (G14)
+	patrol      patrolDrag   // the patrol or reclaim circle being dragged (G14, R6)
+	reclaimMode bool         // C / Reclaim button (R6): the next ground press-and-drag is a circle to reclaim
+	cmdButtons  []cmdButton  // the command panel's buttons for this selection
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	del         deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
@@ -65,6 +67,8 @@ func (in *inputState) mode() orderMode {
 	switch {
 	case in.patrolMode:
 		return modePatrol
+	case in.reclaimMode:
+		return modeReclaim
 	case in.specialMode:
 		return modeSpecial
 	case in.moveMode:
@@ -81,7 +85,7 @@ func (in *inputState) setMode(m orderMode) {
 	if m != modeNone {
 		in.placing, in.placeShown = "", false
 	}
-	in.moveMode, in.attackMode, in.patrolMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeSpecial
+	in.moveMode, in.attackMode, in.patrolMode, in.reclaimMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeReclaim, m == modeSpecial
 	in.patrol = patrolDrag{}
 }
 
@@ -230,7 +234,7 @@ func (a *App) handleInput(alpha float64) {
 		case factoryRow >= 0:
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
 		case cmdRow >= 0:
-			a.doAction(action{kind: commandButtons[cmdRow].kind}, shift)
+			a.doAction(action{kind: in.cmdButtons[cmdRow].kind}, shift)
 		case in.placing != "":
 			if in.placeShown && in.place.OK {
 				if cmd, ok := buildCommand(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.place.Pos, shift); ok {
@@ -279,8 +283,8 @@ func (a *App) handleInput(alpha float64) {
 		case overUI:
 		case in.placing != "":
 			in.placing = ""
-		case in.patrolMode:
-			if a.hover.ok { // G14: a right click patrols the click-radius circle
+		case in.patrolMode, in.reclaimMode:
+			if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
 				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
 			}
 		case in.specialMode:
@@ -297,6 +301,8 @@ func (a *App) handleInput(alpha float64) {
 			} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
 				g := a.ghosts[i].state
 				tgt.ghost = &g
+			} else if a.hoverWreck != nil {
+				tgt.wreck = a.hoverWreck.id
 			}
 			kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, in.attackMode, shift)
 			if kind == rcMove {
@@ -352,6 +358,8 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(armIf(modeMove, len(in.sel) > 0))
 	case actPatrol:
 		in.setMode(armIf(modePatrol, commandPanelShown(in.sel, a.curr.Units, a.catalog)))
+	case actReclaim:
+		in.setMode(armIf(modeReclaim, len(reclaimers(in.sel, a.curr.Units, a.catalog)) > 0))
 	case actSpecial:
 		in.setMode(armIf(modeSpecial, len(specialUnits(in.sel, a.curr.Units, a.catalog)) > 0))
 	case actDelete:
@@ -498,15 +506,6 @@ func (a *App) drawSelectionOverlay() {
 		rl.DrawText(msg, x, int32(mouse.Y)+16, 16, col)
 	}
 	if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
-		col := attackColor
-		switch m {
-		case modeMove:
-			col = orderMoveColor
-		case modePatrol:
-			col = orderPatrolColor
-		case modeSpecial:
-			col = orderSpecialColor
-		}
-		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
+		rl.DrawText(modeHint(m), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(m))
 	}
 }

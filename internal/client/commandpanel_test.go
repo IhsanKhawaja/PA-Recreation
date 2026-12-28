@@ -33,7 +33,7 @@ func hudBottomFor(sh float64) float64 { return sh - 40 }
 // The panel shows each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P", "D"}
+	want := []string{"Q", "A", "P", "C", "D"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -201,5 +201,50 @@ func TestSpecialCommand(t *testing.T) {
 	}
 	if _, ok := specialCommand(1, selection{1}, units, cat, nil, 0, spot, false); ok {
 		t.Error("a click off the planet fires nothing")
+	}
+}
+
+// Reclaim (R6): the button is there for builders, the circle and a right click
+// on a wreck reach the builders only, and the rest of the selection moves.
+func TestReclaimCommands(t *testing.T) {
+	cat := map[protocol.DefID]protocol.DefInfo{}
+	for _, d := range defs.Catalog() {
+		cat[d.ID] = d
+	}
+	units := []protocol.UnitState{
+		{ID: 1, Def: defs.Commander, Owner: 1, Body: 1, Built: 1},
+		{ID: 2, Def: defs.VehicleTank, Owner: 1, Body: 1, Built: 1},
+		{ID: 3, Def: defs.BotFabricator, Owner: 1, Body: 1, Built: 1},
+		{ID: 4, Def: defs.BotFactory, Owner: 1, Body: 1, Built: 1},
+	}
+	labels := func(sel selection) (s string) {
+		for _, b := range buttonsFor(sel, units, cat) {
+			s += b.label + " "
+		}
+		return s
+	}
+	for _, c := range []struct {
+		sel  selection
+		want string
+	}{{selection{1}, "Move Attack Patrol Reclaim Uber Cannon "}, {selection{2, 4}, "Move Attack Patrol "}, {selection{2, 3}, "Move Attack Patrol Reclaim "}} {
+		if got := labels(c.sel); got != c.want {
+			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
+		}
+	}
+	spot := mathx.V3(0, 500, 0)
+	c, ok := reclaimCommand(1, selection{2, 3, 4}, units, cat, 1, spot, 40, true)
+	if !ok || c.Kind != protocol.CmdReclaim || len(c.Units) != 1 || c.Units[0] != 3 || c.Radius != 40 || !c.Append {
+		t.Errorf("circle: %+v, %v", c, ok)
+	}
+	if _, ok := reclaimCommand(1, selection{2}, units, cat, 1, spot, 40, false); ok {
+		t.Error("a tank can't reclaim")
+	}
+	tgt := rightClickTarget{wreck: 99, ground: true, body: 1, pos: spot}
+	kind, cmds := rightClickCommands(1, selection{2, 3}, units, cat, tgt, false, false)
+	if kind != rcReclaim || len(cmds) != 2 || cmds[0].Target != 99 || cmds[0].Units[0] != 3 || cmds[1].Kind != protocol.CmdMove || cmds[1].Units[0] != 2 {
+		t.Errorf("right click: %v %+v", kind, cmds)
+	}
+	if kind, _ := rightClickCommands(1, selection{2}, units, cat, tgt, false, false); kind != rcMove {
+		t.Errorf("right click with a tank: %v, want a move", kind)
 	}
 }

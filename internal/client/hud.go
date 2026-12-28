@@ -39,6 +39,7 @@ const (
 	actDelete        // ask to delete the selected own structures (G9)
 	actMove          // the next ground click is a move (G14)
 	actPatrol        // the next ground press-and-drag is a patrol (G14)
+	actReclaim       // the next ground press-and-drag is a circle to reclaim (R6)
 	actSpecial       // the next click fires the special weapon there (R3)
 )
 
@@ -56,7 +57,7 @@ type action struct {
 // first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
 	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
-		ActMove: actMove, ActPatrol: actPatrol, ActSpecial: actSpecial},
+		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActSpecial: actSpecial},
 }
 
 // contextStack lists the active contexts, most specific first.

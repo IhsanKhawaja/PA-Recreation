@@ -1396,6 +1396,19 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Dropped:** the five-point shortcut for shadows from the fifth fix. It gained nothing on the Mac and made shadows one texel wide a little grainier.
 - **Steering:** none during the task.
 
+## 2026-12-28 - R6: wreckage and reclaiming
+- **Task:** fourth item of the Titans combat round. Ihsan had decided that wreckage stays until reclaimed.
+- **Worked:** wrecks are not units, so nothing that walks the unit list pays for them, and snapshots share one list of them until something changes. Metal from a wreck is the next tick's income, so the economy step and the resource bar needed nothing new. Drawing them is the unit's own model with the soot shader at full, tipped over and sunk.
+- **Went wrong / limits:** upright burnt bots looked like living black ones, so bots lie flat. A fresh review found AI builders stuck on wrecks out at sea, a stutter when buildings came and went over thousands of wrecks, and metal lost near full storage; all fixed, most with tests. A big battle now leaves thousands of extra models to draw; frame rates with 4,000 wrecks still have to be measured on a graphics card.
+- **Steering:** none, overnight round.
+
+## 2026-12-28 03:05 — Horde speed: unit lights and grass off the drawing's core
+- **Session/branch:** client/horde-lights (cloud thread)
+- **What was built:** The pools of light around units go through `decalCrowd`, which builds them on several cores, like the rings of a selected army. The grass and pebbles around the camera's focus are looked for in the background (`lookprops.go`); the last ones stay until the next are ready. Recordings and screenshots still wait for them, so they give the same pictures every time.
+- **What worked:** Stills of the titan and the small-unit battle are the same to the pixel as before. On the Mac the grass search was the worst moment left in High's frames: up to 7 ms at once whenever the camera had moved 6 units.
+- **What went wrong:** Lighter models for big armies (#169) were built and dropped: after the texture fix (#171) the graphics card has time to spare, and models that keep every light and stripe hardly get lighter.
+- **How I steered / corrected the agent:** —
+
 ## 2026-12-28 - AI-3: sieges, storage and stockpiles
 - **Task:** second and third item of the overnight AI round: artillery against turrets, and storage when metal is near its cap.
 - **Sieges:** built and thrown away. Lobbers shot turrets from out of reach while the rest waited outside their range. Against a commander behind 6, 16 or 40 Laser Towers (20 seeds each) it lost as many units as the plain attack (10 / 7 / 7 against 9 / 8 / 6) and won no more games. Attack-moving Lobbers already stop at 140, towers reach 110. `TestAIBreaksAFort` keeps that true.

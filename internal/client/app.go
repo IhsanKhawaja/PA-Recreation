@@ -170,6 +170,8 @@ type App struct {
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	blipPos    []mathx.Vec3                        // scratch: this frame's radar blips (blips.go, R5)
 	ghosts     []ghostView                         // this frame's ghosts of enemy structures (ghosts.go, G8)
+	wrecks     wreckScene                          // wreckage (wrecks.go, R6)
+	hoverWreck *wreckView                          // the wreck under the cursor when nothing else is, for this frame
 	hoverGhost int                                 // index into ghosts under the cursor (no unit hovered), -1 if none
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
@@ -570,7 +572,7 @@ func hoverPicks(systemView, menu bool) bool { return !systemView && !menu }
 // body is picked, so ground orders and placement always target it.
 func (a *App) updateHover(alpha float64) {
 	a.hover = hoverInfo{}
-	a.hoverUnit, a.hoverGhost = -1, -1
+	a.hoverUnit, a.hoverGhost, a.hoverWreck = -1, -1, nil
 	if !hoverPicks(a.sys.on, a.menuOn()) {
 		return
 	}
@@ -596,6 +598,8 @@ func (a *App) updateHover(alpha float64) {
 		a.hoverUnit = i
 	} else if i, t := a.pickGhost(origin, nd); i >= 0 && t < bestDist {
 		a.hoverGhost = i // ghosts.go (G8): hover info only
+	} else if a.hover.ok {
+		a.hoverWreck = a.pickWreck(a.hover.planet.body, a.bodyPos(a.focus, alpha), a.hover.local)
 	}
 }
 
@@ -607,6 +611,7 @@ func (a *App) draw(alpha float64) {
 	high := a.lookOn() && a.look.q == QualityHigh
 	a.markTinyModels()
 	a.cullUnits(alpha)
+	a.updateWrecks()
 	if a.lookOn() {
 		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer
 		defer func() { a.unitR.look = nil }()
@@ -647,6 +652,9 @@ func (a *App) draw(alpha float64) {
 		}
 		if !a.skips("units") {
 			a.drawUnits()
+			if !a.lookOn() {
+				a.drawWrecks(alpha)
+			}
 		}
 		a.perf.lap(perfBodies)
 		if a.lookOn() {
@@ -721,6 +729,8 @@ func (a *App) draw(alpha float64) {
 		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
 	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
 		rl.DrawText(describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate), 12, 102, 18, rl.LightGray)
+	} else if a.hoverWreck != nil {
+		rl.DrawText(a.describeWreck(a.hoverWreck), 12, 102, 18, rl.LightGray)
 	}
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()

@@ -27,6 +27,7 @@ const (
 	modeMove
 	modeAttack
 	modePatrol
+	modeReclaim // R6: a press-and-drag circle, like a patrol
 	modeSpecial // R3: fire the special weapon at an enemy or a point on the ground
 )
 
@@ -43,7 +44,8 @@ var commandButtons = []cmdButton{
 	{"Move", ActMove, actMove, modeMove},
 	{"Attack", ActAttackMove, actAttackMove, modeAttack},
 	{"Patrol", ActPatrol, actPatrol, modePatrol},
-	{"Uber Cannon", ActSpecial, actSpecial, modeSpecial}, // last: only shown for units that have one
+	{"Reclaim", ActReclaim, actReclaim, modeReclaim},     // only shown for builders
+	{"Uber Cannon", ActSpecial, actSpecial, modeSpecial}, // only shown for units that have one
 }
 
 // Command panel geometry, in pixels.
@@ -72,6 +74,14 @@ func commandPanelRects(n int, sw, sh float64) []screenRect {
 		out[i] = screenRect{Min: screenPt{x, top}, Max: screenPt{x + cmdBtnW, top + cmdBtnH}}
 	}
 	return out
+}
+
+// buttonsFor are the panel's buttons for a selection.
+func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []cmdButton {
+	return slices.DeleteFunc(slices.Clone(commandButtons), func(b cmdButton) bool {
+		return b.mode == modeSpecial && len(specialUnits(sel, units, catalog)) == 0 ||
+			b.mode == modeReclaim && len(reclaimers(sel, units, catalog)) == 0
+	})
 }
 
 // commandPanelShown reports whether the selection has something the panel's
@@ -167,6 +177,8 @@ func modeHint(m orderMode) string {
 		return "ATTACK-MOVE: click a target point (Esc cancels)"
 	case modePatrol:
 		return "PATROL: press and drag a circle (Esc cancels)"
+	case modeReclaim:
+		return "RECLAIM: click wreckage, or press and drag a circle (Esc cancels)"
 	case modeSpecial:
 		return "UBER CANNON: click an enemy or a spot (Esc cancels)"
 	}
