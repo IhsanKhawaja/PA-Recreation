@@ -118,7 +118,7 @@ all done in 597 s, in /Users/ihsankhawaja/Movies/Orbitfall trailer
 exit 0
 
 --- notes from the Mac session ---
-commit: d7ca3cd1157ab14122ec38dcd71a66f0945aed34 (film/trailer), separate worktree; ffmpeg 8 installed with Homebrew for this run (it was missing)
+commit: d7ca3cd1157ab14122ec38dcd71a66f0945aed34 (film/trailer), separate worktree; ffmpeg 9.1 installed with Homebrew for this run (it was missing)
 started 19:18 UTC 28 Dec 2026; first shot (01-planet) took 12 s; all 28 shots filmed in 301 s; whole run with the three encodes 597 s; exit 0
 every shot came out at 1920x1080, 120 fps, with the frame count it asked for; no shot failed or was refilmed
 on screen: nothing playing up that I could see. I looked at one frame of 01-planet and at a sheet of one frame every 8 s of the 720p cut: titles, HUD shots, unit-class captions, the nuke white-out and the ORBITFALL end card all look right
