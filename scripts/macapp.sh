@@ -88,6 +88,8 @@ cat >"$plist" <<EOF
 	<string>en</string>
 	<key>OrbitfallCommit</key>
 	<string>$commit</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Orbitfall connects to the games of the people you play with, also in your own network.</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.strategy-games</string>
 	<key>LSMinimumSystemVersion</key>

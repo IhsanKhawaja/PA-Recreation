@@ -203,7 +203,7 @@ func (a *App) pauseInput() {
 		if !left {
 			return
 		}
-		items := pauseItems(a.cfg.Restart != nil)
+		items := a.pauseItems()
 		i := hitRow(pauseMenuRects(items, sw, sh), mouse)
 		if i < 0 || !items[i].enabled {
 			return
@@ -217,6 +217,10 @@ func (a *App) pauseInput() {
 			a.restartReq = true // Run restarts after input, then closes the menu
 		case pauseQuit:
 			a.quit = true
+		case pauseAll:
+			if a.net != nil {
+				a.net.net.Pause(a.net.net.Status().Paused == "")
+			}
 		case pauseMainMenu:
 			a.pause.screen = menuClosed
 			a.returnToMenu() // mainmenu.go (G11)
@@ -316,12 +320,16 @@ func (a *App) drawPauseMenu() {
 		return
 	}
 	mouse := mousePt()
-	items := pauseItems(a.cfg.Restart != nil)
+	items := a.pauseItems()
 	rects := pauseMenuRects(items, sw, sh)
 	title := screenRect{Min: screenPt{0, rects[0].Min.Y - 90}, Max: screenPt{sw, rects[0].Min.Y - 40}}
-	drawCentered(title, "PAUSED", 48, rl.RayWhite)
+	head, line := "PAUSED", fmt.Sprintf("tick %d  -  %s: resume", a.curr.Tick, keyName(a.keys.Key(ActMenu)))
+	if a.net != nil {
+		head, line = a.net.pauseHead(keyName(a.keys.Key(ActMenu)))
+	}
+	drawCentered(title, head, 48, rl.RayWhite)
 	sub := screenRect{Min: screenPt{0, title.Max.Y}, Max: screenPt{sw, title.Max.Y + 24}}
-	drawCentered(sub, fmt.Sprintf("tick %d  -  %s: resume", a.curr.Tick, keyName(a.keys.Key(ActMenu))), 16, menuDimText)
+	drawCentered(sub, line, 16, menuDimText)
 	tip := ""
 	for i, it := range items {
 		r := rects[i]

@@ -12,9 +12,6 @@ import (
 // raylib calls) so it can be unit tested with a fake projection; input.go
 // reads raylib input and calls into it.
 
-// localPlayer is the player this client controls. Fixed until there is a lobby.
-const localPlayer protocol.PlayerID = 1
-
 // dragThreshold is how far (pixels) the mouse must move with the left button
 // held before a click becomes a box select.
 const dragThreshold = 6.0

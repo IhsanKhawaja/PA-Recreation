@@ -226,10 +226,43 @@ func (a *App) recordFrame() bool {
 	if a.cfg.RecordDir == "" {
 		return false
 	}
+	name := fmt.Sprintf("f%05d.png", a.frameNo)
+	if a.net != nil && a.net.began {
+		name = fmt.Sprintf("m%06d.png", a.net.frames) // the same frame has the same name on every computer
+	}
 	img := rl.LoadImageFromScreen()
-	rl.ExportImage(*img, filepath.Join(a.cfg.RecordDir, fmt.Sprintf("f%05d.png", a.frameNo)))
+	rl.ExportImage(*img, filepath.Join(a.cfg.RecordDir, name))
 	rl.UnloadImage(img)
 	return a.frameNo >= a.cfg.ScreenshotFrames
+}
+
+// offFilm counts the frames of a match with other people that is being
+// recorded, and reports whether this one is left out.
+func (a *App) offFilm() bool {
+	if a.cfg.RecordDir == "" || a.net == nil || !a.net.began {
+		return false
+	}
+	a.net.frames++
+	if a.cfg.RecordTicks == nil {
+		return false
+	}
+	for _, r := range a.cfg.RecordTicks {
+		if t := a.curr.Tick; t >= r[0] && t < r[1] {
+			return false
+		}
+	}
+	return true
+}
+
+// drawCursor is the mouse for recordings, which otherwise don't show it.
+func (a *App) drawCursor() {
+	if a.cfg.RecordDir == "" || a.cfg.RecordTicks == nil {
+		return
+	}
+	m := rl.GetMousePosition()
+	at := func(x, y float32) rl.Vector2 { return rl.Vector2{X: m.X + x, Y: m.Y + y} }
+	rl.DrawTriangle(at(-2, -4), at(-2, 23), at(18, 15), rl.Black)
+	rl.DrawTriangle(at(0, 0), at(0, 18), at(13, 13), rl.White)
 }
 
 // LookFrame is the frame staged look scenes are laid out in: up, and the way

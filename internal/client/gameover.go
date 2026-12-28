@@ -32,11 +32,19 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	case s.GameOver && s.Winner == me:
 		return gameOverBanner{"VICTORY", won, rl.NewColor(110, 220, 120, 255)}, true
 	case s.GameOver:
-		return gameOverBanner{"DEFEAT", fmt.Sprintf("your commander was destroyed - player %d wins", s.Winner), rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", "your commander was destroyed - " + winner(s.Winner) + " wins", rl.NewColor(235, 85, 70, 255)}, true
 	case found && !p.Alive:
 		return gameOverBanner{"DEFEAT", "your commander was destroyed", rl.NewColor(235, 85, 70, 255)}, true
 	}
 	return gameOverBanner{}, false
+}
+
+// winner is a player's name inside a sentence.
+func winner(id protocol.PlayerID) string {
+	if n := playerNames[id]; n != "" {
+		return n
+	}
+	return fmt.Sprintf("player %d", id)
 }
 
 // gameOverBandH is the height of the game-over band, centered on the screen.
@@ -59,7 +67,7 @@ func gameOverKills(s protocol.Snapshot) []killEntry {
 			noun = "kill"
 		}
 		out = append(out, killEntry{
-			text: fmt.Sprintf("Player %d: %d %s", p.ID, p.Kills, noun),
+			text: fmt.Sprintf("%s: %d %s", playerName(p.ID), p.Kills, noun),
 			col:  teamColors[int(p.ID)%len(teamColors)],
 		})
 	}
@@ -98,11 +106,11 @@ func spectatorKey(acts []Action, canRestart bool) spectatorAction {
 
 // gameOverHint is the key help line under the game-over banner.
 func gameOverHint(canRestart bool, keys ActionMap) string {
-	menu := keyName(keys.Key(ActMenu)) + ": menu (restart / quit)"
+	menu, look := keyName(keys.Key(ActMenu))+": menu", "   arrows / middle-drag / scroll: look around"
 	if canRestart {
-		return keyName(keys.Key(ActConfirm)) + " to restart   " + menu + "   arrows / middle-drag / scroll: look around"
+		return keyName(keys.Key(ActConfirm)) + " to restart   " + menu + " (restart / quit)" + look
 	}
-	return menu + "   arrows / middle-drag / scroll: look around"
+	return menu + look
 }
 
 // enterSpectator drops everything that could still issue orders: the
@@ -140,7 +148,7 @@ func (a *App) drawGameOver() {
 	center(b.title, bandY+22, 72, b.col)
 	center(b.sub, bandY+104, 22, rl.RayWhite)
 	drawKillTally(gameOverKills(a.curr), int32(sw)/2, bandY+136, 20)
-	center(gameOverHint(a.cfg.Restart != nil, a.keys), bandY+166, 18, rl.Gray)
+	center(gameOverHint(a.canRestart(), a.keys), bandY+166, 18, rl.Gray)
 }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap

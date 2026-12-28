@@ -97,6 +97,7 @@ const (
 	pauseSave
 	pauseLoad
 	pauseMainMenu
+	pauseAll // online: the match stands still for everybody, or goes on
 )
 
 // pauseItem is one pause menu button.
@@ -122,6 +123,25 @@ func pauseItems(canRestart bool) []pauseItem {
 		{pauseSave, "Save Game", false, "coming soon"},
 		{pauseLoad, "Load Game", false, "coming soon"},
 		{pauseMainMenu, "Main Menu", true, ""},
+	}
+}
+
+// onlinePauseItems are the buttons in a match with other people, which goes on
+// behind the menu unless somebody pauses it.
+func onlinePauseItems(paused, host, over bool) []pauseItem {
+	hold, leave := "Pause Match", "Leave Match"
+	if paused {
+		hold = "Go On"
+	}
+	if host && !over {
+		leave = "End Match for All"
+	}
+	return []pauseItem{
+		{pauseResume, "Back to the Match", true, ""},
+		{pauseSettings, "Settings", true, ""},
+		{pauseAll, hold, !over, "the match is over"},
+		{pauseMainMenu, leave, true, ""},
+		{pauseQuit, "Quit to Desktop", true, ""},
 	}
 }
 

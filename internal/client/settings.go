@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 )
 
 // Settings are the player's client-side preferences (U1). They are saved as
@@ -17,6 +19,7 @@ type Settings struct {
 	Graphics GraphicsSettings `json:"graphics"`
 	Audio    AudioSettings    `json:"audio"`
 	Gameplay GameplaySettings `json:"gameplay"`
+	Online   OnlineSettings   `json:"online"`
 	// Keys is the action map by action name -> key name (actionmap.go).
 	Keys map[string]string `json:"keys"`
 }
@@ -57,6 +60,12 @@ type GameplaySettings struct {
 	PlayerColors string `json:"player_colors"` // playerColors* constants (teamcolors.go)
 }
 
+// OnlineSettings: matches with other people.
+type OnlineSettings struct {
+	Name         string `json:"name"`                    // what the others see
+	MeetingPoint string `json:"meeting_point,omitempty"` // a server of one's own for join codes; "" = the game's
+}
+
 // Health bar modes.
 const (
 	healthBarsDamaged  = "damaged"  // damaged or selected units (the pre-U1 behavior)
@@ -88,6 +97,7 @@ var (
 		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},
+		Online:   OnlineSettings{Name: "Player"},
 	}
 )
 
@@ -137,6 +147,7 @@ func (s *Settings) normalize() {
 	if !slices.Contains(playerColorSets, s.Gameplay.PlayerColors) {
 		s.Gameplay.PlayerColors = d.Gameplay.PlayerColors
 	}
+	s.Online.Name = netplay.CleanName(s.Online.Name)
 	// Round-trip the keys through the action map: unknown names drop out,
 	// missing or invalid ones get their defaults.
 	s.Keys = ActionMapFrom(s.Keys).Export()

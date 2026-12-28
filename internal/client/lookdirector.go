@@ -42,7 +42,11 @@ const (
 )
 
 func (a *App) direct(alpha float64) {
-	if !a.cfg.DemoMatch {
+	film := a.cfg.FilmFrom > 0 && a.net != nil && a.net.began && a.curr.Tick >= a.cfg.FilmFrom && !a.curr.GameOver
+	if !film && a.cfg.FilmFrom > 0 {
+		a.lookCam = nil
+	}
+	if !a.cfg.DemoMatch && !film {
 		return
 	}
 	if a.director == nil {
