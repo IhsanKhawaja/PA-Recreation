@@ -15,6 +15,9 @@
 // home out to fight them, and a serious attack recalls the waves. The
 // commander stays home building.
 //
+// Sieges (AI-3, siege.go): artillery takes turrets down from out of their
+// reach while the rest of the wave waits.
+//
 // Air and naval (T9b): an air factory once the economy is established, and
 // a naval factory only where the sea reaches the enemy. Bombers join waves;
 // fighters (air only) stay home and answer air threats, and every factory
@@ -86,9 +89,11 @@ const (
 	waveStepMetal  = 1000.0
 	minWaveCap     = 1000.0
 	waveIncome     = 60.0
-	wantFabs       = 2 // fabricators per AI (the commander builds too)
-	maxFactories   = 6
-	minFactories   = 2 // built unconditionally; more only while metal piles up
+	wantFabs       = 2     // fabricators per AI (the commander builds too)
+	maxFactories   = 6     // land factories, more only for income above what these spend (factoryCap)
+	stockTime      = 120.0 // a stockpile above the usual capacity should be spent in this many seconds
+	maxStorage     = 1     // metal storages, built when metal would go to waste
+	minFactories   = 2     // built unconditionally; more only while metal piles up
 
 	// assistDist is the shared placement rule's: an order this close to an
 	// unfinished structure of the same def and owner joins it rather than overlapping.
@@ -235,6 +240,11 @@ type wave struct {
 	stopAt uint64       // tick the first units reached that stop (0 = not yet)
 	holdAt uint64       // tick the wave gathered there but was too weak to go on (0 = it isn't waiting for more)
 	goal   mathx.Vec3   // where the route leads
+
+	// Sieges (siege.go).
+	siege     protocol.EntityID   // the turret it is taking down (0 = none)
+	siegeAt   uint64              // since when
+	siegeSkip []protocol.EntityID // turrets that held out for siegeMax: attacked by everyone
 }
 
 // strength is a group's fighting value: total health times total damage per
@@ -741,7 +751,8 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 // when it runs short, farther extractors, a second factory, an air factory
 // and a naval factory once the economy is established (air sooner if the
 // enemy has armed air; naval only where the sea reaches the enemy), more
-// land factories while metal piles up, a few turrets. Extractors must be
+// land factories while metal piles up, a metal storage when it would go to
+// waste, a few turrets. Extractors must be
 // within leash of the base.
 func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, mathx.Vec3, bool) {
 	extractors := p.count(defs.MetalExtractor)
@@ -762,12 +773,13 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.EnergyPlant, energyTight, 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
+		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
 		{defs.MetalExtractor, true, spotRadius},
 		{defs.VehicleFactory, factories < minFactories, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
 		{launcher, noLauncher && p.orbitReady() && floating, 0},
-		{defs.VehicleFactory, factories < maxFactories && floating, 0},
+		{defs.VehicleFactory, factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < maxTurrets, 0},
 	}
 	for _, step := range plan {
@@ -917,11 +929,10 @@ func (p *Player) wantEnergy() bool {
 			soon += d.Production.Energy
 		}
 	}
-	if p.enrg.Income+soon < float64(energyRatio*p.metal.Income) {
+	if p.enrg.Income+soon < float64(energyRatio*p.budget()) {
 		return true
 	}
-	stalled := p.enrg.Stored < float64(energyLow*p.enrg.Capacity) && p.enrg.Demand > p.enrg.Income
-	return stalled && soon == 0
+	return p.energyStalled() && soon == 0
 }
 
 // orbitAfter extractors, minFactories land factories and orbitIncome metal
@@ -933,8 +944,53 @@ func (p *Player) orbitReady() bool {
 		p.metal.Income >= orbitIncome
 }
 
-// floating reports whether metal is piling up: over half of storage.
-func (p *Player) floating() bool { return p.metal.Stored > 0.5*p.metal.Capacity }
+// floating reports whether metal is piling up: over half of the usual capacity.
+func (p *Player) floating() bool { return p.metal.Stored > float64(0.5*p.usualCap()) }
+
+// usualCap is the metal capacity the thresholds here are fractions of: the
+// commander's own storage. A Metal Storage adds 13 times as much, which
+// would put half of capacity out of reach.
+func (p *Player) usualCap() float64 {
+	return min(p.metal.Capacity, defs.Get(defs.Commander).Storage.Metal)
+}
+
+// nearCap reports whether metal is about to go to waste. A stockpile above
+// capacity doesn't count: it is being spent, and storage wouldn't save it.
+func (p *Player) nearCap() bool {
+	m := p.metal
+	return m.Stored > float64(0.9*m.Capacity) && m.Stored <= m.Capacity && m.Income > m.Demand
+}
+
+// budget is the metal per second the AI can spend: its income, and what it
+// has stored above the usual capacity spread over stockTime.
+// The stockpile counts once the first factories stand: before that the power
+// plants for it would only delay them.
+func (p *Player) budget() float64 {
+	if p.mine[defs.BotFactory]+p.mine[defs.VehicleFactory] < minFactories {
+		return p.metal.Income
+	}
+	return p.metal.Income + max(0, p.metal.Stored-p.usualCap())/stockTime
+}
+
+// factoryCap is how many land factories the AI builds while metal piles up:
+// maxFactories, plus what it takes to spend the budget that those and the air
+// and naval factories can't. While energy is short, more factories would only
+// slow the others down.
+func (p *Player) factoryCap() int {
+	if p.energyStalled() {
+		return maxFactories
+	}
+	rate := defs.Get(defs.VehicleFactory).BuildRate
+	busy := maxFactories + p.count(defs.AirFactory) + p.count(defs.NavalFactory)
+	spare := p.budget() - float64(rate*float64(busy))
+	return maxFactories + int(max(0, spare)/rate)
+}
+
+// energyStalled reports whether energy storage has run dry with demand above
+// income.
+func (p *Player) energyStalled() bool {
+	return p.enrg.Stored < float64(energyLow*p.enrg.Capacity) && p.enrg.Demand > p.enrg.Income
+}
 
 // orbitThreat reports whether enemy orbital units threaten the AI: it has
 // strike units that can hit the AI's surface units, or armed orbital units
@@ -1048,7 +1104,7 @@ func (p *Player) urgent() bool {
 // The flow economy slows every build by the same factor when metal runs out,
 // so a counter-launcher competing with six factories crawls (~7% speed). The
 // hold starts when an urgent build is underway, metal demand exceeds income
-// and storage is below holdLow; it ends when storage is back above holdHigh
+// and storage is below holdLow (of the usual capacity); it ends when storage is back above holdHigh
 // (the urgent build then runs at full speed) or nothing urgent is left. The
 // gap keeps it from flapping. Holding only stops new queue orders, so it
 // sends no commands of its own.
@@ -1056,9 +1112,9 @@ func (p *Player) updateHold() {
 	switch m := p.metal; {
 	case !p.urgent():
 		p.hold = false
-	case m.Stored >= holdHigh*m.Capacity:
+	case m.Stored >= float64(holdHigh*p.usualCap()):
 		p.hold = false
-	case m.Stored < holdLow*m.Capacity && m.Demand > m.Income:
+	case m.Stored < float64(holdLow*p.usualCap()) && m.Demand > m.Income:
 		p.hold = true
 	}
 }
@@ -1560,10 +1616,18 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		if w.raid {
 			t, _ = p.enemy(w.target)
 		}
-		n, _, center := p.members(w.n)
+		n, power, center := p.members(w.n)
 		if n == 0 {
 			continue
 		}
+		if turret, ok := p.siegeTarget(w, power, center, t.pos); ok {
+			if w.siege != turret.id || p.tick < w.siegeAt+siegeMax {
+				cmds = p.siege(cmds, w, turret, center)
+				continue
+			}
+			w.siegeSkip = append(w.siegeSkip, turret.id)
+		}
+		w.siege = 0
 		// A wave waiting for backup stays where it is, whatever its target
 		// does; it gets a new route once it goes on.
 		if dist(t.pos, w.goal) > rerouteDist && w.holdAt == 0 {

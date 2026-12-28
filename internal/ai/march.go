@@ -32,6 +32,7 @@ const (
 	holdMax     = 180 * 20 // ... or after waiting this long at a stop for the next waves (ticks)
 	brokenRatio = 0.4      // a wave below this share of the strength of the enemies around it is broken
 	brokenRange = 250.0    // ... within this distance
+	turretSlack = 30.0     // a turret reaches a wave whose center is this far outside its range: some units are closer. Less than siegeGap: a wave at its siege line isn't losing
 )
 
 // goalWalk is the land walk from every cell to a goal cell.
@@ -259,13 +260,17 @@ func (p *Player) fallBack(w wave, cmds *[]protocol.Command) bool {
 // broken reports whether wave w is losing: badly outmatched by the enemies
 // around it (brokenRatio), or weaker than them with less than half of the
 // units left that it had at its last stop. A wave that is winning goes on,
-// however few are left.
+// however few are left. Turrets count only when they can reach it: a wave with
+// artillery can stand off and take them down (siege.go).
 func (p *Player) broken(w wave) bool {
 	n, power, center := p.members(w.n)
 	if n == 0 {
 		return false
 	}
-	foes := p.foesNear(center, brokenRange).value()
+	foes := p.unitsNear(center, brokenRange)
+	p.addTurrets(&foes, func(t contact) bool {
+		return dist(t.pos, center) <= defs.Get(t.def).Weapon.Range+turretSlack
+	})
 	v := power.value()
-	return v < float64(brokenRatio*foes) || 2*n < w.size && v < foes
+	return v < float64(brokenRatio*foes.value()) || 2*n < w.size && v < foes.value()
 }
