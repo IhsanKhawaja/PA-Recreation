@@ -26,7 +26,6 @@ type planetMesh struct {
 	surface   []float64      // smooth surface radius per cell: max(height, sea level)
 	tiles     *tileSurface   // the rendered surface (decals, picking, unit lift)
 	cellCol   [][3]uint8     // band color per cell
-	outlines  bool           // tile outlines shown (Settings.Graphics.TileOutlines)
 	fog       *fogMask       // local team's visibility, for fog shading (fog.go, G7); nil until the first update
 	vision    *visionOutline // selected units' sight outline cache (visionoutlinedraw.go, V9)
 	liftHint  int32          // last cell liftLocal landed in: speeds up the next unit's lookup
@@ -36,8 +35,8 @@ type planetMesh struct {
 // newPlanetMesh builds and uploads the mesh. It must run after the window is
 // open. moon greys the land (moonLand) so a moon is easy to tell from the
 // home planet.
-func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool, outlines bool) *planetMesh {
-	pm := &planetMesh{body: td.Body, terrain: td, outlines: outlines, decalHint: -1, liftHint: -1}
+func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh {
+	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1, liftHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
 	pm.surface = make([]float64, len(td.Cells))
 	for i, h := range td.Heights {
@@ -49,7 +48,7 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool, outlines boo
 	for i := range pm.chunks {
 		ch := &pm.chunks[i]
 		cols := make([]uint8, 4*len(ch.cell))
-		tileColors(cols, ch, pm.cellCol, nil, outlines)
+		tileColors(cols, ch, pm.cellCol, nil)
 		pm.colors = append(pm.colors, cols)
 		// Upload from a standalone Mesh: cgo checks the whole allocation
 		// behind the pointer, and a Mesh inside planetMesh would sit next to
@@ -62,43 +61,41 @@ func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool, outlines boo
 			Colors:        &cols[0],
 			Indices:       &ch.indices[0],
 		}
-		rl.UploadMesh(mesh, true) // dynamic: fog and outlines rewrite the colors
+		rl.UploadMesh(mesh, true) // dynamic: fog rewrites the colors
 		pm.meshes = append(pm.meshes, *mesh)
 	}
 	pm.material = newBorrowedMaterial(l.plain)
 
-	pad := chassisShape{mesh: meshCylinder, local: scaleAffine(1, 0.6, 1, mathx.Vec3{})}
-	for _, c := range td.MetalSpots {
-		d := td.Cells[c]
-		ground, _, _ := pm.tiles.at(d, c) // the tile center: on the face
-		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
-	}
+	pm.placeMetal()
 	return pm
 }
 
-// recolor rewrites every chunk's vertex colors (fog, outlines) and uploads
-// them (buffer 3 of the mesh).
+// placeMetal stands the metal spot markers on the drawn ground.
+func (pm *planetMesh) placeMetal() {
+	pm.metal = pm.metal[:0]
+	pad := chassisShape{mesh: meshCylinder, local: scaleAffine(1, 0.6, 1, mathx.Vec3{})}
+	for _, c := range pm.terrain.MetalSpots {
+		d := pm.terrain.Cells[c]
+		ground, _, _ := pm.tiles.at(d, c) // the tile center: on the face
+		pm.metal = append(pm.metal, instanceTransform(pad, ground, d, mathx.Vec3{}, 6, 1))
+	}
+}
+
+// recolor rewrites every chunk's vertex colors for the fog and uploads them
+// (buffer 3 of the mesh).
 func (pm *planetMesh) recolor() {
 	var visible []bool
 	if pm.fog != nil {
 		visible = pm.fog.visible
 	}
 	for i := range pm.chunks {
-		tileColors(pm.colors[i], &pm.chunks[i], pm.cellCol, visible, pm.outlines)
+		tileColors(pm.colors[i], &pm.chunks[i], pm.cellCol, visible)
 		rl.UpdateMeshBuffer(pm.meshes[i], 3, pm.colors[i], 0)
 	}
 }
 
 // applyFog reshades the terrain for the current fog mask.
 func (pm *planetMesh) applyFog() { pm.recolor() }
-
-// setOutlines turns the tile outlines on or off (a color-only change).
-func (pm *planetMesh) setOutlines(on bool) {
-	if on != pm.outlines {
-		pm.outlines = on
-		pm.recolor()
-	}
-}
 
 // liftLocal moves a planet-local unit position (snapped by the sim to the
 // smooth surface) radially onto the drawn tiles.

@@ -59,6 +59,7 @@ type chunk struct {
 	mesh      int
 	owner     int
 	seed      float32
+	stone     bool // a bit of a boulder, not of a machine
 }
 
 // lamp is a short-lived light.
@@ -104,8 +105,8 @@ type lookFX struct {
 	puffs    []puff
 	chunks   []chunk
 	lamps    []lamp
-	chunkM   [3]lookMesh
-	chunkMat [3][len5][]rl.Matrix
+	chunkM   [4]lookMesh // three bits of machine, and a stone
+	chunkMat [4][len5][]rl.Matrix
 	shots    map[protocol.ProjectileID]shotInfo
 	mats     []rl.Matrix
 	order    []fxOrder
@@ -138,6 +139,10 @@ func (f *lookFX) load(q Quality) (err error) {
 	rl.UploadMesh(mesh, false)
 	f.quad, f.keep = *mesh, []any{pos, idx}
 	for i := range f.chunkM {
+		if i == 3 {
+			f.chunkM[i] = uploadLook(lookgen.Rock(5, lookgen.LOD2))
+			break
+		}
 		f.chunkM[i] = uploadLook(lookgen.Chunk(i))
 	}
 	return nil
@@ -583,7 +588,7 @@ func (f *lookFX) step(dt float64) {
 			if c.v.Len() < 1.5 {
 				c.v, c.w = mathx.Vec3{}, 0
 			}
-		} else if c.age < 1.2 && f.rnd() < 24*dt*f.amount {
+		} else if !c.stone && c.age < 1.2 && f.rnd() < 24*dt*f.amount {
 			f.add(puff{kind: fxSmoke, body: c.body, p: c.p, s0: c.size * 0.4, s1: c.size * 1.5, life: 0.7, col: colSmokeDark, a: 0.4})
 		}
 		bits = append(bits, c)
@@ -615,7 +620,10 @@ func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 		x.X, x.Y, x.Z = x.X.Scale(s), x.Y.Scale(s), x.Z.Scale(s)
 		x.T = a.bodyPos(c.body, alpha).Add(c.p)
 		m := toMatrix(x)
-		m.M7, m.M11 = 0.75, c.seed
+		m.M11 = c.seed
+		if !c.stone {
+			m.M7 = 0.75
+		}
 		f.chunkMat[c.mesh][c.owner] = append(f.chunkMat[c.mesh][c.owner], m)
 	}
 }

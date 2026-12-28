@@ -2,38 +2,44 @@ package lookgen
 
 import (
 	"math"
+	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Terrain is a finer, smoother version of the sim's ground mesh: every sim
-// triangle is divided k x k, rounded off and roughened a little. It never
-// strays more than about groundSlack from the sim's surface, so units still
-// stand on it. Colors are gone; each vertex carries material weights and the
-// shader mixes textures.
-
-const groundSlack = 0.55
+// Terrain is the drawn ground of the detailed look. The sim's ground is a
+// coarse mesh whose cells also decide where units may go, so straight-sided
+// coasts and stair-stepped cliffs come with it. This is a smooth surface
+// through the same heights instead: every coast and cliff stays within about
+// half a cell of where the sim has it, but bends freely. The client lifts
+// everything it draws onto it (hextiles.go), so units still stand on it.
+// Each vertex carries material weights and the climate; the shader mixes
+// textures and tints from those.
 
 // Patch is one chunk of terrain or water, small enough for 16-bit indexes.
+// Every sim triangle has Per vertices of its own in it, in one run.
 type Patch struct {
 	Pos, Nrm []float32
-	Mix      []uint8   // per vertex: dirt, stone, sand, snow (grass is the rest)
-	Aux      []float32 // per vertex: terrain: open sky 0..1, visibility; water: depth, visibility
-	Cell     []int32   // per vertex: the sim cell it belongs to, for fog
-	Bary     []float32 // per vertex: the first two of its weights in the sim triangle, for the tile borders
+	Mix      []uint8      // per vertex: dirt, stone, sand, snow (grass is the rest)
+	Aux      []float32    // per vertex: terrain: open sky 0..1, visibility; water: depth, visibility
+	Clime    []float32    // per vertex: temperature, moisture, ash, woods, each 0..1
+	Tri      []int32      // per run of vertices: the sim triangle it lies in, for fog
+	Bary     [][2]float32 // the same for every run: weights of the triangle's second and third corner
 	Idx      []uint16
 	Center   mathx.Vec3
 	Radius   float64
 }
 
-// Spot is one scattered rock or clump of grass.
+// Spot is one clump of grass or a pebble.
 type Spot struct {
 	Pos, Up mathx.Vec3
 	Turn    float64
 	Size    float64
 	Kind    int // SpotGrass or SpotRock
 	Variant int
+	Clime   Clime
 }
 
 // Spot kinds.
@@ -42,85 +48,249 @@ const (
 	SpotRock
 )
 
-// Ground weights per cell.
-type weights [5]float64 // grass, dirt, stone, sand, snow
+// Ground weights: grass, dirt, stone, sand, snow.
+type weights [5]float64
+
+// to moves share k of the weights to material m.
+func (w *weights) to(m int, k float64) {
+	for i := range w {
+		w[i] *= 1 - k
+	}
+	w[m] += k
+}
+
+const ringCells = 19 // a cell, its neighbors and theirs
 
 // Surface is the refined ground of one body.
 type Surface struct {
-	td  protocol.TerrainData
-	nrm []mathx.Vec3 // smooth normal per cell
-	w   []weights
-	ao  []float64
+	td    protocol.TerrainData
+	loc   *geo.Locator
+	moon  bool
+	k     int     // cuts per sim triangle edge
+	gap   float64 // distance between cells
+	top   float64 // highest ground
+	off   mathx.Vec3
+	warm  float64
+	ring  [][ringCells]int32
+	ao    []float64
+	mid   []float64 // per cell beside a cliff: the height halfway up it
+	edge  []float64 // 1 for those cells
+	metal []bool
+	per   int
+	pts   []mathx.Vec3 // per sim triangle: its per drawn vertices
+	nrm   []mathx.Vec3
+	clim  []Clime
+	mat   []weights
+	open  []float64
 }
 
-// NewSurface prepares td. The bands match the client's flat biome colors
-// (hextiles.go): beach, grass, hills, rock, snow by height above the sea.
-func NewSurface(td protocol.TerrainData) *Surface {
-	s := &Surface{td: td, nrm: make([]mathx.Vec3, len(td.Cells)), w: make([]weights, len(td.Cells)), ao: make([]float64, len(td.Cells))}
-	lo, hi := math.Inf(1), math.Inf(-1)
-	for _, h := range td.Heights {
-		lo, hi = math.Min(lo, h), math.Max(hi, h)
+// NewSurface prepares td, cut k times along every edge.
+func NewSurface(td protocol.TerrainData, loc *geo.Locator, moon bool, k int) *Surface {
+	n := len(td.Cells)
+	s := &Surface{td: td, loc: loc, moon: moon, k: k, ao: make([]float64, n), mid: make([]float64, n), edge: make([]float64, n), ring: make([][ringCells]int32, n), metal: make([]bool, n)}
+	for _, c := range td.MetalSpots {
+		s.metal[c] = true
 	}
-	for f := 0; f < len(td.Triangles); f += 3 {
-		a, b, c := td.Triangles[f], td.Triangles[f+1], td.Triangles[f+2]
-		n := s.vert(b).Sub(s.vert(a)).Cross(s.vert(c).Sub(s.vert(a)))
-		if n.Dot(td.Cells[a]) < 0 {
-			n = n.Scale(-1)
+	s.gap = td.Radius * math.Sqrt(4*math.Pi/float64(n)*2/math.Sqrt(3))
+	seed := 0.0
+	for i, h := range td.Heights {
+		s.top = math.Max(s.top, h)
+		if i < 64 {
+			seed += h * float64(i%7+1)
 		}
-		s.nrm[a], s.nrm[b], s.nrm[c] = s.nrm[a].Add(n), s.nrm[b].Add(n), s.nrm[c].Add(n)
 	}
-	for i := range s.nrm {
-		s.nrm[i] = s.nrm[i].Norm()
-		h := td.Heights[i]
-		t := (h - td.SeaLevel) / math.Max(hi-td.SeaLevel, 1e-9)
-		var w weights
-		switch {
-		case td.Cliff != nil && td.Cliff[i]:
-			w = weights{0.1, 0.2, 0.7}
-		case td.Water[i] || t < 0.04:
-			w = weights{3: 1}
-		case t < 0.45:
-			w = weights{0: 1}
-		case t < 0.68:
-			w = weights{0.35, 0.65}
-		case t < 0.86:
-			w = weights{1: 0.2, 2: 0.8}
-		default:
-			w = weights{2: 0.15, 4: 0.85}
+	x := int32(math.Float64bits(seed) >> 20)
+	s.off = V(Hash3(x, 1, 2)*90, Hash3(x, 3, 4)*90, Hash3(x, 5, 6)*90)
+	s.warm = (Hash3(x, 7, 8) - 0.5) * 0.16
+	step := 0.014 * td.Radius // half a terrace (sim/planet/cliffs.go)
+	for i := range td.Cells {
+		c := int32(i)
+		r := s.ring[i][:0]
+		r = append(r, c)
+		r = append(r, td.Neighbors[i]...)
+		for _, nb := range td.Neighbors[i] {
+			for _, q := range td.Neighbors[nb] {
+				if len(r) < ringCells && !slices.Contains(r, q) {
+					r = append(r, q)
+				}
+			}
 		}
-		s.w[i] = w
-		mean := 0.0
+		for len(r) < ringCells { // by the 12 five-sided cells
+			r = append(r, -1)
+		}
+		mean, mids, cnt := 0.0, 0.0, 0.0
 		for _, nb := range td.Neighbors[i] {
 			mean += td.Heights[nb]
+			if d := td.Heights[nb] - td.Heights[i]; td.Cliff != nil && math.Abs(d) > step && !td.Water[i] && !td.Water[nb] && (d > 0 && td.Cliff[nb] || d < 0 && td.Cliff[i]) {
+				mids += (td.Heights[nb] + td.Heights[i]) / 2
+				cnt++
+			}
+		}
+		if cnt > 0 {
+			s.mid[i], s.edge[i] = mids/cnt, 1
 		}
 		mean /= math.Max(float64(len(td.Neighbors[i])), 1)
-		s.ao[i] = math.Max(0.45, math.Min(1, 1-0.06*(mean-h)))
+		s.ao[i] = math.Max(0.5, math.Min(1, 1-0.045*(mean-td.Heights[i])))
 	}
+	s.bake()
 	return s
 }
 
-func (s *Surface) vert(i int32) mathx.Vec3 { return s.td.Cells[i].Scale(s.td.Heights[i]) }
-
-// point is the refined surface at barycentric (a, b, c) of triangle f.
-func (s *Surface) point(f int, a, b, c float64) (mathx.Vec3, weights, float64) {
-	t := s.td.Triangles
-	i, j, k := t[f], t[f+1], t[f+2]
-	p0, p1, p2 := s.vert(i), s.vert(j), s.vert(k)
-	p := p0.Scale(a).Add(p1.Scale(b)).Add(p2.Scale(c))
-	up := p.Norm()
-	pull := func(v, n mathx.Vec3) mathx.Vec3 { return p.Sub(n.Scale(p.Sub(v).Dot(n))) }
-	round := pull(p0, s.nrm[i]).Scale(a).Add(pull(p1, s.nrm[j]).Scale(b)).Add(pull(p2, s.nrm[k]).Scale(c))
-	var w weights
-	for m := range w {
-		w[m] = s.w[i][m]*a + s.w[j][m]*b + s.w[k][m]*c
+// ground is the shape of the land: its radius along d, how much sky it sees,
+// and how far inland it is (0 at the shore, 1 half a cell in; negative at sea).
+// near is a cell close to d.
+func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland float64) {
+	R := s.td.Radius
+	// Look a little to the side of d, by smooth noise: straight runs wander.
+	q := d.Scale(R / 46).Add(s.off)
+	w := V(Fbm(q, 3), Fbm(q.Add(V(31.4, 7.7, 2.9)), 3), Fbm(q.Add(V(-11.3, 19.1, 43.7)), 3))
+	p := d.Add(w.ProjectOnPlane(d).Scale(0.42 * s.gap / R)).Norm()
+	c := s.loc.NearestFrom(p, near)
+	reach := 1.7 * s.gap / R
+	var sum, all, land, mid, edge float64
+	var ws, hs [ringCells]float64
+	for i, x := range s.ring[c] {
+		if x < 0 {
+			break
+		}
+		t := 1 - s.td.Cells[x].Sub(p).LenSq()/(reach*reach)
+		if t <= 0 {
+			continue
+		}
+		t *= t
+		ws[i], hs[i] = t, s.td.Heights[x]
+		sum += t
+		all += t * hs[i]
+		sky += t * s.ao[x]
+		if !s.td.Water[x] {
+			land += t
+		}
+		if s.edge[x] > 0 {
+			mid += t * s.mid[x]
+			edge += t
+		}
 	}
-	lift := math.Max(-0.35, math.Min(0.35, 0.65*round.Sub(p).Dot(up)))
-	lift += 0.2 * Fbm(up.Scale(s.td.Radius*0.11), 3)
-	if w[2] > 0.05 {
-		lift += w[2] * 0.9 * Fbm(up.Scale(s.td.Radius*0.23), 4)
+	h = all / sum
+	sky /= sum
+	if edge > 0 { // by a cliff: a flat top, a flat foot and a steep face between
+		mid /= edge
+		var up, upW, lo, loW float64
+		for i, t := range ws {
+			if t == 0 {
+				continue
+			}
+			m := sstep(mid-2.5, mid+2.5, hs[i])
+			up += t * m * hs[i]
+			upW += t * m
+			lo += t * (1 - m) * hs[i]
+			loW += t * (1 - m)
+		}
+		if upW > 1e-9 && loW > 1e-9 {
+			f := upW/(upW+loW) + 0.16*Fbm(d.Scale(R/9).Add(s.off), 3)
+			g := lo/loW + (up/upW-lo/loW)*sstep(0.34, 0.66, f)
+			h += (g - h) * math.Min(1, 3*edge/sum)
+		}
 	}
-	return p.Add(up.Scale(math.Max(-groundSlack-w[2], math.Min(groundSlack+w[2], lift)))), w, s.ao[i]*a + s.ao[j]*b + s.ao[k]*c
+	// The shore runs where land and sea cells weigh the same.
+	inland = 2*land/sum - 1
+	for _, x := range s.ring[near] { // level ground under a metal deposit, for an extractor
+		if x >= 0 && s.metal[x] {
+			h += (s.td.Heights[x] - h) * sstep(15, 7, s.td.Cells[x].Dist(d)*R)
+		}
+	}
+	sea := s.td.SeaLevel
+	if a := math.Abs(inland); a < 1 {
+		by := sea + inland*4.5
+		h = by + (h-by)*sstep(0.25, 1, a)
+	}
+	if inland > 0 {
+		h = math.Max(h, sea+0.9*math.Min(inland, 0.5))
+	} else {
+		h = math.Min(h, sea+0.9*math.Max(inland, -0.5))
+	}
+	return h, sky, inland
 }
+
+// relief is the small-scale shape added on top of ground.
+func (s *Surface) relief(d mathx.Vec3, h, inland float64, cl Clime, w *weights) float64 {
+	R := s.td.Radius
+	calm := sstep(0.15, 0.9, math.Abs(inland))
+	r := 0.55 * Fbm(d.Scale(R/24).Add(s.off), 3)
+	if w[2] > 0.05 {
+		r += w[2] * 0.9 * Fbm(d.Scale(R/5), 3)
+	}
+	if dune := w[3] * cl.desert(); dune > 0.05 && inland > 0 {
+		x := d.Scale(R / 30).Add(s.off)
+		v := x.X*1.7 + x.Z*0.8 + 1.4*Noise(x.Scale(0.8))
+		v -= math.Floor(v) // long gentle backs, short steep fronts
+		r += dune * 1.5 * (sstep(0, 0.72, v) - sstep(0.72, 1, v) - 0.4)
+	}
+	return r * calm
+}
+
+// bake shapes every drawn vertex.
+func (s *Surface) bake() {
+	k, t := s.k, s.td.Triangles
+	nf := len(t) / 3
+	s.per = (k + 1) * (k + 2) / 2
+	n := nf * s.per
+	s.pts, s.nrm, s.clim, s.mat, s.open = make([]mathx.Vec3, n), make([]mathx.Vec3, n), make([]Clime, n), make([]weights, n), make([]float64, n)
+	parallel(nf, func(f int) {
+		o := f * s.per
+		c := s.td.Cells
+		for i := 0; i <= k; i++ {
+			for j := 0; i+j <= k; j++ {
+				b, g := float64(i)/float64(k), float64(j)/float64(k)
+				d := c[t[3*f]].Scale(1 - b - g).Add(c[t[3*f+1]].Scale(b)).Add(c[t[3*f+2]].Scale(g)).Norm()
+				h, sky, inland := s.ground(d, t[3*f])
+				cl := s.climate(d, h, inland)
+				w := s.cover(d, h, inland, cl)
+				h += s.relief(d, h, inland, cl, &w)
+				s.pts[o], s.clim[o], s.mat[o], s.open[o] = d.Scale(h), cl, w, sky
+				o++
+			}
+		}
+	})
+}
+
+// At is the drawn ground in sim triangle f at weights (a, b, c) of its
+// corners: a point on the small flat triangle there, and that triangle's normal.
+func (s *Surface) At(f int32, dir mathx.Vec3, w [3]float64) (p, n mathx.Vec3) {
+	k := float64(s.k)
+	b, c := mathx.Clamp(w[1], 0, 1)*k, mathx.Clamp(w[2], 0, 1)*k
+	i, j := min(int(b), s.k-1), min(int(c), s.k-1)
+	if i+j >= s.k { // on the far edge
+		if i > 0 {
+			i--
+		} else {
+			j--
+		}
+	}
+	o := int(f) * s.per
+	x, y, z := s.at(i, j), s.at(i+1, j), s.at(i, j+1)
+	if b-float64(i)+c-float64(j) > 1 && i+j+2 <= s.k {
+		x, y, z = s.at(i+1, j), s.at(i+1, j+1), s.at(i, j+1)
+	}
+	pa := s.pts[o+x]
+	n = s.pts[o+y].Sub(pa).Cross(s.pts[o+z].Sub(pa)).Norm()
+	if n.Dot(pa) < 0 {
+		n = n.Scale(-1)
+	}
+	return dir.Scale(n.Dot(pa) / math.Max(n.Dot(dir), 0.05)), n
+}
+
+// Range is the lowest and highest drawn ground.
+func (s *Surface) Range() (lo, hi float64) {
+	lo = math.Inf(1)
+	for _, p := range s.pts {
+		l := p.Len()
+		lo, hi = math.Min(lo, l), math.Max(hi, l)
+	}
+	return lo, hi
+}
+
+// at is the index of row i, column j of a triangle's vertices.
+func (s *Surface) at(i, j int) int { return i*(s.k+1) - i*(i-1)/2 + j }
 
 func patchKey(c mathx.Vec3) int {
 	ax, ay, az := math.Abs(c.X), math.Abs(c.Y), math.Abs(c.Z)
@@ -146,55 +316,26 @@ func patchKey(c mathx.Vec3) int {
 	return face*16 + q(u)*4 + q(v)
 }
 
-// Build returns the ground patches (each sim triangle cut k x k) and the
-// water patches.
-func (s *Surface) Build(k int) (land, water []Patch) {
-	t := s.td.Triangles
+// Build returns the ground patches and the water patches.
+func (s *Surface) Build() (land, water []Patch) {
+	t, k := s.td.Triangles, s.k
 	nf := len(t) / 3
-	type vert struct {
-		p, n  mathx.Vec3
-		w     weights
-		ao    float64
-		cell  int32
-		depth float64
-	}
-	per := (k + 1) * (k + 2) / 2
-	vs := make([]vert, nf*per)
-	parallel(nf, func(f int) {
-		o := f * per
-		for i := 0; i <= k; i++ {
-			for j := 0; i+j <= k; j++ {
-				b, c := float64(i)/float64(k), float64(j)/float64(k)
-				a := 1 - b - c
-				p, w, ao := s.point(3*f, a, b, c)
-				cell := t[3*f]
-				if b > a && b >= c {
-					cell = t[3*f+1]
-				} else if c > a {
-					cell = t[3*f+2]
-				}
-				vs[o] = vert{p: p, w: w, ao: ao, cell: cell, depth: s.td.SeaLevel - p.Len()}
-				o++
-			}
-		}
-	})
-	at := func(i, j int) int { return i*(k+1) - i*(i-1)/2 + j } // row i, column j of the grid above
+	per := s.per
 	var small [][3]int
 	for i := range k {
 		for j := 0; i+j < k; j++ {
-			small = append(small, [3]int{at(i, j), at(i+1, j), at(i, j+1)})
+			small = append(small, [3]int{s.at(i, j), s.at(i+1, j), s.at(i, j+1)})
 			if i+j+1 < k {
-				small = append(small, [3]int{at(i+1, j), at(i+1, j+1), at(i, j+1)})
+				small = append(small, [3]int{s.at(i+1, j), s.at(i+1, j+1), s.at(i, j+1)})
 			}
 		}
 	}
 	// Join the triangles' shared edges so normals run smoothly across them.
 	type key [3]int32
 	ids := make(map[key]int32, nf*k*k/2+2)
-	id := make([]int32, len(vs))
+	id := make([]int32, len(s.pts))
 	var sum []mathx.Vec3
-	for i := range vs {
-		d := vs[i].p
+	for i, d := range s.pts {
 		kk := key{int32(math.Round(d.X * 200)), int32(math.Round(d.Y * 200)), int32(math.Round(d.Z * 200))}
 		x, ok := ids[kk]
 		if !ok {
@@ -207,7 +348,7 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 	for f := range nf {
 		o := f * per
 		for _, q := range small {
-			a, b, c := vs[o+q[0]].p, vs[o+q[1]].p, vs[o+q[2]].p
+			a, b, c := s.pts[o+q[0]], s.pts[o+q[1]], s.pts[o+q[2]]
 			n := b.Sub(a).Cross(c.Sub(a))
 			if n.Dot(a) < 0 {
 				n = n.Scale(-1)
@@ -217,20 +358,17 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 			}
 		}
 	}
-	for i := range vs {
-		vs[i].n = sum[id[i]].Norm()
+	for i := range id {
+		s.nrm[i] = sum[id[i]].Norm()
 	}
 
 	type part struct{ p *Patch }
-	// Neighboring triangles do not share vertices: each needs its own weights
-	// for the tile borders to be drawn from.
 	bary := make([][2]float32, 0, per)
 	for i := 0; i <= k; i++ {
 		for j := 0; i+j <= k; j++ {
 			bary = append(bary, [2]float32{float32(i) / float32(k), float32(j) / float32(k)})
 		}
 	}
-	local := make([]int32, per)
 	emit := func(parts map[int]*part, out *[]*Patch, f int, sea bool) {
 		var mid mathx.Vec3
 		for q := range 3 {
@@ -238,41 +376,35 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 		}
 		pk := patchKey(mid)
 		pt := parts[pk]
-		if pt == nil || len(pt.p.Cell)+per > 65000 {
-			pt = &part{p: &Patch{}}
+		if pt == nil || len(pt.p.Pos)/3+per > 65000 {
+			pt = &part{p: &Patch{Bary: bary}}
 			parts[pk] = pt
 			*out = append(*out, pt.p)
 		}
 		p := pt.p
 		o := f * per
-		clear(local)
-		add := func(x int) uint16 {
-			v := &vs[o+x]
-			if local[x] > 0 {
-				return uint16(local[x] - 1)
-			}
-			i := uint16(len(p.Cell))
-			local[x] = int32(i) + 1
-			pos, nrm, aux := v.p, v.n, float32(v.ao)
+		base := uint16(len(p.Pos) / 3)
+		p.Tri = append(p.Tri, int32(f))
+		for x := o; x < o+per; x++ {
+			pos, nrm, aux, w, cl := s.pts[x], s.nrm[x], float32(s.open[x]), &s.mat[x], &s.clim[x]
 			if sea {
-				nrm = v.p.Norm()
-				pos, aux = nrm.Scale(s.td.SeaLevel), float32(v.depth)
+				nrm = pos.Norm()
+				aux = float32(s.td.SeaLevel - pos.Len())
+				pos = nrm.Scale(s.td.SeaLevel)
 			}
 			p.Pos = append(p.Pos, float32(pos.X), float32(pos.Y), float32(pos.Z))
 			p.Nrm = append(p.Nrm, float32(nrm.X), float32(nrm.Y), float32(nrm.Z))
-			p.Mix = append(p.Mix, b8(v.w[1]), b8(v.w[2]), b8(v.w[3]), b8(v.w[4]))
+			p.Mix = append(p.Mix, b8(w[1]), b8(w[2]), b8(w[3]), b8(w[4]))
 			p.Aux = append(p.Aux, aux, 1)
-			p.Cell = append(p.Cell, v.cell)
-			p.Bary = append(p.Bary, bary[x][0], bary[x][1])
-			return i
+			p.Clime = append(p.Clime, float32(cl.Temp), float32(cl.Wet), float32(cl.Ash), float32(cl.Wood))
 		}
 		for _, q := range small {
-			a, b, c := add(q[0]), add(q[1]), add(q[2])
-			pa, pb, pc := vs[o+q[0]].p, vs[o+q[1]].p, vs[o+q[2]].p
+			a, b, c := q[0], q[1], q[2]
+			pa, pb, pc := s.pts[o+a], s.pts[o+b], s.pts[o+c]
 			if pb.Sub(pa).Cross(pc.Sub(pa)).Dot(pa) < 0 {
 				b, c = c, b
 			}
-			p.Idx = append(p.Idx, a, b, c)
+			p.Idx = append(p.Idx, base+uint16(a), base+uint16(b), base+uint16(c))
 		}
 	}
 	lp, wp := map[int]*part{}, map[int]*part{}
@@ -280,7 +412,7 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 	for f := range nf {
 		emit(lp, &lo, f, false)
 		for x := range per {
-			if vs[f*per+x].depth > 0 {
+			if s.pts[f*per+x].Len() < s.td.SeaLevel {
 				emit(wp, &wo, f, true)
 				break
 			}
@@ -290,7 +422,7 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 		var out []Patch
 		for _, p := range in {
 			var c mathx.Vec3
-			n := len(p.Cell)
+			n := len(p.Pos) / 3
 			for i := range n {
 				c = c.Add(V(float64(p.Pos[3*i]), float64(p.Pos[3*i+1]), float64(p.Pos[3*i+2])))
 			}
@@ -305,38 +437,58 @@ func (s *Surface) Build(k int) (land, water []Patch) {
 	return bound(lo), bound(wo)
 }
 
-// Scatter lists the rocks and grass within reach of the planet-local point
+// spot is a point of sim triangle f at weights (a, b, c), with the material
+// and climate there.
+func (s *Surface) spot(f int, a, b, c float64) (mathx.Vec3, mathx.Vec3, weights, Clime) {
+	t, d := s.td.Triangles, s.td.Cells
+	dir := d[t[3*f]].Scale(a).Add(d[t[3*f+1]].Scale(b)).Add(d[t[3*f+2]].Scale(c)).Norm()
+	p, n := s.At(int32(f), dir, [3]float64{a, b, c})
+	x := f*s.per + s.at(int(b*float64(s.k)), int(c*float64(s.k))) // the nearest vertex does for the rest
+	return p, n, s.mat[x], s.clim[x]
+}
+
+// spotAt is spot at the i-th random point of f.
+func (s *Surface) spotAt(f, i int) (mathx.Vec3, mathx.Vec3, weights, Clime) {
+	a, b, c := inTri(f, i)
+	return s.spot(f, a, b, c)
+}
+
+// inTri is the i-th random point of triangle f, as weights.
+func inTri(f, i int) (float64, float64, float64) {
+	b, c := Hash3(int32(f), int32(i), 1), Hash3(int32(f), int32(i), 2)
+	if b+c > 1 {
+		b, c = 1-b, 1-c
+	}
+	return 1 - b - c, b, c
+}
+
+// Scatter lists the grass and pebbles within reach of the planet-local point
 // at, the same ones every time. density scales the amount of grass. keep
 // reports whether a spot is free (no building on it).
 func (s *Surface) Scatter(at mathx.Vec3, reach, density float64, keep func(p mathx.Vec3) bool) []Spot {
 	var out []Spot
 	t := s.td.Triangles
-	for f := 0; f < len(t); f += 3 {
-		c := s.vert(t[f])
+	for f := range len(t) / 3 {
+		c := s.pts[f*s.per]
 		d := c.Dist(at)
-		if d > reach+12 {
+		if d > reach+s.gap {
 			continue
 		}
-		area := s.vert(t[f+1]).Sub(c).Cross(s.vert(t[f+2]).Sub(c)).Len() / 2
+		area := s.gap * s.gap * 0.433
 		n := int(area * 1.5 * density)
 		for i := range n + 2 {
 			h := func(k int) float64 { return Hash3(int32(f), int32(i), int32(k)) }
-			b, e := h(1), h(2)
-			if b+e > 1 {
-				b, e = 1-b, 1-e
-			}
-			p, w, _ := s.point(f, 1-b-e, b, e)
+			p, _, w, cl := s.spotAt(f, i)
 			if p.Len() < s.td.SeaLevel+0.35 {
 				continue
 			}
-			sp := Spot{Pos: p, Up: p.Norm(), Turn: h(3) * 2 * math.Pi, Variant: int(h(4) * 97)}
-			if i >= n { // a couple of tries per triangle for a rock
-				if h(5) > 0.10+0.5*w[1]+0.45*w[2] {
+			sp := Spot{Pos: p, Up: p.Norm(), Turn: h(3) * 2 * math.Pi, Variant: int(h(4) * 97), Clime: cl}
+			if i >= n { // a couple of tries per triangle for a pebble
+				if h(5) > 0.06+0.4*w[1]+0.4*w[2]+0.12*w[3] {
 					continue
 				}
 				sp.Kind = SpotRock
-				q := h(6)
-				sp.Size = 0.25 + 0.5*q + 1.7*math.Pow(q, 9)*(0.4+w[2]+w[1])
+				sp.Size = 0.22 + 0.5*h(6)
 			} else {
 				dist := p.Dist(at)
 				if dist > reach {
@@ -344,11 +496,11 @@ func (s *Surface) Scatter(at mathx.Vec3, reach, density float64, keep func(p mat
 				}
 				// Grass gathers in drifts and thins out at the edge of its reach.
 				clump := 0.5 + 0.5*Fbm(p.Scale(0.045), 3)
-				g := w[0] + 0.25*w[1]
-				if g*(0.25+1.3*clump)*(1-math.Pow(dist/reach, 3)) < h(7) {
+				g := math.Max(0, w[0]+0.25*w[1]-0.2)/0.8 + 0.015*w[3]*cl.desert()
+				if g*(1-cl.Ash)*(1-w[4])*(0.25+1.3*clump)*(1-math.Pow(dist/reach, 3)) < h(7) {
 					continue
 				}
-				sp.Size = (0.4 + 0.6*h(6)) * (0.5 + 0.9*clump)
+				sp.Size = (0.4 + 0.6*h(6)) * (0.5 + 0.9*clump) * cl.grassHeight()
 			}
 			if keep == nil || keep(p) {
 				out = append(out, sp)

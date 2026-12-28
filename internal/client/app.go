@@ -171,8 +171,9 @@ type App struct {
 	fakeBody   protocol.BodyID                     // body the fake units live on
 	quality    Quality                             // what loadGraphics loaded
 	director   *director
-	look       *lookRenderer // Low and High (look.go); nil = Classic
-	lookCam    *rl.Camera3D  // overrides the camera in staged look shots
+	look       *lookRenderer  // Low and High (look.go); nil = Classic
+	biomeAt    *[2]mathx.Vec3 // -look-shot biome:...: the place and the way to look
+	lookCam    *rl.Camera3D   // overrides the camera in staged look shots
 	lookStage  *lookStage
 	frameNo    int
 	frameDt    float64      // seconds the game moved on this frame; 0 while paused

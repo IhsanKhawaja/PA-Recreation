@@ -94,12 +94,38 @@ func (vo *visionOutline) rebuild(pm *planetMesh) {
 		pm.fog = newFogMask(pm.terrain, pm.loc)
 	}
 	visionCover(vo.covered, pm.fog.st, pm.loc, vo.srcs)
-	vo.edges = outlineEdges(vo.edges[:0], pm.tiles.dual, vo.covered)
 	vo.segs = vo.segs[:0]
+	if pm.tiles.fine != nil { // no tiles to trace: a smooth line where the ground's own fog would end
+		soft := softCells(vo.covered, pm.terrain.Neighbors)
+		eachSoftEdge(pm.terrain.Cells, pm.terrain.Triangles, soft, func(p, q mathx.Vec3) {
+			vo.segs = append(vo.segs, [2]mathx.Vec3{projectPoint(pm.surfaceAt, p), projectPoint(pm.surfaceAt, q)})
+		})
+		return
+	}
+	vo.edges = outlineEdges(vo.edges[:0], pm.tiles.dual, vo.covered)
 	corners := pm.tiles.dual.Corners
 	for _, e := range vo.edges {
 		p0 := projectPoint(pm.surfaceAt, corners[e[0]].Scale(pm.terrain.Radius))
 		p1 := projectPoint(pm.surfaceAt, corners[e[1]].Scale(pm.terrain.Radius))
 		vo.segs = append(vo.segs, [2]mathx.Vec3{p0, p1})
+	}
+}
+
+// eachSoftEdge walks the line where soft (softCells) passes 0.5: one straight
+// piece in every triangle it crosses, given as directions.
+func eachSoftEdge(cells []mathx.Vec3, tris []int32, soft []float32, f func(p, q mathx.Vec3)) {
+	for t := 0; t < len(tris); t += 3 {
+		var at [2]mathx.Vec3
+		n := 0
+		for e := range 3 {
+			i, j := tris[t+e], tris[t+(e+1)%3]
+			if a, b := soft[i], soft[j]; (a > 0.5) != (b > 0.5) && n < 2 {
+				at[n] = cells[i].Lerp(cells[j], float64((0.5-a)/(b-a))).Norm()
+				n++
+			}
+		}
+		if n == 2 {
+			f(at[0], at[1])
+		}
 	}
 }

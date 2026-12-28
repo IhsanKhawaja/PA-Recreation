@@ -168,6 +168,12 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
 float aloft(vec3 p) { return smoothstep(220.0, 700.0, length(camPos - p)); }
 vec3 vivid(vec3 c, float k) { return max(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + k), 0.0); }
 
+// fogged is c under the fog of war; seen passes 0.5 at the edge of sight.
+vec3 fogged(vec3 c, float seen) {
+    float g = dot(c, vec3(0.3, 0.59, 0.11));
+    return mix(mix(c, vec3(g), 0.5) * 0.40, c, smoothstep(0.40, 0.60, seen));
+}
+
 // haze is the air between the camera and p.
 vec3 haze(Sky s, vec3 c, vec3 p) {
     float d = length(camPos - p);
@@ -320,7 +326,7 @@ in vec3 vertexPosition;
 in vec3 vertexNormal;
 in vec4 vertexColor;
 in vec2 vertexTexCoord;
-in vec2 vertexTexCoord2;
+in vec4 vertexTangent; // temperature, moisture, ash, woods (lookgen.Clime)
 uniform mat4 mvp;
 uniform mat4 matModel;
 out vec3 fragPos;
@@ -328,14 +334,14 @@ out vec3 fragLocal;
 out vec3 fragNormal;
 out vec4 fragMix;
 out vec2 fragAux;
-out vec2 fragBary;
+out vec4 fragClime;
 void main() {
     fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
     fragLocal = vertexPosition;
     fragNormal = vertexNormal;
     fragMix = vertexColor;
     fragAux = vertexTexCoord;
-    fragBary = vertexTexCoord2;
+    fragClime = vertexTangent;
     gl_Position = mvp * vec4(vertexPosition, 1.0);
 }
 `
@@ -350,6 +356,24 @@ vec3 macroTint(vec3 p, vec3 up) {
     float k = texture(detailMap, r.zy).g * b.x + texture(detailMap, r.xz).g * b.y + texture(detailMap, r.xy).g * b.z;
     return mix(vec3(0.72, 0.90, 0.62), vec3(1.75, 1.30, 0.80), m * 0.6 + k * 0.4);
 }
+
+// grassTint is what the climate c (lookgen.Clime) makes of a meadow's green.
+vec3 grassTint(vec4 c) {
+    float hot = smoothstep(0.59, 0.70, c.x), wet = smoothstep(0.52, 0.66, c.y);
+    vec3 t = mix(vec3(1.0), vec3(0.66, 0.96, 0.60), wet);
+    t = mix(t, vec3(0.92, 0.88, 0.95), 1.0 - smoothstep(0.38, 0.52, c.x));
+    t = mix(t, vec3(1.90, 1.16, 1.15), 1.0 - smoothstep(0.27, 0.37, c.x));
+    t = mix(t, mix(vec3(1.95, 1.22, 0.52), vec3(0.50, 1.04, 0.42), wet), hot);
+    return mix(t, vec3(0.62, 0.50, 0.42), c.z) * (1.0 - 0.30 * c.w);
+}
+
+// stoneTint colors rock and sand by the climate.
+vec3 stoneTint(vec4 c) {
+    float desert = smoothstep(0.59, 0.70, c.x) * (1.0 - smoothstep(0.38, 0.58, c.y));
+    vec3 t = mix(vec3(1.0), vec3(1.55, 0.98, 0.66), desert);
+    t = mix(t, vec3(0.86, 0.98, 1.12), 1.0 - smoothstep(0.20, 0.34, c.x));
+    return mix(t, vec3(0.24, 0.22, 0.23), c.z);
+}
 `
 
 const lookGroundFS = `
@@ -360,8 +384,7 @@ in vec4 fragMix;
 in vec2 fragAux;
 uniform float seaLevel;
 uniform float moon;
-uniform float tiles; // 1 = show the sim's hex tiles
-in vec2 fragBary;
+in vec4 fragClime;
 uniform sampler2D groundA;
 uniform sampler2D groundB;
 uniform sampler2D groundC;
@@ -442,9 +465,13 @@ void main() {
         if (w[1] > 0.015) alb[1] = mix(alb[1], toLinear(textureLod(groundB, vec2(0.5), 9.0).rgb), map * 0.6);
         if (w[2] > 0.015) alb[2] = mix(alb[2], toLinear(textureLod(groundC, vec2(0.5), 9.0).rgb), map * 0.5);
     }
-    alb[4] = vec3(0.86, 0.89, 0.94); bump[4] = bump[3] * 0.4; hgt[4] = 0.55 + hgt[3] * 0.3;
-    alb[0] *= macro;
-    alb[1] *= 0.85 + 0.3 * patchy;
+    alb[4] = vec3(0.62, 0.67, 0.75) * (0.82 + 0.30 * patchy) * (0.92 + 0.16 * hgt[3]); bump[4] = bump[3] * 0.4; hgt[4] = 0.55 + hgt[3] * 0.3;
+    vec3 rockT = stoneTint(fragClime);
+    float hot = smoothstep(0.59, 0.70, fragClime.x);
+    alb[0] *= macro * grassTint(fragClime);
+    alb[1] *= (0.85 + 0.3 * patchy) * mix(mix(vec3(1.0), vec3(1.42, 0.92, 0.66), hot), vec3(0.20, 0.18, 0.19), fragClime.z);
+    alb[2] *= rockT;
+    alb[3] *= mix(vec3(1.0), rockT, 0.75);
     // Materials meet along their relief, not in a soft smear.
     float top = 0.0;
     for (int i = 0; i < 5; i++) if (w[i] > 0.015) top = max(top, w[i] + hgt[i] * 0.55);
@@ -471,19 +498,21 @@ void main() {
     ao = fragAux.x; // one texture layer is already contrasty
     albedo *= 1.25;
 #endif
-    if (tiles > 0.5) { // a tile's border is where two corners of a sim triangle weigh the same
-        vec3 w3 = vec3(1.0 - fragBary.x - fragBary.y, fragBary);
-        float hi = max(w3.x, max(w3.y, w3.z)), lo = min(w3.x, min(w3.y, w3.z));
-        float gap = hi - (1.0 - hi - lo); // 0 on the border, 1 at the tile's middle
-        float px1 = fwidth(gap), line = 1.0 - smoothstep(0.028, 0.028 + max(px1 * 1.5, 0.02), gap);
-        line *= 0.030 / max(0.030, px1 * 0.6) * (1.0 - smoothstep(500.0, 1100.0, dist));
-        albedo *= 1.0 - 0.42 * line;
-    }
     Sky s = skyAt(fragPos);
     float shade = sunShadow(fragPos, normalize(fragNormal), s.L);
     vec3 c = surface(s, fragPos, n, albedo, 0.0, rough, ao, shade);
-    float g = dot(c, vec3(0.3, 0.59, 0.11)); // fog of war
-    c = mix(mix(c, vec3(g), 0.5) * 0.40, c, fragAux.y);
+    // Lava glows in the cracks of volcanic ground.
+    float hotAsh = smoothstep(0.55, 0.85, fragClime.z) * (1.0 - steep) * smoothstep(0.8, 1.6, high);
+    if (hotAsh > 0.0) {
+        vec3 lq = fragLocal * 0.0125, lr = fragLocal * 0.047;
+        vec3 lb = pow(abs(up), vec3(6.0)); lb /= lb.x + lb.y + lb.z;
+        float v = texture(detailMap, lq.zy).g * lb.x + texture(detailMap, lq.xz).g * lb.y + texture(detailMap, lq.xy).g * lb.z;
+        v += 0.22 * (texture(detailMap, lr.zy).g * lb.x + texture(detailMap, lr.xz).g * lb.y + texture(detailMap, lr.xy).g * lb.z - 0.5);
+        float crack = 1.0 - smoothstep(0.0, 0.020 + 0.010 * map, abs(v - 0.5));
+        c += vec3(1.0, 0.10, 0.01) * hotAsh * 0.5 * exp(-abs(v - 0.5) * 26.0);
+        c += vec3(1.0, 0.22, 0.03) * crack * crack * hotAsh * (4.0 + 1.5 * sin(time * 0.8 + v * 60.0));
+    }
+    c = fogged(c, fragAux.y);
     finalColor = outColor(haze(s, c, fragPos), 1.0);
 }
 `
@@ -494,6 +523,7 @@ in vec3 fragLocal;
 in vec3 fragNormal;
 in vec4 fragMix;
 in vec2 fragAux;
+in vec4 fragClime;
 uniform sampler2D waveMap;
 out vec4 finalColor;
 vec3 wave(vec3 p, vec3 b, float k, vec2 v) {
@@ -517,6 +547,9 @@ void main() {
     float shade = sunShadow(fragPos, up, s.L);
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     vec3 deep = vec3(0.004, 0.030, 0.062), shallow = vec3(0.030, 0.190, 0.205);
+    float warm = smoothstep(0.50, 0.80, fragClime.x), cold = 1.0 - smoothstep(0.22, 0.42, fragClime.x);
+    shallow = mix(mix(shallow, vec3(0.030, 0.270, 0.250), warm), vec3(0.030, 0.120, 0.150), cold);
+    deep = mix(deep, vec3(0.004, 0.044, 0.078), warm);
     float map = aloft(fragPos);
     vec3 body = mix(deep, shallow, exp(-depth * (0.22 + 0.30 * map)));
     vec3 lit = body * (s.sun * max(dot(up, s.L), 0.0) * (0.35 + 0.65 * shade) * 0.55 + skyLight(s, up, 1.0) * 1.1);
@@ -538,8 +571,19 @@ void main() {
     a = max(a, foam * 0.85);
 #endif
     a *= smoothstep(0.0, 0.10, depth);
-    float g = dot(c, vec3(0.3, 0.59, 0.11));
-    c = mix(mix(c, vec3(g), 0.5) * 0.40, c, fragAux.y);
+    // Broken ice drifts on the polar seas.
+    float icy = 1.0 - smoothstep(0.10, 0.27, fragClime.x);
+    if (icy > 0.0) {
+        vec3 iq = fragLocal * 0.0105 + time * 0.00004, ir = fragLocal * 0.043;
+        float v = texture(detailMap, iq.zy).g * b.x + texture(detailMap, iq.xz).g * b.y + texture(detailMap, iq.xy).g * b.z;
+        v += 0.30 * (texture(detailMap, ir.zy).g * b.x + texture(detailMap, ir.xz).g * b.y + texture(detailMap, ir.xy).g * b.z - 0.5);
+        float floe = smoothstep(0.0, 0.03, v - 0.78 + 0.42 * icy);
+        vec3 snow = vec3(0.80, 0.86, 0.92) * (0.75 + 0.35 * v);
+        vec3 ic = snow * (s.sun * max(dot(up, s.L), 0.0) * shade / PI + skyLight(s, up, 1.0) * 0.62);
+        c = mix(c, ic, floe);
+        a = max(a, floe);
+    }
+    c = fogged(c, fragAux.y);
     finalColor = outColor(haze(s, c, fragPos), a);
 }
 `
@@ -553,8 +597,11 @@ in mat4 instanceTransform;
 uniform mat4 mvp;
 uniform vec3 planetPos;
 uniform float time;
-uniform float rock;
+uniform float kind;     // 0 grass, 1 rock, 2 plants
 uniform vec3 origin;    // the planet, whose space the instances are in
+flat out vec4 fragClime; // temperature, moisture, ash, woods
+flat out float fragHue; // this one's own shade, 0..1
+out float fragLeaf;
 out vec3 fragPos;
 out vec3 fragLocal;
 out vec3 fragObject;
@@ -564,11 +611,14 @@ out float fragAO;
 void main() {
     vec4 w = vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz + origin, 1.0);
     vec3 local = instanceTransform[3].xyz;
-    if (rock < 0.5) {
+    fragClime = vec4(instanceTransform[1][3], instanceTransform[2][3], instanceTransform[3][3], -instanceTransform[0][3]);
+    fragHue = fract(dot(local, vec3(0.731, 0.517, 0.913)));
+    fragLeaf = vertexColor.a;
+    if (kind < 0.5 || kind > 1.5) {
         // Wind: gusts roll across the field, tips swing furthest.
         float gust = sin(dot(local, vec3(0.055, 0.021, 0.047)) - time * 1.5) * 0.5 + 0.5;
         float sway = sin(time * 3.1 + dot(local, vec3(1.7, 2.3, 1.1))) * 0.5 + gust * 1.3;
-        w.xyz += normalize(cross(local, vec3(0.31, 0.8, 0.52))) * sway * vertexTexCoord.x * 0.16 * length(instanceTransform[1].xyz);
+        w.xyz += normalize(cross(local, vec3(0.31, 0.8, 0.52))) * sway * vertexTexCoord.x * (kind > 1.5 ? 0.022 : 0.16) * length(instanceTransform[1].xyz);
     }
     fragPos = w.xyz;
     fragLocal = w.xyz - planetPos;
@@ -587,7 +637,11 @@ in vec3 fragObject;
 in vec3 fragNormal;
 in vec3 fragColor;
 in float fragAO;
-uniform float rock;
+flat in vec4 fragClime;
+flat in float fragHue;
+in float fragLeaf;
+uniform float kind;
+uniform float moon;
 uniform sampler2D groundC;
 uniform sampler2D normalCD;
 out vec4 finalColor;
@@ -597,19 +651,39 @@ void main() {
     float rough = 0.75;
     Sky s = skyAt(fragPos);
     vec3 c;
-    if (rock > 0.5) {
+    if (kind > 0.5 && kind < 1.5) {
         vec3 b = pow(abs(n), vec3(5.0)); b /= b.x + b.y + b.z;
         vec3 q = fragObject * 0.16 + floor(fragLocal * 0.2) * 0.37 * 0.0;
         vec4 t = texture(groundC, q.zy) * b.x + texture(groundC, q.xz) * b.y + texture(groundC, q.xy) * b.z;
         vec2 x = texture(normalCD, q.zy).xy * 2.0 - 1.0, y = texture(normalCD, q.xz).xy * 2.0 - 1.0, z = texture(normalCD, q.xy).xy * 2.0 - 1.0;
         n = normalize(n + (vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z) * 0.9);
-        albedo = toLinear(t.rgb) * 0.95;
-        // Moss and dust on top.
+        albedo = toLinear(t.rgb) * 0.95 * stoneTint(fragClime) * (0.80 + 0.4 * fragHue);
+        if (moon > 0.5) albedo = vec3(dot(albedo, vec3(0.8, 0.8, 0.75)));
+        // Moss, dust or snow on top.
         float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
-        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up), cap * 0.6);
+        float cold = 1.0 - smoothstep(0.22, 0.30, fragClime.x);
+        float lush = smoothstep(0.30, 0.60, fragClime.y) * (1.0 - fragClime.z) * (1.0 - moon);
+        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up) * grassTint(fragClime), cap * 0.6 * lush);
+        albedo = mix(albedo, vec3(0.80, 0.85, 0.92), smoothstep(0.35, 0.65, dot(n, up)) * cold * (1.0 - moon));
         c = surface(s, fragPos, n, albedo, 0.0, 0.82, fragAO, sunShadow(fragPos, n, s.L));
+    } else if (kind > 1.5) {
+        vec3 V = normalize(camPos - fragPos);
+        if (!gl_FrontFacing && fragLeaf < 0.5) n = -n;
+        if (fragLeaf > 0.5) {
+            vec3 t = mix(vec3(1.0), grassTint(vec4(fragClime.xyz, 0.0)), 0.55);
+            t *= mix(vec3(0.80, 0.92, 0.80), vec3(1.32, 1.08, 0.90), fragHue);
+            albedo *= t * 1.05;
+        } else {
+            albedo *= 0.8 + 0.4 * fragHue;
+        }
+        float cold = 1.0 - smoothstep(0.20, 0.31, fragClime.x + 0.05 * fragHue);
+        albedo = mix(albedo, vec3(0.80, 0.86, 0.93), smoothstep(0.25, 0.75, dot(n, up)) * cold * smoothstep(0.5, 0.9, fragAO));
+        float shade = sunShadow(fragPos, up, s.L);
+        c = surface(s, fragPos, n, albedo, 0.0, 0.78, fragAO, shade * (0.45 + 0.55 * fragAO));
+        // Leaves let some light through, so the shaded side is not black.
+        c += fragLeaf * albedo * vec3(1.05, 1.2, 0.55) * s.sun * shade * (0.05 + 0.22 * pow(max(dot(-V, s.L), 0.0), 3.0)) * fragAO;
     } else {
-        albedo *= macroTint(fragLocal, up) * 0.92;
+        albedo *= macroTint(fragLocal, up) * grassTint(fragClime) * 0.92;
         float shade = sunShadow(fragPos, up, s.L);
         c = surface(s, fragPos, n, albedo, 0.0, rough, fragAO, shade * (0.35 + 0.65 * fragAO));
         // Light through the blades when looking toward the sun.

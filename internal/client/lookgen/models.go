@@ -590,8 +590,10 @@ func Factory(lod int) *Model {
 }
 
 // Rock is a boulder: a sphere pushed about by noise and flattened into facets.
-func Rock(seed int, lod int) *Mesh {
-	n := []int{5, 3, 2}[lod]
+func Rock(seed int, lod int) *Mesh { return boulder(seed, []int{5, 3, 2}[lod]) }
+
+// boulder is a rock divided n times.
+func boulder(seed, n int) *Mesh {
 	m := &Mesh{}
 	s := float64(seed) * 17.31
 	r := func(d mathx.Vec3) float64 {
@@ -659,7 +661,7 @@ func Rock(seed int, lod int) *Mesh {
 	for i := range m.V {
 		m.V[i].N = m.V[i].N.Norm()
 	}
-	if lod < LOD2 {
+	if n > 2 {
 		bakeAO([]*Mesh{m}, []*Mesh{m}, 24, 0.8, true)
 	}
 	return m

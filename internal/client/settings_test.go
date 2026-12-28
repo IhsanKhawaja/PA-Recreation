@@ -32,7 +32,6 @@ func TestSettingsRoundTrip(t *testing.T) {
 	s.Graphics.FPSCap = 0
 	s.Graphics.VSync = false
 	s.Graphics.MSAA = false
-	s.Graphics.TileOutlines = true
 	s.Graphics.Quality = "low"
 	s.Audio.Music = 0.25
 	s.Gameplay.HealthBars = healthBarsAlways

@@ -99,9 +99,10 @@ func (a *App) unloadGraphics() {
 // addPlanet builds the drawn ground of one body.
 func (a *App) addPlanet(td protocol.TerrainData) {
 	moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
-	a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
+	pm := newPlanetMesh(td, a.light, moon)
+	a.planets = append(a.planets, pm)
 	if a.lookOn() {
-		a.look.addBody(td, moon)
+		a.look.addBody(pm, moon)
 	}
 }
 
@@ -180,6 +181,7 @@ func (s *lookShader) unload() {
 
 func (r *lookRenderer) dropBodies() {
 	for _, b := range r.bodies {
+		b.flora.unload()
 		for _, list := range [][]lookPatch{b.land, b.water} {
 			for i := range list {
 				list[i].mesh.unload()
@@ -216,6 +218,7 @@ func (r *lookRenderer) unload() {
 	for _, b := range []*instBatch{&r.solid, &r.shade, &r.rockB, &r.grassB} {
 		b.unload()
 	}
+	r.flora.unload()
 	r.spot.unload()
 	if r.sun.shader.ID != 0 {
 		rl.UnloadShader(r.sun.shader)

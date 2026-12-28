@@ -25,6 +25,10 @@ type combatView struct {
 func (a *App) ground(body protocol.BodyID, dir mathx.Vec3) (float64, bool) {
 	for _, pm := range a.planets {
 		if pm.body == body {
+			if pm.tiles.fine != nil {
+				p, _, _ := pm.tiles.at(dir, -1)
+				return p.Len(), true
+			}
 			return pm.loc.Interpolate(dir, pm.surface), true
 		}
 	}

@@ -105,13 +105,15 @@ type lookRenderer struct {
 	sun     lookSun
 	scratch []rl.Matrix
 
-	bodies map[protocol.BodyID]*lookBody
-	rocks  [4]lookMesh
-	tufts  [4]lookMesh
-	grass  [4][]rl.Matrix // planet-local
-	stones [4][]rl.Matrix
-	propAt mathx.Vec3
-	propOK bool
+	bodies  map[protocol.BodyID]*lookBody
+	flora   floraMeshes
+	floraOf protocol.BodyID // the body whose plants are gathered
+	rocks   [4]lookMesh
+	tufts   [4]lookMesh
+	grass   [4][]rl.Matrix // planet-local
+	stones  [4][]rl.Matrix
+	propAt  mathx.Vec3
+	propOK  bool
 
 	shadowRT [2]rl.RenderTexture2D
 	post     *lookPost
@@ -129,14 +131,18 @@ type lookPatch struct {
 	center mathx.Vec3
 	radius float64
 	aux    []float32
-	cell   []int32
+	tri    []int32 // per run of len(bary) vertices: its sim triangle
+	bary   [][2]float32
 }
 
 type lookBody struct {
 	surf        *lookgen.Surface
+	td          *protocol.TerrainData
+	seen        []float32 // per cell: how far it is out of the fog, blended with its neighbors
 	land, water []lookPatch
 	sea         float64
 	moon        bool
+	flora       *flora
 }
 
 func (a *App) lookOn() bool { return a.look != nil }
@@ -214,13 +220,13 @@ func uploadLook(m *lookgen.Mesh) lookMesh {
 
 func uploadPatch(p *lookgen.Patch) lookPatch {
 	mesh := &rl.Mesh{
-		VertexCount: int32(len(p.Cell)), TriangleCount: int32(len(p.Idx) / 3),
-		Vertices: &p.Pos[0], Normals: &p.Nrm[0], Texcoords: &p.Aux[0], Texcoords2: &p.Bary[0], Colors: &p.Mix[0], Indices: &p.Idx[0],
+		VertexCount: int32(len(p.Pos) / 3), TriangleCount: int32(len(p.Idx) / 3),
+		Vertices: &p.Pos[0], Normals: &p.Nrm[0], Texcoords: &p.Aux[0], Tangents: &p.Clime[0], Colors: &p.Mix[0], Indices: &p.Idx[0],
 	}
 	rl.UploadMesh(mesh, true)
 	return lookPatch{
-		mesh:   lookMesh{parts: []rl.Mesh{*mesh}, keep: []any{p.Pos, p.Nrm, p.Aux, p.Mix, p.Idx, p.Bary}, tris: len(p.Idx) / 3},
-		center: p.Center, radius: p.Radius, aux: p.Aux, cell: p.Cell,
+		mesh:   lookMesh{parts: []rl.Mesh{*mesh}, keep: []any{p.Pos, p.Nrm, p.Aux, p.Mix, p.Idx, p.Clime}, tris: len(p.Idx) / 3},
+		center: p.Center, radius: p.Radius, aux: p.Aux, tri: p.Tri, bary: p.Bary,
 	}
 }
 
@@ -317,6 +323,7 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	if err = r.fx.load(q); err != nil {
 		return r, err
 	}
+	r.flora.load(q)
 	for i := range r.rocks {
 		lod := lookgen.LOD0
 		if q == QualityLow {
@@ -383,14 +390,21 @@ func bindTexture(unit int32, id uint32) {
 	rl.ActiveTextureSlot(0)
 }
 
-// addBody builds the refined ground of one body.
-func (r *lookRenderer) addBody(td protocol.TerrainData, moon bool) {
-	k := 4
+// addBody builds the refined ground of pm's body and has everything on it
+// stand on that.
+func (r *lookRenderer) addBody(pm *planetMesh, moon bool) {
+	td := pm.terrain
+	fine := 2.3 // world units between the ground's vertices
 	if r.q == QualityLow {
-		k = 2
+		fine = 4.5
 	}
-	b := &lookBody{surf: lookgen.NewSurface(td), sea: td.SeaLevel, moon: moon}
-	land, water := b.surf.Build(k)
+	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))
+	k := max(1, min(6, int(math.Round(gap/fine))))
+	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, moon, k), td: &pm.terrain, sea: td.SeaLevel, moon: moon}
+	pm.tiles.setFine(b.surf)
+	pm.placeMetal() // on the new ground
+	b.flora = newFlora(b.surf.Grow(), r.q)
+	land, water := b.surf.Build()
 	for i := range land {
 		b.land = append(b.land, uploadPatch(&land[i]))
 	}
@@ -400,23 +414,40 @@ func (r *lookRenderer) addBody(td protocol.TerrainData, moon bool) {
 	r.bodies[td.Body] = b
 }
 
-// applyFog writes the fog of war into the ground and water vertices.
+// applyFog writes the fog of war into the ground and water vertices. The
+// cells' yes or no is blended with their neighbors' first, so the edge of
+// sight is a smooth line (the shader draws it where the blend passes half).
 func (r *lookRenderer) applyFog(id protocol.BodyID, visible []bool) {
 	b := r.bodies[id]
 	if b == nil {
 		return
 	}
+	next := softCells(visible, b.td.Neighbors)
+	t := b.td.Triangles
+	same := func(f int32) bool {
+		if b.seen == nil {
+			return false
+		}
+		for _, c := range t[3*f : 3*f+3] {
+			if next[c] != b.seen[c] {
+				return false
+			}
+		}
+		return true
+	}
 	for _, list := range [2][]lookPatch{b.land, b.water} {
 		for i := range list {
 			p := &list[i]
 			dirty := false
-			for j, c := range p.cell {
-				v := float32(1)
-				if visible != nil && !visible[c] {
-					v = 0
+			for j, f := range p.tri {
+				if same(f) {
+					continue
 				}
-				if p.aux[2*j+1] != v {
-					p.aux[2*j+1], dirty = v, true
+				dirty = true
+				v0, v1, v2 := next[t[3*f]], next[t[3*f+1]], next[t[3*f+2]]
+				o := 2*j*len(p.bary) + 1
+				for x, w := range p.bary {
+					p.aux[o+2*x] = v0 + (v1-v0)*w[0] + (v2-v0)*w[1]
 				}
 			}
 			if dirty {
@@ -424,6 +455,30 @@ func (r *lookRenderer) applyFog(id protocol.BodyID, visible []bool) {
 			}
 		}
 	}
+	b.seen = next
+}
+
+// softCells blends a yes or no per cell with its neighbors': the line where
+// the result passes 0.5 runs smoothly between the cells instead of around
+// their corners.
+func softCells(in []bool, neighbors [][]int32) []float32 {
+	a, b := make([]float32, len(in)), make([]float32, len(in))
+	for i, v := range in {
+		if v {
+			a[i] = 1
+		}
+	}
+	for range 2 {
+		for i, nb := range neighbors {
+			s := float32(0)
+			for _, n := range nb {
+				s += a[n]
+			}
+			b[i] = 0.4*a[i] + 0.6*s/float32(max(len(nb), 1))
+		}
+		a, b = b, a
+	}
+	return a
 }
 
 // ---------------------------------------------------------------- per frame
@@ -591,6 +646,7 @@ func (r *lookRenderer) updateProps(a *App, alpha float64) {
 	for _, s := range b.surf.Scatter(at, reach, density, keep) {
 		fwd := rotateAbout(mathx.Vec3{}, s.Up, s.Turn).applyDir(s.Up.AnyPerp().Norm())
 		m := toMatrix(modelFrame(s.Pos, s.Up, fwd, s.Size, 1))
+		setClime(&m, s.Clime)
 		if s.Kind == lookgen.SpotRock {
 			r.stones[s.Variant%4] = append(r.stones[s.Variant%4], m)
 		} else {
@@ -616,15 +672,15 @@ func (r *lookRenderer) drawProps(planet mathx.Vec3, mat *rl.Material, grass bool
 	if mat != nil {
 		sh = mat.Shader
 	}
-	rockLoc, originLoc := rl.GetShaderLocation(r.prop.Shader, "rock"), rl.GetShaderLocation(sh, "origin")
+	kindLoc, originLoc := rl.GetShaderLocation(r.prop.Shader, "kind"), rl.GetShaderLocation(sh, "origin")
 	rl.SetShaderValue(sh, originLoc, v3f(planet), rl.ShaderUniformVec3)
 	defer rl.SetShaderValue(sh, originLoc, []float32{0, 0, 0}, rl.ShaderUniformVec3)
-	rl.SetShaderValue(r.prop.Shader, rockLoc, []float32{1}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.prop.Shader, kindLoc, []float32{1}, rl.ShaderUniformFloat)
 	r.rockB.draw(sh, &r.stats)
 	if !grass {
 		return
 	}
-	rl.SetShaderValue(r.prop.Shader, rockLoc, []float32{0}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.prop.Shader, kindLoc, []float32{0}, rl.ShaderUniformFloat)
 	rl.DisableBackfaceCulling()
 	r.grassB.draw(sh, &r.stats)
 	rl.EnableBackfaceCulling()
@@ -644,13 +700,9 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		rl.SetShaderValue(s.Shader, s.planetPos, v3f(center), rl.ShaderUniformVec3)
 	}
 	set(&r.ground)
+	rl.SetShaderValue(r.prop.Shader, rl.GetShaderLocation(r.prop.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "seaLevel"), []float32{float32(b.sea)}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
-	tiles := float32(0)
-	if a.tileOutlines() {
-		tiles = 1
-	}
-	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "tiles"), []float32{tiles}, rl.ShaderUniformFloat)
 	cam := a.camView()
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	see := func(p *lookPatch) bool {
@@ -660,6 +712,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	r.drawSpots(pm, center, a.unitR)
 	if pm.body == a.focus {
 		r.drawProps(center, nil, r.q == QualityHigh)
+		r.drawFlora(center, nil)
 	}
 }
 
@@ -737,6 +790,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 			if i == 0 {
 				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
 			}
+			r.drawFlora(planet, &r.depthInst.Material)
 		}
 		r.flushUnitDepth()
 		r.fx.drawChunks(r, &r.depthInst.Material)
@@ -772,6 +826,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	a.unitR.look = r
 	r.setPlain(1)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
+	r.updateFlora(a, alpha, a.frameDt)
 	if a.sys.mix < 0.3 {
 		r.updateProps(a, alpha)
 	} else {

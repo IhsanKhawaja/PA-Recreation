@@ -83,6 +83,10 @@ func (a *App) stageLook(alpha float64) {
 	if a.cfg.LookShot == "" {
 		return
 	}
+	if name, yes := strings.CutPrefix(a.cfg.LookShot, "biome:"); yes {
+		a.biomeShot(name, alpha)
+		return
+	}
 	shot, ok := lookShots[a.cfg.LookShot]
 	film := ""
 	if a.cfg.LookShot == "film" {
@@ -122,6 +126,31 @@ func (a *App) stageLook(alpha float64) {
 	x, y, z := v.xform.X.Norm(), v.xform.Y.Norm(), v.xform.Z.Norm()
 	place := func(p mathx.Vec3) mathx.Vec3 { return v.ground.Add(x.Scale(p.X)).Add(y.Scale(p.Y)).Add(z.Scale(p.Z)) }
 	a.lookCam = &rl.Camera3D{Position: vec(place(shot.at)), Target: vec(place(shot.to)), Up: vec(y), Fovy: float32(shot.fovy), Projection: rl.CameraPerspective}
+}
+
+// biomeShot looks over the largest stretch of the named biome ("jungle",
+// "desert", ...; see lookgen.Biome), drifting slowly forward.
+func (a *App) biomeShot(name string, alpha float64) {
+	b := a.look
+	if b == nil || b.bodies[a.focus] == nil {
+		return
+	}
+	pm := a.planets[0]
+	if a.biomeAt == nil {
+		at, toward := b.bodies[pm.body].surf.Stretch(name, 95)
+		a.biomeAt = &[2]mathx.Vec3{at, toward}
+		_, up, fwd := unitFrame(at, toward)
+		sun := up.Scale(0.75).Add(fwd.Cross(up).Scale(0.55)).Sub(fwd.Scale(0.15)).Norm()
+		LookSunDir = &sun
+	}
+	center := a.bodyPos(pm.body, alpha)
+	_, up, fwd := unitFrame(a.biomeAt[0], a.biomeAt[1])
+	g, _ := a.ground(pm.body, up)
+	t := float64(a.frameNo) / 60
+	at := func(z, y float64) mathx.Vec3 { return center.Add(up.Scale(g + y)).Add(fwd.Scale(z)) }
+	h, _ := a.ground(pm.body, at(-78+3.5*t, 0).Sub(center).Norm())
+	eye := at(-78+3.5*t, 0)
+	a.lookCam = &rl.Camera3D{Position: vec(eye.Sub(center).Norm().Scale(h + 40).Add(center)), Target: vec(at(8+3.5*t, 2)), Up: vec(up), Fovy: 45, Projection: rl.CameraPerspective}
 }
 
 // clipShot is the clip camera at time t: a smooth curve through lookClip.

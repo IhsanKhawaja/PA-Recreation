@@ -29,12 +29,6 @@ func tileTerrain(t *testing.T, level int, amp float64) *tileSurface {
 	return newTileSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), surface)
 }
 
-func TestTileOutlinesDefaultOn(t *testing.T) {
-	if !DefaultSettings().Graphics.TileOutlines {
-		t.Fatal("tile outlines should default on")
-	}
-}
-
 func TestBiomeBands(t *testing.T) {
 	const sea, minH, maxH = 100.0, 80.0, 120.0
 	cases := []struct {
