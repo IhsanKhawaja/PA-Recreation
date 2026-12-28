@@ -124,12 +124,12 @@ func TestDriverReadsAllBodies(t *testing.T) {
 	}
 }
 
-// AI vs AI with the moon (seed 4, where both reach orbit): an AI sends a
+// AI vs AI with the moon (seed 3, where both reach orbit): an AI sends a
 // lander and finishes an extractor on the moon.
 func TestAIMoonExpansionEndToEnd(t *testing.T) {
 	const limit = 30000
 	cfg := sim.DefaultConfig()
-	cfg.Seed = 4
+	cfg.Seed = 3
 	cfg.Moon = true
 	cfg.Sun = true
 	w := sim.New(cfg)
