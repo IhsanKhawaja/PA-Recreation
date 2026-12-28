@@ -540,7 +540,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: `internal/sim/defs/defs.go-E` is a stray tracked file (a BSD `sed -i -E` backup) on main; delete it.
     - [ ] Follow-up: long AI games are mid-map trickle stalemates (small waves stream in and die one by one, deaths peak halfway between the bases in seed 37). The satellite breaker ends them, but ground waves that regroup before attacking would be the better fix.
 
-- **Look test** (experiment branch, waiting on Ihsan's decision; see `docs/looktest/README.md`):
+- **Detailed graphics** (branch `experiment/look-test`, waiting for Ihsan's review; see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
-  - [ ] Follow-up: the speed-ups behind `-fast` keep today's picture and could be merged on their own.
-  - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested.
+  - [x] All 27 models, effects, and Classic, Low and High in Settings (Ihsan: "Full upgrade").
+  - [ ] Ihsan: hex tiles on or off by default in the new look (the "Tile outlines" setting works in it).
+  - [ ] Ihsan: the "Art: primitive shapes only" line in `CLAUDE.md`; proposed wording is in the README above.
+  - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested. If it struggles, pick the first quality by a short speed test at first launch.
+  - [ ] Follow-up: turn `-fast` on for Classic too (same picture, 91 to 201 FPS close up).

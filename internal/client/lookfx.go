@@ -217,9 +217,9 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 	if grounded {
 		fl = floor
 	}
-	f.add(puff{kind: fxFlash, body: body, p: p, s0: r * 4.5, s1: r * 5.5, life: 0.16 * big, col: colHot, a: 1})
-	f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 5, s1: r * 4, life: 0.4 * big, col: colFireLight, a: 0.7})
-	f.light(lamp{body: body, p: p.Add(up.Scale(r * 0.8)), col: [3]float32{60, 28, 9}, reach: r * 9, life: 0.7 * big})
+	f.add(puff{kind: fxFlash, body: body, p: p, s0: r * 3.6, s1: r * 4.6, life: 0.16 * big, col: colHot, a: 0.5})
+	f.add(puff{kind: fxGlow, body: body, p: p, s0: r * 5, s1: r * 4, life: 0.4 * big, col: colFireLight, a: 0.4})
+	f.light(lamp{body: body, p: p.Add(up.Scale(r * 0.8)), col: [3]float32{40, 19, 6.5}, reach: r * 9, life: 0.7 * big})
 	for range f.count(15 * big) {
 		f.add(puff{kind: fxFire, body: body, p: at(0.55), v: lift(13), s0: r * f.span(0.25, 0.5), s1: r * f.span(0.8, 1.35), life: f.span(0.45, 0.95) * big, age: -f.rnd() * 0.12, drag: 2.6, fall: -4, col: white3, a: 1, floor: fl})
 	}

@@ -42,6 +42,11 @@ void main() {
     }
     fragPos = p;
     gl_Position = mvp * vec4(p, 1.0);
+    if (k > 3.5 && k < 5.5) { // light has no surface: test its depth from in front, or the ground cuts it in a line
+        vec3 to = camPos - p;
+        vec4 q = mvp * vec4(p + to * min(size * 1.2 / max(length(to), 1e-3), 0.6), 1.0);
+        gl_Position.z = q.z / q.w * gl_Position.w;
+    }
 }
 `
 
@@ -74,7 +79,7 @@ void main() {
         float n = texture(detailMap, q + vec2(t * 0.10, -t * 0.22)).g * 0.6 + texture(detailMap, q * 2.9 + t * 0.2).g * 0.4;
         float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.5 + t * 0.25);
         float heat = clamp(d * 1.5 - t * 1.25 + (n - 0.5) * 0.6, 0.0, 1.0);
-        emit = mix(mix(vec3(0.9, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, heat)), vec3(1.0, 0.80, 0.42), smoothstep(0.45, 1.0, heat)) * heat * heat * 9.0 * col.a;
+        emit = mix(mix(vec3(0.9, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, heat)), vec3(1.0, 0.80, 0.42), smoothstep(0.45, 1.0, heat)) * heat * heat * 6.0 * col.a;
         a = d * (1.0 - t) * 0.75 * soft;
         body = vec3(0.022, 0.017, 0.014);
         emit *= soft;
