@@ -37,6 +37,15 @@ func (w *World) pay(owner protocol.PlayerID, wp *defs.Weapon) bool {
 	return true
 }
 
+// canPay reports whether owner has the energy for a shot of wp.
+func (w *World) canPay(owner protocol.PlayerID, wp *defs.Weapon) bool {
+	if wp.EnergyPerShot <= 0 {
+		return true
+	}
+	p := w.player(owner)
+	return p != nil && p.Energy.Stored >= wp.EnergyPerShot
+}
+
 // shotRateTicks is how many ticks the weapon-energy rate is averaged over, so
 // that single big shots read as a steady number.
 const shotRateTicks = 5 * TickRate

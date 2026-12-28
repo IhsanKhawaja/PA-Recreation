@@ -1222,6 +1222,11 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				p.advFabs++
 				break
 			}
+			if aa != "" && p.wantAA() {
+				item = aa
+				p.myAA++
+				break
+			}
 			if len(combat) == 0 {
 				continue
 			}
@@ -1326,7 +1331,7 @@ func (p *Player) threats() threatSet {
 			t.atBase++
 			t.power.add(e.hp, e.dps)
 		}
-		// Nothing on the ground can hit orbit, so any enemy orbital unit
+		// Hardly anything on the ground can hit orbit (only the Tempest), so any enemy orbital unit
 		// on the body is a threat for the units that can (T9c).
 		near = near || e.layer == protocol.LayerOrbital
 		for i := 0; !near && i < len(p.structs); i++ {
@@ -1748,7 +1753,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 }
 
 // strike runs the orbital strike units (laser satellites), every reaimEvery
-// ticks. Nothing on the ground can shoot back, so each one goes on its own,
+// ticks. Only a Tempest can shoot back from below, so each one goes on its own,
 // with no waves or retreats. With an enemy commander on the body, each
 // attacks its target from strikeTargets (a turret or factory near its path or
 // near the commander, spread over the satellites, else the commander; the

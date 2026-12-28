@@ -1485,3 +1485,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Numbers (seeds 41-100 before, 1-100 after):** unfinished 0 / 0, mean length 14.6 / 15.7 min, longest 20.0 / 25.7, wins 35-25 / 49-51. New against old: 43 of 80, with 18 commanders lost to satellites against 22.
 - **Went wrong:** guards that stay all game were stronger (50 of 80) but 1 to 3 games in 100 never ended: satellites are what ends a stalemate. Sending them in groups, more escorts, more satellites and bigger waves late in the game didn't cure it, so guards stop at minute 18. The review also found that the first guards drifted off after a chase and never came home. A planned defense for the moon outpost was dropped after a check: in 12 games no outpost lost an extractor. Only a rival's own outpost turret can hurt one.
 - **Steering:** none, overnight round.
+
+## 2026-12-28 - Advanced (T2) aircraft and ships
+- **Task:** the other half of the second tier: eleven defs, all numbers from Planetary Annihilation.
+- **Worked:** `TestAdvancedWeapons` puts every advanced weapon in front of its typical target at the distance it should manage. It covers shells over the horizon (560 away on a planet of radius 500), missiles into orbit and flak in one table.
+- **Client:** the Dreadnought's two turntables each keep to their own arc (`mountArc`), so no gun swings through the bridge.
+- **Went wrong / limits:** the table's targets stood still, so it missed that a Tempest never hit a passing plane: shots led their target along a straight line, off the round planet. A fresh review measured it. Shots now lead along the curve, bombers keep the bombs they have left when a target gets away, and a bomber without energy flies on instead of parking over the enemy. One muzzle per def means twin guns fire from the right-hand one in the simulation.
+- **Steering:** none, overnight round.

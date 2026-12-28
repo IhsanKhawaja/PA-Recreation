@@ -44,7 +44,7 @@
 //     its satellites are the most energy-hungry units in the game. The orbital fighter only hits
 //     orbit; the laser satellite is slow and expensive, hits land and naval
 //     from orbit (Range 200 > the ~150 orbit height, reaching ~110 sideways
-//     on the ground) and nothing on the ground can shoot back. Its counter is
+//     on the ground) and only the Tempest can shoot back from below. Its counter is
 //     your own orbital fighters (three of them kill one in ~12 s).
 //   - The Laser Tower (range 110) outranges Scrappers and Bulwarks but not
 //     the Lobber (140), as in PA.
@@ -266,6 +266,21 @@ const (
 	VehicleMortar        protocol.DefID = "mortar_tank"
 	VehicleFlame         protocol.DefID = "flame_tank"
 
+	// Advanced (T2) aircraft and ships, and the last two advanced turrets.
+	AdvAATurret     protocol.DefID = "flak_cannon"
+	AdvArtillery    protocol.DefID = "siege_cannon"
+	AdvAirFactory   protocol.DefID = "air_factory_adv"
+	AdvNavalFactory protocol.DefID = "naval_factory_adv"
+
+	AdvAirFabricator protocol.DefID = "fab_air_adv"
+	AirGunship       protocol.DefID = "gunship"
+	AdvAirFighter    protocol.DefID = "fighter_adv"
+	AdvAirBomber     protocol.DefID = "bomber_adv"
+
+	AdvNavalFabricator protocol.DefID = "fab_ship_adv"
+	NavalMissile       protocol.DefID = "missile_ship"
+	NavalBattleship    protocol.DefID = "battleship"
+
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
 	OrbitalLaser    protocol.DefID = "orbital_laser"
@@ -286,7 +301,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery}
 
 func menu(base []protocol.DefID, more ...protocol.DefID) []protocol.DefID {
 	return append(slices.Clone(base), more...)
@@ -472,6 +487,29 @@ var All = []Def{
 		SightRange:   156,
 		VisionRadius: 130,
 	},
+	// Flak Cannon = PA's (900 m, 2000 HP, 192 DPS before splash): four 40
+	// damage bursts at a time, one 160 burst here.
+	{
+		ID: AdvAATurret, Name: "Flak Cannon", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "f",
+		Radius: 8, MaxHealth: 2000, Cost: cost(900, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 160, Range: 120, Reload: 0.85, ProjectileSpeed: 400, TargetLayers: airOnly, Splash: 160, SplashRadius: 20, SplashFull: 5,
+			Muzzle: Muzzle{Height: 13.4, Forward: 8, Side: 3}},
+		SightRange:   156,
+		VisionRadius: 155,
+	},
+	// Siege Cannon = PA Holkins (10,000 m, 5000 HP): one shell of 5000 every
+	// 15 s, 600 away, for 37,500 energy.
+	{
+		ID: AdvArtillery, Name: "Siege Cannon", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder, Hotkey: "j",
+		Radius: 13, MaxHealth: 5000, Cost: cost(10000, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 5000, Range: 600, Reload: 15, ProjectileSpeed: 150, TargetLayers: surface, Splash: 5000, SplashRadius: 20, SplashFull: 5, Scatter: 2,
+			Arc: 0.25, EnergyPerShot: 37500, Muzzle: Muzzle{Height: 23.3, Forward: 11.7}},
+		SightRange: 600, VisionRadius: 100,
+	},
 	// Advanced factories = PA's T2 factories (4800 m, 30,000 HP, rate 45).
 	// They make the basic units of their class too.
 	{
@@ -486,6 +524,21 @@ var All = []Def{
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
 		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFabricator, VehicleAA, VehicleTank},
+		VisionRadius: 100,
+	},
+
+	{
+		ID: AdvAirFactory, Name: "Advanced Air Factory", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock, Hotkey: "b",
+		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
+		Builds:       []protocol.DefID{AdvAirFabricator, AirGunship, AdvAirFighter, AdvAirBomber, AirFabricator, AirFighter, AirBomber},
+		VisionRadius: 100,
+	},
+	{
+		ID: AdvNavalFactory, Name: "Advanced Naval Factory", Advanced: true, Kind: structure, Layer: naval,
+		Chassis: protocol.ChassisBlock, Hotkey: "b",
+		Radius: 23, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 60, EnergyPerMetal: 29.2,
+		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalFabricator, NavalFrigate, NavalDestroyer},
 		VisionRadius: 100,
 	},
 
@@ -618,7 +671,7 @@ var All = []Def{
 		ID: AirFabricator, Name: "Hoverwright", Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "f",
 		Radius: 4, MaxHealth: 100, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(225, 0),
-		BuildRate: 9, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 89,
+		BuildRate: 9, BuildRange: 45, Builds: menu(fabMenu, AdvAirFactory), EnergyPerMetal: 89,
 		VisionRadius: 100,
 	},
 	{
@@ -640,12 +693,49 @@ var All = []Def{
 		VisionRadius: 200,
 	},
 
+	// Advanced aircraft. PA: Advanced Fabrication Aircraft, Kestrel, Phoenix,
+	// Wyrm.
+	{
+		ID: AdvAirFabricator, Name: "Skywright", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "e",
+		Radius: 6, MaxHealth: 100, Speed: 35, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(2200, 0),
+		BuildRate: 54, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvAirFactory)...), EnergyPerMetal: 41.7,
+		VisionRadius: 100,
+	},
+	// Kestrel: two guns of 80 DPS each.
+	{
+		ID: AirGunship, Name: "Vulture", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "g",
+		Radius: 6, MaxHealth: 300, Speed: 60, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(800, 0),
+		Weapon:       Weapon{Damage: 40, Range: 60, Reload: 0.25, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 3, Forward: 6.3, Side: 2.6}},
+		SightRange:   100,
+		VisionRadius: 100,
+	},
+	{
+		ID: AdvAirFighter, Name: "Falcon", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "m",
+		Radius: 5, MaxHealth: 240, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(820, 0),
+		Weapon:       Weapon{Damage: 135, Range: 120, Reload: 0.3, ProjectileSpeed: 0, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.2, Forward: 5.05, Side: 1.8}},
+		SightRange:   156,
+		VisionRadius: 150,
+	},
+	// Wyrm: six bombs of 2500 a second apart, then 3 s to reload.
+	{
+		ID: AdvAirBomber, Name: "Stormcrow", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "l",
+		Radius: 11, MaxHealth: 3000, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(3300, 0),
+		Weapon: Weapon{Damage: 2500, Range: 50, Reload: 4, ProjectileSpeed: 80, TargetLayers: surface, Splash: 2500, SplashRadius: 20, SplashFull: 5, Scatter: 6,
+			Burst: 6, BurstGap: 1, EnergyPerShot: 750, Muzzle: Muzzle{Height: 3.75}},
+		SightRange:   65,
+		VisionRadius: 200,
+	},
+
 	// Naval (flat box, naval). PA: Fabrication Ship, Narwhal, Orca.
 	{
 		ID: NavalFabricator, Name: "Shipwright", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
 		Radius: 6, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
-		BuildRate: 14, BuildRange: 45, Builds: fabMenu, EnergyPerMetal: 57.1,
+		BuildRate: 14, BuildRange: 45, Builds: menu(fabMenu, AdvNavalFactory), EnergyPerMetal: 57.1,
 		VisionRadius: 100,
 	},
 	// Sentinel: PA's Narwhal has cannon + AA + torpedoes (~217 DPS total);
@@ -670,11 +760,43 @@ var All = []Def{
 		VisionRadius: 180,
 	},
 
+	// Advanced ships. PA: Advanced Fabrication Ship, Stingray, Leviathan.
+	{
+		ID: AdvNavalFabricator, Name: "Dockmaster", Advanced: true, Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "e",
+		Radius: 8, MaxHealth: 600, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(2400, 0),
+		BuildRate: 80, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvNavalFactory)...), EnergyPerMetal: 31.2,
+		VisionRadius: 100,
+	},
+	// Stingray: its big missile (1000 every 4 s, 260 away) hits everything up
+	// to orbit, and it carries a radar. Its second, anti-air missile rack is
+	// left out: one weapon a unit.
+	{
+		ID: NavalMissile, Name: "Tempest", Advanced: true, Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "m",
+		Radius: 13, MaxHealth: 3000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(3200, 0),
+		Turreted:    true,
+		Weapon:      Weapon{Damage: 1000, Range: 260, Reload: 4, ProjectileSpeed: 260, TargetLayers: anyLayer | orbitalOnly, Muzzle: Muzzle{Height: 11.4, Pivot: 5.45, Forward: 7, Side: 2}},
+		SightRange:  338,
+		RadarRadius: 350, VisionRadius: 250,
+	},
+	// Leviathan: four turrets of three 200 damage guns, a salvo every 5 s.
+	{
+		ID: NavalBattleship, Name: "Dreadnought", Advanced: true, Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "b",
+		Radius: 17, MaxHealth: 6000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4800, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 200, Range: 400, Reload: 3.35, ProjectileSpeed: 150, TargetLayers: surface, Splash: 200, SplashRadius: 7, SplashFull: 2, Scatter: 4,
+			Arc: 0.15, Burst: 12, BurstGap: 0.15, Muzzle: Muzzle{Height: 8.1, Pivot: 9.2, Forward: 12, Side: 2.5}},
+		SightRange:   400,
+		VisionRadius: 200,
+	},
+
 	// Orbital (Phase 3 stretch). The launcher is a land structure that builds
 	// orbital units like a factory; they fly at sim.OrbitRadiusFactor × the body
 	// radius (650 on the default planet, 120+ above any ground). Only weapons
-	// with the orbital layer in TargetLayers can hit them: today that is the orbital
-	// fighter alone (no turret, commander or air weapon reaches orbit).
+	// with the orbital layer in TargetLayers can hit them: the orbital fighter
+	// and the Tempest (no turret, commander or air weapon reaches orbit).
 	{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
