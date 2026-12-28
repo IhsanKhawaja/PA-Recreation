@@ -107,6 +107,8 @@ func TestAdvancedTree(t *testing.T) {
 	for _, c := range []struct{ fab, factory, advFab protocol.DefID }{
 		{defs.BotFabricator, defs.AdvBotFactory, defs.AdvBotFabricator},
 		{defs.VehicleFabricator, defs.AdvVehicleFactory, defs.AdvVehicleFabricator},
+		{defs.AirFabricator, defs.AdvAirFactory, defs.AdvAirFabricator},
+		{defs.NavalFabricator, defs.AdvNavalFactory, defs.AdvNavalFabricator},
 	} {
 		if !builds(c.fab, c.factory) || !builds(c.factory, c.advFab) || !builds(c.factory, c.fab) || !builds(c.advFab, c.factory) || !builds(c.advFab, defs.AdvExtractor) || !builds(c.advFab, defs.MetalExtractor) {
 			t.Errorf("%s: broken chain", c.factory)
