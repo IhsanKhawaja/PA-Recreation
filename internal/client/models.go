@@ -1294,24 +1294,39 @@ func gateBlock(c colorClass, deg, long, deep float64) modelPart {
 	return box(c, v(0.93*s, lookgen.GateY+0.93*k, 0), v(long, 0.22, deep)).rotated(0, 0, -deg)
 }
 
-// titanBot is the Colossus: a broad body with a small head on two legs that
-// end in enormous feet. It has no gun.
+// titanBot is the Colossus: a low hull with a small cabin, slung between six
+// legs with their knees above its deck. It has no gun.
 var titanBot = cat(
-	legs(box(colTeam, v(0.56, 1.12, 0.05), v(0.42, 0.6, 0.44))),
-	legs(box(colGrey, v(0.56, 0.6, 0.06), v(0.4, 0.6, 0.46))),
-	legs(box(colTeam, v(0.56, 0.21, 0), v(0.68, 0.24, 1.2))),
-	legs(box(colDark, v(0.56, 0.05, 0), v(0.74, 0.1, 1.36))),
+	spiderLeg(grpLegR, 0.48, 0.52, 40),
+	spiderLeg(grpLegRM, 0.48, -0.02, 90),
+	spiderLeg(grpLegRB, 0.48, -0.56, 140),
+	spiderLeg(grpLegL, -0.48, 0.52, -40),
+	spiderLeg(grpLegLM, -0.48, -0.02, -90),
+	spiderLeg(grpLegLB, -0.48, -0.56, -140),
 	[]modelPart{
-		box(colDark, v(0, 1.42, 0), v(1.0, 0.34, 0.6)),
-		box(colTeam, v(0, 1.86, 0.02), v(1.08, 0.5, 0.98)),
-		box(colTeamDark, v(0, 2.18, 0.3), v(0.34, 0.18, 0.42)),
-		box(colGlow, v(0, 2.18, 0.51), v(0.3, 0.05, 0.04)),
-		box(colDark, v(0, 1.86, -0.62), v(0.76, 0.48, 0.32)),
+		box(colDark, v(0, 0.74, -0.12), v(0.62, 0.2, 1.4)),
+		box(colTeam, v(0, 0.98, -0.13), v(0.8, 0.3, 1.3)),
+		wedge(colTeam, v(0, 0.98, 0.72), v(0.8, 0.3, 0.4)),
+		box(colTeamDark, v(0, 1.2, -0.2), v(0.54, 0.18, 0.96)),
+		wedge(colTeamDark, v(0, 1.2, 0.42), v(0.54, 0.18, 0.28)),
+		box(colTeam, v(0, 1.34, 0.1), v(0.34, 0.12, 0.46)),
+		box(colGlow, v(0, 1.33, 0.34), v(0.3, 0.05, 0.04)),
+		box(colGrey, v(0, 0.7, 0.72), v(0.3, 0.26, 0.24)),
 	},
-	pair(box(colTeam, v(0.82, 1.87, -0.04), v(0.5, 0.36, 0.86)).rotated(0, 0, -7)),
-	pair(cyl(colGlow, v(0.23, 1.7, -0.8), 0.1, 0.32)),
-	pair(cyl(colDark, v(0.3, 2.04, -0.58), 0.08, 0.38)),
+	pair(box(colGlow, v(0.1, 1.33, -0.42), v(0.12, 0.1, 0.4))),
 )
+
+// spiderLeg is a leg of the Colossus from its hip at (x, z), deg degrees to the
+// right of forward, as group g: three parts.
+func spiderLeg(g partGroup, x, z, deg float64) []modelPart {
+	s, c := math.Sincos(deg * math.Pi / 180)
+	at := func(out, y float64) mathx.Vec3 { return v(x+out*s, y, z+out*c) }
+	return in(g,
+		box(colGrey, at(0.2, 1.12), v(0.2, 0.24, 0.52)).rotated(-34, deg, 0),
+		box(colTeam, at(0.5, 0.72), v(0.26, 1.2, 0.26)).rotated(-11, deg, 0),
+		box(colDark, at(0.6, 0.07), v(0.38, 0.14, 0.38)).rotated(0, deg, 0),
+	)
+}
 
 // titanVehicle is the Behemoth: a hull with a bow on four track units, one
 // turret as broad as itself, four guns abreast.

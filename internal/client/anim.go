@@ -32,6 +32,10 @@ const (
 	grpTurret2                  // a second turret (destroyer aft)
 	grpBarrel2                  // its guns (child of grpTurret2)
 	grpRotor                    // each part spins about its own mesh Y axis
+	grpLegRM                    // six-legged units: the right middle leg (the front ones are grpLegL and grpLegR)
+	grpLegRB                    // right back
+	grpLegLM                    // left middle
+	grpLegLB                    // left back
 	grpArm                      // builder arms and cranes: swing or slide while building
 	numGroups
 )
@@ -42,6 +46,7 @@ var groupParent = [numGroups]partGroup{
 	grpBody: grpBody, grpBase: grpBase, grpLegL: grpLegL, grpLegR: grpLegR,
 	grpTurret: grpBody, grpBarrel: grpTurret, grpTurret2: grpBody, grpBarrel2: grpTurret2,
 	grpRotor: grpBody, grpArm: grpBody,
+	grpLegRM: grpLegRM, grpLegRB: grpLegRB, grpLegLM: grpLegLM, grpLegLB: grpLegLB,
 }
 
 // isBarrel reports whether parts of group g are guns.
@@ -161,6 +166,7 @@ type motionKind uint8
 const (
 	motionNone    motionKind = iota // structures, orbital units
 	motionWalker                    // land units with legs
+	motionSpider                    // the same with six of them (spider.go)
 	motionVehicle                   // land units without legs
 	motionNaval                     // ships
 	motionAir                       // aircraft
@@ -177,6 +183,9 @@ func motionOf(info protocol.DefInfo, m *model) motionKind {
 	case protocol.LayerNaval:
 		return motionNaval
 	case protocol.LayerLand:
+		if sixLegged[info.ID] {
+			return motionSpider
+		}
 		if m.rig[grpLegL].used || m.rig[grpLegR].used {
 			return motionWalker
 		}
@@ -340,6 +349,7 @@ type animInput struct {
 	walk   float64 // walk cycle phase, cycles
 	work   float64 // 0..1: building (fades in and out)
 	fired  float64 // seconds since its last shot (longAgo if none)
+	rear   float64 // six-legged units: front legs up for a stomp, 0..1
 
 	// A2 hook: turret aim. When aiming is set, aimYaw[i] is the heading
 	// (radians, relative to the hull's forward, + = right) that turret i
@@ -365,6 +375,7 @@ type animPose struct {
 	// primitives lack: knees, separate rotors and track links.
 	walk, swing, spinA float64 // walk phase in cycles, leg swing 0..1, rotor angle in radians
 	fired              bool    // a shot left this frame
+	gait               gait    // six-legged units
 }
 
 var identity = affine{X: mathx.V3(1, 0, 0), Y: mathx.V3(0, 1, 0), Z: mathx.V3(0, 0, 1)}
@@ -420,6 +431,13 @@ func computePose(m *model, in animInput, out *animPose) {
 		}
 		if g := &m.rig[grpLegR]; g.used {
 			out.group[grpLegR] = rotateAbout(g.pivot, g.axis, a)
+		}
+	case motionSpider:
+		out.gait = gaitOf(in, r)
+		body = out.gait.body(bp)
+		for i, g := range spiderGroups {
+			at, _ := out.gait.step(i, mathx.Vec3{})
+			out.group[g] = translate(at)
 		}
 	case motionVehicle:
 		lift := vehicleBob * speedFrac(in.speed, r) * (1 + wave(in.walk, 2, 0)) / 2
@@ -520,6 +538,8 @@ type unitAnim struct {
 	walk  float64
 	work  float64
 	fired float64
+	rear  float64 // six-legged units: how far the front legs are up for a stomp, 0..1
+	ahead float64 // six-legged units: speed, less than 0 when backing off
 
 	// Turret aim (A2): each turret's heading and barrel elevation as
 	// offsets from rest, and seconds since the unit last had a visible
@@ -654,7 +674,9 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 	}
 	a.turn = smooth(a.turn, v.turn, dt, turnTau)
 	step := walkCycles(a.speed, r, dt)
-	if v.backward {
+	if sixLegged[v.state.Def] {
+		step = a.stepSix(v, speed, dt)
+	} else if v.backward {
 		step = -step
 	}
 	a.walk = math.Mod(a.walk+step+1, 1)
@@ -676,14 +698,17 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 		return
 	}
 	m := v.model
-	motion := motionOf(v.info, m)
+	motion, speed := motionOf(v.info, m), a.speed
+	if motion == motionSpider {
+		speed = a.ahead
+	}
 	aiming := a.aim != [2]turretAim{}
 	if motion == motionNone && a.work == 0 && !m.rig[grpRotor].used && a.fired >= recoilTime && !aiming {
 		return
 	}
 	in := animInput{
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
-		speed: a.speed, accel: a.accel, turn: a.turn, walk: a.walk, work: a.work, fired: a.fired,
+		speed: speed, accel: a.accel, turn: a.turn, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
 		aiming: aiming,
 	}
 	for i, t := range [...]partGroup{grpTurret, grpTurret2} {

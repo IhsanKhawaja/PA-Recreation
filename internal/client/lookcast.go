@@ -31,7 +31,7 @@ const (
 	sunMapReach = 7
 	// castReach is how far a model reaches from its middle at most, in
 	// footprint radii.
-	castReach = 2.3
+	castReach = 2.5
 )
 
 func newSunMaps(sun, planet, focus mathx.Vec3, dist float64) sunMaps {
