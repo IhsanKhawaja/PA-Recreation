@@ -37,6 +37,9 @@ func (a *App) drawOnline() {
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
 	y := int32(120)
+	if a.curr.Landing.On {
+		y = 146 // under its banner
+	}
 	line := func(text string, size int32, col rl.Color) {
 		w := rl.MeasureText(text, size)
 		rl.DrawRectangle(sw/2-w/2-18, y, w+36, size+18, rl.NewColor(8, 11, 22, 215))
@@ -45,7 +48,11 @@ func (a *App) drawOnline() {
 		y += size + 26
 	}
 	_, over := gameOverFor(a.curr, localPlayer)
-	switch why := s.waitingFor(); {
+	why := s.waitingFor()
+	if a.exactTiming() && s.net.Status().Paused == "" {
+		why = "" // a recording is slow, and everybody waits for it
+	}
+	switch {
 	case s.broke != "" && !over:
 		rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 120))
 		y = sh/2 - 60

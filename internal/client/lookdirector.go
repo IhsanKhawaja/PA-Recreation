@@ -73,6 +73,9 @@ func (a *App) direct(alpha float64) {
 	up := d.at.Norm()
 	side := rotateAbout(mathx.Vec3{}, up, d.turn).applyDir(up.AnyPerp().Norm())
 	s := directorShots[d.shot]
+	if film { // as somebody who plays would look at it
+		s = [2]float64{105, 80}
+	}
 	eye := d.at.Add(side.Scale(s[1])).Add(up.Scale(s[0]))
 	if g := a.surfaceOf(d.body); g != nil { // not inside a hill
 		if p, _, ok := g(eye.Norm()); ok {

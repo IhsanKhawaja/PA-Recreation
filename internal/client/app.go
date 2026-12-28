@@ -706,7 +706,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean {
+	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil {
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)

@@ -262,7 +262,7 @@ func (a *App) offFilm() bool {
 
 // drawCursor is the mouse for recordings, which otherwise don't show it.
 func (a *App) drawCursor() {
-	if a.cfg.RecordDir == "" || a.cfg.RecordTicks == nil {
+	if a.cfg.RecordDir == "" || a.cfg.RecordTicks == nil || a.lookCam != nil {
 		return
 	}
 	m := rl.GetMousePosition()
