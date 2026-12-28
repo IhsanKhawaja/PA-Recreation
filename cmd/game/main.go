@@ -267,6 +267,9 @@ func main() {
 	if *lookScene != "" {
 		stageLook(world, game) // demolook.go
 	}
+	if *lookMatch > 0 {
+		view = stageMatch(world, terrain)
+	}
 	cfg := client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,

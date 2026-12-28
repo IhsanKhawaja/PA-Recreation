@@ -95,12 +95,12 @@ void main() {
         float g = smoothstep(1.0, 0.0, r);
         emit = tint * (g * g * g * 1.1 + exp(-r * r * 40.0) * 2.0) * col.a * (1.0 - t);
     } else if (kind == 6) { // shock ring on the ground
-        float n = texture(detailMap, q).g;
-        float w = smoothstep(0.55, 0.92, r) * smoothstep(1.0, 0.94, r);
-        a = w * (1.0 - t) * (1.0 - t) * 0.5 * col.a * (0.5 + n);
+        float n = texture(detailMap, uv / max(r, 0.01) * 0.30 + seed * 5.0).g, m = texture(detailMap, uv * 1.4 + seed).g;
+        float w = smoothstep(0.66 + 0.16 * n, 0.95, r) * smoothstep(1.0, 0.95, r - 0.05 * (1.0 - n)) * smoothstep(0.25, 0.7, n * 0.6 + m * 0.6);
+        a = w * (1.0 - t) * (1.0 - t) * 0.38 * col.a;
         Sky s = skyAt(fragPos);
         body = vec3(0.45, 0.38, 0.30) * (s.sun * 0.22 + skyLight(s, s.up, 1.0) * 0.6);
-        emit = vec3(1.0, 0.45, 0.14) * w * pow(1.0 - t, 4.0) * 5.0 * col.a;
+        emit = vec3(1.0, 0.45, 0.14) * w * pow(1.0 - t, 4.0) * 1.8 * col.a;
     } else if (kind == 7) { // scorched ground, embers glowing at first
         float n = texture(detailMap, q).g * 0.6 + texture(detailMap, q * 3.1).g * 0.4;
         float d = smoothstep(0.95, 0.25, r + (n - 0.5) * 1.1);
@@ -117,7 +117,7 @@ void main() {
     if (direct > 0.5) { // Low draws display colors, where light adds up much faster
         float g = dot(body, vec3(0.3, 0.59, 0.11));
         body = mix(body, vec3(g), 0.5) * (kind == 8 ? 1.0 : 0.6);
-        vec3 e = max(tone(emit * (kind == 5 || kind == 4 ? 0.06 : 0.45)) - 0.004, 0.0);
+        vec3 e = max(tone(emit * (kind == 5 || kind == 4 ? 0.06 : (kind == 1 ? 0.20 : 0.45))) - 0.004, 0.0);
         finalColor = vec4(tone(body) * a + e, a);
     }
     else finalColor = vec4(body * a + emit, a);

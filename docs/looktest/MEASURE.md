@@ -1,46 +1,51 @@
-# Look test: what to measure on the Mac (round 2)
+# New graphics: what to measure on the Mac (round 3)
 
 Only building, running and recording the game. Build with `go build -o /tmp/orbitfall-look ./cmd/game`
 and run it as `G` below, from the same machine state as the baseline (vsync off, `fps_cap` 0, MSAA on).
 Results go in `docs/looktest/results/` on `experiment/look-test-results`, in a new folder and a new section.
-`S` is the baseline's settings file.
+`S` is the baseline's settings file; `S2` is the same with `"resolution":"1920x1080"`. Pass a copy of `S` in
+section 4, which writes to its settings file.
 
-Round 1 found that most of a frame at 500 units is not drawing but preparing: the light pools under
-units are sent to the graphics card one corner at a time, and units on the far side of the planet are drawn
-too. This round measures the fix (`-fast`, always on with Low and High).
+New since round 2: all 27 models, effects, tile lines on the new ground, and a Quality setting.
 
-## 1. Same scene as the baseline (three runs each)
+## 1. Same scene as the baseline (two runs each)
 
 ```sh
-for D in 3.2 1.5; do
-  G -settings S -fakeunits 500 -dist $D -frames 300 -look classic       -screenshot OUT.png
-  G -settings S -fakeunits 500 -dist $D -frames 300 -look classic -fast -screenshot OUT.png
-  G -settings S -fakeunits 500 -dist $D -frames 300 -look low           -screenshot OUT.png
-  G -settings S -fakeunits 500 -dist $D -frames 300 -look high          -screenshot OUT.png
+for L in classic low high; do for D in 3.2 1.5; do
+  G -settings S -fakeunits 500 -dist $D -frames 300 -look $L -screenshot OUT.png
+done; done
+```
+
+## 2. A real match between two AIs, camera on the fighting (two runs each)
+
+```sh
+for L in classic low high; do
+  G -settings S  -mute -seed 5 -demo-match 7.8 -fog=false -demo-sun 40 -clean -frames 1200 -look $L -screenshot match-$L.png
+  G -settings S2 -mute -seed 5 -demo-match 7.8 -fog=false -demo-sun 40 -clean -frames 1200 -look $L -screenshot match-hd-$L.png
 done
 ```
 
-## 2. Armies of only the two remade models, by daylight (two runs each)
+## 3. The staged battle (one run each)
 
 ```sh
-for L in low high; do for N in 500 1500; do
-  G -settings S -fakeunits $N -fake-detailed -demo-sun 40 -fog=false -dist 1.5 -frames 300 -look $L -screenshot OUT.png
-done; done
-G -settings S -fakeunits 1500 -fake-detailed -demo-sun 40 -fog=false -dist 1.5 -frames 300 -look classic -screenshot OUT.png
-```
-
-## 3. The staged scene (one run each)
-
-```sh
-for L in classic low high; do for V in tank factory base rts; do
-  G -settings S -mute -ai=false -fog=false -moon=false -clean -look $L -look-shot $V -frames 300 -screenshot $L-$V.png
+for L in low high; do for V in war war-low war-base war-top fleet; do
+  G -settings S -mute -ai=false -fog=false -moon=false -clean -look $L -look-shot $V -record-from 150 -frames 450 -screenshot $L-$V.png
 done; done
 ```
 
-## 4. The clip again (the camera path and the far clouds changed)
+## 4. Loading times (one run; keep the printed "loaded in" lines)
 
 ```sh
-G -settings S -mute -ai=false -fog=false -moon=false -clean -look high -look-shot clip -frames 1200 -record DIR
+G -settings COPY_OF_S -look classic -screenshot OUT.png -frames 75 -demo-quality low,high,classic,high,low,high
 ```
 
-Join the 1200 PNGs into a 60 fps H.264 mp4 as in round 1, commit only the mp4, and delete the PNGs.
+## 5. Clips
+
+Each writes numbered PNGs, exactly 1/60 s apart. Join each into a 60 fps H.264 mp4 as before, commit only the
+mp4s, and delete the PNGs.
+
+```sh
+G -settings S -mute -seed 5 -demo-match 7.8 -fog=false -demo-sun 40 -clean -look high -frames 1680 -record DIR1   # match-high.mp4
+G -settings S -mute -seed 5 -demo-match 7.8 -fog=false -demo-sun 40 -clean -look low  -frames 840  -record DIR2   # match-low.mp4
+G -settings S -mute -ai=false -fog=false -moon=false -clean -look high -look-shot war     -frames 600 -record DIR3  # battle-high.mp4
+```

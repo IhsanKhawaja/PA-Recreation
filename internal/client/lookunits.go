@@ -435,7 +435,7 @@ func (r *lookRenderer) drawSpots(pm *planetMesh, center mathx.Vec3, ur *unitRend
 
 // spotPadDist is the camera distance past which metal deposits also show the
 // classic gold pads.
-const spotPadDist = 240
+const spotPadDist = 420
 
 // drawPreview draws views under studio light, straight to the window (the
 // lineup).

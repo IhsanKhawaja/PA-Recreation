@@ -18,6 +18,7 @@ import (
 var (
 	lookFlag   = flag.String("look", "", "graphics quality: 'classic', 'low' or 'high' (default: the Quality setting)")
 	lookQual   = flag.String("demo-quality", "", "with -screenshot: switch through these qualities while running, one every 10 frames, such as 'low,high,classic'")
+	lookMatch  = flag.Float64("demo-match", 0, "watch the AI play every side, starting this many minutes in; the camera follows the fighting")
 	lookScale  = flag.Float64("look-scale", 0, "at high quality: scene pixels drawn per window pixel, each way (1 = fastest, 2 = smoothest edges, 0 = by window size)")
 	lookScene  = flag.String("look-shot", "", "staged look scene with a fixed camera: 'tank', 'factory', 'base', 'rts', or 'clip' (moves through them)")
 	lookClean  = flag.Bool("clean", false, "hide panels, rings and labels")
@@ -39,11 +40,22 @@ func setupLook(cfg *client.Config) {
 	cfg.Look, cfg.LookScale, cfg.LookShot = *lookFlag, *lookScale, *lookScene
 	cfg.FastDraw = *lookFast
 	cfg.RecordFrom = *lookFrom
+	cfg.DemoMatch = *lookMatch > 0
 	if *lookQual != "" {
 		cfg.DemoQuality = strings.Split(*lookQual, ",")
 	}
 	cfg.LineupSheet = *lookSheet
 	cfg.Clean, cfg.RecordDir, cfg.FakeDetailed = *lookClean, *lookRecord, *lookArmy
+}
+
+// stageMatch is a match between AIs, *lookMatch minutes in.
+func stageMatch(w *sim.World, terrain []protocol.TerrainData) client.Sim {
+	g := bothAI(w, terrain)
+	for range int(*lookMatch * 60 * sim.TickRate) {
+		g.Step(nil)
+	}
+	fmt.Printf("match: %.1f minutes in, %d units\n", *lookMatch, len(w.Snapshot().Units))
+	return g
 }
 
 // lookSite finds the best stage for the staged scene: a gentle grassy spot

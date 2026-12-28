@@ -93,6 +93,8 @@ type Config struct {
 	// DemoQuality, in screenshot mode, switches through these qualities, one
 	// every 10 frames, and prints how long each took to load (graphics.go).
 	DemoQuality []string
+	// DemoMatch lets the camera follow the fighting (lookdirector.go).
+	DemoMatch bool
 	// LookScale is how many scene pixels High draws per window pixel, each way.
 	LookScale float64
 	// LookShot stages a camera for look pictures (lookstage.go): "", "tank",
@@ -168,8 +170,9 @@ type App struct {
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
 	fakeBody   protocol.BodyID                     // body the fake units live on
 	quality    Quality                             // what loadGraphics loaded
-	look       *lookRenderer                       // Low and High (look.go); nil = Classic
-	lookCam    *rl.Camera3D                        // overrides the camera in staged look shots
+	director   *director
+	look       *lookRenderer // Low and High (look.go); nil = Classic
+	lookCam    *rl.Camera3D  // overrides the camera in staged look shots
 	lookStage  *lookStage
 	frameNo    int
 	frameDt    float64      // seconds the game moved on this frame; 0 while paused
@@ -425,6 +428,7 @@ func (a *App) Run() {
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
 		a.stageLook(alpha) // lookstage.go
+		a.direct(alpha)    // lookdirector.go
 		if frameNo <= a.cfg.RecordFrom && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
