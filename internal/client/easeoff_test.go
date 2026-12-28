@@ -10,6 +10,7 @@ type easeRig struct {
 	e             easeOff
 	changes       int
 	slow          float64 // seconds spent above the limit
+	grow          float64 // how much gpu goes up every second
 }
 
 func (r *easeRig) run(seconds float64) {
@@ -23,6 +24,7 @@ func (r *easeRig) run(seconds float64) {
 			r.slow += ms / 1000
 		}
 		t += ms / 1000
+		r.gpu += r.grow * ms / 1000
 	}
 }
 
@@ -45,7 +47,7 @@ func TestEaseOff(t *testing.T) {
 		if r.e.scale < c.lo || r.e.scale > c.hi || r.slow > c.slow+0.01 {
 			t.Errorf("%s: scale %.2f after %d changes, %.1f s too slow", c.name, r.e.scale, r.changes, r.slow)
 		}
-		if r.changes > 30 {
+		if r.changes > 16 {
 			t.Errorf("%s: %d changes in two minutes", c.name, r.changes)
 		}
 		// The battle ends.
@@ -53,6 +55,39 @@ func TestEaseOff(t *testing.T) {
 		r.run(130)
 		if r.e.scale != 2 {
 			t.Errorf("%s: scale %.2f two minutes after the battle, want 2 again", c.name, r.e.scale)
+		}
+	}
+}
+
+// A battle that grows while the scale comes down is still the graphics card's.
+func TestEaseOffGrowingBattle(t *testing.T) {
+	for _, over := range []float64{2, 5, 10, 20} {
+		for _, frames := range []float64{0, 1000.0 / 60} {
+			r := easeRig{cpu: 5, gpu: 3, cap: frames, grow: 17 / over}
+			r.run(over)
+			r.grow = 0
+			r.run(4) // to notice
+			r.slow = 0
+			at1 := 0.0
+			for range 20 {
+				r.run(1)
+				if r.e.scale == 1 {
+					at1++
+				}
+			}
+			if at1 < 16 {
+				t.Errorf("growing over %.0f s, cap %.1f ms: at one for one only %.0f of 20 s", over, frames, at1)
+			}
+		}
+	}
+}
+
+// Frames that cannot come faster than a slow display shows them are on time.
+func TestEaseOffSlowDisplay(t *testing.T) {
+	var e easeOff
+	for range 3000 {
+		if s := e.next(20, 2, true, 20); s != 2 {
+			t.Fatalf("scale %.2f with nothing to do at 50 Hz", s)
 		}
 	}
 }

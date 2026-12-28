@@ -863,6 +863,9 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 		if g.FPSCap > 0 {
 			slowest = 1000 / float64(g.FPSCap)
 		}
+		if hz := rl.GetMonitorRefreshRate(rl.GetCurrentMonitor()); g.VSync && hz > 0 {
+			slowest = max(slowest, 1000/float64(hz))
+		}
 		r.ease.next(1000*float64(rl.GetFrameTime()), lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight()), g.VSync || g.FPSCap > 0, slowest)
 	}
 	r.post.begin(r.sceneScale())
