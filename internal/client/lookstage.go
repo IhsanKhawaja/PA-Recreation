@@ -84,6 +84,16 @@ func (a *App) stageLook(alpha float64) {
 	if a.cfg.LookShot == "" {
 		return
 	}
+	if a.cfg.LookShot == "tour" { // every biome, three seconds each
+		t := float64(a.frameNo-1) / 60
+		i := min(int(t/tourStop), len(lookTour)-1)
+		if a.tourStop != i+1 {
+			a.tourStop, a.biomeAt = i+1, nil
+		}
+		t -= tourStop * float64(i)
+		a.biomeShot(lookTour[i], 95, alpha, func(float64) (float64, float64, float64) { return -78 + 5*t, 38, 8 + 5*t })
+		return
+	}
 	if name, yes := strings.CutPrefix(a.cfg.LookShot, "biome:"); yes {
 		a.biomeShot(name, 95, alpha, func(t float64) (float64, float64, float64) { return -78 + 3.5*t, 40, 8 + 3.5*t })
 		return
@@ -132,6 +142,11 @@ func (a *App) stageLook(alpha float64) {
 	place := func(p mathx.Vec3) mathx.Vec3 { return v.ground.Add(x.Scale(p.X)).Add(y.Scale(p.Y)).Add(z.Scale(p.Z)) }
 	a.lookCam = &rl.Camera3D{Position: vec(place(shot.at)), Target: vec(place(shot.to)), Up: vec(y), Fovy: float32(shot.fovy), Projection: rl.CameraPerspective}
 }
+
+// lookTour is -look-shot tour: the biomes it visits, for tourStop seconds each.
+var lookTour = []string{"forest", "desert", "ice", "jungle", "volcanic", "savanna", "tundra", "taiga"}
+
+const tourStop = 3.0
 
 // SiteReach is how much of the biome the building site of -look-shot site:...
 // is looked for in the middle of.

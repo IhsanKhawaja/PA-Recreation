@@ -116,7 +116,7 @@ var shadowDecals decalBatch
 // depth-writing draws, since its depth pass would hide ground-level decals.
 func (a *App) drawShadows(alpha float64) {
 	if a.lookOn() {
-		a.look.drawFlatShadows(a) // lookunits.go
+		a.look.drawFlatShadows(a, alpha) // lookunits.go
 		return
 	}
 	r := a.unitR

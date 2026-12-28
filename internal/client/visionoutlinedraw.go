@@ -98,7 +98,13 @@ func (vo *visionOutline) rebuild(pm *planetMesh) {
 	if pm.tiles.fine != nil { // no tiles to trace: a smooth line where the ground's own fog would end
 		soft := softCells(vo.covered, pm.terrain.Neighbors)
 		eachSoftEdge(pm.terrain.Cells, pm.terrain.Triangles, soft, func(p, q mathx.Vec3) {
-			vo.segs = append(vo.segs, [2]mathx.Vec3{projectPoint(pm.surfaceAt, p), projectPoint(pm.surfaceAt, q)})
+			const n = 4 // short pieces, to follow the ground between
+			last := projectPoint(pm.surfaceAt, p)
+			for i := 1; i <= n; i++ {
+				next := projectPoint(pm.surfaceAt, p.Lerp(q, float64(i)/n))
+				vo.segs = append(vo.segs, [2]mathx.Vec3{last, next})
+				last = next
+			}
 		})
 		return
 	}

@@ -341,7 +341,7 @@ func (f *flora) lodOf(p *lookgen.Plant, d float64) (int, bool) {
 		return 0, false
 	case d < math.Max(8*s, 45) && !f.low:
 		return lookgen.LOD0, true
-	case d < math.Max(14*s, 100) && (!f.low || d < 7*s):
+	case d < math.Max(14*s, 100) && (!f.low || d < math.Max(11*s, 40)):
 		return lookgen.LOD1, true
 	}
 	return lookgen.LOD2, true
@@ -474,8 +474,10 @@ func (r *lookRenderer) drawFlora(planet mathx.Vec3, mat *rl.Material) {
 	if mat != nil {
 		rl.DisableBackfaceCulling()
 		f.shade.draw(sh, &r.stats)
-		f.fallL.draw(sh, &r.stats)
-		f.fallR.draw(sh, &r.stats)
+		if !f.low { // standing up, they are no shadows
+			f.fallL.draw(sh, &r.stats)
+			f.fallR.draw(sh, &r.stats)
+		}
 		rl.EnableBackfaceCulling()
 		return
 	}

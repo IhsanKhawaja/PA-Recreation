@@ -658,7 +658,7 @@ void main() {
         vec2 x = texture(normalCD, q.zy).xy * 2.0 - 1.0, y = texture(normalCD, q.xz).xy * 2.0 - 1.0, z = texture(normalCD, q.xy).xy * 2.0 - 1.0;
         n = normalize(n + (vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z) * 0.9);
         albedo = toLinear(t.rgb) * 0.95 * stoneTint(fragClime) * (0.80 + 0.4 * fragHue);
-        if (moon > 0.5) albedo = vec3(dot(albedo, vec3(0.8, 0.8, 0.75)));
+        if (moon > 0.5) albedo = vec3(1.05, 1.0, 0.95) * dot(albedo, vec3(0.30, 0.30, 0.25));
         // Moss, dust or snow on top.
         float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
         float cold = 1.0 - smoothstep(0.22, 0.30, fragClime.x);
@@ -741,10 +741,11 @@ const lookFlatVS = `#version 330
 in vec3 vertexPosition;
 in mat4 instanceTransform;
 uniform mat4 mvp;
+uniform vec3 origin; // for instances in a planet's space
 flat out float alpha;
 void main() {
     alpha = instanceTransform[1][3];
-    gl_Position = mvp * vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz, 1.0);
+    gl_Position = mvp * vec4(mat3(instanceTransform) * vertexPosition + instanceTransform[3].xyz + origin, 1.0);
 }
 `
 

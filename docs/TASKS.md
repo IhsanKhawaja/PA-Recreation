@@ -543,7 +543,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Detailed graphics** (branch `experiment/look-test`, waiting for Ihsan's review; see `docs/looktest/README.md`):
   - [x] One tank, one factory and the ground on Low and High, measured on the Mac.
   - [x] All 27 models, effects, and Classic, Low and High in Settings (Ihsan: "Full upgrade").
-  - [ ] Ihsan: hex tiles on or off by default in the new look (the "Tile outlines" setting works in it).
+  - [x] Ihsan: hex tiles on or off in the new look? Off: the outlines and their setting are removed at every level.
+  - [x] Livelier planets 👁: smooth coasts and cliffs over the unchanged sim cells, nine biomes, 11 kinds of plants and rocks that make way for buildings.
   - [ ] Ihsan: the "Art: primitive shapes only" line in `CLAUDE.md`; proposed wording is in the README above.
   - [ ] Follow-up: measure Low on a weak computer; only an M5 Pro was tested. If it struggles, pick the first quality by a short speed test at first launch.
   - [ ] Follow-up: turn `-fast` on for Classic too (same picture, 91 to 201 FPS close up).

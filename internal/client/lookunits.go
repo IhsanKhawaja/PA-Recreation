@@ -460,10 +460,10 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 }
 
 // drawFlatShadows is Low's version of drawShadows: every unit's lightest
-// model flattened along the sun, in two passes so overlaps stay even.
-func (r *lookRenderer) drawFlatShadows(a *App) {
+// model flattened along the sun, and the trees' (lookflora.go), in two
+// passes so overlaps stay even.
+func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 	sun := sunPosition(a.curr)
-	any := false
 	for i := range a.units {
 		v := &a.units[i]
 		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny || v.state.Built < 0.3 {
@@ -490,18 +490,17 @@ func (r *lookRenderer) drawFlatShadows(a *App) {
 			m := toMatrix(f)
 			m.M7 = float32(sb.alpha)
 			g.shadow = append(g.shadow, m)
-			any = true
 		}
 	}
-	if !any {
-		return
-	}
+	planet := a.bodyPos(a.focus, alpha)
 	rl.DrawRenderBatchActive()
 	rl.ColorMask(false, false, false, false)
 	r.flushUnitDepth()
+	r.drawFlora(planet, &r.depthInst.Material)
 	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
 	r.flushUnitDepth()
+	r.drawFlora(planet, &r.depthInst.Material)
 	rl.EnableDepthMask()
 }
 

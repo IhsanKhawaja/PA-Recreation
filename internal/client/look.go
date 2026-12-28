@@ -396,7 +396,7 @@ func (r *lookRenderer) addBody(pm *planetMesh, moon bool) {
 	td := pm.terrain
 	fine := 2.3 // world units between the ground's vertices
 	if r.q == QualityLow {
-		fine = 4.5
+		fine = 3.4
 	}
 	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))
 	k := max(1, min(6, int(math.Round(gap/fine))))

@@ -13,12 +13,14 @@ go run ./cmd/game -look classic         # or low, high: overrides the setting fo
 **Settings > Graphics > Quality** switches between Classic, Low and High while the game runs. If the graphics
 card can't run a level, the game falls back to the next simpler one and says so.
 
-**Tile outlines**, just below it, shows or hides the hex tiles, in the new look too.
+The hex outlines are gone at every level, and so is their setting.
 
 For pictures and clips:
 
 - `-look-shot tank|factory|base|rts` stages the test scene; `war|war-low|war-base|war-top|fleet` a battle.
   `clip` and `film` move through them.
+- `-look-shot biome:jungle` (or `ice`, `tundra`, `taiga`, `meadow`, `forest`, `savanna`, `desert`, `volcanic`) looks
+  over that biome, `tour` visits them, and `site:jungle` has a factory built in one.
 - `-demo-match 7.8` lets the AI play every side, starting 7.8 minutes in; the camera follows the fighting.
 - `-record DIR -frames N` writes one PNG per 1/60 s of game time; `-record-from N` skips the first N.
 - `-demo-lineup -lineup-sheet DIR` saves a close-up of every model.
@@ -32,6 +34,15 @@ No new dependency, no model or texture files, nothing by anyone else.
 - `internal/client/lookgen` builds the models, textures and finer ground. Pure Go, no raylib. A model is a
   function: `All` maps each def to one. `kit.go` has the shared parts (tracks, legs, guns, engines). Every
   model comes in three detail levels with soft shading baked into its corners.
+- **Ground** (`lookgen/terrain.go`): the sim's hex cells are untouched. The drawn ground is a smooth surface through the
+  same heights, so coasts and cliffs bend instead of following cells. `tileSurface` answers for it, so units, decals,
+  clicks and shots all sit on it. A test keeps it honest: walkable ground is drawn dry and not on a cliff face, sea is
+  drawn as sea (0.1% and 1% of points stray). The edge of sight is smoothed the same way.
+- **Biomes** (`lookgen/climate.go`): temperature (by latitude and height), moisture and volcanic ground, from noise
+  seeded by the terrain. Ground colors, water, ice, grass and plants all follow from those, so biomes blend.
+- **Plants and boulders** (`lookgen/flora.go`, `lookflora.go`): 11 kinds, 8,000 to 11,000 on a home planet. They are scenery on
+  each client: the sim doesn't know them and they block nothing. A new building fells the trees on its site outward and
+  breaks up the rocks; a moving ground unit knocks over what it drives into. What is gone stays gone for the match.
 - `lookunits.go` draws them, posed by the game's existing animation rig (`anim.go`). The two lighter levels
   are built at start; the finest is built in the background the first time a unit comes close.
 - `lookinst.go` sends a whole pass of units to the graphics card in one upload.

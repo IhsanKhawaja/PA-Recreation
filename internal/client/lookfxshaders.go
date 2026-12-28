@@ -64,12 +64,13 @@ void main() {
     float t = info.y, seed = info.z, r = length(uv);
     vec3 tint = toLinear(col.rgb), body = vec3(0.0), emit = vec3(0.0);
     float a = 0.0;
+    float rim = smoothstep(1.0, 0.78, max(abs(uv.x), abs(uv.y))); // a ragged puff must not end at its square's edge
     vec2 q = uv * 0.21 + vec2(seed * 7.3, seed * 3.1);
     float up = length(fragPos - planetPos) - info.w; // height over the ground, to fade where a puff would cut into it
     float soft = info.w > 0.0 ? smoothstep(-0.1, 0.35, up / max(size, 0.1)) : 1.0;
     if (kind == 0) { // smoke and dust
         float n = texture(detailMap, q + t * 0.05).g * 0.65 + texture(detailMap, q * 2.7 - t * 0.09).g * 0.35;
-        float d = smoothstep(1.0, 0.25, r + (n - 0.5) * 1.3 + t * 0.12);
+        float d = smoothstep(1.0, 0.25, r + (n - 0.5) * 1.3 + t * 0.12) * rim;
         a = d * col.a * soft;
         if (a < 0.004) discard;
         vec3 N = normalize(camRight * uv.x + camUp * uv.y + cross(camRight, camUp) * sqrt(max(1.0 - r * r, 0.05)) + (n - 0.5) * 0.9);
@@ -77,7 +78,7 @@ void main() {
         body = tint * (s.sun * (0.10 + 0.22 * max(dot(N, s.L) * 0.6 + 0.4, 0.0)) * (0.55 + 0.9 * (n - 0.3)) + skyLight(s, N, 1.0) * 0.75);
     } else if (kind == 1) { // fire: hot in the middle and early, sooty at the edge and late
         float n = texture(detailMap, q + vec2(t * 0.10, -t * 0.22)).g * 0.6 + texture(detailMap, q * 2.9 + t * 0.2).g * 0.4;
-        float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.5 + t * 0.25);
+        float d = smoothstep(1.0, 0.1, r + (n - 0.5) * 1.5 + t * 0.25) * rim;
         float heat = clamp(d * 1.5 - t * 1.25 + (n - 0.5) * 0.6, 0.0, 1.0);
         emit = mix(mix(vec3(0.9, 0.09, 0.01), vec3(1.0, 0.36, 0.05), smoothstep(0.0, 0.45, heat)), vec3(1.0, 0.80, 0.42), smoothstep(0.45, 1.0, heat)) * heat * heat * 6.0 * col.a;
         a = d * (1.0 - t) * 0.75 * soft;
@@ -108,7 +109,7 @@ void main() {
         emit = vec3(1.0, 0.45, 0.14) * w * pow(1.0 - t, 4.0) * 1.8 * col.a;
     } else if (kind == 7) { // scorched ground, embers glowing at first
         float n = texture(detailMap, q).g * 0.6 + texture(detailMap, q * 3.1).g * 0.4;
-        float d = smoothstep(0.95, 0.25, r + (n - 0.5) * 1.1);
+        float d = smoothstep(0.95, 0.25, r + (n - 0.5) * 1.1) * rim;
         a = d * 0.88 * col.a * smoothstep(1.0, 0.75, t);
         body = vec3(0.010, 0.009, 0.008) * (0.4 + skyAt(fragPos).day);
         emit = vec3(1.0, 0.22, 0.03) * d * smoothstep(0.52, 0.75, n) * 3.5 * exp(-t * 14.0) * col.a;
