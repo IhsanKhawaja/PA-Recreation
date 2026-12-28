@@ -340,34 +340,37 @@ type Player struct {
 	// can be attacked by ID.
 
 	// Rebuilt by observe on every Think.
-	tick        uint64
-	alive       bool
-	structs     []structure // all structures on the AI's body, any owner, by ID
-	builders    []protocol.UnitState
-	commander   protocol.EntityID
-	factories   []protocol.UnitState
-	fabs        int // finished + queued fabricators
-	fabsReady   int // finished fabricators
-	mine        map[protocol.DefID]int
-	enemies     []contact    // enemy units and structures on the AI's body, by ID
-	ghosts      []mathx.Vec3 // last-seen positions of enemy structures out of view on the AI's body (G8), by ID
-	turrets     []contact    // the AI's own finished armed structures, by ID
-	enemyCmdr   contact
-	haveEnemy   bool
-	seeCmdr     bool
-	enemyAir    int // armed enemy air units on the AI's body
-	airSeen     int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
-	airSeenAt   uint64
-	myAA        int // the AI's finished combat units that can hit air
-	enemyOrbit  int // armed enemy orbital units on the AI's body
-	enemyStrike int // ... of which can hit the surface (laser satellites)
-	myOrbital   int // the AI's finished orbital units
-	myAO        int // the AI's finished and queued combat units that can hit orbit
-	myStrike    int // the AI's finished and queued orbital strike units
-	landers     int // the AI's landers: queued, on its body, or in transit
-	idleLanders []protocol.EntityID
-	metal, enrg protocol.Resource
-	enrgSoon    float64 // energy income of the AI's unfinished structures (E1)
+	tick         uint64
+	alive        bool
+	structs      []structure // all structures on the AI's body, any owner, by ID
+	builders     []protocol.UnitState
+	commander    protocol.EntityID
+	factories    []protocol.UnitState
+	fabs         int // finished + queued fabricators
+	fabsReady    int // finished fabricators
+	mine         map[protocol.DefID]int
+	enemies      []contact    // enemy units and structures on the AI's body, by ID
+	ghosts       []mathx.Vec3 // last-seen positions of enemy structures out of view on the AI's body (G8), by ID
+	turrets      []contact    // the AI's own finished armed structures, by ID
+	enemyCmdr    contact
+	haveEnemy    bool
+	seeCmdr      bool
+	enemyAir     int // armed enemy air units on the AI's body
+	airSeen      int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
+	airSeenAt    uint64
+	satsSeen     int // most enemy satellites seen at once lately (guard.go)
+	satsSeenAt   uint64
+	launcherSeen bool // an enemy launcher is in sight or remembered
+	myAA         int  // the AI's finished combat units that can hit air
+	enemyOrbit   int  // armed enemy orbital units on the AI's body
+	enemyStrike  int  // ... of which can hit the surface (laser satellites)
+	myOrbital    int  // the AI's finished orbital units
+	myAO         int  // the AI's finished and queued combat units that can hit orbit
+	myStrike     int  // the AI's finished and queued orbital strike units
+	landers      int  // the AI's landers: queued, on its body, or in transit
+	idleLanders  []protocol.EntityID
+	metal, enrg  protocol.Resource
+	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
 }
 
 type reservation struct {
@@ -566,6 +569,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
 		p.airSeen = 0
 	}
+	p.watchOrbit(s)
 	p.openEyes(s)
 	p.remember(s, commander)
 	p.rememberFoes()
@@ -777,7 +781,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.VehicleFactory, factories < minFactories, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
-		{launcher, noLauncher && p.orbitReady() && floating, 0},
+		{launcher, noLauncher && (p.orbitReady() && floating || p.wantGuard()), 0},
 		{defs.VehicleFactory, factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < maxTurrets, 0},
 	}
@@ -1012,7 +1016,7 @@ func (p *Player) wantAO() bool {
 // Without it fighters only came against enemy orbital units (wantAO), and
 // the escort logic (escort.go) rarely had anyone to send.
 func (p *Player) wantEscort() bool {
-	return p.orbitReady() && p.myAO < min(maxEscorts, p.myStrike)
+	return p.orbitReady() && p.myAO < p.guardsWanted()+min(maxEscorts, p.myStrike)
 }
 
 // wantAA reports whether the AI should build anti-air units: the enemy has
@@ -1179,6 +1183,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			item = aa
 			p.myAA++ // queued: don't make every factory answer the same threat
 		case ao != "" && p.wantAO():
+			item = ao
+			p.myAO++
+		case ao != "" && p.wantGuard():
 			item = ao
 			p.myAO++
 		case lander != "" && p.wantLander():

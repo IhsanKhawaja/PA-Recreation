@@ -20,7 +20,8 @@ import (
 // heading for its charge (its order's target within reaimDist), or idle next
 // to it, is not re-ordered. An escort whose charges are all gone walks back to the rally
 // point (roleRetreat), so it joins home again. defend runs first: an escort
-// with a threat it can hit at home goes back to defend.
+// with a threat it can hit at home goes back to defend. As many units that can
+// hit orbit as guardsWanted says never leave home.
 func (p *Player) escort(cmds []protocol.Command) []protocol.Command {
 	if p.tick < p.lastEscort+reaimEvery {
 		return cmds
@@ -39,15 +40,21 @@ func (p *Player) escort(cmds []protocol.Command) []protocol.Command {
 	}
 	var groups []group // in order of their first escort's ID
 	var home []protocol.EntityID
+	guards := p.guardsWanted()
 	var dealt [protocol.LayerOrbital + 1]int // escorts dealt so far, per layer
 	for i := range p.army {
 		s := &p.army[i]
 		if s.role != roleHome && s.role != roleEscort {
 			continue
 		}
+		stay := false
+		if canHit(s.def, protocol.LayerOrbital) && guards > 0 {
+			stay = true // the first ones guard the base against satellites
+			guards--
+		}
 		var mine []*soldier
 		for _, c := range charges {
-			if c.layer == s.layer && canHit(s.def, c.layer) {
+			if !stay && c.layer == s.layer && canHit(s.def, c.layer) {
 				mine = append(mine, c)
 			}
 		}
