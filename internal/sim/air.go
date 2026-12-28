@@ -74,3 +74,48 @@ func (u *Unit) rangePos() mathx.Vec3 {
 	}
 	return u.Pos.Scale((r - u.Alt) / r)
 }
+
+// Attack passes (defs.Passes). An aircraft that would hold position to shoot at
+// its target keeps flying instead: over the target, on until passOut of its
+// weapon's range away, then round and back.
+const (
+	passOut  = 0.6     // share of the weapon range at which it turns back
+	passTurn = math.Pi // how fast it turns on a pass, rad/s
+)
+
+// passing reports whether u is on an attack pass this tick. Without the energy
+// for its bombs it makes none.
+func (u *Unit) passing() bool {
+	if !u.Def.Passes || u.combat.dry || u.combat.target == 0 || u.Built < 1 || u.InTransit() {
+		return false
+	}
+	if len(u.Orders) == 0 {
+		return true
+	}
+	switch u.Orders[0].Kind {
+	case OrderAttack:
+		return true
+	case OrderAttackMove:
+		return u.holds()
+	}
+	return false
+}
+
+// flyPass moves u one tick along its attack pass.
+func (w *World) flyPass(u *Unit) {
+	b, t := w.Body(u.Body), w.Unit(u.combat.target)
+	if b == nil || b.Terrain == nil || t == nil {
+		return
+	}
+	up := u.Pos.Norm()
+	fwd := u.Forward.ProjectOnPlane(up).Norm()
+	if fwd == (mathx.Vec3{}) {
+		fwd = defaultForward(up)
+	}
+	to := t.Pos.Sub(u.Pos).ProjectOnPlane(up)
+	if d := to.Len(); d > 1e-6 && (fwd.Dot(to) > 0 || d > float64(passOut*u.Def.Weapon.Range)) {
+		fwd = turnToward(up, fwd, to.Scale(1/d), float64(passTurn*TickDT))
+	}
+	next, nextFwd := advance(up, fwd, float64(u.Def.Speed*TickDT)/u.Pos.Len())
+	w.place(u, b, next, nextFwd)
+}
