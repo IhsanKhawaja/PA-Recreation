@@ -82,16 +82,40 @@ const (
 	shotMissile                  // smoke trail
 	shotLance                    // the satellite's beam
 	shotBomb
+	shotMortar // an arcing shell that trails smoke
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
-	"light_tank": shotShell, "artillery_bot": shotShell, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
+	"light_tank": shotShell, "artillery_bot": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
 }
 
 type shotInfo struct {
 	style shotStyle
-	power float64 // about 1 for a tank's gun
+	power float64    // about 1 for a tank's gun
+	at    mathx.Vec3 // where it was in the last snapshot, and its flight during that tick
+	step  mathx.Vec3
+}
+
+// landing is where a shot that vanished most likely burst: at its target if
+// its next tick of flight would have passed through it, else where that tick
+// would have taken it. ok is false when the target is gone.
+func (s shotInfo) landing(at, target mathx.Vec3, radius float64, ok bool) mathx.Vec3 {
+	end := at.Add(s.step)
+	if !ok {
+		return end
+	}
+	near := at
+	if l := s.step.LenSq(); l > 1e-9 {
+		near = at.Lerp(end, mathx.Clamp(target.Sub(at).Dot(s.step)/l, 0, 1))
+	}
+	if s.step == (mathx.Vec3{}) && at.Dist(target) < 40 {
+		near = target // gone on its first tick: it was fired at something close
+	}
+	if near.Dist(target) > 1.3*radius {
+		return end
+	}
+	return target.Add(at.Sub(target).Norm().Scale(math.Min(at.Dist(target), 3)))
 }
 
 type lookFX struct {
@@ -317,7 +341,7 @@ func (a *App) styleOf(def protocol.DefID) shotInfo {
 	if p == 0 {
 		p = 1
 	}
-	return shotInfo{shotStyles[def], p}
+	return shotInfo{style: shotStyles[def], power: p}
 }
 
 // slopeAt is the ground's normal under a body-local point.
@@ -371,33 +395,20 @@ func (f *lookFX) note(a *App) {
 		if hidden(p.Body, p.Pos, p.Owner) {
 			return
 		}
-		// The shot vanished on the tick it arrived: burst at its target.
-		at := p.Pos
-		if t, ok := a.unitLocal(p.Target, p.Body); ok && t.Dist(at) < 40 {
-			at = t.Add(at.Sub(t).Norm().Scale(math.Min(at.Dist(t), 3)))
-		}
+		t, seen := a.unitLocal(p.Target, p.Body)
+		at := s.landing(p.Pos, t, a.targetRadius(p.Target), seen)
 		g := floorAt(p.Body, at)
 		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
 	})
-	// Remember what fired each new shot; the snapshot does not say.
-	j := 0
 	for _, p := range a.curr.Projectiles {
-		for j < len(a.prev.Projectiles) && a.prev.Projectiles[j].ID < p.ID {
-			j++
+		s, ok := f.shots[p.ID]
+		if !ok {
+			s = a.styleOf(p.From)
+		} else {
+			s.step = p.Pos.Sub(s.at)
 		}
-		if j < len(a.prev.Projectiles) && a.prev.Projectiles[j].ID == p.ID {
-			continue
-		}
-		best, bestD := protocol.DefID(""), shotReach*shotReach
-		for k := range a.prev.Units {
-			u := &a.prev.Units[k]
-			if u.Owner == p.Owner && u.Body == p.Body && (u.WeaponTarget != 0 || u.Def == "orbital_laser") {
-				if d := u.Pos.Sub(p.Pos).LenSq(); d < bestD {
-					best, bestD = u.Def, d
-				}
-			}
-		}
-		f.shots[p.ID] = a.styleOf(best)
+		s.at = p.Pos
+		f.shots[p.ID] = s
 	}
 }
 
@@ -446,7 +457,7 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 					p := local(u.muzzles[int(f.rnd()*float64(len(u.muzzles)))%len(u.muzzles)])
 					f.muzzle(body, p, v.xform.Z.Norm(), a.styleOf("fighter"), team)
 					f.add(puff{kind: fxShot, body: body, p: p.Add(to.Scale(0.5)), v: to.Scale(0.5), s0: 0.22, s1: 0.1, life: 0.09, col: team, a: 0.8})
-					f.hit(body, t.local, shotInfo{shotBolt, 0.5}, 0, v.up, team)
+					f.hit(body, t.local, shotInfo{style: shotBolt, power: 0.5}, 0, v.up, team)
 				}
 			}
 		}
@@ -695,21 +706,14 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 		case shotShell:
 			f.now(fxShot, w.Sub(dir.Scale(2.6*k)), dir.Scale(2.6*k), 0.30*k, colFireLight, 1, 0, 0)
 			f.now(fxGlow, w, dir, 1.3*k, colFireLight, 0.55, 0, 0)
+		case shotMortar:
+			f.now(fxShot, w.Sub(dir.Scale(1.6*k)), dir.Scale(1.6*k), 0.42*k, colHot, 1, 0, 0)
+			f.now(fxGlow, w, dir, 1.7*k, colFireLight, 0.7, 0, 0)
+			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 2.6, 0.26)
 		case shotMissile:
 			f.now(fxShot, w.Sub(dir.Scale(1.4)), dir.Scale(1.4), 0.3, colHot, 1, 0, 0)
 			f.now(fxGlow, w.Sub(dir), dir, 1.2, colFireLight, 0.8, 0, 0)
-			if dt > 0 { // puffs a fixed way apart, so the trail has no gaps at any speed
-				id, tail, step := a.curr.Projectiles[i].ID, s.local.Sub(dir.Scale(1.8)), 1.9-0.9*f.amount
-				from, ok := f.trail[id]
-				if gap := tail.Dist(from); !ok || gap > 40 {
-					f.trail[id] = tail
-				} else if gap >= step {
-					for t := step; t <= gap; t += step {
-						f.trail[id] = from.Lerp(tail, t/gap)
-						f.add(puff{kind: fxSmoke, body: s.body, p: f.trail[id], v: f.ball().Scale(0.5), s0: 0.45, s1: f.span(1.1, 1.7), life: f.span(0.8, 1.4), col: colSteam, a: 0.42})
-					}
-				}
-			}
+			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1, 0.42)
 		case shotBomb:
 			f.now(fxShot, w, dir.Scale(1), 0.35, colSmokeGrey, 0.4, 0, 0)
 			f.now(fxGlow, w, dir, 0.7, [3]float32{1, 0.2, 0.1}, 0.9, 0, 0)
@@ -720,6 +724,26 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			f.now(fxShot, w.Sub(dir.Scale(3.2*k)), dir.Scale(3.2*k), 0.34*k, team, 1, 0, 0)
 			f.now(fxGlow, w.Sub(dir), dir, 1.6*k, team, 0.45, 0, 0)
 		}
+	}
+}
+
+// smokeTrail leaves puffs behind shot s, a fixed way apart so that the trail
+// has no gaps at any speed: every spread-th of a missile's, a opaque. In a big
+// battle the trails stop first, so that explosions keep room for theirs.
+func (f *lookFX) smokeTrail(id protocol.ProjectileID, s projectileView, dir mathx.Vec3, dt, spread float64, a float32) {
+	if dt <= 0 || len(f.puffs) > f.limit/2 {
+		return
+	}
+	tail, step := s.local.Sub(dir.Scale(1.8)), (1.9-0.9*f.amount)*spread
+	from, ok := f.trail[id]
+	gap := tail.Dist(from)
+	if !ok || gap > 40 {
+		f.trail[id] = tail
+		return
+	}
+	for t := step; t <= gap; t += step {
+		f.trail[id] = from.Lerp(tail, t/gap)
+		f.add(puff{kind: fxSmoke, body: s.body, p: f.trail[id], v: f.ball().Scale(0.5), s0: 0.45, s1: f.span(1.1, 1.7), life: f.span(0.8, 1.4), col: colSteam, a: a})
 	}
 }
 
