@@ -122,7 +122,7 @@ func TestLandingChoice(t *testing.T) {
 			seen++
 		}
 	}
-	for w.tick%vision.Interval != 1 {
+	for range vision.Interval {
 		w.Step(nil)
 	}
 	for cell := range w.Bodies[0].Terrain.Cells {
