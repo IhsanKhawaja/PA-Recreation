@@ -1988,8 +1988,8 @@ type TerrainSource interface {
 // Driver wraps a Sim and adds the AI players' commands to each Step. It
 // satisfies the same interface, so the client (or simbench) uses it in place
 // of the world. The AIs think every ThinkEvery ticks, in turn, each on the snapshot
-// its own team sees if the sim is a ViewSource (fog of war, G7), else on a
-// shared unfiltered snapshot. It hands the AIs the bodies' terrain
+// its own team sees if the sim is a ViewSource (fog of war, G7), else on an
+// unfiltered snapshot. It hands the AIs the bodies' terrain
 // (TerrainSource) and the start positions (StartSource) once.
 type Driver struct {
 	sim  Sim
@@ -2008,9 +2008,7 @@ func NewDriver(s Sim, ais ...*Player) *Driver { return &Driver{sim: s, ais: ais}
 func (d *Driver) Step(cmds []protocol.Command) {
 	d.buf = append(d.buf[:0], cmds...)
 	for i, p := range d.ais {
-		// They take turns: all of them on one tick, and all the paths their
-		// units then look for, made that tick up to 50 ms long on a large planet.
-		if (d.tick+uint64(i*ThinkEvery/len(d.ais)))%ThinkEvery == 0 {
+		if d.thinks(i) {
 			var snap protocol.Snapshot
 			if vs, ok := d.sim.(ViewSource); ok {
 				snap = vs.SnapshotFor(p.ID()) // each AI sees only what its team sees (G7)
@@ -2028,6 +2026,13 @@ func (d *Driver) Step(cmds []protocol.Command) {
 	d.last = d.buf
 	d.sim.Step(d.buf)
 	d.tick++
+}
+
+// thinks reports whether the i-th AI thinks on the next Step. They take turns:
+// all of them on one tick, and all the paths their units then look for, made
+// that tick up to 50 ms long on a large planet.
+func (d *Driver) thinks(i int) bool {
+	return (d.tick+uint64(i*ThinkEvery/len(d.ais)))%ThinkEvery == 0
 }
 
 // land chooses player's offered spot in the landing phase, once.

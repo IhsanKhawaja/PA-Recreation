@@ -2,6 +2,7 @@ package ai
 
 import (
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -35,6 +36,7 @@ func newWalkMap(td *protocol.TerrainData) *walkMap {
 		}
 		m.first[c+1] = int32(len(m.edges))
 	}
+	m.edges = slices.Clip(m.edges)
 	return m
 }
 

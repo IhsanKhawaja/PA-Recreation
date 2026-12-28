@@ -1618,5 +1618,5 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Session/branch:** ai/hitch and client/building-buttons (cloud thread)
 - **What was built:** The computer opponents plan in turn instead of all at once, and buildings show only the buttons they can use.
 - **What worked:** Timing every tick of whole matches before touching anything: planning was 85% of the longest ones, and most of that was working out the same 380,000 distances again.
-- **What went wrong:** The 64 ms tick from the Mac never showed up at that size on a small planet here, only on large ones.
+- **What went wrong:** On small planets the longest ticks on the Mac are not work: the same tick of the same match takes 3 ms on a slower machine. They wait for something else, so this change helps large planets most.
 - **How I steered / corrected the agent:** none, overnight round.
