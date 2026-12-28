@@ -276,6 +276,9 @@ func main() {
 	if *lookMatch > 0 {
 		view = stageMatch(world, terrain)
 	}
+	if *hordeKind != "" {
+		view = stageHorde(world, terrain, *fog) // demohorde.go
+	}
 	cfg := client.Config{
 		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
@@ -314,7 +317,8 @@ func main() {
 		MenuBackground: menuBattle,
 	}
 	setupLook(&cfg) // demolook.go
-	app := client.New(cfg, view, terrain, world.DefCatalog())
+	defer setupPerf(&cfg)()
+	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	app.Run()
 }
 

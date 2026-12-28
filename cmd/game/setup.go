@@ -26,6 +26,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	cfg.Moon = moon
 	cfg.Sun = sun
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
+	hordeConfig(&cfg)          // demohorde.go
 	return cfg
 }
 

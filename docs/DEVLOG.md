@@ -1323,6 +1323,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Steering:** Ihsan asked for these after seeing the pictures; no steering during the task.
 - **Merged:** Ihsan said to merge it, with the art item in `CLAUDE.md` changed to describe generated art. That is the only change to that file.
 
+## 2026-12-28 - Horde speed test: battles at Planetary Annihilation's army sizes, timed frame by frame
+- **Task:** Ihsan wants 500+ small units, 100+ large ones or 1,000+ titans on screen, and every speed test done at those sizes.
+- **Worked:** `-horde tiny|large|titans` stages two armies that march at each other and fight, kept at full strength by fresh units (`internal/horde`, shared with `simbench -horde`). `-perf N` times every frame for N seconds and says where the time went: simulation, snapshot, matrices, shadows, models, particles, waiting for the graphics card, and the slowest frames one by one. Steps for the Mac: `docs/measure/MEASURE.md`.
+- **Stand-ins:** the game has no large or titan unit yet, so the test uses the light tank and the Lobber drawn 1.7 to 3 times bigger, with their own health and guns. They exist only in `internal/horde`. 1,000 titans at 2.5 tanks wide cover nearly the whole visible half of the planet, so that test's world is almost all land.
+- **First numbers (cloud computer, simulation only, no sharing of work between cores):** 1,000 small units 8.6 ms a tick on average and 44 at worst; 1,000 titans 12 and 194. The peaks are path searches when a whole army gets one order, and fog of war every fourth tick.
+- **Steering:** none during the task.
+
 ## 2026-12-28 - R2b: splash damage, artillery arcs, bomb runs
 - **Task:** first item of the overnight Titans combat round: splash with falloff, arcing shells, and the three counter tests from PA_UNITS R2.
 - **Worked:** `Weapon` got `Splash`/`SplashRadius`/`SplashFull`, `Arc`, `Scatter` and `Burst`/`BurstGap`, all data. Splash and the hit test share the combat grid, so a bomb in a crowd of 1,000 costs about 2 µs. The Lobber and the Anvil have PA's real numbers now (palobby lists shell speed, bombs per stick and reload). Snapshots say what fired a shot and how far it splashes, so the client no longer guesses the shooter by distance. `-demo-stage NAME` stages combat scenes on a meadow with a fixed camera; `barrage` is the first.

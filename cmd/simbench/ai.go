@@ -16,6 +16,11 @@ func withAI(w *sim.World, list string) (ai.Sim, error) {
 	if list == "" {
 		return w, nil
 	}
+	return withAIOver(w, w, list)
+}
+
+// withAIOver is withAI for a game that wraps w.
+func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
 	td, ok := w.Terrain(1)
 	if !ok {
 		return nil, fmt.Errorf("-ai: body 1 has no terrain")
@@ -28,5 +33,5 @@ func withAI(w *sim.World, list string) (ai.Sim, error) {
 		}
 		players = append(players, ai.New(protocol.PlayerID(n), td))
 	}
-	return ai.NewDriver(w, players...), nil
+	return ai.NewDriver(game, players...), nil
 }
