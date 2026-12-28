@@ -88,6 +88,9 @@ type gameResult struct {
 	stuck    int // distinct units ever flagged stuck
 	panicked string
 	hash     uint64
+	attacks  []attack // attacks.go: every attack's peak size
+	even     uint64   // attacks.go: tick until which the armies stayed even
+	peak     int      // attacks.go: most combat units alive at once
 	debug    []string // -debugstuck lines, printed in seed order after all games finish
 }
 
@@ -240,6 +243,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 	fmt.Fprintf(out, "kills (all games): %s (lost: %s; losses without a killer are units destroyed by elimination)\n",
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].kills) }),
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].lost) }))
+	printAttacks(out, results)
 	total := map[protocol.DefID]int{}
 	for _, r := range results {
 		for _, p := range r.players {
@@ -324,6 +328,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 		since uint64
 	}
 	tracks := map[protocol.EntityID]track{} // lookups only, never ranged over for results
+	match := newMatchTracker(len(w.Players))
 	flagged := map[protocol.EntityID]bool{}
 	seen := map[protocol.EntityID]bool{}
 	for i := 0; i < ticks; i++ {
@@ -364,6 +369,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 		if t%checkEvery != 0 {
 			continue
 		}
+		match.check(w)
 		nan := false
 		for _, u := range w.Units {
 			if !finite(u.Pos) || math.IsNaN(u.Health) || math.IsInf(u.Health, 0) {
@@ -395,6 +401,8 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 			r.nanTicks++
 		}
 	}
+	match.finish()
+	r.attacks, r.even, r.peak = match.attacks, match.even, match.peak
 	r.over, r.winner, r.tick = w.GameOver()
 	if !r.over {
 		r.tick = w.Tick()
