@@ -548,6 +548,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports.
     - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.
 
+  - [x] **AI-7: larger waves for long marches.** On the largest designed planet (PD-1) two equal AIs traded waves in the middle for up to 50 minutes. A wave now grows with the walk to the enemy beyond 1,500, up to three times its size.
+
   **Decisions made overnight** (for Ihsan to review):
   - AI-2: a wave is as big as 60 seconds of income buys, and waits at most 3 minutes at a stop for backup.
   - AI-3: a turret is besieged for at most a minute, then everyone attacks. One Metal Storage, after six factories.

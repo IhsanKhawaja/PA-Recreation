@@ -194,3 +194,47 @@ func TestAIRecallsWaveForSeriousAttack(t *testing.T) {
 		}
 	}
 }
+
+// A wave for an enemy far away is larger than one for a close enemy, but not
+// without end.
+func TestAIFarWavesAreLarger(t *testing.T) {
+	const income = 100.0
+	usual := raidersFor(waveIncome * income)
+	sc := newScene(t)
+	p := New(2, sc.td)
+	p.Think(sc.snap(0))
+	farthest, walk := sc.base, 0.0 // the longest walk from the base
+	for c, d := range p.walkTo(p.loc.Nearest(sc.base)) {
+		if d > walk && !math.IsInf(d, 1) {
+			farthest, walk = sc.td.Cells[c].Scale(sc.td.Radius), d
+		}
+	}
+	launches := func(far bool, units int) bool {
+		sc := newScene(t)
+		sc.unit(1).Pos = sc.at(800, 0)
+		if far {
+			sc.unit(1).Pos = farthest
+		}
+		for i := range units {
+			sc.add(2, protocol.EntityID(10+i), defs.BotRaider, sc.at(20+float64(i%20), float64(i)), 0)
+		}
+		p := New(2, sc.td)
+		p.waves = 100 // long past the small first ones
+		s := sc.snap(0)
+		s.Players[1].Metal.Income = income
+		return len(army(p.Think(s))) > 0
+	}
+	if !launches(false, usual) || launches(false, usual-2) {
+		t.Errorf("a wave for a close enemy isn't %d Scrappers", usual)
+	}
+	f := p.farFactor(farthest)
+	if f < 1.1 || f > maxFar {
+		t.Fatalf("factor %.2f for a walk of %.0f", f, walk)
+	}
+	if launches(true, usual) || !launches(true, int(math.Ceil(float64(usual)*f))+1) {
+		t.Errorf("a wave across the planet isn't %.2f times as large", f)
+	}
+	if got := p.farFactor(sc.at(700, 0)); got != 1 {
+		t.Errorf("factor %.2f for a target close by", got)
+	}
+}

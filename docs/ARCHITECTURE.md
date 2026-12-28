@@ -618,7 +618,9 @@ without the client importing the sim.
   - *Memory* (`foes.go`): armed enemy units count for 45 s after they were last in view, unless the AI
     looks at the spot and it is empty; turrets count for as long as their ghost lasts.
   - *Launch:* home units leave as a wave (480 metal first, then what the AI earns in 60 s and at least
-    1,000; every home unit goes; or half a wave after waiting 5 minutes). "Home unit" is a role, not a position: it includes units that still have
+    1,000; every home unit goes; or half a wave after waiting 5 minutes). For a target more than 1,500 of
+    walking away that size grows, twice as large at 2,000 and three times from 2,500 (`farFactor`): on the way
+    the enemy builds, and the next wave is far behind. "Home unit" is a role, not a position: it includes units that still have
     move orders, such as a defender whose threat left or a retreating unit that came within 150 of the
     base or finished its move. Only home units whose weapon can hit the target's layer go (T9b), so
     fighters stay home as base anti-air; naval units are never home units (they are the fleet). They attack-move at the enemy commander, or the enemy structure closest to

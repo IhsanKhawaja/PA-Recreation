@@ -89,13 +89,20 @@ const (
 	waveStepMetal  = 1000.0
 	minWaveCap     = 1000.0
 	waveIncome     = 60.0
-	earlyUnits     = 12    // combat units before Scrappers get rare (pick)
-	scrapperEvery  = 6     // ... to every this many-th
-	wantFabs       = 2     // fabricators per AI (the commander builds too)
-	maxFactories   = 6     // land factories, more only for income above what these spend (factoryCap)
-	stockTime      = 120.0 // a stockpile above the usual capacity should be spent in this many seconds
-	maxStorage     = 1     // metal storages, built when metal would go to waste
-	minFactories   = 2     // built unconditionally; more only while metal piles up
+	// Where the enemy is far away, waves are larger: one that walks for three
+	// minutes meets everything the enemy has built in that time, and its next
+	// one is still at home. On the largest designed planet (PD-1) equal AIs
+	// traded waves in the middle for 50 minutes without one reaching a base.
+	farWalk       = 1500.0 // a wave has its usual size up to this walk to the target ...
+	farStep       = 500.0  // ... and that much again for every farStep more
+	maxFar        = 3.0    // ... up to this many times
+	earlyUnits    = 12     // combat units before Scrappers get rare (pick)
+	scrapperEvery = 6      // ... to every this many-th
+	wantFabs      = 2      // fabricators per AI (the commander builds too)
+	maxFactories  = 6      // land factories, more only for income above what these spend (factoryCap)
+	stockTime     = 120.0  // a stockpile above the usual capacity should be spent in this many seconds
+	maxStorage    = 1      // metal storages, built when metal would go to waste
+	minFactories  = 2      // built unconditionally; more only while metal piles up
 
 	// assistDist is the shared placement rule's: an order this close to an
 	// unfinished structure of the same def and owner joins it rather than overlapping.
@@ -1641,6 +1648,15 @@ func (p *Player) plan(w *wave) {
 	w.raid, w.target = ok, t.id
 }
 
+// farFactor is how many times its usual size a wave to pos is.
+func (p *Player) farFactor(pos mathx.Vec3) float64 {
+	walk := p.walkTo(p.loc.Nearest(pos.Norm()))[p.loc.Nearest(p.base.Norm())]
+	if math.IsInf(walk, 1) {
+		return 1
+	}
+	return mathx.Clamp(1+float64((walk-farWalk)/farStep), 1, maxFar)
+}
+
 // launchWave sends the home units out once their metal cost reaches the wave
 // threshold, or after waveWait with at least half of it. Every home unit that can hit the
 // target goes, including units still walking (a defender whose threat left,
@@ -1672,8 +1688,12 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 			}
 		}
 	}
-	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), max(minWaveCap, float64(waveIncome*p.metal.Income)))
-	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
+	steps, income := firstWaveMetal+float64(waveStepMetal*float64(p.waves)), float64(waveIncome*p.metal.Income)
+	enough := func(want float64) bool {
+		return metal >= want || p.tick >= p.lastWave+waveWait && metal >= float64(want*0.5)
+	}
+	// The walk is looked up only once the usual size is there: the first look at a target costs a search.
+	if !enough(min(steps, max(minWaveCap, income))) || !enough(min(steps, max(minWaveCap, float64(income*p.farFactor(t.pos))))) {
 		return cmds
 	}
 	p.waves++
