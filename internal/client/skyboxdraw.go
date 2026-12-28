@@ -18,10 +18,10 @@ type skybox struct {
 	ready    bool
 }
 
-func (s *skybox) bake() {
+func (s *skybox) bake(light bool) {
 	s.model = rl.LoadModelFromMesh(rl.GenMeshSphere(1, 32, 48))
 	mats := s.model.GetMaterials()
-	mats[0].Shader = rl.LoadShaderFromMemory(skyVS, skyFS())
+	mats[0].Shader = rl.LoadShaderFromMemory(skyVS, skyShader(light))
 	s.bakeStars()
 	s.ready = true
 }
@@ -29,7 +29,7 @@ func (s *skybox) bake() {
 // drawSkybox draws the sky behind everything, inside BeginMode3D.
 func (a *App) drawSkybox(cam rl.Camera3D) {
 	if !a.sky.ready {
-		a.sky.bake()
+		a.sky.bake(a.lookOn() && a.look.q == QualityHigh)
 	}
 	far := rl.GetCullDistanceFar()
 	rl.DisableDepthTest()
@@ -84,4 +84,12 @@ func (s *skybox) bakeStars() {
 
 func mvec3(v [3]float64) rl.Vector3 {
 	return rl.Vector3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
+}
+
+// skyShader is skyFS, writing light instead of display color for the High look.
+func skyShader(light bool) string {
+	if light {
+		return toLight(skyFS(), "1.0")
+	}
+	return skyFS()
 }

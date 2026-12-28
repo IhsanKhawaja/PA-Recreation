@@ -1,0 +1,116 @@
+package client
+
+import (
+	"fmt"
+	"path/filepath"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Staged cameras for the look test, so classic, Low and High are pictured
+// from exactly the same spot. They stand relative to the first vehicle
+// factory, in its own frame (X right, Y up, Z out of the bay, in units).
+
+// lookShot is a camera: where it stands and what it looks at.
+type lookShot struct {
+	at, to mathx.Vec3
+	fovy   float64
+}
+
+// The hero tank is parked at lookTankSpot, in the same frame (cmd/game puts
+// it there).
+var LookTankSpot = mathx.V3(9, 0, 33)
+
+var lookShots = map[string]lookShot{
+	"tank":    {at: mathx.V3(25.5, 6.4, 48), to: mathx.V3(8.2, 2.6, 31.5), fovy: 34},
+	"factory": {at: mathx.V3(27, 15, 47), to: mathx.V3(0, 5.5, 0), fovy: 40},
+	"base":    {at: mathx.V3(-46, 24, 62), to: mathx.V3(3, 1, 8), fovy: 42},
+	"rts":     {at: mathx.V3(30, 120, 105), to: mathx.V3(4, 0, 12), fovy: 45},
+}
+
+// lookClip is the path the clip's camera takes: a shot name and when, in
+// seconds, to be there.
+var lookClip = []struct {
+	t float64
+	lookShot
+}{
+	{0, lookShot{mathx.V3(20, 3.4, 44), mathx.V3(8.8, 2.4, 32.8), 34}},
+	{4, lookShot{mathx.V3(24, 7.5, 40), mathx.V3(8, 2.4, 31), 36}},
+	{8, lookShot{mathx.V3(22, 14, 45), mathx.V3(1, 5, 4), 40}},
+	{12, lookShot{mathx.V3(-26, 17, 50), mathx.V3(1, 4, 5), 42}},
+	{17, lookShot{mathx.V3(-34, 95, 105), mathx.V3(3, 0, 12), 45}},
+	{20, lookShot{mathx.V3(-20, 125, 112), mathx.V3(4, 0, 14), 45}},
+}
+
+type lookStage struct {
+	id protocol.EntityID // the factory everything is placed around
+}
+
+// stageLook aims the camera for -look-shot.
+func (a *App) stageLook(alpha float64) {
+	if a.cfg.LookShot == "" {
+		return
+	}
+	var v *unitView
+	for i := range a.units {
+		if u := &a.units[i]; u.state.Def == "vehicle_factory" && (a.lookStage == nil || u.state.ID == a.lookStage.id) {
+			v = u
+			break
+		}
+	}
+	if v == nil {
+		return
+	}
+	if a.lookStage == nil {
+		a.lookStage = &lookStage{id: v.state.ID}
+	}
+	shot, ok := lookShots[a.cfg.LookShot]
+	if a.cfg.LookShot == "clip" {
+		shot, ok = clipShot(float64(a.frameNo-1)/60), true
+	}
+	if !ok {
+		return
+	}
+	x, y, z := v.xform.X.Norm(), v.xform.Y.Norm(), v.xform.Z.Norm()
+	place := func(p mathx.Vec3) mathx.Vec3 { return v.ground.Add(x.Scale(p.X)).Add(y.Scale(p.Y)).Add(z.Scale(p.Z)) }
+	a.lookCam = &rl.Camera3D{Position: vec(place(shot.at)), Target: vec(place(shot.to)), Up: vec(y), Fovy: float32(shot.fovy), Projection: rl.CameraPerspective}
+}
+
+// clipShot is the clip camera at time t: a smooth curve through lookClip.
+func clipShot(t float64) lookShot {
+	k := lookClip
+	i := 0
+	for i+2 < len(k) && t > k[i+1].t {
+		i++
+	}
+	p := func(j int) lookShot { return k[max(0, min(len(k)-1, j))].lookShot }
+	u := mathx.Clamp((t-k[i].t)/(k[i+1].t-k[i].t), 0, 1)
+	cr := func(a, b, c, d float64) float64 { // Catmull-Rom
+		return 0.5 * (2*b + (c-a)*u + (2*a-5*b+4*c-d)*u*u + (3*b-a-3*c+d)*u*u*u)
+	}
+	v3 := func(f func(lookShot) mathx.Vec3) mathx.Vec3 {
+		a, b, c, d := f(p(i-1)), f(p(i)), f(p(i+1)), f(p(i+2))
+		return mathx.V3(cr(a.X, b.X, c.X, d.X), cr(a.Y, b.Y, c.Y, d.Y), cr(a.Z, b.Z, c.Z, d.Z))
+	}
+	return lookShot{at: v3(func(s lookShot) mathx.Vec3 { return s.at }), to: v3(func(s lookShot) mathx.Vec3 { return s.to }),
+		fovy: p(i).fovy + (p(i+1).fovy-p(i).fovy)*u}
+}
+
+// recordFrame saves the frame just drawn when recording, and reports whether
+// the recording is finished.
+func (a *App) recordFrame() bool {
+	if a.cfg.RecordDir == "" {
+		return false
+	}
+	img := rl.LoadImageFromScreen()
+	rl.ExportImage(*img, filepath.Join(a.cfg.RecordDir, fmt.Sprintf("f%05d.png", a.frameNo)))
+	rl.UnloadImage(img)
+	return a.frameNo >= a.cfg.ScreenshotFrames
+}
+
+// LookFrame is the frame staged look scenes are laid out in: up, and the way
+// the factory faces when its forward vector is zero.
+func LookFrame(up, forward mathx.Vec3) (right, upN, fwd mathx.Vec3) { return unitFrame(up, forward) }

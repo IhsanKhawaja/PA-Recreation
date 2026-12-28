@@ -1,0 +1,742 @@
+package client
+
+import "strings"
+
+// Shaders of the graphics look test (look.go). One set of sources serves both
+// levels: LOW compiles out the shadow maps, detail textures and reflections,
+// and tone maps in the shader because it draws straight to the window.
+
+const lookLib = `
+uniform vec3 camPos;
+uniform vec3 sunPos;      // system coordinates
+uniform float sunRadius;
+uniform vec3 planetPos;   // center of the body being lit
+uniform vec4 occluders[4]; // eclipses, as in litFS
+uniform float occluderCount;
+uniform float ambient;    // night-side floor
+uniform float direct;     // 1 = write display color (previews, Low), 0 = write light (High)
+uniform mat4 shadowVP0;
+uniform mat4 shadowVP1;
+uniform sampler2D shadowMap0;
+uniform sampler2D shadowMap1;
+uniform vec4 shadowInfo;  // texel world size x2, map size, on
+uniform sampler2D detailMap; // R scratches, G blotches, B streaks, A fine bump
+uniform float time;
+
+const float PI = 3.14159265;
+vec3 toLinear(vec3 c) { return pow(max(c, 0.0), vec3(2.2)); }
+
+// ACES filmic curve (Stephen Hill's fit), then display gamma.
+vec3 tone(vec3 c) {
+    c *= 1.12;
+    c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
+    vec3 a = c * (c + 0.0245786) - 0.000090537;
+    vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081;
+    c = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * (a / b);
+    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+vec4 outColor(vec3 light, float a) { return vec4(direct > 0.5 ? tone(light) : light, a); }
+
+float eclipse(vec3 p, vec3 L, float dist) {
+    float ang = sunRadius / dist, s = 1.0;
+    for (int i = 0; i < 4; i++) {
+        if (float(i) >= occluderCount) break;
+        vec3 c = occluders[i].xyz - p;
+        float r = occluders[i].w, t = dot(c, L);
+        if (t <= 0.0 || length(c) < 1.2 * r) continue;
+        float w = max(t * ang * 0.5, 0.03 * r);
+        s *= smoothstep(r - w, r + w, length(c - L * t));
+    }
+    return s;
+}
+
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+#ifndef LOW
+const vec2 disk[12] = vec2[12](vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
+    vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893), vec2(0.507, 0.064),
+    vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598));
+float tapShadow(sampler2D map, mat4 vp, vec3 p, float spread, out float inside) {
+    vec4 h = vp * vec4(p, 1.0);
+    vec3 q = h.xyz / h.w * 0.5 + 0.5;
+    vec2 m = abs(q.xy - 0.5) * 2.0;
+    inside = 1.0 - smoothstep(0.88, 0.98, max(m.x, m.y));
+    if (inside <= 0.0 || q.z >= 1.0) return 1.0;
+    float a = ign(gl_FragCoord.xy) * 6.2831853, c = cos(a), s = sin(a), lit = 0.0;
+    for (int i = 0; i < 12; i++) {
+        vec2 o = vec2(disk[i].x * c - disk[i].y * s, disk[i].x * s + disk[i].y * c) * spread / shadowInfo.z;
+        lit += step(q.z - 0.00006, textureLod(map, q.xy + o, 0.0).r);
+    }
+    return lit / 12.0;
+}
+#endif
+
+// sunShadow is how much sun reaches p past other units and the ground.
+float sunShadow(vec3 p, vec3 n, vec3 L) {
+#ifdef LOW
+    return 1.0;
+#else
+    if (shadowInfo.w < 0.5) return 1.0;
+    float slope = 1.0 - clamp(dot(n, L), 0.0, 1.0);
+    float in0, in1;
+    float s0 = tapShadow(shadowMap0, shadowVP0, p + n * shadowInfo.x * (1.2 + 3.0 * slope), 2.6, in0);
+    if (in0 >= 1.0) return s0;
+    float s1 = tapShadow(shadowMap1, shadowVP1, p + n * shadowInfo.y * (1.2 + 3.0 * slope), 1.7, in1);
+    return mix(mix(1.0, s1, in1), s0, in0);
+#endif
+}
+
+// cloudAt is how thick the cloud is over a point given by its up direction.
+float cloudAt(vec3 up) {
+    vec3 b = pow(abs(up), vec3(4.0)); b /= b.x + b.y + b.z;
+    vec3 p = up * 1.15 + time * 0.0006, q = up * 4.1 - time * 0.0011, r = up * 13.0;
+    float n = (texture(detailMap, p.zy).g * b.x + texture(detailMap, p.xz).g * b.y + texture(detailMap, p.xy).g * b.z) * 0.58;
+    n += (texture(detailMap, q.zy).g * b.x + texture(detailMap, q.xz).g * b.y + texture(detailMap, q.xy).g * b.z) * 0.30;
+    n += (texture(detailMap, r.zy).g * b.x + texture(detailMap, r.xz).g * b.y + texture(detailMap, r.xy).g * b.z) * 0.12;
+    return smoothstep(0.50, 0.74, n);
+}
+
+struct Sky { vec3 L; vec3 up; vec3 sun; float day; };
+
+Sky skyAt(vec3 p) {
+    Sky s;
+    vec3 to = sunPos - p;
+    float d = max(length(to), 1e-3);
+    s.L = to / d;
+    s.up = normalize(p - planetPos);
+    float h = dot(s.up, s.L);
+    s.day = smoothstep(-0.12, 0.25, h);
+    float low = 1.0 - smoothstep(0.0, 0.45, h); // the sun reddens near the horizon
+    s.sun = mix(vec3(1.0, 0.945, 0.86), vec3(1.0, 0.56, 0.28), low * 0.75) * 4.6 * smoothstep(-0.06, 0.12, h);
+    s.sun *= eclipse(p, s.L, d);
+#ifndef LOW
+    if (direct < 0.5) s.sun *= 1.0 - 0.48 * cloudAt(normalize(s.up + s.L * 0.12)); // cloud shadows drift over the ground
+#endif
+    return s;
+}
+
+// skyLight is the light arriving from direction d: a blue dome, a bright
+// horizon and light bounced off the ground, blurred by roughness.
+vec3 skyLight(Sky s, vec3 d, float rough) {
+    float y = dot(d, s.up);
+    float w = mix(0.03, 0.9, rough);
+    vec3 zen = vec3(0.20, 0.36, 0.72), hor = vec3(0.66, 0.78, 0.92), gnd = vec3(0.155, 0.150, 0.105);
+    vec3 dome = mix(hor, zen, pow(clamp(y, 0.0, 1.0), mix(0.45, 0.8, rough)));
+    vec3 c = mix(gnd, dome, smoothstep(-w, w, y));
+    c += vec3(1.0, 0.85, 0.62) * 0.55 * pow(max(dot(d, s.L), 0.0), mix(24.0, 2.0, rough)) * (1.0 - 0.5 * rough);
+    vec3 night = vec3(0.50, 0.66, 1.0) * ambient * 1.7; // moonlight: dark, but you can still play
+    return c * 0.92 * s.day + night * mix(0.5, 1.0, smoothstep(-0.5, 0.5, y));
+}
+
+// surface is the light leaving a point: sun through a GGX lobe, plus the sky.
+vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float ao, float shade) {
+    vec3 V = normalize(camPos - p);
+    float nl = max(dot(n, s.L), 0.0), nv = max(dot(n, V), 1e-3);
+    vec3 f0 = mix(vec3(0.04), albedo, metal), dif = albedo * (1.0 - metal);
+    vec3 H = normalize(V + s.L);
+    float nh = max(dot(n, H), 0.0), vh = max(dot(V, H), 0.0);
+    float a = max(rough * rough, 0.012), a2 = a * a;
+    float den = nh * nh * (a2 - 1.0) + 1.0;
+    float D = a2 / (PI * den * den);
+    float k = (rough + 1.0) * (rough + 1.0) / 8.0;
+    float G = 1.0 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k) * 4.0);
+    vec3 F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+    vec3 c = (dif * (1.0 - F) / PI + min(D * G, 60.0) * F) * s.sun * nl * shade;
+    c += dif * skyLight(s, n, 1.0) * ao * 0.62;
+    vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    float a4 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
+    vec2 ab = vec2(-1.04, 1.04) * a4 + r.zw;
+    float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+    c += skyLight(s, reflect(-V, n), rough) * (f0 * ab.x + ab.y) * so * mix(0.62, 1.0, shade);
+    return c;
+}
+
+// haze is the air between the camera and p.
+vec3 haze(Sky s, vec3 c, vec3 p) {
+    float d = length(camPos - p);
+    float f = 1.0 - exp(-min(d, 300.0) * 0.00075); // only so much air, however far up the camera is
+    return mix(c, vec3(0.50, 0.64, 0.86) * 0.95 * s.day, f * 0.85);
+}
+`
+
+const lookUnitVS = `#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+in vec2 vertexTexCoord;
+in vec2 vertexTexCoord2;
+in mat4 instanceTransform;
+uniform mat4 mvp;
+out vec3 fragNormal;
+out vec4 fragColor;
+out vec3 fragPos;
+out vec3 fragLocal;  // object space, in world units
+flat out vec3 fragAxisX;
+flat out vec3 fragAxisY;
+flat out vec3 fragAxisZ;
+out vec2 wearIn;     // edge wear, blocked sky
+out vec2 surfIn;     // metalness (2 + glow for lights), roughness - 0.5
+flat out float fragSeed;
+void main() {
+    vec4 w = instanceTransform * vec4(vertexPosition, 1.0);
+    fragPos = w.xyz;
+    mat3 m = mat3(instanceTransform);
+    fragNormal = transpose(inverse(m)) * vertexNormal;
+    fragLocal = vertexPosition * vec3(length(m[0]), length(m[1]), length(m[2]));
+    fragAxisX = normalize(m[0]); fragAxisY = normalize(m[1]); fragAxisZ = normalize(m[2]);
+    fragColor = vertexColor;
+    wearIn = vertexTexCoord;
+    surfIn = vertexTexCoord2;
+    fragSeed = fract(sin(dot(floor(instanceTransform[1].xyz * 37.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    gl_Position = mvp * w;
+}
+`
+
+const lookUnitFS = `
+in vec3 fragNormal;
+in vec4 fragColor;
+in vec3 fragPos;
+in vec3 fragLocal;
+flat in vec3 fragAxisX;
+flat in vec3 fragAxisY;
+flat in vec3 fragAxisZ;
+in vec2 wearIn;
+in vec2 surfIn;
+flat in float fragSeed;
+uniform vec4 colDiffuse;
+uniform float emissive;
+uniform float plainMesh; // 1 = an old primitive, whose texture coordinates mean something else
+out vec4 finalColor;
+void main() {
+    vec2 fragWear = plainMesh > 0.5 ? vec2(0.0) : wearIn;
+    vec2 fragSurf = plainMesh > 0.5 ? vec2(0.0) : surfIn;
+    vec3 n = normalize(fragNormal);
+    float team = fragColor.a;
+    vec3 owner = toLinear(colDiffuse.rgb);
+    owner = mix(owner, vec3(dot(owner, vec3(0.33))), 0.16) * 0.92; // paint, not a pure screen color
+    vec3 albedo = toLinear(fragColor.rgb) * mix(vec3(1.0), owner, team);
+    float metal = min(fragSurf.x, 1.0), rough = clamp(fragSurf.y + 0.5, 0.05, 1.0);
+    float glow = max(fragSurf.x - 2.0, 0.0);
+    if (fragSurf.x >= 1.99) metal = 0.0;
+    float ao = 1.0 - fragWear.y;
+    Sky s = skyAt(fragPos);
+#ifndef LOW
+    // Detail from three sides, in object space so it rides along with the unit.
+    vec3 ln = vec3(dot(n, fragAxisX), dot(n, fragAxisY), dot(n, fragAxisZ));
+    vec3 bw = pow(abs(ln), vec3(4.0)); bw /= bw.x + bw.y + bw.z;
+    vec3 q = fragLocal * 0.115 + fragSeed * 3.7;
+    vec4 dx = texture(detailMap, q.zy), dy = texture(detailMap, q.xz), dz = texture(detailMap, q.xy);
+    vec4 d = dx * bw.x + dy * bw.y + dz * bw.z;
+    vec3 q2 = fragLocal * 0.41 + fragSeed * 1.3;
+    vec4 e = texture(detailMap, q2.zy) * bw.x + texture(detailMap, q2.xz) * bw.y + texture(detailMap, q2.xy) * bw.z;
+    if (glow <= 0.0) {
+        float grime = d.g, scratch = max(d.r, e.r * 0.7);
+        // Paint worn off the edges down to bare metal.
+        float bare = smoothstep(0.80, 0.98, fragWear.x * 0.78 + (e.g - 0.5) * 0.75 + (e.a - 0.5) * 0.5);
+        bare = max(bare, smoothstep(0.62, 0.95, scratch) * 0.35 * step(0.02, 1.0 - metal));
+        bare *= 1.0 - metal;
+        albedo = mix(albedo, vec3(0.30, 0.295, 0.285), bare);
+        metal = mix(metal, 0.9, bare);
+        rough = mix(rough, 0.38, bare);
+        rough = clamp(rough + (grime - 0.5) * 0.22 + (e.a - 0.5) * 0.12 - scratch * 0.06, 0.06, 1.0);
+        albedo *= 0.90 + 0.18 * grime;
+        // Dirt settles in corners and runs down the sides.
+        float side = 1.0 - abs(ln.y);
+        float dirt = clamp((1.0 - ao) * 0.75 + d.b * side * 0.30 - 0.12, 0.0, 0.62) * (0.5 + 0.7 * grime);
+        albedo = mix(albedo, vec3(0.052, 0.043, 0.034), dirt * (1.0 - 0.4 * metal));
+        rough = mix(rough, 0.85, dirt);
+        // Dust kicked up from the ground.
+        float dust = (1.0 - smoothstep(0.0, 2.6, fragLocal.y)) * (0.30 + 0.55 * grime) * step(0.5, 1.0 - emissive);
+        albedo = mix(albedo, vec3(0.205, 0.155, 0.105), dust * 0.55);
+        rough = mix(rough, 0.92, dust * 0.6);
+        metal *= 1.0 - dust * 0.6;
+    }
+#endif
+    float shade = sunShadow(fragPos, n, s.L);
+    vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, shade);
+    c = mix(c, albedo * 2.2 * max(emissive, 1.0), min(emissive, 1.0));
+    c += toLinear(fragColor.rgb) * glow;
+    if (direct < 0.5) c = haze(s, c, fragPos);
+    finalColor = outColor(c, colDiffuse.a);
+}
+`
+
+const lookGroundVS = `#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+in vec2 vertexTexCoord;
+uniform mat4 mvp;
+uniform mat4 matModel;
+out vec3 fragPos;
+out vec3 fragLocal;
+out vec3 fragNormal;
+out vec4 fragMix;
+out vec2 fragAux;
+void main() {
+    fragPos = (matModel * vec4(vertexPosition, 1.0)).xyz;
+    fragLocal = vertexPosition;
+    fragNormal = vertexNormal;
+    fragMix = vertexColor;
+    fragAux = vertexTexCoord;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+`
+
+// lookMacro is the slow color drift that keeps grass from looking tiled; the
+// ground and the grass blades share it so they match.
+const lookMacro = `
+vec3 macroTint(vec3 p, vec3 up) {
+    vec3 b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
+    vec3 q = p * 0.0061, r = p * 0.0237;
+    float m = texture(detailMap, q.zy).g * b.x + texture(detailMap, q.xz).g * b.y + texture(detailMap, q.xy).g * b.z;
+    float k = texture(detailMap, r.zy).g * b.x + texture(detailMap, r.xz).g * b.y + texture(detailMap, r.xy).g * b.z;
+    return mix(vec3(0.72, 0.90, 0.62), vec3(1.75, 1.30, 0.80), m * 0.6 + k * 0.4);
+}
+`
+
+const lookGroundFS = `
+in vec3 fragPos;
+in vec3 fragLocal;
+in vec3 fragNormal;
+in vec4 fragMix;
+in vec2 fragAux;
+uniform float seaLevel;
+uniform float moon;
+uniform sampler2D groundA;
+uniform sampler2D groundB;
+uniform sampler2D groundC;
+uniform sampler2D groundD;
+uniform sampler2D normalAB;
+uniform sampler2D normalCD;
+out vec4 finalColor;
+
+vec4 pick(int m, vec2 uv, vec2 gx, vec2 gy) {
+    if (m == 0) return textureGrad(groundA, uv, gx, gy);
+    if (m == 1) return textureGrad(groundB, uv, gx, gy);
+    if (m == 2) return textureGrad(groundC, uv, gx, gy);
+    return textureGrad(groundD, uv, gx, gy);
+}
+vec2 pickN(int m, vec2 uv, vec2 gx, vec2 gy) {
+    vec4 t = m < 2 ? textureGrad(normalAB, uv, gx, gy) : textureGrad(normalCD, uv, gx, gy);
+    return ((m == 0 || m == 2) ? t.xy : t.zw) * 2.0 - 1.0;
+}
+
+void main() {
+    vec3 n = normalize(fragNormal), up = normalize(fragLocal);
+    float w[5];
+    w[1] = fragMix.x; w[2] = fragMix.y; w[3] = fragMix.z; w[4] = fragMix.w;
+    w[0] = max(1.0 - w[1] - w[2] - w[3] - w[4], 0.0);
+    float high = length(fragLocal) - seaLevel;
+    // Steep ground sheds its soil.
+    float steep = smoothstep(0.86, 0.70, dot(n, up));
+    for (int i = 0; i < 5; i++) w[i] *= 1.0 - steep;
+    w[2] += steep;
+    vec3 macro = macroTint(fragLocal, up);
+    float patchy = (macro.x - 0.72) * 0.97;
+    w[1] += w[0] * smoothstep(0.62, 0.90, patchy) * 0.8; // bare earth shows through dry grass
+    float dist = length(camPos - fragPos);
+
+    vec3 b = pow(abs(n), vec3(8.0)); b /= b.x + b.y + b.z;
+    vec3 px = dFdx(fragLocal), py = dFdy(fragLocal);
+    float scale[4] = float[4](0.075, 0.085, 0.042, 0.055);
+    vec3 alb[5]; vec3 bump[5]; float hgt[5];
+    float far = smoothstep(60.0, 260.0, dist);
+    for (int m = 0; m < 4; m++) {
+        alb[m] = vec3(0.0); bump[m] = vec3(0.0); hgt[m] = 0.0;
+        if (w[m] < 0.015 && !(m == 3 && w[4] > 0.015)) continue;
+        float k = scale[m];
+#ifdef LOW
+        // One projection, one scale.
+        vec2 uv = b.y > b.x && b.y > b.z ? fragLocal.xz : (b.x > b.z ? fragLocal.zy : fragLocal.xy);
+        vec2 gx = b.y > b.x && b.y > b.z ? px.xz : (b.x > b.z ? px.zy : px.xy);
+        vec2 gy = b.y > b.x && b.y > b.z ? py.xz : (b.x > b.z ? py.zy : py.xy);
+        vec4 t = pick(m, uv * k, gx * k, gy * k);
+        alb[m] = toLinear(t.rgb); hgt[m] = t.a;
+#else
+        for (int ax = 0; ax < 3; ax++) {
+            if (b[ax] < 0.04) continue;
+            vec2 uv = ax == 0 ? fragLocal.zy : (ax == 1 ? fragLocal.xz : fragLocal.xy);
+            vec2 gx = ax == 0 ? px.zy : (ax == 1 ? px.xz : px.xy);
+            vec2 gy = ax == 0 ? py.zy : (ax == 1 ? py.xz : py.xy);
+            vec4 t = pick(m, uv * k, gx * k, gy * k);
+            vec2 g = pickN(m, uv * k, gx * k, gy * k);
+            // A second, larger and turned copy hides the repeats.
+            float k2 = k * 0.23;
+            mat2 r = mat2(0.80, 0.60, -0.60, 0.80) * k2;
+            vec4 t2 = pick(m, r * uv, r * gx, r * gy);
+            t = mix(t, t2, 0.28 + 0.5 * far);
+            alb[m] += toLinear(t.rgb) * b[ax];
+            hgt[m] += t.a * b[ax];
+            bump[m] += (ax == 0 ? vec3(0.0, g.y, g.x) : (ax == 1 ? vec3(g.x, 0.0, g.y) : vec3(g, 0.0))) * b[ax];
+        }
+#endif
+    }
+    alb[4] = vec3(0.86, 0.89, 0.94); bump[4] = bump[3] * 0.4; hgt[4] = 0.55 + hgt[3] * 0.3;
+    alb[0] *= macro;
+    alb[1] *= 0.85 + 0.3 * patchy;
+    // Materials meet along their relief, not in a soft smear.
+    float top = 0.0;
+    for (int i = 0; i < 5; i++) if (w[i] > 0.015) top = max(top, w[i] + hgt[i] * 0.55);
+    vec3 albedo = vec3(0.0), bn = vec3(0.0); float sum = 0.0, hh = 0.0, rough = 0.0;
+    float rg[5] = float[5](0.80, 0.92, 0.78, 0.88, 0.55);
+    for (int i = 0; i < 5; i++) {
+        if (w[i] <= 0.015) continue;
+        float k = max(w[i] + hgt[i] * 0.55 - top + 0.18, 0.0);
+        albedo += alb[i] * k; bn += bump[i] * k; hh += hgt[i] * k; rough += rg[i] * k; sum += k;
+    }
+    albedo /= sum; bn /= sum; hh /= sum; rough /= sum;
+    if (moon > 0.5) {
+        float l = dot(albedo, vec3(0.3, 0.59, 0.11));
+        albedo = vec3(1.05, 1.0, 0.95) * mix(0.12, 0.30, clamp(l * 2.2, 0.0, 1.0));
+    }
+    // Wet sand by the water, and a sea bed that darkens with depth.
+    float wet = (1.0 - smoothstep(0.25, 1.5, high)) * (1.0 - moon);
+    albedo *= 1.0 - 0.45 * wet;
+    rough = mix(rough, 0.32, wet * 0.8);
+    n = normalize(n + bn * mix(1.0, 0.35, far));
+    float ao = fragAux.x * mix(0.55 + 0.45 * smoothstep(0.05, 0.55, hh), 0.85, far);
+    Sky s = skyAt(fragPos);
+    float shade = sunShadow(fragPos, normalize(fragNormal), s.L);
+    vec3 c = surface(s, fragPos, n, albedo, 0.0, rough, ao, shade);
+    float g = dot(c, vec3(0.3, 0.59, 0.11)); // fog of war
+    c = mix(mix(c, vec3(g), 0.5) * 0.40, c, fragAux.y);
+    finalColor = outColor(haze(s, c, fragPos), 1.0);
+}
+`
+
+const lookWaterFS = `
+in vec3 fragPos;
+in vec3 fragLocal;
+in vec3 fragNormal;
+in vec4 fragMix;
+in vec2 fragAux;
+uniform sampler2D waveMap;
+out vec4 finalColor;
+vec3 wave(vec3 p, vec3 b, float k, vec2 v) {
+    vec2 x = texture(waveMap, p.zy * k + v).xy * 2.0 - 1.0;
+    vec2 y = texture(waveMap, p.xz * k + v).xy * 2.0 - 1.0;
+    vec2 z = texture(waveMap, p.xy * k + v).xy * 2.0 - 1.0;
+    return vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z;
+}
+void main() {
+    float depth = max(fragAux.x, 0.0);
+    vec3 up = normalize(fragLocal), b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
+    float dist = length(camPos - fragPos), calm = 1.0 / (1.0 + dist * 0.006);
+    vec3 n = up;
+#ifndef LOW
+    n += wave(fragLocal, b, 0.021, vec2(time * 0.012, time * 0.007)) * 0.30 * calm;
+    n += wave(fragLocal.yzx, b.yzx, 0.057, vec2(-time * 0.021, time * 0.016)).zxy * 0.22 * calm;
+#endif
+    n = normalize(n);
+    Sky s = skyAt(fragPos);
+    vec3 V = normalize(camPos - fragPos);
+    float shade = sunShadow(fragPos, up, s.L);
+    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+    vec3 deep = vec3(0.004, 0.030, 0.062), shallow = vec3(0.030, 0.190, 0.205);
+    vec3 body = mix(deep, shallow, exp(-depth * 0.22));
+    vec3 lit = body * (s.sun * max(dot(up, s.L), 0.0) * (0.35 + 0.65 * shade) * 0.55 + skyLight(s, up, 1.0) * 1.1);
+    vec3 r = reflect(-V, n);
+    vec3 c = mix(lit, skyLight(s, normalize(r + up * max(0.0, -dot(r, up)) * 2.0), 0.08), fres);
+    vec3 H = normalize(V + s.L);
+    float nh = max(dot(n, H), 0.0);
+    c += s.sun * shade * pow(nh, 420.0) * 7.0 * (0.05 + fres);
+    float a = clamp(1.0 - exp(-depth * 0.55), 0.0, 1.0);
+    a = max(a, fres);
+#ifndef LOW
+    // Foam lapping at the shore.
+    vec3 fq = fragLocal * 0.06 + time * 0.006, fw = fragLocal * 0.05 - time * 0.01;
+    float f = (texture(detailMap, fq.zy).a * b.x + texture(detailMap, fq.xz).a * b.y + texture(detailMap, fq.xy).a * b.z) * 0.6;
+    f += (texture(waveMap, fw.zy).z * b.x + texture(waveMap, fw.xz).z * b.y + texture(waveMap, fw.xy).z * b.z) * 0.5;
+    float band = depth + 0.35 * sin(time * 0.9 + f * 5.0) * 0.4;
+    float foam = (1.0 - smoothstep(0.0, 0.55, band)) * smoothstep(0.38, 0.62, f);
+    c = mix(c, vec3(0.80) * (s.sun * 0.28 * shade + skyLight(s, up, 1.0) * 0.7), foam * 0.85);
+    a = max(a, foam * 0.85);
+#endif
+    a *= smoothstep(0.0, 0.10, depth);
+    float g = dot(c, vec3(0.3, 0.59, 0.11));
+    c = mix(mix(c, vec3(g), 0.5) * 0.40, c, fragAux.y);
+    finalColor = outColor(haze(s, c, fragPos), a);
+}
+`
+
+const lookPropVS = `#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+in vec2 vertexTexCoord; // sway weight, blocked sky
+in mat4 instanceTransform;
+uniform mat4 mvp;
+uniform vec3 planetPos;
+uniform float time;
+uniform float rock;
+out vec3 fragPos;
+out vec3 fragLocal;
+out vec3 fragObject;
+out vec3 fragNormal;
+out vec3 fragColor;
+out float fragAO;
+void main() {
+    vec4 w = instanceTransform * vec4(vertexPosition, 1.0);
+    vec3 local = instanceTransform[3].xyz - planetPos;
+    if (rock < 0.5) {
+        // Wind: gusts roll across the field, tips swing furthest.
+        float gust = sin(dot(local, vec3(0.055, 0.021, 0.047)) - time * 1.5) * 0.5 + 0.5;
+        float sway = sin(time * 3.1 + dot(local, vec3(1.7, 2.3, 1.1))) * 0.5 + gust * 1.3;
+        w.xyz += normalize(cross(local, vec3(0.31, 0.8, 0.52))) * sway * vertexTexCoord.x * 0.16 * length(instanceTransform[1].xyz);
+    }
+    fragPos = w.xyz;
+    fragLocal = w.xyz - planetPos;
+    fragObject = mat3(instanceTransform) * vertexPosition;
+    fragNormal = mat3(instanceTransform) * vertexNormal;
+    fragColor = vertexColor.rgb;
+    fragAO = 1.0 - vertexTexCoord.y;
+    gl_Position = mvp * w;
+}
+`
+
+const lookPropFS = `
+in vec3 fragPos;
+in vec3 fragLocal;
+in vec3 fragObject;
+in vec3 fragNormal;
+in vec3 fragColor;
+in float fragAO;
+uniform float rock;
+uniform sampler2D groundC;
+uniform sampler2D normalCD;
+out vec4 finalColor;
+void main() {
+    vec3 n = normalize(fragNormal), up = normalize(fragLocal);
+    vec3 albedo = toLinear(fragColor);
+    float rough = 0.75;
+    Sky s = skyAt(fragPos);
+    vec3 c;
+    if (rock > 0.5) {
+        vec3 b = pow(abs(n), vec3(5.0)); b /= b.x + b.y + b.z;
+        vec3 q = fragObject * 0.16 + floor(fragLocal * 0.2) * 0.37 * 0.0;
+        vec4 t = texture(groundC, q.zy) * b.x + texture(groundC, q.xz) * b.y + texture(groundC, q.xy) * b.z;
+        vec2 x = texture(normalCD, q.zy).xy * 2.0 - 1.0, y = texture(normalCD, q.xz).xy * 2.0 - 1.0, z = texture(normalCD, q.xy).xy * 2.0 - 1.0;
+        n = normalize(n + (vec3(0.0, x.y, x.x) * b.x + vec3(y.x, 0.0, y.y) * b.y + vec3(z, 0.0) * b.z) * 0.9);
+        albedo = toLinear(t.rgb) * 0.95;
+        // Moss and dust on top.
+        float cap = smoothstep(0.55, 0.95, dot(n, up)) * smoothstep(0.3, 0.7, t.a);
+        albedo = mix(albedo, vec3(0.085, 0.105, 0.035) * macroTint(fragLocal, up), cap * 0.6);
+        c = surface(s, fragPos, n, albedo, 0.0, 0.82, fragAO, sunShadow(fragPos, n, s.L));
+    } else {
+        albedo *= macroTint(fragLocal, up) * 0.92;
+        float shade = sunShadow(fragPos, up, s.L);
+        c = surface(s, fragPos, n, albedo, 0.0, rough, fragAO, shade * (0.35 + 0.65 * fragAO));
+        // Light through the blades when looking toward the sun.
+        vec3 V = normalize(camPos - fragPos);
+        c += albedo * vec3(1.1, 1.25, 0.5) * s.sun * shade * pow(max(dot(-V, s.L), 0.0), 3.0) * 0.28 * fragAO;
+    }
+    finalColor = outColor(haze(s, c, fragPos), 1.0);
+}
+`
+
+// lookCloudFS draws the clouds on a shell above the camera; it fades away as
+// the camera climbs through it, so clouds never hide the battlefield.
+const lookCloudFS = `
+in vec3 fragPos;
+in vec3 fragLocal;
+in vec3 fragNormal;
+in vec4 fragMix;
+in vec2 fragAux;
+uniform float fade;
+out vec4 finalColor;
+void main() {
+    vec3 up = normalize(fragLocal);
+    float a = cloudAt(up);
+    if (a * fade < 0.004) discard;
+    Sky s;
+    vec3 to = sunPos - fragPos;
+    s = skyAt(fragPos);
+    float thick = cloudAt(normalize(up + s.L * 0.035));
+    vec3 V = normalize(fragPos - camPos);
+    vec3 sun = mix(vec3(1.0, 0.95, 0.87), vec3(1.0, 0.6, 0.35), 1.0 - smoothstep(0.0, 0.4, dot(up, s.L))) * 4.6 * s.day;
+    vec3 c = sun * mix(0.42, 0.10, thick) + sun * pow(max(dot(V, s.L), 0.0), 8.0) * (1.0 - a) * 0.5;
+    c += vec3(0.30, 0.42, 0.62) * s.day;
+    float d = length(fragPos - camPos);
+    a *= 1.0 - smoothstep(250.0, 900.0, d) * 0.85;
+    finalColor = vec4(c, a * 0.88 * fade);
+}
+`
+
+const lookDepthInstVS = `#version 330
+in vec3 vertexPosition;
+in mat4 instanceTransform;
+uniform mat4 mvp;
+void main() { gl_Position = mvp * instanceTransform * vec4(vertexPosition, 1.0); }
+`
+
+const lookDepthVS = `#version 330
+in vec3 vertexPosition;
+uniform mat4 mvp;
+void main() { gl_Position = mvp * vec4(vertexPosition, 1.0); }
+`
+
+const lookDepthFS = `#version 330
+out vec4 finalColor;
+void main() { finalColor = vec4(1.0); }
+`
+
+// ---- after the scene
+
+const lookPassHead = `#version 330
+uniform vec2 res;       // of the target, in pixels
+uniform sampler2D sceneTex;
+uniform sampler2D depthTex;
+uniform sampler2D auxTex;
+uniform vec4 lens;      // near, far, tan(fovy/2), aspect
+out vec4 finalColor;
+float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * lens.x * lens.y / (lens.y + lens.x - z * (lens.y - lens.x)); }
+vec3 viewPos(vec2 uv) {
+    float z = viewZ(textureLod(depthTex, uv, 0.0).r);
+    return vec3((uv * 2.0 - 1.0) * vec2(lens.z * lens.w, lens.z) * z, -z);
+}
+`
+
+// lookAOFS darkens creases: how much of the half sphere above each pixel is
+// filled by nearby geometry, from the depth buffer alone.
+const lookAOFS = lookPassHead + `
+uniform vec2 full;
+void main() {
+    vec2 uv = gl_FragCoord.xy / res;
+    vec3 p = viewPos(uv);
+    if (-p.z > 900.0) { finalColor = vec4(1.0); return; }
+    vec2 t = 1.0 / full;
+    vec3 r = viewPos(uv + vec2(t.x, 0.0)) - p, l = p - viewPos(uv - vec2(t.x, 0.0));
+    vec3 u = viewPos(uv + vec2(0.0, t.y)) - p, d = p - viewPos(uv - vec2(0.0, t.y));
+    vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+    float reach = clamp(-p.z * 0.045, 0.5, 6.0);
+    float px = reach / (lens.z * -p.z) * 0.5;
+    float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+    float occ = 0.0;
+    for (int i = 0; i < 14; i++) {
+        float k = (float(i) + 0.5) / 14.0, g = a + float(i) * 2.39996;
+        vec2 o = vec2(cos(g) / lens.w, sin(g)) * px * k;
+        vec3 v = viewPos(uv + o) - p;
+        float dd = dot(v, v);
+        occ += max(dot(v, n) - 0.012 * -p.z * 0.12, 0.0) / (sqrt(dd) + 1e-4) * smoothstep(reach * reach * 1.4, 0.0, dd);
+    }
+    finalColor = vec4(vec3(clamp(1.0 - occ / 14.0 * 2.1, 0.0, 1.0)), 1.0);
+}
+`
+
+const lookAOBlurFS = lookPassHead + `
+void main() {
+    vec2 uv = gl_FragCoord.xy / res;
+    float z = viewZ(textureLod(depthTex, uv, 0.0).r), s = 0.0, w = 0.0;
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+        vec2 q = uv + vec2(x, y) / res;
+        float k = 1.0 / (1.0 + abs(viewZ(textureLod(depthTex, q, 0.0).r) - z) * 40.0 / z);
+        s += textureLod(auxTex, q, 0.0).r * k; w += k;
+    }
+    finalColor = vec4(vec3(s / w), 1.0);
+}
+`
+
+const lookBrightFS = lookPassHead + `
+void main() {
+    vec2 uv = gl_FragCoord.xy / res, t = 0.5 / res;
+    vec3 c = vec3(0.0); float w = 0.0;
+    for (int y = -1; y <= 1; y += 2) for (int x = -1; x <= 1; x += 2) {
+        vec3 q = min(textureLod(sceneTex, uv + vec2(x, y) * t, 0.0).rgb, vec3(30.0));
+        float k = 1.0 / (1.0 + max(q.r, max(q.g, q.b))); // tames sparkling pixels
+        c += q * k; w += k;
+    }
+    c /= w;
+    float l = max(c.r, max(c.g, c.b));
+    finalColor = vec4(c * max(l - 1.6, 0.0) / max(l, 1e-4), 1.0);
+}
+`
+
+const lookDownFS = lookPassHead + `
+void main() {
+    vec2 uv = gl_FragCoord.xy / res, t = 1.0 / res;
+    vec3 c = texture(sceneTex, uv).rgb * 4.0;
+    c += texture(sceneTex, uv + t * vec2(0.5, 0.5)).rgb + texture(sceneTex, uv + t * vec2(-0.5, 0.5)).rgb;
+    c += texture(sceneTex, uv + t * vec2(0.5, -0.5)).rgb + texture(sceneTex, uv + t * vec2(-0.5, -0.5)).rgb;
+    finalColor = vec4(c / 8.0, 1.0);
+}
+`
+
+const lookUpFS = lookPassHead + `
+void main() {
+    vec2 uv = gl_FragCoord.xy / res, t = 1.0 / res;
+    vec3 c = vec3(0.0);
+    c += (texture(sceneTex, uv + t * vec2(-1, 0)).rgb + texture(sceneTex, uv + t * vec2(1, 0)).rgb + texture(sceneTex, uv + t * vec2(0, -1)).rgb + texture(sceneTex, uv + t * vec2(0, 1)).rgb) * 2.0;
+    c += texture(sceneTex, uv + t).rgb + texture(sceneTex, uv - t).rgb + texture(sceneTex, uv + t * vec2(1, -1)).rgb + texture(sceneTex, uv + t * vec2(-1, 1)).rgb;
+    c += texture(sceneTex, uv).rgb * 4.0;
+    finalColor = vec4(texture(auxTex, uv).rgb + c / 16.0 * 0.85, 1.0);
+}
+`
+
+const lookFinalFS = lookPassHead + `
+uniform sampler2D bloomTex;
+uniform float ssaa; // scene pixels per window pixel
+LIBTONE
+void main() {
+    vec2 uv = gl_FragCoord.xy / res;
+    // Average the scene's extra pixels after tone mapping, so bright edges stay smooth.
+    int k = int(ceil(ssaa));
+    vec3 c = vec3(0.0);
+    vec3 glow = texture(bloomTex, uv).rgb * 0.16;
+    for (int y = 0; y < k; y++) for (int x = 0; x < k; x++) {
+        vec2 q = uv + ((vec2(x, y) + 0.5) / float(k) - 0.5) / res;
+        vec3 l = texture(sceneTex, q).rgb;
+        float ao = texture(auxTex, q).r;
+        float lum = dot(l, vec3(0.2126, 0.7152, 0.0722));
+        l *= mix(ao, 1.0, clamp(lum * 0.45, 0.0, 0.75));
+        c += tone(l + glow);
+    }
+    c /= float(k * k);
+    // A little contrast and a faint vignette.
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+    vec2 v = uv - 0.5;
+    c *= 1.0 - dot(v, v) * 0.32;
+    c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; // no banding
+    finalColor = vec4(c, 1.0);
+}
+`
+
+// lookOverlayFS draws raylib's own shapes (rings, beams, shots) into the
+// light buffer at about their usual brightness.
+const lookOverlayFS = `#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
+uniform float gain;
+out vec4 finalColor;
+void main() {
+    vec4 c = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
+    finalColor = vec4(pow(c.rgb, vec3(2.2)) * gain, c.a);
+}
+`
+
+// lookFS assembles a scene fragment shader for a quality level.
+func lookFS(q Quality, parts ...string) string {
+	head := "#version 330\n"
+	if q == QualityLow {
+		head += "#define LOW\n"
+	}
+	return head + strings.Join(parts, "\n")
+}
+
+// toLight rewrites a display-color fragment shader so that it writes light:
+// its main is renamed and wrapped.
+func toLight(fs string, gain string) string {
+	fs = strings.Replace(fs, "void main()", "void displayMain()", 1)
+	return fs + "\nvoid main() { displayMain(); finalColor.rgb = pow(max(finalColor.rgb, 0.0), vec3(2.2)) * " + gain + "; }\n"
+}
+
+// toneSource is the tone curve cut out of lookLib for the final pass.
+func toneSource() string {
+	i := strings.Index(lookLib, "vec3 tone(")
+	j := strings.Index(lookLib, "vec4 outColor(")
+	return lookLib[i:j]
+}
+
+func replaceTone(s string) string { return strings.Replace(s, "LIBTONE", toneSource(), 1) }

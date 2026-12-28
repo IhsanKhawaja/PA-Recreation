@@ -118,7 +118,11 @@ func (a *App) updateFog(force bool) {
 			pm.fog = newFogMask(pm.terrain, pm.loc)
 		}
 		if pm.fog.rebuild(a.curr, localPlayer, pm.body, visionOf, skip) || force {
-			pm.applyFog()
+			if a.lookOn() {
+				a.look.applyFog(pm.body, pm.fog.visible)
+			} else {
+				pm.applyFog()
+			}
 		}
 	}
 }

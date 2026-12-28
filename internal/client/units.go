@@ -103,7 +103,9 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 }
 
 func (a *App) drawUnits() {
-	a.markTinyModels()
+	if !a.lookOn() { // the look marks them before its shadow maps
+		a.markTinyModels()
+	}
 	a.unitR.draw(a.units)
 	// Units in transit between bodies are tiny at system scale: ring them.
 	for i := range a.units {
@@ -111,7 +113,7 @@ func (a *App) drawUnits() {
 			rl.DrawSphereWires(vec(v.center), float32(transitMarker), 6, 8, teamColors[int(v.state.Owner)%len(teamColors)])
 		}
 	}
-	if i := a.hoverUnit; i >= 0 {
+	if i := a.hoverUnit; i >= 0 && !a.cfg.Clean {
 		v := &a.units[i]
 		rl.DrawSphereWires(vec(v.center), float32(pickRadius(v)*1.15), 8, 12, rl.White)
 	}

@@ -83,6 +83,22 @@ type Config struct {
 	// the selection's own structures (G9; cmd/game -demo-delete).
 	DemoDelete bool
 
+	// FakeDetailed makes the fake units light tanks and vehicle factories only.
+	FakeDetailed bool
+	// Look is the graphics look test's quality level (look.go); classic by default.
+	Look Quality
+	// LookScale is how many scene pixels High draws per window pixel, each way.
+	LookScale float64
+	// LookShot stages a camera for look pictures (lookstage.go): "", "tank",
+	// "factory", "base" or "rts"; "clip" moves through them.
+	LookShot string
+	// Clean hides every panel, ring and label, for pictures of the world.
+	Clean bool
+	// RecordDir saves every frame there as a numbered PNG, with the game
+	// advancing exactly 1/60 s per frame, so a clip is smooth however slowly
+	// it was drawn.
+	RecordDir string
+
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
 	SettingsPath string
@@ -140,14 +156,18 @@ type App struct {
 	fakeTerr   fakeTerrain                         // ground + water lookup for fake units
 	fakeHomes  []mathx.Vec3                        // fake units' home directions (fakeSlots)
 	fakeBody   protocol.BodyID                     // body the fake units live on
-	quit       bool                                // Quit to Desktop in the pause menu
-	restartReq bool                                // Enter on the game-over screen, or Restart Match
-	alerts     alertTracker                        // AL1 (alerts.go)
-	audio      audio                               // AU1 sound (audio.go)
-	settings   Settings                            // player preferences (settings.go)
-	keys       ActionMap                           // keyboard bindings, from settings.Keys (actionmap.go)
-	pause      pauseState                          // pause menu / Settings panel (pausemenu.go); open = sim paused
-	pressed    []int32                             // keys pressed this frame, not yet consumed
+	look       *lookRenderer                       // the graphics look test (look.go); nil = classic
+	lookCam    *rl.Camera3D                        // overrides the camera in staged look shots
+	lookStage  *lookStage
+	frameNo    int
+	quit       bool         // Quit to Desktop in the pause menu
+	restartReq bool         // Enter on the game-over screen, or Restart Match
+	alerts     alertTracker // AL1 (alerts.go)
+	audio      audio        // AU1 sound (audio.go)
+	settings   Settings     // player preferences (settings.go)
+	keys       ActionMap    // keyboard bindings, from settings.Keys (actionmap.go)
+	pause      pauseState   // pause menu / Settings panel (pausemenu.go); open = sim paused
+	pressed    []int32      // keys pressed this frame, not yet consumed
 	light      *lighting
 	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
 	unitR      *unitRenderer
@@ -180,6 +200,7 @@ const maxStepsPerFrame = 5
 // New creates an App. terrain (every body's terrain) and catalog (every
 // unit/structure definition) are static and sent once.
 func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol.DefInfo) *App {
+	fakeDetailed = cfg.FakeDetailed
 	a := &App{cfg: cfg, sim: sim, terrain: terrain, hoverUnit: -1, hoverGhost: -1, settings: DefaultSettings(), pause: pauseState{slider: -1}, menu: newMainMenu(cfg.MainMenu, cfg.DemoMenu)}
 	if cfg.SettingsPath != "" {
 		s, err := LoadSettings(cfg.SettingsPath)
@@ -282,7 +303,7 @@ func (a *App) Run() {
 	}
 	rl.SetClipPlanes(1, 20000)
 
-	light, err := loadLighting()
+	light, err := loadLighting(a.cfg.Look)
 	if err != nil {
 		panic(err)
 	}
@@ -290,7 +311,15 @@ func (a *App) Run() {
 	defer a.light.unload()
 	a.unitR = newUnitRenderer(a.light)
 	defer a.unitR.unload()
-	if r, err := newAtmoRenderer(); err == nil { // AT1: a failed shader just means no air
+	if a.cfg.Look != QualityClassic {
+		r, err := newLookRenderer(a.cfg.Look, a.cfg.LookScale, a.light)
+		if err != nil {
+			panic(err)
+		}
+		a.look = r
+		defer r.unload()
+	}
+	if r, err := newAtmoRenderer(a.cfg.Look == QualityHigh); err == nil { // AT1: a failed shader just means no air
 		a.atmo = r
 		defer r.unload()
 	}
@@ -309,6 +338,9 @@ func (a *App) Run() {
 	for _, td := range a.terrain {
 		moon := len(a.curr.Bodies) > 0 && td.Body != a.curr.Bodies[0].ID // the first body is the home planet
 		a.planets = append(a.planets, newPlanetMesh(td, a.light, moon, a.tileOutlines()))
+		if a.lookOn() {
+			a.look.addBody(td, moon)
+		}
 	}
 	a.updateFog(true) // fog.go (G7)
 	defer func() {
@@ -329,10 +361,14 @@ func (a *App) Run() {
 	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
+		a.frameNo = frameNo
 		frame := float64(rl.GetFrameTime())
 		if frameNo > 10 {
 			timed++
 			timedSum += frame
+		}
+		if a.cfg.RecordDir != "" {
+			frame = 1.0 / 60
 		}
 		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
@@ -393,7 +429,11 @@ func (a *App) Run() {
 			a.units = a.interpolateUnits(alpha, a.units[:0])
 			a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		}
+		a.stageLook(alpha) // lookstage.go
 		a.draw(alpha)
+		if a.recordFrame() {
+			return
+		}
 
 		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {
 			img := rl.LoadImageFromScreen()
@@ -509,7 +549,15 @@ func (a *App) draw(alpha float64) {
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
 
 	cam := a.camera3D()
+	high := a.lookOn() && a.look.q == QualityHigh
+	if a.lookOn() {
+		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer
+		defer func() { a.unitR.look = nil }()
+	}
 	rl.BeginMode3D(cam)
+	if high { // raylib's own shapes write light too
+		rl.BeginShaderMode(a.look.overlay)
+	}
 	a.drawSkybox(cam)   // SK1
 	a.beginScene(alpha) // sundraw.go (S1): sun position and shadow casters
 	a.drawSun(cam)
@@ -517,9 +565,13 @@ func (a *App) draw(alpha float64) {
 		a.drawOrbitRings(alpha) // CAM1: always drawn in system view
 	}
 	for _, pm := range a.planets {
+		if a.lookOn() {
+			a.look.drawGround(a, pm, a.bodyPos(pm.body, alpha))
+			continue
+		}
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
-	if h := a.hover; h.ok {
+	if h := a.hover; h.ok && !a.cfg.Clean {
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)
@@ -527,20 +579,48 @@ func (a *App) draw(alpha float64) {
 		rl.DrawLine3D(vec(base), vec(base.Add(up.Scale(25))), rl.White)
 	}
 	if a.sys.mix < 0.3 { // CAM1: units are hidden in system view; I1 icons overlay the models (AT1), they no longer replace them
+		if high {
+			a.look.setGain(lightPoolGain)
+		}
 		a.drawLights(alpha) // lights.go (L2): additive light pools
+		if high {
+			a.look.setGain(overlayGain)
+		}
 		a.drawUnits()
+		if a.lookOn() {
+			a.look.drawWater(a, alpha)
+		}
 		a.drawBuildBeams()
 		a.drawCombat(alpha)
-		a.drawOrderLines(alpha) // orderlines.go (V2)
-		a.drawSelection(alpha)
+		if !a.cfg.Clean {
+			a.drawOrderLines(alpha) // orderlines.go (V2)
+			a.drawSelection(alpha)
+		}
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
-		a.drawShadows(alpha)     // shadows.go (S3): after everything else, its depth pass would hide ground decals
+		if high {
+			// shadow maps (look.go) have already done it
+		} else {
+			a.drawShadows(alpha)
+		} // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
 	a.drawAtmospheres(alpha) // atmospheredraw.go (AT1): after everything, back faces only, no depth writes
+	if high && a.sys.mix < 0.3 {
+		a.look.drawClouds(a, alpha)
+	}
+	if high {
+		rl.EndShaderMode()
+	}
 	rl.EndMode3D()
+	if a.lookOn() {
+		a.look.end(a)
+	}
 	a.endScene() // studio light for the selection panel's 3D icons
+	if a.cfg.Clean {
+		rl.EndDrawing()
+		return
+	}
 	if a.showStratIcons() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
 	}

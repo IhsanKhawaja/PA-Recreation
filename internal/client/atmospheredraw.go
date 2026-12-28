@@ -105,8 +105,12 @@ type atmoRenderer struct {
 	locs   struct{ cam, center, sun, inner, outer, density, color, grazing int32 }
 }
 
-func newAtmoRenderer() (*atmoRenderer, error) {
-	sh := rl.LoadShaderFromMemory(atmoVS, atmoFS)
+func newAtmoRenderer(light bool) (*atmoRenderer, error) {
+	fs := atmoFS
+	if light { // look.go: write light instead of display color
+		fs = toLight(fs, "1.5")
+	}
+	sh := rl.LoadShaderFromMemory(atmoVS, fs)
 	if !rl.IsShaderValid(sh) {
 		return nil, fmt.Errorf("client: atmosphere shader failed to compile (see raylib log)")
 	}

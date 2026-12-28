@@ -73,6 +73,19 @@ func beamFor(dst []beam, b *unitView, target func(protocol.EntityID) (*unitView,
 	}
 	phase := float64(b.state.ID%16) * 0.137
 	n := len(dst)
+	if lookBeams && b.state.Def == "vehicle_factory" { // the look test's arms end elsewhere (look.go)
+		if id == b.state.ID {
+			to = b.xform.apply(mathx.V3(0, 0.2, 0.62))
+		}
+		f := b.xform
+		if b.animated {
+			f = f.then(b.pose.group[grpArm])
+		}
+		for _, p := range lookNozzles {
+			dst = append(dst, beam{from: f.apply(p), to: to, owner: b.state.Owner, phase: phase})
+		}
+		return dst
+	}
 	for i, p := range b.model.parts {
 		if p.color == colBuild {
 			dst = append(dst, beam{from: b.xform.apply(b.model.local[i].T), to: to, owner: b.state.Owner, phase: phase})
@@ -146,7 +159,24 @@ func (a *App) drawBuildBeams() {
 	for _, b := range a.beams {
 		k := beamIntensity(playerEfficiency(a.curr, b.owner), t+b.phase)
 		r := beamRadius * (beamMinRadius + (1-beamMinRadius)*k)
+		if a.lookOn() {
+			r *= 0.16 // a thin, bright line that glows
+		}
 		a.beamMats = append(a.beamMats, toMatrix(beamTransform(b.from, b.to, r)))
+	}
+	if a.lookOn() {
+		a.light.setEmissive(5)
+		a.unitR.drawBucket(meshCylinder, beamColor, a.beamMats)
+		a.beamMats = a.beamMats[:0]
+		for i, b := range a.beams { // a spark where they meet
+			if i == 0 || a.beams[i-1].to != b.to {
+				s := 0.5 + 0.12*math.Sin(t*31+b.phase*9)
+				a.beamMats = append(a.beamMats, toMatrix(scaleAffine(s, s, s, b.to)))
+			}
+		}
+		a.unitR.drawBucket(meshSphere, beamColor, a.beamMats)
+		a.light.setEmissive(0)
+		return
 	}
 	a.light.setEmissive(1) // beams glow regardless of the sun
 	a.unitR.drawBucket(meshCylinder, beamColor, a.beamMats)

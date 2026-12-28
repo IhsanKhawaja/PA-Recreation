@@ -125,6 +125,11 @@ func (pm *planetMesh) draw(center mathx.Vec3, ur *unitRenderer) {
 	for _, m := range pm.meshes {
 		rl.DrawMesh(m, pm.material.Material, at)
 	}
+	pm.drawMetal(center, ur)
+}
+
+// drawMetal draws the metal spot markers.
+func (pm *planetMesh) drawMetal(center mathx.Vec3, ur *unitRenderer) {
 	mats := ur.scratch[:0]
 	for _, m := range pm.metal {
 		m.T = m.T.Add(center)
