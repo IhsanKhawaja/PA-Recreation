@@ -431,7 +431,8 @@ func nextShot(wp *defs.Weapon, left *int32) int32 {
 //     threat, targeting-me and commander priority, lowest ID on ties). A
 //     target is kept while it stays valid and in range, but a unit aiming at
 //     something that can't hurt it rescans every ScanInterval ticks and
-//     switches if the best score beats it by RetargetMargin.
+//     switches if the best score beats it by RetargetMargin. A bomber on its
+//     passes, always nearing something else, switches only to a threat.
 //   - Sight (T15): an idle non-builder or an attack-moving unit with nothing
 //     in range walks toward the best enemy within its SightRange (an
 //     OrderEngage inserted in front; see updateEngage).
@@ -440,6 +441,8 @@ func nextShot(wp *defs.Weapon, left *int32) int32 {
 //     move on, and start no fight, while there is no energy for a shot, instead of
 //     hanging over the enemy with nothing to drop (holds). Units on a
 //     plain OrderMove keep moving and fire on the way; they never divert.
+//   - Bombers (defs.Passes) don't hold: with a target they fly
+//     over it, turn and come back (flyPass, air.go), firing when it is ahead.
 //   - Facing (face, A3): a stationary mobile unit turns its whole body to
 //     its target and fires only within its firing arc. While moving, a
 //     Turreted unit fires in any direction (its hull follows its path); a
@@ -494,7 +497,7 @@ func (w *World) updateCombat() {
 			if cur == nil && (lost || scanTick) || upgrade {
 				sight := cur == nil && scanTick && canEngage(u)
 				t, s := w.scan(u, sight, c.engageSkip)
-				if t != nil && (cur == nil || targetScore(u, t)+RetargetMargin < targetScore(u, cur)) {
+				if t != nil && (cur == nil || (!u.passing() || threat(u, t)) && targetScore(u, t)+RetargetMargin < targetScore(u, cur)) {
 					c.target = t.ID
 				}
 				seen = s
