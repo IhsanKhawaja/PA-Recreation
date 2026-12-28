@@ -51,7 +51,7 @@ func (p *Player) postGuards() {
 
 // fromBase is the distance from the base to the ground below pos.
 func (p *Player) fromBase(pos mathx.Vec3) float64 {
-	return pos.Norm().AngleTo(p.base) * p.td.Radius
+	return float64(pos.Norm().AngleTo(p.base) * p.td.Radius)
 }
 
 // guardsWanted is how many units that can hit orbit the AI keeps at home.
