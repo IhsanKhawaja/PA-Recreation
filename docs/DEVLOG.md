@@ -1510,3 +1510,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A test works out how both sets look with each kind of red-green color blindness: red and green are 20 apart, and the closest two of the new set 32. A search over a few hundred colors found nothing brighter that did much better than white.
 - **What went wrong:** The best set by the numbers had a navy blue nobody would see at night, so brightness became a rule.
 - **How I steered / corrected the agent:** none, overnight round.
+
+## 2026-12-28 09:00 — Weapon sounds and an app icon
+- **Session/branch:** client/weapon-sounds (cloud thread)
+- **What was built:** Every kind of weapon has its own synthesized sound: light and heavy energy bolts, tank guns, big cannons, mortars, missiles, bombs, flames, the satellite's beam, the Uber Cannon and the fighters' machine guns, which were silent. Buildings, commanders and big units blow up with a deeper boom, and deaths are heard also when one shot killed a healthy unit. Of everything that happens in one tick only the loudest of each kind plays, so a thousand units cost no more than ten, and up to four copies of a sound overlap instead of cutting each other off. The Mac app has an icon, drawn by `cmd/appicon` when the app is built.
+- **What worked:** `ProjectileState.From` already said what fired a shot, "for how it looks and sounds".
+- **What went wrong / limits:** nobody has listened to it. The sounds are checked by numbers only: length, loudness, no clicks at the ends, bigger guns lower than smaller ones.
+- **How I steered / corrected the agent:** none, overnight round.

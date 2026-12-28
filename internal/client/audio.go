@@ -29,13 +29,29 @@ const (
 	sfxAlertInfo // AL1 cues
 	sfxAlertWarn
 	sfxAlertLost
+
+	sfxBolt // weapons (weaponsound.go); sfxFire is the smallest
+	sfxGun
+	sfxShell
+	sfxCannon
+	sfxMortar
+	sfxMissile
+	sfxBomb
+	sfxFlame
+	sfxLance
+	sfxUber
+	sfxBlast // and the death of something big
 	sfxCount
 )
 
 type sfx struct {
-	snd   rl.Sound
-	limit rateLimiter
+	voices []rl.Sound // the sound and its aliases: playing one again would cut it short
+	next   int
+	limit  rateLimiter
 }
+
+// sfxVoices is how many times one sound can be heard at once.
+const sfxVoices = 4
 
 type audio struct {
 	ok     bool
@@ -88,7 +104,6 @@ func (a *App) initAudio() {
 	rl.SetMasterVolume(au.master)
 	rl.SetSoundVolume(au.music, au.musicV)
 	sounds := [sfxCount][]float64{
-		sfxFire:     synthTone(0.12, 1200, 300, 30, 0.35, 1),
 		sfxBoom:     synthExplosion(0.9, 2),
 		sfxPlaced:   synthTone(0.15, 300, 450, 18, 0.1, 3),
 		sfxFinished: synthChime(0.5, 660, 990),
@@ -99,9 +114,16 @@ func (a *App) initAudio() {
 		sfxAlertWarn: synthTone(0.2, 420, 360, 12, 0, 6),
 		sfxAlertLost: synthChime(0.5, 440, 330),
 	}
-	limits := [sfxCount]int{sfxFire: 4, sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1, sfxAlertInfo: 1, sfxAlertWarn: 1, sfxAlertLost: 1}
+	limits := [sfxCount]int{sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1, sfxAlertInfo: 1, sfxAlertWarn: 1, sfxAlertLost: 1}
+	for id, v := range shotVoices {
+		sounds[id], limits[id] = synthShot(v, uint32(id)+7), 2
+	}
 	for i, s := range sounds {
-		au.sfx[i] = sfx{snd: loadSound(s), limit: rateLimiter{max: limits[i], window: 0.1}}
+		snd := loadSound(s)
+		au.sfx[i] = sfx{voices: []rl.Sound{snd}, limit: rateLimiter{max: limits[i], window: 0.1}}
+		for range sfxVoices - 1 {
+			au.sfx[i].voices = append(au.sfx[i].voices, rl.LoadSoundAlias(snd))
+		}
 	}
 }
 
@@ -111,7 +133,10 @@ func (a *App) closeAudio() {
 		return
 	}
 	for _, s := range au.sfx {
-		rl.UnloadSound(s.snd)
+		for _, v := range s.voices[1:] {
+			rl.UnloadSoundAlias(v)
+		}
+		rl.UnloadSound(s.voices[0])
 	}
 	rl.UnloadSound(au.music)
 	rl.CloseAudioDevice()
@@ -141,20 +166,20 @@ func (a *App) play(id sfxID, gain float64) {
 	if !s.limit.allow(au.clock) {
 		return
 	}
-	rl.SetSoundVolume(s.snd, float32(audioSFX*a.settings.Audio.Effects*gain))
-	rl.PlaySound(s.snd)
+	v := s.voices[s.next]
+	s.next = (s.next + 1) % len(s.voices)
+	rl.SetSoundVolume(v, float32(audioSFX*a.settings.Audio.Effects*gain))
+	rl.PlaySound(v)
 }
 
-// playAt plays a sound for an event at a planet-local position, quieter the
-// further it is from the camera. Events off the focused body are skipped.
-func (a *App) playAt(id sfxID, body protocol.BodyID, pos mathx.Vec3) {
-	if !a.audio.ok || body != a.focus {
-		return
-	}
-	c := a.camera3D()
-	cam := mathx.Vec3{X: float64(c.Position.X), Y: float64(c.Position.Y), Z: float64(c.Position.Z)}
-	world := a.bodyPos(body, 1).Add(pos)
-	a.play(id, distanceGain(world.Dist(cam), a.bodyRadius(body)))
+// snapshotSounds is how loud each sound should play for one snapshot: of all
+// that happened at once only the loudest is heard, so a battle of a thousand
+// units asks for no more than one of far fewer.
+type snapshotSounds [sfxCount]float64
+
+// hear notes a sound at world position pos, quieter the further it is from cam.
+func (l *snapshotSounds) hear(id sfxID, gain float64, pos, cam mathx.Vec3, radius float64) {
+	l[id] = max(l[id], gain*distanceGain(pos.Dist(cam), radius))
 }
 
 // audioSnapshot triggers sounds from the difference between two snapshots.
@@ -162,13 +187,26 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 	if !a.audio.ok {
 		return
 	}
+	var loud snapshotSounds
+	cam, origin, radius := a.camView().Pos, a.bodyPos(a.focus, 1), a.bodyRadius(a.focus)
+	hear := func(id sfxID, gain float64, body protocol.BodyID, pos mathx.Vec3) {
+		if body == a.focus {
+			loud.hear(id, gain, origin.Add(pos), cam, radius)
+		}
+	}
+	defer func() {
+		for id, gain := range loud {
+			a.play(sfxID(id), gain) // drops the silent ones
+		}
+	}()
 	var maxPrev protocol.ProjectileID
 	for _, p := range prev.Projectiles {
 		maxPrev = max(maxPrev, p.ID)
 	}
 	for _, p := range curr.Projectiles {
-		if p.ID > maxPrev {
-			a.playAt(sfxFire, p.Body, p.Pos)
+		if p.ID > maxPrev && p.Body == a.focus {
+			id, gain := fireSound(a.styleOf(p.From), p.Special)
+			hear(id, gain, p.Body, p.Pos)
 		}
 	}
 	// Units are listed in ID order, so a merge walk finds removed, new and
@@ -177,20 +215,24 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 	for i < len(prev.Units) || j < len(curr.Units) {
 		switch {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
-			// A damaged unit that vanished died; a healthy one most likely
-			// just left vision (fog of war).
-			if u := prev.Units[i]; u.Health < 0.5*u.MaxHealth {
-				a.playAt(sfxBoom, u.Body, u.Pos)
+			// It died, unless it just left sight (fog of war) or gave way to
+			// its upgrade: the same rule as the flash (spawnEffectsSeen).
+			if u := prev.Units[i]; u.Built >= 1 && u.Body == a.focus && !a.fogHidden(u.Body, u.Pos, u.Owner) && !upgradedOver(&u, curr.Units, a.catalog) {
+				hear(boomSound(a.catalog[u.Def]), 1, u.Body, u.Pos)
 			}
 			i++
 		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
 			if u := curr.Units[j]; u.Built < 1 && u.Owner == localPlayer {
-				a.playAt(sfxPlaced, u.Body, u.Pos)
+				hear(sfxPlaced, 1, u.Body, u.Pos)
 			}
 			j++
 		default:
-			if u := curr.Units[j]; prev.Units[i].Built < 1 && u.Built >= 1 && u.Owner == localPlayer {
-				a.playAt(sfxFinished, u.Body, u.Pos)
+			u := curr.Units[j]
+			if hitscan(u.Def) && u.WeaponTarget != 0 && u.Body == a.focus && a.inGunRange(u, curr) { // no projectile to hear
+				hear(sfxGun, 0.8, u.Body, u.Pos)
+			}
+			if prev.Units[i].Built < 1 && u.Built >= 1 && u.Owner == localPlayer {
+				hear(sfxFinished, 1, u.Body, u.Pos)
 			}
 			i++
 			j++

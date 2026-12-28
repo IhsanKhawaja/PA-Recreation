@@ -495,7 +495,7 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 				f.muzzle(body, p, dir, s, team)
 			}
 		}
-		if (v.state.Def == "fighter" || v.state.Def == "fighter_adv") && v.state.WeaponTarget != 0 && dt > 0 { // hitscan: no projectile to draw
+		if hitscan(v.state.Def) && v.state.WeaponTarget != 0 && dt > 0 { // hitscan: no projectile to draw
 			f.kite[v.state.ID] -= dt
 			if t, ok := a.unitView(v.state.WeaponTarget); ok && f.kite[v.state.ID] <= 0 && t.center.Dist(v.center) < v.info.WeaponRange+10 {
 				if to := t.center.Sub(v.center); to.Norm().Dot(v.xform.Z.Norm()) > 0.7 {
