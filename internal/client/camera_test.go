@@ -83,11 +83,11 @@ func TestPanMovesTargetInViewPlane(t *testing.T) {
 
 func TestRightHoldClickVersusDrag(t *testing.T) {
 	var h rightHold
-	h.press(screenPt{100, 100}, false)
+	h.press(screenPt{100, 100}, false, rightDragPx)
 	if h.moved(screenPt{103, 102}) || !h.release() {
 		t.Fatal("a small wobble should be a click")
 	}
-	h.press(screenPt{100, 100}, false)
+	h.press(screenPt{100, 100}, false, rightDragPx)
 	if !h.moved(screenPt{100 + rightDragPx + 1, 100}) {
 		t.Fatal("a long move should be a drag")
 	}
@@ -97,7 +97,7 @@ func TestRightHoldClickVersusDrag(t *testing.T) {
 	if h.release() {
 		t.Fatal("a drag must not give orders")
 	}
-	h.press(screenPt{1, 1}, true) // over UI
+	h.press(screenPt{1, 1}, true, rightDragPx) // over UI
 	if h.moved(screenPt{200, 200}) || h.release() {
 		t.Fatal("a press over UI must not rotate or order")
 	}

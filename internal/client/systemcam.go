@@ -72,22 +72,27 @@ func blendCamera(a, b rl.Camera3D, t float64) rl.Camera3D {
 	return out
 }
 
-// rightDragPx is how far (pixels) the mouse may move during a right-press and
-// still count as a click (orders); further than this it is a camera rotation.
+// rightDragPx is how far (pixels) the mouse may move during a right-press in
+// the system view and still count as a click; further than this it is a camera
+// rotation. In the planet view it is formationDragPx, and a drag draws a line.
 const rightDragPx = 5.0
 
-// rightHold tracks one right-button press: a click (orders) or a drag (rotate).
+// rightHold tracks one right-button press: a click (orders) or a drag (rotate,
+// or a formation line).
 type rightHold struct {
 	active, dragged bool
 	start           screenPt
+	slack           float64 // pixels it may move and stay a click
 }
 
 // press starts a hold; a press over UI never rotates or orders.
-func (h *rightHold) press(p screenPt, overUI bool) { *h = rightHold{active: !overUI, start: p} }
+func (h *rightHold) press(p screenPt, overUI bool, slack float64) {
+	*h = rightHold{active: !overUI, start: p, slack: slack}
+}
 
 // moved reports whether the hold is now a drag.
 func (h *rightHold) moved(p screenPt) bool {
-	if h.active && !h.dragged && p.dist(h.start) > rightDragPx {
+	if h.active && !h.dragged && p.dist(h.start) > h.slack {
 		h.dragged = true
 	}
 	return h.active && h.dragged
@@ -232,7 +237,7 @@ func (a *App) setSystemView(on bool) {
 		} else {
 			a.sys.cam.Target = vec(sunPosition(a.curr))
 		}
-		a.input.dragging, a.input.rightHold, a.input.placing = false, rightHold{}, ""
+		a.input.dragging, a.input.rightHold, a.input.line, a.input.placing = false, rightHold{}, formationDrag{}, ""
 		a.input.setMode(modeNone)
 	} else {
 		a.cam.Dist = planetExitZoom * a.bodyRadius(a.focus)
@@ -274,7 +279,7 @@ const (
 )
 
 // rightGesture routes a right-button gesture. The camera only moves with it in
-// the system view; in the planet view a drag does nothing (CAM4).
+// the system view; in the planet view a drag draws a formation line (G15).
 func rightGesture(systemView, dragged bool) camAction {
 	switch {
 	case !dragged:
@@ -336,20 +341,25 @@ func (a *App) focusFromSystem(id protocol.BodyID, alpha float64) {
 
 // rightDragInput (CAM3, CAM4): in the system view a right-press that moves
 // more than rightDragPx rotates the camera (trackball, no pole limit); in the
-// planet view that drag does nothing. A press released without
-// moving is a click (in.rightClick), which handleInput turns into orders.
+// planet view that drag draws a formation line (G15, formationdraw.go). A press
+// released without moving is a click (in.rightClick), which handleInput turns
+// into orders.
 func (a *App) rightDragInput(paused bool) {
 	in := &a.input
 	in.rightClick = false
 	if paused {
-		in.rightHold = rightHold{}
+		in.rightHold, in.line = rightHold{}, formationDrag{}
 		return
 	}
 	mouse := mousePt()
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
 		overUI := hitRow(in.buildRows, mouse) >= 0 || hitRow(in.factoryRows, mouse) >= 0 ||
-			hitRow(in.tabRows, mouse) >= 0 || hitRow(in.selRows, mouse) >= 0
-		in.rightHold.press(mouse, overUI)
+			hitRow(in.tabRows, mouse) >= 0 || hitRow(in.selRows, mouse) >= 0 || hitRow(in.cmdRows, mouse) >= 0
+		slack := formationDragPx
+		if a.sys.on {
+			slack = rightDragPx
+		}
+		in.rightHold.press(mouse, overUI, slack)
 	}
 	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
 		d := rl.GetMouseDelta()

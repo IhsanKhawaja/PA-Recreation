@@ -1449,3 +1449,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The horde test's close-up of small units, wrong since round 1, shows the battle. Views from farther out are the same to the pixel.
 - **What went wrong:** Nothing.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-28 05:40 — G15: draw a formation line
+- **Session/branch:** client/formation-line (cloud thread)
+- **What was built:** Hold the right button and draw: a line and a mark for every unit show on the ground, and on release each unit gets its own move there. Works with attack-move (A) and queueing (Shift). Checked with a real mouse in a window (box select, line, take back, short slip), not only through tests.
+- **What worked:** No protocol change was needed. Working out 500 places takes 0.6 ms a frame while drawing, and 5 ms once on release (on a slow cloud core).
+- **What went wrong:** The first version gave every unit the nearest place by total distance. Rear rows then filled first and the units for the front row had to push through them: 39 of 120 never got to their places. Counting long ways more (squared distances) keeps the army's order, and all arrive.
+- **How I steered / corrected the agent:** none, overnight round.
