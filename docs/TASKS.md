@@ -748,7 +748,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **TT-4: bases in orbit** 🔒👁. Seven satellites and two structures that float in orbit (`docs/PA_UNITS.md`, "Orbit"): a fabricator
     and a factory up there, power, radar, a platform, a railgun and a battleship. Every satellite flies to other planets, with Shift
     behind its other orders (`OrderTransfer`). `-demo-stage orbit`.
+    - [ ] Follow-up (TT-4): the computer opponents build none of it, and leave structures in orbit alone.
   - [x] **TT-5: bots that heal, and gas rigs** 👁. The Welder and the Overhauler go with the army and heal what is damaged around them, by
     themselves and on the way (`Def.Tends`). The Gas Rig makes metal and energy over gas giants, which gave nothing before.
     - [ ] Follow-up (TT-5): the computer opponents build neither.
-    - [ ] Follow-up (TT-4): the computer opponents build none of it, and leave structures in orbit alone.
