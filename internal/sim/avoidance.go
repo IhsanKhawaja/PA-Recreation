@@ -7,6 +7,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 )
 
 // Separation tuning (Lane A, #3).
@@ -135,6 +136,7 @@ func (w *World) updateAvoid() {
 		}
 		b.Nav.SetAvoid(protocol.LayerLand, s.avoid[0])
 		b.Nav.SetAvoid(protocol.LayerNaval, s.avoid[1])
+		b.Nav.SetAvoid(nav.Hover, append(s.avoid[0], s.avoid[1]...))
 	}
 }
 

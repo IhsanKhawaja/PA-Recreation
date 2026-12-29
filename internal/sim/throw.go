@@ -126,9 +126,13 @@ func (w *World) landThrown() {
 // radar neither, except close to a unit that looks for them (Def.MineVision).
 // Units walk over them and shots pass them.
 
-// sweeper is a unit that finds mines.
+// Submarines (Def.Sub) hide the same way from everybody without sonar
+// (Def.SonarRadius), but torpedoes hit them unseen.
+
+// sweeper is a unit that finds mines, or submarines.
 type sweeper struct {
 	owner protocol.PlayerID
+	sonar bool
 	radarEye
 }
 
@@ -138,21 +142,27 @@ type sweepView struct {
 	list []sweeper
 }
 
-// findsMine reports whether viewer knows of mine t.
+// findsMine reports whether viewer knows of t, a mine or a submarine.
 func (w *World) findsMine(viewer protocol.PlayerID, t *Unit) bool {
 	v := &w.sweepers
 	if v.tick != w.tick+1 {
 		v.tick, v.list = w.tick+1, v.list[:0]
 		for _, u := range w.Units {
-			if b := w.Body(u.Body); u.Def.MineVision > 0 && u.Built >= 1 && u.Health > 0 && b != nil && b.Radius > 0 {
-				k := u.Def.MineVision / b.Radius
-				v.list = append(v.list, sweeper{u.Owner, radarEye{u.Body, u.Pos.Norm(), 1 - float64(k*k)/2, false}})
+			b := w.Body(u.Body)
+			if u.Built < 1 || u.Health <= 0 || b == nil || b.Radius <= 0 {
+				continue
+			}
+			for i, r := range [2]float64{u.Def.MineVision, u.Def.SonarRadius()} {
+				if r > 0 {
+					k := r / b.Radius
+					v.list = append(v.list, sweeper{u.Owner, i == 1, radarEye{u.Body, u.Pos.Norm(), 1 - float64(k*k)/2, false}})
+				}
 			}
 		}
 	}
 	dir := t.Pos.Norm()
 	for _, s := range v.list {
-		if s.owner == viewer && s.body == t.Body && s.dir.Dot(dir) >= math.Min(s.minDot, 1) {
+		if s.sonar == t.Def.Sub && s.owner == viewer && s.body == t.Body && s.dir.Dot(dir) >= math.Min(s.minDot, 1) {
 			return true
 		}
 	}

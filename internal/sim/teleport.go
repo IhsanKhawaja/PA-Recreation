@@ -173,7 +173,7 @@ func (w *World) pass(u, g, to *Unit) {
 		}
 		h := fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
 		d, f := advance(up, h, float64(to.Def.Radius*0.6)/b.Radius)
-		if b.Nav == nil || b.Nav.Passable(u.Layer, b.Terrain.CellAt(d)) {
+		if b.Nav == nil || b.Nav.Passable(moves(u.Def), b.Terrain.CellAt(d)) {
 			dir, out = d, f
 			break
 		}
@@ -184,8 +184,7 @@ func (w *World) pass(u, g, to *Unit) {
 	c := u.combat
 	u.combat = combatState{cooldown: c.cooldown, burst: c.burst, special: c.special, second: gunState{cooldown: c.second.cooldown}}
 	u.Forward = out
-	r, cell := surfaceRadius(b, u.Layer, dir, -1, u.Alt)
-	u.Pos, u.Cell = dir.Scale(r), cell
+	u.settle(b, dir, -1)
 	if len(u.Orders) == 0 {
 		far := to.Def.Radius + gateClear + float64(2*groupArriveDist(u, o.Group))
 		d, _ := advance(up, fwd, float64(math.Min(far, float64(b.Radius*0.5)))/b.Radius)
@@ -205,7 +204,7 @@ func (u *Unit) cutOrders(i int) {
 
 // walks reports whether u can use teleporters.
 func (u *Unit) walks() bool {
-	return u.Def.Speed > 0 && u.Def.Kind == protocol.DefUnit && u.Layer == protocol.LayerLand
+	return u.Def.Speed > 0 && u.Def.Kind == protocol.DefUnit && u.Def.Layer == protocol.LayerLand
 }
 
 // orderTeleport handles CmdTeleport for u.
@@ -221,7 +220,7 @@ func (w *World) orderTeleport(u *Unit, c protocol.Command) {
 	if c.Append {
 		body, pos = w.endOf(u)
 	}
-	if g.Body == body && g.entrance() && w.walkable(u.Layer, body, pos, g.Pos) {
+	if g.Body == body && g.entrance() && w.walkable(moves(u.Def), body, pos, g.Pos) {
 		u.addOrder(teleportOrder(g, len(c.Units)), c.Append)
 	}
 }
@@ -326,7 +325,7 @@ func (w *World) reach(u *Unit, to protocol.BodyID, appendIt *bool, group int) bo
 				if o := w.Unit(g.gate.link); o == nil || o.Body != next.ID {
 					continue
 				}
-				if (best == nil || g.Pos.Sub(s.pos).LenSq() < best.Pos.Sub(s.pos).LenSq()) && w.walkable(u.Layer, s.body, s.pos, g.Pos) {
+				if (best == nil || g.Pos.Sub(s.pos).LenSq() < best.Pos.Sub(s.pos).LenSq()) && w.walkable(moves(u.Def), s.body, s.pos, g.Pos) {
 					best = g
 				}
 			}

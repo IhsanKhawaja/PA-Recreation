@@ -106,7 +106,12 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 	if d.Holds > 0 {
 		add(tipPlain, "Holds %d until it has a rally point", d.Holds)
 	}
-	if d.SecondRange > 0 {
+	if d.Sub {
+		add(tipPlain, "Only torpedoes hit it")
+	}
+	if d.SecondTorpedo {
+		add(tipPlain, "Torpedoes: %s dmg/hit, %s DPS, range %s", num(d.SecondDamage), num(d.SecondDPS), num(d.SecondRange))
+	} else if d.SecondRange > 0 {
 		add(tipPlain, "Second gun: %s dmg/hit, %s DPS", num(d.SecondDamage), num(d.SecondDPS))
 		add(tipPlain, "Range %s   Hits %s", num(d.SecondRange), layerList(d.SecondLayers.Layers()))
 	}

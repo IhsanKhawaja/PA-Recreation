@@ -628,8 +628,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 			p.scouts = append(p.scouts, *u)
 		case d.Weapon.Range > 0 && d.Speed > 0:
 			if u.Built >= 1 {
-				s := soldier{id: u.ID, def: u.Def, layer: u.Layer, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
-				if u.Layer == protocol.LayerNaval {
+				s := soldier{id: u.ID, def: u.Def, layer: d.Layer, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
+				if d.Layer == protocol.LayerNaval { // what hovers is no ship, even over water
 					s.role = roleFleet
 				}
 				if isStrike(u.Def) {

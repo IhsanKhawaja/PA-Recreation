@@ -61,7 +61,7 @@ from nothing.
 metal/s ≈ 3 metal extractors' worth.
 
 **Decided:** main gun, Uber Cannon and, since 2026-12-28, the anti-air missiles; no torpedoes, because
-nothing of ours is under water. See task R3. The main gun is PA's as it is now: 80 damage twice a second,
+nothing of ours was under water then. See tasks R3 and TT-12. The main gun is PA's as it is now: 80 damage twice a second,
 **160 DPS, range 100** (the table above had the damage of one shot as its DPS).
 
 ---
@@ -621,6 +621,34 @@ Read on palobby.com, 2026-12-29 (Bluehawk: 2026-12-14).
 | Guardian | `support_platform` | Angel | 4,000 | 1,200 | 40 | heals at 120 metal a second within 120, 3.3 energy per metal | doesn't shoot down anti-air missiles |
 | Bosun | `fab_barge` | Barnacle | 550 | 500 | 14 | heals at 45 within 65; builds Teleporters | stays on the water |
 | Trebuchet | `bot_missile` | Bluehawk | 700 | 800 | 12 | 710 every 2 s, range 200 | vision 120, not 100 |
+
+### Submarines and torpedoes (TT-12)
+
+Read on palobby.com, 2026-12-29. A submarine can only be hit by torpedoes, nukes and the explosions of commanders and
+titans. Enemies see it only within the sonar of a ship, a torpedo launcher or another submarine; no radar and no aircraft
+finds it. Torpedoes run along the water at ships and submarines, and stop at the shore.
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Moray | `attack_sub` | Barracuda | 500 | 550 | 14 | torpedoes: 250 every 1.65 s, range 150 | PA: every 1.67 s |
+| Abyss | `nuclear_sub` | Kraken | 1,800 | 2,100 | 12 | missiles: 200 five times a second at land and ships, range 150; torpedoes as the Moray | missiles land within 24 of their aim and splash 3 (PA: spread by 30 on average) |
+| Torpedo Launcher | `torpedo_launcher` | the same | 350 | 2,000 | | 250 every 1.65 s, range 200, radar and sonar 200 | sees 120 (PA: 100); stands on water only |
+| Advanced Torpedo Launcher | `torpedo_launcher_adv` | the same | 1,000 | 4,000 | | 250 twice a second, range 210, radar and sonar 210 | stands on water only |
+
+Two older units got the torpedoes they have in PA: the Sentinel (Narwhal) 200 every 2.5 s, range 150, and the Mauler
+(Slammer) 250 every 1.35 s, range 85 instead of 160, as far as it sees here. PA's torpedoes follow their target; ours are aimed ahead of it.
+
+### What hovers (TT-11)
+
+Read on palobby.com, 2026-12-29. They cross land, water and lava, never cliffs. Over water they count as ships for
+whoever shoots at them.
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Skiff | `tank_hover` | Drifter | 210 | 250 | 14 | 125 every 2.5 s, range 110 | |
+| Corsair | `hover_ship` | Kaiju | 1,500 | 2,000 | 11 | 400 a second in shells of 200 (splash 200 within 5), range 180, and 200 a second within 110 | four shells and four light guns as one weapon each |
+| Warden | `tank_anti_nuke` | Ward | 8,000 | 3,000 | 10 | shoots down one enemy nuke within 300, then makes the next missile: 7,500 metal in 100 s; radar 310 | it starts without one |
+| Hive | `bot_nanoswarm` | Locusts | 500 | 160 | 30 | 200 a second within 30 | plain damage instead of reclaiming its victim; sees 60 instead of 45 |
 
 ### The orbital titan (TT-10)
 

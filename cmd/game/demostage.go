@@ -439,6 +439,48 @@ var stages = []struct {
 		s.look(-120, 70, -128, 10, 10)
 		s.play(5.5)
 	}},
+	// Submarines meet a fleet under a torpedo battery (TT-12).
+	{"wolfpack", func(s *stage) {
+		var pack []protocol.EntityID
+		for i := range 5 {
+			pack = append(pack, s.put(defs.NavalSub, s.me, -60-float64(i%2)*24, float64(i)*30-60, 80, 0))
+		}
+		pack = append(pack, s.put(defs.NavalNukeSub, s.me, -20, 74, 80, 40), s.put(defs.NavalNukeSub, s.me, -34, -84, 80, -40))
+		s.put(defs.AdvTorpedoTower, s.me, -72, 100, 80, 0)
+		s.put(defs.TorpedoTower, s.me, -110, 40, 80, 0)
+		for i := range 5 {
+			s.put(defs.NavalDestroyer, s.enemy, 112+float64(i%2)*26, float64(i)*32-64, 0, 0)
+		}
+		for i := range 3 {
+			s.put(defs.NavalFrigate, s.enemy, 84, float64(i)*50-50, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 110, 0, pack...)
+		s.look(-116, 62, -92, 14, 2)
+		s.play(3.4)
+	}},
+	// Hover units come out of the sea and up the beach (TT-11).
+	{"beach", func(s *stage) {
+		var ids []protocol.EntityID
+		for i := range 10 {
+			ids = append(ids, s.put(defs.VehicleHover, s.me, -72-float64(i/5)*18, float64(i%5)*18-36, 60, 0))
+		}
+		for i := range 2 {
+			ids = append(ids, s.put(defs.NavalHover, s.me, -124, float64(i)*52-26, 60, 0))
+		}
+		ids = append(ids, s.put(defs.VehicleWard, s.me, -150, 0, 60, 0))
+		for i := range 6 {
+			ids = append(ids, s.put(defs.BotSwarm, s.me, -40, float64(i)*14-35, 60, 0))
+		}
+		for i := range 5 {
+			s.put(defs.DefenseTurret, s.enemy, 110, float64(i)*24-48, 0, 0)
+		}
+		for i := range 8 {
+			s.put(defs.BotRaider, s.enemy, 86, float64(i)*13-45, 0, 0)
+		}
+		s.order(protocol.CmdAttackMove, s.me, 120, 0, ids...)
+		s.look(-118, 58, -104, -10, 4)
+		s.play(4.2)
+	}},
 	// A unit cannon and two Slingers at work behind a minefield.
 	{"cannon", func(s *stage) {
 		c := s.put(defs.UnitCannon, s.me, 0, 0, 100, 0)
@@ -672,8 +714,13 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintf(os.Stderr, "demo-stage: no scene %q\n", *stageFlag)
 		os.Exit(2)
 	}
-	if *stageFlag == "harbor" || *stageFlag == "seabattle" {
+	if *stageFlag == "harbor" || *stageFlag == "seabattle" || *stageFlag == "wolfpack" {
 		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
+		return
+	}
+	if *stageFlag == "beach" {
+		at, inland := beach(td)
+		stageAt(w, game, i, at, inland)
 		return
 	}
 	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), 2)
@@ -686,6 +733,18 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		os.Exit(2)
 	}
 	stageAt(w, game, i, at, toward)
+}
+
+// beach is a point on the shore of the largest sea, and the way inland there.
+func beach(td protocol.TerrainData) (at, inland mathx.Vec3) {
+	sea := openSea(td)
+	best := -2.0
+	for c, wet := range td.Water {
+		if d := td.Cells[c].Dot(sea); !wet && (td.Cliff == nil || !td.Cliff[c]) && d > best {
+			best, at = d, td.Cells[c]
+		}
+	}
+	return at, sea.Neg()
 }
 
 // openSea is the middle of the water cell farthest from any land.

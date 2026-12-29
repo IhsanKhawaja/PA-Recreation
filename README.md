@@ -40,14 +40,14 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
   reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
   ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
-- **63 units and 37 buildings** on land, at sea, in the air and in orbit, in two tiers:
+- **69 units and 39 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
   | From | Basic | Advanced |
   |---|---|---|
-  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Trebuchet (missiles), Overhauler (heals), Adjutant (fights like a small titan and builds) |
-  | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower), Thresher (flak), Shroud (hides the army from radar), Reckoner (a nuke on tracks) |
+  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Trebuchet (missiles), Overhauler (heals), Hive (a swarm that hovers), Adjutant (fights like a small titan and builds) |
+  | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skiff (hover tank), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower), Thresher (flak), Shroud (hides the army from radar), Reckoner (a nuke on tracks), Warden (hovers, shoots down nukes) |
   | Air factory | Hoverwright (builder), Kite (fighter), Anvil (bomber), Gnat (scout), Stork (carries a land unit), Sunwing (flying power plant) | Skywright (builder), Vulture (gunship), Falcon (fighter), Stormcrow (bomber), Shrike (attack plane), Harrier (missiles), Guardian (heals from the air) |
-  | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat), Bosun (heals) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship) |
+  | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat), Moray (submarine), Bosun (heals) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship), Abyss (missile submarine), Corsair (hovers up the beach) |
   | Orbital launcher | Orbital Fighter, Laser Satellite, Orbital Lander (settles other planets), Orbital Transport, Orbital Probe, Radar Satellite, Orbital Fabricator | |
   | Orbital factory | everything the launcher sends up, and the Solar Array | Advanced Radar Satellite, Railgun Satellite, Orbital Battleship |
 
@@ -56,6 +56,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   An orbital fabricator puts together the Corona: what walks into a teleporter linked with it comes out on the ground below it.
 - **The big guns.** Siege Cannons reach a third of the planet, with radar to aim by. The Doomsday Silo builds ICBMs for its
   own planet and IPBMs for the others, and the Aegis Battery shoots them down.
+- **Under water.** Submarines hunt ships and shell coasts. Only torpedoes hit them, and only ships and torpedo launchers find them.
 - **Bases in orbit.** An Orbital Fabricator builds factories and defense platforms up there, solar arrays power everything
   below, gas rigs live on gas giants, and satellites with radar see over half the planet. Every satellite can fly to another one: right-click it.
 - **Other planets.** Landers settle the moons, transports carry units over, and linked teleporters let whole armies walk

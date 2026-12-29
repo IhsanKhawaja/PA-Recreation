@@ -98,12 +98,13 @@ const (
 	shotMissile                  // smoke trail
 	shotLance                    // the satellite's beam
 	shotBomb
-	shotMortar // an arcing shell that trails smoke
-	shotFire   // a ball of burning fuel
-	shotUber   // the commander's Uber Cannon: a ball of light
-	shotNuke   // a planet-killer: the missile itself, on a column of fire (nuke.go)
-	shotStomp  // a titan's foot: nothing to see until it lands
-	shotStorm  // lightning
+	shotMortar  // an arcing shell that trails smoke
+	shotFire    // a ball of burning fuel
+	shotUber    // the commander's Uber Cannon: a ball of light
+	shotNuke    // a planet-killer: the missile itself, on a column of fire (nuke.go)
+	shotStomp   // a titan's foot: nothing to see until it lands
+	shotStorm   // lightning
+	shotTorpedo // a line of foam
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
@@ -113,7 +114,7 @@ var shotStyles = map[protocol.DefID]shotStyle{
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "orbital_platform": shotLance, "orbital_railgun": shotLance, "orbital_battleship": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm, "titan_orbital": shotLance,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
-	"land_mine": shotBomb, "unit_lobber": shotMissile, "unit_cannon": shotMissile, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
+	"land_mine": shotBomb, "tank_hover": shotShell, "attack_sub": shotTorpedo, "nuclear_sub": shotMissile, "torpedo_launcher": shotTorpedo, "torpedo_launcher_adv": shotTorpedo, "hover_ship": shotShell, "bot_nanoswarm": shotLance, "unit_lobber": shotMissile, "unit_cannon": shotMissile, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
 }
 
 type shotInfo struct {
@@ -593,7 +594,15 @@ var shotPowers = map[protocol.DefID]float64{
 	"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
 	"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7,
 	"titan_vehicle": 3.6, "titan_air": 3.4, "titan_orbital": 1.6,
-	"bot_tesla": 0.9, "bot_aa": 0.5, "bot_bomb": 2.6, "attack_vehicle": 0.5, "tank_armor": 1, "sea_scout": 0.7, "tank_flak": 0.7, "land_mine": 2.6, "unit_lobber": 1, "unit_cannon": 2, "solar_drone": 0.5, "strafer": 0.6, "bomber_missile": 3, "bot_missile": 2.4, "support_commander": 2, "tank_nuke": 3,
+	"bot_tesla": 0.9, "bot_aa": 0.5, "bot_bomb": 2.6, "attack_vehicle": 0.5, "tank_armor": 1, "sea_scout": 0.7, "tank_flak": 0.7, "land_mine": 2.6, "tank_hover": 1.2, "attack_sub": 1.8, "nuclear_sub": 1.1, "torpedo_launcher": 1.8, "torpedo_launcher_adv": 1.8, "hover_ship": 1.6, "bot_nanoswarm": 0.35, "unit_lobber": 1, "unit_cannon": 2, "solar_drone": 0.5, "strafer": 0.6, "bomber_missile": 3, "bot_missile": 2.4, "support_commander": 2, "tank_nuke": 3,
+}
+
+// secondStyle is how the shots of d's second weapon look.
+func secondStyle(d protocol.DefInfo) shotStyle {
+	if d.SecondTorpedo {
+		return shotTorpedo
+	}
+	return shotMissile
 }
 
 // styleOf is how def's shots look and how hard they hit.
@@ -675,7 +684,7 @@ func (f *lookFX) note(a *App) {
 			} else if p.Special {
 				s.style, s.power = shotUber, 4.5
 			} else if p.Second {
-				s.style, s.power = shotMissile, 1
+				s.style, s.power = secondStyle(a.catalog[p.From]), 1
 			}
 			s.start = at
 		} else {
@@ -753,7 +762,14 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		}
 		pace := speedFrac(v.speed, R)
 		working := v.state.Building != 0
-		switch v.info.Layer {
+		lay := v.info.Layer
+		if v.info.Hovers {
+			lay = v.state.Layer // a wake over water, dust over land
+			if pace > 0.2 && lay == protocol.LayerLand && every(14*pace) {
+				f.add(puff{kind: fxSmoke, body: body, p: v.local.Add(f.ball().Scale(R * 0.7)).Norm().Scale(floor + 0.3), v: v.up.Scale(1).Add(f.ball().Scale(3)), s0: R * 0.12, s1: R * f.span(0.4, 0.7), life: f.span(0.8, 1.6), drag: 1, col: colDust, a: 0.28, floor: floor})
+			}
+		}
+		switch lay {
 		case protocol.LayerLand:
 			if v.info.Kind == protocol.DefStructure {
 				for _, m := range u.exhausts {
@@ -1016,6 +1032,14 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			f.now(fxShot, w.Sub(dir.Scale(1.4)), dir.Scale(1.4), 0.3, colHot, 1, 0, 0)
 			f.now(fxGlow, w.Sub(dir), dir, 1.2, colFireLight, 0.8, 0, 0)
 			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1, 0.42)
+		case shotTorpedo:
+			f.now(fxGlow, w, dir, 1.1, white3, 0.35, 0, 0)
+			if at := a.curr.Projectiles[i].ID; dt > 0 && len(f.puffs) < f.limit/2 { // foam where it has been
+				if from, ok := f.trail[at]; !ok || from.Dist(s.local) > 1.6 {
+					f.trail[at] = s.local
+					f.add(puff{kind: fxWake, body: s.body, p: s.local.Add(s.local.Norm().Scale(0.3)), axis: s.local.Norm(), s0: 0.9, s1: 2.3, life: f.span(1.2, 2.2), turn: f.rnd() * 6, a: 0.85})
+				}
+			}
 		case shotFire:
 			f.now(fxGlow, w, dir, 2.6*k, colFireLight, 0.9, 0, 0)
 			f.now(fxShot, w.Sub(dir.Scale(1.8*k)), dir.Scale(1.8*k), 0.9*k, colHot, 1, 0, 0)

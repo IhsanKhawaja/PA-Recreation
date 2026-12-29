@@ -38,6 +38,11 @@ const maxSegment = math.Pi / 2
 // longer than going through.
 const AvoidPenalty = 10.0
 
+// Hover is the movement class of what floats over land, water and lava alike,
+// cliffs excepted. No unit is on it as a layer: over water a hovering unit counts
+// as naval, elsewhere as land.
+const Hover protocol.Layer = 64
+
 // layerGraph is the passability and component labelling of one surface layer.
 type layerGraph struct {
 	passable []bool
@@ -81,6 +86,7 @@ type Mesh struct {
 	loc       *geo.Locator
 	land      layerGraph
 	naval     layerGraph
+	hover     layerGraph
 
 	// steps are the great-circle angles to each cell's neighbors, in
 	// neighbors' order; cell c's start at first[c].
@@ -93,7 +99,7 @@ type Mesh struct {
 // FromPlanet builds the navigation mesh of a generated planet.
 // Land units may not stand on cliff cells (T2); naval units only on water (not lava, PD-4).
 func FromPlanet(pl *planet.Planet) *Mesh {
-	return NewLayers(pl.Cells, pl.Neighbors, pl.LandWalkable(), pl.Naval(), pl.Locator())
+	return newMesh(pl.Cells, pl.Neighbors, pl.LandWalkable(), pl.Naval(), pl.Water, pl.Locator())
 }
 
 // New builds a navigation mesh from plain per-cell data. cells are unit
@@ -112,12 +118,22 @@ func New(cells []mathx.Vec3, neighbors [][]int32, water []bool, loc *geo.Locator
 // may stand on cell i) and naval[i]. They need not be complements: cliff
 // cells (T2) are neither.
 func NewLayers(cells []mathx.Vec3, neighbors [][]int32, land, naval []bool, loc *geo.Locator) *Mesh {
+	return newMesh(cells, neighbors, land, naval, naval, loc)
+}
+
+// newMesh is NewLayers with the water there is, lava too, which hovering units cross.
+func newMesh(cells []mathx.Vec3, neighbors [][]int32, land, naval, water []bool, loc *geo.Locator) *Mesh {
 	if loc == nil {
 		loc = geo.NewLocator(cells, neighbors, nil)
 	}
 	m := &Mesh{cells: cells, neighbors: neighbors, loc: loc}
 	m.land = m.label(slices.Clone(land))
 	m.naval = m.label(slices.Clone(naval))
+	over := slices.Clone(land)
+	for i, w := range water {
+		over[i] = over[i] || w
+	}
+	m.hover = m.label(over)
 
 	n := len(cells)
 	m.first = make([]int32, n)
@@ -168,6 +184,8 @@ func (m *Mesh) graph(layer protocol.Layer) *layerGraph {
 		return &m.land
 	case protocol.LayerNaval:
 		return &m.naval
+	case Hover:
+		return &m.hover
 	}
 	return nil
 }
@@ -178,9 +196,9 @@ func (m *Mesh) NumCells() int { return len(m.cells) }
 // Locator returns the spatial index used for line-of-sight checks.
 func (m *Mesh) Locator() *geo.Locator { return m.loc }
 
-// Paths reports whether units on layer use the cell graph (land and naval).
+// Paths reports whether units on layer use the cell graph (land, naval and hovering).
 func Paths(layer protocol.Layer) bool {
-	return layer == protocol.LayerLand || layer == protocol.LayerNaval
+	return layer == protocol.LayerLand || layer == protocol.LayerNaval || layer == Hover
 }
 
 // Passable reports whether a unit on layer may stand on cell. Layers that
