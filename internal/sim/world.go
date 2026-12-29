@@ -169,6 +169,7 @@ type World struct {
 	sep          separation              // separation scratch, reused every tick (avoidance.go)
 	builds       []BuildJob              // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 	eyes         [maxTeams + 1]radarView // each player's radars, made once a tick when a weapon needs them (radar.go, spotted)
+	jams         jamView                 // the working jammers this tick (radar.go)
 	cgrid        combatGrid              // target-search scratch, rebuilt every tick (combat.go)
 	deadScratch  []protocol.EntityID     // removeDead scratch (combat.go)
 	vis          []bodyVision            // fog of war: per body, per team visibility grids (visibility.go, G7)

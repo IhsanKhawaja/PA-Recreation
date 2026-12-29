@@ -115,12 +115,14 @@ type Def struct {
 	// second, once finished) is part of. Not scaled by VisionScale.
 	RadarRadius float64
 	EnergyUse   float64
-	RadarOrbit  bool // its radar finds what is in orbit too: only a radar up there does
+	JamRadius   float64 // hides everything of its owner's within it from enemy radar, on EnergyUse like a radar
+	RadarOrbit  bool    // its radar finds what is in orbit too: only a radar up there does
 
 	// Teleporter (sim/teleport.go): land units walk into it and come out of the
 	// one it is linked to. It uses EnergyUse only while it is linked.
 	Teleporter bool
 
+	Wall           bool // nobody shoots at it by themselves while there is anything else
 	NeedsGas       bool // structure in orbit that must be over a gas giant
 	NeedsMetalSpot bool // structure must be placed on a planet metal spot
 	// Upgrades is the structure this one may be built on top of, by the same
@@ -381,13 +383,22 @@ const (
 	// The bots that heal the army (TT-5).
 	BotMender    protocol.DefID = "fab_bot_combat"
 	AdvBotMender protocol.DefID = "fab_bot_combat_adv"
+
+	// More of the ground roster (TT-6).
+	Wall          protocol.DefID = "wall"
+	LightTurret   protocol.DefID = "laser_tower_light"
+	Jammer        protocol.DefID = "radar_jammer"
+	VehicleJammer protocol.DefID = "tank_jammer"
+	VehicleFlak   protocol.DefID = "tank_flak"
+	VehicleNuke   protocol.DefID = "tank_nuke"
+	BotAdjutant   protocol.DefID = "support_commander"
 )
 
 // structureMenu is what the commander and every fabricator can build.
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret, AATurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
-	OrbitalLauncher, OrbitTurret,
+	OrbitalLauncher, OrbitTurret, LightTurret, Wall,
 }
 
 // commanderMenu is what the commander can build: as in PA teleporters too, but
@@ -401,7 +412,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer}
 
 // orbitalMenu is what the Orbital Launcher sends up, and the Orbital Factory
 // makes too, beside the big satellites. PA leaves the Laser Satellite to the
@@ -636,14 +647,14 @@ var All = []Def{
 		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, AdvBotMender, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, AdvBotMender, BotAdjutant, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
 		VisionRadius: 110,
 	},
 	{
 		ID: AdvVehicleFactory, Name: "Advanced Vehicle Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleScout},
+		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFlak, VehicleJammer, VehicleNuke, VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleScout},
 		VisionRadius: 100,
 	},
 
@@ -1246,8 +1257,74 @@ var All = []Def{
 		Chassis: protocol.ChassisSphere, Hotkey: "g",
 		Radius: 5, MaxHealth: 350, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1000, 0),
 		BuildRate: 60, BuildRange: 75, EnergyPerMetal: 13.3, Tends: true,
-		Builds:       []protocol.DefID{DefenseTurret, AATurret, OrbitTurret, AdvAATurret, Radar, Teleporter, AntiNuke},
+		Builds:       []protocol.DefID{DefenseTurret, AATurret, OrbitTurret, AdvAATurret, Radar, Teleporter, AntiNuke, LightTurret, Wall},
 		VisionRadius: 100,
+	},
+	// PA's Wall and Single Laser Defense Tower. A Rampart stands along the way
+	// it faces, so a line of them, drawn like any other, closes up.
+	{
+		ID: Wall, Name: "Rampart", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisBlock,
+		Radius:  4, MaxHealth: 2000, Cost: cost(50, 0),
+		Wall:         true,
+		VisionRadius: 10,
+	},
+	{
+		ID: LightTurret, Name: "Sentry Gun", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  4, MaxHealth: 400, Cost: cost(225, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 60, Range: 100, Reload: 0.5, ProjectileSpeed: 200, TargetLayers: surface, Muzzle: Muzzle{Height: 4.7, Forward: 4.4}},
+		SightRange:   130,
+		VisionRadius: 130,
+	},
+	// Radar Jamming Station and Nyx: what is within their jammer isn't on enemy
+	// radar, themselves included.
+	{
+		ID: Jammer, Name: "Shroud Tower", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  7, MaxHealth: 5000, Cost: cost(2000, 0),
+		JamRadius: 200, EnergyUse: 2000, VisionRadius: 100,
+	},
+	{
+		ID: VehicleJammer, Name: "Shroud", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "l",
+		Radius: 5, MaxHealth: 1000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
+		JamRadius: 75, RadarRadius: 260, EnergyUse: 700, VisionRadius: 100,
+	},
+	// Storm: flak that spares nothing in the air around its target.
+	{
+		ID: VehicleFlak, Name: "Thresher", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "z",
+		Radius: 6, MaxHealth: 400, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(750, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 15, Range: 100, Reload: 0.7, Burst: 4, BurstGap: 0.1, ProjectileSpeed: 250, TargetLayers: airOnly, Splash: 10, SplashRadius: 80, SplashFull: 40,
+			Muzzle: Muzzle{Height: 7.5, Forward: 3, Side: 1}},
+		SightRange:   130,
+		VisionRadius: 100,
+	},
+	// Manhattan: drives up and goes off, or is shot and goes off where it is. The
+	// explosion is its Blast, so it spares nobody.
+	{
+		ID: VehicleNuke, Name: "Reckoner", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisBox, Hotkey: "x",
+		Radius: 9, MaxHealth: 15000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(8000, 0),
+		Weapon:       Weapon{Damage: 10, Range: 40, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
+		Blast:        Blast{Damage: 33000, Radius: 150, Full: 125},
+		RadarRadius:  150,
+		SightRange:   60,
+		VisionRadius: 100,
+	},
+	// Colonel: the commander's right hand, half a titan and half a builder.
+	{
+		ID: BotAdjutant, Name: "Adjutant", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "n",
+		Radius: 8, MaxHealth: 8000, Speed: 12, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(6000, 0),
+		BuildRate: 80, BuildRange: 45, EnergyPerMetal: 31.2, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory)...),
+		Weapon: Weapon{Damage: 200, Range: 100, Reload: 0.5, ProjectileSpeed: 200, TargetLayers: anyLayer, Splash: 200, SplashRadius: 12, SplashFull: 5,
+			Muzzle: Muzzle{Height: 7.4, Forward: 8.2, Side: 5.6}},
+		SightRange:   130,
+		VisionRadius: 150,
 	},
 	// Artemis: a railgun that outranges everything else in orbit.
 	{
@@ -1324,7 +1401,7 @@ func Info(d *Def) protocol.DefInfo {
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
 		SpecialRange: d.Special.Range, SpecialEnergy: d.Special.EnergyPerShot, BlastRadius: d.Blast.Radius,
-		RadarRadius: d.RadarRadius, EnergyUse: d.EnergyUse,
+		RadarRadius: d.RadarRadius, JamRadius: d.JamRadius, EnergyUse: d.EnergyUse,
 		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
 		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept, Interplanetary: d.Interplanetary,
@@ -1406,7 +1483,7 @@ func Validate() error {
 		if d.VisionRadius < 0 {
 			return fmt.Errorf("%s: vision radius must not be negative", d.ID)
 		}
-		if d.RadarRadius < 0 || d.EnergyUse < 0 {
+		if d.RadarRadius < 0 || d.JamRadius < 0 || d.EnergyUse < 0 {
 			return fmt.Errorf("%s: radar radius and energy use must not be negative", d.ID)
 		}
 		if d.Kind == protocol.DefStructure && d.Speed != 0 {

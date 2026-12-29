@@ -40,12 +40,12 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
   reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
   ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
-- **51 units and 31 buildings** on land, at sea, in the air and in orbit, in two tiers:
+- **55 units and 34 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
   | From | Basic | Advanced |
   |---|---|---|
-  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Overhauler (heals) |
-  | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower) |
+  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Overhauler (heals), Adjutant (fights like a small titan and builds) |
+  | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower), Thresher (flak), Shroud (hides the army from radar), Reckoner (a nuke on tracks) |
   | Air factory | Hoverwright (builder), Kite (fighter), Anvil (bomber), Gnat (scout) | Skywright (builder), Vulture (gunship), Falcon (fighter), Stormcrow (bomber) |
   | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship) |
   | Orbital launcher | Orbital Fighter, Laser Satellite, Orbital Lander (settles other planets), Orbital Transport, Orbital Probe, Radar Satellite, Orbital Fabricator | |

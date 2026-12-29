@@ -131,6 +131,7 @@ func lookSetRest(on bool) {
 	clear(lookRestPitch)
 	if on {
 		lookRestPitch["aa_vehicle"], lookRestPitch["aa_turret"] = 28*math.Pi/180, 30*math.Pi/180
+		lookRestPitch["tank_flak"] = 52 * math.Pi / 180
 		lookRestPitch["flak_cannon"] = 30 * math.Pi / 180
 		// The siege cannon's targets are far over the horizon, at least this far
 		// below level: for those its barrel stays as high as it rests.

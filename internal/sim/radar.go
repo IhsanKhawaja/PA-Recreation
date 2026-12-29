@@ -58,6 +58,46 @@ func finds(eyes []radarEye, t *Unit) bool {
 	})
 }
 
+// A jammer (Def.JamRadius) hides what its owner has within its radius, itself
+// too, from everybody else's radar. It needs energy just as a radar does, and
+// nothing hides from sight.
+
+// jammer is one working jammer.
+type jammer struct {
+	owner protocol.PlayerID
+	radarEye
+}
+
+// jammers lists the working jammers. It is worked out once a tick.
+func (w *World) jammers() []jammer {
+	if j := &w.jams; j.tick != w.tick+1 {
+		j.tick, j.list = w.tick+1, j.list[:0]
+		for _, u := range w.Units {
+			if u.Def.JamRadius <= 0 || u.Built < 1 || u.Body == 0 || u.Health <= 0 {
+				continue
+			}
+			p, b := w.player(u.Owner), w.Body(u.Body)
+			if p == nil || p.effSet && p.Eff.EnergyEff < RadarSupply || !p.powers(u.Def) || b == nil || b.Radius <= 0 {
+				continue
+			}
+			k := u.Def.JamRadius / b.Radius
+			j.list = append(j.list, jammer{u.Owner, radarEye{u.Body, u.Pos.Norm(), 1 - float64(k*k)/2, false}})
+		}
+	}
+	return w.jams.list
+}
+
+// jammed reports whether t is hidden from radar.
+func (w *World) jammed(t *Unit) bool {
+	return slices.ContainsFunc(w.jammers(), func(j jammer) bool { return j.owner == t.Owner && finds([]radarEye{j.radarEye}, t) })
+}
+
+// jamView is the working jammers as of a tick (plus one, so that 0 is never).
+type jamView struct {
+	tick uint64
+	list []jammer
+}
+
 // radarView is a player's working radars as of a tick (plus one, so that 0 is
 // never).
 type radarView struct {
@@ -81,7 +121,7 @@ func (w *World) spotted(u, t *Unit) bool {
 	if e.tick != w.tick+1 { // 0 = never
 		e.tick, e.list = w.tick+1, w.radarEyes(u.Owner, e.list[:0])
 	}
-	return finds(e.list, t)
+	return finds(e.list, t) && !w.jammed(t)
 }
 
 // blips is what viewer's radars find beyond its vision, sorted by position:
@@ -97,7 +137,7 @@ func (w *World) blips(viewer protocol.PlayerID, ghosts []protocol.GhostState) []
 		if u.Owner == viewer || u.Owner == 0 || w.unitVisibleTo(viewer, u) {
 			continue
 		}
-		if !finds(eyes, u) {
+		if !finds(eyes, u) || w.jammed(u) {
 			continue
 		}
 		if u.Def.Kind == protocol.DefStructure {

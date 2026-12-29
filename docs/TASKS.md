@@ -752,3 +752,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **TT-5: bots that heal, and gas rigs** 👁. The Welder and the Overhauler go with the army and heal what is damaged around them, by
     themselves and on the way (`Def.Tends`). The Gas Rig makes metal and energy over gas giants, which gave nothing before.
     - [ ] Follow-up (TT-5): the computer opponents build neither.
+  - [x] **TT-6: walls, jammers and four ground units** 👁. Rampart, Sentry Gun, Shroud Tower and Shroud (`Def.JamRadius`), Thresher, Reckoner
+    and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.

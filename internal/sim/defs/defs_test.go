@@ -195,7 +195,7 @@ func TestHotkeysUniquePerMenu(t *testing.T) {
 		keys := map[string]protocol.DefID{}
 		for _, id := range d.Builds {
 			b := Get(id)
-			if b.ID == AdvRadar || b.ID == NukeLauncher || b.ID == AntiNuke || b.ID == OrbitTurret || b.ID == MissileTower {
+			if b.ID == AdvRadar || b.ID == NukeLauncher || b.ID == AntiNuke || b.ID == OrbitTurret || b.ID == MissileTower || b.ID == Wall || b.ID == LightTurret || b.ID == Jammer {
 				continue // click only: that menu is out of letters
 			}
 			if len(b.Hotkey) != 1 || b.Hotkey[0] < 'a' || b.Hotkey[0] > 'z' {
@@ -429,7 +429,7 @@ func TestTurretedTable(t *testing.T) {
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
 		VehicleTitan: true, VehicleRaider: true, VehicleInferno: true, NavalScout: true, AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true, OrbitTurret: true, MissileTower: true,
-		OrbitalPlatform: true, OrbitalWarship: true,
+		OrbitalPlatform: true, OrbitalWarship: true, LightTurret: true, VehicleFlak: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {
