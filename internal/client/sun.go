@@ -19,12 +19,16 @@ const (
 	selfShadowSkip  = 1.2   // a body casts no shadow on points within this many of its radii (its own night side is Lambert's job)
 	minPenumbra     = 0.03  // shadow edge half-width floor, in occluder radii
 	penumbraScale   = 0.5   // the drawn sun is huge (6 degrees); half its angular size keeps eclipse shadows readable instead of a planet-wide dimming
-	ambientTerrain  = 0.164 // night-side brightness of planets (L1: was 0.15)
-	ambientUnits    = 0.241 // (L1: was 0.22) night-side brightness of units and structures (kept readable)
+	ambientTerrain  = 0.38  // night-side brightness of planets in the Classic look (0.164 before the moonlight)
+	ambientUnits    = 0.56  // and of units and structures there, kept readable (was 0.241)
+	ambientLook     = 0.241 // the night sky on Low and High; what lights the ground there is the moon:
+	moonGround      = 1.3   // moonlight on the night side of planets (moonlight in lookshaders.go) ...
+	moonPale        = 0.5   // ... in which the ground loses this much of its color ...
+	moonUnits       = 2.0   // ... and on units and buildings, which have to stand out there
 	ambientStudio   = 0.3   // icons, the lineup and the selection panel: the old flat look
 	termLo, termHi  = -0.1, 0.3
 	// lightExposure scales all lighting (L1): +5% everywhere. The ambient
-	// floors above are 1.095x their old value, so dark areas land at +15%.
+	// floors above are on top of it.
 	lightExposure = 1.05
 	// sunPeakScale (L3) trims the sun-lit term by 5%; ambient is untouched.
 	sunPeakScale = 0.95
