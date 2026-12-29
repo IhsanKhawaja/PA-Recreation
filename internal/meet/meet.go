@@ -57,14 +57,18 @@ type Note struct {
 // letters are what a code is made of: nothing that looks like something else.
 const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
-// CodeLen is how many of them a code has.
-const CodeLen = 6
+// CodeLen is how many of them a code from the meeting point has. LongLen is for
+// one that a game made up itself, for the public relays (package connect).
+const (
+	CodeLen = 6
+	LongLen = 8
+)
 
 // Normalize is a code as somebody typed it, with or without the dash and in
 // any case, or "" if it can't be one.
 func Normalize(s string) string {
 	s = strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(s))
-	if len(s) != CodeLen || strings.Trim(s, letters) != "" {
+	if len(s) != CodeLen && len(s) != LongLen || strings.Trim(s, letters) != "" {
 		return ""
 	}
 	return s
@@ -72,10 +76,10 @@ func Normalize(s string) string {
 
 // Pretty is a code the way it is easiest to read out.
 func Pretty(code string) string {
-	if len(code) != CodeLen {
+	if len(code) != CodeLen && len(code) != LongLen {
 		return code
 	}
-	return code[:CodeLen/2] + "-" + code[CodeLen/2:]
+	return code[:len(code)/2] + "-" + code[len(code)/2:]
 }
 
 // CleanWhy is a Why for showing to a player: one short line, whoever wrote it.
@@ -157,7 +161,7 @@ func (p *Point) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer p.leave(ip)
-	c, ok := upgrade(w, r)
+	c, ok := Upgrade(w, r)
 	if !ok {
 		return
 	}
@@ -224,8 +228,11 @@ func secret() string {
 	return hex.EncodeToString(b)
 }
 
-func newCode() string {
-	b := make([]byte, CodeLen)
+func newCode() string { return RandomCode(CodeLen) }
+
+// RandomCode is a new code with n letters.
+func RandomCode(n int) string {
+	b := make([]byte, n)
 	for i := range b {
 		for { // evenly: a byte past the last whole round is drawn again
 			rand.Read(b[i : i+1])
@@ -249,7 +256,7 @@ func (p *Point) host(c *Conn, n Note) {
 	p.mu.Lock()
 	code := Normalize(n.Code) // back after its connection broke
 	old := p.rooms[code]
-	if code == "" || old != nil && !same(old.key, n.Key) {
+	if len(code) != CodeLen || old != nil && !same(old.key, n.Key) {
 		old = nil
 		for code = newCode(); p.rooms[code] != nil; code = newCode() {
 		}

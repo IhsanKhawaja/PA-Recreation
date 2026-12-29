@@ -12,6 +12,9 @@
 //	go run ./cmd/netbench -point http://127.0.0.1:8080 -guests 1
 //	go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF
 //
+// With -point public they use the public relays, or with -point wss://... those.
+// -relays only tries which public relays work.
+//
 // -lag, -jitter and -slow make this copy's connection or computer worse,
 // -leave makes it go away in the middle, and -horde plays the battles the
 // speed is tested with.
@@ -40,19 +43,20 @@ import (
 )
 
 var (
-	hostAt   = flag.String("host", "", "make a match and wait for the others at this address")
-	joinAt   = flag.String("join", "", "join the match at this address, or with -point the one with this code")
-	point    = flag.String("point", "", "the meeting point's address; without -join or -host this copy makes a match there")
-	stun     = flag.String("stun", "", "with -point: STUN servers, separated by commas (default: public ones)")
-	only     = flag.String("only", "", `with -point: connect only this way, "direct" or "relayed"`)
-	name     = flag.String("name", "", "this player's name")
-	guests   = flag.Int("guests", 1, "with -host: how many others to wait for")
-	computer = flag.Int("ai", 0, "with -host: how many computer players besides")
-	seed     = flag.Uint64("seed", 1, "with -host: the match's seed")
-	bodies   = flag.Int("bodies", 2, "with -host: planets and moons")
-	landing  = flag.Bool("landing", true, "with -host: begin with the landing phase")
-	hordes   = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
-	interval = flag.Duration("interval", netplay.DefaultInterval, "with -host: how long a tick takes; less plays faster than the game does")
+	hostAt    = flag.String("host", "", "make a match and wait for the others at this address")
+	joinAt    = flag.String("join", "", "join the match at this address, or with -point the one with this code")
+	point     = flag.String("point", "", "meet by a join code: from the meeting point at this address, with \"public\" from the public relays, or from relays at wss://...")
+	tryRelays = flag.Bool("relays", false, "only try the public relays")
+	stun      = flag.String("stun", "", "with -point: STUN servers, separated by commas (default: public ones)")
+	only      = flag.String("only", "", `with -point: connect only this way, "direct" or "relayed"`)
+	name      = flag.String("name", "", "this player's name")
+	guests    = flag.Int("guests", 1, "with -host: how many others to wait for")
+	computer  = flag.Int("ai", 0, "with -host: how many computer players besides")
+	seed      = flag.Uint64("seed", 1, "with -host: the match's seed")
+	bodies    = flag.Int("bodies", 2, "with -host: planets and moons")
+	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
+	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
+	interval  = flag.Duration("interval", netplay.DefaultInterval, "with -host: how long a tick takes; less plays faster than the game does")
 
 	ticks     = flag.Uint64("ticks", 60000, "leave after this many ticks, if the match isn't over")
 	leave     = flag.Uint64("leave", 0, "cut the connection at this tick, without a goodbye")
@@ -100,6 +104,10 @@ func fail(err error) {
 
 func main() {
 	flag.Parse()
+	if *tryRelays {
+		relays()
+		return
+	}
 	if *joinAt == "" && *hostAt == "" && *point == "" || *joinAt != "" && *hostAt != "" {
 		fail(errors.New("say either -host or -join"))
 	}
@@ -181,7 +189,12 @@ func host() (*netplay.Host, *netplay.Client, error) {
 }
 
 func online() connect.Options {
-	o := connect.Options{Point: *point, Only: connect.Way(*only), Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
+	o := connect.Options{Only: connect.Way(*only), Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
+	if *point == "public" {
+		o.Meet("")
+	} else {
+		o.Meet(*point)
+	}
 	if *stun != "" {
 		o.STUN = strings.Split(*stun, ",")
 	}

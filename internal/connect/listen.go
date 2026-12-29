@@ -47,7 +47,7 @@ func Listen(o Options) (*Listener, error) {
 	if o.Port != "" {
 		if l.tcp, err = net.Listen("tcp", ":"+o.Port); err != nil {
 			o.log("port %s: %v", o.Port, err)
-			if o.Point == "" {
+			if !o.Codes() {
 				l.stop()
 				return nil, errors.New("Port " + o.Port + " is taken, maybe by another copy of the game.")
 			}
@@ -57,12 +57,14 @@ func Listen(o Options) (*Listener, error) {
 	}
 	if o.Point != "" {
 		go l.meet()
+	} else if len(o.Relays) > 0 {
+		go l.board()
 	}
 	return l, nil
 }
 
 // Code is the join code, or "" until there is one, and what keeps the meeting
-// point away, if something does. The code stays the same after that.
+// point or the relays away, if something does. The code stays the same after that.
 func (l *Listener) Code() (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -208,7 +210,10 @@ func (l *Listener) visit() error {
 			l.code, l.open, l.err = n.Code, true, nil
 			l.mu.Unlock()
 		case "join":
-			l.guest(func(ctx context.Context) (*Conn, error) { return l.reach(ctx, p, n.ID, n.Offer) }, func() {})
+			l.guest(func(ctx context.Context) (*Conn, error) {
+				answer := func(mine json.RawMessage) error { return p.Send(meet.Note{T: "answer", ID: n.ID, Offer: mine}) }
+				return l.reach(ctx, n.ID, n.Offer, directTime, answer)
+			}, func() {})
 		case "relay":
 			l.mu.Lock()
 			if end := l.direct[n.ID]; end != nil {
@@ -220,18 +225,19 @@ func (l *Listener) visit() error {
 	}
 }
 
-// reach looks for a direct way to a guest.
-func (l *Listener) reach(ctx context.Context, p *meet.Conn, id string, theirs json.RawMessage) (*Conn, error) {
+// reach looks for a direct way to a guest, for a little longer than the guest
+// does. answer takes this game's offer to it.
+func (l *Listener) reach(ctx context.Context, id string, theirs json.RawMessage, long time.Duration, answer func(mine json.RawMessage) error) (*Conn, error) {
 	var way *path
 	mine, err := noOffer, errors.New("only through the meeting point")
 	if l.o.Only != Relayed {
 		way, mine, err = newPath(ctx, l.o)
 	}
 	if err != nil {
-		p.Send(meet.Note{T: "answer", ID: id, Offer: noOffer}) // it still needs to know whom to expect
+		answer(noOffer) // it still needs to know whom to expect
 		return nil, err
 	}
-	ctx, stop := context.WithTimeout(ctx, directTime+helloTime/3)
+	ctx, stop := context.WithTimeout(ctx, long+helloTime/3)
 	defer stop()
 	l.mu.Lock()
 	l.direct[id] = stop
@@ -241,7 +247,7 @@ func (l *Listener) reach(ctx context.Context, p *meet.Conn, id string, theirs js
 		delete(l.direct, id)
 		l.mu.Unlock()
 	}()
-	if err = p.Send(meet.Note{T: "answer", ID: id, Offer: mine}); err == nil {
+	if err = answer(mine); err == nil {
 		var c net.Conn
 		if c, err = way.connect(ctx, theirs, false); err == nil {
 			var g *Conn

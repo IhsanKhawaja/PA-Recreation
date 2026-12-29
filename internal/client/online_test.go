@@ -245,6 +245,7 @@ func TestSessions(t *testing.T) {
 		a.menu.setup = defaultSetup()
 	}
 	host.settings.Online.Name, guest.settings.Online.Name = "Ann", "Bo"
+	host.settings.Online.MeetingPoint = "none" // no test goes out to the internet
 	if err := host.hostMatch(); err != nil {
 		t.Skip("the game's port is taken here:", err)
 	}

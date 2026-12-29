@@ -42,7 +42,8 @@ imports raylib, the client or the AI.
 | `internal/netplay` | Matches over the network: messages, the host's lobby and clock, a player's end (see Multiplayer). Knows `net.Conn` and `protocol`, not the sim. | protocol |
 | `internal/netmatch` | Plays a `netplay` match with the real sim and AI, and `Check`, which tells different versions of the game apart. | netplay, sim, ai, defs |
 | `internal/meet` | The meeting point: join codes, introductions, and passing encrypted bytes on. Standard library only, with a small WebSocket of its own. | none |
-| `internal/connect` | A connection between two players' games, by join code (direct, or through the meeting point) or by address, always TLS 1.3. | meet, Pion (ice, sctp) |
+| `internal/nostr` | Short messages through public Nostr relays, several at once, with its own Schnorr signatures. `nostrtest` is a pretend relay. | meet (its WebSocket) |
+| `internal/connect` | A connection between two players' games, by join code (public relays, or a meeting point) or by address, always TLS 1.3. | nostr, meet, Pion (ice, sctp) |
 | `cmd/meetpoint` | The meeting point as a server. `docs/MEETING-POINT.md` puts it online. | meet |
 | `cmd/netbench` | A whole match between processes without a window, with the hashes to compare. `-lag`, `-slow`, `-leave`, `-horde`. | netplay, netmatch, sim, ai, horde |
 | `cmd/appicon` | Draws the Mac app's icon in plain Go (`.icns` or PNG); `scripts/macapp.sh` runs it. | none |
@@ -1240,7 +1241,16 @@ about 2 KB.
 
 ### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
 
-- **The meeting point** is a small server that both players' games can reach. The host keeps a WebSocket open to it and gets a
+- **By default join codes need no server of the game's own.** The host makes up a code of eight letters and digits, and the two games leave
+  each other notes at public relays: Nostr's, an open network where anybody's program may do that without an account. A guest's
+  note says where it may be reached, the host's answer the same and the fingerprint of its certificate. Both go to all of
+  `connect.DefaultRelays`; one that both reach is enough. The guest repeats its note every 3 s until there is an answer.
+- **Those notes are public**, so the code itself protects them: 500,000 rounds of PBKDF2 make a secret from it, which says under which
+  topic they are left and encrypts them (AES-GCM, with the topic as additional data). To find a code from a topic takes trying the 850 billion there are.
+  The relays see the players' internet addresses, as any server does, and that somebody plays Orbitfall.
+- **Nothing is passed on by relays.** Players without a direct way are told so, after 12 s.
+- **A meeting point** can be used instead (`Options.Meet`: the setting `online.meeting_point`, or `-meeting-point`), and does pass matches on. It
+  is a small server that both players' games can reach. The host keeps a WebSocket open to it and gets a
   code of six letters; a guest sends the code. It passes one note each way: the addresses where each may be reached, and the
   fingerprint of the host's certificate. It keeps nothing but the open matches, in memory.
 - **The direct way** is found the way video calls do it: ICE (Pion). Each game asks a public STUN server (Google's or Cloudflare's)
@@ -1248,17 +1258,17 @@ about 2 KB.
   On top of those packets SCTP (Pion) gives an ordered stream. Its shortest wait before sending again is 150 ms instead of
   a second, because a lost order is felt.
 - **When there is no direct way** within 5 s (both routers give every connection another port, or a network lets no UDP out), the
-  host opens a second connection to the meeting point and it passes the bytes on: about 1 KB a second for each guest,
+  host opens a second connection to the meeting point, if there is one, and it passes the bytes on: about 1 KB a second for each guest,
   with a limit on the rate and on the length.
 - **By address** a guest connects with plain TCP to port 27911, for players in one network or a host who has opened the port.
 - **Encryption:** TLS 1.3 on every way. The host makes a certificate for each match, and a guest who came by code accepts only the
-  one that the meeting point named, so the meeting point can't read what it passes on. By address nobody vouches for the host.
+  one that was named when they were introduced, so the meeting point can't read what it passes on. By address nobody vouches for the host.
 - **Nothing listens** until somebody hosts, and new guests can't come any more once the `Listener` is closed.
 - **What a stranger sends** is limited: 30 addresses, none of them this computer's own or a multicast one, eight new guests at
   a time, 64 KB a note. The meeting point limits connections and tries at codes by address (`meet.Limits`). `FuzzFrames`, `TestHostileOffers` and `TestSilentStrangers` try it.
 - **Players see each other's internet address** on a direct connection, and those of their home network.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
-  same, passed on after 5 s when both routers change them, or when UDP is blocked on either side.
+  same, with relays that take 150 ms in under a second; passed on by a meeting point after 5 s when both routers change them, or when UDP is blocked on either side.
 
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 

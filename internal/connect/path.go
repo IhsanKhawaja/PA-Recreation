@@ -69,14 +69,16 @@ func newPath(ctx context.Context, o Options) (*path, json.RawMessage, error) {
 		urls = append(urls, u)
 	}
 	wait := gatherTime - time.Second/2
+	tries := uint16(25) // five seconds for each pair of addresses: the two don't start at the same moment
 	a, err := ice.NewAgent(&ice.AgentConfig{
-		Urls:              urls,
-		NetworkTypes:      []ice.NetworkType{ice.NetworkTypeUDP4, ice.NetworkTypeUDP6},
-		CandidateTypes:    []ice.CandidateType{ice.CandidateTypeHost, ice.CandidateTypeServerReflexive},
-		MulticastDNSMode:  ice.MulticastDNSModeDisabled,
-		DisableActiveTCP:  true,
-		STUNGatherTimeout: &wait,
-		IncludeLoopback:   o.Loopback,
+		Urls:               urls,
+		NetworkTypes:       []ice.NetworkType{ice.NetworkTypeUDP4, ice.NetworkTypeUDP6},
+		CandidateTypes:     []ice.CandidateType{ice.CandidateTypeHost, ice.CandidateTypeServerReflexive},
+		MulticastDNSMode:   ice.MulticastDNSModeDisabled,
+		DisableActiveTCP:   true,
+		STUNGatherTimeout:  &wait,
+		MaxBindingRequests: &tries,
+		IncludeLoopback:    o.Loopback,
 		// A stranger's list of addresses must not make this computer talk to itself.
 		RemoteIPFilter: func(ip net.IP) bool {
 			return !ip.IsUnspecified() && !ip.IsMulticast() && (o.Loopback || !ip.IsLoopback()) && !ip.Equal(net.IPv4bcast)

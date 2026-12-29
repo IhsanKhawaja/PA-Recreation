@@ -17,7 +17,7 @@ import (
 // Matches with other people (NET-3).
 
 var (
-	meetingPoint   = flag.String("meeting-point", "", "the server that gives out join codes, like http://127.0.0.1:8080 (default: the settings', or the game's own)")
+	meetingPoint   = flag.String("meeting-point", "", `how join codes work: "none", a meeting point's address like http://127.0.0.1:8080, or relays like wss://relay.example.com (default: the settings', or public relays)`)
 	onlineInterval = flag.Duration("online-interval", 0, "how long a tick takes in a match hosted here, for recordings (default: the game's speed)")
 	onlineAuto     = flag.Bool("online-autoplay", false, "in a match with other people the computer gives this player's orders, for tests and recordings")
 	onlineTicks    = flag.String("online-record", "", "with -record: save a match with other people only in these ticks, like 0-400,6000-6400")

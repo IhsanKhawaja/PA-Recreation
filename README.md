@@ -227,9 +227,10 @@ Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 
 2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
 3. The first player presses **Start match**.
 
-Everybody's game has to be the same version; it says so if one isn't. Join codes need the meeting point, a small server that isn't online
-yet ([docs/MEETING-POINT.md](docs/MEETING-POINT.md)). Until it is, a match can be joined by address: in one network that works as it is, over the
-internet the host has to open TCP port 27911 in their router. macOS may ask whether Orbitfall may accept connections
+Everybody's game has to be the same version; it says so if one isn't. Join codes go by free public relays, without a server
+or an account of the game's own; the match itself then runs directly between the players' computers. Some networks don't allow that, like
+many at schools and offices. Then there is the address: in one network that works as it is, over the internet the host has to open TCP
+port 27911 in their router. Or somebody runs [a meeting point](docs/MEETING-POINT.md), which passes such matches on. macOS may ask whether Orbitfall may accept connections
 or find devices in the network: say yes, or nobody can join.
 
 Esc opens a menu, but the match goes on; **Pause Match** there stops it for everybody. Whoever leaves gives up, and when the host leaves
@@ -244,9 +245,12 @@ go run ./cmd/netbench -host 127.0.0.1:7777 -interval 1ms     # hosts, faster tha
 go run ./cmd/netbench -join 127.0.0.1:7777 -lag 40ms         # in another terminal
 ```
 
-With a join code, as the game does it, on one computer (`docs/MEETING-POINT.md` puts the meeting point online):
+With a join code, as the game does it, or from a meeting point (`docs/MEETING-POINT.md`) on one computer:
 
 ```sh
+go run ./cmd/netbench -relays                                         # which public relays work right now?
+go run ./cmd/netbench -point public                                   # hosts, and prints a code
+go run ./cmd/netbench -point public -join ABCD-EFGH                   # with that code, anywhere
 go run ./cmd/meetpoint                                                # gives out the codes
 go run ./cmd/netbench -point http://127.0.0.1:8080                    # hosts, and prints one
 go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF      # with that code

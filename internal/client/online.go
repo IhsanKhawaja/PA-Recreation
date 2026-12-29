@@ -155,10 +155,9 @@ func (a *App) onlineOptions() connect.Options {
 	if a.cfg.MeetingPoint != "" {
 		p = a.cfg.MeetingPoint
 	}
-	if p == "" {
-		p = connect.DefaultPoint
-	}
-	return connect.Options{Point: p, Port: connect.Port, Log: func(f string, v ...any) { fmt.Printf("online: "+f+"\n", v...) }}
+	o := connect.Options{Port: connect.Port, Log: func(f string, v ...any) { fmt.Printf("online: "+f+"\n", v...) }}
+	o.Meet(p)
+	return o
 }
 
 // hostMatch opens a match that others can join.

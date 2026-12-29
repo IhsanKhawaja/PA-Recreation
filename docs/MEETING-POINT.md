@@ -1,8 +1,8 @@
-# Putting the meeting point online
+# Putting a meeting point online
 
-Players find each other's matches by a join code. The codes come from a small server, the meeting point (`cmd/meetpoint`).
-It also introduces the two games to each other, and passes their encrypted bytes on when their networks don't allow a
-direct connection. Without it a match can still be joined by address, in one network or with an open port.
+The game doesn't need this: join codes work by public relays, without a server or an account (docs/ARCHITECTURE.md, "Finding each
+other"). What the relays don't do is pass a match on when the players' networks don't allow a direct connection, as at many schools
+and offices. A server of your own, the meeting point (`cmd/meetpoint`), does. It then gives out the codes, too.
 
 It is one Go program without other parts: no database, no files, nothing to back up. It needs a host that runs a program all the
 time, takes WebSockets and has https in front.
@@ -13,7 +13,7 @@ time, takes WebSockets and has https in front.
 go run ./cmd/meetpoint
 ```
 
-Then set the game's meeting point to `http://127.0.0.1:8080`.
+Then start the game with `-meeting-point http://127.0.0.1:8080`, or write that address into its settings (`online.meeting_point`).
 
 ## Online, on Render's free plan
 

@@ -1,16 +1,18 @@
 // Package connect gives two players' games a connection with each other.
 //
-// With a join code the meeting point (package meet) introduces them, and they
+// With a join code they find each other at public relays (relays.go), or at a
+// meeting point (package meet) if there is one, and
 // then look for a direct way, the way video calls do it (ICE, from Pion): each
 // asks a public STUN server how it looks from outside, both send to every
 // address that the other might have, and the first way that works is kept. On
 // top of its packets SCTP makes sure that everything arrives, in order. When
-// there is no direct way, the meeting point passes the bytes on. With an
+// there is no direct way, a meeting point passes the bytes on; public relays
+// don't. With an
 // address instead of a code it is a plain TCP connection.
 //
 // Whichever way it goes, TLS 1.3 is on top. The host makes a certificate for
-// each match, and the guest accepts only the one that the meeting point told
-// it about.
+// each match, and the guest accepts only the one that it was told about when
+// they were introduced.
 package connect
 
 import (
@@ -36,7 +38,7 @@ import (
 // Port is where a host listens for guests who have its address.
 const Port = "27911"
 
-// DefaultPoint is the meeting point that the game uses. "" until one is online: see docs/MEETING-POINT.md.
+// DefaultPoint is the meeting point that the game uses. "" for none: join codes go by the public relays then.
 const DefaultPoint = ""
 
 // Way is how two games are connected.
@@ -51,9 +53,10 @@ const (
 
 // Options say how to connect. The zero value can only dial addresses.
 type Options struct {
-	Point string   // the meeting point's address, "" for none
-	Port  string   // for a host: the port to listen at for guests with its address, "" for none
-	STUN  []string // servers that say how one looks from outside; nil for DefaultSTUN
+	Point  string   // the meeting point's address, "" for none
+	Relays []string // public relays for join codes when there is no meeting point
+	Port   string   // for a host: the port to listen at for guests with its address, "" for none
+	STUN   []string // servers that say how one looks from outside; nil for DefaultSTUN
 
 	Only     Way // try only this one; for tests
 	Loopback bool
@@ -62,6 +65,27 @@ type Options struct {
 
 // DefaultSTUN are public servers, free to use.
 var DefaultSTUN = []string{"stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"}
+
+// Meet sets how join codes work, as a player's settings say it: "" for the
+// game's own way, "none" for no codes, or the address of a meeting point
+// (https://...) or of relays (wss://..., separated by commas).
+func (o *Options) Meet(where string) {
+	o.Point, o.Relays = "", nil
+	switch {
+	case where == "" && DefaultPoint == "":
+		o.Relays = DefaultRelays
+	case where == "":
+		o.Point = DefaultPoint
+	case where == "none":
+	case strings.HasPrefix(where, "wss://"), strings.HasPrefix(where, "ws://"):
+		o.Relays = strings.Split(where, ",")
+	default:
+		o.Point = where
+	}
+}
+
+// Codes says whether there are join codes.
+func (o *Options) Codes() bool { return o.Point != "" || len(o.Relays) > 0 }
 
 func (o *Options) log(format string, args ...any) {
 	if o.Log != nil {
@@ -145,8 +169,13 @@ func shake(ctx context.Context, t *tls.Conn, way Way) (*Conn, error) {
 func Dial(ctx context.Context, o Options, where string) (*Conn, error) {
 	where = strings.TrimSpace(where)
 	if code := meet.Normalize(where); code != "" {
-		if o.Point == "" {
-			return nil, errors.New("There is no meeting point yet to look up join codes. Use the host's address.")
+		switch {
+		case !o.Codes():
+			return nil, errors.New("Join codes are switched off here. Use the host's address.")
+		case o.Point == "" && len(code) != meet.LongLen:
+			return nil, fmt.Errorf("A join code has %d letters and digits. This one has %d.", meet.LongLen, len(code))
+		case o.Point == "":
+			return joinRelays(ctx, o, code)
 		}
 		return join(ctx, o, code)
 	}

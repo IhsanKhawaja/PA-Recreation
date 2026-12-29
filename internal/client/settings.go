@@ -63,7 +63,7 @@ type GameplaySettings struct {
 // OnlineSettings: matches with other people.
 type OnlineSettings struct {
 	Name         string `json:"name"`                    // what the others see
-	MeetingPoint string `json:"meeting_point,omitempty"` // a server of one's own for join codes; "" = the game's
+	MeetingPoint string `json:"meeting_point,omitempty"` // for join codes, as connect.Options.Meet takes it; "" = the public relays
 }
 
 // Health bar modes.

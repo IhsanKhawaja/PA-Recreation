@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -172,7 +173,7 @@ func TestDialSaysWhatIsWrong(t *testing.T) {
 			t.Errorf("%q: %v", where, err)
 		}
 	}
-	if _, err := Dial(context.Background(), Options{}, "ABC-DEF"); err == nil || !strings.Contains(err.Error(), "no meeting point") {
+	if _, err := Dial(context.Background(), Options{}, "ABC-DEF"); err == nil || !strings.Contains(err.Error(), "switched off") {
 		t.Error(err)
 	}
 	if _, err := Dial(context.Background(), Options{Point: "http://127.0.0.1:1"}, "ABC-DEF"); err == nil || !strings.Contains(err.Error(), "doesn't answer") {
@@ -298,6 +299,20 @@ func TestSilentStrangers(t *testing.T) {
 		}
 		if time.Now().After(end) {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestMeet(t *testing.T) {
+	for where, want := range map[string]Options{
+		"":                                {Relays: DefaultRelays},
+		"none":                            {},
+		"https://meet.example.com":        {Point: "https://meet.example.com"},
+		"wss://a.example,wss://b.example": {Relays: []string{"wss://a.example", "wss://b.example"}},
+	} {
+		o := Options{Point: "old", Relays: []string{"old"}}
+		if o.Meet(where); o.Point != want.Point || !slices.Equal(o.Relays, want.Relays) {
+			t.Errorf("%q: %+v", where, o)
 		}
 	}
 }
