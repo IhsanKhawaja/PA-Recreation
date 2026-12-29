@@ -297,7 +297,7 @@ func validTarget(u, t *Unit) bool { return canHit(u, &u.Def.Weapon, t) }
 
 // canHit is validTarget for any of u's weapons.
 func canHit(u *Unit, wp *defs.Weapon, t *Unit) bool {
-	return t != nil && t != u && t.Owner != u.Owner && t.Health > 0 && t.Body == u.Body && t.Body != 0 &&
+	return t != nil && t != u && u.foe(t) && t.Health > 0 && t.Body == u.Body && t.Body != 0 &&
 		wp.TargetLayers.Has(t.Layer) && (!t.Def.Sub || wp.Torpedo)
 }
 
@@ -700,7 +700,7 @@ func (w *World) updateRetaliation() {
 		}
 		v.combat.hitBy = 0
 		at := w.Unit(a)
-		if at == nil || at.Health <= 0 || at.Owner == v.Owner || v.Health <= 0 {
+		if at == nil || at.Health <= 0 || !v.foe(at) || v.Health <= 0 {
 			continue
 		}
 		v.provoke()
@@ -746,7 +746,7 @@ func (w *World) alertNear(v, at *Unit) {
 				hi := gridKey(v.Body, layer, cx+dx, cy+dy, cz+n)
 				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					u := g.entries[j].u
-					if u == v || u.Owner != v.Owner || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
+					if u == v || u.foe(v) || u.Health <= 0 || !canEngage(u) || u.Def.Weapon.Range <= 0 {
 						continue
 					}
 					r := alertReach(u.Def)

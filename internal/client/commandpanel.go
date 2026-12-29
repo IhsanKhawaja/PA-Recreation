@@ -214,7 +214,7 @@ func specialCommand(player protocol.PlayerID, sel selection, units []protocol.Un
 	switch {
 	case len(c.Units) == 0:
 		return protocol.Command{}, false
-	case target != nil && target.Owner != player && target.Owner != 0:
+	case target != nil && hostile(target.Owner, player):
 		c.Target = target.ID
 	case body == 0:
 		return protocol.Command{}, false

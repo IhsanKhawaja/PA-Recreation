@@ -188,7 +188,7 @@ func (w *World) findsMine(viewer protocol.PlayerID, t *Unit) bool {
 	}
 	dir := t.Pos.Norm()
 	for _, s := range v.list {
-		if s.sonar == t.Def.Sub && s.owner == viewer && s.body == t.Body && s.dir.Dot(dir) >= math.Min(s.minDot, 1) {
+		if s.sonar == t.Def.Sub && w.allied(s.owner, viewer) && s.body == t.Body && s.dir.Dot(dir) >= math.Min(s.minDot, 1) {
 			return true
 		}
 	}

@@ -474,7 +474,7 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 					if t.Def.Sub && !wp.Torpedo && !wp.Deep {
 						continue
 					}
-					if t == direct || t.Health <= 0 || t.Owner == spare || t.Body != body {
+					if t == direct || t.Health <= 0 || spare != 0 && w.allied(t.Owner, spare) || t.Body != body {
 						continue
 					}
 					if dmg := splashAt(wp, hitCenter(t).Sub(at).Len()-t.Def.Radius); dmg > 0 {
@@ -532,7 +532,7 @@ func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uin
 				j, _ := slices.BinarySearchFunc(g.entries, kLo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= kHi; j++ {
 					t := g.entries[j].u
-					if t.Health <= 0 || t.Owner == owner || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
+					if t.Health <= 0 || w.allied(t.Owner, owner) || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
 						continue
 					}
 					s, ok := segmentSphere(a, d, dd, hitCenter(t), t.Def.Radius)

@@ -33,6 +33,7 @@ type Config struct {
 	WaterFraction float64 // fraction of cells below sea level, 0..1
 	MetalSpots    int     // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
 	Players       int     // number of players (IDs 1..Players)
+	Teams         []uint8 // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
 	StartMetal    float64 // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
 
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
@@ -111,6 +112,7 @@ type Player struct {
 	ID        protocol.PlayerID
 	Alive     bool
 	Commander protocol.EntityID // the player's commander (its death loses the game)
+	Team      uint8             // 0 = none (teams.go)
 	Lost      int               // units and structures of this player destroyed so far (stats)
 	Kills     int               // enemy units and structures this player destroyed (its hit was the lethal one; T15)
 
@@ -205,16 +207,20 @@ func New(cfg Config) *World {
 	b.Nav = nav.FromPlanet(home)
 	w.Bodies = append(w.Bodies, b)
 	starts := startCells(w.rng, home, cfg.Players)
+	teams := checkTeams(cfg.Teams, cfg.Players)
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
+		if teams != nil {
+			p.Team = teams[i-1]
+		}
+		w.Players = append(w.Players, p)
 		if i-1 < len(starts) {
 			c := w.SpawnUnit(defs.Get(defs.Commander), p.ID, 1, home.Cells[starts[i-1]])
-			p.Commander = c.ID
+			w.Players[i-1].Commander = c.ID
 			w.starts = append(w.starts, c.Pos)
 		} else {
 			w.starts = append(w.starts, mathx.Vec3{}) // no start cell left: zero = unknown
 		}
-		w.Players = append(w.Players, p)
 	}
 	for id := 2; id <= cfg.bodies(); id++ {
 		w.Bodies = append(w.Bodies, newSatellite(cfg, protocol.BodyID(id)))

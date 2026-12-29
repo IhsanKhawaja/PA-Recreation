@@ -235,6 +235,9 @@ func (a *App) menuFrame() {
 // checkMatch says why a match with st wouldn't work: the seed or the players
 // may have changed since its system was designed.
 func (a *App) checkMatch(st GameSetup) error {
+	if _, err := st.PlayerTeams(); err != nil {
+		return err
+	}
 	if !st.Designed || a.cfg.PreviewPlanet == nil {
 		return nil
 	}
@@ -283,6 +286,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.step.drop()
 	a.sim = s
 	a.curr = a.snapshot()
+	learnTeams(&a.curr)
 	a.prev = a.curr
 	add()
 	a.restartReq = false

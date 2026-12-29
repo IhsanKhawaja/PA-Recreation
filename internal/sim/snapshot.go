@@ -61,7 +61,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	}
 	for _, p := range w.Players {
 		if viewer != 0 && p.ID != viewer {
-			s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Alive: p.Alive, Kills: p.Kills})
+			s.Players = append(s.Players, protocol.PlayerState{ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills})
 			continue
 		}
 		eff := econ.Result{MetalEff: 1, EnergyEff: 1} // before the first tick nothing is throttled
@@ -69,7 +69,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			eff = p.Eff
 		}
 		s.Players = append(s.Players, protocol.PlayerState{
-			ID: p.ID, Alive: p.Alive, Kills: p.Kills,
+			ID: p.ID, Team: p.Team, Alive: p.Alive, Kills: p.Kills,
 			Metal:  resource(p.Metal, eff.MetalEff),
 			Energy: resource(p.Energy, eff.EnergyEff),
 		})
@@ -137,7 +137,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	s.Projectiles = make([]protocol.ProjectileState, 0, len(w.Projectiles))
 	for i := range w.Projectiles {
 		p := &w.Projectiles[i]
-		if viewer != 0 && p.Owner != viewer && !p.nuke() && !w.projectileVisibleTo(viewer, p) {
+		if viewer != 0 && !w.allied(p.Owner, viewer) && !p.nuke() && !w.projectileVisibleTo(viewer, p) {
 			continue
 		}
 		target := p.Target
@@ -372,7 +372,7 @@ func (w *World) Hash() uint64 {
 		}
 	}
 	for _, p := range w.Players {
-		u64(uint64(p.ID))
+		u64(uint64(p.ID) | uint64(p.Team)<<32)
 		if p.Alive {
 			u64(1)
 		} else {

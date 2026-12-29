@@ -89,7 +89,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 	if d.Kind == protocol.DefStructure {
 		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
 	}
-	o.observeTroop(u, d, p.id)
+	o.observeTroop(u, d, u.Owner == p.id, p.foe(u.Owner))
 	if u.Owner != p.id {
 		return
 	}
@@ -217,7 +217,7 @@ func (p *Player) sendLanders(cmds []protocol.Command, o *outpost) []protocol.Com
 // within outpostGuard of dir on o; armed counts only those that can shoot.
 func (p *Player) guarded(o *outpost, dir mathx.Vec3, armed bool) bool {
 	return slices.ContainsFunc(o.structs, func(s structure) bool {
-		return s.owner != p.id && (!armed || defs.Get(s.def).Weapon.Range > 0) &&
+		return p.foe(s.owner) && (!armed || defs.Get(s.def).Weapon.Range > 0) &&
 			float64(s.dir.AngleTo(dir)*o.td.Radius) <= outpostGuard
 	})
 }

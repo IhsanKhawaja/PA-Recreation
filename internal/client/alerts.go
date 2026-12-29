@@ -79,7 +79,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	cmdr := false
 	var cmdrUnit protocol.UnitState
 	see := func(u protocol.UnitState) {
-		if u.Owner == me || u.Owner == 0 {
+		if !hostile(u.Owner, me) {
 			return
 		}
 		if u.Def == commanderDef {
@@ -136,7 +136,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	for i := range curr.Projectiles {
 		if p := &curr.Projectiles[i]; p.ID > last && isNuke(p, catalog) {
 			text := name(missileOf(p.From, p.To != 0, catalog)) + " launched"
-			if p.Owner != me {
+			if hostile(p.Owner, me) {
 				text = "ENEMY " + strings.ToUpper(text)
 			}
 			if p.To != 0 {
@@ -145,7 +145,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
 		} else if p.To != 0 && p.Body == p.To && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
 			text := name(missileOf(p.From, true, catalog)) + " coming down on " + bodyLabel(p.To, curr)
-			if p.Owner != me {
+			if hostile(p.Owner, me) {
 				text = "ENEMY " + text
 			}
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
@@ -172,7 +172,7 @@ func siteTaken(p, u *protocol.UnitState, units []protocol.UnitState, catalog map
 		r := catalog[o.Def].Radius
 		for j := range units {
 			s := &units[j]
-			if d := catalog[s.Def]; s.Owner != u.Owner && s.Body == o.Body && d.Kind == protocol.DefStructure && s.Pos.Dist(o.Pos) < r+d.Radius {
+			if d := catalog[s.Def]; hostile(s.Owner, u.Owner) && s.Body == o.Body && d.Kind == protocol.DefStructure && s.Pos.Dist(o.Pos) < r+d.Radius {
 				return s, o.Def, true
 			}
 		}

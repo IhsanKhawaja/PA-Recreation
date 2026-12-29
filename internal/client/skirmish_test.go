@@ -119,6 +119,15 @@ func TestSetupScreenKeyboard(t *testing.T) {
 	if st.Players() != 4 {
 		t.Fatalf("%d players after Left on player 4 (focus %d), want 4", st.Players(), u.focus.Cur)
 	}
+	for i := range MaxSlots { // player 1's team, 2's, ...
+		u.update(&st, l.seed, keys(wkTab))
+		for range i {
+			u.update(&st, l.seed, keys(wkEnter))
+		}
+	}
+	if st.Teams != [MaxSlots]uint8{0, 1, 2, 0} {
+		t.Errorf("teams %v after 0, 1, 2 and 3 presses", st.Teams)
+	}
 	u.update(&st, l.seed, keys(wkTab)) // Back
 	u.update(&st, l.seed, keys(wkTab)) // Start
 	if act := u.update(&st, l.seed, keys(wkEnter)); act != maStart {
@@ -144,6 +153,9 @@ func TestSetupLayoutFits(t *testing.T) {
 			if b := d.d.ListRect(); b.Y+b.H > float32(h) {
 				t.Errorf("%s: a list ends at y %v", res, b.Y+b.H)
 			}
+		}
+		for i := range u.teams {
+			rs = append(rs, u.teams[i].R)
 		}
 		for i, a := range rs {
 			if a.X < l.panel.X || a.X+a.W > l.panel.X+l.panel.W || a.Y < l.panel.Y || a.Y+a.H > l.panel.Y+l.panel.H {

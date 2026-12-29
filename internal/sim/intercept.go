@@ -57,7 +57,7 @@ func (w *World) callFighters(v, at *Unit) {
 	}
 	from := v.rangePos()
 	for _, f := range w.cgrid.guards {
-		if f == v || f.Owner != v.Owner || f.Body != v.Body || f.combat.alert != 0 {
+		if f == v || f.foe(v) || f.Body != v.Body || f.combat.alert != 0 {
 			continue
 		}
 		r := float64(InterceptJoin * f.Def.Weapon.Range)

@@ -60,13 +60,13 @@ type sortie struct {
 
 // observeTroop records unit u on another body: the AI's army there and the
 // enemy's units on the ground.
-func (o *outpost) observeTroop(u *protocol.UnitState, d *defs.Def, me protocol.PlayerID) {
+func (o *outpost) observeTroop(u *protocol.UnitState, d *defs.Def, own, foe bool) {
 	if d.Kind == protocol.DefStructure || u.Layer != protocol.LayerLand || d.Speed <= 0 {
 		return
 	}
 	dps := dpsOf(d)
-	if u.Owner != me {
-		if u.Owner == 0 {
+	if !own {
+		if !foe {
 			return
 		}
 		o.army.foes = append(o.army.foes, contact{u.ID, u.Def, u.Pos, u.Layer, false, u.Health, dps, u.Owner})
@@ -192,7 +192,7 @@ func (p *Player) strengthOn(o *outpost, pos mathx.Vec3, r float64) strength {
 		}
 	}
 	for _, t := range o.structs {
-		if d := defs.Get(t.def); t.owner != p.id && dpsOf(d) > 0 && dist(t.dir.Scale(o.td.Radius), pos) <= r {
+		if d := defs.Get(t.def); p.foe(t.owner) && dpsOf(d) > 0 && dist(t.dir.Scale(o.td.Radius), pos) <= r {
 			s.add(d.MaxHealth, dpsOf(d))
 		}
 	}
@@ -226,7 +226,7 @@ func (p *Player) quarry(o *outpost, from mathx.Vec3) (pos mathx.Vec3, threat, ok
 	}
 	for _, s := range o.structs {
 		at := s.dir.Scale(o.td.Radius)
-		if d := dist(at, from); s.owner != p.id && s.owner != 0 && (best < 0 || d < best) && reach(at) {
+		if d := dist(at, from); p.foe(s.owner) && (best < 0 || d < best) && reach(at) {
 			pos, best = at, d
 		}
 	}
@@ -254,7 +254,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 	for i := range p.others {
 		o := &p.others[i]
 		a := &o.army
-		if len(a.foes) > 0 || slices.ContainsFunc(o.structs, func(s structure) bool { return s.owner != p.id && s.owner != 0 }) {
+		if len(a.foes) > 0 || slices.ContainsFunc(o.structs, func(s structure) bool { return p.foe(s.owner) }) {
 			a.enemyAt = p.tick
 		}
 		near, far, linked := p.pair(o)

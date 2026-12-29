@@ -18,8 +18,9 @@ import (
 //     dropped. Nobody is credited with a kill for them (only the commander's
 //     killer gets one). Their projectiles in flight are removed in the same
 //     tick (T15), so a dead player hits nothing more.
-//   - When at most one player is alive after an elimination, the game is
-//     over. The winner is the survivor, or 0 (draw) if the last commanders
+//   - When at most one player, or one team (teams.go), is alive after an
+//     elimination, the game is over. The winner is the survivor (of a team, the
+//     first), or 0 (draw) if the last commanders
 //     died in the same tick. The game only ends because of an elimination,
 //     so a one-player sandbox world never "wins" on its own.
 //   - After game over, Step keeps advancing ticks (units finish their orders,
@@ -58,14 +59,7 @@ func (w *World) updateGameOver() {
 	w.Projectiles = slices.DeleteFunc(w.Projectiles, func(p Projectile) bool { return slices.Contains(out, p.Owner) })
 	w.removeDead()
 
-	alive, survivor := 0, protocol.PlayerID(0)
-	for _, p := range w.Players {
-		if p.Alive {
-			alive++
-			survivor = p.ID
-		}
-	}
-	if alive <= 1 {
+	if survivor, over := w.decided(); over {
 		w.gameOver = true
 		w.winner = survivor // 0 when nobody is left: a draw
 		w.gameOverTick = w.tick + 1
@@ -81,7 +75,7 @@ func (w *World) GameOver() (over bool, winner protocol.PlayerID, tick uint64) {
 // countKill credits killer with destroying one of owner's units
 // (removeDead). 0 (no killer) and own units count nothing.
 func (w *World) countKill(killer, owner protocol.PlayerID) {
-	if i := int(killer) - 1; killer != owner && i >= 0 && i < len(w.Players) && w.Players[i].ID == killer {
+	if i := int(killer) - 1; !w.allied(killer, owner) && i >= 0 && i < len(w.Players) && w.Players[i].ID == killer {
 		w.Players[i].Kills++
 	}
 }

@@ -40,7 +40,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 	to, at := c.Body, c.Pos
 	if c.Target != 0 {
 		t := w.Unit(c.Target)
-		if t == nil || t.Owner == u.Owner || !w.unitVisibleTo(u.Owner, t) {
+		if t == nil || !u.foe(t) || !w.unitVisibleTo(u.Owner, t) {
 			return
 		}
 		to, at = t.Body, t.Pos

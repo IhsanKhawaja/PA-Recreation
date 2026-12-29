@@ -67,7 +67,7 @@ func TestLargestSystemTravels(t *testing.T) {
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
 	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":5}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,3,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
@@ -209,6 +209,12 @@ func TestLobbyKeepsTheSetup(t *testing.T) {
 	if st.Slots != was {
 		t.Error("the skirmish slots changed too:", st.Slots)
 	}
+	for i := range u.teams {
+		click(u.teams[i].R)
+	}
+	if st.Teams != [MaxSlots]uint8{1} {
+		t.Error("teams", st.Teams, "with only the host there")
+	}
 	click(u.metal.R)
 	click(u.metal.ItemRect(1))
 	if st.Metal != 1 {
@@ -295,9 +301,10 @@ func TestSessions(t *testing.T) {
 		return guest.net.net != nil && guest.net.raw != ""
 	})
 	host.menu.setup.Metal = 2
+	host.menu.setup.Teams = [MaxSlots]uint8{1, 2, 1}
 	raw, _ := encodeMatch(host.menu.setup)
 	host.net.host.SetSettings(raw)
-	wait("the change", func() bool { guest.net.poll(); return guest.net.setup.Metal == 2 })
+	wait("the change", func() bool { guest.net.poll(); return guest.net.setup.Metal == 2 && guest.net.setup.Teams == host.menu.setup.Teams })
 	guest.net.net.Ready(true)
 	wait("the start", func() bool { return host.net.host.Start() == nil })
 	for _, a := range []*App{host, guest} {

@@ -330,6 +330,7 @@ type Player struct {
 
 	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
 	id       protocol.PlayerID
+	teams    []uint8 // everybody's, in ID order (rivals.go)
 	td       protocol.TerrainData
 	loc      *geo.Locator
 
@@ -498,7 +499,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			p.observeOtherGhost(g)
 		}
 	}
+	p.teams = p.teams[:0]
 	for _, pl := range s.Players {
+		p.teams = append(p.teams, pl.Team)
 		if pl.ID == p.id {
 			p.alive = pl.Alive
 			p.metal, p.enrg = pl.Metal, pl.Energy
@@ -532,7 +535,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 		c := contact{u.ID, u.Def, u.Pos, u.Layer, d.Kind == protocol.DefStructure, u.Health, dps, u.Owner}
 		if u.Owner != p.id {
-			if u.Owner != 0 {
+			if p.foe(u.Owner) {
 				p.enemies = append(p.enemies, c)
 				if u.Layer == protocol.LayerAir && dps > 0 {
 					p.enemyAir++

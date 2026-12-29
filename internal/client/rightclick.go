@@ -84,7 +84,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		return rcNone, nil
 	}
 	if h := tgt.unit; h != nil && !attackMode {
-		if h.Owner != player && h.Owner != 0 {
+		if hostile(h.Owner, player) {
 			if cmd, ok := attackCommand(player, sel, *h); ok {
 				return rcAttack, []protocol.Command{cmd}
 			}
@@ -127,7 +127,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 			}
 		}
 	}
-	if g := tgt.ghost; g != nil && tgt.unit == nil && g.Owner != player {
+	if g := tgt.ghost; g != nil && tgt.unit == nil && hostile(g.Owner, player) {
 		// Mobile units only: factories alone fall through to the rally below.
 		if cmd, ok := moveCommand(player, mobileUnits(sel, units, catalog, nil), g.Body, g.Pos, true, appendIt); ok {
 			return rcAttackGhost, []protocol.Command{cmd}

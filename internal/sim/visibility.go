@@ -74,15 +74,24 @@ func (w *World) updateVision() {
 		if bv == nil {
 			continue
 		}
-		team := int(u.Owner) - 1
-		bv.eyes[team] = append(bv.eyes[team], vision.Eye{Cell: u.Cell, Dir: u.Pos.Norm(), R: u.Def.Vision()})
+		lead := int(w.lead(u.Owner)) - 1 // who looks for the whole team
+		bv.eyes[lead] = append(bv.eyes[lead], vision.Eye{Cell: u.Cell, Dir: u.Pos.Norm(), R: u.Def.Vision()})
 	}
 	for i := range w.vis {
 		bv := &w.vis[i]
 		for team, eyes := range bv.eyes {
-			seen := bv.seen[team]
-			for _, c := range bv.st.Union(eyes) {
-				seen[c] = mark
+			if len(eyes) == 0 {
+				continue
+			}
+			cells := bv.st.Union(eyes)
+			for p := range bv.seen {
+				if !w.allied(protocol.PlayerID(team+1), protocol.PlayerID(p+1)) {
+					continue
+				}
+				seen := bv.seen[p]
+				for _, c := range cells {
+					seen[c] = mark
+				}
 			}
 			bv.eyes[team] = eyes[:0]
 		}
@@ -126,11 +135,11 @@ func (w *World) VisibleCells(p protocol.PlayerID, id protocol.BodyID) (visible, 
 	return visible, len(bv.seen[p-1])
 }
 
-// unitVisibleTo reports whether viewer sees u: its own units always, any
+// unitVisibleTo reports whether viewer sees u: its own units and its team's always, any
 // other unit when it stands in a cell the viewer's team currently sees.
 // Viewer 0 (spectator) sees everything.
 func (w *World) unitVisibleTo(viewer protocol.PlayerID, u *Unit) bool {
-	if viewer == 0 || u.Owner == viewer {
+	if viewer == 0 || w.allied(u.Owner, viewer) {
 		return true
 	}
 	if u.Body == 0 {

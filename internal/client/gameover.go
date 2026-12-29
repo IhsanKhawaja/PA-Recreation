@@ -20,20 +20,27 @@ type gameOverBanner struct {
 // gameOverFor decides the overlay for player me from snapshot data only. ok is
 // false while there is nothing to show (the game is on and me is alive). A
 // player eliminated while others still fight (3+ players) sees DEFEAT before
-// the game is over.
+// the game is over. The team of the last commander standing wins, whoever of it
+// is still there.
 func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, ok bool) {
 	p, found := findPlayer(s, me)
 	draw, won := "Both commanders were destroyed", "The enemy commander was destroyed"
 	if len(s.Players) > 2 {
 		draw, won = "No commander survived", "Every enemy commander was destroyed"
 	}
+	last, _ := findPlayer(s, s.Winner)
+	sameTeam := found && p.Team != 0 && p.Team == last.Team
+	who := winner(s.Winner)
+	if last.Team != 0 {
+		who = fmt.Sprintf("team %d", last.Team)
+	}
 	switch {
 	case s.GameOver && s.Winner == 0:
 		return gameOverBanner{"DRAW", draw, rl.NewColor(230, 200, 90, 255)}, true
-	case s.GameOver && s.Winner == me:
+	case s.GameOver && (s.Winner == me || sameTeam):
 		return gameOverBanner{"VICTORY", won, rl.NewColor(110, 220, 120, 255)}, true
 	case s.GameOver:
-		return gameOverBanner{"DEFEAT", "Your commander was destroyed - " + winner(s.Winner) + " wins", rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", "Your commander was destroyed - " + who + " wins", rl.NewColor(235, 85, 70, 255)}, true
 	case found && !p.Alive:
 		return gameOverBanner{"DEFEAT", "Your commander was destroyed", rl.NewColor(235, 85, 70, 255)}, true
 	}

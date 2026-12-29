@@ -478,15 +478,15 @@ func (h *Host) Start() error {
 		return errors.New("the match has already started")
 	}
 	s := Start{Settings: h.settings}
-	for _, sl := range h.slots {
+	for i, sl := range h.slots {
 		id := protocol.PlayerID(len(s.Players) + 1)
 		switch {
 		case sl.kind == SlotAI:
-			s.Players = append(s.Players, Player{ID: id, Name: "AI", AI: true})
+			s.Players = append(s.Players, Player{ID: id, Name: "AI", AI: true, Slot: i})
 		case sl.who != nil && !sl.who.ready:
 			return fmt.Errorf("%s isn't ready", sl.who.name)
 		case sl.who != nil:
-			s.Players = append(s.Players, Player{ID: id, Name: sl.who.name})
+			s.Players = append(s.Players, Player{ID: id, Name: sl.who.name, Slot: i})
 			sl.who.player = id
 		}
 	}

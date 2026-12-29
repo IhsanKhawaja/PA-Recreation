@@ -67,6 +67,8 @@ type Unit struct {
 	// OrderPatrol of the circle (Rally, RallyRadius) instead of a move.
 	RallyRadius float64
 
+	team uint8 // its owner's, 0 = none (teams.go)
+
 	age int32 // ticks a drone has lasted (Def.Lifetime)
 
 	// Unit cannons (throw.go): the body Rally is on, what waits to be thrown, and
@@ -175,6 +177,7 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 		ID:      w.NewEntityID(),
 		Def:     def,
 		Owner:   owner,
+		team:    w.team(owner),
 		Body:    body,
 		Layer:   def.Layer,
 		Forward: defaultForward(dir),
@@ -318,7 +321,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return
 		}
 		t := w.Unit(c.Target)
-		if t == nil || t.Owner == u.Owner || t.InTransit() {
+		if t == nil || !u.foe(t) || t.InTransit() {
 			return
 		}
 		if w.unitVisibleTo(u.Owner, t) { // else the way there would say which planet it is on

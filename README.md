@@ -143,7 +143,9 @@ who can't tell red from green.
 
 ## Playing with others
 
-Up to four people play in one match. Computer opponents can fill the other places.
+Up to four people play in one match. Computer opponents can fill the other places. The button beside each player puts
+them on a team, also in a match against the computer alone: allies share what they see, don't shoot at each other and win
+together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
 
 1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
 2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
@@ -348,7 +350,7 @@ The game is complete enough to play from the menu to the victory screen, alone o
 few days. What it doesn't have yet:
 
 - Saved games and replays.
-- In multiplayer: teams, chat, and a way back into a match after a lost connection. Players whose networks don't allow a
+- In multiplayer: chat, and a way back into a match after a lost connection. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
 - The computer opponent builds no radar, turret artillery, missiles or advanced ships, and has no difficulty levels.
 - Low quality has not been tried on a weak computer yet.

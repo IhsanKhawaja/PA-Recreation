@@ -37,6 +37,10 @@ func TestSetupConfig(t *testing.T) {
 		{"all planets", func(s *client.GameSetup) { s.Planets = client.MaxPlanets }, func(c *sim.Config) { c.Bodies = sim.UsualBodies }},
 		{"3 players", func(s *client.GameSetup) { s.SetSlot(2, client.SlotAI) }, func(c *sim.Config) { c.Players = 3 }},
 		{"4 players", func(s *client.GameSetup) { s.SetSlot(3, client.SlotAI) }, func(c *sim.Config) { c.Players = 4 }},
+		{"two against one", func(s *client.GameSetup) {
+			s.SetSlot(2, client.SlotAI)
+			s.Teams = [client.MaxSlots]uint8{1, 1, 2, 2}
+		}, func(c *sim.Config) { c.Players, c.Teams = 3, []uint8{1, 1, 2} }},
 		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},
 		{"double metal", func(s *client.GameSetup) { s.Metal = 1 }, func(c *sim.Config) { c.StartMetal = 3000 }},
 		{"full storage", func(s *client.GameSetup) { s.Metal = 2 }, func(c *sim.Config) { c.StartMetal = 20000 }},

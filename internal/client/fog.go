@@ -45,7 +45,7 @@ func (m *fogMask) rebuild(s protocol.Snapshot, me protocol.PlayerID, body protoc
 		m.eyes = m.eyes[:0]
 		for i := range s.Units {
 			u := &s.Units[i]
-			if u.Owner != me || u.Body != body || skip != nil && skip(*u) {
+			if !allied(u.Owner, me) || u.Body != body || skip != nil && skip(*u) {
 				continue
 			}
 			dir := u.Pos.Norm()
@@ -139,7 +139,7 @@ func (a *App) updateFog(force bool) {
 // planet-local pos on body may just have left the local team's sight, so it
 // gets no death or impact flash.
 func (a *App) fogHidden(body protocol.BodyID, pos mathx.Vec3, owner protocol.PlayerID) bool {
-	if owner == localPlayer || a.curr.Viewer == 0 {
+	if allied(owner, localPlayer) || a.curr.Viewer == 0 {
 		return false
 	}
 	for _, pm := range a.planets {

@@ -700,7 +700,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Join codes without a server or an account (Ihsan, 2026-12-28): by public Nostr relays, `internal/nostr`. The meeting point is only for those who want one.
     - [ ] Follow-up (NET-2): players whose routers don't allow a direct connection can't play by code without a meeting point. Asking the host's router to open a port (UPnP, NAT-PMP) would help some of them.
   - [x] **NET-3: Multiplayer on the main menu.** Create and join, a lobby with the setup screen's choices (premade and designed systems included), and the match itself: own fog of war, pausing for all, who left, losing the connection.
-    - [ ] Follow-up (NET-3): teams and chat.
+    - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
+    - [ ] Follow-up (NET-3): chat, and pings for allies.
 
 - **Controls** (Ihsan, 2026-12-28: "Fix those 4 for now", with camera shortcuts and unit groups).
   - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.

@@ -53,6 +53,21 @@ func (p *Player) rival(id protocol.PlayerID) *rival {
 	return &p.rivals[len(p.rivals)-1]
 }
 
+// foe reports whether owner is somebody to fight: another player, and none of
+// the AI's team.
+func (p *Player) foe(owner protocol.PlayerID) bool {
+	if owner == 0 || owner == p.id {
+		return false
+	}
+	team := func(id protocol.PlayerID) uint8 {
+		if i := int(id) - 1; i < len(p.teams) {
+			return p.teams[i]
+		}
+		return 0
+	}
+	return team(p.id) == 0 || team(p.id) != team(owner)
+}
+
 // guessRivals notes every other player's start as its commander's place,
 // once: start positions are known map information (SetStarts).
 func (p *Player) guessRivals() {
@@ -61,7 +76,7 @@ func (p *Player) guessRivals() {
 	}
 	for i, pos := range p.starts {
 		id := protocol.PlayerID(i + 1)
-		if id == p.id || pos == (mathx.Vec3{}) {
+		if !p.foe(id) || pos == (mathx.Vec3{}) {
 			continue
 		}
 		if r := p.rival(id); !r.known {
@@ -80,7 +95,7 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 		p.rivals[i].grudge = float64(p.rivals[i].grudge * grudgeKeep)
 	}
 	for _, pl := range s.Players {
-		if pl.ID != p.id && !pl.Alive {
+		if p.foe(pl.ID) && !pl.Alive {
 			if r := p.rival(pl.ID); r.alive {
 				r.alive, r.known = false, false
 			}

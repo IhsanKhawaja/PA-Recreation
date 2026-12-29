@@ -1877,3 +1877,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The turret that throws units had nearly everything: a carrier throws aircraft, which take off instead of falling.
 - **What went wrong:** Nothing worth telling. How long a drone lasts in PA is written down nowhere I could find, so 30 seconds is a guess to be judged in play.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 05:50 — Team matches (NET-3 follow-up)
+- **Session/branch:** sim/teams (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans).
+- **What was built:** Players can be on a team, set with a button beside each player on the setup screen and in the lobby. Allies don't shoot at each other, share sight, radar and sonar, and win together. The computer players know their allies too. `simbench -teams 1122` plays two against two.
+- **What worked:** Asking one question everywhere (`Unit.foe`) instead of comparing owners. Twenty matches of two against two all ended, after 9 to 16 minutes.
+- **What went wrong:** The first test of a shared radar put the tank within a unit's own sight, so it was no blip at all. A slot's place in the lobby and the player's number differ when a slot in between is closed; the start message now carries the slot.
+- **How I steered / corrected the agent:** —

@@ -1394,6 +1394,20 @@ about 2 KB.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
   same, with relays that take 150 ms in under a second; passed on by a meeting point after 5 s when both routers change them, or when UDP is blocked on either side.
 
+### Teams (`sim/teams.go`, `client/teams.go`, NET-3)
+
+`Config.Teams` is each player's team in ID order, 0 = none; nil, or everybody on one team, means everybody for themselves.
+`Unit.foe` and `World.allied` are what everything asks that used to compare owners: aiming, retaliation, shots in flight
+(they pass through an ally's units), interceptors, mines. Radar, sonar and jammers work for the whole team. Visibility is
+the union of a team's eyes, made once for its first player (`lead`) and copied to the others, and allies' units are always
+in each other's snapshots. Blasts that hurt one's own side (deaths, nukes) hurt allies. The match is over when everybody
+left is on one side (`decided`); `Winner` is the first of them, and `PlayerState.Team` lets the client see whose win it is.
+Each player keeps their own economy, orders and commander: nobody commands an ally's units.
+
+In the client `hostile(owner, player)` is the same question, from the last snapshot's players; the AI's is `Player.foe`.
+The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
+settings, and `netplay.Player.Slot` says which slot each player had.
+
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
 - **Screens** (`onlinemenu.go`): `mmOnline` (name, create, join) and `mmLobby`. The host's lobby is the setup screen with its own slots
