@@ -33,11 +33,11 @@ void main() {
         vec3 side = cross(ax, camPos - at);
         side *= size / max(length(side), 1e-4);
         p = at + ax * uv.y + side * uv.x;
-    } else if (k > 5.5) { // flat on the ground
+    } else if (k > 5.5 && k < 10.5) { // flat on the ground
         vec3 t = normalize(cross(ax, abs(ax.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), b = cross(ax, t);
         vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * uv;
         p = at + (t * q.x + b * q.y) * size;
-        if (k < 8.5 && size > SHEET) p -= ax * dot(p - at, p - at) / (2.0 * max(distance(at, planetPos), 1.0)); // the ground curves away under a large mark
+        if ((k < 8.5 || k > 9.5) && size > SHEET) p -= ax * dot(p - at, p - at) / (2.0 * max(distance(at, planetPos), 1.0)); // the ground curves away under a large mark
     } else {
         vec2 q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * uv;
         p = at + (camRight * q.x + camUp * q.y) * size;
@@ -125,6 +125,22 @@ void main() {
         a = (0.5 + 0.2 * r) * edge * col.a;
         body = tint * 0.05;
         emit = (tint * tint * (0.22 + 0.75 * veil * veil + 2.4 * hem) + tint * pow(wave * m * 1.4, 5.0) * 0.5) * edge * col.a;
+    } else if (kind == 10) { // the front of a shockwave, WAVE inside the edge, and the dust it leaves behind (t is how far it has come)
+        float b = size * (1.0 - r) - WAVE;
+        float n = texture(detailMap, uv / max(r, 0.01) * 0.9 + vec2(size * 0.004, seed)).g * 0.6 + texture(detailMap, uv * size * 0.012 + seed).g * 0.4;
+        float lip = smoothstep(-WAVE, 0.0, b) * exp(-max(b, 0.0) / (2.0 + size * 0.02));
+        float haze = smoothstep(-1.0, 2.0, b) * exp(-max(b, 0.0) / (6.0 + size * 0.13)) * smoothstep(0.25, 0.75, n);
+        a = clamp(lip * (0.6 + 0.4 * n) + haze * 0.55, 0.0, 0.9) * col.a;
+        Sky s = skyAt(fragPos);
+        body = vec3(0.72, 0.64, 0.54) * (s.sun * 0.24 + skyLight(s, s.up, 1.0) * 0.7);
+        emit = (mix(vec3(1.0, 0.30, 0.06), vec3(1.0, 0.78, 0.45), lip) * (lip * 2.6 + haze * 0.8) * pow(1.0 - t, 1.5) + vec3(1.0, 0.8, 0.6) * lip * 0.5) * col.a;
+    } else if (kind == 11) { // the dome over it: thin air, seen where the eye looks along it
+        float e = r * size / max(size - WAVE, 0.1);
+        float rim = pow(min(e, 1.0), 9.0) * smoothstep(1.0 + WAVE / max(size, 1.0), 1.0, e);
+        a = (rim * 0.30 + 0.03 * step(e, 1.0)) * col.a;
+        Sky s = skyAt(fragPos);
+        body = vec3(0.85, 0.88, 0.92) * (s.sun * 0.22 + skyLight(s, s.up, 1.0) * 0.7);
+        emit = vec3(1.0, 0.62, 0.30) * rim * pow(1.0 - t, 2.0) * 1.2 * col.a;
     } else { // wake: foam lying on the water
         float n = texture(detailMap, q + t * 0.03).a * 0.6 + texture(detailMap, q * 2.3).g * 0.4;
         float d = smoothstep(1.0, 0.2, r) * smoothstep(0.42 + 0.3 * t, 0.70, n + 0.18 * (1.0 - t));
@@ -132,7 +148,7 @@ void main() {
         Sky s = skyAt(fragPos);
         body = vec3(0.80) * (s.sun * 0.26 + skyLight(s, s.up, 1.0) * 0.7);
     }
-    if ((kind == 6 || kind == 7) && size > SHEET) { // over a dip a large mark hangs in the air: don't show its edge against the sky
+    if ((kind == 6 || kind == 7 || kind == 10) && size > SHEET) { // over a dip a large mark hangs in the air: don't show its edge against the sky
         float k = smoothstep(0.0, 0.10, abs(dot(normalize(fragPos - planetPos), normalize(fragPos - camPos))));
         a *= k;
         emit *= k;
