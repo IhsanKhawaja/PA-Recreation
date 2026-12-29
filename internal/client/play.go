@@ -22,7 +22,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Playing and filming a whole match (branch film/full-match, not for main).
+// Playing and filming a whole match (branch film/practice-match, not for main).
 //
 // Live, orders come in as lines of text ("place energy_plant 40,20"). A hand
 // carries them out with the pointer, the buttons and the keys, one frame of

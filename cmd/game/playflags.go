@@ -10,7 +10,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 )
 
-// Playing and filming a match (branch film/full-match, not for main).
+// Playing and filming a match (branch film/practice-match, not for main).
 var (
 	playLog   = flag.String("play-log", "", "play the match whose hand is in this file (internal/client/play.go)")
 	playLive  = flag.String("play-live", "", "with -play-log: go on after it, with orders from the files in this folder")

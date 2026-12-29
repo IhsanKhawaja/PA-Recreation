@@ -2,7 +2,7 @@ package client
 
 import rl "github.com/gen2brain/raylib-go/raylib"
 
-// Filming a match (branch film/full-match, not for main): the input functions
+// Filming a match (branch film/practice-match, not for main): the input functions
 // the client reads, which answer from a recorded or scripted hand when there
 // is one, and from the mouse and keyboard otherwise.
 
