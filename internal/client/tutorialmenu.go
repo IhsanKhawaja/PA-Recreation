@@ -180,8 +180,13 @@ func (a *App) drawOffer() menuAction {
 		uiButton(b.screen(), [2]string{"Start", "Not now"}[i], max(int32(24*k), 15), keyState{hot: hot, focus: i == 0})
 		if hot && pressed {
 			act = [2]menuAction{maLesson, maNoOffer}[i]
-			a.menu.lesson = 0
 		}
+	}
+	if rl.IsKeyPressed(rl.KeyEnter) && a.menu.focus.Cur < 0 { // Start is lit, unless the keyboard is on an entry
+		act = maLesson
+	}
+	if act == maLesson {
+		a.menu.lesson = 0
 	}
 	return act
 }

@@ -172,6 +172,7 @@ func (a *App) menuFrame() {
 	case maQuit:
 		a.quitMenu()
 	case maOnline, maCreate, maJoin, maReady, maCopy:
+		a.answerOffer()
 		a.onlineAction(act)
 	case maStart:
 		if a.menu.top() == mmLobby {
