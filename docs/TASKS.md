@@ -696,7 +696,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.
     - [ ] Follow-up: one unit out of turn while repeating (PA: Ctrl + click puts it first and leaves it out of the loop).
   - [x] An order given with Shift no longer leaves attack-move (or move, patrol, reclaim, Uber Cannon) armed after Shift comes up.
-  - [x] 👁 The camera stops at the poles with north up; Settings > General > Keep north up turns the old free camera on. F1: back to the commander.
+  - [x] 👁 ~~The camera stops at the poles with north up.~~ Taken back (Ihsan, 2026-12-29: he never wanted that). The camera is free, with no setting; F1: back to the commander.
   - [x] Builders on their way to a metal spot stop when it turns out to be the enemy's, with an alert. A spot remembered as taken can't be ordered.
   - [x] Camera spots: Shift + 1 to 0 saves, Alt + 1 to 0 goes back.
   - [x] Unit groups: Ctrl or Cmd + 1 to 0 saves, 1 to 0 selects.
@@ -708,3 +708,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Armor plate in a match**: resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
     - [ ] Follow-up: match setup is 1,120 pixels wide whatever the window, so it is cut off in a window narrower than that.
     - [ ] Follow-up: health bars over units and the frame around the unit under the cursor look as before.
+
+- **Camera and window** (Ihsan, 2026-12-29, after playing 0.2.0 on Windows).
+  - [x] 👁 No limit at the poles, whatever a settings file says. Camera spots and F1 stay.
+  - [x] 👁 Middle-drag pulls the planet: the ground stays under the cursor.
+  - [x] 👁 Seas stay in the solar-system view, on Low and High.
+  - [x] Arrow keys and screen edges move the view their way (they were inverted).
+  - [x] Window mode: windowed, borderless windowed, and on Windows fullscreen.
+    - [ ] Follow-up: try borderless on a real Windows computer with two monitors; it was only tried with Wine.
+  - [x] Scrolling in goes to the planet under the cursor, else the one nearest the middle, also out of the planet view.

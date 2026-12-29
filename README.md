@@ -81,9 +81,9 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right-drag with units selected | Draw a line: on release the units spread out evenly along it, in several rows if they are too many for one. With A pressed first they attack-move there, with Shift it is queued. Left click or Esc takes the line back |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
-| Scroll toward a body (solar-system view) | Focus and orbit that body (Tab also cycles bodies) |
+| Scroll in with the cursor on a planet or moon | Go there and orbit it, from the solar-system view and from another planet. In the solar-system view with the cursor on nothing: the body nearest the middle (Tab also cycles bodies) |
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
-| Middle-drag | Orbit a planet; pan the free camera in the solar-system view |
+| Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. In the solar-system view it pulls the view along |
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
 | Right click a teleporter, or another body, with land units selected | Send them through |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
@@ -105,7 +105,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
 | F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
-| Arrow keys | Orbit camera. North stays up and the poles are as far as it goes, unless Settings > General > Keep north up is off |
+| Arrow keys | Move the view: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, and F1 or a saved spot brings it back |
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Left-click an alert banner | Turn the camera to where it happened |
 | Tab or arrows, Enter | Main menu: choose and press a button |

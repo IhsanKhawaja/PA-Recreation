@@ -30,14 +30,14 @@ type GeneralSettings struct {
 	ZoomSpeed      float64 `json:"zoom_speed"`       // multiplier on wheel zoom
 	InvertZoom     bool    `json:"invert_zoom"`
 	EdgePan        bool    `json:"edge_pan"` // orbit when the cursor touches the window edge
-	NorthUp        bool    `json:"north_up"` // the planet camera stops at the poles; off: it crosses them, upside down
 	UIScale        float64 `json:"ui_scale"` // saved only for now
 }
 
 // GraphicsSettings: window and rendering.
 type GraphicsSettings struct {
-	Fullscreen  bool   `json:"fullscreen"`
-	Resolution  string `json:"resolution"` // windowed size, "WxH"
+	WindowMode  string `json:"window_mode"`          // windowModes (windowmode.go)
+	Fullscreen  bool   `json:"fullscreen,omitempty"` // files from before there was a WindowMode
+	Resolution  string `json:"resolution"`           // windowed size, "WxH"
 	VSync       bool   `json:"vsync"`
 	FPSCap      int    `json:"fps_cap"`      // 0 = unlimited
 	MSAA        bool   `json:"msaa"`         // 4x; takes effect after a restart
@@ -94,8 +94,8 @@ var (
 	uiScaleRange    = [2]float64{0.75, 2}
 	defaultSettings = Settings{
 		Version:  settingsVersion,
-		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, NorthUp: true, UIScale: 1},
-		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
+		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
+		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},
 		Online:   OnlineSettings{Name: "Player"},
@@ -130,6 +130,8 @@ func (s *Settings) normalize() {
 	clamp(&s.Audio.Master, 0, 1, d.Audio.Master)
 	clamp(&s.Audio.Music, 0, 1, d.Audio.Music)
 	clamp(&s.Audio.Effects, 0, 1, d.Audio.Effects)
+	s.Graphics.WindowMode = windowModeOf(s.Graphics.WindowMode, s.Graphics.Fullscreen)
+	s.Graphics.Fullscreen = false
 	if !slices.Contains(resolutions, s.Graphics.Resolution) {
 		s.Graphics.Resolution = d.Graphics.Resolution
 	}
@@ -185,7 +187,8 @@ func LoadSettings(path string) (Settings, error) {
 		return s, err
 	}
 	loaded := s
-	loaded.Keys = nil // the file's keys merge over the defaults in normalize
+	loaded.Keys = nil               // the file's keys merge over the defaults in normalize
+	loaded.Graphics.WindowMode = "" // an older file only says whether it was full screen
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		return s, fmt.Errorf("settings %s: %w (using defaults)", path, err)
 	}

@@ -137,14 +137,14 @@ func (a *App) captureKey(k int32) {
 // camControls is this frame's camera input; nothing while a menu is open.
 func (a *App) camControls(paused bool) camControls {
 	if paused {
-		return camControls{rotate: 1, zoom: 1, northUp: a.northUp()}
+		return camControls{rotate: 1, zoom: 1}
 	}
 	g := a.settings.General
 	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
 	return camControls{
 		left: down(ActCamLeft), right: down(ActCamRight), up: down(ActCamUp), down: down(ActCamDown),
 		mouse:  true,
-		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan, northUp: a.northUp(),
+		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan,
 	}
 }
 
@@ -181,11 +181,9 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 			rl.ClearWindowState(rl.FlagVsyncHint)
 		}
 	}
-	if cur.Fullscreen != old.Fullscreen {
-		rl.ToggleBorderlessWindowed()
-	}
-	if cur.Resolution != old.Resolution || (old.Fullscreen && !cur.Fullscreen) {
-		if w, h, ok := resolutionSize(cur.Resolution); ok && !cur.Fullscreen {
+	setWindowMode(old.WindowMode, cur.WindowMode) // windowmode.go
+	if cur.Resolution != old.Resolution || cur.WindowMode != old.WindowMode {
+		if w, h, ok := resolutionSize(cur.Resolution); ok && cur.WindowMode == windowed {
 			rl.SetWindowSize(w, h)
 		}
 	}

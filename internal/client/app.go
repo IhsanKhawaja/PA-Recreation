@@ -176,6 +176,8 @@ type App struct {
 	planets    []*planetMesh
 	cam        OrbitCamera
 	sys        systemCam       // free system camera (CAM1, systemcam.go)
+	pull       planetGrab      // middle-drag over a planet (camdrag.go)
+	slide      float64         // middle-drag in the system view: how far away what it holds is; 0 = nothing yet
 	focus      protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
 	prev       protocol.Snapshot
 	curr       protocol.Snapshot
@@ -302,7 +304,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	}
 	a.setFocus(a.focus)
 	if !a.menuOn() {
-		a.FocusOwnCommander(true) // G13
+		a.startView(true) // G13
 	}
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 { // after the focus, which turns the camera too
 		a.cam.SetYawPitch(cfg.CamYaw, cfg.CamPitch)
@@ -358,9 +360,7 @@ func (a *App) Run() {
 		defer a.closeAudio()
 	}
 	rl.SetTargetFPS(int32(g.FPSCap))
-	if g.Fullscreen {
-		rl.ToggleBorderlessWindowed()
-	}
+	setWindowMode(windowed, g.WindowMode) // windowmode.go
 	rl.SetClipPlanes(1, 20000)
 
 	q := a.startQuality()
@@ -599,7 +599,7 @@ func (a *App) restart() {
 	a.combat.shots = a.combat.shots[:0]
 	a.resetAlerts()
 	a.updateFog(true)
-	a.FocusOwnCommander(true) // G13
+	a.startView(true) // G13
 }
 
 // bodyPos interpolates body id's position between the last two snapshots.
@@ -769,8 +769,14 @@ func (a *App) draw(alpha float64) {
 			a.perf.lap(perfShadow)
 		} // shadows.go (S3): after everything else, its depth pass would hide ground decals
 	}
-	if a.sys.mix >= 0.3 {
+	if a.sys.mix >= 0.3 { // from space: the same seas, air and clouds
+		if a.lookOn() {
+			a.look.drawWater(a, alpha)
+		}
 		a.drawAtmospheres(alpha) // atmospheredraw.go (AT1)
+		if high {
+			a.look.drawClouds(a, alpha)
+		}
 	}
 	if high {
 		rl.EndShaderMode()
