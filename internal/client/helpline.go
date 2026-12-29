@@ -37,6 +37,7 @@ func helpText(s helpState, keys ActionMap) string {
 		add("middle-drag", "pan")
 		add("scroll onto a planet", "go there")
 		add(k(ActNextBody), "next planet")
+		add(k(ActCommander), "commander")
 		add(k(ActMenu), "menu")
 	case s.placing:
 		add("click", "build")
@@ -73,6 +74,7 @@ func helpText(s helpState, keys ActionMap) string {
 		}
 		if s.rally {
 			add("right-click the ground", "rally point")
+			add(k(ActRepeat), "repeat")
 		}
 		add(k(ActDelete), "delete")
 	case s.selected:
@@ -87,6 +89,7 @@ func helpText(s helpState, keys ActionMap) string {
 		add(orbitKeys(keys)+" / middle-drag", "turn")
 		add("scroll", "zoom")
 		add(k(ActNextBody), "next planet")
+		add(k(ActCommander), "commander")
 		add(k(ActMenu), "menu")
 	}
 	return strings.Join(parts, "   ")

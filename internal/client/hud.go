@@ -41,6 +41,7 @@ const (
 	actPatrol        // the next ground press-and-drag is a patrol (G14)
 	actReclaim       // the next ground press-and-drag is a circle to reclaim (R6)
 	actSpecial       // the next click fires the special weapon there (R3)
+	actRepeat        // the selected factories repeat their queue, or stop repeating it
 )
 
 type action struct {
@@ -57,7 +58,7 @@ type action struct {
 // first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
 	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
-		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActSpecial: actSpecial},
+		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActSpecial: actSpecial, ActRepeat: actRepeat},
 }
 
 // contextStack lists the active contexts, most specific first.
@@ -159,7 +160,7 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 			}
 			r.factories = append(r.factories, id)
 			r.queue = append(r.queue, u.Queue...)
-			f := factoryFront{waiting: u.Built < 1}
+			f := factoryFront{waiting: u.Built < 1, repeat: u.Repeat}
 			if len(u.Queue) > 0 {
 				f.def, f.progress = u.Queue[0], u.QueueProgress
 			}
@@ -233,7 +234,8 @@ func attackCommand(player protocol.PlayerID, sel selection, target protocol.Unit
 type placeEnv struct {
 	td      *protocol.TerrainData
 	loc     *geo.Locator
-	surface []float64 // max(height, sea level) per cell
+	surface []float64             // max(height, sea level) per cell
+	ghosts  []protocol.GhostState // enemy structures seen before and out of sight now
 }
 
 // placement is where a structure ghost goes and whether it may be built there.
@@ -281,10 +283,12 @@ func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.
 			break
 		}
 	}
-	r := rules.Check(e.terrain(), rules.FromInfo(info), owner, dir, structuresOn(body, units, catalog))
+	r := rules.Check(e.terrain(), rules.FromInfo(info), owner, dir, e.structures(body, units, catalog))
 	switch {
 	case r.OK:
 		return placement{Pos: pos, OK: true, Assist: r.Assist != 0}
+	case r.Reason == rules.Overlap && info.NeedsMetalSpot && r.Blocker.Owner != owner:
+		return placement{Pos: pos, Reason: "the enemy has this metal spot"}
 	case r.Reason == rules.Overlap:
 		return placement{Pos: pos, Reason: "overlaps " + catalog[r.Blocker.Def].Name}
 	}
@@ -308,6 +312,23 @@ func structuresOn(body protocol.BodyID, units []protocol.UnitState, catalog map[
 				continue
 			}
 			if !yield(rules.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def, Dir: u.Pos.Norm(), Radius: d.Radius, Built: u.Built}) {
+				return
+			}
+		}
+	}
+}
+
+// structures yields those of structuresOn, then the ghosts there: a spot that
+// was taken when last seen counts as taken.
+func (e placeEnv) structures(body protocol.BodyID, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) iter.Seq[rules.Structure] {
+	return func(yield func(rules.Structure) bool) {
+		for s := range structuresOn(body, units, catalog) {
+			if !yield(s) {
+				return
+			}
+		}
+		for i := range e.ghosts {
+			if g := &e.ghosts[i]; g.Body == body && !yield(rules.Structure{ID: g.ID, Owner: g.Owner, Def: g.Def, Dir: g.Pos.Norm(), Radius: catalog[g.Def].Radius, Built: g.Built}) {
 				return
 			}
 		}

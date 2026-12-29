@@ -30,6 +30,7 @@ type GeneralSettings struct {
 	ZoomSpeed      float64 `json:"zoom_speed"`       // multiplier on wheel zoom
 	InvertZoom     bool    `json:"invert_zoom"`
 	EdgePan        bool    `json:"edge_pan"` // orbit when the cursor touches the window edge
+	NorthUp        bool    `json:"north_up"` // the planet camera stops at the poles; off: it crosses them, upside down
 	UIScale        float64 `json:"ui_scale"` // saved only for now
 }
 
@@ -93,7 +94,7 @@ var (
 	uiScaleRange    = [2]float64{0.75, 2}
 	defaultSettings = Settings{
 		Version:  settingsVersion,
-		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
+		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, NorthUp: true, UIScale: 1},
 		Graphics: GraphicsSettings{Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},

@@ -20,12 +20,13 @@ const (
 	alertLost                       // a friendly unit died
 	alertCommander                  // the enemy commander came into view
 	alertNuke                       // somebody launched a nuclear missile (R8)
+	alertTaken                      // a builder found the enemy on the site it was sent to
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60}
 
 const (
 	alertLife = 100 // ticks a banner stays up
@@ -108,6 +109,15 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			if u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health {
 				raise(alertDamage, name(u.Def)+" under attack", u)
 			}
+			if u.Owner == me {
+				if s, def, ok := siteTaken(&p, &u, curr.Units, catalog); ok {
+					text := "Can't build " + name(def) + ": the enemy is there"
+					if catalog[def].NeedsMetalSpot {
+						text = "Metal spot already taken by the enemy"
+					}
+					raise(alertTaken, text, *s)
+				}
+			}
 			see(u)
 			i++
 			j++
@@ -141,6 +151,31 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	t.expire(curr.Tick)
 	return out
+}
+
+// siteTaken finds the enemy structure that ended an order of an own builder,
+// p before and u now, to build def: the sim drops such an order as soon as the
+// player's side can see that the site is taken.
+func siteTaken(p, u *protocol.UnitState, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) (s *protocol.UnitState, def protocol.DefID, ok bool) {
+	if len(p.OrderQueue) <= len(u.OrderQueue) {
+		return nil, "", false
+	}
+	for i := range p.OrderQueue {
+		o := &p.OrderQueue[i]
+		if o.Kind != protocol.OrderBuild || o.Target != 0 || o.Body != u.Body || slices.ContainsFunc(u.OrderQueue, func(q protocol.OrderState) bool {
+			return q.Kind == o.Kind && q.Def == o.Def && q.Pos.Dist(o.Pos) < 1
+		}) {
+			continue
+		}
+		r := catalog[o.Def].Radius
+		for j := range units {
+			s := &units[j]
+			if d := catalog[s.Def]; s.Owner != u.Owner && s.Body == o.Body && d.Kind == protocol.DefStructure && s.Pos.Dist(o.Pos) < r+d.Radius {
+				return s, o.Def, true
+			}
+		}
+	}
+	return nil, "", false
 }
 
 // noteDeleted remembers structures the player is deleting, so that they don't
