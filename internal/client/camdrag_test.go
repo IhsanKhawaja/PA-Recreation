@@ -292,6 +292,28 @@ func TestZoomHoldsItsTarget(t *testing.T) {
 	}
 }
 
+// Going back out while the view is still on its way in leaves it where it is. It
+// used to jump to the sun, and scrolling in from there ended anywhere.
+func TestSystemViewWhileComingBack(t *testing.T) {
+	a := markApp()
+	a.curr.Bodies[0].Pos = mathx.V3(12000, 0, 0) // the sun is at 0, 0, 0
+	a.curr.Bodies[1].Pos = mathx.V3(14000, 0, 0)
+	a.cam.Target = vec(a.curr.Bodies[0].Pos)
+	a.setSystemView(true)
+	a.sys.cam.Pan(500, 300)
+	a.sys.mix = 0.4
+	a.setSystemView(false)
+	before := a.camera3D()
+	a.setSystemView(true)
+	after := a.camera3D()
+	if d := rl.Vector3Distance(before.Position, after.Position); d > 1 {
+		t.Errorf("the camera jumped by %.0f", d)
+	}
+	if f := lensOf(before, testW, testH).front.AngleTo(lensOf(after, testW, testH).front); f > 0.001 {
+		t.Errorf("it turned by %.3f", f)
+	}
+}
+
 func TestPickZoomBody(t *testing.T) {
 	c := OrbitCamera{Dir: rl.NewVector3(0, 0, -1), Up: rl.NewVector3(0, 1, 0), Dist: 1} // looks along +z
 	l := lensOf(c.Camera3D(), testW, testH)

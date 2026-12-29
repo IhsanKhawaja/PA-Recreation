@@ -272,7 +272,8 @@ func (a *App) setClipPlanes() {
 		rl.SetClipPlanes(1, 20000)
 		return
 	}
-	rl.SetClipPlanes(systemNear(mvec(a.camera3D().Position), a.zoomBodies(1)), systemViewFar*r)
+	solid := append(a.zoomBodies(1), zoomBody{Pos: sunPosition(a.curr), Radius: sunGlowMax * sunRadius(a.curr)})
+	rl.SetClipPlanes(systemNear(mvec(a.camera3D().Position), solid), systemViewFar*r)
 }
 
 // systemNear is the near clip plane of the system view for a camera at eye.
@@ -296,11 +297,11 @@ func (a *App) setSystemView(on bool) {
 	}
 	a.sys.on, a.sys.hold = on, zoomHold{}
 	if on {
-		a.sys.cam = systemOrbitCam(homeR)
-		if a.sys.mix == 0 { // CAM4: keep the eye and look direction of the planet camera
-			a.sys.cam = enterSystemCam(a.cam.Camera3D(), vec(a.bodyPos(a.focus, 1)), homeR)
-		} else {
-			a.sys.cam.Target = vec(sunPosition(a.curr))
+		// CAM4: keep the eye and look direction of the view as it is, also in the
+		// middle of the change back from the system view.
+		a.sys.cam = enterSystemCam(a.camera3D(), vec(a.bodyPos(a.focus, 1)), homeR)
+		if a.sys.mix > 0 {
+			a.sys.mix = 1
 		}
 		a.input.dragging, a.input.rightHold, a.input.line, a.input.placing = false, rightHold{}, formationDrag{}, ""
 		a.input.setMode(modeNone)
