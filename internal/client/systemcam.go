@@ -11,8 +11,10 @@ import (
 // System camera (CAM1, CAM3). Zooming out past planetEnterZoom body radii
 // detaches the camera from the focused body into a free camera, with orbit
 // rings and no unit commands. Middle-drag pans it, right-drag rotates it, and
-// zooming in on a body until the camera is within planetExitZoom of its radius
-// focuses that body (no Tab needed).
+// zooming in goes to the body under the cursor, else to the one nearest the
+// middle of the view, until the camera is within planetExitZoom of its radius:
+// then it orbits that body (no Tab needed). Scrolling in on another body in the
+// planet view flies there the same way.
 const (
 	planetMaxZoom   = 8.0   // planet camera max distance, in body radii
 	planetEnterZoom = 7.0   // planet distance (radii) that enters system view
@@ -20,15 +22,28 @@ const (
 	sysStartZoom    = 1.6   // system camera distance (home orbit radii) when entering
 	sysMinZoom      = 0.005 // free camera can get close to any body
 	sysMaxZoom      = 3.0
-	sysBlendRate    = 3.0 // blend speed, 1/s
+	sysBlendRate    = 3.0  // blend speed, 1/s
+	planetTooClose  = 1.6  // radii: a free camera that is moved this close to a body orbits it from then on
+	zoomSlackPx     = 40.0 // the cursor is still on a body this far beside it
+	zoomLeastPx     = 8.0  // and far bodies are at least this large to the cursor
+	zoomHoldPx      = 12.0 // while the cursor stays within this, scrolling goes on to the same body
 )
 
 // systemCam is the free camera state. mix is 0 on the planet camera, 1 on
 // the system camera, and eases between them.
 type systemCam struct {
-	on  bool
-	mix float64
-	cam OrbitCamera
+	on   bool
+	mix  float64
+	cam  OrbitCamera
+	hold zoomHold
+}
+
+// zoomHold is the body that scrolling in is on the way to. On the way the body
+// moves toward the middle of the screen and others may come under the cursor.
+type zoomHold struct {
+	on bool
+	id protocol.BodyID
+	at screenPt // the cursor when it was chosen
 }
 
 // nextSystemMode applies the zoom threshold for entering system view. Once on,
@@ -112,36 +127,52 @@ type zoomBody struct {
 	Radius float64
 }
 
-// pickZoomBody returns the body nearest the ray (origin, dir), within a
-// tolerance of a few radii or a few percent of its range, so that zooming on
-// a distant moon still counts.
-func pickZoomBody(origin, dir mathx.Vec3, bodies []zoomBody) (protocol.BodyID, bool) {
-	best, bestScore, found := protocol.BodyID(0), math.Inf(1), false
+// pickZoomBody returns the body that zooming in goes to: the one under the
+// cursor (on is true; the front one, if there are several), else one just beside
+// it, else the one nearest the middle of the view. ok is false only without bodies.
+func pickZoomBody(l lens, cursor screenPt, bodies []zoomBody) (id protocol.BodyID, on, ok bool) {
+	// gap is how far off a body's rim dir points, in pixels at the middle of the screen.
+	gap := func(b zoomBody, dir mathx.Vec3) float64 {
+		rel := b.Pos.Sub(l.eye)
+		size := math.Asin(math.Min(1, b.Radius/math.Max(rel.Len(), 1e-9)))
+		return rel.AngleTo(dir)/l.px - math.Max(size/l.px, zoomLeastPx)
+	}
+	best := math.Inf(1)
+	ray := l.ray(cursor)
 	for _, b := range bodies {
-		rel := b.Pos.Sub(origin)
-		along := rel.Dot(dir)
-		if along <= 0 {
-			continue
-		}
-		perp := rel.Sub(dir.Scale(along)).Len()
-		tol := math.Max(2*b.Radius, 0.08*along)
-		if score := perp / tol; score <= 1 && score < bestScore {
-			best, bestScore, found = b.ID, score, true
+		if far := b.Pos.Dist(l.eye); gap(b, ray) <= 0 && far < best {
+			best, id, on = far, b.ID, true
 		}
 	}
-	return best, found
+	if on {
+		return id, true, true
+	}
+	for _, b := range bodies {
+		if g := gap(b, ray); g <= zoomSlackPx && g < best {
+			best, id, ok = g, b.ID, true
+		}
+	}
+	if ok {
+		return id, false, true
+	}
+	for _, b := range bodies { // by its center: a small moon in the middle comes before a planet that begins beside it
+		if off := b.Pos.Sub(l.eye).AngleTo(l.front); off < best {
+			best, id, ok = off, b.ID, true
+		}
+	}
+	return id, false, ok
 }
 
-// focusedBody returns the body whose radius-relative distance to the eye is
-// within planetExitZoom, nearest first: the camera is close enough to orbit it.
-func focusedBody(eye mathx.Vec3, bodies []zoomBody) (protocol.BodyID, bool) {
-	best, bestRatio, found := protocol.BodyID(0), math.Inf(1), false
+// bodyWithin returns the body nearest to eye, in its own radii, if it is within
+// reach of them.
+func bodyWithin(eye mathx.Vec3, bodies []zoomBody, reach float64) (protocol.BodyID, bool) {
+	best, found := protocol.BodyID(0), false
 	for _, b := range bodies {
 		if b.Radius <= 0 {
 			continue
 		}
-		if r := b.Pos.Sub(eye).Len() / b.Radius; r <= planetExitZoom && r < bestRatio {
-			best, bestRatio, found = b.ID, r, true
+		if r := b.Pos.Dist(eye) / b.Radius; r <= reach {
+			best, reach, found = b.ID, r, true
 		}
 	}
 	return best, found
@@ -178,28 +209,37 @@ func (a *App) camera3D() rl.Camera3D {
 // the focused body, the system camera is free (CAM3: it keeps wherever it was
 // panned), and zooming switches between them.
 func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
-	homeR := a.homeOrbitRadius()
 	radius := a.bodyRadius(a.focus)
 	a.cam.Target = vec(a.bodyPos(a.focus, alpha))
-	if a.sys.on {
-		ctl.pan, ctl.northUp = true, false
-		sc := &a.sys.cam
-		// The camera's own speeds scale with its distance to the target.
-		wheel := sc.Update(frame, sc.Dist/2, ctl)
-		bodies := a.zoomBodies(alpha)
-		if wheel > 0 {
-			a.zoomTowardBody(wheel*ctl.zoom, bodies)
+	if !a.sys.on {
+		wheel := a.cam.Update(frame, radius, ctl) * ctl.zoom
+		if wheel > 0 && a.overOtherBody(alpha) {
+			a.setSystemView(true) // and there, below
+			a.zoomToBody(wheel, alpha)
+		} else {
+			a.cam.zoomBy(wheel, radius)
+			if nextSystemMode(false, a.cam.Dist, radius, 0, a.homeOrbitRadius()) {
+				a.setSystemView(true)
+			}
 		}
-		if id, ok := focusedBody(mvec(sc.Position()), bodies); ok {
-			a.focusFromSystem(id, alpha)
-		}
+		a.middleDrag(alpha, ctl.mouse)
 	} else {
-		a.cam.Update(frame, radius, ctl)
-		if ctl.northUp {
-			a.cam.Level(frame)
+		sc := &a.sys.cam
+		before := *sc
+		// The camera's own speeds scale with its distance to the target.
+		wheel := sc.Update(frame, sc.Dist/2, ctl) * ctl.zoom
+		if wheel < 0 {
+			sc.zoomBy(wheel, sc.Dist/2)
 		}
-		if nextSystemMode(false, a.cam.Dist, radius, 0, homeR) {
-			a.setSystemView(true)
+		if wheel != 0 {
+			a.slide = 0 // hold on to it at its new distance
+		}
+		a.middleDrag(alpha, ctl.mouse)
+		if wheel > 0 {
+			a.zoomToBody(wheel, alpha)
+		} else if *sc != before {
+			a.sys.hold.on = false
+			a.orbitIfClose(alpha)
 		}
 	}
 	td, _ := a.terrainOf(a.focus)
@@ -216,18 +256,36 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 	a.iconMode = nextIconMode(a.iconMode, a.cam.Dist, radius, trig, float64(iconBandFrac*(far-a.cam.MinDist)))
 	prev := a.sys.mix
 	a.sys.mix = stepMix(a.sys.mix, a.sys.on, frame)
-	if (prev == 0) != (a.sys.mix == 0) {
+	if prev > 0 || a.sys.mix > 0 {
 		a.setClipPlanes()
 	}
 }
 
 // setClipPlanes widens the planes whenever the system camera is in play.
+//
+// Seen from far away the sea bed is close under the sea, too close for a depth
+// buffer that begins right before the camera: the near plane moves out with the
+// distance to the nearest body.
 func (a *App) setClipPlanes() {
-	if r := a.homeOrbitRadius(); a.sys.mix > 0 && r > 0 {
-		rl.SetClipPlanes(systemViewNear, systemViewFar*r)
+	r := a.homeOrbitRadius()
+	if a.sys.mix <= 0 || r <= 0 {
+		rl.SetClipPlanes(1, 20000)
 		return
 	}
-	rl.SetClipPlanes(1, 20000)
+	solid := append(a.zoomBodies(1), zoomBody{Pos: sunPosition(a.curr), Radius: sunGlowMax * sunRadius(a.curr)})
+	rl.SetClipPlanes(systemNear(mvec(a.camera3D().Position), solid), systemViewFar*r)
+}
+
+// systemNear is the near clip plane of the system view for a camera at eye.
+func systemNear(eye mathx.Vec3, bodies []zoomBody) float64 {
+	room := math.Inf(1)
+	for _, b := range bodies {
+		room = math.Min(room, b.Pos.Dist(eye)-1.5*b.Radius) // with its air and what flies there
+	}
+	if math.IsInf(room, 1) {
+		return systemViewNear
+	}
+	return math.Max(systemViewNear, 0.2*room)
 }
 
 // setSystemView switches modes, resetting distances to the far side of the
@@ -237,13 +295,13 @@ func (a *App) setSystemView(on bool) {
 	if on && homeR <= 0 {
 		return
 	}
-	a.sys.on = on
+	a.sys.on, a.sys.hold = on, zoomHold{}
 	if on {
-		a.sys.cam = systemOrbitCam(homeR)
-		if a.sys.mix == 0 { // CAM4: keep the eye and look direction of the planet camera
-			a.sys.cam = enterSystemCam(a.cam.Camera3D(), vec(a.bodyPos(a.focus, 1)), homeR)
-		} else {
-			a.sys.cam.Target = vec(sunPosition(a.curr))
+		// CAM4: keep the eye and look direction of the view as it is, also in the
+		// middle of the change back from the system view.
+		a.sys.cam = enterSystemCam(a.camera3D(), vec(a.bodyPos(a.focus, 1)), homeR)
+		if a.sys.mix > 0 {
+			a.sys.mix = 1
 		}
 		a.input.dragging, a.input.rightHold, a.input.line, a.input.placing, a.input.build = false, rightHold{}, formationDrag{}, "", buildDrag{}
 		a.input.setMode(modeNone)
@@ -299,35 +357,65 @@ func rightGesture(systemView, dragged bool) camAction {
 	return rightNothing
 }
 
-// dragCamera applies one frame of mouse drag (dx, dy pixels) to c, in c's own
-// screen-space right/up vectors, so it never inverts. pan moves the target
-// (middle-drag, system view); otherwise the camera turns about the target.
-func dragCamera(c *OrbitCamera, dx, dy, rate float64, pan bool) {
-	if pan {
-		c.Pan(-dx*rate, dy*rate)
-		return
+// overOtherBody reports whether the cursor is on a body beside, before or over
+// the horizon of the one in view.
+func (a *App) overOtherBody(alpha float64) bool {
+	if a.homeOrbitRadius() <= 0 {
+		return false // no system view to go there with
 	}
-	c.Orbit(dx*rate, dy*rate)
+	id, on, _ := pickZoomBody(a.lens(), mousePt(), a.zoomBodies(alpha))
+	return on && id != a.focus
 }
 
-// zoomTowardBody (CAM3) pulls the free camera's target toward the body under
-// the cursor (else the one nearest the screen center) as the wheel zooms in,
-// so the body grows and eventually takes focus.
-func (a *App) zoomTowardBody(wheel float64, bodies []zoomBody) {
-	cam := a.camera3D()
-	rays := []rl.Vector2{rl.GetMousePosition(), rl.NewVector2(float32(rl.GetScreenWidth())/2, float32(rl.GetScreenHeight())/2)}
-	for _, p := range rays {
-		ray := rl.GetScreenToWorldRay(p, cam)
-		if id, ok := pickZoomBody(mvec(ray.Position), mvec(ray.Direction), bodies); ok {
-			for _, b := range bodies {
-				if b.ID == id {
-					k := float32(math.Min(0.5, 0.3*wheel))
-					a.sys.cam.Target = rl.Vector3Add(a.sys.cam.Target, rl.Vector3Scale(rl.Vector3Subtract(vec(b.Pos), a.sys.cam.Target), k))
-					a.sys.cam.Dist *= 1 - 0.12*wheel
-				}
-			}
-			return
+// lens is the camera of this frame.
+func (a *App) lens() lens {
+	return lensOf(a.camera3D(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+}
+
+// zoomToBody runs zoomIn with this frame's cursor.
+func (a *App) zoomToBody(wheel, alpha float64) {
+	w, h := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	if id, near := a.sys.zoomIn(mousePt(), w, h, wheel, a.zoomBodies(alpha)); near {
+		a.focusFromSystem(id, alpha)
+	}
+}
+
+// zoomIn flies the free camera wheel notches toward the body that pickZoomBody
+// names for the cursor at p on a w x h screen, and says which one that is once it
+// is near enough to orbit.
+func (s *systemCam) zoomIn(p screenPt, w, h, wheel float64, bodies []zoomBody) (id protocol.BodyID, near bool) {
+	if !s.hold.on || s.hold.at.dist(p) > zoomHoldPx {
+		id, _, ok := pickZoomBody(lensOf(s.cam.Camera3D(), w, h), p, bodies)
+		s.hold = zoomHold{on: ok, id: id, at: p}
+	}
+	for _, b := range bodies {
+		if s.hold.on && b.ID == s.hold.id {
+			s.cam.approach(b, wheel)
+			return b.ID, mvec(s.cam.Position()).Dist(b.Pos) <= planetExitZoom*b.Radius
 		}
+	}
+	return 0, false
+}
+
+// approach moves the free camera wheel notches closer to b, which comes toward
+// the middle of the view on the way.
+func (c *OrbitCamera) approach(b zoomBody, wheel float64) {
+	if depth := b.Pos.Sub(mvec(c.Position())).Dot(mvec(c.Dir).Neg()); depth > 0.1*b.Pos.Dist(mvec(c.Position())) {
+		// Turn about the point beside b from here on, instead of the body left
+		// behind: the same view, and coming closer to that point is coming closer to b.
+		eye := c.Position()
+		c.Dist = depth
+		c.Target = rl.Vector3Subtract(eye, rl.Vector3Scale(c.Dir, float32(depth)))
+	}
+	c.Target = rl.Vector3Lerp(c.Target, vec(b.Pos), float32(1-math.Pow(0.7, wheel)))
+	c.Dist = math.Max(c.Dist*math.Pow(0.83, wheel), math.Min(c.Dist, planetTooClose*b.Radius))
+}
+
+// orbitIfClose keeps a free camera that is moved right up to a body from going
+// into it: from there on it orbits that body.
+func (a *App) orbitIfClose(alpha float64) {
+	if id, ok := bodyWithin(mvec(a.sys.cam.Position()), a.zoomBodies(alpha), planetTooClose); ok {
+		a.focusFromSystem(id, alpha)
 	}
 }
 
@@ -371,8 +459,8 @@ func (a *App) rightDragInput(paused bool) {
 	}
 	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
 		d := rl.GetMouseDelta()
-		c := &a.sys.cam
-		dragCamera(c, float64(d.X), float64(d.Y), rotDragRate, false)
+		a.sys.cam.Orbit(float64(d.X)*rotDragRate, float64(d.Y)*rotDragRate)
+		a.sys.hold.on = false
 	}
 	if rl.IsMouseButtonReleased(rl.MouseButtonRight) {
 		in.rightClick = in.rightHold.release()

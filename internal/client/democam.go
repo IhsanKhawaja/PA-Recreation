@@ -2,8 +2,8 @@ package client
 
 // setupCamDemo (-demo-cam3 pan|focus) stages the CAM3 free camera for
 // screenshots, after -demo-system has set the system view up. "pan" moves the
-// target off the sun; "focus" flies the free camera next to the moon, so the
-// next frame's scroll-to-focus check hands the camera over to it.
+// target off the sun; "focus" puts the free camera next to the moon and hands
+// over to it, as scrolling in does.
 func (a *App) setupCamDemo() {
 	if !a.sys.on {
 		return
@@ -16,6 +16,7 @@ func (a *App) setupCamDemo() {
 			if b.ID == 2 {
 				a.sys.cam.Target = vec(b.Pos)
 				a.sys.cam.Dist = 4.5 * b.Radius
+				a.focusFromSystem(b.ID, 1)
 			}
 		}
 	}

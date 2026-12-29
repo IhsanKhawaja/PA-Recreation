@@ -15,6 +15,15 @@ func findCommander(s protocol.Snapshot, player protocol.PlayerID) (protocol.Unit
 	return protocol.UnitState{}, false
 }
 
+// startView is the view a match begins with: over the own commander, or the
+// landing zone, with north up. Screenshots and timed runs hold their own.
+func (a *App) startView(sel bool) {
+	a.FocusOwnCommander(sel)
+	if a.cfg.ScreenshotPath == "" && a.cfg.Perf == nil {
+		a.cam.Upright()
+	}
+}
+
 // FocusOwnCommander centers the camera on the local player's commander and
 // selects it (G13). With sel false (AI-vs-AI spectating) it only centers, on
 // player 1's commander, and selects nothing. G12's landing calls this too.

@@ -4,8 +4,6 @@ import (
 	"math"
 	"testing"
 
-	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
@@ -103,27 +101,24 @@ func TestRightHoldClickVersusDrag(t *testing.T) {
 	}
 }
 
-func TestScrollFocusPicksBody(t *testing.T) {
-	bodies := []zoomBody{
-		{1, mathx.V3(0, 0, 1000), 100},
-		{2, mathx.V3(300, 0, 1000), 20},
-		{3, mathx.V3(0, 0, -1000), 100}, // behind the camera
-	}
-	if id, ok := pickZoomBody(mathx.V3(0, 0, 0), mathx.V3(0, 0, 1), bodies); !ok || id != 1 {
-		t.Fatalf("ray at body 1: %v %v", id, ok)
-	}
-	dir := mathx.V3(300, 0, 1000).Norm()
-	if id, ok := pickZoomBody(mathx.V3(0, 0, 0), dir, bodies); !ok || id != 2 {
-		t.Fatalf("ray at moon: %v %v", id, ok)
-	}
-	if _, ok := pickZoomBody(mathx.V3(0, 0, 0), mathx.V3(0, 1, 0), bodies); ok {
-		t.Fatal("empty space picked a body")
-	}
-	// Focus is taken only when close enough.
-	if _, ok := focusedBody(mathx.V3(0, 0, 1000-6*100), bodies); ok {
-		t.Fatal("focused at 6 radii")
-	}
-	if id, ok := focusedBody(mathx.V3(0, 0, 1000-5*100), bodies); !ok || id != protocol.BodyID(1) {
-		t.Fatalf("not focused at 5 radii: %v %v", id, ok)
+// Right shows what is on the right, up what is at the top, whichever way the
+// camera is turned and also over the poles; the screen's edges do the same.
+func TestKeysMoveTheViewTheirWay(t *testing.T) {
+	orientations(func(o OrbitCamera) {
+		for _, k := range []struct {
+			key                   string
+			left, right, up, down bool
+			x, y                  float32
+		}{{"left", true, false, false, false, -1, 0}, {"right", false, true, false, false, 1, 0}, {"up", false, false, true, false, 0, 1}, {"down", false, false, false, true, 0, -1}} {
+			c := o
+			c.steer(k.left, k.right, k.up, k.down, 0.01)
+			went := rl.Vector3Subtract(c.Dir, o.Dir)
+			if x, y := rl.Vector3DotProduct(went, o.Right()), rl.Vector3DotProduct(went, o.Up); math.Abs(float64(x-0.01*k.x)) > 1e-4 || math.Abs(float64(y-0.01*k.y)) > 1e-4 {
+				t.Fatalf("%s at %v: went %.4f right and %.4f up", k.key, o.Dir, x, y)
+			}
+		}
+	})
+	if dx, dy := edgeDirs(screenPt{1279, 2}, 1280, 800); dx != 1 || dy != -1 {
+		t.Errorf("at the top right corner: %d, %d, want what right and up do", dx, dy)
 	}
 }

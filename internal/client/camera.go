@@ -62,7 +62,7 @@ func (c *OrbitCamera) EffectiveTilt() float64 {
 	return zoomTilt(c.Tilt, c.TiltOff, c.Dist, c.MinDist, far)
 }
 
-// rotDragRate is radians of camera rotation per pixel of right/middle drag.
+// rotDragRate is radians of camera rotation per pixel of right-drag (system view).
 const rotDragRate = 0.005
 
 // SetYawPitch sets the orientation from yaw/pitch radians. Unlike the old
@@ -105,50 +105,9 @@ func (c *OrbitCamera) Orbit(dx, dy float64) {
 	c.Rotate(c.Right(), -dy)
 }
 
-// poleMargin keeps the camera this far off the poles while north stays up:
-// right over one, every direction is south.
-const poleMargin = 0.5 * math.Pi / 180
-
-// latLon is where on the globe the camera hangs, in radians, off the poles.
-func (c *OrbitCamera) latLon() (lat, lon float64) {
-	lat = math.Asin(math.Max(-1, math.Min(1, float64(c.Dir.Y))))
-	return offPole(lat), math.Atan2(float64(c.Dir.Z), float64(c.Dir.X))
-}
-
-func offPole(lat float64) float64 {
-	return math.Max(poleMargin-math.Pi/2, math.Min(math.Pi/2-poleMargin, lat))
-}
-
-// Turn is Orbit with north up: sideways it goes along a parallel, and up or
-// down it stops at the poles, so the view never ends up upside down.
-func (c *OrbitCamera) Turn(dx, dy float64) {
-	roll := c.roll()
-	lat, lon := c.latLon()
-	lon += dx / math.Max(math.Cos(lat), 0.2) // the same speed over the ground, but no spinning at the poles
-	c.SetYawPitch(lon, offPole(lat+dy))
-	c.Rotate(c.Dir, roll) // what Level hasn't taken out yet
-}
-
-// roll is how far the view is turned about its own axis from north up, radians.
-func (c *OrbitCamera) roll() float64 {
-	level := *c
-	lat, lon := c.latLon()
-	level.SetYawPitch(lon, lat)
-	d := c.Dir
-	return math.Atan2(float64(rl.Vector3DotProduct(d, rl.Vector3CrossProduct(level.Up, c.Up))), float64(rl.Vector3DotProduct(level.Up, c.Up)))
-}
-
-// levelRate is how fast a crooked view rights itself, 1/s.
-const levelRate = 10.0
-
-// Level turns the view toward north up for dt seconds. Infinite dt does it at once.
-func (c *OrbitCamera) Level(dt float64) {
-	lat, lon := c.latLon()
-	roll := c.roll() * math.Exp(-levelRate*dt)
-	c.SetYawPitch(lon, lat)
-	if math.Abs(roll) > 1e-3 {
-		c.Rotate(c.Dir, roll)
-	}
+// Upright turns the view so that north is up, without moving the camera.
+func (c *OrbitCamera) Upright() {
+	c.SetYawPitch(math.Atan2(float64(c.Dir.Z), float64(c.Dir.X)), math.Asin(math.Max(-1, math.Min(1, float64(c.Dir.Y)))))
 }
 
 // Pan moves the target in the view plane by (dx, dy) world units (right, up).
@@ -188,22 +147,20 @@ func (c *OrbitCamera) Reframe(oldR, newR float64) {
 // camControls is one frame's camera input. The keys come from the action
 // map (actionmap.go), the speeds and toggles from Settings > General (U1).
 // Camera controls are deliberately limited to the orbit actions (arrows by
-// default; letters can't be bound to them), middle-drag, the wheel and edge
-// panning: letter keys are reserved for build/unit hotkeys.
+// default; letters can't be bound to them), middle-drag (camdrag.go), the
+// wheel and edge panning: letter keys are reserved for build/unit hotkeys.
 type camControls struct {
 	left, right, up, down bool
 	mouse                 bool    // read middle-drag, wheel and edge panning (false while a menu is open)
-	pan                   bool    // middle-drag pans the target in the view plane (system view) instead of orbiting
-	rotate, zoom          float64 // speed multipliers (1 = default)
+	rotate, zoom          float64 // speed multipliers (1 = default); a drag has none, it holds on to the ground
 	invertZoom, edgePan   bool
-	northUp               bool // north stays up, and the poles are as far as it goes (Turn)
 }
 
 // edgeMargin is how close, in pixels, the cursor must be to the window edge to edge-pan.
 const edgeMargin = 6
 
-// edgeDirs says which way edge panning orbits for a cursor at mouse on a
-// w x h window: dx -1 = left edge (like the left key), +1 = right; dy -1 =
+// edgeDirs says which way edge panning moves the view for a cursor at mouse on
+// a w x h window: dx -1 = left edge (like the left key), +1 = right; dy -1 =
 // top (like up), +1 = bottom. A cursor outside the window doesn't pan.
 func edgeDirs(mouse screenPt, w, h float64) (dx, dy int) {
 	if mouse.X < 0 || mouse.Y < 0 || mouse.X > w || mouse.Y > h {
@@ -224,58 +181,51 @@ func edgeDirs(mouse screenPt, w, h float64) (dx, dy int) {
 	return dx, dy
 }
 
-// Update applies input for one frame. radius is the body's radius, so that
-// orbit speed slows when the camera is close to the surface. It returns the
-// wheel movement it applied (after invert), so callers can react to zoom.
+// Update applies the keys and the screen's edges for one frame, and returns how
+// far the wheel turned (+ = in, after invert) for zoomBy or zoomToward. radius
+// is the body's radius, so that orbit speed slows when the camera is close to
+// the surface.
 func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64) {
-	// Angular speed proportional to altitude: the ground moves at a similar screen speed at every zoom.
-	alt := math.Max(c.Dist-radius, radius*0.05)
-	speed := alt / radius * in.rotate
-
-	turn := c.Orbit
-	if in.northUp {
-		turn = c.Turn
-	}
 	left, right, up, down := in.left, in.right, in.up, in.down
-	if in.mouse {
-		if rl.IsMouseButtonDown(rl.MouseButtonMiddle) {
-			d := rl.GetMouseDelta()
-			if in.pan { // CAM3: ~1 world unit per pixel at the target depth
-				k := c.Dist * 2 * math.Tan(22.5*math.Pi/180) / float64(rl.GetScreenHeight())
-				dragCamera(c, float64(d.X), float64(d.Y), k, true)
-			} else {
-				turn(float64(d.X)*rotDragRate*speed, float64(d.Y)*rotDragRate*speed)
-			}
-		}
-		if in.edgePan && rl.IsWindowFocused() {
-			dx, dy := edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
-			left, right = left || dx < 0, right || dx > 0
-			up, down = up || dy < 0, down || dy > 0
-		}
+	if in.mouse && in.edgePan && rl.IsWindowFocused() {
+		dx, dy := edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+		left, right = left || dx < 0, right || dx > 0
+		up, down = up || dy < 0, down || dy > 0
 	}
-	key := 1.2 * speed * dt
+	c.steer(left, right, up, down, 1.2*c.altitude(radius)/radius*in.rotate*dt)
+	if in.mouse {
+		wheel = float64(rl.GetMouseWheelMove())
+	}
+	if in.invertZoom {
+		wheel = -wheel
+	}
+	return wheel
+}
+
+// altitude is what speeds go by: the ground moves at a similar screen speed at
+// every zoom.
+func (c *OrbitCamera) altitude(radius float64) float64 { return math.Max(c.Dist-radius, radius*0.05) }
+
+// steer moves the view by ang radians: right is toward what is on the right of
+// the screen, up toward what is at the top.
+func (c *OrbitCamera) steer(left, right, up, down bool, ang float64) {
 	if left {
-		turn(-key, 0)
+		c.Orbit(ang, 0)
 	}
 	if right {
-		turn(key, 0)
+		c.Orbit(-ang, 0)
 	}
 	if up {
-		turn(0, -key)
+		c.Orbit(0, ang)
 	}
 	if down {
-		turn(0, key)
+		c.Orbit(0, -ang)
 	}
-	if w := float64(rl.GetMouseWheelMove()); in.mouse && w != 0 {
-		if in.invertZoom {
-			w = -w
-		}
-		wheel = w
-		// Zoom by a fraction of the altitude so it feels the same near and far.
-		c.Dist -= w * alt * 0.12 * in.zoom
-	}
-	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist))
-	return wheel
+}
+
+// zoomBy zooms by a fraction of the altitude, so it feels the same near and far.
+func (c *OrbitCamera) zoomBy(wheel, radius float64) {
+	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist-wheel*c.altitude(radius)*0.12))
 }
 
 // Camera3D returns the raylib camera for the current orbit.
