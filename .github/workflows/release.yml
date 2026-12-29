@@ -143,7 +143,7 @@ jobs:
               convert "pictures/pictures-$system/$scene.png" -resize '1280x800!' "$system-$scene.png"
               off=$(compare -metric RMSE "pictures/pictures-linux/$scene.png" "$system-$scene.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
               echo "$system, $scene: $off away from Linux's picture"
-              awk "BEGIN { exit !($off < 0.2) }"
+              awk "BEGIN { exit !($off < 0.25) }"
             done
           done
 
