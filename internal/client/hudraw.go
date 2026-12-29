@@ -125,15 +125,15 @@ func (a *App) drawHUD() {
 		metal, energy = p.Metal.Stored, p.Energy.Stored
 	}
 	a.tip = nil
-	a.comingIn(0, 0, -100, a.drawResourceBar)
-	a.comingIn(0.25, 0, 240, a.drawSelectionPanel) // selectionpaneldraw.go (U4)
+	a.comingIn(a.hudIn, 0, -100, a.drawResourceBar)
+	a.comingIn(a.hudLow-0.2, 0, 240, a.drawSelectionPanel) // selectionpaneldraw.go (U4)
 	if len(in.buildRows) > 0 {
-		a.comingIn(0.12, -520, 0, func() { a.drawBuildMenu(mouse, metal, energy) })
+		a.comingIn(a.hudLow, -520, 0, func() { a.drawBuildMenu(mouse, metal, energy) })
 	}
 	if len(in.factoryRows) > 0 {
-		a.comingIn(0.12, -520, 0, func() { a.drawFactoryPanel(mouse, metal, energy) })
+		a.comingIn(a.hudLow, -520, 0, func() { a.drawFactoryPanel(mouse, metal, energy) })
 	}
-	a.comingIn(0.12, 520, 0, a.drawCommandPanel) // commandpaneldraw.go (G14)
+	a.comingIn(a.hudLow, 520, 0, a.drawCommandPanel) // commandpaneldraw.go (G14)
 	if d, r, rate, ok := a.hoveredTile(); ok {
 		a.drawTooltip(tooltipFor(a.tipInfo(d), rate), "", r)
 	}
@@ -159,9 +159,9 @@ func (a *App) drawHUD() {
 const hudInTime = 0.9
 
 // comingIn draws a plate that slides into place from (dx, dy) away and stops
-// with a small knock. late (0..1) is when it sets off.
-func (a *App) comingIn(late, dx, dy float64, draw func()) {
-	t := mathx.Clamp((a.hudIn-late)/(1-0.25), 0, 1)
+// with a small knock. in is how far it is, 0..1.
+func (a *App) comingIn(in, dx, dy float64, draw func()) {
+	t := mathx.Clamp(in, 0, 1)
 	if t >= 1 || a.cfg.ScreenshotPath != "" {
 		draw()
 		return
@@ -183,7 +183,7 @@ func (a *App) drawArrival() {
 	}
 	w, h := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
 	rl.BeginBlendMode(rl.BlendAdditive)
-	rl.DrawRectangle(0, 0, w, h, rl.Fade(lightCol, float32(0.5*left*left)))
+	rl.DrawRectangle(0, 0, w, h, rl.Fade(lightCol, float32(0.35*left*left)))
 	softRing(rl.NewVector2(float32(w)/2, float32(h)/2), float32(float64(h)*(0.1+0.9*(1-left))), 3, rl.Fade(lightCol, float32(left)))
 	rl.EndBlendMode()
 }

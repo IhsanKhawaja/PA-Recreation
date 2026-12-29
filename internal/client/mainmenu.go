@@ -259,7 +259,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	add()
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
-	a.acc, a.hudIn = 0, 0
+	a.acc, a.hudIn, a.hudLow = 0, 0, 0
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.marks = bookmarks{}

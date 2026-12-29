@@ -183,7 +183,8 @@ type App struct {
 	pending    []protocol.Command
 	step       stepper // runs the sim's ticks (stepper.go)
 	cellInfo   string
-	hudIn      float64 // how far the match screen's plates have come in, 0..1
+	hudIn      float64 // how far the match screen's top plate has come in, 0..1
+	hudLow     float64 // the plates at the bottom, which come once the commander has landed; to 1.2
 	demoPicked bool    // demoSetup has chosen what is selected
 	hover      hoverInfo
 
@@ -488,6 +489,9 @@ func (a *App) Run() {
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.hudIn = min(1, a.hudIn+frame/hudInTime)
+		if !a.curr.Landing.On {
+			a.hudLow = min(1.2, a.hudLow+frame/hudInTime)
+		}
 		a.frameDt = animStep(frame, paused || isOnline && a.net.stalled > late)
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)

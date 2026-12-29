@@ -7,8 +7,8 @@ import (
 )
 
 // demoTour (Config.DemoTour) goes from the main menu into a match by itself, for
-// recordings: the pointer visits the entries, a match is set up and started, and
-// the pause menu opens in it. Frames are 1/60 s with -record.
+// recordings: the pointer visits the entries, a match is set up and started, the
+// commander lands, and the pause menu opens. Frames are 1/60 s with -record.
 func (a *App) demoTour(frameNo int) {
 	if !a.cfg.DemoTour {
 		return
@@ -36,7 +36,11 @@ func (a *App) demoTour(frameNo int) {
 		a.menu.action = maPlay
 	case 285:
 		a.menu.action = maStart
-	case 520:
+	case 350:
+		if z, ok := landingZoneOf(a.curr.Landing, localPlayer); ok {
+			a.pending = append(a.pending, landCommand(localPlayer, z.Body, z.Spot))
+		}
+	case 560:
 		a.pause.screen = menuPause
 	}
 }
