@@ -21,6 +21,9 @@
 - **How the PM runs:** `docs/auto-manager.md` is the starting prompt; briefs in `docs/pm/`; `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts. Tell reviewers not to delete remote branches and to run `gh pr merge` as its own command.
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick deterministic smoke test; `-seeds 1-40 -ticks 40000` a fuller one.
 
+## Ihsan's notes from playing on Windows (2026-12-29)
+- [x] 9: a tutorial. *Done: six lessons in the main menu (`internal/lessons`, `client/tutorial*.go`).*
+
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
 - [x] internal/protocol: Command + Snapshot types (first draft of the contract)

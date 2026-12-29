@@ -14,9 +14,10 @@ const (
 	mmOff mainMenuScreen = iota // in a real game
 	mmMain
 	mmSetup
-	mmDesign // the planet designer (designer.go)
-	mmOnline // create or join a match (onlinemenu.go)
-	mmLobby  // in one, before it starts
+	mmDesign   // the planet designer (designer.go)
+	mmOnline   // create or join a match (onlinemenu.go)
+	mmLobby    // in one, before it starts
+	mmTutorial // the list of lessons (tutorialmenu.go)
 )
 
 // menuAction is a button clicked this frame, run at the start of the next.
@@ -35,8 +36,12 @@ const (
 	maOnline // main menu: Multiplayer
 	maCreate
 	maJoin
-	maReady // lobby: a guest is ready, or not any more
-	maCopy  // lobby: the join code to the clipboard
+	maReady     // lobby: a guest is ready, or not any more
+	maCopy      // lobby: the join code to the clipboard
+	maTutorial  // main menu: Tutorial
+	maLesson    // play mainMenu.lesson
+	maTutorPlay // after the last lesson: set up a match
+	maNoOffer   // the main menu needn't suggest it again
 )
 
 type mainMenu struct {
@@ -50,7 +55,8 @@ type mainMenu struct {
 	online    onlineUI   // onlinemenu.go
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
-	lit       [4]float32 // how bright each entry of the main menu is, 0..1
+	lit       [5]float32 // how bright each entry of the main menu is, 0..1
+	lesson    int        // maLesson: which
 }
 
 // top is the screen showing (mmOff when the menu is closed).
@@ -126,9 +132,16 @@ func (a *App) returnToMenu() {
 	}
 	a.leaveOnline()
 	localPlayer, playerNames = 1, nil
+	lesson := a.tut.on
+	if lesson {
+		a.parkLesson()
+	}
 	s, td := a.cfg.MenuBackground()
 	a.loadGame(s, td)
 	a.menu.reset(mmMain)
+	if lesson {
+		a.openLessons()
+	}
 	a.resetMenuView()
 }
 
@@ -147,6 +160,7 @@ func (a *App) menuFrame() {
 	a.menu.action = maNone
 	switch act {
 	case maPlay:
+		a.answerOffer()
 		a.menu.push(mmSetup)
 		a.menu.ui = newSetupUI()
 		a.menu.ui.systems = a.systems()
@@ -158,6 +172,7 @@ func (a *App) menuFrame() {
 	case maQuit:
 		a.quitMenu()
 	case maOnline, maCreate, maJoin, maReady, maCopy:
+		a.answerOffer()
 		a.onlineAction(act)
 	case maStart:
 		if a.menu.top() == mmLobby {
@@ -179,6 +194,16 @@ func (a *App) menuFrame() {
 		a.startView(!st.Spectate()) // G13: spectating only centers
 	case maReturn:
 		a.returnToMenu()
+	case maTutorial:
+		a.openLessons()
+	case maLesson:
+		a.startLesson(a.menu.lesson, false)
+	case maTutorPlay:
+		a.returnToMenu()
+		a.menu.reset(mmMain)
+		a.menu.action = maPlay
+	case maNoOffer:
+		a.answerOffer()
 	case maDesign:
 		a.openDesigner()
 	case maUse:
@@ -291,7 +316,7 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 var mainButtons = []struct {
 	label, note string
 	act         menuAction
-}{{"Play", "Against the computer", maPlay}, {"Multiplayer", "With friends, by join code", maOnline}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
+}{{"Play", "Against the computer", maPlay}, {"Multiplayer", "With friends, by join code", maOnline}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.
@@ -336,7 +361,7 @@ func (a *App) drawMainMenu() {
 	a.drawMenuMap(a.menuDisc())
 	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
-	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby"}[a.menu.top()]
+	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial"}[a.menu.top()]
 	size := int32(54 * k)
 	glowText(faceWide, head, sw/2-faceWidth(faceWide, head, size)/2, sh/5-int32(26*k), size, lightText, rl.Fade(lightCol, 0.5), max(int32(12*k), 4))
 	switch a.menu.top() {
@@ -344,6 +369,8 @@ func (a *App) drawMainMenu() {
 		a.drawOnlineScreen(sw, sh)
 	case mmLobby:
 		a.drawLobby(sw, sh)
+	case mmTutorial:
+		a.drawLessons(sw, sh)
 	default:
 		a.drawSetup(sw, sh)
 	}
@@ -351,7 +378,7 @@ func (a *App) drawMainMenu() {
 
 // drawReturnToMenu draws the game-over "Return to menu" button (G11).
 func (a *App) drawReturnToMenu() {
-	if a.cfg.MenuBackground == nil || a.pause.open() {
+	if a.cfg.MenuBackground == nil || a.pause.open() || a.tut.on {
 		return
 	}
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
