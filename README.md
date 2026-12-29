@@ -71,8 +71,10 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
   factories and titans once it is rich.
-- **Everything is made in code:** models, textures, planets, sounds and music are generated in Go when the game starts.
-  The only files in it are two free fonts.
+- **Everything you see is made in code:** models, textures and planets are generated in Go when the game starts. The only
+  files in it are two free fonts and the sound.
+- **Real sound:** real guns, rockets and explosions, several takes of each so that no shot comes twice in a row, and
+  orchestras that play quietly while you build and louder in battle. [Who recorded them](internal/client/sounds/SOURCES.md).
 - **Two looks.** High has soft shadows, glow and tall grass, Low is for weaker computers, and the first launch picks the
   one that fits yours. On an M5 Pro MacBook, battles of 1,000 units stay above 60 frames a second on both.
 

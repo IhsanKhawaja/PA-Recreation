@@ -505,9 +505,6 @@ func (a *App) Run() {
 		a.updateHover(alpha)
 		a.updateAudio(frame)
 		if modal {
-			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
-				a.play(sfxClick, 1)
-			}
 			a.pauseInput() // the menu is modal: no selection or orders
 		} else if a.menuOn() {
 			a.pressed = a.pressed[:0] // the main menu takes no game input
@@ -518,7 +515,9 @@ func (a *App) Run() {
 			}
 			a.lessonFrame(frame, a.pending[n:])
 			if len(a.pending) > n {
-				a.play(sfxAck, 1) // unit acknowledgement
+				if !touched.on { // an order's button clicks already
+					a.play(sfxAck, 1) // unit acknowledgement
+				}
 				a.addPulses(a.pending[n:])
 			}
 		}
@@ -822,12 +821,14 @@ func (a *App) draw(alpha float64) {
 		a.drawBars()
 	}
 	inMenus = a.menuOn()
+	touched.on = false
 	hudK = hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
 	if a.menuOn() {
 		a.drawMainMenu()  // mainmenu.go (G11)
 		a.drawTrial()     // firstquality.go
 		a.drawPauseMenu() // Settings, opened from the menu
 		a.drawCursor()
+		a.touchSounds() // uisound.go
 		a.endDrawing()
 		return
 	}
@@ -849,5 +850,6 @@ func (a *App) draw(alpha float64) {
 	a.drawOnline()        // onlinehud.go
 	a.drawPauseMenu()     // pausemenudraw.go: on top of everything
 	a.drawCursor()
+	a.touchSounds() // uisound.go
 	a.endDrawing()
 }
