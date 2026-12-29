@@ -765,7 +765,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TT-4): the computer opponents build none of it, and leave structures in orbit alone.
   - [x] **TT-5: bots that heal, and gas rigs** 👁. The Welder and the Overhauler go with the army and heal what is damaged around them, by
     themselves and on the way (`Def.Tends`). The Gas Rig makes metal and energy over gas giants, which gave nothing before.
-    - [ ] Follow-up (TT-5): the computer opponents build neither.
+    - [x] Follow-up (TT-5): the computer opponents take Welders along (AI-9).
+    - [ ] Follow-up (TT-5): they build neither the rigs over gas giants nor the other units that heal.
   - [x] **TT-8: power and area attack** 🔒 (`CmdPower`, `UnitState.Off`, `CmdAttack` with a circle): semicolon or the button switches
     fabricators, factories, radars, jammers and teleporters off and on; A and a drag clears a circle.
   - [x] **TT-9: mines, the Slinger and the Unit Cannon** 🔒👁 (`ProjectileState.Cargo`, `UnitState.Held`, `RallyBody`; `docs/PA_UNITS.md`,

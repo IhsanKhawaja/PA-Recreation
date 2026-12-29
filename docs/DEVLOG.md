@@ -1919,3 +1919,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Income as the only difference: against a normal one, easy lost 10 of 10 matches (8 minutes on average), hard won 9 of 10 and extreme 10 of 10 (11 minutes).
 - **What went wrong:** The product of income and factor could be fused into the next sum on some computers; the test against that caught it.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-29 06:55 — Computer players take healers along (AI-9)
+- **Session/branch:** ai/healers (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans).
+- **What was built:** The computer players make Welders and send them after their armies.
+- **What worked:** Following is enough, since the unit heals by itself. Against the same AI without them it won 32 of 60 matches, so they cost it nothing, and all matches ended.
+- **What went wrong:** Welders are slow and fragile: about eleven are made in a match, most of them to replace lost ones.
+- **How I steered / corrected the agent:** —
