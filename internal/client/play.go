@@ -244,11 +244,10 @@ func (p *playRun) heard(id sfxID, vol float64) {
 	}
 }
 
-// playDraws reports whether this frame is drawn: the menus always (their
-// buttons work while they are drawn), the match only for the film or a picture.
+// playDraws reports whether this frame is drawn: for the film, or for a picture.
 func (a *App) playDraws() bool {
 	p := a.pl
-	if p.want || p.Out == "" && (a.menuOn() || a.pause.open() || a.curr.GameOver) {
+	if p.want {
 		return true
 	}
 	return p.Out != "" && a.frameNo >= p.From && (a.frameNo-p.From)%p.Every == 0
