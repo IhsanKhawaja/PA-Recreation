@@ -27,14 +27,15 @@ const TickDT = 1.0 / TickRate
 // Config sets up a new World.
 type Config struct {
 	Seed          uint64
-	PlanetRadius  float64 // base radius of the home planet
-	Subdiv        int     // icosphere subdivision level (used when Freq is 0)
-	Freq          int     // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The satellites use less (satFreq).
-	WaterFraction float64 // fraction of cells below sea level, 0..1
-	MetalSpots    int     // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
-	Players       int     // number of players (IDs 1..Players)
-	Teams         []uint8 // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
-	StartMetal    float64 // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
+	PlanetRadius  float64   // base radius of the home planet
+	Subdiv        int       // icosphere subdivision level (used when Freq is 0)
+	Freq          int       // home planet's geodesic frequency: 10·Freq²+2 cells (T1); 0 = use Subdiv. The satellites use less (satFreq).
+	WaterFraction float64   // fraction of cells below sea level, 0..1
+	MetalSpots    int       // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
+	Players       int       // number of players (IDs 1..Players)
+	Teams         []uint8   // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
+	Income        []float64 // what the players' metal and energy makers make, times the usual, in ID order; nil = 1 for all
+	StartMetal    float64   // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
 
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
 	// its own terrain from a seed-derived RNG, in a circular orbit around
@@ -237,13 +238,14 @@ func New(cfg Config) *World {
 // Config returns the configuration the world was created with.
 func (w *World) Config() Config { return w.cfg.clone() }
 
-// clone is cfg with a Planet and Moons of its own.
+// clone is cfg with nothing in it shared.
 func (cfg Config) clone() Config {
 	if cfg.Planet != nil {
 		p := *cfg.Planet
 		cfg.Planet = &p
 	}
 	cfg.Moons = slices.Clone(cfg.Moons)
+	cfg.Teams, cfg.Income = slices.Clone(cfg.Teams), slices.Clone(cfg.Income)
 	return cfg
 }
 

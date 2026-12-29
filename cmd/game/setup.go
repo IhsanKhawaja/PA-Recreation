@@ -74,6 +74,7 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	useSystem(&cfg, st.System()) // PD-2; not -planet's, which is for the match the flags start
 	cfg.Players = st.Players()
 	cfg.Teams, _ = st.PlayerTeams()
+	cfg.Income = st.Incomes()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once
 	return cfg

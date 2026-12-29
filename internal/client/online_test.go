@@ -69,7 +69,7 @@ func TestLargestSystemTravels(t *testing.T) {
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
 	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":5}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,3,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,3,0,0]}`, `{"Planets":2,"Levels":[0,4,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
@@ -161,19 +161,20 @@ func TestLobbyLists(t *testing.T) {
 	l := netplay.Lobby{}
 	l.Slots[0] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "A", Ready: true}
 	l.Slots[2] = netplay.Slot{Kind: netplay.SlotAI}
-	u.show(l)
-	if d := u.slots[2]; d.Options[d.Sel] != "AI" {
+	levels := [MaxSlots]uint8{0, 0, 2}
+	u.show(l, levels)
+	if d := u.slots[2]; d.Options[d.Sel] != "Hard AI" {
 		t.Error(d.Options, d.Sel)
 	}
 	for i, o := range u.slots[1].Options { // what a choice says is what it does
-		u.pick(1, i)
-		if u.setSlot != 1 || slotState(netplay.Slot{Kind: u.setSlotK}) != o {
+		ai := u.pick(1, i)
+		if u.setSlot != 1 || slotState(netplay.Slot{Kind: u.setSlotK}, u.setLevel) != o || ai != (i > 1) {
 			t.Errorf("%q does %v", o, u.setSlotK)
 		}
 	}
 	u.slots[1].open()
 	l.Slots[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "B"}
-	u.show(l)
+	u.show(l, levels)
 	if u.slots[1].Open {
 		t.Error("the list is still open over somebody who came in")
 	}
@@ -199,7 +200,7 @@ func TestLobbyKeepsTheSetup(t *testing.T) {
 	st := defaultSetup()
 	was := st.Slots
 	l := u.layout(1280, 800)
-	ui.lobby.show(netplay.Lobby{})
+	ui.lobby.show(netplay.Lobby{}, st.Levels)
 	click := func(r wRect) menuAction {
 		return u.update(&st, l.seed, wInput{MouseX: r.X + 5, MouseY: r.Y + 5, Pressed: true, Down: true})
 	}

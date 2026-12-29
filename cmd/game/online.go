@@ -36,12 +36,17 @@ func onlineConfig(st client.GameSetup) sim.Config {
 	return cfg
 }
 
-// withTeams gives each player the team of their slot.
-func withTeams(cfg sim.Config, st client.GameSetup, players []netplay.Player) sim.Config {
-	cfg.Teams = make([]uint8, len(players))
+// withSlots gives each player the team of their slot, and a computer player its
+// income.
+func withSlots(cfg sim.Config, st client.GameSetup, players []netplay.Player) sim.Config {
+	cfg.Teams, cfg.Income = make([]uint8, len(players)), make([]float64, len(players))
 	for i, p := range players {
+		cfg.Income[i] = 1
 		if p.Slot >= 0 && p.Slot < len(st.Teams) {
 			cfg.Teams[i] = st.Teams[p.Slot]
+			if p.AI {
+				cfg.Income[i] = st.IncomeOf(p.Slot)
+			}
 		}
 	}
 	return cfg
@@ -55,7 +60,7 @@ func (g again) Step(turn []protocol.Command) { g.PlayTurn(turn) }
 // matchAgain is Config.Replay: the match of st as it began, without fog of war.
 func matchAgain(st client.GameSetup, players []netplay.Player, useAI, sun bool) (client.Sim, []protocol.TerrainData) {
 	if len(players) > 0 {
-		g := netmatch.Again(players, withTeams(onlineConfig(st), st, players), nil)
+		g := netmatch.Again(players, withSlots(onlineConfig(st), st, players), nil)
 		return again{g}, g.Terrain
 	}
 	w, g, td := newMatch(setupConfig(st, sun), useAI)
@@ -124,7 +129,7 @@ func setupOnline(cfg *client.Config) {
 		cfg.RecordTicks = append(cfg.RecordTicks, [2]uint64{a, b})
 	}
 	cfg.OnlineGame = func(c *netplay.Client, begin netplay.Start, st client.GameSetup) (client.OnlineSim, []protocol.TerrainData) {
-		m := netmatch.New(c, begin, withTeams(onlineConfig(st), st, begin.Players), nil)
+		m := netmatch.New(c, begin, withSlots(onlineConfig(st), st, begin.Players), nil)
 		g := onlineGame{fogView{m, m, m.You}, m, nil}
 		if *onlineAuto {
 			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}

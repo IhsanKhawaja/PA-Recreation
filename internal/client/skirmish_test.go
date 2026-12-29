@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -81,23 +82,24 @@ func TestSetupScreenMouse(t *testing.T) {
 	pick(&u.size, 2)
 	pick(&u.planets, 0)
 	pick(&u.metal, 1)
-	pick(&u.slots[3], 0)
+	pick(&u.slots[3], 3)
 	if st.Size != 2 || st.Planets != 1 || st.Metal != 1 || st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) {
 		t.Fatalf("after picking: %+v", st)
 	}
-	if u.slots[2].Sel != 0 {
+	if got := st.Incomes(); !slices.Equal(got, []float64{1, 1, 1, aiLevels[3].income}) {
+		t.Errorf("player 4 is an extreme AI, and they make %v", got)
+	}
+	if u.slots[2].Sel != 1 {
 		t.Error("player 3's control does not show the AI that player 4 added")
 	}
-	pick(&u.slots[2], 1)
+	pick(&u.slots[2], 4)
 	pick(&u.slots[0], 1)
 	if st.Slots != slots(SlotAI, SlotAI) || !st.Spectate() {
 		t.Errorf("after emptying player 3 and watching: %v", st.Slots)
 	}
-	// Player 2 has no choice: a click there does nothing.
-	r := u.slots[1].R
-	u.update(&st, l.seed, click(r.X+5, r.Y+5))
-	if u.openDropdown() != nil || u.slots[1].Open {
-		t.Error("player 2's box opened a list")
+	pick(&u.slots[1], 0)
+	if st.Slots != slots(SlotAI, SlotAI) || st.Levels[1] != 1 || !slices.Equal(st.Incomes(), []float64{1, aiLevels[1].income}) {
+		t.Errorf("an easy player 2: %v, levels %v, incomes %v", st.Slots, st.Levels, st.Incomes())
 	}
 	if act := u.update(&st, l.seed, click(u.start.R.X+5, u.start.R.Y+5)); act != maStart {
 		t.Errorf("Start: action %v", act)
@@ -147,7 +149,7 @@ func TestSetupLayoutFits(t *testing.T) {
 		u.systems = append(u.systems, u.systems...) // as if some were saved
 		u.show(&st)
 		l := u.layout(int32(w), int32(h))
-		rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R, u.slots[1].R}
+		rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R}
 		for _, d := range u.dropdowns() {
 			rs = append(rs, d.d.R)
 			if b := d.d.ListRect(); b.Y+b.H > float32(h) {

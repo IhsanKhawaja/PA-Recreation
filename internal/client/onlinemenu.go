@@ -49,6 +49,7 @@ type lobbyUI struct {
 	ready    Button
 	setSlot  int // the slot changed this frame, 0 = none
 	setSlotK netplay.SlotKind
+	setLevel uint8 // of an AI
 }
 
 func newOnlineUI() onlineUI {
@@ -326,46 +327,61 @@ func (a *App) beginOnline(begin netplay.Start) {
 // ---------------------------------------------------------------- the lobby
 
 // slotOptions is what the host can do with a slot, and which of it is so.
-func slotOptions(s netplay.Slot) (options []string, sel int) {
+// level is an AI's.
+func slotOptions(s netplay.Slot, level uint8) (options []string, sel int) {
 	if s.Kind == netplay.SlotPlayer {
-		return []string{slotState(s), "Remove"}, 0
+		return []string{slotState(s, 0), "Remove"}, 0
 	}
-	return []string{"Open", "Closed", "AI"}, int(s.Kind)
+	options, sel = []string{"Open", "Closed"}, int(s.Kind)
+	for i, l := range levelOrder {
+		options = append(options, aiLevels[l].name)
+		if s.Kind == netplay.SlotAI && l == level {
+			sel = 2 + i
+		}
+	}
+	return options, sel
 }
 
 // slotState is the words for a slot that can't be changed here.
-func slotState(s netplay.Slot) string {
+func slotState(s netplay.Slot, level uint8) string {
 	switch {
 	case s.Kind == netplay.SlotOpen:
 		return "Open"
 	case s.Kind == netplay.SlotClosed:
 		return "Closed"
 	case s.Kind == netplay.SlotAI:
-		return "AI"
+		return aiLevels[level].name
 	case s.Ready:
 		return "Ready"
 	}
 	return "Not ready"
 }
 
-// show makes the host's lists show l.
-func (u *lobbyUI) show(l netplay.Lobby) {
+// show makes the host's lists show l, with levels for the computer players.
+func (u *lobbyUI) show(l netplay.Lobby, levels [MaxSlots]uint8) {
 	for i := 1; i < MaxSlots; i++ {
 		d := &u.slots[i]
 		if l.Slots[i].Kind != u.kinds[i] && (d.Open || l.Slots[i].Kind == netplay.SlotPlayer) {
 			d.Open = false // somebody came or went under it
 		}
 		u.kinds[i] = l.Slots[i].Kind
-		d.Options, d.Sel = slotOptions(l.Slots[i])
+		d.Options, d.Sel = slotOptions(l.Slots[i], levels[i])
 	}
 }
 
-// pick is option o of slot i's list picked.
-func (u *lobbyUI) pick(i, o int) {
-	u.setSlot, u.setSlotK = i, netplay.SlotKind(o)
+// pick is option o of slot i's list picked. It reports whether that is an AI,
+// of setLevel.
+func (u *lobbyUI) pick(i, o int) (ai bool) {
+	u.setSlot, u.setSlotK = i, netplay.SlotKind(min(o, int(netplay.SlotAI)))
 	if u.kinds[i] == netplay.SlotPlayer {
 		u.setSlotK = netplay.SlotClosed // so that they don't come straight back
+		return false
 	}
+	if u.setSlotK == netplay.SlotAI {
+		u.setLevel = levelOrder[o-int(netplay.SlotAI)]
+		return true
+	}
+	return false
 }
 
 // updateGuest runs one frame of a guest's two buttons.
@@ -407,7 +423,7 @@ func (a *App) drawLobby(sw, sh int32) {
 	lu.copy.R = wRect{strip.X + 420, strip.Y + 7, 90, 36}
 	if host {
 		st = &a.menu.setup
-		lu.show(l)
+		lu.show(l, st.Levels)
 		if code != "" && u.openDropdown() == nil && lu.copy.Update(in, false).Fired {
 			act = maCopy
 		}
@@ -509,7 +525,7 @@ func (a *App) drawLobby(sw, sh int32) {
 		case host:
 			drawDropdown(&lu.slots[i], u.focus.Cur == lobbyFocus(i))
 		default:
-			plain(r, slotState(sl), lightDim)
+			plain(r, slotState(sl, st.Levels[i]), lightDim)
 		}
 	}
 	if host {
