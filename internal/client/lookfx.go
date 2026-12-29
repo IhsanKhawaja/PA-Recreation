@@ -168,6 +168,7 @@ type lookFX struct {
 	shots    map[protocol.ProjectileID]shotInfo
 	mats     []rl.Matrix
 	order    []fxOrder
+	keys     []uint64
 	sheets   []rl.Matrix // the large marks on the ground
 	high     []rl.Matrix // what is above the clouds, when the camera is below them
 	cover    []float64   // how much of the window each large puff covers
@@ -181,6 +182,11 @@ type lookFX struct {
 type fxOrder struct {
 	d float32
 	m rl.Matrix
+}
+
+// farFirst is a key that sorts what is d away and the i-th of its list far to near.
+func farFirst(d float32, i int) uint64 {
+	return uint64(math.Float32bits(max(4e5-d, 0)))<<32 | uint64(uint32(i))
 }
 
 func newLookFX(q Quality) *lookFX {
@@ -1131,12 +1137,20 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 	up := right.Cross(fwd)
 	tall := math.Tan(float64(cam.Fovy) * math.Pi / 360)
 	wide := tall * float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	var last protocol.BodyID // the body looked up last: they come in long rows
+	at := a.bodyPos(last, alpha)
+	bodyAt := func(b protocol.BodyID) mathx.Vec3 {
+		if b != last {
+			last, at = b, a.bodyPos(b, alpha)
+		}
+		return at
+	}
 	clouds := 0.0 // how many times over large clouds of smoke and fire cover the window
 	f.cover = f.cover[:0]
 	for i := range f.puffs {
 		p, c := &f.puffs[i], 0.0
 		if p.kind <= fxFire && p.age >= 0 {
-			d := a.bodyPos(p.body, alpha).Add(p.p).Sub(pos)
+			d := bodyAt(p.body).Add(p.p).Sub(pos)
 			c = windowShare(d.Dot(right), d.Dot(up), d.Dot(fwd), p.sizeNow(), wide, tall)
 			c *= smoothstep(largePuff, 3*largePuff, c)
 			clouds += c
@@ -1179,24 +1193,21 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 			}
 			alpha01 *= k
 		}
-		put(fxMatrix(p.kind, a.bodyPos(p.body, alpha).Add(p.p), axis, size, p.turn, p.col, alpha01, float32(t), p.seed, float32(p.floor)), p.kind >= fxRing)
+		put(fxMatrix(p.kind, bodyAt(p.body).Add(p.p), axis, size, p.turn, p.col, alpha01, float32(t), p.seed, float32(p.floor)), p.kind >= fxRing)
 	}
 	for _, m := range f.mats {
 		put(m, false)
 	}
-	slices.SortFunc(f.order, func(x, y fxOrder) int {
-		switch {
-		case x.d > y.d:
-			return -1
-		case x.d < y.d:
-			return 1
-		}
-		return 0
-	})
+	f.keys = f.keys[:0]
+	for i := range f.order {
+		f.keys = append(f.keys, farFirst(f.order[i].d, i))
+	}
+	slices.Sort(f.keys)
 	f.mats, f.high, f.sheets = f.mats[:0], f.high[:0], f.sheets[:0]
 	ceiling, show := a.look.clouds(a, alpha)
 	center := a.bodyPos(a.focus, alpha)
-	for _, o := range f.order {
+	for _, key := range f.keys {
+		o := &f.order[uint32(key)]
 		if k := fxKind(o.m.M12); (k == fxRing || k == fxScorch || k == fxWave) && o.m.M3 > sheetSize {
 			f.sheets = append(f.sheets, o.m)
 			continue

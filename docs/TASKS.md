@@ -798,3 +798,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   mech's feet rotate as other legs push it forward"; "add plenty of settings for these and all visual effect changes").
   - [x] 👁 **Weight** (`sim/weight.go`, `docs/PA_UNITS.md`, "Weight"): speeding up, braking, and hulls that take time to turn.
     - [ ] Follow-up: land units drive right along the foot of a cliff; staying a hull's width away needs its own balance run.
+  - [x] **Less work per frame**: poses only for what is seen, matrices once, faster ground lookups and particle sorting.

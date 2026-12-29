@@ -1,9 +1,6 @@
 package client
 
 import (
-	"cmp"
-	"slices"
-
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -38,7 +35,8 @@ func (a *App) ground(body protocol.BodyID, dir mathx.Vec3) (float64, bool) {
 
 // viewOf finds unit id among this frame's unit views, which are sorted by ID.
 func (a *App) viewOf(id protocol.EntityID) (int, bool) {
-	return slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+	i := findView(a.units, id)
+	return i, i >= 0
 }
 
 // unitLocal is a targetFunc over this frame's unit views: the planet-local

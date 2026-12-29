@@ -30,12 +30,12 @@ type unitView struct {
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
-	speed    float64  // world units/s
-	climb    float64  // aircraft: how fast it gains height over the ground, world units/s
-	turn     float64  // heading change, rad/s, + = right
-	backward bool     // moving against its heading (a strafing bot backing off): legs cycle in reverse
-	animated bool     // pose applies (false: drawn at rest)
-	pose     animPose // per-group transforms and effects
+	speed    float64   // world units/s
+	climb    float64   // aircraft: how fast it gains height over the ground, world units/s
+	turn     float64   // heading change, rad/s, + = right
+	backward bool      // moving against its heading (a strafing bot backing off): legs cycle in reverse
+	animated bool      // pose applies (false: drawn at rest)
+	pose     *animPose // per-group transforms and effects, in animState.poses
 }
 
 // interpolateUnits builds this frame's unit views, lerping each unit between
@@ -101,6 +101,13 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 	}
 }
 
+// cullKey is what cullUnits' work depends on within a frame.
+type cullKey struct {
+	cam   camView
+	focus protocol.BodyID
+	units int
+}
+
 // cullUnits marks the units that cannot be seen from the camera: behind it,
 // outside its cone or past the planet's horizon.
 func (a *App) cullUnits(alpha float64) {
@@ -108,6 +115,11 @@ func (a *App) cullUnits(alpha float64) {
 		return
 	}
 	cam := a.camView()
+	if key := (cullKey{cam, a.focus, len(a.units)}); a.culled == key { // done already, before the poses (Run)
+		return
+	} else {
+		a.culled = key
+	}
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	for i := range a.units {
 		v := &a.units[i]

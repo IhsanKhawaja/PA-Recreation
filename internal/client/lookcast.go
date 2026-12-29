@@ -3,6 +3,9 @@ package client
 import (
 	"math"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -67,7 +70,51 @@ func (m *sunMap) off(s *sunMaps, p mathx.Vec3) float64 {
 func (m *sunMap) holds(s *sunMaps, p mathx.Vec3, r float64) bool { return m.off(s, p)-r < m.half }
 
 // castsFar reports whether it must be in the wide map: part of its shadow
-// may fall where the tight map does not have the only word.
+// may fall where the tight map does not have the only word, now or in the next
+// frame, when the camera has moved a little and the map is used again.
 func (s *sunMaps) castsFar(p mathx.Vec3, r float64) bool {
-	return s.wide.holds(s, p, r) && s.near.off(s, p)+r+sunMapReach*s.wide.texel() > sunMapCore*s.near.half
+	return s.wide.holds(s, p, r) && s.near.off(s, p)+r+sunMapReach*s.wide.texel() > sunMapCore*s.near.half-2*farMoved*s.wide.half
+}
+
+// farShadows is the wide shadow map as it was last drawn. Its shadows lie far
+// from what the player looks at, and nothing there moves far in a
+// frame, so it is drawn every second frame only while the camera is calm.
+type farShadows struct {
+	drawn  bool // there is one, and it is from the frame before
+	kept   bool // this frame uses it again
+	casts  sunMaps
+	body   protocol.BodyID
+	planet mathx.Vec3 // where that was
+	vp     rl.Matrix
+}
+
+const (
+	farMoved = 0.004    // the camera's focus may be this far from the map's, in half widths
+	farSized = 0.02     // and the map this much larger or smaller than it should be
+	farSun   = 1 - 1e-7 // cosine of how far the sun may have turned
+)
+
+// keep reports whether the map does for now's frame too, with the planet at
+// planet, and puts it in now if so.
+func (f *farShadows) keep(now *sunMaps, body protocol.BodyID, planet mathx.Vec3) bool {
+	f.kept = false
+	if !f.drawn || f.body != body {
+		return false
+	}
+	f.drawn = false // the next frame draws it again
+	by := planet.Sub(f.planet)
+	was := f.casts.wide
+	was.center = was.center.Add(by)
+	if f.casts.to.Dot(now.to) < farSun || math.Abs(was.half/now.wide.half-1) > farSized || was.center.Dist(now.wide.center) > farMoved*was.half {
+		return false
+	}
+	now.wide, f.kept = was, true
+	f.vp = rl.MatrixMultiply(rl.MatrixTranslate(float32(-by.X), float32(-by.Y), float32(-by.Z)), f.vp) // it goes with its planet
+	f.planet = planet
+	return true
+}
+
+// took notes that the map was drawn for casts, with the sun's view vp.
+func (f *farShadows) took(casts sunMaps, body protocol.BodyID, planet mathx.Vec3, vp rl.Matrix) {
+	*f = farShadows{drawn: true, casts: casts, body: body, planet: planet, vp: vp}
 }
