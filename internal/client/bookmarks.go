@@ -95,11 +95,13 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 	switch kind {
 	case markSaveSpot:
 		m.spots[slot] = a.spot()
+		a.lessonDid(didSaveSpot)
 		return fmt.Sprintf("View %d saved", name), true
 	case markGoSpot:
 		if !m.spots[slot].saved {
 			return fmt.Sprintf("No view %d yet: Shift+%d saves one", name, name), false
 		}
+		a.lessonJump(m.spots[slot])
 		a.goTo(m.spots[slot])
 		return fmt.Sprintf("View %d", name), true
 	}
@@ -112,6 +114,7 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 			return "Select units first, then save them", false
 		}
 		m.groups[slot] = slices.Clone(a.input.sel)
+		a.lessonDid(didSaveGroup)
 		return fmt.Sprintf("Group %d saved: %s", name, countOf(len(a.input.sel), a.input.sel, a.curr.Units, a.catalog)), true
 	case markSelect:
 		if len(m.groups[slot]) == 0 {
@@ -125,6 +128,7 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 		in.sel = slices.Clone(m.groups[slot])
 		in.placing, in.dragging = "", false // what was armed was for the others
 		in.setMode(modeNone)
+		a.lessonDid(didPickGroup)
 		return fmt.Sprintf("Group %d: %s", name, countOf(len(in.sel), in.sel, a.curr.Units, a.catalog)), true
 	}
 	return "", false

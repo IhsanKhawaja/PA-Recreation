@@ -122,7 +122,7 @@ func (in *inputState) enterSpectator() {
 	in.dropLine()
 	in.setMode(modeNone)
 	in.del.cancel()
-	in.menuOpen, in.placing, in.placeShown = false, "", false
+	in.menuOpen, in.placing, in.placeShown, in.build = false, "", false, buildDrag{}
 	in.roles = roles{}
 	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
 	in.selGroups, in.selRows = in.selGroups[:0], in.selRows[:0]
@@ -158,7 +158,7 @@ func (a *App) drawGameOver() {
 	center(faceBold, strings.ToUpper(b.title), bandY+20, 72, mixColor(b.col, rl.White, 0.25))
 	center(faceBody, b.sub, bandY+104, 22, rl.RayWhite)
 	drawKillTally(gameOverKills(a.curr), int32(mid), bandY+136, 20)
-	center(faceBody, gameOverHint(a.canRestart(), a.keys), bandY+166, 18, armorDim)
+	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.keys), bandY+166, 18, armorDim)
 }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap

@@ -1738,7 +1738,21 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** "Keep north up" had been this log's idea of a fix, made the default although Ihsan had asked for camera spots instead. The seas were simply never drawn in that view. Zooming handed over to any planet within 5.25 radii of the way, so the large home planet caught the camera on its way to a moon. Going out again while the view was still coming in threw the camera to the sun. The first exact drag leapt by 24 degrees near mountains, where the ray to a far slope passes under the held height twice; only the log showed it. raylib has no true exclusive full screen, so there is none in the list.
 - **How I steered / corrected the agent:** Ihsan: "I explicitly said not to do that and the solution i provided was to add the camera saving features."
 
-## 2026-12-29 02:30 — Recorded sounds and real music
+## 2026-12-29 02:15 — Turned buildings and lines of them
+- **Session/branch:** client/build-lines (cloud thread)
+- **What was built:** With a structure picked, holding the left button turns it toward the mouse, and dragging farther makes a line of them, all queued. A build order now says which way the building faces, over the network too, so copies from before this can't join a match with newer ones.
+- **What worked:** Everything the facing should change already read the unit's heading (factory exits, wrecks, remembered enemy buildings, turrets at rest), so the simulation needed ten lines. A test drags lines of every building over three planets and checks that the simulation takes exactly the spots the preview shows as free.
+- **What went wrong:** Factories in a tight line would have made their tanks inside the next factory, so those stand farther apart. The preview of a building nobody turned had always faced another way than the building that came out of it.
+- **How I steered / corrected the agent:** Ihsan described both gestures and why they don't get in each other's way: close to the building it turns, farther out it is a line.
+
+## 2026-12-29 02:30 — A tutorial
+- **Session/branch:** client/tutorial (cloud thread)
+- **What was built:** Six short lessons, from turning the planet to winning a small match, on a Tutorial entry of the main menu. Every step waits for the real action and shows where: a ring on the ground, a frame on a button, an arrow to what is off the screen, a mouse with the right button lit. Steps can be skipped, lessons left and gone on with, and a new player is offered them once.
+- **What worked:** Steps that don't follow a script. Each says what to do next from the match as it is, so whoever does something else first is simply told how to go on. That made it testable too: a pretend player follows the texts without a window, and after hundreds of random wrong moves it still finished every lesson.
+- **What went wrong:** The random player found three places to get lost. An army split in two sent the camera back and forth between its halves for ever; an unfinished launcher left the lesson waiting for a lander; and a view saved from space didn't count as one to jump back to. Playing with a real mouse then found that the lander hangs above the camera's head at the usual height.
+- **How I steered / corrected the agent:** Ihsan asked for a tutorial in one line, among ten notes from his first evening on Windows, and left the shape open.
+
+## 2026-12-29 03:00 — Recorded sounds and real music
 - **Session/branch:** client/natural-sounds (cloud thread)
 - **What was built:** Every generated sound is gone. In its place are recordings of real tank guns, howitzers, rockets, machine guns and demolitions, three to eight takes of each weapon and explosion. A mixer picks the take, never the last one again, and varies pitch and loudness a little; far away only the rumble arrives. Nine pieces played by orchestras follow the match: calm ones in peace, louder ones when shooting starts. Buttons have a new click and a soft sound when the mouse comes over them.
 - **What worked:** Keeping the choice of sounds apart from raylib, so tests can listen to a staged battle: how many sounds, how many at once, whether one repeats. Recording what the game really plays on a virtual sound card showed that nothing clips and that the music was far too quiet beside the guns.

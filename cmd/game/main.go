@@ -320,6 +320,7 @@ func main() {
 			return playerView(g, *fog && !spectate), td
 		},
 		MenuBackground: menuBattle,
+		Lesson:         func(id string) client.LessonMatch { return lessonMatch(id, *fog) }, // tutorial.go
 		PreviewPlanet: func(st client.GameSetup, body protocol.BodyID) func() (protocol.TerrainData, error) {
 			cfg := setupConfig(st, *sun) // reads flags that NewGame changes
 			if body > 1 {

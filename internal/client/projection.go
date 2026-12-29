@@ -265,7 +265,7 @@ type menuItem struct {
 // orbit of its own.
 func mainItems(sw, sh float64) []menuItem {
 	k := hudScaleFor(sw, sh)
-	spots := []pt2{{520, -80}, {484, 60}, {466, 186}, {470, 300}}
+	spots := []pt2{{540, -128}, {498, 6}, {474, 140}, {466, 258}, {474, 362}}
 	out := make([]menuItem, len(mainButtons))
 	for i := range out {
 		x, y := spots[i].x*k, sh/2+spots[i].y*k
@@ -392,6 +392,9 @@ func (a *App) drawMainScreen() menuAction {
 				act = b.act
 			}
 		}
+	}
+	if got := a.drawOffer(); got != maNone { // tutorialmenu.go
+		act = got
 	}
 	title := int32(math.Round(104 * k))
 	glowText(faceWide, "ORBITFALL", int32(100*k), int32(sh/2-438*k), title, rl.NewColor(242, 255, 252, 255), rl.Fade(lightCol, 0.6), max(int32(20*k), 6))

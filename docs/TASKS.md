@@ -21,6 +21,9 @@
 - **How the PM runs:** `docs/auto-manager.md` is the starting prompt; briefs in `docs/pm/`; `scripts/pm/refresh.sh <branch>` merges main into a PR branch and resolves doc-only conflicts. Tell reviewers not to delete remote branches and to run `gh pr merge` as its own command.
 - **How to verify anything:** the done checks in `docs/WORKFLOW.md`. `go run ./cmd/simbench -ai 1,2 -ticks 6000` is a quick deterministic smoke test; `-seeds 1-40 -ticks 40000` a fuller one.
 
+## Ihsan's notes from playing on Windows (2026-12-29)
+- [x] 9: a tutorial. *Done: six lessons in the main menu (`internal/lessons`, `client/tutorial*.go`).*
+
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
 - [x] internal/protocol: Command + Snapshot types (first draft of the contract)
@@ -718,3 +721,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Window mode: windowed, borderless windowed, and on Windows fullscreen.
     - [ ] Follow-up: try borderless on a real Windows computer with two monitors; it was only tried with Wine.
   - [x] Scrolling in goes to the planet under the cursor, else the one nearest the middle, also out of the planet view.
+- **Building** (Ihsan, 2026-12-29: "buildings should be able to rotate", "it should que a line of that building rotated towards the mouse").
+  - [x] 👁 🔒 **Buildings turn with the mouse** (`Command.Facing`): press fixes the spot, the front follows the mouse until the button comes up. Factories let their units out at the front.
+  - [x] 👁 **Lines of buildings**: drag farther than one building. Blocked spots are left out, extractors take the metal spots along the way, Shift queues.
+    - [ ] Follow-up: the AI doesn't turn its buildings.
+    - [ ] Follow-up: several builders all follow the whole line; they could share it out.

@@ -41,6 +41,7 @@ imports raylib, the client or the AI.
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body, `-bodies 4` all of them (MP-1). | sim, defs, ai |
 | `internal/netplay` | Matches over the network: messages, the host's lobby and clock, a player's end (see Multiplayer). Knows `net.Conn` and `protocol`, not the sim. | protocol |
 | `internal/netmatch` | Plays a `netplay` match with the real sim and AI, and `Check`, which tells different versions of the game apart. | netplay, sim, ai, defs |
+| `internal/lessons` | The matches the tutorial is played in: a `sim.World` with something already on it and a script for the opponent. | sim, defs, protocol |
 | `internal/meet` | The meeting point: join codes, introductions, and passing encrypted bytes on. Standard library only, with a small WebSocket of its own. | none |
 | `internal/nostr` | Short messages through public Nostr relays, several at once, with its own Schnorr signatures. `nostrtest` is a pretend relay. | meet (its WebSocket) |
 | `internal/connect` | A connection between two players' games, by join code (public relays, or a meeting point) or by address, always TLS 1.3. | nostr, meet, Pion (ice, sctp) |
@@ -137,7 +138,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
-  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site). Where only an enemy
+  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site, and `Command.Facing` laid along the ground there, `placement.Facing`). Where only an enemy
   structure is in the way that the player has never seen, the order stands: refusing it would give the enemy away. The builder drops it
   as soon as its side sees the structure, and the client says why (`siteTaken` in `alerts.go`). Queue/Cancel
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
@@ -181,6 +182,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes
   from. `formationAssign` decides who goes where: units in line order, then swaps while the sum of squared ways gets
   shorter. The result is one ordinary `CmdMove` or `CmdAttackMove` per unit, so the sim knows nothing about lines.
+- **Turned buildings and build lines (client/buildline.go):** pressing the left button with a structure picked starts a
+  `buildDrag`, which fixes the spot. `placeEnv.buildLine` gives the sites each frame: one turned toward the cursor, or from
+  `lineStep` on a line of them along the great circle to it, each judged by `placement.Check` like a single one. Releasing sends one
+  `CmdBuild` with a `Facing` per good site, the later ones with `Append`; the sim knows nothing about lines. `lineStep` leaves room between factories
+  for what comes out at their front (`spawnFromFactory`). Structures are circles to movement and placement, so a
+  facing changes neither. `Order.Facing` is hashed only where it is set, and the network format carries it (`netplay.Version` 3).
 - **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
   (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
   target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
@@ -1328,6 +1335,29 @@ about 2 KB.
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
 - **For recordings and tests:** `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
+
+## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)
+
+Six lessons from the main menu, each a match that the player plays with the real controls: the camera, landing and income, a factory,
+an army, the moon, and a small match to win. The rules, the protocol and the simulation know nothing of them.
+
+- **`internal/lessons`** makes the match: `New(id)` is a `Game`, a `World` with buildings, units and named places on it, whose `Step` adds the
+  script's orders (land the opponent, send reserves, raid). All share one planet (`Config`, a seed that was picked for its start), so the next lesson
+  needs no loading. The script reads only the world and its tick, so a lesson is as deterministic as a match (`TestSameEveryTime`).
+- **`tutorialsteps.go`** is the lessons as a table. A `lessonStep` has a text, `done` (has the player really done it?) and `next`: the move that leads
+  on from the match **as it is now**. So a step has no order of its own to get out of: without a selected builder, `next` says how to select one, with
+  the camera elsewhere how to get back. `keep` is what later steps need; when it is lost (the factory was destroyed) the lesson goes back there.
+- **`tutorial.go`** decides and `tutorialrun.go` feeds it: what the snapshot doesn't show (a key for a view or a group, a line drawn, how far the camera turned)
+  is counted by `lessonDid` and `lessonFrame`. Both files before the App's are free of raylib calls, and `tutorial_test.go` plays every lesson
+  through them: following the text, after five idle minutes, after two minutes of wrong moves and deleted buildings, without stored metal, with a dead
+  commander, and by skipping.
+- **Texts** name no key or unit themselves: `[attack_move]` is that action's key as bound now, `[build:energy_plant]` a menu letter and
+  `{energy_plant}` a name from the catalog (`lessonText`; `TestLessonTexts` finds what nothing stands for). A new lesson is an entry in the table and a
+  case in `lessons.New`.
+- **Marks** (`tutorialdraw.go`): rings and an arrow on places, a frame on tiles and buttons, an arrow in the direction of what is off the screen. The plate
+  is one of `inputState.pods`, so clicks on it are no orders.
+- **Leaving:** `parkLesson` keeps the `lessonRun` with its match, and the list goes on with it. Finished lessons are in the settings file (`tutorial.done`).
+  `tutorial.offer` is set on a first launch only and shows a card on the main menu until it is answered or something is played.
 
 ## Determinism guarantees (tested)
 

@@ -65,6 +65,7 @@ func (a *App) menuKeys() {
 			a.setFocus(nextFocus(a.focus, a.curr))
 		case slices.Contains(acts, ActCommander) && !a.pause.open() && !a.menuOn():
 			a.resetView()
+			a.lessonDid(didHome)
 		default:
 			rest = append(rest, k)
 		}
@@ -85,6 +86,7 @@ func (a *App) escape() {
 		paused:       a.pause.screen == menuPause,
 		dialogOpen:   in.del.open(),
 		placing:      in.placing != "",
+		buildDrag:    in.build.on,
 		attackMode:   in.mode() != modeNone || in.line.shown, // any armed order mode (G14), or a line being drawn (G15)
 	}) {
 	case escCancelCapture:
@@ -95,6 +97,8 @@ func (a *App) escape() {
 		a.pause.screen = menuClosed
 	case escCloseDialog:
 		in.del.cancel()
+	case escCancelBuildDrag:
+		in.dropBuildDrag()
 	case escCancelPlacing:
 		in.placing = ""
 	case escCancelAttackMove:

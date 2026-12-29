@@ -39,3 +39,25 @@ func TestNoHoverOnMenu(t *testing.T) {
 		}
 	}
 }
+
+// Every entry of the main menu has a place and a light, and none covers another.
+func TestMainItems(t *testing.T) {
+	var m mainMenu
+	if len(m.lit) != len(mainButtons) {
+		t.Fatalf("%d lights for %d entries", len(m.lit), len(mainButtons))
+	}
+	for _, s := range [][2]float64{{1280, 800}, {1920, 1080}, {2560, 1440}, {1024, 640}} {
+		items := mainItems(s[0], s[1])
+		for i := range items {
+			r := items[i].hit.screen()
+			if r.Min.X < 0 || r.Min.Y < 0 || r.Max.X > s[0] || r.Max.Y > s[1] {
+				t.Errorf("%v: %s is off the screen: %v", s, mainButtons[i].label, r)
+			}
+			for j := range i {
+				if o := items[j].hit.screen(); r.Min.Y < o.Max.Y-2 {
+					t.Errorf("%v: %s lies over %s", s, mainButtons[i].label, mainButtons[j].label)
+				}
+			}
+		}
+	}
+}

@@ -147,6 +147,10 @@ type Config struct {
 	PreviewPlanet  func(GameSetup, protocol.BodyID) func() (protocol.TerrainData, error)
 	MenuBackground func() (Sim, []protocol.TerrainData)
 
+	// Lesson makes the match of a tutorial lesson (tutorial.go), by its ID.
+	// nil = no tutorial.
+	Lesson func(id string) LessonMatch
+
 	// Matches with other people (online.go). OnlineGame makes this computer's
 	// copy of one, OnlineCheck is the same for two copies of the game that play
 	// alike. MeetingPoint, if set, goes before the one in the settings, and
@@ -169,6 +173,7 @@ type App struct {
 	sky        skybox // skyboxdraw.go (SK1)
 	cfg        Config
 	menu       mainMenu    // mainmenu.go (G11)
+	tut        tutorial    // tutorialrun.go
 	net        *session    // a match with other people, or on the way into one (online.go); nil = none
 	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim        Sim
@@ -266,6 +271,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 		if err != nil {
 			fmt.Println("settings:", err)
 		}
+		s.Tutorial.Offer = s.Tutorial.Offer || a.trial.on // nobody has played here yet
 		a.settings = s
 	}
 	a.keys = ActionMapFrom(a.settings.Keys)
@@ -504,7 +510,10 @@ func (a *App) Run() {
 			a.pressed = a.pressed[:0] // the main menu takes no game input
 		} else {
 			n := len(a.pending)
-			a.handleInput(alpha)
+			if !a.lessonInput() { // tutorialrun.go: a click on its panel is no order
+				a.handleInput(alpha)
+			}
+			a.lessonFrame(frame, a.pending[n:])
 			if len(a.pending) > n {
 				if !touched.on { // an order's button clicks already
 					a.play(sfxAck, 1) // unit acknowledgement
@@ -579,10 +588,21 @@ func (a *App) withFakes(s protocol.Snapshot) protocol.Snapshot {
 // of per-game client state. Terrain meshes, the catalog and the camera are
 // kept: the restart uses the same seed, so the planet is identical.
 func (a *App) restart() {
+	if a.tut.on {
+		a.restartReq = false
+		a.startLesson(a.tut.run.n, true)
+		return
+	}
+	a.begin(a.cfg.Restart())
+	a.startView(true) // G13
+}
+
+// begin is a fresh game on the same planets.
+func (a *App) begin(s Sim) {
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
 	a.step.drop()
-	a.sim = a.cfg.Restart()
+	a.sim = s
 	a.curr = a.snapshot()
 	a.prev = a.curr
 	a.acc = 0
@@ -598,7 +618,9 @@ func (a *App) restart() {
 	a.combat.shots = a.combat.shots[:0]
 	a.resetAlerts()
 	a.updateFog(true)
-	a.startView(true) // G13
+	if a.curr.Landing.On {
+		a.hudLow = 0
+	}
 }
 
 // bodyPos interpolates body id's position between the last two snapshots.
@@ -718,7 +740,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil {
+	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)
@@ -754,8 +776,9 @@ func (a *App) draw(alpha float64) {
 		if !a.cfg.Clean {
 			a.drawOrderLines(alpha) // orderlines.go (V2)
 			a.drawSelection(alpha)
-			a.drawPulses(alpha)  // clickpulse.go
-			a.drawLanding(alpha) // landingdraw.go (G12)
+			a.drawPulses(alpha)       // clickpulse.go
+			a.drawLanding(alpha)      // landingdraw.go (G12)
+			a.drawLessonGround(alpha) // tutorialdraw.go
 		}
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
@@ -820,8 +843,10 @@ func (a *App) draw(alpha float64) {
 	a.drawMarkNote()      // bookmarks.go
 	a.drawLandingBanner() // landingdraw.go (G12)
 	a.drawHelpLine()      // helpline.go
+	a.drawLessonMarks()   // tutorialdraw.go
 	a.drawGameOver()      // gameover.go: on top of the game
 	a.drawReturnToMenu()  // mainmenu.go (G11)
+	a.drawLessonPanel()   // tutorialdraw.go
 	a.drawOnline()        // onlinehud.go
 	a.drawPauseMenu()     // pausemenudraw.go: on top of everything
 	a.drawCursor()
