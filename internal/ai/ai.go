@@ -328,12 +328,14 @@ type Player struct {
 	working []work                                  // the busy builders, for this look
 	advFabs int                                     // advanced fabricators, finished or on the way
 
-	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
-	id       protocol.PlayerID
-	teams    []uint8 // everybody's, in ID order (rivals.go)
-	friends  []known // allies' units on the ground here (nukes.go)
-	td       protocol.TerrainData
-	loc      *geo.Locator
+	cannonAt    uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
+	id          protocol.PlayerID
+	teams       []uint8              // everybody's, in ID order (rivals.go)
+	healers     []protocol.UnitState // own Welders here that are finished (healers.go)
+	healersMade int                  // and all of them, those in a queue too
+	friends     []known              // allies' units on the ground here (nukes.go)
+	td          protocol.TerrainData
+	loc         *geo.Locator
 
 	started bool
 	base    mathx.Vec3 // direction of the commander at the first observation
@@ -514,6 +516,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.landers, p.idleLanders = 0, p.idleLanders[:0]
 	p.gates = p.gates[:0]
 	p.scouts, p.shipyard = p.scouts[:0], p.shipyard[:0]
+	p.healers, p.healersMade = p.healers[:0], 0
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -591,7 +594,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if len(d.Builds) > 0 && u.Built >= 1 {
 				p.factories = append(p.factories, *u)
 				for _, q := range u.Queue {
-					if qd := defs.Get(q); qd != nil && len(qd.Builds) > 0 && qd.Layer == protocol.LayerNaval {
+					if qd := defs.Get(q); qd != nil && qd.Tends {
+						p.healersMade++
+					} else if qd != nil && len(qd.Builds) > 0 && qd.Layer == protocol.LayerNaval {
 						// no use on land (ships.go)
 					} else if qd != nil && len(qd.Builds) > 0 {
 						p.fabs++
@@ -611,6 +616,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 						p.landers++
 					}
 				}
+			}
+		case d.Tends:
+			if p.healersMade++; u.Built >= 1 {
+				p.healers = append(p.healers, *u)
 			}
 		case len(d.Builds) > 0 && u.Layer == protocol.LayerNaval:
 			if u.Built >= 1 && u.Orders == 0 {
@@ -1286,7 +1295,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		fd := defs.Get(f.Def)
-		var fab, aa, ao, lander, scout, wright protocol.DefID
+		var fab, aa, ao, lander, scout, wright, healer protocol.DefID
 		var combat []protocol.DefID
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
@@ -1294,8 +1303,10 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				continue // the basic factories make those
 			}
 			switch {
+			case id == defs.BotMender:
+				healer = id
 			case d != nil && (d.Tends || len(d.Builds) > 0 && d.Weapon.Range > 0):
-				// nobody has taught the AI to take what heals along, or an Adjutant
+				// nobody has taught the AI to use the others that heal, or an Adjutant
 			case d != nil && d.Weapon.Throws != "":
 				// nor to keep a carrier behind its fleet
 			case isLander(d):
@@ -1380,6 +1391,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case ao != "" && p.wantEscort():
 			item = ao
 			p.myAO++
+		case healer != "" && p.wantHealer():
+			item = healer
+			p.healersMade++
 		case len(combat) > 0:
 			item = p.pick(combat)
 			p.produced++
@@ -1407,6 +1421,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.sail(cmds)
 	cmds = p.strike(cmds)
 	cmds = p.escort(cmds)
+	cmds = p.heal(cmds)
 	p.pruneWaves()
 	return cmds
 }

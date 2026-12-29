@@ -1418,6 +1418,12 @@ about 2 KB.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
   same, with relays that take 150 ms in under a second; passed on by a meeting point after 5 s when both routers change them, or when UDP is blocked on either side.
 
+### Healers of the computer players (`ai/healers.go`, AI-9)
+
+A bot factory makes a Welder for every 14 land units, four at most, once there are 50 metal a second to spend. Healing is
+the unit's own business (`Def.Tends`); the AI only has it follow somebody: a unit of a wave or of the defence, or the worst hurt one
+at home, and sticks to that one unless another is much more in need.
+
 ### Levels of the computer players (`client/levels.go`)
 
 A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
