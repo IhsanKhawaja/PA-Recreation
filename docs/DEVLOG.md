@@ -1745,6 +1745,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Factories in a tight line would have made their tanks inside the next factory, so those stand farther apart. The preview of a building nobody turned had always faced another way than the building that came out of it.
 - **How I steered / corrected the agent:** Ihsan described both gestures and why they don't get in each other's way: close to the building it turns, farther out it is a line.
 
+## 2026-12-29 02:30 — A tutorial
+- **Session/branch:** client/tutorial (cloud thread)
+- **What was built:** Six short lessons, from turning the planet to winning a small match, on a Tutorial entry of the main menu. Every step waits for the real action and shows where: a ring on the ground, a frame on a button, an arrow to what is off the screen, a mouse with the right button lit. Steps can be skipped, lessons left and gone on with, and a new player is offered them once.
+- **What worked:** Steps that don't follow a script. Each says what to do next from the match as it is, so whoever does something else first is simply told how to go on. That made it testable too: a pretend player follows the texts without a window, and after hundreds of random wrong moves it still finished every lesson.
+- **What went wrong:** The random player found three places to get lost. An army split in two sent the camera back and forth between its halves for ever; an unfinished launcher left the lesson waiting for a lander; and a view saved from space didn't count as one to jump back to. Playing with a real mouse then found that the lander hangs above the camera's head at the usual height.
+- **How I steered / corrected the agent:** Ihsan asked for a tutorial in one line, among ten notes from his first evening on Windows, and left the shape open.
+
 ## 2026-12-29 02:40 — Types of planets, landscapes and orbits
 - **Session/branch:** sim/planet-types (cloud thread)
 - **What was built:** The planet designer makes nine types of planets, lava and gas giants among them, on landscapes that can be rolled anew and bent with sliders. Any planet can circle the sun or another planet. The screen has pages, sliders as wide as the panel, numbers that can be typed, undo, and a map that shows what circles what.
