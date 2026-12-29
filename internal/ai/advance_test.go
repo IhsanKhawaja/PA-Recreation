@@ -81,6 +81,15 @@ func TestAIAdvances(t *testing.T) {
 		}
 	}
 	income = 400
+	gun := orders()[adv.ID]
+	if gun.Def == defs.EnergyStorage {
+		w.SpawnUnit(defs.Get(defs.EnergyStorage), 1, 1, gun.Pos)
+		gun = orders()[adv.ID]
+	}
+	if gun.Def != defs.AdvArtillery { // it reaches the enemy's start from one of the extractors
+		t.Fatalf("a rich advanced fabricator got %+v, want a Siege Cannon first", gun)
+	}
+	w.SpawnUnit(defs.Get(defs.AdvArtillery), 1, 1, gun.Pos)
 	c := orders()[adv.ID]
 	if c.Def != defs.BotTitanFrame {
 		t.Fatalf("a rich advanced fabricator got %+v, want a titan", c)
