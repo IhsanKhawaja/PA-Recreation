@@ -10,8 +10,8 @@ import (
 
 // Radar (R5). A finished def with a RadarRadius finds every enemy on its body
 // within that distance, measured over the ground like vision (visibility.go),
-// up to the air layer: orbit needs orbital radar, as in Planetary
-// Annihilation. An enemy that radar finds and nobody sees is a blip in the
+// up to the air layer: orbit needs a radar in orbit (Def.RadarOrbit), as in
+// Planetary Annihilation. An enemy that radar finds and nobody sees is a blip in the
 // Snapshot: a position, and nothing about what it is.
 //
 // Radars run on EnergyUse, which joins the builds in the economy's energy
@@ -29,6 +29,7 @@ type radarEye struct {
 	body   protocol.BodyID
 	dir    mathx.Vec3
 	minDot float64
+	orbit  bool // it finds what is in orbit too (Def.RadarOrbit)
 }
 
 // radarEyes appends viewer's working radars to dst.
@@ -43,14 +44,18 @@ func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
 		}
 		if b := w.Body(u.Body); b != nil && b.Radius > 0 {
 			k := u.Def.RadarRadius / b.Radius
-			dst = append(dst, radarEye{u.Body, u.Pos.Norm(), 1 - float64(k*k)/2})
+			dst = append(dst, radarEye{u.Body, u.Pos.Norm(), 1 - float64(k*k)/2, u.Def.RadarOrbit})
 		}
 	}
 	return dst
 }
 
-func finds(eyes []radarEye, body protocol.BodyID, dir mathx.Vec3) bool {
-	return slices.ContainsFunc(eyes, func(e radarEye) bool { return e.body == body && e.dir.Dot(dir) >= e.minDot })
+// finds reports whether one of eyes finds t.
+func finds(eyes []radarEye, t *Unit) bool {
+	dir, orbit := t.Pos.Norm(), t.Layer == protocol.LayerOrbital
+	return slices.ContainsFunc(eyes, func(e radarEye) bool {
+		return e.body == t.Body && (e.orbit || !orbit) && e.dir.Dot(dir) >= e.minDot
+	})
 }
 
 // radarView is a player's working radars as of a tick (plus one, so that 0 is
@@ -69,14 +74,14 @@ func (w *World) spotted(u, t *Unit) bool {
 	if w.unitVisibleTo(u.Owner, t) {
 		return true
 	}
-	if t.Layer == protocol.LayerOrbital || int(u.Owner) >= len(w.eyes) {
+	if int(u.Owner) >= len(w.eyes) {
 		return false
 	}
 	e := &w.eyes[u.Owner]
 	if e.tick != w.tick+1 { // 0 = never
 		e.tick, e.list = w.tick+1, w.radarEyes(u.Owner, e.list[:0])
 	}
-	return finds(e.list, t.Body, t.Pos.Norm())
+	return finds(e.list, t)
 }
 
 // blips is what viewer's radars find beyond its vision, sorted by position:
@@ -89,11 +94,10 @@ func (w *World) blips(viewer protocol.PlayerID, ghosts []protocol.GhostState) []
 	}
 	var out []protocol.BlipState
 	for _, u := range w.Units {
-		if u.Owner == viewer || u.Owner == 0 || u.Layer == protocol.LayerOrbital || w.unitVisibleTo(viewer, u) {
+		if u.Owner == viewer || u.Owner == 0 || w.unitVisibleTo(viewer, u) {
 			continue
 		}
-		dir := u.Pos.Norm()
-		if !finds(eyes, u.Body, dir) {
+		if !finds(eyes, u) {
 			continue
 		}
 		if u.Def.Kind == protocol.DefStructure {

@@ -1253,6 +1253,104 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		cyl(colGrey, v(-0.175, 0.42, 0.303), 0.04, 0.5).rotated(0, 240, -143),
 	},
 
+	// The other satellites: a probe's lens, a drum over a dish, three dishes, a
+	// core with four wings, a cab with arms, a ring of docks, a gun platform,
+	// two long rails, and a warship.
+	"orbital_probe": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.45, -0.5), 0.26, 0.7).rotated(90, 0, 0),
+			cyl(colDark, v(0, 0.45, 0.2), 0.23, 0.28).rotated(90, 0, 0),
+			ballR(colGlow, v(0, 0.45, 0.44), 0.15),
+		},
+		pair(box(colPanel, v(0.69, 0.45, -0.2), v(0.58, 0.04, 0.34))),
+	),
+	"orbital_radar": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.45, 0), 0.36, 0.4),
+			cone(colGrey, v(0, 0.12, 0), 0.6, 0.34),
+			cyl(colGrey, v(0, 0.85, 0), 0.04, 0.2),
+			ball(colGrey, v(0, 1.08, 0.05), v(0.28, 0.26, 0.08)),
+		},
+		pair(box(colPanel, v(1.0, 0.67, 0), v(1.0, 0.04, 0.44))),
+	),
+	"orbital_radar_adv": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.37, 0), 0.28, 0.7),
+			cone(colGrey, v(0, 1.05, 0), 0.12, 0.6),
+			cone(colGrey, v(0, 0.14, 0), 0.48, 0.28),
+			ball(colGrey, v(0, 0.85, 0.72), v(0.44, 0.42, 0.1)),
+			box(colPanel, v(0, 0.65, -0.86), v(0.36, 0.04, 0.8)),
+		},
+		pair(ball(colGrey, v(0.62, 0.85, -0.36), v(0.44, 0.42, 0.1)).rotated(0, 120, 0)),
+		pair(box(colPanel, v(0.74, 0.65, 0.43), v(0.36, 0.04, 0.8)).rotated(0, 60, 0)),
+	),
+	"solar_array": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.45, -0.7), 0.16, 1.4).rotated(90, 0, 0),
+			box(colLight, v(0, 0.63, 0), v(0.24, 0.12, 0.34)),
+			ballR(colGlow, v(0, 0.71, 0), 0.06),
+		},
+		pair(box(colPanel, v(0.95, 0.45, 0.4), v(1.34, 0.04, 0.62))),
+		pair(box(colPanel, v(0.95, 0.45, -0.4), v(1.34, 0.04, 0.62))),
+	),
+	"fab_orbital": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.55, 0), v(0.74, 0.4, 0.86)),
+			box(colLight, v(0, 0.68, 0.36), v(0.32, 0.16, 0.2)),
+		},
+		pair(cyl(colGrey, v(0.44, 0.53, -0.4), 0.12, 0.52).rotated(90, 0, 0)),
+		pair(box(colGrey, v(0.3, 0.52, 0.7), v(0.08, 0.08, 0.6))),
+		pair(ballR(colBuild, v(0.2, 0.3, 1.0), 0.08)),
+		pair(box(colPanel, v(0.96, 0.63, -0.12), v(0.68, 0.04, 0.42))),
+	),
+	"orbital_factory": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.18, 0), 0.25, 0.44),
+			box(colGrey, v(0, 0.34, 0.86), v(1.0, 0.24, 0.24)),
+			box(colGrey, v(0, 0.34, -0.86), v(1.0, 0.24, 0.24)),
+			box(colDark, v(0, 0.34, 0), v(1.6, 0.08, 0.1)),
+			box(colDark, v(0, 0.34, 0), v(0.1, 0.08, 1.6)),
+			ballR(colBuild, v(0, 0.72, 0.42), 0.06),
+		},
+		pair(box(colGrey, v(0.74, 0.34, 0.44), v(0.24, 0.24, 1.0)).rotated(0, -30, 0)),
+		pair(box(colGrey, v(0.74, 0.34, -0.44), v(0.24, 0.24, 1.0)).rotated(0, 30, 0)),
+		pair(box(colPanel, v(1.32, 0.34, 0), v(0.54, 0.04, 0.34))),
+		pair(box(colTeam, v(0.4, 0.5, 0.7), v(0.3, 0.07, 0.2)).rotated(0, 30, 0)),
+	),
+	"orbital_platform": cat(
+		[]modelPart{
+			cyl(colGrey, v(0, 0.24, 0), 0.8, 0.26),
+			cyl(colGlow, v(0, 0.1, 0), 0.2, 0.14),
+		},
+		in(grpTurret, box(colTeam, v(0, 0.68, -0.04), v(0.62, 0.26, 0.62))),
+		in(grpBarrel, pair(barrel(colDark, v(0.34, 0.7, 0.1), 0.05, 0.68))...),
+		pair(box(colPanel, v(1.16, 0.36, 0), v(0.56, 0.04, 0.4))),
+	),
+	"orbital_railgun": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.45, -0.26), v(0.6, 0.34, 0.9)),
+			ballR(colGrey, v(0, 0.26, -0.36), 0.14),
+		},
+		in(grpBarrel, pair(box(colDark, v(0.08, 0.45, 0.86), v(0.06, 0.14, 1.5)))...),
+		in(grpBarrel, box(colGlow, v(0, 0.45, 0.8), v(0.05, 0.04, 1.36))),
+		pair(box(colPanel, v(0.88, 0.45, -0.3), v(0.84, 0.04, 0.5))),
+	),
+	"orbital_battleship": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.43, -0.2), v(0.84, 0.28, 1.5)),
+			box(colTeam, v(0, 0.43, 0.82), v(0.42, 0.26, 0.6)),
+			box(colGrey, v(0, 0.62, -0.1), v(0.5, 0.14, 1.3)),
+			box(colTeamDark, v(0, 0.78, -0.42), v(0.28, 0.2, 0.34)),
+			cyl(colGlow, v(0, 0.06, 0.06), 0.16, 0.14),
+		},
+		in(grpTurret, box(colGrey, v(0, 0.68, 0.5), v(0.18, 0.12, 0.2))),
+		in(grpTurret, barrel(colDark, v(0, 0.68, 0.58), 0.03, 0.28)),
+		pair(box(colGrey, v(0.31, 0.68, -0.02), v(0.18, 0.12, 0.2))),
+		pair(barrel(colDark, v(0.31, 0.68, 0.06), 0.03, 0.28)),
+		pair(box(colDark, v(0.36, 0.42, -0.9), v(0.22, 0.22, 0.34))),
+		pair(box(colPanel, v(0.7, 0.55, -0.34), v(0.6, 0.04, 0.42)).rotated(0, 0, 16)),
+	),
+
 	// Orbital Transport: a spine on two frames that stand around an open bay,
 	// with an engine pod at each corner.
 	"orbital_transport": cat(

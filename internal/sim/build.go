@@ -150,7 +150,7 @@ func (w *World) structuresOn(body protocol.BodyID, viewer protocol.PlayerID) ite
 				continue
 			}
 			s := placement.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def.ID, Dir: u.Pos.Norm(),
-				Radius: u.Def.Radius, Built: u.Built}
+				Radius: u.Def.Radius, Built: u.Built, Orbit: u.Layer == protocol.LayerOrbital}
 			if !yield(s) {
 				return
 			}
@@ -495,6 +495,12 @@ func (w *World) updateBuildOrder(u *Unit) {
 	}
 }
 
+// helps reports whether builder u can work on structure t from where it is: on
+// the ground or in orbit like itself, or something it could build.
+func (u *Unit) helps(t *Unit) bool {
+	return (t.Layer == protocol.LayerOrbital) == (u.Layer == protocol.LayerOrbital) || slices.Contains(u.Def.Builds, t.Def.ID)
+}
+
 // startAssist turns a CmdAssist into an order for mobile unit u: a build
 // order on an unfinished structure (Target set, so it joins that build), or
 // an OrderAssist on a finished factory. Targets must be u's owner's
@@ -502,7 +508,7 @@ func (w *World) updateBuildOrder(u *Unit) {
 func (w *World) startAssist(u *Unit, c protocol.Command) {
 	t := w.Unit(c.Target)
 	if len(u.Def.Builds) == 0 || u.Def.BuildRate <= 0 || t == nil || t.Owner != u.Owner ||
-		t.Def.Kind != protocol.DefStructure || t.Built >= 1 && len(t.Def.Builds) == 0 || !w.reach(u, t.Body, &c.Append, len(c.Units)) {
+		t.Def.Kind != protocol.DefStructure || !u.helps(t) || t.Built >= 1 && len(t.Def.Builds) == 0 || !w.reach(u, t.Body, &c.Append, len(c.Units)) {
 		return
 	}
 	o := Order{Body: t.Body, Pos: t.Pos.Norm(), Def: t.Def.ID, Target: t.ID}

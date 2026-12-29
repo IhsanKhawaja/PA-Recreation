@@ -320,7 +320,7 @@ func structuresOn(body protocol.BodyID, units []protocol.UnitState, catalog map[
 			if u.Body != body || d.Kind != protocol.DefStructure {
 				continue
 			}
-			if !yield(rules.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def, Dir: u.Pos.Norm(), Radius: d.Radius, Built: u.Built}) {
+			if !yield(rules.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def, Dir: u.Pos.Norm(), Radius: d.Radius, Built: u.Built, Orbit: d.Layer == protocol.LayerOrbital}) {
 				return
 			}
 		}
@@ -337,7 +337,7 @@ func (e placeEnv) structures(body protocol.BodyID, units []protocol.UnitState, c
 			}
 		}
 		for i := range e.ghosts {
-			if g := &e.ghosts[i]; g.Body == body && !yield(rules.Structure{ID: g.ID, Owner: g.Owner, Def: g.Def, Dir: g.Pos.Norm(), Radius: catalog[g.Def].Radius, Built: g.Built}) {
+			if g := &e.ghosts[i]; g.Body == body && !yield(rules.Structure{ID: g.ID, Owner: g.Owner, Def: g.Def, Dir: g.Pos.Norm(), Radius: catalog[g.Def].Radius, Built: g.Built, Orbit: catalog[g.Def].Layer == protocol.LayerOrbital}) {
 				return
 			}
 		}

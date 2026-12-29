@@ -77,7 +77,7 @@ func (p *Player) outpost(b protocol.BodyID) *outpost {
 // bodies it knows. Nothing here is a contact, soldier or home structure.
 func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 	if u.Body == 0 {
-		if u.Owner == p.id && d.CanTransfer {
+		if u.Owner == p.id && isLander(d) {
 			p.landers++
 		}
 		return
@@ -87,7 +87,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 		return
 	}
 	if d.Kind == protocol.DefStructure {
-		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
+		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built, u.Layer == protocol.LayerOrbital})
 	}
 	o.observeTroop(u, d, p.id)
 	if u.Owner != p.id {
@@ -107,7 +107,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 		if u.Built >= 1 && u.Orders == 0 {
 			o.builders = append(o.builders, *u)
 		}
-	case d.CanTransfer:
+	case isLander(d):
 		p.landers++ // a lander waiting in another body's orbit
 	}
 }
@@ -117,7 +117,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 // one to the turret that killed it.
 func (p *Player) observeOtherGhost(g protocol.GhostState) {
 	if o, d := p.outpost(g.Body), defs.Get(g.Def); o != nil && d != nil {
-		o.structs = append(o.structs, structure{g.ID, g.Def, g.Owner, g.Pos.Norm(), d.Radius, g.Built})
+		o.structs = append(o.structs, structure{g.ID, g.Def, g.Owner, g.Pos.Norm(), d.Radius, g.Built, d.Layer == protocol.LayerOrbital})
 	}
 }
 

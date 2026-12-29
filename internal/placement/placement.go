@@ -26,7 +26,7 @@ type Def struct {
 	ID             protocol.DefID
 	Structure      bool // only structures can be placed
 	Radius         float64
-	Layer          protocol.Layer // LayerNaval goes on water, everything else on land
+	Layer          protocol.Layer // LayerNaval goes on water, LayerOrbital anywhere above, everything else on land
 	NeedsMetalSpot bool
 	Upgrades       protocol.DefID // it may stand on the owner's own finished structure of this def
 }
@@ -56,6 +56,7 @@ type Structure struct {
 	Dir    mathx.Vec3 // unit direction from the body center
 	Radius float64
 	Built  float64 // 0..1; below 1 it is still under construction
+	Orbit  bool    // it floats in orbit, out of the way of what is on the ground
 }
 
 // Reason says why a site was rejected.
@@ -113,6 +114,7 @@ type Result struct {
 //   - a metal-spot structure must be on a metal spot, and is snapped to its center;
 //   - the cell under the site must be water for the naval layer and land otherwise;
 //   - a non-naval structure must not be on a cliff cell (too steep);
+//   - a structure in orbit goes above anything, and only minds others up there;
 //   - it must not overlap (great-circle distance < sum of radii) another
 //     structure, except the owner's own unfinished structure of the same def
 //     within AssistDist of the site: the build then helps finish that one, and
@@ -137,18 +139,22 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 		}
 		dir = t.Cells[cell]
 	}
-	if water := t.Water[cell]; water != (def.Layer == protocol.LayerNaval) || water && t.Lava {
+	orbit := def.Layer == protocol.LayerOrbital
+	if water := t.Water[cell]; !orbit && (water != (def.Layer == protocol.LayerNaval) || water && t.Lava) {
 		if water && def.Layer != protocol.LayerNaval {
 			return Result{Dir: dir, Reason: NeedsLand}
 		}
 		return Result{Dir: dir, Reason: NeedsWater}
 	}
-	if t.Cliff != nil && t.Cliff[cell] && def.Layer != protocol.LayerNaval {
+	if t.Cliff != nil && t.Cliff[cell] && !orbit && def.Layer != protocol.LayerNaval {
 		return Result{Dir: dir, Reason: OnCliff}
 	}
 	dn := dir.Norm() // overlap is measured against the renormalized site, as the sim always has
 	var assist protocol.EntityID
 	for s := range structures {
+		if s.Orbit != orbit {
+			continue
+		}
 		d := float64(s.Dir.AngleTo(dn) * t.Radius)
 		if d >= s.Radius+def.Radius {
 			continue

@@ -192,12 +192,16 @@ func findLauncher() protocol.DefID {
 }
 
 // isStrike reports whether def is an orbital unit that can hit the surface
-// (land or naval): a laser satellite. Transports (CanTransfer) never are.
+// (land or naval): a laser satellite.
 func isStrike(def protocol.DefID) bool {
 	d := defs.Get(def)
-	return d != nil && d.Layer == protocol.LayerOrbital && !d.CanTransfer &&
+	return d != nil && d.Layer == protocol.LayerOrbital &&
 		(canHit(def, protocol.LayerLand) || canHit(def, protocol.LayerNaval))
 }
+
+// isLander reports whether d flies to another body and lands there as a builder.
+// The other satellites can fly there too, but the AI keeps them at home.
+func isLander(d *defs.Def) bool { return d != nil && d.CanTransfer && d.LandsAs != "" }
 
 // role is what a combat unit is doing for the AI.
 type role uint8
@@ -417,6 +421,7 @@ type structure struct {
 	dir    mathx.Vec3
 	radius float64
 	built  float64
+	orbit  bool
 }
 
 // New returns an AI for player id on the body described by td.
@@ -513,7 +518,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			continue
 		}
 		if d.Kind == protocol.DefStructure {
-			p.structs = append(p.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
+			p.structs = append(p.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built, u.Layer == protocol.LayerOrbital})
 		}
 		var dps float64
 		if u.Built >= 1 {
@@ -566,7 +571,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 					if isStrike(q) {
 						p.myStrike++
 					}
-					if qd := defs.Get(q); qd != nil && qd.CanTransfer {
+					if isLander(defs.Get(q)) {
 						p.landers++
 					}
 				}
@@ -580,7 +585,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 				p.fabsReady++
 			}
 			p.sortBuilder(u)
-		case d.CanTransfer: // a lander: not a combat unit (see expand)
+		case isLander(d): // a lander: not a combat unit (see expand)
 			p.landers++
 			if u.Built >= 1 && u.Orders == 0 {
 				p.idleLanders = append(p.idleLanders, u.ID)
@@ -973,7 +978,7 @@ func (p *Player) placeTerrain() placement.Terrain {
 // placeStructs yields p.structs (by ID) as placement structures.
 func (p *Player) placeStructs(yield func(placement.Structure) bool) {
 	for _, s := range p.structs {
-		if !yield(placement.Structure{ID: s.id, Owner: s.owner, Def: s.def, Dir: s.dir, Radius: s.radius, Built: s.built}) {
+		if !yield(placement.Structure{ID: s.id, Owner: s.owner, Def: s.def, Dir: s.dir, Radius: s.radius, Built: s.built, Orbit: s.orbit}) {
 			return
 		}
 	}
@@ -1236,16 +1241,15 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				continue // the basic factories make those
 			}
 			switch {
-			case d != nil && d.CanTransfer:
-				if lander == "" && d.LandsAs != "" {
-					lander = id // a transport: only for moon expansion (T16)
-				}
+			case isLander(d):
+				lander = id // only for moon expansion (T16)
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
 				// unarmed and not a builder: nothing the AI does with it
 			case len(d.Builds) > 0:
 				// A naval fabricator can't reach the AI's land sites: it
-				// would sit on its first order forever, counted as a fab.
-				if d.Layer != protocol.LayerNaval {
+				// would sit on its first order forever, counted as a fab. One in
+				// orbit can't build a base either.
+				if d.Layer != protocol.LayerNaval && d.Layer != protocol.LayerOrbital {
 					fab = id
 				}
 			default:

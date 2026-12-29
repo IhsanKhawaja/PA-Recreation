@@ -4,6 +4,7 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	rules "github.com/IhsanKhawaja/PA-Recreation/internal/placement"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -130,7 +131,7 @@ func (a *App) drawPlacementGhost(alpha float64) {
 				continue
 			}
 			up := s.Pos.Norm()
-			placeFrames = append(placeFrames, modelFrame(center.Add(a.liftLocal(in.placeBody, s.Pos)), up, rules.Facing(up, s.facing), info.Radius, 1))
+			placeFrames = append(placeFrames, modelFrame(center.Add(a.siteLocal(in.placeBody, info, a.liftLocal(in.placeBody, s.Pos))), up, rules.Facing(up, s.facing), info.Radius, 1))
 		}
 		if len(placeFrames) == 0 || a.lookOn() && a.look.drawMany(in.placing, info.Chassis, placeFrames, opaque(siteColor(ok)), true) {
 			continue
@@ -145,6 +146,18 @@ func (a *App) drawPlacementGhost(alpha float64) {
 }
 
 var placeFrames []affine
+
+// siteLocal is where a structure of info ordered at pos on the ground stands:
+// there, or in orbit right above.
+func (a *App) siteLocal(body protocol.BodyID, info protocol.DefInfo, pos mathx.Vec3) mathx.Vec3 {
+	if info.Layer != protocol.LayerOrbital {
+		return pos
+	}
+	if pm := a.meshOf(body); pm != nil {
+		return pos.Norm().Scale(pm.terrain.Radius + pm.terrain.OrbitAltitude)
+	}
+	return pos
+}
 
 func siteColor(ok bool) rl.Color {
 	if ok {

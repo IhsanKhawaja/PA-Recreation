@@ -306,7 +306,7 @@ func TestValidateCatchesErrors(t *testing.T) {
 	mutate("transfer without speed", func(tab []Def) { find(tab, OrbitalLander).TransferSpeed = 0 })
 	mutate("lands as a structure", func(tab []Def) { find(tab, OrbitalLander).LandsAs = MetalExtractor })
 	mutate("lands as unknown", func(tab []Def) { find(tab, OrbitalLander).LandsAs = "nope" })
-	mutate("transfer stats without CanTransfer", func(tab []Def) { find(tab, OrbitalFighter).TransferSpeed = 100 })
+	mutate("transfer stats without CanTransfer", func(tab []Def) { find(tab, OrbitalFighter).CanTransfer = false })
 }
 
 // Every armed def has real stats, and the layer roles hold: the turret and
@@ -429,6 +429,7 @@ func TestTurretedTable(t *testing.T) {
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
 		VehicleTitan: true, VehicleRaider: true, VehicleInferno: true, NavalScout: true, AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true, OrbitTurret: true, MissileTower: true,
+		OrbitalPlatform: true, OrbitalWarship: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {

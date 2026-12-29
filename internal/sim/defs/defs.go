@@ -110,6 +110,7 @@ type Def struct {
 	// second, once finished) is part of. Not scaled by VisionScale.
 	RadarRadius float64
 	EnergyUse   float64
+	RadarOrbit  bool // its radar finds what is in orbit too: only a radar up there does
 
 	// Teleporter (sim/teleport.go): land units walk into it and come out of the
 	// one it is linked to. It uses EnergyUse only while it is linked.
@@ -358,6 +359,17 @@ const (
 	OrbitalLander   protocol.DefID = "orbital_lander"
 
 	OrbitalTransport protocol.DefID = "orbital_transport"
+
+	// More of PA's orbital layer: eyes, power, and what is built up there.
+	OrbitalProbe    protocol.DefID = "orbital_probe"
+	RadarSat        protocol.DefID = "orbital_radar"
+	AdvRadarSat     protocol.DefID = "orbital_radar_adv"
+	SolarArray      protocol.DefID = "solar_array"
+	OrbitalFab      protocol.DefID = "fab_orbital"
+	OrbitalFactory  protocol.DefID = "orbital_factory"
+	OrbitalPlatform protocol.DefID = "orbital_platform"
+	OrbitalRailgun  protocol.DefID = "orbital_railgun"
+	OrbitalWarship  protocol.DefID = "orbital_battleship"
 )
 
 // structureMenu is what the commander and every fabricator can build.
@@ -379,6 +391,11 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
 var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke}
+
+// orbitalMenu is what the Orbital Launcher sends up, and the Orbital Factory
+// makes too, beside the big satellites. PA leaves the Laser Satellite to the
+// factory; here the launcher keeps it.
+var orbitalMenu = []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander, OrbitalTransport, OrbitalProbe, RadarSat, OrbitalFab}
 
 func menu(base []protocol.DefID, more ...protocol.DefID) []protocol.DefID {
 	return append(slices.Clone(base), more...)
@@ -412,6 +429,9 @@ const (
 	// old global 30, so air reads clearly above ground units). 75 (2.5x) was
 	// tried, but over the highest possible ground (+6% relief = 530 on a 500
 	// planet) it left air only 45 below the orbital layer (650); 70 keeps 50.
+	// transferStd is how fast every satellite flies between two planets.
+	transferStd = 150.0
+
 	airCruise = 31.5 // AT2: 45% of the old 70, matching the lowered atmosphere layers
 )
 
@@ -419,6 +439,9 @@ const (
 // atmosphere (AT1) the sim scales every air def's CruiseAltitude by
 // (body air altitude / AirCruise); on an airless body it is used as is.
 const AirCruise = airCruise
+
+// orbitEyes divides VisionScale out of a vision radius taken straight from PA.
+const orbitEyes = VisionScale
 
 func cost(m, e float64) protocol.Cost { return protocol.Cost{Metal: m, Energy: e} }
 
@@ -1081,22 +1104,24 @@ var All = []Def{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
 		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 30, EnergyPerMetal: 33.3, // PA orbital launcher rate (palobby factories table); orbital factory E/M ratio
-		Builds: []protocol.DefID{OrbitalFighter, OrbitalLaser, OrbitalLander, OrbitalTransport},
+		Builds: orbitalMenu,
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "r",
 		Radius: 5, MaxHealth: 50, Speed: 65, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(300, 0),
-		Weapon:     Weapon{Damage: 20, Range: 80, Reload: 0.5, ProjectileSpeed: 300, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 2.25, Forward: 4.5}},
-		SightRange: 104,
+		Weapon:      Weapon{Damage: 20, Range: 80, Reload: 0.5, ProjectileSpeed: 300, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 2.25, Forward: 4.5}},
+		SightRange:  104,
+		CanTransfer: true, TransferSpeed: transferStd,
 	},
 	{
 		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
 		Radius: 8, MaxHealth: 1100, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4000, 0),
-		Turreted:   true,
-		Weapon:     Weapon{Damage: 750, Range: 200, Reload: 3, ProjectileSpeed: 400, TargetLayers: surface},
-		SightRange: 260,
+		Turreted:    true,
+		Weapon:      Weapon{Damage: 750, Range: 200, Reload: 3, ProjectileSpeed: 400, TargetLayers: surface},
+		SightRange:  260,
+		CanTransfer: true, TransferSpeed: transferStd,
 	},
 	// The lander (T7b) is how a player expands to the moon: an unarmed
 	// orbital unit that can transfer to another body, where it lands and
@@ -1106,7 +1131,7 @@ var All = []Def{
 		ID: OrbitalLander, Name: "Orbital Lander", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "t",
 		Radius: 6, MaxHealth: 150, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
-		CanTransfer: true, TransferSpeed: 150, LandsAs: BotFabricator,
+		CanTransfer: true, TransferSpeed: transferStd, LandsAs: BotFabricator,
 	},
 	// Orbital Transport = PA's Astraeus (200 m, 150 HP, speed 50): one unit
 	// there, and back. It lifts everything on land but titans.
@@ -1114,7 +1139,96 @@ var All = []Def{
 		ID: OrbitalTransport, Name: "Orbital Transport", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "g",
 		Radius: 7, MaxHealth: 150, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
-		CanTransfer: true, TransferSpeed: 150, Carries: 10,
+		CanTransfer: true, TransferSpeed: transferStd, Carries: 10,
+	},
+
+	// PA's other satellites, with its metal, HP, speeds, radars and weapons.
+	// Their vision is PA's, which VisionScale would stretch over half a planet,
+	// so it is divided out (orbitEyes). All of them can fly to other planets.
+	// Hermes: a fast unarmed eye.
+	{
+		ID: OrbitalProbe, Name: "Orbital Probe", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "v",
+		Radius: 4, MaxHealth: 50, Speed: 75, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
+		VisionRadius: 200 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+	},
+	// ARKYD: radar over the ground and in orbit.
+	{
+		ID: RadarSat, Name: "Radar Satellite", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "e",
+		Radius: 7, MaxHealth: 600, Speed: 15, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(800, 0),
+		RadarRadius: 600, RadarOrbit: true, EnergyUse: 700,
+		VisionRadius: 300 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+	},
+	{
+		ID: AdvRadarSat, Name: "Advanced Radar Satellite", Advanced: true, Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "l",
+		Radius: 11, MaxHealth: 5000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4800, 0),
+		RadarRadius: 1000, RadarOrbit: true, EnergyUse: 9000,
+		VisionRadius: 600 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+	},
+	{
+		ID: SolarArray, Name: "Solar Array", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "z",
+		Radius: 10, MaxHealth: 1000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1600, 0),
+		Production:   cost(0, 2800),
+		VisionRadius: 100 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+	},
+	// The Orbital Fabricator builds the two structures that float in orbit, and
+	// from up there extractors and teleporters on the ground below it, on
+	// planets where nobody has landed.
+	{
+		ID: OrbitalFab, Name: "Orbital Fabricator", Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "f",
+		Radius: 6, MaxHealth: 100, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1300, 0),
+		BuildRate: 45, BuildRange: 30, EnergyPerMetal: 33.3,
+		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, MetalExtractor, Teleporter},
+		VisionRadius: 100 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+	},
+	{
+		ID: OrbitalFactory, Name: "Orbital Factory", Kind: structure, Layer: orbital,
+		Chassis: protocol.ChassisCylinder, Hotkey: "o",
+		Radius: 18, MaxHealth: 9000, Cost: cost(4200, 0), BuildRate: 60, EnergyPerMetal: 33.3,
+		Builds:       menu(orbitalMenu, SolarArray, AdvRadarSat, OrbitalRailgun, OrbitalWarship),
+		VisionRadius: 120 / orbitEyes,
+	},
+	// Anchor: two guns for orbit, and one for whatever is below.
+	{
+		ID: OrbitalPlatform, Name: "Orbital Defense Platform", Kind: structure, Layer: orbital,
+		Chassis: protocol.ChassisCylinder, Hotkey: "t",
+		Radius: 10, MaxHealth: 2000, Cost: cost(1500, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 65, Range: 150, Reload: 0.25, ProjectileSpeed: 500, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 7, Forward: 8}},
+		Second:       Weapon{Damage: 100, Range: 80, Reload: 0.67, ProjectileSpeed: 400, TargetLayers: anyLayer},
+		SightRange:   195,
+		VisionRadius: 200 / orbitEyes,
+	},
+	// Artemis: a railgun that outranges everything else in orbit.
+	{
+		ID: OrbitalRailgun, Name: "Railgun Satellite", Advanced: true, Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "m",
+		Radius: 8, MaxHealth: 350, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(2000, 0),
+		Weapon:       Weapon{Damage: 300, Range: 350, Reload: 5, ProjectileSpeed: 500, TargetLayers: orbitalOnly, EnergyPerShot: 1000, Muzzle: Muzzle{Height: 3.6, Forward: 14}},
+		SightRange:   400,
+		VisionRadius: 410 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+	},
+	// Omega: four beams for every layer, and a heavy one for the ground.
+	{
+		ID: OrbitalWarship, Name: "Orbital Battleship", Advanced: true, Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital, Hotkey: "b",
+		Radius: 15, MaxHealth: 4000, Speed: 15, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(14000, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 120, Range: 130, Reload: 0.25, ProjectileSpeed: 500, TargetLayers: protocol.MaskOf(land, naval, air, orbital), Muzzle: Muzzle{Height: 9, Forward: 10}},
+		Second:       Weapon{Damage: 300, Range: 120, Reload: 2, ProjectileSpeed: 400, TargetLayers: anyLayer, Splash: 300, SplashRadius: 4, SplashFull: 1},
+		SightRange:   170,
+		VisionRadius: 200 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
 	},
 }
 
@@ -1466,14 +1580,14 @@ func checkLauncher(d *Def) error {
 // checkShape enforces the CLAUDE.md art rules: bots are spheres (land),
 // vehicles boxes (land), air cones (air), naval flat boxes (naval), orbital
 // discs (orbital);
-// structures are cylinders or blocks on land or water.
+// structures are cylinders or blocks, on land or water or in orbit.
 func checkShape(d *Def) error {
 	if d.Kind == protocol.DefStructure {
 		if d.Chassis != protocol.ChassisCylinder && d.Chassis != protocol.ChassisBlock {
 			return fmt.Errorf("%s: structures must be cylinders or blocks", d.ID)
 		}
-		if d.Layer != protocol.LayerLand && d.Layer != protocol.LayerNaval {
-			return fmt.Errorf("%s: structures sit on land or water", d.ID)
+		if d.Layer == protocol.LayerAir {
+			return fmt.Errorf("%s: structures sit on land or water, or float in orbit", d.ID)
 		}
 		return nil
 	}
