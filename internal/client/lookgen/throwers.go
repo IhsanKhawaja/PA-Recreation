@@ -86,11 +86,12 @@ func Slinger(lod int) *Model {
 		b.box(0, 0.05, -0.12, 0.22, 0.06, 0.26)
 		b.mat = paint
 		b.at(0, 0.16, -0.12, func() { b.ball(16, 0.1) })
+		b.muzzleAt(0, 0.16, 1.26)
 	})
 	return b.finish(aoRays(lod), 0.5)
 }
 
-// CannonRest is how far up the unit cannon's barrel points at rest, degrees.
+// CannonRest is how far up the unit cannon's barrel points at rest, degrees (defs.CannonRaised).
 const CannonRest = 54.5
 
 // UnitCannon is a howitzer big enough to load with bots: a stepped barrel with

@@ -36,7 +36,7 @@ const (
 	barrelTilt = 15 * math.Pi / 180 / TickRate
 	// barrelRest is how far up it points before it is first used, and barrelUp
 	// for a throw to another body, and barrelLow the least.
-	barrelRest = 54.5 * math.Pi / 180
+	barrelRest = defs.CannonRaised
 	barrelLow  = 30 * math.Pi / 180
 	barrelUp   = 86 * math.Pi / 180
 )

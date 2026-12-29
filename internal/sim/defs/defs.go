@@ -289,7 +289,11 @@ type Muzzle struct {
 	Pivot   float64 // Turreted only: the turret's center, this far ahead of the origin along the body facing
 	Forward float64 // the barrel tip, this far ahead of the pivot along the aim direction
 	Side    float64 // the barrel tip, this far to the right of the aim direction (an arm or shoulder gun)
+	Raised  float64 // how far up the guns point at rest, radians
+	Aft     bool    // there are the same guns as far astern of the origin, and they fire at what is behind
 }
+
+const deg = math.Pi / 180
 
 // IDs used by sim code, in table order.
 const (
@@ -516,10 +520,11 @@ const (
 )
 
 // Where the unit cannon's barrel tips, above the ground, and how long it is from
-// there to the muzzle. Match them to its model (lookgen.UnitCannon).
+// there to the muzzle; and how far up it rests. Match them to its model (lookgen.UnitCannon).
 const (
 	CannonPivot  = 0.96 * 16
 	CannonBarrel = 1.62 * 16
+	CannonRaised = 54.5 * math.Pi / 180
 )
 
 // AirCruise is the standard air def's CruiseAltitude. On a body with an
@@ -600,7 +605,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder, Hotkey: "g",
 		Radius: 6, MaxHealth: 1000, Cost: cost(225, 0),
 		Turreted:   true,
-		Weapon:     Weapon{Damage: 50, Range: 150, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 6.3, Forward: 7.5}},
+		Weapon:     Weapon{Damage: 50, Range: 150, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 6.3, Forward: 7.5, Raised: 30 * deg}},
 		SightRange: 195,
 	},
 	// Radar = PA T1 Radar (200 m, 500 HP, radar 450, 150 energy/s).
@@ -618,7 +623,7 @@ var All = []Def{
 		Radius: 8, MaxHealth: 1000, Cost: cost(900, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 300, Range: 240, Reload: 5, ProjectileSpeed: 150, TargetLayers: surface, Splash: 300, SplashRadius: 12, SplashFull: 2,
-			Arc: 0.25, EnergyPerShot: 1000, Muzzle: Muzzle{Height: 13.3, Forward: 8.1}},
+			Arc: 0.25, EnergyPerShot: 1000, Muzzle: Muzzle{Height: 13.3, Forward: 8.1, Raised: 40 * deg}},
 		SightRange: 240, VisionRadius: 100,
 	},
 	// Factories = PA T1 factories (600 m, 6000 HP, rate 15; naval 20).
@@ -691,7 +696,7 @@ var All = []Def{
 		Radius: 8, MaxHealth: 2000, Cost: cost(900, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 160, Range: 120, Reload: 0.85, ProjectileSpeed: 400, TargetLayers: airOnly, Splash: 160, SplashRadius: 20, SplashFull: 5,
-			Muzzle: Muzzle{Height: 13.4, Forward: 8, Side: 3}},
+			Muzzle: Muzzle{Height: 13.4, Forward: 8, Side: 3, Raised: 30 * deg}},
 		SightRange:   156,
 		VisionRadius: 155,
 	},
@@ -703,7 +708,7 @@ var All = []Def{
 		Radius: 13, MaxHealth: 5000, Cost: cost(10000, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 5000, Range: 600, Reload: 15, ProjectileSpeed: 150, TargetLayers: surface, Splash: 5000, SplashRadius: 20, SplashFull: 5, Scatter: 2,
-			Arc: 0.25, EnergyPerShot: 37500, Muzzle: Muzzle{Height: 23.3, Forward: 11.7}},
+			Arc: 0.25, EnergyPerShot: 37500, Muzzle: Muzzle{Height: 23.3, Forward: 11.7, Raised: 42 * deg}},
 		SightRange: 600, VisionRadius: 100,
 	},
 	// Advanced factories = PA's T2 factories (4800 m, 30,000 HP, rate 45).
@@ -778,7 +783,7 @@ var All = []Def{
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 5, MaxHealth: 160, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
 		Turreted:     true,
-		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25}},
+		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25, Raised: 28 * deg}},
 		SightRange:   167,
 		VisionRadius: 100,
 	},
@@ -848,7 +853,7 @@ var All = []Def{
 		Radius: 7.5, MaxHealth: 125, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1200, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 400, Range: 260, Reload: 4, ProjectileSpeed: 140, TargetLayers: surface, Splash: 300, SplashRadius: 15, SplashFull: 1,
-			Arc: 0.25, Muzzle: Muzzle{Height: 11.5, Pivot: -1.2, Forward: 5}},
+			Arc: 0.25, Muzzle: Muzzle{Height: 11.5, Pivot: -1.2, Forward: 5, Raised: 45 * deg}},
 		SightRange:   260,
 		VisionRadius: 100,
 	},
@@ -953,7 +958,7 @@ var All = []Def{
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(600, 0),
 		Turreted:     true,
-		Weapon:       Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5}},
+		Weapon:       Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5, Aft: true}},
 		SightRange:   234,
 		VisionRadius: 180,
 	},
@@ -974,7 +979,7 @@ var All = []Def{
 		Chassis: protocol.ChassisFlatBox, Hotkey: "m",
 		Radius: 13, MaxHealth: 3000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(3200, 0),
 		Turreted:    true,
-		Weapon:      Weapon{Damage: 1000, Range: 260, Reload: 4, ProjectileSpeed: 260, TargetLayers: anyLayer | orbitalOnly, Muzzle: Muzzle{Height: 11.4, Pivot: 5.45, Forward: 7, Side: 2}},
+		Weapon:      Weapon{Damage: 1000, Range: 260, Reload: 4, ProjectileSpeed: 260, TargetLayers: anyLayer | orbitalOnly, Muzzle: Muzzle{Height: 11.4, Pivot: 5.45, Forward: 7, Side: 2, Raised: 26 * deg}},
 		SightRange:  338,
 		RadarRadius: 350, VisionRadius: 250,
 	},
@@ -985,7 +990,7 @@ var All = []Def{
 		Radius: 17, MaxHealth: 6000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4800, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 200, Range: 400, Reload: 3.35, ProjectileSpeed: 150, TargetLayers: surface, Splash: 200, SplashRadius: 7, SplashFull: 2, Scatter: 4,
-			Arc: 0.15, Burst: 12, BurstGap: 0.15, Muzzle: Muzzle{Height: 8.1, Pivot: 9.2, Forward: 12, Side: 2.5}},
+			Arc: 0.15, Burst: 12, BurstGap: 0.15, Muzzle: Muzzle{Height: 8.1, Pivot: 9.2, Forward: 12, Side: 2.5, Aft: true}},
 		SightRange:   400,
 		VisionRadius: 200,
 	},
@@ -1005,7 +1010,7 @@ var All = []Def{
 		ID: BotAA, Name: "Needler", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "v",
 		Radius: 3.5, MaxHealth: 55, Speed: 18, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(110, 0),
-		Weapon:       Weapon{Damage: 30, Range: 75, Reload: 1.9, ProjectileSpeed: 260, TargetLayers: airOnly, Burst: 2, BurstGap: 0.1, Muzzle: Muzzle{Height: 6.4, Forward: 1.85, Side: 1.9}},
+		Weapon:       Weapon{Damage: 30, Range: 75, Reload: 1.9, ProjectileSpeed: 260, TargetLayers: airOnly, Burst: 2, BurstGap: 0.1, Muzzle: Muzzle{Height: 6.4, Forward: 1.85, Side: 1.9, Raised: 42 * deg}},
 		SightRange:   98,
 		VisionRadius: 100,
 	},
@@ -1076,7 +1081,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder,
 		Radius:  8, MaxHealth: 900, Cost: cost(900, 0),
 		Turreted:   true,
-		Weapon:     Weapon{Damage: 100, Range: 300, Reload: 0.5, ProjectileSpeed: 1000, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 15.25, Forward: 2.45}},
+		Weapon:     Weapon{Damage: 100, Range: 300, Reload: 0.5, ProjectileSpeed: 1000, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 15.25, Forward: 2.45, Raised: 70 * deg}},
 		SightRange: 300, VisionRadius: 180, // PA: 100, and 500 for things in orbit; this is just enough for its range
 	},
 	// Ballista = PA Catapult (2000 m, 1500 HP): a missile of 1000 every 4 s, 280
@@ -1087,7 +1092,7 @@ var All = []Def{
 		Chassis: protocol.ChassisBlock,
 		Radius:  10, MaxHealth: 1500, Cost: cost(2000, 0),
 		Turreted:   true,
-		Weapon:     Weapon{Damage: 1000, Range: 280, Reload: 4, ProjectileSpeed: 260, TargetLayers: surface | orbitalOnly, Muzzle: Muzzle{Height: 18.7, Forward: 4.95}},
+		Weapon:     Weapon{Damage: 1000, Range: 280, Reload: 4, ProjectileSpeed: 260, TargetLayers: surface | orbitalOnly, Muzzle: Muzzle{Height: 18.7, Forward: 4.95, Raised: 45 * deg}},
 		SightRange: 280, VisionRadius: 100,
 	},
 
@@ -1370,7 +1375,7 @@ var All = []Def{
 		Radius: 6, MaxHealth: 400, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(750, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 15, Range: 100, Reload: 0.7, Burst: 4, BurstGap: 0.1, ProjectileSpeed: 250, TargetLayers: airOnly, Splash: 10, SplashRadius: 80, SplashFull: 40,
-			Muzzle: Muzzle{Height: 7.5, Forward: 3, Side: 1}},
+			Muzzle: Muzzle{Height: 7.5, Forward: 3, Side: 1, Raised: 52 * deg}},
 		SightRange:   130,
 		VisionRadius: 100,
 	},
@@ -1414,7 +1419,7 @@ var All = []Def{
 		Radius:  9, MaxHealth: 1000, Cost: cost(1200, 0),
 		Turreted: true,
 		Weapon: Weapon{Range: 340, Reload: 33.2, Burst: 9, BurstGap: 0.2, ProjectileSpeed: 150, Arc: 0.4, Scatter: 12, TargetLayers: surface,
-			Throws: BotRaider, MetalPerShot: 50, Muzzle: Muzzle{Height: 9, Forward: 9}},
+			Throws: BotRaider, MetalPerShot: 50, Muzzle: Muzzle{Height: 9, Forward: 9, Raised: 38 * deg}},
 		SightRange:   340,
 		VisionRadius: 100,
 	},
@@ -1444,7 +1449,7 @@ var All = []Def{
 		Radius: 13, MaxHealth: 2000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1500, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 200, Range: 180, Reload: 2, Burst: 4, BurstGap: 0.15, ProjectileSpeed: 170, TargetLayers: surface, Splash: 200, SplashRadius: 5, SplashFull: 2,
-			Muzzle: Muzzle{Height: 6.2, Pivot: 6, Forward: 7.7, Side: 0.7}},
+			Muzzle: Muzzle{Height: 6.2, Pivot: 6, Forward: 7.7, Side: 0.7, Aft: true}},
 		Second:       Weapon{Damage: 100, Range: 110, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 9, Side: 3}},
 		SightRange:   234,
 		VisionRadius: 200,
@@ -1606,7 +1611,7 @@ var All = []Def{
 		ID: BotMissile, Name: "Trebuchet", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "b",
 		Radius: 5, MaxHealth: 800, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(700, 0),
-		Weapon:       Weapon{Damage: 710, Range: 200, Reload: 2, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 7.6, Forward: 2.6, Side: 1}},
+		Weapon:       Weapon{Damage: 710, Range: 200, Reload: 2, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 7.6, Forward: 2.6, Side: 1, Raised: 24 * deg}},
 		SightRange:   200,
 		VisionRadius: 120, // 100 in PA; as far as it shoots
 	},
@@ -1939,6 +1944,9 @@ func checkStats(d *Def, w *Weapon) error {
 	}
 	if w.Muzzle.Pivot != 0 && !d.Turreted {
 		return fmt.Errorf("%s: a muzzle pivot needs a Turreted weapon", d.ID)
+	}
+	if w.Muzzle.Aft && w.Muzzle.Pivot <= 0 {
+		return fmt.Errorf("%s: guns astern need others ahead", d.ID)
 	}
 	if w.TargetLayers == 0 {
 		return fmt.Errorf("%s: armed but can target no layer", d.ID)

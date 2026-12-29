@@ -1597,8 +1597,8 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			box(colGrey, v(0.5, 0.79, -0.2), v(0.18, 0.24, 0.44)),
 			box(colGrey, v(-0.5, 0.79, -0.2), v(0.18, 0.24, 0.44)),
 		),
-		in(grpBarrel, pair(barrel(colDark, v(0.1, 0.92, 0), 0.05, 0.7))...),
-		in(grpBarrel, pair(barrel(colDark, v(0.24, 0.92, 0), 0.05, 0.7))...),
+		in(grpBarrel, pair(barrel(colDark, v(0.1, 0.92, 0), 0.05, 0.7).rotated(38, 0, 0))...),
+		in(grpBarrel, pair(barrel(colDark, v(0.24, 0.92, 0), 0.05, 0.7).rotated(38, 0, 0))...),
 	),
 	"tank_nuke": cat(
 		in(grpBase, pair(box(colDark, v(0.68, 0.22, 0), v(0.36, 0.44, 1.8)))...),

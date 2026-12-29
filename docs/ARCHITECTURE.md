@@ -471,6 +471,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       origin) led by its velocity (`combatState.vel`, last tick's displacement, sampled at the start of
       `updateCombat` by `sampleVelocities` and hashed). Shots never steer: a target that changes course
       dodges.
+    - **Where the gun points (`aim.go`):** `launch` is the direction a shot sets off in: ahead of a moving target, up for a
+      weapon with `Arc`, level with the ground for one that follows the planet's curve. `combatState.aim` turns
+      there at `gunRate`, and the weapon fires once it is there. The snapshot has it (`UnitState.Aim`), and the client draws
+      turrets, arms and upper bodies along it (`stepAim`), corrected for a hull that rolls (`level`). A shot is drawn from the tip of the
+      gun it leaves (`joinShots` in `client/gunaim.go`). `TestGunsPointWhereTheyShoot` holds all of that for every armed def.
     - **Flight:** a great-circle arc from the muzzle toward the aim point, with the distance from the
       body center changing linearly along it (`Projectile.plan`: `Axis`, `CosStep`/`SinStep`, `RadStep`
       per tick), so long shots follow the surface instead of sagging into it like a chord.
@@ -1101,7 +1106,7 @@ of it (enemies' too: it stands there for all to see, unlike their queue). `build
   unit is from (`madeAt`), and `drawLeaving` draws the unit behind its real place on the way there: solid within `formTime`, then from the pad through the
   gate along where it has been since (`leaver.trail`), until it has caught up. Only the picture: the sim, shots and orders use the real place.
 - What the unit cannon (`Holds`) finishes goes down the hatch in its pad (`noteLoading`), and is drawn again as a shot. Its model's trunnions and
-  muzzle (`lookgen.UnitCannon`) match `defs.CannonPivot` and `CannonBarrel`; `aimCannon` points it where the sim does, and `cannonBlast` is the shot.
+  muzzle (`lookgen.UnitCannon`) match `defs.CannonPivot` and `CannonBarrel`; `stepAim` points it where the sim does, and `cannonBlast` is the shot.
 
 **Build-queue holograms (`holograms.go`) — V3.** Drawn last in the 3D pass, from `UnitState.OrderQueue` (P1):
 - `queueShown` picks the builders: the local player's, with orders, selected (or every one while Shift

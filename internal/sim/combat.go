@@ -129,11 +129,18 @@ type combatState struct {
 	// the start of the previous updateCombat and how far it moved since, per
 	// tick: what shooters lead it by. Zero while in transit or just spawned.
 	lastPos, vel mathx.Vec3
+
+	// aim is where the gun points (aim.go; planet-local, unit length), zero = at
+	// rest, and unaimed for how many ticks it has had nothing to aim at.
+	aim     mathx.Vec3
+	unaimed int32
 }
 
 func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	vec(c.lastPos)
 	vec(c.vel)
+	vec(c.aim)
+	u64(uint64(uint32(c.unaimed)))
 	u64(uint64(c.target)<<32 | uint64(uint32(c.cooldown)))
 	u64(uint64(c.chaseTarget)<<32 | uint64(uint32(c.repath)))
 	vec(c.chaseFrom)
@@ -548,9 +555,12 @@ func (w *World) updateCombat() {
 				}
 			}
 			if !aiming {
+				u.restAim()
 				w.idleFacing(u)
 			}
-		} else if !aiming && w.face(u, w.Unit(c.target)) && c.cooldown == 0 && w.goesOff(u) && w.pay(u.Owner, &u.Def.Weapon) {
+		} else if aiming {
+			continue
+		} else if facing, aimed := w.face(u, w.Unit(c.target)), w.track(u, w.Unit(c.target)); facing && aimed && c.cooldown == 0 && w.goesOff(u) && w.pay(u.Owner, &u.Def.Weapon) {
 			w.fire(u, w.Unit(c.target))
 			c.cooldown = nextShot(&u.Def.Weapon, &c.burst)
 		}

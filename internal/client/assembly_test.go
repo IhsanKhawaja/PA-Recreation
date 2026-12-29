@@ -176,12 +176,13 @@ func TestMaking(t *testing.T) {
 // The sim throws units from where the model's muzzle is.
 func TestCannonMuzzleMatchesTheSim(t *testing.T) {
 	r := defs.Get(defs.UnitCannon).Radius
+	bore := mathx.V3(0, math.Sin(defs.CannonRaised), math.Cos(defs.CannonRaised))
 	for lod := range lookgen.NumLODs {
 		m := lookgen.UnitCannon(lod)
 		if len(m.Muzzles) != 1 {
 			t.Fatalf("detail %d has %d muzzles", lod, len(m.Muzzles))
 		}
-		want := mathx.V3(0, defs.CannonPivot, 0).Add(boreDir(defs.UnitCannon).Scale(defs.CannonBarrel))
+		want := mathx.V3(0, defs.CannonPivot, 0).Add(bore.Scale(defs.CannonBarrel))
 		if at := m.Muzzles[0].P.Scale(r); at.Dist(want) > 0.05 {
 			t.Errorf("detail %d: the muzzle is at %v, the sim's at %v", lod, at, want)
 		}
@@ -202,12 +203,13 @@ func TestCannonBarrelFollowsItsAim(t *testing.T) {
 	}
 	s := protocol.UnitState{ID: 1, Def: defs.UnitCannon, Built: 1, Aim: mathx.V3(0.5, math.Sqrt(0.5), -0.5)}
 	v := makeView(s, info, mathx.V3(0, 500, 0), mathx.V3(0, 500, 0), mathx.V3(1, 0, 0))
+	v.aim = s.Aim
 	views := []unitView{v}
 	var st animState
-	for range 3 {
+	for range 30 {
 		st.update(views, 1.0/60)
 	}
-	got := v.xform.applyDir(views[0].pose.group[grpBarrel].applyDir(boreDir(defs.UnitCannon))).Norm()
+	got := v.xform.applyDir(views[0].pose.group[grpBarrel].applyDir(gunRest(v.model, grpBarrel, raisedRest(defs.UnitCannon)))).Norm()
 	if got.AngleTo(s.Aim) > 0.01 {
 		t.Errorf("it points at %v, not %v", got, s.Aim)
 	}

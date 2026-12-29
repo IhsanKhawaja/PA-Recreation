@@ -798,3 +798,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     Guardian, Bosun and Trebuchet (`docs/PA_UNITS.md`, "More in the air").
 - [x] **Takeoff** 🔒👁 (`UnitState.Alt`): aircraft leave the factory with a fast run and then climb with their nose up (`flyOut` in `sim/air.go`,
   `climbPitch` in `client/anim.go`). `-demo-stage takeoff`.
+- [x] **Guns point where they shoot** 🔒👁 (`UnitState.Aim` for every armed unit, `ProjectileState.Shooter` and `Step`): `sim/aim.go`,
+  `client/gunaim.go`, `TestGunsPointWhereTheyShoot`. `-demo-stage broadside` and `turrets`.
+  - [ ] Follow-up: a shot that hits within the tick it was fired in is never drawn, and its gun doesn't flash.
