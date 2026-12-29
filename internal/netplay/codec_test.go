@@ -32,6 +32,9 @@ func anyCommand(rng *rand.Rand) protocol.Command {
 		c.Radius = rng.Float64() * 500
 	}
 	if rng.IntN(2) == 0 {
+		c.Pace = rng.Float64() * 90
+	}
+	if rng.IntN(2) == 0 {
 		c.Facing = mathx.V3(rng.Float64()-0.5, rng.Float64()-0.5, rng.Float64()-0.5).Norm()
 	}
 	if rng.IntN(2) == 0 {
@@ -58,7 +61,7 @@ func TestCommandRoundTrip(t *testing.T) {
 // place in the codec, or players' games would differ.
 func TestEveryFieldCrosses(t *testing.T) {
 	full := protocol.Command{Player: 3, Kind: protocol.CmdPatrol, Units: []protocol.EntityID{7, 3, 900}, Target: 5, Body: 2,
-		Pos: mathx.V3(1, -2, math.Pi), Def: "tank", Count: 4, Append: true, Radius: 12.5, Facing: mathx.V3(0.6, -0.8, 0)}
+		Pos: mathx.V3(1, -2, math.Pi), Def: "tank", Count: 4, Append: true, Radius: 12.5, Facing: mathx.V3(0.6, -0.8, 0), Pace: 11}
 	v := reflect.ValueOf(full)
 	for i := range v.NumField() {
 		if v.Field(i).IsZero() {
@@ -81,6 +84,7 @@ func TestBadCommandsRefused(t *testing.T) {
 		"far":        func(c *protocol.Command) { c.Pos.X = 1e9 },
 		"radius":     func(c *protocol.Command) { c.Radius = -1 },
 		"NaN radius": func(c *protocol.Command) { c.Radius = math.NaN() },
+		"pace":       func(c *protocol.Command) { c.Pace = -1 },
 		"facing":     func(c *protocol.Command) { c.Facing.Z = 1.1 },
 		"NaN facing": func(c *protocol.Command) { c.Facing.X = math.NaN() },
 		"count":      func(c *protocol.Command) { c.Count = maxCount + 1 },

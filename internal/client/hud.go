@@ -42,6 +42,7 @@ const (
 	actReclaim       // the next ground press-and-drag is a circle to reclaim (R6)
 	actRepair        // the next ground press-and-drag is a circle to repair
 	actSpecial       // the next click fires the special weapon there (R3)
+	actFire          // the selected units' next fire mode
 	actRepeat        // the selected factories repeat their queue, or stop repeating it
 )
 
@@ -59,7 +60,7 @@ type action struct {
 // first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
 	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
-		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActRepair: actRepair, ActSpecial: actSpecial, ActRepeat: actRepeat},
+		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActRepair: actRepair, ActSpecial: actSpecial, ActRepeat: actRepeat, ActFire: actFire},
 }
 
 // contextStack lists the active contexts, most specific first.

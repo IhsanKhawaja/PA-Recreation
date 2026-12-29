@@ -110,7 +110,7 @@ func (a *App) armyKey(k int32) bool {
 	if kind == pickNone || a.curr.Landing.On || spectating(a.curr, localPlayer) || a.input.del.open() {
 		return false
 	}
-	a.pick(kind, eitherDown(rl.KeyLeftControl, rl.KeyRightControl, rl.KeyLeftSuper, rl.KeyRightSuper))
+	a.pick(kind, ctrlDown())
 	return true
 }
 

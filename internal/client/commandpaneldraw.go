@@ -111,7 +111,7 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 	case modeMove, modeAttack:
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
 		kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, m == modeAttack, shift)
-		a.pending = append(a.pending, cmds...)
+		a.pending = append(a.pending, a.paced(cmds)...)
 		if kind != rcNone {
 			in.orderGiven(shift)
 		}

@@ -90,6 +90,13 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
 		out[i].label = launchLabel(launchKinds(sel, units, catalog))
 	}
+	if ids, mode, mixed := shooters(sel, units, catalog); len(ids) > 0 {
+		b := cmdButton{label: fireLabels[mode], act: ActFire, kind: actFire, on: mode != protocol.FireAtWill || mixed}
+		if mixed {
+			b.label = "Fire: mixed"
+		}
+		out = append(out, b)
+	}
 	if cmd, ok := repeatCommand(0, sel, units, catalog); ok {
 		b := cmdButton{label: "Repeat: off", act: ActRepeat, kind: actRepeat, on: cmd.Count == 0}
 		if b.on {

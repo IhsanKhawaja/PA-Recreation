@@ -273,6 +273,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Snapshot.Wrecks` is one list per viewer, made anew when something changes and **shared between snapshots**, so
   thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt and
   fallen (`client/wrecks.go`). The AI's idle builders salvage near them (`ai/salvage.go`).
+- **Fire orders and pace** (`firemode.go`): `CmdFire` sets `Unit.fire`; `mayFire` is asked wherever a unit picks a target or goes
+  for somebody by itself. An explicit attack order passes it. Units inherit their factory's. `Command.Pace` caps an `OrderMove`'s speed; the
+  client works it out for each gesture (`keepPace` in client/firemode.go), so the AI and formation lines need nothing new.
 - **Repair** (`repair.go`): `CmdRepair` names one own unit or building, or a circle (nearest first). `updateRepair` walks
   the builder there with an `Approach` move and sets `Unit.mending`; `collectBuilds` turns that into a `BuildJob` with
   `Repair` set, so healing is paid for and throttled like building (`Def.RepairCost`). A builder that follows a unit heals

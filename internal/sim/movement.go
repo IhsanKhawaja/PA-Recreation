@@ -420,7 +420,11 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	// zero when facing more than 90° away (turn first, then go). A strafing
 	// unit (A3, combat.go) is slower again when its body does not face where
 	// it walks.
-	speed := float64(u.Def.Speed * math.Max(0, fwd.Dot(want)))
+	top := u.Def.Speed
+	if p := u.Orders[0].Pace; p > 0 {
+		top = min(top, p)
+	}
+	speed := float64(top * math.Max(0, fwd.Dot(want)))
 	if u.combat.facing != (mathx.Vec3{}) {
 		speed = float64(speed * strafeSpeed(u.bodyFacing(cur), fwd))
 	}

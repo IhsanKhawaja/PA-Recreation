@@ -132,7 +132,10 @@ const (
 	// Out of turn (additive).
 	CmdQueueFirst // Units (factories) build Count of Def next, after what is in production; they don't go round with a repeated queue
 
-	CmdLast = CmdQueueFirst // the highest kind there is: new kinds go above this line
+	// Fire orders (additive).
+	CmdFire // Units (anything armed) shoot as FireMode Count says from now on; so does what a factory among them builds
+
+	CmdLast = CmdFire // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -152,7 +155,24 @@ type Command struct {
 	// Facing is which way the front of the structure points (CmdBuild), planet-local.
 	// The sim lays it along the ground at the site. Zero = nobody turned it.
 	Facing mathx.Vec3
+	// Pace is how fast Units go at most on this CmdMove, world units per second,
+	// so that a mixed group stays together. Zero = each as fast as it can.
+	Pace float64
 }
+
+// FireMode is when a unit shoots without being told to (CmdFire). A target it is
+// ordered to attack it shoots in any mode.
+type FireMode uint8
+
+const (
+	FireAtWill FireMode = iota // at every enemy in range, and it goes for those it sees
+	ReturnFire                 // only for a while after it has been hit
+	HoldFire                   // never
+	numFireModes
+)
+
+// Valid reports whether m is one of the modes.
+func (m FireMode) Valid() bool { return m < numFireModes }
 
 // ProjectileID identifies a projectile in flight. Projectiles have their own
 // ID space (separate from EntityID); IDs increase monotonically and are never
@@ -362,10 +382,11 @@ type UnitState struct {
 	Forward   mathx.Vec3 // planet-local unit heading, tangent to the surface
 	Health    float64
 	MaxHealth float64
-	Built     float64 // build progress 0..1; 1 = finished
-	Queue     []DefID // factories: build queue, front is in production (nil otherwise)
-	Repeat    bool    // factories: what is finished goes to the back of Queue again (CmdRepeat)
-	Orders    int     // number of orders queued (0 = idle); lets players/AIs find idle units
+	Built     float64  // build progress 0..1; 1 = finished
+	Queue     []DefID  // factories: build queue, front is in production (nil otherwise)
+	Repeat    bool     // factories: what is finished goes to the back of Queue again (CmdRepeat)
+	Fire      FireMode // when it shoots by itself (CmdFire), own units only
+	Orders    int      // number of orders queued (0 = idle); lets players/AIs find idle units
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current
 	// (P1, for V2/V3). nil when idle. Approach moves the sim inserts in front

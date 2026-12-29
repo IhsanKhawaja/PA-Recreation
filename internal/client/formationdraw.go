@@ -67,7 +67,7 @@ func (a *App) updateFormation(shift bool) {
 	// Up again. A press that never became a line is a right-click, given in handleInput.
 	if l.shown {
 		units, spots := a.formation(shift, true)
-		a.pending = append(a.pending, formationCommands(localPlayer, units, spots, l.body, in.attackMode, shift)...)
+		a.pending = append(a.pending, a.paced(formationCommands(localPlayer, units, spots, l.body, in.attackMode, shift))...)
 		if len(spots) > 0 {
 			a.lessonDid(didLine)
 			if in.mode() != modeNone {

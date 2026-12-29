@@ -647,6 +647,7 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		if o := out.ProjectOnPlane(u.Pos.Norm()).Norm(); o != (mathx.Vec3{}) {
 			u.Forward = o
 		}
+		u.fire = f.fire
 		if u.Layer == protocol.LayerAir {
 			w.takeOff(u, b) // G4: start near the ground and climb to cruise altitude
 		}

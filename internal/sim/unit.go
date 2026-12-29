@@ -39,13 +39,14 @@ type Unit struct {
 	// (air.go), so takeoff is smooth. 0 for every other layer.
 	Alt float64
 
-	Orders []Order          // executed front to back; Orders[0] is current
-	Queue  []protocol.DefID // factory build queue, front is in production
-	repeat bool             // factory: what it finishes goes to the back of Queue again (CmdRepeat)
-	once   int              // how many of Queue were ordered out of turn (CmdQueueFirst) and still wait, right behind the front
-	onceIn bool             // the front itself is one of those: it doesn't go round
-	Ammo   int              // launchers: missiles ready to fire (nuke.go)
-	Loaded protocol.DefID   // and which kind they are
+	Orders []Order           // executed front to back; Orders[0] is current
+	Queue  []protocol.DefID  // factory build queue, front is in production
+	fire   protocol.FireMode // when it shoots by itself (CmdFire)
+	repeat bool              // factory: what it finishes goes to the back of Queue again (CmdRepeat)
+	once   int               // how many of Queue were ordered out of turn (CmdQueueFirst) and still wait, right behind the front
+	onceIn bool              // the front itself is one of those: it doesn't go round
+	Ammo   int               // launchers: missiles ready to fire (nuke.go)
+	Loaded protocol.DefID    // and which kind they are
 
 	move   moveState   // Lane A: movement bookkeeping for Orders[0] (movement.go)
 	build  buildState  // Lane B: build-order and factory bookkeeping (build.go)
@@ -122,6 +123,8 @@ type Order struct {
 	Facing mathx.Vec3
 
 	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go), or a fighter's OrderAttackMove back to its post (intercept.go)
+
+	Pace float64 // an OrderMove at this speed at most, to stay with slower ones (Command.Pace); 0 = none
 
 	Auto bool // an OrderRepair or OrderReclaim that a builder on patrol took on by itself: it lets a patient go that moves away, and a wreck when the metal storage is full (repair.go)
 }
@@ -272,7 +275,11 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if c.Kind == protocol.CmdAttackMove {
 			kind = OrderAttackMove
 		}
-		u.addOrder(Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units)}, c.Append)
+		o := Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units)}
+		if c.Pace > 0 && kind == OrderMove {
+			o.Pace = max(c.Pace, 1)
+		}
+		u.addOrder(o, c.Append)
 	case protocol.CmdAttack:
 		t := w.Unit(c.Target)
 		if t == nil || t.Owner == u.Owner || t.InTransit() {
@@ -329,6 +336,14 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 	case protocol.CmdRepeat:
 		if u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 {
 			u.repeat = c.Count > 0
+		}
+	case protocol.CmdFire:
+		if m := protocol.FireMode(c.Count); c.Count >= 0 && c.Count < 256 && m.Valid() {
+			u.fire = m
+			if m != protocol.FireAtWill && len(u.Orders) > 0 && u.Orders[0].Kind == OrderEngage { // it was going for somebody by itself
+				u.popOrder()
+				u.combat.engage = 0
+			}
 		}
 	case protocol.CmdTransfer:
 		w.startTransfer(u, c) // transfer.go
