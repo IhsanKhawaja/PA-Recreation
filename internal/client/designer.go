@@ -746,9 +746,9 @@ func (a *App) designWork() designWork {
 		if stale() {
 			return r
 		}
-		r.pm = buildPlanetMesh(r.td, key.body > 0)
+		r.pm = buildPlanetMesh(r.td)
 		if key.q != QualityClassic && !stale() {
-			r.body = buildLookBody(r.pm, key.body > 0, key.q)
+			r.body = buildLookBody(r.pm, key.q)
 		}
 		return r
 	}

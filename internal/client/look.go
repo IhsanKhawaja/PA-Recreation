@@ -147,7 +147,7 @@ type lookBody struct {
 	seen        []float32 // per cell: how far it is out of the fog, blended with its neighbors
 	land, water []lookPatch
 	sea         float64
-	moon        bool
+	kind        protocol.PlanetKind
 	flora       *flora
 }
 
@@ -405,8 +405,8 @@ func bindTexture(unit int32, id uint32) {
 
 // addBody builds the refined ground of pm's body and has everything on it
 // stand on that.
-func (r *lookRenderer) addBody(pm *planetMesh, moon bool) {
-	r.uploadBody(pm.body, buildLookBody(pm, moon, r.q))
+func (r *lookRenderer) addBody(pm *planetMesh) {
+	r.uploadBody(pm.body, buildLookBody(pm, r.q))
 }
 
 // builtBody is a lookBody whose ground isn't on the graphics card yet.
@@ -417,7 +417,7 @@ type builtBody struct {
 
 // buildLookBody is the part of addBody that needs no window and runs on any
 // goroutine. pm must not be drawn yet: it gets the finer ground.
-func buildLookBody(pm *planetMesh, moon bool, q Quality) builtBody {
+func buildLookBody(pm *planetMesh, q Quality) builtBody {
 	td := pm.terrain
 	fine := 2.3 // world units between the ground's vertices
 	if q == QualityLow {
@@ -425,7 +425,10 @@ func buildLookBody(pm *planetMesh, moon bool, q Quality) builtBody {
 	}
 	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))
 	k := max(1, min(6, int(math.Round(gap/fine))))
-	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, moon, k), td: &pm.terrain, sea: td.SeaLevel, moon: moon}
+	if td.Look.Kind.Gas() { // smooth: only its outline has to be round
+		k = 2
+	}
+	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, k), td: &pm.terrain, sea: td.SeaLevel, kind: td.Look.Kind}
 	pm.tiles.setFine(b.surf)
 	pm.placeMetal() // on the new ground
 	b.flora = newFlora(b.surf.Grow(), q)
@@ -659,17 +662,18 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	if b == nil {
 		return
 	}
-	moon := float32(0)
-	if b.moon {
-		moon = 1
-	}
+	style := groundStyle(b.kind)
 	set := func(s *lookShader) {
 		rl.SetShaderValue(s.Shader, s.planetPos, v3f(center), rl.ShaderUniformVec3)
 	}
 	set(&r.ground)
-	rl.SetShaderValue(r.prop.Shader, rl.GetShaderLocation(r.prop.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.prop.Shader, rl.GetShaderLocation(r.prop.Shader, "style"), []float32{style}, rl.ShaderUniformFloat)
 	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "seaLevel"), []float32{float32(b.sea)}, rl.ShaderUniformFloat)
-	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "moon"), []float32{moon}, rl.ShaderUniformFloat)
+	rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "style"), []float32{style}, rl.ShaderUniformFloat)
+	if style == 2 {
+		decks := math.Max(1, math.Round(2*pm.terrain.Radius/lookgen.DeckSize))
+		rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "decks"), []float32{float32(decks)}, rl.ShaderUniformFloat)
+	}
 	cam := a.camView()
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	see := func(p *lookPatch) bool {
@@ -683,6 +687,28 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		r.drawProps(center, nil, r.q == QualityHigh)
 		r.drawFlora(center, nil, 0)
 	}
+}
+
+// groundStyle is the ground shader's style: 0 grown, 1 a moon's grey dust, 2 decks of metal.
+func groundStyle(k protocol.PlanetKind) float32 {
+	switch k {
+	case protocol.KindMoon:
+		return 1
+	case protocol.KindMetal:
+		return 2
+	}
+	return 0
+}
+
+// seaStyle is the water shader's sea: 0 water, 1 lava, 2 the clouds of a gas giant.
+func seaStyle(k protocol.PlanetKind) float32 {
+	switch k {
+	case protocol.KindVolcano:
+		return 1
+	case protocol.KindGas:
+		return 2
+	}
+	return 0
 }
 
 // drawWater goes after every solid thing: it is see-through at the shore.
@@ -700,6 +726,8 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 		}
 		center := a.bodyPos(pm.body, alpha)
 		rl.SetShaderValue(r.water.Shader, r.water.planetPos, v3f(center), rl.ShaderUniformVec3)
+		rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "sea"), []float32{seaStyle(b.kind)}, rl.ShaderUniformFloat)
+		rl.SetShaderValue(r.water.Shader, rl.GetShaderLocation(r.water.Shader, "tint"), []float32{float32(pm.terrain.Look.Heat)}, rl.ShaderUniformFloat)
 		r.drawPatches(b.water, r.water.mat.Material, center, func(p *lookPatch) bool {
 			return inView(cam, aspect, center.Add(p.center), p.radius, center, pm.terrain.Radius)
 		})
@@ -712,7 +740,7 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 // climbs toward them. fade is 0 where there are none to draw.
 func (r *lookRenderer) clouds(a *App, alpha float64) (base, fade float64) {
 	td, ok := a.terrainOf(a.focus)
-	if !ok || r.cloud.ID == 0 || td.Atmosphere.Height <= 0 {
+	if !ok || r.cloud.ID == 0 || td.Atmosphere.Height <= 0 || td.Look.Kind.Gas() {
 		return 0, 0
 	}
 	const height = 190.0

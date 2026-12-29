@@ -298,7 +298,7 @@ func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.
 // terrain is the body as the placement rules see it.
 func (e placeEnv) terrain() rules.Terrain {
 	return rules.Terrain{Radius: e.td.Radius, Cells: e.td.Cells, Water: e.td.Water, Cliff: e.td.Cliff,
-		MetalSpots: e.td.MetalSpots, Loc: e.loc}
+		MetalSpots: e.td.MetalSpots, Loc: e.loc, Lava: !e.td.Look.Kind.Sails()}
 }
 
 // structuresOn yields the structures among units (sorted by ID, as in a

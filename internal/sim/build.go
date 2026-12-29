@@ -132,7 +132,7 @@ func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.
 func placeTerrain(b *Body) placement.Terrain {
 	pl := b.Terrain
 	return placement.Terrain{Radius: b.Radius, Cells: pl.Cells, Water: pl.Water, Cliff: pl.Cliff,
-		MetalSpots: pl.MetalSpots, Loc: pl.Locator()}
+		MetalSpots: pl.MetalSpots, Loc: pl.Locator(), Lava: !pl.Sails()}
 }
 
 // placeDef is def as placement sees it.
@@ -640,7 +640,7 @@ func passableFor(b *Body, layer protocol.Layer, dir mathx.Vec3) bool {
 	case protocol.LayerLand:
 		return !b.Terrain.WaterAt(dir)
 	case protocol.LayerNaval:
-		return b.Terrain.WaterAt(dir)
+		return b.Terrain.WaterAt(dir) && b.Terrain.Sails()
 	default:
 		return true
 	}

@@ -35,16 +35,15 @@ type planetMesh struct {
 
 // newPlanetMesh builds and uploads the mesh. It must run after the window is
 // open.
-func newPlanetMesh(td protocol.TerrainData, l *lighting, moon bool) *planetMesh {
-	pm := buildPlanetMesh(td, moon)
+func newPlanetMesh(td protocol.TerrainData, l *lighting) *planetMesh {
+	pm := buildPlanetMesh(td)
 	pm.upload(l)
 	return pm
 }
 
 // buildPlanetMesh is the part of newPlanetMesh that needs no window and runs on
-// any goroutine. moon greys the land (moonLand) so a moon is easy to tell from
-// the home planet.
-func buildPlanetMesh(td protocol.TerrainData, moon bool) *planetMesh {
+// any goroutine.
+func buildPlanetMesh(td protocol.TerrainData) *planetMesh {
 	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1, liftHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
 	pm.surface = make([]float64, len(td.Cells))
@@ -52,7 +51,7 @@ func buildPlanetMesh(td protocol.TerrainData, moon bool) *planetMesh {
 		pm.surface[i] = math.Max(h, td.SeaLevel)
 	}
 	pm.tiles = newTileSurface(&pm.terrain, pm.loc, pm.surface)
-	pm.cellCol = cellColors(&pm.terrain, moon)
+	pm.cellCol = cellColors(&pm.terrain)
 	pm.chunks = pm.tiles.build()
 	for i := range pm.chunks {
 		ch := &pm.chunks[i]

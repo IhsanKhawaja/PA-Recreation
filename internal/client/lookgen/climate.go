@@ -3,6 +3,7 @@ package lookgen
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -71,7 +72,7 @@ func (c Clime) grassHeight() float64 {
 
 // climate works out the climate along d, where the ground is at radius h.
 func (s *Surface) climate(d mathx.Vec3, h, inland float64) Clime {
-	if s.moon {
+	if s.kind == protocol.KindMoon || s.kind == protocol.KindMetal {
 		return Clime{Temp: 0.5, Wet: 0.3}
 	}
 	high := math.Max(0, (h-s.td.SeaLevel)/math.Max(s.top-s.td.SeaLevel, 1e-9))
@@ -85,6 +86,7 @@ func (s *Surface) climate(d mathx.Vec3, h, inland float64) Clime {
 		c.Wet += 0.05 * (1 - inland)
 	}
 	c.Ash = sstep(0.40, 0.52, Fbm(q.Scale(2.9).Add(V(-23, 8, 31)), 3)+0.10*high) * sstep(0.1, 0.8, inland)
+	s.ofKind(&c, Fbm(q.Scale(2.9).Add(V(-23, 8, 31)), 3), inland)
 	c.Temp, c.Wet = mathx.Clamp(c.Temp, 0, 1), mathx.Clamp(c.Wet, 0, 1)
 
 	wood := 0.92 * c.hot() * sstep(0.56, 0.68, c.Wet)                                                            // jungle
@@ -95,12 +97,38 @@ func (s *Surface) climate(d mathx.Vec3, h, inland float64) Clime {
 	return c
 }
 
+// ofKind turns the climate of the usual planet, where every one has its place,
+// into that of s's kind of planet, which is mostly one (PD-4). spots is slow
+// noise for where volcanic ground burns.
+func (s *Surface) ofKind(c *Clime, spots, inland float64) {
+	t, w := mathx.Clamp(c.Temp, 0, 1)-0.5, mathx.Clamp(c.Wet, 0, 1)-0.5
+	switch s.kind {
+	case protocol.KindLush: // jungle around the middle, forests to the poles
+		c.Temp, c.Wet, c.Ash = 0.66+0.30*t, 0.72+0.30*w, 0
+	case protocol.KindDesert:
+		c.Temp, c.Wet, c.Ash = 0.80+0.16*t, 0.26+0.36*w, 0
+	case protocol.KindIce:
+		c.Temp, c.Wet, c.Ash = 0.15+0.26*t, 0.5+w, 0
+	case protocol.KindVolcano:
+		c.Temp, c.Wet, c.Ash = 0.62, 0.30, 0.74+0.75*spots
+		if inland < 1 {
+			c.Ash = math.Max(c.Ash, 0.62)
+		}
+		c.Ash = mathx.Clamp(c.Ash, 0.56, 1)
+	}
+	c.Temp += 0.45 * s.td.Look.Heat
+	c.Wet += 0.45 * s.td.Look.Wet
+}
+
 // cover is what the ground is made of along d.
 func (s *Surface) cover(d mathx.Vec3, h, inland float64, c Clime) weights {
 	w := weights{1}
 	high := (h - s.td.SeaLevel) / math.Max(s.top-s.td.SeaLevel, 1e-9)
 	high += 0.05 * Fbm(d.Scale(s.td.Radius/40).Add(s.off), 3) // bands along the hills should not be level lines
-	if s.moon {
+	if s.kind == protocol.KindMetal {                         // the shader makes it decks
+		return weights{2: 1}
+	}
+	if s.kind == protocol.KindMoon {
 		w.to(1, sstep(0.40, 0.55, high)*0.65)
 		w.to(2, sstep(0.64, 0.74, high)*0.8)
 		w.to(3, 1-sstep(0.02, 0.06, high))
@@ -116,7 +144,17 @@ func (s *Surface) cover(d mathx.Vec3, h, inland float64, c Clime) weights {
 	w.to(2, 0.55*c.Ash)
 	snow := 1 - sstep(0.21, 0.29, c.Temp+0.13*Fbm(d.Scale(s.td.Radius/22), 4))
 	w.to(4, math.Max(snow, sstep(0.80, 0.90, high+0.4*(0.5-c.Temp)))*(1-0.6*c.Ash))
-	w.to(3, (1-sstep(0.35, 1.0, inland+0.35*Fbm(d.Scale(s.td.Radius/20), 2)))*(1-0.8*snow)*(1-0.7*c.Ash))
+	shore := (1 - sstep(0.35, 1.0, inland+0.35*Fbm(d.Scale(s.td.Radius/20), 2))) * (1 - 0.8*snow) * (1 - 0.7*c.Ash)
+	if s.kind == protocol.KindVolcano { // no beach by the lava: bare black rock
+		w.to(1, 0.75)
+		w.to(2, 0.35)
+		w.to(2, shore)
+		if inland < 0 {
+			w = weights{2: 1}
+		}
+		return w
+	}
+	w.to(3, shore)
 	if inland < 0 {
 		w = weights{3: 1}
 	}

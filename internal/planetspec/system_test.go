@@ -1,20 +1,50 @@
 package planetspec
 
 import (
+	"math"
 	"math/rand/v2"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
-func anySystem() System {
-	in := func(r Range) float64 { return r.Clamp(r.Min + rand.Float64()*(r.Max-r.Min)) }
-	for {
-		s := System{Home: Spec{Name: "Any", Seed: rand.Uint64(), Radius: in(RadiusRange), Water: in(WaterRange), Relief: in(ReliefRange), Metal: int(in(MetalRange))}}
-		for range rand.IntN(MaxMoons + 1) {
-			s.Add(Moon{rand.Uint64(), in(MoonRadiusRange), in(WaterRange), in(ReliefRange), int(in(MoonMetalRange)), in(OrbitRange), in(TiltRange)})
+func anyIn(r Range) float64 { return r.Clamp(r.Min + rand.Float64()*(r.Max-r.Min)) }
+
+func anyBody(home bool) Spec {
+	b := Spec{Seed: rand.Uint64(), Water: anyIn(WaterRange), Relief: anyIn(ReliefRange), Kind: Kind(rand.IntN(int(protocol.NumKinds))), Tilt: anyIn(TiltRange)}
+	if home && b.Kind.Gas() {
+		b.Kind = Lush
+	}
+	radius, metal := b.limits(home)
+	b.Radius, b.Metal = anyIn(radius), int(anyIn(metal))
+	for _, k := range b.Knobs.each() {
+		if rand.IntN(2) == 0 {
+			*k.v = anyIn(k.r)
 		}
-		if s.Check() == nil {
+	}
+	return b
+}
+
+// anySystem is a valid system of any kind.
+func anySystem() System {
+	for {
+		s := System{Home: anyBody(true)}
+		s.Home.Name = "Any"
+		for range rand.IntN(MaxMoons + 1) {
+			m := anyBody(false)
+			m.Orbit = anyIn(OrbitRange)
+			s.Add(m)
+			if rand.IntN(2) == 0 {
+				s.SetParent(s.Bodies(), rand.IntN(s.Bodies()))
+			}
+		}
+		if rand.IntN(3) == 0 {
+			s.SetParent(1, rand.IntN(s.Bodies()+1))
+		}
+		if s = s.Settle(0); s.Check() == nil {
 			return s
 		}
 	}
@@ -23,7 +53,7 @@ func anySystem() System {
 func TestSystemRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
 	seen := [MaxMoons + 1]bool{}
-	for range 300 {
+	for range 400 {
 		s := anySystem()
 		seen[s.Moons] = true
 		if err := s.Save(path); err != nil {
@@ -36,7 +66,7 @@ func TestSystemRoundTrip(t *testing.T) {
 			t.Fatalf("Fit changes a system that fits: %+v", s)
 		}
 	}
-	if seen != [MaxMoons + 1]bool{true, true, true, true} {
+	if slices.Contains(seen[:], false) {
 		t.Fatalf("not every number of moons was tried: %v", seen)
 	}
 }
@@ -52,16 +82,16 @@ func TestSystemEditing(t *testing.T) {
 		}
 	}
 	if s.Add(Moon{}) || len(s.All()) != MaxMoons {
-		t.Error("room for a fourth moon")
+		t.Error("room for one too many")
 	}
 	want := s.Moon[2]
 	s.Remove(1)
-	if s.Moons != 2 || s.Moon[1] != want || s.Moon[2] != (Moon{}) {
+	if s.Moons != MaxMoons-1 || s.Moon[1] != want || s.Moon[MaxMoons-1] != (Moon{}) {
 		t.Errorf("after removing the second: %+v", s)
 	}
 	s.Remove(7)
 	s.Remove(-1)
-	if s.Moons != 2 {
+	if s.Moons != MaxMoons-1 {
 		t.Error("removed a moon that isn't there")
 	}
 }
@@ -74,12 +104,12 @@ func TestSystemCheck(t *testing.T) {
 	}{
 		"as it is":  {func(*System) {}, ""},
 		"home":      {func(s *System) { s.Home.Radius = 1 }, "radius"},
-		"moon":      {func(s *System) { s.Moon[1].Radius = 900 }, "moon 2: radius"},
-		"tilt":      {func(s *System) { s.Moon[0].Tilt = 90 }, "moon 1: tilt"},
+		"moon":      {func(s *System) { s.Moon[1].Radius = 900 }, "planet 3: radius"},
+		"tilt":      {func(s *System) { s.Moon[0].Tilt = 90 }, "planet 2: tilt"},
 		"no metal":  {func(s *System) { s.Moon[0].Metal = 0 }, ""},
-		"too close": {func(s *System) { s.Home.Radius, s.Moon[0].Radius, s.Moon[0].Orbit = 800, 400, 1700 }, "moon 1 is too close to the planet"},
-		"crossing":  {func(s *System) { s.Moon[1].Orbit = s.Moon[0].Orbit + 300 }, "moons 1 and 2 are too close together"},
-		"count":     {func(s *System) { s.Moons = 4 }, "at most 3"},
+		"too close": {func(s *System) { s.Home.Radius, s.Moon[0].Radius, s.Moon[0].Orbit = 800, 400, 1700 }, "planet 2 is too close to what it circles"},
+		"crossing":  {func(s *System) { s.Moon[1].Orbit = s.Moon[0].Orbit + 300 }, "planet 2 and planet 3 are too close together"},
+		"count":     {func(s *System) { s.Moons = 6 }, "at most 5"},
 	} {
 		s := base
 		c.change(&s)
@@ -106,8 +136,8 @@ func TestOldFiles(t *testing.T) {
 		t.Errorf("a system with moons became %s", b)
 	}
 	for in, want := range map[string]string{
-		strings.Replace(string(b), `"tilt"`, `"tlit"`, 1):            "moon 1 isn't whole",
-		strings.Replace(string(b), `"orbit": 2000`, `"orbit": 9`, 1): "moon 1: orbit",
+		strings.Replace(string(b), `"tilt"`, `"tlit"`, 1):            "planet 2: it isn't whole",
+		strings.Replace(string(b), `"orbit": 2000`, `"orbit": 9`, 1): "planet 2: orbit",
 	} {
 		if _, err := Decode([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v, want %q", err, want)
@@ -125,5 +155,155 @@ func TestPremade(t *testing.T) {
 			t.Errorf("%s is there twice or doesn't fit", s.Home.Name)
 		}
 		names[s.Home.Name] = true
+	}
+}
+
+// Systems saved before there were types of planets are what they were, to the
+// hash, and are saved so that older games can still read them.
+func TestSystemsBeforeKinds(t *testing.T) {
+	old := `{"version":2,"name":"A","seed":3,"radius":500,"water":0.1,"relief":0.06,"metal":24,"moons":[
+		{"seed":21,"radius":220,"water":0,"relief":0.08,"metal":12,"orbit":2000,"tilt":20}]}`
+	s, err := Decode([]byte(old))
+	if err != nil || s.Home.Kind != Earth || s.Moon[0].Kind != Barren || s.Parent(2) != 1 || s.Parent(1) != 0 {
+		t.Fatalf("%+v, %v", s, err)
+	}
+	if h, m := s.Home.Hash(), s.Moon[0].HashMoon(); h != 0x8115c0ed9718b659 || m != 0x3bfd1294b551a9ef {
+		t.Errorf("the hashes are %#x and %#x", h, m)
+	}
+	b, _ := s.Encode()
+	if !strings.Contains(string(b), `"version": 2`) || strings.Contains(string(b), "type") {
+		t.Errorf("saved as %s", b)
+	}
+	s.Moon[0].Kind = Lush
+	if b, _ = s.Encode(); !strings.Contains(string(b), `"version": 3`) || !strings.Contains(string(b), `"type": "lush"`) {
+		t.Errorf("saved as %s", b)
+	}
+}
+
+// apart checks that no two bodies ever touch, at many moments of every orbit.
+func apart(t *testing.T, s *System) {
+	t.Helper()
+	for range 40 {
+		var at [MaxMoons + 2][3]float64
+		var place func(n int) [3]float64
+		var done [MaxMoons + 2]bool
+		done[0] = true
+		place = func(n int) [3]float64 {
+			if !done[n] {
+				p := place(s.Parent(n))
+				a, i, o := rand.Float64()*2*math.Pi, s.Body(n).Tilt*math.Pi/180, s.OrbitOf(n)
+				at[n], done[n] = [3]float64{p[0] + o*math.Cos(a), p[1] + o*math.Sin(a)*math.Sin(i), p[2] + o*math.Sin(a)*math.Cos(i)}, true
+			}
+			return at[n]
+		}
+		for a := 1; a <= s.Bodies(); a++ {
+			for b := 0; b < a; b++ {
+				p, q, r := place(a), place(b), 2.5*s.Home.Radius
+				if b > 0 {
+					r = s.Body(b).Radius
+				}
+				if d := math.Hypot(math.Hypot(p[0]-q[0], p[1]-q[1]), p[2]-q[2]); d < s.Body(a).Radius+r {
+					t.Fatalf("%d and %d touch in %+v", a, b, s)
+				}
+			}
+		}
+	}
+}
+
+// Whatever is changed, Settle finds room for everything, and nothing touches.
+func TestSettle(t *testing.T) {
+	failed, moved := 0, 0
+	for range 3000 {
+		s := anySystem()
+		apart(t, &s)
+		if s.Settle(0) != s {
+			t.Fatalf("a system with room for everything changes: %+v", s)
+		}
+		n := 1 + rand.IntN(s.Bodies())
+		b := s.Body(n)
+		if n > 1 && rand.IntN(2) == 0 {
+			b.Radius = anyIn(MoonRadiusRange)
+			if b.Kind.Gas() {
+				b.Radius = GasRadiusRange.Max
+			}
+		}
+		r := s.OrbitRangeOf(n)
+		b.Orbit = anyIn(r)
+		want := b.Orbit
+		g := s.Settle(n)
+		if g.Check() != nil {
+			failed++ // six giants around one planet don't fit
+			continue
+		}
+		apart(t, &g)
+		if g.OrbitOf(n) != want {
+			moved++
+		}
+	}
+	if failed > 150 {
+		t.Errorf("%d of 3000 changes left no room", failed)
+	}
+	if moved > 1200 {
+		t.Errorf("%d of 3000 bodies didn't stay where they were put", moved)
+	}
+}
+
+// Bodies can circle each other in any order but in a ring.
+func TestParents(t *testing.T) {
+	s := Default().System()
+	for i := range 3 {
+		s.Add(s.NewMoon(uint64(i)))
+	}
+	if !s.SetParent(3, 2) || !s.SetParent(4, 3) || s.Parent(3) != 2 || s.Parent(4) != 3 || s.Check() != nil {
+		t.Fatalf("a moon's moon's moon: %+v, %v", s, s.Check())
+	}
+	if s.SetParent(2, 4) || s.SetParent(2, 2) || s.SetParent(9, 1) || s.SetParent(1, 9) {
+		t.Error("a planet circles itself")
+	}
+	if !s.SetParent(2, 0) || !s.SetParent(1, 2) || s.Parent(1) != 2 || s.Check() != nil {
+		t.Errorf("the first planet as a moon: %+v, %v", s, s.Check())
+	}
+	before := s
+	if !s.StartOn(1) || s.Parent(3) != 2 || s.Parent(1) != 2 || s.Parent(4) != 1 || s.Home.Seed != before.Moon[1].Seed || s.Home.Name != "My planet" || s.Check() != nil {
+		t.Errorf("starting on the third: %+v, %v", s, s.Check())
+	}
+	s = before
+	s.Remove(0) // what circled it circles the sun now
+	if s.Moons != 2 || s.Parent(1) != 0 || s.Parent(2) != 0 || s.Parent(3) != 2 || s.Check() != nil {
+		t.Errorf("without the second: %+v, %v", s, s.Check())
+	}
+	s.Moon[0] = s.Moon[0].Typical(Gas).FitMoon()
+	if s = s.Settle(0); s.StartOn(0) || s.Check() != nil {
+		t.Errorf("starting on a gas giant: %v", s.Check())
+	}
+	s.Home.Kind = Gas
+	if err := s.Check(); err == nil || !strings.Contains(err.Error(), "gas giant") {
+		t.Errorf("starting on a gas giant: %v", err)
+	}
+	for _, c := range []struct{ in, want string }{
+		{`"around":"7"`, "circles nothing"}, {`"around":"2"`, "circles nothing"}, {`"around":"x"`, "nothing can circle"},
+		{`"type":"cheese"`, "no type of planet"}, {`"knobs":{"cheese":1}`, "no knob"}, {`"knobs":{"rough":4}`, "rough is 4"},
+	} {
+		f := `{"version":3,"name":"A","seed":3,"radius":500,"water":0,"relief":0.06,"metal":24,"moons":[{` + c.in + `,"seed":1,"radius":200,"water":0,"relief":0.06,"metal":4,"orbit":2000,"tilt":0}]}`
+		if _, err := Decode([]byte(f)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.in, err)
+		}
+	}
+}
+
+// Every type of planet, with the numbers that go with it, is one a system can have.
+func TestTypical(t *testing.T) {
+	for k := Kind(0); k < protocol.NumKinds; k++ {
+		s := Default().System()
+		s.Add(s.NewMoon(1).Typical(k).FitMoon())
+		if s = s.Settle(0); s.Check() != nil || s.Moon[0].Kind != k {
+			t.Errorf("%v: %v", k, s.Check())
+		}
+		if h := Default().Typical(k); !k.Gas() && (h.Fit() != h || h.Kind != k) {
+			t.Errorf("%v doesn't fit a first planet: %+v", k, h)
+		}
+		if got, ok := protocol.KindOf(k.String()); !ok || got != k {
+			t.Errorf("%v has no name", k)
+		}
 	}
 }

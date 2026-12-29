@@ -301,7 +301,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 		a.cam.Dist = mathx.Clamp(cfg.CamDist*radius, a.cam.MinDist, a.cam.MaxDist)
 	}
 	a.setFocus(a.focus)
-	if !a.menuOn() {
+	if !a.menuOn() && cfg.Focus == 0 {
 		a.FocusOwnCommander(true) // G13
 	}
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 { // after the focus, which turns the camera too

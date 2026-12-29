@@ -59,13 +59,17 @@ func (w *weights) to(m int, k float64) {
 	w[m] += k
 }
 
+// DeckSize is about how wide the square decks of a metal planet are, as the sim
+// has them (sim/planet/shape.go).
+const DeckSize = 70.0
+
 const ringCells = 19 // a cell, its neighbors and theirs
 
 // Surface is the refined ground of one body.
 type Surface struct {
 	td    protocol.TerrainData
 	loc   *geo.Locator
-	moon  bool
+	kind  protocol.PlanetKind
 	k     int     // cuts per sim triangle edge
 	gap   float64 // distance between cells
 	top   float64 // highest ground
@@ -85,9 +89,9 @@ type Surface struct {
 }
 
 // NewSurface prepares td, cut k times along every edge.
-func NewSurface(td protocol.TerrainData, loc *geo.Locator, moon bool, k int) *Surface {
+func NewSurface(td protocol.TerrainData, loc *geo.Locator, k int) *Surface {
 	n := len(td.Cells)
-	s := &Surface{td: td, loc: loc, moon: moon, k: k, ao: make([]float64, n), mid: make([]float64, n), edge: make([]float64, n), ring: make([][ringCells]int32, n), metal: make([]bool, n)}
+	s := &Surface{td: td, loc: loc, kind: td.Look.Kind, k: k, ao: make([]float64, n), mid: make([]float64, n), edge: make([]float64, n), ring: make([][ringCells]int32, n), metal: make([]bool, n)}
 	for _, c := range td.MetalSpots {
 		s.metal[c] = true
 	}
@@ -145,6 +149,9 @@ func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland, pad float64)
 	// Look a little to the side of d, by smooth noise: straight runs wander.
 	q := d.Scale(R / 46).Add(s.off)
 	w := V(Fbm(q, 3), Fbm(q.Add(V(31.4, 7.7, 2.9)), 3), Fbm(q.Add(V(-11.3, 19.1, 43.7)), 3))
+	if s.kind == protocol.KindMetal { // built straight
+		w = mathx.Vec3{}
+	}
 	p := d.Add(w.ProjectOnPlane(d).Scale(0.42 * s.gap / R)).Norm()
 	c := s.loc.NearestFrom(p, near)
 	reach := 1.7 * s.gap / R
@@ -187,7 +194,10 @@ func (s *Surface) ground(d mathx.Vec3, near int32) (h, sky, inland, pad float64)
 			loW += t * (1 - m)
 		}
 		if upW > 1e-9 && loW > 1e-9 {
-			f := upW/(upW+loW) + 0.16*Fbm(d.Scale(R/9).Add(s.off), 3)
+			f := upW / (upW + loW)
+			if s.kind != protocol.KindMetal {
+				f += 0.16 * Fbm(d.Scale(R/9).Add(s.off), 3)
+			}
 			// The face stands on the cliff's own cells, where nothing on land
 			// goes, not on the ground at its foot.
 			g := lo/loW + (up/upW-lo/loW)*sstep(0.46, 0.76, f)
@@ -247,6 +257,9 @@ func (s *Surface) sheer(ring [ringCells]int32, ws, hs [ringCells]float64, mid fl
 func (s *Surface) relief(d mathx.Vec3, h, inland float64, cl Clime, w *weights) float64 {
 	R := s.td.Radius
 	calm := sstep(0.15, 0.9, math.Abs(inland))
+	if s.kind == protocol.KindMetal {
+		return 0
+	}
 	r := 0.55 * Fbm(d.Scale(R/24).Add(s.off), 3)
 	if w[2] > 0.05 {
 		r += w[2] * 0.9 * Fbm(d.Scale(R/5), 3)

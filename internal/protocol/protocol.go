@@ -327,6 +327,8 @@ type BodyState struct {
 	Pos    mathx.Vec3
 	Vel    mathx.Vec3
 	Radius float64
+
+	Parent BodyID // the body it circles; 0 = the sun, or nothing (PD-4)
 }
 
 // UnitState is one unit or structure.
@@ -467,7 +469,66 @@ type TerrainData struct {
 	// Cliff (T2, additive) marks cliff rim cells: land cells a terrace step
 	// above a neighbor, impassable for land units. Nil = no cliffs.
 	Cliff []bool
+
+	Look TerrainLook // PD-4, additive; zero = the usual home planet
 }
+
+// TerrainLook is what a body is like beyond its shape (PD-4). But for the kind it
+// is only for how it is drawn.
+type TerrainLook struct {
+	Kind  PlanetKind
+	Heat  float64 // each -1..1, 0 = as usual for the kind (planetspec.Knobs)
+	Wet   float64
+	Trees float64
+}
+
+// PlanetKind is a type of planet (PD-4). Water in TerrainData.Water is what
+// fills its seas: water, lava on a volcano planet, and all there is on a gas
+// giant. Only on water can ships sail; nothing can stand on any of them.
+type PlanetKind uint8
+
+// Planet kinds. New ones go at the end: they are part of saved systems' hashes.
+const (
+	KindEarth   PlanetKind = iota // a bit of everything: the usual home planet
+	KindOcean                     // much water
+	KindLush                      // forest from pole to pole
+	KindDesert                    //
+	KindIce                       //
+	KindVolcano                   // ash and lava seas
+	KindMoon                      // grey and airless: the usual moon
+	KindMetal                     // built, not grown
+	KindGas                       // no ground: only satellites can be there
+	NumKinds
+)
+
+var kindNames = [NumKinds]string{"earth", "ocean", "lush", "desert", "ice", "volcano", "moon", "metal", "gas"}
+
+// String is the kind's name in files.
+func (k PlanetKind) String() string {
+	if k < NumKinds {
+		return kindNames[k]
+	}
+	return "unknown"
+}
+
+// KindOf is the kind that String calls name.
+func KindOf(name string) (PlanetKind, bool) {
+	for i, n := range kindNames {
+		if n == name {
+			return PlanetKind(i), true
+		}
+	}
+	return 0, false
+}
+
+// Gas reports whether there is no ground.
+func (k PlanetKind) Gas() bool { return k == KindGas }
+
+// Sails reports whether ships can sail on its seas.
+func (k PlanetKind) Sails() bool { return k != KindVolcano && k != KindGas }
+
+// HasAir reports whether it has an atmosphere.
+func (k PlanetKind) HasAir() bool { return k != KindMoon && k != KindMetal }
 
 // Atmosphere describes a body's air shell (AT1). It is static, like the
 // rest of TerrainData, and only affects rendering.

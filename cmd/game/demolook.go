@@ -175,7 +175,7 @@ func stageLook(world *sim.World, game client.Sim) bool {
 // stageSite has three fabricators start a vehicle factory in the middle of a
 // biome, to show the site being cleared.
 func stageSite(world *sim.World, game client.Sim, td protocol.TerrainData, biome string) bool {
-	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), false, 2)
+	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), 2)
 	at, toward := ground.Stretch(biome, client.SiteReach)
 	if at == (mathx.Vec3{}) {
 		return false

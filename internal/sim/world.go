@@ -42,7 +42,7 @@ type Config struct {
 	Moon bool
 
 	// Bodies is how many bodies there are, the home planet included, up to
-	// MaxBodies (MP-1): 1 is just the home planet, 2 adds the moon, then the
+	// UsualBodies (MP-1): 1 is just the home planet, 2 adds the moon, then the
 	// other satellites (bodies.go). 0 leaves it to Moon.
 	Bodies int
 
@@ -102,7 +102,8 @@ type Body struct {
 	Nav     *nav.Mesh      // pathfinding graph built from Terrain at load; nil without terrain
 	Orbit   *Orbit         // circular orbit around a parent body; nil = Pos integrates Vel
 
-	Atmosphere protocol.Atmosphere // render-only air shell (AT1); zero = airless
+	Atmosphere protocol.Atmosphere  // render-only air shell (AT1); zero = airless
+	Look       protocol.TerrainLook // its kind, and what else the client draws it by (PD-4)
 }
 
 // Player is one participant.

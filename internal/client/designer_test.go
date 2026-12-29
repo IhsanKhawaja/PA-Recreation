@@ -845,7 +845,7 @@ func BenchmarkDesignPlanet(b *testing.B) {
 				cfg.Cliffs, cfg.Planet = true, &s
 				for b.Loop() {
 					td, _ := sim.Preview(cfg)
-					buildLookBody(buildPlanetMesh(td, false), false, q)
+					buildLookBody(buildPlanetMesh(td), q)
 				}
 			})
 		}
