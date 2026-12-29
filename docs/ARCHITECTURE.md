@@ -743,6 +743,30 @@ without the client importing the sim.
     base (so a builder can reach it) and its water body comes within 250 of the enemy commander's start.
     Water bodies are labelled once at the first Think (`waterBodies`, BFS in cell order). Otherwise the AI
     never builds one. In the 200-seed sweep 174 of 400 AI players built one.
+- **Heavy weapons (AI-8).** What the AI learns, and what it does with it:
+  - *Scouts* (`intel.go`): from minute 8 an air factory makes a Gnat, one at a time, that looks at the enemy bases and
+    then at metal spots nobody has seen for a while. What only a scout ever saw is kept apart (`setAside`: `scouted`,
+    `spiedOn`) and goes to guns, missiles and their defence alone. An army that acted on it lost 46 matches of 80: it
+    raided extractors because the base looked strong, and built anti-air against aircraft that stayed at home. Only
+    once the army has lost an enemy commander does it take a scout's word for where it is.
+  - *Radar* (`radarSite`): one at the base at 90 metal a second, one at the front at 140, and one beside every gun that
+    lacks it. A blip that hasn't moved for 10 s counts as a building worth 300 metal; waves go for those when they know
+    of nothing else (`echo`).
+  - *Artillery* (`guns.go`): a gun goes where it reaches enemy buildings the AI knows of that no other gun reaches
+    (`gunSite`): beside its own structures, or on the way to an extractor or blip outside the enemy's base (`outworks`),
+    out of every known turret's reach. The Artillery Turret from 100 metal a second, or earlier for a builder with
+    nothing else to do; the Siege Cannon from 160, if it reaches an enemy base, and the AI aims it by hand (`aimGuns`).
+  - *Missiles* (`nukes.go`): a silo from 180 metal a second, never before minute 10 or while enemies are at the base; advanced
+    fabricators help with the missile. `bestStrike` weighs what a blast would take (a commander counts most) against
+    the AI's own losses, twice, and leaves out what a known battery covers. A ready missile waits up to a minute for a
+    scout to see the commander again. The silo makes an IPBM when the best target is on another body.
+  - *Defence:* an enemy silo in sight or remembered, or anybody else's missile in the air, sets `alarm` for good: then an advanced
+    factory comes at 60 metal a second and an Aegis Battery is the first thing its fabricator builds. Satellites go for silos first.
+  - *Advanced ships* (`ships.go`): at 110 metal a second the naval factory makes one Shipwright, which builds the advanced naval factory
+    in the same sea and then helps it along. That factory doesn't count for the land tier.
+  - *Growing late* (`fabsWanted`, `advFrom`): up to three more fabricators, one for every 40 metal a second above 90, and
+    from minute 18 the first advanced factory at 80 metal a second instead of 130. Before, a long match stayed at two
+    fabricators and the basic buildings for good.
 - **Placement is the sim's.** `canPlace` calls `placement.Check` (T12) with the snapshot's structures on
   its body, the same rules the sim applies, so its orders are never rejected for placement.
 - **Measured (T9b, 200 seeds, before → after):** wins 98/102 → 95/105, unfinished 0 → 0, mean length

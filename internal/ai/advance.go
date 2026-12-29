@@ -21,12 +21,18 @@ const (
 	advExtractors = 10    // finished extractors before the first advanced factory
 	advFactories  = 3     // and land factories
 	advIncome     = 130.0 // and metal per second to spend (budget)
+	advLate       = 80.0  // ... from tick longMatch on
+	longMatch     = 18 * 1200
 	advMore       = 150.0 // more for each further advanced factory
 	advHelpers    = 2     // builders on an advanced factory at once; the commander stays out of it (but see rich)
 	advFabs       = 2     // advanced fabricators
 	advTurrets    = 2     // advanced laser towers
 	advTitan      = 250.0 // metal per second to spend before a titan is worth its 30,000
 	titanHelpers  = 4     // builders on a titan at once, and on such a factory when rich
+	moreFabs      = 3     // basic fabricators beside the first wantFabs, one for every fabStep metal per second above fabFrom
+	fabFrom       = 90.0
+	fabStep       = 40.0
+	loadHelpers   = 2     // advanced fabricators that help a launcher make its missile
 	titanMin      = 120.0 // and what it takes to go on with one
 )
 
@@ -73,6 +79,9 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			continue
 		}
 		most := 1 // somebody else's work, abandoned
+		if isAdvFactory(d) && d.Layer == protocol.LayerNaval {
+			continue // out at sea: a Shipwright's work, and it doesn't help the economy
+		}
 		if isAdvFactory(d) {
 			factories++
 			busy = busy || s.built < 1
@@ -87,6 +96,9 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 				continue // it can wait, the economy can't
 			}
 		}
+		if d.Magazine > 0 {
+			most = titanHelpers
+		}
 		if s.built < 1 && (rich || b.ID != p.commander) && p.workers(s.id) < most && dir.AngleTo(s.dir)*p.td.Radius < leash {
 			p.helping[b.ID] = s.id
 			cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
@@ -94,7 +106,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		}
 	}
 	for _, r := range p.reserved {
-		if d := defs.Get(r.def); isAdvFactory(d) && !p.standsAt(r) {
+		if d := defs.Get(r.def); isAdvFactory(d) && r.def != defs.AdvNavalFactory && !p.standsAt(r) {
 			factories++
 			busy = true
 		} else if d.Becomes != "" {
@@ -113,6 +125,30 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 	if p.wantEnergy() {
 		if site, ok := p.baseSite(defs.AdvPlant); ok {
 			cmd.Def, cmd.Pos = defs.AdvPlant, site
+			return cmd, true
+		}
+	}
+	arms := p.arsenal()
+	if arms != "" {
+		if site, ok := p.baseSite(arms); ok {
+			cmd.Def, cmd.Pos = arms, site
+			return cmd, true
+		}
+	}
+	for _, l := range p.launchers { // a missile takes the silo alone more than five minutes
+		if len(l.Queue) > 0 && p.workers(l.ID) < loadHelpers {
+			p.helping[b.ID] = l.ID
+			cmd.Kind, cmd.Target = protocol.CmdAssist, l.ID
+			return cmd, true
+		}
+	}
+	if p.budget() >= siegeIncome+float64(siegeMore*float64(p.count(defs.AdvArtillery))) {
+		if site, ok := p.gunSite(defs.AdvArtillery, siegeLeast); ok {
+			cmd.Def, cmd.Pos = defs.AdvArtillery, site
+			// The commander's own storage holds hardly more than one shot.
+			if store, ok := p.baseSite(defs.EnergyStorage); ok && p.count(defs.EnergyStorage) < 1 {
+				cmd.Def, cmd.Pos = defs.EnergyStorage, store
+			}
 			return cmd, true
 		}
 	}
@@ -153,7 +189,25 @@ func (p *Player) wantAdvanced(n int) bool {
 			}
 		}
 	}
-	return (extractors >= advExtractors || p.rich()) && factories >= advFactories && p.budget() >= advIncome+float64(advMore*float64(n))
+	if p.alarm && n == 0 && p.advFabs == 0 { // only an advanced fabricator builds a battery
+		return factories >= minFactories && p.budget() >= alarmIncome
+	}
+	return (extractors >= advExtractors || p.rich()) && factories >= advFactories && p.budget() >= p.advFrom()+float64(advMore*float64(n))
+}
+
+// advFrom is the metal per second for the first advanced factory. In a long match it
+// is less: nobody is about to win, and the basic economy has stopped growing.
+func (p *Player) advFrom() float64 {
+	if p.tick >= longMatch {
+		return advLate
+	}
+	return advIncome
+}
+
+// fabsWanted is how many basic fabricators the AI keeps: more once there is more
+// metal to spend than two of them, always on their way somewhere, can put to use.
+func (p *Player) fabsWanted() int {
+	return wantFabs + min(moreFabs, int(max(0, p.budget()-fabFrom)/fabStep))
 }
 
 // standsAt reports whether the structure of reservation r has been started.
