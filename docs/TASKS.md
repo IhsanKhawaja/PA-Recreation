@@ -563,12 +563,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Approved by Ihsan after a video of it. Pictures at every window size in `docs/screenshots/planet-designer/`.*
     - [x] Deleting a saved planet, and a question before changes that aren't saved are dropped or another planet is replaced.
     - [ ] Follow-up (PD-1): about 3 in 100 AI matches on the largest planet are still going after 37 minutes: equal armies grind each other down in the middle. Larger waves for longer walks (branch `ai/long-marches`) were tried and made no clear difference over 100 paired games.
-    - [ ] Follow-up (PD-2): sliders for plateaus and ravines, and biomes. *Moons: PD-3.*
+    - [x] Follow-up (PD-2): sliders for plateaus and ravines, and biomes. *PD-4.*
   - [x] **PD-3: whole solar systems** 👁. The designer has a button for the planet and for each of up to three moons, with two more sliders for a moon's distance and orbit tilt, and a small map of the orbits. The setup screen lists four premade systems and the saved ones. Planets saved before still open. `-planet "Four Worlds"` plays one, in `simbench` too.
-    - [ ] Follow-up (PD-3): everybody still starts on the home planet.
-    - [ ] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed.
+    - [x] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed. *PD-4.*
+  - [x] **PD-4: types of planets, landscapes and orbits** 👁. Nine types: earth, water world, lush forest, desert, ice, volcano, moon, metal and gas giant. New landscape makes another one that a match works on. Big sliders on four pages, with numbers that can be typed. Up to six bodies, each around the sun or any other one. Undo and redo. Three more premade systems. *Ihsan's list of December 29, points A, C, D and E.*
+    - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
+    - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
 
   **Decisions made overnight** (for Ihsan to review):
+  - PD-4: lava stops land units and ships as water stops land units, and nothing is hurt by it: units never walk in. PA is the same. Only the type sets where ice, sand or lava is; warmth and rain change how a planet looks, not how it plays. Moving or growing a planet pushes the others out of its way instead of refusing. Far worlds are reached by faster flights, at most a few minutes.
   - PD-2: the setup screen's World size row is now Home planet, with your planet as a fourth choice beside Small, Medium and Large. The list shows the 10 newest saved planets.
   - PD-1: a planet has its own seed, so it looks the same in every match, and the match seed only picks the starts. Only the home planet can be designed; its moons stay the usual ones. Islands are refused, because the AI attacks mostly on land. Metal stays as designed with 3 or 4 players, so a planet with little is refused instead of getting more.
 

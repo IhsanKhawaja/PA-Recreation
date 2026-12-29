@@ -59,10 +59,11 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes
   everything near it along.
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
-- **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of four
+- **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of seven
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
-- **A solar system designer** (Play > Design) with sliders for size, water, mountains, metal and the moons' orbits. It
+- **A solar system designer** (Play > Design) for up to six planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
+  Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal. It
   says whether everybody could start there, and saved systems also work online.
 - **Multiplayer** for up to four, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,

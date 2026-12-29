@@ -1744,3 +1744,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Everything the facing should change already read the unit's heading (factory exits, wrecks, remembered enemy buildings, turrets at rest), so the simulation needed ten lines. A test drags lines of every building over three planets and checks that the simulation takes exactly the spots the preview shows as free.
 - **What went wrong:** Factories in a tight line would have made their tanks inside the next factory, so those stand farther apart. The preview of a building nobody turned had always faced another way than the building that came out of it.
 - **How I steered / corrected the agent:** Ihsan described both gestures and why they don't get in each other's way: close to the building it turns, farther out it is a line.
+
+## 2026-12-29 02:40 — Types of planets, landscapes and orbits
+- **Session/branch:** sim/planet-types (cloud thread)
+- **What was built:** The planet designer makes nine types of planets, lava and gas giants among them, on landscapes that can be rolled anew and bent with sliders. Any planet can circle the sun or another planet. The screen has pages, sliders as wide as the panel, numbers that can be typed, undo, and a map that shows what circles what.
+- **What worked:** Everything new is zero in the old planets, so the state hashes of the usual match, of four worlds and of a premade system are the same as before. The computer players finished all of 56 matches on the seven types that can be a start planet.
+- **What went wrong:** With the usual flight speed a lander would have needed a quarter of an hour to a world beyond a gas giant, so far flights are faster now. The first gas giants had ragged grey stains: the shadows of clouds that aren't there. A metal planet's lights came out as nested squares until they were a single thin line.
+- **How I steered / corrected the agent:** Ihsan asked for procedural terrain, more types of planets, a choice of what orbits what and bigger sliders, and to work through the night without major visual changes.
