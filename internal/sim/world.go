@@ -293,7 +293,9 @@ func (w *World) Step(cmds []protocol.Command) {
 		w.stepLanding(cmds)
 		return
 	}
+	w.forgetViews()
 	w.applyCommands(cmds)
+	w.forgetViews()
 	w.updateCombat()
 	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
 	w.updatePatrol()   // patrol.go: patrol orders insert attack-move legs (G14)
