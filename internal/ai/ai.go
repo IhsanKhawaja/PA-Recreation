@@ -330,6 +330,8 @@ type Player struct {
 
 	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
 	id       protocol.PlayerID
+	teams    []uint8 // everybody's, in ID order (rivals.go)
+	friends  []known // allies' units on the ground here (nukes.go)
 	td       protocol.TerrainData
 	loc      *geo.Locator
 
@@ -520,7 +522,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			p.observeOtherGhost(g)
 		}
 	}
+	p.teams, p.friends = p.teams[:0], p.friends[:0]
 	for _, pl := range s.Players {
+		p.teams = append(p.teams, pl.Team)
 		if pl.ID == p.id {
 			p.alive = pl.Alive
 			p.metal, p.enrg = pl.Metal, pl.Energy
@@ -554,7 +558,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 		c := contact{u.ID, u.Def, u.Pos, u.Layer, d.Kind == protocol.DefStructure, u.Health, dps, u.Owner}
 		if u.Owner != p.id {
-			if u.Owner != 0 {
+			if p.foe(u.Owner) {
 				p.enemies = append(p.enemies, c)
 				if u.Layer == protocol.LayerAir && dps > 0 {
 					p.enemyAir++
@@ -565,6 +569,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 						p.enemyStrike++
 					}
 				}
+			} else if u.Owner != 0 && !c.structure && u.Layer != protocol.LayerOrbital {
+				p.friends = append(p.friends, known{def: u.Def, pos: u.Pos, worth: d.Cost.Metal})
 			}
 			continue
 		}
@@ -1290,6 +1296,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			switch {
 			case d != nil && (d.Tends || len(d.Builds) > 0 && d.Weapon.Range > 0):
 				// nobody has taught the AI to take what heals along, or an Adjutant
+			case d != nil && d.Weapon.Throws != "":
+				// nor to keep a carrier behind its fleet
 			case isLander(d):
 				lander = id // only for moon expansion (T16)
 			case d != nil && isScout(d):

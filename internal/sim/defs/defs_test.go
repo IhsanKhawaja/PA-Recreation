@@ -429,7 +429,7 @@ func TestTurretedTable(t *testing.T) {
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
 		VehicleTitan: true, VehicleRaider: true, VehicleInferno: true, NavalScout: true, AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true, OrbitTurret: true, MissileTower: true,
-		OrbitalPlatform: true, OrbitalWarship: true, LightTurret: true, VehicleFlak: true, Mine: true, Lob: true, OrbitalTitan: true, VehicleHover: true, NavalHover: true, NavalSub: true, NavalNukeSub: true, TorpedoTower: true, AdvTorpedoTower: true,
+		OrbitalPlatform: true, OrbitalWarship: true, LightTurret: true, VehicleFlak: true, Mine: true, Lob: true, OrbitalTitan: true, VehicleHover: true, NavalHover: true, NavalSub: true, NavalCarrier: true, NavalNukeSub: true, TorpedoTower: true, AdvTorpedoTower: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {

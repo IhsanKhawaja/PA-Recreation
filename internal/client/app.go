@@ -301,6 +301,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 		a.fakeHomes = fakeSlots(cfg.FakeUnits, a.fakeTerr)
 	}
 	a.curr = a.snapshot()
+	learnTeams(&a.curr)
 	a.prev = a.curr
 	radius := a.bodyRadius(a.focus)
 	a.cam = NewOrbitCamera(radius)
@@ -466,6 +467,7 @@ func (a *App) Run() {
 			a.perf.tick(r)
 			a.perf.lap(perfSim)
 			a.prev, a.curr = a.curr, a.withFakes(r.snap)
+			learnTeams(&a.curr)
 			a.noteSnapshot()
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
@@ -606,6 +608,7 @@ func (a *App) begin(s Sim) {
 	a.step.drop()
 	a.sim = s
 	a.curr = a.snapshot()
+	learnTeams(&a.curr)
 	a.prev = a.curr
 	a.acc = 0
 	a.pending = a.pending[:0]

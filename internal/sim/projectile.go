@@ -253,6 +253,10 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 		at, t, mask = w.groundAt(u.Body, at), nil, 0
 		u.spend()
 	}
+	if d := defs.Get(wp.Throws); d != nil && d.Layer == protocol.LayerAir { // a drone: it takes off and finds its own way
+		w.thrown = append(w.thrown, thrown{def: d.ID, owner: u.Owner, body: u.Body, dir: u.Pos.Norm(), at: t})
+		return
+	}
 	if wp.Throws != "" { // a unit: over everything, and down on the ground
 		at, target, mask = w.groundAt(u.Body, hitCenter(t)), t.ID, 0
 		if t = nil; wp.Scatter > 0 {
@@ -428,7 +432,7 @@ func (w *World) updateProjectiles() {
 // has any. direct is the unit it hit, or nil for the ground.
 func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
 	if p.Cargo != "" {
-		w.thrown = append(w.thrown, thrown{p.Cargo, p.Owner, p.Body, at.Norm()})
+		w.thrown = append(w.thrown, thrown{def: p.Cargo, owner: p.Owner, body: p.Body, dir: at.Norm()})
 		return
 	}
 	if p.From != nil {
@@ -470,7 +474,7 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 					if t.Def.Sub && !wp.Torpedo && !wp.Deep {
 						continue
 					}
-					if t == direct || t.Health <= 0 || t.Owner == spare || t.Body != body {
+					if t == direct || t.Health <= 0 || spare != 0 && w.allied(t.Owner, spare) || t.Body != body {
 						continue
 					}
 					if dmg := splashAt(wp, hitCenter(t).Sub(at).Len()-t.Def.Radius); dmg > 0 {
@@ -528,7 +532,7 @@ func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uin
 				j, _ := slices.BinarySearchFunc(g.entries, kLo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= kHi; j++ {
 					t := g.entries[j].u
-					if t.Health <= 0 || t.Owner == owner || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
+					if t.Health <= 0 || w.allied(t.Owner, owner) || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
 						continue
 					}
 					s, ok := segmentSphere(a, d, dd, hitCenter(t), t.Def.Radius)

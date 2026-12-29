@@ -46,7 +46,7 @@ func (w *World) updateGhosts() {
 		team := protocol.PlayerID(ti + 1)
 		mem := w.ghosts[ti]
 		for _, u := range w.Units {
-			if u.Owner == team || u.Owner == 0 || u.Body == 0 || u.Def.Kind != protocol.DefStructure || !w.unitVisibleTo(team, u) {
+			if u.Owner == 0 || w.allied(u.Owner, team) || u.Body == 0 || u.Def.Kind != protocol.DefStructure || !w.unitVisibleTo(team, u) {
 				continue
 			}
 			g := ghost{cell: u.Cell, st: protocol.GhostState{

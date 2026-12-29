@@ -463,8 +463,9 @@ type PlayerState struct {
 	ID     PlayerID
 	Metal  Resource
 	Energy Resource
-	Alive  bool // false once the player's commander has died
-	Kills  int  // enemy units and structures this player destroyed (the lethal hit was theirs; T15)
+	Team   uint8 // players with the same one are allies, 0 = none
+	Alive  bool  // false once the player's commander has died
+	Kills  int   // enemy units and structures this player destroyed (the lethal hit was theirs; T15)
 }
 
 // Resource is the flow-economy state for one resource type. Rates are per second.
@@ -743,6 +744,7 @@ type DefInfo struct {
 	SpecialRadius      float64 // how far that reaches
 
 	Ammo          bool    // a missile: made in its launcher, never a unit on the map (R8)
+	Lifetime      float64 // seconds a drone lasts, 0 = no limit
 	Sub           bool    // a submarine: only torpedoes hit it
 	Torpedo       bool    // its weapon is a torpedo
 	SecondTorpedo bool    // its second weapon is

@@ -40,14 +40,14 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
   reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
   ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
-- **69 units and 39 buildings** on land, at sea, in the air and in orbit, in two tiers:
+- **71 units and 39 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
   | From | Basic | Advanced |
   |---|---|---|
   | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Trebuchet (missiles), Overhauler (heals), Hive (a swarm that hovers), Adjutant (fights like a small titan and builds) |
   | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skiff (hover tank), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower), Thresher (flak), Shroud (hides the army from radar), Reckoner (a nuke on tracks), Warden (hovers, shoots down nukes) |
   | Air factory | Hoverwright (builder), Kite (fighter), Anvil (bomber), Gnat (scout), Stork (carries a land unit), Sunwing (flying power plant) | Skywright (builder), Vulture (gunship), Falcon (fighter), Stormcrow (bomber), Shrike (attack plane), Harrier (missiles), Guardian (heals from the air) |
-  | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat), Moray (submarine), Bosun (heals) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship), Abyss (missile submarine), Corsair (hovers up the beach) |
+  | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat), Moray (submarine), Bosun (heals) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship), Aerie (carrier, launches drones), Abyss (missile submarine), Corsair (hovers up the beach) |
   | Orbital launcher | Orbital Fighter, Laser Satellite, Orbital Lander (settles other planets), Orbital Transport, Orbital Probe, Radar Satellite, Orbital Fabricator | |
   | Orbital factory | everything the launcher sends up, and the Solar Array | Advanced Radar Satellite, Railgun Satellite, Orbital Battleship |
 
@@ -143,7 +143,9 @@ who can't tell red from green.
 
 ## Playing with others
 
-Up to four people play in one match. Computer opponents can fill the other places.
+Up to four people play in one match. Computer opponents can fill the other places. The button beside each player puts
+them on a team, also in a match against the computer alone: allies share what they see, don't shoot at each other and win
+together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
 
 1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
 2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
@@ -348,7 +350,7 @@ The game is complete enough to play from the menu to the victory screen, alone o
 few days. What it doesn't have yet:
 
 - Saved games and replays.
-- In multiplayer: teams, chat, and a way back into a match after a lost connection. Players whose networks don't allow a
+- In multiplayer: chat, and a way back into a match after a lost connection. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
 - The computer opponent has no difficulty levels, and only a long or rich match gives it the income for missiles.
 - Low quality has not been tried on a weak computer yet.

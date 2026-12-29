@@ -7,6 +7,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 )
 
@@ -40,6 +41,7 @@ type GameSetup struct {
 	// slots are always the first ones (SetSlot keeps it so), because player
 	// IDs have no gaps. Only slot 0 can be You: the window controls player 1.
 	Slots [MaxSlots]SlotKind
+	Teams [MaxSlots]uint8 // each slot's team, 0 = none (teams.go)
 
 	Design   *planetspec.System // a system from the designer or a premade one, or nil (PD-2); never changed once it is here
 	Designed bool               // play in Design instead of on a planet of Size
@@ -162,6 +164,10 @@ const (
 	suSlot1
 	suSlot3
 	suSlot4
+	suTeam1
+	suTeam2
+	suTeam3
+	suTeam4
 	suBack
 	suStart
 	suCount
@@ -174,6 +180,7 @@ type setupUI struct {
 	random, back, start  Button
 	design               Button
 	size, planets, metal Dropdown
+	teams                [MaxSlots]Button
 	slots                [MaxSlots]Dropdown // slots[1] has one choice and is drawn as plain text
 
 	lobby *lobbyUI // the host's lobby of a match with other people (onlinemenu.go): its slots instead
@@ -232,6 +239,14 @@ func (u *setupUI) dropdowns() []setupDropdown {
 	}
 }
 
+// taken reports whether slot i has a player, who can be on a team.
+func (u *setupUI) taken(st *GameSetup, i int) bool {
+	if l := u.lobby; l != nil {
+		return i == 0 || l.kinds[i] == netplay.SlotAI || l.kinds[i] == netplay.SlotPlayer
+	}
+	return st.Slots[i] != SlotEmpty
+}
+
 // lobbyFocus is slot i's place in the tab order of the lobby.
 func lobbyFocus(i int) int { return suSlot1 + i - 1 }
 
@@ -257,6 +272,9 @@ func (u *setupUI) show(st *GameSetup) {
 	showSystems(&u.size, u.systems, st)
 	u.planets.Sel = st.Planets - 1
 	u.metal.Sel = st.Metal
+	for i := range u.teams {
+		u.teams[i].Label = teamLabels[st.Teams[i]]
+	}
 	for i := range u.slots {
 		for j, k := range slotChoices(i) {
 			if k == st.Slots[i] {
@@ -318,6 +336,11 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		if u.focus.Cur == suPlanets && st.OwnMoons() > 0 { // nothing to choose there
 			u.focus.Update(in)
 		}
+		for range MaxSlots {
+			if i := u.focus.Cur - suTeam1; i >= 0 && i < MaxSlots && !u.taken(st, i) { // nor there
+				u.focus.Update(in)
+			}
+		}
 		if in.Pressed {
 			u.focus.Cur = -1 // a click on a widget focuses it below
 			if seedR.contains(in.MouseX, in.MouseY) {
@@ -372,6 +395,12 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 	if u.start.Update(rest, u.focus.Cur == suStart).Fired {
 		act = maStart
 	}
+	for i := range u.teams {
+		if u.taken(st, i) && u.teams[i].Update(rest, u.focus.Cur == suTeam1+i).Fired {
+			st.nextTeam(i)
+			u.focus.Cur = suTeam1 + i
+		}
+	}
 	u.show(st) // one slot's change can fill or empty others
 	return act
 }
@@ -416,9 +445,11 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 	u.size.R.W = l.seed.W
 	u.design.R = wRect{lx + 210, l.rowY[1], ctl - 210, setupRowH}
 	for i := range u.slots {
-		u.slots[i].R = wRect{rx, l.rowY[i], ctl, setupRowH}
+		u.teams[i].R = wRect{rx, l.rowY[i], 96, setupRowH}
+		u.slots[i].R = wRect{rx + 106, l.rowY[i], ctl - 106, setupRowH}
 		if u.lobby != nil { // names take more room than "Player 2"
-			u.slots[i].R.X, u.slots[i].R.W = rx+90, ctl-90
+			u.teams[i].R.X = rx + 72
+			u.slots[i].R.X, u.slots[i].R.W = rx+178, ctl-178
 			u.lobby.slots[i].R = u.slots[i].R
 		}
 	}
@@ -469,6 +500,11 @@ func (a *App) drawSetup(sw, sh int32) {
 
 	for _, w := range u.dropdowns()[3:] {
 		drawDropdown(w.d, u.focus.Cur == w.focus)
+	}
+	for i := range u.teams {
+		if u.taken(st, i) {
+			drawButtonW(&u.teams[i], u.focus.Cur == suTeam1+i)
+		}
 	}
 	drawButtonW(&u.back, u.focus.Cur == suBack)
 	drawButtonW(&u.start, u.focus.Cur == suStart)
@@ -534,6 +570,7 @@ func (m *mainMenu) demoSetup(demo string) {
 	case "setup-players", "setup-slot":
 		m.setup.SetSlot(3, SlotAI)
 		m.setup.Metal = 1
+		m.setup.Teams = [MaxSlots]uint8{1, 1, 2, 2}
 	}
 	m.ui.show(&m.setup)
 	switch demo {

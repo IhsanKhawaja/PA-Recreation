@@ -94,7 +94,14 @@ func setupOnline(cfg *client.Config) {
 		cfg.RecordTicks = append(cfg.RecordTicks, [2]uint64{a, b})
 	}
 	cfg.OnlineGame = func(c *netplay.Client, begin netplay.Start, st client.GameSetup) (client.OnlineSim, []protocol.TerrainData) {
-		m := netmatch.New(c, begin, onlineConfig(st), nil)
+		match := onlineConfig(st)
+		match.Teams = make([]uint8, len(begin.Players)) // a player's team is their slot's
+		for i, p := range begin.Players {
+			if p.Slot >= 0 && p.Slot < len(st.Teams) {
+				match.Teams[i] = st.Teams[p.Slot]
+			}
+		}
+		m := netmatch.New(c, begin, match, nil)
 		g := onlineGame{fogView{m, m, m.You}, m, nil}
 		if *onlineAuto {
 			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}

@@ -223,9 +223,9 @@ func queueCommand(player protocol.PlayerID, factories []protocol.EntityID, def p
 }
 
 // attackCommand orders the selection to attack target. ok is false when
-// nothing is selected or the target is the player's own (or unowned).
+// nothing is selected or the target is the player's own, an ally's or nobody's.
 func attackCommand(player protocol.PlayerID, sel selection, target protocol.UnitState) (protocol.Command, bool) {
-	if len(sel) == 0 || target.Owner == player || target.Owner == 0 {
+	if len(sel) == 0 || !hostile(target.Owner, player) {
 		return protocol.Command{}, false
 	}
 	return protocol.Command{Player: player, Kind: protocol.CmdAttack, Units: slices.Clone(sel), Target: target.ID}, true
@@ -298,6 +298,9 @@ func (p *placement) judge(r rules.Result, info protocol.DefInfo, owner protocol.
 		p.OK, p.Assist = true, r.Assist != 0
 	case r.Reason == rules.Overlap && info.NeedsMetalSpot && r.Blocker.Owner != owner:
 		p.Reason = "the enemy has this metal spot"
+		if !hostile(r.Blocker.Owner, owner) {
+			p.Reason = "somebody else has this metal spot"
+		}
 	case r.Reason == rules.Overlap:
 		p.Reason = "overlaps " + catalog[r.Blocker.Def].Name
 	default:

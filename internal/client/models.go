@@ -1481,6 +1481,24 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		in(grpRotor, box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)), box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)).rotated(0, 90, 0)),
 	),
+	"drone_carrier": cat(
+		hull(colTeam, 0.62, 2.2, 0.6, 0.24),
+		[]modelPart{
+			box(colGrey, v(0, 0.29, -0.05), v(0.84, 0.08, 2.1)),
+			box(colDark, v(0, 0.34, 0.1), v(0.6, 0.02, 1.7)),
+			box(colLight, v(0.31, 0.44, -0.16), v(0.14, 0.24, 0.5)),
+			cyl(colDark, v(0.31, 0.56, -0.1), 0.02, 0.3),
+			box(colGlow, v(0, 0.36, 0.62), v(0.04, 0.02, 0.7)),
+		},
+	),
+	"drone": cat(
+		[]modelPart{
+			cone(colTeam, v(0, 0.5, -0.65), 0.2, 1.6).rotated(90, 0, 0),
+			box(colGlow, v(0, 0.51, -0.68), v(0.2, 0.1, 0.05)),
+			cyl(colDark, v(0, 0.34, -0.42), 0.07, 0.7).rotated(90, 0, 0),
+		},
+		pair(box(colTeamDark, v(0.55, 0.5, -0.26), v(0.7, 0.05, 0.4)).rotated(0, 30, 0)),
+	),
 	"attack_sub": {
 		ball(colTeam, v(0, 0.14, 0), v(0.24, 0.14, 1.12)),
 		wedge(colTeamDark, v(0, 0.36, 0.06), v(0.14, 0.3, 0.5)),

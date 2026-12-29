@@ -46,7 +46,7 @@ func (p *Player) watchSky(s *protocol.Snapshot) {
 		}
 	}
 	for i := range s.Projectiles {
-		if q := &s.Projectiles[i]; q.Special && q.From == defs.NukeLauncher && q.Owner != p.id {
+		if q := &s.Projectiles[i]; q.Special && q.From == defs.NukeLauncher && p.foe(q.Owner) {
 			p.alarm = true
 		}
 	}
@@ -117,10 +117,10 @@ func (p *Player) bestStrike(from mathx.Vec3, across bool) (best strikeSpot, ok b
 			var marks, own []known
 			for _, s := range o.structs {
 				k := known{def: s.def, pos: s.dir.Scale(o.td.Radius), worth: defs.Get(s.def).Cost.Metal}
-				if s.owner == p.id {
-					own = append(own, k)
-				} else if s.owner != 0 {
+				if p.foe(s.owner) {
 					marks = append(marks, k)
+				} else if s.owner != 0 {
+					own = append(own, k)
 				}
 			}
 			for _, f := range o.army.foes {
@@ -157,8 +157,9 @@ func (p *Player) bestStrike(from mathx.Vec3, across bool) (best strikeSpot, ok b
 		}
 	}
 	own := []known{{def: defs.Commander, pos: p.base.Scale(p.td.Radius)}}
+	own = append(own, p.friends...)
 	for _, s := range p.structs {
-		if s.owner == p.id {
+		if s.owner != 0 && !p.foe(s.owner) {
 			own = append(own, known{def: s.def, pos: s.dir.Scale(p.td.Radius), worth: defs.Get(s.def).Cost.Metal})
 		}
 	}

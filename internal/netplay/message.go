@@ -16,7 +16,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 16
+const Version = 18
 
 // MaxPlayers is how many can play in a match.
 const MaxPlayers = 4
@@ -99,6 +99,7 @@ type Player struct {
 	ID   protocol.PlayerID
 	Name string
 	AI   bool
+	Slot int // of the lobby
 }
 
 // Start is what every computer makes the match from. IDs run from 1 without

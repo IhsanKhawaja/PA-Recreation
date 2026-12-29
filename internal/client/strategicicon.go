@@ -184,6 +184,8 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleFlak:     {shapeSquare, glyphArrow, true},
 	defs.VehicleNuke:     {shapeSquare, glyphBurst, true},
 	defs.BotAdjutant:     {Shape: shapeCircle, Glyph: glyphRank},
+	defs.NavalCarrier:    {shapeHull, glyphFactoryAir, true},
+	defs.Drone:           {Shape: shapeTriangle, Glyph: glyphBar},
 	defs.NavalSub:        {Shape: shapeHull, Glyph: glyphTorpedo},
 	defs.NavalNukeSub:    {shapeHull, glyphDownArrow, true},
 	defs.TorpedoTower:    {Shape: shapeHexagon, Glyph: glyphTorpedo},

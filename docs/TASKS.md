@@ -705,7 +705,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Join codes without a server or an account (Ihsan, 2026-12-28): by public Nostr relays, `internal/nostr`. The meeting point is only for those who want one.
     - [ ] Follow-up (NET-2): players whose routers don't allow a direct connection can't play by code without a meeting point. Asking the host's router to open a port (UPnP, NAT-PMP) would help some of them.
   - [x] **NET-3: Multiplayer on the main menu.** Create and join, a lobby with the setup screen's choices (premade and designed systems included), and the match itself: own fog of war, pausing for all, who left, losing the connection.
-    - [ ] Follow-up (NET-3): teams and chat.
+    - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
+    - [ ] Follow-up (NET-3): chat, and pings for allies.
 
 - **Controls** (Ihsan, 2026-12-28: "Fix those 4 for now", with camera shortcuts and unit groups).
   - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.
@@ -765,6 +766,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **TT-9: mines, the Slinger and the Unit Cannon** 🔒👁 (`ProjectileState.Cargo`, `UnitState.Held`, `RallyBody`; `docs/PA_UNITS.md`,
     "Mines and thrown units").
     - [ ] Follow-up (TT-9): the computer opponents build none of the three, and walk into mines.
+  - [x] **TT-13: the Aerie**, a carrier that launches drones 👁 (`Weapon.Throws` an aircraft, `Def.Lifetime`, `sim/carrier_test.go`).
+    - [ ] Follow-up (TT-13): the computer opponents build no Aerie.
   - [x] **TT-12: submarines, torpedoes and sonar** 👁 (`Def.Sub`, `Weapon.Torpedo`, `Def.SonarRadius`, `sim/subs_test.go`).
     - [ ] Follow-up (TT-12): PA's commander has torpedoes too, and torpedo launchers stand on land as well.
   - [x] **TT-11: units that hover** 👁: Skiff, Corsair, Warden (a mobile anti-nuke) and Hive (`Def.Hovers`, `nav.Hover`, `sim/hover_test.go`).

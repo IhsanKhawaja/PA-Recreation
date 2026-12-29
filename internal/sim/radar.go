@@ -32,14 +32,13 @@ type radarEye struct {
 	orbit  bool // it finds what is in orbit too (Def.RadarOrbit)
 }
 
-// radarEyes appends viewer's working radars to dst.
+// radarEyes appends the working radars of viewer and its team to dst.
 func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
-	p := w.player(viewer)
-	if p == nil || p.effSet && p.Eff.EnergyEff < RadarSupply {
-		return dst
-	}
 	for _, u := range w.Units {
-		if u.Owner != viewer || u.Def.RadarRadius <= 0 || u.Built < 1 || u.off || u.Body == 0 || !p.powers(u.Def) {
+		if u.Def.RadarRadius <= 0 || !w.allied(u.Owner, viewer) || u.Built < 1 || u.off || u.Body == 0 {
+			continue
+		}
+		if p := w.player(u.Owner); p == nil || p.effSet && p.Eff.EnergyEff < RadarSupply || !p.powers(u.Def) {
 			continue
 		}
 		if b := w.Body(u.Body); b != nil && b.Radius > 0 {
@@ -102,7 +101,7 @@ func (w *World) forgetViews() {
 
 // jammed reports whether t is hidden from radar.
 func (w *World) jammed(t *Unit) bool {
-	return slices.ContainsFunc(w.jammers(), func(j jammer) bool { return j.owner == t.Owner && finds([]radarEye{j.radarEye}, t) })
+	return slices.ContainsFunc(w.jammers(), func(j jammer) bool { return w.allied(j.owner, t.Owner) && finds([]radarEye{j.radarEye}, t) })
 }
 
 // jamView is the working jammers as of a tick (plus one, so that 0 is never).
@@ -147,7 +146,7 @@ func (w *World) blips(viewer protocol.PlayerID, ghosts []protocol.GhostState) []
 	}
 	var out []protocol.BlipState
 	for _, u := range w.Units {
-		if u.Owner == viewer || u.Owner == 0 || w.unitVisibleTo(viewer, u) {
+		if u.Owner == 0 || w.allied(u.Owner, viewer) || w.unitVisibleTo(viewer, u) {
 			continue
 		}
 		if !finds(eyes, u) || w.jammed(u) {

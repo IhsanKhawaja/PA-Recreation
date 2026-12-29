@@ -229,7 +229,12 @@ func (a *App) onlineAction(act menuAction) {
 			return
 		}
 		st := a.menu.setup.parsed().withPlayers(players(a.net.net.Lobby()))
-		err := a.checkMatch(st)
+		l := a.net.net.Lobby()
+		_, err := st.teamsOf(func(i int) bool { return l.Slots[i].Kind == netplay.SlotAI || l.Slots[i].Kind == netplay.SlotPlayer })
+		if err == nil {
+			st.Teams = [MaxSlots]uint8{} // looked at just now, by slot
+			err = a.checkMatch(st)
+		}
 		if err == nil {
 			err = a.net.host.Start()
 		}
@@ -476,11 +481,18 @@ func (a *App) drawLobby(sw, sh int32) {
 		if i == l.You {
 			rl.DrawRectangleLinesEx(wRect{lay.right - 4, y + 8, 32, 32}.rl(), 2, lightText)
 		}
-		r := u.slots[i].R
-		text(fitText(name, wFontPx, int32(r.X-lay.right)-120), lay.right+40, y+13, nameCol)
+		r, tr := u.slots[i].R, u.teams[i].R
+		text(fitText(name, wFontPx, int32(tr.X-lay.right)-110), lay.right+40, y+13, nameCol)
 		if i > 0 && sl.Kind == netplay.SlotPlayer {
 			ping := fmt.Sprintf("%d ms", sl.Ping)
-			drawText(ping, int32(r.X)-14-measureText(ping, 18), int32(y)+15, 18, lightDim)
+			drawText(ping, int32(tr.X)-10-measureText(ping, 18), int32(y)+15, 18, lightDim)
+		}
+		switch {
+		case sl.Kind != netplay.SlotAI && sl.Kind != netplay.SlotPlayer:
+		case host:
+			drawButtonW(&u.teams[i], u.focus.Cur == suTeam1+i)
+		default:
+			plain(tr, teamLabels[st.Teams[i]], lightDim)
 		}
 		switch {
 		case i == 0:

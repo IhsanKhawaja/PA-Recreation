@@ -56,7 +56,7 @@ func pickOf(k int32, shift, alt bool) pickKind {
 func (kind pickKind) picks(u *protocol.UnitState, d protocol.DefInfo) bool {
 	factory := d.Kind == protocol.DefStructure && len(d.Builds) > 0 && d.Magazine == 0
 	builder := d.Kind == protocol.DefUnit && d.BuildRate > 0
-	fighter := d.Kind == protocol.DefUnit && d.WeaponRange > 0 && !builder
+	fighter := d.Kind == protocol.DefUnit && d.WeaponRange > 0 && !builder && d.Lifetime == 0
 	switch kind {
 	case pickCommander:
 		return builder && d.SpecialRange > 0

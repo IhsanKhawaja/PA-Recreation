@@ -61,7 +61,7 @@ func (w *World) interceptor(p *Projectile) *Unit {
 	var best *Unit
 	least := math.Inf(1)
 	for _, u := range w.Units {
-		if u.Ammo == 0 || u.Owner == p.Owner || u.Body != p.Body || u.Health <= 0 {
+		if u.Ammo == 0 || w.allied(u.Owner, p.Owner) || u.Body != p.Body || u.Health <= 0 {
 			continue
 		}
 		if d := float64(p.Pos.AngleTo(u.Pos) * u.Pos.Len()); d <= u.Def.Intercept && d < least {

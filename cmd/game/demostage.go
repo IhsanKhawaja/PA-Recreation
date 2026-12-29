@@ -439,6 +439,24 @@ var stages = []struct {
 		s.look(-120, 70, -128, 10, 10)
 		s.play(5.5)
 	}},
+	// Two Aeries behind a screen of ships send their drones at a fleet (TT-13).
+	{"drones", func(s *stage) {
+		var fleet []protocol.EntityID
+		for i := range 2 {
+			fleet = append(fleet, s.put(defs.NavalCarrier, s.me, -30-float64(i)*20, float64(i)*110-46, 120, 0))
+		}
+		for i := range 3 {
+			fleet = append(fleet, s.put(defs.NavalFrigate, s.me, 20, float64(i)*44-40, 120, 0))
+		}
+		s.put(defs.MetalStorage, s.me, -240, 0, 0, 0)
+		for i := range 7 {
+			s.put(defs.NavalDestroyer, s.enemy, 190+float64(i%2)*30, float64(i)*30-90, 0, 0)
+		}
+		s.play(0.5)
+		s.order(protocol.CmdAttackMove, s.me, 30, 0, fleet...)
+		s.look(-104, 62, -110, 40, 4)
+		s.play(7)
+	}},
 	// Submarines meet a fleet under a torpedo battery (TT-12).
 	{"wolfpack", func(s *stage) {
 		var pack []protocol.EntityID
@@ -714,7 +732,7 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintf(os.Stderr, "demo-stage: no scene %q\n", *stageFlag)
 		os.Exit(2)
 	}
-	if *stageFlag == "harbor" || *stageFlag == "seabattle" || *stageFlag == "wolfpack" {
+	if *stageFlag == "harbor" || *stageFlag == "seabattle" || *stageFlag == "wolfpack" || *stageFlag == "drones" {
 		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
 		return
 	}
