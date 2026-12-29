@@ -118,6 +118,11 @@ const (
 
 	// Multiplayer (additive).
 	CmdSurrender // Player gives up: its commander blows up, which ends the match for it; also in the landing phase
+
+	// Repeating factory orders (additive).
+	CmdRepeat // Units (factories) build their queue over and over (Count 1) or once (Count 0)
+
+	CmdLast = CmdRepeat // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -130,7 +135,7 @@ type Command struct {
 	Body   BodyID     // body that Pos is on (CmdTransfer: the destination body)
 	Pos    mathx.Vec3 // planet-local position
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
-	Count  int        // CmdQueueUnit / CmdCancelQueue
+	Count  int        // CmdQueueUnit / CmdCancelQueue; CmdRepeat: 1 = on, 0 = off
 	Append bool       // add to the order queue instead of replacing it (shift)
 	Radius float64    // CmdPatrol / CmdReclaim: circle radius around Pos, world units along the surface (G14)
 }
@@ -340,6 +345,7 @@ type UnitState struct {
 	MaxHealth float64
 	Built     float64 // build progress 0..1; 1 = finished
 	Queue     []DefID // factories: build queue, front is in production (nil otherwise)
+	Repeat    bool    // factories: what is finished goes to the back of Queue again (CmdRepeat)
 	Orders    int     // number of orders queued (0 = idle); lets players/AIs find idle units
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current

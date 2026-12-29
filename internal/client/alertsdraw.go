@@ -7,7 +7,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -15,6 +15,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertLost:      rl.NewColor(235, 85, 70, 255),
 	alertCommander: rl.NewColor(230, 110, 230, 255),
 	alertNuke:      rl.NewColor(255, 60, 40, 255),
+	alertTaken:     rl.NewColor(240, 200, 90, 255),
 }
 
 // noteAlerts (AL1) diffs the new snapshot, shows banners and plays the cues.
@@ -43,8 +44,7 @@ func (a *App) clickAlert(al alert) {
 	if al.Body != a.focus {
 		a.setFocus(al.Body)
 	}
-	a.cam.Dir = vec(al.Pos.Norm())
-	a.cam.orthonormalize()
+	a.lookAt(al.Pos)
 	a.play(sfxClick, 1)
 }
 

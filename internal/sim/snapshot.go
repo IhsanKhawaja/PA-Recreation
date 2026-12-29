@@ -111,6 +111,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 				us.OrderQueue = orders[start:len(orders):len(orders)] // full slice expression: appending to one never clobbers the next
 			}
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
+			us.Repeat = u.repeat
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
@@ -398,7 +399,11 @@ func (w *World) Hash() uint64 {
 			}
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
-		u64(uint64(len(u.Queue))<<32 | uint64(u.Ammo))
+		line := uint64(len(u.Queue))<<32 | uint64(u.Ammo)
+		if u.repeat {
+			line |= 1 << 63
+		}
+		u64(line)
 		str(string(u.Loaded))
 		for _, d := range u.Queue {
 			str(string(d))

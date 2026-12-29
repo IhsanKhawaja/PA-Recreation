@@ -69,7 +69,8 @@ func TestSimPlacementIsSharedCheck(t *testing.T) {
 		def := defs.Get(id)
 		for _, owner := range []protocol.PlayerID{1, 2} {
 			for _, pos := range sites {
-				dir, assist, ok := w.placement(owner, def, c.Body, pos)
+				dir, assist, fit := w.placement(owner, def, c.Body, pos)
+				ok := fit == siteFree
 				r := placement.Check(terrain, placement.FromInfo(catalog[id]), owner, pos.Norm(), structures)
 				var assistID protocol.EntityID
 				if assist != nil {

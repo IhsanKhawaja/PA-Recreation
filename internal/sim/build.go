@@ -93,27 +93,39 @@ type buildState struct {
 // it must be a structure on an existing body with terrain, and pass the shared
 // rules in internal/placement (metal spots, land/water, overlap with assist).
 func (w *World) CanPlace(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) bool {
-	_, _, ok := w.placement(owner, def, body, pos)
-	return ok
+	_, _, fit := w.placement(owner, def, body, pos)
+	return fit == siteFree
 }
+
+// siteFit says whether a structure can go on a site.
+type siteFit uint8
+
+const (
+	siteBlocked siteFit = iota
+	siteFree
+	siteTaken // only enemy structures that the owner hasn't seen are in the way
+)
 
 // placement validates a site with placement.Check, the rules the client and
 // the AI share. It returns the snapped direction (a metal extractor is
 // centered on its spot), and the unfinished structure to help build if the
 // site is one already started.
-func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) (dir mathx.Vec3, assist *Unit, ok bool) {
+func (w *World) placement(owner protocol.PlayerID, def *defs.Def, body protocol.BodyID, pos mathx.Vec3) (dir mathx.Vec3, assist *Unit, fit siteFit) {
 	b := w.Body(body)
 	if b == nil || b.Terrain == nil || def == nil {
-		return dir, nil, false
+		return dir, nil, siteBlocked
 	}
-	r := placement.Check(placeTerrain(b), placeDef(def), owner, pos.Norm(), w.structuresOn(body))
+	r := placement.Check(placeTerrain(b), placeDef(def), owner, pos.Norm(), w.structuresOn(body, 0))
 	if !r.OK {
-		return r.Dir, nil, false
+		if r.Reason == placement.Overlap && placement.Check(placeTerrain(b), placeDef(def), owner, pos.Norm(), w.structuresOn(body, owner)).OK {
+			return r.Dir, nil, siteTaken
+		}
+		return r.Dir, nil, siteBlocked
 	}
 	if r.Assist != 0 {
 		assist = w.Unit(r.Assist)
 	}
-	return r.Dir, assist, true
+	return r.Dir, assist, siteFree
 }
 
 // placeTerrain is b's terrain as placement sees it (b.Terrain must be set).
@@ -129,11 +141,12 @@ func placeDef(d *defs.Def) placement.Def {
 		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades}
 }
 
-// structuresOn yields every structure (finished or not) on body, by ID.
-func (w *World) structuresOn(body protocol.BodyID) iter.Seq[placement.Structure] {
+// structuresOn yields every structure (finished or not) on body that viewer
+// knows of (0: all of them), by ID.
+func (w *World) structuresOn(body protocol.BodyID, viewer protocol.PlayerID) iter.Seq[placement.Structure] {
 	return func(yield func(placement.Structure) bool) {
 		for _, u := range w.Units {
-			if u.Body != body || u.Def.Kind != protocol.DefStructure {
+			if u.Body != body || u.Def.Kind != protocol.DefStructure || !w.unitVisibleTo(viewer, u) && !w.remembers(viewer, u.ID) {
 				continue
 			}
 			s := placement.Structure{ID: u.ID, Owner: u.Owner, Def: u.Def.ID, Dir: u.Pos.Norm(),
@@ -397,7 +410,14 @@ func (w *World) updateBuildOrder(u *Unit) {
 		next := u.Orders[1]
 		if (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body {
 			if d := defs.Get(next.Def); d != nil {
+				taken := false
+				if next.Kind == OrderBuild && next.Target == 0 && w.tick == w.visTick { // the owner may see now what is there: no need to go on
+					_, _, fit := w.placement(u.Owner, d, next.Body, next.Pos)
+					taken = fit == siteBlocked
+				}
 				switch {
+				case taken:
+					u.popOrder()
 				case w.inBuildRange(u, d, next.Pos):
 					u.popOrder()
 				case u.move.stall >= StallTicks && w.inHoldRange(u, d, next.Pos):
@@ -438,12 +458,14 @@ func (w *World) updateBuildOrder(u *Unit) {
 		}
 		return
 	}
-	dir, assist, ok := w.placement(u.Owner, def, o.Body, o.Pos)
+	dir, assist, fit := w.placement(u.Owner, def, o.Body, o.Pos)
 	switch {
-	case !ok:
-		w.endBuildOrder(u) // the site was taken since the order was given
+	case fit == siteBlocked:
+		w.endBuildOrder(u) // the site was taken since the order was given, or the owner sees now that it is
 	case !w.canWork(u, *o, def, dir):
 		w.approach(u)
+	case fit == siteTaken:
+		w.endBuildOrder(u)
 	case assist != nil:
 		o.Target = assist.ID
 		u.build.reached(*o)
@@ -546,6 +568,9 @@ func (w *World) updateFactory(f *Unit) {
 		return // no free exit cell this tick; try again next tick
 	}
 	f.Queue = slices.Delete(f.Queue, 0, 1)
+	if f.repeat { // to the back of the line: the queue goes round (PA's continuous build)
+		f.Queue = append(f.Queue, f.build.def)
+	}
 	if len(f.Queue) == 0 {
 		f.Queue = nil
 	}

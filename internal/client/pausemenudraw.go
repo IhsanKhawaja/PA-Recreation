@@ -47,6 +47,9 @@ func (a *App) menuKeys() {
 			a.captureKey(k)
 			continue
 		}
+		if a.numberKey(k) { // unit groups and camera spots (bookmarks.go)
+			continue
+		}
 		acts := a.keys.ActionsFor(k)
 		if a.textFocus() && !a.pause.open() { // letters are text there, whatever they are bound to
 			acts = nil
@@ -59,6 +62,8 @@ func (a *App) menuKeys() {
 			a.escape()
 		case slices.Contains(acts, ActNextBody) && !a.pause.open() && !a.menuOn(): // on the menu Tab moves widget focus
 			a.setFocus(nextFocus(a.focus, a.curr))
+		case slices.Contains(acts, ActCommander) && !a.pause.open() && !a.menuOn():
+			a.resetView()
 		default:
 			rest = append(rest, k)
 		}
@@ -131,14 +136,14 @@ func (a *App) captureKey(k int32) {
 // camControls is this frame's camera input; nothing while a menu is open.
 func (a *App) camControls(paused bool) camControls {
 	if paused {
-		return camControls{rotate: 1, zoom: 1}
+		return camControls{rotate: 1, zoom: 1, northUp: a.northUp()}
 	}
 	g := a.settings.General
 	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
 	return camControls{
 		left: down(ActCamLeft), right: down(ActCamRight), up: down(ActCamUp), down: down(ActCamDown),
 		mouse:  true,
-		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan,
+		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan, northUp: a.northUp(),
 	}
 }
 
@@ -380,7 +385,7 @@ func (a *App) drawSettings(sw, sh float64) {
 	labelX := int32(l.panel.Min.X) + setPad
 	for i, it := range items {
 		r := l.rows[i]
-		y := int32(r.Min.Y)
+		y := int32((r.Min.Y+r.Max.Y)/2) - 18 // the texts start 9 below
 		rl.DrawText(it.label, labelX, y+9, 18, rl.RayWhite)
 		value := it.value(&a.settings, a.keys)
 		switch it.kind {
@@ -393,6 +398,8 @@ func (a *App) drawSettings(sw, sh float64) {
 			kx := int32(fill.Max.X)
 			rl.DrawRectangle(kx-4, int32(r.Min.Y)+8, 8, 20, rl.RayWhite)
 			rl.DrawText(value, int32(r.Max.X)+12, y+9, 18, rl.RayWhite)
+		case kindInfo:
+			rl.DrawText(value, int32(r.Min.X)+8, y+9, 18, menuDimText)
 		default:
 			bg := panelBG
 			if r.contains(mouse) {

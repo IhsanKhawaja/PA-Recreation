@@ -185,7 +185,7 @@ func (r *reader) done() error {
 func (r *reader) command() protocol.Command {
 	c := protocol.Command{Kind: protocol.CommandKind(r.byte())}
 	f := r.byte()
-	if c.Kind == protocol.CmdNone || c.Kind > protocol.CmdSurrender {
+	if c.Kind == protocol.CmdNone || c.Kind > protocol.CmdLast {
 		r.fail(fmt.Errorf("netplay: there is no order %d", c.Kind))
 	}
 	if f&hasTarget != 0 {
@@ -247,7 +247,7 @@ func tidy(c protocol.Command) (protocol.Command, bool) {
 			return c, false
 		}
 	}
-	if !(c.Radius >= 0 && c.Radius <= maxRadius) || len(c.Def) > maxDef || c.Kind == protocol.CmdNone || c.Kind > protocol.CmdSurrender {
+	if !(c.Radius >= 0 && c.Radius <= maxRadius) || len(c.Def) > maxDef || c.Kind == protocol.CmdNone || c.Kind > protocol.CmdLast {
 		return c, false
 	}
 	c.Count = min(max(c.Count, 0), maxCount)

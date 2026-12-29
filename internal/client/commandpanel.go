@@ -37,15 +37,16 @@ type cmdButton struct {
 	act   Action     // its hotkey binding (shown on the button)
 	kind  actionKind // what clicking it does (doAction)
 	mode  orderMode  // the mode it arms, for highlighting
+	on    bool       // it is a switch, and on (Repeat)
 }
 
 // commandButtons are the panel's buttons, top to bottom.
 var commandButtons = []cmdButton{
-	{"Move", ActMove, actMove, modeMove},
-	{"Attack", ActAttackMove, actAttackMove, modeAttack},
-	{"Patrol", ActPatrol, actPatrol, modePatrol},
-	{"Reclaim", ActReclaim, actReclaim, modeReclaim},     // only shown for builders
-	{"Uber Cannon", ActSpecial, actSpecial, modeSpecial}, // only shown for units that have one
+	{label: "Move", act: ActMove, kind: actMove, mode: modeMove},
+	{label: "Attack", act: ActAttackMove, kind: actAttackMove, mode: modeAttack},
+	{label: "Patrol", act: ActPatrol, kind: actPatrol, mode: modePatrol},
+	{label: "Reclaim", act: ActReclaim, kind: actReclaim, mode: modeReclaim},     // only shown for builders
+	{label: "Uber Cannon", act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
 }
 
 // Command panel geometry, in pixels.
@@ -87,7 +88,30 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
 		out[i].label = launchLabel(launchKinds(sel, units, catalog))
 	}
+	if cmd, ok := repeatCommand(0, sel, units, catalog); ok {
+		b := cmdButton{label: "Repeat: off", act: ActRepeat, kind: actRepeat, on: cmd.Count == 0}
+		if b.on {
+			b.label = "Repeat: on"
+		}
+		out = append(out, b)
+	}
 	return out
+}
+
+// repeatCommand switches the selected factories between building their queue
+// once and over and over: on, unless they all repeat already.
+func repeatCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) (protocol.Command, bool) {
+	c := protocol.Command{Player: player, Kind: protocol.CmdRepeat}
+	forSelected(factoriesIn(sel, units, catalog), units, func(u *protocol.UnitState) {
+		if catalog[u.Def].Magazine > 0 { // a missile launcher
+			return
+		}
+		c.Units = append(c.Units, u.ID)
+		if !u.Repeat {
+			c.Count = 1
+		}
+	})
+	return c, len(c.Units) > 0
 }
 
 // canArm reports whether somebody in the selection can carry out mode's order.
