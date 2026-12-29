@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -107,9 +108,8 @@ func TestRelaysSayWhatIsWrong(t *testing.T) {
 	}
 	ctx, stop := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer stop()
-	start := time.Now()
-	if _, err := Dial(ctx, o, "ABCD-EFGH"); err == nil || time.Since(start) > 1200*time.Millisecond {
-		t.Error("doesn't stop when told to:", err, time.Since(start))
+	if _, err := Dial(ctx, o, "ABCD-EFGH"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Error("doesn't stop when told to:", err)
 	}
 }
 
@@ -151,4 +151,10 @@ func TestRelaysAreInPublic(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	hello(t, l, o, c)
+}
+
+func BenchmarkSecret(b *testing.B) {
+	for b.Loop() {
+		secretOf("ABCDEFGH")
+	}
 }
