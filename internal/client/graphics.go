@@ -239,7 +239,7 @@ func (r *lookRenderer) unload() {
 	for _, s := range []*lookShader{&r.ground, &r.water, &r.prop, &r.cloud} {
 		s.unload()
 	}
-	for _, m := range []*borrowedMaterial{&r.depthInst, &r.depthMesh} {
+	for _, m := range []*borrowedMaterial{&r.depthInst, &r.depthMesh, &r.flatInst} {
 		if m.Maps != nil {
 			sh := m.Shader
 			m.unload()

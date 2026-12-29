@@ -127,3 +127,42 @@ func TestUnseenStaysUnseen(t *testing.T) {
 		}
 	}
 }
+
+// Low's one shadow map covers more than High's tight one, and what stands in the
+// middle of the view.
+func TestLowSunMap(t *testing.T) {
+	old := shadowTexels
+	shadowTexels = lowTexels
+	defer func() { shadowTexels = old }()
+	planet, focus := mathx.V3(900, 0, 40), mathx.V3(900, 500, 40)
+	for _, dist := range []float64{10, 60, 200, 900} {
+		s := lowSunMap(mathx.V3(1, 2, 0).Norm(), planet, focus, dist)
+		if s.near.half < newSunMaps(s.to, planet, focus, dist).near.half {
+			t.Errorf("at %v: only %v wide", dist, s.near.half)
+		}
+		if !s.near.holds(&s, focus, 0) || s.near.off(&s, focus) > s.near.texel() {
+			t.Errorf("at %v: the focus is %v off the middle", dist, s.near.off(&s, focus))
+		}
+	}
+}
+
+// Without detailed models a shadow is flattened on a plane, but not where that
+// would hang over an edge.
+func TestUneven(t *testing.T) {
+	info := *defInfo(defs.BotTitan)
+	at := mathx.V3(0, 500, 0)
+	v := makeView(protocol.UnitState{ID: 1, Def: info.ID, Body: 1, Pos: at, Built: 1, Health: 1, MaxHealth: 1}, info, at, at, mathx.V3(0, 0, 1))
+	flat := func(p mathx.Vec3) (float64, bool) { return 500, true }
+	cliff := func(p mathx.Vec3) (float64, bool) {
+		if p.X > 0.02 {
+			return 485, true
+		}
+		return 500, true
+	}
+	if uneven(&v, at, at.Norm(), flat) {
+		t.Error("flat ground is uneven")
+	}
+	if !uneven(&v, at, at.Norm(), cliff) {
+		t.Error("the edge of a cliff is even")
+	}
+}

@@ -72,7 +72,7 @@ type lookGroup struct {
 	g      lookgen.Group
 	mesh   lookMesh
 	mats   []rl.Matrix
-	shadow [2][]rl.Matrix // per shadow map; Low's flat shadows use the first
+	shadow [2][]rl.Matrix // per shadow map; Low has only the first
 }
 
 const len5 = 5 // len(teamColors), as a constant
@@ -472,6 +472,8 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		if !r.far.kept && effects[effShadows] == effFull && r.casts.castsFar(v.center, reach) {
 			put(r.level(u, max(lod, lookgen.LOD2)), 2)
 		}
+	} else if r.q == QualityLow && !wreck && v.info.Layer != protocol.LayerOrbital && effects.on(effShadows) && r.casts.near.holds(&r.casts, v.center, max(v.radius, castReach*v.info.Radius)) {
+		put(r.level(u, lookgen.LOD2), 1)
 	}
 	return true
 }
@@ -607,52 +609,16 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 	r.setPlain(1)
 }
 
-// drawFlatShadows is Low's version of drawShadows: every unit's lightest
-// model flattened along the sun, and the trees' (lookflora.go), in two
-// passes so overlaps stay even.
-func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
-	sun := sunPosition(a.curr)
-	cam, high := a.camView().Pos, float64(rl.GetScreenHeight())
-	for i := range a.units {
-		v := &a.units[i]
-		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny || v.state.Built < 0.3 {
-			continue
-		}
-		u := r.unitOf(v.state.Def, v.info.Chassis)
-		sd := sunDirAt(sun, v.ground)
-		if u == nil {
-			continue
-		}
-		g, up, ok := shadowGround(v, sd, a.groundOf(v.state.Body))
-		sb := shadowFor(v.info, up, sd)
-		if !ok || sb.alpha < 0.01 {
-			continue
-		}
-		var pose *animPose
-		if v.animated {
-			pose = v.pose
-		}
-		flat := shadowProjection(g, up, sd).then(v.xform)
-		l := &u.lod[lookgen.LOD2]
-		st := r.stance(u, v, pose, modelPx(v.radius, v.center.Dist(cam), high, 45), false)
-		for k := range l.groups {
-			g := &l.groups[k]
-			u.each(g.g, flat, pose, st, func(f affine) {
-				m := toMatrix(f)
-				m.M7 = float32(sb.alpha)
-				g.shadow[0] = append(g.shadow[0], m)
-			})
-		}
-	}
+// drawTreeShadows draws the shadows of Low's trees (lookflora.go), flattened on
+// the ground, in two passes so overlaps stay even.
+func (r *lookRenderer) drawTreeShadows(a *App, alpha float64) {
 	planet := a.bodyPos(a.focus, alpha)
 	rl.DrawRenderBatchActive()
 	rl.ColorMask(false, false, false, false)
-	r.flushUnitDepth(0)
-	r.drawFlora(planet, &r.depthInst.Material, 0)
+	r.drawFlora(planet, &r.flatInst.Material, 0)
 	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
-	r.flushUnitDepth(0)
-	r.drawFlora(planet, &r.depthInst.Material, 0)
+	r.drawFlora(planet, &r.flatInst.Material, 0)
 	rl.EnableDepthMask()
 }
 

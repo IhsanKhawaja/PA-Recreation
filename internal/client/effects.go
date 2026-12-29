@@ -215,8 +215,8 @@ func effectItems(tab settingsTab, q Quality) []settingItem {
 			continue
 		}
 		choices, note := i.choices, i.note
-		if e == effShadows && q == QualityLow { // flat ones, everywhere or nowhere
-			choices, note = offOn, "flat on Low"
+		if e == effShadows && q == QualityLow { // one map
+			choices, note = offOn, ""
 		}
 		out = append(out, settingItem{label: i.label, note: note, kind: kindChoice, choices: choices,
 			get: func(s *Settings) int { return min(int(levelsOf(q, s.Effects)[e]), len(choices)-1) },

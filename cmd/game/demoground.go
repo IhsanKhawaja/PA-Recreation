@@ -63,7 +63,7 @@ var groundScenes = []scene{
 	// The Colossus up the same ground.
 	{"spider", func(s *stage) {
 		s.order(protocol.CmdMove, s.me, 90, 6, s.put(defs.BotTitan, s.me, -40, 6, 80, 6))
-		s.look(10, 26, -140, 10, 0)
+		s.look(14, 88, 160, 8, 0)
 	}},
 }
 

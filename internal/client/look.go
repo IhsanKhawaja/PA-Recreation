@@ -15,7 +15,7 @@ import (
 // The graphics look test (docs/looktest/README.md): a second way to draw the
 // world, chosen with -look. Classic is the game as it was. Low and High draw
 // the light tank and the vehicle factory as generated detailed models on
-// textured ground; High adds shadow maps, reflections, grass, soft contact
+// textured ground; High adds finer shadow maps, reflections, grass, soft contact
 // shadows, glow and a film-like finish. Nothing here touches the sim.
 
 // Quality is a graphics level.
@@ -87,6 +87,7 @@ type lookRenderer struct {
 	cloud                     lookShader // High only
 	shell                     rl.Mesh
 	depthInst, depthMesh      borrowedMaterial
+	flatInst                  borrowedMaterial // Low's trees
 	overlay                   rl.Shader
 
 	tex     []rl.Texture2D // bound to unitDetail..unitNormalCD
@@ -343,8 +344,11 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		r.rocks[i] = uploadLook(lookgen.Rock(i+1, lod))
 	}
 	if q == QualityLow {
-		r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookFlatVS, lookFlatFS))
-		return r, nil
+		r.flatInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookFlatVS, lookFlatFS))
+		r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookDepthInstVS, lookDepthFS))
+		shadowTexels = lowTexels
+		r.shadowRT[0], err = depthTarget(lowTexels, lowTexels)
+		return r, err
 	}
 	for i := range r.tufts {
 		r.tufts[i] = uploadLook(lookgen.Tuft(i+1, 16))
@@ -787,6 +791,37 @@ func (r *lookRenderer) drawClouds(a *App, alpha float64) {
 	rl.EnableDepthMask()
 }
 
+// drawLowShadows renders the units' depth as the sun sees it, once, for Low.
+func (r *lookRenderer) drawLowShadows(a *App) {
+	on := effects.on(effShadows) && !a.skips("shadows")
+	info := []float32{float32(r.casts.near.texel()), 0, float32(shadowTexels), 0}
+	if on {
+		near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
+		c := r.casts.near.center
+		rl.SetClipPlanes(1, 2*sunBack)
+		rl.BeginTextureMode(r.shadowRT[0])
+		rl.ClearBackground(rl.White)
+		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(r.casts.to.Scale(sunBack))), Target: vec(c), Up: vec(r.casts.y), Fovy: float32(2 * r.casts.near.half), Projection: rl.CameraOrthographic})
+		vp := rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
+		r.flushUnitDepth(0)
+		a.unitR.flushDepth(r.depthInst.Material)
+		rl.EndMode3D()
+		rl.EndTextureMode()
+		rl.SetClipPlanes(near, far)
+		info[3] = 1
+		bindTexture(unitShadow0, r.shadowRT[0].Depth.ID)
+		for _, s := range []*lookShader{&r.ground, &r.water} {
+			rl.SetShaderValueMatrix(s.Shader, s.vp0, vp)
+		}
+	}
+	for _, s := range []*lookShader{&r.ground, &r.water} { // the others keep 0: nothing falls on them
+		rl.SetShaderValue(s.Shader, s.shadowInfo, info, rl.ShaderUniformVec4)
+	}
+}
+
+// sunBack is how far behind the middle of a shadow map its camera stands.
+const sunBack = 900.0
+
 // drawShadowMaps renders the scene's depth as the sun sees it, twice: a tight
 // map around what the camera looks at and a wide one around that.
 func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
@@ -794,7 +829,6 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 	L := r.casts.to
 	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
 	var vp [2]rl.Matrix
-	const back = 900.0
 	for i := range r.shadowRT {
 		if i == 1 && r.far.kept {
 			vp[i] = r.far.vp
@@ -804,10 +838,10 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		if i == 1 {
 			half, c = r.casts.wide.half, r.casts.wide.center
 		}
-		rl.SetClipPlanes(1, 2*back)
+		rl.SetClipPlanes(1, 2*sunBack)
 		rl.BeginTextureMode(r.shadowRT[i])
 		rl.ClearBackground(rl.White)
-		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(r.casts.y), Fovy: float32(2 * half), Projection: rl.CameraOrthographic})
+		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(sunBack))), Target: vec(c), Up: vec(r.casts.y), Fovy: float32(2 * half), Projection: rl.CameraOrthographic})
 		vp[i] = rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
 		if a.skips("shadows") || !effects.on(effShadows) || i == 1 && (a.skips("wide") || effects[effShadows] < effFull) { // clear: the sun is everywhere
 			rl.EndMode3D()
@@ -872,7 +906,11 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	if pm := a.meshOf(a.focus); pm != nil {
 		r.terrain = pm.surfaceNear
 	}
-	r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
+	if r.q == QualityHigh {
+		r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
+	} else {
+		r.casts = lowSunMap(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
+	}
 	if a.exactTiming() {
 		r.far.drawn = false
 	}
@@ -896,6 +934,8 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	r.fx.lampUniforms(a, alpha, &r.unit, &r.ground, &r.prop)
 	a.perf.lap(perfFX)
 	if r.q != QualityHigh {
+		r.drawLowShadows(a)
+		a.perf.lap(perfShadow)
 		return
 	}
 	r.drawShadowMaps(a, alpha)

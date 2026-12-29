@@ -44,17 +44,27 @@ func newSunMaps(sun, planet, focus mathx.Vec3, dist float64) sunMaps {
 	}
 	y := x.Norm()
 	s := sunMaps{to: sun, x: y.Cross(sun), y: y}
-	local := focus.Sub(planet)
-	place := func(half float64) sunMap {
-		m := sunMap{half: half}
-		// Snap to whole shadow texels so edges do not crawl as the camera moves.
-		snap := func(d mathx.Vec3) mathx.Vec3 { return d.Scale(math.Round(local.Dot(d)/m.texel()) * m.texel()) }
-		m.center = planet.Add(snap(s.x)).Add(snap(s.y)).Add(sun.Scale(local.Dot(sun)))
-		return m
-	}
-	s.near = place(mathx.Clamp(dist*0.95, 24, 420))
-	s.wide = place(mathx.Clamp(dist*4.2, 110, 1100))
+	s.near = s.place(planet, focus, mathx.Clamp(dist*0.95, 24, 420))
+	s.wide = s.place(planet, focus, mathx.Clamp(dist*4.2, 110, 1100))
 	return s
+}
+
+// lowSunMap is newSunMaps for Low, whose one map (near) covers what lies between
+// High's two. Only units are in it: the ground and the sea take their shadows
+// from there, so those lie on every slope and over every edge.
+func lowSunMap(sun, planet, focus mathx.Vec3, dist float64) sunMaps {
+	s := newSunMaps(sun, planet, focus, dist)
+	s.near = s.place(planet, focus, mathx.Clamp(dist*2.4, 60, 620))
+	return s
+}
+
+// place is a map around focus.
+func (s *sunMaps) place(planet, focus mathx.Vec3, half float64) sunMap {
+	m, local := sunMap{half: half}, focus.Sub(planet)
+	// Snap to whole shadow texels so edges do not crawl as the camera moves.
+	snap := func(d mathx.Vec3) mathx.Vec3 { return d.Scale(math.Round(local.Dot(d)/m.texel()) * m.texel()) }
+	m.center = planet.Add(snap(s.x)).Add(snap(s.y)).Add(s.to.Scale(local.Dot(s.to)))
+	return m
 }
 
 // texel is the size of one of the map's pixels in planet units.

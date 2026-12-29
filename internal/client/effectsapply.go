@@ -59,3 +59,6 @@ func (r *lookRenderer) sizeShadows(n int32) error {
 
 // shadowTexels is how many texels wide the shadow maps are.
 var shadowTexels = 3072.0
+
+// lowTexels is the same for Low's one map.
+const lowTexels = 2048
