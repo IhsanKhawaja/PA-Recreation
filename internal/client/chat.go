@@ -44,10 +44,11 @@ func hasAllies(s *protocol.Snapshot) bool {
 	return false
 }
 
-// canChat reports whether a line can be written now.
+// canChat reports whether a line can be written now. While landing Enter picks
+// the spot.
 func (a *App) canChat() bool {
 	_, online := a.onlineSim()
-	return online && a.net.broke == "" && !a.pause.open() && !a.input.del.open()
+	return online && a.net.broke == "" && !a.curr.Landing.On && !a.pause.open() && !a.input.del.open()
 }
 
 // chatKey takes key k if it is for the chat or shows a place.
