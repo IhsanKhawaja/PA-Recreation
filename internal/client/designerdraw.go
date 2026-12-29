@@ -1,25 +1,31 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
+	"strconv"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Layout and drawing of the planet designer (designer.go).
 
 const (
-	designPanelX     = 40
-	designPanelW     = 500
+	designPanelX     = 30
+	designPanelW     = 560
 	designPanelRight = designPanelX + designPanelW
 	designRowH       = 42
-	designRowStep    = designRowH + 9
-	designMap        = 170 // the map of the orbits, each way
-	designCtlX       = 170 // controls, from the panel's inner left edge
+	designRowStep    = designRowH + 8
+	designSliderStep = 58  // a slider with its label above it
+	designMap        = 250 // the map of the orbits, each way
+	designTop        = 58  // of the first row, from the panel's top
+	designPage       = 5 * designSliderStep
 )
 
 var (
@@ -28,14 +34,29 @@ var (
 	designSpot = rl.NewColor(255, 220, 120, 255)
 )
 
-// designRows are the rows over the sliders: saved, name, bodies, seed.
-const designRows = 4
+// kindDots are the types' colors on the map and on the buttons.
+var kindDots = map[planetspec.Kind]rl.Color{
+	planetspec.Earth: rl.NewColor(96, 170, 190, 255), planetspec.Ocean: rl.NewColor(56, 120, 220, 255), planetspec.Lush: rl.NewColor(72, 168, 88, 255),
+	planetspec.Desert: rl.NewColor(216, 172, 106, 255), planetspec.Ice: rl.NewColor(208, 228, 242, 255), planetspec.Volcano: rl.NewColor(226, 92, 48, 255),
+	planetspec.Barren: rl.NewColor(166, 166, 174, 255), planetspec.Metal: rl.NewColor(104, 128, 170, 255), planetspec.Gas: rl.NewColor(208, 172, 132, 255),
+}
+
+func kindDot(s *planetspec.Spec) rl.Color {
+	if s.Kind.Gas() && s.Knobs.Heat < -0.4 {
+		return rl.NewColor(110, 170, 214, 255)
+	}
+	return kindDots[s.Kind]
+}
+
+// designRows are the rows over the pages: saved, name, bodies, type, pages.
+const designRows = 5
 
 // designLayout is where the parts of the designer go.
 type designLayout struct {
 	panel  wRect
 	left   float32
-	rowY   [designRows + len(designSliders)]float32
+	rowY   [designRows]float32
+	page   float32 // the top of the page
 	status float32
 	orbits wRect // the map, at the bottom right of the screen
 }
@@ -43,39 +64,76 @@ type designLayout struct {
 // layout places the widgets for a screen sh high.
 func (d *designer) layout(sw, sh int32) designLayout {
 	const inner = designPanelW - 48
-	h := float32(58 + (designRows+len(designSliders))*designRowStep + 84 + setupRowH + 20)
+	h := float32(designTop + designRows*designRowStep + 4 + designPage + 58 + setupRowH + 18)
 	l := designLayout{panel: wRect{designPanelX, float32(math.Floor(float64(float32(sh)-h) / 2)), designPanelW, h}}
 	l.left = l.panel.X + 24
-	l.orbits = wRect{float32(sw) - 40 - designMap, float32(sh) - 40 - designMap, designMap, designMap}
+	l.orbits = wRect{float32(sw) - 30 - designMap, float32(sh) - 30 - designMap, designMap, designMap}
 	for i := range l.rowY {
-		l.rowY[i] = l.panel.Y + 58 + float32(i*designRowStep)
+		l.rowY[i] = l.panel.Y + designTop + float32(i*designRowStep)
 	}
-	x, w := l.left+designCtlX, float32(inner-designCtlX)
-	d.saved.R = wRect{x, l.rowY[0], w - 110, designRowH}
-	d.delete.R = wRect{x + w - 100, l.rowY[0], 100, designRowH}
-	d.name = wRect{x, l.rowY[1], w, designRowH}
-	bw := float32(inner-3*8) / 4
+	// row cuts part of a row's width: n equal pieces, the i-th.
+	row := func(y float32, n, i int) wRect {
+		w := (float32(inner) - 8*float32(n-1)) / float32(n)
+		return wRect{l.left + float32(i)*(w+8), y, w, designRowH}
+	}
+	const label = 92
+	d.redoB.R = wRect{l.left + inner - 84, l.panel.Y + 12, 84, 36}
+	d.undoB.R = wRect{l.left + inner - 84 - 92, l.panel.Y + 12, 84, 36}
+	d.saved.R = wRect{l.left + label, l.rowY[0], inner - label - 108, designRowH}
+	d.delete.R = wRect{l.left + inner - 100, l.rowY[0], 100, designRowH}
+	d.name = wRect{l.left + label, l.rowY[1], inner - label, designRowH}
 	for i := range d.bodies {
-		d.bodies[i].R = wRect{l.left + float32(i)*(bw+8), l.rowY[2], bw, designRowH}
+		d.bodies[i].R = row(l.rowY[2], len(d.bodies), i)
 	}
-	d.remove.R = wRect{l.left + inner - 160, l.panel.Y + 12, 160, 36}
-	d.seed = wRect{x, l.rowY[3], w - 110, designRowH}
-	d.random.R = wRect{x + w - 100, l.rowY[3], 100, designRowH}
+	d.kind.R = wRect{l.left, l.rowY[3], 236, designRowH}
+	d.start.R = wRect{l.left + 244, l.rowY[3], 136, designRowH}
+	d.remove.R = wRect{l.left + 388, l.rowY[3], inner - 388, designRowH}
+	shown, at := 0, 0
+	for i := range d.tabs {
+		if d.tabShown(designTab(i)) {
+			shown++
+		}
+	}
+	for i := range d.tabs {
+		if d.tabShown(designTab(i)) {
+			d.tabs[i].R = row(l.rowY[4], shown, at)
+			at++
+		}
+	}
+	l.page = l.rowY[4] + designRowStep + 4
+	d.seed = wRect{l.left + label, l.page, 190, designRowH}
+	d.random.R = wRect{l.left + label + 198, l.page, inner - label - 198, designRowH}
+	d.around.R = wRect{l.left + label, l.page, inner - label, designRowH}
+	y := l.page
+	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
+		y += designRowStep + 2
+	}
 	for i := range d.slider {
-		d.slider[i].R = wRect{x, l.rowY[designRows+i], w - 74, designRowH}
+		if d.shown(dsSliders + i) {
+			d.value[i] = wRect{l.left + inner - 96, y, 96, 26}
+			d.slider[i].R = wRect{l.left + sliderInset, y + 26, inner - 2*sliderInset, 32}
+			y += designSliderStep
+		}
 	}
-	l.status = l.rowY[len(l.rowY)-1] + designRowStep
-	by := l.status + 84
-	bw = float32(inner-20) / 3
+	l.status = l.page + designPage + 4
+	by := l.status + 54
 	for i, b := range d.buttons() {
-		b.R = wRect{l.left + float32(i)*(bw+10), by, bw, setupRowH}
+		b.R = row(by, 3, i)
+		b.R.H = setupRowH
 	}
 	return l
 }
 
-// moonOrbitMinutes is how long a moon on the closest orbit takes for a turn
-// around the planet. The time grows with the distance (sim.moonYear).
-const moonOrbitMinutes = 4.5
+// sliderInset keeps the knob of a slider at either end inside the panel.
+const sliderInset = 12
+
+// orbitMinutes is how long body n takes for a turn (sim.moonYear and sunYear).
+func orbitMinutes(s *planetspec.System, n int) float64 {
+	if s.Parent(n) == 0 {
+		return s.OrbitOf(n) * 30 / planetspec.UsualSunOrbit
+	}
+	return s.OrbitOf(n) * 6 / 2000
+}
 
 // making is the status while a planet isn't there yet.
 const making = "Making the planet..."
@@ -99,11 +157,30 @@ func (d *designer) status() (string, bool) {
 	case !known:
 		return making, false
 	}
-	if d.body > 0 {
-		s := d.sys.Moon[d.body-1].Orbit / planetspec.OrbitRange.Min * moonOrbitMinutes
-		return fmt.Sprintf("Moon %d goes around the planet in %.0f minutes.", d.body, s), false
+	return d.about(), false
+}
+
+// about says what the body shown means in a match.
+func (d *designer) about() string {
+	n, k := d.body+1, d.spec().Kind
+	if d.tab == tabOrbit {
+		what := "the sun"
+		if p := d.sys.Parent(n); p > 0 {
+			what = "planet " + strconv.Itoa(p)
+		}
+		return fmt.Sprintf("It goes around %s in %.0f minutes.", what, orbitMinutes(&d.sys, n))
 	}
-	return "Everyone has land and metal here.", false
+	switch {
+	case k.Gas():
+		return "Nothing can land on a gas giant, but other planets can circle it."
+	case n == 1 && k == planetspec.Volcano:
+		return "Everyone has land and metal here. Ships can't sail on lava."
+	case n == 1:
+		return "Everyone has land and metal here."
+	case k == planetspec.Volcano:
+		return "Ships can't sail on lava."
+	}
+	return "Everybody starts on planet 1. This one is for whoever gets there."
 }
 
 // drawDesigner updates the designer from this frame's input and draws it.
@@ -111,10 +188,15 @@ func (a *App) drawDesigner(sw, sh int32) {
 	d := &a.menu.design
 	l := d.layout(sw, sh)
 	in := readWInput()
+	if n := d.mapHit(l.orbits, in); n > 0 {
+		d.look(n - 1)
+		in = in.noMouse()
+	}
 	if act := d.update(in); act != maNone {
 		a.menu.action = act
 	}
-	a.dragPlanet(l.panel)
+	l = d.layout(sw, sh) // another page has other sliders
+	a.designCamera(l, in)
 	if d.backdrop {
 		a.drawDesignMetal(l.panel)
 	}
@@ -122,43 +204,58 @@ func (a *App) drawDesigner(sw, sh int32) {
 	uiPanel(l.panel.screen())
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
 	faceText(faceWide, "Solar system", int32(l.left), int32(l.panel.Y)+20, 22, lightCol)
+	key := func(b *Button, at int, on, off bool) {
+		uiButton(b.R.screen(), b.Label, wFontPx, keyState{hot: wHot(b.R), focus: d.focus.Cur == at, on: on, off: off})
+	}
+	key(&d.undoB, dsUndo, false, len(d.past) == 0 && d.sys == d.last)
+	key(&d.redoB, dsRedo, false, len(d.future) == 0)
 	const down = (designRowH - 22) / 2
-	for i, s := range []string{"System", "Name", "", "Seed"} {
-		text(s, l.left, l.rowY[i]+down, lightDim)
-	}
-	for i := range designSliders {
-		if d.shown(dsSliders + i) {
-			text(designSliders[i].label, l.left, l.rowY[designRows+i]+down, lightDim)
-		}
-	}
-	if d.body == 0 { // where a moon has two more sliders
-		for i, s := range []string{"Everybody starts on the planet. Moons", "have metal too, for whoever gets there."} {
-			drawText(s, int32(l.left), int32(l.rowY[designRows+4])+14+int32(i)*26, 20, lightDim)
-		}
-	}
-	field := func(r wRect, s string, focused bool) {
-		drawField(r, s, "", focused, a.frameNo)
-	}
-	field(d.name, d.sys.Home.Name, d.focus.Cur == dsName)
-	field(d.seed, d.seedText, d.focus.Cur == dsSeed)
-	drawButtonW(&d.random, d.focus.Cur == dsRandom)
+	text("System", l.left, l.rowY[0]+down, lightDim)
+	text("Name", l.left, l.rowY[1]+down, lightDim)
+	drawField(d.name, d.sys.Home.Name, "", d.focus.Cur == dsName, a.frameNo)
+	key(&d.delete, dsDelete, false, d.path == "")
 	for i := range d.bodies {
 		if !d.shown(dsBodies + i) {
 			continue
 		}
-		drawButtonW(&d.bodies[i], d.focus.Cur == dsBodies+i)
+		key(&d.bodies[i], dsBodies+i, i == d.body, false)
+		if i <= d.sys.Moons {
+			r := d.bodies[i].R
+			rl.DrawCircleV(rl.NewVector2(r.X+17, r.Y+r.H/2), 7, kindDot(d.sys.Body(i+1)))
+		}
 		if i == d.body {
 			r := d.bodies[i].R
 			softLine([]rl.Vector2{{X: r.X + 10, Y: r.Y + r.H - 5}, {X: r.X + r.W - 10, Y: r.Y + r.H - 5}}, 3, lightCol, nil)
 		}
 	}
+	if d.shown(dsStart) {
+		key(&d.start, dsStart, false, false)
+	} else if d.body == 0 {
+		drawText("Everybody starts here", int32(d.start.R.X)+8, int32(d.start.R.Y)+down, 20, lightDim)
+	}
 	if d.shown(dsRemove) {
-		drawButtonW(&d.remove, d.focus.Cur == dsRemove)
+		key(&d.remove, dsRemove, false, false)
+	}
+	for i := range d.tabs {
+		if d.shown(dsTabs + i) {
+			key(&d.tabs[i], dsTabs+i, designTab(i) == d.tab, false)
+		}
+	}
+	if d.shown(dsSeed) {
+		text("Seed", l.left, d.seed.Y+down, lightDim)
+		drawField(d.seed, d.seedText, "", d.focus.Cur == dsSeed, a.frameNo)
+		key(&d.random, dsRandom, false, false)
+	}
+	if d.shown(dsAround) {
+		text("Circles", l.left, d.around.R.Y+down, lightDim)
 	}
 	for i := range d.slider {
 		if d.shown(dsSliders + i) {
-			drawSlider(&d.slider[i], d.focus.Cur == dsSliders+i, designSliders[i].show(d.slider[i].Value))
+			d.drawNumber(i, a.frameNo)
 		}
+	}
+	if d.shown(dsAround) {
+		drawDropdown(&d.around, d.focus.Cur == dsAround)
 	}
 	d.drawOrbits(l.orbits)
 	s, bad := d.status()
@@ -170,7 +267,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 		col = lightDim
 	}
 	for i, line := range wrapText(s, func(s string) bool { return measureText(s, 20) <= designPanelW-48 }) {
-		drawText(line, int32(l.left), int32(l.status)+6+int32(i)*24, 20, col)
+		drawText(line, int32(l.left), int32(l.status)+2+int32(i)*24, 20, col)
 	}
 	for i, b := range d.buttons() {
 		show := *b
@@ -181,43 +278,153 @@ func (a *App) drawDesigner(sw, sh int32) {
 			drawButtonW(&show, d.focus.Cur == dsSave+i)
 		}
 	}
-	drawButtonW(&d.delete, d.focus.Cur == dsDelete)
+	drawDropdown(&d.kind, d.focus.Cur == dsKind)
 	drawDropdown(&d.saved, d.focus.Cur == dsSaved)
 	if d.ask != nil { // the rest waits
 		top := l.panel.Y + 50
 		rl.DrawRectangleRec(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
-	drawDropdownList(&d.saved)
+	for _, list := range []*Dropdown{&d.around, &d.kind, &d.saved} {
+		drawDropdownList(list)
+	}
 }
 
-// drawOrbits draws the system from above: the planet in the middle and the
-// moons on their orbits, to scale, the one being designed marked.
-func (d *designer) drawOrbits(r wRect) {
-	if d.sys.Moons == 0 {
-		return
-	}
-	uiPanel(r.screen())
-	far := 0.0
-	for _, m := range d.sys.All() {
-		far = math.Max(far, m.Orbit+m.Radius)
-	}
-	scale := float64(r.W/2-10) / far
-	c := rl.NewVector2(r.X+r.W/2, r.Y+r.H/2)
-	dot := func(p rl.Vector2, radius float64, col rl.Color, on bool) {
-		px := float32(math.Max(radius*scale, 2.5))
-		rl.DrawCircleV(p, px, col)
-		if on {
-			softRing(p, px+4, 2, rl.White)
+// drawNumber draws slider i: its label and its number over the track.
+func (d *designer) drawNumber(i, frameNo int) {
+	s, w, r := &designSliders[i], &d.slider[i], d.value[i]
+	on := d.focus.Cur == dsSliders+i
+	drawText(s.title(d.spec().Kind), int32(w.R.X)-sliderInset, int32(r.Y)+3, 20, uiText(!on && !w.Dragging))
+	entering := d.entering && d.entryAt == i
+	uiWell(r.screen(), entering)
+	str, col := s.show(w.Value), uiText(false)
+	if entering {
+		if str = d.entry; str == "" {
+			str, col = s.show(w.Value), rl.Fade(uiText(true), 0.6) // what it will stay
 		}
 	}
-	for i, m := range d.sys.All() {
-		o := float32(m.Orbit * scale)
-		softRing(c, o, 1.2, rl.Fade(lightCol, 0.45))
-		at := float64(i)*2.2 - 0.6
-		p := rl.NewVector2(c.X+o*float32(math.Cos(at)), c.Y+o*float32(math.Sin(at)))
-		dot(p, m.Radius, rl.NewColor(170, 170, 178, 255), d.body == i+1)
+	x := int32(r.X+r.W) - 10 - measureText(str, 20)
+	drawText(str, x, int32(r.Y)+3, 20, col)
+	if entering && frameNo/30%2 == 0 {
+		rl.DrawRectangle(int32(r.X+r.W)-7, int32(r.Y)+5, 2, 17, rl.White)
 	}
-	dot(c, d.sys.Home.Radius, rl.NewColor(90, 160, 210, 255), d.body == 0)
+	uiBigTrack(w.R, w.Frac(), on || w.Dragging, wHot(w.R))
+}
+
+// uiBigTrack is uiTrack for the designer's sliders, which are as wide as the
+// panel and need no aim.
+func uiBigTrack(r wRect, f float64, focused, hot bool) {
+	x, cy, w := float64(r.X), float64(r.Y+r.H/2), float64(r.W)
+	line := func(to float64) []rl.Vector2 {
+		return []rl.Vector2{{X: float32(x), Y: float32(cy)}, {X: float32(x + w*to), Y: float32(cy)}}
+	}
+	softLine(line(1), 7, rl.Fade(lightCol, 0.20), nil)
+	softLine(line(f), 16, rl.Fade(lightCol, 0.20), nil)
+	softLine(line(f), 7, lightCol, nil)
+	c := rl.NewVector2(float32(x+w*f), float32(cy))
+	size := float32(11)
+	if hot || focused {
+		size = 12.5
+	}
+	glowDot(c, 32, rl.Fade(lightCol, 0.6))
+	rl.DrawCircleV(c, size, rl.White)
+	if focused {
+		softRing(c, size+4, 1.6, rl.White)
+	}
+}
+
+// mapBody is a body on the map of the orbits: a dot at at, on a ring around mid.
+type mapBody struct {
+	at, mid rl.Vector2
+	r, ring float32
+}
+
+// orbitMap places the sun (0) and the bodies in r. It shows what circles what
+// and in which order, not how far: to scale, the moons of a planet would be one
+// dot with it.
+func (d *designer) orbitMap(r wRect) []mapBody {
+	const gap = 5
+	n := d.sys.Bodies()
+	dot := func(b int) float64 {
+		if b == 0 {
+			return 11
+		}
+		return 9 * math.Sqrt(d.sys.Body(b).Radius/500)
+	}
+	kids := func(p int) (out []int) {
+		for b := 1; b <= n; b++ {
+			if d.sys.Parent(b) == p {
+				out = append(out, b)
+			}
+		}
+		slices.SortStableFunc(out, func(a, b int) int { return cmp.Compare(d.sys.OrbitOf(a), d.sys.OrbitOf(b)) })
+		return out
+	}
+	var reach func(p int) float64 // how far from p what circles it goes
+	reach = func(p int) float64 {
+		at := dot(p)
+		for _, k := range kids(p) {
+			at += gap + 2*reach(k)
+		}
+		return at
+	}
+	scale := float64(r.W/2-12) / reach(0)
+	out := make([]mapBody, n+1)
+	mid := rl.NewVector2(r.X+r.W/2, r.Y+r.H/2)
+	out[0] = mapBody{at: mid, mid: mid, r: float32(math.Min(11*scale, 14))}
+	var place func(p int)
+	place = func(p int) {
+		at := dot(p)
+		for i, k := range kids(p) {
+			own := reach(k)
+			ring := (at + gap + own) * scale
+			at += gap + 2*own
+			turn := float64(i)*2.2 - 0.7 + float64(p)*0.9
+			c := out[p].at
+			out[k] = mapBody{mid: c, ring: float32(ring), r: float32(math.Min(dot(k)*scale, 14)),
+				at: rl.NewVector2(c.X+float32(ring*math.Cos(turn)), c.Y+float32(ring*math.Sin(turn)))}
+			place(k)
+		}
+	}
+	place(0)
+	return out
+}
+
+// mapHit is the body clicked on the map, 0 for none.
+func (d *designer) mapHit(r wRect, in wInput) int {
+	if !in.Pressed || d.ask != nil || d.openList() != nil || !r.contains(in.MouseX, in.MouseY) {
+		return 0
+	}
+	hit, near := 0, float32(16)
+	for n, b := range d.orbitMap(r) {
+		if off := rl.Vector2Distance(b.at, rl.NewVector2(in.MouseX, in.MouseY)); n > 0 && off < near {
+			hit, near = n, off
+		}
+	}
+	return hit
+}
+
+// drawOrbits draws the map: the sun in the middle and every body on its orbit
+// around what it circles, the one that is shown marked.
+func (d *designer) drawOrbits(r wRect) {
+	uiPanel(r.screen())
+	bodies := d.orbitMap(r)
+	for n, b := range bodies[1:] {
+		col := rl.Fade(lightCol, 0.35)
+		if n == d.body {
+			col = rl.Fade(lightCol, 0.9)
+		}
+		softRing(b.mid, b.ring, 1.2, col)
+	}
+	glowDot(bodies[0].at, bodies[0].r*2.6, sunGlowColor)
+	rl.DrawCircleV(bodies[0].at, bodies[0].r, sunCore)
+	for n := 1; n < len(bodies); n++ {
+		b := bodies[n]
+		rl.DrawCircleV(b.at, max(b.r, 3), kindDot(d.sys.Body(n)))
+		if n == d.body+1 {
+			softRing(b.at, max(b.r, 3)+4, 2, rl.White)
+		}
+		drawText(strconv.Itoa(n), int32(b.at.X+max(b.r, 3))+5, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
+	}
 }
 
 // wrapText breaks s into lines that fit, between words.
@@ -234,22 +441,31 @@ func wrapText(s string, fits func(string) bool) []string {
 	return append(out, line)
 }
 
-// dragPlanet turns the planet with the left button beside the panel.
-func (a *App) dragPlanet(panel wRect) {
-	m := rl.GetMousePosition()
-	if !rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonPressed(rl.MouseButtonLeft) || panel.contains(m.X, m.Y) || a.menu.design.saved.Open {
+// designCamera turns the planet with a drag beside the panel, freely over the
+// poles too, and goes closer with the wheel.
+func (a *App) designCamera(l designLayout, in wInput) {
+	d, m := &a.menu.design, rl.GetMousePosition()
+	if d.openList() != nil || d.ask != nil {
 		return
 	}
-	for i := range a.menu.design.slider {
-		if a.menu.design.slider[i].Dragging {
-			return
+	free := !l.panel.contains(m.X, m.Y) && !l.orbits.contains(m.X, m.Y)
+	pressed := false
+	for _, b := range []rl.MouseButton{rl.MouseButtonLeft, rl.MouseButtonRight, rl.MouseButtonMiddle} {
+		if rl.IsMouseButtonPressed(b) {
+			d.turning, pressed = free, true
 		}
 	}
-	v := rl.GetMouseDelta()
-	a.cam.Orbit(-float64(v.X)*0.006, 0)
-	c := a.cam
-	if c.Orbit(0, float64(v.Y)*0.006); c.Up.Y > 0.25 { // never over the poles
-		a.cam = c
+	down := rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonDown(rl.MouseButtonRight) || rl.IsMouseButtonDown(rl.MouseButtonMiddle)
+	if !down {
+		d.turning = false
+	}
+	if v := rl.GetMouseDelta(); d.turning && !pressed && (v.X != 0 || v.Y != 0) {
+		rate := 0.006 * mathx.Clamp(a.cam.Dist/a.bodyRadius(a.focus)-0.9, 0.1, 1.5) / 1.5
+		a.cam.Orbit(float64(v.X)*rate, float64(v.Y)*rate)
+		d.still = true
+	}
+	if free && in.Wheel != 0 {
+		d.zoom = mathx.Clamp(d.zoom*math.Pow(0.88, float64(in.Wheel)), 0.3, 1.8)
 	}
 }
 

@@ -4,99 +4,47 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
-	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 	"unicode"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// The designer (PD-2, PD-3): a screen of the main menu, opened from the setup
-// screen, that makes a solar system: the home planet and up to three moons,
-// with sliders for what a planetspec.System holds. The planet or moon itself
-// turns beside them, drawn as in a match. This file is the logic and the
-// preview; designerdraw.go is the layout and drawing.
+// The designer (PD-2, PD-3, PD-4): a screen of the main menu, opened from the
+// setup screen, that makes a solar system: the planet everybody starts on and up
+// to five more, of any type, each around the sun or around another. The body itself
+// turns beside the panel, drawn as in a match. This file is the state and the
+// logic, designsliders.go the numbers, designpreview.go the picture and
+// designerdraw.go the layout and drawing.
 
 // Tab order of the designer. What isn't there now (shown) is passed over.
 const (
-	dsSaved = iota
+	dsUndo = iota
+	dsRedo
+	dsSaved
 	dsDelete
 	dsName
-	dsBodies // the planet, then a button per moon; the first one free adds a moon
-	dsRemove = dsBodies + 1 + planetspec.MaxMoons
-	dsSeed   = dsRemove + 1
+	dsBodies                                      // a button per body, then one that adds the next
+	dsKind   = dsBodies + 1 + planetspec.MaxMoons // the planet's type
+	dsStart  = dsKind + 1
+	dsRemove = dsStart + 1
+	dsTabs   = dsRemove + 1
+	dsSeed   = dsTabs + int(numDesignTabs)
 	dsRandom = dsSeed + 1
+	dsAround = dsRandom + 1
 
-	dsSliders = dsRandom + 1 // one per designSliders
-	dsSave    = dsSliders + len(designSliders)
+	dsSliders = dsAround + 1 // one per designSliders
+	dsSave    = dsSliders + numSliders
 	dsBack    = dsSave + 1
 	dsUse     = dsBack + 1
 	dsCount   = dsUse + 1
 )
-
-// designSlider is one number of a planet or moon.
-type designSlider struct {
-	label      string
-	home, moon planetspec.Range // without a home range it is for moons alone
-	step       float64
-	at         func(designBody) *float64 // nil for Metal, which isn't one
-	show       func(float64) string
-}
-
-func designPercent(v float64) string { return fmt.Sprintf("%.0f%%", 100*v) }
-func designWhole(v float64) string   { return fmt.Sprintf("%.0f", v) }
-func designDegrees(v float64) string { return fmt.Sprintf("%.0f\u00b0", v+0) }
-
-var designSliders = [6]designSlider{
-	{"Size", planetspec.RadiusRange, planetspec.MoonRadiusRange, 50, func(b designBody) *float64 { return b.radius }, designWhole},
-	{"Water", planetspec.WaterRange, planetspec.WaterRange, 0.05, func(b designBody) *float64 { return b.water }, designPercent},
-	{"Mountains", planetspec.ReliefRange, planetspec.ReliefRange, 0.01, func(b designBody) *float64 { return b.relief }, designPercent},
-	{"Metal spots", planetspec.MetalRange, planetspec.MoonMetalRange, 2, nil, designWhole},
-	{"Distance", planetspec.Range{}, planetspec.OrbitRange, 250, func(b designBody) *float64 { return b.orbit }, designWhole},
-	{"Orbit tilt", planetspec.Range{}, planetspec.TiltRange, 5, func(b designBody) *float64 { return b.tilt }, designDegrees},
-}
-
-func (s *designSlider) get(b designBody) float64 {
-	if s.at == nil {
-		return float64(*b.metal)
-	}
-	return *s.at(b)
-}
-
-func (s *designSlider) set(b designBody, v float64) {
-	if s.at == nil {
-		*b.metal = int(v)
-		return
-	}
-	*s.at(b) = v
-}
-
-// designBody is the numbers of the planet, or of a moon.
-type designBody struct {
-	seed                  *uint64
-	radius, water, relief *float64
-	metal                 *int
-	orbit, tilt           *float64 // nil for the planet
-}
-
-// bodyOf is body i of s: 0 is the planet, then the moons.
-func bodyOf(s *planetspec.System, i int) designBody {
-	if i == 0 {
-		h := &s.Home
-		return designBody{&h.Seed, &h.Radius, &h.Water, &h.Relief, &h.Metal, nil, nil}
-	}
-	m := &s.Moon[i-1]
-	return designBody{&m.Seed, &m.Radius, &m.Water, &m.Relief, &m.Metal, &m.Orbit, &m.Tilt}
-}
 
 // savedPlanet is a system's file.
 type savedPlanet struct {
@@ -107,8 +55,19 @@ type savedPlanet struct {
 // designer is the designer's state.
 type designer struct {
 	sys      planetspec.System
-	body     int // what the sliders and the picture are for: 0 the planet, then the moons
+	body     int // what the sliders and the picture are for: 0 the first planet, then the others
+	tab      designTab
 	seedText string
+	entry    string // what is typed into the number of the slider that has the focus
+	entering bool
+	entryAt  int               // that slider
+	search   bool              // the first planet's seed is to be one that a match works on
+	grabbed  planetspec.System // sys when the slider in hand was taken
+
+	last         planetspec.System // sys when remember last looked
+	past, future []planetspec.System
+	typedAt      time.Time // when the last change was typed, and into what
+	typedIn      int
 
 	files  []savedPlanet     // newest first; saved lists them after "New"
 	dir    string            // where they are; "" = nowhere to save
@@ -121,17 +80,28 @@ type designer struct {
 	saved  Dropdown
 	name   wRect
 	seed   wRect
+	undoB  Button
+	redoB  Button
 	bodies [1 + planetspec.MaxMoons]Button
-	remove Button // the moon that is shown
+	kind   Dropdown
+	start  Button // everybody starts on the planet that is shown
+	remove Button // the planet that is shown
+	tabs   [numDesignTabs]Button
 	random Button
+	around Dropdown
+	orbits []int  // the bodies behind around's options, 0 the sun
 	delete Button // the saved system that is open
-	slider [len(designSliders)]Slider
+	slider [numSliders]Slider
+	value  [numSliders]wRect // where its number stands and can be typed
 	save   Button
 	back   Button
 	use    Button
 
 	preview  designPreview
-	backdrop bool // the designed planet is what the menu shows, instead of a battle
+	backdrop bool    // the designed planet is what the menu shows, instead of a battle
+	zoom     float64 // how close the camera is, 1 as usual
+	turning  bool    // the mouse has hold of it
+	still    bool    // the player has turned the planet: it stops turning by itself
 }
 
 // maxListed is how many saved planets the list shows; more wouldn't fit the
@@ -141,8 +111,12 @@ const maxListed = 10
 // open shows sys, with the systems saved in dir to choose from.
 func (d *designer) open(sys planetspec.System, dir string) {
 	keep, back := d.preview, d.backdrop
-	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back,
-		random: Button{Label: "Random"}, remove: Button{Label: "Remove moon"}, delete: Button{Label: "Delete"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
+	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, zoom: 1,
+		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Start here"},
+		remove: Button{Label: "Remove"}, delete: Button{Label: "Delete"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
+	for i := range d.tabs {
+		d.tabs[i].Label = designTab(i).String()
+	}
 	d.set(sys, "")
 	d.list()
 	d.show()
@@ -151,28 +125,49 @@ func (d *designer) open(sys planetspec.System, dir string) {
 // set replaces the whole system by the one saved at path ("" = a new one).
 func (d *designer) set(s planetspec.System, path string) {
 	d.sys, d.base, d.path = s, s, path
+	d.last, d.past, d.future = s, nil, nil
 	d.look(0)
 	d.changed()
 }
 
 // look turns to body i.
 func (d *designer) look(i int) {
+	if i != d.body {
+		d.still, d.zoom = false, 1
+	}
 	d.body = min(max(i, 0), d.sys.Moons)
-	d.seedText = strconv.FormatUint(*bodyOf(&d.sys, d.body).seed, 10)
+	d.seedText = strconv.FormatUint(d.spec().Seed, 10)
+	d.entering = false
 	for i := range d.slider {
 		d.slider[i].Dragging = false
 	}
+	if !d.tabShown(d.tab) {
+		d.tab = tabLand
+	}
 }
+
+// spec is the body that is shown.
+func (d *designer) spec() *planetspec.Spec { return d.sys.Body(d.body + 1) }
 
 // shown reports whether the control at place i of the tab order is there.
 func (d *designer) shown(i int) bool {
+	gas := d.spec().Kind.Gas()
 	switch {
-	case i > dsBodies && i < dsRemove:
+	case i > dsBodies && i < dsKind:
 		return i-dsBodies <= d.sys.Moons+1
+	case i == dsStart:
+		return d.body > 0 && !gas
 	case i == dsRemove:
 		return d.body > 0
+	case i >= dsTabs && i < dsSeed:
+		return d.tabShown(designTab(i - dsTabs))
+	case i == dsSeed, i == dsRandom:
+		return d.tab == tabLand && !gas
+	case i == dsAround:
+		return d.tab == tabOrbit
 	case i >= dsSliders && i < dsSave:
-		return d.body > 0 || designSliders[i-dsSliders].home != planetspec.Range{}
+		s := &designSliders[i-dsSliders]
+		return s.tab == d.tab && s.on(d.spec().Kind)
 	}
 	return true
 }
@@ -181,9 +176,62 @@ func (d *designer) shown(i int) bool {
 func (d *designer) press(i int) {
 	if i > d.sys.Moons {
 		d.sys.Add(d.sys.NewMoon(rand.Uint64N(1_000_000)))
+		if d.sys.Check() != nil { // no orbit is free as things are
+			d.sys = d.sys.Settle(d.sys.Bodies())
+		}
+		i = d.sys.Moons
 		d.changed()
 	}
 	d.look(i)
+}
+
+// undoSteps is how many changes can be taken back.
+const undoSteps = 200
+
+// remember is after a frame: what it changed can be undone. A slider that is
+// dragged and a name that is typed are one change each.
+func (d *designer) remember() {
+	if d.sys == d.last {
+		return
+	}
+	for i := range d.slider {
+		if d.slider[i].Dragging {
+			return
+		}
+	}
+	typing := d.focus.Cur == dsName || d.focus.Cur == dsSeed
+	if !typing || d.typedIn != d.focus.Cur || time.Since(d.typedAt) > 2*time.Second || len(d.past) == 0 {
+		d.past = append(d.past, d.last)
+		if len(d.past) > undoSteps {
+			d.past = d.past[1:]
+		}
+	}
+	d.typedIn, d.typedAt = -1, time.Now()
+	if typing {
+		d.typedIn = d.focus.Cur
+	}
+	d.last, d.future = d.sys, nil
+}
+
+// undo takes the last change back, redo makes it again.
+func (d *designer) undo() { d.step(&d.past, &d.future) }
+func (d *designer) redo() { d.step(&d.future, &d.past) }
+
+func (d *designer) step(from, to *[]planetspec.System) {
+	if d.ask != nil || d.saved.Open || d.kind.Open || d.around.Open {
+		return
+	}
+	d.remember()
+	if len(*from) == 0 {
+		return
+	}
+	*to = append(*to, d.sys)
+	d.sys = (*from)[len(*from)-1]
+	*from = (*from)[:len(*from)-1]
+	d.last, d.typedIn = d.sys, -1
+	d.look(d.body)
+	d.changed()
+	d.show()
 }
 
 // changed is after any edit: what the last button said is out of date.
@@ -338,27 +386,51 @@ func (d *designer) show() {
 			d.saved.Sel = i + 1
 		}
 	}
-	b := bodyOf(&d.sys, d.body)
+	d.kind.Options = d.kind.Options[:0]
+	for _, k := range d.kinds() {
+		if d.kind.Options = append(d.kind.Options, kindTitles[k]); k == d.spec().Kind {
+			d.kind.Sel = len(d.kind.Options) - 1
+		}
+	}
+	d.around.Options, d.orbits = d.around.Options[:0], d.orbits[:0]
+	for p := range d.sys.Bodies() + 1 {
+		if p > 0 && d.sys.Within(p, d.body+1) { // not around itself
+			continue
+		}
+		name := "The sun"
+		if p > 0 {
+			name = d.bodyTitle(p)
+		}
+		if d.around.Options, d.orbits = append(d.around.Options, name), append(d.orbits, p); p == d.sys.Parent(d.body+1) {
+			d.around.Sel = len(d.orbits) - 1
+		}
+	}
 	for i := range designSliders {
 		if !d.shown(dsSliders + i) {
 			continue
 		}
 		s, w := &designSliders[i], &d.slider[i]
-		w.Min, w.Max, w.Step, w.Value = s.home.Min, s.home.Max, s.step, s.get(b)
-		if d.body > 0 {
-			w.Min, w.Max = s.moon.Min, s.moon.Max
-		}
+		r := s.limits(d)
+		w.Min, w.Max, w.Step, w.Value = r.Min, r.Max, s.stepOf(d), s.get(d)
 	}
 	for i := range d.bodies {
-		switch {
-		case i == 0:
-			d.bodies[i].Label = "Planet"
-		case i <= d.sys.Moons:
-			d.bodies[i].Label = fmt.Sprintf("Moon %d", i)
-		default:
-			d.bodies[i].Label = "+ Moon"
+		if d.bodies[i].Label = strconv.Itoa(i + 1); i == d.sys.Moons+1 {
+			d.bodies[i].Label = "+"
 		}
 	}
+}
+
+// kinds are the types that the body shown can be: a match needs ground to start on.
+func (d *designer) kinds() []planetspec.Kind {
+	if d.body == 0 {
+		return designKinds[:len(designKinds)-1]
+	}
+	return designKinds
+}
+
+// bodyTitle is body n for a list.
+func (d *designer) bodyTitle(n int) string {
+	return fmt.Sprintf("%d: %s", n, kindTitles[d.sys.Body(n).Kind])
 }
 
 // newPlanet is the usual planet and moon with random seeds.
@@ -379,8 +451,9 @@ func (d *designer) update(in wInput) menuAction {
 		return maNone
 	}
 	act := maNone
+	was := d.focus.Cur
 	rest := in
-	if d.saved.Open { // it owns the mouse and the keys
+	if d.openList() != nil { // it owns the mouse and the keys
 		rest = in.noMouse()
 		rest.Keys = nil
 	} else {
@@ -398,11 +471,33 @@ func (d *designer) update(in wInput) menuAction {
 			case d.name.contains(in.MouseX, in.MouseY):
 				d.focus.Cur = dsName
 			case d.seed.contains(in.MouseX, in.MouseY):
-				d.focus.Cur = dsSeed
+				if d.shown(dsSeed) {
+					d.focus.Cur = dsSeed
+				}
 			}
 		}
+		if d.entering && (d.focus.Cur != was || in.key(wkEnter) || in.key(wkLeft) || in.key(wkRight)) {
+			d.enter()
+		}
 	}
-	if r := d.saved.Update(in, d.focus.Cur == dsSaved); r.Changed {
+	if d.undoB.Update(rest, d.focus.Cur == dsUndo).Fired {
+		d.focus.Cur = dsUndo
+		d.undo()
+		return act
+	}
+	if d.redoB.Update(rest, d.focus.Cur == dsRedo).Fired {
+		d.focus.Cur = dsRedo
+		d.redo()
+		return act
+	}
+	defer d.remember()
+	listIn := func(l *Dropdown) wInput { // another list that is open has the mouse and the keys
+		if o := d.openList(); o != nil && o != l {
+			return rest
+		}
+		return in
+	}
+	if r := d.saved.Update(listIn(&d.saved), d.focus.Cur == dsSaved); r.Changed {
 		path := ""
 		if i := d.saved.Sel - 1; i >= 0 {
 			path = d.files[i].path
@@ -425,10 +520,26 @@ func (d *designer) update(in wInput) menuAction {
 	for i := range d.bodies {
 		if d.shown(dsBodies+i) && d.bodies[i].Update(rest, d.focus.Cur == dsBodies+i).Fired {
 			d.press(i)
-			d.focus.Cur = dsBodies + i
+			d.focus.Cur = dsBodies + d.body
 			d.show()
 			return act // what is under the mouse now is something else
 		}
+	}
+	if r := d.kind.Update(listIn(&d.kind), d.focus.Cur == dsKind); r.Changed {
+		d.setKind(d.kinds()[d.kind.Sel])
+		d.show()
+		return act
+	} else if r.Clicked {
+		d.focus.Cur = dsKind
+	}
+	if d.shown(dsStart) && d.start.Update(rest, d.focus.Cur == dsStart).Fired {
+		if d.sys.StartOn(d.body - 1) {
+			d.look(0)
+		}
+		d.focus.Cur = dsBodies
+		d.changed()
+		d.show()
+		return act
 	}
 	if d.shown(dsRemove) && d.remove.Update(rest, d.focus.Cur == dsRemove).Fired {
 		at := d.body
@@ -439,23 +550,49 @@ func (d *designer) update(in wInput) menuAction {
 		d.show()
 		return act
 	}
-	b := bodyOf(&d.sys, d.body)
-	if d.random.Update(rest, d.focus.Cur == dsRandom).Fired {
-		*b.seed = rand.Uint64N(1_000_000)
-		d.seedText = strconv.FormatUint(*b.seed, 10)
-		d.focus.Cur = dsRandom
+	for i := range d.tabs {
+		if d.shown(dsTabs+i) && d.tabs[i].Update(rest, d.focus.Cur == dsTabs+i).Fired {
+			d.tab, d.focus.Cur = designTab(i), dsTabs+i
+			d.show()
+			return act
+		}
+	}
+	if d.shown(dsRandom) && d.random.Update(rest, d.focus.Cur == dsRandom).Fired {
+		d.spec().Seed = rand.Uint64N(1_000_000)
+		d.seedText = strconv.FormatUint(d.spec().Seed, 10)
+		d.focus.Cur, d.search = dsRandom, d.body == 0
 		d.changed()
+	}
+	if d.shown(dsAround) {
+		if r := d.around.Update(listIn(&d.around), d.focus.Cur == dsAround); r.Changed {
+			if !d.sys.SetParent(d.body+1, d.orbits[d.around.Sel]) {
+				d.note, d.bad = "It can't circle that.", true
+			} else {
+				d.changed()
+			}
+			d.show()
+			return act
+		} else if r.Clicked {
+			d.focus.Cur = dsAround
+		}
 	}
 	for i := range designSliders {
 		if !d.shown(dsSliders + i) {
 			continue
 		}
-		r := d.slider[i].Update(rest, d.focus.Cur == dsSliders+i)
+		if rest.Pressed && d.value[i].contains(rest.MouseX, rest.MouseY) {
+			d.focus.Cur, d.entering, d.entry, d.entryAt = dsSliders+i, true, "", i
+		}
+		w := &d.slider[i]
+		if !w.Dragging {
+			d.grabbed = d.sys
+		}
+		r := w.Update(rest, d.focus.Cur == dsSliders+i)
 		if r.Clicked {
 			d.focus.Cur = dsSliders + i
 		}
 		if r.Changed {
-			designSliders[i].set(b, math.Round(d.slider[i].Value*1000)/1000)
+			d.sys = designSliders[i].change(d.grabbed, d.body, w.Value)
 			d.changed()
 		}
 	}
@@ -475,11 +612,50 @@ func (d *designer) update(in wInput) menuAction {
 		}
 	}
 	if d.seedText == "" && d.focus.Cur != dsSeed { // left empty: the planet still has its seed
-		d.seedText = strconv.FormatUint(*b.seed, 10)
+		d.seedText = strconv.FormatUint(d.spec().Seed, 10)
 	}
 	d.show()
 	return act
 }
+
+// openList is the list that is open, or nil.
+func (d *designer) openList() *Dropdown {
+	for _, l := range []*Dropdown{&d.saved, &d.kind, &d.around} {
+		if l.Open {
+			return l
+		}
+	}
+	return nil
+}
+
+// setKind makes the body shown a planet of kind k, with what is typical of one.
+func (d *designer) setKind(k planetspec.Kind) {
+	b := d.spec()
+	if *b = b.Typical(k); d.body == 0 {
+		*b = b.Fit()
+	} else {
+		*b = b.FitMoon()
+	}
+	d.sys = d.sys.Settle(d.body + 1)
+	d.look(d.body)
+	d.changed()
+}
+
+// enter takes the number that was typed for the slider that has it.
+func (d *designer) enter() {
+	at := d.entryAt
+	d.entering = false
+	v, err := strconv.ParseFloat(d.entry, 64)
+	if err != nil || !d.shown(dsSliders+at) {
+		return
+	}
+	s := &designSliders[at]
+	d.sys = s.change(d.sys, d.body, s.limits(d).Clamp((v-s.zero)/s.unit))
+	d.changed()
+}
+
+// numberRune reports whether r can be in a typed number.
+func numberRune(r rune) bool { return isDigit(r) || r == '-' || r == '.' }
 
 // nameRune reports whether the game's font can show r in a name.
 func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) }
@@ -487,7 +663,17 @@ func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) 
 // typing is a frame's typing into the field that has the focus: change gets the
 // field's text, its most characters and which it takes.
 func (d *designer) typing(change func(s string, most int, ok func(rune) bool) string) {
-	if d.saved.Open || d.ask != nil {
+	if d.openList() != nil || d.ask != nil {
+		return
+	}
+	if i := d.focus.Cur - dsSliders; i >= 0 && i < numSliders && d.shown(d.focus.Cur) { // digits go to the number beside it
+		old := ""
+		if d.entering {
+			old = d.entry
+		}
+		if s := change(old, 7, numberRune); s != old {
+			d.entering, d.entry, d.entryAt = true, s, i
+		}
 		return
 	}
 	switch d.focus.Cur {
@@ -501,7 +687,7 @@ func (d *designer) typing(change func(s string, most int, ok func(rune) bool) st
 			d.seedText = s
 			d.changed()
 			if v, err := strconv.ParseUint(s, 10, 64); err == nil {
-				*bodyOf(&d.sys, d.body).seed = v
+				d.spec().Seed = v
 			}
 		}
 	}
@@ -578,342 +764,4 @@ func sentence(err error) string {
 		parts[i] = string(r) + "."
 	}
 	return strings.Join(parts, " ")
-}
-
-// ---------------------------------------------------------------- preview
-
-// designKey is everything the preview depends on.
-type designKey struct {
-	home homeKey
-	body int
-	moon planetspec.Moon // the one to show, wherever it circles; zero for the planet
-	q    Quality
-}
-
-// homeKey is everything the answer to whether a match works depends on.
-type homeKey struct {
-	spec    planetspec.Spec // without its name
-	seed    uint64          // the match's
-	players int
-}
-
-// designResult is a planet ready to be shown.
-type designResult struct {
-	key  designKey
-	td   protocol.TerrainData
-	err  error // why a match on it wouldn't work
-	pm   *planetMesh
-	body builtBody // on Low and High
-}
-
-// designWork makes a planet on any goroutine: it says what a match on it would
-// be like as soon as it knows, long before the ground is ready to be drawn,
-// and stops early once stale is true.
-type designWork func(stale func() bool, say func(error)) designResult
-
-// designJob is a designWork under way. Its channels hold what it sends, so it
-// ends by itself even when nobody asks any more.
-type designJob struct {
-	key   designKey
-	stale atomic.Bool
-	said  chan error
-	done  chan designResult
-}
-
-// designPreview makes planets on another core, one at a time, always the
-// newest one asked for. The menu only waits for the upload.
-type designPreview struct {
-	job  *designJob
-	key  designKey // of the planet on the screen, if has
-	has  bool
-	want designKey // the newest asked for
-
-	judged  homeKey // what verdict is about, if said
-	said    bool
-	verdict error
-}
-
-// poll takes what the job under way has ready.
-func (p *designPreview) poll() (r designResult, ok bool) {
-	if p.job == nil {
-		return r, false
-	}
-	select {
-	case err := <-p.job.said:
-		p.judged, p.said, p.verdict = p.job.key.home, true, err
-	default:
-	}
-	select {
-	case r = <-p.job.done:
-		p.key, p.has, p.job = r.key, true, nil
-		p.judged, p.said, p.verdict = r.key.home, true, r.err
-		return r, true
-	default:
-	}
-	return r, false
-}
-
-// ask is poll, and starts on want if it is another planet and no job is under
-// way. prepare runs here and now, the work it returns doesn't, except with
-// wait (screenshots), when the planet comes back at once.
-func (p *designPreview) ask(want designKey, wait bool, prepare func() designWork) (designResult, bool) {
-	p.want = want
-	r, ok := p.poll()
-	if p.job != nil || p.has && p.key == want {
-		return r, ok
-	}
-	j := &designJob{key: want, said: make(chan error, 1), done: make(chan designResult, 1)}
-	work := prepare()
-	run := func() { j.done <- work(j.stale.Load, func(err error) { j.said <- err }) }
-	p.job = j
-	if wait {
-		run()
-		return p.poll()
-	}
-	go run()
-	return r, ok
-}
-
-// drop forgets everything, the job under way included.
-func (p *designPreview) drop() {
-	if p.job != nil {
-		p.job.stale.Store(true)
-	}
-	*p = designPreview{}
-}
-
-// answer is what a match on the planet asked for would be like, once known.
-func (p *designPreview) answer() (err error, known bool) {
-	if !p.said || p.judged != p.want.home {
-		return nil, false
-	}
-	return p.verdict, true
-}
-
-// stillSim shows one body and nothing on it.
-type stillSim struct{ snap protocol.Snapshot }
-
-func (s stillSim) Step([]protocol.Command)     {}
-func (s stillSim) Snapshot() protocol.Snapshot { return s.snap }
-
-// designSetup is the match the preview is for.
-func (a *App) designSetup() GameSetup {
-	st := a.menu.setup.parsed()
-	s := a.menu.design.sys
-	s.Home.Name = "Preview" // a missing name says nothing about the planet
-	st.Design, st.Designed = &s, true
-	return st
-}
-
-// designFrame is a frame of the designer before anything is drawn: typing,
-// and the planet.
-func (a *App) designFrame() {
-	d := &a.menu.design
-	d.typing(typed)
-	if a.cfg.PreviewPlanet == nil {
-		return
-	}
-	a.takeDesign(d.preview.ask(a.designKey(), a.cfg.ScreenshotPath != "", a.designWork))
-}
-
-// designKey is what the designer shows now.
-func (a *App) designKey() designKey {
-	d, st := &a.menu.design, a.designSetup()
-	key := designKey{home: homeKey{st.Design.Home, st.Seed, st.Players()}, body: d.body, q: a.quality}
-	if d.body > 0 {
-		key.moon = st.Design.Moon[d.body-1]
-		key.moon.Orbit, key.moon.Tilt = planetspec.OrbitRange.Min, 0 // another orbit is no other moon
-	}
-	return key
-}
-
-// designWork is making it.
-func (a *App) designWork() designWork {
-	key, st, p := a.designKey(), a.designSetup(), &a.menu.design.preview
-	verdict, known := p.verdict, p.said && p.judged == key.home
-	home, show := a.cfg.PreviewPlanet(st, 1), a.cfg.PreviewPlanet(st, protocol.BodyID(key.body+1))
-	return func(stale func() bool, say func(error)) designResult {
-		r := designResult{key: key, err: verdict}
-		if key.body == 0 {
-			r.td, r.err = show()
-		} else {
-			if !known { // the moon has no say in this, but the line under the sliders does
-				_, r.err = home()
-			}
-			r.td, _ = show()
-		}
-		say(r.err)
-		if stale() {
-			return r
-		}
-		r.pm = buildPlanetMesh(r.td)
-		if key.q != QualityClassic && !stale() {
-			r.body = buildLookBody(r.pm, key.q)
-		}
-		return r
-	}
-}
-
-// takeDesign shows a planet that has just been finished, unless the graphics
-// quality has changed since.
-func (a *App) takeDesign(r designResult, ok bool) {
-	switch {
-	case ok && r.key.q == a.quality:
-		a.showDesign(r)
-	case ok:
-		a.menu.design.preview.has = false
-	}
-}
-
-// showDesign puts a finished planet behind the menu.
-func (a *App) showDesign(r designResult) {
-	a.swapGame(stillSim{protocol.Snapshot{Bodies: []protocol.BodyState{{ID: r.td.Body, Radius: r.td.Radius}}}}, []protocol.TerrainData{r.td}, func() {
-		r.pm.upload(a.light)
-		a.planets = append(a.planets, r.pm)
-		if a.lookOn() {
-			a.look.uploadBody(r.td.Body, r.body)
-		}
-	})
-	a.menu.design.backdrop = true
-	a.sys = systemCam{}
-	a.turnMenuPlanet(0)
-}
-
-// designDist is how far the camera is from a designed planet: small ones look
-// small beside large ones, but not lost.
-func designDist(radius float64) float64 { return 1.9*radius + 1050 }
-
-// turnMenuPlanet turns the menu's planet. The sun goes with the camera around
-// a designed one, so the side in view is always lit.
-func (a *App) turnMenuPlanet(frame float64) {
-	speed := 0.04
-	if a.menu.design.backdrop {
-		speed = 0.12
-	}
-	a.cam.Orbit(frame*speed, 0)
-	if !a.menu.design.backdrop {
-		return
-	}
-	a.cam.Dist = mathx.Clamp(designDist(a.bodyRadius(a.focus)), a.cam.MinDist, a.cam.MaxDist)
-	c := a.cam.Camera3D()
-	at, up := mvec(c.Position).Sub(mvec(c.Target)).Norm(), mvec(c.Up).Norm()
-	sun := at.Add(up.Scale(0.55)).Add(at.Cross(up).Norm().Scale(0.75)).Norm() // over the left shoulder
-	LookSunDir = &sun
-}
-
-// dropBackdrop ends the designed planet's light before another game shows, and
-// the work on one that would come too late.
-func (a *App) dropBackdrop() {
-	if a.menu.design.backdrop {
-		a.menu.design.backdrop, LookSunDir = false, nil
-	}
-	a.menu.design.preview.drop()
-}
-
-// ---------------------------------------------------------------- the menu's side
-
-// planetDir is where designed planets are saved: beside the settings.
-func (a *App) planetDir() string {
-	if a.cfg.SettingsPath == "" {
-		return ""
-	}
-	return filepath.Join(filepath.Dir(a.cfg.SettingsPath), "planets")
-}
-
-// systems are the systems to choose from for a match: the premade ones, then
-// those made here, the newest first.
-func (a *App) systems() []planetspec.System {
-	out := planetspec.Premade()
-	d := designer{dir: a.planetDir()}
-	d.list()
-	for _, f := range d.files {
-		out = append(out, f.sys)
-	}
-	return out
-}
-
-// openDesigner opens the designer where it was left, or on a new planet.
-func (a *App) openDesigner() {
-	d := &a.menu.design
-	s, base, path := d.sys, d.base, d.path
-	if s == (planetspec.System{}) {
-		s = newPlanet()
-		base = s
-	}
-	d.open(s, a.planetDir())
-	d.base, d.path = base, path
-	a.menu.seedFocus = false
-	a.menu.push(mmDesign)
-}
-
-// quitMenu is Quit on the main menu. It goes back to a planet that isn't saved
-// and asks first.
-func (a *App) quitMenu() {
-	d := &a.menu.design
-	quit := func() { a.quit = true }
-	if !d.unsaved() || a.planetDir() == "" {
-		quit()
-		return
-	}
-	a.menu.push(mmSetup)
-	a.openDesigner()
-	d.question(fmt.Sprintf("%s isn't saved.", d.title()), designAnswer{"Save", func() { d.store(quit) }}, designAnswer{label: "Cancel"}, designAnswer{"Quit", quit})
-}
-
-// useDesign is the designer's Use it: the setup plays on this planet.
-func (a *App) useDesign() {
-	s := a.menu.design.sys
-	a.menu.setup.Design, a.menu.setup.Designed = &s, true
-	a.menuEscape()
-}
-
-// textFocus reports whether the keys go to a text field of the menu.
-func (a *App) textFocus() bool {
-	switch a.menu.top() {
-	case mmDesign:
-		return a.menu.design.focus.Cur == dsName || a.menu.design.focus.Cur == dsSeed
-	case mmSetup, mmLobby:
-		return a.menu.seedFocus
-	case mmOnline:
-		return a.menu.online.typing()
-	}
-	return false
-}
-
-// demoDesign opens the designer for a screenshot (Config.DemoMenu):
-// "designer", "designer-moon" (its second moon), "designer-close" (two moons
-// too close together), "designer-islands" (a planet that is refused),
-// "designer-small", "designer-unsaved" (the question before changes are
-// dropped) or "setup-designed" (the setup screen with a designed system).
-func (m *mainMenu) demoDesign(demo string) {
-	s := planetspec.Spec{Name: "Highlands", Seed: 2, Radius: 500, Water: 0.3, Relief: 0.09, Metal: 30}.System()
-	s.Add(planetspec.Moon{Seed: 5, Radius: 250, Water: 0.2, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 15})
-	s.Add(planetspec.Moon{Seed: 8, Radius: 350, Water: 0.4, Relief: 0.05, Metal: 18, Orbit: 4000, Tilt: -10})
-	body := 0
-	switch demo {
-	case "designer", "designer-unsaved":
-	case "designer-moon":
-		body = 2
-	case "designer-close":
-		body, s.Moon[1].Orbit = 2, 2250
-	case "designer-islands":
-		s = planetspec.Spec{Name: "Archipelago", Seed: 3, Radius: 650, Water: 0.7, Relief: 0.05, Metal: 30}.System()
-	case "designer-small":
-		s = planetspec.Spec{Name: "Pebble", Seed: 5, Radius: 300, Water: 0.2, Relief: 0.12, Metal: 20}.System()
-	case "setup-designed", "setup-systems":
-		m.push(mmSetup)
-		m.setup.Design, m.setup.Designed = &s, true
-		m.design.sys = s
-		return
-	default:
-		return
-	}
-	m.push(mmSetup)
-	m.push(mmDesign)
-	m.design.open(s, "")
-	m.design.look(body)
-	if demo == "designer-unsaved" {
-		m.design.sys.Home.Water = 0.4
-		m.design.openSaved("")
-	}
 }

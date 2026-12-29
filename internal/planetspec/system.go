@@ -232,13 +232,14 @@ func (s *System) StartOn(i int) bool {
 	return true
 }
 
-// NewMoon is a moon like the usual one, on the nearest free orbit of s.
+// NewMoon is a moon like the usual one, on the nearest free orbit of s. When none
+// is free, the others have to make room for it (Settle).
 func (s System) NewMoon(seed uint64) Moon {
 	m := Moon{Kind: Barren, Seed: seed, Radius: 250, Water: 0.2, Relief: 0.06, Metal: 10, Orbit: 2000, Tilt: 15}
 	for _, o := range []float64{2000, 4000, 6000, 3000, 5000, 7000, 8000, 9000, 10000} {
-		m.Orbit = o
-		if t := s; t.Add(m) && t.checkOrbits() == nil {
-			break
+		t, at := s, m
+		if at.Orbit = o; t.Add(at) && t.checkOrbits() == nil {
+			return at
 		}
 	}
 	return m
@@ -676,7 +677,8 @@ func (s System) Save(path string) error {
 
 // ---------------------------------------------------------------- premade
 
-// Premade are the systems that come with the game, for matches of up to four.
+// Premade are the systems that come with the game, for matches of up to four:
+// new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
 	return slices.Clone(premade)
 }
@@ -693,4 +695,15 @@ var premade = []System{
 		{Kind: Barren, Seed: 51, Radius: 250, Water: 0.2, Relief: 0.06, Metal: 10, Orbit: 2250, Tilt: 15},
 		{Kind: Barren, Seed: 52, Radius: 180, Water: 0, Relief: 0.1, Metal: 12, Orbit: 4250, Tilt: -15},
 		{Kind: Barren, Seed: 53, Radius: 350, Water: 0.45, Relief: 0.05, Metal: 20, Orbit: 6500, Tilt: 5}}},
+	{Home: Spec{Name: "Giant's Garden", Seed: 1, Radius: 450, Water: 0.3, Relief: 0.06, Metal: 30, Kind: Lush, Knobs: Knobs{Trees: 0.4}, Around: 2, Orbit: 3000, Tilt: 12}, Moons: 3, Moon: [MaxMoons]Moon{
+		{Kind: Gas, Seed: 61, Radius: 900, Relief: 0.02, Around: AroundSun, Orbit: 14000, Tilt: 0},
+		{Kind: Ice, Seed: 62, Radius: 300, Water: 0.25, Relief: 0.07, Metal: 16, Knobs: Knobs{Rough: 0.2}, Around: 2, Orbit: 5000, Tilt: -10},
+		{Kind: Volcano, Seed: 63, Radius: 250, Water: 0.3, Relief: 0.09, Metal: 22, Knobs: Knobs{Rough: 0.3, Ravines: 0.3}, Around: 2, Orbit: 7000, Tilt: 20}}},
+	{Home: Spec{Name: "Fire and Ice", Seed: 1, Radius: 550, Water: 0.25, Relief: 0.09, Metal: 40, Kind: Volcano, Knobs: Knobs{Rough: 0.3, Ravines: 0.3}}, Moons: 2, Moon: [MaxMoons]Moon{
+		{Kind: Barren, Seed: 71, Radius: 200, Relief: 0.06, Metal: 10, Knobs: Knobs{Craters: 0.6}, Orbit: 2000, Tilt: 15},
+		{Kind: Ice, Seed: 72, Radius: 500, Water: 0.3, Relief: 0.07, Metal: 30, Knobs: Knobs{Rough: 0.2}, Around: AroundSun, Orbit: 18000, Tilt: 5}}},
+	{Home: Spec{Name: "Desert Outpost", Seed: 1, Radius: 500, Water: 0.04, Relief: 0.07, Metal: 34, Kind: Desert, Knobs: Knobs{Ravines: 0.6, Plateaus: 0.2}}, Moons: 3, Moon: [MaxMoons]Moon{
+		{Kind: Metal, Seed: 81, Radius: 300, Relief: 0.02, Metal: 40, Knobs: Knobs{Rough: -1, Plateaus: 0.5, Ravines: 0.5}, Orbit: 2500, Tilt: 10},
+		{Kind: Ocean, Seed: 82, Radius: 550, Water: 0.6, Relief: 0.05, Metal: 30, Knobs: Knobs{Scale: 0.2, Heat: 0.3, Wet: 0.2}, Around: AroundSun, Orbit: 19000, Tilt: -5},
+		{Kind: Gas, Seed: 83, Radius: 800, Relief: 0.02, Knobs: Knobs{Heat: -0.8}, Around: AroundSun, Orbit: 26000, Tilt: 4}}},
 }

@@ -46,78 +46,162 @@ func clickAt(r wRect) wInput {
 	return wInput{MouseX: r.X + r.W/2, MouseY: r.Y + r.H/2, Down: true, Pressed: true}
 }
 
-// Every control is in the panel, apart from the others, and has a place in
-// the tab order; the panel and the longest list fit the smallest window.
+// Every control that is there is in the panel, apart from the others, and has a
+// place in the tab order, on every page of every type; the panel and the longest
+// lists fit the smallest window.
 func TestDesignerLayout(t *testing.T) {
 	d := openTestDesigner("")
-	l := d.layout(1280, 800)
-	rects := []wRect{d.saved.R, d.delete.R, d.name, d.remove.R, d.seed, d.random.R, d.save.R, d.back.R, d.use.R}
-	for _, b := range d.bodies {
-		rects = append(rects, b.R)
+	for !t.Failed() && d.sys.Moons < planetspec.MaxMoons {
+		d.sys.Add(d.sys.NewMoon(1))
 	}
-	for _, s := range d.slider {
-		rects = append(rects, s.R)
-	}
-	if len(rects) != dsCount {
-		t.Errorf("%d controls, %d in the tab order", len(rects), dsCount)
-	}
-	for i, r := range rects {
-		if r.X < l.panel.X || r.Y < l.panel.Y || r.X+r.W > l.panel.X+l.panel.W || r.Y+r.H > l.panel.Y+l.panel.H {
-			t.Errorf("control %d is outside the panel: %+v", i, r)
-		}
-		for j, o := range rects[:i] {
-			if r.X < o.X+o.W && o.X < r.X+r.W && r.Y < o.Y+o.H && o.Y < r.Y+r.H {
-				t.Errorf("controls %d and %d overlap", i, j)
+	seen := map[int]bool{}
+	for _, k := range designKinds {
+		for body := range 2 {
+			if body == 0 && k.Gas() {
+				continue
+			}
+			d.look(body)
+			d.setKind(k)
+			for tab := range numDesignTabs {
+				if !d.tabShown(tab) {
+					continue
+				}
+				d.tab = tab
+				l := d.layout(1280, 800)
+				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsSaved: d.saved.R, dsDelete: d.delete.R, dsName: d.name, dsKind: d.kind.R, dsStart: d.start.R,
+					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
+				for i, b := range d.bodies {
+					rects[dsBodies+i] = b.R
+				}
+				for i, b := range d.tabs {
+					rects[dsTabs+i] = b.R
+				}
+				for i, s := range d.slider {
+					rects[dsSliders+i] = s.R
+					if rects[dsCount+i] = d.value[i]; d.shown(dsSliders+i) && (s.R.W < 480 || s.R.H < 30) {
+						t.Errorf("slider %d is small: %+v", i, s.R)
+					}
+				}
+				for i := range rects {
+					if at := i; at >= dsCount && !d.shown(at-dsCount+dsSliders) || at < dsCount && !d.shown(at) {
+						delete(rects, i)
+					}
+				}
+				for i, r := range rects {
+					seen[i] = true
+					if r.X < l.panel.X || r.Y < l.panel.Y || r.X+r.W > l.panel.X+l.panel.W || r.Y+r.H > l.panel.Y+l.panel.H {
+						t.Errorf("%s, page %s: control %d is outside the panel: %+v", k, tab, i, r)
+					}
+					if i >= dsTabs && i < dsSave && r.Y+r.H > l.status {
+						t.Errorf("%s, page %s: control %d is in the line under the page: %+v", k, tab, i, r)
+					}
+					for j, o := range rects {
+						if j < i && r.X < o.X+o.W && o.X < r.X+r.W && r.Y < o.Y+o.H && o.Y < r.Y+r.H {
+							t.Errorf("%s, page %s: controls %d and %d overlap", k, tab, i, j)
+						}
+					}
+				}
+				if l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
+					t.Errorf("the map is at %+v", l.orbits)
+				}
+				if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {
+					t.Errorf("the panel doesn't fit: %+v", l.panel)
+				}
 			}
 		}
 	}
-	if l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
-		t.Errorf("the map is at %+v", l.orbits)
+	if len(seen) != dsCount+numSliders {
+		t.Errorf("%d controls seen, %d in the tab order", len(seen)-numSliders, dsCount)
 	}
-	if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {
-		t.Errorf("the panel doesn't fit: %+v", l.panel)
+	for _, list := range []struct {
+		d    Dropdown
+		rows int
+	}{{d.saved, maxListed + 1}, {d.kind, len(designKinds)}, {d.around, planetspec.MaxMoons + 1}} {
+		if end := list.d.R.Y + list.d.R.H*float32(list.rows+1); end > 800 {
+			t.Errorf("a list ends at %v", end)
+		}
 	}
-	if end := d.saved.R.Y + d.saved.R.H*float32(maxListed+2); end > 800 {
-		t.Errorf("the list of saved planets ends at %v", end)
-	}
+}
+
+// showSlider turns to the page of slider i, if the body shown has it.
+func showSlider(d *designer, i int) bool {
+	d.tab = designSliders[i].tab
+	d.layout(1280, 800)
+	return d.shown(dsSliders + i)
 }
 
 func TestDesignerControls(t *testing.T) {
 	d := openTestDesigner("")
 	d.sys.Add(d.sys.NewMoon(4))
-	for body := range 2 { // the planet, then its moon
+	d.sys.Add(d.sys.NewMoon(5))
+	d.sys.SetParent(3, 0)
+	d.sys.Moon[1] = d.sys.Moon[1].Typical(planetspec.Lush)
+	d.sys = d.sys.Settle(0)
+	d.set(d.sys, "")
+	for body := range 3 {
 		d.update(clickAt(d.bodies[body].R))
 		for i := range designSliders { // each slider moves its own number, to both ends
 			s := &designSliders[i]
-			limits := s.home
-			if body > 0 {
-				limits = s.moon
-			} else if s.home == (planetspec.Range{}) {
-				if d.shown(dsSliders + i) {
-					t.Errorf("%s is there for the planet", s.label)
-				}
+			if !showSlider(d, i) {
 				continue
 			}
-			before := d.sys
-			now, was := bodyOf(&d.sys, body), bodyOf(&before, body)
-			r := d.slider[i].R
+			before, was := d.sys, s.get(d)
+			back := func() { d.sys = before; d.show() }
+			r, limits := d.slider[i].R, s.limits(d)
 			d.update(wInput{MouseX: r.X + r.W - 0.01, MouseY: r.Y + 5, Down: true, Pressed: true})
-			if got := s.get(now); got != limits.Max {
+			if got := s.get(d); math.Abs(got-limits.Max) > 1e-9 {
 				t.Errorf("%s at the right end is %v, want %v", s.label, got, limits.Max)
 			}
+			if err := d.sys.Check(); err != nil {
+				t.Errorf("%s at the right end: %v", s.label, err)
+			}
 			d.update(wInput{}) // let go
-			s.set(now, s.get(was))
-			if d.sys != before {
-				t.Errorf("%s changed something else: %+v", s.label, d.sys)
+			d.update(clickAt(d.undoB.R))
+			if d.sys != before || d.body != body {
+				t.Errorf("%s: undo gives %+v, want %+v", s.label, d.sys, before)
 			}
+			back()
 			d.focus.Cur = dsSliders + i
-			d.update(wInput{Keys: []wKey{wkRight}})
-			if got := s.get(now); math.Abs(got-s.get(was)-s.step) > 1e-9 {
-				t.Errorf("%s: one step from %v gives %v", s.label, s.get(was), got)
+			dir, key := 1.0, wkRight
+			if was+s.stepOf(d) > limits.Max {
+				dir, key = -1, wkLeft
 			}
+			d.update(keys(key))
+			if got := s.get(d); math.Abs(got-was-dir*s.stepOf(d)) > 1e-9 && (i != slOrbit || got == was) { // an orbit snaps to round distances
+
+				t.Errorf("%s: one step from %v gives %v", s.label, was, got)
+			}
+			back()
+			// Typed: the number that stands beside it now is what it already is.
+			for _, v := range []float64{limits.Min, was} {
+				d.update(clickAt(d.value[i]))
+				d.typing(putText(strings.TrimSuffix(s.show(v), s.sign)))
+				d.update(keys(wkEnter))
+				if got := s.get(d); math.Abs(got-v) > 0.005*math.Max(1, math.Abs(v)) && (i != slOrbit || v == was) { // the closest orbit may be taken
+					t.Errorf("%s: typing %s gives %v", s.label, s.show(v), got)
+				}
+			}
+			back()
 		}
 	}
+	i := slWater
+	showSlider(d, i)
+	d.focus.Cur = dsSliders + i
+	d.typing(putText("9999"))
+	d.update(clickAt(d.name)) // elsewhere: it is taken, as far as it goes
+	if got := d.spec().Water; got != planetspec.WaterRange.Max {
+		t.Errorf("typing 9999%% water gives %v", got)
+	}
+	d.focus.Cur = dsSliders + i
+	d.typing(putText("-."))
+	d.update(keys(wkEnter))
+	if got := d.spec().Water; got != planetspec.WaterRange.Max {
+		t.Errorf("typing no number changes the water to %v", got)
+	}
+
 	d.update(clickAt(d.bodies[0].R))
+	d.tab = tabLand
+	d.layout(1280, 800)
 	if err := d.sys.Check(); err != nil {
 		t.Error(err)
 	}
@@ -144,18 +228,21 @@ func TestDesignerControls(t *testing.T) {
 	}
 }
 
+// putText types text into the field that asks.
+func putText(text string) func(string, int, func(rune) bool) string {
+	return func(s string, most int, ok func(rune) bool) string {
+		for _, r := range text {
+			if ok(r) && len([]rune(s)) < most {
+				s += string(r)
+			}
+		}
+		return s
+	}
+}
+
 func TestDesignerTyping(t *testing.T) {
 	d := openTestDesigner("")
-	put := func(text string) func(string, int, func(rune) bool) string {
-		return func(s string, most int, ok func(rune) bool) string {
-			for _, r := range text {
-				if ok(r) && len([]rune(s)) < most {
-					s += string(r)
-				}
-			}
-			return s
-		}
-	}
+	put := putText
 	d.typing(put("x")) // nothing has the focus
 	d.update(clickAt(d.name))
 	d.typing(put(" 7é\n漢"))
@@ -245,7 +332,7 @@ func TestDesignerSaves(t *testing.T) {
 	if d.sys != mars || d.path == "" || d.saved.Sel != 2 {
 		t.Errorf("picked %+v from %q", d.sys, d.path)
 	}
-	d.focus.Cur = dsSliders // a change would be lost
+	d.focus.Cur = dsSliders + slSize // a change would be lost
 	d.update(wInput{Keys: []wKey{wkRight}})
 	changed := d.sys
 	pickNew := func() {
@@ -709,24 +796,25 @@ func TestSetupWithDesign(t *testing.T) {
 	}
 }
 
-// Moons are added, turned to, changed and removed one by one, and saved with
-// the planet.
+// Bodies are added, turned to, changed and removed one by one, and saved with
+// the first.
 func TestDesignerMoons(t *testing.T) {
 	dir := t.TempDir()
 	d := openTestDesigner(dir)
 	for n := 1; n <= planetspec.MaxMoons; n++ {
 		d.update(clickAt(d.bodies[n].R))
 		if d.sys.Moons != n || d.body != n || d.seedText != strconv.FormatUint(d.sys.Moon[n-1].Seed, 10) {
-			t.Fatalf("after adding moon %d: %d moons, looking at %d", n, d.sys.Moons, d.body)
+			t.Fatalf("after adding body %d: %d moons, looking at %d", n+1, d.sys.Moons, d.body)
 		}
 		if err := d.sys.Check(); err != nil {
-			t.Fatalf("moon %d: %v", n, err)
+			t.Fatalf("body %d: %v", n+1, err)
 		}
 	}
+	last := planetspec.MaxMoons - 1
 	d.update(clickAt(d.random.R))
 	d.update(clickAt(d.seed))
 	d.typing(func(string, int, func(rune) bool) string { return "77" })
-	if d.sys.Moon[2].Seed != 77 || d.sys.Home.Seed != 1 || d.sys.Moon[0].Seed == 77 {
+	if d.sys.Moon[last].Seed != 77 || d.sys.Home.Seed != 1 || d.sys.Moon[0].Seed == 77 {
 		t.Errorf("a moon's seed: %+v", d.sys)
 	}
 	d.sys.Home.Name = "Three"
@@ -734,46 +822,206 @@ func TestDesignerMoons(t *testing.T) {
 	if got, err := planetspec.Load(d.path); err != nil || got != d.sys {
 		t.Errorf("saved %+v, %v", got, err)
 	}
-	d.sys.Moon[1].Orbit = d.sys.Moon[0].Orbit
-	if s, bad := d.status(); !bad || s != "Moons 1 and 2 are too close together. Move one of them." {
+	good := d.sys
+	d.sys.Moon[1].Orbit = d.sys.Moon[0].Orbit // only a file somebody wrote can say so
+	if s, bad := d.status(); !bad || s != "Planet 2 and planet 3 are too close together. Move one of them." {
 		t.Errorf("status %q", s)
 	}
 	if d.update(clickAt(d.use.R)) != maNone {
-		t.Error("a system whose moons meet can be used")
+		t.Error("a system whose bodies meet can be used")
 	}
+	d.sys = good
 	third := d.sys.Moon[2]
 	d.update(clickAt(d.bodies[2].R))
 	d.update(clickAt(d.remove.R))
-	if d.sys.Moons != 2 || d.sys.Moon[1] != third || d.body != 1 || d.sys.Check() != nil {
+	if d.sys.Moons != last || d.sys.Moon[1] != third || d.body != 1 || d.sys.Check() != nil {
 		t.Errorf("after removing the second moon, looking at %d: %+v", d.body, d.sys)
 	}
 	d.update(clickAt(d.bodies[0].R))
 	d.update(clickAt(d.remove.R)) // not there for the planet
-	if d.sys.Moons != 2 {
+	if d.sys.Moons != last {
 		t.Error("removed a moon while looking at the planet")
 	}
-	d.focus.Cur = -1
-	seen := map[int]bool{}
-	for range 2 * dsCount { // Tab reaches what is there and nothing else
-		d.update(keys(wkTab))
-		if !d.shown(d.focus.Cur) {
-			t.Fatalf("Tab went to %d, which isn't there", d.focus.Cur)
+	for tab := range numDesignTabs {
+		d.tab, d.focus.Cur = tab, -1
+		seen := map[int]bool{}
+		for range 2 * dsCount { // Tab reaches what is there and nothing else
+			d.update(keys(wkTab))
+			if !d.shown(d.focus.Cur) {
+				t.Fatalf("Tab went to %d, which isn't there", d.focus.Cur)
+			}
+			seen[d.focus.Cur] = true
 		}
-		seen[d.focus.Cur] = true
-	}
-	want := 0
-	for i := range dsCount {
-		if d.shown(i) {
-			want++
+		want := 0
+		for i := range dsCount {
+			if d.shown(i) {
+				want++
+			}
 		}
-	}
-	if len(seen) != want {
-		t.Errorf("Tab reaches %d controls, %d are there", len(seen), want)
+		if len(seen) != want {
+			t.Errorf("Tab reaches %d controls, %d are there", len(seen), want)
+		}
 	}
 	d.focus.Cur = dsSave
 	d.update(keys(wkBackTab))
-	if d.focus.Cur != dsSliders+3 {
+	if d.focus.Cur != dsSliders+slOrbit+1 {
 		t.Errorf("Shift+Tab from Save went to %d", d.focus.Cur)
+	}
+}
+
+// pickFrom opens a list and clicks the option called name.
+func pickFrom(t *testing.T, d *designer, l *Dropdown, name string) {
+	t.Helper()
+	d.layout(1280, 800)
+	d.update(clickAt(l.R))
+	i := slices.Index(l.Options, name)
+	if !l.Open || i < 0 {
+		t.Fatalf("%q isn't in the list %v (open: %v)", name, l.Options, l.Open)
+	}
+	d.update(clickAt(l.ItemRect(i)))
+	d.layout(1280, 800)
+}
+
+// The type of a planet, what it circles and where everybody starts are chosen
+// from the screen. Whatever is chosen, nothing collides, and every choice can be
+// undone and made again.
+func TestDesignerSystem(t *testing.T) {
+	d := openTestDesigner("")
+	var was []planetspec.System
+	step := func(what string, do func()) {
+		t.Helper()
+		was = append(was, d.sys)
+		do()
+		d.update(wInput{})
+		if err := d.sys.Check(); err != nil || d.sys == was[len(was)-1] {
+			t.Fatalf("%s: %v; %+v", what, err, d.sys)
+		}
+	}
+	if d.show(); slices.Contains(d.kind.Options, "Gas giant") {
+		t.Error("the first planet can be a gas giant")
+	}
+	step("a volcano", func() { pickFrom(t, d, &d.kind, "Volcano") })
+	if d.sys.Home.Kind != planetspec.Volcano || d.sys.Home.Knobs == (planetspec.Knobs{}) || d.sys.Home.Seed != 1 || d.sys.Home.Name != "My planet" {
+		t.Errorf("a volcano: %+v", d.sys.Home)
+	}
+	step("a second planet", func() { d.update(clickAt(d.bodies[1].R)) })
+	step("a gas giant", func() { pickFrom(t, d, &d.kind, "Gas giant") })
+	d.update(clickAt(d.tabs[tabOrbit].R))
+	step("around the sun", func() { pickFrom(t, d, &d.around, "The sun") })
+	d.update(clickAt(d.bodies[0].R))
+	step("home around it", func() { pickFrom(t, d, &d.around, "2: Gas giant") })
+	if d.sys.Parent(1) != 2 || d.sys.Parent(2) != 0 {
+		t.Errorf("the home planet circles %d, the giant %d", d.sys.Parent(1), d.sys.Parent(2))
+	}
+	step("a third", func() { d.update(clickAt(d.bodies[2].R)) })
+	step("a moon's moon", func() { d.update(clickAt(d.bodies[3].R)); pickFrom(t, d, &d.around, "3: Moon") })
+	d.update(clickAt(d.bodies[2].R))
+	d.show()
+	if slices.Contains(d.around.Options, "4: Moon") || slices.Contains(d.around.Options, "3: Moon") {
+		t.Errorf("planet 3 could circle itself: %v", d.around.Options)
+	}
+	step("start there", func() { d.update(clickAt(d.start.R)) })
+	if d.body != 0 || d.sys.Home.Kind != planetspec.Barren || d.sys.Moon[1].Kind != planetspec.Volcano || d.sys.Home.Name != "My planet" {
+		t.Errorf("starting on the moon: %+v", d.sys)
+	}
+	end := d.sys
+	for i := len(was) - 1; i >= 0; i-- {
+		if d.sys != was[i] { // adding the fourth and moving it were two changes
+			d.undo()
+		}
+		for d.sys != was[i] && len(d.past) > 0 {
+			d.undo()
+		}
+		if d.sys != was[i] {
+			t.Fatalf("undoing step %d doesn't lead back", i)
+		}
+		if d.body > d.sys.Moons {
+			t.Fatalf("looking at body %d of %d", d.body, d.sys.Moons)
+		}
+	}
+	if d.undo(); d.sys != was[0] {
+		t.Error("undo goes on past the beginning")
+	}
+	for range len(was) + 2 {
+		d.redo()
+	}
+	if d.sys != end {
+		t.Errorf("redo ends on %+v", d.sys)
+	}
+
+	// The map: everything inside it, no two dots on each other, and a click finds each.
+	r := d.layout(1280, 800).orbits
+	for n, b := range d.orbitMap(r) {
+		if b.at.X-b.r < r.X || b.at.X+b.r > r.X+r.W || b.at.Y-b.r < r.Y || b.at.Y+b.r > r.Y+r.H {
+			t.Errorf("body %d is outside the map: %+v", n, b)
+		}
+		for m, o := range d.orbitMap(r)[:n] {
+			if rl.Vector2Distance(b.at, o.at) < b.r+o.r {
+				t.Errorf("bodies %d and %d overlap on the map", n, m)
+			}
+		}
+		if hit := d.mapHit(r, wInput{MouseX: b.at.X, MouseY: b.at.Y, Pressed: true}); hit != n {
+			t.Errorf("a click on body %d of the map finds %d", n, hit)
+		}
+	}
+}
+
+// A name that is typed is one change to undo, not one a letter.
+func TestDesignerUndoesTyping(t *testing.T) {
+	d := openTestDesigner("")
+	before := d.sys
+	d.update(clickAt(d.name))
+	for _, c := range " two" {
+		d.typing(putText(string(c)))
+		d.update(wInput{})
+	}
+	if d.sys.Home.Name != "My planet two" {
+		t.Fatalf("name %q", d.sys.Home.Name)
+	}
+	if d.undo(); d.sys != before {
+		t.Errorf("one undo leaves %q", d.sys.Home.Name)
+	}
+}
+
+// New landscape goes on to another seed when a match wouldn't work on the
+// first, and the designer takes that seed over.
+func TestNewLandscapeCanBePlayed(t *testing.T) {
+	a := menuApp()
+	a.quality, a.cfg.ScreenshotPath = QualityClassic, "x"
+	asked := 0
+	a.cfg.PreviewPlanet = func(st GameSetup, b protocol.BodyID) func() (protocol.TerrainData, error) {
+		return func() (protocol.TerrainData, error) {
+			asked++
+			cfg := sim.DefaultConfig()
+			cfg.Freq = 6
+			td, _ := sim.Preview(cfg)
+			if asked < 5 {
+				return td, errors.New("no land: try less water")
+			}
+			return td, nil
+		}
+	}
+	a.menu.push(mmSetup)
+	a.openDesigner()
+	d := &a.menu.design
+	d.layout(1280, 800)
+	frame := func() {
+		if r, ok := d.preview.ask(a.designKey(), true, a.designWork); ok {
+			d.found(r.key.home.spec)
+		}
+	}
+	if frame(); asked != 1 {
+		t.Fatalf("a new system tried %d seeds", asked)
+	}
+	d.update(clickAt(d.random.R))
+	first := d.sys.Home.Seed
+	frame()
+	frame() // and the planet that was found isn't made once more
+	if err, known := d.preview.answer(); asked != 5 || d.sys.Home.Seed == first || !known || err != nil || d.seedText != strconv.FormatUint(d.sys.Home.Seed, 10) {
+		t.Errorf("tried %d seeds, ended on %d after %d, %v %v", asked, d.sys.Home.Seed, first, known, err)
+	}
+	if d.undo(); d.sys.Home.Seed == first || len(d.past) != 0 {
+		t.Error("the search isn't one change")
 	}
 }
 
