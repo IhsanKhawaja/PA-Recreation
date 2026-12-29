@@ -37,12 +37,21 @@ esac
 du -h "$game"
 go version -m "$game" | grep -E 'go1|vcs.revision|vcs.modified|GOARCH' || true
 
-stop() { # Git Bash's own kill waits forever for a program without a console
+# Git Bash still counts a program that has ended as a process, and its kill and
+# wait can then hang, so ask for the running jobs instead.
+alive() { jobs -rp | grep -qx "$1"; }
+
+stop() {
 	case $pack in
 	*-windows.zip) taskkill //F //PID "$(cat "/proc/$1/winpid")" >/dev/null ;;
 	*) kill "$1" ;;
 	esac
-	wait "$1" 2>/dev/null || true
+	for _ in $(seq 20); do
+		alive "$1" || return 0
+		sleep 1
+	done
+	echo "try.sh: the game doesn't stop" >&2
+	exit 1
 }
 
 run() { # run NAME SECONDS FLAGS...: start the game and see whether it stays, until it has saved settings
@@ -52,11 +61,11 @@ run() { # run NAME SECONDS FLAGS...: start the game and see whether it stays, un
 	local pid=$!
 	for _ in $(seq "$limit"); do
 		[ ! -s "$settings/settings.json" ] || break
-		kill -0 $pid 2>/dev/null || break
+		alive $pid || break
 		sleep 1
 	done
 	sleep 5
-	if ! kill -0 $pid 2>/dev/null; then
+	if ! alive $pid; then
 		echo "try.sh: the game closed by itself" >&2
 		tail -40 "$log" >&2
 		exit 1
