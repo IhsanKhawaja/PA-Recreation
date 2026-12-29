@@ -75,6 +75,10 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 	if len(cand) == 0 || players <= 0 {
 		return nil
 	}
+	if places := landings(pl, cand); len(places) >= players { // PD-5: as designed; who gets which is still a draw
+		rng.Shuffle(len(places), func(i, j int) { places[i], places[j] = places[j], places[i] })
+		return places[:players]
+	}
 	if players >= 2 && players <= spawnMaxFair {
 		nearSamples, samples := spawnNearSamples, spawnSamples
 		if players > 2 {
@@ -105,6 +109,28 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int) []int32 {
 	}
 	return chosen
 }
+
+// landings are the starts that a planet's designer chose, each moved to the
+// closest candidate, without those that nobody can stand near.
+func landings(pl *planet.Planet, cand []int32) []int32 {
+	var out []int32
+	near := mathx.Cos(landingMove / pl.Radius)
+	for _, c := range pl.Landings {
+		best, most := int32(-1), near
+		for _, q := range cand {
+			if dot := pl.Cells[q].Dot(pl.Cells[c]); dot > most {
+				best, most = q, dot
+			}
+		}
+		if best >= 0 && !slices.Contains(out, best) {
+			out = append(out, best)
+		}
+	}
+	return out
+}
+
+// landingMove is how far a designed start can be from where it is used.
+const landingMove = 60.0
 
 // nearClusters returns the candidates in the ring spawnRingIn..spawnRingOut
 // from a metal cluster's center, on the cluster's landmass (M3): just outside

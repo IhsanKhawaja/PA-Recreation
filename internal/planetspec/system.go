@@ -15,12 +15,13 @@ import (
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
-// its own, 3 has types of planets, knobs and orbits around any body. A file from
+// its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand. A file from
 // a newer game than this one is refused, because it would come out as something else.
-const Version = 3
+const Version = 4
 
 // MaxMoons is how many bodies a system can have besides the first planet
 // (sim.MaxBodies - 1).
@@ -73,6 +74,15 @@ func (s Spec) System() System { return System{Home: s} }
 
 // All is the moons there are.
 func (s *System) All() []Moon { return s.Moon[:min(max(s.Moons, 0), MaxMoons)] }
+
+// Placed is how many things were placed by hand, on all bodies together.
+func (s *System) Placed() int {
+	n := s.Home.Stamps.Len()
+	for _, m := range s.All() {
+		n += m.Stamps.Len()
+	}
+	return n
+}
 
 // Bodies is how many bodies there are, the first planet included.
 func (s *System) Bodies() int { return 1 + len(s.All()) }
@@ -257,6 +267,9 @@ func (s System) Check() error {
 		if err := s.Moon[i].checkNumbers(false); err != nil {
 			return fmt.Errorf("planet %d: %w", i+2, err)
 		}
+	}
+	if n := s.Placed(); n > MaxAllStamps {
+		return fmt.Errorf("%d things are placed in the whole system, at most %d fit", n, MaxAllStamps)
 	}
 	for n := 1; n <= s.Bodies(); n++ {
 		b := s.Body(n)
@@ -456,6 +469,7 @@ type bodyFile struct {
 	Tilt   *float64           `json:"tilt,omitempty"`
 	Around string             `json:"around,omitempty"` // "sun" or a body's number
 	Knobs  map[string]float64 `json:"knobs,omitempty"`
+	Stamps string             `json:"stamps,omitempty"`
 }
 
 // usualKind is the kind of a body that doesn't say: what all of them were
@@ -493,6 +507,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 			f.Knobs[k.name], more = *k.v, true
 		}
 	}
+	f.Stamps = b.Stamps.text()
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
 	}
@@ -536,7 +551,9 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 	for _, k := range b.Knobs.each() {
 		*k.v = f.Knobs[k.name]
 	}
-	return b, nil
+	var err error
+	b.Stamps, err = stampsOf(f.Stamps)
+	return b, err
 }
 
 var errMissing = errors.New("something is missing")
@@ -557,7 +574,10 @@ func (s System) Encode() ([]byte, error) {
 	for n := 1; n <= s.Bodies(); n++ {
 		b, more := s.encode(n)
 		if more {
-			f.Version = 3
+			f.Version = max(f.Version, 3)
+		}
+		if b.Stamps != "" {
+			f.Version = 4
 		}
 		if n == 1 {
 			f.bodyFile = b
@@ -641,7 +661,7 @@ func Load(path string) (System, error) {
 
 // Find is the premade system called name, or the one saved at that path.
 func Find(name string) (System, error) {
-	for _, s := range premade {
+	for _, s := range Premade() {
 		if strings.EqualFold(s.Home.Name, name) {
 			return s, nil
 		}
@@ -680,7 +700,35 @@ func (s System) Save(path string) error {
 // Premade are the systems that come with the game, for matches of up to four:
 // new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
-	return slices.Clone(premade)
+	return append(slices.Clone(premade), fourForts())
+}
+
+// fourForts has a platform for every player to start on, with the same metal
+// around each: what the Place page of the designer is for.
+func fourForts() System {
+	s := System{Home: Spec{Name: "Four Forts", Seed: 2, Radius: 600, Water: 0.2, Relief: 0.06, Metal: 24, Kind: Earth, Knobs: Knobs{Trees: 0.2}}, Moons: 1, Moon: [MaxMoons]Moon{
+		{Kind: Metal, Seed: 91, Radius: 260, Relief: 0.02, Metal: 30, Knobs: Knobs{Rough: -1, Plateaus: 0.5, Ravines: 0.5}, Orbit: 2600, Tilt: 10}}}
+	at := mathx.V3(0.94, 0.3, 0).Norm()
+	north := mathx.V3(0, 1, 0).ProjectOnPlane(at).Norm()
+	east := north.Cross(at)
+	place := func(x, z float64, t Stamp) {
+		t.At = at.Add(east.Scale(x / s.Home.Radius)).Add(north.Scale(z / s.Home.Radius)).Norm()
+		for _, p := range Around(t.At, 4) {
+			t.At = p
+			s.Home.Stamps = s.Home.Stamps.With(t)
+		}
+	}
+	place(0, 0, Stamp{Tool: Flatten, Size: 200, Level: 1})
+	place(0, 0, Stamp{Tool: Hill, Size: 200, Level: 0.12})
+	place(0, 0, Stamp{Tool: Platform, Style: Ramps4, Size: 95, Level: -0.55})
+	place(0, 0, Stamp{Tool: Landing, Size: 40})
+	for _, m := range [][2]float64{{-55, 55}, {55, 55}, {55, -55}, {-55, -55}} {
+		place(m[0], m[1], Stamp{Tool: Deposit, Size: 20})
+		place(2.6*m[0], 2.6*m[1], Stamp{Tool: Trees, Size: 45, Level: 0.6})
+	}
+	place(230, 60, Stamp{Tool: Platform, Style: PlateRound | Ramps2, Size: 45, Level: -0.3})
+	place(230, 60, Stamp{Tool: Deposit, Size: 20})
+	return s
 }
 
 var premade = []System{

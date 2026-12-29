@@ -71,6 +71,7 @@ type Spec struct {
 	Metal  int     // metal spots
 	Kind   Kind
 	Knobs  Knobs
+	Stamps Stamps // what was placed on it by hand (PD-5)
 
 	// Where it is.
 	Around int     // what it circles: 0 = the usual (the first planet the sun, the others the first planet), AroundSun, or a body's number: 1 = the first planet, 2 = Moon[0] ...
@@ -144,7 +145,7 @@ func (s Spec) Typical(k Kind) Spec {
 	}
 	s.Knobs.Clumps = clumps
 	if k == Gas {
-		s.Knobs = Knobs{}
+		s.Knobs, s.Stamps = Knobs{}, ""
 	}
 	return s
 }
@@ -184,7 +185,10 @@ func (s Spec) checkNumbers(home bool) error {
 	for _, k := range s.Knobs.each() {
 		fs = append(fs, limited{k.name, *k.v, k.r})
 	}
-	return inRange(fs)
+	if err := inRange(fs); err != nil {
+		return err
+	}
+	return s.Stamps.check(s.Kind)
 }
 
 // limited is a number and what it can be.
@@ -222,6 +226,7 @@ func (s Spec) fit(home bool) Spec {
 		}
 		*k.v = k.r.Clamp(*k.v)
 	}
+	s.Stamps = s.Stamps.fit(s.Kind)
 	s.Tilt = TiltRange.Clamp(s.Tilt)
 	if home && s.Orbit == 0 {
 		return s
@@ -265,6 +270,12 @@ func (s *Spec) hashMore(h uint64) uint64 {
 		h = fold(h, 0x6b6e6f6273) // "knobs"
 		for _, k := range s.Knobs.each() {
 			h = fold(h, math.Float64bits(*k.v+0))
+		}
+	}
+	if s.Stamps != "" {
+		h = fold(h, 0x7374616d7073) // "stamps"
+		for i := range len(s.Stamps) {
+			h = fold(h, uint64(s.Stamps[i]))
 		}
 	}
 	return h

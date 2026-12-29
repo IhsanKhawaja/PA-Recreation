@@ -16,6 +16,8 @@ delete the row. Agents: add a row whenever you guess a number.
 | Metal clusters with 3 or 4 players | 3 per player | PA scatters far more metal than we do; three is the fewest that gave fair starts on all 40 seeds | In game |
 | Time a teleporter needs per unit | half a tick per unit of its radius (Bulwark 0.15 s) | PA lists none, and a forum post guesses one unit a second; ours is faster so that a big army gets through | In game |
 | Energy to reclaim, all builders | the same per metal as building | Forum posts say reclaiming costs energy like building, without a number | In game |
+| Platforms: 4 to 44 high, ramps climb 0.45 | mine | PA's metal structures are shapes that a system's maker brings along; there is no list of sizes | In game |
+| Farther flights are faster | beyond 15,000 units a flight takes as long as one of 15,000 | PA lists the transit times nowhere; at one speed the farthest world would be a quarter of an hour away | In game |
 | Missile path | climbs to 0.4 of the distance | PA's missile turns in flight, ours flies one curve | In game |
 | Interceptor | takes at least 0.2 s, so that it can be seen | PA lists 1,500 a second, which we use beyond that | https://palobby.com/units/unit/anti_nuke_launcher |
 | IPBM in space | 150, as fast as landers; rises to and comes down from at least 150 | The missile is ours. The height gives batteries two seconds on small moons, whose orbits are only 25 to 40 up | In game |

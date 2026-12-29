@@ -112,6 +112,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   parents first. The first planet can circle a gas giant. `System.Check` compares how far each body reaches with everything that circles it, so nothing collides at any tilt, and
   `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 15,000 units takes the
   same time as one of 15,000), and go around the sun.
+- **Things placed by hand** (PD-5). `Spec.Stamps` is a string of 8-byte `planetspec.Stamp`s (tool, style, where, size, level, turn), so a `Spec` stays a plain value that
+  is compared, copied, hashed and sent like before; at most 500 on a body and 1,500 in a system, which with everything else stays under netplay's 32 KB. `planet/stamps.go` puts them on the finished landscape, so the sea level, the
+  cliffs and the metal of the rest of the planet stay where they are: first the ground (hill, plateau, crater, flatten) in the order they were made, then the platforms. Water follows from the new heights. A cell becomes a cliff where the
+  change made a step steeper than 0.7, and stops being one where it was levelled. A platform is flat at one radius above the highest ground under it; its rim and the cells beside its walls are cliffs, its ramps climb at 0.45, and one that overlaps
+  another at the lowest level is flush with it. `Planet.Ground` keeps the heights without platforms. Metal spots are regrouped, and none stays on a ramp or a cliff. With as many `Landings` as players, `startCells` draws from those. Trees, rocks and cleared ground (`TerrainData.Growth`) are scenery for the client.
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
   half the home geodesic frequency (T1: 23 vs 45, 5292 cells; the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
   terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns
@@ -1169,6 +1174,7 @@ the setup screen that edits a `planetspec.System`: one button per body (`designe
 numbers; a slider says which page it is on, what it can be, and which types it says nothing about. A slider is as wide as the panel, and its number can be typed
 (`entering`, `entry`). `change` settles the orbits from the system as it was when the slider was taken (`grabbed`), so dragging back and forth moves nothing for good. After each frame `remember` puts what changed on
 the undo list; systems are plain values, so a step is a copy. `orbitMap` is the map of what circles what, in order but not to scale; a click on it picks the body.
+The Place page (`designplace.go`, PD-5) has the tools: `place` is a frame of the mouse on the planet, `brush.stamp` what would be placed, and a stroke is one step to undo. Outlines show what isn't on the drawn planet yet.
 The body beside the panel is the real one: `designPreview` asks
 `Config.PreviewPlanet` (`sim.Preview` of the setup's own config) on another core, one at a time and always for the newest
 values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a

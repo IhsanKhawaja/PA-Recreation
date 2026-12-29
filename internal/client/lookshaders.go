@@ -461,7 +461,52 @@ vec3 deckGround(vec3 up, vec3 local, float steep, float size, out float metal, o
     return c;
 }
 
+// plateGround is a platform (lookgen/plates.go): panels with seams, a lit line
+// along the edge, ribbed walls and cleated ramps. at is where on its part, in world units, and how far from the edge.
+vec3 plateGround(vec4 at, vec3 up, float size, out float metal, out float rough, out float ao, out vec3 glow) {
+    vec3 b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
+    vec3 u = fragLocal * 0.043; float l = size - 4.54;
+    float d = textureLod(detailMap, u.zy, l).g * b.x + textureLod(detailMap, u.xz, l).g * b.y + textureLod(detailMap, u.xy, l).g * b.z;
+    metal = 0.60; rough = clamp(0.46 + (d - 0.5) * 0.35, 0.2, 0.9); ao = 1.0; glow = vec3(0.0);
+    vec3 c;
+    if (at.z > 0.5 && at.z < 1.5) { // a wall, ribs over a dark band
+        float rib = smoothstep(0.30, 0.42, abs(fract(at.x / 7.0) - 0.5));
+        c = mix(vec3(0.075, 0.080, 0.090), vec3(0.165, 0.172, 0.182), rib) * (0.8 + 0.4 * d);
+        c = mix(vec3(0.24, 0.25, 0.26), c, smoothstep(1.4, 1.9, at.w));
+        ao = mix(0.55, 1.0, 1.0 - smoothstep(4.0, 16.0, at.w));
+        return c;
+    }
+    vec2 q = at.xy / 12.0; vec2 id = floor(q), p = q - id;
+    float tone = hash2(id), cut = hash2(id + 9.0);
+    if (cut > 0.55) p = fract(p * vec2(2.0, cut > 0.8 ? 2.0 : 1.0));
+    c = mix(vec3(0.150, 0.158, 0.168), vec3(0.235, 0.240, 0.248), tone) * (0.80 + 0.40 * d);
+    if (tone > 0.93) c = mix(c, vec3(0.34, 0.19, 0.05), 0.5);
+    float line = max(max(seam(q.x, 0.018), seam(q.y, 0.018)), cut > 0.55 ? 0.5 * max(seam(q.x * 2.0, 0.02), cut > 0.8 ? seam(q.y * 2.0, 0.02) : 0.0) : 0.0);
+    if (at.z > 1.5) { // a ramp: cleats across it
+        float cleat = seam(at.y / 3.0, 0.14);
+        c = mix(vec3(0.140, 0.146, 0.155), vec3(0.255, 0.260, 0.265), cleat) * (0.85 + 0.3 * d); line = 0.0;
+    }
+    c *= 1.0 - 0.60 * line; ao = 1.0 - 0.5 * line;
+    float a = max(fwidth(at.w), 1e-4);
+    c = mix(vec3(0.27, 0.28, 0.29), c, smoothstep(1.8, 1.8 + a, at.w)); // the trim
+    float lit = (1.0 - smoothstep(0.22, 0.22 + a, abs(at.w - 2.6))) * min(1.0, 0.5 / a + 0.12);
+    glow = vec3(0.20, 0.85, 1.0) * lit * 1.5;
+    return c;
+}
+
 void main() {
+    if (style > 2.5) {
+        vec3 n = normalize(fragNormal), up = normalize(fragLocal);
+        float metal, rough, ao; vec3 glow;
+        vec3 albedo = vivid(plateGround(fragClime, up, slantSize(fragLocal), metal, rough, ao, glow), aloft(fragPos) * 0.38);
+#ifdef LOW
+        albedo *= 1.25;
+#endif
+        Sky s = skyAt(fragPos);
+        vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, sunShadow(fragPos, n, s.L)) + glow;
+        finalColor = outColor(haze(s, fogged(c, fragAux.y), fragPos), 1.0);
+        return;
+    }
     vec3 n = normalize(fragNormal), up = normalize(fragLocal);
     float moon = style > 0.5 && style < 1.5 ? 1.0 : 0.0;
     float size = slantSize(fragLocal);
