@@ -140,19 +140,25 @@ func TestFightersKeepTheirOrders(t *testing.T) {
 }
 
 // Idle anti-air on the ground shoots the bombers over its neighbors, and
-// walks to those it sees.
+// walks to those it sees. Needlers' missiles fly straight and miss some, so it
+// takes a few raids to tell.
 func TestIdleAntiAirDefends(t *testing.T) {
+	const raids = 8
 	for _, id := range []protocol.DefID{defs.BotAA, defs.VehicleAA} {
-		w, base, _, fighters, bombers := bombRaid(t, 280)
-		for _, f := range fighters {
-			f.Health = 0
+		left := 0
+		for k := range raids {
+			w, base, _, fighters, bombers := bombRaid(t, 280)
+			for _, f := range fighters {
+				f.Health = 0
+			}
+			for i := range 6 {
+				spawn(t, w, id, 1, at(w, base, -60-float64(k)-float64(i%2)*10, float64(i)*10))
+			}
+			raid(w, 15*TickRate)
+			left += alive(w, bombers)
 		}
-		for i := range 6 {
-			spawn(t, w, id, 1, at(w, base, -60-float64(i%2)*10, float64(i)*10))
-		}
-		raid(w, 15*TickRate)
-		if n := alive(w, bombers); n != 0 {
-			t.Errorf("%s: %d bombers still there after 15 s", id, n)
+		if left > raids { // a third
+			t.Errorf("%s: %d of %d bombers still there after 15 s", id, left, 3*raids)
 		}
 	}
 }

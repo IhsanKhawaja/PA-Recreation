@@ -802,13 +802,13 @@ func (w *World) retaliate(u *Unit, seen *Unit) (*Unit, float64) {
 }
 
 // face aims u at its target t for this tick and reports whether t is within
-// its firing arc (FireArcCos). Structures and moving Turreted units are
-// always in the arc; any other unit turns its body with turnBody (A3).
+// its firing arc (FireArcCos). Structures, moving Turreted units and tanks with
+// a turret are always in the arc (track turns the gun, and a parked hull stays); any other unit turns its body with turnBody (A3).
 func (w *World) face(u, t *Unit) bool {
 	if u.Def.Speed <= 0 {
 		return true
 	}
-	if u.moving() && u.Def.Turreted || u.Def.Weapon.Stomp {
+	if u.Def.Turreted && (u.moving() || u.steady() && u.Def.Layer == protocol.LayerLand) || u.Def.Weapon.Stomp {
 		return true
 	}
 	return turnBody(u, t.Pos, t.Def.Radius)
@@ -853,10 +853,10 @@ func (w *World) faceBuild(u *Unit) bool {
 // within the two radii) is always in the arc and turns nothing. Otherwise
 // (A3):
 //   - stationary: the whole unit turns toward p at its TurnRate;
-//   - moving land unit: it strafes, turning only its body (combat.facing)
+//   - moving land unit on legs: it strafes, turning only its body (combat.facing)
 //     toward p; its heading keeps following the path and steer slows it by
 //     strafeSpeed;
-//   - moving air or orbital unit: it cannot strafe and does not turn off its
+//   - any other moving unit: it cannot strafe and does not turn off its
 //     path; p must already be within the arc of its heading. Attack-moving,
 //     engaging and chasing all point it at its target anyway.
 func turnBody(u *Unit, p mathx.Vec3, r float64) bool {
@@ -870,10 +870,10 @@ func turnBody(u *Unit, p mathx.Vec3, r float64) bool {
 	step := float64(turnRate(u.Def) * TickDT)
 	switch {
 	case !moving:
-		fwd := turnToward(up, u.bodyFacing(up), want, step)
+		fwd := u.turnHull(up, u.bodyFacing(up), want)
 		u.Forward, u.combat.facing = fwd, mathx.Vec3{}
 		return fwd.Dot(want) >= FireArcCos
-	case u.Def.Layer == protocol.LayerLand:
+	case u.Def.Layer == protocol.LayerLand && !u.steady():
 		body := turnToward(up, u.bodyFacing(up), want, step)
 		u.combat.facing = body
 		return body.Dot(want) >= FireArcCos

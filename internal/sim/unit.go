@@ -41,6 +41,8 @@ type Unit struct {
 	Alt     float64
 	takeoff takeoff // on its way up there from the ground (air.go)
 
+	motion inertia // its speed and turn (weight.go)
+
 	Orders []Order           // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID  // factory build queue, front is in production
 	fire   protocol.FireMode // when it shoots by itself (CmdFire)

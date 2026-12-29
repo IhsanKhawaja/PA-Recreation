@@ -306,18 +306,18 @@ func TestEliminatedPlayersProjectilesDropped(t *testing.T) {
 	}
 }
 
-// A stationary unit turns to face its target before firing; it does not fire
+// A stationary unit without a turret turns to face its target before firing; it does not fire
 // while the target is outside its firing arc.
 func TestTurnsToFaceBeforeFiring(t *testing.T) {
 	w, base := combatWorld()
-	tank := spawn(t, w, defs.VehicleTank, 1, base)
+	bot := spawn(t, w, defs.BotRaider, 1, base)
 	fab := spawn(t, w, defs.BotFabricator, 2, at(w, base, -60, 0)) // behind: Forward is +x
 	facing := func() float64 {
-		up := tank.Pos.Norm()
-		return tank.Forward.ProjectOnPlane(up).Norm().Dot(fab.Pos.Sub(tank.Pos).ProjectOnPlane(up).Norm())
+		up := bot.Pos.Norm()
+		return bot.Forward.ProjectOnPlane(up).Norm().Dot(fab.Pos.Sub(bot.Pos).ProjectOnPlane(up).Norm())
 	}
 	if f := facing(); f > -0.9 {
-		t.Fatalf("setup: target should be behind the tank (facing %.2f)", f)
+		t.Fatalf("setup: target should be behind the bot (facing %.2f)", f)
 	}
 	fired := false
 	for range 2 * TickRate {
@@ -326,12 +326,12 @@ func TestTurnsToFaceBeforeFiring(t *testing.T) {
 			fired = true
 			break
 		}
-		if tank.combat.cooldown != 0 {
+		if bot.combat.cooldown != 0 {
 			t.Fatal("cooldown started without a shot")
 		}
 	}
 	if !fired {
-		t.Fatalf("tank never fired (facing %.2f, target %d)", facing(), tank.combat.target)
+		t.Fatalf("bot never fired (facing %.2f, target %d)", facing(), bot.combat.target)
 	}
 	if f := facing(); f < FireArcCos-1e-9 {
 		t.Errorf("fired while facing %.2f away from the target (want >= %.2f)", f, FireArcCos)
