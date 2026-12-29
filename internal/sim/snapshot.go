@@ -105,9 +105,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget)
 		} else if viewer != 0 {
 			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget) // own units can aim into the fog (air, long range)
-			if t := w.Unit(u.combat.target); t != nil && us.WeaponTarget == 0 && t.Body == u.Body {
-				us.Aim = t.Pos.Sub(u.Pos).Norm()
-			}
+		}
+		if u.combat.unaimed == 0 && (viewer == 0 || u.Owner == viewer || us.WeaponTarget != 0) {
+			us.Aim = u.combat.aim
 		}
 		if viewer == 0 || u.Owner == viewer { // intentions: own units only
 			start := len(orders)
@@ -140,13 +140,15 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		if viewer != 0 && !w.allied(p.Owner, viewer) && !p.nuke() && !w.projectileVisibleTo(viewer, p) {
 			continue
 		}
-		target := p.Target
+		target, shooter := p.Target, p.Shooter
 		if viewer != 0 {
 			target = w.visibleID(viewer, target) // artillery fires at what only radar sees
+			shooter = w.visibleID(viewer, shooter)
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: target,
 			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, Cargo: p.Cargo, To: p.To,
+			Shooter: shooter, Step: p.step,
 		})
 	}
 	s.Waves = w.waveStates(viewer)

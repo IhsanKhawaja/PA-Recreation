@@ -1949,3 +1949,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Doing it in the sim (`Unit.takeoff`, `flyOut` in `sim/air.go`): what is drawn is where the aircraft is, and it can be shot at on the way. The nose follows from how fast it climbs (`UnitState.Alt`), so anything that changes height later tilts too.
 - **What went wrong:** A unit in its takeoff counts as moving, and the code that keeps units apart took that to mean it has orders. The AI's tests found it.
 - **How I steered / corrected the agent:** Ihsan: "should have a speedy leave takeoff then slow down and ascend instead of rising and moving forward, turning their nose up as they ascend as well."
+
+## 2026-12-29 10:20 — Guns point where they shoot
+- **Session/branch:** turret/aim
+- **What was built:** Every turret, on units and buildings, turns and tilts along the path of its shots, and shots leave from the end of the barrel. Units without a turret do it with their arms, upper body or nose guns. The Omega's four gun houses, two of which were fixed to the deck, all turn.
+- **What worked:** One place that decides: the sim works out the direction a shot sets off in, turns the gun there and only then fires, and the client draws that. A test that puts every armed unit in front of ten targets found the rest: my first version still had arms and nose guns up to 55 degrees off, and now no gun is off by more than 6.
+- **What went wrong:** The client had aimed on the straight line to the target. On a small planet that runs down through the ground for anything far away, while the shell went up. Shots had also left in the tick a target came up, before any turret had turned. Banking aircraft and rolling ships threw their guns off until those made up for the hull.
+- **How I steered / corrected the agent:** Ihsan: "all turrets should turn the way they shoot, I saw a naval unit turrets looking down and firing up".

@@ -59,6 +59,15 @@ func (s *stage) put(def protocol.DefID, owner protocol.PlayerID, x, z, fx, fz fl
 	return u.ID
 }
 
+// dummy is an enemy of def that nothing destroys and that stays where it is.
+func (s *stage) dummy(def protocol.DefID, x, z float64) {
+	if u := s.w.Unit(s.put(def, s.enemy, x, z, 0, 0)); u != nil {
+		tough := *u.Def
+		tough.MaxHealth, tough.Builds = 1e9, nil
+		u.Def, u.Health = &tough, 1e9
+	}
+}
+
 // arm puts a missile into silo id.
 func (s *stage) arm(id protocol.EntityID, missile protocol.DefID) {
 	if u := s.w.Unit(id); u != nil {
@@ -473,6 +482,37 @@ var stages = []struct {
 		s.look(-104, 62, -110, 40, 4)
 		s.play(7)
 	}},
+	// Ships fire broadsides as they sail past targets that don't sink.
+	{"broadside", func(s *stage) {
+		b := s.put(defs.NavalBattleship, s.me, 0, -20, 0, 200)
+		d := s.put(defs.NavalDestroyer, s.me, -34, -34, -34, 200)
+		f := s.put(defs.NavalFrigate, s.me, -42, 10, -42, 200)
+		m := s.put(defs.NavalMissile, s.me, 40, -10, 40, 200)
+		s.dummy(defs.NavalFabricator, 190, 90)
+		s.dummy(defs.NavalFabricator, 150, 20)
+		s.dummy(defs.NavalFabricator, 130, -70)
+		s.dummy(defs.AirScout, 40, 90)
+		for _, id := range []protocol.EntityID{b, d, f, m} {
+			at := map[protocol.EntityID]float64{b: 0, d: -34, f: -42, m: 40}[id]
+			s.order(protocol.CmdMove, s.me, at, 300, id)
+		}
+		s.look(-84, 24, 4, 14, 16)
+	}},
+	// The turrets that stand on the ground, at targets near, far and in the air.
+	{"turrets", func(s *stage) {
+		for i, d := range []protocol.DefID{defs.Artillery, defs.AdvArtillery, defs.DefenseTurret, defs.AATurret, defs.AdvAATurret, defs.AdvTurret} {
+			s.put(d, s.me, float64(i/3)*34-30, float64(i%3)*34-34, 0, 100)
+		}
+		s.put(defs.VehicleMortar, s.me, 32, -34, 32, 100)
+		s.put(defs.BotHeavy, s.me, 32, -10, 32, 100)
+		s.put(defs.VehicleTank, s.me, 32, 12, 32, 100)
+		s.dummy(defs.VehicleFabricator, 110, -30)
+		s.dummy(defs.VehicleFabricator, 100, 60)
+		s.dummy(defs.AirScout, 30, 100)
+		s.dummy(defs.AirScout, 90, 10)
+		s.put(defs.AdvPlant, s.me, -140, 20, 0, 0)
+		s.look(-60, 30, -84, 6, 2)
+	}},
 	// Aircraft of every kind take off one after the other.
 	{"takeoff", func(s *stage) {
 		pad := s.put(defs.AirFactory, s.me, -70, 10, 60, 10)
@@ -770,7 +810,7 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintf(os.Stderr, "demo-stage: no scene %q\n", *stageFlag)
 		os.Exit(2)
 	}
-	if *stageFlag == "harbor" || *stageFlag == "seabattle" || *stageFlag == "wolfpack" || *stageFlag == "drones" {
+	if *stageFlag == "harbor" || *stageFlag == "seabattle" || *stageFlag == "broadside" || *stageFlag == "wolfpack" || *stageFlag == "drones" {
 		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
 		return
 	}

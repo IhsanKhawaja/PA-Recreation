@@ -380,6 +380,9 @@ type ProjectileState struct {
 
 	Cargo DefID // the unit it becomes where it lands; "" = none
 
+	Shooter EntityID   // the unit that fired it, 0 = the viewer can't see it
+	Step    mathx.Vec3 // how far it flew in the last tick
+
 	To BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
 }
 
@@ -454,9 +457,11 @@ type UnitState struct {
 	// to Forward), never as an error.
 	WeaponTarget EntityID
 
-	// Aim is the direction (planet-local, unit length) from an own unit to a
-	// weapon target its team can't see, when WeaponTarget is 0 for that reason:
-	// artillery firing by radar (R5). Zero otherwise.
+	// Aim is the direction (planet-local, unit length) its gun points in: along
+	// the path its shots set off on, so up for a shell that is lobbed and ahead
+	// of a target that moves. A turret takes time to come round to it. Zero for a
+	// gun at rest, and for an enemy's whose target the viewer can't see; an own
+	// unit's is there whatever it fires at.
 	Aim mathx.Vec3
 
 	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this
