@@ -304,7 +304,10 @@ func TestSessions(t *testing.T) {
 	host.menu.setup.Teams = [MaxSlots]uint8{1, 2, 1}
 	raw, _ := encodeMatch(host.menu.setup)
 	host.net.host.SetSettings(raw)
-	wait("the change", func() bool { guest.net.poll(); return guest.net.setup.Metal == 2 && guest.net.setup.Teams == host.menu.setup.Teams })
+	wait("the change", func() bool {
+		guest.net.poll()
+		return guest.net.setup.Metal == 2 && guest.net.setup.Teams == host.menu.setup.Teams
+	})
 	guest.net.net.Ready(true)
 	wait("the start", func() bool { return host.net.host.Start() == nil })
 	for _, a := range []*App{host, guest} {

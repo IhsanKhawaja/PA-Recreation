@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"runtime"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
@@ -383,7 +384,7 @@ const localPlayer protocol.PlayerID = 1
 // fogView is the client's view of the game under fog of war (G7): Snapshot
 // returns what you's team sees (sim.World.SnapshotFor), so hidden
 // enemies never reach the client. Once the local player can no longer play
-// (eliminated, or the game is over) it reveals the whole map, as a spectator.
+// (eliminated with all allies, or the game is over) it reveals the whole map, as a spectator.
 type fogView struct {
 	client.Sim
 	view ai.ViewSource
@@ -400,13 +401,18 @@ func playerView(game client.Sim, fog bool) client.Sim {
 	return fogView{game, vs, localPlayer}
 }
 
+// sideAlive reports whether you, or an ally, are still in the match. Who sees
+// everything could tell an ally who still plays.
+func sideAlive(s protocol.Snapshot, you protocol.PlayerID) bool {
+	i := slices.IndexFunc(s.Players, func(p protocol.PlayerState) bool { return p.ID == you })
+	return i >= 0 && slices.ContainsFunc(s.Players, func(p protocol.PlayerState) bool {
+		return p.Alive && (p.ID == you || p.Team != 0 && p.Team == s.Players[i].Team)
+	})
+}
+
 func (f fogView) Snapshot() protocol.Snapshot {
 	s := f.view.SnapshotFor(f.you)
-	alive := false
-	for _, p := range s.Players {
-		alive = alive || p.ID == f.you && p.Alive
-	}
-	if s.GameOver || !alive {
+	if s.GameOver || !sideAlive(s, f.you) {
 		return f.Sim.Snapshot()
 	}
 	return s
