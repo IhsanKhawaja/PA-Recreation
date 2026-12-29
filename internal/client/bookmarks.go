@@ -15,8 +15,8 @@ import (
 // The number row, 1 to 0: unit groups and camera spots, as in Planetary
 // Annihilation. Control and a number saves the selection as that group, the
 // number alone selects it, and twice in a row goes there, as in StarCraft. Shift
-// and a number saves the view as that spot, Alt and the number goes back to it. macOS may keep Control and a number for its
-// desktops, so Command does the same.
+// and a number saves the view as that spot, Alt and the number goes back to it.
+// macOS may keep Control and a number for its desktops, so Command does the same.
 //
 // Both are this player's own view of the match: the simulation and the other
 // players never hear of them, and they are gone when the next match starts.

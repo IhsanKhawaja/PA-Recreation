@@ -32,6 +32,16 @@
   `UnitState.Making` and `Made`; `-demo-stage works` and `docks`).
 - [x] 5: the unit cannon is a cannon 👁: a howitzer that turns to its rally point, recoils and blasts bots out of its muzzle (`-demo-stage battery`, `landing`).
 
+## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
+- [x] 👁 A group's number twice goes to the group.
+- [x] 👁 Space goes to the last alert, then back; banners keep their place, last 8 s and take late clicks and clicks over enemies.
+- [x] Esc deselects before it opens the menu.
+- [x] F is idle fabricators everywhere: factories queue theirs with C, and the Flak Cannon is click only.
+- [x] 👁 Zooming in goes to the ground under the mouse.
+  - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
+  - [ ] The rest of that playtest: Shift + number adds to a group in StarCraft and here overwrites a camera spot, Ctrl + 4 on a Mac, a click on a unit's
+    picture, no key for hold position, no minimap, big armies that string out.
+
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
 - [x] internal/protocol: Command + Snapshot types (first draft of the contract)

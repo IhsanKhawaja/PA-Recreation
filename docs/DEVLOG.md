@@ -2004,3 +2004,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Replaying the recorded match without drawing it and printing what happened around the silo. The first time the turret was still being built. The second time it was half a second short of destroying the satellite when the silo fell, because the satellite shot from 215 away; PA's shoots from 40. The silo's own cost and health are PA's.
 - **What went wrong:** The match notes said that builders never stop helping a finished building. They do; it was helping a finished factory or a loaded silo that never ended. The satellite's old range came from when range was measured from orbit, and nobody had looked at it again since that changed.
 - **How I steered / corrected the agent:** Ihsan: "Fix those three now".
+
+## 2026-12-29 18:30 — Controls that StarCraft and Titans players expect
+- **Session/branch:** client/familiar-controls
+- **What was built:** The first five oddities of the playtest on the Mac. A group's number twice goes to the group. Space goes to the last alert, and again to the one before. Esc deselects before it opens the menu. F picks idle fabricators whatever is selected, so factories queue theirs with C. The wheel zooms in on the ground under the mouse.
+- **What worked:** Where the two games differ, one rule each: Titans' F and zoom (in on the mouse, out from the middle), StarCraft's Space and group keys.
+- **What went wrong:** "Commander under attack" was clicked twice and only dropped the selection. A click on a banner went to any unit under it, enemies too, and a left click on an enemy does nothing but deselect: the busier the fight, the less its alert could be clicked. Holding the ground exactly under the mouse, as middle-drag does, would have moved the camera away from the spot while the view tilts on the way down, so it slides there instead. The advanced builders' Flak Cannon had F as well, which the playtest had not seen.
+- **How I steered / corrected the agent:** Ihsan: "Fix those five", "keep in mind players coming from starcraft and their controls as well, as well as the current controls of PAT".

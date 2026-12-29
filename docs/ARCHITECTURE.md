@@ -931,7 +931,7 @@ that vanish next to a fogged cell get no death/impact flash (`fogHidden`): they 
 **Frame loop (`App.Run`).** Window with MSAA and vsync, a 60 FPS target, clip planes 1..20000 (raylib's
 default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first (MSAA, vsync, FPS cap, window size and fullscreen
 come from the player's settings since U1). Each frame:
-- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab, F1, the number row and Settings key capture and leaves the rest for `handleInput`;
+- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab, F1, Space, the number row and Settings key capture and leaves the rest for `handleInput`;
 - unless the pause menu is open, add the frame time to an accumulator and take fixed `1/TickRate` sim steps
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
@@ -967,9 +967,14 @@ aircraft may be drawn to stay in the picture over the middle of the screen (`air
 aircraft there, and shots from or at aircraft, their hits and their explosions go through the same `lowered`. The sim
 knows nothing of it, range and hits are as before, and from farther away everything flies at its real height.
 
-**What lies under alerts and tooltips.** An alert's plate turns clear while a unit is under it. A click on that unit,
-or a box drawn from the plate, goes through (`alertUnder`, `handleInput`); any other click, and one on the beacon
-always, goes to where it happened. A tooltip comes up in the place around its panel that hides the fewest units
+**Alerts (`alerts.go`, `alertsdraw.go`).** A banner stays 8 s and keeps its place on the screen (`alert.slot`); more damage or losses
+within 60 units go on the banner that is up. For 0.75 s after it has gone, or another has its place, a click there is still for it
+(`alertTracker.gone`). Space (`lastAlert`) goes to the newest of the last eight places and then back through them (`back`).
+Both go to the unit the alert is about, if it is alive and in sight, and leave the selection alone.
+
+**What lies under alerts and tooltips.** An alert's plate turns clear while a unit is under it. A click on one of the
+player's own units there, or a box drawn from the plate, goes through (`alertUnder`, `handleInput`); any other click, on an
+enemy too, and one on the beacon always, goes to where it happened. A tooltip comes up in the place around its panel that hides the fewest units
 (`tipSpot`) and stays there until the pointer leaves the tile.
 
 raylib v0.63 binds the names `vertexPosition`, `vertexNormal`, `vertexColor`, `instanceTransform`, `mvp`,
@@ -1217,7 +1222,7 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
   `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
   controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
-- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it) and camera spots (Shift
+- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
   saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
   hear of them, and `swapGame` and `restart` clear them.
 - **An armed order given with Shift** stays armed until Shift comes up (`inputState.orderGiven`, `shiftUp`).
@@ -1300,7 +1305,7 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
   To add an action (G9 Delete): a constant, an `actionDefs` entry, and a case where keys are dispatched.
   Build and factory letters are not actions: they are catalog data (`Hotkey`). Shift is a modifier.
 - **Esc priority** is the pure `resolveEsc`: key capture → Settings (back) → pause menu (resume) → dialog →
-  placement → submenu → attack-move → open the pause menu. Esc never quits; Quit to Desktop does.
+  placement → submenu → attack-move → deselect → open the pause menu. Esc never quits; Quit to Desktop does.
 - **Pause menu:** Resume, Settings, Restart Match (the game-over restart path, `App.restart`), Quit to Desktop,
   plus Save Game and Load Game (see "Saved matches").
 - **Settings:** tabs General / Graphics / Audio / Controls / Gameplay, built from `settingItems` (toggle,
@@ -1320,7 +1325,9 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
   have `fullscreen` (true or false) instead; `normalize` turns it into a mode.
 
 **Camera (`camera.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
-zooms, speed scales with altitude. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
+zooms, speed scales with altitude. Zooming in slides the camera toward the ground under the mouse by the share of the height that it
+loses (`zoomToward`), so that spot stays about under the mouse and ends in the middle; it can't be held exactly, because the view tilts
+on the way down. Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
 **Letter keys are never camera controls.**
 - **Middle-drag** (`camdrag.go`) holds a spot of ground (`planetGrab`) and turns the camera about the planet's center until that spot
   is under the cursor again, so it is exact at every zoom. Of all such turns it takes the one that doesn't roll the view, but near the

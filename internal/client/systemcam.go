@@ -217,7 +217,11 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 			a.setSystemView(true) // and there, below
 			a.zoomToBody(wheel, alpha)
 		} else {
-			if at, ok := a.zoomSpot(); ok && wheel > 0 {
+			at, ok := mathx.Vec3{}, false
+			if wheel > 0 {
+				at, ok = a.zoomSpot()
+			}
+			if ok {
 				a.cam.zoomToward(wheel, radius, at)
 			} else {
 				a.cam.zoomBy(wheel, radius)

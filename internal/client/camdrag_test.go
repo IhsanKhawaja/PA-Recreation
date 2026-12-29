@@ -400,8 +400,12 @@ func TestZoomGoesToTheMouse(t *testing.T) {
 						t.Fatal("never gets there")
 					}
 					q, ok := under()
-					if !ok {
-						t.Fatalf("radius %.0f from %v, mouse %v: lost the ground after %d notches", radius, at, p, n)
+					if !ok { // the view has tilted up until the mouse is in the sky
+						if c.Dist > 1.4*radius {
+							t.Fatalf("radius %.0f from %v, mouse %v: lost the ground after %d notches", radius, at, p, n)
+						}
+						c.zoomBy(1, radius)
+						continue
 					}
 					was := c.Dir
 					c.zoomToward(1, radius, q)
