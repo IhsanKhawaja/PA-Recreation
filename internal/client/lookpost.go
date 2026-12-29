@@ -29,6 +29,7 @@ type lookPost struct {
 	bloom                           rl.RenderTexture2D // the bright light, half the window's size, and with it mipmaps
 	aoFS, blurFS, brightFS, finalFS passShader
 	ready                           bool
+	noContact, noGlow               bool // what these leave behind is in ao and bloom: nothing
 }
 
 // sceneTarget is the light buffer the scene is drawn into.
@@ -98,6 +99,7 @@ func (p *lookPost) resize(outW, outH int32, scale float64) {
 	}
 	p.free()
 	p.outW, p.outH, p.ready = outW, outH, true
+	p.noContact, p.noGlow = false, false
 	p.sceneTarget = newSceneTarget(w, h)
 	for i := range p.ao {
 		p.ao[i] = rl.LoadRenderTexture(outW, outH)
@@ -154,15 +156,37 @@ func (p *lookPost) end(a *App, scale float64) {
 		p.finish(scale, lens)
 		return
 	}
-	p.pass(&p.aoFS, &p.ao[0], lens)
-	bindTexture(unitAux, p.ao[0].Texture.ID)
-	p.pass(&p.blurFS, &p.ao[1], lens)
+	if effects.on(effContact) {
+		p.pass(&p.aoFS, &p.ao[0], lens)
+		bindTexture(unitAux, p.ao[0].Texture.ID)
+		p.pass(&p.blurFS, &p.ao[1], lens)
+	} else if !p.noContact {
+		wipe(p.ao[1], rl.White) // open everywhere
+	}
+	p.noContact = !effects.on(effContact)
+	if !effects.on(effGlow) {
+		if !p.noGlow {
+			wipe(p.bloom, rl.Black)
+			rl.GenTextureMipmaps(&p.bloom.Texture)
+		}
+		p.noGlow = true
+		p.finish(scale, lens)
+		return
+	}
+	p.noGlow = false
 	p.pass(&p.brightFS, &p.bloom, lens)
 	// The glow is this at every size down to 1/64. The card makes the sizes in
 	// one go, and the last pass smooths and adds them. A pass for each, down
 	// and up again, has it wait eleven times for the one before.
 	rl.GenTextureMipmaps(&p.bloom.Texture)
 	p.finish(scale, lens)
+}
+
+// wipe fills a target with one color.
+func wipe(t rl.RenderTexture2D, col rl.Color) {
+	rl.BeginTextureMode(t)
+	rl.ClearBackground(col)
+	rl.EndTextureMode()
 }
 
 // finish turns the light buffer into the picture.

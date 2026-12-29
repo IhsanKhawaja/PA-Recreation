@@ -26,6 +26,7 @@ type unitView struct {
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
 	off    bool       // out of view, not even its shadow or light shows (cullUnits)
+	still  bool       // too small on screen to see its parts move (Settings > Animation)
 	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair

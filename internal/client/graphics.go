@@ -39,6 +39,7 @@ func (a *App) loadGraphics(q Quality) (Quality, error) {
 		a.addPlanet(td)
 	}
 	a.updateFog(true) // fog.go (G7)
+	a.applyEffects()  // effectsapply.go
 	return q, why
 }
 

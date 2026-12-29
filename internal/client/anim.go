@@ -368,6 +368,7 @@ type animInput struct {
 	fired  float64 // seconds since its last shot (longAgo if none)
 	rear   float64 // six-legged units: front legs up for a stomp, 0..1
 	rolled [2]float64
+	quiet  bool    // a building whose machinery stands still (Settings > Animation)
 	ride   *rider  // vehicles: how they ride on their springs; nil = as they stand
 	legs   *walker // where its feet are; nil = it walks as the primitives do
 
@@ -558,6 +559,9 @@ func computePose(m *model, in animInput, out *animPose) {
 			hz = hoverFanHz
 		} else if in.motion != motionAir { // machinery, a radar on a ship or a vehicle
 			hz = extractorHz
+			if in.quiet {
+				hz = 0
+			}
 		}
 		out.spinA = 2 * math.Pi * math.Mod(in.clock*hz+in.phase, 1)
 		out.spin = rotateAbout(mathx.Vec3{}, mathx.V3(0, 1, 0), out.spinA)
@@ -696,6 +700,7 @@ func (s *animState) update(views []unitView, dt float64) {
 	if len(s.poses) < len(views) {
 		s.poses = make([]animPose, len(views)+len(views)/4)
 	}
+	still := effects.stillPx()
 	j, k := 0, 0
 	for i := range views {
 		v := &views[i]
@@ -716,6 +721,7 @@ func (s *animState) update(views []unitView, dt float64) {
 			a.fired += dt
 		}
 		a.step(v, dt)
+		v.still = modelPx(v.radius, v.center.Dist(s.cam), 800, 45) < still
 		s.touchDown(&a, v, dt)
 		a.stepAim(v, views, dt)
 		s.next = append(s.next, a)
@@ -765,19 +771,23 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 // so do those that nobody sees.
 func (v *unitView) animate(a unitAnim, clock float64) {
 	v.animated = false
-	if v.state.Built < 1 || v.model == nil || v.off || v.tiny {
+	if v.state.Built < 1 || v.model == nil || v.off || v.tiny || v.still {
 		return
 	}
 	m := v.model
 	motion, speed := motionOf(v.info, m), a.speed
+	quiet := v.info.Kind == protocol.DefStructure && !effects.on(effMachines)
+	if quiet {
+		a.work = 0
+	}
 	aiming := a.aim != [2]turretAim{}
-	if motion == motionNone && a.work == 0 && !m.rig[grpRotor].used && a.fired >= recoilTime && !aiming {
+	if motion == motionNone && a.work == 0 && (quiet || !m.rig[grpRotor].used) && a.fired >= recoilTime && !aiming {
 		return
 	}
 	in := animInput{
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
 		speed: speed, accel: a.accel, turn: a.turn, nose: a.nose, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
-		aiming: aiming, rolled: a.ride.rolled,
+		aiming: aiming, rolled: a.ride.rolled, quiet: quiet,
 	}
 	if a.ride.on {
 		in.ride = &a.ride

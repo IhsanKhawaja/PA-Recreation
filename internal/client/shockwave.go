@@ -77,7 +77,7 @@ func (f *lookFX) drawWaves(a *App, alpha, dt float64) {
 		}
 		was, seen := f.dusty[v.id]
 		f.dusty[v.id] = v.front
-		if dt <= 0 || !seen || !ok || high > 0.5*v.reach {
+		if dt <= 0 || !seen || !effects.on(effRings) || !ok || high > 0.5*v.reach {
 			continue
 		}
 		f.dustWall(a, v, was)

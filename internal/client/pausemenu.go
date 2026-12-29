@@ -181,13 +181,15 @@ type settingsTab uint8
 const (
 	tabGeneral settingsTab = iota
 	tabGraphics
+	tabAnimation
+	tabEffects
 	tabAudio
 	tabControls
 	tabGameplay
 	numTabs
 )
 
-var tabNames = [numTabs]string{"General", "Graphics", "Audio", "Controls", "Gameplay"}
+var tabNames = [numTabs]string{"General", "Graphics", "Animation", "Effects", "Audio", "Controls", "Gameplay"}
 
 type settingKind uint8
 
@@ -201,9 +203,10 @@ const (
 
 // settingItem is one row of a Settings tab. Which fields are used depends on kind.
 type settingItem struct {
-	label string
-	kind  settingKind
-	note  string // shown dim after the value: "restart required", ...
+	label  string
+	kind   settingKind
+	note   string                 // shown dim after the value: "restart required", ...
+	noteOf func(*Settings) string // or one that depends
 
 	flag func(*Settings) *bool // kindToggle
 
@@ -230,8 +233,8 @@ func choiceOf(label, note string, labels, values []string, field func(*Settings)
 func multiplier(v float64) string { return fmt.Sprintf("%.2fx", v) }
 func percent(v float64) string    { return fmt.Sprintf("%d%%", int(v*100+0.5)) }
 
-// settingItems lists the rows of a tab.
-func settingItems(tab settingsTab) []settingItem {
+// settingItems lists the rows of a tab for a game drawn in quality q.
+func settingItems(tab settingsTab, q Quality) []settingItem {
 	switch tab {
 	case tabGeneral:
 		return []settingItem{
@@ -252,17 +255,19 @@ func settingItems(tab settingsTab) []settingItem {
 				fps[i] = "unlimited"
 			}
 		}
-		return []settingItem{
+		return append([]settingItem{
 			choiceOf("Window mode", windowModeNote(), windowModeNames[:len(windowModes)], windowModes, func(s *Settings) *string { return &s.Graphics.WindowMode }),
 			choiceOf("Resolution", "windowed size", resolutions, resolutions, func(s *Settings) *string { return &s.Graphics.Resolution }),
 			{label: "VSync", kind: kindToggle, flag: func(s *Settings) *bool { return &s.Graphics.VSync }},
 			{label: "FPS cap", kind: kindChoice, choices: fps,
 				get: func(s *Settings) int { return slices.Index(fpsCaps, s.Graphics.FPSCap) },
 				set: func(s *Settings, i int) { s.Graphics.FPSCap = fpsCaps[i] }},
-			choiceOf("Quality", "Low suits slower computers", []string{"Classic", "Low", "High"}, qualityNames, func(s *Settings) *string { return &s.Graphics.Quality }),
+			presetItem("Quality"),
 			{label: "MSAA 4x", kind: kindToggle, note: "restart required", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
 			{label: "Icons at all times", kind: kindToggle, note: "2D icons over units at any zoom", flag: func(s *Settings) *bool { return &s.Graphics.AlwaysIcons }},
-		}
+		}, effectItems(tabGraphics, q)...)
+	case tabAnimation, tabEffects:
+		return append([]settingItem{presetItem("Preset")}, effectItems(tab, q)...)
 	case tabAudio:
 		vol := func(label string, f func(*Settings) *float64) settingItem {
 			return settingItem{label: label, kind: kindSlider, val: f, lo: 0, hi: 1, format: percent}
@@ -415,7 +420,13 @@ func resetTab(s *Settings, tab settingsTab) {
 	case tabGeneral:
 		s.General = d.General
 	case tabGraphics:
+		if s.Graphics.Quality != d.Graphics.Quality {
+			s.Effects = nil // it brings its own
+		}
 		s.Graphics = d.Graphics
+		resetEffects(s, tab)
+	case tabAnimation, tabEffects:
+		resetEffects(s, tab)
 	case tabAudio:
 		s.Audio = d.Audio
 	case tabControls:

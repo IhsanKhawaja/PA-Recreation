@@ -66,7 +66,7 @@ func (r *lookRenderer) updateProps(a *App, alpha float64, wait bool) {
 			built = append(built, site{v.ground.Sub(c), v.info.Radius * 1.25})
 		}
 	}
-	density, reach := 1.0, lookGrassReach
+	density, reach := effects.grass(), lookGrassReach
 	if r.q == QualityLow {
 		density, reach = 0, 180
 	}

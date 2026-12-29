@@ -58,7 +58,6 @@ const (
 )
 
 const (
-	lookShadowSize = 3072
 	lookGrassReach = 95.0 // world units from the camera's focus that grass is drawn to
 )
 
@@ -357,7 +356,7 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	decalMat.Shader = r.overlay
 	r.setGain(overlayGain)
 	for i := range r.shadowRT {
-		if r.shadowRT[i], err = depthTarget(lookShadowSize, lookShadowSize); err != nil {
+		if r.shadowRT[i], err = depthTarget(int32(shadowTexels), int32(shadowTexels)); err != nil {
 			return r, err
 		}
 	}
@@ -373,6 +372,9 @@ const lookPixels = 1280 * 800 * 4
 func (r *lookRenderer) sceneScale() float64 {
 	if r.scale > 0 {
 		return r.scale
+	}
+	if s := effects.smoothing(); s > 0 {
+		return s
 	}
 	if r.ease.scale > 0 {
 		return r.ease.scale
@@ -658,7 +660,9 @@ func (r *lookRenderer) drawProps(planet mathx.Vec3, mat *rl.Material, grass bool
 	rl.SetShaderValue(sh, originLoc, v3f(planet), rl.ShaderUniformVec3)
 	defer rl.SetShaderValue(sh, originLoc, []float32{0, 0, 0}, rl.ShaderUniformVec3)
 	rl.SetShaderValue(r.prop.Shader, kindLoc, []float32{1}, rl.ShaderUniformFloat)
-	r.rockB.draw(sh, &r.stats)
+	if effects.on(effPebbles) {
+		r.rockB.draw(sh, &r.stats)
+	}
 	if !grass {
 		return
 	}
@@ -700,7 +704,7 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	}
 	r.drawSpots(pm, center, a.unitR)
 	if pm.body == a.focus && !a.skips("plants") {
-		r.drawProps(center, nil, r.q == QualityHigh)
+		r.drawProps(center, nil, r.q == QualityHigh && effects.on(effGrass))
 		r.drawFlora(center, nil, 0)
 	}
 }
@@ -759,7 +763,7 @@ func (r *lookRenderer) drawWater(a *App, alpha float64) {
 // climbs toward them. fade is 0 where there are none to draw.
 func (r *lookRenderer) clouds(a *App, alpha float64) (base, fade float64) {
 	td, ok := a.terrainOf(a.focus)
-	if !ok || r.cloud.ID == 0 || td.Atmosphere.Height <= 0 || td.Look.Kind.Gas() {
+	if !ok || r.cloud.ID == 0 || !effects.on(effClouds) || td.Atmosphere.Height <= 0 || td.Look.Kind.Gas() {
 		return 0, 0
 	}
 	const height = 190.0
@@ -805,7 +809,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		rl.ClearBackground(rl.White)
 		rl.BeginMode3D(rl.Camera3D{Position: vec(c.Add(L.Scale(back))), Target: vec(c), Up: vec(r.casts.y), Fovy: float32(2 * half), Projection: rl.CameraOrthographic})
 		vp[i] = rl.MatrixMultiply(rl.GetMatrixModelview(), rl.GetMatrixProjection())
-		if a.skips("shadows") || i == 1 && a.skips("wide") {
+		if a.skips("shadows") || !effects.on(effShadows) || i == 1 && (a.skips("wide") || effects[effShadows] < effFull) { // clear: the sun is everywhere
 			rl.EndMode3D()
 			rl.EndTextureMode()
 			continue
@@ -824,7 +828,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 			r.drawPatches(b.land, r.depthMesh.Material, planet, casts)
 			r.drawPatches(b.plates, r.depthMesh.Material, planet, casts)
 			if i == 0 {
-				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
+				r.drawProps(planet, &r.depthInst.Material, r.dist < 70 && effects.on(effGrass))
 			}
 			r.drawFlora(planet, &r.depthInst.Material, i)
 		}
@@ -838,7 +842,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		r.far.took(r.casts, a.focus, planet, vp[1])
 	}
 	rl.SetClipPlanes(near, far)
-	info := []float32{float32(r.casts.near.texel()), float32(r.casts.wide.texel()), lookShadowSize, 1}
+	info := []float32{float32(r.casts.near.texel()), float32(r.casts.wide.texel()), float32(shadowTexels), 1}
 	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.fx.shader} {
 		if s.vp0 >= 0 {
 			rl.SetShaderValueMatrix(s.Shader, s.vp0, vp[0])

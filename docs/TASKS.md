@@ -802,3 +802,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Feet and hulls on the ground** (`client/walker.go`, `client/ride.go`): feet that stay where they step, the Colossus included,
     and vehicles that lie on slopes and ledges.
     - [ ] Follow-up: ships don't lean into turns, the dead drop instead of tipping over, and footfalls throw no dust.
+  - [x] 👁 **Settings for every animation and effect** (`client/effects.go`): tabs Animation and Effects, more on Graphics, and `-effects`.
+    A new effect gets a row in `effectInfos`.

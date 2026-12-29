@@ -58,7 +58,7 @@ func main() {
 	focus := flag.Int("focus", 0, "body the camera starts on (0 = the home planet; Tab cycles in game)")
 	demoSel := flag.Int("demo-selection", 0, "with -screenshot: spawn this many combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, and select every own unit (U4 selection panel)")
 	demoDel := flag.Bool("demo-delete", false, "with -screenshot: open the delete-structures confirmation for the selection's own structures (combine with -demo-factory) (G9)")
-	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'audio', 'controls', 'gameplay')")
+	demoPause := flag.String("demo-pause", "", "with -screenshot: open the pause menu ('menu') or a Settings tab ('general', 'graphics', 'animation', 'effects', 'audio', 'controls', 'gameplay')")
 	demoGhost := flag.String("demo-ghosts", "", "with -screenshot: a scout sees a cluster of enemy structures ('seen'), then walks away so they become ghosts ('ghost'); 'before' is 'ghost' with ghosts hidden, as before G8 (use -ai=false)")
 	fog := flag.Bool("fog", true, "fog of war: show only what player 1's team sees (false = reveal the whole map)")
 	settingsPath := flag.String("settings", "", "settings file (default: <user config dir>/orbitfall/settings.json; screenshots use defaults unless this is set)")
