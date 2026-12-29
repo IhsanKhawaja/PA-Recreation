@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -28,6 +29,8 @@ type Params struct {
 	// PD-4: the zero value changes nothing.
 	Kind  protocol.PlanetKind
 	Shape Shape
+
+	Stamps []planetspec.Stamp // PD-5: placed by hand (stamps.go)
 }
 
 // Shape is how a landscape differs from the usual one (planetspec.Knobs has
@@ -53,6 +56,12 @@ type Planet struct {
 	MetalClusters []MetalCluster
 
 	Kind protocol.PlanetKind // what fills Water depends on it (PD-4)
+
+	// PD-5 (stamps.go).
+	Ground   []float64         // Heights without the platforms; nil = there are none
+	Plates   []Plate           // platforms
+	Growth   []protocol.Growth // for the client
+	Landings []int32           // where players start, if there are enough of them
 
 	loc *geo.Locator // spatial queries; built once in Generate
 }
@@ -150,6 +159,7 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		spots = max(spots, size*p.MinClusters)
 	}
 	pl.MetalSpots, pl.MetalClusters = placeMetal(rng, pl, spots, size)
+	addStamps(pl, p.Stamps)
 	pl.loc = geo.NewLocator(pl.Cells, pl.Neighbors, pl.Triangles)
 	return pl
 }

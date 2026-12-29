@@ -18,9 +18,9 @@ import (
 )
 
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
-// its own, 3 has types of planets, knobs and orbits around any body. A file from
+// its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand. A file from
 // a newer game than this one is refused, because it would come out as something else.
-const Version = 3
+const Version = 4
 
 // MaxMoons is how many bodies a system can have besides the first planet
 // (sim.MaxBodies - 1).
@@ -73,6 +73,15 @@ func (s Spec) System() System { return System{Home: s} }
 
 // All is the moons there are.
 func (s *System) All() []Moon { return s.Moon[:min(max(s.Moons, 0), MaxMoons)] }
+
+// Placed is how many things were placed by hand, on all bodies together.
+func (s *System) Placed() int {
+	n := s.Home.Stamps.Len()
+	for _, m := range s.All() {
+		n += m.Stamps.Len()
+	}
+	return n
+}
 
 // Bodies is how many bodies there are, the first planet included.
 func (s *System) Bodies() int { return 1 + len(s.All()) }
@@ -257,6 +266,9 @@ func (s System) Check() error {
 		if err := s.Moon[i].checkNumbers(false); err != nil {
 			return fmt.Errorf("planet %d: %w", i+2, err)
 		}
+	}
+	if n := s.Placed(); n > MaxAllStamps {
+		return fmt.Errorf("%d things are placed in the whole system, at most %d fit", n, MaxAllStamps)
 	}
 	for n := 1; n <= s.Bodies(); n++ {
 		b := s.Body(n)
@@ -456,6 +468,7 @@ type bodyFile struct {
 	Tilt   *float64           `json:"tilt,omitempty"`
 	Around string             `json:"around,omitempty"` // "sun" or a body's number
 	Knobs  map[string]float64 `json:"knobs,omitempty"`
+	Stamps string             `json:"stamps,omitempty"`
 }
 
 // usualKind is the kind of a body that doesn't say: what all of them were
@@ -493,6 +506,7 @@ func (s *System) encode(n int) (bodyFile, bool) {
 			f.Knobs[k.name], more = *k.v, true
 		}
 	}
+	f.Stamps = b.Stamps.text()
 	if !home { // what a moon could be in version 2
 		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
 	}
@@ -536,7 +550,9 @@ func (f *bodyFile) decode(home bool) (Spec, error) {
 	for _, k := range b.Knobs.each() {
 		*k.v = f.Knobs[k.name]
 	}
-	return b, nil
+	var err error
+	b.Stamps, err = stampsOf(f.Stamps)
+	return b, err
 }
 
 var errMissing = errors.New("something is missing")
@@ -557,7 +573,10 @@ func (s System) Encode() ([]byte, error) {
 	for n := 1; n <= s.Bodies(); n++ {
 		b, more := s.encode(n)
 		if more {
-			f.Version = 3
+			f.Version = max(f.Version, 3)
+		}
+		if b.Stamps != "" {
+			f.Version = 4
 		}
 		if n == 1 {
 			f.bodyFile = b

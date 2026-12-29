@@ -45,6 +45,7 @@ func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 		Cliffs:        cfg.Cliffs,
 		Kind:          s.Kind,
 		Shape:         shapeOf(s.Knobs),
+		Stamps:        s.Stamps.All(),
 	}), s.Seed
 }
 
@@ -88,6 +89,7 @@ func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
 		Cliffs:        cliffs,
 		Kind:          m.Kind,
 		Shape:         shapeOf(m.Knobs),
+		Stamps:        m.Stamps.All(),
 	}
 	if m.Kind.Gas() {
 		p.Freq = gasFreq
