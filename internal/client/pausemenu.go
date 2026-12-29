@@ -191,6 +191,7 @@ const (
 	kindChoice
 	kindSlider
 	kindKey
+	kindInfo // nothing to press: keys that can't be rebound
 )
 
 // settingItem is one row of a Settings tab. Which fields are used depends on kind.
@@ -209,6 +210,7 @@ type settingItem struct {
 	format  func(float64) string     // kindSlider value text
 
 	action Action // kindKey
+	text   string // kindInfo
 }
 
 // choiceOf builds a kindChoice item over a string field.
@@ -234,6 +236,7 @@ func settingItems(tab settingsTab) []settingItem {
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
 			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
+			{label: "Keep north up", kind: kindToggle, note: "off: the camera can cross the poles", flag: func(s *Settings) *bool { return &s.General.NorthUp }},
 			{label: "UI scale", kind: kindSlider, note: "saved, not applied yet", val: func(s *Settings) *float64 { return &s.General.UIScale },
 				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
 		}
@@ -272,7 +275,10 @@ func settingItems(tab settingsTab) []settingItem {
 		for i, d := range actionDefs {
 			out[i] = settingItem{label: d.label, kind: kindKey, action: d.act}
 		}
-		return out
+		return append(out,
+			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0"},
+			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + 1 to 0  /  " + altName() + " + 1 to 0"},
+		)
 	case tabGameplay:
 		return []settingItem{
 			choiceOf("Health bars", "", []string{"Always", "Damaged only", "Selected only"},
@@ -358,6 +364,8 @@ func (it settingItem) value(s *Settings, keys ActionMap) string {
 		return it.format(*it.val(s))
 	case kindKey:
 		return keyName(keys.Key(it.action))
+	case kindInfo:
+		return it.text
 	}
 	return ""
 }
@@ -374,6 +382,9 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 	if k := keys.Key(a); isLetter(k) && a != ActConfirm { // which only acts where no menu does
 		letter := keyRune(k)
 		for _, d := range catalog {
+			if a == ActRepeat && !factoryBuilds(d.ID, catalog) { // it only acts on factories, and their menus come first
+				continue
+			}
 			if d.Hotkey != "" && []rune(d.Hotkey)[0] == letter && (a != ActSpecial || d.Hotkey != specialLetter && besideSpecial(d.ID, catalog)) {
 				names = append(names, "building "+d.Name)
 				break // one is enough to see why
@@ -384,6 +395,13 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 		return ""
 	}
 	return "conflicts with " + strings.Join(names, ", ")
+}
+
+// factoryBuilds reports whether a structure builds id.
+func factoryBuilds(id protocol.DefID, catalog []protocol.DefInfo) bool {
+	return slices.ContainsFunc(catalog, func(d protocol.DefInfo) bool {
+		return d.Kind == protocol.DefStructure && slices.Contains(d.Builds, id)
+	})
 }
 
 // besideSpecial reports whether something with a special weapon builds id. What
@@ -417,7 +435,7 @@ func resetTab(s *Settings, tab settingsTab) {
 // Settings panel geometry, in pixels.
 const (
 	setPanelW     = 880
-	setPanelH     = 700 // 13 Controls rows since G14
+	setPanelH     = 740 // 19 Controls rows
 	setTabH       = 34
 	setRowH       = 32
 	setRowGap     = 4

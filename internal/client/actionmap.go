@@ -15,6 +15,7 @@ import (
 // Keys are raylib key codes. Build-menu and factory letters are not in this
 // table: they come from the catalog's Hotkey fields (hud.go, resolveKey) and
 // are data, not fixed bindings. Shift is a click/queue modifier, not an action.
+// The number row belongs to unit groups and camera spots (bookmarks.go).
 //
 // Adding an action (e.g. G9 "Delete structure" on Delete/Backspace):
 //  1. add an Action constant before numActions,
@@ -43,6 +44,8 @@ const (
 	ActPatrol    // the next press-and-drag on the ground is a patrol (G14)
 	ActSpecial   // the next click fires the special weapon there (R3)
 	ActReclaim   // the next press-and-drag on the ground is a circle to reclaim (R6)
+	ActRepeat    // the selected factories build their queue over and over, or stop doing so
+	ActCommander // the camera goes back to the commander, as at the start of a match
 	numActions
 )
 
@@ -66,10 +69,12 @@ var actionDefs = []actionDef{
 	{ActPatrol, "patrol", "Patrol", rl.KeyP, false},
 	{ActReclaim, "reclaim", "Reclaim", rl.KeyC, false},
 	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
+	{ActRepeat, "repeat", "Repeat factory queue", rl.KeyW, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},
 	{ActConfirm, "confirm", "Confirm dialog / restart", rl.KeyEnter, false},
 	{ActNextBody, "next_body", "Next planet", rl.KeyTab, true},
+	{ActCommander, "commander", "Camera back to commander", rl.KeyF1, true},
 	{ActCamLeft, "cam_left", "Camera orbit left", rl.KeyLeft, true},
 	{ActCamRight, "cam_right", "Camera orbit right", rl.KeyRight, true},
 	{ActCamUp, "cam_up", "Camera orbit up", rl.KeyUp, true},

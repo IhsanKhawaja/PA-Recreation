@@ -182,7 +182,7 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 	radius := a.bodyRadius(a.focus)
 	a.cam.Target = vec(a.bodyPos(a.focus, alpha))
 	if a.sys.on {
-		ctl.pan = true
+		ctl.pan, ctl.northUp = true, false
 		sc := &a.sys.cam
 		// The camera's own speeds scale with its distance to the target.
 		wheel := sc.Update(frame, sc.Dist/2, ctl)
@@ -195,6 +195,9 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 		}
 	} else {
 		a.cam.Update(frame, radius, ctl)
+		if ctl.northUp {
+			a.cam.Level(frame)
+		}
 		if nextSystemMode(false, a.cam.Dist, radius, 0, homeR) {
 			a.setSystemView(true)
 		}

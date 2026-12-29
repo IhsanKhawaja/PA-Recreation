@@ -227,6 +227,7 @@ type App struct {
 	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
 	iconMode   bool        // I1: zoomed out far enough that units draw as icons
 	input      inputState  // selection, drag box, attack-move mode
+	marks      bookmarks   // unit groups and camera spots (bookmarks.go)
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix // their instance transforms; reused
@@ -581,6 +582,7 @@ func (a *App) restart() {
 	a.acc = 0
 	a.pending = a.pending[:0]
 	a.input = inputState{}
+	a.marks = bookmarks{}
 	a.hoverUnit = -1
 	a.hoverGhost = -1
 	a.combat.fx = a.combat.fx[:0]
@@ -801,6 +803,7 @@ func (a *App) draw(alpha float64) {
 	a.drawArrival()       // hudraw.go: the menu's light fades
 	a.drawDeleteDialog()  // deletedialog.go
 	a.drawAlerts()        // alertsdraw.go (AL1)
+	a.drawMarkNote()      // bookmarks.go
 	a.drawLandingBanner() // landingdraw.go (G12)
 	a.drawHelpLine()      // helpline.go
 	a.drawGameOver()      // gameover.go: on top of the game

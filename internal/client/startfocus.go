@@ -33,8 +33,7 @@ func (a *App) FocusOwnCommander(sel bool) {
 	if u.Body != a.focus {
 		a.setFocus(u.Body)
 	}
-	a.cam.Dir = vec(u.Pos.Norm())
-	a.cam.orthonormalize()
+	a.lookAt(u.Pos)
 	if sel {
 		a.input.sel = selection{u.ID}
 	}

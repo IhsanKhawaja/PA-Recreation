@@ -688,3 +688,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-2): players whose routers don't allow a direct connection can't play by code without a meeting point. Asking the host's router to open a port (UPnP, NAT-PMP) would help some of them.
   - [x] **NET-3: Multiplayer on the main menu.** Create and join, a lobby with the setup screen's choices (premade and designed systems included), and the match itself: own fog of war, pausing for all, who left, losing the connection.
     - [ ] Follow-up (NET-3): teams and chat.
+
+- **Controls** (Ihsan, 2026-12-28: "Fix those 4 for now", with camera shortcuts and unit groups).
+  - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.
+    - [ ] Follow-up: one unit out of turn while repeating (PA: Ctrl + click puts it first and leaves it out of the loop).
+  - [x] An order given with Shift no longer leaves attack-move (or move, patrol, reclaim, Uber Cannon) armed after Shift comes up.
+  - [x] 👁 The camera stops at the poles with north up; Settings > General > Keep north up turns the old free camera on. F1: back to the commander.
+  - [x] Builders on their way to a metal spot stop when it turns out to be the enemy's, with an alert. A spot remembered as taken can't be ordered.
+  - [x] Camera spots: Shift + 1 to 0 saves, Alt + 1 to 0 goes back.
+  - [x] Unit groups: Ctrl or Cmd + 1 to 0 saves, 1 to 0 selects.
+    - [ ] Follow-up: these two can't be rebound yet.
+  - Also seen in that match, not done: bombers wipe out packed Lobbers while idle fighters look on; aircraft hover above the top of the screen; alerts and tooltips cover units and take clicks; the night side is very dark.

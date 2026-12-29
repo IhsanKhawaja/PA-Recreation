@@ -95,7 +95,7 @@ func TestAnyOrdersAreSafe(t *testing.T) {
 			var cmds []protocol.Command
 			for range 12 {
 				c := protocol.Command{
-					Player: protocol.PlayerID(rng.IntN(4)), Kind: protocol.CommandKind(rng.IntN(int(protocol.CmdSurrender) + 4)),
+					Player: protocol.PlayerID(rng.IntN(4)), Kind: protocol.CommandKind(rng.IntN(int(protocol.CmdLast) + 4)),
 					Target: protocol.EntityID(rng.IntN(220)), Body: protocol.BodyID(rng.IntN(4)),
 					Pos: mathx.V3(number(), number(), number()), Def: allDefs[rng.IntN(len(allDefs))],
 					Count: rng.IntN(1200) - 100, Append: rng.IntN(2) == 0, Radius: math.Abs(number()),
@@ -134,7 +134,7 @@ func TestAnyOrdersAreSafe(t *testing.T) {
 func TestOnlyOwnUnitsObey(t *testing.T) {
 	w := surrenderWorld(2, false)
 	theirs := w.Unit(w.Players[1].Commander)
-	for k := protocol.CmdMove; k < protocol.CmdSurrender; k++ {
+	for k := protocol.CmdMove; k <= protocol.CmdLast; k++ {
 		w.Step([]protocol.Command{{Player: 1, Kind: k, Units: []protocol.EntityID{theirs.ID}, Target: w.Players[0].Commander, Body: 1, Pos: theirs.Pos.Scale(-1), Def: "metal_extractor", Radius: 40}})
 		if len(theirs.Orders) != 0 || theirs.Health <= 0 {
 			t.Fatalf("command %d moved another player's unit: %+v", k, theirs.Orders)

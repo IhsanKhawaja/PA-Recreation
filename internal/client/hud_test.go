@@ -396,3 +396,17 @@ func TestHitRow(t *testing.T) {
 		t.Error("hitRow")
 	}
 }
+
+// A metal spot where an enemy extractor was last seen counts as taken, and the
+// ghost at the cursor says by whom.
+func TestPlaceOnRememberedSpot(t *testing.T) {
+	env, cat, X := octaPlanet(), testCatalog(), mathx.V3(1, 0, 0)
+	env.ghosts = []protocol.GhostState{{ID: 9, Def: "mex", Owner: 2, Body: 1, Pos: X.Scale(500), Built: 1}}
+	if p := env.place(cat["mex"], X.Scale(500), 1, 1, nil, cat); p.OK || p.Reason != "the enemy has this metal spot" {
+		t.Errorf("got %+v", p)
+	}
+	env.ghosts[0].Body = 2
+	if p := env.place(cat["mex"], X.Scale(500), 1, 1, nil, cat); !p.OK {
+		t.Errorf("one on another planet is in the way: %+v", p)
+	}
+}

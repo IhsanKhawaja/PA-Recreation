@@ -48,13 +48,17 @@ func (a *App) drawCommandPanel() {
 		x, w, h := (r.Min.X+r.Max.X)/2, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
 		p, col := paintDark, armorDim
 		switch {
-		case b.mode != modeNone && in.mode() == b.mode:
+		case b.on || b.mode != modeNone && in.mode() == b.mode:
 			p, col = paintHot, rl.White
 		case r.contains(mouse):
 			p, col = paintSteel, rl.White
 		}
+		lamp := modeColor(b.mode)
+		if b.on {
+			lamp = selectColor
+		}
 		armorPlate(r, shapeCut, p, 12, 6, rl.White)
-		armorLamp(boxAt(r.Min.X+px(14), r.Min.Y+px(12), w-px(28), math.Max(3, px(8))), modeColor(b.mode))
+		armorLamp(boxAt(r.Min.X+px(14), r.Min.Y+px(12), w-px(28), math.Max(3, px(8))), lamp)
 		key, label := 50.0, r.Max.Y-px(24)
 		if h < px(120) {
 			key, label = 34, r.Max.Y-px(17)
@@ -83,7 +87,8 @@ func modeColor(m orderMode) rl.Color {
 
 // modeClick handles a left click on the world while an order mode is armed:
 // a move or attack-move to the ground point, or the start of a patrol drag.
-// Off the planet it cancels the mode. Shift keeps the mode armed (queueing).
+// Off the planet it cancels the mode. Shift keeps the mode armed while it is
+// down (queueing).
 func (a *App) modeClick(mouse screenPt, shift bool) {
 	in := &a.input
 	if in.mode() == modeSpecial && (a.hover.ok || a.hoverUnit >= 0) {
@@ -102,14 +107,14 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
 		kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, m == modeAttack, shift)
 		a.pending = append(a.pending, cmds...)
-		if kind != rcNone && !shift {
-			in.setMode(modeNone)
+		if kind != rcNone {
+			in.orderGiven(shift)
 		}
 	}
 }
 
 // fireSpecial orders the selection's special weapons to fire at what is under
-// the cursor (R3). Shift keeps the mode armed.
+// the cursor (R3). Shift keeps the mode armed while it is down.
 func (a *App) fireSpecial(shift bool) {
 	in := &a.input
 	var t *protocol.UnitState
@@ -126,9 +131,7 @@ func (a *App) fireSpecial(shift bool) {
 	} else if launching(in.sel, a.curr.Units, a.catalog) {
 		return // no missile goes there: stay armed, the hint says why
 	}
-	if !shift {
-		in.setMode(modeNone)
-	}
+	in.orderGiven(shift)
 }
 
 // drawSpecialReach paints how far the selection's special weapons reach while
@@ -182,7 +185,7 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 
 // givePatrol sends a patrol of (center, radius) for the selection, or a
 // reclaim order in reclaim mode. Shift
-// keeps patrol mode armed.
+// keeps the mode armed while it is down.
 func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64, shift bool) {
 	in := &a.input
 	give := patrolCommand
@@ -192,11 +195,7 @@ func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64
 	if cmd, ok := give(localPlayer, in.sel, a.curr.Units, a.catalog, body, center, radius, shift); ok {
 		a.pending = append(a.pending, cmd)
 	}
-	if shift {
-		in.patrol = patrolDrag{}
-	} else {
-		in.setMode(modeNone)
-	}
+	in.orderGiven(shift)
 }
 
 var patrolDecals decalBatch

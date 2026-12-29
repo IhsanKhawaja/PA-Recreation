@@ -77,7 +77,13 @@ func TestSettingItemsCoverEveryTab(t *testing.T) {
 			}
 		}
 	}
-	if n := len(settingItems(tabControls)); n != len(actionDefs) {
+	n := 0
+	for _, it := range settingItems(tabControls) {
+		if it.kind == kindKey {
+			n++
+		}
+	}
+	if n != len(actionDefs) {
 		t.Errorf("controls tab lists %d keybinds, want all %d", n, len(actionDefs))
 	}
 }

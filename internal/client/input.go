@@ -29,6 +29,7 @@ type inputState struct {
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	cmdPod      screenRect   // the plate they stand on
 	pods        []screenRect // every panel's plate, this frame: clicks on them stay there (the selection's is first)
+	queued      bool         // the armed order was given with shift: it stays armed until shift comes up
 	del         deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
 	roles       roles          // what the selection can build, this frame
@@ -92,7 +93,25 @@ func (in *inputState) setMode(m orderMode) {
 		in.placing, in.placeShown = "", false
 	}
 	in.moveMode, in.attackMode, in.patrolMode, in.reclaimMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeReclaim, m == modeSpecial
-	in.patrol = patrolDrag{}
+	in.patrol, in.queued = patrolDrag{}, false
+}
+
+// orderGiven is called when the armed order has been given. With shift down it
+// stays armed, for the next stop on the way, until shift comes up (shiftUp).
+func (in *inputState) orderGiven(shift bool) {
+	if !shift {
+		in.setMode(modeNone)
+		return
+	}
+	in.patrol, in.queued = patrolDrag{}, true
+}
+
+// shiftUp ends a mode that only shift kept armed. A click after that is a click
+// again, and not one more order.
+func (in *inputState) shiftUp() {
+	if in.queued && !in.patrol.on && !in.line.on { // what is being drawn is finished first
+		in.setMode(modeNone)
+	}
 }
 
 // shownSel is the selection to display: the drag preview while a box is being
@@ -196,6 +215,9 @@ func (a *App) handleInput(alpha float64) {
 	}
 
 	mouse, shift := mousePt(), shiftDown()
+	if !shift {
+		in.shiftUp()
+	}
 
 	// Keys go through the action map and the context keymap (hud.go). Esc
 	// and Tab were handled before this (menuKeys, pausemenudraw.go).
@@ -224,7 +246,7 @@ func (a *App) handleInput(alpha float64) {
 	in.placeShown = false
 	if info, ok := a.catalog[in.placing]; ok && a.hover.ok {
 		pm := a.hover.planet
-		env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
+		env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface, ghosts: a.curr.Ghosts}
 		in.place = env.place(info, a.hover.local, pm.body, localPlayer, a.curr.Units, a.catalog)
 		in.placeShown, in.placeBody = true, pm.body
 	}
@@ -352,8 +374,8 @@ func (a *App) handleInput(alpha float64) {
 				}
 			}
 			a.pending = append(a.pending, cmds...)
-			if kind != rcNone {
-				in.setMode(modeNone)
+			if kind != rcNone && in.mode() != modeNone {
+				in.orderGiven(shift)
 			}
 		}
 	}
@@ -399,6 +421,10 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(a.armed(modeReclaim))
 	case actSpecial:
 		in.setMode(a.armed(modeSpecial))
+	case actRepeat:
+		if cmd, ok := repeatCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {
+			a.pending = append(a.pending, cmd)
+		}
 	case actDelete:
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	case actPickStructure:

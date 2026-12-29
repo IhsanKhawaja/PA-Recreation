@@ -11,7 +11,7 @@ import (
 )
 
 func anyCommand(rng *rand.Rand) protocol.Command {
-	c := protocol.Command{Kind: protocol.CommandKind(1 + rng.IntN(int(protocol.CmdSurrender)))}
+	c := protocol.Command{Kind: protocol.CommandKind(1 + rng.IntN(int(protocol.CmdLast)))}
 	if rng.IntN(2) == 0 {
 		c.Target = protocol.EntityID(rng.Uint32())
 	}
@@ -82,7 +82,7 @@ func TestBadCommandsRefused(t *testing.T) {
 		"negative":   func(c *protocol.Command) { c.Count = -1 },
 		"twice":      func(c *protocol.Command) { c.Units = []protocol.EntityID{4, 4} },
 		"unit 0":     func(c *protocol.Command) { c.Units = []protocol.EntityID{0} },
-		"kind":       func(c *protocol.Command) { c.Kind = protocol.CmdSurrender + 1 },
+		"kind":       func(c *protocol.Command) { c.Kind = protocol.CmdLast + 1 },
 		"no kind":    func(c *protocol.Command) { c.Kind = 0 },
 		"long name":  func(c *protocol.Command) { c.Def = protocol.DefID(make([]byte, maxDef+1)) },
 		"too many units": func(c *protocol.Command) {

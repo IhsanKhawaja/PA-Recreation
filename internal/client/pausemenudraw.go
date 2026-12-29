@@ -48,6 +48,9 @@ func (a *App) menuKeys() {
 			a.captureKey(k)
 			continue
 		}
+		if a.numberKey(k) { // unit groups and camera spots (bookmarks.go)
+			continue
+		}
 		acts := a.keys.ActionsFor(k)
 		if a.textFocus() && !a.pause.open() { // letters are text there, whatever they are bound to
 			acts = nil
@@ -60,6 +63,8 @@ func (a *App) menuKeys() {
 			a.escape()
 		case slices.Contains(acts, ActNextBody) && !a.pause.open() && !a.menuOn(): // on the menu Tab moves widget focus
 			a.setFocus(nextFocus(a.focus, a.curr))
+		case slices.Contains(acts, ActCommander) && !a.pause.open() && !a.menuOn():
+			a.resetView()
 		default:
 			rest = append(rest, k)
 		}
@@ -132,14 +137,14 @@ func (a *App) captureKey(k int32) {
 // camControls is this frame's camera input; nothing while a menu is open.
 func (a *App) camControls(paused bool) camControls {
 	if paused {
-		return camControls{rotate: 1, zoom: 1}
+		return camControls{rotate: 1, zoom: 1, northUp: a.northUp()}
 	}
 	g := a.settings.General
 	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
 	return camControls{
 		left: down(ActCamLeft), right: down(ActCamRight), up: down(ActCamUp), down: down(ActCamDown),
 		mouse:  true,
-		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan,
+		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan, northUp: a.northUp(),
 	}
 }
 
@@ -374,6 +379,8 @@ func (a *App) drawSettings(sw, sh float64) {
 		case kindSlider:
 			uiTrack(r.Min.X, float64(mid), r.Max.X-r.Min.X, it.frac(&a.settings), false)
 			line(value, int32(r.Max.X)+18, 18, uiText(false))
+		case kindInfo:
+			line(value, int32(r.Min.X)+8, 18, uiText(true))
 		default:
 			st := keyState{hot: r.contains(mouse)}
 			if it.kind == kindKey && a.pause.capture == it.action {

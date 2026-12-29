@@ -5,6 +5,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // alertCat knows only what the tests need: other defs go by their ID.
@@ -135,5 +136,47 @@ func TestAlertExpiry(t *testing.T) {
 	tr.note(snap(2), snap(2+alertLife, au(5, 2, "tank", 100)), 1, alertCat)
 	if len(tr.active) != 0 {
 		t.Fatalf("banner should expire, have %d", len(tr.active))
+	}
+}
+
+// A builder's order that ends because the enemy is on the site says so, once.
+func TestAlertSiteTaken(t *testing.T) {
+	cat := map[protocol.DefID]protocol.DefInfo{
+		"fab": {ID: "fab", Name: "Fabricator", Kind: protocol.DefUnit},
+		"mex": {ID: "mex", Name: "Metal Extractor", Kind: protocol.DefStructure, Radius: 6, NeedsMetalSpot: true},
+	}
+	spot := mathx.V3(0, 500, 0)
+	mex := func(owner protocol.PlayerID) protocol.UnitState {
+		return protocol.UnitState{ID: 9, Def: "mex", Owner: owner, Body: 1, Pos: spot, Built: 1, Health: 1}
+	}
+	fab := protocol.UnitState{ID: 1, Def: "fab", Owner: 1, Body: 1, Built: 1, Health: 1}
+	busy := fab
+	busy.OrderQueue = []protocol.OrderState{{Kind: protocol.OrderMove, Body: 1, Pos: spot}, {Kind: protocol.OrderBuild, Body: 1, Pos: spot, Def: "mex"}}
+	shot := func(tick uint64, u ...protocol.UnitState) protocol.Snapshot {
+		return protocol.Snapshot{Tick: tick, Bodies: []protocol.BodyState{{ID: 1, Radius: 500}}, Units: u}
+	}
+	taken := func(prev, curr protocol.Snapshot) (n int) {
+		var tr alertTracker
+		for _, a := range tr.note(prev, curr, 1, cat) {
+			if a.Kind == alertTaken {
+				n++
+				if a.Pos != spot || a.Text != "Metal spot already taken by the enemy" {
+					t.Errorf("alert %+v", a)
+				}
+			}
+		}
+		return n
+	}
+	if n := taken(shot(10, busy), shot(11, fab, mex(2))); n != 1 {
+		t.Errorf("%d alerts when the enemy has the spot", n)
+	}
+	if n := taken(shot(10, busy), shot(11, fab)); n != 0 {
+		t.Error("the player took the order back, and it says the spot is taken")
+	}
+	if n := taken(shot(10, busy), shot(11, fab, mex(1))); n != 0 {
+		t.Error("another builder of ours has built it")
+	}
+	if n := taken(shot(10, busy), shot(11, busy, mex(2))); n != 0 {
+		t.Error("the order is still there")
 	}
 }

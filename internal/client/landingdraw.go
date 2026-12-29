@@ -27,8 +27,7 @@ func (a *App) focusZone() {
 	if z.Body != a.focus {
 		a.setFocus(z.Body)
 	}
-	a.cam.Dir = vec(z.Center.Norm())
-	a.cam.orthonormalize()
+	a.lookAt(z.Center)
 	a.cam.Dist = mathx.Clamp(landingView*a.bodyRadius(z.Body), a.cam.MinDist, a.cam.MaxDist)
 }
 
