@@ -220,6 +220,10 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 		rl.DrawRing(P(0, 0.85), u*1.2-grow/2, u*1.5+grow/2, 225, 315, 24, col)
 		rl.DrawRing(P(0, -0.85), u*1.2-grow/2, u*1.5+grow/2, 45, 135, 24, col)
 		dot(P(0, 0), 6)
+	case glyphWrench: // a cross in a ring: it heals
+		rl.DrawRing(P(0, 0), u*0.95-grow/2, u*1.2+grow/2, 0, 360, 24, col)
+		line(P(-0.55, 0), P(0.55, 0), 6)
+		line(P(0, -0.55), P(0, 0.55), 6)
 	case glyphBurst:
 		for i := range 4 {
 			a := float64(i) * math.Pi / 4

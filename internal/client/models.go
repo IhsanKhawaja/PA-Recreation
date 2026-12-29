@@ -114,6 +114,22 @@ func shift(dx float64, parts []modelPart) []modelPart {
 	return parts
 }
 
+// mender is a bot that heals: a wedge with a drum of wire on its back and arms
+// welders on each side.
+func mender(w float64, arms int) []modelPart {
+	out := cat(legs(box(colDark, v(w*0.62, 0.34, 0), v(w*0.5, 0.68, 0.3))), []modelPart{
+		box(colTeam, v(0, 1.02, 0.02), v(2*w, 0.52, 0.76)),
+		cyl(colGrey, v(-0.75*w, 1.12, -0.46), 0.27, 1.5*w).rotated(0, 0, -90),
+		box(colLight, v(0, 0.88, 0.42), v(1.3*w, 0.1, 0.06)),
+	})
+	for i := range arms {
+		z := 0.1 - 0.3*float64(i)
+		out = append(out, in(grpArm, pair(box(colGrey, v(w*1.4, 1.2, z+0.3), v(0.08, 0.08, 0.66)))...)...)
+		out = append(out, in(grpArm, pair(ballR(colBuild, v(w*1.2, 0.96, z+0.66), 0.08))...)...)
+	}
+	return out
+}
+
 // tripleGuns is two sets of three barrels side by side at height y, from z
 // and length long; a negative length points them astern.
 func tripleGuns(y, z, length float64) []modelPart {
@@ -1326,6 +1342,22 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpBarrel, pair(barrel(colDark, v(0.34, 0.7, 0.1), 0.05, 0.68))...),
 		pair(box(colPanel, v(1.16, 0.36, 0), v(0.56, 0.04, 0.4))),
 	),
+	"gas_rig": cat(
+		[]modelPart{
+			cyl(colTeam, v(0, 0.34, 0), 0.3, 0.52),
+			cyl(colGrey, v(0, 0.86, 0), 0.14, 0.3),
+			cyl(colDark, v(0, -1.2, 0), 0.08, 1.56),
+			box(colDark, v(0, 0.56, 0), v(1.1, 0.08, 0.08)).rotated(0, 45, 0),
+			box(colDark, v(0, 0.56, 0), v(1.1, 0.08, 0.08)).rotated(0, -45, 0),
+			box(colPanel, v(0, 0.62, 0.95), v(0.36, 0.04, 0.7)),
+			box(colPanel, v(0, 0.62, -0.95), v(0.36, 0.04, 0.7)),
+		},
+		pair(cyl(colLight, v(0.52, 0.34, 0.52), 0.2, 0.5)),
+		pair(cyl(colLight, v(0.52, 0.34, -0.52), 0.2, 0.5)),
+		pair(box(colPanel, v(0.95, 0.62, 0), v(0.7, 0.04, 0.36))),
+	),
+	"fab_bot_combat":     mender(0.36, 1),
+	"fab_bot_combat_adv": mender(0.42, 2),
 	"orbital_railgun": cat(
 		[]modelPart{
 			box(colTeam, v(0, 0.45, -0.26), v(0.6, 0.34, 0.9)),

@@ -700,6 +700,8 @@ type DefInfo struct {
 	Upgrades       DefID   // the structure it may be built on top of, and replaces once finished
 	Becomes        DefID   // the unit this structure turns into once finished (a titan's frame)
 	CanTransfer    bool    // accepts CmdTransfer (Phase 3, added after the others)
+	NeedsGas       bool    // structure in orbit that must be over a gas giant
+	Tends          bool    // builder that heals what is damaged around it by itself
 	Lands          bool    // comes down as a builder where CmdTransfer sends it; the others stay in orbit
 	Carries        float64 // radius of the biggest land unit this transport carries, one at a time; 0 = it is none
 	Teleporter     bool    // links to another one with CmdLink; EnergyUse counts while it is linked

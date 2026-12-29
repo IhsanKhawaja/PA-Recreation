@@ -99,6 +99,11 @@ type Def struct {
 	EnergyPerMetal float64
 	Builds         []protocol.DefID // what this can build, in menu order
 
+	// Tends marks a builder that heals whatever is damaged within its build
+	// range by itself, standing or walking, whenever it has nothing else to do
+	// (sim/repair.go): PA's combat fabricators.
+	Tends bool
+
 	Advanced bool // the second tier (T2): advanced factories, what they make, and what advanced fabricators build
 
 	Production protocol.Cost // resources produced per second once finished
@@ -116,6 +121,7 @@ type Def struct {
 	// one it is linked to. It uses EnergyUse only while it is linked.
 	Teleporter bool
 
+	NeedsGas       bool // structure in orbit that must be over a gas giant
 	NeedsMetalSpot bool // structure must be placed on a planet metal spot
 	// Upgrades is the structure this one may be built on top of, by the same
 	// owner. The old one works until the new one is finished, and is then gone.
@@ -370,6 +376,11 @@ const (
 	OrbitalPlatform protocol.DefID = "orbital_platform"
 	OrbitalRailgun  protocol.DefID = "orbital_railgun"
 	OrbitalWarship  protocol.DefID = "orbital_battleship"
+	GasRig          protocol.DefID = "gas_rig"
+
+	// The bots that heal the army (TT-5).
+	BotMender    protocol.DefID = "fab_bot_combat"
+	AdvBotMender protocol.DefID = "fab_bot_combat_adv"
 )
 
 // structureMenu is what the commander and every fabricator can build.
@@ -546,7 +557,7 @@ var All = []Def{
 		ID: BotFactory, Name: "Bot Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "o",
 		Radius: 14, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds:       []protocol.DefID{BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb},
+		Builds:       []protocol.DefID{BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
 		VisionRadius: 100,
 	},
 	{
@@ -625,7 +636,7 @@ var All = []Def{
 		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb},
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, AdvBotMender, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
 		VisionRadius: 110,
 	},
 	{
@@ -1186,7 +1197,7 @@ var All = []Def{
 		Chassis: protocol.ChassisOrbital, Hotkey: "f",
 		Radius: 6, MaxHealth: 100, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1300, 0),
 		BuildRate: 45, BuildRange: 30, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, MetalExtractor, Teleporter},
+		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, GasRig, MetalExtractor, Teleporter},
 		VisionRadius: 100 / orbitEyes,
 		CanTransfer:  true, TransferSpeed: transferStd,
 	},
@@ -1207,6 +1218,36 @@ var All = []Def{
 		Second:       Weapon{Damage: 100, Range: 80, Reload: 0.67, ProjectileSpeed: 400, TargetLayers: anyLayer},
 		SightRange:   195,
 		VisionRadius: 200 / orbitEyes,
+	},
+	// Jig: the only thing that makes metal on a gas giant. It goes up with a
+	// bang that takes the rigs around it along.
+	{
+		ID: GasRig, Name: "Gas Rig", Kind: structure, Layer: orbital,
+		Chassis: protocol.ChassisCylinder, Hotkey: "g",
+		Radius: 14, MaxHealth: 3000, Cost: cost(4000, 0),
+		NeedsGas:     true,
+		Production:   cost(30, 3750),
+		Blast:        Blast{Damage: 4000, Radius: 250, Full: 50},
+		VisionRadius: 120 / orbitEyes,
+	},
+
+	// PA's combat fabricators, Stitch and Mend: they go with the army and heal
+	// it, and build little besides.
+	{
+		ID: BotMender, Name: "Welder", Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "t",
+		Radius: 3.5, MaxHealth: 50, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(250, 0),
+		BuildRate: 30, BuildRange: 60, EnergyPerMetal: 13.3, Tends: true,
+		Builds:       []protocol.DefID{Teleporter},
+		VisionRadius: 100,
+	},
+	{
+		ID: AdvBotMender, Name: "Overhauler", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "g",
+		Radius: 5, MaxHealth: 350, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1000, 0),
+		BuildRate: 60, BuildRange: 75, EnergyPerMetal: 13.3, Tends: true,
+		Builds:       []protocol.DefID{DefenseTurret, AATurret, OrbitTurret, AdvAATurret, Radar, Teleporter, AntiNuke},
+		VisionRadius: 100,
 	},
 	// Artemis: a railgun that outranges everything else in orbit.
 	{
@@ -1278,7 +1319,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -1379,6 +1420,9 @@ func Validate() error {
 		}
 		if d.Kind == protocol.DefStructure && (d.TurnRate != 0 || d.ArriveDist != 0) {
 			return fmt.Errorf("%s: structures have no movement handling", d.ID)
+		}
+		if d.NeedsGas && (d.Kind != protocol.DefStructure || d.Layer != protocol.LayerOrbital) || d.Tends && (d.Kind != protocol.DefUnit || d.BuildRate <= 0) {
+			return fmt.Errorf("%s: only structures in orbit float over gas, and only builders tend", d.ID)
 		}
 		if err := checkShape(d); err != nil {
 			return err

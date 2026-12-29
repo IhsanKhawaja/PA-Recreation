@@ -212,11 +212,16 @@ func (w *World) updateBlasts() {
 			u.combat.blown = true
 			again = true
 			bl := &u.Def.Blast
-			w.splash(&defs.Weapon{Splash: bl.Damage, SplashRadius: bl.Radius, SplashFull: bl.Full, TargetLayers: blastLayers},
+			layers := blastLayers
+			if u.Layer == protocol.LayerOrbital {
+				layers = protocol.MaskOf(protocol.LayerOrbital)
+			}
+			w.splash(&defs.Weapon{Splash: bl.Damage, SplashRadius: bl.Radius, SplashFull: bl.Full, TargetLayers: layers},
 				u.Body, hitCenter(u), u, 0, u.Owner, u.ID)
 		}
 	}
 }
 
-// blastLayers: death explosions reach everything but orbit.
+// blastLayers: death explosions reach everything but orbit. Those up there reach
+// nothing else.
 var blastLayers = protocol.MaskOf(protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir)

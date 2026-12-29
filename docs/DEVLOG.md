@@ -1814,3 +1814,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Movement, combat, radar and economy took the new units from the table alone. A structure in orbit needed one rule: it and what is on the ground don't mind each other.
 - **What went wrong:** Every place that meets a structure had assumed ground. The computer opponent sent its laser satellites against an orbital factory they can't hit, and its army stood below one. A reviewer that only read the change found both; now the AI takes no notice of stations. It doesn't build any of this yet.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 04:40 — Bots that heal, and something to get from gas giants
+- **Session/branch:** sim/menders (cloud thread)
+- **What was built:** The Welder and the Overhauler, Titans' combat fabricators: they march with the army and heal whatever is damaged around them without being told. And the Gas Rig, which the planet designer's gas giants were waiting for.
+- **What worked:** Healing was already one field that says who is being healed this tick, apart from the orders, so doing it on the march took twenty lines.
+- **What went wrong:** The computer opponent picks its builder as the last thing in a factory's menu that builds, and would have ended up with Welders for a base. It leaves them out now; taking them along is left for later.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

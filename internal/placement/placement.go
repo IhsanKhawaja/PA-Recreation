@@ -28,13 +28,14 @@ type Def struct {
 	Radius         float64
 	Layer          protocol.Layer // LayerNaval goes on water, LayerOrbital anywhere above, everything else on land
 	NeedsMetalSpot bool
+	NeedsGas       bool           // in orbit, and only over a gas giant
 	Upgrades       protocol.DefID // it may stand on the owner's own finished structure of this def
 }
 
 // FromInfo takes a Def from a definition as the protocol publishes it.
 func FromInfo(d protocol.DefInfo) Def {
 	return Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
-		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades}
+		Layer: d.Layer, NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Upgrades: d.Upgrades}
 }
 
 // Terrain is one body's surface, as placement needs it.
@@ -43,6 +44,7 @@ type Terrain struct {
 	Cells      []mathx.Vec3 // unit direction per cell
 	Water      []bool       // per cell
 	Lava       bool         // what is in Water is no water: ships and shipyards can't be there either (PD-4)
+	Gas        bool         // a gas giant
 	Cliff      []bool       // per cell; nil means no cliffs. Land structures are refused on cliff cells
 	MetalSpots []int32      // cell indices, ascending
 	Loc        *geo.Locator // nearest-cell lookup over Cells
@@ -68,6 +70,7 @@ const (
 	NotStructure
 	NoDirection // the position is the body center
 	NeedsMetalSpot
+	NeedsGas
 	NeedsWater
 	NeedsLand
 	OnCliff
@@ -85,6 +88,8 @@ func (r Reason) String() string {
 		return "no site"
 	case NeedsMetalSpot:
 		return "must be on a metal spot"
+	case NeedsGas:
+		return "must be over a gas giant"
 	case NeedsWater:
 		return "must be on water"
 	case NeedsLand:
@@ -138,6 +143,9 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 			return Result{Dir: dir, Reason: NeedsMetalSpot}
 		}
 		dir = t.Cells[cell]
+	}
+	if def.NeedsGas && !t.Gas {
+		return Result{Dir: dir, Reason: NeedsGas}
 	}
 	orbit := def.Layer == protocol.LayerOrbital
 	if water := t.Water[cell]; !orbit && (water != (def.Layer == protocol.LayerNaval) || water && t.Lava) {
