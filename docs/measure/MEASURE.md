@@ -62,3 +62,43 @@ for q in high low; do for cam in army front close; do
   G -horde titans -horde-cam $cam -look $q -fog=false -horde-warm 12 -horde-nuke 3 -perf 20 -perf-out R/nuke-titans-$cam-$q.txt
 done; done
 ```
+
+## Units that move like the real thing
+
+Feet that stand, hulls that tilt, weight, 32 settings, and savings to pay for them. `A` is main at 47f9653, `B` is this
+branch; both as above, with settings file `S` (vsync off, no FPS cap, MSAA on, 1280x800, High). Results go to branch
+`measure-results/motion`, folder `docs/measure/results/motion/`, with a README that says which Mac and macOS.
+
+```sh
+git worktree add /tmp/orbitfall-main 47f9653
+(cd /tmp/orbitfall-main && go build -o /tmp/A ./cmd/game && go build -o /tmp/simA ./cmd/simbench)
+go build -o /tmp/B ./cmd/game && go build -o /tmp/simB ./cmd/simbench
+```
+
+Before and after, moving and fighting. 40 runs of 15 s, about 16 minutes. Target: no second under 60 FPS.
+
+```sh
+for g in A B; do for q in high low; do for run in {tiny,large,titans}:{army,front,close} colossi:army; do
+  k=${run%:*} cam=${run#*:}
+  /tmp/$g -mute -settings S -seed 5 -horde $k -horde-cam $cam -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/$g-$k-$cam-$q.txt
+done; done; done
+/tmp/simA -seed 5 -horde tiny,large,titans,colossi -ticks 800 > R/simA.txt
+/tmp/simB -seed 5 -horde tiny,large,titans,colossi -ticks 800 > R/simB.txt
+```
+
+What the settings are worth, 7 runs of 10 s:
+
+```sh
+b() { /tmp/B -mute -settings S -seed 5 -horde tiny -horde-cam front -look high -fog=false -horde-warm 8 -perf 10 -perf-out R/set-$1.txt -effects "$2"; }
+b all ""
+b motion-off  "legs=swing only,tilt=off,suspension=off,recoil=off,tracks=off,far_motion=near only"
+b shadows-basic "shadows=basic"
+b shadows-off "shadows=off"
+b picture-off "contact_shadows=off,glow=off,clouds=off,grass=off,smoothing=off"
+b effects-few "particles=few,smoke=thin,lights=off,dust=off,sparks=off,debris=off"
+b everything-off "legs=swing only,tilt=off,suspension=off,recoil=off,tracks=off,far_motion=near only,shadows=off,contact_shadows=off,glow=off,clouds=off,grass=off,smoothing=off,particles=few,smoke=thin,lights=off,dust=off,sparks=off,debris=off,pebbles=off,plants=near,wrecks=near,unit_detail=low"
+```
+
+If it is quick, record 10 s of `/tmp/B -settings S -demo-stage ledges` and `-demo-stage climb` (both with `-ai=false -fog=false
+-moon=false -clean`) from the screen: nobody has seen them move on a real graphics card.
+
