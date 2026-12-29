@@ -197,6 +197,9 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 			break
 		}
 		r := in.tabRows[i]
+		if r.contains(mouse) {
+			touch(r)
+		}
 		p, col := paintDark, armorDim
 		switch {
 		case i == in.tab:

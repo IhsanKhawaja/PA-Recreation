@@ -1,68 +1,63 @@
 package client
 
 import (
+	"math/rand/v2"
+	"runtime"
+	"slices"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// AU1: sound effects and ambient music, all synthesized at startup
-// (audiosynth.go). Audio is only opened for real play (Config.Audio); a
-// missing device just means silence.
+// AU1: sound effects (soundbank.go) and music (music.go), the raylib side.
+// Audio is only opened for real play (Config.Audio); a missing device just
+// means silence.
 
 const (
-	audioMaster = 0.5
-	audioMusic  = 0.25
-	audioSFX    = 0.35
+	audioMaster = 0.95
+	audioMusic  = 1.0
+	audioSFX    = 0.5
+	menuBattle  = 0.4 // the battle behind the main menu is quieter
 )
-
-type sfxID int
-
-const (
-	sfxFire sfxID = iota
-	sfxBoom
-	sfxPlaced
-	sfxFinished
-	sfxClick
-	sfxAck
-	sfxAlertInfo // AL1 cues
-	sfxAlertWarn
-	sfxAlertLost
-
-	sfxBolt // weapons (weaponsound.go); sfxFire is the smallest
-	sfxGun
-	sfxShell
-	sfxCannon
-	sfxMortar
-	sfxMissile
-	sfxBomb
-	sfxFlame
-	sfxLance
-	sfxUber
-	sfxStomp
-	sfxThunder
-	sfxBlast // and the death of something big
-	sfxGate  // a unit going through a teleporter
-	sfxCount
-)
-
-type sfx struct {
-	voices []rl.Sound // the sound and its aliases: playing one again would cut it short
-	next   int
-	limit  rateLimiter
-}
-
-// sfxVoices is how many times one sound can be heard at once.
-const sfxVoices = 4
 
 type audio struct {
 	ok     bool
-	music  rl.Sound
-	sfx    [sfxCount]sfx
-	clock  float64
+	mix    *mixer
+	sounds [sfxCount][][takeCopies]rl.Sound
+	loaded chan loadedTake // decoded in the background, nil once all are in
+	later  []lateCue
+	touch  touchSound // uisound.go
+
+	band   *conductor
+	music  [moods]musicStream
 	musicV float32
-	master float32 // last values pushed to raylib, to skip redundant calls
+	master float32 // last value pushed to raylib, to skip redundant calls
+}
+
+// loadedTake is a take that is ready for the sound device.
+type loadedTake struct {
+	id   sfxID
+	take int
+	wave rl.Wave
+}
+
+// lateCue is a sound that starts a moment later: snapshots come 20 times a
+// second, and sounds on that beat would tick like a clock.
+type lateCue struct {
+	id        sfxID
+	gain, pan float64
+	at        float64
+}
+
+// musicStream is a mood's piece, decoded bit by bit while it plays.
+type musicStream struct {
+	piece   int // in musicFiles
+	on      bool
+	playing bool
+	data    []byte // raylib reads from it as long as the stream is open
+	rl.Music
 }
 
 // audioLevels is the effective master and music volume for the settings:
@@ -81,52 +76,66 @@ func (a *App) applyVolumes() {
 		au.master = m
 		rl.SetMasterVolume(m)
 	}
-	if mu != au.musicV {
-		au.musicV = mu
-		rl.SetSoundVolume(au.music, mu)
-	}
+	au.musicV = mu
 }
 
-func loadSound(s []float64) rl.Sound {
-	w := rl.NewWave(uint32(len(s)), audioRate, 16, 1, pcm16(s))
-	return rl.LoadSoundFromWave(w)
-}
-
-// initAudio opens the device and synthesizes every sound. Safe to call
+// initAudio opens the device and starts to load the sounds. Safe to call
 // with no audio device: it leaves the audio disabled.
 func (a *App) initAudio() {
+	rl.SetAudioStreamBufferSizeDefault(8192) // the music goes on through 0.3 s without a frame
 	rl.InitAudioDevice()
 	if !rl.IsAudioDeviceReady() {
 		return
 	}
-	au := &a.audio
-	au.ok = true
-	set := a.settings.Audio
-	au.music = loadSound(synthPad(16))
-	au.master, au.musicV = audioLevels(set)
-	rl.SetMasterVolume(au.master)
-	rl.SetSoundVolume(au.music, au.musicV)
-	sounds := [sfxCount][]float64{
-		sfxBoom:     synthExplosion(0.9, 2),
-		sfxPlaced:   synthTone(0.15, 300, 450, 18, 0.1, 3),
-		sfxFinished: synthChime(0.5, 660, 990),
-		sfxClick:    synthTone(0.04, 1800, 1500, 80, 0, 4),
-		sfxAck:      synthTone(0.1, 500, 700, 25, 0, 5),
+	seed := rand.Uint64()
+	a.audio = audio{ok: true, mix: newMixer(seed), band: newConductor(seed), master: -1, loaded: decodeSounds()}
+	for id := range a.audio.sounds {
+		a.audio.sounds[id] = make([][takeCopies]rl.Sound, soundSpecs[id].takes)
+	}
+	a.applyVolumes()
+}
 
-		sfxAlertInfo: synthChime(0.4, 520, 780),
-		sfxAlertWarn: synthTone(0.2, 420, 360, 12, 0, 6),
-		sfxAlertLost: synthChime(0.5, 440, 330),
-		sfxGate:      synthWhoosh(0.7, 9),
-	}
-	limits := [sfxCount]int{sfxBoom: 3, sfxPlaced: 2, sfxFinished: 2, sfxClick: 3, sfxAck: 1, sfxAlertInfo: 1, sfxAlertWarn: 1, sfxAlertLost: 1, sfxGate: 2}
-	for id, v := range shotVoices {
-		sounds[id], limits[id] = synthShot(v, uint32(id)+7), 2
-	}
-	for i, s := range sounds {
-		snd := loadSound(s)
-		au.sfx[i] = sfx{voices: []rl.Sound{snd}, limit: rateLimiter{max: limits[i], window: 0.1}}
-		for range sfxVoices - 1 {
-			au.sfx[i].voices = append(au.sfx[i].voices, rl.LoadSoundAlias(snd))
+// decodeSounds unpacks every take, one after the other, beside the game's
+// start. Only the device's own work is left for the main thread.
+func decodeSounds() chan loadedTake {
+	out := make(chan loadedTake, 8)
+	go func() {
+		defer close(out)
+		for id := range sfxCount {
+			for take := range soundSpecs[id].takes {
+				data, err := soundFiles.ReadFile(takeFile(id, take))
+				if err != nil {
+					continue // TestSoundFiles makes sure that they are all there
+				}
+				w := rl.LoadWaveFromMemory(".ogg", data, int32(len(data)))
+				runtime.KeepAlive(data)
+				if w.FrameCount > 0 {
+					out <- loadedTake{id, take, w}
+				}
+			}
+		}
+	}()
+	return out
+}
+
+// takeLoaded hands the device up to n takes that are ready.
+func (au *audio) takeLoaded(n int) {
+	for ; n > 0 && au.loaded != nil; n-- {
+		select {
+		case l, more := <-au.loaded:
+			if !more {
+				au.loaded = nil
+				return
+			}
+			s := &au.sounds[l.id][l.take]
+			s[0] = rl.LoadSoundFromWave(l.wave)
+			for i := 1; i < takeCopies; i++ {
+				s[i] = rl.LoadSoundAlias(s[0])
+			}
+			au.mix.length[l.id][l.take] = float64(l.wave.FrameCount) / float64(l.wave.SampleRate)
+			rl.UnloadWave(l.wave)
+		default:
+			return
 		}
 	}
 }
@@ -136,54 +145,147 @@ func (a *App) closeAudio() {
 	if !au.ok {
 		return
 	}
-	for _, s := range au.sfx {
-		for _, v := range s.voices[1:] {
-			rl.UnloadSoundAlias(v)
+	for au.loaded != nil { // let the loader finish
+		l, more := <-au.loaded
+		if !more {
+			break
 		}
-		rl.UnloadSound(s.voices[0])
+		rl.UnloadWave(l.wave)
 	}
-	rl.UnloadSound(au.music)
+	for id := range au.sounds {
+		for take, s := range au.sounds[id] {
+			if au.mix.length[id][take] == 0 {
+				continue
+			}
+			for _, twin := range s[1:] {
+				rl.UnloadSoundAlias(twin)
+			}
+			rl.UnloadSound(s[0])
+		}
+	}
+	for m := range au.music {
+		au.music[m].close()
+	}
 	rl.CloseAudioDevice()
 	au.ok = false
 }
 
-// updateAudio advances the clock and keeps the music looping.
+func (s *musicStream) close() {
+	if s.on {
+		rl.UnloadMusicStream(s.Music)
+	}
+	*s = musicStream{}
+}
+
+// updateAudio advances the clock, starts what is due and keeps the music going.
 func (a *App) updateAudio(frame float64) {
 	au := &a.audio
 	if !au.ok {
 		return
 	}
-	au.clock += frame
+	au.mix.now += frame
 	a.applyVolumes()
-	if !rl.IsSoundPlaying(au.music) {
-		rl.PlaySound(au.music)
+	au.takeLoaded(4)
+	for _, l := range au.due() {
+		a.playAt(l.id, l.gain, l.pan)
+	}
+	if a.menuOn() {
+		au.band.peace()
+	}
+	au.band.step(frame)
+	for m := range au.music {
+		a.updateMusic(mood(m))
 	}
 }
 
-// play plays a sound at gain (0..1), if its rate limit allows.
-func (a *App) play(id sfxID, gain float64) {
+// due takes out the sounds whose moment has come.
+func (au *audio) due() []lateCue {
+	var now []lateCue
+	au.later = slices.DeleteFunc(au.later, func(l lateCue) bool {
+		if l.at <= au.mix.now {
+			now = append(now, l)
+			return true
+		}
+		return false
+	})
+	return now
+}
+
+// updateMusic brings mood m's stream in line with what the conductor wants.
+func (a *App) updateMusic(m mood) {
 	au := &a.audio
-	if !au.ok || gain < 0.02 {
+	d, s := &au.band.decks[m], &au.music[m]
+	if s.on && s.piece != d.piece {
+		s.close()
+	}
+	if d.piece < 0 || d.level == 0 || au.musicV == 0 {
+		if s.playing {
+			rl.PauseMusicStream(s.Music)
+			s.playing = false
+		}
 		return
 	}
-	s := &au.sfx[id]
-	if !s.limit.allow(au.clock) {
+	if !s.on {
+		data, err := soundFiles.ReadFile("sounds/" + musicFiles[m][d.piece] + ".ogg")
+		if err != nil {
+			return
+		}
+		*s = musicStream{piece: d.piece, on: true, data: data, Music: rl.LoadMusicStreamFromMemory(".ogg", data, int32(len(data)))}
+		s.Looping = false
+		rl.PlayMusicStream(s.Music)
+		s.playing = true
+	}
+	if !s.playing {
+		rl.ResumeMusicStream(s.Music)
+		s.playing = true
+	}
+	rl.SetMusicVolume(s.Music, au.musicV*float32(d.level*d.level*(3-2*d.level)))
+	rl.UpdateMusicStream(s.Music)
+	if !rl.IsMusicStreamPlaying(s.Music) {
+		s.close()
+		au.band.ended(m)
+	}
+}
+
+// play plays a sound of the interface at gain (0..1), if there is room for it.
+func (a *App) play(id sfxID, gain float64) { a.playAt(id, gain, 0) }
+
+// playAt is play with the sound to the left (-1) or right (1).
+func (a *App) playAt(id sfxID, gain, pan float64) {
+	au := &a.audio
+	if !au.ok {
 		return
 	}
-	v := s.voices[s.next]
-	s.next = (s.next + 1) % len(s.voices)
-	rl.SetSoundVolume(v, float32(audioSFX*a.settings.Audio.Effects*gain))
-	rl.PlaySound(v)
+	c, stop, ok := au.mix.ask(id, gain, pan)
+	if !ok {
+		return
+	}
+	if stop != nil {
+		rl.StopSound(au.sounds[stop.id][stop.take][stop.twin])
+	}
+	if len(au.sounds[c.id]) == 0 { // a test without a device
+		return
+	}
+	s := au.sounds[c.id][c.take][c.twin]
+	rl.SetSoundVolume(s, float32(audioSFX*a.settings.Audio.Effects*c.gain))
+	rl.SetSoundPitch(s, float32(c.pitch))
+	rl.SetSoundPan(s, float32(c.pan))
+	rl.PlaySound(s)
 }
 
 // snapshotSounds is how loud each sound should play for one snapshot: of all
 // that happened at once only the loudest is heard, so a battle of a thousand
 // units asks for no more than one of far fewer.
-type snapshotSounds [sfxCount]float64
+type snapshotSounds [sfxCount]struct{ gain, dist, pan float64 }
 
 // hear notes a sound at world position pos, quieter the further it is from cam.
-func (l *snapshotSounds) hear(id sfxID, gain float64, pos, cam mathx.Vec3, radius float64) {
-	l[id] = max(l[id], gain*distanceGain(pos.Dist(cam), radius))
+func (l *snapshotSounds) hear(id sfxID, gain float64, pos mathx.Vec3, cam camView, radius float64) {
+	to := pos.Sub(cam.Pos)
+	dist := to.Len()
+	if s := &l[id]; gain*distanceGain(dist, radius) > s.gain*distanceGain(s.dist, radius) {
+		s.gain, s.dist = gain, dist
+		s.pan = 0.6 * to.Dot(cam.Forward.Cross(cam.Up)) / max(dist, 1)
+	}
 }
 
 // audioSnapshot triggers sounds from the difference between two snapshots.
@@ -192,16 +294,25 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 		return
 	}
 	var loud snapshotSounds
-	cam, origin, radius := a.camView().Pos, a.bodyPos(a.focus, 1), a.bodyRadius(a.focus)
+	cam, origin, radius := a.camView(), a.bodyPos(a.focus, 1), a.bodyRadius(a.focus)
+	shots, deaths := 0, 0
 	hear := func(id sfxID, gain float64, body protocol.BodyID, pos mathx.Vec3) {
 		if body == a.focus {
 			loud.hear(id, gain, origin.Add(pos), cam, radius)
 		}
 	}
 	defer func() {
-		for id, gain := range loud {
-			a.play(sfxID(id), gain) // drops the silent ones
+		mix, scale := a.audio.mix, 1.0
+		if a.menuOn() {
+			scale = menuBattle
 		}
+		for id, l := range loud {
+			if l.gain > 0 {
+				id, gain := mix.heardFrom(sfxID(id), l.gain, l.dist, radius)
+				a.audio.later = append(a.audio.later, lateCue{id, scale * gain, l.pan, mix.now + 0.05*mix.rng.Float64()})
+			}
+		}
+		a.audio.band.fight(shots, deaths)
 	}()
 	var maxPrev protocol.ProjectileID
 	for _, p := range prev.Projectiles {
@@ -217,11 +328,12 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			}
 			id, gain := fireSound(style, p.Special)
 			hear(id, gain, p.Body, p.Pos)
+			shots++
 		}
 	}
 	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
 		if g, ok := a.ground(p.Body, p.Pos); ok && p.Body == a.focus && isNuke(&p, a.catalog) && p.Pos.Len()-g < nukeLow {
-			hear(sfxBlast, 1, p.Body, p.Pos)
+			hear(sfxNuke, 1, p.Body, p.Pos)
 		}
 	})
 	// Units are listed in ID order, so a merge walk finds removed, new and
@@ -232,6 +344,7 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
 			if u := prev.Units[i]; u.Body == a.focus && a.died(&u, curr) {
 				hear(boomSound(a.catalog[u.Def]), 1, u.Body, u.Pos)
+				deaths++
 			}
 			i++
 		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
