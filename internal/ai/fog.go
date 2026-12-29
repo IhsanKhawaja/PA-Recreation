@@ -86,6 +86,7 @@ func (p *Player) remember(s protocol.Snapshot, commander *protocol.UnitState) {
 type eye struct {
 	pos   mathx.Vec3
 	reach float64 // lookFrac of its vision
+	scout bool
 }
 
 // openEyes lists the AI's units on its body, once per Think: the checks below
@@ -98,7 +99,7 @@ func (p *Player) openEyes(s protocol.Snapshot) {
 			continue
 		}
 		if d := defs.Get(u.Def); d != nil {
-			p.eyes = append(p.eyes, eye{u.Pos, float64(lookFrac * d.Vision())})
+			p.eyes = append(p.eyes, eye{u.Pos, float64(lookFrac * d.Vision()), isScout(d)})
 		}
 	}
 }
