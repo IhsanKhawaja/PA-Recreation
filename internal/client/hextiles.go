@@ -126,6 +126,8 @@ func cellColors(td *protocol.TerrainData) [][3]uint8 {
 func kindColor(td *protocol.TerrainData, i int, col mathx.Vec3) mathx.Vec3 {
 	cliff := td.Cliff != nil && td.Cliff[i]
 	switch k := td.Look.Kind; {
+	case td.Ground != nil && td.Ground[i] != td.Heights[i]: // a platform
+		return mathx.V3(118, 128, 142)
 	case k == protocol.KindMoon && !td.Water[i]:
 		return moonLand(col)
 	case k == protocol.KindVolcano && td.Water[i]:
