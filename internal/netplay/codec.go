@@ -21,6 +21,7 @@ import (
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // What an order may hold. The game never comes near these by itself.
@@ -30,9 +31,11 @@ const (
 	maxCount  = 1000
 	maxCoord  = 1e6 // of a position
 	maxRadius = 1e5
+	maxFacing = 1 + 1e-9 // of a coordinate of a direction
 )
 
-// Fields of an order that are there; the others are zero.
+// Fields of an order that are there; the others are zero. They take two bytes,
+// the low one first.
 const (
 	hasTarget = 1 << iota
 	hasBody
@@ -42,6 +45,9 @@ const (
 	hasAppend
 	hasRadius
 	hasUnits
+	hasFacing
+
+	hasAll = 1<<iota - 1
 )
 
 var errShort = errors.New("netplay: message cut short")
@@ -49,10 +55,11 @@ var errShort = errors.New("netplay: message cut short")
 // appendCommand writes c without its Player, which the other side knows.
 func appendCommand(b []byte, c *protocol.Command) []byte {
 	at := len(b) + 1
-	b = append(b, byte(c.Kind), 0)
-	mark := func(f byte, on bool) bool {
+	b = append(b, byte(c.Kind), 0, 0)
+	mark := func(f uint16, on bool) bool {
 		if on {
-			b[at] |= f
+			b[at] |= byte(f)
+			b[at+1] |= byte(f >> 8)
 		}
 		return on
 	}
@@ -77,6 +84,11 @@ func appendCommand(b []byte, c *protocol.Command) []byte {
 	mark(hasAppend, c.Append)
 	if mark(hasRadius, c.Radius != 0) {
 		b = appendFloat(b, c.Radius)
+	}
+	if mark(hasFacing, c.Facing.X != 0 || c.Facing.Y != 0 || c.Facing.Z != 0) {
+		for _, v := range [3]float64{c.Facing.X, c.Facing.Y, c.Facing.Z} {
+			b = appendFloat(b, v)
+		}
 	}
 	if mark(hasUnits, len(c.Units) > 0) {
 		b = binary.AppendUvarint(b, uint64(len(c.Units)))
@@ -184,7 +196,11 @@ func (r *reader) done() error {
 // command reads what appendCommand wrote.
 func (r *reader) command() protocol.Command {
 	c := protocol.Command{Kind: protocol.CommandKind(r.byte())}
-	f := r.byte()
+	f := uint16(r.byte())
+	f |= uint16(r.byte()) << 8
+	if f > hasAll {
+		r.fail(errors.New("netplay: an order with something unknown in it"))
+	}
 	if c.Kind == protocol.CmdNone || c.Kind > protocol.CmdLast {
 		r.fail(fmt.Errorf("netplay: there is no order %d", c.Kind))
 	}
@@ -206,6 +222,9 @@ func (r *reader) command() protocol.Command {
 	c.Append = f&hasAppend != 0
 	if f&hasRadius != 0 {
 		c.Radius = r.float(0, maxRadius)
+	}
+	if f&hasFacing != 0 {
+		c.Facing.X, c.Facing.Y, c.Facing.Z = r.float(-maxFacing, maxFacing), r.float(-maxFacing, maxFacing), r.float(-maxFacing, maxFacing)
 	}
 	if f&hasUnits != 0 {
 		n := int(r.uint(maxUnits))
@@ -251,6 +270,12 @@ func tidy(c protocol.Command) (protocol.Command, bool) {
 		return c, false
 	}
 	c.Count = min(max(c.Count, 0), maxCount)
+	for _, v := range [3]float64{c.Facing.X, c.Facing.Y, c.Facing.Z} {
+		if !(math.Abs(v) <= maxFacing) {
+			c.Facing = mathx.Vec3{} // as if nobody had turned it
+			break
+		}
+	}
 	seen := make(map[protocol.EntityID]struct{}, len(c.Units))
 	var units []protocol.EntityID
 	for _, id := range c.Units {

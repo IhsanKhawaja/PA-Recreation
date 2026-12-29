@@ -306,7 +306,7 @@ func (a *App) beginOnline(begin netplay.Start) {
 	a.loadGame(o, td)
 	a.menu.reset(mmOff)
 	a.resetMenuView()
-	a.FocusOwnCommander(true)
+	a.startView(true)
 }
 
 // ---------------------------------------------------------------- the lobby

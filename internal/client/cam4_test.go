@@ -34,29 +34,10 @@ func TestBlendedCameraUsesSystemUp(t *testing.T) {
 	})
 }
 
-func TestMiddleDragNeverInverts(t *testing.T) {
-	orientations(func(c OrbitCamera) {
-		planet := NewOrbitCamera(100)
-		cam := blendCamera(planet.Camera3D(), c.Camera3D(), 1)
-		right := screenRight(cam)
-		before := c.Target
-		dragCamera(&c, 10, 0, 1, true)
-		// Dragging right grabs the world: the target moves left of the view.
-		if rl.Vector3DotProduct(rl.Vector3Subtract(c.Target, before), right) >= 0 {
-			t.Fatalf("pan right inverted at dir %+v", c.Dir)
-		}
-		before = c.Target
-		dragCamera(&c, 0, 10, 1, true)
-		if rl.Vector3DotProduct(rl.Vector3Subtract(c.Target, before), cam.Up) <= 0 {
-			t.Fatalf("pan down inverted at dir %+v", c.Dir)
-		}
-	})
-}
-
 func TestRightDragRotatesConsistently(t *testing.T) {
 	orientations(func(c OrbitCamera) {
 		right, dir := c.Right(), c.Dir
-		dragCamera(&c, 20, 0, 0.005, false)
+		c.Orbit(20*rotDragRate, 0)
 		// The camera moved toward screen-left, so the world turned right.
 		if rl.Vector3DotProduct(rl.Vector3Subtract(c.Dir, dir), right) >= 0 {
 			t.Fatalf("rotate right inverted at dir %+v", dir)

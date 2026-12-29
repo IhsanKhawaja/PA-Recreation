@@ -27,7 +27,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 	s.General.CamRotateSpeed = 2.5
 	s.General.InvertZoom = true
 	s.General.EdgePan = true
-	s.Graphics.Fullscreen = true
+	s.Graphics.WindowMode = borderless
 	s.Graphics.Resolution = "1920x1080"
 	s.Graphics.FPSCap = 0
 	s.Graphics.VSync = false

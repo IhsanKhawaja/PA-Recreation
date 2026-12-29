@@ -122,6 +122,9 @@ type landing struct {
 // must be land). A water cursor snaps to the nearest land cell within
 // landSnapDist, so the order isn't silently dropped.
 func (e placeEnv) transferLanding(cursor mathx.Vec3) landing {
+	if e.td.Look.Kind.Gas() {
+		return landing{Pos: cursor, Reason: "a gas giant has no ground"}
+	}
 	dir := cursor.Norm()
 	if !e.td.Water[e.loc.Nearest(dir)] {
 		return landing{Pos: cursor, OK: true}
@@ -136,16 +139,24 @@ func (e placeEnv) transferLanding(cursor mathx.Vec3) landing {
 		}
 	}
 	if best < 0 || bestA*e.td.Radius > landSnapDist {
-		return landing{Pos: cursor, Reason: "landers can't land on water"}
+		return landing{Pos: cursor, Reason: "landers can't land on " + seaName(e.td.Look.Kind) + ", and no shore is near"}
 	}
 	return landing{Pos: e.td.Cells[best].Scale(e.surface[best]), OK: true, Snapped: true}
+}
+
+// seaName is what the low ground of a planet of kind k is full of.
+func seaName(k protocol.PlanetKind) string {
+	if k == protocol.KindVolcano {
+		return "lava"
+	}
+	return "water"
 }
 
 // landingHint is the cursor text for a transfer preview of n units.
 func landingHint(l landing, n int) string {
 	switch {
 	case !l.OK:
-		return "can't land here: " + l.Reason + " (no shore within reach)"
+		return "can't land here: " + l.Reason
 	case l.Snapped:
 		return fmt.Sprintf("right-click: land %d on the nearest shore (water under cursor)", n)
 	}

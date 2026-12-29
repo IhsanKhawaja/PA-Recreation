@@ -498,6 +498,11 @@ func (r *lookRenderer) flushUnitDepth(i int) {
 // panel icons, and with holo set placement previews, queued buildings and
 // remembered enemy structures, which show as light in color col.
 func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame affine, col rl.Color, holo bool) bool {
+	return r.drawMany(def, c, []affine{frame}, col, holo)
+}
+
+// drawMany is drawNow for several of the same model, in no more draws than one.
+func (r *lookRenderer) drawMany(def protocol.DefID, c protocol.Chassis, frames []affine, col rl.Color, holo bool) bool {
 	u := r.unitOf(def, c)
 	if u == nil {
 		return false
@@ -505,17 +510,19 @@ func (r *lookRenderer) drawNow(def protocol.DefID, c protocol.Chassis, frame aff
 	r.setPlain(0)
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
 	l := r.level(u, lookgen.LOD1)
-	st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, false)
 	for i := range l.groups {
 		if g := &l.groups[i]; g.g <= lookgen.Belt {
 			r.scratch = r.scratch[:0]
-			u.each(g.g, frame, nil, st, func(f affine) {
-				m := toMatrix(f)
-				if holo {
-					m.M3 = 50 // nothing is built yet
-				}
-				r.scratch = append(r.scratch, m)
-			})
+			for _, frame := range frames {
+				st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, false)
+				u.each(g.g, frame, nil, st, func(f affine) {
+					m := toMatrix(f)
+					if holo {
+						m.M3 = 50 // nothing is built yet
+					}
+					r.scratch = append(r.scratch, m)
+				})
+			}
 			r.drawInstanced(&g.mesh, r.unit.mat.Material, r.scratch)
 		}
 	}

@@ -80,41 +80,6 @@ func (a *App) factoryHead() []string {
 	return factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, missilesReady(ro.factories, a.curr.Units, a.catalog), ro.factory.Magazine)
 }
 
-// drawPlacementGhost draws the structure being placed (3D pass).
-func (a *App) drawPlacementGhost(alpha float64) {
-	in := &a.input
-	info, ok := a.catalog[in.placing]
-	if !ok || !in.placeShown {
-		return
-	}
-	col := ghostOK
-	if !in.place.OK {
-		col = ghostBad
-	}
-	up := in.place.Pos.Norm()
-	ground := a.bodyPos(in.placeBody, alpha).Add(a.liftLocal(in.placeBody, in.place.Pos))
-	solid := col
-	solid.A = 255
-	b := &placeDecals // first, to show through the ghost
-	b.reset()
-	cam := a.camView().Pos
-	b.ring(a.surfaceOf(in.placeBody), a.bodyPos(in.placeBody, alpha), in.place.Pos, info.Radius, decalWidth(cam.Dist(ground), selectRingPx, selectRingMinW), 48, solid)
-	b.draw(cam)
-	frame := modelFrame(ground, up, mathx.Vec3{}, info.Radius, 1)
-	if a.lookOn() && a.look.drawNow(in.placing, info.Chassis, frame, solid, true) {
-		return
-	}
-	placeHolo.reset()
-	placeHolo.add(modelOf(in.placing, info.Chassis), frame)
-	col.A = holoAlpha
-	placeHolo.flushTint(a.unitR, col, holoEmissive)
-}
-
-var placeHolo holoBatch
-
-// placeDecals holds the rings under what is being placed or landed.
-var placeDecals decalBatch
-
 // drawHUD draws the resource gauges, selection panel, build menu, factory
 // panel, order buttons and placement hint (2D pass).
 func (a *App) drawHUD() {
@@ -137,21 +102,8 @@ func (a *App) drawHUD() {
 	if d, r, rate, ok := a.hoveredTile(); ok {
 		a.drawTooltip(tooltipFor(a.tipInfo(d), rate), "", r)
 	}
-	defer a.flushTooltip() // last, so it sits above every other HUD element
-	if info, ok := a.catalog[in.placing]; ok {
-		msg := "placing " + info.Name + ": left-click build (shift = keep placing), right-click/Esc cancel"
-		col := armorText
-		if in.placeShown && in.place.Assist {
-			msg = "assist: left-click to help build this " + info.Name
-		}
-		if in.placeShown && !in.place.OK {
-			msg = "can't build here: " + in.place.Reason
-			col = warnCol
-		}
-		x := min(int32(mouse.X)+18, int32(rl.GetScreenWidth())-measureText(msg, 16)-8)
-		y := min(int32(mouse.Y)+18, int32(hudBottom())-24)
-		shadowText(faceBody, msg, x, y, 16, col)
-	}
+	defer a.flushTooltip()   // last, so it sits above every other HUD element
+	a.drawPlacingHint(mouse) // buildlinedraw.go
 }
 
 // hudInTime is how long the plates of the match screen take to come in when a

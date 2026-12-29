@@ -283,16 +283,23 @@ func (e placeEnv) place(info protocol.DefInfo, cursor mathx.Vec3, body protocol.
 			break
 		}
 	}
-	r := rules.Check(e.terrain(), rules.FromInfo(info), owner, dir, e.structures(body, units, catalog))
+	p := placement{Pos: pos}
+	p.judge(rules.Check(e.terrain(), rules.FromInfo(info), owner, dir, e.structures(body, units, catalog)), info, owner, catalog)
+	return p
+}
+
+// judge takes over what the placement rules say about p's site.
+func (p *placement) judge(r rules.Result, info protocol.DefInfo, owner protocol.PlayerID, catalog map[protocol.DefID]protocol.DefInfo) {
 	switch {
 	case r.OK:
-		return placement{Pos: pos, OK: true, Assist: r.Assist != 0}
+		p.OK, p.Assist = true, r.Assist != 0
 	case r.Reason == rules.Overlap && info.NeedsMetalSpot && r.Blocker.Owner != owner:
-		return placement{Pos: pos, Reason: "the enemy has this metal spot"}
+		p.Reason = "the enemy has this metal spot"
 	case r.Reason == rules.Overlap:
-		return placement{Pos: pos, Reason: "overlaps " + catalog[r.Blocker.Def].Name}
+		p.Reason = "overlaps " + catalog[r.Blocker.Def].Name
+	default:
+		p.Reason = r.Reason.String()
 	}
-	return placement{Pos: pos, Reason: r.Reason.String()}
 }
 
 // terrain is the body as the placement rules see it.

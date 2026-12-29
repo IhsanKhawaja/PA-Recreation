@@ -11,7 +11,7 @@ uniform vec3 camPos;
 uniform vec3 sunPos;      // system coordinates
 uniform float sunRadius;
 uniform vec3 planetPos;   // center of the body being lit
-uniform vec4 occluders[4]; // eclipses, as in litFS
+uniform vec4 occluders[6]; // eclipses, as in litFS
 uniform float occluderCount;
 uniform float ambient;    // night-side floor
 uniform float direct;     // 1 = write display color (previews, Low), 0 = write light (High)
