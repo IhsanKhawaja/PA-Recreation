@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
@@ -660,7 +661,7 @@ func Load(path string) (System, error) {
 
 // Find is the premade system called name, or the one saved at that path.
 func Find(name string) (System, error) {
-	for _, s := range premade {
+	for _, s := range Premade() {
 		if strings.EqualFold(s.Home.Name, name) {
 			return s, nil
 		}
@@ -699,7 +700,35 @@ func (s System) Save(path string) error {
 // Premade are the systems that come with the game, for matches of up to four:
 // new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
-	return slices.Clone(premade)
+	return append(slices.Clone(premade), fourForts())
+}
+
+// fourForts has a platform for every player to start on, with the same metal
+// around each: what the Place page of the designer is for.
+func fourForts() System {
+	s := System{Home: Spec{Name: "Four Forts", Seed: 2, Radius: 600, Water: 0.2, Relief: 0.06, Metal: 24, Kind: Earth, Knobs: Knobs{Trees: 0.2}}, Moons: 1, Moon: [MaxMoons]Moon{
+		{Kind: Metal, Seed: 91, Radius: 260, Relief: 0.02, Metal: 30, Knobs: Knobs{Rough: -1, Plateaus: 0.5, Ravines: 0.5}, Orbit: 2600, Tilt: 10}}}
+	at := mathx.V3(0.94, 0.3, 0).Norm()
+	north := mathx.V3(0, 1, 0).ProjectOnPlane(at).Norm()
+	east := north.Cross(at)
+	place := func(x, z float64, t Stamp) {
+		t.At = at.Add(east.Scale(x / s.Home.Radius)).Add(north.Scale(z / s.Home.Radius)).Norm()
+		for _, p := range Around(t.At, 4) {
+			t.At = p
+			s.Home.Stamps = s.Home.Stamps.With(t)
+		}
+	}
+	place(0, 0, Stamp{Tool: Flatten, Size: 200, Level: 1})
+	place(0, 0, Stamp{Tool: Hill, Size: 200, Level: 0.12})
+	place(0, 0, Stamp{Tool: Platform, Style: Ramps4, Size: 95, Level: -0.55})
+	place(0, 0, Stamp{Tool: Landing, Size: 40})
+	for _, m := range [][2]float64{{-55, 55}, {55, 55}, {55, -55}, {-55, -55}} {
+		place(m[0], m[1], Stamp{Tool: Deposit, Size: 20})
+		place(2.6*m[0], 2.6*m[1], Stamp{Tool: Trees, Size: 45, Level: 0.6})
+	}
+	place(230, 60, Stamp{Tool: Platform, Style: PlateRound | Ramps2, Size: 45, Level: -0.3})
+	place(230, 60, Stamp{Tool: Deposit, Size: 20})
+	return s
 }
 
 var premade = []System{

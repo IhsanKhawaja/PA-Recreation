@@ -1758,3 +1758,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Everything new is zero in the old planets, so the state hashes of the usual match, of four worlds and of a premade system are the same as before. The computer players finished all of 56 matches on the seven types that can be a start planet.
 - **What went wrong:** With the usual flight speed a lander would have needed a quarter of an hour to a world beyond a gas giant, so far flights are faster now. The first gas giants had ragged grey stains: the shadows of clouds that aren't there. A metal planet's lights came out as nested squares until they were a single thin line.
 - **How I steered / corrected the agent:** Ihsan asked for procedural terrain, more types of planets, a choice of what orbits what and bigger sliders, and to work through the night without major visual changes.
+
+## 2026-12-29 03:20 — Placing hills, platforms and trees
+- **Session/branch:** sim/planet-stamps (cloud thread)
+- **What was built:** A Place page in the planet designer: twelve tools that put hills, craters, platforms with ramps, trees, metal and starts on the planet with the mouse, on one, two or four sides at once. What is placed is saved with the planet and sent to the other players. Four Forts, a premade system, has a platform for everybody to start on.
+- **What worked:** Each placed thing is eight bytes in a string, so a planet stays a plain value: undo, saving, comparing and the message to the other players needed no code for it. The platforms are drawn over the untouched ground, so their edges are straight although the simulation's cells are twelve units wide. The computer players built on them and marched over the ramps without being told.
+- **What went wrong:** A levelled cliff stayed a cliff when its own height was the one the ground was levelled to. A metal spot ended up on a ramp.
+- **How I steered / corrected the agent:** Ihsan asked to customize planets by adding trees, platforms and the like.
