@@ -8,7 +8,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
-// Orbital transport orders. No new key. With transports selected, a right-click
+// Transport orders, for those in orbit and the Stork. No new key. With transports selected, a right-click
 // on an own land unit has them pick it up (several take the ones next to it as
 // well), one on the ground has them set down what they carry, and one on
 // another body flies there and sets it down there (transfer.go). A plain move
@@ -139,6 +139,9 @@ func carryCargo(views []unitView) {
 // cargoOf places v in transport c.
 func (c *unitView) cargoOf(v *unitView) {
 	at := c.ground.Add(c.up.Scale(cargoLift * c.info.Radius))
+	if c.info.Layer == protocol.LayerAir { // it hangs under an aircraft
+		at = c.ground.Add(c.up.Scale(0.5*c.info.Radius - 1.1*v.info.Radius))
+	}
 	info := v.info
 	st := v.state
 	st.Body = c.state.Body

@@ -1342,6 +1342,84 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpBarrel, pair(barrel(colDark, v(0.34, 0.7, 0.1), 0.05, 0.68))...),
 		pair(box(colPanel, v(1.16, 0.36, 0), v(0.56, 0.04, 0.4))),
 	),
+	// Stork: a spine between four fans, with clamps.
+	"air_transport": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.67, 0.05), v(0.34, 0.24, 1.4)),
+			box(colDark, v(0, 0.75, -0.8), v(0.1, 0.09, 0.4)),
+			box(colTeamDark, v(0, 0.92, -0.9), v(0.04, 0.32, 0.24)),
+			box(colDark, v(0, 0.65, 0.36), v(1.3, 0.07, 0.12)),
+			box(colDark, v(0, 0.65, -0.42), v(1.3, 0.07, 0.12)),
+		},
+		pair(cyl(colTeam, v(0.72, 0.63, 0.36), 0.29, 0.1)),
+		pair(cyl(colTeam, v(0.72, 0.63, -0.42), 0.29, 0.1)),
+		pair(box(colGrey, v(0.3, 0.32, 0.2), v(0.07, 0.3, 0.07))),
+		pair(box(colGrey, v(0.3, 0.32, -0.26), v(0.07, 0.3, 0.07))),
+		in(grpRotor, pair(box(colDark, v(0.72, 0.75, 0.36), v(0.5, 0.02, 0.08)))...),
+		in(grpRotor, pair(box(colDark, v(0.72, 0.75, -0.42), v(0.5, 0.02, 0.08)))...),
+	),
+	"solar_drone": cat(
+		[]modelPart{
+			cone(colTeam, v(0, 0.6, -0.4), 0.13, 1.1).rotated(90, 0, 0),
+			box(colDark, v(0, 0.63, -0.6), v(0.07, 0.06, 0.5)),
+		},
+		pair(box(colGrey, v(0.56, 0.64, 0), v(0.9, 0.03, 0.42)).rotated(0, 0, 4)),
+		pair(box(colDark, v(0.54, 0.67, 0), v(0.78, 0.02, 0.3)).rotated(0, 0, 4)),
+		pair(box(colTeam, v(1.06, 0.68, 0), v(0.05, 0.08, 0.42))),
+		in(grpBarrel, barrel(colDark, v(0, 0.5, 0.3), 0.03, 0.26)),
+	),
+	"strafer": cat(
+		[]modelPart{
+			cone(colTeam, v(0, 0.61, -0.5), 0.2, 1.5).rotated(90, 0, 0),
+			cyl(colDark, v(0, 0.64, -0.95), 0.16, 0.5).rotated(90, 0, 0),
+		},
+		pair(box(colTeam, v(0.5, 0.58, -0.02), v(0.8, 0.05, 0.4)).rotated(0, -38, 0)),
+		pair(wedge(colTeamDark, v(0.2, 0.86, -0.72), v(0.04, 0.34, 0.4))),
+		pair(box(colDark, v(0.3, 0.5, 0.08), v(0.13, 0.12, 0.44))),
+		in(grpBarrel, pair(barrel(colDark, v(0.3, 0.5, 0.27), 0.05, 0.42))...),
+	),
+	"bomber_missile": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.65, -0.15), v(0.9, 0.15, 0.9)),
+			wedge(colTeam, v(0, 0.65, 0.5), v(0.8, 0.14, 0.5)),
+			box(colTeamDark, v(0, 0.76, -0.1), v(0.42, 0.08, 0.7)),
+		},
+		pair(wedge(colTeam, v(0.72, 0.62, -0.32), v(0.05, 0.7, 0.6)).rotated(0, 0, -90)),
+		pair(cyl(colDark, v(0.2, 0.65, -0.8), 0.09, 0.4).rotated(90, 0, 0)),
+		in(grpBarrel, cyl(colGrey, v(0, 0.5, -0.34), 0.066, 0.82).rotated(90, 0, 0)),
+	),
+	"support_platform": cat(
+		[]modelPart{
+			cyl(colGrey, v(0, 0.52, 0), 0.46, 0.18),
+			cyl(colTeam, v(0, 0.7, 0), 0.32, 0.13),
+			cyl(colBuild, v(0, 0.57, 0), 0.47, 0.05),
+			cyl(colTeam, v(0, 0.62, -0.78), 0.24, 0.08),
+		},
+		pair(cyl(colTeam, v(0.675, 0.62, 0.39), 0.24, 0.08)),
+		in(grpRotor, box(colDark, v(0, 0.72, -0.78), v(0.42, 0.02, 0.07))),
+		in(grpRotor, pair(box(colDark, v(0.675, 0.72, 0.39), v(0.42, 0.02, 0.07)))...),
+		in(grpArm, pair(box(colDark, v(0.24, 0.34, 0.2), v(0.05, 0.3, 0.05)))...),
+		in(grpArm, pair(ballR(colBuild, v(0.2, 0.18, 0.24), 0.05))...),
+	),
+	"fab_barge": cat(
+		hull(colTeam, 1.1, 1.68, 0.22, 0.3),
+		[]modelPart{
+			box(colLight, v(0, 0.36, -0.55), v(0.5, 0.26, 0.42)),
+			cyl(colGrey, v(-0.21, 0.39, -0.06), 0.17, 0.42).rotated(0, 0, -90),
+		},
+		in(grpArm, pair(cyl(colTeamDark, v(0.42, 0.24, 0.12), 0.05, 0.4))...),
+		in(grpArm, pair(cyl(colTeamDark, v(0.42, 0.24, -0.3), 0.05, 0.4))...),
+		in(grpArm, pair(ballR(colBuild, v(0.42, 0.7, 0.3), 0.08))...),
+	),
+	"bot_missile": cat(
+		legs(box(colDark, v(0.3, 0.36, 0), v(0.24, 0.72, 0.36))),
+		[]modelPart{
+			box(colTeam, v(0, 0.98, -0.02), v(0.7, 0.4, 0.66)),
+			box(colGlow, v(0, 1.05, 0.33), v(0.34, 0.06, 0.03)),
+		},
+		in(grpBarrel, pair(cyl(colGrey, v(0.2, 1.24, -0.5), 0.085, 1.0).rotated(66, 0, 0))...),
+	),
+
 	// Rampart: a slab along Z with plates. Sentry Gun: a post with one gun.
 	"wall": {
 		box(colGrey, v(0, 0.55, 0), v(0.5, 1.1, 2.08)),

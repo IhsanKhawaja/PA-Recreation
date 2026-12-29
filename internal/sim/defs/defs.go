@@ -392,6 +392,15 @@ const (
 	VehicleFlak   protocol.DefID = "tank_flak"
 	VehicleNuke   protocol.DefID = "tank_nuke"
 	BotAdjutant   protocol.DefID = "support_commander"
+
+	// More aircraft, a repair barge and a missile bot (TT-7).
+	AirTransport protocol.DefID = "air_transport"
+	AirSolar     protocol.DefID = "solar_drone"
+	AirStrafer   protocol.DefID = "strafer"
+	AirMissile   protocol.DefID = "bomber_missile"
+	AirMender    protocol.DefID = "support_platform"
+	NavalMender  protocol.DefID = "fab_barge"
+	BotMissile   protocol.DefID = "bot_missile"
 )
 
 // structureMenu is what the commander and every fabricator can build.
@@ -582,14 +591,14 @@ var All = []Def{
 		ID: AirFactory, Name: "Air Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "i",
 		Radius: 15, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds:       []protocol.DefID{AirFabricator, AirFighter, AirBomber, AirScout},
+		Builds:       []protocol.DefID{AirFabricator, AirFighter, AirBomber, AirScout, AirTransport, AirSolar},
 		VisionRadius: 100,
 	},
 	{
 		ID: NavalFactory, Name: "Naval Factory", Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "n",
 		Radius: 16, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 20, EnergyPerMetal: 40,
-		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout},
+		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout, NavalMender},
 		VisionRadius: 100,
 	},
 
@@ -647,7 +656,7 @@ var All = []Def{
 		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, AdvBotMender, BotAdjutant, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotMissile, AdvBotMender, BotAdjutant, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
 		VisionRadius: 110,
 	},
 	{
@@ -662,14 +671,14 @@ var All = []Def{
 		ID: AdvAirFactory, Name: "Advanced Air Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvAirFabricator, AirGunship, AdvAirFighter, AdvAirBomber, AirFabricator, AirFighter, AirBomber, AirScout},
+		Builds:       []protocol.DefID{AdvAirFabricator, AirGunship, AdvAirFighter, AdvAirBomber, AirStrafer, AirMissile, AirMender, AirFabricator, AirFighter, AirBomber, AirScout, AirTransport, AirSolar},
 		VisionRadius: 100,
 	},
 	{
 		ID: AdvNavalFactory, Name: "Advanced Naval Factory", Advanced: true, Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 23, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 60, EnergyPerMetal: 29.2,
-		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout},
+		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout, NavalMender},
 		VisionRadius: 100,
 	},
 
@@ -1325,6 +1334,68 @@ var All = []Def{
 			Muzzle: Muzzle{Height: 7.4, Forward: 8.2, Side: 5.6}},
 		SightRange:   130,
 		VisionRadius: 150,
+	},
+	// Pelican: carries a land unit about its own planet.
+	{
+		ID: AirTransport, Name: "Stork", Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "v",
+		Radius: 5, MaxHealth: 120, Speed: 70, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(140, 0),
+		Carries: 10, VisionRadius: 70,
+	},
+	// Icarus: a flying power plant with a beam of two 20 damage hits every 3 s.
+	{
+		ID: AirSolar, Name: "Sunwing", Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "x",
+		Radius: 4, MaxHealth: 50, Speed: 50, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(150, 0),
+		Production:   cost(0, 175),
+		Weapon:       Weapon{Damage: 20, Range: 105, Reload: 3, Burst: 2, BurstGap: 0.1, ProjectileSpeed: 0, TargetLayers: airOnly, EnergyPerShot: 450, Muzzle: Muzzle{Height: 2, Forward: 2.2}},
+		SightRange:   120,
+		VisionRadius: 72, // 50 in PA, short of its own beam
+	},
+	// Horsefly: 240 a second at anything that isn't in orbit.
+	{
+		ID: AirStrafer, Name: "Shrike", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "z",
+		Radius: 6, MaxHealth: 1250, Speed: 70, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(1800, 0),
+		Weapon:       Weapon{Damage: 36, Range: 150, Reload: 0.15, ProjectileSpeed: 150, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 3, Forward: 4.2, Side: 1.8}},
+		SightRange:   200,
+		VisionRadius: 200,
+	},
+	// Hornet: a 1000 damage missile every 2.5 s from out of reach of most flak.
+	{
+		ID: AirMissile, Name: "Harrier", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "b",
+		Radius: 7, MaxHealth: 600, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(3200, 0),
+		Weapon:       Weapon{Damage: 1000, Range: 190, Reload: 2.5, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 3.4, Forward: 3.5}},
+		SightRange:   200,
+		VisionRadius: 200,
+	},
+	// Angel, without its beam against anti-air missiles: shots at aircraft
+	// aren't missiles that can be shot down here.
+	{
+		ID: AirMender, Name: "Guardian", Advanced: true, Kind: unit, Layer: air,
+		Chassis: protocol.ChassisCone, Hotkey: "n",
+		Radius: 7, MaxHealth: 1200, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(4000, 0),
+		BuildRate: 120, BuildRange: 120, EnergyPerMetal: 3.3, Tends: true,
+		VisionRadius: 200,
+	},
+	// Barnacle.
+	{
+		ID: NavalMender, Name: "Bosun", Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "g",
+		Radius: 7, MaxHealth: 500, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(550, 0),
+		BuildRate: 45, BuildRange: 65, EnergyPerMetal: 8.9, Tends: true,
+		Builds:       []protocol.DefID{Teleporter},
+		VisionRadius: 150,
+	},
+	// Bluehawk: 355 a second in tactical missiles.
+	{
+		ID: BotMissile, Name: "Trebuchet", Advanced: true, Kind: unit, Layer: land,
+		Chassis: protocol.ChassisSphere, Hotkey: "b",
+		Radius: 5, MaxHealth: 800, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(700, 0),
+		Weapon:       Weapon{Damage: 710, Range: 200, Reload: 2, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 7.6, Forward: 2.6, Side: 1}},
+		SightRange:   200,
+		VisionRadius: 120, // 100 in PA; as far as it shoots
 	},
 	// Artemis: a railgun that outranges everything else in orbit.
 	{
