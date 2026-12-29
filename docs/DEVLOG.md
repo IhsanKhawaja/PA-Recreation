@@ -1780,6 +1780,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** A levelled cliff stayed a cliff when its own height was the one the ground was levelled to. A metal spot ended up on a ramp.
 - **How I steered / corrected the agent:** Ihsan asked to customize planets by adding trees, platforms and the like.
 
+## 2026-12-29 03:00 — Aircraft in the picture, alerts that give way, moonlight
+- **Session/branch:** client/in-view (cloud thread)
+- **What was built:** The other three problems from the recorded match. Aircraft are drawn lower the closer the camera is, with their bombs and the missiles at them, so a raid shows over what it hits. Alerts turn clear over units and let clicks and box selections through, and tooltips look for the place that hides the fewest units. The night side has moonlight.
+- **What worked:** One staged raid (`-demo-stage aircover`, by day and with `-demo-stage-night`) showed the aircraft and the night, before and after, on all three qualities. A scripted hand on a real pointer tried the alerts and the tooltip.
+- **What went wrong:** The first moonlight was as bright as an overcast day. Less of it, blue, and with the ground's colors paled, reads as night. The night had been set by eye on the models, which are bright; grass came out nearly black, at 28% of its brightness by day on the screen, and is at 64% now (High).
+- **How I steered / corrected the agent:** Ihsan, for the night: do everything short of a major visual overhaul. Heights, ranges and hits are the same as before, and the camera is untouched.
+
 ## 2026-12-29 03:10 — Repair, the biggest gap to Titans
 - **Session/branch:** sim/repair (cloud thread)
 - **What was built:** Orbitfall was compared with Titans, rule by rule; what a player would miss first is that nothing could ever be repaired. Now builders heal units and buildings: a circle (comma), a right click on a damaged building, whatever they follow, and what they pass on patrol, where they finish sites and take wrecks too. The computer opponent heals its commander.

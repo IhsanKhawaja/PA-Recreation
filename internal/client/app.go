@@ -215,6 +215,7 @@ type App struct {
 	across     acrossCam      // staged missile shot (acrossstage.go)
 	lookCam    *rl.Camera3D   // overrides the camera in staged look shots
 	lift       camLift        // camground.go
+	low        lowAir         // lowair.go
 	lookStage  *lookStage
 	frameNo    int
 	perf       *perfMeter
@@ -224,6 +225,7 @@ type App struct {
 	alerts     alertTracker // AL1 (alerts.go)
 	trial      speedTrial   // first launch: which quality (firstquality.go)
 	pulses     []clickPulse // where the orders just given landed (clickpulse.go)
+	tipSpot    tipPlace     // tooltipdraw.go
 	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
 	audio      audio        // AU1 sound (audio.go)
 	settings   Settings     // player preferences (settings.go)
