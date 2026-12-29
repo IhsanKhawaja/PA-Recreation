@@ -594,7 +594,7 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 func (f *lookFX) cannonBlast(body protocol.BodyID, p, d, foot, up mathx.Vec3) {
 	defer f.as(rankMinor)()
 	f.add(puff{kind: fxFlash, body: body, p: p.Add(d.Scale(3)), s0: 9, s1: 15, life: 0.11, col: colHot, a: 1})
-	f.light(lamp{body: body, p: p.Add(d.Scale(4)), col: [3]float32{70 * colHot[0], 70 * colHot[1], 70 * colHot[2]}, reach: 75, life: 0.16})
+	f.light(lamp{body: body, p: p.Add(d.Scale(4)), col: [3]float32{42 * colHot[0], 42 * colHot[1], 42 * colHot[2]}, reach: 65, life: 0.16})
 	for i := range f.count(7) {
 		k := float64(i)
 		f.add(puff{kind: fxFire, body: body, p: p.Add(d.Scale(1.7 * k)), v: d.Scale(46 - 5*k).Add(f.ball().Scale(3)), s0: 2.2 + 0.25*k, s1: 5 - 0.35*k, life: f.span(0.16, 0.3), drag: 3, col: white3, a: 1})
