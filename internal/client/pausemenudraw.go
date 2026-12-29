@@ -307,6 +307,7 @@ func (a *App) drawPauseMenu() {
 	}
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	rl.DrawRectangle(0, 0, int32(sw), int32(sh), menuShade)
+	touched.on = false // what lies under the menu can't be used
 	if a.pause.screen == menuSettings {
 		a.drawSettings(sw, sh)
 		return
@@ -379,6 +380,9 @@ func (a *App) drawSettings(sw, sh float64) {
 		value := it.value(&a.settings, a.keys)
 		switch it.kind {
 		case kindSlider:
+			if r.contains(mouse) {
+				touch(r)
+			}
 			uiTrack(r.Min.X, float64(mid), r.Max.X-r.Min.X, it.frac(&a.settings), false)
 			line(value, int32(r.Max.X)+18, 18, uiText(false))
 		case kindInfo:

@@ -38,6 +38,9 @@ type tileLook struct {
 // resources fall short). A progress bar per producing factory runs along the
 // foot of the well.
 func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count int, progress []float64, metal, energy float64) {
+	if look.hover {
+		touch(r)
+	}
 	p := paintDark
 	switch {
 	case look.on:
