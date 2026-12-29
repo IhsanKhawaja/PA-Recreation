@@ -103,8 +103,8 @@ func hasToken(h http.Header, name, token string) bool {
 	return false
 }
 
-// upgrade makes a request a WebSocket, or answers it with an error.
-func upgrade(w http.ResponseWriter, r *http.Request) (*Conn, bool) {
+// Upgrade makes a request a WebSocket, or answers it with an error.
+func Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, bool) {
 	key := r.Header.Get("Sec-WebSocket-Key")
 	raw, err := base64.StdEncoding.DecodeString(key)
 	hj, ok := w.(http.Hijacker)
@@ -129,6 +129,11 @@ func upgrade(w http.ResponseWriter, r *http.Request) (*Conn, bool) {
 // DialPoint connects to the meeting point at address, like
 // "https://meet.example.com" or "http://127.0.0.1:8080".
 func DialPoint(ctx context.Context, address string) (*Conn, error) {
+	return Dial(ctx, strings.TrimSuffix(address, "/")+"/v1")
+}
+
+// Dial connects to a WebSocket, like "wss://relay.example.com".
+func Dial(ctx context.Context, address string) (*Conn, error) {
 	u, err := url.Parse(address)
 	if err != nil {
 		return nil, err
@@ -139,7 +144,7 @@ func DialPoint(ctx context.Context, address string) (*Conn, error) {
 		port, secure = "443", true
 	case "http", "ws":
 	default:
-		return nil, fmt.Errorf("the meeting point's address %q doesn't begin with https://", address)
+		return nil, fmt.Errorf("the address %q doesn't begin with https://", address)
 	}
 	if u.Port() != "" {
 		port = u.Port()
@@ -161,8 +166,8 @@ func DialPoint(ctx context.Context, address string) (*Conn, error) {
 	raw := make([]byte, 16)
 	rand.Read(raw)
 	key := base64.StdEncoding.EncodeToString(raw)
-	req := fmt.Sprintf("GET %s/v1 HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n",
-		strings.TrimSuffix(u.EscapedPath(), "/"), u.Host, key)
+	req := fmt.Sprintf("GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: Orbitfall\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: %s\r\n\r\n",
+		"/"+strings.TrimPrefix(u.EscapedPath(), "/"), u.Host, key)
 	in := bufio.NewReader(c)
 	_, err = io.WriteString(c, req)
 	var res *http.Response
@@ -305,6 +310,12 @@ func (c *Conn) Send(n Note) error {
 	}
 	return c.frame(opText, b)
 }
+
+// SendText sends b as one message of text.
+func (c *Conn) SendText(b []byte) error { return c.frame(opText, b) }
+
+// Text waits for the next message, whatever is in it.
+func (c *Conn) Text() ([]byte, error) { return c.message() }
 
 // Receive waits for the next note.
 func (c *Conn) Receive() (Note, error) {

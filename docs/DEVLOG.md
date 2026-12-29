@@ -1695,3 +1695,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Reading Render's current pages before writing the steps down. Merges don't start the server again, which would have broken matches under way.
 - **What went wrong:** Nothing, but it is untried: the account is Ihsan's to open.
 - **How I steered / corrected the agent:** Ihsan said yes to merging multiplayer; the shorter steps were asked for by the session that plans the work.
+
+## 2026-12-28 20:00 — Join codes without a server
+- **Session/branch:** net/public-relays (cloud thread)
+- **What was built:** The two games now find each other by encrypted notes at public Nostr relays, so nobody has to open an account or run a server. Codes have eight characters instead of six, because the code is also the key. The meeting point stays as a choice.
+- **What worked:** The signatures relays want (Schnorr on secp256k1) are 150 lines of plain Go, checked with the standard's own test vectors, so there is no new dependency. Players meet though most of the pretend relays are broken in some way.
+- **What went wrong:** The cloud computer can't reach the real relays, so `go run ./cmd/netbench -relays` tried them from Ihsan's Mac: 25 of 30 worked, but only six of the eight first picked. One was down and one refuses messages that aren't kept; two that work took their places. Players whose routers don't allow a direct connection have no fallback now.
+- **How I steered / corrected the agent:** Ihsan: "I would prefer to do this account-less, is there an easy solution serverless?"

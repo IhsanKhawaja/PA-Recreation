@@ -684,6 +684,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-1): a changed copy of the game can look through the fog of war, because every computer knows the whole world.
     - [ ] Follow-up (NET-1): when the host leaves, the match is over for everybody.
   - [x] **NET-2: finding each other over the internet.** `cmd/meetpoint` (join codes; only the standard library) and `internal/connect` (direct with Pion, passed on by the meeting point where that fails, or by address). Tried behind simulated home routers.
-    - [ ] Ihsan: put the meeting point online ([MEETING-POINT.md](MEETING-POINT.md)). Until then a match can be joined by address only.
+    - [x] Join codes without a server or an account (Ihsan, 2026-12-28): by public Nostr relays, `internal/nostr`. The meeting point is only for those who want one.
+    - [ ] Follow-up (NET-2): players whose routers don't allow a direct connection can't play by code without a meeting point. Asking the host's router to open a port (UPnP, NAT-PMP) would help some of them.
   - [x] **NET-3: Multiplayer on the main menu.** Create and join, a lobby with the setup screen's choices (premade and designed systems included), and the match itself: own fog of war, pausing for all, who left, losing the connection.
     - [ ] Follow-up (NET-3): teams and chat.

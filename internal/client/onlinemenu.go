@@ -138,9 +138,9 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	drawField(u.whereR, u.where, "Join code or address", u.focus.Cur == ouWhere, a.frameNo)
 	drawButtonW(&u.join, u.focus.Cur == ouJoin)
 	under := u.create.R.Y + setupRowH + 10
-	if a.onlineOptions().Point == "" {
-		small("Up to 4 players. Join codes aren't online yet.", u.create.R.X, under)
-		small("Until then: the host's address, like 192.168.1.5", u.whereR.X, under)
+	if o := a.onlineOptions(); !o.Codes() {
+		small("Up to 4 players. Join codes are switched off.", u.create.R.X, under)
+		small("The host's address, like 192.168.1.5", u.whereR.X, under)
 	} else {
 		small("Up to 4 players. You get a join code for them.", u.create.R.X, under)
 		small("The host has the code.", u.whereR.X, under)
@@ -390,7 +390,7 @@ func (a *App) drawLobby(sw, sh int32) {
 	if s.listen != nil {
 		code, problem = s.listen.Code()
 	}
-	lu.copy.R = wRect{strip.X + 400, strip.Y + 7, 90, 36}
+	lu.copy.R = wRect{strip.X + 420, strip.Y + 7, 90, 36}
 	if host {
 		st = &a.menu.setup
 		lu.show(l)
@@ -423,15 +423,15 @@ func (a *App) drawLobby(sw, sh int32) {
 
 	// How others get in, or how this player did.
 	drawMenuPanel(strip)
-	at := lu.address
+	at, o := lu.address, a.onlineOptions()
 	switch {
 	case !host:
 		way := map[connect.Way]string{connect.Direct: "Connected directly", connect.Relayed: "Connected through the meeting point", connect.Address: "Connected by address"}[s.way]
 		text(fmt.Sprintf("%s's match", l.Slots[0].Name), strip.X+24, strip.Y+14, rl.RayWhite)
 		w := rl.MeasureText(way, wFontPx)
 		text(way, strip.X+strip.W-24-float32(w), strip.Y+14, rl.LightGray)
-	case a.onlineOptions().Point == "":
-		text("Join codes aren't online yet. In your network others join by address:", strip.X+24, strip.Y+14, rl.LightGray)
+	case !o.Codes():
+		text("Join codes are switched off. In your network others join by address:", strip.X+24, strip.Y+14, rl.LightGray)
 	case problem != nil && code == "":
 		text(problem.Error(), strip.X+24, strip.Y+14, rl.NewColor(255, 214, 120, 255))
 	case code == "":
@@ -448,7 +448,7 @@ func (a *App) drawLobby(sw, sh int32) {
 		drawButtonW(&lu.copy, false)
 	}
 	if host && at != "" && s.listen.Listening() {
-		if a.onlineOptions().Point != "" {
+		if o.Codes() {
 			at = "In your network: " + at
 		}
 		text(at, strip.X+strip.W-24-float32(rl.MeasureText(at, wFontPx)), strip.Y+14, rl.LightGray)
