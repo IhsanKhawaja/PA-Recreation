@@ -18,10 +18,10 @@ import (
 // connect.DefaultRelays that stops working. The list is from Trystero
 // (github.com/dmotz/trystero), which uses them for the same thing.
 var more = []string{
-	"wss://fanfares.nostr1.com", "wss://no.str.cr", "wss://nostr.azzamo.net", "wss://nostr.chaima.info", "wss://nostr.data.haus",
-	"wss://nostr.hifish.org", "wss://nostr.liberty.fans", "wss://nostr.overmind.lol", "wss://nostr.sathoarder.com", "wss://nostrelay.circum.space",
+	"wss://nostr-pub.wellorder.net", "wss://fanfares.nostr1.com", "wss://no.str.cr", "wss://nostr.azzamo.net", "wss://nostr.chaima.info", "wss://nostr.data.haus",
+	"wss://nostr.hifish.org", "wss://nostr.overmind.lol", "wss://nostr.sathoarder.com", "wss://nostrelay.circum.space",
 	"wss://relay.angor.io", "wss://relay.dwadziesciajeden.pl", "wss://relay.fundstr.me", "wss://relay.guggero.org", "wss://relay.masize.com",
-	"wss://relay.minibolt.info", "wss://relay.mostro.network", "wss://relay.nostr.com", "wss://relay.nostrhub.fr", "wss://relay.notoshi.win",
+	"wss://relay.minibolt.info", "wss://relay.mostro.network", "wss://relay.nostrhub.fr", "wss://relay.notoshi.win",
 	"wss://soloco.nl", "wss://yabu.me",
 }
 

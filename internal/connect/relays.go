@@ -32,16 +32,17 @@ import (
 // answer, because relays lose some and don't keep any.
 
 // DefaultRelays are public relays, free to use without an account. Host and
-// guest go to all of them, and one that both reach is enough.
+// guest go to all of them, and one that both reach is enough. All of them passed
+// messages on when tried on 2026-12-28; `go run ./cmd/netbench -relays` tries them again.
 var DefaultRelays = []string{
 	"wss://relay.primal.net",
 	"wss://relay.snort.social",
 	"wss://relay.nostr.net",
-	"wss://nostr-pub.wellorder.net",
+	"wss://relay.nostr.com",
 	"wss://bucket.coracle.social",
 	"wss://relay.ditto.pub",
 	"wss://nostr-01.yakihonne.com",
-	"wss://relay.wavlake.com",
+	"wss://nostr.liberty.fans",
 }
 
 const (
