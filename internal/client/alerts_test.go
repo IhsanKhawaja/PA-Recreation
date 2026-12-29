@@ -221,6 +221,10 @@ func TestLastAlert(t *testing.T) {
 	press(1012, 600)
 	press(1013, 205)
 	press(1014+alertBack, 600)
+	add(1015+alertBack, 605) // more of what is on the screen doesn't hold the key up
+	press(1016+alertBack, 205)
+	add(1017+alertBack, 210)
+	press(1018+alertBack, 605)
 	for i := range 20 {
 		add(2000+uint64(i), float64(1000+100*i))
 	}

@@ -969,7 +969,8 @@ knows nothing of it, range and hits are as before, and from farther away everyth
 
 **Alerts (`alerts.go`, `alertsdraw.go`).** A banner stays 8 s and keeps its place on the screen (`alert.slot`); more damage or losses
 within 60 units go on the banner that is up. For 0.75 s after it has gone, or another has its place, a click there is still for it
-(`alertTracker.gone`). Space (`lastAlert`) goes to the newest of the last eight places and then back through them (`back`).
+(`alertTracker.gone`). Space (`lastAlert`) goes to the newest of the last eight places and then back through them (`back`); more news from the place it
+shows does not send it there again.
 Both go to the unit the alert is about, if it is alive and in sight, and leave the selection alone.
 
 **What lies under alerts and tooltips.** An alert's plate turns clear while a unit is under it. A click on one of the

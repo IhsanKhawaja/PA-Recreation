@@ -64,9 +64,10 @@ type alertTracker struct {
 	gone      []alert // banners that went in the last alertLate ticks
 
 	past   []alert // the last alertPast places, newest last
-	look   int     // the one of them that the last-alert key showed last
-	looked uint64  // and when
-	fresh  bool    // there has been a new one since
+	look   int     // the one of them that the last-alert key showed last,
+	shown  alert   // as it was,
+	looked uint64  // and when; 0 = none yet
+	fresh  bool    // there has been one somewhere else since
 }
 
 // add puts up a banner for a, in a free place on the screen or in that of the
@@ -76,7 +77,11 @@ func (t *alertTracker) add(a alert) {
 	if a.Body != 0 {
 		t.past = append(slices.DeleteFunc(t.past, same), a)
 		t.past = t.past[max(0, len(t.past)-alertPast):]
-		t.fresh = true
+		if t.looked > 0 && same(t.shown) { // the player is there already: the key goes on to the next
+			t.look = len(t.past) - 1
+		} else {
+			t.fresh = true
+		}
 	}
 	i := -1
 	if a.Kind == alertDamage || a.Kind == alertLost {
@@ -114,8 +119,8 @@ func (t *alertTracker) back(tick uint64) (alert, bool) {
 	if t.look--; t.fresh || t.look < 0 || tick-t.looked > alertBack {
 		t.look = len(t.past) - 1
 	}
-	t.fresh, t.looked = false, tick
-	return t.past[t.look], true
+	t.fresh, t.looked, t.shown = false, tick, t.past[t.look]
+	return t.shown, true
 }
 
 // note diffs prev -> curr for player me, appends the alerts that pass the
