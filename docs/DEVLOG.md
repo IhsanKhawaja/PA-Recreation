@@ -1836,6 +1836,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** I had put the walls' tests into a file that already existed and overwrote the older tests in it. Seen in the diff of the commit, and both are back in files of their own.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
 
+## 2026-12-29 06:00 — The computer opponent learns the heavy weapons
+- **Session/branch:** ai/heavy-weapons (cloud thread)
+- **What was built:** The AI scouts, builds radar and marches on its blips, puts Artillery Turrets where they reach enemy buildings, and builds Dreadnoughts and Tempests on sea maps. Once it is rich enough it builds a Doomsday Silo and fires at an enemy commander it has seen lately or at the richest spot it knows, never near its own; a silo or a missile of somebody else's makes it build an Aegis Battery. It knows only what its units, its radar and its scouts have seen.
+- **What worked:** A copy of the old AI and a small tool that plays both against each other with sides swapped (never committed). About 3,300 matches; every one ended. Against the old AI over 380 matches with sides swapped: 94 of 200 on the default planet, 38 of 80 on Dry Heights, 25 of 60 on Great Lakes, 28 of 40 on Four Worlds, where missiles ended five matches.
+- **What went wrong:** Nearly every first try made the AI worse. An army that acted on what scouts saw lost 46 of 80, because it raided extractors when the base looked strong; now only guns, missiles and their defence use it. Radar and artillery at the income a person would start them cost a fifth of the matches. In long matches the AI never got richer: it stopped at two fabricators, and the naval factory counted as its first advanced one.
+- **How I steered / corrected the agent:** Ihsan, for the night: do everything that can be done short of a major visual overhaul, and work towards Titans.
+
 ## 2026-12-29 06:00 — Off switches, and clearing a circle
 - **Session/branch:** sim/power (cloud thread)
 - **What was built:** One button that switches off what builds or runs on energy, and an area attack.
