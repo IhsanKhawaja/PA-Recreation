@@ -363,7 +363,7 @@ few days. What it doesn't have yet:
 
 - In multiplayer: a way back into a match after a lost connection. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
-- The computer opponent builds no radar, turret artillery, missiles or advanced ships, and has no difficulty levels.
+- The computer opponent has no difficulty levels, and only a long or rich match gives it the income for missiles.
 - Low quality has not been tried on a weak computer yet.
 
 The full list, with every open follow-up, is [docs/TASKS.md](docs/TASKS.md). Numbers that had to be guessed are in

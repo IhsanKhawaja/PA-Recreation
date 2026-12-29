@@ -331,6 +331,7 @@ type Player struct {
 	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
 	id       protocol.PlayerID
 	teams    []uint8 // everybody's, in ID order (rivals.go)
+	friends  []known // allies' units on the ground here (nukes.go)
 	td       protocol.TerrainData
 	loc      *geo.Locator
 
@@ -364,6 +365,26 @@ type Player struct {
 	ghostArms     []contact  // armed enemy structures out of view, by ID
 	walks         []goalWalk // walking distances to recent wave targets (march.go)
 	eyes          []eye      // the AI's own units and how far they see, rebuilt on every Think (fog.go)
+
+	// Scouts and radar (intel.go).
+	blips, blipsBuf []blip // blipsBuf: spare, reused
+	known           []known
+	scouted         []contact                   // enemies only a scout sees, by ID: not in enemies
+	spiedOn         []contact                   // buildings only a scout ever saw, out of view, by ID: not in ghosts
+	saw             map[protocol.EntityID]uint8 // enemy buildings: who has seen them
+	scouts          []protocol.UnitState        // the finished ones, by ID
+	scoutAt         uint64                      // when the last one was ordered
+	baseSeen        []uint64                    // per player ID: when its commander's place was last in view
+	spotSeen        []uint64                    // per td.MetalSpots entry, while there is a scout
+
+	// Artillery buildings (guns.go), missiles (nukes.go) and ships (ships.go).
+	gunAim    map[protocol.EntityID]protocol.EntityID // Siege Cannon: what it was told to shoot
+	lastAim   uint64
+	batteries []mathx.Vec3 // the enemy's, as far as it knows
+	alarm     bool         // somebody else has missiles: batteries are worth it
+	launchers []protocol.UnitState
+	readyAt   uint64               // since when a missile has been ready (0 = none is)
+	shipyard  []protocol.UnitState // idle Shipwrights
 
 	// Fog of war memory (G7, fog.go).
 	starts    []mathx.Vec3      // every player's start position on body 1 (SetStarts), index = ID-1
@@ -443,6 +464,8 @@ func New(id protocol.PlayerID, td protocol.TerrainData) *Player {
 		salvaged:  map[protocol.EntityID]uint64{},
 		salvaging: map[protocol.EntityID]bool{},
 		helping:   map[protocol.EntityID]protocol.EntityID{},
+		saw:       map[protocol.EntityID]uint8{},
+		gunAim:    map[protocol.EntityID]protocol.EntityID{},
 	}
 }
 
@@ -458,10 +481,15 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	}
 	var cmds []protocol.Command
 	cmds = p.build(cmds)
+	cmds = p.shipwrights(cmds)
+	cmds = p.missiles(cmds)
+	cmds = p.aimGuns(cmds)
 	cmds = p.produce(cmds)
 	cmds = p.attack(cmds)
 	cmds = p.expand(cmds)
 	cmds = p.cannon(cmds, &s)
+	cmds = p.scout(cmds)
+
 	return cmds
 }
 
@@ -474,12 +502,6 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.factories = p.factories[:0]
 	p.enemies = p.enemies[:0]
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
-	p.ghosts = p.ghosts[:0]
-	for _, g := range s.Ghosts { // sorted by ID
-		if g.Body == p.td.Body && !out(s, g.Owner) && !station(defs.Get(g.Def)) {
-			p.ghosts = append(p.ghosts, contact{def: g.Def, pos: g.Pos, layer: protocol.LayerLand, structure: true, owner: g.Owner})
-		}
-	}
 	p.turrets = p.turrets[:0]
 	p.hurt, p.menders, p.kingLeft = p.hurt[:0], p.menders[:0], 1
 	p.fabs, p.advFabs = 0, 0
@@ -491,6 +513,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.enemyOrbit, p.enemyStrike, p.myOrbital, p.myAO, p.myStrike = 0, 0, 0, 0, 0
 	p.landers, p.idleLanders = 0, p.idleLanders[:0]
 	p.gates = p.gates[:0]
+	p.scouts, p.shipyard = p.scouts[:0], p.shipyard[:0]
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -499,7 +522,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			p.observeOtherGhost(g)
 		}
 	}
-	p.teams = p.teams[:0]
+	p.teams, p.friends = p.teams[:0], p.friends[:0]
 	for _, pl := range s.Players {
 		p.teams = append(p.teams, pl.Team)
 		if pl.ID == p.id {
@@ -546,6 +569,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 						p.enemyStrike++
 					}
 				}
+			} else if u.Owner != 0 && !c.structure && u.Layer != protocol.LayerOrbital {
+				p.friends = append(p.friends, known{def: u.Def, pos: u.Pos, worth: d.Cost.Metal})
 			}
 			continue
 		}
@@ -566,7 +591,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if len(d.Builds) > 0 && u.Built >= 1 {
 				p.factories = append(p.factories, *u)
 				for _, q := range u.Queue {
-					if qd := defs.Get(q); qd != nil && len(qd.Builds) > 0 {
+					if qd := defs.Get(q); qd != nil && len(qd.Builds) > 0 && qd.Layer == protocol.LayerNaval {
+						// no use on land (ships.go)
+					} else if qd != nil && len(qd.Builds) > 0 {
 						p.fabs++
 						if qd.Advanced {
 							p.advFabs++
@@ -585,6 +612,10 @@ func (p *Player) observe(s protocol.Snapshot) {
 					}
 				}
 			}
+		case len(d.Builds) > 0 && u.Layer == protocol.LayerNaval:
+			if u.Built >= 1 && u.Orders == 0 {
+				p.shipyard = append(p.shipyard, *u)
+			}
 		case len(d.Builds) > 0: // fabricator
 			p.fabs++
 			if d.Advanced {
@@ -599,6 +630,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if u.Built >= 1 && u.Orders == 0 {
 				p.idleLanders = append(p.idleLanders, u.ID)
 			}
+		case isScout(d):
+			p.scouts = append(p.scouts, *u)
 		case d.Weapon.Range > 0 && d.Speed > 0:
 			if u.Built >= 1 {
 				s := soldier{id: u.ID, def: u.Def, layer: d.Layer, pos: u.Pos, orders: u.Orders, hp: u.Health, dps: dps}
@@ -632,6 +665,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 			}
 		}
 	}
+	p.openEyes(s)
+	p.setAside(&s)
 	if p.enemyAir > 0 {
 		p.airSeen, p.airSeenAt = max(p.airSeen, p.enemyAir), p.tick
 	} else if p.airSeen > 0 && p.tick >= p.airSeenAt+airMemory {
@@ -644,10 +679,11 @@ func (p *Player) observe(s protocol.Snapshot) {
 		p.walk = p.landDistances(p.loc.Nearest(p.base))
 		p.nearestOnFoot()
 	}
-	p.openEyes(s)
 	p.remember(s, commander)
 	p.rememberFoes()
 	p.rememberTurrets(s)
+	p.gatherIntel(&s)
+	p.watchSky(&s)
 	if commander == nil {
 		p.alive = false
 		return
@@ -786,7 +822,15 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			dir, ok = p.baseSite(def)
 		}
 		if !ok {
+			def, dir, ok = p.lookout(&b)
+		}
+		if !ok {
 			def, dir, ok = p.nextBuild(b.Pos.Norm(), leash)
+			if !ok || def == defs.DefenseTurret {
+				if d, at, good := p.lookout(&b); good {
+					def, dir, ok = d, at, true
+				}
+			}
 		}
 		if !ok {
 			if cmd, ok := p.salvage(&b, true); ok {
@@ -1006,7 +1050,7 @@ func (p *Player) wantEnergy() bool {
 			soon += d.Production.Energy
 		}
 	}
-	if p.enrg.Income+soon < float64(energyRatio*p.budget()) {
+	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gunEnergy() {
 		return true
 	}
 	return p.energyStalled() && soon == 0
@@ -1242,7 +1286,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		fd := defs.Get(f.Def)
-		var fab, aa, ao, lander protocol.DefID
+		var fab, aa, ao, lander, scout, wright protocol.DefID
 		var combat []protocol.DefID
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
@@ -1256,6 +1300,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				// nor to keep a carrier behind its fleet
 			case isLander(d):
 				lander = id // only for moon expansion (T16)
+			case d != nil && isScout(d):
+				scout = id
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
 				// unarmed and not a builder: nothing the AI does with it
 			case len(d.Builds) > 0:
@@ -1264,6 +1310,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				// orbit can't build a base either.
 				if d.Layer != protocol.LayerNaval && d.Layer != protocol.LayerOrbital {
 					fab = id
+				} else if !d.Advanced && !fd.Advanced {
+					wright = id // but it is the only one to build the advanced naval factory (ships.go)
 				}
 			default:
 				if aa == "" && canHit(id, protocol.LayerAir) {
@@ -1309,9 +1357,14 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			item = ao // the counter itself is urgent
 			p.myAO++
 		// One fabricator first, the second after a few combat units.
-		case fab != "" && p.fabs < min(wantFabs, 1+p.produced/4):
+		case fab != "" && p.fabs < min(p.fabsWanted(), 1+p.produced/4):
 			item = fab
 			p.fabs++
+		case wright != "" && p.wantShipwright():
+			item = wright
+		case scout != "" && p.wantScout():
+			item = scout
+			p.scoutAt = p.tick
 		case aa != "" && p.wantAA():
 			item = aa
 			p.myAA++ // queued: don't make every factory answer the same threat
@@ -1586,8 +1639,8 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 }
 
 // waveTarget is what waves attack: the enemy commander (seen or
-// remembered), or else an enemy structure (leftover), or else a metal spot to
-// search (fog of war, G7). ok is false when there is nothing to attack or
+// remembered), or else an enemy structure (leftover), or else what radar finds
+// (echo), or else a metal spot to search (fog of war, G7). ok is false when there is nothing to attack or
 // search. A ghost is only a position: waves attack-move there, and the sim
 // drops the ghost once they see the spot.
 func (p *Player) waveTarget() (contact, bool) {
@@ -1596,6 +1649,9 @@ func (p *Player) waveTarget() (contact, bool) {
 	}
 	if c, ok := p.leftover(); ok {
 		return c, true
+	}
+	if pos, ok := p.echo(); ok {
+		return contact{pos: pos, layer: protocol.LayerLand}, true
 	}
 	if pos, ok := p.searchTarget(); ok { // fog: nothing known, go and look (G7)
 		return contact{pos: pos, layer: protocol.LayerLand}, true
@@ -1909,7 +1965,8 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 // (there is an enemy commander), closest to s first (ties: lower ID): those
 // that are armed or build units (turrets, factories, launchers; by def data,
 // not name) within strikePath of its path to the enemy commander (the
-// great-circle arc below it) or within enemyBase of the commander.
+// great-circle arc below it) or within enemyBase of the commander. A silo
+// comes first, wherever it stands.
 func (p *Player) strikeCandidates(s *soldier) []contact {
 	from, to := s.pos.Norm(), p.enemyCmdr.pos.Norm()
 	type cand struct {
@@ -1923,6 +1980,10 @@ func (p *Player) strikeCandidates(s *soldier) []contact {
 			continue
 		}
 		dir := e.pos.Norm()
+		if e.def == defs.NukeLauncher { // before anything else, wherever it stands
+			cands = append(cands, cand{e, -1})
+			continue
+		}
 		if float64(dir.AngleTo(to)*p.td.Radius) > enemyBase && float64(arcDistance(dir, from, to)*p.td.Radius) > strikePath {
 			continue
 		}

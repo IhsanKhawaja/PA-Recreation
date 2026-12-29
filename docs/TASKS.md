@@ -551,6 +551,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **AI-5: ships, satellites and walking distance.** Fleets shell buildings along the coast when the commander is out of reach. The AI keeps orbital fighters home as soon as it finds an enemy launcher or satellite. Building sites, raids and targets go by the walk, not the straight line.
   - [x] **AI-6: a better army.** As many bot as vehicle factories, and few Scrappers after the opening: Lobbers behind Bulwarks. 101 wins of 160 against the old mix.
     - [ ] Follow-up (AI-6): the mix doesn't react to what the enemy builds.
+  - [x] **AI-8: radar, artillery, missiles and big ships** (2026-12-29). The AI scouts, builds radar and goes by its blips, puts Artillery Turrets where they reach something, builds a silo at 180 metal per second and fires at enemy commanders or bases, answers a silo with an Aegis Battery, and builds Dreadnoughts and Tempests on sea maps. It knows only what its units, radar and scouts have seen. Against the old AI over 380 matches with sides swapped: 94 of 200 on the default planet, 38 of 80 on Dry Heights, 25 of 60 on Great Lakes, 28 of 40 on Four Worlds, where it fired six missiles and killed five commanders.
+    - [ ] Follow-up (AI-8): in an ordinary match the income for a silo comes too late (one silo in 200 matches on the default planet, 17 in 40 on Four Worlds). Whether that is right is a question of feel.
+    - [ ] Follow-up (AI-8): Aegis Batteries have shot down missiles in tests only, never in a match between computers.
+    - [ ] Follow-up (AI-8): it scouts with Gnats from minute 8, so it knows little about the enemy before that; earlier scouts cost more games than they won.
+    - [ ] Follow-up (AI-8): the Siege Cannon is rare, because an ordinary base is too far from the enemy's for it.
   - [x] **MP-1: up to four planets.** The Planets list on the setup screen goes to 4: the moon, a small dry world and a large one farther out, all with metal. The AI settles them one after the other. `-bodies 4` does the same from the command line.
     - [x] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports. *See "Armies between planets" at the end.*
     - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.
@@ -613,7 +618,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R3 + R4: Uber Cannon and energy per shot** 🔒. D or the new button on the command panel, then click an enemy or a spot: 700 damage within 20 for 10,000 energy. Anvil bombs cost 75 energy each. A dying commander explodes (3,000 within 130). `-demo-stage uber` and `blast` show them.
     - [x] Follow-up: the commander has no answer to aircraft but the cannon. *It has PA's anti-air missiles now (`sim/second.go`).*
   - [x] **R5: radar and artillery** 🔒👁. Fabricators build a Radar (R): enemies within 450 that you can't see show as red blips. It takes 150 energy/s and goes dark when energy runs short. The Artillery Turret (U) shells the ground 240 away. All units see as far as in PA now. `-demo-stage radar` and `outpost`.
-    - [ ] Follow-up: (R5) the AI builds neither radar nor artillery yet, and doesn't read `Snapshot.Blips`. *Tried on 2026-12-28: a radar at 45 metal a second and up to two Artillery Turrets at 70 lost 53 of 80 games to the AI without them, so it has to use the blips first.*
+    - [x] Follow-up: (R5) the AI builds radar and artillery and reads `Snapshot.Blips` (AI-8, `ai/intel.go`, `ai/guns.go`). *Tried on 2026-12-28: a radar at 45 metal a second and up to two Artillery Turrets at 70 lost 53 of 80 games to the AI without them, so it has to use the blips first.*
     - [ ] Follow-up: radar jammers, radar on units (T2 has some).
     - [x] Follow-up: the lineup (`-demo-lineup`) showed no models in the detailed looks.
   - [x] **R6: wreckage and reclaiming** 🔒👁. Everything that dies leaves a burnt wreck with half its metal. Builders take it with C (drag a circle) or a right click; the AI's idle builders do too. `-demo-stage wrecks`.
@@ -622,7 +627,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: few AI matches reach that income (3 of 80 AIs). Starting at 80 came to 43 of 80, but lost 8 games of 80 that the AI would have won, against an AI without the tier.
     - [ ] Follow-up: both barrels of the Warhammer flash at every shot; the Siegebreaker's feet don't fold when it drives.
   - [x] **Advanced (T2) aircraft and ships** 🔒👁. The Hoverwright and Shipwright build theirs (B): the Skywright, Vulture, Falcon and Stormcrow; the Dockmaster, Tempest and Dreadnought. Every advanced fabricator also builds the Flak Cannon and the Siege Cannon. `-demo-stage airstrike`, `seabattle`, `harbor`.
-    - [ ] Follow-up: the AI builds no Shipwrights, so it never gets the advanced naval factory, and it builds neither Flak nor Siege Cannons yet.
+    - [ ] Follow-up: the AI builds no Flak Cannons yet. (Advanced ships and Siege Cannons: AI-8.)
     - [x] Follow-up: bombers hovered and dropped instead of making passes, the Stormcrow too.
     - [ ] Follow-up: the AI sends its Laser Satellites past Tempests as if nothing on the ground could hit them.
   - [x] **The first three titans** 🔒👁. The Foreman builds the Colossus, the Gantry the Behemoth and the Skywright the Thunderhead (W), 30,000 metal each, in place: the finished frame gets up and walks off. The AI builds one at a time once it has 250 metal per second to spend, which it doesn't reach in ordinary matches against another AI (peaks of 115 to 132). Fed 300 metal per second from outside, it built titans in four matches of four. `-demo-stage titans`, `storm`.
@@ -630,12 +635,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: Helios (orbital) and Ragnarok, and PA's second weapons.
     - [ ] Follow-up: walking titans push small units aside and don't crush them; check in PA which it is.
   - [x] **R7: the rest of the basic roster** 🔒👁. Bots: Arclight (lightning), Needler (anti-air), Firecracker (blows itself up). Vehicles: Ripper, Kiln (flamethrower), Skimmer (scout). Gnat (scout plane), Minnow (patrol boat). Advanced Radar, which reaches over four fifths of the default planet, for the advanced fabricators (no key: their menu is out of letters). `-demo-stage skirmish`.
-    - [ ] Follow-up: the AI builds no scouts, Firecrackers or radars.
+    - [ ] Follow-up: the AI builds no Firecrackers. (Scouts and radars: AI-8.)
     - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
     - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
   - [x] **R8: nuclear missiles and the defence against them** 🔒👁. The Doomsday Silo builds a missile of 30,000 metal and launches it anywhere on its planet (D or the Launch button, then a click): 33,000 damage within 125, friends too, and everybody is warned. The Aegis Battery shoots enemy missiles down by itself, one interceptor each. Both from the advanced fabricators, click only. `-demo-stage silo`, `nuke`.
     - [x] Follow-up: missiles don't reach other planets; PA's do. *The IPBM does.*
-    - [ ] Follow-up: the AI builds neither, and doesn't get out of the way of one.
+    - [ ] Follow-up: the AI doesn't get out of the way of one. (It builds both: AI-8.)
     - [ ] Follow-up: burning ground after the blast.
   - [x] **R9: Skylance and Ballista** 🔒👁. The Skylance shoots satellites from the ground, which nothing on land could. The Ballista is an advanced missile tower against land, sea and orbit. Both click only.
     - [ ] Follow-up: the AI builds neither. *Tried on 2026-12-28: up to two Skylances against enemy satellites won it 97 of 159 matches against itself without, but 1 match in 40 no longer ended: its satellites are what breaks a stalemate.*
@@ -689,7 +694,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **The commander can build teleporters**, click only: D is its Uber Cannon.
   - [x] The controls line in `CLAUDE.md` names the formation line (Ihsan approved the wording).
   - [x] **Two kinds of nuclear missiles from the same silo**: the ICBM for its own planet, the IPBM for the others. Both 30,000 metal, the same blast, one in the silo at a time. `-demo-stage across`.
-  - To judge in a match: whether the AI is too easy without radar, artillery and missiles; whether fighters that stop to shoot look parked; whether satellites end matches too cheaply after minute 18.
+  - To judge in a match: whether the AI is hard enough now that it uses radar, artillery and missiles (AI-8); whether fighters that stop to shoot look parked; whether satellites end matches too cheaply after minute 18.
 
 - **Multiplayer** (Ihsan, 2026-12-28: "work towards multiplayer features", over the internet, players connected directly where that works).
   - [x] **NET-1: computers play the same match** 🔒 (`CmdSurrender`). `internal/netplay` and `internal/netmatch`: the host's clock, everybody's orders, the state compared. Tried between processes with `cmd/netbench`: 2 to 4 players, whole matches, slow and late connections, somebody leaving, and armies of 1,000.
