@@ -612,19 +612,23 @@ vec3 gas(Sky s, vec3 up, vec3 V) {
     float turn = time * 0.004 * (1.0 + 0.6 * sin(up.y * 13.0));
     vec3 r = vec3(up.x * cos(turn) - up.z * sin(turn), up.y, up.x * sin(turn) + up.z * cos(turn));
     float size = slantSize(up);
-    vec3 e = vec3(r.x, r.y * 3.2, r.z); // drawn out along the bands
+    vec3 e = vec3(r.x, r.y * 7.0, r.z); // drawn out along the bands
     float a = cloudy(e, b, size, 0.55), c = cloudy(e + a * 0.10, b, size, 1.9), d = cloudy(e * vec3(1.0, 1.6, 1.0) + c * 0.05, b, size, 5.2);
-    float y = up.y + (a - 0.5) * 0.10 + (c - 0.5) * 0.045;
+    float y = up.y + (a - 0.5) * 0.050 + (c - 0.5) * 0.030;
     float band = 0.5 + 0.28 * sin(y * 21.0) + 0.17 * sin(y * 47.0 + 1.3) + 0.12 * sin(y * 9.0 + 4.0);
-    band = clamp(band + (c - 0.5) * 0.35 + (d - 0.5) * 0.30, 0.0, 1.0);
+    band = clamp(band + (c - 0.5) * 0.16 + (d - 0.5) * 0.24, 0.0, 1.0);
     // One great storm.
     vec3 eye = normalize(vec3(0.62, -0.36, 0.70)); vec3 o = r - eye; o.y *= 1.9;
-    float storm = 1.0 - smoothstep(0.10, 0.23, length(o) + (d - 0.5) * 0.05);
+    float far = length(o) + (d - 0.5) * 0.03;
+    float storm = (1.0 - smoothstep(0.17, 0.215, far)) * (0.80 + 0.20 * cos(far * 62.0));
     vec3 dark = mix(vec3(0.33, 0.17, 0.085), vec3(0.030, 0.105, 0.250), smoothstep(0.0, -0.8, tint));
     vec3 pale = mix(vec3(0.80, 0.66, 0.48), vec3(0.33, 0.62, 0.78), smoothstep(0.0, -0.8, tint));
     dark = mix(dark, vec3(0.36, 0.055, 0.030), smoothstep(0.2, 1.0, tint)); pale = mix(pale, vec3(0.86, 0.46, 0.26), smoothstep(0.2, 1.0, tint));
     vec3 col = mix(dark, pale, band);
     col = mix(col, mix(vec3(0.62, 0.17, 0.07), vec3(0.72, 0.84, 0.92), smoothstep(0.0, -0.8, tint)) * (0.75 + 0.5 * d), storm * 0.85);
+#ifndef LOW
+    if (direct < 0.5) s.sun /= 1.0 - 0.48 * cloudAt(normalize(s.up + s.L * 0.12)); // there are no other clouds above
+#endif
     float day = max(dot(up, s.L) * 0.9 + 0.1, 0.0), rim = pow(1.0 - max(dot(up, V), 0.0), 3.0);
     return col * (s.sun * day / PI * 1.15 + skyLight(s, up, 1.0) * 0.20) * (1.0 - 0.45 * rim);
 }

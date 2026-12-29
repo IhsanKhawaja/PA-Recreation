@@ -34,7 +34,7 @@ func TestSetupConfig(t *testing.T) {
 		{"large", func(s *client.GameSetup) { s.Size = 2 }, func(c *sim.Config) { c.Freq = 80 }},
 		{"one planet", func(s *client.GameSetup) { s.Planets = 1 }, func(c *sim.Config) { c.Moon, c.Bodies = false, 1 }},
 		{"three planets", func(s *client.GameSetup) { s.Planets = 3 }, func(c *sim.Config) { c.Bodies = 3 }},
-		{"all planets", func(s *client.GameSetup) { s.Planets = client.MaxPlanets }, func(c *sim.Config) { c.Bodies = sim.MaxBodies }},
+		{"all planets", func(s *client.GameSetup) { s.Planets = client.MaxPlanets }, func(c *sim.Config) { c.Bodies = sim.UsualBodies }},
 		{"3 players", func(s *client.GameSetup) { s.SetSlot(2, client.SlotAI) }, func(c *sim.Config) { c.Players = 3 }},
 		{"4 players", func(s *client.GameSetup) { s.SetSlot(3, client.SlotAI) }, func(c *sim.Config) { c.Players = 4 }},
 		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},

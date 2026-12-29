@@ -42,7 +42,7 @@ func homeAtmosphere(seed uint64, id protocol.BodyID) protocol.Atmosphere {
 
 // airOf is the air of a planet of kind k (PD-4), as high as any: units fly
 // equally high wherever there is air.
-func airOf(k protocol.PlanetKind, seed uint64, id protocol.BodyID) protocol.Atmosphere {
+func airOf(k protocol.PlanetKind, heat float64, seed uint64, id protocol.BodyID) protocol.Atmosphere {
 	if !k.HasAir() {
 		return protocol.Atmosphere{}
 	}
@@ -57,7 +57,10 @@ func airOf(k protocol.PlanetKind, seed uint64, id protocol.BodyID) protocol.Atmo
 	case protocol.KindVolcano:
 		a.Color, a.Density = mathx.V3(0.95, 0.38, 0.20), 0.7
 	case protocol.KindGas:
-		a.Color, a.Density = mathx.V3(0.95, 0.72, 0.48), 0.6
+		a.Density = 0.6
+		if a.Color = mathx.V3(0.95, 0.72, 0.48); heat < -0.4 { // a cold one is blue
+			a.Color = mathx.V3(0.42, 0.72, 0.95)
+		}
 	}
 	return a
 }

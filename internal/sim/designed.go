@@ -102,7 +102,7 @@ func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
 		Orbit:   designedOrbit(&m, 1, float64(float64(rng.Float64()*2)*math.Pi)),
 	}
 	if m.Kind.HasAir() {
-		b.Atmosphere = airOf(m.Kind, m.Seed, id)
+		b.Atmosphere = airOf(m.Kind, m.Knobs.Heat, m.Seed, id)
 	}
 	return b
 }
@@ -146,7 +146,7 @@ func newHome(cfg Config, rng *rand.Rand) *Body {
 		return b
 	}
 	s := cfg.Planet.Fit()
-	b.Look, b.Atmosphere = lookOf(&s), airOf(s.Kind, airSeed, 1)
+	b.Look, b.Atmosphere = lookOf(&s), airOf(s.Kind, s.Knobs.Heat, airSeed, 1)
 	if s.Around > 0 && s.Around > cfg.bodies() { // nothing is there: the sun
 		s.Around = 0
 	}
