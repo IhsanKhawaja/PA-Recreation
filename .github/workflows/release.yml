@@ -1,168 +1,52 @@
-# Builds the downloads for Mac, Windows and Linux, starts each of them, and
-# checks that all of them play the same match. Then it puts them on a DRAFT
-# release, which only people who can write to this repository see. Publishing
-# is a person's click on GitHub; that also makes the version's tag.
-#
-# To make a release: Actions > Release > Run workflow, with the version. It runs
-# only by hand, because GitHub mails about every run that fails.
+# Scratch: why does the game not come up on GitHub's Windows machine?
 name: Release
-
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Version, like 0.3.0
-        required: true
-      draft:
-        description: Make the draft release (off = only build and try the downloads)
-        type: boolean
-        default: true
-
-permissions:
-  contents: read
-
-env:
-  VERSION: ${{ inputs.version }}
-
-defaults:
-  run:
-    shell: bash
-
+      version: { required: false }
+      draft: { type: boolean, default: false }
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { system: mac, on: macos-15 }
-          - { system: windows, on: windows-2025 }
-          - { system: linux, on: ubuntu-22.04 } # the oldest: a build runs on its C library and newer ones
-    runs-on: ${{ matrix.on }}
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # the Mac app counts commits
-      - uses: actions/setup-go@v7
-        with:
-          go-version: 1.27.x
-      - if: matrix.system == 'linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1-mesa-dev libegl1-mesa-dev libgbm-dev libdrm-dev \
-            libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libxext-dev libwayland-dev libxkbcommon-dev
-      - if: matrix.system == 'windows' # these machines have no graphics card: Mesa draws in software, for the trial only
-        run: |
-          /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
-          echo 'MESA=/c/msys64/ucrt64/bin' >>"$GITHUB_ENV"
-      - name: Build
-        run: scripts/release.sh "$VERSION"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: download-${{ matrix.system }}
-          path: |
-            dist/*.zip
-            dist/*.tar.gz
-          if-no-files-found: error
-      - name: Same match on every system
-        run: |
-          go run ./cmd/netbench -check | tee "same-${{ matrix.system }}.txt"
-          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a "same-${{ matrix.system }}.txt"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: same-${{ matrix.system }}
-          path: same-*.txt
-      - name: Try the download
-        timeout-minutes: 15
-        run: ${{ matrix.system == 'linux' && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} scripts/release/try.sh dist/Orbitfall-*-${{ matrix.system }}.* pictures
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pictures-${{ matrix.system }}
-          path: pictures
-
-  intel-mac: # the Mac app is for both kinds; the build above tried it on Apple silicon
-    needs: build
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+  look:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with:
-          go-version: 1.27.x
-      - uses: actions/download-artifact@v8
-        with:
-          name: download-mac
-          path: dist
-      - name: Same match on every system
+        with: { go-version: 1.27.x }
+      - shell: bash
         run: |
-          go run ./cmd/netbench -check | tee same-intel-mac.txt
-          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a same-intel-mac.txt
-      - uses: actions/upload-artifact@v7
-        with:
-          name: same-intel-mac
-          path: same-*.txt
-      - name: Try the download
-        timeout-minutes: 15
-        run: scripts/release/try.sh dist/Orbitfall-*-mac.zip pictures
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pictures-intel-mac
-          path: pictures
-
-  same:
-    needs: [build, intel-mac]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: same-*
-          merge-multiple: true
-      - run: |
-          head same-*.txt
-          [ "$(ls same-*.txt | wc -l)" = 4 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: pictures-*
-          path: pictures
-      - name: And it looks the same
+          /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa | tail -5
+          mkdir -p plain mesa
+          export CGO_ENABLED=1
+          go build -trimpath -ldflags "-s -w -extldflags=-static" -o plain/con.exe ./cmd/game
+          go build -trimpath -ldflags "-s -w -H windowsgui -extldflags=-static" -o plain/gui.exe ./cmd/game
+          cp plain/*.exe mesa/
+          cp /c/msys64/ucrt64/bin/*.dll mesa/
+          gcc --version | head -1; objdump -p plain/con.exe | grep "DLL Name"
+      - shell: powershell
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          for system in mac intel-mac windows; do
-            for scene in menu battle; do # the menu's planet turns with the clock, a black picture is 0.3 away
-              identify -format '%f %wx%h\n' "pictures/pictures-$system/$scene.png"
-              # On a Mac's sharp display the picture has twice the pixels.
-              convert "pictures/pictures-$system/$scene.png" -resize '1280x800!' "$system-$scene.png"
-              off=$(compare -metric RMSE "pictures/pictures-linux/$scene.png" "$system-$scene.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
-              echo "$system, $scene: $off away from Linux's picture"
-              awk "BEGIN { exit !($off < 0.2) }"
-            done
-          done
-
-  draft:
-    if: inputs.draft
-    needs: same
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: download-*
-          merge-multiple: true
-          path: dist
-      - name: Draft release
-        run: |
-          state=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null || echo none)
-          case $state in
-          false) echo "v$VERSION is published already: take a new version" >&2; exit 1 ;;
-          true) # a second run replaces the files and keeps the text
-            gh release upload "v$VERSION" dist/* --clobber
-            gh release edit "v$VERSION" --draft --target "$GITHUB_SHA" ;;
-          none) gh release create "v$VERSION" dist/* --draft --target "$GITHUB_SHA" --title "Orbitfall $VERSION" --notes "Built from $GITHUB_SHA. Text to come." ;;
-          esac
-          gh release view "v$VERSION" --json name,isDraft,assets --jq '.name, .isDraft, (.assets[] | "\(.name) \(.size)")'
+          Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
+          function Try($dir, $exe, $flags, $secs) {
+            Write-Host "=== $dir\$exe $flags"
+            $o = "$pwd\$dir-$exe.out"; $e = "$pwd\$dir-$exe.err"
+            $a = @{ FilePath = "$pwd\$dir\$exe"; PassThru = $true; RedirectStandardOutput = $o; RedirectStandardError = $e; WorkingDirectory = "$pwd\$dir" }
+            if ($flags) { $a.ArgumentList = $flags }
+            $p = Start-Process @a
+            $h = $p.Handle
+            foreach ($i in 1..$secs) { Start-Sleep 1; if ($p.HasExited) { break } }
+            $p.Refresh()
+            if ($p.HasExited) { Write-Host ("exited after {0}s, code 0x{1:X}" -f $i, $p.ExitCode) }
+            else { Write-Host "running after ${i}s, window '$($p.MainWindowTitle)', responding $($p.Responding), cpu $($p.CPU), memory $($p.WorkingSet64/1MB) MB"; Stop-Process -Id $p.Id -Force }
+            Start-Sleep 1
+            Write-Host "--- out"; Get-Content $o -TotalCount 25; Write-Host "..."; Get-Content $o -Tail 12
+            Write-Host "--- err"; Get-Content $e -Tail 30
+          }
+          Try plain con.exe "-mute" 20
+          Try mesa con.exe "-mute" 100
+          Try mesa gui.exe "-mute" 60
+          Try mesa con.exe @("-mute","-look","low","-frames","3","-demo-menu","main","-screenshot","$pwd\a.png") 300
+          Get-ChildItem *.png | Format-Table Name,Length
+          Get-Process | Where-Object MainWindowTitle | Format-Table Name,MainWindowTitle
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List TimeCreated,ProviderName,Message
+          exit 0
