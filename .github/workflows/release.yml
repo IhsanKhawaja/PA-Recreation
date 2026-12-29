@@ -23,4 +23,5 @@ jobs:
         timeout-minutes: 20
         run: scripts/release/try.sh dist/Orbitfall-*-windows.zip pictures
       - if: always()
-        run: for f in pictures/*.txt; do echo "== $f"; grep -v "INFO: \(SHADER\|TEXTURE\|VAO\|FBO\|    >\)" $f | tail -25; done
+        run: |
+          for f in pictures/*.txt; do echo "== $f"; grep -v "INFO: \(SHADER\|TEXTURE\|VAO\|FBO\|    >\)" $f | tail -25; done
