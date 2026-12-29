@@ -48,7 +48,7 @@ func (w *World) applyPatrol(u *Unit, c protocol.Command, mobile bool) {
 		return
 	}
 	if u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 {
-		if c.Body != u.Body {
+		if c.Body != u.Body || u.Def.Holds > 0 {
 			return
 		}
 		if c.Pos == (mathx.Vec3{}) {

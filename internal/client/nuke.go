@@ -117,7 +117,7 @@ func missileFrame(foot, dir mathx.Vec3, r float64) affine {
 	return modelFrame(foot, dir, dir.AnyPerp(), r, 1)
 }
 
-// drawNukes draws the missiles in flight, and those of the player's own that
+// drawNukes draws the missiles and the thrown units in flight, and those of the player's own that
 // stand ready in their launchers (3D pass).
 func (a *App) drawNukes(alpha float64) {
 	put := func(missile protocol.DefID, foot, dir mathx.Vec3, owner protocol.PlayerID) {
@@ -129,6 +129,15 @@ func (a *App) drawNukes(alpha float64) {
 		tint := teamColors[int(owner)%len(teamColors)]
 		if !a.lookOn() || !a.look.drawNow(m.ID, m.Chassis, frame, tint, false) {
 			a.unitR.drawModel(m.ID, m.Chassis, frame, tint, false, 255)
+		}
+	}
+	for i, s := range a.combat.shots { // units on their way through the air (sim/throw.go)
+		if p := &a.curr.Projectiles[i]; p.Cargo != "" {
+			dir := s.dir
+			if dir == (mathx.Vec3{}) {
+				dir = s.local.Norm()
+			}
+			put(p.Cargo, a.bodyPos(s.body, alpha).Add(s.local), dir, p.Owner)
 		}
 	}
 	for i, s := range a.combat.shots {

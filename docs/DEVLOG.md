@@ -1835,3 +1835,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The area attack hands out ordinary attack orders one at a time, so chasing, focus and bombing runs came for free.
 - **What went wrong:** Nothing worth telling.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 06:30 — Units as ammunition
+- **Session/branch:** sim/launchers (cloud thread)
+- **What was built:** Titans' unit cannon, its turret that throws small bots, and mines.
+- **What worked:** A thrown unit is a shot with a cargo, so the flight to another planet was already there: it is the one the nuke for other planets makes.
+- **What went wrong:** Nothing worth telling.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

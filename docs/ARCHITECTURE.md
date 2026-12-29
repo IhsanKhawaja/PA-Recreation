@@ -274,6 +274,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Snapshot.Wrecks` is one list per viewer, made anew when something changes and **shared between snapshots**, so
   thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt and
   fallen (`client/wrecks.go`). The AI's idle builders salvage near them (`ai/salvage.go`).
+- **Thrown units and mines** (`throw.go`): a projectile with a `Cargo` hits nothing and becomes a unit where it lands (`landThrown`,
+  after `updateProjectiles`). The unit cannon (`Def.Holds`) keeps finished units in `Unit.stock` and throws them to its rally point;
+  for another body the shot flies the IPBM's three legs (`across.go`). A mine (`Def.Hidden`) is no obstacle, on nobody's radar, and
+  visible only within a `Def.MineVision`.
 - **Power** (`CmdPower`): `Unit.off` keeps a builder or factory out of `collectBuilds`, and a radar, jammer or teleporter dark and off
   the energy bill (`Def.HasSwitch`). **Area attack** (`sweep.go`): `CmdAttack` without a Target puts one attack order after the other
   in front of an `OrderSweep`, for what the team sees or its radar finds in the circle.

@@ -170,6 +170,8 @@ type World struct {
 	builds       []BuildJob              // this tick's builds in progress, sorted by Builder (Lane B, economy.go)
 	eyes         [maxTeams + 1]radarView // each player's radars, made once a tick when a weapon needs them (radar.go, spotted)
 	jams         jamView                 // the working jammers this tick (radar.go)
+	sweepers     sweepView               // units that find mines (throw.go)
+	thrown       []thrown                // units that have come down this tick
 	cgrid        combatGrid              // target-search scratch, rebuilt every tick (combat.go)
 	deadScratch  []protocol.EntityID     // removeDead scratch (combat.go)
 	vis          []bodyVision            // fog of war: per body, per team visibility grids (visibility.go, G7)
@@ -304,7 +306,9 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateTransports() // transport.go
 	w.updateEconomy()
 	w.updateConstruction()
+	w.updateThrows() // throw.go
 	w.updateProjectiles()
+	w.landThrown()
 	w.updateBlasts() // special.go: what dies with a bang takes others along
 	w.removeDead()
 	w.updateGameOver()

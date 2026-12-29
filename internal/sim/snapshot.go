@@ -125,6 +125,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			}
 			us.Rally = u.Rally
 			us.RallyRadius = u.RallyRadius
+			if us.Held = len(u.stock); u.rallyBody != u.Body {
+				us.RallyBody = u.rallyBody
+			}
 			us.Reclaiming = u.reclaiming
 			us.Link = u.gate.link
 			us.Cargo, us.Aboard = u.cargo, u.aboard
@@ -143,7 +146,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: target,
-			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, To: p.To,
+			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, Cargo: p.Cargo, To: p.To,
 		})
 	}
 	s.Ghosts = w.ghostStates(viewer)
@@ -469,6 +472,12 @@ func (w *World) Hash() uint64 {
 			vec(a.Pos)
 			str(string(a.Def))
 			face(a.Facing)
+		}
+		if u.Def.Holds > 0 { // throw.go
+			u64(uint64(u.rallyBody)<<32 | uint64(uint32(u.reload)))
+			for _, d := range u.stock {
+				str(string(d))
+			}
 		}
 		vec(u.Rally)                       // T10 factory rally point
 		f64(u.RallyRadius)                 // G14 patrol rally

@@ -52,6 +52,9 @@ func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
 
 // finds reports whether one of eyes finds t.
 func finds(eyes []radarEye, t *Unit) bool {
+	if t.Def.Hidden {
+		return false
+	}
 	dir, orbit := t.Pos.Norm(), t.Layer == protocol.LayerOrbital
 	return slices.ContainsFunc(eyes, func(e radarEye) bool {
 		return e.body == t.Body && (e.orbit || !orbit) && e.dir.Dot(dir) >= e.minDot

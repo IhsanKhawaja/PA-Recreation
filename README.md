@@ -40,7 +40,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
   reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
   ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
-- **62 units and 34 buildings** on land, at sea, in the air and in orbit, in two tiers:
+- **62 units and 37 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
   | From | Basic | Advanced |
   |---|---|---|

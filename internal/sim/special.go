@@ -22,16 +22,17 @@ import (
 // when several weapons want the last energy the lowest ID gets it. The economy
 // step that follows sees the smaller storage, and may throttle builds for it.
 
-// pay takes wp's energy for one shot out of owner's storage and reports whether
+// pay takes wp's energy and metal for one shot out of owner's storage and reports whether
 // there was enough.
 func (w *World) pay(owner protocol.PlayerID, wp *defs.Weapon) bool {
-	if wp.EnergyPerShot <= 0 {
+	if wp.EnergyPerShot <= 0 && wp.MetalPerShot <= 0 {
 		return true
 	}
 	p := w.player(owner)
-	if p == nil || p.Energy.Stored < wp.EnergyPerShot {
+	if p == nil || p.Energy.Stored < wp.EnergyPerShot || p.Metal.Stored < wp.MetalPerShot {
 		return false
 	}
+	p.Metal.Stored -= wp.MetalPerShot
 	p.Energy.Stored -= wp.EnergyPerShot
 	p.shotEnergy += wp.EnergyPerShot
 	return true

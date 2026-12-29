@@ -47,18 +47,19 @@ const (
 	glyphCrosshair
 	glyphStar
 	glyphDownArrow
-	glyphRadar    // two arcs over a dot
-	glyphMortar   // a dot at the end of an arc
-	glyphFlame    // a drop of fire
-	glyphGate     // two arrows passing each other
-	glyphCrown    // titans
-	glyphCargo    // a box under a clamp
-	glyphEye      // scouts
-	glyphBurst    // blows itself up
-	glyphWrench   // heals
-	glyphJam      // hides from radar
-	glyphRank     // two chevrons: next after the commander
-	glyphQuestion // fallback for defs without a table entry
+	glyphRadar        // two arcs over a dot
+	glyphMortar       // a dot at the end of an arc
+	glyphFlame        // a drop of fire
+	glyphGate         // two arrows passing each other
+	glyphCrown        // titans
+	glyphCargo        // a box under a clamp
+	glyphEye          // scouts
+	glyphBurst        // blows itself up
+	glyphWrench       // heals
+	glyphFactoryBotUp // a bot on its way up
+	glyphJam          // hides from radar
+	glyphRank         // two chevrons: next after the commander
+	glyphQuestion     // fallback for defs without a table entry
 )
 
 // iconSpec is what an icon looks like.
@@ -179,6 +180,9 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleFlak:     {shapeSquare, glyphArrow, true},
 	defs.VehicleNuke:     {shapeSquare, glyphBurst, true},
 	defs.BotAdjutant:     {Shape: shapeCircle, Glyph: glyphRank},
+	defs.Mine:            {Shape: shapeHexagon, Glyph: glyphBurst},
+	defs.Lob:             {Shape: shapeHexagon, Glyph: glyphFactoryBotUp},
+	defs.UnitCannon:      {shapeHexagon, glyphFactoryBotUp, true},
 	defs.AirTransport:    {Shape: shapeTriangle, Glyph: glyphCargo},
 	defs.AirSolar:        {Shape: shapeTriangle, Glyph: glyphBolt},
 	defs.AirStrafer:      {shapeTriangle, glyphBurst, true},

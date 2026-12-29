@@ -227,6 +227,9 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	case glyphJam: // a ring struck through
 		rl.DrawRing(P(0, 0), u*0.62-grow/2, u*0.92+grow/2, 0, 360, 24, col)
 		line(P(-1, 1), P(1, -1), 6)
+	case glyphFactoryBotUp:
+		dot(P(0, 0.55), 0.42*u)
+		poly(7, P(-0.75, -0.1), P(0, -0.85), P(0.75, -0.1))
 	case glyphRank:
 		poly(6, P(-0.9, 0.1), P(0, -0.8), P(0.9, 0.1))
 		poly(6, P(-0.9, 0.85), P(0, -0.05), P(0.9, 0.85))

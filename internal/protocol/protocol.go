@@ -361,7 +361,9 @@ type ProjectileState struct {
 	Special bool // From's special weapon fired it (R3)
 	Second  bool // From's second weapon fired it, the one that works by itself beside the main one
 
-	To BodyID // a missile for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
+	Cargo DefID // the unit it becomes where it lands; "" = none
+
+	To BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -412,8 +414,10 @@ type UnitState struct {
 
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
 	Ammo          int        // missile launchers: missiles ready to fire (R8), own units only
+	Held          int        // unit cannons: units that wait to be thrown (DefInfo.Holds), own units only
 	Loaded        DefID      // and which kind they are; "" = none
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
+	RallyBody     BodyID     // unit cannons: which body Rally is on, where that isn't Body; 0 = Body
 	RallyRadius   float64    // factories: > 0 = new units patrol the circle (Rally, RallyRadius) instead of moving there (G14)
 
 	// WeaponTarget is the entity this unit's weapon is aimed at this tick
@@ -738,12 +742,16 @@ type DefInfo struct {
 	SpecialSplash      float64 // damage of a special shot, all of it splash
 	SpecialRadius      float64 // how far that reaches
 
-	Ammo        bool    // a missile: made in its launcher, never a unit on the map (R8)
-	Magazine    int     // launchers: missiles it holds
-	Intercept   float64 // launchers: how far it shoots down enemy missiles
-	BlastDamage float64 // damage of its death explosion
-	Production  Cost    // resources per second once finished
-	Storage     Cost    // storage capacity it adds once finished
+	Ammo         bool    // a missile: made in its launcher, never a unit on the map (R8)
+	Holds        int     // unit cannons: how many units it holds; it throws them to its rally point, on any body
+	WeaponThrows DefID   // each shot becomes this unit where it lands
+	WeaponMetal  float64 // metal per shot
+	Hidden       bool    // a mine: enemies see it only close to one of their units that looks for mines
+	Magazine     int     // launchers: missiles it holds
+	Intercept    float64 // launchers: how far it shoots down enemy missiles
+	BlastDamage  float64 // damage of its death explosion
+	Production   Cost    // resources per second once finished
+	Storage      Cost    // storage capacity it adds once finished
 
 	// Second weapon: it fires by itself beside the main one. Zero = none.
 	SecondDamage float64   // damage of one hit

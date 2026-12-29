@@ -195,7 +195,7 @@ func TestHotkeysUniquePerMenu(t *testing.T) {
 		keys := map[string]protocol.DefID{}
 		for _, id := range d.Builds {
 			b := Get(id)
-			if b.ID == AdvRadar || b.ID == NukeLauncher || b.ID == AntiNuke || b.ID == OrbitTurret || b.ID == MissileTower || b.ID == Wall || b.ID == LightTurret || b.ID == Jammer {
+			if b.ID == AdvRadar || b.ID == NukeLauncher || b.ID == AntiNuke || b.ID == OrbitTurret || b.ID == MissileTower || b.ID == Wall || b.ID == LightTurret || b.ID == Jammer || b.ID == Mine || b.ID == Lob || b.ID == UnitCannon {
 				continue // click only: that menu is out of letters
 			}
 			if len(b.Hotkey) != 1 || b.Hotkey[0] < 'a' || b.Hotkey[0] > 'z' {
@@ -320,7 +320,7 @@ func TestWeaponStats(t *testing.T) {
 			continue
 		}
 		armed++
-		if w.Damage <= 0 || w.Reload <= 0 || w.ProjectileSpeed < 0 || w.TargetLayers == 0 {
+		if w.Damage <= 0 && w.Throws == "" || w.Reload <= 0 || w.ProjectileSpeed < 0 || w.TargetLayers == 0 {
 			t.Errorf("%s: bad weapon %+v", d.ID, w)
 		}
 		if d.Layer == protocol.LayerAir && w.TargetLayers.Has(protocol.LayerLand) && w.Range <= 30 {
@@ -396,7 +396,7 @@ func TestVision(t *testing.T) {
 		d := &All[i]
 		// Nothing sets off toward an enemy it can't see. Artillery
 		// shoots past what it sees: others or radar have to spot for it.
-		if v := d.Vision(); v <= 0 || v < d.SightRange && !slices.Contains([]protocol.DefID{Artillery, VehicleMortar, AdvArtillery, NavalBattleship, MissileTower}, d.ID) {
+		if v := d.Vision(); v <= 0 || v < d.SightRange && !slices.Contains([]protocol.DefID{Artillery, VehicleMortar, AdvArtillery, NavalBattleship, MissileTower, Lob}, d.ID) {
 			t.Errorf("%s: Vision() = %v, want > 0 and >= SightRange %v", d.ID, v, d.SightRange)
 		}
 		if got := Info(d).VisionRadius; got != d.Vision() {
@@ -429,7 +429,7 @@ func TestTurretedTable(t *testing.T) {
 		NavalFrigate: true, NavalDestroyer: true, OrbitalLaser: true,
 		AdvTurret: true, VehicleAssault: true, VehicleMortar: true, VehicleFlame: true,
 		VehicleTitan: true, VehicleRaider: true, VehicleInferno: true, NavalScout: true, AdvAATurret: true, AdvArtillery: true, NavalMissile: true, NavalBattleship: true, OrbitTurret: true, MissileTower: true,
-		OrbitalPlatform: true, OrbitalWarship: true, LightTurret: true, VehicleFlak: true,
+		OrbitalPlatform: true, OrbitalWarship: true, LightTurret: true, VehicleFlak: true, Mine: true, Lob: true,
 	}
 	for _, d := range All {
 		if d.Turreted != want[d.ID] {

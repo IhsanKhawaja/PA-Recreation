@@ -396,6 +396,31 @@ var stages = []struct {
 			s.raise(u.Pos.Len() - s.w.Bodies[0].Terrain.HeightAt(s.up) - 14)
 		}
 	}},
+	// A unit cannon and two Slingers at work behind a minefield.
+	{"cannon", func(s *stage) {
+		c := s.put(defs.UnitCannon, s.me, 0, 0, 100, 0)
+		s.put(defs.Lob, s.me, -10, 52, 200, 40)
+		s.put(defs.Lob, s.me, -16, -48, 200, -40)
+		s.put(defs.MetalStorage, s.me, -120, 60, 0, 0)
+		s.put(defs.AdvPlant, s.me, -140, 20, 0, 0)
+		for i := range 14 {
+			s.put(defs.Mine, s.me, 60+float64(i%2)*14, float64(i)*11-70, 0, 0)
+		}
+		s.put(defs.VehicleScout, s.me, 40, 10, 100, 0)
+		for i := range 6 {
+			s.put(defs.EnergyPlant, s.enemy, 230+float64(i%2)*30, float64(i/2)*40-40, 0, 0)
+		}
+		s.put(defs.AirScout, s.me, 190, 0, 230, 0)
+		p := s.w.Player(s.me)
+		p.Metal.Stored, p.Energy.Stored = 9000, 90000
+		s.game.Step([]protocol.Command{
+			{Player: s.me, Kind: protocol.CmdSetRally, Units: []protocol.EntityID{c}, Body: 1, Pos: s.dir(200, 10)},
+			{Player: s.me, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{c}, Def: defs.BotRaider, Count: 12},
+			{Player: s.me, Kind: protocol.CmdRepeat, Units: []protocol.EntityID{c}, Count: 1},
+		})
+		s.look(-96, 50, 62, 40, 4)
+		s.play(2.4)
+	}},
 	// A base in orbit: a factory at work, a fabricator putting up a platform,
 	// power and radar, and the warships that keep a raid away.
 	{"orbit", func(s *stage) {

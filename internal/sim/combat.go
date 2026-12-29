@@ -401,7 +401,7 @@ func (w *World) scan(u *Unit, wp *defs.Weapon, sight bool, skip protocol.EntityI
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
 				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
-					if !canHit(u, wp, t) || far && !w.spotted(u, t) {
+					if !canHit(u, wp, t) || (far || t.Def.Hidden) && !w.spotted(u, t) {
 						continue
 					}
 					d := from.Sub(t.rangePos()).LenSq()

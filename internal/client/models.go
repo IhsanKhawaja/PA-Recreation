@@ -1342,6 +1342,33 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpBarrel, pair(barrel(colDark, v(0.34, 0.7, 0.1), 0.05, 0.68))...),
 		pair(box(colPanel, v(1.16, 0.36, 0), v(0.56, 0.04, 0.4))),
 	),
+	"land_mine": {
+		cyl(colDark, v(0, 0, 0), 0.9, 0.2),
+		cyl(colTeam, v(0, 0.2, 0), 0.5, 0.16),
+		ballR(colGlow, v(0, 0.4, 0), 0.12),
+	},
+	"unit_lobber": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.98, 0.18),
+			cyl(colGrey, v(0, 0.18, 0), 0.66, 0.2),
+		},
+		in(grpTurret, box(colTeamDark, v(0, 0.46, -0.08), v(0.9, 0.14, 0.9))),
+		in(grpTurret, pair(box(colTeam, v(0.36, 0.7, -0.1), v(0.12, 0.44, 0.6)))...),
+		in(grpBarrel, pair(box(colDark, v(0.15, 1.05, 0.17), v(0.08, 0.13, 1.5)).rotated(-38, 0, 0))...),
+		in(grpBarrel, ballR(colTeam, v(0, 0.86, -0.2), 0.1)),
+	),
+	"unit_cannon": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.98, 0.16),
+			cyl(colGrey, v(0, 0.16, 0), 0.7, 0.26),
+			cyl(colGrey, v(0, 0.42, 0), 0.32, 1.06),
+			cyl(colTeam, v(0, 1.48, 0), 0.35, 0.18),
+			cyl(colGlow, v(0, 0.9, 0), 0.335, 0.05),
+		},
+		pair(box(colTeam, v(0.6, 0.32, 0), v(0.5, 0.5, 0.2))),
+		[]modelPart{box(colTeam, v(0, 0.32, 0.6), v(0.2, 0.5, 0.5)), box(colTeam, v(0, 0.32, -0.6), v(0.2, 0.5, 0.5))},
+	),
+
 	// Stork: a spine between four fans, with clamps.
 	"air_transport": cat(
 		[]modelPart{
