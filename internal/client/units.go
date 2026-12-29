@@ -31,6 +31,8 @@ type unitView struct {
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
 	speed    float64    // world units/s
+	slope    mathx.Vec3 // land units: the ground's normal under it, once it is looked up (touchDown)
+	vel      mathx.Vec3 // the same with its direction, planet-local
 	climb    float64    // aircraft: how fast it gains height over the ground, world units/s
 	aim      mathx.Vec3 // which way its gun points (UnitState.Aim), as drawn; zero = at rest, or unknown
 	turn     float64    // heading change, rad/s, + = right
@@ -38,6 +40,7 @@ type unitView struct {
 	animated bool       // pose applies (false: drawn at rest)
 	made     float64    // factories: how much of state.Making is there, 0..1 (assembly.go)
 	forming  float64    // just finished: how much of the hologram it was is solid, 0 = it all is
+	inside   bool       // on its way out of the factory that made it, over floor and ramp instead of the ground
 	pose     *animPose  // per-group transforms and effects, in animState.poses
 }
 
@@ -55,12 +58,14 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		local, fwd := u.Pos, u.Forward
 		aim := u.Aim
 		var speed, turn, climb float64
+		var vel mathx.Vec3
 		backward := false
 		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body && !leapt(prev[j].Pos, u.Pos) {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 			tick := 1 / float64(max(a.cfg.TickRate, 1))
-			speed = u.Pos.Sub(prev[j].Pos).Len() / tick
+			vel = u.Pos.Sub(prev[j].Pos).Scale(1 / tick)
+			speed = vel.Len()
 			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
 			if was := prev[j].Aim; aim != (mathx.Vec3{}) && was != (mathx.Vec3{}) {
 				if d := was.Lerp(aim, alpha); d.LenSq() > 1e-6 {
@@ -77,7 +82,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
 		v.aim = a.aimDrawn(&u, aim)
-		v.speed, v.turn, v.climb, v.backward = speed, turn, climb, backward
+		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turn, climb, backward
 		if v.made = u.Made; u.Making != "" && j < len(prev) && prev[j].ID == u.ID && prev[j].Making == u.Making && prev[j].Made <= u.Made {
 			v.made = prev[j].Made + (u.Made-prev[j].Made)*alpha
 		}

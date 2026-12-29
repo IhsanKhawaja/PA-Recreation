@@ -817,6 +817,12 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 				}
 				break
 			}
+			if v.animated && v.pose.landed != 0 && R > heavyFoot {
+				f.footfall(v, c, floor, R)
+			}
+			if u.belt > 0 { // tracks grind the ground as they turn, too
+				pace = math.Max(pace, 0.7*math.Min(math.Abs(v.turn), 1))
+			}
 			if u.belt > 0 && pace > 0.2 && every(16*pace) { // dust behind the tracks
 				back := v.xform.apply(mathx.V3(0.6*math.Copysign(1, f.rnd()-0.5), 0.08, -0.95)).Sub(c)
 				f.add(puff{kind: fxSmoke, body: body, p: back, v: v.up.Scale(1.4).Add(f.ball()), s0: R * 0.1, s1: R * f.span(0.35, 0.6), life: f.span(0.8, 1.7), drag: 1, col: colDust, a: 0.32, floor: floor})
@@ -876,6 +882,25 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		if every(26) {
 			p := b.to.Sub(c)
 			f.add(puff{kind: fxSpark, body: a.focus, p: p, v: f.ball().Add(p.Norm().Scale(0.8)).Scale(9), s0: 0.05, s1: 0.02, life: f.span(0.25, 0.6), fall: 22, a: 0.8})
+		}
+	}
+}
+
+// heavyFoot is the radius from which a walker's steps throw dust.
+const heavyFoot = 4.5
+
+// footfall is the dust under the feet of v that just came down.
+func (f *lookFX) footfall(v *unitView, center mathx.Vec3, floor, r float64) {
+	feet := &v.pose.stance
+	for i := range feet.n {
+		if v.pose.landed&(1<<i) == 0 {
+			continue
+		}
+		at := v.xform.apply(feet.feet[i].at).Sub(center)
+		size := r * math.Sqrt(4/float64(max(feet.n, 2))) * 0.16 // six feet carry less each
+		for range f.count(0.25 * r) {
+			out := f.ball().ProjectOnPlane(v.up)
+			f.add(puff{kind: fxSmoke, body: v.state.Body, p: at.Add(out.Scale(size)), v: out.Scale(2.2 * math.Sqrt(r)).Add(v.up.Scale(0.8)), s0: size, s1: size * f.span(2.2, 3.4), life: f.span(0.6, 1.3), drag: 2, col: colDust, a: 0.34, floor: floor})
 		}
 	}
 }

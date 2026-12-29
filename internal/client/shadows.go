@@ -103,12 +103,15 @@ func shadowProjection(ground, up, sunDir mathx.Vec3) affine {
 }
 
 // shadowGround is the point on the ground that v's shadow is flattened at, and
-// up there: under v, or for aircraft (whose own place is up in the air) where
+// up there: under v (on the slope it stands on, where that is known), or for aircraft (whose own place is up in the air) where
 // the sun puts their shadow. height is how far the ground is from the body's
 // center in a direction. ok is false when the shadow misses the planet
 // or barely grazes it.
 func shadowGround(v *unitView, sunDir mathx.Vec3, height func(mathx.Vec3) (float64, bool)) (ground, up mathx.Vec3, ok bool) {
 	if v.info.Layer != protocol.LayerAir {
+		if v.slope != (mathx.Vec3{}) {
+			return v.ground, v.slope, true
+		}
 		return v.ground, v.up, true
 	}
 	r, ok := height(v.up)

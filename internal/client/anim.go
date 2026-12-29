@@ -193,6 +193,7 @@ const (
 	motionWalker                    // land units with legs
 	motionSpider                    // the same with six of them (spider.go)
 	motionVehicle                   // land units without legs
+	motionHover                     // the same on a cushion of air
 	motionNaval                     // ships
 	motionAir                       // aircraft
 )
@@ -213,6 +214,9 @@ func motionOf(info protocol.DefInfo, m *model) motionKind {
 		}
 		if m.rig[grpLegL].used || m.rig[grpLegR].used {
 			return motionWalker
+		}
+		if info.Hovers {
+			return motionHover
 		}
 		return motionVehicle
 	}
@@ -240,7 +244,9 @@ const (
 	hoverBobHz     = 0.6                // its frequency
 	navalRoll      = 2.5 * math.Pi / 180
 	navalPitch     = 1.2 * math.Pi / 180
-	navalRockHz    = 0.22
+	navalRockHz    = 0.22 // of a ship of radius 8: larger ones roll slower and less
+	navalHeel      = 0.16 // radians a ship leans out of a turn of 1 rad/s ...
+	maxHeel        = 6 * math.Pi / 180
 	rotorHz        = 2.2 // air rotor revolutions per second
 	extractorHz    = 0.25
 	armSwing       = 20 * math.Pi / 180 // builder arm swing amplitude
@@ -386,6 +392,9 @@ type animInput struct {
 	work   float64 // 0..1: building (fades in and out)
 	fired  float64 // seconds since its last shot (longAgo if none)
 	rear   float64 // six-legged units: front legs up for a stomp, 0..1
+	rolled [2]float64
+	ride   *rider  // vehicles: how they ride on their springs; nil = as they stand
+	legs   *walker // where its feet are; nil = it walks as the primitives do
 
 	// A2 hook: turret aim. When aiming is set, aimYaw[i] is the heading
 	// (radians, relative to the hull's forward, + = right) that turret i
@@ -412,9 +421,15 @@ type animPose struct {
 
 	// For the detailed models (lookunits.go), which have parts the
 	// primitives lack: knees, separate rotors and track links.
-	walk, swing, spinA float64 // walk phase in cycles, leg swing 0..1, rotor angle in radians
-	fired              bool    // a shot left this frame
-	gait               gait    // six-legged units
+	walk, swing, spinA float64    // walk phase in cycles, leg swing 0..1, rotor angle in radians
+	fired              bool       // a shot left this frame
+	rolled             [2]float64 // ground that went by under the right and the left side, radii
+	landed             uint8      // which feet came down this frame, one bit each
+	stands             bool       // stance is set: feet that stay where they are
+	stance             stance
+	bends              bool         // legs is set
+	legs               [2][3]affine // two-legged units: thigh, shin and foot of the right and the left leg
+	rear               float64      // six-legged units: front legs up for a stomp, 0..1
 }
 
 var identity = affine{X: mathx.V3(1, 0, 0), Y: mathx.V3(0, 1, 0), Z: mathx.V3(0, 0, 1)}
@@ -457,10 +472,20 @@ func computePose(m *model, in animInput, out *animPose) {
 		r = 1
 	}
 	out.walk, out.swing, out.spinA, out.fired = in.walk, speedFrac(in.speed, r), 0, in.fired == 0
+	out.rolled, out.stands, out.bends, out.rear, out.landed = in.rolled, in.legs != nil, false, in.rear, 0
+	if in.legs != nil {
+		out.stance, out.landed = in.legs.now, in.legs.landed
+	}
 	body := identity
 	bp := m.rig[grpBody].pivot
 	switch in.motion {
 	case motionWalker:
+		if in.legs != nil && in.legs.walks != nil {
+			body = in.legs.body
+			legsOn(in.legs.walks, in.legs.stride, &in.legs.now, body, &out.legs)
+			out.bends = true
+			break
+		}
 		body = translate(mathx.V3(0, walkBobAt(in.speed, r, in.walk), 0))
 		a := legAngle(in.speed, r, in.walk)
 		// rotateAbout X: + turns +Y toward +Z, so a positive angle swings
@@ -472,19 +497,30 @@ func computePose(m *model, in animInput, out *animPose) {
 			out.group[grpLegR] = rotateAbout(g.pivot, g.axis, a)
 		}
 	case motionSpider:
-		out.gait = gaitOf(in, r)
-		body = out.gait.body(bp)
-		for i, g := range spiderGroups {
-			at, _ := out.gait.step(i, mathx.Vec3{})
-			out.group[g] = translate(at)
+		body = spiderBody(&in, bp)
+		if in.legs != nil {
+			for i, g := range spiderGroups {
+				out.group[g] = translate(in.legs.now.feet[i].at.Sub(spiderStride.home[i]))
+			}
 		}
 	case motionVehicle:
+		if in.ride != nil {
+			ground := mathx.V3(0, 0, (m.lo.Z+m.hi.Z)/2)
+			body = rotateAbout(ground, mathx.V3(1, 0, 0), in.ride.pitch).then(rotateAbout(ground, mathx.V3(0, 0, 1), in.ride.roll))
+			break
+		}
 		lift := vehicleBob * speedFrac(in.speed, r) * (1 + wave(in.walk, 2, 0)) / 2
 		ground := mathx.V3(0, 0, (m.lo.Z+m.hi.Z)/2)
 		body = translate(mathx.V3(0, lift, 0)).then(rotateAbout(ground, mathx.V3(1, 0, 0), accelTilt(in.accel, r)))
+	case motionHover:
+		body = translate(mathx.V3(0, hoverSwell*wave(in.clock, 0.45, in.phase), 0))
+		if in.ride != nil {
+			body = body.then(rotateAbout(bp, mathx.V3(1, 0, 0), in.ride.pitch)).then(rotateAbout(bp, mathx.V3(0, 0, 1), in.ride.roll))
+		}
 	case motionNaval:
-		roll := navalRoll * wave(in.clock, navalRockHz, in.phase)
-		pitch := navalPitch*wave(in.clock, navalRockHz*1.37, in.phase+0.3) + accelTilt(in.accel, r)
+		size := mathx.Clamp(math.Sqrt(8/r), 0.6, 1.3)
+		roll := navalRoll*size*wave(in.clock, navalRockHz*size, in.phase) + mathx.Clamp(navalHeel*in.turn, -maxHeel, maxHeel)
+		pitch := navalPitch*size*wave(in.clock, navalRockHz*size*1.37, in.phase+0.3) + accelTilt(in.accel, r)
 		water := mathx.V3(0, 0, (m.lo.Z+m.hi.Z)/2)
 		body = rotateAbout(water, mathx.V3(0, 0, 1), roll).then(rotateAbout(water, mathx.V3(1, 0, 0), pitch))
 	case motionAir:
@@ -559,7 +595,9 @@ func computePose(m *model, in animInput, out *animPose) {
 	out.spin = identity
 	if m.rig[grpRotor].used {
 		hz := rotorHz
-		if in.motion != motionAir { // machinery, a radar on a ship or a vehicle
+		if in.motion == motionHover {
+			hz = hoverFanHz
+		} else if in.motion != motionAir { // machinery, a radar on a ship or a vehicle
 			hz = extractorHz
 		}
 		out.spinA = 2 * math.Pi * math.Mod(in.clock*hz+in.phase, 1)
@@ -590,7 +628,9 @@ type unitAnim struct {
 	work  float64
 	fired float64
 	rear  float64 // six-legged units: how far the front legs are up for a stomp, 0..1
-	ahead float64 // six-legged units: speed, less than 0 when backing off
+	ride  rider   // vehicles (ride.go)
+	legs  *walker // units on legs, once they were seen (walker.go)
+	hint  int32   // the cell it was in: speeds up looking for the ground
 
 	// Turret aim (A2): each turret's heading and barrel elevation as
 	// offsets from rest, and seconds since the unit last had a visible
@@ -609,6 +649,15 @@ type animState struct {
 	next     []unitAnim          // double buffer for units
 	shooters []protocol.EntityID // sorted; consumed by the next update
 	poses    []animPose          // one for each view
+
+	// What the units stand on, set before each update: the ground of a body (nil:
+	// a smooth ball) and the camera, which decides how closely to look.
+	ground func(protocol.BodyID) surfaceNearFunc
+	// Of the body looked at last: surface is its ground, for this frame.
+	under   protocol.BodyID
+	surface surfaceNearFunc
+	hint    int32
+	cam     mathx.Vec3
 }
 
 // reset forgets every unit (a restart).
@@ -689,6 +738,7 @@ func animStep(frame float64, paused bool) float64 {
 func (s *animState) update(views []unitView, dt float64) {
 	s.clock += dt
 	s.next = s.next[:0]
+	s.under, s.surface = 0, nil
 	if len(s.poses) < len(views) {
 		s.poses = make([]animPose, len(views)+len(views)/4)
 	}
@@ -699,7 +749,7 @@ func (s *animState) update(views []unitView, dt float64) {
 		for j < len(s.units) && s.units[j].id < id {
 			j++
 		}
-		a := unitAnim{id: id, fired: longAgo, lost: longAgo}
+		a := unitAnim{id: id, fired: longAgo, lost: longAgo, hint: -1}
 		if j < len(s.units) && s.units[j].id == id {
 			a = s.units[j]
 		}
@@ -712,6 +762,7 @@ func (s *animState) update(views []unitView, dt float64) {
 			a.fired += dt
 		}
 		a.step(v, dt)
+		s.touchDown(&a, v, dt)
 		a.stepAim(v, views, dt)
 		s.next = append(s.next, a)
 		v.pose = &s.poses[i]
@@ -739,8 +790,9 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 	}
 	step := walkCycles(a.speed, r, dt)
 	if sixLegged[v.state.Def] {
-		step = a.stepSix(v, speed, dt)
-	} else if v.backward {
+		a.stepRear(v, dt)
+	}
+	if v.backward {
 		step = -step
 	}
 	a.walk = math.Mod(a.walk+step+1, 1)
@@ -764,9 +816,6 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 	}
 	m := v.model
 	motion, speed := motionOf(v.info, m), a.speed
-	if motion == motionSpider {
-		speed = a.ahead
-	}
 	aiming := a.aim != [numTurretIdx]turretAim{}
 	if motion == motionNone && a.work == 0 && !m.rig[grpRotor].used && a.fired >= recoilTime && !aiming {
 		return
@@ -774,7 +823,13 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 	in := animInput{
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
 		speed: speed, accel: a.accel, turn: a.turn, nose: a.nose, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
-		aiming: aiming, raised: raisedRest(v.state.Def), steady: a.steady,
+		aiming: aiming, raised: raisedRest(v.state.Def), steady: a.steady, rolled: a.ride.rolled,
+	}
+	if a.ride.on {
+		in.ride = &a.ride
+	}
+	if a.legs != nil && a.legs.on {
+		in.legs = a.legs
 	}
 	for i, t := range turretGroups {
 		in.aimYaw[i] = m.rig[t].restYaw + a.aim[i].yaw

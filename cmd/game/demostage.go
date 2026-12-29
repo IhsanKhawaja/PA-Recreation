@@ -87,11 +87,14 @@ func (s *stage) play(seconds float64) {
 	}
 }
 
-// stages are the scenes; each one plays up to the moment worth seeing.
-var stages = []struct {
+// scene is a staged scene.
+type scene struct {
 	name string
 	run  func(*stage)
-}{
+}
+
+// stages are the scenes; each one plays up to the moment worth seeing.
+var stages = slices.Concat(groundScenes, []scene{
 	// A close look at the defs named by -demo-parade, side by side.
 	{"parade", parade},
 	// The same on open sea, for ships and what stands in the water.
@@ -734,7 +737,7 @@ var stages = []struct {
 		s.play(0.3)
 		s.w.Unit(c).Health = 1
 	}},
-}
+})
 
 // parade lines up the defs named by -demo-parade.
 func parade(s *stage) {
@@ -826,6 +829,11 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 	if *stageFlag == "beach" {
 		at, inland := beach(td)
 		stageAt(w, game, i, at, inland)
+		return
+	}
+	if *stageFlag != "turning" && *stageFlag != "boots" && slices.ContainsFunc(groundScenes, func(s scene) bool { return s.name == *stageFlag }) {
+		at, along := uneven(w, td, *stageFlag == "wall")
+		stageAt(w, game, i, at, along)
 		return
 	}
 	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), 2)

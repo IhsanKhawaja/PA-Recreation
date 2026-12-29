@@ -332,6 +332,7 @@ type legSpec struct {
 }
 
 func (b *builder) botLegs(s legSpec) {
+	b.walk = NewWalk(V(s.x, s.hip, 0), V(s.x, s.knee, s.kneeZ), V(s.x, s.w*0.45, -s.w*0.35), s.w*1.4)
 	b.legs(func(leg, shin Group) {
 		w := s.w
 		b.in(leg, func() {
@@ -370,6 +371,14 @@ func (b *builder) botLegs(s legSpec) {
 			})
 			b.mat = gunmetal
 			b.cylX(14, s.x, w*0.45, az, w*0.32, w*0.9)
+			if b.some() { // the foot turns about the ankle
+				old := b.group
+				defer func() { b.group = old }()
+				b.group = FootR
+				if leg == LegL {
+					b.group = FootL
+				}
+			}
 			// Foot: heel, sole and two toes.
 			b.mat = s.plate
 			b.taper(s.x, w*0.3, az+w*0.25, w*1.05, w*0.42, w*1.5, 0.72, 0.6, -w*0.1)
@@ -401,7 +410,11 @@ func (b *builder) tracks(s trackSpec) {
 	}
 	l := (2*(s.z1-s.z0) + 2*math.Pi*s.r) / float64(n)
 	b.beltLink = l
+	belt := Belt
 	b.both(func() {
+		if belt = Belt; b.xf.X.X < 0 {
+			belt = BeltL
+		}
 		x, w := s.x, s.w
 		if b.lod == LOD2 {
 			b.mat = trackMat
@@ -410,7 +423,7 @@ func (b *builder) tracks(s trackSpec) {
 			return
 		}
 		for ph := range BeltPhases {
-			b.group = Belt + Group(ph)
+			b.group = belt + Group(ph)
 			for i := range n {
 				pz, py, nz, ny := stadium(math.Mod((float64(i)+0.5+float64(ph)/BeltPhases)/float64(n), 1), s.z0, s.z1, s.cy, s.r)
 				t := Xf{X: V(1, 0, 0), Y: V(0, ny, nz), Z: V(0, -nz, ny), T: V(x, py, pz)}
