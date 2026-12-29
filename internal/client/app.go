@@ -96,6 +96,9 @@ type Config struct {
 	Perf *PerfConfig
 	// DemoMatch lets the camera follow the fighting (lookdirector.go).
 	DemoMatch bool
+	// Effects are the animations and effects of this run instead of the settings'
+	// (effects.go); nil = as the settings have them.
+	Effects map[string]string
 	// LookScale is how many scene pixels High draws per window pixel, each way.
 	LookScale float64
 	// LookShot stages a camera for look pictures (lookstage.go): "", "tank",
@@ -254,6 +257,7 @@ type App struct {
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix // their instance transforms; reused
 	anim       animState   // unit animation state (anim.go)
+	culled     cullKey     // what cullUnits last worked for
 
 	// Fog of war shading (fog.go, G7).
 	fogDone   bool   // the fog masks were built at least once
@@ -519,6 +523,10 @@ func (a *App) Run() {
 			a.hudLow = min(1.2, a.hudLow+frame/hudInTime)
 		}
 		a.frameDt = animStep(frame, paused || isOnline && a.net.stalled > late)
+		a.culled = cullKey{}
+		a.cullUnits(alpha) // nobody sees the poses of the rest
+		a.markTinyModels()
+		a.anim.ground, a.anim.cam = a.groundNear, a.camView().Pos
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)
 		a.demoMouse(alpha)
@@ -745,8 +753,8 @@ func (a *App) draw(alpha float64) {
 
 	cam := a.camera3D()
 	high := a.lookOn() && a.look.q == QualityHigh
-	a.markTinyModels()
 	a.cullUnits(alpha)
+	a.markTinyModels()
 	a.updateWrecks()
 	if a.lookOn() {
 		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer

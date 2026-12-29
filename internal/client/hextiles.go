@@ -256,6 +256,15 @@ func (ts *tileSurface) at(dir mathx.Vec3, hint int32) (mathx.Vec3, mathx.Vec3, i
 // radius puts the unit on the drawn tile. hint is a nearby cell or -1; the
 // result also returns the cell found, as the next hint.
 func (ts *tileSurface) lift(dir mathx.Vec3, hint int32) (float64, int32) {
+	if ts.fine != nil { // both surfaces are cut from the same triangle
+		d := dir.Norm()
+		c := ts.loc.NearestFrom(d, hint)
+		t, w := ts.loc.TriangleFrom(d, c)
+		p, _ := ts.fine.At(t, d, w)
+		k := ts.td.Triangles[3*t:]
+		smooth := float64(w[0]*ts.surface[k[0]]) + float64(w[1]*ts.surface[k[1]]) + float64(w[2]*ts.surface[k[2]])
+		return math.Max(p.Len(), ts.td.SeaLevel) - smooth, c
+	}
 	p, _, c := ts.at(dir, hint)
 	return p.Len() - ts.loc.InterpolateFrom(dir, ts.surface, c), c
 }

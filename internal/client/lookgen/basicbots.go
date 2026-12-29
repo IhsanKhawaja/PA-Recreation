@@ -230,6 +230,7 @@ func Firecracker(lod int) *Model {
 	b.maxLen = 0.6
 	b.group = Body
 	// Legs: short, bent, and plain.
+	b.walk = NewWalk(V(0.44, 0.72, 0), V(0.44, 0.44, 0.22), V(0.44, 0.12, 0), 0.24)
 	b.legs(func(leg, shin Group) {
 		b.in(leg, func() {
 			b.mat = gunmetal

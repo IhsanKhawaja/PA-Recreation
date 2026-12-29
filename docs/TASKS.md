@@ -805,3 +805,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   mech's feet rotate as other legs push it forward"; "add plenty of settings for these and all visual effect changes").
   - [x] 👁 **Weight** (`sim/weight.go`, `docs/PA_UNITS.md`, "Weight"): speeding up, braking, and hulls that take time to turn.
     - [ ] Follow-up: land units drive right along the foot of a cliff; staying a hull's width away needs its own balance run.
+  - [x] **Less work per frame**: poses only for what is seen, matrices once, faster ground lookups and particle sorting.
+  - [x] 👁 **Feet and hulls on the ground** (`client/walker.go`, `client/ride.go`): feet that stay where they step, the Colossus included,
+    and vehicles that lie on slopes and ledges.
+    - [ ] Follow-up: the dead drop instead of tipping over, and trees all fall at one speed.
+  - [x] 👁 **Settings for every animation and effect** (`client/effects.go`): tabs Animation and Effects, more on Graphics, and `-effects`.
+    A new effect gets a row in `effectInfos`.

@@ -1976,3 +1976,24 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One place for turning (`turnHull`) and one for speed (`drive`) that movement and combat both go through. 40 AI matches all finish, 24 to 16, in about the same time as before (17.5 minutes).
 - **What went wrong:** The spin was thrown away every tick for units that had no order, so a parked tank never turned toward its target. The check for units stuck in a crowd took a slow turn for being stuck.
 - **How I steered / corrected the agent:** Ihsan: "Tanks can turn on a dime fire then turn again, make it more realistic."
+
+## 2026-12-29 11:30 — Less work per frame
+- **Session/branch:** client/faster-units
+- **What was built:** Poses are worked out only for units that are seen, and kept in one list instead of in every unit view (2,760 to 1,040 bytes each). Each part's matrix is worked out once for the picture and both shadow maps. Finding the ground under a unit reads one triangle instead of two, and particles are sorted by a key instead of by comparing their distances. The wide of High's two shadow maps is drawn every second frame while the camera is calm; its shadows lie far from what the player looks at.
+- **What worked:** A test harness with a thousand fighting units that times each step of a frame without a window. It showed where the time went, and that two of my ideas brought nothing.
+- **What went wrong:** The numbers are from a cloud computer's processor. What the graphics card does with it needed the Mac, and the Mac found what a run without a window can't: the drawing forgot again who is out of view, so close views drew all 1,000 units.
+- **How I steered / corrected the agent:** Ihsan: "Try to optimize the game where you can".
+
+## 2026-12-29 11:50 — Feet that stand and tanks that tilt
+- **Session/branch:** client/grounded
+- **What was built:** Every walker keeps its feet on the planet (`client/walker.go`): a foot that is down stays where it is, heading included, until the leg can reach no farther, then swings to where it will be needed and comes down on the ground there. Knees and ankles bend to fit, and the body rises, sways and leans with the feet. The Colossus uses the same code with six legs. Vehicles lie on the ground under their four corners (`client/ride.go`), dip as they brake, lean out of turns and rock when they fire; their tracks run against each other when they turn on the spot, and wheels turn. Heavy feet and turning tracks throw dust, and ships lean out of their turns. `-demo-stage ledges`, `wall`, `turning`, `climb`, `boots` and `spider`.
+- **What worked:** Keeping state per foot instead of a formula over the walk cycle: slopes, turns, strafing and shoves from the side need no case of their own. Tests walk every bot over hills through starts, stops and turns and measure that no foot slides.
+- **What went wrong:** Low flattened every unit's shadow onto one plane, so the Colossus's hung in the air like a picture where it stepped over an edge (Ihsan saw it in the clip). Low has one shadow map for the units now, which the ground and the sea take their shadows from. The claws of the Colossus pointed the way its hip was, so they turned by up to 60 degrees under a passing body. A running bot's foot stayed behind while its body flew on. One address passed to the ground lookup put every unit on the heap each frame.
+- **How I steered / corrected the agent:** Ihsan: "it doesn't look like their feet interact with the ground", "The titan mech's feet rotate as other legs push it forward which seems odd".
+
+## 2026-12-29 12:10 — A setting for every animation and effect
+- **Session/branch:** client/motion-settings
+- **What was built:** 34 settings (`client/effects.go`): a new Animation tab, a new Effects tab, and the picture's own on Graphics. The quality is the preset: it sets them all, and the player's changes are kept beside it until they pick another quality. `-effects legs=off,shadows=basic` sets them for one run, for pictures and timings.
+- **What worked:** One table holds each row's name, choices, presets and the first quality that has it; the tabs, the file and the flag all come from it. Most effects go through one door already (`lookFX.add`), so a switch is one line.
+- **What went wrong:** On Ihsan's Mac, Low lost 23 to 28 FPS in the biggest crowds to motion too small to see, so units under about 36 pixels on Low, 20 on High ("Animate far units"), only swing their legs and follow the slope, and vehicles feel the ground 40 times a second instead of every frame. The glow could not be bound to an empty texture, because the finish asks for the sizes of its smaller copies; it is wiped black once instead.
+- **How I steered / corrected the agent:** Ihsan: "I imagine these animation changes can be heavy on devices, ensure you add plenty of settings for these and all visual effect changes as needed".

@@ -18,47 +18,29 @@ import (
 var sixLegged = map[protocol.DefID]bool{"titan_bot": true}
 
 const (
-	spiderSteps  = 3    // times each leg steps in one walk cycle (strideRadii)
-	spiderDown   = 0.72 // part of a step's time its foot is on the ground
-	spiderLift   = 0.28 // how high a foot is raised, radii
-	spiderSpeed  = 0.15 // speed (radii/s) from which steps are full size
-	stompEvery   = 5.0  // seconds between the Colossus's stomps (sim/defs)
-	stompRear    = 0.8  // seconds the front legs take to go up before the next one
-	stompLand    = 0.1  // seconds from the shot until it lands, and the feet with it
-	stompSink    = 0.2  // how far the body drops into its legs then, radii
-	stompRearing = 0.5  // how high the front feet go, radii
+	stompEvery   = 5.0 // seconds between the Colossus's stomps (sim/defs)
+	stompRear    = 0.8 // seconds the front legs take to go up before the next one
+	stompLand    = 0.1 // seconds from the shot until it lands, and the feet with it
+	stompSink    = 0.2 // how far the body drops into its legs then, radii
+	stompRearing = 0.5 // how high the front feet go, radii
+
+	spiderShift = 0.02                // how far the body leans off a leg in the air, radii
+	spiderDip   = 0.7 * math.Pi / 180 // and tips toward it
+	spiderBob   = 0.018               // and rises with it
 )
 
-// spiderTurn is when each leg (as in lookgen.Legs) takes its step, as a part of
-// a step's time: a wave runs down each side from front to back, the sides half a
-// step apart, so that the legs go one after another and never bump.
-var spiderTurn = [lookgen.NumLegs]float64{0, 2.0 / 6, 4.0 / 6, 3.0 / 6, 5.0 / 6, 1.0 / 6}
+// spiderStride is how the Colossus walks: one or two feet in the air at a time, a
+// wave running down each side from front to back, the sides half a step apart, so
+// that the legs go one after another and never bump.
+var spiderStride = func() *stride {
+	s := &stride{feet: lookgen.NumLegs, reach: 0.72, down: 0.72, quick: 1.6, settle: 0.4, lift: 0.28, slack: 0.06,
+		when: [maxFeet]float64{0, 2.0 / 6, 4.0 / 6, 3.0 / 6, 5.0 / 6, 1.0 / 6}}
+	s.home = lookgen.ColossusLegs().Foot
+	return s
+}()
 
 // spiderGroups are the Classic model's legs in the same order.
 var spiderGroups = [lookgen.NumLegs]partGroup{grpLegR, grpLegRM, grpLegRB, grpLegL, grpLegLM, grpLegLB}
-
-// gait is what a six-legged unit's legs are doing.
-type gait struct {
-	cycle      float64 // steps taken; whole numbers don't matter
-	amount     float64 // 0 standing .. 1 full steps
-	ahead      float64 // how far the body moves in one step's time, radii
-	turn       float64 // and how far it turns, radians, + = right
-	rear, sink float64 // the stomp: front legs up, body down
-}
-
-// gaitOf is the gait of a unit of radius r.
-func gaitOf(in animInput, r float64) gait {
-	g := gait{cycle: in.walk * spiderSteps, rear: in.rear, sink: stompSinkAt(in.fired)}
-	pace := math.Abs(in.speed)/r + math.Abs(in.turn) // as stepSix counts it
-	if pace < 1e-3 {
-		return g
-	}
-	f := mathx.Clamp(pace/spiderSpeed, 0, 1)
-	g.amount = f * f * (3 - 2*f)
-	perStep := 1 / (math.Min(pace/strideRadii, maxWalkHz) * spiderSteps) // seconds
-	g.ahead, g.turn = in.speed/r*perStep, in.turn*perStep
-	return g
-}
 
 // stompSinkAt is how deep the body sits in its legs, radii, since seconds
 // after a stomp.
@@ -74,19 +56,6 @@ func stompSinkAt(since float64) float64 {
 	return stompSink * math.Exp(-2.8*t) * math.Cos(4.5*t)
 }
 
-// stepSix is step for a six-legged unit that moves at speed: how much of a walk
-// cycle dt is. The cycle always runs forward, and the feet step back when the
-// unit does, so that nothing jumps if it is pushed around.
-func (a *unitAnim) stepSix(v *unitView, speed, dt float64) float64 {
-	if v.backward {
-		speed = -speed
-	}
-	a.ahead = smooth(a.ahead, speed, dt, speedTau)
-	a.stepRear(v, dt)
-	r := max(v.info.Radius, 1)
-	return walkCycles(math.Abs(a.ahead)+math.Abs(a.turn)*r, r, dt) // they step round to turn, too
-}
-
 // stepRear raises the front legs when the next stomp is due and there is
 // something to stomp on, and drops them when it comes.
 func (a *unitAnim) stepRear(v *unitView, dt float64) {
@@ -98,35 +67,23 @@ func (a *unitAnim) stepRear(v *unitView, dt float64) {
 	a.rear = math.Max(a.rear-dt/stompLand, 0)
 }
 
-// body is the transform of the hull, which tips about pivot.
-func (g *gait) body(pivot mathx.Vec3) affine {
-	s, c := math.Sincos(2 * math.Pi * g.cycle)
-	up := 0.012*g.amount*(2*s*s-1) + 0.05*ease(g.rear) - g.sink
-	roll := rotateAbout(pivot, mathx.V3(0, 0, 1), 0.014*g.amount*c)
-	pitch := rotateAbout(pivot, mathx.V3(1, 0, 0), 0.008*g.amount*s+0.35*g.sink-0.15*ease(g.rear))
-	return translate(mathx.V3(0, up, 0)).then(roll).then(pitch)
-}
-
-// step is where the foot of leg i (as in lookgen.Legs) is compared to its rest
-// place p in the unit frame, and how far it is off the ground, 0..1.
-func (g *gait) step(i int, p mathx.Vec3) (off mathx.Vec3, air float64) {
-	at := g.cycle - spiderTurn[i]
-	at -= math.Floor(at)
-	// Where p's ground is when the body still has part u of a step's way to go
-	// to stand right over it.
-	past := func(u float64) mathx.Vec3 {
-		u *= spiderDown * g.amount
-		s, c := math.Sincos(g.turn * u)
-		return mathx.V3(p.X*c+p.Z*s-p.X, 0, p.Z*c-p.X*s-p.Z+g.ahead*u)
+// spiderBody is the transform of the hull, which tips about pivot: it leans over
+// the legs that carry it.
+func spiderBody(in *animInput, pivot mathx.Vec3) affine {
+	var side, front, up float64
+	if in.legs != nil {
+		for i := range in.legs.now.n {
+			f := &in.legs.now.feet[i]
+			side += math.Copysign(f.air, spiderStride.home[i].X)
+			front += f.air * spiderStride.home[i].Z
+			up += f.air
+		}
 	}
-	if at < spiderDown {
-		return past(0.5 - at/spiderDown), 0
-	}
-	k := (at - spiderDown) / (1 - spiderDown)
-	off = past(ease(k) - 0.5)
-	air = math.Sin(math.Pi*k) * g.amount
-	off.Y = spiderLift * air
-	return off, air
+	sink := stompSinkAt(in.fired)
+	at := mathx.V3(-spiderShift*side, spiderBob*up+0.05*ease(in.rear)-sink, -spiderShift*front)
+	roll := rotateAbout(pivot, mathx.V3(0, 0, 1), -spiderDip*side)
+	pitch := rotateAbout(pivot, mathx.V3(1, 0, 0), spiderDip*front+0.35*sink-0.15*ease(in.rear))
+	return translate(at).then(roll).then(pitch)
 }
 
 // spiderStance is one unit's legs this frame, in the unit frame: what moves the
@@ -191,30 +148,40 @@ func (s *spiderPlace) ground(p mathx.Vec3) (float64, mathx.Vec3) {
 	return -flat.LenSq() / (2 * R * size), up.Add(mathx.V3(p.X, 0, p.Z).Scale(size / R)).Norm()
 }
 
-// stand works out where every part of the six legs is: feet on the ground,
-// hips on the hull, which leans halfway with the ground.
-func (st *spiderStance) stand(l *lookgen.Legs, g gait, hull affine, at *spiderPlace) {
-	var foot, normal [lookgen.NumLegs]mathx.Vec3
+// stand works out where every part of the six legs is: feet where feet has them
+// (nil: at rest, on the ground), hips on the hull, which leans halfway with the
+// ground. rear is how far the front legs are up for a stomp, 0..1.
+func (st *spiderStance) stand(l *lookgen.Legs, feet *stance, hull affine, rear float64, at *spiderPlace) {
+	var foot, normal, toes [lookgen.NumLegs]mathx.Vec3
 	var mean, tx, tz, xx, zz float64
 	for i := range foot {
-		off, air := g.step(i, l.Foot[i])
-		p := l.Foot[i].Add(off)
-		h, n := at.ground(p)
+		out := l.Foot[i].Sub(l.Hip[i]) // which way its toes point at rest
+		out.Y = 0
+		p, n, air := l.Foot[i], mathx.Vec3{}, 0.0
+		h := 0.0
+		if feet != nil {
+			f := &feet.feet[i]
+			p, n, air = f.at, f.up, f.air
+			h = p.Y - spiderStride.lift*air
+			// A foot that is down keeps pointing where it did, however the leg over it swings.
+			out = f.dir.Scale(out.Z).Add(mathx.V3(f.dir.Z, 0, -f.dir.X).Scale(out.X))
+		} else {
+			h, n = at.ground(p)
+			p.Y = h
+		}
 		mean += h / lookgen.NumLegs
 		tx, tz = tx+p.X*h, tz+p.Z*h
 		xx, zz = xx+p.X*p.X, zz+p.Z*p.Z
-		p.Y = h + off.Y
-		normal[i] = n
-		if front := i == 0 || i == lookgen.NumLegs/2; front && g.rear > 0 {
-			k := ease(g.rear)
+		if front := i == 0 || i == lookgen.NumLegs/2; front && rear > 0 {
+			k := ease(rear)
 			p.Y += stompRearing * k
 			p.Z += 0.1 * k
 			air = max(air, k)
 		}
 		if air > 0 { // toes hang a little
-			normal[i] = n.Add(mathx.V3(p.X, 0, p.Z).Scale(0.35 * air)).Norm()
+			n = n.Add(mathx.V3(p.X, 0, p.Z).Scale(0.35 * air)).Norm()
 		}
-		foot[i] = p
+		foot[i], normal[i], toes[i] = p, n, out
 	}
 	const lean = 0.5
 	st.body = translate(mathx.V3(0, lean*mean, 0)).
@@ -233,7 +200,7 @@ func (st *spiderStance) stand(l *lookgen.Legs, g gait, hull affine, at *spiderPl
 		st.part[1][i] = b.then(affine(calf)).then(affine(toCalf))
 		// The claw lies on the ground, whatever the leg does.
 		c := affine{T: b.apply(claw.T), Y: normal[i]}
-		c.X = c.Y.Cross(b.applyDir(claw.Z)).Norm()
+		c.X = c.Y.Cross(toes[i]).Norm()
 		c.Z = c.X.Cross(c.Y)
 		st.part[2][i] = c.then(affine(toClaw))
 	}

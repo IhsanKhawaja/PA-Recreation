@@ -115,7 +115,7 @@ func (a *App) noteLeaving(prev, curr protocol.Snapshot) {
 			continue
 		}
 		info := a.catalog[u.Def]
-		if info.Kind != protocol.DefUnit {
+		if info.Kind != protocol.DefUnit || !effects.on(effLeaving) {
 			continue
 		}
 		if f := madeAt(u, prev.Units, a.catalog); f != nil {
@@ -309,8 +309,10 @@ func (a *App) leave(v *unitView, l *leaver, age, alpha float64) bool {
 	drawn := makeView(v.state, v.info, origin.Add(at), at, fwd)
 	v.center, v.local, v.xform, v.ground, v.up = drawn.center, drawn.local, drawn.xform, drawn.ground, drawn.up
 	v.speed, v.turn, v.climb, v.backward = done*v.speed, done*v.turn, done*v.climb, v.backward && t > 0.5
+	v.vel, v.inside = v.vel.Scale(done), true
 	if t > 0 {
 		v.speed += rate * length / lasts
+		v.vel = v.vel.Add(dir.Scale(rate * length / lasts))
 		v.climb += rate * length / lasts * dir.Dot(up)
 	}
 	if age < formTime {
@@ -339,7 +341,7 @@ func (a *App) onFloor(l *leaver, site, at mathx.Vec3) mathx.Vec3 {
 // in, and how much of it is there. ok is false for nothing.
 func (a *App) making(v *unitView) (info protocol.DefInfo, frame affine, ok bool) {
 	s := &v.state
-	if s.Making == "" || v.made <= 0 || s.Built < 1 || s.Ammo > 0 {
+	if !effects.on(effHolograms) || s.Making == "" || v.made <= 0 || s.Built < 1 || s.Ammo > 0 {
 		return info, frame, false
 	}
 	for i := range a.leavers {

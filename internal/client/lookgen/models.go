@@ -18,6 +18,7 @@ type Model struct {
 	Exhausts []Mark  // where smoke rises or engines burn
 	BeltLink float64 // length of one track link, 0 = no tracks
 	Legs     *Legs   // six of them, nil = none
+	Walk     *Walk   // two that step, nil = none
 }
 
 // Mark is a point that rides along with a group.
@@ -61,7 +62,7 @@ var (
 )
 
 func (b *builder) finish(rays int, reach float64) *Model {
-	m := &Model{Groups: b.out, Pivot: b.pivot, Muzzles: b.muzzle, Nozzles: b.nozzle, Exhausts: b.exhaust, BeltLink: b.beltLink, Legs: b.legSet}
+	m := &Model{Groups: b.out, Pivot: b.pivot, Muzzles: b.muzzle, Nozzles: b.nozzle, Exhausts: b.exhaust, BeltLink: b.beltLink, Legs: b.legSet, Walk: b.walk}
 	if m.Legs != nil {
 		m.bakeLegs(rays, reach)
 		return m
@@ -70,11 +71,11 @@ func (b *builder) finish(rays int, reach float64) *Model {
 	for g := range Belt {
 		still = append(still, &m.Groups[g])
 	}
-	occ := append(append([]*Mesh{}, still...), &m.Groups[Belt])
+	occ := append(append([]*Mesh{}, still...), &m.Groups[Belt], &m.Groups[BeltL])
 	bakeAO(still, occ, rays, reach, true)
 	for g := Belt; g < NumGroups; g++ { // each belt position sees itself, not the others
 		if len(m.Groups[g].I) > 0 {
-			bakeAO([]*Mesh{&m.Groups[g]}, append(append([]*Mesh{}, still...), &m.Groups[g]), max(rays/2, 8), reach, true)
+			bakeAO([]*Mesh{&m.Groups[g]}, append(append([]*Mesh{}, still...), &m.Groups[g], &m.Groups[otherBelt(g)]), max(rays/2, 8), reach, true)
 		}
 	}
 	return m
@@ -705,4 +706,12 @@ func Tuft(seed, blades int) *Mesh {
 		m.I = append(m.I, a0, b0, b1, a0, b1, a1, a1, b1, c)
 	}
 	return m
+}
+
+// otherBelt is the track on the other side of belt group g.
+func otherBelt(g Group) Group {
+	if g < BeltL {
+		return BeltL
+	}
+	return Belt
 }

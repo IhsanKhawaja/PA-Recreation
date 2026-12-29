@@ -4,6 +4,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -71,5 +73,96 @@ func TestCastReachCoversTheModels(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The wide shadow map lasts one more frame while the camera is calm, and goes
+// along with its planet.
+func TestFarShadowsLastTwoFrames(t *testing.T) {
+	sun, planet := mathx.V3(0.3, 0.8, 0.5).Norm(), mathx.V3(2000, 0, 500)
+	at := func(planet mathx.Vec3, x, dist float64) sunMaps {
+		return newSunMaps(sun, planet, planet.Add(mathx.V3(x, 500, 0)), dist)
+	}
+	var f farShadows
+	first := at(planet, 0, 100)
+	if f.keep(&first, 1, planet) {
+		t.Fatal("there is no map yet")
+	}
+	f.took(first, 1, planet, rl.MatrixIdentity())
+	moved := planet.Add(mathx.V3(7, 0, -3))
+	next := at(moved, 0.5, 100)
+	if !f.keep(&next, 1, moved) {
+		t.Fatal("a calm frame draws it again")
+	}
+	if d := next.wide.center.Dist(first.wide.center.Add(mathx.V3(7, 0, -3))); d > 1e-9 {
+		t.Errorf("it is %.3f away from its planet", d)
+	}
+	if p := rl.Vector3Transform(rl.NewVector3(17, 1, 2), f.vp); p.X != 10 || p.Y != 1 || p.Z != 5 {
+		t.Errorf("a point that moved with the planet is looked up at %v", p)
+	}
+	third := at(moved, 1, 100)
+	if f.keep(&third, 1, moved) {
+		t.Error("it is used for a third frame")
+	}
+	for name, c := range map[string]struct {
+		m    sunMaps
+		body protocol.BodyID
+	}{"after a jump": {at(planet, 60, 100), 1}, "after zooming": {at(planet, 0, 120), 1}, "on another planet": {at(planet, 0, 100), 2}} {
+		f.took(first, 1, planet, rl.MatrixIdentity())
+		if f.keep(&c.m, c.body, planet) {
+			t.Errorf("it is kept %s", name)
+		}
+	}
+}
+
+// Units out of view stay out of the drawing, however often a frame looks: the
+// models are drawn unless they are tiny.
+func TestUnseenStaysUnseen(t *testing.T) {
+	a := &App{units: make([]unitView, 3)}
+	a.units[1].off = true
+	for range 2 {
+		a.markTinyModels()
+		if a.units[0].tiny || !a.units[1].tiny || a.units[2].tiny {
+			t.Fatalf("drawn: %v %v %v, want only the second left out", !a.units[0].tiny, !a.units[1].tiny, !a.units[2].tiny)
+		}
+	}
+}
+
+// Low's one shadow map covers more than High's tight one, and what stands in the
+// middle of the view.
+func TestLowSunMap(t *testing.T) {
+	old := shadowTexels
+	shadowTexels = lowTexels
+	defer func() { shadowTexels = old }()
+	planet, focus := mathx.V3(900, 0, 40), mathx.V3(900, 500, 40)
+	for _, dist := range []float64{10, 60, 200, 900} {
+		s := lowSunMap(mathx.V3(1, 2, 0).Norm(), planet, focus, dist)
+		if s.near.half < newSunMaps(s.to, planet, focus, dist).near.half {
+			t.Errorf("at %v: only %v wide", dist, s.near.half)
+		}
+		if !s.near.holds(&s, focus, 0) || s.near.off(&s, focus) > s.near.texel() {
+			t.Errorf("at %v: the focus is %v off the middle", dist, s.near.off(&s, focus))
+		}
+	}
+}
+
+// Without detailed models a shadow is flattened on a plane, but not where that
+// would hang over an edge.
+func TestUneven(t *testing.T) {
+	info := *defInfo(defs.BotTitan)
+	at := mathx.V3(0, 500, 0)
+	v := makeView(protocol.UnitState{ID: 1, Def: info.ID, Body: 1, Pos: at, Built: 1, Health: 1, MaxHealth: 1}, info, at, at, mathx.V3(0, 0, 1))
+	flat := func(p mathx.Vec3) (float64, bool) { return 500, true }
+	cliff := func(p mathx.Vec3) (float64, bool) {
+		if p.X > 0.02 {
+			return 485, true
+		}
+		return 500, true
+	}
+	if uneven(&v, at, at.Norm(), flat) {
+		t.Error("flat ground is uneven")
+	}
+	if !uneven(&v, at, at.Norm(), cliff) {
+		t.Error("the edge of a cliff is even")
 	}
 }

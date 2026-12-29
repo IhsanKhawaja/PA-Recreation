@@ -39,6 +39,7 @@ func setupLook(cfg *client.Config) {
 		}
 	}
 	cfg.Look, cfg.LookScale, cfg.LookShot = *lookFlag, *lookScale, *lookScene
+	cfg.Effects = effectsFlag // demoeffects.go
 	cfg.RecordFrom = *lookFrom
 	cfg.DemoTour = *demoTour
 	cfg.DemoMatch = *lookMatch > 0

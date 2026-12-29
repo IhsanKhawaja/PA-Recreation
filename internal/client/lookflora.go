@@ -162,7 +162,7 @@ func (f *flora) near(p mathx.Vec3, r float64, do func(i int32, q *lookgen.Plant)
 // drop takes plant i away: at once, or falling along dir after wait seconds.
 func (f *flora) drop(i int32, dir mathx.Vec3, wait float64, quick, now bool) {
 	f.gone[i], f.dirty = true, true
-	if !now {
+	if !now && effects.on(effFalling) {
 		f.falls = append(f.falls, felled{plant: i, age: -wait, dir: dir, quick: quick})
 	}
 }
@@ -335,6 +335,7 @@ func dustOf(c lookgen.Clime) [3]float32 {
 
 // lodOf is a plant's detail level at distance d; false = too small to see.
 func (f *flora) lodOf(p *lookgen.Plant, d float64) (int, bool) {
+	d *= effects.plantReach()
 	s := p.Size
 	switch {
 	case d > 330*s || f.low && (d > 160*s || p.Kind == lookgen.Bush && d > 45):
@@ -416,7 +417,7 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 	for _, p := range f.patches {
 		mid := center.Add(p.center)
 		seen := inView(cam, aspect*1.2, mid, p.radius+moved, center, b.td.Radius)
-		casts := !f.low && p.center.Dist(focus) < reach+p.radius
+		casts := !f.low && effects.on(effShadows) && p.center.Dist(focus) < reach+p.radius
 		if !seen && !casts {
 			continue
 		}
@@ -444,7 +445,7 @@ func (r *lookRenderer) updateFlora(a *App, alpha, dt float64) {
 				if r.casts.castsFar(at, r2) {
 					f.sort[2][q.Kind][q.Variant][l] = append(f.sort[2][q.Kind][q.Variant][l], f.mats[i])
 				}
-			case f.low && seen && q.Up.Dot(sun) > 0.05 && q.Size > 2.5:
+			case f.low && effects.on(effShadows) && seen && q.Up.Dot(sun) > 0.05 && q.Size > 2.5:
 				x := shadowProjection(q.Pos, q.Up, sun).then(fromMatrix(&f.mats[i]))
 				m := toMatrix(x)
 				m.M7 = 0.42 * float32(smoothstep(0.05, 0.3, q.Up.Dot(sun)))

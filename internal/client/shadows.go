@@ -103,12 +103,15 @@ func shadowProjection(ground, up, sunDir mathx.Vec3) affine {
 }
 
 // shadowGround is the point on the ground that v's shadow is flattened at, and
-// up there: under v, or for aircraft (whose own place is up in the air) where
+// up there: under v (on the slope it stands on, where that is known), or for aircraft (whose own place is up in the air) where
 // the sun puts their shadow. height is how far the ground is from the body's
 // center in a direction. ok is false when the shadow misses the planet
 // or barely grazes it.
 func shadowGround(v *unitView, sunDir mathx.Vec3, height func(mathx.Vec3) (float64, bool)) (ground, up mathx.Vec3, ok bool) {
 	if v.info.Layer != protocol.LayerAir {
+		if v.slope != (mathx.Vec3{}) {
+			return v.ground, v.slope, true
+		}
 		return v.ground, v.up, true
 	}
 	r, ok := height(v.up)
@@ -137,6 +140,27 @@ func shadowLevel(alpha float64) int {
 	return int(math.Round(math.Max(0, math.Min(1, alpha)) * shadowLevels))
 }
 
+// uneven reports whether the ground around v leaves the plane at g (up is the way
+// up there) by so much that a shadow flattened onto that would hang in the air.
+func uneven(v *unitView, g, up mathx.Vec3, height func(mathx.Vec3) (float64, bool)) bool {
+	origin, r := v.center.Sub(v.local), 1.2*v.info.Radius
+	x, z := v.xform.X.ProjectOnPlane(up).Norm(), v.xform.Z.ProjectOnPlane(up).Norm()
+	for i := range 4 {
+		side := x
+		if i >= 2 {
+			side = z
+		}
+		p := g.Add(side.Scale(r * float64(1-i%2*2))).Sub(origin)
+		if h, ok := height(p.Norm()); ok && math.Abs(h-p.Len()) > unevenAt*r {
+			return true
+		}
+	}
+	return false
+}
+
+// unevenAt is that much, over the distance to where it is looked at.
+const unevenAt = 0.12
+
 var shadowDecals decalBatch
 
 // drawShadows paints every unit's shadow before the units themselves: the
@@ -147,7 +171,10 @@ var shadowDecals decalBatch
 // depth-writing draws, since its depth pass would hide ground-level decals.
 func (a *App) drawShadows(alpha float64) {
 	if a.lookOn() {
-		a.look.drawFlatShadows(a, alpha) // lookunits.go
+		if !effects.on(effShadows) {
+			return
+		}
+		a.look.drawTreeShadows(a, alpha) // lookunits.go: the units' are in a shadow map (drawLowShadows)
 		return
 	}
 	r := a.unitR
@@ -168,7 +195,7 @@ func (a *App) drawShadows(alpha float64) {
 		if !ok || sb.alpha < 0.01 {
 			continue
 		}
-		if v.model == nil { // fallback: S2 blob
+		if v.model == nil || v.info.Layer == protocol.LayerLand && v.info.Kind == protocol.DefUnit && uneven(v, g, up, a.groundOf(v.state.Body)) { // S2 blob: it follows the ground
 			surf := a.surfaceOf(v.state.Body)
 			if surf == nil {
 				continue
@@ -184,7 +211,7 @@ func (a *App) drawShadows(alpha float64) {
 		}
 		var pose *animPose
 		if v.animated {
-			pose = &v.pose
+			pose = v.pose
 		}
 		r.shadowLvl = lvl - 1
 		r.add(v.model, shadowProjection(g, up, sd).then(v.xform), v.state.Owner, false, pose)

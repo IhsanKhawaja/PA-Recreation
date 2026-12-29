@@ -26,11 +26,14 @@ type unitView struct {
 	ground mathx.Vec3 // world-space point on the surface under the unit
 	up     mathx.Vec3 // surface normal
 	off    bool       // out of view, not even its shadow or light shows (cullUnits)
+	still  bool       // too small on screen to see its parts move (Settings > Animation)
 	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
 	speed    float64    // world units/s
+	slope    mathx.Vec3 // land units: the ground's normal under it, once it is looked up (touchDown)
+	vel      mathx.Vec3 // the same with its direction, planet-local
 	climb    float64    // aircraft: how fast it gains height over the ground, world units/s
 	aim      mathx.Vec3 // which way its gun points (UnitState.Aim), as drawn; zero = at rest, or unknown
 	turn     float64    // heading change, rad/s, + = right
@@ -38,7 +41,8 @@ type unitView struct {
 	animated bool       // pose applies (false: drawn at rest)
 	made     float64    // factories: how much of state.Making is there, 0..1 (assembly.go)
 	forming  float64    // just finished: how much of the hologram it was is solid, 0 = it all is
-	pose     animPose   // per-group transforms and effects
+	inside   bool       // on its way out of the factory that made it, over floor and ramp instead of the ground
+	pose     *animPose  // per-group transforms and effects, in animState.poses
 }
 
 // interpolateUnits builds this frame's unit views, lerping each unit between
@@ -55,12 +59,14 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		local, fwd := u.Pos, u.Forward
 		aim := u.Aim
 		var speed, turn, climb float64
+		var vel mathx.Vec3
 		backward := false
 		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body && !leapt(prev[j].Pos, u.Pos) {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
 			tick := 1 / float64(max(a.cfg.TickRate, 1))
-			speed = u.Pos.Sub(prev[j].Pos).Len() / tick
+			vel = u.Pos.Sub(prev[j].Pos).Scale(1 / tick)
+			speed = vel.Len()
 			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
 			if was := prev[j].Aim; aim != (mathx.Vec3{}) && was != (mathx.Vec3{}) {
 				if d := was.Lerp(aim, alpha); d.LenSq() > 1e-6 {
@@ -77,7 +83,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
 		v.aim = a.aimDrawn(&u, aim)
-		v.speed, v.turn, v.climb, v.backward = speed, turn, climb, backward
+		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turn, climb, backward
 		if v.made = u.Made; u.Making != "" && j < len(prev) && prev[j].ID == u.ID && prev[j].Making == u.Making && prev[j].Made <= u.Made {
 			v.made = prev[j].Made + (u.Made-prev[j].Made)*alpha
 		}
@@ -115,6 +121,13 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 	}
 }
 
+// cullKey is what cullUnits' work depends on within a frame.
+type cullKey struct {
+	cam   camView
+	focus protocol.BodyID
+	units int
+}
+
 // cullUnits marks the units that cannot be seen from the camera: behind it,
 // outside its cone or past the planet's horizon.
 func (a *App) cullUnits(alpha float64) {
@@ -122,6 +135,11 @@ func (a *App) cullUnits(alpha float64) {
 		return
 	}
 	cam := a.camView()
+	if key := (cullKey{cam, a.focus, len(a.units)}); a.culled == key { // done already, before the poses (Run)
+		return
+	} else {
+		a.culled = key
+	}
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
 	for i := range a.units {
 		v := &a.units[i]
@@ -132,9 +150,7 @@ func (a *App) cullUnits(alpha float64) {
 		if v.info.Layer == protocol.LayerAir {
 			reach += 120
 		}
-		if !inView(cam, aspect, v.ground, reach, a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)) {
-			v.off, v.tiny = true, true
-		}
+		v.off = !inView(cam, aspect, v.ground, reach, a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus))
 	}
 }
 
@@ -213,14 +229,15 @@ func modelPx(radius, dist, screenH, fovyDeg float64) float64 {
 // icon of iconPx pixels. Pure.
 func modelTooSmall(mPx, iconPx float64) bool { return mPx < tinyModelFrac*iconPx }
 
-// markTinyModels sets unitView.tiny for every unit this frame. Only while the
+// markTinyModels sets unitView.tiny for every unit this frame, after cullUnits:
+// those out of view count as tiny, and nothing draws them. Otherwise only while the
 // I1 icons show: they cover the model, so skipping it (and its shadow) is
 // nearly invisible and saves most of the per-frame cost at 500 units. Near
 // zoom marks nothing, so it costs nothing there.
 func (a *App) markTinyModels() {
 	if !a.showStratIcons() {
 		for i := range a.units {
-			a.units[i].tiny = false
+			a.units[i].tiny = a.units[i].off
 		}
 		return
 	}
@@ -230,6 +247,6 @@ func (a *App) markTinyModels() {
 	for i := range a.units {
 		v := &a.units[i]
 		d := v.center.Sub(pos).Len()
-		v.tiny = modelTooSmall(modelPx(v.radius, d, h, fovy), iconScreenPx(v.info, d))
+		v.tiny = v.off || modelTooSmall(modelPx(v.radius, d, h, fovy), iconScreenPx(v.info, d))
 	}
 }

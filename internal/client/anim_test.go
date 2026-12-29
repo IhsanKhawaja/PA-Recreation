@@ -296,7 +296,7 @@ func TestAnimStateUpdate(t *testing.T) {
 	if f := s.units[1].fired; math.Abs(f-29.0/60) > 1e-9 {
 		t.Errorf("fired %v, want 29 frames ago", f)
 	}
-	if !identityPose(&views[0].pose, views[0].model) {
+	if !identityPose(views[0].pose, views[0].model) {
 		t.Error("idle raider is posed")
 	}
 	// A unit that leaves drops out of the state.
@@ -501,7 +501,7 @@ func TestTurretMissingTarget(t *testing.T) {
 	if a := s.units[0].aim[0]; a != (turretAim{}) {
 		t.Errorf("missing target: aim %+v, want rest", a)
 	}
-	if !identityPose(&views[0].pose, views[0].model) {
+	if !identityPose(views[0].pose, views[0].model) {
 		t.Error("idle tank with a missing target is posed")
 	}
 }

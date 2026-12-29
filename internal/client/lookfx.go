@@ -169,6 +169,7 @@ type lookFX struct {
 	shots    map[protocol.ProjectileID]shotInfo
 	mats     []rl.Matrix
 	order    []fxOrder
+	keys     []uint64
 	sheets   []rl.Matrix // the large marks on the ground
 	high     []rl.Matrix // what is above the clouds, when the camera is below them
 	cover    []float64   // how much of the window each large puff covers
@@ -184,11 +185,15 @@ type fxOrder struct {
 	m rl.Matrix
 }
 
+// farFirst is a key that sorts what is d away and the i-th of its list far to near.
+func farFirst(d float32, i int) uint64 {
+	return uint64(math.Float32bits(max(4e5-d, 0)))<<32 | uint64(uint32(i))
+}
+
 func newLookFX(q Quality) *lookFX {
-	f := &lookFX{amount: 1, limit: 5000, rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}, dusty: map[protocol.WaveID]float64{}}
-	if q == QualityLow {
-		f.amount, f.limit = 0.45, 1200
-	}
+	f := &lookFX{rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}, dusty: map[protocol.WaveID]float64{}}
+	own := levelsOf(q, nil)
+	f.amount, f.limit = own.particleAmount()
 	return f
 }
 
@@ -269,6 +274,11 @@ func (f *lookFX) as(r fxRank) func() {
 }
 
 func (f *lookFX) add(p puff) {
+	switch {
+	case p.kind == fxScorch && !effects.on(effMarks), p.kind == fxRing && !effects.on(effRings),
+		p.kind == fxSpark && !effects.on(effSparks), p.kind == fxWake && !effects.on(effWakes):
+		return
+	}
 	if len(f.puffs) >= f.limit && !f.makeRoom() {
 		return
 	}
@@ -571,6 +581,9 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 	if s.style == shotStomp {
 		return
 	}
+	if !effects.on(effFlashes) {
+		return
+	}
 	defer f.as(rankMinor)()
 	k := s.power
 	col := colHot
@@ -782,7 +795,7 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 			}
 		}
 		// Damage: smoke below half health, fire below a quarter.
-		if v.state.MaxHealth > 0 {
+		if v.state.MaxHealth > 0 && effects.on(effBurning) {
 			h := v.state.Health / v.state.MaxHealth
 			if h < 0.5 && every(14*(0.6-h)) {
 				p := v.local.Add(f.ball().Scale(R * 0.4))
@@ -797,12 +810,16 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		lay := v.info.Layer
 		if v.info.Hovers {
 			lay = v.state.Layer // a wake over water, dust over land
-			if pace > 0.2 && lay == protocol.LayerLand && every(14*pace) {
+			if pace > 0.2 && lay == protocol.LayerLand && effects.on(effDust) && every(14*pace) {
 				f.add(puff{kind: fxSmoke, body: body, p: v.local.Add(f.ball().Scale(R * 0.7)).Norm().Scale(floor + 0.3), v: v.up.Scale(1).Add(f.ball().Scale(3)), s0: R * 0.12, s1: R * f.span(0.4, 0.7), life: f.span(0.8, 1.6), drag: 1, col: colDust, a: 0.28, floor: floor})
 			}
 		}
+		dusts := effects.on(effDust)
 		switch lay {
 		case protocol.LayerLand:
+			if !dusts {
+				break
+			}
 			if v.info.Kind == protocol.DefStructure {
 				for _, m := range u.exhausts {
 					if working && every(7) {
@@ -810,6 +827,12 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 					}
 				}
 				break
+			}
+			if v.animated && v.pose.landed != 0 && R > heavyFoot {
+				f.footfall(v, c, floor, R)
+			}
+			if u.belt > 0 { // tracks grind the ground as they turn, too
+				pace = math.Max(pace, 0.7*math.Min(math.Abs(v.turn), 1))
 			}
 			if u.belt > 0 && pace > 0.2 && every(16*pace) { // dust behind the tracks
 				back := v.xform.apply(mathx.V3(0.6*math.Copysign(1, f.rnd()-0.5), 0.08, -0.95)).Sub(c)
@@ -822,7 +845,7 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 			}
 		case protocol.LayerNaval:
 			if v.info.Kind == protocol.DefStructure {
-				if len(u.exhausts) > 0 && working && every(6) {
+				if len(u.exhausts) > 0 && dusts && working && every(6) {
 					f.add(puff{kind: fxSmoke, body: body, p: local(u.exhausts[0]), v: v.up.Scale(4), s0: R * 0.05, s1: R * 0.25, life: 2, drag: 0.4, col: colSmokeGrey, a: 0.4})
 				}
 				break
@@ -838,11 +861,14 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 				}
 			}
 			for _, m := range u.exhausts {
-				if every(1.5 + 4*pace) {
+				if dusts && every(1.5+4*pace) {
 					f.add(puff{kind: fxSmoke, body: body, p: local(m), v: v.up.Scale(2.5), s0: R * 0.05, s1: R * 0.22, life: f.span(1, 1.8), drag: 0.8, col: colSmokeGrey, a: 0.32})
 				}
 			}
 		default: // engines: a flame every frame, longer with speed
+			if !effects.on(effEngines) {
+				break
+			}
 			for _, m := range u.exhausts {
 				p := lookMark(v, m)
 				back := lookMark(v, lookgen.Mark{Group: m.Group, P: m.P.Sub(mathx.V3(0, 0, 0.2))}).Sub(p).Norm()
@@ -870,6 +896,25 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		if every(26) {
 			p := b.to.Sub(c)
 			f.add(puff{kind: fxSpark, body: a.focus, p: p, v: f.ball().Add(p.Norm().Scale(0.8)).Scale(9), s0: 0.05, s1: 0.02, life: f.span(0.25, 0.6), fall: 22, a: 0.8})
+		}
+	}
+}
+
+// heavyFoot is the radius from which a walker's steps throw dust.
+const heavyFoot = 4.5
+
+// footfall is the dust under the feet of v that just came down.
+func (f *lookFX) footfall(v *unitView, center mathx.Vec3, floor, r float64) {
+	feet := &v.pose.stance
+	for i := range feet.n {
+		if v.pose.landed&(1<<i) == 0 {
+			continue
+		}
+		at := v.xform.apply(feet.feet[i].at).Sub(center)
+		size := r * math.Sqrt(4/float64(max(feet.n, 2))) * 0.16 // six feet carry less each
+		for range f.count(0.25 * r) {
+			out := f.ball().ProjectOnPlane(v.up)
+			f.add(puff{kind: fxSmoke, body: v.state.Body, p: at.Add(out.Scale(size)), v: out.Scale(2.2 * math.Sqrt(r)).Add(v.up.Scale(0.8)), s0: size, s1: size * f.span(2.2, 3.4), life: f.span(0.6, 1.3), drag: 2, col: colDust, a: 0.34, floor: floor})
 		}
 	}
 }
@@ -949,6 +994,9 @@ func (f *lookFX) step(dt float64) {
 // units. dt is 0 while the game is paused.
 func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 	f.mats = f.mats[:0]
+	if !effects.on(effDebris) {
+		f.chunks = f.chunks[:0]
+	}
 	f.step(dt)
 	f.each(a, r, dt, a.camView().Pos)
 	for m := range f.chunkMat {
@@ -975,7 +1023,7 @@ func (f *lookFX) prepare(a *App, r *lookRenderer, dt, alpha float64) {
 func (f *lookFX) brightest(body protocol.BodyID) []int {
 	var out []int
 	for r := numRanks; r > 0; r-- {
-		for i := len(f.lamps) - 1; i >= 0 && len(out) < maxLamps; i-- {
+		for i := len(f.lamps) - 1; i >= 0 && len(out) < effects.lamps(); i-- {
 			if l := &f.lamps[i]; l.rank == r-1 && l.body == body {
 				out = append(out, i)
 			}
@@ -1112,10 +1160,10 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 // has no gaps at any speed: every spread-th of a missile's, a opaque. In a big
 // battle the trails stop first, so that explosions keep room for theirs.
 func (f *lookFX) smokeTrail(id protocol.ProjectileID, s projectileView, dir mathx.Vec3, dt, spread float64, a float32) {
-	if dt <= 0 || len(f.puffs) > f.limit/2 {
+	if dt <= 0 || !effects.on(effTrails) || len(f.puffs) > f.limit/2 {
 		return
 	}
-	tail, step := s.local.Sub(dir.Scale(1.8)), (1.9-0.9*f.amount)*spread
+	tail, step := s.local.Sub(dir.Scale(1.8)), (1.9-0.9*math.Min(f.amount, 1))*spread
 	from, ok := f.trail[id]
 	gap := tail.Dist(from)
 	if !ok || gap > 40 {
@@ -1154,7 +1202,8 @@ func windowShare(x, y, z, r, wide, tall float64) float64 {
 // layerShown is how much a large puff shows when all of them together cover
 // the window layers times. Its seed says when its turn to go comes.
 func layerShown(seed float32, layers float64) float32 {
-	return float32(mathx.Clamp((1.1*mostLayers/math.Max(layers, mostLayers)-float64(seed))*10, 0, 1))
+	most := effects.smokeLayers()
+	return float32(mathx.Clamp((1.1*most/math.Max(layers, most)-float64(seed))*10, 0, 1))
 }
 
 // sort puts every quad of this frame in order, far to near: what is above the
@@ -1165,12 +1214,20 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 	up := right.Cross(fwd)
 	tall := math.Tan(float64(cam.Fovy) * math.Pi / 360)
 	wide := tall * float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
+	var last protocol.BodyID // the body looked up last: they come in long rows
+	at := a.bodyPos(last, alpha)
+	bodyAt := func(b protocol.BodyID) mathx.Vec3 {
+		if b != last {
+			last, at = b, a.bodyPos(b, alpha)
+		}
+		return at
+	}
 	clouds := 0.0 // how many times over large clouds of smoke and fire cover the window
 	f.cover = f.cover[:0]
 	for i := range f.puffs {
 		p, c := &f.puffs[i], 0.0
 		if p.kind <= fxFire && p.age >= 0 {
-			d := a.bodyPos(p.body, alpha).Add(p.p).Sub(pos)
+			d := bodyAt(p.body).Add(p.p).Sub(pos)
 			c = windowShare(d.Dot(right), d.Dot(up), d.Dot(fwd), p.sizeNow(), wide, tall)
 			c *= smoothstep(largePuff, 3*largePuff, c)
 			clouds += c
@@ -1213,24 +1270,21 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 			}
 			alpha01 *= k
 		}
-		put(fxMatrix(p.kind, a.bodyPos(p.body, alpha).Add(p.p), axis, size, p.turn, p.col, alpha01, float32(t), p.seed, float32(p.floor)), p.kind >= fxRing)
+		put(fxMatrix(p.kind, bodyAt(p.body).Add(p.p), axis, size, p.turn, p.col, alpha01, float32(t), p.seed, float32(p.floor)), p.kind >= fxRing)
 	}
 	for _, m := range f.mats {
 		put(m, false)
 	}
-	slices.SortFunc(f.order, func(x, y fxOrder) int {
-		switch {
-		case x.d > y.d:
-			return -1
-		case x.d < y.d:
-			return 1
-		}
-		return 0
-	})
+	f.keys = f.keys[:0]
+	for i := range f.order {
+		f.keys = append(f.keys, farFirst(f.order[i].d, i))
+	}
+	slices.Sort(f.keys)
 	f.mats, f.high, f.sheets = f.mats[:0], f.high[:0], f.sheets[:0]
 	ceiling, show := a.look.clouds(a, alpha)
 	center := a.bodyPos(a.focus, alpha)
-	for _, o := range f.order {
+	for _, key := range f.keys {
+		o := &f.order[uint32(key)]
 		if k := fxKind(o.m.M12); (k == fxRing || k == fxScorch || k == fxWave) && o.m.M3 > sheetSize {
 			f.sheets = append(f.sheets, o.m)
 			continue

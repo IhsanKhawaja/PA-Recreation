@@ -76,10 +76,20 @@ float tapShadow(sampler2D map, mat4 vp, vec3 p, float spread, out float inside) 
 
 // sunShadow is how much sun reaches p past other units and the ground.
 float sunShadow(vec3 p, vec3 n, vec3 L) {
-#ifdef LOW
-    return 1.0;
-#else
     if (shadowInfo.w < 0.5) return 1.0;
+#ifdef LOW
+    // One map with only the units in it, for the ground and the sea.
+    vec4 h = shadowVP0 * vec4(p, 1.0);
+    vec3 q = h.xyz / h.w * 0.5 + 0.5;
+    vec2 m = abs(q.xy - 0.5) * 2.0, t = q.xy * shadowInfo.z - 0.5, f = fract(t);
+    float inside = 1.0 - smoothstep(0.85, 0.98, max(m.x, m.y));
+    if (inside <= 0.0) return 1.0;
+    ivec2 i = ivec2(floor(t)), last = ivec2(shadowInfo.z - 1.0);
+    vec4 d = vec4(texelFetch(shadowMap0, clamp(i, ivec2(0), last), 0).r, texelFetch(shadowMap0, clamp(i + ivec2(1, 0), ivec2(0), last), 0).r,
+        texelFetch(shadowMap0, clamp(i + ivec2(0, 1), ivec2(0), last), 0).r, texelFetch(shadowMap0, clamp(i + ivec2(1, 1), ivec2(0), last), 0).r);
+    d = step(vec4(q.z), d);
+    return 1.0 - inside * (1.0 - mix(mix(d.x, d.y, f.x), mix(d.z, d.w, f.x), f.y));
+#else
     float slope = 1.0 - clamp(dot(n, L), 0.0, 1.0);
     float in0, in1;
     float s0 = tapShadow(shadowMap0, shadowVP0, p + n * shadowInfo.x * (1.2 + 3.0 * slope), 2.6, in0);
@@ -88,6 +98,10 @@ float sunShadow(vec3 p, vec3 n, vec3 L) {
     return mix(mix(1.0, s1, in1), s0, in0);
 #endif
 }
+
+// lowSky is how much sky reaches Low's ground in a shadow: it has no contact
+// shadows, so the shadow itself has to be darker there.
+float lowSky(float shade) { return mix(0.4, 1.0, shade); }
 
 // cloudAt is how thick the cloud is over a point given by its up direction.
 float cloudAt(vec3 up) {
@@ -526,7 +540,11 @@ void main() {
         albedo *= 1.25;
 #endif
         Sky s = skyAt(fragPos);
-        vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, sunShadow(fragPos, n, s.L)) + glow;
+        float shade = sunShadow(fragPos, n, s.L);
+#ifdef LOW
+        ao *= lowSky(shade);
+#endif
+        vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao, shade) + glow;
         finalColor = outColor(haze(s, fogged(c, fragAux.y), fragPos), 1.0);
         return;
     }
@@ -626,6 +644,9 @@ void main() {
 #endif
     Sky s = skyAt(fragPos);
     float shade = sunShadow(fragPos, normalize(fragNormal), s.L);
+#ifdef LOW
+    ao *= lowSky(shade);
+#endif
     vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao * plateAO, shade) + glow;
     // Lava glows in the cracks of volcanic ground.
     float hotAsh = smoothstep(0.55, 0.85, fragClime.z) * (1.0 - steep) * smoothstep(0.8, 1.6, high);
@@ -916,8 +937,8 @@ void main() {
 }
 `
 
-// Low has no shadow maps: units cast their own shape, flattened onto the
-// ground (shadows.go). An instance's opacity is in its matrix.
+// Low's trees cast their own shape, flattened onto the ground (lookflora.go).
+// An instance's opacity is in its matrix.
 const lookFlatVS = `#version 330
 in vec3 vertexPosition;
 in mat4 instanceTransform;

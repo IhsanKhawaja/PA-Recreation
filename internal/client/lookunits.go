@@ -36,6 +36,7 @@ type lookUnit struct {
 	muzzles, nozzles, exhausts []lookgen.Mark
 	belt                       float64       // length of a track link, model units
 	legs                       *lookgen.Legs // six-legged models
+	walk                       *lookgen.Walk // two-legged ones
 	top, bottom                float64
 }
 
@@ -49,6 +50,7 @@ const (
 
 // unitLOD is the detail level for a unit, or a wreck, px pixels across.
 func unitLOD(px float64, q Quality, wreck bool) int {
+	px *= effects.detail()
 	switch {
 	case px > 230 && q == QualityHigh:
 		return lookgen.LOD0
@@ -70,7 +72,7 @@ type lookGroup struct {
 	g      lookgen.Group
 	mesh   lookMesh
 	mats   []rl.Matrix
-	shadow [2][]rl.Matrix // per shadow map; Low's flat shadows use the first
+	shadow [2][]rl.Matrix // per shadow map; Low has only the first
 }
 
 const len5 = 5 // len(teamColors), as a constant
@@ -92,6 +94,7 @@ type packedModel struct {
 var lookGroups = func() (m [lookgen.NumGroups]partGroup) {
 	m[lookgen.Body], m[lookgen.Base] = grpBody, grpBase
 	m[lookgen.LegL], m[lookgen.LegR], m[lookgen.ShinL], m[lookgen.ShinR] = grpLegL, grpLegR, grpLegL, grpLegR
+	m[lookgen.FootL], m[lookgen.FootR], m[lookgen.Wheels], m[lookgen.Wheels1] = grpLegL, grpLegR, grpBase, grpBase
 	m[lookgen.Limb], m[lookgen.Calf], m[lookgen.Claw] = grpBody, grpBody, grpBody
 	m[lookgen.Turret], m[lookgen.Barrel], m[lookgen.Turret2], m[lookgen.Barrel2] = grpTurret, grpBarrel, grpTurret2, grpBarrel2
 	m[lookgen.Turret3], m[lookgen.Barrel3], m[lookgen.Turret4], m[lookgen.Barrel4] = grpTurret3, grpBarrel3, grpTurret4, grpBarrel4
@@ -219,7 +222,7 @@ func (r *lookRenderer) install(j *lookJob) {
 		return // no marks, and nothing of it moves
 	}
 	if m := j.model.src; len(j.u.muzzles)+len(j.u.nozzles)+len(j.u.exhausts) == 0 || j.lod == lookgen.LOD1 {
-		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts, j.u.legs = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts, m.Legs
+		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts, j.u.legs, j.u.walk = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts, m.Legs, m.Walk
 	}
 	if m := j.model.src; m.BeltLink > 0 && j.lod == lookgen.LOD0 || j.u.belt == 0 {
 		j.u.belt = m.BeltLink
@@ -290,32 +293,49 @@ func (r *lookRenderer) unitOf(id protocol.DefID, c protocol.Chassis) *lookUnit {
 // kneeBend is how far a shin folds back as its leg swings forward, radians.
 const kneeBend = 52 * math.Pi / 180
 
+// stillGroup reports whether group g shows on a model that stands still: of the
+// tracks' positions only the first.
+func stillGroup(g lookgen.Group) bool { return g <= lookgen.Belt || g == lookgen.BeltL }
+
 // frame places one group of u for this frame; ok is false for a track
 // position that does not show.
 func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, bool) {
 	if pose == nil {
-		return base, g < lookgen.Belt || g == lookgen.Belt
+		return base, stillGroup(g)
+	}
+	if pose.bends && g >= lookgen.LegL && g <= lookgen.FootR {
+		part := g - lookgen.LegL // left before right, thighs, shins, feet
+		return base.then(pose.legs[1-part%2][part/2]), true
 	}
 	f := base.then(pose.group[lookGroups[g]])
 	switch {
-	case g == lookgen.ShinL || g == lookgen.ShinR:
-		c := math.Cos(2 * math.Pi * pose.walk)
-		if g == lookgen.ShinR {
-			c = -c
+	case g >= lookgen.ShinL && g <= lookgen.FootR: // a foot is one with the shin here
+		c, knee := math.Cos(2*math.Pi*pose.walk), lookgen.ShinL
+		if g == lookgen.ShinR || g == lookgen.FootR {
+			c, knee = -c, lookgen.ShinR
 		}
 		if b := kneeBend * pose.swing * math.Max(0, c); b > 0 {
-			f = f.then(rotateAbout(u.pivot[g], mathx.V3(1, 0, 0), b))
+			f = f.then(rotateAbout(u.pivot[knee], mathx.V3(1, 0, 0), b))
+		}
+	case g == lookgen.Wheels || g == lookgen.Wheels1:
+		if at := u.pivot[g]; at.Y > 0 { // its radius: it stands on the ground
+			roll := math.Mod((pose.rolled[0]+pose.rolled[1])/2/at.Y, 2*math.Pi)
+			f = f.then(rotateAbout(at, mathx.V3(1, 0, 0), roll))
 		}
 	case g >= lookgen.Rotor && g <= lookgen.Rotor3:
 		a := pose.spinA * [4]float64{1, -1, -1, 1}[g-lookgen.Rotor]
 		f = f.then(rotateAbout(u.pivot[g], mathx.V3(0, 1, 0), a))
 	case g >= lookgen.Belt:
 		if u.belt <= 0 {
-			return f, g == lookgen.Belt
+			return f, stillGroup(g)
 		}
-		step := pose.walk * strideRadii / u.belt // links the ground has passed under
+		first, side := lookgen.Belt, 0
+		if g >= lookgen.BeltL {
+			first, side = lookgen.BeltL, 1
+		}
+		step := pose.rolled[side] / u.belt // links the ground has passed under
 		step -= math.Floor(step)
-		return f, g == lookgen.Belt+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
+		return f, g == first+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
 	case lookGroups[g].isBarrel() && pose.kick: // back the way it points at rest
 		k := 0.7 * pose.recoil.T.Y
 		if u.def == "unit_cannon" {
@@ -365,14 +385,18 @@ func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float
 			at.smooth()
 		}
 	}
-	g, hull := gait{}, identity
+	var feet *stance
+	hull, rear := identity, 0.0
 	if pose != nil {
-		g, hull = pose.gait, pose.group[grpBody]
+		hull, rear = pose.group[grpBody], pose.rear
+		if pose.stands {
+			feet = &pose.stance
+		}
 	}
 	if dead { // collapsed between its legs, as its simplest model is (lookgen.Ruin)
 		hull = translate(mathx.V3(0, -lookgen.Fallen, 0))
 	}
-	r.legs.stand(u.legs, g, hull, &at)
+	r.legs.stand(u.legs, feet, hull, rear, &at)
 	return &r.legs
 }
 
@@ -405,9 +429,27 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 	if lod == lodRuin {
 		st = nil // one lump
 	}
+	var once [lookgen.NumGroups]rl.Matrix // where each group is: the shadow maps want the same as the picture
+	var known, hides [lookgen.NumGroups]bool
 	put := func(l *lookLOD, shadow int) { // the picture, or shadow map 1 or 2
 		for i := range l.groups {
 			lg := &l.groups[i]
+			if st == nil {
+				if !known[lg.g] {
+					at, ok := u.frame(lg.g, base, pose)
+					m := toMatrix(at)
+					m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
+					once[lg.g], known[lg.g], hides[lg.g] = m, true, !ok
+				}
+				switch {
+				case hides[lg.g]:
+				case shadow > 0:
+					lg.shadow[shadow-1] = append(lg.shadow[shadow-1], once[lg.g])
+				default:
+					lg.mats = append(lg.mats, once[lg.g])
+				}
+				continue
+			}
 			u.each(lg.g, base, pose, st, func(f affine) {
 				m := toMatrix(f)
 				m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
@@ -420,16 +462,18 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		}
 	}
 	put(r.level(u, lod), 0)
-	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital {
+	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital && effects.on(effShadows) {
 		// Models reach past their footprint, and a building site stands at full
 		// size from the start.
 		reach := max(v.radius, castReach*v.info.Radius)
 		if r.casts.near.holds(&r.casts, v.center, reach) {
 			put(r.level(u, max(lod, min(lod+1, lookgen.LOD2))), 1)
 		}
-		if r.casts.castsFar(v.center, reach) {
+		if !r.far.kept && effects[effShadows] == effFull && r.casts.castsFar(v.center, reach) {
 			put(r.level(u, max(lod, lookgen.LOD2)), 2)
 		}
+	} else if r.q == QualityLow && !wreck && v.info.Layer != protocol.LayerOrbital && effects.on(effShadows) && r.casts.near.holds(&r.casts, v.center, max(v.radius, castReach*v.info.Radius)) {
+		put(r.level(u, lookgen.LOD2), 1)
 	}
 	return true
 }
@@ -498,7 +542,7 @@ func (r *lookRenderer) drawMany(def protocol.DefID, c protocol.Chassis, frames [
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
 	l := r.level(u, lookgen.LOD1)
 	for i := range l.groups {
-		if g := &l.groups[i]; g.g <= lookgen.Belt {
+		if g := &l.groups[i]; stillGroup(g.g) {
 			r.scratch = r.scratch[:0]
 			for _, frame := range frames {
 				st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, false)
@@ -556,7 +600,7 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 		v := &views[i]
 		var pose *animPose
 		if v.animated {
-			pose = &v.pose
+			pose = v.pose
 		}
 		r.queue(v, pose, false, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}
@@ -565,52 +609,16 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 	r.setPlain(1)
 }
 
-// drawFlatShadows is Low's version of drawShadows: every unit's lightest
-// model flattened along the sun, and the trees' (lookflora.go), in two
-// passes so overlaps stay even.
-func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
-	sun := sunPosition(a.curr)
-	cam, high := a.camView().Pos, float64(rl.GetScreenHeight())
-	for i := range a.units {
-		v := &a.units[i]
-		if v.state.Body == 0 || v.info.Layer == protocol.LayerOrbital || v.tiny || v.state.Built < 0.3 {
-			continue
-		}
-		u := r.unitOf(v.state.Def, v.info.Chassis)
-		sd := sunDirAt(sun, v.ground)
-		if u == nil {
-			continue
-		}
-		g, up, ok := shadowGround(v, sd, a.groundOf(v.state.Body))
-		sb := shadowFor(v.info, up, sd)
-		if !ok || sb.alpha < 0.01 {
-			continue
-		}
-		var pose *animPose
-		if v.animated {
-			pose = &v.pose
-		}
-		flat := shadowProjection(g, up, sd).then(v.xform)
-		l := &u.lod[lookgen.LOD2]
-		st := r.stance(u, v, pose, modelPx(v.radius, v.center.Dist(cam), high, 45), false)
-		for k := range l.groups {
-			g := &l.groups[k]
-			u.each(g.g, flat, pose, st, func(f affine) {
-				m := toMatrix(f)
-				m.M7 = float32(sb.alpha)
-				g.shadow[0] = append(g.shadow[0], m)
-			})
-		}
-	}
+// drawTreeShadows draws the shadows of Low's trees (lookflora.go), flattened on
+// the ground, in two passes so overlaps stay even.
+func (r *lookRenderer) drawTreeShadows(a *App, alpha float64) {
 	planet := a.bodyPos(a.focus, alpha)
 	rl.DrawRenderBatchActive()
 	rl.ColorMask(false, false, false, false)
-	r.flushUnitDepth(0)
-	r.drawFlora(planet, &r.depthInst.Material, 0)
+	r.drawFlora(planet, &r.flatInst.Material, 0)
 	rl.ColorMask(true, true, true, true)
 	rl.DisableDepthMask()
-	r.flushUnitDepth(0)
-	r.drawFlora(planet, &r.depthInst.Material, 0)
+	r.drawFlora(planet, &r.flatInst.Material, 0)
 	rl.EnableDepthMask()
 }
 
