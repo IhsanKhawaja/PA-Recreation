@@ -42,10 +42,10 @@
 //     counters are now tested in sim/roster_test.go.
 //   - Orbital (Phase 3): the launcher costs about 1.8x a factory in metal;
 //     its satellites are the most energy-hungry units in the game. The orbital fighter only hits
-//     orbit; the laser satellite is slow and expensive, hits land and naval
-//     from orbit (Range 200 > the ~150 orbit height, reaching ~110 sideways
-//     on the ground) and only the Tempest can shoot back from below. Its counter is
-//     your own orbital fighters (three of them kill one in ~12 s).
+//     orbit; the laser satellite is slow and expensive and hits land and naval
+//     within 40 of the point below it, so it has to fly over its target. A
+//     Skylance (range 300) destroys one long before that; orbital fighters are
+//     the other counter (three of them kill one in ~12 s).
 //   - The Laser Tower (range 110) outranges Scrappers and Bulwarks but not
 //     the Lobber (140), as in PA.
 //
@@ -1085,14 +1085,16 @@ var All = []Def{
 	},
 
 	// Skylance = PA Umbrella (900 m, 900 HP): 100 damage every half second, 300
-	// away, at things in orbit only. Its second gun, against dropped units, is
-	// left out: we have none. Click only: no letters left.
+	// away, and from 180 on missiles of 400 beside it, both at things in orbit
+	// only. PA's missiles also hit what a unit cannon throws. Click only: no
+	// letters left.
 	{
 		ID: OrbitTurret, Name: "Skylance", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder,
 		Radius:  8, MaxHealth: 900, Cost: cost(900, 0),
 		Turreted:   true,
 		Weapon:     Weapon{Damage: 100, Range: 300, Reload: 0.5, ProjectileSpeed: 1000, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 15.25, Forward: 2.45, Raised: 70 * deg}},
+		Second:     Weapon{Damage: 400, Range: 180, Reload: 0.5, ProjectileSpeed: 400, TargetLayers: orbitalOnly, Muzzle: Muzzle{Height: 15.25}},
 		SightRange: 300, VisionRadius: 180, // PA: 100, and 500 for things in orbit; this is just enough for its range
 	},
 	// Ballista = PA Catapult (2000 m, 1500 HP): a missile of 1000 every 4 s, 280
@@ -1221,13 +1223,17 @@ var All = []Def{
 		SightRange:  104,
 		CanTransfer: true, TransferSpeed: transferStd,
 	},
+	// Laser Satellite = PA SXX-1304 (4000 m, 1100 HP, speed 25): 1000 damage
+	// every 4 s to what is within 40 of the point below it, all of it to 3 around
+	// the hit and down to nothing at 20, for 12,000 energy a shot. Range 200 came
+	// from when range was measured from orbit, 150 up.
 	{
 		ID: OrbitalLaser, Name: "Laser Satellite", Kind: unit, Layer: orbital,
 		Chassis: protocol.ChassisOrbital, Hotkey: "h",
 		Radius: 8, MaxHealth: 1100, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4000, 0),
-		Turreted:    true,
-		Weapon:      Weapon{Damage: 750, Range: 200, Reload: 3, ProjectileSpeed: 400, TargetLayers: surface},
-		SightRange:  260,
+		Turreted:   true,
+		Weapon:     Weapon{Damage: 1000, Range: 40, Reload: 4, ProjectileSpeed: 400, TargetLayers: surface, Splash: 1000, SplashRadius: 20, SplashFull: 3, EnergyPerShot: 12000},
+		SightRange: 52, VisionRadius: 100 / orbitEyes, // PA's, like the other satellites
 		CanTransfer: true, TransferSpeed: transferStd,
 	},
 	// The lander (T7b) is how a player expands to the moon: an unarmed

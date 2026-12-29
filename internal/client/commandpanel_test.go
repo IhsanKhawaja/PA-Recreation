@@ -16,7 +16,7 @@ func TestCommandPanelRects(t *testing.T) {
 	for _, sz := range [][2]float64{{1280, 800}, {1920, 1080}, {2560, 1440}} {
 		hudK = hudScaleFor(sz[0], sz[1])
 		defer func(k float64) { hudK = k }(2.0 / 3)
-		rs := commandPanelRects(len(commandButtons), sz[0], sz[1], false)
+		rs := commandPanelRects(len(commandButtons), sz[0], sz[1])
 		if len(rs) != len(commandButtons) {
 			t.Fatalf("%d rects for %d buttons", len(rs), len(commandButtons))
 		}

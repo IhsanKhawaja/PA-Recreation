@@ -32,6 +32,13 @@ func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 40 }
 // panelBottom is where the lowest row of tiles and buttons ends.
 func panelBottom() float64 { return float64(rl.GetScreenHeight()) - px(10) }
 
+// panelEdge is how far a plate reaches above its first row of tiles.
+const panelEdge = 11.0
+
+// backPlate is the tint of the plates that tiles and buttons stand on. What is
+// behind them shows through, as a click between the buttons goes through.
+var backPlate = rl.NewColor(255, 255, 255, 150)
+
 // factoryLine is the height of a line above a factory's tiles.
 const factoryLine = 24.0
 
@@ -44,18 +51,19 @@ func (a *App) layoutPanels() {
 	hudK = hudScaleFor(sw, sh)
 	pod, bottom := podWidth(), panelBottom()
 	in.buildRows, in.factoryRows, in.tabRows, in.pods = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0], in.pods[:0]
-	in.selRows = selectionPanelRects(len(in.selGroups), sw, sh-px(36))
+	in.solid = in.solid[:0]
+	in.selRows = selectionPanelRects(len(in.selGroups), sw, sh-px(29))
 	if len(in.selRows) > 0 {
 		// As wide as what is on it, up to the plates beside it.
 		in.help = fitText(helpText(a.helpState(), a.keys), armorSize(20), int32(sw-2*pod-px(60)))
 		wide := math.Max(float64(measureText(in.help, armorSize(20)))+px(90), sw-2*in.selRows[0].Min.X+px(60))
 		half := math.Min(math.Round(wide/16)*8, sw/2-pod+px(20))
-		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(18)}, Max: screenPt{sw/2 + half, sh + px(12)}})
+		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(10)}, Max: screenPt{sw/2 + half, sh + px(12)}})
 	}
 	if in.menuOpen {
 		in.buildRows = tileRects(len(tabMenu(in.roles.tabs, in.tab)), px(14), bottom)
 		if len(in.buildRows) > 0 {
-			top := in.buildRows[0].Min.Y - px(18)
+			top := in.buildRows[0].Min.Y - px(panelEdge)
 			in.tabRows = tabRects(len(in.roles.tabs), 0, top)
 			in.pods = append(in.pods, screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, sh + px(12)}})
 		}
@@ -66,13 +74,14 @@ func (a *App) layoutPanels() {
 	orders := bottom
 	if len(in.factoryRows) > 0 {
 		in.factoryHead = a.factoryHead()
-		top := in.factoryRows[0].Min.Y - px(18) - float64(len(in.factoryHead)-1)*px(factoryLine)
+		top := in.factoryRows[0].Min.Y - px(panelEdge) - float64(len(in.factoryHead)-1)*px(factoryLine)
 		in.pods = append(in.pods, screenRect{Min: screenPt{sw - pod, top}, Max: screenPt{sw + px(10), sh + px(12)}})
 		orders = top - px(38) - px(20)
 	}
 	a.layoutCommandPanel(orders) // G14, commandpaneldraw.go
 	if a.tut.on {
-		in.pods = append(in.pods, a.tut.panel.box) // tutorialdraw.go
+		in.solid = append(in.solid, a.tut.panel.box) // tutorialdraw.go
+		in.pods = append(in.pods, a.tut.panel.box)
 	}
 }
 
@@ -151,7 +160,7 @@ func (a *App) drawArrival() {
 // drawBuildMenu draws the builders' tabs and tiles on the left plate.
 func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 	in := &a.input
-	pod := screenRect{Min: screenPt{-px(10), in.buildRows[0].Min.Y - px(18)}, Max: screenPt{podWidth(), float64(rl.GetScreenHeight()) + px(12)}}
+	pod := screenRect{Min: screenPt{-px(10), in.buildRows[0].Min.Y - px(panelEdge)}, Max: screenPt{podWidth(), float64(rl.GetScreenHeight()) + px(12)}}
 	for i, t := range in.roles.tabs {
 		if i >= len(in.tabRows) {
 			break
@@ -184,8 +193,8 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 		name = fitFace(faceBold, name, armorSize(v), int32(r.Max.X-x-px(6)))
 		stamp(faceBold, name, x, r.Min.Y+px(20), v, col, alignLeft)
 	}
-	armorPlate(pod, shapeRight, paintSteel, 44, 16, rl.White)
-	armorBolt(pod.Max.X-px(12), pod.Min.Y+px(62))
+	armorPlate(pod, shapeRight, paintSteel, 32, 16, backPlate)
+	armorBolt(pod.Max.X-px(11), pod.Min.Y+px(46))
 	armorBolt(pod.Max.X-px(12), float64(rl.GetScreenHeight())-px(16))
 	for i, d := range in.roles.tabs[in.tab].menu {
 		if i >= len(in.buildRows) {
@@ -211,13 +220,13 @@ func (a *App) drawFactoryPanel(mouse screenPt, metal, energy float64) {
 	in, ro := &a.input, &a.input.roles
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	head := in.factoryHead
-	pod := screenRect{Min: screenPt{sw - podWidth(), in.factoryRows[0].Min.Y - px(18) - float64(len(head)-1)*px(factoryLine)}, Max: screenPt{sw + px(10), sh + px(12)}}
+	pod := screenRect{Min: screenPt{sw - podWidth(), in.factoryRows[0].Min.Y - px(panelEdge) - float64(len(head)-1)*px(factoryLine)}, Max: screenPt{sw + px(10), sh + px(12)}}
 	tab := screenRect{Min: screenPt{pod.Min.X + px(40), pod.Min.Y - px(38)}, Max: screenPt{pod.Max.X, pod.Min.Y + px(6)}}
 	armorPlate(tab, shapeLeft, paintTeam, 14, 8, rl.White)
 	size := armorSize(23)
 	stamp(faceBold, fitFace(faceBold, head[0], size, int32(sw-tab.Min.X-px(32))), tab.Min.X+px(20), tab.Min.Y+px(20), 23, armorText, alignLeft)
-	armorPlate(pod, shapeLeft, paintSteel, 44, 16, rl.White)
-	armorBolt(pod.Min.X+px(12), pod.Min.Y+px(62))
+	armorPlate(pod, shapeLeft, paintSteel, 32, 16, backPlate)
+	armorBolt(pod.Min.X+px(11), pod.Min.Y+px(46))
 	armorBolt(pod.Min.X+px(12), sh-px(16))
 	x := in.factoryRows[0].Min.X
 	for i, l := range head[1:] {

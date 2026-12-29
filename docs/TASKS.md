@@ -811,3 +811,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the dead drop instead of tipping over, and trees all fall at one speed.
   - [x] 👁 **Settings for every animation and effect** (`client/effects.go`): tabs Animation and Effects, more on Graphics, and `-effects`.
     A new effect gets a row in `effectInfos`.
+- **Three problems from the practice match** (Ihsan, 2026-12-29: "Fix those three now").
+  - [x] 🔒 **Satellites fly over what they shoot**: the Laser Satellite has all of the SXX-1304's numbers (range 40 instead of 200, energy
+    per shot) and the Skylance its second gun, so one beside a missile silo saves it (`TestSkylanceSavesSiloFromSatellite`). This replaces
+    the AT1 decision to keep range 200.
+  - [x] 👁 **Panels out of the way**: smaller tiles, buttons and boxes, see-through plates, clicks go through them except at a button
+    (`inputState.onButton`), and tooltips wait 0.3 s.
+  - [x] 🔒 **Helpers move on**: a builder helping a factory or silo goes on to its next order when there is nothing left to help with
+    (`helpOver`, `relieve` in `sim/build.go`). `-demo-stage helpers`.

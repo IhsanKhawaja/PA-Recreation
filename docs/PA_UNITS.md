@@ -363,7 +363,7 @@ except where noted. Update this section when stats change, so it stays the recor
 
 **Orbital (pre-roster units, kept):** Orbital Launcher 900 / 6,000 HP, build rate 30 (PA, BAL-1) ·
 orbital fighter 300 / 50 HP / 40 DPS / speed 65 · laser satellite 4,000 / 1,100 HP / 250 DPS /
-speed 25 · lander 200 / 150 HP / speed 50. Costs and HP follow PA (Avenger, SXX-1304, Astraeus).
+speed 25 (since 2026-12-29: 1,000 every 4 s, range 40) · lander 200 / 150 HP / speed 50. Costs and HP follow PA (Avenger, SXX-1304, Astraeus).
 Orbital weapon **ranges are ours**, because our orbit-to-ground geometry differs from PA's.
 
 ### Builder energy per metal
@@ -594,7 +594,7 @@ Read on palobby.com, 2026-12-28.
 
 | Ours | ID | PA | Metal | HP | Weapon | Changed |
 |---|---|---|---|---|---|---|
-| Skylance | `anti_orbital_turret` | Umbrella | 900 | 900 | 100 damage every 0.5 s, range 300, orbit only | its gun against dropped units is left out; sees 300 around it, where PA's sees 100 on the ground and 500 in orbit |
+| Skylance | `anti_orbital_turret` | Umbrella | 900 | 900 | 100 damage every 0.5 s, range 300, and 400 every 0.5 s, range 180; orbit only | PA's second gun also hits what a unit cannon throws, and its missiles home in; sees 300 around it, where PA's sees 100 on the ground and 500 in orbit |
 | Ballista | `missile_tower` | Catapult | 2,000 | 1,500 | 1,000 damage every 4 s, range 280, land, sea and orbit | PA's missile homes at 120, ours flies straight at 260 like the Tempest's; second launcher left out |
 
 The Skylance is basic: the commander and every fabricator build it. The Ballista is advanced. Both are click only: no letters left.
@@ -618,7 +618,9 @@ Read on palobby.com, 2026-12-29.
 | Gas Rig | `gas_rig` | Jig | 4,000 | 3,000 | | 30 metal and 3,750 energy a second, over gas giants only; blows up for 4,000 within 50, falling to 0 at 250, in orbit | the ground below is left alone |
 
 Their vision is PA's number: the table divides `VisionScale` out. The launcher keeps the Laser Satellite, which PA leaves to
-the orbital factory. All satellites fly to other planets, as in PA, at the landers' speed of 150.
+the orbital factory. That satellite has all of the SXX-1304's numbers since 2026-12-29: 1,000 damage every 4 s with splash to 20,
+range 40, 12,000 energy a shot, vision 100 (https://palobby.com/units/unit/orbital_laser). Before, it shot from 200 away and for
+free, and took a missile silo from beyond the first seconds of a Skylance. The silo is PA's: 14,400 metal, 1,500 HP, two shots. All satellites fly to other planets, as in PA, at the landers' speed of 150.
 
 ### Bots that heal (TT-5)
 

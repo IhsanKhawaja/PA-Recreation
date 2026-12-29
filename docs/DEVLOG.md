@@ -1997,3 +1997,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One table holds each row's name, choices, presets and the first quality that has it; the tabs, the file and the flag all come from it. Most effects go through one door already (`lookFX.add`), so a switch is one line.
 - **What went wrong:** On Ihsan's Mac, Low lost 23 to 28 FPS in the biggest crowds to motion too small to see, so units under about 36 pixels on Low, 20 on High ("Animate far units"), only swing their legs and follow the slope, and vehicles feel the ground 40 times a second instead of every frame. The glow could not be bound to an empty texture, because the finish asks for the sizes of its smaller copies; it is wiped black once instead.
 - **How I steered / corrected the agent:** Ihsan: "I imagine these animation changes can be heavy on devices, ensure you add plenty of settings for these and all visual effect changes as needed".
+
+## 2026-12-29 14:00 — Silo, panels and stuck builders
+- **Session/branch:** fix/silo-panels-builders
+- **What was built:** Three fixes from the practice match. The Laser Satellite has to fly over its target like PA's, and the Skylance has PA's second gun. The panels are smaller and see-through, and a click between their buttons reaches the unit or ground behind. Builders that help a factory or silo go on to their next order when it has nothing left to make.
+- **What worked:** Replaying the recorded match without drawing it and printing what happened around the silo. The first time the turret was still being built. The second time it was half a second short of destroying the satellite when the silo fell, because the satellite shot from 215 away; PA's shoots from 40. The silo's own cost and health are PA's.
+- **What went wrong:** The match notes said that builders never stop helping a finished building. They do; it was helping a finished factory or a loaded silo that never ended. The satellite's old range came from when range was measured from orbit, and nobody had looked at it again since that changed.
+- **How I steered / corrected the agent:** Ihsan: "Fix those three now".

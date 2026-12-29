@@ -213,9 +213,11 @@ func TestOrbitalFighterHitsOrbitOnly(t *testing.T) {
 func TestLaserSatelliteHitsLandFromOrbit(t *testing.T) {
 	w, base := combatWorld()
 	sat := spawn(t, w, defs.OrbitalLaser, 1, base)
-	tank := spawn(t, w, defs.VehicleTank, 2, at(w, base, 30, 0))
-	cmdr := spawn(t, w, defs.Commander, 2, at(w, base, -30, 0)) // anyLayer weapon, but no orbit
-	w.SpawnUnit(testSurfaceGun, 2, 1, at(w, base, 0, 30))
+	spawn(t, w, defs.EnergyStorage, 1, at(w, base, 0, -150)) // its shots cost energy
+	w.player(1).Energy.Stored = 100000
+	tank := spawn(t, w, defs.VehicleTank, 2, at(w, base, 34, 0))
+	cmdr := spawn(t, w, defs.Commander, 2, at(w, base, -10, 0)) // anyLayer weapon, but no orbit
+	w.SpawnUnit(testSurfaceGun, 2, 1, at(w, base, 0, 36))
 	if !inRange(sat, tank) {
 		t.Fatalf("setup: tank should be in the satellite's range (%.0f)", sat.Pos.Sub(tank.Pos).Len())
 	}
@@ -230,6 +232,51 @@ func TestLaserSatelliteHitsLandFromOrbit(t *testing.T) {
 	}
 	if sat.Health != sat.Def.MaxHealth {
 		t.Fatalf("land units damaged an orbital unit: %v", sat.Health)
+	}
+}
+
+// siloUnderSatellite sends player 2's laser satellite at player 1's missile
+// silo from 400 away, with a Skylance on the silo's far side when guarded, and
+// returns both a minute later.
+func siloUnderSatellite(t *testing.T, energy float64, guarded bool) (silo, sat *Unit, w *World) {
+	t.Helper()
+	w, base := combatWorld()
+	silo = spawn(t, w, defs.NukeLauncher, 1, base)
+	if guarded { // as far off and on the side as in the match where one was lost: 56 behind it
+		spawn(t, w, defs.OrbitTurret, 1, at(w, base, -56, 0))
+	}
+	sat = spawn(t, w, defs.OrbitalLaser, 2, at(w, base, 400, 0))
+	spawn(t, w, defs.EnergyStorage, 2, at(w, base, 700, 0))
+	w.player(2).Energy.Stored = energy
+	w.Step([]protocol.Command{{Player: 2, Kind: protocol.CmdAttack, Units: []protocol.EntityID{sat.ID}, Target: silo.ID}})
+	for range 60 * TickRate {
+		w.Step(nil)
+	}
+	return silo, sat, w
+}
+
+// A Skylance beside a missile silo destroys a laser satellite before it gets
+// near enough to shoot. Range 200 let it fire from beyond the turret's first
+// seconds, and two shots are all a silo stands, here as in PA.
+func TestSkylanceSavesSiloFromSatellite(t *testing.T) {
+	silo, sat, w := siloUnderSatellite(t, 40000, true)
+	if w.Unit(sat.ID) != nil {
+		t.Errorf("the satellite is still there, health %.0f", sat.Health)
+	}
+	if silo.Health != silo.Def.MaxHealth {
+		t.Errorf("the silo was hit: health %.0f of %.0f", silo.Health, silo.Def.MaxHealth)
+	}
+}
+
+// Without one the silo is lost, unless the satellite's owner can't pay for the
+// second shot.
+func TestSatelliteShotsTakeEnergy(t *testing.T) {
+	if silo, _, w := siloUnderSatellite(t, 40000, false); w.Unit(silo.ID) != nil {
+		t.Errorf("an unguarded silo outlived the satellite: health %.0f", silo.Health)
+	}
+	cost := defs.Get(defs.OrbitalLaser).Weapon.EnergyPerShot
+	if silo, _, w := siloUnderSatellite(t, cost, false); w.Unit(silo.ID) == nil || silo.Health >= silo.Def.MaxHealth {
+		t.Errorf("energy for one shot: the silo has %.0f of %.0f health, want one hit", silo.Health, silo.Def.MaxHealth)
 	}
 }
 

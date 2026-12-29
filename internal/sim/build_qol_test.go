@@ -145,6 +145,98 @@ func TestAssistFactoryProduction(t *testing.T) {
 	}
 }
 
+// helperWithPlans is a fabricator told to help a finished factory and then to
+// build an energy plant.
+func helperWithPlans(t *testing.T, items int, repeat bool) (w *World, f, fab *Unit) {
+	t.Helper()
+	w = New(DefaultConfig())
+	allLand(w)
+	f = factoryFor(t, w, defs.BotFactory)
+	w.player(f.Owner).Metal.Stored = 1000
+	if items > 0 {
+		queue(w, f, defs.BotRaider, items, false)
+	}
+	if repeat {
+		w.Step([]protocol.Command{{Player: f.Owner, Kind: protocol.CmdRepeat, Units: []protocol.EntityID{f.ID}, Count: 1}})
+	}
+	fab = w.SpawnUnit(defs.Get(defs.BotFabricator), f.Owner, f.Body, nearDir(w, f.Pos.Norm(), 25))
+	ids := []protocol.EntityID{fab.ID}
+	w.Step([]protocol.Command{
+		{Player: f.Owner, Kind: protocol.CmdAssist, Units: ids, Target: f.ID},
+		{Player: f.Owner, Kind: protocol.CmdBuild, Units: ids, Def: defs.EnergyPlant, Body: f.Body, Pos: nearDir(w, f.Pos.Norm(), 70), Append: true},
+	})
+	return w, f, fab
+}
+
+// A builder helping a factory goes on to what was ordered after that: once the
+// queue is empty, once the item in production is done if the queue goes round,
+// and at once if there is nothing to help with.
+func TestAssistFactoryMovesOn(t *testing.T) {
+	built := func(w *World) func() bool {
+		return func() bool { ps := structuresOf(w, defs.EnergyPlant); return len(ps) == 1 && ps[0].Built >= 1 }
+	}
+	made := func(w *World) int { return len(structuresOf(w, defs.BotRaider)) }
+
+	w, _, fab := helperWithPlans(t, 3, false)
+	if !stepUntil(w, 120*TickRate, func() bool {
+		return len(fab.Orders) > 0 && fab.Orders[len(fab.Orders)-1].Kind == OrderBuild && fab.Orders[0].Kind != OrderAssist && made(w) > 0
+	}) {
+		t.Fatalf("still helping: %+v", fab.Orders)
+	}
+	if n := made(w); n != 3 {
+		t.Errorf("left with %d of 3 raiders made", n)
+	}
+	if !stepUntil(w, 120*TickRate, built(w)) {
+		t.Errorf("the plant was never built: %+v", fab.Orders)
+	}
+
+	w, f, fab := helperWithPlans(t, 1, true)
+	if !stepUntil(w, 120*TickRate, built(w)) {
+		t.Errorf("a queue that goes round kept its helper: %+v", fab.Orders)
+	}
+	if len(f.Queue) == 0 {
+		t.Error("setup: the queue should go round")
+	}
+
+	w, _, fab = helperWithPlans(t, 0, false)
+	for range 3 {
+		w.Step(nil)
+	}
+	if len(fab.Orders) == 0 || fab.Orders[len(fab.Orders)-1].Kind != OrderBuild || fab.Orders[0].Kind == OrderAssist {
+		t.Errorf("waits at an idle factory: %+v", fab.Orders)
+	}
+}
+
+// The silo of the match: with its missile made and no room for a second, its
+// helpers go and build what was ordered next.
+func TestAssistSiloMovesOnOnceLoaded(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	silo := factoryFor(t, w, defs.NukeLauncher)
+	queue(w, silo, defs.NukeMissile, 2, false)
+	fab := w.SpawnUnit(defs.Get(defs.BotFabricator), silo.Owner, silo.Body, nearDir(w, silo.Pos.Norm(), 30))
+	ids := []protocol.EntityID{fab.ID}
+	w.Step([]protocol.Command{
+		{Player: silo.Owner, Kind: protocol.CmdAssist, Units: ids, Target: silo.ID},
+		{Player: silo.Owner, Kind: protocol.CmdBuild, Units: ids, Def: defs.EnergyPlant, Body: silo.Body, Pos: nearDir(w, silo.Pos.Norm(), 80), Append: true},
+	})
+	for range 5 * TickRate {
+		w.Step(nil)
+	}
+	if len(fab.Orders) != 2 || fab.Orders[0].Kind != OrderAssist {
+		t.Fatalf("setup: should be helping with the missile: %+v", fab.Orders)
+	}
+	silo.build.progress = 1
+	w.Step(nil)
+	w.Step(nil)
+	if silo.Ammo != 1 || len(silo.Queue) != 1 {
+		t.Fatalf("setup: want one missile ready and one waiting, have %d and %d", silo.Ammo, len(silo.Queue))
+	}
+	if len(fab.Orders) == 0 || fab.Orders[0].Kind == OrderAssist {
+		t.Errorf("still helping a full silo: %+v", fab.Orders)
+	}
+}
+
 func TestRallyPointGivesSpawnedUnitsAMoveOrder(t *testing.T) {
 	w := New(DefaultConfig())
 	allLand(w)

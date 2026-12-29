@@ -50,7 +50,7 @@ func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count in
 	}
 	armorPlate(r, shapeCut, p, 8, 4, rl.White)
 	in := px(5)
-	well := screenRect{Min: screenPt{r.Min.X + in, r.Min.Y + in}, Max: screenPt{r.Max.X - in, r.Min.Y + in + px(66)}}
+	well := screenRect{Min: screenPt{r.Min.X + in, r.Min.Y + in}, Max: screenPt{r.Max.X - in, r.Min.Y + in + px(54)}}
 	armorWell(well, look.on || look.hover)
 	size := well.Max.Y - well.Min.Y
 	pic := boxAt((well.Min.X+well.Max.X-size)/2, well.Min.Y, size, size)
@@ -58,7 +58,7 @@ func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count in
 		stamp(faceBody, fitFace(faceBody, d.Name, armorSize(15), int32(well.Max.X-well.Min.X)-4), (r.Min.X+r.Max.X)/2, (well.Min.Y+well.Max.Y)/2, 15, armorText, alignMid)
 	}
 	if k := hotkeyLabel(d); k != "" {
-		shadowText(faceBold, k, int32(well.Min.X+px(5)), int32(well.Min.Y+px(4)), armorSize(21), rl.White)
+		shadowText(faceBold, k, int32(well.Min.X+px(4)), int32(well.Min.Y+px(2)), armorSize(20), rl.White)
 	}
 	if count > 0 {
 		s := fmt.Sprintf("×%d", count)
@@ -73,7 +73,7 @@ func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count in
 		if short {
 			col = armorWarn
 		}
-		stamp(faceBold, fmt.Sprintf("%.0f", v), x, r.Max.Y-px(15), 21, col, al)
+		stamp(faceBold, fmt.Sprintf("%.0f", v), x, r.Max.Y-px(12), 20, col, al)
 	}
 	if d.Cost.Energy > 0 { // items cost metal only (E2); energy is the builder's drain
 		cost(d.Cost.Metal, r.Min.X+px(7), mShort, armorText, alignLeft)

@@ -388,8 +388,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   - *Assist (T10):* an `OrderBuild` with `Target` set behaves like any helper. An `OrderAssist` on a finished
     factory walks into range and emits a `BuildJob` with `Assist` set and `Target` = the factory, at the
     builder's `BuildRate` for the factory's current queue item (`Unit.producing`); its progress goes to the
-    factory's `build.progress`. The order lasts until the factory dies or the builder gets another order (an
-    empty queue just idles the helper, as in PA).
+    factory's `build.progress`. With nothing ordered after it, the order lasts until the factory dies or the
+    builder gets another order (an empty queue just idles the helper, as in PA). With an order behind it, the
+    builder goes on to that once the factory has nothing to make (`helpOver`: empty queue, switched off, a silo
+    with its missile ready), or after the item in production when the queue repeats (`relieve`).
   - *Rally points (T10):* a factory with `Rally` set gives each mobile unit it spawns an `OrderMove` there
     (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
     `Rally` is hashed and exported as `UnitState.Rally`.
@@ -570,8 +572,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   factory output spawns anywhere around the launcher; separation and the combat grid key on layer, so orbit
   only meets orbit. A weapon hits orbit only if `LayerOrbital` is in its `Targets`: today that's only the
   Orbital Fighter. The turret, commander, air fighters and frigates can't reach orbit. The Laser Satellite
-  shoots land and naval from orbit (range 200 vs ~150 height: ~110 sideways on the ground), and nothing on
-  the ground can shoot back. The Orbital Launcher is a land structure with `Builds`, so the factory queue
+  shoots land and naval within 40 of the point below it, so it has to fly over its target, and Skylances
+  (range 300), Ballistas and Tempests shoot back from below. The Orbital Launcher is a land structure with `Builds`, so the factory queue
   machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI builds it late game or to counter enemy orbit
   (T9c, see AI opponent).
   **Structures in orbit** (TT-4: `OrbitalFactory`, `OrbitalPlatform`) are `DefStructure` on `LayerOrbital`. `placement.Check` puts them

@@ -102,6 +102,8 @@ var stages = slices.Concat(groundScenes, []scene{
 	// The factories named by -demo-parade at work, on land and at sea.
 	{"works", works},
 	{"docks", works},
+	// Builders that help a factory, and then build what was ordered next.
+	{"helpers", helpers},
 	// Lobbers shell a packed column over a line of Bulwarks while two Anvils
 	// bomb its other end (R2b).
 	{"barrage", func(s *stage) {
