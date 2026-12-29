@@ -412,23 +412,23 @@ func Leviathan(lod int) *Model {
 		b.astern(0.12, y-0.02, -0.92, func() { b.engine(0.09, 0.18, engineIon) })
 		b.with(move(V(0.4, y+0.02, -0.34)).mul(rotZ(16)), func() { b.panels(0, 0.62, 0, 0, 0.42, 3) })
 	})
-	house := func(x, z float64) {
+	b.muzzleAt(0, y-0.4, 0.06)
+	house := func(g Group, x, y, z float64) { // each turns, and tilts its guns
+		b.group = g
 		b.at(x, y+0.12, z, func() {
 			b.mat = dark
 			b.disc(20, 0.13, 0.03)
 			b.mat = paint
 			b.taper(0, 0.09, 0, 0.2, 0.12, 0.22, 0.74, 0.8, -0.02)
+			b.group = g + 1
 			b.both1(func(s float64) {
 				b.ahead(0.045*s, 0.09, 0.09, func() { b.gun(0.018, 0.26, false) })
 			})
 		})
 	}
-	b.group = Turret
-	house(0, 0.5)
-	b.group = Body
-	b.both(func() {
-		b.at(0.31, 0.02, -0.02, func() { house(0, 0) })
-	})
-	house(0, 0.84)
+	house(Turret, 0, y, 0.84)
+	house(Turret2, 0, y, 0.5)
+	house(Turret3, 0.31, y+0.02, -0.02)
+	house(Turret4, -0.31, y+0.02, -0.02)
 	return b.finish(aoRays(lod), 0.35)
 }

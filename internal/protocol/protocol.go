@@ -363,6 +363,9 @@ type ProjectileState struct {
 
 	Cargo DefID // the unit it becomes where it lands; "" = none
 
+	Shooter EntityID   // the unit that fired it, 0 = the viewer can't see it
+	Step    mathx.Vec3 // how far it flew in the last tick
+
 	To BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
 }
 

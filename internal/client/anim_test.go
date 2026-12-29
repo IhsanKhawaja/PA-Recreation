@@ -214,7 +214,7 @@ func TestTurretGroups(t *testing.T) {
 	// The hook: aiming 90° right swings the tank's barrel tip to +X.
 	m := models[defs.VehicleTank]
 	var p animPose
-	computePose(m, animInput{radius: 6, fired: longAgo, aiming: true, aimYaw: [2]float64{math.Pi / 2}}, &p)
+	computePose(m, animInput{radius: 6, fired: longAgo, aiming: true, aimYaw: [numTurretIdx]float64{math.Pi / 2}}, &p)
 	for i, part := range m.parts {
 		if part.group == grpBarrel {
 			tip := p.group[grpBarrel].apply(m.local[i].apply(mathx.V3(0, 1, 0)))
@@ -414,24 +414,16 @@ func TestSlewAngle(t *testing.T) {
 
 func TestStepTurret(t *testing.T) {
 	const dt = 1.0 / 60
-	// Tracking: limited to turretRate.
+	// Tracking: limited to followRate.
 	var a turretAim
 	for range 10 {
-		a = stepTurret(a, turretAim{yaw: 2, pitch: 1}, true, 0, 0, dt, true)
+		a = stepTurret(a, turretAim{yaw: 3, pitch: 2.5}, true, 0, 0, dt, true)
 	}
-	if want := 10 * turretRate * dt; math.Abs(a.yaw-want) > 1e-9 {
+	if want := 10 * followRate * dt; math.Abs(a.yaw-want) > 1e-9 {
 		t.Errorf("after 10 frames yaw %v, want %v (turn rate limit)", a.yaw, want)
 	}
-	if want := 10 * pitchRate * dt; math.Abs(a.pitch-want) > 1e-9 {
+	if want := 10 * followRate * dt; math.Abs(a.pitch-want) > 1e-9 {
 		t.Errorf("after 10 frames pitch %v, want %v", a.pitch, want)
-	}
-	// Elevation is clamped.
-	a = turretAim{}
-	for range 200 {
-		a = stepTurret(a, turretAim{pitch: math.Pi / 2}, true, 0, 0, dt, true)
-	}
-	if math.Abs(a.pitch-aimMaxPitch) > 1e-9 {
-		t.Errorf("pitch %v, want clamped to %v", a.pitch, aimMaxPitch)
 	}
 	// Target lost: hold, then ease to rest within about a second.
 	a = turretAim{yaw: 1.5, pitch: 0.3}
@@ -530,7 +522,7 @@ func TestDestroyerMounts(t *testing.T) {
 	}
 	a := s.units[0].aim
 	m := models[defs.NavalDestroyer]
-	for i, g := range turretGroups {
+	for i, g := range turretGroups[:2] {
 		heading := wrapAngle(m.rig[g].restYaw + a[i].yaw)
 		if math.Abs(heading-0.1) > 0.05 {
 			t.Errorf("mount %d heading %v, want ≈0.1", i, heading)

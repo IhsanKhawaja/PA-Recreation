@@ -38,8 +38,9 @@ type targetFunc func(id protocol.EntityID, body protocol.BodyID) (local mathx.Ve
 
 // interpolateProjectiles lerps each projectile in curr from its position in
 // prev by ID (both slices are sorted by ID). A projectile only in curr was
-// fired this tick and is drawn where it is, pointed at its Target (via
-// target, which may be nil) so it reads as a streak from its first frame;
+// fired this tick: it comes from where its Step says, or without one is drawn
+// where it is, pointed at its Target (via target, which may be nil) so it reads
+// as a streak from its first frame;
 // one only in prev has hit and is not drawn. Every position is lifted to at
 // least projectileClearance above the ground.
 func interpolateProjectiles(prev, curr []protocol.ProjectileState, alpha float64, ground groundFunc, target targetFunc, out []projectileView) []projectileView {
@@ -54,6 +55,8 @@ func interpolateProjectiles(prev, curr []protocol.ProjectileState, alpha float64
 			if d := p.Pos.Sub(prev[j].Pos); d.LenSq() > 1e-12 {
 				v.dir = d.Norm()
 			}
+		} else if p.Step != (mathx.Vec3{}) { // fired this tick
+			v.local, v.dir = p.Pos.Sub(p.Step.Scale(1-alpha)), p.Step.Norm()
 		} else if target != nil && p.Target != 0 {
 			if t, ok := target(p.Target, p.Body); ok {
 				if d := t.Sub(p.Pos); d.LenSq() > 1e-12 {

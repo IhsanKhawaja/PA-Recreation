@@ -140,13 +140,15 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		if viewer != 0 && !w.allied(p.Owner, viewer) && !p.nuke() && !w.projectileVisibleTo(viewer, p) {
 			continue
 		}
-		target := p.Target
+		target, shooter := p.Target, p.Shooter
 		if viewer != 0 {
 			target = w.visibleID(viewer, target) // artillery fires at what only radar sees
+			shooter = w.visibleID(viewer, shooter)
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: target,
 			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, Cargo: p.Cargo, To: p.To,
+			Shooter: shooter, Step: p.step,
 		})
 	}
 	s.Ghosts = w.ghostStates(viewer)

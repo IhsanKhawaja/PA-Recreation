@@ -11,17 +11,19 @@ import (
 // Where guns point. A shot leaves its gun along its own path: ahead of a target
 // that moves, up for a shell that is lobbed, and level with the ground there
 // for one that follows the planet's curve. launch works that direction out,
-// and combatState.aim is where the gun points: a unit without a turret turns its
-// whole body to shoot (face), and its gun follows at once; a turret takes its
-// time (TurretRate) and only fires once it is there. The client draws the guns
-// along it (UnitState.Aim).
+// and combatState.aim is where the gun points: it takes its time to get there
+// (gunRate), and the weapon only fires once it is there. A unit without a
+// turret turns its whole body as well (face). The client draws the guns along
+// the aim (UnitState.Aim).
 const (
-	// TurretRate is how fast a turret turns, and its guns rise, in rad/s; one
-	// that can shoot at aircraft is twice as fast.
+	// TurretRate is how fast a turret turns, and its guns rise, in rad/s.
 	TurretRate = 3.0
-	// aimedCos is the cosine of how far off its shot's direction a turret may
-	// point when it fires (5 degrees).
-	aimedCos = 0.9961946980917455
+	// ArmRate is the same for one that can shoot at aircraft, and for guns that
+	// are no turret but arms and shoulders, or tilt in the nose of an aircraft.
+	ArmRate = 2.5 * TurretRate
+	// aimedCos is the cosine of how far off its shot's direction a gun may point
+	// when it fires (4 degrees).
+	aimedCos = 0.9975640502598242
 	// aimKept is for how many ticks a turret stays as it is when it has nothing
 	// to shoot at any more, before it goes back to rest.
 	aimKept = TickRate
@@ -58,33 +60,38 @@ func pathStart(from, to mathx.Vec3, arc float64) mathx.Vec3 {
 	return flat.Scale(ground / d).Add(up.Scale(rise)).Norm()
 }
 
-// slews reports whether d's main weapon sits on a turret that takes time to turn.
-// The others that fire all round have none: what goes off under its own unit,
-// missiles out of upright tubes, drones, and guns that look straight down.
-func slews(d *defs.Def) bool {
+// gunRate is how fast d's main gun turns, in rad/s, and 0 where there is none to
+// turn: what goes off under its own unit, missiles out of upright tubes,
+// drones, bombs, and guns that look straight down.
+func gunRate(d *defs.Def) float64 {
 	wp := &d.Weapon
-	return d.Turreted && !wp.Stomp && (wp.Muzzle.Forward > 0 || wp.Torpedo && d.Kind == protocol.DefStructure)
+	switch {
+	case wp.Stomp || wp.Muzzle.Forward <= 0 && !(wp.Torpedo && d.Kind == protocol.DefStructure):
+		return 0
+	case d.Turreted && !wp.TargetLayers.Has(protocol.LayerAir):
+		return TurretRate
+	}
+	return ArmRate
 }
 
 // track turns u's gun toward where a shot at t has to go and reports whether it
-// points there.
+// already pointed there.
 func (w *World) track(u, t *Unit) bool {
 	c := &u.combat
 	c.unaimed = 0
 	want := w.launch(u, &u.Def.Weapon, t, hitCenter(t))
-	if !slews(u.Def) {
+	step := float64(gunRate(u.Def) * TickDT)
+	if step <= 0 {
 		c.aim = want
 		return true
 	}
-	step := float64(TurretRate * TickDT)
-	if u.Def.Weapon.TargetLayers.Has(protocol.LayerAir) {
-		step = float64(2 * step)
-	}
+	there := c.aim.Dot(want) >= aimedCos
 	up := u.Pos.Norm()
 	flat := want.ProjectOnPlane(up)
 	level := flat.Len()
 	head := flat.Norm()
-	from, tilt := c.aim.ProjectOnPlane(up).Norm(), 0.0
+	rest := u.Def.Weapon.Muzzle.Raised
+	from, tilt := c.aim.ProjectOnPlane(up).Norm(), rest
 	if c.aim != (mathx.Vec3{}) {
 		tilt = mathx.Asin(mathx.Clamp(c.aim.Dot(up), -1, 1))
 	}
@@ -93,7 +100,7 @@ func (w *World) track(u, t *Unit) bool {
 	}
 	if u.Def.Weapon.Muzzle.Aft && level > 0 { // the guns that look that way take over
 		if body := u.bodyFacing(up); (from.Dot(body) < 0) != (head.Dot(body) < 0) {
-			from, tilt = body, 0
+			from, tilt = body, rest
 			if head.Dot(body) < 0 {
 				from = body.Neg()
 			}
@@ -104,7 +111,7 @@ func (w *World) track(u, t *Unit) bool {
 	}
 	tilt = approach(tilt, mathx.Atan2(want.Dot(up), level), step)
 	c.aim = from.Scale(mathx.Cos(tilt)).Add(up.Scale(mathx.Sin(tilt)))
-	return c.aim.Dot(want) >= aimedCos
+	return there
 }
 
 // restAim lets go of u's aim once it has had no target for a while.

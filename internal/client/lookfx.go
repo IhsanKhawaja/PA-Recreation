@@ -726,17 +726,6 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		local := func(m lookgen.Mark) mathx.Vec3 { return lookMark(v, m).Sub(c) }
 		team := teamLight(v.state.Owner)
 
-		if v.animated && v.pose.fired {
-			s := a.styleOf(v.state.Def)
-			for k, m := range u.muzzles {
-				if k > 1 && k != int(f.rnd()*float64(len(u.muzzles))) {
-					continue // a few of a rack's tubes at a time
-				}
-				p := local(m)
-				dir := p.Sub(local(lookgen.Mark{Group: m.Group, P: m.P.Sub(mathx.V3(0, 0, 0.3))})).Norm()
-				f.muzzle(body, p, dir, s, team)
-			}
-		}
 		if hitscan(v.state.Def) && v.state.WeaponTarget != 0 && dt > 0 { // hitscan: no projectile to draw
 			f.kite[v.state.ID] -= dt
 			if t, ok := a.unitView(v.state.WeaponTarget); ok && f.kite[v.state.ID] <= 0 && t.center.Dist(v.center) < v.info.WeaponRange+10 {

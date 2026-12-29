@@ -93,6 +93,7 @@ var lookGroups = func() (m [lookgen.NumGroups]partGroup) {
 	m[lookgen.LegL], m[lookgen.LegR], m[lookgen.ShinL], m[lookgen.ShinR] = grpLegL, grpLegR, grpLegL, grpLegR
 	m[lookgen.Limb], m[lookgen.Calf], m[lookgen.Claw] = grpBody, grpBody, grpBody
 	m[lookgen.Turret], m[lookgen.Barrel], m[lookgen.Turret2], m[lookgen.Barrel2] = grpTurret, grpBarrel, grpTurret2, grpBarrel2
+	m[lookgen.Turret3], m[lookgen.Barrel3], m[lookgen.Turret4], m[lookgen.Barrel4] = grpTurret3, grpBarrel3, grpTurret4, grpBarrel4
 	m[lookgen.Arm] = grpArm
 	for g := lookgen.Rotor; g <= lookgen.Rotor3; g++ {
 		m[g] = grpRotor
@@ -120,25 +121,6 @@ var lookBuildPoint = map[protocol.DefID]mathx.Vec3{
 	"naval_factory_adv":   {Y: 0.12, Z: 0.24},
 	"nuke_launcher":       {Y: 1.0},
 	"anti_nuke_launcher":  {Y: 0.9, Z: 0.74},
-}
-
-// lookRestPitch is how far up a detailed model's guns point at rest,
-// radians, where that is not level: aiming is measured from there. Filled
-// while the look is on.
-var lookRestPitch = map[protocol.DefID]float64{}
-
-func lookSetRest(on bool) {
-	clear(lookRestPitch)
-	if on {
-		lookRestPitch["aa_vehicle"], lookRestPitch["aa_turret"] = 28*math.Pi/180, 30*math.Pi/180
-		lookRestPitch["tank_flak"] = 52 * math.Pi / 180
-		lookRestPitch["flak_cannon"] = 30 * math.Pi / 180
-		// The siege cannon's targets are far over the horizon, at least this far
-		// below level: for those its barrel stays as high as it rests.
-		lookRestPitch["siege_cannon"] = -15 * math.Pi / 180
-		// The artillery turret's gun rests at the angle it lobs shells at, so it
-		// keeps that and follows its target from there.
-	}
 }
 
 func lookNozzles(def protocol.DefID) []lookgen.Mark {
@@ -333,12 +315,8 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 		step := pose.walk * strideRadii / u.belt // links the ground has passed under
 		step -= math.Floor(step)
 		return f, g == lookgen.Belt+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
-	case (g == lookgen.Barrel || g == lookgen.Barrel2) && pose.kick:
-		k := pose.recoil.T.Y * 0.7
-		if g == lookgen.Barrel2 {
-			k = -k
-		}
-		f = f.then(translate(mathx.V3(0, 0, k)))
+	case lookGroups[g].isBarrel() && pose.kick: // back the way it points at rest
+		f = f.then(translate(gunRest(modelOf(u.def, 0), lookGroups[g], raisedRest(u.def)).Scale(0.7 * pose.recoil.T.Y)))
 	}
 	return f, true
 }

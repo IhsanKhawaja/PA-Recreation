@@ -31,12 +31,16 @@ const (
 	grpBarrel                   // the turret's guns (child of grpTurret): recoil when firing
 	grpTurret2                  // a second turret (destroyer aft)
 	grpBarrel2                  // its guns (child of grpTurret2)
-	grpRotor                    // each part spins about its own mesh Y axis
-	grpLegRM                    // six-legged units: the right middle leg (the front ones are grpLegL and grpLegR)
-	grpLegRB                    // right back
-	grpLegLM                    // left middle
-	grpLegLB                    // left back
-	grpArm                      // builder arms and cranes: swing or slide while building
+	grpTurret3                  // and two more, with theirs (the orbital battleship's sides)
+	grpBarrel3
+	grpTurret4
+	grpBarrel4
+	grpRotor // each part spins about its own mesh Y axis
+	grpLegRM // six-legged units: the right middle leg (the front ones are grpLegL and grpLegR)
+	grpLegRB // right back
+	grpLegLM // left middle
+	grpLegLB // left back
+	grpArm   // builder arms and cranes: swing or slide while building
 	numGroups
 )
 
@@ -45,12 +49,24 @@ const (
 var groupParent = [numGroups]partGroup{
 	grpBody: grpBody, grpBase: grpBase, grpLegL: grpLegL, grpLegR: grpLegR,
 	grpTurret: grpBody, grpBarrel: grpTurret, grpTurret2: grpBody, grpBarrel2: grpTurret2,
+	grpTurret3: grpBody, grpBarrel3: grpTurret3, grpTurret4: grpBody, grpBarrel4: grpTurret4,
 	grpRotor: grpBody, grpArm: grpBody,
 	grpLegRM: grpLegRM, grpLegRB: grpLegRB, grpLegLM: grpLegLM, grpLegLB: grpLegLB,
 }
 
 // isBarrel reports whether parts of group g are guns.
-func (g partGroup) isBarrel() bool { return g == grpBarrel || g == grpBarrel2 }
+func (g partGroup) isBarrel() bool {
+	return g == grpBarrel || g == grpBarrel2 || g == grpBarrel3 || g == grpBarrel4
+}
+
+// numTurretIdx is how many turrets a model can have; unitAnim.aim[i] drives
+// turretGroups[i] and the guns on it, barrelGroups[i].
+const numTurretIdx = 4
+
+var (
+	turretGroups = [numTurretIdx]partGroup{grpTurret, grpTurret2, grpTurret3, grpTurret4}
+	barrelGroups = [numTurretIdx]partGroup{grpBarrel, grpBarrel2, grpBarrel3, grpBarrel4}
+)
 
 // groupRig is how a model's group moves: about (or along) axis through
 // pivot, in the unit frame of a radius-1 unit.
@@ -93,7 +109,16 @@ var modelRigs = map[protocol.DefID][]rigOverride{
 	"naval_factory_adv":   {{group: grpArm, pivot: v(0, 0, 0.24), axis: v(0, 0, 1), slide: true}},   // gantry runs along the dock
 	// Guns that rest pointing well up tilt about their trunnions, low on them.
 	"anti_orbital_turret": {{group: grpBarrel, pivot: v(0, 1.06, 0), axis: v(1, 0, 0)}},
-	"missile_tower":       {{group: grpBarrel, pivot: v(0, 1.02, 0), axis: v(1, 0, 0)}},
+	"titan_orbital":       {{group: grpTurret, pivot: v(0, 0.3, 0), axis: v(0, 1, 0)}, {group: grpBarrel, pivot: v(0, 0.3, 0), axis: v(1, 0, 0)}}, // under the drum, in the detailed model only
+	"orbital_battleship": { // the detailed model's four houses
+		{group: grpTurret, pivot: v(0, 0.57, 0.84), axis: v(0, 1, 0)}, {group: grpBarrel, pivot: v(0, 0.66, 0.84), axis: v(1, 0, 0)},
+		{group: grpTurret2, pivot: v(0, 0.57, 0.5), axis: v(0, 1, 0)}, {group: grpBarrel2, pivot: v(0, 0.66, 0.5), axis: v(1, 0, 0)},
+		{group: grpTurret3, pivot: v(0.31, 0.59, -0.02), axis: v(0, 1, 0)}, {group: grpBarrel3, pivot: v(0.31, 0.68, -0.02), axis: v(1, 0, 0)},
+		{group: grpTurret4, pivot: v(-0.31, 0.59, -0.02), axis: v(0, 1, 0)}, {group: grpBarrel4, pivot: v(-0.31, 0.68, -0.02), axis: v(1, 0, 0)},
+	},
+	"orbital_fighter": {{group: grpBarrel, pivot: v(0, 0.32, 0.42), axis: v(1, 0, 0)}},
+	"fighter":         {{group: grpBarrel, pivot: v(0, 0.48, 0.28), axis: v(1, 0, 0)}},
+	"missile_tower":   {{group: grpBarrel, pivot: v(0, 1.02, 0), axis: v(1, 0, 0)}},
 }
 
 // defaultRig derives a group's pivot and axis from its bounds: legs swing
@@ -106,10 +131,10 @@ func defaultRig(g partGroup, lo, hi, modelLo, modelHi mathx.Vec3) groupRig {
 	switch g {
 	case grpLegL, grpLegR:
 		r.pivot = mathx.V3(mid.X, hi.Y, mid.Z)
-	case grpTurret, grpTurret2, grpRotor:
+	case grpTurret, grpTurret2, grpTurret3, grpTurret4, grpRotor:
 		r.pivot = mathx.V3(mid.X, lo.Y, mid.Z)
 		r.axis = mathx.V3(0, 1, 0)
-	case grpBarrel, grpBarrel2:
+	case grpBarrel, grpBarrel2, grpBarrel3, grpBarrel4:
 		r.pivot = mathx.V3(mid.X, mid.Y, lo.Z)
 	case grpArm:
 		r.pivot = mathx.V3(mid.X, lo.Y, lo.Z)
@@ -144,18 +169,15 @@ func compileRig(m *model, overrides []rigOverride) {
 	m.rig[grpBody].used = true // the body transform is the parent of most groups, even if empty
 	for _, o := range overrides {
 		r := &m.rig[o.group]
+		if !r.used { // only the detailed model has these parts
+			r.used, r.lo, r.hi = true, o.pivot, o.pivot
+		}
 		r.pivot, r.axis, r.slide = o.pivot, o.axis.Norm(), o.slide
 	}
-	// A turret's rest heading is where its guns point.
-	for _, t := range [...]struct{ turret, barrel partGroup }{{grpTurret, grpBarrel}, {grpTurret2, grpBarrel2}} {
-		var dir mathx.Vec3
-		for i, p := range m.parts {
-			if p.group == t.barrel {
-				dir = dir.Add(m.local[i].applyDir(mathx.V3(0, 1, 0)))
-			}
-		}
-		if dir.X != 0 || dir.Z != 0 {
-			m.rig[t.turret].restYaw = math.Atan2(dir.X, dir.Z)
+	// A turret's guns look ahead at rest, or astern: whichever way they reach.
+	for i := range turretGroups {
+		if g, b := &m.rig[turretGroups[i]], &m.rig[barrelGroups[i]]; b.used && (b.lo.Z+b.hi.Z)/2 < g.pivot.Z {
+			g.restYaw = math.Pi
 		}
 	}
 }
@@ -366,11 +388,14 @@ type animInput struct {
 
 	// A2 hook: turret aim. When aiming is set, aimYaw[i] is the heading
 	// (radians, relative to the hull's forward, + = right) that turret i
-	// (grpTurret, grpTurret2) points its guns at; pose turns each turret
-	// from its rest heading to it. A4 never sets it, so turrets rest.
+	// (turretGroups) points its guns at; pose turns each turret
+	// from its rest heading to it. A4 never sets it, so turrets rest. Without
+	// turrets aimYaw[0] turns the upper body.
 	aiming   bool
-	aimYaw   [2]float64
-	aimPitch [2]float64 // barrel elevation of turret i, radians (+ = up), applied when aiming
+	aimYaw   [numTurretIdx]float64
+	raised   float64               // elevation of the guns at rest
+	steady   float64               // 0..1: how far they make up for the roll and pitch of the body under them
+	aimPitch [numTurretIdx]float64 // barrel elevation of turret i, radians (+ = up), applied when aiming
 }
 
 // animPose is a unit's per-group transforms (unit frame -> unit frame) and
@@ -467,10 +492,16 @@ func computePose(m *model, in animInput, out *animPose) {
 			body = translate(mathx.V3(0, hoverBobAmp*wave(in.clock, hoverBobHz, in.phase), 0)).then(body)
 		}
 	}
+	if in.aiming && in.steady > 0 {
+		in.level(m, body)
+	}
+	if in.aiming && m.twists() && in.aimYaw[0] != 0 {
+		body = body.then(rotateAbout(bp, mathx.V3(0, 1, 0), in.aimYaw[0]))
+	}
 	out.group[grpBody] = body
 
 	// Turrets: rest unless aimed (A2).
-	for i, t := range [...]partGroup{grpTurret, grpTurret2} {
+	for i, t := range turretGroups {
 		g := &m.rig[t]
 		yaw := 0.0
 		if g.used && in.aiming {
@@ -484,22 +515,24 @@ func computePose(m *model, in animInput, out *animPose) {
 		}
 		out.group[t] = body.then(local)
 	}
-	out.group[grpBarrel] = out.group[grpTurret]
-	out.group[grpBarrel2] = out.group[grpTurret2]
 	// Barrels: elevate about the turret's horizontal axis (A2).
-	for i, t := range [...]struct{ turret, barrel partGroup }{{grpTurret, grpBarrel}, {grpTurret2, grpBarrel2}} {
+	for i, t := range barrelGroups {
+		out.group[t] = out.group[turretGroups[i]]
 		if !in.aiming {
-			break
+			continue
 		}
-		g, b := &m.rig[t.turret], &m.rig[t.barrel]
-		if !g.used || !b.used || in.aimPitch[i] == 0 {
+		g, b := &m.rig[turretGroups[i]], &m.rig[t]
+		if !b.used || in.aimPitch[i] == 0 {
 			continue
 		}
 		// The barrels' right-hand side at rest; a positive rotation about it
 		// dips their muzzles, so elevation turns the other way.
 		axis := mathx.V3(math.Cos(g.restYaw), 0, -math.Sin(g.restYaw))
 		pivot := mathx.V3(g.pivot.X, b.pivot.Y, g.pivot.Z)
-		out.group[t.barrel] = out.group[t.turret].then(rotateAbout(pivot, axis, -in.aimPitch[i]))
+		if !g.used {
+			pivot = b.pivot // fixed to the body: about where they are held
+		}
+		out.group[t] = out.group[t].then(rotateAbout(pivot, axis, -in.aimPitch[i]))
 	}
 	out.group[grpRotor] = body
 
@@ -558,8 +591,9 @@ type unitAnim struct {
 	// Turret aim (A2): each turret's heading and barrel elevation as
 	// offsets from rest, and seconds since the unit last had a visible
 	// weapon target (aimHold or more: easing back to rest).
-	aim  [2]turretAim
-	lost float64
+	aim    [numTurretIdx]turretAim
+	steady float64 // animInput.steady
+	lost   float64
 }
 
 // animState is the client's animation memory: per-unit state sorted by ID
@@ -583,9 +617,9 @@ func (s *animState) reset() {
 // its first tick.
 const shotReach = 62.0
 
-// findShooters appends to out the units in prev that most likely fired the
-// projectiles new in curr, and returns out sorted. The snapshot does not
-// name a projectile's shooter, but the sim spawns it at the shooter's
+// findShooters appends to out the units in prev that fired the projectiles new
+// in curr, and returns out sorted. Where a projectile doesn't name its shooter
+// it is a guess: the sim spawns it at the shooter's
 // position and then moves it one tick, so the nearest same-owner unit of its
 // kind on the same body within shotReach of it is the shooter. Hitscan weapons
 // leave no projectile and are not detected. Pure.
@@ -600,6 +634,10 @@ func findShooters(prev, curr protocol.Snapshot, out []protocol.EntityID) []proto
 		}
 		if p.Second {
 			continue // not the gun the model moves
+		}
+		if p.Shooter != 0 {
+			out = append(out, p.Shooter)
+			continue
 		}
 		best, bestD := protocol.EntityID(0), shotReach*shotReach
 		for k := range prev.Units {
@@ -719,16 +757,16 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 	if motion == motionSpider {
 		speed = a.ahead
 	}
-	aiming := a.aim != [2]turretAim{}
+	aiming := a.aim != [numTurretIdx]turretAim{}
 	if motion == motionNone && a.work == 0 && !m.rig[grpRotor].used && a.fired >= recoilTime && !aiming {
 		return
 	}
 	in := animInput{
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
 		speed: speed, accel: a.accel, turn: a.turn, nose: a.nose, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
-		aiming: aiming,
+		aiming: aiming, raised: raisedRest(v.state.Def), steady: a.steady,
 	}
-	for i, t := range [...]partGroup{grpTurret, grpTurret2} {
+	for i, t := range turretGroups {
 		in.aimYaw[i] = m.rig[t].restYaw + a.aim[i].yaw
 		in.aimPitch[i] = a.aim[i].pitch
 	}
@@ -738,34 +776,23 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 
 // ---------------------------------------------------------------- turret aim (A2)
 
-// Turrets (grpTurret, grpTurret2) turn toward the unit's WeaponTarget while
-// the hull keeps following Forward, and their barrels elevate toward it.
-// All client-side: the sim only says what each unit aims at.
+// Turrets (turretGroups) turn the way the unit's gun points (UnitState.Aim) while
+// the hull keeps following Forward, and their barrels elevate the same way.
 const (
-	turretRate     = 3.0                 // how fast a turret slews, rad/s
-	pitchRate      = 1.5                 // how fast barrels elevate, rad/s
-	aimHold        = 1.0                 // seconds a turret holds its aim after losing its target (or it went into fog: WeaponTarget reads 0)
-	aimRestTau     = 0.2                 // easing back to rest: time constant (from 90° it settles in about 1 s)
-	aimRestMinRate = 0.4                 // ... and its slowest speed, rad/s, so it arrives
-	aimMinPitch    = -15 * math.Pi / 180 // barrel elevation limits
-	aimMaxPitch    = 60 * math.Pi / 180
+	turretRate     = 3.0  // how fast a turret goes back to rest, rad/s
+	pitchRate      = 1.5  // and its barrels
+	followRate     = 12.0 // how fast both follow the sim's aim at most, which has a pace of its own (sim.TurretRate)
+	aimHold        = 1.0  // seconds a turret holds its aim after losing its target (or it went into fog: WeaponTarget reads 0)
+	aimRestTau     = 0.2  // easing back to rest: time constant (from 90° it settles in about 1 s)
+	aimRestMinRate = 0.4  // ... and its slowest speed, rad/s, so it arrives
+	steadyTau      = 0.05 // how fast the guns begin and cease to make up for a body that rolls
 	maxHullTurn    = 10.0 // rad/s: a faster heading change is a jump, not a turn to compensate
-	numTurretIdx   = 2    // grpTurret, grpTurret2
 )
 
 // mountArc is how far a def's turrets can turn from rest to either side,
 // radians, where their guns are too long to pass the ship's bridge; the others
 // turn all the way round.
 var mountArc = map[protocol.DefID]float64{"battleship": 105 * math.Pi / 180}
-
-// raisedRest is how far up guns point at rest, radians, where both looks'
-// models have them raised: elevation is measured from there, so the Skylance's
-// lance goes straight up at 20° more and never tips past it.
-// (lookRestPitch is the same for the detailed models alone.)
-var raisedRest = map[protocol.DefID]float64{"anti_orbital_turret": 70 * math.Pi / 180, "missile_tower": 45 * math.Pi / 180}
-
-// turretGroups are the groups unitAnim.aim[i] drives.
-var turretGroups = [numTurretIdx]partGroup{grpTurret, grpTurret2}
 
 // turretAim is a turret's heading (+ = right) and barrel elevation (+ = up),
 // in radians, as offsets from its rest pose. Zero = at rest.
@@ -829,8 +856,8 @@ func stepTurret(cur, want turretAim, has bool, lost, hullTurn, dt float64, free 
 		return cur // holding the last aim
 	}
 	return turretAim{
-		yaw:   slewAngle(cur.yaw, wrapAngle(want.yaw), turretRate*dt, free),
-		pitch: slewAngle(cur.pitch, mathx.Clamp(want.pitch, aimMinPitch, aimMaxPitch), pitchRate*dt, false),
+		yaw:   slewAngle(cur.yaw, wrapAngle(want.yaw), followRate*dt, free),
+		pitch: slewAngle(cur.pitch, want.pitch, followRate*dt, false),
 	}
 }
 
@@ -851,19 +878,19 @@ func findView(views []unitView, id protocol.EntityID) int {
 	return -1
 }
 
-// stepAim advances a's turret aim by dt: toward v's WeaponTarget if it is
-// among views (sorted by ID), otherwise holding, then easing back to rest.
+// stepAim advances a's turret aim by dt: along v's Aim, or without one toward
+// its WeaponTarget if that is among views (sorted by ID), otherwise holding, then
+// easing back to rest. One without a turret turns its body the same way.
 func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 	m := v.model
-	if m == nil || (!m.rig[grpTurret].used && !m.rig[grpTurret2].used) {
+	if m == nil || !m.rig[grpTurret].used && !m.rig[grpTurret2].used && !m.rig[grpBarrel].used {
 		return
 	}
-	k := -1
-	if t := v.state.WeaponTarget; t != 0 && v.state.Built >= 1 {
+	k, aim := -1, v.aim
+	if t := v.state.WeaponTarget; aim == (mathx.Vec3{}) && t != 0 {
 		k = findView(views, t)
 	}
-	aim := v.state.Aim // into the fog: only the direction is known
-	has := k >= 0 || aim != (mathx.Vec3{}) && v.state.Built >= 1
+	has := v.state.Built >= 1 && (k >= 0 || aim != (mathx.Vec3{}))
 	if has {
 		a.lost = 0
 	} else {
@@ -872,6 +899,35 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 	if !has && a.aim == [numTurretIdx]turretAim{} {
 		return // at rest with nothing to aim at: the common case, kept cheap
 	}
+	level := 0.0
+	if a.lost < aimHold {
+		level = 1
+	}
+	a.steady = smooth(a.steady, level, dt, steadyTau)
+	lo, hi := aimLimits(v.state.Def, v.info.Layer)
+	rest := raisedRest(v.state.Def)
+	point := func(pivot mathx.Vec3, restYaw float64, now turretAim) turretAim {
+		var yaw, pitch float64
+		if k >= 0 {
+			yaw, pitch = aimAt(v.xform, pivot, views[k].center)
+		} else {
+			yaw, pitch = aimOf(v.xform, aim)
+		}
+		if math.Abs(pitch) > 88*math.Pi/180 {
+			yaw = restYaw + now.yaw // straight up or down: any heading will do
+		}
+		return turretAim{yaw: wrapAngle(yaw - restYaw), pitch: mathx.Clamp(pitch, lo, hi) - rest}
+	}
+	if m.twists() {
+		var want turretAim
+		if has {
+			want = point(m.rig[grpBarrel].pivot, 0, a.aim[0])
+			want.yaw = mathx.Clamp(want.yaw, -maxTwist, maxTwist)
+		}
+		a.aim[0] = stepTurret(a.aim[0], want, has, a.lost, v.turn, dt, false)
+		a.aim[0].yaw = mathx.Clamp(a.aim[0].yaw, -maxTwist, maxTwist)
+		return
+	}
 	for i, t := range turretGroups {
 		g := &m.rig[t]
 		if !g.used {
@@ -879,12 +935,7 @@ func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 		}
 		var want turretAim
 		if has {
-			at := v.xform.apply(g.pivot).Add(aim.Scale(100))
-			if k >= 0 {
-				at = views[k].center
-			}
-			yaw, pitch := aimAt(v.xform, g.pivot, at)
-			want = turretAim{yaw: wrapAngle(yaw - g.restYaw), pitch: pitch - lookRestPitch[v.state.Def] - raisedRest[v.state.Def]}
+			want = point(g.pivot, g.restYaw, a.aim[i])
 		}
 		arc := mountArc[v.state.Def]
 		if arc > 0 && math.Abs(want.yaw) > arc {

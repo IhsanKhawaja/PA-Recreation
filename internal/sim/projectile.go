@@ -80,14 +80,15 @@ type Projectile struct {
 	Axis    mathx.Vec3 // unit normal of the great circle it flies along
 	CosStep float64    // cos and sin of the angle it turns per tick about Axis
 	SinStep float64
-	RadStep float64 // change of |Pos| per tick
-	Arc     float64 // how high it climbs above the straight path, midway to its aim point (Weapon.Arc)
-	Flight  float64 // ticks of flight to the aim point, not rounded
-	Life    int32   // ticks of flight left before it expires
-	ToAim   int32   // ticks of flight until it reaches its aim point (terrain stops it only after that)
-	Layers  uint8   // bit 1<<Layer for each layer it can hit (its weapon's Targets)
-	Cell    int32   // terrain cell under it (hint for the terrain check)
-	Doom    int32   // ticks until an interceptor reaches it (nuke.go); 0 = none on its way
+	RadStep float64    // change of |Pos| per tick
+	Arc     float64    // how high it climbs above the straight path, midway to its aim point (Weapon.Arc)
+	Flight  float64    // ticks of flight to the aim point, not rounded
+	Life    int32      // ticks of flight left before it expires
+	ToAim   int32      // ticks of flight until it reaches its aim point (terrain stops it only after that)
+	Layers  uint8      // bit 1<<Layer for each layer it can hit (its weapon's Targets)
+	Cell    int32      // terrain cell under it (hint for the terrain check)
+	step    mathx.Vec3 // how far it flew in the last tick, for the snapshot
+	Doom    int32      // ticks until an interceptor reaches it (nuke.go); 0 = none on its way
 
 	// A missile for another body (across.go).
 	To    protocol.BodyID // where it is going; 0 = it stays on Body
@@ -421,7 +422,7 @@ func (w *World) updateProjectiles() {
 				continue // a miss, into the ground (or the sea)
 			}
 		}
-		p.Pos = next
+		p.step, p.Pos = next.Sub(p.Pos), next
 		if p.Life--; p.Life <= 0 {
 			continue // spent at max range
 		}

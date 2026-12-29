@@ -17,6 +17,13 @@ import (
 // combatView is the client's per-frame combat render state.
 type combatView struct {
 	shots  []projectileView
+	starts []shotStart // those still on their way from the gun to their path (gunaim.go), in ID order
+	next   []shotStart // double buffer for starts
+	tips   []gunTip    // scratch
+
+	lastShot protocol.ProjectileID // the newest one seen
+	lastTick uint64
+
 	mats   [][]rl.Matrix // per team color; reused every frame
 	fx     []effect
 	passes []gatePass // through teleporters in the last tick
@@ -87,10 +94,7 @@ func (a *App) noteSnapshot() {
 // which are solid, and sorts the detailed look's effects for drawSky and
 // drawCombat (3D pass).
 func (a *App) queueCombat(alpha float64) {
-	c := &a.combat
-	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
-	a.lowerShots(c.shots)
-	a.crossBodies(c.shots, alpha)
+	a.placeShots(alpha) // gunaim.go
 	a.drawNukes(alpha)
 	if a.lookOn() {
 		a.look.fx.drawShots(a, alpha, a.frameDt)
