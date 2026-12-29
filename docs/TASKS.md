@@ -24,6 +24,9 @@
 ## Ihsan's notes from playing on Windows (2026-12-29)
 - [x] 9: a tutorial. *Done: six lessons in the main menu (`internal/lessons`, `client/tutorial*.go`).*
 
+## Ihsan's quick changes (2026-12-29)
+- [x] 4: nukes 10% bigger, and big explosions do their damage with a shockwave 👁🔒. *Done: `sim/shockwave.go`, `client/shockwave.go`, `-demo-stage shockwave`.*
+  - [ ] Follow-up: the Colossus's stomp still hurts everybody at once.
 ## Ihsan's changes of 2026-12-29
 - [x] 1: factories show a rising hologram of what they make, and the finished unit leaves through the gate 🔒👁 (`client/assembly.go`,
   `UnitState.Making` and `Made`; `-demo-stage works` and `docks`).

@@ -154,6 +154,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, Cargo: p.Cargo, To: p.To,
 		})
 	}
+	s.Waves = w.waveStates(viewer)
 	s.Ghosts = w.ghostStates(viewer)
 	s.Blips = w.blips(viewer, s.Ghosts)
 	s.Wrecks = w.wreckStates(viewer)
@@ -504,6 +505,9 @@ func (w *World) Hash() uint64 {
 	u64(uint64(w.winner))
 	u64(w.gameOverTick)
 	u64(uint64(w.nextProjID))
+	if w.inDoubt {
+		u64(1)
+	}
 	w.hashVision(h)             // G7 fog of war grids
 	w.hashGhosts(u64, f64, vec) // G8 last-seen enemy structures
 	w.hashWrecks(u64, f64, vec) // R6
@@ -511,6 +515,12 @@ func (w *World) Hash() uint64 {
 	u64(uint64(len(w.Projectiles)))
 	for i := range w.Projectiles {
 		w.Projectiles[i].hashInto(u64, f64, vec) // projectile.go
+	}
+	if w.nextWaveID > 0 {
+		u64(uint64(w.nextWaveID))
+	}
+	for i := range w.waves {
+		w.waves[i].hashInto(u64, f64, vec) // shockwave.go
 	}
 	return h.Sum64()
 }

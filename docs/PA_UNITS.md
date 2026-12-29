@@ -524,7 +524,7 @@ From palobby: https://palobby.com/units/unit/imperial_delta, https://palobby.com
 | Uber Cannon | 700 damage, splash 700 within 20 (full within 5), 4 s reload, range 100, shell speed 100, 10,000 energy a shot |
 | How it fires | only on command, as in PA (`manual_fire` true, `auto_attack` false) |
 | Anvil | 75 energy a bomb |
-| Commander's death | 3,000 damage within 130, full within 30; hurts both sides |
+| Commander's death | a shockwave of 3,000 damage, to 130 (PA: at once, full within 30); hurts both sides |
 
 **Main gun:** 80 damage every 0.5 s (160 DPS), as on palobby.
 
@@ -605,7 +605,7 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 | Shroud Tower | `radar_jammer` | Radar Jamming Station | 2,000 | 5,000 | | hides what is within 200 from enemy radar, 2,000 energy a second | |
 | Shroud | `tank_jammer` | Nyx | 500 | 1,000 | 10 | the same within 75, 700 energy a second; radar 260 | |
 | Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of homing at 100 |
-| Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: 33,000 within 125, to 150, friends too; radar 150 | not amphibious |
+| Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: a shockwave of 33,000 to 150, friends too; radar 150 | not amphibious |
 | Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
 
 ### More in the air, a repair barge and a missile bot (TT-7)
@@ -684,7 +684,7 @@ Read on palobby.com, 2026-12-28.
 | Ours | ID | PA | Metal | HP | What it does | Changed |
 |---|---|---|---|---|---|---|
 | Doomsday Silo | `nuke_launcher` | Nuclear Missile Launcher | 14,400 | 1,500 | Builds either missile at 90 metal a second, holds one, and launches it | PA has one missile for every planet |
-| ICBM | `nuke_missile` | its missile | 30,000 | | Anywhere on the silo's own planet, and only there. 33,000 damage within 125 of where it lands, falling to 0 at 150, friends too; flies at 75 | PA's leaves burning ground |
+| ICBM | `nuke_missile` | its missile | 30,000 | | Anywhere on the silo's own planet, and only there. A shockwave of 33,000 damage to 165, friends too; flies at 75 | PA's does it at once, full to 125 and down to 0 at 150, and leaves burning ground. Ihsan wants ours 10% bigger (2026-12-29) |
 | IPBM | `nuke_missile_ip` | its missile | 30,000 | | Anywhere on every other planet and moon, and only there. The same blast. Rises at 75 to orbit, at least 150 up, crosses space at 150 like landers, comes straight down at 75 | ours: Ihsan split PA's missile in two |
 | Aegis Battery | `anti_nuke_launcher` | Anti-Nuke Launcher | 12,000 | 3,500 | Holds 3 interceptors, built at 60 metal a second; shoots down every enemy missile that comes within 300; radar 310 | |
 | Interceptor | `interceptor` | its interceptor | 5,000 | | One takes out one missile; flies at 1,500 | |
@@ -712,6 +712,8 @@ button. Batteries stop an IPBM over the planet it leaves and over the one it com
 | Commander main gun (2026-12-28) | PA's value: **160 DPS, range 100** (was 80 since 2026-12-04, PA's damage per shot) |
 | Commander's build menu (2026-12-28) | PA's **teleporter** is on it, click only |
 | Death explosions (2026-12-28) | They **hurt their own side too**, on purpose unlike PA |
+| Big explosions (2026-12-29) | Nukes, dying commanders, titans, Reckoners and gas rigs send out a **shockwave** that does the damage as it passes: nearly all of it to 85% of the way, then steeply down to nothing. PA's hurt everybody at once |
+| Nukes (2026-12-29) | Both missiles reach **10% farther** than PA's: 165 |
 | Landing phase (2026-12-28) | Everybody sees **only their own zone**: rivals have to be found |
 | Build-time formula (R2a) | `metal ÷ build rate` (PA semantics). Energy flows at the item's E/M ratio. |
 | Vehicle factory lineup (R2a) | Skyhook replaces the old Scout |

@@ -23,6 +23,9 @@ import (
 //     first), or 0 (draw) if the last commanders
 //     died in the same tick. The game only ends because of an elimination,
 //     so a one-player sandbox world never "wins" on its own.
+//     A shockwave (shockwave.go) takes a moment: while one is still on its way to
+//     a surviving commander, nothing is decided, so two that take each other
+//     along still end in a draw.
 //   - After game over, Step keeps advancing ticks (units finish their orders,
 //     projectiles land) but applyCommands ignores every command, including
 //     the winner's. The outcome is frozen: a commander killed after game over
@@ -46,7 +49,7 @@ func (w *World) updateGameOver() {
 			out = append(out, p.ID)
 		}
 	}
-	if len(out) == 0 {
+	if len(out) == 0 && !w.inDoubt {
 		return
 	}
 	// Destroy what the eliminated players still own, then sweep it up. Their
@@ -59,7 +62,9 @@ func (w *World) updateGameOver() {
 	w.Projectiles = slices.DeleteFunc(w.Projectiles, func(p Projectile) bool { return slices.Contains(out, p.Owner) })
 	w.removeDead()
 
-	if survivor, over := w.decided(); over {
+	survivor, over := w.decided()
+	w.inDoubt = over && survivor != 0 && w.waveComing()
+	if over && !w.inDoubt {
 		w.gameOver = true
 		w.winner = survivor // 0 when nobody is left: a draw
 		w.gameOverTick = w.tick + 1
