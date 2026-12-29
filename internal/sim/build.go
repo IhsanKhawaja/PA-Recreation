@@ -360,8 +360,11 @@ func (w *World) become(t *Unit) {
 			w.dropBuildOrders(u, t, b)
 		}
 	}
-	t.Def, t.Layer, t.Health = d, d.Layer, d.MaxHealth*t.Health/t.Def.MaxHealth // an air titan climbs by itself (updateAltitude)
+	t.Def, t.Layer, t.Health = d, d.Layer, d.MaxHealth*t.Health/t.Def.MaxHealth
 	t.Orders, t.move = nil, moveState{}
+	if d.Layer == protocol.LayerAir {
+		t.takeoff = takeoff{tick: 1, from: t.Alt} // from where it stands (air.go)
+	}
 }
 
 // dropBuildOrders takes the orders to build t, and the walks there, off u's list.
@@ -675,7 +678,7 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		}
 		u.fire = f.fire
 		if u.Layer == protocol.LayerAir {
-			w.takeOff(u, b) // G4: start near the ground and climb to cruise altitude
+			w.takeOff(u, b) // air.go
 		}
 		if f.Rally != (mathx.Vec3{}) && d.Speed > 0 {
 			if f.RallyRadius > 0 { // G14 patrol rally (patrol.go)

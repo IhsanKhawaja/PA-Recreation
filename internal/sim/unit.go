@@ -37,8 +37,9 @@ type Unit struct {
 
 	// Alt (G4) is an air unit's current height above max(ground, sea level).
 	// It moves toward Def.CruiseAltitude by at most ClimbRate per second
-	// (air.go), so takeoff is smooth. 0 for every other layer.
-	Alt float64
+	// (air.go). 0 for every other layer.
+	Alt     float64
+	takeoff takeoff // on its way up there from the ground (air.go)
 
 	Orders []Order           // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID  // factory build queue, front is in production

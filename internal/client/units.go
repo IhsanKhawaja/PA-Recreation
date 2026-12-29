@@ -31,6 +31,7 @@ type unitView struct {
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
 	speed    float64  // world units/s
+	climb    float64  // aircraft: how fast it gains height over the ground, world units/s
 	turn     float64  // heading change, rad/s, + = right
 	backward bool     // moving against its heading (a strafing bot backing off): legs cycle in reverse
 	animated bool     // pose applies (false: drawn at rest)
@@ -49,7 +50,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			j++
 		}
 		local, fwd := u.Pos, u.Forward
-		var speed, turn float64
+		var speed, turn, climb float64
 		backward := false
 		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body && !leapt(prev[j].Pos, u.Pos) {
 			local = prev[j].Pos.Lerp(u.Pos, alpha)
@@ -57,6 +58,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			tick := 1 / float64(max(a.cfg.TickRate, 1))
 			speed = u.Pos.Sub(prev[j].Pos).Len() / tick
 			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
+			climb = (u.Alt - prev[j].Alt) / tick
 			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
 		}
 		local = a.liftLocal(u.Body, local) // onto the drawn tiles (V6)
@@ -65,7 +67,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		}
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
-		v.speed, v.turn, v.backward = speed, turn, backward
+		v.speed, v.turn, v.climb, v.backward = speed, turn, climb, backward
 		out = append(out, v)
 	}
 	carryCargo(out)

@@ -473,6 +473,28 @@ var stages = []struct {
 		s.look(-104, 62, -110, 40, 4)
 		s.play(7)
 	}},
+	// Aircraft of every kind take off one after the other.
+	{"takeoff", func(s *stage) {
+		pad := s.put(defs.AirFactory, s.me, -70, 10, 60, 10)
+		adv := s.put(defs.AdvAirFactory, s.me, -70, -40, 60, -40)
+		s.put(defs.MetalStorage, s.me, -130, 60, 0, 0)
+		s.put(defs.AdvPlant, s.me, -150, 0, 0, 0)
+		var cmds []protocol.Command
+		for i, id := range []protocol.EntityID{pad, adv} {
+			f := s.w.Unit(id)
+			fast := *f.Def
+			fast.BuildRate, fast.EnergyPerMetal = 260, 0.1
+			f.Def = &fast
+			f.Rally = s.dir(260, 120-float64(i)*200).Scale(s.w.Bodies[0].Radius)
+			for _, d := range f.Def.Builds {
+				cmds = append(cmds, protocol.Command{Player: s.me, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{id}, Def: d, Count: 1, Append: true})
+			}
+		}
+		p := s.w.Player(s.me)
+		p.Metal.Stored, p.Energy.Stored = 9000, 90000
+		s.game.Step(cmds)
+		s.look(105, 16, -112, 30, -14)
+	}},
 	// Submarines meet a fleet under a torpedo battery (TT-12).
 	{"wolfpack", func(s *stage) {
 		var pack []protocol.EntityID

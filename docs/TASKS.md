@@ -792,3 +792,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
   - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,
     Guardian, Bosun and Trebuchet (`docs/PA_UNITS.md`, "More in the air").
+- [x] **Takeoff** 🔒👁 (`UnitState.Alt`): aircraft leave the factory with a fast run and then climb with their nose up (`flyOut` in `sim/air.go`,
+  `climbPitch` in `client/anim.go`). `-demo-stage takeoff`.
