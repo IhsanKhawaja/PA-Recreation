@@ -28,11 +28,16 @@ const (
 
 // rival is one enemy player.
 type rival struct {
-	id     protocol.PlayerID
-	cmdr   contact // its commander, as last seen (or its start)
-	known  bool    // cmdr is still believed
-	seen   bool    // ... and in this snapshot
-	alive  bool
+	id    protocol.PlayerID
+	cmdr  contact // its commander, as last seen (or its start)
+	known bool    // cmdr is still believed
+	seen  bool    // ... and in this snapshot
+	alive bool
+
+	// The same for missiles and guns, who go by what scouts see too (intel.go).
+	spot   mathx.Vec3 // where its commander was last seen, or its start
+	seenAt uint64     // when that was (0 = never)
+
 	grudge float64 // health of its units seen near the AI's base lately
 }
 
@@ -81,7 +86,7 @@ func (p *Player) guessRivals() {
 		}
 		if r := p.rival(id); !r.known {
 			r.cmdr = contact{def: defs.Commander, pos: pos, layer: protocol.LayerLand, owner: id}
-			r.known = true
+			r.known, r.spot = true, pos
 		}
 	}
 }
@@ -106,9 +111,19 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 		if e.def == defs.Commander {
 			r := p.rival(e.owner)
 			r.cmdr, r.known, r.seen = e, true, true
+			r.spot, r.seenAt = e.pos, p.tick
 		}
 		if !e.structure && e.dps > 0 && p.started && dist(e.pos, base) <= defendRadius {
 			p.rival(e.owner).grudge += e.hp
+		}
+	}
+	for _, e := range p.scouted {
+		if e.def == defs.Commander {
+			r := p.rival(e.owner)
+			r.spot, r.seenAt = e.pos, p.tick
+			if !r.known { // the army has lost it
+				r.cmdr, r.known = e, true
+			}
 		}
 	}
 	for i := range p.rivals {
