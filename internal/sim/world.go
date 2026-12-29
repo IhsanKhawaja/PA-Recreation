@@ -108,6 +108,8 @@ type Player struct {
 	Lost      int               // units and structures of this player destroyed so far (stats)
 	Kills     int               // enemy units and structures this player destroyed (its hit was the lethal one; T15)
 
+	quit bool // gave up during the landing phase (gameover.go)
+
 	Metal  econ.Account // flow economy, updated by updateEconomy (Lane B)
 	Energy econ.Account
 

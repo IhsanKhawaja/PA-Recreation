@@ -674,3 +674,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] The controls line in `CLAUDE.md` names the formation line (Ihsan approved the wording).
   - [x] **Two kinds of nuclear missiles from the same silo**: the ICBM for its own planet, the IPBM for the others. Both 30,000 metal, the same blast, one in the silo at a time. `-demo-stage across`.
   - To judge in a match: whether the AI is too easy without radar, artillery and missiles; whether fighters that stop to shoot look parked; whether satellites end matches too cheaply after minute 18.
+
+- **Multiplayer** (Ihsan, 2026-12-28: "work towards multiplayer features", over the internet, players connected directly where that works).
+  - [x] **NET-1: computers play the same match** 🔒 (`CmdSurrender`). `internal/netplay` and `internal/netmatch`: the host's clock, everybody's orders, the state compared. Tried between processes with `cmd/netbench`: 2 to 4 players, whole matches, slow and late connections, somebody leaving, and armies of 1,000.
+    - [ ] Follow-up (NET-1): no way back into a match after a lost connection. It needs either the whole state sent, or the match played again quickly from its orders.
+    - [ ] Follow-up (NET-1): a changed copy of the game can look through the fog of war, because every computer knows the whole world.
+    - [ ] Follow-up (NET-1): when the host leaves, the match is over for everybody.

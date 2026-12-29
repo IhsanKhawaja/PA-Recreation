@@ -1,0 +1,318 @@
+package netplay
+
+import (
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+// Version is the language two copies of the game speak. Both need the same.
+const Version = 1
+
+// MaxPlayers is how many can play in a match.
+const MaxPlayers = 4
+
+// MaxName is the longest player name, in characters.
+const MaxName = 20
+
+// A message is its length (4 bytes, big endian), its kind and its content:
+// JSON for what is rare, bytes for what goes out twenty times a second.
+type msgKind byte
+
+const (
+	// To the host.
+	msgHello  msgKind = iota + 1 // hello: the first message
+	msgReady                     // 1 or 0
+	msgLoaded                    // the match is made, the clock can start
+	msgOrders                    // orders of this player
+	msgAt                        // the tick this computer has got to
+	msgHash                      // a tick and the hash of the state after it
+	msgPause                     // 1 or 0
+	msgPong                      // msgPing's content back
+
+	// From the host.
+	msgLobby  // Lobby
+	msgStart  // Start
+	msgTurn   // a tick and everybody's orders for it
+	msgStatus // Status
+	msgLeft   // Left
+	msgPing   // eight bytes to send back
+	msgBye    // why the connection ends
+)
+
+const (
+	maxToHost   = 256 << 10 // bytes in a message to the host
+	maxFromHost = 2 << 20
+	maxHello    = 1 << 10 // from somebody who isn't in yet
+	maxSettings = 32 << 10
+	ordersChunk = 64 << 10 // orders are sent in messages of about this size
+
+	idleTimeout  = 15 * time.Second // nothing heard for so long: the connection is lost
+	writeTimeout = 10 * time.Second
+	beatEvery    = time.Second // how often each side is heard from at least
+)
+
+// hello is how a player introduces themselves.
+type hello struct {
+	Version int
+	Check   string // the same for two games that play alike (HostConfig.Check)
+	Name    string
+}
+
+// SlotKind is who a slot of the lobby is for.
+type SlotKind uint8
+
+// Slot kinds.
+const (
+	SlotOpen SlotKind = iota // somebody can join here
+	SlotClosed
+	SlotAI
+	SlotPlayer
+)
+
+// Slot is one of the places in a match.
+type Slot struct {
+	Kind  SlotKind
+	Name  string // of a SlotPlayer
+	Ready bool
+	Ping  int // milliseconds to the host and back
+}
+
+// Lobby is a match before it starts.
+type Lobby struct {
+	Settings json.RawMessage // the application's
+	Slots    [MaxPlayers]Slot
+	You      int // the receiver's slot; slot 0 is the host's
+}
+
+// Player is one player of a match that starts.
+type Player struct {
+	ID   protocol.PlayerID
+	Name string
+	AI   bool
+}
+
+// Start is what every computer makes the match from. IDs run from 1 without
+// gaps, in the order of the slots.
+type Start struct {
+	Settings json.RawMessage
+	Players  []Player
+	You      protocol.PlayerID
+}
+
+// Status is why the clock stands still, if it does.
+type Status struct {
+	Paused  string   // the name of who paused the match
+	Waiting []string // whose computers the others wait for
+}
+
+// Left says that somebody is gone from a match under way.
+type Left struct {
+	Player protocol.PlayerID
+	Name   string
+	Why    string
+}
+
+// jsonMessage is a whole message with v as its content.
+func jsonMessage(k msgKind, v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // plain structs always marshal
+	}
+	return message(k, b)
+}
+
+// message is a whole message: length, kind, content.
+func message(k msgKind, content []byte) []byte {
+	b := make([]byte, 5, 5+len(content))
+	binary.BigEndian.PutUint32(b, uint32(len(content)+1))
+	b[4] = byte(k)
+	return append(b, content...)
+}
+
+func flag(on bool) []byte {
+	if on {
+		return []byte{1}
+	}
+	return []byte{0}
+}
+
+// readMessage reads the next message of at most most bytes.
+func readMessage(r io.Reader, most int) (msgKind, []byte, error) {
+	var head [5]byte
+	if _, err := io.ReadFull(r, head[:]); err != nil {
+		return 0, nil, err
+	}
+	n := binary.BigEndian.Uint32(head[:4])
+	if n < 1 || n > uint32(most) {
+		return 0, nil, fmt.Errorf("netplay: a message of %d bytes, at most %d are allowed", n, most)
+	}
+	b := make([]byte, n-1)
+	_, err := io.ReadFull(r, b)
+	return msgKind(head[4]), b, err
+}
+
+// CleanName is a name that fits and can be shown: Latin letters, digits and
+// signs, as the game's font has them. Nothing left gives "Player".
+func CleanName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' || r > 'ÿ' || !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > MaxName {
+		s = strings.TrimSpace(string(r[:MaxName]))
+	}
+	if s == "" {
+		return "Player"
+	}
+	return s
+}
+
+// cleanText is text from another computer, short enough to show.
+func cleanText(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' || r > 'ÿ' || !unicode.IsPrint(r) {
+			return -1
+		}
+		return r
+	}, s)
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200])
+	}
+	return s
+}
+
+// appendTurn writes a turn's content: the tick, then each order with who gave it.
+func appendTurn(b []byte, tick uint64, cmds []protocol.Command) []byte {
+	b = binary.AppendUvarint(b, tick)
+	b = binary.AppendUvarint(b, uint64(len(cmds)))
+	for i := range cmds {
+		b = append(b, byte(cmds[i].Player))
+		b = appendCommand(b, &cmds[i])
+	}
+	return b
+}
+
+func readTurn(b []byte) (tick uint64, cmds []protocol.Command, err error) {
+	r := reader{b: b}
+	tick = r.uint(1 << 62)
+	n := int(r.uint(uint64(MaxPlayers * (turnWeight + 1))))
+	for i := 0; i < n && r.err == nil; i++ {
+		p := r.byte()
+		c := r.command()
+		if p < 1 || p > MaxPlayers {
+			r.fail(errors.New("netplay: an order from nobody"))
+		}
+		c.Player = protocol.PlayerID(p)
+		cmds = append(cmds, c)
+	}
+	return tick, cmds, r.done()
+}
+
+// orderMessages packs cmds into as many messages as they need.
+func orderMessages(cmds []protocol.Command) [][]byte {
+	var out [][]byte
+	var body []byte
+	n := 0
+	flush := func() {
+		if n > 0 {
+			out = append(out, message(msgOrders, append(binary.AppendUvarint(nil, uint64(n)), body...)))
+			body, n = nil, 0
+		}
+	}
+	for i := range cmds {
+		c, ok := tidy(cmds[i])
+		if !ok {
+			continue
+		}
+		body = appendCommand(body, &c)
+		if n++; len(body) > ordersChunk {
+			flush()
+		}
+	}
+	flush()
+	return out
+}
+
+func readOrders(b []byte) ([]protocol.Command, error) {
+	r := reader{b: b}
+	n := int(r.uint(uint64(len(b))))
+	var cmds []protocol.Command
+	for i := 0; i < n && r.err == nil; i++ {
+		cmds = append(cmds, r.command())
+	}
+	return cmds, r.done()
+}
+
+// writer sends messages from its own goroutine, so that a slow connection
+// never makes the game wait.
+type writer struct {
+	conn net.Conn
+	out  chan []byte
+	quit chan struct{} // closed to send what is queued and end
+	done chan struct{} // closed once it has
+}
+
+const outbox = 1024 // messages
+
+func newWriter(conn net.Conn) *writer {
+	w := &writer{conn: conn, out: make(chan []byte, outbox), quit: make(chan struct{}), done: make(chan struct{})}
+	go w.run()
+	return w
+}
+
+// send queues a message. It reports false if the other side has stopped
+// taking any.
+func (w *writer) send(b []byte) bool {
+	select {
+	case w.out <- b:
+		return true
+	default:
+		return false
+	}
+}
+
+func (w *writer) run() {
+	defer close(w.done)
+	defer w.conn.Close() // also ends the reader
+	var batch net.Buffers
+	for {
+		quit := false
+		select {
+		case b := <-w.out:
+			batch = append(batch[:0:0], b)
+		case <-w.quit:
+			quit = true
+		}
+		for more := true; more; { // whatever else waits goes along
+			select {
+			case b := <-w.out:
+				batch = append(batch, b)
+			default:
+				more = false
+			}
+		}
+		if len(batch) > 0 {
+			w.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+			if _, err := w.conn.Write(slices.Concat(batch...)); err != nil { // one write: one packet, and one record when encrypted
+				return
+			}
+			batch = nil
+		}
+		if quit {
+			return
+		}
+	}
+}

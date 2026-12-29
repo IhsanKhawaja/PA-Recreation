@@ -92,3 +92,38 @@ func (w *World) countLoss(owner protocol.PlayerID) {
 		w.Players[i].Lost++
 	}
 }
+
+// surrender is CmdSurrender: player's commander blows up on the next
+// opportunity, which eliminates it like any other way to lose one. Nobody is
+// credited with the kill. During the landing phase it waits until the game is
+// on, and doesn't keep the others waiting for a choice.
+func (w *World) surrender(player protocol.PlayerID) {
+	for i := range w.Players {
+		p := &w.Players[i]
+		if p.ID != player || !p.Alive {
+			continue
+		}
+		if w.landing.on {
+			p.quit = true
+			for j := range w.landing.zones {
+				if z := &w.landing.zones[j]; z.player == player {
+					z.chosen = true
+				}
+			}
+			continue
+		}
+		if u := w.Unit(p.Commander); u != nil {
+			u.Health, u.combat.killedBy = 0, 0
+		}
+	}
+}
+
+// surrenderLate is for those who gave up during the landing phase.
+func (w *World) surrenderLate() {
+	for i := range w.Players {
+		if p := &w.Players[i]; p.quit {
+			p.quit = false
+			w.surrender(p.ID)
+		}
+	}
+}

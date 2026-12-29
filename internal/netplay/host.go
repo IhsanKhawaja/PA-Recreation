@@ -1,0 +1,659 @@
+package netplay
+
+import (
+	"bufio"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+const (
+	// DefaultInterval is how long a turn takes: one tick of the simulation.
+	DefaultInterval = 50 * time.Millisecond
+
+	// turnWeight is how many orders (weight) of one player fit in a turn. What
+	// is over goes with the next ones.
+	turnWeight = 10_000
+	// maxBacklog is how many may wait. Nobody can give so many by playing.
+	maxBacklog = 200_000
+
+	// The clock slows down once the slowest computer is easyLead ticks behind
+	// it, and stands still at maxLead, so nobody is left behind. The way there
+	// and back takes a few of these ticks on any connection.
+	easyLead = 25
+	maxLead  = 60
+
+	waitingShown = time.Second      // how long the clock stands still before everybody is told why
+	stuckTimeout = 60 * time.Second // and before the one who holds it up is out
+	loadTimeout  = 3 * time.Minute  // the same while the match is being made
+
+	// HashEvery is how many ticks lie between two comparisons of the state.
+	HashEvery = 100
+	keptHash  = 64 // comparisons that may wait for the host's own hash
+
+	atEvery = 5 // a computer reports where it is every so many ticks
+
+	maxGreeting = 16 // connections that haven't said hello yet
+)
+
+// HostConfig is what a Host needs to know.
+type HostConfig struct {
+	// Check is the same for two copies of the game that play the same match
+	// from the same orders. A player whose Check differs can't join.
+	Check    string
+	Settings json.RawMessage // of the match; the application's own
+	Interval time.Duration   // of a turn; 0 = DefaultInterval
+	Log      func(format string, args ...any)
+}
+
+type phase uint8
+
+const (
+	inLobby phase = iota
+	inMatch
+	isOver // closed
+)
+
+// Host is a match on the computer of the player who made it: first the lobby,
+// then the clock. The host's own player connects to it like the others (Local).
+// All methods can be called from any goroutine.
+type Host struct {
+	cfg  HostConfig
+	mu   sync.Mutex
+	done chan struct{} // closed by Close
+
+	phase    phase
+	settings json.RawMessage
+	slots    [MaxPlayers]slot
+	greeting int
+	listen   []net.Listener
+
+	tick    uint64 // of the last turn sent
+	started time.Time
+	held    time.Time          // since when the clock stands still; zero = it runs
+	paused  string             // who paused
+	told    Status             // what the players know
+	gone    []protocol.Command // surrenders of those who left
+	hashes  map[uint64]uint64  // the host's own state, by tick
+	beat    time.Time          // the last ping
+}
+
+// slot is a place in the match. who is set for a SlotPlayer.
+type slot struct {
+	kind SlotKind
+	who  *peer
+}
+
+// peer is somebody's connection.
+type peer struct {
+	w      *writer
+	name   string
+	local  bool
+	ready  bool
+	ping   int
+	player protocol.PlayerID
+
+	loaded  bool
+	at      uint64    // the tick it has got to
+	moved   time.Time // when that last grew
+	orders  []protocol.Command
+	backlog int
+	hashes  map[uint64]uint64 // waiting for the host's own
+}
+
+// NewHost opens a lobby. Nobody can join before Serve.
+func NewHost(cfg HostConfig) *Host {
+	if cfg.Interval <= 0 {
+		cfg.Interval = DefaultInterval
+	}
+	if cfg.Log == nil {
+		cfg.Log = func(string, ...any) {}
+	}
+	h := &Host{cfg: cfg, settings: cfg.Settings, done: make(chan struct{}), hashes: map[uint64]uint64{}}
+	h.slots[0].kind = SlotClosed // kept for Local
+	go h.clock()
+	return h
+}
+
+// Serve lets players in through l until the host or l closes.
+func (h *Host) Serve(l net.Listener) error {
+	h.mu.Lock()
+	if h.phase == isOver {
+		h.mu.Unlock()
+		l.Close()
+		return net.ErrClosed
+	}
+	h.listen = append(h.listen, l)
+	h.mu.Unlock()
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			select {
+			case <-h.done:
+				return net.ErrClosed
+			default:
+			}
+			if ne := net.Error(nil); errors.As(err, &ne) && ne.Timeout() {
+				continue
+			}
+			return err
+		}
+		go h.greet(c, false)
+	}
+}
+
+// Local is the connection for the host's own player, for Join.
+func (h *Host) Local() net.Conn {
+	a, b := net.Pipe()
+	go h.greet(a, true)
+	return b
+}
+
+// greet hears a newcomer out and gives them a slot, or says why not.
+func (h *Host) greet(c net.Conn, local bool) {
+	h.mu.Lock()
+	h.greeting++
+	full := h.greeting > maxGreeting && !local
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.greeting--
+		h.mu.Unlock()
+	}()
+	if full {
+		c.Close()
+		return
+	}
+	c.SetDeadline(time.Now().Add(idleTimeout))
+	in := bufio.NewReader(c)
+	kind, b, err := readMessage(in, maxHello)
+	var who hello
+	if err != nil || kind != msgHello || json.Unmarshal(b, &who) != nil {
+		c.Close()
+		return
+	}
+	c.SetDeadline(time.Time{})
+	p := &peer{w: newWriter(c), local: local, name: CleanName(who.Name), hashes: map[uint64]uint64{}}
+	if why := h.enter(p, who); why != "" {
+		p.w.send(jsonMessage(msgBye, why))
+		close(p.w.quit)
+		return
+	}
+	go h.hear(p, c, in)
+}
+
+// enter gives p a slot, or says why it can't have one.
+func (h *Host) enter(p *peer, who hello) (refused string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	switch {
+	case who.Version != Version || who.Check != h.cfg.Check:
+		return "The host has a different version of the game."
+	case h.phase == inMatch:
+		return "The match has already started."
+	case h.phase == isOver:
+		return "The match is over."
+	}
+	at := -1
+	if p.local {
+		if h.slots[0].who != nil {
+			return "The host is already here."
+		}
+		p.ready, at = true, 0
+	} else {
+		at = slices.IndexFunc(h.slots[:], func(s slot) bool { return s.kind == SlotOpen })
+	}
+	if at < 0 {
+		return "The match is full."
+	}
+	for n, base := 2, p.name; h.named(p.name); n++ {
+		end := fmt.Sprintf(" %d", n)
+		r := []rune(base)
+		p.name = string(r[:min(len(r), MaxName-len(end))]) + end
+	}
+	h.slots[at] = slot{kind: SlotPlayer, who: p}
+	h.tellLobby()
+	return ""
+}
+
+func (h *Host) named(name string) bool {
+	return slices.ContainsFunc(h.slots[:], func(s slot) bool { return s.who != nil && s.who.name == name })
+}
+
+// hear takes p's messages until the connection ends.
+func (h *Host) hear(p *peer, c net.Conn, in *bufio.Reader) {
+	why := "lost the connection"
+	for {
+		c.SetReadDeadline(time.Now().Add(idleTimeout))
+		kind, b, err := readMessage(in, maxToHost)
+		if err == nil {
+			err = h.take(p, kind, b)
+			if err != nil {
+				why = "was removed: the connection sent something wrong"
+				h.cfg.Log("netplay: %s: %v", p.name, err)
+			}
+		} else if ne := net.Error(nil); !errors.As(err, &ne) || !ne.Timeout() {
+			why = "left"
+		}
+		if err != nil {
+			break
+		}
+	}
+	h.mu.Lock()
+	h.drop(p, why)
+	h.mu.Unlock()
+}
+
+// take acts on one message of p's.
+func (h *Host) take(p *peer, kind msgKind, b []byte) error {
+	if kind == msgOrders { // the one that takes time to read
+		cmds, err := readOrders(b)
+		if err != nil {
+			return err
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.phase != inMatch {
+			return nil
+		}
+		for i := range cmds {
+			p.backlog += weight(&cmds[i])
+		}
+		if p.backlog > maxBacklog {
+			return errors.New("too many orders")
+		}
+		p.orders = append(p.orders, cmds...)
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := reader{b: b}
+	switch kind {
+	case msgReady:
+		on := r.uint(1) == 1
+		if err := r.done(); err != nil {
+			return err
+		}
+		if h.phase == inLobby && !p.local && p.ready != on {
+			p.ready = on
+			h.tellLobby()
+		}
+	case msgLoaded:
+		p.loaded, p.moved = true, time.Now()
+	case msgAt:
+		at := r.uint(h.tick)
+		if err := r.done(); err != nil {
+			return err
+		}
+		if at > p.at {
+			p.at, p.moved = at, time.Now()
+		}
+	case msgHash:
+		tick := r.uint(h.tick)
+		hash := r.u64()
+		if err := r.done(); err != nil {
+			return err
+		}
+		h.compare(p, tick, hash)
+	case msgPause:
+		on := r.uint(1) == 1
+		if err := r.done(); err != nil {
+			return err
+		}
+		switch {
+		case h.phase != inMatch:
+		case !on:
+			h.paused = ""
+		case h.paused == "":
+			h.paused = p.name
+		}
+	case msgPong:
+		sent := time.Duration(r.u64())
+		if err := r.done(); err != nil {
+			return err
+		}
+		if d := time.Since(epoch) - sent; d >= 0 && d < idleTimeout {
+			p.ping = int(d.Milliseconds())
+		}
+	default:
+		return fmt.Errorf("message %d is not for the host", kind)
+	}
+	return nil
+}
+
+// epoch is what pings count from.
+var epoch = time.Now()
+
+// compare checks p's state against the host's own. The host's counts: the
+// match goes on without a computer that disagrees with it.
+func (h *Host) compare(p *peer, tick, hash uint64) {
+	if tick%HashEvery != 0 || h.phase != inMatch {
+		return
+	}
+	if p.local {
+		h.hashes[tick] = hash
+		delete(h.hashes, tick-keptHash*HashEvery)
+		for _, s := range h.slots {
+			if q := s.who; q != nil && q != p {
+				if got, ok := q.hashes[tick]; ok {
+					delete(q.hashes, tick)
+					h.judge(q, tick, got, hash)
+				}
+			}
+		}
+		return
+	}
+	if own, ok := h.hashes[tick]; ok {
+		h.judge(p, tick, hash, own)
+	} else if len(p.hashes) < keptHash {
+		p.hashes[tick] = hash
+	}
+}
+
+func (h *Host) judge(p *peer, tick, got, own uint64) {
+	if got == own {
+		return
+	}
+	h.cfg.Log("netplay: out of step at tick %d: %s has %016x, the host %016x", tick, p.name, got, own)
+	h.kick(p, fmt.Sprintf("Your game went out of step with the host's at tick %d.", tick), "went out of step")
+}
+
+// kick sends p away: why is for p, said for the others.
+func (h *Host) kick(p *peer, why, said string) {
+	p.w.send(jsonMessage(msgBye, why))
+	h.drop(p, said)
+}
+
+// drop forgets p. In a match its army goes with it.
+func (h *Host) drop(p *peer, why string) {
+	i := slices.IndexFunc(h.slots[:], func(s slot) bool { return s.who == p })
+	if i < 0 {
+		return // already gone
+	}
+	close(p.w.quit)
+	h.slots[i].who = nil
+	switch h.phase {
+	case inLobby:
+		if h.slots[i].kind == SlotPlayer {
+			h.slots[i].kind = SlotOpen
+		}
+		h.tellLobby()
+	case inMatch:
+		h.gone = append(h.gone, protocol.Command{Player: p.player, Kind: protocol.CmdSurrender})
+		if h.paused == p.name {
+			h.paused = ""
+		}
+		h.tell(jsonMessage(msgLeft, Left{Player: p.player, Name: p.name, Why: why}))
+	}
+}
+
+// tell sends b to everybody.
+func (h *Host) tell(b []byte) {
+	for _, s := range h.slots {
+		if s.who != nil {
+			h.tellOne(s.who, b)
+		}
+	}
+}
+
+func (h *Host) tellOne(p *peer, b []byte) {
+	if !p.w.send(b) {
+		h.drop(p, "couldn't keep up")
+	}
+}
+
+// lobby is what the player in slot you sees.
+func (h *Host) lobby(you int) Lobby {
+	l := Lobby{Settings: h.settings, You: you}
+	for i, s := range h.slots {
+		l.Slots[i] = Slot{Kind: s.kind}
+		if s.who != nil {
+			l.Slots[i] = Slot{Kind: SlotPlayer, Name: s.who.name, Ready: s.who.ready, Ping: s.who.ping}
+		}
+	}
+	return l
+}
+
+func (h *Host) tellLobby() {
+	if h.phase != inLobby {
+		return
+	}
+	for i, s := range h.slots {
+		if s.who != nil {
+			h.tellOne(s.who, jsonMessage(msgLobby, h.lobby(i)))
+		}
+	}
+}
+
+// ---------------------------------------------------------------- the lobby, for the host alone
+
+// SetSlot opens or closes slot i, or gives it to the computer. Somebody who is
+// there is sent away.
+func (h *Host) SetSlot(i int, k SlotKind) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.phase != inLobby || i < 1 || i >= MaxPlayers || k > SlotAI {
+		return
+	}
+	p := h.slots[i].who
+	if h.slots[i].kind == k {
+		return
+	}
+	h.slots[i].kind = k
+	if p != nil {
+		h.kick(p, "The host has closed your place in the match.", "")
+	}
+	h.tellLobby()
+}
+
+// SetSettings changes the match. Everybody has to say again that they are
+// ready, because it isn't the match they said it for.
+func (h *Host) SetSettings(s json.RawMessage) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.phase != inLobby || len(s) > maxSettings {
+		return
+	}
+	h.settings = slices.Clone(s)
+	for _, sl := range h.slots {
+		if sl.who != nil && !sl.who.local {
+			sl.who.ready = false
+		}
+	}
+	h.tellLobby()
+}
+
+// Start begins the match, or says why it can't.
+func (h *Host) Start() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.phase != inLobby {
+		return errors.New("the match has already started")
+	}
+	s := Start{Settings: h.settings}
+	for _, sl := range h.slots {
+		id := protocol.PlayerID(len(s.Players) + 1)
+		switch {
+		case sl.kind == SlotAI:
+			s.Players = append(s.Players, Player{ID: id, Name: "AI", AI: true})
+		case sl.who != nil && !sl.who.ready:
+			return fmt.Errorf("%s isn't ready", sl.who.name)
+		case sl.who != nil:
+			s.Players = append(s.Players, Player{ID: id, Name: sl.who.name})
+			sl.who.player = id
+		}
+	}
+	if h.slots[0].who == nil {
+		return errors.New("the host isn't there")
+	}
+	if len(s.Players) < 2 {
+		return errors.New("a match needs two players")
+	}
+	h.phase, h.started = inMatch, time.Now()
+	for _, sl := range h.slots {
+		if sl.who != nil {
+			s.You = sl.who.player
+			h.tellOne(sl.who, jsonMessage(msgStart, s))
+		}
+	}
+	return nil
+}
+
+// Tick is the last turn that was sent.
+func (h *Host) Tick() uint64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.tick
+}
+
+// Close ends the match for everybody.
+func (h *Host) Close() {
+	h.mu.Lock()
+	if h.phase == isOver {
+		h.mu.Unlock()
+		return
+	}
+	h.phase = isOver
+	var last []*writer
+	for i, s := range h.slots {
+		if p := s.who; p != nil {
+			p.w.send(jsonMessage(msgBye, "The host has left the match."))
+			close(p.w.quit)
+			last = append(last, p.w)
+			h.slots[i].who = nil
+		}
+	}
+	for _, l := range h.listen {
+		l.Close()
+	}
+	close(h.done)
+	h.mu.Unlock()
+	until := time.After(time.Second) // for the goodbye to get out
+	for _, w := range last {
+		select {
+		case <-w.done:
+		case <-until:
+			return
+		}
+	}
+}
+
+// ---------------------------------------------------------------- the clock
+
+func (h *Host) clock() {
+	next := time.Now().Add(h.cfg.Interval)
+	t := time.NewTimer(h.cfg.Interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-h.done:
+			return
+		case <-t.C:
+		}
+		now := time.Now()
+		h.mu.Lock()
+		if now.Sub(h.beat) >= beatEvery {
+			h.beat = now
+			h.tell(message(msgPing, binary.LittleEndian.AppendUint64(nil, uint64(now.Sub(epoch)))))
+			h.tellLobby() // the pings
+		}
+		wait := h.cfg.Interval
+		if h.phase == inMatch {
+			wait = h.advance(now)
+		}
+		h.mu.Unlock()
+		if next = next.Add(wait); next.Before(now) { // a computer that slept doesn't race to make up for it
+			next = now
+		}
+		t.Reset(time.Until(next))
+	}
+}
+
+// advance sends the next turn, unless somebody holds it up, and says when to
+// come back.
+func (h *Host) advance(now time.Time) time.Duration {
+	lead := uint64(0)
+	var slow []*peer
+	for _, s := range h.slots {
+		p := s.who
+		if p == nil {
+			continue
+		}
+		behind := h.tick - p.at
+		lead = max(lead, behind)
+		if !p.loaded || behind >= maxLead {
+			slow = append(slow, p)
+		}
+	}
+	if h.paused == "" && len(slow) == 0 {
+		h.held = time.Time{}
+		h.say(Status{})
+		h.turn()
+		if lead > easyLead { // up to maxLead, where it would stop
+			return h.cfg.Interval * time.Duration(lead) / easyLead
+		}
+		return h.cfg.Interval
+	}
+	if h.held.IsZero() {
+		h.held = now
+	}
+	st := Status{Paused: h.paused}
+	for _, p := range slow {
+		limit, since := stuckTimeout, p.moved
+		if !p.loaded {
+			limit, since = loadTimeout, h.started
+		}
+		if now.Sub(since) > limit && now.Sub(h.held) > limit && !p.local {
+			h.kick(p, "Your computer didn't keep up with the match.", "couldn't keep up")
+			continue
+		}
+		if now.Sub(h.held) >= waitingShown {
+			st.Waiting = append(st.Waiting, p.name)
+		}
+	}
+	h.say(st)
+	return h.cfg.Interval
+}
+
+// say tells everybody why the clock stands still, if that is news.
+func (h *Host) say(s Status) {
+	if s.Paused == h.told.Paused && slices.Equal(s.Waiting, h.told.Waiting) {
+		return
+	}
+	h.told = s
+	h.tell(jsonMessage(msgStatus, s))
+}
+
+// turn closes the turn and sends it out: the orders by player, each player's
+// in the order they came.
+func (h *Host) turn() {
+	h.tick++
+	cmds := h.gone
+	h.gone = nil
+	for _, s := range h.slots {
+		p := s.who
+		if p == nil || len(p.orders) == 0 {
+			continue
+		}
+		n, room := 0, turnWeight
+		for ; n < len(p.orders); n++ {
+			w := weight(&p.orders[n])
+			if n > 0 && w > room {
+				break
+			}
+			room -= w
+			p.backlog -= w
+			p.orders[n].Player = p.player // whoever it claims to be from
+		}
+		cmds = append(cmds, p.orders[:n]...)
+		p.orders = p.orders[n:]
+	}
+	h.tell(message(msgTurn, appendTurn(nil, h.tick, cmds)))
+}

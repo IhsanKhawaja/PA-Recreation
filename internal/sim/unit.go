@@ -218,8 +218,13 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 	if w.gameOver {
 		return
 	}
+	w.surrenderLate() // gameover.go
 	for _, c := range cmds {
 		if !w.playerAlive(c.Player) {
+			continue
+		}
+		if c.Kind == protocol.CmdSurrender {
+			w.surrender(c.Player) // gameover.go
 			continue
 		}
 		w.gatesKnown = false // teleport.go
@@ -288,7 +293,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if len(w.Bodies) < 2 && defs.Get(c.Def).Interplanetary {
 			return // nowhere to send it
 		}
-		for i := 0; i < max(c.Count, 1); i++ {
+		for i := 0; i < max(c.Count, 1) && len(u.Queue) < maxQueue; i++ {
 			u.Queue = append(u.Queue, c.Def)
 		}
 	case protocol.CmdCancelQueue:
@@ -354,7 +359,17 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 	}
 }
 
+// Far more than anybody queues by hand. In a match over the network the orders
+// are somebody else's, and no stream of them may fill this computer's memory.
+const (
+	maxOrders = 1000 // per unit
+	maxQueue  = 5000 // per factory
+)
+
 func (u *Unit) addOrder(o Order, appendIt bool) {
+	if appendIt && len(u.Orders) >= maxOrders {
+		return
+	}
 	if !appendIt {
 		u.Orders = u.Orders[:0]
 		u.move = moveState{} // the current order changed
