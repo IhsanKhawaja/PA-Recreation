@@ -33,7 +33,8 @@ func shore(t *testing.T, b *Body) (land, sea mathx.Vec3) {
 }
 
 func TestHoverCrossesWater(t *testing.T) {
-	w := New(Config{Seed: 7, Players: 2})
+	w := New(DefaultConfig())
+	clearUnits(w)
 	b := w.Body(1)
 	land, sea := shore(t, b)
 	u := spawn(t, w, defs.VehicleHover, 1, land)
@@ -70,7 +71,8 @@ func TestHoverCrossesWater(t *testing.T) {
 // Nothing that only drives gets anywhere by way of the hover graph, and cliffs
 // stop hovering units as well.
 func TestHoverGraph(t *testing.T) {
-	w := New(Config{Seed: 7, Players: 2})
+	w := New(DefaultConfig())
+	clearUnits(w)
 	b := w.Body(1)
 	for i := range b.Terrain.Cells {
 		c := int32(i)
