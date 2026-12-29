@@ -62,7 +62,7 @@ func TestSettingItemsCoverEveryTab(t *testing.T) {
 	s := DefaultSettings()
 	keys := DefaultActionMap()
 	for tab := range numTabs {
-		items := settingItems(tab)
+		items := settingItems(tab, QualityHigh)
 		if len(items) == 0 {
 			t.Errorf("tab %s is empty", tabNames[tab])
 		}
@@ -77,7 +77,7 @@ func TestSettingItemsCoverEveryTab(t *testing.T) {
 		}
 	}
 	n := 0
-	for _, it := range settingItems(tabControls) {
+	for _, it := range settingItems(tabControls, QualityHigh) {
 		if it.kind == kindKey {
 			n++
 		}
@@ -89,7 +89,7 @@ func TestSettingItemsCoverEveryTab(t *testing.T) {
 
 func TestSettingItemActivate(t *testing.T) {
 	s := DefaultSettings()
-	gp := settingItems(tabGameplay)
+	gp := settingItems(tabGameplay, QualityHigh)
 	hb := gp[0]
 	if hb.value(&s, ActionMap{}) != "Damaged only" {
 		t.Fatalf("default health bars = %q", hb.value(&s, ActionMap{}))
@@ -107,7 +107,7 @@ func TestSettingItemActivate(t *testing.T) {
 		t.Errorf("previous = %q", s.Gameplay.HealthBars)
 	}
 
-	gen := settingItems(tabGeneral)
+	gen := settingItems(tabGeneral, QualityHigh)
 	gen[2].activate(&s, 1) // invert zoom
 	if !s.General.InvertZoom {
 		t.Error("toggle did not flip")
@@ -123,7 +123,7 @@ func TestSettingItemActivate(t *testing.T) {
 		t.Errorf("slider min = %v", s.General.CamRotateSpeed)
 	}
 
-	g := settingItems(tabGraphics)
+	g := settingItems(tabGraphics, QualityHigh)
 	g[0].activate(&s, 1)
 	if s.Graphics.WindowMode != borderless || g[0].value(&s, ActionMap{}) != "Borderless windowed" {
 		t.Error("window mode did not switch to borderless")

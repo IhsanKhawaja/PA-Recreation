@@ -167,6 +167,7 @@ func (a *App) changeSettings(edit func(*Settings)) {
 	}
 	a.keys = ActionMapFrom(a.settings.Keys)
 	a.applyWindow(old.Graphics, a.settings.Graphics)
+	a.applyEffects()
 	if c := a.settings.Gameplay.PlayerColors; c != old.Gameplay.PlayerColors {
 		a.setPlayerColors(c)
 	}
@@ -248,7 +249,7 @@ func (a *App) pauseInput() {
 			a.returnToMenu() // mainmenu.go (G11)
 		}
 	case menuSettings:
-		items := settingItems(a.pause.tab)
+		items := settingItems(a.pause.tab, a.quality)
 		l := layoutSettings(sw, sh, len(items))
 		if a.pause.slider >= 0 {
 			if a.pause.slider < len(items) && rl.IsMouseButtonDown(rl.MouseButtonLeft) {
@@ -373,7 +374,7 @@ func (a *App) drawPauseMenu() {
 // drawSettings draws the tabbed Settings panel.
 func (a *App) drawSettings(sw, sh float64) {
 	mouse := mousePt()
-	items := settingItems(a.pause.tab)
+	items := settingItems(a.pause.tab, a.quality)
 	l := layoutSettings(sw, sh, len(items))
 	uiPanel(l.panel)
 	accent := armorAmber
@@ -417,6 +418,9 @@ func (a *App) drawSettings(sw, sh float64) {
 			noteX += 74
 		}
 		note, noteCol := it.note, uiText(true)
+		if it.noteOf != nil {
+			note = it.noteOf(&a.settings)
+		}
 		if it.kind == kindKey {
 			if c := conflictText(a.keys, it.action, a.defOrder); c != "" {
 				note, noteCol = c, armorWarn

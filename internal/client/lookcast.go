@@ -58,7 +58,7 @@ func newSunMaps(sun, planet, focus mathx.Vec3, dist float64) sunMaps {
 }
 
 // texel is the size of one of the map's pixels in planet units.
-func (m *sunMap) texel() float64 { return 2 * m.half / lookShadowSize }
+func (m *sunMap) texel() float64 { return 2 * m.half / shadowTexels }
 
 // off is how far p lies from the middle of the map, along its worse axis.
 func (m *sunMap) off(s *sunMaps, p mathx.Vec3) float64 {

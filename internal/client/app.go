@@ -96,6 +96,9 @@ type Config struct {
 	Perf *PerfConfig
 	// DemoMatch lets the camera follow the fighting (lookdirector.go).
 	DemoMatch bool
+	// Effects are the animations and effects of this run instead of the settings'
+	// (effects.go); nil = as the settings have them.
+	Effects map[string]string
 	// LookScale is how many scene pixels High draws per window pixel, each way.
 	LookScale float64
 	// LookShot stages a camera for look pictures (lookstage.go): "", "tank",

@@ -25,7 +25,7 @@ func TestQualitySetting(t *testing.T) {
 		t.Errorf("an unknown quality became %q, want the default", s.Graphics.Quality)
 	}
 	path := filepath.Join(t.TempDir(), "settings.json")
-	for _, it := range settingItems(tabGraphics) {
+	for _, it := range settingItems(tabGraphics, QualityHigh) {
 		if it.label == "Quality" {
 			it.activate(&s, -1) // High -> Low
 		}

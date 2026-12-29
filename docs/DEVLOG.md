@@ -1990,3 +1990,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Keeping state per foot instead of a formula over the walk cycle: slopes, turns, strafing and shoves from the side need no case of their own. Tests walk every bot over hills through starts, stops and turns and measure that no foot slides.
 - **What went wrong:** The claws of the Colossus pointed the way its hip was, so they turned by up to 60 degrees under a passing body. A running bot's foot stayed behind while its body flew on. One address passed to the ground lookup put every unit on the heap each frame.
 - **How I steered / corrected the agent:** Ihsan: "it doesn't look like their feet interact with the ground", "The titan mech's feet rotate as other legs push it forward which seems odd".
+
+## 2026-12-29 12:10 — A setting for every animation and effect
+- **Session/branch:** client/motion-settings
+- **What was built:** 32 settings (`client/effects.go`): a new Animation tab, a new Effects tab, and the picture's own on Graphics. The quality is the preset: it sets them all, and the player's changes are kept beside it until they pick another quality. `-effects legs=off,shadows=basic` sets them for one run, for pictures and timings.
+- **What worked:** One table holds each row's name, choices, presets and the first quality that has it; the tabs, the file and the flag all come from it. Most effects go through one door already (`lookFX.add`), so a switch is one line.
+- **What went wrong:** The glow could not be bound to an empty texture, because the finish asks for the sizes of its smaller copies; it is wiped black once instead.
+- **How I steered / corrected the agent:** Ihsan: "I imagine these animation changes can be heavy on devices, ensure you add plenty of settings for these and all visual effect changes as needed".

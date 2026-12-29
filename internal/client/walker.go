@@ -408,26 +408,35 @@ func (s *animState) touchDown(a *unitAnim, v *unitView, dt float64) {
 	}
 	motion := motionOf(v.info, v.model)
 	along := vel.Dot(v.xform.Z.Norm()) / r
-	if motion == motionVehicle || motion == motionHover {
+	if (motion == motionVehicle || motion == motionHover) && effects.on(effTracks) {
 		a.ride.turnTracks(along, turn, trackHalf, dt)
 	}
-	if v.off || v.tiny {
+	if v.off || v.tiny || v.still {
 		a.leaveGround()
 		return
 	}
 	switch motion {
 	case motionVehicle, motionHover:
-		far := modelPx(v.radius, v.center.Dist(s.cam), 800, 45) < closePx
+		far := effects[effTilt] < effFull || modelPx(v.radius, v.center.Dist(s.cam), 800, 45) < closePx
+		if !effects.on(effTilt) {
+			ground = nil
+		}
 		s.hint = a.hint // a's own address would put every unit on the heap
 		a.ride.step(v, at, ground, &s.hint, far, dt)
 		a.hint = s.hint
 		v.slope = a.ride.normal
-		a.ride.rock(along, turn, a.aim[0].yaw, a.fired == 0, kick(&v.info), motion == motionHover, dt)
+		if !effects.on(effSprings) {
+			along, turn = 0, 0
+		}
+		a.ride.rock(along, turn, a.aim[0].yaw, a.fired == 0 && effects.on(effKick), kick(&v.info), motion == motionHover, dt)
 	case motionWalker, motionSpider:
 		st, walks := strideOf(v)
-		if st == nil {
+		if st == nil || walks != nil && !effects.on(effLegs) { // or its legs only swing
 			a.leaveGround()
 			return
+		}
+		if effects[effLegs] < effFull {
+			ground = nil
 		}
 		if a.legs == nil {
 			a.legs = &walker{hint: -1}

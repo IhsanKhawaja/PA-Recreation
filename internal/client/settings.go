@@ -23,6 +23,9 @@ type Settings struct {
 	Tutorial TutorialSettings `json:"tutorial"`
 	// Keys is the action map by action name -> key name (actionmap.go).
 	Keys map[string]string `json:"keys"`
+	// Effects is what the player changed from the quality's own animations and
+	// effects, by key -> choice (effects.go).
+	Effects map[string]string `json:"effects,omitempty"`
 }
 
 // GeneralSettings: camera and UI.
@@ -148,6 +151,8 @@ func (s *Settings) normalize() {
 	if !slices.Contains(qualityNames, s.Graphics.Quality) {
 		s.Graphics.Quality = d.Graphics.Quality
 	}
+	q, _ := ParseQuality(s.Graphics.Quality)
+	s.Effects = cleanEffects(s.Effects, q)
 	if !slices.Contains(healthBarModes, s.Gameplay.HealthBars) {
 		s.Gameplay.HealthBars = d.Gameplay.HealthBars
 	}

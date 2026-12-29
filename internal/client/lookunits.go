@@ -50,6 +50,7 @@ const (
 
 // unitLOD is the detail level for a unit, or a wreck, px pixels across.
 func unitLOD(px float64, q Quality, wreck bool) int {
+	px *= effects.detail()
 	switch {
 	case px > 230 && q == QualityHigh:
 		return lookgen.LOD0
@@ -461,14 +462,14 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		}
 	}
 	put(r.level(u, lod), 0)
-	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital {
+	if r.q == QualityHigh && v.info.Layer != protocol.LayerOrbital && effects.on(effShadows) {
 		// Models reach past their footprint, and a building site stands at full
 		// size from the start.
 		reach := max(v.radius, castReach*v.info.Radius)
 		if r.casts.near.holds(&r.casts, v.center, reach) {
 			put(r.level(u, max(lod, min(lod+1, lookgen.LOD2))), 1)
 		}
-		if !r.far.kept && r.casts.castsFar(v.center, reach) {
+		if !r.far.kept && effects[effShadows] == effFull && r.casts.castsFar(v.center, reach) {
 			put(r.level(u, max(lod, lookgen.LOD2)), 2)
 		}
 	}

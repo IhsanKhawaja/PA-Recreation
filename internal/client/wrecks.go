@@ -170,6 +170,7 @@ func (a *App) wreckShows(k *wreckView, at, cam mathx.Vec3, h float64) bool {
 	if a.iconMode {
 		least = wreckMinFar
 	}
+	least *= effects.wreckPx()
 	return !k.hidden && modelPx(k.radius, at.Dist(cam), h, 45) >= least
 }
 
