@@ -559,7 +559,10 @@ func (a *App) drawLessonMarks() {
 			continue
 		}
 		ends = append(ends, at)
-		if i < 3 {
+		if drag := m.do == gLine || m.do == gPlace; drag && i == 0 { // the way to the other end goes up as often as not
+			size := armorSize(28)
+			shadowText(faceBold, label, int32(at.X)-faceWidth(faceBold, label, size)/2, int32(at.Y+px(48)), size, armorAmber)
+		} else if i < 3 {
 			a.drawChevron(at, label)
 		}
 	}
@@ -573,7 +576,7 @@ func (a *App) drawLessonMarks() {
 		r := screenRect{Min: lo, Max: screenPt{lo.X + (hi.X-lo.X)*f, lo.Y + (hi.Y-lo.Y)*f}}
 		rl.DrawRectangleLinesEx(rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y)), 2, armorAmber)
 		glowDot(rl.NewVector2(float32(r.Max.X), float32(r.Max.Y)), float32(px(26)), armorAmber)
-	case m.do == gLine && len(ends) == 2 && !a.input.line.shown:
+	case (m.do == gLine || m.do == gPlace) && len(ends) == 2 && !a.input.line.shown && !a.input.build.moved:
 		f := mathx.Clamp(math.Mod(now, 2.2)/1.4, 0, 1)
 		p := func(f float64) rl.Vector2 {
 			return rl.NewVector2(float32(ends[0].X+(ends[1].X-ends[0].X)*f), float32(ends[0].Y+(ends[1].Y-ends[0].Y)*f))

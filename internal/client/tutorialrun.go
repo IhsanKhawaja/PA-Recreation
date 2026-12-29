@@ -15,10 +15,11 @@ import (
 
 // tutorial is the App's part of it.
 type tutorial struct {
-	on   bool       // a lesson is being played now
-	run  *lessonRun // that lesson, or one the player has left and can go on with
-	view lessonView
-	next move // for the step at hand
+	on    bool       // a lesson is being played now
+	run   *lessonRun // that lesson, or one the player has left and can go on with
+	view  lessonView
+	next  move    // for the step at hand
+	other float64 // seconds that another one has been due
 
 	last  mathx.Vec3 // where the camera hung last frame,
 	lastB protocol.BodyID
@@ -29,6 +30,9 @@ type tutorial struct {
 
 	list lessonList // the menu's (tutorialmenu.go)
 }
+
+// moveLasts is how long another move must be due before it shows, in seconds.
+const moveLasts = 0.18
 
 // saveDone adds the lesson to what the settings file keeps.
 func (a *App) saveDone(id string) {
@@ -226,8 +230,16 @@ func (a *App) lessonFrame(dt float64, orders []protocol.Command) {
 		t.shown, t.state, t.age = r.step, r.state, 0
 	}
 	t.age += dt
-	t.next = move{}
-	if s := r.now(); s != nil && r.ticked == 0 {
-		t.next = s.next(v)
+	s := r.now()
+	if s == nil || r.ticked > 0 {
+		t.next, t.other = move{}, 0
+		return
+	}
+	// An order takes a moment to show in the match. Until then the move before it
+	// would flash up again, so another text has to last a little.
+	if m := s.next(v); m.text == t.next.text || t.next.text == "" || t.age < dt*1.5 || t.other >= moveLasts {
+		t.next, t.other = m, 0
+	} else {
+		t.other += dt
 	}
 }

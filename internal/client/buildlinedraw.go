@@ -1,0 +1,222 @@
+package client
+
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	rules "github.com/IhsanKhawaja/PA-Recreation/internal/placement"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
+
+// Turning a building and building in a line: the raylib side of buildline.go.
+
+// updatePlacing works out where the picked structure goes this frame: under
+// the cursor, or while the button is held where it went down (in.build). It
+// runs before the frame's clicks.
+func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project func(mathx.Vec3) screenPt) {
+	in := &a.input
+	in.placeShown, in.sites = false, in.sites[:0]
+	d := &in.build
+	info, ok := a.catalog[in.placing]
+	if d.on && (!ok || d.body != a.focus) { // put away, or Tab went to another body
+		*d = buildDrag{}
+	}
+	if !ok {
+		return
+	}
+	var pm *planetMesh
+	switch {
+	case d.on:
+		pm = a.meshOf(d.body)
+		if a.hover.ok && a.hover.planet.body == d.body {
+			d.to = a.hover.local
+		}
+	case a.hover.ok:
+		pm = a.hover.planet
+	}
+	if pm == nil {
+		return
+	}
+	at := a.hover.local
+	if d.on {
+		at = d.at
+	}
+	env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface, ghosts: a.curr.Ghosts}
+	in.place = env.place(info, at, pm.body, localPlayer, a.curr.Units, a.catalog)
+	in.placeShown, in.placeBody = true, pm.body
+	first := buildSite{placement: in.place}
+	if !d.on {
+		in.sites = append(in.sites, first)
+		return
+	}
+	d.moved = d.moved || d.start.dist(mouse) >= dragThreshold
+	if !d.moved {
+		in.sites = append(in.sites, first)
+		return
+	}
+	d.facing = turnTo(first.Pos, d.to, info.Radius, d.facing)
+	first.facing = d.facing
+	var queued []rules.Structure
+	if shift || d.shift {
+		queued = queuedSites(tabBuilders(in.roles.tabs, in.tab), a.curr.Units, pm.body, a.catalog)
+	}
+	far := project(a.bodyPos(pm.body, alpha).Add(first.Pos)).dist(mouse)
+	in.sites = append(in.sites, env.buildLine(info, first, d.to, far, pm.body, localPlayer, a.curr.Units, a.catalog, queued)...)
+}
+
+// pressPlacing is the left button going down with a structure picked.
+func (a *App) pressPlacing(mouse screenPt, shift bool) {
+	if a.hover.ok {
+		a.input.build = buildDrag{on: true, shift: shift, body: a.hover.planet.body, at: a.hover.local, to: a.hover.local, start: mouse}
+	}
+}
+
+// releasePlacing gives the orders when the button comes up. The structure stays
+// picked with shift, and where nothing could be built.
+func (a *App) releasePlacing(shift bool) {
+	in := &a.input
+	if !in.build.on || rl.IsMouseButtonDown(rl.MouseButtonLeft) {
+		return
+	}
+	shift = shift || in.build.shift
+	in.build = buildDrag{}
+	cmds := buildCommands(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.sites, shift)
+	a.pending = append(a.pending, cmds...)
+	if len(cmds) > 0 && !shift {
+		in.placing = ""
+	}
+}
+
+// dropBuildDrag takes back the drag in progress; the structure stays picked. A
+// right button that is down does nothing more.
+func (in *inputState) dropBuildDrag() { in.build, in.rightHold = buildDrag{}, rightHold{} }
+
+// placeDecals holds the rings under what is being placed or landed.
+var placeDecals decalBatch
+
+var placeHolo holoBatch
+
+// drawPlacementGhost draws the structures being placed (3D pass): each as light,
+// on a ring with an arrowhead at its front.
+func (a *App) drawPlacementGhost(alpha float64) {
+	in := &a.input
+	info, ok := a.catalog[in.placing]
+	if !ok || !in.placeShown || len(in.sites) == 0 {
+		return
+	}
+	center, surf, cam := a.bodyPos(in.placeBody, alpha), a.surfaceOf(in.placeBody), a.camView().Pos
+	b := &placeDecals // first, to show through the ghosts
+	b.reset()
+	if n := len(in.sites); n > 1 {
+		w := decalWidth(cam.Dist(center.Add(in.sites[0].Pos)), queueLinePx, queueLineMinW)
+		for i := 1; i < n; i++ {
+			queueArcPts = queueArc(queueArcPts[:0], surf, in.sites[i-1].Pos, in.sites[i].Pos, queueArcStep)
+			b.polyline(center, queueArcPts, w, queueLineColor)
+		}
+	}
+	for i := range in.sites {
+		s := &in.sites[i]
+		d := cam.Dist(center.Add(s.Pos))
+		col := opaque(siteColor(s.OK))
+		b.ring(surf, center, s.Pos, info.Radius, decalWidth(d, selectRingPx, selectRingMinW), 24, col)
+		b.front(surf, center, s.Pos, rules.Facing(s.Pos.Norm(), s.facing), info.Radius, decalWidth(d, frontArrowPx, 0), col)
+	}
+	b.draw(cam)
+	for _, ok := range [2]bool{true, false} { // by color, so that a line takes few draws
+		placeHolo.reset()
+		placeFrames = placeFrames[:0]
+		for i := range in.sites {
+			s := &in.sites[i]
+			if s.OK != ok {
+				continue
+			}
+			up := s.Pos.Norm()
+			placeFrames = append(placeFrames, modelFrame(center.Add(a.liftLocal(in.placeBody, s.Pos)), up, rules.Facing(up, s.facing), info.Radius, 1))
+		}
+		if len(placeFrames) == 0 || a.lookOn() && a.look.drawMany(in.placing, info.Chassis, placeFrames, opaque(siteColor(ok)), true) {
+			continue
+		}
+		for _, f := range placeFrames {
+			placeHolo.add(modelOf(in.placing, info.Chassis), f)
+		}
+		col := siteColor(ok)
+		col.A = holoAlpha
+		placeHolo.flushTint(a.unitR, col, holoEmissive)
+	}
+}
+
+var placeFrames []affine
+
+func siteColor(ok bool) rl.Color {
+	if ok {
+		return ghostOK
+	}
+	return ghostBad
+}
+
+func opaque(c rl.Color) rl.Color { c.A = 255; return c }
+
+const (
+	frontArrowPx   = 14.0 // the arrowhead's length on the screen, at least about this
+	frontArrowGrid = 4    // squares along and across it, to follow the ground
+	frontArrowGap  = 0.12 // between ring and arrowhead, in radii
+)
+
+// front paints an arrowhead on the ground at a structure's front.
+func (b *decalBatch) front(surf surfaceFunc, origin, pos, facing mathx.Vec3, radius, least float64, col rl.Color) {
+	length := max(0.6*radius, least)
+	side := pos.Norm().Cross(facing)
+	from := radius * (1 + frontArrowGap)
+	var at [frontArrowGrid + 1][frontArrowGrid + 1]mathx.Vec3 // from its foot to its tip, and across
+	for i := range at {
+		t := float64(i) / frontArrowGrid
+		for j := range at[i] {
+			across := (2*float64(j)/frontArrowGrid - 1) * (1 - t) * 0.7 * length
+			at[i][j] = origin.Add(projectPoint(surf, pos.Add(facing.Scale(from+t*length)).Add(side.Scale(across))))
+		}
+	}
+	for i := range frontArrowGrid {
+		for j := range frontArrowGrid {
+			p, q, r, s := at[i][j], at[i][j+1], at[i+1][j], at[i+1][j+1]
+			b.verts = append(b.verts, p, r, s, p, s, q)
+			for range 6 {
+				b.cols = append(b.cols, col)
+			}
+		}
+	}
+}
+
+// drawPlacingHint says beside the cursor what the picked structure does there
+// (2D pass): a line of text, or while the button is held a plate.
+func (a *App) drawPlacingHint(mouse screenPt) {
+	in := &a.input
+	info, ok := a.catalog[in.placing]
+	if !ok {
+		return
+	}
+	sw := float64(rl.GetScreenWidth())
+	if in.build.on && in.build.moved && len(in.sites) > 0 {
+		title, note, bad := buildDragText(info.Name, in.sites, shiftDown() || in.build.shift)
+		const tall, small = 27, 20
+		w := float64(max(faceWidth(faceBold, title, armorSize(tall)), faceWidth(faceBody, note, armorSize(small)))) + px(40)
+		r := boxAt(min(mouse.X+px(30), sw-w-px(12)), min(mouse.Y+px(26), hudBottom()-px(86)), w, px(74))
+		armorPlate(r, shapeRound, paintDark, 10, 6, rl.White)
+		lamp, col := armorGood, armorDim
+		if bad {
+			lamp, col = armorWarn, armorWarn
+		}
+		armorLamp(boxAt(r.Min.X+px(9), r.Min.Y+px(12), px(5), r.Max.Y-r.Min.Y-px(24)), lamp)
+		stamp(faceBold, title, r.Min.X+px(26), r.Min.Y+px(25), tall, armorText, alignLeft)
+		stamp(faceBody, note, r.Min.X+px(26), r.Min.Y+px(52), small, col, alignLeft)
+		return
+	}
+	msg, col := info.Name+": click to build, drag to turn it or to build a line", armorText
+	if in.placeShown && in.place.Assist {
+		msg = "assist: click to help build this " + info.Name
+	}
+	if in.placeShown && !in.place.OK {
+		msg, col = "can't build here: "+in.place.Reason, warnCol
+	}
+	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, 16)-8)
+	y := min(int32(mouse.Y)+18, int32(hudBottom())-24)
+	shadowText(faceBody, msg, x, y, 16, col)
+}

@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/placement"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/econ"
@@ -268,7 +269,7 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 					r, _ := surfaceRadius(b, d.Layer, dir, -1, 0) // structures: alt only matters for air
 					st.Pos = dir.Scale(r)
 				}
-				st.Facing = defaultForward(dir) // what SpawnUnit will give it
+				st.Facing = placement.Facing(dir, o.Facing) // what the structure will get
 			}
 		}
 		dst = append(dst, st)
@@ -375,6 +376,11 @@ func (w *World) Hash() uint64 {
 	}
 	vec := func(v mathx.Vec3) { f64(v.X); f64(v.Y); f64(v.Z) }
 	str := func(s string) { u64(uint64(len(s))); h.Write([]byte(s)) }
+	face := func(v mathx.Vec3) { // games in which nobody turns a building keep their hashes
+		if v != (mathx.Vec3{}) {
+			vec(v)
+		}
+	}
 	for _, u := range w.Units {
 		u64(uint64(u.ID))
 		str(string(u.Def.ID))
@@ -397,6 +403,7 @@ func (w *World) Hash() uint64 {
 			if o.Approach {
 				u64(1)
 			}
+			face(o.Facing)
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		line := uint64(len(u.Queue))<<32 | uint64(u.Ammo)
@@ -415,6 +422,7 @@ func (w *World) Hash() uint64 {
 			u64(uint64(a.Kind)<<16 | uint64(a.Body))
 			vec(a.Pos)
 			str(string(a.Def))
+			face(a.Facing)
 			f64(u.build.from)
 			u64(uint64(u.build.tries))
 		}
@@ -423,6 +431,7 @@ func (w *World) Hash() uint64 {
 			u64(uint64(a.Kind)<<16 | uint64(a.Body) | 1<<40)
 			vec(a.Pos)
 			str(string(a.Def))
+			face(a.Facing)
 		}
 		vec(u.Rally)                       // T10 factory rally point
 		f64(u.RallyRadius)                 // G14 patrol rally

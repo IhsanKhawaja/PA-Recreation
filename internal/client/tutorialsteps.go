@@ -1,6 +1,7 @@
 package client
 
 import (
+	"fmt"
 	"math"
 	"runtime"
 
@@ -132,7 +133,8 @@ var lessons = []lesson{
 				count: func(v *lessonView) (int, int) { return v.built(metalDef), extractorsWanted },
 				next:  func(v *lessonView) move { return v.extractors(extractorsWanted) }},
 			{title: "Make energy",
-				why:   "Building takes energy as well as metal. {energy_plant}s make it.",
+				why:   "Building takes energy as well as metal. {energy_plant}s make it. Drag with a building picked, and you get a whole line.",
+				hint:  "A short drag only turns one building. Farther out it becomes a line.",
 				done:  func(v *lessonView) bool { return v.begun(plantDef) >= plantsWanted },
 				count: func(v *lessonView) (int, int) { return v.begun(plantDef), plantsWanted },
 				next:  func(v *lessonView) move { return v.plants(plantsWanted) }},
@@ -148,7 +150,7 @@ var lessons = []lesson{
 		end: "A factory on repeat never stops. Add more factories when metal piles up.",
 		steps: []lessonStep{
 			{title: "Build a {bot_factory}",
-				why:  "Factories make your army. New units come out at the front.",
+				why:  "Factories make your army. New units come out at the front, and the front turns toward your mouse.",
 				done: func(v *lessonView) bool { return v.begun(factoryDef) > 0 },
 				keep: func(v *lessonView) bool { return v.begun(factoryDef) > 0 },
 				next: func(v *lessonView) move { return v.factory() }},
@@ -587,7 +589,7 @@ func (v *lessonView) metalPointers(body protocol.BodyID, n int) []pointer {
 	return out
 }
 
-// plants leads to want energy plants.
+// plants leads to want energy plants: a line of them, by dragging.
 func (v *lessonView) plants(want int) move {
 	if s := v.unfinished(plantDef); s != nil && v.busy() == nil {
 		return v.finish(s)
@@ -598,9 +600,20 @@ func (v *lessonView) plants(want int) move {
 	if v.placing != plantDef {
 		return v.tile(plantDef)
 	}
-	m := move{text: "Click open ground. Hold [Shift] to queue more of them.", do: gModClick, mod: modShift}
+	m, shift := move{do: gPlace}, ""
+	if v.busy() != nil { // a line without it would replace what is under way
+		m.mod, shift = modShift, " with [Shift]"
+	}
+	n := want - v.begun(plantDef)
+	r := v.catalog[plantDef].Radius
+	if a, b, ok := v.roomLine(plantDef, n); ok && n > 1 {
+		m.text = fmt.Sprintf("Press the left button on open ground%s, drag until you see %d of them, and let go.", shift, n)
+		m.at = []pointer{{kind: ptGround, body: 1, pos: a, r: r, label: "From here"}, {kind: ptGround, body: 1, pos: b, r: 5, label: "to here"}}
+		return m
+	}
+	m.do, m.text = gModClick, "Click open ground"+shift+"."
 	if p, ok := v.room(plantDef); ok {
-		m.at = []pointer{{kind: ptGround, body: 1, pos: p, r: v.catalog[plantDef].Radius}}
+		m.at = []pointer{{kind: ptGround, body: 1, pos: p, r: r}}
 	}
 	return m
 }
@@ -623,8 +636,18 @@ func (v *lessonView) place(def protocol.DefID, text string) move {
 	return m
 }
 
+// factory leads to a bot factory, turned by a short drag.
 func (v *lessonView) factory() move {
-	return v.place(factoryDef, "Click open ground near your commander.")
+	m := v.place(factoryDef, "Press the left button on open ground, move the mouse a little to turn the front, and let go.")
+	if v.placing != factoryDef || len(m.at) != 1 || m.at[0].kind != ptGround {
+		return m
+	}
+	m.at[0].label = "Press here"
+	at := m.at[0]
+	out := at.pos.Sub(v.home).ProjectOnPlane(at.pos.Norm()).Norm() // away from the rest
+	front := v.onGround(at.body, at.pos.Add(out.Scale(at.r*1.45)))
+	m.do, m.at = gPlace, append(m.at, pointer{kind: ptGround, body: at.body, pos: front, r: 4, label: "Front"})
+	return m
 }
 
 // ownFactory is a bot factory of the player's for which ok holds.
@@ -919,6 +942,41 @@ func (v *lessonView) planned(body protocol.BodyID, p mathx.Vec3, r float64) bool
 		}
 	}
 	return false
+}
+
+// roomLine is where to begin and end a drag for a line of n of def near the
+// commander, all of it on open ground.
+func (v *lessonView) roomLine(def protocol.DefID, n int) (a, b mathx.Vec3, ok bool) {
+	c := v.commander()
+	if c == nil || v.fits == nil || n < 1 {
+		return a, b, false
+	}
+	info := v.catalog[def]
+	step := lineStep(info, v.catalog)
+	up := v.home.Norm()
+	e1 := mathx.V3(0, 1, 0).ProjectOnPlane(up).Norm()
+	e2 := e1.Cross(up)
+	for ring := range 6 {
+		d := 40 + float64(ring)*16
+		for i := range 16 {
+			s, co := math.Sincos(float64(i) * math.Pi / 8)
+			mid := v.home.Add(e1.Scale(d * s)).Add(e2.Scale(d * co))
+			along := e1.Scale(co).Sub(e2.Scale(s)) // square to the way to the commander
+			good := true
+			for k := range n {
+				p := mid.Add(along.Scale((float64(k) - float64(n-1)/2) * step))
+				q, ok := v.fits(def, c.Body, p)
+				if good = ok && !v.planned(c.Body, q, info.Radius); !good {
+					break
+				}
+			}
+			if good {
+				half := float64(n-1) / 2 * step
+				return v.onGround(c.Body, mid.Sub(along.Scale(half))), v.onGround(c.Body, mid.Add(along.Scale(half+0.3*step))), true
+			}
+		}
+	}
+	return a, b, false
 }
 
 // room is open ground near the commander that def fits on.

@@ -122,7 +122,7 @@ func (in *inputState) enterSpectator() {
 	in.dropLine()
 	in.setMode(modeNone)
 	in.del.cancel()
-	in.menuOpen, in.placing, in.placeShown = false, "", false
+	in.menuOpen, in.placing, in.placeShown, in.build = false, "", false, buildDrag{}
 	in.roles = roles{}
 	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
 	in.selGroups, in.selRows = in.selGroups[:0], in.selRows[:0]

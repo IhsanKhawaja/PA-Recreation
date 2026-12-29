@@ -191,6 +191,23 @@ func (p *pupil) click(body protocol.BodyID, pos mathx.Vec3, id protocol.EntityID
 	}
 }
 
+// dragBuild is a drag with a structure picked (buildline.go).
+func (p *pupil) dragBuild(body protocol.BodyID, from, to mathx.Vec3, shift bool) {
+	info, e := p.cat[p.placing], p.env[body]
+	ro := p.roles()
+	tab := slices.IndexFunc(ro.tabs, func(t builderTab) bool { return contains(p.cat[t.def.ID].Builds, p.placing) })
+	if tab < 0 {
+		return
+	}
+	first := buildSite{placement: e.place(info, from, body, localPlayer, p.snap.Units, p.cat)}
+	first.facing = turnTo(first.Pos, to, info.Radius, first.facing)
+	sites := e.buildLine(info, first, to, 100, body, localPlayer, p.snap.Units, p.cat, queuedSites(tabBuilders(ro.tabs, tab), p.snap.Units, body, p.cat))
+	p.give(buildCommands(localPlayer, tabBuilders(ro.tabs, tab), p.placing, body, sites, shift)...)
+	if !shift {
+		p.placing = ""
+	}
+}
+
 func (p *pupil) rightClick(body protocol.BodyID, pos mathx.Vec3, id protocol.EntityID) {
 	if p.placing != "" {
 		p.placing = ""
@@ -241,6 +258,8 @@ func (p *pupil) do(m move) {
 				p.click(at.body, at.pos, at.id, shift)
 			}
 		}
+	case gPlace:
+		p.dragBuild(m.at[0].body, m.at[0].pos, m.at[1].pos, shift)
 	case gRightClick:
 		if len(m.at) > 0 {
 			p.rightClick(at.body, at.pos, at.id)
@@ -601,5 +620,36 @@ func TestTutorialSettings(t *testing.T) {
 	}
 	if s.Tutorial.Offer {
 		t.Error("offered to somebody who has played before")
+	}
+}
+
+// The lessons teach the drag: one makes all the energy plants, and the factory's
+// front is turned away from the base.
+func TestLessonsDrag(t *testing.T) {
+	p := newPupil(t, 1)
+	drags := 0
+	for p.run.state == runOn && p.g.Tick() < 200*sim.TickRate {
+		m := p.tick()
+		if m.text != "" && p.g.Tick()%16 == 0 {
+			if m.do == gPlace {
+				drags++
+			}
+			p.do(m)
+		}
+	}
+	p.wantDone(t)
+	if drags != 1 {
+		t.Errorf("%d drags for the energy plants", drags)
+	}
+	p = newPupil(t, 2)
+	p.play(16, 300)
+	f := p.view().ownFactory(nil)
+	if f == nil {
+		t.Fatal("no factory")
+	}
+	up := f.Pos.Norm()
+	out := f.Pos.Sub(p.run.home).ProjectOnPlane(up).Norm()
+	if a := out.AngleTo(f.Forward); a > 0.2 {
+		t.Errorf("the factory's front is %.2f off the way out", a)
 	}
 }

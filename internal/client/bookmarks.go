@@ -169,19 +169,10 @@ func (a *App) goTo(s camSpot) {
 	a.cam.Dist = mathx.Clamp(s.dist, a.cam.MinDist, a.cam.MaxDist)
 }
 
-// northUp reports whether the planet camera keeps north up (Settings >
-// General). Screenshots and timed runs hold their own view.
-func (a *App) northUp() bool {
-	return a.settings.General.NorthUp && a.cfg.ScreenshotPath == "" && a.cfg.Perf == nil
-}
-
 // lookAt puts the camera over planet-local pos of the body in view.
 func (a *App) lookAt(pos mathx.Vec3) {
 	a.cam.Dir = vec(pos.Norm())
 	a.cam.orthonormalize()
-	if a.northUp() {
-		a.cam.Level(math.Inf(1))
-	}
 }
 
 // resetView is the way back from anywhere: over the commander, north up, as
@@ -190,7 +181,7 @@ func (a *App) resetView() {
 	a.marks.end = 0 // what the last number key did is over
 	if a.curr.Landing.On {
 		a.focusZone()
-		a.cam.Level(math.Inf(1))
+		a.cam.Upright()
 		return
 	}
 	a.leaveSystemView()
@@ -200,7 +191,7 @@ func (a *App) resetView() {
 		}
 		a.lookAt(u.Pos)
 	}
-	a.cam.Level(math.Inf(1))
+	a.cam.Upright()
 	a.cam.TiltOff = 0
 	a.cam.Dist = mathx.Clamp(landingView*a.bodyRadius(a.focus), a.cam.MinDist, a.cam.MaxDist)
 }

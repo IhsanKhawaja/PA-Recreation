@@ -138,7 +138,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
-  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site). Where only an enemy
+  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site, and `Command.Facing` laid along the ground there, `placement.Facing`). Where only an enemy
   structure is in the way that the player has never seen, the order stands: refusing it would give the enemy away. The builder drops it
   as soon as its side sees the structure, and the client says why (`siteTaken` in `alerts.go`). Queue/Cancel
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
@@ -182,6 +182,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes
   from. `formationAssign` decides who goes where: units in line order, then swaps while the sum of squared ways gets
   shorter. The result is one ordinary `CmdMove` or `CmdAttackMove` per unit, so the sim knows nothing about lines.
+- **Turned buildings and build lines (client/buildline.go):** pressing the left button with a structure picked starts a
+  `buildDrag`, which fixes the spot. `placeEnv.buildLine` gives the sites each frame: one turned toward the cursor, or from
+  `lineStep` on a line of them along the great circle to it, each judged by `placement.Check` like a single one. Releasing sends one
+  `CmdBuild` with a `Facing` per good site, the later ones with `Append`; the sim knows nothing about lines. `lineStep` leaves room between factories
+  for what comes out at their front (`spawnFromFactory`). Structures are circles to movement and placement, so a
+  facing changes neither. `Order.Facing` is hashed only where it is set, and the network format carries it (`netplay.Version` 3).
 - **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
   (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
   target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a
@@ -1170,19 +1176,34 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
   choice, slider, key rows). `Settings` is JSON at `os.UserConfigDir()/orbitfall/settings.json`
   (`Config.SettingsPath`, empty in screenshot mode so captures don't depend on the machine). A missing file
   gives defaults; a corrupt one gives defaults and a logged error; values are clamped/validated by `normalize`.
-  Applied now: camera rotate/zoom speed, invert zoom, edge panning, fullscreen (borderless), resolution, vsync,
+  Applied now: camera rotate/zoom speed, invert zoom, edge panning, window mode (below), resolution, vsync,
   FPS cap, health-bar mode (`unitBars`). Saved only: UI scale, audio, order lines (V2);
   MSAA after a restart.
 - **First launch** (`firstquality.go`): with no settings file yet, the main menu's frames are timed (work only, on High
   with all its pixels) and the quality saved as High or Low.
 - **Player colors** (`teamcolors.go`): `teamColors` holds one of two sets; changing it loads the renderers again.
 
-**Camera (`camera.go`, `focus.go`).** Orbits the focused body: middle-drag or the arrow keys orbit, the wheel zooms,
-speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
+- **Window mode** (`windowmode.go`): windowed or borderless, on Windows also fullscreen. raylib never changes the monitor's
+  resolution, so its two full screen modes are the same window; only on Windows does its size matter, because a driver may
+  give the whole screen to a window exactly as large as the monitor. Borderless is one line taller there. Older settings files
+  have `fullscreen` (true or false) instead; `normalize` turns it into a mode.
+
+**Camera (`camera.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
+zooms, speed scales with altitude. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
+**Letter keys are never camera controls.**
+- **Middle-drag** (`camdrag.go`) holds a spot of ground (`planetGrab`) and turns the camera about the planet's center until that spot
+  is under the cursor again, so it is exact at every zoom. Of all such turns it takes the one that doesn't roll the view, but near the
+  planet's rim, where that would spin it. Where a pixel is too much ground (`grabReach`: the rim, the horizon, the sky) nothing is held, and
+  the planet turns by what the cursor moves. When a hill lifts the camera (`camground.go`) it takes hold anew instead of leaping. In
+  the system view the camera slides at the depth of the body under the cursor.
+- **Zooming between bodies** (`systemcam.go`): `pickZoomBody` takes the front body under the cursor, else one just beside it, else the
+  one nearest the middle. `zoomHold` stays with that choice until the cursor or the camera is moved, and only that body takes the focus
+  (within `planetExitZoom` radii), however close the way goes by another one. Scrolling in on another body in the planet view does the same.
+- The system view draws the seas too, so its near clip plane moves out with the distance to the nearest body (`systemNear`): with a
+  fixed one the sea bed would show through.
 - **Focus body (T7a):** `App.focus` starts on the body of the local player's first unit (`Config.Focus` /
   `-focus N` overrides it). **Tab** cycles through the snapshot's bodies; Tab was unused, letters are hotkeys and the arrows are the camera.
-  With Settings > General > Keep north up (the default) the planet camera turns with `OrbitCamera.Turn`: along parallels, up to the poles,
-  and `Level` takes any roll out. Without it, `Orbit` is a trackball that crosses the poles upside down. F1 is `App.resetView`.
+  `Orbit` is a trackball that crosses the poles upside down. Matches start with north up (`startView`); F1 is `App.resetView`.
   The camera target follows the focused body's interpolated position every frame. `OrbitCamera.Reframe` keeps the
   distance as a ratio of the body radius and resets the zoom limits.
 - Ground picking (`updateHover`), unit hover (`pickUnit`) and click/box selection (`hideOtherBodies` after

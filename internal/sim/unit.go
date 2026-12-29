@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/placement"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -109,6 +110,10 @@ type Order struct {
 	Radius float64
 	Leg    uint32
 
+	// Facing is which way the front of an OrderBuild's structure points: a
+	// unit tangent at Pos, or zero for the default (placement.Facing).
+	Facing mathx.Vec3
+
 	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go)
 }
 
@@ -203,13 +208,7 @@ func OrbitRadius(b *Body) float64 {
 
 // defaultForward is a deterministic heading tangent to the surface at dir:
 // toward the north pole (+Y), or +X near the poles.
-func defaultForward(dir mathx.Vec3) mathx.Vec3 {
-	f := mathx.V3(0, 1, 0).ProjectOnPlane(dir)
-	if f.Len() < 1e-6 {
-		f = mathx.V3(1, 0, 0).ProjectOnPlane(dir)
-	}
-	return f.Norm()
-}
+func defaultForward(dir mathx.Vec3) mathx.Vec3 { return placement.DefaultFacing(dir) }
 
 // applyCommands turns player commands into unit orders. It only validates and
 // records; executing orders is each lane's per-tick phase. Commands for units
@@ -287,7 +286,11 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if fit == siteBlocked || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return
 		}
-		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: site, Def: c.Def}, c.Append)
+		o := Order{Kind: OrderBuild, Body: c.Body, Pos: site, Def: c.Def}
+		if c.Facing != (mathx.Vec3{}) {
+			o.Facing = placement.Facing(site, c.Facing)
+		}
+		u.addOrder(o, c.Append)
 	case protocol.CmdQueueUnit:
 		// Always appends (the usual RTS behavior); Append is ignored here.
 		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {

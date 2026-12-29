@@ -250,6 +250,14 @@ type holoKey struct {
 	pos  mathx.Vec3
 }
 
+// defFrames is this frame's holograms of one def: a line is one model many times.
+type defFrames struct {
+	def    protocol.DefID
+	frames []affine
+}
+
+var queueFrames []defFrames
+
 // drawBuildQueues draws the build-queue lines and holograms of the shown
 // builders (queueShown). Call it inside BeginMode3D after every opaque
 // pass: holograms are drawn with depth writes off, so they never hide what
@@ -264,6 +272,9 @@ func (a *App) drawBuildQueues(alpha float64) {
 	cam := a.camView().Pos
 	hb := &queueHolos
 	hb.reset()
+	for i := range queueFrames {
+		queueFrames[i].frames = queueFrames[i].frames[:0]
+	}
 	var seen map[holoKey]bool
 	for i := range a.units {
 		v := &a.units[i]
@@ -301,12 +312,21 @@ func (a *App) drawBuildQueues(alpha float64) {
 			}
 			ground := a.bodyPos(it.body, alpha).Add(it.pos)
 			frame := modelFrame(ground, it.pos.Norm(), it.facing, r, 1)
-			if a.lookOn() && a.look.drawNow(it.def, info.Chassis, frame, holoColor, true) {
-				continue
+			i := slices.IndexFunc(queueFrames, func(d defFrames) bool { return d.def == it.def })
+			if i < 0 {
+				i, queueFrames = len(queueFrames), append(queueFrames, defFrames{def: it.def})
 			}
-			hb.add(modelOf(it.def, info.Chassis), frame)
+			queueFrames[i].frames = append(queueFrames[i].frames, frame)
 		}
 	}
 	b.draw(cam)
+	for _, d := range queueFrames {
+		if len(d.frames) == 0 || a.lookOn() && a.look.drawMany(d.def, a.catalog[d.def].Chassis, d.frames, holoColor, true) {
+			continue
+		}
+		for _, f := range d.frames {
+			hb.add(modelOf(d.def, a.catalog[d.def].Chassis), f)
+		}
+	}
 	hb.flush(a.unitR)
 }

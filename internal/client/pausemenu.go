@@ -26,6 +26,7 @@ type escContext struct {
 	dialogOpen   bool // a confirmation dialog (G9 delete structures)
 	submenuOpen  bool // a closable submenu (none since U2; kept for later)
 	placing      bool // a structure ghost follows the cursor
+	buildDrag    bool // ... and the button is held to turn it or to draw a line
 	attackMode   bool // the next right-click is an attack-move
 }
 
@@ -39,6 +40,7 @@ const (
 	escResume        // close the pause menu, the sim continues
 	escCloseDialog
 	escCloseSubmenu
+	escCancelBuildDrag // the structure stays picked
 	escCancelPlacing
 	escCancelAttackMove
 )
@@ -55,6 +57,8 @@ func resolveEsc(c escContext) escResult {
 		return escResume
 	case c.dialogOpen:
 		return escCloseDialog
+	case c.buildDrag:
+		return escCancelBuildDrag
 	case c.placing:
 		return escCancelPlacing
 	case c.submenuOpen:
@@ -230,13 +234,12 @@ func settingItems(tab settingsTab) []settingItem {
 	switch tab {
 	case tabGeneral:
 		return []settingItem{
-			{label: "Camera rotate speed", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
+			{label: "Camera rotate speed", kind: kindSlider, note: "arrow keys and screen edges", val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Zoom speed", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.ZoomSpeed },
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
 			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
-			{label: "Keep north up", kind: kindToggle, note: "off: the camera can cross the poles", flag: func(s *Settings) *bool { return &s.General.NorthUp }},
 			{label: "UI scale", kind: kindSlider, note: "saved, not applied yet", val: func(s *Settings) *float64 { return &s.General.UIScale },
 				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
 		}
@@ -249,9 +252,7 @@ func settingItems(tab settingsTab) []settingItem {
 			}
 		}
 		return []settingItem{
-			{label: "Display mode", kind: kindChoice, choices: []string{"Windowed", "Fullscreen"},
-				get: func(s *Settings) int { return boolIndex(s.Graphics.Fullscreen) },
-				set: func(s *Settings, i int) { s.Graphics.Fullscreen = i == 1 }},
+			choiceOf("Window mode", windowModeNote(), windowModeNames[:len(windowModes)], windowModes, func(s *Settings) *string { return &s.Graphics.WindowMode }),
 			choiceOf("Resolution", "windowed size", resolutions, resolutions, func(s *Settings) *string { return &s.Graphics.Resolution }),
 			{label: "VSync", kind: kindToggle, flag: func(s *Settings) *bool { return &s.Graphics.VSync }},
 			{label: "FPS cap", kind: kindChoice, choices: fps,
@@ -290,13 +291,6 @@ func settingItems(tab settingsTab) []settingItem {
 		}
 	}
 	return nil
-}
-
-func boolIndex(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // activate applies a click on a toggle or choice row: dir +1 = next choice

@@ -138,6 +138,10 @@ type Command struct {
 	Count  int        // CmdQueueUnit / CmdCancelQueue; CmdRepeat: 1 = on, 0 = off
 	Append bool       // add to the order queue instead of replacing it (shift)
 	Radius float64    // CmdPatrol / CmdReclaim: circle radius around Pos, world units along the surface (G14)
+
+	// Facing is which way the front of the structure points (CmdBuild), planet-local.
+	// The sim lays it along the ground at the site. Zero = nobody turned it.
+	Facing mathx.Vec3
 }
 
 // ProjectileID identifies a projectile in flight. Projectiles have their own
