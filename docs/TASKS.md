@@ -717,3 +717,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Window mode: windowed, borderless windowed, and on Windows fullscreen.
     - [ ] Follow-up: try borderless on a real Windows computer with two monitors; it was only tried with Wine.
   - [x] Scrolling in goes to the planet under the cursor, else the one nearest the middle, also out of the planet view.
+- **Building** (Ihsan, 2026-12-29: "buildings should be able to rotate", "it should que a line of that building rotated towards the mouse").
+  - [x] 👁 🔒 **Buildings turn with the mouse** (`Command.Facing`): press fixes the spot, the front follows the mouse until the button comes up. Factories let their units out at the front.
+  - [x] 👁 **Lines of buildings**: drag farther than one building. Blocked spots are left out, extractors take the metal spots along the way, Shift queues.
+    - [ ] Follow-up: the AI doesn't turn its buildings.
+    - [ ] Follow-up: several builders all follow the whole line; they could share it out.

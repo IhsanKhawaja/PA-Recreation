@@ -85,6 +85,7 @@ func (a *App) escape() {
 		paused:       a.pause.screen == menuPause,
 		dialogOpen:   in.del.open(),
 		placing:      in.placing != "",
+		buildDrag:    in.build.on,
 		attackMode:   in.mode() != modeNone || in.line.shown, // any armed order mode (G14), or a line being drawn (G15)
 	}) {
 	case escCancelCapture:
@@ -95,6 +96,8 @@ func (a *App) escape() {
 		a.pause.screen = menuClosed
 	case escCloseDialog:
 		in.del.cancel()
+	case escCancelBuildDrag:
+		in.dropBuildDrag()
 	case escCancelPlacing:
 		in.placing = ""
 	case escCancelAttackMove:

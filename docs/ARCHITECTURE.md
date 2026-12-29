@@ -137,7 +137,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
-  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site). Where only an enemy
+  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site, and `Command.Facing` laid along the ground there, `placement.Facing`). Where only an enemy
   structure is in the way that the player has never seen, the order stands: refusing it would give the enemy away. The builder drops it
   as soon as its side sees the structure, and the client says why (`siteTaken` in `alerts.go`). Queue/Cancel
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
@@ -181,6 +181,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   cliffs) and spreads the units evenly over the rest; rows that don't fit stand behind, toward where the army comes
   from. `formationAssign` decides who goes where: units in line order, then swaps while the sum of squared ways gets
   shorter. The result is one ordinary `CmdMove` or `CmdAttackMove` per unit, so the sim knows nothing about lines.
+- **Turned buildings and build lines (client/buildline.go):** pressing the left button with a structure picked starts a
+  `buildDrag`, which fixes the spot. `placeEnv.buildLine` gives the sites each frame: one turned toward the cursor, or from
+  `lineStep` on a line of them along the great circle to it, each judged by `placement.Check` like a single one. Releasing sends one
+  `CmdBuild` with a `Facing` per good site, the later ones with `Append`; the sim knows nothing about lines. `lineStep` leaves room between factories
+  for what comes out at their front (`spawnFromFactory`). Structures are circles to movement and placement, so a
+  facing changes neither. `Order.Facing` is hashed only where it is set, and the network format carries it (`netplay.Version` 3).
 - **Follow assist (G6, follow.go):** a finished builder whose leader put build progress into something last tick
   (`leader.building`, mirrored in the hashed `combat.buildFace`) helps build it too (`followAssist`), if the
   target is an own structure on its body whose def is in the follower's `Builds`: an unfinished structure, or a

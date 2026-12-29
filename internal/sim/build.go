@@ -477,6 +477,9 @@ func (w *World) updateBuildOrder(u *Unit) {
 			return
 		}
 		s.Built, s.Health = 0, 1
+		if o.Facing != (mathx.Vec3{}) {
+			s.Forward = placement.Facing(dir, o.Facing) // again: a metal spot moves the site
+		}
 		o.Target = s.ID
 	}
 }
