@@ -405,6 +405,7 @@ type UnitState struct {
 	Body      BodyID     // 0 = in transit between bodies
 	Pos       mathx.Vec3 // planet-local (system coordinates when Body is 0)
 	Forward   mathx.Vec3 // planet-local unit heading, tangent to the surface
+	Alt       float64    // aircraft: height above the ground or the sea under it; 0 for the others
 	Health    float64
 	MaxHealth float64
 	Built     float64  // build progress 0..1; 1 = finished

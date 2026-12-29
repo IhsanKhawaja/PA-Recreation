@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
@@ -35,42 +36,82 @@ func TestAirAltitudeComesFromDefs(t *testing.T) {
 	}
 }
 
-// G4: a unit leaving the air factory starts near the ground and climbs to
-// cruise altitude, changing height by at most climbStep per tick (no
-// teleporting), while flying to the rally point.
-func TestAirTakeoffClimbsSmoothly(t *testing.T) {
+// A unit leaving the air factory takes off: first a run low over the ground,
+// faster than it flies, then a climb on which it slows down and turns toward
+// the rally point, with no jump in height or place, and up there it flies at its
+// own speed again.
+func TestTakeoffRunsThenClimbs(t *testing.T) {
+	for _, id := range []protocol.DefID{defs.AirFighter, defs.AirBomber, defs.AirFabricator, "gunship"} {
+		w, base := combatWorld()
+		f := spawn(t, w, defs.AirFactory, 1, base)
+		f.Rally = at(w, base, 500, 300)
+		if !w.spawnFromFactory(f, defs.Get(id)) {
+			t.Fatal("factory did not spawn")
+		}
+		u := w.Units[len(w.Units)-1]
+		own := u.Def.Speed
+		cruise := cruiseAltitude(u.Def, w.Body(u.Body))
+		if h := heightAboveGround(w, u); h > u.Def.Radius+1e-6 {
+			t.Fatalf("%s starts %v above ground, want near the ground (<= %v)", id, h, u.Def.Radius)
+		}
+		ahead, from := u.Forward, u.Pos.Norm()
+		slowest, alt := math.Inf(1), u.Alt
+		tick := 0
+		for ; tick < 10*TickRate && u.Alt < cruise; tick++ {
+			w.Step(nil)
+			speed := u.Pos.Norm().AngleTo(from) * u.Pos.Len() * TickRate
+			from = u.Pos.Norm()
+			if tick < runTicks {
+				if speed < 1.2*own || u.Alt != alt {
+					t.Fatalf("%s, tick %d of its run: speed %v (its own is %v), height %v", id, tick, speed, own, u.Alt)
+				}
+				if u.Forward.Dot(ahead) < 0.99 {
+					t.Fatalf("%s turned on its run", id)
+				}
+				continue
+			}
+			slowest = min(slowest, speed)
+			if d := u.Alt - alt; d < 0 || d > 1.6*climbStep {
+				t.Fatalf("%s, tick %d: climbed %v in a tick", id, tick, d)
+			}
+			if h := heightAboveGround(w, u); math.Abs(h-u.Alt) > 1e-6 {
+				t.Fatalf("%s, tick %d: height %v != Alt %v", id, tick, h, u.Alt)
+			}
+			alt = u.Alt
+		}
+		if u.Alt != cruise || u.takeoff.tick != 0 {
+			t.Fatalf("%s: still at %v after %d ticks, want cruise %v", id, u.Alt, tick, cruise)
+		}
+		if slowest > 0.6*own || slowest < 0.4*own {
+			t.Errorf("%s: slowest on the climb %v, its speed is %v", id, slowest, own)
+		}
+		if !stepUntil(w, 40*TickRate, func() bool { return len(u.Orders) == 0 }) || u.Pos.Norm().AngleTo(f.Rally.Norm()) > 0.02 {
+			t.Errorf("%s did not fly to the rally point", id)
+		}
+	}
+}
+
+// The air titan stands on the ground as it is built, and takes off from there.
+func TestAirTitanTakesOff(t *testing.T) {
 	w, base := combatWorld()
-	f := spawn(t, w, defs.AirFactory, 1, base)
-	f.Rally = at(w, base, 200, 0)
-	if !w.spawnFromFactory(f, defs.Get(defs.AirFighter)) {
-		t.Fatal("factory did not spawn")
+	var frame *defs.Def
+	for i := range defs.All {
+		if d := &defs.All[i]; d.Becomes != "" && defs.Get(d.Becomes).Layer == protocol.LayerAir {
+			frame = d
+		}
 	}
-	u := w.Units[len(w.Units)-1]
-	cruise := cruiseAltitude(u.Def, w.Body(u.Body))
-	prev := heightAboveGround(w, u)
-	if prev > u.Def.Radius+1e-6 {
-		t.Fatalf("new fighter starts %v above ground, want near the ground (<= %v)", prev, u.Def.Radius)
-	}
-	ticks := 0
-	for ; ticks < 10*TickRate && u.Alt < cruise; ticks++ {
+	u := spawn(t, w, frame.ID, 1, base)
+	was := u.Pos
+	w.become(u)
+	for i := range 10 * TickRate {
 		w.Step(nil)
-		h := heightAboveGround(w, u)
-		if d := math.Abs(h - prev); d > climbStep+1e-6 {
-			t.Fatalf("tick %d: height above ground jumped %v (max %v per tick)", ticks, d, climbStep)
+		if d := u.Pos.Dist(was); d > 5 {
+			t.Fatalf("tick %d: it jumped by %v", i, d)
 		}
-		if math.Abs(h-u.Alt) > 1e-6 {
-			t.Fatalf("tick %d: drawn height %v != Alt %v", ticks, h, u.Alt)
-		}
-		prev = h
+		was = u.Pos
 	}
-	if u.Alt != cruise {
-		t.Fatalf("still at %v after %d ticks, want cruise %v", u.Alt, ticks, cruise)
-	}
-	if want := int(math.Ceil((cruise - u.Def.Radius) / climbStep)); ticks != want {
-		t.Errorf("climb took %d ticks, want %d", ticks, want)
-	}
-	if u.Pos.Norm().AngleTo(base) < 1e-3 || len(u.Orders) == 0 && u.Pos.Norm().AngleTo(f.Rally.Norm()) > 0.02 {
-		t.Error("fighter did not fly toward the rally point while climbing")
+	if want := cruiseAltitude(u.Def, w.Body(1)); u.Alt != want {
+		t.Errorf("at %v, want %v", u.Alt, want)
 	}
 }
 

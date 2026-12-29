@@ -93,7 +93,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		us := protocol.UnitState{
 			ID: u.ID, Def: u.Def.ID, Owner: u.Owner, Layer: u.Layer, Body: u.Body,
-			Pos: u.Pos, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
+			Pos: u.Pos, Alt: u.Alt, Forward: u.Facing(), // the body: differs from the heading while strafing (A3)
 			Health: u.Health, MaxHealth: u.Def.MaxHealth, Built: u.Built,
 			Building:     u.building,
 			WeaponTarget: u.combat.target,
@@ -419,6 +419,10 @@ func (w *World) Hash() uint64 {
 		f64(u.Built)
 		u64(uint64(int64(u.Cell)))
 		f64(u.Alt) // G4 air altitude
+		if u.takeoff.tick > 0 {
+			u64(uint64(u.takeoff.tick))
+			f64(u.takeoff.from)
+		}
 		u64(uint64(len(u.Orders)))
 		for _, o := range u.Orders {
 			u64(uint64(o.Kind)<<16 | uint64(o.Body))

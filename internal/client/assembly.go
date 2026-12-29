@@ -308,9 +308,10 @@ func (a *App) leave(v *unitView, l *leaver, age, alpha float64) bool {
 	l.still = done*length < 1.6*l.reach
 	drawn := makeView(v.state, v.info, origin.Add(at), at, fwd)
 	v.center, v.local, v.xform, v.ground, v.up = drawn.center, drawn.local, drawn.xform, drawn.ground, drawn.up
-	v.speed, v.turn, v.backward = done*v.speed, done*v.turn, v.backward && t > 0.5
+	v.speed, v.turn, v.climb, v.backward = done*v.speed, done*v.turn, done*v.climb, v.backward && t > 0.5
 	if t > 0 {
 		v.speed += rate * length / lasts
+		v.climb += rate * length / lasts * dir.Dot(up)
 	}
 	if age < formTime {
 		v.forming = math.Max(age/formTime, 0.01)
