@@ -137,7 +137,10 @@ func lineupPose(v *unitView, clock float64) {
 	if len(v.info.Builds) > 0 {
 		in.work = 1
 	}
-	computePose(v.model, in, &v.pose)
+	if v.pose == nil {
+		v.pose = new(animPose)
+	}
+	computePose(v.model, in, v.pose)
 	v.animated = true
 }
 

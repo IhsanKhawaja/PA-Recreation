@@ -127,8 +127,8 @@ func carryCargo(views []unitView) {
 		if v.state.Aboard == 0 {
 			continue
 		}
-		k, ok := slices.BinarySearchFunc(views, v.state.Aboard, func(c unitView, id protocol.EntityID) int { return cmp.Compare(c.state.ID, id) })
-		if !ok {
+		k := findView(views, v.state.Aboard)
+		if k < 0 {
 			continue
 		}
 		c := &views[k]

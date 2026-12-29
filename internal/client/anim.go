@@ -608,6 +608,7 @@ type animState struct {
 	units    []unitAnim
 	next     []unitAnim          // double buffer for units
 	shooters []protocol.EntityID // sorted; consumed by the next update
+	poses    []animPose          // one for each view
 }
 
 // reset forgets every unit (a restart).
@@ -688,6 +689,9 @@ func animStep(frame float64, paused bool) float64 {
 func (s *animState) update(views []unitView, dt float64) {
 	s.clock += dt
 	s.next = s.next[:0]
+	if len(s.poses) < len(views) {
+		s.poses = make([]animPose, len(views)+len(views)/4)
+	}
 	j, k := 0, 0
 	for i := range views {
 		v := &views[i]
@@ -710,6 +714,7 @@ func (s *animState) update(views []unitView, dt float64) {
 		a.step(v, dt)
 		a.stepAim(v, views, dt)
 		s.next = append(s.next, a)
+		v.pose = &s.poses[i]
 		v.animate(a, s.clock)
 	}
 	s.units, s.next = s.next, s.units
@@ -750,10 +755,11 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 }
 
 // animate decides whether v moves this frame and, if so, computes its pose.
-// Units under construction and idle structures stay still (and cost nothing).
+// Units under construction and idle structures stay still (and cost nothing), and
+// so do those that nobody sees.
 func (v *unitView) animate(a unitAnim, clock float64) {
 	v.animated = false
-	if v.state.Built < 1 || v.model == nil {
+	if v.state.Built < 1 || v.model == nil || v.off || v.tiny {
 		return
 	}
 	m := v.model
@@ -774,7 +780,7 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 		in.aimYaw[i] = m.rig[t].restYaw + a.aim[i].yaw
 		in.aimPitch[i] = a.aim[i].pitch
 	}
-	computePose(m, in, &v.pose)
+	computePose(m, in, v.pose)
 	v.animated = true
 }
 

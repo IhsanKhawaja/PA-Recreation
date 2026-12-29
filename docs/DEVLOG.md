@@ -1976,3 +1976,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One place for turning (`turnHull`) and one for speed (`drive`) that movement and combat both go through. 40 AI matches all finish, 24 to 16, in about the same time as before (17.5 minutes).
 - **What went wrong:** The spin was thrown away every tick for units that had no order, so a parked tank never turned toward its target. The check for units stuck in a crowd took a slow turn for being stuck.
 - **How I steered / corrected the agent:** Ihsan: "Tanks can turn on a dime fire then turn again, make it more realistic."
+
+## 2026-12-29 11:30 — Less work per frame
+- **Session/branch:** client/faster-units
+- **What was built:** Poses are worked out only for units that are seen, and kept in one list instead of in every unit view (2,760 to 1,040 bytes each). Each part's matrix is worked out once for the picture and both shadow maps. Finding the ground under a unit reads one triangle instead of two, and particles are sorted by a key instead of by comparing their distances. The wide of High's two shadow maps is drawn every second frame while the camera is calm; its shadows lie far from what the player looks at.
+- **What worked:** A test harness with a thousand fighting units that times each step of a frame without a window. It showed where the time went, and that two of my ideas brought nothing.
+- **What went wrong:** The numbers are from a cloud computer's processor. What the graphics card does with it needed the Mac, and the Mac found what a run without a window can't: the drawing forgot again who is out of view, so close views drew all 1,000 units.
+- **How I steered / corrected the agent:** Ihsan: "Try to optimize the game where you can".

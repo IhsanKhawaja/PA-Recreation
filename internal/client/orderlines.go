@@ -1,9 +1,7 @@
 package client
 
 import (
-	"cmp"
 	"math"
-	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -260,9 +258,7 @@ func (a *App) drawOrderLines(alpha float64) {
 	cam := a.camView().Pos
 	var body protocol.BodyID // of the unit whose chain is being built
 	targetPos := func(id protocol.EntityID) (mathx.Vec3, bool) {
-		i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int {
-			return cmp.Compare(v.state.ID, id)
-		})
+		i, ok := a.viewOf(id)
 		if !ok || a.units[i].state.Body != body {
 			return mathx.Vec3{}, false
 		}

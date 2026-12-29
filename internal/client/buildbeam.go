@@ -1,9 +1,7 @@
 package client
 
 import (
-	"cmp"
 	"math"
-	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -146,8 +144,8 @@ func beamTransform(from, to mathx.Vec3, r float64) affine {
 
 // unitView looks up this frame's view of entity id (a.units is sorted by ID).
 func (a *App) unitView(id protocol.EntityID) (*unitView, bool) {
-	i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
-	if !ok {
+	i := findView(a.units, id)
+	if i < 0 {
 		return nil, false
 	}
 	return &a.units[i], true

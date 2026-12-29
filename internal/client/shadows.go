@@ -184,7 +184,7 @@ func (a *App) drawShadows(alpha float64) {
 		}
 		var pose *animPose
 		if v.animated {
-			pose = &v.pose
+			pose = v.pose
 		}
 		r.shadowLvl = lvl - 1
 		r.add(v.model, shadowProjection(g, up, sd).then(v.xform), v.state.Owner, false, pose)

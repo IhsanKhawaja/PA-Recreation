@@ -254,6 +254,7 @@ type App struct {
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix // their instance transforms; reused
 	anim       animState   // unit animation state (anim.go)
+	culled     cullKey     // what cullUnits last worked for
 
 	// Fog of war shading (fog.go, G7).
 	fogDone   bool   // the fog masks were built at least once
@@ -519,6 +520,9 @@ func (a *App) Run() {
 			a.hudLow = min(1.2, a.hudLow+frame/hudInTime)
 		}
 		a.frameDt = animStep(frame, paused || isOnline && a.net.stalled > late)
+		a.culled = cullKey{}
+		a.cullUnits(alpha) // nobody sees the poses of the rest
+		a.markTinyModels()
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)
 		a.demoMouse(alpha)
@@ -745,8 +749,8 @@ func (a *App) draw(alpha float64) {
 
 	cam := a.camera3D()
 	high := a.lookOn() && a.look.q == QualityHigh
-	a.markTinyModels()
 	a.cullUnits(alpha)
+	a.markTinyModels()
 	a.updateWrecks()
 	if a.lookOn() {
 		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer

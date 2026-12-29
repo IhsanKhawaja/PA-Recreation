@@ -114,6 +114,7 @@ type lookRenderer struct {
 
 	shadowRT [2]rl.RenderTexture2D
 	casts    sunMaps // what they cover this frame
+	far      farShadows
 	post     *lookPost
 	ease     easeOff
 	focus    mathx.Vec3 // world point the camera looks at
@@ -791,6 +792,10 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 	var vp [2]rl.Matrix
 	const back = 900.0
 	for i := range r.shadowRT {
+		if i == 1 && r.far.kept {
+			vp[i] = r.far.vp
+			continue
+		}
 		half, c := r.casts.near.half, r.casts.near.center
 		if i == 1 {
 			half, c = r.casts.wide.half, r.casts.wide.center
@@ -829,6 +834,9 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 		rl.EndMode3D()
 		rl.EndTextureMode()
 	}
+	if !r.far.kept {
+		r.far.took(r.casts, a.focus, planet, vp[1])
+	}
 	rl.SetClipPlanes(near, far)
 	info := []float32{float32(r.casts.near.texel()), float32(r.casts.wide.texel()), lookShadowSize, 1}
 	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.fx.shader} {
@@ -861,6 +869,10 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 		r.terrain = pm.surfaceNear
 	}
 	r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
+	if a.exactTiming() {
+		r.far.drawn = false
+	}
+	r.far.keep(&r.casts, a.focus, a.bodyPos(a.focus, alpha))
 	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	r.queueMaking(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha)

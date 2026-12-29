@@ -405,9 +405,27 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 	if lod == lodRuin {
 		st = nil // one lump
 	}
+	var once [lookgen.NumGroups]rl.Matrix // where each group is: the shadow maps want the same as the picture
+	var known, hides [lookgen.NumGroups]bool
 	put := func(l *lookLOD, shadow int) { // the picture, or shadow map 1 or 2
 		for i := range l.groups {
 			lg := &l.groups[i]
+			if st == nil {
+				if !known[lg.g] {
+					at, ok := u.frame(lg.g, base, pose)
+					m := toMatrix(at)
+					m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
+					once[lg.g], known[lg.g], hides[lg.g] = m, true, !ok
+				}
+				switch {
+				case hides[lg.g]:
+				case shadow > 0:
+					lg.shadow[shadow-1] = append(lg.shadow[shadow-1], once[lg.g])
+				default:
+					lg.mats = append(lg.mats, once[lg.g])
+				}
+				continue
+			}
 			u.each(lg.g, base, pose, st, func(f affine) {
 				m := toMatrix(f)
 				m.M3, m.M7, m.M11, m.M15 = cut, hurt, seed, owner
@@ -427,7 +445,7 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		if r.casts.near.holds(&r.casts, v.center, reach) {
 			put(r.level(u, max(lod, min(lod+1, lookgen.LOD2))), 1)
 		}
-		if r.casts.castsFar(v.center, reach) {
+		if !r.far.kept && r.casts.castsFar(v.center, reach) {
 			put(r.level(u, max(lod, lookgen.LOD2)), 2)
 		}
 	}
@@ -556,7 +574,7 @@ func (r *lookRenderer) drawPreview(a *App, views []unitView, cam rl.Camera3D) {
 		v := &views[i]
 		var pose *animPose
 		if v.animated {
-			pose = &v.pose
+			pose = v.pose
 		}
 		r.queue(v, pose, false, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}
@@ -588,7 +606,7 @@ func (r *lookRenderer) drawFlatShadows(a *App, alpha float64) {
 		}
 		var pose *animPose
 		if v.animated {
-			pose = &v.pose
+			pose = v.pose
 		}
 		flat := shadowProjection(g, up, sd).then(v.xform)
 		l := &u.lod[lookgen.LOD2]
