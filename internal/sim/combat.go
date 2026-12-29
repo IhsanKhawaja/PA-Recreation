@@ -632,10 +632,10 @@ func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 		o := &u.Orders[0]
 		t := w.Unit(o.Target)
 		switch {
-		case c.target != 0 || !validTarget(u, t):
+		case c.target != 0 || !validTarget(u, t) || !u.mayFire(): // a unit that only returns fire gives up when nothing has hit it for a while
 			u.popOrder()
 			c.engage = 0
-			if t != nil && t.ID != c.target && u.onGuard() {
+			if u.mayFire() && t != nil && t.ID != c.target && u.onGuard() {
 				c.alert, c.alertTTL = t.ID, RetaliateTTL // met another one on the way: this one is next
 			}
 		case !withinLeash(c.engageFrom, c.engageLeash, u, t):

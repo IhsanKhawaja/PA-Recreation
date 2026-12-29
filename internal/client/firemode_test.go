@@ -47,4 +47,15 @@ func TestFireButtonAndPace(t *testing.T) {
 	if got = keepPace([]protocol.Command{am}, units, cat); got[0].Pace != 0 {
 		t.Errorf("an attack-move: %+v", got)
 	}
+	// Its own planet only, and satellites don't slow down aircraft.
+	units = append(units, protocol.UnitState{ID: 6, Def: defs.AirBomber, Owner: 1, Body: 2, Built: 1}, protocol.UnitState{ID: 7, Def: defs.OrbitalLaser, Owner: 1, Body: 1, Built: 1})
+	far := protocol.Command{Kind: protocol.CmdMove, Units: []protocol.EntityID{3, 6, 7}, Body: 1}
+	if got = keepPace([]protocol.Command{far}, units, cat); len(got) != 2 || got[0].Pace != cat[defs.AirFighter].Speed || got[1].Pace != cat[defs.OrbitalLaser].Speed {
+		t.Errorf("a fighter here, a bomber elsewhere and a satellite: %+v", got)
+	}
+	// A factory passes its setting on; a silo has none.
+	units = append(units, protocol.UnitState{ID: 8, Def: defs.BotFactory, Owner: 1, Body: 1, Built: 1}, protocol.UnitState{ID: 9, Def: defs.NukeLauncher, Owner: 1, Body: 1, Built: 1})
+	if c, ok = fireCommand(1, selection{8, 9}, units, cat); !ok || len(c.Units) != 1 {
+		t.Errorf("a factory and a silo: %+v %v", c, ok)
+	}
 }

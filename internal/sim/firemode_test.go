@@ -112,3 +112,24 @@ func TestMovePace(t *testing.T) {
 		}
 	}
 }
+
+// Hit once from far away, a tank that returns fire goes for the enemy and gives
+// up again, instead of walking up to it without a shot.
+func TestReturnFireGivesUp(t *testing.T) {
+	w, base := combatWorld()
+	tank := spawn(t, w, defs.VehicleTank, 1, base)
+	far := spawn(t, w, defs.EnergyPlant, 2, at(w, base, 190, 0))
+	fireMode(w, tank, protocol.ReturnFire)
+	tank.combat.hitBy = far.ID
+	w.Step(nil)
+	w.Step(nil)
+	if len(tank.Orders) == 0 {
+		t.Fatal("setup: it should go for whoever hit it")
+	}
+	for range 20 * TickRate {
+		w.Step(nil)
+	}
+	if d := tank.Pos.Sub(far.Pos).Len(); d < 100 || len(tank.Orders) != 0 {
+		t.Errorf("it is %.0f away with orders %+v", d, tank.Orders)
+	}
+}
