@@ -86,10 +86,14 @@ type Surface struct {
 	clim  []Clime
 	mat   []weights
 	open  []float64
+
+	plated []bool // per sim triangle: a platform is over part of it (plates.go)
 }
 
-// NewSurface prepares td, cut k times along every edge.
+// NewSurface prepares td, cut k times along every edge. Platforms aren't in it
+// until Raise.
 func NewSurface(td protocol.TerrainData, loc *geo.Locator, k int) *Surface {
+	td = natural(td)
 	n := len(td.Cells)
 	s := &Surface{td: td, loc: loc, kind: td.Look.Kind, k: k, ao: make([]float64, n), mid: make([]float64, n), edge: make([]float64, n), ring: make([][ringCells]int32, n), metal: make([]bool, n)}
 	for _, c := range td.MetalSpots {
@@ -514,6 +518,9 @@ func (s *Surface) Scatter(at mathx.Vec3, reach, density float64, keep func(p mat
 	var out []Spot
 	t := s.td.Triangles
 	for f := range len(t) / 3 {
+		if s.plated != nil && s.plated[f] {
+			continue
+		}
 		c := s.pts[f*s.per]
 		d := c.Dist(at)
 		if d > reach+s.gap {

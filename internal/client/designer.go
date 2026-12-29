@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -38,8 +39,10 @@ const (
 	dsSeed   = dsTabs + int(numDesignTabs)
 	dsRandom = dsSeed + 1
 	dsAround = dsRandom + 1
+	dsTools  = dsAround + 1         // one per brushTools
+	dsStyles = dsTools + numBrushes // what the tool in hand can be, and how many copies it makes
 
-	dsSliders = dsAround + 1 // one per designSliders
+	dsSliders = dsStyles + numStyles // one per designSliders
 	dsSave    = dsSliders + numSliders
 	dsBack    = dsSave + 1
 	dsUse     = dsBack + 1
@@ -63,6 +66,7 @@ type designer struct {
 	entryAt  int               // that slider
 	search   bool              // the first planet's seed is to be one that a match works on
 	grabbed  planetspec.System // sys when the slider in hand was taken
+	brush    brush             // designplace.go
 
 	last         planetspec.System // sys when remember last looked
 	past, future []planetspec.System
@@ -89,7 +93,9 @@ type designer struct {
 	tabs   [numDesignTabs]Button
 	random Button
 	around Dropdown
-	orbits []int  // the bodies behind around's options, 0 the sun
+	orbits []int // the bodies behind around's options, 0 the sun
+	tools  [numBrushes]Button
+	styles [numStyles]Button
 	delete Button // the saved system that is open
 	slider [numSliders]Slider
 	value  [numSliders]wRect // where its number stands and can be typed
@@ -110,12 +116,18 @@ const maxListed = 10
 
 // open shows sys, with the systems saved in dir to choose from.
 func (d *designer) open(sys planetspec.System, dir string) {
-	keep, back := d.preview, d.backdrop
-	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, zoom: 1,
+	keep, back, hand := d.preview, d.backdrop, d.brush
+	if hand.tool == 0 {
+		hand = newBrush()
+	}
+	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, brush: hand, zoom: 1,
 		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Start here"},
 		remove: Button{Label: "Remove"}, delete: Button{Label: "Delete"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
 	for i := range d.tabs {
 		d.tabs[i].Label = designTab(i).String()
+	}
+	for i := range d.tools {
+		d.tools[i].Label = brushTools[i].label
 	}
 	d.set(sys, "")
 	d.list()
@@ -165,6 +177,12 @@ func (d *designer) shown(i int) bool {
 		return d.tab == tabLand && !gas
 	case i == dsAround:
 		return d.tab == tabOrbit
+	case i >= dsTools && i < dsStyles:
+		return d.tab == tabPlace
+	case i >= dsStyles && i < dsSliders:
+		return d.tab == tabPlace && d.styleTitle(i-dsStyles) != ""
+	case i == dsSliders+slBrushSize, i == dsSliders+slBrushLevel:
+		return d.tab == tabPlace && d.brush.has(i-dsSliders)
 	case i >= dsSliders && i < dsSave:
 		s := &designSliders[i-dsSliders]
 		return s.tab == d.tab && s.on(d.spec().Kind)
@@ -198,6 +216,9 @@ func (d *designer) remember() {
 		if d.slider[i].Dragging {
 			return
 		}
+	}
+	if d.brush.down { // one stroke is one change
+		return
 	}
 	typing := d.focus.Cur == dsName || d.focus.Cur == dsSeed
 	if !typing || d.typedIn != d.focus.Cur || time.Since(d.typedAt) > 2*time.Second || len(d.past) == 0 {
@@ -413,6 +434,9 @@ func (d *designer) show() {
 		r := s.limits(d)
 		w.Min, w.Max, w.Step, w.Value = r.Min, r.Max, s.stepOf(d), s.get(d)
 	}
+	for i := range d.styles {
+		d.styles[i].Label = d.styleTitle(i)
+	}
 	for i := range d.bodies {
 		if d.bodies[i].Label = strconv.Itoa(i + 1); i == d.sys.Moons+1 {
 			d.bodies[i].Label = "+"
@@ -576,6 +600,22 @@ func (d *designer) update(in wInput) menuAction {
 			d.focus.Cur = dsAround
 		}
 	}
+	for i := range d.tools {
+		if d.shown(dsTools+i) && d.tools[i].Update(rest, d.focus.Cur == dsTools+i).Fired {
+			d.brush.tool, d.focus.Cur = brushTools[i].tool, dsTools+i
+			d.changed()
+			d.show()
+			return act
+		}
+	}
+	for i := range d.styles {
+		if d.shown(dsStyles+i) && d.styles[i].Update(rest, d.focus.Cur == dsStyles+i).Fired {
+			d.nextStyle(i)
+			d.focus.Cur = dsStyles + i
+			d.show()
+			return act
+		}
+	}
 	for i := range designSliders {
 		if !d.shown(dsSliders + i) {
 			continue
@@ -592,7 +632,7 @@ func (d *designer) update(in wInput) menuAction {
 			d.focus.Cur = dsSliders + i
 		}
 		if r.Changed {
-			d.sys = designSliders[i].change(d.grabbed, d.body, w.Value)
+			d.slide(i, d.grabbed, w.Value)
 			d.changed()
 		}
 	}
@@ -650,8 +690,20 @@ func (d *designer) enter() {
 		return
 	}
 	s := &designSliders[at]
-	d.sys = s.change(d.sys, d.body, s.limits(d).Clamp((v-s.zero)/s.unit))
+	d.slide(at, d.sys, s.limits(d).Clamp((v-s.zero)/s.unit))
 	d.changed()
+}
+
+// slide is slider i at v, on a system like from.
+func (d *designer) slide(i int, from planetspec.System, v float64) {
+	switch i {
+	case slBrushSize:
+		d.brush.size = math.Round(v)
+	case slBrushLevel:
+		d.brush.setLevel(v)
+	default:
+		d.sys = designSliders[i].change(from, d.body, v)
+	}
 }
 
 // numberRune reports whether r can be in a typed number.

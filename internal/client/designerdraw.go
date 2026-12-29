@@ -58,7 +58,7 @@ type designLayout struct {
 	rowY   [designRows]float32
 	page   float32 // the top of the page
 	status float32
-	orbits wRect // the map, at the bottom right of the screen
+	orbits wRect // the map, at the bottom right of the screen; empty on the Place page
 }
 
 // layout places the widgets for a screen sh high.
@@ -67,7 +67,9 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	h := float32(designTop + designRows*designRowStep + 4 + designPage + 58 + setupRowH + 18)
 	l := designLayout{panel: wRect{designPanelX, float32(math.Floor(float64(float32(sh)-h) / 2)), designPanelW, h}}
 	l.left = l.panel.X + 24
-	l.orbits = wRect{float32(sw) - 30 - designMap, float32(sh) - 30 - designMap, designMap, designMap}
+	if d.tab != tabPlace { // there the planet needs the room
+		l.orbits = wRect{float32(sw) - 30 - designMap, float32(sh) - 30 - designMap, designMap, designMap}
+	}
 	for i := range l.rowY {
 		l.rowY[i] = l.panel.Y + designTop + float32(i*designRowStep)
 	}
@@ -107,6 +109,17 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	y := l.page
 	if d.tab == tabOrbit || d.tab == tabLand && !d.spec().Kind.Gas() { // a row of its own over the sliders
 		y += designRowStep + 2
+	}
+	if d.tab == tabPlace {
+		for i := range d.tools {
+			r := row(y+float32(i/4)*38, 4, i%4)
+			r.H = 32
+			d.tools[i].R = r
+		}
+		y += 3*38 + 2
+		for i := range d.styles {
+			d.styles[i].R = row(l.page+designPage-designRowH+2, numStyles, i)
+		}
 	}
 	for i := range d.slider {
 		if d.shown(dsSliders + i) {
@@ -171,6 +184,8 @@ func (d *designer) about() string {
 		return fmt.Sprintf("It goes around %s in %.0f minutes.", what, orbitMinutes(&d.sys, n))
 	}
 	switch {
+	case d.tab == tabPlace:
+		return d.placeAbout()
 	case k.Gas():
 		return "Nothing can land on a gas giant, but other planets can circle it."
 	case n == 1 && k == planetspec.Volcano:
@@ -200,6 +215,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 	if d.backdrop {
 		a.drawDesignMetal(l.panel)
 	}
+	a.designPlace(l, in)
 
 	uiPanel(l.panel.screen())
 	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
@@ -245,6 +261,16 @@ func (a *App) drawDesigner(sw, sh int32) {
 		text("Seed", l.left, d.seed.Y+down, lightDim)
 		drawField(d.seed, d.seedText, "", d.focus.Cur == dsSeed, a.frameNo)
 		key(&d.random, dsRandom, false, false)
+	}
+	for i := range d.tools {
+		if d.shown(dsTools + i) {
+			key(&d.tools[i], dsTools+i, brushTools[i].tool == d.brush.tool, false)
+		}
+	}
+	for i := range d.styles {
+		if d.shown(dsStyles + i) {
+			key(&d.styles[i], dsStyles+i, false, false)
+		}
 	}
 	if d.shown(dsAround) {
 		text("Circles", l.left, d.around.R.Y+down, lightDim)
@@ -293,7 +319,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 func (d *designer) drawNumber(i, frameNo int) {
 	s, w, r := &designSliders[i], &d.slider[i], d.value[i]
 	on := d.focus.Cur == dsSliders+i
-	drawText(s.title(d.spec().Kind), int32(w.R.X)-sliderInset, int32(r.Y)+3, 20, uiText(!on && !w.Dragging))
+	drawText(s.title(d), int32(w.R.X)-sliderInset, int32(r.Y)+3, 20, uiText(!on && !w.Dragging))
 	entering := d.entering && d.entryAt == i
 	uiWell(r.screen(), entering)
 	str, col := s.show(w.Value), uiText(false)
@@ -422,6 +448,9 @@ func (d *designer) mapHit(r wRect, in wInput) int {
 // drawOrbits draws the map: the sun in the middle and every body on its orbit
 // around what it circles, the one that is shown marked.
 func (d *designer) drawOrbits(r wRect) {
+	if r.W == 0 {
+		return
+	}
 	uiPanel(r.screen())
 	bodies := d.orbitMap(r)
 	rl.BeginScissorMode(int32(r.X)+3, int32(r.Y)+3, int32(r.W)-6, int32(r.H)-6)
@@ -470,7 +499,7 @@ func (a *App) designCamera(l designLayout, in wInput) {
 	pressed := false
 	for _, b := range []rl.MouseButton{rl.MouseButtonLeft, rl.MouseButtonRight, rl.MouseButtonMiddle} {
 		if rl.IsMouseButtonPressed(b) {
-			d.turning, pressed = free, true
+			d.turning, pressed = free && !(b == rl.MouseButtonLeft && d.tab == tabPlace), true // that one places
 		}
 	}
 	down := rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonDown(rl.MouseButtonRight) || rl.IsMouseButtonDown(rl.MouseButtonMiddle)
@@ -482,7 +511,9 @@ func (a *App) designCamera(l designLayout, in wInput) {
 		a.cam.Orbit(float64(v.X)*rate, float64(v.Y)*rate)
 		d.still = true
 	}
-	if free && in.Wheel != 0 {
+	if shift := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift); free && in.Wheel != 0 && shift && d.tab == tabPlace {
+		d.brush.size = d.brush.tool.Sizes().Clamp(d.brush.size * math.Pow(1.1, float64(in.Wheel)))
+	} else if free && in.Wheel != 0 {
 		d.zoom = mathx.Clamp(d.zoom*math.Pow(0.88, float64(in.Wheel)), 0.3, 1.8)
 	}
 }

@@ -324,6 +324,9 @@ func terrainData(b *Body) protocol.TerrainData {
 		CamOrbitAltitude: camOrbitAltitude(b),
 		Cliff:            slices.Clone(t.Cliff),
 		Look:             b.Look,
+		Ground:           slices.Clone(t.Ground),
+		Platforms:        slices.Clone(t.Plates),
+		Growth:           slices.Clone(t.Growth),
 	}
 }
 

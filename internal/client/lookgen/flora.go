@@ -420,6 +420,66 @@ type growth struct {
 	lo, hi float64 // height
 }
 
+// treeKinds are the kinds of planetspec.Trees by its Style, after 0.
+var treeKinds = [...]growth{{sp: Broadleaf, lo: 8, hi: 12.5}, {sp: Pine, lo: 8, hi: 15}, {sp: JungleTree, lo: 10, hi: 15}, {sp: Palm, lo: 9, hi: 13}, {sp: Cactus, lo: 3, hi: 6.5}, {sp: DeadTree, lo: 6, hi: 10}}
+
+// NumTreeKinds is how many there are.
+const NumTreeKinds = len(treeKinds)
+
+// How likely a brush at its thickest makes something grow on a plot.
+const (
+	plantedTrees = 0.42
+	placedRocks  = 0.30
+)
+
+// brushed is list with what the brushes over the direction up add to it, which
+// is the first byHand of them. bare says that the last one there cleared the ground.
+func brushed(list []growth, brushes []*protocol.Growth, up mathx.Vec3, radius float64, c Clime) (out []growth, byHand int, bare bool) {
+	var placed []growth
+	for _, b := range brushes {
+		far := up.Dist(b.At) * radius / b.Size
+		if far > 1 {
+			continue
+		}
+		if b.Amount < 0 { // what comes after it grows on the bare ground
+			list, placed, bare = nil, nil, true
+			continue
+		}
+		bare = false
+		thick := b.Amount * sstep(1, 0.8, far) // thinner at the rim
+		switch {
+		case b.Rocks:
+			placed = append(placed, growth{Boulder, thick * placedRocks * 0.85, 1, 4}, growth{Spire, thick * placedRocks * 0.15, 4, 10})
+		case b.Kind == 0 || int(b.Kind) > NumTreeKinds:
+			sp := treeOf(c)
+			sp.p = thick * plantedTrees
+			placed = append(placed, sp)
+		default:
+			sp := treeKinds[b.Kind-1]
+			sp.p = thick * plantedTrees
+			placed = append(placed, sp)
+		}
+	}
+	return append(placed, list...), len(placed), bare
+}
+
+// treeOf is the tree that suits a climate.
+func treeOf(c Clime) growth {
+	switch c.Biome() {
+	case Volcanic:
+		return treeKinds[5]
+	case Ice, Tundra, Taiga:
+		return treeKinds[1]
+	case Savanna:
+		return growth{sp: Acacia, lo: 7, hi: 10.5}
+	case Desert:
+		return treeKinds[4]
+	case Jungle:
+		return treeKinds[2]
+	}
+	return treeKinds[0]
+}
+
 const plotArea = 26.0
 
 // grows lists what grows at a climate. w is the ground there, inland as in
@@ -466,10 +526,18 @@ func (s *Surface) Grow() []Plant {
 	nf := len(t) / 3
 	parts := make([][]Plant, nf)
 	tries := s.gap * s.gap * 0.433 / plotArea
+	frames := s.frames()
 	parallel(nf, func(f int) {
 		n := int(tries)
 		if Hash3(int32(f), 5, 77) < tries-float64(n) {
 			n++
+		}
+		mid := s.pts[f*s.per].Norm()
+		var brushes []*protocol.Growth // PD-5: what was planted or cleared by hand around here
+		for i := range s.td.Growth {
+			if g := &s.td.Growth[i]; mid.Dist(g.At)*s.td.Radius < g.Size+2*s.gap {
+				brushes = append(brushes, g)
+			}
 		}
 	plots:
 		for i := range n {
@@ -493,9 +561,21 @@ func (s *Surface) Grow() []Plant {
 				list = nil
 			}
 			lush := 1 + s.td.Look.Trees
+			list, byHand, bare := brushed(list, brushes, up, s.td.Radius, cl)
+			if bare {
+				continue
+			}
+			if len(frames) > 0 {
+				if _, over := onPlate(frames, up); over < 2.5 {
+					continue
+				}
+			}
 			roll := h(3)
-			for _, g := range list {
-				if roll -= g.p * lush; roll >= 0 {
+			for i, g := range list {
+				if i >= byHand { // the slider for all plants leaves those alone
+					g.p *= lush
+				}
+				if roll -= g.p; roll >= 0 {
 					continue
 				}
 				q := h(4)

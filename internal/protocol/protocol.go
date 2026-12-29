@@ -8,7 +8,11 @@
 // Changes here affect every lane: keep them minimal and additive.
 package protocol
 
-import "github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+)
 
 // PlayerID identifies a player. Player 0 is reserved for "no owner".
 type PlayerID uint8
@@ -481,6 +485,76 @@ type TerrainData struct {
 	Cliff []bool
 
 	Look TerrainLook // PD-4, additive; zero = the usual home planet
+
+	// What a planet's designer put on it by hand (PD-5, additive). Heights and
+	// Water have the platforms in them, Ground is the land as it is below them
+	// (nil without any).
+	Ground    []float64
+	Platforms []Platform
+	Growth    []Growth
+}
+
+// Platform is a metal plate to build on (PD-5): flat on top, at one height, with
+// walls down to the ground and perhaps ramps. Its own coordinates x and z are
+// world units along the ground from At, z toward Turn, clockwise from north.
+type Platform struct {
+	At    mathx.Vec3 // the middle, length 1
+	Size  float64    // from the middle to each side, or the radius if Round
+	Turn  float64
+	Top   float64 // radius of its surface, from the middle of the planet
+	Round bool
+	Half  float64    // half the width of a ramp
+	Ramps [4]float64 // how far the ramp on each side reaches out, 0 = none; the sides are +z, +x, -z, -x
+}
+
+// Over is how far (x, z) is outside the plate, negative inside.
+func (p *Platform) Over(x, z float64) float64 {
+	if p.Round {
+		return math.Sqrt(float64(x*x)+float64(z*z)) - p.Size
+	}
+	return max(math.Abs(x), math.Abs(z)) - p.Size
+}
+
+// RampPlace is where (x, z) is for a ramp on the given side: how far out from
+// the middle of the platform and how far beside the ramp's middle line.
+func RampPlace(side int, x, z float64) (out, across float64) {
+	switch side {
+	case 0:
+		return z, x
+	case 1:
+		return x, -z
+	case 2:
+		return -z, -x
+	}
+	return -x, z
+}
+
+// RampGrade is how steep the ramps of a Platform are.
+const RampGrade = 0.45
+
+// Ramp is the height of the ramp at (x, z), if one is there.
+func (p *Platform) Ramp(x, z float64) (float64, bool) {
+	for side, long := range p.Ramps {
+		if long <= 0 {
+			continue
+		}
+		out, across := RampPlace(side, x, z)
+		// A round plate curves away from the ramp's straight edge: the ramp begins inside.
+		if out > 0 && math.Abs(across) <= p.Half && out-p.Size <= long {
+			return p.Top - float64(max(0, out-p.Size)*RampGrade), true
+		}
+	}
+	return 0, false
+}
+
+// Growth is a brush of plants or rocks over what grows by itself (PD-5). It is
+// scenery: nothing in the game depends on it.
+type Growth struct {
+	At     mathx.Vec3 // length 1
+	Size   float64    // world units
+	Amount float64    // 0 to 1; below 0 it takes away what grows
+	Kind   uint8      // of tree: 0 what the climate grows, else planetspec's
+	Rocks  bool
 }
 
 // TerrainLook is what a body is like beyond its shape (PD-4). But for the kind it

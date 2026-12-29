@@ -18,14 +18,17 @@ const (
 	tabHills
 	tabClimate
 	tabOrbit
+	tabPlace
 	numDesignTabs
 )
 
-func (t designTab) String() string { return [...]string{"Land", "Hills", "Climate", "Orbit"}[t] }
+func (t designTab) String() string {
+	return [...]string{"Land", "Hills", "Climate", "Orbit", "Place"}[t]
+}
 
 // tabShown reports whether page t has anything for the body shown.
 func (d *designer) tabShown(t designTab) bool {
-	return t != tabHills || !d.spec().Kind.Gas()
+	return t != tabHills && t != tabPlace || !d.spec().Kind.Gas()
 }
 
 // designKinds are the types in the order of the list, the one nobody can land on last.
@@ -51,7 +54,7 @@ type designSlider struct {
 }
 
 // numSliders is how many designSliders there are.
-const numSliders = 15
+const numSliders = 17
 
 // A knob is shown as 0 to 100%, with the usual planet in the middle.
 var designSliders = [numSliders]designSlider{
@@ -73,19 +76,24 @@ var designSliders = [numSliders]designSlider{
 
 	{label: "Distance", tab: tabOrbit, step: 250, unit: 1},
 	{label: "Tilt of the orbit", tab: tabOrbit, r: planetspec.TiltRange, step: 5, unit: 1, sign: "\u00b0", at: func(s *planetspec.Spec) *float64 { return &s.Tilt }},
+
+	{label: "Size", tab: tabPlace, step: 5, unit: 1, skip: noGround},
+	{label: "Height", tab: tabPlace, step: 0.05, unit: 100, sign: "%", skip: noGround},
 }
 
 var noGround = []planetspec.Kind{planetspec.Gas}
 
 // Places in designSliders of those that are special.
 const (
-	slSize   = 0
-	slMetal  = 7
-	slWater  = 9
-	slHeat   = 10
-	slOrbit  = 13
-	sunStep  = 500 // Distance's step around the sun
-	fineness = 1000
+	slSize       = 0
+	slMetal      = 7
+	slWater      = 9
+	slHeat       = 10
+	slOrbit      = 13
+	slBrushSize  = 15 // of what is placed next (designplace.go)
+	slBrushLevel = 16
+	sunStep      = 500 // Distance's step around the sun
+	fineness     = 1000
 )
 
 func (s *designSlider) is(i int) bool { return s == &designSliders[i] }
@@ -100,9 +108,11 @@ func (s *designSlider) on(k planetspec.Kind) bool {
 	return true
 }
 
-// title is its label for planets of kind k.
-func (s *designSlider) title(k planetspec.Kind) string {
-	switch {
+// title is its label for the body that d shows.
+func (s *designSlider) title(d *designer) string {
+	switch k := d.spec().Kind; {
+	case s.is(slBrushLevel):
+		return d.brush.levelTitle()
 	case s.is(slWater) && k == planetspec.Volcano:
 		return "Lava"
 	case s.is(slHeat) && k.Gas():
@@ -127,6 +137,10 @@ func (s *designSlider) limits(d *designer) planetspec.Range {
 		return planetspec.MoonMetalRange
 	case s.is(slOrbit):
 		return d.sys.OrbitRangeOf(d.body + 1)
+	case s.is(slBrushSize):
+		return d.brush.tool.Sizes()
+	case s.is(slBrushLevel):
+		return d.brush.levels()
 	}
 	return s.r
 }
@@ -138,6 +152,10 @@ func (s *designSlider) get(d *designer) float64 {
 		return float64(d.spec().Metal)
 	case s.is(slOrbit):
 		return d.sys.OrbitOf(d.body + 1)
+	case s.is(slBrushSize):
+		return d.brush.tool.Sizes().Clamp(d.brush.size)
+	case s.is(slBrushLevel):
+		return d.brush.level()
 	}
 	return *s.at(d.spec())
 }
