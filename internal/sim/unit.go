@@ -42,6 +42,8 @@ type Unit struct {
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
 	repeat bool             // factory: what it finishes goes to the back of Queue again (CmdRepeat)
+	once   int              // how many of Queue were ordered out of turn (CmdQueueFirst) and still wait, right behind the front
+	onceIn bool             // the front itself is one of those: it doesn't go round
 	Ammo   int              // launchers: missiles ready to fire (nuke.go)
 	Loaded protocol.DefID   // and which kind they are
 
@@ -299,8 +301,9 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			o.Facing = placement.Facing(site, c.Facing)
 		}
 		u.addOrder(o, c.Append)
-	case protocol.CmdQueueUnit:
-		// Always appends (the usual RTS behavior); Append is ignored here.
+	case protocol.CmdQueueUnit, protocol.CmdQueueFirst:
+		// Append is ignored: the one always goes to the back (the usual RTS
+		// behavior), the other behind the unit in production.
 		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {
 			return
 		}
@@ -308,6 +311,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			return // nowhere to send it
 		}
 		for i := 0; i < max(c.Count, 1) && len(u.Queue) < maxQueue; i++ {
+			if c.Kind == protocol.CmdQueueFirst {
+				u.queueFirst(c.Def)
+				continue
+			}
 			u.Queue = append(u.Queue, c.Def)
 		}
 	case protocol.CmdCancelQueue:
@@ -315,7 +322,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		n := max(c.Count, 1)
 		for i := len(u.Queue) - 1; i >= 0 && n > 0; i-- {
 			if u.Queue[i] == c.Def {
-				u.Queue = slices.Delete(u.Queue, i, i+1)
+				u.unqueue(i)
 				n--
 			}
 		}

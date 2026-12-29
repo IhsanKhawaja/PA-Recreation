@@ -236,7 +236,12 @@ func (a *App) handleInput(alpha float64) {
 			continue
 		}
 		stack := contextStack(in.placing != "", in.menuOpen, len(in.roles.factories) > 0, len(in.sel) > 0)
-		a.doAction(resolveKey(stack, k, a.keys, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu), shift)
+		act := resolveKey(stack, k, a.keys, tabMenu(in.roles.tabs, in.tab), in.roles.factoryMenu)
+		if act.kind == actNone && a.keys.Bound(ActIdleBuilders, k) {
+			a.pick(pickIdleBuilders, false)
+			continue
+		}
+		a.doAction(act, shift)
 	}
 	a.layoutPanels()
 	if in.del.open() { // and for the mouse
@@ -430,6 +435,9 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(modeNone)
 	case actQueueUnit:
 		if cmd, ok := queueCommand(localPlayer, in.roles.factories, act.def, queueBatch(shift), false); ok {
+			if eitherDown(rl.KeyLeftControl, rl.KeyRightControl, rl.KeyLeftSuper, rl.KeyRightSuper) { // out of turn, once
+				cmd.Kind = protocol.CmdQueueFirst
+			}
 			a.pending = append(a.pending, cmd)
 		}
 	}

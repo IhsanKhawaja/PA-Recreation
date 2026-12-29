@@ -581,14 +581,37 @@ func (w *World) updateFactory(f *Unit) {
 	} else if d != nil && !w.spawnFromFactory(f, d) {
 		return // no free exit cell this tick; try again next tick
 	}
-	f.Queue = slices.Delete(f.Queue, 0, 1)
-	if f.repeat { // to the back of the line: the queue goes round (PA's continuous build)
+	round := f.repeat && !f.onceIn
+	f.unqueue(0)
+	if round { // to the back of the line: the queue goes round (PA's continuous build)
 		f.Queue = append(f.Queue, f.build.def)
 	}
 	if len(f.Queue) == 0 {
 		f.Queue = nil
 	}
 	f.build.def, f.build.progress = "", 0
+}
+
+// queueFirst puts d next in factory f's queue: behind what is in production and
+// what was ordered this way before.
+func (f *Unit) queueFirst(d protocol.DefID) {
+	if len(f.Queue) == 0 {
+		f.Queue, f.onceIn = append(f.Queue, d), true
+		return
+	}
+	f.once++
+	f.Queue = slices.Insert(f.Queue, f.once, d)
+}
+
+// unqueue takes entry i out of factory f's queue.
+func (f *Unit) unqueue(i int) {
+	f.Queue = slices.Delete(f.Queue, i, i+1)
+	if i == 0 {
+		f.onceIn = f.once > 0
+	}
+	if i <= f.once && f.once > 0 {
+		f.once--
+	}
 }
 
 // spawnFromFactory places a finished unit of d just outside factory f, on the

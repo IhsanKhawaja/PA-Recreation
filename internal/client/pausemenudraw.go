@@ -48,7 +48,7 @@ func (a *App) menuKeys() {
 			a.captureKey(k)
 			continue
 		}
-		if a.numberKey(k) { // unit groups and camera spots (bookmarks.go)
+		if a.numberKey(k) || a.armyKey(k) { // unit groups and camera spots (bookmarks.go), selecting by type (armykeys.go)
 			continue
 		}
 		acts := a.keys.ActionsFor(k)
@@ -63,6 +63,8 @@ func (a *App) menuKeys() {
 			a.escape()
 		case slices.Contains(acts, ActNextBody) && !a.pause.open() && !a.menuOn(): // on the menu Tab moves widget focus
 			a.setFocus(nextFocus(a.focus, a.curr))
+		case slices.Contains(acts, ActIdleBuilders) && a.sys.on && !a.pause.open() && !a.menuOn() && !spectating(a.curr, localPlayer):
+			a.pick(pickIdleBuilders, false)
 		case slices.Contains(acts, ActCommander) && !a.pause.open() && !a.menuOn():
 			a.resetView()
 			a.lessonDid(didHome)

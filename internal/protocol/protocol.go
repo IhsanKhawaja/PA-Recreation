@@ -129,7 +129,10 @@ const (
 	// Repair (additive).
 	CmdRepair // Units (builders) heal Target, an own finished unit or structure, or everything of the player's that is damaged in the circle (Pos, Radius) on Body
 
-	CmdLast = CmdRepair // the highest kind there is: new kinds go above this line
+	// Out of turn (additive).
+	CmdQueueFirst // Units (factories) build Count of Def next, after what is in production; they don't go round with a repeated queue
+
+	CmdLast = CmdQueueFirst // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -141,8 +144,8 @@ type Command struct {
 	Target EntityID   // CmdAttack / CmdAssist / CmdFollow / CmdReclaim (a WreckState)
 	Body   BodyID     // body that Pos is on (CmdTransfer: the destination body)
 	Pos    mathx.Vec3 // planet-local position
-	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
-	Count  int        // CmdQueueUnit / CmdCancelQueue; CmdRepeat: 1 = on, 0 = off
+	Def    DefID      // CmdBuild / CmdQueueUnit / CmdQueueFirst / CmdCancelQueue
+	Count  int        // CmdQueueUnit / CmdQueueFirst / CmdCancelQueue; CmdRepeat: 1 = on, 0 = off
 	Append bool       // add to the order queue instead of replacing it (shift)
 	Radius float64    // CmdPatrol / CmdReclaim / CmdRepair: circle radius around Pos, world units along the surface (G14)
 

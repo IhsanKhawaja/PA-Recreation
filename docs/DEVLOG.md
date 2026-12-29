@@ -1786,3 +1786,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A repair is one more kind of build job, so the economy, the beams and the throttling came for free, and the numbers fall out of the rule that a full repair costs a new unit.
 - **What went wrong:** No source gives Titans' repair speed; it is worked out from the cost. Matches between computers got a little longer (mean 17.1 minutes against 16.3), and all 40 still end.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 03:30 — Selecting from the keyboard, and one unit out of turn
+- **Session/branch:** client/select-keys (cloud thread)
+- **What was built:** Titans' selection keys: F for idle fabricators, Alt + C for the commander, Shift + F1 to F6 for factories, idle factories and the army or its land, air and sea part, with Ctrl only what is on the screen. Ctrl + click in a factory's panel makes that unit next, once.
+- **What worked:** The number keys had already brought a place for such keys and for the note that says what they did.
+- **What went wrong:** F is also the Flak Cannon's letter in the advanced fabricators' menu. The open menu keeps it, and Alt + F does the job there. The Mac keyboard is untried: the F keys may need fn.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

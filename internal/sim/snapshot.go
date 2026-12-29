@@ -430,6 +430,12 @@ func (w *World) Hash() uint64 {
 		if u.repeat {
 			line |= 1 << 63
 		}
+		if u.onceIn {
+			line |= 1 << 62
+		}
+		if u.once > 0 {
+			u64(uint64(u.once))
+		}
 		u64(line)
 		str(string(u.Loaded))
 		for _, d := range u.Queue {

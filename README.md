@@ -107,10 +107,15 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; extractors take the metal spots along the way. Right click or Esc takes the drag back |
-| Letter keys with a factory selected | Queue units (shown in the factory panel) |
+| Letter keys with a factory selected | Queue units (shown in the factory panel); with Shift five |
+| Ctrl or Command + click or letter, with factories selected | That unit is next, and doesn't go round when the queue repeats |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
 | Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it |
 | 1 to 0 | Select that group |
+| F | Select the idle fabricators on the screen. With none there: all of them, and the camera goes to the first |
+| Alt + C (Option on a Mac) | Select your commander; once more goes there |
+| Shift + F1, F2 | Select all factories, or the idle ones |
+| Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
 | Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
 | F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
@@ -122,7 +127,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, D, Backspace,
-Delete, Enter, Tab, F1, arrows, W for Repeat; not the number keys) can be rebound in Esc > Settings > Controls. Settings are saved to
+Delete, Enter, Tab, F1, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
