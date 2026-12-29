@@ -157,6 +157,8 @@ type World struct {
 
 	Projectiles []Projectile          // shots in flight, sorted by ID (combat.go)
 	nextProjID  protocol.ProjectileID // last projectile ID handed out; own ID space, never reused
+	waves       []shockwave           // shockwaves under way, by ID (shockwave.go)
+	nextWaveID  protocol.WaveID
 
 	Wrecks    []Wreck                             // sorted by ID (wreck.go, R6)
 	wreckNews [maxTeams + 1]bool                  // per viewer: wreckList is out of date
@@ -165,6 +167,7 @@ type World struct {
 
 	gameOver     bool              // at most one player left (gameover.go); commands are ignored from then on
 	winner       protocol.PlayerID // the survivor; 0 = draw (or not over)
+	inDoubt      bool              // the game is over unless a shockwave gets the last commander too (gameover.go)
 	gameOverTick uint64            // Tick() right after the Step that ended the game
 
 	pathRequests uint64                  // A* searches run so far (movement.go); stats and tests only
@@ -286,7 +289,8 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateEconomy      economy.go   Lane B
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
-//	updateBlasts       special.go   death explosions of units with Health <= 0 (R3)
+//	  updateWaves      shockwave.go first in it: the shockwaves of big explosions run on
+//	updateBlasts       shockwave.go death explosions of units with Health <= 0 (R3)
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
 //	updateGameOver     gameover.go  dead commanders eliminate their owner; last one standing wins
 //	updateBodies       bodies.go    after tick++: orbits from the tick, other bodies integrate Vel
@@ -320,7 +324,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateProjectiles()
 	w.landThrown()
 	w.updateLifetimes()
-	w.updateBlasts() // special.go: what dies with a bang takes others along
+	w.updateBlasts() // shockwave.go: what dies with a bang takes others along
 	w.removeDead()
 	w.updateGameOver()
 	w.updateShotRates()

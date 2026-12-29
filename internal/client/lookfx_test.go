@@ -61,6 +61,9 @@ func (f *lookFX) alive(r fxRank) int {
 	return n
 }
 
+// nukeReach is about what a missile's blast reaches.
+const nukeReach = 165.0
+
 // A nuclear missile, a commander and a titan go up in full however much is
 // going on around them, and the units that a missile kills don't take its room.
 func TestBigBlastsShowInCrowds(t *testing.T) {
@@ -108,7 +111,7 @@ func TestManyBlastsAtOnce(t *testing.T) {
 		for i := range 40 {
 			was := f.ranks[rankBlast]
 			f.blast(1, fxSpot, 60, 500, fxSpot.Norm())
-			if got := f.ranks[rankBlast] - was; got < 5 {
+			if got := f.ranks[rankBlast] - was; got < 3 { // its shockwave comes on top
 				t.Fatalf("%v: titan %d of 40 gets only %d puffs", q, i+1, got)
 			}
 		}

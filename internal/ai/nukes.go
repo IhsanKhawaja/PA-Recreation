@@ -21,9 +21,9 @@ import (
 const (
 	siloIncome  = 180.0     // metal per second to spend before a silo
 	siloAfter   = 10 * 1200 // and never before this tick, however rich the start (10 minutes)
-	nukeFull    = 120.0     // what stands this close to where it lands is gone
-	nukeFriend  = 170.0     // and own things this close count as lost
-	nukeOwn     = 220.0     // the AI's commander has to be this far away
+	nukeFull    = 132.0     // what stands this close to where it lands is gone
+	nukeFriend  = 187.0     // and own things this close count as lost
+	nukeOwn     = 242.0     // the AI's commander has to be this far away
 	nukeWorth   = 9000.0    // metal a launch has to take
 	nukePrize   = 60000.0   // an enemy commander, in sight or seen within nukeFresh
 	nukeStale   = 12000.0   // ... or where it was last seen

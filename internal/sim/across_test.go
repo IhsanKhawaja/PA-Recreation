@@ -124,7 +124,7 @@ func TestIPBMCrosses(t *testing.T) {
 		last = pos
 		w.Step(nil)
 	}
-	w.Step(nil)
+	ride(w)
 	if len(order) != 3 || order[0] != 1 || order[1] != 0 || order[2] != MoonID {
 		t.Errorf("it passed bodies %v, want 1, 0 (space), %d", order, MoonID)
 	}

@@ -268,6 +268,22 @@ var stages = []struct {
 			}
 		}
 	}},
+	// The same from above: the shockwave runs through an army that is wider than it reaches.
+	{"shockwave", func(s *stage) {
+		a := s.put(defs.NukeLauncher, s.me, -520, 0, 0, 0)
+		s.arm(a, defs.NukeMissile)
+		for i := range 20 * 16 {
+			s.put([]protocol.DefID{defs.VehicleTank, defs.BotHeavy, defs.VehicleAssault, defs.BotRaider}[i%4], s.enemy, float64(i/20)*24-180, float64(i%20)*21-200, 400, 0)
+		}
+		s.order(protocol.CmdSpecial, s.me, 0, 0, a)
+		s.look(-265, 175, -150, 25, 10)
+		for range 60 * sim.TickRate {
+			s.play(1.0 / sim.TickRate)
+			if p := s.w.Projectiles; len(p) == 0 || p[0].ToAim-p[0].Age < 12 {
+				break
+			}
+		}
+	}},
 	// An IPBM from its silo to a base on the moon, with -moon (demoacross.go).
 	{"across", stageAcross},
 	// Skylances against satellites and Ballistas against a column (R9).
