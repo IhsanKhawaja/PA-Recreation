@@ -72,7 +72,7 @@ and an AI opponent.
   land, air and naval factories, an orbital launcher and laser satellites late game, and expands
   to the moon. Waves re-aim, retreat below half strength and merge, raid outlying extractors;
   the base defends itself per layer; fighters escort satellites and bombers.
-- **Client:** free camera (no pole limits; scroll onto a body in the solar-system view to focus it, tilt follows zoom), click and box select, right-click
+- **Client:** orbit camera (north up, or free over the poles; scroll onto a body in the solar-system view to focus it, tilt follows zoom), click and box select, right-click
   move/attack/assist/rally, attack-move, build menu with placement ghost, factory panel with
   per-factory progress, resource bar, instanced rendering per chassis, health/build bars, shot
   streaks, death flashes, off-screen body markers and a landing preview for landers.
@@ -105,15 +105,21 @@ and an AI opponent.
 | S | Stop |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
-| Arrow keys | Orbit camera |
+| W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
+| Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it |
+| 1 to 0 | Select that group |
+| Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
+| Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
+| F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
+| Arrow keys | Orbit camera. North stays up and the poles are as far as it goes, unless Settings > General > Keep north up is off |
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Left-click an alert banner | Turn the camera to where it happened |
 | Tab or arrows, Enter | Main menu: choose and press a button |
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Enter, Tab,
-arrows) can be rebound in Esc > Settings > Controls. Settings are saved to
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Enter, Tab, F1,
+arrows, W for Repeat) can be rebound in Esc > Settings > Controls. Settings are saved to
 `<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people

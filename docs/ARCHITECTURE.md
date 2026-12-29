@@ -137,13 +137,16 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   **Lanes may add fields to `Unit`, `Order` or `Def`, never rename or remove them.**
 - **Commands → orders** (`applyCommands`, shared): a command is ignored unless the player is alive
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
-  enemy. Build must be in the unit's `Builds` and pass `CanPlace` (the order stores the snapped site). Queue/Cancel
+  enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site). Where only an enemy
+  structure is in the way that the player has never seen, the order stands: refusing it would give the enemy away. The builder drops it
+  as soon as its side sees the structure, and the client says why (`siteTaken` in `alerts.go`). Queue/Cancel
   apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
   orders but not a factory queue. `CmdQueueUnit` always appends to the back of the factory queue and ignores
   `Append` (the usual RTS behavior; decided in T10, so `Append=false` does *not* replace the queue). `CmdAssist`
   (T10) goes to mobile builders and targets an own structure on the same body: unfinished → an `OrderBuild` with
   `Target` already set (it joins that build), finished factory → an `OrderAssist`. `CmdSetRally` (T10) goes to
-  structures that build units (finished or not) and sets `Unit.Rally`; zero `Pos` clears it.
+  structures that build units (finished or not) and sets `Unit.Rally`; zero `Pos` clears it. `CmdRepeat` goes to the same: with
+  it on, what a factory finishes goes to the back of its queue again (PA's continuous build).
   `CmdFollow` (P1) gives a mobile unit an `OrderFollow` on another own unit on the same body (follow.go).
   `CmdDeleteStructures` (P1) sets an own structure's health to 0 with no killer; `applyCommands` then runs
   `removeDead` at once, so a deleted construction site can't grow back this tick. No refund; it counts in `Lost`.
@@ -823,7 +826,7 @@ that vanish next to a fogged cell get no death/impact flash (`fogHidden`): they 
 **Frame loop (`App.Run`).** Window with MSAA and vsync, a 60 FPS target, clip planes 1..20000 (raylib's
 default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first (MSAA, vsync, FPS cap, window size and fullscreen
 come from the player's settings since U1). Each frame:
-- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab and Settings key capture and leaves the rest for `handleInput`;
+- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab, F1, the number row and Settings key capture and leaves the rest for `handleInput`;
 - unless the pause menu is open, add the frame time to an accumulator and take fixed `1/TickRate` sim steps
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
@@ -1065,6 +1068,10 @@ V2 order markers and V3 holograms are meant to reuse them.
   gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
   `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
   controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
+- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it) and camera spots (Shift
+  saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
+  hear of them, and `swapGame` and `restart` clear them.
+- **An armed order given with Shift** stays armed until Shift comes up (`inputState.orderGiven`, `shiftUp`).
 - **Resource bar** (top center): stored/capacity, income and demand, and "LOW METAL: builds at N%" when
   `efficiency` (same formula as `sim/econ`) is below 1.
 - UI rows swallow clicks, so they never reach selection or orders.
@@ -1155,6 +1162,8 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
 speed scales with altitude, and pitch is clamped to ±83°. **Letter keys are never camera controls.**
 - **Focus body (T7a):** `App.focus` starts on the body of the local player's first unit (`Config.Focus` /
   `-focus N` overrides it). **Tab** cycles through the snapshot's bodies; Tab was unused, letters are hotkeys and the arrows are the camera.
+  With Settings > General > Keep north up (the default) the planet camera turns with `OrbitCamera.Turn`: along parallels, up to the poles,
+  and `Level` takes any roll out. Without it, `Orbit` is a trackball that crosses the poles upside down. F1 is `App.resetView`.
   The camera target follows the focused body's interpolated position every frame. `OrbitCamera.Reframe` keeps the
   distance as a ratio of the body radius and resets the zoom limits.
 - Ground picking (`updateHover`), unit hover (`pickUnit`) and click/box selection (`hideOtherBodies` after
