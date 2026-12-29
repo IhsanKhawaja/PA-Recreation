@@ -1,0 +1,175 @@
+# Builds the downloads for Mac, Windows and Linux, starts each of them, and
+# checks that all of them play the same match. Then it puts them on a DRAFT
+# release, which only people who can write to this repository see. Publishing
+# is a person's click on GitHub; that also makes the version's tag.
+#
+# To make a release: Actions > Release > Run workflow, with the version. It runs
+# only by hand, because GitHub mails about every run that fails.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, like 0.3.0
+        required: true
+      draft:
+        description: Make the draft release (off = only build and try the downloads)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac, on: macos-15-intel } # builds the app for both kinds of Mac
+          - { system: windows, on: windows-2025 }
+          - { system: linux, on: ubuntu-22.04 } # the oldest: a build runs on its C library and newer ones
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the Mac app counts commits
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+      - if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1-mesa-dev libegl1-mesa-dev libgbm-dev libdrm-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libxext-dev libwayland-dev libxkbcommon-dev
+      - if: matrix.system == 'windows' # these machines have no graphics card: Mesa draws in software, for the trial only
+        run: |
+          /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
+          echo 'MESA=/c/msys64/ucrt64/bin' >>"$GITHUB_ENV"
+          echo 'GALLIUM_DRIVER=llvmpipe' >>"$GITHUB_ENV" # its own choice, Direct3D without a card, gives up while loading
+      - name: Build
+        run: scripts/release.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-${{ matrix.system }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+      - name: Same match on every system
+        run: |
+          go run ./cmd/netbench -check | tee "same-${{ matrix.system }}.txt"
+          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a "same-${{ matrix.system }}.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: same-${{ matrix.system }}
+          path: same-*.txt
+      - name: Try the download
+        timeout-minutes: 25
+        run: ${{ matrix.system == 'linux' && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} scripts/release/try.sh dist/Orbitfall-*-${{ matrix.system }}.* pictures
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.system }}
+          path: pictures
+
+  # The build above tried the Mac app on Intel. GitHub sometimes has no free Mac
+  # with Apple silicon and gives up after 15 minutes: then this one is missing,
+  # the job "same" says so, and somebody should start the app on such a Mac.
+  apple-silicon:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: download-mac
+          path: dist
+      - name: Same match on every system
+        run: |
+          go run ./cmd/netbench -check | tee same-apple-silicon.txt
+          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a same-apple-silicon.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: same-apple-silicon
+          path: same-*.txt
+      - name: Try the download
+        timeout-minutes: 25
+        run: scripts/release/try.sh dist/Orbitfall-*-mac.zip pictures
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-apple-silicon
+          path: pictures
+
+  same:
+    needs: [build, apple-silicon]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.apple-silicon.result != 'failure' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: same-*
+          merge-multiple: true
+      - run: |
+          head same-*.txt
+          [ -e same-apple-silicon.txt ] || echo "::warning::Not tried on Apple silicon: GitHub had no such Mac free"
+          [ "$(ls same-{mac,windows,linux}.txt | wc -l)" = 3 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pictures-*
+          path: pictures
+      - name: And it looks the same
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          for system in mac apple-silicon windows; do
+            [ -d pictures/pictures-$system ] || continue
+            for scene in menu battle; do # the menu's planet turns with the clock, a black picture is 0.3 away
+              identify -format '%f %wx%h\n' "pictures/pictures-$system/$scene.png"
+              # On a Mac's sharp display the picture has twice the pixels.
+              convert "pictures/pictures-$system/$scene.png" -resize '1280x800!' "$system-$scene.png"
+              off=$(compare -metric RMSE "pictures/pictures-linux/$scene.png" "$system-$scene.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
+              echo "$system, $scene: $off away from Linux's picture"
+              awk "BEGIN { exit !($off < 0.25) }"
+            done
+          done
+
+  draft:
+    if: ${{ !cancelled() && inputs.draft && needs.same.result == 'success' }}
+    needs: same
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: download-*
+          merge-multiple: true
+          path: dist
+      - name: Draft release
+        run: |
+          state=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case $state in
+          false) echo "v$VERSION is published already: take a new version" >&2; exit 1 ;;
+          true) # a second run replaces the files and keeps the text
+            gh release upload "v$VERSION" dist/* --clobber
+            gh release edit "v$VERSION" --draft --target "$GITHUB_SHA" ;;
+          none) gh release create "v$VERSION" dist/* --draft --target "$GITHUB_SHA" --title "Orbitfall $VERSION" --notes "Built from $GITHUB_SHA. Text to come." ;;
+          esac
+          gh release view "v$VERSION" --json name,isDraft,assets --jq '.name, .isDraft, (.assets[] | "\(.name) \(.size)")'

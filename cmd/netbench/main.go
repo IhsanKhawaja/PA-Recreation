@@ -13,7 +13,8 @@
 //	go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF
 //
 // With -point public they use the public relays, or with -point wss://... those.
-// -relays only tries which public relays work.
+// -relays only tries which public relays work, and -check prints what two copies
+// compare before a match: copies that print the same can play together.
 //
 // -lag, -jitter and -slow make this copy's connection or computer worse,
 // -leave makes it go away in the middle, and -horde plays the battles the
@@ -47,6 +48,7 @@ var (
 	joinAt    = flag.String("join", "", "join the match at this address, or with -point the one with this code")
 	point     = flag.String("point", "", "meet by a join code: from the meeting point at this address, with \"public\" from the public relays, or from relays at wss://...")
 	tryRelays = flag.Bool("relays", false, "only try the public relays")
+	showCheck = flag.Bool("check", false, "only print what copies of the game compare before a match")
 	stun      = flag.String("stun", "", "with -point: STUN servers, separated by commas (default: public ones)")
 	only      = flag.String("only", "", `with -point: connect only this way, "direct" or "relayed"`)
 	name      = flag.String("name", "", "this player's name")
@@ -106,6 +108,10 @@ func main() {
 	flag.Parse()
 	if *tryRelays {
 		relays()
+		return
+	}
+	if *showCheck {
+		fmt.Println(netmatch.Check())
 		return
 	}
 	if *joinAt == "" && *hostAt == "" && *point == "" || *joinAt != "" && *hostAt != "" {

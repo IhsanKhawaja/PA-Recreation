@@ -461,7 +461,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [ ] Final DEVLOG reflection
 - [x] Mac app: `scripts/macapp.sh` builds `dist/Orbitfall.app` (Info.plist, ad hoc signature) and installs it to `~/Applications` (README "Mac app").
   - [x] Follow-up: no app icon yet (Finder shows the generic one). An `.icns` drawn from a team-colored planet with `iconutil` would fit the primitive-shapes art. *Done: `cmd/appicon` draws it in Go and `scripts/macapp.sh` puts it in the app.*
-  - [ ] Follow-up: the build is native arch only; a universal (arm64 + amd64) app would need a cross cgo build and `lipo`.
+  - [x] Follow-up: the build is native arch only; a universal (arm64 + amd64) app would need a cross cgo build and `lipo`. *Done: `--universal`, used for the downloads.*
+- [x] Downloads for Mac, Windows and Linux: `.github/workflows/release.yml` builds and tries them and makes a draft release (README "Releases").
+  - [ ] Follow-up: the downloads aren't signed. Apple's and Microsoft's warnings would go away with paid certificates.
+  - [ ] Follow-up: the game doesn't show its version anywhere, though everybody in a match needs the same one.
 
 - **Round 6 feedback** (Ihsan, 2026-12-03):
   - [x] **L3: lights tuning + sun highlight -5%** 👁. Light peak 0.1375 -> 0.066 (12% of the original 0.55), radius +25% (4 -> 5 tiles units, 7 -> 8.75 structures), lights fade out as local direct sunlight goes 0 -> 50% (off at >= 50%), sun-lit shader term x0.95.

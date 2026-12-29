@@ -1,0 +1,14 @@
+Orbitfall @VERSION@ for Mac (macOS 13 or newer, Apple silicon and Intel)
+
+1. Drag Orbitfall into your Applications folder and open it.
+2. macOS says that it can't check the app, because it isn't signed by Apple. Click Done.
+3. Open System Settings > Privacy & Security, scroll down and click Open Anyway beside Orbitfall. Confirm with Open Anyway.
+
+You only do this once. On macOS 13 and 14 it is shorter: hold Control, click the app, choose Open, then Open again.
+
+In your first match with other people, macOS asks whether Orbitfall may accept connections and find devices in your
+network. Say yes, or nobody can join you. Everybody in a match needs the same version of the game.
+
+Settings are kept in ~/Library/Application Support/orbitfall. To remove the game, delete the app and that folder.
+
+Controls, source code and newer versions: https://github.com/IhsanKhawaja/PA-Recreation

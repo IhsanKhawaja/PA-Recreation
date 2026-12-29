@@ -169,12 +169,23 @@ open ~/Applications/Orbitfall.app
 Builds `./cmd/game` for this Mac's architecture into `dist/Orbitfall.app` with an `Info.plist`
 (name Orbitfall, bundle ID `io.github.ihsankhawaja.orbitfall`, high-resolution display on,
 version `0.1.<commit count>`, the commit hash under `OrbitfallCommit`), signs it ad hoc
-(`codesign --sign -`, fine for this Mac, not for distribution) and copies it to
+(`codesign --sign -`; on other Macs people have to allow the app first) and copies it to
 `~/Applications`, replacing any older copy, so Launchpad, Spotlight and `open` list it. Uses only
 Go and tools that ship with macOS. The app behaves like `go run ./cmd/game`: it opens on the main
 menu and uses the same settings file. Flags pass through `open`, e.g.
 `open ~/Applications/Orbitfall.app --args -mute`. Rerun the script after pulling to update the
-installed app.
+installed app. `--universal` builds for Apple silicon and Intel in one, as the downloads are.
+
+### Releases (`.github/workflows/release.yml`)
+
+**Actions > Release > Run workflow**, with a version like `0.3.0`, builds the downloads for Mac, Windows and Linux on
+GitHub's machines, starts each of them, checks that all systems play the same match to the bit, and puts them on a
+**draft** release. Publishing that draft on the Releases page is a person's click, and makes the version's tag.
+
+```sh
+scripts/release.sh 0.3.0                                          # only the download for this system, into dist/
+scripts/release/try.sh dist/Orbitfall-0.3.0-linux.tar.gz pictures # does it start?
+```
 
 ### Flags (`cmd/game`)
 
@@ -289,7 +300,7 @@ go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF      # with tha
 | `internal/client/lookgen/` | Makes the models, textures and ground |
 | `internal/netplay/`, `netmatch/`, `connect/`, `nostr/`, `meet/` | Multiplayer: the shared clock and orders, the match, connections and join codes |
 | `internal/horde/` | The big battles of the speed test |
-| `scripts/` | The Mac app |
+| `scripts/` | The Mac app and the downloads |
 | `docs/` | Architecture, task list, development log, workflow, pictures |
 
 Data flow: client sends `[]protocol.Command` to `sim.Step()`, which produces a

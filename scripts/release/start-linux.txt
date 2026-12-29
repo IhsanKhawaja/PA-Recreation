@@ -1,0 +1,16 @@
+Orbitfall @VERSION@ for Linux (64-bit Intel or AMD, with a desktop on X11 or Wayland)
+
+Unpack the archive and start orbitfall in it:
+
+    tar -xzf Orbitfall-@VERSION@-linux.tar.gz
+    ./Orbitfall-@VERSION@-linux/orbitfall
+
+It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and anything later) and a graphics driver with
+OpenGL 3.3.
+
+For matches in your own network, a firewall has to let TCP port 27911 in. Everybody in a match needs the same version of
+the game.
+
+Settings are kept in ~/.config/orbitfall. To remove the game, delete its folder and that one.
+
+Controls, source code and newer versions: https://github.com/IhsanKhawaja/PA-Recreation
