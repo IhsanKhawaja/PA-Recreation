@@ -178,6 +178,11 @@ func (a *App) useSaved(m *savedMatch, key int) {
 		l.note = sentence(errNoMatch)
 		return
 	}
+	other := a.cfg.OnlineCheck != nil && r.about.Check != a.cfg.OnlineCheck()
+	if key == 0 && other { // no need to play it up to see that
+		l.note = sentence(errOtherVersion)
+		return
+	}
 	if key == 0 {
 		s, td := a.cfg.NewGame(st)
 		l.busy, l.of = goOn(s, td, st, r), m.Ticks
@@ -186,7 +191,11 @@ func (a *App) useSaved(m *savedMatch, key int) {
 	s, td := a.cfg.Replay(st, m.Players)
 	localPlayer = m.You
 	nameOthers(m.Players)
-	a.loadGame(newReplay(s, r), td)
+	p := newReplay(s, r)
+	if other {
+		p.off.Store(1)
+	}
+	a.loadGame(p, td)
 	a.menu.reset(mmOff)
 	a.resetMenuView()
 	a.startView(false)
