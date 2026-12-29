@@ -519,6 +519,14 @@ const (
 	airCruise = 31.5 // AT2: 45% of the old 70, matching the lowered atmosphere layers
 )
 
+// Where the unit cannon's barrel tips, above the ground, and how long it is from
+// there to the muzzle; and how far up it rests. Match them to its model (lookgen.UnitCannon).
+const (
+	CannonPivot  = 0.96 * 16
+	CannonBarrel = 1.62 * 16
+	CannonRaised = 54.5 * math.Pi / 180
+)
+
 // AirCruise is the standard air def's CruiseAltitude. On a body with an
 // atmosphere (AT1) the sim scales every air def's CruiseAltitude by
 // (body air altitude / AirCruise); on an airless body it is used as is.

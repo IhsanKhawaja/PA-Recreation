@@ -675,7 +675,7 @@ Read on palobby.com, 2026-12-29.
 |---|---|---|---|---|---|---|
 | Mine | `land_mine` | Mine | 20 | 5 | 1,000 within 15 when an enemy comes within 5; seen only by Skimmers (200), Welders and Overhaulers (100), Bosuns (150) | full damage within 8, sees 6 instead of 2; on land only |
 | Slinger | `unit_lobber` | Lob | 1,200 | 1,000 | nine Scrappers, one every 0.2 s, then 33 s to reload; range 340; 50 metal each | lands within 12 of its aim |
-| Unit Cannon | `unit_cannon` | Unit Cannon | 5,600 | 18,000 | makes bots at 45 metal a second, holds 16, throws three a second to its rally point on any planet or moon | bots only; PA charges 1 metal a throw |
+| Unit Cannon | `unit_cannon` | Unit Cannon | 5,600 | 18,000 | makes bots at 45 metal a second, holds 16, turns its barrel to its rally point on any planet or moon (30° a second, up 15° a second) and throws three a second there | bots only; PA charges 1 metal a throw |
 
 ### Missiles (R8)
 

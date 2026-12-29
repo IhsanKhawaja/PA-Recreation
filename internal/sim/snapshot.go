@@ -114,6 +114,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		if u.combat.unaimed == 0 && (viewer == 0 || u.Owner == viewer || us.WeaponTarget != 0) {
 			us.Aim = u.combat.aim
 		}
+		if u.Def.Holds > 0 {
+			us.Aim, _ = u.muzzle() // its barrel is there for all to see
+		}
 		if viewer == 0 || u.Owner == viewer { // intentions: own units only
 			start := len(orders)
 			orders = w.appendOrderStates(orders, u, viewer)
@@ -490,6 +493,8 @@ func (w *World) Hash() uint64 {
 		}
 		if u.Def.Holds > 0 { // throw.go
 			u64(uint64(u.rallyBody)<<32 | uint64(uint32(u.reload)))
+			vec(u.barrel.dir)
+			f64(u.barrel.up)
 			for _, d := range u.stock {
 				str(string(d))
 			}

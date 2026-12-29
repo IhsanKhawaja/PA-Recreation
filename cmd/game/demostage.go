@@ -26,6 +26,7 @@ var (
 	paradeFlag = flag.String("demo-parade", "commander", "with -demo-stage parade: the def IDs to show, separated by commas")
 	stageNight = flag.Bool("demo-stage-night", false, "with -demo-stage: the scene lies on the night side")
 	paradeTurn = flag.Float64("demo-parade-turn", 15, "with -demo-stage parade: degrees the camera stands to the left of straight ahead (180: from behind)")
+	paradeFar  = flag.Float64("demo-parade-far", 1, "with -demo-stage parade: how many times as far away the camera stands")
 	paradeTilt = flag.Float64("demo-parade-tilt", 0, "with -demo-stage parade: how many degrees the camera looks down, 0 = from low down")
 )
 
@@ -605,6 +606,10 @@ var stages = []struct {
 		s.look(-96, 50, 62, 40, 4)
 		s.play(2.4)
 	}},
+	// A unit cannon close up: bots go down its hatch, the barrel comes round, and
+	// off they go. "landing" is where they come down.
+	{"battery", func(s *stage) { battery(s, false) }},
+	{"landing", func(s *stage) { battery(s, true) }},
 	// A base in orbit: a factory at work, a fabricator putting up a platform,
 	// power and radar, and the warships that keep a raid away.
 	{"orbit", func(s *stage) {
@@ -757,12 +762,13 @@ func parade(s *stage) {
 		}
 	}
 	k := *paradeTurn * math.Pi / 180
-	d := max(1.15*mid, 2.6*tall) + 1.5*tall
+	d := (max(1.15*mid, 2.6*tall) + 1.5*tall) * *paradeFar
 	up := 1.1*tall + 0.35*d
 	if t := *paradeTilt * math.Pi / 180; t > 0 {
 		d, up = d*math.Cos(t), 3+d*math.Sin(t)
 	}
 	s.look(-d*math.Sin(k), up, -d*math.Cos(k), 0, 0)
+	s.raise((*paradeFar - 1) * tall)
 	switch t := s.w.Bodies[0].Terrain; defs.Get(protocol.DefID(ids[0])).Layer {
 	case protocol.LayerOrbital:
 		s.lift()

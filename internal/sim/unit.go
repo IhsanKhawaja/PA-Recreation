@@ -76,6 +76,7 @@ type Unit struct {
 	// the ticks until the next one.
 	rallyBody protocol.BodyID
 	stock     []protocol.DefID
+	barrel    barrel
 	reload    int32
 
 	// building is what this unit put build progress into this tick (P1, for

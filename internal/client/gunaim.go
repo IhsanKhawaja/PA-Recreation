@@ -20,6 +20,9 @@ func raisedRest(def protocol.DefID) float64 {
 		return r
 	}
 	if d := defs.Get(def); d != nil {
+		if d.Holds > 0 {
+			return defs.CannonRaised
+		}
 		return d.Weapon.Muzzle.Raised
 	}
 	return 0

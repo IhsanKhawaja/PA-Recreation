@@ -91,64 +91,131 @@ func Slinger(lod int) *Model {
 	return b.finish(aoRays(lod), 0.5)
 }
 
-// UnitCannon is a factory in the foot of a huge barrel that points at the sky.
+// CannonRest is how far up the unit cannon's barrel points at rest, degrees (defs.CannonRaised).
+const CannonRest = 54.5
+
+// UnitCannon is a howitzer big enough to load with bots: a stepped barrel with
+// a muzzle brake, a breech and recoil cylinders, on a mount that turns on a
+// round emplacement. The bots are put together on a pad on its rim.
 func UnitCannon(lod int) *Model {
-	b := newBuilder(lod, 0.009)
-	b.maxLen = 0.18
+	b := newBuilder(lod, 0.0085)
+	b.maxLen = 0.19
 	b.group = Body
-	b.plinth(1.04)
-	b.mat = armor
-	b.at(0, 0.04, 0, func() {
-		b.lathe(12, [2]float64{0.95, 0}, [2]float64{0.95, 0.12}, [2]float64{0.78, 0.24}, [2]float64{0.46, 0.3}, [2]float64{0, 0.3})
+	b.plinth(1.06)
+	b.mat = deck
+	b.at(0, 0.05, 0, func() {
+		b.lathe(12, [2]float64{1.0, 0}, [2]float64{1.0, 0.07}, [2]float64{0.97, 0.1}, [2]float64{0, 0.1})
 	})
-	b.round(6, func(i int) {
-		b.mat = paint // buttresses up to the barrel's collar
-		b.slab(-0.1, 0.1, [2]float64{0.3, 0.2}, [2]float64{0.98, 0.04}, [2]float64{0.98, 0.18}, [2]float64{0.52, 0.72}, [2]float64{0.3, 0.86})
-		if b.some() {
-			b.mat = hazard
-			b.box(0, 0.11, 0.985, 0.18, 0.06, 0.016)
-			b.mat = glow
-			b.with(move(V(0, 0.47, 0.745)).mul(rotX(-40.4)), func() { b.box(0, 0, 0, 0.04, 0.34, 0.014) })
+	b.mat = armor
+	b.at(0, 0.14, 0, func() {
+		b.lathe(24, [2]float64{0.7, 0}, [2]float64{0.66, 0.2}, [2]float64{0.62, 0.23}, [2]float64{0, 0.23})
+	})
+	b.mat = armor // the pad where a bot is put together, and a hatch to the breech
+	b.at(0, 0.145, 0.8, func() {
+		b.lathe(32, [2]float64{0.3, 0}, [2]float64{0.29, 0.025}, [2]float64{0, 0.025})
+	})
+	if b.some() {
+		b.mat = glowBuild
+		b.at(0, 0.152, 0.8, func() { b.lathe(32, [2]float64{0.225, 0.017}, [2]float64{0.24, 0.024}, [2]float64{0.255, 0.017}) })
+		b.stripes(0, 0.156, 1.02, 0.5, 0.012, 0.05, 8)
+	}
+	b.both(func() { b.with(move(V(0.47, 0.14, 0.76)), func() { b.padArm(-78) }) })
+	b.round(6, func(i int) { // buttresses that carry the recoil into the ground
+		if i == 0 {
+			return // the pad
 		}
-		b.with(rotY(30), func() {
-			if i%2 == 0 { // doors where the bots are put together
+		b.mat = paint
+		b.slab(-0.15, 0.15, [2]float64{0.56, 0.12}, [2]float64{1.06, 0.03}, [2]float64{1.06, 0.2}, [2]float64{0.84, 0.42}, [2]float64{0.7, 0.45}, [2]float64{0.56, 0.45})
+		if !b.some() {
+			return
+		}
+		b.mat = hazard
+		b.box(0, 0.115, 1.063, 0.28, 0.055, 0.016)
+		b.mat = glow
+		b.with(move(V(0, 0.315, 0.957)).mul(rotX(-45)), func() { b.box(0, 0, 0, 0.06, 0.2, 0.012) })
+		b.mat = armor
+		b.both(func() {
+			b.slab(0.15, 0.18, [2]float64{0.58, 0.1}, [2]float64{0.99, 0.08}, [2]float64{0.99, 0.17}, [2]float64{0.8, 0.35}, [2]float64{0.58, 0.35})
+		})
+		if i == 2 || i == 3 {
+			b.with(rotY(30), func() { // charges for the next shots
 				b.mat = dark
-				b.box(0, 0.24, 0.66, 0.4, 0.34, 0.34)
-				b.mat = paintDark
-				b.box(0, 0.43, 0.66, 0.46, 0.05, 0.4)
-				b.mat = glowBuild
-				b.box(0, 0.22, 0.835, 0.28, 0.2, 0.014)
-				b.with(move(V(0, 0.36, 0.84)).mul(rotX(140)), func() { b.emitter(0.022) })
-			} else if b.some() {
-				b.mat = dark
-				b.box(0, 0.22, 0.72, 0.34, 0.1, 0.24)
+				b.box(0, 0.18, 0.83, 0.42, 0.08, 0.18)
 				for k := -1; k <= 1; k++ {
-					b.at(0.11*float64(k), 0.27, 0.72, func() { b.shell(0.045, 0.22) })
+					b.at(0.13*float64(k), 0.21, 0.83, func() { b.shell(0.055, 0.25) })
 				}
+			})
+		}
+	})
+	b.group = Turret
+	b.mat = gunmetal
+	b.at(0, 0.37, 0, func() {
+		b.lathe(44, [2]float64{0.63, 0}, [2]float64{0.63, 0.05}, [2]float64{0.58, 0.08}, [2]float64{0, 0.08})
+		if b.some() {
+			b.mat = glow
+			b.band(44, 0.63, 0.013, 0.022, 0.005)
+		}
+	})
+	b.mat = paintDark
+	b.plan(0.45, 0.56, 0.95, 0, 0, sym([2]float64{0.34, 0.5}, [2]float64{0.58, 0.24}, [2]float64{0.58, -0.36}, [2]float64{0.38, -0.55})...)
+	const ty = 0.96 // the trunnions, right over the middle, so that it turns and tips about one point
+	b.both(func() {
+		b.mat = paint // cheeks
+		b.slab(0.38, 0.54, [2]float64{-0.46, 0.54}, [2]float64{0.42, 0.54}, [2]float64{0.38, 0.7}, [2]float64{0.17, 1.12}, [2]float64{-0.12, 1.16}, [2]float64{-0.44, 0.8})
+		b.mat = steel
+		b.cylX(28, 0.46, ty, 0, 0.15, 0.24)
+		if !b.some() {
+			return
+		}
+		b.mat = dark
+		b.cylX(28, 0.58, ty, 0, 0.095, 0.05)
+		b.mat = armor
+		b.slab(0.54, 0.575, [2]float64{-0.38, 0.56}, [2]float64{0.34, 0.56}, [2]float64{0.31, 0.68}, [2]float64{-0.36, 0.72})
+		b.mat = glow
+		b.box(0.578, 0.65, -0.02, 0.012, 0.026, 0.42)
+		b.mat = hazard
+		b.box(0.578, 0.595, -0.02, 0.012, 0.03, 0.56)
+		b.mat = copper // power to the breech
+		b.pipe(10, 0.024, V(0.46, 0.56, -0.47), V(0.46, 0.78, -0.48), V(0.3, 0.78, -0.42))
+		b.whip(0.46, 1.14, -0.12, 0.42)
+	})
+	b.group = Barrel
+	b.with(move(V(0, ty, 0)).mul(rotX(90-CannonRest)), func() { // +Y runs up the barrel, +Z under it
+		b.mat = dark // breech block and its lock
+		b.lathe(28, [2]float64{0, -0.5}, [2]float64{0.2, -0.5}, [2]float64{0.25, -0.46}, [2]float64{0.25, -0.4}, [2]float64{0.33, -0.38}, [2]float64{0.33, -0.18}, [2]float64{0.3, -0.16})
+		b.mat = paint // the cradle
+		b.box(0, 0.02, 0, 0.68, 0.4, 0.62)
+		b.mat = gunmetal
+		b.lathe(36, [2]float64{0.31, 0.2}, [2]float64{0.31, 0.44}, [2]float64{0.265, 0.5}, [2]float64{0.255, 0.92}, [2]float64{0.225, 0.98}, [2]float64{0.215, 1.34})
+		b.mat = dark // the muzzle brake, and a bore a bot fits in
+		b.lathe(36, [2]float64{0.215, 1.32}, [2]float64{0.32, 1.35}, [2]float64{0.32, 1.42}, [2]float64{0.235, 1.43}, [2]float64{0.235, 1.465}, [2]float64{0.32, 1.475}, [2]float64{0.32, 1.6}, [2]float64{0.3, 1.62},
+			[2]float64{0.185, 1.62}, [2]float64{0.175, 1.1}, [2]float64{0, 1.1})
+		b.muzzleAt(0, 1.62, 0)
+		if !b.some() {
+			return
+		}
+		b.mat = glowBuild // the charge, deep down
+		b.at(0, 1.105, 0, func() { b.disc(24, 0.12, 0.01) })
+		b.mat = paint
+		b.band(36, 0.31, 0.24, 0.09, 0.012)
+		b.band(36, 0.32, 1.5, 0.07, 0.008)
+		b.mat = hazard
+		b.band(36, 0.225, 1.05, 0.05, 0.006)
+		b.mat = glow
+		for i := range 4 {
+			b.band(36, 0.262, 0.54+0.09*float64(i), 0.026, 0.008)
+		}
+		b.both(func() { // recoil cylinders on top, their rods up to the barrel
+			b.mat = armor
+			b.rod(14, 0.062, V(0.17, -0.12, -0.36), V(0.17, 0.42, -0.36))
+			b.mat = steel
+			b.rod(12, 0.034, V(0.17, 0.42, -0.36), V(0.17, 0.86, -0.36))
+			b.mat = dark
+			b.box(0.17, 0.86, -0.3, 0.12, 0.07, 0.2)
+			for i := range 4 { // bolts of the breech
+				b.at(0.24-0.09*float64(i), -0.5, 0.12-0.1*float64(i%2), func() { b.disc(8, 0.03, 0.03) })
 			}
 		})
 	})
-	b.at(0, 0.3, 0, func() {
-		b.mat = gunmetal // the barrel, hollow at the top
-		b.lathe(32, [2]float64{0.38, 0}, [2]float64{0.36, 0.4}, [2]float64{0.3, 0.5}, [2]float64{0.27, 1.18}, [2]float64{0.34, 1.22}, [2]float64{0.34, 1.36}, [2]float64{0.24, 1.36}, [2]float64{0.22, 1.1}, [2]float64{0, 1.1})
-		b.mat = paint
-		b.band(32, 0.375, 0.3, 0.12, 0.012)
-		b.band(32, 0.34, 1.25, 0.08, 0.012)
-		b.mat = glow
-		for i := range 4 {
-			b.band(32, 0.302-0.007*float64(i), 0.54+0.16*float64(i), 0.03, 0.006)
-		}
-	})
-	if b.some() {
-		b.round(3, func(int) { // pistons along the barrel
-			b.with(rotY(60), func() {
-				b.mat = steel
-				b.rod(12, 0.036, V(0, 0.72, 0.42), V(0, 1.44, 0.31))
-				b.mat = armor
-				b.rod(12, 0.055, V(0, 0.6, 0.44), V(0, 1.04, 0.38))
-			})
-		})
-		b.whip(0.6, 0.3, -0.5, 0.5)
-	}
 	return b.finish(aoRays(lod), 0.5)
 }

@@ -1963,3 +1963,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Leaving is only a picture. The unit is drawn a little behind its real place and catches up, so nothing changed in the simulation and matches play out as before.
 - **What went wrong:** The next hologram first grew inside the unit that was still on the pad; it now waits until the pad is clear.
 - **How I steered / corrected the agent:** Ihsan's words: "For each factory add a rising hologram of the unit as is being built, then have the unit walk out of the factory animation."
+
+## 2026-12-29 11:10 — The unit cannon becomes a cannon
+- **Session/branch:** units/cannon
+- **What was built:** A new model: a howitzer with a stepped barrel, a muzzle brake, a breech and recoil cylinders on a mount that turns. It swings round to its rally point (30 degrees a second, and 15 up and down, as in Planetary Annihilation), throws units out of its muzzle along the barrel, recoils, and kicks up fire, smoke and dust. Bots are put together on a pad on its rim and go down a hatch.
+- **What worked:** The barrel is raised to the slope at which the throw's arc begins, so the bots really fly where it points, near or far.
+- **What went wrong:** The recoil and the muzzle flash of guns that rest pointing up went straight ahead instead of along the barrel; that is now right for all of them.
+- **How I steered / corrected the agent:** Ihsan's words: "change the unit cannon to be more cannon like."

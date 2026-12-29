@@ -30,6 +30,7 @@
 ## Ihsan's changes of 2026-12-29
 - [x] 1: factories show a rising hologram of what they make, and the finished unit leaves through the gate 🔒👁 (`client/assembly.go`,
   `UnitState.Making` and `Made`; `-demo-stage works` and `docks`).
+- [x] 5: the unit cannon is a cannon 👁: a howitzer that turns to its rally point, recoils and blasts bots out of its muzzle (`-demo-stage battery`, `landing`).
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window

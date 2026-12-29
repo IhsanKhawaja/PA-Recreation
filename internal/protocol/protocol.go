@@ -463,7 +463,8 @@ type UnitState struct {
 	// the path its shots set off on, so up for a shell that is lobbed and ahead
 	// of a target that moves. A turret takes time to come round to it. Zero for a
 	// gun at rest, and for an enemy's whose target the viewer can't see; an own
-	// unit's is there whatever it fires at.
+	// unit's is there whatever it fires at. A unit cannon's barrel is there for
+	// everybody who sees it.
 	Aim mathx.Vec3
 
 	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this

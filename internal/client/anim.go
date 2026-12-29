@@ -119,6 +119,7 @@ var modelRigs = map[protocol.DefID][]rigOverride{
 	"orbital_fighter": {{group: grpBarrel, pivot: v(0, 0.32, 0.42), axis: v(1, 0, 0)}},
 	"fighter":         {{group: grpBarrel, pivot: v(0, 0.48, 0.28), axis: v(1, 0, 0)}},
 	"missile_tower":   {{group: grpBarrel, pivot: v(0, 1.02, 0), axis: v(1, 0, 0)}},
+	"unit_cannon":     {{group: grpBarrel, pivot: v(0, 0.96, 0), axis: v(1, 0, 0)}, {group: grpTurret, pivot: v(0, 0.38, 0), axis: v(0, 1, 0)}},
 }
 
 // defaultRig derives a group's pivot and axis from its bounds: legs swing

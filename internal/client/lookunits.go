@@ -317,7 +317,11 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 		step -= math.Floor(step)
 		return f, g == lookgen.Belt+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
 	case lookGroups[g].isBarrel() && pose.kick: // back the way it points at rest
-		f = f.then(translate(gunRest(modelOf(u.def, 0), lookGroups[g], raisedRest(u.def)).Scale(0.7 * pose.recoil.T.Y)))
+		k := 0.7 * pose.recoil.T.Y
+		if u.def == "unit_cannon" {
+			k *= 1.6
+		}
+		f = f.then(translate(gunRest(modelOf(u.def, 0), lookGroups[g], raisedRest(u.def)).Scale(k)))
 	}
 	return f, true
 }

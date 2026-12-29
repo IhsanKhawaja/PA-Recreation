@@ -863,7 +863,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	r.casts = newSunMaps(sunDirAt(sunPosition(a.curr), r.focus), a.bodyPos(a.focus, alpha), r.focus, r.dist)
 	a.perf.lap(perfRest)
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
-	r.queueMaking(a, mvec(cam.Position), float64(rl.GetScreenHeight()))
+	r.queueMaking(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha)
 	for _, k := range a.wrecksInView(alpha) { // the shader's soot does the rest
 		r.queue(a.wrecks.asUnit(a, k, a.bodyPos(a.focus, alpha)), nil, true, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}

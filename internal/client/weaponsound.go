@@ -33,6 +33,8 @@ func fireSound(s shotInfo, special bool) (sfxID, float64) {
 		return sfxLance, gain
 	case shotBomb:
 		return sfxBomb, gain
+	case shotUnit:
+		return sfxCannon, 1
 	case shotMortar:
 		return sfxMortar, gain
 	case shotFire:

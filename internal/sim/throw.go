@@ -12,8 +12,8 @@ import (
 //
 // The unit cannon (Def.Holds) is a factory that keeps what it makes and throws
 // it to its rally point, which may be on another planet or moon: the last one
-// made waits in it until there is a rally point and it has reloaded. Without
-// one it stops making more once it is full.
+// made waits in it until there is a rally point, the barrel points that way and
+// it has reloaded. Without one it stops making more once it is full.
 //
 // The Lob (Weapon.Throws) is a turret whose shells are units.
 //
@@ -30,7 +30,57 @@ const (
 	// landWithin is how far from where a unit would have come down in the sea or
 	// on a cliff it still finds ground to stand on.
 	landWithin = 40.0
+	// barrelTurn and barrelTilt are how fast the cannon's barrel comes round and
+	// up, radians per tick (PA: 30 and 15 degrees a second).
+	barrelTurn = 30 * math.Pi / 180 / TickRate
+	barrelTilt = 15 * math.Pi / 180 / TickRate
+	// barrelRest is how far up it points before it is first used, and barrelUp
+	// for a throw to another body, and barrelLow the least.
+	barrelRest = defs.CannonRaised
+	barrelLow  = 30 * math.Pi / 180
+	barrelUp   = 86 * math.Pi / 180
 )
+
+// barrel is where a unit cannon points.
+type barrel struct {
+	dir mathx.Vec3 // along the ground, unit length; zero = as it was built
+	up  float64    // radians above that
+}
+
+// muzzle is the way the barrel of u points, unit length, and where its muzzle is.
+func (u *Unit) muzzle() (dir, at mathx.Vec3) {
+	up := u.Pos.Norm()
+	b := u.barrel
+	if b.dir == (mathx.Vec3{}) {
+		b = barrel{u.bodyFacing(up), barrelRest}
+	}
+	dir = b.dir.Scale(mathx.Cos(b.up)).Add(up.Scale(mathx.Sin(b.up)))
+	return dir, u.Pos.Add(up.Scale(defs.CannonPivot)).Add(dir.Scale(defs.CannonBarrel))
+}
+
+// lay turns the barrel of u one tick toward where its throws leave for its rally
+// point, and reports whether it is there.
+func (w *World) lay(u *Unit) bool {
+	up := u.Pos.Norm()
+	if u.barrel.dir == (mathx.Vec3{}) {
+		u.barrel = barrel{u.bodyFacing(up), barrelRest}
+	}
+	want := barrel{u.barrel.dir, barrelUp}
+	if u.rallyBody == u.Body {
+		if to := u.Rally.Sub(u.Pos).ProjectOnPlane(up).Norm(); to != (mathx.Vec3{}) {
+			want.dir = to
+		}
+		// The slope at which the throw begins: up its arc (Projectile.climb), less
+		// what the muzzle is higher than the ground it comes down on.
+		const high, ahead = defs.CannonPivot + 0.8*defs.CannonBarrel, 0.6 * defs.CannonBarrel
+		rise := float64(4*throwArc*u.Rally.Sub(u.Pos).Len()) - high
+		over := float64(u.Pos.AngleTo(u.Rally)*u.Pos.Len()) - ahead
+		want.up = mathx.Clamp(mathx.Atan2(rise, math.Max(over, 1)), barrelLow, barrelUp)
+	}
+	u.barrel.dir = turnToward(up, u.barrel.dir, want.dir, barrelTurn)
+	u.barrel.up = approach(u.barrel.up, want.up, barrelTilt)
+	return u.barrel == want
+}
 
 // orderThrow handles CmdSetRally for unit cannon u.
 func (w *World) orderThrow(u *Unit, c protocol.Command) {
@@ -55,7 +105,10 @@ func (w *World) updateThrows() {
 		if u.reload > 0 {
 			u.reload--
 		}
-		if len(u.stock) == 0 || u.reload > 0 || u.off || u.Built < 1 || u.Health <= 0 || u.Rally == (mathx.Vec3{}) || w.Body(u.rallyBody) == nil {
+		if u.off || u.Built < 1 || u.Health <= 0 || u.Rally == (mathx.Vec3{}) || w.Body(u.rallyBody) == nil {
+			continue
+		}
+		if !w.lay(u) || len(u.stock) == 0 || u.reload > 0 {
 			continue
 		}
 		w.throw(u, u.stock[0])
@@ -68,10 +121,11 @@ func (w *World) throw(u *Unit, cargo protocol.DefID) {
 	up := u.Pos.Norm()
 	w.nextProjID++
 	from := w.Body(u.Body)
+	_, mouth := u.muzzle()
 	at := w.groundAt(u.rallyBody, scatter(u.Rally, throwSpread, w.nextProjID))
 	p := Projectile{
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Body: u.Body, Cargo: cargo,
-		Pos: u.Pos.Add(up.Scale(u.Def.Radius)), Aim: at, Speed: throwSpeed, Cell: u.Cell, From: u.Def,
+		Pos: mouth, Aim: at, Speed: throwSpeed, Cell: u.Cell, From: u.Def,
 	}
 	if u.rallyBody != u.Body {
 		p.To, p.Leg, p.Dest, p.Drift = u.rallyBody, legRise, at, w.rootBody(from).Vel
