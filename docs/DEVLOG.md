@@ -1863,3 +1863,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A hovering unit is a ship while it is over water and a land unit everywhere else, so everything that aims, collides or splashes already knew what to do with it.
 - **What went wrong:** The first picture was of a black planet: seven tests and four games shared the processor, and the game was stopped before it had drawn anything.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 08:00 — Something under the water
+- **Session/branch:** sim/subs (cloud thread)
+- **What was built:** Two submarines, two torpedo launchers, and torpedoes for the Sentinel and the Mauler.
+- **What worked:** Mines already were units that nobody sees without the right eyes. Submarines use the same code with sonar in place of the mine detector.
+- **What went wrong:** My tests for hovering ran on a planet of radius zero, because I left the size out of its settings, and they passed. The submarine's test crashed on the same planet and gave it away. Both use the standard planet now.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

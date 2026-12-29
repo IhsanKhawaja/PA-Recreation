@@ -58,6 +58,7 @@ const (
 	glyphWrench       // heals
 	glyphFactoryBotUp // a bot on its way up
 	glyphJam          // hides from radar
+	glyphTorpedo      // an arrow through a wave
 	glyphRank         // two chevrons: next after the commander
 	glyphQuestion     // fallback for defs without a table entry
 )
@@ -183,6 +184,10 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleFlak:     {shapeSquare, glyphArrow, true},
 	defs.VehicleNuke:     {shapeSquare, glyphBurst, true},
 	defs.BotAdjutant:     {Shape: shapeCircle, Glyph: glyphRank},
+	defs.NavalSub:        {Shape: shapeHull, Glyph: glyphTorpedo},
+	defs.NavalNukeSub:    {shapeHull, glyphDownArrow, true},
+	defs.TorpedoTower:    {Shape: shapeHexagon, Glyph: glyphTorpedo},
+	defs.AdvTorpedoTower: {shapeHexagon, glyphTorpedo, true},
 	defs.VehicleHover:    {Shape: shapeSquare, Glyph: glyphDotArc},
 	defs.NavalHover:      {shapeSquare, glyphDotArc, true},
 	defs.VehicleWard:     {shapeSquare, glyphUpChevron, true},

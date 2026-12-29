@@ -607,6 +607,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   with a map that is only used for lookups, never iterated, so the output order is deterministic.
 - **Heights:** two seeded Perlin fBm fields (low-frequency continents ×0.75, detail ×0.25),
   normalized to `Radius·(1 ± Relief)` with a default relief of 6%. Heights are absolute radii.
+- **Submarines** (`Def.Sub`, TT-12) are ships on the naval layer that only `Weapon.Torpedo` can target or hit (`canHit`,
+  `torpedoMask` in a projectile's `Layers`) and only `Weapon.Deep` splash reaches. `findsMine` decides who sees them, by
+  `Def.SonarRadius`. Torpedoes fly at sea level and end at the first land cell.
 - **Hovering units** (`Def.Hovers`, TT-11) move on their own graph, `nav.Hover`: land and any `Water`, cliffs excepted
   (`moves(def)` in `sim/unit.go` says which graph a unit is on). `Unit.settle` floats them at the higher of ground and sea and
   sets their `Layer` to naval over water and land elsewhere, so targets, collisions and splashes need no special case; ask

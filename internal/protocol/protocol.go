@@ -742,17 +742,20 @@ type DefInfo struct {
 	SpecialSplash      float64 // damage of a special shot, all of it splash
 	SpecialRadius      float64 // how far that reaches
 
-	Ammo         bool    // a missile: made in its launcher, never a unit on the map (R8)
-	Hovers       bool    // a land unit that crosses water and lava too; over water its state's Layer is LayerNaval
-	Holds        int     // unit cannons: how many units it holds; it throws them to its rally point, on any body
-	WeaponThrows DefID   // each shot becomes this unit where it lands
-	WeaponMetal  float64 // metal per shot
-	Hidden       bool    // a mine: enemies see it only close to one of their units that looks for mines
-	Magazine     int     // launchers: missiles it holds
-	Intercept    float64 // launchers: how far it shoots down enemy missiles
-	BlastDamage  float64 // damage of its death explosion
-	Production   Cost    // resources per second once finished
-	Storage      Cost    // storage capacity it adds once finished
+	Ammo          bool    // a missile: made in its launcher, never a unit on the map (R8)
+	Sub           bool    // a submarine: only torpedoes hit it
+	Torpedo       bool    // its weapon is a torpedo
+	SecondTorpedo bool    // its second weapon is
+	Hovers        bool    // a land unit that crosses water and lava too; over water its state's Layer is LayerNaval
+	Holds         int     // unit cannons: how many units it holds; it throws them to its rally point, on any body
+	WeaponThrows  DefID   // each shot becomes this unit where it lands
+	WeaponMetal   float64 // metal per shot
+	Hidden        bool    // a mine: enemies see it only close to one of their units that looks for mines
+	Magazine      int     // launchers: missiles it holds
+	Intercept     float64 // launchers: how far it shoots down enemy missiles
+	BlastDamage   float64 // damage of its death explosion
+	Production    Cost    // resources per second once finished
+	Storage       Cost    // storage capacity it adds once finished
 
 	// Second weapon: it fires by itself beside the main one. Zero = none.
 	SecondDamage float64   // damage of one hit

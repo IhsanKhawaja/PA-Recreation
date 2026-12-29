@@ -298,7 +298,7 @@ func validTarget(u, t *Unit) bool { return canHit(u, &u.Def.Weapon, t) }
 // canHit is validTarget for any of u's weapons.
 func canHit(u *Unit, wp *defs.Weapon, t *Unit) bool {
 	return t != nil && t != u && t.Owner != u.Owner && t.Health > 0 && t.Body == u.Body && t.Body != 0 &&
-		wp.TargetLayers.Has(t.Layer)
+		wp.TargetLayers.Has(t.Layer) && (!t.Def.Sub || wp.Torpedo)
 }
 
 // inRange reports whether t is within u's weapon range: 3D distance between
@@ -315,7 +315,7 @@ func reaches(u *Unit, wp *defs.Weapon, t *Unit) bool {
 // threat reports whether t can damage u: finished, armed, and one of its weapons
 // targets u's layer.
 func threat(u, t *Unit) bool {
-	return t.Built >= 1 && t.Def.Hits(u.Layer)
+	return t.Built >= 1 && t.Def.Hits(u.Layer) && (!u.Def.Sub || t.Def.HitsSub())
 }
 
 // score rates t as a target for u, lower first (C2): t's distance from u
@@ -401,7 +401,7 @@ func (w *World) scan(u *Unit, wp *defs.Weapon, sight bool, skip protocol.EntityI
 				hi := gridKey(u.Body, layer, cx+dx, cy+dy, cz+n)
 				for j = g.seek(j, lo); j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
-					if !canHit(u, wp, t) || (far || t.Def.Hidden) && !w.spotted(u, t) {
+					if !canHit(u, wp, t) || (far || t.Def.Hidden || t.Def.Sub) && !w.spotted(u, t) {
 						continue
 					}
 					d := from.Sub(t.rangePos()).LenSq()

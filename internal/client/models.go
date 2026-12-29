@@ -1481,6 +1481,39 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		in(grpRotor, box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)), box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)).rotated(0, 90, 0)),
 	),
+	"attack_sub": {
+		ball(colTeam, v(0, 0.14, 0), v(0.24, 0.14, 1.12)),
+		wedge(colTeamDark, v(0, 0.36, 0.06), v(0.14, 0.3, 0.5)),
+		box(colDark, v(0, 0.24, -0.95), v(0.04, 0.3, 0.2)),
+		box(colDark, v(0, 0.08, -0.95), v(0.7, 0.03, 0.18)),
+		box(colGlow, v(0, 0.42, 0.3), v(0.05, 0.03, 0.03)),
+	},
+	"nuclear_sub": {
+		ball(colTeam, v(0, 0.16, 0), v(0.29, 0.16, 1.14)),
+		wedge(colTeamDark, v(0, 0.38, 0.44), v(0.16, 0.26, 0.46)),
+		box(colGrey, v(0, 0.24, -0.27), v(0.34, 0.08, 0.76)),
+		box(colDark, v(0, 0.24, -1.0), v(0.04, 0.3, 0.2)),
+		box(colDark, v(0, 0.08, -1.0), v(0.7, 0.03, 0.18)),
+		box(colGlow, v(0, 0.42, 0.68), v(0.05, 0.03, 0.03)),
+	},
+	"torpedo_launcher": cat(
+		[]modelPart{
+			cyl(colGrey, v(0, 0, 0), 0.96, 0.24),
+			cyl(colDark, v(0, 0.24, 0), 0.5, 0.1),
+		},
+		in(grpTurret, box(colTeam, v(0, 0.46, -0.12), v(0.7, 0.26, 0.7))),
+		in(grpBarrel, cyl(colDark, v(0, 0.46, 0.1), 0.05, 0.76).rotated(90, 0, 0)),
+		in(grpBarrel, pair(cyl(colDark, v(0.11, 0.46, 0.1), 0.05, 0.76).rotated(90, 0, 0))...),
+	),
+	"torpedo_launcher_adv": cat(
+		[]modelPart{
+			cyl(colGrey, v(0, 0, 0), 0.96, 0.24),
+			cyl(colDark, v(0, 0.24, 0), 0.5, 0.1),
+		},
+		in(grpTurret, box(colTeam, v(0, 0.46, -0.12), v(0.8, 0.26, 0.7)), box(colGrey, v(0, 1.0, -0.3), v(0.5, 0.16, 0.06)), cyl(colDark, v(0, 0.58, -0.3), 0.05, 0.4)),
+		in(grpBarrel, pair(cyl(colDark, v(0.12, 0.46, 0.1), 0.05, 0.76).rotated(90, 0, 0))...),
+		in(grpBarrel, pair(cyl(colDark, v(0.28, 0.46, 0.1), 0.05, 0.76).rotated(90, 0, 0))...),
+	),
 	"tank_hover": cat(
 		[]modelPart{
 			box(colDark, v(0, 0.17, 0), v(1.2, 0.28, 1.7)),

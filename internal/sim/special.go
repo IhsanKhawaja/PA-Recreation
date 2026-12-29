@@ -217,7 +217,7 @@ func (w *World) updateBlasts() {
 			if u.Layer == protocol.LayerOrbital {
 				layers = protocol.MaskOf(protocol.LayerOrbital)
 			}
-			w.splash(&defs.Weapon{Splash: bl.Damage, SplashRadius: bl.Radius, SplashFull: bl.Full, TargetLayers: layers},
+			w.splash(&defs.Weapon{Splash: bl.Damage, SplashRadius: bl.Radius, SplashFull: bl.Full, TargetLayers: layers, Deep: true},
 				u.Body, hitCenter(u), u, 0, u.Owner, u.ID)
 		}
 	}

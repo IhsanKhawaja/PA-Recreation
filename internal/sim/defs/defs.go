@@ -132,9 +132,11 @@ type Def struct {
 	Holds          int  // unit cannon (sim/throw.go): it throws what it makes to its rally point, on any body, and holds this many
 	Hidden         bool // a mine: enemies see it only within the MineVision of one of theirs
 	MineVision     float64
-	Wall           bool // nobody shoots at it by themselves while there is anything else
-	NeedsGas       bool // structure in orbit that must be over a gas giant
-	NeedsMetalSpot bool // structure must be placed on a planet metal spot
+	Sub            bool    // a submarine: only torpedoes hit it, and enemies see it only within the Sonar of one of theirs
+	Sonar          float64 // how far it finds submarines; ships that say nothing find them as far as they see (SonarRadius)
+	Wall           bool    // nobody shoots at it by themselves while there is anything else
+	NeedsGas       bool    // structure in orbit that must be over a gas giant
+	NeedsMetalSpot bool    // structure must be placed on a planet metal spot
 	// Upgrades is the structure this one may be built on top of, by the same
 	// owner. The old one works until the new one is finished, and is then gone.
 	Upgrades protocol.DefID
@@ -235,6 +237,12 @@ type Weapon struct {
 	// ground. Scatter is how far from its aim point a shot may land.
 	Arc     float64
 	Scatter float64
+
+	// Torpedo marks a weapon that runs along the surface of the water, until it
+	// hits something or land. Only torpedoes hit submarines (Def.Sub), and Deep
+	// weapons, whose splash reaches down there: nukes and death explosions.
+	Torpedo bool
+	Deep    bool
 
 	// Stomp marks a weapon that goes off under its own unit, whatever it aims
 	// at: only its splash reaches anybody. It needs no aiming.
@@ -429,13 +437,19 @@ const (
 	NavalHover   protocol.DefID = "hover_ship"
 	VehicleWard  protocol.DefID = "tank_anti_nuke"
 	BotSwarm     protocol.DefID = "bot_nanoswarm"
+
+	// Under water (TT-12).
+	NavalSub        protocol.DefID = "attack_sub"
+	NavalNukeSub    protocol.DefID = "nuclear_sub"
+	TorpedoTower    protocol.DefID = "torpedo_launcher"
+	AdvTorpedoTower protocol.DefID = "torpedo_launcher_adv"
 )
 
 // structureMenu is what the commander and every fabricator can build.
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret, AATurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
-	OrbitalLauncher, OrbitTurret, LightTurret, Wall, Lob,
+	OrbitalLauncher, OrbitTurret, LightTurret, Wall, Lob, TorpedoTower,
 }
 
 // commanderMenu is what the commander can build: as in PA teleporters too, but
@@ -449,7 +463,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer, UnitCannon}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer, UnitCannon, AdvTorpedoTower}
 
 // orbitalMenu is what the Orbital Launcher sends up, and the Orbital Factory
 // makes too, beside the big satellites. PA leaves the Laser Satellite to the
@@ -470,9 +484,10 @@ const (
 )
 
 var (
-	surface  = protocol.MaskOf(land, naval)
-	anyLayer = protocol.MaskOf(land, naval, air)
-	airOnly  = protocol.MaskOf(air)
+	surface   = protocol.MaskOf(land, naval)
+	anyLayer  = protocol.MaskOf(land, naval, air)
+	airOnly   = protocol.MaskOf(air)
+	navalOnly = protocol.MaskOf(naval)
 
 	orbitalOnly = protocol.MaskOf(orbital)
 )
@@ -626,7 +641,7 @@ var All = []Def{
 		ID: NavalFactory, Name: "Naval Factory", Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "n",
 		Radius: 16, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 20, EnergyPerMetal: 40,
-		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout, NavalMender},
+		Builds:       []protocol.DefID{NavalFabricator, NavalFrigate, NavalDestroyer, NavalSub, NavalScout, NavalMender},
 		VisionRadius: 100,
 	},
 
@@ -706,7 +721,7 @@ var All = []Def{
 		ID: AdvNavalFactory, Name: "Advanced Naval Factory", Advanced: true, Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 23, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 60, EnergyPerMetal: 29.2,
-		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalHover, NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout, NavalMender},
+		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalNukeSub, NavalHover, NavalFabricator, NavalFrigate, NavalDestroyer, NavalSub, NavalScout, NavalMender},
 		VisionRadius: 100,
 	},
 
@@ -772,13 +787,14 @@ var All = []Def{
 		BuildRate: 45, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory, BotTitanFrame)...), EnergyPerMetal: 40,
 		VisionRadius: 100,
 	},
-	// Slammer: PA fires 60 six times a second; 72 five times is the same.
-	// Its torpedoes are left out: there is nothing under water here.
+	// Slammer: PA fires 60 six times a second; 72 five times is the same. Its
+	// torpedoes reach 160 there, twice as far as it sees; here 85.
 	{
 		ID: BotAssault, Name: "Mauler", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "m",
 		Radius: 5, MaxHealth: 360, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
 		Weapon:       Weapon{Damage: 72, Range: 110, Reload: 0.2, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 4.9, Forward: 5.8, Side: 4.2}},
+		Second:       Weapon{Damage: 250, Range: 85, Reload: 1.35, ProjectileSpeed: 75, Torpedo: true, TargetLayers: navalOnly},
 		SightRange:   141, // all it sees
 		VisionRadius: 85,
 	},
@@ -915,6 +931,7 @@ var All = []Def{
 		Radius: 7, MaxHealth: 750, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(450, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 100, Range: 130, Reload: 1, ProjectileSpeed: 220, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 2.7, Pivot: 3.15, Forward: 3.85}},
+		Second:       Weapon{Damage: 200, Range: 150, Reload: 2.5, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
 		SightRange:   169,
 		VisionRadius: 180,
 	},
@@ -1071,7 +1088,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder,
 		Radius:  16, MaxHealth: 1500, Cost: cost(14400, 0), BuildRate: 90, EnergyPerMetal: 66.7,
 		Builds: []protocol.DefID{NukeMissile, NukeAcross}, Magazine: 1,
-		Special: Weapon{Damage: 33000, Range: 5000, Reload: 1, ProjectileSpeed: 75, TargetLayers: anyLayer, Splash: 33000, SplashRadius: 150, SplashFull: 125, Arc: 0.4,
+		Special: Weapon{Damage: 33000, Range: 5000, Reload: 1, ProjectileSpeed: 75, TargetLayers: anyLayer, Deep: true, Splash: 33000, SplashRadius: 150, SplashFull: 125, Arc: 0.4,
 			Muzzle: Muzzle{Height: 16}},
 		VisionRadius: 100,
 	},
@@ -1435,6 +1452,46 @@ var All = []Def{
 		SightRange:   60,
 		VisionRadius: 60, // 45 in PA
 	},
+	// Barracuda: a submarine that hunts ships.
+	{
+		ID: NavalSub, Name: "Moray", Kind: unit, Layer: naval, Sub: true,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "v",
+		Radius: 7, MaxHealth: 550, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 250, Range: 150, Reload: 1.65, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
+		SightRange:   150,
+		VisionRadius: 150,
+	},
+	// Kraken: comes up close to a coast without being seen, and empties its
+	// missile hatches over it. In PA its missiles spread by 30 on average.
+	{
+		ID: NavalNukeSub, Name: "Abyss", Advanced: true, Kind: unit, Layer: naval, Sub: true,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "k",
+		Radius: 13, MaxHealth: 2100, Speed: 12, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(1800, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 200, Range: 150, Reload: 0.2, ProjectileSpeed: 140, Arc: 0.3, Scatter: 24, Splash: 200, SplashRadius: 3, SplashFull: 1, TargetLayers: surface, Muzzle: Muzzle{Height: 3, Side: 1.4}},
+		Second:       Weapon{Damage: 250, Range: 150, Reload: 1.65, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
+		SightRange:   200,
+		VisionRadius: 200,
+	},
+	{
+		ID: TorpedoTower, Name: "Torpedo Launcher", Kind: structure, Layer: naval,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  7, MaxHealth: 2000, Cost: cost(350, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 250, Range: 200, Reload: 1.65, ProjectileSpeed: 60, Torpedo: true, TargetLayers: navalOnly},
+		SightRange:   200,
+		VisionRadius: 120, RadarRadius: 200, Sonar: 200, // PA sees 100 and has the rest from radar
+	},
+	{
+		ID: AdvTorpedoTower, Name: "Advanced Torpedo Launcher", Advanced: true, Kind: structure, Layer: naval,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  9, MaxHealth: 4000, Cost: cost(1000, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 250, Range: 210, Reload: 0.5, ProjectileSpeed: 60, Torpedo: true, TargetLayers: navalOnly},
+		SightRange:   210,
+		VisionRadius: 160, RadarRadius: 210, Sonar: 210,
+	},
 	// Helios: two beams of 82.5 a second at everything from the ground to orbit,
 	// and the far end of a teleporter: what walks in comes out below it.
 	{
@@ -1582,6 +1639,14 @@ func (d *Def) Vision() float64 {
 	return float64(max(d.SightRange, DefaultUnitVision) * VisionScale)
 }
 
+// SonarRadius is how far d finds submarines, 0 = not at all.
+func (d *Def) SonarRadius() float64 {
+	if d.Sonar == 0 && d.Layer == protocol.LayerNaval && !d.Ammo {
+		return d.Vision()
+	}
+	return d.Sonar
+}
+
 // HasSwitch reports whether d can be switched off to save energy (CmdPower): it
 // builds, or runs on energy.
 func (d *Def) HasSwitch() bool { return d.BuildRate > 0 || d.EnergyUse > 0 }
@@ -1591,7 +1656,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Hovers: d.Hovers, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Hovers: d.Hovers, Sub: d.Sub, Torpedo: d.Weapon.Torpedo, SecondTorpedo: d.Second.Torpedo, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -1610,6 +1675,9 @@ func Info(d *Def) protocol.DefInfo {
 func (d *Def) Hits(l protocol.Layer) bool {
 	return d.Weapon.Range > 0 && d.Weapon.TargetLayers.Has(l) || d.Second.Range > 0 && d.Second.TargetLayers.Has(l)
 }
+
+// HitsSub reports whether one of d's weapons can hit a submarine.
+func (d *Def) HitsSub() bool { return d.Weapon.Torpedo || d.Second.Torpedo }
 
 // commanderWorth is what PA lists as a commander's cost, though nobody builds one.
 const commanderWorth = 25000

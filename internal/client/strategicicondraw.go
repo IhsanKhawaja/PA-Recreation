@@ -233,6 +233,10 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 	case glyphRank:
 		poly(6, P(-0.9, 0.1), P(0, -0.8), P(0.9, 0.1))
 		poly(6, P(-0.9, 0.85), P(0, -0.05), P(0.9, 0.85))
+	case glyphTorpedo:
+		poly(6, P(0, 0.9), P(0, -0.95))
+		poly(6, P(-0.5, -0.4), P(0, -0.95), P(0.5, -0.4))
+		poly(5, P(-1, 0.45), P(-0.5, 0.15), P(0, 0.45), P(0.5, 0.15), P(1, 0.45))
 	case glyphBurst:
 		for i := range 4 {
 			a := float64(i) * math.Pi / 4

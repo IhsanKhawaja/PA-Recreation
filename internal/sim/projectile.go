@@ -229,6 +229,9 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 	special := wp == &u.Def.Special
 	from := muzzlePos(u, wp, at)
 	mask := uint8(wp.TargetLayers)
+	if wp.Torpedo {
+		mask |= torpedoMask
+	}
 	target := protocol.EntityID(0)
 	if wp.Stomp { // straight down: it hits nothing on the way, and its splash does the rest
 		at, t, mask = u.Pos, nil, 0
@@ -260,6 +263,9 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 	aim := at
 	if t != nil {
 		aim, target = leadPoint(from, t, wp.ProjectileSpeed), t.ID
+	}
+	if b := w.Body(u.Body); wp.Torpedo && b != nil && b.Terrain != nil { // along the water all the way
+		from, aim = from.Norm().Scale(b.Terrain.SeaLevel), aim.Norm().Scale(b.Terrain.SeaLevel)
 	}
 	w.nextProjID++
 	if wp.Scatter > 0 && wp.Throws == "" {
@@ -384,6 +390,13 @@ func (w *World) updateProjectiles() {
 			w.burst(&p, p.Pos.Lerp(next, s), hit)
 			continue
 		}
+		if t := b.Terrain; p.Layers&torpedoMask != 0 { // it runs aground
+			wet := t.Water[p.Cell] // not yet when it was let go on the shore
+			if p.Cell = t.CellAtFrom(next.Norm(), p.Cell); wet && !t.Water[p.Cell] {
+				w.burst(&p, next, nil)
+				continue
+			}
+		}
 		if p.Age >= p.ToAim {
 			if p.Layers == 0 || p.Special && p.Target == 0 { // aimed at the ground: it goes off there, even where the land falls away behind
 				w.burst(&p, p.Aim, nil)
@@ -454,6 +467,9 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
 					t := g.entries[j].u
+					if t.Def.Sub && !wp.Torpedo && !wp.Deep {
+						continue
+					}
 					if t == direct || t.Health <= 0 || t.Owner == spare || t.Body != body {
 						continue
 					}
@@ -476,6 +492,9 @@ func splashAt(wp *defs.Weapon, d float64) float64 {
 	}
 	return float64(wp.Splash * ((wp.SplashRadius - d) / (wp.SplashRadius - wp.SplashFull)))
 }
+
+// torpedoMask is set in a torpedo's layer mask (LayerNone's bit, which no unit is on).
+const torpedoMask uint8 = 1 << protocol.LayerNone
 
 // traceHit returns the first unit along the segment a→b (planet-local, on
 // body) that a shot by owner can hit: alive, not owner's, on a layer in mask,
@@ -509,7 +528,7 @@ func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uin
 				j, _ := slices.BinarySearchFunc(g.entries, kLo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= kHi; j++ {
 					t := g.entries[j].u
-					if t.Health <= 0 || t.Owner == owner || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) {
+					if t.Health <= 0 || t.Owner == owner || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
 						continue
 					}
 					s, ok := segmentSphere(a, d, dd, hitCenter(t), t.Def.Radius)

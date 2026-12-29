@@ -70,6 +70,8 @@ func wreckFrame(frame affine, m *model, info protocol.DefInfo, id protocol.Entit
 	switch {
 	case info.Kind == protocol.DefStructure:
 		tilt, sink, squash = 2+3*luck, 0.05, 0.62
+	case info.Sub: // low in the water as it is
+		tilt, sink = 22+14*luck, 0.08
 	case info.Layer == protocol.LayerNaval:
 		tilt, sink = 22+14*luck, 0.22
 	case info.Layer == protocol.LayerAir:
