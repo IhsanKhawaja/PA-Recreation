@@ -969,7 +969,9 @@ func (w *World) removeDead() {
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			dead = append(dead, u.ID) // Units is sorted, so dead is too
-			w.countLoss(u.Owner)
+			if u.Def.Lifetime == 0 || u.combat.killedBy != 0 {
+				w.countLoss(u.Owner)
+			}
 			w.countKill(u.combat.killedBy, u.Owner)
 			if !w.deleting { // a structure its owner deletes leaves nothing: no refund (G9)
 				w.leaveWreck(u)

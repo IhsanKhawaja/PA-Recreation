@@ -309,6 +309,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateThrows() // throw.go
 	w.updateProjectiles()
 	w.landThrown()
+	w.updateLifetimes()
 	w.updateBlasts() // special.go: what dies with a bang takes others along
 	w.removeDead()
 	w.updateGameOver()

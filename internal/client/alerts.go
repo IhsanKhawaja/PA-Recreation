@@ -98,7 +98,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// one-shot kills included, unless the player deleted it or a
 			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && !upgradedOver(&u, curr.Units, catalog) {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && catalog[u.Def].Lifetime == 0 && !upgradedOver(&u, curr.Units, catalog) {
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)

@@ -622,6 +622,15 @@ Read on palobby.com, 2026-12-29 (Bluehawk: 2026-12-14).
 | Bosun | `fab_barge` | Barnacle | 550 | 500 | 14 | heals at 45 within 65; builds Teleporters | stays on the water |
 | Trebuchet | `bot_missile` | Bluehawk | 700 | 800 | 12 | 710 every 2 s, range 200 | vision 120, not 100 |
 
+### The carrier (TT-13)
+
+Read on palobby.com, 2026-12-29.
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Aerie | `drone_carrier` | Typhoon | 5,200 | 5,000 | 11 | a drone every 0.5 s, twenty in a row, then 10 s to load; range 250; 30 metal each | |
+| Gadfly | `drone` | its drone, Squall | 30 | 40 | 40 | missiles of 50 every 1.25 s at everything but orbit, torpedoes of 75 every 1.25 s, range 100 | lasts 30 s (no source says how long in PA); sees 60 instead of 50 |
+
 ### Submarines and torpedoes (TT-12)
 
 Read on palobby.com, 2026-12-29. A submarine can only be hit by torpedoes, nukes and the explosions of commanders and

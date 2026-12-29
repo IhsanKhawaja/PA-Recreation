@@ -132,6 +132,7 @@ type Def struct {
 	Holds          int  // unit cannon (sim/throw.go): it throws what it makes to its rally point, on any body, and holds this many
 	Hidden         bool // a mine: enemies see it only within the MineVision of one of theirs
 	MineVision     float64
+	Lifetime       float64 // seconds until it drops out of the sky by itself (a drone), 0 = never
 	Sub            bool    // a submarine: only torpedoes hit it, and enemies see it only within the Sonar of one of theirs
 	Sonar          float64 // how far it finds submarines; ships that say nothing find them as far as they see (SonarRadius)
 	Wall           bool    // nobody shoots at it by themselves while there is anything else
@@ -443,6 +444,10 @@ const (
 	NavalNukeSub    protocol.DefID = "nuclear_sub"
 	TorpedoTower    protocol.DefID = "torpedo_launcher"
 	AdvTorpedoTower protocol.DefID = "torpedo_launcher_adv"
+
+	// A carrier and what it launches (TT-13).
+	NavalCarrier protocol.DefID = "drone_carrier"
+	Drone        protocol.DefID = "drone"
 )
 
 // structureMenu is what the commander and every fabricator can build.
@@ -721,7 +726,7 @@ var All = []Def{
 		ID: AdvNavalFactory, Name: "Advanced Naval Factory", Advanced: true, Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 23, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 60, EnergyPerMetal: 29.2,
-		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalNukeSub, NavalHover, NavalFabricator, NavalFrigate, NavalDestroyer, NavalSub, NavalScout, NavalMender},
+		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalNukeSub, NavalCarrier, NavalHover, NavalFabricator, NavalFrigate, NavalDestroyer, NavalSub, NavalScout, NavalMender},
 		VisionRadius: 100,
 	},
 
@@ -1492,6 +1497,28 @@ var All = []Def{
 		SightRange:   210,
 		VisionRadius: 160, RadarRadius: 210, Sonar: 210,
 	},
+	// Typhoon: launches a drone every half second, twenty in a row, and takes 10
+	// seconds to load the next twenty.
+	{
+		ID: NavalCarrier, Name: "Aerie", Advanced: true, Kind: unit, Layer: naval,
+		Chassis: protocol.ChassisFlatBox, Hotkey: "n",
+		Radius: 18, MaxHealth: 5000, Speed: 11, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(5200, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Range: 250, Reload: 10, Burst: 20, BurstGap: 0.5, ProjectileSpeed: 110, TargetLayers: anyLayer, Throws: Drone, MetalPerShot: 30},
+		SightRange:   250,
+		VisionRadius: 250,
+	},
+	// Its drone fights by itself for as long as its battery lasts. No source says
+	// how long that is in PA; ours is half a minute.
+	{
+		ID: Drone, Name: "Gadfly", Kind: unit, Layer: air, Lifetime: 30,
+		Chassis: protocol.ChassisCone,
+		Radius:  2.5, MaxHealth: 40, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(30, 0),
+		Weapon:       Weapon{Damage: 50, Range: 100, Reload: 1.25, ProjectileSpeed: 150, TargetLayers: anyLayer, Splash: 20, SplashRadius: 1.5, SplashFull: 0.75, Muzzle: Muzzle{Height: 1, Forward: 1.2}},
+		Second:       Weapon{Damage: 75, Range: 100, Reload: 1.25, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
+		SightRange:   100,
+		VisionRadius: 60, // 50 in PA, short of its own range
+	},
 	// Helios: two beams of 82.5 a second at everything from the ground to orbit,
 	// and the far end of a teleporter: what walks in comes out below it.
 	{
@@ -1656,7 +1683,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Hovers: d.Hovers, Sub: d.Sub, Torpedo: d.Weapon.Torpedo, SecondTorpedo: d.Second.Torpedo, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Hovers: d.Hovers, Lifetime: d.Lifetime, Sub: d.Sub, Torpedo: d.Weapon.Torpedo, SecondTorpedo: d.Second.Torpedo, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -1880,7 +1907,7 @@ func checkStats(d *Def, w *Weapon) error {
 	if w.EnergyPerShot < 0 {
 		return fmt.Errorf("%s: negative energy per shot", d.ID)
 	}
-	if t := Get(w.Throws); w.Throws != "" && (t == nil || t.Kind != protocol.DefUnit || t.Layer != protocol.LayerLand || w.Damage != 0 || w.ProjectileSpeed <= 0) || w.MetalPerShot < 0 {
+	if t := Get(w.Throws); w.Throws != "" && (t == nil || t.Kind != protocol.DefUnit || t.Layer != protocol.LayerLand && t.Lifetime == 0 || w.Damage != 0 || w.ProjectileSpeed <= 0) || w.MetalPerShot < 0 {
 		return fmt.Errorf("%s: throws %q, which has to be a land unit in place of damage", d.ID, w.Throws)
 	}
 	if w.Damage <= 0 && w.Throws == "" || w.Reload <= 0 {

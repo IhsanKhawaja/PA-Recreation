@@ -106,6 +106,8 @@ var tooltipDescs = map[protocol.DefID]string{
 	"land_mine":            "Hidden charge. Goes off under the first enemy. Skimmers and units that heal can see it.",
 	"unit_lobber":          "Throws Scrappers at enemies far away, nine at a time.",
 	"unit_cannon":          "Makes bots and shoots them to its rally point, on any planet or moon. Right-click to set it.",
+	"drone_carrier":        "Launches drones at everything far around it, twenty at a time.",
+	"drone":                "Launched by an Aerie. Shoots and drops torpedoes until its battery is empty.",
 	"attack_sub":           "Submarine that hunts ships. Only torpedoes hit it, and only ships, Torpedo Launchers and other submarines find it.",
 	"nuclear_sub":          "Missile submarine. Rains missiles on ships and coasts, and only torpedoes hit it. No radar finds it.",
 	"torpedo_launcher":     "Sinks ships and submarines, and finds both from far away.",

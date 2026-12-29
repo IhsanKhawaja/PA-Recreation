@@ -440,6 +440,9 @@ func (w *World) Hash() uint64 {
 			u64(uint64(u.mending))
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
+		if u.age > 0 {
+			u64(uint64(u.age))
+		}
 		line := uint64(len(u.Queue))<<32 | uint64(u.Ammo)
 		if u.repeat {
 			line |= 1 << 63

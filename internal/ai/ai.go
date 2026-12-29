@@ -1249,6 +1249,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			switch {
 			case d != nil && (d.Tends || len(d.Builds) > 0 && d.Weapon.Range > 0):
 				// nobody has taught the AI to take what heals along, or an Adjutant
+			case d != nil && d.Weapon.Throws != "":
+				// nor to keep a carrier behind its fleet
 			case isLander(d):
 				lander = id // only for moon expansion (T16)
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:

@@ -253,6 +253,10 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 		at, t, mask = w.groundAt(u.Body, at), nil, 0
 		u.spend()
 	}
+	if d := defs.Get(wp.Throws); d != nil && d.Layer == protocol.LayerAir { // a drone: it takes off and finds its own way
+		w.thrown = append(w.thrown, thrown{def: d.ID, owner: u.Owner, body: u.Body, dir: u.Pos.Norm(), at: t})
+		return
+	}
 	if wp.Throws != "" { // a unit: over everything, and down on the ground
 		at, target, mask = w.groundAt(u.Body, hitCenter(t)), t.ID, 0
 		if t = nil; wp.Scatter > 0 {
@@ -428,7 +432,7 @@ func (w *World) updateProjectiles() {
 // has any. direct is the unit it hit, or nil for the ground.
 func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
 	if p.Cargo != "" {
-		w.thrown = append(w.thrown, thrown{p.Cargo, p.Owner, p.Body, at.Norm()})
+		w.thrown = append(w.thrown, thrown{def: p.Cargo, owner: p.Owner, body: p.Body, dir: at.Norm()})
 		return
 	}
 	if p.From != nil {

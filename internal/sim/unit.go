@@ -67,6 +67,8 @@ type Unit struct {
 	// OrderPatrol of the circle (Rally, RallyRadius) instead of a move.
 	RallyRadius float64
 
+	age int32 // ticks a drone has lasted (Def.Lifetime)
+
 	// Unit cannons (throw.go): the body Rally is on, what waits to be thrown, and
 	// the ticks until the next one.
 	rallyBody protocol.BodyID

@@ -93,6 +93,7 @@ type thrown struct {
 	owner protocol.PlayerID
 	body  protocol.BodyID
 	dir   mathx.Vec3
+	at    *Unit // a drone's target; it takes off from dir
 }
 
 // landThrown makes units of what has come down this tick, on the ground nearest
@@ -104,6 +105,19 @@ func (w *World) landThrown() {
 			continue
 		}
 		dir := t.dir
+		if t.at != nil {
+			if u := w.SpawnUnit(d, t.owner, t.body, dir); u != nil {
+				w.takeOff(u, b)
+				if to := t.at.Pos.Sub(u.Pos).ProjectOnPlane(dir).Norm(); to != (mathx.Vec3{}) {
+					u.Forward = to
+				}
+				if t.at.Health > 0 {
+					u.Orders = append(u.Orders, Order{Kind: OrderAttack, Target: t.at.ID})
+				}
+				u.Orders = append(u.Orders, Order{Kind: OrderAttackMove, Body: t.body, Pos: t.at.rangePos(), Group: 1})
+			}
+			continue
+		}
 		if !setDownAt(b, dir) {
 			best := mathx.Cos(landWithin / b.Radius)
 			at := dir
@@ -120,6 +134,18 @@ func (w *World) landThrown() {
 		w.SpawnUnit(d, t.owner, t.body, dir)
 	}
 	w.thrown = w.thrown[:0]
+}
+
+// updateLifetimes ends the drones whose time is up, without a wreck.
+func (w *World) updateLifetimes() {
+	for _, u := range w.Units {
+		if u.Def.Lifetime <= 0 || u.Health <= 0 {
+			continue
+		}
+		if u.age++; float64(u.age) >= float64(u.Def.Lifetime*TickRate) {
+			u.Health = -u.Def.MaxHealth
+		}
+	}
 }
 
 // Mines (Def.Hidden), as in Planetary Annihilation: nobody else sees one, on

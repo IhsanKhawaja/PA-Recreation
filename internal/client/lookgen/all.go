@@ -66,6 +66,8 @@ var All = map[string]func(int) *Model{
 	"land_mine":            Mine,
 	"unit_lobber":          Slinger,
 	"unit_cannon":          UnitCannon,
+	"drone_carrier":        Aerie,
+	"drone":                Gadfly,
 	"attack_sub":           Moray,
 	"nuclear_sub":          Abyss,
 	"torpedo_launcher":     TorpedoTower,

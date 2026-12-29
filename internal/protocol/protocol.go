@@ -743,6 +743,7 @@ type DefInfo struct {
 	SpecialRadius      float64 // how far that reaches
 
 	Ammo          bool    // a missile: made in its launcher, never a unit on the map (R8)
+	Lifetime      float64 // seconds a drone lasts, 0 = no limit
 	Sub           bool    // a submarine: only torpedoes hit it
 	Torpedo       bool    // its weapon is a torpedo
 	SecondTorpedo bool    // its second weapon is
