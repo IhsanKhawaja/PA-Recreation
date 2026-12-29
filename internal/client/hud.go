@@ -405,22 +405,12 @@ func resourceTooltip(r protocol.Resource) []tipLine {
 	return lines
 }
 
-// Resource bar geometry: two bars side by side, centered at the top.
-const (
-	resBarW   = 300.0
-	resBarH   = 22.0
-	resBarTop = 8.0
-	resBarGap = 8.0
-)
-
-// resourceBarRects lays out the metal (0) and energy (1) bars for a screen
-// width. hitRow on the result gives the hovered bar, or -1.
+// resourceBarRects lays out the metal (0) and energy (1) gauges for a screen
+// width: side by side, centered at the top. hitRow on the result gives the
+// hovered one, or -1.
 func resourceBarRects(screenW float64) []screenRect {
-	cx := screenW / 2
-	return []screenRect{
-		{Min: screenPt{cx - resBarW - resBarGap, resBarTop}, Max: screenPt{cx - resBarGap, resBarTop + resBarH}},
-		{Min: screenPt{cx + resBarGap, resBarTop}, Max: screenPt{cx + resBarGap + resBarW, resBarTop + resBarH}},
-	}
+	cx, w, gap, h := math.Round(screenW/2), px(336), px(22), px(72)
+	return []screenRect{boxAt(cx-gap-w, 0, w, h), boxAt(cx+gap, 0, w, h)}
 }
 
 func findPlayer(s protocol.Snapshot, id protocol.PlayerID) (protocol.PlayerState, bool) {
@@ -430,25 +420,6 @@ func findPlayer(s protocol.Snapshot, id protocol.PlayerID) (protocol.PlayerState
 		}
 	}
 	return protocol.PlayerState{}, false
-}
-
-// ---------------------------------------------------------------- panel layout
-
-// panelRow is the height of one menu row in pixels; panelWidth the menu width.
-const (
-	panelRow   = 26.0
-	panelWidth = 330.0
-)
-
-// menuRects lays out n rows growing upward from bottom-left corner (x, bottom).
-// Row 0 is the top row.
-func menuRects(n int, x, bottom float64) []screenRect {
-	out := make([]screenRect, n)
-	for i := range out {
-		top := bottom - float64(n-i)*panelRow
-		out[i] = screenRect{Min: screenPt{x, top}, Max: screenPt{x + panelWidth, top + panelRow - 2}}
-	}
-	return out
 }
 
 // hitRow returns the index of the row containing p, or -1.

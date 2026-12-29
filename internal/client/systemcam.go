@@ -163,8 +163,10 @@ func (a *App) camera3D() rl.Camera3D {
 		return *a.lookCam
 	}
 	c := a.overGround(a.cam.Camera3D())
-	if a.menu.top() == mmDesign {
-		c = besidePanel(c, designPanelRight, float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())) // designerdraw.go
+	if sw, sh := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight()); a.menu.top() == mmDesign {
+		c = besidePanel(c, designPanelRight, sw, sh) // designerdraw.go
+	} else if a.menuOn() {
+		c = besidePanel(c, sw*menuShift, sw, sh) // projection.go
 	}
 	if a.sys.mix > 0 {
 		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)
@@ -357,8 +359,7 @@ func (a *App) rightDragInput(paused bool) {
 	}
 	mouse := mousePt()
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
-		overUI := hitRow(in.buildRows, mouse) >= 0 || hitRow(in.factoryRows, mouse) >= 0 ||
-			hitRow(in.tabRows, mouse) >= 0 || hitRow(in.selRows, mouse) >= 0 || hitRow(in.cmdRows, mouse) >= 0
+		overUI := in.onPanel(mouse)
 		slack := formationDragPx
 		if a.sys.on {
 			slack = rightDragPx

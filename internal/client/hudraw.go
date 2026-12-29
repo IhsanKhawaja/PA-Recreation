@@ -26,27 +26,58 @@ var (
 	tooltipBG   = rl.NewColor(10, 14, 24, 245)
 )
 
-// hudBottom is the y of the bottom edge of the panels (above the help line).
+// hudBottom is the y of the help line's top, with nothing selected.
 func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 40 }
 
-// layoutPanels places the build menu (bottom-left), factory panel
-// (bottom-right) and selection panel (bottom center, U4) for this frame's
-// selection.
+// panelBottom is where the lowest row of tiles and buttons ends.
+func panelBottom() float64 { return float64(rl.GetScreenHeight()) - px(10) }
+
+// factoryLine is the height of a line above a factory's tiles.
+const factoryLine = 24.0
+
+// layoutPanels places the build menu (bottom left), factory panel (bottom
+// right), selection panel (bottom center, U4) and order buttons for this frame's
+// selection, and the plates they stand on.
 func (a *App) layoutPanels() {
 	in := &a.input
-	in.buildRows, in.factoryRows, in.tabRows = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0]
-	in.selRows = selectionPanelRects(len(in.selGroups), float64(rl.GetScreenWidth()), hudBottom())
+	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	hudK = hudScaleFor(sw, sh)
+	pod, bottom := podWidth(), panelBottom()
+	in.buildRows, in.factoryRows, in.tabRows, in.pods = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0], in.pods[:0]
+	in.selRows = selectionPanelRects(len(in.selGroups), sw, sh-px(36))
+	if len(in.selRows) > 0 {
+		// As wide as what is on it, up to the plates beside it.
+		in.help = fitText(helpText(a.helpState(), a.keys), armorSize(20), int32(sw-2*pod-px(60)))
+		wide := math.Max(float64(measureText(in.help, armorSize(20)))+px(90), sw-2*in.selRows[0].Min.X+px(60))
+		half := math.Min(math.Round(wide/16)*8, sw/2-pod+px(20))
+		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(18)}, Max: screenPt{sw/2 + half, sh + px(12)}})
+	}
 	if in.menuOpen {
-		in.buildRows = tileRects(len(tabMenu(in.roles.tabs, in.tab)), 12, hudBottom())
+		in.buildRows = tileRects(len(tabMenu(in.roles.tabs, in.tab)), px(14), bottom)
 		if len(in.buildRows) > 0 {
-			// Tabs sit above the title line that is above the first row.
-			in.tabRows = tabRects(len(in.roles.tabs), 12, in.buildRows[0].Min.Y-24)
+			top := in.buildRows[0].Min.Y - px(18)
+			in.tabRows = tabRects(len(in.roles.tabs), 0, top)
+			in.pods = append(in.pods, screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, sh + px(12)}})
 		}
 	}
 	if len(in.roles.factories) > 0 {
-		in.factoryRows = tileRects(len(in.roles.factoryMenu), float64(rl.GetScreenWidth())-panelWidth-12, hudBottom())
+		in.factoryRows = tileRects(len(in.roles.factoryMenu), sw-px(14)-panelWidth(), bottom)
 	}
-	a.layoutCommandPanel() // G14, commandpaneldraw.go
+	orders := bottom
+	if len(in.factoryRows) > 0 {
+		in.factoryHead = a.factoryHead()
+		top := in.factoryRows[0].Min.Y - px(18) - float64(len(in.factoryHead)-1)*px(factoryLine)
+		in.pods = append(in.pods, screenRect{Min: screenPt{sw - pod, top}, Max: screenPt{sw + px(10), sh + px(12)}})
+		orders = top - px(38) - px(20)
+	}
+	a.layoutCommandPanel(orders) // G14, commandpaneldraw.go
+}
+
+// factoryHead is the text of the factory panel: its name, then what it is doing
+// and how to use it.
+func (a *App) factoryHead() []string {
+	ro := &a.input.roles
+	return factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, missilesReady(ro.factories, a.curr.Units, a.catalog), ro.factory.Magazine)
 }
 
 // drawPlacementGhost draws the structure being placed (3D pass).
@@ -84,8 +115,8 @@ var placeHolo holoBatch
 // placeDecals holds the rings under what is being placed or landed.
 var placeDecals decalBatch
 
-// drawHUD draws the resource bar, selection panel, build menu, factory
-// panel and placement hint (2D pass).
+// drawHUD draws the resource gauges, selection panel, build menu, factory
+// panel, order buttons and placement hint (2D pass).
 func (a *App) drawHUD() {
 	in := &a.input
 	mouse := mousePt()
@@ -96,59 +127,20 @@ func (a *App) drawHUD() {
 	a.tip = nil
 	a.drawResourceBar()
 	a.drawSelectionPanel() // selectionpaneldraw.go (U4)
-	a.drawCommandPanel()   // commandpaneldraw.go (G14)
-
-	if in.menuOpen && len(in.buildRows) > 0 {
-		tab := in.roles.tabs[in.tab]
-		title := fmt.Sprintf("BUILD: %s x%d  (letter = pick)", tab.def.Name, len(tab.builders))
-		drawPanelTitle(in.buildRows[0], title)
-		for i, t := range in.roles.tabs {
-			if i >= len(in.tabRows) {
-				break
-			}
-			r := in.tabRows[i]
-			bg := panelBG
-			switch {
-			case i == in.tab:
-				bg = panelActive
-			case r.contains(mouse):
-				bg = panelHover
-			}
-			rl.DrawRectangle(int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y), bg)
-			label := fitText(fmt.Sprintf("%s (%d)", t.def.Name, len(t.builders)), 16, int32(r.Max.X-r.Min.X)-8)
-			rl.DrawText(label, int32(r.Min.X)+4, int32(r.Min.Y)+5, 16, rl.RayWhite)
-		}
-		for i, d := range tab.menu {
-			r := in.buildRows[i]
-			bg := panelBG
-			switch {
-			case d.ID == in.placing:
-				bg = panelActive
-			case r.contains(mouse):
-				bg = panelHover
-			}
-			a.drawTile(r, bg, d, 0, nil, metal, energy)
-		}
+	if len(in.buildRows) > 0 {
+		a.drawBuildMenu(mouse, metal, energy)
 	}
 	if len(in.factoryRows) > 0 {
-		ro := &in.roles
-		drawPanelHeader(in.factoryRows[0], factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, missilesReady(ro.factories, a.curr.Units, a.catalog), ro.factory.Magazine))
-		for i, d := range ro.factoryMenu {
-			r := in.factoryRows[i]
-			bg := panelBG
-			if r.contains(mouse) {
-				bg = panelHover
-			}
-			a.drawTile(r, bg, d, queueCount(ro.queue, d.ID), frontProgress(ro.fronts, d.ID), metal, energy)
-		}
+		a.drawFactoryPanel(mouse, metal, energy)
 	}
+	a.drawCommandPanel() // commandpaneldraw.go (G14)
 	if d, r, rate, ok := a.hoveredTile(); ok {
 		a.drawTooltip(tooltipFor(a.tipInfo(d), rate), "", r)
 	}
 	defer a.flushTooltip() // last, so it sits above every other HUD element
 	if info, ok := a.catalog[in.placing]; ok {
 		msg := "placing " + info.Name + ": left-click build (shift = keep placing), right-click/Esc cancel"
-		col := textDim
+		col := armorText
 		if in.placeShown && in.place.Assist {
 			msg = "assist: left-click to help build this " + info.Name
 		}
@@ -156,141 +148,230 @@ func (a *App) drawHUD() {
 			msg = "can't build here: " + in.place.Reason
 			col = warnCol
 		}
-		x := min(int32(mouse.X)+18, int32(rl.GetScreenWidth())-rl.MeasureText(msg, 16)-8)
+		x := min(int32(mouse.X)+18, int32(rl.GetScreenWidth())-measureText(msg, 16)-8)
 		y := min(int32(mouse.Y)+18, int32(hudBottom())-24)
-		rl.DrawText(msg, x, y, 16, col)
+		shadowText(faceBody, msg, x, y, 16, col)
 	}
 }
 
-// drawPanelTitle draws title above the panel, shifted left if needed so a
-// title wider than the panel (the factory panel sits at the right edge)
-// stays on screen.
-func drawPanelTitle(firstRow screenRect, title string) {
-	x := min(int32(firstRow.Min.X), int32(rl.GetScreenWidth())-rl.MeasureText(title, 16)-8)
-	rl.DrawText(title, max(x, 4), int32(firstRow.Min.Y)-20, 16, textDim)
-}
-
-// drawProgress draws production progress bars (each 0..1) along the bottom
-// of row r: one segment per factory producing the row's item, side by side.
-func drawProgress(r screenRect, ps []float64) {
-	const h = 5
-	for _, s := range progressSegments(r.Min.X, r.Max.X, len(ps)) {
-		x, y := int32(s.x0), int32(r.Max.Y)-h
-		w := s.x1 - s.x0
-		rl.DrawRectangle(x, y, int32(w), h, rl.NewColor(30, 40, 60, 255))
-		rl.DrawRectangle(x, y, int32(w*mathx.Clamp(ps[s.i], 0, 1)), h, selectColor)
-	}
-}
-
-// drawPanelHeader draws lines (the first bright, the rest dim) on a panel
-// background directly above a panel's first row, clipped to the panel's
-// width, so the header never spills over the 3D view (it used to cover the
-// rally flag in the -demo-factory shot).
-func drawPanelHeader(firstRow screenRect, lines []string) {
-	const lineH, size = 18, 16
-	x, w := int32(firstRow.Min.X), int32(panelWidth) // the column width, not the (narrower) first tile
-	top := int32(firstRow.Min.Y) - int32(len(lines))*lineH - 6
-	rl.DrawRectangle(x, top, w, int32(len(lines))*lineH+4, panelBG)
-	for i, l := range lines {
-		col := textDim
-		if i == 0 {
-			col = rl.RayWhite
+// drawBuildMenu draws the builders' tabs and tiles on the left plate.
+func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
+	in := &a.input
+	pod := screenRect{Min: screenPt{-px(10), in.buildRows[0].Min.Y - px(18)}, Max: screenPt{podWidth(), float64(rl.GetScreenHeight()) + px(12)}}
+	for i, t := range in.roles.tabs {
+		if i >= len(in.tabRows) {
+			break
 		}
-		rl.DrawText(fitText(l, size, w-12), x+6, top+3+int32(i)*lineH, size, col)
+		r := in.tabRows[i]
+		p, col := paintDark, armorDim
+		switch {
+		case i == in.tab:
+			p, col = paintTeam, armorText
+		case r.contains(mouse):
+			p, col = paintSteel, armorText
+		}
+		plate := r
+		if i == 0 {
+			plate.Min.X -= px(10)
+		}
+		plate.Max.Y += px(6) // its foot is behind the plate
+		armorPlate(plate, shapeRight, p, 14, 8, rl.White)
+		name := t.def.Name
+		if n := len(t.builders); n > 1 {
+			name = fmt.Sprintf("%s  %d", name, n)
+		}
+		x, v := r.Min.X+px(14), 23.0
+		if len(in.roles.tabs) > 3 {
+			x, v = r.Min.X+px(9), 19
+		}
+		name = fitFace(faceBold, name, armorSize(v), int32(r.Max.X-x-px(6)))
+		stamp(faceBold, name, x, r.Min.Y+px(20), v, col, alignLeft)
+	}
+	armorPlate(pod, shapeRight, paintSteel, 44, 16, rl.White)
+	armorBolt(pod.Max.X-px(12), pod.Min.Y+px(62))
+	armorBolt(pod.Max.X-px(12), float64(rl.GetScreenHeight())-px(16))
+	for i, d := range in.roles.tabs[in.tab].menu {
+		if i >= len(in.buildRows) {
+			break
+		}
+		r := in.buildRows[i]
+		a.drawTile(r, tileLook{hover: r.contains(mouse), on: d.ID == in.placing}, d, 0, nil, metal, energy)
+	}
+	// What is picked, in the room beside a short last row.
+	n := len(in.buildRows)
+	if info, ok := a.catalog[in.placing]; ok && n%tileCols != 0 && n%tileCols <= tileCols-2 {
+		r := in.buildRows[n-1]
+		x := r.Max.X + px(12)
+		w := pod.Max.X - px(16) - x
+		armorHazard(boxAt(x, r.Min.Y+px(6), w, px(12)))
+		stamp(faceBold, fitFace(faceBold, info.Name, armorSize(21), int32(w)), x, r.Min.Y+px(42), 21, armorText, alignLeft)
+		stamp(faceBody, fmt.Sprintf("%.0f metal", info.Cost.Metal), x, r.Min.Y+px(66), 20, metalPaint, alignLeft)
+	}
+}
+
+// drawFactoryPanel draws the selected factories' queue on the right plate.
+func (a *App) drawFactoryPanel(mouse screenPt, metal, energy float64) {
+	in, ro := &a.input, &a.input.roles
+	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	head := in.factoryHead
+	pod := screenRect{Min: screenPt{sw - podWidth(), in.factoryRows[0].Min.Y - px(18) - float64(len(head)-1)*px(factoryLine)}, Max: screenPt{sw + px(10), sh + px(12)}}
+	tab := screenRect{Min: screenPt{pod.Min.X + px(40), pod.Min.Y - px(38)}, Max: screenPt{pod.Max.X, pod.Min.Y + px(6)}}
+	armorPlate(tab, shapeLeft, paintTeam, 14, 8, rl.White)
+	size := armorSize(23)
+	stamp(faceBold, fitFace(faceBold, head[0], size, int32(sw-tab.Min.X-px(32))), tab.Min.X+px(20), tab.Min.Y+px(20), 23, armorText, alignLeft)
+	armorPlate(pod, shapeLeft, paintSteel, 44, 16, rl.White)
+	armorBolt(pod.Min.X+px(12), pod.Min.Y+px(62))
+	armorBolt(pod.Min.X+px(12), sh-px(16))
+	x := in.factoryRows[0].Min.X
+	for i, l := range head[1:] {
+		at := math.Max(x, pod.Min.X+px(48))
+		stamp(faceBody, fitFace(faceBody, l, armorSize(19), int32(sw-at-px(10))), at, pod.Min.Y+px(20)+float64(i)*px(factoryLine), 19, armorDim, alignLeft)
+	}
+	for i, d := range ro.factoryMenu {
+		r := in.factoryRows[i]
+		n := queueCount(ro.queue, d.ID)
+		a.drawTile(r, tileLook{hover: r.contains(mouse), on: n > 0}, d, n, frontProgress(ro.fronts, d.ID), metal, energy)
 	}
 }
 
 // fitText shortens s with ".." until it is at most width pixels wide.
-func fitText(s string, size, width int32) string {
-	if rl.MeasureText(s, size) <= width {
-		return s
-	}
-	r := []rune(s)
-	for len(r) > 0 && rl.MeasureText(string(r)+"..", size) > width {
-		r = r[:len(r)-1]
-	}
-	return string(r) + ".."
-}
+func fitText(s string, size, width int32) string { return fitFace(faceBody, s, size, width) }
 
-// drawResourceBar draws metal and energy for the local player at the top center.
+// drawResourceBar draws metal and energy for the local player on a plate that
+// hangs from the top.
 func (a *App) drawResourceBar() {
 	p, ok := findPlayer(a.curr, localPlayer)
 	if !ok {
 		return
 	}
 	rects := resourceBarRects(float64(rl.GetScreenWidth()))
+	m, e := rects[0], rects[1]
+	plate := screenRect{Min: screenPt{m.Min.X - px(46), -px(10)}, Max: screenPt{e.Max.X + px(46), px(80)}}
+	armorPlate(plate, shapeHang, paintSteel, 34, 14, rl.White)
+	armorBolt(plate.Min.X+px(24), px(22))
+	armorBolt(plate.Max.X-px(24), px(22))
+	armorHazard(screenRect{Min: screenPt{m.Max.X + px(10), 0}, Max: screenPt{e.Min.X - px(10), px(76)}})
 	names := [2]string{"METAL", "ENERGY"}
 	res := [2]protocol.Resource{p.Metal, p.Energy}
-	cols := [2]rl.Color{metalCol, energyCol}
 	for i, r := range rects {
-		drawResource(r, names[i], res[i], cols[i])
+		drawResource(r, names[i], res[i], [2]rl.Color{metalPaint, energyHue}[i])
 	}
 	if i := hitRow(rects, mousePt()); i >= 0 {
 		drawResourceTooltip(rects[i], names[i], resourceTooltip(res[i]))
 	}
 }
 
-// drawResource draws one bar: fill = stored/capacity, the label on the left,
-// the net rate (green/red/neutral) on the right, and the low-resource
-// warning underneath while builds are throttled.
+// amount is v as the gauges show it: 31,200, or 1.25M where that is too long.
+func amount(v float64) string {
+	if v >= 1e6 {
+		return fmt.Sprintf("%.2fM", v/1e6)
+	}
+	return thousands(math.Max(v, 0))
+}
+
+// drawResource draws one gauge: the name, what is stored and how it changes,
+// over a glass tube that is as full as the storage. A plate below warns while
+// builds are throttled.
 func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Color) {
-	x, y := rect.Min.X, rect.Min.Y
-	w, h := rect.Max.X-rect.Min.X, rect.Max.Y-rect.Min.Y
-	rl.DrawRectangle(int32(x), int32(y), int32(w), int32(h), panelBG)
-	if r.Capacity > 0 {
-		fill := mathx.Clamp(r.Stored/r.Capacity, 0, 1)
-		fc := col
-		fc.A = 110
-		rl.DrawRectangle(int32(x), int32(y), int32(w*fill), int32(h), fc)
-	}
-	rl.DrawRectangleLines(int32(x), int32(y), int32(w), int32(h), col)
-	rl.DrawText(resourceLabel(name, r), int32(x)+6, int32(y)+3, 16, rl.White)
+	x, w := rect.Min.X+px(6), rect.Max.X-rect.Min.X-px(12)
+	mid := px(26)
+	stamp(faceBold, name, x, mid, 23, col, alignLeft)
 	net := netRate(r)
-	flow := formatRate(net)
-	fw := rl.MeasureText(flow, 16)
-	rl.DrawText(flow, int32(x+w)-fw-6, int32(y)+3, 16, rateColor(net))
-	if warn, ok := lowResourceWarning(name, r); ok {
-		rl.DrawText(warn, int32(x)+6, int32(y+h)+4, 16, warnCol)
-	}
-}
-
-// rateColor is the color of a displayed rate: green up, red down, white zero.
-func rateColor(v float64) rl.Color {
-	switch rateSign(v) {
+	rate := armorText
+	switch rateSign(net) {
 	case 1:
-		return rateUpCol
+		rate = armorGood
 	case -1:
-		return rateDownCol
+		rate = armorWarn
 	}
-	return rl.White
+	flow := formatRate(net)
+	fw := stamp(faceBold, flow, x+w, mid, 24, rate, alignRight)
+	stored, whole := amount(r.Stored), "/ "+amount(r.Capacity)
+	big, small := armorSize(36), armorSize(20)
+	sw := float64(faceWidth(faceBold, stored, big))
+	left, right := x+float64(faceWidth(faceBold, name, armorSize(23)))+px(12), x+w-fw-px(12)
+	total := sw + px(7) + float64(faceWidth(faceBody, whole, small))
+	if total > right-left {
+		whole, total = "", sw
+	}
+	at := right - total
+	stamp(faceBold, stored, at, mid, 36, rl.White, alignLeft)
+	stamp(faceBody, whole, at+sw+px(7), mid+px(3), 20, armorDim, alignLeft)
+
+	tube := boxAt(x, px(46), w, px(21))
+	armorWell(tube, false)
+	if r.Capacity > 0 {
+		full := mathx.Clamp(r.Stored/r.Capacity, 0, 1)
+		pad := math.Max(2, px(3))
+		h := tube.Max.Y - tube.Min.Y - 2*pad
+		if fill := (w - 2*pad) * full; fill >= h {
+			b := rl.NewRectangle(float32(tube.Min.X+pad), float32(tube.Min.Y+pad), float32(fill), float32(h))
+			rl.DrawRectangleRounded(b, 1, 8, col)
+			low := rl.NewRectangle(b.X+b.Height/2, b.Y+b.Height*0.55, b.Width-b.Height, b.Height*0.45)
+			rl.DrawRectangleRec(low, rl.NewColor(0, 0, 0, 46))
+		}
+		rl.DrawRectangleRec(rl.NewRectangle(float32(tube.Min.X+pad+h/2), float32(tube.Min.Y+pad), float32(w-2*pad-h), float32(max(h*0.3, 1))), rl.NewColor(255, 255, 255, 62))
+	}
+	if warn, ok := lowResourceWarning(name, r); ok {
+		size := armorSize(21)
+		tw := float64(faceWidth(faceBody, warn, size))
+		b := boxAt(rect.Min.X+(rect.Max.X-rect.Min.X-tw)/2-px(18), px(76), tw+px(36), px(34))
+		armorPlate(b, shapeHang, paintDark, 9, 6, rl.White)
+		stamp(faceBody, warn, b.Min.X+px(18), (b.Min.Y+b.Max.Y)/2, 21, armorAmber, alignLeft)
+	}
 }
 
-// drawResourceTooltip draws the hover breakdown under a bar, right-aligned
-// with it (clear of the debug text at the top left) and below the
-// low-resource warning line so both stay readable. Labels are dim, values
-// right-aligned and colored by sign.
+// drawResourceTooltip draws the hover breakdown under a gauge, below its
+// warning. Labels are dim, values right-aligned and colored by sign.
 func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
-	const lineH, size, pad, colGap = 18, 16, 8, 16
+	const lineH, size, pad, colGap = 20, 16, 12, 24
 	var lw, vw int32
 	for _, l := range lines {
-		lw = max(lw, rl.MeasureText(l.label, size))
-		vw = max(vw, rl.MeasureText(l.value, size))
+		lw = max(lw, measureText(l.label, size))
+		vw = max(vw, measureText(l.value, size))
 	}
-	w := max(lw+colGap+vw, rl.MeasureText(title, size)) + 2*pad
-	x := int32(bar.Max.X) - w
-	y := int32(bar.Max.Y) + 24
+	w := max(lw+colGap+vw, faceWidth(faceBold, title, size)) + 2*pad
+	x := int32((bar.Min.X+bar.Max.X)/2) - w/2
+	y := int32(px(116))
 	hgt := int32(len(lines)+1)*lineH + 2*pad - 2
-	rl.DrawRectangle(x, y, w, hgt, tooltipBG)
-	rl.DrawRectangleLines(x, y, w, hgt, textDim)
-	rl.DrawText(title, x+pad, y+pad, size, rl.White)
+	armorPlate(boxAt(float64(x), float64(y), float64(w), float64(hgt)), shapeCut, paintDark, 10, 12, rl.White)
+	faceText(faceBold, title, x+pad, y+pad, size, rl.White)
 	for i, l := range lines {
 		ly := y + pad + int32(i+1)*lineH
-		rl.DrawText(l.label, x+pad, ly, size, textDim)
-		col := rateColor(float64(l.sign))
-		if l.warn {
-			col = warnCol
+		drawText(l.label, x+pad, ly, size, armorDim)
+		col := armorText
+		switch {
+		case l.warn, l.sign < 0:
+			col = armorWarn
+		case l.sign > 0:
+			col = armorGood
 		}
-		rl.DrawText(l.value, x+w-pad-rl.MeasureText(l.value, size), ly, size, col)
+		drawText(l.value, x+w-pad-measureText(l.value, size), ly, size, col)
+	}
+}
+
+// drawInfo says where the camera is, how many units there are and what is under
+// the cursor, at the top left.
+func (a *App) drawInfo() {
+	line := func(s string, y float64, col rl.Color) { // on whatever is behind it
+		shadowText(faceBody, s, int32(px(18)), int32(y), 15, col)
+	}
+	top := px(12)
+	where := bodyLabel(a.focus, a.curr) + "   " + fmt.Sprintf("%d %s", len(a.curr.Units), plural(len(a.curr.Units), "unit"))
+	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
+		where += fmt.Sprintf("   %d FPS", rl.GetFPS())
+	}
+	line(where, top, armorText)
+	what := ""
+	if a.hoverUnit >= 0 {
+		what = a.units[a.hoverUnit].describe()
+	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
+		what = describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate)
+	} else if a.hoverWreck != nil {
+		what = a.describeWreck(a.hoverWreck)
+	}
+	if what != "" {
+		line(what, top+20, rl.White)
 	}
 }
 
@@ -307,6 +388,9 @@ func (a *App) demoSetup() {
 		return
 	}
 	in := &a.input
+	if !a.demoPicked { // a match starts with the commander selected
+		a.demoPicked, in.sel = true, in.sel[:0]
+	}
 	if len(in.sel) == 0 && a.cfg.DemoBox != "drag" {
 		for _, u := range a.curr.Units {
 			if a.cfg.DemoFactory && !isFactory(u, a.catalog) {

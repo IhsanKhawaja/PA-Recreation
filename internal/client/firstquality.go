@@ -141,5 +141,5 @@ func (a *App) drawTrial() {
 	}
 	const size = 18
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	rl.DrawText(text, sw/2-rl.MeasureText(text, size)/2, sh-48, size, rl.LightGray)
+	shadowText(faceBody, text, sw/2-measureText(text, size)/2, sh-48, size, lightText)
 }

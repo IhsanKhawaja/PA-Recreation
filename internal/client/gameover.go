@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -125,6 +126,7 @@ func (in *inputState) enterSpectator() {
 	in.roles = roles{}
 	in.buildRows, in.factoryRows = in.buildRows[:0], in.factoryRows[:0]
 	in.selGroups, in.selRows = in.selGroups[:0], in.selRows[:0]
+	in.tabRows, in.cmdRows, in.pods = in.tabRows[:0], in.cmdRows[:0], in.pods[:0]
 }
 
 // drawGameOver draws the game-over overlay for the local player on top of
@@ -137,18 +139,26 @@ func (a *App) drawGameOver() {
 	}
 	sw, sh := rl.GetScreenWidth(), rl.GetScreenHeight()
 	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, 120))
-	bandH := int32(gameOverBandH)
+	const bandH = int32(gameOverBandH)
 	bandY := int32(sh)/2 - bandH/2
-	rl.DrawRectangle(0, bandY, int32(sw), bandH, rl.NewColor(10, 12, 22, 220))
-	rl.DrawRectangle(0, bandY, int32(sw), 3, b.col)
-	rl.DrawRectangle(0, bandY+bandH-3, int32(sw), 3, b.col)
-	center := func(text string, y, size int32, col rl.Color) {
-		rl.DrawText(text, int32(sw)/2-rl.MeasureText(text, size)/2, y, size, col)
+	armorPlate(boxAt(-20, float64(bandY), float64(sw)+40, float64(bandH)), shapeCut, paintDark, 10, 30, rl.White)
+	mid := float64(sw) / 2
+	plate := boxAt(mid-430, float64(bandY)-14, 860, float64(bandH)+28)
+	armorPlate(plate, shapeCut, paintSteel, 40, 24, rl.White)
+	armorLamp(boxAt(mid-300, plate.Min.Y+16, 600, 7), b.col)
+	armorLamp(boxAt(mid-300, plate.Max.Y-23, 600, 7), b.col)
+	for _, x := range []float64{plate.Min.X + 40, plate.Max.X - 40} {
+		armorBolt(x, plate.Min.Y+26)
+		armorBolt(x, plate.Max.Y-26)
 	}
-	center(b.title, bandY+22, 72, b.col)
-	center(b.sub, bandY+104, 22, rl.RayWhite)
-	drawKillTally(gameOverKills(a.curr), int32(sw)/2, bandY+136, 20)
-	center(gameOverHint(a.canRestart(), a.keys), bandY+166, 18, rl.Gray)
+	center := func(f face, text string, y, size int32, col rl.Color) {
+		textMid(f, text, int32(mid), y+2, size, rl.NewColor(0, 0, 0, 190))
+		textMid(f, text, int32(mid), y, size, col)
+	}
+	center(faceBold, strings.ToUpper(b.title), bandY+20, 72, mixColor(b.col, rl.White, 0.25))
+	center(faceBody, b.sub, bandY+104, 22, rl.RayWhite)
+	drawKillTally(gameOverKills(a.curr), int32(mid), bandY+136, 20)
+	center(faceBody, gameOverHint(a.canRestart(), a.keys), bandY+166, 18, armorDim)
 }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap
@@ -160,11 +170,11 @@ func drawKillTally(entries []killEntry, cx, y, size int32) {
 		if i > 0 {
 			total += gap
 		}
-		total += rl.MeasureText(e.text, size)
+		total += measureText(e.text, size)
 	}
 	x := cx - total/2
 	for _, e := range entries {
-		rl.DrawText(e.text, x, y, size, e.col)
-		x += rl.MeasureText(e.text, size) + gap
+		drawText(e.text, x, y, size, e.col)
+		x += measureText(e.text, size) + gap
 	}
 }

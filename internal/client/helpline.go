@@ -24,6 +24,7 @@ type helpState struct {
 	rally     bool      // ... whose units leave them
 	selected  bool      // anything is selected
 	deletable bool      // the selection has own structures
+	buttons   bool      // the order buttons are there, with their keys on them
 }
 
 // helpText is the line for s, with the player's key names.
@@ -54,6 +55,9 @@ func helpText(s helpState, keys ActionMap) string {
 		add("right-click", "move, attack, assist")
 		add("right-drag", "form a line")
 		add("shift", "queue")
+		if s.buttons {
+			break
+		}
 		add(k(ActMove), "move")
 		add(k(ActAttackMove), "attack-move")
 		add(k(ActPatrol), "patrol")
@@ -120,15 +124,16 @@ func (a *App) helpState() helpState {
 		factories: len(in.roles.factories) > 0,
 		rally:     len(patrollers(in.sel, units, cat)) > 0,
 		selected:  len(in.sel) > 0,
+		buttons:   true, // layoutPanels: whatever can move has them
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}
 }
 
+// drawHelpLine draws the line at the bottom left while nothing is selected: the
+// selection's tray has it otherwise.
 func (a *App) drawHelpLine() {
-	if spectating(a.curr, localPlayer) || a.curr.Landing.On { // landingdraw.go has its own
+	if spectating(a.curr, localPlayer) || a.curr.Landing.On || len(a.input.selRows) > 0 { // landingdraw.go has its own
 		return
 	}
-	text, y := helpText(a.helpState(), a.keys), int32(rl.GetScreenHeight())-28
-	rl.DrawText(text, 13, y+1, helpSize, rl.Fade(rl.Black, 0.8)) // a shadow, to read it over bright ground
-	rl.DrawText(text, 12, y, helpSize, rl.LightGray)
+	shadowText(faceBody, helpText(a.helpState(), a.keys), int32(px(18)), int32(rl.GetScreenHeight())-28, helpSize, armorText)
 }

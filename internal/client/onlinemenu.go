@@ -127,13 +127,13 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	}
 
 	drawMenuPanel(panel)
-	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
-	small := func(s string, x, y float32) { rl.DrawText(s, int32(x), int32(y), 18, menuDimText) }
-	text("Your name", u.nameR.X-130, u.nameR.Y+13, rl.LightGray)
+	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
+	small := func(s string, x, y float32) { drawText(s, int32(x), int32(y), 18, lightDim) }
+	text("Your name", u.nameR.X-130, u.nameR.Y+13, lightDim)
 	drawField(u.nameR, a.settings.Online.Name, "", u.focus.Cur == ouName, a.frameNo)
-	rl.DrawLine(int32(panel.X)+24, int32(panel.Y)+92, int32(panel.X+panel.W)-24, int32(panel.Y)+92, rl.NewColor(120, 150, 220, 60))
-	text("Create a match", u.create.R.X, u.create.R.Y-34, rl.RayWhite)
-	text("Join a match", u.whereR.X, u.whereR.Y-34, rl.RayWhite)
+	softLine([]rl.Vector2{{X: panel.X + 24, Y: panel.Y + 92}, {X: panel.X + panel.W - 24, Y: panel.Y + 92}}, 1.2, rl.Fade(lightCol, 0.35), nil)
+	drawHead("Create a match", u.create.R.X, u.create.R.Y-34)
+	drawHead("Join a match", u.whereR.X, u.whereR.Y-34)
 	drawButtonW(&u.create, u.focus.Cur == ouCreate)
 	drawField(u.whereR, u.where, "Join code or address", u.focus.Cur == ouWhere, a.frameNo)
 	drawButtonW(&u.join, u.focus.Cur == ouJoin)
@@ -149,7 +149,7 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	if busy {
 		note := "Connecting to " + prettyWhere(a.net.where)
 		note += strings.Repeat(".", a.frameNo/30%4)
-		a.drawNotice(panel, note, rl.RayWhite, "Connecting to "+prettyWhere(a.net.where)+"...")
+		a.drawNotice(panel, note, lightText, "Connecting to "+prettyWhere(a.net.where)+"...")
 	} else if a.menu.notice != "" {
 		a.drawNotice(panel, a.menu.notice, designBad, "")
 	}
@@ -416,9 +416,9 @@ func (a *App) drawLobby(sw, sh int32) {
 		a.menu.action = act
 	}
 
-	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
+	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
 	plain := func(r wRect, txt string, col rl.Color) {
-		text(txt, r.X+r.W/2-float32(rl.MeasureText(txt, wFontPx))/2, r.Y+13, col)
+		text(txt, r.X+r.W/2-float32(measureText(txt, wFontPx))/2, r.Y+13, col)
 	}
 
 	// How others get in, or how this player did.
@@ -427,18 +427,18 @@ func (a *App) drawLobby(sw, sh int32) {
 	switch {
 	case !host:
 		way := map[connect.Way]string{connect.Direct: "Connected directly", connect.Relayed: "Connected through the meeting point", connect.Address: "Connected by address"}[s.way]
-		text(fmt.Sprintf("%s's match", l.Slots[0].Name), strip.X+24, strip.Y+14, rl.RayWhite)
-		w := rl.MeasureText(way, wFontPx)
-		text(way, strip.X+strip.W-24-float32(w), strip.Y+14, rl.LightGray)
+		text(fmt.Sprintf("%s's match", l.Slots[0].Name), strip.X+24, strip.Y+14, lightText)
+		w := measureText(way, wFontPx)
+		text(way, strip.X+strip.W-24-float32(w), strip.Y+14, lightDim)
 	case !o.Codes():
-		text("Join codes are switched off. In your network others join by address:", strip.X+24, strip.Y+14, rl.LightGray)
+		text("Join codes are switched off. In your network others join by address:", strip.X+24, strip.Y+14, lightDim)
 	case problem != nil && code == "":
 		text(problem.Error(), strip.X+24, strip.Y+14, rl.NewColor(255, 214, 120, 255))
 	case code == "":
-		text("Getting a join code...", strip.X+24, strip.Y+14, rl.LightGray)
+		text("Getting a join code...", strip.X+24, strip.Y+14, lightDim)
 	default:
-		text("Join code", strip.X+24, strip.Y+14, rl.LightGray)
-		rl.DrawText(meet.Pretty(code), int32(strip.X)+170, int32(strip.Y)+8, 36, rl.NewColor(255, 224, 130, 255))
+		text("Join code", strip.X+24, strip.Y+14, lightDim)
+		glowText(faceBold, meet.Pretty(code), int32(strip.X)+170, int32(strip.Y)+8, 36, rl.White, rl.Fade(lightCol, 0.45), 6)
 		if lu.copied > 0 {
 			lu.copied -= float64(rl.GetFrameTime())
 			lu.copy.Label = "Copied"
@@ -451,21 +451,21 @@ func (a *App) drawLobby(sw, sh int32) {
 		if o.Codes() {
 			at = "In your network: " + at
 		}
-		text(at, strip.X+strip.W-24-float32(rl.MeasureText(at, wFontPx)), strip.Y+14, rl.LightGray)
+		text(at, strip.X+strip.W-24-float32(measureText(at, wFontPx)), strip.Y+14, lightDim)
 	}
 
 	drawMenuPanel(lay.panel)
 	a.drawMatchColumn(u, lay, st, !host)
 
 	// The players, each in the color they will have.
-	text("Players", lay.right, lay.headY, rl.RayWhite)
+	drawHead("Players", lay.right, lay.headY)
 	id := 0
 	for i, sl := range l.Slots {
 		y := lay.rowY[i]
-		col, name, nameCol := rl.Fade(rl.Gray, 0.3), "Free", rl.Gray
+		col, name, nameCol := rl.Fade(rl.Gray, 0.3), "Free", rl.Fade(lightDim, 0.7)
 		if sl.Kind == netplay.SlotAI || sl.Kind == netplay.SlotPlayer {
 			id++
-			col, name, nameCol = teamColors[id], sl.Name, rl.RayWhite
+			col, name, nameCol = teamColors[id], sl.Name, lightText
 			if sl.Kind == netplay.SlotAI {
 				name = "Computer"
 			}
@@ -474,21 +474,21 @@ func (a *App) drawLobby(sw, sh int32) {
 		}
 		rl.DrawRectangleRec(wRect{lay.right, y + 12, 24, 24}.rl(), col)
 		if i == l.You {
-			rl.DrawRectangleLinesEx(wRect{lay.right - 4, y + 8, 32, 32}.rl(), 2, rl.RayWhite)
+			rl.DrawRectangleLinesEx(wRect{lay.right - 4, y + 8, 32, 32}.rl(), 2, lightText)
 		}
 		r := u.slots[i].R
 		text(fitText(name, wFontPx, int32(r.X-lay.right)-120), lay.right+40, y+13, nameCol)
 		if i > 0 && sl.Kind == netplay.SlotPlayer {
 			ping := fmt.Sprintf("%d ms", sl.Ping)
-			rl.DrawText(ping, int32(r.X)-14-rl.MeasureText(ping, 18), int32(y)+15, 18, menuDimText)
+			drawText(ping, int32(r.X)-14-measureText(ping, 18), int32(y)+15, 18, lightDim)
 		}
 		switch {
 		case i == 0:
-			plain(r, "Host", rl.LightGray)
+			plain(r, "Host", lightDim)
 		case host:
 			drawDropdown(&lu.slots[i], u.focus.Cur == lobbyFocus(i))
 		default:
-			plain(r, slotState(sl), rl.LightGray)
+			plain(r, slotState(sl), lightDim)
 		}
 	}
 	if host {
@@ -501,7 +501,7 @@ func (a *App) drawLobby(sw, sh int32) {
 	if n := a.menu.notice; n != "" {
 		a.drawNotice(lay.panel, n, designBad, "")
 	} else {
-		a.drawNotice(lay.panel, lobbyHint(l, host), rl.LightGray, "")
+		a.drawNotice(lay.panel, lobbyHint(l, host), lightDim, "")
 	}
 	if host {
 		for _, w := range u.dropdowns() {
@@ -533,26 +533,25 @@ func lobbyHint(l netplay.Lobby, host bool) string {
 
 // ---------------------------------------------------------------- drawing
 
-func drawMenuPanel(r wRect) {
-	rl.DrawRectangleRec(r.rl(), rl.NewColor(8, 11, 22, 170))
-	rl.DrawRectangleLinesEx(r.rl(), 1, rl.NewColor(120, 150, 220, 90))
-}
+func drawMenuPanel(r wRect) { uiPanel(r.screen()) }
+
+// drawHead draws a heading on a menu's panel.
+func drawHead(s string, x, y float32) { faceText(faceWide, s, int32(x), int32(y)+2, 19, lightCol) }
 
 // drawField draws a text field, with hint in it while it is empty.
 func drawField(r wRect, s, hint string, focused bool, frameNo int) {
-	rl.DrawRectangleRec(r.rl(), rl.NewColor(10, 14, 26, 230))
-	rl.DrawRectangleLinesEx(r.rl(), 1, wBorderFor(focused))
-	x, y := int32(r.X)+10, int32(r.Y+r.H/2)-wFontPx/2
+	uiWell(r.screen(), focused)
+	x, y := int32(r.X)+14, int32(r.Y+r.H/2)-wFontPx*47/100
 	if s == "" && !focused {
-		rl.DrawText(hint, x, y, wFontPx, menuDimText)
+		drawText(hint, x, y, wFontPx, rl.Fade(uiText(true), 0.7))
 		return
 	}
-	for rl.MeasureText(s, wFontPx) > int32(r.W)-24 { // the end is what is being typed
-		_, s = s[:1], s[1:]
+	for measureText(s, wFontPx) > int32(r.W)-30 { // the end is what is being typed
+		s = string([]rune(s)[1:])
 	}
-	rl.DrawText(s, x, y, wFontPx, rl.RayWhite)
+	drawText(s, x, y, wFontPx, uiText(false))
 	if focused && frameNo/30%2 == 0 {
-		rl.DrawRectangle(x+rl.MeasureText(s, wFontPx)+3, y-1, 2, wFontPx+2, rl.RayWhite)
+		rl.DrawRectangle(x+measureText(s, wFontPx)+3, int32(r.Y+r.H/2)-12, 2, 24, rl.White)
 	}
 }
 
@@ -562,8 +561,8 @@ func (a *App) drawNotice(panel wRect, s string, col rl.Color, as string) {
 	if as == "" {
 		as = s
 	}
-	w := float32(rl.MeasureText(as, wFontPx))
-	x, y := panel.X+panel.W/2-w/2, panel.Y+panel.H+12
-	rl.DrawRectangleRec(rl.NewRectangle(x-12, y-8, w+24, float32(wFontPx)+16), rl.NewColor(8, 11, 22, 200))
-	rl.DrawText(s, int32(x), int32(y), wFontPx, col)
+	w := float32(measureText(as, wFontPx))
+	x, y := panel.X+panel.W/2-w/2, panel.Y+panel.H+18
+	lightPlate(boxAt(float64(x)-22, float64(y)-9, float64(w)+44, float64(wFontPx)+20), 10, 214, 90, false)
+	drawText(s, int32(x), int32(y), wFontPx, col)
 }

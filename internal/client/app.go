@@ -6,7 +6,6 @@ package client
 import (
 	"fmt"
 	"math"
-	"slices"
 	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -165,24 +164,25 @@ type Config struct {
 
 // App owns the window, camera and render state.
 type App struct {
-	sky      skybox // skyboxdraw.go (SK1)
-	cfg      Config
-	menu     mainMenu    // mainmenu.go (G11)
-	net      *session    // a match with other people, or on the way into one (online.go); nil = none
-	tip      *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
-	sim      Sim
-	terrain  []protocol.TerrainData
-	planets  []*planetMesh
-	cam      OrbitCamera
-	sys      systemCam       // free system camera (CAM1, systemcam.go)
-	focus    protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
-	prev     protocol.Snapshot
-	curr     protocol.Snapshot
-	acc      float64 // seconds of sim time not yet stepped
-	pending  []protocol.Command
-	step     stepper // runs the sim's ticks (stepper.go)
-	cellInfo string
-	hover    hoverInfo
+	sky        skybox // skyboxdraw.go (SK1)
+	cfg        Config
+	menu       mainMenu    // mainmenu.go (G11)
+	net        *session    // a match with other people, or on the way into one (online.go); nil = none
+	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
+	sim        Sim
+	terrain    []protocol.TerrainData
+	planets    []*planetMesh
+	cam        OrbitCamera
+	sys        systemCam       // free system camera (CAM1, systemcam.go)
+	focus      protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
+	prev       protocol.Snapshot
+	curr       protocol.Snapshot
+	acc        float64 // seconds of sim time not yet stepped
+	pending    []protocol.Command
+	step       stepper // runs the sim's ticks (stepper.go)
+	cellInfo   string
+	demoPicked bool // demoSetup has chosen what is selected
+	hover      hoverInfo
 
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
@@ -346,6 +346,9 @@ func (a *App) Run() {
 	rl.InitWindow(w, h, a.cfg.Title)
 	rl.SetExitKey(rl.KeyNull) // Esc opens the pause menu (U1); only Quit to Desktop quits
 	defer rl.CloseWindow()
+	uiOpen() // ui.go
+	defer uiClose()
+	defer a.menu.planetMap.unload()
 	if a.cfg.Audio { // AU1: real play only; no device = silence
 		a.initAudio()
 		defer a.closeAudio()
@@ -779,6 +782,7 @@ func (a *App) draw(alpha float64) {
 	if !a.iconMode && !a.showStratIcons() && a.sys.mix < 0.3 && !a.menuOn() {
 		a.drawBars()
 	}
+	inMenus = a.menuOn()
 	if a.menuOn() {
 		a.drawMainMenu()  // mainmenu.go (G11)
 		a.drawTrial()     // firstquality.go
@@ -788,32 +792,7 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
-		rl.DrawFPS(12, 12)
-	}
-	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
-	if !a.curr.Landing.On { // the banner goes there (G12)
-		rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
-	}
-	if h := a.hover; h.ok && !a.curr.Landing.On {
-		td := h.planet.terrain
-		kind := "land"
-		if td.Water[h.cell] {
-			kind = "water"
-		}
-		if slices.Contains(td.MetalSpots, h.cell) {
-			kind += " + metal"
-		}
-		rl.DrawText(fmt.Sprintf("cursor: cell %d  %s  ground %+.1f vs sea", h.cell, kind, td.Heights[h.cell]-td.SeaLevel),
-			12, 80, 18, rl.RayWhite)
-	}
-	if a.hoverUnit >= 0 {
-		rl.DrawText(a.units[a.hoverUnit].describe(), 12, 102, 18, rl.RayWhite)
-	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
-		rl.DrawText(describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate), 12, 102, 18, rl.LightGray)
-	} else if a.hoverWreck != nil {
-		rl.DrawText(a.describeWreck(a.hoverWreck), 12, 102, 18, rl.LightGray)
-	}
+	a.drawInfo()             // hudraw.go
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()

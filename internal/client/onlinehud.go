@@ -36,15 +36,14 @@ func (a *App) drawOnline() {
 		return
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	y := int32(120)
+	y := int32(px(112))
 	if a.curr.Landing.On {
-		y = 146 // under its banner
+		y = int32(px(78)) + 124 // under its banner
 	}
 	line := func(text string, size int32, col rl.Color) {
-		w := rl.MeasureText(text, size)
-		rl.DrawRectangle(sw/2-w/2-18, y, w+36, size+18, rl.NewColor(8, 11, 22, 215))
-		rl.DrawRectangleLines(sw/2-w/2-18, y, w+36, size+18, rl.NewColor(120, 150, 220, 120))
-		rl.DrawText(text, sw/2-w/2, y+9, size, col)
+		w := measureText(text, size)
+		armorPlate(boxAt(float64(sw/2-w/2-26), float64(y), float64(w+52), float64(size+20)), shapeCut, paintDark, 12, 10, rl.White)
+		drawText(text, sw/2-w/2, y+10, size, col)
 		y += size + 26
 	}
 	_, over := gameOverFor(a.curr, localPlayer)

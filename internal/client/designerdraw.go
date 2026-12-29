@@ -119,35 +119,25 @@ func (a *App) drawDesigner(sw, sh int32) {
 		a.drawDesignMetal(l.panel)
 	}
 
-	rl.DrawRectangleRec(l.panel.rl(), rl.NewColor(8, 11, 22, 215))
-	rl.DrawRectangleLinesEx(l.panel.rl(), 1, rl.NewColor(120, 150, 220, 90))
-	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
-	rl.DrawText("Solar system", int32(l.left), int32(l.panel.Y)+18, 26, rl.RayWhite)
+	uiPanel(l.panel.screen())
+	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
+	faceText(faceWide, "Solar system", int32(l.left), int32(l.panel.Y)+20, 22, lightCol)
 	const down = (designRowH - 22) / 2
 	for i, s := range []string{"System", "Name", "", "Seed"} {
-		text(s, l.left, l.rowY[i]+down, rl.LightGray)
+		text(s, l.left, l.rowY[i]+down, lightDim)
 	}
 	for i := range designSliders {
 		if d.shown(dsSliders + i) {
-			text(designSliders[i].label, l.left, l.rowY[designRows+i]+down, rl.LightGray)
+			text(designSliders[i].label, l.left, l.rowY[designRows+i]+down, lightDim)
 		}
 	}
 	if d.body == 0 { // where a moon has two more sliders
 		for i, s := range []string{"Everybody starts on the planet. Moons", "have metal too, for whoever gets there."} {
-			rl.DrawText(s, int32(l.left), int32(l.rowY[designRows+4])+14+int32(i)*26, 20, rl.Gray)
+			drawText(s, int32(l.left), int32(l.rowY[designRows+4])+14+int32(i)*26, 20, lightDim)
 		}
 	}
 	field := func(r wRect, s string, focused bool) {
-		rl.DrawRectangleRec(r.rl(), rl.NewColor(10, 14, 26, 230))
-		rl.DrawRectangleLinesEx(r.rl(), 1, wBorderFor(focused))
-		for focused && float32(rl.MeasureText(s, wFontPx)) > r.W-30 { // the end is where the typing is
-			s = string([]rune(s)[1:])
-		}
-		s = fitText(s, wFontPx, int32(r.W)-20)
-		text(s, r.X+10, r.Y+down, rl.RayWhite)
-		if focused {
-			rl.DrawRectangle(int32(r.X)+13+rl.MeasureText(s, wFontPx), int32(r.Y)+down-1, 2, wFontPx+2, wFocusC)
-		}
+		drawField(r, s, "", focused, a.frameNo)
 	}
 	field(d.name, d.sys.Home.Name, d.focus.Cur == dsName)
 	field(d.seed, d.seedText, d.focus.Cur == dsSeed)
@@ -159,7 +149,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 		drawButtonW(&d.bodies[i], d.focus.Cur == dsBodies+i)
 		if i == d.body {
 			r := d.bodies[i].R
-			rl.DrawRectangleRec(wRect{r.X, r.Y + r.H - 4, r.W, 4}.rl(), wAccent)
+			softLine([]rl.Vector2{{X: r.X + 10, Y: r.Y + r.H - 5}, {X: r.X + r.W - 10, Y: r.Y + r.H - 5}}, 3, lightCol, nil)
 		}
 	}
 	if d.shown(dsRemove) {
@@ -177,10 +167,10 @@ func (a *App) drawDesigner(sw, sh int32) {
 	case bad:
 		col = designBad
 	case s == making:
-		col = rl.LightGray
+		col = lightDim
 	}
-	for i, line := range wrapText(s, func(s string) bool { return rl.MeasureText(s, 20) <= designPanelW-48 }) {
-		rl.DrawText(line, int32(l.left), int32(l.status)+6+int32(i)*24, 20, col)
+	for i, line := range wrapText(s, func(s string) bool { return measureText(s, 20) <= designPanelW-48 }) {
+		drawText(line, int32(l.left), int32(l.status)+6+int32(i)*24, 20, col)
 	}
 	for i, b := range d.buttons() {
 		show := *b
@@ -195,7 +185,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 	drawDropdown(&d.saved, d.focus.Cur == dsSaved)
 	if d.ask != nil { // the rest waits
 		top := l.panel.Y + 50
-		rl.DrawRectangleRec(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(8, 11, 22, 150))
+		rl.DrawRectangleRec(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
 	drawDropdownList(&d.saved)
 }
@@ -206,8 +196,7 @@ func (d *designer) drawOrbits(r wRect) {
 	if d.sys.Moons == 0 {
 		return
 	}
-	rl.DrawRectangleRec(r.rl(), rl.NewColor(8, 11, 22, 170))
-	rl.DrawRectangleLinesEx(r.rl(), 1, rl.NewColor(120, 150, 220, 90))
+	uiPanel(r.screen())
 	far := 0.0
 	for _, m := range d.sys.All() {
 		far = math.Max(far, m.Orbit+m.Radius)
@@ -218,12 +207,12 @@ func (d *designer) drawOrbits(r wRect) {
 		px := float32(math.Max(radius*scale, 2.5))
 		rl.DrawCircleV(p, px, col)
 		if on {
-			rl.DrawRing(p, px+3, px+5, 0, 360, 32, wFocusC)
+			softRing(p, px+4, 2, rl.White)
 		}
 	}
 	for i, m := range d.sys.All() {
 		o := float32(m.Orbit * scale)
-		rl.DrawRing(c, o-0.6, o+0.6, 0, 360, 96, rl.NewColor(120, 150, 220, 110))
+		softRing(c, o, 1.2, rl.Fade(lightCol, 0.45))
 		at := float64(i)*2.2 - 0.6
 		p := rl.NewVector2(c.X+o*float32(math.Cos(at)), c.Y+o*float32(math.Sin(at)))
 		dot(p, m.Radius, rl.NewColor(170, 170, 178, 255), d.body == i+1)

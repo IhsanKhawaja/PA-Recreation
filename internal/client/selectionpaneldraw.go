@@ -15,10 +15,10 @@ import (
 // renderer as the game, in the local player's team color. Drawing the panel
 // is then one textured quad per box.
 
-// iconPx is the icon render texture's side. Boxes are smaller (selBox), so
+// iconPx is the icon render texture's side. Boxes are smaller, so
 // the icon is drawn scaled down with trilinear filtering, which smooths the
 // edges the render texture has no MSAA for.
-const iconPx = 128
+const iconPx = 192
 
 // iconScale is the radius models are rendered at: big enough that the
 // camera (iconDist away) is well past the near clip plane.
@@ -79,8 +79,6 @@ type iconSet struct {
 func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 	s := &iconSet{index: make(map[protocol.DefID]int, len(defs)), tex: make([]rl.RenderTexture2D, len(defs))}
 	frame := iconFrame()
-	holo := rl.LoadShaderFromMemory("", holoFS)
-	defer rl.UnloadShader(holo)
 	for i, d := range defs {
 		s.index[d.ID] = i
 		m := modelOf(d.ID, d.Chassis)
@@ -97,7 +95,6 @@ func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 		}
 		rl.EndMode3D()
 		rl.EndTextureMode()
-		rt = holoIcon(rt, holo) // I1: blue hologram look, applied once here
 		rl.GenTextureMipmaps(&rt.Texture)
 		rl.SetTextureFilter(rt.Texture, rl.FilterTrilinear)
 		s.tex[i] = rt
@@ -123,34 +120,43 @@ func (s *iconSet) unload() {
 	}
 }
 
-// drawSelectionPanel draws one box per selected unit type: background, icon
-// (one textured quad), count in the bottom-right corner, and for the box
-// under the cursor its name and the click bindings above the panel.
+// drawSelectionPanel draws the middle tray: one well per selected unit type with
+// its picture, how many there are and their health, and the help line below. The
+// box under the cursor shows its name and the click bindings.
 func (a *App) drawSelectionPanel() {
 	in := &a.input
+	if len(in.selRows) == 0 {
+		return
+	}
+	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	tray := in.pods[0]
+	armorPlate(tray, shapeTray, paintSteel, 34, 14, rl.White)
 	mouse := mousePt()
 	hover := hitRow(in.selRows, mouse)
+	in.selHealth = groupHealth(in.selGroups, a.curr.Units, in.selHealth)
 	for i, g := range in.selGroups {
 		if i >= len(in.selRows) {
 			break
 		}
 		r := in.selRows[i]
-		x, y, w, h := int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
-		bg := panelBG
-		if i == hover {
-			bg = panelHover
+		w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+		armorWell(r, i == hover)
+		size := math.Min(h-px(14), w)
+		left := r.Min.X + px(6)
+		if w < size+px(60) { // the count is over the picture
+			left = r.Min.X + (w-size)/2
 		}
-		rl.DrawRectangle(x, y, w, h, bg)
-		rl.DrawRectangleLines(x, y, w, h, rl.NewColor(90, 100, 130, 255))
-		if !a.drawTileIcon(g.def.ID, r, 0) { // I1: 2D icon
-			rl.DrawText(fitText(g.def.Name, 12, w-6), x+3, y+4, 12, rl.RayWhite)
+		if !a.drawTileIcon(g.def.ID, boxAt(left, r.Min.Y+px(2), size, size)) {
+			stamp(faceBody, fitFace(faceBody, g.def.Name, armorSize(17), int32(w)-6), r.Min.X+w/2, r.Min.Y+h/2, 17, armorText, alignMid)
 		}
-		count := fmt.Sprint(len(g.ids))
-		cw := rl.MeasureText(count, 18)
-		rl.DrawRectangle(x+w-cw-7, y+h-19, cw+6, 18, rl.NewColor(10, 14, 24, 170)) // keeps the count readable over the icon
-		rl.DrawText(count, x+w-cw-3, y+h-18, 18, rl.Black)
-		rl.DrawText(count, x+w-cw-4, y+h-19, 18, rl.RayWhite)
+		v := 38.0
+		if h < px(selBoxH) {
+			v = 28
+		}
+		shadowText(faceBold, fmt.Sprint(len(g.ids)), int32(r.Max.X-px(9))-faceWidth(faceBold, fmt.Sprint(len(g.ids)), armorSize(v)), int32(r.Min.Y+px(9)), armorSize(v), rl.White)
+		drawHealthSteps(boxAt(r.Min.X+px(9), r.Max.Y-px(15), w-px(18), px(7)), in.selHealth[i])
 	}
+	stamp(faceBody, in.help, sw/2, sh-px(17), 20, armorDim, alignMid)
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
 		extra := fmt.Sprintf("x%d selected. Click: select only. Shift/right-click: deselect.", len(g.ids))
@@ -158,48 +164,17 @@ func (a *App) drawSelectionPanel() {
 	}
 }
 
-// holoFS turns a rendered icon into a blue hologram: luminance mapped to a
-// blue ramp, faint scanlines, a bright rim where the alpha edge is, and some
-// transparency. It runs once per icon, when the icon is cached.
-const holoFS = `#version 330
-in vec2 fragTexCoord;
-uniform sampler2D texture0;
-out vec4 finalColor;
-void main() {
-    vec4 c = texture(texture0, fragTexCoord);
-    float px = 1.0 / 128.0;
-    float n = texture(texture0, fragTexCoord + vec2(px, 0)).a + texture(texture0, fragTexCoord - vec2(px, 0)).a
-            + texture(texture0, fragTexCoord + vec2(0, px)).a + texture(texture0, fragTexCoord - vec2(0, px)).a;
-    float rim = (clamp(c.a - n * 0.25, 0.0, 1.0) * 2.0 + clamp(n * 0.25 - c.a, 0.0, 1.0) * 1.5) * 0.7;
-    float lum = dot(c.rgb, vec3(0.3, 0.59, 0.11));
-    vec3 holo = mix(vec3(0.15, 0.5, 1.0), vec3(0.75, 0.97, 1.0), lum) * 1.25;
-    vec3 col = mix(c.rgb, holo, 0.7);
-    col *= 0.86 + 0.14 * sin(fragTexCoord.y * 128.0 * 1.2566);
-    col += rim * vec3(0.3, 0.7, 1.0);
-    float a = clamp(c.a * 0.88 + rim * 0.3, 0.0, 1.0);
-    finalColor = vec4(col * a, a);
-}
-`
-
-// bakeSrcRect is the source rectangle for copying a render texture of w x h
-// into another one: negative height, because render textures are stored
-// upside down. Every consumer draws icons with one flip (negative height) to
-// undo the first bake; the hologram pass must flip once too, or the icons
-// come out upside down.
-func bakeSrcRect(w, h int) rl.Rectangle {
-	return rl.NewRectangle(0, 0, float32(w), -float32(h))
-}
-
-// holoIcon redraws rt through the hologram shader and returns the result
-// (rt is unloaded). Premultiplied output, so it is drawn with plain tinting.
-func holoIcon(rt rl.RenderTexture2D, sh rl.Shader) rl.RenderTexture2D {
-	out := rl.LoadRenderTexture(iconPx, iconPx)
-	rl.BeginTextureMode(out)
-	rl.ClearBackground(rl.Blank)
-	rl.BeginShaderMode(sh)
-	rl.DrawTextureRec(rt.Texture, bakeSrcRect(iconPx, iconPx), rl.Vector2{}, rl.White)
-	rl.EndShaderMode()
-	rl.EndTextureMode()
-	rl.UnloadRenderTexture(rt)
-	return out
+// drawHealthSteps draws f (0..1) as a row of small lights in r.
+func drawHealthSteps(r screenRect, f float64) {
+	n := max(int((r.Max.X-r.Min.X)/math.Max(px(13), 6)), 4)
+	step := (r.Max.X - r.Min.X) / float64(n)
+	c := healthColor(f)
+	on := rl.NewColor(c.R, c.G, c.B, 255)
+	for i := range n {
+		col := on
+		if float64(i) >= f*float64(n) {
+			col = rl.NewColor(39, 45, 53, 255)
+		}
+		rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X+float64(i)*step), float32(r.Min.Y), float32(step-math.Max(1, 2*hudK)), float32(r.Max.Y-r.Min.Y)), col)
+	}
 }

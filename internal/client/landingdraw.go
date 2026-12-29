@@ -124,23 +124,26 @@ func (a *App) drawLandingBanner() {
 	}
 	title, sub := landingText(z, keyName(a.keys.Key(ActConfirm)))
 	secs := fmt.Sprint(landingSeconds(a.curr.Landing.TicksLeft, a.cfg.TickRate))
-	const size, small, count, pad = 30, 18, 44, 16
-	tw, cw := max(rl.MeasureText(title, size), rl.MeasureText(sub, small)), rl.MeasureText("00", count)
-	bw, bh := tw+cw+3*pad, int32(size+small+2*pad+6)
-	x, y := (int32(rl.GetScreenWidth())-bw)/2, int32(48)
-	rl.DrawRectangle(x, y, bw, bh, rl.NewColor(10, 12, 22, 215))
-	rl.DrawRectangle(x, y, 4, bh, teamColors[int(localPlayer)%len(teamColors)])
-	rl.DrawText(title, x+pad, y+pad, size, rl.RayWhite)
-	rl.DrawText(sub, x+pad, y+pad+size+6, small, rl.LightGray)
-	col := rl.RayWhite
+	const size, small, count, pad = 30, 19, 46, 20
+	tw, cw := max(faceWidth(faceBold, title, size), measureText(sub, small)), faceWidth(faceBold, "00", count)
+	bw, bh := tw+cw+4*pad+16, int32(size+small+2*pad+8)
+	x, y := (int32(rl.GetScreenWidth())-bw)/2, int32(px(78)+10)
+	box := boxAt(float64(x), float64(y), float64(bw), float64(bh))
+	armorPlate(box, shapeCut, paintDark, 18, 16, rl.White)
+	armorLamp(boxAt(box.Min.X+12, box.Min.Y+18, 5, float64(bh-36)), teamColors[int(localPlayer)%len(teamColors)])
+	faceText(faceBold, title, x+pad+10, y+pad-2, size, rl.White)
+	drawText(sub, x+pad+10, y+pad+size+6, small, armorDim)
+	col := rl.White
 	if a.curr.Landing.TicksLeft <= 10*a.cfg.TickRate {
-		col = warnCol
+		col = armorWarn
 	}
-	rl.DrawText(secs, x+bw-pad-cw/2-rl.MeasureText(secs, count)/2, y+(bh-count)/2, count, col)
+	clock := boxAt(box.Max.X-float64(cw)-2*pad, box.Min.Y+12, float64(cw)+pad+4, float64(bh-24))
+	armorWell(clock, false)
+	textMid(faceBold, secs, int32((clock.Min.X+clock.Max.X)/2), y+(bh-count)/2+2, count, col)
 	if h := a.hover; h.ok && !a.sys.on {
 		if ok, why := landingCheck(z, h.planet.loc, h.planet.body, h.local); !ok {
 			m := mousePt()
-			rl.DrawText(why, int32(math.Min(m.X+16, float64(rl.GetScreenWidth()-int(rl.MeasureText(why, 16))-8))), int32(m.Y)+16, 16, warnCol)
+			shadowText(faceBody, why, int32(math.Min(m.X+16, float64(rl.GetScreenWidth()-int(measureText(why, 16))-8))), int32(m.Y)+16, 16, warnCol)
 		}
 	}
 }

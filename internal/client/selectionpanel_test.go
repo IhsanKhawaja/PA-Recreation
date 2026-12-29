@@ -120,16 +120,16 @@ func overlaps(a, b screenRect) bool {
 // the factory panel, the resource bars or the help line.
 func TestSelectionPanelLayout(t *testing.T) {
 	const w, h = 1280.0, 800.0
-	bottom := h - 40 // hudBottom
-	helpTop := h - 28
-	build := menuRects(8, 12, bottom) // the commander's menu, the longest
+	bottom := h - px(36)
+	helpTop := h - px(30)
+	build := tileRects(13, px(14), h-px(10)) // the commander's menu
 	var side []screenRect
 	side = append(side, build...)
-	side = append(side, tabRects(4, 12, build[0].Min.Y-24)...)
-	side = append(side, screenRect{Min: screenPt{12, build[0].Min.Y - 24}, Max: screenPt{12 + panelWidth, build[0].Min.Y}}) // title
-	fac := menuRects(3, w-panelWidth-12, bottom)
+	side = append(side, tabRects(4, 0, build[0].Min.Y-px(18))...)
+	side = append(side, screenRect{Min: screenPt{0, build[0].Min.Y - px(18)}, Max: screenPt{podWidth(), h}}) // its plate
+	fac := tileRects(10, w-panelWidth()-px(14), h-px(10))
 	side = append(side, fac...)
-	side = append(side, screenRect{Min: screenPt{w - panelWidth - 12, fac[0].Min.Y - 70}, Max: screenPt{w - 12, fac[0].Min.Y}}) // header
+	side = append(side, screenRect{Min: screenPt{w - podWidth(), fac[0].Min.Y - px(100)}, Max: screenPt{w, h}}) // its plate
 	side = append(side, resourceBarRects(w)...)
 	for n := 1; n <= len(defs.Catalog()); n++ {
 		rects := selectionPanelRects(n, w, bottom)
@@ -137,7 +137,7 @@ func TestSelectionPanelLayout(t *testing.T) {
 			t.Fatalf("n=%d: %d rects", n, len(rects))
 		}
 		for i, r := range rects {
-			if r.Max.Y > helpTop || r.Min.Y < 60 || r.Min.X < 0 || r.Max.X > w {
+			if r.Max.Y > helpTop || r.Min.Y < px(80) || r.Min.X < 0 || r.Max.X > w {
 				t.Errorf("n=%d box %d = %+v: off its area", n, i, r)
 			}
 			for _, s := range side {

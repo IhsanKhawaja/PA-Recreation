@@ -16,13 +16,13 @@ func TestTileRectsLayout(t *testing.T) {
 	bottom := h - 40
 	sel := selectionPanelRects(8, w, bottom)
 	for _, n := range []int{1, 5, 6, 11, 14} {
-		build := tileRects(n, 12, bottom)
-		fac := tileRects(n, w-panelWidth-12, bottom)
+		build := tileRects(n, px(14), bottom)
+		fac := tileRects(n, w-panelWidth()-px(14), bottom)
 		if len(build) != n {
 			t.Fatalf("n=%d got %d rects", n, len(build))
 		}
 		for i, r := range build {
-			if r.Max.Y > bottom || r.Min.X < 12 || r.Max.X > 12+panelWidth {
+			if r.Max.Y > bottom || r.Min.X < 0 || r.Max.X > podWidth() {
 				t.Errorf("n=%d tile %d outside column: %+v", n, i, r)
 			}
 			if r.Min.Y < 200 {

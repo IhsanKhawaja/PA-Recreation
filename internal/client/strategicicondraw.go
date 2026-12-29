@@ -62,16 +62,15 @@ func (s *stratIcons) draw(def protocol.DefID, cx, cy, size float32, tint rl.Colo
 	return true
 }
 
-// drawTileIcon fills r (padded) with def's cached holographic 3D icon (U4/U5
-// menus). It reports whether def has one.
-func (a *App) drawTileIcon(def protocol.DefID, r screenRect, bottomPad float64) bool {
+// drawTileIcon fills r with def's cached picture, the unit itself (U4/U5 menus).
+// It reports whether def has one.
+func (a *App) drawTileIcon(def protocol.DefID, r screenRect) bool {
 	tex, ok := a.icons.icon(def)
 	if !ok {
 		return false
 	}
-	const pad = 3.0
 	src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height)) // render textures are upside down
-	dst := rl.NewRectangle(float32(r.Min.X+pad), float32(r.Min.Y+pad), float32(r.Max.X-r.Min.X-2*pad), float32(r.Max.Y-r.Min.Y-2*pad-bottomPad))
+	dst := rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y))
 	rl.DrawTexturePro(tex, src, dst, rl.Vector2{}, 0, rl.White)
 	return true
 }

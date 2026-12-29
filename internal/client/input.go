@@ -27,6 +27,8 @@ type inputState struct {
 	reclaimMode bool         // C / Reclaim button (R6): the next ground press-and-drag is a circle to reclaim
 	cmdButtons  []cmdButton  // the command panel's buttons for this selection
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
+	cmdPod      screenRect   // the plate they stand on
+	pods        []screenRect // every panel's plate, this frame: clicks on them stay there (the selection's is first)
 	del         deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
 	roles       roles          // what the selection can build, this frame
@@ -42,6 +44,9 @@ type inputState struct {
 	factoryRows []screenRect // factory panel rows, when shown
 	selGroups   []selGroup   // the selection by unit type, this frame (U4, selectionpanel.go)
 	selRows     []screenRect // selection panel boxes, one per selGroups entry
+	selHealth   []float64    // and each entry's health, 0..1
+	factoryHead []string     // the factory panel's text
+	help        string       // the line under the selection's boxes
 	preview     selection    // units a drag in progress would select (U7); valid when previewOn
 	previewOn   bool
 
@@ -97,6 +102,11 @@ func (in *inputState) shownSel() selection {
 		return in.preview
 	}
 	return in.sel
+}
+
+// onPanel reports whether p is on a panel: its tiles, its tabs or the plate.
+func (in *inputState) onPanel(p screenPt) bool {
+	return hitRow(in.pods, p) >= 0 || hitRow(in.tabRows, p) >= 0
 }
 
 // dragRect returns the box being dragged, and whether it is past the threshold.
@@ -232,7 +242,7 @@ func (a *App) handleInput(alpha float64) {
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
 	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
 	alert, onAlert := a.alertUnder(mouse) // orders and placing go through it
-	overUI := buildRow >= 0 || factoryRow >= 0 || tabRow >= 0 || selRow >= 0 || cmdRow >= 0
+	overUI := in.onPanel(mouse)
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch {
@@ -260,6 +270,7 @@ func (a *App) handleInput(alpha float64) {
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
 		case cmdRow >= 0:
 			a.doAction(action{kind: in.cmdButtons[cmdRow].kind}, shift)
+		case overUI: // the plate between the buttons
 		case in.placing != "":
 			if in.placeShown && in.place.OK {
 				if cmd, ok := buildCommand(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.place.Pos, shift); ok {
@@ -505,20 +516,20 @@ func (a *App) drawSelectionOverlay() {
 	// transfer hint is drawn top left.
 	if len(a.input.sel) > 0 {
 		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
-			rl.DrawText(t, 12, 124, 16, selectColor)
+			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
 		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
-			rl.DrawText(t, 12, 124, 16, selectColor)
+			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && assistable(h, a.catalog) {
-			rl.DrawText("right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
+			shadowText(faceBody, "right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
 			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
-			rl.DrawText("right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+			shadowText(faceBody, "right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
 		}
 	}
 	if m := a.input.mode(); (m == modeNone || m == modeMove || m == modeAttack) && !a.input.landingShown && len(a.input.sel) > 0 {
@@ -535,7 +546,7 @@ func (a *App) drawSelectionOverlay() {
 			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}
 		if t != "" {
-			rl.DrawText(t, int32(mouse.X)+16, int32(mouse.Y)+34, 16, selectColor)
+			shadowText(faceBody, t, int32(mouse.X)+16, int32(mouse.Y)+34, 16, selectColor)
 		}
 	}
 	if in := &a.input; in.landingShown && in.mode() == modeNone {
@@ -544,11 +555,11 @@ func (a *App) drawSelectionOverlay() {
 			col = warnCol
 		}
 		msg := landingHint(in.landing, in.landingN)
-		x := min(int32(mouse.X)+16, int32(rl.GetScreenWidth())-rl.MeasureText(msg, 16)-8)
-		rl.DrawText(msg, x, int32(mouse.Y)+16, 16, col)
+		x := min(int32(mouse.X)+16, int32(rl.GetScreenWidth())-measureText(msg, 16)-8)
+		shadowText(faceBody, msg, x, int32(mouse.Y)+16, 16, col)
 	}
 	if a.input.line.shown {
-		rl.DrawText(a.formationHint(), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(a.formationMode()))
+		shadowText(faceBody, a.formationHint(), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(a.formationMode()))
 	} else if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
 		hint, col := modeHint(m), modeColor(m)
 		if m == modeSpecial && launching(a.input.sel, a.curr.Units, a.catalog) {
@@ -560,6 +571,6 @@ func (a *App) drawSelectionOverlay() {
 			hint, _ = launchHint(here, across, on != 0, len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, on)) > 0)
 			col = nukeColor
 		}
-		rl.DrawText(hint, int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
+		shadowText(faceBody, hint, int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
 	}
 }

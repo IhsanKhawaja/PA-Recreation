@@ -138,11 +138,11 @@ func TestSelectionOrder(t *testing.T) {
 }
 
 func TestTabRects(t *testing.T) {
-	if tabRects(1, 12, 500) != nil {
+	if tabRects(0, 12, 500) != nil {
 		t.Error("one builder type needs no tab strip")
 	}
 	rs := tabRects(3, 12, 500)
-	if len(rs) != 3 || rs[0].Min.X != 12 || rs[2].Max.X > 12+panelWidth || rs[1].Max.Y != 500 || rs[0].Max.X >= rs[1].Min.X {
+	if len(rs) != 3 || rs[0].Min.X != 12 || rs[2].Max.X > 12+panelWidth() || rs[1].Max.Y != 500 || rs[0].Max.X >= rs[1].Min.X {
 		t.Errorf("tab rects = %+v", rs)
 	}
 }
