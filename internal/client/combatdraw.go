@@ -36,10 +36,15 @@ func (a *App) ground(body protocol.BodyID, dir mathx.Vec3) (float64, bool) {
 	return 0, false
 }
 
+// viewOf finds unit id among this frame's unit views, which are sorted by ID.
+func (a *App) viewOf(id protocol.EntityID) (int, bool) {
+	return slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+}
+
 // unitLocal is a targetFunc over this frame's unit views: the planet-local
 // center of unit id as drawn (a.units is sorted by ID, like the snapshot).
 func (a *App) unitLocal(id protocol.EntityID, body protocol.BodyID) (mathx.Vec3, bool) {
-	i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+	i, ok := a.viewOf(id)
 	if !ok || a.units[i].state.Body != body {
 		return mathx.Vec3{}, false
 	}
@@ -48,7 +53,7 @@ func (a *App) unitLocal(id protocol.EntityID, body protocol.BodyID) (mathx.Vec3,
 
 // targetRadius is the drawn radius of the unit with id (0 if it isn't drawn).
 func (a *App) targetRadius(id protocol.EntityID) float64 {
-	i, ok := slices.BinarySearchFunc(a.units, id, func(v unitView, id protocol.EntityID) int { return cmp.Compare(v.state.ID, id) })
+	i, ok := a.viewOf(id)
 	if !ok {
 		return 0
 	}
@@ -75,7 +80,7 @@ func (a *App) noteSnapshot() {
 		a.look.fx.note(a) // lookfx.go
 		return
 	}
-	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.catalog, a.ground, a.fogHidden, a.combat.fx)
+	a.combat.fx = spawnEffectsSeen(a.prev, a.curr, a.catalog, a.ground, a.fogHidden, a.unitAt, a.shotAt, a.combat.fx)
 }
 
 // queueCombat works out where the shots are, draws the missiles among them,
@@ -84,6 +89,7 @@ func (a *App) noteSnapshot() {
 func (a *App) queueCombat(alpha float64) {
 	c := &a.combat
 	c.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, c.shots[:0])
+	a.lowerShots(c.shots)
 	a.crossBodies(c.shots, alpha)
 	a.drawNukes(alpha)
 	if a.lookOn() {

@@ -41,6 +41,7 @@ type unitView struct {
 // the previous and current snapshot. Both Units slices are sorted by ID, so a
 // merge-join pairs them in O(n). Units new this tick are drawn where they are.
 func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
+	a.updateLowAir(alpha)
 	prev := a.prev.Units
 	j := 0
 	for _, u := range a.curr.Units {
@@ -59,6 +60,9 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
 		}
 		local = a.liftLocal(u.Body, local) // onto the drawn tiles (V6)
+		if u.Layer == protocol.LayerAir {
+			local = a.lowered(u.Body, local)
+		}
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
 		v.speed, v.turn, v.backward = speed, turn, backward

@@ -891,6 +891,22 @@ Two vertex shaders share one fragment shader:
 - An `emissive` uniform (0..1, default 0) blends the light factor toward 1. `lighting.setEmissive` sets
   it on the instanced shader; the metal pads draw at 0.8 and reset it to 0 so units stay sun-lit.
 
+**The night side** is lit by a moon that no body stands for: `moonlight` in `lookshaders.go` (Low and High) adds a
+blue light from up high wherever the sun is down, stronger on what faces it so that shapes read, with the ground's
+colors paled and the armies' kept. How much is in `sun.go`: `moonGround`, `moonPale`, `moonUnits`. Classic has only
+its floors, `ambientTerrain` and `ambientUnits`.
+
+**Low air (`lowair.go`).** Aircraft fly 81 above the home planet, and a close camera looks along the ground, so they
+would hang above the top of the screen. `updateLowAir` reads the camera once a frame and works out how high an
+aircraft may be drawn to stay in the picture over the middle of the screen (`airShown`); `interpolateUnits` draws
+aircraft there, and shots from or at aircraft, their hits and their explosions go through the same `lowered`. The sim
+knows nothing of it, range and hits are as before, and from farther away everything flies at its real height.
+
+**What lies under alerts and tooltips.** An alert's plate turns clear while a unit is under it. A click on that unit,
+or a box drawn from the plate, goes through (`alertUnder`, `handleInput`); any other click, and one on the beacon
+always, goes to where it happened. A tooltip comes up in the place around its panel that hides the fewest units
+(`tipSpot`) and stays there until the pointer leaves the tile.
+
 raylib v0.63 binds the names `vertexPosition`, `vertexNormal`, `vertexColor`, `instanceTransform`, `mvp`,
 `matModel` and `colDiffuse` automatically. Materials *borrow* the shaders through `borrowedMaterial`,
 which restores the default shader before `UnloadMaterial`, so a shared shader is never unloaded twice.
