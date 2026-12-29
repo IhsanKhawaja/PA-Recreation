@@ -331,6 +331,7 @@ type Player struct {
 	cannonAt uint64 // earliest tick of the commander's next Uber Cannon order (cannon.go)
 	id       protocol.PlayerID
 	teams    []uint8 // everybody's, in ID order (rivals.go)
+	friends  []known // allies' units on the ground here (nukes.go)
 	td       protocol.TerrainData
 	loc      *geo.Locator
 
@@ -521,7 +522,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			p.observeOtherGhost(g)
 		}
 	}
-	p.teams = p.teams[:0]
+	p.teams, p.friends = p.teams[:0], p.friends[:0]
 	for _, pl := range s.Players {
 		p.teams = append(p.teams, pl.Team)
 		if pl.ID == p.id {
@@ -568,6 +569,8 @@ func (p *Player) observe(s protocol.Snapshot) {
 						p.enemyStrike++
 					}
 				}
+			} else if u.Owner != 0 && !c.structure && u.Layer != protocol.LayerOrbital {
+				p.friends = append(p.friends, known{def: u.Def, pos: u.Pos, worth: d.Cost.Metal})
 			}
 			continue
 		}
