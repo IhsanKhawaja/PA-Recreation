@@ -12,7 +12,8 @@ import (
 // as building anew.
 const (
 	mendReach     = 200.0 // from the builder to what it heals
-	mendCommander = 0.7   // the commander is healed below this share of its health
+	mendCommander = 0.6   // the commander is healed from below this share of its health
+	mendEnough    = 0.8   // up to this one: all of it would cost 25,000 metal
 	mendOther     = 0.95  // and buildings below this one
 	maxMenders    = 2     // builders on the commander at a time
 )
@@ -28,13 +29,19 @@ func (p *Player) noteHurt(u *protocol.UnitState, d *defs.Def) {
 	left := u.Health / u.MaxHealth
 	switch {
 	case u.Built < 1:
-	case u.Def == defs.Commander:
-		if left < mendCommander {
-			p.hurtKing = true
-		}
 	case d.Kind == protocol.DefStructure && left < mendOther:
 		p.hurt = append(p.hurt, patient{u.ID, u.Pos})
 	}
+}
+
+// breakOffMending makes the builders at work on the commander idle again once
+// it is well enough.
+func (p *Player) breakOffMending() {
+	if p.kingLeft < mendEnough {
+		return
+	}
+	p.builders = append(p.builders, p.menders...)
+	p.menders = p.menders[:0]
 }
 
 // mend is the repair order for idle builder b, if there is something for it to
@@ -44,18 +51,10 @@ func (p *Player) mend(b *protocol.UnitState, spare bool) (protocol.Command, bool
 	if b.Layer == protocol.LayerNaval {
 		return c, false
 	}
-	if p.hurtKing && b.ID != p.commander && b.Pos.Dist(p.kingPos) < mendReach {
-		n := 0
-		for _, k := range p.working {
-			if k.on == p.commander {
-				n++
-			}
-		}
-		if n < maxMenders {
-			p.working = append(p.working, work{b.ID, p.commander})
-			c.Target = p.commander
-			return c, true
-		}
+	if p.kingLeft < mendCommander && b.ID != p.commander && len(p.menders) < maxMenders && b.Pos.Dist(p.kingPos) < mendReach {
+		p.menders = append(p.menders, *b)
+		c.Target = p.commander
+		return c, true
 	}
 	if !spare {
 		return c, false

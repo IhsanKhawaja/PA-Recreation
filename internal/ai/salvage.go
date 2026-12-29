@@ -96,6 +96,9 @@ func (p *Player) sortBuilder(u *protocol.UnitState) {
 		p.builders = append(p.builders, *u)
 	default:
 		p.working = append(p.working, work{u.ID, u.Building})
+		if o := u.OrderQueue; len(o) > 0 && o[0].Kind == protocol.OrderRepair && o[0].Target == p.commander {
+			p.menders = append(p.menders, *u)
+		}
 		if p.salvaging[u.ID] {
 			p.salvagers = append(p.salvagers, *u)
 		}

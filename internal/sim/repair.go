@@ -214,7 +214,7 @@ func (w *World) patrolWork(u *Unit) {
 				continue
 			}
 			if d := near(k.Pos, k.Def.Radius); d >= 0 && (rank == 0 || d < best) {
-				job, best, rank = Order{Kind: OrderReclaim, Body: k.Body, Pos: k.Pos, Target: k.ID}, d, 1
+				job, best, rank = Order{Kind: OrderReclaim, Body: k.Body, Pos: k.Pos, Target: k.ID, Auto: true}, d, 1
 			}
 		}
 	}

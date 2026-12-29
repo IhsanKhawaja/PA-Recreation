@@ -378,9 +378,10 @@ type Player struct {
 	ghosts    []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
 	turrets   []contact // the AI's own finished armed structures, by ID
 
-	hurt     []patient  // own buildings that need healing (mend.go)
-	hurtKing bool       // the commander does
-	kingPos  mathx.Vec3 // where it is
+	hurt     []patient            // own buildings that need healing (mend.go)
+	kingPos  mathx.Vec3           // where it is
+	kingLeft float64              // its share of its health
+	menders  []protocol.UnitState // builders told to heal it
 
 	enemyCmdr    contact
 	haveEnemy    bool
@@ -468,7 +469,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 	}
 	p.turrets = p.turrets[:0]
-	p.hurt, p.hurtKing = p.hurt[:0], false
+	p.hurt, p.menders, p.kingLeft = p.hurt[:0], p.menders[:0], 1
 	p.fabs, p.advFabs = 0, 0
 	p.fabsReady = 0
 	clear(p.mine)
@@ -542,7 +543,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		switch {
 		case u.Def == defs.Commander:
 			commander = u
-			p.kingPos = u.Pos
+			p.kingPos, p.kingLeft = u.Pos, u.Health/u.MaxHealth
 			p.sortBuilder(u)
 		case d.Kind == protocol.DefStructure:
 			if dps > 0 {
@@ -736,6 +737,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 		p.hadFab = true
 	}
 	p.breakOffSalvage()
+	p.breakOffMending()
 	for _, b := range p.builders {
 		leash := spotRadius
 		if b.ID == p.commander && p.hadFab {

@@ -419,6 +419,9 @@ func (w *World) Hash() uint64 {
 			}
 			face(o.Facing)
 		}
+		if u.mending != 0 {
+			u64(uint64(u.mending))
+		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		line := uint64(len(u.Queue))<<32 | uint64(u.Ammo)
 		if u.repeat {

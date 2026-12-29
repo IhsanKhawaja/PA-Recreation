@@ -246,6 +246,8 @@ func (w *World) updateReclaim() {
 			if p != nil && p.reclaimRoom > 0 { // else it waits: the storage is full
 				u.reclaiming = k.ID
 				w.reclaims = append(w.reclaims, reclaimJob{u, k.ID})
+			} else if o.Auto { // a builder on patrol goes on instead
+				u.popOrder()
 			}
 			continue
 		}

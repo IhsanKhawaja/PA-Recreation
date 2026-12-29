@@ -173,3 +173,45 @@ func TestRepairDeterministic(t *testing.T) {
 		t.Errorf("%x and %x", a, b)
 	}
 }
+
+// A builder on patrol doesn't stand at a wreck that the full storage has no
+// room for while something beside it needs healing.
+func TestPatrolLeavesWreckWhenFull(t *testing.T) {
+	w, fab, base := repairWorld(t)
+	dead := spawn(t, w, defs.VehicleTank, 2, at(w, base, 0, -40))
+	kill(w, dead, 0)
+	see(w)
+	w.Players[0].Metal.Stored = 1000
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdPatrol, Units: []protocol.EntityID{fab.ID}, Body: 1, Pos: base.Scale(505), Radius: 50}})
+	if !stepUntil(w, 20*TickRate, func() bool { return fab.reclaiming != 0 }) {
+		t.Fatal("setup: it takes no metal")
+	}
+	w.Players[0].Metal.Stored = w.Players[0].Metal.Capacity
+	tank := spawn(t, w, defs.VehicleTank, 1, at(w, base, 40, -20))
+	tank.Health = 200
+	if !stepUntil(w, 60*TickRate, func() bool { return tank.Health > 210 }) {
+		t.Errorf("the tank is at %v, orders %+v", tank.Health, fab.Orders)
+	}
+}
+
+// Who follows a builder that heals a busy factory heals it too.
+func TestFollowerHealsWithLeader(t *testing.T) {
+	w, fab, base := repairWorld(t)
+	fac := spawn(t, w, defs.BotFactory, 1, at(w, base, 45, 0))
+	fac.Health = 1000
+	fac.Queue = []protocol.DefID{defs.BotHeavy, defs.BotHeavy, defs.BotHeavy, defs.BotHeavy, defs.BotHeavy, defs.BotHeavy}
+	other := spawn(t, w, defs.BotFabricator, 1, at(w, base, 0, 12))
+	repair(w, fab, fac.ID, mathx.Vec3{}, 0)
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: []protocol.EntityID{other.ID}, Target: fab.ID}})
+	for range 20 {
+		w.Step(nil)
+	}
+	before := fac.Health
+	for range 40 {
+		w.Step(nil)
+	}
+	each := fab.Def.BuildRate / fac.Def.Cost.Metal * fac.Def.MaxHealth * 2
+	if got := fac.Health - before; math.Abs(got-2*each) > 1 {
+		t.Errorf("healed %v in 2 s, want %v from two builders", got, 2*each)
+	}
+}

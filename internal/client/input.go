@@ -546,7 +546,9 @@ func (a *App) drawSelectionOverlay() {
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
-		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && assistable(h, a.catalog) {
+		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && heals(&h, a.catalog) {
+			shadowText(faceBody, "right-click: repair", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
+		} else if h.Owner == localPlayer && assistable(h, a.catalog) {
 			shadowText(faceBody, "right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
 	}

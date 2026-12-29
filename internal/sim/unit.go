@@ -72,7 +72,8 @@ type Unit struct {
 	// building an output of the tick, not hashed.
 	reclaiming protocol.EntityID
 
-	// mending is what its repair order heals this tick (repair.go), the same.
+	// mending is what its repair order heals this tick (repair.go). Hashed:
+	// updateFollow reads it before the next tick sets it.
 	mending protocol.EntityID
 }
 
@@ -120,7 +121,7 @@ type Order struct {
 
 	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go), or a fighter's OrderAttackMove back to its post (intercept.go)
 
-	Auto bool // an OrderRepair that a builder on patrol took on by itself: it lets a patient go that moves away (repair.go)
+	Auto bool // an OrderRepair or OrderReclaim that a builder on patrol took on by itself: it lets a patient go that moves away, and a wreck when the metal storage is full (repair.go)
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).

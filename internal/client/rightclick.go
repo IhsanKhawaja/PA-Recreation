@@ -92,7 +92,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		}
 		r := selectionRoles(sel, units, catalog)
 		builders := slices.DeleteFunc(slices.Clone(r.builders), func(id protocol.EntityID) bool { return id == h.ID })
-		heal := damaged(h) && catalog[h.Def].Kind == protocol.DefStructure
+		heal := heals(h, catalog)
 		if h.Owner == player && len(builders) > 0 && (heal || assistable(*h, catalog)) {
 			kind, cmds := rcAssist, []protocol.Command{{Player: player, Kind: protocol.CmdAssist, Units: builders, Target: h.ID, Append: appendIt}}
 			if heal {

@@ -11,6 +11,13 @@ import (
 // damaged reports whether u is finished and has lost health.
 func damaged(u *protocol.UnitState) bool { return u.Built >= 1 && u.Health < u.MaxHealth }
 
+// heals reports whether a right click on own unit h by builders heals it: a
+// damaged building, unless it is a teleporter they could go through.
+func heals(h *protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	d := catalog[h.Def]
+	return damaged(h) && d.Kind == protocol.DefStructure && (!d.Teleporter || h.Link == 0)
+}
+
 // repairCommand tells the selection's builders to heal everything damaged in
 // the circle (center, radius) on body.
 func repairCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo,
