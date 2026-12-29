@@ -1752,6 +1752,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The random player found three places to get lost. An army split in two sent the camera back and forth between its halves for ever; an unfinished launcher left the lesson waiting for a lander; and a view saved from space didn't count as one to jump back to. Playing with a real mouse then found that the lander hangs above the camera's head at the usual height.
 - **How I steered / corrected the agent:** Ihsan asked for a tutorial in one line, among ten notes from his first evening on Windows, and left the shape open.
 
+## 2026-12-29 03:00 — Recorded sounds and real music
+- **Session/branch:** client/natural-sounds (cloud thread)
+- **What was built:** Every generated sound is gone. In its place are recordings of real tank guns, howitzers, rockets, machine guns and demolitions, three to eight takes of each weapon and explosion. A mixer picks the take, never the last one again, and varies pitch and loudness a little; far away only the rumble arrives. Nine pieces played by orchestras follow the match: calm ones in peace, louder ones when shooting starts. Buttons have a new click and a soft sound when the mouse comes over them.
+- **What worked:** Keeping the choice of sounds apart from raylib, so tests can listen to a staged battle: how many sounds, how many at once, whether one repeats. Recording what the game really plays on a virtual sound card showed that nothing clips and that the music was far too quiet beside the guns.
+- **What went wrong:** The first pick of recordings trusted the lists of other projects. Reading each recording's own page threw out eleven: some were mixed from other people's sounds with other licenses, some were made with a synthesizer, one orchestra recording had been uploaded by nobody in particular. Claude can't hear, so levels, lengths, tone and repeats are measured and Ihsan's ears decide the rest.
+- **How I steered / corrected the agent:** Ihsan: the sounds strike him "as very AI generated and gets really repetative. specifically the background music. and a lot of attacks and explosions". Short synthetic clicks are fine for menus.
+
 ## 2026-12-29 02:45 — Idle fighters defend
 - **Session/branch:** sim/air-cover (cloud thread)
 - **What was built:** An idle fighter now guards its place. When enemy aircraft hurt a friend within three weapon ranges it goes there, fights, and flies back.

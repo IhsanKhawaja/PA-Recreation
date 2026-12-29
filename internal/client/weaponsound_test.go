@@ -1,7 +1,7 @@
 package client
 
 import (
-	"math"
+	"slices"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -10,50 +10,6 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
-
-// brightness is the mean frequency of s in Hz, by zero crossings.
-func brightness(s []float64) float64 {
-	n := 0
-	for i := 1; i < len(s); i++ {
-		if (s[i-1] < 0) != (s[i] < 0) {
-			n++
-		}
-	}
-	return float64(n) / 2 / (float64(len(s)) / audioRate)
-}
-
-func TestWeaponVoices(t *testing.T) {
-	bright := map[sfxID]float64{}
-	for id, v := range shotVoices {
-		s := synthShot(v, uint32(id)+7)
-		if len(s) != samplesFor(v.sec) {
-			t.Errorf("%d: %d samples", id, len(s))
-		}
-		peak, head := 0.0, 0.0
-		for i, x := range s {
-			if math.IsNaN(x) {
-				t.Fatalf("%d: NaN", id)
-			}
-			peak = max(peak, math.Abs(x))
-			if i < len(s)/2 {
-				head += x * x
-			}
-		}
-		if math.Abs(peak-0.9) > 1e-9 || math.Abs(s[0]) > 0.05 || math.Abs(s[len(s)-1]) > 0.01 {
-			t.Errorf("%d: peak %.2f, starts at %.2f, ends at %.2f: it would click", id, peak, s[0], s[len(s)-1])
-		}
-		if head == 0 {
-			t.Errorf("%d: silent start", id)
-		}
-		bright[id] = brightness(s)
-	}
-	// Bigger is lower, or they would all sound the same.
-	for _, c := range [][2]sfxID{{sfxFire, sfxBolt}, {sfxShell, sfxCannon}, {sfxCannon, sfxUber}, {sfxFire, sfxShell}, {sfxGun, sfxShell}, {sfxShell, sfxBlast}} {
-		if bright[c[0]] < 1.2*bright[c[1]] {
-			t.Errorf("sound %d (%.0f Hz) should be clearly brighter than %d (%.0f Hz)", c[0], bright[c[0]], c[1], bright[c[1]])
-		}
-	}
-}
 
 func TestFireSounds(t *testing.T) {
 	a := &App{}
@@ -88,19 +44,24 @@ func TestFireSounds(t *testing.T) {
 // Of a thousand shots in one tick, the nearest decides.
 func TestSnapshotSounds(t *testing.T) {
 	var l snapshotSounds
-	cam := mathx.Vec3{X: 600}
+	cam := camView{Pos: mathx.Vec3{X: 600}, Forward: mathx.Vec3{X: -1}, Up: mathx.Vec3{Z: 1}}
 	for i := range 1000 { // number 500 is the nearest
 		l.hear(sfxFire, 0.8, mathx.Vec3{X: 500, Y: float64(i - 500)}, cam, 500)
 	}
-	if want := 0.8 * distanceGain(100, 500); l[sfxFire] != want {
-		t.Errorf("%.3f, want %.3f", l[sfxFire], want)
+	if got := l[sfxFire]; got.gain != 0.8 || got.dist != 100 || got.pan != 0 {
+		t.Errorf("%+v, want the nearest, straight ahead", got)
 	}
-	if l[sfxShell] != 0 {
+	if l[sfxShell].gain != 0 {
 		t.Error("nothing else was fired")
+	}
+	l.hear(sfxGun, 1, mathx.Vec3{X: 500, Y: 100}, cam, 500) // looking to -X with Z up, +Y is to the right
+	l.hear(sfxBolt, 1, mathx.Vec3{X: 500, Y: -100}, cam, 500)
+	if r, le := l[sfxGun].pan, l[sfxBolt].pan; r < 0.3 || r > 0.6 || le != -r {
+		t.Errorf("right %.2f, left %.2f", r, le)
 	}
 }
 
-// audible is an App that counts plays: raylib ignores sounds with no data.
+// audible is an App whose sounds go no further than the mixer.
 func audible() *App {
 	a := &App{catalog: map[protocol.DefID]protocol.DefInfo{}, focus: 1, settings: DefaultSettings()}
 	for _, d := range defs.Catalog() {
@@ -108,9 +69,13 @@ func audible() *App {
 	}
 	a.curr = protocol.Snapshot{Bodies: []protocol.BodyState{{ID: 1, Radius: 500}}}
 	a.cam = NewOrbitCamera(500)
+	a.cam.Dir, a.cam.Dist = rl.Vector3{Y: 1}, 1000 // over the pole, close enough to hear more than the rumble
 	a.audio.ok = true
-	for i := range a.audio.sfx {
-		a.audio.sfx[i] = sfx{voices: make([]rl.Sound, 1), limit: rateLimiter{max: 9, window: 0.1}}
+	a.audio.mix, a.audio.band = newMixer(1), newConductor(1)
+	for _, l := range a.audio.mix.length {
+		for i := range l {
+			l[i] = 1
+		}
 	}
 	return a
 }
@@ -147,7 +112,7 @@ func TestAudioSnapshot(t *testing.T) {
 		a := audible()
 		a.audioSnapshot(c.prev, c.curr)
 		for id := range sfxCount {
-			if played := len(a.audio.sfx[id].limit.times) > 0; played != (id == c.want) {
+			if played := slices.ContainsFunc(a.audio.later, func(l lateCue) bool { return l.id == id }); played != (id == c.want) {
 				t.Errorf("%s: sound %d played = %v, want only %d", name, id, played, c.want)
 			}
 		}
