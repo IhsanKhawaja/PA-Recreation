@@ -1,90 +1,83 @@
 # Orbitfall
 
+A 3D real-time strategy game where armies fight over small round planets, inspired by *Planetary Annihilation*. Build up
+from one commander on bots, tanks, aircraft, ships and satellites to titans and nuclear missiles, against up to three
+computer opponents or your friends over the internet. It is written in Go with
+[raylib-go](https://github.com/gen2brain/raylib-go), and runs on Mac, Windows and Linux.
+
+![A battle around a lake: blue tanks and the commander under fire from a red army, with the build menu, the selection, the order buttons and the factory panel around it](docs/screenshots/readme-battle.jpg)
+
+<p>
+  <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Settings and Quit on its orbits">
+  <img src="docs/screenshots/readme-colossus.jpg" width="32%" alt="The Colossus, a titan on six legs, towering over the trees">
+  <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A missile's trail arcs over the horizon to a mushroom cloud">
+  <img src="docs/screenshots/readme-sea.jpg" width="32%" alt="A sea battle with missile ships and a battleship">
+  <img src="docs/screenshots/readme-orbit.jpg" width="32%" alt="A planet from orbit, with an ice cap, deserts, lava fields, forests and seas">
+  <img src="docs/screenshots/readme-designer.jpg" width="32%" alt="The solar system designer, with sliders beside the planet they shape">
+</p>
+
 ## Quick start
 
 ```sh
 git clone https://github.com/IhsanKhawaja/PA-Recreation.git
 cd PA-Recreation
-go run ./cmd/game        # opens the main menu: Play -> game setup -> Start
+go run ./cmd/game        # opens the main menu: Play, set up a match, Start
 ```
 
-Needs **Go 1.27.1+** and **cgo with a C toolchain** (macOS: `xcode-select --install`; Linux: a C
-compiler plus OpenGL/X11 dev headers). The first build is slow because raylib's C code compiles.
-Add `-mute` to start without sound. Full details: [Requirements](#requirements), [Build and run](#build-and-run), [Controls](#controls).
+This needs Go 1.27.1 or newer and a C compiler ([what exactly, on each system](#building-it)). The first build takes a
+few minutes, because raylib's C code compiles too.
 
-Orbitfall is a 3D real-time strategy game in Go where armies fight on small spherical planets,
-inspired by *Planetary Annihilation*. It is a solo honors project built in a 36-hour sprint with
-[Claude Code](https://claude.com/claude-code) as the main developer and Ihsan as architect,
-reviewer and integrator. Art is deliberately primitive (spheres, boxes, cones, cylinders, colored
-by team); the effort went into a deterministic simulation, flow economy, pathfinding on a sphere,
-and an AI opponent.
+On: [the game](#the-game) · [controls](#controls) · [playing with others](#playing-with-others) ·
+[building it](#building-it) · [for developers](#for-developers) · [how it was built](#how-it-was-built) ·
+[status](#status)
 
-![AI vs AI skirmish on the planet: a blue army with health bars and shots streaking toward a red raid](docs/screenshots/readme-hero.png)
+## The game
 
-<p>
-  <img src="docs/screenshots/t5c-battle.png" width="32%" alt="Close-up of a fight: team-colored shot streaks, health bars, factory panel">
-  <img src="docs/screenshots/10-build-metal.png" width="32%" alt="Build menu and placement ghost on a metal spot">
-  <img src="docs/screenshots/t5c-gameover.png" width="32%" alt="Victory overlay with restart hint">
-</p>
+- **Round worlds.** Matches are played on whole planets with seas, plateaus, ravines and up to three moons, which all
+  circle a sun, so there is day and night. Nine biomes from ice cap to jungle and lava fields run into each other.
+  Buildings clear the trees and rocks off their site.
+- **An economy that flows.** Metal comes from extractors on metal spots and energy from plants, and both are spent
+  while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
+  reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
+  ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
+- **42 units and 28 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
-## Features (what's on `main` today)
+  | From | Basic | Advanced |
+  |---|---|---|
+  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up) | Foreman (builder), Mauler, Longshot (sniper) |
+  | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower) |
+  | Air factory | Hoverwright (builder), Kite (fighter), Anvil (bomber), Gnat (scout) | Skywright (builder), Vulture (gunship), Falcon (fighter), Stormcrow (bomber) |
+  | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship) |
+  | Orbital launcher | Orbital Fighter, Laser Satellite, Orbital Lander (settles other planets), Orbital Transport | |
 
-- **Matches with other people** (up to 4, over the internet or in one network): **Multiplayer** on the main menu. Whoever creates
-  the match picks the solar system, the starting metal and which places are for people, for the computer or closed, and gives the others a join code or an address.
-  More under [Playing with others](#playing-with-others).
-- **Main menu and game setup:** Play / Multiplayer / Settings / Quit over a live AI battle. Setup picks the seed
-  (or Random), solar system (a small, medium or large planet with 1 to 4 bodies, one of four premade systems, or your own), starting metal, and who plays in
-  each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
-  "Return to menu" after a game ends.
-- **Solar system designer:** Play > Design opens a screen that makes the home planet and up to three moons, with sliders for size,
-  water, mountains and metal, and for how far out a moon circles. The one you are at turns beside them. Save keeps the system, Use it plays the match there.
-- **Landing phase:** a match starts with a zone around a metal cluster for every player, and 30 seconds to click where
-  your commander comes down (Enter takes the marked spot).
-- **Sound:** procedurally generated sound effects (fire, deaths, construction, acknowledgements,
-  UI clicks) and a quiet ambient space track, all generated in Go at startup with no audio files.
-  Volumes are kept low and use the Settings sliders.
-- **Visuals:** sun lighting with day/night, sun-projected unit shadows, team-colored unit lights
-  at night, an atmosphere on planets (not moons), a subtle procedural galaxy skybox, flat hex
-  tiles, and unique 2D strategic icons per unit and building that overlay the models when zoomed out.
-- **Spherical planet:** a geodesic sphere (20,252 cells, frequency 45) with seeded noise terrain, a sea level that
-  splits land from water, and metal spots. The cells are both the terrain mesh and the nav graph.
-- **Three movement layers:** land (bots, vehicles), naval (water only) and air (fixed altitude,
-  ignores terrain). A* over icosphere cells per layer, path smoothing, local avoidance and
-  replanning when blocked.
-- **Flow economy like PA:** metal and energy with income, storage and continuous spending while
-  building. When demand outruns supply, every build slows by the same efficiency factor.
-- **PA balance:** costs, HP, DPS, ranges, speeds, build rates and the economy use Planetary
-  Annihilation's values 1:1 (`docs/PA_UNITS.md` section 10). Units and structures cost metal
-  only; builders and factories drain energy per metal, like PA.
-- **Units and structures from one data table** (`internal/sim/defs`): commander; metal extractor
-  (metal spots only), energy plant, storage, Laser Tower, AA Turret; bot, vehicle, air and naval factories, each
-  building a fabricator plus two combat units with a build queue.
-- **Combat:** health, weapons with range/reload, projectiles, targeting by layer with priority
-  (armed units first), sight range (idle and attack-moving units engage what they see), units
-  turn to face before firing, kills credited per player. Commander death ends the game
-  (victory / defeat / draw), then spectator mode with restart.
-- **Orbital layer:** an Orbital Launcher builds orbital fighters (hit orbit only) and Laser
-  Satellites (hit the ground from orbit; only orbital weapons can hit them).
-- **A second body:** a moon orbits the home planet with its own terrain, metal and nav graph.
-  An Orbital Lander flies there (re-aiming at the moving moon) and lands as a fabricator, so
-  players can expand to the moon.
-- **AI opponent:** reads snapshots and sends commands like a player would. Builds the economy,
-  land, air and naval factories, an orbital launcher and laser satellites late game, and expands
-  to the moon. Waves re-aim, retreat below half strength and merge, raid outlying extractors;
-  the base defends itself per layer; fighters escort satellites and bombers.
-- **Client:** orbit camera (north up, or free over the poles; scroll onto a body in the solar-system view to focus it, tilt follows zoom), click and box select, right-click
-  move/attack/assist/rally, attack-move, build menu with placement ghost, factory panel with
-  per-factory progress, resource bar, instanced rendering per chassis, health/build bars, shot
-  streaks, death flashes, off-screen body markers and a landing preview for landers.
-- **Deterministic sim:** fixed 20 ticks/s, seeded RNG, no map-order dependence, and a state hash
-  so identical inputs give identical games. Float products are explicitly rounded and trig is
-  ported, so normal, `-race` and amd64 builds give the same game (guarded by a static test).
+- **Titans.** Advanced builders put them together on the spot: the Colossus on six legs, whose stomps flatten what
+  stands near it, the Behemoth, a rolling fortress, and the Thunderhead, which strikes with lightning from the air.
+- **The big guns.** Siege Cannons reach a third of the planet, with radar to aim by. The Doomsday Silo builds ICBMs for its
+  own planet and IPBMs for the others, and the Aegis Battery shoots them down.
+- **Other planets.** Landers settle the moons, transports carry units over, and linked teleporters let whole armies walk
+  from one world to the next.
+- **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes
+  everything near it along.
+- **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
+- **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of four
+  premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
+  comes down. With only computer players you watch.
+- **A solar system designer** (Play > Design) with sliders for size, water, mountains, metal and the moons' orbits. It
+  says whether everybody could start there, and saved systems also work online.
+- **Multiplayer** for up to four, by join code ([more below](#playing-with-others)).
+- **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
+  retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
+  factories and titans once it is rich.
+- **Everything is made in code:** models, textures, planets, sounds and music are generated in Go when the game starts.
+  The only files in it are two free fonts.
+- **Two looks.** High has soft shadows, glow and tall grass, Low is for weaker computers, and the first launch picks the
+  one that fits yours. On an M5 Pro MacBook, battles of 1,000 units stay above 60 frames a second on both.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| Left click / left drag | Select / box select (Shift adds to selection) |
+| Left click / left drag | Select / box select (Shift adds to the selection; a double click takes every unit of that kind on the screen) |
 | Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right-drag with units selected | Draw a line: on release the units spread out evenly along it, in several rows if they are too many for one. With A pressed first they attack-move there, with Shift it is queued. Left click or Esc takes the line back |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
@@ -103,6 +96,7 @@ and an AI opponent.
 | C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | S | Stop |
+| Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
@@ -115,37 +109,54 @@ and an AI opponent.
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Left-click an alert banner | Turn the camera to where it happened |
 | Tab or arrows, Enter | Main menu: choose and press a button |
-| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Quit to Desktop) |
+| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Enter, Tab, F1,
-arrows, W for Repeat) can be rebound in Esc > Settings > Controls. Settings are saved to
-`<user config dir>/orbitfall/settings.json` (on macOS `~/Library/Application Support/orbitfall/`).
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Backspace,
+Delete, Enter, Tab, F1, arrows, W for Repeat; not the number keys) can be rebound in Esc > Settings > Controls. Settings are saved to
+`orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
 who can't tell red from green.
 
-## Requirements
+## Playing with others
 
-- **Go 1.27.1** or newer (see `go.mod`).
-- **cgo and a C toolchain**, because [raylib-go](https://github.com/gen2brain/raylib-go) compiles
-  raylib from C.
-  - **macOS:** Xcode command line tools (`xcode-select --install`).
-  - **Linux:** a C compiler plus the OpenGL and X11 (or Wayland) development headers from your
-    distribution. See the raylib-go README for the exact package list.
-- No other dependencies; `go` fetches raylib-go on first build.
+Up to four people play in one match. Computer opponents can fill the other places.
 
-## Build and run
+1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
+2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
+3. The first player presses **Start match**.
+
+Everybody's game has to be the same version; it says so if one isn't. Join codes go by free public relays, without a server
+or an account of the game's own; the match itself then runs directly between the players' computers. Some networks don't allow that, like
+many at schools and offices. Then there is the address: in one network that works as it is, over the internet the host has to open TCP
+port 27911 in their router. Or somebody runs [a meeting point](docs/MEETING-POINT.md), which passes such matches on. macOS may ask whether Orbitfall may accept connections
+or find devices in the network: say yes, or nobody can join.
+
+Esc opens a menu, but the match goes on; **Pause Match** there stops it for everybody. Whoever leaves gives up, and when the host leaves
+the match ends for all. To try it alone, open two copies of the game and join `127.0.0.1`.
+
+## Building it
+
+You need **Go 1.27.1** or newer and a **C compiler**, because raylib is written in C. `go` fetches everything else.
+
+- **Mac** (macOS 13 or newer): `xcode-select --install`
+- **Linux:** gcc and the headers of OpenGL, X11 and Wayland. On Ubuntu and Debian:
+
+  ```sh
+  sudo apt install gcc libgl1-mesa-dev libegl1-mesa-dev libgbm-dev libdrm-dev libx11-dev libxcursor-dev \
+    libxrandr-dev libxinerama-dev libxi-dev libxext-dev libwayland-dev libxkbcommon-dev
+  ```
+
+- **Windows** (64-bit): gcc from [MinGW-w64](https://www.mingw-w64.org/), on the `PATH`
 
 ```sh
-git clone https://github.com/IhsanKhawaja/PA-Recreation.git
-cd PA-Recreation
-go run ./cmd/game            # main menu; set up a game and play as blue vs the AI
+go run ./cmd/game            # play; add -mute to start without sound
 go build ./...               # build everything
 go test ./...                # run all tests
 ```
 
-The first build takes a while because raylib's C code is compiled.
+## For developers
 
 ### Mac app (`scripts/macapp.sh`)
 
@@ -165,48 +176,61 @@ menu and uses the same settings file. Flags pass through `open`, e.g.
 `open ~/Applications/Orbitfall.app --args -mute`. Rerun the script after pulling to update the
 installed app.
 
-### Useful flags (`cmd/game`)
+### Flags (`cmd/game`)
+
+`go run ./cmd/game -h` lists them all.
 
 | Flag | What it does |
 |---|---|
 | `-seed N` | World seed (terrain, spots, starts). Default 1. |
 | `-ai=false` | No computer opponents. |
 | `-mute` | Start with audio off. |
+| `-look low\|high\|classic` | Graphics quality for this run, whatever Settings say. Classic is the simple look from before the graphics upgrade. |
+| `-window 1920x1200` | The window's size. |
+| `-fog=false` | Show the whole map. |
+| `-bodies N` | Planets and moons, 1 to 4. |
+| `-planet FILE` | Play in a designed solar system: a saved file, `docs/planets/highlands.json`, or a premade one by name, like `"Four Worlds"`. |
+| `-meeting-point URL` | How join codes work; see [docs/MEETING-POINT.md](docs/MEETING-POINT.md). |
 
-Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings`, `-mute`, `-meeting-point` skips the main menu and starts a game directly.
+With `-planet`, and with nearly every flag below, the game skips the main menu and starts at once.
+
+<details>
+<summary>Flags for pictures, clips and speed tests</summary>
 
 | Flag | What it does |
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-menu main\|online\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the Home planet list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). `designer`, `designer-islands`, `designer-small`, `designer-unsaved` and `setup-designed` show the planet designer (PD-2). |
-| `-landing` | Without the menu: start with the landing phase (G12), as after Play. |
-| `-demo-players N` | Players when the game starts without the setup screen, 2 to 4 (MN-2). |
-| `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it (MN-2). |
+| `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-players` and others) or the solar system designer (`designer`, `designer-moon` and others). |
+| `-landing` | Without the menu: start with the landing phase, as after Play. |
+| `-demo-players N` | Players when the game starts without the setup screen, 2 to 4. |
+| `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it. |
+| `-demo-stage NAME` | With `-ai=false -fog=false`: a staged scene, such as `titans`, `seabattle`, `nuke`, `storm`, `airlift` or `gate` (`-h` has the whole list). |
+| `-demo-match MIN` | Watch the AI play every side, from this many minutes in; the camera follows the fighting. |
+| `-record DIR` | Save `-frames` frames as PNGs, 60 for each second of the game, for a clip. |
+| `-horde tiny\|large\|titans` | Speed test: a battle of 1,000 small units, 200 large ones or 1,000 titan-size ones. With `-perf SECONDS` it times every frame, says where the time went and quits ([docs/measure/MEASURE.md](docs/measure/MEASURE.md)). |
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
-| `-demo-holograms` | With `-screenshot`: the commander queues 5 energy plants in a row and is shown selected while building the first (V3 build-queue holograms). |
-| `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency (V4 build beams). |
-| `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them (A2 turret aim). |
-| `-demo-selection N` | With `-screenshot`: N combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, every own unit selected (U4 selection panel). Try `-dist 1.7`. |
-| `-demo-orders N` | With `-screenshot`: units with orders next to the commander, selected (V2 order lines): a raider with 4 queued waypoints, a group of N tanks, an attack and an attack-move. Above 6, every tank queues 2 more waypoints (stress test). Try `-dist 1.75`. |
-| `-demo-patrol on` | With `-screenshot`: the commander patrols a circle around itself and a second patrol circle is held mid-drag beside it, with the command panel shown (G14). |
+| `-demo-holograms` | With `-screenshot`: the commander queues 5 energy plants in a row and is shown selected while building the first. |
+| `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency. |
+| `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them. |
+| `-demo-selection N` | With `-screenshot`: N combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, every own unit selected. Try `-dist 1.7`. |
+| `-demo-orders N` | With `-screenshot`: units with orders next to the commander, selected: a raider with 4 queued waypoints, a group of N tanks, an attack and an attack-move. Above 6, every tank queues 2 more waypoints (stress test). Try `-dist 1.75`. |
+| `-demo-patrol on` | With `-screenshot`: the commander patrols a circle around itself and a second patrol circle is held mid-drag beside it, with the command panel shown. |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot`: build a launcher, then 3 orbital fighters and a laser satellite are spawned in orbit over it. |
-| `-demo-air` | With `-screenshot -ai=false`: raiders and air units gather near the planet's limb, so air altitude shows (G4). |
-| `-demo-shots` | With `-screenshot -ai=false -dist 1.35`: a turret, a tank, a heavy bot and the commander fire a volley at unarmed targets, so the shots show leaving the barrels (C1). |
+| `-demo-shots` | With `-screenshot -ai=false -dist 1.35`: a turret, a tank, a heavy bot and the commander fire a volley at unarmed targets, so the shots show leaving the barrels. |
 | `-demo-lineup` | Show every unit and structure model side by side (orbit/zoom to inspect; works with `-screenshot`). |
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
-| `-planet FILE` | Play in a designed solar system (PD-1, PD-3), e.g. `docs/planets/highlands.json` or `"Four Worlds"`. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
 | `-fakeunits N` | Client-only stress test: draw N fake units of every chassis. |
 
-The hero image above is `go run ./cmd/game -screenshot out.png -demo-battle -dist 2.2`.
+</details>
 
 ### Headless simulation (`cmd/simbench`)
 
@@ -226,21 +250,6 @@ go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs 
 ```
 
 Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 45), `-subdiv N` (old icosphere level instead), `-moon=false`.
-
-### Playing with others
-
-1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
-2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
-3. The first player presses **Start match**.
-
-Everybody's game has to be the same version; it says so if one isn't. Join codes go by free public relays, without a server
-or an account of the game's own; the match itself then runs directly between the players' computers. Some networks don't allow that, like
-many at schools and offices. Then there is the address: in one network that works as it is, over the internet the host has to open TCP
-port 27911 in their router. Or somebody runs [a meeting point](docs/MEETING-POINT.md), which passes such matches on. macOS may ask whether Orbitfall may accept connections
-or find devices in the network: say yes, or nobody can join.
-
-Esc opens a menu, but the match goes on; **Pause Match** there stops it for everybody. Whoever leaves gives up, and when the host leaves
-the match ends for all. To try it alone, open two copies of the game and join `127.0.0.1`.
 
 ### Headless matches over the network (`cmd/netbench`)
 
@@ -266,37 +275,49 @@ go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF      # with tha
 
 | Path | Role |
 |---|---|
-| `cmd/game/` | Entry point: window and game loop, sim and client glued together |
-| `cmd/simbench/` | Headless sim runner: stats, state hash, AI vs AI, scenarios |
-| `internal/protocol/` | The contract: `Command` and `Snapshot` plain-data types shared by sim and client |
-| `internal/sim/` | Deterministic simulation (pure Go, never imports raylib): world, units, movement, economy, construction, combat, game over |
-| `internal/sim/defs`, `econ`, `nav`, `planet`, `mathx` | Unit table, flow-economy math, A* pathfinding, icosphere terrain, float64 vectors |
-| `internal/geo/` | Spatial queries on icosphere cells (nearest cell, picking), shared by sim and client |
-| `internal/ai/` | Computer opponent: snapshot in, commands out |
-| `internal/client/` | raylib rendering, camera, input, HUD (the only package that imports raylib) |
-| `docs/` | Architecture, task list, devlog, workflow, screenshots |
+| `cmd/game/` | The game: window and loop, simulation and client glued together |
+| `cmd/simbench/` | The simulation without a window: stats, state hash, AI against AI |
+| `cmd/netbench/`, `cmd/meetpoint/` | Whole matches between processes; the optional server for join codes |
+| `cmd/appicon/` | Draws the Mac app's icon |
+| `internal/protocol/` | The contract: `Command` and `Snapshot`, plain data shared by simulation and client |
+| `internal/sim/` | The deterministic simulation (never imports raylib): units, movement, economy, building, combat |
+| `internal/sim/defs`, `econ`, `nav`, `planet`, `mathx` | The table of units and buildings, the economy's math, A* pathfinding, terrain, vectors |
+| `internal/geo/`, `placement/`, `vision/` | Rules that simulation, client and AI share: finding places on a planet, where one can build, who sees what |
+| `internal/planetspec/` | Designed solar systems |
+| `internal/ai/` | The computer opponent: snapshot in, commands out |
+| `internal/client/` | Rendering, camera, input, interface and sound (the only package that imports raylib) |
+| `internal/client/lookgen/` | Makes the models, textures and ground |
+| `internal/netplay/`, `netmatch/`, `connect/`, `nostr/`, `meet/` | Multiplayer: the shared clock and orders, the match, connections and join codes |
+| `internal/horde/` | The big battles of the speed test |
+| `scripts/` | The Mac app |
+| `docs/` | Architecture, task list, development log, workflow, pictures |
 
 Data flow: client sends `[]protocol.Command` to `sim.Step()`, which produces a
-`protocol.Snapshot` for the client to render. The sim never calls the client.
+`protocol.Snapshot` for the client to render. The sim never calls the client. It runs at 20 ticks a second and gives
+the same match for the same seed and orders on every computer, which is what multiplayer rests on: only orders are sent.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) describes the design as built.
 
 ## How it was built
 
-Claude Code wrote almost all of the code; Ihsan set the architecture and rules
-([CLAUDE.md](CLAUDE.md)), reviewed, and integrated. Work ran as parallel Claude Code sessions,
-each in its own git worktree and branch, working on one task and ending with a pull request to
-`main`. Phase 1 ran as three lanes (movement, economy, client), later phases as delegated
-subagents, with a reviewer subagent checking PRs. Each task had to pass `gofmt`, `go vet`,
-`go test`, and a deterministic `simbench` run before review. The process and its lessons are in
-[docs/WORKFLOW.md](docs/WORKFLOW.md), and [docs/DEVLOG.md](docs/DEVLOG.md) is the honest per-task
-log of what worked, what went wrong, and how the human steered.
+Orbitfall is an honors project. It began as a 36-hour sprint in early December 2026 with
+[Claude Code](https://claude.com/claude-code) as the main developer and Ihsan as architect, reviewer and integrator, and
+has kept growing since. Claude wrote almost all of the code; Ihsan sets the direction and the rules ([CLAUDE.md](CLAUDE.md)),
+plays, and decides. Every task runs in its own session and branch and ends with a pull request to `main`, after
+`gofmt`, `go vet`, `go test` and repeated runs of the simulation that must give the same result.
 
-## Status and roadmap
+The process and its lessons are in [docs/WORKFLOW.md](docs/WORKFLOW.md), and [docs/DEVLOG.md](docs/DEVLOG.md) is the
+honest log of every task: what worked, what went wrong, and how the human steered.
 
-Core is playable and has had a headless playtest pass (200-seed AI-vs-AI sweeps: wins close to
-even, every game ends, typically in 8–15 minutes). Stretch goals done: orbital layer, a second
-body (moon), and interplanetary transfer. Not done: replays (the deterministic,
-cross-build sim is the groundwork). Known gaps include: projectiles always hit and ignore terrain,
-no area damage yet (R2b), units can push through structures, and air/naval/orbital balance is only
-checked by AI sweeps, not by human play. See [docs/TASKS.md](docs/TASKS.md) for the full task
-list, open follow-ups and decisions waiting on Ihsan.
+## Status
+
+The game is complete enough to play from the menu to the victory screen, alone or with others, and still changes every
+few days. What it doesn't have yet:
+
+- Saved games and replays.
+- In multiplayer: teams, chat, and a way back into a match after a lost connection. Players whose networks don't allow a
+  direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
+- The computer opponent builds no radar, turret artillery, missiles or advanced ships, and has no difficulty levels.
+- Low quality has not been tried on a weak computer yet.
+
+The full list, with every open follow-up, is [docs/TASKS.md](docs/TASKS.md). Numbers that had to be guessed are in
+[ASKS.md](ASKS.md).
