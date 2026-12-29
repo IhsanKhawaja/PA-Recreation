@@ -45,6 +45,7 @@ const (
 	ActSpecial   // the next click fires the special weapon there (R3)
 	ActReclaim   // the next press-and-drag on the ground is a circle to reclaim (R6)
 	ActRepeat    // the selected factories build their queue over and over, or stop doing so
+	ActRepair    // the next press-and-drag on the ground is a circle to repair
 	ActCommander // the camera goes back to the commander, as at the start of a match
 	numActions
 )
@@ -68,6 +69,7 @@ var actionDefs = []actionDef{
 	{ActMove, "move", "Move", rl.KeyQ, false},
 	{ActPatrol, "patrol", "Patrol", rl.KeyP, false},
 	{ActReclaim, "reclaim", "Reclaim", rl.KeyC, false},
+	{ActRepair, "repair", "Repair", rl.KeyComma, false},
 	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
 	{ActRepeat, "repeat", "Repeat factory queue", rl.KeyW, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},

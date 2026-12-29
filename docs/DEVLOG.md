@@ -1772,3 +1772,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The recorded match plays back exactly, so the old problem could be looked at from the inside: at 3:48 three bombers worked over a group for twelve seconds, with two fighters 210 to 300 units away that had nothing within their 130 units of sight. With the change, played again from the same orders, the same two fighters shoot down all three.
 - **What went wrong:** Killing one bomber on the way made them forget the one they had been called for and turn back; now they remember it. The 40-seed sweep is as healthy as before (0 unfinished, 21 to 19, mean 16.3 minutes against 16.6).
 - **How I steered / corrected the agent:** Ihsan, for the night: "do anything and everything that can be done unless it's a major visual overhaul".
+
+## 2026-12-29 03:10 — Repair, the biggest gap to Titans
+- **Session/branch:** sim/repair (cloud thread)
+- **What was built:** Orbitfall was compared with Titans, rule by rule; what a player would miss first is that nothing could ever be repaired. Now builders heal units and buildings: a circle (comma), a right click on a damaged building, whatever they follow, and what they pass on patrol, where they finish sites and take wrecks too. The computer opponent heals its commander.
+- **What worked:** A repair is one more kind of build job, so the economy, the beams and the throttling came for free, and the numbers fall out of the rule that a full repair costs a new unit.
+- **What went wrong:** No source gives Titans' repair speed; it is worked out from the cost. Matches between computers got a little longer (mean 17.1 minutes against 16.3), and all 40 still end.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

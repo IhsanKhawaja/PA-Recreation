@@ -342,6 +342,27 @@ var stages = []struct {
 		s.look(-62, 26, 30, -2, -4)
 		s.play(3)
 	}},
+	// Fabricators putting a shot-up defence and the army behind it back together.
+	{"repair", func(s *stage) {
+		hurt := func(id protocol.EntityID, left float64) {
+			if u := s.w.Unit(id); u != nil {
+				u.Health = u.Def.MaxHealth * left
+			}
+		}
+		s.put(defs.MetalStorage, s.me, -120, 60, 0, 0)
+		s.put(defs.AdvPlant, s.me, -140, 20, 0, 0)
+		hurt(s.put(defs.DefenseTurret, s.me, 26, 18, 90, 18), 0.3)
+		hurt(s.put(defs.DefenseTurret, s.me, 26, -18, 90, -18), 0.5)
+		for i := range 6 {
+			hurt(s.put(defs.VehicleTank, s.me, -14-float64(i%2)*16, float64(i/2)*18-18, 90, 0), 0.2+0.1*float64(i))
+		}
+		ids := []protocol.EntityID{s.put(defs.VehicleFabricator, s.me, 4, 6, 60, 0), s.put(defs.BotFabricator, s.me, 6, -10, 60, 0), s.put(defs.BotFabricator, s.me, -4, 30, 60, 0)}
+		s.w.Player(s.me).Metal.Stored = 9000
+		at := s.dir(0, 0).Scale(s.w.Bodies[0].Radius)
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdRepair, Units: ids, Body: 1, Pos: at, Radius: 60}})
+		s.look(-62, 34, 34, 2, 0)
+		s.play(1.5)
+	}},
 	// A formation line held mid-drag (G15), and the same army a while after
 	// the button came up. Run them without -clean.
 	{"line", func(s *stage) { stageLine(s) }},

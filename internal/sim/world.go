@@ -295,6 +295,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateFollow()   // follow.go: follow orders insert/drop chase moves (P1)
 	w.updatePatrol()   // patrol.go: patrol orders insert attack-move legs (G14)
 	w.updateReclaim()  // wreck.go: reclaim orders walk to wrecks and take metal (R6)
+	w.updateRepair()   // repair.go: repair orders walk to what is damaged, and builders on patrol find work
 	w.updateAltitude() // air.go: air units climb/descend toward cruise altitude (G4)
 	w.updateMovement()
 	w.updateTeleports() // teleport.go: units that have walked into a teleporter come out of the other

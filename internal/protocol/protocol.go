@@ -122,7 +122,10 @@ const (
 	// Repeating factory orders (additive).
 	CmdRepeat // Units (factories) build their queue over and over (Count 1) or once (Count 0)
 
-	CmdLast = CmdRepeat // the highest kind there is: new kinds go above this line
+	// Repair (additive).
+	CmdRepair // Units (builders) heal Target, an own finished unit or structure, or everything of the player's that is damaged in the circle (Pos, Radius) on Body
+
+	CmdLast = CmdRepair // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -137,7 +140,7 @@ type Command struct {
 	Def    DefID      // CmdBuild / CmdQueueUnit / CmdCancelQueue
 	Count  int        // CmdQueueUnit / CmdCancelQueue; CmdRepeat: 1 = on, 0 = off
 	Append bool       // add to the order queue instead of replacing it (shift)
-	Radius float64    // CmdPatrol / CmdReclaim: circle radius around Pos, world units along the surface (G14)
+	Radius float64    // CmdPatrol / CmdReclaim / CmdRepair: circle radius around Pos, world units along the surface (G14)
 
 	// Facing is which way the front of the structure points (CmdBuild), planet-local.
 	// The sim lays it along the ground at the site. Zero = nobody turned it.
@@ -260,6 +263,7 @@ const (
 	OrderTeleport             // walk through own teleporter Target (Pos = its position); the orders behind it are for the other side
 	OrderLoad                 // transports: pick up own unit Target (Pos = its position)
 	OrderUnload               // transports: set down what is aboard at Pos
+	OrderRepair               // builders: heal own Target (Pos = its position), or everything damaged in the circle (Pos, Radius)
 )
 
 func (k OrderKind) String() string {
@@ -290,6 +294,8 @@ func (k OrderKind) String() string {
 		return "load"
 	case OrderUnload:
 		return "unload"
+	case OrderRepair:
+		return "repair"
 	}
 	return "none"
 }
@@ -364,7 +370,7 @@ type UnitState struct {
 	// (P1, for V4 build beams); 0 = none. A builder on a construction site:
 	// the site. A builder assisting a factory: the factory. A factory
 	// producing: its own ID (a unit in production is not an entity until it
-	// is finished). It is 0 while a builder is still walking to its site and
+	// is finished). A builder healing something: that. It is 0 while a builder is still walking to its site and
 	// when progress stalls completely (efficiency 0); throttled progress
 	// (0 < efficiency < 1) still counts. The target may have died the same tick.
 	Building EntityID

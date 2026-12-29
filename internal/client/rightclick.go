@@ -21,6 +21,7 @@ const (
 	rcRally              // only factories selected: set their rally point at the ground point
 	rcRallyClear         // only factories selected, clicking one of them: clear their rally points
 	rcFollow             // mobile units follow the hovered own mobile unit (G5)
+	rcRepair             // builders heal the hovered own building (repair.go)
 	rcReclaim            // builders reclaim the wreck under the cursor (R6)
 	rcLink               // a teleporter selected: link it to the hovered one (teleporter.go)
 	rcUnlink             // ... or take its link away
@@ -50,6 +51,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 // rightClickCommands decides what a right-click means and builds the
 // commands for it, in this order:
 //   - hovering an enemy (not in attack-move mode): attack it;
+//   - hovering the player's own damaged building with builders selected: they
+//     heal it, and assist it afterwards if it is a factory;
 //   - hovering the player's own unfinished structure or factory with
 //     builders selected: the builders assist it, and any other selected
 //     mobile units move to the click point;
@@ -89,15 +92,19 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		}
 		r := selectionRoles(sel, units, catalog)
 		builders := slices.DeleteFunc(slices.Clone(r.builders), func(id protocol.EntityID) bool { return id == h.ID })
-		if h.Owner == player && len(builders) > 0 && assistable(*h, catalog) {
-			cmds := []protocol.Command{{Player: player, Kind: protocol.CmdAssist, Units: builders, Target: h.ID, Append: appendIt}}
+		heal := damaged(h) && catalog[h.Def].Kind == protocol.DefStructure
+		if h.Owner == player && len(builders) > 0 && (heal || assistable(*h, catalog)) {
+			kind, cmds := rcAssist, []protocol.Command{{Player: player, Kind: protocol.CmdAssist, Units: builders, Target: h.ID, Append: appendIt}}
+			if heal {
+				kind, cmds = rcRepair, repairStructure(player, builders, h, catalog, appendIt)
+			}
 			others := mobileUnits(sel, units, catalog, builders)
 			if len(others) > 0 && tgt.ground {
 				if cmd, ok := moveCommand(player, others, tgt.body, tgt.pos, false, appendIt); ok {
 					cmds = append(cmds, cmd)
 				}
 			}
-			return rcAssist, cmds
+			return kind, cmds
 		}
 		if cmds := loadCommands(player, sel, units, catalog, h, appendIt); h.Owner == player && len(cmds) > 0 {
 			return rcLoad, cmds

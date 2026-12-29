@@ -1184,6 +1184,18 @@ func (d *Def) Hits(l protocol.Layer) bool {
 	return d.Weapon.Range > 0 && d.Weapon.TargetLayers.Has(l) || d.Second.Range > 0 && d.Second.TargetLayers.Has(l)
 }
 
+// commanderWorth is what PA lists as a commander's cost, though nobody builds one.
+const commanderWorth = 25000
+
+// RepairCost is the metal it takes to heal one of d from nothing: as much as
+// building it.
+func (d *Def) RepairCost() float64 {
+	if d.Cost.Metal > 0 {
+		return d.Cost.Metal
+	}
+	return commanderWorth
+}
+
 // DPS is w's damage per second (0 if unarmed).
 func (w *Weapon) DPS() float64 {
 	if w.Range <= 0 || w.Reload <= 0 {

@@ -28,6 +28,7 @@ const (
 	modeAttack
 	modePatrol
 	modeReclaim // R6: a press-and-drag circle, like a patrol
+	modeRepair  // the same circle: heal what is damaged in it
 	modeSpecial // R3: fire the special weapon at an enemy or a point on the ground
 )
 
@@ -46,6 +47,7 @@ var commandButtons = []cmdButton{
 	{label: "Attack", act: ActAttackMove, kind: actAttackMove, mode: modeAttack},
 	{label: "Patrol", act: ActPatrol, kind: actPatrol, mode: modePatrol},
 	{label: "Reclaim", act: ActReclaim, kind: actReclaim, mode: modeReclaim},     // only shown for builders
+	{label: "Repair", act: ActRepair, kind: actRepair, mode: modeRepair},         // the same
 	{label: "Uber Cannon", act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
 	{label: "Stop", act: ActStop, kind: actStop},                                 // at once
 }
@@ -122,7 +124,7 @@ func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog m
 		return len(mobileUnits(sel, units, catalog, nil)) > 0
 	case modeMove, modePatrol: // a move sets a factory's rally point
 		return len(patrollers(sel, units, catalog)) > 0
-	case modeReclaim:
+	case modeReclaim, modeRepair:
 		return len(reclaimers(sel, units, catalog)) > 0
 	case modeSpecial:
 		return len(specialUnits(sel, units, catalog)) > 0
@@ -265,6 +267,8 @@ func modeHint(m orderMode) string {
 		return "PATROL: press and drag a circle (Esc cancels)"
 	case modeReclaim:
 		return "RECLAIM: click wreckage, or press and drag a circle (Esc cancels)"
+	case modeRepair:
+		return "REPAIR: click, or press and drag a circle (Esc cancels)"
 	case modeSpecial:
 		return "UBER CANNON: click an enemy or a spot (Esc cancels)"
 	}
