@@ -155,7 +155,8 @@ seconds for each ten minutes of it. So a match can only go on in the version of 
 
 ## Playing with others
 
-Up to four people play in one match. Computer opponents can fill the other places. The button beside each player puts
+Up to four people play in one match. Computer opponents can fill the other places. A computer player can be easy, normal, hard or extreme: they all think alike, but
+make half, once, one and a half or 2.2 times the usual metal and energy. The button beside each player puts
 them on a team, also in a match against the computer alone: allies share what they see, don't shoot at each other and win
 together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
 
@@ -363,7 +364,7 @@ few days. What it doesn't have yet:
 
 - In multiplayer: a way back into a match after a lost connection. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
-- The computer opponent builds no radar, turret artillery, missiles or advanced ships, and has no difficulty levels.
+- The computer opponent builds no radar, turret artillery, missiles or advanced ships.
 - Low quality has not been tried on a weak computer yet.
 
 The full list, with every open follow-up, is [docs/TASKS.md](docs/TASKS.md). Numbers that had to be guessed are in

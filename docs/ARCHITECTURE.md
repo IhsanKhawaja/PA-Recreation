@@ -1394,6 +1394,11 @@ about 2 KB.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
   same, with relays that take 150 ms in under a second; passed on by a meeting point after 5 s when both routers change them, or when UDP is blocked on either side.
 
+### Levels of the computer players (`client/levels.go`)
+
+A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
+AI is the same at every level. Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one.
+
 ### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
 
 A match is its setup and people's orders by tick; the simulation and the computer players are deterministic, so a saved

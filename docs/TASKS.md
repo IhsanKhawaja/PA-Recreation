@@ -703,6 +703,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
+- [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
+  - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
 - [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.
   - [ ] Follow-up (SV-1): jump back and forth in a match being watched (PA can, also in a running one); share a file from inside the game.
 

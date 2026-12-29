@@ -1898,3 +1898,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Lockstep had already made everything deterministic, computer players included, so a saved match is its setup and the player's orders: a few kilobytes and no format for the state of the world.
 - **What went wrong:** Two saves in one second wrote the same file; a test that saves twice in a row found it. A file with its end cut off was read as whole until the checksum was read too. The chat took the Enter that picks the landing spot, which only a real match between two copies showed.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-29 07:40 — Levels for the computer players (AI-7)
+- **Session/branch:** sim/ai-levels (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans, where a computer player has a difficulty and an income of its own).
+- **What was built:** Easy, normal, hard and extreme, chosen for each slot on the setup screen and in the lobby.
+- **What worked:** Income as the only difference: against a normal one, easy lost 10 of 10 matches (8 minutes on average), hard won 9 of 10 and extreme 10 of 10 (11 minutes).
+- **What went wrong:** The product of income and factor could be fused into the next sum on some computers; the test against that caught it.
+- **How I steered / corrected the agent:** —
