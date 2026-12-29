@@ -1935,3 +1935,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Looking at what the ships cost instead of only at who won. The advanced naval factory had answered every few bombers with a Tempest of 3,200 metal, and new ships had sailed one by one into the enemy's fleet. Without both, and with submarines, the AI won 56 of 100 on Great Lakes against the AI it had won 25 of 60 against; its fleets lose less than the other side's.
 - **What went wrong:** Orbital Fabricators and the Corona would have been taken for ground builders and for a teleporter to march through; both needed a case of their own. Coronas came in 7 of 40 matches on Four Worlds, and none in the 60 on the default planet.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 09:55 — Aircraft take off
+- **Session/branch:** sim/takeoff
+- **What was built:** A new aircraft makes a fast run low over the ground, then climbs with its nose up while it slows down and turns to where it was sent, and picks up its own speed as it levels out. The same goes for the carrier's drones and for the air titan, which rises from where it was built.
+- **What worked:** Doing it in the sim (`Unit.takeoff`, `flyOut` in `sim/air.go`): what is drawn is where the aircraft is, and it can be shot at on the way. The nose follows from how fast it climbs (`UnitState.Alt`), so anything that changes height later tilts too.
+- **What went wrong:** A unit in its takeoff counts as moving, and the code that keeps units apart took that to mean it has orders. The AI's tests found it.
+- **How I steered / corrected the agent:** Ihsan: "should have a speedy leave takeoff then slow down and ascend instead of rising and moving forward, turning their nose up as they ascend as well."

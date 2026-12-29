@@ -477,7 +477,7 @@ var stages = []struct {
 		p := s.w.Player(s.me)
 		p.Metal.Stored, p.Energy.Stored = 9000, 90000
 		s.game.Step(cmds)
-		s.look(-20, 40, -130, 0, 0)
+		s.look(105, 16, -112, 30, -14)
 	}},
 	// Submarines meet a fleet under a torpedo battery (TT-12).
 	{"wolfpack", func(s *stage) {
