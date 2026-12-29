@@ -126,8 +126,8 @@ func TestSettingItemActivate(t *testing.T) {
 
 	g := settingItems(tabGraphics)
 	g[0].activate(&s, 1)
-	if !s.Graphics.Fullscreen || g[0].value(&s, ActionMap{}) != "Fullscreen" {
-		t.Error("display mode did not switch to fullscreen")
+	if s.Graphics.WindowMode != borderless || g[0].value(&s, ActionMap{}) != "Borderless windowed" {
+		t.Error("window mode did not switch to borderless")
 	}
 	g[3].activate(&s, -1) // FPS cap 60 -> 30
 	if s.Graphics.FPSCap != 30 {

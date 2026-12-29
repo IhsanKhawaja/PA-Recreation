@@ -148,7 +148,6 @@ func TestResetView(t *testing.T) {
 		"on the moon":   func(a *App) { a.setFocus(2) },
 		"in space":      func(a *App) { a.setSystemView(true) },
 		"rolled":        func(a *App) { a.cam.Rotate(a.cam.Dir, 2) },
-		"free camera":   func(a *App) { a.settings.General.NorthUp = false; a.cam.SetYawPitch(0.3, 2.6) },
 	} {
 		a := markApp()
 		a.input.sel = selection{2}
@@ -160,7 +159,7 @@ func TestResetView(t *testing.T) {
 		if d := rl.Vector3Distance(a.cam.Dir, rl.NewVector3(0.6, 0.8, 0)); d > 1e-3 {
 			t.Errorf("%s: over %v, not the commander", name, a.cam.Dir)
 		}
-		if a.cam.Up.Y < 0.59 || math.Abs(a.cam.roll()) > 1e-3 {
+		if a.cam.Up.Y < 0.59 || math.Abs(float64(a.cam.Right().Y)) > 1e-3 {
 			t.Errorf("%s: up is %v", name, a.cam.Up)
 		}
 		if !a.input.sel.has(2) {
@@ -175,59 +174,20 @@ func TestResetView(t *testing.T) {
 	}
 }
 
-// With north up the camera stops at the poles, keeps its latitude going
-// sideways, and rights itself.
-func TestNorthStaysUp(t *testing.T) {
-	c := NewOrbitCamera(100)
-	c.SetYawPitch(0.7, 1.2)
-	for range 500 {
-		c.Turn(0, 0.02)
-		if _, lon := c.latLon(); math.Abs(lon-0.7) > 0.01 { // not over it and down the other side
-			t.Fatalf("turned to longitude %.3f on the way", lon)
+// Upright only turns the view, also right over a pole.
+func TestUpright(t *testing.T) {
+	for _, dir := range []rl.Vector3{{X: 0.6, Y: 0.8}, {X: 0.1, Y: -0.7, Z: 0.7}, {Y: 1}, {Y: -1}} {
+		c := NewOrbitCamera(100)
+		c.Dir = dir
+		c.Up = rl.NewVector3(0.3, 0.2, -0.8)
+		c.orthonormalize()
+		at := c.Dir
+		c.Upright()
+		orthonormal(t, c)
+		if rl.Vector3Distance(c.Dir, at) > 1e-3 || c.Up.Y < -1e-6 || math.Abs(float64(c.Right().Y)) > 1e-3 {
+			t.Errorf("from %v: over %v, up %v", at, c.Dir, c.Up)
 		}
 	}
-	if lat := math.Asin(float64(c.Dir.Y)); lat < 1.5 || c.Up.Y < 0 || math.Abs(c.roll()) > 0.01 {
-		t.Fatalf("at the pole: latitude %.3f, up %v, roll %.3f", lat, c.Up, c.roll())
-	}
-	orthonormal(t, c)
-	for range 500 {
-		c.Turn(0.03, -0.0)
-	}
-	if lat := math.Asin(float64(c.Dir.Y)); lat < 1.5 {
-		t.Fatalf("slid off the pole: %.3f", lat)
-	}
-
-	// The same way round as the free camera.
-	for _, m := range [][2]float64{{0.01, 0}, {-0.01, 0}, {0, 0.01}, {0, -0.01}} {
-		free, north := NewOrbitCamera(100), NewOrbitCamera(100)
-		free.SetYawPitch(0, 0)
-		north.SetYawPitch(0, 0)
-		free.Orbit(m[0], m[1])
-		north.Turn(m[0], m[1])
-		if rl.Vector3Distance(free.Dir, north.Dir) > 1e-4 {
-			t.Errorf("%v: free camera to %v, with north up to %v", m, free.Dir, north.Dir)
-		}
-	}
-
-	c.SetYawPitch(0.4, 0.9)
-	at := c.Dir
-	for range 1000 {
-		c.Turn(0.013, 0)
-	}
-	if math.Abs(float64(c.Dir.Y-at.Y)) > 1e-3 {
-		t.Errorf("sideways changed the latitude: %v to %v", at, c.Dir)
-	}
-
-	c.Rotate(c.Dir, math.Pi*0.99)
-	for range 60 { // a second
-		c.Level(1.0 / 60)
-	}
-	if c.Up.Y < 0 || math.Abs(c.roll()) > 0.01 {
-		t.Errorf("not righted after a second: up %v, roll %.3f", c.Up, c.roll())
-	}
-	c.Dir, c.Up = rl.NewVector3(0, 1, 0), rl.NewVector3(1, 0, 0) // exactly over the pole
-	c.Level(math.Inf(1))
-	orthonormal(t, c)
 }
 
 // An order mode given with shift stays armed for as long as shift is down.
