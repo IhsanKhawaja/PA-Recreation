@@ -18,7 +18,7 @@ import (
 const (
 	audioMaster = 0.95
 	audioMusic  = 1.0
-	audioSFX    = 0.5
+	audioSFX    = 0.35
 	menuBattle  = 0.4 // the battle behind the main menu is quieter
 )
 
