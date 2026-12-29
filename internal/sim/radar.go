@@ -89,6 +89,16 @@ func (w *World) jammers() []jammer {
 	return w.jams.list
 }
 
+// forgetViews drops the lists of radars, jammers and mine finders that are kept
+// for a tick. A snapshot may have made them just before, and who takes which
+// snapshots differs from computer to computer; orders may have changed them since.
+func (w *World) forgetViews() {
+	w.jams.tick, w.sweepers.tick = 0, 0
+	for i := range w.eyes {
+		w.eyes[i].tick = 0
+	}
+}
+
 // jammed reports whether t is hidden from radar.
 func (w *World) jammed(t *Unit) bool {
 	return slices.ContainsFunc(w.jammers(), func(j jammer) bool { return w.allied(j.owner, t.Owner) && finds([]radarEye{j.radarEye}, t) })

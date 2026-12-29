@@ -300,5 +300,17 @@ func tidy(c protocol.Command) (protocol.Command, bool) {
 	return c, true
 }
 
+// Tidy is orders as a match with other people would take them. They stay as
+// they are when they were tidied before.
+func Tidy(orders []protocol.Command) []protocol.Command {
+	var out []protocol.Command
+	for _, c := range orders {
+		if t, ok := tidy(c); ok {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // weight is how much of a turn's room c takes.
 func weight(c *protocol.Command) int { return 4 + len(c.Units) }

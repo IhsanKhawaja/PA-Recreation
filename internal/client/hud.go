@@ -298,6 +298,9 @@ func (p *placement) judge(r rules.Result, info protocol.DefInfo, owner protocol.
 		p.OK, p.Assist = true, r.Assist != 0
 	case r.Reason == rules.Overlap && info.NeedsMetalSpot && r.Blocker.Owner != owner:
 		p.Reason = "the enemy has this metal spot"
+		if !hostile(r.Blocker.Owner, owner) {
+			p.Reason = "somebody else has this metal spot"
+		}
 	case r.Reason == rules.Overlap:
 		p.Reason = "overlaps " + catalog[r.Blocker.Def].Name
 	default:

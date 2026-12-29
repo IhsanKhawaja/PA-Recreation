@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -86,6 +87,7 @@ func stateOf(s Sim) uint64 {
 }
 
 func (s recorded) Step(orders []protocol.Command) {
+	orders = netplay.Tidy(orders) // so that readMatch can ask for that
 	s.rec.turn(orders)
 	s.Sim.Step(orders)
 	s.rec.after(s.Sim)
@@ -246,9 +248,23 @@ func readMatch(path string) (*recording, error) {
 			return nil, errNoMatch
 		}
 		last = t.Tick
+		if tidied := netplay.Tidy(t.Orders); !sameOrders(tidied, t.Orders) {
+			return nil, errNoMatch
+		}
 	}
 	r.about.name(path)
 	return r, nil
+}
+
+// sameOrders reports whether a and b are the same, and from players there can be.
+func sameOrders(a, b []protocol.Command) bool {
+	return slices.EqualFunc(a, b, func(x, y protocol.Command) bool {
+		if !slices.Equal(x.Units, y.Units) || x.Player < 1 || x.Player > MaxSlots {
+			return false
+		}
+		x.Units, y.Units = nil, nil
+		return reflect.DeepEqual(x, y)
+	})
 }
 
 func (m *savedMatch) name(path string) {

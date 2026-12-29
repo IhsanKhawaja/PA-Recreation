@@ -90,6 +90,9 @@ func TestSavedMatchComesBack(t *testing.T) {
 	if stateOf(c.sim) != want {
 		t.Error("it goes on from another state")
 	}
+	if !c.sim.rec.about.At.After(list[0].At) {
+		t.Error("the game's own copy would take the place of the first match's")
+	}
 	a.sim, a.rec = c.sim, c.sim.rec
 	a.playTicks(500) // and can be saved again
 	if err := a.saveMatch(); err != nil || a.rec.about.Ticks != 3500 {
@@ -144,6 +147,27 @@ func TestMatchesAreKept(t *testing.T) {
 	}
 	if files, _ := os.ReadDir(a.matchesDir()); len(files) != keepOwn {
 		t.Errorf("%d files", len(files))
+	}
+}
+
+// Orders no match would take over the network aren't taken from a file either.
+func TestOddOrdersInAFile(t *testing.T) {
+	a := savesApp(t)
+	for i, c := range []protocol.Command{
+		{Player: 1, Kind: protocol.CmdMove, Pos: mathx.Vec3{X: 1e300}}, {Player: 9, Kind: protocol.CmdMove}, {Player: 1, Kind: 250},
+		{Player: 1, Kind: protocol.CmdPatrol, Radius: -5}, {Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{3, 3}},
+		{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{3, 4}, Pos: mathx.Vec3{X: 500.1}}, // a good one
+	} {
+		s := a.noted(&sumSim{}, defaultSetup())
+		a.sim, a.rec = s, s.(recorded).rec
+		a.playTicks(3)
+		a.rec.turns = append(a.rec.turns, savedTurn{Tick: 2, Orders: []protocol.Command{c}})
+		if err := a.saveMatch(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readMatch(savedMatches(a.matchesDir())[0].file); (err == nil) != (i == 5) {
+			t.Errorf("%+v: %v", c, err)
+		}
 	}
 }
 
