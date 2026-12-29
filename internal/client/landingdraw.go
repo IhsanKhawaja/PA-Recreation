@@ -74,7 +74,7 @@ func (a *App) landingInput() {
 			a.pending = append(a.pending, landCommand(localPlayer, z.Body, z.Spot))
 		}
 	}
-	if h := a.hover; h.ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+	if h := a.hover; h.ok && mousePressed(rl.MouseButtonLeft) {
 		if ok, _ := landingCheck(z, h.planet.loc, h.planet.body, h.local); ok {
 			a.pending = append(a.pending, landCommand(localPlayer, h.planet.body, h.local))
 		}

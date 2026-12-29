@@ -146,7 +146,7 @@ func (a *App) drawReplay() {
 	for _, r := range replayRates {
 		b := Button{R: wRect{float32(x), float32(y + 10), bw, 38}, Label: fmt.Sprintf("%dx", r)}
 		drawButtonW(&b, r == p.rate)
-		if !a.pause.open() && wHot(b.R) && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		if !a.pause.open() && wHot(b.R) && mousePressed(rl.MouseButtonLeft) {
 			p.rate = r
 		}
 		x += bw + gap

@@ -266,12 +266,12 @@ func isDigit(r rune) bool { return r >= '0' && r <= '9' }
 // of them, and Backspace.
 func typed(s string, most int, ok func(rune) bool) string {
 	t := []rune(s)
-	for c := rl.GetCharPressed(); c != 0; c = rl.GetCharPressed() {
+	for c := nextChar(); c != 0; c = nextChar() {
 		if ok(rune(c)) && len(t) < most {
 			t = append(t, rune(c))
 		}
 	}
-	if (rl.IsKeyPressed(rl.KeyBackspace) || rl.IsKeyPressedRepeat(rl.KeyBackspace)) && len(t) > 0 {
+	if (keyPressed(rl.KeyBackspace) || keyRepeat(rl.KeyBackspace)) && len(t) > 0 {
 		t = t[:len(t)-1]
 	}
 	return string(t)
@@ -334,7 +334,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused bool) bool {
 	b := Button{R: wRect{float32(x), float32(y), float32(w), float32(h)}, Label: label}
 	drawButtonW(&b, focused)
-	clicked := wHot(b.R) && rl.IsMouseButtonPressed(rl.MouseButtonLeft)
+	clicked := wHot(b.R) && mousePressed(rl.MouseButtonLeft)
 	if clicked && act != maNone {
 		a.menu.action = act
 	}

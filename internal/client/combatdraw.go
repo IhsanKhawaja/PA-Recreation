@@ -133,7 +133,7 @@ func (a *App) drawCombat(alpha float64) {
 
 	a.drawGates() // teleportfx.go
 	a.drawWavesPlain(alpha)
-	c.fx = ageEffects(c.fx, float64(rl.GetFrameTime()))
+	c.fx = ageEffects(c.fx, float64(frameTime()))
 	for _, e := range c.fx {
 		col := rl.NewColor(255, 240, 180, 255) // impact: pale yellow
 		if e.death {

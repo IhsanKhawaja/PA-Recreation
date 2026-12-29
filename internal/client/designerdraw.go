@@ -491,27 +491,27 @@ func wrapText(s string, fits func(string) bool) []string {
 // designCamera turns the planet with a drag beside the panel, freely over the
 // poles too, and goes closer with the wheel.
 func (a *App) designCamera(l designLayout, in wInput) {
-	d, m := &a.menu.design, rl.GetMousePosition()
+	d, m := &a.menu.design, mouseAt()
 	if d.openList() != nil || d.ask != nil {
 		return
 	}
 	free := !l.panel.contains(m.X, m.Y) && !l.orbits.contains(m.X, m.Y)
 	pressed := false
 	for _, b := range []rl.MouseButton{rl.MouseButtonLeft, rl.MouseButtonRight, rl.MouseButtonMiddle} {
-		if rl.IsMouseButtonPressed(b) {
+		if mousePressed(b) {
 			d.turning, pressed = free && !(b == rl.MouseButtonLeft && d.tab == tabPlace), true // that one places
 		}
 	}
-	down := rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonDown(rl.MouseButtonRight) || rl.IsMouseButtonDown(rl.MouseButtonMiddle)
+	down := mouseDown(rl.MouseButtonLeft) || mouseDown(rl.MouseButtonRight) || mouseDown(rl.MouseButtonMiddle)
 	if !down {
 		d.turning = false
 	}
-	if v := rl.GetMouseDelta(); d.turning && !pressed && (v.X != 0 || v.Y != 0) {
+	if v := mouseMoved(); d.turning && !pressed && (v.X != 0 || v.Y != 0) {
 		rate := 0.006 * mathx.Clamp(a.cam.Dist/a.bodyRadius(a.focus)-0.9, 0.1, 1.5) / 1.5
 		a.cam.Orbit(float64(v.X)*rate, float64(v.Y)*rate)
 		d.still = true
 	}
-	if shift := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift); free && in.Wheel != 0 && shift && d.tab == tabPlace {
+	if shift := keyDown(rl.KeyLeftShift) || keyDown(rl.KeyRightShift); free && in.Wheel != 0 && shift && d.tab == tabPlace {
 		d.brush.size = d.brush.tool.Sizes().Clamp(d.brush.size * math.Pow(1.1, float64(in.Wheel)))
 	} else if free && in.Wheel != 0 {
 		d.zoom = mathx.Clamp(d.zoom*math.Pow(0.88, float64(in.Wheel)), 0.3, 1.8)

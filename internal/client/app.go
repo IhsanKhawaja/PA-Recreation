@@ -115,6 +115,8 @@ type Config struct {
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
+	// Play plays or films a match from a hand's log (play.go).
+	Play *PlayConfig
 
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
@@ -228,6 +230,7 @@ type App struct {
 	low        lowAir         // lowair.go
 	lookStage  *lookStage
 	frameNo    int
+	pl         *playRun // play.go; nil = somebody is at the mouse
 	perf       *perfMeter
 	frameDt    float64      // seconds the game moved on this frame; 0 while paused
 	quit       bool         // Quit to Desktop in the pause menu
@@ -368,6 +371,9 @@ func (a *App) Run() {
 	if g.VSync {
 		flags |= rl.FlagVsyncHint
 	}
+	if a.cfg.Play != nil {
+		flags = flags&^uint32(rl.FlagVsyncHint|rl.FlagWindowResizable) | rl.FlagWindowUndecorated
+	}
 	rl.SetConfigFlags(flags)
 	w, h := a.cfg.Width, a.cfg.Height
 	if rw, rh, ok := resolutionSize(g.Resolution); ok && a.cfg.SettingsPath != "" {
@@ -382,7 +388,10 @@ func (a *App) Run() {
 		a.initAudio()
 		defer a.closeAudio()
 	}
-	rl.SetTargetFPS(int32(g.FPSCap))
+	if a.cfg.Play == nil {
+		rl.SetTargetFPS(int32(g.FPSCap))
+	}
+	a.startPlay()
 	setWindowMode(windowed, g.WindowMode) // windowmode.go
 	rl.SetClipPlanes(1, 20000)
 
@@ -434,13 +443,18 @@ func (a *App) Run() {
 		a.frameNo = frameNo
 		a.trialVerdict() // firstquality.go
 		a.trial.begin(time.Now())
-		frame := float64(rl.GetFrameTime())
+		frame := float64(frameTime())
 		if frameNo > 10 {
 			timed++
 			timedSum += frame
 		}
 		if a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 {
 			frame = 1.0 / 60
+		}
+		if a.pl != nil {
+			if frame = 1.0 / 60; !a.playFrame() {
+				return
+			}
 		}
 		a.perfCamera()
 		a.menuFrame() // mainmenu.go (G11): last frame's button
@@ -474,7 +488,7 @@ func (a *App) Run() {
 				a.net.stalled += frame
 				break
 			}
-			r, used := a.step.next(a.sim, a.pending)
+			r, used := a.step.next(a.sim, a.playOrders(a.pending))
 			if used {
 				a.pending = a.pending[:0]
 			}
@@ -563,11 +577,16 @@ func (a *App) Run() {
 		a.perf.lap(perfInput)
 		a.stageLook(alpha) // lookstage.go
 		a.direct(alpha)    // lookdirector.go
+		if a.pl != nil && !a.playDraws() {
+			a.playSkip(alpha)
+			continue
+		}
 		if (frameNo <= a.cfg.RecordFrom || a.offFilm()) && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
 		}
 		a.draw(alpha)
+		a.playDrew()
 		if a.recordFrame() {
 			return
 		}
@@ -599,7 +618,7 @@ func (a *App) Run() {
 // exactTiming reports whether this run must give the same pictures every
 // time (recordings and screenshots), so every tick waits for its frame.
 func (a *App) exactTiming() bool {
-	return a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed()
+	return a.cfg.Play != nil || a.cfg.RecordDir != "" || a.cfg.RecordFrom > 0 || a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed()
 }
 
 // snapshot reads the sim's snapshot, plus fake units when stress testing.
@@ -704,7 +723,7 @@ func (a *App) updateHover(alpha float64) {
 	if !hoverPicks(a.sys.on, a.menuOn()) {
 		return
 	}
-	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.camera3D())
+	ray := rl.GetScreenToWorldRay(mouseAt(), a.camera3D())
 	origin, dir := mvec(ray.Position), mvec(ray.Direction)
 	bestDist := math.Inf(1)
 	for _, pm := range a.planets {

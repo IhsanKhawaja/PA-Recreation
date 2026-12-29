@@ -105,7 +105,7 @@ func (a *App) trialFrame() {
 	rl.UnloadImage(rl.LoadImageFromScreen())
 	now := time.Now()
 	work := max(drawn.Sub(t.frame)-now.Sub(drawn), 0)
-	t.ready = t.add(work.Seconds()*1000, float64(rl.GetFrameTime()))
+	t.ready = t.add(work.Seconds()*1000, float64(frameTime()))
 }
 
 // trialVerdict acts on a finished trial, between two frames.

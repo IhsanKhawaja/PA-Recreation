@@ -58,7 +58,7 @@ func (a *App) drawBlips(alpha float64) {
 	a.blipPos = blipPositions(a.blipPos[:0], a.prev.Blips, a.curr.Blips, a.focus, alpha)
 	cam, camera := a.camView(), a.camera3D()
 	center, radius := a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)
-	beat := math.Mod(rl.GetTime(), blipPulse) / blipPulse
+	beat := math.Mod(clockNow(), blipPulse) / blipPulse
 	for _, local := range a.blipPos {
 		p := center.Add(a.liftLocal(a.focus, local))
 		if iconBehind(cam, p) || hiddenByBody(cam.Pos, p, center, radius) {

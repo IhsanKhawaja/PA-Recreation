@@ -429,8 +429,8 @@ type builtBody struct {
 // goroutine. pm must not be drawn yet: it gets the finer ground.
 func buildLookBody(pm *planetMesh, q Quality) builtBody {
 	td := pm.terrain
-	fine := 2.3 // world units between the ground's vertices
-	if q == QualityLow {
+	fine := 2.3                            // world units between the ground's vertices
+	if q == QualityLow && playing == nil { // a filmed match keeps the ground its clicks were made on
 		fine = 3.4
 	}
 	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))
@@ -895,10 +895,10 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 func (r *lookRenderer) begin(a *App, alpha float64) {
 	cam := a.camera3D()
 	r.lookAt(a, alpha, cam)
-	if a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" {
+	if a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" || a.pl != nil {
 		r.clock = float64(a.frameNo) / 60
 	} else {
-		r.clock = math.Mod(r.clock+float64(rl.GetFrameTime()), 3600)
+		r.clock = math.Mod(r.clock+float64(frameTime()), 3600)
 	}
 	r.reset()
 	r.receive()
@@ -950,7 +950,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 		if hz := rl.GetMonitorRefreshRate(rl.GetCurrentMonitor()); g.VSync && hz > 0 {
 			slowest = max(slowest, 1000/float64(hz))
 		}
-		r.ease.next(1000*float64(rl.GetFrameTime()), lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight()), g.VSync || g.FPSCap > 0, slowest)
+		r.ease.next(1000*float64(frameTime()), lookScaleFor(rl.GetScreenWidth(), rl.GetScreenHeight()), g.VSync || g.FPSCap > 0, slowest)
 	}
 	r.post.begin(r.sceneScale())
 }

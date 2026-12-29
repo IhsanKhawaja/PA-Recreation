@@ -194,7 +194,7 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64)
 	}
 	c.steer(left, right, up, down, 1.2*c.altitude(radius)/radius*in.rotate*dt)
 	if in.mouse {
-		wheel = float64(rl.GetMouseWheelMove())
+		wheel = float64(wheelMoved())
 	}
 	if in.invertZoom {
 		wheel = -wheel

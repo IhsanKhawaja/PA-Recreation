@@ -144,11 +144,11 @@ func (in *inputState) dragRect(mouse screenPt) (screenRect, bool) {
 }
 
 func mousePt() screenPt {
-	m := rl.GetMousePosition()
+	m := mouseAt()
 	return screenPt{float64(m.X), float64(m.Y)}
 }
 
-func shiftDown() bool { return rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift) }
+func shiftDown() bool { return keyDown(rl.KeyLeftShift) || keyDown(rl.KeyRightShift) }
 
 // camView returns the current camera in sim vector types.
 func (a *App) camView() camView {
@@ -175,7 +175,7 @@ func (a *App) handleInput(alpha float64) {
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
 		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
-		if al, ok := a.alertUnder(mousePt(), nil); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		if al, ok := a.alertUnder(mousePt(), nil); ok && mousePressed(rl.MouseButtonLeft) {
 			a.clickAlert(al)
 		}
 		return
@@ -248,7 +248,7 @@ func (a *App) handleInput(alpha float64) {
 	if in.del.open() { // and for the mouse
 		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.patrol, in.rightHold, in.rightClick = patrolDrag{}, rightHold{}, false
-		if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		if mousePressed(rl.MouseButtonLeft) {
 			in.del.click(mouse)
 		}
 		return
@@ -275,7 +275,7 @@ func (a *App) handleInput(alpha float64) {
 	alert, onAlert := a.alertUnder(mouse, in.projected) // orders and placing go through it
 	overUI := in.onPanel(mouse)
 
-	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+	if mousePressed(rl.MouseButtonLeft) {
 		in.alert = nil
 		switch {
 		case in.line.on:
@@ -313,13 +313,13 @@ func (a *App) handleInput(alpha float64) {
 		}
 	}
 	a.releasePlacing(shift)
-	if in.dragging && rl.IsMouseButtonReleased(rl.MouseButtonLeft) {
+	if in.dragging && mouseReleased(rl.MouseButtonLeft) {
 		in.dragging = false
 		isClick := in.dragStart.dist(mouse) < dragThreshold
 		done := isClick && in.alert != nil
 		if done {
 			a.clickAlert(*in.alert)
-		} else if isClick && in.clicks.click(rl.GetTime(), mouse) {
+		} else if isClick && in.clicks.click(clockNow(), mouse) {
 			viewport := screenRect{Max: screenPt{float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())}}
 			in.sel, done = doubleClickSelect(in.sel, in.projected, mouse, shift, localPlayer, viewport)
 		}
@@ -331,7 +331,7 @@ func (a *App) handleInput(alpha float64) {
 		}
 	}
 
-	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
+	if mousePressed(rl.MouseButtonRight) {
 		switch {
 		case in.build.on:
 			in.dropBuildDrag() // a right click takes the drag back

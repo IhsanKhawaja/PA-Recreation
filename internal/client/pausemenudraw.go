@@ -17,7 +17,7 @@ import (
 // captures ignore stray keys.
 func (a *App) pollKeys() {
 	a.pressed = a.pressed[:0]
-	for k := rl.GetKeyPressed(); k != 0; k = rl.GetKeyPressed() {
+	for k := nextKey(); k != 0; k = nextKey() {
 		if a.cfg.ScreenshotPath == "" {
 			a.pressed = append(a.pressed, k)
 		}
@@ -149,7 +149,7 @@ func (a *App) camControls(paused bool) camControls {
 		return camControls{rotate: 1, zoom: 1}
 	}
 	g := a.settings.General
-	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
+	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && keyDown(k) }
 	return camControls{
 		left: down(ActCamLeft), right: down(ActCamRight), up: down(ActCamUp), down: down(ActCamDown),
 		mouse:  true,
@@ -211,7 +211,7 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 func (a *App) pauseInput() {
 	mouse := mousePt()
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	left, right := rl.IsMouseButtonPressed(rl.MouseButtonLeft), rl.IsMouseButtonPressed(rl.MouseButtonRight)
+	left, right := mousePressed(rl.MouseButtonLeft), mousePressed(rl.MouseButtonRight)
 	switch a.pause.screen {
 	case menuPause:
 		if !left {
@@ -252,7 +252,7 @@ func (a *App) pauseInput() {
 		items := settingItems(a.pause.tab, a.quality)
 		l := layoutSettings(sw, sh, len(items))
 		if a.pause.slider >= 0 {
-			if a.pause.slider < len(items) && rl.IsMouseButtonDown(rl.MouseButtonLeft) {
+			if a.pause.slider < len(items) && mouseDown(rl.MouseButtonLeft) {
 				it, r := items[a.pause.slider], l.rows[a.pause.slider]
 				f := (mouse.X - r.Min.X) / (r.Max.X - r.Min.X)
 				if probe := a.settings; it.setFrac(&probe, f) { // save only when the value moves

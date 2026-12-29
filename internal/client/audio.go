@@ -184,8 +184,10 @@ func (a *App) updateAudio(frame float64) {
 		return
 	}
 	au.mix.now += frame
-	a.applyVolumes()
-	au.takeLoaded(4)
+	if a.pl == nil {
+		a.applyVolumes()
+		au.takeLoaded(4)
+	}
 	for _, l := range au.due() {
 		a.playAt(l.id, l.gain, l.pan)
 	}
@@ -193,6 +195,10 @@ func (a *App) updateAudio(frame float64) {
 		au.band.peace()
 	}
 	au.band.step(frame)
+	if a.pl != nil {
+		a.pl.hearMusic(au)
+		return
+	}
 	for m := range au.music {
 		a.updateMusic(mood(m))
 	}
@@ -258,6 +264,10 @@ func (a *App) playAt(id sfxID, gain, pan float64) {
 	}
 	c, stop, ok := au.mix.ask(id, gain, pan)
 	if !ok {
+		return
+	}
+	if a.pl != nil {
+		a.pl.heard(c, stop)
 		return
 	}
 	if stop != nil {

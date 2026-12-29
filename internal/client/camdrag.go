@@ -147,13 +147,13 @@ func (g *planetGrab) push(c *OrbitCamera, moved screenPt, px float64) {
 // middleDrag runs the middle button for one frame, after the wheel, so that the
 // ground stays under the cursor while zooming too. read is false while a menu is open.
 func (a *App) middleDrag(alpha float64, read bool) {
-	if !read || !rl.IsMouseButtonDown(rl.MouseButtonMiddle) {
+	if !read || !mouseDown(rl.MouseButtonMiddle) {
 		a.pull, a.slide = planetGrab{}, 0
 		return
 	}
-	d := rl.GetMouseDelta()
+	d := mouseMoved()
 	p, moved := mousePt(), screenPt{float64(d.X), float64(d.Y)}
-	if rl.IsMouseButtonPressed(rl.MouseButtonMiddle) {
+	if mousePressed(rl.MouseButtonMiddle) {
 		moved = screenPt{}
 	}
 	w, h := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())

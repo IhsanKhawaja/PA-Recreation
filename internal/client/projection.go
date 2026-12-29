@@ -332,7 +332,7 @@ func (a *App) drawMainScreen() menuAction {
 	a.drawMenuMap(d)
 	m := &a.menu
 	items := mainItems(sw, sh)
-	mouse := rl.GetMousePosition()
+	mouse := mouseAt()
 	hot := -1
 	for i := range items {
 		if items[i].hit.contains(mouse.X, mouse.Y) {
@@ -358,7 +358,7 @@ func (a *App) drawMainScreen() menuAction {
 	}
 	// A moon goes around on the orbit that is lit.
 	r, t := orbitThrough(d.c, items[on].at)
-	t -= 0.5 + rl.GetTime()*0.16
+	t -= 0.5 + clockNow()*0.16
 	moon := onOrbit(d.c, r, t)
 	if math.Sin(t) > 0 || math.Hypot(float64(moon.X-d.c.X), float64(moon.Y-d.c.Y)) > float64(d.r)*1.02 {
 		glowDot(moon, float32(26*k), rl.Fade(lightCol, 0.5*m.lit[on]))
@@ -388,7 +388,7 @@ func (a *App) drawMainScreen() menuAction {
 		}
 		if i == hot {
 			touch(boxAt(0, float64(100*i), 0, 0)) // the words move when they light up, so not where they are
-			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+			if mousePressed(rl.MouseButtonLeft) {
 				act = b.act
 			}
 		}

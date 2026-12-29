@@ -460,7 +460,7 @@ func (a *App) lessonClock() float64 {
 	if a.exactTiming() {
 		return float64(a.frameNo) / 60
 	}
-	return rl.GetTime()
+	return clockNow()
 }
 
 // ---------------------------------------------------------------- the marks

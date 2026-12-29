@@ -162,11 +162,11 @@ func (a *App) designSetup() GameSetup {
 func (a *App) designFrame() {
 	d := &a.menu.design
 	d.typing(typed)
-	if mod := rl.IsKeyDown(rl.KeyLeftControl) || rl.IsKeyDown(rl.KeyRightControl) || rl.IsKeyDown(rl.KeyLeftSuper) || rl.IsKeyDown(rl.KeyRightSuper); mod {
-		switch shift := rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift); {
-		case rl.IsKeyPressed(rl.KeyY), rl.IsKeyPressed(rl.KeyZ) && shift:
+	if mod := keyDown(rl.KeyLeftControl) || keyDown(rl.KeyRightControl) || keyDown(rl.KeyLeftSuper) || keyDown(rl.KeyRightSuper); mod {
+		switch shift := keyDown(rl.KeyLeftShift) || keyDown(rl.KeyRightShift); {
+		case keyPressed(rl.KeyY), keyPressed(rl.KeyZ) && shift:
 			d.redo()
-		case rl.IsKeyPressed(rl.KeyZ):
+		case keyPressed(rl.KeyZ):
 			d.undo()
 		}
 	}

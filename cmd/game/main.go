@@ -339,6 +339,7 @@ func main() {
 	}
 	setupOnline(&cfg) // online.go
 	setupLook(&cfg)   // demolook.go
+	setupPlay(&cfg)   // playflags.go
 	defer setupPerf(&cfg)()
 	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	app.Run()
@@ -350,7 +351,8 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "window", "meeting-point", "online-interval", "online-autoplay":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "window", "meeting-point", "online-interval", "online-autoplay",
+			"play-log", "play-live", "play-film", "play-from", "play-to", "play-every", "play-enc", "play-sounds", "play-check", "play-mix", "play-orders", "play-note-orders", "play-chunk", "play-tail", "play-skip", "play-size":
 		default:
 			skip = true
 		}

@@ -184,7 +184,7 @@ func (a *App) drawBeams(beams []beam, color rl.Color) {
 	if len(beams) == 0 {
 		return
 	}
-	t := rl.GetTime()
+	t := clockNow()
 	a.beamMats = a.beamMats[:0]
 	for _, b := range beams {
 		k := beamIntensity(playerEfficiency(a.curr, b.owner), t+b.phase)

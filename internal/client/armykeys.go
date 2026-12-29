@@ -135,7 +135,7 @@ func (a *App) pick(kind pickKind, screen bool) {
 		name = pickNames[kind][0]
 	}
 	m := &a.marks
-	m.bad, m.end = len(sel) == 0, rl.GetTime()+markNoteLife
+	m.bad, m.end = len(sel) == 0, clockNow()+markNoteLife
 	a.play(sfxClick, 1)
 	if len(sel) == 0 {
 		m.note = "No " + name

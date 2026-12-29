@@ -205,7 +205,7 @@ func (a *App) useSaved(m *savedMatch, key int) {
 func (a *App) drawSaves(sw, sh int32) {
 	l := &a.menu.saves
 	panel := l.layout(sw, sh)
-	row, key, back := l.update(readWInput(), float64(rl.GetFrameTime()))
+	row, key, back := l.update(readWInput(), float64(frameTime()))
 	if back {
 		a.menu.action = maBack
 	}

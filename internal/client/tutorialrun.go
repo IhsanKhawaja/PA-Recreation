@@ -167,7 +167,7 @@ func (a *App) lessonInput() bool {
 	act := panelNone
 	mouse := mousePt()
 	hit := t.panel.box.contains(mouse)
-	if hit && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+	if hit && mousePressed(rl.MouseButtonLeft) {
 		if i := hitRow(t.panel.keys[:], mouse); i >= 0 {
 			act = t.panel.acts[i]
 		}
@@ -193,7 +193,7 @@ func (a *App) lessonInput() bool {
 	case panelPlay:
 		a.menu.action = maTutorPlay
 	}
-	return act != panelNone || hit && rl.IsMouseButtonPressed(rl.MouseButtonLeft)
+	return act != panelNone || hit && mousePressed(rl.MouseButtonLeft)
 }
 
 // lessonFrame lets the lesson look at the frame: dt seconds, and the orders

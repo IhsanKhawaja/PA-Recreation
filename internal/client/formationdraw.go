@@ -46,7 +46,7 @@ func (a *App) updateFormation(shift bool) {
 		a.holdDemoLine()
 		return
 	}
-	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
+	if mousePressed(rl.MouseButtonRight) {
 		*l = formationDrag{on: in.rightHold.active && !in.dragging && a.canDrawLine()}
 	}
 	if !l.on {
@@ -60,7 +60,7 @@ func (a *App) updateFormation(shift bool) {
 		l.body = a.hover.planet.body
 		l.add(a.hover.local)
 	}
-	if rl.IsMouseButtonDown(rl.MouseButtonRight) {
+	if mouseDown(rl.MouseButtonRight) {
 		l.shown = in.rightHold.dragged && l.body != 0
 		return
 	}

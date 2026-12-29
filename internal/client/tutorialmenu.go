@@ -173,7 +173,7 @@ func (a *App) drawOffer() menuAction {
 	size := max(int32(24*k), 14)
 	faceText(faceBody, "The tutorial takes you from the camera to your first", x, int32(card.Y+78*k), size, lightText)
 	faceText(faceBody, "win, in six short lessons. You can leave at any time.", x, int32(card.Y+108*k), size, lightText)
-	pressed := rl.IsMouseButtonPressed(rl.MouseButtonLeft)
+	pressed := mousePressed(rl.MouseButtonLeft)
 	act := maNone
 	for i, b := range []wRect{yes, no} {
 		hot := wHot(b)
@@ -182,7 +182,7 @@ func (a *App) drawOffer() menuAction {
 			act = [2]menuAction{maLesson, maNoOffer}[i]
 		}
 	}
-	if rl.IsKeyPressed(rl.KeyEnter) && a.menu.focus.Cur < 0 { // Start is lit, unless the keyboard is on an entry
+	if keyPressed(rl.KeyEnter) && a.menu.focus.Cur < 0 { // Start is lit, unless the keyboard is on an entry
 		act = maLesson
 	}
 	if act == maLesson {

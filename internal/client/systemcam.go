@@ -449,7 +449,7 @@ func (a *App) rightDragInput(paused bool) {
 		return
 	}
 	mouse := mousePt()
-	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
+	if mousePressed(rl.MouseButtonRight) {
 		overUI := in.onPanel(mouse)
 		slack := formationDragPx
 		if a.sys.on {
@@ -457,12 +457,12 @@ func (a *App) rightDragInput(paused bool) {
 		}
 		in.rightHold.press(mouse, overUI, slack)
 	}
-	if rl.IsMouseButtonDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
-		d := rl.GetMouseDelta()
+	if mouseDown(rl.MouseButtonRight) && in.rightHold.moved(mouse) && rightGesture(a.sys.on, true) == rightRotate {
+		d := mouseMoved()
 		a.sys.cam.Orbit(float64(d.X)*rotDragRate, float64(d.Y)*rotDragRate)
 		a.sys.hold.on = false
 	}
-	if rl.IsMouseButtonReleased(rl.MouseButtonRight) {
+	if mouseReleased(rl.MouseButtonRight) {
 		in.rightClick = in.rightHold.release()
 	}
 }

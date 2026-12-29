@@ -56,8 +56,8 @@ func (s *touchSound) next(now touchState, moved, pressed bool, dt float64) (id s
 // touchSounds plays what this frame's cursor touched. It runs after everything
 // is drawn, before raylib takes the next input.
 func (a *App) touchSounds() {
-	d := rl.GetMouseDelta()
-	if id, ok := a.audio.touch.next(touched, d.X != 0 || d.Y != 0, rl.IsMouseButtonPressed(rl.MouseButtonLeft), float64(rl.GetFrameTime())); ok {
+	d := mouseMoved()
+	if id, ok := a.audio.touch.next(touched, d.X != 0 || d.Y != 0, mousePressed(rl.MouseButtonLeft), float64(frameTime())); ok {
 		a.play(id, 1)
 	}
 }

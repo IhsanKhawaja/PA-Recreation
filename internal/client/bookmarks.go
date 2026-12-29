@@ -69,7 +69,7 @@ func markOf(k int32, control, shift, alt bool) (kind markKind, slot int) {
 	return markSelect, slot
 }
 
-func eitherDown(keys ...int32) bool { return slices.ContainsFunc(keys, rl.IsKeyDown) }
+func eitherDown(keys ...int32) bool { return slices.ContainsFunc(keys, keyDown) }
 
 // numberKey handles k if it is one of the number row's, and reports whether it was.
 func (a *App) numberKey(k int32) bool {
@@ -83,7 +83,7 @@ func (a *App) numberKey(k int32) bool {
 	}
 	note, ok := a.mark(kind, slot)
 	if note != "" {
-		a.marks.note, a.marks.bad, a.marks.end = note, !ok, rl.GetTime()+markNoteLife
+		a.marks.note, a.marks.bad, a.marks.end = note, !ok, clockNow()+markNoteLife
 		a.play(sfxClick, 1)
 	}
 	return true
@@ -200,7 +200,7 @@ const markNoteLife = 1.6 // seconds
 
 // drawMarkNote says what the last number key did, under the resource bars.
 func (a *App) drawMarkNote() {
-	left := a.marks.end - rl.GetTime()
+	left := a.marks.end - clockNow()
 	if a.marks.note == "" || left <= 0 {
 		return
 	}

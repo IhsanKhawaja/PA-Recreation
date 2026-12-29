@@ -75,7 +75,7 @@ func (a *App) pressPlacing(mouse screenPt, shift bool) {
 // picked with shift, and where nothing could be built.
 func (a *App) releasePlacing(shift bool) {
 	in := &a.input
-	if !in.build.on || rl.IsMouseButtonDown(rl.MouseButtonLeft) {
+	if !in.build.on || mouseDown(rl.MouseButtonLeft) {
 		return
 	}
 	shift = shift || in.build.shift
