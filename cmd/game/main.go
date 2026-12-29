@@ -267,7 +267,7 @@ func main() {
 		w, _, td := newGame(*seed, false, *moon, *sun)
 		return bothAI(w, td), td
 	}
-	menu := !menuSkipped() || *demoMenu != "" // demomenu.go
+	menu := !menuSkipped() || *demoMenu != "" || *demoTour // demomenu.go, demotour.go
 	if menu {
 		view, terrain = menuBattle()
 	}
@@ -341,7 +341,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "meeting-point", "online-interval", "online-autoplay":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "window", "meeting-point", "online-interval", "online-autoplay":
 		default:
 			skip = true
 		}

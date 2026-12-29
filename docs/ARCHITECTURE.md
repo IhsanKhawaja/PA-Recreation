@@ -1027,6 +1027,24 @@ V2 order markers and V3 holograms are meant to reuse them.
   per frame (`orderSeen`). `decalBatch.draw` sends a vertex color only when it changes (each rlgl call is
   a cgo crossing, and that is most of the cost).
 
+**How the interface looks (`ui.go`, `plate.go`, `armor.go`, `projection.go`).** Two looks, chosen by
+Ihsan: the menus before a match are drawn with light, the match screen and everything over it is armor
+plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.go`: `uiPanel`,
+`uiKey`, `uiButton`, `uiWell`, `uiTrack`) take that look, so a screen like Settings has both.
+- **Text** goes through `drawText`/`measureText` or a face (`faceBody`, `faceBold`, `faceWide`), never
+  `rl.DrawText`. The two fonts (Barlow Condensed and Michroma, both under the Open Font License) are
+  embedded from `internal/client/fonts`, with their licenses, and made once per size.
+- **Plates** are pictures made in Go from a `plateSpec` (shape, size, paint, wear) the first time they
+  are needed and then drawn as one textured quad each, so a panel costs what a rectangle did.
+- **Sizes** are those of a 1920 × 1200 picture, times `hudK` for the window: `px(v)`. The menus still use
+  fixed pixel sizes.
+- **Main menu**: `drawMenuMap` draws the coast, heights and grid of the planet's own terrain as lines
+  over the side toward the entries. The lines are found once per planet and projected every frame.
+- When a match starts the plates slide in (`comingIn`, `hudIn`). They are drawn moved; the rectangles
+  that clicks go by are in place from the start.
+- To look at it: `-window 1920x1200` opens any size, `-demo-tour -record DIR -frames 620` goes from the
+  main menu into a match by itself.
+
 **Build menu, placement, factory queue, resource bar (`hud.go`, `hudraw.go`).**
 - **Keymap:** keys resolve through contexts, most specific first: `ctxPlacing` → `ctxBuildMenu` or
   `ctxFactory` → `ctxUnits`. Build-list letters come from the catalog `Hotkey`s. A factory letter shadows
@@ -1039,7 +1057,7 @@ V2 order markers and V3 holograms are meant to reuse them.
   (`buildmenu.go`, U2), sorted by `compareSelectionOrder`: commander, other builders, combat units,
   structures, then by name. The selection panel (U4) reuses that order.
 - **Selection panel** (bottom center, U4, `selectionpanel.go` pure + `selectionpaneldraw.go`): one
-  60 px box per def in the selection (`selectionGroups`, `compareSelectionOrder`), centered between the
+  box per def in the selection (`selectionGroups`, `compareSelectionOrder`), centered between the
   build menu and factory panel columns, wrapping upward when a row is full. Each box is the def's icon
   (one textured quad) and a count in the bottom-right corner. Icons are rendered once at startup
   (`newIconSet`, after the unit renderer): each def's V5 model, in the local player's team color,

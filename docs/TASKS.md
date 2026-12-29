@@ -699,3 +699,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Unit groups: Ctrl or Cmd + 1 to 0 saves, 1 to 0 selects.
     - [ ] Follow-up: these two can't be rebound yet.
   - Also seen in that match, not done: bombers wipe out packed Lobbers while idle fighters look on; aircraft hover above the top of the screen; alerts and tooltips cover units and take clicks; the night side is very dark.
+
+- **Interface** (Ihsan, 2026-12-28: "stray away from the 8 bit style interface to a more sci fi holographic or realistic menu style"; of four styles he picked "2, with 1's menu").
+  - [x] 👁 **Menus of light**: main menu with the entries on orbits around the planet, match setup, multiplayer, lobby, designer and Settings.
+  - [x] 👁 **Armor plate in a match**: resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
+    - [ ] Follow-up: match setup is 1,120 pixels wide whatever the window, so it is cut off in a window narrower than that.
+    - [ ] Follow-up: health bars over units and the frame around the unit under the cursor look as before.

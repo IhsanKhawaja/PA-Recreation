@@ -393,7 +393,9 @@ func (a *App) drawInfo() {
 	top := px(12)
 	where := bodyLabel(a.focus, a.curr) + "   " + fmt.Sprintf("%d %s", len(a.curr.Units), plural(len(a.curr.Units), "unit"))
 	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
-		where += fmt.Sprintf("   %d FPS", rl.GetFPS())
+		if a.cfg.RecordDir == "" && a.cfg.ScreenshotPath == "" { // there it says how fast pictures are saved
+			where += fmt.Sprintf("   %d FPS", rl.GetFPS())
+		}
 	}
 	line(where, top, armorText)
 	what := ""

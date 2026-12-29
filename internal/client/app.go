@@ -106,6 +106,8 @@ type Config struct {
 	// advancing exactly 1/60 s per frame, so a clip is smooth however slowly
 	// it was drawn.
 	RecordDir string
+	// DemoTour goes from the main menu into a match by itself (tour.go).
+	DemoTour bool
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
@@ -420,6 +422,7 @@ func (a *App) Run() {
 		a.menuFrame() // mainmenu.go (G11): last frame's button
 		a.pollKeys()
 		a.demoPause(frameNo)
+		a.demoTour(frameNo) // tour.go
 		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		modal := a.pause.open()
