@@ -82,7 +82,7 @@ fi
 cd dist
 case $system in
 mac) rm -f "$name.zip" && ditto -c -k --keepParent "$name" "$name.zip" ;;
-windows) rm -f "$name.zip" && powershell -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip'" ;;
+windows) rm -f "$name.zip" && "$SYSTEMROOT/System32/tar.exe" -a -cf "$name.zip" "$name" ;;
 linux) tar -czf "$name.tar.gz" --owner=0 --group=0 "$name" ;;
 esac
 ls -l "$name".*

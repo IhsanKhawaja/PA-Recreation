@@ -23,7 +23,7 @@ case $pack in
 	vtool -show-build "$game" | grep minos
 	;;
 *-windows.zip)
-	unzip -q "$pack" -d "$place"
+	"$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$pack")" -C "$(cygpath -w "$place")"
 	game=$(echo "$place"/*/Orbitfall.exe)
 	settings="$(cygpath "$APPDATA")/orbitfall"
 	[ -z "${MESA:-}" ] || cp "$MESA"/*.dll "$(dirname "$game")/"
