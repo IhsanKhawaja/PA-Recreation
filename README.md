@@ -8,7 +8,7 @@ computer opponents or your friends over the internet. It is written in Go with
 ![A battle around a lake: blue tanks and the commander under fire from a red army, with the build menu, the selection, the order buttons and the factory panel around it](docs/screenshots/readme-battle.jpg)
 
 <p>
-  <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Settings and Quit on its orbits">
+  <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Tutorial, Settings and Quit on its orbits">
   <img src="docs/screenshots/readme-colossus.jpg" width="32%" alt="The Colossus, a titan on six legs, towering over the trees">
   <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A missile's trail arcs over the horizon to a mushroom cloud">
   <img src="docs/screenshots/readme-sea.jpg" width="32%" alt="A sea battle with missile ships and a battleship">
