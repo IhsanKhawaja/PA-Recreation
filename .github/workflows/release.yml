@@ -27,7 +27,7 @@ jobs:
       - shell: powershell
         run: |
           Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion
-          function Try($dir, $exe, $flags, $secs) {
+          function Look($dir, $exe, $flags, $secs) {
             Write-Host "=== $dir\$exe $flags"
             $o = "$pwd\$dir-$exe.out"; $e = "$pwd\$dir-$exe.err"
             $a = @{ FilePath = "$pwd\$dir\$exe"; PassThru = $true; RedirectStandardOutput = $o; RedirectStandardError = $e; WorkingDirectory = "$pwd\$dir" }
@@ -42,10 +42,10 @@ jobs:
             Write-Host "--- out"; Get-Content $o -TotalCount 25; Write-Host "..."; Get-Content $o -Tail 12
             Write-Host "--- err"; Get-Content $e -Tail 30
           }
-          Try plain con.exe "-mute" 20
-          Try mesa con.exe "-mute" 100
-          Try mesa gui.exe "-mute" 60
-          Try mesa con.exe @("-mute","-look","low","-frames","3","-demo-menu","main","-screenshot","$pwd\a.png") 300
+          Look plain con.exe "-mute" 20
+          Look mesa con.exe "-mute" 100
+          Look mesa gui.exe "-mute" 60
+          Look mesa con.exe @("-mute","-look","low","-frames","3","-demo-menu","main","-screenshot","$pwd\a.png") 300
           Get-ChildItem *.png | Format-Table Name,Length
           Get-Process | Where-Object MainWindowTitle | Format-Table Name,MainWindowTitle
           Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List TimeCreated,ProviderName,Message
