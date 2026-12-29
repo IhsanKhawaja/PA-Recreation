@@ -259,7 +259,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	add()
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
-	a.acc = 0
+	a.acc, a.hudIn = 0, 0
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.hoverUnit = -1
@@ -333,7 +333,7 @@ func (a *App) drawMainMenu() {
 		return
 	}
 	a.drawMenuMap(a.menuDisc())
-	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 6, 9, 90))
+	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
 	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby"}[a.menu.top()]
 	size := int32(54 * k)

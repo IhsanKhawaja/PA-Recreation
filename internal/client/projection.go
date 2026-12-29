@@ -40,28 +40,26 @@ func lightPlate(r screenRect, round float32, fill, edge uint8, hot bool) {
 
 // ---------------------------------------------------------------- the main menu
 
-// menuMap is the picture of the planet as lines, made again only when the view
-// or the planet changes.
+// menuMap holds the lines on the planet's ground, planet-local, made once for a
+// planet. The menu's planet turns, so where they are on the screen is worked out
+// every frame.
 type menuMap struct {
-	rt    rl.RenderTexture2D
-	ready bool
-	key   mapKey
+	key    mapKey
+	lines  []mapLines
+	metals []mathx.Vec3
 }
 
+// mapKey tells one planet's ground from another's.
 type mapKey struct {
-	w, h   int32
-	eye    mathx.Vec3 // from the planet's middle, rounded
-	right  mathx.Vec3
-	radius float64
-	body   protocol.BodyID
-	seed   float64 // tells one planet's ground from another's
+	radius, first, middle float64
+	body                  protocol.BodyID
 }
 
-func (m *menuMap) unload() {
-	if m.ready {
-		rl.UnloadRenderTexture(m.rt)
-		m.ready = false
-	}
+// mapLines are pairs of points drawn the same way.
+type mapLines struct {
+	pts  []mathx.Vec3
+	wide float32
+	col  rl.Color
 }
 
 // menuShift is how far right of the middle the planet stands on the menus, as
@@ -126,28 +124,11 @@ func (a *App) drawMenuMap(d disc) {
 	if td == nil || len(td.Heights) == 0 || d.r < 20 {
 		return
 	}
-	cam := a.camera3D()
-	center := a.bodyPos(a.focus, 1)
-	eye := mvec(cam.Position).Sub(center)
-	round := func(v mathx.Vec3, k float64) mathx.Vec3 {
-		return mathx.V3(math.Round(v.X*k)/k, math.Round(v.Y*k)/k, math.Round(v.Z*k)/k)
-	}
-	key := mapKey{w: int32(rl.GetScreenWidth()), h: int32(rl.GetScreenHeight()), eye: round(eye, 4), right: round(mvec(cam.Target).Sub(center), 4),
-		radius: td.Radius, body: a.focus, seed: td.Heights[0] + td.Heights[len(td.Heights)/2]}
-	m := &a.menu.planetMap
-	if !m.ready || m.key != key {
-		m.unload()
-		m.rt = rl.LoadRenderTexture(key.w, key.h)
-		m.key, m.ready = key, true
-		rl.DrawRenderBatchActive()
-		rl.BeginTextureMode(m.rt)
-		rl.ClearBackground(rl.Black)
-		drawMapLines(td, cam, center, eye, d)
-		rl.EndTextureMode()
-	}
+	w, h := rl.GetScreenWidth(), rl.GetScreenHeight()
 	// The picture under it goes dark there.
 	const q = 4
-	w, h := int(key.w)/q, int(key.h)/q
+	full := rl.NewRectangle(0, 0, float32(w), float32(h))
+	w, h = w/q, h/q
 	shade := cachedTexture(struct {
 		w, h int
 		d    disc
@@ -157,7 +138,7 @@ func (a *App) drawMenuMap(d disc) {
 			for x := range w {
 				fx, fy := (float32(x)+0.5)*q, (float32(y)+0.5)*q
 				out := float32(math.Hypot(float64(fx-d.c.X), float64(fy-d.c.Y))) - d.r*1.02
-				in := min(max(0.5-out/(2*q), 0), 1)*0.93 + min(max(1-out/(d.r*0.5), 0), 1)*0.0
+				in := min(max(0.5-out/(2*q), 0), 1) * 0.93
 				at := img.PixOffset(x, y)
 				img.Pix[at], img.Pix[at+1], img.Pix[at+2] = 2, 17, 21
 				img.Pix[at+3] = uint8(255 * in * mapFade(d, fx, fy))
@@ -165,36 +146,21 @@ func (a *App) drawMenuMap(d disc) {
 		}
 		return img
 	})
-	full := rl.NewRectangle(0, 0, float32(key.w), float32(key.h))
 	rl.DrawTexturePro(shade, rl.NewRectangle(0, 0, float32(w), float32(h)), full, rl.Vector2{}, 0, rl.White)
+	m := &a.menu.planetMap
+	m.build(td, a.focus)
 	rl.BeginBlendMode(rl.BlendAdditive)
-	rl.DrawTextureRec(m.rt.Texture, rl.NewRectangle(0, 0, full.Width, -full.Height), rl.Vector2{}, rl.White)
+	m.draw(a.camera3D(), a.bodyPos(a.focus, 1), td.Radius, d)
 	rl.EndBlendMode()
 }
 
-// drawMapLines draws the planet's lines on the near side of the map's part.
-func drawMapLines(td *protocol.TerrainData, cam rl.Camera3D, center, eye mathx.Vec3, d disc) {
-	horizon := td.Radius / eye.Len()
-	toEye := eye.Norm()
-	see := func(p mathx.Vec3) (rl.Vector2, float32) {
-		up := p.Norm().Dot(toEye) - horizon
-		if up < -0.02 {
-			return rl.Vector2{}, 0
-		}
-		s := rl.GetWorldToScreen(vec(p.Add(center)), cam)
-		return s, mapFade(d, s.X, s.Y) * float32(min(1, (up+0.02)*12))
+// build makes the lines of td, unless they are there already.
+func (m *menuMap) build(td *protocol.TerrainData, body protocol.BodyID) {
+	key := mapKey{radius: td.Radius, first: td.Heights[0], middle: td.Heights[len(td.Heights)/2], body: body}
+	if m.key == key && len(m.lines) > 0 {
+		return
 	}
-	segments := func(pts []mathx.Vec3, w float32, col rl.Color) {
-		for i := 0; i+1 < len(pts); i += 2 {
-			p, a := see(pts[i])
-			q, b := see(pts[i+1])
-			if a <= 0 && b <= 0 {
-				continue
-			}
-			softLine([]rl.Vector2{p, q}, w, col, func(k int) float32 { return [2]float32{a, b}[k] })
-		}
-	}
-	// The grid.
+	*m = menuMap{key: key}
 	const steps = 72
 	at := func(lat, lon float64) mathx.Vec3 {
 		return mathx.V3(math.Cos(lat)*math.Cos(lon), math.Sin(lat), math.Cos(lat)*math.Sin(lon)).Scale(td.SeaLevel)
@@ -212,32 +178,73 @@ func drawMapLines(td *protocol.TerrainData, cam rl.Camera3D, center, eye mathx.V
 			grid = append(grid, at(math.Pi*(float64(j)/(steps/2)-0.5), lon), at(math.Pi*(float64(j+1)/(steps/2)-0.5), lon))
 		}
 	}
-	segments(grid, 1, rl.Fade(lightCol, 0.16))
-	// Heights, closer together than the eye can count, and the coast.
+	m.lines = append(m.lines, mapLines{grid, 1, rl.Fade(lightCol, 0.16)})
 	top := td.SeaLevel
 	for _, h := range td.Heights {
 		top = math.Max(top, h)
 	}
-	const levels = 9
+	const levels = 6
 	for i := 1; i < levels; i++ {
 		t := float64(i) / levels
-		segments(contours(td, td.SeaLevel+(top-td.SeaLevel)*t*t), 1, rl.Fade(lightCol, float32(0.30+0.35*t)))
+		m.lines = append(m.lines, mapLines{contours(td, td.SeaLevel+(top-td.SeaLevel)*t*t), 1, rl.Fade(lightCol, float32(0.30+0.35*t))})
 	}
 	coast := contours(td, td.SeaLevel)
-	segments(coast, 7, rl.Fade(lightCol, 0.10))
-	segments(coast, 1.8, rl.Fade(lightCol, 0.95))
-	// Metal.
+	m.lines = append(m.lines, mapLines{coast, 7, rl.Fade(lightCol, 0.10)}, mapLines{coast, 1.8, rl.Fade(lightCol, 0.95)})
 	for _, c := range td.MetalSpots {
-		if p, a := see(td.Cells[c].Scale(math.Max(td.Heights[c], td.SeaLevel))); a > 0 {
+		m.metals = append(m.metals, td.Cells[c].Scale(math.Max(td.Heights[c], td.SeaLevel)))
+	}
+}
+
+// screener returns a function that turns a point into where it is on the
+// screen: GetWorldToScreen without making its matrices for every point.
+func screener(cam rl.Camera3D) func(p mathx.Vec3) rl.Vector2 {
+	w, h := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	eye := mvec(cam.Position)
+	front := mvec(cam.Target).Sub(eye).Norm()
+	right := front.Cross(mvec(cam.Up)).Norm()
+	up := right.Cross(front)
+	k := h / 2 / math.Tan(float64(cam.Fovy)*math.Pi/360)
+	return func(p mathx.Vec3) rl.Vector2 {
+		p = p.Sub(eye)
+		z := math.Max(p.Dot(front), 1e-6)
+		return rl.Vector2{X: float32(w/2 + p.Dot(right)/z*k), Y: float32(h/2 - p.Dot(up)/z*k)}
+	}
+}
+
+// draw draws the lines on the near side, where the map is.
+func (m *menuMap) draw(cam rl.Camera3D, center mathx.Vec3, radius float64, d disc) {
+	eye := mvec(cam.Position).Sub(center)
+	horizon := radius / eye.Len()
+	toEye := eye.Norm()
+	place := screener(cam)
+	see := func(p mathx.Vec3) (rl.Vector2, float32) {
+		up := p.Dot(toEye)/p.Len() - horizon
+		if up < -0.05 {
+			return rl.Vector2{}, -1 // well behind
+		}
+		s := place(p.Add(center))
+		return s, mapFade(d, s.X, s.Y) * float32(mathx.Clamp((up+0.02)*12, 0, 1))
+	}
+	for _, l := range m.lines {
+		for i := 0; i+1 < len(l.pts); i += 2 {
+			p, a := see(l.pts[i])
+			q, b := see(l.pts[i+1])
+			if a < 0 || b < 0 || a+b < 0.02 {
+				continue
+			}
+			softLine([]rl.Vector2{p, q}, l.wide, l.col, func(k int) float32 { return [2]float32{a, b}[k] })
+		}
+	}
+	for _, c := range m.metals {
+		if p, a := see(c); a > 0 {
 			glowDot(p, 9, rl.Fade(energyHue, 0.5*a))
 			rl.DrawCircleV(p, 2.2, rl.Fade(energyHue, a))
 		}
 	}
-	// The edge.
-	n := 120
+	const n = 120
 	pts := make([]rl.Vector2, n+1)
 	for i := range pts {
-		t := math.Pi/2 + math.Pi*float64(i)/float64(n)
+		t := math.Pi/2 + math.Pi*float64(i)/n
 		pts[i] = rl.Vector2{X: d.c.X + d.r*1.004*float32(math.Cos(t)), Y: d.c.Y + d.r*1.004*float32(math.Sin(t))}
 	}
 	fade := func(i int) float32 { return mapFade(d, pts[i].X, pts[i].Y) }
@@ -348,12 +355,12 @@ func (a *App) drawMainScreen() menuAction {
 		drawOrbit(d, r, m.lit[i])
 	}
 	// A moon goes around on the orbit that is lit.
-	if r, t := orbitThrough(d.c, items[on].at); true {
-		p := onOrbit(d.c, r, t-0.5-math.Mod(rl.GetTime()*0.16, 2*math.Pi))
-		if s := math.Mod(t-0.5-rl.GetTime()*0.16, 2*math.Pi); math.Sin(s) > 0 || math.Hypot(float64(p.X-d.c.X), float64(p.Y-d.c.Y)) > float64(d.r)*1.02 {
-			glowDot(p, float32(26*k), rl.Fade(lightCol, 0.5*m.lit[on]))
-			rl.DrawCircleV(p, float32(4.5*k), rl.Fade(rl.White, m.lit[on]))
-		}
+	r, t := orbitThrough(d.c, items[on].at)
+	t -= 0.5 + rl.GetTime()*0.16
+	moon := onOrbit(d.c, r, t)
+	if math.Sin(t) > 0 || math.Hypot(float64(moon.X-d.c.X), float64(moon.Y-d.c.Y)) > float64(d.r)*1.02 {
+		glowDot(moon, float32(26*k), rl.Fade(lightCol, 0.5*m.lit[on]))
+		rl.DrawCircleV(moon, float32(4.5*k), rl.Fade(rl.White, m.lit[on]))
 	}
 	act := maNone
 	for i, b := range mainButtons {

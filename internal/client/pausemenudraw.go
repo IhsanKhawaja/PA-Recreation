@@ -308,7 +308,8 @@ func (a *App) drawPauseMenu() {
 	items := a.pauseItems()
 	rects := pauseMenuRects(items, sw, sh)
 	title := screenRect{Min: screenPt{0, rects[0].Min.Y - 90}, Max: screenPt{sw, rects[0].Min.Y - 40}}
-	head, line := "PAUSED", fmt.Sprintf("tick %d  -  %s: resume", a.curr.Tick, keyName(a.keys.Key(ActMenu)))
+	played := int(a.curr.Tick) / max(a.cfg.TickRate, 1)
+	head, line := "PAUSED", fmt.Sprintf("%d:%02d into the match  -  %s: resume", played/60, played%60, keyName(a.keys.Key(ActMenu)))
 	if a.net != nil {
 		head, line = a.net.pauseHead(keyName(a.keys.Key(ActMenu)))
 	}

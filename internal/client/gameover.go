@@ -23,9 +23,9 @@ type gameOverBanner struct {
 // the game is over.
 func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, ok bool) {
 	p, found := findPlayer(s, me)
-	draw, won := "both commanders were destroyed", "the enemy commander was destroyed"
+	draw, won := "Both commanders were destroyed", "The enemy commander was destroyed"
 	if len(s.Players) > 2 {
-		draw, won = "no commander survived", "every enemy commander was destroyed"
+		draw, won = "No commander survived", "Every enemy commander was destroyed"
 	}
 	switch {
 	case s.GameOver && s.Winner == 0:
@@ -33,9 +33,9 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	case s.GameOver && s.Winner == me:
 		return gameOverBanner{"VICTORY", won, rl.NewColor(110, 220, 120, 255)}, true
 	case s.GameOver:
-		return gameOverBanner{"DEFEAT", "your commander was destroyed - " + winner(s.Winner) + " wins", rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", "Your commander was destroyed - " + winner(s.Winner) + " wins", rl.NewColor(235, 85, 70, 255)}, true
 	case found && !p.Alive:
-		return gameOverBanner{"DEFEAT", "your commander was destroyed", rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", "Your commander was destroyed", rl.NewColor(235, 85, 70, 255)}, true
 	}
 	return gameOverBanner{}, false
 }

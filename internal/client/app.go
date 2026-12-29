@@ -181,7 +181,8 @@ type App struct {
 	pending    []protocol.Command
 	step       stepper // runs the sim's ticks (stepper.go)
 	cellInfo   string
-	demoPicked bool // demoSetup has chosen what is selected
+	hudIn      float64 // how far the match screen's plates have come in, 0..1
+	demoPicked bool    // demoSetup has chosen what is selected
 	hover      hoverInfo
 
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
@@ -348,7 +349,6 @@ func (a *App) Run() {
 	defer rl.CloseWindow()
 	uiOpen() // ui.go
 	defer uiClose()
-	defer a.menu.planetMap.unload()
 	if a.cfg.Audio { // AU1: real play only; no device = silence
 		a.initAudio()
 		defer a.closeAudio()
@@ -483,6 +483,7 @@ func (a *App) Run() {
 		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
+		a.hudIn = min(1, a.hudIn+frame/hudInTime)
 		a.frameDt = animStep(frame, paused || isOnline && a.net.stalled > late)
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)
@@ -783,6 +784,7 @@ func (a *App) draw(alpha float64) {
 		a.drawBars()
 	}
 	inMenus = a.menuOn()
+	hudK = hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
 	if a.menuOn() {
 		a.drawMainMenu()  // mainmenu.go (G11)
 		a.drawTrial()     // firstquality.go
@@ -796,6 +798,7 @@ func (a *App) draw(alpha float64) {
 	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawSelectionOverlay()
 	a.drawHUD()
+	a.drawArrival()       // hudraw.go: the menu's light fades
 	a.drawDeleteDialog()  // deletedialog.go
 	a.drawAlerts()        // alertsdraw.go (AL1)
 	a.drawLandingBanner() // landingdraw.go (G12)
