@@ -1,0 +1,5 @@
+horde     units  shots  fresh | ms per tick: mean  p50  p99  max | snapshot mean/max |   KB/tick     GCs  hash
+tiny       1000    708   2685 |              1.62  1.61  2.25  3.44 |      0.13 /  0.45 |       706      31  c986dc7144efbf09
+large       202    119    255 |              0.30  0.27  0.56  1.52 |      0.02 /  0.11 |       140       7  1ca736dcf94e69a5
+titans     1002    369    465 |              1.66  1.58  3.66  5.68 |      0.10 /  0.38 |       508      23  c537e1a12168f993
+colossi     242    175    129 |              0.43  0.36  1.01  1.84 |      0.03 /  0.14 |       180       9  cc3f26a43532fcf4
