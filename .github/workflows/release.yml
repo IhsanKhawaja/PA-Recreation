@@ -55,6 +55,7 @@ jobs:
         run: |
           /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
           echo 'MESA=/c/msys64/ucrt64/bin' >>"$GITHUB_ENV"
+          echo 'GALLIUM_DRIVER=llvmpipe' >>"$GITHUB_ENV" # its own choice, Direct3D without a card, gives up while loading
       - name: Build
         run: scripts/release.sh "$VERSION"
       - uses: actions/upload-artifact@v7
