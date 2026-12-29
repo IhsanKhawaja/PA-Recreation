@@ -53,7 +53,11 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		Players:  make([]protocol.PlayerState, 0, len(w.Players)),
 	}
 	for _, b := range w.Bodies {
-		s.Bodies = append(s.Bodies, protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius})
+		bs := protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius}
+		if b.Orbit != nil {
+			bs.Parent = b.Orbit.Parent
+		}
+		s.Bodies = append(s.Bodies, bs)
 	}
 	for _, p := range w.Players {
 		if viewer != 0 && p.ID != viewer {
@@ -313,6 +317,7 @@ func terrainData(b *Body) protocol.TerrainData {
 		CamAirAltitude:   camAirAltitude(b),
 		CamOrbitAltitude: camOrbitAltitude(b),
 		Cliff:            slices.Clone(t.Cliff),
+		Look:             b.Look,
 	}
 }
 
@@ -336,7 +341,7 @@ func (w *World) Hash() uint64 {
 		u64(w.cfg.Planet.Hash())
 	}
 	for _, m := range w.cfg.moons() { // PD-3
-		u64(m.Hash())
+		u64(m.HashMoon())
 	}
 	for _, b := range w.Bodies {
 		u64(uint64(b.ID))

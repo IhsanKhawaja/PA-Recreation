@@ -56,7 +56,7 @@ func TestBiomeBands(t *testing.T) {
 	}
 	// Bands are discrete: every cell of a band gets exactly the band's color.
 	ts := tileTerrain(t, 3, 10)
-	cols := cellColors(ts.td, false)
+	cols := cellColors(ts.td)
 	seen := map[[3]uint8]bool{}
 	for _, c := range cols {
 		seen[c] = true

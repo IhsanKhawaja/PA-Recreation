@@ -11,7 +11,7 @@ uniform vec3 camPos;
 uniform vec3 sunPos;      // system coordinates
 uniform float sunRadius;
 uniform vec3 planetPos;   // center of the body being lit
-uniform vec4 occluders[4]; // eclipses, as in litFS
+uniform vec4 occluders[6]; // eclipses, as in litFS
 uniform float occluderCount;
 uniform float ambient;    // night-side floor
 uniform float direct;     // 1 = write display color (previews, Low), 0 = write light (High)
@@ -397,7 +397,8 @@ in vec3 fragNormal;
 in vec4 fragMix;
 in vec2 fragAux;
 uniform float seaLevel;
-uniform float moon;
+uniform float style;    // groundStyle: 1 a moon, 2 decks of metal
+uniform float decks;    // squares along each side of the cube that a metal planet's decks lie on
 in vec4 fragClime;
 uniform sampler2D groundA;
 uniform sampler2D groundB;
@@ -418,8 +419,51 @@ vec2 pickN(int m, vec2 uv, float l) {
     return ((m == 0 || m == 2) ? t.xy : t.zw) * 2.0 - 1.0;
 }
 
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// seam is 1 on the lines where x is whole, w wide (in units of x), smooth at any distance.
+float seam(float x, float w) {
+    float d = abs(fract(x + 0.5) - 0.5), a = max(fwidth(x), 1e-5);
+    return (1.0 - smoothstep(w, w + a, d)) * min(1.0, 2.5 * w / a + 0.15);
+}
+
+// deckGround is the ground of a metal planet (sim/planet/shape.go): square
+// decks of plates with seams between them, lit strips along some, and ribbed walls where one drops to the next.
+vec3 deckGround(vec3 up, vec3 local, float steep, float size, out float metal, out float rough, out float ao, out vec3 glow) {
+    vec3 a = abs(up); float most = max(a.x, max(a.y, a.z));
+    vec2 q = most == a.x ? vec2(up.y, up.z) : (most == a.y ? vec2(up.x, up.z) : vec2(up.x, up.y));
+    float side = most == a.x ? sign(up.x) : (most == a.y ? 2.0 * sign(up.y) : 3.0 * sign(up.z));
+    q = (q / most + 1.0) * 0.5 * decks;
+    vec2 id = floor(q), f = q - id;
+    float kind = hash2(id + side * 17.0), cuts = kind < 0.35 ? 2.0 : (kind < 0.75 ? 3.0 : 4.0);
+    vec2 p = f * vec2(cuts, kind < 0.5 ? cuts : cuts - 1.0);
+    float tone = hash2(id * 7.0 + floor(p) + side);
+    vec3 b = pow(a, vec3(6.0)); b /= b.x + b.y + b.z;
+    vec3 u = local * 0.031;
+    float l = size - 5.0;
+    vec4 d = textureLod(detailMap, u.zy, l) * b.x + textureLod(detailMap, u.xz, l) * b.y + textureLod(detailMap, u.xy, l) * b.z;
+    vec3 c = mix(vec3(0.105, 0.118, 0.132), vec3(0.205, 0.215, 0.225), tone * 0.75 + 0.25 * step(0.8, kind));
+    if (kind > 0.88) c = mix(c, vec3(0.30, 0.17, 0.05), 0.45 * step(0.5, tone)); // a few painted plates
+    c *= 0.80 + 0.40 * d.g;
+    float small = max(seam(p.x, 0.012), seam(p.y, 0.012)), big = max(seam(q.x, 0.022), seam(q.y, 0.022));
+    ao = 1.0 - 0.55 * max(small * 0.7, big);
+    c *= 1.0 - 0.6 * max(small * 0.7, big);
+    metal = 0.62; rough = clamp(0.44 + (d.g - 0.5) * 0.3 + 0.12 * tone, 0.2, 0.9);
+    vec2 e = abs(f - 0.5);
+    float edge = max(e.x, e.y), wide = max(fwidth(edge), 1e-5);
+    if (wide > 0.2) wide = 1e-5; // across a seam
+    float strip = step(0.90, hash2(id + side * 5.0 + 3.0)) * (1.0 - smoothstep(0.006, 0.006 + wide, abs(edge - 0.41))) * min(1.0, 0.015 / wide + 0.1);
+    glow = vec3(0.20, 0.85, 1.0) * strip * (1.0 - steep) * 1.6;
+    // Walls: upright ribs and bands.
+    float rib = 0.5 + 0.5 * sin((q.x + q.y) * 34.0);
+    c = mix(c, vec3(0.055, 0.060, 0.068) * (0.7 + 0.6 * rib), steep);
+    rough = mix(rough, 0.6, steep);
+    return c;
+}
+
 void main() {
     vec3 n = normalize(fragNormal), up = normalize(fragLocal);
+    float moon = style > 0.5 && style < 1.5 ? 1.0 : 0.0;
     float size = slantSize(fragLocal);
     float w[5];
     w[1] = fragMix.x; w[2] = fragMix.y; w[3] = fragMix.z; w[4] = fragMix.w;
@@ -496,9 +540,14 @@ void main() {
         float l = dot(albedo, vec3(0.3, 0.59, 0.11));
         albedo = vec3(1.05, 1.0, 0.95) * mix(0.12, 0.30, clamp(l * 2.2, 0.0, 1.0));
     }
+    float metal = 0.0, plateAO = 1.0; vec3 glow = vec3(0.0);
+    if (style > 1.5) {
+        albedo = deckGround(up, fragLocal, steep, size, metal, rough, plateAO, glow);
+        bn = vec3(0.0); hh = 1.0;
+    }
     albedo = vivid(albedo, map * 0.38);
     // Wet sand by the water, and a sea bed that darkens with depth.
-    float wet = (1.0 - smoothstep(0.25, 1.5, high)) * (1.0 - moon);
+    float wet = (1.0 - smoothstep(0.25, 1.5, high)) * (style > 0.5 ? 0.0 : 1.0) * (1.0 - fragClime.z);
     albedo *= 1.0 - 0.45 * wet;
     rough = mix(rough, 0.32, wet * 0.8);
     n = normalize(n + bn * mix(1.0, 0.35, far));
@@ -509,7 +558,7 @@ void main() {
 #endif
     Sky s = skyAt(fragPos);
     float shade = sunShadow(fragPos, normalize(fragNormal), s.L);
-    vec3 c = surface(s, fragPos, n, albedo, 0.0, rough, ao, shade);
+    vec3 c = surface(s, fragPos, n, albedo, metal, rough, ao * plateAO, shade) + glow;
     // Lava glows in the cracks of volcanic ground.
     float hotAsh = smoothstep(0.55, 0.85, fragClime.z) * (1.0 - steep) * smoothstep(0.8, 1.6, high);
     if (hotAsh > 0.0) {
@@ -534,7 +583,56 @@ in vec4 fragMix;
 in vec2 fragAux;
 in vec4 fragClime;
 uniform sampler2D waveMap;
+uniform float sea;  // seaStyle: 1 lava, 2 a gas giant
+uniform float tint; // of a gas giant: -1 blue, 1 red
 out vec4 finalColor;
+
+float cloudy(vec3 p, vec3 b, float size, float k) {
+    vec3 q = p * k; float l = size + log2(k);
+    return textureLod(detailMap, q.zy, l).g * b.x + textureLod(detailMap, q.xz, l).g * b.y + textureLod(detailMap, q.xy, l).g * b.z;
+}
+
+// lava is a crust of black plates that drift and crack over the glow below.
+vec3 lava(Sky s, vec3 up, vec3 b, float depth, float size, float shade) {
+    vec3 p = fragLocal + time * vec3(0.35, 0.12, 0.27);
+    float v = cloudy(p, b, size, 0.0105) + 0.32 * (cloudy(p.yzx + time * 0.2, b.yzx, size, 0.039) - 0.5);
+    float far = aloft(fragPos);
+    float open = 1.0 - smoothstep(0.012, 0.075 + 0.03 * far, abs(v - 0.5)); // the cracks
+    float melt = smoothstep(0.60, 0.80, v) + (1.0 - smoothstep(0.0, 1.6, depth)) * 0.8; // open pools, and the shore
+    float heat = clamp(open + melt * 0.75, 0.0, 1.0);
+    float beat = 0.88 + 0.12 * sin(time * 0.7 + v * 40.0);
+    vec3 crust = vec3(0.020, 0.013, 0.012) * (s.sun * max(dot(up, s.L), 0.0) * shade + skyLight(s, up, 1.0)) + vec3(0.12, 0.012, 0.002);
+    vec3 glow = mix(vec3(0.9, 0.07, 0.004), vec3(3.4, 0.95, 0.12), heat * heat) * beat;
+    return mix(crust, glow, smoothstep(0.05, 0.75, heat));
+}
+
+// gas is bands of cloud, faster toward the middle, with whirls between them.
+vec3 gas(Sky s, vec3 up, vec3 V) {
+    vec3 b = pow(abs(up), vec3(6.0)); b /= b.x + b.y + b.z;
+    float turn = time * 0.004 * (1.0 + 0.6 * sin(up.y * 13.0));
+    vec3 r = vec3(up.x * cos(turn) - up.z * sin(turn), up.y, up.x * sin(turn) + up.z * cos(turn));
+    float size = slantSize(up);
+    vec3 e = vec3(r.x, r.y * 7.0, r.z); // drawn out along the bands
+    float a = cloudy(e, b, size, 0.55), c = cloudy(e + a * 0.10, b, size, 1.9), d = cloudy(e * vec3(1.0, 1.6, 1.0) + c * 0.05, b, size, 5.2);
+    float y = up.y + (a - 0.5) * 0.050 + (c - 0.5) * 0.030;
+    float band = 0.5 + 0.28 * sin(y * 21.0) + 0.17 * sin(y * 47.0 + 1.3) + 0.12 * sin(y * 9.0 + 4.0);
+    band = clamp(band + (c - 0.5) * 0.16 + (d - 0.5) * 0.24, 0.0, 1.0);
+    // One great storm.
+    vec3 eye = normalize(vec3(0.62, -0.36, 0.70)); vec3 o = r - eye; o.y *= 1.9;
+    float far = length(o) + (d - 0.5) * 0.03;
+    float storm = (1.0 - smoothstep(0.17, 0.215, far)) * (0.80 + 0.20 * cos(far * 62.0));
+    vec3 dark = mix(vec3(0.33, 0.17, 0.085), vec3(0.030, 0.105, 0.250), smoothstep(0.0, -0.8, tint));
+    vec3 pale = mix(vec3(0.80, 0.66, 0.48), vec3(0.33, 0.62, 0.78), smoothstep(0.0, -0.8, tint));
+    dark = mix(dark, vec3(0.36, 0.055, 0.030), smoothstep(0.2, 1.0, tint)); pale = mix(pale, vec3(0.86, 0.46, 0.26), smoothstep(0.2, 1.0, tint));
+    vec3 col = mix(dark, pale, band);
+    col = mix(col, mix(vec3(0.62, 0.17, 0.07), vec3(0.72, 0.84, 0.92), smoothstep(0.0, -0.8, tint)) * (0.75 + 0.5 * d), storm * 0.85);
+#ifndef LOW
+    if (direct < 0.5) s.sun /= 1.0 - 0.48 * cloudAt(normalize(s.up + s.L * 0.12)); // there are no other clouds above
+#endif
+    float day = max(dot(up, s.L) * 0.9 + 0.1, 0.0), rim = pow(1.0 - max(dot(up, V), 0.0), 3.0);
+    return col * (s.sun * day / PI * 1.15 + skyLight(s, up, 1.0) * 0.20) * (1.0 - 0.45 * rim);
+}
+
 vec3 wave(vec3 p, vec3 b, float k, vec2 v, float size) {
     vec2 x = textureLod(waveMap, p.zy * k + v, size + log2(k)).xy * 2.0 - 1.0;
     vec2 y = textureLod(waveMap, p.xz * k + v, size + log2(k)).xy * 2.0 - 1.0;
@@ -554,6 +652,11 @@ void main() {
     Sky s = skyAt(fragPos);
     vec3 V = normalize(camPos - fragPos);
     float shade = sunShadow(fragPos, up, s.L);
+    if (sea > 0.5) {
+        vec3 c = sea > 1.5 ? gas(s, up, V) : lava(s, up, b, depth, size, shade);
+        finalColor = outColor(haze(s, fogged(c, fragAux.y), fragPos), sea > 1.5 ? 1.0 : smoothstep(0.0, 0.10, depth));
+        return;
+    }
     float fres = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     vec3 deep = vec3(0.004, 0.030, 0.062), shallow = vec3(0.030, 0.190, 0.205);
     float warm = smoothstep(0.50, 0.80, fragClime.x), cold = 1.0 - smoothstep(0.22, 0.42, fragClime.x);
@@ -650,12 +753,13 @@ flat in vec4 fragClime;
 flat in float fragHue;
 in float fragLeaf;
 uniform float kind;
-uniform float moon;
+uniform float style;
 uniform sampler2D groundC;
 uniform sampler2D normalCD;
 out vec4 finalColor;
 void main() {
     vec3 n = normalize(fragNormal), up = normalize(fragLocal);
+    float moon = style > 0.5 && style < 1.5 ? 1.0 : 0.0;
     vec3 albedo = toLinear(fragColor);
     float rough = 0.75;
     Sky s = skyAt(fragPos);

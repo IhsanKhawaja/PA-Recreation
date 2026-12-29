@@ -1,0 +1,178 @@
+package client
+
+import (
+	"fmt"
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+)
+
+// What can be chosen for a planet in the designer (designer.go): its type, and
+// the numbers behind the sliders, a page of them at a time.
+
+// designTab is one of the pages.
+type designTab int
+
+const (
+	tabLand designTab = iota
+	tabHills
+	tabClimate
+	tabOrbit
+	numDesignTabs
+)
+
+func (t designTab) String() string { return [...]string{"Land", "Hills", "Climate", "Orbit"}[t] }
+
+// tabShown reports whether page t has anything for the body shown.
+func (d *designer) tabShown(t designTab) bool {
+	return t != tabHills || !d.spec().Kind.Gas()
+}
+
+// designKinds are the types in the order of the list, the one nobody can land on last.
+var designKinds = []planetspec.Kind{planetspec.Earth, planetspec.Ocean, planetspec.Lush, planetspec.Desert, planetspec.Ice, planetspec.Volcano, planetspec.Barren, planetspec.Metal, planetspec.Gas}
+
+// kindTitles are the types' names on the screen.
+var kindTitles = map[planetspec.Kind]string{
+	planetspec.Earth: "Earth", planetspec.Ocean: "Water world", planetspec.Lush: "Lush forest", planetspec.Desert: "Desert", planetspec.Ice: "Ice world",
+	planetspec.Volcano: "Volcano", planetspec.Barren: "Moon", planetspec.Metal: "Metal planet", planetspec.Gas: "Gas giant",
+}
+
+// designSlider is one number of a planet. What stands beside it is the number
+// times unit plus zero, with sign after it.
+type designSlider struct {
+	label      string
+	tab        designTab
+	r          planetspec.Range // limits works out the others
+	step       float64
+	unit, zero float64
+	sign       string
+	at         func(*planetspec.Spec) *float64 // nil for Metal spots, which isn't one
+	skip       []planetspec.Kind               // the types it says nothing about
+}
+
+// numSliders is how many designSliders there are.
+const numSliders = 15
+
+// A knob is shown as 0 to 100%, with the usual planet in the middle.
+var designSliders = [numSliders]designSlider{
+	{label: "Size", tab: tabLand, step: 50, unit: 1, at: func(s *planetspec.Spec) *float64 { return &s.Radius }},
+	{label: "Mountains", tab: tabLand, r: planetspec.ReliefRange, step: 0.01, unit: 100, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Relief }, skip: noGround},
+	{label: "Roughness", tab: tabLand, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Rough }, skip: noGround},
+	{label: "Number of continents", tab: tabLand, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Scale }, skip: noGround},
+
+	{label: "Plateaus", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Plateaus }, skip: noGround},
+	{label: "Ravines", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Ravines }, skip: noGround},
+	{label: "Craters", tab: tabHills, r: planetspec.CraterRange, step: 0.05, unit: 100, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Craters }, skip: noGround},
+	{label: "Metal spots", tab: tabHills, step: 2, unit: 1, skip: noGround},
+	{label: "Metal in clusters", tab: tabHills, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Clumps }, skip: noGround},
+
+	{label: "Water", tab: tabClimate, r: planetspec.WaterRange, step: 0.05, unit: 100, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Water }, skip: noGround},
+	{label: "Warmth", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Heat }, skip: []planetspec.Kind{planetspec.Barren, planetspec.Metal, planetspec.Volcano}},
+	{label: "Rain", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Wet }, skip: []planetspec.Kind{planetspec.Barren, planetspec.Metal, planetspec.Volcano, planetspec.Gas}},
+	{label: "Trees and rocks", tab: tabClimate, r: planetspec.KnobRange, step: 0.1, unit: 50, zero: 50, sign: "%", at: func(s *planetspec.Spec) *float64 { return &s.Knobs.Trees }, skip: []planetspec.Kind{planetspec.Metal, planetspec.Gas}},
+
+	{label: "Distance", tab: tabOrbit, step: 250, unit: 1},
+	{label: "Tilt of the orbit", tab: tabOrbit, r: planetspec.TiltRange, step: 5, unit: 1, sign: "\u00b0", at: func(s *planetspec.Spec) *float64 { return &s.Tilt }},
+}
+
+var noGround = []planetspec.Kind{planetspec.Gas}
+
+// Places in designSliders of those that are special.
+const (
+	slSize   = 0
+	slMetal  = 7
+	slWater  = 9
+	slHeat   = 10
+	slOrbit  = 13
+	sunStep  = 500 // Distance's step around the sun
+	fineness = 1000
+)
+
+func (s *designSlider) is(i int) bool { return s == &designSliders[i] }
+
+// on reports whether it is there for planets of kind k.
+func (s *designSlider) on(k planetspec.Kind) bool {
+	for _, x := range s.skip {
+		if x == k {
+			return false
+		}
+	}
+	return true
+}
+
+// title is its label for planets of kind k.
+func (s *designSlider) title(k planetspec.Kind) string {
+	switch {
+	case s.is(slWater) && k == planetspec.Volcano:
+		return "Lava"
+	case s.is(slHeat) && k.Gas():
+		return "Color"
+	}
+	return s.label
+}
+
+// limits is what it can be for the body that d shows.
+func (s *designSlider) limits(d *designer) planetspec.Range {
+	b, home := d.spec(), d.body == 0
+	switch {
+	case s.is(slSize) && b.Kind.Gas():
+		return planetspec.GasRadiusRange
+	case s.is(slSize) && home:
+		return planetspec.RadiusRange
+	case s.is(slSize):
+		return planetspec.MoonRadiusRange
+	case s.is(slMetal) && home:
+		return planetspec.MetalRange
+	case s.is(slMetal):
+		return planetspec.MoonMetalRange
+	case s.is(slOrbit):
+		return d.sys.OrbitRangeOf(d.body + 1)
+	}
+	return s.r
+}
+
+// get is the number of the body that d shows.
+func (s *designSlider) get(d *designer) float64 {
+	switch {
+	case s.is(slMetal):
+		return float64(d.spec().Metal)
+	case s.is(slOrbit):
+		return d.sys.OrbitOf(d.body + 1)
+	}
+	return *s.at(d.spec())
+}
+
+// stepOf is how far one step goes for the body that d shows.
+func (s *designSlider) stepOf(d *designer) float64 {
+	if s.is(slOrbit) && d.sys.Parent(d.body+1) == 0 {
+		return sunStep
+	}
+	return s.step
+}
+
+// change is sys with v for body. A larger planet, or one elsewhere, pushes the
+// others out of its way, so that nothing ever collides.
+func (s *designSlider) change(sys planetspec.System, body int, v float64) planetspec.System {
+	v = math.Round(v*fineness) / fineness
+	b := sys.Body(body + 1)
+	switch {
+	case s.is(slMetal):
+		b.Metal = int(math.Round(v))
+	case s.is(slOrbit):
+		if b.Orbit = v; body == 0 && sys.Parent(1) == 0 && v == planetspec.UsualSunOrbit {
+			b.Orbit = 0 // as every planet had it before
+		}
+		return sys.Settle(body + 1)
+	case s.is(slSize):
+		b.Radius = v
+		return sys.Settle(body + 1)
+	default:
+		*s.at(b) = v
+	}
+	return sys
+}
+
+// show is v as it stands beside the slider.
+func (s *designSlider) show(v float64) string {
+	return fmt.Sprintf("%.0f%s", v*s.unit+s.zero+0, s.sign)
+}

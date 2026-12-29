@@ -73,8 +73,8 @@ func (w *World) fly(p *Projectile) {
 	to := w.Body(p.To)
 	p.Pos = p.Pos.Add(p.Drift.Scale(TickDT))
 	up := p.Dest.Norm()
-	step := float64(acrossSpeed * TickDT)
 	off := to.Pos.Add(up.Scale(overhead(to))).Sub(p.Pos)
+	step := float64(cruise(acrossSpeed, off.Len()) * TickDT)
 	if off.Len() > step {
 		p.Pos = w.outsideOrbits(p.Pos.Add(w.avoidOrbits(p.Pos, off.Norm()).Scale(step)))
 		return

@@ -104,12 +104,12 @@ func TestSystemHash(t *testing.T) {
 // The largest and smallest systems that Check lets through can be played.
 func TestExtremeSystems(t *testing.T) {
 	for i, s := range []planetspec.System{
-		{Home: planetspec.Spec{Name: "Big", Seed: 1, Radius: 800, Water: 0, Relief: 0.12, Metal: 60}, Moons: 3, Moon: [3]planetspec.Moon{
-			{Seed: 1, Radius: 400, Water: 0.7, Relief: 0.12, Metal: 40, Orbit: 1750, Tilt: 30}, {Seed: 2, Radius: 400, Water: 0, Relief: 0.02, Metal: 0, Orbit: 3000, Tilt: -30},
-			{Seed: 3, Radius: 400, Water: 0.7, Relief: 0.12, Metal: 40, Orbit: 7000, Tilt: 30}}},
-		{Home: planetspec.Spec{Name: "Small", Seed: 1, Radius: 300, Water: 0.1, Relief: 0.02, Metal: 20}, Moons: 3, Moon: [3]planetspec.Moon{
-			{Seed: 1, Radius: 150, Water: 0.7, Relief: 0.12, Metal: 40, Orbit: 1500, Tilt: 0}, {Seed: 2, Radius: 150, Water: 0, Relief: 0.02, Metal: 0, Orbit: 1900, Tilt: 0},
-			{Seed: 3, Radius: 150, Water: 0.7, Relief: 0.02, Metal: 40, Orbit: 2300, Tilt: 0}}},
+		{Home: planetspec.Spec{Name: "Big", Seed: 1, Radius: 800, Water: 0, Relief: 0.12, Metal: 60}, Moons: 3, Moon: [planetspec.MaxMoons]planetspec.Moon{
+			{Kind: planetspec.Barren, Seed: 1, Radius: 400, Water: 0.7, Relief: 0.12, Metal: 40, Orbit: 1750, Tilt: 30}, {Kind: planetspec.Barren, Seed: 2, Radius: 400, Water: 0, Relief: 0.02, Metal: 0, Orbit: 3000, Tilt: -30},
+			{Kind: planetspec.Barren, Seed: 3, Radius: 400, Water: 0.7, Relief: 0.12, Metal: 40, Orbit: 7000, Tilt: 30}}},
+		{Home: planetspec.Spec{Name: "Small", Seed: 1, Radius: 300, Water: 0.1, Relief: 0.02, Metal: 20}, Moons: 3, Moon: [planetspec.MaxMoons]planetspec.Moon{
+			{Kind: planetspec.Barren, Seed: 1, Radius: 150, Water: 0.7, Relief: 0.12, Metal: 40, Orbit: 1500, Tilt: 0}, {Kind: planetspec.Barren, Seed: 2, Radius: 150, Water: 0, Relief: 0.02, Metal: 0, Orbit: 1900, Tilt: 0},
+			{Kind: planetspec.Barren, Seed: 3, Radius: 150, Water: 0.7, Relief: 0.02, Metal: 40, Orbit: 2300, Tilt: 0}}},
 	} {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
 			if err := s.Check(); err != nil {

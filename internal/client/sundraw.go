@@ -64,15 +64,14 @@ func (a *App) drawSun(cam rl.Camera3D) {
 	rl.EnableDepthMask()
 }
 
-// drawOrbitRings traces each moving body's orbit (system view only): the
-// home planet's around the sun, a moon's around the home planet.
+// drawOrbitRings traces each moving body's orbit (system view only), around
+// the sun or around the body it circles.
 func (a *App) drawOrbitRings(alpha float64) {
 	sun := sunPosition(a.curr)
-	for i, b := range a.curr.Bodies {
+	for _, b := range a.curr.Bodies {
 		center, vel := sun, b.Vel
-		if i > 0 {
-			home := a.curr.Bodies[0]
-			center, vel = a.bodyPos(home.ID, alpha), b.Vel.Sub(home.Vel)
+		if p, ok := findBody(a.curr, b.Parent); ok {
+			center, vel = a.bodyPos(p.ID, alpha), b.Vel.Sub(p.Vel)
 		}
 		pts := orbitRing(center, a.bodyPos(b.ID, alpha).Sub(center), vel, ringSegments)
 		for j := 1; j < len(pts); j++ {
@@ -81,12 +80,16 @@ func (a *App) drawOrbitRings(alpha float64) {
 	}
 }
 
-// homeOrbitRadius is the home planet's distance from the sun (0 if none).
+// homeOrbitRadius is the size of the system: how far from the sun the farthest
+// body is that circles it, usually the home planet (0 if none does).
 func (a *App) homeOrbitRadius() float64 {
-	if len(a.curr.Bodies) == 0 {
-		return 0
+	far := 0.0
+	for _, b := range a.curr.Bodies {
+		if b.Parent == 0 {
+			far = max(far, b.Pos.Sub(sunPosition(a.curr)).Len())
+		}
 	}
-	return a.curr.Bodies[0].Pos.Sub(sunPosition(a.curr)).Len()
+	return far
 }
 
 // setupSystemView (-demo-system) starts in the free system camera (CAM1).

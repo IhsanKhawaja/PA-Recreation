@@ -11,7 +11,7 @@ import (
 
 func twoBodies() protocol.Snapshot {
 	return protocol.Snapshot{
-		Bodies: []protocol.BodyState{{ID: 1, Radius: 500}, {ID: 2, Pos: mathx.V3(2000, 0, 0), Radius: 250}},
+		Bodies: []protocol.BodyState{{ID: 1, Radius: 500}, {ID: 2, Parent: 1, Pos: mathx.V3(2000, 0, 0), Radius: 250}},
 		Units: []protocol.UnitState{
 			{ID: 1, Owner: 2, Body: 2},
 			{ID: 2, Owner: 1, Body: 1},

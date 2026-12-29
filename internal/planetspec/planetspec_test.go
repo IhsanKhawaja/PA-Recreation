@@ -65,7 +65,7 @@ func TestHash(t *testing.T) {
 		t.Error("no water has two hashes")
 	}
 	seen := map[uint64]bool{Default().Hash(): true}
-	for i, change := range []func(*Spec){func(s *Spec) { s.Seed++ }, func(s *Spec) { s.Radius++ }, func(s *Spec) { s.Water += 0.01 }, func(s *Spec) { s.Relief += 0.01 }, func(s *Spec) { s.Metal++ }} {
+	for i, change := range []func(*Spec){func(s *Spec) { s.Seed++ }, func(s *Spec) { s.Radius++ }, func(s *Spec) { s.Water += 0.01 }, func(s *Spec) { s.Relief += 0.01 }, func(s *Spec) { s.Metal++ }, func(s *Spec) { s.Kind = Lush }, func(s *Spec) { s.Knobs.Rough = 0.1 }, func(s *Spec) { s.Knobs.Scale = 0.1 }, func(s *Spec) { s.Tilt = 3 }, func(s *Spec) { s.Around = 2 }} {
 		s := Default()
 		change(&s)
 		if seen[s.Hash()] {
@@ -118,8 +118,8 @@ func TestDecodeRefuses(t *testing.T) {
 		``:   "not a planet file",
 		`[]`: "not a planet file",
 		`{}`: "no version",
-		strings.Replace(good, `"version":1`, `"version":3`, 1): "newer version",
-		`{"version":3,"radius":{"km":5}}`:                      "newer version",
+		strings.Replace(good, `"version":1`, `"version":4`, 1): "newer version",
+		`{"version":4,"radius":{"km":5}}`:                      "newer version",
 		strings.Replace(good, `"water":0,`, ``, 1):             "whole planet",
 		strings.Replace(good, `"metal":24`, `"metal":1`, 1):    "metal",
 		strings.Replace(good, `"seed":3`, `"seed":-3`, 1):      "not a planet file",

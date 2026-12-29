@@ -108,7 +108,7 @@ func (g formationGround) stands(layer protocol.Layer, dir mathx.Vec3, hint *int3
 	c := g.loc.NearestFrom(dir, *hint)
 	*hint = c
 	if layer == protocol.LayerNaval {
-		return g.td.Water[c]
+		return g.td.Water[c] && g.td.Look.Kind.Sails()
 	}
 	return !g.td.Water[c] && (g.td.Cliff == nil || !g.td.Cliff[c])
 }

@@ -495,7 +495,7 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
 		return
 	}
-	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), false, 2)
+	ground := lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), 2)
 	at, toward := ground.Stretch("meadow", 110)
 	if at == (mathx.Vec3{}) {
 		at, toward = ground.Stretch("savanna", 110)
