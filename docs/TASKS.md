@@ -745,3 +745,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TT-1): the AI's army goes home to die; it could be healed there.
   - [x] **TT-2: selecting from the keyboard** (`client/armykeys.go`), on Titans' keys: idle fabricators, commander, factories, the army or
     its land, air and sea part. And **one unit out of turn** 🔒 (`CmdQueueFirst`): Ctrl + click in a factory's panel.
+  - [x] **TT-3: fire orders** 🔒 (`CmdFire`, `UnitState.Fire`): at will, return fire, hold fire (period, or the button). **Groups keep together
+    on a move** 🔒 (`Command.Pace`): at the speed of the slowest, Ctrl + right click lets everybody run. Attack-moves are as before.
+    - [ ] Follow-up (TT-3): Titans also switches off what uses energy, and pauses factories.

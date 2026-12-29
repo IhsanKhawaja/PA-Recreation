@@ -116,7 +116,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 				us.OrderQueue = orders[start:len(orders):len(orders)] // full slice expression: appending to one never clobbers the next
 			}
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
-			us.Repeat = u.repeat
+			us.Repeat, us.Fire = u.repeat, u.fire
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
@@ -420,7 +420,13 @@ func (w *World) Hash() uint64 {
 			if o.Auto {
 				u64(2)
 			}
+			if o.Pace > 0 {
+				f64(o.Pace)
+			}
 			face(o.Facing)
+		}
+		if u.fire != 0 || u.combat.provoked != 0 {
+			u64(uint64(u.fire)<<32 | uint64(uint32(u.combat.provoked)))
 		}
 		if u.mending != 0 {
 			u64(uint64(u.mending))

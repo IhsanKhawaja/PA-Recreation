@@ -83,7 +83,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Input | Action |
 |---|---|
 | Left click / left drag | Select / box select (Shift adds to the selection; a double click takes every unit of that kind on the screen) |
-| Right click | Move; on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
+| Right click | Move, all at the pace of the slowest (with Ctrl or Command each as fast as it can); on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right-drag with units selected | Draw a line: on release the units spread out evenly along it, in several rows if they are too many for one. With A pressed first they attack-move there, with Shift it is queued. Left click or Esc takes the line back |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
 | Scroll in with the cursor on a planet or moon | Go there and orbit it, from the solar-system view and from another planet. In the solar-system view with the cursor on nothing: the body nearest the middle (Tab also cycles bodies) |
@@ -103,6 +103,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click a unit with builders selected | They follow it, heal it and help it build |
 | P with builders selected | On patrol they heal, finish and reclaim whatever they pass |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
+| Period, or the fire button | Fire at will, return fire (only for a while after a hit), or hold fire. What they are ordered to attack they attack anyway |
 | S | Stop |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
@@ -126,7 +127,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, D, Backspace,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, D, Backspace,
 Delete, Enter, Tab, F1, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low

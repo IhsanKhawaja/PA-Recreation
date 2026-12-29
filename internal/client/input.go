@@ -379,7 +379,7 @@ func (a *App) handleInput(alpha float64) {
 					}
 				}
 			}
-			a.pending = append(a.pending, cmds...)
+			a.pending = append(a.pending, a.paced(cmds)...)
 			if kind != rcNone && in.mode() != modeNone {
 				in.orderGiven(shift)
 			}
@@ -429,6 +429,10 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(a.armed(modeRepair))
 	case actSpecial:
 		in.setMode(a.armed(modeSpecial))
+	case actFire:
+		if cmd, ok := fireCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {
+			a.pending = append(a.pending, cmd)
+		}
 	case actRepeat:
 		if cmd, ok := repeatCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {
 			a.pending = append(a.pending, cmd)
@@ -440,7 +444,7 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(modeNone)
 	case actQueueUnit:
 		if cmd, ok := queueCommand(localPlayer, in.roles.factories, act.def, queueBatch(shift), false); ok {
-			if eitherDown(rl.KeyLeftControl, rl.KeyRightControl, rl.KeyLeftSuper, rl.KeyRightSuper) { // out of turn, once
+			if ctrlDown() { // out of turn, once
 				cmd.Kind = protocol.CmdQueueFirst
 			}
 			a.pending = append(a.pending, cmd)

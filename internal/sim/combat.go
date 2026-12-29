@@ -103,6 +103,7 @@ type combatState struct {
 	hitBy    protocol.EntityID
 	alert    protocol.EntityID
 	alertTTL int32
+	provoked int32 // ticks for which a unit told to return fire still does (firemode.go)
 
 	special int32    // ticks until the special weapon can fire again (special.go)
 	second  gunState // the second weapon (second.go)
@@ -483,6 +484,9 @@ func (w *World) updateCombat() {
 		if c.repath > 0 {
 			c.repath--
 		}
+		if c.provoked > 0 {
+			c.provoked--
+		}
 		if u.Health <= 0 {
 			continue // dies at the end of this Step
 		}
@@ -502,6 +506,8 @@ func (w *World) updateCombat() {
 		var seen *Unit // best enemy within sight, when this tick looked for one
 		if forced != nil {
 			c.target = forced.ID
+		} else if !u.mayFire() {
+			c.target, c.alert = 0, 0
 		} else if f := w.focusTarget(u); f != nil && inRange(u, f) {
 			c.target = f.ID
 		} else {
@@ -585,7 +591,7 @@ func (w *World) focusTarget(u *Unit) *Unit {
 // orders never divert. An engagement already under way is OrderEngage, so
 // it doesn't start another.
 func canEngage(u *Unit) bool {
-	if u.Def.Speed <= 0 || u.Def.SightRange <= 0 {
+	if u.Def.Speed <= 0 || u.Def.SightRange <= 0 || !u.mayFire() {
 		return false
 	}
 	if len(u.Orders) == 0 {
@@ -626,10 +632,10 @@ func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 		o := &u.Orders[0]
 		t := w.Unit(o.Target)
 		switch {
-		case c.target != 0 || !validTarget(u, t):
+		case c.target != 0 || !validTarget(u, t) || !u.mayFire(): // a unit that only returns fire gives up when nothing has hit it for a while
 			u.popOrder()
 			c.engage = 0
-			if t != nil && t.ID != c.target && u.onGuard() {
+			if u.mayFire() && t != nil && t.ID != c.target && u.onGuard() {
 				c.alert, c.alertTTL = t.ID, RetaliateTTL // met another one on the way: this one is next
 			}
 		case !withinLeash(c.engageFrom, c.engageLeash, u, t):
@@ -692,6 +698,7 @@ func (w *World) updateRetaliation() {
 		if at == nil || at.Health <= 0 || at.Owner == v.Owner || v.Health <= 0 {
 			continue
 		}
+		v.provoke()
 		w.alertUnit(v, at)
 		if slices.Contains(done, a) {
 			continue
@@ -706,7 +713,7 @@ func (w *World) updateRetaliation() {
 // already fighting it, or cannot shoot it.
 func (w *World) alertUnit(u, at *Unit) {
 	c := &u.combat
-	if c.alert != 0 || c.target == at.ID || u.Def.Weapon.Range <= 0 || u.Built < 1 || !validTarget(u, at) {
+	if c.alert != 0 || c.target == at.ID || u.Def.Weapon.Range <= 0 || u.Built < 1 || !u.mayFire() || !validTarget(u, at) {
 		return
 	}
 	c.alert, c.alertTTL = at.ID, RetaliateTTL

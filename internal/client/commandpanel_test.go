@@ -131,8 +131,8 @@ func TestPatrolCommand(t *testing.T) {
 	if _, ok := patrolCommand(1, selection{3}, units, cat, 1, pos, 0, false); ok {
 		t.Error("zero radius")
 	}
-	if b := buttonsFor(selection{4}, units, cat); len(b) != 3 || b[0].label != "Rally point" || b[1].mode != modePatrol || b[2].kind != actRepeat {
-		t.Errorf("a factory sends its units to a point or on patrol and repeats, got %v", b)
+	if b := buttonsFor(selection{4}, units, cat); len(b) != 4 || b[0].label != "Rally point" || b[1].mode != modePatrol || b[2].kind != actFire || b[3].kind != actRepeat {
+		t.Errorf("a factory sends its units to a point or on patrol, tells them when to fire and repeats, got %v", b)
 	}
 	if b := buttonsFor(selection{6}, units, cat); len(b) != 0 {
 		t.Errorf("a plant takes no orders, got %v", b)
@@ -252,7 +252,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop "}, {selection{2, 4}, "Move Attack Patrol Stop Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Fire at will "}, {selection{2, 4}, "Move Attack Patrol Stop Fire at will Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Fire at will "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}

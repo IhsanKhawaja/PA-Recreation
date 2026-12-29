@@ -21,7 +21,7 @@ func (w *World) updateSecond(u *Unit) {
 	if g.cooldown > 0 {
 		g.cooldown--
 	}
-	if u.Built < 1 || u.InTransit() {
+	if u.Built < 1 || u.InTransit() || !u.mayFire() {
 		g.target = 0
 		return
 	}

@@ -31,6 +31,7 @@ const (
 	maxCount  = 1000
 	maxCoord  = 1e6 // of a position
 	maxRadius = 1e5
+	maxPace   = 1000
 	maxFacing = 1 + 1e-9 // of a coordinate of a direction
 )
 
@@ -46,6 +47,7 @@ const (
 	hasRadius
 	hasUnits
 	hasFacing
+	hasPace
 
 	hasAll = 1<<iota - 1
 )
@@ -89,6 +91,9 @@ func appendCommand(b []byte, c *protocol.Command) []byte {
 		for _, v := range [3]float64{c.Facing.X, c.Facing.Y, c.Facing.Z} {
 			b = appendFloat(b, v)
 		}
+	}
+	if mark(hasPace, c.Pace != 0) {
+		b = appendFloat(b, c.Pace)
 	}
 	if mark(hasUnits, len(c.Units) > 0) {
 		b = binary.AppendUvarint(b, uint64(len(c.Units)))
@@ -226,6 +231,9 @@ func (r *reader) command() protocol.Command {
 	if f&hasFacing != 0 {
 		c.Facing.X, c.Facing.Y, c.Facing.Z = r.float(-maxFacing, maxFacing), r.float(-maxFacing, maxFacing), r.float(-maxFacing, maxFacing)
 	}
+	if f&hasPace != 0 {
+		c.Pace = r.float(0, maxPace)
+	}
 	if f&hasUnits != 0 {
 		n := int(r.uint(maxUnits))
 		if n > len(r.b) { // each takes a byte at least: no memory for a lie
@@ -265,6 +273,9 @@ func tidy(c protocol.Command) (protocol.Command, bool) {
 		if !(math.Abs(v) <= maxCoord) {
 			return c, false
 		}
+	}
+	if !(c.Pace >= 0 && c.Pace <= maxPace) {
+		c.Pace = 0
 	}
 	if !(c.Radius >= 0 && c.Radius <= maxRadius) || len(c.Def) > maxDef || c.Kind == protocol.CmdNone || c.Kind > protocol.CmdLast {
 		return c, false

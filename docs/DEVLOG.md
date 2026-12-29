@@ -1800,3 +1800,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The number keys had already brought a place for such keys and for the note that says what they did.
 - **What went wrong:** F is also the Flak Cannon's letter in the advanced fabricators' menu. The open menu keeps it, and Alt + F does the job there. The Mac keyboard is untried: the F keys may need fn.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 03:50 — Fire orders, and groups that stay together
+- **Session/branch:** sim/fire-orders (cloud thread)
+- **What was built:** Titans' three fire orders on one button (period), and moves at the pace of the slowest unit of the group; Ctrl lets everybody run.
+- **What worked:** One question, `mayFire`, asked in the five places where a unit acts by itself.
+- **What went wrong:** No source says how long a unit goes on returning fire; six seconds is a guess (ASKS).
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
