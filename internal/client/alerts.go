@@ -40,6 +40,8 @@ type alert struct {
 	At   uint64 // tick it was raised
 	Body protocol.BodyID
 	Pos  mathx.Vec3 // planet-local, where it happened
+
+	clear float64 // how far its plate has given way to the units under it, 0 to 1 (alertsdraw.go)
 }
 
 // alertTracker remembers what is needed to diff snapshots.

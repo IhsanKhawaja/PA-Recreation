@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -228,6 +229,36 @@ func layoutTooltip(c tipContent, extra string, hasModel bool, l tipLayout, measu
 		h = max(h, l.ModelPx+2*l.Pad)
 	}
 	return out, h
+}
+
+// tipSpot finds a place for a w x h tooltip of the tile at anchor on the panel
+// pod where it hides the fewest units (covered counts them): over the tile,
+// over the panel, or beside it. Places that hide the tile come last.
+func tipSpot(anchor, pod screenRect, w, h, sw, sh float64, covered func(screenRect) int) screenRect {
+	const gap, margin = 6.0, 4.0
+	at := func(x, y float64) screenRect {
+		x, y = max(margin, min(x, sw-w-margin)), max(margin, min(y, sh-h-margin))
+		return screenRect{Min: screenPt{x, y}, Max: screenPt{x + w, y + h}}
+	}
+	mid := (anchor.Min.X+anchor.Max.X)/2 - w/2
+	best, least := screenRect{}, math.MaxInt
+	for i, r := range [...]screenRect{
+		placeTooltip(anchor, w, h, sw, sh),
+		at(mid, pod.Min.Y-gap-h),
+		at(pod.Max.X+gap, sh-h),
+		at(pod.Min.X-gap-w, sh-h),
+		at(pod.Max.X+gap, pod.Min.Y-gap-h),
+		at(pod.Min.X-gap-w, pod.Min.Y-gap-h),
+	} {
+		n := covered(r)
+		if i > 0 && r.overlaps(anchor) {
+			n += 1 << 20
+		}
+		if n < least {
+			best, least = r, n
+		}
+	}
+	return best
 }
 
 // placeTooltip positions a w x h tooltip next to the anchor tile: centered

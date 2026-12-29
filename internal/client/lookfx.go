@@ -646,7 +646,7 @@ func (f *lookFX) note(a *App) {
 			return
 		}
 		t, seen := a.unitLocal(p.Target, p.Body)
-		at := s.landing(p.Pos, t, a.targetRadius(p.Target), seen)
+		at := s.landing(a.shotAt(&p), t, a.targetRadius(p.Target), seen)
 		g := floorAt(p.Body, at)
 		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
 	})
@@ -657,16 +657,17 @@ func (f *lookFX) note(a *App) {
 		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {
 			return
 		}
-		r := a.unitRadius(u.Def)
+		r, pos := a.unitRadius(u.Def), a.unitAt(&u)
 		lay := a.catalog[u.Def].Layer
 		grounded := lay == protocol.LayerLand
 		if b := a.catalog[u.Def].BlastRadius; b > 0 {
-			f.blast(u.Body, u.Pos, b, floorAt(u.Body, u.Pos), a.slopeAt(u.Body, u.Pos))
+			f.blast(u.Body, pos, b, floorAt(u.Body, pos), a.slopeAt(u.Body, pos))
 		}
-		f.explode(u.Body, u.Pos.Add(u.Pos.Norm().Scale(r*0.6)), r, floorAt(u.Body, u.Pos), a.slopeAt(u.Body, u.Pos), grounded, u.Owner)
+		f.explode(u.Body, pos.Add(pos.Norm().Scale(r*0.6)), r, floorAt(u.Body, pos), a.slopeAt(u.Body, pos), grounded, u.Owner)
 	})
 	for _, p := range a.curr.Projectiles {
 		s, ok := f.shots[p.ID]
+		at := a.shotAt(&p)
 		if !ok {
 			s = a.styleOf(p.From)
 			if a.catalog[p.From].Magazine > 0 && p.Special {
@@ -676,11 +677,11 @@ func (f *lookFX) note(a *App) {
 			} else if p.Second {
 				s.style, s.power = shotMissile, 1
 			}
-			s.start = p.Pos
+			s.start = at
 		} else {
-			s.step = p.Pos.Sub(s.at)
+			s.step = at.Sub(s.at)
 		}
-		s.at = p.Pos
+		s.at = at
 		f.shots[p.ID] = s
 	}
 }

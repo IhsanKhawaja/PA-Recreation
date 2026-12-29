@@ -136,7 +136,7 @@ func (b *builder) shroud(r, h float64, n int) {
 	}
 	b.round(n, func(int) {
 		b.mat = black
-		b.slab(-r*0.05, r*0.05, [2]float64{r * 0.6, h * 0.06}, [2]float64{r, h * 0.2}, [2]float64{r * 0.96, h * 0.86}, [2]float64{r * 0.62, h * 1.06}, [2]float64{r * 0.72, h * 0.5})
+		b.slab(-r*0.05, r*0.05, [2]float64{r * 0.6, h * 0.06}, [2]float64{r, h * 0.2}, [2]float64{r * 0.96, h * 0.86}, [2]float64{r * 0.66, h * 1.04})
 	})
 }
 

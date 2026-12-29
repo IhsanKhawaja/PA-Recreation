@@ -2,11 +2,13 @@ package client
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
@@ -53,18 +55,51 @@ func (a *App) clickAlert(al alert) {
 // alertBox is a banner on screen.
 type alertBox struct {
 	screenRect
+	lamp  float64 // the beacon's side ends here
 	alert alert
 }
 
-// alertUnder is the banner drawn under p, if any.
-func (a *App) alertUnder(p screenPt) (alert, bool) {
+// alertUnder is the banner a click at p is for, if any. units are the ones on
+// screen: where one shows under the banner the click is for the unit, except on
+// the beacon.
+func (a *App) alertUnder(p screenPt, units []projectedUnit) (alert, bool) {
 	for _, b := range a.alertBoxes {
 		if b.contains(p) {
-			return b.alert, true
+			return b.alert, p.X < b.lamp || !unitUnder(units, p)
 		}
 	}
 	return alert{}, false
 }
+
+// unitUnder reports whether anybody's unit shows at p.
+func unitUnder(units []projectedUnit, p screenPt) bool {
+	return slices.ContainsFunc(units, func(u projectedUnit) bool {
+		return u.Visible && u.Screen.dist(p) <= math.Max(u.Radius, minPickRadius)
+	})
+}
+
+// unitsIn counts the units that show in r.
+func unitsIn(units []projectedUnit, r screenRect) (n int) {
+	for i := range units {
+		if u := &units[i]; u.Visible && u.Screen.X+u.Radius > r.Min.X && u.Screen.X-u.Radius < r.Max.X && u.Screen.Y+u.Radius > r.Min.Y && u.Screen.Y-u.Radius < r.Max.Y {
+			n++
+		}
+	}
+	return n
+}
+
+// unitsOnScreen is this frame's projected units; none while they aren't what is on screen.
+func (a *App) unitsOnScreen() []projectedUnit {
+	if a.sys.on || len(a.input.projected) != len(a.units) {
+		return nil
+	}
+	return a.input.projected
+}
+
+const (
+	alertClear     = 0.72 // how much of a plate goes while units are under it
+	alertClearTime = 0.2  // how long that takes, seconds
+)
 
 // alertWords splits an alert into what it is about and what happened.
 func alertWords(text string) (who, what string) {
@@ -80,14 +115,15 @@ func alertWords(text string) (who, what string) {
 }
 
 // drawAlerts draws the alerts as warning plates with a beacon, down the left
-// edge, where they cover no fight: the newest on top, fading out over their last
-// second. A click on one goes there.
+// edge: the newest on top, fading out over their last second. A click on one
+// goes there. A plate with units under it turns clear, and clicks on those units
+// and boxes drawn from there are not the alert's (alertUnder, handleInput).
 func (a *App) drawAlerts() {
 	y := px(132)
 	a.alertBoxes = a.alertBoxes[:0]
 	mouse := mousePt()
 	for n := len(a.alerts.active) - 1; n >= 0; n-- {
-		al := a.alerts.active[n]
+		al := &a.alerts.active[n]
 		age := a.curr.Tick - al.At
 		fade := 1.0
 		if left := float64(alertLife) - float64(age); left < 20 {
@@ -98,7 +134,12 @@ func (a *App) drawAlerts() {
 		size := armorSize(28)
 		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, armorSize(23))), px(230))
 		box := boxAt(0, y, math.Ceil((px(94)+tw+px(44))/8)*8, px(76))
-		a.alertBoxes = append(a.alertBoxes, alertBox{box, al})
+		a.alertBoxes = append(a.alertBoxes, alertBox{box, px(90), *al})
+		step := a.frameDt / alertClearTime
+		if unitsIn(a.unitsOnScreen(), box) == 0 {
+			step = -step
+		}
+		al.clear = mathx.Clamp(al.clear+step, 0, 1)
 		p := paintDark
 		if al.Body != 0 && box.contains(mouse) {
 			p = paintSteel
@@ -106,7 +147,7 @@ func (a *App) drawAlerts() {
 		}
 		see := rl.Fade(rl.White, float32(fade))
 		col := rl.Fade(alertColor[al.Kind], float32(fade))
-		armorPlate(boxAt(-px(10), y, box.Max.X+px(10), px(76)), shapeRight, p, 26, 12, see)
+		armorPlate(boxAt(-px(10), y, box.Max.X+px(10), px(76)), shapeRight, p, 26, 12, rl.Fade(rl.White, float32(fade*(1-alertClear*al.clear))))
 		c := rl.NewVector2(float32(px(48)), float32(y+px(38)))
 		beat := float32(0.75 + 0.25*math.Cos(float64(age)*0.5)) // the beacon turns
 		glowDot(c, float32(px(84)), rl.Fade(col, 0.55*beat*float32(fade)))
