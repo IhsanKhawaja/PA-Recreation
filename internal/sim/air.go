@@ -10,9 +10,8 @@ import (
 // Air altitude (G4). An air unit flies Unit.Alt above max(ground, sea level),
 // following the terrain. Alt moves toward the cruise altitude (the def's
 // CruiseAltitude, scaled by the body's atmosphere: cruiseAltitude, AT1) by at most
-// ClimbRate per second, so a unit leaving the air factory climbs smoothly
-// instead of appearing at altitude, and one that is above its cruise
-// altitude descends the same way.
+// ClimbRate per second, so one that is above or below it gets there smoothly.
+// New aircraft take off first (takeoff).
 
 // ClimbRate is how fast air units change altitude, world units per second
 // (1.5 per tick).
@@ -21,11 +20,82 @@ const ClimbRate = 30.0
 // climbStep is the most Alt changes in one tick.
 const climbStep = float64(ClimbRate * TickDT)
 
-// takeOff puts a freshly built air unit on the ground (its radius up, so the
-// cone isn't sunk into the terrain) to climb from there.
+// Taking off: a fast run low over the ground, straight ahead, and then a climb
+// on which the aircraft slows down, turns toward where it was sent, and picks
+// up its own speed again as it levels out. Orders wait until it is up.
+const (
+	runTicks  = TickRate / 2 // how long the run lasts
+	runFactor = 1.25         // its speed: this times the def's own ...
+	runExtra  = 25.0         // ... and this much on top, world units per second
+	climbSlow = 0.5          // the slowest it gets on the climb, as a share of the def's speed
+	climbTurn = 2.5          // how fast it turns on the climb at most, rad/s
+)
+
+// takeoff is where a unit is in its takeoff.
+type takeoff struct {
+	tick int32   // ticks since it began, from 1 on; 0 = it isn't taking off
+	from float64 // the Alt it began at
+}
+
+// takeOff has an air unit that stands on the ground take off, from its radius
+// up so that it isn't sunk into the terrain.
 func (w *World) takeOff(u *Unit, b *Body) {
 	u.Alt = math.Min(u.Def.Radius, cruiseAltitude(u.Def, b))
+	u.takeoff = takeoff{tick: 1, from: u.Alt}
 	w.place(u, b, u.Pos.Norm(), u.Forward)
+}
+
+// climbTicks is how long the climb of an aircraft takes that has rise to go: at
+// ClimbRate on average. It is an S-curve, half as fast again in the middle.
+func climbTicks(rise float64) int32 {
+	return int32(math.Ceil(rise / climbStep))
+}
+
+// ease goes from 0 to 1 as x does, slowly at both ends.
+func ease(x float64) float64 {
+	x = mathx.Clamp(x, 0, 1)
+	return float64(float64(x*x) * (3 - float64(2*x)))
+}
+
+// flyOut moves u one tick along its takeoff.
+func (w *World) flyOut(u *Unit) {
+	b, t := w.Body(u.Body), &u.takeoff
+	if b == nil || b.Terrain == nil || u.InTransit() || u.Layer != protocol.LayerAir {
+		*t = takeoff{}
+		return
+	}
+	cruise := cruiseAltitude(u.Def, b)
+	up := u.Pos.Norm()
+	fwd := u.Forward.ProjectOnPlane(up).Norm()
+	if fwd == (mathx.Vec3{}) {
+		fwd = defaultForward(up)
+	}
+	own := u.Def.Speed
+	run := float64(runFactor*own) + float64(runExtra)
+	speed := run
+	if n := t.tick - runTicks; n > 0 {
+		all := climbTicks(cruise - t.from)
+		k := float64(n) / float64(max(all, 1))
+		slow := float64(climbSlow * own)
+		if k < 0.5 { // the speed of the run is spent on the climb
+			speed = run + float64((slow-run)*ease(float64(2*k)))
+		} else {
+			speed = slow + float64((own-slow)*ease(float64(2*k)-1))
+		}
+		if len(u.Orders) > 0 && u.Orders[0].Body == u.Body {
+			if to := u.Orders[0].Pos.ProjectOnPlane(up).Norm(); to != (mathx.Vec3{}) {
+				fwd = turnToward(up, fwd, to, float64(math.Min(climbTurn, turnRate(u.Def))*TickDT))
+			}
+		}
+		if u.Alt = t.from + float64((cruise-t.from)*ease(k)); n >= all {
+			u.Alt = cruise
+		}
+	}
+	next, nextFwd := advance(up, fwd, float64(speed*TickDT)/u.Pos.Len())
+	w.place(u, b, next, nextFwd)
+	if t.tick++; u.Alt == cruise {
+		*t = takeoff{}
+	}
 }
 
 // updateAltitude moves every air unit's Alt one tick toward its cruise
@@ -33,7 +103,7 @@ func (w *World) takeOff(u *Unit, b *Body) {
 // units to the new altitude.
 func (w *World) updateAltitude() {
 	for _, u := range w.Units {
-		if u.Layer != protocol.LayerAir || u.InTransit() {
+		if u.Layer != protocol.LayerAir || u.InTransit() || u.takeoff.tick > 0 {
 			continue
 		}
 		b := w.Body(u.Body)
