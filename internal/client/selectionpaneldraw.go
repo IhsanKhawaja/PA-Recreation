@@ -140,6 +140,9 @@ func (a *App) drawSelectionPanel() {
 		}
 		r := in.selRows[i]
 		w, h := r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+		if i == hover {
+			touch(r)
+		}
 		armorWell(r, i == hover)
 		size := math.Min(h-px(14), w)
 		left := r.Min.X + px(6)

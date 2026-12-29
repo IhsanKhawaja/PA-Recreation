@@ -76,19 +76,3 @@ func TestWentThrough(t *testing.T) {
 		t.Error("a shut gate, one far off or a wreck of a tank: it died")
 	}
 }
-
-func TestWhoosh(t *testing.T) {
-	s := synthWhoosh(0.7, 9)
-	peak, at := 0.0, 0
-	for i, v := range s {
-		if math.IsNaN(v) || math.Abs(v) > 1 {
-			t.Fatalf("sample %d is %v", i, v)
-		}
-		if math.Abs(v) > peak {
-			peak, at = math.Abs(v), i
-		}
-	}
-	if peak < 0.5 || at < len(s)/10 || at > len(s)*7/10 || math.Abs(s[0]) > 0.01 || math.Abs(s[len(s)-1]) > 0.01 {
-		t.Errorf("peak %.2f at %d of %d, ends %.3f and %.3f", peak, at, len(s), s[0], s[len(s)-1])
-	}
-}

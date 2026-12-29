@@ -45,6 +45,9 @@ func (a *App) drawCommandPanel() {
 	mouse := mousePt()
 	for i, r := range in.cmdRows {
 		b := in.cmdButtons[i]
+		if r.contains(mouse) {
+			touch(r)
+		}
 		x, w, h := (r.Min.X+r.Max.X)/2, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
 		p, col := paintDark, armorDim
 		switch {

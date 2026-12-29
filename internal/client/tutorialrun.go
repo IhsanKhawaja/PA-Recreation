@@ -183,19 +183,14 @@ func (a *App) lessonInput() bool {
 	}
 	switch act {
 	case panelSkip:
-		a.play(sfxClick, 1)
 		t.run.skipStep(a.lessonView())
 	case panelLeave:
-		a.play(sfxClick, 1)
 		a.menu.action = maReturn
 	case panelNext:
-		a.play(sfxClick, 1)
 		a.menu.action, a.menu.lesson = maLesson, t.run.n+1
 	case panelAgain:
-		a.play(sfxClick, 1)
 		a.restartReq = true
 	case panelPlay:
-		a.play(sfxClick, 1)
 		a.menu.action = maTutorPlay
 	}
 	return act != panelNone || hit && rl.IsMouseButtonPressed(rl.MouseButtonLeft)

@@ -104,6 +104,7 @@ func (a *App) drawDeleteDialog() {
 	w, h := float64(measureText(text, size)+2*pad), float64(size+2*pad+10)
 	d.box = boxAt(math.Round(sw/2-w/2), math.Round(sh/2-h/2), w, h)
 	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, 110)) // dim the game behind it
+	touched.on = false
 	armorPlate(d.box, shapeCut, paintDark, 20, 24, rl.White)
 	armorHazard(boxAt(d.box.Min.X+float64(pad), d.box.Min.Y+13, w-2*float64(pad), 8))
 	drawText(text, int32(d.box.Min.X)+pad, int32(d.box.Min.Y)+pad+6, size, rl.White)
