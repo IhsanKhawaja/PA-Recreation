@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -97,15 +98,13 @@ func (a *App) drawDeleteDialog() {
 	if !d.open() {
 		return
 	}
-	const size, pad = int32(22), int32(22)
+	const size, pad = int32(24), int32(34)
 	text := d.text(a.keys)
-	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	w := rl.MeasureText(text, size) + 2*pad
-	h := size + 2*pad
-	x, y := sw/2-w/2, sh/2-h/2
-	d.box = screenRect{Min: screenPt{float64(x), float64(y)}, Max: screenPt{float64(x + w), float64(y + h)}}
-	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 90)) // dim the game behind it
-	rl.DrawRectangle(x, y, w, h, rl.NewColor(10, 12, 22, 230))
-	rl.DrawRectangleLines(x, y, w, h, attackColor)
-	rl.DrawText(text, x+pad, y+pad, size, rl.RayWhite)
+	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	w, h := float64(measureText(text, size)+2*pad), float64(size+2*pad+10)
+	d.box = boxAt(math.Round(sw/2-w/2), math.Round(sh/2-h/2), w, h)
+	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, 110)) // dim the game behind it
+	armorPlate(d.box, shapeCut, paintDark, 20, 24, rl.White)
+	armorHazard(boxAt(d.box.Min.X+float64(pad), d.box.Min.Y+13, w-2*float64(pad), 8))
+	drawText(text, int32(d.box.Min.X)+pad, int32(d.box.Min.Y)+pad+6, size, rl.White)
 }

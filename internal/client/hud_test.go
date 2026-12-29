@@ -336,7 +336,7 @@ func TestResourceBarHit(t *testing.T) {
 		t.Fatalf("got %d bars", len(rects))
 	}
 	m, e := rects[0], rects[1]
-	if m.Max.X > 640 || e.Min.X < 640 || m.Max.X-m.Min.X != resBarW || e.Max.Y-e.Min.Y != resBarH {
+	if m.Max.X > 640 || e.Min.X < 640 || m.Max.X-m.Min.X != e.Max.X-e.Min.X || e.Max.Y != m.Max.Y {
 		t.Errorf("bars not laid out around the center: %+v", rects)
 	}
 	cases := []struct {
@@ -345,9 +345,9 @@ func TestResourceBarHit(t *testing.T) {
 	}{
 		{screenPt{m.Min.X + 10, m.Min.Y + 5}, 0},
 		{screenPt{e.Max.X - 1, e.Max.Y - 1}, 1},
-		{screenPt{640, resBarTop + 5}, -1}, // the gap between the bars
-		{screenPt{m.Min.X + 10, resBarTop + resBarH + 10}, -1},
-		{screenPt{m.Min.X - 1, resBarTop + 5}, -1},
+		{screenPt{640, m.Min.Y + 5}, -1}, // the gap between the bars
+		{screenPt{m.Min.X + 10, m.Max.Y + 10}, -1},
+		{screenPt{m.Min.X - 1, m.Min.Y + 5}, -1},
 	}
 	for _, c := range cases {
 		if got := hitRow(rects, c.p); got != c.want {
@@ -389,13 +389,10 @@ func TestHUDCommands(t *testing.T) {
 	}
 }
 
-func TestMenuRects(t *testing.T) {
-	rows := menuRects(3, 12, 700)
-	if len(rows) != 3 || rows[2].Max.Y > 700 || rows[0].Min.Y >= rows[1].Min.Y {
-		t.Fatalf("rows = %+v", rows)
-	}
-	mid := screenPt{100, (rows[1].Min.Y + rows[1].Max.Y) / 2}
-	if hitRow(rows, mid) != 1 || hitRow(rows, screenPt{500, mid.Y}) != -1 {
+func TestHitRow(t *testing.T) {
+	rows := tileRects(8, 12, 700) // five and three
+	mid := func(r screenRect) screenPt { return screenPt{(r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2} }
+	if hitRow(rows, mid(rows[6])) != 6 || hitRow(rows, screenPt{500, mid(rows[6]).Y}) != -1 {
 		t.Error("hitRow")
 	}
 }

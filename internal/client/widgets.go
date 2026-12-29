@@ -327,115 +327,215 @@ func (d *Dropdown) Update(in wInput, focused bool) wResult {
 
 // ---------------------------------------------------------------- drawing
 
-var (
-	wBG     = rl.NewColor(20, 26, 44, 220)
-	wBGHot  = rl.NewColor(50, 70, 120, 235)
-	wBorder = rl.NewColor(120, 150, 220, 255)
-	wFocusC = rl.Yellow
-	wAccent = rl.NewColor(110, 150, 240, 255)
-	wListBG = rl.NewColor(12, 16, 30, 255)
-	wFontPx = int32(22)
-)
-
-func wBorderFor(focused bool) rl.Color {
-	if focused {
-		return wFocusC
-	}
-	return wBorder
-}
+// wFontPx is the widgets' text size.
+var wFontPx = int32(22)
 
 func wHot(r wRect) bool {
 	m := rl.GetMousePosition()
 	return r.contains(m.X, m.Y)
 }
 
+func (r wRect) screen() screenRect {
+	return boxAt(float64(r.X), float64(r.Y), float64(r.W), float64(r.H))
+}
+
+// uiText is the color of text on a panel, and of a label beside it: light in the
+// menus, white on armor.
+func uiText(dim bool) rl.Color {
+	switch {
+	case inMenus && dim:
+		return lightDim
+	case inMenus:
+		return lightText
+	case dim:
+		return armorDim
+	}
+	return armorText
+}
+
+// keyState is how a button looks.
+type keyState struct {
+	hot   bool // the cursor is on it
+	on    bool // it is what is chosen
+	focus bool // the keyboard is on it
+	off   bool // it can't be used
+}
+
+// uiPanel draws the back of a menu.
+func uiPanel(r screenRect) {
+	if inMenus {
+		lightPlate(r, 14, 214, 120, false)
+		return
+	}
+	armorPlate(r, shapeCut, paintDark, 26, 24, rl.White)
+}
+
+// uiKey draws a button without its text.
+func uiKey(r screenRect, s keyState) {
+	if inMenus {
+		fill, edge := uint8(120), uint8(140)
+		switch {
+		case s.off:
+			fill, edge = 60, 50
+		case s.focus:
+			fill, edge = 150, 255
+		case s.hot, s.on:
+			fill, edge = 170, 220
+		}
+		lightPlate(r, 9, fill, edge, (s.hot || s.on) && !s.off)
+		return
+	}
+	p := paintSteel
+	switch {
+	case s.off:
+		p = paintDark
+	case s.on, s.hot, s.focus:
+		p = paintTeam
+	}
+	armorPlate(r, shapeCut, p, 12, 6, rl.White)
+	if s.focus {
+		armorLamp(boxAt(r.Min.X+12, r.Max.Y-7, r.Max.X-r.Min.X-24, 3), armorAmber)
+	}
+}
+
+// uiButton draws a button with its text in the middle.
+func uiButton(r screenRect, label string, size int32, s keyState) {
+	uiKey(r, s)
+	col := uiText(s.off)
+	if (s.hot || s.on) && !s.off {
+		col = rl.White
+	}
+	if s.off {
+		col.A = 130
+	}
+	size2 := size
+	label = fitText(label, size2, int32(r.Max.X-r.Min.X)-12)
+	x, y := int32((r.Min.X+r.Max.X)/2)-measureText(label, size2)/2, int32((r.Min.Y+r.Max.Y)/2)-size2*47/100
+	if !inMenus {
+		drawText(label, x, y+1, size2, rl.NewColor(0, 0, 0, 170))
+	}
+	drawText(label, x, y, size2, col)
+}
+
+// uiWell draws the back of a field that text is typed into, or of a slider.
+func uiWell(r screenRect, focused bool) {
+	if inMenus {
+		edge := uint8(110)
+		if focused {
+			edge = 255
+		}
+		lightPlate(r, 7, 235, edge, false)
+		return
+	}
+	armorWell(r, false)
+	if focused {
+		armorLamp(boxAt(r.Min.X+6, r.Max.Y-4, r.Max.X-r.Min.X-12, 2), armorAmber)
+	}
+}
+
 // drawButtonW draws a Button.
 func drawButtonW(b *Button, focused bool) {
-	bg := wBG
-	if wHot(b.R) {
-		bg = wBGHot
+	uiButton(b.R.screen(), b.Label, wFontPx, keyState{hot: wHot(b.R), focus: focused})
+}
+
+// uiTrack draws a slider's track, f (0..1) of it lit, and its knob.
+func uiTrack(x, cy, w, f float64, focused bool) {
+	if inMenus {
+		line := func(to float64) []rl.Vector2 {
+			return []rl.Vector2{{X: float32(x), Y: float32(cy)}, {X: float32(x + w*to), Y: float32(cy)}}
+		}
+		softLine(line(1), 2, rl.Fade(lightCol, 0.3), nil)
+		softLine(line(f), 9, rl.Fade(lightCol, 0.2), nil)
+		softLine(line(f), 3, lightCol, nil)
+		c := rl.NewVector2(float32(x+w*f), float32(cy))
+		glowDot(c, 24, rl.Fade(lightCol, 0.6))
+		rl.DrawCircleV(c, 7, rl.White)
+		if focused {
+			softRing(c, 13, 1.6, rl.White)
+		}
+		return
 	}
-	rl.DrawRectangleRec(b.R.rl(), bg)
-	rl.DrawRectangleLinesEx(b.R.rl(), 1, wBorderFor(focused))
-	x := int32(b.R.X+b.R.W/2) - rl.MeasureText(b.Label, wFontPx)/2
-	rl.DrawText(b.Label, x, int32(b.R.Y+b.R.H/2)-wFontPx/2, wFontPx, rl.RayWhite)
+	armorWell(boxAt(x, cy-6, w, 12), false)
+	if f*w > 6 {
+		rl.DrawRectangleRounded(rl.NewRectangle(float32(x+3), float32(cy-3), float32(w*f-3), 6), 1, 6, armorAmber)
+	}
+	p := paintSteel
+	if focused {
+		p = paintHot
+	}
+	armorPlate(boxAt(x+w*f-8, cy-14, 16, 28), shapeCut, p, 5, 4, rl.White)
 }
 
 // drawSlider draws a Slider with its value text (caller-formatted) on the right.
 func drawSlider(s *Slider, focused bool, valueText string) {
 	cy := s.R.Y + s.R.H/2
-	track := wRect{s.R.X, cy - 3, s.R.W, 6}
-	rl.DrawRectangleRec(track.rl(), wBG)
-	rl.DrawRectangleRec(wRect{s.R.X, cy - 3, s.R.W * float32(s.Frac()), 6}.rl(), wAccent)
-	kx := s.R.X + s.R.W*float32(s.Frac())
-	knob := wRect{kx - 6, cy - 12, 12, 24}
-	rl.DrawRectangleRec(knob.rl(), rl.RayWhite)
-	rl.DrawRectangleLinesEx(knob.rl(), 1, wBorderFor(focused))
+	uiTrack(float64(s.R.X), float64(cy), float64(s.R.W), s.Frac(), focused)
 	if valueText != "" {
-		rl.DrawText(valueText, int32(s.R.X+s.R.W)+12, int32(cy)-wFontPx/2, wFontPx, rl.RayWhite)
+		drawText(valueText, int32(s.R.X+s.R.W)+14, int32(cy)-wFontPx*47/100, wFontPx, uiText(false))
 	}
 }
 
-// drawToggle draws a Toggle as a pill with a knob.
+// drawToggle draws a Toggle as a slot with a knob.
 func drawToggle(t *Toggle, focused bool) {
-	bg := wBG
-	if t.On {
-		bg = wAccent
-	}
-	rl.DrawRectangleRec(t.R.rl(), bg)
-	rl.DrawRectangleLinesEx(t.R.rl(), 1, wBorderFor(focused))
+	uiKey(t.R.screen(), keyState{on: t.On, focus: focused})
 	kw := t.R.W / 2
 	kx := t.R.X
 	if t.On {
 		kx += kw
 	}
-	rl.DrawRectangleRec(wRect{kx + 2, t.R.Y + 2, kw - 4, t.R.H - 4}.rl(), rl.RayWhite)
+	rl.DrawRectangleRounded(wRect{kx + 4, t.R.Y + 4, kw - 8, t.R.H - 8}.rl(), 0.4, 6, uiText(false))
 }
 
 // drawDropdown draws the closed header; drawDropdownList draws the open list
 // (call it last so it covers the widgets below).
 func drawDropdown(d *Dropdown, focused bool) {
-	bg := wBG
-	if wHot(d.R) || d.Open {
-		bg = wBGHot
-	}
-	rl.DrawRectangleRec(d.R.rl(), bg)
-	rl.DrawRectangleLinesEx(d.R.rl(), 1, wBorderFor(focused || d.Open))
+	uiKey(d.R.screen(), keyState{hot: wHot(d.R) || d.Open, focus: focused && !d.Open})
 	if len(d.Options) == 0 {
 		return
 	}
 	txt := fitText(d.Options[d.Sel], wFontPx, int32(d.R.W)-2*34)
-	x := int32(d.R.X+d.R.W/2) - rl.MeasureText(txt, wFontPx)/2
-	rl.DrawText(txt, x, int32(d.R.Y+d.R.H/2)-wFontPx/2, wFontPx, rl.RayWhite)
-	rl.DrawText("v", int32(d.R.X+d.R.W)-24, int32(d.R.Y+d.R.H/2)-wFontPx/2, wFontPx, rl.LightGray)
+	x, y := int32(d.R.X+d.R.W/2)-measureText(txt, wFontPx)/2, int32(d.R.Y+d.R.H/2)-wFontPx*47/100
+	drawText(txt, x, y, wFontPx, uiText(false))
+	cx, cy := d.R.X+d.R.W-20, d.R.Y+d.R.H/2
+	softLine([]rl.Vector2{{X: cx - 6, Y: cy - 3}, {X: cx, Y: cy + 3}, {X: cx + 6, Y: cy - 3}}, 2, uiText(true), nil)
 }
 
 func drawDropdownList(d *Dropdown) {
 	if !d.Open {
 		return
 	}
-	rl.DrawRectangleRec(d.ListRect().rl(), wListBG)
+	l := d.ListRect()
+	box := l.screen()
+	if inMenus {
+		lightPlate(box, 9, 250, 200, false)
+	} else {
+		armorPlate(box, shapeCut, paintDark, 9, 16, rl.White)
+	}
 	for i, o := range d.Options {
 		r := d.ItemRect(i)
 		if r.H == 0 {
 			continue
 		}
 		if i == d.Cursor {
-			rl.DrawRectangleRec(r.rl(), wBGHot)
+			uiKey(wRect{r.X + 4, r.Y + 3, r.W - 8, r.H - 6}.screen(), keyState{hot: true})
 		}
-		col := rl.RayWhite
-		if i == d.Sel {
-			col = rl.Yellow
+		col := uiText(true)
+		if i == d.Sel || i == d.Cursor {
+			col = rl.White
 		}
-		o = fitText(o, wFontPx, int32(r.W)-16)
-		x := int32(r.X+r.W/2) - rl.MeasureText(o, wFontPx)/2
-		rl.DrawText(o, x, int32(r.Y+r.H/2)-wFontPx/2, wFontPx, col)
+		o = fitText(o, wFontPx, int32(r.W)-48)
+		w := measureText(o, wFontPx)
+		x := int32(r.X+r.W/2) - w/2
+		drawText(o, x, int32(r.Y+r.H/2)-wFontPx*47/100, wFontPx, col)
+		if i == d.Sel { // what it is now
+			c := rl.NewVector2(float32(x)-13, r.Y+r.H/2)
+			glowDot(c, 11, rl.Fade(col, 0.6))
+			rl.DrawCircleV(c, 3.5, col)
+		}
 	}
-	l := d.ListRect()
 	if n := float32(len(d.Options)); d.rows() < len(d.Options) { // where in the list this is
-		rl.DrawRectangleRec(wRect{l.X + l.W - 7, l.Y + l.H*float32(d.top)/n + 2, 4, l.H*float32(d.rows())/n - 4}.rl(), wAccent)
+		rl.DrawRectangleRounded(wRect{l.X + l.W - 8, l.Y + l.H*float32(d.top)/n + 5, 3, l.H*float32(d.rows())/n - 10}.rl(), 1, 4, uiText(true))
 	}
-	rl.DrawRectangleLinesEx(l.rl(), 1, wFocusC)
 }
 
 // readWInput gathers this frame's mouse and keys from raylib.

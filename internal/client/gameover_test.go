@@ -113,11 +113,11 @@ func TestEnterSpectatorDropsOrders(t *testing.T) {
 // With more than two players the texts don't speak of one enemy.
 func TestGameOverTextManyPlayers(t *testing.T) {
 	s := protocol.Snapshot{Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2}, {ID: 3}}, GameOver: true, Winner: 1}
-	if b, _ := gameOverFor(s, 1); b.sub != "every enemy commander was destroyed" {
+	if b, _ := gameOverFor(s, 1); b.sub != "Every enemy commander was destroyed" {
 		t.Errorf("victory over two: %q", b.sub)
 	}
 	s.Winner = 0
-	if b, _ := gameOverFor(s, 1); b.sub != "no commander survived" {
+	if b, _ := gameOverFor(s, 1); b.sub != "No commander survived" {
 		t.Errorf("draw of three: %q", b.sub)
 	}
 }

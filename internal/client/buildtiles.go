@@ -7,17 +7,16 @@ import "github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 // with grids of icon tiles in the selection panel's style (U4), one grid per
 // panel column, wrapping upward from the bottom edge.
 
-// Tile layout, in pixels.
-const (
-	tileSize = 60.0
-	tileGap  = 4.0
-)
+// tileCols is how many tiles stand side by side.
+const tileCols = 5
 
-// tilesPerRow is how many tiles fit across a panel column (panelWidth).
-func tilesPerRow() int {
-	w, t := panelWidth, tileSize
-	return max(1, int((w+tileGap)/(t+tileGap)))
-}
+// tileStep is a tile's size and the way to the next, in this window's pixels.
+func tileStep() (w, h, dx, dy float64) { return px(80), px(100), px(80) + px(4), px(100) + px(5) }
+
+// panelWidth is how wide a full row of tiles is, and podWidth the plate it is on.
+func panelWidth() float64 { w, _, dx, _ := tileStep(); return w + (tileCols-1)*dx }
+
+func podWidth() float64 { return px(14) + panelWidth() + px(22) }
 
 // tileRects lays out n tiles in a grid growing upward from the bottom-left
 // corner (x, bottom). Index 0 is the top-left tile, so tiles read left to
@@ -26,15 +25,11 @@ func tileRects(n int, x, bottom float64) []screenRect {
 	if n <= 0 {
 		return nil
 	}
-	perRow := tilesPerRow()
-	rows := (n + perRow - 1) / perRow
-	top := bottom - float64(rows)*tileSize - float64(rows-1)*tileGap
+	w, h, dx, dy := tileStep()
+	top := bottom - h - float64((n-1)/tileCols)*dy
 	out := make([]screenRect, n)
 	for i := range out {
-		row, col := i/perRow, i%perRow
-		x0 := x + float64(col)*(tileSize+tileGap)
-		y0 := top + float64(row)*(tileSize+tileGap)
-		out[i] = screenRect{Min: screenPt{x0, y0}, Max: screenPt{x0 + tileSize, y0 + tileSize}}
+		out[i] = boxAt(x+float64(i%tileCols)*dx, top+float64(i/tileCols)*dy, w, h)
 	}
 	return out
 }

@@ -3,6 +3,7 @@ package client
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -290,27 +291,11 @@ func (a *App) pauseInput() {
 	}
 }
 
-var (
-	menuShade    = rl.NewColor(0, 0, 0, 150)
-	menuPanel    = rl.NewColor(14, 18, 30, 240)
-	menuBorder   = rl.NewColor(90, 120, 170, 255)
-	menuDisabled = rl.NewColor(30, 34, 44, 220)
-	menuDimText  = rl.NewColor(120, 125, 140, 255)
-	menuAccent   = rl.NewColor(120, 200, 255, 255)
-)
-
-func drawRect(r screenRect, col rl.Color) {
-	rl.DrawRectangle(int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y), col)
-}
-
-func drawRectLines(r screenRect, col rl.Color) {
-	rl.DrawRectangleLines(int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y), col)
-}
+var menuShade = rl.NewColor(0, 0, 0, 150)
 
 // drawCentered draws text centered in r.
-func drawCentered(r screenRect, text string, size int32, col rl.Color) {
-	w := rl.MeasureText(text, size)
-	rl.DrawText(text, int32((r.Min.X+r.Max.X)/2)-w/2, int32((r.Min.Y+r.Max.Y)/2)-size/2, size, col)
+func drawCentered(r screenRect, f face, text string, size int32, col rl.Color) {
+	textMid(f, text, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*47/100, size, col)
 }
 
 // drawPauseMenu draws the pause menu or Settings panel over everything.
@@ -328,36 +313,39 @@ func (a *App) drawPauseMenu() {
 	items := a.pauseItems()
 	rects := pauseMenuRects(items, sw, sh)
 	title := screenRect{Min: screenPt{0, rects[0].Min.Y - 90}, Max: screenPt{sw, rects[0].Min.Y - 40}}
-	head, line := "PAUSED", fmt.Sprintf("tick %d  -  %s: resume", a.curr.Tick, keyName(a.keys.Key(ActMenu)))
+	played := int(a.curr.Tick) / max(a.cfg.TickRate, 1)
+	head, line := "PAUSED", fmt.Sprintf("%d:%02d into the match  -  %s: resume", played/60, played%60, keyName(a.keys.Key(ActMenu)))
 	if a.net != nil {
 		head, line = a.net.pauseHead(keyName(a.keys.Key(ActMenu)))
 	}
-	drawCentered(title, head, 48, rl.RayWhite)
+	last := rects[len(rects)-1]
+	back := screenRect{Min: screenPt{rects[0].Min.X - 90, title.Min.Y - 34}, Max: screenPt{last.Max.X + 90, last.Max.Y + 48}}
+	if w := float64(measureText(line, 17)) + 80; w > back.Max.X-back.Min.X {
+		back.Min.X, back.Max.X = math.Round(sw/2-w/2), math.Round(sw/2+w/2)
+	}
+	armorPlate(back, shapeCut, paintSteel, 46, 30, rl.White)
+	armorHazard(boxAt(sw/2-120, back.Min.Y+14, 240, 9))
+	for _, x := range []float64{back.Min.X + 30, back.Max.X - 30} {
+		armorBolt(x, back.Min.Y+44)
+		armorBolt(x, back.Max.Y-40)
+	}
+	drawCentered(title, faceBold, head, 48, rl.White)
 	sub := screenRect{Min: screenPt{0, title.Max.Y}, Max: screenPt{sw, title.Max.Y + 24}}
-	drawCentered(sub, line, 16, menuDimText)
+	drawCentered(sub, faceBody, line, 17, armorDim)
 	tip := ""
 	for i, it := range items {
 		r := rects[i]
-		bg, fg := panelBG, rl.RayWhite
-		switch {
-		case !it.enabled:
-			bg, fg = menuDisabled, menuDimText
-			if r.contains(mouse) {
-				tip = it.tip
-			}
-		case r.contains(mouse):
-			bg = panelHover
+		hot := r.contains(mouse)
+		if !it.enabled && hot {
+			tip = it.tip
 		}
-		drawRect(r, bg)
-		drawRectLines(r, menuBorder)
-		drawCentered(r, it.label, 20, fg)
+		uiButton(r, it.label, 21, keyState{hot: hot, off: !it.enabled})
 	}
 	if tip != "" {
-		w := rl.MeasureText(tip, 16)
-		x, y := int32(mouse.X)+16, int32(mouse.Y)+12
-		rl.DrawRectangle(x-6, y-4, w+12, 24, menuPanel)
-		rl.DrawRectangleLines(x-6, y-4, w+12, 24, menuBorder)
-		rl.DrawText(tip, x, y, 16, rl.RayWhite)
+		w := measureText(tip, 16)
+		x, y := int32(mouse.X)+20, int32(mouse.Y)+14
+		armorPlate(boxAt(float64(x-12), float64(y-8), float64(w+24), 32), shapeCut, paintDark, 9, 8, rl.White)
+		drawText(tip, x, y, 16, armorText)
 	}
 }
 
@@ -366,64 +354,52 @@ func (a *App) drawSettings(sw, sh float64) {
 	mouse := mousePt()
 	items := settingItems(a.pause.tab)
 	l := layoutSettings(sw, sh, len(items))
-	drawRect(l.panel, menuPanel)
-	drawRectLines(l.panel, menuBorder)
-	rl.DrawText("SETTINGS", int32(l.panel.Min.X)+setPad, int32(l.panel.Min.Y)+16, 28, rl.RayWhite)
-
-	for i, r := range l.tabs {
-		bg := panelBG
-		switch {
-		case settingsTab(i) == a.pause.tab:
-			bg = panelActive
-		case r.contains(mouse):
-			bg = panelHover
-		}
-		drawRect(r, bg)
-		drawCentered(r, tabNames[i], 18, rl.RayWhite)
+	uiPanel(l.panel)
+	accent := armorAmber
+	if inMenus {
+		accent = lightCol
+		faceText(faceWide, "Settings", int32(l.panel.Min.X)+setPad+4, int32(l.panel.Min.Y)+16, 24, lightCol)
+	} else {
+		armorHazard(boxAt(l.panel.Max.X-setPad-190, l.panel.Min.Y+24, 180, 9))
+		faceText(faceBold, "SETTINGS", int32(l.panel.Min.X)+setPad+4, int32(l.panel.Min.Y)+15, 28, rl.White)
 	}
 
-	labelX := int32(l.panel.Min.X) + setPad
+	for i, r := range l.tabs {
+		uiButton(r, tabNames[i], 18, keyState{hot: r.contains(mouse), on: settingsTab(i) == a.pause.tab})
+	}
+
+	labelX := int32(l.panel.Min.X) + setPad + 4
 	for i, it := range items {
 		r := l.rows[i]
-		y := int32((r.Min.Y+r.Max.Y)/2) - 18 // the texts start 9 below
-		rl.DrawText(it.label, labelX, y+9, 18, rl.RayWhite)
+		mid := int32((r.Min.Y + r.Max.Y) / 2)
+		line := func(s string, x, size int32, col rl.Color) { drawText(s, x, mid-size*47/100, size, col) }
+		line(it.label, labelX, 18, uiText(false))
 		value := it.value(&a.settings, a.keys)
 		switch it.kind {
 		case kindSlider:
-			track := screenRect{Min: screenPt{r.Min.X, r.Min.Y + 15}, Max: screenPt{r.Max.X, r.Min.Y + 21}}
-			drawRect(track, panelBG)
-			fill := track
-			fill.Max.X = track.Min.X + (track.Max.X-track.Min.X)*it.frac(&a.settings)
-			drawRect(fill, menuAccent)
-			kx := int32(fill.Max.X)
-			rl.DrawRectangle(kx-4, int32(r.Min.Y)+8, 8, 20, rl.RayWhite)
-			rl.DrawText(value, int32(r.Max.X)+12, y+9, 18, rl.RayWhite)
+			uiTrack(r.Min.X, float64(mid), r.Max.X-r.Min.X, it.frac(&a.settings), false)
+			line(value, int32(r.Max.X)+18, 18, uiText(false))
 		case kindInfo:
-			rl.DrawText(value, int32(r.Min.X)+8, y+9, 18, menuDimText)
+			line(value, int32(r.Min.X)+8, 18, uiText(true))
 		default:
-			bg := panelBG
-			if r.contains(mouse) {
-				bg = panelHover
-			}
+			st := keyState{hot: r.contains(mouse)}
 			if it.kind == kindKey && a.pause.capture == it.action {
-				bg, value = panelActive, "press a key..."
+				st.on, value = true, "press a key..."
 			}
-			drawRect(r, bg)
-			drawRectLines(r, menuBorder)
-			drawCentered(r, value, 18, rl.RayWhite)
+			uiButton(r, value, 18, st)
 		}
-		noteX := int32(r.Max.X) + 12
+		noteX := int32(r.Max.X) + 16
 		if it.kind == kindSlider {
-			noteX += 70
+			noteX += 74
 		}
-		note, noteCol := it.note, menuDimText
+		note, noteCol := it.note, uiText(true)
 		if it.kind == kindKey {
 			if c := conflictText(a.keys, it.action, a.defOrder); c != "" {
-				note, noteCol = c, warnCol
+				note, noteCol = c, armorWarn
 			}
 		}
 		if note != "" {
-			rl.DrawText(fitText(note, 16, int32(l.panel.Max.X)-noteX-setPad), noteX, y+10, 16, noteCol)
+			line(fitText(note, 16, int32(l.panel.Max.X)-noteX-setPad), noteX, 16, noteCol)
 		}
 	}
 
@@ -438,18 +414,7 @@ func (a *App) drawSettings(sw, sh float64) {
 	if a.pause.status != "" {
 		foot = a.pause.status
 	}
-	rl.DrawText(fitText(foot, 16, setPanelW-2*setPad), labelX, footY, 16, menuAccent)
-
-	for _, b := range []struct {
-		r     screenRect
-		label string
-	}{{l.back, "Back"}, {l.reset, resetLabel(a.pause.tab)}} {
-		bg := panelBG
-		if b.r.contains(mouse) {
-			bg = panelHover
-		}
-		drawRect(b.r, bg)
-		drawRectLines(b.r, menuBorder)
-		drawCentered(b.r, b.label, 18, rl.RayWhite)
-	}
+	drawText(fitText(foot, 16, setPanelW-2*setPad), labelX, footY, 16, accent)
+	uiButton(l.back, "Back", 18, keyState{hot: l.back.contains(mouse)})
+	uiButton(l.reset, resetLabel(a.pause.tab), 18, keyState{hot: l.reset.contains(mouse)})
 }

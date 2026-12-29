@@ -155,8 +155,12 @@ func (a *App) demoQuality(frameNo int) {
 // drawLoading shows one plain frame with text on it before slow work.
 func drawLoading(text string) {
 	rl.BeginDrawing()
-	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
-	rl.DrawText(text, int32(rl.GetScreenWidth())/2-rl.MeasureText(text, 24)/2, int32(rl.GetScreenHeight())/2-12, 24, rl.RayWhite)
+	rl.ClearBackground(rl.NewColor(3, 7, 10, 255))
+	c := rl.NewVector2(float32(rl.GetScreenWidth())/2, float32(rl.GetScreenHeight())/2)
+	softRing(c, 120, 1.4, rl.Fade(lightCol, 0.45)) // an orbit, with its moon
+	glowDot(rl.NewVector2(c.X+85, c.Y-85), 26, rl.Fade(lightCol, 0.8))
+	rl.DrawCircleV(rl.NewVector2(c.X+85, c.Y-85), 5, rl.White)
+	textMid(faceWide, text, int32(c.X), int32(c.Y)-10, 20, lightText)
 	rl.EndDrawing()
 }
 

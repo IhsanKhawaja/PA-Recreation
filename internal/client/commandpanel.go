@@ -10,7 +10,7 @@ import (
 // Command panel and patrol input (G14). Pure (no raylib calls);
 // commandpaneldraw.go draws it and input.go wires the mouse.
 //
-// The panel sits on the right edge of the screen, with a button for every
+// The panel sits in the bottom right corner, above a selected factory's, with a button for every
 // order somebody in the selection can carry out (canArm). Its buttons arm an order mode, the same as
 // their hotkeys: Move (Q), Attack = attack-move (A) and Patrol (P). With a
 // mode armed, a left click on the ground gives the order (a right click
@@ -47,16 +47,8 @@ var commandButtons = []cmdButton{
 	{label: "Patrol", act: ActPatrol, kind: actPatrol, mode: modePatrol},
 	{label: "Reclaim", act: ActReclaim, kind: actReclaim, mode: modeReclaim},     // only shown for builders
 	{label: "Uber Cannon", act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
+	{label: "Stop", act: ActStop, kind: actStop},                                 // at once
 }
-
-// Command panel geometry, in pixels.
-const (
-	cmdBtnW      = 164.0
-	cmdBtnH      = 38.0
-	cmdBtnGap    = 6.0
-	cmdMargin    = 12.0
-	cmdTopFactor = 0.30 // the first button's top, as a fraction of screen height
-)
 
 // Patrol radii, planet units along the surface.
 const (
@@ -64,15 +56,23 @@ const (
 	patrolMinRadius   = 10.0 // a drag never makes a smaller one
 )
 
-// commandPanelRects lays the first n buttons out top to bottom on the right
-// edge of a sw x sh screen.
-func commandPanelRects(n int, sw, sh float64) []screenRect {
+// cmdCols is how many order buttons stand side by side.
+const cmdCols = 3
+
+// commandPanelRects lays n order buttons out in rows of three from the right
+// edge of a screen sw wide, the last row's bottom edge at bottom. low buttons
+// are for above a factory's panel.
+func commandPanelRects(n int, sw, bottom float64, low bool) []screenRect {
+	w, h, dx := px(132), px(128), px(140)
+	if low {
+		h = px(84)
+	}
+	dy := h + px(10)
+	rows := (n + cmdCols - 1) / cmdCols
 	out := make([]screenRect, n)
-	x := sw - cmdMargin - cmdBtnW
-	y := sh * cmdTopFactor
+	x, top := sw-px(14)-w-(cmdCols-1)*dx, bottom-float64(rows)*dy+px(10)
 	for i := range out {
-		top := y + float64(i)*(cmdBtnH+cmdBtnGap)
-		out[i] = screenRect{Min: screenPt{x, top}, Max: screenPt{x + cmdBtnW, top + cmdBtnH}}
+		out[i] = boxAt(x+float64(i%cmdCols)*dx, top+float64(i/cmdCols)*dy, w, h)
 	}
 	return out
 }
@@ -118,7 +118,7 @@ func repeatCommand(player protocol.PlayerID, sel selection, units []protocol.Uni
 // Its button is there and its hotkey works only then.
 func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	switch mode {
-	case modeAttack:
+	case modeAttack, modeNone: // to stop, something has to move
 		return len(mobileUnits(sel, units, catalog, nil)) > 0
 	case modeMove, modePatrol: // a move sets a factory's rally point
 		return len(patrollers(sel, units, catalog)) > 0

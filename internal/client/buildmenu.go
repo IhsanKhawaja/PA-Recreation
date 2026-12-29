@@ -2,6 +2,7 @@ package client
 
 import (
 	"cmp"
+	"math"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -116,18 +117,16 @@ func tabMenu(tabs []builderTab, i int) []protocol.DefInfo {
 	return tabs[i].menu
 }
 
-// tabRects lays out n tab buttons in a row of width panelWidth whose bottom
-// edge is at bottom, starting at x. No rects for a single tab: one builder
-// type needs no tab strip.
+// tabRects lays out n tabs, one per builder type, in a row whose bottom edge is
+// at bottom, starting at x.
 func tabRects(n int, x, bottom float64) []screenRect {
-	if n < 2 {
+	if n < 1 {
 		return nil
 	}
-	w := panelWidth / float64(n)
+	w := math.Min(panelWidth()/float64(n), px(200))
 	out := make([]screenRect, n)
 	for i := range out {
-		x0 := x + float64(i)*w
-		out[i] = screenRect{Min: screenPt{x0, bottom - panelRow + 2}, Max: screenPt{x0 + w - 2, bottom}}
+		out[i] = boxAt(x+float64(i)*w, bottom-px(38), w-px(6), px(38))
 	}
 	return out
 }

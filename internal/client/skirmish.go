@@ -447,14 +447,14 @@ func (a *App) drawSetup(sw, sh int32) {
 	a.menu.seedFocus = u.focus.Cur == suSeed
 
 	drawMenuPanel(l.panel)
-	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
-	text("Players", l.right, l.headY, rl.RayWhite)
+	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
+	drawHead("Players", l.right, l.headY)
 	a.drawMatchColumn(u, l, st, false)
 
 	for i := range u.slots {
-		col, name := teamColors[i+1], rl.LightGray
+		col, name := teamColors[i+1], lightDim
 		if st.Slots[i] == SlotEmpty {
-			col, name = rl.Fade(col, 0.25), rl.Gray
+			col, name = rl.Fade(col, 0.25), rl.Fade(lightDim, 0.6)
 		}
 		sw := wRect{l.right, l.rowY[i] + 12, 24, 24}
 		rl.DrawRectangleRec(sw.rl(), col)
@@ -463,7 +463,7 @@ func (a *App) drawSetup(sw, sh int32) {
 	// Player 2 is always an AI: text, not a control.
 	fixed := u.slots[1]
 	plain := func(r wRect, txt string) {
-		text(txt, r.X+r.W/2-float32(rl.MeasureText(txt, wFontPx))/2, r.Y+13, rl.LightGray)
+		text(txt, r.X+r.W/2-float32(measureText(txt, wFontPx))/2, r.Y+13, lightDim)
 	}
 	plain(fixed.R, fixed.Options[fixed.Sel])
 
@@ -483,10 +483,10 @@ func (a *App) drawSetup(sw, sh int32) {
 // drawMatchColumn draws the left column, which the lobby has too: as widgets,
 // or with fixed as plain text.
 func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bool) {
-	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
-	text("Match", l.left, l.headY, rl.RayWhite)
+	text := func(s string, x, y float32, col rl.Color) { drawText(s, int32(x), int32(y), wFontPx, col) }
+	drawHead("Match", l.left, l.headY)
 	for i, s := range []string{"Seed", "Solar system", "Planets", "Starting metal"} {
-		text(s, l.left, l.rowY[i]+13, rl.LightGray)
+		text(s, l.left, l.rowY[i]+13, lightDim)
 	}
 	planets := fmt.Sprint(st.Planets)
 	if n := st.OwnMoons(); n > 0 {
@@ -498,19 +498,17 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 			system = s.Home.Name
 		}
 		for i, s := range []string{st.seedText, system, planets, u.metal.Options[st.Metal]} {
-			text(fitText(s, wFontPx, 320), l.seed.X, l.rowY[i]+13, rl.RayWhite)
+			text(fitText(s, wFontPx, 320), l.seed.X, l.rowY[i]+13, lightText)
 		}
 		return
 	}
-	rl.DrawRectangleRec(l.seed.rl(), rl.NewColor(10, 14, 26, 230))
-	rl.DrawRectangleLinesEx(l.seed.rl(), 1, wBorderFor(a.menu.seedFocus))
-	text(st.seedText, l.seed.X+10, l.seed.Y+13, rl.RayWhite)
+	drawField(l.seed, st.seedText, "", a.menu.seedFocus, a.frameNo)
 	drawButtonW(&u.random, u.focus.Cur == suRandom)
 	drawButtonW(&u.design, u.focus.Cur == suDesign)
 	for _, w := range u.dropdowns()[:3] {
 		if w.d == &u.planets && st.OwnMoons() > 0 {
 			r := w.d.R
-			text(planets, r.X+r.W/2-float32(rl.MeasureText(planets, wFontPx))/2, r.Y+13, rl.LightGray)
+			text(planets, r.X+r.W/2-float32(measureText(planets, wFontPx))/2, r.Y+13, lightDim)
 			continue
 		}
 		drawDropdown(w.d, u.focus.Cur == w.focus)

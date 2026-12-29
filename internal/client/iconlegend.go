@@ -23,7 +23,7 @@ func (a *App) runIconLegend() {
 		}
 		rl.BeginDrawing()
 		rl.ClearBackground(rl.NewColor(52, 62, 52, 255))
-		rl.DrawText(fmt.Sprintf("strategic icons: %d defs (shape = class, mark = role); small icons are the 12 px game minimum", len(a.defOrder)), 12, 10, 18, rl.RayWhite)
+		drawText(fmt.Sprintf("strategic icons: %d defs (shape = class, mark = role); small icons are the 12 px game minimum", len(a.defOrder)), 12, 10, 18, rl.RayWhite)
 		for i, d := range a.defOrder {
 			x := float32(12 + (i%legendCols)*legendCellW)
 			y := float32(44 + (i/legendCols)*legendCellH)
@@ -34,8 +34,8 @@ func (a *App) runIconLegend() {
 				a.stratIcons.draw(d.ID, cx, y+28, 56, tint)
 				a.stratIcons.draw(d.ID, cx, y+68, 12, tint)
 			}
-			rl.DrawText(d.Name, int32(x)+130, int32(y)+10, 14, rl.RayWhite)
-			rl.DrawText(string(d.ID), int32(x)+130, int32(y)+28, 10, rl.LightGray)
+			drawText(d.Name, int32(x)+130, int32(y)+10, 14, rl.RayWhite)
+			drawText(string(d.ID), int32(x)+130, int32(y)+28, 10, rl.LightGray)
 		}
 		rl.EndDrawing()
 		if a.cfg.ScreenshotPath != "" && frameNo >= 2 {

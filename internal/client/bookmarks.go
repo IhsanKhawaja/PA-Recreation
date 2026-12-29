@@ -209,16 +209,17 @@ func (a *App) drawMarkNote() {
 	if a.marks.note == "" || left <= 0 {
 		return
 	}
-	const size, y = 18, 56
-	col := selectColor
+	col := armorGood
 	if a.marks.bad {
-		col = warnCol
+		col = armorWarn
 	}
-	fade := float32(min(1, left/0.4))
-	w := rl.MeasureText(a.marks.note, size)
-	x := int32(rl.GetScreenWidth())/2 - w/2
-	rl.DrawRectangle(x-10, y-4, w+20, size+8, rl.Fade(tooltipBG, 0.85*fade))
-	rl.DrawText(a.marks.note, x, y, size, rl.Fade(col, fade))
+	tint := rl.Fade(rl.White, float32(min(1, left/0.4)))
+	size := armorSize(24)
+	w := float64(measureText(a.marks.note, size)) + px(56)
+	r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), px(92), math.Round(w), px(46))
+	armorPlate(r, shapeCut, paintDark, 12, 10, tint)
+	col.A = tint.A
+	textMid(faceBold, a.marks.note, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*47/100, size, col)
 }
 
 // controlName and altName are what this computer's keyboard calls them.

@@ -204,12 +204,12 @@ func (a *App) runLineup() {
 			r := lineupRadius(s.info)
 			p := rl.GetWorldToScreen(vec(mathx.V3(s.x, 0, s.z+r*1.25)), c3)
 			name := s.info.Name
-			w := rl.MeasureText(name, 14)
+			w := measureText(name, 14)
 			y := int32(p.Y) + 4 + int32(s.col%2)*16 // alternate heights so neighbors' names don't overlap
-			rl.DrawText(name, int32(p.X)-w/2+1, y+1, 14, rl.Black)
-			rl.DrawText(name, int32(p.X)-w/2, y, 14, rl.RayWhite)
+			drawText(name, int32(p.X)-w/2+1, y+1, 14, rl.Black)
+			drawText(name, int32(p.X)-w/2, y, 14, rl.RayWhite)
 		}
-		rl.DrawText(fmt.Sprintf("model lineup: %d defs   arrows / middle-drag: orbit   scroll: zoom   esc: quit", len(slots)), 12, 12, 18, rl.RayWhite)
+		drawText(fmt.Sprintf("model lineup: %d defs   arrows / middle-drag: orbit   scroll: zoom   esc: quit", len(slots)), 12, 12, 18, rl.RayWhite)
 		rl.EndDrawing()
 
 		if a.cfg.ScreenshotPath != "" && frameNo >= max(a.cfg.ScreenshotFrames, 2) {

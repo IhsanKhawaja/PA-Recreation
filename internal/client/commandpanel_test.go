@@ -14,27 +14,27 @@ import (
 
 func TestCommandPanelRects(t *testing.T) {
 	for _, sz := range [][2]float64{{1280, 800}, {1920, 1080}, {2560, 1440}} {
-		rs := commandPanelRects(len(commandButtons), sz[0], sz[1])
+		hudK = hudScaleFor(sz[0], sz[1])
+		defer func(k float64) { hudK = k }(2.0 / 3)
+		rs := commandPanelRects(len(commandButtons), sz[0], sz[1], false)
 		if len(rs) != len(commandButtons) {
 			t.Fatalf("%d rects for %d buttons", len(rs), len(commandButtons))
 		}
 		for i, r := range rs {
-			if r.Max.X > sz[0] || r.Min.X < sz[0]/2 || r.Min.Y < 0 || r.Max.Y > hudBottomFor(sz[1]) {
+			if r.Max.X > sz[0] || r.Min.X < sz[0]/2 || r.Min.Y < 0 || r.Max.Y > sz[1]+0.01 {
 				t.Errorf("%v: button %d at %+v is not on the right edge, on screen", sz, i, r)
 			}
-			if i > 0 && r.Min.Y < rs[i-1].Max.Y {
+			if i > 0 && rectsOverlap(r, rs[i-1]) {
 				t.Errorf("%v: buttons %d and %d overlap", sz, i-1, i)
 			}
 		}
 	}
 }
 
-func hudBottomFor(sh float64) float64 { return sh - 40 }
-
 // The panel shows each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P", "C", "D"}
+	want := []string{"Q", "A", "P", "C", "D", "S"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -252,7 +252,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Uber Cannon "}, {selection{2, 4}, "Move Attack Patrol Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Uber Cannon Stop "}, {selection{2, 4}, "Move Attack Patrol Stop Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Stop "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}

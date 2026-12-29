@@ -45,10 +45,12 @@ type mainMenu struct {
 	seedFocus bool
 	action    menuAction
 	ui        setupUI
-	focus     focusRing // the main menu's buttons, for the keyboard
-	design    designer  // designer.go
-	online    onlineUI  // onlinemenu.go
-	notice    string    // setup: why the match can't start
+	focus     focusRing  // the main menu's buttons, for the keyboard
+	design    designer   // designer.go
+	online    onlineUI   // onlinemenu.go
+	notice    string     // setup: why the match can't start
+	planetMap menuMap    // projection.go
+	lit       [4]float32 // how bright each entry of the main menu is, 0..1
 }
 
 // top is the screen showing (mmOff when the menu is closed).
@@ -257,7 +259,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	add()
 	a.restartReq = false
 	a.pause.screen, a.pause.capture = menuClosed, ActNone
-	a.acc = 0
+	a.acc, a.hudIn, a.hudLow = 0, 0, 0
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.marks = bookmarks{}
@@ -276,27 +278,20 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 
 // menuButton draws a button and records act when it is clicked.
 func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused bool) bool {
-	r := rl.NewRectangle(float32(x), float32(y), float32(w), float32(h))
-	hot := rl.CheckCollisionPointRec(rl.GetMousePosition(), r)
-	bg := rl.NewColor(20, 26, 44, 220)
-	if hot {
-		bg = rl.NewColor(50, 70, 120, 235)
-	}
-	rl.DrawRectangleRec(r, bg)
-	rl.DrawRectangleLinesEx(r, 1, wBorderFor(focused))
-	rl.DrawText(label, x+w/2-rl.MeasureText(label, 22)/2, y+h/2-11, 22, rl.RayWhite)
-	clicked := hot && rl.IsMouseButtonPressed(rl.MouseButtonLeft)
+	b := Button{R: wRect{float32(x), float32(y), float32(w), float32(h)}, Label: label}
+	drawButtonW(&b, focused)
+	clicked := wHot(b.R) && rl.IsMouseButtonPressed(rl.MouseButtonLeft)
 	if clicked && act != maNone {
 		a.menu.action = act
 	}
 	return clicked
 }
 
-// mainButtons are the main menu's buttons, top to bottom.
+// mainButtons are the main menu's entries, top to bottom.
 var mainButtons = []struct {
-	label string
-	act   menuAction
-}{{"Play", maPlay}, {"Multiplayer", maOnline}, {"Settings", maSettings}, {"Quit", maQuit}}
+	label, note string
+	act         menuAction
+}{{"Play", "Against the computer", maPlay}, {"Multiplayer", "With friends, by join code", maOnline}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.
@@ -324,26 +319,26 @@ func (a *App) drawMainMenu() {
 		return // Settings is drawn by drawPauseMenu
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	cx := sw / 2
 	if a.menu.top() == mmDesign {
 		a.drawDesigner(sw, sh) // designerdraw.go
 		return
 	}
-	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 70))
-	title := "ORBITFALL"
-	rl.DrawText(title, cx-rl.MeasureText(title, 80)/2, sh/5, 80, rl.NewColor(230, 236, 255, 255))
-	bw, bh := int32(280), int32(48)
-	y := sh/5 + 140
 	if a.menu.top() == mmMain {
-		if act := a.menu.mainKeys(readWInput()); act != maNone {
-			a.menu.action = act
+		act := a.menu.mainKeys(readWInput())
+		if hit := a.drawMainScreen(); hit != maNone {
+			act = hit
 		}
-		for i, b := range mainButtons {
-			a.menuButton(cx-bw/2, y, bw, bh, b.label, b.act, a.menu.focus.Cur == i)
-			y += bh + 14
+		if act != maNone {
+			a.menu.action = act
 		}
 		return
 	}
+	a.drawMenuMap(a.menuDisc())
+	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 6, 9, 150))
+	k := hudScaleFor(float64(sw), float64(sh))
+	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby"}[a.menu.top()]
+	size := int32(54 * k)
+	glowText(faceWide, head, sw/2-faceWidth(faceWide, head, size)/2, sh/5-int32(26*k), size, lightText, rl.Fade(lightCol, 0.5), max(int32(12*k), 4))
 	switch a.menu.top() {
 	case mmOnline:
 		a.drawOnlineScreen(sw, sh)

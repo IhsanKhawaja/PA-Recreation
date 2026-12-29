@@ -172,7 +172,7 @@ func (v *unitView) describe() string {
 	if name == "" {
 		name = string(v.state.Def)
 	}
-	return fmt.Sprintf("unit %d  %s  player %d  hp %.0f/%.0f", v.state.ID, name, v.state.Owner, v.state.Health, v.state.MaxHealth)
+	return fmt.Sprintf("%s   %s   %.0f / %.0f", name, playerName(v.state.Owner), v.state.Health, v.state.MaxHealth)
 }
 
 // tinyModelFrac is how small a model may be, as a fraction of the strategic

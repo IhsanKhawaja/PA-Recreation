@@ -1,6 +1,9 @@
 package client
 
 import (
+	"math"
+	"strings"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -64,12 +67,24 @@ func (a *App) alertUnder(p screenPt) (alert, bool) {
 	return alert{}, false
 }
 
-// drawAlerts draws the banners stacked at the top center, newest at the top
-// and fading out over their last second. A click on one goes there.
+// alertWords splits an alert into what it is about and what happened.
+func alertWords(text string) (who, what string) {
+	for _, end := range []string{" under attack", " lost"} {
+		if w, ok := strings.CutSuffix(text, end); ok {
+			return w, strings.TrimSpace(end)
+		}
+	}
+	if head, tail, ok := strings.Cut(text, ": "); ok {
+		return tail, head
+	}
+	return text, ""
+}
+
+// drawAlerts draws the alerts as warning plates with a beacon, down the left
+// edge, where they cover no fight: the newest on top, fading out over their last
+// second. A click on one goes there.
 func (a *App) drawAlerts() {
-	const size, pad, gap, y0 = 18, 8, 4, 84
-	w := rl.GetScreenWidth()
-	y := int32(y0)
+	y := px(132)
 	a.alertBoxes = a.alertBoxes[:0]
 	mouse := mousePt()
 	for n := len(a.alerts.active) - 1; n >= 0; n-- {
@@ -79,18 +94,38 @@ func (a *App) drawAlerts() {
 		if left := float64(alertLife) - float64(age); left < 20 {
 			fade = max(0, left/20)
 		}
-		tw := rl.MeasureText(al.Text, size)
-		bw, bh := tw+2*pad+10, int32(size+2*pad)
-		x := (int32(w) - bw) / 2
-		box := screenRect{Min: screenPt{float64(x), float64(y)}, Max: screenPt{float64(x + bw), float64(y + bh)}}
+		who, what := alertWords(al.Text)
+		who = strings.ToUpper(who)
+		size := armorSize(28)
+		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, armorSize(23))), px(230))
+		box := boxAt(0, y, math.Ceil((px(94)+tw+px(44))/8)*8, px(76))
 		a.alertBoxes = append(a.alertBoxes, alertBox{box, al})
-		back := rl.NewColor(15, 18, 24, 255)
+		p := paintDark
 		if al.Body != 0 && box.contains(mouse) {
-			back = rl.NewColor(50, 60, 80, 255)
+			p = paintSteel
 		}
-		rl.DrawRectangle(x, y, bw, bh, rl.Fade(back, float32(0.82*fade)))
-		rl.DrawRectangle(x, y, 5, bh, rl.Fade(alertColor[al.Kind], float32(fade)))
-		rl.DrawText(al.Text, x+pad+10, y+pad, size, rl.Fade(rl.RayWhite, float32(fade)))
-		y += bh + gap
+		see := rl.Fade(rl.White, float32(fade))
+		col := rl.Fade(alertColor[al.Kind], float32(fade))
+		armorPlate(boxAt(-px(10), y, box.Max.X+px(10), px(76)), shapeRight, p, 26, 12, see)
+		c := rl.NewVector2(float32(px(48)), float32(y+px(38)))
+		beat := float32(0.75 + 0.25*math.Cos(float64(age)*0.5)) // the beacon turns
+		glowDot(c, float32(px(84)), rl.Fade(col, 0.55*beat*float32(fade)))
+		rl.DrawCircleV(c, float32(px(24)), rl.Fade(rl.NewColor(18, 21, 25, 255), float32(fade)))
+		rl.DrawCircleV(c, float32(px(18)), col)
+		glowDot(rl.NewVector2(c.X-float32(px(5)), c.Y-float32(px(6))), float32(px(15)), rl.Fade(rl.White, 0.9*beat*float32(fade)))
+		x := px(94)
+		if what == "" {
+			stamp(faceBold, who, x, y+px(39), 28, see, alignLeft)
+		} else {
+			stamp(faceBold, who, x, y+px(27), 28, see, alignLeft)
+			stamp(faceBody, strings.ToUpper(what[:1])+what[1:], x, y+px(54), 23, rl.Fade(mixColor(alertColor[al.Kind], rl.White, 0.35), float32(fade)), alignLeft)
+		}
+		y += px(88)
 	}
+}
+
+// mixColor is a, t of the way to b.
+func mixColor(a, b rl.Color, t float64) rl.Color {
+	m := mix3([3]float64{float64(a.R), float64(a.G), float64(a.B)}, [3]float64{float64(b.R), float64(b.G), float64(b.B)}, t)
+	return rl.NewColor(uint8(m[0]), uint8(m[1]), uint8(m[2]), a.A)
 }

@@ -6,6 +6,7 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // hoveredTile is the def whose build-menu or factory tile is under the
@@ -26,42 +27,68 @@ func (a *App) hoveredTile() (d protocol.DefInfo, r screenRect, rate float64, ok 
 	return protocol.DefInfo{}, screenRect{}, 0, false
 }
 
-// drawTile draws one icon tile: the def's cached icon (U4's iconSet), its
-// hotkey top-left, a count badge (queued items) top-right, and a cost strip
-// along the bottom (red where stored resources fall short). A progress bar
-// for producing factories runs along the very bottom.
-func (a *App) drawTile(r screenRect, bg rl.Color, d protocol.DefInfo, count int, progress []float64, metal, energy float64) {
-	x, y, w, h := int32(r.Min.X), int32(r.Min.Y), int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
-	rl.DrawRectangle(x, y, w, h, bg)
-	if !a.drawTileIcon(d.ID, r, 8) { // I1: 2D icon
+// tileLook is how a tile stands out.
+type tileLook struct {
+	hover bool
+	on    bool // being placed, or in the queue
+}
 
-		rl.DrawText(fitText(d.Name, 12, w-6), x+3, y+4, 12, rl.RayWhite)
+// drawTile draws one tile: the unit's picture in a well, its hotkey top left, a
+// count badge (queued items) top right, and its cost below (red where stored
+// resources fall short). A progress bar per producing factory runs along the
+// foot of the well.
+func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count int, progress []float64, metal, energy float64) {
+	p := paintDark
+	switch {
+	case look.on:
+		p = paintHot
+	case look.hover:
+		p = paintSteel
 	}
-	rl.DrawRectangleLines(x, y, w, h, rl.NewColor(90, 100, 130, 255))
+	armorPlate(r, shapeCut, p, 8, 4, rl.White)
+	in := px(5)
+	well := screenRect{Min: screenPt{r.Min.X + in, r.Min.Y + in}, Max: screenPt{r.Max.X - in, r.Min.Y + in + px(66)}}
+	armorWell(well, look.on || look.hover)
+	size := well.Max.Y - well.Min.Y
+	pic := boxAt((well.Min.X+well.Max.X-size)/2, well.Min.Y, size, size)
+	if !a.drawTileIcon(d.ID, pic) {
+		stamp(faceBody, fitFace(faceBody, d.Name, armorSize(15), int32(well.Max.X-well.Min.X)-4), (r.Min.X+r.Max.X)/2, (well.Min.Y+well.Max.Y)/2, 15, armorText, alignMid)
+	}
 	if k := hotkeyLabel(d); k != "" {
-		rl.DrawRectangle(x+1, y+1, 16, 16, rl.NewColor(10, 14, 24, 190))
-		rl.DrawText(k, x+4, y+2, 14, rl.White)
-	}
-	mShort, eShort := shortOf(d, metal, energy)
-	mc, ec := metalCol, energyCol
-	if mShort {
-		mc = warnCol
-	}
-	if eShort {
-		ec = warnCol
-	}
-	const ch = 12
-	rl.DrawRectangle(x+1, y+h-ch-6, w-2, ch, rl.NewColor(10, 14, 24, 190))
-	rl.DrawText(fmt.Sprintf("%.0f", d.Cost.Metal), x+3, y+h-ch-5, 10, mc)
-	if d.Cost.Energy > 0 { // items cost metal only (E2); energy is the builder's drain
-		e := fmt.Sprintf("%.0f", d.Cost.Energy)
-		rl.DrawText(e, x+w-rl.MeasureText(e, 10)-3, y+h-ch-5, 10, ec)
+		shadowText(faceBold, k, int32(well.Min.X+px(5)), int32(well.Min.Y+px(4)), armorSize(21), rl.White)
 	}
 	if count > 0 {
-		s := fmt.Sprintf("x%d", count)
-		cw := rl.MeasureText(s, 16)
-		rl.DrawRectangle(x+w-cw-6, y+1, cw+5, 18, rl.NewColor(10, 14, 24, 200))
-		rl.DrawText(s, x+w-cw-4, y+2, 16, selectColor)
+		s := fmt.Sprintf("×%d", count)
+		n := armorSize(22)
+		w := float64(faceWidth(faceBold, s, n)) + px(10)
+		b := boxAt(well.Max.X-w, well.Min.Y, w, px(25))
+		rl.DrawRectangleRec(rl.NewRectangle(float32(b.Min.X), float32(b.Min.Y), float32(w), float32(b.Max.Y-b.Min.Y)), rl.NewColor(6, 9, 13, 205))
+		stamp(faceBold, s, b.Min.X+px(5), (b.Min.Y+b.Max.Y)/2, 22, rl.White, alignLeft)
 	}
-	drawProgress(r, progress)
+	mShort, eShort := shortOf(d, metal, energy)
+	cost := func(v float64, x float64, short bool, col rl.Color, al align) {
+		if short {
+			col = armorWarn
+		}
+		stamp(faceBold, fmt.Sprintf("%.0f", v), x, r.Max.Y-px(15), 21, col, al)
+	}
+	if d.Cost.Energy > 0 { // items cost metal only (E2); energy is the builder's drain
+		cost(d.Cost.Metal, r.Min.X+px(7), mShort, armorText, alignLeft)
+		cost(d.Cost.Energy, r.Max.X-px(7), eShort, energyHue, alignRight)
+	} else {
+		cost(d.Cost.Metal, (r.Min.X+r.Max.X)/2, mShort, armorText, alignMid)
+	}
+	drawProgress(well, progress)
+}
+
+// drawProgress draws production progress bars (each 0..1) along the foot of r:
+// one segment per factory producing the tile's item, side by side.
+func drawProgress(r screenRect, ps []float64) {
+	h := float32(max(px(7), 4))
+	for _, s := range progressSegments(r.Min.X+2, r.Max.X-2, len(ps)) {
+		y := float32(r.Max.Y) - h - 1
+		w := float32(s.x1 - s.x0)
+		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0), y, w, h), rl.NewColor(5, 8, 12, 235))
+		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0)+1, y+1, (w-2)*float32(mathx.Clamp(ps[s.i], 0, 1)), h-2), armorAmber)
+	}
 }

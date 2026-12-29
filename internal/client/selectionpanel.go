@@ -1,16 +1,19 @@
 package client
 
 import (
+	"cmp"
+	"math"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Selection panel (U4). Pure (no raylib calls); selectionpaneldraw.go
 // renders the icons and draws it.
 //
 // The panel sits at the bottom center of the screen, between the build menu
-// (bottom-left) and the factory panel (bottom-right). It shows one box per
+// (bottom-left) and the factory and order panels (bottom-right). It shows one box per
 // unit type in the selection, in selection order (compareSelectionOrder:
 // commander, builders, combat units, structures), each with that type's icon
 // and a count in its bottom-right corner. Clicking a box narrows the
@@ -66,36 +69,63 @@ func removeGroup(sel selection, g selGroup) selection {
 	return out
 }
 
-// Selection panel layout, in pixels.
+// Selection panel layout, in design pixels.
 const (
-	selBox    = 60.0 // box side
-	selGap    = 6.0  // between boxes
-	selMargin = 12.0 // screen edge to the side panels, and side panels to the selection panel
+	selBoxW     = 176.0 // a box's width while there is room, and the least it has
+	selBoxLeast = 66.0
+	selBoxH     = 132.0 // its height in one row, and in several
+	selBoxLow   = 92.0
+	selGap      = 9.0
 )
 
 // selectionPanelRects lays out n boxes centered horizontally on a screen
-// screenW wide, in the gap between the build menu column (x = selMargin,
-// panelWidth wide) and the factory panel column (the same at the right
-// edge), with the last row's bottom edge at bottom. When more boxes than fit
-// in one row, rows wrap upward: the first row is the top one, so the boxes
-// read left to right, top to bottom.
+// screenW wide, between the build menu's plate at the left edge and the factory
+// or order plate at the right one, with the last row's bottom edge at bottom.
+// Boxes get narrower as there are more of them. When more than fit in one row,
+// rows wrap upward: the first row is the top one, so the boxes read left to
+// right, top to bottom.
 func selectionPanelRects(n int, screenW, bottom float64) []screenRect {
 	if n <= 0 {
 		return nil
 	}
-	side := selMargin + panelWidth + selMargin
-	avail := screenW - 2*side
-	perRow := max(1, int((avail+selGap)/(selBox+selGap)))
+	gap := px(selGap)
+	avail := screenW - 2*(podWidth()+px(28))
+	perRow := max(1, int((avail+gap)/(px(selBoxLeast)+gap)))
 	rows := (n + perRow - 1) / perRow
-	top := bottom - float64(rows)*selBox - float64(rows-1)*selGap
+	w := mathx.Clamp(math.Floor((avail+gap)/float64(min(n, perRow))-gap), px(selBoxLeast), px(selBoxW))
+	h := px(selBoxH)
+	if rows > 1 {
+		h = px(selBoxLow)
+	}
+	top := bottom - float64(rows)*h - float64(rows-1)*gap
 	out := make([]screenRect, n)
 	for i := range out {
 		row, col := i/perRow, i%perRow
 		inRow := min(perRow, n-row*perRow)
-		width := float64(inRow)*selBox + float64(inRow-1)*selGap
-		x := screenW/2 - width/2 + float64(col)*(selBox+selGap)
-		y := top + float64(row)*(selBox+selGap)
-		out[i] = screenRect{Min: screenPt{x, y}, Max: screenPt{x + selBox, y + selBox}}
+		width := float64(inRow)*w + float64(inRow-1)*gap
+		out[i] = boxAt(screenW/2-width/2+float64(col)*(w+gap), top+float64(row)*(h+gap), w, h)
+	}
+	return out
+}
+
+// groupHealth is each group's health, 0..1: what its units have of what they
+// had when whole.
+func groupHealth(groups []selGroup, units []protocol.UnitState, out []float64) []float64 {
+	out = out[:0]
+	for _, g := range groups {
+		have, whole, j := 0.0, 0.0, 0
+		for _, id := range g.ids {
+			k, ok := slices.BinarySearchFunc(units[j:], id, func(u protocol.UnitState, id protocol.EntityID) int { return cmp.Compare(u.ID, id) })
+			j += k
+			if ok {
+				have += units[j].Health
+				whole += units[j].MaxHealth
+			}
+		}
+		if whole <= 0 {
+			whole = 1
+		}
+		out = append(out, mathx.Clamp(have/whole, 0, 1))
 	}
 	return out
 }

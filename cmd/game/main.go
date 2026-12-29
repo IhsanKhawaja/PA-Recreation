@@ -267,7 +267,7 @@ func main() {
 		w, _, td := newGame(*seed, false, *moon, *sun)
 		return bothAI(w, td), td
 	}
-	menu := !menuSkipped() || *demoMenu != "" // demomenu.go
+	menu := !menuSkipped() || *demoMenu != "" || *demoTour // demomenu.go, demotour.go
 	if menu {
 		view, terrain = menuBattle()
 	}
@@ -283,8 +283,9 @@ func main() {
 	if *hordeKind != "" {
 		view = stageHorde(world, terrain, *fog) // demohorde.go
 	}
+	winW, winH := openSize() // demosize.go
 	cfg := client.Config{
-		Width: 1280, Height: 800, Title: "Orbitfall", TickRate: sim.TickRate,
+		Width: winW, Height: winH, Title: "Orbitfall", TickRate: sim.TickRate,
 		ScreenshotPath: *shot, ScreenshotFrames: *frames, Audio: *shot == "" && !*mute, CamYaw: *yaw, CamPitch: *pitch, CamDist: *dist, CamTilt: *tilt, FakeUnits: *fake,
 		Focus:      protocol.BodyID(*focus),
 		SystemView: *demoSys, DemoCam: *demoCam, DemoSunAngle: *demoSunF,
@@ -340,7 +341,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "meeting-point", "online-interval", "online-autoplay":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "window", "meeting-point", "online-interval", "online-autoplay":
 		default:
 			skip = true
 		}

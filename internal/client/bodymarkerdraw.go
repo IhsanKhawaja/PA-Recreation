@@ -33,7 +33,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		}
 		const size = 16
 		text := bodyMarkerText(bodyLabel(b.ID, a.curr), cam.Pos.Dist(pos), b.Radius)
-		pt, label := placeMarker(pt, ang, float64(rl.MeasureText(text, size)), size, w, h, taken)
+		pt, label := placeMarker(pt, ang, float64(measureText(text, size)), size, w, h, taken)
 		taken = append(taken, label, squareAt(pt, 14))
 		d := mathx.V3(math.Cos(ang), math.Sin(ang), 0)
 		at := func(along, across float64) rl.Vector2 {
@@ -42,6 +42,6 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		tip, l, r := at(14, 0), at(-6, 9), at(-6, -9)
 		rl.DrawTriangle(tip, l, r, bodyMarkerCol) // one winding is culled; draw both
 		rl.DrawTriangle(tip, r, l, bodyMarkerCol)
-		rl.DrawText(text, int32(label.Min.X), int32(label.Min.Y), size, bodyMarkerCol)
+		shadowText(faceBody, text, int32(label.Min.X), int32(label.Min.Y), size, bodyMarkerCol)
 	}
 }

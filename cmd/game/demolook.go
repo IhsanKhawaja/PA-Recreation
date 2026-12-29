@@ -40,6 +40,7 @@ func setupLook(cfg *client.Config) {
 	}
 	cfg.Look, cfg.LookScale, cfg.LookShot = *lookFlag, *lookScale, *lookScene
 	cfg.RecordFrom = *lookFrom
+	cfg.DemoTour = *demoTour
 	cfg.DemoMatch = *lookMatch > 0
 	if *lookQual != "" {
 		cfg.DemoQuality = strings.Split(*lookQual, ",")

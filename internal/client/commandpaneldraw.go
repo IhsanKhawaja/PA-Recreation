@@ -11,45 +11,60 @@ import (
 
 // Command panel and patrol drag: the raylib side of commandpanel.go (G14).
 
-// layoutCommandPanel places the command panel for this frame's selection.
-func (a *App) layoutCommandPanel() {
+// layoutCommandPanel places the order buttons for this frame's selection, the
+// last row ending at bottom. Above a factory's panel they are lower.
+func (a *App) layoutCommandPanel(bottom float64) {
 	in := &a.input
-	in.cmdRows = in.cmdRows[:0]
 	in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
-	in.cmdRows = append(in.cmdRows, commandPanelRects(len(in.cmdButtons), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))...)
+	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	low := len(in.factoryRows) > 0
+	in.cmdRows = append(in.cmdRows[:0], commandPanelRects(len(in.cmdButtons), sw, bottom, low)...)
+	if len(in.cmdRows) == 0 {
+		return
+	}
+	pod := screenRect{Min: screenPt{sw - podWidth(), in.cmdRows[0].Min.Y - px(32)}, Max: screenPt{sw + px(10), sh + px(12)}}
+	if low {
+		pod.Max.Y = bottom + px(14)
+	}
+	in.cmdPod = pod
+	in.pods = append(in.pods, pod)
 }
 
-// drawCommandPanel draws the Move / Attack / Patrol buttons with their
-// hotkeys; the armed mode's button is highlighted (2D pass).
+// drawCommandPanel draws the orders as push buttons with their hotkeys and a
+// lamp in the order's color; the armed mode's button is lit (2D pass).
 func (a *App) drawCommandPanel() {
 	in := &a.input
 	if len(in.cmdRows) == 0 {
 		return
 	}
+	pod := in.cmdPod
+	armorPlate(pod, shapeLeft, paintSteel, 46, 16, rl.White)
+	armorHazard(boxAt(pod.Min.X+px(62), pod.Min.Y+px(11), px(340), px(10)))
+	armorBolt(pod.Min.X+px(20), pod.Min.Y+px(58))
+	armorBolt(pod.Max.X-px(26), pod.Min.Y+px(17))
 	mouse := mousePt()
 	for i, r := range in.cmdRows {
 		b := in.cmdButtons[i]
-		x, y := int32(r.Min.X), int32(r.Min.Y)
-		w, h := int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
-		bg := panelBG
+		x, w, h := (r.Min.X+r.Max.X)/2, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+		p, col := paintDark, armorDim
 		switch {
 		case b.on || b.mode != modeNone && in.mode() == b.mode:
-			bg = panelActive
+			p, col = paintHot, rl.White
 		case r.contains(mouse):
-			bg = panelHover
+			p, col = paintSteel, rl.White
 		}
-		rl.DrawRectangle(x, y, w, h, bg)
-		stripe := modeColor(b.mode)
+		lamp := modeColor(b.mode)
 		if b.on {
-			stripe = selectColor
+			lamp = selectColor
 		}
-		rl.DrawRectangle(x, y, 4, h, stripe)
-		rl.DrawText(b.label, x+14, y+(h-18)/2, 18, rl.RayWhite)
-		if k := buttonHotkey(b, a.keys); k != "" {
-			kw := rl.MeasureText(k, 16)
-			rl.DrawRectangleLines(x+w-kw-16, y+(h-22)/2, kw+10, 22, textDim)
-			rl.DrawText(k, x+w-kw-11, y+(h-16)/2, 16, textDim)
+		armorPlate(r, shapeCut, p, 12, 6, rl.White)
+		armorLamp(boxAt(r.Min.X+px(14), r.Min.Y+px(12), w-px(28), math.Max(3, px(8))), lamp)
+		key, label := 50.0, r.Max.Y-px(24)
+		if h < px(120) {
+			key, label = 34, r.Max.Y-px(17)
 		}
+		stamp(faceBold, fitFace(faceBold, buttonHotkey(b, a.keys), armorSize(key), int32(w-px(16))), x, (r.Min.Y+px(20)+label-px(10))/2, key, rl.White, alignMid)
+		stamp(faceBody, fitFace(faceBody, b.label, armorSize(22), int32(w-px(10))), x, label, 22, col, alignMid)
 	}
 }
 
@@ -67,7 +82,7 @@ func modeColor(m orderMode) rl.Color {
 	case modeSpecial:
 		return orderSpecialColor
 	}
-	return textDim
+	return rl.NewColor(213, 219, 226, 255)
 }
 
 // modeClick handles a left click on the world while an order mode is armed:

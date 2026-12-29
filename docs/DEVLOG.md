@@ -1709,3 +1709,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Playing a match with a real pointer and keyboard found what no test had. The same scripted hand then tried every fix in the running game.
 - **What went wrong:** The order for a taken spot had been refused in silence because the sim knows what the player can't see. Refusing it out loud would have been worse: anybody could find the enemy's extractors by ordering builders onto every spot. So the builder walks there now and finds out for itself. The first key for repeating was O, which looks like a zero in our font, right beside the new number keys. The free camera over the poles (CAM3) was wanted once, so it is still there as a setting.
 - **How I steered / corrected the agent:** Ihsan picked these four from the list of problems, chose the keys for the camera, and added unit groups.
+
+## 2026-12-28 23:00 — A sci-fi interface
+- **Session/branch:** client/sci-fi-interface (cloud thread)
+- **What was built:** A new look for every screen. The menus are drawn with light around the planet; the match screen is armor plate. Two free fonts replace raylib's pixel font. The plates are made in code, so there are no picture files.
+- **What worked:** Four drawn designs first, then building only the one that was picked. Comparing each screen of the running game with its design found most mistakes. The planet's own terrain data gave the map on the menu, so it always matches the planet behind it.
+- **What went wrong:** The first map was drawn into a texture and kept, but the planet turns, so it would have been made again every frame; now the lines are kept and only projected. Lines that ended behind the planet ran to the corner of the screen. The end screen used the size of a small window, because only the panels set it.
+- **How I steered / corrected the agent:** Ihsan asked for pictures of a few styles before any code and chose armor plate for matches with the hologram's menus.

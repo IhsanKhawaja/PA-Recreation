@@ -87,28 +87,10 @@ func placeMarker(pt screenPt, angle, tw, size, w, h float64, taken []screenRect)
 	return pt, label(pt)
 }
 
-// panels is where the build, factory, selection and command panels are, with
-// their titles.
+// panels is where the build, factory, selection and order panels are, with
+// their tabs.
 func (in *inputState) panels() []screenRect {
-	var out []screenRect
-	for _, p := range []struct {
-		rows  []screenRect
-		title float64
-		w     float64 // at least this wide: the factory panel's header is wider than its tiles
-	}{{in.buildRows, 24, 0}, {in.tabRows, 24, 0}, {in.factoryRows, 80, panelWidth}, {in.selRows, 0, 0}, {in.cmdRows, 0, 0}} {
-		if len(p.rows) == 0 {
-			continue
-		}
-		all := p.rows[0]
-		for _, r := range p.rows[1:] {
-			all.Min = screenPt{math.Min(all.Min.X, r.Min.X), math.Min(all.Min.Y, r.Min.Y)}
-			all.Max = screenPt{math.Max(all.Max.X, r.Max.X), math.Max(all.Max.Y, r.Max.Y)}
-		}
-		all.Min.Y -= p.title
-		all.Max.X = math.Max(all.Max.X, all.Min.X+p.w)
-		out = append(out, all)
-	}
-	return out
+	return append(append([]screenRect{}, in.pods...), in.tabRows...)
 }
 
 // bodyMarkerText is the label next to an off-screen body's arrow: its name
