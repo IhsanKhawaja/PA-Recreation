@@ -82,7 +82,7 @@ func TestSpawnEffectsSkipsHidden(t *testing.T) {
 		Projectiles: []protocol.ProjectileState{{ID: 1, Owner: 2, Body: 1, Pos: mathx.V3(500, 0, 0)}},
 	}
 	hidden := func(_ protocol.BodyID, pos mathx.Vec3, _ protocol.PlayerID) bool { return pos.X > 0 }
-	fx := spawnEffectsSeen(prev, protocol.Snapshot{}, nil, flatGround, hidden, nil)
+	fx := spawnEffectsSeen(prev, protocol.Snapshot{}, nil, flatGround, hidden, nil, nil, nil)
 	if len(fx) != 1 || !fx[0].death {
 		t.Fatalf("want one death flash (the unit that died in sight), got %+v", fx)
 	}

@@ -73,7 +73,7 @@ type lookMesh struct {
 type lookShader struct {
 	rl.Shader
 	mat borrowedMaterial
-	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, direct,
+	camPos, sunPos, sunRadius, planetPos, occ, occN, ambient, moonshine, direct,
 	vp0, vp1, shadowInfo, time,
 	lampAt, lampCol, lampN int32
 }
@@ -261,7 +261,7 @@ func newLookShader(vs, fs string) (lookShader, error) {
 func wrapLookShader(sh rl.Shader) lookShader {
 	loc := func(n string) int32 { return rl.GetShaderLocation(sh, n) }
 	s := lookShader{Shader: sh, camPos: loc("camPos"), sunPos: loc("sunPos"), sunRadius: loc("sunRadius"), planetPos: loc("planetPos"),
-		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), direct: loc("direct"),
+		occ: loc("occluders"), occN: loc("occluderCount"), ambient: loc("ambient"), moonshine: loc("moonshine"), direct: loc("direct"),
 		vp0: loc("shadowVP0"), vp1: loc("shadowVP1"), shadowInfo: loc("shadowInfo"), time: loc("time"),
 		lampAt: loc("lampAt"), lampCol: loc("lampCol"), lampN: loc("lampN")}
 	s.mat = newBorrowedMaterial(sh)
@@ -551,7 +551,12 @@ func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
 		f(s.sunRadius, float32(sunRadius(a.curr)))
 		f(s.planetPos, v3f(planet)...)
 		f(s.occN, float32(n))
-		f(s.ambient, float32(ambientUnits))
+		f(s.ambient, ambientLook)
+		if s == &r.unit {
+			f(s.moonshine, moonUnits, 0) // an army's color has to show
+		} else {
+			f(s.moonshine, moonGround, moonPale)
+		}
 		f(s.direct, direct)
 		f(s.time, float32(r.clock))
 		if s.occ >= 0 {
@@ -894,6 +899,7 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 // skip runs a frame's effects without drawing it.
 func (r *lookRenderer) skip(a *App, alpha float64) {
 	a.combat.shots = interpolateProjectiles(a.prev.Projectiles, a.curr.Projectiles, alpha, a.ground, a.unitLocal, a.combat.shots[:0])
+	a.lowerShots(a.combat.shots)
 	a.crossBodies(a.combat.shots, alpha)
 	r.updateFlora(a, alpha, a.frameDt)
 	r.fx.prepare(a, r, a.frameDt, alpha)

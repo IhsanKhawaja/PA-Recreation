@@ -91,6 +91,30 @@ func TestPlaceTooltipClamps(t *testing.T) {
 	}
 }
 
+func TestTipSpotAvoidsUnits(t *testing.T) {
+	const sw, sh, w, h = 1280.0, 800.0, 320.0, 250.0
+	tile := screenRect{Min: screenPt{70, 660}, Max: screenPt{120, 720}}
+	pod := screenRect{Min: screenPt{-10, 570}, Max: screenPt{300, 812}}
+	army := func(x0, y0 float64) (us []projectedUnit) {
+		for i := range 20 {
+			us = append(us, projectedUnit{Screen: screenPt{x0 + float64(i%5)*30, y0 + float64(i/5)*30}, Radius: 10, Visible: true})
+		}
+		return us
+	}
+	if r := tipSpot(tile, pod, w, h, sw, sh, func(r screenRect) int { return 0 }); r != placeTooltip(tile, w, h, sw, sh) {
+		t.Errorf("nothing in the way, but it moved: %+v", r)
+	}
+	for name, us := range map[string][]projectedUnit{"above the menu": army(60, 350), "beside the menu": army(350, 600), "both": append(army(60, 350), army(400, 650)...)} {
+		r := tipSpot(tile, pod, w, h, sw, sh, func(r screenRect) int { return unitsIn(us, r) })
+		if n := unitsIn(us, r); n > 0 {
+			t.Errorf("%s: hides %d units at %+v", name, n, r)
+		}
+		if r.overlaps(tile) || r.Min.X < 0 || r.Min.Y < 0 || r.Max.X > sw || r.Max.Y > sh {
+			t.Errorf("%s: over its tile or off the screen: %+v", name, r)
+		}
+	}
+}
+
 // approxMeasure stands in for rl.MeasureText (which needs a window): about
 // 0.6 em per character, close to raylib's default font.
 func approxMeasure(s string, size int32) int32 { return int32(len(s)) * size * 6 / 10 }
