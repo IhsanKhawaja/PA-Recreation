@@ -40,6 +40,7 @@ type Unit struct {
 
 	Orders []Order          // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID // factory build queue, front is in production
+	repeat bool             // factory: what it finishes goes to the back of Queue again (CmdRepeat)
 	Ammo   int              // launchers: missiles ready to fire (nuke.go)
 	Loaded protocol.DefID   // and which kind they are
 
@@ -280,8 +281,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if !mobile || !slices.Contains(u.Def.Builds, c.Def) {
 			return
 		}
-		site, _, ok := w.placement(u.Owner, defs.Get(c.Def), c.Body, c.Pos)
-		if !ok || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
+		// A structure in the way that the owner can't know of doesn't count yet:
+		// the builder finds it when it gets there (updateBuildOrder).
+		site, _, fit := w.placement(u.Owner, defs.Get(c.Def), c.Body, c.Pos)
+		if fit == siteBlocked || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return
 		}
 		u.addOrder(Order{Kind: OrderBuild, Body: c.Body, Pos: site, Def: c.Def}, c.Append)
@@ -304,6 +307,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 				u.Queue = slices.Delete(u.Queue, i, i+1)
 				n--
 			}
+		}
+	case protocol.CmdRepeat:
+		if u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 {
+			u.repeat = c.Count > 0
 		}
 	case protocol.CmdTransfer:
 		w.startTransfer(u, c) // transfer.go

@@ -91,6 +91,16 @@ func (w *World) ghostStates(viewer protocol.PlayerID) []protocol.GhostState {
 	return out
 }
 
+// remembers reports whether viewer's team has seen structure id and doesn't
+// know it to be gone.
+func (w *World) remembers(viewer protocol.PlayerID, id protocol.EntityID) bool {
+	if viewer == 0 || int(viewer) > len(w.ghosts) {
+		return false
+	}
+	_, found := slices.BinarySearchFunc(w.ghosts[viewer-1], id, func(g ghost, id protocol.EntityID) int { return cmp.Compare(g.st.ID, id) })
+	return found
+}
+
 // hashGhosts feeds every team's memory into Hash.
 func (w *World) hashGhosts(u64 func(uint64), f64 func(float64), vec func(mathx.Vec3)) {
 	for _, mem := range w.ghosts {
