@@ -21,8 +21,8 @@ import (
 
 func openTestDesigner(dir string) *designer {
 	d := &designer{}
-	d.open(planetspec.Default(), dir)
-	d.layout(800)
+	d.open(planetspec.Default().System(), dir)
+	d.layout(1280, 800)
 	return d
 }
 
@@ -50,8 +50,11 @@ func clickAt(r wRect) wInput {
 // the tab order; the panel and the longest list fit the smallest window.
 func TestDesignerLayout(t *testing.T) {
 	d := openTestDesigner("")
-	l := d.layout(800)
-	rects := []wRect{d.saved.R, d.delete.R, d.name, d.seed, d.random.R, d.save.R, d.back.R, d.use.R}
+	l := d.layout(1280, 800)
+	rects := []wRect{d.saved.R, d.delete.R, d.name, d.remove.R, d.seed, d.random.R, d.save.R, d.back.R, d.use.R}
+	for _, b := range d.bodies {
+		rects = append(rects, b.R)
+	}
 	for _, s := range d.slider {
 		rects = append(rects, s.R)
 	}
@@ -68,6 +71,9 @@ func TestDesignerLayout(t *testing.T) {
 			}
 		}
 	}
+	if l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
+		t.Errorf("the map is at %+v", l.orbits)
+	}
 	if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {
 		t.Errorf("the panel doesn't fit: %+v", l.panel)
 	}
@@ -78,32 +84,48 @@ func TestDesignerLayout(t *testing.T) {
 
 func TestDesignerControls(t *testing.T) {
 	d := openTestDesigner("")
-	for i, s := range designSliders { // each slider moves its own number, to both ends
-		before := d.spec
-		r := d.slider[i].R
-		d.update(wInput{MouseX: r.X + r.W - 0.01, MouseY: r.Y + 5, Down: true, Pressed: true})
-		if got := s.get(&d.spec); got != s.r.Max {
-			t.Errorf("%s at the right end is %v, want %v", s.label, got, s.r.Max)
-		}
-		d.update(wInput{}) // let go
-		s.set(&d.spec, s.get(&before))
-		if d.spec != before {
-			t.Errorf("%s changed something else: %+v", s.label, d.spec)
-		}
-		d.focus.Cur = dsSliders + i
-		d.update(wInput{Keys: []wKey{wkRight}})
-		if got := s.get(&d.spec); math.Abs(got-s.get(&before)-s.step) > 1e-9 {
-			t.Errorf("%s: one step from %v gives %v", s.label, s.get(&before), got)
+	d.sys.Add(d.sys.NewMoon(4))
+	for body := range 2 { // the planet, then its moon
+		d.update(clickAt(d.bodies[body].R))
+		for i := range designSliders { // each slider moves its own number, to both ends
+			s := &designSliders[i]
+			limits := s.home
+			if body > 0 {
+				limits = s.moon
+			} else if s.home == (planetspec.Range{}) {
+				if d.shown(dsSliders + i) {
+					t.Errorf("%s is there for the planet", s.label)
+				}
+				continue
+			}
+			before := d.sys
+			now, was := bodyOf(&d.sys, body), bodyOf(&before, body)
+			r := d.slider[i].R
+			d.update(wInput{MouseX: r.X + r.W - 0.01, MouseY: r.Y + 5, Down: true, Pressed: true})
+			if got := s.get(now); got != limits.Max {
+				t.Errorf("%s at the right end is %v, want %v", s.label, got, limits.Max)
+			}
+			d.update(wInput{}) // let go
+			s.set(now, s.get(was))
+			if d.sys != before {
+				t.Errorf("%s changed something else: %+v", s.label, d.sys)
+			}
+			d.focus.Cur = dsSliders + i
+			d.update(wInput{Keys: []wKey{wkRight}})
+			if got := s.get(now); math.Abs(got-s.get(was)-s.step) > 1e-9 {
+				t.Errorf("%s: one step from %v gives %v", s.label, s.get(was), got)
+			}
 		}
 	}
-	if err := d.spec.Check(); err != nil {
+	d.update(clickAt(d.bodies[0].R))
+	if err := d.sys.Check(); err != nil {
 		t.Error(err)
 	}
-	seed := d.spec.Seed
+	seed := d.sys.Home.Seed
 	for range 5 { // one in a million is the same
 		d.update(clickAt(d.random.R))
 	}
-	if d.spec.Seed == seed || d.seedText == "1" {
+	if d.sys.Home.Seed == seed || d.seedText == "1" {
 		t.Error("Random leaves the seed")
 	}
 	if d.update(clickAt(d.back.R)) != maBack || d.update(clickAt(d.use.R)) != maUse {
@@ -113,7 +135,7 @@ func TestDesignerControls(t *testing.T) {
 	if d.update(wInput{Keys: []wKey{wkEnter}}) != maUse {
 		t.Error("Enter on Use it doesn't fire")
 	}
-	d.spec.Name = ""
+	d.sys.Home.Name = ""
 	if d.update(clickAt(d.use.R)) != maNone {
 		t.Error("a planet without a name can be used")
 	}
@@ -137,74 +159,74 @@ func TestDesignerTyping(t *testing.T) {
 	d.typing(put("x")) // nothing has the focus
 	d.update(clickAt(d.name))
 	d.typing(put(" 7é\n漢"))
-	if d.spec.Name != "My planet 7é" {
-		t.Errorf("name %q", d.spec.Name)
+	if d.sys.Home.Name != "My planet 7é" {
+		t.Errorf("name %q", d.sys.Home.Name)
 	}
 	d.typing(put(strings.Repeat("a", 50)))
-	if err := d.spec.Check(); err != nil {
+	if err := d.sys.Check(); err != nil {
 		t.Errorf("a long name: %v", err)
 	}
 	d.update(clickAt(d.seed))
 	d.typing(put("2x3"))
-	if d.spec.Seed != 123 {
-		t.Errorf("seed %d, want 123", d.spec.Seed)
+	if d.sys.Home.Seed != 123 {
+		t.Errorf("seed %d, want 123", d.sys.Home.Seed)
 	}
 	d.typing(put(strings.Repeat("9", 40)))
-	if len(d.seedText) != maxSeedText || d.spec.Seed < 1e18 {
-		t.Errorf("seed %q is %d", d.seedText, d.spec.Seed)
+	if len(d.seedText) != maxSeedText || d.sys.Home.Seed < 1e18 {
+		t.Errorf("seed %q is %d", d.seedText, d.sys.Home.Seed)
 	}
 	d.typing(func(string, int, func(rune) bool) string { return "" })
 	d.update(clickAt(d.name))
-	if d.seedText != strconv.FormatUint(d.spec.Seed, 10) {
-		t.Errorf("an empty field stays: seed %d", d.spec.Seed)
+	if d.seedText != strconv.FormatUint(d.sys.Home.Seed, 10) {
+		t.Errorf("an empty field stays: seed %d", d.sys.Home.Seed)
 	}
 }
 
 func TestDesignerSaves(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "planets")
 	d := openTestDesigner(dir)
-	d.spec.Name = "Mars II"
+	d.sys.Home.Name = "Mars II"
 	d.update(clickAt(d.save.R))
 	got, err := planetspec.Load(filepath.Join(dir, "mars-ii.json"))
-	if err != nil || got != d.spec || d.bad {
+	if err != nil || got != d.sys || d.bad {
 		t.Fatalf("saved %+v, %v; %q", got, err, d.note)
 	}
-	d.spec.Water = 0.5 // the same planet again: no question
+	d.sys.Home.Water = 0.5 // the same planet again: no question
 	d.update(clickAt(d.save.R))
-	if got, _ := planetspec.Load(d.path); got.Water != 0.5 {
+	if got, _ := planetspec.Load(d.path); got.Home.Water != 0.5 {
 		t.Error("saving a second time kept the old planet")
 	}
 
 	other := openTestDesigner(dir) // another planet of that name
-	other.spec.Name = "mars ii"
+	other.sys.Home.Name = "mars ii"
 	other.update(clickAt(other.save.R))
 	if s, _ := other.status(); s != "Mars II is already saved. Replace it?" {
 		t.Errorf("no question before replacing: %q", s)
 	}
-	before := other.spec
+	before := other.sys
 	other.update(clickAt(other.random.R)) // nothing else works meanwhile
 	other.typing(func(string, int, func(rune) bool) string { return "x" })
 	other.update(clickAt(other.use.R)) // no such answer
-	if other.ask == nil || other.spec != before {
+	if other.ask == nil || other.sys != before {
 		t.Error("the question doesn't wait")
 	}
 	other.update(wInput{Keys: []wKey{wkEnter}}) // on Cancel
-	if got, _ := planetspec.Load(d.path); got != d.spec || other.ask != nil {
+	if got, _ := planetspec.Load(d.path); got != d.sys || other.ask != nil {
 		t.Error("Enter replaced the planet, or left the question")
 	}
 	other.update(clickAt(other.save.R))
 	for _, b := range other.buttons() { // the second half of a double click
 		other.update(clickAt(b.R))
 	}
-	if got, _ := planetspec.Load(d.path); got != d.spec || other.ask == nil {
+	if got, _ := planetspec.Load(d.path); got != d.sys || other.ask == nil {
 		t.Error("a double click answered the question")
 	}
 	answerWith(t, other, "Replace")
-	if got, _ := planetspec.Load(d.path); got != other.spec {
+	if got, _ := planetspec.Load(d.path); got != other.sys {
 		t.Error("Replace didn't")
 	}
-	mars := other.spec
-	other.spec.Name = "Venus"
+	mars := other.sys
+	other.sys.Home.Name = "Venus"
 	other.update(clickAt(other.save.R))
 	old := time.Now().Add(-time.Hour)
 	if err := os.Chtimes(d.path, old, old); err != nil {
@@ -220,22 +242,22 @@ func TestDesignerSaves(t *testing.T) {
 	}
 	d.update(clickAt(d.saved.R))
 	d.update(clickAt(d.saved.ItemRect(2)))
-	if d.spec != mars || d.path == "" || d.saved.Sel != 2 {
-		t.Errorf("picked %+v from %q", d.spec, d.path)
+	if d.sys != mars || d.path == "" || d.saved.Sel != 2 {
+		t.Errorf("picked %+v from %q", d.sys, d.path)
 	}
 	d.focus.Cur = dsSliders // a change would be lost
 	d.update(wInput{Keys: []wKey{wkRight}})
-	changed := d.spec
+	changed := d.sys
 	pickNew := func() {
 		d.update(clickAt(d.saved.R))
 		d.update(clickAt(d.saved.ItemRect(0)))
 	}
 	pickNew()
-	if s, _ := d.status(); s != "mars ii has changes that aren't saved." || d.spec != changed {
+	if s, _ := d.status(); s != "mars ii has changes that aren't saved." || d.sys != changed {
 		t.Fatalf("no question before dropping changes: %q", s)
 	}
 	answerWith(t, d, "Cancel")
-	if d.spec != changed || d.saved.Sel != 2 || d.ask != nil {
+	if d.sys != changed || d.saved.Sel != 2 || d.ask != nil {
 		t.Error("Cancel opened the other planet")
 	}
 	pickNew()
@@ -243,12 +265,12 @@ func TestDesignerSaves(t *testing.T) {
 	if got, _ := planetspec.Load(filepath.Join(dir, "mars-ii.json")); got != changed || d.path != "" {
 		t.Errorf("saved %+v, open %q", got, d.path)
 	}
-	d.spec.Water = 0.11
+	d.sys.Home.Water = 0.11
 	d.update(clickAt(d.saved.R))
 	d.update(clickAt(d.saved.ItemRect(1))) // the one just saved is the newest
 	answerWith(t, d, "Drop them")
-	if d.spec != changed {
-		t.Errorf("dropping the changes opened %+v", d.spec)
+	if d.sys != changed {
+		t.Errorf("dropping the changes opened %+v", d.sys)
 	}
 
 	d.update(clickAt(d.delete.R))
@@ -271,11 +293,11 @@ func TestDesignerSaves(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(dir, "*.json")); d.ask != nil || len(left) != 2 {
 		t.Errorf("left: %v", left)
 	}
-	if d.path != "" || d.spec.Name != planetspec.Default().Name {
-		t.Errorf("New gives %+v from %q", d.spec, d.path)
+	if d.path != "" || d.sys.Home.Name != planetspec.Default().Name {
+		t.Errorf("New gives %+v from %q", d.sys, d.path)
 	}
 
-	d.spec.Name = "Islands"
+	d.sys.Home.Name = "Islands"
 	d.update(clickAt(d.save.R))
 	d.preview.said, d.preview.verdict = true, errors.New("separate islands: try less water")
 	if s, bad := d.status(); s != "Saved. Separate islands. Try less water." || !bad {
@@ -293,10 +315,10 @@ func TestDesignerSaves(t *testing.T) {
 // back to where they were.
 func TestDesignerAsksByKeyboard(t *testing.T) {
 	dir := t.TempDir()
-	mars, venus := planetspec.Default(), planetspec.Default()
-	mars.Name, venus.Name = "Mars", "Venus"
-	for _, s := range []planetspec.Spec{mars, venus} {
-		if err := s.Save(filepath.Join(dir, planetFile(s.Name))); err != nil {
+	mars, venus := planetspec.Default().System(), planetspec.Default().System()
+	mars.Home.Name, venus.Home.Name = "Mars", "Venus"
+	for _, s := range []planetspec.System{mars, venus} {
+		if err := s.Save(filepath.Join(dir, planetFile(s.Home.Name))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -311,10 +333,10 @@ func TestDesignerAsksByKeyboard(t *testing.T) {
 		setup func()
 	}{
 		{dsDelete, func() { d.dir = dir; d.list(); d.set(mars, filepath.Join(dir, "mars.json")) }},
-		{dsSave, func() { d.set(venus, ""); d.spec.Water = 0.2; d.dir = dir }},
+		{dsSave, func() { d.set(venus, ""); d.sys.Home.Water = 0.2; d.dir = dir }},
 	} {
 		c.setup()
-		d.layout(800)
+		d.layout(1280, 800)
 		d.focus.Cur = c.at
 		if act := d.update(enter); act != maNone || d.ask == nil {
 			t.Fatalf("Enter on %d: action %d, question %v", c.at, act, d.ask)
@@ -333,9 +355,9 @@ func TestDesignerAsksByKeyboard(t *testing.T) {
 			d.unask()
 		}
 	}
-	for _, s := range []planetspec.Spec{mars, venus} {
-		if got, err := planetspec.Load(filepath.Join(dir, planetFile(s.Name))); err != nil || got != s {
-			t.Errorf("%s is now %+v, %v", s.Name, got, err)
+	for _, s := range []planetspec.System{mars, venus} {
+		if got, err := planetspec.Load(filepath.Join(dir, planetFile(s.Home.Name))); err != nil || got != s {
+			t.Errorf("%s is now %+v, %v", s.Home.Name, got, err)
 		}
 	}
 }
@@ -344,10 +366,10 @@ func TestDesignerAsksByKeyboard(t *testing.T) {
 // name goes on to the planet that was picked; a save that fails doesn't.
 func TestDesignerKeepsWork(t *testing.T) {
 	dir := t.TempDir()
-	mars, venus := planetspec.Default(), planetspec.Default()
-	mars.Name, venus.Name, venus.Metal = "Mars", "Venus", 40
+	mars, venus := planetspec.Default().System(), planetspec.Default().System()
+	mars.Home.Name, venus.Home.Name, venus.Home.Metal = "Mars", "Venus", 40
 	put := func() {
-		for file, s := range map[string]planetspec.Spec{"by-hand.json": mars, "venus.json": venus} {
+		for file, s := range map[string]planetspec.System{"by-hand.json": mars, "venus.json": venus} {
 			if err := s.Save(filepath.Join(dir, file)); err != nil {
 				t.Fatal(err)
 			}
@@ -357,44 +379,44 @@ func TestDesignerKeepsWork(t *testing.T) {
 	hand, ven := filepath.Join(dir, "by-hand.json"), filepath.Join(dir, "venus.json")
 	d := openTestDesigner(dir)
 	d.openSaved(hand)
-	if d.unsaved() || d.spec != mars {
-		t.Fatalf("opened %+v", d.spec)
+	if d.unsaved() || d.sys != mars {
+		t.Fatalf("opened %+v", d.sys)
 	}
-	d.spec.Water = 0.5
+	d.sys.Home.Water = 0.5
 	d.update(clickAt(d.save.R)) // in its own file, without a question
-	if got, _ := planetspec.Load(hand); d.ask != nil || got.Water != 0.5 || len(d.files) != 2 {
+	if got, _ := planetspec.Load(hand); d.ask != nil || got.Home.Water != 0.5 || len(d.files) != 2 {
 		t.Errorf("saved %+v, %d files", got, len(d.files))
 	}
 
-	d.spec.Name = "Jupiter"
+	d.sys.Home.Name = "Jupiter"
 	if !d.unsaved() {
 		t.Error("a new name isn't a change")
 	}
 	d.update(clickAt(d.delete.R))
 	answerWith(t, d, "Delete")
-	if _, err := os.Stat(hand); !os.IsNotExist(err) || d.spec.Name != "Jupiter" || d.path != "" || !d.unsaved() {
-		t.Errorf("after deleting Mars: %+v, unsaved %v, %v", d.spec, d.unsaved(), err)
+	if _, err := os.Stat(hand); !os.IsNotExist(err) || d.sys.Home.Name != "Jupiter" || d.path != "" || !d.unsaved() {
+		t.Errorf("after deleting Mars: %+v, unsaved %v, %v", d.sys, d.unsaved(), err)
 	}
 
 	put()
 	d.list()
-	d.spec.Name = "venus" // taken
-	mine := d.spec
+	d.sys.Home.Name = "venus" // taken
+	mine := d.sys
 	d.openSaved(hand)
 	answerWith(t, d, "Save")
-	if d.spec != mine {
+	if d.sys != mine {
 		t.Error("the other planet opened before this one was saved")
 	}
 	answerWith(t, d, "Replace")
-	if got, _ := planetspec.Load(ven); got != mine || d.spec != mars {
-		t.Errorf("saved %+v, open %+v", got, d.spec)
+	if got, _ := planetspec.Load(ven); got != mine || d.sys != mars {
+		t.Errorf("saved %+v, open %+v", got, d.sys)
 	}
 
-	d.spec.Name = "" // can't be saved
-	mine = d.spec
+	d.sys.Home.Name = "" // can't be saved
+	mine = d.sys
 	d.openSaved(ven)
 	answerWith(t, d, "Save")
-	if d.spec != mine || !d.bad {
+	if d.sys != mine || !d.bad {
 		t.Error("a planet that couldn't be saved is gone")
 	}
 }
@@ -407,14 +429,14 @@ func TestQuitAsks(t *testing.T) {
 	a.menu.push(mmSetup)
 	a.openDesigner()
 	d := &a.menu.design
-	d.spec.Name = "Mars"
+	d.sys.Home.Name = "Mars"
 	a.menuEscape()
 	a.menuEscape()
 	quit()
 	if a.quit || a.menu.top() != mmDesign || d.ask == nil {
 		t.Fatalf("quit %v, screen %d", a.quit, a.menu.top())
 	}
-	d.layout(800)
+	d.layout(1280, 800)
 	answerWith(t, d, "Cancel")
 	if a.quit {
 		t.Error("Cancel quits")
@@ -422,7 +444,7 @@ func TestQuitAsks(t *testing.T) {
 	a.menuEscape()
 	a.menuEscape()
 	quit()
-	d.layout(800)
+	d.layout(1280, 800)
 	answerWith(t, d, "Save")
 	if _, err := planetspec.Load(filepath.Join(a.planetDir(), "mars.json")); err != nil || !a.quit {
 		t.Errorf("Save: quit %v, %v", a.quit, err)
@@ -457,14 +479,14 @@ func TestSentence(t *testing.T) {
 func TestDesignPreview(t *testing.T) {
 	var p designPreview
 	gate, made := make(chan bool), []float64{}
-	want := func(r float64) designKey { return designKey{spec: planetspec.Spec{Radius: r}} }
+	want := func(r float64) designKey { return designKey{home: homeKey{spec: planetspec.Spec{Radius: r}}} }
 	ask := func(k designKey, wait bool) (designResult, bool) {
 		return p.ask(k, wait, func() designWork {
 			return func(stale func() bool, say func(error)) designResult {
-				err := fmt.Errorf("planet %v", k.spec.Radius)
+				err := fmt.Errorf("planet %v", k.home.spec.Radius)
 				say(err)
 				<-gate
-				made = append(made, k.spec.Radius)
+				made = append(made, k.home.spec.Radius)
 				if stale() {
 					made = append(made, -1)
 				}
@@ -496,7 +518,7 @@ func TestDesignPreview(t *testing.T) {
 	take := func() bool {
 		r, ok := ask(want(5), false)
 		if ok {
-			got = append(got, r.key.spec.Radius)
+			got = append(got, r.key.home.spec.Radius)
 		}
 		return ok
 	}
@@ -539,7 +561,7 @@ func TestLeavingTheDesigner(t *testing.T) {
 	a.menu.push(mmSetup)
 	a.openDesigner()
 	d := &a.menu.design
-	d.spec.Name, d.spec.Water = "Kept", 0.55
+	d.sys.Home.Name, d.sys.Home.Water = "Kept", 0.55
 	d.path = "kept.json"
 	a.menuEscape()
 	a.openDesigner()
@@ -553,8 +575,8 @@ func TestLeavingTheDesigner(t *testing.T) {
 	if a.menuEscape(); a.menu.top() != mmDesign || d.ask != nil {
 		t.Error("Esc doesn't take the question back")
 	}
-	if d.spec.Name != "Kept" || d.spec.Water != 0.55 {
-		t.Errorf("reopened on %+v", d.spec)
+	if d.sys.Home.Name != "Kept" || d.sys.Home.Water != 0.55 {
+		t.Errorf("reopened on %+v", d.sys)
 	}
 	d.backdrop = true
 	a.turnMenuPlanet(0.1)
@@ -562,11 +584,11 @@ func TestLeavingTheDesigner(t *testing.T) {
 		t.Fatal("no light of its own")
 	}
 	a.useDesign()
-	if a.menu.top() != mmSetup || !a.menu.setup.Designed || a.menu.setup.Design.Name != "Kept" || !d.backdrop {
+	if a.menu.top() != mmSetup || !a.menu.setup.Designed || a.menu.setup.Design.Home.Name != "Kept" || !d.backdrop {
 		t.Errorf("after Use it: %+v", a.menu.setup)
 	}
-	d.spec.Water = 0.1 // designing on doesn't change the one in use
-	if a.menu.setup.Design.Water != 0.55 {
+	d.sys.Home.Water = 0.1 // designing on doesn't change the one in use
+	if a.menu.setup.Design.Home.Water != 0.55 {
 		t.Error("the setup's planet changed with the designer's")
 	}
 	a.menuEscape()
@@ -580,7 +602,7 @@ func TestLeavingTheDesigner(t *testing.T) {
 func TestStartOnDesign(t *testing.T) {
 	a := menuApp()
 	bad, started := true, 0
-	a.cfg.PreviewPlanet = func(GameSetup) func() (protocol.TerrainData, error) {
+	a.cfg.PreviewPlanet = func(GameSetup, protocol.BodyID) func() (protocol.TerrainData, error) {
 		return func() (protocol.TerrainData, error) {
 			if bad {
 				return protocol.TerrainData{}, errors.New("no land: try less water")
@@ -632,32 +654,168 @@ func TestTypingIsNotAShortcut(t *testing.T) {
 	}
 }
 
-// The setup screen offers the designed planet beside the sizes.
+// The setup screen offers the premade systems, the saved ones and the one just
+// designed beside the sizes.
 func TestSetupWithDesign(t *testing.T) {
 	st, u := defaultSetup(), newSetupUI()
 	l := u.layout(1280, 800)
 	u.show(&st)
-	if len(u.size.Options) != 3 || st.Planet() != nil {
+	first := len(SizeNames) + len(planetspec.Premade())
+	if len(u.size.Options) != first || st.System() != nil {
 		t.Errorf("before designing: %v", u.size.Options)
 	}
 	if u.update(&st, l.seed, clickAt(u.design.R)) != maDesign {
 		t.Error("Design doesn't open the designer")
 	}
-	s := planetspec.Default()
+	s := planetspec.Default().System()
 	st.Design, st.Designed = &s, true
 	u.show(&st)
-	if u.size.Sel != 3 || u.size.Options[3] != s.Name || len(SizeNames) != 3 || st.Planet() == nil {
+	if u.size.Sel != first || u.size.Options[first] != s.Home.Name || len(SizeNames) != 3 || st.System() == nil || st.OwnMoons() != 0 {
 		t.Errorf("designed: %v, chosen %d", u.size.Options, u.size.Sel)
 	}
-	u.update(&st, l.seed, clickAt(u.size.R))
-	u.update(&st, l.seed, clickAt(u.size.ItemRect(2)))
-	if st.Designed || st.Size != 2 || st.Planet() != nil {
+	pick := func(i int) {
+		t.Helper()
+		u.update(&st, l.seed, clickAt(u.size.R))
+		for u.size.Open && u.size.ItemRect(i).H == 0 {
+			in := wInput{Wheel: -1, MouseX: u.size.R.X, MouseY: u.size.R.Y}
+			if i < u.size.top {
+				in.Wheel = 1
+			}
+			u.update(&st, l.seed, in)
+		}
+		u.update(&st, l.seed, clickAt(u.size.ItemRect(i)))
+	}
+	pick(2)
+	if st.Designed || st.Size != 2 || st.System() != nil {
 		t.Errorf("Large chosen: %+v", st)
 	}
-	u.update(&st, l.seed, clickAt(u.size.R))
-	u.update(&st, l.seed, clickAt(u.size.ItemRect(3)))
-	if !st.Designed || st.Size != 2 {
+	pick(first)
+	if !st.Designed || st.Size != 2 || *st.Design != s {
 		t.Errorf("the design chosen again: %+v", st)
+	}
+	pick(3)
+	if !st.Designed || *st.Design != planetspec.Premade()[0] || u.size.Sel != 3 || st.OwnMoons() != 2 {
+		t.Errorf("the first premade system chosen: %+v", st)
+	}
+	was := st.Planets
+	u.update(&st, l.seed, clickAt(u.planets.R)) // the system has its own
+	if u.planets.Open || st.Planets != was {
+		t.Error("the number of planets can be changed for a system that says")
+	}
+	u.focus.Cur = suDesign
+	u.update(&st, l.seed, keys(wkTab))
+	if u.focus.Cur != suMetal {
+		t.Errorf("Tab went to %d", u.focus.Cur)
+	}
+}
+
+// Moons are added, turned to, changed and removed one by one, and saved with
+// the planet.
+func TestDesignerMoons(t *testing.T) {
+	dir := t.TempDir()
+	d := openTestDesigner(dir)
+	for n := 1; n <= planetspec.MaxMoons; n++ {
+		d.update(clickAt(d.bodies[n].R))
+		if d.sys.Moons != n || d.body != n || d.seedText != strconv.FormatUint(d.sys.Moon[n-1].Seed, 10) {
+			t.Fatalf("after adding moon %d: %d moons, looking at %d", n, d.sys.Moons, d.body)
+		}
+		if err := d.sys.Check(); err != nil {
+			t.Fatalf("moon %d: %v", n, err)
+		}
+	}
+	d.update(clickAt(d.random.R))
+	d.update(clickAt(d.seed))
+	d.typing(func(string, int, func(rune) bool) string { return "77" })
+	if d.sys.Moon[2].Seed != 77 || d.sys.Home.Seed != 1 || d.sys.Moon[0].Seed == 77 {
+		t.Errorf("a moon's seed: %+v", d.sys)
+	}
+	d.sys.Home.Name = "Three"
+	d.update(clickAt(d.save.R))
+	if got, err := planetspec.Load(d.path); err != nil || got != d.sys {
+		t.Errorf("saved %+v, %v", got, err)
+	}
+	d.sys.Moon[1].Orbit = d.sys.Moon[0].Orbit
+	if s, bad := d.status(); !bad || s != "Moons 1 and 2 are too close together. Move one of them." {
+		t.Errorf("status %q", s)
+	}
+	if d.update(clickAt(d.use.R)) != maNone {
+		t.Error("a system whose moons meet can be used")
+	}
+	third := d.sys.Moon[2]
+	d.update(clickAt(d.bodies[2].R))
+	d.update(clickAt(d.remove.R))
+	if d.sys.Moons != 2 || d.sys.Moon[1] != third || d.body != 1 || d.sys.Check() != nil {
+		t.Errorf("after removing the second moon, looking at %d: %+v", d.body, d.sys)
+	}
+	d.update(clickAt(d.bodies[0].R))
+	d.update(clickAt(d.remove.R)) // not there for the planet
+	if d.sys.Moons != 2 {
+		t.Error("removed a moon while looking at the planet")
+	}
+	d.focus.Cur = -1
+	seen := map[int]bool{}
+	for range 2 * dsCount { // Tab reaches what is there and nothing else
+		d.update(keys(wkTab))
+		if !d.shown(d.focus.Cur) {
+			t.Fatalf("Tab went to %d, which isn't there", d.focus.Cur)
+		}
+		seen[d.focus.Cur] = true
+	}
+	want := 0
+	for i := range dsCount {
+		if d.shown(i) {
+			want++
+		}
+	}
+	if len(seen) != want {
+		t.Errorf("Tab reaches %d controls, %d are there", len(seen), want)
+	}
+	d.focus.Cur = dsSave
+	d.update(keys(wkBackTab))
+	if d.focus.Cur != dsSliders+3 {
+		t.Errorf("Shift+Tab from Save went to %d", d.focus.Cur)
+	}
+}
+
+// The preview makes the body that is shown, and asks about the match only
+// when that isn't known yet: a moon doesn't change the answer.
+func TestPreviewOfMoons(t *testing.T) {
+	a := menuApp()
+	a.quality = QualityClassic
+	var asked []protocol.BodyID
+	a.cfg.ScreenshotPath = "x" // wait for each
+	a.cfg.PreviewPlanet = func(_ GameSetup, b protocol.BodyID) func() (protocol.TerrainData, error) {
+		return func() (protocol.TerrainData, error) {
+			asked = append(asked, b)
+			cfg := sim.DefaultConfig()
+			cfg.Freq, cfg.Moons = 6, []planetspec.Moon{planetspec.Premade()[0].Moon[0]}
+			if b > 1 {
+				td, _ := sim.PreviewMoon(cfg, b)
+				return td, nil
+			}
+			td, _ := sim.Preview(cfg)
+			return td, errors.New("no land: try less water")
+		}
+	}
+	a.menu.push(mmSetup)
+	a.openDesigner()
+	d := &a.menu.design
+	frame := func() (designResult, bool) { return d.preview.ask(a.designKey(), true, a.designWork) }
+	d.look(1)
+	if r, ok := frame(); !ok || r.td.Body != 2 || r.err == nil || !slices.Equal(asked, []protocol.BodyID{1, 2}) {
+		t.Fatalf("first the moon: asked for %v, got body %d, %v", asked, r.td.Body, r.err)
+	}
+	d.sys.Moon[0].Water = 0.3
+	if r, ok := frame(); !ok || r.err == nil || !slices.Equal(asked, []protocol.BodyID{1, 2, 2}) {
+		t.Fatalf("another moon: asked for %v, %v", asked, r.err)
+	}
+	d.sys.Moon[0].Orbit += 250
+	if _, ok := frame(); ok {
+		t.Fatalf("the same moon elsewhere was made again: %v", asked)
+	}
+	d.look(0)
+	if r, ok := frame(); !ok || r.td.Body != 1 {
+		t.Fatalf("back to the planet: got body %d", r.td.Body)
 	}
 }
 

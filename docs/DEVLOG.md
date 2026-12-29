@@ -1667,3 +1667,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The simulation had been kept deterministic since the first day, so the first two processes that ever played together had the same state after 6,000 ticks. So did a normal build and a `-race` build, four players to the end, and battles of 1,000 titans. Turns the host closes by itself, instead of waiting for everybody's orders, mean that one bad connection doesn't slow the others.
 - **What went wrong:** The fuzzer found within a second that an order with an empty list of units came back as one without a list. The first four-player run started without its guests, because the host was happy with a computer player.
 - **How I steered / corrected the agent:** Ihsan asked for multiplayer, then for connections over the internet between the players' own computers, like Steam's.
+
+## 2026-12-28 16:30 — Solar systems from the designer
+- **Session/branch:** client/solar-systems (cloud thread)
+- **What was built:** The planet designer makes whole systems now: the home planet and up to three moons, each with its own terrain, and a distance and tilt for the orbit. Four premade systems come with the game, and the setup screen lists them with the saved ones. It is the choice a multiplayer host needs.
+- **What worked:** A system is the old planet with a list of moons behind it, so saved planets still open and matches without moons of their own play exactly as before (16 AI games, the same to the tick). All four premade systems gave fair starts to two, three and four players on every seed tried, and 32 AI games in them all ended.
+- **What went wrong:** The first map of the orbits covered part of the planet, and the longer list of systems ran off a small window; it shows seven rows and scrolls now.
+- **How I steered / corrected the agent:** Ihsan asked for a choice of premade solar systems out of the planet creator, and for the creator to grow if that needed it.

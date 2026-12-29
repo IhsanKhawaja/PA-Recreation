@@ -67,6 +67,11 @@ type Config struct {
 	// nil = the usual planet. New takes any Spec; CheckHome says whether a
 	// match on it works.
 	Planet *planetspec.Spec
+
+	// Moons replaces the usual satellites by designed ones (PD-3): with any
+	// here, the world has these and the home planet, whatever Bodies and Moon
+	// say. At most MaxBodies - 1.
+	Moons []planetspec.Moon
 }
 
 // DefaultFreq is the home planet's geodesic frequency (T1): 10·45²+2 = 20252
@@ -222,12 +227,13 @@ func New(cfg Config) *World {
 // Config returns the configuration the world was created with.
 func (w *World) Config() Config { return w.cfg.clone() }
 
-// clone is cfg with a Planet of its own.
+// clone is cfg with a Planet and Moons of its own.
 func (cfg Config) clone() Config {
 	if cfg.Planet != nil {
 		p := *cfg.Planet
 		cfg.Planet = &p
 	}
+	cfg.Moons = slices.Clone(cfg.Moons)
 	return cfg
 }
 

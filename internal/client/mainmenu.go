@@ -85,6 +85,7 @@ func (a *App) menuEscape() {
 	}
 	a.menu.pop()
 	a.menu.ui.focus.Cur = -1
+	a.menu.ui.systems = a.systems() // the designer may have saved some
 	a.menu.seedFocus = false
 	if a.menu.top() == mmMain {
 		a.menu.design.preview.drop()
@@ -125,6 +126,7 @@ func (a *App) menuFrame() {
 	case maPlay:
 		a.menu.push(mmSetup)
 		a.menu.ui = newSetupUI()
+		a.menu.ui.systems = a.systems()
 		a.menu.notice = ""
 	case maBack:
 		a.menuEscape()
@@ -138,7 +140,7 @@ func (a *App) menuFrame() {
 		}
 		st := a.menu.setup.parsed()
 		if st.Designed && a.cfg.PreviewPlanet != nil { // the seed or the players may have changed since
-			if _, err := a.cfg.PreviewPlanet(st)(); err != nil {
+			if _, err := a.cfg.PreviewPlanet(st, 1)(); err != nil {
 				a.menu.notice = sentence(err)
 				return
 			}
@@ -286,7 +288,7 @@ func (a *App) drawMainMenu() {
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
 	cx := sw / 2
 	if a.menu.top() == mmDesign {
-		a.drawDesigner(sh) // designerdraw.go
+		a.drawDesigner(sw, sh) // designerdraw.go
 		return
 	}
 	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 70))

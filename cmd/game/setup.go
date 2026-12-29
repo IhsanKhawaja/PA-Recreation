@@ -15,7 +15,7 @@ import (
 
 var bodies = flag.Int("bodies", 0, "planets and moons, 1 to 4: the home planet, its moon, then two farther worlds (MP-1); 0 = as -moon says")
 
-var planetFile = flag.String("planet", "", "play on the designed planet saved in this file (PD-1) instead of the usual one")
+var planetFile = flag.String("planet", "", "play in the designed solar system saved in this file (PD-1, PD-3), or the premade one of this name, instead of the usual one")
 
 // setupFreqs maps the setup screen's world size (small, medium, large) to sim.Config.Freq (G11).
 var setupFreqs = [3]int{45, 64, 80}
@@ -36,19 +36,27 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
 	cfg.Landing = *landingFlag // demolanding.go (G12)
 	hordeConfig(&cfg)          // demohorde.go
-	cfg.Planet = flagPlanet
+	useSystem(&cfg, flagPlanet)
 	return cfg
 }
 
-// flagPlanet is the planet -planet names.
-var flagPlanet *planetspec.Spec
+// useSystem makes cfg's planets s, or the usual ones for nil.
+func useSystem(cfg *sim.Config, s *planetspec.System) {
+	cfg.Planet, cfg.Moons = nil, nil
+	if s != nil {
+		cfg.Planet, cfg.Moons = &s.Home, s.All()
+	}
+}
+
+// flagPlanet is the system -planet names.
+var flagPlanet *planetspec.System
 
 // loadFlagPlanet reads -planet, and says why when a match on it wouldn't work.
 func loadFlagPlanet(seed uint64) error {
 	if *planetFile == "" {
 		return nil
 	}
-	s, err := planetspec.Load(*planetFile)
+	s, err := planetspec.Find(*planetFile)
 	if err != nil {
 		return err
 	}
@@ -62,8 +70,8 @@ func loadFlagPlanet(seed uint64) error {
 func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg := gameConfig(st.Seed, st.Planets >= 2, sun)
 	cfg.Freq = setupFreqs[st.Size]
-	cfg.Bodies = st.Planets  // MP-1
-	cfg.Planet = st.Planet() // PD-2; not -planet's, which is for the match the flags start
+	cfg.Bodies = st.Planets      // MP-1
+	useSystem(&cfg, st.System()) // PD-2; not -planet's, which is for the match the flags start
 	cfg.Players = st.Players()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once

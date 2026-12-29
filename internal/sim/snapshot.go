@@ -333,6 +333,9 @@ func (w *World) Hash() uint64 {
 	if w.cfg.Planet != nil { // PD-1; the usual planet's hashes stay what they were
 		u64(w.cfg.Planet.Hash())
 	}
+	for _, m := range w.cfg.moons() { // PD-3
+		u64(m.Hash())
+	}
 	for _, b := range w.Bodies {
 		u64(uint64(b.ID))
 		f64(b.Pos.X)

@@ -5,14 +5,16 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
 )
 
 // Designed planets (PD-1). Config.Planet replaces what the home planet is made
 // from and nothing else: the moon, the other satellites and the orbits stay
-// those of the usual planet, and where the players start still comes from
+// those of the usual planet unless Config.Moons has designed ones (PD-3), and where the players start still comes from
 // Config.Seed. Without it every world is what it always was.
 
 // usualRadius is the radius DefaultFreq is meant for (DefaultConfig). A designed
@@ -42,6 +44,51 @@ func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 		Relief:        s.Relief,
 		Cliffs:        cfg.Cliffs,
 	}), s.Seed
+}
+
+// moons are the designed satellites (PD-3), as many as a world can have.
+func (cfg Config) moons() []planetspec.Moon {
+	return cfg.Moons[:min(len(cfg.Moons), MaxBodies-1)]
+}
+
+// moonYear is how long a designed moon takes around the home planet, in ticks
+// for each world unit of its distance: as long as the usual moon at 2000.
+const moonYear = MoonPeriodTicks / 2000.0
+
+// designedMoon is body id from m, with cells as large as everywhere. Where it
+// begins on its orbit comes from its seed, as the terrain does.
+func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
+	m = m.Fit()
+	rng := rand.New(rand.NewPCG(m.Seed^moonSeedSalt, m.Seed*moonSeedSalt2+1))
+	t := planet.Generate(rng, planet.Params{
+		Radius:        m.Radius,
+		Freq:          max(int(math.Ceil(float64(float64(DefaultFreq*m.Radius)/usualRadius))), moonMinFreq),
+		WaterFraction: m.Water,
+		MetalSpots:    m.Metal,
+		Relief:        m.Relief,
+		Cliffs:        cliffs,
+	})
+	return &Body{
+		ID:      id,
+		Radius:  m.Radius,
+		Terrain: t,
+		Nav:     nav.FromPlanet(t),
+		Orbit: &Orbit{
+			Parent:      1,
+			Radius:      m.Orbit,
+			PeriodTicks: uint64(math.Round(float64(m.Orbit * moonYear))),
+			Phase:       float64(float64(rng.Float64()*2) * math.Pi),
+			Inclination: float64(m.Tilt * (math.Pi / 180)),
+		},
+	}
+}
+
+// PreviewMoon is body id (2 and up) as New(cfg) would make it.
+func PreviewMoon(cfg Config, id protocol.BodyID) (protocol.TerrainData, bool) {
+	if id < 2 || int(id) > cfg.bodies() {
+		return protocol.TerrainData{}, false
+	}
+	return terrainData(newSatellite(cfg, id)), true
 }
 
 // newRNG is the world's RNG at the start of a game.

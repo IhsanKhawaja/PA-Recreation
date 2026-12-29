@@ -31,7 +31,7 @@ func main() {
 	bodies := flag.Int("bodies", 0, "planets and moons, 1 to 4 (MP-1); 0 = as -moon says")
 	sun := flag.Bool("sun", true, "the home planet orbits the sun (S1) like cmd/game does")
 	cliffs := flag.Bool("cliffs", true, "plateaus, ravines and cliffs (T2) like cmd/game does")
-	planet := flag.String("planet", "", "play on the designed planet saved in this file (PD-1) instead of the usual one")
+	planet := flag.String("planet", "", "play in the designed solar system saved in this file (PD-1, PD-3), or the premade one of this name, instead of the usual one")
 	flag.BoolVar(&debugStuck, "debugstuck", false, "sweep: print every unit flagged as stuck")
 	flag.Parse()
 
@@ -55,9 +55,9 @@ func main() {
 	}
 
 	if *planet != "" {
-		s, err := planetspec.Load(*planet)
+		s, err := planetspec.Find(*planet)
 		if err == nil {
-			cfg.Planet = &s
+			cfg.Planet, cfg.Moons = &s.Home, s.All()
 			if *seeds == "" { // a sweep checks every seed (playGame)
 				_, err = sim.Preview(cfg)
 			}

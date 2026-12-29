@@ -560,7 +560,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Approved by Ihsan after a video of it. Pictures at every window size in `docs/screenshots/planet-designer/`.*
     - [x] Deleting a saved planet, and a question before changes that aren't saved are dropped or another planet is replaced.
     - [ ] Follow-up (PD-1): about 3 in 100 AI matches on the largest planet are still going after 37 minutes: equal armies grind each other down in the middle. Larger waves for longer walks (branch `ai/long-marches`) were tried and made no clear difference over 100 paired games.
-    - [ ] Follow-up (PD-2): designing the moons, sliders for plateaus and ravines, and biomes.
+    - [ ] Follow-up (PD-2): sliders for plateaus and ravines, and biomes. *Moons: PD-3.*
+  - [x] **PD-3: whole solar systems** 👁. The designer has a button for the planet and for each of up to three moons, with two more sliders for a moon's distance and orbit tilt, and a small map of the orbits. The setup screen lists four premade systems and the saved ones. Planets saved before still open. `-planet "Four Worlds"` plays one, in `simbench` too.
+    - [ ] Follow-up (PD-3): everybody still starts on the home planet.
+    - [ ] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed.
 
   **Decisions made overnight** (for Ihsan to review):
   - PD-2: the setup screen's World size row is now Home planet, with your planet as a fourth choice beside Small, Medium and Large. The list shows the 10 newest saved planets.
