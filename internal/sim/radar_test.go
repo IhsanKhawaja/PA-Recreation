@@ -177,7 +177,7 @@ func TestArtilleryHidesItsTarget(t *testing.T) {
 		t.Error("the shell names its hidden target")
 	}
 	for _, u := range s.Units {
-		if u.ID == gun.ID && (u.WeaponTarget != 0 || u.Aim.Dot(far.Pos.Sub(gun.Pos).Norm()) < 0.999) {
+		if u.ID == gun.ID && (u.WeaponTarget != 0 || u.Aim.ProjectOnPlane(gun.Pos.Norm()).Norm().Dot(far.Pos.Sub(gun.Pos).ProjectOnPlane(gun.Pos.Norm()).Norm()) < 0.999) {
 			t.Errorf("weapon target %d, aim %v", u.WeaponTarget, u.Aim)
 		}
 	}

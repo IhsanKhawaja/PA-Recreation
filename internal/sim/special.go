@@ -162,17 +162,18 @@ func (w *World) updateSpecial(u *Unit) bool {
 	if t != nil {
 		r = t.Def.Radius
 	}
-	if !u.Def.Turreted && u.Def.Speed > 0 && !turnBody(u, to, r) {
+	facing := u.Def.Turreted || u.Def.Speed <= 0 || turnBody(u, to, r)
+	if t != nil {
+		to = hitCenter(t)
+	}
+	c.aim, c.unaimed = w.launch(u, wp, t, to), 0
+	if !facing {
 		return true
 	}
 	if !w.pay(u.Owner, wp) {
 		return false
 	}
-	if t != nil {
-		w.shoot(u, wp, t, hitCenter(t))
-	} else {
-		w.shoot(u, wp, nil, to)
-	}
+	w.shoot(u, wp, t, to)
 	c.special = reloadTicks(wp.Reload)
 	u.dropSpecial()
 	return true

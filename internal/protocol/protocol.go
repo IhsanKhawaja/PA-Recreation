@@ -437,9 +437,11 @@ type UnitState struct {
 	// to Forward), never as an error.
 	WeaponTarget EntityID
 
-	// Aim is the direction (planet-local, unit length) from an own unit to a
-	// weapon target its team can't see, when WeaponTarget is 0 for that reason:
-	// artillery firing by radar (R5). Zero otherwise.
+	// Aim is the direction (planet-local, unit length) its gun points in: along
+	// the path its shots set off on, so up for a shell that is lobbed and ahead
+	// of a target that moves. A turret takes time to come round to it. Zero for a
+	// gun at rest, and for an enemy's whose target the viewer can't see; an own
+	// unit's is there whatever it fires at.
 	Aim mathx.Vec3
 
 	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this

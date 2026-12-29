@@ -105,9 +105,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget)
 		} else if viewer != 0 {
 			us.WeaponTarget = w.visibleID(viewer, us.WeaponTarget) // own units can aim into the fog (air, long range)
-			if t := w.Unit(u.combat.target); t != nil && us.WeaponTarget == 0 && t.Body == u.Body {
-				us.Aim = t.Pos.Sub(u.Pos).Norm()
-			}
+		}
+		if u.combat.unaimed == 0 && (viewer == 0 || u.Owner == viewer || us.WeaponTarget != 0) {
+			us.Aim = u.combat.aim
 		}
 		if viewer == 0 || u.Owner == viewer { // intentions: own units only
 			start := len(orders)

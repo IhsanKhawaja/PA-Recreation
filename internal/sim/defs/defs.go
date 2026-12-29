@@ -288,6 +288,7 @@ type Muzzle struct {
 	Pivot   float64 // Turreted only: the turret's center, this far ahead of the origin along the body facing
 	Forward float64 // the barrel tip, this far ahead of the pivot along the aim direction
 	Side    float64 // the barrel tip, this far to the right of the aim direction (an arm or shoulder gun)
+	Aft     bool    // there are the same guns as far astern of the origin, and they fire at what is behind
 }
 
 // IDs used by sim code, in table order.
@@ -945,7 +946,7 @@ var All = []Def{
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
 		Radius: 10, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(600, 0),
 		Turreted:     true,
-		Weapon:       Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5}},
+		Weapon:       Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5, Aft: true}},
 		SightRange:   234,
 		VisionRadius: 180,
 	},
@@ -977,7 +978,7 @@ var All = []Def{
 		Radius: 17, MaxHealth: 6000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4800, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 200, Range: 400, Reload: 3.35, ProjectileSpeed: 150, TargetLayers: surface, Splash: 200, SplashRadius: 7, SplashFull: 2, Scatter: 4,
-			Arc: 0.15, Burst: 12, BurstGap: 0.15, Muzzle: Muzzle{Height: 8.1, Pivot: 9.2, Forward: 12, Side: 2.5}},
+			Arc: 0.15, Burst: 12, BurstGap: 0.15, Muzzle: Muzzle{Height: 8.1, Pivot: 9.2, Forward: 12, Side: 2.5, Aft: true}},
 		SightRange:   400,
 		VisionRadius: 200,
 	},
@@ -1435,7 +1436,7 @@ var All = []Def{
 		Radius: 13, MaxHealth: 2000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1500, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 200, Range: 180, Reload: 2, Burst: 4, BurstGap: 0.15, ProjectileSpeed: 170, TargetLayers: surface, Splash: 200, SplashRadius: 5, SplashFull: 2,
-			Muzzle: Muzzle{Height: 6.2, Pivot: 6, Forward: 7.7, Side: 0.7}},
+			Muzzle: Muzzle{Height: 6.2, Pivot: 6, Forward: 7.7, Side: 0.7, Aft: true}},
 		Second:       Weapon{Damage: 100, Range: 110, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 9, Side: 3}},
 		SightRange:   234,
 		VisionRadius: 200,
@@ -1930,6 +1931,9 @@ func checkStats(d *Def, w *Weapon) error {
 	}
 	if w.Muzzle.Pivot != 0 && !d.Turreted {
 		return fmt.Errorf("%s: a muzzle pivot needs a Turreted weapon", d.ID)
+	}
+	if w.Muzzle.Aft && w.Muzzle.Pivot <= 0 {
+		return fmt.Errorf("%s: guns astern need others ahead", d.ID)
 	}
 	if w.TargetLayers == 0 {
 		return fmt.Errorf("%s: armed but can target no layer", d.ID)

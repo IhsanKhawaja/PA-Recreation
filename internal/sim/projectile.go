@@ -190,6 +190,9 @@ func muzzlePos(u *Unit, wp *defs.Weapon, at mathx.Vec3) mathx.Vec3 {
 	body := u.bodyFacing(up)
 	aim := body
 	pivot := u.Pos.Add(body.Scale(m.Pivot))
+	if m.Aft && at.Sub(u.Pos).Dot(body) < 0 {
+		pivot = u.Pos.Sub(body.Scale(m.Pivot))
+	}
 	if u.Def.Turreted {
 		if h := at.Sub(pivot).ProjectOnPlane(up); h.LenSq() > 1e-12 {
 			aim = h.Norm()
