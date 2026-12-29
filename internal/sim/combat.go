@@ -91,6 +91,11 @@ type combatState struct {
 	// engageLeash (C3) is the leash radius of the current engagement around
 	// engageFrom: 0 for a sight engagement (SightRange), else a retaliation's.
 	engageLeash float64
+	// post is the place an idle fighter guards while it is away from it for a
+	// fight (intercept.go), as a rangePos; zero = it is there, or has orders.
+	// homing: it is on its way back, or was.
+	post   mathx.Vec3
+	homing bool
 
 	// Retaliation (C3). hitBy is who last damaged u (set by hit, consumed at
 	// the start of the next updateCombat); alert is the attacker u means to
@@ -145,6 +150,10 @@ func (c *combatState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 	u64(s)
 	u64(uint64(c.second.target)<<32 | uint64(uint32(c.second.cooldown)))
 	u64(math.Float64bits(c.engageLeash))
+	vec(c.post)
+	if c.homing {
+		u64(1)
+	}
 }
 
 // Facing is the way u's body (and so a fixed weapon) points, tangent to the
@@ -222,6 +231,7 @@ type combatGrid struct {
 	maxRadius float64
 	maxAlt    float64 // highest Unit.Alt: air units are indexed at the ground point under them
 	alert     float64 // farthest a mobile unit joins a fight from (alertNear)
+	guards    []*Unit // fighters on guard, in ID order (callFighters)
 }
 
 func combatCellOf(p mathx.Vec3) (x, y, z int32) {
@@ -231,7 +241,7 @@ func combatCellOf(p mathx.Vec3) (x, y, z int32) {
 // buildCombatGrid indexes every live unit by body, layer and cell.
 func (w *World) buildCombatGrid() {
 	g := &w.cgrid
-	g.entries = g.entries[:0]
+	g.entries, g.guards = g.entries[:0], g.guards[:0]
 	g.maxRadius, g.maxAlt, g.alert = 0, 0, 0
 	for _, u := range w.Units {
 		if u.Health <= 0 {
@@ -243,6 +253,9 @@ func (w *World) buildCombatGrid() {
 		g.maxAlt = math.Max(g.maxAlt, u.Alt)
 		if u.Def.Speed > 0 {
 			g.alert = math.Max(g.alert, alertReach(u.Def))
+		}
+		if u.onGuard() {
+			g.guards = append(g.guards, u)
 		}
 	}
 	// Units are in ID order, so a stable sort by key gives (key, ID).
@@ -597,12 +610,17 @@ func canEngage(u *Unit) bool {
 //   - when movement finishes the order short of range (the target is
 //     unreachable for u's layer) or a command replaces it; that target is
 //     not engaged by sight again either, so an unreachable enemy costs at
-//     most one path search.
+//     most one path search. Aircraft reach everything, so they skip nobody.
+//
+// An idle fighter goes back to where it was afterwards (intercept.go).
 func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 	c := &u.combat
 	cur := len(u.Orders) > 0 && u.Orders[0].Kind == OrderEngage
 	if c.engage != 0 && !cur {
 		c.engageSkip, c.engage = c.engage, 0
+	}
+	if u.Layer == protocol.LayerAir {
+		c.engageSkip = 0 // nothing is out of reach for good up there, and bombers come back
 	}
 	if cur {
 		o := &u.Orders[0]
@@ -611,6 +629,9 @@ func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 		case c.target != 0 || !validTarget(u, t):
 			u.popOrder()
 			c.engage = 0
+			if t != nil && t.ID != c.target && u.onGuard() {
+				c.alert, c.alertTTL = t.ID, RetaliateTTL // met another one on the way: this one is next
+			}
 		case !withinLeash(c.engageFrom, c.engageLeash, u, t):
 			u.popOrder()
 			c.engage, c.engageSkip = 0, t.ID
@@ -621,13 +642,11 @@ func (w *World) updateEngage(u *Unit, seen *Unit, leash float64) {
 		}
 		return
 	}
+	u.updatePost(seen != nil || c.target != 0)
 	if seen == nil || c.target != 0 || c.dry {
 		return // nothing seen, or something already in range to shoot, or nothing to shoot with
 	}
-	u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderEngage, Body: u.Body, Pos: seen.Pos, Target: seen.ID, Group: 1})
-	u.move = moveState{}
-	c.engage, c.engageFrom, c.engageSkip, c.engageLeash = seen.ID, u.rangePos(), 0, leash
-	c.repath = ChaseRepath
+	u.startEngage(seen, leash)
 }
 
 // withinLeash reports whether t is within an engagement's leash around from:
@@ -679,6 +698,7 @@ func (w *World) updateRetaliation() {
 		}
 		done = append(done, a)
 		w.alertNear(v, at)
+		w.callFighters(v, at)
 	}
 }
 
@@ -735,6 +755,9 @@ func (w *World) alertNear(v, at *Unit) {
 func (w *World) retaliate(u *Unit, seen *Unit) (*Unit, float64) {
 	c := &u.combat
 	a := w.Unit(c.alert)
+	if c.target != 0 && c.target != c.alert && validTarget(u, a) && u.onGuard() {
+		return seen, 0 // one after the other (intercept.go)
+	}
 	c.alertTTL--
 	if c.target != 0 || c.alertTTL <= 0 || !validTarget(u, a) {
 		c.alert = 0
@@ -745,7 +768,10 @@ func (w *World) retaliate(u *Unit, seen *Unit) (*Unit, float64) {
 	}
 	c.alert = 0
 	leash := math.Max(u.Def.SightRange, float64(RetaliateLeash*u.Def.Weapon.Range))
-	if !withinLeash(u.rangePos(), leash, u, a) {
+	if u.onGuard() {
+		leash = math.Max(leash, float64(InterceptLeash*u.Def.Weapon.Range))
+	}
+	if !withinLeash(u.guardPos(), leash, u, a) {
 		return seen, 0
 	}
 	return a, leash

@@ -7,6 +7,7 @@ delete the row. Agents: add a row whenever you guess a number.
 | What | Guess | Why | Verify at |
 |---|---|---|---|
 | Engagement range, all units | 1.3 x weapon range | How far an idle unit walks to meet an enemy; PA's "roam" distance isn't on palobby. Vision radii are PA's since R5 | In game |
+| Air cover | an idle fighter helps friends up to 3 x its weapon range away and goes up to 3.5 x from its post, then flies back | PA's fighters guard their place too, but they see and shoot about 150 far, and players spread them with patrols. In the recorded match bombers worked 200 to 300 away from ours | In game |
 | Bomb scatter, Anvil | each bomb lands up to 6 from its aim point | PA lists a spread angle for its low bombing passes, which we don't have | https://palobby.com/units/unit/bomber |
 | Bomb range, Anvil | 50 | PA's bombers drop from range 10; ours lets go earlier on its pass | same |
 | Splash falloff, all weapons | a straight line from full to zero | palobby lists the two radii, not the curve between them | In game |
