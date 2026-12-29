@@ -440,7 +440,8 @@ type UnitState struct {
 
 	// Aim is the direction (planet-local, unit length) from an own unit to a
 	// weapon target its team can't see, when WeaponTarget is 0 for that reason:
-	// artillery firing by radar (R5). Zero otherwise.
+	// artillery firing by radar (R5). A unit cannon's is where its barrel
+	// points, up as well, for everybody who sees it. Zero otherwise.
 	Aim mathx.Vec3
 
 	// Reclaiming is the wreck (WreckState.ID) it is taking metal from this

@@ -204,6 +204,7 @@ type App struct {
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
 	leavers    []leaver                            // units on their way out of a factory (assembly.go)
+	loadings   []loading                           // and down the hatch of a unit cannon
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	blipPos    []mathx.Vec3                        // scratch: this frame's radar blips (blips.go, R5)
 	ghosts     []ghostView                         // this frame's ghosts of enemy structures (ghosts.go, G8)
@@ -483,6 +484,7 @@ func (a *App) Run() {
 			learnTeams(&a.curr)
 			a.noteSnapshot()
 			a.noteLeaving(a.prev, a.curr) // assembly.go
+			a.noteLoading(a.prev, a.curr)
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
 			a.noteLanding(a.prev, a.curr) // G12
@@ -644,7 +646,7 @@ func (a *App) begin(s Sim) {
 		a.look.fx.reset()
 	}
 	a.combat.shots = a.combat.shots[:0]
-	a.leavers = a.leavers[:0]
+	a.leavers, a.loadings = a.leavers[:0], a.loadings[:0]
 	a.resetAlerts()
 	a.updateFog(true)
 	if a.curr.Landing.On {

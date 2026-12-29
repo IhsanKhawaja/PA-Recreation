@@ -37,6 +37,7 @@ var buildPads = map[protocol.DefID]buildPad{
 	"naval_factory_adv":   {at: mathx.V3(0, 0, 0.4)},
 	"orbital_launcher":    {at: mathx.V3(0, 1.96, 0)}, // on the tip of the rocket
 	"orbital_factory":     {at: mathx.V3(0, 0.92, 0)},
+	"unit_cannon":         {at: mathx.V3(0, 0.17, 0.8)},
 	"nuke_launcher":       {at: mathx.V3(0, 1.0/16, 0)},
 	"anti_nuke_launcher":  {at: mathx.V3(0, 1.0/14, 0)},
 }
@@ -124,6 +125,62 @@ func (a *App) noteLeaving(prev, curr protocol.Snapshot) {
 			})
 		}
 	}
+}
+
+// loading is a finished unit that goes down the hatch of a unit cannon.
+type loading struct {
+	cannon protocol.EntityID
+	def    protocol.DefID
+	born   uint64 // the tick it was finished
+}
+
+const (
+	loadTime  = 0.5  // seconds a unit takes down the hatch, once it is solid
+	loadDepth = 1.05 // how far, in times its height
+)
+
+// noteLoading looks for units that a unit cannon finished in the tick from prev
+// to curr. They are no entities until they are thrown.
+func (a *App) noteLoading(prev, curr protocol.Snapshot) {
+	a.loadings = slices.DeleteFunc(a.loadings, func(l loading) bool {
+		return curr.Tick < l.born || float64(curr.Tick-l.born)*a.tickTime() > formTime+loadTime
+	})
+	for i := range prev.Units {
+		u := &prev.Units[i]
+		if u.Making == "" || u.Made < 0.8 || a.catalog[u.Def].Holds == 0 {
+			continue
+		}
+		if k, ok := findUnit(curr.Units, u.ID); ok && (curr.Units[k].Making != u.Making || curr.Units[k].Made < u.Made) {
+			a.loadings = append(a.loadings, loading{u.ID, u.Making, curr.Tick})
+		}
+	}
+}
+
+// loadingOn is the unit going down cannon id's hatch.
+func (a *App) loadingOn(id protocol.EntityID) (loading, bool) {
+	for _, l := range a.loadings {
+		if l.cannon == id {
+			return l, true
+		}
+	}
+	return loading{}, false
+}
+
+// queueLoading draws the unit that goes down the hatch of cannon v.
+func (r *lookRenderer) queueLoading(a *App, v *unitView, l loading, cam mathx.Vec3, screenH, alpha float64) {
+	info := a.catalog[l.def]
+	u := r.unitOf(l.def, info.Chassis)
+	if u == nil {
+		return
+	}
+	age := (float64(a.curr.Tick-l.born) + alpha) * a.tickTime()
+	down := mathx.Clamp((age-formTime)/loadTime, 0, 1)
+	at := v.xform.apply(buildPads[v.state.Def].at).Sub(v.up.Scale(loadDepth * u.top * info.Radius * down * down))
+	one := makeView(protocol.UnitState{ID: v.state.ID, Def: l.def, Owner: v.state.Owner, Layer: info.Layer, Body: v.state.Body, Built: 1}, info, at, v.local, v.xform.Z)
+	if age < formTime {
+		one.forming = math.Max(age/formTime, 0.01)
+	}
+	r.queue(&one, nil, false, cam, screenH)
 }
 
 func (a *App) tickTime() float64 { return 1 / float64(max(a.cfg.TickRate, 1)) }
@@ -281,13 +338,16 @@ func (a *App) onFloor(l *leaver, site, at mathx.Vec3) mathx.Vec3 {
 // in, and how much of it is there. ok is false for nothing.
 func (a *App) making(v *unitView) (info protocol.DefInfo, frame affine, ok bool) {
 	s := &v.state
-	if s.Making == "" || v.made <= 0 || s.Built < 1 || v.info.Holds > 0 || s.Ammo > 0 {
+	if s.Making == "" || v.made <= 0 || s.Built < 1 || s.Ammo > 0 {
 		return info, frame, false
 	}
 	for i := range a.leavers {
 		if a.leavers[i].from == s.ID && a.leavers[i].still {
 			return info, frame, false
 		}
+	}
+	if _, busy := a.loadingOn(s.ID); busy {
+		return info, frame, false
 	}
 	pad, known := buildPads[s.Def]
 	info = a.catalog[s.Making]
@@ -315,11 +375,16 @@ func (a *App) holoTop(v *unitView) (mathx.Vec3, bool) {
 }
 
 // queueMaking adds every factory's hologram to the detailed look's batches.
-func (r *lookRenderer) queueMaking(a *App, cam mathx.Vec3, screenH float64) {
+func (r *lookRenderer) queueMaking(a *App, cam mathx.Vec3, screenH, alpha float64) {
 	for i := range a.units {
 		v := &a.units[i]
-		if v.tiny || v.state.Making == "" {
+		if v.tiny {
 			continue
+		}
+		if v.info.Holds > 0 {
+			if l, ok := a.loadingOn(v.state.ID); ok {
+				r.queueLoading(a, v, l, cam, screenH, alpha)
+			}
 		}
 		info, frame, ok := a.making(v)
 		if !ok {

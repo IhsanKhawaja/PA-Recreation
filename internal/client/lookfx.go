@@ -105,6 +105,7 @@ const (
 	shotStomp   // a titan's foot: nothing to see until it lands
 	shotStorm   // lightning
 	shotTorpedo // a line of foam
+	shotUnit    // a unit out of the unit cannon, on fire at first
 )
 
 var shotStyles = map[protocol.DefID]shotStyle{
@@ -114,7 +115,7 @@ var shotStyles = map[protocol.DefID]shotStyle{
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "orbital_platform": shotLance, "orbital_railgun": shotLance, "orbital_battleship": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm, "titan_orbital": shotLance,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
-	"land_mine": shotBomb, "tank_hover": shotShell, "attack_sub": shotTorpedo, "drone": shotMissile, "drone_carrier": shotMissile, "nuclear_sub": shotMissile, "torpedo_launcher": shotTorpedo, "torpedo_launcher_adv": shotTorpedo, "hover_ship": shotShell, "bot_nanoswarm": shotLance, "unit_lobber": shotMissile, "unit_cannon": shotMissile, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
+	"land_mine": shotBomb, "tank_hover": shotShell, "attack_sub": shotTorpedo, "drone": shotMissile, "drone_carrier": shotMissile, "nuclear_sub": shotMissile, "torpedo_launcher": shotTorpedo, "torpedo_launcher_adv": shotTorpedo, "hover_ship": shotShell, "bot_nanoswarm": shotLance, "unit_lobber": shotMissile, "unit_cannon": shotUnit, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
 }
 
 type shotInfo struct {
@@ -587,6 +588,36 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 	}
 }
 
+// cannonBlast is the unit cannon going off: a flash and a jet of fire out of
+// the muzzle, two more sideways out of its brake, smoke that rolls on, and dust
+// off the ground around its foot. p and foot are body-local, d is the barrel's way.
+func (f *lookFX) cannonBlast(body protocol.BodyID, p, d, foot, up mathx.Vec3) {
+	defer f.as(rankMinor)()
+	f.add(puff{kind: fxFlash, body: body, p: p.Add(d.Scale(3)), s0: 9, s1: 15, life: 0.11, col: colHot, a: 1})
+	f.light(lamp{body: body, p: p.Add(d.Scale(4)), col: [3]float32{70 * colHot[0], 70 * colHot[1], 70 * colHot[2]}, reach: 75, life: 0.16})
+	for i := range f.count(7) {
+		k := float64(i)
+		f.add(puff{kind: fxFire, body: body, p: p.Add(d.Scale(1.7 * k)), v: d.Scale(46 - 5*k).Add(f.ball().Scale(3)), s0: 2.2 + 0.25*k, s1: 5 - 0.35*k, life: f.span(0.16, 0.3), drag: 3, col: white3, a: 1})
+	}
+	side := d.Cross(up)
+	if side.LenSq() < 1e-6 {
+		side = up.AnyPerp()
+	}
+	side = side.Norm()
+	for _, s := range [2]float64{1, -1} {
+		for range f.count(2) {
+			f.add(puff{kind: fxFire, body: body, p: p.Sub(d.Scale(2.5)).Add(side.Scale(4.5 * s)), v: side.Scale(26 * s).Sub(d.Scale(5)), s0: 1.2, s1: 3, life: f.span(0.12, 0.22), drag: 3, col: white3, a: 0.9})
+		}
+	}
+	for range f.count(9) {
+		f.add(puff{kind: fxSmoke, body: body, p: p, v: d.Scale(f.span(6, 30)).Add(f.ball().Scale(5)), s0: 2, s1: f.span(6, 9), life: f.span(0.9, 1.9), drag: 2.4, fall: -1.5, col: colSmokeGrey, a: 0.34})
+	}
+	for range f.count(10) {
+		out := f.ball().ProjectOnPlane(up).Norm()
+		f.add(puff{kind: fxSmoke, body: body, p: foot.Add(out.Scale(16)).Add(up.Scale(0.6)), v: out.Scale(f.span(14, 24)).Add(up.Scale(1.5)), s0: 1.6, s1: f.span(4, 6.5), life: f.span(0.6, 1.2), drag: 3, col: colDust, a: 0.3, floor: foot.Len()})
+	}
+}
+
 // shotPowers is how hard weapons hit; the others count as 1.
 var shotPowers = map[protocol.DefID]float64{
 	"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
@@ -733,7 +764,11 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 					continue // a few of a rack's tubes at a time
 				}
 				p := local(m)
-				dir := p.Sub(local(lookgen.Mark{Group: m.Group, P: m.P.Sub(mathx.V3(0, 0, 0.3))})).Norm()
+				dir := p.Sub(local(lookgen.Mark{Group: m.Group, P: m.P.Sub(boreDir(v.state.Def).Scale(0.3))})).Norm()
+				if v.info.Holds > 0 {
+					f.cannonBlast(body, p, dir, v.up.Scale(floor), v.up)
+					continue
+				}
 				f.muzzle(body, p, dir, s, team)
 			}
 		}
@@ -1032,6 +1067,13 @@ func (f *lookFX) drawShots(a *App, alpha, dt float64) {
 			f.now(fxShot, w.Sub(dir.Scale(1.4)), dir.Scale(1.4), 0.3, colHot, 1, 0, 0)
 			f.now(fxGlow, w.Sub(dir), dir, 1.2, colFireLight, 0.8, 0, 0)
 			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1, 0.42)
+		case shotUnit:
+			// The unit itself is drawn like a missile (nuke.go).
+			if hot := 1 - s.local.Dist(in.start)/170; hot > 0 {
+				f.now(fxShot, w.Sub(dir.Scale(9*hot)), dir.Scale(9*hot), 1.5*hot, colFireLight, float32(hot), 0, 0)
+				f.now(fxGlow, w.Sub(dir.Scale(1.5)), dir, 4*hot, colFireLight, float32(0.8*hot), 0, 0)
+			}
+			f.smokeTrail(a.curr.Projectiles[i].ID, s, dir, dt, 1.6, 0.4)
 		case shotTorpedo:
 			f.now(fxGlow, w, dir, 1.1, white3, 0.35, 0, 0)
 			if at := a.curr.Projectiles[i].ID; dt > 0 && len(f.puffs) < f.limit/2 { // foam where it has been

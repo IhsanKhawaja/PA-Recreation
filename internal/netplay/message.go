@@ -17,7 +17,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 20
+const Version = 21
 
 // MaxPlayers is how many can play in a match.
 const MaxPlayers = 4

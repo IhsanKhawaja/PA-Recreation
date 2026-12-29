@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -169,5 +170,45 @@ func TestMaking(t *testing.T) {
 	v.state.Making, v.made = "", 0
 	if _, _, ok := a.making(&v); ok {
 		t.Error("a hologram of nothing")
+	}
+}
+
+// The sim throws units from where the model's muzzle is.
+func TestCannonMuzzleMatchesTheSim(t *testing.T) {
+	r := defs.Get(defs.UnitCannon).Radius
+	for lod := range lookgen.NumLODs {
+		m := lookgen.UnitCannon(lod)
+		if len(m.Muzzles) != 1 {
+			t.Fatalf("detail %d has %d muzzles", lod, len(m.Muzzles))
+		}
+		want := mathx.V3(0, defs.CannonPivot, 0).Add(boreDir(defs.UnitCannon).Scale(defs.CannonBarrel))
+		if at := m.Muzzles[0].P.Scale(r); at.Dist(want) > 0.05 {
+			t.Errorf("detail %d: the muzzle is at %v, the sim's at %v", lod, at, want)
+		}
+	}
+	m := modelOf(defs.UnitCannon, protocol.ChassisCylinder)
+	if p := m.rig[grpBarrel].pivot; math.Abs(p.Y*r-defs.CannonPivot) > 0.05 {
+		t.Errorf("the barrel tips at %v", p)
+	}
+}
+
+// Its barrel follows UnitState.Aim, whichever way the cannon was built.
+func TestCannonBarrelFollowsItsAim(t *testing.T) {
+	info := protocol.DefInfo{}
+	for _, d := range defs.Catalog() {
+		if d.ID == defs.UnitCannon {
+			info = d
+		}
+	}
+	s := protocol.UnitState{ID: 1, Def: defs.UnitCannon, Built: 1, Aim: mathx.V3(0.5, math.Sqrt(0.5), -0.5)}
+	v := makeView(s, info, mathx.V3(0, 500, 0), mathx.V3(0, 500, 0), mathx.V3(1, 0, 0))
+	views := []unitView{v}
+	var st animState
+	for range 3 {
+		st.update(views, 1.0/60)
+	}
+	got := v.xform.applyDir(views[0].pose.group[grpBarrel].applyDir(boreDir(defs.UnitCannon))).Norm()
+	if got.AngleTo(s.Aim) > 0.01 {
+		t.Errorf("it points at %v, not %v", got, s.Aim)
 	}
 }

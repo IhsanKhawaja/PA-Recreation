@@ -275,7 +275,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt and
   fallen (`client/wrecks.go`). The AI's idle builders salvage near them (`ai/salvage.go`).
 - **Thrown units and mines** (`throw.go`): a projectile with a `Cargo` hits nothing and becomes a unit where it lands (`landThrown`,
-  after `updateProjectiles`). The unit cannon (`Def.Holds`) keeps finished units in `Unit.stock` and throws them to its rally point;
+  after `updateProjectiles`). The unit cannon (`Def.Holds`) keeps finished units in `Unit.stock`, turns its barrel (`Unit.barrel`, `UnitState.Aim`) to its rally point and throws them there from its muzzle;
   for another body the shot flies the IPBM's three legs (`across.go`). A mine (`Def.Hidden`) is no obstacle, on nobody's radar, and
   visible only within a `Def.MineVision`.
 - **Power** (`CmdPower`): `Unit.off` keeps a builder or factory out of `collectBuilds`, and a radar, jammer or teleporter dark and off
@@ -1094,7 +1094,8 @@ of it (enemies' too: it stands there for all to see, unlike their queue). `build
 - A unit in production is no entity, and a new one stands outside its factory from its first tick. `noteLeaving` finds the factory a new
   unit is from (`madeAt`), and `drawLeaving` draws the unit behind its real place on the way there: solid within `formTime`, then from the pad through the
   gate along where it has been since (`leaver.trail`), until it has caught up. Only the picture: the sim, shots and orders use the real place.
-- The unit cannon (`Holds`) throws what it makes and has no pad here.
+- What the unit cannon (`Holds`) finishes goes down the hatch in its pad (`noteLoading`), and is drawn again as a shot. Its model's trunnions and
+  muzzle (`lookgen.UnitCannon`) match `defs.CannonPivot` and `CannonBarrel`; `aimCannon` points it where the sim does, and `cannonBlast` is the shot.
 
 **Build-queue holograms (`holograms.go`) — V3.** Drawn last in the 3D pass, from `UnitState.OrderQueue` (P1):
 - `queueShown` picks the builders: the local player's, with orders, selected (or every one while Shift

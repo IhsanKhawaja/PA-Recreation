@@ -3,6 +3,7 @@ package client
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -94,6 +95,7 @@ var modelRigs = map[protocol.DefID][]rigOverride{
 	// Guns that rest pointing well up tilt about their trunnions, low on them.
 	"anti_orbital_turret": {{group: grpBarrel, pivot: v(0, 1.06, 0), axis: v(1, 0, 0)}},
 	"missile_tower":       {{group: grpBarrel, pivot: v(0, 1.02, 0), axis: v(1, 0, 0)}},
+	"unit_cannon":         {{group: grpBarrel, pivot: v(0, 0.96, 0), axis: v(1, 0, 0)}, {group: grpTurret, pivot: v(0, 0.38, 0), axis: v(0, 1, 0)}},
 }
 
 // defaultRig derives a group's pivot and axis from its bounds: legs swing
@@ -747,7 +749,7 @@ var mountArc = map[protocol.DefID]float64{"battleship": 105 * math.Pi / 180}
 // models have them raised: elevation is measured from there, so the Skylance's
 // lance goes straight up at 20° more and never tips past it.
 // (lookRestPitch is the same for the detailed models alone.)
-var raisedRest = map[protocol.DefID]float64{"anti_orbital_turret": 70 * math.Pi / 180, "missile_tower": 45 * math.Pi / 180}
+var raisedRest = map[protocol.DefID]float64{"anti_orbital_turret": 70 * math.Pi / 180, "missile_tower": 45 * math.Pi / 180, "unit_cannon": lookgen.CannonRest * math.Pi / 180}
 
 // turretGroups are the groups unitAnim.aim[i] drives.
 var turretGroups = [numTurretIdx]partGroup{grpTurret, grpTurret2}
@@ -836,11 +838,39 @@ func findView(views []unitView, id protocol.EntityID) int {
 	return -1
 }
 
+// boreDir is the way def's guns point at rest, in its model frame.
+func boreDir(def protocol.DefID) mathx.Vec3 {
+	up := math.Max(0, raisedRest[def]+lookRestPitch[def])
+	return mathx.V3(0, math.Sin(up), math.Cos(up))
+}
+
+// aimCannon turns the unit cannon v: the sim says which way its barrel points
+// (UnitState.Aim), a tick at a time.
+func (a *unitAnim) aimCannon(v *unitView, dt float64) {
+	aim := v.state.Aim
+	if aim == (mathx.Vec3{}) || v.state.Built < 1 {
+		return
+	}
+	x, y, z := aim.Dot(v.xform.X.Norm()), aim.Dot(v.xform.Y.Norm()), aim.Dot(v.xform.Z.Norm())
+	want := turretAim{yaw: math.Atan2(x, z), pitch: math.Atan2(y, math.Hypot(x, z)) - raisedRest[v.state.Def]}
+	if a.lost > aimHold { // seen for the first time
+		a.aim[0], a.lost = want, 0
+		return
+	}
+	const tau = 0.05
+	a.aim[0].yaw = wrapAngle(a.aim[0].yaw + wrapAngle(want.yaw-a.aim[0].yaw)*(1-math.Exp(-dt/tau)))
+	a.aim[0].pitch = smooth(a.aim[0].pitch, want.pitch, dt, tau)
+}
+
 // stepAim advances a's turret aim by dt: toward v's WeaponTarget if it is
 // among views (sorted by ID), otherwise holding, then easing back to rest.
 func (a *unitAnim) stepAim(v *unitView, views []unitView, dt float64) {
 	m := v.model
 	if m == nil || (!m.rig[grpTurret].used && !m.rig[grpTurret2].used) {
+		return
+	}
+	if v.info.Holds > 0 {
+		a.aimCannon(v, dt)
 		return
 	}
 	k := -1

@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -139,5 +140,51 @@ func TestMine(t *testing.T) {
 	}
 	if !(second.Health <= 0) || scout.Health <= 0 {
 		t.Errorf("the mine has %.0f, the scout %.0f", second.Health, scout.Health)
+	}
+}
+
+// The unit cannon turns its barrel to its rally point before it throws, along
+// the way the first unit leaves, and everybody who sees it sees where it points.
+func TestUnitCannonAims(t *testing.T) {
+	w, _, base := repairWorld(t)
+	c := spawn(t, w, defs.UnitCannon, 1, at(w, base, 0, 120))
+	c.Forward = at(w, base, 200, 120).Sub(c.Pos).ProjectOnPlane(c.Pos.Norm()).Norm()
+	c.stock = []protocol.DefID{defs.BotRaider, defs.BotRaider}
+	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: []protocol.EntityID{c.ID}, Body: 1, Pos: at(w, base, -260, 120)}})
+	to := at(w, base, -260, 120).Sub(c.Pos).ProjectOnPlane(c.Pos.Norm()).Norm()
+	turned, last := 0, c.barrel.dir
+	for ; len(w.Projectiles) == 0; turned++ {
+		if turned > 8*TickRate {
+			t.Fatal("it never throws")
+		}
+		w.Step(nil)
+		if a := c.barrel.dir.AngleTo(last); a > barrelTurn+1e-9 {
+			t.Fatalf("the barrel leaps by %v", a)
+		}
+		last = c.barrel.dir
+	}
+	if turned < 5*TickRate {
+		t.Errorf("half a turn takes %d ticks: faster than 30 degrees a second", turned)
+	}
+	if c.barrel.dir.AngleTo(to) > 1e-6 {
+		t.Error("it throws somewhere else than it points")
+	}
+	p := &w.Projectiles[0]
+	was := p.Pos
+	w.Step(nil)
+	dir, mouth := c.muzzle()
+	if d := w.Projectiles[0].Pos.Sub(was).Norm().AngleTo(dir); d > 0.25 { // it curves, and they spread
+		t.Errorf("the unit leaves %.0f degrees off the barrel", d*180/math.Pi)
+	}
+	if d := was.Sub(mouth); d.Len() > 25 || d.Norm().AngleTo(dir) > 0.25 { // a tick after it left
+		t.Errorf("it is %v from the muzzle", d)
+	}
+	for _, viewer := range []protocol.PlayerID{0, 1} {
+		s := w.SnapshotFor(viewer)
+		for i := range s.Units {
+			if s.Units[i].ID == c.ID && s.Units[i].Aim.Dist(dir) > 1e-9 {
+				t.Errorf("viewer %d sees it point at %v, not %v", viewer, s.Units[i].Aim, dir)
+			}
+		}
 	}
 }

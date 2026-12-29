@@ -339,7 +339,10 @@ func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, 
 		if g == lookgen.Barrel2 {
 			k = -k
 		}
-		f = f.then(translate(mathx.V3(0, 0, k)))
+		if u.def == "unit_cannon" {
+			k *= 1.6
+		}
+		f = f.then(translate(boreDir(u.def).Scale(k)))
 	}
 	return f, true
 }
