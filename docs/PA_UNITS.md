@@ -622,6 +622,14 @@ Read on palobby.com, 2026-12-29 (Bluehawk: 2026-12-14).
 | Bosun | `fab_barge` | Barnacle | 550 | 500 | 14 | heals at 45 within 65; builds Teleporters | stays on the water |
 | Trebuchet | `bot_missile` | Bluehawk | 700 | 800 | 12 | 710 every 2 s, range 200 | vision 120, not 100 |
 
+### The orbital titan (TT-10)
+
+Read on palobby.com, 2026-12-29 (weapon figures: 2026-12-14).
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Corona | `titan_orbital` | Helios | 30,000 | 13,000 | 25 | two beams, 165 a second together at everything from the ground to orbit, range 140; linked with a teleporter, what walks in there comes out on the ground below; 1,000 energy a second while linked; blast 1,000 within 75 | one beam of 55 every 0.35 s; opens only over land; built as a frame in orbit |
+
 ### Mines and thrown units (TT-9)
 
 Read on palobby.com, 2026-12-29.

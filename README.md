@@ -40,7 +40,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
   reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
   ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
-- **62 units and 37 buildings** on land, at sea, in the air and in orbit, in two tiers:
+- **63 units and 37 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
   | From | Basic | Advanced |
   |---|---|---|
@@ -53,6 +53,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 
 - **Titans.** Advanced builders put them together on the spot: the Colossus on six legs, whose stomps flatten what
   stands near it, the Behemoth, a rolling fortress, and the Thunderhead, which strikes with lightning from the air.
+  An orbital fabricator puts together the Corona: what walks into a teleporter linked with it comes out on the ground below it.
 - **The big guns.** Siege Cannons reach a third of the planet, with radar to aim by. The Doomsday Silo builds ICBMs for its
   own planet and IPBMs for the others, and the Aegis Battery shoots them down.
 - **Bases in orbit.** An Orbital Fabricator builds factories and defense platforms up there, solar arrays power everything

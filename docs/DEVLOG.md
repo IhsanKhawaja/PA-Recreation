@@ -1849,3 +1849,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A thrown unit is a shot with a cargo, so the flight to another planet was already there: it is the one the nuke for other planets makes.
 - **What went wrong:** Nothing worth telling.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 07:00 — A titan that opens a door from orbit
+- **Session/branch:** sim/helios (cloud thread)
+- **What was built:** Titans' orbital titan. It links with a teleporter, flies over an enemy base on any planet, and the army comes out below it.
+- **What worked:** To the orders it is just another teleporter, so a plain move to another planet already leads through it.
+- **What went wrong:** Nothing worth telling.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

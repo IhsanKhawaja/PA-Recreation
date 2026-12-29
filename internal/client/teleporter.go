@@ -19,7 +19,7 @@ func soleGate(sel selection, units []protocol.UnitState, catalog map[protocol.De
 	var g *protocol.UnitState
 	moves := false
 	forSelected(sel, units, func(u *protocol.UnitState) {
-		moves = moves || catalog[u.Def].Kind == protocol.DefUnit
+		moves = moves || catalog[u.Def].Kind == protocol.DefUnit && !catalog[u.Def].Teleporter
 		if g == nil && catalog[u.Def].Teleporter && u.Owner == localPlayer {
 			g = u
 		}
@@ -47,7 +47,7 @@ func walkers(sel selection, units []protocol.UnitState, catalog map[protocol.Def
 // nothing special.
 func gateCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, h *protocol.UnitState, tgt rightClickTarget, appendIt bool) (rcKind, []protocol.Command) {
 	if g := soleGate(sel, units, catalog); g != nil {
-		if g.ID == h.ID && g.Link == 0 || g.ID != h.ID && g.Link == h.ID {
+		if g.Layer == protocol.LayerOrbital && h.Layer == protocol.LayerOrbital && g.ID != h.ID || g.ID == h.ID && g.Link == 0 || g.ID != h.ID && g.Link == h.ID {
 			return rcNone, nil
 		}
 		kind := rcLink
@@ -91,6 +91,11 @@ func gateHint(sel selection, units []protocol.UnitState, catalog map[protocol.De
 func gateTrouble(g *protocol.UnitState, units []protocol.UnitState) string {
 	if o := unitWith(units, g.Link); g.Built < 1 || o != nil && o.Built < 1 {
 		return "one end is not finished"
+	}
+	for _, e := range []*protocol.UnitState{g, unitWith(units, g.Link)} {
+		if e != nil && e.Layer == protocol.LayerOrbital {
+			return "not enough energy, or the Corona is not over land"
+		}
 	}
 	return "not enough energy"
 }

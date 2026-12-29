@@ -1578,7 +1578,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// standing on the ground.
 	"titan_bot": titanBot, "titan_bot_frame": titanBot,
 	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
-	"titan_air": titanAir, "titan_air_frame": titanAir,
+	"titan_air": titanAir, "titan_air_frame": titanAir, "titan_orbital": titanOrbital, "titan_orbital_frame": titanOrbital,
 })
 
 // transportCorner is one of the transport's two frames, at z: its shoulders,
@@ -1867,3 +1867,24 @@ func wedgeTriangles() (pos, nrm []mathx.Vec3) {
 	face(mathx.V3(1, 0, 0), p(h, bb), p(h, fb), p(h, bt))
 	return pos, nrm
 }
+
+// titanOrbital is the Corona: a drum in a ring of eight blocks, with six solar
+// petals and a lens in the belly.
+var titanOrbital = func() []modelPart {
+	parts := []modelPart{
+		cyl(colTeam, v(0, 0.3, 0), 0.34, 0.36),
+		cyl(colDark, v(0, 0.16, 0), 0.24, 0.16),
+		ball(colGlow, v(0, 0.16, 0), v(0.18, 0.08, 0.18)),
+		cyl(colGrey, v(0, 0.66, 0), 0.2, 0.12),
+	}
+	for i := range 8 {
+		a := float64(i) * math.Pi / 4
+		parts = append(parts, box(colTeam, v(0.72*math.Sin(a), 0.45, 0.72*math.Cos(a)), v(0.62, 0.2, 0.2)).rotated(0, a*180/math.Pi, 0))
+		if i%2 == 0 {
+			parts = append(parts, box(colDark, v(0.48*math.Sin(a), 0.45, 0.48*math.Cos(a)), v(0.12, 0.1, 0.4)).rotated(0, a*180/math.Pi, 0))
+		} else {
+			parts = append(parts, box(colDark, v(1.1*math.Sin(a), 0.47, 1.1*math.Cos(a)), v(0.36, 0.03, 0.56)).rotated(0, a*180/math.Pi, 0))
+		}
+	}
+	return parts
+}()

@@ -368,6 +368,8 @@ const (
 	BotTitanFrame     protocol.DefID = "titan_bot_frame"
 	VehicleTitanFrame protocol.DefID = "titan_vehicle_frame"
 	AirTitanFrame     protocol.DefID = "titan_air_frame"
+	OrbitalTitan      protocol.DefID = "titan_orbital"
+	OrbitalTitanFrame protocol.DefID = "titan_orbital_frame"
 
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
@@ -1231,7 +1233,7 @@ var All = []Def{
 		Chassis: protocol.ChassisOrbital, Hotkey: "f",
 		Radius: 6, MaxHealth: 100, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1300, 0),
 		BuildRate: 45, BuildRange: 30, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, GasRig, MetalExtractor, Teleporter},
+		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, GasRig, MetalExtractor, Teleporter, OrbitalTitanFrame},
 		VisionRadius: 100 / orbitEyes,
 		CanTransfer:  true, TransferSpeed: transferStd,
 	},
@@ -1379,6 +1381,25 @@ var All = []Def{
 		BuildRate: 45, EnergyPerMetal: 50, Holds: 16,
 		Builds:       []protocol.DefID{BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotAssault, BotMender, AdvBotMender, BotFabricator, AdvBotFabricator},
 		VisionRadius: 100,
+	},
+	// Helios: two beams of 82.5 a second at everything from the ground to orbit,
+	// and the far end of a teleporter: what walks in comes out below it.
+	{
+		ID: OrbitalTitanFrame, Name: "Corona", Advanced: true, Kind: structure, Layer: orbital,
+		Chassis: protocol.ChassisBlock, Hotkey: "w",
+		Radius: 22, MaxHealth: 13000, Cost: cost(30000, 0), Becomes: OrbitalTitan, VisionRadius: 100 / orbitEyes,
+	},
+	{
+		ID: OrbitalTitan, Name: "Corona", Advanced: true, Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital,
+		Radius:  22, MaxHealth: 13000, Speed: 25, TurnRate: math.Pi / 2, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 55, Range: 140, Reload: 0.35, ProjectileSpeed: 500, TargetLayers: protocol.MaskOf(land, naval, air, orbital), Muzzle: Muzzle{Height: 4, Forward: 6}},
+		Blast:        Blast{Damage: 1000, Radius: 75, Full: 30},
+		SightRange:   180,
+		VisionRadius: 200 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+		Teleporter: true, EnergyUse: 1000,
 	},
 	// Pelican: carries a land unit about its own planet.
 	{

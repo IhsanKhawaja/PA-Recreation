@@ -76,6 +76,8 @@ var tooltipDescs = map[protocol.DefID]string{
 	"titan_vehicle":       "Titan. A rolling fortress whose four cannons outrange every laser tower.",
 	"titan_vehicle_frame": "Titan, built on the spot. A rolling fortress whose four cannons outrange every laser tower.",
 	"titan_air":           "Titan. Strikes land, sea and air with lightning, for a lot of energy.",
+	"titan_orbital":       "Titan. Link it with a teleporter: what walks in there comes out on the ground below. Its beams reach everything.",
+	"titan_orbital_frame": "Titan, built in orbit. Link it with a teleporter: what walks in there comes out on the ground below.",
 	"titan_air_frame":     "Titan, built on the spot. Strikes land, sea and air with lightning, for a lot of energy.",
 	"orbital_launcher":    "Launches units into orbit.",
 	"orbital_fighter":     "Fighter that operates in orbit.",

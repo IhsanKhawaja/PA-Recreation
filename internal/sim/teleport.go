@@ -19,7 +19,8 @@ import (
 //
 // Units use it with CmdTeleport, or by themselves: a move, attack-move, patrol,
 // attack or build order on another body goes through the nearest pairs that lead
-// there (reach). Either way it is an OrderTeleport with the orders for the other
+// there (reach). An end in orbit (the Corona) is a way out only: what goes in at
+// the other end comes out on the ground below it. Either way it is an OrderTeleport with the orders for the other
 // side behind it.
 
 const (
@@ -66,6 +67,9 @@ func (w *World) linkGate(u *Unit, target protocol.EntityID) {
 	if target != 0 && t != u && (t == nil || t.Owner != u.Owner || !t.Def.Teleporter || t.Health <= 0) {
 		return
 	}
+	if t != nil && t != u && t.Layer == protocol.LayerOrbital && u.Layer == protocol.LayerOrbital {
+		return // nobody could go in
+	}
 	if target != 0 && u.gate.link == target {
 		return
 	}
@@ -102,9 +106,19 @@ func (w *World) updateGates() {
 			u.gate.busy--
 		}
 		p := w.player(u.Owner)
-		u.gate.open = w.paired(u) && p != nil && p.powers(u.Def) && (!p.effSet || p.Eff.EnergyEff >= TeleportSupply)
+		u.gate.open = w.paired(u) && w.outFrom(u) && w.outFrom(w.Unit(u.gate.link)) && p != nil && p.powers(u.Def) && (!p.effSet || p.Eff.EnergyEff >= TeleportSupply)
 	}
 }
+
+// outFrom reports whether units can come out at teleporter u: one in orbit has
+// to be over land and not on its way to another planet.
+func (w *World) outFrom(u *Unit) bool {
+	b := w.Body(u.Body)
+	return u.Layer != protocol.LayerOrbital || b != nil && b.Terrain != nil && !u.InTransit() && setDownAt(b, u.Pos.Norm())
+}
+
+// entrance reports whether units can go in at g.
+func (g *Unit) entrance() bool { return g.gate.link != 0 && g.Layer != protocol.LayerOrbital }
 
 // entering reports whether u is on its way into teleporter g and can walk in:
 // g is no obstacle to it.
@@ -120,7 +134,7 @@ func (w *World) updateTeleports() {
 			continue
 		}
 		g := w.Unit(u.Orders[0].Target)
-		if g == nil || g.Owner != u.Owner || g.Body != u.Body || g.gate.link == 0 {
+		if g == nil || g.Owner != u.Owner || g.Body != u.Body || !g.entrance() {
 			u.cutOrders(0)
 			continue
 		}
@@ -200,14 +214,14 @@ func (w *World) orderTeleport(u *Unit, c protocol.Command) {
 	if g == nil || g.Owner != u.Owner || g.gate.link == 0 || !u.walks() {
 		return
 	}
-	if far := w.Unit(g.gate.link); far != nil && far.Body == u.Body && g.Body != u.Body && !c.Append {
+	if far := w.Unit(g.gate.link); far != nil && far.Body == u.Body && (g.Body != u.Body && !c.Append || !g.entrance()) {
 		g = far // clicked at its other end: go there
 	}
 	body, pos := u.Body, u.Pos
 	if c.Append {
 		body, pos = w.endOf(u)
 	}
-	if g.Body == body && w.walkable(u.Layer, body, pos, g.Pos) {
+	if g.Body == body && g.entrance() && w.walkable(u.Layer, body, pos, g.Pos) {
 		u.addOrder(teleportOrder(g, len(c.Units)), c.Append)
 	}
 }
@@ -306,7 +320,7 @@ func (w *World) reach(u *Unit, to protocol.BodyID, appendIt *bool, group int) bo
 			}
 			var best *Unit
 			for _, g := range w.linkedGates {
-				if g.Body != s.body {
+				if g.Body != s.body || !g.entrance() {
 					continue
 				}
 				if o := w.Unit(g.gate.link); o == nil || o.Body != next.ID {

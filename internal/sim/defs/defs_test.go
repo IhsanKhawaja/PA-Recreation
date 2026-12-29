@@ -488,7 +488,7 @@ func TestTitanFrames(t *testing.T) {
 			t.Errorf("%s and %s differ in cost, health or name", d.ID, titan.ID)
 		}
 	}
-	if n != 3 {
+	if n != 4 {
 		t.Errorf("%d frames", n)
 	}
 }
