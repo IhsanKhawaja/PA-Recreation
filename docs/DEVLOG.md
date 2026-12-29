@@ -1688,3 +1688,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The client had talked to an interface of two methods since the first week. A match over the network is a third thing behind it, and nothing that draws had to change. The first two windows that tried it found each other by code on the first go.
 - **What went wrong:** The player's number was a constant in 70 places. It is a variable now, set when a match starts. In the lobby the list of solar systems ran off the bottom of a small window; it shows six rows there.
 - **How I steered / corrected the agent:** Ihsan asked for a basic menu to create and join matches, with the solar system picked from premade ones.
+
+## 2026-12-28 18:40 — The helper server in a few clicks
+- **Session/branch:** net/render-blueprint (cloud thread)
+- **What was built:** `render.yaml`, so that Render sets up the meeting point from one link instead of a form with eight fields.
+- **What worked:** Reading Render's current pages before writing the steps down. Merges don't start the server again, which would have broken matches under way.
+- **What went wrong:** Nothing, but it is untried: the account is Ihsan's to open.
+- **How I steered / corrected the agent:** Ihsan said yes to merging multiplayer; the shorter steps were asked for by the session that plans the work.

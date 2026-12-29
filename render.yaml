@@ -1,0 +1,16 @@
+# The meeting point for multiplayer (cmd/meetpoint) on Render's free plan.
+# docs/MEETING-POINT.md has the link that sets it up from this file.
+services:
+  - type: web
+    name: orbitfall-meet
+    runtime: go
+    plan: free
+    region: ohio
+    buildCommand: go build -o meetpoint ./cmd/meetpoint
+    startCommand: ./meetpoint
+    # A new start breaks the matches that it passes on, so not with every merge.
+    autoDeployTrigger: "off"
+    envVars:
+      # Render's front door says here where a visitor comes from.
+      - key: IP_HEADER
+        value: CF-Connecting-IP
