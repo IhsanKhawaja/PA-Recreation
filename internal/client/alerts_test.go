@@ -116,14 +116,31 @@ func TestAlertLost(t *testing.T) {
 
 func TestAlertUnder(t *testing.T) {
 	box := func(y float64) screenRect { return screenRect{Min: screenPt{100, y}, Max: screenPt{300, y + 34}} }
-	a := &App{alertBoxes: []alertBox{{box(84), alert{Text: "new"}}, {box(122), alert{Text: "old"}}}}
+	a := &App{alertBoxes: []alertBox{{box(84), 140, alert{Text: "new"}}, {box(122), 140, alert{Text: "old"}}}}
 	for _, c := range []struct {
 		p    screenPt
 		want string
 	}{{screenPt{200, 90}, "new"}, {screenPt{200, 130}, "old"}, {screenPt{200, 119}, ""}, {screenPt{50, 90}, ""}} {
-		if al, ok := a.alertUnder(c.p); al.Text != c.want || ok != (c.want != "") {
+		if al, ok := a.alertUnder(c.p, nil); al.Text != c.want || ok != (c.want != "") {
 			t.Errorf("%v: got %q, want %q", c.p, al.Text, c.want)
 		}
+	}
+	// A unit that shows under the banner gets the click, but not the beacon's;
+	// one that is hidden gets nothing.
+	units := []projectedUnit{{Screen: screenPt{200, 95}, Radius: 12, Visible: true}, {Screen: screenPt{120, 95}, Radius: 12, Visible: true}, {Screen: screenPt{280, 95}, Radius: 12}}
+	for _, c := range []struct {
+		x    float64
+		want bool
+	}{{205, false}, {250, true}, {280, true}, {120, true}} {
+		if _, ok := a.alertUnder(screenPt{c.x, 95}, units); ok != c.want {
+			t.Errorf("click at %v: the alert's = %v, want %v", c.x, ok, c.want)
+		}
+	}
+	if n := unitsIn(units, box(84)); n != 2 {
+		t.Errorf("%d units under the banner, want 2", n)
+	}
+	if n := unitsIn(units, box(122)); n != 0 {
+		t.Errorf("%d units under the lower banner, want 0", n)
 	}
 }
 

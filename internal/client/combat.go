@@ -236,7 +236,7 @@ func vanished[T any, K cmp.Ordered](prev, curr []T, id func(T) K, fn func(T)) {
 // every projectile that is in prev but not in curr. radius returns a unit's
 // drawn radius (from the catalog); ground lifts impacts like projectiles.
 func spawnEffects(prev, curr protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, ground groundFunc, fx []effect) []effect {
-	return spawnEffectsSeen(prev, curr, catalog, ground, nil, fx)
+	return spawnEffectsSeen(prev, curr, catalog, ground, nil, nil, nil, fx)
 }
 
 // upgradedOver reports whether u vanished because something it can be upgraded to
@@ -272,17 +272,25 @@ const underFireDist = 50
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
 // projectile that vanished where hidden(body, pos, owner) is true may just
 // have left sight, so it gets no flash. nil hidden = nothing is hidden.
+// unitAt and shotAt say where things are drawn (lowair.go); nil = where they are.
 func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, ground groundFunc,
-	hidden func(protocol.BodyID, mathx.Vec3, protocol.PlayerID) bool, fx []effect) []effect {
+	hidden func(protocol.BodyID, mathx.Vec3, protocol.PlayerID) bool,
+	unitAt func(*protocol.UnitState) mathx.Vec3, shotAt func(*protocol.ProjectileState) mathx.Vec3, fx []effect) []effect {
+	if unitAt == nil {
+		unitAt = func(u *protocol.UnitState) mathx.Vec3 { return u.Pos }
+	}
+	if shotAt == nil {
+		shotAt = func(p *protocol.ProjectileState) mathx.Vec3 { return p.Pos }
+	}
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
 		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) && !underFire(&u, prev.Projectiles) {
 			return
 		}
 		r, blast := radiusOf(catalog, u.Def), catalog[u.Def].BlastRadius
-		up := u.Pos.Norm()
-		fx = append(fx, effect{body: u.Body, local: u.Pos.Add(up.Scale(r)), size: r * 2, life: deathLife, death: true})
+		at, up := unitAt(&u), u.Pos.Norm()
+		fx = append(fx, effect{body: u.Body, local: at.Add(up.Scale(r)), size: r * 2, life: deathLife, death: true})
 		if blast > 0 {
-			fx = append(fx, effect{body: u.Body, local: u.Pos, size: blast * 0.6, life: 2 * deathLife, death: true})
+			fx = append(fx, effect{body: u.Body, local: at, size: blast * 0.6, life: 2 * deathLife, death: true})
 		}
 	})
 	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
@@ -290,7 +298,7 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 		if hidden != nil && hidden(p.Body, p.Pos, p.Owner) && !nuke {
 			return
 		}
-		local := p.Pos
+		local := shotAt(&p)
 		if g, ok := ground(p.Body, local); ok {
 			local = liftAbove(local, g+projectileClearance)
 		}

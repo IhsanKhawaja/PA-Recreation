@@ -14,16 +14,84 @@ const ruinCell = 0.18
 // Ruin returns m at rest as one lump with few triangles, for a wreck seen
 // from far away: thousands of those can lie on one battlefield, black with
 // soot. All corners in one cell of a grid become one, their middle, and what
-// is flat after that goes. A model that would fall apart, being mostly thin
-// rings and struts, only becomes one part.
+// is flat after that goes. Where that eats into the outline, as it does with
+// thin rings, struts and panels, the cells are finer, down to none at all.
 func Ruin(m *Model) *Model {
 	m = m.Spread(Fallen)
 	whole := lump(m, 1e-4)
-	if r := lump(m, ruinCell); roof(r) > 0.6*roof(whole) {
-		return r
+	for _, cell := range []float64{ruinCell, ruinCell / 2, ruinCell / 4} {
+		if r := lump(m, cell); roof(r) > 0.6*roof(whole) && keepsOutline(whole, r) {
+			return r
+		}
 	}
 	return whole
 }
+
+// ruinLoss is how much of its outline a lump may lose, from any side.
+const ruinLoss = 0.2
+
+// keepsOutline reports whether r hides nearly all that whole does, seen from
+// above and from two sides.
+func keepsOutline(whole, r *Model) bool {
+	for axis := range 3 {
+		a, b := outline(&whole.Groups[Body], axis), outline(&r.Groups[Body], axis)
+		all, gone := 0, 0
+		for i, on := range a {
+			if on {
+				all++
+				if !b[i] {
+					gone++
+				}
+			}
+		}
+		if float64(gone) > ruinLoss*float64(all) {
+			return false
+		}
+	}
+	return true
+}
+
+// outline is a grid of outlineSide by outlineSide squares, each outlineStep
+// wide, with those set whose middle b hides, seen along axis.
+func outline(b *Mesh, axis int) []bool {
+	out := make([]bool, outlineSide*outlineSide)
+	flat := func(p mathx.Vec3) (float64, float64) {
+		x, y := p.X, p.Y
+		switch axis {
+		case 0:
+			x = p.Z
+		case 1:
+			y = p.Z
+		}
+		return x/outlineStep + outlineSide/2, y/outlineStep + outlineSide/2
+	}
+	clamp := func(v float64) int { return int(min(max(v, 0), outlineSide-1)) }
+	for i := 0; i < len(b.I); i += 3 {
+		ax, ay := flat(b.V[b.I[i]].P)
+		bx, by := flat(b.V[b.I[i+1]].P)
+		cx, cy := flat(b.V[b.I[i+2]].P)
+		area := (bx-ax)*(cy-ay) - (cx-ax)*(by-ay)
+		if math.Abs(area) < 1e-9 {
+			continue
+		}
+		for y := clamp(min(ay, by, cy)); y <= clamp(max(ay, by, cy)); y++ {
+			for x := clamp(min(ax, bx, cx)); x <= clamp(max(ax, bx, cx)); x++ {
+				px, py := float64(x)+0.5, float64(y)+0.5
+				u := ((bx-ax)*(py-ay) - (px-ax)*(by-ay)) / area
+				v := ((px-ax)*(cy-ay) - (cx-ax)*(py-ay)) / area
+				if u >= 0 && v >= 0 && u+v <= 1 {
+					out[y*outlineSide+x] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+const (
+	outlineSide = 128
+	outlineStep = 0.03
+)
 
 // roof is the area of m that faces up, seen from above.
 func roof(m *Model) float64 {
