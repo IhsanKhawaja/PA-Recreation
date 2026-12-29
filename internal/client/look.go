@@ -419,8 +419,8 @@ type builtBody struct {
 // goroutine. pm must not be drawn yet: it gets the finer ground.
 func buildLookBody(pm *planetMesh, moon bool, q Quality) builtBody {
 	td := pm.terrain
-	fine := 2.3 // world units between the ground's vertices
-	if q == QualityLow {
+	fine := 2.3                            // world units between the ground's vertices
+	if q == QualityLow && playing == nil { // a filmed match keeps the ground its clicks were made on
 		fine = 3.4
 	}
 	gap := td.Radius * math.Sqrt(4*math.Pi/float64(len(td.Cells)))

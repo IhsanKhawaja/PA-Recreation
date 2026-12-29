@@ -4,6 +4,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 )
@@ -22,13 +24,21 @@ var (
 	playSound = flag.String("play-sounds", "", "with -play-log: write what there is to hear into this file")
 	playCheck = flag.String("play-check", "", "with -play-log: write the state every ten seconds into this file")
 	playSkip  = flag.String("play-skip", "", "with -play-film: leave these parts out, as -perf-skip")
-	playWaves = flag.String("play-waves", "", "write the game's sounds into this folder and quit")
+	playMix   = flag.String("play-mix", "", "EVENTS,FRAMES,OUT.wav: mix the sound of a match from its -play-sounds and quit")
+	playGiven = flag.String("play-orders", "", "with -play-log: the orders of the match, in place of what its clicks give here")
+	playNote  = flag.String("play-note-orders", "", "with -play-log: write the orders into this file")
 	playSize  = flag.String("play-size", "1280x720", "with -play-log: size of the picture")
 )
 
 func setupPlay(cfg *client.Config) {
-	if *playWaves != "" {
-		if err := client.PlaySounds(*playWaves); err != nil {
+	if *playMix != "" {
+		v := strings.SplitN(*playMix, ",", 3)
+		err := fmt.Errorf("-play-mix needs EVENTS,FRAMES,OUT.wav")
+		if len(v) == 3 {
+			frames, _ := strconv.Atoi(v[1])
+			err = client.PlayMix(v[0], v[2], frames)
+		}
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -39,5 +49,5 @@ func setupPlay(cfg *client.Config) {
 	}
 	fmt.Sscanf(*playSize, "%dx%d", &cfg.Width, &cfg.Height)
 	cfg.Audio, cfg.SettingsPath = false, ""
-	cfg.Play = &client.PlayConfig{Log: *playLog, Live: *playLive, Out: *playOut, From: *playFrom, To: *playTo, Every: *playEvery, Enc: *playEnc, Chunk: *playChunk, Tail: *playTail, Sound: *playSound, Check: *playCheck, Skip: *playSkip}
+	cfg.Play = &client.PlayConfig{Log: *playLog, Live: *playLive, Out: *playOut, From: *playFrom, To: *playTo, Every: *playEvery, Enc: *playEnc, Chunk: *playChunk, Tail: *playTail, Sound: *playSound, Check: *playCheck, Skip: *playSkip, Orders: *playGiven, NoteOrders: *playNote}
 }

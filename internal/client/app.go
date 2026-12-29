@@ -453,7 +453,7 @@ func (a *App) Run() {
 				a.net.stalled += frame
 				break
 			}
-			r, used := a.step.next(a.sim, a.pending)
+			r, used := a.step.next(a.sim, a.playOrders(a.pending))
 			if used {
 				a.pending = a.pending[:0]
 			}

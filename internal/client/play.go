@@ -2,6 +2,9 @@ package client
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
@@ -42,6 +45,11 @@ type PlayConfig struct {
 	Sound string // where to write what there is to hear
 	Skip  string // parts left out of the picture (perf.go), to find what they cost
 	Check string // where to write the state of the game every ten seconds
+	// Orders is the file with every order the hand gave, by frame. Another
+	// computer rounds the camera's math its own way, so its clicks can land a
+	// hair off; the simulation does not, so with these orders in place of its
+	// own it plays the same match. NoteOrders writes the file instead.
+	Orders, NoteOrders string
 }
 
 type playRun struct {
@@ -55,6 +63,8 @@ type playRun struct {
 	shot    string
 	sounds  *bufio.Writer
 	checks  *bufio.Writer
+	notes   *bufio.Writer
+	given   map[int][]protocol.Command // the orders of each frame that had any; nil = the hand's own
 	pipe    io.WriteCloser
 	buf     *bufio.Writer
 	cmd     *exec.Cmd
@@ -101,7 +111,13 @@ func (a *App) startPlay() {
 		}
 		return bufio.NewWriter(f)
 	}
-	p.sounds, p.checks = open(c.Sound), open(c.Check)
+	p.sounds, p.checks, p.notes = open(c.Sound), open(c.Check), open(c.NoteOrders)
+	if c.Orders != "" {
+		if err := p.readOrders(); err != nil {
+			fmt.Fprintln(os.Stderr, "play:", err)
+			os.Exit(3)
+		}
+	}
 	if c.Live != "" {
 		f, err := os.OpenFile(c.Log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 		if err != nil {
@@ -214,7 +230,45 @@ func (p *playRun) more(n int) bool {
 	}
 }
 
-// playCheck writes down where the game is, to compare two runs of one log.
+type frameOrders struct {
+	F int
+	C []protocol.Command
+}
+
+func (p *playRun) readOrders() error {
+	b, err := os.ReadFile(p.Orders)
+	if err != nil {
+		return err
+	}
+	p.given = map[int][]protocol.Command{}
+	for d := json.NewDecoder(bytes.NewReader(b)); ; {
+		var o frameOrders
+		if err := d.Decode(&o); err == io.EOF {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		p.given[o.F] = o.C
+	}
+}
+
+// playOrders is what goes to the simulation in place of cmds.
+func (a *App) playOrders(cmds []protocol.Command) []protocol.Command {
+	p := a.pl
+	if p == nil {
+		return cmds
+	}
+	if p.given != nil {
+		return p.given[a.frameNo]
+	}
+	if p.notes != nil && len(cmds) > 0 {
+		json.NewEncoder(p.notes).Encode(frameOrders{a.frameNo, cmds})
+	}
+	return cmds
+}
+
+// playCheck writes down where the game is, to compare two runs of one log: the
+// simulation's state, then that with the selection and the camera.
 func (a *App) playCheck() {
 	p := a.pl
 	if p.checks == nil {
@@ -229,12 +283,13 @@ func (a *App) playCheck() {
 		mix(math.Float64bits(u.Pos.Y))
 		mix(math.Float64bits(u.Health))
 	}
+	world := h
 	for _, id := range a.input.sel {
 		mix(uint64(id))
 	}
 	mix(uint64(math.Float32bits(a.cam.Dir.X)))
 	mix(math.Float64bits(a.cam.Dist))
-	fmt.Fprintf(p.checks, "%d %d %d %016x\n", a.frameNo, a.curr.Tick, len(a.curr.Units), h)
+	fmt.Fprintf(p.checks, "%d %d %d %016x %016x\n", a.frameNo, a.curr.Tick, len(a.curr.Units), world, h)
 	p.checks.Flush()
 }
 
@@ -347,7 +402,7 @@ func (a *App) playDrew() {
 }
 
 func (p *playRun) finish() {
-	for _, w := range []*bufio.Writer{p.logFile, p.sounds, p.checks} {
+	for _, w := range []*bufio.Writer{p.logFile, p.sounds, p.checks, p.notes} {
 		if w != nil {
 			w.Flush()
 		}
@@ -396,15 +451,70 @@ func (a *App) drawPlayCursor() {
 	shape(0, rl.NewColor(250, 250, 252, 255))
 }
 
-// PlaySounds writes every sound, and the music, as raw 16-bit mono.
-func PlaySounds(dir string) error {
+// PlayMix writes the sound of a match, frames long, from what a run of its log
+// heard (PlayConfig.Sound): every effect as loud as the game plays it over the
+// music, then all of it brought up until the loudest moment is just below full.
+func PlayMix(heard, wav string, frames int) error {
+	b, err := os.ReadFile(heard)
+	if err != nil {
+		return err
+	}
+	at := func(frame int) int { return int(float64(frame-1) / 60 * audioRate) }
+	set := DefaultSettings().Audio
+	out := make([]float64, at(frames+1))
+	for i, m := 0, synthPad(16); i < len(out); i++ {
+		out[i] = m[i%len(m)] * audioMusic * set.Music
+	}
 	all, _ := soundTable()
-	for i, s := range all {
-		if err := os.WriteFile(fmt.Sprintf("%s/%d.s16", dir, i), pcm16(s), 0o644); err != nil {
-			return err
+	type shot struct{ start, end int }
+	var voices [sfxCount][]shot // when each voice of a sound plays; one played again is cut short
+	type event struct {
+		id  int
+		vol float64
+		n   int // in voices[id]
+	}
+	var evs []event
+	for _, l := range strings.Split(string(b), "\n") {
+		var f int
+		var e event
+		if n, _ := fmt.Sscan(l, &f, &e.id, &e.vol); n < 3 || e.id < 0 || e.id >= int(sfxCount) {
+			continue
+		}
+		v := &voices[e.id]
+		e.n = len(*v)
+		*v = append(*v, shot{at(f), at(f) + len(all[e.id])})
+		if e.n >= sfxVoices {
+			o := &(*v)[e.n-sfxVoices]
+			o.end = min(o.end, at(f))
+		}
+		evs = append(evs, e)
+	}
+	for _, e := range evs {
+		s := voices[e.id][e.n]
+		for i := max(0, s.start); i < min(s.end, len(out)); i++ {
+			out[i] += all[e.id][i-s.start] * e.vol
 		}
 	}
-	return os.WriteFile(dir+"/music.s16", pcm16(synthPad(16)), 0o644)
+	top := 0.0
+	for _, x := range out {
+		top = max(top, math.Abs(x))
+	}
+	for i := range out {
+		out[i] *= 0.89 / top
+	}
+	pcm := pcm16(out)
+	h := []byte("RIFF")
+	u32 := func(v int) { h = binary.LittleEndian.AppendUint32(h, uint32(v)) }
+	u32(36 + len(pcm))
+	h = append(h, "WAVEfmt "...)
+	u32(16)
+	u32(1 | 1<<16) // PCM, one channel
+	u32(audioRate)
+	u32(audioRate * 2)
+	u32(2 | 16<<16)
+	h = append(h, "data"...)
+	u32(len(pcm))
+	return os.WriteFile(wav, append(h, pcm...), 0o644)
 }
 
 // ---- the map's numbers ----
