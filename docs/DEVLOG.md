@@ -1773,6 +1773,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Killing one bomber on the way made them forget the one they had been called for and turn back; now they remember it. The 40-seed sweep is as healthy as before (0 unfinished, 21 to 19, mean 16.3 minutes against 16.6).
 - **How I steered / corrected the agent:** Ihsan, for the night: "do anything and everything that can be done unless it's a major visual overhaul".
 
+## 2026-12-29 03:20 — Placing hills, platforms and trees
+- **Session/branch:** sim/planet-stamps (cloud thread)
+- **What was built:** A Place page in the planet designer: twelve tools that put hills, craters, platforms with ramps, trees, metal and starts on the planet with the mouse, on one, two or four sides at once. What is placed is saved with the planet and sent to the other players. Four Forts, a premade system, has a platform for everybody to start on.
+- **What worked:** Each placed thing is eight bytes in a string, so a planet stays a plain value: undo, saving, comparing and the message to the other players needed no code for it. The platforms are drawn over the untouched ground, so their edges are straight although the simulation's cells are twelve units wide. The computer players built on them and marched over the ramps without being told.
+- **What went wrong:** A levelled cliff stayed a cliff when its own height was the one the ground was levelled to. A metal spot ended up on a ramp.
+- **How I steered / corrected the agent:** Ihsan asked to customize planets by adding trees, platforms and the like.
+
 ## 2026-12-29 03:00 — Aircraft in the picture, alerts that give way, moonlight
 - **Session/branch:** client/in-view (cloud thread)
 - **What was built:** The other three problems from the recorded match. Aircraft are drawn lower the closer the camera is, with their bombs and the missiles at them, so a raid shows over what it hits. Alerts turn clear over units and let clicks and box selections through, and tooltips look for the place that hides the fewest units. The night side has moonlight.

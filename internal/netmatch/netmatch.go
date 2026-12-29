@@ -127,6 +127,10 @@ func designed() *sim.World {
 	for i, k := range []planetspec.Kind{planetspec.Ocean, planetspec.Metal, planetspec.Ice, planetspec.Lush, planetspec.Desert} {
 		sys.Add(sys.NewMoon(uint64(i)).Typical(k))
 	}
+	for t := planetspec.Hill; t <= planetspec.Landing; t++ { // one of everything that can be placed
+		at := mathx.V3(mathx.Cos(float64(t)), 0.2, mathx.Sin(float64(t))).Norm()
+		sys.Home.Stamps = sys.Home.Stamps.With(planetspec.Stamp{Tool: t, Style: planetspec.Ramps2, At: at, Size: 60, Level: 0.4, Turn: 1})
+	}
 	cfg.Planet, cfg.Moons = &sys.Home, sys.All()
 	return sim.New(cfg)
 }

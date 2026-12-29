@@ -146,6 +146,7 @@ type lookBody struct {
 	td          *protocol.TerrainData
 	seen        []float32 // per cell: how far it is out of the fog, blended with its neighbors
 	land, water []lookPatch
+	plates      []lookPatch // platforms (PD-5)
 	sea         float64
 	kind        protocol.PlanetKind
 	flora       *flora
@@ -412,7 +413,7 @@ func (r *lookRenderer) addBody(pm *planetMesh) {
 // builtBody is a lookBody whose ground isn't on the graphics card yet.
 type builtBody struct {
 	*lookBody
-	landP, waterP []lookgen.Patch
+	landP, waterP, plateP []lookgen.Patch
 }
 
 // buildLookBody is the part of addBody that needs no window and runs on any
@@ -429,11 +430,13 @@ func buildLookBody(pm *planetMesh, q Quality) builtBody {
 		k = 2
 	}
 	b := &lookBody{surf: lookgen.NewSurface(td, pm.loc, k), td: &pm.terrain, sea: td.SeaLevel, kind: td.Look.Kind}
-	pm.tiles.setFine(b.surf)
-	pm.placeMetal() // on the new ground
 	b.flora = newFlora(b.surf.Grow(), q)
 	land, water := b.surf.Build()
-	return builtBody{b, land, water}
+	plates := b.surf.Plates()
+	b.surf.Raise() // from here on everything stands on the platforms
+	pm.tiles.setFine(b.surf)
+	pm.placeMetal() // on the new ground
+	return builtBody{b, land, water, plates}
 }
 
 func (r *lookRenderer) uploadBody(id protocol.BodyID, b builtBody) {
@@ -442,6 +445,9 @@ func (r *lookRenderer) uploadBody(id protocol.BodyID, b builtBody) {
 	}
 	for i := range b.waterP {
 		b.water = append(b.water, uploadPatch(&b.waterP[i]))
+	}
+	for i := range b.plateP {
+		b.plates = append(b.plates, uploadPatch(&b.plateP[i]))
 	}
 	r.bodies[id] = b.lookBody
 }
@@ -467,7 +473,7 @@ func (r *lookRenderer) applyFog(id protocol.BodyID, visible []bool) {
 		}
 		return true
 	}
-	for _, list := range [2][]lookPatch{b.land, b.water} {
+	for _, list := range [3][]lookPatch{b.land, b.water, b.plates} {
 		for i := range list {
 			p := &list[i]
 			dirty := false
@@ -686,6 +692,10 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 	}
 	if !a.skips("ground") {
 		r.drawPatches(b.land, r.ground.mat.Material, center, see)
+		if len(b.plates) > 0 {
+			rl.SetShaderValue(r.ground.Shader, rl.GetShaderLocation(r.ground.Shader, "style"), []float32{plateStyle}, rl.ShaderUniformFloat)
+			r.drawPatches(b.plates, r.ground.mat.Material, center, see)
+		}
 	}
 	r.drawSpots(pm, center, a.unitR)
 	if pm.body == a.focus && !a.skips("plants") {
@@ -693,6 +703,9 @@ func (r *lookRenderer) drawGround(a *App, pm *planetMesh, center mathx.Vec3) {
 		r.drawFlora(center, nil, 0)
 	}
 }
+
+// plateStyle is the ground shader's style for platforms.
+const plateStyle = 3
 
 // groundStyle is the ground shader's style: 0 grown, 1 a moon's grey dust, 2 decks of metal.
 func groundStyle(k protocol.PlanetKind) float32 {
@@ -793,7 +806,7 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 			continue
 		}
 		if b := r.bodies[a.focus]; b != nil {
-			r.drawPatches(b.land, r.depthMesh.Material, planet, func(p *lookPatch) bool {
+			casts := func(p *lookPatch) bool {
 				if p.center.Dot(L) < -0.4*p.center.Len()-p.radius {
 					return false // night, too deep for its hills to shade the day
 				}
@@ -802,7 +815,9 @@ func (r *lookRenderer) drawShadowMaps(a *App, alpha float64) {
 					return r.casts.near.holds(&r.casts, at, p.radius)
 				}
 				return r.casts.castsFar(at, p.radius)
-			})
+			}
+			r.drawPatches(b.land, r.depthMesh.Material, planet, casts)
+			r.drawPatches(b.plates, r.depthMesh.Material, planet, casts)
 			if i == 0 {
 				r.drawProps(planet, &r.depthInst.Material, r.dist < 70)
 			}
