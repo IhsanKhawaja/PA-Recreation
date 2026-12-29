@@ -1936,6 +1936,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Orbital Fabricators and the Corona would have been taken for ground builders and for a teleporter to march through; both needed a case of their own. Coronas came in 7 of 40 matches on Four Worlds, and none in the 60 on the default planet.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
 
+## 2026-12-29 10:10 — Shockwaves
+- **Session/branch:** sim/shockwaves
+- **What was built:** Big explosions (both missiles, dying commanders, titans, Reckoners, gas rigs) no longer hurt everybody in one tick. They start a wave (`sim/shockwave.go`) that runs out at 120 a second and hurts each unit once when it gets there, almost evenly to 85% of the way and then steeply less. Missiles reach 165 instead of 150. The client draws the wave from the snapshot: a dome, a line on the ground and a wall of dust.
+- **What worked:** Saved and online matches needed nothing new: the wave is part of the simulation and its hash. 40 AI matches finish as before.
+- **What went wrong:** Two commanders that take each other along used to die in the same tick, which was the draw. The game now waits for a wave that is still on its way to the last commander. The first dust was too thin to see and too slow for the front.
+- **How I steered / corrected the agent:** Ihsan asked for the wave, its falloff and the 10%.
+
 ## 2026-12-29 10:20 — Units rise in their factory and walk out of it
 - **Session/branch:** client/factory-line
 - **What was built:** A hologram of the unit in production rises on the pad of every factory, the build arms weld at its top edge, and the finished unit turns solid and walks, drives, sails or flies out through the gate.

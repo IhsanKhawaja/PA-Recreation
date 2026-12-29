@@ -90,8 +90,7 @@ func TestReckoner(t *testing.T) {
 	shot := spawn(t, w, defs.VehicleNuke, 1, base)
 	near := spawn(t, w, defs.BotRaider, 1, at(w, base, 100, 0))
 	shot.Health = 0
-	w.Step(nil)
-	w.Step(nil)
+	ride(w)
 	if w.Unit(near.ID) != nil {
 		t.Error("shot, it doesn't go off")
 	}

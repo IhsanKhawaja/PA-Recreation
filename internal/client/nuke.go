@@ -15,10 +15,8 @@ import (
 // Missiles (R8): the one standing in its launcher, the one in flight and what
 // it does where it lands.
 
-const (
-	nukeReach = 150.0 // how far the blast reaches (the def's splash radius)
-	nukeLow   = 25.0  // one that is gone higher up than this was shot down
-)
+// nukeLow: a missile that is gone higher up than this was shot down.
+const nukeLow = 25.0
 
 // isNuke reports whether p is a missile launched on orders.
 func isNuke(p *protocol.ProjectileState, catalog map[protocol.DefID]protocol.DefInfo) bool {
@@ -204,18 +202,17 @@ func (f *lookFX) nukeFlame(id protocol.ProjectileID, s projectileView, w, dir ma
 // nukeColor marks the ground a missile being aimed will destroy.
 var nukeColor = rl.NewColor(255, 70, 50, 235)
 
-// mushroom is a missile going off: a flash, a wall of dust running out to
-// reach, and a cloud that climbs on its stem and stands for a while.
+// mushroom is a missile going off whose blast reaches reach: a flash, dust running
+// outward, and a cloud that climbs on its stem and stands for a while. Its shockwave
+// is drawn from the snapshots (shockwave.go).
 func (f *lookFX) mushroom(body protocol.BodyID, p mathx.Vec3, reach, floor float64, slope mathx.Vec3) {
 	defer f.as(rankNuke)()
 	up := p.Norm()
 	g := up.Scale(floor + 0.5)
 	c := up.Scale(floor + reach*0.12)
 	f.light(lamp{body: body, p: up.Scale(floor + reach*0.4), col: [3]float32{160, 110, 60}, reach: reach * 3, life: 3.5})
-	f.add(puff{kind: fxFlash, body: body, p: c, s0: reach * 1.6, s1: reach * 2.6, life: 0.6, col: white3, a: 1})
+	f.add(puff{kind: fxFlash, body: body, p: c, s0: reach * 1.6, s1: reach * 2.6, life: 0.4, col: white3, a: 1})
 	f.add(puff{kind: fxGlow, body: body, p: c, s0: reach * 2.4, s1: reach * 1.6, life: 3, col: colFireLight, a: 0.9})
-	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.1, s1: reach * 1.1, life: 1.6, a: 1})
-	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.05, s1: reach * 0.7, life: 2.2, age: -0.2, a: 1})
 	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.2), axis: slope, s0: reach * 0.75, s1: reach * 0.75, life: 90, a: 1})
 	side := up.AnyPerp().Norm()
 	out := func() mathx.Vec3 { return rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side) }

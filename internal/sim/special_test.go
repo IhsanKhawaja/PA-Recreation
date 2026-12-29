@@ -192,7 +192,7 @@ func TestCommanderBlast(t *testing.T) {
 	other.Health = 500
 	chained := spawn(t, w, defs.VehicleTank, 2, at(w, base, 0, 190))
 	cmd.Health = 0
-	w.updateBlasts()
+	ride(w)
 	for name, u := range map[string]*Unit{"enemy": near, "friend": friend, "weak commander": other, "tank behind it": chained} {
 		if u.Health > 0 {
 			t.Errorf("the %s survived with %.0f", name, u.Health)
@@ -202,7 +202,7 @@ func TestCommanderBlast(t *testing.T) {
 		t.Errorf("a tank out of the blast's reach lost %.0f", far.Def.MaxHealth-far.Health)
 	}
 	hurt := spawn(t, w, defs.VehicleTank, 2, at(w, base, 60, 0)) // came in after the blast
-	w.updateBlasts()
+	ride(w)
 	if hurt.Health != hurt.Def.MaxHealth {
 		t.Error("the blast went off twice")
 	}
@@ -218,6 +218,10 @@ func TestCommanderBlastCanDraw(t *testing.T) {
 	c2.Health = 100
 	c1.Health = 0
 	w.Step(nil)
+	if over, _, _ := w.GameOver(); over || w.Players[0].Alive {
+		t.Error("decided while the shockwave is still on its way to the other commander")
+	}
+	ride(w)
 	if over, winner, _ := w.GameOver(); !over || winner != 0 {
 		t.Errorf("GameOver() = %v, winner %d; want a draw", over, winner)
 	}

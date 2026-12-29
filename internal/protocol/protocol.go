@@ -201,6 +201,7 @@ type Snapshot struct {
 	Units       []UnitState // units and structures
 	Players     []PlayerState
 	Projectiles []ProjectileState // shots in flight (hitscan weapons never appear)
+	Waves       []WaveState       // shockwaves of big explosions under way, by ID
 
 	// GameOver is set once at most one player is left alive (a commander's
 	// death eliminates its owner). From then on the sim ignores commands.
@@ -343,6 +344,22 @@ type OrderState struct {
 	Def    DefID      // OrderBuild: the structure to build
 	Facing mathx.Vec3 // OrderBuild: planet-local heading the structure will face (tangent at Pos)
 	Radius float64    // OrderPatrol: circle radius around Pos (G14)
+}
+
+// WaveID identifies a shockwave: monotonically increasing, never reused.
+type WaveID uint32
+
+// WaveState is the shockwave of a big explosion, a nuclear missile's or a dying
+// commander's or titan's, on its way out. It hurts what its front gets to, once.
+// One missing from the next snapshot has run its course.
+type WaveState struct {
+	ID    WaveID
+	From  DefID // what blew up, or launched the missile
+	Body  BodyID
+	Pos   mathx.Vec3 // planet-local: where it started
+	Front float64    // how far out it is, along the ground
+	Reach float64    // where it ends
+	Force float64    // the share of its damage it still does at Front, 1 to 0
 }
 
 // ProjectileState is one projectile in flight. The client interpolates it
