@@ -166,7 +166,7 @@ func (a *App) camera3D() rl.Camera3D {
 	if sw, sh := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight()); a.menu.top() == mmDesign {
 		c = besidePanel(c, designPanelRight, sw, sh) // designerdraw.go
 	} else if a.menuOn() {
-		c = besidePanel(c, sw*menuShift, sw, sh) // projection.go
+		c = besidePanel(c, menuSide(sw, sh), sw, sh) // projection.go
 	}
 	if a.sys.mix > 0 {
 		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)

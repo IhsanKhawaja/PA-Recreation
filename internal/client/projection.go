@@ -62,9 +62,11 @@ type mapLines struct {
 	col  rl.Color
 }
 
-// menuShift is how far right of the middle the planet stands on the menus, as
-// the x that besidePanel leaves free, as a share of the width.
-const menuShift = 0.32
+// menuSide is how much of the left of the screen the menus' planet leaves free:
+// a third, or room for the entries in a narrow window.
+func menuSide(sw, sh float32) float32 {
+	return max(0.32*sw, float32(620*hudScaleFor(float64(sw), float64(sh))))
+}
 
 // disc is where a planet is on the screen.
 type disc struct {
