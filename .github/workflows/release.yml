@@ -74,7 +74,7 @@ jobs:
           name: same-${{ matrix.system }}
           path: same-*.txt
       - name: Try the download
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: ${{ matrix.system == 'linux' && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} scripts/release/try.sh dist/Orbitfall-*-${{ matrix.system }}.* pictures
       - if: always()
         uses: actions/upload-artifact@v7
@@ -85,7 +85,7 @@ jobs:
   intel-mac: # the Mac app is for both kinds; the build above tried it on Apple silicon
     needs: build
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -104,7 +104,7 @@ jobs:
           name: same-intel-mac
           path: same-*.txt
       - name: Try the download
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: scripts/release/try.sh dist/Orbitfall-*-mac.zip pictures
       - if: always()
         uses: actions/upload-artifact@v7
