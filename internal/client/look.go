@@ -347,8 +347,10 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		r.flatInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookFlatVS, lookFlatFS))
 		r.depthInst = newBorrowedMaterial(rl.LoadShaderFromMemory(lookDepthInstVS, lookDepthFS))
 		shadowTexels = lowTexels
-		r.shadowRT[0], err = depthTarget(lowTexels, lowTexels)
-		return r, err
+		if t, err := depthTarget(lowTexels, lowTexels); err == nil { // Low has to run on any card: without it there are no shadows
+			r.shadowRT[0] = t
+		}
+		return r, nil
 	}
 	for i := range r.tufts {
 		r.tufts[i] = uploadLook(lookgen.Tuft(i+1, 16))
@@ -793,7 +795,7 @@ func (r *lookRenderer) drawClouds(a *App, alpha float64) {
 
 // drawLowShadows renders the units' depth as the sun sees it, once, for Low.
 func (r *lookRenderer) drawLowShadows(a *App) {
-	on := effects.on(effShadows) && !a.skips("shadows")
+	on := effects.on(effShadows) && !a.skips("shadows") && r.shadowRT[0].ID != 0
 	info := []float32{float32(r.casts.near.texel()), 0, float32(shadowTexels), 0}
 	if on {
 		near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
