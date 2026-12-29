@@ -103,9 +103,9 @@ func biomeOf(h, sea, minH, maxH float64, water bool) biome {
 	return biomeSnow
 }
 
-// cellColors returns each cell's band color (greyed for a moon); cliff rim
-// cells (T2) are cliffColor.
-func cellColors(td *protocol.TerrainData, moon bool) [][3]uint8 {
+// cellColors returns each cell's band color, in the colors of its kind of
+// planet; cliff rim cells (T2) are cliffColor.
+func cellColors(td *protocol.TerrainData) [][3]uint8 {
 	out := make([][3]uint8, len(td.Cells))
 	if len(td.Heights) == 0 {
 		return out
@@ -116,12 +116,36 @@ func cellColors(td *protocol.TerrainData, moon bool) [][3]uint8 {
 		if td.Cliff != nil && td.Cliff[i] {
 			col = cliffColor
 		}
-		if moon && !td.Water[i] {
-			col = moonLand(col)
-		}
+		col = kindColor(td, i, col)
 		out[i] = [3]uint8{byteOf(col.X), byteOf(col.Y), byteOf(col.Z)}
 	}
 	return out
+}
+
+// kindColor is what the usual color col of cell i becomes on td's kind of planet.
+func kindColor(td *protocol.TerrainData, i int, col mathx.Vec3) mathx.Vec3 {
+	cliff := td.Cliff != nil && td.Cliff[i]
+	switch k := td.Look.Kind; {
+	case k == protocol.KindMoon && !td.Water[i]:
+		return moonLand(col)
+	case k == protocol.KindVolcano && td.Water[i]:
+		return mathx.V3(226, 84, 22)
+	case k == protocol.KindVolcano:
+		return col.Scale(0.35).Add(mathx.V3(14, 8, 8))
+	case k == protocol.KindGas:
+		t := 0.5 + 0.5*math.Sin(td.Cells[i].Y*17+1.5*math.Sin(td.Cells[i].X*3))
+		return mathx.V3(196, 150, 104).Lerp(mathx.V3(236, 214, 178), t)
+	case k == protocol.KindMetal && !cliff && !td.Water[i]:
+		return moonLand(col).Lerp(mathx.V3(112, 120, 130), 0.8)
+	case td.Water[i] || cliff:
+	case k == protocol.KindDesert:
+		return col.Lerp(mathx.V3(214, 170, 104), 0.75)
+	case k == protocol.KindIce:
+		return col.Lerp(mathx.V3(226, 236, 246), 0.75)
+	case k == protocol.KindLush:
+		return col.Lerp(mathx.V3(46, 122, 44), 0.6)
+	}
+	return col
 }
 
 // Vertex kinds, for coloring.

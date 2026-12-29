@@ -91,9 +91,9 @@ type Mesh struct {
 }
 
 // FromPlanet builds the navigation mesh of a generated planet.
-// Land units may not stand on cliff cells (T2); naval units only on water.
+// Land units may not stand on cliff cells (T2); naval units only on water (not lava, PD-4).
 func FromPlanet(pl *planet.Planet) *Mesh {
-	return NewLayers(pl.Cells, pl.Neighbors, pl.LandWalkable(), pl.Water, pl.Locator())
+	return NewLayers(pl.Cells, pl.Neighbors, pl.LandWalkable(), pl.Naval(), pl.Locator())
 }
 
 // New builds a navigation mesh from plain per-cell data. cells are unit

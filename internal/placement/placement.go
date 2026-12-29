@@ -42,6 +42,7 @@ type Terrain struct {
 	Radius     float64      // base radius: overlap is measured at it
 	Cells      []mathx.Vec3 // unit direction per cell
 	Water      []bool       // per cell
+	Lava       bool         // what is in Water is no water: ships and shipyards can't be there either (PD-4)
 	Cliff      []bool       // per cell; nil means no cliffs. Land structures are refused on cliff cells
 	MetalSpots []int32      // cell indices, ascending
 	Loc        *geo.Locator // nearest-cell lookup over Cells
@@ -136,8 +137,8 @@ func Check(t Terrain, def Def, owner protocol.PlayerID, dir mathx.Vec3, structur
 		}
 		dir = t.Cells[cell]
 	}
-	if water := t.Water[cell]; water != (def.Layer == protocol.LayerNaval) {
-		if water {
+	if water := t.Water[cell]; water != (def.Layer == protocol.LayerNaval) || water && t.Lava {
+		if water && def.Layer != protocol.LayerNaval {
 			return Result{Dir: dir, Reason: NeedsLand}
 		}
 		return Result{Dir: dir, Reason: NeedsWater}

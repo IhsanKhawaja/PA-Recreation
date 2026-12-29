@@ -1759,6 +1759,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first pick of recordings trusted the lists of other projects. Reading each recording's own page threw out eleven: some were mixed from other people's sounds with other licenses, some were made with a synthesizer, one orchestra recording had been uploaded by nobody in particular. Claude can't hear, so levels, lengths, tone and repeats are measured and Ihsan's ears decide the rest.
 - **How I steered / corrected the agent:** Ihsan: the sounds strike him "as very AI generated and gets really repetative. specifically the background music. and a lot of attacks and explosions". Short synthetic clicks are fine for menus.
 
+## 2026-12-29 02:40 — Types of planets, landscapes and orbits
+- **Session/branch:** sim/planet-types (cloud thread)
+- **What was built:** The planet designer makes nine types of planets, lava and gas giants among them, on landscapes that can be rolled anew and bent with sliders. Any planet can circle the sun or another planet. The screen has pages, sliders as wide as the panel, numbers that can be typed, undo, and a map that shows what circles what.
+- **What worked:** Everything new is zero in the old planets, so the state hashes of the usual match, of four worlds and of a premade system are the same as before. The computer players finished all of 56 matches on the seven types that can be a start planet.
+- **What went wrong:** With the usual flight speed a lander would have needed a quarter of an hour to a world beyond a gas giant, so far flights are faster now. The first gas giants had ragged grey stains: the shadows of clouds that aren't there. A metal planet's lights came out as nested squares until they were a single thin line.
+- **How I steered / corrected the agent:** Ihsan asked for procedural terrain, more types of planets, a choice of what orbits what and bigger sliders, and to work through the night without major visual changes.
+
 ## 2026-12-29 02:45 — Idle fighters defend
 - **Session/branch:** sim/air-cover (cloud thread)
 - **What was built:** An idle fighter now guards its place. When enemy aircraft hurt a friend within three weapon ranges it goes there, fights, and flies back.

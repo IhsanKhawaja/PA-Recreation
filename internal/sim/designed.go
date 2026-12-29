@@ -43,7 +43,17 @@ func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 		MetalSpots:    s.Metal, // as designed, whatever the number of players
 		Relief:        s.Relief,
 		Cliffs:        cfg.Cliffs,
+		Kind:          s.Kind,
+		Shape:         shapeOf(s.Knobs),
 	}), s.Seed
+}
+
+func shapeOf(k planetspec.Knobs) planet.Shape {
+	return planet.Shape{Rough: k.Rough, Scale: k.Scale, Plateaus: k.Plateaus, Ravines: k.Ravines, Craters: k.Craters, Clumps: k.Clumps}
+}
+
+func lookOf(s *planetspec.Spec) protocol.TerrainLook {
+	return protocol.TerrainLook{Kind: s.Kind, Heat: s.Knobs.Heat, Wet: s.Knobs.Wet, Trees: s.Knobs.Trees}
 }
 
 // moons are the designed satellites (PD-3), as many as a world can have.
@@ -51,36 +61,67 @@ func (cfg Config) moons() []planetspec.Moon {
 	return cfg.Moons[:min(len(cfg.Moons), MaxBodies-1)]
 }
 
-// moonYear is how long a designed moon takes around the home planet, in ticks
+// moonYear is how long a designed moon takes around its planet, in ticks
 // for each world unit of its distance: as long as the usual moon at 2000.
-const moonYear = MoonPeriodTicks / 2000.0
+// sunYear is the same around the sun, where the usual home planet has the
+// usual year at the usual distance. So everything around the sun moves at one
+// speed, slower than what flies between the planets.
+const (
+	moonYear = MoonPeriodTicks / 2000.0
+	sunYear  = HomePeriodTicks / float64(planetspec.UsualSunOrbit)
+)
+
+// gasFreq is how fine a gas giant's cells are: they only carry what is seen.
+const gasFreq = 32
 
 // designedMoon is body id from m, with cells as large as everywhere. Where it
 // begins on its orbit comes from its seed, as the terrain does.
 func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
-	m = m.Fit()
+	m = m.FitMoon()
 	rng := rand.New(rand.NewPCG(m.Seed^moonSeedSalt, m.Seed*moonSeedSalt2+1))
-	t := planet.Generate(rng, planet.Params{
+	p := planet.Params{
 		Radius:        m.Radius,
 		Freq:          max(int(math.Ceil(float64(float64(DefaultFreq*m.Radius)/usualRadius))), moonMinFreq),
 		WaterFraction: m.Water,
 		MetalSpots:    m.Metal,
 		Relief:        m.Relief,
 		Cliffs:        cliffs,
-	})
-	return &Body{
+		Kind:          m.Kind,
+		Shape:         shapeOf(m.Knobs),
+	}
+	if m.Kind.Gas() {
+		p.Freq = gasFreq
+	}
+	t := planet.Generate(rng, p)
+	b := &Body{
 		ID:      id,
 		Radius:  m.Radius,
 		Terrain: t,
 		Nav:     nav.FromPlanet(t),
-		Orbit: &Orbit{
-			Parent:      1,
-			Radius:      m.Orbit,
-			PeriodTicks: uint64(math.Round(float64(m.Orbit * moonYear))),
-			Phase:       float64(float64(rng.Float64()*2) * math.Pi),
-			Inclination: float64(m.Tilt * (math.Pi / 180)),
-		},
+		Look:    lookOf(&m),
+		Orbit:   designedOrbit(&m, 1, float64(float64(rng.Float64()*2)*math.Pi)),
 	}
+	if m.Kind.HasAir() {
+		b.Atmosphere = airOf(m.Kind, m.Knobs.Heat, m.Seed, id)
+	}
+	return b
+}
+
+// designedOrbit is where s says it circles, which is usual if it doesn't say.
+func designedOrbit(s *planetspec.Spec, usual protocol.BodyID, phase float64) *Orbit {
+	o := &Orbit{Parent: usual, Radius: s.Orbit, Phase: phase, Inclination: float64(s.Tilt * (math.Pi / 180))}
+	switch {
+	case s.Around == planetspec.AroundSun:
+		o.Parent = 0
+	case s.Around > 0:
+		o.Parent = protocol.BodyID(s.Around)
+	}
+	year := moonYear
+	if o.Parent == 0 {
+		year = sunYear
+	}
+	o.PeriodTicks = uint64(math.Round(float64(s.Orbit * year)))
+	return o
 }
 
 // PreviewMoon is body id (2 and up) as New(cfg) would make it.
@@ -100,7 +141,19 @@ func newRNG(seed uint64) (*rand.PCG, *rand.Rand) {
 // newHome is body 1, without its Nav.
 func newHome(cfg Config, rng *rand.Rand) *Body {
 	t, airSeed := cfg.home(rng)
-	return &Body{ID: 1, Radius: t.Radius, Terrain: t, Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(airSeed, 1)}
+	b := &Body{ID: 1, Radius: t.Radius, Terrain: t, Orbit: homeOrbit(cfg), Atmosphere: homeAtmosphere(airSeed, 1)}
+	if cfg.Planet == nil {
+		return b
+	}
+	s := cfg.Planet.Fit()
+	b.Look, b.Atmosphere = lookOf(&s), airOf(s.Kind, s.Knobs.Heat, airSeed, 1)
+	if s.Around > 0 && s.Around > cfg.bodies() { // nothing is there: the sun
+		s.Around = 0
+	}
+	if s.Around > 0 || cfg.Sun && s.Orbit != 0 {
+		b.Orbit = designedOrbit(&s, 0, HomeOrbitPhase)
+	}
+	return b
 }
 
 // Preview is the home planet New(cfg) would make, without making the world,

@@ -86,7 +86,7 @@ func TestAcrossWarning(t *testing.T) {
 	for _, d := range defs.Catalog() {
 		cat[d.ID] = d
 	}
-	bodies := []protocol.BodyState{{ID: 1}, {ID: 2}}
+	bodies := []protocol.BodyState{{ID: 1}, {ID: 2, Parent: 1}}
 	at := func(tick uint64, body protocol.BodyID) protocol.Snapshot {
 		s := snap(tick)
 		s.Bodies = bodies

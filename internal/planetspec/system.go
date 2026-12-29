@@ -2,6 +2,7 @@ package planetspec
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,29 +11,23 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
-// its own. A file from a newer game than this one is refused, because it would
-// come out as something else.
-const Version = 2
+// its own, 3 has types of planets, knobs and orbits around any body. A file from
+// a newer game than this one is refused, because it would come out as something else.
+const Version = 3
 
-// MaxMoons is how many moons a system can have (sim.MaxBodies - 1).
-const MaxMoons = 3
+// MaxMoons is how many bodies a system can have besides the first planet
+// (sim.MaxBodies - 1).
+const MaxMoons = 5
 
-// Moon is a designed moon, or a farther world: it circles the home planet.
-type Moon struct {
-	Seed   uint64
-	Radius float64 // world units
-	Water  float64 // like a Spec's
-	Relief float64
-	Metal  int
-	Orbit  float64 // from the home planet's center to its own, world units
-	Tilt   float64 // of the orbit against the home planet's equator, degrees
-}
-
-// System is a designed home planet and its moons. Its name is the planet's.
+// System is a designed solar system: the planet everybody starts on (Home) and
+// the other bodies, called moons here whatever they circle. Its name is the first planet's.
 // Without moons a match adds as many of the usual ones as the players choose.
 // Two systems are the same when they are ==: Moon beyond Moons is all zero.
 type System struct {
@@ -41,27 +36,110 @@ type System struct {
 	Moons int
 }
 
-// What a moon can be.
+// What a body that isn't the first planet can be, and where any can circle.
 var (
-	MoonRadiusRange = Range{150, 400}
-	MoonMetalRange  = Range{0, 40}
-	OrbitRange      = Range{1500, 7000}
+	MoonRadiusRange = Range{150, 800}
+	GasRadiusRange  = Range{500, 1000}
+	MoonMetalRange  = Range{0, 60}
+	OrbitRange      = Range{1000, 10000} // around another body
+	SunOrbitRange   = Range{4000, 40000} // around the sun
 	TiltRange       = Range{-30, 30}
 )
+
+// UsualSunOrbit is how far the usual home planet is from the sun.
+const UsualSunOrbit = 12000
+
+// sunReach is how far from the sun's middle planets keep, in radii of the first
+// planet: the sun is drawn 2.5 of them large.
+const sunReach = 3
 
 // Ships fly around a body on a shell this many radii from its center, at most:
 // planets have air and need a higher one than moons. Two bodies whose shells
 // touch would have their satellites in each other's sky.
 const (
-	homeShell = 1.55
-	moonShell = 1.2
+	airShell  = 1.55
+	bareShell = 1.2
 )
+
+func (s *Spec) shell() float64 {
+	if s.Kind.HasAir() {
+		return airShell * s.Radius
+	}
+	return bareShell * s.Radius
+}
 
 // System is s with no moons of its own.
 func (s Spec) System() System { return System{Home: s} }
 
 // All is the moons there are.
 func (s *System) All() []Moon { return s.Moon[:min(max(s.Moons, 0), MaxMoons)] }
+
+// Bodies is how many bodies there are, the first planet included.
+func (s *System) Bodies() int { return 1 + len(s.All()) }
+
+// Body is body n: 1 is the first planet, then the moons.
+func (s *System) Body(n int) *Spec {
+	if n == 1 {
+		return &s.Home
+	}
+	return &s.Moon[n-2]
+}
+
+// Parent is the body that body n circles, 0 for the sun.
+func (s *System) Parent(n int) int {
+	switch a := s.Body(n).Around; {
+	case a == AroundSun, a == 0 && n == 1:
+		return 0
+	case a == 0:
+		return 1
+	default:
+		return a
+	}
+}
+
+// around is what to write into Around of body n so that parent is its Parent.
+func around(n, parent int) int {
+	switch {
+	case parent == 0 && n == 1, parent == 1 && n > 1:
+		return 0
+	case parent == 0:
+		return AroundSun
+	}
+	return parent
+}
+
+// OrbitOf is how far body n is from what it circles.
+func (s *System) OrbitOf(n int) float64 {
+	if o := s.Body(n).Orbit; o != 0 {
+		return o
+	}
+	return UsualSunOrbit
+}
+
+// orbitRange is where s can circle what it does.
+func (s *Spec) orbitRange(home bool) Range {
+	if s.Around == AroundSun || home && s.Around == 0 {
+		return SunOrbitRange
+	}
+	return OrbitRange
+}
+
+// OrbitRangeOf is where body n can circle what it does.
+func (s *System) OrbitRangeOf(n int) Range { return s.Body(n).orbitRange(n == 1) }
+
+// Within reports whether body n is other, or circles it, or circles something that does.
+func (s *System) Within(n, other int) bool {
+	for range MaxMoons + 1 {
+		if n == other {
+			return true
+		}
+		if n < 1 || n > s.Bodies() {
+			return false
+		}
+		n = s.Parent(n)
+	}
+	return false
+}
 
 // Add puts m behind the other moons and reports whether there was room.
 func (s *System) Add(m Moon) bool {
@@ -73,23 +151,95 @@ func (s *System) Add(m Moon) bool {
 	return true
 }
 
-// Remove takes moon i away. The ones after it move up.
+// Remove takes moon i away. The ones after it move up, and what circled it
+// circles what it did.
 func (s *System) Remove(i int) {
 	if i < 0 || i >= s.Moons {
 		return
 	}
+	n := i + 2
+	var parents [MaxMoons + 2]int
+	for b := 1; b <= s.Bodies(); b++ {
+		if parents[b] = s.Parent(b); parents[b] == n {
+			parents[b] = s.Parent(n)
+			s.Body(b).Orbit = s.Moon[i].Orbit
+		}
+	}
 	copy(s.Moon[i:], s.Moon[i+1:])
 	s.Moons--
 	s.Moon[s.Moons] = Moon{}
+	for b := 1; b <= s.Bodies(); b++ {
+		was := b
+		if b >= n {
+			was++
+		}
+		p := parents[was]
+		if p > n {
+			p--
+		}
+		s.Body(b).Around = around(b, p)
+	}
+	*s = s.Settle(0)
 }
 
-// NewMoon is a moon like the usual one, on the nearest free orbit of s.
+// SetParent has body n circle parent (0 = the sun), on the nearest free orbit. It
+// reports whether it can: not itself, nor what circles it.
+func (s *System) SetParent(n, parent int) bool {
+	if n < 1 || n > s.Bodies() || parent < 0 || parent > s.Bodies() || parent > 0 && s.Within(parent, n) {
+		return false
+	}
+	if s.Parent(n) == parent {
+		return true
+	}
+	b := s.Body(n)
+	b.Around = around(n, parent)
+	b.Orbit = OrbitRange.Min
+	if parent == 0 {
+		b.Orbit = UsualSunOrbit
+	}
+	*s = s.Settle(n)
+	return true
+}
+
+// StartOn makes moon i the first planet, where everybody starts, and the first
+// planet that moon. Where they are and the system's name stay.
+func (s *System) StartOn(i int) bool {
+	if i < 0 || i >= s.Moons || s.Moon[i].Kind.Gas() {
+		return false
+	}
+	n := i + 2
+	swap := func(b int) int {
+		switch b {
+		case 1:
+			return n
+		case n:
+			return 1
+		}
+		return b
+	}
+	var parents [MaxMoons + 2]int
+	for b := 1; b <= s.Bodies(); b++ {
+		parents[swap(b)] = swap(s.Parent(b))
+	}
+	s.Home.Orbit = s.OrbitOf(1)
+	s.Home, s.Moon[i] = s.Moon[i], s.Home
+	s.Home.Name, s.Moon[i].Name = s.Moon[i].Name, s.Home.Name
+	for b := 1; b <= s.Bodies(); b++ {
+		s.Body(b).Around = around(b, parents[b])
+	}
+	s.Home.Radius, s.Home.Metal = RadiusRange.Clamp(s.Home.Radius), min(max(s.Home.Metal, int(MetalRange.Min)), int(MetalRange.Max))
+	*s = s.Settle(0)
+	return true
+}
+
+// NewMoon is a moon like the usual one, on the nearest free orbit of s. When none
+// is free, the others have to make room for it (Settle).
 func (s System) NewMoon(seed uint64) Moon {
-	m := Moon{Seed: seed, Radius: 250, Water: 0.2, Relief: 0.06, Metal: 10, Orbit: 2000, Tilt: 15}
-	for _, o := range []float64{2000, 4000, 6000, 3000, 5000, 7000} {
-		m.Orbit = o
-		if t := s; t.Add(m) && t.checkOrbits() == nil {
-			break
+	m := Moon{Kind: Barren, Seed: seed, Radius: 250, Water: 0.2, Relief: 0.06, Metal: 10, Orbit: 2000, Tilt: 15}
+	for _, o := range []float64{2000, 4000, 6000, 3000, 5000, 7000, 8000, 9000, 10000} {
+		t, at := s, m
+		if at.Orbit = o; t.Add(at) && t.checkOrbits() == nil {
+			return at
 		}
 	}
 	return m
@@ -103,28 +253,163 @@ func (s System) Check() error {
 	if s.Moons < 0 || s.Moons > MaxMoons {
 		return fmt.Errorf("%d moons, at most %d fit", s.Moons, MaxMoons)
 	}
-	for i, m := range s.All() {
-		if err := inRange([]limited{{"radius", m.Radius, MoonRadiusRange}, {"water", m.Water, WaterRange}, {"relief", m.Relief, ReliefRange},
-			{"metal", float64(m.Metal), MoonMetalRange}, {"orbit", m.Orbit, OrbitRange}, {"tilt", m.Tilt, TiltRange}}); err != nil {
-			return fmt.Errorf("moon %d: %w", i+1, err)
+	for i := range s.All() {
+		if err := s.Moon[i].checkNumbers(false); err != nil {
+			return fmt.Errorf("planet %d: %w", i+2, err)
+		}
+	}
+	for n := 1; n <= s.Bodies(); n++ {
+		b := s.Body(n)
+		if b.Around < AroundSun || b.Around > s.Bodies() || !s.Within(n, 0) || b.Around != around(n, s.Parent(n)) {
+			return fmt.Errorf("%s circles nothing there is", s.called(n))
+		}
+		if o := s.OrbitOf(n); !s.OrbitRangeOf(n).has(o) {
+			r := s.OrbitRangeOf(n)
+			return fmt.Errorf("%s: orbit is %v, want %v to %v", s.called(n), o, r.Min, r.Max)
 		}
 	}
 	return s.checkOrbits()
 }
 
-// checkOrbits keeps the bodies apart, whatever the orbits' tilts.
-func (s *System) checkOrbits() error {
-	for i, m := range s.All() {
-		if m.Orbit < homeShell*s.Home.Radius+moonShell*m.Radius {
-			return fmt.Errorf("moon %d is too close to the planet: move it farther out", i+1)
+// called is body n in a sentence: the number it has in a match.
+func (s *System) called(n int) string { return fmt.Sprintf("planet %d", n) }
+
+// reach is how far from the middle of body n anything of it or of what circles
+// it can be, whatever the tilts of the orbits.
+func (s *System) reach(n int) float64 {
+	r := s.Body(n).shell()
+	for c := 1; c <= s.Bodies(); c++ {
+		if c != n && s.Parent(c) == n {
+			r = math.Max(r, s.OrbitOf(c)+s.reach(c))
 		}
-		for j, o := range s.All()[:i] {
-			if math.Abs(m.Orbit-o.Orbit) < moonShell*(m.Radius+o.Radius) {
-				return fmt.Errorf("moons %d and %d are too close together: move one of them", j+1, i+1)
+	}
+	return r
+}
+
+// closest is the smallest orbit that body n can have around what it circles.
+func (s *System) closest(n int) float64 {
+	p := s.Parent(n)
+	if p == 0 {
+		return sunReach*s.Home.Radius + s.reach(n)
+	}
+	return s.Body(p).shell() + s.reach(n)
+}
+
+// checkOrbits keeps the bodies apart, whatever the orbits' tilts. Everything of
+// one body stays within its reach, and no two reaches around the same body touch.
+func (s *System) checkOrbits() error {
+	for n := 1; n <= s.Bodies(); n++ {
+		o := s.OrbitOf(n)
+		if o < s.closest(n) {
+			if s.Parent(n) == 0 {
+				return fmt.Errorf("%s is too close to the sun: move it farther out", s.called(n))
+			}
+			return fmt.Errorf("%s is too close to what it circles: move it farther out", s.called(n))
+		}
+		for m := 1; m < n; m++ {
+			if s.Parent(m) == s.Parent(n) && math.Abs(o-s.OrbitOf(m)) < s.reach(m)+s.reach(n) {
+				return fmt.Errorf("%s and %s are too close together: move one of them", s.called(m), s.called(n))
 			}
 		}
 	}
 	return nil
+}
+
+// orbitStep is what the orbits that Settle picks are rounded to.
+const orbitStep = 50
+
+// Settle moves bodies that are too close together apart, as little as it can and
+// farther out where that is the choice. Body keep (0 = none) stays where it is, if there is room for it
+// there. When everything doesn't fit, Check still says so.
+func (s System) Settle(keep int) System {
+	if t := s.settle(keep); keep == 0 || t.checkOrbits() == nil {
+		return t
+	}
+	return s.settle(0)
+}
+
+func (s System) settle(keep int) System {
+	// The innermost first: how far a body reaches depends on what circles it.
+	for depth := MaxMoons + 1; depth >= 0; depth-- {
+		for p := 0; p <= s.Bodies(); p++ {
+			if s.depth(p) == depth {
+				s.settleAround(p, keep)
+			}
+		}
+	}
+	return s
+}
+
+// depth is how many bodies are between n and the sun, which has none.
+func (s *System) depth(n int) int {
+	d := 0
+	for ; n > 0 && d <= MaxMoons; n = s.Parent(n) {
+		d++
+	}
+	return d
+}
+
+// settleAround is Settle for what circles p.
+func (s *System) settleAround(p, keep int) {
+	var kids []int
+	for n := 1; n <= s.Bodies(); n++ {
+		if s.Parent(n) == p {
+			kids = append(kids, n)
+		}
+	}
+	if len(kids) == 0 {
+		return
+	}
+	slices.SortStableFunc(kids, func(a, b int) int { return cmp.Compare(s.OrbitOf(a), s.OrbitOf(b)) })
+	ceil := func(v float64) float64 { return math.Ceil(v/orbitStep) * orbitStep }
+	set := func(n int, o float64) {
+		if o != s.OrbitOf(n) {
+			s.Body(n).Orbit = o
+		}
+	}
+	low := func(i int) float64 { // the closest that kid i can be, with those before it where they are
+		l := math.Max(s.closest(kids[i]), s.OrbitRangeOf(kids[i]).Min)
+		if i > 0 {
+			l = math.Max(l, s.OrbitOf(kids[i-1])+s.reach(kids[i-1])+s.reach(kids[i]))
+		}
+		return l
+	}
+	at := slices.Index(kids, keep)
+	if at > 0 { // the ones inside its orbit make room for it, inward, or else it can't stay
+		need := s.closest(kids[0])
+		for i := 1; i <= at; i++ {
+			need += s.reach(kids[i-1]) + s.reach(kids[i])
+		}
+		for need > s.OrbitOf(keep) && at > 0 { // too little: the one next to it goes outside
+			kids[at-1], kids[at] = kids[at], kids[at-1]
+			at--
+			need = s.closest(kids[0])
+			for i := 1; i <= at; i++ {
+				need += s.reach(kids[i-1]) + s.reach(kids[i])
+			}
+		}
+		for i := at - 1; i >= 0; i-- {
+			if most := s.OrbitOf(kids[i+1]) - s.reach(kids[i+1]) - s.reach(kids[i]); s.OrbitOf(kids[i]) > most {
+				set(kids[i], math.Floor(most/orbitStep)*orbitStep)
+			}
+		}
+	}
+	for i, n := range kids {
+		if l := low(i); s.OrbitOf(n) < l {
+			set(n, ceil(l))
+		}
+	}
+	// Too far out: back in, from the outside.
+	for i := len(kids) - 1; i >= 0; i-- {
+		n := kids[i]
+		most := s.OrbitRangeOf(n).Max
+		if i+1 < len(kids) {
+			most = math.Min(most, s.OrbitOf(kids[i+1])-s.reach(kids[i+1])-s.reach(n))
+		}
+		if s.OrbitOf(n) > most {
+			set(n, math.Floor(most/orbitStep)*orbitStep)
+		}
+	}
 }
 
 // Fit is s with every number inside its range.
@@ -132,68 +417,153 @@ func (s System) Fit() System {
 	s.Home = s.Home.Fit()
 	s.Moons = min(max(s.Moons, 0), MaxMoons)
 	for i := range s.Moon {
-		m := &s.Moon[i]
 		if i >= s.Moons {
-			*m = Moon{}
-			continue
+			s.Moon[i] = Moon{}
 		}
-		*m = m.Fit()
+	}
+	for n := 1; n <= s.Bodies(); n++ {
+		if b := s.Body(n); b.Around < AroundSun || b.Around > s.Bodies() || !s.Within(n, 0) {
+			b.Around = 0
+		}
+		s.Body(n).Around = around(n, s.Parent(n))
+	}
+	for i := range s.All() {
+		s.Moon[i] = s.Moon[i].FitMoon()
 	}
 	return s
-}
-
-// Fit is m with every number inside its range.
-func (m Moon) Fit() Moon {
-	m.Radius, m.Water, m.Relief = MoonRadiusRange.Clamp(m.Radius), WaterRange.Clamp(m.Water), ReliefRange.Clamp(m.Relief)
-	m.Metal = min(max(m.Metal, int(MoonMetalRange.Min)), int(MoonMetalRange.Max))
-	m.Orbit, m.Tilt = OrbitRange.Clamp(m.Orbit), TiltRange.Clamp(m.Tilt)
-	return m
-}
-
-// Hash identifies m like Spec.Hash does a planet.
-func (m Moon) Hash() uint64 {
-	m = m.Fit()
-	return fold(14695981039346656037, hashSalt, m.Seed, math.Float64bits(m.Radius), math.Float64bits(m.Water), math.Float64bits(m.Relief), uint64(m.Metal),
-		math.Float64bits(m.Orbit), math.Float64bits(m.Tilt))
 }
 
 // ---------------------------------------------------------------- files
 
 // file is the JSON. Pointers tell a missing number from a zero.
 type file struct {
-	Version int      `json:"version"`
-	Name    string   `json:"name"`
-	Seed    *uint64  `json:"seed"`
-	Radius  *float64 `json:"radius"`
-	Water   *float64 `json:"water"`
-	Relief  *float64 `json:"relief"`
-	Metal   *int     `json:"metal"`
-
-	Moons []moonFile `json:"moons,omitempty"`
+	Version int    `json:"version"`
+	Name    string `json:"name"`
+	bodyFile
+	Moons []bodyFile `json:"moons,omitempty"`
 }
 
-type moonFile struct {
-	Seed   *uint64  `json:"seed"`
-	Radius *float64 `json:"radius"`
-	Water  *float64 `json:"water"`
-	Relief *float64 `json:"relief"`
-	Metal  *int     `json:"metal"`
-	Orbit  *float64 `json:"orbit"`
-	Tilt   *float64 `json:"tilt"`
+// bodyFile is one body. What came with version 3 is left out where it is as
+// usual.
+type bodyFile struct {
+	Type   string             `json:"type,omitempty"` // Earth for the first planet, Barren for the others
+	Seed   *uint64            `json:"seed"`
+	Radius *float64           `json:"radius"`
+	Water  *float64           `json:"water"`
+	Relief *float64           `json:"relief"`
+	Metal  *int               `json:"metal"`
+	Orbit  *float64           `json:"orbit,omitempty"`
+	Tilt   *float64           `json:"tilt,omitempty"`
+	Around string             `json:"around,omitempty"` // "sun" or a body's number
+	Knobs  map[string]float64 `json:"knobs,omitempty"`
 }
 
-// Encode is s as JSON. Decode gives back exactly s. A planet alone is written
-// the way it always was, so older copies of the game can read it.
+// usualKind is the kind of a body that doesn't say: what all of them were
+// before there were kinds.
+func usualKind(home bool) Kind {
+	if home {
+		return Earth
+	}
+	return Barren
+}
+
+// encode is body n for a file, and whether it needs version 3.
+func (s *System) encode(n int) (bodyFile, bool) {
+	b := s.Body(n)
+	home := n == 1
+	f := bodyFile{Seed: &b.Seed, Radius: &b.Radius, Water: &b.Water, Relief: &b.Relief, Metal: &b.Metal}
+	if !home || b.Orbit != 0 || b.Tilt != 0 {
+		f.Orbit, f.Tilt = &b.Orbit, &b.Tilt
+	}
+	more := home && f.Orbit != nil
+	if b.Kind != usualKind(home) {
+		f.Type, more = b.Kind.String(), true
+	}
+	if b.Around != 0 {
+		f.Around, more = "sun", true
+		if b.Around != AroundSun {
+			f.Around = strconv.Itoa(b.Around)
+		}
+	}
+	for _, k := range b.Knobs.each() {
+		if *k.v != 0 {
+			if f.Knobs == nil {
+				f.Knobs = map[string]float64{}
+			}
+			f.Knobs[k.name], more = *k.v, true
+		}
+	}
+	if !home { // what a moon could be in version 2
+		more = more || b.Radius > 400 || b.Metal > 40 || b.Orbit < 1500 || b.Orbit > 7000
+	}
+	return f, more
+}
+
+func (f *bodyFile) decode(home bool) (Spec, error) {
+	if f.Seed == nil || f.Radius == nil || f.Water == nil || f.Relief == nil || f.Metal == nil || !home && (f.Orbit == nil || f.Tilt == nil) {
+		return Spec{}, errMissing
+	}
+	b := Spec{Seed: *f.Seed, Radius: *f.Radius, Water: *f.Water, Relief: *f.Relief, Metal: *f.Metal, Kind: usualKind(home)}
+	if f.Orbit != nil {
+		b.Orbit = *f.Orbit
+	}
+	if f.Tilt != nil {
+		b.Tilt = *f.Tilt
+	}
+	if f.Type != "" {
+		k, ok := protocol.KindOf(f.Type)
+		if !ok {
+			return Spec{}, fmt.Errorf("there is no type of planet called %q", f.Type)
+		}
+		b.Kind = k
+	}
+	switch f.Around {
+	case "":
+	case "sun":
+		b.Around = AroundSun
+	default:
+		n, err := strconv.Atoi(f.Around)
+		if err != nil || n < 1 {
+			return Spec{}, fmt.Errorf("nothing can circle %q", f.Around)
+		}
+		b.Around = n
+	}
+	for name := range f.Knobs {
+		if !slices.ContainsFunc(b.Knobs.each(), func(k knob) bool { return k.name == name }) {
+			return Spec{}, fmt.Errorf("there is no knob called %q", name)
+		}
+	}
+	for _, k := range b.Knobs.each() {
+		*k.v = f.Knobs[k.name]
+	}
+	return b, nil
+}
+
+var errMissing = errors.New("something is missing")
+
+// Encode is s as JSON. Decode gives back exactly s. A system that needs nothing
+// newer is written the way it always was, so older copies of the game can read it.
 func (s System) Encode() ([]byte, error) {
 	if err := s.Check(); err != nil {
 		return nil, err
 	}
-	h := &s.Home
-	f := file{1, h.Name, &h.Seed, &h.Radius, &h.Water, &h.Relief, &h.Metal, nil}
-	for i := range s.All() {
-		m := &s.Moon[i]
+	f := file{Version: 1, Name: s.Home.Name}
+	if s.Moons > 0 {
 		f.Version = 2
-		f.Moons = append(f.Moons, moonFile{&m.Seed, &m.Radius, &m.Water, &m.Relief, &m.Metal, &m.Orbit, &m.Tilt})
+	}
+	if s.Moons > 3 {
+		f.Version = 3
+	}
+	for n := 1; n <= s.Bodies(); n++ {
+		b, more := s.encode(n)
+		if more {
+			f.Version = 3
+		}
+		if n == 1 {
+			f.bodyFile = b
+		} else {
+			f.Moons = append(f.Moons, b)
+		}
 	}
 	b, err := json.MarshalIndent(f, "", "  ")
 	return append(b, '\n'), err
@@ -216,20 +586,35 @@ func Decode(b []byte) (System, error) {
 	if _, err := d.Token(); err != io.EOF {
 		return System{}, errors.New("not a planet file: something follows the planet")
 	}
-	switch {
-	case f.Version < 1:
+	if f.Version < 1 {
 		return System{}, errors.New("not a planet file: it has no version")
-	case f.Seed == nil || f.Radius == nil || f.Water == nil || f.Relief == nil || f.Metal == nil:
-		return System{}, errors.New("not a whole planet: it needs seed, radius, water, relief and metal")
-	case len(f.Moons) > MaxMoons:
+	}
+	if len(f.Moons) > MaxMoons {
 		return System{}, fmt.Errorf("%d moons, at most %d fit", len(f.Moons), MaxMoons)
 	}
-	s := System{Home: Spec{f.Name, *f.Seed, *f.Radius, *f.Water, *f.Relief, *f.Metal}}
-	for i, m := range f.Moons {
-		if m.Seed == nil || m.Radius == nil || m.Water == nil || m.Relief == nil || m.Metal == nil || m.Orbit == nil || m.Tilt == nil {
-			return System{}, fmt.Errorf("moon %d isn't whole: it needs seed, radius, water, relief, metal, orbit and tilt", i+1)
+	home, err := f.decode(true)
+	if err != nil {
+		if err == errMissing {
+			err = errors.New("not a whole planet: it needs seed, radius, water, relief and metal")
 		}
-		s.Add(Moon{*m.Seed, *m.Radius, *m.Water, *m.Relief, *m.Metal, *m.Orbit, *m.Tilt})
+		return System{}, err
+	}
+	home.Name = f.Name
+	s := System{Home: home}
+	for i := range f.Moons {
+		m, err := f.Moons[i].decode(false)
+		if err == errMissing {
+			err = errors.New("it isn't whole: it needs seed, radius, water, relief, metal, orbit and tilt")
+		}
+		if err != nil {
+			return System{}, fmt.Errorf("planet %d: %w", i+2, err)
+		}
+		s.Add(m)
+	}
+	for n := 1; n <= s.Bodies(); n++ { // "around": "1" says no more than leaving it out
+		if b := s.Body(n); b.Around == 1 && n > 1 {
+			b.Around = 0
+		}
 	}
 	return s, s.Check()
 }
@@ -292,21 +677,33 @@ func (s System) Save(path string) error {
 
 // ---------------------------------------------------------------- premade
 
-// Premade are the systems that come with the game, for matches of up to four.
+// Premade are the systems that come with the game, for matches of up to four:
+// new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
 	return slices.Clone(premade)
 }
 
 var premade = []System{
 	{Home: Spec{Name: "Twin Moons", Seed: 11, Radius: 500, Water: 0.3, Relief: 0.06, Metal: 30}, Moons: 2, Moon: [MaxMoons]Moon{
-		{Seed: 21, Radius: 220, Water: 0, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 20},
-		{Seed: 22, Radius: 220, Water: 0.3, Relief: 0.04, Metal: 12, Orbit: 3500, Tilt: -20}}},
+		{Kind: Barren, Seed: 21, Radius: 220, Water: 0, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 20},
+		{Kind: Barren, Seed: 22, Radius: 220, Water: 0.3, Relief: 0.04, Metal: 12, Orbit: 3500, Tilt: -20}}},
 	{Home: Spec{Name: "Great Lakes", Seed: 4, Radius: 600, Water: 0.5, Relief: 0.05, Metal: 40}, Moons: 1, Moon: [MaxMoons]Moon{
-		{Seed: 31, Radius: 300, Water: 0.1, Relief: 0.06, Metal: 14, Orbit: 3000, Tilt: 10}}},
+		{Kind: Barren, Seed: 31, Radius: 300, Water: 0.1, Relief: 0.06, Metal: 14, Orbit: 3000, Tilt: 10}}},
 	{Home: Spec{Name: "Dry Heights", Seed: 7, Radius: 400, Water: 0.08, Relief: 0.12, Metal: 28}, Moons: 1, Moon: [MaxMoons]Moon{
-		{Seed: 41, Radius: 180, Water: 0, Relief: 0.12, Metal: 8, Orbit: 1500, Tilt: 0}}},
+		{Kind: Barren, Seed: 41, Radius: 180, Water: 0, Relief: 0.12, Metal: 8, Orbit: 1500, Tilt: 0}}},
 	{Home: Spec{Name: "Four Worlds", Seed: 15, Radius: 700, Water: 0.35, Relief: 0.07, Metal: 48}, Moons: 3, Moon: [MaxMoons]Moon{
-		{Seed: 51, Radius: 250, Water: 0.2, Relief: 0.06, Metal: 10, Orbit: 2250, Tilt: 15},
-		{Seed: 52, Radius: 180, Water: 0, Relief: 0.1, Metal: 12, Orbit: 4250, Tilt: -15},
-		{Seed: 53, Radius: 350, Water: 0.45, Relief: 0.05, Metal: 20, Orbit: 6500, Tilt: 5}}},
+		{Kind: Barren, Seed: 51, Radius: 250, Water: 0.2, Relief: 0.06, Metal: 10, Orbit: 2250, Tilt: 15},
+		{Kind: Barren, Seed: 52, Radius: 180, Water: 0, Relief: 0.1, Metal: 12, Orbit: 4250, Tilt: -15},
+		{Kind: Barren, Seed: 53, Radius: 350, Water: 0.45, Relief: 0.05, Metal: 20, Orbit: 6500, Tilt: 5}}},
+	{Home: Spec{Name: "Giant's Garden", Seed: 1, Radius: 450, Water: 0.3, Relief: 0.06, Metal: 30, Kind: Lush, Knobs: Knobs{Trees: 0.4}, Around: 2, Orbit: 3000, Tilt: 12}, Moons: 3, Moon: [MaxMoons]Moon{
+		{Kind: Gas, Seed: 61, Radius: 900, Relief: 0.02, Around: AroundSun, Orbit: 14000, Tilt: 0},
+		{Kind: Ice, Seed: 62, Radius: 300, Water: 0.25, Relief: 0.07, Metal: 16, Knobs: Knobs{Rough: 0.2}, Around: 2, Orbit: 5000, Tilt: -10},
+		{Kind: Volcano, Seed: 63, Radius: 250, Water: 0.3, Relief: 0.09, Metal: 22, Knobs: Knobs{Rough: 0.3, Ravines: 0.3}, Around: 2, Orbit: 7000, Tilt: 20}}},
+	{Home: Spec{Name: "Fire and Ice", Seed: 1, Radius: 550, Water: 0.25, Relief: 0.09, Metal: 40, Kind: Volcano, Knobs: Knobs{Rough: 0.3, Ravines: 0.3}}, Moons: 2, Moon: [MaxMoons]Moon{
+		{Kind: Barren, Seed: 71, Radius: 200, Relief: 0.06, Metal: 10, Knobs: Knobs{Craters: 0.6}, Orbit: 2000, Tilt: 15},
+		{Kind: Ice, Seed: 72, Radius: 500, Water: 0.3, Relief: 0.07, Metal: 30, Knobs: Knobs{Rough: 0.2}, Around: AroundSun, Orbit: 18000, Tilt: 5}}},
+	{Home: Spec{Name: "Desert Outpost", Seed: 1, Radius: 500, Water: 0.04, Relief: 0.07, Metal: 34, Kind: Desert, Knobs: Knobs{Ravines: 0.6, Plateaus: 0.2}}, Moons: 3, Moon: [MaxMoons]Moon{
+		{Kind: Metal, Seed: 81, Radius: 300, Relief: 0.02, Metal: 40, Knobs: Knobs{Rough: -1, Plateaus: 0.5, Ravines: 0.5}, Orbit: 2500, Tilt: 10},
+		{Kind: Ocean, Seed: 82, Radius: 550, Water: 0.6, Relief: 0.05, Metal: 30, Knobs: Knobs{Scale: 0.2, Heat: 0.3, Wet: 0.2}, Around: AroundSun, Orbit: 19000, Tilt: -5},
+		{Kind: Gas, Seed: 83, Radius: 800, Relief: 0.02, Knobs: Knobs{Heat: -0.8}, Around: AroundSun, Orbit: 26000, Tilt: 4}}},
 }

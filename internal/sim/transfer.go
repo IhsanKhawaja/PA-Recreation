@@ -78,7 +78,7 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 // rootBody returns the ancestor of b that orbits the sun (or moves freely):
 // the body whose motion b's whole planetary system shares.
 func (w *World) rootBody(b *Body) *Body {
-	for range w.Bodies { // bounded: parents have lower IDs, no cycles
+	for range w.Bodies { // bounded: no cycles
 		if b.Orbit == nil {
 			return b
 		}
@@ -102,7 +102,7 @@ func landable(b *Body, def *defs.Def, dir mathx.Vec3) bool {
 	case protocol.LayerLand:
 		return !water
 	case protocol.LayerNaval:
-		return water
+		return water && b.Terrain.Sails()
 	}
 	return true
 }
@@ -121,8 +121,8 @@ func (w *World) updateTransit() {
 		}
 		u.Pos = u.Pos.Add(u.transit.drift.Scale(TickDT))
 		aim := to.Pos.Add(u.transit.dest.Scale(OrbitRadius(to)))
-		step := float64(u.Def.TransferSpeed * TickDT)
 		off := aim.Sub(u.Pos)
+		step := float64(cruise(u.Def.TransferSpeed, off.Len()) * TickDT)
 		if off.Len() <= step {
 			w.arrive(u, to)
 			continue
@@ -133,14 +133,42 @@ func (w *World) updateTransit() {
 	}
 }
 
+// farOff is the distance from which flights go faster, the more the farther:
+// only between planets that circle the sun apart from each other (PD-4). A
+// flight across the whole system then takes minutes, not a quarter of an hour.
+const farOff = 15000.0
+
+// cruise is how fast something that flies at speed goes with dist to go.
+func cruise(speed, dist float64) float64 {
+	if dist <= farOff {
+		return speed
+	}
+	return float64(speed*dist) / farOff
+}
+
+// spheres are what flights go around: every body's orbit sphere, and the sun.
+func (w *World) spheres(yield func(center mathx.Vec3, r float64) bool) {
+	for _, b := range w.Bodies {
+		if !yield(b.Pos, OrbitRadius(b)) {
+			return
+		}
+	}
+	if w.cfg.Sun {
+		yield(mathx.Vec3{}, float64(sunFactor*w.Bodies[0].Radius))
+	}
+}
+
+// sunFactor is how wide a berth the sun gets, in radii of the home planet: it is
+// drawn 2.5 of them large.
+const sunFactor = 2.8
+
 // avoidOrbits removes the inward part of dir for every body whose orbit
 // sphere pos is on (or inside), so a unit in transit slides around a body
 // instead of entering it. Heading straight at a body's center, it turns to a
 // fixed perpendicular (deterministic).
 func (w *World) avoidOrbits(pos, dir mathx.Vec3) mathx.Vec3 {
-	for _, b := range w.Bodies {
-		rel := pos.Sub(b.Pos)
-		r := OrbitRadius(b)
+	for center, r := range w.spheres {
+		rel := pos.Sub(center)
 		if rel.Len() > r*(1+1e-9) || dir.Dot(rel) >= 0 {
 			continue
 		}
@@ -156,10 +184,10 @@ func (w *World) avoidOrbits(pos, dir mathx.Vec3) mathx.Vec3 {
 
 // outsideOrbits pushes pos out onto the orbit sphere of any body it is inside.
 func (w *World) outsideOrbits(pos mathx.Vec3) mathx.Vec3 {
-	for _, b := range w.Bodies {
-		rel := pos.Sub(b.Pos)
-		if r := OrbitRadius(b); rel.Len() < r && rel != (mathx.Vec3{}) {
-			pos = b.Pos.Add(rel.Norm().Scale(r))
+	for center, r := range w.spheres {
+		rel := pos.Sub(center)
+		if rel.Len() < r && rel != (mathx.Vec3{}) {
+			pos = center.Add(rel.Norm().Scale(r))
 		}
 	}
 	return pos

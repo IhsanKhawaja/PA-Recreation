@@ -12,6 +12,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -100,15 +101,32 @@ var Check = sync.OnceValue(func() string {
 			w.SpawnUnit(&defs.All[i], p.ID, 1, at.Add(side.Scale(0.7)))
 		}
 	}
-	for _, b := range w.Bodies { // the ground, which isn't in the hash
-		for _, r := range b.Terrain.Heights {
-			fmt.Fprintf(h, "%x", math.Float64bits(r))
+	ground := func(w *sim.World) { // it isn't in the world's hash
+		for _, b := range w.Bodies {
+			for _, r := range b.Terrain.Heights {
+				fmt.Fprintf(h, "%x", math.Float64bits(r))
+			}
+			fmt.Fprint(h, b.Terrain.MetalSpots)
 		}
-		fmt.Fprint(h, b.Terrain.MetalSpots)
 	}
+	ground(w)
+	ground(designed())
 	for range 200 {
 		w.Step(nil)
 	}
 	fmt.Fprintf(h, "%016x", w.Hash())
 	return fmt.Sprintf("%d-%016x", netplay.Version, h.Sum64())
 })
+
+// designed is a small world with a planet of every kind that has ground: how
+// the designer's knobs and kinds shape it is in Check too.
+func designed() *sim.World {
+	cfg := sim.DefaultConfig()
+	cfg.Freq, cfg.Cliffs = 24, true
+	sys := planetspec.Default().Typical(planetspec.Volcano).System()
+	for i, k := range []planetspec.Kind{planetspec.Ocean, planetspec.Metal, planetspec.Ice, planetspec.Lush, planetspec.Desert} {
+		sys.Add(sys.NewMoon(uint64(i)).Typical(k))
+	}
+	cfg.Planet, cfg.Moons = &sys.Home, sys.All()
+	return sim.New(cfg)
+}
