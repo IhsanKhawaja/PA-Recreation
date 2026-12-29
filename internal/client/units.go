@@ -41,7 +41,7 @@ type unitView struct {
 // the previous and current snapshot. Both Units slices are sorted by ID, so a
 // merge-join pairs them in O(n). Units new this tick are drawn where they are.
 func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
-	a.updateLowAir()
+	a.updateLowAir(alpha)
 	prev := a.prev.Units
 	j := 0
 	for _, u := range a.curr.Units {

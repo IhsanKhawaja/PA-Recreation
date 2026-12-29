@@ -59,14 +59,14 @@ func (l lowAir) height(h float64) float64 {
 }
 
 // updateLowAir reads this frame's camera.
-func (a *App) updateLowAir() {
+func (a *App) updateLowAir(alpha float64) {
 	a.low = lowAir{}
 	td, ok := a.terrainOf(a.focus)
 	if !ok || a.sys.mix > 0 {
 		return
 	}
 	cam := a.camera3D()
-	center := a.bodyPos(a.focus, a.acc*float64(max(a.cfg.TickRate, 1)))
+	center := a.bodyPos(a.focus, alpha)
 	eye := mvec(cam.Position).Sub(center)
 	look := mvec(rl.Vector3Subtract(cam.Target, cam.Position)).Norm()
 	dist, hit := geo.RaySphere(eye, look, mathx.Vec3{}, td.Radius)
