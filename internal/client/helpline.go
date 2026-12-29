@@ -42,7 +42,9 @@ func helpText(s helpState, keys ActionMap) string {
 		add(k(ActMenu), "menu")
 	case s.placing:
 		add("click", "build")
-		add("shift+click", "build and queue more")
+		add("drag", "turn it")
+		add("drag farther", "a line of them")
+		add("shift", "queue more")
 		add("right-click / "+k(ActMenu), "cancel")
 		add("letters", "other structures")
 	case s.mode != modeNone: // the cursor says what it is (modeHint)

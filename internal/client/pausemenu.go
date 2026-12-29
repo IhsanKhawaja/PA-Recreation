@@ -26,6 +26,7 @@ type escContext struct {
 	dialogOpen   bool // a confirmation dialog (G9 delete structures)
 	submenuOpen  bool // a closable submenu (none since U2; kept for later)
 	placing      bool // a structure ghost follows the cursor
+	buildDrag    bool // ... and the button is held to turn it or to draw a line
 	attackMode   bool // the next right-click is an attack-move
 }
 
@@ -39,6 +40,7 @@ const (
 	escResume        // close the pause menu, the sim continues
 	escCloseDialog
 	escCloseSubmenu
+	escCancelBuildDrag // the structure stays picked
 	escCancelPlacing
 	escCancelAttackMove
 )
@@ -55,6 +57,8 @@ func resolveEsc(c escContext) escResult {
 		return escResume
 	case c.dialogOpen:
 		return escCloseDialog
+	case c.buildDrag:
+		return escCancelBuildDrag
 	case c.placing:
 		return escCancelPlacing
 	case c.submenuOpen:

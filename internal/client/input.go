@@ -40,6 +40,8 @@ type inputState struct {
 	place       placement      // ghost position and validity, when placeShown
 	placeShown  bool
 	placeBody   protocol.BodyID
+	build       buildDrag    // the button is held with a structure picked: it turns, or becomes a line (buildline.go)
+	sites       []buildSite  // where structures would go now, when placeShown
 	buildRows   []screenRect // build menu rows, when shown
 	tabRows     []screenRect // build menu tabs, when two or more builder types are selected
 	factoryRows []screenRect // factory panel rows, when shown
@@ -166,7 +168,7 @@ func (a *App) handleInput(alpha float64) {
 		return
 	}
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
-		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
+		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
 		if al, ok := a.alertUnder(mousePt()); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			a.clickAlert(al)
@@ -234,7 +236,7 @@ func (a *App) handleInput(alpha float64) {
 	}
 	a.layoutPanels()
 	if in.del.open() { // and for the mouse
-		in.dragging, in.placeShown, in.landingShown, in.line = false, false, false, formationDrag{}
+		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.patrol, in.rightHold, in.rightClick = patrolDrag{}, rightHold{}, false
 		if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			in.del.click(mouse)
@@ -243,13 +245,7 @@ func (a *App) handleInput(alpha float64) {
 	}
 
 	// Placement preview.
-	in.placeShown = false
-	if info, ok := a.catalog[in.placing]; ok && a.hover.ok {
-		pm := a.hover.planet
-		env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface, ghosts: a.curr.Ghosts}
-		in.place = env.place(info, a.hover.local, pm.body, localPlayer, a.curr.Units, a.catalog)
-		in.placeShown, in.placeBody = true, pm.body
-	}
+	a.updatePlacing(mouse, shift, alpha, project) // buildlinedraw.go
 
 	// Transfer landing preview (transfer.go): where selected landers would land.
 	in.landingShown = false
@@ -294,20 +290,14 @@ func (a *App) handleInput(alpha float64) {
 			a.doAction(action{kind: in.cmdButtons[cmdRow].kind}, shift)
 		case overUI: // the plate between the buttons
 		case in.placing != "":
-			if in.placeShown && in.place.OK {
-				if cmd, ok := buildCommand(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.place.Pos, shift); ok {
-					a.pending = append(a.pending, cmd)
-				}
-				if !shift {
-					in.placing = ""
-				}
-			}
+			a.pressPlacing(mouse, shift) // the order goes out when the button comes up
 		case in.mode() != modeNone:
 			a.modeClick(mouse, shift) // G14: give the armed order, or cancel off the planet
 		default:
 			in.dragging, in.dragStart = true, mouse
 		}
 	}
+	a.releasePlacing(shift)
 	if in.dragging && rl.IsMouseButtonReleased(rl.MouseButtonLeft) {
 		in.dragging = false
 		isClick := in.dragStart.dist(mouse) < dragThreshold
@@ -326,6 +316,8 @@ func (a *App) handleInput(alpha float64) {
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
 		switch {
+		case in.build.on:
+			in.dropBuildDrag() // a right click takes the drag back
 		case selRow >= 0: // selection panel (U4): deselect that type
 			in.sel = removeGroup(in.sel, in.selGroups[selRow])
 		case factoryRow >= 0:

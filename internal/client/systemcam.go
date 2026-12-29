@@ -245,7 +245,7 @@ func (a *App) setSystemView(on bool) {
 		} else {
 			a.sys.cam.Target = vec(sunPosition(a.curr))
 		}
-		a.input.dragging, a.input.rightHold, a.input.line, a.input.placing = false, rightHold{}, formationDrag{}, ""
+		a.input.dragging, a.input.rightHold, a.input.line, a.input.placing, a.input.build = false, rightHold{}, formationDrag{}, "", buildDrag{}
 		a.input.setMode(modeNone)
 		a.input.del.cancel()
 	} else {
@@ -357,7 +357,7 @@ func (a *App) rightDragInput(paused bool) {
 	in := &a.input
 	in.rightClick = false
 	if paused {
-		in.rightHold, in.line = rightHold{}, formationDrag{}
+		in.rightHold, in.line, in.build = rightHold{}, formationDrag{}, buildDrag{}
 		return
 	}
 	mouse := mousePt()

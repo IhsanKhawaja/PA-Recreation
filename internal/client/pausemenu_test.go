@@ -13,6 +13,7 @@ func TestResolveEsc(t *testing.T) {
 		{"nothing open opens the pause menu", escContext{}, escOpenPause},
 		{"attack-move mode cancels first", escContext{attackMode: true}, escCancelAttackMove},
 		{"placement before attack-move", escContext{placing: true, attackMode: true}, escCancelPlacing},
+		{"a building being turned before the pick itself", escContext{placing: true, buildDrag: true}, escCancelBuildDrag},
 		{"submenu before attack-move", escContext{submenuOpen: true, attackMode: true}, escCloseSubmenu},
 		{"placement before submenu", escContext{placing: true, submenuOpen: true}, escCancelPlacing},
 		{"dialog before placement", escContext{dialogOpen: true, placing: true}, escCloseDialog},
