@@ -85,10 +85,10 @@ func (w *World) unlinkGate(u *Unit) {
 	u.gate.link, u.gate.open = 0, false
 }
 
-// paired reports whether u is one end of a finished pair of teleporters.
+// paired reports whether u is one end of a finished pair of teleporters, both switched on.
 func (w *World) paired(u *Unit) bool {
 	o := w.Unit(u.gate.link)
-	return o != nil && u.Built >= 1 && o.Built >= 1
+	return o != nil && u.Built >= 1 && o.Built >= 1 && !u.off && !o.off
 }
 
 // updateGates works out which teleporters are open this tick, before anybody

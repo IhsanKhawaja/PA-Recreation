@@ -42,6 +42,7 @@ type Unit struct {
 	Orders []Order           // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID  // factory build queue, front is in production
 	fire   protocol.FireMode // when it shoots by itself (CmdFire)
+	off    bool              // it builds nothing and uses no energy (CmdPower)
 	repeat bool              // factory: what it finishes goes to the back of Queue again (CmdRepeat)
 	once   int               // how many of Queue were ordered out of turn (CmdQueueFirst) and still wait, right behind the front
 	onceIn bool              // the front itself is one of those: it doesn't go round
@@ -100,6 +101,7 @@ const (
 	OrderLoad                 // transports: pick up own unit Target (transport.go)
 	OrderUnload               // transports: set down what is aboard at Pos
 	OrderRepair               // heal own unit or structure Target, or everything damaged in the circle (Pos, Radius) (repair.go); Leg counts walks that fell short
+	OrderSweep                // attack what is in the circle (Pos, Radius) one after the other (sweep.go); Target is the last one picked, Leg counts those it couldn't get to, Auto that it has been there to look
 	OrderTransfer             // fly to the orbit above Pos on Body (transfer.go); what is queued behind it is dropped
 )
 
@@ -282,6 +284,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		}
 		u.addOrder(o, c.Append)
 	case protocol.CmdAttack:
+		if c.Target == 0 {
+			w.applySweep(u, c)
+			return
+		}
 		t := w.Unit(c.Target)
 		if t == nil || t.Owner == u.Owner || t.InTransit() {
 			return
@@ -338,6 +344,8 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if u.Def.Kind == protocol.DefStructure && len(u.Def.Builds) > 0 {
 			u.repeat = c.Count > 0
 		}
+	case protocol.CmdPower:
+		u.off = c.Count <= 0 && u.Def.HasSwitch()
 	case protocol.CmdFire:
 		if m := protocol.FireMode(c.Count); c.Count >= 0 && c.Count < 256 && m.Valid() {
 			u.fire = m

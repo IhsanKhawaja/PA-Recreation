@@ -1828,3 +1828,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The orbital transport's rules needed no change at all to carry a tank under a plane; only the picture did, because the load hangs below instead of inside.
 - **What went wrong:** I had put the walls' tests into a file that already existed and overwrote the older tests in it. Seen in the diff of the commit, and both are back in files of their own.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 06:00 — Off switches, and clearing a circle
+- **Session/branch:** sim/power (cloud thread)
+- **What was built:** One button that switches off what builds or runs on energy, and an area attack.
+- **What worked:** The area attack hands out ordinary attack orders one at a time, so chasing, focus and bombing runs came for free.
+- **What went wrong:** Nothing worth telling.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

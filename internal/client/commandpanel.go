@@ -97,6 +97,15 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 		}
 		out = append(out, b)
 	}
+	if cmd, mixed, ok := powerCommand(0, sel, units, catalog); ok {
+		b := cmdButton{label: "Power: on", act: ActPower, kind: actPower, on: mixed || cmd.Count == 1}
+		if mixed {
+			b.label = "Power: mixed"
+		} else if b.on {
+			b.label = "Power: off"
+		}
+		out = append(out, b)
+	}
 	if cmd, ok := repeatCommand(0, sel, units, catalog); ok {
 		b := cmdButton{label: "Repeat: off", act: ActRepeat, kind: actRepeat, on: cmd.Count == 0}
 		if b.on {
@@ -269,7 +278,7 @@ func modeHint(m orderMode) string {
 	case modeMove:
 		return "MOVE: click a point (Esc cancels)"
 	case modeAttack:
-		return "ATTACK-MOVE: click a target point (Esc cancels)"
+		return "ATTACK: click a point to fight the way there, or drag a circle to clear (Esc cancels)"
 	case modePatrol:
 		return "PATROL: press and drag a circle (Esc cancels)"
 	case modeReclaim:

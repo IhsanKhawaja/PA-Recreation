@@ -891,6 +891,10 @@ func (w *World) updateAttackOrder(u *Unit) *Unit {
 	if len(u.Orders) == 0 {
 		return nil
 	}
+	w.updateSweep(u)
+	if len(u.Orders) == 0 {
+		return nil
+	}
 	chase := u.isChase()
 	if u.Orders[0].Kind != OrderAttack && !chase {
 		return nil

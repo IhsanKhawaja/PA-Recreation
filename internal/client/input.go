@@ -427,6 +427,10 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(a.armed(modeRepair))
 	case actSpecial:
 		in.setMode(a.armed(modeSpecial))
+	case actPower:
+		if cmd, _, ok := powerCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {
+			a.pending = append(a.pending, cmd)
+		}
 	case actFire:
 		if cmd, ok := fireCommand(localPlayer, in.sel, a.curr.Units, a.catalog); ok {
 			a.pending = append(a.pending, cmd)

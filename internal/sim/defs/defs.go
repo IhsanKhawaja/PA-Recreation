@@ -1462,6 +1462,10 @@ func (d *Def) Vision() float64 {
 	return float64(max(d.SightRange, DefaultUnitVision) * VisionScale)
 }
 
+// HasSwitch reports whether d can be switched off to save energy (CmdPower): it
+// builds, or runs on energy.
+func (d *Def) HasSwitch() bool { return d.BuildRate > 0 || d.EnergyUse > 0 }
+
 // Info returns the client-facing part of d.
 func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{

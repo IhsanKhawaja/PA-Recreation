@@ -116,7 +116,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 				us.OrderQueue = orders[start:len(orders):len(orders)] // full slice expression: appending to one never clobbers the next
 			}
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
-			us.Repeat, us.Fire = u.repeat, u.fire
+			us.Repeat, us.Fire, us.Off = u.repeat, u.fire, u.off
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
@@ -202,6 +202,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderUnload:     protocol.OrderUnload,
 	OrderRepair:     protocol.OrderRepair,
 	OrderTransfer:   protocol.OrderTransfer,
+	OrderSweep:      protocol.OrderAttack,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -229,14 +230,14 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 				continue
 			}
 		}
-		if o.patrolLeg() {
-			continue // G14: the patrol order behind it shows the circle
+		if o.patrolLeg() || o.Kind == OrderAttackMove && i+1 < len(u.Orders) && u.Orders[i+1].Kind == OrderSweep && u.Orders[i+1].Auto {
+			continue // G14: the patrol order behind it, or the area attack, shows the circle
 		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
-		if o.Kind == OrderPatrol || o.Kind == OrderReclaim || o.Kind == OrderRepair {
+		if o.Kind == OrderPatrol || o.Kind == OrderReclaim || o.Kind == OrderRepair || o.Kind == OrderSweep {
 			st.Radius = o.Radius
 		}
-		if o.Kind == OrderRepair && o.Radius > 0 { // the circle, not who is being healed in it
+		if (o.Kind == OrderRepair || o.Kind == OrderSweep) && o.Radius > 0 { // the circle, not who is being healed or shot at in it
 			st.Target = 0
 			dst = append(dst, st)
 			continue
@@ -428,6 +429,9 @@ func (w *World) Hash() uint64 {
 		}
 		if u.fire != 0 || u.combat.provoked != 0 {
 			u64(uint64(u.fire)<<32 | uint64(uint32(u.combat.provoked)))
+		}
+		if u.off {
+			u64(0x0FF)
 		}
 		if u.mending != 0 {
 			u64(uint64(u.mending))

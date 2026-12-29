@@ -48,6 +48,7 @@ const (
 	ActRepair       // the next press-and-drag on the ground is a circle to repair
 	ActCommander    // the camera goes back to the commander, as at the start of a match
 	ActIdleBuilders // select the idle fabricators (armykeys.go)
+	ActPower        // switch the selection off, to save energy, and on again (power.go)
 	ActFire         // the next fire mode: at will, return fire, hold fire (firemode.go)
 	numActions
 )
@@ -74,6 +75,7 @@ var actionDefs = []actionDef{
 	{ActRepair, "repair", "Repair", rl.KeyComma, false},
 	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
 	{ActFire, "fire", "Fire at will / return / hold", rl.KeyPeriod, false},
+	{ActPower, "power", "Switch off / on (saves energy)", rl.KeySemicolon, false},
 	{ActIdleBuilders, "idle_builders", "Select idle fabricators", rl.KeyF, false},
 	{ActRepeat, "repeat", "Repeat factory queue", rl.KeyW, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},

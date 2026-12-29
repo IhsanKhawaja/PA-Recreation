@@ -81,7 +81,7 @@ func (w *World) updateRepair() {
 	for _, u := range w.Units {
 		was := u.mending
 		u.mending = 0
-		if u.Built < 1 || u.InTransit() || u.Def.BuildRate <= 0 {
+		if u.Built < 1 || u.off || u.InTransit() || u.Def.BuildRate <= 0 {
 			continue
 		}
 		if len(u.Orders) == 0 {

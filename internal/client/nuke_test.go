@@ -34,7 +34,7 @@ func TestLaunchCommand(t *testing.T) {
 		for _, b := range buttonsFor(c.sel, units, cat) {
 			if b.mode == modeSpecial {
 				label = b.label
-			} else if !c.sel.has(1) {
+			} else if !c.sel.has(1) && b.kind != actPower {
 				t.Errorf("a silo has a %s button", b.label)
 			}
 		}

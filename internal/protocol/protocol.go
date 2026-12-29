@@ -87,7 +87,7 @@ const (
 	CmdNone        CommandKind = iota
 	CmdMove                    // Units move to Pos on Body
 	CmdAttackMove              // Units move to Pos, engaging enemies on the way
-	CmdAttack                  // Units attack Target
+	CmdAttack                  // Units attack Target, or without one every enemy they know of in the circle (Pos, Radius) on Body
 	CmdStop                    // Units drop all orders
 	CmdBuild                   // Units (builders) build Def at Pos on Body
 	CmdQueueUnit               // Units (factories) queue Count of Def
@@ -135,7 +135,10 @@ const (
 	// Fire orders (additive).
 	CmdFire // Units (anything armed) shoot as FireMode Count says from now on; so does what a factory among them builds
 
-	CmdLast = CmdFire // the highest kind there is: new kinds go above this line
+	// Power (additive).
+	CmdPower // Units that build or run on energy stop doing so (Count 0) or go on (1): fabricators, factories, radars, jammers, teleporters
+
+	CmdLast = CmdPower // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -389,6 +392,7 @@ type UnitState struct {
 	Queue     []DefID  // factories: build queue, front is in production (nil otherwise)
 	Repeat    bool     // factories: what is finished goes to the back of Queue again (CmdRepeat)
 	Fire      FireMode // when it shoots by itself (CmdFire), own units only
+	Off       bool     // switched off (CmdPower), own units only
 	Orders    int      // number of orders queued (0 = idle); lets players/AIs find idle units
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current
