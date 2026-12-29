@@ -28,6 +28,7 @@ type inputState struct {
 	cmdButtons  []cmdButton  // the command panel's buttons for this selection
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	cmdPod      screenRect   // the plate they stand on
+	alert       *alert       // the alert the left button went down on
 	pods        []screenRect // every panel's plate, this frame: clicks on them stay there (the selection's is first)
 	queued      bool         // the armed order was given with shift: it stays armed until shift comes up
 	del         deleteDialog // delete-structures confirmation (G9, deletedialog.go)
@@ -170,7 +171,7 @@ func (a *App) handleInput(alpha float64) {
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
 		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
-		if al, ok := a.alertUnder(mousePt()); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		if al, ok := a.alertUnder(mousePt(), nil); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			a.clickAlert(al)
 		}
 		return
@@ -259,15 +260,17 @@ func (a *App) handleInput(alpha float64) {
 
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
 	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
-	alert, onAlert := a.alertUnder(mouse) // orders and placing go through it
+	alert, onAlert := a.alertUnder(mouse, in.projected) // orders and placing go through it
 	overUI := in.onPanel(mouse)
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		in.alert = nil
 		switch {
 		case in.line.on:
 			in.dropLine() // a left click takes the line back
 		case onAlert && in.placing == "" && in.mode() == modeNone:
-			a.clickAlert(alert)
+			in.alert = &alert // once the button comes up; a drag from here draws a box as from anywhere
+			in.dragging, in.dragStart = true, mouse
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only
 			// if the new tab offers it too.
@@ -301,8 +304,10 @@ func (a *App) handleInput(alpha float64) {
 	if in.dragging && rl.IsMouseButtonReleased(rl.MouseButtonLeft) {
 		in.dragging = false
 		isClick := in.dragStart.dist(mouse) < dragThreshold
-		done := false
-		if isClick && in.clicks.click(rl.GetTime(), mouse) {
+		done := isClick && in.alert != nil
+		if done {
+			a.clickAlert(*in.alert)
+		} else if isClick && in.clicks.click(rl.GetTime(), mouse) {
 			viewport := screenRect{Max: screenPt{float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())}}
 			in.sel, done = doubleClickSelect(in.sel, in.projected, mouse, shift, localPlayer, viewport)
 		}
