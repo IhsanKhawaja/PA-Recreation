@@ -1408,6 +1408,14 @@ In the client `hostile(owner, player)` is the same question, from the last snaps
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
 
+### Chat and showing places (`client/chat.go`, `netplay.Say`, NET-3)
+
+Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the
+host, which cleans the text (Latin letters, 100 characters), fills in who it was, lets six of them through in five seconds
+and passes them to everybody. A line for allies reaches the other players' computers too, like the whole match does, and
+the game doesn't show it there. A `Say` with a `Body` is a place: rings on the ground and an alert that turns the camera there.
+While a line is being written `chatKey` takes every key.
+
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
 - **Screens** (`onlinemenu.go`): `mmOnline` (name, create, join) and `mmLobby`. The host's lobby is the setup screen with its own slots

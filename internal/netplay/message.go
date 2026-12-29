@@ -13,10 +13,11 @@ import (
 	"unicode"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 18
+const Version = 19
 
 // MaxPlayers is how many can play in a match.
 const MaxPlayers = 4
@@ -38,6 +39,7 @@ const (
 	msgHash                      // a tick and the hash of the state after it
 	msgPause                     // 1 or 0
 	msgPong                      // msgPing's content back
+	msgSay                       // Say
 
 	// From the host.
 	msgLobby  // Lobby
@@ -47,6 +49,7 @@ const (
 	msgLeft   // Left
 	msgPing   // eight bytes to send back
 	msgBye    // why the connection ends
+	msgSaid   // Say, from somebody in the match
 )
 
 const (
@@ -122,6 +125,44 @@ type Left struct {
 	Name   string
 	Why    string
 }
+
+// MaxText is the longest line of chat, in characters.
+const MaxText = 100
+
+// Say is a line of chat, or a place shown to others (Body set). The host fills
+// in who said it and passes it to everybody; a game shows the ones to Allies
+// only to them.
+type Say struct {
+	Player protocol.PlayerID `json:",omitempty"`
+	Name   string            `json:",omitempty"`
+	Allies bool              `json:",omitempty"`
+	Text   string            `json:",omitempty"`
+	Body   protocol.BodyID   `json:",omitempty"`
+	Pos    mathx.Vec3        `json:",omitzero"` // planet-local
+}
+
+// tidy is s as it may be shown, and whether anything is left of it.
+func (s Say) tidy() (Say, bool) {
+	s.Text = strings.TrimSpace(cleanText(s.Text))
+	if r := []rune(s.Text); len(r) > MaxText {
+		s.Text = strings.TrimSpace(string(r[:MaxText]))
+	}
+	if s.Body != 0 {
+		s.Text = ""
+		if l := s.Pos.Len(); s.Body < 0 || !(l > 1 && l < 1e6) {
+			return Say{}, false
+		}
+		return s, true
+	}
+	s.Pos = mathx.Vec3{}
+	return s, s.Text != ""
+}
+
+// sayMost and sayIn are how many of these somebody can send in how much time.
+const (
+	sayMost = 6
+	sayIn   = 5 * time.Second
+)
 
 // jsonMessage is a whole message with v as its content.
 func jsonMessage(k msgKind, v any) []byte {

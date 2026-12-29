@@ -78,6 +78,11 @@ func (a *App) drawOnline() {
 		line(why, 22, rl.NewColor(255, 214, 120, 255))
 	}
 	for _, n := range s.news {
-		line(n.text, 20, rl.RayWhite)
+		col := n.col
+		if col.A == 0 {
+			col = rl.RayWhite
+		}
+		line(n.text, 20, col)
 	}
+	a.drawChat(sw, y)
 }

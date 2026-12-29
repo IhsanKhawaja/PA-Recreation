@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	rl "github.com/gen2brain/raylib-go/raylib"
 	"net"
 	"slices"
 	"strings"
@@ -125,6 +126,7 @@ type session struct {
 	stalled float64 // seconds the game has waited for a turn
 	clock   turnClock
 	news    []newsLine
+	chat    chatLine
 	broke   string // why the match can't go on
 }
 
@@ -134,10 +136,12 @@ type joined struct {
 	err error
 }
 
-// newsLine is something that happened to a player, shown for a while.
+// newsLine is something that happened to a player, or that one said, shown for
+// a while.
 type newsLine struct {
 	text string
-	left float64 // seconds
+	left float64  // seconds
+	col  rl.Color // zero = white
 }
 
 // leaving are sessions that still say goodbye.
@@ -373,7 +377,7 @@ func (s *session) matchFrame(frame float64) {
 	}
 	s.news = keep
 	for _, l := range s.net.News() {
-		s.news = append(s.news, newsLine{l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", newsTime})
+		s.tell(newsLine{text: l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", left: newsTime})
 	}
 	if err := s.net.Err(); err != nil && s.broke == "" {
 		s.broke = err.Error()

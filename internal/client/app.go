@@ -225,6 +225,7 @@ type App struct {
 	alerts     alertTracker // AL1 (alerts.go)
 	trial      speedTrial   // first launch: which quality (firstquality.go)
 	pulses     []clickPulse // where the orders just given landed (clickpulse.go)
+	points     []pointed    // places allies show (chat.go)
 	tipSpot    tipPlace     // tooltipdraw.go
 	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
 	audio      audio        // AU1 sound (audio.go)
@@ -441,6 +442,7 @@ func (a *App) Run() {
 		pace := 1.0
 		if isOnline {
 			a.net.matchFrame(frame)
+			a.chatFrame() // chat.go
 			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {
 				pace = 1 // turnThere waits instead
 			}
@@ -492,7 +494,7 @@ func (a *App) Run() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
-			a.updateSystemCam(frame, alpha, a.camControls(modal))
+			a.updateSystemCam(frame, alpha, a.camControls(modal || a.net != nil && a.net.chat.on))
 		}
 		a.rightDragInput(modal) // CAM3
 		a.perf.lap(perfInput)

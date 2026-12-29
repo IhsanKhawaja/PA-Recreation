@@ -1884,3 +1884,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Asking one question everywhere (`Unit.foe`) instead of comparing owners. Twenty matches of two against two all ended, after 9 to 16 minutes.
 - **What went wrong:** The first test of a shared radar put the tank within a unit's own sight, so it was no blip at all. A slot's place in the lobby and the player's number differ when a slot in between is closed; the start message now carries the slot.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-29 06:10 — Chat and showing places (NET-3 follow-up)
+- **Session/branch:** client/chat (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans).
+- **What was built:** Enter opens a line to write to allies or everybody in a match with other people. Slash shows allies the place under the mouse.
+- **What worked:** Keeping both out of the simulation: no order, no hash, nothing to go out of step.
+- **What went wrong:** Nothing that a test didn't catch at once.
+- **How I steered / corrected the agent:** —

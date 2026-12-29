@@ -10,6 +10,8 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
 func TestMatchSettingsArriveWhole(t *testing.T) {
@@ -304,7 +306,10 @@ func TestSessions(t *testing.T) {
 	host.menu.setup.Teams = [MaxSlots]uint8{1, 2, 1}
 	raw, _ := encodeMatch(host.menu.setup)
 	host.net.host.SetSettings(raw)
-	wait("the change", func() bool { guest.net.poll(); return guest.net.setup.Metal == 2 && guest.net.setup.Teams == host.menu.setup.Teams })
+	wait("the change", func() bool {
+		guest.net.poll()
+		return guest.net.setup.Metal == 2 && guest.net.setup.Teams == host.menu.setup.Teams
+	})
 	guest.net.net.Ready(true)
 	wait("the start", func() bool { return host.net.host.Start() == nil })
 	for _, a := range []*App{host, guest} {
@@ -330,6 +335,50 @@ func TestSessions(t *testing.T) {
 	if raw := string(guest.net.raw); raw != string(guest.net.net.Lobby().Settings) {
 		t.Error("the guest plays another match")
 	}
+	// Chat: the guest writes to everybody, then to allies the host isn't one of.
+	defer func() { playerTeams = [MaxSlots + 1]uint8{} }()
+	host.curr = protocol.Snapshot{Tick: 40, Bodies: []protocol.BodyState{{ID: 1, Radius: 500}}, Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2, Alive: true}}}
+	guest.curr = host.curr
+	guest.keys, host.keys = DefaultActionMap(), DefaultActionMap()
+	write := func(text string) {
+		for _, k := range []int32{rl.KeyEnter, rl.KeyA} {
+			if !guest.chatKey(k) {
+				t.Fatal("a key went past the chat")
+			}
+		}
+		guest.net.chat.text = text
+		guest.chatKey(rl.KeyEnter)
+	}
+	hears := func(n int) func() bool {
+		return func() bool {
+			for _, s := range host.net.net.Said() {
+				host.hear(s)
+			}
+			return len(host.net.news) >= n
+		}
+	}
+	if guest.chatKey(rl.KeyA) {
+		t.Error("the chat took a letter while it was closed")
+	}
+	write("hello")
+	wait("the chat", hears(1))
+	if n := host.net.news[0].text; n != "Bo: hello" {
+		t.Error(n)
+	}
+	host.net.news = nil
+	host.curr.Players[0].Team, host.curr.Players[1].Team = 1, 1
+	learnTeams(&host.curr)
+	write("ally")
+	guest.net.net.Say(netplay.Say{Allies: true, Body: 1, Pos: mathx.Vec3{X: 500}})
+	wait("the ally's place", func() bool { hears(9)(); return len(host.points) == 1 })
+	if n := host.net.news; len(n) != 1 || n[0].text != "Bo (allies): ally" || len(host.alerts.active) != 1 {
+		t.Error(n, host.alerts.active)
+	}
+	host.hear(netplay.Say{Player: 3, Name: "Cy", Allies: true, Text: "secret"})
+	if len(host.net.news) != 1 {
+		t.Error("the host heard another team")
+	}
+	host.net.news = nil
 	guest.net.net.Pause(true)
 	wait("the pause", func() bool { return strings.Contains(host.net.waitingFor(), "Bo has paused") })
 	guest.net.net.Pause(false)

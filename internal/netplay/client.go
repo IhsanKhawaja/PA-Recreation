@@ -27,6 +27,7 @@ type Client struct {
 	begun  *Start
 	status Status
 	left   []Left // not yet taken by News
+	said   []Say
 	turns  [][]protocol.Command
 	next   uint64 // the tick of the next turn to come in
 	at     uint64 // the tick this computer has got to
@@ -164,6 +165,15 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		}
 		if l.Name, l.Why = CleanName(l.Name), cleanText(l.Why); len(c.left) < MaxPlayers {
 			c.left = append(c.left, l)
+		}
+	case msgSaid:
+		var s Say
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		s, ok := s.tidy()
+		if s.Name = CleanName(s.Name); ok && len(c.said) < 100 {
+			c.said = append(c.said, s)
 		}
 	case msgPing:
 		if len(b) != 8 {
@@ -308,4 +318,20 @@ func (c *Client) News() []Left {
 	l := c.left
 	c.left = nil
 	return l
+}
+
+// Say sends a line of chat, or shows the others a place.
+func (c *Client) Say(s Say) {
+	if s, ok := s.tidy(); ok {
+		c.w.send(jsonMessage(msgSay, s))
+	}
+}
+
+// Said is what everybody, this player too, has said since the last call.
+func (c *Client) Said() []Say {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	s := c.said
+	c.said = nil
+	return s
 }

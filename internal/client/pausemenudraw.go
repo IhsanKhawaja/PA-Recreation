@@ -48,6 +48,9 @@ func (a *App) menuKeys() {
 			a.captureKey(k)
 			continue
 		}
+		if a.chatKey(k) {
+			continue
+		}
 		if a.numberKey(k) || a.armyKey(k) { // unit groups and camera spots (bookmarks.go), selecting by type (armykeys.go)
 			continue
 		}
