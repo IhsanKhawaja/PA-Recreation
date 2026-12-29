@@ -110,7 +110,6 @@ type combatState struct {
 	special int32    // ticks until the special weapon can fire again (special.go)
 	second  gunState // the second weapon (second.go)
 	tried   bool     // the special shot at the front of the orders has walked toward its target already
-	blown   bool     // its death explosion went off (updateBlasts, within the tick it died)
 
 	killedBy protocol.PlayerID // owner of the hit that took Health to <= 0 (0 = alive, or destroyed without a killer)
 

@@ -69,7 +69,7 @@ func TestNukeLands(t *testing.T) {
 		if s := float64(ticks) * TickDT; s < dist/75-2 || s > dist/75+4 {
 			t.Errorf("%.0f away: it flew %.1f s", dist, s)
 		}
-		w.Step(nil)
+		ride(w)
 		if !gone(w, foe)() || !gone(w, friend)() {
 			t.Errorf("%.0f away: something survived", dist)
 		}

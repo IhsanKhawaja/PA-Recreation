@@ -24,6 +24,10 @@
 ## Ihsan's notes from playing on Windows (2026-12-29)
 - [x] 9: a tutorial. *Done: six lessons in the main menu (`internal/lessons`, `client/tutorial*.go`).*
 
+## Ihsan's quick changes (2026-12-29)
+- [x] 4: nukes 10% bigger, and big explosions do their damage with a shockwave 👁🔒. *Done: `sim/shockwave.go`, `client/shockwave.go`, `-demo-stage shockwave`.*
+  - [ ] Follow-up: the Colossus's stomp still hurts everybody at once.
+
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
 - [x] internal/protocol: Command + Snapshot types (first draft of the contract)
@@ -788,6 +792,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
   - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,
     Guardian, Bosun and Trebuchet (`docs/PA_UNITS.md`, "More in the air").
+- [x] **Takeoff** 🔒👁 (`UnitState.Alt`): aircraft leave the factory with a fast run and then climb with their nose up (`flyOut` in `sim/air.go`,
+  `climbPitch` in `client/anim.go`). `-demo-stage takeoff`.
 - [x] **Guns point where they shoot** 🔒👁 (`UnitState.Aim` for every armed unit, `ProjectileState.Shooter` and `Step`): `sim/aim.go`,
   `client/gunaim.go`, `TestGunsPointWhereTheyShoot`. `-demo-stage broadside` and `turrets`.
   - [ ] Follow-up: a shot that hits within the tick it was fired in is never drawn, and its gun doesn't flash.

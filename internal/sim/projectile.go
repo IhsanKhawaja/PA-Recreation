@@ -370,10 +370,11 @@ func (p *Projectile) advance() mathx.Vec3 {
 // updateProjectiles moves every projectile one tick in ID order (C1, see the
 // top of this file). The slice stays sorted by ID.
 func (w *World) updateProjectiles() {
-	if len(w.Projectiles) == 0 {
+	if len(w.Projectiles) == 0 && len(w.waves) == 0 {
 		return
 	}
 	w.buildCombatGrid() // units moved and spawned since updateCombat built it
+	w.updateWaves()     // shockwave.go; those that start now move from the next tick on
 	w.updateIntercepts()
 	keep := w.Projectiles[:0]
 	for _, p := range w.Projectiles {
@@ -440,30 +441,44 @@ func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
 		return
 	}
 	if p.From != nil {
-		spare := p.Owner
-		if p.nuke() {
-			spare = 0 // it knows no friends
+		if wp := p.weapon(); p.nuke() {
+			w.explode(shockwave{from: p.From, body: p.Body, at: at, damage: wp.Splash, reach: wp.SplashRadius, layers: wp.TargetLayers, owner: p.Owner, shooter: p.Shooter}, true)
+		} else {
+			w.splash(wp, p.Body, at, direct, p.Owner, p.Owner, p.Shooter)
 		}
-		w.splash(p.weapon(), p.Body, at, direct, spare, p.Owner, p.Shooter)
 	}
 }
 
 // splash (R2b) hurts every unit around at that isn't spare's (0 spares nobody),
 // on by's behalf, on the layers wp targets,
 // except direct, which took the hit itself: wp.Splash within SplashFull of its
-// hit sphere, falling off linearly to nothing at SplashRadius. Like traceHit
-// it searches only the combat grid cells nearby, so its cost depends on how
-// many units stand there and not on the size of the armies.
+// hit sphere, falling off linearly to nothing at SplashRadius. Big explosions
+// send out a wave instead (shockwave.go).
 func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, direct *Unit, spare, by protocol.PlayerID, shooter protocol.EntityID) {
 	if wp.Splash <= 0 {
 		return
 	}
+	w.around(body, at, wp.SplashRadius, wp.TargetLayers, func(t *Unit) {
+		if t.Def.Sub && !wp.Torpedo && !wp.Deep || t == direct || spare != 0 && w.allied(t.Owner, spare) {
+			return
+		}
+		if dmg := splashAt(wp, hitCenter(t).Sub(at).Len()-t.Def.Radius); dmg > 0 {
+			w.hit(t, dmg, by, shooter)
+		}
+	})
+}
+
+// around calls fn for every living unit on layers whose hit sphere may be within
+// r of at, and for some that are farther away. Like traceHit it searches only the
+// combat grid cells nearby, so its cost depends on how many units stand there and
+// not on the size of the armies.
+func (w *World) around(body protocol.BodyID, at mathx.Vec3, r float64, layers protocol.LayerMask, fn func(*Unit)) {
 	g := &w.cgrid
 	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
-		if !wp.TargetLayers.Has(layer) {
+		if !layers.Has(layer) {
 			continue
 		}
-		pad := wp.SplashRadius + float64((2+HitLift)*g.maxRadius)
+		pad := r + float64((2+HitLift)*g.maxRadius)
 		if layer == protocol.LayerAir || layer == protocol.LayerOrbital {
 			pad += g.maxAlt
 		}
@@ -474,15 +489,8 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 				lo, hi := gridKey(body, layer, x, y, z0), gridKey(body, layer, x, y, z1)
 				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
-					t := g.entries[j].u
-					if t.Def.Sub && !wp.Torpedo && !wp.Deep {
-						continue
-					}
-					if t == direct || t.Health <= 0 || spare != 0 && w.allied(t.Owner, spare) || t.Body != body {
-						continue
-					}
-					if dmg := splashAt(wp, hitCenter(t).Sub(at).Len()-t.Def.Radius); dmg > 0 {
-						w.hit(t, dmg, by, shooter)
+					if t := g.entries[j].u; t.Health > 0 && t.Body == body {
+						fn(t)
 					}
 				}
 			}

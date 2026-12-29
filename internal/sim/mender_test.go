@@ -83,7 +83,7 @@ func TestGasRig(t *testing.T) {
 		t.Errorf("metal income %v", i)
 	}
 	r.Health = 0
-	w.Step(nil)
+	ride(w)
 	if near.Health > 0 || plane.Health <= 0 {
 		t.Errorf("the explosion left %v in orbit and %v below", near.Health, plane.Health)
 	}

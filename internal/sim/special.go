@@ -194,36 +194,3 @@ func (w *World) groundAt(body protocol.BodyID, p mathx.Vec3) mathx.Vec3 {
 	}
 	return dir.Scale(r)
 }
-
-// updateBlasts sets off the death explosion (Def.Blast) of every unit that died
-// this tick, before removeDead takes them away. It hurts everyone near, friends
-// too, on purpose: PA spares them since 2025, Ihsan wants them hurt. A unit it
-// kills that has a blast of its own goes off as well.
-func (w *World) updateBlasts() {
-	indexed := false
-	for again := true; again; {
-		again = false
-		for _, u := range w.Units {
-			if u.Health > 0 || u.Def.Blast.Damage <= 0 || u.combat.blown || u.Body == 0 || u.Built < 1 {
-				continue
-			}
-			if !indexed {
-				w.buildCombatGrid() // units moved since updateCombat built it
-				indexed = true
-			}
-			u.combat.blown = true
-			again = true
-			bl := &u.Def.Blast
-			layers := blastLayers
-			if u.Layer == protocol.LayerOrbital {
-				layers = protocol.MaskOf(protocol.LayerOrbital)
-			}
-			w.splash(&defs.Weapon{Splash: bl.Damage, SplashRadius: bl.Radius, SplashFull: bl.Full, TargetLayers: layers, Deep: true},
-				u.Body, hitCenter(u), u, 0, u.Owner, u.ID)
-		}
-	}
-}
-
-// blastLayers: death explosions reach everything but orbit. Those up there reach
-// nothing else.
-var blastLayers = protocol.MaskOf(protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir)

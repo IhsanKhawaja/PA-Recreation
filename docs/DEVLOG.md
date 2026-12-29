@@ -1936,6 +1936,20 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Orbital Fabricators and the Corona would have been taken for ground builders and for a teleporter to march through; both needed a case of their own. Coronas came in 7 of 40 matches on Four Worlds, and none in the 60 on the default planet.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
 
+## 2026-12-29 10:10 — Shockwaves
+- **Session/branch:** sim/shockwaves
+- **What was built:** Big explosions (both missiles, dying commanders, titans, Reckoners, gas rigs) no longer hurt everybody in one tick. They start a wave (`sim/shockwave.go`) that runs out at 120 a second and hurts each unit once when it gets there, almost evenly to 85% of the way and then steeply less. Missiles reach 165 instead of 150. The client draws the wave from the snapshot: a dome, a line on the ground and a wall of dust.
+- **What worked:** Saved and online matches needed nothing new: the wave is part of the simulation and its hash. 40 AI matches finish as before.
+- **What went wrong:** Two commanders that take each other along used to die in the same tick, which was the draw. The game now waits for a wave that is still on its way to the last commander. The first dust was too thin to see and too slow for the front.
+- **How I steered / corrected the agent:** Ihsan asked for the wave, its falloff and the 10%.
+
+## 2026-12-29 09:55 — Aircraft take off
+- **Session/branch:** sim/takeoff
+- **What was built:** A new aircraft makes a fast run low over the ground, then climbs with its nose up while it slows down and turns to where it was sent, and picks up its own speed as it levels out. The same goes for the carrier's drones and for the air titan, which rises from where it was built.
+- **What worked:** Doing it in the sim (`Unit.takeoff`, `flyOut` in `sim/air.go`): what is drawn is where the aircraft is, and it can be shot at on the way. The nose follows from how fast it climbs (`UnitState.Alt`), so anything that changes height later tilts too.
+- **What went wrong:** A unit in its takeoff counts as moving, and the code that keeps units apart took that to mean it has orders. The AI's tests found it.
+- **How I steered / corrected the agent:** Ihsan: "should have a speedy leave takeoff then slow down and ascend instead of rising and moving forward, turning their nose up as they ascend as well."
+
 ## 2026-12-29 10:20 — Guns point where they shoot
 - **Session/branch:** turret/aim
 - **What was built:** Every turret, on units and buildings, turns and tilts along the path of its shots, and shots leave from the end of the barrel. Units without a turret do it with their arms, upper body or nose guns. The Omega's four gun houses, two of which were fixed to the deck, all turn.

@@ -31,6 +31,8 @@ const (
 	fxScorch
 	fxWake
 	fxGate // the light in an open teleporter
+	fxWave // the front of a shockwave, on the ground
+	fxDome // and above it
 )
 
 // puff is one live particle.
@@ -123,6 +125,7 @@ type shotInfo struct {
 	at    mathx.Vec3 // where it was in the last snapshot, and its flight during that tick
 	step  mathx.Vec3
 	start mathx.Vec3 // where it was first seen
+	reach float64    // of its splash
 }
 
 // landing is where a shot that vanished most likely burst: at its target if
@@ -171,6 +174,8 @@ type lookFX struct {
 	rng      uint64
 	trail    map[protocol.ProjectileID]mathx.Vec3 // where a missile last left smoke
 	kite     map[protocol.EntityID]float64        // seconds until a hitscan gun's next tracer
+	waves    []waveView                           // this frame's shockwaves (shockwave.go)
+	dusty    map[protocol.WaveID]float64          // how far out each has stirred up dust
 }
 
 type fxOrder struct {
@@ -179,7 +184,7 @@ type fxOrder struct {
 }
 
 func newLookFX(q Quality) *lookFX {
-	f := &lookFX{amount: 1, limit: 5000, rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}}
+	f := &lookFX{amount: 1, limit: 5000, rank: rankPlain, shots: map[protocol.ProjectileID]shotInfo{}, trail: map[protocol.ProjectileID]mathx.Vec3{}, rng: 0x9E3779B97F4A7C15, kite: map[protocol.EntityID]float64{}, dusty: map[protocol.WaveID]float64{}}
 	if q == QualityLow {
 		f.amount, f.limit = 0.45, 1200
 	}
@@ -187,7 +192,7 @@ func newLookFX(q Quality) *lookFX {
 }
 
 func (f *lookFX) load(q Quality) (err error) {
-	if f.shader, err = newLookShader(strings.ReplaceAll(lookFXVS, "SHEET", glf(sheetSize)), lookFS(q, lookLib, strings.ReplaceAll(lookFXFS, "SHEET", glf(sheetSize)))); err != nil {
+	if f.shader, err = newLookShader(strings.ReplaceAll(lookFXVS, "SHEET", glf(sheetSize)), lookFS(q, lookLib, strings.NewReplacer("SHEET", glf(sheetSize), "WAVE", glf(waveMargin)).Replace(lookFXFS))); err != nil {
 		return err
 	}
 	f.right, f.up = rl.GetShaderLocation(f.shader.Shader, "camRight"), rl.GetShaderLocation(f.shader.Shader, "camUp")
@@ -333,6 +338,7 @@ func (f *lookFX) reset() {
 	clear(f.shots)
 	clear(f.trail)
 	clear(f.kite)
+	clear(f.dusty)
 }
 
 var (
@@ -400,8 +406,8 @@ func (f *lookFX) explode(body protocol.BodyID, p mathx.Vec3, r, floor float64, s
 	}
 }
 
-// blast is a death explosion that reaches reach: a flash, a wall of dust
-// running outward, and a rolling cloud (R3).
+// blast is a death explosion that reaches reach: a flash, dust running outward,
+// and a rolling cloud (R3). Its shockwave is drawn from the snapshots (shockwave.go).
 func (f *lookFX) blast(body protocol.BodyID, p mathx.Vec3, reach, floor float64, slope mathx.Vec3) {
 	defer f.as(rankBlast)()
 	up := p.Norm()
@@ -410,8 +416,6 @@ func (f *lookFX) blast(body protocol.BodyID, p mathx.Vec3, reach, floor float64,
 	f.add(puff{kind: fxGlow, body: body, p: c, s0: reach * 1.5, s1: reach * 1.1, life: 1.6, col: colFireLight, a: 0.8})
 	f.light(lamp{body: body, p: up.Scale(floor + reach*0.25), col: [3]float32{90, 60, 34}, reach: reach * 1.6, life: 1.4})
 	g := up.Scale(floor + 0.3)
-	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.08, s1: reach, life: 0.9, a: 1})
-	f.add(puff{kind: fxRing, body: body, p: g, axis: slope, s0: reach * 0.04, s1: reach * 0.6, life: 1.3, age: -0.12, a: 1})
 	f.add(puff{kind: fxScorch, body: body, p: up.Scale(floor + 0.16), axis: slope, s0: reach * 0.3, s1: reach * 0.3, life: 45, a: 1})
 	side := up.AnyPerp().Norm()
 	for range f.count(70) {
@@ -510,7 +514,7 @@ func (f *lookFX) hit(body protocol.BodyID, p mathx.Vec3, s shotInfo, floor float
 		return
 	}
 	if s.style == shotNuke && p.Len()-floor < nukeLow {
-		f.mushroom(body, p, nukeReach, floor, slope)
+		f.mushroom(body, p, s.reach, floor, slope)
 		return
 	}
 	switch s.style {
@@ -649,6 +653,7 @@ func (f *lookFX) note(a *App) {
 		if !ok {
 			s = shotInfo{power: 1}
 		}
+		s.reach = p.Splash
 		delete(f.shots, p.ID)
 		delete(f.trail, p.ID)
 		if hidden(p.Body, p.Pos, p.Owner) && s.style != shotNuke { // that one everybody sees
@@ -987,8 +992,9 @@ func (f *lookFX) drawChunks(r *lookRenderer, mat *rl.Material) {
 	}
 }
 
-// drawShots queues this frame's projectiles.
+// drawShots queues this frame's projectiles and shockwaves.
 func (f *lookFX) drawShots(a *App, alpha, dt float64) {
+	f.drawWaves(a, alpha, dt)
 	defer f.as(rankMinor)()
 	for i, s := range a.combat.shots {
 		w := a.bodyPos(s.body, alpha).Add(s.local)
@@ -1180,7 +1186,7 @@ func (f *lookFX) sort(a *App, alpha float64, cam rl.Camera3D) {
 	ceiling, show := a.look.clouds(a, alpha)
 	center := a.bodyPos(a.focus, alpha)
 	for _, o := range f.order {
-		if k := fxKind(o.m.M12); (k == fxRing || k == fxScorch) && o.m.M3 > sheetSize {
+		if k := fxKind(o.m.M12); (k == fxRing || k == fxScorch || k == fxWave) && o.m.M3 > sheetSize {
 			f.sheets = append(f.sheets, o.m)
 			continue
 		}

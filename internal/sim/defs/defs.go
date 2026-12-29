@@ -227,7 +227,8 @@ type Weapon struct {
 	// impact, falling off linearly to nothing at SplashRadius. Distances run
 	// to a unit's hit sphere, not its center. The unit that was hit takes
 	// Damage instead. A shot that misses still bursts where it lands. Friendly
-	// units are never hurt.
+	// units are never hurt. A nuclear missile's Splash is a shockwave instead,
+	// like a Blast: SplashFull means nothing there.
 	Splash       float64
 	SplashRadius float64
 	SplashFull   float64
@@ -271,10 +272,10 @@ type Weapon struct {
 	Muzzle Muzzle
 }
 
-// Blast is a death explosion: Damage within Full of it, falling off to nothing
-// at Radius.
+// Blast is a death explosion: a shockwave (sim/shockwave.go) that runs out to
+// Radius. It does Damage most of the way, and nothing at the end.
 type Blast struct {
-	Damage, Radius, Full float64
+	Damage, Radius float64
 }
 
 // Muzzle (C1, sim/combat.go muzzlePos) places a weapon's barrel tip relative
@@ -544,7 +545,7 @@ var All = []Def{
 			Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
 		Second: Weapon{Damage: 200, Range: 150, Reload: 0.5, ProjectileSpeed: 260, TargetLayers: airOnly, Splash: 10, SplashRadius: 1.5, SplashFull: 0.75,
 			Muzzle: Muzzle{Height: 15.5, Side: 6.5}},
-		Blast:        Blast{Damage: 3000, Radius: 130, Full: 30},
+		Blast:        Blast{Damage: 3000, Radius: 130},
 		SightRange:   130, // 1.3 × range: how far it engages (ASKS: sight ranges)
 		VisionRadius: 150, // PA commander vision_radius (PA_UNITS §2), before VisionScale
 	},
@@ -1088,8 +1089,9 @@ var All = []Def{
 	},
 
 	// Doomsday Silo = PA Nuclear Missile Launcher (14,400 m, 1500 HP, rate 90):
-	// one missile of 30,000 metal, 33,000 damage within 125 of where it lands
-	// and nothing beyond 150, friends too. Click only, like the big radar.
+	// one missile of 30,000 metal, whose shockwave (sim/shockwave.go) does 33,000
+	// damage out to 165, friends too. PA's reaches 150; Ihsan wants it 10% bigger
+	// (2026-12-29). Click only, like the big radar.
 	// Ihsan split PA's missile in two: the ICBM stays on its planet, the IPBM
 	// only goes to others. Same price, same blast.
 	{
@@ -1097,7 +1099,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder,
 		Radius:  16, MaxHealth: 1500, Cost: cost(14400, 0), BuildRate: 90, EnergyPerMetal: 66.7,
 		Builds: []protocol.DefID{NukeMissile, NukeAcross}, Magazine: 1,
-		Special: Weapon{Damage: 33000, Range: 5000, Reload: 1, ProjectileSpeed: 75, TargetLayers: anyLayer, Deep: true, Splash: 33000, SplashRadius: 150, SplashFull: 125, Arc: 0.4,
+		Special: Weapon{Damage: 33000, Range: 5000, Reload: 1, ProjectileSpeed: 75, TargetLayers: anyLayer, Deep: true, Splash: 33000, SplashRadius: 165, Arc: 0.4,
 			Muzzle: Muzzle{Height: 16}},
 		VisionRadius: 100,
 	},
@@ -1152,7 +1154,7 @@ var All = []Def{
 		Radius:  23, MaxHealth: 60000, Speed: 11, TurnRate: math.Pi / 3, ArriveDist: arriveStd, Cost: cost(30000, 0),
 		Weapon: Weapon{Damage: 8000, Range: 90, Reload: 5, ProjectileSpeed: 100, TargetLayers: surface, Splash: 8000, SplashRadius: 140, SplashFull: 80, Stomp: true,
 			Muzzle: Muzzle{Height: 10}},
-		Blast:        Blast{Damage: 5000, Radius: 60, Full: 30},
+		Blast:        Blast{Damage: 5000, Radius: 60},
 		SightRange:   176,
 		VisionRadius: 200,
 	},
@@ -1165,7 +1167,7 @@ var All = []Def{
 		Turreted: true,
 		Weapon: Weapon{Damage: 800, Range: 400, Reload: 3.05, ProjectileSpeed: 190, TargetLayers: surface, Splash: 800, SplashRadius: 15, SplashFull: 5, Scatter: 4,
 			Arc: 0.15, Burst: 4, BurstGap: 0.1, Muzzle: Muzzle{Height: 24, Pivot: -4, Forward: 38.3, Side: 4}},
-		Blast:        Blast{Damage: 5000, Radius: 70, Full: 40},
+		Blast:        Blast{Damage: 5000, Radius: 70},
 		SightRange:   400,
 		VisionRadius: 250,
 	},
@@ -1176,7 +1178,7 @@ var All = []Def{
 		Radius:  22, MaxHealth: 12000, Speed: 30, TurnRate: math.Pi / 3.6, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(30000, 0),
 		Weapon: Weapon{Damage: 1500, Range: 100, Reload: 1.8, ProjectileSpeed: 240, TargetLayers: anyLayer, Splash: 500, SplashRadius: 50, SplashFull: 5, EnergyPerShot: 10000,
 			Muzzle: Muzzle{Height: 1.5}},
-		Blast:        Blast{Damage: 5000, Radius: 70, Full: 20},
+		Blast:        Blast{Damage: 5000, Radius: 70},
 		SightRange:   130,
 		VisionRadius: 200,
 	},
@@ -1302,7 +1304,7 @@ var All = []Def{
 		Radius: 14, MaxHealth: 3000, Cost: cost(4000, 0),
 		NeedsGas:     true,
 		Production:   cost(30, 3750),
-		Blast:        Blast{Damage: 4000, Radius: 250, Full: 50},
+		Blast:        Blast{Damage: 4000, Radius: 250},
 		VisionRadius: 120 / orbitEyes,
 	},
 
@@ -1376,7 +1378,7 @@ var All = []Def{
 		Chassis: protocol.ChassisBox, Hotkey: "x",
 		Radius: 9, MaxHealth: 15000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(8000, 0),
 		Weapon:       Weapon{Damage: 10, Range: 40, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
-		Blast:        Blast{Damage: 33000, Radius: 150, Full: 125},
+		Blast:        Blast{Damage: 33000, Radius: 150},
 		RadarRadius:  150,
 		SightRange:   60,
 		VisionRadius: 100,
@@ -1536,7 +1538,7 @@ var All = []Def{
 		Radius:  22, MaxHealth: 13000, Speed: 25, TurnRate: math.Pi / 2, ArriveDist: arriveStd, Cost: cost(30000, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 55, Range: 140, Reload: 0.35, ProjectileSpeed: 500, TargetLayers: protocol.MaskOf(land, naval, air, orbital), Muzzle: Muzzle{Height: 4, Forward: 6}},
-		Blast:        Blast{Damage: 1000, Radius: 75, Full: 30},
+		Blast:        Blast{Damage: 1000, Radius: 75},
 		SightRange:   180,
 		VisionRadius: 200 / orbitEyes,
 		CanTransfer:  true, TransferSpeed: transferStd,
@@ -1872,7 +1874,7 @@ func checkWeapon(d *Def) error {
 		}
 		return nil
 	}
-	if b := d.Blast; b.Damage < 0 || (b.Damage > 0) != (b.Radius > 0) || b.Full < 0 || b.Full > b.Radius {
+	if b := d.Blast; b.Damage < 0 || (b.Damage > 0) != (b.Radius > 0) {
 		return fmt.Errorf("%s: death explosion %+v needs damage and a radius", d.ID, b)
 	}
 	if d.Special != (Weapon{}) {
