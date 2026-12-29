@@ -415,6 +415,13 @@ func (w *World) Hash() uint64 {
 			u64(uint64(u.takeoff.tick))
 			f64(u.takeoff.from)
 		}
+		if u.motion != (inertia{}) {
+			f64(u.motion.pace)
+			f64(u.motion.spin)
+			if u.motion.turn {
+				u64(1)
+			}
+		}
 		u64(uint64(len(u.Orders)))
 		for _, o := range u.Orders {
 			u64(uint64(o.Kind)<<16 | uint64(o.Body))

@@ -794,3 +794,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     Guardian, Bosun and Trebuchet (`docs/PA_UNITS.md`, "More in the air").
 - [x] **Takeoff** 🔒👁 (`UnitState.Alt`): aircraft leave the factory with a fast run and then climb with their nose up (`flyOut` in `sim/air.go`,
   `climbPitch` in `client/anim.go`). `-demo-stage takeoff`.
+- **Units that move like the real thing** (Ihsan, 2026-12-29: "tanks always stay horizontal", "Mechs just walk and glide", "The titan
+  mech's feet rotate as other legs push it forward"; "add plenty of settings for these and all visual effect changes").
+  - [x] 👁 **Weight** (`sim/weight.go`, `docs/PA_UNITS.md`, "Weight"): speeding up, braking, and hulls that take time to turn.
+    - [ ] Follow-up: land units drive right along the foot of a cliff; staying a hull's width away needs its own balance run.

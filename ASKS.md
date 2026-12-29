@@ -23,3 +23,6 @@ delete the row. Agents: add a row whenever you guess a number.
 | IPBM in space | 150, as fast as landers; rises to and comes down from at least 150 | The missile is ours. The height gives batteries two seconds on small moons, whose orbits are only 25 to 40 up | In game |
 | Return fire | for 6 s after the last hit | No source defines it | In game |
 | Shockwaves of big explosions | 120 a second; 1 - x^16 of the damage at x of the way (93% at 85%, 81% at 90%, 56% at 95%) | Ihsan: "fairly fast", and about the same to 85%, then dramatically less | In game |
+| Speeding up and braking, everything on the ground and at sea | 0.6 to 2 s to full speed on tracks and wheels, 1 to 3.5 s for ships, about half and three quarters of that to stop (table in `docs/PA_UNITS.md`, "Weight") | PA has its units at full speed after about 0.1 s. Ihsan asked for more realistic tanks, so ours are slower on purpose | In game |
+| How fast hulls start and stop turning | 0.65 (Behemoth) to 12 radians/s² | PA lists only the turn rate | In game |
+| Turn rate of the Shroud, Warden, Aerie and Bosun | 120, 60, 45 and 90°/s | Their palobby pages didn't load or list none; taken from units of their size | palobby.com |

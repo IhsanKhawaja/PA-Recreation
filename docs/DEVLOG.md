@@ -1949,3 +1949,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Doing it in the sim (`Unit.takeoff`, `flyOut` in `sim/air.go`): what is drawn is where the aircraft is, and it can be shot at on the way. The nose follows from how fast it climbs (`UnitState.Alt`), so anything that changes height later tilts too.
 - **What went wrong:** A unit in its takeoff counts as moving, and the code that keeps units apart took that to mean it has orders. The AI's tests found it.
 - **How I steered / corrected the agent:** Ihsan: "should have a speedy leave takeoff then slow down and ascend instead of rising and moving forward, turning their nose up as they ascend as well."
+
+## 2026-12-29 11:20 — Units have weight
+- **Session/branch:** sim/weight
+- **What was built:** Units gather speed and brake, and hulls take time to start and stop turning (`sim/weight.go`, `Def.Accel`, `Brake` and `TurnAccel`). Turn rates are PA's now, at most half a turn a second for what drives. Tanks and ships no longer slide sideways while they aim.
+- **What worked:** One place for turning (`turnHull`) and one for speed (`drive`) that movement and combat both go through. 40 AI matches all finish, 20 to 20, in about the same time as before.
+- **What went wrong:** The spin was thrown away every tick for units that had no order, so a parked tank never turned toward its target. The check for units stuck in a crowd took a slow turn for being stuck.
+- **How I steered / corrected the agent:** Ihsan: "Tanks can turn on a dime fire then turn again, make it more realistic."

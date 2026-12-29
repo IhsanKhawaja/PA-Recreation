@@ -129,6 +129,7 @@ func (w *World) updateMovement() {
 	w.indexSolids()
 	w.findPaths() // the searches this tick's planPath calls need, all at once
 	for _, u := range w.Units {
+		u.motion.rest()
 		if u.takeoff.tick > 0 {
 			w.flyOut(u)
 			continue
@@ -138,6 +139,7 @@ func (w *World) updateMovement() {
 			continue
 		}
 		if !u.steers() {
+			w.roll(u)
 			continue
 		}
 		o := u.Orders[0]
@@ -382,7 +384,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	// against a crowd stops getting closer.
 	if u.move.best == 0 || remaining < u.move.best-StallProgress {
 		u.move.best, u.move.stall = remaining, 0
-	} else {
+	} else if !u.turning() {
 		u.move.stall++
 	}
 	stalled := u.move.stall >= StallTicks
@@ -419,7 +421,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	if want == (mathx.Vec3{}) {
 		want = fwd
 	}
-	fwd = turnToward(cur, fwd, want, float64(turnRate(u.Def)*TickDT))
+	fwd = u.turnHull(cur, fwd, want)
 
 	// Speed falls off with heading error: full speed when facing the goal,
 	// zero when facing more than 90° away (turn first, then go). A strafing
@@ -433,6 +435,11 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	if u.combat.facing != (mathx.Vec3{}) {
 		speed = float64(speed * strafeSpeed(u.bodyFacing(cur), fwd))
 	}
+	left := -1.0
+	if final && len(u.Orders) == 1 && u.Orders[0].Kind != OrderTeleport {
+		left = remaining
+	}
+	speed = u.drive(speed, left)
 	dist := math.Min(float64(speed*TickDT), remaining)
 	if dist <= 0 {
 		u.Forward = fwd

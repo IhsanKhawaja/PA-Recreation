@@ -111,9 +111,15 @@ func TestFollowSpreadKeepsUpWithoutBlocking(t *testing.T) {
 			// Moving units overlap briefly while pressing past each other
 			// (separation corrects half an overlap per tick): the same 5
 			// units on a plain out-and-back group move reach a min gap of
-			// about -r·0.67 (-3.9 scouts, -4.0 tanks). Stacked is about -2r.
+			// about -r·0.67 (-3.9 scouts, -4.0 tanks). Tanks can't step aside, so
+			// they get in each other's way more when the commander turns back.
+			// Stacked is about -2r.
 			r := defs.Get(tc.def).Radius
-			if lim := -0.75 * r; minGap < lim {
+			lim := -0.75 * r
+			if defs.Get(tc.def).TurnAccel > 0 {
+				lim = -1.1 * r
+			}
+			if minGap < lim {
 				t.Errorf("followers stacked: min gap %.2f (limit %.2f)", minGap, lim)
 			}
 			// The commander drives back through where its followers were:

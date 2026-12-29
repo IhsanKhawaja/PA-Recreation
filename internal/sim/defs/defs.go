@@ -78,6 +78,11 @@ type Def struct {
 	TurnRate   float64 // how fast the heading turns, radians per second
 	ArriveDist float64 // surface distance at which a move order counts as done
 
+	// Weight (sim/weight.go): how fast it gains and loses speed (world units/s²)
+	// and starts and stops turning (radians/s²). 0 = at once. TurnAccel also
+	// marks a hull: it goes where it points, and a unit on legs doesn't have one.
+	Accel, Brake, TurnAccel float64
+
 	// CruiseAltitude (G4) is how far above max(ground, sea level) an air unit
 	// flies. Air units must set it; every other def leaves it 0. New air units
 	// leave the factory near the ground and take off from there (sim/air.go).
@@ -498,12 +503,18 @@ var (
 	orbitalOnly = protocol.MaskOf(orbital)
 )
 
-// Standard movement handling: a full reversal takes half a second, and a move
-// order ends half a unit from its target. Every unit uses these for now (the
-// values the global movement constants had before they moved into the table).
+// Movement handling: on legs or in the air a full reversal takes half a second,
+// and a move order ends half a unit from its target.
 const (
-	turnStd   = 2 * math.Pi
-	arriveStd = 0.5
+	turnStd = 2 * math.Pi
+	// PA's turn rates for what drives or swims, as parts of a full turn a second,
+	// at most half of one.
+	turnHalf    = math.Pi
+	turnThird   = 2 * math.Pi / 3
+	turnQuarter = math.Pi / 2
+	turnSixth   = math.Pi / 3
+	turnEighth  = math.Pi / 4
+	arriveStd   = 0.5
 
 	// airCruise is the cruise altitude of every air unit today (G4: ~2.3x the
 	// old global 30, so air reads clearly above ground units). 75 (2.5x) was
@@ -531,7 +542,7 @@ var All = []Def{
 	// 100, ground and sea), Uber Cannon, anti-air missiles and death explosion (R3).
 	{
 		ID: Commander, Name: "Commander", Kind: unit, Layer: land, Chassis: protocol.ChassisSphere,
-		Radius: 9, MaxHealth: 12500, Speed: 8, TurnRate: turnStd, ArriveDist: arriveStd,
+		Radius: 9, MaxHealth: 12500, Speed: 8, TurnRate: turnHalf, Accel: 16, ArriveDist: arriveStd,
 		Cost:      cost(0, 0), // never built
 		BuildRate: 30, BuildRange: 45, Builds: commanderMenu, EnergyPerMetal: 58,
 		Production: cost(20, 2000),
@@ -735,14 +746,14 @@ var All = []Def{
 	{
 		ID: BotFabricator, Name: "Rigger", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "f",
-		Radius: 4, MaxHealth: 50, Speed: 16, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
+		Radius: 4, MaxHealth: 50, Speed: 16, TurnRate: turnStd, Accel: 64, ArriveDist: arriveStd, Cost: cost(150, 0),
 		BuildRate: 7, BuildRange: 45, Builds: menu(fabMenu, AdvBotFactory), EnergyPerMetal: 75,
 		VisionRadius: 100,
 	},
 	{
 		ID: BotRaider, Name: "Scrapper", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "r",
-		Radius: 3, MaxHealth: 40, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(45, 0),
+		Radius: 3, MaxHealth: 40, Speed: 20, TurnRate: turnStd, Accel: 80, ArriveDist: arriveStd, Cost: cost(45, 0),
 		Weapon:       Weapon{Damage: 9, Range: 75, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 3.6, Forward: 3.15, Side: 1.2}},
 		SightRange:   98,
 		VisionRadius: 105,
@@ -752,7 +763,7 @@ var All = []Def{
 	{
 		ID: BotHeavy, Name: "Lobber", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "h",
-		Radius: 5, MaxHealth: 80, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(100, 0),
+		Radius: 5, MaxHealth: 80, Speed: 12, TurnRate: turnStd, Accel: 48, ArriveDist: arriveStd, Cost: cost(100, 0),
 		Weapon:       Weapon{Damage: 60, Range: 140, Reload: 1, ProjectileSpeed: 80, TargetLayers: surface, Splash: 15, SplashRadius: 2, Arc: 0.25, Muzzle: Muzzle{Height: 5.9, Forward: 5, Side: 3.5}},
 		SightRange:   167, // as far as it sees
 		VisionRadius: 100,
@@ -762,14 +773,14 @@ var All = []Def{
 	{
 		ID: VehicleFabricator, Name: "Wrench", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "f",
-		Radius: 5, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
+		Radius: 5, MaxHealth: 150, Speed: 12, TurnRate: turnHalf, Accel: 15, Brake: 30, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(200, 0),
 		BuildRate: 11, BuildRange: 45, Builds: menu(fabMenu, AdvVehicleFactory), EnergyPerMetal: 64,
 		VisionRadius: 100,
 	},
 	{
 		ID: VehicleAA, Name: "Skyhook", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "r",
-		Radius: 5, MaxHealth: 160, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
+		Radius: 5, MaxHealth: 160, Speed: 10, TurnRate: turnHalf, Accel: 12.5, Brake: 25, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(150, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25}},
 		SightRange:   167,
@@ -778,7 +789,7 @@ var All = []Def{
 	{
 		ID: VehicleTank, Name: "Bulwark", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "h",
-		Radius: 6, MaxHealth: 250, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
+		Radius: 6, MaxHealth: 250, Speed: 10, TurnRate: turnThird, Accel: 12.5, Brake: 25, TurnAccel: 8, ArriveDist: arriveStd, Cost: cost(150, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 57.5, Range: 100, Reload: 1.25, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 5, Pivot: -0.9, Forward: 8.1}},
 		SightRange:   130,
@@ -789,7 +800,7 @@ var All = []Def{
 	{
 		ID: AdvBotFabricator, Name: "Foreman", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "e",
-		Radius: 5, MaxHealth: 150, Speed: 16, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1800, 0),
+		Radius: 5, MaxHealth: 150, Speed: 16, TurnRate: turnStd, Accel: 64, ArriveDist: arriveStd, Cost: cost(1800, 0),
 		BuildRate: 45, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory, BotTitanFrame)...), EnergyPerMetal: 40,
 		VisionRadius: 100,
 	},
@@ -798,7 +809,7 @@ var All = []Def{
 	{
 		ID: BotAssault, Name: "Mauler", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "m",
-		Radius: 5, MaxHealth: 360, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Radius: 5, MaxHealth: 360, Speed: 14, TurnRate: turnStd, Accel: 56, ArriveDist: arriveStd, Cost: cost(500, 0),
 		Weapon:       Weapon{Damage: 72, Range: 110, Reload: 0.2, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 4.9, Forward: 5.8, Side: 4.2}},
 		Second:       Weapon{Damage: 250, Range: 85, Reload: 1.35, ProjectileSpeed: 75, Torpedo: true, TargetLayers: navalOnly},
 		SightRange:   141, // all it sees
@@ -809,7 +820,7 @@ var All = []Def{
 	{
 		ID: BotSniper, Name: "Longshot", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "l",
-		Radius: 4.5, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(800, 0),
+		Radius: 4.5, MaxHealth: 150, Speed: 12, TurnRate: turnStd, Accel: 48, ArriveDist: arriveStd, Cost: cost(800, 0),
 		Weapon:       Weapon{Damage: 600, Range: 200, Reload: 5, ProjectileSpeed: 1000, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 7.45, Forward: 7, Side: 1.6}},
 		SightRange:   260,
 		VisionRadius: 200,
@@ -820,7 +831,7 @@ var All = []Def{
 	{
 		ID: AdvVehicleFabricator, Name: "Gantry", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "e",
-		Radius: 6.5, MaxHealth: 400, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(2025, 0),
+		Radius: 6.5, MaxHealth: 400, Speed: 12, TurnRate: turnHalf, Accel: 12, Brake: 24, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(2025, 0),
 		BuildRate: 60, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvVehicleFactory, VehicleTitanFrame)...), EnergyPerMetal: 37.5,
 		VisionRadius: 100,
 	},
@@ -828,7 +839,7 @@ var All = []Def{
 	{
 		ID: VehicleAssault, Name: "Warhammer", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "m",
-		Radius: 7.5, MaxHealth: 1300, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(800, 0),
+		Radius: 7.5, MaxHealth: 1300, Speed: 10, TurnRate: turnSixth, Accel: 10, Brake: 20, TurnAccel: 2.5, ArriveDist: arriveStd, Cost: cost(800, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 250, Range: 120, Reload: 0.5, ProjectileSpeed: 160, TargetLayers: surface, Splash: 250, SplashRadius: 3, SplashFull: 1, Muzzle: Muzzle{Height: 6.65, Pivot: -1.05, Forward: 10.45, Side: 1.5}},
 		SightRange:   156,
@@ -838,7 +849,7 @@ var All = []Def{
 	{
 		ID: VehicleMortar, Name: "Siegebreaker", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "g",
-		Radius: 7.5, MaxHealth: 125, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1200, 0),
+		Radius: 7.5, MaxHealth: 125, Speed: 10, TurnRate: turnSixth, Accel: 10, Brake: 20, TurnAccel: 2.5, ArriveDist: arriveStd, Cost: cost(1200, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 400, Range: 260, Reload: 4, ProjectileSpeed: 140, TargetLayers: surface, Splash: 300, SplashRadius: 15, SplashFull: 1,
 			Arc: 0.25, Muzzle: Muzzle{Height: 11.5, Pivot: -1.2, Forward: 5}},
@@ -849,7 +860,7 @@ var All = []Def{
 	{
 		ID: VehicleFlame, Name: "Juggernaut", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "j",
-		Radius: 9, MaxHealth: 5000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1500, 0),
+		Radius: 9, MaxHealth: 5000, Speed: 10, TurnRate: turnHalf, Accel: 10, Brake: 20, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(1500, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 1000, Range: 50, Reload: 1, ProjectileSpeed: 100, TargetLayers: surface, Splash: 1000, SplashRadius: 10, SplashFull: 1, Muzzle: Muzzle{Height: 6.2, Forward: 9.1}},
 		SightRange:   90,
@@ -924,7 +935,7 @@ var All = []Def{
 	{
 		ID: NavalFabricator, Name: "Shipwright", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
-		Radius: 6, MaxHealth: 150, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(200, 0),
+		Radius: 6, MaxHealth: 150, Speed: 12, TurnRate: turnThird, Accel: 6, Brake: 8, TurnAccel: 2, ArriveDist: arriveStd, Cost: cost(200, 0),
 		BuildRate: 14, BuildRange: 45, Builds: menu(fabMenu, AdvNavalFactory), EnergyPerMetal: 57.1,
 		VisionRadius: 100,
 	},
@@ -934,7 +945,7 @@ var All = []Def{
 	{
 		ID: NavalFrigate, Name: "Sentinel", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
-		Radius: 7, MaxHealth: 750, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(450, 0),
+		Radius: 7, MaxHealth: 750, Speed: 12, TurnRate: turnSixth, Accel: 6, Brake: 8, TurnAccel: 1, ArriveDist: arriveStd, Cost: cost(450, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 100, Range: 130, Reload: 1, ProjectileSpeed: 220, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 2.7, Pivot: 3.15, Forward: 3.85}},
 		Second:       Weapon{Damage: 200, Range: 150, Reload: 2.5, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
@@ -944,7 +955,7 @@ var All = []Def{
 	{
 		ID: NavalDestroyer, Name: "Cutlass", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "h",
-		Radius: 10, MaxHealth: 1500, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(600, 0),
+		Radius: 10, MaxHealth: 1500, Speed: 12, TurnRate: turnEighth, Accel: 4.8, Brake: 6, TurnAccel: 0.8, ArriveDist: arriveStd, Cost: cost(600, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 300, Range: 180, Reload: 2.5, ProjectileSpeed: 180, TargetLayers: surface, Muzzle: Muzzle{Height: 4, Pivot: 5.5, Forward: 5.5}},
 		SightRange:   234,
@@ -955,7 +966,7 @@ var All = []Def{
 	{
 		ID: AdvNavalFabricator, Name: "Dockmaster", Advanced: true, Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "e",
-		Radius: 8, MaxHealth: 600, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(2400, 0),
+		Radius: 8, MaxHealth: 600, Speed: 10, TurnRate: turnQuarter, Accel: 4, Brake: 5, TurnAccel: 1.5, ArriveDist: arriveStd, Cost: cost(2400, 0),
 		BuildRate: 80, BuildRange: 45, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvNavalFactory)...), EnergyPerMetal: 31.2,
 		VisionRadius: 100,
 	},
@@ -965,7 +976,7 @@ var All = []Def{
 	{
 		ID: NavalMissile, Name: "Tempest", Advanced: true, Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "m",
-		Radius: 13, MaxHealth: 3000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(3200, 0),
+		Radius: 13, MaxHealth: 3000, Speed: 11, TurnRate: turnEighth, Accel: 3.7, Brake: 4.4, TurnAccel: 0.5, ArriveDist: arriveStd, Cost: cost(3200, 0),
 		Turreted:    true,
 		Weapon:      Weapon{Damage: 1000, Range: 260, Reload: 4, ProjectileSpeed: 260, TargetLayers: anyLayer | orbitalOnly, Muzzle: Muzzle{Height: 11.4, Pivot: 5.45, Forward: 7, Side: 2}},
 		SightRange:  338,
@@ -975,7 +986,7 @@ var All = []Def{
 	{
 		ID: NavalBattleship, Name: "Dreadnought", Advanced: true, Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "b",
-		Radius: 17, MaxHealth: 6000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(4800, 0),
+		Radius: 17, MaxHealth: 6000, Speed: 11, TurnRate: turnEighth, Accel: 3.1, Brake: 3.7, TurnAccel: 0.5, ArriveDist: arriveStd, Cost: cost(4800, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 200, Range: 400, Reload: 3.35, ProjectileSpeed: 150, TargetLayers: surface, Splash: 200, SplashRadius: 7, SplashFull: 2, Scatter: 4,
 			Arc: 0.15, Burst: 12, BurstGap: 0.15, Muzzle: Muzzle{Height: 8.1, Pivot: 9.2, Forward: 12, Side: 2.5}},
@@ -988,7 +999,7 @@ var All = []Def{
 	{
 		ID: BotTesla, Name: "Arclight", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "z",
-		Radius: 4.5, MaxHealth: 130, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(105, 0),
+		Radius: 4.5, MaxHealth: 130, Speed: 14, TurnRate: turnStd, Accel: 56, ArriveDist: arriveStd, Cost: cost(105, 0),
 		Weapon: Weapon{Damage: 160, Range: 67.5, Reload: 2, ProjectileSpeed: 180, TargetLayers: surface, Splash: 60, SplashRadius: 10, SplashFull: 5, EnergyPerShot: 200,
 			Muzzle: Muzzle{Height: 5, Forward: 5.1}},
 		SightRange:   88,
@@ -997,7 +1008,7 @@ var All = []Def{
 	{
 		ID: BotAA, Name: "Needler", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "v",
-		Radius: 3.5, MaxHealth: 55, Speed: 18, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(110, 0),
+		Radius: 3.5, MaxHealth: 55, Speed: 18, TurnRate: turnStd, Accel: 72, ArriveDist: arriveStd, Cost: cost(110, 0),
 		Weapon:       Weapon{Damage: 30, Range: 75, Reload: 1.9, ProjectileSpeed: 260, TargetLayers: airOnly, Burst: 2, BurstGap: 0.1, Muzzle: Muzzle{Height: 6.4, Forward: 1.85, Side: 1.9}},
 		SightRange:   98,
 		VisionRadius: 100,
@@ -1007,7 +1018,7 @@ var All = []Def{
 	{
 		ID: BotBomb, Name: "Firecracker", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "x",
-		Radius: 2.5, MaxHealth: 20, Speed: 40, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(45, 0),
+		Radius: 2.5, MaxHealth: 20, Speed: 40, TurnRate: turnStd, Accel: 160, ArriveDist: arriveStd, Cost: cost(45, 0),
 		Weapon:       Weapon{Damage: 600, Range: 4, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 600, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
 		SightRange:   50,
 		VisionRadius: 50,
@@ -1015,7 +1026,7 @@ var All = []Def{
 	{
 		ID: VehicleRaider, Name: "Ripper", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "v",
-		Radius: 4, MaxHealth: 60, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(55, 0),
+		Radius: 4, MaxHealth: 60, Speed: 14, TurnRate: turnHalf, Accel: 23, Brake: 40, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(55, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 15, Range: 80, Reload: 0.5, ProjectileSpeed: 140, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 3.9, Pivot: -1.1, Forward: 4.1, Side: 0.4}},
 		SightRange:   104,
@@ -1024,7 +1035,7 @@ var All = []Def{
 	{
 		ID: VehicleInferno, Name: "Kiln", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "n",
-		Radius: 7, MaxHealth: 1000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(225, 0),
+		Radius: 7, MaxHealth: 1000, Speed: 10, TurnRate: turnHalf, Accel: 12.5, Brake: 25, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(225, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 100, Range: 20, Reload: 0.25, ProjectileSpeed: 100, TargetLayers: surface, Muzzle: Muzzle{Height: 5.6, Pivot: 0.85, Forward: 6.35}},
 		SightRange:   70,
@@ -1033,7 +1044,7 @@ var All = []Def{
 	{
 		ID: VehicleScout, Name: "Skimmer", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "t",
-		Radius: 3.5, MaxHealth: 10, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(75, 0),
+		Radius: 3.5, MaxHealth: 10, Speed: 25, TurnRate: turnHalf, Accel: 42, Brake: 70, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(75, 0),
 		VisionRadius: 200,
 		MineVision:   200,
 	},
@@ -1046,7 +1057,7 @@ var All = []Def{
 	{
 		ID: NavalScout, Name: "Minnow", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "t",
-		Radius: 5, MaxHealth: 150, Speed: 18, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(150, 0),
+		Radius: 5, MaxHealth: 150, Speed: 18, TurnRate: turnHalf, Accel: 15, Brake: 18, TurnAccel: 3, ArriveDist: arriveStd, Cost: cost(150, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 20, Range: 105, Reload: 0.5, ProjectileSpeed: 130, TargetLayers: surface, Muzzle: Muzzle{Height: 1.9, Pivot: 2.3, Forward: 2.35}},
 		SightRange:   137,
@@ -1147,7 +1158,7 @@ var All = []Def{
 	{
 		ID: BotTitan, Name: "Colossus", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere,
-		Radius:  23, MaxHealth: 60000, Speed: 11, TurnRate: math.Pi / 3, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Radius:  23, MaxHealth: 60000, Speed: 11, TurnRate: math.Pi / 3, Accel: 9, Brake: 14, ArriveDist: arriveStd, Cost: cost(30000, 0),
 		Weapon: Weapon{Damage: 8000, Range: 90, Reload: 5, ProjectileSpeed: 100, TargetLayers: surface, Splash: 8000, SplashRadius: 140, SplashFull: 80, Stomp: true,
 			Muzzle: Muzzle{Height: 10}},
 		Blast:        Blast{Damage: 5000, Radius: 60},
@@ -1159,7 +1170,7 @@ var All = []Def{
 	{
 		ID: VehicleTitan, Name: "Behemoth", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox,
-		Radius:  24, MaxHealth: 50000, Speed: 10, TurnRate: math.Pi / 6, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Radius:  24, MaxHealth: 50000, Speed: 10, TurnRate: math.Pi / 6, Accel: 5, Brake: 10, TurnAccel: 0.65, ArriveDist: arriveStd, Cost: cost(30000, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 800, Range: 400, Reload: 3.05, ProjectileSpeed: 190, TargetLayers: surface, Splash: 800, SplashRadius: 15, SplashFull: 5, Scatter: 4,
 			Arc: 0.15, Burst: 4, BurstGap: 0.1, Muzzle: Muzzle{Height: 24, Pivot: -4, Forward: 38.3, Side: 4}},
@@ -1309,7 +1320,7 @@ var All = []Def{
 	{
 		ID: BotMender, Name: "Welder", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "t",
-		Radius: 3.5, MaxHealth: 50, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(250, 0),
+		Radius: 3.5, MaxHealth: 50, Speed: 12, TurnRate: turnStd, Accel: 48, ArriveDist: arriveStd, Cost: cost(250, 0),
 		BuildRate: 30, BuildRange: 60, EnergyPerMetal: 13.3, Tends: true,
 		Builds:       []protocol.DefID{Teleporter, Mine},
 		VisionRadius: 100,
@@ -1318,7 +1329,7 @@ var All = []Def{
 	{
 		ID: AdvBotMender, Name: "Overhauler", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "g",
-		Radius: 5, MaxHealth: 350, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1000, 0),
+		Radius: 5, MaxHealth: 350, Speed: 12, TurnRate: turnStd, Accel: 48, ArriveDist: arriveStd, Cost: cost(1000, 0),
 		BuildRate: 60, BuildRange: 75, EnergyPerMetal: 13.3, Tends: true,
 		Builds:       []protocol.DefID{DefenseTurret, AATurret, OrbitTurret, AdvAATurret, Radar, Teleporter, AntiNuke, LightTurret, Wall, Mine},
 		VisionRadius: 100,
@@ -1353,14 +1364,14 @@ var All = []Def{
 	{
 		ID: VehicleJammer, Name: "Shroud", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "l",
-		Radius: 5, MaxHealth: 1000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Radius: 5, MaxHealth: 1000, Speed: 10, TurnRate: turnThird, Accel: 12.5, Brake: 25, TurnAccel: 8, ArriveDist: arriveStd, Cost: cost(500, 0),
 		JamRadius: 75, RadarRadius: 260, EnergyUse: 700, VisionRadius: 100,
 	},
 	// Storm: flak that spares nothing in the air around its target.
 	{
 		ID: VehicleFlak, Name: "Thresher", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "z",
-		Radius: 6, MaxHealth: 400, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(750, 0),
+		Radius: 6, MaxHealth: 400, Speed: 10, TurnRate: turnSixth, Accel: 12.5, Brake: 25, TurnAccel: 2.5, ArriveDist: arriveStd, Cost: cost(750, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 15, Range: 100, Reload: 0.7, Burst: 4, BurstGap: 0.1, ProjectileSpeed: 250, TargetLayers: airOnly, Splash: 10, SplashRadius: 80, SplashFull: 40,
 			Muzzle: Muzzle{Height: 7.5, Forward: 3, Side: 1}},
@@ -1372,7 +1383,7 @@ var All = []Def{
 	{
 		ID: VehicleNuke, Name: "Reckoner", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisBox, Hotkey: "x",
-		Radius: 9, MaxHealth: 15000, Speed: 10, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(8000, 0),
+		Radius: 9, MaxHealth: 15000, Speed: 10, TurnRate: turnSixth, Accel: 8, Brake: 17, TurnAccel: 2.5, ArriveDist: arriveStd, Cost: cost(8000, 0),
 		Weapon:       Weapon{Damage: 10, Range: 40, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 10, SplashRadius: 15, SplashFull: 10, Stomp: true, SelfDestruct: true, Muzzle: Muzzle{Height: 2}},
 		Blast:        Blast{Damage: 33000, Radius: 150},
 		RadarRadius:  150,
@@ -1383,7 +1394,7 @@ var All = []Def{
 	{
 		ID: BotAdjutant, Name: "Adjutant", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "n",
-		Radius: 8, MaxHealth: 8000, Speed: 12, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(6000, 0),
+		Radius: 8, MaxHealth: 8000, Speed: 12, TurnRate: turnStd / 2, Accel: 30, ArriveDist: arriveStd, Cost: cost(6000, 0),
 		BuildRate: 80, BuildRange: 45, EnergyPerMetal: 31.2, Builds: menu(fabMenu, append(slices.Clone(advStructures), AdvBotFactory)...),
 		Weapon: Weapon{Damage: 200, Range: 100, Reload: 0.5, ProjectileSpeed: 200, TargetLayers: anyLayer, Splash: 200, SplashRadius: 12, SplashFull: 5,
 			Muzzle: Muzzle{Height: 7.4, Forward: 8.2, Side: 5.6}},
@@ -1423,7 +1434,7 @@ var All = []Def{
 	{
 		ID: VehicleHover, Name: "Skiff", Kind: unit, Layer: land, Hovers: true,
 		Chassis: protocol.ChassisBox, Hotkey: "y",
-		Radius: 6, MaxHealth: 250, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(210, 0),
+		Radius: 6, MaxHealth: 250, Speed: 14, TurnRate: turnQuarter, Accel: 14, Brake: 17.5, TurnAccel: 4, ArriveDist: arriveStd, Cost: cost(210, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 125, Range: 110, Reload: 2.5, ProjectileSpeed: 300, TargetLayers: surface, Muzzle: Muzzle{Height: 3.76, Pivot: 1.08, Forward: 6.2}},
 		SightRange:   143,
@@ -1434,7 +1445,7 @@ var All = []Def{
 	{
 		ID: NavalHover, Name: "Corsair", Advanced: true, Kind: unit, Layer: land, Hovers: true,
 		Chassis: protocol.ChassisBox, Hotkey: "l",
-		Radius: 13, MaxHealth: 2000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1500, 0),
+		Radius: 13, MaxHealth: 2000, Speed: 11, TurnRate: turnEighth, Accel: 5.5, Brake: 7, TurnAccel: 0.8, ArriveDist: arriveStd, Cost: cost(1500, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 200, Range: 180, Reload: 2, Burst: 4, BurstGap: 0.15, ProjectileSpeed: 170, TargetLayers: surface, Splash: 200, SplashRadius: 5, SplashFull: 2,
 			Muzzle: Muzzle{Height: 6.2, Pivot: 6, Forward: 7.7, Side: 0.7}},
@@ -1446,7 +1457,7 @@ var All = []Def{
 	{
 		ID: VehicleWard, Name: "Warden", Advanced: true, Kind: unit, Layer: land, Hovers: true,
 		Chassis: protocol.ChassisBox, Hotkey: "b",
-		Radius: 9, MaxHealth: 3000, Speed: 10, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(8000, 0),
+		Radius: 9, MaxHealth: 3000, Speed: 10, TurnRate: turnSixth, Accel: 8, Brake: 17, TurnAccel: 2.5, ArriveDist: arriveStd, Cost: cost(8000, 0),
 		Magazine: 1, Intercept: 300, ArmCost: 7500, ArmRate: 75,
 		RadarRadius: 310, VisionRadius: 100,
 	},
@@ -1454,7 +1465,7 @@ var All = []Def{
 	{
 		ID: BotSwarm, Name: "Hive", Advanced: true, Kind: unit, Layer: land, Hovers: true,
 		Chassis: protocol.ChassisBox, Hotkey: "y",
-		Radius: 5, MaxHealth: 160, Speed: 30, TurnRate: 2 * math.Pi, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Radius: 5, MaxHealth: 160, Speed: 30, TurnRate: 2 * math.Pi, Accel: 120, ArriveDist: arriveStd, Cost: cost(500, 0),
 		Weapon:       Weapon{Damage: 40, Range: 30, Reload: 0.2, TargetLayers: surface, Muzzle: Muzzle{Height: 2.4, Forward: 3}},
 		SightRange:   60,
 		VisionRadius: 60, // 45 in PA
@@ -1463,7 +1474,7 @@ var All = []Def{
 	{
 		ID: NavalSub, Name: "Moray", Kind: unit, Layer: naval, Sub: true,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "v",
-		Radius: 7, MaxHealth: 550, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Radius: 7, MaxHealth: 550, Speed: 14, TurnRate: turnSixth, Accel: 7, Brake: 7, TurnAccel: 1, ArriveDist: arriveStd, Cost: cost(500, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 250, Range: 150, Reload: 1.65, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
 		SightRange:   150,
@@ -1474,7 +1485,7 @@ var All = []Def{
 	{
 		ID: NavalNukeSub, Name: "Abyss", Advanced: true, Kind: unit, Layer: naval, Sub: true,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "k",
-		Radius: 13, MaxHealth: 2100, Speed: 12, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(1800, 0),
+		Radius: 13, MaxHealth: 2100, Speed: 12, TurnRate: turnSixth, Accel: 4, Brake: 4.8, TurnAccel: 1, ArriveDist: arriveStd, Cost: cost(1800, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Damage: 200, Range: 150, Reload: 0.2, ProjectileSpeed: 140, Arc: 0.3, Scatter: 24, Splash: 200, SplashRadius: 3, SplashFull: 1, TargetLayers: surface, Muzzle: Muzzle{Height: 3, Side: 1.4}},
 		Second:       Weapon{Damage: 250, Range: 150, Reload: 1.65, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
@@ -1504,7 +1515,7 @@ var All = []Def{
 	{
 		ID: NavalCarrier, Name: "Aerie", Advanced: true, Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "n",
-		Radius: 18, MaxHealth: 5000, Speed: 11, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(5200, 0),
+		Radius: 18, MaxHealth: 5000, Speed: 11, TurnRate: turnEighth, Accel: 3.1, Brake: 3.7, TurnAccel: 0.5, ArriveDist: arriveStd, Cost: cost(5200, 0),
 		Turreted:     true,
 		Weapon:       Weapon{Range: 250, Reload: 10, Burst: 20, BurstGap: 0.5, ProjectileSpeed: 110, TargetLayers: anyLayer, Throws: Drone, MetalPerShot: 30},
 		SightRange:   250,
@@ -1588,7 +1599,7 @@ var All = []Def{
 	{
 		ID: NavalMender, Name: "Bosun", Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "g",
-		Radius: 7, MaxHealth: 500, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(550, 0),
+		Radius: 7, MaxHealth: 500, Speed: 14, TurnRate: turnQuarter, Accel: 7, Brake: 9, TurnAccel: 1.5, ArriveDist: arriveStd, Cost: cost(550, 0),
 		BuildRate: 45, BuildRange: 65, EnergyPerMetal: 8.9, Tends: true,
 		Builds:       []protocol.DefID{Teleporter, Mine},
 		VisionRadius: 150,
@@ -1598,7 +1609,7 @@ var All = []Def{
 	{
 		ID: BotMissile, Name: "Trebuchet", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "b",
-		Radius: 5, MaxHealth: 800, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(700, 0),
+		Radius: 5, MaxHealth: 800, Speed: 12, TurnRate: turnStd, Accel: 48, ArriveDist: arriveStd, Cost: cost(700, 0),
 		Weapon:       Weapon{Damage: 710, Range: 200, Reload: 2, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 7.6, Forward: 2.6, Side: 1}},
 		SightRange:   200,
 		VisionRadius: 120, // 100 in PA; as far as it shoots
@@ -1789,6 +1800,9 @@ func Validate() error {
 		}
 		if d.Kind == protocol.DefStructure && (d.TurnRate != 0 || d.ArriveDist != 0) {
 			return fmt.Errorf("%s: structures have no movement handling", d.ID)
+		}
+		if d.Accel < 0 || d.Brake < 0 || d.TurnAccel < 0 || d.Speed == 0 && (d.Accel != 0 || d.Brake != 0 || d.TurnAccel != 0) {
+			return fmt.Errorf("%s: only what moves has weight, and none is negative", d.ID)
 		}
 		if d.NeedsGas && (d.Kind != protocol.DefStructure || d.Layer != protocol.LayerOrbital) || d.Tends && (d.Kind != protocol.DefUnit || d.BuildRate <= 0) {
 			return fmt.Errorf("%s: only structures in orbit float over gas, and only builders tend", d.ID)
