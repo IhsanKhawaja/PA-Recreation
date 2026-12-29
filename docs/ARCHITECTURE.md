@@ -775,6 +775,15 @@ without the client importing the sim.
     factory comes at 60 metal a second and an Aegis Battery is the first thing its fabricator builds. Satellites go for silos first.
   - *Advanced ships* (`ships.go`): at 110 metal a second the naval factory makes one Shipwright, which builds the advanced naval factory
     in the same sea and then helps it along. That factory doesn't count for the land tier.
+  - *At sea* (AI-10, `fleet.go`, `ships.go`): new ships wait at the harbor until three are there. Ships whose guns reach 200
+    or more sail apart from the others, so a Dreadnought isn't held to a Sentinel's range. A squad that sees more than 1.6
+    times its own strength (hit points times damage) within 300 turns back; submarines count only against ships with torpedoes.
+    `pickShip` goes by the enemy ships seen in the last two minutes: Sentinels against submarines, Morays while most of the
+    enemy's fleet has no torpedoes, up to a third of the AI's own. The advanced factory alternates Dreadnoughts and Abysses,
+    with an Aerie for every fourth from 170 metal a second, and no longer builds Tempests against aircraft. A submarine seen
+    near the base brings a Shipwright and two Torpedo Launchers.
+  - *The Corona* (AI-10, `corona.go`): at 250 metal a second, with no other titan under way, the launcher sends up three
+    Orbital Fabricators, which build one over the base. It attacks with the satellites. One at a time.
   - *Growing late* (`fabsWanted`, `advFrom`): up to three more fabricators, one for every 40 metal a second above 90, and
     from minute 18 the first advanced factory at 80 metal a second instead of 130. Before, a long match stayed at two
     fabricators and the basic buildings for good.

@@ -556,6 +556,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (AI-8): Aegis Batteries have shot down missiles in tests only, never in a match between computers.
     - [ ] Follow-up (AI-8): it scouts with Gnats from minute 8, so it knows little about the enemy before that; earlier scouts cost more games than they won.
     - [ ] Follow-up (AI-8): the Siege Cannon is rare, because an ordinary base is too far from the enemy's for it.
+  - [x] **AI-10: ships, submarines and the Corona** (2026-12-29). The AI's ships sail in groups, long guns apart from short ones, and turn back from a stronger fleet. It builds Morays, Abysses and the Aerie, answers submarines with Sentinels and Torpedo Launchers, and builds a Corona at 250 metal per second. On Great Lakes it won 56 of 100 against the AI from before AI-8 (AI-8 itself: 25 of 60) and 35 of 60 against AI-8; 29 of 60 on the default planet.
+    - [ ] Follow-up (AI-10): it builds no Corsairs any more; how they would do beside the fleet is untried.
+    - [ ] Follow-up (AI-10): it links no teleporter to its Corona.
   - [x] **MP-1: up to four planets.** The Planets list on the setup screen goes to 4: the moon, a small dry world and a large one farther out, all with metal. The AI settles them one after the other. `-bodies 4` does the same from the command line.
     - [x] Follow-up (MP-1): only landers fly between bodies, so nobody can attack an outpost. PA sends armies with teleporters and orbital transports. *See "Armies between planets" at the end.*
     - [ ] Follow-up (MP-1): frame rate with four bodies is unmeasured on the Mac.
@@ -637,7 +640,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **R7: the rest of the basic roster** 🔒👁. Bots: Arclight (lightning), Needler (anti-air), Firecracker (blows itself up). Vehicles: Ripper, Kiln (flamethrower), Skimmer (scout). Gnat (scout plane), Minnow (patrol boat). Advanced Radar, which reaches over four fifths of the default planet, for the advanced fabricators (no key: their menu is out of letters). `-demo-stage skirmish`.
     - [ ] Follow-up: the AI builds no Firecrackers. (Scouts and radars: AI-8.)
     - [ ] Follow-up: Arclights without energy stand in range and wait, as every land unit with energy per shot does; scouts on an attack-move run ahead of the army.
-    - [ ] Follow-up: walls, jammers, mines, Combat Fabricators and submarines are still missing from PA's first tier.
+    - [x] Follow-up: walls, jammers, mines, Combat Fabricators and submarines (TT-5, TT-6, TT-9, TT-12).
   - [x] **R8: nuclear missiles and the defence against them** 🔒👁. The Doomsday Silo builds a missile of 30,000 metal and launches it anywhere on its planet (D or the Launch button, then a click): 33,000 damage within 125, friends too, and everybody is warned. The Aegis Battery shoots enemy missiles down by itself, one interceptor each. Both from the advanced fabricators, click only. `-demo-stage silo`, `nuke`.
     - [x] Follow-up: missiles don't reach other planets; PA's do. *The IPBM does.*
     - [ ] Follow-up: the AI doesn't get out of the way of one. (It builds both: AI-8.)
@@ -773,13 +776,14 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     "Mines and thrown units").
     - [ ] Follow-up (TT-9): the computer opponents build none of the three, and walk into mines.
   - [x] **TT-13: the Aerie**, a carrier that launches drones 👁 (`Weapon.Throws` an aircraft, `Def.Lifetime`, `sim/carrier_test.go`).
-    - [ ] Follow-up (TT-13): the computer opponents build no Aerie.
+    - [x] Follow-up (TT-13): the computer opponents build the Aerie (AI-10).
   - [x] **TT-12: submarines, torpedoes and sonar** 👁 (`Def.Sub`, `Weapon.Torpedo`, `Def.SonarRadius`, `sim/subs_test.go`).
     - [ ] Follow-up (TT-12): PA's commander has torpedoes too, and torpedo launchers stand on land as well.
   - [x] **TT-11: units that hover** 👁: Skiff, Corsair, Warden (a mobile anti-nuke) and Hive (`Def.Hovers`, `nav.Hover`, `sim/hover_test.go`).
     - [ ] Follow-up (TT-11): Titans' commander and some bots walk on the sea floor, and its Piranha crosses shallows; ours don't.
   - [x] **TT-10: the Corona** 👁, Titans' orbital titan: a teleporter's far end that flies (`Unit.entrance`, `World.outFrom` in `sim/teleport.go`).
-    - [ ] Follow-up (TT-10): the computer opponents build no Corona. Titans' fifth, Ragnarok, destroys a planet and waits for Ihsan's word.
+    - [x] Follow-up (TT-10): the computer opponents build the Corona (AI-10).
+    - [ ] Follow-up (TT-10): Titans' fifth, Ragnarok, destroys a planet and waits for Ihsan's word.
   - [x] **TT-6: walls, jammers and four ground units** 👁. Rampart, Sentry Gun, Shroud Tower and Shroud (`Def.JamRadius`), Thresher, Reckoner
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
   - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,

@@ -1928,3 +1928,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Following is enough, since the unit heals by itself. Against the same AI without them it won 32 of 60 matches, so they cost it nothing, and all matches ended.
 - **What went wrong:** Welders are slow and fragile: about eleven are made in a match, most of them to replace lost ones.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-29 08:20 — The computer opponent at sea, and its own Corona (AI-10)
+- **Session/branch:** ai/sea (overnight, on Ihsan's go-ahead for the night)
+- **What was built:** Ships wait for each other, sail in groups by the reach of their guns and turn back from a stronger fleet. The AI builds submarines, the drone carrier and the Corona, and answers submarines with ships that have torpedoes and with Torpedo Launchers.
+- **What worked:** Looking at what the ships cost instead of only at who won. The advanced naval factory had answered every few bombers with a Tempest of 3,200 metal, and new ships had sailed one by one into the enemy's fleet. Without both, and with submarines, the AI won 56 of 100 on Great Lakes against the AI it had won 25 of 60 against; its fleets lose less than the other side's.
+- **What went wrong:** Orbital Fabricators and the Corona would have been taken for ground builders and for a teleporter to march through; both needed a case of their own. Coronas came in 7 of 40 matches on Four Worlds, and none in the 60 on the default planet.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

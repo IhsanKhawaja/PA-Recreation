@@ -23,8 +23,8 @@
 // fighters (air only) stay home and answer air threats, and every factory
 // that can makes anti-air first while the enemy has more armed air than the
 // AI has anti-air. Defenders each attack the nearest threat they can hit.
-// Naval units sail as a separate fleet to the water closest to the enemy
-// commander.
+// Naval units sail as separate fleets to the water closest to the enemy
+// commander (fleet.go), and what they are goes by the enemy's (ships.go).
 //
 // Orbital (T9c): once the economy is established and metal floats, an
 // orbital launcher; up to maxStrike laser satellites that attack the enemy
@@ -354,7 +354,6 @@ type Player struct {
 	active     []wave    // launched waves that still have units, by n
 	lastReaim  uint64    // tick of the last wave re-aim
 	lastWave   uint64    // tick the last wave launched (or the first observation)
-	fleetOut   bool      // the fleet has sailed (until it has no units left)
 	lastFleet  uint64    // tick of the last fleet order pass
 	lastOrbit  uint64    // tick of the last strike order pass
 	lastEscort uint64    // tick of the last escort order pass
@@ -387,6 +386,9 @@ type Player struct {
 	launchers []protocol.UnitState
 	readyAt   uint64               // since when a missile has been ready (0 = none is)
 	shipyard  []protocol.UnitState // idle Shipwrights
+	shipsMade int                  // for pickShip
+	orbit     orbitWork            // corona.go
+	hulls     []hull               // enemy ships seen lately, by ID
 
 	// Fog of war memory (G7, fog.go).
 	starts    []mathx.Vec3      // every player's start position on body 1 (SetStarts), index = ID-1
@@ -484,6 +486,7 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 	var cmds []protocol.Command
 	cmds = p.build(cmds)
 	cmds = p.shipwrights(cmds)
+	cmds = p.buildCorona(cmds)
 	cmds = p.missiles(cmds)
 	cmds = p.aimGuns(cmds)
 	cmds = p.produce(cmds)
@@ -517,6 +520,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.gates = p.gates[:0]
 	p.scouts, p.shipyard = p.scouts[:0], p.shipyard[:0]
 	p.healers, p.healersMade = p.healers[:0], 0
+	p.orbit = orbitWork{fabs: p.orbit.fabs[:0]}
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -542,10 +546,13 @@ func (p *Player) observe(s protocol.Snapshot) {
 		// Only the AI's own body counts: units on other bodies, and units
 		// in transit (Body 0, Pos in system coordinates), are neither
 		// threats, targets nor the AI's army (TestAIIgnoresOtherBodies).
+		if d != nil && u.Def == defs.OrbitalTitanFrame && u.Owner == p.id && u.Built < 1 {
+			p.orbit.frame = u.ID
+		}
 		if d == nil || station(d) {
 			continue
 		}
-		if d.Teleporter && u.Owner == p.id {
+		if d.Teleporter && d.Kind == protocol.DefStructure && u.Owner == p.id {
 			p.gates = append(p.gates, gate{u.ID, u.Body, u.Pos, u.Built >= 1, u.Link})
 		}
 		if u.Body != p.td.Body {
@@ -594,7 +601,9 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if len(d.Builds) > 0 && u.Built >= 1 {
 				p.factories = append(p.factories, *u)
 				for _, q := range u.Queue {
-					if qd := defs.Get(q); qd != nil && qd.Tends {
+					if qd := defs.Get(q); q == defs.OrbitalFab {
+						p.orbit.made++
+					} else if qd != nil && qd.Tends {
 						p.healersMade++
 					} else if qd != nil && len(qd.Builds) > 0 && qd.Layer == protocol.LayerNaval {
 						// no use on land (ships.go)
@@ -625,6 +634,11 @@ func (p *Player) observe(s protocol.Snapshot) {
 			if u.Built >= 1 && u.Orders == 0 {
 				p.shipyard = append(p.shipyard, *u)
 			}
+		case u.Def == defs.OrbitalFab: // no use for a base
+			if p.orbit.made++; u.Built >= 1 {
+				p.orbit.fabs = append(p.orbit.fabs, *u)
+			}
+		case d.Lifetime > 0: // a drone fights by itself
 		case len(d.Builds) > 0: // fabricator
 			p.fabs++
 			if d.Advanced {
@@ -693,6 +707,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.rememberTurrets(s)
 	p.gatherIntel(&s)
 	p.watchSky(&s)
+	p.watchSea()
 	if commander == nil {
 		p.alive = false
 		return
@@ -1295,7 +1310,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			continue
 		}
 		fd := defs.Get(f.Def)
-		var fab, aa, ao, lander, scout, wright, healer protocol.DefID
+		var fab, aa, ao, lander, scout, wright, healer, orbiter protocol.DefID
 		var combat []protocol.DefID
 		for _, id := range fd.Builds {
 			d := defs.Get(id)
@@ -1308,7 +1323,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			case d != nil && (d.Tends || len(d.Builds) > 0 && d.Weapon.Range > 0):
 				// nobody has taught the AI to use the others that heal, or an Adjutant
 			case d != nil && d.Weapon.Throws != "":
-				// nor to keep a carrier behind its fleet
+				// a carrier: see pickShip
+			case id == defs.OrbitalFab:
+				orbiter = id // only for a Corona
 			case isLander(d):
 				lander = id // only for moon expansion (T16)
 			case d != nil && isScout(d):
@@ -1325,10 +1342,10 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 					wright = id // but it is the only one to build the advanced naval factory (ships.go)
 				}
 			default:
-				if aa == "" && canHit(id, protocol.LayerAir) {
+				if aa == "" && canHit(id, protocol.LayerAir) && !(fd.Layer == protocol.LayerNaval && fd.Advanced) { // a Tempest is no answer to a few bombers
 					aa = id
 				}
-				if ao == "" && canHit(id, protocol.LayerOrbital) {
+				if ao == "" && canHit(id, protocol.LayerOrbital) && !(fd.Layer == protocol.LayerNaval) {
 					ao = id
 				}
 				// Orbital strike units are expensive: only a few, and only
@@ -1388,12 +1405,21 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case lander != "" && p.wantLander():
 			item = lander
 			p.landers++
+		case orbiter != "" && p.wantOrbitFab():
+			item = orbiter
+			p.orbit.made++
 		case ao != "" && p.wantEscort():
 			item = ao
 			p.myAO++
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
+		case fd.Layer == protocol.LayerNaval:
+			if item = p.pickShip(fd); item == "" {
+				continue
+			}
+			p.shipsMade++
+			p.produced++
 		case len(combat) > 0:
 			item = p.pick(combat)
 			p.produced++
