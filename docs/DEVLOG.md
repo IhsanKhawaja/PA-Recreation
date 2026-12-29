@@ -1935,3 +1935,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Looking at what the ships cost instead of only at who won. The advanced naval factory had answered every few bombers with a Tempest of 3,200 metal, and new ships had sailed one by one into the enemy's fleet. Without both, and with submarines, the AI won 56 of 100 on Great Lakes against the AI it had won 25 of 60 against; its fleets lose less than the other side's.
 - **What went wrong:** Orbital Fabricators and the Corona would have been taken for ground builders and for a teleporter to march through; both needed a case of their own. Coronas came in 7 of 40 matches on Four Worlds, and none in the 60 on the default planet.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 10:20 — Guns point where they shoot
+- **Session/branch:** turret/aim
+- **What was built:** Every turret, on units and buildings, turns and tilts along the path of its shots, and shots leave from the end of the barrel. Units without a turret do it with their arms, upper body or nose guns. The Omega's four gun houses, two of which were fixed to the deck, all turn.
+- **What worked:** One place that decides: the sim works out the direction a shot sets off in, turns the gun there and only then fires, and the client draws that. A test that puts every armed unit in front of ten targets found the rest: my first version still had arms and nose guns up to 55 degrees off, and now no gun is off by more than 6.
+- **What went wrong:** The client had aimed on the straight line to the target. On a small planet that runs down through the ground for anything far away, while the shell went up. Shots had also left in the tick a target came up, before any turret had turned. Banking aircraft and rolling ships threw their guns off until those made up for the hull.
+- **How I steered / corrected the agent:** Ihsan: "all turrets should turn the way they shoot, I saw a naval unit turrets looking down and firing up".

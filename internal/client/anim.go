@@ -529,8 +529,11 @@ func computePose(m *model, in animInput, out *animPose) {
 		// dips their muzzles, so elevation turns the other way.
 		axis := mathx.V3(math.Cos(g.restYaw), 0, -math.Sin(g.restYaw))
 		pivot := mathx.V3(g.pivot.X, b.pivot.Y, g.pivot.Z)
-		if !g.used {
-			pivot = b.pivot // fixed to the body: about where they are held
+		if !g.used || in.raised == 0 { // about where they leave the house, or the arm
+			pivot.Z = b.lo.Z
+			if g.restYaw != 0 {
+				pivot.Z = b.hi.Z
+			}
 		}
 		out.group[t] = out.group[t].then(rotateAbout(pivot, axis, -in.aimPitch[i]))
 	}

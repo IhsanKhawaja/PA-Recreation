@@ -788,3 +788,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
   - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,
     Guardian, Bosun and Trebuchet (`docs/PA_UNITS.md`, "More in the air").
+- [x] **Guns point where they shoot** 🔒👁 (`UnitState.Aim` for every armed unit, `ProjectileState.Shooter` and `Step`): `sim/aim.go`,
+  `client/gunaim.go`, `TestGunsPointWhereTheyShoot`. `-demo-stage broadside` and `turrets`.
+  - [ ] Follow-up: a shot that hits within the tick it was fired in is never drawn, and its gun doesn't flash.
