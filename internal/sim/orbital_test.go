@@ -158,7 +158,7 @@ func TestOnlyOrbitalWeaponsTargetOrbit(t *testing.T) {
 		}
 		u := &Unit{ID: 1 << 30, Def: d, Owner: 1, Body: 1, Layer: d.Layer, Health: 1}
 		want := slices.Contains([]protocol.DefID{defs.OrbitalFighter, defs.NavalMissile, defs.OrbitTurret, defs.MissileTower,
-			defs.OrbitalPlatform, defs.OrbitalRailgun, defs.OrbitalWarship}, d.ID)
+			defs.OrbitalPlatform, defs.OrbitalRailgun, defs.OrbitalWarship, defs.OrbitalTitan}, d.ID)
 		if got := validTarget(u, sat); got != want {
 			t.Errorf("%s may target orbit: %v, want %v", d.ID, got, want)
 		}
