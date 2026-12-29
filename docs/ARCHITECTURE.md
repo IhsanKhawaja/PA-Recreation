@@ -509,8 +509,14 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       refused on its own body and flies in three legs: up as a shot on its body, through space as a shot on Body 0 in
       system coordinates, aimed anew every tick and around orbits like landers, and down as a shot on `Projectile.To`.
       Interceptors work on the first and the last leg, which are at least 150 high (`acrossDrop`) for that. The client smooths the change of frames (`crossBodies`).
-    - **Death explosions (R3):** `Def.Blast` goes off in `updateBlasts`, before the dead are removed. It is the one
-      kind of splash that hurts friends, and it can set off other blasts.
+    - **Shockwaves (`shockwave.go`):** a missile that lands, and a unit with a `Def.Blast` that dies (`updateBlasts`,
+      before the dead are removed), hurt nobody at once. They start a wave whose front runs out at `waveSpeed` (120 a
+      second, faster than any unit) to the missile's `SplashRadius` or the `Blast.Radius`. `updateWaves`, first in
+      `updateProjectiles`, moves each on and hurts whoever the front has got to: friends too, once each (`struck`),
+      by `waveForce`, 1 - x^16 of the way (93% at 85%, nothing at the end). Distances run along the ground, so a wave
+      goes around a small moon. What turns up behind the front has missed it. A unit it kills can start its own wave.
+      Waves are hashed, and are in the snapshot (`Waves`) for everybody (missiles) or for the owner's team, who sees the
+      spot and whoever is hurt. The client draws them from there (`client/shockwave.go`), so they stand where the damage is.
     - **Hitscan** weapons trace the straight line from the muzzle to the target's hit center at once,
       with the same first-enemy rule.
     Units under construction can be hit.

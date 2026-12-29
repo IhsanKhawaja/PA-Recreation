@@ -22,3 +22,4 @@ delete the row. Agents: add a row whenever you guess a number.
 | Interceptor | takes at least 0.2 s, so that it can be seen | PA lists 1,500 a second, which we use beyond that | https://palobby.com/units/unit/anti_nuke_launcher |
 | IPBM in space | 150, as fast as landers; rises to and comes down from at least 150 | The missile is ours. The height gives batteries two seconds on small moons, whose orbits are only 25 to 40 up | In game |
 | Return fire | for 6 s after the last hit | No source defines it | In game |
+| Shockwaves of big explosions | 120 a second; 1 - x^16 of the damage at x of the way (93% at 85%, 81% at 90%, 56% at 95%) | Ihsan: "fairly fast", and about the same to 85%, then dramatically less | In game |
