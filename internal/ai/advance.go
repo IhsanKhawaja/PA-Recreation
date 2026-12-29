@@ -73,7 +73,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		return protocol.Command{}, false
 	}
 	cmd := protocol.Command{Player: p.id, Kind: protocol.CmdBuild, Units: []protocol.EntityID{b.ID}, Body: p.td.Body}
-	factories, titan, busy, dir := 0, false, false, b.Pos.Norm()
+	factories, titan, busy, dir := 0, p.orbit.frame != 0, false, b.Pos.Norm()
 	rich := p.rich()
 	for _, s := range p.structs {
 		d := defs.Get(s.def)
