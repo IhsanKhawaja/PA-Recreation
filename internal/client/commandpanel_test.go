@@ -252,7 +252,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Fire at will "}, {selection{2, 4}, "Move Attack Patrol Stop Fire at will Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Fire at will "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Fire at will Power: on "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}

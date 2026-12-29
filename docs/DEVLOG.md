@@ -1842,3 +1842,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A copy of the old AI and a small tool that plays both against each other with sides swapped (never committed). About 3,300 matches; every one ended. Against the old AI over 380 matches with sides swapped: 94 of 200 on the default planet, 38 of 80 on Dry Heights, 25 of 60 on Great Lakes, 28 of 40 on Four Worlds, where missiles ended five matches.
 - **What went wrong:** Nearly every first try made the AI worse. An army that acted on what scouts saw lost 46 of 80, because it raided extractors when the base looked strong; now only guns, missiles and their defence use it. Radar and artillery at the income a person would start them cost a fifth of the matches. In long matches the AI never got richer: it stopped at two fabricators, and the naval factory counted as its first advanced one.
 - **How I steered / corrected the agent:** Ihsan, for the night: do everything that can be done short of a major visual overhaul, and work towards Titans.
+
+## 2026-12-29 06:00 — Off switches, and clearing a circle
+- **Session/branch:** sim/power (cloud thread)
+- **What was built:** One button that switches off what builds or runs on energy, and an area attack.
+- **What worked:** The area attack hands out ordinary attack orders one at a time, so chasing, focus and bombing runs came for free.
+- **What went wrong:** Nothing worth telling.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

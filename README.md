@@ -97,6 +97,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
 | A, then left or right click | Attack-move |
+| A, then left-press and drag | Destroy everything in the circle that you know of, each unit starting with what is closest to it |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
@@ -107,6 +108,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | P with builders selected | On patrol they heal, finish and reclaim whatever they pass |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | Period, or the fire button | Fire at will, return fire (only for a while after a hit), or hold fire. What they are ordered to attack they attack anyway |
+| Semicolon, or the power button | Switch fabricators, factories, radars, jammers and teleporters off, so that they use no metal or energy, and on again |
 | S | Stop |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
@@ -130,7 +132,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, D, Backspace,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, D, Backspace,
 Delete, Enter, Tab, F1, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low

@@ -105,12 +105,14 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 		return
 	}
 	body, pos := a.hover.planet.body, a.hover.local
-	switch m := in.mode(); m {
+	switch in.mode() {
 	case modePatrol, modeReclaim, modeRepair:
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
-	case modeMove, modeAttack:
+	case modeAttack: // a click is an attack-move, a drag the circle to clear
+		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
+	case modeMove:
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
-		kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, m == modeAttack, shift)
+		kind, cmds := rightClickCommands(localPlayer, in.sel, a.curr.Units, a.catalog, tgt, false, shift)
 		a.pending = append(a.pending, a.paced(cmds)...)
 		if kind != rcNone {
 			in.orderGiven(shift)
@@ -185,11 +187,19 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 	if rl.IsMouseButtonDown(rl.MouseButtonLeft) || demoPatrol.mode != "" {
 		return // the -demo-patrol screenshot holds its drag
 	}
+	if a.input.attackMode && p.start.dist(mouse) < dragThreshold {
+		kind, cmds := rightClickCommands(localPlayer, a.input.sel, a.curr.Units, a.catalog, rightClickTarget{ground: true, body: p.body, pos: p.center}, true, shift)
+		a.pending = append(a.pending, a.paced(cmds)...)
+		if p.on = false; kind != rcNone {
+			a.input.orderGiven(shift)
+		}
+		return
+	}
 	a.givePatrol(p.body, p.center, patrolDragRadius(p.radius, p.start.dist(mouse)), shift)
 }
 
-// givePatrol sends a patrol of (center, radius) for the selection, or a
-// reclaim order in reclaim mode. Shift
+// givePatrol sends a patrol of (center, radius) for the selection, or the
+// order for that circle of another mode. Shift
 // keeps the mode armed while it is down.
 func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64, shift bool) {
 	in := &a.input
@@ -198,6 +208,8 @@ func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64
 		give = reclaimCommand
 	} else if in.repairMode {
 		give = repairCommand
+	} else if in.attackMode {
+		give = areaAttackCommand
 	}
 	if cmd, ok := give(localPlayer, in.sel, a.curr.Units, a.catalog, body, center, radius, shift); ok {
 		a.pending = append(a.pending, cmd)
@@ -235,7 +247,7 @@ var demoPatrol struct {
 // SetDemoPatrol turns on the -demo-patrol screenshot scene: the commander is
 // selected and given a real patrol around itself (its order circle shows),
 // and a second patrol circle is held mid-drag beside it, with the command
-// panel's Patrol button lit. Screenshot mode only.
+// panel's Patrol button lit. Mode "attack" shows area attacks instead. Screenshot mode only.
 func SetDemoPatrol(mode string) { demoPatrol.mode = mode }
 
 // demoPatrolSetup scripts the -demo-patrol scene; called from demoSetup.
@@ -258,12 +270,16 @@ func (a *App) demoPatrolSetup() {
 	e1 := mathx.V3(0, 1, 0).ProjectOnPlane(up).Norm()
 	if !demoPatrol.done {
 		demoPatrol.done = true
-		if cmd, ok := patrolCommand(localPlayer, in.sel, a.curr.Units, a.catalog, cmdr.Body, cmdr.Pos, 45, false); ok {
+		give := patrolCommand
+		if demoPatrol.mode == "attack" {
+			give = areaAttackCommand
+		}
+		if cmd, ok := give(localPlayer, in.sel, a.curr.Units, a.catalog, cmdr.Body, cmdr.Pos, 45, false); ok {
 			a.pending = append(a.pending, cmd)
 		}
 	}
 	r := a.bodyRadius(cmdr.Body)
 	center := up.Scale(math.Cos(110 / r)).Add(e1.Scale(math.Sin(110 / r))).Scale(cmdr.Pos.Len())
-	in.patrolMode = true
+	in.patrolMode, in.attackMode = demoPatrol.mode != "attack", demoPatrol.mode == "attack"
 	in.patrol = patrolDrag{on: true, body: cmdr.Body, center: center, radius: 70, start: screenPt{-1000, -1000}}
 }

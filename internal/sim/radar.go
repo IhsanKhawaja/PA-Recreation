@@ -39,7 +39,7 @@ func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
 		return dst
 	}
 	for _, u := range w.Units {
-		if u.Owner != viewer || u.Def.RadarRadius <= 0 || u.Built < 1 || u.Body == 0 || !p.powers(u.Def) {
+		if u.Owner != viewer || u.Def.RadarRadius <= 0 || u.Built < 1 || u.off || u.Body == 0 || !p.powers(u.Def) {
 			continue
 		}
 		if b := w.Body(u.Body); b != nil && b.Radius > 0 {
@@ -73,7 +73,7 @@ func (w *World) jammers() []jammer {
 	if j := &w.jams; j.tick != w.tick+1 {
 		j.tick, j.list = w.tick+1, j.list[:0]
 		for _, u := range w.Units {
-			if u.Def.JamRadius <= 0 || u.Built < 1 || u.Body == 0 || u.Health <= 0 {
+			if u.Def.JamRadius <= 0 || u.Built < 1 || u.off || u.Body == 0 || u.Health <= 0 {
 				continue
 			}
 			p, b := w.player(u.Owner), w.Body(u.Body)

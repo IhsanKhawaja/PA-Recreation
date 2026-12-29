@@ -220,7 +220,7 @@ func buildRequest(b, item *defs.Def) econ.Request {
 func (w *World) collectBuilds() []BuildJob {
 	jobs := w.builds[:0]
 	for _, u := range w.Units {
-		if u.Built < 1 {
+		if u.Built < 1 || u.off {
 			continue
 		}
 		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderAssist {
@@ -266,7 +266,7 @@ func (w *World) collectBuilds() []BuildJob {
 // a missile it has no room for.
 // nil if there is nothing to build.
 func (f *Unit) producing() *defs.Def {
-	if len(f.Queue) == 0 {
+	if len(f.Queue) == 0 || f.off {
 		return nil
 	}
 	d := defs.Get(f.Queue[0])
