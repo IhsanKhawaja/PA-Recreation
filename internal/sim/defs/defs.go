@@ -765,7 +765,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCone, Hotkey: "r",
 		Radius: 4, MaxHealth: 120, Speed: 90, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(220, 0),
 		Weapon:       Weapon{Damage: 40, Range: 100, Reload: 0.5, ProjectileSpeed: 0, TargetLayers: airOnly, Muzzle: Muzzle{Height: 2.4, Forward: 4.4}},
-		SightRange:   130,
+		SightRange:   150, // as far as it sees
 		VisionRadius: 150,
 	},
 	// Anvil = PA Bumblebee: a stick of 6 bombs, 75 damage and 50 splash each,

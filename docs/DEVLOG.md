@@ -1766,6 +1766,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** With the usual flight speed a lander would have needed a quarter of an hour to a world beyond a gas giant, so far flights are faster now. The first gas giants had ragged grey stains: the shadows of clouds that aren't there. A metal planet's lights came out as nested squares until they were a single thin line.
 - **How I steered / corrected the agent:** Ihsan asked for procedural terrain, more types of planets, a choice of what orbits what and bigger sliders, and to work through the night without major visual changes.
 
+## 2026-12-29 02:45 — Idle fighters defend
+- **Session/branch:** sim/air-cover (cloud thread)
+- **What was built:** An idle fighter now guards its place. When enemy aircraft hurt a friend within three weapon ranges it goes there, fights, and flies back.
+- **What worked:** The recorded match plays back exactly, so the old problem could be looked at from the inside: at 3:48 three bombers worked over a group for twelve seconds, with two fighters 210 to 300 units away that had nothing within their 130 units of sight. With the change, played again from the same orders, the same two fighters shoot down all three.
+- **What went wrong:** Killing one bomber on the way made them forget the one they had been called for and turn back; now they remember it. The 40-seed sweep is as healthy as before (0 unfinished, 21 to 19, mean 16.3 minutes against 16.6).
+- **How I steered / corrected the agent:** Ihsan, for the night: "do anything and everything that can be done unless it's a major visual overhaul".
+
 ## 2026-12-29 03:20 — Placing hills, platforms and trees
 - **Session/branch:** sim/planet-stamps (cloud thread)
 - **What was built:** A Place page in the planet designer: twelve tools that put hills, craters, platforms with ramps, trees, metal and starts on the planet with the mouse, on one, two or four sides at once. What is placed is saved with the planet and sent to the other players. Four Forts, a premade system, has a platform for everybody to start on.

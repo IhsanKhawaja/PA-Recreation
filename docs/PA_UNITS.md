@@ -388,7 +388,7 @@ https://palobby.com/units/unit/bot_factory, `/vehicle_factory`, `/air_factory`,
 ### Our values where PA had no data
 | Item | Our value | Note |
 |---|---|---|
-| Sight (vision) range | 1.3 x weapon range (commander 130) | This is how far a unit engages (`SightRange`), never farther than it sees. Fog-of-war vision is PA's since R5 (below). |
+| Sight (vision) range | 1.3 x weapon range (commander 130, Kite 150 as in PA) | This is how far a unit engages (`SightRange`), never farther than it sees. Fog-of-war vision is PA's since R5 (below). |
 
 **BAL-1 (2026-12-27): former guesses, now PA values** (Ihsan picked them; the rows left
 `ASKS.md`):

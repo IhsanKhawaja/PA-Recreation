@@ -711,7 +711,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Camera spots: Shift + 1 to 0 saves, Alt + 1 to 0 goes back.
   - [x] Unit groups: Ctrl or Cmd + 1 to 0 saves, 1 to 0 selects.
     - [ ] Follow-up: these two can't be rebound yet.
-  - Also seen in that match, not done: bombers wipe out packed Lobbers while idle fighters look on; aircraft hover above the top of the screen; alerts and tooltips cover units and take clicks; the night side is very dark.
+  - [x] Idle fighters come to the help of friends under air attack and fly back to their post afterwards (`sim/intercept.go`).
+    - [ ] Follow-up: a fighter on patrol isn't called to a raid inside its circle; it fights what it meets there.
+  - Also seen in that match, not done: aircraft hover above the top of the screen; alerts and tooltips cover units and take clicks; the night side is very dark.
 
 - **Interface** (Ihsan, 2026-12-28: "stray away from the 8 bit style interface to a more sci fi holographic or realistic menu style"; of four styles he picked "2, with 1's menu").
   - [x] 👁 **Menus of light**: main menu with the entries on orbits around the planet, match setup, multiplayer, lobby, designer and Settings.
