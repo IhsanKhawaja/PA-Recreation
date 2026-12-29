@@ -201,6 +201,8 @@ func TestFollowerHealsWithLeader(t *testing.T) {
 	fac.Health = 1000
 	fac.Queue = []protocol.DefID{defs.BotHeavy, defs.BotHeavy, defs.BotHeavy, defs.BotHeavy, defs.BotHeavy, defs.BotHeavy}
 	other := spawn(t, w, defs.BotFabricator, 1, at(w, base, 0, 12))
+	spawn(t, w, defs.EnergyStorage, 1, at(w, base, -100, 0))
+	w.Players[0].Energy.Stored = 200000
 	repair(w, fab, fac.ID, mathx.Vec3{}, 0)
 	w.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdFollow, Units: []protocol.EntityID{other.ID}, Target: fab.ID}})
 	for range 20 {
