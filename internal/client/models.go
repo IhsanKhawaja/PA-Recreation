@@ -1342,6 +1342,75 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpBarrel, pair(barrel(colDark, v(0.34, 0.7, 0.1), 0.05, 0.68))...),
 		pair(box(colPanel, v(1.16, 0.36, 0), v(0.56, 0.04, 0.4))),
 	),
+	// Rampart: a slab along Z with plates. Sentry Gun: a post with one gun.
+	"wall": {
+		box(colGrey, v(0, 0.55, 0), v(0.5, 1.1, 2.08)),
+		box(colDark, v(0, 0.15, 0), v(0.86, 0.3, 2.12)),
+		box(colTeamDark, v(0, 1.12, 0), v(0.4, 0.1, 2.1)),
+		box(colTeam, v(0.27, 0.64, 0), v(0.08, 0.6, 1.8)),
+		box(colTeam, v(-0.27, 0.64, 0), v(0.08, 0.6, 1.8)),
+	},
+	"laser_tower_light": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.8, 0.22),
+			cyl(colGrey, v(0, 0.22, 0), 0.22, 0.78),
+		},
+		in(grpTurret, box(colTeam, v(0, 1.17, -0.04), v(0.56, 0.3, 0.76))),
+		in(grpBarrel, barrel(colDark, v(0, 1.17, 0.3), 0.07, 0.82)),
+	),
+	"radar_jammer": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.95, 0.24),
+			cyl(colTeam, v(0, 0.24, 0), 0.6, 0.55),
+			cyl(colGlow, v(0, 1.1, 0), 0.22, 0.5),
+		},
+		in(grpRotor, box(colDark, v(0, 1.3, 0), v(1.2, 0.9, 0.08)), box(colDark, v(0, 1.3, 0), v(1.2, 0.9, 0.08)).rotated(0, 90, 0)),
+	),
+	"tank_jammer": cat(
+		in(grpBase, pair(box(colDark, v(0.6, 0.2, 0), v(0.3, 0.4, 1.7)))...),
+		[]modelPart{
+			box(colTeam, v(0, 0.45, 0), v(1.0, 0.3, 1.5)),
+			wedge(colTeam, v(0, 0.45, 0.9), v(1.0, 0.3, 0.4)),
+			cyl(colGlow, v(0, 0.75, -0.16), 0.14, 0.5),
+		},
+		in(grpRotor, box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)), box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)).rotated(0, 90, 0)),
+	),
+	"tank_flak": cat(
+		in(grpBase, pair(box(colDark, v(0.6, 0.2, 0), v(0.3, 0.4, 1.7)))...),
+		[]modelPart{
+			box(colTeam, v(0, 0.45, 0), v(1.0, 0.3, 1.5)),
+			wedge(colTeam, v(0, 0.45, 0.9), v(1.0, 0.3, 0.4)),
+		},
+		in(grpTurret,
+			box(colTeamDark, v(0, 0.79, -0.2), v(0.8, 0.28, 0.76)),
+			box(colGrey, v(0.5, 0.79, -0.2), v(0.18, 0.24, 0.44)),
+			box(colGrey, v(-0.5, 0.79, -0.2), v(0.18, 0.24, 0.44)),
+		),
+		in(grpBarrel, pair(barrel(colDark, v(0.1, 0.92, 0), 0.05, 0.7))...),
+		in(grpBarrel, pair(barrel(colDark, v(0.24, 0.92, 0), 0.05, 0.7))...),
+	),
+	"tank_nuke": cat(
+		in(grpBase, pair(box(colDark, v(0.68, 0.22, 0), v(0.36, 0.44, 1.8)))...),
+		[]modelPart{
+			box(colTeam, v(0, 0.48, 0), v(1.1, 0.3, 1.7)),
+			cyl(colGrey, v(0, 0.86, -0.8), 0.4, 1.3).rotated(90, 0, 0),
+			ball(colGrey, v(0, 0.86, 0.5), v(0.4, 0.4, 0.36)),
+			ballR(colGlow, v(0, 0.86, 0.84), 0.08),
+		},
+		pair(box(colDark, v(0.44, 0.72, 0.2), v(0.1, 0.36, 0.14))),
+	),
+	"support_commander": cat(
+		legs(box(colDark, v(0.34, 0.37, 0), v(0.3, 0.74, 0.42))),
+		[]modelPart{
+			box(colTeam, v(0, 1.12, 0), v(0.84, 0.56, 0.6)),
+			box(colGrey, v(0, 1.18, -0.42), v(0.54, 0.5, 0.24)),
+			box(colTeamDark, v(0, 1.52, 0.06), v(0.28, 0.2, 0.3)),
+			box(colGlow, v(0, 1.53, 0.22), v(0.2, 0.05, 0.03)),
+		},
+		pair(box(colTeam, v(0.62, 1.34, 0), v(0.32, 0.24, 0.44))),
+		in(grpBarrel, box(colTeamDark, v(0.71, 0.93, 0.05), v(0.26, 0.22, 0.56)), barrel(colDark, v(0.71, 0.93, 0.3), 0.08, 0.72)),
+		in(grpArm, box(colGrey, v(-0.72, 0.94, 0.2), v(0.2, 0.2, 0.44)), ballR(colBuild, v(-0.72, 0.94, 0.62), 0.11)),
+	),
 	"gas_rig": cat(
 		[]modelPart{
 			cyl(colTeam, v(0, 0.34, 0), 0.3, 0.52),

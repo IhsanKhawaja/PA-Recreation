@@ -1821,3 +1821,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Healing was already one field that says who is being healed this tick, apart from the orders, so doing it on the march took twenty lines.
 - **What went wrong:** The computer opponent picks its builder as the last thing in a factory's menu that builds, and would have ended up with Welders for a base. It leaves them out now; taking them along is left for later.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 05:00 — Walls, jammers, and four more ground units
+- **Session/branch:** sim/roster2 (cloud thread)
+- **What was built:** Titans' wall and light tower, both radar jammers, the flak tank, the nuclear tank and the commander's second in command, with models of their own.
+- **What worked:** Lines of buildings, from the evening before, are exactly what walls needed: a Rampart stands along the way it faces, so a dragged line closes up. The nuclear tank is a Firecracker with a titan's death explosion.
+- **What went wrong:** Nothing yet; a person hasn't played with walls.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

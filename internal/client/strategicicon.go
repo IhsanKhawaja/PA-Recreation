@@ -56,6 +56,8 @@ const (
 	glyphEye      // scouts
 	glyphBurst    // blows itself up
 	glyphWrench   // heals
+	glyphJam      // hides from radar
+	glyphRank     // two chevrons: next after the commander
 	glyphQuestion // fallback for defs without a table entry
 )
 
@@ -170,6 +172,13 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.OrbitalFab:      {Shape: shapeRing, Glyph: glyphPlus},
 	defs.OrbitalFactory:  {Shape: shapeHexagon, Glyph: glyphFactoryOrbital},
 	defs.OrbitalPlatform: {shapeHexagon, glyphStar, true},
+	defs.Wall:            {Shape: shapePlate, Glyph: glyphBar},
+	defs.LightTurret:     {Shape: shapeHexagon, Glyph: glyphBar},
+	defs.Jammer:          {shapeHexagon, glyphJam, true},
+	defs.VehicleJammer:   {shapeSquare, glyphJam, true},
+	defs.VehicleFlak:     {shapeSquare, glyphArrow, true},
+	defs.VehicleNuke:     {shapeSquare, glyphBurst, true},
+	defs.BotAdjutant:     {Shape: shapeCircle, Glyph: glyphRank},
 	defs.GasRig:          {shapeHexagon, glyphDownArrow, true},
 	defs.BotMender:       {Shape: shapeCircle, Glyph: glyphWrench},
 	defs.AdvBotMender:    {shapeCircle, glyphWrench, true},

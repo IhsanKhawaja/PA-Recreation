@@ -49,6 +49,8 @@ const (
 	// ScoreStructure is added on top for a structure that is not a threat
 	// (extractors, plants, factories, sites).
 	ScoreStructure = 0.3
+	// ScoreWall comes on top of that for a wall: it is shot at last.
+	ScoreWall = 3
 	// ScoreTargetingMe is added (a bonus) for a target whose weapon is aimed at u.
 	ScoreTargetingMe = -0.2
 	// ScoreCommander is added (a bonus) for an enemy commander.
@@ -328,6 +330,9 @@ func score(u, t *Unit, dist, norm float64) float64 {
 		s += ScoreNotThreat
 		if t.Def.Kind == protocol.DefStructure {
 			s += ScoreStructure
+		}
+		if t.Def.Wall {
+			s += ScoreWall
 		}
 	}
 	if t.combat.target == u.ID {

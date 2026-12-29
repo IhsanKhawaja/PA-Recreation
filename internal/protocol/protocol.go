@@ -723,6 +723,7 @@ type DefInfo struct {
 	BlastRadius   float64 // how far its death explosion reaches; 0 = none (R3)
 
 	RadarRadius float64 // how far it finds enemies as blips; 0 = no radar (R5)
+	JamRadius   float64 // how far it hides what is its owner's from enemy radar; 0 = it doesn't
 	EnergyUse   float64 // energy per second it runs on once finished (R5)
 
 	// The rest of what a tooltip says (U6). Zero when the def has no such stat.

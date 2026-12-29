@@ -75,6 +75,11 @@ func TestAnyOrdersAreSafe(t *testing.T) {
 					w.SpawnUnit(d, owner, protocol.BodyID(1+rng.IntN(2)), dir)
 				}
 			}
+			for i := range w.Players { // a Reckoner goes off right away, and would end the game
+				c := w.Unit(w.Players[i].Commander)
+				tough := *c.Def
+				tough.MaxHealth, c.Health, c.Def = 1e9, 1e9, &tough
+			}
 		}
 		allDefs := []protocol.DefID{"", "nothing"}
 		for i := range defs.All {

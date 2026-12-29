@@ -250,7 +250,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   finished radar of p's (over the ground, like vision, but not scaled by `VisionScale`) that p does not see.
   A blip is a body and a position: no ID, type or owner. Only a radar in orbit (`Def.RadarOrbit`) finds satellites, and structures p remembers as
   ghosts have none. `Def.EnergyUse` joins the builds in the economy's demand (`Player.upkeep`); below
-  `RadarSupply` (0.9) energy efficiency all of p's radars are off. The client draws blips as red diamonds
+  `RadarSupply` (0.9) energy efficiency all of p's radars are off. A jammer (`Def.JamRadius`, `World.jammed`) takes what its owner has
+  around it off everybody else's radar, on the same terms. The client draws blips as red diamonds
   (`client/blips.go`) and a green outline around what the selected radars cover. Combat still doesn't consult
   vision, so artillery fires at whatever is in range, seen or not.
 - **Advanced tier** (T2): plain table entries with `Def.Advanced`. `Def.Upgrades` lets a structure be placed on the

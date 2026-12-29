@@ -594,6 +594,20 @@ Read on palobby.com, 2026-12-29.
 
 Both heal whatever is damaged within reach by themselves, standing or walking (`Def.Tends`).
 
+### More on the ground (TT-6)
+
+Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Rampart | `wall` | Wall | 50 | 2,000 | | in the way; shot at last | |
+| Sentry Gun | `laser_tower_light` | Single Laser Defense Tower | 225 | 400 | | 120 a second, range 100 | |
+| Shroud Tower | `radar_jammer` | Radar Jamming Station | 2,000 | 5,000 | | hides what is within 200 from enemy radar, 2,000 energy a second | |
+| Shroud | `tank_jammer` | Nyx | 500 | 1,000 | 10 | the same within 75, 700 energy a second; radar 260 | |
+| Thresher | `tank_flak` | Storm | 750 | 400 | 10 | 60 a second at aircraft, range 100; splash 10, full within 40, to 80 | shells fly at 250 instead of homing at 100 |
+| Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: 33,000 within 125, to 150, friends too; radar 150 | not amphibious |
+| Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
+
 ### Missiles (R8)
 
 Read on palobby.com, 2026-12-28.
