@@ -1723,3 +1723,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Counting units and buildings from the table instead of by hand, and checking every flag against `-h`.
 - **What went wrong:** `-demo-air` was still advertised though it has failed for weeks; it is out of the README and stays on the task list.
 - **How I steered / corrected the agent:** Ihsan asked for a README that matches the current build, and for downloads.
+
+## 2026-12-29 00:15 — Downloads for Mac, Windows and Linux
+- **Session/branch:** release/downloads (cloud thread)
+- **What was built:** One workflow that builds the game on GitHub's machines for all three systems, starts each download there, checks that they play the same match, and puts them on a draft release. The Mac app is for Apple silicon and Intel in one. Each download says how to open it and carries the licenses of raylib, Pion, the fonts and the rest.
+- **What worked:** The game had never run on Windows, and compiled there without a change. All systems gave the same state after 20,000 ticks and the same version check, so they can play together.
+- **What went wrong:** Every problem was in the script that tries the downloads, not in the game: no `unzip` in Git Bash, a `kill` there that never comes back, and Macs without a graphics card that need five minutes for a picture. The first runs started with every push, and GitHub mailed Ihsan about each failure; it only runs by hand now.
+- **How I steered / corrected the agent:** Ihsan asked for a releases page with builds for all three, then why GitHub was mailing him about failed runs.

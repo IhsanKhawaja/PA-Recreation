@@ -34,8 +34,16 @@ case $pack in
 	settings="${XDG_CONFIG_HOME:-$HOME/.config}/orbitfall"
 	;;
 esac
-ls -l "$(dirname "$game")"
+du -h "$game"
 go version -m "$game" | grep -E 'go1|vcs.revision|vcs.modified|GOARCH' || true
+
+stop() { # Git Bash's own kill waits forever for a program without a console
+	case $pack in
+	*-windows.zip) taskkill //F //PID "$(cat "/proc/$1/winpid")" >/dev/null ;;
+	*) kill "$1" ;;
+	esac
+	wait "$1" 2>/dev/null || true
+}
 
 run() { # run NAME SECONDS FLAGS...: start the game and see whether it stays, until it has saved settings
 	local log=$pics/$1.txt limit=$2
@@ -53,11 +61,11 @@ run() { # run NAME SECONDS FLAGS...: start the game and see whether it stays, un
 		tail -40 "$log" >&2
 		exit 1
 	fi
-	kill $pid || true
-	wait $pid 2>/dev/null || true
+	stop $pid
 	grep -aE 'Renderer:|Version:|first launch' "$log" || true
 }
 
+echo "starting it like a player ..."
 # A first launch opens the main menu, times itself and then saves its settings.
 # Where High is drawn in software that can take longer than anyone waits; then
 # the menu has to stay up on Low, where nothing is timed.
@@ -73,8 +81,9 @@ fi
 
 shot() { # shot NAME FLAGS...
 	local out=$pics/$1.png
+	echo "drawing $1 ..."
 	shift
-	"$game" -mute -look low -frames 6 "$@" -screenshot "$out" >"$out.txt" 2>&1 || { tail -40 "$out.txt" >&2; exit 1; }
+	"$game" -mute -look low -frames 3 "$@" -screenshot "$out" >"$out.txt" 2>&1 || { tail -40 "$out.txt" >&2; exit 1; }
 	[ "$(wc -c <"$out")" -gt 100000 ] || { echo "try.sh: $out is nearly empty" >&2; exit 1; }
 	echo "picture: $(basename "$out"), $(wc -c <"$out" | tr -d ' ') bytes"
 }

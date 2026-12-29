@@ -3,8 +3,8 @@
 # release, which only people who can write to this repository see. Publishing
 # is a person's click on GitHub; that also makes the version's tag.
 #
-# To make a release: Actions > Release > Run workflow, with the version.
-# Changes to the files below only build and try the downloads.
+# To make a release: Actions > Release > Run workflow, with the version. It runs
+# only by hand, because GitHub mails about every run that fails.
 name: Release
 
 on:
@@ -13,21 +13,16 @@ on:
       version:
         description: Version, like 0.3.0
         required: true
-  push:
-    branches: ["release/v*"] # the same without a click: the version is in the branch's name
-  pull_request:
-    paths:
-      - .github/workflows/release.yml
-      - scripts/release.sh
-      - scripts/release/**
-      - scripts/macapp.sh
-      - go.mod
+      draft:
+        description: Make the draft release (off = only build and try the downloads)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 env:
-  VERSION: ${{ inputs.version || (github.event_name == 'push' && github.ref_name) || '0.0.0' }}
+  VERSION: ${{ inputs.version }}
 
 defaults:
   run:
@@ -45,7 +40,6 @@ jobs:
     runs-on: ${{ matrix.on }}
     timeout-minutes: 45
     steps:
-      - run: echo "VERSION=${VERSION#release/v}" >>"$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the Mac app counts commits
@@ -147,7 +141,7 @@ jobs:
           done
 
   draft:
-    if: github.event_name != 'pull_request'
+    if: inputs.draft
     needs: same
     runs-on: ubuntu-24.04
     permissions:
@@ -156,7 +150,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - run: echo "VERSION=${VERSION#release/v}" >>"$GITHUB_ENV"
       - uses: actions/download-artifact@v8
         with:
           pattern: download-*
