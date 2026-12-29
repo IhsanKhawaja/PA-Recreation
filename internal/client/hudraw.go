@@ -71,6 +71,9 @@ func (a *App) layoutPanels() {
 		orders = top - px(38) - px(20)
 	}
 	a.layoutCommandPanel(orders) // G14, commandpaneldraw.go
+	if a.tut.on {
+		in.pods = append(in.pods, a.tut.panel.box) // tutorialdraw.go
+	}
 }
 
 // factoryHead is the text of the factory panel: its name, then what it is doing

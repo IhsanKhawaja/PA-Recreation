@@ -65,6 +65,7 @@ func (a *App) menuKeys() {
 			a.setFocus(nextFocus(a.focus, a.curr))
 		case slices.Contains(acts, ActCommander) && !a.pause.open() && !a.menuOn():
 			a.resetView()
+			a.lessonDid(didHome)
 		default:
 			rest = append(rest, k)
 		}

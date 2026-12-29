@@ -20,6 +20,7 @@ type Settings struct {
 	Audio    AudioSettings    `json:"audio"`
 	Gameplay GameplaySettings `json:"gameplay"`
 	Online   OnlineSettings   `json:"online"`
+	Tutorial TutorialSettings `json:"tutorial"`
 	// Keys is the action map by action name -> key name (actionmap.go).
 	Keys map[string]string `json:"keys"`
 }
@@ -65,6 +66,12 @@ type GameplaySettings struct {
 type OnlineSettings struct {
 	Name         string `json:"name"`                    // what the others see
 	MeetingPoint string `json:"meeting_point,omitempty"` // for join codes, as connect.Options.Meet takes it; "" = the public relays
+}
+
+// TutorialSettings: how far the player is with it (tutorial.go).
+type TutorialSettings struct {
+	Done  []string `json:"done,omitempty"`  // the lessons that are finished
+	Offer bool     `json:"offer,omitempty"` // the main menu suggests it: a new player who hasn't answered yet
 }
 
 // Health bar modes.
@@ -148,6 +155,13 @@ func (s *Settings) normalize() {
 	if !slices.Contains(playerColorSets, s.Gameplay.PlayerColors) {
 		s.Gameplay.PlayerColors = d.Gameplay.PlayerColors
 	}
+	var done []string // in the lessons' order, once each
+	for i := range lessons {
+		if slices.Contains(s.Tutorial.Done, lessons[i].id) {
+			done = append(done, lessons[i].id)
+		}
+	}
+	s.Tutorial.Done = done
 	s.Online.Name = netplay.CleanName(s.Online.Name)
 	// Round-trip the keys through the action map: unknown names drop out,
 	// missing or invalid ones get their defaults.
