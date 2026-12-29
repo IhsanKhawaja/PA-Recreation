@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync/atomic"
@@ -112,6 +113,17 @@ func (p *designPreview) ask(want designKey, wait bool, prepare func() designWork
 	}
 	go run()
 	return r, ok
+}
+
+// shownStamps is what was placed on the planet on the screen, if it is body.
+func (p *designPreview) shownStamps(body int) planetspec.Stamps {
+	switch {
+	case !p.has || p.key.body != body:
+		return ""
+	case body == 0:
+		return p.key.home.spec.Stamps
+	}
+	return p.key.moon.Stamps
 }
 
 // drop forgets everything, the job under way included.
@@ -277,7 +289,7 @@ func (a *App) turnMenuPlanet(frame float64) {
 	if a.menu.design.backdrop {
 		speed = 0.12
 	}
-	if !a.menu.design.backdrop || !a.menu.design.still {
+	if !a.menu.design.backdrop || !a.menu.design.still && a.menu.design.tab != tabPlace {
 		a.cam.Orbit(frame*speed, 0)
 	}
 	if !a.menu.design.backdrop {
@@ -396,6 +408,12 @@ func (m *mainMenu) demoDesign(demo string) {
 		if demo == "designer-gas" {
 			body = 1
 		}
+	case "designer-place":
+		var err error
+		if s, err = planetspec.Load(os.Getenv("ORBITFALL_SYSTEM")); err != nil {
+			return
+		}
+		m.design.tab = tabPlace
 	case "designer-small":
 		s = planetspec.Spec{Name: "Pebble", Seed: 5, Radius: 300, Water: 0.2, Relief: 0.12, Metal: 20}.System()
 	case "setup-designed", "setup-systems":

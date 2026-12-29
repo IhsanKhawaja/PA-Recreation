@@ -55,6 +55,36 @@ func TestDesignerLayout(t *testing.T) {
 		d.sys.Add(d.sys.NewMoon(1))
 	}
 	seen := map[int]bool{}
+	d.look(0)
+	d.tab = tabPlace
+	for i, tool := range brushTools { // what the tools have of their own
+		d.brush.tool = tool.tool
+		d.show()
+		l := d.layout(1280, 800)
+		low := l.page
+		for j := dsTools; j < dsSave; j++ {
+			var r wRect
+			switch {
+			case !d.shown(j):
+				continue
+			case j < dsStyles:
+				r = d.tools[j-dsTools].R
+			case j < dsSliders:
+				r = d.styles[j-dsStyles].R
+			default:
+				r = d.slider[j-dsSliders].R
+			}
+			if r.Y < low || r.Y+r.H > l.status {
+				t.Errorf("tool %d: control %d is at %+v, over %v", i, j, r, low)
+			}
+			if j >= dsStyles && j < dsSliders {
+				if s := d.slider[slBrushLevel].R; d.shown(dsSliders+slBrushLevel) && s.Y+s.H > r.Y {
+					t.Errorf("tool %d: its slider covers button %d", i, j)
+				}
+			}
+		}
+	}
+	d.brush.tool = planetspec.Platform
 	for _, k := range designKinds {
 		for body := range 2 {
 			if body == 0 && k.Gas() {
@@ -75,6 +105,13 @@ func TestDesignerLayout(t *testing.T) {
 				}
 				for i, b := range d.tabs {
 					rects[dsTabs+i] = b.R
+				}
+				for i, b := range d.tools {
+					rects[dsTools+i] = b.R
+				}
+				d.show()
+				for i, b := range d.styles {
+					rects[dsStyles+i] = b.R
 				}
 				for i, s := range d.slider {
 					rects[dsSliders+i] = s.R
@@ -101,7 +138,7 @@ func TestDesignerLayout(t *testing.T) {
 						}
 					}
 				}
-				if l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
+				if tab != tabPlace && l.orbits.X < designPanelRight || l.orbits.X+l.orbits.W > 1280 || l.orbits.Y+l.orbits.H > 800 {
 					t.Errorf("the map is at %+v", l.orbits)
 				}
 				if l.panel.Y < 0 || l.panel.Y+l.panel.H > 800 {
@@ -142,7 +179,7 @@ func TestDesignerControls(t *testing.T) {
 		d.update(clickAt(d.bodies[body].R))
 		for i := range designSliders { // each slider moves its own number, to both ends
 			s := &designSliders[i]
-			if !showSlider(d, i) {
+			if i == slBrushSize || i == slBrushLevel || !showSlider(d, i) { // no numbers of a planet
 				continue
 			}
 			before, was := d.sys, s.get(d)
@@ -864,7 +901,7 @@ func TestDesignerMoons(t *testing.T) {
 	}
 	d.focus.Cur = dsSave
 	d.update(keys(wkBackTab))
-	if d.focus.Cur != dsSliders+slOrbit+1 {
+	if d.focus.Cur != dsStyles+styleCopies {
 		t.Errorf("Shift+Tab from Save went to %d", d.focus.Cur)
 	}
 }
