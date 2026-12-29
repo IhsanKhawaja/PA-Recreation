@@ -62,6 +62,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of four
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
+- **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
 - **A solar system designer** (Play > Design) with sliders for size, water, mountains, metal and the moons' orbits. It
   says whether everybody could start there, and saved systems also work online.
 - **Multiplayer** for up to four, by join code ([more below](#playing-with-others)).
@@ -109,7 +110,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Left-click an alert banner | Turn the camera to where it happened |
 | Tab or arrows, Enter | Main menu: choose and press a button |
-| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop) |
+| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Backspace,
@@ -297,6 +298,7 @@ go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF      # with tha
 | `internal/planetspec/` | Designed solar systems |
 | `internal/ai/` | The computer opponent: snapshot in, commands out |
 | `internal/client/` | Rendering, camera, input, interface and sound (the only package that imports raylib) |
+| `internal/lessons/` | The matches the tutorial is played in |
 | `internal/client/lookgen/` | Makes the models, textures and ground |
 | `internal/netplay/`, `netmatch/`, `connect/`, `nostr/`, `meet/` | Multiplayer: the shared clock and orders, the match, connections and join codes |
 | `internal/horde/` | The big battles of the speed test |

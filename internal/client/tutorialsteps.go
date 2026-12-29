@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"runtime"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -52,6 +53,14 @@ const (
 	farZoom          = 3.0
 )
 
+// homeHint helps on a MacBook, whose F keys do other things by themselves.
+func homeHint() string {
+	if runtime.GOOS == "darwin" {
+		return "Nothing happens? Hold the fn key as well."
+	}
+	return ""
+}
+
 var lessons = []lesson{
 	{id: "camera", title: "Look around", about: "Turn the planet, zoom, and save a view", minutes: 1,
 		end: "You can look anywhere now, and always find your way back.",
@@ -77,6 +86,7 @@ var lessons = []lesson{
 				}},
 			{title: "Find your commander",
 				why:  "One key always brings you back to your commander, wherever you are.",
+				hint: homeHint(),
 				done: func(v *lessonView) bool { return v.did[didHome] > 0 },
 				next: func(v *lessonView) move {
 					return move{text: "Press [commander].", do: gKey, key: v.keys.Key(ActCommander)}
@@ -102,7 +112,7 @@ var lessons = []lesson{
 				}},
 		}},
 
-	{id: "base", title: "Land and build", about: "Land your commander, then get metal and energy", minutes: 3,
+	{id: "base", title: "Land and build", about: "Land your commander, then get metal and energy", minutes: 2,
 		end: "Metal and energy keep coming in for as long as these stand. Every match starts like this.",
 		steps: []lessonStep{
 			{title: "Land your commander",
@@ -180,14 +190,15 @@ var lessons = []lesson{
 				next: func(v *lessonView) move { return v.help() }},
 		}},
 
-	{id: "army", title: "Lead an army", about: "Select, march, form a line and attack", minutes: 3,
+	{id: "army", title: "Lead an army", about: "Select, march, form a line and attack", minutes: 2,
 		end: "Attack-move is the order to remember: your army fights whatever it meets on the way.",
 		steps: []lessonStep{
 			{title: "Select your army",
 				why:  "A box around units selects them. It leaves buildings out, and builders when there are fighters in it.",
 				hint: "Double-click a unit to select every one of its kind that you can see.",
 				done: func(v *lessonView) bool {
-					return v.picked(v.fighters()) >= min(8, len(v.fighters())) && len(v.fighters()) > 0
+					_, most := v.crowd()
+					return most > 0 && v.picked(v.fighters()) >= min(8, most)
 				},
 				next: func(v *lessonView) move { return v.pickArmy() }},
 			{title: "March",
@@ -284,6 +295,12 @@ var lessons = []lesson{
 							return v.pick(u, "Click the lander.")
 						}
 					}
+					if s := v.unfinished(launcherDef); s != nil {
+						return v.finish(s)
+					}
+					if len(v.own(launcherDef)) == 0 {
+						return v.place(launcherDef, "Click open ground near your commander.")
+					}
 					return move{text: "Wait for the launcher to finish it.", do: gWait, at: v.unitsOf(launcherDef)}
 				}},
 			{title: "Go to the moon",
@@ -317,7 +334,7 @@ var lessons = []lesson{
 				next: func(v *lessonView) move { return v.claimMoon() }},
 		}},
 
-	{id: "match", title: "Win a match", about: "Build up, march out and destroy the enemy commander", minutes: 7,
+	{id: "match", title: "Win a match", about: "Build up, march out and destroy the enemy commander", minutes: 6,
 		end: "You won. You are ready for a real match.",
 		steps: []lessonStep{
 			{title: "Get metal",
@@ -396,6 +413,12 @@ func (v *lessonView) pick(u *protocol.UnitState, text string) move {
 		return move{text: text, do: gClick, at: at}
 	}
 	away := v.system || u.Body != v.focus
+	if b, ok := findBody(*v.curr, u.Body); ok && !away && u.Pos.Len() > 1.1*b.Radius { // in orbit: from close by it is over the camera's head
+		if v.dist < 2.9 {
+			return move{text: "Scroll back until you see it.", do: gZoomOut}
+		}
+		return move{text: "Turn the planet that way.", do: gPull, at: at}
+	}
 	if c := v.commander(); c != nil && c.Body == u.Body && (away || c.Pos.Norm().AngleTo(u.Pos.Norm()) < 0.3 && !v.inView(c)) {
 		return move{text: "Press [commander] to go back to your commander.", do: gKey, key: v.keys.Key(ActCommander)}
 	}
@@ -691,32 +714,46 @@ func (v *lessonView) help() move {
 	return move{text: "Right-click the factory.", do: gRightClick, at: v.unitsOf(factoryDef)[:1]}
 }
 
-// pickArmy selects the fighters.
-func (v *lessonView) pickArmy() move {
+// crowd is the fighter with the most others around it, and how many they are
+// with it: where the army is, when some of it is elsewhere.
+func (v *lessonView) crowd() (lead *protocol.UnitState, n int) {
 	fs := v.fighters()
-	if len(fs) == 0 {
-		return v.waitForArmy()
-	}
-	seen, far := 0, fs[0]
-	m := move{text: "Hold the left button and drag a box around your bots.", do: gBox}
 	for _, u := range fs {
-		if v.inView(u) {
-			seen++
-			m.at = append(m.at, pointer{kind: ptUnit, id: u.ID, body: u.Body, pos: u.Pos, r: v.catalog[u.Def].Radius})
-		} else {
-			far = u
+		k := 0
+		for _, o := range fs {
+			if o.Body == u.Body && v.over(u.Body, o.Pos, u.Pos) < 130 {
+				k++
+			}
+		}
+		if k > n {
+			lead, n = u, k
 		}
 	}
-	if seen*2 < len(fs) {
-		return v.pick(far, "")
+	return lead, n
+}
+
+// pickArmy selects the fighters, or most of them.
+func (v *lessonView) pickArmy() move {
+	lead, _ := v.crowd()
+	if lead == nil {
+		return v.waitForArmy()
+	}
+	if !v.inView(lead) {
+		return v.pick(lead, "")
+	}
+	m := move{text: "Hold the left button and drag a box around your bots.", do: gBox}
+	for _, u := range v.fighters() {
+		if v.inView(u) {
+			m.at = append(m.at, pointer{kind: ptUnit, id: u.ID, body: u.Body, pos: u.Pos, r: v.catalog[u.Def].Radius})
+		}
 	}
 	return m
 }
 
 // armyReady reports whether an army is selected that can go somewhere.
 func (v *lessonView) armyReady() (move, bool) {
-	fs := v.fighters()
-	if n := v.picked(fs); n > 0 && n >= min(4, len(fs)) {
+	_, most := v.crowd()
+	if n := v.picked(v.fighters()); n > 0 && n >= min(4, most) {
 		return move{}, true
 	}
 	return v.pickArmy(), false

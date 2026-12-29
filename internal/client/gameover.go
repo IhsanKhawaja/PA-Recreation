@@ -158,7 +158,7 @@ func (a *App) drawGameOver() {
 	center(faceBold, strings.ToUpper(b.title), bandY+20, 72, mixColor(b.col, rl.White, 0.25))
 	center(faceBody, b.sub, bandY+104, 22, rl.RayWhite)
 	drawKillTally(gameOverKills(a.curr), int32(mid), bandY+136, 20)
-	center(faceBody, gameOverHint(a.canRestart(), a.keys), bandY+166, 18, armorDim)
+	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.keys), bandY+166, 18, armorDim)
 }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap

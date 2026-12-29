@@ -148,7 +148,7 @@ func (a *App) lessonPlace(body protocol.BodyID, pos mathx.Vec3) (screenPt, bool)
 	s := rl.GetWorldToScreen(vec(p), a.camera3D())
 	w, h, edge := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()), px(24)
 	at := screenPt{float64(s.X), float64(s.Y)}
-	return at, at.X > edge && at.X < w-edge && at.Y > edge && at.Y < h-edge
+	return at, at.X > edge && at.X < w-edge && at.Y > px(108) && at.Y < h-edge // clear of the gauges
 }
 
 func (a *App) lessonAlpha() float64 { return a.acc * float64(max(a.cfg.TickRate, 1)) }
