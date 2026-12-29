@@ -213,7 +213,7 @@ func TestFollowerHealsWithLeader(t *testing.T) {
 		w.Step(nil)
 	}
 	each := fab.Def.BuildRate / fac.Def.Cost.Metal * fac.Def.MaxHealth * 2
-	if got := fac.Health - before; math.Abs(got-2*each) > 1 {
+	if got := fac.Health - before; got < 1.9*each || got > 2.1*each {
 		t.Errorf("healed %v in 2 s, want %v from two builders", got, 2*each)
 	}
 }
