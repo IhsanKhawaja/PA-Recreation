@@ -901,7 +901,7 @@ func TestDesignerMoons(t *testing.T) {
 	}
 	d.focus.Cur = dsSave
 	d.update(keys(wkBackTab))
-	if d.focus.Cur != dsStyles+styleCopies {
+	if d.focus.Cur != dsSliders+slBrushLevel {
 		t.Errorf("Shift+Tab from Save went to %d", d.focus.Cur)
 	}
 }

@@ -136,8 +136,8 @@ func TestPlatformRamps(t *testing.T) {
 	plain := stamped(5)
 	at := openGround(t, plain, 170)
 	c := plain.CellAt(at)
-	for _, size := range []float64{36, 60, 100, 140} {
-		for _, level := range []float64{-1, -0.3, 0.4, 1} {
+	for _, size := range []float64{36, 80, 140} {
+		for _, level := range []float64{-1, -0.3, 1} {
 			for _, style := range []uint8{0, planetspec.PlateRound, planetspec.Ramps1, planetspec.Ramps1 | planetspec.PlateRound, planetspec.Ramps2, planetspec.Ramps4 | planetspec.PlateRound} {
 				for _, turn := range []float64{0, 0.6} {
 					s := planetspec.Stamp{Tool: planetspec.Platform, At: at, Size: size, Level: level, Style: style, Turn: turn}

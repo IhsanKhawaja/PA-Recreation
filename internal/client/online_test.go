@@ -36,6 +36,33 @@ func TestMatchSettingsArriveWhole(t *testing.T) {
 	}
 }
 
+// The largest system there can be fits the message that tells the others.
+func TestLargestSystemTravels(t *testing.T) {
+	s := planetspec.Default().System()
+	for s.Add(s.NewMoon(999_999)) {
+	}
+	s = s.Settle(0)
+	for n := 1; n <= s.Bodies(); n++ {
+		*s.Body(n) = s.Body(n).Typical(planetspec.Volcano)
+		for i := range planetspec.MaxAllStamps / s.Bodies() {
+			s.Body(n).Stamps = s.Body(n).Stamps.With(planetspec.Stamp{Tool: planetspec.Hill, At: placeAt(float64(i), 0.3), Size: 99, Level: 0.77})
+		}
+	}
+	s = s.Settle(0)
+	st := defaultSetup()
+	st.Design, st.Designed = &s, true
+	b, err := encodeMatch(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) > 32<<10 { // netplay's maxSettings
+		t.Errorf("%d bytes", len(b))
+	}
+	if got, err := decodeMatch(b); err != nil || *got.System() != s {
+		t.Errorf("it arrived otherwise: %v", err)
+	}
+}
+
 // The settings come from somebody else's computer.
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
