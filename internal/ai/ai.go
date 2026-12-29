@@ -203,6 +203,13 @@ func isStrike(def protocol.DefID) bool {
 // The other satellites can fly there too, but the AI keeps them at home.
 func isLander(d *defs.Def) bool { return d != nil && d.CanTransfer && d.LandsAs != "" }
 
+// station reports whether d is a structure in orbit. The AI builds none and
+// takes no notice of anybody else's: they stand in nobody's way, no army can
+// reach them, and its satellites aim at the ground.
+func station(d *defs.Def) bool {
+	return d != nil && d.Kind == protocol.DefStructure && d.Layer == protocol.LayerOrbital
+}
+
 // role is what a combat unit is doing for the AI.
 type role uint8
 
@@ -421,7 +428,6 @@ type structure struct {
 	dir    mathx.Vec3
 	radius float64
 	built  float64
-	orbit  bool
 }
 
 // New returns an AI for player id on the body described by td.
@@ -469,7 +475,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
 	p.ghosts = p.ghosts[:0]
 	for _, g := range s.Ghosts { // sorted by ID
-		if g.Body == p.td.Body && !out(s, g.Owner) {
+		if g.Body == p.td.Body && !out(s, g.Owner) && !station(defs.Get(g.Def)) {
 			p.ghosts = append(p.ghosts, contact{def: g.Def, pos: g.Pos, layer: protocol.LayerLand, structure: true, owner: g.Owner})
 		}
 	}
@@ -507,7 +513,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		// Only the AI's own body counts: units on other bodies, and units
 		// in transit (Body 0, Pos in system coordinates), are neither
 		// threats, targets nor the AI's army (TestAIIgnoresOtherBodies).
-		if d == nil {
+		if d == nil || station(d) {
 			continue
 		}
 		if d.Teleporter && u.Owner == p.id {
@@ -518,7 +524,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 			continue
 		}
 		if d.Kind == protocol.DefStructure {
-			p.structs = append(p.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built, u.Layer == protocol.LayerOrbital})
+			p.structs = append(p.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
 		}
 		var dps float64
 		if u.Built >= 1 {
@@ -978,7 +984,7 @@ func (p *Player) placeTerrain() placement.Terrain {
 // placeStructs yields p.structs (by ID) as placement structures.
 func (p *Player) placeStructs(yield func(placement.Structure) bool) {
 	for _, s := range p.structs {
-		if !yield(placement.Structure{ID: s.id, Owner: s.owner, Def: s.def, Dir: s.dir, Radius: s.radius, Built: s.built, Orbit: s.orbit}) {
+		if !yield(placement.Structure{ID: s.id, Owner: s.owner, Def: s.def, Dir: s.dir, Radius: s.radius, Built: s.built}) {
 			return
 		}
 	}

@@ -114,7 +114,7 @@ func (e placeEnv) buildLine(info protocol.DefInfo, first buildSite, to mathx.Vec
 	}
 	for i := range out {
 		if s := &out[i]; s.OK && len(out) > 1 && slices.ContainsFunc(queued, func(q rules.Structure) bool {
-			return q.Dir.AngleTo(s.Pos.Norm())*e.td.Radius < q.Radius+info.Radius
+			return q.Orbit == (info.Layer == protocol.LayerOrbital) && q.Dir.AngleTo(s.Pos.Norm())*e.td.Radius < q.Radius+info.Radius
 		}) {
 			s.OK, s.Assist, s.Reason = false, false, "already in the queue"
 		}
@@ -167,7 +167,7 @@ func queuedSites(builders []protocol.EntityID, units []protocol.UnitState, body 
 			if o.Kind != protocol.OrderBuild || o.Body != body || o.Target != 0 {
 				continue
 			}
-			s := rules.Structure{Def: o.Def, Dir: o.Pos.Norm(), Radius: catalog[o.Def].Radius}
+			s := rules.Structure{Def: o.Def, Dir: o.Pos.Norm(), Radius: catalog[o.Def].Radius, Orbit: catalog[o.Def].Layer == protocol.LayerOrbital}
 			if !slices.Contains(out, s) { // several builders share a queue
 				out = append(out, s)
 			}

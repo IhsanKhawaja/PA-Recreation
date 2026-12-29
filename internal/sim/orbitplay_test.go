@@ -213,3 +213,33 @@ func TestSatellitesTransfer(t *testing.T) {
 		}
 	}
 }
+
+// Shift queues the flight behind what a satellite is doing.
+func TestTransferQueued(t *testing.T) {
+	w, _, at := orbitWorld(t)
+	sat := spawn(t, w, defs.OrbitalProbe, 1, at)
+	there := advanced(at, 60)
+	site := moonSite(t, w, false)
+	w.Step([]protocol.Command{
+		{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{sat.ID}, Body: 1, Pos: there},
+		{Player: 1, Kind: protocol.CmdTransfer, Units: []protocol.EntityID{sat.ID}, Body: MoonID, Pos: site, Append: true},
+	})
+	if sat.InTransit() || len(sat.Orders) != 2 {
+		t.Fatalf("it left at once, or lost an order: %+v", sat.Orders)
+	}
+	if q := findUnit(t, w, sat.ID).OrderQueue; len(q) != 2 || q[1].Kind != protocol.OrderTransfer || q[1].Body != MoonID {
+		t.Errorf("the snapshot says %+v", q)
+	}
+	for !sat.InTransit() && w.Tick() < 60*TickRate {
+		w.Step(nil)
+	}
+	if !sat.InTransit() {
+		t.Fatal("it never left")
+	}
+	for sat.InTransit() && w.Tick() < 300*TickRate {
+		w.Step(nil)
+	}
+	if sat.Body != MoonID || sat.Pos.Norm().AngleTo(site.Norm()) > 0.02 {
+		t.Errorf("it is on body %d", sat.Body)
+	}
+}

@@ -430,3 +430,26 @@ func orbitalScenario(t *testing.T, seed uint64) (bool, string) {
 	ok := strikeOwner == 2 && laserDone >= 0 && launcherStart >= laserDone && fighterOwner == 1
 	return ok, what
 }
+
+// Somebody's factory in orbit, right in the way, keeps no laser satellite from
+// the commander, and the army takes no notice of it either: nobody can hit it.
+func TestAIIgnoresStations(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	sc.addOrbital(2, 10, defs.OrbitalLaser, sc.at(40, 0), 0)
+	sc.addOrbital(1, 11, defs.OrbitalFactory, sc.at(60, 0), 0)
+	sc.addOrbital(1, 12, defs.OrbitalPlatform, sc.at(50, 10), 0)
+	aimed := false
+	for _, c := range army(p.Think(sc.snap(reaimEvery))) {
+		if c.Target == 11 || c.Target == 12 {
+			t.Errorf("an order against a structure in orbit: %+v", c)
+		}
+		aimed = aimed || c.Target == 1 && slices.Contains(c.Units, 10)
+	}
+	if !aimed {
+		t.Error("the laser satellite doesn't go for the commander")
+	}
+	if len(p.structs) > 0 && slices.ContainsFunc(p.structs, func(s structure) bool { return s.id == 11 }) || p.enemyOrbit > 0 {
+		t.Error("the AI counts what it can do nothing about")
+	}
+}

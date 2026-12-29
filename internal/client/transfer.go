@@ -39,12 +39,12 @@ func transferUnits(sel selection, units []protocol.UnitState, catalog map[protoc
 // transferCommand builds a CmdTransfer sending the selected transfer units
 // that are on other bodies to the planet-local point pos on body. ok is false
 // when there are none.
-func transferCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, pos mathx.Vec3) (protocol.Command, bool) {
+func transferCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, pos mathx.Vec3, appendIt bool) (protocol.Command, bool) {
 	ids := transferUnits(sel, units, catalog, body)
 	if len(ids) == 0 || body == 0 {
 		return protocol.Command{}, false
 	}
-	return protocol.Command{Player: player, Kind: protocol.CmdTransfer, Units: ids, Body: body, Pos: pos}, true
+	return protocol.Command{Player: player, Kind: protocol.CmdTransfer, Units: ids, Body: body, Pos: pos, Append: appendIt}, true
 }
 
 // inTransit counts the selected units currently flying between bodies.
@@ -97,7 +97,7 @@ func transferHint(sel selection, units []protocol.UnitState, catalog map[protoco
 			case carries:
 				return "right-click a land unit to pick it up"
 			}
-			return "transfer: Tab to another body, then right-click a land spot"
+			return "transfer: Tab to another body, then right-click where they should go"
 		}
 	}
 	return ""
@@ -113,12 +113,24 @@ const landSnapDist = 40.0
 type landing struct {
 	Pos     mathx.Vec3 // planet-local surface point the CmdTransfer names
 	OK      bool
+	Orbit   bool   // nobody comes down: they go into orbit above Pos
 	Snapped bool   // the cursor was on water and Pos is the nearest land cell
 	Reason  string // why not, when !OK
 }
 
+// lands reports whether any of the selected units comes down on the other body:
+// a lander, or a transport with somebody aboard. The rest stay in orbit there.
+func lands(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	any := false
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		d := catalog[u.Def]
+		any = any || d.CanTransfer && (d.Lands || u.Cargo != 0)
+	})
+	return any
+}
+
 // transferLanding mirrors the sim's landing check (sim/transfer.go landable:
-// the only transfer unit lands as a land unit, so the cell under the target
+// what lands is a land unit, so the cell under the target
 // must be land). A water cursor snaps to the nearest land cell within
 // landSnapDist, so the order isn't silently dropped.
 func (e placeEnv) transferLanding(cursor mathx.Vec3) landing {
@@ -157,6 +169,8 @@ func landingHint(l landing, n int) string {
 	switch {
 	case !l.OK:
 		return "can't land here: " + l.Reason
+	case l.Orbit:
+		return fmt.Sprintf("right-click: send %d into orbit here", n)
 	case l.Snapped:
 		return fmt.Sprintf("right-click: land %d on the nearest shore (water under cursor)", n)
 	}

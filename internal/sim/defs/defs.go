@@ -1278,7 +1278,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Carries: d.Carries, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,

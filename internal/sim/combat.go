@@ -230,9 +230,9 @@ type combatEntry struct {
 type combatGrid struct {
 	entries   []combatEntry
 	maxRadius float64
-	maxAlt    float64 // highest Unit.Alt: air units are indexed at the ground point under them
-	alert     float64 // farthest a mobile unit joins a fight from (alertNear)
-	guards    []*Unit // fighters on guard, in ID order (callFighters)
+	maxAlt    float64                            // highest Unit.Alt: air units are indexed at the ground point under them
+	alert     [protocol.LayerOrbital + 1]float64 // farthest a mobile unit joins a fight from (alertNear)
+	guards    []*Unit                            // fighters on guard, in ID order (callFighters)
 }
 
 func combatCellOf(p mathx.Vec3) (x, y, z int32) {
@@ -243,7 +243,7 @@ func combatCellOf(p mathx.Vec3) (x, y, z int32) {
 func (w *World) buildCombatGrid() {
 	g := &w.cgrid
 	g.entries, g.guards = g.entries[:0], g.guards[:0]
-	g.maxRadius, g.maxAlt, g.alert = 0, 0, 0
+	g.maxRadius, g.maxAlt, g.alert = 0, 0, [protocol.LayerOrbital + 1]float64{}
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			continue
@@ -253,7 +253,7 @@ func (w *World) buildCombatGrid() {
 		g.maxRadius = math.Max(g.maxRadius, u.Def.Radius)
 		g.maxAlt = math.Max(g.maxAlt, u.Alt)
 		if u.Def.Speed > 0 {
-			g.alert = math.Max(g.alert, alertReach(u.Def))
+			g.alert[u.Layer] = math.Max(g.alert[u.Layer], alertReach(u.Def))
 		}
 		if u.onGuard() {
 			g.guards = append(g.guards, u)
@@ -727,10 +727,13 @@ func alertReach(d *defs.Def) float64 {
 // alertNear alerts the friendly units that can engage around victim v.
 func (w *World) alertNear(v, at *Unit) {
 	g := &w.cgrid
-	n := int32(math.Ceil((g.alert + g.maxRadius) / combatCell))
 	from := v.rangePos()
 	cx, cy, cz := combatCellOf(from)
-	for _, layer := range [...]protocol.Layer{protocol.LayerLand, protocol.LayerNaval, protocol.LayerAir} {
+	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
+		if g.alert[layer] == 0 {
+			continue // nobody there who could help
+		}
+		n := int32(math.Ceil((g.alert[layer] + g.maxRadius) / combatCell))
 		j := 0
 		for dx := -n; dx <= n; dx++ {
 			for dy := -n; dy <= n; dy++ {

@@ -30,7 +30,7 @@ func TestTransferCommand(t *testing.T) {
 	units, catalog := transferFixture()
 	sel := selection{1, 2, 3, 4, 5}
 	pos := mathx.V3(0, 250, 0)
-	cmd, ok := transferCommand(1, sel, units, catalog, 2, pos)
+	cmd, ok := transferCommand(1, sel, units, catalog, 2, pos, false)
 	if !ok || cmd.Kind != protocol.CmdTransfer || cmd.Body != 2 || cmd.Pos != pos || cmd.Player != 1 {
 		t.Fatalf("got %+v ok=%v", cmd, ok)
 	}
@@ -38,10 +38,10 @@ func TestTransferCommand(t *testing.T) {
 		t.Fatalf("units %v, want [1 5]", cmd.Units)
 	}
 	// Clicking the landers' own body is a plain move: no transfer.
-	if _, ok := transferCommand(1, selection{1, 5}, units, catalog, 1, pos); ok {
+	if _, ok := transferCommand(1, selection{1, 5}, units, catalog, 1, pos, false); ok {
 		t.Fatal("transfer to the units' own body")
 	}
-	if _, ok := transferCommand(1, selection{2}, units, catalog, 2, pos); ok {
+	if _, ok := transferCommand(1, selection{2}, units, catalog, 2, pos, false); ok {
 		t.Fatal("transfer for a unit that cannot transfer")
 	}
 }
@@ -93,5 +93,23 @@ func TestTransferLanding(t *testing.T) {
 	}
 	if h := landingHint(landing{Reason: "landers can't land on water"}, 1); !strings.Contains(h, "can't land") {
 		t.Errorf("refused hint %q", h)
+	}
+}
+
+// Only what comes down needs ground: satellites and empty transports go
+// anywhere, landers and loaded transports don't.
+func TestLands(t *testing.T) {
+	cat := map[protocol.DefID]protocol.DefInfo{"lander": {CanTransfer: true, Lands: true}, "transport": {CanTransfer: true, Carries: 10}, "radar": {CanTransfer: true}, "tank": {}}
+	units := []protocol.UnitState{{ID: 1, Def: "lander"}, {ID: 2, Def: "transport"}, {ID: 3, Def: "transport", Cargo: 9}, {ID: 4, Def: "radar"}, {ID: 5, Def: "tank"}}
+	for _, c := range []struct {
+		sel  selection
+		want bool
+	}{{selection{1}, true}, {selection{2}, false}, {selection{3}, true}, {selection{4, 5}, false}, {selection{1, 4}, true}} {
+		if got := lands(c.sel, units, cat); got != c.want {
+			t.Errorf("%v: %v, want %v", c.sel, got, c.want)
+		}
+	}
+	if h := landingHint(landing{OK: true, Orbit: true}, 3); !strings.Contains(h, "orbit") {
+		t.Errorf("hint %q", h)
 	}
 }

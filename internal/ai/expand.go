@@ -87,7 +87,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 		return
 	}
 	if d.Kind == protocol.DefStructure {
-		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built, u.Layer == protocol.LayerOrbital})
+		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
 	}
 	o.observeTroop(u, d, p.id)
 	if u.Owner != p.id {
@@ -116,8 +116,8 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 // AI sees nothing there once its builder is gone, and must not send the next
 // one to the turret that killed it.
 func (p *Player) observeOtherGhost(g protocol.GhostState) {
-	if o, d := p.outpost(g.Body), defs.Get(g.Def); o != nil && d != nil {
-		o.structs = append(o.structs, structure{g.ID, g.Def, g.Owner, g.Pos.Norm(), d.Radius, g.Built, d.Layer == protocol.LayerOrbital})
+	if o, d := p.outpost(g.Body), defs.Get(g.Def); o != nil && d != nil && !station(d) {
+		o.structs = append(o.structs, structure{g.ID, g.Def, g.Owner, g.Pos.Norm(), d.Radius, g.Built})
 	}
 }
 
