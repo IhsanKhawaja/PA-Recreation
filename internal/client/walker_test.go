@@ -341,3 +341,33 @@ func TestOnFactoryFloor(t *testing.T) {
 		}
 	}
 }
+
+// From far away a tank still lies on the slope, but nothing works out its springs.
+func TestSmallOnScreen(t *testing.T) {
+	tank := *defInfo(defs.VehicleTank)
+	at := mathx.V3(0, 500, 0)
+	v := makeView(protocol.UnitState{ID: 1, Def: tank.ID, Body: 1, Pos: at, Built: 1, Health: 1, MaxHealth: 1}, tank, at, at, mathx.V3(0, 0, 1))
+	n := mathx.V3(0.3, 1, 0).Norm()
+	slope := func(dir mathx.Vec3, _ *int32) (mathx.Vec3, mathx.Vec3, bool) {
+		return dir.Scale(at.Dot(n) / dir.Dot(n)), n, true
+	}
+	for _, c := range []struct {
+		away  float64
+		rocks bool
+	}{{100, true}, {5000, false}} {
+		s := &animState{ground: func(protocol.BodyID) surfaceNearFunc { return slope }, cam: at.Add(mathx.V3(0, c.away, 0))}
+		var w []unitView
+		for i := range 40 {
+			w = []unitView{v}
+			w[0].speed = float64(i)
+			w[0].vel = mathx.V3(0, 0, float64(i))
+			s.update(w, 1.0/60)
+		}
+		if w[0].xform.Y.Norm().Dot(at.Norm()) > 0.99 {
+			t.Errorf("from %v away it stands level on a slope", c.away)
+		}
+		if rocks := s.units[0].ride.pitch != 0; rocks != c.rocks {
+			t.Errorf("from %v away: on its springs %v, want %v", c.away, rocks, c.rocks)
+		}
+	}
+}

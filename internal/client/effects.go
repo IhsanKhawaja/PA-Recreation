@@ -24,6 +24,7 @@ const (
 	effTracks
 	effMachines
 	effFalling
+	effLeaving
 	effFarMotion
 
 	// Effects.
@@ -40,6 +41,7 @@ const (
 	effDebris
 	effMarks
 	effRings
+	effHolograms
 
 	// The picture.
 	effShadows
@@ -89,7 +91,8 @@ var effectInfos = [numEffects]effectInfo{
 	effTracks:    {"tracks", "Moving tracks and wheels", "", tabAnimation, offOn, 1, 1, QualityLow},
 	effMachines:  {"machines", "Moving parts on buildings", "radars, arms and cranes", tabAnimation, offOn, 1, 1, QualityClassic},
 	effFalling:   {"falling_trees", "Falling trees", "Off: they are gone at once", tabAnimation, offOn, 1, 1, QualityLow},
-	effFarMotion: {"far_motion", "Animate far units", "", tabAnimation, []string{"Near only", "Medium", "All"}, 1, 2, QualityClassic},
+	effLeaving:   {"leaving", "Units leave their factory", "Off: they appear outside", tabAnimation, offOn, 1, 1, QualityClassic},
+	effFarMotion: {"far_motion", "Animate far units", "feet and suspension of small ones too", tabAnimation, []string{"Near only", "Medium", "All"}, 1, 2, QualityClassic},
 
 	effParticles: {"particles", "Particles", "smoke, fire, sparks, dust", tabEffects, []string{"Few", "Some", "Many", "Extra"}, 1, 2, QualityLow},
 	effSmoke:     {"smoke", "Smoke close by", "thick smoke costs the most", tabEffects, []string{"Thin", "Medium", "Thick"}, 2, 2, QualityLow},
@@ -104,6 +107,7 @@ var effectInfos = [numEffects]effectInfo{
 	effDebris:    {"debris", "Flying debris", "", tabEffects, offOn, 1, 1, QualityLow},
 	effMarks:     {"scorch", "Burn marks", "", tabEffects, offOn, 1, 1, QualityLow},
 	effRings:     {"rings", "Dust rings", "shockwaves that do damage always show", tabEffects, offOn, 1, 1, QualityLow},
+	effHolograms: {"holograms", "Holograms in factories", "the unit in the works", tabEffects, offOn, 1, 1, QualityClassic},
 
 	effShadows:    {"shadows", "Shadows", "Basic: only near the middle", tabGraphics, offToAll, 1, 2, QualityLow},
 	effShadowSize: {"shadow_size", "Shadow sharpness", "", tabGraphics, []string{"Soft", "Normal", "Sharp"}, 1, 1, QualityHigh},
@@ -277,6 +281,10 @@ func (l *effectLevels) lamps() int { return [3]int{0, 4, maxLamps}[min(l[effLigh
 
 // stillPx is the size on screen, in pixels, below which units don't move their parts.
 func (l *effectLevels) stillPx() float64 { return [3]float64{26, 11, 0}[min(l[effFarMotion], 2)] }
+
+// finePx is the size below which feet only swing and hulls only follow the slope:
+// nobody can see more.
+func (l *effectLevels) finePx() float64 { return [3]float64{60, 36, 20}[min(l[effFarMotion], 2)] }
 
 // shadowSize is the side of a shadow map in texels.
 func (l *effectLevels) shadowSize() int32 {

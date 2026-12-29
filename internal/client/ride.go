@@ -16,6 +16,7 @@ const (
 	contactZ   = 0.75  // and this far ahead and behind
 	steepest   = 0.75  // height the ground may rise over the distance to a corner: more is a wall, not a slope
 	leanTau    = 0.1   // seconds a vehicle takes to settle on new ground
+	feelEvery  = 0.025 // seconds between two looks at the ground under it
 	hoverTau   = 0.3   // a hovercraft
 	rockFreq   = 8.0   // rad/s its springs swing at
 	rockDamp   = 0.38  // 1 = they don't overshoot
@@ -39,6 +40,12 @@ type rider struct {
 	accel         float64
 	rolled        [2]float64 // ground that went by under the right and the left side, radii
 	still         bool       // it lies as it will: nothing to work out until it moves
+
+	// The ground it last felt, and how many seconds ago: it need not feel it in
+	// every frame, for it takes leanTau to settle on it.
+	want  mathx.Vec3
+	under float64
+	since float64
 }
 
 // lieOn is how a vehicle of radius r at p lies on the ground: its up, and how far
@@ -90,15 +97,20 @@ func (d *rider) step(v *unitView, at mathx.Vec3, ground surfaceNearFunc, hint *i
 	case ground == nil || float && v.state.Layer == protocol.LayerNaval:
 	case d.on && d.still && !moves:
 		want, lift = d.normal, d.lift
+	case d.on && d.since+dt < feelEvery && d.want != (mathx.Vec3{}):
+		want, lift = d.want, d.under
+		d.since += dt
 	default:
 		want, lift = lieOn(at, right, up, fwd, r, ground, hint, far)
+		d.want, d.under, d.since = want, lift, 0
 	}
 	tau := leanTau
 	if float {
 		tau = hoverTau
 	}
 	if !d.on || dt <= 0 && d.normal == (mathx.Vec3{}) {
-		*d = rider{on: true, normal: want, lift: lift, rolled: d.rolled}
+		*d = rider{on: true, normal: want, lift: lift, rolled: d.rolled, want: d.want, under: d.under,
+			since: feelEvery * unitPhase(v.state.ID)} // not all in the same frame
 	} else if dt > 0 {
 		k := 1 - math.Exp(-dt/tau)
 		d.normal, d.lift = d.normal.Lerp(want, k).Norm(), d.lift+(lift-d.lift)*k
@@ -142,6 +154,11 @@ func (d *rider) rock(along, turn, gun float64, fired bool, power float64, float 
 	}
 	spring(&d.pitch, &d.vPitch, pitch)
 	spring(&d.roll, &d.vRoll, roll)
+}
+
+// settle stops the hull on its springs, once it is too small on screen to see it.
+func (d *rider) settle(along float64) {
+	d.pitch, d.roll, d.vPitch, d.vRoll, d.accel, d.along = 0, 0, 0, 0, 0, along
 }
 
 // turnTracks counts the ground that goes by under each side: a tank that turns

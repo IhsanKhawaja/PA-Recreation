@@ -373,7 +373,7 @@ func strideOf(v *unitView) (*stride, *lookgen.Walk) {
 
 // closePx is how large a unit is on screen, in pixels, from which the ground is
 // looked up under each of its corners, on a window of ordinary height.
-const closePx = 26
+const closePx = 40
 
 // trackHalf is how far a vehicle's tracks are from its middle, in radii.
 const trackHalf = 0.66
@@ -387,8 +387,9 @@ func (a *unitAnim) leaveGround() {
 }
 
 // touchDown brings v and the ground together for this frame: vehicles lie on it,
-// feet stand on it.
-func (s *animState) touchDown(a *unitAnim, v *unitView, dt float64) {
+// feet stand on it. px is how large v is on screen: small ones only follow the
+// slope, or swing their legs.
+func (s *animState) touchDown(a *unitAnim, v *unitView, px, dt float64) {
 	if v.state.Built < 1 || v.model == nil || v.state.Body == 0 || v.info.Kind == protocol.DefStructure || v.info.Layer != protocol.LayerLand {
 		a.leaveGround()
 		return
@@ -417,7 +418,7 @@ func (s *animState) touchDown(a *unitAnim, v *unitView, dt float64) {
 	}
 	switch motion {
 	case motionVehicle, motionHover:
-		far := effects[effTilt] < effFull || modelPx(v.radius, v.center.Dist(s.cam), 800, 45) < closePx
+		far := effects[effTilt] < effFull || px < closePx
 		if !effects.on(effTilt) {
 			ground = nil
 		}
@@ -425,13 +426,17 @@ func (s *animState) touchDown(a *unitAnim, v *unitView, dt float64) {
 		a.ride.step(v, at, ground, &s.hint, far, dt)
 		a.hint = s.hint
 		v.slope = a.ride.normal
+		if px < s.fine {
+			a.ride.settle(along)
+			return
+		}
 		if !effects.on(effSprings) {
 			along, turn = 0, 0
 		}
 		a.ride.rock(along, turn, a.aim[0].yaw, a.fired == 0 && effects.on(effKick), kick(&v.info), motion == motionHover, dt)
 	case motionWalker, motionSpider:
 		st, walks := strideOf(v)
-		if st == nil || walks != nil && !effects.on(effLegs) { // or its legs only swing
+		if st == nil || walks != nil && (px < s.fine || !effects.on(effLegs)) { // or its legs only swing
 			a.leaveGround()
 			return
 		}

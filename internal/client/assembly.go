@@ -115,7 +115,7 @@ func (a *App) noteLeaving(prev, curr protocol.Snapshot) {
 			continue
 		}
 		info := a.catalog[u.Def]
-		if info.Kind != protocol.DefUnit {
+		if info.Kind != protocol.DefUnit || !effects.on(effLeaving) {
 			continue
 		}
 		if f := madeAt(u, prev.Units, a.catalog); f != nil {
@@ -341,7 +341,7 @@ func (a *App) onFloor(l *leaver, site, at mathx.Vec3) mathx.Vec3 {
 // in, and how much of it is there. ok is false for nothing.
 func (a *App) making(v *unitView) (info protocol.DefInfo, frame affine, ok bool) {
 	s := &v.state
-	if s.Making == "" || v.made <= 0 || s.Built < 1 || s.Ammo > 0 {
+	if !effects.on(effHolograms) || s.Making == "" || v.made <= 0 || s.Built < 1 || s.Ammo > 0 {
 		return info, frame, false
 	}
 	for i := range a.leavers {

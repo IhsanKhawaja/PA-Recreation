@@ -662,6 +662,7 @@ type animState struct {
 	surface surfaceNearFunc
 	hint    int32
 	cam     mathx.Vec3
+	fine    float64 // effectLevels.finePx
 }
 
 // reset forgets every unit (a restart).
@@ -747,6 +748,7 @@ func (s *animState) update(views []unitView, dt float64) {
 		s.poses = make([]animPose, len(views)+len(views)/4)
 	}
 	still := effects.stillPx()
+	s.fine = effects.finePx()
 	j, k := 0, 0
 	for i := range views {
 		v := &views[i]
@@ -767,8 +769,9 @@ func (s *animState) update(views []unitView, dt float64) {
 			a.fired += dt
 		}
 		a.step(v, dt)
-		v.still = modelPx(v.radius, v.center.Dist(s.cam), 800, 45) < still
-		s.touchDown(&a, v, dt)
+		px := modelPx(v.radius, v.center.Dist(s.cam), 800, 45)
+		v.still = px < still
+		s.touchDown(&a, v, px, dt)
 		a.stepAim(v, views, dt)
 		s.next = append(s.next, a)
 		v.pose = &s.poses[i]
