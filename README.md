@@ -99,6 +99,9 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | W (an advanced fabricator selected) | Its titan |
 | C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |
+| Comma, then left-press and drag | Builders: heal every damaged unit and building in the circle, for the metal and energy that building that much would cost. Right click on a damaged building heals that one |
+| Right click a unit with builders selected | They follow it, heal it and help it build |
+| P with builders selected | On patrol they heal, finish and reclaim whatever they pass |
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | S | Stop |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
@@ -118,7 +121,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Backspace,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, D, Backspace,
 Delete, Enter, Tab, F1, arrows, W for Repeat; not the number keys) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low

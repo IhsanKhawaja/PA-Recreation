@@ -71,6 +71,10 @@ type Unit struct {
 	// reclaiming is the wreck it took metal from this tick (wreck.go), like
 	// building an output of the tick, not hashed.
 	reclaiming protocol.EntityID
+
+	// mending is what its repair order heals this tick (repair.go). Hashed:
+	// updateFollow reads it before the next tick sets it.
+	mending protocol.EntityID
 }
 
 // OrderKind is what a unit has been told to do.
@@ -92,6 +96,7 @@ const (
 	OrderTeleport             // walk into own teleporter Target; the orders behind it are for where that leads (teleport.go)
 	OrderLoad                 // transports: pick up own unit Target (transport.go)
 	OrderUnload               // transports: set down what is aboard at Pos
+	OrderRepair               // heal own unit or structure Target, or everything damaged in the circle (Pos, Radius) (repair.go); Leg counts walks that fell short
 )
 
 // Order is one entry in a unit's order list. Plain data.
@@ -115,6 +120,8 @@ type Order struct {
 	Facing mathx.Vec3
 
 	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go), or a fighter's OrderAttackMove back to its post (intercept.go)
+
+	Auto bool // an OrderRepair or OrderReclaim that a builder on patrol took on by itself: it lets a patient go that moves away, and a wreck when the metal storage is full (repair.go)
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).
@@ -338,6 +345,8 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		w.orderUnload(u, c)
 	case protocol.CmdReclaim:
 		w.applyReclaim(u, c) // wreck.go
+	case protocol.CmdRepair:
+		w.applyRepair(u, c) // repair.go
 	case protocol.CmdSpecial:
 		w.orderSpecial(u, c) // special.go
 	case protocol.CmdPatrol:

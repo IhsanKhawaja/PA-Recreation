@@ -260,7 +260,8 @@ const assistReachMargin = FollowResume + 2
 // Nothing about the assist is stored: the follow order stays as given, and
 // the follower goes back to its slot as soon as t stops building.
 func (w *World) followAssist(u, t *Unit) (site *Unit, factory bool) {
-	if t.building == 0 || u.Built < 1 || u.Def.BuildRate <= 0 {
+	if t.building == 0 || t.mending != 0 || u.Built < 1 || // what it heals is repairBuild's
+		u.Def.BuildRate <= 0 {
 		return nil, false
 	}
 	s := w.Unit(t.building)

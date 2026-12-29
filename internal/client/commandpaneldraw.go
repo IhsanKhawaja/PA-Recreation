@@ -82,6 +82,8 @@ func modeColor(m orderMode) rl.Color {
 		return orderPatrolColor
 	case modeReclaim:
 		return orderReclaimColor
+	case modeRepair:
+		return orderRepairColor
 	case modeSpecial:
 		return orderSpecialColor
 	}
@@ -104,7 +106,7 @@ func (a *App) modeClick(mouse screenPt, shift bool) {
 	}
 	body, pos := a.hover.planet.body, a.hover.local
 	switch m := in.mode(); m {
-	case modePatrol, modeReclaim:
+	case modePatrol, modeReclaim, modeRepair:
 		in.patrol = patrolDrag{on: true, body: body, center: pos, start: mouse}
 	case modeMove, modeAttack:
 		tgt := rightClickTarget{ground: true, body: body, pos: pos}
@@ -194,6 +196,8 @@ func (a *App) givePatrol(body protocol.BodyID, center mathx.Vec3, radius float64
 	give := patrolCommand
 	if in.reclaimMode { // R6: the same circle, for the builders
 		give = reclaimCommand
+	} else if in.repairMode {
+		give = repairCommand
 	}
 	if cmd, ok := give(localPlayer, in.sel, a.curr.Units, a.catalog, body, center, radius, shift); ok {
 		a.pending = append(a.pending, cmd)

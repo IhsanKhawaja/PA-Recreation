@@ -1786,3 +1786,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One staged raid (`-demo-stage aircover`, by day and with `-demo-stage-night`) showed the aircraft and the night, before and after, on all three qualities. A scripted hand on a real pointer tried the alerts and the tooltip.
 - **What went wrong:** The first moonlight was as bright as an overcast day. Less of it, blue, and with the ground's colors paled, reads as night. The night had been set by eye on the models, which are bright; grass came out nearly black, at 28% of its brightness by day on the screen, and is at 64% now (High).
 - **How I steered / corrected the agent:** Ihsan, for the night: do everything short of a major visual overhaul. Heights, ranges and hits are the same as before, and the camera is untouched.
+
+## 2026-12-29 03:10 — Repair, the biggest gap to Titans
+- **Session/branch:** sim/repair (cloud thread)
+- **What was built:** Orbitfall was compared with Titans, rule by rule; what a player would miss first is that nothing could ever be repaired. Now builders heal units and buildings: a circle (comma), a right click on a damaged building, whatever they follow, and what they pass on patrol, where they finish sites and take wrecks too. The computer opponent heals its commander.
+- **What worked:** A repair is one more kind of build job, so the economy, the beams and the throttling came for free, and the numbers fall out of the rule that a full repair costs a new unit.
+- **What went wrong:** No source gives Titans' repair speed; it is worked out from the cost. Matches between computers got a little longer (mean 17.1 minutes against 16.3), and all 40 still end.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

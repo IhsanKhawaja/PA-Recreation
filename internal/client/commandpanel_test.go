@@ -34,7 +34,7 @@ func TestCommandPanelRects(t *testing.T) {
 // The panel shows each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P", "C", "D", "S"}
+	want := []string{"Q", "A", "P", "C", ",", "D", "S"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -252,7 +252,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Uber Cannon Stop "}, {selection{2, 4}, "Move Attack Patrol Stop Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Stop "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop "}, {selection{2, 4}, "Move Attack Patrol Stop Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}
@@ -264,6 +264,14 @@ func TestReclaimCommands(t *testing.T) {
 	}
 	if _, ok := reclaimCommand(1, selection{2}, units, cat, 1, spot, 40, false); ok {
 		t.Error("a tank can't reclaim")
+	}
+	if c, ok := repairCommand(1, selection{2, 3}, units, cat, 1, spot, 40, false); !ok || c.Kind != protocol.CmdRepair || len(c.Units) != 1 || c.Units[0] != 3 || c.Radius != 40 {
+		t.Errorf("repair: %+v, %v", c, ok)
+	}
+	hurt := protocol.UnitState{ID: 9, Def: defs.BotFactory, Owner: 1, Body: 1, Built: 1, Health: 10, MaxHealth: 6000}
+	if kind, cmds := rightClickCommands(1, selection{3}, units, cat, rightClickTarget{unit: &hurt, ground: true, body: 1, pos: spot}, false, false); kind != rcRepair || len(cmds) != 2 ||
+		cmds[0].Kind != protocol.CmdRepair || cmds[0].Target != 9 || cmds[1].Kind != protocol.CmdAssist || !cmds[1].Append {
+		t.Errorf("right click on a damaged factory: %v %+v", kind, cmds)
 	}
 	tgt := rightClickTarget{wreck: 99, ground: true, body: 1, pos: spot}
 	kind, cmds := rightClickCommands(1, selection{2, 3}, units, cat, tgt, false, false)

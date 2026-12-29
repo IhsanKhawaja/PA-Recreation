@@ -115,7 +115,7 @@ func (w *World) updateSpecial(u *Unit) bool {
 	walking := len(u.Orders) > 1 && u.Orders[0].Approach && u.Orders[1].Kind == OrderSpecial
 	if !walking && (len(u.Orders) == 0 || u.Orders[0].Kind != OrderSpecial) {
 		c.tried = false
-		if len(u.Orders) > 0 && u.Orders[0].Approach && (len(u.Orders) < 2 || u.Orders[1].Kind != OrderReclaim) { // its target died on the way (removeDead)
+		if len(u.Orders) > 0 && u.Orders[0].Approach && (len(u.Orders) < 2 || u.Orders[1].Kind != OrderReclaim && u.Orders[1].Kind != OrderRepair) { // its target died on the way (removeDead)
 			u.popOrder()
 		}
 		return false

@@ -365,18 +365,24 @@ type Player struct {
 	// can be attacked by ID.
 
 	// Rebuilt by observe on every Think.
-	tick         uint64
-	alive        bool
-	structs      []structure // all structures on the AI's body, any owner, by ID
-	builders     []protocol.UnitState
-	commander    protocol.EntityID
-	factories    []protocol.UnitState
-	fabs         int // finished + queued fabricators
-	fabsReady    int // finished fabricators
-	mine         map[protocol.DefID]int
-	enemies      []contact // enemy units and structures on the AI's body, by ID
-	ghosts       []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
-	turrets      []contact // the AI's own finished armed structures, by ID
+	tick      uint64
+	alive     bool
+	structs   []structure // all structures on the AI's body, any owner, by ID
+	builders  []protocol.UnitState
+	commander protocol.EntityID
+	factories []protocol.UnitState
+	fabs      int // finished + queued fabricators
+	fabsReady int // finished fabricators
+	mine      map[protocol.DefID]int
+	enemies   []contact // enemy units and structures on the AI's body, by ID
+	ghosts    []contact // enemy structures out of view on the AI's body, where they were last seen (G8), by ID
+	turrets   []contact // the AI's own finished armed structures, by ID
+
+	hurt     []patient            // own buildings that need healing (mend.go)
+	kingPos  mathx.Vec3           // where it is
+	kingLeft float64              // its share of its health
+	menders  []protocol.UnitState // builders told to heal it
+
 	enemyCmdr    contact
 	haveEnemy    bool
 	seeCmdr      bool
@@ -463,6 +469,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		}
 	}
 	p.turrets = p.turrets[:0]
+	p.hurt, p.menders, p.kingLeft = p.hurt[:0], p.menders[:0], 1
 	p.fabs, p.advFabs = 0, 0
 	p.fabsReady = 0
 	clear(p.mine)
@@ -529,12 +536,14 @@ func (p *Player) observe(s protocol.Snapshot) {
 			continue
 		}
 		p.mine[u.Def]++
+		p.noteHurt(u, d)
 		if u.Built < 1 {
 			p.enrgSoon += d.Production.Energy
 		}
 		switch {
 		case u.Def == defs.Commander:
 			commander = u
+			p.kingPos, p.kingLeft = u.Pos, u.Health/u.MaxHealth
 			p.sortBuilder(u)
 		case d.Kind == protocol.DefStructure:
 			if dps > 0 {
@@ -728,12 +737,17 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 		p.hadFab = true
 	}
 	p.breakOffSalvage()
+	p.breakOffMending()
 	for _, b := range p.builders {
 		leash := spotRadius
 		if b.ID == p.commander && p.hadFab {
 			// Fabricators take the far spots; the commander stays home,
 			// even after they die (new ones get queued).
 			leash = commanderLeash
+		}
+		if cmd, ok := p.mend(&b, false); ok {
+			cmds = append(cmds, cmd)
+			continue
 		}
 		if cmd, ok := p.salvage(&b, false); ok {
 			cmds = append(cmds, cmd)
@@ -762,6 +776,8 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 		}
 		if !ok {
 			if cmd, ok := p.salvage(&b, true); ok {
+				cmds = append(cmds, cmd)
+			} else if cmd, ok := p.mend(&b, true); ok {
 				cmds = append(cmds, cmd)
 			}
 			continue

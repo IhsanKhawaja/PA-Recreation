@@ -34,7 +34,7 @@ func pulseOf(c protocol.Command) (clickPulse, bool) {
 	kind := map[protocol.CommandKind]protocol.OrderKind{
 		protocol.CmdMove: protocol.OrderMove, protocol.CmdAttackMove: protocol.OrderAttackMove, protocol.CmdAttack: protocol.OrderAttack,
 		protocol.CmdFollow: protocol.OrderFollow, protocol.CmdAssist: protocol.OrderAssist, protocol.CmdPatrol: protocol.OrderPatrol,
-		protocol.CmdSpecial: protocol.OrderSpecial, protocol.CmdReclaim: protocol.OrderReclaim,
+		protocol.CmdSpecial: protocol.OrderSpecial, protocol.CmdReclaim: protocol.OrderReclaim, protocol.CmdRepair: protocol.OrderRepair,
 		protocol.CmdTeleport: protocol.OrderTeleport, protocol.CmdLink: protocol.OrderTeleport,
 		protocol.CmdLoad: protocol.OrderLoad, protocol.CmdUnload: protocol.OrderUnload,
 	}

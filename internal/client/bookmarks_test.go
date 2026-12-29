@@ -193,7 +193,7 @@ func TestUpright(t *testing.T) {
 // An order mode given with shift stays armed for as long as shift is down.
 func TestQueuedModeEndsWithShift(t *testing.T) {
 	var in inputState
-	for _, m := range []orderMode{modeMove, modeAttack, modePatrol, modeReclaim, modeSpecial} {
+	for _, m := range []orderMode{modeMove, modeAttack, modePatrol, modeReclaim, modeRepair, modeSpecial} {
 		in.setMode(m)
 		in.shiftUp()
 		if in.mode() != m {

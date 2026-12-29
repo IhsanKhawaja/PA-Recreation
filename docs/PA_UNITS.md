@@ -718,3 +718,12 @@ the wreckage's value over time, then the wreckage disappears. Reclaim respects t
 - Commander torpedoes (its anti-air is in since 2026-12-28).
 - T2 factories and advanced fabricators.
 - Orbital layer units (Astraeus, Avenger, Hermes, Orbital Launcher).
+
+### Repair (2026-12-29)
+
+| What | Value | Source |
+|---|---|---|
+| Cost of a full repair | the metal of a new one, and the energy to build it | https://forums.planetaryannihilation.com/goto/post?id=1114565 |
+| Speed | as fast as building it | worked out from the cost: no source gives health per second |
+| Commander | 25,000 metal | its listed cost, https://palobby.com/units/unit/imperial_delta |
+| Builders on patrol | heal, assist and reclaim what they pass; no wrecks while the metal storage is full | https://planetaryannihilation.com/?p=1531 |

@@ -737,3 +737,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Lines of buildings**: drag farther than one building. Blocked spots are left out, extractors take the metal spots along the way, Shift queues.
     - [ ] Follow-up: the AI doesn't turn its buildings.
     - [ ] Follow-up: several builders all follow the whole line; they could share it out.
+
+- **Closer to Planetary Annihilation: Titans** (Ihsan, 2026-12-29: "work towards making it as 1 : 1 as you can"; merged overnight on his word).
+  - [x] **TT-1: repair** 👁 🔒 (`CmdRepair`, `OrderRepair`). Builders heal units and buildings, one or a circle (comma or the Repair button),
+    beside a unit they follow, and on patrol, where they also finish sites and take wrecks. It costs what building that much would.
+    `-demo-stage repair`.
+    - [ ] Follow-up (TT-1): the AI's army goes home to die; it could be healed there.

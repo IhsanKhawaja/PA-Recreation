@@ -25,6 +25,7 @@ type inputState struct {
 	specialMode bool         // D / Uber Cannon button (R3): the next click fires the special weapon there
 	patrol      patrolDrag   // the patrol or reclaim circle being dragged (G14, R6)
 	reclaimMode bool         // C / Reclaim button (R6): the next ground press-and-drag is a circle to reclaim
+	repairMode  bool         // comma / Repair button: ... or to repair (repair.go)
 	cmdButtons  []cmdButton  // the command panel's buttons for this selection
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	cmdPod      screenRect   // the plate they stand on
@@ -79,6 +80,8 @@ func (in *inputState) mode() orderMode {
 		return modePatrol
 	case in.reclaimMode:
 		return modeReclaim
+	case in.repairMode:
+		return modeRepair
 	case in.specialMode:
 		return modeSpecial
 	case in.moveMode:
@@ -96,6 +99,7 @@ func (in *inputState) setMode(m orderMode) {
 		in.placing, in.placeShown = "", false
 	}
 	in.moveMode, in.attackMode, in.patrolMode, in.reclaimMode, in.specialMode = m == modeMove, m == modeAttack, m == modePatrol, m == modeReclaim, m == modeSpecial
+	in.repairMode = m == modeRepair
 	in.patrol, in.queued = patrolDrag{}, false
 }
 
@@ -339,7 +343,7 @@ func (a *App) handleInput(alpha float64) {
 		case overUI:
 		case in.placing != "":
 			in.placing = ""
-		case in.patrolMode, in.reclaimMode:
+		case in.patrolMode, in.reclaimMode, in.repairMode:
 			if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
 				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
 			}
@@ -416,6 +420,8 @@ func (a *App) doAction(act action, shift bool) {
 		in.setMode(a.armed(modePatrol))
 	case actReclaim:
 		in.setMode(a.armed(modeReclaim))
+	case actRepair:
+		in.setMode(a.armed(modeRepair))
 	case actSpecial:
 		in.setMode(a.armed(modeSpecial))
 	case actRepeat:
@@ -545,7 +551,9 @@ func (a *App) drawSelectionOverlay() {
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
-		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && assistable(h, a.catalog) {
+		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && heals(&h, a.catalog) {
+			shadowText(faceBody, "right-click: repair", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
+		} else if h.Owner == localPlayer && assistable(h, a.catalog) {
 			shadowText(faceBody, "right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
 		}
 	}

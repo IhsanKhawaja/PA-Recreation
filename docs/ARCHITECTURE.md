@@ -272,8 +272,14 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Snapshot.Wrecks` is one list per viewer, made anew when something changes and **shared between snapshots**, so
   thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt and
   fallen (`client/wrecks.go`). The AI's idle builders salvage near them (`ai/salvage.go`).
+- **Repair** (`repair.go`): `CmdRepair` names one own unit or building, or a circle (nearest first). `updateRepair` walks
+  the builder there with an `Approach` move and sets `Unit.mending`; `collectBuilds` turns that into a `BuildJob` with
+  `Repair` set, so healing is paid for and throttled like building (`Def.RepairCost`). A builder that follows a unit heals
+  it, or what that one heals (`repairBuild`). A builder on patrol takes on what is within 1.5 build ranges of it
+  (`patrolWork`): the damaged first, then construction sites, then wrecks. The AI heals its commander, and its buildings when it has
+  nothing to build (`ai/mend.go`).
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
-  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateReclaim` (wreck.go, R6) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
+  `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateReclaim` (wreck.go, R6) → `updateRepair` (repair.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
   `updateProjectiles` (projectile.go, C1) → `updateBlasts` (special.go, R3) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → `updateShotRates` (special.go, R4) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and

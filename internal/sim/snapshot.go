@@ -200,6 +200,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderTeleport:   protocol.OrderTeleport,
 	OrderLoad:       protocol.OrderLoad,
 	OrderUnload:     protocol.OrderUnload,
+	OrderRepair:     protocol.OrderRepair,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.
@@ -231,8 +232,13 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 			continue // G14: the patrol order behind it shows the circle
 		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
-		if o.Kind == OrderPatrol || o.Kind == OrderReclaim {
+		if o.Kind == OrderPatrol || o.Kind == OrderReclaim || o.Kind == OrderRepair {
 			st.Radius = o.Radius
+		}
+		if o.Kind == OrderRepair && o.Radius > 0 { // the circle, not who is being healed in it
+			st.Target = 0
+			dst = append(dst, st)
+			continue
 		}
 		if o.Kind == OrderReclaim { // its target is a wreck, which stays where it is
 			st.Target = 0
@@ -411,7 +417,13 @@ func (w *World) Hash() uint64 {
 			if o.Approach {
 				u64(1)
 			}
+			if o.Auto {
+				u64(2)
+			}
 			face(o.Facing)
+		}
+		if u.mending != 0 {
+			u64(uint64(u.mending))
 		}
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		line := uint64(len(u.Queue))<<32 | uint64(u.Ammo)

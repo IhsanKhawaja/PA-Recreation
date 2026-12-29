@@ -247,6 +247,10 @@ func (w *World) collectBuilds() []BuildJob {
 			jobs = append(jobs, j)
 			continue
 		}
+		if j, ok := w.repairBuild(u); ok {
+			jobs = append(jobs, j)
+			continue
+		}
 		if u.Def.Kind == protocol.DefStructure {
 			if d := u.producing(); d != nil {
 				jobs = append(jobs, BuildJob{Builder: u.ID, Owner: u.Owner,
@@ -289,6 +293,13 @@ func (w *World) updateConstruction() {
 	}
 	for _, j := range w.builds {
 		p := float64(j.Req.Progress * j.Factor * TickDT)
+		if j.Repair {
+			if t := w.Unit(j.Target); t != nil {
+				t.Health = min(t.Def.MaxHealth, t.Health+float64(p*t.Def.MaxHealth))
+				w.markBuilding(j.Builder, t.ID, p)
+			}
+			continue
+		}
 		if j.Target != 0 && !j.Assist {
 			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
 				grow(t, p)
