@@ -257,11 +257,8 @@ func (a *App) drawSaves(sw, sh int32) {
 	switch {
 	case l.busy != nil:
 		a.drawCatchUp(sw, sh, k)
-	case l.note != "":
-		p := panel
-		p.H += 80 * k
-		a.drawNotice(p, l.note, designBad, "")
 	case row >= 0:
+		l.note = ""
 		m := l.at(row)
 		if key < 2 {
 			a.useSaved(m, key)
@@ -277,6 +274,10 @@ func (a *App) drawSaves(sw, sh int32) {
 		page := l.page
 		a.openSaves()
 		a.menu.saves.page = min(page, a.menu.saves.pages()-1)
+	case l.note != "":
+		p := panel
+		p.H += 80 * k
+		a.drawNotice(p, l.note, designBad, "")
 	}
 }
 
@@ -329,10 +330,10 @@ func (m *savedMatch) words(now time.Time) (title, about, result string) {
 	}
 	about += " on " + place
 	switch {
+	case m.Over && len(m.Players) == 0 && st.Spectate():
+		result = "Over"
 	case m.Over && m.Won:
 		result = "Won"
-	case m.Over && st.Spectate():
-		result = "Over"
 	case m.Over:
 		result = "Lost"
 	default:

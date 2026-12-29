@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sync/atomic"
+	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -64,6 +65,7 @@ func goOn(s Sim, td []protocol.TerrainData, st GameSetup, r *recording) *catchUp
 	c := &catchUp{terrain: td, setup: st, done: make(chan error, 1)}
 	turns, sums, until, hash := r.turns, r.sums, r.about.Ticks, r.about.Hash
 	r.turns, r.sums, r.about.Ticks = nil, nil, 0
+	r.about.At = time.Now() // a match of its own from here: the one it came from may have gone on, and is kept too
 	c.sim = recorded{s, r}
 	go func() {
 		for tick := uint64(0); tick < until && !c.stop.Load(); tick++ {
