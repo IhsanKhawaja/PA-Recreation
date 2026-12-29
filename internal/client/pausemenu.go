@@ -373,7 +373,7 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 		d, _ := defOf(o)
 		names = append(names, d.label)
 	}
-	if k := keys.Key(a); isLetter(k) && a != ActConfirm { // which only acts where no menu does
+	if k := keys.Key(a); isLetter(k) && a != ActConfirm && a != ActIdleBuilders { // which only act where no menu has the letter
 		letter := keyRune(k)
 		for _, d := range catalog {
 			if a == ActRepeat && !factoryBuilds(d.ID, catalog) { // it only acts on factories, and their menus come first

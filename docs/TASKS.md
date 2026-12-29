@@ -704,7 +704,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 
 - **Controls** (Ihsan, 2026-12-28: "Fix those 4 for now", with camera shortcuts and unit groups).
   - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.
-    - [ ] Follow-up: one unit out of turn while repeating (PA: Ctrl + click puts it first and leaves it out of the loop).
+    - [x] Follow-up: one unit out of turn while repeating (PA: Ctrl + click puts it first and leaves it out of the loop).
   - [x] An order given with Shift no longer leaves attack-move (or move, patrol, reclaim, Uber Cannon) armed after Shift comes up.
   - [x] 👁 ~~The camera stops at the poles with north up.~~ Taken back (Ihsan, 2026-12-29: he never wanted that). The camera is free, with no setting; F1: back to the commander.
   - [x] Builders on their way to a metal spot stop when it turns out to be the enemy's, with an alert. A spot remembered as taken can't be ordered.
@@ -743,3 +743,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     beside a unit they follow, and on patrol, where they also finish sites and take wrecks. It costs what building that much would.
     `-demo-stage repair`.
     - [ ] Follow-up (TT-1): the AI's army goes home to die; it could be healed there.
+  - [x] **TT-2: selecting from the keyboard** (`client/armykeys.go`), on Titans' keys: idle fabricators, commander, factories, the army or
+    its land, air and sea part. And **one unit out of turn** 🔒 (`CmdQueueFirst`): Ctrl + click in a factory's panel.

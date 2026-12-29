@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -114,4 +115,49 @@ func findState(s protocol.Snapshot, id protocol.EntityID) protocol.UnitState {
 		}
 	}
 	return protocol.UnitState{}
+}
+
+// What is ordered out of turn comes right after the unit in production, in the
+// order given, and doesn't go round with a repeated queue.
+func TestQueueFirst(t *testing.T) {
+	w := New(DefaultConfig())
+	allLand(w)
+	f := factoryFor(t, w, defs.BotFactory)
+	first := func(d protocol.DefID, n int) {
+		w.Step([]protocol.Command{{Player: f.Owner, Kind: protocol.CmdQueueFirst, Units: []protocol.EntityID{f.ID}, Def: d, Count: n}})
+	}
+	w.Step([]protocol.Command{{Player: f.Owner, Kind: protocol.CmdRepeat, Units: []protocol.EntityID{f.ID}, Count: 1}})
+	queue(w, f, defs.BotRaider, 1, false)
+	queue(w, f, defs.BotHeavy, 1, false)
+	w.Step(nil)
+	first(defs.BotFabricator, 1)
+	first(defs.BotAA, 2)
+	if want := []protocol.DefID{defs.BotRaider, defs.BotFabricator, defs.BotAA, defs.BotAA, defs.BotHeavy}; !equalIDs(f.Queue, want) {
+		t.Fatalf("queue %v, want %v", f.Queue, want)
+	}
+	queue(w, f, defs.BotAA, 1, true) // takes the second one back
+	if want := []protocol.DefID{defs.BotRaider, defs.BotFabricator, defs.BotAA, defs.BotHeavy}; !equalIDs(f.Queue, want) {
+		t.Fatalf("after taking one back: %v, want %v", f.Queue, want)
+	}
+	w.Players[f.Owner-1].Metal.Stored = 1e5
+	if !stepUntil(w, 120*TickRate, func() bool { return len(f.Queue) == 2 }) {
+		t.Fatalf("queue %v: what came out of turn should be gone", f.Queue)
+	}
+	for range 60 * TickRate {
+		w.Step(nil)
+		if slices.Contains(f.Queue, defs.BotFabricator) || slices.Contains(f.Queue, defs.BotAA) {
+			t.Fatalf("it went round: %v", f.Queue)
+		}
+	}
+	if f.once != 0 || f.onceIn {
+		t.Errorf("left over: %d %v", f.once, f.onceIn)
+	}
+	// Into an empty queue.
+	w.Step([]protocol.Command{{Player: f.Owner, Kind: protocol.CmdStop, Units: []protocol.EntityID{f.ID}}})
+	queue(w, f, defs.BotRaider, 9, true)
+	queue(w, f, defs.BotHeavy, 9, true)
+	first(defs.BotFabricator, 1)
+	if !stepUntil(w, 30*TickRate, func() bool { return len(f.Queue) == 0 }) {
+		t.Errorf("queue %v, want it built once", f.Queue)
+	}
 }

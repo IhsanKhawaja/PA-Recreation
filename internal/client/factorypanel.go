@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -73,7 +74,7 @@ func factoryHeader(name string, factories, queued int, fronts []factoryFront, re
 		return append(lines, "ready: "+ready, "click/key +1  right-click row -1")
 	}
 	return append(lines,
-		"click/key +1  shift +5  right-click row -1",
+		"click/key +1  shift +5  "+strings.ToLower(controlName())+" first  right-click -1",
 		"right-click map: rally  factory: clear",
 	)
 }

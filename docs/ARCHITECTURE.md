@@ -163,7 +163,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (T10) goes to mobile builders and targets an own structure on the same body: unfinished → an `OrderBuild` with
   `Target` already set (it joins that build), finished factory → an `OrderAssist`. `CmdSetRally` (T10) goes to
   structures that build units (finished or not) and sets `Unit.Rally`; zero `Pos` clears it. `CmdRepeat` goes to the same: with
-  it on, what a factory finishes goes to the back of its queue again (PA's continuous build).
+  it on, what a factory finishes goes to the back of its queue again (PA's continuous build). `CmdQueueFirst` puts units behind the
+  one in production (`Unit.once`, `onceIn`); they don't go round.
   `CmdFollow` (P1) gives a mobile unit an `OrderFollow` on another own unit on the same body (follow.go).
   `CmdDeleteStructures` (P1) sets an own structure's health to 0 with no killer; `applyCommands` then runs
   `removeDead` at once, so a deleted construction site can't grow back this tick. No refund; it counts in `Lost`.

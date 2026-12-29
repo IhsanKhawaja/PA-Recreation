@@ -38,15 +38,16 @@ const (
 	ActCamRight
 	ActCamUp
 	ActCamDown
-	ActDelete    // delete the selected own structures (asks first, G9)
-	ActDeleteAlt // second key for ActDelete (an action has one key)
-	ActMove      // the next click on the ground is a move (G14 command panel)
-	ActPatrol    // the next press-and-drag on the ground is a patrol (G14)
-	ActSpecial   // the next click fires the special weapon there (R3)
-	ActReclaim   // the next press-and-drag on the ground is a circle to reclaim (R6)
-	ActRepeat    // the selected factories build their queue over and over, or stop doing so
-	ActRepair    // the next press-and-drag on the ground is a circle to repair
-	ActCommander // the camera goes back to the commander, as at the start of a match
+	ActDelete       // delete the selected own structures (asks first, G9)
+	ActDeleteAlt    // second key for ActDelete (an action has one key)
+	ActMove         // the next click on the ground is a move (G14 command panel)
+	ActPatrol       // the next press-and-drag on the ground is a patrol (G14)
+	ActSpecial      // the next click fires the special weapon there (R3)
+	ActReclaim      // the next press-and-drag on the ground is a circle to reclaim (R6)
+	ActRepeat       // the selected factories build their queue over and over, or stop doing so
+	ActRepair       // the next press-and-drag on the ground is a circle to repair
+	ActCommander    // the camera goes back to the commander, as at the start of a match
+	ActIdleBuilders // select the idle fabricators (armykeys.go)
 	numActions
 )
 
@@ -71,6 +72,7 @@ var actionDefs = []actionDef{
 	{ActReclaim, "reclaim", "Reclaim", rl.KeyC, false},
 	{ActRepair, "repair", "Repair", rl.KeyComma, false},
 	{ActSpecial, "special", "Uber Cannon", rl.KeyD, false},
+	{ActIdleBuilders, "idle_builders", "Select idle fabricators", rl.KeyF, false},
 	{ActRepeat, "repeat", "Repeat factory queue", rl.KeyW, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},
