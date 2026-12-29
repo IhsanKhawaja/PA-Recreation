@@ -1366,6 +1366,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 			cyl(colGlow, v(0, 0.9, 0), 0.335, 0.05),
 		},
 		pair(box(colTeam, v(0.6, 0.32, 0), v(0.5, 0.5, 0.2))),
+		pair(box(colBuild, v(0.52, 0.28, 0.52), v(0.2, 0.14, 0.2))),
 		[]modelPart{box(colTeam, v(0, 0.32, 0.6), v(0.2, 0.5, 0.5)), box(colTeam, v(0, 0.32, -0.6), v(0.2, 0.5, 0.5))},
 	),
 
