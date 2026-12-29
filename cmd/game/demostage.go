@@ -24,9 +24,14 @@ var stageFlag = flag.String("demo-stage", "", "staged combat scene, with -ai=fal
 
 var (
 	paradeFlag = flag.String("demo-parade", "commander", "with -demo-stage parade: the def IDs to show, separated by commas")
+	stageNight = flag.Bool("demo-stage-night", false, "with -demo-stage: the scene lies on the night side")
 	paradeTurn = flag.Float64("demo-parade-turn", 15, "with -demo-stage parade: degrees the camera stands to the left of straight ahead (180: from behind)")
 	paradeTilt = flag.Float64("demo-parade-tilt", 0, "with -demo-stage parade: how many degrees the camera looks down, 0 = from low down")
 )
+
+// stageView is the ground a scene wants under the player's camera; nil for the
+// scenes with a camera of their own.
+var stageView *mathx.Vec3
 
 // stage places things around the middle of an open stretch of ground: x to
 // the right, z away from the camera's side, in world units.
@@ -125,6 +130,24 @@ var stages = []struct {
 		client.StageCam[1] = client.StageCam[1].Scale(1.09) // up, where the bombers are
 		s.order(protocol.CmdAttackMove, s.enemy, 0, 0, ids...)
 		s.play(0.6)
+	}},
+	// Bombers over a pack of Lobbers and fighters that come to its help, seen
+	// with the player's own camera: -dist says from how near.
+	{"aircover", func(s *stage) {
+		for i := range 20 {
+			s.put(defs.BotHeavy, s.me, float64(i%5)*12-24, float64(i/5)*12-18, 0, -90)
+		}
+		for i := range 5 {
+			s.put(defs.AirFighter, s.me, float64(i)*13-150, -215, 0, 0)
+		}
+		var planes []protocol.EntityID
+		for i := range 4 {
+			planes = append(planes, s.put(defs.AirBomber, s.enemy, 90+float64(i)*16, 150+float64(i%2)*14, 0, 0))
+		}
+		s.w.Player(s.enemy).Energy.Stored = 45000
+		stageView = &s.up
+		s.order(protocol.CmdAttackMove, s.enemy, 0, 0, planes...)
+		s.play(1.2)
 	}},
 	// A radar and two artillery turrets shelling a column they can't see (R5).
 	{"outpost", func(s *stage) {
@@ -648,6 +671,9 @@ func stageAt(w *sim.World, game client.Sim, i int, at, toward mathx.Vec3) {
 	up := at.Norm()
 	r, _, f := client.LookFrame(up, toward)
 	sun := r.Scale(-0.55).Add(up.Scale(0.62)).Add(f.Scale(-0.35)).Norm()
+	if *stageNight {
+		sun = up.Scale(-0.8).Add(r.Scale(0.5)).Add(f.Scale(0.33)).Norm()
+	}
 	client.LookSunDir = &sun
 	stages[i].run(&stage{w: w, game: game, up: up, r: r, f: f, me: w.Players[0].ID, enemy: w.Players[1].ID})
 }

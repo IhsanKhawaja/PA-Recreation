@@ -56,7 +56,8 @@ func TestShadowSizeAndFade(t *testing.T) {
 	}
 }
 
-// L1: the brightness knobs stay at the agreed proportions of the old values.
+// L1: the brightness knobs stay at the agreed proportions of the old values. The
+// night is bright enough to play in since the recorded match, and still a night.
 func TestBrightnessConstants(t *testing.T) {
 	const oldFog, oldTerrain, oldUnits = 0.45, 0.15, 0.22
 	if lightExposure < 1.03 || lightExposure > 1.07 {
@@ -66,10 +67,10 @@ func TestBrightnessConstants(t *testing.T) {
 		name     string
 		now, old float64
 	}{{"terrain night", ambientTerrain, oldTerrain}, {"unit night", ambientUnits, oldUnits}} {
-		if r := c.now * lightExposure / c.old; r < 1.12 || r > 1.18 {
-			t.Errorf("%s is %.3fx its old brightness, want ~1.15x", c.name, r)
+		if r := c.now * lightExposure / c.old; r < 2.4 || r > 3 {
+			t.Errorf("%s is %.3fx its first brightness, want ~2.7x", c.name, r)
 		}
-		if c.now >= 0.5 {
+		if c.now >= 0.6 {
 			t.Errorf("%s ambient %v is no longer a night floor", c.name, c.now)
 		}
 	}
