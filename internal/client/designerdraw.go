@@ -247,8 +247,8 @@ func wrapText(s string, fits func(string) bool) []string {
 
 // dragPlanet turns the planet with the left button beside the panel.
 func (a *App) dragPlanet(panel wRect) {
-	m := rl.GetMousePosition()
-	if !rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonPressed(rl.MouseButtonLeft) || panel.contains(m.X, m.Y) || a.menu.design.saved.Open {
+	m := mouseAt()
+	if !mouseDown(rl.MouseButtonLeft) || mousePressed(rl.MouseButtonLeft) || panel.contains(m.X, m.Y) || a.menu.design.saved.Open {
 		return
 	}
 	for i := range a.menu.design.slider {
@@ -256,7 +256,7 @@ func (a *App) dragPlanet(panel wRect) {
 			return
 		}
 	}
-	v := rl.GetMouseDelta()
+	v := mouseMoved()
 	a.cam.Orbit(-float64(v.X)*0.006, 0)
 	c := a.cam
 	if c.Orbit(0, float64(v.Y)*0.006); c.Up.Y > 0.25 { // never over the poles

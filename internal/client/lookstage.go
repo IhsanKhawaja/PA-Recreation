@@ -262,10 +262,14 @@ func (a *App) offFilm() bool {
 
 // drawCursor is the mouse for recordings, which otherwise don't show it.
 func (a *App) drawCursor() {
+	if a.pl != nil {
+		a.drawPlayCursor()
+		return
+	}
 	if a.cfg.RecordDir == "" || a.cfg.RecordTicks == nil || a.lookCam != nil {
 		return
 	}
-	m := rl.GetMousePosition()
+	m := mouseAt()
 	at := func(x, y float32) rl.Vector2 { return rl.Vector2{X: m.X + x, Y: m.Y + y} }
 	rl.DrawTriangle(at(-2, -4), at(-2, 23), at(18, 15), rl.Black)
 	rl.DrawTriangle(at(0, 0), at(0, 18), at(13, 13), rl.White)

@@ -345,7 +345,7 @@ func wBorderFor(focused bool) rl.Color {
 }
 
 func wHot(r wRect) bool {
-	m := rl.GetMousePosition()
+	m := mouseAt()
 	return r.contains(m.X, m.Y)
 }
 
@@ -440,17 +440,17 @@ func drawDropdownList(d *Dropdown) {
 
 // readWInput gathers this frame's mouse and keys from raylib.
 func readWInput() wInput {
-	m := rl.GetMousePosition()
+	m := mouseAt()
 	in := wInput{
 		MouseX: m.X, MouseY: m.Y,
-		Down:     rl.IsMouseButtonDown(rl.MouseButtonLeft),
-		Pressed:  rl.IsMouseButtonPressed(rl.MouseButtonLeft),
-		Released: rl.IsMouseButtonReleased(rl.MouseButtonLeft),
-		Wheel:    rl.GetMouseWheelMove(),
+		Down:     mouseDown(rl.MouseButtonLeft),
+		Pressed:  mousePressed(rl.MouseButtonLeft),
+		Released: mouseReleased(rl.MouseButtonLeft),
+		Wheel:    wheelMoved(),
 	}
 	add := func(wk wKey, keys ...int32) {
 		for _, k := range keys {
-			if rl.IsKeyPressed(k) || rl.IsKeyPressedRepeat(k) {
+			if keyPressed(k) || keyRepeat(k) {
 				in.Keys = append(in.Keys, wk)
 				return
 			}
@@ -460,11 +460,11 @@ func readWInput() wInput {
 	add(wkRight, rl.KeyRight)
 	add(wkUp, rl.KeyUp)
 	add(wkDown, rl.KeyDown)
-	if rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeyKpEnter) || rl.IsKeyPressed(rl.KeySpace) {
+	if keyPressed(rl.KeyEnter) || keyPressed(rl.KeyKpEnter) || keyPressed(rl.KeySpace) {
 		in.Keys = append(in.Keys, wkEnter)
 	}
-	if rl.IsKeyPressed(rl.KeyTab) {
-		if rl.IsKeyDown(rl.KeyLeftShift) || rl.IsKeyDown(rl.KeyRightShift) {
+	if keyPressed(rl.KeyTab) {
+		if keyDown(rl.KeyLeftShift) || keyDown(rl.KeyRightShift) {
 			in.Keys = append(in.Keys, wkBackTab)
 		} else {
 			in.Keys = append(in.Keys, wkTab)

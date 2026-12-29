@@ -187,8 +187,8 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64)
 
 	left, right, up, down := in.left, in.right, in.up, in.down
 	if in.mouse {
-		if rl.IsMouseButtonDown(rl.MouseButtonMiddle) {
-			d := rl.GetMouseDelta()
+		if mouseDown(rl.MouseButtonMiddle) {
+			d := mouseMoved()
 			if in.pan { // CAM3: ~1 world unit per pixel at the target depth
 				k := c.Dist * 2 * math.Tan(22.5*math.Pi/180) / float64(rl.GetScreenHeight())
 				dragCamera(c, float64(d.X), float64(d.Y), k, true)
@@ -215,7 +215,7 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64)
 	if down {
 		c.Orbit(0, key)
 	}
-	if w := float64(rl.GetMouseWheelMove()); in.mouse && w != 0 {
+	if w := float64(wheelMoved()); in.mouse && w != 0 {
 		if in.invertZoom {
 			w = -w
 		}

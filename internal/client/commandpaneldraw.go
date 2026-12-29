@@ -159,7 +159,7 @@ func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {
 	if a.hover.ok && a.hover.planet.body == p.body {
 		p.radius = patrolRadius(p.center, a.hover.local, a.bodyRadius(p.body))
 	}
-	if rl.IsMouseButtonDown(rl.MouseButtonLeft) || demoPatrol.mode != "" {
+	if mouseDown(rl.MouseButtonLeft) || demoPatrol.mode != "" {
 		return // the -demo-patrol screenshot holds its drag
 	}
 	a.givePatrol(p.body, p.center, patrolDragRadius(p.radius, p.start.dist(mouse)), shift)

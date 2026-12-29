@@ -106,6 +106,18 @@ func (a *App) initAudio() {
 	au.master, au.musicV = audioLevels(set)
 	rl.SetMasterVolume(au.master)
 	rl.SetSoundVolume(au.music, au.musicV)
+	sounds, limits := soundTable()
+	for i, s := range sounds {
+		snd := loadSound(s)
+		au.sfx[i] = sfx{voices: []rl.Sound{snd}, limit: rateLimiter{max: limits[i], window: 0.1}}
+		for range sfxVoices - 1 {
+			au.sfx[i].voices = append(au.sfx[i].voices, rl.LoadSoundAlias(snd))
+		}
+	}
+}
+
+// soundTable is every sound and how often it may start in a tenth of a second.
+func soundTable() ([sfxCount][]float64, [sfxCount]int) {
 	sounds := [sfxCount][]float64{
 		sfxBoom:     synthExplosion(0.9, 2),
 		sfxPlaced:   synthTone(0.15, 300, 450, 18, 0.1, 3),
@@ -122,13 +134,7 @@ func (a *App) initAudio() {
 	for id, v := range shotVoices {
 		sounds[id], limits[id] = synthShot(v, uint32(id)+7), 2
 	}
-	for i, s := range sounds {
-		snd := loadSound(s)
-		au.sfx[i] = sfx{voices: []rl.Sound{snd}, limit: rateLimiter{max: limits[i], window: 0.1}}
-		for range sfxVoices - 1 {
-			au.sfx[i].voices = append(au.sfx[i].voices, rl.LoadSoundAlias(snd))
-		}
-	}
+	return sounds, limits
 }
 
 func (a *App) closeAudio() {
@@ -150,6 +156,10 @@ func (a *App) closeAudio() {
 // updateAudio advances the clock and keeps the music looping.
 func (a *App) updateAudio(frame float64) {
 	au := &a.audio
+	if a.pl != nil {
+		au.clock += frame
+		return
+	}
 	if !au.ok {
 		return
 	}
@@ -163,11 +173,15 @@ func (a *App) updateAudio(frame float64) {
 // play plays a sound at gain (0..1), if its rate limit allows.
 func (a *App) play(id sfxID, gain float64) {
 	au := &a.audio
-	if !au.ok || gain < 0.02 {
+	if !au.ok && a.pl == nil || gain < 0.02 {
 		return
 	}
 	s := &au.sfx[id]
 	if !s.limit.allow(au.clock) {
+		return
+	}
+	if a.pl != nil {
+		a.pl.heard(id, audioSFX*a.settings.Audio.Effects*gain)
 		return
 	}
 	v := s.voices[s.next]
@@ -188,7 +202,7 @@ func (l *snapshotSounds) hear(id sfxID, gain float64, pos, cam mathx.Vec3, radiu
 
 // audioSnapshot triggers sounds from the difference between two snapshots.
 func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
-	if !a.audio.ok {
+	if !a.audio.ok && a.pl == nil {
 		return
 	}
 	var loud snapshotSounds

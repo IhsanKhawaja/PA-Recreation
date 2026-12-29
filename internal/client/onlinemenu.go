@@ -168,7 +168,7 @@ func (a *App) onlineTyping() {
 			a.settings.Online.Name = name // saved, and made one that can be, when it is used
 		}
 	case ouWhere:
-		if rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeyKpEnter) {
+		if keyPressed(rl.KeyEnter) || keyPressed(rl.KeyKpEnter) {
 			a.menu.action = maJoin
 		}
 		u.where = typed(u.where, 60, addressRune)
@@ -186,8 +186,8 @@ func (a *App) onlineTyping() {
 
 // pastePressed is Ctrl+V, or Cmd+V on a Mac.
 func pastePressed() bool {
-	hold := rl.IsKeyDown(rl.KeyLeftControl) || rl.IsKeyDown(rl.KeyRightControl) || rl.IsKeyDown(rl.KeyLeftSuper) || rl.IsKeyDown(rl.KeyRightSuper)
-	return hold && rl.IsKeyPressed(rl.KeyV)
+	hold := keyDown(rl.KeyLeftControl) || keyDown(rl.KeyRightControl) || keyDown(rl.KeyLeftSuper) || keyDown(rl.KeyRightSuper)
+	return hold && keyPressed(rl.KeyV)
 }
 
 // onlineAction runs a button of these screens.
@@ -440,7 +440,7 @@ func (a *App) drawLobby(sw, sh int32) {
 		text("Join code", strip.X+24, strip.Y+14, rl.LightGray)
 		rl.DrawText(meet.Pretty(code), int32(strip.X)+170, int32(strip.Y)+8, 36, rl.NewColor(255, 224, 130, 255))
 		if lu.copied > 0 {
-			lu.copied -= float64(rl.GetFrameTime())
+			lu.copied -= float64(frameTime())
 			lu.copy.Label = "Copied"
 		} else {
 			lu.copy.Label = "Copy"

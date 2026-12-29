@@ -18,7 +18,7 @@ const (
 
 func (a *App) runIconLegend() {
 	for frameNo := 1; !rl.WindowShouldClose(); frameNo++ {
-		if a.cfg.ScreenshotPath == "" && rl.IsKeyPressed(rl.KeyEscape) {
+		if a.cfg.ScreenshotPath == "" && keyPressed(rl.KeyEscape) {
 			return
 		}
 		rl.BeginDrawing()

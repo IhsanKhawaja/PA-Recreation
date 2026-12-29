@@ -8,7 +8,7 @@ import (
 )
 
 // Action map (U1): every keyboard input goes through one Action -> Key table
-// instead of hardcoded rl.IsKeyPressed(rl.KeyX) calls, so the player can
+// instead of hardcoded keyPressed(rl.KeyX) calls, so the player can
 // rebind keys in Settings > Controls and the binding survives a restart
 // (settings.go stores it by action name and key name).
 //

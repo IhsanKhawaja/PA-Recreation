@@ -327,6 +327,7 @@ func main() {
 			return func() (protocol.TerrainData, error) { return sim.Preview(cfg) }
 		},
 	}
+	setupPlay(&cfg)   // playflags.go
 	setupOnline(&cfg) // online.go
 	setupLook(&cfg)   // demolook.go
 	defer setupPerf(&cfg)()
@@ -340,7 +341,8 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "meeting-point", "online-interval", "online-autoplay":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "meeting-point", "online-interval", "online-autoplay",
+			"play-log", "play-live", "play-film", "play-from", "play-to", "play-every", "play-enc", "play-sounds", "play-check", "play-waves", "play-chunk", "play-tail", "play-skip", "play-size":
 		default:
 			skip = true
 		}

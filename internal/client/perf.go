@@ -97,6 +97,9 @@ var PerfParts = []string{"shadows", "wide", "ground", "water", "plants", "units"
 
 // skips reports whether a timed run leaves part out of its frames.
 func (a *App) skips(part string) bool {
+	if a.cfg.Play != nil && a.cfg.Play.Skip != "" {
+		return slices.Contains(strings.Split(a.cfg.Play.Skip, ","), part)
+	}
 	return a.cfg.Perf != nil && slices.Contains(a.cfg.Perf.Skip, part)
 }
 
