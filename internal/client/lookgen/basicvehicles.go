@@ -22,6 +22,13 @@ func (b *builder) spear(z0, w0, z1, w1 float64, zy ...[2]float64) {
 func (b *builder) tire(x, y, z, r, w float64) {
 	defer func(g Group) { b.group = g }(b.group)
 	b.group = Base
+	if b.some() {
+		b.group = Wheels
+		if z < 0 {
+			b.group = Wheels1
+		}
+		b.pivot[b.group] = V(0, y, z)
+	}
 	n := 30
 	b.with(move(V(x-w/2, y, z)).mul(rotZ(-90)), func() {
 		b.mat = rubber

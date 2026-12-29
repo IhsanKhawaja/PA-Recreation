@@ -519,6 +519,7 @@ func (a *App) Run() {
 		a.markTinyModels()
 		a.culled = cullKey{}
 		a.cullUnits(alpha) // nobody sees the poses of the rest
+		a.anim.ground, a.anim.cam = a.groundNear, a.camView().Pos
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)
 		a.demoMouse(alpha)

@@ -35,6 +35,7 @@ type lookUnit struct {
 	muzzles, nozzles, exhausts []lookgen.Mark
 	belt                       float64       // length of a track link, model units
 	legs                       *lookgen.Legs // six-legged models
+	walk                       *lookgen.Walk // two-legged ones
 	top, bottom                float64
 }
 
@@ -91,6 +92,7 @@ type packedModel struct {
 var lookGroups = func() (m [lookgen.NumGroups]partGroup) {
 	m[lookgen.Body], m[lookgen.Base] = grpBody, grpBase
 	m[lookgen.LegL], m[lookgen.LegR], m[lookgen.ShinL], m[lookgen.ShinR] = grpLegL, grpLegR, grpLegL, grpLegR
+	m[lookgen.FootL], m[lookgen.FootR], m[lookgen.Wheels], m[lookgen.Wheels1] = grpLegL, grpLegR, grpBase, grpBase
 	m[lookgen.Limb], m[lookgen.Calf], m[lookgen.Claw] = grpBody, grpBody, grpBody
 	m[lookgen.Turret], m[lookgen.Barrel], m[lookgen.Turret2], m[lookgen.Barrel2] = grpTurret, grpBarrel, grpTurret2, grpBarrel2
 	m[lookgen.Arm] = grpArm
@@ -236,7 +238,7 @@ func (r *lookRenderer) install(j *lookJob) {
 		return // no marks, and nothing of it moves
 	}
 	if m := j.model.src; len(j.u.muzzles)+len(j.u.nozzles)+len(j.u.exhausts) == 0 || j.lod == lookgen.LOD1 {
-		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts, j.u.legs = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts, m.Legs
+		j.u.pivot, j.u.muzzles, j.u.nozzles, j.u.exhausts, j.u.legs, j.u.walk = m.Pivot, m.Muzzles, m.Nozzles, m.Exhausts, m.Legs, m.Walk
 	}
 	if m := j.model.src; m.BeltLink > 0 && j.lod == lookgen.LOD0 || j.u.belt == 0 {
 		j.u.belt = m.BeltLink
@@ -307,32 +309,49 @@ func (r *lookRenderer) unitOf(id protocol.DefID, c protocol.Chassis) *lookUnit {
 // kneeBend is how far a shin folds back as its leg swings forward, radians.
 const kneeBend = 52 * math.Pi / 180
 
+// stillGroup reports whether group g shows on a model that stands still: of the
+// tracks' positions only the first.
+func stillGroup(g lookgen.Group) bool { return g <= lookgen.Belt || g == lookgen.BeltL }
+
 // frame places one group of u for this frame; ok is false for a track
 // position that does not show.
 func (u *lookUnit) frame(g lookgen.Group, base affine, pose *animPose) (affine, bool) {
 	if pose == nil {
-		return base, g < lookgen.Belt || g == lookgen.Belt
+		return base, stillGroup(g)
+	}
+	if pose.bends && g >= lookgen.LegL && g <= lookgen.FootR {
+		part := g - lookgen.LegL // left before right, thighs, shins, feet
+		return base.then(pose.legs[1-part%2][part/2]), true
 	}
 	f := base.then(pose.group[lookGroups[g]])
 	switch {
-	case g == lookgen.ShinL || g == lookgen.ShinR:
-		c := math.Cos(2 * math.Pi * pose.walk)
-		if g == lookgen.ShinR {
-			c = -c
+	case g >= lookgen.ShinL && g <= lookgen.FootR: // a foot is one with the shin here
+		c, knee := math.Cos(2*math.Pi*pose.walk), lookgen.ShinL
+		if g == lookgen.ShinR || g == lookgen.FootR {
+			c, knee = -c, lookgen.ShinR
 		}
 		if b := kneeBend * pose.swing * math.Max(0, c); b > 0 {
-			f = f.then(rotateAbout(u.pivot[g], mathx.V3(1, 0, 0), b))
+			f = f.then(rotateAbout(u.pivot[knee], mathx.V3(1, 0, 0), b))
+		}
+	case g == lookgen.Wheels || g == lookgen.Wheels1:
+		if at := u.pivot[g]; at.Y > 0 { // its radius: it stands on the ground
+			roll := math.Mod((pose.rolled[0]+pose.rolled[1])/2/at.Y, 2*math.Pi)
+			f = f.then(rotateAbout(at, mathx.V3(1, 0, 0), roll))
 		}
 	case g >= lookgen.Rotor && g <= lookgen.Rotor3:
 		a := pose.spinA * [4]float64{1, -1, -1, 1}[g-lookgen.Rotor]
 		f = f.then(rotateAbout(u.pivot[g], mathx.V3(0, 1, 0), a))
 	case g >= lookgen.Belt:
 		if u.belt <= 0 {
-			return f, g == lookgen.Belt
+			return f, stillGroup(g)
 		}
-		step := pose.walk * strideRadii / u.belt // links the ground has passed under
+		first, side := lookgen.Belt, 0
+		if g >= lookgen.BeltL {
+			first, side = lookgen.BeltL, 1
+		}
+		step := pose.rolled[side] / u.belt // links the ground has passed under
 		step -= math.Floor(step)
-		return f, g == lookgen.Belt+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
+		return f, g == first+lookgen.Group(int(step*lookgen.BeltPhases)%lookgen.BeltPhases)
 	case (g == lookgen.Barrel || g == lookgen.Barrel2) && pose.kick:
 		k := pose.recoil.T.Y * 0.7
 		if g == lookgen.Barrel2 {
@@ -382,14 +401,18 @@ func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float
 			at.smooth()
 		}
 	}
-	g, hull := gait{}, identity
+	var feet *stance
+	hull, rear := identity, 0.0
 	if pose != nil {
-		g, hull = pose.gait, pose.group[grpBody]
+		hull, rear = pose.group[grpBody], pose.rear
+		if pose.stands {
+			feet = &pose.stance
+		}
 	}
 	if dead { // collapsed between its legs, as its simplest model is (lookgen.Ruin)
 		hull = translate(mathx.V3(0, -lookgen.Fallen, 0))
 	}
-	r.legs.stand(u.legs, g, hull, &at)
+	r.legs.stand(u.legs, feet, hull, rear, &at)
 	return &r.legs
 }
 
@@ -530,7 +553,7 @@ func (r *lookRenderer) drawMany(def protocol.DefID, c protocol.Chassis, frames [
 	r.unit.mat.GetMap(rl.MapDiffuse).Color = col
 	l := r.level(u, lookgen.LOD1)
 	for i := range l.groups {
-		if g := &l.groups[i]; g.g <= lookgen.Belt {
+		if g := &l.groups[i]; stillGroup(g.g) {
 			r.scratch = r.scratch[:0]
 			for _, frame := range frames {
 				st := r.stance(u, &unitView{xform: frame, state: protocol.UnitState{Built: 1}}, nil, 0, false)

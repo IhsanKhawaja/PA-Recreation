@@ -64,6 +64,8 @@ const (
 	LegR
 	ShinL
 	ShinR
+	FootL // hangs from the shin's ankle; the bare models have it in the shin
+	FootR
 	Limb // a six-legged model's one leg, in three parts; see Legs
 	Calf
 	Claw
@@ -76,8 +78,11 @@ const (
 	Rotor1
 	Rotor2
 	Rotor3
-	Belt      // the tracks, in BeltPhases positions along one link
-	NumGroups = Belt + BeltPhases
+	Wheels                        // the wheels of the front axle, turning about its Pivot
+	Wheels1                       // and of the back one
+	Belt                          // the right track, in BeltPhases positions along one link
+	BeltL     = Belt + BeltPhases // the left one
+	NumGroups = BeltL + BeltPhases
 )
 
 // BeltPhases is how many steps a track takes to roll by one link.
@@ -129,6 +134,7 @@ type builder struct {
 	muzzle, nozzle, exhaust []Mark
 	beltLink                float64
 	legSet                  *Legs
+	walk                    *Walk
 	plain                   bool // no chamfers: for the many small links of a track
 }
 

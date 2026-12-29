@@ -17,6 +17,9 @@ var colossusLegs = func() *Legs {
 	return l.ready()
 }()
 
+// ColossusLegs is how the Colossus stands.
+func ColossusLegs() *Legs { return colossusLegs }
+
 // Colossus is the bot titan: a low fortress slung between six legs with their
 // knees above its deck, each ending in a claw the size of a house. It carries
 // no gun: it walks up, rears and stamps.
