@@ -395,6 +395,13 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
     sight again until the next engagement starts, so an unreachable boat costs one A* search, not one per
     scan. Plain moves, builds and attack orders never divert. Bookkeeping (`engage`, `engageFrom`,
     `engageSkip`) is in `combatState` and hashed. A PM-accepted default (DEVLOG T15): it changes play.
+  - **Air cover (`intercept.go`):** an idle fighter (an aircraft whose weapon hits only aircraft) guards the place
+    it stands at, its *post* (`combatState.post`, hashed, only set while it is away). The moment an aircraft hurts a
+    friend within `InterceptJoin` (3) weapon ranges of the post, `callFighters` alerts it (C3's `alert`), and it
+    engages up to `InterceptLeash` (3.5) ranges from the post. Every engagement of a guarding fighter is leashed to
+    the post, not to where it is now, so nobody can lead it away bit by bit. With the sky clear it flies back on an
+    `OrderAttackMove` marked `Approach`. Any order ends the watch; a fighter with a move, an attack-move or a patrol
+    is never called. Aircraft no longer skip a target that left their leash: bombers come back.
   - **Orders:** `OrderAttack` fires at its target when in range. Otherwise a mobile unit inserts a
     chase `OrderMove` with `Target` set in front of it (re-planned at most once a second if the target
     moves away by more than half the range, and dropped when a chase makes no progress). A structure

@@ -114,7 +114,7 @@ type Order struct {
 	// unit tangent at Pos, or zero for the default (placement.Facing).
 	Facing mathx.Vec3
 
-	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go)
+	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go), or a fighter's OrderAttackMove back to its post (intercept.go)
 }
 
 // Unit returns the unit with the given ID, or nil. O(log n).
@@ -254,6 +254,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 	case protocol.CmdStop:
 		u.clearOrders()
 		u.combat.focus = 0 // stop also forgets the focus target (C2)
+		u.combat.post = mathx.Vec3{}
 	case protocol.CmdMove, protocol.CmdAttackMove:
 		if !mobile || w.Body(c.Body) == nil || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return
