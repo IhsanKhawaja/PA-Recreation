@@ -379,8 +379,8 @@ func (a *App) textFocus() bool {
 // dropped) or "setup-designed" (the setup screen with a designed system).
 func (m *mainMenu) demoDesign(demo string) {
 	s := planetspec.Spec{Name: "Highlands", Seed: 2, Radius: 500, Water: 0.3, Relief: 0.09, Metal: 30}.System()
-	s.Add(planetspec.Moon{Seed: 5, Radius: 250, Water: 0.2, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 15})
-	s.Add(planetspec.Moon{Seed: 8, Radius: 350, Water: 0.4, Relief: 0.05, Metal: 18, Orbit: 4000, Tilt: -10})
+	s.Add(planetspec.Moon{Kind: planetspec.Barren, Seed: 5, Radius: 250, Water: 0.2, Relief: 0.08, Metal: 12, Orbit: 2000, Tilt: 15})
+	s.Add(planetspec.Moon{Kind: planetspec.Barren, Seed: 8, Radius: 350, Water: 0.4, Relief: 0.05, Metal: 18, Orbit: 4000, Tilt: -10})
 	body := 0
 	switch demo {
 	case "designer", "designer-unsaved":

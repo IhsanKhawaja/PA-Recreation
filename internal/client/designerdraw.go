@@ -338,15 +338,15 @@ type mapBody struct {
 	r, ring float32
 }
 
-// orbitMap places the sun (0) and the bodies in r. It shows what circles what
-// and in which order, not how far: to scale, the moons of a planet would be one
-// dot with it.
+// orbitMap places the sun (0) and the bodies in r, as large as they fit. It shows
+// what circles what and in which order, not how far: to scale, the moons of a
+// planet would be one dot with it. Only the rings around the sun go beyond r.
 func (d *designer) orbitMap(r wRect) []mapBody {
 	const gap = 5
 	n := d.sys.Bodies()
 	dot := func(b int) float64 {
 		if b == 0 {
-			return 11
+			return 12
 		}
 		return 9 * math.Sqrt(d.sys.Body(b).Radius/500)
 	}
@@ -367,25 +367,41 @@ func (d *designer) orbitMap(r wRect) []mapBody {
 		}
 		return at
 	}
-	scale := float64(r.W/2-12) / reach(0)
-	out := make([]mapBody, n+1)
-	mid := rl.NewVector2(r.X+r.W/2, r.Y+r.H/2)
-	out[0] = mapBody{at: mid, mid: mid, r: float32(math.Min(11*scale, 14))}
+	type circle struct{ x, y, r, ring float64 }
+	at := make([]circle, n+1)
+	at[0].r = dot(0)
+	lo, hi := [2]float64{-dot(0), -dot(0)}, [2]float64{dot(0), dot(0)}
 	var place func(p int)
 	place = func(p int) {
-		at := dot(p)
+		out := dot(p)
 		for i, k := range kids(p) {
 			own := reach(k)
-			ring := (at + gap + own) * scale
-			at += gap + 2*own
-			turn := float64(i)*2.2 - 0.7 + float64(p)*0.9
-			c := out[p].at
-			out[k] = mapBody{mid: c, ring: float32(ring), r: float32(math.Min(dot(k)*scale, 14)),
-				at: rl.NewVector2(c.X+float32(ring*math.Cos(turn)), c.Y+float32(ring*math.Sin(turn)))}
+			ring := out + gap + own
+			out += gap + 2*own
+			turn := float64(i)*2.2 - 0.6 + float64(p)*0.9
+			c := circle{at[p].x + ring*math.Cos(turn), at[p].y + ring*math.Sin(turn), dot(k), ring}
+			at[k] = c
+			if p == 0 {
+				lo = [2]float64{math.Min(lo[0], c.x-own), math.Min(lo[1], c.y-own)}
+				hi = [2]float64{math.Max(hi[0], c.x+own), math.Max(hi[1], c.y+own)}
+			}
 			place(k)
 		}
 	}
 	place(0)
+	const edge = 16
+	scale := math.Min(float64(r.W-2*edge)/(hi[0]-lo[0]), float64(r.H-2*edge)/(hi[1]-lo[1]))
+	scale = math.Min(scale, 1.8)
+	spot := func(b int) rl.Vector2 {
+		return rl.NewVector2(r.X+r.W/2+float32((at[b].x-(lo[0]+hi[0])/2)*scale), r.Y+r.H/2+float32((at[b].y-(lo[1]+hi[1])/2)*scale))
+	}
+	out := make([]mapBody, n+1)
+	for b := range out {
+		out[b] = mapBody{at: spot(b), mid: spot(0), r: float32(at[b].r * scale), ring: float32(at[b].ring * scale)}
+		if b > 0 {
+			out[b].mid = spot(d.sys.Parent(b))
+		}
+	}
 	return out
 }
 
@@ -408,6 +424,7 @@ func (d *designer) mapHit(r wRect, in wInput) int {
 func (d *designer) drawOrbits(r wRect) {
 	uiPanel(r.screen())
 	bodies := d.orbitMap(r)
+	rl.BeginScissorMode(int32(r.X)+3, int32(r.Y)+3, int32(r.W)-6, int32(r.H)-6)
 	for n, b := range bodies[1:] {
 		col := rl.Fade(lightCol, 0.35)
 		if n == d.body {
@@ -415,6 +432,7 @@ func (d *designer) drawOrbits(r wRect) {
 		}
 		softRing(b.mid, b.ring, 1.2, col)
 	}
+	rl.EndScissorMode()
 	glowDot(bodies[0].at, bodies[0].r*2.6, sunGlowColor)
 	rl.DrawCircleV(bodies[0].at, bodies[0].r, sunCore)
 	for n := 1; n < len(bodies); n++ {
@@ -423,7 +441,7 @@ func (d *designer) drawOrbits(r wRect) {
 		if n == d.body+1 {
 			softRing(b.at, max(b.r, 3)+4, 2, rl.White)
 		}
-		drawText(strconv.Itoa(n), int32(b.at.X+max(b.r, 3))+5, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
+		drawText(strconv.Itoa(n), int32(b.at.X+max(b.r, 3))+7, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
 	}
 }
 
