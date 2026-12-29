@@ -8,7 +8,7 @@ computer opponents or your friends over the internet. It is written in Go with
 ![A battle around a lake: blue tanks and the commander under fire from a red army, with the build menu, the selection, the order buttons and the factory panel around it](docs/screenshots/readme-battle.jpg)
 
 <p>
-  <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Settings and Quit on its orbits">
+  <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Tutorial, Settings and Quit on its orbits">
   <img src="docs/screenshots/readme-colossus.jpg" width="32%" alt="The Colossus, a titan on six legs, towering over the trees">
   <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A missile's trail arcs over the horizon to a mushroom cloud">
   <img src="docs/screenshots/readme-sea.jpg" width="32%" alt="A sea battle with missile ships and a battleship">
@@ -62,6 +62,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of seven
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
+- **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
+- **A solar system designer** (Play > Design) with sliders for size, water, mountains, metal and the moons' orbits. It
 - **A solar system designer** (Play > Design) for up to six planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal. It
   says whether everybody could start there, and saved systems also work online.
@@ -111,7 +113,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Left-click an alert banner | Turn the camera to where it happened |
 | Tab or arrows, Enter | Main menu: choose and press a button |
-| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop) |
+| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, D, Backspace,
@@ -299,6 +301,7 @@ go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF      # with tha
 | `internal/planetspec/` | Designed solar systems |
 | `internal/ai/` | The computer opponent: snapshot in, commands out |
 | `internal/client/` | Rendering, camera, input, interface and sound (the only package that imports raylib) |
+| `internal/lessons/` | The matches the tutorial is played in |
 | `internal/client/lookgen/` | Makes the models, textures and ground |
 | `internal/netplay/`, `netmatch/`, `connect/`, `nostr/`, `meet/` | Multiplayer: the shared clock and orders, the match, connections and join codes |
 | `internal/horde/` | The big battles of the speed test |

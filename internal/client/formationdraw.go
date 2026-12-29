@@ -68,8 +68,11 @@ func (a *App) updateFormation(shift bool) {
 	if l.shown {
 		units, spots := a.formation(shift, true)
 		a.pending = append(a.pending, formationCommands(localPlayer, units, spots, l.body, in.attackMode, shift)...)
-		if len(spots) > 0 && in.mode() != modeNone {
-			in.orderGiven(shift)
+		if len(spots) > 0 {
+			a.lessonDid(didLine)
+			if in.mode() != modeNone {
+				in.orderGiven(shift)
+			}
 		}
 	}
 	*l = formationDrag{}

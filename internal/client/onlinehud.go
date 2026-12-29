@@ -8,14 +8,25 @@ import (
 // stands still, and that it is over when the connection is.
 
 // canRestart reports whether this match can begin again: not one with others.
-func (a *App) canRestart() bool { return a.cfg.Restart != nil && a.net == nil }
+func (a *App) canRestart() bool { return (a.cfg.Restart != nil || a.tut.on) && a.net == nil }
 
 // pauseItems are the pause menu's buttons for this match.
 func (a *App) pauseItems() []pauseItem {
 	if s := a.net; s != nil {
 		return onlinePauseItems(s.net.Status().Paused != "", s.host != nil, a.curr.GameOver || s.broke != "")
 	}
-	return pauseItems(a.cfg.Restart != nil)
+	items := pauseItems(a.canRestart())
+	if a.tut.on {
+		for i := range items {
+			switch items[i].id {
+			case pauseRestart:
+				items[i].label = "Restart Lesson"
+			case pauseMainMenu:
+				items[i].label = "Leave Lesson"
+			}
+		}
+	}
+	return items
 }
 
 // pauseHead is the pause menu's title and the line under it.
