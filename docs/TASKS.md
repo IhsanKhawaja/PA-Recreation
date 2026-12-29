@@ -801,3 +801,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - [x] **Guns point where they shoot** 🔒👁 (`UnitState.Aim` for every armed unit, `ProjectileState.Shooter` and `Step`): `sim/aim.go`,
   `client/gunaim.go`, `TestGunsPointWhereTheyShoot`. `-demo-stage broadside` and `turrets`.
   - [ ] Follow-up: a shot that hits within the tick it was fired in is never drawn, and its gun doesn't flash.
+- **Units that move like the real thing** (Ihsan, 2026-12-29: "tanks always stay horizontal", "Mechs just walk and glide", "The titan
+  mech's feet rotate as other legs push it forward"; "add plenty of settings for these and all visual effect changes").
+  - [x] 👁 **Weight** (`sim/weight.go`, `docs/PA_UNITS.md`, "Weight"): speeding up, braking, and hulls that take time to turn.
+    - [ ] Follow-up: land units drive right along the foot of a cliff; staying a hull's width away needs its own balance run.

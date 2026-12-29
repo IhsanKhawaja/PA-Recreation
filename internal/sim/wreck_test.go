@@ -97,8 +97,8 @@ func TestReclaimOne(t *testing.T) {
 	if got := w.Players[0].Metal.Stored; math.Abs(got-metal) > 0.1 {
 		t.Errorf("got %v metal out of a wreck of %v", got, metal)
 	}
-	if n := len(w.SnapshotFor(1).Wrecks); n != 0 {
-		t.Errorf("%d wrecks left in the snapshot", n)
+	if !stepUntil(w, TickRate, func() bool { return len(w.SnapshotFor(1).Wrecks) == 0 }) { // when it next looks there
+		t.Error("the wreck is left in the snapshot")
 	}
 }
 

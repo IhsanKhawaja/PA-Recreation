@@ -496,6 +496,43 @@ Whether PA's advanced extractor replaces the basic one is unclear (old builds le
 https://forums.planetaryannihilation.com/goto/post?id=798127); replacing it is our choice. As in PA, the basic
 fabricators build only their own class's advanced factory, and an advanced factory also makes the basic units.
 
+### Weight: turning, speeding up and braking (2026-12-29)
+
+Ihsan: "Tanks can turn on a dime fire then turn again, make it more realistic." Every unit used to turn a full circle a
+second and to have its full speed, and to stand still, at once.
+
+- **Turning** is PA's rate from palobby where it lists one, but at most half a turn a second for what drives. What drives or
+  swims also takes a moment to start and to stop turning (`Def.TurnAccel`, ours: PA has no such number).
+- **Speeding up and braking** (`Def.Accel`, `Def.Brake`) are ours and slower than PA's, whose tanks have their speed after a
+  tenth of a second, which looks like at once.
+- **Legs** turn as before (PA: 720°/s for most bots, ours 360°/s), have their speed after a quarter of a second and stop at once.
+- A parked tank turns its turret and leaves its hull as it stands. Ships still turn as well, for the guns that can't fire past the bridge.
+- What drives or swims goes where its hull points: only units on legs, and aircraft as before, move one way and face another.
+
+| Unit | Turn, before → now (PA) | Seconds to full speed | Seconds to stop |
+|---|---|---|---|
+| Bots | 360°/s (720; Marksman, builders 360) | 0.25 | at once |
+| Commander | 360 → 180 (180) | 0.5 | at once |
+| Adjutant | 180 (180) | 0.4 | at once |
+| Bulwark, Shroud | 360 → 120 (Ant 120; Shroud a guess) | 0.8 | 0.4 |
+| Skyhook, Kiln, Wrench | 360 → 180 (180, 180, 360) | 0.8 | 0.4 |
+| Gantry, Juggernaut | 360 → 180 (360, 180) | 1 | 0.5 |
+| Ripper, Skimmer | 360 → 180 (180, 360) | 0.6 | 0.35 |
+| Warhammer, Siegebreaker | 360 → 60 (60) | 1 | 0.5 |
+| Thresher | 360 → 60 (60) | 0.8 | 0.4 |
+| Reckoner, Warden | 360 and 180 → 60 (60; Warden a guess) | 1.25 | 0.6 |
+| Colossus | 60 (60) | 1.2 | 0.8 |
+| Behemoth | 30 (30) | 2 | 1 |
+| Skiff, Corsair | 360 → 90 and 45 (90, 45) | 1 and 2 | 0.8 and 1.6 |
+| Minnow | 360 → 180 (180) | 1.2 | 1 |
+| Shipwright, Dockmaster | 360 → 120 and 90 (120, 90) | 2 and 2.5 | 1.5 and 2 |
+| Sentinel, Cutlass | 360 → 60 and 45 (60, 45) | 2 and 2.5 | 1.5 and 2 |
+| Tempest, Dreadnought, Aerie | 360, 360 and 180 → 45 (45, 45; Aerie a guess) | 3 to 3.5 | 2.5 to 3 |
+| Moray, Abyss | 360 and 180 → 60 (60) | 2 and 3 | 2 and 2.5 |
+| Bosun | 360 → 90 (a guess) | 2 | 1.6 |
+
+Aircraft and satellites are as before.
+
 ### Radar, artillery and vision (R5, 2026-12-28)
 | Structure | Def ID | Cost | HP | What it does |
 |---|---|---|---|---|

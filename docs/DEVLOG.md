@@ -1970,3 +1970,9 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The barrel is raised to the slope at which the throw's arc begins, so the bots really fly where it points, near or far.
 - **What went wrong:** The recoil and the muzzle flash of guns that rest pointing up went straight ahead instead of along the barrel; that is now right for all of them.
 - **How I steered / corrected the agent:** Ihsan's words: "change the unit cannon to be more cannon like."
+## 2026-12-29 11:20 — Units have weight
+- **Session/branch:** sim/weight
+- **What was built:** Units gather speed and brake, and hulls take time to start and stop turning (`sim/weight.go`, `Def.Accel`, `Brake` and `TurnAccel`). Turn rates are PA's now, at most half a turn a second for what drives. Tanks and ships no longer slide sideways while they aim.
+- **What worked:** One place for turning (`turnHull`) and one for speed (`drive`) that movement and combat both go through. 40 AI matches all finish, 24 to 16, in about the same time as before (17.5 minutes).
+- **What went wrong:** The spin was thrown away every tick for units that had no order, so a parked tank never turned toward its target. The check for units stuck in a crowd took a slow turn for being stuck.
+- **How I steered / corrected the agent:** Ihsan: "Tanks can turn on a dime fire then turn again, make it more realistic."
