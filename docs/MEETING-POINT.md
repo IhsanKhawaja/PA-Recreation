@@ -17,26 +17,19 @@ Then set the game's meeting point to `http://127.0.0.1:8080`.
 
 ## Online, on Render's free plan
 
-As of December 2026. Any host that builds Go does as well; Fly.io's smallest machine costs about $2 a month and never sleeps.
+As of December 2026. It takes an account at Render, which can be opened with a GitHub account, and no card. [render.yaml](../render.yaml) has all the settings.
 
-1. Open an account at render.com with your GitHub account.
-2. **New > Web Service**, and choose this repository.
-3. Fill in:
+1. Open [Render's page for this repository](https://render.com/deploy?repo=https://github.com/IhsanKhawaja/PA-Recreation) and sign in with GitHub.
+2. Render shows what it will make: one web service, `orbitfall-meet`, on the free plan. Approve it.
+3. After a few minutes its page shows the address, like `https://orbitfall-meet.onrender.com`. Opened in a browser it says "Orbitfall meeting point. Open matches: 0".
+4. Put that address into `DefaultPoint` in `internal/connect/connect.go`, so that everybody's game knows it, and build the game again.
 
-   | Setting | Value |
-   | --- | --- |
-   | Name | your choice; it becomes the address, like `orbitfall-meet` |
-   | Language | Go |
-   | Branch | `main` |
-   | Region | the one closest to most players |
-   | Build Command | `go build -o meetpoint ./cmd/meetpoint` |
-   | Start Command | `./meetpoint` |
-   | Instance Type | Free |
-   | Environment Variables | `IP_HEADER` = `CF-Connecting-IP` |
+If Render asks for a payment method, stop: the free plan doesn't need one. The other way is **New > Web Service > Public Git Repository** with this repository's
+address, and the settings from render.yaml typed in: language, build and start command, the free instance type, and the environment variable.
 
-4. Turn **Auto-Deploy** off. Otherwise every merge into main starts the server again, and matches that it passes on break.
-5. **Deploy**. When it is done, its address (`https://<name>.onrender.com`) shows "Orbitfall meeting point. Open matches: 0".
-6. Put that address into `DefaultPoint` in `internal/connect/connect.go`, so that everybody's game knows it.
+It doesn't start again when something is merged, because that would break the matches it passes on. A new version goes online with **Manual Deploy**.
+
+Any other host that builds Go does as well. Fly.io's smallest machine costs about $2 a month and never sleeps.
 
 `IP_HEADER` names the header in which the hosting service says where a visitor comes from; the limits against abuse need it. On a host without
 such a header leave it out. Never name one that visitors could write themselves.
