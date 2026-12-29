@@ -3,6 +3,7 @@ package lookgen
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -458,6 +459,9 @@ func grows(c Clime, w weights, beach bool) []growth {
 // Grow lists everything that stands on the body, the same every time.
 // Nothing grows in the water, on cliffs or on metal deposits.
 func (s *Surface) Grow() []Plant {
+	if s.kind.Gas() {
+		return nil
+	}
 	t := s.td.Triangles
 	nf := len(t) / 3
 	parts := make([][]Plant, nf)
@@ -482,12 +486,16 @@ func (s *Surface) Grow() []Plant {
 				}
 			}
 			list := grows(cl, w, w[3] > 0.6 && cl.desert() < 0.5)
-			if s.moon {
+			switch s.kind {
+			case protocol.KindMoon:
 				list = []growth{{Boulder, 0.028 + 0.05*w[2], 0.8, 3.2}}
+			case protocol.KindMetal:
+				list = nil
 			}
+			lush := 1 + s.td.Look.Trees
 			roll := h(3)
 			for _, g := range list {
-				if roll -= g.p; roll >= 0 {
+				if roll -= g.p * lush; roll >= 0 {
 					continue
 				}
 				q := h(4)

@@ -386,8 +386,11 @@ func (a *App) drawMainScreen() menuAction {
 			note := max(int32(21*k), 13)
 			textRight(faceBody, b.note, x, y+size+int32(11*k), note, lightDim)
 		}
-		if i == hot && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
-			act = b.act
+		if i == hot {
+			touch(boxAt(0, float64(100*i), 0, 0)) // the words move when they light up, so not where they are
+			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+				act = b.act
+			}
 		}
 	}
 	if got := a.drawOffer(); got != maNone { // tutorialmenu.go

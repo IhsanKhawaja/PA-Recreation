@@ -15,7 +15,7 @@ func testBody(t *testing.T, seed uint64, k int) (*Surface, protocol.TerrainData)
 	cfg := sim.DefaultConfig()
 	cfg.Seed, cfg.Cliffs = seed, true
 	td, _ := sim.New(cfg).Terrain(1)
-	return NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), false, k), td
+	return NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), k), td
 }
 
 // The drawn ground may bend, but it has to agree with the sim about where

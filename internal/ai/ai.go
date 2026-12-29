@@ -680,6 +680,9 @@ func (p *Player) waterBodies() (label []int32, ok []bool) {
 	for i := range label {
 		label[i] = -1
 	}
+	if !p.td.Look.Kind.Sails() { // lava
+		return label, nil
+	}
 	var queue []int32
 	for start := range p.td.Cells {
 		if !p.td.Water[start] || label[start] >= 0 {
@@ -900,7 +903,7 @@ func (p *Player) baseSite(def protocol.DefID) (mathx.Vec3, bool) {
 // can reach it (a land neighbor within navalWalk of the base) and its water
 // body comes within coastReach of the enemy's start.
 func (p *Player) navalSite(c int32) bool {
-	if !p.td.Water[c] || !p.seaOK[p.sea[c]] {
+	if p.sea[c] < 0 || !p.seaOK[p.sea[c]] {
 		return false
 	}
 	for _, nb := range p.td.Neighbors[c] {
@@ -948,7 +951,7 @@ func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool)
 // placeTerrain is the AI's body as placement sees it.
 func (p *Player) placeTerrain() placement.Terrain {
 	return placement.Terrain{Radius: p.td.Radius, Cells: p.td.Cells, Water: p.td.Water,
-		MetalSpots: p.td.MetalSpots, Cliff: p.td.Cliff, Loc: p.loc}
+		MetalSpots: p.td.MetalSpots, Cliff: p.td.Cliff, Loc: p.loc, Lava: !p.td.Look.Kind.Sails()}
 }
 
 // placeStructs yields p.structs (by ID) as placement structures.

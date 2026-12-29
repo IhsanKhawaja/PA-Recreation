@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -23,6 +24,16 @@ type Params struct {
 	MinClusters   int     // at least this many clusters: MetalSpots grows if it doesn't fill them (MN-4)
 	Relief        float64 // max height deviation as a fraction of Radius; 0 = default
 	Cliffs        bool    // add plateaus, ravines and cliffs (T2, cliffs.go)
+
+	// PD-4: the zero value changes nothing.
+	Kind  protocol.PlanetKind
+	Shape Shape
+}
+
+// Shape is how a landscape differs from the usual one (planetspec.Knobs has
+// what the numbers mean).
+type Shape struct {
+	Rough, Scale, Plateaus, Ravines, Craters, Clumps float64
 }
 
 // Planet is a generated terrain. Index i means cell i in every per-cell slice.
@@ -40,6 +51,8 @@ type Planet struct {
 	// MetalClusters groups MetalSpots (M3): every spot is in exactly one
 	// cluster. Sorted by Center; deterministic from the seed.
 	MetalClusters []MetalCluster
+
+	Kind protocol.PlanetKind // what fills Water depends on it (PD-4)
 
 	loc *geo.Locator // spatial queries; built once in Generate
 }
@@ -65,6 +78,10 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		Neighbors: ico.Neighbors,
 		Heights:   make([]float64, len(ico.Verts)),
 		Water:     make([]bool, len(ico.Verts)),
+		Kind:      p.Kind,
+	}
+	if p.Kind.Gas() {
+		return pl.gas()
 	}
 
 	// Two noise fields: low-frequency continents plus higher-frequency detail,
@@ -78,11 +95,15 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		base = max(p.Relief-cliffStep, float64(p.Relief*0.5))
 	}
 	raw := make([]float64, len(pl.Cells))
+	k, fine := p.Shape.scale(), float64(0.25*(1+p.Shape.Rough))
 	for i, d := range pl.Cells {
+		if p.Kind == protocol.KindMetal {
+			d = deck(d, p.Radius)
+		}
 		q := d.Add(off)
-		c := cont.FBM(float64(q.X*1.2), float64(q.Y*1.2), float64(q.Z*1.2), 4, 2.0, 0.5)
-		f := detail.FBM(float64(q.X*4), float64(q.Y*4), float64(q.Z*4), 4, 2.1, 0.5)
-		raw[i] = float64(c*0.75) + float64(f*0.25)
+		c := cont.FBM(float64(float64(q.X*1.2)*k), float64(float64(q.Y*1.2)*k), float64(float64(q.Z*1.2)*k), 4, 2.0, 0.5)
+		f := detail.FBM(float64(float64(q.X*4)*k), float64(float64(q.Y*4)*k), float64(float64(q.Z*4)*k), 4, 2.1, 0.5)
+		raw[i] = float64(c*(1-fine)) + float64(f*fine)
 	}
 	lo, hi := slices.Min(raw), slices.Max(raw)
 	span := hi - lo
@@ -93,30 +114,36 @@ func Generate(rng *rand.Rand, p Params) *Planet {
 		t := float64((v-lo)/span*2) - 1 // -1..1
 		pl.Heights[i] = float64(p.Radius * (1 + float64(t*base)))
 	}
+	if p.Shape.Craters > 0 {
+		addCraters(pl, featureSeed(cont, detail, off)^craterSalt, p.Shape.Craters)
+	}
 
 	// Sea level at the WaterFraction percentile, so every seed has land and water.
 	sorted := slices.Clone(pl.Heights)
 	slices.Sort(sorted)
-	k := int(math.Round(float64(mathx.Clamp(p.WaterFraction, 0, 1) * float64(len(sorted)))))
+	sea := int(math.Round(float64(mathx.Clamp(p.WaterFraction, 0, 1) * float64(len(sorted)))))
 	switch {
-	case k <= 0:
+	case sea <= 0:
 		pl.SeaLevel = sorted[0] - 1
-	case k >= len(sorted):
+	case sea >= len(sorted):
 		pl.SeaLevel = sorted[len(sorted)-1] + 1
 	default:
-		pl.SeaLevel = (sorted[k-1] + sorted[k]) / 2
+		pl.SeaLevel = (sorted[sea-1] + sorted[sea]) / 2
 	}
 	for i, h := range pl.Heights {
 		pl.Water[i] = h < pl.SeaLevel
 	}
 
 	if p.Cliffs {
-		addCliffs(pl, featureSeed(cont, detail, off))
+		addCliffs(pl, featureSeed(cont, detail, off), p.Shape)
 	}
 
 	size := p.ClusterSize
 	if size <= 0 {
 		size = ClusterSizeFor(len(pl.Cells))
+		if p.Shape.Clumps != 0 { // from every spot by itself to twice as many together
+			size = max(1, int(math.Round(float64(float64(size)*(1+p.Shape.Clumps)))))
+		}
 	}
 	spots := p.MetalSpots
 	if spots > 0 {

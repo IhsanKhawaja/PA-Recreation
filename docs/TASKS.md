@@ -486,6 +486,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **I2: a unique strategic icon for every unit and building** 👁. Why they read as dots: the glyphs were ~3 px at the 12 px minimum size, and fakes had no table entry. Now bold marks (about 1.5x), a thick dark outline, naval = boat hull, fighter = up arrow, bomber = down arrow, factories = solid class shape, "?" fallback by class for unknown defs. `-demo-iconlegend` shows the legend; fake units borrow real def IDs. Follow-up: none.
     - [ ] Follow-up (AT1): the client still tells the moon apart by "not the first body" (`moon` flag for grey land in app.go). The moon's eclipse shadow does not darken the air.
   - [x] **U7: box select changes** 👁. Box select picks mobile units only (never structures; a single click or double-click still selects a building). While dragging, the units the release would select get the green ring and show in the U4 panel (`dragResult`, shared with the release; shift previews current + box). A box over only structures leaves the selection unchanged. `-demo-box drag` for screenshots. Follow-up: strategic icons and health bars still follow the real selection during a drag.
+- [x] AU2: recordings instead of generated sound: 109 takes of 28 sounds and nine orchestra pieces (`internal/client/sounds`, `SOURCES.md` says whose), a mixer that varies them (`soundbank.go`), music that follows the battle (`music.go`), a new click and a hover sound (`uisound.go`). Replaces AU1's synthesis. Ihsan is to judge how it sounds.
 - [x] AU1: procedural sound effects (fire, death, placed, finished, click, ack) and a quiet ambient pad; rate-limited, distance-attenuated, `-mute`. Per-weapon fire sounds and the fighters' guns are in since 2026-12-28 (`weaponsound.go`). Live volume changes done (master and music applied each frame).
 
 - **Round 7 feedback** (Ihsan, 2026-12-04). Details and acceptance criteria: `docs/FEEDBACK.md` → Round 7.
@@ -566,12 +567,15 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **PD-2: the designer screen** 👁. Play > Design: sliders for size, water, mountains and metal, a seed, a name, saved planets, and the planet turning beside them as it looks in a match. Use it plays the match there. *Approved by Ihsan after a video of it. Pictures at every window size in `docs/screenshots/planet-designer/`.*
     - [x] Deleting a saved planet, and a question before changes that aren't saved are dropped or another planet is replaced.
     - [ ] Follow-up (PD-1): about 3 in 100 AI matches on the largest planet are still going after 37 minutes: equal armies grind each other down in the middle. Larger waves for longer walks (branch `ai/long-marches`) were tried and made no clear difference over 100 paired games.
-    - [ ] Follow-up (PD-2): sliders for plateaus and ravines, and biomes. *Moons: PD-3.*
+    - [x] Follow-up (PD-2): sliders for plateaus and ravines, and biomes. *PD-4.*
   - [x] **PD-3: whole solar systems** 👁. The designer has a button for the planet and for each of up to three moons, with two more sliders for a moon's distance and orbit tilt, and a small map of the orbits. The setup screen lists four premade systems and the saved ones. Planets saved before still open. `-planet "Four Worlds"` plays one, in `simbench` too.
-    - [ ] Follow-up (PD-3): everybody still starts on the home planet.
-    - [ ] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed.
+    - [x] Follow-up (PD-3): moons can't circle other moons, and the home planet's distance from the sun is fixed. *PD-4.*
+  - [x] **PD-4: types of planets, landscapes and orbits** 👁. Nine types: earth, water world, lush forest, desert, ice, volcano, moon, metal and gas giant. New landscape makes another one that a match works on. Big sliders on four pages, with numbers that can be typed. Up to six bodies, each around the sun or any other one. Undo and redo. Three more premade systems. *Ihsan's list of December 29, points A, C, D and E.*
+    - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
+    - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
 
   **Decisions made overnight** (for Ihsan to review):
+  - PD-4: lava stops land units and ships as water stops land units, and nothing is hurt by it: units never walk in. PA is the same. Only the type sets where ice, sand or lava is; warmth and rain change how a planet looks, not how it plays. Moving or growing a planet pushes the others out of its way instead of refusing. Far worlds are reached by faster flights, at most a few minutes.
   - PD-2: the setup screen's World size row is now Home planet, with your planet as a fourth choice beside Small, Medium and Large. The list shows the 10 newest saved planets.
   - PD-1: a planet has its own seed, so it looks the same in every match, and the match seed only picks the starts. Only the home planet can be designed; its moons stay the usual ones. Islands are refused, because the AI attacks mostly on land. Metal stays as designed with 3 or 4 players, so a planet with little is refused instead of getting more.
 

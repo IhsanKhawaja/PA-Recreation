@@ -29,7 +29,7 @@ imports raylib, the client or the AI.
 | `internal/geo` | Spatial queries on icosphere cells, shared by sim and client: nearest cell, containing triangle, interpolation, ray–sphere and ray–terrain picking. | mathx |
 | `internal/placement` | The structure placement rules, shared by sim (authoritative), client (ghost) and AI (site choice): `Check(Terrain, Def, owner, dir, structures) Result` returns ok, the snapped site, the assist target and a `Reason`. Pure functions over plain data; never imports sim, client or raylib. Its float math follows the Determinism rule (it is in `fmaDirs`). | protocol, geo, mathx |
 | `internal/vision` | The fog-of-war rule (G7), shared by sim (authoritative grid) and client (its own mask): `Stamper.Cap(start, dir, r)` lists the cells within vision radius `r` (straight-line distance on the body's base radius, breadth-first from the unit's cell), and `Interval` (4) is the update cadence. In `fmaDirs`. | mathx |
-| `internal/planetspec` | A designed planet (PD-1) and its moons (`System`, PD-3): the numbers their terrain is made from, their ranges, orbits that keep apart, a stable hash, JSON on disk, and the premade systems. | stdlib |
+| `internal/planetspec` | A designed planet (PD-1) and the other bodies of its system (`System`, PD-3): types, the numbers their terrain is made from, their ranges, orbits that keep apart, a stable hash, JSON on disk, and the premade systems. | protocol |
 | `internal/sim/planet` | Icosphere (`NewIcosphere`, 4× per level) and geodesic sphere (`NewGeodesic`, 10·n²+2 cells; the default since T1: n = 45, 20252 cells), seeded noise, sea level, metal spots, plateaus/ravines/cliffs with ramps (T2, `cliffs.go`, `Params.Cliffs`; `Walkable` = land and not cliff); `CellAt`/`HeightAt`/`WaterAt` via geo. | mathx, geo |
 | `internal/sim` | `World`, `Body`, `Unit`, orders, `Step` phases, movement + avoidance, economy, construction (`CanPlace`, via placement), `Snapshot`, `Terrain`, `DefCatalog`, `Hash`. | protocol, mathx, placement, planet, defs, econ, nav |
 | `internal/sim/nav` | Per-layer passability (land = `Planet.Walkable`, naval = water; `NewLayers`), connected components, A* over cells, path smoothing (exact line of sight). | protocol, mathx, geo, planet |
@@ -83,11 +83,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (sorted by ID; IDs only grow, so appending keeps the order).
 - **Body:** `ID`, `Pos`/`Vel` in system coordinates, `Radius`, `Terrain *planet.Planet`,
   `Nav *nav.Mesh` (built from the terrain at load), and an optional `Orbit`. There is no global planet. Code looks bodies up with `World.Body(id)`.
-- **More bodies** (`bodies.go`, MP-1): `Config.Bodies` asks for up to `MaxBodies` (4) bodies, the home planet
+- **More bodies** (`bodies.go`, MP-1): `Config.Bodies` asks for up to `UsualBodies` (4) bodies, the home planet
   included. The others come from the `satellites` table: the moon (body 2), a small dry world 8 home radii out (0.35 ×
   home, 10 metal spots) and a large one 12 out (0.6 ×, 16 spots). Each has its own RNG stream, so adding one changes
   nothing before it, and all work as the moon does below. 0 leaves the count to `Config.Moon`. The setup screen's
-  Planets list goes to 4, `-bodies` does the same for `cmd/game`. Four is the most the client's shadows know (`occluders[4]`).
+  Planets list goes to 4, `-bodies` does the same for `cmd/game`. The usual planets are at most `UsualBodies` (4); a designed system can have `MaxBodies` (6), the most the client's shadows know (`occluders[6]`).
 - **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
   radius 300 to 800, water 0 to 0.7, relief 0.02 to 0.12, 12 to 60 metal spots) that the home planet is generated from,
   with cells as large as the usual planet's. The terrain comes from the Spec's own seed, so a planet is the same in every
@@ -98,9 +98,20 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   before every match; near 70% water it can differ between seeds. `Preview(cfg)` gives the same terrain and the same answer without making the world. `Spec.Hash` is part of the
   state hash. Specs are kept as versioned JSON (`Encode`, `Decode`, `Load`, `Save`); a file that is incomplete, out of
   range or from a newer version is refused. `-planet FILE` plays one, in `cmd/game` and `cmd/simbench`.
-- **Designed moons** (PD-3): `Config.Moons`, up to three `planetspec.Moon`, take the place of the usual satellites: own seed, size,
+- **Designed moons** (PD-3): `Config.Moons`, up to five `planetspec.Moon`, take the place of the usual satellites: own seed, size,
   water, relief and metal, and an orbit (distance and tilt). `System.Check` keeps the shells that ships fly on apart, so moons never cross.
   A moon takes longer the farther out it is, at the usual moon's pace. `PreviewMoon` makes one without the world.
+- **Types of planets, landscapes and orbits** (PD-4). `Spec.Kind` is one of nine (`protocol.PlanetKind`): earth, ocean, lush, desert, ice,
+  volcano, moon, metal and gas. `Spec.Typical` gives one the numbers that go with it. The kind reaches the terrain through `planet.Params.Kind`:
+  a volcano's `Water` is lava, which nobody sails (`Planet.Sails`, `Naval` for nav's ships, `placement.Terrain.Lava`); land units and buildings keep off
+  it as off water, and what hovers or flies doesn't care. A metal planet's noise is read at the middle of 70 unit squares (`deck`), so its plateaus and trenches have straight
+  sides. A gas giant is a smooth ball, all of it `Water` that carries nothing: nothing lands, builds or walks there, satellites can circle it, and it can't be the first planet.
+  `Spec.Knobs` bend the landscape (`planet.Shape`: roughness, scale, plateaus, ravines, craters, metal clusters) and its look (heat, rain, trees; `TerrainData.Look`,
+  only for the client). Every knob at 0 is what planets were before, hashes included.
+  `Spec.Around` says what a body circles: the sun, the first planet or any other body, moons of moons too; `Orbit.Parent` 0 is the sun, and `updateBodies` places
+  parents first. The first planet can circle a gas giant. `System.Check` compares how far each body reaches with everything that circles it, so nothing collides at any tilt, and
+  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 15,000 units takes the
+  same time as one of 15,000), and go around the sun.
 - **Second body / moon** (`bodies.go`, Phase 3, T7a): `Config.Moon` adds body 2 (`MoonID`). It has radius 0.5 × home,
   half the home geodesic frequency (T1: 23 vs 45, 5292 cells; the same cell size), 20% water, 10 metal spots and its own nav mesh. Its
   terrain and orbit phase come from a **separate PCG seeded from `Config.Seed`**, so the home planet, spawns
@@ -1169,11 +1180,17 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
 
-**Solar system designer (`designer.go`, `designerdraw.go`; PD-2, PD-3).** A main menu screen (`mmDesign`) over the setup screen that edits
-a `planetspec.System` with the same widgets: the planet, or the moon whose button is pressed (`designer.body`). The body beside the panel is the real one: `designPreview` asks
+**Solar system designer (`designer.go`, `designsliders.go`, `designpreview.go`, `designerdraw.go`; PD-2 to PD-4).** A main menu screen (`mmDesign`) over
+the setup screen that edits a `planetspec.System`: one button per body (`designer.body`), a type for each, and pages (`designTab`) of sliders. `designSliders` is one table of all
+numbers; a slider says which page it is on, what it can be, and which types it says nothing about. A slider is as wide as the panel, and its number can be typed
+(`entering`, `entry`). `change` settles the orbits from the system as it was when the slider was taken (`grabbed`), so dragging back and forth moves nothing for good. After each frame `remember` puts what changed on
+the undo list; systems are plain values, so a step is a copy. `orbitMap` is the map of what circles what, in order but not to scale; a click on it picks the body.
+The body beside the panel is the real one: `designPreview` asks
 `Config.PreviewPlanet` (`sim.Preview` of the setup's own config) on another core, one at a time and always for the newest
 values, builds the meshes there too (`buildPlanetMesh`, `buildLookBody`), and only the upload happens in the frame. What a
-match there would be like is known first. Until the new planet is ready the last one stays, and leaving the menu drops the work. `showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it. A moon is shown without asking about the match again, because only the home planet decides that, and another distance or tilt makes no new moon; the sun goes
+match there would be like is known first. New landscape picks a seed, and the same work tries up to 12 more until a match works on one (`found`). Until the new planet is ready the last one stays, and leaving the menu drops the work.
+`showDesign` swaps it in with a `stillSim`, a world with one body and nothing on it. Another body than the first is shown without asking about the match again, because only the home planet decides that, and another orbit makes no new planet (`nowhere`).
+A drag beside the panel turns the planet freely, over the poles too, and the wheel goes closer; the sun goes
 with the camera (`turnMenuPlanet`), so the side in view is lit, and `besidePanel` shifts the camera off the panel. Planets are
 saved in `planets` beside the settings file. Replacing or deleting a saved planet, and opening another one or quitting
 from the main menu with unsaved changes, puts a

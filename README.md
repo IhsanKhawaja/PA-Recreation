@@ -59,18 +59,21 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes
   everything near it along.
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
-- **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of four
+- **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of seven
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
-- **A solar system designer** (Play > Design) with sliders for size, water, mountains, metal and the moons' orbits. It
+- **A solar system designer** (Play > Design) for up to six planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
+  Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal. It
   says whether everybody could start there, and saved systems also work online.
 - **Multiplayer** for up to four, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
   factories and titans once it is rich.
-- **Everything is made in code:** models, textures, planets, sounds and music are generated in Go when the game starts.
-  The only files in it are two free fonts.
+- **Everything you see is made in code:** models, textures and planets are generated in Go when the game starts. The only
+  files in it are two free fonts and the sound.
+- **Real sound:** real guns, rockets and explosions, several takes of each so that no shot comes twice in a row, and
+  orchestras that play quietly while you build and louder in battle. [Who recorded them](internal/client/sounds/SOURCES.md).
 - **Two looks.** High has soft shadows, glow and tall grass, Low is for weaker computers, and the first launch picks the
   one that fits yours. On an M5 Pro MacBook, battles of 1,000 units stay above 60 frames a second on both.
 

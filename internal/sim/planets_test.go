@@ -18,7 +18,7 @@ func planetsConfig(seed uint64, bodies int) Config {
 // Config.Bodies gives that many bodies (MP-1), and adding one changes none of
 // those before it. 2 is the same world as Moon.
 func TestBodiesFromConfig(t *testing.T) {
-	for _, c := range []struct{ bodies, want int }{{0, 1}, {1, 1}, {2, 2}, {3, 3}, {4, 4}, {9, MaxBodies}} {
+	for _, c := range []struct{ bodies, want int }{{0, 1}, {1, 1}, {2, 2}, {3, 3}, {4, 4}, {9, UsualBodies}} {
 		if got := len(New(planetsConfig(5, c.bodies)).Bodies); got != c.want {
 			t.Errorf("Bodies %d: %d bodies, want %d", c.bodies, got, c.want)
 		}
@@ -28,7 +28,7 @@ func TestBodiesFromConfig(t *testing.T) {
 	if a, b := New(moon), New(planetsConfig(5, 2)); a.Hash() != b.Hash() {
 		t.Error("two bodies is not the world with the moon")
 	}
-	few, all := New(planetsConfig(5, 2)), New(planetsConfig(5, MaxBodies))
+	few, all := New(planetsConfig(5, 2)), New(planetsConfig(5, UsualBodies))
 	for i, b := range few.Bodies {
 		if o := all.Bodies[i]; b.Pos != o.Pos || b.Radius != o.Radius || len(b.Terrain.Cells) != len(o.Terrain.Cells) ||
 			b.Terrain.SeaLevel != o.Terrain.SeaLevel || b.Terrain.Heights[7] != o.Terrain.Heights[7] {
@@ -44,7 +44,7 @@ func TestBodiesFromConfig(t *testing.T) {
 // another to touch its orbits.
 func TestBodiesKeepApart(t *testing.T) {
 	for seed := uint64(1); seed <= 6; seed++ {
-		w := New(planetsConfig(seed, MaxBodies))
+		w := New(planetsConfig(seed, UsualBodies))
 		for _, b := range w.Bodies {
 			land := 0
 			for _, s := range b.Terrain.MetalSpots {
@@ -72,9 +72,9 @@ func TestBodiesKeepApart(t *testing.T) {
 // A lander gets from the home planet to every other body, whatever the body
 // does meanwhile, within a minute and a half, and lands as a fabricator.
 func TestTransferToEveryBody(t *testing.T) {
-	for id := protocol.BodyID(2); int(id) <= MaxBodies; id++ {
+	for id := protocol.BodyID(2); int(id) <= UsualBodies; id++ {
 		for _, start := range []uint64{0, 5000} {
-			w := New(planetsConfig(2, MaxBodies))
+			w := New(planetsConfig(2, UsualBodies))
 			w.tick = start
 			w.updateBodies(false)
 			var spot mathx.Vec3

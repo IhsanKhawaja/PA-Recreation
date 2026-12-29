@@ -50,7 +50,7 @@ func (r *lookRenderer) updateProps(a *App, alpha float64, wait bool) {
 		}
 	}
 	b := r.bodies[a.focus]
-	if b == nil || b.moon {
+	if b == nil || groundStyle(b.kind) > 0 || b.kind.Gas() {
 		p.shown = false
 		return
 	}

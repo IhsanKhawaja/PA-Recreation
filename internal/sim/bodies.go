@@ -4,6 +4,7 @@ import (
 	"math"
 	"math/rand/v2"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
@@ -89,15 +90,19 @@ type satellite struct {
 // satellites are the bodies a world can have besides the home planet, by ID:
 // the moon is body 2. The farther ones are worth the longer flight: a small
 // dry world with as much metal as the moon on half the ground, and a large
-// one with the most. The client's shadows know four bodies, so this is all.
+// one with the most.
 var satellites = [...]satellite{
 	{MoonRadiusFactor, MoonOrbitFactor, MoonPeriodTicks, MoonInclination, MoonWaterFraction, MoonMetalSpots, moonSeedSalt},
 	{0.35, 8, 14400, -0.25, 0, 10, 0x736D616C6C5F4D50},
 	{0.6, 12, 24000, 0.12, 0.3, 16, 0x6C617267655F4D50},
 }
 
-// MaxBodies is the most bodies a world can have (Config.Bodies).
-const MaxBodies = 1 + len(satellites)
+// UsualBodies is the most bodies a world of the usual ones has (Config.Bodies),
+// MaxBodies the most that a designed one can have. The client's shadows know that many.
+const (
+	UsualBodies = 1 + len(satellites)
+	MaxBodies   = 1 + planetspec.MaxMoons
+)
 
 // bodies is how many bodies cfg asks for, the home planet included.
 func (cfg Config) bodies() int {
@@ -108,7 +113,7 @@ func (cfg Config) bodies() int {
 	if n == 0 && cfg.Moon {
 		n = 2
 	}
-	return min(max(n, 1), MaxBodies)
+	return min(max(n, 1), UsualBodies)
 }
 
 // satFreq is a satellite's geodesic frequency for a home frequency (T1): its
@@ -144,6 +149,7 @@ func newSatellite(cfg Config, id protocol.BodyID) *Body {
 		Radius:  radius,
 		Terrain: t,
 		Nav:     nav.FromPlanet(t),
+		Look:    protocol.TerrainLook{Kind: protocol.KindMoon},
 		Orbit: &Orbit{
 			Parent:      1,
 			Radius:      float64(cfg.PlanetRadius * s.orbit),
@@ -156,21 +162,34 @@ func newSatellite(cfg Config, id protocol.BodyID) *Body {
 
 // updateBodies moves every body for the current tick. Orbiting bodies are
 // placed from their orbit formula relative to their parent (parent 0 = the
-// sun at the origin); others integrate
-// their velocity. Bodies are sorted by ID and a parent always has a lower ID
-// than its satellites, so a parent is already updated when its moon is.
+// sun at the origin); others integrate their velocity. A designed planet can
+// circle one with a higher ID, so parents are placed first, whatever theirs.
 func (w *World) updateBodies(integrate bool) {
-	for _, b := range w.Bodies {
+	var done [MaxBodies + 1]bool // by place in w.Bodies
+	var place func(i int)
+	place = func(i int) {
+		if done[i] {
+			return
+		}
+		done[i] = true // before the parent's turn, so that a ring of them would end too
+		b := w.Bodies[i]
 		if b.Orbit == nil {
 			if integrate {
 				b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
 			}
-			continue
+			return
 		}
 		pos, vel := b.Orbit.At(w.tick)
-		if p := w.Body(b.Orbit.Parent); p != nil {
-			pos, vel = pos.Add(p.Pos), vel.Add(p.Vel)
+		for j, p := range w.Bodies {
+			if p.ID == b.Orbit.Parent {
+				place(j)
+				pos, vel = pos.Add(p.Pos), vel.Add(p.Vel)
+				break
+			}
 		}
 		b.Pos, b.Vel = pos, vel
+	}
+	for i := range w.Bodies {
+		place(i)
 	}
 }

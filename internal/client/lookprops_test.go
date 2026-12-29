@@ -19,7 +19,7 @@ func propsApp(t *testing.T) (*App, *lookRenderer) {
 	cfg.Seed = 5
 	td, _ := sim.New(cfg).Terrain(1)
 	r := &lookRenderer{q: QualityHigh, bodies: map[protocol.BodyID]*lookBody{1: {
-		surf: lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), false, 1),
+		surf: lookgen.NewSurface(td, geo.NewLocator(td.Cells, td.Neighbors, td.Triangles), 1),
 	}}}
 	for i := range r.rocks {
 		r.rocks[i].parts = make([]rl.Mesh, 1)

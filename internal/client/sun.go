@@ -15,7 +15,7 @@ import (
 const (
 	sunRadiusFactor = 2.5   // drawn sun radius / home planet radius
 	sunFallbackDist = 24.0  // home radii from the home planet when it sits at the origin (sim -sun=false)
-	maxOccluders    = 4     // bodies that can cast shadows (shader array size)
+	maxOccluders    = 6     // bodies that can cast shadows (shader array size)
 	selfShadowSkip  = 1.2   // a body casts no shadow on points within this many of its radii (its own night side is Lambert's job)
 	minPenumbra     = 0.03  // shadow edge half-width floor, in occluder radii
 	penumbraScale   = 0.5   // the drawn sun is huge (6 degrees); half its angular size keeps eclipse shadows readable instead of a planet-wide dimming

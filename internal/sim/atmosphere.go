@@ -40,6 +40,31 @@ func homeAtmosphere(seed uint64, id protocol.BodyID) protocol.Atmosphere {
 	}
 }
 
+// airOf is the air of a planet of kind k (PD-4), as high as any: units fly
+// equally high wherever there is air.
+func airOf(k protocol.PlanetKind, heat float64, seed uint64, id protocol.BodyID) protocol.Atmosphere {
+	if !k.HasAir() {
+		return protocol.Atmosphere{}
+	}
+	a := homeAtmosphere(seed, id)
+	switch k {
+	case protocol.KindLush:
+		a.Color = mathx.V3(0.36, 0.78, 0.86)
+	case protocol.KindDesert:
+		a.Color, a.Density = mathx.V3(0.95, 0.66, 0.40), 0.7
+	case protocol.KindIce:
+		a.Color, a.Density = mathx.V3(0.62, 0.82, 1.0), 0.75
+	case protocol.KindVolcano:
+		a.Color, a.Density = mathx.V3(0.95, 0.38, 0.20), 0.7
+	case protocol.KindGas:
+		a.Density = 0.6
+		if a.Color = mathx.V3(0.95, 0.72, 0.48); heat < -0.4 { // a cold one is blue
+			a.Color = mathx.V3(0.42, 0.72, 0.95)
+		}
+	}
+	return a
+}
+
 // atmoHeight maps a hash of (seed, id) to AtmoHeightMean ± AtmoHeightSpread.
 func atmoHeight(seed uint64, id protocol.BodyID) float64 {
 	u := float64(splitmix64(seed^atmoSeedSalt^uint64(id))>>11) / (1 << 53) // [0, 1)

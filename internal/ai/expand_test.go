@@ -115,7 +115,7 @@ func TestAIExpandsToMoon(t *testing.T) {
 func TestAIExpandsToEveryBody(t *testing.T) {
 	sc := newScene(t)
 	cfg := sim.DefaultConfig()
-	cfg.Bodies = sim.MaxBodies
+	cfg.Bodies = sim.UsualBodies
 	w := sim.New(cfg)
 	p := New(2, sc.td)
 	for _, b := range w.Bodies {
@@ -137,7 +137,7 @@ func TestAIExpandsToEveryBody(t *testing.T) {
 		}
 		return got[0].Body
 	}
-	for id := protocol.BodyID(2); int(id) <= sim.MaxBodies; id++ {
+	for id := protocol.BodyID(2); int(id) <= sim.UsualBodies; id++ {
 		if got := send(); got != id {
 			t.Fatalf("lander sent to body %d, want %d", got, id)
 		}

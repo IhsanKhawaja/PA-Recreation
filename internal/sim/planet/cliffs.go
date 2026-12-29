@@ -5,6 +5,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
@@ -65,7 +66,7 @@ func featureSeed(a, b *Noise, off mathx.Vec3) uint64 {
 
 // addCliffs terraces the land heights, marks pl.Cliff and carves ramps.
 // Water and the sea level are already set; land stays above sea level.
-func addCliffs(pl *Planet, seed uint64) {
+func addCliffs(pl *Planet, seed uint64, shape Shape) {
 	n := len(pl.Cells)
 	pl.Cliff = make([]bool, n)
 	rng := rand.New(rand.NewPCG(seed, seed^0x9e3779b97f4a7c15))
@@ -83,13 +84,18 @@ func addCliffs(pl *Planet, seed uint64) {
 	}
 	pv := make([]float64, n)
 	rv := make([]float64, n)
+	ps, rs := float64(plateauScale*shape.scale()), float64(ravineScale*shape.scale())
 	for _, c := range land {
-		q := pl.Cells[c].Add(off)
-		pv[c] = plat.FBM(float64(q.X*plateauScale), float64(q.Y*plateauScale), float64(q.Z*plateauScale), 2, 2.0, 0.5)
-		rv[c] = math.Abs(rav.FBM(float64(q.X*ravineScale), float64(q.Y*ravineScale), float64(q.Z*ravineScale), 2, 2.0, 0.5))
+		d := pl.Cells[c]
+		if pl.Kind == protocol.KindMetal {
+			d = deck(d, pl.Radius)
+		}
+		q := d.Add(off)
+		pv[c] = plat.FBM(float64(q.X*ps), float64(q.Y*ps), float64(q.Z*ps), 2, 2.0, 0.5)
+		rv[c] = math.Abs(rav.FBM(float64(q.X*rs), float64(q.Y*rs), float64(q.Z*rs), 2, 2.0, 0.5))
 	}
-	pThresh := quantile(land, pv, 1-plateauFrac)
-	rThresh := quantile(land, rv, ravineFrac)
+	pThresh := quantile(land, pv, 1-float64(plateauFrac*(1+shape.Plateaus)))
+	rThresh := quantile(land, rv, float64(ravineFrac*(1+shape.Ravines)))
 	plateau, ravine := make([]bool, n), make([]bool, n)
 	for _, c := range land {
 		plateau[c], ravine[c] = pv[c] > pThresh, rv[c] < rThresh

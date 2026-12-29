@@ -50,7 +50,6 @@ func (a *App) clickAlert(al alert) {
 		a.setFocus(al.Body)
 	}
 	a.lookAt(al.Pos)
-	a.play(sfxClick, 1)
 }
 
 // alertBox is a banner on screen.
@@ -144,6 +143,7 @@ func (a *App) drawAlerts() {
 		p := paintDark
 		if al.Body != 0 && box.contains(mouse) {
 			p = paintSteel
+			touch(boxAt(0, float64(100*len(a.alertBoxes)), 0, 0)) // it slides and fades
 		}
 		see := rl.Fade(rl.White, float32(fade))
 		col := rl.Fade(alertColor[al.Kind], float32(fade))

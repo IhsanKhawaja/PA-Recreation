@@ -372,6 +372,9 @@ func uiPanel(r screenRect) {
 
 // uiKey draws a button without its text.
 func uiKey(r screenRect, s keyState) {
+	if s.hot && !s.off {
+		touch(r)
+	}
 	if inMenus {
 		fill, edge := uint8(120), uint8(140)
 		switch {
@@ -468,6 +471,9 @@ func uiTrack(x, cy, w, f float64, focused bool) {
 
 // drawSlider draws a Slider with its value text (caller-formatted) on the right.
 func drawSlider(s *Slider, focused bool, valueText string) {
+	if wHot(s.R) {
+		touch(s.R.screen())
+	}
 	cy := s.R.Y + s.R.H/2
 	uiTrack(float64(s.R.X), float64(cy), float64(s.R.W), s.Frac(), focused)
 	if valueText != "" {
@@ -477,6 +483,9 @@ func drawSlider(s *Slider, focused bool, valueText string) {
 
 // drawToggle draws a Toggle as a slot with a knob.
 func drawToggle(t *Toggle, focused bool) {
+	if wHot(t.R) {
+		touch(t.R.screen())
+	}
 	uiKey(t.R.screen(), keyState{on: t.On, focus: focused})
 	kw := t.R.W / 2
 	kx := t.R.X

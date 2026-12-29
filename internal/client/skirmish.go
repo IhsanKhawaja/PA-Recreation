@@ -62,7 +62,7 @@ func StartMetals() []StartMetal {
 	return []StartMetal{{"Normal", 1500}, {"Double", 3000}, {"Full storage", 20000}}
 }
 
-// MaxPlanets is the most planets and moons a match can have (sim.MaxBodies).
+// MaxPlanets is the most planets and moons a match can have (sim.UsualBodies).
 const MaxPlanets = 4
 
 // SizeNames labels GameSetup.Size.

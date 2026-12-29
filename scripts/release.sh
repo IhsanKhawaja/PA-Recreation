@@ -50,7 +50,7 @@ linux)
 esac
 
 # How to start it, and the licenses: Go's, those of the modules in the game, those
-# in raylib's C code and those of the fonts.
+# in raylib's C code, those of the fonts and those of the sounds.
 sed "s/@VERSION@/$version/g" "scripts/release/start-$system.txt" >"$out/How to start.txt"
 raylib=$(go list -m -f '{{.Version}}' github.com/gen2brain/raylib-go/raylib)
 grep -qF "raylib-go $raylib " scripts/release/raylib-licenses.txt || {
@@ -73,6 +73,8 @@ grep -qF "raylib-go $raylib " scripts/release/raylib-licenses.txt || {
 		section "The font $(basename "$f" .txt | sed 's/^OFL-//')"
 		cat "$f"
 	done
+	section "The sounds and the music"
+	cat internal/client/sounds/SOURCES.md
 } >"$out/Licenses.txt"
 
 if [ $system = windows ]; then # Notepad on older systems shows bare line feeds as one line
