@@ -1935,3 +1935,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Looking at what the ships cost instead of only at who won. The advanced naval factory had answered every few bombers with a Tempest of 3,200 metal, and new ships had sailed one by one into the enemy's fleet. Without both, and with submarines, the AI won 56 of 100 on Great Lakes against the AI it had won 25 of 60 against; its fleets lose less than the other side's.
 - **What went wrong:** Orbital Fabricators and the Corona would have been taken for ground builders and for a teleporter to march through; both needed a case of their own. Coronas came in 7 of 40 matches on Four Worlds, and none in the 60 on the default planet.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 10:20 — Units rise in their factory and walk out of it
+- **Session/branch:** client/factory-line
+- **What was built:** A hologram of the unit in production rises on the pad of every factory, the build arms weld at its top edge, and the finished unit turns solid and walks, drives, sails or flies out through the gate.
+- **What worked:** Leaving is only a picture. The unit is drawn a little behind its real place and catches up, so nothing changed in the simulation and matches play out as before.
+- **What went wrong:** The next hologram first grew inside the unit that was still on the pad; it now waits until the pad is clear.
+- **How I steered / corrected the agent:** Ihsan's words: "For each factory add a rising hologram of the unit as is being built, then have the unit walk out of the factory animation."

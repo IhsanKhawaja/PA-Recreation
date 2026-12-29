@@ -239,7 +239,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `Hash` (the AI reads them through its snapshot). `BenchmarkVisionUpdate`: ~0.40 ms per update with 500
   units. `Snapshot()` is the unfiltered view (`snapshot(0)`); `SnapshotFor(p)` leaves out enemy units in
   fogged cells and enemy projectiles over fogged cells, fills `OrderQueue`, `Orders`, `Queue`,
-  `QueueProgress` and `Rally` only for p's own units, shows an own order aimed at a hidden enemy, or at a
+  `QueueProgress` and `Rally` only for p's own units (`Making` and `Made`, what is on a factory's pad, for every visible one), shows an own order aimed at a hidden enemy, or at a
   target that is gone (it may have died in the fog; the chase and `updateEngage` keep `o.Pos` on the live
   target regardless of vision), at the ordering unit's position, keeps `Building` (visible enemies) and `WeaponTarget`
   (A1; enemies and own units) only if the target is visible, else 0, and zeroes other players' `Metal`/`Energy` (ID, `Alive`, `Kills` stay).
@@ -1086,6 +1086,15 @@ emissive so they stay easy to find from the default camera.
   - **S**: `CmdStop`.
 - Selected units get a ring painted on the terrain (V1, see "Surface decals" below), and the drag box is drawn while dragging.
   A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
+
+**What stands in a factory (`assembly.go`).** Every visible factory's `UnitState.Making` and `Made` say what is on its pad and how much
+of it (enemies' too: it stands there for all to see, unlike their queue). `buildPads` has each factory's pad and where its floor ends.
+- `queueMaking` puts the unit's model into the look's batches with M3 = `holoRising` + a height: the unit shader draws light up to there
+  and nothing above. The build beams end at that height (`holoTop`). The classic look stretches its translucent parts instead.
+- A unit in production is no entity, and a new one stands outside its factory from its first tick. `noteLeaving` finds the factory a new
+  unit is from (`madeAt`), and `drawLeaving` draws the unit behind its real place on the way there: solid within `formTime`, then from the pad through the
+  gate along where it has been since (`leaver.trail`), until it has caught up. Only the picture: the sim, shots and orders use the real place.
+- The unit cannon (`Holds`) throws what it makes and has no pad here.
 
 **Build-queue holograms (`holograms.go`) — V3.** Drawn last in the 3D pass, from `UnitState.OrderQueue` (P1):
 - `queueShown` picks the builders: the local player's, with orders, selected (or every one while Shift

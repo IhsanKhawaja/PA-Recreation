@@ -203,6 +203,7 @@ type App struct {
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
+	leavers    []leaver                            // units on their way out of a factory (assembly.go)
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
 	blipPos    []mathx.Vec3                        // scratch: this frame's radar blips (blips.go, R5)
 	ghosts     []ghostView                         // this frame's ghosts of enemy structures (ghosts.go, G8)
@@ -481,6 +482,7 @@ func (a *App) Run() {
 			a.prev, a.curr = a.curr, a.withFakes(r.snap)
 			learnTeams(&a.curr)
 			a.noteSnapshot()
+			a.noteLeaving(a.prev, a.curr) // assembly.go
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
 			a.noteLanding(a.prev, a.curr) // G12
@@ -642,6 +644,7 @@ func (a *App) begin(s Sim) {
 		a.look.fx.reset()
 	}
 	a.combat.shots = a.combat.shots[:0]
+	a.leavers = a.leavers[:0]
 	a.resetAlerts()
 	a.updateFog(true)
 	if a.curr.Landing.On {
@@ -809,6 +812,7 @@ func (a *App) draw(alpha float64) {
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
 		a.drawBuildQueues(alpha) // holograms.go (V3): last, translucent, no depth writes
+		a.drawMaking()           // assembly.go
 		a.perf.lap(perfMarks)
 		if high {
 			// shadow maps (look.go) have already done it

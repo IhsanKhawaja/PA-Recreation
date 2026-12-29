@@ -96,3 +96,43 @@ func TestFogEnemyBuildingTargetHidden(t *testing.T) {
 		t.Errorf("unfiltered snapshot: WeaponTarget = %d, want %d", got, site.ID)
 	}
 }
+
+// Who sees an enemy factory sees what is on its pad (Making, Made), but not
+// what it makes next, nor its queue.
+func TestFogEnemyFactoryShowsItsPad(t *testing.T) {
+	w, base := combatWorld()
+	f := spawn(t, w, defs.BotFactory, 2, base)
+	scout := spawn(t, w, defs.Radar, 1, at(w, base, 60, 0))
+	p := w.Player(2)
+	w.Step([]protocol.Command{{Player: 2, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{f.ID}, Def: defs.BotHeavy, Count: 2}})
+	p.Metal.Stored, p.Energy.Stored = 1000, 100000
+	for range TickRate {
+		w.Step(nil)
+	}
+	seen := func() *protocol.UnitState {
+		s := w.SnapshotFor(1)
+		for i := range s.Units {
+			if s.Units[i].ID == f.ID {
+				return &s.Units[i]
+			}
+		}
+		return nil
+	}
+	u := seen()
+	if u == nil {
+		t.Fatal("the radar's crew doesn't see it")
+	}
+	if u.Making != defs.BotHeavy || u.Made <= 0 || u.Made >= 1 {
+		t.Errorf("on the pad: %q, %v", u.Making, u.Made)
+	}
+	if u.Queue != nil || u.QueueProgress != 0 {
+		t.Errorf("its queue leaks: %v, %v", u.Queue, u.QueueProgress)
+	}
+	scout.Health = 0
+	for range 2 * TickRate {
+		w.Step(nil)
+	}
+	if seen() != nil {
+		t.Error("it still shows in the fog")
+	}
+}

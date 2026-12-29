@@ -51,7 +51,7 @@ func TestBeamFor(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := beamFor(nil, &tc.builder, find)
+			got := beamFor(nil, &tc.builder, find, nil)
 			if len(got) != tc.want {
 				t.Fatalf("got %d beams, want %d", len(got), tc.want)
 			}
@@ -72,13 +72,13 @@ func TestBeamFor(t *testing.T) {
 
 	// A producing factory beams to a point in front of it, near the ground.
 	f := beamTestView(5, "bot_factory", 1, up, 5)
-	b := beamFor(nil, &f, find)[0]
+	b := beamFor(nil, &f, find, nil)[0]
 	fwd := f.xform.Z.Norm()
 	if ahead := b.to.Sub(f.ground).Dot(fwd); ahead <= f.model.hi.Z*6 {
 		t.Errorf("factory build point %.1f ahead, want past the model front %.1f", ahead, f.model.hi.Z*6)
 	}
 	// Appends to dst.
-	if got := beamFor(make([]beam, 2), &f, find); len(got) != 2+countNozzles("bot_factory") {
+	if got := beamFor(make([]beam, 2), &f, find, nil); len(got) != 2+countNozzles("bot_factory") {
 		t.Errorf("beamFor did not append: %d", len(got))
 	}
 }
