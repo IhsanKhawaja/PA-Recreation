@@ -63,7 +63,6 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
-- **A solar system designer** (Play > Design) with sliders for size, water, mountains, metal and the moons' orbits. It
 - **A solar system designer** (Play > Design) for up to six planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal. It
   says whether everybody could start there, and saved systems also work online.
