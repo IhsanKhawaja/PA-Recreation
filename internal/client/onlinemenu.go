@@ -290,6 +290,22 @@ func (a *App) onlineFrame() {
 	}
 }
 
+// nameOthers names the players of a match with other people; nil is one without.
+func nameOthers(players []netplay.Player) {
+	playerNames = nil
+	n := 0
+	for _, p := range players {
+		if playerNames == nil {
+			playerNames = map[protocol.PlayerID]string{}
+		}
+		playerNames[p.ID] = p.Name
+		if p.AI {
+			n++
+			playerNames[p.ID] = fmt.Sprintf("AI %d", n)
+		}
+	}
+}
+
 // beginOnline makes the match and shows it.
 func (a *App) beginOnline(begin netplay.Start) {
 	s := a.net
@@ -299,16 +315,9 @@ func (a *App) beginOnline(begin netplay.Start) {
 	}
 	drawLoading("Loading...")
 	o, td := a.cfg.OnlineGame(s.net, begin, s.setup)
-	localPlayer, playerNames = begin.You, map[protocol.PlayerID]string{}
-	n := 0
-	for _, p := range begin.Players {
-		playerNames[p.ID] = p.Name
-		if p.AI {
-			n++
-			playerNames[p.ID] = fmt.Sprintf("AI %d", n)
-		}
-	}
-	a.loadGame(o, td)
+	localPlayer = begin.You
+	nameOthers(begin.Players)
+	a.loadGame(a.notedOnline(o, s.setup, begin.Players), td)
 	a.menu.reset(mmOff)
 	a.resetMenuView()
 	a.startView(true)

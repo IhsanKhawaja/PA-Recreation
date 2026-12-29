@@ -143,6 +143,16 @@ The first launch, before there is a settings file, times itself for two seconds 
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
 who can't tell red from green.
 
+## Saved matches
+
+**Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
+you leave or lose. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
+it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed.
+
+A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few
+seconds for each ten minutes of it. So a match can only go on in the version of the game that made it. The files are in the folder
+`matches` beside `settings.json`.
+
 ## Playing with others
 
 Up to four people play in one match. Computer opponents can fill the other places. The button beside each player puts
@@ -351,7 +361,6 @@ honest log of every task: what worked, what went wrong, and how the human steere
 The game is complete enough to play from the menu to the victory screen, alone or with others, and still changes every
 few days. What it doesn't have yet:
 
-- Saved games and replays.
 - In multiplayer: a way back into a match after a lost connection. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
 - The computer opponent builds no radar, turret artillery, missiles or advanced ships, and has no difficulty levels.

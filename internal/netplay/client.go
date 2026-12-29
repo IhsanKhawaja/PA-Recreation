@@ -132,7 +132,7 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		if c.begun != nil || len(s.Settings) > maxSettings {
 			return errors.New("a start that can't be")
 		}
-		if err := s.check(); err != nil {
+		if err := s.Check(); err != nil {
 			return err
 		}
 		c.begun = &s
@@ -192,8 +192,8 @@ func (c *Client) take(kind msgKind, b []byte) error {
 	return nil
 }
 
-// check reports whether s can be played.
-func (s *Start) check() error {
+// Check reports whether s can be played.
+func (s *Start) Check() error {
 	if len(s.Players) < 2 || len(s.Players) > MaxPlayers {
 		return errors.New("a match for nobody")
 	}

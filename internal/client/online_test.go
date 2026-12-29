@@ -259,12 +259,15 @@ func TestOnlineScreenInput(t *testing.T) {
 // fakeOnline is a match without a simulation.
 type fakeOnline struct {
 	*netplay.Client
-	n int
+	n      int
+	turn   []protocol.Command
+	played bool
 }
 
-func (f *fakeOnline) Ready() int { return f.Waiting() }
+func (f *fakeOnline) LastTurn() ([]protocol.Command, bool) { return f.turn, f.played }
+func (f *fakeOnline) Ready() int                           { return f.Waiting() }
 func (f *fakeOnline) Step([]protocol.Command) {
-	if _, ok := f.Turn(); ok {
+	if f.turn, f.played = f.Turn(); f.played {
 		f.n++
 		f.Stepped(func() uint64 { return 1 })
 	}

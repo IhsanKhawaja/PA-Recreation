@@ -27,8 +27,9 @@ import (
 // host's turns, and one has to be there.
 type OnlineSim interface {
 	Sim
-	Ready() int                     // turns waiting
-	Send(orders []protocol.Command) // they come back in one of the next turns
+	Ready() int                           // turns waiting
+	Send(orders []protocol.Command)       // they come back in one of the next turns
+	LastTurn() ([]protocol.Command, bool) // what the last Step played, if it did
 }
 
 // OnlineGame makes an OnlineSim (cmd/game does).

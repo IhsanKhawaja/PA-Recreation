@@ -82,11 +82,14 @@ func gameOverKills(s protocol.Snapshot) []killEntry {
 	return out
 }
 
-// spectating reports whether player me can no longer play: the game is over,
-// or me was eliminated while others fight on. The client then sends no
+// spectating reports whether player me can not play: it is a saved match being
+// watched, the game is over, or me was eliminated while others fight on. The client then sends no
 // commands, hides the build menu and placement ghost, and only the camera,
 // Esc (pause menu) and Enter (restart, when available) still respond.
 func spectating(s protocol.Snapshot, me protocol.PlayerID) bool {
+	if watching {
+		return true
+	}
 	_, ok := gameOverFor(s, me)
 	return ok
 }

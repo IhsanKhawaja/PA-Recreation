@@ -234,6 +234,15 @@ func (a *App) pauseInput() {
 			if a.net != nil {
 				a.net.net.Pause(a.net.net.Status().Paused == "")
 			}
+		case pauseSave:
+			a.pause.status = "Saved. Load Game shows it"
+			if a.saveMatch() != nil {
+				a.pause.status = "It couldn't be saved"
+			}
+		case pauseLoad:
+			a.pause.screen = menuClosed
+			a.returnToMenu() // the match is kept (keepMatch)
+			a.openSaves()
 		case pauseMainMenu:
 			a.pause.screen = menuClosed
 			a.returnToMenu() // mainmenu.go (G11)

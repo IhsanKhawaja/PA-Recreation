@@ -29,7 +29,7 @@ func TestResolveEsc(t *testing.T) {
 }
 
 func TestPauseItems(t *testing.T) {
-	items := pauseItems(true)
+	items := pauseItems(true, true, true)
 	want := []string{"Resume", "Settings", "Restart Match", "Quit to Desktop", "Save Game", "Load Game", "Main Menu"}
 	if len(items) != len(want) {
 		t.Fatalf("%d items, want %d", len(items), len(want))
@@ -38,16 +38,14 @@ func TestPauseItems(t *testing.T) {
 		if it.label != want[i] {
 			t.Errorf("item %d = %q, want %q", i, it.label, want[i])
 		}
-		placeholder := it.id == pauseSave || it.id == pauseLoad
-		if it.enabled == placeholder {
-			t.Errorf("%s enabled = %v", it.label, it.enabled)
-		}
-		if placeholder && it.tip != "coming soon" {
-			t.Errorf("%s tooltip = %q", it.label, it.tip)
+		if !it.enabled {
+			t.Errorf("%s is off", it.label)
 		}
 	}
-	if pauseItems(false)[2].enabled {
-		t.Error("restart enabled without a restart hook")
+	for i, it := range pauseItems(false, false, false) {
+		if off := i == 2 || i == 4 || i == 5; it.enabled == off || off && it.tip == "" {
+			t.Errorf("%s with no hooks: enabled %v, tooltip %q", it.label, it.enabled, it.tip)
+		}
 	}
 	rects := pauseMenuRects(items, 1280, 800)
 	for i := 1; i < len(rects); i++ {
@@ -178,7 +176,7 @@ func TestResetTab(t *testing.T) {
 }
 
 func TestPauseMainMenuEnabled(t *testing.T) {
-	for _, it := range pauseItems(false) {
+	for _, it := range pauseItems(false, false, false) {
 		if it.id == pauseMainMenu {
 			if !it.enabled {
 				t.Fatal("Main Menu should be enabled")

@@ -1891,3 +1891,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Keeping both out of the simulation: no order, no hash, nothing to go out of step.
 - **What went wrong:** Nothing that a test didn't catch at once.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-29 07:10 — Saved matches (SV-1)
+- **Session/branch:** client/saves (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans).
+- **What was built:** Save Game and Load Game in the pause menu, which said "coming soon" since U1, a list of saved matches on the main menu, going on with a match and watching any match again at up to 8x.
+- **What worked:** Lockstep had already made everything deterministic, computer players included, so a saved match is its setup and the player's orders: a few kilobytes and no format for the state of the world.
+- **What went wrong:** Two saves in one second wrote the same file; a test that saves twice in a row found it. A file with its end cut off was read as whole until the checksum was read too. The chat took the Enter that picks the landing spot, which only a real match between two copies showed.
+- **How I steered / corrected the agent:** —

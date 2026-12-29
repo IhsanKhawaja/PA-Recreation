@@ -36,6 +36,35 @@ func onlineConfig(st client.GameSetup) sim.Config {
 	return cfg
 }
 
+// withTeams gives each player the team of their slot.
+func withTeams(cfg sim.Config, st client.GameSetup, players []netplay.Player) sim.Config {
+	cfg.Teams = make([]uint8, len(players))
+	for i, p := range players {
+		if p.Slot >= 0 && p.Slot < len(st.Teams) {
+			cfg.Teams[i] = st.Teams[p.Slot]
+		}
+	}
+	return cfg
+}
+
+// again plays a match with other people once more, from its turns.
+type again struct{ *netmatch.Game }
+
+func (g again) Step(turn []protocol.Command) { g.PlayTurn(turn) }
+
+// matchAgain is Config.Replay: the match of st as it began, without fog of war.
+func matchAgain(st client.GameSetup, players []netplay.Player, useAI, sun bool) (client.Sim, []protocol.TerrainData) {
+	if len(players) > 0 {
+		g := netmatch.Again(players, withTeams(onlineConfig(st), st, players), nil)
+		return again{g}, g.Terrain
+	}
+	w, g, td := newMatch(setupConfig(st, sun), useAI)
+	if st.Spectate() {
+		g = bothAI(w, td)
+	}
+	return g, td
+}
+
 // autoplay is the computer giving this player's orders. They go to the host
 // like a person's.
 type autoplay struct {
@@ -79,8 +108,9 @@ type onlineGame struct {
 	auto  *autoplay // nil = the player plays
 }
 
-func (g onlineGame) Ready() int                { return g.match.Ready() }
-func (g onlineGame) Send(o []protocol.Command) { g.match.Send(o) }
+func (g onlineGame) Ready() int                           { return g.match.Ready() }
+func (g onlineGame) LastTurn() ([]protocol.Command, bool) { return g.match.LastTurn() }
+func (g onlineGame) Send(o []protocol.Command)            { g.match.Send(o) }
 
 func setupOnline(cfg *client.Config) {
 	cfg.MeetingPoint, cfg.OnlineInterval = *meetingPoint, *onlineInterval
@@ -94,14 +124,7 @@ func setupOnline(cfg *client.Config) {
 		cfg.RecordTicks = append(cfg.RecordTicks, [2]uint64{a, b})
 	}
 	cfg.OnlineGame = func(c *netplay.Client, begin netplay.Start, st client.GameSetup) (client.OnlineSim, []protocol.TerrainData) {
-		match := onlineConfig(st)
-		match.Teams = make([]uint8, len(begin.Players)) // a player's team is their slot's
-		for i, p := range begin.Players {
-			if p.Slot >= 0 && p.Slot < len(st.Teams) {
-				match.Teams[i] = st.Teams[p.Slot]
-			}
-		}
-		m := netmatch.New(c, begin, match, nil)
+		m := netmatch.New(c, begin, withTeams(onlineConfig(st), st, begin.Players), nil)
 		g := onlineGame{fogView{m, m, m.You}, m, nil}
 		if *onlineAuto {
 			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}

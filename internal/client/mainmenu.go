@@ -18,6 +18,7 @@ const (
 	mmOnline   // create or join a match (onlinemenu.go)
 	mmLobby    // in one, before it starts
 	mmTutorial // the list of lessons (tutorialmenu.go)
+	mmSaves    // the saved matches (savesmenu.go)
 )
 
 // menuAction is a button clicked this frame, run at the start of the next.
@@ -42,6 +43,7 @@ const (
 	maLesson    // play mainMenu.lesson
 	maTutorPlay // after the last lesson: set up a match
 	maNoOffer   // the main menu needn't suggest it again
+	maSaves     // main menu: Saved matches
 )
 
 type mainMenu struct {
@@ -55,8 +57,9 @@ type mainMenu struct {
 	online    onlineUI   // onlinemenu.go
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
-	lit       [5]float32 // how bright each entry of the main menu is, 0..1
+	lit       [6]float32 // how bright each entry of the main menu is, 0..1
 	lesson    int        // maLesson: which
+	saves     savesList  // savesmenu.go
 }
 
 // top is the screen showing (mmOff when the menu is closed).
@@ -110,6 +113,10 @@ func (a *App) menuEscape() {
 		}
 	case mmLobby:
 		a.leaveOnline()
+	case mmSaves:
+		if a.leaveSaves() {
+			return
+		}
 	}
 	a.menu.pop()
 	a.menu.notice = ""
@@ -191,7 +198,7 @@ func (a *App) menuFrame() {
 			return
 		}
 		s, td := a.cfg.NewGame(st)
-		a.loadGame(s, td)
+		a.loadGame(a.noted(s, st), td)
 		a.menu.reset(mmOff)
 		a.resetMenuView()           // not as the designer left it
 		a.startView(!st.Spectate()) // G13: spectating only centers
@@ -199,6 +206,9 @@ func (a *App) menuFrame() {
 		a.returnToMenu()
 	case maTutorial:
 		a.openLessons()
+	case maSaves:
+		a.answerOffer()
+		a.openSaves()
 	case maLesson:
 		a.startLesson(a.menu.lesson, false)
 	case maTutorPlay:
@@ -222,6 +232,8 @@ func (a *App) menuFrame() {
 		a.designFrame()
 	case a.menu.top() == mmOnline:
 		a.onlineTyping()
+	case a.menu.top() == mmSaves:
+		a.savesFrame()
 	default:
 		a.takeDesign(a.menu.design.preview.poll()) // one asked for just before leaving the designer
 		if old := a.menu.setup.seedText; a.menu.seedFocus {
@@ -281,6 +293,16 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 
 // swapGame puts another game in place of this one; add makes its planets.
 func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
+	a.keepMatch()
+	a.rec, a.replay, watching = nil, nil, false
+	switch s := s.(type) {
+	case recorded:
+		a.rec = s.rec
+	case recordedOnline:
+		a.rec = s.rec
+	case *replaySim:
+		a.replay, watching = s, true
+	}
 	a.unloadPlanets()
 	a.terrain = terrain
 	a.step.drop()
@@ -323,7 +345,7 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 var mainButtons = []struct {
 	label, note string
 	act         menuAction
-}{{"Play", "Against the computer", maPlay}, {"Multiplayer", "With friends, by join code", maOnline}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
+}{{"Play", "Against the computer", maPlay}, {"Multiplayer", "With friends, by join code", maOnline}, {"Saved matches", "Go on, or watch one again", maSaves}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.
@@ -368,7 +390,7 @@ func (a *App) drawMainMenu() {
 	a.drawMenuMap(a.menuDisc())
 	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
-	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial"}[a.menu.top()]
+	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches"}[a.menu.top()]
 	size := int32(54 * k)
 	glowText(faceWide, head, sw/2-faceWidth(faceWide, head, size)/2, sh/5-int32(26*k), size, lightText, rl.Fade(lightCol, 0.5), max(int32(12*k), 4))
 	switch a.menu.top() {
@@ -378,6 +400,8 @@ func (a *App) drawMainMenu() {
 		a.drawLobby(sw, sh)
 	case mmTutorial:
 		a.drawLessons(sw, sh)
+	case mmSaves:
+		a.drawSaves(sw, sh)
 	default:
 		a.drawSetup(sw, sh)
 	}

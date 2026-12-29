@@ -77,6 +77,13 @@ func (s *stepper) ahead(sim Sim, cmds []protocol.Command, left, frame float64) b
 	return true
 }
 
+// settle waits for a tick under way without taking it.
+func (s *stepper) settle() {
+	if s.busy {
+		s.done <- <-s.done
+	}
+}
+
 // drop waits for a tick under way and forgets it, before the Sim changes.
 func (s *stepper) drop() {
 	if s.busy {

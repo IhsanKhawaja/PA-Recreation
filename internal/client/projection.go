@@ -265,7 +265,7 @@ type menuItem struct {
 // orbit of its own.
 func mainItems(sw, sh float64) []menuItem {
 	k := hudScaleFor(sw, sh)
-	spots := []pt2{{540, -128}, {498, 6}, {474, 140}, {466, 258}, {474, 362}}
+	spots := []pt2{{560, -190}, {520, -68}, {490, 54}, {472, 176}, {466, 286}, {474, 384}}
 	out := make([]menuItem, len(mainButtons))
 	for i := range out {
 		x, y := spots[i].x*k, sh/2+spots[i].y*k

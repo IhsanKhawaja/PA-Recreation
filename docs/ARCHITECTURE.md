@@ -1246,7 +1246,7 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
 - **Esc priority** is the pure `resolveEsc`: key capture → Settings (back) → pause menu (resume) → dialog →
   placement → submenu → attack-move → open the pause menu. Esc never quits; Quit to Desktop does.
 - **Pause menu:** Resume, Settings, Restart Match (the game-over restart path, `App.restart`), Quit to Desktop,
-  plus disabled Save/Load/Main Menu placeholders with a "coming soon" tooltip.
+  plus Save Game and Load Game (see "Saved matches").
 - **Settings:** tabs General / Graphics / Audio / Controls / Gameplay, built from `settingItems` (toggle,
   choice, slider, key rows). `Settings` is JSON at `os.UserConfigDir()/orbitfall/settings.json`
   (`Config.SettingsPath`, empty in screenshot mode so captures don't depend on the machine). A missing file
@@ -1393,6 +1393,20 @@ about 2 KB.
 - **Players see each other's internet address** on a direct connection, and those of their home network.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
   same, with relays that take 150 ms in under a second; passed on by a meeting point after 5 s when both routers change them, or when UDP is blocked on either side.
+
+### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
+
+A match is its setup and people's orders by tick; the simulation and the computer players are deterministic, so a saved
+one is only that. `recorded` (and `recordedOnline`, for the host's turns) wraps the match's `Sim` and notes every tick
+with orders in it, and `World.Hash` every 1,200 ticks. A file is a line of JSON about the match and the orders, zipped;
+`readHead` and `readMatch` check it like something from a stranger.
+
+- **Go on** (`catchUp`): `Config.NewGame` makes the match anew and the orders are played into it on another core, as fast as it goes.
+  A hash that differs means another version of the game made it (the check between two copies of the game in
+  `netmatch.Check` doesn't cover the AI), and it is refused.
+- **Watch** (`replaySim`): `Config.Replay` makes the match without fog, and each `Step` plays the next saved turn whatever
+  it is given. `watching` makes the player a spectator. When a hash differs a line says from when on it isn't the match any more.
+- `keepMatch` keeps a match of a minute or more when another takes its place or the game closes; the newest ten stay.
 
 ### Teams (`sim/teams.go`, `client/teams.go`, NET-3)
 

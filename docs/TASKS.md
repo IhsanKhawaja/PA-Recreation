@@ -703,6 +703,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
+- [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.
+  - [ ] Follow-up (SV-1): jump back and forth in a match being watched (PA can, also in a running one); share a file from inside the game.
 
 - **Controls** (Ihsan, 2026-12-28: "Fix those 4 for now", with camera shortcuts and unit groups).
   - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.
