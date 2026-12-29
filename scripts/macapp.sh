@@ -71,7 +71,7 @@ mkdir -p "$contents/MacOS" "$contents/Resources"
 export CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS
 if [ "$universal" = 1 ]; then
 	for pair in arm64:arm64 amd64:x86_64; do
-		GOARCH=${pair%:*} CC="clang -arch ${pair#*:}" go build -trimpath -o "$contents/MacOS/$EXEC_NAME.${pair%:*}" ./cmd/game
+		GOARCH=${pair%:*} CC="clang -arch ${pair#*:}" go build -trimpath -ldflags "-s -w" -o "$contents/MacOS/$EXEC_NAME.${pair%:*}" ./cmd/game
 	done
 	lipo -create -output "$contents/MacOS/$EXEC_NAME" "$contents/MacOS/$EXEC_NAME.arm64" "$contents/MacOS/$EXEC_NAME.amd64"
 	rm "$contents/MacOS/$EXEC_NAME.arm64" "$contents/MacOS/$EXEC_NAME.amd64"

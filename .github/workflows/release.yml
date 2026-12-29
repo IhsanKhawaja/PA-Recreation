@@ -128,6 +128,23 @@ jobs:
       - run: |
           head same-*.txt
           [ "$(ls same-*.txt | wc -l)" = 4 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pictures-*
+          path: pictures
+      - name: And it looks the same
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
+          for system in mac intel-mac windows; do
+            for scene in menu battle; do # the menu's planet turns with the clock, a black picture is 0.3 away
+              identify -format '%f %wx%h\n' "pictures/pictures-$system/$scene.png"
+              # On a Mac's sharp display the picture has twice the pixels.
+              convert "pictures/pictures-$system/$scene.png" -resize '1280x800!' "$system-$scene.png"
+              off=$(compare -metric RMSE "pictures/pictures-linux/$scene.png" "$system-$scene.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
+              echo "$system, $scene: $off away from Linux's picture"
+              awk "BEGIN { exit !($off < 0.2) }"
+            done
+          done
 
   draft:
     if: github.event_name != 'pull_request'

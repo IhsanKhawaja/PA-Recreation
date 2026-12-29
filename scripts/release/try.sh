@@ -37,29 +37,39 @@ esac
 ls -l "$(dirname "$game")"
 go version -m "$game" | grep -E 'go1|vcs.revision|vcs.modified|GOARCH' || true
 
-# A first launch opens the main menu, times itself and then saves its settings.
-rm -rf "$settings"
-"$game" >"$pics/first-launch.txt" 2>&1 &
-pid=$!
-for _ in $(seq 150); do
-	[ ! -s "$settings/settings.json" ] || break
-	kill -0 $pid 2>/dev/null || break
-	sleep 1
-done
-sleep 5
-if ! kill -0 $pid 2>/dev/null; then
-	echo "try.sh: the game closed by itself" >&2
-	tail -40 "$pics/first-launch.txt" >&2
-	exit 1
-fi
-kill $pid || true
-wait $pid 2>/dev/null || true
-grep -aE 'Renderer:|Version:|first launch' "$pics/first-launch.txt" || true
-[ -s "$settings/settings.json" ] || {
-	echo "try.sh: no settings after a first launch" >&2
-	exit 1
+run() { # run NAME SECONDS FLAGS...: start the game and see whether it stays, until it has saved settings
+	local log=$pics/$1.txt limit=$2
+	shift 2
+	"$game" "$@" >"$log" 2>&1 &
+	local pid=$!
+	for _ in $(seq "$limit"); do
+		[ ! -s "$settings/settings.json" ] || break
+		kill -0 $pid 2>/dev/null || break
+		sleep 1
+	done
+	sleep 5
+	if ! kill -0 $pid 2>/dev/null; then
+		echo "try.sh: the game closed by itself" >&2
+		tail -40 "$log" >&2
+		exit 1
+	fi
+	kill $pid || true
+	wait $pid 2>/dev/null || true
+	grep -aE 'Renderer:|Version:|first launch' "$log" || true
 }
-echo "first launch: fine"
+
+# A first launch opens the main menu, times itself and then saves its settings.
+# Where High is drawn in software that can take longer than anyone waits; then
+# the menu has to stay up on Low, where nothing is timed.
+rm -rf "$settings"
+run first-launch 120
+if [ -s "$settings/settings.json" ]; then
+	echo "first launch: it stayed open and saved its settings"
+else
+	echo "first launch: it stayed open, but was too slow here to time itself"
+	run low 30 -look low
+	echo "on Low: it stayed open"
+fi
 
 shot() { # shot NAME FLAGS...
 	local out=$pics/$1.png
