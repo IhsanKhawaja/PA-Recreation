@@ -13,10 +13,11 @@ import (
 // fireLabels are the button's words for each mode.
 var fireLabels = [...]string{protocol.FireAtWill: "Fire at will", protocol.ReturnFire: "Return fire", protocol.HoldFire: "Hold fire"}
 
-// shooters are the selected units and buildings that fire by themselves.
+// shooters are the selected units and buildings that fire by themselves, and the
+// factories, whose units take over their setting.
 func shooters(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) (ids selection, mode protocol.FireMode, mixed bool) {
 	forSelected(sel, units, func(u *protocol.UnitState) {
-		if catalog[u.Def].WeaponRange <= 0 {
+		if d := catalog[u.Def]; d.WeaponRange <= 0 && (d.Kind != protocol.DefStructure || len(d.Builds) == 0 || d.Magazine > 0) {
 			return
 		}
 		mixed = mixed || len(ids) > 0 && u.Fire != mode
@@ -37,31 +38,37 @@ func fireCommand(player protocol.PlayerID, sel selection, units []protocol.UnitS
 }
 
 // keepPace makes the moves of one gesture go at the speed of the slowest unit
-// among them, so that a mixed army arrives as one. What walks, what sails and
-// what flies each has a pace of its own. A command for several of these becomes one for each.
+// among them that comes along, so that a mixed army arrives as one. What walks,
+// what sails, what flies and what orbits each has a pace of its own. A command for several of these becomes one for each.
 func keepPace(cmds []protocol.Command, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.Command {
-	class := func(id protocol.EntityID) (int, float64) {
+	class := func(id protocol.EntityID, body protocol.BodyID) (int, float64) {
 		u := unitWith(units, id)
 		if u == nil {
 			return 0, 0
 		}
 		d := catalog[u.Def]
+		k := 0
 		switch d.Layer {
-		case protocol.LayerLand:
-			return 0, d.Speed
 		case protocol.LayerNaval:
-			return 1, d.Speed
+			k = 1
+		case protocol.LayerAir:
+			k = 2
+		case protocol.LayerOrbital:
+			k = 3
 		}
-		return 2, d.Speed
+		if u.Body == 0 || u.Built < 1 || k > 0 && u.Body != body { // on land it may come through a teleporter
+			return k, 0
+		}
+		return k, d.Speed
 	}
-	var slowest [3]float64
+	var slowest [4]float64
 	n := 0
 	for _, c := range cmds {
 		if c.Kind != protocol.CmdMove {
 			continue
 		}
 		for _, id := range c.Units {
-			if k, v := class(id); v > 0 && (slowest[k] == 0 || v < slowest[k]) {
+			if k, v := class(id, c.Body); v > 0 && (slowest[k] == 0 || v < slowest[k]) {
 				slowest[k] = v
 			}
 			n++
@@ -76,9 +83,9 @@ func keepPace(cmds []protocol.Command, units []protocol.UnitState, catalog map[p
 			out = append(out, c)
 			continue
 		}
-		var parts [3][]protocol.EntityID
+		var parts [4][]protocol.EntityID
 		for _, id := range c.Units {
-			k, _ := class(id)
+			k, _ := class(id, c.Body)
 			parts[k] = append(parts[k], id)
 		}
 		for k, ids := range parts {
