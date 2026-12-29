@@ -40,11 +40,11 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   while things are built. If you spend more than comes in, everything slows down by the same factor. Wrecks can be
   reclaimed for their metal. Costs, health, damage, ranges and speeds are Planetary Annihilation's, one to one
   ([docs/PA_UNITS.md](docs/PA_UNITS.md)).
-- **49 units and 30 buildings** on land, at sea, in the air and in orbit, in two tiers:
+- **51 units and 31 buildings** on land, at sea, in the air and in orbit, in two tiers:
 
   | From | Basic | Advanced |
   |---|---|---|
-  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up) | Foreman (builder), Mauler, Longshot (sniper) |
+  | Bot factory | Rigger (builder), Scrapper, Lobber (artillery), Arclight (lightning), Needler (anti-air), Firecracker (blows itself up), Welder (heals) | Foreman (builder), Mauler, Longshot (sniper), Overhauler (heals) |
   | Vehicle factory | Wrench (builder), Bulwark (tank), Ripper, Kiln (flamethrower), Skyhook (anti-air), Skimmer (scout) | Gantry (builder), Warhammer (heavy tank), Siegebreaker (mortar), Juggernaut (flamethrower) |
   | Air factory | Hoverwright (builder), Kite (fighter), Anvil (bomber), Gnat (scout) | Skywright (builder), Vulture (gunship), Falcon (fighter), Stormcrow (bomber) |
   | Naval factory | Shipwright (builder), Sentinel, Cutlass, Minnow (patrol boat) | Dockmaster (builder), Tempest (missiles), Dreadnought (battleship) |
@@ -56,7 +56,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **The big guns.** Siege Cannons reach a third of the planet, with radar to aim by. The Doomsday Silo builds ICBMs for its
   own planet and IPBMs for the others, and the Aegis Battery shoots them down.
 - **Bases in orbit.** An Orbital Fabricator builds factories and defense platforms up there, solar arrays power everything
-  below, and satellites with radar see over half the planet. Every satellite can fly to another one: right-click it.
+  below, gas rigs live on gas giants, and satellites with radar see over half the planet. Every satellite can fly to another one: right-click it.
 - **Other planets.** Landers settle the moons, transports carry units over, and linked teleporters let whole armies walk
   from one world to the next.
 - **Your commander** builds, fights, and fires the Uber Cannon. If it dies you are out, in an explosion that takes

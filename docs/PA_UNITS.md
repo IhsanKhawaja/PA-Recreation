@@ -572,14 +572,27 @@ Read on palobby.com, 2026-12-29.
 | Radar Satellite | `orbital_radar` | ARKYD | 800 | 600 | 15 | radar 600 on the ground and in orbit, 700 energy a second, sees 300 | what it finds in orbit is a blip; PA shows the unit |
 | Advanced Radar Satellite | `orbital_radar_adv` | Advanced Radar Satellite | 4,800 | 5,000 | 10 | radar 1,000, 9,000 energy a second, sees 600 | the same; PA's sees 1,200 in orbit |
 | Solar Array | `solar_array` | Solar Array | 1,600 | 1,000 | 10 | 2,800 energy a second | |
-| Orbital Fabricator | `fab_orbital` | Orbital Fabrication Bot | 1,300 | 100 | 20 | builds at 45 within 30: Orbital Factory, Orbital Defense Platform, and extractors and teleporters on the ground below | no Jig (gas giants), mines or titans |
+| Orbital Fabricator | `fab_orbital` | Orbital Fabrication Bot | 1,300 | 100 | 20 | builds at 45 within 30: Orbital Factory, Orbital Defense Platform, and Gas Rig, and extractors and teleporters on the ground below | no mines or titans |
 | Orbital Factory | `orbital_factory` | Orbital Factory | 4,200 | 9,000 | | builds satellites at 60 metal a second | |
 | Orbital Defense Platform | `orbital_platform` | Anchor | 1,500 | 2,000 | | 260 a second at orbit, range 150; 150 a second at what is below, range 80 | |
 | Railgun Satellite | `orbital_railgun` | Artemis | 2,000 | 350 | 30 | 300 damage every 5 s at orbit, range 350, 1,000 energy a shot | |
 | Orbital Battleship | `orbital_battleship` | Omega | 14,000 | 4,000 | 15 | 480 a second at everything, range 130; 300 with splash every 2 s at the ground, range 120 | |
 
+| Gas Rig | `gas_rig` | Jig | 4,000 | 3,000 | | 30 metal and 3,750 energy a second, over gas giants only; blows up for 4,000 within 50, falling to 0 at 250, in orbit | the ground below is left alone |
+
 Their vision is PA's number: the table divides `VisionScale` out. The launcher keeps the Laser Satellite, which PA leaves to
 the orbital factory. All satellites fly to other planets, as in PA, at the landers' speed of 150.
+
+### Bots that heal (TT-5)
+
+Read on palobby.com, 2026-12-29.
+
+| Ours | ID | PA | Metal | HP | Speed | Builds and heals at | Changed |
+|---|---|---|---|---|---|---|---|
+| Welder | `fab_bot_combat` | Stitch | 250 | 50 | 12 | 30 metal a second within 60, 13.3 energy per metal; builds teleporters | no mines |
+| Overhauler | `fab_bot_combat_adv` | Mend | 1,000 | 350 | 12 | 60 within 75; builds Laser Tower, AA Turret, Skylance, Flak Cannon, radar, teleporter, Aegis Battery | no walls, mines or torpedoes; PA's reclaims by itself too |
+
+Both heal whatever is damaged within reach by themselves, standing or walking (`Def.Tends`).
 
 ### Missiles (R8)
 

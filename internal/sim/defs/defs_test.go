@@ -133,7 +133,7 @@ func TestFactoriesBuildTheirClass(t *testing.T) {
 					f.ID, u.ID, u.Kind, u.Layer, u.Chassis, tc.chassis, tc.layer)
 			}
 			switch {
-			case len(u.Builds) > 0 && u.Weapon.Range == 0:
+			case len(u.Builds) > 0 && u.Weapon.Range == 0 && !u.Tends:
 				fabs++
 			case len(u.Builds) == 0 && u.Weapon.Range > 0:
 				combat++

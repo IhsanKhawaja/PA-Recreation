@@ -90,5 +90,8 @@ var tooltipDescs = map[protocol.DefID]string{
 	"orbital_factory":     "Builds every satellite, the biggest ones too, right in orbit.",
 	"orbital_platform":    "Shoots down satellites, and hits what is right below it.",
 	"orbital_railgun":     "Shoots satellites from farther away than anything else. Each shot takes energy.",
+	"gas_rig":             "Metal and energy out of a gas giant. Its explosion takes everything near it along.",
+	"fab_bot_combat":      "Goes with the army and heals whatever is damaged around it, by itself.",
+	"fab_bot_combat_adv":  "Heals everything around it twice as fast, by itself. Builds defenses where the army is.",
 	"orbital_battleship":  "Warship with guns for every target: orbit, air, land and sea.",
 }

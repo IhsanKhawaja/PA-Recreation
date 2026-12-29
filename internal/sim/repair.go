@@ -1,6 +1,8 @@
 package sim
 
 import (
+	"math"
+
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -77,8 +79,13 @@ func (w *World) applyRepair(u *Unit, c protocol.Command) {
 // this tick (Unit.mending) for collectBuilds.
 func (w *World) updateRepair() {
 	for _, u := range w.Units {
+		was := u.mending
 		u.mending = 0
-		if len(u.Orders) == 0 || u.Built < 1 || u.InTransit() || u.Def.BuildRate <= 0 {
+		if u.Built < 1 || u.InTransit() || u.Def.BuildRate <= 0 {
+			continue
+		}
+		if len(u.Orders) == 0 {
+			w.tend(u, was)
 			continue
 		}
 		if (u.Orders[0].Kind == OrderPatrol || u.Orders[0].patrolLeg()) && (w.tick+uint64(u.ID))%patrolLookEvery == 0 {
@@ -86,6 +93,34 @@ func (w *World) updateRepair() {
 		}
 		if walking := u.Orders[0].Approach && len(u.Orders) > 1 && u.Orders[1].Kind == OrderRepair; walking || u.Orders[0].Kind == OrderRepair {
 			w.runRepair(u, walking)
+		}
+		w.tend(u, was)
+	}
+}
+
+// tend gives a unit that heals by itself (Def.Tends) and has no work of its own
+// this tick the damaged friend closest to it within reach, wherever it is
+// going. It stays with the one it had (was) until that is whole or out of
+// reach, and looks around every patrolLookEvery ticks.
+func (w *World) tend(u *Unit, was protocol.EntityID) {
+	if !u.Def.Tends || u.mending != 0 || len(u.Orders) > 0 && (u.Orders[0].Kind == OrderBuild || u.Orders[0].Kind == OrderAssist) {
+		return
+	}
+	if was != 0 {
+		if t := w.Unit(was); u.hurt(t) && w.mends(u, t, 0) {
+			u.mending = was
+			return
+		}
+	} else if (w.tick+uint64(u.ID))%patrolLookEvery != 0 {
+		return
+	}
+	best := math.Inf(1)
+	for _, t := range w.Units {
+		if t.Owner != u.Owner || t.Health >= t.Def.MaxHealth || !u.hurt(t) || !w.mends(u, t, 0) {
+			continue
+		}
+		if d := u.Pos.Sub(t.Pos).LenSq(); d < best {
+			u.mending, best = t.ID, d
 		}
 	}
 }
