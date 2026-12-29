@@ -1807,3 +1807,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One question, `mayFire`, asked in the five places where a unit acts by itself.
 - **What went wrong:** No source says how long a unit goes on returning fire; six seconds is a guess (ASKS).
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 04:10 — Bases in orbit
+- **Session/branch:** sim/orbital (cloud thread)
+- **What was built:** Titans' orbital layer, as far as it was missing: a probe, two radar satellites, a solar array, a fabricator that works in orbit, a factory and a defense platform that float there, a railgun and a battleship. All satellites can go to other planets, right away or behind their other orders.
+- **What worked:** Movement, combat, radar and economy took the new units from the table alone. A structure in orbit needed one rule: it and what is on the ground don't mind each other.
+- **What went wrong:** Every place that meets a structure had assumed ground. The computer opponent sent its laser satellites against an orbital factory they can't hit, and its army stood below one. A reviewer that only read the change found both; now the AI takes no notice of stations. It doesn't build any of this yet.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

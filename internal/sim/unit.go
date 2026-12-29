@@ -100,6 +100,7 @@ const (
 	OrderLoad                 // transports: pick up own unit Target (transport.go)
 	OrderUnload               // transports: set down what is aboard at Pos
 	OrderRepair               // heal own unit or structure Target, or everything damaged in the circle (Pos, Radius) (repair.go); Leg counts walks that fell short
+	OrderTransfer             // fly to the orbit above Pos on Body (transfer.go); what is queued behind it is dropped
 )
 
 // Order is one entry in a unit's order list. Plain data.

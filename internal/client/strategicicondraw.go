@@ -177,6 +177,8 @@ func glyphPass(g iconGlyph, cx, cy float32, col rl.Color, grow float32) {
 		rl.DrawRectangleV(P(-0.75, -0.75), rl.NewVector2(1.5*u+grow, 1.5*u+grow), col)
 	case glyphFactoryAir:
 		triangle(P(0, -0.95), P(-0.95, 0.75), P(0.95, 0.75), col)
+	case glyphFactoryOrbital:
+		rl.DrawRing(P(0, 0), u*0.55-grow/2, u*0.95+grow/2, 0, 360, 24, col)
 	case glyphFactoryNaval:
 		iconHull(cx, cy, 0.95*u+grow/2, col)
 	case glyphM:

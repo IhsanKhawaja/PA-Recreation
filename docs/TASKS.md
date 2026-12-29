@@ -748,3 +748,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **TT-3: fire orders** 🔒 (`CmdFire`, `UnitState.Fire`): at will, return fire, hold fire (period, or the button). **Groups keep together
     on a move** 🔒 (`Command.Pace`): at the speed of the slowest, Ctrl + right click lets everybody run. Attack-moves are as before.
     - [ ] Follow-up (TT-3): Titans also switches off what uses energy, and pauses factories.
+  - [x] **TT-4: bases in orbit** 🔒👁. Seven satellites and two structures that float in orbit (`docs/PA_UNITS.md`, "Orbit"): a fabricator
+    and a factory up there, power, radar, a platform, a railgun and a battleship. Every satellite flies to other planets, with Shift
+    behind its other orders (`OrderTransfer`). `-demo-stage orbit`.
+    - [ ] Follow-up (TT-4): the computer opponents build none of it, and leave structures in orbit alone.

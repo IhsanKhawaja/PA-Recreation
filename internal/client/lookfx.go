@@ -110,7 +110,7 @@ var shotStyles = map[protocol.DefID]shotStyle{
 	"light_tank": shotShell, "artillery_bot": shotMortar, "artillery_turret": shotMortar, "destroyer": shotShell, "frigate": shotShell, "commander": shotShell,
 	"tank_adv": shotShell, "mortar_tank": shotMortar, "flame_tank": shotFire,
 	"missile_ship": shotMissile, "anti_nuke_launcher": shotMissile, "missile_tower": shotMissile, "anti_orbital_turret": shotLance, "battleship": shotShell, "siege_cannon": shotMortar, "bomber_adv": shotBomb, "flak_cannon": shotShell,
-	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "bomber": shotBomb,
+	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "orbital_platform": shotLance, "orbital_railgun": shotLance, "orbital_battleship": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
 }
@@ -588,7 +588,7 @@ func (f *lookFX) muzzle(body protocol.BodyID, p, d mathx.Vec3, s shotInfo, team 
 // shotPowers is how hard weapons hit; the others count as 1.
 var shotPowers = map[protocol.DefID]float64{
 	"commander": 1.5, "assault_bot": 0.55, "artillery_bot": 1.25, "destroyer": 1.7, "frigate": 1.15,
-	"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_fighter": 0.7, "fighter": 0.5,
+	"laser_tower": 1.4, "artillery_turret": 2.6, "aa_turret": 0.7, "aa_vehicle": 0.9, "bomber": 2.4, "orbital_laser": 3.6, "orbital_platform": 1.4, "orbital_railgun": 3, "orbital_battleship": 2, "orbital_fighter": 0.7, "fighter": 0.5,
 	"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
 	"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7,
 	"titan_vehicle": 3.6, "titan_air": 3.4,

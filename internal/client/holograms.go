@@ -310,7 +310,7 @@ func (a *App) drawBuildQueues(alpha float64) {
 			if r <= 0 {
 				r = fallbackRadius
 			}
-			ground := a.bodyPos(it.body, alpha).Add(it.pos)
+			ground := a.bodyPos(it.body, alpha).Add(a.siteLocal(it.body, info, it.pos))
 			frame := modelFrame(ground, it.pos.Norm(), it.facing, r, 1)
 			i := slices.IndexFunc(queueFrames, func(d defFrames) bool { return d.def == it.def })
 			if i < 0 {

@@ -562,6 +562,25 @@ Read on palobby.com, 2026-12-28.
 
 The Skylance is basic: the commander and every fabricator build it. The Ballista is advanced. Both are click only: no letters left.
 
+### Orbit (TT-4)
+
+Read on palobby.com, 2026-12-29.
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Orbital Probe | `orbital_probe` | Hermes | 200 | 50 | 75 | sees 200 around it | |
+| Radar Satellite | `orbital_radar` | ARKYD | 800 | 600 | 15 | radar 600 on the ground and in orbit, 700 energy a second, sees 300 | what it finds in orbit is a blip; PA shows the unit |
+| Advanced Radar Satellite | `orbital_radar_adv` | Advanced Radar Satellite | 4,800 | 5,000 | 10 | radar 1,000, 9,000 energy a second, sees 600 | the same; PA's sees 1,200 in orbit |
+| Solar Array | `solar_array` | Solar Array | 1,600 | 1,000 | 10 | 2,800 energy a second | |
+| Orbital Fabricator | `fab_orbital` | Orbital Fabrication Bot | 1,300 | 100 | 20 | builds at 45 within 30: Orbital Factory, Orbital Defense Platform, and extractors and teleporters on the ground below | no Jig (gas giants), mines or titans |
+| Orbital Factory | `orbital_factory` | Orbital Factory | 4,200 | 9,000 | | builds satellites at 60 metal a second | |
+| Orbital Defense Platform | `orbital_platform` | Anchor | 1,500 | 2,000 | | 260 a second at orbit, range 150; 150 a second at what is below, range 80 | |
+| Railgun Satellite | `orbital_railgun` | Artemis | 2,000 | 350 | 30 | 300 damage every 5 s at orbit, range 350, 1,000 energy a shot | |
+| Orbital Battleship | `orbital_battleship` | Omega | 14,000 | 4,000 | 15 | 480 a second at everything, range 130; 300 with splash every 2 s at the ground, range 120 | |
+
+Their vision is PA's number: the table divides `VisionScale` out. The launcher keeps the Laser Satellite, which PA leaves to
+the orbital factory. All satellites fly to other planets, as in PA, at the landers' speed of 150.
+
 ### Missiles (R8)
 
 Read on palobby.com, 2026-12-28.

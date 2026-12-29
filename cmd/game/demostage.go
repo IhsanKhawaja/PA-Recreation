@@ -386,6 +386,41 @@ var stages = []struct {
 		s.look(-62, 34, 34, 2, 0)
 		s.play(1.5)
 	}},
+	// A base in orbit: a factory at work, a fabricator putting up a platform,
+	// power and radar, and the warships that keep a raid away.
+	{"orbit", func(s *stage) {
+		f := s.put(defs.OrbitalFactory, s.me, 0, 0, 60, -60)
+		fab := s.put(defs.OrbitalFab, s.me, -6, -44, -34, -50)
+		s.put(defs.SolarArray, s.me, -62, 30, -60, -40)
+		s.put(defs.SolarArray, s.me, -64, -4, -60, -40)
+		s.put(defs.AdvRadarSat, s.me, -30, 52, 0, 0)
+		s.put(defs.RadarSat, s.me, 24, 46, 60, 0)
+		s.put(defs.OrbitalWarship, s.me, 46, 6, 160, 0)
+		s.put(defs.OrbitalRailgun, s.me, 52, -34, 160, -30)
+		s.put(defs.OrbitalRailgun, s.me, 44, 36, 160, 30)
+		s.put(defs.OrbitalPlatform, s.me, 34, -58, 160, -30)
+		s.put(defs.OrbitalProbe, s.me, 14, -66, 60, -60)
+		for i := range 8 {
+			s.put(defs.OrbitalFighter, s.enemy, 175+float64(i%2)*14, float64(i)*13-50, 0, 0)
+		}
+		s.put(defs.OrbitalLaser, s.enemy, 190, 12, 0, 0)
+		var raid []protocol.EntityID
+		for _, u := range s.w.Units {
+			if u.Owner == s.enemy && u.Def.Layer == protocol.LayerOrbital {
+				raid = append(raid, u.ID)
+			}
+		}
+		p := s.w.Player(s.me)
+		p.Metal.Stored, p.Energy.Stored = 1500, 45000
+		s.game.Step([]protocol.Command{
+			{Player: s.me, Kind: protocol.CmdBuild, Units: []protocol.EntityID{fab}, Def: defs.OrbitalPlatform, Body: 1, Pos: s.dir(-34, -50)},
+			{Player: s.me, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{f}, Def: defs.SolarArray, Count: 4},
+			{Player: s.enemy, Kind: protocol.CmdAttackMove, Units: raid, Body: 1, Pos: s.dir(0, 0)},
+		})
+		s.look(-84, 62, -104, 8, -2)
+		s.lift()
+		s.play(1.5)
+	}},
 	// A formation line held mid-drag (G15), and the same army a while after
 	// the button came up. Run them without -clean.
 	{"line", func(s *stage) { stageLine(s) }},
@@ -506,7 +541,19 @@ func parade(s *stage) {
 		d, up = d*math.Cos(t), 3+d*math.Sin(t)
 	}
 	s.look(-d*math.Sin(k), up, -d*math.Cos(k), 0, 0)
+	if defs.Get(protocol.DefID(ids[0])).Layer == protocol.LayerOrbital {
+		s.lift()
+	}
 	s.play(0.2)
+}
+
+// lift moves the camera, set for the ground (look), up to what is in orbit.
+func (s *stage) lift() {
+	b := s.w.Bodies[0]
+	h := sim.OrbitRadius(b) - max(b.Terrain.HeightAt(s.up), b.Terrain.SeaLevel)
+	for i := range client.StageCam {
+		client.StageCam[i] = client.StageCam[i].Add(s.up.Scale(h))
+	}
 }
 
 // look puts the camera at (x, up, z) looking at the ground at (tx, tz).

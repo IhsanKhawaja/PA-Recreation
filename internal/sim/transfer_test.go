@@ -67,7 +67,7 @@ func TestTransferRejected(t *testing.T) {
 	w := transferWorld(t)
 	start := mathx.V3(0.3, 0.8, 0.5).Norm()
 	site := moonSite(t, w, false)
-	fighter := spawn(t, w, defs.OrbitalFighter, 1, start)
+	fighter := spawn(t, w, defs.AirFighter, 1, start)
 	cmdr := commander(w, 0)
 	lander := spawn(t, w, defs.OrbitalLander, 1, start)
 	enemy := spawn(t, w, defs.OrbitalLander, 2, start)

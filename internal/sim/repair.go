@@ -198,6 +198,9 @@ func (w *World) patrolWork(u *Unit) {
 		}
 		o, r := Order{Kind: OrderRepair, Body: t.Body, Pos: t.Pos, Target: t.ID, Auto: true}, 2
 		if t.Built < 1 {
+			if !u.helps(t) {
+				continue
+			}
 			o, r = Order{Kind: OrderBuild, Body: t.Body, Pos: t.Pos.Norm(), Def: t.Def.ID, Target: t.ID}, 1
 		} else if !u.hurt(t) {
 			continue

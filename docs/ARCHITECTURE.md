@@ -248,7 +248,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   vision (see the TASKS follow-up).
 - **Radar** (`radar.go`, R5): `SnapshotFor(p)` fills `Blips`, the enemies on a body within `RadarRadius` of a
   finished radar of p's (over the ground, like vision, but not scaled by `VisionScale`) that p does not see.
-  A blip is a body and a position: no ID, type or owner. Orbit is out of reach, and structures p remembers as
+  A blip is a body and a position: no ID, type or owner. Only a radar in orbit (`Def.RadarOrbit`) finds satellites, and structures p remembers as
   ghosts have none. `Def.EnergyUse` joins the builds in the economy's demand (`Player.upkeep`); below
   `RadarSupply` (0.9) energy efficiency all of p's radars are off. The client draws blips as red diamonds
   (`client/blips.go`) and a green outline around what the selected radars cover. Combat still doesn't consult
@@ -555,6 +555,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   the ground can shoot back. The Orbital Launcher is a land structure with `Builds`, so the factory queue
   machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI builds it late game or to counter enemy orbit
   (T9c, see AI opponent).
+  **Structures in orbit** (TT-4: `OrbitalFactory`, `OrbitalPlatform`) are `DefStructure` on `LayerOrbital`. `placement.Check` puts them
+  above anything, and lets them overlap only with each other in mind (`Structure.Orbit`); a builder works on what is on its own side
+  or in its menu (`Unit.helps`), so the Orbital Fabricator also reaches extractors and teleporters below it. The client shows their
+  ring on the ground and the hologram in orbit above it (`siteLocal`). The AI skips them (`station`).
 - **Teleporters** (`teleport.go`, TP-1): `CmdLink` pairs two of a player's teleporters (`gateState.link`, always both
   ways). A finished pair adds `EnergyUse` at both ends to the energy demand and is open while energy covers all of it.
   `OrderTeleport` steers a land unit into the open end, which is no obstacle to it (`Unit.entering`), and
@@ -566,11 +570,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (`OrderLoad`), sets it down (`OrderUnload`) or takes it to another body (`CmdTransfer`, set down on arrival). The load
   stays in `World.Units` with `aboard` set and Body 0, so it counts as `InTransit`: nothing targets it and it takes no
   orders. It dies with the transport (`loseCargo`). The client hangs it in the bay (`carryCargo`).
-- **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (today only the
-  **Orbital Lander**, launcher hotkey T) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
+- **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (every
+  satellite since TT-4; only the **Orbital Lander**, `LandsAs`, comes down at the other end) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
   destination and `Pos` a planet-local point on it. Accepted only for a finished transfer unit, to an existing
   body other than its own, with a non-zero `Pos` whose cell suits the `LandsAs` def (land for a land unit).
-  The unit leaves at once: its orders and weapon state are cleared, `Pos` becomes system coordinates
+  The unit leaves at once, or with `Append` when its orders are done (`OrderTransfer`, the last one it can have): its orders and weapon state are cleared, `Pos` becomes system coordinates
   (`body.Pos + local`), `Body` becomes **0** and `Unit.transit` holds the destination body and direction.
   `updateTransit` (a Step phase right after movement) flies it at `Def.TransferSpeed` (150/s, ~4× the moon's
   orbital speed) straight at `dest.Pos + dir × OrbitRadius(dest)`, re-aimed every tick because bodies move.

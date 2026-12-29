@@ -201,6 +201,7 @@ var orderKinds = [...]protocol.OrderKind{
 	OrderLoad:       protocol.OrderLoad,
 	OrderUnload:     protocol.OrderUnload,
 	OrderRepair:     protocol.OrderRepair,
+	OrderTransfer:   protocol.OrderTransfer,
 }
 
 // appendOrderStates appends u's orders, front to back, as protocol data.

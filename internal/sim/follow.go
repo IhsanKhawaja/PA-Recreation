@@ -265,7 +265,7 @@ func (w *World) followAssist(u, t *Unit) (site *Unit, factory bool) {
 		return nil, false
 	}
 	s := w.Unit(t.building)
-	if s == nil || s.Owner != u.Owner || s.Body != u.Body || s.Def.Kind != protocol.DefStructure {
+	if s == nil || s.Owner != u.Owner || s.Body != u.Body || s.Def.Kind != protocol.DefStructure || !u.helps(s) {
 		return nil, false
 	}
 	switch {

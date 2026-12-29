@@ -192,11 +192,22 @@ func findLauncher() protocol.DefID {
 }
 
 // isStrike reports whether def is an orbital unit that can hit the surface
-// (land or naval): a laser satellite. Transports (CanTransfer) never are.
+// (land or naval): a laser satellite.
 func isStrike(def protocol.DefID) bool {
 	d := defs.Get(def)
-	return d != nil && d.Layer == protocol.LayerOrbital && !d.CanTransfer &&
+	return d != nil && d.Layer == protocol.LayerOrbital &&
 		(canHit(def, protocol.LayerLand) || canHit(def, protocol.LayerNaval))
+}
+
+// isLander reports whether d flies to another body and lands there as a builder.
+// The other satellites can fly there too, but the AI keeps them at home.
+func isLander(d *defs.Def) bool { return d != nil && d.CanTransfer && d.LandsAs != "" }
+
+// station reports whether d is a structure in orbit. The AI builds none and
+// takes no notice of anybody else's: they stand in nobody's way, no army can
+// reach them, and its satellites aim at the ground.
+func station(d *defs.Def) bool {
+	return d != nil && d.Kind == protocol.DefStructure && d.Layer == protocol.LayerOrbital
 }
 
 // role is what a combat unit is doing for the AI.
@@ -464,7 +475,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.wrecks = s.Wrecks // shared and never written: fine to keep until the next look
 	p.ghosts = p.ghosts[:0]
 	for _, g := range s.Ghosts { // sorted by ID
-		if g.Body == p.td.Body && !out(s, g.Owner) {
+		if g.Body == p.td.Body && !out(s, g.Owner) && !station(defs.Get(g.Def)) {
 			p.ghosts = append(p.ghosts, contact{def: g.Def, pos: g.Pos, layer: protocol.LayerLand, structure: true, owner: g.Owner})
 		}
 	}
@@ -502,7 +513,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 		// Only the AI's own body counts: units on other bodies, and units
 		// in transit (Body 0, Pos in system coordinates), are neither
 		// threats, targets nor the AI's army (TestAIIgnoresOtherBodies).
-		if d == nil {
+		if d == nil || station(d) {
 			continue
 		}
 		if d.Teleporter && u.Owner == p.id {
@@ -566,7 +577,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 					if isStrike(q) {
 						p.myStrike++
 					}
-					if qd := defs.Get(q); qd != nil && qd.CanTransfer {
+					if isLander(defs.Get(q)) {
 						p.landers++
 					}
 				}
@@ -580,7 +591,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 				p.fabsReady++
 			}
 			p.sortBuilder(u)
-		case d.CanTransfer: // a lander: not a combat unit (see expand)
+		case isLander(d): // a lander: not a combat unit (see expand)
 			p.landers++
 			if u.Built >= 1 && u.Orders == 0 {
 				p.idleLanders = append(p.idleLanders, u.ID)
@@ -1236,16 +1247,15 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				continue // the basic factories make those
 			}
 			switch {
-			case d != nil && d.CanTransfer:
-				if lander == "" && d.LandsAs != "" {
-					lander = id // a transport: only for moon expansion (T16)
-				}
+			case isLander(d):
+				lander = id // only for moon expansion (T16)
 			case d == nil || d.Weapon.Range <= 0 && len(d.Builds) == 0:
 				// unarmed and not a builder: nothing the AI does with it
 			case len(d.Builds) > 0:
 				// A naval fabricator can't reach the AI's land sites: it
-				// would sit on its first order forever, counted as a fab.
-				if d.Layer != protocol.LayerNaval {
+				// would sit on its first order forever, counted as a fab. One in
+				// orbit can't build a base either.
+				if d.Layer != protocol.LayerNaval && d.Layer != protocol.LayerOrbital {
 					fab = id
 				}
 			default:

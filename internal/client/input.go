@@ -263,7 +263,10 @@ func (a *App) handleInput(alpha float64) {
 		if n := len(transferUnits(in.sel, a.curr.Units, a.catalog, a.hover.planet.body)); n > 0 {
 			pm := a.hover.planet
 			env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
-			in.landing, in.landingShown, in.landingBody, in.landingN = env.transferLanding(a.hover.local), true, pm.body, n
+			in.landing, in.landingShown, in.landingBody, in.landingN = landing{Pos: a.hover.local, OK: true, Orbit: true}, true, pm.body, n
+			if lands(in.sel, a.curr.Units, a.catalog) {
+				in.landing = env.transferLanding(a.hover.local)
+			}
 		}
 	}
 
@@ -374,7 +377,7 @@ func (a *App) handleInput(alpha float64) {
 				// Selected landers on another body transfer here (transfer.go),
 				// to the previewed spot: snapped to land, or not at all on open water.
 				if in.landingShown && in.landingBody == tgt.body && in.landing.OK {
-					if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, tgt.body, in.landing.Pos); ok {
+					if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, tgt.body, in.landing.Pos, shift); ok {
 						a.pending = append(a.pending, cmd)
 					}
 				}

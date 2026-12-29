@@ -350,9 +350,10 @@ func (u *Unit) popOrder() {
 }
 
 // dropStranded drops the orders at the front that are for a body u is not on:
-// it never got through the teleporter to them (teleport.go).
+// it never got through the teleporter to them (teleport.go). A flight there is no
+// such order.
 func (u *Unit) dropStranded() {
-	for len(u.Orders) > 0 && u.Orders[0].Body != 0 && u.Orders[0].Body != u.Body {
+	for len(u.Orders) > 0 && u.Orders[0].Body != 0 && u.Orders[0].Body != u.Body && u.Orders[0].Kind != OrderTransfer {
 		u.Orders, u.move = u.Orders[1:], moveState{}
 	}
 	if len(u.Orders) == 0 {

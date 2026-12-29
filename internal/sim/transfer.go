@@ -48,7 +48,8 @@ func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 // between two, or a transport has it aboard (transport.go).
 func (u *Unit) InTransit() bool { return u.transit.to != 0 || u.aboard != 0 }
 
-// startTransfer validates a CmdTransfer for u and launches it. Rejected
+// startTransfer validates a CmdTransfer for u and launches it, or queues it
+// behind u's orders (Append). Rejected
 // (no change) if u cannot transfer, is unfinished, the destination is u's own
 // body or does not exist, Pos is zero, or the landing site is invalid for
 // the LandsAs def.
@@ -66,6 +67,10 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 		return
 	}
 	if d.LandsAs != "" && !landable(to, defs.Get(d.LandsAs), dir) || u.cargo != 0 && to.Terrain.WaterAt(dir) {
+		return
+	}
+	if c.Append && len(u.Orders) > 0 {
+		u.addOrder(Order{Kind: OrderTransfer, Body: c.Body, Pos: dir}, true)
 		return
 	}
 	u.clearOrders()
@@ -112,6 +117,12 @@ func landable(b *Body, def *defs.Def, dir mathx.Vec3) bool {
 // this tick's positions.
 func (w *World) updateTransit() {
 	for _, u := range w.Units {
+		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderTransfer && u.Health > 0 { // queued behind what is done now: off it goes next tick
+			o := u.Orders[0]
+			u.popOrder()
+			w.startTransfer(u, protocol.Command{Body: o.Body, Pos: o.Pos})
+			continue
+		}
 		if u.transit.to == 0 || u.Health <= 0 {
 			continue
 		}

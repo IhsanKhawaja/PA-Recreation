@@ -82,4 +82,13 @@ var tooltipDescs = map[protocol.DefID]string{
 	"orbital_laser":       "Satellite with a long-range laser.",
 	"orbital_lander":      "Carries a builder to another planet.",
 	"orbital_transport":   "Carries one land unit to another planet, and back.",
+	"orbital_probe":       "Very fast, unarmed eye in orbit.",
+	"orbital_radar":       "Shows enemies on the ground and in orbit far around it. Needs energy.",
+	"orbital_radar_adv":   "Shows enemies on a whole side of the planet and in the orbit above. Uses a lot of energy.",
+	"solar_array":         "Makes as much energy as almost five Energy Plants, high above any army.",
+	"fab_orbital":         "Builds factories and defenses in orbit, and extractors and teleporters on the ground below.",
+	"orbital_factory":     "Builds every satellite, the biggest ones too, right in orbit.",
+	"orbital_platform":    "Shoots down satellites, and hits what is right below it.",
+	"orbital_railgun":     "Shoots satellites from farther away than anything else. Each shot takes energy.",
+	"orbital_battleship":  "Warship with guns for every target: orbit, air, land and sea.",
 }

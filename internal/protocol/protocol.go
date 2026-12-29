@@ -291,6 +291,7 @@ const (
 	OrderLoad                 // transports: pick up own unit Target (Pos = its position)
 	OrderUnload               // transports: set down what is aboard at Pos
 	OrderRepair               // builders: heal own Target (Pos = its position), or everything damaged in the circle (Pos, Radius)
+	OrderTransfer             // fly to the orbit above Pos on Body; the last order of a queue
 )
 
 func (k OrderKind) String() string {
@@ -323,6 +324,8 @@ func (k OrderKind) String() string {
 		return "unload"
 	case OrderRepair:
 		return "repair"
+	case OrderTransfer:
+		return "transfer"
 	}
 	return "none"
 }
@@ -697,6 +700,7 @@ type DefInfo struct {
 	Upgrades       DefID   // the structure it may be built on top of, and replaces once finished
 	Becomes        DefID   // the unit this structure turns into once finished (a titan's frame)
 	CanTransfer    bool    // accepts CmdTransfer (Phase 3, added after the others)
+	Lands          bool    // comes down as a builder where CmdTransfer sends it; the others stay in orbit
 	Carries        float64 // radius of the biggest land unit this transport carries, one at a time; 0 = it is none
 	Teleporter     bool    // links to another one with CmdLink; EnergyUse counts while it is linked
 

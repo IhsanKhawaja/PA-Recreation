@@ -39,6 +39,7 @@ const (
 	glyphFactoryVehicle
 	glyphFactoryAir
 	glyphFactoryNaval
+	glyphFactoryOrbital
 	glyphM
 	glyphBolt
 	glyphBarrel
@@ -160,6 +161,16 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.OrbitalLander:  {Shape: shapeRing, Glyph: glyphDot},
 
 	defs.OrbitalTransport: {Shape: shapeRing, Glyph: glyphCargo},
+
+	defs.OrbitalProbe:    {Shape: shapeRing, Glyph: glyphEye},
+	defs.RadarSat:        {Shape: shapeRing, Glyph: glyphRadar},
+	defs.AdvRadarSat:     {shapeRing, glyphRadar, true},
+	defs.SolarArray:      {Shape: shapeRing, Glyph: glyphBolt},
+	defs.OrbitalFab:      {Shape: shapeRing, Glyph: glyphPlus},
+	defs.OrbitalFactory:  {Shape: shapeHexagon, Glyph: glyphFactoryOrbital},
+	defs.OrbitalPlatform: {shapeHexagon, glyphStar, true},
+	defs.OrbitalRailgun:  {shapeRing, glyphArrow, true},
+	defs.OrbitalWarship:  {shapeRing, glyphCrown, true},
 }
 
 // iconSpecFor is d's icon; a def without an entry (a new unit nobody has

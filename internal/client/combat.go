@@ -3,6 +3,7 @@ package client
 import (
 	"cmp"
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -257,6 +258,17 @@ func leftWhole(u *protocol.UnitState, now []protocol.UnitState, catalog map[prot
 	return u.Owner != localPlayer && u.Built >= 1 && catalog[u.Def].CanTransfer && u.Health > 0.5*u.MaxHealth || upgradedOver(u, now, catalog) || wentThrough(u, now, catalog) || liftedOff(u, now, catalog)
 }
 
+// underFire reports whether a satellite had somebody's shot close to it when it
+// was last seen: then it didn't leave, it was shot down.
+func underFire(u *protocol.UnitState, shots []protocol.ProjectileState) bool {
+	return u.Layer == protocol.LayerOrbital && slices.ContainsFunc(shots, func(p protocol.ProjectileState) bool {
+		return p.Owner != u.Owner && p.Body == u.Body && p.Pos.Dist(u.Pos) < underFireDist
+	})
+}
+
+// underFireDist is what the fastest shot flies in two ticks, about.
+const underFireDist = 50
+
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
 // projectile that vanished where hidden(body, pos, owner) is true may just
 // have left sight, so it gets no flash. nil hidden = nothing is hidden.
@@ -271,7 +283,7 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 		shotAt = func(p *protocol.ProjectileState) mathx.Vec3 { return p.Pos }
 	}
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) {
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) && !underFire(&u, prev.Projectiles) {
 			return
 		}
 		r, blast := radiusOf(catalog, u.Def), catalog[u.Def].BlastRadius
