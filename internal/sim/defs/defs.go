@@ -80,7 +80,7 @@ type Def struct {
 
 	// CruiseAltitude (G4) is how far above max(ground, sea level) an air unit
 	// flies. Air units must set it; every other def leaves it 0. New air units
-	// leave the factory near the ground and climb to it at sim.ClimbRate.
+	// leave the factory near the ground and take off from there (sim/air.go).
 	CruiseAltitude float64
 
 	// Passes marks an aircraft that never hovers in a fight: it flies over its

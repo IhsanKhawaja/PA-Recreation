@@ -403,7 +403,7 @@ func (s *separation) interact(i, j int) {
 // its crowded-arrival radius of the target (or hasn't steered yet).
 func (u *Unit) nearGoal() bool {
 	m := &u.move
-	if m.next < len(m.path)-1 || u.passing() {
+	if m.next < len(m.path)-1 || u.takeoff.tick > 0 || u.passing() {
 		return false
 	}
 	return m.best <= 2*groupArriveDist(u, u.Orders[0].Group)
@@ -446,7 +446,7 @@ func coincidentDir(up mathx.Vec3, self, other protocol.EntityID) mathx.Vec3 {
 // moving reports whether u is executing a move order (so it is not a settled
 // obstacle for crowded arrival).
 func (u *Unit) moving() bool {
-	if u.passing() {
+	if u.takeoff.tick > 0 || u.passing() {
 		return true
 	}
 	if u.Def.Speed <= 0 || len(u.Orders) == 0 {

@@ -209,6 +209,10 @@ const (
 	maxAccelTilt   = 5 * math.Pi / 180  // vehicle pitch at most
 	bankGain       = 0.55               // aircraft roll per rad/s of turn
 	maxBank        = 35 * math.Pi / 180 // aircraft roll at most
+	climbPitchGain = 0.7                // aircraft nose up, as a share of the angle they climb at
+	maxClimbPitch  = 32 * math.Pi / 180 // ... at most
+	maxDivePitch   = 12 * math.Pi / 180 // ... and down at most
+	climbTau       = 0.18               // smoothing of it, seconds
 	hoverBobAmp    = 0.08               // rotorcraft hover bob, radii
 	hoverBobHz     = 0.6                // its frequency
 	navalRoll      = 2.5 * math.Pi / 180
@@ -282,6 +286,12 @@ func bankAngle(turn float64) float64 {
 	return -mathx.Clamp(bankGain*turn, -maxBank, maxBank)
 }
 
+// climbPitch is how far up an aircraft's nose points (radians) while it rises at
+// climb and flies at speed, both in world units/s.
+func climbPitch(climb, speed float64) float64 {
+	return mathx.Clamp(climbPitchGain*math.Atan2(climb, math.Abs(speed)), -maxDivePitch, maxClimbPitch)
+}
+
 // accelTilt is a vehicle's pitch (radians about +X, + = nose down) for an
 // acceleration (world units/s²) at radius r: the nose lifts when speeding
 // up and dips when braking.
@@ -348,6 +358,7 @@ type animInput struct {
 	speed  float64 // world units/s, smoothed
 	accel  float64 // world units/s², smoothed
 	turn   float64 // rad/s, + = right, smoothed
+	nose   float64 // aircraft: how far up the nose points, radians
 	walk   float64 // walk cycle phase, cycles
 	work   float64 // 0..1: building (fades in and out)
 	fired  float64 // seconds since its last shot (longAgo if none)
@@ -451,7 +462,7 @@ func computePose(m *model, in animInput, out *animPose) {
 		water := mathx.V3(0, 0, (m.lo.Z+m.hi.Z)/2)
 		body = rotateAbout(water, mathx.V3(0, 0, 1), roll).then(rotateAbout(water, mathx.V3(1, 0, 0), pitch))
 	case motionAir:
-		body = rotateAbout(bp, mathx.V3(0, 0, 1), bankAngle(in.turn))
+		body = rotateAbout(bp, mathx.V3(1, 0, 0), -in.nose).then(rotateAbout(bp, mathx.V3(0, 0, 1), bankAngle(in.turn)))
 		if m.rig[grpRotor].used { // rotorcraft hover
 			body = translate(mathx.V3(0, hoverBobAmp*wave(in.clock, hoverBobHz, in.phase), 0)).then(body)
 		}
@@ -537,6 +548,7 @@ type unitAnim struct {
 	speed float64
 	accel float64
 	turn  float64
+	nose  float64 // aircraft: climbPitch
 	walk  float64
 	work  float64
 	fired float64
@@ -675,6 +687,9 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 		a.accel = smooth(a.accel, (a.speed-old)/dt, dt, accelTau)
 	}
 	a.turn = smooth(a.turn, v.turn, dt, turnTau)
+	if v.info.Layer == protocol.LayerAir {
+		a.nose = smooth(a.nose, climbPitch(v.climb, speed), dt, climbTau)
+	}
 	step := walkCycles(a.speed, r, dt)
 	if sixLegged[v.state.Def] {
 		step = a.stepSix(v, speed, dt)
@@ -710,7 +725,7 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 	}
 	in := animInput{
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
-		speed: speed, accel: a.accel, turn: a.turn, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
+		speed: speed, accel: a.accel, turn: a.turn, nose: a.nose, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
 		aiming: aiming,
 	}
 	for i, t := range [...]partGroup{grpTurret, grpTurret2} {
