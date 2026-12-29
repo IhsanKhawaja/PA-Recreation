@@ -1270,7 +1270,7 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
 - **Esc priority** is the pure `resolveEsc`: key capture → Settings (back) → pause menu (resume) → dialog →
   placement → submenu → attack-move → open the pause menu. Esc never quits; Quit to Desktop does.
 - **Pause menu:** Resume, Settings, Restart Match (the game-over restart path, `App.restart`), Quit to Desktop,
-  plus disabled Save/Load/Main Menu placeholders with a "coming soon" tooltip.
+  plus Save Game and Load Game (see "Saved matches").
 - **Settings:** tabs General / Graphics / Audio / Controls / Gameplay, built from `settingItems` (toggle,
   choice, slider, key rows). `Settings` is JSON at `os.UserConfigDir()/orbitfall/settings.json`
   (`Config.SettingsPath`, empty in screenshot mode so captures don't depend on the machine). A missing file
@@ -1418,6 +1418,25 @@ about 2 KB.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
   same, with relays that take 150 ms in under a second; passed on by a meeting point after 5 s when both routers change them, or when UDP is blocked on either side.
 
+### Levels of the computer players (`client/levels.go`)
+
+A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
+AI is the same at every level. Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one.
+
+### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
+
+A match is its setup and people's orders by tick; the simulation and the computer players are deterministic, so a saved
+one is only that. `recorded` (and `recordedOnline`, for the host's turns) wraps the match's `Sim` and notes every tick
+with orders in it, and `World.Hash` every 1,200 ticks. A file is a line of JSON about the match and the orders, zipped;
+`readHead` and `readMatch` check it like something from a stranger.
+
+- **Go on** (`catchUp`): `Config.NewGame` makes the match anew and the orders are played into it on another core, as fast as it goes.
+  A hash that differs means another version of the game made it (the check between two copies of the game in
+  `netmatch.Check` doesn't cover the AI), and it is refused.
+- **Watch** (`replaySim`): `Config.Replay` makes the match without fog, and each `Step` plays the next saved turn whatever
+  it is given. `watching` makes the player a spectator. When a hash differs a line says from when on it isn't the match any more.
+- `keepMatch` keeps a match of a minute or more when another takes its place or the game closes; the newest ten stay.
+
 ### Teams (`sim/teams.go`, `client/teams.go`, NET-3)
 
 `Config.Teams` is each player's team in ID order, 0 = none; nil, or everybody on one team, means everybody for themselves.
@@ -1431,6 +1450,14 @@ Each player keeps their own economy, orders and commander: nobody commands an al
 In the client `hostile(owner, player)` is the same question, from the last snapshot's players; the AI's is `Player.foe`.
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
+
+### Chat and showing places (`client/chat.go`, `netplay.Say`, NET-3)
+
+Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the
+host, which cleans the text (Latin letters, 100 characters), fills in who it was, lets six of them through in five seconds
+and passes them to everybody. A line for allies reaches the other players' computers too, like the whole match does, and
+the game doesn't show it there. A `Say` with a `Body` is a place: rings on the ground and an alert that turns the camera there.
+While a line is being written `chatKey` takes every key.
 
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 

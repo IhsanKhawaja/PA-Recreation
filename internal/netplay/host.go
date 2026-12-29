@@ -106,6 +106,7 @@ type peer struct {
 	orders  []protocol.Command
 	backlog int
 	hashes  map[uint64]uint64 // waiting for the host's own
+	said    []time.Time       // when it last said something
 }
 
 // NewHost opens a lobby. Nobody can join before Serve.
@@ -314,6 +315,23 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 		case h.paused == "":
 			h.paused = p.name
 		}
+	case msgSay:
+		var s Say
+		if len(b) > maxHello {
+			return errors.New("too much to say")
+		}
+		if err := json.Unmarshal(b, &s); err != nil {
+			return err
+		}
+		now := time.Now()
+		p.said = slices.DeleteFunc(p.said, func(t time.Time) bool { return now.Sub(t) > sayIn })
+		s, ok := s.tidy()
+		if !ok || h.phase != inMatch || len(p.said) >= sayMost {
+			return nil
+		}
+		p.said = append(p.said, now)
+		s.Player, s.Name = p.player, p.name
+		h.tell(jsonMessage(msgSaid, s))
 	case msgPong:
 		sent := time.Duration(r.u64())
 		if err := r.done(); err != nil {

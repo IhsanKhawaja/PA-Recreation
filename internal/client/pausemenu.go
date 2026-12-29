@@ -86,6 +86,7 @@ type pauseState struct {
 	tab     settingsTab
 	capture Action // Controls: waiting for a key for this action (ActNone = no)
 	slider  int    // row index of the slider being dragged, -1 = none
+	saved   string // what came of Save Game
 	status  string // last message (saved, refused rebind, restart needed)
 }
 
@@ -113,8 +114,8 @@ type pauseItem struct {
 }
 
 // pauseItems lists the pause menu buttons. Restart is disabled when the game
-// was started without a restart hook.
-func pauseItems(canRestart bool) []pauseItem {
+// was started without a restart hook, Save Game in a match that isn't noted.
+func pauseItems(canRestart, canSave, canLoad bool) []pauseItem {
 	restartTip := ""
 	if !canRestart {
 		restartTip = "not available in this game"
@@ -124,8 +125,8 @@ func pauseItems(canRestart bool) []pauseItem {
 		{pauseSettings, "Settings", true, ""},
 		{pauseRestart, "Restart Match", canRestart, restartTip},
 		{pauseQuit, "Quit to Desktop", true, ""},
-		{pauseSave, "Save Game", false, "coming soon"},
-		{pauseLoad, "Load Game", false, "coming soon"},
+		{pauseSave, "Save Game", canSave, "not available in this game"},
+		{pauseLoad, "Load Game", canLoad, "not available in this game"},
 		{pauseMainMenu, "Main Menu", true, ""},
 	}
 }

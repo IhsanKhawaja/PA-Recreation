@@ -706,7 +706,12 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-2): players whose routers don't allow a direct connection can't play by code without a meeting point. Asking the host's router to open a port (UPnP, NAT-PMP) would help some of them.
   - [x] **NET-3: Multiplayer on the main menu.** Create and join, a lobby with the setup screen's choices (premade and designed systems included), and the match itself: own fog of war, pausing for all, who left, losing the connection.
     - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
-    - [ ] Follow-up (NET-3): chat, and pings for allies.
+    - [x] Follow-up (NET-3): chat, and showing allies a place.
+    - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
+- [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
+  - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
+- [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.
+  - [ ] Follow-up (SV-1): jump back and forth in a match being watched (PA can, also in a running one); share a file from inside the game.
 
 - **Controls** (Ihsan, 2026-12-28: "Fix those 4 for now", with camera shortcuts and unit groups).
   - [x] **Factories repeat their queue** 🔒 (`CmdRepeat`, `UnitState.Repeat`): W or the Repeat button.

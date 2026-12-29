@@ -323,6 +323,37 @@ func TestPause(t *testing.T) {
 }
 
 // Nothing a stranger sends hurts the host or the players.
+// What somebody says goes to everybody, with who it was from the host; nobody
+// can say too much, too often or as somebody else.
+func TestSay(t *testing.T) {
+	r := openRoom(t, 5*time.Millisecond)
+	bo := r.join(t, "Bo")
+	bo.Say(Say{Text: "too early"})
+	start(t, r, bo)
+	bo.Say(Say{Player: 1, Name: "Host", Text: " Hello\nthere\x00 \u202e" + strings.Repeat("x", 300)})
+	bo.Say(Say{Text: "  "})
+	bo.Say(Say{Allies: true, Body: 2, Pos: mathx.Vec3{X: 500}, Text: "x"})
+	bo.Say(Say{Body: 2}) // nowhere
+	for range 20 {
+		bo.Say(Say{Text: "spam"})
+	}
+	bo.Say(Say{Text: "after"})
+	for _, c := range []*Client{r.me, bo} {
+		var got []Say
+		eventually(t, "what was said", func() bool { got = append(got, c.Said()...); return len(got) >= sayMost })
+		time.Sleep(20 * time.Millisecond)
+		if got = append(got, c.Said()...); len(got) != sayMost {
+			t.Fatalf("%d lines came through, want %d", len(got), sayMost)
+		}
+		if g := got[0]; g.Player != 2 || g.Name != "Bo" || !strings.HasPrefix(g.Text, "Hellothere xxx") || len(g.Text) != MaxText {
+			t.Errorf("the first line came as %+v", g)
+		}
+		if want := (Say{Player: 2, Name: "Bo", Allies: true, Body: 2, Pos: mathx.Vec3{X: 500}}); got[1] != want {
+			t.Errorf("the place came as %+v, want %+v", got[1], want)
+		}
+	}
+}
+
 func TestHostileGuests(t *testing.T) {
 	r := openRoom(t, time.Millisecond)
 	a := r.join(t, "Ann")

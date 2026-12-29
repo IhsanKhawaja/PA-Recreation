@@ -21,6 +21,7 @@ const (
 	alertCommander                  // the enemy commander came into view
 	alertNuke                       // somebody launched a nuclear missile (R8)
 	alertTaken                      // a builder found the enemy on the site it was sent to
+	alertPoint                      // an ally shows a place (chat.go)
 	alertKinds
 )
 

@@ -12,7 +12,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -21,6 +21,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertCommander: rl.NewColor(230, 110, 230, 255),
 	alertNuke:      rl.NewColor(255, 60, 40, 255),
 	alertTaken:     rl.NewColor(240, 200, 90, 255),
+	alertPoint:     rl.NewColor(120, 220, 160, 255),
 }
 
 // noteAlerts (AL1) diffs the new snapshot, shows banners and plays the cues.
@@ -37,7 +38,7 @@ func (a *App) noteAlerts(prev, curr protocol.Snapshot) {
 // resetAlerts forgets the last match: its banners, what was seen in it and the
 // rings of its last orders.
 func (a *App) resetAlerts() {
-	a.alerts, a.alertBoxes, a.pulses = alertTracker{}, nil, nil
+	a.alerts, a.alertBoxes, a.pulses, a.points = alertTracker{}, nil, nil, nil
 }
 
 // clickAlert turns the camera to where al happened.

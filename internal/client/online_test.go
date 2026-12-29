@@ -10,6 +10,8 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
 func TestMatchSettingsArriveWhole(t *testing.T) {
@@ -67,7 +69,7 @@ func TestLargestSystemTravels(t *testing.T) {
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
 	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":5}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,3,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,3,0,0]}`, `{"Planets":2,"Levels":[0,4,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
@@ -159,19 +161,20 @@ func TestLobbyLists(t *testing.T) {
 	l := netplay.Lobby{}
 	l.Slots[0] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "A", Ready: true}
 	l.Slots[2] = netplay.Slot{Kind: netplay.SlotAI}
-	u.show(l)
-	if d := u.slots[2]; d.Options[d.Sel] != "AI" {
+	levels := [MaxSlots]uint8{0, 0, 2}
+	u.show(l, levels)
+	if d := u.slots[2]; d.Options[d.Sel] != "Hard AI" {
 		t.Error(d.Options, d.Sel)
 	}
 	for i, o := range u.slots[1].Options { // what a choice says is what it does
-		u.pick(1, i)
-		if u.setSlot != 1 || slotState(netplay.Slot{Kind: u.setSlotK}) != o {
+		ai := u.pick(1, i)
+		if u.setSlot != 1 || slotState(netplay.Slot{Kind: u.setSlotK}, u.setLevel) != o || ai != (i > 1) {
 			t.Errorf("%q does %v", o, u.setSlotK)
 		}
 	}
 	u.slots[1].open()
 	l.Slots[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "B"}
-	u.show(l)
+	u.show(l, levels)
 	if u.slots[1].Open {
 		t.Error("the list is still open over somebody who came in")
 	}
@@ -197,7 +200,7 @@ func TestLobbyKeepsTheSetup(t *testing.T) {
 	st := defaultSetup()
 	was := st.Slots
 	l := u.layout(1280, 800)
-	ui.lobby.show(netplay.Lobby{})
+	ui.lobby.show(netplay.Lobby{}, st.Levels)
 	click := func(r wRect) menuAction {
 		return u.update(&st, l.seed, wInput{MouseX: r.X + 5, MouseY: r.Y + 5, Pressed: true, Down: true})
 	}
@@ -257,12 +260,15 @@ func TestOnlineScreenInput(t *testing.T) {
 // fakeOnline is a match without a simulation.
 type fakeOnline struct {
 	*netplay.Client
-	n int
+	n      int
+	turn   []protocol.Command
+	played bool
 }
 
-func (f *fakeOnline) Ready() int { return f.Waiting() }
+func (f *fakeOnline) LastTurn() ([]protocol.Command, bool) { return f.turn, f.played }
+func (f *fakeOnline) Ready() int                           { return f.Waiting() }
 func (f *fakeOnline) Step([]protocol.Command) {
-	if _, ok := f.Turn(); ok {
+	if f.turn, f.played = f.Turn(); f.played {
 		f.n++
 		f.Stepped(func() uint64 { return 1 })
 	}
@@ -333,6 +339,50 @@ func TestSessions(t *testing.T) {
 	if raw := string(guest.net.raw); raw != string(guest.net.net.Lobby().Settings) {
 		t.Error("the guest plays another match")
 	}
+	// Chat: the guest writes to everybody, then to allies the host isn't one of.
+	defer func() { playerTeams = [MaxSlots + 1]uint8{} }()
+	host.curr = protocol.Snapshot{Tick: 40, Bodies: []protocol.BodyState{{ID: 1, Radius: 500}}, Players: []protocol.PlayerState{{ID: 1, Alive: true}, {ID: 2, Alive: true}}}
+	guest.curr = host.curr
+	guest.keys, host.keys = DefaultActionMap(), DefaultActionMap()
+	write := func(text string) {
+		for _, k := range []int32{rl.KeyEnter, rl.KeyA} {
+			if !guest.chatKey(k) {
+				t.Fatal("a key went past the chat")
+			}
+		}
+		guest.net.chat.text = text
+		guest.chatKey(rl.KeyEnter)
+	}
+	hears := func(n int) func() bool {
+		return func() bool {
+			for _, s := range host.net.net.Said() {
+				host.hear(s)
+			}
+			return len(host.net.news) >= n
+		}
+	}
+	if guest.chatKey(rl.KeyA) {
+		t.Error("the chat took a letter while it was closed")
+	}
+	write("hello")
+	wait("the chat", hears(1))
+	if n := host.net.news[0].text; n != "Bo: hello" {
+		t.Error(n)
+	}
+	host.net.news = nil
+	host.curr.Players[0].Team, host.curr.Players[1].Team = 1, 1
+	learnTeams(&host.curr)
+	write("ally")
+	guest.net.net.Say(netplay.Say{Allies: true, Body: 1, Pos: mathx.Vec3{X: 500}})
+	wait("the ally's place", func() bool { hears(9)(); return len(host.points) == 1 })
+	if n := host.net.news; len(n) != 1 || n[0].text != "Bo (allies): ally" || len(host.alerts.active) != 1 {
+		t.Error(n, host.alerts.active)
+	}
+	host.hear(netplay.Say{Player: 3, Name: "Cy", Allies: true, Text: "secret"})
+	if len(host.net.news) != 1 {
+		t.Error("the host heard another team")
+	}
+	host.net.news = nil
 	guest.net.net.Pause(true)
 	wait("the pause", func() bool { return strings.Contains(host.net.waitingFor(), "Bo has paused") })
 	guest.net.net.Pause(false)

@@ -11,6 +11,7 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -140,6 +141,10 @@ type Config struct {
 	// mainMenu.demoSetup for the values.
 	DemoMenu string
 	NewGame  func(GameSetup) (Sim, []protocol.TerrainData)
+	// Replay is NewGame's or OnlineGame's match as it began, with nothing
+	// hidden, to watch it again (saves.go). players is nil for one against the
+	// computer.
+	Replay func(st GameSetup, players []netplay.Player) (Sim, []protocol.TerrainData)
 	// PreviewPlanet is a planet NewGame would make, quickly: body 1 is the home
 	// planet, with why a match on it wouldn't work, and the others are its moons
 	// (planet designer, PD-2). It only prepares the work; what it returns does
@@ -225,6 +230,9 @@ type App struct {
 	alerts     alertTracker // AL1 (alerts.go)
 	trial      speedTrial   // first launch: which quality (firstquality.go)
 	pulses     []clickPulse // where the orders just given landed (clickpulse.go)
+	rec        *recording   // the match as it is noted, nil if it is not (saves.go)
+	replay     *replaySim   // the saved match being watched (playagain.go)
+	points     []pointed    // places allies show (chat.go)
 	tipSpot    tipPlace     // tooltipdraw.go
 	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
 	audio      audio        // AU1 sound (audio.go)
@@ -415,7 +423,7 @@ func (a *App) Run() {
 		defer a.perfReport()
 	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
-	defer func() { a.leaveOnline(); finishOnline() }()
+	defer func() { a.keepMatch(); a.leaveOnline(); finishOnline() }()
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		a.frameNo = frameNo
 		a.trialVerdict() // firstquality.go
@@ -437,13 +445,17 @@ func (a *App) Run() {
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		modal := a.pause.open()
 		online, isOnline := a.onlineSim()
-		paused := modal && !isOnline // the others don't wait for a menu
+		paused := modal && !isOnline || a.replay.over(a.curr.Tick) // the others don't wait for a menu
 		pace := 1.0
 		if isOnline {
 			a.net.matchFrame(frame)
+			a.chatFrame() // chat.go
 			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {
 				pace = 1 // turnThere waits instead
 			}
+		}
+		if a.replay != nil {
+			pace = float64(a.replay.rate)
 		}
 		if !paused { // pausing = not calling Sim.Step; the tick counter stops (U1)
 			a.acc += frame * pace
@@ -492,7 +504,7 @@ func (a *App) Run() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
-			a.updateSystemCam(frame, alpha, a.camControls(modal))
+			a.updateSystemCam(frame, alpha, a.camControls(modal || a.net != nil && a.net.chat.on))
 		}
 		a.rightDragInput(modal) // CAM3
 		a.perf.lap(perfInput)
@@ -597,7 +609,16 @@ func (a *App) restart() {
 		a.startLesson(a.tut.run.n, true)
 		return
 	}
-	a.begin(a.cfg.Restart())
+	rec := a.rec
+	a.keepMatch()
+	s := a.cfg.Restart()
+	if a.rec = nil; rec != nil {
+		if again, err := decodeMatch(rec.about.Match); err == nil {
+			again.Slots = rec.about.Slots
+			s = a.noted(s, again)
+		}
+	}
+	a.begin(s)
 	a.startView(true) // G13
 }
 
@@ -853,6 +874,7 @@ func (a *App) draw(alpha float64) {
 	a.drawReturnToMenu()  // mainmenu.go (G11)
 	a.drawLessonPanel()   // tutorialdraw.go
 	a.drawOnline()        // onlinehud.go
+	a.drawReplay()        // playagain.go
 	a.drawPauseMenu()     // pausemenudraw.go: on top of everything
 	a.drawCursor()
 	a.touchSounds() // uisound.go

@@ -1900,3 +1900,24 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Asking one question everywhere (`Unit.foe`) instead of comparing owners. Twenty matches of two against two all ended, after 9 to 16 minutes.
 - **What went wrong:** The first test of a shared radar put the tank within a unit's own sight, so it was no blip at all. A slot's place in the lobby and the player's number differ when a slot in between is closed; the start message now carries the slot.
 - **How I steered / corrected the agent:** —
+
+## 2026-12-29 06:10 — Chat and showing places (NET-3 follow-up)
+- **Session/branch:** client/chat (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans).
+- **What was built:** Enter opens a line to write to allies or everybody in a match with other people. Slash shows allies the place under the mouse.
+- **What worked:** Keeping both out of the simulation: no order, no hash, nothing to go out of step.
+- **What went wrong:** Nothing that a test didn't catch at once.
+- **How I steered / corrected the agent:** —
+
+## 2026-12-29 07:10 — Saved matches (SV-1)
+- **Session/branch:** client/saves (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans).
+- **What was built:** Save Game and Load Game in the pause menu, which said "coming soon" since U1, a list of saved matches on the main menu, going on with a match and watching any match again at up to 8x.
+- **What worked:** Lockstep had already made everything deterministic, computer players included, so a saved match is its setup and the player's orders: a few kilobytes and no format for the state of the world.
+- **What went wrong:** Two saves in one second wrote the same file; a test that saves twice in a row found it. A file with its end cut off was read as whole until the checksum was read too. The chat took the Enter that picks the landing spot, which only a real match between two copies showed.
+- **How I steered / corrected the agent:** —
+
+## 2026-12-29 07:40 — Levels for the computer players (AI-7)
+- **Session/branch:** sim/ai-levels (overnight, on Ihsan's go-ahead to close gaps to Planetary Annihilation: Titans, where a computer player has a difficulty and an income of its own).
+- **What was built:** Easy, normal, hard and extreme, chosen for each slot on the setup screen and in the lobby.
+- **What worked:** Income as the only difference: against a normal one, easy lost 10 of 10 matches (8 minutes on average), hard won 9 of 10 and extreme 10 of 10 (11 minutes).
+- **What went wrong:** The product of income and factor could be fused into the next sum on some computers; the test against that caught it.
+- **How I steered / corrected the agent:** —

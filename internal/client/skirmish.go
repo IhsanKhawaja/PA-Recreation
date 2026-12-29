@@ -40,8 +40,9 @@ type GameSetup struct {
 	// Slots[i] plays as player i+1, in that player's team color. The filled
 	// slots are always the first ones (SetSlot keeps it so), because player
 	// IDs have no gaps. Only slot 0 can be You: the window controls player 1.
-	Slots [MaxSlots]SlotKind
-	Teams [MaxSlots]uint8 // each slot's team, 0 = none (teams.go)
+	Slots  [MaxSlots]SlotKind
+	Teams  [MaxSlots]uint8 // each slot's team, 0 = none (teams.go)
+	Levels [MaxSlots]uint8 // how good the computer in it is (levels.go)
 
 	Design   *planetspec.System // a system from the designer or a premade one, or nil (PD-2); never changed once it is here
 	Designed bool               // play in Design instead of on a planet of Size
@@ -125,6 +126,34 @@ func slotChoices(i int) []SlotKind {
 	return []SlotKind{SlotAI, SlotEmpty}
 }
 
+// slotChoice is one line of a slot's list.
+type slotChoice struct {
+	kind  SlotKind
+	level uint8 // of an AI
+}
+
+func (c slotChoice) String() string {
+	if c.kind == SlotAI {
+		return aiLevels[c.level].name
+	}
+	return c.kind.String()
+}
+
+// slotLines are the lines of slot i's list: its choices, with every level of
+// the computer. The one the player watches is the usual one.
+func slotLines(i int) (out []slotChoice) {
+	for _, k := range slotChoices(i) {
+		if k != SlotAI || i == 0 {
+			out = append(out, slotChoice{kind: k})
+			continue
+		}
+		for _, l := range levelOrder {
+			out = append(out, slotChoice{k, l})
+		}
+	}
+	return out
+}
+
 // SetSlot sets slot i to k and keeps the filled slots together: emptying a
 // slot empties the ones after it, and filling one fills the ones before it
 // with AIs. A kind the slot can't have is ignored.
@@ -162,6 +191,7 @@ const (
 	suPlanets
 	suMetal
 	suSlot1
+	suSlot2
 	suSlot3
 	suSlot4
 	suTeam1
@@ -181,7 +211,7 @@ type setupUI struct {
 	design               Button
 	size, planets, metal Dropdown
 	teams                [MaxSlots]Button
-	slots                [MaxSlots]Dropdown // slots[1] has one choice and is drawn as plain text
+	slots                [MaxSlots]Dropdown
 
 	lobby *lobbyUI // the host's lobby of a match with other people (onlinemenu.go): its slots instead
 }
@@ -201,9 +231,9 @@ func newSetupUI() setupUI {
 		u.metal.Options = append(u.metal.Options, fmt.Sprintf("%s (%s)", m.Name, thousands(m.Amount)))
 	}
 	for i := range u.slots {
-		for _, k := range slotChoices(i) {
+		for _, k := range slotLines(i) {
 			l := k.String()
-			if i == 0 && k == SlotAI {
+			if i == 0 && k.kind == SlotAI {
 				l = "AI (you watch)"
 			}
 			u.slots[i].Options = append(u.slots[i].Options, l)
@@ -235,7 +265,7 @@ func (u *setupUI) dropdowns() []setupDropdown {
 	}
 	return []setupDropdown{
 		{&u.size, suSize}, {&u.planets, suPlanets}, {&u.metal, suMetal},
-		{&u.slots[0], suSlot1}, {&u.slots[2], suSlot3}, {&u.slots[3], suSlot4},
+		{&u.slots[0], suSlot1}, {&u.slots[1], suSlot2}, {&u.slots[2], suSlot3}, {&u.slots[3], suSlot4},
 	}
 }
 
@@ -276,8 +306,8 @@ func (u *setupUI) show(st *GameSetup) {
 		u.teams[i].Label = teamLabels[st.Teams[i]]
 	}
 	for i := range u.slots {
-		for j, k := range slotChoices(i) {
-			if k == st.Slots[i] {
+		for j, k := range slotLines(i) {
+			if k.kind == st.Slots[i] && (i == 0 || k.kind != SlotAI || k.level == st.Levels[i]) {
 				u.slots[i].Sel = j
 			}
 		}
@@ -372,12 +402,16 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 			st.Metal = w.d.Sel
 		default:
 			if u.lobby != nil {
-				u.lobby.pick(w.focus-suSlot1+1, w.d.Sel)
+				if i := w.focus - suSlot1 + 1; u.lobby.pick(i, w.d.Sel) {
+					st.Levels[i] = u.lobby.setLevel
+				}
 				break
 			}
 			for i := range u.slots {
 				if w.d == &u.slots[i] {
-					st.SetSlot(i, slotChoices(i)[w.d.Sel])
+					pick := slotLines(i)[w.d.Sel]
+					st.SetSlot(i, pick.kind)
+					st.Levels[i] = pick.level
 				}
 			}
 		}
@@ -491,13 +525,6 @@ func (a *App) drawSetup(sw, sh int32) {
 		rl.DrawRectangleRec(sw.rl(), col)
 		text(fmt.Sprintf("Player %d", i+1), l.right+38, l.rowY[i]+13, name)
 	}
-	// Player 2 is always an AI: text, not a control.
-	fixed := u.slots[1]
-	plain := func(r wRect, txt string) {
-		text(txt, r.X+r.W/2-float32(measureText(txt, wFontPx))/2, r.Y+13, lightDim)
-	}
-	plain(fixed.R, fixed.Options[fixed.Sel])
-
 	for _, w := range u.dropdowns()[3:] {
 		drawDropdown(w.d, u.focus.Cur == w.focus)
 	}

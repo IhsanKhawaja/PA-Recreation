@@ -130,20 +130,33 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Arrow keys | Move the view: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, and F1 or a saved spot brings it back |
 | Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Left-click an alert banner | Turn the camera to where it happened |
+| Enter, in a match with others | Write to your allies, or to everybody when you have none; Tab switches between the two, Enter sends it, Esc takes it back |
+| Slash | Show your allies the place under the mouse: they get an alert to click and rings on the ground |
 | Tab or arrows, Enter | Main menu: choose and press a button |
 | Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, D, Backspace,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, Backspace,
 Delete, Enter, Tab, F1, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
 who can't tell red from green.
 
+## Saved matches
+
+**Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
+you leave or lose. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
+it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed.
+
+A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few
+seconds for each ten minutes of it. So a match can only go on in the version of the game that made it. The files are in the folder
+`matches` beside `settings.json`.
+
 ## Playing with others
 
-Up to four people play in one match. Computer opponents can fill the other places. The button beside each player puts
+Up to four people play in one match. Computer opponents can fill the other places. A computer player can be easy, normal, hard or extreme: they all think alike, but
+make half, once, one and a half or 2.2 times the usual metal and energy. The button beside each player puts
 them on a team, also in a match against the computer alone: allies share what they see, don't shoot at each other and win
 together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
 
@@ -349,10 +362,9 @@ honest log of every task: what worked, what went wrong, and how the human steere
 The game is complete enough to play from the menu to the victory screen, alone or with others, and still changes every
 few days. What it doesn't have yet:
 
-- Saved games and replays.
-- In multiplayer: chat, and a way back into a match after a lost connection. Players whose networks don't allow a
+- In multiplayer: a way back into a match after a lost connection. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
-- The computer opponent has no difficulty levels, and only a long or rich match gives it the income for missiles.
+- Only a long or rich match gives the computer opponent the income for missiles.
 - Low quality has not been tried on a weak computer yet.
 
 The full list, with every open follow-up, is [docs/TASKS.md](docs/TASKS.md). Numbers that had to be guessed are in

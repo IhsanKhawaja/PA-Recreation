@@ -41,6 +41,7 @@ func TestSetupConfig(t *testing.T) {
 			s.SetSlot(2, client.SlotAI)
 			s.Teams = [client.MaxSlots]uint8{1, 1, 2, 2}
 		}, func(c *sim.Config) { c.Players, c.Teams = 3, []uint8{1, 1, 2} }},
+		{"a hard AI", func(s *client.GameSetup) { s.Levels[1] = 2 }, func(c *sim.Config) { c.Income = []float64{1, 1.5} }},
 		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},
 		{"double metal", func(s *client.GameSetup) { s.Metal = 1 }, func(c *sim.Config) { c.StartMetal = 3000 }},
 		{"full storage", func(s *client.GameSetup) { s.Metal = 2 }, func(c *sim.Config) { c.StartMetal = 20000 }},

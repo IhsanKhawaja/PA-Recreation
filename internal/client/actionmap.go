@@ -50,6 +50,7 @@ const (
 	ActIdleBuilders // select the idle fabricators (armykeys.go)
 	ActPower        // switch the selection off, to save energy, and on again (power.go)
 	ActFire         // the next fire mode: at will, return fire, hold fire (firemode.go)
+	ActPoint        // show allies the place under the mouse (chat.go)
 	numActions
 )
 
@@ -77,6 +78,7 @@ var actionDefs = []actionDef{
 	{ActFire, "fire", "Fire at will / return / hold", rl.KeyPeriod, false},
 	{ActPower, "power", "Switch off / on (saves energy)", rl.KeySemicolon, false},
 	{ActIdleBuilders, "idle_builders", "Select idle fabricators", rl.KeyF, false},
+	{ActPoint, "point", "Show allies a place", rl.KeySlash, false},
 	{ActRepeat, "repeat", "Repeat factory queue", rl.KeyW, false},
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},

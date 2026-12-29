@@ -28,6 +28,9 @@ type Game struct {
 
 	play ai.Sim // World, or World with the computer players
 	net  *netplay.Client
+
+	last   []protocol.Command // the turn played by the last Step
+	played bool
 }
 
 // New makes the match that begin describes, on the world of cfg, and tells the
@@ -35,8 +38,17 @@ type Game struct {
 // same cfg; its Players come from begin. stage, if not nil, may put more into
 // the world before it starts and take the world's place in it (netbench).
 func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*sim.World) ai.Sim) *Game {
-	cfg.Players = len(begin.Players)
-	g := &Game{World: sim.New(cfg), You: begin.You, net: net}
+	g := Again(begin.Players, cfg, stage)
+	g.You, g.net = begin.You, net
+	net.Loaded()
+	return g
+}
+
+// Again is the same match without the network, for playing its turns once more
+// (PlayTurn).
+func Again(players []netplay.Player, cfg sim.Config, stage func(*sim.World) ai.Sim) *Game {
+	cfg.Players = len(players)
+	g := &Game{World: sim.New(cfg)}
 	for _, b := range g.World.Bodies {
 		if td, ok := g.World.Terrain(b.ID); ok {
 			g.Terrain = append(g.Terrain, td)
@@ -47,7 +59,7 @@ func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*s
 		g.play = stage(g.World)
 	}
 	var ais []*ai.Player
-	for _, p := range begin.Players {
+	for _, p := range players {
 		if p.AI {
 			ais = append(ais, ai.New(p.ID, g.Terrain[0])) // the home planet
 		}
@@ -55,9 +67,14 @@ func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*s
 	if len(ais) > 0 {
 		g.play = ai.NewDriver(g.play, ais...)
 	}
-	net.Loaded()
 	return g
 }
+
+// PlayTurn plays one turn.
+func (g *Game) PlayTurn(turn []protocol.Command) { g.play.Step(turn) }
+
+// Hash is the state of the world.
+func (g *Game) Hash() uint64 { return g.World.Hash() }
 
 // Ready is how many turns are there to be played.
 func (g *Game) Ready() int { return g.net.Waiting() }
@@ -70,12 +87,15 @@ func (g *Game) Send(cmds []protocol.Command) { g.net.Send(cmds) }
 func (g *Game) Step(cmds []protocol.Command) {
 	g.net.Send(cmds)
 	turn, ok := g.net.Turn()
-	if !ok {
+	if g.last, g.played = turn, ok; !ok {
 		return
 	}
 	g.play.Step(turn)
 	g.net.Stepped(g.World.Hash)
 }
+
+// LastTurn is what the last Step played, if it played one.
+func (g *Game) LastTurn() ([]protocol.Command, bool) { return g.last, g.played }
 
 // Snapshot is the whole world, SnapshotFor what one player sees of it.
 func (g *Game) Snapshot() protocol.Snapshot { return g.World.Snapshot() }

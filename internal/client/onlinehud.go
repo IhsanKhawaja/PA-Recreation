@@ -8,14 +8,16 @@ import (
 // stands still, and that it is over when the connection is.
 
 // canRestart reports whether this match can begin again: not one with others.
-func (a *App) canRestart() bool { return (a.cfg.Restart != nil || a.tut.on) && a.net == nil }
+func (a *App) canRestart() bool {
+	return (a.cfg.Restart != nil || a.tut.on) && a.net == nil && !watching
+}
 
 // pauseItems are the pause menu's buttons for this match.
 func (a *App) pauseItems() []pauseItem {
 	if s := a.net; s != nil {
 		return onlinePauseItems(s.net.Status().Paused != "", s.host != nil, a.curr.GameOver || s.broke != "")
 	}
-	items := pauseItems(a.canRestart())
+	items := pauseItems(a.canRestart(), a.rec != nil && !a.curr.Landing.On && a.matchesDir() != "", a.cfg.Replay != nil && !a.tut.on)
 	if a.tut.on {
 		for i := range items {
 			switch items[i].id {
@@ -78,6 +80,11 @@ func (a *App) drawOnline() {
 		line(why, 22, rl.NewColor(255, 214, 120, 255))
 	}
 	for _, n := range s.news {
-		line(n.text, 20, rl.RayWhite)
+		col := n.col
+		if col.A == 0 {
+			col = rl.RayWhite
+		}
+		line(n.text, 20, col)
 	}
+	a.drawChat(sw, y)
 }

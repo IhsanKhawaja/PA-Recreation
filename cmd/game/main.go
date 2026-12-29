@@ -11,6 +11,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
@@ -324,7 +325,10 @@ func main() {
 			return playerView(g, *fog && !spectate), td
 		},
 		MenuBackground: menuBattle,
-		Lesson:         func(id string) client.LessonMatch { return lessonMatch(id, *fog) }, // tutorial.go
+		Replay: func(st client.GameSetup, players []netplay.Player) (client.Sim, []protocol.TerrainData) {
+			return matchAgain(st, players, *useAI, *sun) // online.go
+		},
+		Lesson: func(id string) client.LessonMatch { return lessonMatch(id, *fog) }, // tutorial.go
 		PreviewPlanet: func(st client.GameSetup, body protocol.BodyID) func() (protocol.TerrainData, error) {
 			cfg := setupConfig(st, *sun) // reads flags that NewGame changes
 			if body > 1 {
@@ -399,6 +403,14 @@ func playerView(game client.Sim, fog bool) client.Sim {
 		return game
 	}
 	return fogView{game, vs, localPlayer}
+}
+
+// Hash is the state of the world, whoever sees how much of it.
+func (f fogView) Hash() uint64 {
+	if h, ok := f.view.(interface{ Hash() uint64 }); ok {
+		return h.Hash()
+	}
+	return 0
 }
 
 // sideAlive reports whether you, or an ally, are still in the match. Who sees

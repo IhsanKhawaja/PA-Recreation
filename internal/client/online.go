@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	rl "github.com/gen2brain/raylib-go/raylib"
 	"net"
 	"slices"
 	"strings"
@@ -26,8 +27,9 @@ import (
 // host's turns, and one has to be there.
 type OnlineSim interface {
 	Sim
-	Ready() int                     // turns waiting
-	Send(orders []protocol.Command) // they come back in one of the next turns
+	Ready() int                           // turns waiting
+	Send(orders []protocol.Command)       // they come back in one of the next turns
+	LastTurn() ([]protocol.Command, bool) // what the last Step played, if it did
 }
 
 // OnlineGame makes an OnlineSim (cmd/game does).
@@ -56,13 +58,14 @@ type matchSettings struct {
 	Planets int
 	Metal   int
 	Teams   [MaxSlots]uint8 // by slot (teams.go)
+	Levels  [MaxSlots]uint8 // the same (levels.go)
 	System  json.RawMessage `json:",omitempty"` // planetspec's own format
 }
 
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams, Levels: st.Levels}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -81,10 +84,10 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		return GameSetup{}, err
 	}
 	if m.Size < 0 || m.Size >= len(SizeNames) || m.Planets < 1 || m.Planets > MaxPlanets || m.Metal < 0 || m.Metal >= len(StartMetals()) ||
-		slices.Max(m.Teams[:]) > maxTeams {
+		slices.Max(m.Teams[:]) > maxTeams || int(slices.Max(m.Levels[:])) >= len(aiLevels) {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
-	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, Teams: m.Teams, seedText: fmt.Sprint(m.Seed)}
+	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, Teams: m.Teams, Levels: m.Levels, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
 		if err != nil {
@@ -125,6 +128,7 @@ type session struct {
 	stalled float64 // seconds the game has waited for a turn
 	clock   turnClock
 	news    []newsLine
+	chat    chatLine
 	broke   string // why the match can't go on
 }
 
@@ -134,10 +138,12 @@ type joined struct {
 	err error
 }
 
-// newsLine is something that happened to a player, shown for a while.
+// newsLine is something that happened to a player, or that one said, shown for
+// a while.
 type newsLine struct {
 	text string
-	left float64 // seconds
+	left float64  // seconds
+	col  rl.Color // zero = white
 }
 
 // leaving are sessions that still say goodbye.
@@ -373,7 +379,7 @@ func (s *session) matchFrame(frame float64) {
 	}
 	s.news = keep
 	for _, l := range s.net.News() {
-		s.news = append(s.news, newsLine{l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", newsTime})
+		s.tell(newsLine{text: l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", left: newsTime})
 	}
 	if err := s.net.Err(); err != nil && s.broke == "" {
 		s.broke = err.Error()
