@@ -86,6 +86,7 @@ type pauseState struct {
 	tab     settingsTab
 	capture Action // Controls: waiting for a key for this action (ActNone = no)
 	slider  int    // row index of the slider being dragged, -1 = none
+	saved   string // what came of Save Game
 	status  string // last message (saved, refused rebind, restart needed)
 }
 

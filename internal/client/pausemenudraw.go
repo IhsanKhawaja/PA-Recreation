@@ -112,7 +112,7 @@ func (a *App) escape() {
 			in.dropLine()
 		}
 	case escOpenPause:
-		a.pause.screen, a.pause.status = menuPause, ""
+		a.pause.screen, a.pause.status, a.pause.saved = menuPause, "", ""
 		in.dragging = false
 	}
 }
@@ -235,9 +235,9 @@ func (a *App) pauseInput() {
 				a.net.net.Pause(a.net.net.Status().Paused == "")
 			}
 		case pauseSave:
-			a.pause.status = "Saved. Load Game shows it"
+			a.pause.saved = "Saved. Load Game lists it"
 			if a.saveMatch() != nil {
-				a.pause.status = "It couldn't be saved"
+				a.pause.saved = "The match couldn't be saved"
 			}
 		case pauseLoad:
 			a.pause.screen = menuClosed
@@ -348,7 +348,11 @@ func (a *App) drawPauseMenu() {
 	}
 	drawCentered(title, faceBold, head, 48, rl.White)
 	sub := screenRect{Min: screenPt{0, title.Max.Y}, Max: screenPt{sw, title.Max.Y + 24}}
-	drawCentered(sub, faceBody, line, 17, armorDim)
+	if a.pause.saved != "" {
+		drawCentered(sub, faceBody, a.pause.saved, 17, armorAmber)
+	} else {
+		drawCentered(sub, faceBody, line, 17, armorDim)
+	}
 	tip := ""
 	for i, it := range items {
 		r := rects[i]
