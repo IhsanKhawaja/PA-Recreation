@@ -215,7 +215,7 @@ func (a *App) drawLessonPanel() {
 			acts[0], labels[0] = panelPlay, "Play a match"
 		}
 	case r.state == runLost:
-		title, why = "Your commander fell", text("That ends a match, for you and for everybody else. Try the lesson again: you know more now.")
+		title, why = "Your commander fell", text("When your commander dies, you are out of the match. Keep it away from bigger armies, and try the lesson again.")
 		acts, labels = [2]panelAct{panelAgain, panelLeave}, [2]string{"Try again", "All lessons"}
 	case s != nil:
 		title, why = strings.TrimSpace(plain(text(s.title))), text(s.why)
