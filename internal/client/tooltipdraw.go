@@ -2,6 +2,8 @@ package client
 
 import (
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
 // pendingTip is a tooltip queued during the HUD pass, drawn last (flushTooltip).
@@ -9,6 +11,13 @@ type pendingTip struct {
 	c      tipContent
 	extra  string
 	anchor screenRect
+}
+
+// tipPlace is where the tooltip on screen is, and what it is for.
+type tipPlace struct {
+	def    protocol.DefID
+	anchor screenRect
+	rect   screenRect
 }
 
 // drawTooltip queues a tooltip for the tile at anchor; extra, if set, is a
@@ -41,6 +50,7 @@ func tipColor(k tipKind) rl.Color {
 func (a *App) flushTooltip() {
 	t := a.tip
 	if t == nil {
+		a.tipSpot = tipPlace{}
 		return
 	}
 	a.tip = nil
@@ -49,7 +59,15 @@ func (a *App) flushTooltip() {
 		tipLayout{Width: tipWidth, Pad: tipPad, Font: tipFont, LineGap: tipLineGap, ModelPx: tipModelPx},
 		func(s string, size int32) int32 { return measureText(s, size) })
 	h := float64(lh)
-	r := placeTooltip(t.anchor, tipWidth, h, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+	if s := &a.tipSpot; s.def != t.c.Def || s.anchor != t.anchor || s.rect.Max.Y-s.rect.Min.Y != h { // it stays where it came up
+		pod := t.anchor
+		if i := hitRow(a.input.pods, t.anchor.Min); i >= 0 {
+			pod = a.input.pods[i]
+		}
+		*s = tipPlace{t.c.Def, t.anchor, tipSpot(t.anchor, pod, tipWidth, h, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()),
+			func(r screenRect) int { return unitsIn(a.unitsOnScreen(), r) })}
+	}
+	r := a.tipSpot.rect
 	armorPlate(r, shapeCut, paintDark, 12, 14, rl.White)
 	if hasModel {
 		src := rl.NewRectangle(0, 0, float32(model.Width), -float32(model.Height))
