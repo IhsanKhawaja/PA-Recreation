@@ -160,8 +160,8 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.AirTitan:          {shapeTriangle, glyphCrown, true},
 	defs.AirTitanFrame:     {shapeTriangle, glyphCrown, true},
 
-	defs.OrbitalTitan:      {shapeHexagon, glyphCrown, true},
-	defs.OrbitalTitanFrame: {shapeHexagon, glyphCrown, true},
+	defs.OrbitalTitan:      {shapeRing, glyphCrown, true},
+	defs.OrbitalTitanFrame: {shapeRing, glyphCrown, true},
 
 	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
 	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},
@@ -197,7 +197,7 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.BotMender:       {Shape: shapeCircle, Glyph: glyphWrench},
 	defs.AdvBotMender:    {shapeCircle, glyphWrench, true},
 	defs.OrbitalRailgun:  {shapeRing, glyphArrow, true},
-	defs.OrbitalWarship:  {shapeRing, glyphCrown, true},
+	defs.OrbitalWarship:  {shapeRing, glyphDoubleBar, true},
 }
 
 // iconSpecFor is d's icon; a def without an entry (a new unit nobody has
