@@ -706,7 +706,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: these two can't be rebound yet.
   - [x] Idle fighters come to the help of friends under air attack and fly back to their post afterwards (`sim/intercept.go`).
     - [ ] Follow-up: a fighter on patrol isn't called to a raid inside its circle; it fights what it meets there.
-  - Also seen in that match, not done: aircraft hover above the top of the screen; alerts and tooltips cover units and take clicks; the night side is very dark.
+  - [x] 👁 Aircraft stay in the picture at every zoom: drawn lower as the camera comes in (`client/lowair.go`).
+  - [x] 👁 Alerts turn clear over units and let clicks on them and box selections through; tooltips come up where they hide the fewest units.
+  - [x] 👁 Moonlight on the night side, on every quality.
+    - [ ] Follow-up: satellites over a close camera are still out of the picture, as anything in orbit.
 
 - **Interface** (Ihsan, 2026-12-28: "stray away from the 8 bit style interface to a more sci fi holographic or realistic menu style"; of four styles he picked "2, with 1's menu").
   - [x] 👁 **Menus of light**: main menu with the entries on orbits around the planet, match setup, multiplayer, lobby, designer and Settings.

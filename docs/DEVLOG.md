@@ -1758,3 +1758,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The recorded match plays back exactly, so the old problem could be looked at from the inside: at 3:48 three bombers worked over a group for twelve seconds, with two fighters 210 to 300 units away that had nothing within their 130 units of sight. With the change, played again from the same orders, the same two fighters shoot down all three.
 - **What went wrong:** Killing one bomber on the way made them forget the one they had been called for and turn back; now they remember it. The 40-seed sweep is as healthy as before (0 unfinished, 21 to 19, mean 16.3 minutes against 16.6).
 - **How I steered / corrected the agent:** Ihsan, for the night: "do anything and everything that can be done unless it's a major visual overhaul".
+
+## 2026-12-29 03:00 — Aircraft in the picture, alerts that give way, moonlight
+- **Session/branch:** client/in-view (cloud thread)
+- **What was built:** The other three problems from the recorded match. Aircraft are drawn lower the closer the camera is, with their bombs and the missiles at them, so a raid shows over what it hits. Alerts turn clear over units and let clicks and box selections through, and tooltips look for the place that hides the fewest units. The night side has moonlight.
+- **What worked:** One staged raid (`-demo-stage aircover`, by day and with `-demo-stage-night`) showed the aircraft and the night, before and after, on all three qualities. A scripted hand on a real pointer tried the alerts and the tooltip.
+- **What went wrong:** The first moonlight was as bright as an overcast day. Less of it, blue, and with the ground's colors paled, reads as night. The night had been set by eye on the models, which are bright; grass came out nearly black, at 28% of its brightness by day on the screen, and is at 64% now (High).
+- **How I steered / corrected the agent:** Ihsan, for the night: do everything short of a major visual overhaul. Heights, ranges and hits are the same as before, and the camera is untouched.

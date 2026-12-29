@@ -144,6 +144,17 @@ vec3 skyLight(Sky s, vec3 d, float rough) {
     return c * 0.92 * s.day + night * mix(0.5, 1.0, smoothstep(-0.5, 0.5, y));
 }
 
+// moonlight is what falls on the night side from somewhere up high, on top of
+// the night sky: blue, and stronger on what faces it, so that hills, trees and
+// units keep their shape in the dark. Colors pale in it. moonshine is how much light
+// and how pale.
+uniform vec2 moonshine;
+vec3 moonlight(Sky s, vec3 n, vec3 dif) {
+    vec3 M = normalize(s.up + vec3(0.42, 0.0, 0.42));
+    float w = dot(n, M) * 0.5 + 0.5;
+    return mix(dif, vec3(dot(dif, vec3(0.3, 0.59, 0.11))), moonshine.y) * vec3(0.46, 0.64, 1.0) * moonshine.x * w * w * (1.0 - s.day);
+}
+
 // surface is the light leaving a point: sun through a GGX lobe, plus the sky.
 vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float ao, float shade) {
     vec3 V = normalize(camPos - p);
@@ -158,7 +169,7 @@ vec3 surface(Sky s, vec3 p, vec3 n, vec3 albedo, float metal, float rough, float
     float G = 1.0 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k) * 4.0);
     vec3 F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
     vec3 c = (dif * (1.0 - F) / PI + min(D * G, 60.0) * F) * s.sun * nl * shade;
-    c += dif * skyLight(s, n, 1.0) * ao * 0.62;
+    c += (dif * skyLight(s, n, 1.0) * 0.62 + moonlight(s, n, dif)) * ao;
     vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
     float a4 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     vec2 ab = vec2(-1.04, 1.04) * a4 + r.zw;
