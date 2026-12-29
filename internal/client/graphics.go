@@ -59,7 +59,7 @@ func (a *App) tryGraphics(q Quality) error {
 	if err != nil {
 		return err
 	}
-	lookSetRest(true)
+	detailedGuns = true
 	r.wait = a.cfg.ScreenshotPath != "" && !a.cfg.Perf.timed() || a.cfg.RecordDir != "" || a.cfg.LineupSheet != ""
 	return nil
 }
@@ -82,7 +82,7 @@ func (a *App) unloadGraphics() {
 	if a.look != nil {
 		a.look.unload()
 		a.look, lookLive = nil, nil
-		lookSetRest(false)
+		detailedGuns = false
 	}
 	if a.unitR != nil {
 		a.unitR.unload()

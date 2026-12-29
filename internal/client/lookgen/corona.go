@@ -76,11 +76,11 @@ func Corona(lod int) *Model {
 	b.at(0, y-0.18, 0, func() {
 		b.lathe(30, [2]float64{0.33, 0}, [2]float64{0.37, 0.02}, [2]float64{0.37, 0.07}, [2]float64{0.33, 0.09}, [2]float64{0.33, 0})
 	})
+	b.group = Barrel // they tilt as a whole
 	b.both(func() {
 		b.mat = paintDark
 		b.taper(0.24, y-0.15, 0.3, 0.12, 0.12, 0.18, 0.86, 0.9, 0)
 	})
-	b.group = Barrel
 	b.both(func() { b.ahead(0.24, y-0.15, 0.36, func() { b.gun(0.03, 0.26, true) }) })
 	return b.finish(aoRays(lod), 0.5)
 }

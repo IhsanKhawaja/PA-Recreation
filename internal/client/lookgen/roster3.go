@@ -176,6 +176,7 @@ func Harrier(lod int) *Model {
 	b.ahead(0, y-0.12, -0.34, func() { // the missile
 		b.mat = hullGrey
 		b.lathe(18, [2]float64{0, 0}, [2]float64{0.066, 0}, [2]float64{0.066, 0.62}, [2]float64{0.04, 0.78}, [2]float64{0, 0.84})
+		b.muzzleAt(0, 0.84, 0)
 		b.mat = glowRed
 		b.band(18, 0.066, 0.54, 0.04, 0.003)
 		b.mat = hazard
@@ -313,6 +314,7 @@ func Trebuchet(lod int) *Model {
 			b.ahead(0.2, 0.18, -0.34, func() {
 				b.mat = hullGrey
 				b.lathe(18, [2]float64{0, 0}, [2]float64{0.085, 0}, [2]float64{0.085, 0.72}, [2]float64{0.05, 0.92}, [2]float64{0, 0.98})
+				b.muzzleAt(0, 0.98, 0)
 				b.mat = paint
 				b.band(18, 0.085, 0.3, 0.16, 0.004)
 				b.mat = glowRed

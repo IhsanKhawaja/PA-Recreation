@@ -71,6 +71,10 @@ const (
 	Barrel
 	Turret2
 	Barrel2
+	Turret3
+	Barrel3
+	Turret4
+	Barrel4
 	Arm
 	Rotor // four of them, each spinning about its own Pivot
 	Rotor1

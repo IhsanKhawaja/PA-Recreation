@@ -471,6 +471,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       origin) led by its velocity (`combatState.vel`, last tick's displacement, sampled at the start of
       `updateCombat` by `sampleVelocities` and hashed). Shots never steer: a target that changes course
       dodges.
+    - **Where the gun points (`aim.go`):** `launch` is the direction a shot sets off in: ahead of a moving target, up for a
+      weapon with `Arc`, level with the ground for one that follows the planet's curve. `combatState.aim` turns
+      there at `gunRate`, and the weapon fires once it is there. The snapshot has it (`UnitState.Aim`), and the client draws
+      turrets, arms and upper bodies along it (`stepAim`), corrected for a hull that rolls (`level`). A shot is drawn from the tip of the
+      gun it leaves (`joinShots` in `client/gunaim.go`). `TestGunsPointWhereTheyShoot` holds all of that for every armed def.
     - **Flight:** a great-circle arc from the muzzle toward the aim point, with the distance from the
       body center changing linearly along it (`Projectile.plan`: `Axis`, `CosStep`/`SinStep`, `RadStep`
       per tick), so long shots follow the surface instead of sagging into it like a chord.
