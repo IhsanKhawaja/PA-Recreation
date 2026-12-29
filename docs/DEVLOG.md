@@ -1674,3 +1674,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** A system is the old planet with a list of moons behind it, so saved planets still open and matches without moons of their own play exactly as before (16 AI games, the same to the tick). All four premade systems gave fair starts to two, three and four players on every seed tried, and 32 AI games in them all ended.
 - **What went wrong:** The first map of the orbits covered part of the planet, and the longer list of systems ran off a small window; it shows seven rows and scrolls now.
 - **How I steered / corrected the agent:** Ihsan asked for a choice of premade solar systems out of the planet creator, and for the creator to grow if that needed it.
+
+## 2026-12-28 17:20 — Join codes, and connections between home networks
+- **Session/branch:** net/meeting-point (cloud thread)
+- **What was built:** A small server that gives out join codes and introduces two games to each other, and the connection between them: direct where the routers allow it, otherwise passed on by that server, encrypted either way. `docs/MEETING-POINT.md` says how to put it online; nothing is online yet.
+- **What worked:** Pion's ICE and SCTP alone, without the rest of WebRTC, and Go's own TLS on top. Linux can play two home networks on one computer, so whole matches ran behind every pair of routers that matters: direct after half a second, passed on after five.
+- **What went wrong:** The first "home routers" never connected directly. The STUN server hadn't started, so nobody knew how they looked from outside. That tested the way round it before the direct way.
+- **How I steered / corrected the agent:** Ihsan wanted it over the internet and like Steam's peer-to-peer, but without Steam, and said yes to Pion.

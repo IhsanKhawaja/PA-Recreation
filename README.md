@@ -227,6 +227,14 @@ go run ./cmd/netbench -host 127.0.0.1:7777 -interval 1ms     # hosts, faster tha
 go run ./cmd/netbench -join 127.0.0.1:7777 -lag 40ms         # in another terminal
 ```
 
+With a join code, as the game does it, on one computer (`docs/MEETING-POINT.md` puts the meeting point online):
+
+```sh
+go run ./cmd/meetpoint                                                # gives out the codes
+go run ./cmd/netbench -point http://127.0.0.1:8080                    # hosts, and prints one
+go run ./cmd/netbench -point http://127.0.0.1:8080 -join ABC-DEF      # with that code
+```
+
 ## Project layout
 
 | Path | Role |

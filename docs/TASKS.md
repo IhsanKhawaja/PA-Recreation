@@ -683,3 +683,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-1): no way back into a match after a lost connection. It needs either the whole state sent, or the match played again quickly from its orders.
     - [ ] Follow-up (NET-1): a changed copy of the game can look through the fog of war, because every computer knows the whole world.
     - [ ] Follow-up (NET-1): when the host leaves, the match is over for everybody.
+  - [x] **NET-2: finding each other over the internet.** `cmd/meetpoint` (join codes; only the standard library) and `internal/connect` (direct with Pion, passed on by the meeting point where that fails, or by address). Tried behind simulated home routers.
+    - [ ] Ihsan: put the meeting point online ([MEETING-POINT.md](MEETING-POINT.md)). Until then a match can be joined by address only.

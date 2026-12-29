@@ -41,6 +41,9 @@ imports raylib, the client or the AI.
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body, `-bodies 4` all of them (MP-1). | sim, defs, ai |
 | `internal/netplay` | Matches over the network: messages, the host's lobby and clock, a player's end (see Multiplayer). Knows `net.Conn` and `protocol`, not the sim. | protocol |
 | `internal/netmatch` | Plays a `netplay` match with the real sim and AI, and `Check`, which tells different versions of the game apart. | netplay, sim, ai, defs |
+| `internal/meet` | The meeting point: join codes, introductions, and passing encrypted bytes on. Standard library only, with a small WebSocket of its own. | none |
+| `internal/connect` | A connection between two players' games, by join code (direct, or through the meeting point) or by address, always TLS 1.3. | meet, Pion (ice, sctp) |
+| `cmd/meetpoint` | The meeting point as a server. `docs/MEETING-POINT.md` puts it online. | meet |
 | `cmd/netbench` | A whole match between processes without a window, with the hashes to compare. `-lag`, `-slow`, `-leave`, `-horde`. | netplay, netmatch, sim, ai, horde |
 | `cmd/appicon` | Draws the Mac app's icon in plain Go (`.icns` or PNG); `scripts/macapp.sh` runs it. | none |
 | `cmd/simbench` | Runs the sim headless and prints stats and the state hash. `-scenario build` scripts an opening and prints the economy every 10 s. `-ai 1,2` lets AIs play. `-players 4` sets the player count (default 2), `-metal 3000` the starting metal. `-seeds 1-200` plays AI vs AI per seed (in parallel, output in seed order): one line per game, win counts, length stats and buckets, start quality, units built, and health checks (NaN/Inf, panics, units stuck 30 s on a move order with no weapon target; `-debugstuck` prints each). `-moon` (default on, like `cmd/game`) adds the second body. | sim, defs, ai |
@@ -1232,8 +1235,30 @@ about 2 KB.
   `TestHostileGuests` and `TestHostileHost` try it; `TestAnyOrdersAreSafe` gives the simulation random orders.
 - **What isn't protected:** every computer knows the whole world, so somebody who changes their copy of the game can look through
   the fog of war.
-- `netplay` knows only `net.Conn`, `protocol` and JSON settings it doesn't read; how the computers find each other is somebody else's job.
+- `netplay` knows only `net.Conn`, `protocol` and JSON settings it doesn't read; how the computers find each other is `connect`'s job (below).
   `netmatch.Game` is the simulation on the other side: a `Step` plays the next turn. `cmd/netbench` plays whole matches between processes.
+
+### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
+
+- **The meeting point** is a small server that both players' games can reach. The host keeps a WebSocket open to it and gets a
+  code of six letters; a guest sends the code. It passes one note each way: the addresses where each may be reached, and the
+  fingerprint of the host's certificate. It keeps nothing but the open matches, in memory.
+- **The direct way** is found the way video calls do it: ICE (Pion). Each game asks a public STUN server (Google's or Cloudflare's)
+  how it looks from outside, both send to every address the other listed, and home routers let the answers through.
+  On top of those packets SCTP (Pion) gives an ordered stream. Its shortest wait before sending again is 150 ms instead of
+  a second, because a lost order is felt.
+- **When there is no direct way** within 5 s (both routers give every connection another port, or a network lets no UDP out), the
+  host opens a second connection to the meeting point and it passes the bytes on: about 1 KB a second for each guest,
+  with a limit on the rate and on the length.
+- **By address** a guest connects with plain TCP to port 27911, for players in one network or a host who has opened the port.
+- **Encryption:** TLS 1.3 on every way. The host makes a certificate for each match, and a guest who came by code accepts only the
+  one that the meeting point named, so the meeting point can't read what it passes on. By address nobody vouches for the host.
+- **Nothing listens** until somebody hosts, and new guests can't come any more once the `Listener` is closed.
+- **What a stranger sends** is limited: 30 addresses, none of them this computer's own or a multicast one, eight new guests at
+  a time, 64 KB a note. The meeting point limits connections and tries at codes by address (`meet.Limits`). `FuzzFrames`, `TestHostileOffers` and `TestSilentStrangers` try it.
+- **Players see each other's internet address** on a direct connection, and those of their home network.
+- **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
+  same, passed on after 5 s when both routers change them, or when UDP is blocked on either side.
 
 ## Determinism guarantees (tested)
 
