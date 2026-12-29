@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { system: mac, on: macos-15 }
+          - { system: mac, on: macos-15-intel } # builds the app for both kinds of Mac
           - { system: windows, on: windows-2025 }
           - { system: linux, on: ubuntu-22.04 } # the oldest: a build runs on its C library and newer ones
     runs-on: ${{ matrix.on }}
@@ -82,9 +82,12 @@ jobs:
           name: pictures-${{ matrix.system }}
           path: pictures
 
-  intel-mac: # the Mac app is for both kinds; the build above tried it on Apple silicon
+  # The build above tried the Mac app on Intel. GitHub sometimes has no free Mac
+  # with Apple silicon and gives up after 15 minutes: then this one is missing,
+  # the job "same" says so, and somebody should start the app on such a Mac.
+  apple-silicon:
     needs: build
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -97,11 +100,11 @@ jobs:
           path: dist
       - name: Same match on every system
         run: |
-          go run ./cmd/netbench -check | tee same-intel-mac.txt
-          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a same-intel-mac.txt
+          go run ./cmd/netbench -check | tee same-apple-silicon.txt
+          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a same-apple-silicon.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: same-intel-mac
+          name: same-apple-silicon
           path: same-*.txt
       - name: Try the download
         timeout-minutes: 25
@@ -109,11 +112,12 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pictures-intel-mac
+          name: pictures-apple-silicon
           path: pictures
 
   same:
-    needs: [build, intel-mac]
+    needs: [build, apple-silicon]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.apple-silicon.result != 'failure' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
@@ -122,7 +126,8 @@ jobs:
           merge-multiple: true
       - run: |
           head same-*.txt
-          [ "$(ls same-*.txt | wc -l)" = 4 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
+          [ -e same-apple-silicon.txt ] || echo "::warning::Not tried on Apple silicon: GitHub had no such Mac free"
+          [ "$(ls same-{mac,windows,linux}.txt | wc -l)" = 3 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
       - uses: actions/download-artifact@v8
         with:
           pattern: pictures-*
@@ -130,7 +135,8 @@ jobs:
       - name: And it looks the same
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          for system in mac intel-mac windows; do
+          for system in mac apple-silicon windows; do
+            [ -d pictures/pictures-$system ] || continue
             for scene in menu battle; do # the menu's planet turns with the clock, a black picture is 0.3 away
               identify -format '%f %wx%h\n' "pictures/pictures-$system/$scene.png"
               # On a Mac's sharp display the picture has twice the pixels.
@@ -142,7 +148,7 @@ jobs:
           done
 
   draft:
-    if: inputs.draft
+    if: ${{ !cancelled() && inputs.draft && needs.same.result == 'success' }}
     needs: same
     runs-on: ubuntu-24.04
     permissions:
