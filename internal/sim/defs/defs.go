@@ -703,8 +703,8 @@ var All = []Def{
 	// damage bursts at a time, one 160 burst here.
 	{
 		ID: AdvAATurret, Name: "Flak Cannon", Advanced: true, Kind: structure, Layer: land,
-		Chassis: protocol.ChassisCylinder, Hotkey: "f",
-		Radius: 8, MaxHealth: 2000, Cost: cost(900, 0),
+		Chassis: protocol.ChassisCylinder,
+		Radius:  8, MaxHealth: 2000, Cost: cost(900, 0),
 		Turreted: true,
 		Weapon: Weapon{Damage: 160, Range: 120, Reload: 0.85, ProjectileSpeed: 400, TargetLayers: airOnly, Splash: 160, SplashRadius: 20, SplashFull: 5,
 			Muzzle: Muzzle{Height: 13.4, Forward: 8, Side: 3, Raised: 30 * deg}},
@@ -757,7 +757,7 @@ var All = []Def{
 	// Bots (sphere, land). PA: Fabrication Bot, Dox, Grenadier.
 	{
 		ID: BotFabricator, Name: "Rigger", Kind: unit, Layer: land,
-		Chassis: protocol.ChassisSphere, Hotkey: "f",
+		Chassis: protocol.ChassisSphere, Hotkey: "c",
 		Radius: 4, MaxHealth: 50, Speed: 16, TurnRate: turnStd, Accel: 64, ArriveDist: arriveStd, Cost: cost(150, 0),
 		BuildRate: 7, BuildRange: 45, Builds: menu(fabMenu, AdvBotFactory), EnergyPerMetal: 75,
 		VisionRadius: 100,
@@ -784,7 +784,7 @@ var All = []Def{
 	// Vehicles (box, land). PA: Fabrication Vehicle, Spinner, Ant.
 	{
 		ID: VehicleFabricator, Name: "Wrench", Kind: unit, Layer: land,
-		Chassis: protocol.ChassisBox, Hotkey: "f",
+		Chassis: protocol.ChassisBox, Hotkey: "c",
 		Radius: 5, MaxHealth: 150, Speed: 12, TurnRate: turnHalf, Accel: 15, Brake: 30, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(200, 0),
 		BuildRate: 11, BuildRange: 45, Builds: menu(fabMenu, AdvVehicleFactory), EnergyPerMetal: 64,
 		VisionRadius: 100,
@@ -882,7 +882,7 @@ var All = []Def{
 	// Air (cone, air). PA: Fabrication Aircraft, Hummingbird, Bumblebee.
 	{
 		ID: AirFabricator, Name: "Hoverwright", Kind: unit, Layer: air,
-		Chassis: protocol.ChassisCone, Hotkey: "f",
+		Chassis: protocol.ChassisCone, Hotkey: "c",
 		Radius: 4, MaxHealth: 100, Speed: 30, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(225, 0),
 		BuildRate: 9, BuildRange: 45, Builds: menu(fabMenu, AdvAirFactory), EnergyPerMetal: 89,
 		VisionRadius: 100,
@@ -946,7 +946,7 @@ var All = []Def{
 	// Naval (flat box, naval). PA: Fabrication Ship, Narwhal, Orca.
 	{
 		ID: NavalFabricator, Name: "Shipwright", Kind: unit, Layer: naval,
-		Chassis: protocol.ChassisFlatBox, Hotkey: "f",
+		Chassis: protocol.ChassisFlatBox, Hotkey: "c",
 		Radius: 6, MaxHealth: 150, Speed: 12, TurnRate: turnThird, Accel: 6, Brake: 8, TurnAccel: 2, ArriveDist: arriveStd, Cost: cost(200, 0),
 		BuildRate: 14, BuildRange: 45, Builds: menu(fabMenu, AdvNavalFactory), EnergyPerMetal: 57.1,
 		VisionRadius: 100,
@@ -1296,7 +1296,7 @@ var All = []Def{
 	// planets where nobody has landed.
 	{
 		ID: OrbitalFab, Name: "Orbital Fabricator", Kind: unit, Layer: orbital,
-		Chassis: protocol.ChassisOrbital, Hotkey: "f",
+		Chassis: protocol.ChassisOrbital, Hotkey: "c",
 		Radius: 6, MaxHealth: 100, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1300, 0),
 		BuildRate: 45, BuildRange: 30, EnergyPerMetal: 33.3,
 		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, GasRig, MetalExtractor, Teleporter, OrbitalTitanFrame},

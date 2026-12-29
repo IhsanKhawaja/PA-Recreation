@@ -42,6 +42,7 @@ func (a *App) demoPause(frameNo int) {
 // Esc (ActMenu, resolveEsc) and next planet (ActNextBody, not while paused).
 // Consumed keys are removed from a.pressed; handleInput sees the rest.
 func (a *App) menuKeys() {
+	in := &a.input
 	rest := a.pressed[:0]
 	for _, k := range a.pressed {
 		if a.pause.capture != ActNone {
@@ -71,6 +72,8 @@ func (a *App) menuKeys() {
 		case slices.Contains(acts, ActCommander) && !a.pause.open() && !a.menuOn():
 			a.resetView()
 			a.lessonDid(didHome)
+		case slices.Equal(acts, []Action{ActLastAlert}) && !a.pause.open() && !a.menuOn() && !in.del.open(): // whatever else a player has put on the key comes first
+			a.lastAlert()
 		default:
 			rest = append(rest, k)
 		}
@@ -93,6 +96,7 @@ func (a *App) escape() {
 		placing:      in.placing != "",
 		buildDrag:    in.build.on,
 		attackMode:   in.mode() != modeNone || in.line.shown, // any armed order mode (G14), or a line being drawn (G15)
+		selected:     len(in.sel) > 0 && !a.sys.on,           // the system view doesn't show it
 	}) {
 	case escCancelCapture:
 		a.pause.capture, a.pause.status = ActNone, ""
@@ -111,6 +115,8 @@ func (a *App) escape() {
 		if in.line.shown {
 			in.dropLine()
 		}
+	case escDeselect:
+		in.sel, in.dragging = nil, false
 	case escOpenPause:
 		a.pause.screen, a.pause.status, a.pause.saved = menuPause, "", ""
 		in.dragging = false

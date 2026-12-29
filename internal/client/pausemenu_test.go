@@ -11,6 +11,9 @@ func TestResolveEsc(t *testing.T) {
 		want escResult
 	}{
 		{"nothing open opens the pause menu", escContext{}, escOpenPause},
+		{"a selection goes first, the pause menu comes with the next Esc", escContext{selected: true}, escDeselect},
+		{"the armed order before the selection", escContext{selected: true, attackMode: true}, escCancelAttackMove},
+		{"paused with a selection: Esc resumes", escContext{selected: true, paused: true}, escResume},
 		{"attack-move mode cancels first", escContext{attackMode: true}, escCancelAttackMove},
 		{"placement before attack-move", escContext{placing: true, attackMode: true}, escCancelPlacing},
 		{"a building being turned before the pick itself", escContext{placing: true, buildDrag: true}, escCancelBuildDrag},

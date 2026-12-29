@@ -89,6 +89,42 @@ func TestUnitGroups(t *testing.T) {
 	}
 }
 
+// A group's number twice in a row goes to where most of it is.
+func TestGroupTwice(t *testing.T) {
+	var m bookmarks
+	for _, c := range []struct {
+		slot int
+		at   float64
+		want bool
+	}{{0, 10, false}, {0, 10.3, true}, {0, 10.5, true}, {0, 11, false}, {1, 11.1, false}, {0, 11.2, false}} {
+		if got := m.twice(c.slot, c.at); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+
+	a := markApp()
+	a.setFocus(2)
+	a.cam.Dist = 200
+	a.curr.Units = append(a.curr.Units, // two more beside 3, one far off, one in space
+		protocol.UnitState{ID: 5, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(10, 0, 500)},
+		protocol.UnitState{ID: 6, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(-10, 0, 500)},
+		protocol.UnitState{ID: 7, Owner: 1, Def: "tank", Built: 1, Pos: mathx.V3(2000, 0, 0)})
+	a.input.sel = selection{2, 3, 5, 6, 7}
+	a.mark(markSaveGroup, 0)
+	zoom := a.cam.Dist / a.cam.Radius
+	if !a.goToGroup(0) || a.focus != 1 || rl.Vector3Distance(a.cam.Dir, rl.NewVector3(0, 0, 1)) > 1e-3 {
+		t.Errorf("body %d, over %v", a.focus, a.cam.Dir)
+	}
+	if got := a.cam.Dist / a.cam.Radius; math.Abs(got-zoom) > 1e-6 {
+		t.Errorf("the zoom changed from %.2f to %.2f", zoom, got)
+	}
+	a.input.sel = selection{7}
+	a.mark(markSaveGroup, 1)
+	if a.goToGroup(1) {
+		t.Error("went to a group that is between planets")
+	}
+}
+
 func equalSel(a, b selection) bool {
 	if len(a) != len(b) {
 		return false

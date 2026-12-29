@@ -217,7 +217,11 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 			a.setSystemView(true) // and there, below
 			a.zoomToBody(wheel, alpha)
 		} else {
-			a.cam.zoomBy(wheel, radius)
+			if at, ok := a.zoomSpot(); ok && wheel > 0 {
+				a.cam.zoomToward(wheel, radius, at)
+			} else {
+				a.cam.zoomBy(wheel, radius)
+			}
 			if nextSystemMode(false, a.cam.Dist, radius, 0, a.homeOrbitRadius()) {
 				a.setSystemView(true)
 			}
@@ -365,6 +369,19 @@ func (a *App) overOtherBody(alpha float64) bool {
 	}
 	id, on, _ := pickZoomBody(a.lens(), mousePt(), a.zoomBodies(alpha))
 	return on && id != a.focus
+}
+
+// zoomSpot is the ground under the mouse, planet-local, for zooming in on it. Not
+// ok beside the planet and on a panel's buttons: that is zooming in on the middle.
+func (a *App) zoomSpot() (mathx.Vec3, bool) {
+	p := mousePt()
+	pm := a.meshOf(a.focus)
+	if pm == nil || a.input.onButton(p) {
+		return mathx.Vec3{}, false
+	}
+	l := a.lens()
+	at, _, ok := pm.pick(l.eye.Sub(mvec(a.cam.Target)), l.ray(p), mathx.Vec3{})
+	return at, ok
 }
 
 // lens is the camera of this frame.

@@ -3,6 +3,8 @@ package client
 import (
 	"testing"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -125,9 +127,12 @@ func TestAlertUnder(t *testing.T) {
 			t.Errorf("%v: got %q, want %q", c.p, al.Text, c.want)
 		}
 	}
-	// A unit that shows under the banner gets the click, but not the beacon's;
-	// one that is hidden gets nothing.
-	units := []projectedUnit{{Screen: screenPt{200, 95}, Radius: 12, Visible: true}, {Screen: screenPt{120, 95}, Radius: 12, Visible: true}, {Screen: screenPt{280, 95}, Radius: 12}}
+	// The player's own unit that shows under the banner gets the click, but not
+	// the beacon's; one that is hidden gets nothing, and an enemy neither.
+	units := []projectedUnit{{Owner: 1, Screen: screenPt{200, 95}, Radius: 12, Visible: true}, {Owner: 1, Screen: screenPt{120, 95}, Radius: 12, Visible: true}, {Owner: 1, Screen: screenPt{280, 95}, Radius: 12}}
+	if _, ok := a.alertUnder(screenPt{250, 95}, []projectedUnit{{Owner: 2, Screen: screenPt{250, 95}, Radius: 12, Visible: true}}); !ok {
+		t.Error("an enemy under the banner took the click")
+	}
 	for _, c := range []struct {
 		x    float64
 		want bool
@@ -141,6 +146,105 @@ func TestAlertUnder(t *testing.T) {
 	}
 	if n := unitsIn(units, box(122)); n != 0 {
 		t.Errorf("%d units under the lower banner, want 0", n)
+	}
+}
+
+// A banner keeps its place while others come and go, and a click just after it
+// has gone, or after another has taken its place, is still for it.
+func TestAlertPlaces(t *testing.T) {
+	at := func(kind alertKind, tick uint64, x float64) alert {
+		return alert{Kind: kind, At: tick, Body: 1, Pos: mathx.V3(x, 500, 0)}
+	}
+	var tr alertTracker
+	tr.add(at(alertDamage, 1, 0))
+	tr.add(at(alertNuke, 2, 100))
+	tr.add(at(alertLost, 3, 200))
+	slots := func() (s [alertMax]alertKind) {
+		if len(tr.active) != alertMax {
+			t.Fatalf("%d banners", len(tr.active))
+		}
+		for _, a := range tr.active {
+			s[a.slot] = a.Kind
+		}
+		return s
+	}
+	if s := slots(); s != [alertMax]alertKind{alertDamage, alertNuke, alertLost} {
+		t.Errorf("places %v", s)
+	}
+	tr.add(at(alertLost, 4, 230)) // more of the same fight
+	if s := slots(); s != [alertMax]alertKind{alertDamage, alertNuke, alertLost} || len(tr.gone) != 0 {
+		t.Errorf("places %v, %d gone", s, len(tr.gone))
+	}
+	tr.add(at(alertSighted, 5, 400)) // in the oldest's place
+	tr.add(at(alertTaken, 6, 500))   // the missile warning is the oldest now, and stays
+	if s := slots(); s != [alertMax]alertKind{alertSighted, alertNuke, alertTaken} {
+		t.Errorf("places %v", s)
+	}
+	if len(tr.gone) != 2 || tr.gone[0].Kind != alertDamage || tr.gone[0].slot != 0 {
+		t.Errorf("gone %+v", tr.gone)
+	}
+	tr.expire(5 + alertLate)
+	if len(tr.gone) != 1 {
+		t.Errorf("%d still take clicks", len(tr.gone))
+	}
+	if tr.expire(6 + alertLife); len(tr.active) != 0 || len(tr.gone) != 3 {
+		t.Errorf("%d banners, %d gone", len(tr.active), len(tr.gone))
+	}
+}
+
+// The last-alert key goes to the newest place, then back one press at a time.
+func TestLastAlert(t *testing.T) {
+	var tr alertTracker
+	if _, ok := tr.back(1); ok {
+		t.Fatal("went to an alert before there was one")
+	}
+	add := func(tick uint64, x float64) {
+		tr.add(alert{Kind: alertDamage, At: tick, Body: 1, Pos: mathx.V3(x, 500, 0)})
+		tr.expire(tick)
+	}
+	press := func(tick uint64, want float64) {
+		t.Helper()
+		if a, ok := tr.back(tick); !ok || a.Pos.X != want {
+			t.Errorf("tick %d: went to %v, want %v", tick, a.Pos.X, want)
+		}
+	}
+	add(1, 0)
+	add(10, 200)
+	add(20, 400)
+	add(30, 205) // that fight again
+	tr.expire(1000)
+	for i, want := range []float64{205, 400, 0, 205} { // and round again
+		press(1000+uint64(i), want)
+	}
+	press(1010, 400)
+	add(1011, 600)
+	press(1012, 600)
+	press(1013, 205)
+	press(1014+alertBack, 600)
+	for i := range 20 {
+		add(2000+uint64(i), float64(1000+100*i))
+	}
+	if len(tr.past) != alertPast {
+		t.Errorf("remembers %d places", len(tr.past))
+	}
+}
+
+// Clicking an alert or pressing its key shows the unit where it is by now, and
+// where it was once it is dead. The selection stays.
+func TestAlertGoesToTheUnit(t *testing.T) {
+	a := markApp()
+	a.input.sel = selection{3}
+	a.setFocus(2)
+	a.clickAlert(alert{Kind: alertDamage, Body: 1, Pos: mathx.V3(0, 0, -500), Unit: 2})
+	if a.focus != 1 || rl.Vector3Distance(a.cam.Dir, rl.NewVector3(1, 0, 0)) > 1e-3 {
+		t.Errorf("body %d, over %v", a.focus, a.cam.Dir)
+	}
+	a.clickAlert(alert{Kind: alertLost, Body: 1, Pos: mathx.V3(0, 0, -500), Unit: 77})
+	if rl.Vector3Distance(a.cam.Dir, rl.NewVector3(0, 0, -1)) > 1e-3 {
+		t.Errorf("over %v", a.cam.Dir)
+	}
+	if !equalSel(a.input.sel, selection{3}) {
+		t.Errorf("selected %v", a.input.sel)
 	}
 }
 

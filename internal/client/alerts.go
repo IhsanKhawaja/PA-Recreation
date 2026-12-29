@@ -30,8 +30,12 @@ const (
 var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60}
 
 const (
-	alertLife = 100 // ticks a banner stays up
-	alertMax  = 3   // banners shown at once
+	alertLife = 160  // ticks a banner stays up
+	alertMax  = 3    // banners shown at once
+	alertLate = 15   // ticks for which a click still finds a banner that has just gone
+	alertNear = 60.0 // world units: alerts this close together are about one fight
+	alertPast = 8    // places that the last-alert key goes back through
+	alertBack = 100  // ticks after which that key begins with the newest again
 )
 
 // alert is one banner.
@@ -40,9 +44,13 @@ type alert struct {
 	Text string
 	At   uint64 // tick it was raised
 	Body protocol.BodyID
-	Pos  mathx.Vec3 // planet-local, where it happened
+	Pos  mathx.Vec3        // planet-local, where it happened
+	Unit protocol.EntityID // whom it is about, 0 for none
 
-	clear float64 // how far its plate has given way to the units under it, 0 to 1 (alertsdraw.go)
+	slot  int        // its place on the screen, 0 at the top: it never moves
+	gone  uint64     // tick its banner went, in alertTracker.gone
+	box   screenRect // where it was last drawn
+	clear float64    // how far its plate has given way to the units under it, 0 to 1 (alertsdraw.go)
 }
 
 // alertTracker remembers what is needed to diff snapshots.
@@ -53,6 +61,61 @@ type alertTracker struct {
 	last      [alertKinds]uint64         // tick of the last alert per kind
 	has       [alertKinds]bool
 	active    []alert // banners, newest last
+	gone      []alert // banners that went in the last alertLate ticks
+
+	past   []alert // the last alertPast places, newest last
+	look   int     // the one of them that the last-alert key showed last
+	looked uint64  // and when
+	fresh  bool    // there has been a new one since
+}
+
+// add puts up a banner for a, in a free place on the screen or in that of the
+// oldest. More of the same in one fight goes on the banner it has.
+func (t *alertTracker) add(a alert) {
+	same := func(b alert) bool { return b.Body == a.Body && b.Pos.Dist(a.Pos) < alertNear }
+	if a.Body != 0 {
+		t.past = append(slices.DeleteFunc(t.past, same), a)
+		t.past = t.past[max(0, len(t.past)-alertPast):]
+		t.fresh = true
+	}
+	i := -1
+	if a.Kind == alertDamage || a.Kind == alertLost {
+		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && same(b) })
+	}
+	if i >= 0 {
+		a.clear, a.box = t.active[i].clear, t.active[i].box
+	} else if len(t.active) >= alertMax { // a missile warning stays as long as it can
+		i = max(0, slices.IndexFunc(t.active, func(b alert) bool { return b.Kind != alertNuke }))
+		t.leave(t.active[i], a.At)
+	}
+	if i >= 0 {
+		a.slot = t.active[i].slot
+		t.active = slices.Delete(t.active, i, i+1)
+	} else {
+		for slices.ContainsFunc(t.active, func(b alert) bool { return b.slot == a.slot }) {
+			a.slot++
+		}
+	}
+	t.active = append(t.active, a)
+}
+
+// leave remembers a banner that goes, for clicks that come a moment late.
+func (t *alertTracker) leave(a alert, tick uint64) {
+	a.gone = tick
+	t.gone = append(t.gone, a)
+}
+
+// back is the place that the last-alert key shows now: the newest, and when it is
+// pressed again the one before, and so on.
+func (t *alertTracker) back(tick uint64) (alert, bool) {
+	if len(t.past) == 0 {
+		return alert{}, false
+	}
+	if t.look--; t.fresh || t.look < 0 || tick-t.looked > alertBack {
+		t.look = len(t.past) - 1
+	}
+	t.fresh, t.looked = false, tick
+	return t.past[t.look], true
 }
 
 // note diffs prev -> curr for player me, appends the alerts that pass the
@@ -73,9 +136,9 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			return
 		}
 		t.has[k], t.last[k] = true, curr.Tick
-		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos}
+		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID}
 		out = append(out, a)
-		t.active = append(t.active, a)
+		t.add(a)
 	}
 	cmdr := false
 	var cmdrUnit protocol.UnitState
@@ -192,18 +255,14 @@ func (t *alertTracker) noteDeleted(ids []protocol.EntityID) {
 	}
 }
 
-// expire drops banners older than alertLife and keeps the newest alertMax.
+// expire drops banners older than alertLife.
 func (t *alertTracker) expire(tick uint64) {
-	k := 0
-	for _, a := range t.active {
-		if tick-a.At < alertLife {
-			t.active[k] = a
-			k++
+	t.gone = slices.DeleteFunc(t.gone, func(a alert) bool { return tick-a.gone >= alertLate })
+	t.active = slices.DeleteFunc(t.active, func(a alert) bool {
+		over := tick-a.At >= alertLife
+		if over {
+			t.leave(a, tick)
 		}
-	}
-	t.active = t.active[:k]
-	for len(t.active) > alertMax { // the oldest goes, but a missile warning stays as long as it can
-		i := max(0, slices.IndexFunc(t.active, func(a alert) bool { return a.Kind != alertNuke }))
-		t.active = slices.Delete(t.active, i, i+1)
-	}
+		return over
+	})
 }

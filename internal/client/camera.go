@@ -4,6 +4,8 @@ import (
 	"math"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // OrbitCamera circles a target at a given distance. Its orientation is an
@@ -226,6 +228,22 @@ func (c *OrbitCamera) steer(left, right, up, down bool, ang float64) {
 // zoomBy zooms by a fraction of the altitude, so it feels the same near and far.
 func (c *OrbitCamera) zoomBy(wheel, radius float64) {
 	c.Dist = math.Max(c.MinDist, math.Min(c.MaxDist, c.Dist-wheel*c.altitude(radius)*0.12))
+}
+
+// zoomToward is zoomBy going in on the ground at the planet-local place at: the
+// camera slides there by the share of the way that it comes down, so what is at
+// the mouse stays about there and ends up in the middle. It goes over the poles
+// like every other way of moving.
+func (c *OrbitCamera) zoomToward(wheel, radius float64, at mathx.Vec3) {
+	high := c.Dist - radius
+	c.zoomBy(wheel, radius)
+	if high <= 0 || c.Dist-radius >= high {
+		return
+	}
+	from, to := mvec(c.Dir), at.Norm()
+	if axis := from.Cross(to); axis.Len() > 1e-7 {
+		c.Rotate(vec(axis.Norm()), from.AngleTo(to)*(1-(c.Dist-radius)/high))
+	}
 }
 
 // Camera3D returns the raylib camera for the current orbit.

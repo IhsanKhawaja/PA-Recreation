@@ -14,8 +14,8 @@ import (
 // factories, F2 the idle ones, F3 the whole army, and F4, F5, F6 what is on
 // land, in the air and on water. Control as well: only what is on the screen.
 //
-// Only F can be moved in Settings (ActIdleBuilders). Where a build list is open
-// that has an F of its own, that one comes first, and Alt + F does it.
+// Only F can be moved in Settings (ActIdleBuilders). No build list has an F of its
+// own; a letter that one has comes first there.
 
 type pickKind uint8
 
@@ -44,8 +44,6 @@ func pickOf(k int32, shift, alt bool) pickKind {
 	switch {
 	case alt && !shift && k == rl.KeyC:
 		return pickCommander
-	case alt && !shift && k == rl.KeyF:
-		return pickIdleBuilders
 	case shift && !alt && k >= rl.KeyF1 && k <= rl.KeyF6:
 		return pickFactories + pickKind(k-rl.KeyF1)
 	}
