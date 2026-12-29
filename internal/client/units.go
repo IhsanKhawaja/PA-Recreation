@@ -36,6 +36,8 @@ type unitView struct {
 	turn     float64    // heading change, rad/s, + = right
 	backward bool       // moving against its heading (a strafing bot backing off): legs cycle in reverse
 	animated bool       // pose applies (false: drawn at rest)
+	made     float64    // factories: how much of state.Making is there, 0..1 (assembly.go)
+	forming  float64    // just finished: how much of the hologram it was is solid, 0 = it all is
 	pose     animPose   // per-group transforms and effects
 }
 
@@ -76,9 +78,13 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
 		v.aim = a.aimDrawn(&u, aim)
 		v.speed, v.turn, v.climb, v.backward = speed, turn, climb, backward
+		if v.made = u.Made; u.Making != "" && j < len(prev) && prev[j].ID == u.ID && prev[j].Making == u.Making && prev[j].Made <= u.Made {
+			v.made = prev[j].Made + (u.Made-prev[j].Made)*alpha
+		}
 		out = append(out, v)
 	}
 	carryCargo(out)
+	a.drawLeaving(out, alpha) // assembly.go
 	return out
 }
 

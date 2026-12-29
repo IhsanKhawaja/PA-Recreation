@@ -54,15 +54,27 @@ func factoryBuildPoint(m *model) mathx.Vec3 {
 // factory (the factory itself, or one b assists). A model without nozzles beams from the top of its model.
 // target looks up this frame's view of an entity; a target that is not drawn
 // or is on another body gets no beam. Nothing is appended unless
-// b.state.Building is set.
-func beamFor(dst []beam, b *unitView, target func(protocol.EntityID) (*unitView, bool)) []beam {
+// b.state.Building is set. top (may be nil) is where what a factory has on its
+// pad ends (holoTop).
+func beamFor(dst []beam, b *unitView, target func(protocol.EntityID) (*unitView, bool), top func(*unitView) (mathx.Vec3, bool)) []beam {
 	id := b.state.Building
 	if id == 0 || b.model == nil {
 		return dst
 	}
 	var to mathx.Vec3
+	inWorks := func(f *unitView) mathx.Vec3 { // where factory f is at work
+		if top != nil {
+			if at, ok := top(f); ok {
+				return at
+			}
+		}
+		if p, ok := lookBuildPoint[f.state.Def]; ok && len(lookNozzles(f.state.Def)) > 0 {
+			return f.xform.apply(p)
+		}
+		return f.xform.apply(factoryBuildPoint(f.model))
+	}
 	if id == b.state.ID {
-		to = b.xform.apply(factoryBuildPoint(b.model))
+		to = inWorks(b)
 	} else {
 		t, ok := target(id)
 		if !ok || t.state.Body != b.state.Body {
@@ -71,15 +83,12 @@ func beamFor(dst []beam, b *unitView, target func(protocol.EntityID) (*unitView,
 		to = t.center
 		if t.state.Building == t.state.ID && t.model != nil {
 			// Assisting a producing factory: help with the unit at its build point.
-			to = t.xform.apply(factoryBuildPoint(t.model))
+			to = inWorks(t)
 		}
 	}
 	phase := float64(b.state.ID%16) * 0.137
 	n := len(dst)
 	if nz := lookNozzles(b.state.Def); len(nz) > 0 { // the detailed models' emitters (lookunits.go)
-		if id == b.state.ID {
-			to = b.xform.apply(lookBuildPoint[b.state.Def])
-		}
 		for _, p := range nz {
 			dst = append(dst, beam{from: lookMark(b, p), to: to, owner: b.state.Owner, phase: phase})
 		}
@@ -153,7 +162,7 @@ func (a *App) reclaimBeams(dst []beam, b *unitView) []beam {
 	}
 	u, k := *b, unitView{center: b.ground.Sub(a.liftLocal(b.state.Body, b.state.Pos)).Add(at)}
 	u.state.Building, k.state.Body = b.state.Reclaiming, b.state.Body
-	return beamFor(dst, &u, func(protocol.EntityID) (*unitView, bool) { return &k, true })
+	return beamFor(dst, &u, func(protocol.EntityID) (*unitView, bool) { return &k, true }, nil)
 }
 
 // drawBuildBeams draws every build and reclaim beam, in one instanced draw
@@ -161,7 +170,7 @@ func (a *App) reclaimBeams(dst []beam, b *unitView) []beam {
 func (a *App) drawBuildBeams() {
 	a.beams = a.beams[:0]
 	for i := range a.units {
-		a.beams = beamFor(a.beams, &a.units[i], a.unitView)
+		a.beams = beamFor(a.beams, &a.units[i], a.unitView, a.holoTop)
 	}
 	n := len(a.beams)
 	for i := range a.units {

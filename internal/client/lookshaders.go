@@ -236,7 +236,7 @@ void main() {
     fragBuild = instanceTransform[0][3];
     fragHurt = instanceTransform[1][3];
     fragSeed = instanceTransform[2][3];
-    fragOver = vertexPosition.y - (fragBuild - 100.0);
+    fragOver = vertexPosition.y - (fragBuild - (fragBuild > 200.0 ? 300.0 : 100.0));
     fragPos = m * vertexPosition + instanceTransform[3].xyz;
     fragNormal = mat3(cross(m[1], m[2]), cross(m[2], m[0]), cross(m[0], m[1])) * vertexNormal; // right for stretched parts too
     float team = instanceTransform[3][3];
@@ -273,6 +273,18 @@ void main() {
     vec2 fragWear = plainMesh > 0.5 ? vec2(0.0) : wearIn;
     vec2 fragSurf = plainMesh > 0.5 ? vec2(0.0) : surfIn;
     vec3 n = normalize(fragNormal);
+    if (fragBuild > 200.0) { // rising on a factory's pad (assembly.go): light, up to the height it is built
+        if (fragOver > 0.0) discard;
+        vec3 V = normalize(camPos - fragPos);
+        float rim = pow(1.0 - abs(dot(n, V)), 1.6);
+        float band = smoothstep(0.5, 0.8, abs(fract(fragLocal.y * 1.3 - time * 0.8) * 2.0 - 1.0));
+        float edge = smoothstep(-0.11, 0.0, fragOver);
+        float a = clamp(0.42 + 0.45 * rim + 0.18 * band + 0.6 * smoothstep(0.35, 0.9, wearIn.x) + edge, 0.0, 1.0);
+        if (a < ign(gl_FragCoord.xy)) discard;
+        vec3 tint = mix(toLinear(fragOwner), vec3(0.10, 0.62, 0.95), 0.45);
+        finalColor = outColor(tint * (0.5 + 1.1 * rim + 0.45 * band) + vec3(0.55, 0.95, 1.0) * 2.6 * edge * edge, 1.0);
+        return;
+    }
     if (fragBuild > 0.5 && fragOver > 0.0) { // not built yet: a projection of what will stand here
         vec3 V = normalize(camPos - fragPos);
         float rim = pow(1.0 - abs(dot(n, V)), 2.0);

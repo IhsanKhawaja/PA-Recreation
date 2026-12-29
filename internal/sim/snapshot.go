@@ -29,6 +29,8 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     order aimed at an enemy the team cannot see, or at a target that is
 //     gone (it may have died in the fog), shows the ordering unit's own
 //     position instead of the target's;
+//   - Making and Made are filled for every visible factory: what it makes stands
+//     on its pad for all to see (not what comes next);
 //   - a visible enemy's Building and WeaponTarget, and an own unit's
 //     WeaponTarget, are only kept when the target is visible (else 0);
 //   - other players' economy is zeroed: only ID, Alive and Kills remain
@@ -96,6 +98,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Building:     u.building,
 			WeaponTarget: u.combat.target,
 			Open:         u.gate.open,
+		}
+		if us.Made = u.queueProgress(); us.Made > 0 {
+			us.Making = u.Queue[0]
 		}
 		if viewer != 0 && u.Owner != viewer {
 			// A visible enemy's build and weapon targets must be visible

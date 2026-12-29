@@ -21,7 +21,8 @@ import (
 // transform, carries per-unit data to the shader instead:
 //
 //	M3   how far it is built: 0 = done, else 100 + the height reached, in
-//	     model units; everything above that height is a hologram
+//	     model units; everything above that height is a hologram.
+//	     holoRising + a height: a hologram up to there, and nothing above
 //	M7   damage, 0..1
 //	M11  a number in 0..1 that is the unit's own, so paint wear differs
 //	     between units and stays put as they move
@@ -387,6 +388,9 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 		s := 1 / buildScale(v.state.Built)
 		base.X, base.Y, base.Z = base.X.Scale(s), base.Y.Scale(s), base.Z.Scale(s)
 		cut = 100 + float32(u.bottom+(u.top-u.bottom)*mathx.Clamp(v.state.Built, 0, 1))
+	}
+	if v.forming > 0 {
+		cut = 100 + float32(u.bottom+(u.top-u.bottom)*v.forming)
 	}
 	hurt := float32(0)
 	if v.state.Built >= 1 && v.state.MaxHealth > 0 {

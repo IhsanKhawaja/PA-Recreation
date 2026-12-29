@@ -1956,3 +1956,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One place that decides: the sim works out the direction a shot sets off in, turns the gun there and only then fires, and the client draws that. A test that puts every armed unit in front of ten targets found the rest: my first version still had arms and nose guns up to 55 degrees off, and now no gun is off by more than 6.
 - **What went wrong:** The client had aimed on the straight line to the target. On a small planet that runs down through the ground for anything far away, while the shell went up. Shots had also left in the tick a target came up, before any turret had turned. Banking aircraft and rolling ships threw their guns off until those made up for the hull.
 - **How I steered / corrected the agent:** Ihsan: "all turrets should turn the way they shoot, I saw a naval unit turrets looking down and firing up".
+
+## 2026-12-29 10:20 — Units rise in their factory and walk out of it
+- **Session/branch:** client/factory-line
+- **What was built:** A hologram of the unit in production rises on the pad of every factory, the build arms weld at its top edge, and the finished unit turns solid and walks, drives, sails or flies out through the gate.
+- **What worked:** Leaving is only a picture. The unit is drawn a little behind its real place and catches up, so nothing changed in the simulation and matches play out as before.
+- **What went wrong:** The next hologram first grew inside the unit that was still on the pad; it now waits until the pad is clear.
+- **How I steered / corrected the agent:** Ihsan's words: "For each factory add a rising hologram of the unit as is being built, then have the unit walk out of the factory animation."

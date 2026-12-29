@@ -434,6 +434,8 @@ type UnitState struct {
 	Building EntityID
 
 	QueueProgress float64    // factories: build progress 0..1 of Queue[0] (0 when the queue is empty) (T10)
+	Making        DefID      // factories: what they have in the works, for everybody who sees them: it stands on their pad. "" = nothing
+	Made          float64    // and how much of it is there, 0..1
 	Ammo          int        // missile launchers: missiles ready to fire (R8), own units only
 	Held          int        // unit cannons: units that wait to be thrown (DefInfo.Holds), own units only
 	Loaded        DefID      // and which kind they are; "" = none

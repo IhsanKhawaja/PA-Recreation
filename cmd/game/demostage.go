@@ -95,6 +95,9 @@ var stages = []struct {
 	{"parade", parade},
 	// The same on open sea, for ships and what stands in the water.
 	{"harbor", parade},
+	// The factories named by -demo-parade at work, on land and at sea.
+	{"works", works},
+	{"docks", works},
 	// Lobbers shell a packed column over a line of Bulwarks while two Anvils
 	// bomb its other end (R2b).
 	{"barrage", func(s *stage) {
@@ -810,7 +813,7 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintf(os.Stderr, "demo-stage: no scene %q\n", *stageFlag)
 		os.Exit(2)
 	}
-	if *stageFlag == "harbor" || *stageFlag == "seabattle" || *stageFlag == "broadside" || *stageFlag == "wolfpack" || *stageFlag == "drones" {
+	if *stageFlag == "harbor" || *stageFlag == "docks" || *stageFlag == "seabattle" || *stageFlag == "broadside" || *stageFlag == "wolfpack" || *stageFlag == "drones" {
 		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
 		return
 	}
