@@ -115,17 +115,17 @@ func (w *World) patrolWaypoint(u *Unit, b *Body, p *Order) mathx.Vec3 {
 // patrolReachable reports whether u's layer can stand at direction dir and
 // reach it from u's cell (same nav component). Air and orbital always can.
 func (w *World) patrolReachable(u *Unit, b *Body, dir mathx.Vec3) bool {
-	if !passableFor(b, u.Layer, dir) {
+	if !passableFor(b, moves(u.Def), dir) {
 		return false
 	}
 	if b.Nav == nil {
 		return true
 	}
 	cell := b.Terrain.CellAt(dir)
-	if !b.Nav.Passable(u.Layer, cell) {
+	if !b.Nav.Passable(moves(u.Def), cell) {
 		return false
 	}
-	return b.Nav.Component(u.Layer, cell) == b.Nav.Component(u.Layer, u.Cell)
+	return b.Nav.Component(moves(u.Def), cell) == b.Nav.Component(moves(u.Def), u.Cell)
 }
 
 // patrolPoint returns the leg-th waypoint direction (unit length) for unit

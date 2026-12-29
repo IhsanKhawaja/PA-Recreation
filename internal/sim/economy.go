@@ -17,6 +17,7 @@ type BuildJob struct {
 	Req     econ.Request // full-speed request per second (econ.RequestFor)
 	Factor  float64      // granted efficiency in [0, 1], set by updateEconomy
 	Assist  bool         // T10: Target is a finished factory; progress goes to its current queue item
+	Arm     bool         // Builder is a mobile launcher making its next missile (Def.ArmCost)
 	Repair  bool         // Target is finished and damaged; progress goes to its health (repair.go)
 }
 

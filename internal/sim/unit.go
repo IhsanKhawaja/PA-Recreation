@@ -8,6 +8,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/nav"
 )
 
 // OrbitRadiusFactor is the orbital layer's height fallback on a body with no
@@ -168,20 +169,18 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 	} else if def.Layer == protocol.LayerOrbital {
 		alt = layerOrbitAltitude(b) // Alt = height above the base radius; rangePos projects down by it
 	}
-	r, cell := surfaceRadius(b, def.Layer, dir, -1, alt)
 	u := &Unit{
 		ID:      w.NewEntityID(),
 		Def:     def,
 		Owner:   owner,
 		Body:    body,
 		Layer:   def.Layer,
-		Pos:     dir.Scale(r),
 		Forward: defaultForward(dir),
 		Health:  def.MaxHealth,
 		Built:   1,
-		Cell:    cell,
 		Alt:     alt,
 	}
+	u.settle(b, dir, -1)
 	w.Units = append(w.Units, u) // IDs only grow, so the slice stays sorted
 	return u
 }
@@ -189,6 +188,28 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 // removeUnit deletes the unit with id, keeping Units sorted. IDs are never reused.
 func (w *World) removeUnit(id protocol.EntityID) {
 	w.Units = slices.DeleteFunc(w.Units, func(u *Unit) bool { return u.ID == id })
+}
+
+// moves is the movement class of units of def d: their layer, but for those that
+// hover.
+func moves(d *defs.Def) protocol.Layer {
+	if d.Hovers {
+		return nav.Hover
+	}
+	return d.Layer
+}
+
+// settle puts u's surface position above dir: the radius and the cell. One
+// that hovers is a ship over water, for whoever shoots at it or is in its way.
+func (u *Unit) settle(b *Body, dir mathx.Vec3, hint int32) {
+	r, cell := surfaceRadius(b, moves(u.Def), dir, hint, u.Alt)
+	u.Pos, u.Cell = dir.Scale(r), cell
+	if u.Def.Hovers {
+		u.Layer = protocol.LayerLand
+		if b.Terrain.Water[cell] {
+			u.Layer = protocol.LayerNaval
+		}
+	}
 }
 
 // surfaceRadius returns the radius a unit of the given layer sits at above
@@ -208,7 +229,7 @@ func surfaceRadius(b *Body, layer protocol.Layer, dir mathx.Vec3, hint int32, al
 	switch layer {
 	case protocol.LayerNaval:
 		return t.SeaLevel, cell
-	case protocol.LayerAir:
+	case protocol.LayerAir, nav.Hover:
 		return math.Max(ground, t.SeaLevel) + alt, cell
 	case protocol.LayerOrbital:
 		return OrbitRadius(b), cell

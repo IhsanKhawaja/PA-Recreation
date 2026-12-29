@@ -56,7 +56,7 @@ func boomSound(d protocol.DefInfo) sfxID {
 
 // hitscan reports whether def's weapon hits at once and leaves no projectile.
 func hitscan(def protocol.DefID) bool {
-	return def == "fighter" || def == "fighter_adv" || def == "solar_drone"
+	return def == "fighter" || def == "fighter_adv" || def == "solar_drone" || def == "bot_nanoswarm"
 }
 
 // gunFiring reports whether u's hitscan gun is most likely firing: its target

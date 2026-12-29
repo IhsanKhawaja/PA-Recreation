@@ -239,7 +239,7 @@ func (w *World) findPaths() {
 	s.jobs = s.jobs[:0]
 	clear(s.found)
 	for _, u := range w.Units {
-		if !u.steers() || u.move.planned && !u.replans() || !nav.Paths(u.Layer) {
+		if !u.steers() || u.move.planned && !u.replans() || !nav.Paths(moves(u.Def)) {
 			continue
 		}
 		o := &u.Orders[0]
@@ -251,7 +251,7 @@ func (w *World) findPaths() {
 		if goal == (mathx.Vec3{}) {
 			continue
 		}
-		k := pathKey{u.Body, u.Layer, u.Cell, b.Terrain.CellAt(goal)}
+		k := pathKey{u.Body, moves(u.Def), u.Cell, b.Terrain.CellAt(goal)}
 		if _, ok := s.found[k]; ok {
 			continue
 		}
@@ -323,12 +323,12 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 		u.move.path = nil
 		return
 	}
-	if b.Nav == nil || !nav.Paths(u.Layer) {
+	if b.Nav == nil || !nav.Paths(moves(u.Def)) {
 		u.move.path = []mathx.Vec3{goal}
 		return
 	}
 	w.pathRequests++
-	p := w.findPath(b, u.Layer, u.Cell, b.Terrain.CellAt(goal))
+	p := w.findPath(b, moves(u.Def), u.Cell, b.Terrain.CellAt(goal))
 	path := make([]mathx.Vec3, 0, len(p.Waypoints)+1)
 	for _, c := range p.Waypoints {
 		path = append(path, b.Terrain.Cells[c])
@@ -561,22 +561,20 @@ func waypointDist(u *Unit) float64 { return math.Max(arriveDist(u.Def), u.Def.Ra
 // terrain. A unit already on an impassable cell (e.g. spawned on the shore) may
 // move anywhere, so it can walk out.
 func (w *World) passableStep(u *Unit, b *Body, next mathx.Vec3) bool {
-	if !nav.Paths(u.Layer) || b.Nav == nil {
+	if !nav.Paths(moves(u.Def)) || b.Nav == nil {
 		return true
 	}
 	// Per-layer passability from the nav mesh: land units also stop at cliffs (T2).
-	if !b.Nav.Passable(u.Layer, u.Cell) {
+	if !b.Nav.Passable(moves(u.Def), u.Cell) {
 		return true
 	}
-	return b.Nav.Passable(u.Layer, b.Terrain.CellAtFrom(next, u.Cell))
+	return b.Nav.Passable(moves(u.Def), b.Terrain.CellAtFrom(next, u.Cell))
 }
 
 // place puts u at direction dir on b, snapped to its layer's surface, with
 // heading fwd (re-projected onto the tangent plane).
 func (w *World) place(u *Unit, b *Body, dir, fwd mathx.Vec3) {
-	r, cell := surfaceRadius(b, u.Layer, dir, u.Cell, u.Alt)
-	u.Pos = dir.Scale(r)
-	u.Cell = cell
+	u.settle(b, dir, u.Cell)
 	if f := fwd.ProjectOnPlane(dir).Norm(); f != (mathx.Vec3{}) {
 		u.Forward = f
 	}

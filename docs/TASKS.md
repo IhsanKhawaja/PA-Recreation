@@ -760,6 +760,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **TT-9: mines, the Slinger and the Unit Cannon** 🔒👁 (`ProjectileState.Cargo`, `UnitState.Held`, `RallyBody`; `docs/PA_UNITS.md`,
     "Mines and thrown units").
     - [ ] Follow-up (TT-9): the computer opponents build none of the three, and walk into mines.
+  - [x] **TT-11: units that hover** 👁: Skiff, Corsair, Warden (a mobile anti-nuke) and Hive (`Def.Hovers`, `nav.Hover`, `sim/hover_test.go`).
+    - [ ] Follow-up (TT-11): Titans' commander and some bots walk on the sea floor, and its Piranha crosses shallows; ours don't.
   - [x] **TT-10: the Corona** 👁, Titans' orbital titan: a teleporter's far end that flies (`Unit.entrance`, `World.outFrom` in `sim/teleport.go`).
     - [ ] Follow-up (TT-10): the computer opponents build no Corona. Titans' fifth, Ragnarok, destroys a planet and waits for Ihsan's word.
   - [x] **TT-6: walls, jammers and four ground units** 👁. Rampart, Sentry Gun, Shroud Tower and Shroud (`Def.JamRadius`), Thresher, Reckoner

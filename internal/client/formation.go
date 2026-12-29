@@ -88,10 +88,22 @@ func formationUnits(sel selection, units []protocol.UnitState, catalog map[proto
 		if n := len(u.OrderQueue); queued && n > 0 && u.OrderQueue[n-1].Body == body && u.OrderQueue[n-1].Pos != (mathx.Vec3{}) {
 			f.from = u.OrderQueue[n-1].Pos
 		}
+		if info.Hovers {
+			f.layer = layerHover
+		}
 		out = append(out, f)
 	})
+	for i := range out { // beside tanks and bots they stand with them, on land
+		if out[i].layer == layerHover && slices.ContainsFunc(out, func(o formationUnit) bool { return o.layer == protocol.LayerLand }) {
+			out[i].layer = protocol.LayerLand
+		}
+	}
 	return out
 }
+
+// layerHover stands for units that hover by themselves: they line up on land and
+// water alike.
+const layerHover = protocol.LayerNone
 
 // formationGround says where on a body the units of a layer can stand.
 type formationGround struct {
@@ -102,7 +114,7 @@ type formationGround struct {
 // stands reports whether a unit of layer can stand at dir; hint is the cell
 // of the last question, for a quick answer.
 func (g formationGround) stands(layer protocol.Layer, dir mathx.Vec3, hint *int32) bool {
-	if g.td == nil || layer != protocol.LayerLand && layer != protocol.LayerNaval {
+	if g.td == nil || layer == protocol.LayerAir || layer == protocol.LayerOrbital {
 		return true
 	}
 	c := g.loc.NearestFrom(dir, *hint)
@@ -110,7 +122,7 @@ func (g formationGround) stands(layer protocol.Layer, dir mathx.Vec3, hint *int3
 	if layer == protocol.LayerNaval {
 		return g.td.Water[c] && g.td.Look.Kind.Sails()
 	}
-	return !g.td.Water[c] && (g.td.Cliff == nil || !g.td.Cliff[c])
+	return (layer == layerHover || !g.td.Water[c]) && (g.td.Cliff == nil || !g.td.Cliff[c])
 }
 
 // formationSpots is where each of units goes: spots[i] is unit i's place,
@@ -121,7 +133,7 @@ func formationSpots(line []mathx.Vec3, r float64, units []formationUnit, ground 
 		return nil
 	}
 	spots := make([]mathx.Vec3, len(units))
-	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
+	for layer := layerHover; layer <= protocol.LayerOrbital; layer++ {
 		var idx []int
 		for i := range units {
 			if units[i].layer == layer {

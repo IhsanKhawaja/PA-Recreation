@@ -223,6 +223,10 @@ func (w *World) collectBuilds() []BuildJob {
 		if u.Built < 1 || u.off {
 			continue
 		}
+		if u.Def.ArmCost > 0 && u.Ammo < u.Def.Magazine {
+			jobs = append(jobs, BuildJob{Builder: u.ID, Owner: u.Owner, Arm: true, Req: econ.RequestFor(protocol.Cost{Metal: u.Def.ArmCost}, u.Def.ArmRate)})
+			continue
+		}
 		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderAssist {
 			f := w.Unit(u.Orders[0].Target)
 			if f == nil || f.Built < 1 || !w.canWork(u, u.Orders[0], f.Def, f.Pos) {
@@ -293,6 +297,15 @@ func (w *World) updateConstruction() {
 	}
 	for _, j := range w.builds {
 		p := float64(j.Req.Progress * j.Factor * TickDT)
+		if j.Arm {
+			if u := w.Unit(j.Builder); u != nil {
+				if u.build.progress += p; u.build.progress >= 1 {
+					u.build.progress = 0
+					u.Ammo++
+				}
+			}
+			continue
+		}
 		if j.Repair {
 			if t := w.Unit(j.Target); t != nil {
 				t.Health = min(t.Def.MaxHealth, t.Health+float64(p*t.Def.MaxHealth))
@@ -650,7 +663,7 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		}
 		h := fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
 		dir, out := advance(up, h, dist/b.Radius)
-		if !passableFor(b, d.Layer, dir) || home >= 0 && b.Nav.Component(d.Layer, b.Nav.Locator().Nearest(dir)) != home {
+		if !passableFor(b, moves(d), dir) || home >= 0 && b.Nav.Component(d.Layer, b.Nav.Locator().Nearest(dir)) != home {
 			continue
 		}
 		u := w.SpawnUnit(d, f.Owner, f.Body, dir)

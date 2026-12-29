@@ -131,8 +131,8 @@ func (w *World) setDown(u *Unit, dir mathx.Vec3) {
 		}
 	}
 	t.aboard, t.Body = 0, u.Body
-	r, cell := surfaceRadius(b, t.Layer, dir, -1, 0)
-	t.Pos, t.Cell, t.Forward = dir.Scale(r), cell, defaultForward(dir)
+	t.settle(b, dir, -1)
+	t.Forward = defaultForward(dir)
 }
 
 // loseCargo takes what the transports that died this tick carried with them. It

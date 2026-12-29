@@ -122,6 +122,13 @@ type Def struct {
 	// one it is linked to. It uses EnergyUse only while it is linked.
 	Teleporter bool
 
+	// Hovers: a land unit that floats over water and lava too (nav.Hover).
+	Hovers bool
+
+	// ArmRate and ArmCost: a mobile launcher makes its own missiles, at ArmRate
+	// metal a second, ArmCost each, while its Magazine has room.
+	ArmRate, ArmCost float64
+
 	Holds          int  // unit cannon (sim/throw.go): it throws what it makes to its rally point, on any body, and holds this many
 	Hidden         bool // a mine: enemies see it only within the MineVision of one of theirs
 	MineVision     float64
@@ -416,6 +423,12 @@ const (
 	Mine       protocol.DefID = "land_mine"
 	Lob        protocol.DefID = "unit_lobber"
 	UnitCannon protocol.DefID = "unit_cannon"
+
+	// What hovers over land, water and lava (TT-11).
+	VehicleHover protocol.DefID = "tank_hover"
+	NavalHover   protocol.DefID = "hover_ship"
+	VehicleWard  protocol.DefID = "tank_anti_nuke"
+	BotSwarm     protocol.DefID = "bot_nanoswarm"
 )
 
 // structureMenu is what the commander and every fabricator can build.
@@ -599,7 +612,7 @@ var All = []Def{
 		ID: VehicleFactory, Name: "Vehicle Factory", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "v",
 		Radius: 15, MaxHealth: 6000, Cost: cost(600, 0), BuildRate: 15, EnergyPerMetal: 45,
-		Builds:       []protocol.DefID{VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleScout},
+		Builds:       []protocol.DefID{VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleHover, VehicleScout},
 		VisionRadius: 100,
 	},
 	{
@@ -671,14 +684,14 @@ var All = []Def{
 		ID: AdvBotFactory, Name: "Advanced Bot Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 18, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotMissile, AdvBotMender, BotAdjutant, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
+		Builds:       []protocol.DefID{AdvBotFabricator, BotAssault, BotSniper, BotMissile, AdvBotMender, BotAdjutant, BotSwarm, BotFabricator, BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotMender},
 		VisionRadius: 110,
 	},
 	{
 		ID: AdvVehicleFactory, Name: "Advanced Vehicle Factory", Advanced: true, Kind: structure, Layer: land,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 19, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 45, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFlak, VehicleJammer, VehicleNuke, VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleScout},
+		Builds:       []protocol.DefID{AdvVehicleFabricator, VehicleAssault, VehicleMortar, VehicleFlame, VehicleFlak, VehicleJammer, VehicleNuke, VehicleWard, VehicleFabricator, VehicleAA, VehicleTank, VehicleRaider, VehicleInferno, VehicleHover, VehicleScout},
 		VisionRadius: 100,
 	},
 
@@ -693,7 +706,7 @@ var All = []Def{
 		ID: AdvNavalFactory, Name: "Advanced Naval Factory", Advanced: true, Kind: structure, Layer: naval,
 		Chassis: protocol.ChassisBlock, Hotkey: "b",
 		Radius: 23, MaxHealth: 30000, Cost: cost(4800, 0), BuildRate: 60, EnergyPerMetal: 29.2,
-		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout, NavalMender},
+		Builds:       []protocol.DefID{AdvNavalFabricator, NavalMissile, NavalBattleship, NavalHover, NavalFabricator, NavalFrigate, NavalDestroyer, NavalScout, NavalMender},
 		VisionRadius: 100,
 	},
 
@@ -1379,8 +1392,48 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder,
 		Radius:  16, MaxHealth: 18000, Cost: cost(5600, 0),
 		BuildRate: 45, EnergyPerMetal: 50, Holds: 16,
-		Builds:       []protocol.DefID{BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotAssault, BotMender, AdvBotMender, BotFabricator, AdvBotFabricator},
+		Builds:       []protocol.DefID{BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotAssault, BotMender, AdvBotMender, BotSwarm, BotFabricator, AdvBotFabricator},
 		VisionRadius: 100,
+	},
+	// Drifter: a light hover tank with a heavy slow gun.
+	{
+		ID: VehicleHover, Name: "Skiff", Kind: unit, Layer: land, Hovers: true,
+		Chassis: protocol.ChassisBox, Hotkey: "y",
+		Radius: 6, MaxHealth: 250, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(210, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 125, Range: 110, Reload: 2.5, ProjectileSpeed: 300, TargetLayers: surface, Muzzle: Muzzle{Height: 3.76, Pivot: 1.08, Forward: 6.2}},
+		SightRange:   143,
+		VisionRadius: 100,
+	},
+	// Kaiju: a destroyer that drives up the beach. Two twin guns that reach 180
+	// and lighter ones that reach 110.
+	{
+		ID: NavalHover, Name: "Corsair", Advanced: true, Kind: unit, Layer: land, Hovers: true,
+		Chassis: protocol.ChassisBox, Hotkey: "l",
+		Radius: 13, MaxHealth: 2000, Speed: 11, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1500, 0),
+		Turreted: true,
+		Weapon: Weapon{Damage: 200, Range: 180, Reload: 2, Burst: 4, BurstGap: 0.15, ProjectileSpeed: 170, TargetLayers: surface, Splash: 200, SplashRadius: 5, SplashFull: 2,
+			Muzzle: Muzzle{Height: 6.2, Pivot: 6, Forward: 7.7, Side: 0.7}},
+		Second:       Weapon{Damage: 100, Range: 110, Reload: 0.5, ProjectileSpeed: 150, TargetLayers: surface, Muzzle: Muzzle{Height: 9, Side: 3}},
+		SightRange:   234,
+		VisionRadius: 200,
+	},
+	// Ward: an anti-nuke that goes along with the army, one missile at a time.
+	{
+		ID: VehicleWard, Name: "Warden", Advanced: true, Kind: unit, Layer: land, Hovers: true,
+		Chassis: protocol.ChassisBox, Hotkey: "b",
+		Radius: 9, MaxHealth: 3000, Speed: 10, TurnRate: turnStd / 2, ArriveDist: arriveStd, Cost: cost(8000, 0),
+		Magazine: 1, Intercept: 300, ArmCost: 7500, ArmRate: 75,
+		RadarRadius: 310, VisionRadius: 100,
+	},
+	// Locusts: a swarm that eats what it flies over, 200 a second from close by.
+	{
+		ID: BotSwarm, Name: "Hive", Advanced: true, Kind: unit, Layer: land, Hovers: true,
+		Chassis: protocol.ChassisBox, Hotkey: "y",
+		Radius: 5, MaxHealth: 160, Speed: 30, TurnRate: 2 * math.Pi, ArriveDist: arriveStd, Cost: cost(500, 0),
+		Weapon:       Weapon{Damage: 40, Range: 30, Reload: 0.2, TargetLayers: surface, Muzzle: Muzzle{Height: 2.4, Forward: 3}},
+		SightRange:   60,
+		VisionRadius: 60, // 45 in PA
 	},
 	// Helios: two beams of 82.5 a second at everything from the ground to orbit,
 	// and the far end of a teleporter: what walks in comes out below it.
@@ -1538,7 +1591,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Hovers: d.Hovers, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -1826,6 +1879,12 @@ func checkLauncher(d *Def) error {
 			if m := Get(b); m != nil && m.Ammo {
 				return fmt.Errorf("%s makes %s but has no magazine", d.ID, b)
 			}
+		}
+		return nil
+	}
+	if d.ArmCost > 0 {
+		if d.ArmRate <= 0 || d.Magazine <= 0 || d.Intercept <= 0 || len(d.Builds) > 0 {
+			return fmt.Errorf("%s: a mobile launcher needs a magazine, a rate and an Intercept, and builds nothing", d.ID)
 		}
 		return nil
 	}

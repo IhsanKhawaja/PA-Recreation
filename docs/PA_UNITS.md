@@ -622,6 +622,18 @@ Read on palobby.com, 2026-12-29 (Bluehawk: 2026-12-14).
 | Bosun | `fab_barge` | Barnacle | 550 | 500 | 14 | heals at 45 within 65; builds Teleporters | stays on the water |
 | Trebuchet | `bot_missile` | Bluehawk | 700 | 800 | 12 | 710 every 2 s, range 200 | vision 120, not 100 |
 
+### What hovers (TT-11)
+
+Read on palobby.com, 2026-12-29. They cross land, water and lava, never cliffs. Over water they count as ships for
+whoever shoots at them.
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Skiff | `tank_hover` | Drifter | 210 | 250 | 14 | 125 every 2.5 s, range 110 | |
+| Corsair | `hover_ship` | Kaiju | 1,500 | 2,000 | 11 | 400 a second in shells of 200 (splash 200 within 5), range 180, and 200 a second within 110 | four shells and four light guns as one weapon each |
+| Warden | `tank_anti_nuke` | Ward | 8,000 | 3,000 | 10 | shoots down one enemy nuke within 300, then makes the next missile: 7,500 metal in 100 s; radar 310 | it starts without one |
+| Hive | `bot_nanoswarm` | Locusts | 500 | 160 | 30 | 200 a second within 30 | plain damage instead of reclaiming its victim; sees 60 instead of 45 |
+
 ### The orbital titan (TT-10)
 
 Read on palobby.com, 2026-12-29 (weapon figures: 2026-12-14).

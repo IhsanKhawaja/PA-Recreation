@@ -743,6 +743,7 @@ type DefInfo struct {
 	SpecialRadius      float64 // how far that reaches
 
 	Ammo         bool    // a missile: made in its launcher, never a unit on the map (R8)
+	Hovers       bool    // a land unit that crosses water and lava too; over water its state's Layer is LayerNaval
 	Holds        int     // unit cannons: how many units it holds; it throws them to its rally point, on any body
 	WeaponThrows DefID   // each shot becomes this unit where it lands
 	WeaponMetal  float64 // metal per shot

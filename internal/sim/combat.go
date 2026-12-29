@@ -864,7 +864,7 @@ func turnBody(u *Unit, p mathx.Vec3, r float64) bool {
 		fwd := turnToward(up, u.bodyFacing(up), want, step)
 		u.Forward, u.combat.facing = fwd, mathx.Vec3{}
 		return fwd.Dot(want) >= FireArcCos
-	case u.Layer == protocol.LayerLand:
+	case u.Def.Layer == protocol.LayerLand:
 		body := turnToward(up, u.bodyFacing(up), want, step)
 		u.combat.facing = body
 		return body.Dot(want) >= FireArcCos

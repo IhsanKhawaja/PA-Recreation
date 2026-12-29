@@ -113,7 +113,7 @@ var shotStyles = map[protocol.DefID]shotStyle{
 	"aa_vehicle": shotMissile, "orbital_laser": shotLance, "orbital_platform": shotLance, "orbital_railgun": shotLance, "orbital_battleship": shotLance, "bomber": shotBomb,
 	"titan_bot": shotStomp, "titan_vehicle": shotShell, "titan_air": shotStorm, "titan_orbital": shotLance,
 	"bot_tesla": shotStorm, "bot_aa": shotMissile, "bot_bomb": shotBomb, "tank_armor": shotFire, "sea_scout": shotShell,
-	"land_mine": shotBomb, "unit_lobber": shotMissile, "unit_cannon": shotMissile, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
+	"land_mine": shotBomb, "tank_hover": shotShell, "hover_ship": shotShell, "bot_nanoswarm": shotLance, "unit_lobber": shotMissile, "unit_cannon": shotMissile, "solar_drone": shotLance, "strafer": shotShell, "bomber_missile": shotMissile, "bot_missile": shotMissile, "tank_flak": shotShell, "tank_nuke": shotBomb, "support_commander": shotShell,
 }
 
 type shotInfo struct {
@@ -593,7 +593,7 @@ var shotPowers = map[protocol.DefID]float64{
 	"assault_bot_adv": 0.8, "sniper_bot": 1.8, "laser_tower_adv": 1.2, "tank_adv": 1.5, "mortar_tank": 2.8, "flame_tank": 2.6,
 	"missile_ship": 3, "battleship": 1.9, "siege_cannon": 5, "bomber_adv": 4, "flak_cannon": 1.3, "gunship": 0.6, "fighter_adv": 0.7,
 	"titan_vehicle": 3.6, "titan_air": 3.4, "titan_orbital": 1.6,
-	"bot_tesla": 0.9, "bot_aa": 0.5, "bot_bomb": 2.6, "attack_vehicle": 0.5, "tank_armor": 1, "sea_scout": 0.7, "tank_flak": 0.7, "land_mine": 2.6, "unit_lobber": 1, "unit_cannon": 2, "solar_drone": 0.5, "strafer": 0.6, "bomber_missile": 3, "bot_missile": 2.4, "support_commander": 2, "tank_nuke": 3,
+	"bot_tesla": 0.9, "bot_aa": 0.5, "bot_bomb": 2.6, "attack_vehicle": 0.5, "tank_armor": 1, "sea_scout": 0.7, "tank_flak": 0.7, "land_mine": 2.6, "tank_hover": 1.2, "hover_ship": 1.6, "bot_nanoswarm": 0.35, "unit_lobber": 1, "unit_cannon": 2, "solar_drone": 0.5, "strafer": 0.6, "bomber_missile": 3, "bot_missile": 2.4, "support_commander": 2, "tank_nuke": 3,
 }
 
 // styleOf is how def's shots look and how hard they hit.
@@ -753,7 +753,14 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 		}
 		pace := speedFrac(v.speed, R)
 		working := v.state.Building != 0
-		switch v.info.Layer {
+		lay := v.info.Layer
+		if v.info.Hovers {
+			lay = v.state.Layer // a wake over water, dust over land
+			if pace > 0.2 && lay == protocol.LayerLand && every(14*pace) {
+				f.add(puff{kind: fxSmoke, body: body, p: v.local.Add(f.ball().Scale(R * 0.7)).Norm().Scale(floor + 0.3), v: v.up.Scale(1).Add(f.ball().Scale(3)), s0: R * 0.12, s1: R * f.span(0.4, 0.7), life: f.span(0.8, 1.6), drag: 1, col: colDust, a: 0.28, floor: floor})
+			}
+		}
+		switch lay {
 		case protocol.LayerLand:
 			if v.info.Kind == protocol.DefStructure {
 				for _, m := range u.exhausts {

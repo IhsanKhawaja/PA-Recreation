@@ -1481,6 +1481,51 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		},
 		in(grpRotor, box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)), box(colDark, v(0, 1.0, -0.16), v(0.8, 0.6, 0.06)).rotated(0, 90, 0)),
 	),
+	"tank_hover": cat(
+		[]modelPart{
+			box(colDark, v(0, 0.17, 0), v(1.2, 0.28, 1.7)),
+			box(colTeam, v(0, 0.4, 0), v(1.1, 0.18, 1.5)),
+			wedge(colTeam, v(0, 0.36, 0.86), v(0.9, 0.16, 0.24)),
+		},
+		pair(cyl(colGrey, v(0.33, 0.46, -0.5), 0.22, 0.08)),
+		in(grpTurret, box(colTeamDark, v(0, 0.6, 0.16), v(0.46, 0.24, 0.5))),
+		in(grpBarrel, barrel(colDark, v(0, 0.63, 0.36), 0.06, 0.82)),
+	),
+	"hover_ship": cat(
+		[]modelPart{
+			box(colDark, v(0, 0.14, -0.08), v(0.86, 0.24, 1.8)),
+			box(colTeam, v(0, 0.31, -0.08), v(0.78, 0.16, 1.7)),
+			wedge(colTeam, v(0, 0.31, 0.9), v(0.6, 0.16, 0.3)),
+			box(colLight, v(0, 0.52, -0.04), v(0.42, 0.28, 0.4)),
+			box(colGrey, v(0, 0.72, -0.06), v(0.26, 0.14, 0.22)),
+		},
+		in(grpTurret, box(colTeamDark, v(0, 0.46, 0.44), v(0.28, 0.14, 0.32))),
+		in(grpBarrel, pair(barrel(colDark, v(0.055, 0.48, 0.58), 0.03, 0.46))...),
+		in(grpTurret2, box(colTeamDark, v(0, 0.45, -0.6), v(0.24, 0.12, 0.28))),
+		in(grpBarrel2, pair(cyl(colDark, v(0.045, 0.46, -0.72), 0.026, 0.34).rotated(-90, 0, 0))...),
+	),
+	"tank_anti_nuke": cat(
+		[]modelPart{
+			box(colDark, v(0, 0.17, 0), v(1.4, 0.28, 1.76)),
+			box(colTeam, v(0, 0.41, 0), v(1.28, 0.2, 1.6)),
+			box(colTeamDark, v(0, 0.58, 0.54), v(0.5, 0.18, 0.3)),
+			cyl(colGrey, v(0, 0.62, -0.52), 0.2, 1.05).rotated(42, 0, 0),
+		},
+		pair(box(colDark, v(0.29, 0.66, -0.16), v(0.1, 0.36, 0.6))),
+		in(grpRotor, box(colLight, v(-0.5, 0.86, 0.16), v(0.36, 0.15, 0.05))),
+	),
+	"bot_nanoswarm": cat(
+		[]modelPart{
+			box(colTeam, v(0, 0.62, 0.62), v(0.22, 0.08, 0.36)),
+			box(colTeam, v(0.22, 0.86, 0.02), v(0.22, 0.08, 0.36)),
+			box(colTeam, v(-0.26, 0.05, 0), v(0.22, 0.1, 0.36)),
+			box(colGlow, v(0, 0.62, 0.81), v(0.08, 0.04, 0.03)),
+			box(colGlow, v(0.22, 0.86, 0.21), v(0.08, 0.04, 0.03)),
+		},
+		pair(box(colTeam, v(0.5, 0.47, 0.33), v(0.22, 0.08, 0.36))),
+		pair(box(colTeam, v(0.69, 0.69, -0.24), v(0.22, 0.08, 0.36))),
+		pair(box(colTeam, v(0.27, 0.48, -0.6), v(0.22, 0.08, 0.36))),
+	),
 	"tank_flak": cat(
 		in(grpBase, pair(box(colDark, v(0.6, 0.2, 0), v(0.3, 0.4, 1.7)))...),
 		[]modelPart{
