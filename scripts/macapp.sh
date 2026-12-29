@@ -2,7 +2,11 @@
 # macapp.sh: build ./cmd/game into dist/Orbitfall.app, sign it ad hoc and
 # install it into ~/Applications so macOS lists it as an app.
 #
-# Usage: scripts/macapp.sh [--no-install]
+# Usage: scripts/macapp.sh [--no-install] [--universal] [--version X.Y.Z]
+#
+#   --no-install  only build dist/Orbitfall.app
+#   --universal   for Apple silicon and Intel Macs in one, not only for this Mac
+#   --version     the version of a release (default: 0.1.<commit count>)
 #
 # Uses only Go and the tools that ship with macOS (plutil, codesign, ditto).
 # The app reads settings from the same place as `go run ./cmd/game`
@@ -13,21 +17,29 @@ set -eu
 APP_NAME=Orbitfall
 BUNDLE_ID=io.github.ihsankhawaja.orbitfall
 EXEC_NAME=orbitfall
-MIN_MACOS=12.0
+MIN_MACOS=13.0 # what Go 1.27 needs
 
 install=1
-for arg in "$@"; do
-	case "$arg" in
+universal=0
+short_version=
+while [ $# -gt 0 ]; do
+	case "$1" in
 	--no-install) install=0 ;;
+	--universal) universal=1 ;;
+	--version)
+		short_version=${2:?--version needs a number like 1.2.3}
+		shift
+		;;
 	-h | --help)
-		sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+		sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
 		exit 0
 		;;
 	*)
-		echo "macapp.sh: unknown argument: $arg" >&2
+		echo "macapp.sh: unknown argument: $1" >&2
 		exit 2
 		;;
 	esac
+	shift
 done
 
 if [ "$(uname -s)" != Darwin ]; then
@@ -46,7 +58,7 @@ count=$(git rev-list --count HEAD 2>/dev/null || echo 0)
 if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
 	commit="$commit-dirty"
 fi
-short_version="0.1.$count"
+short_version=${short_version:-0.1.$count}
 
 app="dist/$APP_NAME.app"
 contents="$app/Contents"
@@ -55,8 +67,17 @@ echo "building $app ($short_version, $commit)"
 rm -rf "$app"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 
-# Native arch only (raylib needs cgo; cross-arch builds need extra setup).
-CGO_ENABLED=1 go build -trimpath -o "$contents/MacOS/$EXEC_NAME" ./cmd/game
+# raylib needs cgo. Without a target clang would build for this Mac's macOS and up.
+export CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=$MIN_MACOS
+if [ "$universal" = 1 ]; then
+	for pair in arm64:arm64 amd64:x86_64; do
+		GOARCH=${pair%:*} CC="clang -arch ${pair#*:}" go build -trimpath -o "$contents/MacOS/$EXEC_NAME.${pair%:*}" ./cmd/game
+	done
+	lipo -create -output "$contents/MacOS/$EXEC_NAME" "$contents/MacOS/$EXEC_NAME.arm64" "$contents/MacOS/$EXEC_NAME.amd64"
+	rm "$contents/MacOS/$EXEC_NAME.arm64" "$contents/MacOS/$EXEC_NAME.amd64"
+else
+	go build -trimpath -o "$contents/MacOS/$EXEC_NAME" ./cmd/game
+fi
 
 go run ./cmd/appicon "$contents/Resources/$APP_NAME.icns"
 
@@ -106,7 +127,8 @@ EOF
 plutil -lint "$plist" >/dev/null
 printf 'APPL????' >"$contents/PkgInfo"
 
-# Ad hoc signature: fine for running on this Mac, not for distribution.
+# Ad hoc signature: this Mac opens the app at once. On other Macs people have to
+# allow it first, because Apple has not checked it (scripts/release/start-mac.txt).
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict "$app"
 echo "signed $app (ad hoc)"

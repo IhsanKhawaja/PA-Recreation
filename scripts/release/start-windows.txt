@@ -1,0 +1,14 @@
+Orbitfall @VERSION@ for Windows (64-bit Windows 10 or 11)
+
+1. Unpack the whole zip file: right-click it and choose Extract All.
+2. Open Orbitfall.exe.
+3. Windows may say that it protected your PC, because the game isn't signed. Click More info, then Run anyway.
+
+The game needs a graphics card and driver with OpenGL 3.3, which nearly every PC since 2010 has.
+
+In your first match with other people, Windows asks whether Orbitfall may use the network. Allow it, or nobody can join
+you. Everybody in a match needs the same version of the game.
+
+Settings are kept in %AppData%\orbitfall. To remove the game, delete its folder and that one.
+
+Controls, source code and newer versions: https://github.com/IhsanKhawaja/PA-Recreation

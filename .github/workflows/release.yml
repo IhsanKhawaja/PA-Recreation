@@ -1,0 +1,158 @@
+# Builds the downloads for Mac, Windows and Linux, starts each of them, and
+# checks that all of them play the same match. Then it puts them on a DRAFT
+# release, which only people who can write to this repository see. Publishing
+# is a person's click on GitHub; that also makes the version's tag.
+#
+# To make a release: Actions > Release > Run workflow, with the version.
+# Changes to the files below only build and try the downloads.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, like 0.3.0
+        required: true
+  push:
+    branches: ["release/v*"] # the same without a click: the version is in the branch's name
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release.sh
+      - scripts/release/**
+      - scripts/macapp.sh
+      - go.mod
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || (github.event_name == 'push' && github.ref_name) || '0.0.0' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: mac, on: macos-15 }
+          - { system: windows, on: windows-2025 }
+          - { system: linux, on: ubuntu-22.04 } # the oldest: a build runs on its C library and newer ones
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 45
+    steps:
+      - run: echo "VERSION=${VERSION#release/v}" >>"$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the Mac app counts commits
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+      - if: matrix.system == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libgl1-mesa-dev libegl1-mesa-dev libgbm-dev libdrm-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev libxext-dev libwayland-dev libxkbcommon-dev
+      - if: matrix.system == 'windows' # these machines have no graphics card: Mesa draws in software, for the trial only
+        run: |
+          /c/msys64/usr/bin/pacman -Sy --noconfirm --needed mingw-w64-ucrt-x86_64-mesa
+          echo 'MESA=/c/msys64/ucrt64/bin' >>"$GITHUB_ENV"
+      - name: Build
+        run: scripts/release.sh "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-${{ matrix.system }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+      - name: Same match on every system
+        run: |
+          go run ./cmd/netbench -check | tee "same-${{ matrix.system }}.txt"
+          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a "same-${{ matrix.system }}.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: same-${{ matrix.system }}
+          path: same-*.txt
+      - name: Try the download
+        timeout-minutes: 15
+        run: ${{ matrix.system == 'linux' && 'xvfb-run -a -s "-screen 0 1280x800x24"' || '' }} scripts/release/try.sh dist/Orbitfall-*-${{ matrix.system }}.* pictures
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.system }}
+          path: pictures
+
+  intel-mac: # the Mac app is for both kinds; the build above tried it on Apple silicon
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: download-mac
+          path: dist
+      - name: Same match on every system
+        run: |
+          go run ./cmd/netbench -check | tee same-intel-mac.txt
+          go run ./cmd/simbench -ai 1,2 -ticks 20000 | grep '^state' | tee -a same-intel-mac.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: same-intel-mac
+          path: same-*.txt
+      - name: Try the download
+        timeout-minutes: 15
+        run: scripts/release/try.sh dist/Orbitfall-*-mac.zip pictures
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-intel-mac
+          path: pictures
+
+  same:
+    needs: [build, intel-mac]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: same-*
+          merge-multiple: true
+      - run: |
+          head same-*.txt
+          [ "$(ls same-*.txt | wc -l)" = 4 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
+
+  draft:
+    if: github.event_name != 'pull_request'
+    needs: same
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: echo "VERSION=${VERSION#release/v}" >>"$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: download-*
+          merge-multiple: true
+          path: dist
+      - name: Draft release
+        run: |
+          state=$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case $state in
+          false) echo "v$VERSION is published already: take a new version" >&2; exit 1 ;;
+          true) # a second run replaces the files and keeps the text
+            gh release upload "v$VERSION" dist/* --clobber
+            gh release edit "v$VERSION" --draft --target "$GITHUB_SHA" ;;
+          none) gh release create "v$VERSION" dist/* --draft --target "$GITHUB_SHA" --title "Orbitfall $VERSION" --notes "Built from $GITHUB_SHA. Text to come." ;;
+          esac
+          gh release view "v$VERSION" --json name,isDraft,assets --jq '.name, .isDraft, (.assets[] | "\(.name) \(.size)")'
