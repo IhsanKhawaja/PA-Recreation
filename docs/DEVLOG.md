@@ -1716,3 +1716,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Four drawn designs first, then building only the one that was picked. Comparing each screen of the running game with its design found most mistakes. The planet's own terrain data gave the map on the menu, so it always matches the planet behind it.
 - **What went wrong:** The first map was drawn into a texture and kept, but the planet turns, so it would have been made again every frame; now the lines are kept and only projected. Lines that ended behind the planet ran to the corner of the screen. The end screen used the size of a small window, because only the panels set it.
 - **How I steered / corrected the agent:** Ihsan asked for pictures of a few styles before any code and chose armor plate for matches with the hologram's menus.
+
+## 2026-12-28 23:10 — The README describes today's game
+- **Session/branch:** docs/readme-current (cloud thread)
+- **What was built:** The README was from the first week in most of its claims: primitive shapes, hex tiles, 15 units, no area damage. It is rewritten from the code and from this log, with pictures of the new interface.
+- **What worked:** Counting units and buildings from the table instead of by hand, and checking every flag against `-h`.
+- **What went wrong:** `-demo-air` was still advertised though it has failed for weeks; it is out of the README and stays on the task list.
+- **How I steered / corrected the agent:** Ihsan asked for a README that matches the current build, and for downloads.

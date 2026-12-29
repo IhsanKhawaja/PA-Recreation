@@ -456,7 +456,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 5. **Last:** V6.
 
 ## Phase 4 — Wrap (hours 34–36)
-- [x] README with screenshots/GIF, build instructions (`README.md`, hero `docs/screenshots/readme-hero.png`; no GIF, since recording one would need a new dependency)
+- [x] README with screenshots/GIF, build instructions (`README.md`, pictures `docs/screenshots/readme-*.jpg`, brought up to date on 2026-12-28; no GIF, since recording one would need a new dependency)
   - [ ] Follow-up: a battle GIF would show the game better. `-screenshot` saves one frame; a frame-sequence flag plus an external encoder (e.g. ffmpeg, outside the repo) could make one.
 - [ ] Final DEVLOG reflection
 - [x] Mac app: `scripts/macapp.sh` builds `dist/Orbitfall.app` (Info.plist, ad hoc signature) and installs it to `~/Applications` (README "Mac app").
