@@ -62,17 +62,13 @@ const (
 const cmdCols = 3
 
 // commandPanelRects lays n order buttons out in rows of three from the right
-// edge of a screen sw wide, the last row's bottom edge at bottom. low buttons
-// are for above a factory's panel.
-func commandPanelRects(n int, sw, bottom float64, low bool) []screenRect {
-	w, h, dx := px(132), px(128), px(140)
-	if low {
-		h = px(84)
-	}
-	dy := h + px(10)
+// edge of a screen sw wide, the last row's bottom edge at bottom.
+func commandPanelRects(n int, sw, bottom float64) []screenRect {
+	w, h, dx := px(128), px(74), px(135)
+	dy := h + px(8)
 	rows := (n + cmdCols - 1) / cmdCols
 	out := make([]screenRect, n)
-	x, top := sw-px(14)-w-(cmdCols-1)*dx, bottom-float64(rows)*dy+px(10)
+	x, top := sw-px(14)-w-(cmdCols-1)*dx, bottom-float64(rows)*dy+px(8)
 	for i := range out {
 		out[i] = boxAt(x+float64(i%cmdCols)*dx, top+float64(i/cmdCols)*dy, w, h)
 	}

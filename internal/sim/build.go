@@ -40,8 +40,10 @@ import (
 // range and adds its build rate like any helper. Assisting a finished
 // factory gives an OrderAssist: the builder walks into range and adds its
 // build rate to the factory's current queue item (a BuildJob with Assist
-// set), for as long as the factory exists (an empty queue just idles it),
-// until the builder gets another order.
+// set). With no order behind it that goes on for as long as the factory exists
+// (an empty queue just idles it). With one waiting, the builder moves on to it
+// once the factory has nothing left to build (helpOver), or, when the queue
+// goes round, once the item in production is done (relieve).
 //
 // Follow assist (G6): a builder following a unit that is building helps build
 // the same target while keeping its follow order (followBuild in follow.go
@@ -442,6 +444,9 @@ func (w *World) updateBuildOrder(u *Unit) {
 					_, _, fit := w.placement(u.Owner, d, next.Body, next.Pos)
 					taken = fit == siteBlocked
 				}
+				if f := w.Unit(next.Target); next.Kind == OrderAssist && len(u.Orders) > 2 && f != nil && f.helpOver() {
+					taken = true // nothing to help with any more: the next case ends that order too
+				}
 				switch {
 				case taken:
 					u.popOrder()
@@ -461,6 +466,8 @@ func (w *World) updateBuildOrder(u *Unit) {
 		switch {
 		case f == nil:
 			w.endBuildOrder(u) // the factory was destroyed
+		case len(u.Orders) > 1 && f.helpOver():
+			w.endBuildOrder(u) // on to what was ordered next
 		case !w.canWork(u, u.Orders[0], f.Def, f.Pos):
 			w.approach(u)
 		default:
@@ -607,11 +614,32 @@ func (w *World) updateFactory(f *Unit) {
 	f.unqueue(0)
 	if round { // to the back of the line: the queue goes round (PA's continuous build)
 		f.Queue = append(f.Queue, f.build.def)
+		w.relieve(f)
 	}
 	if len(f.Queue) == 0 {
 		f.Queue = nil
 	}
 	f.build.def, f.build.progress = "", 0
+}
+
+// helpOver reports whether factory f has nothing for helpers to build: its queue
+// is empty, it is switched off, or it is a silo with no room for another missile.
+func (f *Unit) helpOver() bool {
+	if len(f.Queue) == 0 || f.off {
+		return true
+	}
+	d := defs.Get(f.Queue[0])
+	return d == nil || d.Ammo && f.Ammo >= f.Def.Magazine
+}
+
+// relieve lets the builders go that help factory f and have something else to
+// do after it. Its queue goes round, so it will never be empty.
+func (w *World) relieve(f *Unit) {
+	for _, u := range w.Units {
+		if len(u.Orders) > 1 && u.Orders[0].Kind == OrderAssist && u.Orders[0].Target == f.ID {
+			w.endBuildOrder(u)
+		}
+	}
 }
 
 // queueFirst puts d next in factory f's queue: behind what is in production and

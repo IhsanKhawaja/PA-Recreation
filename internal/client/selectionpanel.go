@@ -71,11 +71,11 @@ func removeGroup(sel selection, g selGroup) selection {
 
 // Selection panel layout, in design pixels.
 const (
-	selBoxW     = 176.0 // a box's width while there is room, and the least it has
-	selBoxLeast = 66.0
-	selBoxH     = 132.0 // its height in one row, and in several
-	selBoxLow   = 92.0
-	selGap      = 9.0
+	selBoxW     = 132.0 // a box's width while there is room, and the least it has
+	selBoxLeast = 62.0
+	selBoxH     = 92.0 // its height in one row, and in several
+	selBoxLow   = 76.0
+	selGap      = 7.0
 )
 
 // selectionPanelRects lays out n boxes centered horizontally on a screen

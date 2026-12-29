@@ -8,10 +8,10 @@ import "github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 // panel column, wrapping upward from the bottom edge.
 
 // tileCols is how many tiles stand side by side.
-const tileCols = 5
+const tileCols = 6
 
 // tileStep is a tile's size and the way to the next, in this window's pixels.
-func tileStep() (w, h, dx, dy float64) { return px(80), px(100), px(80) + px(4), px(100) + px(5) }
+func tileStep() (w, h, dx, dy float64) { return px(66), px(84), px(66) + px(3), px(84) + px(4) }
 
 // panelWidth is how wide a full row of tiles is, and podWidth the plate it is on.
 func panelWidth() float64 { w, _, dx, _ := tileStep(); return w + (tileCols-1)*dx }

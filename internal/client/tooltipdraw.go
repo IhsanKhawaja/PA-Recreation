@@ -17,7 +17,29 @@ type pendingTip struct {
 type tipPlace struct {
 	def    protocol.DefID
 	anchor screenRect
-	rect   screenRect
+	rect   screenRect // empty while it hasn't come up yet
+	since  float64    // when the cursor came onto the tile, rl.GetTime
+}
+
+// tipDelay is how long the cursor rests on a tile before its tooltip comes up,
+// in seconds, so that one that only passes by covers nothing. From one tile to
+// the next the tooltip stays up.
+const tipDelay = 0.3
+
+// next is the place of the tooltip for def's tile at anchor, h high, at time
+// now, and whether it shows yet. spot works out where it goes.
+func (p tipPlace) next(def protocol.DefID, anchor screenRect, h, now float64, atOnce bool, spot func() screenRect) (tipPlace, bool) {
+	up := p.rect != (screenRect{})
+	if p.def != def || p.anchor != anchor {
+		p = tipPlace{def: def, anchor: anchor, since: now}
+	} else if up && p.rect.Max.Y-p.rect.Min.Y == h {
+		return p, true // it stays where it came up
+	}
+	if !atOnce && !up && now-p.since < tipDelay {
+		return p, false
+	}
+	p.rect = spot()
+	return p, true
 }
 
 // drawTooltip queues a tooltip for the tile at anchor; extra, if set, is a
@@ -27,11 +49,11 @@ func (a *App) drawTooltip(c tipContent, extra string, anchor screenRect) {
 }
 
 const (
-	tipWidth   = 320
-	tipPad     = 14
+	tipWidth   = 270
+	tipPad     = 11
 	tipFont    = 15
 	tipLineGap = 4
-	tipModelPx = 92 // the 3D model shown in the corner (I1)
+	tipModelPx = 66 // the 3D model shown in the corner (I1)
 )
 
 func tipColor(k tipKind) rl.Color {
@@ -59,13 +81,17 @@ func (a *App) flushTooltip() {
 		tipLayout{Width: tipWidth, Pad: tipPad, Font: tipFont, LineGap: tipLineGap, ModelPx: tipModelPx},
 		func(s string, size int32) int32 { return measureText(s, size) })
 	h := float64(lh)
-	if s := &a.tipSpot; s.def != t.c.Def || s.anchor != t.anchor || s.rect.Max.Y-s.rect.Min.Y != h { // it stays where it came up
+	var up bool
+	a.tipSpot, up = a.tipSpot.next(t.c.Def, t.anchor, h, rl.GetTime(), a.cfg.ScreenshotPath != "", func() screenRect {
 		pod := t.anchor
 		if i := hitRow(a.input.pods, t.anchor.Min); i >= 0 {
 			pod = a.input.pods[i]
 		}
-		*s = tipPlace{t.c.Def, t.anchor, tipSpot(t.anchor, pod, tipWidth, h, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()),
-			func(r screenRect) int { return unitsIn(a.unitsOnScreen(), r) })}
+		return tipSpot(t.anchor, pod, tipWidth, h, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()),
+			func(r screenRect) int { return unitsIn(a.unitsOnScreen(), r) })
+	})
+	if !up {
+		return
 	}
 	r := a.tipSpot.rect
 	armorPlate(r, shapeCut, paintDark, 12, 14, rl.White)

@@ -30,7 +30,8 @@ type inputState struct {
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	cmdPod      screenRect   // the plate they stand on
 	alert       *alert       // the alert the left button went down on
-	pods        []screenRect // every panel's plate, this frame: clicks on them stay there (the selection's is first)
+	pods        []screenRect // every panel's plate, this frame (the selection's is first)
+	solid       []screenRect // ... of those, the ones no click goes through
 	queued      bool         // the armed order was given with shift: it stays armed until shift comes up
 	del         deleteDialog // delete-structures confirmation (G9, deletedialog.go)
 
@@ -130,9 +131,31 @@ func (in *inputState) shownSel() selection {
 	return in.sel
 }
 
-// onPanel reports whether p is on a panel: its tiles, its tabs or the plate.
+// onPanel reports whether p is on a plate or a tab, so that a panel hides what is there.
 func (in *inputState) onPanel(p screenPt) bool {
 	return hitRow(in.pods, p) >= 0 || hitRow(in.tabRows, p) >= 0
+}
+
+// buttonSlack is how far around a button a click still isn't one on the ground,
+// in design pixels: more than half the way to the next button.
+const buttonSlack = 6.0
+
+// onButton reports whether a click at p is the panels': on a tile, a tab, an order
+// button or a selection box, just beside one, or on the lesson's text. Anywhere
+// else on a plate it goes to the unit or the ground behind it.
+func (in *inputState) onButton(p screenPt) bool {
+	if hitRow(in.solid, p) >= 0 {
+		return true
+	}
+	s := px(buttonSlack)
+	for _, row := range [...][]screenRect{in.buildRows, in.factoryRows, in.tabRows, in.cmdRows, in.selRows} {
+		for _, r := range row {
+			if p.X >= r.Min.X-s && p.X <= r.Max.X+s && p.Y >= r.Min.Y-s && p.Y <= r.Max.Y+s {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // dragRect returns the box being dragged, and whether it is past the threshold.
@@ -273,7 +296,7 @@ func (a *App) handleInput(alpha float64) {
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
 	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
 	alert, onAlert := a.alertUnder(mouse, in.projected) // orders and placing go through it
-	overUI := in.onPanel(mouse)
+	overUI := in.onButton(mouse)
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		in.alert = nil
@@ -303,7 +326,7 @@ func (a *App) handleInput(alpha float64) {
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
 		case cmdRow >= 0:
 			a.doAction(action{kind: in.cmdButtons[cmdRow].kind}, shift)
-		case overUI: // the plate between the buttons
+		case overUI: // between two buttons
 		case in.placing != "":
 			a.pressPlacing(mouse, shift) // the order goes out when the button comes up
 		case in.mode() != modeNone:

@@ -12,17 +12,17 @@ import (
 // Command panel and patrol drag: the raylib side of commandpanel.go (G14).
 
 // layoutCommandPanel places the order buttons for this frame's selection, the
-// last row ending at bottom. Above a factory's panel they are lower.
+// last row ending at bottom.
 func (a *App) layoutCommandPanel(bottom float64) {
 	in := &a.input
 	in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	low := len(in.factoryRows) > 0
-	in.cmdRows = append(in.cmdRows[:0], commandPanelRects(len(in.cmdButtons), sw, bottom, low)...)
+	in.cmdRows = append(in.cmdRows[:0], commandPanelRects(len(in.cmdButtons), sw, bottom)...)
 	if len(in.cmdRows) == 0 {
 		return
 	}
-	pod := screenRect{Min: screenPt{sw - podWidth(), in.cmdRows[0].Min.Y - px(32)}, Max: screenPt{sw + px(10), sh + px(12)}}
+	pod := screenRect{Min: screenPt{sw - podWidth(), in.cmdRows[0].Min.Y - px(25)}, Max: screenPt{sw + px(10), sh + px(12)}}
 	if low {
 		pod.Max.Y = bottom + px(14)
 	}
@@ -38,9 +38,9 @@ func (a *App) drawCommandPanel() {
 		return
 	}
 	pod := in.cmdPod
-	armorPlate(pod, shapeLeft, paintSteel, 46, 16, rl.White)
-	armorHazard(boxAt(pod.Min.X+px(62), pod.Min.Y+px(11), px(340), px(10)))
-	armorBolt(pod.Min.X+px(20), pod.Min.Y+px(58))
+	armorPlate(pod, shapeLeft, paintSteel, 34, 16, backPlate)
+	armorHazard(boxAt(pod.Min.X+px(48), pod.Min.Y+px(9), px(340), px(8)))
+	armorBolt(pod.Min.X+px(14), pod.Min.Y+px(46))
 	armorBolt(pod.Max.X-px(26), pod.Min.Y+px(17))
 	mouse := mousePt()
 	for i, r := range in.cmdRows {
@@ -48,7 +48,7 @@ func (a *App) drawCommandPanel() {
 		if r.contains(mouse) {
 			touch(r)
 		}
-		x, w, h := (r.Min.X+r.Max.X)/2, r.Max.X-r.Min.X, r.Max.Y-r.Min.Y
+		x, w := (r.Min.X+r.Max.X)/2, r.Max.X-r.Min.X
 		p, col := paintDark, armorDim
 		switch {
 		case b.on || b.mode != modeNone && in.mode() == b.mode:
@@ -61,12 +61,9 @@ func (a *App) drawCommandPanel() {
 			lamp = selectColor
 		}
 		armorPlate(r, shapeCut, p, 12, 6, rl.White)
-		armorLamp(boxAt(r.Min.X+px(14), r.Min.Y+px(12), w-px(28), math.Max(3, px(8))), lamp)
-		key, label := 50.0, r.Max.Y-px(24)
-		if h < px(120) {
-			key, label = 34, r.Max.Y-px(17)
-		}
-		stamp(faceBold, fitFace(faceBold, buttonHotkey(b, a.keys), armorSize(key), int32(w-px(16))), x, (r.Min.Y+px(20)+label-px(10))/2, key, rl.White, alignMid)
+		armorLamp(boxAt(r.Min.X+px(14), r.Min.Y+px(9), w-px(28), math.Max(3, px(7))), lamp)
+		key, label := 32.0, r.Max.Y-px(16)
+		stamp(faceBold, fitFace(faceBold, buttonHotkey(b, a.keys), armorSize(key), int32(w-px(16))), x, (r.Min.Y+px(16)+label-px(9))/2, key, rl.White, alignMid)
 		stamp(faceBody, fitFace(faceBody, b.label, armorSize(22), int32(w-px(10))), x, label, 22, col, alignMid)
 	}
 }

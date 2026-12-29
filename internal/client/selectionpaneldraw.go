@@ -130,7 +130,7 @@ func (a *App) drawSelectionPanel() {
 	}
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	tray := in.pods[0]
-	armorPlate(tray, shapeTray, paintSteel, 34, 14, rl.White)
+	armorPlate(tray, shapeTray, paintSteel, 26, 14, backPlate)
 	mouse := mousePt()
 	hover := hitRow(in.selRows, mouse)
 	in.selHealth = groupHealth(in.selGroups, a.curr.Units, in.selHealth)
@@ -144,7 +144,7 @@ func (a *App) drawSelectionPanel() {
 			touch(r)
 		}
 		armorWell(r, i == hover)
-		size := math.Min(h-px(14), w)
+		size := math.Min(h-px(10), w)
 		left := r.Min.X + px(6)
 		if w < size+px(60) { // the count is over the picture
 			left = r.Min.X + (w-size)/2
@@ -152,14 +152,14 @@ func (a *App) drawSelectionPanel() {
 		if !a.drawTileIcon(g.def.ID, boxAt(left, r.Min.Y+px(2), size, size)) {
 			stamp(faceBody, fitFace(faceBody, g.def.Name, armorSize(17), int32(w)-6), r.Min.X+w/2, r.Min.Y+h/2, 17, armorText, alignMid)
 		}
-		v := 38.0
+		v := 30.0
 		if h < px(selBoxH) {
-			v = 28
+			v = 26
 		}
-		shadowText(faceBold, fmt.Sprint(len(g.ids)), int32(r.Max.X-px(9))-faceWidth(faceBold, fmt.Sprint(len(g.ids)), armorSize(v)), int32(r.Min.Y+px(9)), armorSize(v), rl.White)
-		drawHealthSteps(boxAt(r.Min.X+px(9), r.Max.Y-px(15), w-px(18), px(7)), in.selHealth[i])
+		shadowText(faceBold, fmt.Sprint(len(g.ids)), int32(r.Max.X-px(9))-faceWidth(faceBold, fmt.Sprint(len(g.ids)), armorSize(v)), int32(r.Min.Y+px(6)), armorSize(v), rl.White)
+		drawHealthSteps(boxAt(r.Min.X+px(9), r.Max.Y-px(12), w-px(18), px(6)), in.selHealth[i])
 	}
-	stamp(faceBody, in.help, sw/2, sh-px(17), 20, armorDim, alignMid)
+	stamp(faceBody, in.help, sw/2, sh-px(14), 20, armorDim, alignMid)
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
 		extra := fmt.Sprintf("x%d selected. Click: select only. Shift/right-click: deselect.", len(g.ids))

@@ -450,7 +450,7 @@ func (a *App) rightDragInput(paused bool) {
 	}
 	mouse := mousePt()
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
-		overUI := in.onPanel(mouse)
+		overUI := in.onButton(mouse)
 		slack := formationDragPx
 		if a.sys.on {
 			slack = rightDragPx
