@@ -608,6 +608,20 @@ Read on palobby.com, 2026-12-29 (Sentry Gun: 2026-12-14).
 | Reckoner | `tank_nuke` | Manhattan | 8,000 | 15,000 | 10 | goes off within 40 of an enemy, or when destroyed: 33,000 within 125, to 150, friends too; radar 150 | not amphibious |
 | Adjutant | `support_commander` | Colonel | 6,000 | 8,000 | 12 | 400 a second with splash at land, sea and air, range 100; builds at 80 within 45 | not amphibious; no orbital or titan jobs |
 
+### More in the air, a repair barge and a missile bot (TT-7)
+
+Read on palobby.com, 2026-12-29 (Bluehawk: 2026-12-14).
+
+| Ours | ID | PA | Metal | HP | Speed | What it does | Changed |
+|---|---|---|---|---|---|---|---|
+| Stork | `air_transport` | Pelican | 140 | 120 | 70 | carries one land unit | radius 10 at most, so no titans |
+| Sunwing | `solar_drone` | Icarus | 150 | 50 | 50 | 175 energy a second; two hits of 20 every 3 s at aircraft, range 105, 450 energy each | vision 72, not 50 |
+| Shrike | `strafer` | Horsefly | 1,800 | 1,250 | 70 | 240 a second at land, sea and air, range 150 | 36 every 0.15 s |
+| Harrier | `bomber_missile` | Hornet | 3,200 | 600 | 30 | 1,000 every 2.5 s, range 190 | |
+| Guardian | `support_platform` | Angel | 4,000 | 1,200 | 40 | heals at 120 metal a second within 120, 3.3 energy per metal | doesn't shoot down anti-air missiles |
+| Bosun | `fab_barge` | Barnacle | 550 | 500 | 14 | heals at 45 within 65; builds Teleporters | stays on the water |
+| Trebuchet | `bot_missile` | Bluehawk | 700 | 800 | 12 | 710 every 2 s, range 200 | vision 120, not 100 |
+
 ### Missiles (R8)
 
 Read on palobby.com, 2026-12-28.

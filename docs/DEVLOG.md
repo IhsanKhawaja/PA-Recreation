@@ -1829,6 +1829,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing yet; a person hasn't played with walls.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
 
+## 2026-12-29 05:30 — A transport plane and six more
+- **Session/branch:** sim/roster3 (cloud thread)
+- **What was built:** Titans' transport, solar drone, strafer, missile bomber, healing platform, repair barge and tactical missile bot, with models of their own.
+- **What worked:** The orbital transport's rules needed no change at all to carry a tank under a plane; only the picture did, because the load hangs below instead of inside.
+- **What went wrong:** I had put the walls' tests into a file that already existed and overwrote the older tests in it. Seen in the diff of the commit, and both are back in files of their own.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
 ## 2026-12-29 06:00 — The computer opponent learns the heavy weapons
 - **Session/branch:** ai/heavy-weapons (cloud thread)
 - **What was built:** The AI scouts, builds radar and marches on its blips, puts Artillery Turrets where they reach enemy buildings, and builds Dreadnoughts and Tempests on sea maps. Once it is rich enough it builds a Doomsday Silo and fires at an enemy commander it has seen lately or at the richest spot it knows, never near its own; a silo or a missile of somebody else's makes it build an Aegis Battery. It knows only what its units, its radar and its scouts have seen.

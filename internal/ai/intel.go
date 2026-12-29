@@ -190,7 +190,8 @@ func (p *Player) look(id protocol.PlayerID, now bool) uint64 {
 
 // isScout reports whether d is an unarmed aircraft with nothing else to do.
 func isScout(d *defs.Def) bool {
-	return d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir && d.Weapon.Range <= 0 && len(d.Builds) == 0 && !d.CanTransfer && !d.Ammo
+	return d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir && d.Weapon.Range <= 0 && len(d.Builds) == 0 && !d.CanTransfer && !d.Ammo &&
+		d.Carries == 0 && !d.Tends
 }
 
 // wantScout reports whether an air factory should make a scout: there is none,

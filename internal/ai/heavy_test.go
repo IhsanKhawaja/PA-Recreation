@@ -91,6 +91,16 @@ func TestAITakesStillBlipsForBuildings(t *testing.T) {
 	}
 }
 
+// Of all the unarmed aircraft only the Gnat is a scout, not a transport or one
+// that heals.
+func TestAIOnlyScout(t *testing.T) {
+	for i := range defs.All {
+		if d := &defs.All[i]; isScout(d) != (d.ID == defs.AirScout) {
+			t.Errorf("%s: isScout = %v", d.ID, isScout(d))
+		}
+	}
+}
+
 // An air factory makes a scout, which looks at the enemy's base first, and the
 // next one only comes when that one is gone and some time has passed.
 func TestAIScouts(t *testing.T) {

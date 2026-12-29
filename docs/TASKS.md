@@ -762,3 +762,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TT-5): the computer opponents build neither.
   - [x] **TT-6: walls, jammers and four ground units** 👁. Rampart, Sentry Gun, Shroud Tower and Shroud (`Def.JamRadius`), Thresher, Reckoner
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
+  - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,
+    Guardian, Bosun and Trebuchet (`docs/PA_UNITS.md`, "More in the air").

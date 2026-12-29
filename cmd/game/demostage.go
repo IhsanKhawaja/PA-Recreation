@@ -386,6 +386,39 @@ var stages = []struct {
 		s.look(-62, 34, 34, 2, 0)
 		s.play(1.5)
 	}},
+	// The second batch of aircraft over an army on the move, a Bosun's bots apart.
+	{"wings", func(s *stage) {
+		for i := range 8 {
+			u := s.w.Unit(s.put(defs.VehicleTank, s.me, float64(i%4)*17-26, float64(i/4)*18-10, 80, 0))
+			u.Health = u.Def.MaxHealth * (0.3 + 0.08*float64(i))
+		}
+		s.put(defs.AirMender, s.me, -8, -34, 60, -34)
+		s.put(defs.BotMissile, s.me, -36, 28, 80, 28)
+		s.put(defs.BotMissile, s.me, -36, 14, 80, 14)
+		s.put(defs.AirMissile, s.me, -60, -10, 100, 0)
+		s.put(defs.AirSolar, s.me, -30, 48, 60, 48)
+		s.put(defs.AirSolar, s.me, -44, 58, 60, 58)
+		var up []protocol.EntityID
+		for i := range 2 {
+			st := s.put(defs.AirTransport, s.me, float64(i)*26-14, 40, 80, 40)
+			t := s.put(defs.VehicleTank, s.me, float64(i)*26-14, 42, 80, 40)
+			s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdLoad, Units: []protocol.EntityID{st}, Target: t}})
+			up = append(up, st)
+		}
+		for i := range 3 {
+			s.put(defs.AirStrafer, s.me, 10+float64(i)*8, -52+float64(i)*16, 100, 0)
+		}
+		for i := range 4 {
+			s.put(defs.DefenseTurret, s.enemy, 130, float64(i)*24-36, 0, 0)
+		}
+		s.play(2)
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdUnload, Units: up, Body: 1, Pos: s.dir(100, 90)}})
+		s.play(0.6)
+		s.look(-24, 62, 128, 14, 44)
+		if u := s.w.Unit(up[0]); u != nil {
+			s.raise(u.Pos.Len() - s.w.Bodies[0].Terrain.HeightAt(s.up) - 14)
+		}
+	}},
 	// A base in orbit: a factory at work, a fabricator putting up a platform,
 	// power and radar, and the warships that keep a raid away.
 	{"orbit", func(s *stage) {
@@ -531,8 +564,11 @@ func parade(s *stage) {
 		tall = max(tall, d.Radius)
 	}
 	mid := (x - 1.35*defs.Get(protocol.DefID(ids[0])).Radius) / 2
+	var first protocol.EntityID
 	for i, id := range ids {
-		s.put(protocol.DefID(id), s.me, at[i]-mid, 0, at[i]-mid-60, -100)
+		if e := s.put(protocol.DefID(id), s.me, at[i]-mid, 0, at[i]-mid-60, -100); i == 0 {
+			first = e
+		}
 	}
 	k := *paradeTurn * math.Pi / 180
 	d := max(1.15*mid, 2.6*tall) + 1.5*tall
@@ -541,8 +577,13 @@ func parade(s *stage) {
 		d, up = d*math.Cos(t), 3+d*math.Sin(t)
 	}
 	s.look(-d*math.Sin(k), up, -d*math.Cos(k), 0, 0)
-	if defs.Get(protocol.DefID(ids[0])).Layer == protocol.LayerOrbital {
+	switch t := s.w.Bodies[0].Terrain; defs.Get(protocol.DefID(ids[0])).Layer {
+	case protocol.LayerOrbital:
 		s.lift()
+	case protocol.LayerAir:
+		if u := s.w.Unit(first); u != nil {
+			s.raise(u.Pos.Len() - max(t.HeightAt(s.up), t.SeaLevel))
+		}
 	}
 	s.play(0.2)
 }
@@ -550,7 +591,11 @@ func parade(s *stage) {
 // lift moves the camera, set for the ground (look), up to what is in orbit.
 func (s *stage) lift() {
 	b := s.w.Bodies[0]
-	h := sim.OrbitRadius(b) - max(b.Terrain.HeightAt(s.up), b.Terrain.SeaLevel)
+	s.raise(sim.OrbitRadius(b) - max(b.Terrain.HeightAt(s.up), b.Terrain.SeaLevel))
+}
+
+// raise moves the camera up by h.
+func (s *stage) raise(h float64) {
 	for i := range client.StageCam {
 		client.StageCam[i] = client.StageCam[i].Add(s.up.Scale(h))
 	}
