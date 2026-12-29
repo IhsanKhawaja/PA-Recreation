@@ -175,8 +175,8 @@ func (a *App) menuFrame() {
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
 		a.menu.reset(mmOff)
-		a.resetMenuView()                   // not as the designer left it
-		a.FocusOwnCommander(!st.Spectate()) // G13: spectating only centers
+		a.resetMenuView()           // not as the designer left it
+		a.startView(!st.Spectate()) // G13: spectating only centers
 	case maReturn:
 		a.returnToMenu()
 	case maDesign:
