@@ -708,3 +708,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Armor plate in a match**: resources, building and factory panels, orders, selection, alerts, tooltips, pause menu, Settings, dialogs and end screen. New fonts everywhere. A Stop button beside the other orders.
     - [ ] Follow-up: match setup is 1,120 pixels wide whatever the window, so it is cut off in a window narrower than that.
     - [ ] Follow-up: health bars over units and the frame around the unit under the cursor look as before.
+
+- **Building** (Ihsan, 2026-12-29: "buildings should be able to rotate", "it should que a line of that building rotated towards the mouse").
+  - [x] 👁 🔒 **Buildings turn with the mouse** (`Command.Facing`): press fixes the spot, the front follows the mouse until the button comes up. Factories let their units out at the front.
+  - [x] 👁 **Lines of buildings**: drag farther than one building. Blocked spots are left out, extractors take the metal spots along the way, Shift queues.
+    - [ ] Follow-up: the AI doesn't turn its buildings.
+    - [ ] Follow-up: several builders all follow the whole line; they could share it out.

@@ -1730,3 +1730,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The game had never run on Windows, and compiled there without a change. All systems gave the same state after 20,000 ticks and the same version check, so they can play together.
 - **What went wrong:** Every problem was in the script that tries the downloads, not in the game: no `unzip` in Git Bash, a Windows machine without a graphics card whose stand-in (Mesa on Direct3D) closes the game while it loads, a shell there that doesn't notice that, and Macs that need five minutes to draw one picture in software. A stand-in that draws on the processor works. The first runs started with every push, and GitHub mailed Ihsan about each failure; it only runs by hand now.
 - **How I steered / corrected the agent:** Ihsan asked for a releases page with builds for all three, then why GitHub was mailing him about failed runs.
+
+## 2026-12-29 02:15 — Turned buildings and lines of them
+- **Session/branch:** client/build-lines (cloud thread)
+- **What was built:** With a structure picked, holding the left button turns it toward the mouse, and dragging farther makes a line of them, all queued. A build order now says which way the building faces, over the network too, so copies from before this can't join a match with newer ones.
+- **What worked:** Everything the facing should change already read the unit's heading (factory exits, wrecks, remembered enemy buildings, turrets at rest), so the simulation needed ten lines. A test drags lines of every building over three planets and checks that the simulation takes exactly the spots the preview shows as free.
+- **What went wrong:** Factories in a tight line would have made their tanks inside the next factory, so those stand farther apart. The preview of a building nobody turned had always faced another way than the building that came out of it.
+- **How I steered / corrected the agent:** Ihsan described both gestures and why they don't get in each other's way: close to the building it turns, farther out it is a line.

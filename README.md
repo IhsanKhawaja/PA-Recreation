@@ -98,6 +98,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | S | Stop |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
+| Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; extractors take the metal spots along the way. Right click or Esc takes the drag back |
 | Letter keys with a factory selected | Queue units (shown in the factory panel) |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
 | Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it |

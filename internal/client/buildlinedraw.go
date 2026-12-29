@@ -166,14 +166,17 @@ func (b *decalBatch) front(surf surfaceFunc, origin, pos, facing mathx.Vec3, rad
 	length := max(0.6*radius, least)
 	side := pos.Norm().Cross(facing)
 	from := radius * (1 + frontArrowGap)
-	at := func(i, j int) mathx.Vec3 { // i from its foot to its tip, j across
+	var at [frontArrowGrid + 1][frontArrowGrid + 1]mathx.Vec3 // from its foot to its tip, and across
+	for i := range at {
 		t := float64(i) / frontArrowGrid
-		across := (2*float64(j)/frontArrowGrid - 1) * (1 - t) * 0.7 * length
-		return origin.Add(projectPoint(surf, pos.Add(facing.Scale(from+t*length)).Add(side.Scale(across))))
+		for j := range at[i] {
+			across := (2*float64(j)/frontArrowGrid - 1) * (1 - t) * 0.7 * length
+			at[i][j] = origin.Add(projectPoint(surf, pos.Add(facing.Scale(from+t*length)).Add(side.Scale(across))))
+		}
 	}
 	for i := range frontArrowGrid {
 		for j := range frontArrowGrid {
-			p, q, r, s := at(i, j), at(i, j+1), at(i+1, j), at(i+1, j+1)
+			p, q, r, s := at[i][j], at[i][j+1], at[i+1][j], at[i+1][j+1]
 			b.verts = append(b.verts, p, r, s, p, s, q)
 			for range 6 {
 				b.cols = append(b.cols, col)
