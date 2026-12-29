@@ -66,6 +66,12 @@ type Unit struct {
 	// OrderPatrol of the circle (Rally, RallyRadius) instead of a move.
 	RallyRadius float64
 
+	// Unit cannons (throw.go): the body Rally is on, what waits to be thrown, and
+	// the ticks until the next one.
+	rallyBody protocol.BodyID
+	stock     []protocol.DefID
+	reload    int32
+
 	// building is what this unit put build progress into this tick (P1, for
 	// V4; UnitState.Building), set by updateConstruction. It is derived each
 	// tick from hashed state and read only by Snapshot, so it is not part of
@@ -361,6 +367,10 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 			w.startAssist(u, c) // build.go
 		}
 	case protocol.CmdSetRally:
+		if u.Def.Holds > 0 {
+			w.orderThrow(u, c) // throw.go
+			return
+		}
 		// Factories only (finished or not); Pos zero clears the rally point.
 		if u.Def.Kind != protocol.DefStructure || len(u.Def.Builds) == 0 || c.Body != u.Body {
 			return

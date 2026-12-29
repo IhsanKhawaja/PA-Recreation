@@ -1849,3 +1849,24 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The area attack hands out ordinary attack orders one at a time, so chasing, focus and bombing runs came for free.
 - **What went wrong:** Nothing worth telling.
 - **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 06:30 — Units as ammunition
+- **Session/branch:** sim/launchers (cloud thread)
+- **What was built:** Titans' unit cannon, its turret that throws small bots, and mines.
+- **What worked:** A thrown unit is a shot with a cargo, so the flight to another planet was already there: it is the one the nuke for other planets makes.
+- **What went wrong:** Nothing worth telling.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".
+
+## 2026-12-29 06:25 — Snapshots change nothing
+- **Session/branch:** sim/launchers.
+- **What was built:** The lists of working jammers, radars and mine finders are made anew in every tick, before and after the orders.
+- **What worked:** A second reader of the finished branches found it by asking what differs between two computers in one match.
+- **What went wrong:** A snapshot made the list of jammers for the next tick, and only on the computer of the player who took it. Switch a jammer off then, and enemy artillery could fire a tick apart on two computers. The test that every snapshot leaves the match alone fails without the fix.
+- **How I steered / corrected the agent:** —
+
+## 2026-12-29 07:00 — A titan that opens a door from orbit
+- **Session/branch:** sim/helios (cloud thread)
+- **What was built:** Titans' orbital titan. It links with a teleporter, flies over an enemy base on any planet, and the army comes out below it.
+- **What worked:** To the orders it is just another teleporter, so a plain move to another planet already leads through it.
+- **What went wrong:** Nothing worth telling.
+- **How I steered / corrected the agent:** Ihsan, for the night: "work towards making it as 1 : 1 as you can".

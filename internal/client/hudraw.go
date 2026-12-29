@@ -80,6 +80,11 @@ func (a *App) layoutPanels() {
 // and how to use it.
 func (a *App) factoryHead() []string {
 	ro := &a.input.roles
+	if ro.factory.Holds > 0 {
+		held := 0
+		forSelected(ro.factories, a.curr.Units, func(u *protocol.UnitState) { held += u.Held })
+		return factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, fmt.Sprintf("%d of %d", held, ro.factory.Holds*len(ro.factories)), ro.factory.Holds)
+	}
 	return factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, missilesReady(ro.factories, a.curr.Units, a.catalog), ro.factory.Magazine)
 }
 

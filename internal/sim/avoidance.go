@@ -147,7 +147,7 @@ func (w *World) indexSolids() {
 	s.solids = s.solids[:0]
 	maxS, maxU := 0.0, 0.0
 	for _, u := range w.Units {
-		if b := w.Body(u.Body); b == nil || b.Terrain == nil {
+		if b := w.Body(u.Body); b == nil || b.Terrain == nil || u.Def.Hidden {
 			continue
 		}
 		if u.Def.Speed > 0 {
@@ -270,7 +270,7 @@ func (w *World) separate() {
 	s.entries = s.entries[:0]
 	maxR := 0.0
 	for _, u := range w.Units {
-		if b := w.Body(u.Body); b == nil || b.Terrain == nil {
+		if b := w.Body(u.Body); b == nil || b.Terrain == nil || u.Def.Hidden {
 			continue
 		}
 		maxR = math.Max(maxR, u.Def.Radius)

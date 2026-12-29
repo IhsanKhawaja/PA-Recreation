@@ -1342,6 +1342,34 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 		in(grpBarrel, pair(barrel(colDark, v(0.34, 0.7, 0.1), 0.05, 0.68))...),
 		pair(box(colPanel, v(1.16, 0.36, 0), v(0.56, 0.04, 0.4))),
 	),
+	"land_mine": {
+		cyl(colDark, v(0, 0, 0), 0.9, 0.2),
+		cyl(colTeam, v(0, 0.2, 0), 0.5, 0.16),
+		ballR(colGlow, v(0, 0.4, 0), 0.12),
+	},
+	"unit_lobber": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.98, 0.18),
+			cyl(colGrey, v(0, 0.18, 0), 0.66, 0.2),
+		},
+		in(grpTurret, box(colTeamDark, v(0, 0.46, -0.08), v(0.9, 0.14, 0.9))),
+		in(grpTurret, pair(box(colTeam, v(0.36, 0.7, -0.1), v(0.12, 0.44, 0.6)))...),
+		in(grpBarrel, pair(box(colDark, v(0.15, 1.05, 0.17), v(0.08, 0.13, 1.5)).rotated(-38, 0, 0))...),
+		in(grpBarrel, ballR(colTeam, v(0, 0.86, -0.2), 0.1)),
+	),
+	"unit_cannon": cat(
+		[]modelPart{
+			cyl(colDark, v(0, 0, 0), 0.98, 0.16),
+			cyl(colGrey, v(0, 0.16, 0), 0.7, 0.26),
+			cyl(colGrey, v(0, 0.42, 0), 0.32, 1.06),
+			cyl(colTeam, v(0, 1.48, 0), 0.35, 0.18),
+			cyl(colGlow, v(0, 0.9, 0), 0.335, 0.05),
+		},
+		pair(box(colTeam, v(0.6, 0.32, 0), v(0.5, 0.5, 0.2))),
+		pair(box(colBuild, v(0.52, 0.28, 0.52), v(0.2, 0.14, 0.2))),
+		[]modelPart{box(colTeam, v(0, 0.32, 0.6), v(0.2, 0.5, 0.5)), box(colTeam, v(0, 0.32, -0.6), v(0.2, 0.5, 0.5))},
+	),
+
 	// Stork: a spine between four fans, with clamps.
 	"air_transport": cat(
 		[]modelPart{
@@ -1550,7 +1578,7 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	// standing on the ground.
 	"titan_bot": titanBot, "titan_bot_frame": titanBot,
 	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
-	"titan_air": titanAir, "titan_air_frame": titanAir,
+	"titan_air": titanAir, "titan_air_frame": titanAir, "titan_orbital": titanOrbital, "titan_orbital_frame": titanOrbital,
 })
 
 // transportCorner is one of the transport's two frames, at z: its shoulders,
@@ -1839,3 +1867,24 @@ func wedgeTriangles() (pos, nrm []mathx.Vec3) {
 	face(mathx.V3(1, 0, 0), p(h, bb), p(h, fb), p(h, bt))
 	return pos, nrm
 }
+
+// titanOrbital is the Corona: a drum in a ring of eight blocks, with six solar
+// petals and a lens in the belly.
+var titanOrbital = func() []modelPart {
+	parts := []modelPart{
+		cyl(colTeam, v(0, 0.3, 0), 0.34, 0.36),
+		cyl(colDark, v(0, 0.16, 0), 0.24, 0.16),
+		ball(colGlow, v(0, 0.16, 0), v(0.18, 0.08, 0.18)),
+		cyl(colGrey, v(0, 0.66, 0), 0.2, 0.12),
+	}
+	for i := range 8 {
+		a := float64(i) * math.Pi / 4
+		parts = append(parts, box(colTeam, v(0.72*math.Sin(a), 0.45, 0.72*math.Cos(a)), v(0.62, 0.2, 0.2)).rotated(0, a*180/math.Pi, 0))
+		if i%2 == 0 {
+			parts = append(parts, box(colDark, v(0.48*math.Sin(a), 0.45, 0.48*math.Cos(a)), v(0.12, 0.1, 0.4)).rotated(0, a*180/math.Pi, 0))
+		} else {
+			parts = append(parts, box(colDark, v(1.1*math.Sin(a), 0.47, 1.1*math.Cos(a)), v(0.36, 0.03, 0.56)).rotated(0, a*180/math.Pi, 0))
+		}
+	}
+	return parts
+}()

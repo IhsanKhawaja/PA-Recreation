@@ -52,6 +52,9 @@ func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
 
 // finds reports whether one of eyes finds t.
 func finds(eyes []radarEye, t *Unit) bool {
+	if t.Def.Hidden {
+		return false
+	}
 	dir, orbit := t.Pos.Norm(), t.Layer == protocol.LayerOrbital
 	return slices.ContainsFunc(eyes, func(e radarEye) bool {
 		return e.body == t.Body && (e.orbit || !orbit) && e.dir.Dot(dir) >= e.minDot
@@ -85,6 +88,16 @@ func (w *World) jammers() []jammer {
 		}
 	}
 	return w.jams.list
+}
+
+// forgetViews drops the lists of radars, jammers and mine finders that are kept
+// for a tick. A snapshot may have made them just before, and who takes which
+// snapshots differs from computer to computer; orders may have changed them since.
+func (w *World) forgetViews() {
+	w.jams.tick, w.sweepers.tick = 0, 0
+	for i := range w.eyes {
+		w.eyes[i].tick = 0
+	}
 }
 
 // jammed reports whether t is hidden from radar.

@@ -762,6 +762,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TT-5): the computer opponents build neither.
   - [x] **TT-8: power and area attack** 🔒 (`CmdPower`, `UnitState.Off`, `CmdAttack` with a circle): semicolon or the button switches
     fabricators, factories, radars, jammers and teleporters off and on; A and a drag clears a circle.
+  - [x] **TT-9: mines, the Slinger and the Unit Cannon** 🔒👁 (`ProjectileState.Cargo`, `UnitState.Held`, `RallyBody`; `docs/PA_UNITS.md`,
+    "Mines and thrown units").
+    - [ ] Follow-up (TT-9): the computer opponents build none of the three, and walk into mines.
+  - [x] **TT-10: the Corona** 👁, Titans' orbital titan: a teleporter's far end that flies (`Unit.entrance`, `World.outFrom` in `sim/teleport.go`).
+    - [ ] Follow-up (TT-10): the computer opponents build no Corona. Titans' fifth, Ragnarok, destroys a planet and waits for Ihsan's word.
   - [x] **TT-6: walls, jammers and four ground units** 👁. Rampart, Sentry Gun, Shroud Tower and Shroud (`Def.JamRadius`), Thresher, Reckoner
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
   - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,

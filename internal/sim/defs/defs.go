@@ -122,6 +122,9 @@ type Def struct {
 	// one it is linked to. It uses EnergyUse only while it is linked.
 	Teleporter bool
 
+	Holds          int  // unit cannon (sim/throw.go): it throws what it makes to its rally point, on any body, and holds this many
+	Hidden         bool // a mine: enemies see it only within the MineVision of one of theirs
+	MineVision     float64
 	Wall           bool // nobody shoots at it by themselves while there is anything else
 	NeedsGas       bool // structure in orbit that must be over a gas giant
 	NeedsMetalSpot bool // structure must be placed on a planet metal spot
@@ -229,6 +232,11 @@ type Weapon struct {
 	// Stomp marks a weapon that goes off under its own unit, whatever it aims
 	// at: only its splash reaches anybody. It needs no aiming.
 	Stomp bool
+
+	// Throws is the unit each shot becomes where it lands, instead of doing damage
+	// (sim/throw.go). MetalPerShot is what it costs, out of the storage.
+	Throws       protocol.DefID
+	MetalPerShot float64
 
 	// SelfDestruct marks a Stomp that its unit doesn't survive.
 	SelfDestruct bool
@@ -360,6 +368,8 @@ const (
 	BotTitanFrame     protocol.DefID = "titan_bot_frame"
 	VehicleTitanFrame protocol.DefID = "titan_vehicle_frame"
 	AirTitanFrame     protocol.DefID = "titan_air_frame"
+	OrbitalTitan      protocol.DefID = "titan_orbital"
+	OrbitalTitanFrame protocol.DefID = "titan_orbital_frame"
 
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
@@ -401,13 +411,18 @@ const (
 	AirMender    protocol.DefID = "support_platform"
 	NavalMender  protocol.DefID = "fab_barge"
 	BotMissile   protocol.DefID = "bot_missile"
+
+	// Mines and thrown units (TT-9).
+	Mine       protocol.DefID = "land_mine"
+	Lob        protocol.DefID = "unit_lobber"
+	UnitCannon protocol.DefID = "unit_cannon"
 )
 
 // structureMenu is what the commander and every fabricator can build.
 var structureMenu = []protocol.DefID{
 	MetalExtractor, EnergyPlant, MetalStorage, EnergyStorage, DefenseTurret, AATurret,
 	BotFactory, VehicleFactory, AirFactory, NavalFactory,
-	OrbitalLauncher, OrbitTurret, LightTurret, Wall,
+	OrbitalLauncher, OrbitTurret, LightTurret, Wall, Lob,
 }
 
 // commanderMenu is what the commander can build: as in PA teleporters too, but
@@ -421,7 +436,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer, UnitCannon}
 
 // orbitalMenu is what the Orbital Launcher sends up, and the Orbital Factory
 // makes too, beside the big satellites. PA leaves the Laser Satellite to the
@@ -984,6 +999,7 @@ var All = []Def{
 		Chassis: protocol.ChassisBox, Hotkey: "t",
 		Radius: 3.5, MaxHealth: 10, Speed: 25, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(75, 0),
 		VisionRadius: 200,
+		MineVision:   200,
 	},
 	{
 		ID: AirScout, Name: "Gnat", Kind: unit, Layer: air,
@@ -1217,7 +1233,7 @@ var All = []Def{
 		Chassis: protocol.ChassisOrbital, Hotkey: "f",
 		Radius: 6, MaxHealth: 100, Speed: 20, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1300, 0),
 		BuildRate: 45, BuildRange: 30, EnergyPerMetal: 33.3,
-		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, GasRig, MetalExtractor, Teleporter},
+		Builds:       []protocol.DefID{OrbitalFactory, OrbitalPlatform, GasRig, MetalExtractor, Teleporter, OrbitalTitanFrame},
 		VisionRadius: 100 / orbitEyes,
 		CanTransfer:  true, TransferSpeed: transferStd,
 	},
@@ -1258,16 +1274,18 @@ var All = []Def{
 		Chassis: protocol.ChassisSphere, Hotkey: "t",
 		Radius: 3.5, MaxHealth: 50, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(250, 0),
 		BuildRate: 30, BuildRange: 60, EnergyPerMetal: 13.3, Tends: true,
-		Builds:       []protocol.DefID{Teleporter},
+		Builds:       []protocol.DefID{Teleporter, Mine},
 		VisionRadius: 100,
+		MineVision:   100,
 	},
 	{
 		ID: AdvBotMender, Name: "Overhauler", Advanced: true, Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "g",
 		Radius: 5, MaxHealth: 350, Speed: 12, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(1000, 0),
 		BuildRate: 60, BuildRange: 75, EnergyPerMetal: 13.3, Tends: true,
-		Builds:       []protocol.DefID{DefenseTurret, AATurret, OrbitTurret, AdvAATurret, Radar, Teleporter, AntiNuke, LightTurret, Wall},
+		Builds:       []protocol.DefID{DefenseTurret, AATurret, OrbitTurret, AdvAATurret, Radar, Teleporter, AntiNuke, LightTurret, Wall, Mine},
 		VisionRadius: 100,
+		MineVision:   100,
 	},
 	// PA's Wall and Single Laser Defense Tower. A Rampart stands along the way
 	// it faces, so a line of them, drawn like any other, closes up.
@@ -1335,6 +1353,54 @@ var All = []Def{
 		SightRange:   130,
 		VisionRadius: 150,
 	},
+	// Mine: goes off under the first enemy that comes within 5.
+	{
+		ID: Mine, Name: "Mine", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  1.5, MaxHealth: 5, Cost: cost(20, 0),
+		Hidden: true, Turreted: true,
+		Weapon:       Weapon{Damage: 1000, Range: 5, Reload: 1, ProjectileSpeed: 20, TargetLayers: surface, Splash: 1000, SplashRadius: 15, SplashFull: 8, Stomp: true, SelfDestruct: true},
+		SightRange:   6,
+		VisionRadius: 6, // 2 in PA, less than its own reach
+	},
+	// Lob: nine Scrappers in two seconds, then half a minute to reload.
+	{
+		ID: Lob, Name: "Slinger", Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  9, MaxHealth: 1000, Cost: cost(1200, 0),
+		Turreted: true,
+		Weapon: Weapon{Range: 340, Reload: 33.2, Burst: 9, BurstGap: 0.2, ProjectileSpeed: 150, Arc: 0.4, Scatter: 12, TargetLayers: surface,
+			Throws: BotRaider, MetalPerShot: 50, Muzzle: Muzzle{Height: 9, Forward: 9}},
+		SightRange:   340,
+		VisionRadius: 100,
+	},
+	{
+		ID: UnitCannon, Name: "Unit Cannon", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  16, MaxHealth: 18000, Cost: cost(5600, 0),
+		BuildRate: 45, EnergyPerMetal: 50, Holds: 16,
+		Builds:       []protocol.DefID{BotRaider, BotHeavy, BotTesla, BotAA, BotBomb, BotAssault, BotMender, AdvBotMender, BotFabricator, AdvBotFabricator},
+		VisionRadius: 100,
+	},
+	// Helios: two beams of 82.5 a second at everything from the ground to orbit,
+	// and the far end of a teleporter: what walks in comes out below it.
+	{
+		ID: OrbitalTitanFrame, Name: "Corona", Advanced: true, Kind: structure, Layer: orbital,
+		Chassis: protocol.ChassisBlock, Hotkey: "w",
+		Radius: 22, MaxHealth: 13000, Cost: cost(30000, 0), Becomes: OrbitalTitan, VisionRadius: 100 / orbitEyes,
+	},
+	{
+		ID: OrbitalTitan, Name: "Corona", Advanced: true, Kind: unit, Layer: orbital,
+		Chassis: protocol.ChassisOrbital,
+		Radius:  22, MaxHealth: 13000, Speed: 25, TurnRate: math.Pi / 2, ArriveDist: arriveStd, Cost: cost(30000, 0),
+		Turreted:     true,
+		Weapon:       Weapon{Damage: 55, Range: 140, Reload: 0.35, ProjectileSpeed: 500, TargetLayers: protocol.MaskOf(land, naval, air, orbital), Muzzle: Muzzle{Height: 4, Forward: 6}},
+		Blast:        Blast{Damage: 1000, Radius: 75, Full: 30},
+		SightRange:   180,
+		VisionRadius: 200 / orbitEyes,
+		CanTransfer:  true, TransferSpeed: transferStd,
+		Teleporter: true, EnergyUse: 1000,
+	},
 	// Pelican: carries a land unit about its own planet.
 	{
 		ID: AirTransport, Name: "Stork", Kind: unit, Layer: air,
@@ -1385,8 +1451,9 @@ var All = []Def{
 		Chassis: protocol.ChassisFlatBox, Hotkey: "g",
 		Radius: 7, MaxHealth: 500, Speed: 14, TurnRate: turnStd, ArriveDist: arriveStd, Cost: cost(550, 0),
 		BuildRate: 45, BuildRange: 65, EnergyPerMetal: 8.9, Tends: true,
-		Builds:       []protocol.DefID{Teleporter},
+		Builds:       []protocol.DefID{Teleporter, Mine},
 		VisionRadius: 150,
+		MineVision:   150,
 	},
 	// Bluehawk: 355 a second in tactical missiles.
 	{
@@ -1471,7 +1538,7 @@ func Info(d *Def) protocol.DefInfo {
 	return protocol.DefInfo{
 		ID: d.ID, Name: d.Name, Kind: d.Kind, Layer: d.Layer, Chassis: d.Chassis,
 		Radius: d.Radius, Cost: d.Cost, Builds: slices.Clone(d.Builds), Hotkey: d.Hotkey,
-		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
+		NeedsMetalSpot: d.NeedsMetalSpot, NeedsGas: d.NeedsGas, Holds: d.Holds, WeaponThrows: d.Weapon.Throws, WeaponMetal: d.Weapon.MetalPerShot, Hidden: d.Hidden, Tends: d.Tends, Upgrades: d.Upgrades, Becomes: d.Becomes, CanTransfer: d.CanTransfer, Lands: d.LandsAs != "", Carries: d.Carries, Teleporter: d.Teleporter,
 		VisionRadius: d.Vision(),
 		MaxHealth:    d.MaxHealth, Speed: d.Speed, BuildRate: d.BuildRate, EnergyPerMetal: d.EnergyPerMetal,
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
@@ -1692,7 +1759,10 @@ func checkStats(d *Def, w *Weapon) error {
 	if w.EnergyPerShot < 0 {
 		return fmt.Errorf("%s: negative energy per shot", d.ID)
 	}
-	if w.Damage <= 0 || w.Reload <= 0 {
+	if t := Get(w.Throws); w.Throws != "" && (t == nil || t.Kind != protocol.DefUnit || t.Layer != protocol.LayerLand || w.Damage != 0 || w.ProjectileSpeed <= 0) || w.MetalPerShot < 0 {
+		return fmt.Errorf("%s: throws %q, which has to be a land unit in place of damage", d.ID, w.Throws)
+	}
+	if w.Damage <= 0 && w.Throws == "" || w.Reload <= 0 {
 		return fmt.Errorf("%s: armed, so damage %v and reload %v must be positive", d.ID, w.Damage, w.Reload)
 	}
 	if w.Splash < 0 || (w.Splash > 0) != (w.SplashRadius > 0) || w.SplashFull < 0 || w.SplashFull > w.SplashRadius {

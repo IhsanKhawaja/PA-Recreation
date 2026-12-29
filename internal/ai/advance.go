@@ -43,7 +43,9 @@ func isExtractor(def protocol.DefID) bool {
 func (p *Player) extractors() int { return p.count(defs.MetalExtractor) + p.count(defs.AdvExtractor) }
 
 // isAdvFactory reports whether d is an advanced factory, not a missile launcher.
-func isAdvFactory(d *defs.Def) bool { return d.Advanced && len(d.Builds) > 0 && d.Magazine == 0 }
+func isAdvFactory(d *defs.Def) bool {
+	return d.Advanced && len(d.Builds) > 0 && d.Magazine == 0 && d.Holds == 0
+}
 
 // advFactoryOf is the advanced factory def can build, "" if none.
 func advFactoryOf(def protocol.DefID) protocol.DefID {

@@ -110,6 +110,10 @@ func (f *lookFX) pass(body protocol.BodyID, p mathx.Vec3, r float64) {
 
 // gate is the light in an open teleporter, dist from the camera.
 func (f *lookFX) gate(a *App, v *unitView, dist, dt float64) {
+	if v.info.Layer == protocol.LayerOrbital {
+		f.skyGate(a, v, dt)
+		return
+	}
 	at, axis := gateMiddle(v)
 	R := v.info.Radius
 	t := a.anim.clock + 20*unitPhase(v.state.ID)
@@ -134,6 +138,29 @@ func (f *lookFX) gate(a *App, v *unitView, dist, dt float64) {
 	}
 }
 
+// skyGate is the light below an open Corona: a shaft down to where units come
+// out.
+func (f *lookFX) skyGate(a *App, v *unitView, dt float64) {
+	c := v.center.Sub(v.local) // the body's center
+	R := v.info.Radius
+	foot := a.surfaceOf(v.state.Body)
+	if foot == nil {
+		return
+	}
+	ground, _, ok := foot(v.up)
+	if !ok {
+		return
+	}
+	low, top := ground.Len(), v.local.Len()
+	mid := v.up.Scale((low + top) / 2)
+	f.now(fxShot, c.Add(mid), v.up.Scale((top-low)/2), R*0.16, colIon, 0.35, 0, 0)
+	f.now(fxShot, c.Add(mid), v.up.Scale((top-low)/2), R*0.05, colIon, 0.9, 0, 0)
+	if f.rnd() < 14*dt*f.amount {
+		q := f.ball().Scale(R * 0.5).ProjectOnPlane(v.up)
+		f.add(puff{kind: fxGlow, body: v.state.Body, p: v.up.Scale(low + 2).Add(q), v: v.up.Scale(R * f.span(0.5, 1.4)), s0: R * 0.05, s1: R * 0.01, life: f.span(0.7, 1.6), col: colIon, a: 0.9})
+	}
+}
+
 // The tips of the gate's horns, in model units (lookgen.Teleporter).
 const gateTipX, gateTipY = 0.17, 1.58
 
@@ -147,7 +174,7 @@ func gateMiddle(v *unitView) (at, axis mathx.Vec3) {
 func (a *App) drawGates() {
 	for i := range a.units {
 		v := &a.units[i]
-		if !v.state.Open || v.off || v.tiny || v.state.Body == 0 || v.state.Built < 1 {
+		if !v.state.Open || v.info.Layer == protocol.LayerOrbital || v.off || v.tiny || v.state.Body == 0 || v.state.Built < 1 {
 			continue
 		}
 		at, axis := gateMiddle(v)

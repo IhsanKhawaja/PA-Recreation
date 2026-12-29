@@ -624,6 +624,13 @@ func (f *Unit) unqueue(i int) {
 // first passable cell for d's layer, trying 8 directions starting at the
 // factory's front. The unit faces away from the factory.
 func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
+	if f.Def.Holds > 0 {
+		if len(f.stock) < f.Def.Holds {
+			f.stock = append(slices.Clone(f.stock), d.ID)
+			return true
+		}
+		return false
+	}
 	b := w.Body(f.Body)
 	if b == nil || b.Terrain == nil {
 		return false

@@ -47,18 +47,19 @@ const (
 	glyphCrosshair
 	glyphStar
 	glyphDownArrow
-	glyphRadar    // two arcs over a dot
-	glyphMortar   // a dot at the end of an arc
-	glyphFlame    // a drop of fire
-	glyphGate     // two arrows passing each other
-	glyphCrown    // titans
-	glyphCargo    // a box under a clamp
-	glyphEye      // scouts
-	glyphBurst    // blows itself up
-	glyphWrench   // heals
-	glyphJam      // hides from radar
-	glyphRank     // two chevrons: next after the commander
-	glyphQuestion // fallback for defs without a table entry
+	glyphRadar        // two arcs over a dot
+	glyphMortar       // a dot at the end of an arc
+	glyphFlame        // a drop of fire
+	glyphGate         // two arrows passing each other
+	glyphCrown        // titans
+	glyphCargo        // a box under a clamp
+	glyphEye          // scouts
+	glyphBurst        // blows itself up
+	glyphWrench       // heals
+	glyphFactoryBotUp // a bot on its way up
+	glyphJam          // hides from radar
+	glyphRank         // two chevrons: next after the commander
+	glyphQuestion     // fallback for defs without a table entry
 )
 
 // iconSpec is what an icon looks like.
@@ -159,6 +160,9 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.AirTitan:          {shapeTriangle, glyphCrown, true},
 	defs.AirTitanFrame:     {shapeTriangle, glyphCrown, true},
 
+	defs.OrbitalTitan:      {shapeRing, glyphCrown, true},
+	defs.OrbitalTitanFrame: {shapeRing, glyphCrown, true},
+
 	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
 	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},
 	defs.OrbitalLander:  {Shape: shapeRing, Glyph: glyphDot},
@@ -179,6 +183,9 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.VehicleFlak:     {shapeSquare, glyphArrow, true},
 	defs.VehicleNuke:     {shapeSquare, glyphBurst, true},
 	defs.BotAdjutant:     {Shape: shapeCircle, Glyph: glyphRank},
+	defs.Mine:            {Shape: shapeHexagon, Glyph: glyphBurst},
+	defs.Lob:             {Shape: shapeHexagon, Glyph: glyphFactoryBotUp},
+	defs.UnitCannon:      {shapeHexagon, glyphFactoryBotUp, true},
 	defs.AirTransport:    {Shape: shapeTriangle, Glyph: glyphCargo},
 	defs.AirSolar:        {Shape: shapeTriangle, Glyph: glyphBolt},
 	defs.AirStrafer:      {shapeTriangle, glyphBurst, true},
@@ -190,7 +197,7 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.BotMender:       {Shape: shapeCircle, Glyph: glyphWrench},
 	defs.AdvBotMender:    {shapeCircle, glyphWrench, true},
 	defs.OrbitalRailgun:  {shapeRing, glyphArrow, true},
-	defs.OrbitalWarship:  {shapeRing, glyphCrown, true},
+	defs.OrbitalWarship:  {shapeRing, glyphDoubleBar, true},
 }
 
 // iconSpecFor is d's icon; a def without an entry (a new unit nobody has

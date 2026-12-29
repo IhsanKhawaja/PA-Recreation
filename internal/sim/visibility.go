@@ -136,7 +136,7 @@ func (w *World) unitVisibleTo(viewer protocol.PlayerID, u *Unit) bool {
 	if u.Body == 0 {
 		return false // in transit: no grid for open space
 	}
-	return w.CellVisible(viewer, u.Body, u.Cell)
+	return w.CellVisible(viewer, u.Body, u.Cell) && (!u.Def.Hidden || w.findsMine(viewer, u))
 }
 
 // hashVision feeds the grids into Hash, one write per grid.

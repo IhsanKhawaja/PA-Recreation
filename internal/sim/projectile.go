@@ -71,10 +71,11 @@ type Projectile struct {
 	Aim     mathx.Vec3 // planet-local point it was aimed at (the target's hit center, led)
 	Speed   float64    // world units per second
 	Damage  float64
-	Age     int32     // ticks in flight
-	From    *defs.Def // what fired it: its weapon's splash, and what the client draws
-	Special bool      // From's special weapon fired it (R3), not its main one
-	Second  bool      // or its second one (second.go)
+	Age     int32          // ticks in flight
+	From    *defs.Def      // what fired it: its weapon's splash, and what the client draws
+	Special bool           // From's special weapon fired it (R3), not its main one
+	Second  bool           // or its second one (second.go)
+	Cargo   protocol.DefID // the unit it becomes where it lands (throw.go)
 
 	Axis    mathx.Vec3 // unit normal of the great circle it flies along
 	CosStep float64    // cos and sin of the angle it turns per tick about Axis
@@ -116,6 +117,9 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 	}
 	if p.Second {
 		u64(2)
+	}
+	for _, c := range []byte(p.Cargo) {
+		u64(uint64(c))
 	}
 	u64(uint64(uint32(p.Doom)))
 	if p.To != 0 {
@@ -246,18 +250,25 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 		at, t, mask = w.groundAt(u.Body, at), nil, 0
 		u.spend()
 	}
+	if wp.Throws != "" { // a unit: over everything, and down on the ground
+		at, target, mask = w.groundAt(u.Body, hitCenter(t)), t.ID, 0
+		if t = nil; wp.Scatter > 0 {
+			at = scatter(at, wp.Scatter, w.nextProjID+1)
+		}
+		at = w.groundAt(u.Body, at)
+	}
 	aim := at
 	if t != nil {
 		aim, target = leadPoint(from, t, wp.ProjectileSpeed), t.ID
 	}
 	w.nextProjID++
-	if wp.Scatter > 0 {
+	if wp.Scatter > 0 && wp.Throws == "" {
 		aim = scatter(aim, wp.Scatter, w.nextProjID)
 	}
 	p := Projectile{
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Target: target, Body: u.Body,
 		Pos: from, Aim: aim, Speed: wp.ProjectileSpeed, Damage: wp.Damage,
-		Layers: mask, Cell: u.Cell, From: u.Def, Special: special, Second: wp == &u.Def.Second,
+		Layers: mask, Cell: u.Cell, From: u.Def, Special: special, Second: wp == &u.Def.Second, Cargo: wp.Throws,
 	}
 	p.plan(wp.Range)
 	p.Arc = float64(wp.Arc * aim.Sub(from).Len())
@@ -403,6 +414,10 @@ func (w *World) updateProjectiles() {
 // burst is p landing at the planet-local point at: its splash, if its weapon
 // has any. direct is the unit it hit, or nil for the ground.
 func (w *World) burst(p *Projectile, at mathx.Vec3, direct *Unit) {
+	if p.Cargo != "" {
+		w.thrown = append(w.thrown, thrown{p.Cargo, p.Owner, p.Body, at.Norm()})
+		return
+	}
 	if p.From != nil {
 		spare := p.Owner
 		if p.nuke() {
@@ -494,7 +509,7 @@ func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uin
 				j, _ := slices.BinarySearchFunc(g.entries, kLo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
 				for ; j < len(g.entries) && g.entries[j].key <= kHi; j++ {
 					t := g.entries[j].u
-					if t.Health <= 0 || t.Owner == owner || t.Body != body {
+					if t.Health <= 0 || t.Owner == owner || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) {
 						continue
 					}
 					s, ok := segmentSphere(a, d, dd, hitCenter(t), t.Def.Radius)

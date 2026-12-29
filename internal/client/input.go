@@ -533,12 +533,16 @@ var rallyPts []mathx.Vec3
 // drawRally draws a selected factory's rally marker: a terrain-following
 // line, two painted rings and a post at the rally point.
 func (a *App) drawRally(v *unitView, alpha float64) {
-	origin := a.bodyPos(v.state.Body, alpha)
+	body, from := v.state.Body, v.ground
+	if to := v.state.RallyBody; to != 0 { // a unit cannon's, on another body: no line leads there
+		body, from = to, a.bodyPos(to, alpha).Add(v.state.Rally)
+	}
+	origin := a.bodyPos(body, alpha)
 	up := v.state.Rally.Norm()
-	surf := a.surfaceOf(v.state.Body)
+	surf := a.surfaceOf(body)
 	b := &rallyDecals
 	b.reset()
-	rallyPts = rallyArc(rallyPts[:0], surf, v.ground.Sub(origin), v.state.Rally)
+	rallyPts = rallyArc(rallyPts[:0], surf, from.Sub(origin), v.state.Rally)
 	b.polyline(origin, rallyPts, rallyLineW, rallyColor)
 	end := rallyPts[len(rallyPts)-1]
 	if r := v.state.RallyRadius; r > 0 { // G14 patrol rally: the circle new units patrol

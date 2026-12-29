@@ -195,7 +195,7 @@ var stages = []struct {
 		}
 		s.order(protocol.CmdAttackMove, s.me, 160, 0, army...)
 		s.look(-92, 44, -42, 40, 4)
-		s.play(3.2)
+		s.play(5.5)
 	}},
 	// Advanced aircraft over a base with its flak up.
 	{"airstrike", func(s *stage) {
@@ -418,6 +418,51 @@ var stages = []struct {
 		if u := s.w.Unit(up[0]); u != nil {
 			s.raise(u.Pos.Len() - s.w.Bodies[0].Terrain.HeightAt(s.up) - 14)
 		}
+	}},
+	// A Corona over an enemy outpost, and the army that comes out below it.
+	{"corona", func(s *stage) {
+		h := s.put(defs.OrbitalTitan, s.me, 0, 0, 60, 30)
+		g := s.put(defs.Teleporter, s.me, -260, -60, -200, -60)
+		s.put(defs.EnergyStorage, s.me, -320, 0, 0, 0)
+		s.put(defs.AdvPlant, s.me, -330, -60, 0, 0)
+		var ids []protocol.EntityID
+		for i := range 10 {
+			ids = append(ids, s.put([]protocol.DefID{defs.BotRaider, defs.BotAssault}[i%2], s.me, -285-float64(i/2)*13, -66+float64(i%2)*12, -200, -60))
+		}
+		for i := range 4 {
+			s.put(defs.DefenseTurret, s.enemy, 96, float64(i)*26-40, 0, 0)
+		}
+		s.w.Player(s.me).Energy.Stored = 45000
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdLink, Units: []protocol.EntityID{h}, Target: g}})
+		s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdTeleport, Units: ids, Target: g},
+			{Player: s.me, Kind: protocol.CmdAttackMove, Units: ids, Body: 1, Pos: s.dir(96, 0), Append: true}})
+		s.look(-120, 70, -128, 10, 10)
+		s.play(5.5)
+	}},
+	// A unit cannon and two Slingers at work behind a minefield.
+	{"cannon", func(s *stage) {
+		c := s.put(defs.UnitCannon, s.me, 0, 0, 100, 0)
+		s.put(defs.Lob, s.me, -10, 52, 200, 40)
+		s.put(defs.Lob, s.me, -16, -48, 200, -40)
+		s.put(defs.MetalStorage, s.me, -120, 60, 0, 0)
+		s.put(defs.AdvPlant, s.me, -140, 20, 0, 0)
+		for i := range 14 {
+			s.put(defs.Mine, s.me, 60+float64(i%2)*14, float64(i)*11-70, 0, 0)
+		}
+		s.put(defs.VehicleScout, s.me, 40, 10, 100, 0)
+		for i := range 6 {
+			s.put(defs.EnergyPlant, s.enemy, 230+float64(i%2)*30, float64(i/2)*40-40, 0, 0)
+		}
+		s.put(defs.AirScout, s.me, 190, 0, 230, 0)
+		p := s.w.Player(s.me)
+		p.Metal.Stored, p.Energy.Stored = 9000, 90000
+		s.game.Step([]protocol.Command{
+			{Player: s.me, Kind: protocol.CmdSetRally, Units: []protocol.EntityID{c}, Body: 1, Pos: s.dir(200, 10)},
+			{Player: s.me, Kind: protocol.CmdQueueUnit, Units: []protocol.EntityID{c}, Def: defs.BotRaider, Count: 12},
+			{Player: s.me, Kind: protocol.CmdRepeat, Units: []protocol.EntityID{c}, Count: 1},
+		})
+		s.look(-96, 50, 62, 40, 4)
+		s.play(2.4)
 	}},
 	// A base in orbit: a factory at work, a fabricator putting up a platform,
 	// power and radar, and the warships that keep a raid away.
