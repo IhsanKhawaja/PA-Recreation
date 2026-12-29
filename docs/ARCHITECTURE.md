@@ -63,7 +63,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 ```
 
 - `client.Sim` is a two-method interface (`Step`, `Snapshot`). `*sim.World`
-  satisfies it today. A network proxy can satisfy it later without changing the client.
+  satisfies it, and so does a match over the network, which adds `Ready` and `Send` (`OnlineSim`, see Multiplayer).
 - `Snapshot()` and `Terrain()` return deep copies, so the client can never alias sim memory.
 - Static data (terrain as `TerrainData`, definitions as `DefInfo`) is sent once rather than in
   every snapshot. The client takes every stat from `DefInfo`; only the 2D icon table names IDs from `sim/defs`.
@@ -1259,6 +1259,23 @@ about 2 KB.
 - **Players see each other's internet address** on a direct connection, and those of their home network.
 - **Tried** between network namespaces with a router (NAT) before each player: direct in half a second when at least the ports stay the
   same, passed on after 5 s when both routers change them, or when UDP is blocked on either side.
+
+### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
+
+- **Screens** (`onlinemenu.go`): `mmOnline` (name, create, join) and `mmLobby`. The host's lobby is the setup screen with its own slots
+  (`setupUI.lobby`), so the systems from the designer, the premade ones and the designer itself are all there. Guests see the same as text.
+- **`session`** (`online.go`) is the match from the first try to join on: `connect`, `netplay.Host` and `netplay.Client`. `onlineFrame` polls it once a
+  frame; nothing on the main thread waits for the network.
+- **What the host chose** goes to everybody as `matchSettings` (JSON, a system in planetspec's own format). `decodeMatch` takes only what the
+  setup screen could have made. `cmd/game`'s `onlineConfig` makes the world from that alone and ignores every flag, because a
+  flag on one computer would make another world there.
+- **Who one plays** is `localPlayer`, a variable now. Fog of war is each player's own (`fogView.you`).
+- **The clock** (`turnClock`): orders go to the host as soon as they are given. A frame plays a tick when its time has come and the host's turn is there. When
+  one is late the game holds still, and has that much more in hand afterwards; with two turns to spare for two seconds it plays 5% faster,
+  and more than six behind it catches up, up to five times as fast.
+- **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
+- **For recordings and tests:** `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
+  `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
 
 ## Determinism guarantees (tested)
 

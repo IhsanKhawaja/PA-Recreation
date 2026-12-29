@@ -145,6 +145,22 @@ type Config struct {
 	// it, on any goroutine.
 	PreviewPlanet  func(GameSetup, protocol.BodyID) func() (protocol.TerrainData, error)
 	MenuBackground func() (Sim, []protocol.TerrainData)
+
+	// Matches with other people (online.go). OnlineGame makes this computer's
+	// copy of one, OnlineCheck is the same for two copies of the game that play
+	// alike. MeetingPoint, if set, goes before the one in the settings, and
+	// OnlineInterval is how long a tick takes in a match hosted here (0 = the
+	// game's speed; for recordings).
+	OnlineGame     OnlineGame
+	OnlineCheck    func() string
+	MeetingPoint   string
+	OnlineInterval time.Duration
+	// RecordTicks: with RecordDir, a match with other people is saved only
+	// while its tick is in one of these ranges, as m000001.png and so on, and
+	// the menus before it with the cursor in them. FilmFrom is the tick from
+	// which the camera follows the fighting (0 = never).
+	RecordTicks [][2]uint64
+	FilmFrom    uint64
 }
 
 // App owns the window, camera and render state.
@@ -152,6 +168,7 @@ type App struct {
 	sky      skybox // skyboxdraw.go (SK1)
 	cfg      Config
 	menu     mainMenu    // mainmenu.go (G11)
+	net      *session    // a match with other people, or on the way into one (online.go); nil = none
 	tip      *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim      Sim
 	terrain  []protocol.TerrainData
@@ -382,6 +399,7 @@ func (a *App) Run() {
 		defer a.perfReport()
 	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
+	defer func() { a.leaveOnline(); finishOnline() }()
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		a.frameNo = frameNo
 		a.trialVerdict() // firstquality.go
@@ -400,16 +418,34 @@ func (a *App) Run() {
 		a.demoPause(frameNo)
 		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
-		paused := a.pause.open()
+		modal := a.pause.open()
+		online, isOnline := a.onlineSim()
+		paused := modal && !isOnline // the others don't wait for a menu
+		pace := 1.0
+		if isOnline {
+			a.net.matchFrame(frame)
+			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {
+				pace = 1 // turnThere waits instead
+			}
+		}
 		if !paused { // pausing = not calling Sim.Step; the tick counter stops (U1)
-			a.acc += frame
+			a.acc += frame * pace
 		}
 		steps := 0
 		a.perf.lap(perfRest)
 		for !paused && a.acc >= dt && steps < maxStepsPerFrame {
+			if !a.turnThere() { // online.go: hold still until it is
+				a.acc = dt
+				a.net.stalled += frame
+				break
+			}
 			r, used := a.step.next(a.sim, a.pending)
 			if used {
 				a.pending = a.pending[:0]
+			}
+			if isOnline {
+				a.net.clock.stepped(online.Ready())
+				a.net.stalled = 0
 			}
 			a.perf.tick(r)
 			a.perf.lap(perfSim)
@@ -429,7 +465,7 @@ func (a *App) Run() {
 		if steps == maxStepsPerFrame {
 			a.acc = math.Min(a.acc, dt) // drop the backlog after a long stall
 		}
-		if !paused && !a.exactTiming() && a.step.ahead(a.sim, a.pending, dt-a.acc, frame) {
+		if !paused && !a.exactTiming() && a.turnThere() && a.step.ahead(a.sim, a.pending, dt-a.acc, frame) {
 			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt
@@ -438,19 +474,19 @@ func (a *App) Run() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
-			a.updateSystemCam(frame, alpha, a.camControls(paused))
+			a.updateSystemCam(frame, alpha, a.camControls(modal))
 		}
-		a.rightDragInput(paused) // CAM3
+		a.rightDragInput(modal) // CAM3
 		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
-		a.frameDt = animStep(frame, paused)
+		a.frameDt = animStep(frame, paused || isOnline && a.net.stalled > late)
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
 		a.updateAudio(frame)
-		if paused {
+		if modal {
 			if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 				a.play(sfxClick, 1)
 			}
@@ -465,6 +501,10 @@ func (a *App) Run() {
 				a.addPulses(a.pending[n:])
 			}
 		}
+		if o, ok := a.onlineSim(); ok && len(a.pending) > 0 { // to the host at once, not with the next tick
+			o.Send(a.pending)
+			a.pending = a.pending[:0]
+		}
 		if a.restartReq {
 			a.restart()
 			alpha = 0
@@ -475,7 +515,7 @@ func (a *App) Run() {
 		a.perf.lap(perfInput)
 		a.stageLook(alpha) // lookstage.go
 		a.direct(alpha)    // lookdirector.go
-		if frameNo <= a.cfg.RecordFrom && a.lookOn() {
+		if (frameNo <= a.cfg.RecordFrom || a.offFilm()) && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
 		}
@@ -666,7 +706,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean {
+	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil {
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)
@@ -743,11 +783,14 @@ func (a *App) draw(alpha float64) {
 		a.drawMainMenu()  // mainmenu.go (G11)
 		a.drawTrial()     // firstquality.go
 		a.drawPauseMenu() // Settings, opened from the menu
+		a.drawCursor()
 		a.endDrawing()
 		return
 	}
 
-	rl.DrawFPS(12, 12)
+	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
+		rl.DrawFPS(12, 12)
+	}
 	rl.DrawText(fmt.Sprintf("tick %d", a.curr.Tick), 12, 36, 18, rl.RayWhite)
 	if !a.curr.Landing.On { // the banner goes there (G12)
 		rl.DrawText(fmt.Sprintf("%s  units %d", a.cellInfo, len(a.curr.Units)), 12, 58, 18, rl.RayWhite)
@@ -780,6 +823,8 @@ func (a *App) draw(alpha float64) {
 	a.drawHelpLine()      // helpline.go
 	a.drawGameOver()      // gameover.go: on top of the game
 	a.drawReturnToMenu()  // mainmenu.go (G11)
+	a.drawOnline()        // onlinehud.go
 	a.drawPauseMenu()     // pausemenudraw.go: on top of everything
+	a.drawCursor()
 	a.endDrawing()
 }

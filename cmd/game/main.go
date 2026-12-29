@@ -327,7 +327,8 @@ func main() {
 			return func() (protocol.TerrainData, error) { return sim.Preview(cfg) }
 		},
 	}
-	setupLook(&cfg) // demolook.go
+	setupOnline(&cfg) // online.go
+	setupLook(&cfg)   // demolook.go
 	defer setupPerf(&cfg)()
 	app := client.New(cfg, view, terrain, hordeCatalog(world.DefCatalog()))
 	app.Run()
@@ -339,7 +340,7 @@ func menuSkipped() bool {
 	skip := false
 	flag.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast":
+		case "seed", "ai", "moon", "bodies", "sun", "fog", "settings", "look", "look-scale", "fast", "mute", "meeting-point", "online-interval", "online-autoplay":
 		default:
 			skip = true
 		}
@@ -370,16 +371,18 @@ func homeTerrain(terrain []protocol.TerrainData) (protocol.TerrainData, bool) {
 	return protocol.TerrainData{}, false
 }
 
-// localPlayer is the player the window controls (the client's localPlayer).
+// localPlayer is the player the window controls, except in a match that somebody
+// else hosts.
 const localPlayer protocol.PlayerID = 1
 
 // fogView is the client's view of the game under fog of war (G7): Snapshot
-// returns what localPlayer's team sees (sim.World.SnapshotFor), so hidden
+// returns what you's team sees (sim.World.SnapshotFor), so hidden
 // enemies never reach the client. Once the local player can no longer play
 // (eliminated, or the game is over) it reveals the whole map, as a spectator.
 type fogView struct {
 	client.Sim
 	view ai.ViewSource
+	you  protocol.PlayerID
 }
 
 // playerView wraps game in a fogView when fog is on and game can filter
@@ -389,14 +392,14 @@ func playerView(game client.Sim, fog bool) client.Sim {
 	if !fog || !ok {
 		return game
 	}
-	return fogView{Sim: game, view: vs}
+	return fogView{game, vs, localPlayer}
 }
 
 func (f fogView) Snapshot() protocol.Snapshot {
-	s := f.view.SnapshotFor(localPlayer)
+	s := f.view.SnapshotFor(f.you)
 	alive := false
 	for _, p := range s.Players {
-		alive = alive || p.ID == localPlayer && p.Alive
+		alive = alive || p.ID == f.you && p.Alive
 	}
 	if s.GameOver || !alive {
 		return f.Sim.Snapshot()

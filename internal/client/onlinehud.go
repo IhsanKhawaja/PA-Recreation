@@ -1,0 +1,73 @@
+package client
+
+import (
+	rl "github.com/gen2brain/raylib-go/raylib"
+)
+
+// What a match with other people shows while it runs: who has left, why it
+// stands still, and that it is over when the connection is.
+
+// canRestart reports whether this match can begin again: not one with others.
+func (a *App) canRestart() bool { return a.cfg.Restart != nil && a.net == nil }
+
+// pauseItems are the pause menu's buttons for this match.
+func (a *App) pauseItems() []pauseItem {
+	if s := a.net; s != nil {
+		return onlinePauseItems(s.net.Status().Paused != "", s.host != nil, a.curr.GameOver || s.broke != "")
+	}
+	return pauseItems(a.cfg.Restart != nil)
+}
+
+// pauseHead is the pause menu's title and the line under it.
+func (s *session) pauseHead(key string) (head, line string) {
+	switch {
+	case s.net.Status().Paused != "":
+		return "PAUSED", s.net.Status().Paused + " has paused the match for everybody"
+	case s.host != nil:
+		return "MENU", "The match goes on. It ends for everybody when you leave.  " + key + ": back"
+	}
+	return "MENU", "The match goes on. Your army is lost when you leave.  " + key + ": back"
+}
+
+// drawOnline draws the banners.
+func (a *App) drawOnline() {
+	s := a.net
+	if s == nil || !s.began {
+		return
+	}
+	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
+	y := int32(120)
+	if a.curr.Landing.On {
+		y = 146 // under its banner
+	}
+	line := func(text string, size int32, col rl.Color) {
+		w := rl.MeasureText(text, size)
+		rl.DrawRectangle(sw/2-w/2-18, y, w+36, size+18, rl.NewColor(8, 11, 22, 215))
+		rl.DrawRectangleLines(sw/2-w/2-18, y, w+36, size+18, rl.NewColor(120, 150, 220, 120))
+		rl.DrawText(text, sw/2-w/2, y+9, size, col)
+		y += size + 26
+	}
+	_, over := gameOverFor(a.curr, localPlayer)
+	why := s.waitingFor()
+	if a.exactTiming() && s.net.Status().Paused == "" {
+		why = "" // a recording is slow, and everybody waits for it
+	}
+	switch {
+	case s.broke != "" && !over:
+		rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 120))
+		y = sh/2 - 60
+		line(s.broke, 26, rl.RayWhite)
+		if a.cfg.MenuBackground != nil && !a.pause.open() {
+			a.menuButton(sw/2-140, y+10, 280, 44, "Return to menu", maReturn, false)
+		}
+		return
+	case why != "" && s.broke == "" && !a.curr.GameOver:
+		if s.net.Status().Paused != "" {
+			why += "  " + keyName(a.keys.Key(ActMenu)) + ": menu"
+		}
+		line(why, 22, rl.NewColor(255, 214, 120, 255))
+	}
+	for _, n := range s.news {
+		line(n.text, 20, rl.RayWhite)
+	}
+}

@@ -175,6 +175,8 @@ type setupUI struct {
 	design               Button
 	size, planets, metal Dropdown
 	slots                [MaxSlots]Dropdown // slots[1] has one choice and is drawn as plain text
+
+	lobby *lobbyUI // the host's lobby of a match with other people (onlinemenu.go): its slots instead
 }
 
 func newSetupUI() setupUI {
@@ -220,11 +222,18 @@ type setupDropdown struct {
 
 // dropdowns lists the dropdowns that have a choice, in tab order.
 func (u *setupUI) dropdowns() []setupDropdown {
+	if l := u.lobby; l != nil {
+		return []setupDropdown{{&u.size, suSize}, {&u.planets, suPlanets}, {&u.metal, suMetal},
+			{&l.slots[1], lobbyFocus(1)}, {&l.slots[2], lobbyFocus(2)}, {&l.slots[3], lobbyFocus(3)}}
+	}
 	return []setupDropdown{
 		{&u.size, suSize}, {&u.planets, suPlanets}, {&u.metal, suMetal},
 		{&u.slots[0], suSlot1}, {&u.slots[2], suSlot3}, {&u.slots[3], suSlot4},
 	}
 }
+
+// lobbyFocus is slot i's place in the tab order of the lobby.
+func lobbyFocus(i int) int { return suSlot1 + i - 1 }
 
 // openDropdown is the open dropdown, or nil.
 func (u *setupUI) openDropdown() *Dropdown {
@@ -339,6 +348,10 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 		case suMetal:
 			st.Metal = w.d.Sel
 		default:
+			if u.lobby != nil {
+				u.lobby.pick(w.focus-suSlot1+1, w.d.Sel)
+				break
+			}
 			for i := range u.slots {
 				if w.d == &u.slots[i] {
 					st.SetSlot(i, slotChoices(i)[w.d.Sel])
@@ -385,6 +398,9 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 	cx := float32(sw / 2)
 	var l setupLayout
 	l.panel = wRect{cx - setupPanelW/2, float32(sh/5) + 104, setupPanelW, 390}
+	if u.lobby != nil {
+		l.panel.Y += 60 // the join code goes above
+	}
 	l.headY = l.panel.Y + 16
 	l.left, l.right = l.panel.X+24, cx+28
 	for i := range l.rowY {
@@ -401,6 +417,10 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 	u.design.R = wRect{lx + 210, l.rowY[1], ctl - 210, setupRowH}
 	for i := range u.slots {
 		u.slots[i].R = wRect{rx, l.rowY[i], ctl, setupRowH}
+		if u.lobby != nil { // names take more room than "Player 2"
+			u.slots[i].R.X, u.slots[i].R.W = rx+90, ctl-90
+			u.lobby.slots[i].R = u.slots[i].R
+		}
 	}
 	by := l.rowY[MaxSlots-1] + setupRowH + 30
 	u.back.R = wRect{cx - 290, by, 280, setupRowH}
@@ -426,19 +446,10 @@ func (a *App) drawSetup(sw, sh int32) {
 	}
 	a.menu.seedFocus = u.focus.Cur == suSeed
 
-	rl.DrawRectangleRec(l.panel.rl(), rl.NewColor(8, 11, 22, 170))
-	rl.DrawRectangleLinesEx(l.panel.rl(), 1, rl.NewColor(120, 150, 220, 90))
+	drawMenuPanel(l.panel)
 	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
-	text("Match", l.left, l.headY, rl.RayWhite)
 	text("Players", l.right, l.headY, rl.RayWhite)
-	for i, s := range []string{"Seed", "Solar system", "Planets", "Starting metal"} {
-		text(s, l.left, l.rowY[i]+13, rl.LightGray)
-	}
-	rl.DrawRectangleRec(l.seed.rl(), rl.NewColor(10, 14, 26, 230))
-	rl.DrawRectangleLinesEx(l.seed.rl(), 1, wBorderFor(a.menu.seedFocus))
-	text(st.seedText, l.seed.X+10, l.seed.Y+13, rl.RayWhite)
-	drawButtonW(&u.random, u.focus.Cur == suRandom)
-	drawButtonW(&u.design, u.focus.Cur == suDesign)
+	a.drawMatchColumn(u, l, st, false)
 
 	for i := range u.slots {
 		col, name := teamColors[i+1], rl.LightGray
@@ -456,33 +467,67 @@ func (a *App) drawSetup(sw, sh int32) {
 	}
 	plain(fixed.R, fixed.Options[fixed.Sel])
 
-	for _, w := range u.dropdowns() {
-		if n := st.OwnMoons(); w.d == &u.planets && n > 0 {
-			plain(w.d.R, fmt.Sprintf("%d, as designed", n+1))
-			continue
-		}
+	for _, w := range u.dropdowns()[3:] {
 		drawDropdown(w.d, u.focus.Cur == w.focus)
 	}
 	drawButtonW(&u.back, u.focus.Cur == suBack)
 	drawButtonW(&u.start, u.focus.Cur == suStart)
-	if s := a.menu.notice; s != "" { // under the buttons
-		w := float32(rl.MeasureText(s, wFontPx))
-		x, y := float32(sw)/2-w/2, l.panel.Y+l.panel.H+12
-		rl.DrawRectangleRec(rl.NewRectangle(x-12, y-8, w+24, float32(wFontPx)+16), rl.NewColor(8, 11, 22, 200))
-		text(s, x, y, designBad)
+	if s := a.menu.notice; s != "" {
+		a.drawNotice(l.panel, s, designBad, "")
 	}
 	for _, w := range u.dropdowns() {
 		drawDropdownList(w.d)
 	}
 }
 
+// drawMatchColumn draws the left column, which the lobby has too: as widgets,
+// or with fixed as plain text.
+func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bool) {
+	text := func(s string, x, y float32, col rl.Color) { rl.DrawText(s, int32(x), int32(y), wFontPx, col) }
+	text("Match", l.left, l.headY, rl.RayWhite)
+	for i, s := range []string{"Seed", "Solar system", "Planets", "Starting metal"} {
+		text(s, l.left, l.rowY[i]+13, rl.LightGray)
+	}
+	planets := fmt.Sprint(st.Planets)
+	if n := st.OwnMoons(); n > 0 {
+		planets = fmt.Sprintf("%d, as designed", n+1)
+	}
+	if fixed {
+		system := SizeNames[st.Size]
+		if s := st.System(); s != nil {
+			system = s.Home.Name
+		}
+		for i, s := range []string{st.seedText, system, planets, u.metal.Options[st.Metal]} {
+			text(fitText(s, wFontPx, 320), l.seed.X, l.rowY[i]+13, rl.RayWhite)
+		}
+		return
+	}
+	rl.DrawRectangleRec(l.seed.rl(), rl.NewColor(10, 14, 26, 230))
+	rl.DrawRectangleLinesEx(l.seed.rl(), 1, wBorderFor(a.menu.seedFocus))
+	text(st.seedText, l.seed.X+10, l.seed.Y+13, rl.RayWhite)
+	drawButtonW(&u.random, u.focus.Cur == suRandom)
+	drawButtonW(&u.design, u.focus.Cur == suDesign)
+	for _, w := range u.dropdowns()[:3] {
+		if w.d == &u.planets && st.OwnMoons() > 0 {
+			r := w.d.R
+			text(planets, r.X+r.W/2-float32(rl.MeasureText(planets, wFontPx))/2, r.Y+13, rl.LightGray)
+			continue
+		}
+		drawDropdown(w.d, u.focus.Cur == w.focus)
+	}
+}
+
 // demoSetup opens the setup screen for a screenshot (Config.DemoMenu):
 // "setup", "setup-open" (Solar system list open), "setup-players" (four players,
-// double metal), "setup-slot" (the same with player 4's list open) or
+// double metal), "online" (Multiplayer), "setup-slot" (the same with player 4's list open) or
 // "setup-metal" (the Starting metal list open). Anything else stays on the
 // main menu.
 func (m *mainMenu) demoSetup(demo string) {
 	m.demoDesign(demo)
+	if demo == "online" {
+		m.online = newOnlineUI()
+		m.push(mmOnline)
+	}
 	switch demo {
 	case "setup", "setup-open", "setup-players", "setup-slot", "setup-metal":
 		m.push(mmSetup)

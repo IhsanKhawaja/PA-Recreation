@@ -29,7 +29,10 @@ and an AI opponent.
 
 ## Features (what's on `main` today)
 
-- **Main menu and game setup:** Play / Settings / Quit over a live AI battle. Setup picks the seed
+- **Matches with other people** (up to 4, over the internet or in one network): **Multiplayer** on the main menu. Whoever creates
+  the match picks the solar system, the starting metal and which places are for people, for the computer or closed, and gives the others a join code or an address.
+  More under [Playing with others](#playing-with-others).
+- **Main menu and game setup:** Play / Multiplayer / Settings / Quit over a live AI battle. Setup picks the seed
   (or Random), solar system (a small, medium or large planet with 1 to 4 bodies, one of four premade systems, or your own), starting metal, and who plays in
   each of four slots: you or an AI in the first, an AI in the second, an AI or nobody in the others.
   "Return to menu" after a game ends.
@@ -164,13 +167,13 @@ installed app.
 | `-ai=false` | No computer opponents. |
 | `-mute` | Start with audio off. |
 
-Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings` skips the main menu and starts a game directly.
+Any flag other than `-seed`, `-ai`, `-moon`, `-sun`, `-fog`, `-settings`, `-mute`, `-meeting-point` skips the main menu and starts a game directly.
 
 | Flag | What it does |
 |---|---|
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
-| `-demo-menu main\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the Home planet list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). `designer`, `designer-islands`, `designer-small`, `designer-unsaved` and `setup-designed` show the planet designer (PD-2). |
+| `-demo-menu main\|online\|setup\|setup-open\|setup-players\|setup-slot\|setup-metal` | With `-screenshot`: show the main menu, the setup screen, or setup with the Home planet list open (MN-1), four players and double metal, that with player 4's list open, or the Starting metal list open (MN-2). `designer`, `designer-islands`, `designer-small`, `designer-unsaved` and `setup-designed` show the planet designer (PD-2). |
 | `-landing` | Without the menu: start with the landing phase (G12), as after Play. |
 | `-demo-players N` | Players when the game starts without the setup screen, 2 to 4 (MN-2). |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it (MN-2). |
@@ -217,6 +220,20 @@ go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs 
 ```
 
 Other flags: `-seed N`, `-freq N` (geodesic frequency, 10·N²+2 cells; default 45), `-subdiv N` (old icosphere level instead), `-moon=false`.
+
+### Playing with others
+
+1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
+2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.
+3. The first player presses **Start match**.
+
+Everybody's game has to be the same version; it says so if one isn't. Join codes need the meeting point, a small server that isn't online
+yet ([docs/MEETING-POINT.md](docs/MEETING-POINT.md)). Until it is, a match can be joined by address: in one network that works as it is, over the
+internet the host has to open TCP port 27911 in their router. macOS may ask whether Orbitfall may accept connections
+or find devices in the network: say yes, or nobody can join.
+
+Esc opens a menu, but the match goes on; **Pause Match** there stops it for everybody. Whoever leaves gives up, and when the host leaves
+the match ends for all. To try it alone, open two copies of the game and join `127.0.0.1`.
 
 ### Headless matches over the network (`cmd/netbench`)
 
@@ -268,7 +285,7 @@ log of what worked, what went wrong, and how the human steered.
 
 Core is playable and has had a headless playtest pass (200-seed AI-vs-AI sweeps: wins close to
 even, every game ends, typically in 8–15 minutes). Stretch goals done: orbital layer, a second
-body (moon), and interplanetary transfer. Not done: replays and multiplayer (the deterministic,
+body (moon), and interplanetary transfer. Not done: replays (the deterministic,
 cross-build sim is the groundwork). Known gaps include: projectiles always hit and ignore terrain,
 no area damage yet (R2b), units can push through structures, and air/naval/orbital balance is only
 checked by AI sweeps, not by human play. See [docs/TASKS.md](docs/TASKS.md) for the full task

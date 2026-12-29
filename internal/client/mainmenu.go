@@ -15,6 +15,8 @@ const (
 	mmMain
 	mmSetup
 	mmDesign // the planet designer (designer.go)
+	mmOnline // create or join a match (onlinemenu.go)
+	mmLobby  // in one, before it starts
 )
 
 // menuAction is a button clicked this frame, run at the start of the next.
@@ -30,6 +32,11 @@ const (
 	maReturn // game over: Return to menu
 	maDesign // setup: open the planet designer
 	maUse    // designer: play on this planet
+	maOnline // main menu: Multiplayer
+	maCreate
+	maJoin
+	maReady // lobby: a guest is ready, or not any more
+	maCopy  // lobby: the join code to the clipboard
 )
 
 type mainMenu struct {
@@ -40,6 +47,7 @@ type mainMenu struct {
 	ui        setupUI
 	focus     focusRing // the main menu's buttons, for the keyboard
 	design    designer  // designer.go
+	online    onlineUI  // onlinemenu.go
 	notice    string    // setup: why the match can't start
 }
 
@@ -83,7 +91,17 @@ func (a *App) menuEscape() {
 		a.menu.ui.closeDropdowns()
 		return
 	}
+	switch a.menu.top() {
+	case mmOnline:
+		if a.net != nil { // stop trying to join
+			a.leaveOnline()
+			return
+		}
+	case mmLobby:
+		a.leaveOnline()
+	}
 	a.menu.pop()
+	a.menu.notice = ""
 	a.menu.ui.focus.Cur = -1
 	a.menu.ui.systems = a.systems() // the designer may have saved some
 	a.menu.seedFocus = false
@@ -104,6 +122,8 @@ func (a *App) returnToMenu() {
 	if a.cfg.MenuBackground == nil {
 		return
 	}
+	a.leaveOnline()
+	localPlayer, playerNames = 1, nil
 	s, td := a.cfg.MenuBackground()
 	a.loadGame(s, td)
 	a.menu.reset(mmMain)
@@ -120,6 +140,7 @@ func (a *App) resetMenuView() {
 
 // menuFrame runs last frame's clicked button.
 func (a *App) menuFrame() {
+	a.onlineFrame() // onlinemenu.go
 	act := a.menu.action
 	a.menu.action = maNone
 	switch act {
@@ -134,16 +155,20 @@ func (a *App) menuFrame() {
 		a.pause.screen = menuSettings
 	case maQuit:
 		a.quitMenu()
+	case maOnline, maCreate, maJoin, maReady, maCopy:
+		a.onlineAction(act)
 	case maStart:
+		if a.menu.top() == mmLobby {
+			a.onlineAction(act)
+			break
+		}
 		if a.cfg.NewGame == nil {
 			return
 		}
 		st := a.menu.setup.parsed()
-		if st.Designed && a.cfg.PreviewPlanet != nil { // the seed or the players may have changed since
-			if _, err := a.cfg.PreviewPlanet(st, 1)(); err != nil {
-				a.menu.notice = sentence(err)
-				return
-			}
+		if err := a.checkMatch(st); err != nil {
+			a.menu.notice = sentence(err)
+			return
 		}
 		s, td := a.cfg.NewGame(st)
 		a.loadGame(s, td)
@@ -165,6 +190,8 @@ func (a *App) menuFrame() {
 	case !a.menuOn():
 	case a.menu.top() == mmDesign:
 		a.designFrame()
+	case a.menu.top() == mmOnline:
+		a.onlineTyping()
 	default:
 		a.takeDesign(a.menu.design.preview.poll()) // one asked for just before leaving the designer
 		if old := a.menu.setup.seedText; a.menu.seedFocus {
@@ -173,6 +200,16 @@ func (a *App) menuFrame() {
 			}
 		}
 	}
+}
+
+// checkMatch says why a match with st wouldn't work: the seed or the players
+// may have changed since its system was designed.
+func (a *App) checkMatch(st GameSetup) error {
+	if !st.Designed || a.cfg.PreviewPlanet == nil {
+		return nil
+	}
+	_, err := a.cfg.PreviewPlanet(st, 1)()
+	return err
 }
 
 // maxSeedText is the most digits of a seed that always fit a uint64.
@@ -258,7 +295,7 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 var mainButtons = []struct {
 	label string
 	act   menuAction
-}{{"Play", maPlay}, {"Settings", maSettings}, {"Quit", maQuit}}
+}{{"Play", maPlay}, {"Multiplayer", maOnline}, {"Settings", maSettings}, {"Quit", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.
@@ -306,7 +343,14 @@ func (a *App) drawMainMenu() {
 		}
 		return
 	}
-	a.drawSetup(sw, sh)
+	switch a.menu.top() {
+	case mmOnline:
+		a.drawOnlineScreen(sw, sh)
+	case mmLobby:
+		a.drawLobby(sw, sh)
+	default:
+		a.drawSetup(sw, sh)
+	}
 }
 
 // drawReturnToMenu draws the game-over "Return to menu" button (G11).

@@ -202,6 +202,9 @@ func (l *Listener) visit() error {
 				return errors.New("no code")
 			}
 			l.mu.Lock()
+			if n.Code != l.code {
+				l.o.log("join code %s", meet.Pretty(n.Code))
+			}
 			l.code, l.open, l.err = n.Code, true, nil
 			l.mu.Unlock()
 		case "join":

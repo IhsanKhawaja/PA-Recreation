@@ -872,8 +872,10 @@ func (a *App) textFocus() bool {
 	switch a.menu.top() {
 	case mmDesign:
 		return a.menu.design.focus.Cur == dsName || a.menu.design.focus.Cur == dsSeed
-	case mmSetup:
+	case mmSetup, mmLobby:
 		return a.menu.seedFocus
+	case mmOnline:
+		return a.menu.online.typing()
 	}
 	return false
 }

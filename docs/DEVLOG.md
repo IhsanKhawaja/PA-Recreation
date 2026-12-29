@@ -1681,3 +1681,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Pion's ICE and SCTP alone, without the rest of WebRTC, and Go's own TLS on top. Linux can play two home networks on one computer, so whole matches ran behind every pair of routers that matters: direct after half a second, passed on after five.
 - **What went wrong:** The first "home routers" never connected directly. The STUN server hadn't started, so nobody knew how they looked from outside. That tested the way round it before the direct way.
 - **How I steered / corrected the agent:** Ihsan wanted it over the internet and like Steam's peer-to-peer, but without Steam, and said yes to Pion.
+
+## 2026-12-28 18:30 — Multiplayer on the main menu
+- **Session/branch:** client/multiplayer-menu (cloud thread)
+- **What was built:** The screens and the match itself: create or join, a lobby with the setup screen's choices, and a match where every player has their own fog of war. Pausing is for everybody, whoever leaves gives up, and a lost connection says so.
+- **What worked:** The client had talked to an interface of two methods since the first week. A match over the network is a third thing behind it, and nothing that draws had to change. The first two windows that tried it found each other by code on the first go.
+- **What went wrong:** The player's number was a constant in 70 places. It is a variable now, set when a match starts. In the lobby the list of solar systems ran off the bottom of a small window; it shows six rows there.
+- **How I steered / corrected the agent:** Ihsan asked for a basic menu to create and join matches, with the solar system picked from premade ones.

@@ -355,7 +355,7 @@ func (a *App) spectatorInput() {
 	a.input.enterSpectator()
 	a.pending = a.pending[:0]
 	for _, k := range a.pressed {
-		if spectatorKey(a.keys.ActionsFor(k), a.cfg.Restart != nil) == specRestart {
+		if spectatorKey(a.keys.ActionsFor(k), a.canRestart()) == specRestart {
 			a.restartReq = true
 		}
 	}
