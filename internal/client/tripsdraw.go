@@ -144,11 +144,6 @@ func (a *App) drawTrips(alpha float64) {
 			if lined(k, len(t.ships), most) {
 				ahead(v.center, v.state.Forward, v.state.BoundAt, t.to, col, strong)
 			}
-			if far { // near by, its engines are drawn (voyage)
-				tail := v.speed * tripStreak
-				line([]mathx.Vec3{v.center, v.center.Sub(v.state.Forward.Scale(tail / 2)), v.center.Sub(v.state.Forward.Scale(tail))}, float32(px(3)), rl.White,
-					func(i int) float32 { return 0.6 * (1 - float32(i)/2) })
-			}
 		}
 	}
 	for i := range a.curr.Projectiles { // missiles, too
@@ -200,6 +195,11 @@ func (a *App) drawTrips(alpha float64) {
 					continue
 				}
 				drawn[at] = true
+			}
+			if far { // near by, its engines are drawn (voyage)
+				tail := v.speed * tripStreak
+				line([]mathx.Vec3{v.center, v.center.Sub(v.state.Forward.Scale(tail / 2)), v.center.Sub(v.state.Forward.Scale(tail))}, float32(px(3)), rl.White,
+					func(i int) float32 { return 0.6 * (1 - float32(i)/2) })
 			}
 			icon(v.state.Def, t.owner, v.center, size, hover || (far || icons) && a.selected(v.state.ID))
 		}
