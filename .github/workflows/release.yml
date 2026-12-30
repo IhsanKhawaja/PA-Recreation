@@ -17,6 +17,10 @@ on:
         description: Make the draft release (off = only build and try the downloads)
         type: boolean
         default: true
+      apple_silicon:
+        description: Also try it on a Mac with Apple silicon (GitHub often has none free, and then waits 15 minutes)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,15 +86,20 @@ jobs:
           name: pictures-${{ matrix.system }}
           path: pictures
 
-  # The build above tried the Mac app on Intel. GitHub sometimes has no free Mac
-  # with Apple silicon and gives up after 15 minutes: then this one is missing,
-  # the job "same" says so, and somebody should start the app on such a Mac.
+  # The build above tried the Mac app on Intel. GitHub often has no free Mac with
+  # Apple silicon, gives up after 15 minutes and calls the whole run failed. So
+  # this one runs only when asked for, and what it finds is judged in the job
+  # "same", which also says when it is missing: then somebody should start the
+  # app on such a Mac.
   apple-silicon:
     needs: build
+    if: ${{ inputs.apple_silicon }}
+    continue-on-error: true
     runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+      - run: mkdir pictures && touch pictures/began
       - uses: actions/setup-go@v7
         with:
           go-version: 1.27.x
@@ -108,7 +117,7 @@ jobs:
           path: same-*.txt
       - name: Try the download
         timeout-minutes: 25
-        run: scripts/release/try.sh dist/Orbitfall-*-mac.zip pictures
+        run: scripts/release/try.sh dist/Orbitfall-*-mac.zip pictures && touch pictures/passed
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -117,7 +126,7 @@ jobs:
 
   same:
     needs: [build, apple-silicon]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.apple-silicon.result != 'failure' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v8
@@ -126,25 +135,31 @@ jobs:
           merge-multiple: true
       - run: |
           head same-*.txt
-          [ -e same-apple-silicon.txt ] || echo "::warning::Not tried on Apple silicon: GitHub had no such Mac free"
+          [ -e same-apple-silicon.txt ] || echo "::warning::Not tried on Apple silicon: start the app on such a Mac"
           [ "$(ls same-{mac,windows,linux}.txt | wc -l)" = 3 ] && [ "$(md5sum same-*.txt | cut -d' ' -f1 | sort -u | wc -l)" = 1 ]
       - uses: actions/download-artifact@v8
         with:
           pattern: pictures-*
           path: pictures
+      - name: Apple silicon started it too, if there was one
+        run: "[ ! -d pictures/pictures-apple-silicon ] || [ -e pictures/pictures-apple-silicon/passed ]"
       - name: And it looks the same
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
-          for system in mac apple-silicon windows; do
+          for system in linux mac apple-silicon windows; do
             [ -d pictures/pictures-$system ] || continue
-            for scene in menu battle; do # the menu's planet turns with the clock, a black picture is 0.3 away
-              identify -format '%f %wx%h\n' "pictures/pictures-$system/$scene.png"
-              # On a Mac's sharp display the picture has twice the pixels.
-              convert "pictures/pictures-$system/$scene.png" -resize '1280x800!' "$system-$scene.png"
-              off=$(compare -metric RMSE "pictures/pictures-linux/$scene.png" "$system-$scene.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
-              echo "$system, $scene: $off away from Linux's picture"
-              awk "BEGIN { exit !($off < 0.25) }"
-            done
+            identify -format '%f %wx%h\n' pictures/pictures-$system/{menu,battle}.png
+            # The menu's planet turns with the clock, so no two machines draw the
+            # same one: it only has to be there. A black picture has 0 for both.
+            read -r light contrast < <(convert "pictures/pictures-$system/menu.png" -colorspace Gray -format '%[fx:mean] %[fx:standard_deviation]\n' info:)
+            echo "$system, menu: light $light, contrast $contrast"
+            awk "BEGIN { exit !($light > 0.02 && $contrast > 0.02) }"
+            [ $system != linux ] || continue
+            # On a Mac's sharp display the picture has twice the pixels.
+            convert "pictures/pictures-$system/battle.png" -resize '1280x800!' "$system-battle.png"
+            off=$(compare -metric RMSE pictures/pictures-linux/battle.png "$system-battle.png" null: 2>&1 | sed 's/.*(\(.*\))/\1/' || true)
+            echo "$system, battle: $off away from Linux's picture"
+            awk "BEGIN { exit !($off < 0.25) }"
           done
 
   draft:
