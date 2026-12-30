@@ -280,6 +280,23 @@ func (a *App) drawSpecialReach(alpha float64) {
 	b.draw(cam)
 }
 
+// specialTooFar reports whether the cursor is out of reach of every selected special
+// weapon: whoever has one would walk there first, into whatever is on the way.
+func (a *App) specialTooFar() bool {
+	ids := specialUnits(a.input.sel, a.curr.Units, a.catalog)
+	if !a.hover.ok || len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		if i := findView(a.units, id); i >= 0 {
+			if v := &a.units[i]; v.state.Body == a.hover.planet.body && v.state.Pos.Dist(a.hover.local) <= v.info.SpecialRange {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // updatePatrolDrag follows the cursor while a patrol circle is dragged and
 // gives the patrol when the left button is up again.
 func (a *App) updatePatrolDrag(mouse screenPt, shift bool) {

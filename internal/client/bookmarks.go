@@ -158,11 +158,12 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 		}
 		return fmt.Sprintf("Group %d has them already", name), true
 	case markSelect:
-		if len(m.groups[slot]) == 0 {
+		if m.groups[slot] == nil {
 			return fmt.Sprintf("No group %d yet: %s+%d saves one", name, controlName(), name), false
 		}
 		m.groups[slot] = m.groups[slot].prune(a.curr.Units, localPlayer) // who has died is out of it
 		if len(m.groups[slot]) == 0 {
+			m.groups[slot] = selection{} // not nil: there was one, however often they press the key
 			return fmt.Sprintf("Nobody is left of group %d", name), false
 		}
 		in := &a.input

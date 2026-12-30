@@ -14,6 +14,8 @@ func warnCatalog() map[protocol.DefID]protocol.DefInfo {
 		"plant": {ID: "plant", Name: "Plant", Kind: protocol.DefStructure},
 		"tank":  {ID: "tank", Name: "Tank", Kind: protocol.DefUnit, Layer: protocol.LayerLand, WeaponRange: 100, TargetLayers: ground},
 		"laser": {ID: "laser", Name: "Laser", Kind: protocol.DefUnit, Layer: protocol.LayerOrbital, WeaponRange: 40, TargetLayers: ground},
+		"ship":  {ID: "ship", Name: "Ship", Kind: protocol.DefUnit, Layer: protocol.LayerNaval, WeaponRange: 150, TargetLayers: ground},
+		"sky":   {ID: "sky", Name: "Skylance", Kind: protocol.DefStructure, WeaponRange: 150, TargetLayers: protocol.MaskOf(protocol.LayerOrbital)},
 		"spy":   {ID: "spy", Name: "Spy", Kind: protocol.DefUnit, Layer: protocol.LayerOrbital},
 	}
 }
@@ -26,7 +28,7 @@ func spotAt(r, d float64) mathx.Vec3 {
 // raised is what one look at s says, with nothing seen before.
 func raised(tr *alertTracker, s protocol.Snapshot) (out []string) {
 	for _, a := range tr.note(s, s, 1, warnCatalog()) {
-		if a.Kind == alertOrbit || a.Kind == alertArmy {
+		if a.Kind == alertOrbit || a.Kind == alertArmy || a.Kind == alertFleet {
 			out = append(out, a.Text)
 		}
 	}
@@ -104,6 +106,43 @@ func TestArmyWarning(t *testing.T) {
 		if got := raised(&tr, s); len(got) != want {
 			t.Errorf("30 contacts at %.0f: %q", r, got)
 		}
+	}
+}
+
+// Two warships off the coast are news, and more than twice as many again; one isn't, nor
+// are those far away.
+func TestFleetWarning(t *testing.T) {
+	fleet := func(n int, d float64) (out []protocol.UnitState) {
+		for i := range n {
+			out = append(out, protocol.UnitState{Def: "ship", Layer: protocol.LayerNaval, Pos: spotAt(500, d+float64(i)*9)})
+		}
+		return out
+	}
+	var tr alertTracker
+	for _, c := range []struct {
+		tick uint64
+		n    int
+		far  float64
+		want string
+	}{{100, 1, 100, ""}, {200, 4, 900, ""}, {300, 3, 200, "3 warships"}, {500, 4, 150, ""}, {700, 7, 150, "7 warships"}, {2600, 2, 150, "2 warships"}} {
+		got := raised(&tr, warnSnap(c.tick, fleet(c.n, c.far)...))
+		if c.want == "" && len(got) > 0 || c.want != "" && (len(got) != 1 || !strings.HasSuffix(got[0], c.want)) {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}
+
+// The satellite's warning names what would hit it, until the player has one.
+func TestSatelliteWarningNamesTheAnswer(t *testing.T) {
+	s := warnSnap(100, protocol.UnitState{Def: "laser", Layer: protocol.LayerOrbital, Pos: spotAt(700, 0)})
+	var tr alertTracker
+	if got := raised(&tr, s); len(got) != 1 || got[0] != "Overhead, a Skylance hits it: Laser" {
+		t.Errorf("%q", got)
+	}
+	s.Units = append(s.Units, protocol.UnitState{ID: 50, Owner: 1, Def: "sky", Body: 1, Built: 1, Layer: protocol.LayerLand, Pos: spotAt(500, 50)})
+	tr = alertTracker{}
+	if got := raised(&tr, s); len(got) != 1 || got[0] != "Enemy satellite overhead: Laser" {
+		t.Errorf("with one: %q", got)
 	}
 }
 

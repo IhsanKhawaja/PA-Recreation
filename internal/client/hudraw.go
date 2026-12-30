@@ -268,12 +268,20 @@ func (a *App) drawResourceBar() {
 	names := [2]string{"METAL", "ENERGY"}
 	res := [2]protocol.Resource{p.Metal, p.Energy}
 	for i, r := range rects {
-		drawResource(r, names[i], res[i], [2]rl.Color{metalPaint, energyHue}[i])
+		warn, _ := lowResourceWarning(names[i], res[i])
+		if i == 0 && warn == "" && a.curr.Tick > fullQuiet { // energy comes in steps too big to use up
+			warn, _ = fullResourceWarning(names[i], res[i])
+		}
+		drawResource(r, names[i], res[i], [2]rl.Color{metalPaint, energyHue}[i], warn)
 	}
 	if i := hitRow(rects, mousePt()); i >= 0 {
 		drawResourceTooltip(rects[i], names[i], resourceTooltip(res[i]))
 	}
 }
+
+// fullQuiet is how many ticks a match runs before full storage is a waste: until then
+// there is nobody to spend it.
+const fullQuiet = 1200
 
 // amount is v as the gauges show it: 31,200, or 1.25M where that is too long.
 func amount(v float64) string {
@@ -285,8 +293,8 @@ func amount(v float64) string {
 
 // drawResource draws one gauge: the name, what is stored and how it changes,
 // over a glass tube that is as full as the storage. A plate below warns while
-// builds are throttled.
-func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Color) {
+// builds are throttled or metal is wasted.
+func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Color, warn string) {
 	x, w := rect.Min.X+px(6), rect.Max.X-rect.Min.X-px(12)
 	mid := px(26)
 	stamp(faceBold, name, x, mid, 23, col, alignLeft)
@@ -326,7 +334,7 @@ func drawResource(rect screenRect, name string, r protocol.Resource, col rl.Colo
 		}
 		rl.DrawRectangleRec(rl.NewRectangle(float32(tube.Min.X+pad+h/2), float32(tube.Min.Y+pad), float32(w-2*pad-h), float32(max(h*0.3, 1))), rl.NewColor(255, 255, 255, 62))
 	}
-	if warn, ok := lowResourceWarning(name, r); ok {
+	if warn != "" {
 		size := armorSize(21)
 		tw := float64(faceWidth(faceBody, warn, size))
 		b := boxAt(rect.Min.X+(rect.Max.X-rect.Min.X-tw)/2-px(18), px(76), tw+px(36), px(34))
