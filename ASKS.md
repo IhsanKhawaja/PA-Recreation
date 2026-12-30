@@ -38,3 +38,5 @@ delete the row. Agents: add a row whenever you guess a number.
 | What makes an army that is announced | 15 armed units within 130 of each other, 320 or nearer to a building or the commander; news again at 1.6 times as many, or after a minute | Neither game says it; both only tell of attacks that have begun | In game |
 | When an armed satellite is announced | once it is 90 or less short of having something of yours in range, at most every 30 s | As above | In game |
 | Time before the end panel | 4 s | Mine: the explosion and its shockwave are over by then | In game |
+| Upgrades of the war | 30% cheaper vehicles, 30% more metal, 50% faster commander and so on (`Upgrades` in `internal/war/war.go`, `boosts` in `internal/warmatch/tech.go`) | Galactic War's techs are bigger and there are dozens; with only six in a war each should be felt, but not decide a match | In game |
+| Enemies of the war | income 0.3 to 1.3 of the usual, first attack after 0 to 12 minutes (`internal/war/missions.go`) | Tried with the computer in the player's place and by hand, not by a beginner | In game |
