@@ -1,6 +1,10 @@
 package client
 
-import "github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+import (
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
 
 // Icon tiles for the build menu and factory production list (U5). Pure (no
 // raylib calls); buildtilesdraw.go draws them. They replace the old text rows
@@ -44,6 +48,16 @@ func hotkeyLabel(d protocol.DefInfo) string {
 		c = c - 'a' + 'A'
 	}
 	return string(rune(c))
+}
+
+// spare is what is stored of r while the player has more of it than they spend, or
+// something put by: no price is too high then, because building takes it bit by bit.
+// Once it has run out and slows the builds down, it is what there is, about nothing.
+func spare(r protocol.Resource) float64 {
+	if efficiency(r) < 1 {
+		return r.Stored
+	}
+	return math.Inf(1)
 }
 
 // shortOf reports which resources the player's stored amount cannot cover

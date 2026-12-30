@@ -1,6 +1,7 @@
 package client
 
 import (
+	"slices"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -296,5 +297,113 @@ func TestAlertSiteTaken(t *testing.T) {
 	}
 	if n := taken(shot(10, busy), shot(11, busy, mex(2))); n != 0 {
 		t.Error("the order is still there")
+	}
+}
+
+// The own commander's warning doesn't wait for the others', and comes again each time
+// much less of it is left. In a practice match a tank hit two seconds earlier was the
+// reason why nobody heard that the commander was dying.
+func TestAlertOwnCommander(t *testing.T) {
+	var tr alertTracker
+	c := func(hp float64) protocol.UnitState { return au(1, 1, defs.Commander, hp) }
+	tank := func(hp float64) protocol.UnitState { return au(2, 1, "tank", hp) }
+	tr.note(snap(1, c(100), tank(100)), snap(2, c(100), tank(90)), 1, alertCat)
+	for _, s := range []struct {
+		tick     uint64
+		from, to float64
+		want     string
+	}{
+		{5, 100, 97, "Commander under attack"},
+		{20, 97, 90, ""}, // said a moment ago
+		{40, 90, 74, "Commander at 74% under attack"},
+		{60, 74, 60, ""},
+		{230, 60, 59, "Commander at 59% under attack"}, // still going on
+		{240, 59, 49.9, "Commander at 49% under attack"},
+		{250, 49.9, 0.4, "Commander at 1% under attack"},
+	} {
+		a := tr.note(snap(s.tick, c(s.from), tank(90)), snap(s.tick+1, c(s.to), tank(90)), 1, alertCat)
+		got := ""
+		if len(a) > 0 {
+			got = a[0].Text
+		}
+		if got != s.want || len(a) > 1 {
+			t.Errorf("tick %d, %v to %v: %q, want %q", s.tick, s.from, s.to, got, s.want)
+		}
+	}
+	n := 0
+	for _, a := range tr.active {
+		if a.Kind == alertOwnCommander {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("%d banners about the commander, want one", n)
+	}
+	for i := range uint64(4) { // other news doesn't take it off the screen
+		tr.add(alert{Kind: alertSighted, At: 252 + i})
+	}
+	if !slices.ContainsFunc(tr.active, func(a alert) bool { return a.Kind == alertOwnCommander }) {
+		t.Error("the commander's banner made room for sightings")
+	}
+}
+
+// A lost factory is news even right after a lost unit, and so is a finished one that has
+// nothing to do.
+func TestAlertFactories(t *testing.T) {
+	var tr alertTracker
+	cat := map[protocol.DefID]protocol.DefInfo{
+		"works": {Name: "Works", Kind: protocol.DefStructure, Builds: []protocol.DefID{"tank"}},
+		"plant": {Name: "Plant", Kind: protocol.DefStructure},
+		"silo":  {Name: "Silo", Kind: protocol.DefStructure, Builds: []protocol.DefID{"missile"}, Magazine: 1},
+	}
+	tr.note(snap(1, au(1, 1, "tank", 100)), snap(2), 1, cat)
+	a := tr.note(snap(3, au(2, 1, "works", 100), au(3, 1, "plant", 100), au(4, 1, "tank", 100)), snap(4), 1, cat)
+	if len(a) != 2 || a[0].Text != "Works lost" || a[1].Text != "Plant lost" {
+		t.Errorf("after a lost tank: %v, want the works and the plant", a)
+	}
+	site := func(def protocol.DefID, built float64, queue ...protocol.DefID) protocol.UnitState {
+		u := au(9, 1, def, 100)
+		u.Built, u.Queue = built, queue
+		return u
+	}
+	for _, c := range []struct {
+		def   protocol.DefID
+		queue []protocol.DefID
+		want  int
+	}{{"works", nil, 1}, {"works", []protocol.DefID{"tank"}, 0}, {"plant", nil, 0}, {"silo", nil, 0}} {
+		if a := tr.note(snap(10, site(c.def, 0.99, c.queue...)), snap(11, site(c.def, 1, c.queue...)), 1, cat); len(a) != c.want {
+			t.Errorf("%s with queue %v finished: %v, want %d alerts", c.def, c.queue, a, c.want)
+		}
+	}
+	if who, what := alertWords("Works ready"); who != "Works" || what != "ready" {
+		t.Errorf("banner says %q, %q", who, what)
+	}
+}
+
+func TestIdleNote(t *testing.T) {
+	cat := map[protocol.DefID]protocol.DefInfo{}
+	for _, d := range defs.Catalog() {
+		cat[d.ID] = d
+	}
+	busy, queued, theirs, site := au(3, 1, defs.BotFabricator, 100), au(5, 1, defs.BotFactory, 100), au(6, 2, defs.BotFabricator, 100), au(7, 1, defs.BotFactory, 100)
+	busy.Orders, queued.Queue, site.Built = 1, []protocol.DefID{defs.BotFabricator}, 0.5
+	units := []protocol.UnitState{au(1, 1, defs.Commander, 100), au(2, 1, defs.BotFabricator, 100), busy, au(4, 1, defs.BotFactory, 100), queued, theirs, site, au(8, 1, "fab_bot_combat", 100)}
+	b, f := countIdle(units, cat, 1)
+	if got := idleText(b, f, "F"); got != "1 idle fabricator (F)   1 idle factory (Shift+F2)" {
+		t.Errorf("got %q", got)
+	}
+	// The count beside it leaves out buildings and what is theirs.
+	units = append(units, au(9, 1, "light_tank", 100), au(10, 2, "light_tank", 100))
+	if got := unitsText(countOwn(units, cat, 1)); got != "5 units, 1 combat" {
+		t.Errorf("got %q", got)
+	}
+	if got := unitsText(countOwn(units, cat, 3)); got != "7 units" { // only watches
+		t.Errorf("got %q", got)
+	}
+	if got := idleText(0, 3, "F"); got != "3 idle factories (Shift+F2)" {
+		t.Errorf("got %q", got)
+	}
+	if got := idleText(0, 0, "F"); got != "" {
+		t.Errorf("nobody idle, but %q", got)
 	}
 }

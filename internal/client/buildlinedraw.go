@@ -1,6 +1,8 @@
 package client
 
 import (
+	"math"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	rules "github.com/IhsanKhawaja/PA-Recreation/internal/placement"
@@ -223,6 +225,33 @@ func spotDoubt(fog *fogMask, blips []protocol.BlipState, body protocol.BodyID, p
 	return "out of sight, the enemy may have it"
 }
 
+// coversMetal reports whether a structure at pos leaves no room for an extractor on
+// one of the body's metal spots: one whose middle is less than reach from its own.
+func coversMetal(td *protocol.TerrainData, pos mathx.Vec3, reach float64) bool {
+	dir := pos.Norm()
+	least := math.Cos(reach / td.Radius)
+	for _, c := range td.MetalSpots {
+		if td.Cells[c].Dot(dir) > least {
+			return true
+		}
+	}
+	return false
+}
+
+// extractorRadius is that of the smallest structure that goes on a metal spot.
+func extractorRadius(catalog map[protocol.DefID]protocol.DefInfo) float64 {
+	least := math.Inf(1)
+	for _, d := range catalog {
+		if d.NeedsMetalSpot {
+			least = min(least, d.Radius)
+		}
+	}
+	if math.IsInf(least, 1) {
+		return 0
+	}
+	return least
+}
+
 // drawPlacingHint says beside the cursor what the picked structure does there
 // (2D pass): a line of text, or while the button is held a plate.
 func (a *App) drawPlacingHint(mouse screenPt) {
@@ -256,6 +285,11 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	} else if in.placeShown && info.NeedsMetalSpot && !in.place.Assist {
 		if t := a.spotDoubt(in.placeBody, in.place.Pos); t != "" {
 			msg, col = info.Name+": "+t, ghostDoubt
+		}
+	} else if in.placeShown && !in.place.Assist {
+		if pm := a.meshOf(in.placeBody); pm != nil && info.Layer != protocol.LayerOrbital &&
+			coversMetal(&pm.terrain, in.place.Pos, info.Radius+extractorRadius(a.catalog)) {
+			msg, col = info.Name+": covers a metal spot, no extractor will fit there", ghostDoubt
 		}
 	}
 	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, 16)-8)

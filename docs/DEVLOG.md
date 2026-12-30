@@ -2078,3 +2078,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Playing a whole match through the real mouse and keys, as a StarCraft player would. The commander's vehicle factory vanished twice at 1:43 and 1:50, and the same happened to the computer opponent's air factory in that match. The test places builders all around a building: 10 of 35 starts lost the order before, none now.
 - **What went wrong:** The first match was lost at 9:46, so the bug only came out by reading the input log again.
 - **How I steered / corrected the agent:** Ihsan: "If you dont have a task, run a practice game … keep notes / comparisons to Starcraft and unless it's a big change, make that change".
+
+## 2026-12-30 04:10 — What two practice matches were missing on the screen
+- **Session/branch:** client/match-notes (cloud thread, overnight)
+- **What was built:** The own commander has a warning of its own, with its health, raised again at 75, 50, 35, 20 and 10%. Units, buildings and factories have separate warnings, so one no longer keeps the others quiet, and a finished factory says "ready". A line at the top left counts idle fabricators and factories, with their keys, and the unit count there is the player's own. Prices are red only while that resource runs short. F2 selects the whole army, as in StarCraft II. A building that would cover a metal spot says so. Text at the cursor is no longer cut off by the build panel or the edge of the screen, and names of planets keep clear of the warnings.
+- **What worked:** Every point came from a moment in a match: the commander died from 11% without a warning, because a building under fire had used it up two seconds before.
+- **What went wrong:** The second match, with these changes in, was stopped undecided after 23 minutes and 689 kills: the player had five extractors and the computer at least nine. A line for the idle commander was left out; it would stand there for most of a long match.
+- **How I steered / corrected the agent:** Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change, otherwise wait for my input".

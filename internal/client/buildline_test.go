@@ -276,3 +276,41 @@ func BenchmarkBuildLine(b *testing.B) {
 		}
 	}
 }
+
+// The hint that a building covers a metal spot is right exactly where an extractor
+// is refused once the building stands.
+func TestCoversMetal(t *testing.T) {
+	_, env, cat := buildWorld(t, 3)
+	fac, ex := cat[defs.VehicleFactory], cat[defs.MetalExtractor]
+	if extractorRadius(cat) != ex.Radius {
+		t.Fatalf("the extractor is %v wide, not %v", ex.Radius, extractorRadius(cat))
+	}
+	tried, r := [2]int{}, fac.Radius+ex.Radius
+	for _, c := range env.td.MetalSpots {
+		spot := env.td.Cells[c].Scale(env.surface[c])
+		for _, off := range []float64{0, r / 2, r - 1, r + 1, 2 * r} {
+			p := env.place(fac, toward(env.td.Cells[c], env.td.Cells[env.td.Neighbors[c][0]].ProjectOnPlane(env.td.Cells[c]).Norm(), off/env.td.Radius).Scale(env.td.Radius), 1, 1, nil, cat)
+			if !p.OK {
+				continue
+			}
+			built := []protocol.UnitState{{ID: 9, Def: fac.ID, Owner: 1, Body: 1, Pos: p.Pos, Built: 1}}
+			refused := !env.place(ex, spot, 1, 1, built, cat).OK
+			free := env.place(ex, spot, 1, 1, nil, cat).OK
+			covers := coversMetal(env.td, p.Pos, fac.Radius+extractorRadius(cat))
+			if free && refused && !covers {
+				t.Errorf("%v from a metal spot: no word of it", off)
+			}
+			if covers {
+				tried[1]++
+			} else {
+				tried[0]++
+				if d := env.td.Radius * p.Pos.Norm().AngleTo(env.td.Cells[c]); d < r-0.1 {
+					t.Errorf("%v from a metal spot isn't seen", d)
+				}
+			}
+		}
+	}
+	if tried[0] == 0 || tried[1] == 0 {
+		t.Fatalf("only %v tried", tried)
+	}
+}

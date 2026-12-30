@@ -239,6 +239,7 @@ type App struct {
 	replay     *replaySim   // the saved match being watched (playagain.go)
 	points     []pointed    // places allies show (chat.go)
 	tipSpot    tipPlace     // tooltipdraw.go
+	idle       idleNote     // the line about builders and factories without work (hudraw.go)
 	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
 	audio      audio        // AU1 sound (audio.go)
 	settings   Settings     // player preferences (settings.go)

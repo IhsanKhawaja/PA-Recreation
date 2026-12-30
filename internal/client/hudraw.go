@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -114,7 +115,7 @@ func (a *App) drawHUD() {
 	mouse := mousePt()
 	var metal, energy float64 = math.Inf(1), math.Inf(1)
 	if p, ok := findPlayer(a.curr, localPlayer); ok {
-		metal, energy = p.Metal.Stored, p.Energy.Stored
+		metal, energy = spare(p.Metal), spare(p.Energy)
 	}
 	a.tip = nil
 	a.comingIn(a.hudIn, 0, -100, a.drawResourceBar)
@@ -370,7 +371,12 @@ func (a *App) drawInfo() {
 		shadowText(faceBody, s, int32(px(18)), int32(y), 15, col)
 	}
 	top := px(12)
-	where := bodyLabel(a.focus, a.curr) + "   " + fmt.Sprintf("%d %s", len(a.curr.Units), plural(len(a.curr.Units), "unit"))
+	if t := a.curr.Tick; t >= a.idle.next || t+idleEvery < a.idle.next { // or another match has begun
+		b, f := countIdle(a.curr.Units, a.catalog, localPlayer)
+		a.idle.next, a.idle.text = t+idleEvery, idleText(b, f, keyName(a.keys.Key(ActIdleBuilders)))
+		a.idle.units, a.idle.fighters = countOwn(a.curr.Units, a.catalog, localPlayer)
+	}
+	where := bodyLabel(a.focus, a.curr) + "   " + unitsText(a.idle.units, a.idle.fighters)
 	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays
 		if a.cfg.RecordDir == "" && a.cfg.ScreenshotPath == "" { // there it says how fast pictures are saved
 			where += fmt.Sprintf("   %d FPS", rl.GetFPS())
@@ -388,6 +394,88 @@ func (a *App) drawInfo() {
 	if what != "" {
 		line(what, top+20, rl.White)
 	}
+	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
+		line(a.idle.text, top+40, armorAmber)
+	}
+}
+
+// idleNote is the line that says how many of the player's have nothing to do, and how
+// many units they have, without buildings. It is counted anew only every idleEvery
+// ticks: a big battle has thousands of units.
+type idleNote struct {
+	text            string
+	units, fighters int
+	next            uint64
+	covered         bool // what the selection needs to say is there instead (drawSelectionOverlay)
+}
+
+const idleEvery = 10
+
+// countIdle is how many builders and factories of player's have nothing to do. Those
+// that heal by themselves are at work wherever they stand.
+func countIdle(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (builders, factories int) {
+	for i := range units {
+		u := &units[i]
+		if u.Owner != player || u.Built < 1 || u.Orders > 0 {
+			continue
+		}
+		if d := catalog[u.Def]; pickIdleBuilders.picks(u, d) && !d.Tends {
+			builders++
+		} else if pickIdleFactories.picks(u, d) {
+			factories++
+		}
+	}
+	return builders, factories
+}
+
+// countOwn is how many units player has, buildings left out, and how many of them fight.
+// Somebody who only watches has none and gets everybody's.
+func countOwn(units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, player protocol.PlayerID) (all, fighters int) {
+	everybody := 0
+	for i := range units {
+		u := &units[i]
+		d := catalog[u.Def]
+		if d.Kind != protocol.DefUnit {
+			continue
+		}
+		everybody++
+		if u.Owner == player {
+			all++
+			if pickArmy.picks(u, d) {
+				fighters++
+			}
+		}
+	}
+	if all == 0 {
+		return everybody, 0
+	}
+	return all, fighters
+}
+
+// unitsText is the count at the top left.
+func unitsText(all, fighters int) string {
+	s := fmt.Sprintf("%d %s", all, plural(all, "unit"))
+	if fighters > 0 {
+		s += fmt.Sprintf(", %d combat", fighters)
+	}
+	return s
+}
+
+// idleText says so, with the keys that select them, as StarCraft's idle worker button
+// does. "" when everybody is busy.
+func idleText(builders, factories int, key string) string {
+	var s []string
+	if builders > 0 {
+		s = append(s, fmt.Sprintf("%d idle %s (%s)", builders, plural(builders, "fabricator"), key))
+	}
+	if factories > 0 {
+		word := "factories"
+		if factories == 1 {
+			word = "factory"
+		}
+		s = append(s, fmt.Sprintf("%d idle %s (Shift+F2)", factories, word))
+	}
+	return strings.Join(s, "   ")
 }
 
 // ---------------------------------------------------------------- screenshot demo

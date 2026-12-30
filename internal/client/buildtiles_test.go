@@ -111,3 +111,15 @@ func TestShortOf(t *testing.T) {
 		t.Errorf("short = %v %v", m, e)
 	}
 }
+
+// A price is marked only while the economy is short: a big one takes more than fits in
+// the storage at the start, and is built from the income all the same.
+func TestSpare(t *testing.T) {
+	d := protocol.DefInfo{Cost: protocol.Cost{Metal: 4800}}
+	if m, _ := shortOf(d, spare(protocol.Resource{Stored: 1500, Capacity: 1500, Income: 80, Demand: 60}), 0); m {
+		t.Error("marked with metal to spare")
+	}
+	if m, _ := shortOf(d, spare(protocol.Resource{Stored: 0, Capacity: 1500, Income: 80, Demand: 120}), 0); !m {
+		t.Error("not marked while everything is slowed down")
+	}
+}

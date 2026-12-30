@@ -90,3 +90,21 @@ func TestMarkersKeepClear(t *testing.T) {
 		last = pt.Y
 	}
 }
+
+// The text at the cursor is read whole: not cut off at the edge, nor behind a panel.
+func TestBesideCursor(t *testing.T) {
+	const w, bottom, tw, size = 1280, 690, 480, 16
+	build := screenRect{Min: screenPt{0, 400}, Max: screenPt{270, 720}}
+	bar := screenRect{Min: screenPt{270, 640}, Max: screenPt{940, 720}}
+	panels := []screenRect{build, bar}
+	for _, p := range []screenPt{{600, 300}, {1270, 300}, {150, 520}, {150, 390}, {260, 500}, {1000, 710}} {
+		at := besideCursor(p, tw, size, w, bottom, panels)
+		l := screenRect{Min: at, Max: screenPt{at.X + tw, at.Y + size}}
+		if l.Min.X < 0 || l.Max.X > w || l.Max.Y > bottom || l.overlaps(build) {
+			t.Errorf("cursor %v: the text is at %v", p, l)
+		}
+	}
+	if at := besideCursor(screenPt{600, 300}, tw, size, w, bottom, panels); at != (screenPt{616, 316}) {
+		t.Errorf("moved to %v without need", at)
+	}
+}

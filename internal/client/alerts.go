@@ -1,6 +1,8 @@
 package client
 
 import (
+	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -15,21 +17,59 @@ import (
 type alertKind uint8
 
 const (
-	alertSighted   alertKind = iota // an enemy unit type seen for the first time
-	alertDamage                     // a friendly unit took damage
-	alertLost                       // a friendly unit died
-	alertCommander                  // the enemy commander came into view
-	alertNuke                       // somebody launched a nuclear missile (R8)
-	alertTaken                      // a builder found the enemy on the site it was sent to
-	alertPoint                      // an ally shows a place (chat.go)
-	alertOrbit                      // an armed satellite comes over something of the player's (warnings.go)
-	alertArmy                       // an army near the base (warnings.go)
+	alertSighted      alertKind = iota // an enemy unit type seen for the first time
+	alertDamage                        // a friendly unit took damage
+	alertLost                          // a friendly unit died
+	alertCommander                     // the enemy commander came into view
+	alertNuke                          // somebody launched a nuclear missile (R8)
+	alertTaken                         // a builder found the enemy on the site it was sent to
+	alertPoint                         // an ally shows a place (chat.go)
+	alertOrbit                         // an armed satellite comes over something of the player's (warnings.go)
+	alertArmy                          // an army near the base (warnings.go)
+	alertOwnCommander                  // the own commander took damage: its death loses the match
+	alertReady                         // a factory is finished and has nothing to do yet
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0}
+
+// Damage and losses are counted apart for units, structures and factories, as
+// StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
+// hears of a lost factory.
+type alertClass uint8
+
+const (
+	classUnit alertClass = iota
+	classStructure
+	classFactory
+	alertClasses
+)
+
+func classOf(d protocol.DefInfo) alertClass {
+	switch {
+	case d.Kind != protocol.DefStructure:
+		return classUnit
+	case len(d.Builds) > 0:
+		return classFactory
+	}
+	return classStructure
+}
+
+// commanderSteps are the shares of the commander's health that are news whenever the
+// last warning was: each is said once on the way down.
+var commanderSteps = [...]float64{0.75, 0.5, 0.35, 0.2, 0.1}
+
+// commanderStep is how many of them health has fallen below.
+func commanderStep(health, whole float64) (n int) {
+	for _, s := range commanderSteps {
+		if health < s*whole {
+			n++
+		}
+	}
+	return n
+}
 
 const (
 	alertLife = 160  // ticks a banner stays up
@@ -49,6 +89,7 @@ type alert struct {
 	Pos  mathx.Vec3        // planet-local, where it happened
 	Unit protocol.EntityID // whom it is about, 0 for none
 
+	class alertClass // of what was hit or lost
 	slot  int        // its place on the screen, 0 at the top: it never moves
 	gone  uint64     // tick its banner went, in alertTracker.gone
 	box   screenRect // where it was last drawn
@@ -57,11 +98,11 @@ type alert struct {
 
 // alertTracker remembers what is needed to diff snapshots.
 type alertTracker struct {
-	seenDefs  map[protocol.DefID]bool    // enemy def types already announced (lookup only)
-	deleted   map[protocol.EntityID]bool // own structures the player deleted: gone, not lost (lookup only)
-	cmdrShown bool                       // the enemy commander was in view last snapshot
-	last      [alertKinds]uint64         // tick of the last alert per kind
-	has       [alertKinds]bool
+	seenDefs  map[protocol.DefID]bool          // enemy def types already announced (lookup only)
+	deleted   map[protocol.EntityID]bool       // own structures the player deleted: gone, not lost (lookup only)
+	cmdrShown bool                             // the enemy commander was in view last snapshot
+	last      [alertKinds][alertClasses]uint64 // tick of the last alert per kind and class
+	has       [alertKinds][alertClasses]bool
 	warned    uint64 // the tick of the last look for what is coming (warnings.go)
 	army      int    // how big the army was that was last announced,
 	armyAt    uint64 // and when
@@ -90,13 +131,16 @@ func (t *alertTracker) add(a alert) {
 		}
 	}
 	i := -1
-	if a.Kind == alertDamage || a.Kind == alertLost {
-		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && same(b) })
+	switch a.Kind {
+	case alertDamage, alertLost:
+		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
+	case alertOwnCommander: // one banner, wherever it runs to
+		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
 	}
 	if i >= 0 {
 		a.clear, a.box = t.active[i].clear, t.active[i].box
-	} else if len(t.active) >= alertMax { // a missile warning stays as long as it can
-		i = max(0, slices.IndexFunc(t.active, func(b alert) bool { return b.Kind != alertNuke }))
+	} else if len(t.active) >= alertMax { // what can lose the match stays as long as it can
+		i = max(0, slices.IndexFunc(t.active, func(b alert) bool { return b.Kind != alertNuke && b.Kind != alertOwnCommander }))
 		t.leave(t.active[i], a.At)
 	}
 	if i >= 0 {
@@ -143,11 +187,15 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	var out []alert
 	raise := func(k alertKind, text string, u protocol.UnitState) {
-		if t.has[k] && curr.Tick-t.last[k] < alertCooldown[k] {
+		c := classUnit
+		if k == alertDamage || k == alertLost {
+			c = classOf(catalog[u.Def])
+		}
+		if t.has[k][c] && curr.Tick-t.last[k][c] < alertCooldown[k] {
 			return
 		}
-		t.has[k], t.last[k] = true, curr.Tick
-		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID}
+		t.has[k][c], t.last[k][c] = true, curr.Tick
+		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID, class: c}
 		out = append(out, a)
 		t.add(a)
 	}
@@ -183,8 +231,16 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			j++
 		default:
 			p, u := prev.Units[i], curr.Units[j]
-			if u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health {
+			if hit := u.Owner == me && u.Built >= 1 && p.Built >= 1 && u.Health < p.Health; hit && u.Def == commanderDef {
+				if commanderStep(u.Health, u.MaxHealth) > commanderStep(p.Health, p.MaxHealth) {
+					t.has[alertOwnCommander][classUnit] = false // much worse than at the last warning
+				}
+				raise(alertOwnCommander, commanderText(&u), u)
+			} else if hit {
 				raise(alertDamage, name(u.Def)+" under attack", u)
+			}
+			if u.Owner == me && u.Built >= 1 && p.Built < 1 && len(u.Queue) == 0 && classOf(catalog[u.Def]) == classFactory && catalog[u.Def].Magazine == 0 {
+				raise(alertReady, name(u.Def)+" ready", u)
 			}
 			if u.Owner == me {
 				if s, def, ok := siteTaken(&p, &u, curr.Units, catalog); ok {
@@ -229,6 +285,14 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	t.expire(curr.Tick)
 	return out
+}
+
+// commanderText is the warning for the own commander u, with what is left of it.
+func commanderText(u *protocol.UnitState) string {
+	if left := 100 * u.Health / u.MaxHealth; left < 95 {
+		return fmt.Sprintf("Commander at %.0f%% under attack", max(1, math.Floor(left)))
+	}
+	return "Commander under attack"
 }
 
 // siteTaken finds the enemy structure that ended an order of an own builder,

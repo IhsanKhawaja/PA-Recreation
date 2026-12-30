@@ -12,7 +12,9 @@ import (
 // Selecting by what units are, on Planetary Annihilation's keys: F the idle
 // fabricators, Alt + C the commander (twice: go there), and with Shift F1 all
 // factories, F2 the idle ones, F3 the whole army, and F4, F5, F6 what is on
-// land, in the air and on water. Control as well: only what is on the screen.
+// land, in the air and on water. Control as well: only what is on the screen. F2
+// alone is the whole army too, as in StarCraft II, unless Settings gives it to
+// something else.
 //
 // Only F can be moved in Settings (ActIdleBuilders). No build list has an F of its
 // own; a letter that one has comes first there.
@@ -44,6 +46,8 @@ func pickOf(k int32, shift, alt bool) pickKind {
 	switch {
 	case alt && !shift && k == rl.KeyC:
 		return pickCommander
+	case !shift && !alt && k == rl.KeyF2:
+		return pickArmy
 	case shift && !alt && k >= rl.KeyF1 && k <= rl.KeyF6:
 		return pickFactories + pickKind(k-rl.KeyF1)
 	}
@@ -105,6 +109,9 @@ func (a *App) armyKey(k int32) bool {
 		return false
 	}
 	kind := pickOf(k, shiftDown(), eitherDown(rl.KeyLeftAlt, rl.KeyRightAlt))
+	if k == rl.KeyF2 && !shiftDown() && len(a.keys.ActionsFor(k)) > 0 {
+		return false
+	}
 	if kind == pickNone || a.curr.Landing.On || spectating(a.curr, localPlayer) || a.input.del.open() {
 		return false
 	}

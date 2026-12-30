@@ -587,6 +587,7 @@ func (a *App) drawRally(v *unitView, alpha float64) {
 
 // drawSelectionOverlay draws the drag box and mode text (2D pass).
 func (a *App) drawSelectionOverlay() {
+	a.idle.covered = false
 	mouse := mousePt()
 	if r, ok := a.input.dragRect(mouse); ok {
 		x, y := int32(r.Min.X), int32(r.Min.Y)
@@ -601,16 +602,18 @@ func (a *App) drawSelectionOverlay() {
 	// transfer hint is drawn top left.
 	if len(a.input.sel) > 0 {
 		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
+			a.idle.covered = true
 			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
 		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
+			a.idle.covered = true
 			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && heals(&h, a.catalog) {
-			shadowText(faceBody, "right-click: repair", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
+			a.cursorText("right-click: repair", mouse, selectColor)
 		} else if h.Owner == localPlayer && assistable(h, a.catalog) {
-			shadowText(faceBody, "right-click: assist", int32(mouse.X)+16, int32(mouse.Y)+16, 16, selectColor)
+			a.cursorText("right-click: assist", mouse, selectColor)
 		}
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone {
@@ -620,11 +623,11 @@ func (a *App) drawSelectionOverlay() {
 			if a.catalog[h.Def].Holds > 0 {
 				text = "right-click: hold the units for a salvo"
 			}
-			shadowText(faceBody, text, int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+			a.cursorText(text, mouse, rallyColor)
 		}
 	}
 	if a.input.mode() == modeNone && a.hoverUnit < 0 && a.hover.ok && !a.input.onButton(mouse) && onlyCannons(a.input.sel, a.curr.Units, a.catalog) {
-		shadowText(faceBody, "right-click: fire the units here", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+		a.cursorText("right-click: fire the units here", mouse, rallyColor)
 	}
 	if m := a.input.mode(); (m == modeNone || m == modeMove || m == modeAttack) && !a.input.landingShown && len(a.input.sel) > 0 {
 		t := ""
@@ -640,7 +643,7 @@ func (a *App) drawSelectionOverlay() {
 			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}
 		if t != "" {
-			shadowText(faceBody, t, int32(mouse.X)+16, int32(mouse.Y)+34, 16, selectColor)
+			a.cursorText(t, screenPt{mouse.X, mouse.Y + 18}, selectColor)
 		}
 	}
 	if in := &a.input; in.landingShown && in.mode() == modeNone {
@@ -648,12 +651,10 @@ func (a *App) drawSelectionOverlay() {
 		if !in.landing.OK {
 			col = warnCol
 		}
-		msg := landingHint(in.landing, in.landingN)
-		x := min(int32(mouse.X)+16, int32(rl.GetScreenWidth())-measureText(msg, 16)-8)
-		shadowText(faceBody, msg, x, int32(mouse.Y)+16, 16, col)
+		a.cursorText(landingHint(in.landing, in.landingN), mouse, col)
 	}
 	if a.input.line.shown {
-		shadowText(faceBody, a.formationHint(), int32(mouse.X)+16, int32(mouse.Y)+16, 16, modeColor(a.formationMode()))
+		a.cursorText(a.formationHint(), mouse, modeColor(a.formationMode()))
 	} else if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
 		hint, col := modeHint(m), modeColor(m)
 		if m == modeSpecial && launching(a.input.sel, a.curr.Units, a.catalog) {
@@ -665,6 +666,6 @@ func (a *App) drawSelectionOverlay() {
 			hint, _ = launchHint(here, across, on != 0, len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, on)) > 0)
 			col = nukeColor
 		}
-		shadowText(faceBody, hint, int32(mouse.X)+16, int32(mouse.Y)+16, 16, col)
+		a.cursorText(hint, mouse, col)
 	}
 }
