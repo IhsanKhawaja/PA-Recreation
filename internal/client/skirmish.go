@@ -43,6 +43,8 @@ type GameSetup struct {
 	Slots  [MaxSlots]SlotKind
 	Teams  [MaxSlots]uint8 // each slot's team, 0 = none (teams.go)
 	Levels [MaxSlots]uint8 // how good the computer in it is (levels.go)
+	Styles [MaxSlots]uint8 // and how it plays (styles.go)
+	Attack int             // index into FirstAttackChoices: when the computers may first attack
 
 	Design   *planetspec.System // a system from the designer or a premade one, or nil (PD-2); never changed once it is here
 	Designed bool               // play in Design instead of on a planet of Size

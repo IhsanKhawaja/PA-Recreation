@@ -441,6 +441,9 @@ type Player struct {
 	metal, enrg  protocol.Resource
 	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
 
+	style       Style  // style.go
+	firstAttack uint64 // the tick before which it doesn't attack
+
 	easy  bool                         // level.go
 	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
 }

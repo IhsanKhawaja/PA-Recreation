@@ -59,12 +59,16 @@ func Config(p war.Plan) sim.Config {
 	cfg.Planet, cfg.Moons = &home, slices.Clone(m.World.All())
 	cfg.Bodies = m.World.Bodies()
 	cfg.Players, cfg.Teams, cfg.Tech = p.Players(), p.Teams(), tech(p)
-	cfg.Income = []float64{1}
+	cfg.Income, cfg.Styles, cfg.FirstAttacks = []float64{1}, []uint8{0}, []uint64{0}
+	add := func(income float64, style uint8, quiet float64) {
+		cfg.Income, cfg.Styles = append(cfg.Income, income), append(cfg.Styles, style)
+		cfg.FirstAttacks = append(cfg.FirstAttacks, uint64(math.Round(float64(quiet*minute))))
+	}
 	for _, e := range m.Enemies {
-		cfg.Income = append(cfg.Income, float64(e.Income*l.Income))
+		add(float64(e.Income*l.Income), e.Style, float64(e.Quiet*l.Quiet))
 	}
 	if p.Ally() {
-		cfg.Income = append(cfg.Income, allyIncome)
+		add(allyIncome, war.Balanced, 0)
 	}
 	return cfg
 }
@@ -91,7 +95,7 @@ func New(p war.Plan) (*Game, *ai.Driver, error) {
 
 // player is the computer player with that ID.
 func (g *Game) player(id protocol.PlayerID, home protocol.TerrainData, cfg sim.Config) *ai.Player {
-	return ai.New(id, home).ForIncomes(cfg.Income).Without(cfg.Tech[id-1].Locked)
+	return ai.New(id, home).ForIncomes(cfg.Income).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.Tech[id-1].Locked)
 }
 
 // Terrains is the ground of every body, as the client takes it.
@@ -304,4 +308,16 @@ func (f frame) base(owner protocol.PlayerID, extractors, plants int) {
 	for i := range plants {
 		f.put(defs.EnergyPlant, owner, f.at(float64(i)*28-float64(plants-1)*14, -58), 150)
 	}
+}
+
+// Stand is the match with a computer player in the player's place too, for tests
+// and warbench.
+func (g *Game) Stand() *ai.Driver {
+	cfg := g.Config()
+	var ais []*ai.Player
+	for _, p := range g.Players {
+		home, _ := g.Terrain(g.Unit(p.Commander).Body)
+		ais = append(ais, g.player(p.ID, home, cfg))
+	}
+	return ai.NewDriver(g, ais...)
 }

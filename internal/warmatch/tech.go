@@ -95,8 +95,10 @@ var boosts = map[string]func() sim.Boost{
 	"wings": func() sim.Boost {
 		return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Kind == protocol.DefUnit && d.Layer == protocol.LayerAir }), Damage: 1.35, Speed: 1.15}
 	},
-	"crash":    func() sim.Boost { return sim.Boost{Defs: which(factories), Build: 1.4} },
-	"yards":    func() sim.Boost { return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Becomes != "" }), Cost: 0.6} },
+	"crash": func() sim.Boost { return sim.Boost{Defs: which(factories), Build: 1.4} },
+	"yards": func() sim.Boost {
+		return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Becomes != "" }), Cost: 0.6}
+	},
 	"warheads": func() sim.Boost { return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Ammo }), Cost: 0.5} },
 }
 

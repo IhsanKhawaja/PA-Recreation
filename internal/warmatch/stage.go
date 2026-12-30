@@ -141,4 +141,3 @@ func (g *Game) toMoon() {
 	f.put(defs.VehicleFactory, you, f.at(-52, 0), 150)
 	f.put(defs.OrbitalLauncher, you, f.at(52, 0), 150)
 }
-
