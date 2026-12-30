@@ -56,6 +56,8 @@ var commandButtons = []cmdButton{
 	{label: "Hold position", pic: picStand, act: ActHold, kind: actHold},                          // the same
 }
 
+const clearLabel = "Clear the queue" // Stop, for factories
+
 // Patrol radii, planet units along the surface.
 const (
 	patrolClickRadius = 40.0 // a click (no drag) patrols this circle
@@ -92,6 +94,9 @@ func orderTip(b cmdButton) string {
 	case actSpecial:
 		return "Click an enemy or a spot on the ground."
 	case actStop:
+		if b.label == clearLabel {
+			return "Take everything off but what is being built. Again: that too."
+		}
 		return "Drop every order at once."
 	case actHold:
 		return "Stay here and shoot only at what is in reach."
@@ -143,6 +148,9 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 			b.label = "Power: off"
 		}
 		out = append(out, b)
+	}
+	if len(clearQueues(0, sel, units, catalog)) > 0 && !canArm(modeNone, sel, units, catalog) {
+		out = append(out, cmdButton{label: clearLabel, pic: picStop, act: ActStop, kind: actStop})
 	}
 	if cmd, ok := repeatCommand(0, sel, units, catalog); ok {
 		b := cmdButton{label: "Repeat: off", pic: picRepeat, act: ActRepeat, kind: actRepeat, on: cmd.Count == 0}

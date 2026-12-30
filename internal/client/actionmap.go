@@ -53,6 +53,9 @@ const (
 	ActPoint        // show allies the place under the mouse (chat.go)
 	ActHold         // the selected units stay where they are (CmdHold)
 	ActLastAlert    // the camera goes to the last alert, and to the ones before it (alerts.go)
+	ActHoldMatch    // the match stands still, or goes on, and takes orders meanwhile; the Pause key does it too (tempo.go)
+	ActSlower       // the match goes slower
+	ActFaster       // and faster
 	numActions
 )
 
@@ -86,6 +89,9 @@ var actionDefs = []actionDef{
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},
 	{ActConfirm, "confirm", "Confirm dialog / restart", rl.KeyEnter, false},
+	{ActHoldMatch, "hold_match", "Pause and give orders", rl.KeyBackSlash, false},
+	{ActSlower, "slower", "Slower match", rl.KeyMinus, false},
+	{ActFaster, "faster", "Faster match", rl.KeyEqual, false},
 	{ActNextBody, "next_body", "Next kind selected / next planet", rl.KeyTab, true},
 	{ActCommander, "commander", "Camera back to commander", rl.KeyF1, true},
 	{ActLastAlert, "last_alert", "Go to the last alert", rl.KeySpace, true},

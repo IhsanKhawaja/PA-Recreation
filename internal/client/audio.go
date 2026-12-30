@@ -250,6 +250,15 @@ func (a *App) updateMusic(m mood) {
 // play plays a sound of the interface at gain (0..1), if there is room for it.
 func (a *App) play(id sfxID, gain float64) { a.playAt(id, gain, 0) }
 
+// loudness is what the settings make of sound id, before the master volume.
+func (s AudioSettings) loudness(id sfxID) float64 {
+	switch id {
+	case sfxAlertInfo, sfxAlertWarn, sfxAlertLost:
+		return s.Effects * s.Alerts
+	}
+	return s.Effects
+}
+
 // playAt is play with the sound to the left (-1) or right (1).
 func (a *App) playAt(id sfxID, gain, pan float64) {
 	au := &a.audio
@@ -267,7 +276,7 @@ func (a *App) playAt(id sfxID, gain, pan float64) {
 		return
 	}
 	s := au.sounds[c.id][c.take][c.twin]
-	rl.SetSoundVolume(s, float32(audioSFX*a.settings.Audio.Effects*c.gain))
+	rl.SetSoundVolume(s, float32(audioSFX*a.settings.Audio.loudness(id)*c.gain))
 	rl.SetSoundPitch(s, float32(c.pitch))
 	rl.SetSoundPan(s, float32(c.pan))
 	rl.PlaySound(s)

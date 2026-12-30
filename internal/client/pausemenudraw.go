@@ -62,6 +62,9 @@ func (a *App) menuKeys() {
 				acts = []Action{ActMenu}
 			}
 		}
+		if a.tempoKey(k, acts) { // tempo.go
+			continue
+		}
 		switch {
 		case slices.Contains(acts, ActMenu):
 			a.escape()
@@ -347,6 +350,9 @@ func (a *App) drawPauseMenu() {
 	title := screenRect{Min: screenPt{0, rects[0].Min.Y - 90}, Max: screenPt{sw, rects[0].Min.Y - 40}}
 	played := int(a.curr.Tick) / max(a.cfg.TickRate, 1)
 	head, line := "PAUSED", fmt.Sprintf("%d:%02d into the match  -  %s: resume", played/60, played%60, keyName(a.keys.Key(ActMenu)))
+	if a.ownTempo() {
+		line += "  -  " + keyName(a.keys.Key(ActHoldMatch)) + ": pause without this menu, and give orders"
+	}
 	if a.net != nil {
 		head, line = a.net.pauseHead(keyName(a.keys.Key(ActMenu)))
 	}
@@ -405,11 +411,15 @@ func (a *App) drawSettings(sw, sh float64) {
 	}
 
 	labelX := int32(l.panel.Min.X) + setPad + 4
+	small := int32(18)
+	if len(l.rows) > 1 { // a long tab
+		small = min(small, int32(l.rows[1].Min.Y-l.rows[0].Min.Y)-2)
+	}
 	for i, it := range items {
 		r := l.rows[i]
 		mid := int32((r.Min.Y + r.Max.Y) / 2)
 		line := func(s string, x, size int32, col rl.Color) { drawText(s, x, mid-size*47/100, size, col) }
-		line(it.label, labelX, 18, uiText(false))
+		line(it.label, labelX, small, uiText(false))
 		value := it.value(&a.settings, a.keys)
 		switch it.kind {
 		case kindSlider:
@@ -417,15 +427,15 @@ func (a *App) drawSettings(sw, sh float64) {
 				touch(r)
 			}
 			uiTrack(r.Min.X, float64(mid), r.Max.X-r.Min.X, it.frac(&a.settings), false)
-			line(value, int32(r.Max.X)+18, 18, uiText(false))
+			line(value, int32(r.Max.X)+18, small, uiText(false))
 		case kindInfo:
-			line(value, int32(r.Min.X)+8, 18, uiText(true))
+			line(value, int32(r.Min.X)+8, small, uiText(true))
 		default:
 			st := keyState{hot: r.contains(mouse)}
 			if it.kind == kindKey && a.pause.capture == it.action {
 				st.on, value = true, "press a key..."
 			}
-			uiButton(r, value, 18, st)
+			uiButton(r, value, small, st)
 		}
 		noteX := int32(r.Max.X) + 16
 		if it.kind == kindSlider {
@@ -441,7 +451,7 @@ func (a *App) drawSettings(sw, sh float64) {
 			}
 		}
 		if note != "" {
-			line(fitText(note, 16, int32(l.panel.Max.X)-noteX-setPad), noteX, 16, noteCol)
+			line(fitText(note, min(16, small), int32(l.panel.Max.X)-noteX-setPad), noteX, min(16, small), noteCol)
 		}
 	}
 

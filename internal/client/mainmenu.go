@@ -345,6 +345,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.marks = bookmarks{}
+	a.tempo = tempo{}
 	a.decals.line = linePlan{}
 	a.hoverUnit = -1
 	a.hoverGhost = -1

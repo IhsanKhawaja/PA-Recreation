@@ -1,5 +1,7 @@
 package client
 
+import "fmt"
+
 // How good the computer players are. They all think alike; what sets them apart
 // is how much metal and energy they make from the same buildings.
 
@@ -11,7 +13,21 @@ type aiLevel struct {
 
 // aiLevels are the choices. The first is the usual one: a slot's level is an
 // index into these, and 0 where nobody chose.
-var aiLevels = []aiLevel{{"Normal AI", 1}, {"Easy AI", 0.5}, {"Hard AI", 1.5}, {"Extreme AI", 2.2}}
+var aiLevels = []aiLevel{
+	{"Normal AI", 1},
+	{"Easy AI", 0.5},
+	{"Hard AI", 1.5},
+	{"Extreme AI", 2.2},
+}
+
+// text is l as the setup screen lists it: with what sets it apart, since a computer that
+// simply has more is taken for one that cheats.
+func (l aiLevel) text() string {
+	if l.income == 1 {
+		return l.name
+	}
+	return fmt.Sprintf("%s (%gx income)", l.name, l.income)
+}
 
 // levelOrder is the order the lists show them in.
 var levelOrder = []uint8{1, 0, 2, 3}
