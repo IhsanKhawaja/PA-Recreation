@@ -72,15 +72,19 @@ func arc(a, b mathx.Vec3) float64 { return a.AngleTo(b) }
 // Determinism: the open set is ordered by (f, cell index), neighbors are
 // visited in sorted order, and a cell's parent only changes on a strictly
 // shorter g, so equal-cost alternatives always resolve the same way.
-func (m *Mesh) astar(s *search, g *layerGraph, start, goal int32) []int32 {
+//
+// With reach above 0 any cell within that angle of goal will do: the chain ends at
+// the one with the shortest way, and one of them must be in start's component.
+func (m *Mesh) astar(s *search, g *layerGraph, start, goal int32, reach float64) []int32 {
 	if start == goal {
 		return []int32{start}
 	}
 	s.reset()
 	s.aim(goal)
+	left := func(c int32) float64 { return max(0, s.toGoal(m, c)-reach) }
 
 	s.stamp[start], s.g[start], s.parent[start] = s.gen, 0, -1
-	s.open.push(node{f: s.toGoal(m, start), cell: start})
+	s.open.push(node{f: left(start), cell: start})
 
 	for len(s.open) > 0 {
 		cur := s.open.pop()
@@ -89,7 +93,8 @@ func (m *Mesh) astar(s *search, g *layerGraph, start, goal int32) []int32 {
 			continue // stale duplicate entry
 		}
 		s.closed[c] = s.gen
-		if c == goal {
+		if c == goal || reach > 0 && s.toGoal(m, c) <= reach {
+			goal = c
 			break
 		}
 		steps := m.steps[m.first[c]:]
@@ -106,7 +111,7 @@ func (m *Mesh) astar(s *search, g *layerGraph, start, goal int32) []int32 {
 				continue
 			}
 			s.stamp[nb], s.g[nb], s.parent[nb] = s.gen, ng, c
-			s.open.push(node{f: ng + s.toGoal(m, nb), cell: nb})
+			s.open.push(node{f: ng + left(nb), cell: nb})
 		}
 	}
 	if s.closed[goal] != s.gen {

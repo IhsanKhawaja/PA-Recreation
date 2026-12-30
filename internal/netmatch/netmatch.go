@@ -61,7 +61,7 @@ func Again(players []netplay.Player, cfg sim.Config, stage func(*sim.World) ai.S
 	var ais []*ai.Player
 	for _, p := range players {
 		if p.AI {
-			ais = append(ais, ai.New(p.ID, g.Terrain[0])) // the home planet
+			ais = append(ais, ai.New(p.ID, g.Terrain[0]).ForIncomes(cfg.Income)) // the home planet
 		}
 	}
 	if len(ais) > 0 {

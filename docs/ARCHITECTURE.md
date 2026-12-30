@@ -307,6 +307,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   cell and naval never a land cell; land units also never enter a cliff cell (T2: `passableStep` asks `Body.Nav.Passable`). A blocked unit slides along the boundary (sliding counts as blocked).
   After 0.5 s blocked it replans from where it is (at most 3 times per order), and after 2 s it gives up.
   Bookkeeping is in the unexported `Unit.move`, which `Hash()` includes (`moveState.hashInto`).
+- **Armies on the move** (`march.go`, `nav/lanes.go`): the units one command, or a run of commands of one gesture (a formation line),
+  sends off are an army (`Order.March`). `muster` ranks them left to right by where they stand (`Order.Side`), and `nav.Lane` moves each one's
+  waypoints out from the corners by up to `Order.Lanes` cells (at most 5), as far as the ground is open and the waypoint still sees its neighbors, so an army
+  takes a corner or a ramp side by side. On an attack-move with a `Pace` (`Command.Pace`; the client sends the slowest unit's speed, unless Control is held) `updateMarch`
+  sorts each army by the way left every tick. Who is more than `marchSpread` × the radius of the army's packed disc ahead of its 80% mark slows down
+  and stops (`Unit.ahead`), out of narrow places first (`tight`), for 60 s + 0.5 s per unit at most. Nobody waits while one of the army fights. The AI
+  sends no pace: its waves gather at stops of their own (`ai/march.go`).
+- **Where new units wait** (`rally.go`): a new unit's order goes to a free spot of its own: around the rally point in a sunflower pattern, or, without one, in rows in front of
+  the factory with a way out in the middle. Places count as taken by who stands there or is on a move there, as far as the owner can see.
+- **Approaches** (`Order.Within`, `nav.FindPathNear`): a builder's, healer's or special weapon's way to its work ends at the cell in reach that is the shortest walk away, not at
+  the thing itself, so nobody walks round a ledge to what is right above it.
 - **Separation** (`avoidance.go`, Lane A, runs at the end of `updateMovement`): units on the same body
   and layer push apart by def `Radius` (air only meets air). The neighbor search is a uniform 3D grid
   with cell size = 2 × the largest radius. Each entry has a packed `uint64` key (body|layer|x|y|z) and
@@ -1487,7 +1498,7 @@ at home, and sticks to that one unless another is much more in need.
 ### Levels of the computer players (`client/levels.go`)
 
 A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
-AI is the same at every level. Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one.
+AI is the same at every level but the easy one (income below 1, `ai/level.go`): its factories stand for 8 to 15 s between two units, as in Titans, and its waves are half as big. Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one.
 
 ### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
 

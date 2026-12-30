@@ -268,13 +268,13 @@ func TestRallyPointGivesSpawnedUnitsAMoveOrder(t *testing.T) {
 		t.Fatalf("raider stopped %.1f from the rally point", d)
 	}
 
-	// Clearing the rally point: the next unit stays put.
+	// Clearing the rally point: the next unit only steps out of the exit.
 	setRally(w, f, mathx.Vec3{})
 	queue(w, f, defs.BotRaider, 1, false)
 	if !stepUntil(w, 60*TickRate, func() bool { return len(structuresOf(w, defs.BotRaider)) == 2 }) {
 		t.Fatal("second raider not produced")
 	}
-	if r2 := structuresOf(w, defs.BotRaider)[1]; len(r2.Orders) != 0 {
+	if r2 := structuresOf(w, defs.BotRaider)[1]; len(r2.Orders) != 1 || surfaceDist(b, r2.Orders[0].Pos, f.Pos) > f.Def.Radius+40 {
 		t.Fatalf("unit from a factory without rally got orders: %+v", r2.Orders)
 	}
 }

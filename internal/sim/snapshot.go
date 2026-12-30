@@ -450,6 +450,14 @@ func (w *World) Hash() uint64 {
 			if o.Pace > 0 {
 				f64(o.Pace)
 			}
+			if o.Within > 0 {
+				f64(o.Within)
+			}
+			if o.March != 0 {
+				u64(o.March)
+				f64(o.Side)
+				u64(uint64(o.Lanes))
+			}
 			face(o.Facing)
 		}
 		if u.fire != 0 || u.combat.provoked != 0 {

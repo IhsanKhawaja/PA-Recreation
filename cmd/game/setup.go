@@ -98,7 +98,7 @@ func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.Te
 	if home, ok := homeTerrain(terrain); useAI && ok && len(world.Players) >= 2 {
 		var ais []*ai.Player
 		for _, p := range world.Players[1:] {
-			ais = append(ais, ai.New(p.ID, home))
+			ais = append(ais, ai.New(p.ID, home).ForIncomes(cfg.Income))
 		}
 		game = ai.NewDriver(world, ais...)
 	} else if zones := world.Snapshot().Landing.Zones; len(zones) > 1 { // G12: nobody chooses for the others

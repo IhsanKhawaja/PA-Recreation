@@ -179,7 +179,7 @@ func (w *World) runRepair(u *Unit, walking bool) {
 			t = w.Unit(o.Target)
 		}
 		o.Leg++
-		u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: t.Pos, Group: 1, Approach: true})
+		u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: t.Pos, Group: 1, Approach: true, Within: within(u.Def.BuildRange + t.Def.Radius)})
 		u.move, u.combat.repath = moveState{}, ChaseRepath
 	}
 }

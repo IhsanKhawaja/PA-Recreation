@@ -138,6 +138,11 @@ func (w *World) updateSpecial(u *Unit) bool {
 		to = w.groundAt(u.Body, to)
 	}
 	if u.rangePos().Sub(to).Len() > reach {
+		if n := w.inTheWay(u, wp, to); n != nil {
+			t, reach, to = n, wp.Range+n.Def.Radius, n.rangePos()
+		}
+	}
+	if u.rangePos().Sub(to).Len() > reach {
 		switch {
 		case walking:
 			if c.repath == 0 && u.Orders[0].Pos.Sub(to).Len() > wp.Range/2 {
@@ -146,7 +151,7 @@ func (w *World) updateSpecial(u *Unit) bool {
 		case u.Def.Speed <= 0 || c.tried && u.Pos.Sub(c.chaseFrom).Len() < 1:
 			u.dropSpecial() // it can't get any closer
 		default:
-			u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: to, Group: 1, Approach: true})
+			u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: to, Group: 1, Approach: true, Within: within(reach)})
 			u.move, c.repath, c.tried, c.chaseFrom = moveState{}, ChaseRepath, true, u.Pos
 		}
 		return false
@@ -177,6 +182,31 @@ func (w *World) updateSpecial(u *Unit) bool {
 	c.special = reloadTicks(wp.Reload)
 	u.dropSpecial()
 	return true
+}
+
+// wayBlocked is how many armed enemy units in range of u's special weapon make a
+// crowd that it doesn't walk into.
+const wayBlocked = 5
+
+// inTheWay is who gets u's special shot at a point out of range when a crowd of
+// enemies is in range already: the one of them nearest to that point, nil if
+// there is no crowd. Walking on would take u right through them.
+func (w *World) inTheWay(u *Unit, wp *defs.Weapon, to mathx.Vec3) *Unit {
+	n, least := 0, 0.0
+	var best *Unit
+	for _, t := range w.Units {
+		if t.Def.Speed <= 0 || !canHit(u, wp, t) || !threat(u, t) || !reaches(u, wp, t) || !w.unitVisibleTo(u.Owner, t) {
+			continue
+		}
+		n++
+		if d := t.rangePos().Sub(to).LenSq(); best == nil || d < least {
+			best, least = t, d
+		}
+	}
+	if n < wayBlocked {
+		return nil
+	}
+	return best
 }
 
 // groundAt is the point on body's surface (ground or sea) below p.

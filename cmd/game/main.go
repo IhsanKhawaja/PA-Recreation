@@ -366,7 +366,7 @@ func bothAI(w *sim.World, terrain []protocol.TerrainData) client.Sim {
 	}
 	var ais []*ai.Player
 	for _, p := range w.Players {
-		ais = append(ais, ai.New(p.ID, home))
+		ais = append(ais, ai.New(p.ID, home).ForIncomes(w.Config().Income))
 	}
 	return ai.NewDriver(w, ais...)
 }
