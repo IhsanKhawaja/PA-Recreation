@@ -114,7 +114,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click a teleporter, or another body, with land units selected | Send them through |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
 | Right click on another body with landers selected | Send them there (Tab to that body first) |
-| A, then left or right click | Attack-move |
+| A, then left or right click | Attack-move: the army keeps together, its front waits for the rest until it meets somebody (with Ctrl or Command each as fast as it can) |
 | A, then left-press and drag | Destroy everything in the circle that you know of, each unit starting with what is closest to it |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
