@@ -252,6 +252,7 @@ type App struct {
 	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
 	iconMode   bool        // I1: zoomed out far enough that units draw as icons
 	input      inputState  // selection, drag box, attack-move mode
+	overFor    float64     // seconds since the match ended, or did for this player (gameover.go)
 	marks      bookmarks   // unit groups and camera spots (bookmarks.go)
 	kept       keptHeight  // bookmarks.go
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
@@ -508,6 +509,9 @@ func (a *App) Run() {
 			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt
+		if !paused {
+			a.noteOver(frame)
+		}
 
 		if a.menuOn() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})

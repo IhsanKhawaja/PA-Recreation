@@ -8,6 +8,7 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // gameOverBanner is what the game-over overlay shows for one player.
@@ -140,16 +141,40 @@ func (in *inputState) enterSpectator() {
 	in.solid = in.solid[:0]
 }
 
+// overWait is how many seconds the end of a match can be watched, the last
+// commander going up above all, before its panel covers it.
+const overWait = 4.0
+
+// noteOver counts them.
+func (a *App) noteOver(dt float64) {
+	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
+		a.overFor = 0
+		return
+	}
+	a.overFor += dt
+}
+
+// overShown reports whether the panel is there.
+func (a *App) overShown() bool {
+	return a.overFor >= overWait || a.cfg.ScreenshotPath != "" && a.cfg.RecordDir == ""
+}
+
 // drawGameOver draws the game-over overlay for the local player on top of
 // everything else. Enter restarts when Config.Restart is set; Esc opens the
 // pause menu.
 func (a *App) drawGameOver() {
 	b, ok := gameOverFor(a.curr, localPlayer)
-	if !ok {
+	if !ok || !a.overShown() {
 		return
 	}
 	sw, sh := rl.GetScreenWidth(), rl.GetScreenHeight()
-	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, 120))
+	in := (a.overFor - overWait) / hudInTime
+	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, uint8(120*mathx.Clamp(in, 0, 1))))
+	a.comingIn(in, 0, -700, func() { a.drawVerdict(b, sw, sh) })
+}
+
+// drawVerdict draws its panel.
+func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	const bandH = int32(gameOverBandH)
 	bandY := int32(sh)/2 - bandH/2
 	armorPlate(boxAt(-20, float64(bandY), float64(sw)+40, float64(bandH)), shapeCut, paintDark, 10, 30, rl.White)

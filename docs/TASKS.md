@@ -40,8 +40,21 @@
 - [x] F is idle fabricators everywhere: factories queue theirs with C, and the Flak Cannon is click only.
 - [x] 👁 Zooming in goes to the ground under the mouse.
   - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
-  - [ ] The rest of that playtest: Shift + number adds to a group in StarCraft and here overwrites a camera spot, Ctrl + 4 on a Mac, a click on a unit's
-    picture, no key for hold position, no minimap.
+  - [ ] The rest of that playtest: no minimap.
+
+## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
+- [x] 👁 Shift + number adds to the group; Shift + Alt + number saves the view. On a Mac groups are Command + number (Control is macOS's own).
+- [x] 👁 Tab goes through the selected kinds, and a click on the only kind's picture goes there.
+- [x] 🔒 H holds the position (`CmdHold`). Its button comes with the minimap's panel.
+- [x] The edges of the screen move the view half as fast, and it no longer turns on drags.
+- [x] 👁 A big army's orders are a few lines. The unit cannon says when it fires, and its barrel can be clicked.
+- [x] A build order goes to all selected builders who can build it.
+- [x] What a player's own missile destroys is gone from the map at once.
+- [x] 👁 Units press the wrecks they stand on into the ground.
+- [x] 👁 Warnings of armed satellites and armies on their way; a hint before building on a metal spot out of sight.
+- [x] 👁 The end of a match can be watched for 4 seconds before the panel comes.
+- [x] The release run compares only the battle's picture, and tries Apple silicon only when asked to.
+  - [ ] Follow-up: all of the keys are untried on a real Mac or Windows keyboard, and the thresholds of the warnings in a real match.
 
 ## Moving and fairness (Ihsan, 2026-12-29: "fix whatever needs fixing")
 - [x] 👁 Armies on an attack-move keep together and go side by side around corners and up ramps (`sim/march.go`, `nav/lanes.go`).

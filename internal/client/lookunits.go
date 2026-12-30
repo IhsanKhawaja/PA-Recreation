@@ -400,6 +400,10 @@ func (r *lookRenderer) stance(u *lookUnit, v *unitView, pose *animPose, px float
 	return &r.legs
 }
 
+// wreckSoot is how burnt a wreck is, where 1 is a unit without any health left:
+// black all over, so that it can't be taken for one that still fights.
+const wreckSoot = 1.45
+
 // queue adds v to this frame's instances. It reports false for a def with no
 // detailed model.
 func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.Vec3, screenH float64) bool {
@@ -423,6 +427,9 @@ func (r *lookRenderer) queue(v *unitView, pose *animPose, wreck bool, cam mathx.
 	hurt := float32(0)
 	if v.state.Built >= 1 && v.state.MaxHealth > 0 {
 		hurt = float32(1 - mathx.Clamp(v.state.Health/v.state.MaxHealth, 0, 1))
+	}
+	if wreck {
+		hurt = wreckSoot
 	}
 	seed := float32(unitPhase(v.state.ID))
 	st := r.stance(u, v, pose, px, wreck)

@@ -156,8 +156,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   and owns the unit. Move/AttackMove go to mobile units on the same body. Attack must target an
   enemy. Build must be in the unit's `Builds` and pass `placement()` (the order stores the snapped site, and `Command.Facing` laid along the ground there, `placement.Facing`). Where only an enemy
   structure is in the way that the player has never seen, the order stands: refusing it would give the enemy away. The builder drops it
-  as soon as its side sees the structure, and the client says why (`siteTaken` in `alerts.go`). Queue/Cancel
-  apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. Stop clears
+  as soon as its side sees the structure, and the client says why (`siteTaken` in `alerts.go`); before the click `spotDoubt` says when a metal
+  spot is out of sight or has a radar contact on it. Queue/Cancel
+  apply to structures that build the def. `Append` queues the order, otherwise it replaces the list. `CmdHold` clears the orders and sets
+  `Unit.hold` until the next one: such a unit fights only what is in its reach, never goes after it and isn't called to help. Stop clears
   orders but not a factory queue. `CmdQueueUnit` always appends to the back of the factory queue and ignores
   `Append` (the usual RTS behavior; decided in T10, so `Append=false` does *not* replace the queue). `CmdAssist`
   (T10) goes to mobile builders and targets an own structure on the same body: unfinished → an `OrderBuild` with
@@ -230,6 +232,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   runs at the end of every `updateVision`: visible enemy structures are upserted (LastSeen = visTick), then
   entries whose cell is visible but which were not refreshed are dropped (the structure is gone). Entries
   with LastSeen != visTick are the ghosts `SnapshotFor` sends; viewer 0 gets none. Hashed (`hashGhosts`).
+  Whoever destroys a structure out of sight (a nuke, a siege gun) knows that it is gone: `removeDead` calls `forgetGhost` for the killer's team.
   The client draws them in `internal/client/ghosts.go` (holoBatch per owner, faded team color, hover info,
   right-click = attack-move to the spot); the AI's `waveTarget` falls back to the nearest ghost.
   `updateVision` runs at tick 0 (`New`) and after every `Step` that leaves `Tick` a multiple of
@@ -272,8 +275,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   energy and takes the metal, which is income of the next tick (`Player.reclaimed`). A builder takes no more than
   the metal storage has room for (`Player.reclaimRoom`), and waits while there is none. Each team knows a wreck as it last saw it (`Wreck.seen`, updated with the vision grids).
   `Snapshot.Wrecks` is one list per viewer, made anew when something changes and **shared between snapshots**, so
-  thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt and
-  fallen (`client/wrecks.go`). The AI's idle builders salvage near them (`ai/salvage.go`).
+  thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt black and
+  fallen (`client/wrecks.go`), and presses those that a unit stands on into the ground (`client/wreckpress.go`), so that the living stand out
+  from the dead. That is only a picture: the sim's wreck stays as it is. The AI's idle builders salvage near them (`ai/salvage.go`).
 - **Thrown units and mines** (`throw.go`): a projectile with a `Cargo` hits nothing and becomes a unit where it lands (`landThrown`,
   after `updateProjectiles`). The unit cannon (`Def.Holds`) keeps finished units in `Unit.stock`, turns its barrel (`Unit.barrel`, `UnitState.Aim`) to its rally point and throws them there from its muzzle;
   for another body the shot flies the IPBM's three legs (`across.go`). A mine (`Def.Hidden`) is no obstacle, on nobody's radar, and
@@ -985,6 +989,10 @@ shows does not send it there again.
 Both go to the unit the alert is about, if it is alive and in sight, and leave the selection alone. An alert from between two planets
 opens the solar-system view.
 
+**Warnings (`warnings.go`)** are alerts of what is still on its way: an armed satellite within `orbitMargin` of having something of the player's in range, and
+`armyLeast` or more armed enemies in one crowd within `armyNear` of a building or the commander, seen or on the radar. The same army is news again when it
+has grown by `armyMore`, or after a minute.
+
 **Jumps (`jumpTo`)** to alerts, groups, the commander and idle fabricators keep the camera's height above the ground (`eyeHeight`), not
 its distance from the planet's middle: hills, the sea and another planet's size would change the first. What a jump couldn't reach (a
 moon's view ends sooner) is remembered until somebody zooms (`keptHeight`). From the solar-system view the planet comes up as after zooming in.
@@ -1173,6 +1181,9 @@ V2 order markers and V3 holograms are meant to reuse them.
   = 4 units apart, at most 256 samples) and projects each with `projectPoint`, so lines hug the terrain and
   never cut through the planet. `decalBatch.arc(surf, origin, from, to, width, col)` turns that into a
   ribbon in the same batch as the rings: reusable for any surface line (V3's build chain).
+- **A crowd's orders (`ordercrowd.go`):** from `orderCrowd` (12) units with lines on, those that start near each other and go to about the same
+  place share one line, near markers of one color are one, and fights that units picked themselves are left out. So 500 units give a few
+  lines instead of a fan over the whole field.
 - `orderLinesShown` applies `Settings.Gameplay.OrderLines`: "on" = all own units, "selected" (default) =
   the selection, "off" = none. Every chain goes into one `decalBatch` per frame. Identical markers and
   lines (a group moved together shares its destinations and waypoint-to-waypoint legs) are drawn once
@@ -1215,12 +1226,13 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   (`newIconSet`, after the unit renderer): each def's V5 model, in the local player's team color,
   through the normal instanced renderer into a 128 px render texture with an orthographic camera
   fitted to the model's bounds (`iconCamera`), mipmapped and drawn scaled down. Click = narrow the
-  selection to that def; shift+click or right-click = remove that def. The panel counts as UI for
+  selection to that def, or with one def go there; shift+click or right-click = remove that def. **Tab** (`kinds.go`) lights the
+  picture of one kind after the other (`inputState.kind`) and opens its build menu or factory panel, as StarCraft's subgroups; orders still go to all. The panel counts as UI for
   clicks (no box select or orders through it).
 - **Build menu** (bottom-left, U2): shown whenever the selection holds a builder, hidden otherwise.
-  With two or more builder types it has a tab strip. The last clicked type is remembered (`buildTab`)
-  and falls back to the first tab when that type leaves the selection. A build order from a tab goes
-  to that tab's builders only (`tabBuilders`). Factories are not builders here: they keep the factory
+  With two or more builder types it has a tab strip. The type shown is `inputState.kind`
+  and falls back to the first tab when that type leaves the selection. A build order goes to every
+  selected builder that can build it (`buildersOf`), whichever tab shows. Factories are not builders here: they keep the factory
   panel. Picking a structure starts placement.
 - **Placement:** `placeEnv.place` does two client-side snaps, then calls `placement.Check` (T12), the
   same rules the sim applies:
@@ -1238,7 +1250,7 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
   `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
   controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
-- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
+- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) Shift adds to it) and camera spots (Shift + Alt
   saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
   hear of them, and `swapGame` and `restart` clear them.
 - **An armed order given with Shift** stays armed until Shift comes up (`inputState.orderGiven`, `shiftUp`).
@@ -1285,7 +1297,8 @@ and hold still on ticks where the sway would leave their terrain.
 **Game over / spectating (`gameover.go`).** Once `Snapshot.GameOver` is set (or the local player is
 eliminated while others fight on), `handleInput` hands over to `spectatorInput`: the selection, build
 menu, placement ghost, factory panel and attack-move are cleared, no commands are queued, and only
-Esc (pause menu, since U1) and Enter (restart, the `ActConfirm` action) do anything. The camera still works. Restart is **Enter**, not a letter:
+Esc (pause menu, since U1) and Enter (restart, the `ActConfirm` action) do anything. The camera still works. The panel and Enter wait
+`overWait` (4 s, `overShown`), so that the commander's explosion can be seen. Restart is **Enter**, not a letter:
 letters are reserved for hotkeys and R is the factories' raider key. `Config.Restart` (set by
 `cmd/game` to a fresh `newGame` with the same seed and AI) supplies the new Sim; `App.restart` resets all
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
@@ -1344,6 +1357,9 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
 zooms, speed scales with altitude. Zooming in slides the camera toward the ground under the mouse by the share of the height that it
 loses (`zoomToward`), so that spot stays about under the mouse and ends in the middle; it can't be held exactly, because the view tilts
 on the way down. Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
+Moves on a sphere turn the view a little with every loop. `heading` (`camheading.go`) remembers where up pointed on the ground and takes that turn out
+again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges (`edgePan`) go half
+as fast as the arrows, start gently and have a top speed.
 **Letter keys are never camera controls.**
 - **Middle-drag** (`camdrag.go`) holds a spot of ground (`planetGrab`) and turns the camera about the planet's center until that spot
   is under the cursor again, so it is exact at every zoom. Of all such turns it takes the one that doesn't roll the view, but near the
@@ -1356,7 +1372,7 @@ on the way down. Zooming out, and in beside the planet, stays over the middle, a
 - The system view draws the seas too, so its near clip plane moves out with the distance to the nearest body (`systemNear`): with a
   fixed one the sea bed would show through.
 - **Focus body (T7a):** `App.focus` starts on the body of the local player's first unit (`Config.Focus` /
-  `-focus N` overrides it). **Tab** cycles through the snapshot's bodies; Tab was unused, letters are hotkeys and the arrows are the camera.
+  `-focus N` overrides it). **Ctrl + Tab** cycles through the snapshot's bodies, and Tab alone does while no more than one kind of unit is selected.
   `Orbit` is a trackball that crosses the poles upside down. Matches start with north up (`startView`); F1 is `App.resetView`.
   The camera target follows the focused body's interpolated position every frame. `OrbitCamera.Reframe` keeps the
   distance as a ratio of the body radius and resets the zoom limits.

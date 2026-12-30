@@ -53,6 +53,19 @@ const maxTwist = 50 * math.Pi / 180
 // One on legs turns what is above them.
 func (m *model) twists() bool { return m.rig[grpBarrel].used && !m.rig[grpTurret].used }
 
+// barrelBall is a ball around the upper half of a unit cannon's barrel, which stands
+// out of the one that the whole of it is clicked by. False for everything else.
+func (v *unitView) barrelBall() (at mathx.Vec3, r float64, ok bool) {
+	if v.info.Holds == 0 || v.state.Built < 1 {
+		return mathx.Vec3{}, 0, false
+	}
+	dir := v.aim
+	if dir == (mathx.Vec3{}) {
+		dir = v.xform.Z.Norm().Scale(math.Cos(defs.CannonRaised)).Add(v.up.Scale(math.Sin(defs.CannonRaised)))
+	}
+	return v.ground.Add(v.up.Scale(defs.CannonPivot)).Add(dir.Scale(0.75 * defs.CannonBarrel)), 0.4 * defs.CannonBarrel, true
+}
+
 // aimDrawn is the world direction that u's gun points in as drawn: along its
 // Aim, bent like the path of its shots where aircraft are drawn lower than they
 // fly (lowair.go).

@@ -79,6 +79,33 @@ func factoryHeader(name string, factories, queued int, fronts []factoryFront, re
 	)
 }
 
+// cannonHeader is the same for unit cannons, which say how they fire: aboard of room
+// units wait in them, and firing is whether they have somewhere to throw them.
+func cannonHeader(name string, cannons, queued, aboard, room int, waiting, firing bool) []string {
+	lines := []string{fmt.Sprintf("%s x%d  queue %d", name, cannons, queued)}
+	switch {
+	case waiting:
+		lines = append(lines, "waiting for construction")
+	case firing:
+		lines = append(lines, "firing them one by one as they are made", "right-click it to hold them for a salvo")
+	case aboard >= room:
+		lines = append(lines, fmt.Sprintf("full: %d of %d aboard", aboard, room), "right-click the ground to fire them there")
+	default:
+		lines = append(lines, fmt.Sprintf("holding %d of %d for a salvo", aboard, room), "right-click the ground to fire them there")
+	}
+	return append(lines, "click/key +1  shift +5  right-click -1")
+}
+
+// onlyCannons reports whether sel is unit cannons and nothing else.
+func onlyCannons(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	n, other := 0, false
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		n++
+		other = other || catalog[u.Def].Holds == 0
+	})
+	return n > 0 && !other
+}
+
 // progressSeg is one factory's slice of a panel row's progress bar.
 type progressSeg struct {
 	x0, x1 float64

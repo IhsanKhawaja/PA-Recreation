@@ -107,13 +107,13 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click | Move, all at the pace of the slowest (with Ctrl or Command each as fast as it can); on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right-drag with units selected | Draw a line: on release the units spread out evenly along it, in several rows if they are too many for one. With A pressed first they attack-move there, with Shift it is queued. Left click or Esc takes the line back |
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
-| Scroll in with the cursor on a planet or moon | Go there and orbit it, from the solar-system view and from another planet. In the solar-system view with the cursor on nothing: the body nearest the middle (Tab also cycles bodies) |
+| Scroll in with the cursor on a planet or moon | Go there and orbit it, from the solar-system view and from another planet. In the solar-system view with the cursor on nothing: the body nearest the middle (Ctrl + Tab also cycles bodies) |
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
 | Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. In the solar-system view it pulls the view along |
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
 | Right click a teleporter, or another body, with land units selected | Send them through |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
-| Right click on another body with landers selected | Send them there (Tab to that body first) |
+| Right click on another body with landers selected | Send them there (Ctrl + Tab to that body first) |
 | A, then left or right click | Attack-move: the army keeps together, its front waits for the rest until it meets somebody (with Ctrl or Command each as fast as it can) |
 | A, then left-press and drag | Destroy everything in the circle that you know of, each unit starting with what is closest to it |
 | Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
@@ -128,22 +128,27 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Period, or the fire button | Fire at will, return fire (only for a while after a hit), or hold fire. What they are ordered to attack they attack anyway |
 | Semicolon, or the power button | Switch fabricators, factories, radars, jammers and teleporters off, so that they use no metal or energy, and on again |
 | S | Stop |
+| H | Hold position: they stay where they are and shoot only what comes within reach, until their next order. For everything that has no H of its own in the build menu or a factory's panel |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
-| Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
+| Select a builder | The build menu opens by itself (one tab per builder type, and all selected builders who can build it go there; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; extractors take the metal spots along the way. Right click or Esc takes the drag back |
 | Letter keys with a factory selected | Queue units (shown in the factory panel; C is its fabricator); with Shift five |
 | Ctrl or Command + click or letter, with factories selected | That unit is next, and doesn't go round when the queue repeats |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
-| Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it |
+| Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it. On a Mac use Command: macOS keeps Control + number for its desktops |
+| Shift + 1 to 0 | Add the selection to that group |
 | 1 to 0 | Select that group. Twice in a row: the camera goes there too, to where most of it is |
 | F | Select the idle fabricators on the screen, whatever is selected. With none there: all of them, and the camera goes to the first |
+| Tab, with units of several kinds selected | Go on to the next kind: its picture lights up, and its build menu or factory panel opens. Shift + Tab goes back |
+| Tab otherwise, or Ctrl or Command + Tab | Go to the next planet or moon |
+| Click a unit's picture at the bottom | Select only that kind; with one kind selected the camera goes there |
 | Alt + C (Option on a Mac) | Select your commander; once more goes there |
 | Shift + F1, F2 | Select all factories, or the idle ones |
 | Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
-| Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
+| Shift + Alt + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
 | F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
-| Arrow keys | Move the view: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, and F1 or a saved spot brings it back |
+| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and F1 or a saved spot brings it back |
 | Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
@@ -153,7 +158,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Esc | Cancel placement / move / attack-move / patrol, then deselect; with nothing selected open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
-Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, Backspace,
+Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, H, Backspace,
 Delete, Enter, Tab, F1, Space, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low

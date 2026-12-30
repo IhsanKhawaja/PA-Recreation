@@ -180,6 +180,11 @@ func (a *App) pickUnit(origin, dir mathx.Vec3) (int, float64) {
 		if t, ok := geo.RaySphere(origin, dir, v.center, pickRadius(v)); ok && (best < 0 || t < bestT) {
 			best, bestT = i, t
 		}
+		if at, r, ok := v.barrelBall(); ok {
+			if t, ok := geo.RaySphere(origin, dir, at, r); ok && (best < 0 || t < bestT) {
+				best, bestT = i, t
+			}
+		}
 	}
 	if best >= 0 {
 		best = a.upgradeOf(best)

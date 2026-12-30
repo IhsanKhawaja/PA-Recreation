@@ -30,3 +30,7 @@ delete the row. Agents: add a row whenever you guess a number.
 | How far an army strings out before its front waits | twice the radius of the disc it fills standing close; at most 60 s + 0.5 s per unit | In Titans only a plain move keeps a group at the slowest one's speed; on an attack each goes at its own, as here with Ctrl. Ours is different on purpose: Ihsan's armies arrived one by one | In game |
 | The Uber Cannon stops for a crowd | 5 armed enemies in range | Ours: Titans' commander walks on into range | In game |
 | Easy computer's waves | half the usual for its income | Only the pause of 8 to 15 s between units is from Titans' files (forum) | https://forums.planetaryannihilation.com/threads/change-the-ai-difficulty-level-names.69485 |
+| Speed of the view at the edge of the screen | half of the arrow keys', at most 0.5 rad/s, full after 0.35 s | The playtest found it far too fast; I found no number for PA's | In game |
+| What makes an army that is announced | 15 armed units within 130 of each other, 320 or nearer to a building or the commander; news again at 1.6 times as many, or after a minute | Neither game says it; both only tell of attacks that have begun | In game |
+| When an armed satellite is announced | once it is 90 or less short of having something of yours in range, at most every 30 s | As above | In game |
+| Time before the end panel | 4 s | Mine: the explosion and its shockwave are over by then | In game |

@@ -52,6 +52,8 @@ type projectedUnit struct {
 	Owner     protocol.PlayerID
 	Screen    screenPt
 	Radius    float64 // projected radius in pixels
+	Barrel    screenPt
+	BarrelR   float64 // a second disc to click, around Barrel (unitView.barrelBall); 0 = none
 	Visible   bool    // on the camera-facing side of its planet and in front of the camera
 	Structure bool    // a structure (DefStructure), not a mobile unit; box select filters on it
 	Support   bool    // a mobile unit that can build (isSupport); box select filters on it (G10)
@@ -77,6 +79,10 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 			p.Screen = project(v.center)
 			edge := project(v.center.Add(cam.Up.Scale(pickRadius(v))))
 			p.Radius = p.Screen.dist(edge)
+			if at, r, ok := v.barrelBall(); ok {
+				p.Barrel = project(at)
+				p.BarrelR = p.Barrel.dist(project(at.Add(cam.Up.Scale(r))))
+			}
 		}
 		out = append(out, p)
 	}
@@ -119,6 +125,9 @@ func pickAt(units []projectedUnit, at screenPt, player protocol.PlayerID) protoc
 		}
 		d := u.Screen.dist(at)
 		if d <= math.Max(u.Radius, minPickRadius) && d < bestD {
+			best, bestD = u.ID, d
+		}
+		if d := u.Barrel.dist(at); d < u.BarrelR && d < bestD {
 			best, bestD = u.ID, d
 		}
 	}
