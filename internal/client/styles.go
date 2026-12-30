@@ -31,7 +31,7 @@ type attackChoice struct {
 const attackUsual = -1
 
 var attackChoices = []attackChoice{
-	{"Up to the level", attackUsual},
+	{"Usual (Easy: after 10 min)", attackUsual},
 	{"Right away", 0},
 	{"After 5 minutes", 5},
 	{"After 10 minutes", 10},
@@ -89,3 +89,19 @@ func (st GameSetup) PlayerStyles() []uint8 { return ofComputers(st, st.StyleOf) 
 
 // FirstAttacks are the ticks before which they don't attack (sim.Config.FirstAttacks).
 func (st GameSetup) FirstAttacks() []uint64 { return ofComputers(st, st.FirstAttackOf) }
+
+// easyLevel is the Easy AI in aiLevels.
+const easyLevel = 1
+
+// greet suggests an easy opponent the first time the setup screen opens, to somebody
+// who has no match on this computer yet.
+func (a *App) greet() {
+	if a.menu.greeted || a.cfg.SettingsPath == "" {
+		return
+	}
+	a.menu.greeted = true
+	if len(savedMatches(a.matchesDir())) == 0 {
+		a.menu.newcomer = true
+		a.menu.setup.Levels[1] = easyLevel
+	}
+}

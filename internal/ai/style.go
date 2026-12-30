@@ -42,6 +42,7 @@ type habits struct {
 	advIncome, titan, silo      float64 // metal per second to spend before it, a titan, missiles
 
 	harass      int                            // metal spots near the enemy a wave looks at before it goes for the commander (rush.go)
+	patience    uint64                         // it attacks nobody before this tick, whatever the match says
 	noAir       uint64                         // no air factory before this tick, unless the enemy has aircraft
 	noSea       uint64                         // the same for a naval factory
 	landAt      int                            // extractors before the second land factory
@@ -73,9 +74,9 @@ var styles = [NumStyles]habits{
 		airfields: noAirfields,
 	},
 	Builder: {
-		fabs: 3, fabEvery: 2, turrets: 5, turretsEarly: true, advTurrets: 4, scrapperEvery: 12,
+		fabs: 3, fabEvery: 2, turrets: 4, turretsEarly: true, advTurrets: 4, scrapperEvery: 12,
 		firstWave: 4000, waveStep: 1500, waveCap: 5000, waveIncome: 120, waveWait: 600 * 20, hold: 2, easyTimes: 2,
-		advExtractors: 8, advFactories: 2, advIncome: 90, titan: 180, silo: 150,
+		advExtractors: advExtractors, advFactories: advFactories, advIncome: 125, titan: 200, silo: 150, patience: 8 * 1200,
 		airfields: noAirfields,
 	},
 	Flyer: {
@@ -105,7 +106,7 @@ func (p *Player) Playing(styles []uint8, firstAttacks []uint64) *Player {
 
 // quiet reports whether it is too early for p to attack anybody. It defends itself,
 // builds and looks around all the same.
-func (p *Player) quiet() bool { return p.tick < p.firstAttack }
+func (p *Player) quiet() bool { return p.tick < max(p.firstAttack, p.how().patience) }
 
 // earlyTurrets is how many laser towers p wants right now: one for every three
 // extractors, if they are its habit.

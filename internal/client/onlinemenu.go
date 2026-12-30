@@ -513,6 +513,11 @@ func (a *App) drawLobby(sw, sh int32) {
 		}
 		r, tr := u.slots[i].R, u.teams[i].R
 		text(fitText(name, wFontPx, int32(tr.X-lay.right)-110), lay.right+40, y+13, nameCol)
+		if host && u.computer(st, i) {
+			drawDropdown(&u.styles[i], u.focus.Cur == suStyle1+i)
+		} else if sl.Kind == netplay.SlotAI {
+			plain(u.styles[i].R, aiStyles[st.Styles[i]].name, lightDim)
+		}
 		if i > 0 && sl.Kind == netplay.SlotPlayer {
 			ping := fmt.Sprintf("%d ms", sl.Ping)
 			drawText(ping, int32(tr.X)-10-measureText(ping, 18), int32(y)+15, 18, lightDim)

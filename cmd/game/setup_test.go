@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -42,6 +43,15 @@ func TestSetupConfig(t *testing.T) {
 			s.Teams = [client.MaxSlots]uint8{1, 1, 2, 2}
 		}, func(c *sim.Config) { c.Players, c.Teams = 3, []uint8{1, 1, 2} }},
 		{"a hard AI", func(s *client.GameSetup) { s.Levels[1] = 2 }, func(c *sim.Config) { c.Income = []float64{1, 1.5} }},
+		{"an easy AI waits", func(s *client.GameSetup) { s.Levels[1] = 1 }, func(c *sim.Config) {
+			c.Income, c.FirstAttacks = []float64{1, 0.5}, []uint64{0, 12000}
+		}},
+		{"an easy AI, right away", func(s *client.GameSetup) { s.Levels[1], s.Attack = 1, 1 }, func(c *sim.Config) { c.Income = []float64{1, 0.5} }},
+		{"after 5 minutes", func(s *client.GameSetup) { s.Attack = 2 }, func(c *sim.Config) { c.FirstAttacks = []uint64{0, 6000} }},
+		{"a flyer and a rusher", func(s *client.GameSetup) {
+			s.SetSlot(2, client.SlotAI)
+			s.Styles = [client.MaxSlots]uint8{0, 3, 1, 1}
+		}, func(c *sim.Config) { c.Players, c.Styles = 3, []uint8{0, uint8(ai.Flyer), uint8(ai.Rusher)} }},
 		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},
 		{"double metal", func(s *client.GameSetup) { s.Metal = 1 }, func(c *sim.Config) { c.StartMetal = 3000 }},
 		{"full storage", func(s *client.GameSetup) { s.Metal = 2 }, func(c *sim.Config) { c.StartMetal = 20000 }},
