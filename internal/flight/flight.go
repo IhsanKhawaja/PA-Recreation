@@ -27,6 +27,7 @@ const (
 	along    = 0.5       // how much of the way in is along the orbit there
 	alongMax = 260.0     // from this far away
 	straight = 45.0      // and the last bit goes right there
+	rise     = 0.7       // how steeply what starts below an orbit, an aircraft, climbs up to it
 	swing    = 0.35      // how much it prefers the way planets go around, when the other one is straight above
 )
 
@@ -61,6 +62,16 @@ func Step(pos, dir, aim, center mathx.Vec3, step float64, spheres []Sphere) (at,
 	want = Around(pos, want.Norm(), spheres)
 	dir = turn(dir, want, float64(step*math.Max(bend, bendNear/dist)))
 	dir = Around(pos, dir, spheres)
+	for i := range spheres {
+		// Well inside: an aircraft that starts below the orbit. It climbs there.
+		if rel := pos.Sub(spheres[i].At); rel.Len() < spheres[i].R-step && rel != (mathx.Vec3{}) {
+			up := rel.Norm()
+			if v := dir.Dot(up); v < rise {
+				dir = dir.Add(up.Scale(rise - v)).Norm()
+			}
+			return pos.Add(dir.Scale(step)), dir, false
+		}
+	}
 	return Outside(pos.Add(dir.Scale(step)), spheres), dir, false
 }
 

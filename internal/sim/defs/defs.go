@@ -928,6 +928,7 @@ var All = []Def{
 		ID: AdvAirFighter, Name: "Falcon", Advanced: true, Kind: unit, Layer: air,
 		Chassis: protocol.ChassisCone, Hotkey: "m",
 		Radius: 5, MaxHealth: 240, Speed: 80, TurnRate: turnStd, ArriveDist: arriveStd, CruiseAltitude: airCruise, Cost: cost(820, 0),
+		CanTransfer: true, TransferSpeed: transferStd, // the one aircraft in PA that does
 		Weapon:       Weapon{Damage: 135, Range: 120, Reload: 0.3, ProjectileSpeed: 0, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.2, Forward: 5.05, Side: 1.8}},
 		SightRange:   156,
 		VisionRadius: 150,
@@ -1977,7 +1978,7 @@ func checkStats(d *Def, w *Weapon) error {
 	return nil
 }
 
-// checkTransfer: only orbital units can transfer, they need a positive
+// checkTransfer: only orbital units and aircraft can transfer, they need a positive
 // TransferSpeed, and LandsAs (if set) must be an existing mobile unit that is
 // not itself a transfer unit. Defs that cannot transfer carry no transfer stats.
 func checkTransfer(d *Def) error {
@@ -1987,8 +1988,8 @@ func checkTransfer(d *Def) error {
 		}
 		return nil
 	}
-	if d.Kind != protocol.DefUnit || d.Layer != protocol.LayerOrbital {
-		return fmt.Errorf("%s: only orbital units can transfer", d.ID)
+	if d.Kind != protocol.DefUnit || d.Layer != protocol.LayerOrbital && d.Layer != protocol.LayerAir {
+		return fmt.Errorf("%s: only orbital units and aircraft can transfer", d.ID)
 	}
 	if d.TransferSpeed <= 0 {
 		return fmt.Errorf("%s: transfer speed must be positive", d.ID)

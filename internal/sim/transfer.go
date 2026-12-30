@@ -19,8 +19,9 @@ import (
 // into the other orbit along that. While in transit:
 //   - Unit.Body is 0 and Unit.Pos is in system coordinates (the snapshot
 //     carries both as they are, so the client can draw it in system space);
-//   - it belongs to no body, so nothing can target it, it targets nothing,
-//     and it ignores every command (there is no turning back);
+//   - it belongs to no body, so nothing can target it and it targets nothing. There is
+//     no turning back, but it takes orders for what it does once it is there
+//     (orderAhead);
 //   - everybody sees it, and which body it is bound for, but not for which place there
 //     (snapshot.go): there is no fog in open space, as in Titans;
 //   - it aims anew every tick, because bodies move, at up to Def.TransferSpeed. It moves
@@ -30,7 +31,8 @@ import (
 //     would is projected onto the sphere, so it flies around a planet in the
 //     way instead of through it.
 //
-// On arrival it enters the destination body's orbit above Pos. If the def
+// On arrival it enters the destination body's orbit above Pos, and an aircraft comes
+// down from there to where it flies. If the def
 // has LandsAs it then lands: the same entity (its ID is kept, so a player's
 // selection follows it) becomes a unit of that def on the surface below,
 // keeping its health fraction. The landing site was checked when the command
@@ -48,9 +50,10 @@ type transitState struct {
 	from  protocol.BodyID // where it left
 	since uint64          // at this tick
 	due   uint64          // about when it will be there
+	then  []Order         // what it does there: its orders for that body
 }
 
-func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
+func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3), order func(*Order)) {
 	u64(uint64(t.to))
 	vec(t.dest)
 	vec(t.drift)
@@ -58,6 +61,10 @@ func (t *transitState) hashInto(u64 func(uint64), vec func(mathx.Vec3)) {
 		u64(uint64(t.from))
 		u64(t.since)
 		u64(t.due)
+		u64(uint64(len(t.then)))
+		for i := range t.then {
+			order(&t.then[i])
+		}
 	}
 }
 
@@ -72,7 +79,11 @@ func (u *Unit) InTransit() bool { return u.transit.to != 0 || u.aboard != 0 }
 // the LandsAs def.
 func (w *World) startTransfer(u *Unit, c protocol.Command) {
 	d := u.Def
-	if !d.CanTransfer || d.TransferSpeed <= 0 || u.Built < 1 || u.InTransit() || c.Body == u.Body {
+	at := u.Body
+	if c.Append {
+		at, _ = w.endOf(u)
+	}
+	if !d.CanTransfer || d.TransferSpeed <= 0 || u.Built < 1 || u.InTransit() || c.Body == at {
 		return
 	}
 	from, to := w.Body(u.Body), w.Body(c.Body)
@@ -101,12 +112,42 @@ func (w *World) startTransfer(u *Unit, c protocol.Command) {
 		return
 	}
 	u.clearOrders()
-	u.combat = combatState{}
+	u.combat, u.takeoff = combatState{}, takeoff{}
 	u.Pos = from.Pos.Add(u.Pos) // planet-local -> system coordinates
 	u.Body = 0
 	u.transit = transitState{to: c.Body, dest: dir, drift: w.rootBody(from).Vel, from: from.ID, since: w.tick}
 	u.Forward = flight.Leave(from.Pos, u.Pos, u.transit.aim(to))
 	u.transit.due = w.forecast(u)
+}
+
+// orderAhead gives u, on its way to another body, an order for when it is there. It
+// is checked like any other, as if u were there already.
+func (w *World) orderAhead(u *Unit, c protocol.Command, m uint64) {
+	to := w.Body(u.transit.to)
+	if to == nil {
+		return // aboard a transport
+	}
+	at := c.Body
+	switch c.Kind {
+	case protocol.CmdStop:
+		u.transit.then = nil
+		return
+	case protocol.CmdMove, protocol.CmdAttackMove, protocol.CmdPatrol, protocol.CmdBuild, protocol.CmdUnload:
+	case protocol.CmdAttack:
+		if t := w.Unit(c.Target); t != nil {
+			at = t.Body
+		}
+	default:
+		return
+	}
+	if at != to.ID {
+		return
+	}
+	pos, trip := u.Pos, u.transit
+	u.Body, u.Pos, u.Orders, u.transit = to.ID, trip.dest.Scale(OrbitRadius(to)), trip.then, transitState{}
+	w.applyToUnit(u, c, m)
+	trip.then = u.Orders
+	u.Body, u.Pos, u.Orders, u.transit = 0, pos, nil, trip
 }
 
 // spread is the place of the n-th ship of a group around dir: they come out side by
@@ -166,9 +207,13 @@ func (w *World) updateTransit() {
 	var spheres []flight.Sphere
 	for _, u := range w.Units {
 		if len(u.Orders) > 0 && u.Orders[0].Kind == OrderTransfer && u.Health > 0 { // queued behind what is done now: off it goes next tick
-			o := u.Orders[0]
-			u.popOrder()
+			o, then := u.Orders[0], slices.Clone(u.Orders[1:])
 			w.startTransfer(u, protocol.Command{Body: o.Body, Pos: o.Pos})
+			if u.InTransit() {
+				u.transit.then = then
+			} else {
+				u.clearOrders() // it can't go: neither can it do what comes after that
+			}
 			continue
 		}
 		if u.transit.to == 0 || u.Health <= 0 {
@@ -291,15 +336,16 @@ const sunFactor = 2.8
 // as another unit, converts it.
 func (w *World) arrive(u *Unit, to *Body) {
 	dir := u.transit.dest
+	u.Orders = u.transit.then
 	u.transit = transitState{}
 	u.Body = to.ID
-	if u.Layer == protocol.LayerOrbital {
-		u.Alt = layerOrbitAltitude(to)
-	}
+	u.Alt = layerOrbitAltitude(to)
 	r, cell := surfaceRadius(to, u.Layer, dir, -1, u.Alt)
 	u.Pos, u.Cell = dir.Scale(r), cell
-	u.Forward = defaultForward(dir)
-	if u.cargo != 0 {
+	if u.Forward = u.Forward.ProjectOnPlane(dir).Norm(); u.Forward == (mathx.Vec3{}) {
+		u.Forward = defaultForward(dir)
+	}
+	if u.cargo != 0 && !slices.ContainsFunc(u.Orders, func(o Order) bool { return o.Kind == OrderUnload }) {
 		w.setDown(u, dir)
 	}
 	land := defs.Get(u.Def.LandsAs)

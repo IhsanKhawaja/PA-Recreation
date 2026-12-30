@@ -245,6 +245,8 @@ func (w *World) endOf(u *Unit) (protocol.BodyID, mathx.Vec3) {
 				return 0, pos
 			}
 			body, pos = to.Body, to.Pos
+		case o.Kind == OrderTransfer:
+			body, pos = o.Body, o.Pos.Scale(w.Body(o.Body).Radius)
 		case o.Body == body && o.Pos != (mathx.Vec3{}):
 			pos = o.Pos
 		}

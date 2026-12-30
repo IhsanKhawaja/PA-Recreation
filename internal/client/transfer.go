@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -11,14 +12,32 @@ import (
 // Interplanetary transfer orders (Phase 3, T7b). No new key: the selection
 // survives Tab, so the player selects landers (DefInfo.CanTransfer) on one
 // body, Tabs to another, and right-clicks a spot there. Selected transfer
-// units on a different body get a CmdTransfer to that spot; the usual move
-// command still goes out for the rest (the sim ignores it for units on
-// other bodies). Units in transit have Body 0 and are drawn in system space.
+// units on a different body get a CmdTransfer to that spot, and the rest the usual move
+// command (the sim ignores it for units on other bodies). Units in transit have Body 0 and
+// are drawn in system space. Orders for the body they are bound for are for when
+// they are there, and with Shift they can be given before they leave.
 // Pure logic, no raylib calls.
 
+// headed is the body that u is on or flying to, or with queued the one its orders
+// leave it on.
+func headed(u *protocol.UnitState, queued bool) protocol.BodyID {
+	if queued {
+		for _, o := range slices.Backward(u.OrderQueue) {
+			if o.Kind == protocol.OrderTransfer {
+				return o.Body
+			}
+		}
+	}
+	if u.Bound != 0 {
+		return u.Bound
+	}
+	return u.Body
+}
+
 // transferUnits returns the selected, finished transfer-capable units that
-// are on a body other than body (and not already in transit), in ID order.
-func transferUnits(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID) []protocol.EntityID {
+// are on a body other than body (and not already in transit), in ID order. With queued, only
+// those that their orders don't take there already.
+func transferUnits(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, queued bool) []protocol.EntityID {
 	var ids []protocol.EntityID
 	j := 0
 	for _, id := range sel {
@@ -29,7 +48,7 @@ func transferUnits(sel selection, units []protocol.UnitState, catalog map[protoc
 			continue
 		}
 		u := &units[j]
-		if catalog[u.Def].CanTransfer && u.Built >= 1 && u.Body != 0 && u.Body != body {
+		if catalog[u.Def].CanTransfer && u.Built >= 1 && u.Body != 0 && headed(u, queued) != body {
 			ids = append(ids, id)
 		}
 	}
@@ -40,11 +59,37 @@ func transferUnits(sel selection, units []protocol.UnitState, catalog map[protoc
 // that are on other bodies to the planet-local point pos on body. ok is false
 // when there are none.
 func transferCommand(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, pos mathx.Vec3, appendIt bool) (protocol.Command, bool) {
-	ids := transferUnits(sel, units, catalog, body)
+	ids := transferUnits(sel, units, catalog, body, appendIt)
 	if len(ids) == 0 || body == 0 {
 		return protocol.Command{}, false
 	}
 	return protocol.Command{Player: player, Kind: protocol.CmdTransfer, Units: ids, Body: body, Pos: pos, Append: appendIt}, true
+}
+
+// without takes the units ids (sorted) out of cmds, and the commands that are for nobody then.
+func without(cmds []protocol.Command, ids []protocol.EntityID) []protocol.Command {
+	var out []protocol.Command
+	for _, c := range cmds {
+		c.Units = slices.DeleteFunc(slices.Clone(c.Units), func(id protocol.EntityID) bool {
+			_, found := slices.BinarySearch(ids, id)
+			return found
+		})
+		if len(c.Units) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// aheadHint is the cursor text over body for a selection with units that are on their way
+// there. "" without any.
+func aheadHint(sel selection, units []protocol.UnitState, body protocol.BodyID) string {
+	any := false
+	forSelected(sel, units, func(u *protocol.UnitState) { any = any || travels(u) && u.Bound == body })
+	if !any {
+		return ""
+	}
+	return "right-click: go here on arrival"
 }
 
 // inTransit counts the selected units currently flying between bodies.
@@ -104,7 +149,7 @@ func transferHint(sel selection, s *protocol.Snapshot, catalog map[protocol.DefI
 			j++
 		}
 		if j < len(units) && units[j].ID == id && catalog[units[j].Def].CanTransfer {
-			away := len(transferUnits(sel, units, catalog, focus)) > 0
+			away := len(transferUnits(sel, units, catalog, focus, false)) > 0
 			switch carries, loaded := catalog[units[j].Def].Carries > 0, units[j].Cargo != 0; {
 			case carries && away && loaded:
 				return "right-click here to fly to this planet and set the load down"
@@ -188,7 +233,7 @@ func landingHint(l landing, n int) string {
 	case !l.OK:
 		return "can't land here: " + l.Reason
 	case l.Orbit:
-		return fmt.Sprintf("right-click: send %d into orbit here", n)
+		return fmt.Sprintf("right-click: send %d here", n)
 	case l.Snapped:
 		return fmt.Sprintf("right-click: land %d on the nearest shore (water under cursor)", n)
 	}

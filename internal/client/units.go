@@ -76,7 +76,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			climb = (u.Alt - prev[j].Alt) / tick
 			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
 		}
-		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body != u.Body && u.Layer == protocol.LayerOrbital && prev[j].Aboard == 0 && u.Aboard == 0 {
+		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body != u.Body && u.Layer == prev[j].Layer && u.Bound|prev[j].Bound != 0 {
 			// It leaves a planet or gets to one: the same place, seen from another one's middle.
 			local = a.bodyPos(prev[j].Body, 0).Add(prev[j].Pos).Sub(a.bodyPos(u.Body, 0)).Lerp(u.Pos, alpha)
 			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
@@ -88,6 +88,15 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		ground := a.bodyPos(u.Body, alpha).Add(local)
 		around := local
 		if travels(&u) {
+			if u.Layer == protocol.LayerAir {
+				local = a.loweredOut(local, alpha)
+				ground = local
+			}
+			was := fwd
+			if j < len(prev) && prev[j].ID == u.ID {
+				was = prev[j].Forward
+			}
+			fwd = a.trips.turnTo(u.ID, was, fwd, (float64(a.curr.Tick)+alpha)/float64(max(a.cfg.TickRate, 1)))
 			around = upright(local, fwd, a.spheres(alpha)) // tripsdraw.go: its middle isn't the sun
 		}
 		v := makeView(u, a.catalog[u.Def], ground, around, fwd)

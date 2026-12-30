@@ -123,7 +123,7 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 	targetPos func(protocol.EntityID) (mathx.Vec3, bool)) []orderLeg {
 	prev, through := start, false
 	for _, o := range q {
-		if o.Body != body {
+		if o.Body != body || o.Kind == protocol.OrderTransfer {
 			break
 		}
 		to := o.Pos
@@ -156,6 +156,30 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 		prev = to
 	}
 	return dst
+}
+
+// orderPart is the part of a unit's orders that is for one body, and where it begins there.
+type orderPart struct {
+	body  protocol.BodyID
+	start mathx.Vec3 // planet-local
+	q     []protocol.OrderState
+}
+
+// orderParts appends the parts of u's orders q to dst: here, from start, and behind every
+// trip to another planet from where it comes out there. radius is a body's.
+func orderParts(dst []orderPart, u *protocol.UnitState, start mathx.Vec3, q []protocol.OrderState, radius func(protocol.BodyID) float64) []orderPart {
+	body := u.Body
+	if travels(u) {
+		body, start = u.Bound, u.BoundAt.Scale(radius(u.Bound))
+	}
+	for i, o := range q {
+		if o.Kind != protocol.OrderTransfer {
+			continue
+		}
+		dst = append(dst, orderPart{body, start, q[:i]})
+		return orderParts(dst, &protocol.UnitState{Body: o.Body}, o.Pos.Norm().Scale(radius(o.Body)), q[i+1:], radius)
+	}
+	return append(dst, orderPart{body, start, q})
 }
 
 // arcPoints appends the samples of the great-circle arc from planet-local
@@ -213,10 +237,11 @@ type orderDrawn struct {
 	radius   float64 // patrol circles (G14)
 }
 
-// orderLegs, orderSeen and orderPacked are reused every frame by
+// orderLegs, orderPieces, orderSeen and orderPacked are reused every frame by
 // addOrderLines (only one runs at a time).
 var (
 	orderLegs   []orderLeg
+	orderPieces []orderPart
 	orderSeen   = map[orderDrawn]struct{}{}
 	orderPacked orderPacker
 )
@@ -249,7 +274,7 @@ func (a *App) addOrderLines(b *decalCrowd, alpha float64, cam mathx.Vec3) {
 	}
 	shown := func(i int) bool {
 		v := &a.units[i]
-		return len(v.state.OrderQueue) > 0 && v.state.Body != 0 && orderLinesShown(mode, v.state.Owner == localPlayer, a.decals.picked[i])
+		return len(v.state.OrderQueue) > 0 && (v.state.Body != 0 || travels(&v.state)) && orderLinesShown(mode, v.state.Owner == localPlayer, a.decals.picked[i])
 	}
 	many := 0
 	for i := range a.units {
@@ -257,6 +282,7 @@ func (a *App) addOrderLines(b *decalCrowd, alpha float64, cam mathx.Vec3) {
 			many++
 		}
 	}
+	radius := a.bodyRadius
 	crowd, packed := many >= orderCrowd, &orderPacked
 	packed.reset()
 	for i := range a.units {
@@ -268,23 +294,26 @@ func (a *App) addOrderLines(b *decalCrowd, alpha float64, cam mathx.Vec3) {
 		if crowd {
 			q = ordersGiven(q)
 		}
-		body = v.state.Body
-		origin := a.bodyPos(body, alpha)
-		pm := a.meshOf(body)
-		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, q, targetPos)
-		for _, l := range orderLegs {
-			d := cam.Dist(origin.Add(l.to))
-			if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) && !(crowd && packed.line(body, l)) {
-				b.orderLine(pm, origin, cam, l.from, l.to, l.color, 1)
-			}
-			if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) || crowd && !packed.marker(l) {
-				continue
-			}
-			w := decalWidth(d, orderMarkerPx, orderMarkerMinW)
-			b.add(decalItem{pm: pm, origin: origin, from: l.to, radius: orderMarkerRadius, width: w, n: decalPointsAt(orderMarkerRadius+w/2, orderMarkerN, d), col: l.color})
-			if l.radius > 0 {
-				w := decalWidth(d, orderLinePx, orderLineMinW)
-				b.add(decalItem{pm: pm, origin: origin, from: l.to, radius: l.radius, width: w, n: decalPoints(l.radius+w/2, 96), col: l.color})
+		orderPieces = orderParts(orderPieces[:0], &v.state, v.ground.Sub(a.bodyPos(v.state.Body, alpha)), q, radius)
+		for _, part := range orderPieces {
+			body = part.body
+			origin := a.bodyPos(body, alpha)
+			pm := a.meshOf(body)
+			orderLegs = orderChain(orderLegs[:0], part.start, v.state.Pos, body, part.q, targetPos)
+			for _, l := range orderLegs {
+				d := cam.Dist(origin.Add(l.to))
+				if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) && !(crowd && packed.line(body, l)) {
+					b.orderLine(pm, origin, cam, l.from, l.to, l.color, 1)
+				}
+				if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) || crowd && !packed.marker(l) {
+					continue
+				}
+				w := decalWidth(d, orderMarkerPx, orderMarkerMinW)
+				b.add(decalItem{pm: pm, origin: origin, from: l.to, radius: orderMarkerRadius, width: w, n: decalPointsAt(orderMarkerRadius+w/2, orderMarkerN, d), col: l.color})
+				if l.radius > 0 {
+					w := decalWidth(d, orderLinePx, orderLineMinW)
+					b.add(decalItem{pm: pm, origin: origin, from: l.to, radius: l.radius, width: w, n: decalPoints(l.radius+w/2, 96), col: l.color})
+				}
 			}
 		}
 	}

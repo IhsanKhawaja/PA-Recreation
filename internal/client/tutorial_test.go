@@ -213,7 +213,7 @@ func (p *pupil) rightClick(body protocol.BodyID, pos mathx.Vec3, id protocol.Ent
 		p.placing = ""
 		return
 	}
-	if len(transferUnits(p.sel, p.snap.Units, p.cat, body)) > 0 {
+	if len(transferUnits(p.sel, p.snap.Units, p.cat, body, false)) > 0 {
 		if c, ok := transferCommand(localPlayer, p.sel, p.snap.Units, p.cat, body, pos, false); ok {
 			p.give(c)
 		}

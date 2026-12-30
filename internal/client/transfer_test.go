@@ -115,7 +115,7 @@ func TestLands(t *testing.T) {
 			t.Errorf("%v: %v, want %v", c.sel, got, c.want)
 		}
 	}
-	if h := landingHint(landing{OK: true, Orbit: true}, 3); !strings.Contains(h, "orbit") {
+	if h := landingHint(landing{OK: true, Orbit: true}, 3); !strings.Contains(h, "send 3") {
 		t.Errorf("hint %q", h)
 	}
 }

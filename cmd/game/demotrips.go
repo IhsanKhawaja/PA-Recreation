@@ -42,7 +42,7 @@ func stageTrips(w *sim.World, game client.Sim) (g client.Sim, dir mathx.Vec3) {
 	}
 	to := moon.Pos.Sub(home.Pos).Norm()
 	side := mathx.V3(0, 1, 0).Cross(to).Norm()
-	kinds := []protocol.DefID{defs.OrbitalFighter, defs.OrbitalFighter, defs.OrbitalTransport, defs.OrbitalFighter, defs.OrbitalLaser}
+	kinds := []protocol.DefID{defs.OrbitalFighter, defs.OrbitalFighter, defs.OrbitalTransport, defs.AdvAirFighter, defs.OrbitalLaser}
 	put := func(owner protocol.PlayerID, on *sim.Body, over mathx.Vec3, n int) (ids []protocol.EntityID) {
 		x := over.AnyPerp().Norm()
 		y := over.Cross(x)

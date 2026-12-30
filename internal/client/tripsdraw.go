@@ -56,6 +56,7 @@ type tripPaint struct {
 	way    []mathx.Vec3
 	pts    []rl.Vector2
 	seen   []float32
+	turns  map[protocol.EntityID]shipTurn // how the ships are drawn
 }
 
 // tripInk is the color of a player's trips: their own, light enough for space.
@@ -64,6 +65,9 @@ func tripInk(owner protocol.PlayerID) rl.Color { return mixColor(iconTint(owner)
 // drawTrips draws what is on its way between two planets (2D pass).
 func (a *App) drawTrips(alpha float64) {
 	all := tripsOf(a.curr.Units)
+	if len(all) == 0 {
+		clear(a.trips.turns)
+	}
 	if len(all) == 0 && !a.missilesOut() || len(a.units) != len(a.curr.Units) {
 		return
 	}
@@ -304,4 +308,50 @@ func (f *lookFX) voyage(r *lookRenderer, v *unitView) {
 		f.now(fxShot, p.Add(back.Scale(l)), back.Scale(-l), R*0.11, colIon, 0.9, 0, 0)
 		f.now(fxGlow, p, v.up, R*0.4, colIon, 0.6, 0, 0)
 	}
+}
+
+// shipTurn is the way a ship is drawn, which follows the way it flies.
+type shipTurn struct {
+	dir mathx.Vec3
+	at  float64 // seconds into the match
+}
+
+// shipTurnRate is how fast it follows, radians a second: a ship sets off in another
+// direction than the one it stood in.
+const shipTurnRate = 2.6
+
+// turnTo is the way ship id is drawn at a time, when it flies towards fwd and stood facing was
+// before it left.
+func (p *tripPaint) turnTo(id protocol.EntityID, was, fwd mathx.Vec3, now float64) mathx.Vec3 {
+	if p.turns == nil {
+		p.turns = map[protocol.EntityID]shipTurn{}
+	}
+	t, ok := p.turns[id]
+	if !ok || now < t.at || now > t.at+1 {
+		t = shipTurn{was, now}
+	}
+	if most, ang := shipTurnRate*(now-t.at), t.dir.AngleTo(fwd); ang <= most || !(ang > 0) {
+		t.dir = fwd
+	} else {
+		t.dir = t.dir.Slerp(fwd, most/ang).Norm()
+	}
+	t.at = now
+	p.turns[id] = t
+	return t.dir
+}
+
+// lowOut is how far above an orbit aircraft are at their real height again (lowair.go).
+const lowOut = 160.0
+
+// loweredOut is where an aircraft between two planets is drawn, at in system coordinates:
+// near the planet in view as much lower as the others there.
+func (a *App) loweredOut(at mathx.Vec3, alpha float64) mathx.Vec3 {
+	b, ok := findBody(a.curr, a.low.body)
+	if !ok || a.low.shown >= a.low.real {
+		return at
+	}
+	orbit := a.orbitOf(b.ID, alpha)
+	off := at.Sub(orbit.At)
+	k := mathx.Clamp(1-(off.Len()-orbit.R)/lowOut, 0, 1)
+	return at.Sub(off.Norm().Scale(k * (a.low.real - a.low.shown)))
 }

@@ -83,7 +83,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	total := 0
 	for _, u := range w.Units {
 		if viewer == 0 || u.Owner == viewer {
-			total += len(u.Orders)
+			total += len(u.Orders) + len(u.transit.then)
 		}
 	}
 	orders := make([]protocol.OrderState, 0, total)
@@ -127,7 +127,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
 			us.Repeat, us.Fire, us.Off, us.Hold = u.repeat, u.fire, u.off, u.hold
 			us.BoundAt = u.transit.dest
-			us.Orders = len(u.Orders)
+			us.Orders = len(u.Orders) + len(u.transit.then)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
 			if u.Ammo > 0 {
@@ -240,19 +240,23 @@ var orderKinds = [...]protocol.OrderKind{
 // (transfer) after the order is issued. Build orders show
 // the site on the ground and the facing the structure will get.
 func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer protocol.PlayerID) []protocol.OrderState {
-	for i, o := range u.Orders {
+	list := u.Orders
+	if u.transit.to != 0 {
+		list = u.transit.then
+	}
+	for i, o := range list {
 		if int(o.Kind) >= len(orderKinds) || orderKinds[o.Kind] == protocol.OrderNone {
 			continue
 		}
-		if o.Kind == OrderMove && i+1 < len(u.Orders) {
-			next := u.Orders[i+1]
+		if o.Kind == OrderMove && i+1 < len(list) {
+			next := list[i+1]
 			approach := (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body
 			chase := o.Target != 0 && next.Target == o.Target // combat.go's attack chase, follow.go's chase leg
 			if approach || chase || o.Approach {
 				continue
 			}
 		}
-		if o.patrolLeg() || o.Kind == OrderAttackMove && i+1 < len(u.Orders) && u.Orders[i+1].Kind == OrderSweep && u.Orders[i+1].Auto {
+		if o.patrolLeg() || o.Kind == OrderAttackMove && i+1 < len(list) && list[i+1].Kind == OrderSweep && list[i+1].Auto {
 			continue // G14: the patrol order behind it, or the area attack, shows the circle
 		}
 		st := protocol.OrderState{Kind: orderKinds[o.Kind], Body: o.Body, Pos: o.Pos, Target: o.Target, Def: o.Def}
@@ -419,6 +423,33 @@ func (w *World) Hash() uint64 {
 			vec(v)
 		}
 	}
+	order := func(o *Order) {
+		u64(uint64(o.Kind)<<16 | uint64(o.Body))
+		vec(o.Pos)
+		u64(uint64(o.Target))
+		str(string(o.Def))
+		u64(uint64(o.Group))
+		f64(o.Radius) // G14 patrol
+		u64(uint64(o.Leg))
+		if o.Approach {
+			u64(1)
+		}
+		if o.Auto {
+			u64(2)
+		}
+		if o.Pace > 0 {
+			f64(o.Pace)
+		}
+		if o.Within > 0 {
+			f64(o.Within)
+		}
+		if o.March != 0 {
+			u64(o.March)
+			f64(o.Side)
+			u64(uint64(o.Lanes))
+		}
+		face(o.Facing)
+	}
 	for _, u := range w.Units {
 		u64(uint64(u.ID))
 		str(string(u.Def.ID))
@@ -441,32 +472,8 @@ func (w *World) Hash() uint64 {
 			}
 		}
 		u64(uint64(len(u.Orders)))
-		for _, o := range u.Orders {
-			u64(uint64(o.Kind)<<16 | uint64(o.Body))
-			vec(o.Pos)
-			u64(uint64(o.Target))
-			str(string(o.Def))
-			u64(uint64(o.Group))
-			f64(o.Radius) // G14 patrol
-			u64(uint64(o.Leg))
-			if o.Approach {
-				u64(1)
-			}
-			if o.Auto {
-				u64(2)
-			}
-			if o.Pace > 0 {
-				f64(o.Pace)
-			}
-			if o.Within > 0 {
-				f64(o.Within)
-			}
-			if o.March != 0 {
-				u64(o.March)
-				f64(o.Side)
-				u64(uint64(o.Lanes))
-			}
-			face(o.Facing)
+		for i := range u.Orders {
+			order(&u.Orders[i])
 		}
 		if u.fire != 0 || u.combat.provoked != 0 {
 			u64(uint64(u.fire)<<32 | uint64(uint32(u.combat.provoked)))
@@ -525,12 +532,12 @@ func (w *World) Hash() uint64 {
 				str(string(d))
 			}
 		}
-		vec(u.Rally)                       // T10 factory rally point
-		f64(u.RallyRadius)                 // G14 patrol rally
-		u.combat.hashInto(u64, vec)        // Phase 2 weapon bookkeeping (combat.go)
-		u.transit.hashInto(u64, vec)       // Phase 3 transfer bookkeeping (transfer.go)
-		u.gate.hashInto(u64)               // teleport.go
-		if u.cargo != 0 || u.aboard != 0 { // transport.go
+		vec(u.Rally)                        // T10 factory rally point
+		f64(u.RallyRadius)                  // G14 patrol rally
+		u.combat.hashInto(u64, vec)         // Phase 2 weapon bookkeeping (combat.go)
+		u.transit.hashInto(u64, vec, order) // Phase 3 transfer bookkeeping (transfer.go)
+		u.gate.hashInto(u64)                // teleport.go
+		if u.cargo != 0 || u.aboard != 0 {  // transport.go
 			u64(uint64(u.cargo)<<32 | uint64(u.aboard))
 		}
 	}

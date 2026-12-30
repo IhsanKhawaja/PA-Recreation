@@ -10,7 +10,8 @@ import (
 // The orbital transport (Planetary Annihilation's Astraeus) carries one land
 // unit no bigger than Def.Carries. CmdLoad sends it over an own unit to pick it up, CmdUnload
 // over a point to set it down, and CmdTransfer to another body, where it sets
-// down what it has at the point named and stays in orbit.
+// down what it has at the point named, or where it is told to unload next, and stays in
+// orbit.
 //
 // What it carries stays in World.Units with aboard set. It is on no body, like
 // a unit in transit: it does nothing, nothing can target it, and it takes no
@@ -34,8 +35,11 @@ func (w *World) orderLoad(u *Unit, c protocol.Command) {
 
 // orderUnload handles CmdUnload for u.
 func (w *World) orderUnload(u *Unit, c protocol.Command) {
-	b := w.Body(c.Body)
-	if u.Def.Carries <= 0 || b == nil || b.Terrain == nil || c.Body != u.Body || c.Pos == (mathx.Vec3{}) {
+	b, at := w.Body(c.Body), u.Body
+	if c.Append {
+		at, _ = w.endOf(u)
+	}
+	if u.Def.Carries <= 0 || b == nil || b.Terrain == nil || c.Body != at || c.Pos == (mathx.Vec3{}) {
 		return
 	}
 	loads := u.cargo != 0
@@ -43,7 +47,7 @@ func (w *World) orderUnload(u *Unit, c protocol.Command) {
 		loads = loads || c.Append && o.Kind == OrderLoad
 	}
 	if dir := c.Pos.Norm(); loads && !b.Terrain.WaterAt(dir) {
-		u.addOrder(Order{Kind: OrderUnload, Body: u.Body, Pos: dir.Scale(b.Radius), Group: len(c.Units)}, c.Append)
+		u.addOrder(Order{Kind: OrderUnload, Body: c.Body, Pos: dir.Scale(b.Radius), Group: len(c.Units)}, c.Append)
 	}
 }
 
