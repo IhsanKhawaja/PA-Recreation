@@ -387,6 +387,11 @@ type ProjectileState struct {
 	Shooter EntityID   // the unit that fired it, 0 = the viewer can't see it
 	Step    mathx.Vec3 // how far it flew in the last tick
 
+	// Of a missile launched on orders: ticks until it lands, and where on that body (To, or
+	// Body), which only the side that launched it knows. A zero Dest = not known.
+	Eta  int
+	Dest mathx.Vec3
+
 	To BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
 }
 
@@ -421,6 +426,8 @@ type UnitState struct {
 	Fire      FireMode // when it shoots by itself (CmdFire), own units only
 	Off       bool     // switched off (CmdPower), own units only
 	Hold      bool     // it stays where it is (CmdHold), own units only
+	Bound     BodyID   // the body it is flying to (CmdTransfer), own units only; 0 = none
+	Eta       int      // and about how many ticks it still takes
 	Orders    int      // number of orders queued (0 = idle); lets players/AIs find idle units
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current

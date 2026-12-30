@@ -244,3 +244,46 @@ func TestIPBMRisesFromMoons(t *testing.T) {
 		}
 	}
 }
+
+// The side that launched a missile knows where it comes down and when. The other side
+// knows when.
+func TestMissileTellsWhereAndWhen(t *testing.T) {
+	for _, body := range []protocol.BodyID{1, MoonID} {
+		id := defs.NukeMissile
+		if body == MoonID {
+			id = defs.NukeAcross
+		}
+		w, silo, base, moon := siloWorld(t, id)
+		spot := moon
+		if body == 1 {
+			spot = at(w, base, 900, 0).Norm()
+		}
+		launchAt(w, silo, body, spot)
+		type look struct{ tick, eta int }
+		var looks []look
+		tick := 0
+		for ; len(w.Projectiles) > 0 && w.Projectiles[0].nuke(); tick++ {
+			if tick > 90*TickRate {
+				t.Fatal("it never arrived")
+			}
+			own, foe := w.SnapshotFor(1).Projectiles[0], w.SnapshotFor(2).Projectiles[0]
+			if own.Dest.Norm().Dist(spot) > 0.01 {
+				t.Fatalf("body %d, tick %d: it is said to land at %v, want %v", body, tick, own.Dest.Norm(), spot)
+			}
+			if foe.Dest != (mathx.Vec3{}) || foe.Eta != own.Eta {
+				t.Fatalf("body %d, tick %d: the enemy sees where, %v, and in %d ticks, not %d", body, tick, foe.Dest, foe.Eta, own.Eta)
+			}
+			looks = append(looks, look{tick, own.Eta})
+			w.Step(nil)
+		}
+		for _, l := range looks[:len(looks)-1] {
+			if off := l.tick + l.eta - tick; off < -3*TickRate || off > 3*TickRate {
+				t.Fatalf("body %d: at tick %d it said %d more, and it landed at %d", body, l.tick, l.eta, tick)
+			}
+		}
+		if last := looks[len(looks)-1].eta; last > 30 { // client/nuke.go takes it for shot down
+			t.Errorf("body %d: just before it landed it said %d more", body, last)
+		}
+		t.Logf("body %d: said %d ticks at the launch, took %d", body, looks[0].eta, tick)
+	}
+}

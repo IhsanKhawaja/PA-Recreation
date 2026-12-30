@@ -407,3 +407,41 @@ func TestIdleNote(t *testing.T) {
 		t.Errorf("nobody idle, but %q", got)
 	}
 }
+
+// With no room for all, the least important banner goes: in a practice match the warning of
+// an army near the base stood for a second and a half before a damaged power plant took its
+// place.
+func TestAlertWeight(t *testing.T) {
+	var tr alertTracker
+	at := func(kind alertKind, class alertClass, tick uint64) {
+		tr.add(alert{Kind: kind, class: class, At: tick, Body: 1, Pos: mathx.V3(float64(tick)*100, 500, 0)})
+	}
+	want := func(kinds ...alertKind) {
+		t.Helper()
+		if len(tr.active) != len(kinds) {
+			t.Fatalf("%d banners, want %d", len(tr.active), len(kinds))
+		}
+		for i, k := range kinds {
+			if tr.active[i].Kind != k {
+				t.Fatalf("banner %d is of kind %d, want %d", i, tr.active[i].Kind, k)
+			}
+		}
+	}
+	at(alertArmy, classUnit, 1)
+	at(alertLost, classUnit, 2)
+	at(alertDamage, classStructure, 3)
+	at(alertLost, classStructure, 4) // the lost unit's banner makes way
+	want(alertArmy, alertDamage, alertLost)
+	at(alertDamage, classUnit, 5) // a scratched tank doesn't get in
+	want(alertArmy, alertDamage, alertLost)
+	at(alertOwnCommander, classUnit, 6)
+	at(alertNuke, classUnit, 7)
+	want(alertArmy, alertOwnCommander, alertNuke)
+	at(alertFleet, classUnit, 8)
+	want(alertOwnCommander, alertNuke, alertFleet)
+	at(alertSighted, classUnit, 9)
+	want(alertOwnCommander, alertNuke, alertFleet)
+	if len(tr.past) != 8 {
+		t.Errorf("the last-alert key knows %d places, want 8 of the 9", len(tr.past))
+	}
+}

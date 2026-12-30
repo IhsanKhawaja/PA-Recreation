@@ -51,5 +51,5 @@ func landingText(z protocol.LandingZone, confirm string) (title, sub string) {
 	if z.Chosen {
 		return "READY TO LAND", "Waiting for the others. Click again to change your mind"
 	}
-	return "CHOOSE WHERE TO LAND", "Click a spot in your zone, or press " + confirm + " for the marked one"
+	return "CHOOSE WHERE TO LAND", "Click a spot in your zone, near the yellow metal, or press " + confirm + " for the marked one"
 }

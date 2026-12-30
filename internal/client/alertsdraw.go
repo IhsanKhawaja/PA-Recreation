@@ -133,6 +133,18 @@ func alertWords(text string) (who, what string) {
 	return text, ""
 }
 
+// alertPlace adds to what, the second line of al's banner, what only the present can say:
+// when a missile lands, and on which planet it happens if that isn't the one on screen.
+func (a *App) alertPlace(al *alert, what string) string {
+	if p := missileWith(&a.curr, al.missile); p != nil {
+		return landsText(p.Eta, a.cfg.TickRate)
+	}
+	if al.Body == 0 || len(a.curr.Bodies) < 2 || al.Body == a.focus && !a.sys.on || al.Kind == alertNuke {
+		return what
+	}
+	return strings.TrimSpace(what + " on " + bodyLabel(al.Body, a.curr))
+}
+
 // drawAlerts draws the alerts as warning plates with a beacon, down the left
 // edge: each stays in its place, and fades out over its last second. A click on
 // one goes there, also on one that was there a moment ago. A plate with units
@@ -148,10 +160,11 @@ func (a *App) drawAlerts() {
 		y := px(132) + float64(al.slot)*px(88)
 		age := a.curr.Tick - al.At
 		fade := 1.0
-		if left := float64(alertLife) - float64(age); left < 20 {
-			fade = max(0, left/20)
+		if left := float64(alertLife) - float64(age); left < alertFade {
+			fade = max(0, left/alertFade)
 		}
 		who, what := alertWords(al.Text)
+		what = a.alertPlace(al, what)
 		who = strings.ToUpper(who)
 		size := armorSize(28)
 		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, armorSize(23))), px(230))
@@ -172,7 +185,7 @@ func (a *App) drawAlerts() {
 		col := rl.Fade(alertColor[al.Kind], float32(fade))
 		armorPlate(boxAt(-px(10), y, box.Max.X+px(10), px(76)), shapeRight, p, 26, 12, rl.Fade(rl.White, float32(fade*(1-alertClear*al.clear))))
 		c := rl.NewVector2(float32(px(48)), float32(y+px(38)))
-		beat := float32(0.75 + 0.25*math.Cos(float64(age)*0.5)) // the beacon turns
+		beat := float32(0.75 + 0.25*math.Cos(float64(a.curr.Tick)*0.5)) // the beacon turns
 		glowDot(c, float32(px(84)), rl.Fade(col, 0.55*beat*float32(fade)))
 		rl.DrawCircleV(c, float32(px(24)), rl.Fade(rl.NewColor(18, 21, 25, 255), float32(fade)))
 		rl.DrawCircleV(c, float32(px(18)), col)

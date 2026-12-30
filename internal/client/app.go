@@ -254,6 +254,7 @@ type App struct {
 	iconMode   bool         // I1: zoomed out far enough that units draw as icons
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
+	overAt     uint64       // the tick it was decided at, 0 while it goes on
 	marks      bookmarks    // unit groups and camera spots (bookmarks.go)
 	mini       miniMap      // the map in the corner (minimap.go)
 	mapPaint   mapPainter   // and its picture (minimapdraw.go)
@@ -895,8 +896,9 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	a.drawInfo()             // hudraw.go
-	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
+	a.drawInfo()              // hudraw.go
+	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
+	a.drawLandingTimes(alpha) // nuke.go
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	a.drawArrival()       // hudraw.go: the menu's light fades

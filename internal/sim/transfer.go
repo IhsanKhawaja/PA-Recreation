@@ -144,6 +144,17 @@ func (w *World) updateTransit() {
 	}
 }
 
+// arrivesIn is about how many ticks u still flies until it is where it is bound for, 0 if it
+// isn't on its way. Bodies move, and some are in the way, so it is only as good as that.
+func (w *World) arrivesIn(u *Unit) int {
+	to := w.Body(u.transit.to)
+	if to == nil || u.Def.TransferSpeed <= 0 {
+		return 0
+	}
+	way := to.Pos.Add(u.transit.dest.Scale(OrbitRadius(to))).Sub(u.Pos).Len()
+	return int(way / cruise(u.Def.TransferSpeed, way) * TickRate)
+}
+
 // farOff is the distance from which flights go faster, the more the farther:
 // only between planets that circle the sun apart from each other (PD-4). A
 // flight across the whole system then takes minutes, not a quarter of an hour.

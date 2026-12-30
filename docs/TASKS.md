@@ -866,4 +866,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Idle line and own unit count** at the top left (`idleNote` in `client/hudraw.go`), F2 for the army (`armykeys.go`), red prices
     only in a shortage (`spare`), the metal spot hint (`coversMetal`), cursor text clear of the panels (`besideCursor`).
   - [x] 👁 **Ships, satellites and wasted metal**: `alertFleet`, `skyGuard` (`client/warnings.go`), `fullResourceWarning`, `specialTooFar`.
+  - [x] 👁 **Missiles say where and when**: `drawLandings`, `landsText` (`client/nuke.go`), `ProjectileState.Dest` and `Eta`; "ICBM ready".
+  - [x] 👁 **Warnings by weight** (`alert.weight`), with the planet's name (`alertPlace`); no missile alarm for thrown units.
+  - [x] 👁 **Trips to other planets** (`transitText`), **gold markers only on free metal** (`noteTaken`), a switched-off factory, the length of the match.
   - [x] **Titans get around cliffs**: `cuts` and `cornerDist` (`sim/movement.go`), `nav.Mesh.Clear`; `TestTitansGetAroundCliffs`.

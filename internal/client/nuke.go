@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -17,6 +18,9 @@ import (
 
 // nukeLow: a missile that is gone higher up than this was shot down.
 const nukeLow = 25.0
+
+// shotDownEta: so is one that had more ticks than this to go.
+const shotDownEta = 30
 
 // isNuke reports whether p is a missile launched on orders.
 func isNuke(p *protocol.ProjectileState, catalog map[protocol.DefID]protocol.DefInfo) bool {
@@ -113,6 +117,64 @@ func missileOf(launcher protocol.DefID, across bool, catalog map[protocol.DefID]
 // tail at foot.
 func missileFrame(foot, dir mathx.Vec3, r float64) affine {
 	return modelFrame(foot, dir, dir.AnyPerp(), r, 1)
+}
+
+// missileWith is the missile with that ID in s, nil when it is down or id is 0.
+func missileWith(s *protocol.Snapshot, id protocol.ProjectileID) *protocol.ProjectileState {
+	if id == 0 {
+		return nil
+	}
+	i, ok := slices.BinarySearchFunc(s.Projectiles, id, func(p protocol.ProjectileState, id protocol.ProjectileID) int { return cmp.Compare(p.ID, id) })
+	if !ok {
+		return nil
+	}
+	return &s.Projectiles[i]
+}
+
+// landsText says when a missile with eta ticks to go lands.
+func landsText(eta, rate int) string {
+	return fmt.Sprintf("lands in %d s", (eta+rate-1)/max(rate, 1))
+}
+
+// landings calls f for each missile of the player's side that is on its way to the body on
+// screen: where it lands, and how far it reaches.
+func (a *App) landings(f func(p *protocol.ProjectileState, reach float64)) {
+	for i := range a.curr.Projectiles {
+		if p := &a.curr.Projectiles[i]; p.Dest != (mathx.Vec3{}) && isNuke(p, a.catalog) && (p.To == a.focus || p.To == 0 && p.Body == a.focus) {
+			f(p, a.catalog[p.From].SpecialRadius)
+		}
+	}
+}
+
+// drawLandings marks the ground that missiles on their way will destroy (3D pass).
+func (a *App) drawLandings(alpha float64) {
+	b := &patrolDecals
+	b.reset()
+	cam, any := a.camView().Pos, false
+	a.landings(func(p *protocol.ProjectileState, reach float64) {
+		any = true
+		origin := a.bodyPos(a.focus, alpha)
+		w := decalWidth(cam.Dist(origin.Add(p.Dest)), orderMarkerPx, orderMarkerMinW)
+		b.ring(a.surfaceOf(a.focus), origin, p.Dest, reach, w, 96, nukeColor)
+		b.ring(a.surfaceOf(a.focus), origin, p.Dest, 6, w, 24, nukeColor)
+	})
+	if any {
+		b.draw(cam)
+	}
+}
+
+// drawLandingTimes writes beside those marks when they land (2D pass).
+func (a *App) drawLandingTimes(alpha float64) {
+	cam := a.camera3D()
+	eye := mvec(cam.Position)
+	a.landings(func(p *protocol.ProjectileState, _ float64) {
+		at := a.bodyPos(a.focus, alpha).Add(p.Dest)
+		if p.Dest.Dot(eye.Sub(at)) <= 0 {
+			return // round the back
+		}
+		s := rl.GetWorldToScreen(vec(at), cam)
+		shadowText(faceBold, landsText(p.Eta, a.cfg.TickRate), int32(s.X)+16, int32(s.Y)-10, 20, nukeColor)
+	})
 }
 
 // drawNukes draws the missiles and the thrown units in flight, and those of the player's own that

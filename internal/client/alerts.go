@@ -84,6 +84,7 @@ func quietFor(k alertKind, c alertClass) uint64 {
 
 const (
 	alertLife = 160  // ticks a banner stays up
+	alertFade = 20   // the last of them, in which it fades out
 	alertMax  = 3    // banners shown at once
 	alertLate = 15   // ticks for which a click still finds a banner that has just gone
 	alertNear = 60.0 // world units: alerts this close together are about one fight
@@ -100,11 +101,31 @@ type alert struct {
 	Pos  mathx.Vec3        // planet-local, where it happened
 	Unit protocol.EntityID // whom it is about, 0 for none
 
+	missile protocol.ProjectileID // the missile it is about, 0 for none: its banner stays until that is down
+
 	class alertClass // of what was hit or lost
 	slot  int        // its place on the screen, 0 at the top: it never moves
 	gone  uint64     // tick its banner went, in alertTracker.gone
 	box   screenRect // where it was last drawn
 	clear float64    // how far its plate has given way to the units under it, 0 to 1 (alertsdraw.go)
+}
+
+// weight is how much a matters when there is no room for all: what can lose the match, then
+// what is on its way there, then the base, then the rest.
+func (a *alert) weight() int {
+	switch a.Kind {
+	case alertNuke, alertOwnCommander:
+		return 3
+	case alertArmy, alertFleet, alertOrbit:
+		return 2
+	case alertDamage, alertLost:
+		if a.class != classUnit {
+			return 1
+		}
+	case alertCommander, alertPoint:
+		return 1
+	}
+	return 0
 }
 
 // alertTracker remembers what is needed to diff snapshots.
@@ -147,11 +168,21 @@ func (t *alertTracker) add(a alert) {
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
 	case alertOwnCommander: // one banner, wherever it runs to
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
+	case alertNuke: // one for each missile, on its way up and down
+		i = slices.IndexFunc(t.active, func(b alert) bool { return b.missile == a.missile && a.missile != 0 })
 	}
 	if i >= 0 {
 		a.clear, a.box = t.active[i].clear, t.active[i].box
-	} else if len(t.active) >= alertMax { // what can lose the match stays as long as it can
-		i = max(0, slices.IndexFunc(t.active, func(b alert) bool { return b.Kind != alertNuke && b.Kind != alertOwnCommander }))
+	} else if len(t.active) >= alertMax { // the oldest of the least important ones makes way
+		i = 0
+		for j, b := range t.active {
+			if b.weight() < t.active[i].weight() {
+				i = j
+			}
+		}
+		if t.active[i].weight() > a.weight() {
+			return
+		}
 		t.leave(t.active[i], a.At)
 	}
 	if i >= 0 {
@@ -197,6 +228,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		t.seenDefs = map[protocol.DefID]bool{}
 	}
 	var out []alert
+	missile := protocol.ProjectileID(0)
 	raise := func(k alertKind, text string, u protocol.UnitState) {
 		c := classUnit
 		if k == alertDamage || k == alertLost {
@@ -206,7 +238,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			return
 		}
 		t.has[k][c], t.last[k][c] = true, curr.Tick
-		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID, class: c}
+		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID, missile: missile, class: c}
 		out = append(out, a)
 		t.add(a)
 	}
@@ -253,6 +285,9 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			if u.Owner == me && u.Built >= 1 && p.Built < 1 && len(u.Queue) == 0 && classOf(catalog[u.Def]) == classFactory && catalog[u.Def].Magazine == 0 {
 				raise(alertReady, name(u.Def)+" ready", u)
 			}
+			if u.Owner == me && u.Ammo > p.Ammo && u.Loaded != "" {
+				raise(alertReady, name(u.Loaded)+" ready", u)
+			}
 			if u.Owner == me {
 				if s, def, ok := siteTaken(&p, &u, curr.Units, catalog); ok {
 					text := "Can't build " + name(def) + ": the enemy is there"
@@ -277,7 +312,9 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		last = prev.Projectiles[n-1].ID
 	}
 	for i := range curr.Projectiles {
-		if p := &curr.Projectiles[i]; p.ID > last && isNuke(p, catalog) {
+		p := &curr.Projectiles[i]
+		missile = p.ID
+		if p.ID > last && isNuke(p, catalog) {
 			text := name(missileOf(p.From, p.To != 0, catalog)) + " launched"
 			if hostile(p.Owner, me) {
 				text = "ENEMY " + strings.ToUpper(text)
@@ -286,12 +323,33 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 				text += ", bound for " + bodyLabel(p.To, curr)
 			}
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
-		} else if p.To != 0 && p.Body == p.To && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
+		} else if p.To != 0 && p.Body == p.To && isNuke(p, catalog) && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
 			text := name(missileOf(p.From, true, catalog)) + " coming down on " + bodyLabel(p.To, curr)
 			if hostile(p.Owner, me) {
 				text = "ENEMY " + text
 			}
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
+		}
+	}
+	for i := range prev.Projectiles {
+		p := &prev.Projectiles[i]
+		if p.Eta <= shotDownEta || !isNuke(p, catalog) || missileWith(&curr, p.ID) != nil {
+			continue
+		}
+		missile = p.ID // its banner says so
+		text := name(missileOf(p.From, p.To != 0, catalog)) + " shot down"
+		if hostile(p.Owner, me) {
+			text = "Enemy " + text
+		}
+		raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
+	}
+	for i := range t.active { // a missile's banner stays while it flies, and no longer
+		a := &t.active[i]
+		if a.missile == 0 {
+			continue
+		}
+		if fading, flies := curr.Tick-a.At > alertLife-alertFade, missileWith(&curr, a.missile) != nil; fading == flies && curr.Tick >= alertLife {
+			a.At = curr.Tick - (alertLife - alertFade)
 		}
 	}
 	t.expire(curr.Tick)
