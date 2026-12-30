@@ -37,7 +37,7 @@
 - [x] 👁 Order buttons as small pictures without key names at the right edge; the factory panel moved to the left.
   - [ ] Follow-up: Titans' other buttons for its second camera: swap the two views, copy the big view, follow the alerts.
   - [ ] Follow-up: a key that hides the map (Titans: Q, which is Move here).
-  - [ ] Follow-up: the README's battle picture still has the old corner; take a new one with the next release.
+  - [x] The README's battle picture shows the new corner.
 
 ## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
 - [x] 👁 A group's number twice goes to the group.
