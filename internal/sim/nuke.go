@@ -27,9 +27,9 @@ const interceptTicks = 4
 // missile is what launcher u has ready, or would have if it has none.
 func (u *Unit) missile() *defs.Def {
 	if u.Loaded != "" {
-		return defs.Get(u.Loaded)
+		return u.tech.get(u.Loaded)
 	}
-	return defs.Get(u.Def.Builds[0])
+	return u.tech.get(u.Def.Builds[0])
 }
 
 // load puts a finished missile into u's magazine.

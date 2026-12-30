@@ -1,0 +1,307 @@
+// Package warmatch makes the matches of the war for one player (internal/war):
+// the usual simulation with the usual computer players, what a mission puts on
+// the map, and the end of those that aren't won with the enemy commander alone.
+//
+// A Game is as deterministic as a World and follows from its Plan, so a match of
+// the war is saved, gone on with and watched again like any other.
+package warmatch
+
+import (
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/planet"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
+)
+
+const (
+	you   protocol.PlayerID = 1
+	enemy protocol.PlayerID = 2
+
+	allyIncome = 0.7 // of the usual
+	fullStores = 10000.0
+	minute     = 60 * sim.TickRate
+
+	// clockAgain is how long after the first missile the silo's own crew takes over.
+	clockAgain = 5 * minute
+)
+
+// Target is a building the player has to destroy.
+type Target struct {
+	ID   protocol.EntityID
+	Name string // over it on the map
+	Body protocol.BodyID
+	Pos  mathx.Vec3 // planet-local, on the ground
+}
+
+// Game is a match of the war. It is the simulation, with the mission's part in
+// each step.
+type Game struct {
+	*sim.World
+	Plan    war.Plan
+	Targets []Target
+
+	began bool // the commanders are on the ground
+}
+
+// Config is the world of p's match.
+func Config(p war.Plan) sim.Config {
+	m, l := p.Match(), war.Levels[p.Level]
+	cfg := sim.DefaultConfig()
+	cfg.Seed, cfg.Sun, cfg.Cliffs, cfg.Landing = m.Seed, true, true, m.Landing
+	home := m.World.Home
+	cfg.Planet, cfg.Moons = &home, slices.Clone(m.World.All())
+	cfg.Bodies = m.World.Bodies()
+	cfg.Players, cfg.Teams, cfg.Tech = p.Players(), p.Teams(), tech(p)
+	cfg.Income = []float64{1}
+	for _, e := range m.Enemies {
+		cfg.Income = append(cfg.Income, float64(e.Income*l.Income))
+	}
+	if p.Ally() {
+		cfg.Income = append(cfg.Income, allyIncome)
+	}
+	return cfg
+}
+
+// New makes the match, and the Sim that plays it with the computer players in it.
+func New(p war.Plan) (*Game, *ai.Driver, error) {
+	if err := p.Check(); err != nil {
+		return nil, nil, err
+	}
+	cfg := Config(p)
+	g := &Game{World: sim.New(cfg), Plan: p}
+	if err := g.CheckHome(); err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", p.Match().ID, err)
+	}
+	g.stage()
+	g.Staged()
+	home, _ := g.Terrain(1)
+	var ais []*ai.Player
+	for i := 1; i < cfg.Players; i++ {
+		ais = append(ais, g.player(protocol.PlayerID(i+1), home, cfg))
+	}
+	return g, ai.NewDriver(g, ais...), nil
+}
+
+// player is the computer player with that ID.
+func (g *Game) player(id protocol.PlayerID, home protocol.TerrainData, cfg sim.Config) *ai.Player {
+	return ai.New(id, home).ForIncomes(cfg.Income).Without(cfg.Tech[id-1].Locked)
+}
+
+// Terrains is the ground of every body, as the client takes it.
+func (g *Game) Terrains() (out []protocol.TerrainData) {
+	for _, b := range g.Bodies {
+		if td, ok := g.Terrain(b.ID); ok {
+			out = append(out, td)
+		}
+	}
+	return out
+}
+
+// Left is how many targets still stand.
+func (g *Game) Left() (n int) {
+	for _, t := range g.Targets {
+		if g.Unit(t.ID) != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// Step is World.Step with the mission's orders added.
+func (g *Game) Step(cmds []protocol.Command) {
+	if more := g.script(); len(more) > 0 {
+		cmds = append(slices.Clone(cmds), more...)
+	}
+	g.World.Step(cmds)
+	if !g.began && !g.Landing() {
+		g.began = true
+		g.arrive()
+	}
+}
+
+// script is what the mission itself orders in the tick to come.
+func (g *Game) script() []protocol.Command {
+	m := g.Plan.Match()
+	if over, _, _ := g.GameOver(); over || !g.began {
+		return nil
+	}
+	until := uint64(math.Round(float64(m.Minutes * minute)))
+	switch m.Goal {
+	case war.Hold:
+		if g.Tick() >= until {
+			return g.giveUp()
+		}
+	case war.Targets:
+		if g.Left() == 0 {
+			return g.giveUp()
+		}
+		if m.Minutes == 0 {
+			return nil
+		}
+		silo := g.Unit(g.Targets[0].ID)
+		switch t := g.Tick(); {
+		case t == until:
+			g.Arm(silo, defs.NukeMissile)
+			if c := g.Unit(g.Player(you).Commander); c != nil && c.Body == silo.Body {
+				return []protocol.Command{power(silo, true), {Player: silo.Owner, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{silo.ID}, Body: c.Body, Pos: c.Pos}}
+			}
+		case t == until+minute/6: // it is empty again, and its crew has to load it by hand
+			return []protocol.Command{power(silo, false)}
+		case t == until+clockAgain:
+			return []protocol.Command{power(silo, true)}
+		}
+	}
+	return nil
+}
+
+func power(u *sim.Unit, on bool) protocol.Command {
+	n := 0
+	if on {
+		n = 1
+	}
+	return protocol.Command{Player: u.Owner, Kind: protocol.CmdPower, Units: []protocol.EntityID{u.ID}, Count: n}
+}
+
+// giveUp ends the match for every enemy.
+func (g *Game) giveUp() (out []protocol.Command) {
+	for i := range g.Plan.Match().Enemies {
+		out = append(out, protocol.Command{Player: enemy + protocol.PlayerID(i), Kind: protocol.CmdSurrender})
+	}
+	return out
+}
+
+// arrive is what comes with the player's commander.
+func (g *Game) arrive() {
+	p := g.Player(you)
+	if g.Plan.Has("stores") {
+		p.Metal.Stored = max(p.Metal.Stored, fullStores)
+		p.Metal.Over = max(0, p.Metal.Stored-p.Metal.Capacity)
+	}
+	c := g.Unit(p.Commander)
+	if c == nil || !g.Plan.Has("vanguard") {
+		return
+	}
+	f := g.frame(c.Body, c.Pos.Norm(), mathx.Vec3{})
+	for i := range 9 {
+		def := defs.BotRaider
+		if i == 8 {
+			def = defs.BotFabricator
+		}
+		s, co := math.Sincos(2 * math.Pi * float64(i) / 9)
+		if at, ok := f.walkable(f.at(26*co, 26*s), 60); ok {
+			g.SpawnUnit(defs.Get(def), you, c.Body, at)
+		}
+	}
+}
+
+// ---------------------------------------------------------------- places
+
+// frame is a place on a body with two directions on the ground: r to the right
+// and f ahead.
+type frame struct {
+	g       *Game
+	body    protocol.BodyID
+	pl      *planet.Planet
+	o, r, f mathx.Vec3
+}
+
+// frame is the one at o that looks toward to.
+func (g *Game) frame(body protocol.BodyID, o, to mathx.Vec3) frame {
+	f := to.ProjectOnPlane(o).Norm()
+	if f == (mathx.Vec3{}) {
+		if f = mathx.V3(0, 1, 0).ProjectOnPlane(o).Norm(); f == (mathx.Vec3{}) {
+			f = mathx.V3(1, 0, 0)
+		}
+	}
+	return frame{g: g, body: body, pl: g.Body(body).Terrain, o: o, r: f.Cross(o), f: f}
+}
+
+// at is the direction of the place x to the right and z ahead, in world units.
+func (f frame) at(x, z float64) mathx.Vec3 {
+	return f.o.Scale(f.pl.Radius).Add(f.r.Scale(x)).Add(f.f.Scale(z)).Norm()
+}
+
+func (f frame) apart(a, b mathx.Vec3) float64 {
+	return float64(a.Norm().AngleTo(b.Norm()) * f.pl.Radius)
+}
+
+// best is the cell within reach of dir that is closest to it and suits.
+func (f frame) best(dir mathx.Vec3, reach float64, suits func(c mathx.Vec3) bool) (mathx.Vec3, bool) {
+	var out mathx.Vec3
+	least := reach
+	for _, c := range f.pl.Cells {
+		if d := f.apart(c, dir); d < least && suits(c) {
+			out, least = c, d
+		}
+	}
+	return out, least < reach
+}
+
+func (f frame) walkable(dir mathx.Vec3, reach float64) (mathx.Vec3, bool) {
+	return f.best(dir, reach, func(c mathx.Vec3) bool { return f.pl.Walkable(f.pl.CellAt(c)) })
+}
+
+// put builds def for owner at the free place closest to dir, or returns nil. It
+// leaves the metal alone.
+func (f frame) put(def protocol.DefID, owner protocol.PlayerID, dir mathx.Vec3, reach float64) *sim.Unit {
+	d := defs.Get(def)
+	at, ok := f.best(dir, reach, func(c mathx.Vec3) bool {
+		for _, m := range f.pl.MetalSpots {
+			if !d.NeedsMetalSpot && f.apart(f.pl.Cells[m], c) < d.Radius+14 {
+				return false
+			}
+		}
+		for _, u := range f.g.Units { // room to walk between them
+			if u.Body == f.body && f.apart(u.Pos, c) < d.Radius+u.Def.Radius+7 {
+				return false
+			}
+		}
+		return f.g.CanPlace(owner, d, f.body, c)
+	})
+	if !ok {
+		return nil
+	}
+	u := f.g.SpawnUnit(d, owner, f.body, at)
+	if look := f.f.ProjectOnPlane(at).Norm(); look != (mathx.Vec3{}) {
+		u.Forward = look
+	}
+	return u
+}
+
+// extractors puts n of owner's on the metal closest to the frame's place, on the
+// same land.
+func (f frame) extractors(n int, owner protocol.PlayerID) {
+	comp := f.pl.LandComponents()
+	home := comp[f.pl.CellAt(f.o)]
+	spots := slices.DeleteFunc(slices.Clone(f.pl.MetalSpots), func(s int32) bool { return comp[s] != home })
+	slices.SortStableFunc(spots, func(a, b int32) int {
+		switch x, y := f.apart(f.pl.Cells[a], f.o), f.apart(f.pl.Cells[b], f.o); {
+		case x < y:
+			return -1
+		case x > y:
+			return 1
+		}
+		return 0
+	})
+	for _, s := range spots {
+		if n > 0 && f.g.CanPlace(owner, defs.Get(defs.MetalExtractor), f.body, f.pl.Cells[s]) {
+			f.g.SpawnUnit(defs.Get(defs.MetalExtractor), owner, f.body, f.pl.Cells[s])
+			n--
+		}
+	}
+}
+
+// base gives owner extractors and energy plants behind the frame's place.
+func (f frame) base(owner protocol.PlayerID, extractors, plants int) {
+	f.extractors(extractors, owner)
+	for i := range plants {
+		f.put(defs.EnergyPlant, owner, f.at(float64(i)*28-float64(plants-1)*14, -58), 150)
+	}
+}
