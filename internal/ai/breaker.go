@@ -238,8 +238,12 @@ func (p *Player) dropSite(o *outpost) (mathx.Vec3, bool) {
 }
 
 // breakGuardAt is where the AI's troops on o stand guard: at the titan, or with the crew
-// that is to build it.
+// that is to build it. When more than those who came with it are there, they attack as
+// always.
 func (p *Player) breakGuardAt(o *outpost) (mathx.Vec3, bool) {
+	if len(o.army.troops) > 2*breakGuard {
+		return mathx.Vec3{}, false
+	}
 	if b := o.breakerOn(p.own); b != nil {
 		return b.dir.Scale(o.td.Radius), true
 	}
@@ -252,6 +256,17 @@ func (p *Player) breakerJob(o *outpost, b *protocol.UnitState) (protocol.Command
 	if s := o.breakerOn(p.own); s != nil {
 		cmd.Kind, cmd.Target = protocol.CmdAssist, s.id
 		return cmd, s.built < 1 && p.budget() >= breakGoOn
+	}
+	if p.doomed() == o && p.homeClear() { // the way for the army first: a crew alone doesn't last
+		for _, g := range p.gates {
+			if g.body == o.td.Body && !g.built {
+				cmd.Kind, cmd.Target = protocol.CmdAssist, g.id
+				return cmd, true
+			}
+		}
+		if buildsGates(b.Def) && p.wantGate(o) {
+			return cmd, false // expand has it built
+		}
 	}
 	if !buildsBreaker(defs.Get(b.Def)) || p.doomed() != o ||
 		slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.PlanetBreaker }) {

@@ -16,6 +16,8 @@ import (
 // player's own camera (-dist), "moonend" on the moon with the armies that dug in there.
 var breakIn = flag.Float64("demo-break-in", 3, "with -demo-stage worldend or moonend: seconds until the planet breaks when the window opens")
 
+var breakCrowd = flag.Int("demo-break-units", 0, "with -demo-stage worldend or moonend: this many small units more around the titan, for speed tests")
+
 var breakScenes = []scene{
 	{"worldend", func(s *stage) {
 		stageView = &s.up
@@ -65,6 +67,10 @@ func (s *stage) siege(body protocol.BodyID, dir func(x, z float64) mathx.Vec3) {
 	}
 	for i := range 80 {
 		put([]protocol.DefID{defs.VehicleTank, defs.BotAssault, defs.VehicleAssault}[i%3], s.me, float64(i%10)*11-50, 78+float64(i/10)*11)
+	}
+	for i := range *breakCrowd {
+		a, q := float64(i)*2.4, 110+7*math.Sqrt(float64(i))
+		put([]protocol.DefID{defs.VehicleTank, defs.BotRaider, defs.BotHeavy}[i%3], s.me, q*math.Cos(a), q*math.Sin(a))
 	}
 	for range 400 * sim.TickRate {
 		left := 0

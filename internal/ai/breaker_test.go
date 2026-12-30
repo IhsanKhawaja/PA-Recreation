@@ -63,6 +63,12 @@ func TestAIBreaksAPlanet(t *testing.T) {
 	u := sc.unit(fab)
 	u.Body, u.Pos = sim.MoonID, sc.unit(235).Rally
 	sc.unit(235).Rally = u.Pos.Scale(0)
+	gate := ofKind(think(breakAfter+90), protocol.CmdBuild, defs.Teleporter)
+	if len(gate) != 1 || gate[0].Body != sim.MoonID {
+		t.Fatalf("want a way for the army first, got %+v", gate)
+	}
+	sc.add(2, 236, defs.Teleporter, gate[0].Pos.Norm().Scale(moon.Radius), 0)
+	sc.unit(236).Body = sim.MoonID
 	cmds = think(breakAfter + 100)
 	site := ofKind(cmds, protocol.CmdBuild, defs.PlanetBreaker)
 	if len(site) != 1 || site[0].Body != sim.MoonID || site[0].Units[0] != fab {
@@ -153,5 +159,32 @@ func TestAIStopsAPlanetBreaker(t *testing.T) {
 	}
 	if c := p.strikeCandidates(&soldier{pos: sc.at(0, 0)}); len(c) == 0 || c[0].id != 400 {
 		t.Errorf("satellites go for %+v first", c)
+	}
+}
+
+// With no enemy left to fight at home, half the army goes to the planet where he still is,
+// though only one turret is known there; with his commander at home as few as that takes.
+func TestAICrossesInForce(t *testing.T) {
+	for _, away := range []bool{true, false} {
+		sc, p, moon, spot, on := gateScene(t)
+		on(2, 220, defs.Teleporter, moon.Cells[moon.Neighbors[p.others[0].loc.Nearest(spot(1).Norm())][1]].Scale(moon.Radius))
+		sc.add(2, 221, defs.Teleporter, sc.at(150, 3), 0)
+		on(1, 300, defs.DefenseTurret, spot(6))
+		if away {
+			sc.remove(1)
+			p.guessed = true // it has looked for him at his start
+		}
+		for i := range 60 {
+			sc.add(2, protocol.EntityID(400+i), defs.VehicleTank, sc.at(40+float64(i%6)*8, float64(i)), 0)
+		}
+		sent := 0
+		for _, c := range p.Think(rich(sc, reaimEvery)) {
+			if c.Kind == protocol.CmdAttackMove && c.Body == sim.MoonID {
+				sent += len(c.Units)
+			}
+		}
+		if away && sent < 30 || !away && (sent < sortieMin || sent >= 30) {
+			t.Errorf("commander away %v: sent %d of 60", away, sent)
+		}
 	}
 }
