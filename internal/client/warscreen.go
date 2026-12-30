@@ -21,6 +21,7 @@ const (
 	wsBack = iota
 	wsLevel
 	wsNew
+	wsAgain
 	wsStart
 	wsPick1
 	wsPick2
@@ -32,12 +33,13 @@ type warScreen struct {
 	focus focusRing
 	back  Button
 	level Button
-	fresh Button // start over
+	fresh Button // another war
+	again Button // the match to come from its beginning, though one was left
 	start Button
 	picks [2]wRect
 	nodes []wRect
 	show  int     // the match whose text is there
-	sure  float64 // seconds that Start over waits for the second click
+	sure  float64 // seconds that New war waits for the second click
 	left  *savedMatch
 	card  [2]float32 // how bright the two upgrades are
 }
@@ -74,6 +76,7 @@ func (u *warScreen) layout(sw, sh int32) (top float32, about, have wRect) {
 	u.level.R = wRect{x + 216*k, by, 330 * k, bh}
 	u.fresh.R = wRect{x + 562*k, by, 230 * k, bh}
 	u.start.R = wRect{x + w - 380*k, by, 380 * k, bh}
+	u.again.R = wRect{x + w - 686*k, by, 290 * k, bh}
 	cw := (w - 24*k) / 2
 	for i := range u.picks {
 		u.picks[i] = wRect{x + float32(i)*(cw+24*k), y + 84*k, cw, h - 84*k}
@@ -83,7 +86,7 @@ func (u *warScreen) layout(sw, sh int32) (top float32, about, have wRect) {
 
 // buttons are the ones along the bottom, by widget.
 func (u *warScreen) buttons() []*Button {
-	return []*Button{wsBack: &u.back, wsLevel: &u.level, wsNew: &u.fresh, wsStart: &u.start}
+	return []*Button{wsBack: &u.back, wsLevel: &u.level, wsNew: &u.fresh, wsAgain: &u.again, wsStart: &u.start}
 }
 
 // demoWar opens the screen for a picture (Config.DemoMenu): "war" (before the
@@ -122,6 +125,8 @@ func (w *warState) usable(i int) bool {
 		return !choosing && !w.progress.Over()
 	case wsNew:
 		return !choosing && !w.progress.Over() && w.progress.Started()
+	case wsAgain:
+		return !choosing && !w.progress.Over() && w.ui.left != nil
 	}
 	return true
 }
@@ -201,6 +206,9 @@ func (a *App) useWar(i int) {
 		}
 		a.newWar()
 		a.openWar()
+	case wsAgain:
+		u.left = nil
+		a.menu.action = maWarStart
 	case wsStart:
 		if w.progress.Over() {
 			a.newWar()
@@ -224,7 +232,8 @@ func (a *App) drawWar(sw, sh int32) {
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
 	_, about, have := u.layout(sw, sh)
 	u.level.Label = "Enemies: " + war.Levels[w.progress.Level].Name
-	u.fresh.Label = pickS(u.sure > 0, "Sure? It is lost", "Start over")
+	u.fresh.Label = pickS(u.sure > 0, "Sure? It is lost", "New war")
+	u.again.Label = "From the start"
 	switch {
 	case w.progress.Over():
 		u.start.Label = "Start a new war"

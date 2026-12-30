@@ -164,6 +164,7 @@ func (a *App) noteWar() {
 	if w.progress.End(w.match.Plan, w.won, a.curr.Tick) {
 		a.saveWar()
 	}
+	a.keepMatch() // now, or the last copy of the match under way would be offered to go on with
 }
 
 // startWar plays the match to come, or goes on with the one that was left.

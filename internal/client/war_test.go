@@ -147,6 +147,15 @@ func TestWarMatchGoesOn(t *testing.T) {
 	if a.takeWar(c.sim); a.war.match == nil {
 		t.Error("going on, it is no match of the war")
 	}
+	a.menu.reset(mmMain)
+	a.openWar()
+	if !a.war.usable(wsAgain) {
+		t.Error("the match that was left can't be begun again")
+	}
+	a.useWar(wsAgain)
+	if a.menu.action != maWarStart || a.war.ui.left != nil {
+		t.Error("beginning again goes on with it")
+	}
 	a.war.progress.Level = 0
 	if a.leftWarMatch() != nil {
 		t.Error("found at another level")
@@ -207,7 +216,7 @@ func TestWarScreen(t *testing.T) {
 				t.Errorf("%v: %+v", size, r)
 			}
 		}
-		if u.fresh.R.X+u.fresh.R.W > u.start.R.X {
+		if u.fresh.R.X+u.fresh.R.W > u.again.R.X || u.again.R.X+u.again.R.W > u.start.R.X {
 			t.Errorf("%v: buttons over each other", size)
 		}
 	}
@@ -246,11 +255,11 @@ func TestWarScreen(t *testing.T) {
 	u.layout(1920, 1080)
 	a.useWar(wsNew)
 	if len(w.progress.Wins) != 1 {
-		t.Error("Start over doesn't ask")
+		t.Error("New war doesn't ask")
 	}
 	a.useWar(wsNew)
 	if w.progress.Started() || len(w.progress.Wins) != 0 {
-		t.Error("Start over does nothing")
+		t.Error("New war does nothing")
 	}
 }
 
