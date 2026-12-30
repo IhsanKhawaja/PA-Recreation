@@ -188,7 +188,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   leg (marked by `Radius > 0`, left out of `OrderQueue`) to a waypoint inside the circle, so engagement is plain
   attack-move. Waypoint k is `splitmix64(seed, unit ID, k)` (`Order.Leg` counts them), uniform over the circle's
   area, skipping up to 6 points the layer can't stand on or reach (nav component); no world-RNG draws.
-  Client: command panel (commandpanel.go, right edge: Move Q / Attack A / Patrol P) arms an order mode; patrol is a
+  Client: the order buttons (commandpanel.go) or their keys arm an order mode; patrol is a
   press-and-drag circle painted with the surface decal ring.
 - **Landing phase (landing.go, G12):** with `Config.Landing` (setup screen, not in simbench or the demos) `Step` runs
   only `stepLanding` until every player has sent `CmdLand` or `LandingTime` is over. Zones come from the seed: the metal
@@ -1221,7 +1221,7 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   structures, then by name. The selection panel (U4) reuses that order.
 - **Selection panel** (bottom center, U4, `selectionpanel.go` pure + `selectionpaneldraw.go`): one
   box per def in the selection (`selectionGroups`, `compareSelectionOrder`), centered between the
-  build menu and factory panel columns, wrapping upward when a row is full. Each box is the def's icon
+  build menu and the corner with the map, wrapping upward when a row is full. Each box is the def's icon
   (one textured quad) and a count in the bottom-right corner. Icons are rendered once at startup
   (`newIconSet`, after the unit renderer): each def's V5 model, in the local player's team color,
   through the normal instanced renderer into a 128 px render texture with an orthographic camera
@@ -1244,12 +1244,25 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
     ("overlaps <name>" for an overlap).
 - **Ghost:** green or red with a reason. Left-click sends `CmdBuild` (shift keeps placing and sets
   `Append`). Right-click or Esc cancels.
-- **Factory panel** (bottom-right): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
+- **Factory panel** (bottom-left, above the build menu when both show): click or hotkey sends `CmdQueueUnit` for 1, or 5 with shift.
   Right-click sends `CmdCancelQueue`. Counts are the totals over all selected factories of that def (their
   `UnitState.Queue`s concatenated). Each factory's `Queue[0]` + `QueueProgress` is a `factoryFront`. A row
   gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
   `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
   controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
+- **Minimap** (bottom right; `minimap.go` pure and tested, `minimapdraw.go` raylib). Titans has a second camera in that corner, which
+  draws the battle twice. Ours is a drawing of its own: each body is a ball of 10,242 points, colored once from its ground
+  (`lookgen` `Surface.MapColor`), and units, metal spots, alerts and paths are points and lines on top.
+  - `mapLayout` puts the bodies into a space of the map's own, on their real orbits but with sizes that can be seen, so that no body
+    ever covers another. `systemEye` frames all of them, `globeEye` one. The balls are turned to the side that the big camera sees, up is up.
+  - `mapEye.pick` and `mapEye.ground` turn a point of the map into a spot on a body. A left click or drag moves the camera there with
+    `jumpTo` (which keeps its height), and the map stands still while the button is held. Right clicks and armed orders take that spot
+    where they would take the ground under the mouse.
+  - It is given the same filtered snapshot as the rest of the client, so what isn't scouted isn't on it either; ghosts and radar blips are.
+  - It goes into a texture (`mapPainter`), new every second frame on High, every fourth on Low, and every frame with the mouse on it.
+    The speed test times it as "map".
+- **Order buttons** (`commandpanel.go`, `commandpaneldraw.go`, `ordericons.go`): two columns of five beside the map, drawn from lines and
+  shapes. Their names and keys are in the tooltip, and the line under the selection names keys as well.
 - **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
   saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
   hear of them, and `swapGame` and `restart` clear them.

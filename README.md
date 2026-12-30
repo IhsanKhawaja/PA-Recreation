@@ -116,7 +116,11 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click on another body with landers selected | Send them there (Ctrl + Tab to that body first) |
 | A, then left or right click | Attack-move: the army keeps together, its front waits for the rest until it meets somebody (with Ctrl or Command each as fast as it can) |
 | A, then left-press and drag | Destroy everything in the circle that you know of, each unit starting with what is closest to it |
-| Q, then left or right click | Move (Command panel on the right: Move / Attack / Patrol buttons) |
+| Left click or drag on the map in the corner | The camera goes there and stays as high above the ground as it was. The map shows the whole solar system; the white line around part of a planet is what is on the screen |
+| Right click on the map | The same order as a right click there in the big view: move, attack, go to that planet. After A, P, Q and the other orders a click or a drag on the map gives them too |
+| Scroll with the mouse over the map | In on one planet, then closer; back out to the whole system. The two small buttons above the map do that too, and turn it to the far side |
+| Buttons beside the map | Orders for what is selected. The name and the key of each show while the mouse is on it |
+| Q, then left or right click | Move |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | W (an advanced fabricator selected) | Its titan |
@@ -288,7 +292,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them. |
 | `-demo-selection N` | With `-screenshot`: N combat units (tanks, raiders, heavies, scouts) plus 2 bot fabricators, an air fabricator and a bot factory next to the commander, every own unit selected. Try `-dist 1.7`. |
 | `-demo-orders N` | With `-screenshot`: units with orders next to the commander, selected: a raider with 4 queued waypoints, a group of N tanks, an attack and an attack-move. Above 6, every tank queues 2 more waypoints (stress test). Try `-dist 1.75`. |
-| `-demo-patrol on` | With `-screenshot`: the commander patrols a circle around itself and a second patrol circle is held mid-drag beside it, with the command panel shown. |
+| `-demo-patrol on` | With `-screenshot`: the commander patrols a circle around itself and a second patrol circle is held mid-drag beside it, with the order buttons shown. |
 | `-demo-place DEF -demo-target metal\|water\|land` | With `-screenshot`: show the placement ghost for a structure. |
 | `-demo-gameover victory\|defeat\|draw` | With `-screenshot`: capture the game-over overlay. |
 | `-demo-orbital` | With `-screenshot`: build a launcher, then 3 orbital fighters and a laser satellite are spawned in orbit over it. |

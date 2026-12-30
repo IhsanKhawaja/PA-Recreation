@@ -13,7 +13,7 @@ import (
 // renders the icons and draws it.
 //
 // The panel sits at the bottom center of the screen, between the build menu
-// (bottom-left) and the factory and order panels (bottom-right). It shows one box per
+// (bottom-left) and the map with the order buttons (bottom-right). It shows one box per
 // unit type in the selection, in selection order (compareSelectionOrder:
 // commander, builders, combat units, structures), each with that type's icon
 // and a count in its bottom-right corner. Clicking a box narrows the

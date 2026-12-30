@@ -12,29 +12,52 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-func TestCommandPanelRects(t *testing.T) {
-	for _, sz := range [][2]float64{{1280, 800}, {1920, 1080}, {2560, 1440}} {
+// The corner's parts are on the screen, beside each other and inside their plate, and
+// all the orders that a selection can have fit on the strip.
+func TestCornerLayout(t *testing.T) {
+	defer func(k float64) { hudK = k }(hudK)
+	for _, sz := range [][2]float64{{1024, 640}, {1280, 720}, {1280, 800}, {1512, 982}, {1920, 1080}, {2560, 1440}, {3840, 2160}} {
 		hudK = hudScaleFor(sz[0], sz[1])
-		defer func(k float64) { hudK = k }(2.0 / 3)
-		rs := commandPanelRects(len(commandButtons), sz[0], sz[1])
-		if len(rs) != len(commandButtons) {
-			t.Fatalf("%d rects for %d buttons", len(rs), len(commandButtons))
+		m, plate := mapRect(sz[0], sz[1]), cornerPlate(sz[0], sz[1])
+		btn := mapButtons(m)
+		parts := append(orderRects(orderCols*orderRows, m), m, btn[0], btn[1])
+		for i, r := range parts {
+			if r.Min.X < plate.Min.X || r.Max.X > math.Min(plate.Max.X, sz[0]) || r.Min.Y < plate.Min.Y || r.Max.Y > math.Min(plate.Max.Y, sz[1]) {
+				t.Errorf("%v: part %d at %+v is not on the plate %+v and the screen", sz, i, r, plate)
+			}
+			for j := range i {
+				if rectsOverlap(r, parts[j]) {
+					t.Errorf("%v: parts %d and %d overlap", sz, j, i)
+				}
+			}
 		}
-		for i, r := range rs {
-			if r.Max.X > sz[0] || r.Min.X < sz[0]/2 || r.Min.Y < 0 || r.Max.Y > sz[1]+0.01 {
-				t.Errorf("%v: button %d at %+v is not on the right edge, on screen", sz, i, r)
-			}
-			if i > 0 && rectsOverlap(r, rs[i-1]) {
-				t.Errorf("%v: buttons %d and %d overlap", sz, i-1, i)
-			}
+		if share := (sz[0] - plate.Min.X) * (sz[1] - plate.Min.Y) / (sz[0] * sz[1]); share > 0.065 {
+			t.Errorf("%v: the corner covers %.1f%% of the window", sz, 100*share)
+		}
+	}
+	cat := map[protocol.DefID]protocol.DefInfo{}
+	var units []protocol.UnitState
+	var all selection
+	for i, d := range defs.Catalog() { // one of everything there is
+		cat[d.ID] = d
+		units = append(units, protocol.UnitState{ID: protocol.EntityID(i + 1), Def: d.ID, Owner: 1, Body: 1, Built: 1, Ammo: 1})
+		all = append(all, protocol.EntityID(i+1))
+	}
+	bs := buttonsFor(all, units, cat)
+	if len(bs) > orderCols*orderRows {
+		t.Errorf("%d orders, and room for %d", len(bs), orderCols*orderRows)
+	}
+	for _, b := range bs {
+		if orderTip(b) == "" {
+			t.Errorf("%s says nothing about itself", b.label)
 		}
 	}
 }
 
-// The panel shows each button's current binding.
+// The tooltips show each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P", "C", ",", "D", "S"}
+	want := []string{"Q", "A", "P", "C", ",", "D", "S", "H"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -252,7 +275,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Fire at will Power: on "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Hold position Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Hold position Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Hold position Fire at will Power: on "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}

@@ -42,9 +42,10 @@ var backPlate = rl.NewColor(255, 255, 255, 150)
 // factoryLine is the height of a line above a factory's tiles.
 const factoryLine = 24.0
 
-// layoutPanels places the build menu (bottom left), factory panel (bottom
-// right), selection panel (bottom center, U4) and order buttons for this frame's
-// selection, and the plates they stand on.
+// layoutPanels places the build menu and the factory panel (bottom left, the
+// factory's above the menu when both are there), the selection panel (bottom center,
+// U4) and the order buttons beside the map (bottom right) for this frame's selection,
+// and the plates they stand on.
 func (a *App) layoutPanels() {
 	in := &a.input
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
@@ -60,25 +61,32 @@ func (a *App) layoutPanels() {
 		half := math.Min(math.Round(wide/16)*8, sw/2-pod+px(20))
 		in.pods = append(in.pods, screenRect{Min: screenPt{sw/2 - half, in.selRows[0].Min.Y - px(10)}, Max: screenPt{sw/2 + half, sh + px(12)}})
 	}
+	left, foot := bottom, sh+px(12) // of the factory panel
 	if in.menuOpen {
 		in.buildRows = tileRects(len(tabMenu(in.roles.tabs, in.tab)), px(14), bottom)
 		if len(in.buildRows) > 0 {
 			top := in.buildRows[0].Min.Y - px(panelEdge)
 			in.tabRows = tabRects(len(in.roles.tabs), 0, top)
 			in.pods = append(in.pods, screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, sh + px(12)}})
+			foot = in.tabRows[0].Min.Y - px(6)
+			left = foot - px(panelEdge)
 		}
 	}
 	if len(in.roles.factories) > 0 {
-		in.factoryRows = tileRects(len(in.roles.factoryMenu), sw-px(14)-panelWidth(), bottom)
+		in.factoryRows = tileRects(len(in.roles.factoryMenu), px(14), left)
 	}
-	orders := bottom
 	if len(in.factoryRows) > 0 {
 		in.factoryHead = a.factoryHead()
 		top := in.factoryRows[0].Min.Y - px(panelEdge) - float64(len(in.factoryHead)-1)*px(factoryLine)
-		in.pods = append(in.pods, screenRect{Min: screenPt{sw - pod, top}, Max: screenPt{sw + px(10), sh + px(12)}})
-		orders = top - px(38) - px(20)
+		in.factoryPod = screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, foot}}
+		in.pods = append(in.pods, in.factoryPod)
 	}
-	a.layoutCommandPanel(orders) // G14, commandpaneldraw.go
+	in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
+	in.cmdRows = append(in.cmdRows[:0], orderRects(len(in.cmdButtons), a.mini.box)...)
+	if a.mini.shown {
+		in.pods = append(in.pods, cornerPlate(sw, sh))
+		in.solid = append(in.solid, a.mini.box, a.mini.buttons[0], a.mini.buttons[1])
+	}
 	if a.tut.on {
 		in.solid = append(in.solid, a.tut.panel.box) // tutorialdraw.go
 		in.pods = append(in.pods, a.tut.panel.box)
@@ -117,7 +125,7 @@ func (a *App) drawHUD() {
 	if len(in.factoryRows) > 0 {
 		a.comingIn(a.hudLow, -520, 0, func() { a.drawFactoryPanel(mouse, metal, energy) })
 	}
-	a.comingIn(a.hudLow, 520, 0, a.drawCommandPanel) // commandpaneldraw.go (G14)
+	a.comingIn(a.hudLow, 520, 0, a.drawCorner) // minimapdraw.go: the map and the order buttons
 	if d, r, rate, ok := a.hoveredTile(); ok {
 		a.drawTooltip(tooltipFor(a.tipInfo(d), rate), "", r)
 	}
@@ -217,23 +225,20 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 	}
 }
 
-// drawFactoryPanel draws the selected factories' queue on the right plate.
+// drawFactoryPanel draws the selected factories' queue on a plate at the left.
 func (a *App) drawFactoryPanel(mouse screenPt, metal, energy float64) {
 	in, ro := &a.input, &a.input.roles
-	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	head := in.factoryHead
-	pod := screenRect{Min: screenPt{sw - podWidth(), in.factoryRows[0].Min.Y - px(panelEdge) - float64(len(head)-1)*px(factoryLine)}, Max: screenPt{sw + px(10), sh + px(12)}}
-	tab := screenRect{Min: screenPt{pod.Min.X + px(40), pod.Min.Y - px(38)}, Max: screenPt{pod.Max.X, pod.Min.Y + px(6)}}
-	armorPlate(tab, shapeLeft, paintTeam, 14, 8, rl.White)
+	head, pod := in.factoryHead, in.factoryPod
+	tab := screenRect{Min: screenPt{-px(10), pod.Min.Y - px(38)}, Max: screenPt{pod.Max.X - px(40), pod.Min.Y + px(6)}}
+	armorPlate(tab, shapeRight, paintTeam, 14, 8, rl.White)
 	size := armorSize(23)
-	stamp(faceBold, fitFace(faceBold, head[0], size, int32(sw-tab.Min.X-px(32))), tab.Min.X+px(20), tab.Min.Y+px(20), 23, armorText, alignLeft)
-	armorPlate(pod, shapeLeft, paintSteel, 32, 16, backPlate)
-	armorBolt(pod.Min.X+px(11), pod.Min.Y+px(46))
-	armorBolt(pod.Min.X+px(12), sh-px(16))
+	stamp(faceBold, fitFace(faceBold, head[0], size, int32(tab.Max.X-px(34))), px(14), tab.Min.Y+px(20), 23, armorText, alignLeft)
+	armorPlate(pod, shapeRight, paintSteel, 32, 16, backPlate)
+	armorBolt(pod.Max.X-px(11), pod.Min.Y+px(46))
+	armorBolt(pod.Max.X-px(12), pod.Max.Y-px(28))
 	x := in.factoryRows[0].Min.X
 	for i, l := range head[1:] {
-		at := math.Max(x, pod.Min.X+px(48))
-		stamp(faceBody, fitFace(faceBody, l, armorSize(19), int32(sw-at-px(10))), at, pod.Min.Y+px(20)+float64(i)*px(factoryLine), 19, armorDim, alignLeft)
+		stamp(faceBody, fitFace(faceBody, l, armorSize(19), int32(pod.Max.X-x-px(44))), x, pod.Min.Y+px(20)+float64(i)*px(factoryLine), 19, armorDim, alignLeft)
 	}
 	for i, d := range ro.factoryMenu {
 		r := in.factoryRows[i]

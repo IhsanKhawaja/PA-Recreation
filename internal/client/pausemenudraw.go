@@ -161,7 +161,7 @@ func (a *App) camControls(paused bool) camControls {
 	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
 	return camControls{
 		left: down(ActCamLeft), right: down(ActCamRight), up: down(ActCamUp), down: down(ActCamDown),
-		mouse:  true,
+		mouse:  !a.mini.over && !a.mini.held, // the map has its own use for the wheel
 		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan,
 	}
 }

@@ -37,13 +37,14 @@ const (
 	perfCombat                 // beams, shots and particles
 	perfMarks                  // selection rings, order lines, previews
 	perfPost                   // clouds, air and the finishing passes
+	perfMap                    // the minimap's picture
 	perfHUD                    // icons, health bars and panels
 	perfSwap                   // EndDrawing: raylib's last batch, and waiting for the graphics card
 	perfRest                   // everything else
 	numPerfParts
 )
 
-var perfNames = [numPerfParts]string{"simulation", "changes", "units", "input", "queue", "plants", "effects", "shadows", "ground", "models", "shots", "marks", "finish", "panels", "present", "rest"}
+var perfNames = [numPerfParts]string{"simulation", "changes", "units", "input", "queue", "plants", "effects", "shadows", "ground", "models", "shots", "marks", "finish", "map", "panels", "present", "rest"}
 
 type perfFrame struct {
 	at    float64 // seconds since the first timed frame

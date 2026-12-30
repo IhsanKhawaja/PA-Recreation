@@ -26,7 +26,6 @@ type helpState struct {
 	kinds     bool      // ... of more than one kind
 	deletable bool      // the selection has own structures
 	alerts    bool      // there have been alerts
-	buttons   bool      // the order buttons are there, with their keys on them
 }
 
 // helpText is the line for s, with the player's key names.
@@ -63,13 +62,10 @@ func helpText(s helpState, keys ActionMap) string {
 		if s.kinds {
 			add(k(ActNextBody), "next kind")
 		}
-		if s.buttons {
-			add(k(ActHold), "hold position") // which has none
-			break
-		}
 		add(k(ActMove), "move")
 		add(k(ActAttackMove), "attack-move")
 		add(k(ActPatrol), "patrol")
+		add(k(ActHold), "hold position")
 		if s.reclaim {
 			add(k(ActReclaim), "reclaim")
 		}
@@ -141,7 +137,6 @@ func (a *App) helpState() helpState {
 		selected:  len(in.sel) > 0,
 		kinds:     len(in.selGroups) > 1,
 		alerts:    len(a.alerts.past) > 0,
-		buttons:   true, // layoutPanels: whatever can move has them
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}
 }

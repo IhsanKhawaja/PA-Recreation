@@ -254,6 +254,8 @@ type App struct {
 	input      inputState  // selection, drag box, attack-move mode
 	overFor    float64     // seconds since the match ended, or did for this player (gameover.go)
 	marks      bookmarks   // unit groups and camera spots (bookmarks.go)
+	mini       miniMap     // the map in the corner (minimap.go)
+	mapPaint   mapPainter  // and its picture (minimapdraw.go)
 	kept       keptHeight  // bookmarks.go
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
@@ -408,6 +410,7 @@ func (a *App) Run() {
 		a.settings.Graphics.Quality = got.String()
 	}
 	defer a.unloadGraphics()
+	defer a.mapPaint.unload()
 	a.trial.on = wantsTrial(&a.cfg, a.trial.on, a.menuOn(), a.quality)
 	rl.SetTraceLogLevel(rl.LogWarning) // from here on raylib would note every frame's mipmaps
 	if a.cfg.DemoIconLegend {
@@ -513,6 +516,7 @@ func (a *App) Run() {
 			a.noteOver(frame)
 		}
 
+		a.trackMap(frame) // minimapdraw.go: before anything reads the mouse
 		if a.menuOn() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
@@ -543,6 +547,7 @@ func (a *App) Run() {
 			a.pressed = a.pressed[:0] // the main menu takes no game input
 		} else {
 			n := len(a.pending)
+			a.mapInput()          // minimapdraw.go
 			if !a.lessonInput() { // tutorialrun.go: a click on its panel is no order
 				a.handleInput(alpha)
 			}
@@ -652,6 +657,7 @@ func (a *App) begin(s Sim) {
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.marks = bookmarks{}
+	a.mini = miniMap{}
 	a.hoverUnit = -1
 	a.hoverGhost = -1
 	a.combat.fx = a.combat.fx[:0]
@@ -709,6 +715,10 @@ func (a *App) updateHover(alpha float64) {
 	if !hoverPicks(a.sys.on, a.menuOn()) {
 		return
 	}
+	if a.mini.over { // orders can be given on the map
+		a.hover = a.mapHover()
+		return
+	}
 	ray := rl.GetScreenToWorldRay(rl.GetMousePosition(), a.camera3D())
 	origin, dir := mvec(ray.Position), mvec(ray.Direction)
 	bestDist := math.Inf(1)
@@ -754,6 +764,9 @@ func (a *App) drawSky(alpha float64) {
 
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
+	a.perf.lap(perfRest)
+	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
+	a.perf.lap(perfMap)
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
 
 	cam := a.camera3D()
@@ -784,7 +797,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" { // a picked structure shows the spot itself
+	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)

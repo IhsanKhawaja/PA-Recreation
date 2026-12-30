@@ -32,6 +32,13 @@
   `UnitState.Making` and `Made`; `-demo-stage works` and `docks`).
 - [x] 5: the unit cannon is a cannon 👁: a howitzer that turns to its rally point, recoils and blasts bots out of its muzzle (`-demo-stage battery`, `landing`).
 
+## Minimap (Ihsan, 2026-12-29: "add a minimap, check how PAT does it")
+- [x] 👁 A map of the whole solar system in the bottom right corner (`client/minimap.go`, `minimapdraw.go`), with clicks, drags and orders on it.
+- [x] 👁 Order buttons as small pictures without key names at the right edge; the factory panel moved to the left.
+  - [ ] Follow-up: Titans' other buttons for its second camera: swap the two views, copy the big view, follow the alerts.
+  - [ ] Follow-up: a key that hides the map (Titans: Q, which is Move here).
+  - [ ] Follow-up: the README's battle picture still has the old corner; take a new one with the next release.
+
 ## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
 - [x] 👁 A group's number twice goes to the group.
 - [x] 👁 Space goes to the last alert, then back; banners keep their place, last 8 s and take late clicks and clicks over enemies.
@@ -40,12 +47,11 @@
 - [x] F is idle fabricators everywhere: factories queue theirs with C, and the Flak Cannon is click only.
 - [x] 👁 Zooming in goes to the ground under the mouse.
   - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
-  - [ ] The rest of that playtest: no minimap.
 
 ## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
 - [x] 👁 Ctrl + Shift + number adds to the group; Shift + number saves the view, as before (Ihsan). On a Mac groups are Command + number (Control is macOS's own).
 - [x] 👁 Tab goes through the selected kinds, and a click on the only kind's picture goes there.
-- [x] 🔒 H holds the position (`CmdHold`). Its button comes with the minimap's panel.
+- [x] 🔒 H holds the position (`CmdHold`).
 - [x] The edges of the screen move the view half as fast, and it no longer turns on drags.
 - [x] 👁 A big army's orders are a few lines. The unit cannon says when it fires, and its barrel can be clicked.
 - [x] A build order goes to all selected builders who can build it.

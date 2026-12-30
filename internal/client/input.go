@@ -28,7 +28,6 @@ type inputState struct {
 	repairMode  bool         // comma / Repair button: ... or to repair (repair.go)
 	cmdButtons  []cmdButton  // the command panel's buttons for this selection
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
-	cmdPod      screenRect   // the plate they stand on
 	alert       *alert       // the alert the left button went down on
 	pods        []screenRect // every panel's plate, this frame (the selection's is first)
 	solid       []screenRect // ... of those, the ones no click goes through
@@ -48,6 +47,7 @@ type inputState struct {
 	buildRows   []screenRect // build menu rows, when shown
 	tabRows     []screenRect // build menu tabs, when two or more builder types are selected
 	factoryRows []screenRect // factory panel rows, when shown
+	factoryPod  screenRect   // the plate they stand on
 	selGroups   []selGroup   // the selection by unit type, this frame (U4, selectionpanel.go)
 	selRows     []screenRect // selection panel boxes, one per selGroups entry
 	selHealth   []float64    // and each entry's health, 0..1
@@ -329,7 +329,9 @@ func (a *App) handleInput(alpha float64) {
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
 		case cmdRow >= 0:
 			a.doAction(action{kind: in.cmdButtons[cmdRow].kind}, shift)
-		case overUI: // between two buttons
+		case a.mini.over && in.mode() != modeNone:
+			a.modeClick(mouse, shift) // the armed order, given on the map
+		case overUI: // between two buttons, or on the map (mapInput)
 		case in.placing != "":
 			a.pressPlacing(mouse, shift) // the order goes out when the button comes up
 		case in.mode() != modeNone:
@@ -374,7 +376,7 @@ func (a *App) handleInput(alpha float64) {
 
 	if in.rightClick { // CAM3: orders and placing-cancel fire on release, only if the mouse did not drag
 		switch {
-		case overUI:
+		case overUI && !a.mini.over:
 		case in.placing != "":
 			in.placing = ""
 		case in.patrolMode, in.reclaimMode, in.repairMode:
@@ -591,6 +593,9 @@ func (a *App) drawSelectionOverlay() {
 		w, h := int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
 		rl.DrawRectangle(x, y, w, h, rl.NewColor(120, 255, 140, 40))
 		rl.DrawRectangleLines(x, y, w, h, selectColor)
+	}
+	if a.mini.over { // no hints beside the cursor there: they would run off the screen
+		return
 	}
 	// The selection count lives in the U4 selection panel; only the
 	// transfer hint is drawn top left.

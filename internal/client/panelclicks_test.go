@@ -13,10 +13,11 @@ func TestClicksGoThroughPlates(t *testing.T) {
 	const w, h = 1280.0, 800.0
 	in := inputState{}
 	in.buildRows = tileRects(14, px(14), h-px(10)) // two rows of six and one of two
-	in.cmdRows = commandPanelRects(7, w, h-px(10)) // two rows of three and one of one
+	corner := mapRect(w, h)
+	in.cmdRows = orderRects(7, corner) // three rows of two and one of one
 	in.selRows = selectionPanelRects(3, w, h-px(29))
 	in.tabRows = tabRects(2, 0, in.buildRows[0].Min.Y-px(panelEdge))
-	in.solid = []screenRect{boxAt(500, 100, 200, 80)} // a lesson's text
+	in.solid = []screenRect{boxAt(500, 100, 200, 80), corner} // a lesson's text, and the map
 	mid := func(r screenRect) screenPt { return screenPt{(r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2} }
 	between := func(a, b screenRect) screenPt {
 		p, q := mid(a), mid(b)
@@ -38,7 +39,8 @@ func TestClicksGoThroughPlates(t *testing.T) {
 		{"beside the tabs", screenPt{in.tabRows[1].Max.X + px(30), mid(in.tabRows[1]).Y}, false},
 		{"an order button", mid(c[6]), true},
 		{"between two order buttons", between(c[0], c[1]), true},
-		{"beside the last order button", mid(screenRect{Min: screenPt{c[4].Min.X, c[6].Min.Y}, Max: screenPt{c[4].Max.X, c[6].Max.Y}}), false},
+		{"beside the last order button", screenPt{mid(c[5]).X, mid(c[6]).Y + px(buttonSlack)}, false},
+		{"the map", mid(corner), true},
 		{"a selected type", mid(in.selRows[1]), true},
 		{"below the selected types", screenPt{mid(in.selRows[1]).X, h - px(10)}, false},
 		{"a lesson's text", screenPt{510, 110}, true},
@@ -50,7 +52,7 @@ func TestClicksGoThroughPlates(t *testing.T) {
 	}
 }
 
-// The panels leave the view to the battle: the biggest build menu there is, all
+// The panels leave the view to the battle: the biggest build menu there is, the map,
 // the orders and a full selection cover less than a quarter of a small window.
 func TestPanelsLeaveTheViewFree(t *testing.T) {
 	const w, h = 1280.0, 720.0
@@ -65,11 +67,11 @@ func TestPanelsLeaveTheViewFree(t *testing.T) {
 	area := func(x, y float64) float64 { return x * y / (w * h) }
 	build := tileRects(most, px(14), h-px(10))
 	left := area(podWidth(), h-build[0].Min.Y+px(panelEdge))
-	orders := commandPanelRects(9, w, h-px(10))
-	right := area(podWidth(), h-orders[0].Min.Y+px(25))
+	corner := cornerPlate(w, h)
+	right := area(w-corner.Min.X, h-corner.Min.Y)
 	sel := selectionPanelRects(8, w, h-px(29))
 	tray := area(w-2*podWidth(), h-sel[0].Min.Y+px(10))
-	t.Logf("%s's %d tiles %.1f%%, orders %.1f%%, selection %.1f%%", builder, most, 100*left, 100*right, 100*tray)
+	t.Logf("%s's %d tiles %.1f%%, the corner %.1f%%, selection %.1f%%", builder, most, 100*left, 100*right, 100*tray)
 	if all := left + right + tray; all > 0.25 {
 		t.Errorf("the panels cover %.0f%% of the window, want at most 25%%", 100*all)
 	}
