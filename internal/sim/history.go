@@ -41,7 +41,7 @@ func (w *World) noteLost(u *Unit) {
 	}
 	if p := w.player(u.Owner); p != nil {
 		p.tally.lost++
-		p.tally.lostMetal += u.Def.Cost.Metal * min(u.Built, 1)
+		p.tally.lostMetal += float64(u.Def.Cost.Metal * min(u.Built, 1))
 	}
 }
 
