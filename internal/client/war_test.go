@@ -180,6 +180,25 @@ func TestWarMatchGoesOn(t *testing.T) {
 	}
 }
 
+// The last copy of a match that is lost isn't offered any more.
+func TestLostWarMatchIsOver(t *testing.T) {
+	a, last := warApp(t)
+	a.readWar()
+	a.beginWar(t)
+	a.playTicks(2 * keepEvery)
+	a.keepAlong()
+	<-a.keeping
+	if a.leftWarMatch() == nil {
+		t.Fatal("there is no copy to begin with")
+	}
+	last().over = true
+	a.curr = a.sim.Snapshot()
+	a.noteWar()
+	if m := a.leftWarMatch(); m != nil {
+		t.Errorf("a lost match can go on from %d", m.Ticks)
+	}
+}
+
 // A setup of the war is only its plan: nobody can send another one, and nobody
 // can host it.
 func TestWarSetupIsChecked(t *testing.T) {
