@@ -387,11 +387,11 @@ func TestSessions(t *testing.T) {
 	wait("the pause", func() bool { return strings.Contains(host.net.waitingFor(), "Bo has paused") })
 	guest.net.net.Pause(false)
 	guest.leaveOnline()
-	wait("the news", func() bool { host.net.matchFrame(0.01); return len(host.net.news) > 0 })
+	wait("the news", func() bool { host.net.matchFrame(0.01, false); return len(host.net.news) > 0 })
 	if n := host.net.news[0].text; n != "Bo left." {
 		t.Error(n)
 	}
-	host.net.matchFrame(newsTime)
+	host.net.matchFrame(newsTime, false)
 	if len(host.net.news) > 0 {
 		t.Error("old news stay")
 	}

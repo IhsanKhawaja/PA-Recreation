@@ -56,6 +56,9 @@ func Join(c net.Conn, name, check string) (*Client, error) {
 	if err != nil {
 		c.Close()
 		if bye := (byeError{}); errors.As(err, &bye) {
+			if bye.Error() == oldRefusal { // only an older host says it like this
+				return nil, byeError{otherVersion(Version + 1)}
+			}
 			return nil, err
 		}
 		return nil, errors.New("the host doesn't answer")

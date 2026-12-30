@@ -83,6 +83,30 @@ type Host struct {
 	gone    []protocol.Command // surrenders of those who left
 	hashes  map[uint64]uint64  // the host's own state, by tick
 	beat    time.Time          // the last ping
+	other   string             // who last tried to join with another version
+}
+
+// otherVersion is what somebody with another version of the game is told. The
+// host words it, so that older copies say who has to update as well.
+func otherVersion(theirs int) string {
+	switch {
+	case theirs < Version:
+		return "Your game is older than the host's. Get the newest version to play together."
+	case theirs > Version:
+		return "The host's game is older than yours. They need the newest version to play together."
+	}
+	return "The host has a different version of the game. You both need the newest one."
+}
+
+// oldRefusal is what hosts up to version 24 told everybody with another version.
+const oldRefusal = "The host has a different version of the game."
+
+// OtherVersion is the name of who last tried to join with another version of
+// the game, or "". It is for the host to tell them.
+func (h *Host) OtherVersion() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.other
 }
 
 // slot is a place in the match. who is set for a SlotPlayer.
@@ -196,7 +220,10 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 	defer h.mu.Unlock()
 	switch {
 	case who.Version != Version || who.Check != h.cfg.Check:
-		return "The host has a different version of the game."
+		if !p.local {
+			h.other = p.name
+		}
+		return otherVersion(who.Version)
 	case h.phase == inMatch:
 		return "The match has already started."
 	case h.phase == isOver:
@@ -213,6 +240,9 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 	}
 	if at < 0 {
 		return "The match is full."
+	}
+	if !p.local {
+		h.other = ""
 	}
 	for n, base := 2, p.name; h.named(p.name); n++ {
 		end := fmt.Sprintf(" %d", n)

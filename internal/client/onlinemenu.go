@@ -542,6 +542,8 @@ func (a *App) drawLobby(sw, sh int32) {
 	}
 	if n := a.menu.notice; n != "" {
 		a.drawNotice(lay.panel, n, designBad, "")
+	} else if who := a.net.otherVersion(); who != "" && players(l) < 2 {
+		a.drawNotice(lay.panel, who+" can't join with another version of the game. You both need the newest one.", designBad, "")
 	} else {
 		a.drawNotice(lay.panel, lobbyHint(l, host), lightDim, "")
 	}
@@ -550,6 +552,15 @@ func (a *App) drawLobby(sw, sh int32) {
 			drawDropdownList(w.d)
 		}
 	}
+}
+
+// otherVersion is who couldn't join the host's match with another version of
+// the game, or "".
+func (s *session) otherVersion() string {
+	if s == nil || s.host == nil {
+		return ""
+	}
+	return s.host.OtherVersion()
 }
 
 // lobbyHint is what this player can wait for or do.

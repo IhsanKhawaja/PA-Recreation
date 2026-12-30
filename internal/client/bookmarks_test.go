@@ -282,6 +282,9 @@ func TestResetView(t *testing.T) {
 		}
 	}
 	a := markApp()
+	if a.resetView(); !a.input.sel.has(1) {
+		t.Errorf("with nothing selected F1 selected %v, not the commander", a.input.sel)
+	}
 	a.curr.Units = nil // no commander: upright at least
 	a.cam.SetYawPitch(0.3, 2.6)
 	if a.resetView(); a.cam.Up.Y < 0 {

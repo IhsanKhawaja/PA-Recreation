@@ -1,6 +1,7 @@
 package client
 
 import (
+	"strings"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -123,5 +124,18 @@ func TestGameOverTextManyPlayers(t *testing.T) {
 	s.Winner, s.Tick = 0, 0
 	if b, _ := gameOverFor(s, 1); b.sub != "No commander survived" {
 		t.Errorf("draw of three: %q", b.sub)
+	}
+}
+
+// Beating somebody who left reads differently from destroying their commander.
+func TestVictoryOverSomebodyWhoLeft(t *testing.T) {
+	a := &App{net: &session{left: "Bo"}, overAt: 206 * 60}
+	a.curr = protocol.Snapshot{Tick: 20000, GameOver: true, Winner: localPlayer, Players: []protocol.PlayerState{{ID: localPlayer, Alive: true}, {ID: 2}}}
+	if b, ok := a.verdict(); !ok || b.sub != "Bo left the match after "+clockText(a.overAt) {
+		t.Errorf("%v %q", ok, b.sub)
+	}
+	a.net = nil
+	if b, _ := a.verdict(); !strings.HasPrefix(b.sub, "The enemy commander was destroyed") {
+		t.Errorf("%q", b.sub)
 	}
 }

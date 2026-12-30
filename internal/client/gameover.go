@@ -197,13 +197,23 @@ func (a *App) overShown() bool {
 	return a.overFor >= overWait || a.cfg.ScreenshotPath != "" && a.cfg.RecordDir == ""
 }
 
+// verdict is gameOverFor of this match for the local player, with the time it
+// ended. An opponent who left lost no commander in a fight, so it says that.
+func (a *App) verdict() (gameOverBanner, bool) {
+	end := a.curr
+	end.Tick = a.overAt
+	b, ok := gameOverFor(end, localPlayer)
+	if s := a.net; s != nil && s.left != "" && len(end.Players) == 2 && end.Winner == localPlayer {
+		b.sub = s.left + " left the match after " + clockText(end.Tick)
+	}
+	return b, ok
+}
+
 // drawGameOver draws the game-over overlay for the local player on top of
 // everything else. Enter restarts when Config.Restart is set; Esc opens the
 // pause menu.
 func (a *App) drawGameOver() {
-	end := a.curr
-	end.Tick = a.overAt
-	b, ok := gameOverFor(end, localPlayer)
+	b, ok := a.verdict()
 	if !ok || !a.overShown() {
 		return
 	}

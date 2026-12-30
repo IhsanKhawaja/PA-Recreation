@@ -152,7 +152,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
 | Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
-| F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
+| F1 | Camera back to your commander, north up, as at the start of a match. With nothing selected it selects the commander too. MacBooks need fn + F1 unless the F keys are set to be F keys |
 | Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and F1 or a saved spot brings it back |
 | Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |

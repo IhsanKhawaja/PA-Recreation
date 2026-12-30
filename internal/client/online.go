@@ -129,6 +129,7 @@ type session struct {
 	clock   turnClock
 	news    []newsLine
 	chat    chatLine
+	left    string // who left a match that was still on, last
 	broke   string // why the match can't go on
 }
 
@@ -348,13 +349,21 @@ const late = 0.25
 func (s *session) waitingFor() string {
 	switch st := s.net.Status(); {
 	case st.Paused != "":
-		return st.Paused + " has paused the match."
+		return pausedBy(st.Paused) + " paused the match."
 	case len(st.Waiting) > 0:
 		return "Waiting for " + listed(st.Waiting) + "."
 	case s.stalled > 1.5:
 		return "Waiting for the host."
 	}
 	return ""
+}
+
+// pausedBy is name and has, or you have.
+func pausedBy(name string) string {
+	if name == playerName(localPlayer) {
+		return "You have"
+	}
+	return name + " has"
 }
 
 // listed is names in a sentence.
@@ -369,8 +378,8 @@ func listed(names []string) string {
 const newsTime = 8
 
 // matchFrame is what a match over the network needs each frame: who has left,
-// and whether it can go on.
-func (s *session) matchFrame(frame float64) {
+// and whether it can go on. over: somebody has won already.
+func (s *session) matchFrame(frame float64, over bool) {
 	keep := s.news[:0]
 	for _, n := range s.news {
 		if n.left -= frame; n.left > 0 {
@@ -379,6 +388,9 @@ func (s *session) matchFrame(frame float64) {
 	}
 	s.news = keep
 	for _, l := range s.net.News() {
+		if !over {
+			s.left = l.Name
+		}
 		s.tell(newsLine{text: l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", left: newsTime})
 	}
 	if err := s.net.Err(); err != nil && s.broke == "" {
