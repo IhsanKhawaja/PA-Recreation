@@ -33,7 +33,11 @@ func (a *App) zoomedHUD(f func()) {
 
 // hudScale is the scale of a match's panels in this window.
 func (a *App) hudScale() float64 {
-	return hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())) * a.settings.General.UIScale
+	k := hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+	if own := a.settings.General.UIScale; own > 0 { // no settings: an App made by a test
+		k *= own
+	}
+	return k
 }
 
 func zoomedBy(k float64, f func()) {
