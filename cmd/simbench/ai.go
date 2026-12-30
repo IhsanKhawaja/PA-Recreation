@@ -31,7 +31,7 @@ func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
 		if err != nil || n < 1 || n > len(w.Players) {
 			return nil, fmt.Errorf("-ai: bad player %q (have players 1..%d)", f, len(w.Players))
 		}
-		players = append(players, ai.New(protocol.PlayerID(n), td))
+		players = append(players, ai.New(protocol.PlayerID(n), td).ForIncomes(w.Config().Income))
 	}
 	return ai.NewDriver(game, players...), nil
 }
