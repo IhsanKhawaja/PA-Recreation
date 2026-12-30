@@ -138,7 +138,7 @@ func (a *App) drawReplay() {
 	const size, bw, gap = 22, 56, 8
 	tw := measureText(text, size)
 	w := tw + 40 + int32(len(replayRates))*(bw+gap)
-	sw := int32(rl.GetScreenWidth())
+	sw := int32(winW())
 	x, y := sw/2-w/2, int32(px(112))
 	armorPlate(boxAt(float64(x-22), float64(y), float64(w+44), 58), shapeCut, paintDark, 12, 10, rl.White)
 	drawText(text, x, y+18, size, rl.RayWhite)

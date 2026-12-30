@@ -68,14 +68,18 @@ func tipColor(k tipKind) rl.Color {
 	return armorText
 }
 
-// flushTooltip draws the queued tooltip, clamped to the screen.
-func (a *App) flushTooltip() {
+// flushTooltip draws the queued tooltip, clamped to the screen, as large as the
+// window asks for (zoom.go).
+func (a *App) flushTooltip() { a.zoomedHUD(a.drawTip) }
+
+func (a *App) drawTip() {
 	t := a.tip
 	if t == nil {
 		a.tipSpot = tipPlace{}
 		return
 	}
 	a.tip = nil
+	t.anchor = t.anchor.scaled(1 / zoom)
 	model, hasModel := a.icons.icon(t.c.Def) // I1: the 3D model, top-right
 	lines, lh := layoutTooltip(t.c, t.extra, hasModel,
 		tipLayout{Width: tipWidth, Pad: tipPad, Font: tipFont, LineGap: tipLineGap, ModelPx: tipModelPx},
@@ -84,11 +88,11 @@ func (a *App) flushTooltip() {
 	var up bool
 	a.tipSpot, up = a.tipSpot.next(t.c.Def, t.anchor, h, rl.GetTime(), a.cfg.ScreenshotPath != "", func() screenRect {
 		pod := t.anchor
-		if i := hitRow(a.input.pods, t.anchor.Min); i >= 0 {
-			pod = a.input.pods[i]
+		if i := hitRow(a.input.pods, t.anchor.scaled(zoom).Min); i >= 0 {
+			pod = a.input.pods[i].scaled(1 / zoom)
 		}
-		return tipSpot(t.anchor, pod, tipWidth, h, float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()),
-			func(r screenRect) int { return unitsIn(a.unitsOnScreen(), r) })
+		return tipSpot(t.anchor, pod, tipWidth, h, winW(), winH(),
+			func(r screenRect) int { return unitsIn(a.unitsOnScreen(), r.scaled(zoom)) })
 	})
 	if !up {
 		return

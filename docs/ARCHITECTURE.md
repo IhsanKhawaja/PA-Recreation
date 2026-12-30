@@ -1199,8 +1199,9 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   embedded from `internal/client/fonts`, with their licenses, and made once per size.
 - **Plates** are pictures made in Go from a `plateSpec` (shape, size, paint, wear) the first time they
   are needed and then drawn as one textured quad each, so a panel costs what a rectangle did.
-- **Sizes** are those of a 1920 × 1200 picture, times `hudK` for the window: `px(v)`. The menus still use
-  fixed pixel sizes.
+- **Sizes** are those of a 1920 × 1200 picture, times `hudK` for the window: `px(v)`. The menus,
+  tooltips and dialogs are laid out in the fixed pixels of a 1280 × 800 window and drawn larger as a whole in
+  a larger one (`zoom.go`): inside `zoomed` use `winW`, `winH` and `cursor`, not raylib's.
 - **Main menu**: `drawMenuMap` draws the coast, heights and grid of the planet's own terrain as lines
   over the side toward the entries. The lines are found once per planet and projected every frame.
 - When a match starts the plates slide in (`comingIn`, `hudIn`). They are drawn moved; the rectangles
@@ -1355,7 +1356,7 @@ first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be 
   (`Config.SettingsPath`, empty in screenshot mode so captures don't depend on the machine). A missing file
   gives defaults; a corrupt one gives defaults and a logged error; values are clamped/validated by `normalize`.
   Applied now: camera rotate/zoom speed, invert zoom, edge panning, window mode (below), resolution, vsync,
-  FPS cap, health-bar mode (`unitBars`). Saved only: UI scale, audio, order lines (V2);
+  FPS cap, health-bar mode (`unitBars`), UI scale (the match's panels, `hudScale`). Saved only: audio, order lines (V2);
   MSAA after a restart.
 - **First launch** (`firstquality.go`): with no settings file yet, the main menu's frames are timed (work only, on High
   with all its pixels) and the quality saved as High or Low.

@@ -453,7 +453,7 @@ func (d *designer) drawOrbits(r wRect) {
 	}
 	uiPanel(r.screen())
 	bodies := d.orbitMap(r)
-	rl.BeginScissorMode(int32(r.X)+3, int32(r.Y)+3, int32(r.W)-6, int32(r.H)-6)
+	rl.BeginScissorMode(scissorPx(r.X)+3, scissorPx(r.Y)+3, scissorPx(r.W)-6, scissorPx(r.H)-6)
 	for n, b := range bodies[1:] {
 		col := rl.Fade(lightCol, 0.35)
 		if n == d.body {
@@ -491,7 +491,7 @@ func wrapText(s string, fits func(string) bool) []string {
 // designCamera turns the planet with a drag beside the panel, freely over the
 // poles too, and goes closer with the wheel.
 func (a *App) designCamera(l designLayout, in wInput) {
-	d, m := &a.menu.design, rl.GetMousePosition()
+	d, m := &a.menu.design, cursor()
 	if d.openList() != nil || d.ask != nil {
 		return
 	}
@@ -531,7 +531,7 @@ func (a *App) drawDesignMetal(panel wRect) {
 			if d.Dot(eye.Norm()) < edge+0.02 {
 				continue
 			}
-			p := rl.GetWorldToScreen(vec(d.Scale(pm.surface[c]).Add(center)), cam)
+			p := rl.Vector2Scale(rl.GetWorldToScreen(vec(d.Scale(pm.surface[c]).Add(center)), cam), float32(1/zoom))
 			if panel.contains(p.X, p.Y) {
 				continue
 			}

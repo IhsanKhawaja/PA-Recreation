@@ -48,7 +48,7 @@ func (a *App) drawOnline() {
 	if s == nil || !s.began {
 		return
 	}
-	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
+	sw, sh := int32(winW()), int32(winH())
 	y := int32(px(112))
 	if a.curr.Landing.On {
 		y = int32(px(78)) + 124 // under its banner
@@ -66,7 +66,7 @@ func (a *App) drawOnline() {
 	}
 	switch {
 	case s.broke != "" && !over:
-		rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 0, 0, 120))
+		rl.DrawRectangle(0, 0, sw+1, sh+1, rl.NewColor(0, 0, 0, 120))
 		y = sh/2 - 60
 		line(s.broke, 26, rl.RayWhite)
 		if a.cfg.MenuBackground != nil && !a.pause.open() {

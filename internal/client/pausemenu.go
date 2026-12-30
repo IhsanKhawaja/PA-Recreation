@@ -248,7 +248,7 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
 			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
-			{label: "UI scale", kind: kindSlider, note: "saved, not applied yet", val: func(s *Settings) *float64 { return &s.General.UIScale },
+			{label: "UI scale", kind: kindSlider, note: "the panels in a match", val: func(s *Settings) *float64 { return &s.General.UIScale },
 				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
 		}
 	case tabGraphics:

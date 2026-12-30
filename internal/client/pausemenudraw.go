@@ -219,7 +219,7 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 // pauseInput handles the mouse while the pause menu or Settings is open.
 func (a *App) pauseInput() {
 	mouse := mousePt()
-	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	sw, sh := winW(), winH()
 	left, right := rl.IsMouseButtonPressed(rl.MouseButtonLeft), rl.IsMouseButtonPressed(rl.MouseButtonRight)
 	switch a.pause.screen {
 	case menuPause:
@@ -329,8 +329,8 @@ func (a *App) drawPauseMenu() {
 	if !a.pause.open() {
 		return
 	}
-	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	rl.DrawRectangle(0, 0, int32(sw), int32(sh), menuShade)
+	sw, sh := winW(), winH()
+	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, menuShade)
 	touched.on = false // what lies under the menu can't be used
 	if a.pause.screen == menuSettings {
 		a.drawSettings(sw, sh)

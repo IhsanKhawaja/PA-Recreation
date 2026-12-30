@@ -126,7 +126,7 @@ func (a *App) drawLandingBanner() {
 	const size, small, count, pad = 30, 19, 46, 20
 	tw, cw := max(faceWidth(faceBold, title, size), measureText(sub, small)), faceWidth(faceBold, "00", count)
 	bw, bh := tw+cw+4*pad+16, int32(size+small+2*pad+8)
-	x, y := (int32(rl.GetScreenWidth())-bw)/2, int32(px(78)+10)
+	x, y := (int32(winW())-bw)/2, int32(px(78)+10)
 	box := boxAt(float64(x), float64(y), float64(bw), float64(bh))
 	armorPlate(box, shapeCut, paintDark, 18, 16, rl.White)
 	armorLamp(boxAt(box.Min.X+12, box.Min.Y+18, 5, float64(bh-36)), teamColors[int(localPlayer)%len(teamColors)])
@@ -142,7 +142,7 @@ func (a *App) drawLandingBanner() {
 	if h := a.hover; h.ok && !a.sys.on {
 		if ok, why := landingCheck(z, h.planet.loc, h.planet.body, h.local); !ok {
 			m, size := mousePt(), lineSize(16)
-			shadowText(faceBody, why, int32(math.Min(m.X+16, float64(rl.GetScreenWidth()-int(measureText(why, size))-8))), int32(m.Y)+16, size, warnCol)
+			shadowText(faceBody, why, int32(math.Min(m.X+16, winW()-float64(measureText(why, size))-8)), int32(m.Y)+16, size, warnCol)
 		}
 	}
 }

@@ -207,9 +207,9 @@ func (a *App) drawGameOver() {
 	if !ok || !a.overShown() {
 		return
 	}
-	sw, sh := rl.GetScreenWidth(), rl.GetScreenHeight()
+	sw, sh := int(winW()), int(winH())
 	in := (a.overFor - overWait) / hudInTime
-	rl.DrawRectangle(0, 0, int32(sw), int32(sh), rl.NewColor(0, 0, 0, uint8(120*mathx.Clamp(in, 0, 1))))
+	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, uint8(120*mathx.Clamp(in, 0, 1))))
 	a.comingIn(in, 0, -700, func() { a.drawVerdict(b, sw, sh) })
 }
 
