@@ -138,7 +138,10 @@ const (
 	// Power (additive).
 	CmdPower // Units that build or run on energy stop doing so (Count 0) or go on (1): fabricators, factories, radars, jammers, teleporters
 
-	CmdLast = CmdPower // the highest kind there is: new kinds go above this line
+	// Hold position (additive).
+	CmdHold // Units drop all orders and stay where they are: they shoot at what comes into range and go after nobody, until their next order
+
+	CmdLast = CmdHold // the highest kind there is: new kinds go above this line
 )
 
 // Command is one player order. It is a single flat struct for every kind so it
@@ -416,6 +419,7 @@ type UnitState struct {
 	Repeat    bool     // factories: what is finished goes to the back of Queue again (CmdRepeat)
 	Fire      FireMode // when it shoots by itself (CmdFire), own units only
 	Off       bool     // switched off (CmdPower), own units only
+	Hold      bool     // it stays where it is (CmdHold), own units only
 	Orders    int      // number of orders queued (0 = idle); lets players/AIs find idle units
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current
