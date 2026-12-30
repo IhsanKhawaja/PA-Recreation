@@ -266,12 +266,23 @@ func (a *App) drawTripTexts(all []trip, alpha float64, spot func(mathx.Vec3) (rl
 			}
 			text := tripText(t, &a.curr, a.catalog, a.cfg.TickRate)
 			wide := float64(measureText(text, size))
-			x, y := float64(p.X)-wide/2, float64(p.Y)+px(14)
-			switch q, _ := spot(a.units[lead].center.Add(a.units[lead].state.Forward.Scale(20))); { // off its line
+			lo, hi := p, p // of the ships close to that one, whose lines run beside each other
+			for k := 0; k < len(t.ships); k += max(1, len(t.ships)/tripProbe) {
+				if q, ok := spot(a.units[t.ships[k]].center); ok > 0 && float64(rl.Vector2Distance(p, q)) < px(60) {
+					lo = rl.Vector2{X: min(lo.X, q.X), Y: min(lo.Y, q.Y)}
+					hi = rl.Vector2{X: max(hi.X, q.X), Y: max(hi.Y, q.Y)}
+				}
+			}
+			x, y := float64(p.X)-wide/2, float64(hi.Y)+px(14)
+			goal := a.bodyPos(t.to, alpha)
+			if iconBehind(a.camView(), goal) {
+				goal = a.units[lead].center.Add(a.units[lead].state.Forward.Scale(20))
+			}
+			switch q, _ := spot(goal); { // off its line
 			case math.Abs(float64(q.Y-p.Y)) > math.Abs(float64(q.X-p.X)):
-				x, y = float64(p.X)+px(18), float64(p.Y)-float64(size)/2
+				x, y = float64(hi.X)+px(18), float64(p.Y)-float64(size)/2
 			case q.Y > p.Y:
-				y = float64(p.Y) - px(14) - float64(size)
+				y = float64(lo.Y) - px(14) - float64(size)
 			}
 			box := screenRect{Min: screenPt{x - 4, y - 2}, Max: screenPt{x + wide + 4, y + float64(size) + 2}}
 			free := true
