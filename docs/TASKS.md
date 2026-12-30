@@ -41,7 +41,15 @@
 - [x] 👁 Zooming in goes to the ground under the mouse.
   - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
   - [ ] The rest of that playtest: Shift + number adds to a group in StarCraft and here overwrites a camera spot, Ctrl + 4 on a Mac, a click on a unit's
-    picture, no key for hold position, no minimap, big armies that string out.
+    picture, no key for hold position, no minimap.
+
+## Moving and fairness (Ihsan, 2026-12-29: "fix whatever needs fixing")
+- [x] 👁 Armies on an attack-move keep together and go side by side around corners and up ramps (`sim/march.go`, `nav/lanes.go`).
+- [x] 👁 New units get a free spot each, in front of the factory or around its rally point (`sim/rally.go`).
+- [x] Builders, healers and the Uber Cannon stop at the nearest place in reach; the Uber Cannon doesn't walk through a crowd.
+- [x] Walking bombs don't all go off at the same crowd.
+- [x] The easy computer player pauses between units, as in Titans, and sends smaller waves (`ai/level.go`).
+  - [ ] Follow-up: nobody has played any of it yet; how long an army waits is a matter of taste (`marchSpread`, `marchWait`).
 
 ## Phase 0 — Foundation (single agent, hours 0–4)
 - [x] Repo skeleton per CLAUDE.md layout, go.mod, raylib-go builds and opens a window
