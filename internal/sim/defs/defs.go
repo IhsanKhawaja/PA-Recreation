@@ -177,6 +177,10 @@ type Def struct {
 	Intercept      float64
 	Interplanetary bool
 
+	// Breaks marks a structure that destroys the planet it stands on, this many seconds
+	// after it is finished (sim/planetbreak.go). Everybody sees it from its first stone.
+	Breaks float64
+
 	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
 	// its own: the unit fires in any direction while moving and its hull
 	// follows its movement. A fixed weapon (false) points where the body
@@ -396,6 +400,7 @@ const (
 	AirTitanFrame     protocol.DefID = "titan_air_frame"
 	OrbitalTitan      protocol.DefID = "titan_orbital"
 	OrbitalTitanFrame protocol.DefID = "titan_orbital_frame"
+	PlanetBreaker     protocol.DefID = "titan_structure"
 
 	OrbitalLauncher protocol.DefID = "orbital_launcher"
 	OrbitalFighter  protocol.DefID = "orbital_fighter"
@@ -478,7 +483,7 @@ var fabMenu = append(slices.Clone(structureMenu), Radar, Artillery, Teleporter)
 // Advanced (T2) factories: a basic fabricator can build its own class's, and
 // that factory makes the advanced fabricator, which builds everything a basic
 // one does plus the advanced structures.
-var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer, UnitCannon, AdvTorpedoTower}
+var advStructures = []protocol.DefID{AdvExtractor, AdvPlant, AdvTurret, AdvAATurret, AdvArtillery, MissileTower, AdvRadar, NukeLauncher, AntiNuke, Jammer, UnitCannon, AdvTorpedoTower, PlanetBreaker}
 
 // orbitalMenu is what the Orbital Launcher sends up, and the Orbital Factory
 // makes too, beside the big satellites. PA leaves the Laser Satellite to the
@@ -1205,6 +1210,15 @@ var All = []Def{
 		VisionRadius: 200,
 	},
 
+	// Ragnarok: the last titan. It never moves and has no gun. Once finished it charges
+	// for 176 s, then drops a bomb into the core, and the planet is gone.
+	{
+		ID: PlanetBreaker, Name: "Worldbreaker", Advanced: true, Kind: structure, Layer: land,
+		Chassis: protocol.ChassisCylinder,
+		Radius:  25, MaxHealth: 15000, Cost: cost(60000, 0), VisionRadius: 110,
+		Breaks: 176,
+	},
+
 	// Orbital (Phase 3 stretch). The launcher is a land structure that builds
 	// orbital units like a factory; they fly at sim.OrbitRadiusFactor × the body
 	// radius (650 on the default planet, 120+ above any ground). Only weapons
@@ -1724,7 +1738,7 @@ func Info(d *Def) protocol.DefInfo {
 		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
 		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept, Interplanetary: d.Interplanetary,
-		Production: d.Production, Storage: d.Storage,
+		Production: d.Production, Storage: d.Storage, Breaks: d.Breaks,
 		SecondDamage: d.Second.Damage, SecondDPS: d.Second.DPS(), SecondRange: d.Second.Range, SecondLayers: d.Second.TargetLayers,
 	}
 }
@@ -1804,6 +1818,9 @@ func Validate() error {
 		}
 		if d.VisionRadius < 0 {
 			return fmt.Errorf("%s: vision radius must not be negative", d.ID)
+		}
+		if d.Breaks < 0 || d.Breaks > 0 && (d.Kind != protocol.DefStructure || d.Layer != protocol.LayerLand) {
+			return fmt.Errorf("%s: only a structure on the ground breaks its planet", d.ID)
 		}
 		if d.RadarRadius < 0 || d.JamRadius < 0 || d.EnergyUse < 0 {
 			return fmt.Errorf("%s: radar radius and energy use must not be negative", d.ID)
