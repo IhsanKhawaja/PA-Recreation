@@ -2150,3 +2150,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** While the match is held, each order plays one tick. That shows its lines and building sites, which Titans doesn't until the game goes on, and a save made meanwhile has them, all without a change to the simulation.
 - **What went wrong:** The first match at four times the speed was lost before the warnings could be read. Now an army near the base, or an attack on the commander, brings the usual speed back.
 - **How I steered / corrected the agent:** Ihsan: "Do research on players complaints about strategy games and see if we have those. Handle ask easy ones."
+
+## 2026-12-30 19:00 — North up, and graphs after a match
+- **Session/branch:** client/north-and-graphs (cloud thread)
+- **What was built:** The key left of 1 turns the view once until north is up. The small map has a compass, which does the same on a click, and a button back to the commander, since F1 needs fn on a MacBook. After a match, won, lost or watched, a page shows metal and energy income, the army and the losses of every player over time, with a line that says since when the winner was ahead.
+- **What worked:** The numbers are noted by the simulation, where all of them are known, and handed out only at the end. They change nothing in it, so online matches and saves stay compatible, and a match that goes on from a save has its graphs from the first minute, because it is played again.
+- **What went wrong:** Titans' key for this is N, which builds six different things here, and letters never move the camera. And in the first match I looked at, the loser had been ahead in everything until the commander died: the line now says that too, in place of nothing.
+- **How I steered / corrected the agent:** Ihsan: "Solve all then give it a playtest". The camera's rule is his from December 29: no limit at the poles, ever.

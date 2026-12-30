@@ -118,7 +118,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | A, then left-press and drag | Destroy everything in the circle that you know of, each unit starting with what is closest to it |
 | Left click or drag on the map in the corner | The camera goes there and stays as high above the ground as it was. The map shows the whole solar system; the white line around part of a planet is what is on the screen |
 | Right click on the map | The same order as a right click there in the big view: move, attack, go to that planet. After A, P, Q and the other orders a click or a drag on the map gives them too |
-| Scroll with the mouse over the map | In on one planet, then closer; back out to the whole system. The two small buttons above the map do that too, and turn it to the far side |
+| Scroll with the mouse over the map | In on one planet, then closer; back out to the whole system. The two small round buttons above the map do that too, and turn it to the far side |
 | Buttons beside the map | Orders for what is selected. The name and the key of each show while the mouse is on it |
 | Q, then left or right click | Move |
 | P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
@@ -153,7 +153,9 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
 | F1 | Camera back to your commander, north up, as at the start of a match. With nothing selected it selects the commander too. MacBooks need fn + F1 unless the F keys are set to be F keys |
-| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and F1 or a saved spot brings it back |
+| ` (left of 1, under Esc), or a click on the compass at the small map | Turn the view once so that north is up, over the same place. Nothing holds it there: the camera stays free, over the poles too. The red end of the needle points north |
+| The house above the small map | The same as F1: back to your commander |
+| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
 | Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
@@ -164,9 +166,10 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Tab or arrows, Enter | Main menu: choose and press a button |
 | Esc | Cancel placement / move / attack-move / patrol, then deselect; with nothing selected open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
+| G, or the Graphs button (after game over) | How the match went: metal and energy income, army and losses of every player over time, and in a line what decided it. Hold the mouse over a graph to read a moment. G, Esc or Back closes it |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, H, Backspace,
-Delete, Enter, Tab, F1, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
+Delete, Enter, Tab, F1, `, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
@@ -176,7 +179,8 @@ who can't tell red from green.
 
 **Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
 you leave or lose, and the one you are in every two minutes, in case the computer goes off. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
-it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed.
+it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. At its end there are the same graphs as after playing it,
+also where you left it early.
 
 A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few
 seconds for each ten minutes of it. So a match can only go on in the version of the game that made it. The files are in the folder
@@ -303,6 +307,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-lineup` | Show every unit and structure model side by side (orbit/zoom to inspect; works with `-screenshot`). |
 | `-demo-transfer transit\|landed\|ready` | With `-screenshot`: show a lander in flight, landed, or ready. |
 | `-demo-pause menu\|general\|graphics\|audio\|controls\|gameplay` | With `-screenshot`: open the pause menu or a Settings tab. |
+| `-demo-graphs end\|page` | The computer plays every side to the end first (some ten seconds), then: how it ended, or the page of graphs. With `-demo-players 2` to `4` and `-fog=false`. |
 | `-settings PATH` | Use this settings file. Screenshots use the defaults unless this is set. |
 | `-moon=false` | One-planet world (the moon is on by default). |
 | `-focus N` | Start with the camera on body N. |
