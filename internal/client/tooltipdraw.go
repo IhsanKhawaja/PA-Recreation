@@ -70,7 +70,7 @@ func tipColor(k tipKind) rl.Color {
 
 // flushTooltip draws the queued tooltip, clamped to the screen, as large as the
 // window asks for (zoom.go).
-func (a *App) flushTooltip() { zoomed(a.drawTip) }
+func (a *App) flushTooltip() { a.zoomedHUD(a.drawTip) }
 
 func (a *App) drawTip() {
 	t := a.tip

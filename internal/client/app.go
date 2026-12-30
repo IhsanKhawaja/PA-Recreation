@@ -885,7 +885,7 @@ func (a *App) draw(alpha float64) {
 	}
 	inMenus = a.menuOn()
 	touched.on = false
-	hudK = hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+	hudK = a.hudScale()
 	if a.menuOn() {
 		a.drawMainMenu()        // mainmenu.go (G11)
 		zoomed(a.drawTrial)     // firstquality.go

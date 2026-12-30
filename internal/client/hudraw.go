@@ -53,7 +53,7 @@ const factoryLine = 24.0
 func (a *App) layoutPanels() {
 	in := &a.input
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	hudK = hudScaleFor(sw, sh)
+	hudK = a.hudScale()
 	pod, bottom := podWidth(), panelBottom()
 	in.buildRows, in.factoryRows, in.tabRows, in.pods = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0], in.pods[:0]
 	in.solid = in.solid[:0]
@@ -279,7 +279,7 @@ func (a *App) drawResourceBar() {
 	}
 	if i := hitRow(rects, mousePt()); i >= 0 {
 		bar := rects[i]
-		zoomed(func() { drawResourceTooltip(bar.scaled(1/zoom), names[i], resourceTooltip(res[i])) })
+		a.zoomedHUD(func() { drawResourceTooltip(bar.scaled(1/zoom), names[i], resourceTooltip(res[i])) })
 	}
 }
 

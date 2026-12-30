@@ -21,12 +21,23 @@ func zoomFor(w, h float64) float64 { return math.Max(1, hudScaleFor(w, h)*1.5) }
 
 // zoomed runs f, which draws or reads the mouse, at the window's scale.
 func zoomed(f func()) {
-	if zoom != 1 { // already
-		f()
-		return
-	}
-	k := zoomFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
-	if k == 1 {
+	zoomedBy(zoomFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())), f)
+}
+
+// zoomedHUD is zoomed for what belongs to the panels of a match, whose size the
+// player can set: the menus keep theirs, or the slider would move from under the
+// cursor.
+func (a *App) zoomedHUD(f func()) {
+	zoomedBy(math.Max(1, a.hudScale()*1.5), f)
+}
+
+// hudScale is the scale of a match's panels in this window.
+func (a *App) hudScale() float64 {
+	return hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())) * a.settings.General.UIScale
+}
+
+func zoomedBy(k float64, f func()) {
+	if k == 1 || zoom != 1 { // zoomed already
 		f()
 		return
 	}

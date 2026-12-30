@@ -34,7 +34,7 @@ type GeneralSettings struct {
 	ZoomSpeed      float64 `json:"zoom_speed"`       // multiplier on wheel zoom
 	InvertZoom     bool    `json:"invert_zoom"`
 	EdgePan        bool    `json:"edge_pan"` // orbit when the cursor touches the window edge
-	UIScale        float64 `json:"ui_scale"` // saved only for now
+	UIScale        float64 `json:"ui_scale"` // of the panels in a match
 }
 
 // GraphicsSettings: window and rendering.
@@ -101,7 +101,7 @@ var (
 	resolutions     = []string{"1280x800", "1440x900", "1600x1000", "1920x1080", "2560x1440"}
 	fpsCaps         = []int{30, 60, 120, 144, 240, 0}
 	speedRange      = [2]float64{0.25, 3}
-	uiScaleRange    = [2]float64{0.75, 2}
+	uiScaleRange    = [2]float64{0.75, 1.25}
 	defaultSettings = Settings{
 		Version:  settingsVersion,
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
