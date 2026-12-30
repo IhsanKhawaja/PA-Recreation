@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -86,6 +87,94 @@ func TestUnitGroups(t *testing.T) {
 	}
 	if _, ok := a.mark(markSelect, 5); ok {
 		t.Error("a group that was never saved")
+	}
+}
+
+// A group's number twice in a row goes to where most of it is.
+func TestGroupTwice(t *testing.T) {
+	var m bookmarks
+	for _, c := range []struct {
+		slot int
+		at   float64
+		want bool
+	}{{0, 10, false}, {0, 10.3, true}, {0, 10.5, true}, {0, 11, false}, {1, 11.1, false}, {0, 11.2, false}} {
+		if got := m.twice(c.slot, c.at); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+
+	a := markApp()
+	a.setFocus(2)
+	a.cam.Dist = 200
+	a.curr.Units = append(a.curr.Units, // two more beside 3, one far off, one in space
+		protocol.UnitState{ID: 5, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(10, 0, 500)},
+		protocol.UnitState{ID: 6, Owner: 1, Def: "tank", Body: 1, Built: 1, Pos: mathx.V3(-10, 0, 500)},
+		protocol.UnitState{ID: 7, Owner: 1, Def: "tank", Built: 1, Pos: mathx.V3(2000, 0, 0)})
+	a.input.sel = selection{2, 3, 5, 6, 7}
+	a.mark(markSaveGroup, 0)
+	high := a.eyeHeight()
+	if !a.goToGroup(0) || a.focus != 1 || rl.Vector3Distance(a.cam.Dir, rl.NewVector3(0, 0, 1)) > 1e-3 {
+		t.Errorf("body %d, over %v", a.focus, a.cam.Dir)
+	}
+	if got := a.eyeHeight(); math.Abs(got-high) > 0.05 {
+		t.Errorf("%.1f above the planet, before %.1f", got, high)
+	}
+	a.input.sel = selection{7}
+	a.mark(markSaveGroup, 1)
+	if a.goToGroup(1) {
+		t.Error("went to a group that is between planets")
+	}
+}
+
+// Whatever a jump goes to, a hill, the sea, another planet, the camera is as high
+// above the ground there as before, and so it is after a hundred of them.
+func TestJumpKeepsTheHeight(t *testing.T) {
+	a := markApp()
+	for i, r := range []float64{500, 150} {
+		pm := ruggedPlanet(4, r, 0.05*r, 3)
+		pm.body, pm.tiles, pm.terrain.Body = protocol.BodyID(i+1), &tileSurface{}, protocol.BodyID(i+1)
+		pm.terrain.CamAirAltitude, pm.terrain.CamOrbitAltitude = 0.25*r, 0.55*r
+		a.planets, a.terrain = append(a.planets, pm), append(a.terrain, pm.terrain)
+	}
+	rnd := rand.New(rand.NewPCG(5, 6))
+	somewhere := func(body protocol.BodyID) mathx.Vec3 {
+		return mathx.V3(rnd.NormFloat64(), rnd.NormFloat64(), rnd.NormFloat64()).Norm().Scale(a.bodyRadius(body))
+	}
+	for _, dist := range []float64{565, 600, 650, 750, 1000, 1600} {
+		a.setFocus(1)
+		a.cam.TiltFar = 900
+		a.lookAt(somewhere(1))
+		a.cam.Dist, a.kept = dist, keptHeight{}
+		want, ground := a.eyeHeight(), 0.0
+		for i := range 100 {
+			body := protocol.BodyID(1)
+			if i%5 == 4 && want < 500 { // a moon's view ends lower than that
+				body = 2
+			}
+			a.jumpTo(body, somewhere(body))
+			if got := a.eyeHeight(); math.Abs(got-want) > 0.05 && !(got > want && a.cam.Dist < a.cam.MinDist+0.01) { // as close as it goes, over a hill
+				t.Fatalf("jump %d from %.0f to body %d: %.2f above the ground, want %.2f", i, dist, body, got, want)
+			}
+			g, _ := a.ground(a.focus, mvec(a.cam.Dir))
+			ground = math.Max(ground, g-a.cam.Radius)
+		}
+		if ground < 10 {
+			t.Fatalf("all flat: %.1f", ground)
+		}
+	}
+	// Too high for the moon: as high as it goes, and home again at the old height.
+	want := a.eyeHeight()
+	if a.jumpTo(2, somewhere(2)); a.cam.Dist >= planetEnterZoom*a.cam.Radius {
+		t.Error("that is the system view")
+	}
+	if a.jumpTo(1, somewhere(1)); math.Abs(a.eyeHeight()-want) > 0.05 {
+		t.Errorf("back at %.1f, before %.1f", a.eyeHeight(), want)
+	}
+	// Zooming between two jumps counts.
+	a.cam.zoomBy(3, a.cam.Radius)
+	want = a.eyeHeight()
+	if a.jumpTo(1, somewhere(1)); math.Abs(a.eyeHeight()-want) > 0.05 {
+		t.Errorf("at %.1f after zooming to %.1f", a.eyeHeight(), want)
 	}
 }
 

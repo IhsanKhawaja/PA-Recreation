@@ -24,6 +24,7 @@ type helpState struct {
 	rally     bool      // ... whose units leave them
 	selected  bool      // anything is selected
 	deletable bool      // the selection has own structures
+	alerts    bool      // there have been alerts
 	buttons   bool      // the order buttons are there, with their keys on them
 }
 
@@ -88,10 +89,14 @@ func helpText(s helpState, keys ActionMap) string {
 			add(k(ActDelete), "delete")
 		}
 		add("shift+click", "select more")
-		add(k(ActMenu), "menu")
+		add(k(ActMenu), "deselect")
 	default:
 		add("click or drag", "select")
-		add("double-click", "all of that type")
+		if s.alerts { // the line is full
+			add(k(ActLastAlert), "last alert")
+		} else {
+			add("double-click", "all of that type")
+		}
 		add(orbitKeys(keys)+" / middle-drag", "turn")
 		add("scroll", "zoom")
 		add(k(ActNextBody), "next planet")
@@ -129,6 +134,7 @@ func (a *App) helpState() helpState {
 		factories: len(in.roles.factories) > 0,
 		rally:     len(patrollers(in.sel, units, cat)) > 0,
 		selected:  len(in.sel) > 0,
+		alerts:    len(a.alerts.past) > 0,
 		buttons:   true, // layoutPanels: whatever can move has them
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}

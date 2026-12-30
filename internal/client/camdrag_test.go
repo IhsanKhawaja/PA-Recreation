@@ -377,3 +377,65 @@ func TestSystemNear(t *testing.T) {
 		t.Errorf("at 20,000 the depth buffer has steps of %.2f", step)
 	}
 }
+
+// Zooming in goes to the ground under the mouse, over the poles too, and stops
+// turning where the zoom stops. Zooming out goes straight back.
+func TestZoomGoesToTheMouse(t *testing.T) {
+	for _, radius := range []float64{150, 500, 900} {
+		for _, at := range [][2]float64{{0.6, 0.35}, {2, 1.55}, {-1, -1.57}, {0.3, 2.6}} { // the second and third are over the poles
+			for _, p := range []screenPt{{640, 400}, {760, 330}, {520, 300}, {560, 500}} {
+				c := NewOrbitCamera(radius)
+				c.TiltFar = 2.4 * radius
+				c.SetYawPitch(at[0], at[1])
+				under := func() (mathx.Vec3, bool) {
+					l := lensOf(c.Camera3D(), testW, testH)
+					q, _, ok := onBall(l.eye, l.ray(p), radius)
+					return q, ok
+				}
+				first, _ := under()
+				off := func() float64 { return first.AngleTo(mvec(c.Dir)) * radius }
+				far := off()
+				for n := 0; c.Dist > c.MinDist; n++ {
+					if n > 200 {
+						t.Fatal("never gets there")
+					}
+					q, ok := under()
+					if !ok { // the view has tilted up until the mouse is in the sky
+						if c.Dist > 1.4*radius {
+							t.Fatalf("radius %.0f from %v, mouse %v: lost the ground after %d notches", radius, at, p, n)
+						}
+						c.zoomBy(1, radius)
+						continue
+					}
+					was := c.Dir
+					c.zoomToward(1, radius, q)
+					if before, now := q.AngleTo(mvec(was)), q.AngleTo(mvec(c.Dir)); now > before*0.95+1e-6 {
+						t.Fatalf("radius %.0f from %v, mouse %v: a notch went from %.4f to %.4f off the place", radius, at, p, before, now)
+					}
+					if turn := mvec(was).AngleTo(mvec(c.Dir)); turn > 0.15 {
+						t.Fatalf("one notch turned the planet by %.2f", turn)
+					}
+				}
+				orthonormal(t, c)
+				if off() > 0.12*radius+0.02*far {
+					t.Errorf("radius %.0f from %v, mouse %v: ended %.0f off the place, from %.0f", radius, at, p, off(), far)
+				}
+				still := c.Dir
+				c.zoomToward(1, radius, mvec(c.Up))
+				c.zoomToward(-1, radius, mvec(c.Up))
+				if rl.Vector3Distance(still, c.Dir) > 1e-6 {
+					t.Error("turned without coming closer")
+				}
+			}
+		}
+	}
+	// Straight over the north pole.
+	c := NewOrbitCamera(500)
+	c.SetYawPitch(0, 1.4)
+	for range 40 {
+		c.zoomToward(1, 500, mathx.V3(-0.2, 0.98, 0))
+	}
+	if c.Dir.X > -0.15 {
+		t.Errorf("stopped before the pole at %v", c.Dir)
+	}
+}

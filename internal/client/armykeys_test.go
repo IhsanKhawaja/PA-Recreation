@@ -31,12 +31,32 @@ func TestPickAll(t *testing.T) {
 	}
 }
 
+// F is for idle fabricators whatever is selected: nothing that builds has it for
+// something it builds, and no letter in a build list takes an order's place there.
+func TestIdleKeyIsFree(t *testing.T) {
+	keys := DefaultActionMap()
+	for _, d := range defs.Catalog() {
+		if d.Hotkey != "" && keyRune(keys.Key(ActIdleBuilders)) == rune(d.Hotkey[0]) {
+			t.Errorf("%s has the key as well", d.Name)
+		}
+	}
+	for _, act := range []Action{ActIdleBuilders, ActReclaim} {
+		if s := conflictText(keys, act, defs.Catalog()); s != "" {
+			t.Errorf("action %d %s", act, s)
+		}
+	}
+	keys.keys[ActIdleBuilders] = rl.KeyC
+	if conflictText(keys, ActIdleBuilders, defs.Catalog()) == "" {
+		t.Error("on the letter of the fabricators, and Settings doesn't say so")
+	}
+}
+
 func TestPickKeys(t *testing.T) {
 	for _, c := range []struct {
 		key        int32
 		shift, alt bool
 		want       pickKind
-	}{{rl.KeyC, false, true, pickCommander}, {rl.KeyC, false, false, pickNone}, {rl.KeyF, false, true, pickIdleBuilders}, {rl.KeyF1, true, false, pickFactories},
+	}{{rl.KeyC, false, true, pickCommander}, {rl.KeyC, false, false, pickNone}, {rl.KeyF, false, true, pickNone}, {rl.KeyF1, true, false, pickFactories},
 		{rl.KeyF1, false, false, pickNone}, {rl.KeyF2, true, false, pickIdleFactories}, {rl.KeyF3, true, false, pickArmy}, {rl.KeyF6, true, false, pickNaval}, {rl.KeyF7, true, false, pickNone}} {
 		if got := pickOf(c.key, c.shift, c.alt); got != c.want {
 			t.Errorf("key %d shift %v alt %v: %d, want %d", c.key, c.shift, c.alt, got, c.want)

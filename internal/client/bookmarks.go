@@ -14,9 +14,9 @@ import (
 
 // The number row, 1 to 0: unit groups and camera spots, as in Planetary
 // Annihilation. Control and a number saves the selection as that group, the
-// number alone selects it. Shift and a number saves the view as that spot, Alt
-// and the number goes back to it. macOS may keep Control and a number for its
-// desktops, so Command does the same.
+// number alone selects it, and twice in a row goes there, as in StarCraft. Shift
+// and a number saves the view as that spot, Alt and the number goes back to it.
+// macOS may keep Control and a number for its desktops, so Command does the same.
 //
 // Both are this player's own view of the match: the simulation and the other
 // players never hear of them, and they are gone when the next match starts.
@@ -29,6 +29,21 @@ type bookmarks struct {
 	note   string // what the last key did, on screen until noteEnd
 	bad    bool   // ... it couldn't
 	end    float64
+
+	tap   int // the group whose number was the last such key, from 1; 0 = another key was
+	tapAt float64
+}
+
+// markTwice is the longest time between two presses of a group's number that
+// go there, in seconds.
+const markTwice = 0.4
+
+// twice notes a press of slot's number that selected its group, and reports
+// whether it is the second in a row.
+func (m *bookmarks) twice(slot int, now float64) bool {
+	is := m.tap == slot+1 && now-m.tapAt <= markTwice
+	m.tap, m.tapAt = slot+1, now
+	return is
 }
 
 // camSpot is a saved view: on a planet, or of the solar system.
@@ -82,6 +97,13 @@ func (a *App) numberKey(k int32) bool {
 		return false
 	}
 	note, ok := a.mark(kind, slot)
+	if kind != markSelect || !ok {
+		a.marks.tap = 0
+	} else if a.marks.twice(slot, rl.GetTime()) {
+		if ok = a.goToGroup(slot); !ok {
+			note = fmt.Sprintf("Group %d is between planets", (slot+1)%markSlots)
+		}
+	}
 	if note != "" {
 		a.marks.note, a.marks.bad, a.marks.end = note, !ok, rl.GetTime()+markNoteLife
 		a.play(sfxClick, 1)
@@ -167,6 +189,93 @@ func (a *App) goTo(s camSpot) {
 	}
 	a.cam.Dir, a.cam.Up = s.dir, s.up
 	a.cam.Dist = mathx.Clamp(s.dist, a.cam.MinDist, a.cam.MaxDist)
+}
+
+// goToGroup turns the camera to group slot, where most of it is. False if all of it is between two planets.
+func (a *App) goToGroup(slot int) bool {
+	body, pos, ok := thickOf(a.marks.groups[slot], a.curr.Units)
+	if !ok {
+		return false
+	}
+	a.jumpTo(body, pos)
+	return true
+}
+
+// groupNear is how close together units are to count as one crowd, world units.
+const groupNear = 80.0
+
+// thickOf is the middle of the biggest crowd among sel: one that is strung out
+// or split in two has nobody in the middle of all.
+func thickOf(sel selection, units []protocol.UnitState) (body protocol.BodyID, mid mathx.Vec3, ok bool) {
+	var on []*protocol.UnitState
+	forSelected(sel, units, func(u *protocol.UnitState) {
+		if u.Body != 0 {
+			on = append(on, u)
+		}
+	})
+	most := 0
+	for _, u := range on {
+		n, sum := 0, mathx.Vec3{}
+		for _, v := range on {
+			if v.Body == u.Body && v.Pos.Dist(u.Pos) < groupNear {
+				n, sum = n+1, sum.Add(v.Pos)
+			}
+		}
+		if n > most {
+			most, body, mid, ok = n, u.Body, sum.Scale(1/float64(n)), true
+		}
+	}
+	return body, mid, ok
+}
+
+// jumpTo puts the camera over planet-local pos on body, as high above the ground
+// there as it is above the ground in view now. The distance alone wouldn't do: it
+// counts from the planet's middle, so a plateau would come closer than a beach, and
+// a moon closer than the home planet.
+func (a *App) jumpTo(body protocol.BodyID, pos mathx.Vec3) {
+	space := a.sys.on // which has no height over a place: the planet comes up as after zooming in on it
+	a.leaveSystemView()
+	want := a.eyeHeight()
+	if a.kept.dist == a.cam.Dist { // nobody has zoomed since the last jump, which may not have got there
+		want = a.kept.want
+	}
+	if body != a.focus {
+		a.setFocus(body)
+		td, _ := a.terrainOf(body)
+		a.cam.TiltFar = tiltFarDist(td, a.cam.Radius)
+	}
+	a.lookAt(pos)
+	if space {
+		return
+	}
+	lo, hi := a.cam.MinDist, a.cam.MaxDist
+	if a.homeOrbitRadius() > 0 {
+		hi = math.Min(hi, 0.99*planetEnterZoom*a.cam.Radius) // farther out is the system view
+	}
+	for range 40 { // the higher, the farther, but by way of the tilt and the hills around
+		a.cam.Dist = (lo + hi) / 2
+		if a.eyeHeight() < want {
+			lo = a.cam.Dist
+		} else {
+			hi = a.cam.Dist
+		}
+	}
+	a.cam.Dist = hi
+	a.kept = keptHeight{dist: hi, want: want}
+}
+
+// keptHeight is the height that jumps keep, and the distance the last one ended at.
+type keptHeight struct{ dist, want float64 }
+
+// eyeHeight is how high the camera is above the ground, or the sea, in the middle
+// of the view.
+func (a *App) eyeHeight() float64 {
+	g := a.cam.Radius
+	if h, ok := a.ground(a.focus, mvec(a.cam.Dir)); ok {
+		td, _ := a.terrainOf(a.focus)
+		g = math.Max(h, td.SeaLevel)
+	}
+	return float64(rl.Vector3Distance(a.overGround(a.cam.Camera3D()).Position, a.cam.Target)) - g
 }
 
 // lookAt puts the camera over planet-local pos of the body in view.

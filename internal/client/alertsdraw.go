@@ -1,8 +1,8 @@
 package client
 
 import (
+	"fmt"
 	"math"
-	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -41,42 +41,54 @@ func (a *App) resetAlerts() {
 	a.alerts, a.alertBoxes, a.pulses, a.points = alertTracker{}, nil, nil, nil
 }
 
-// clickAlert turns the camera to where al happened.
+// lastAlert is the last-alert key: the camera goes to the newest alert, and when
+// it is pressed again to the one before. It says which one that is.
+func (a *App) lastAlert() {
+	m := &a.marks
+	al, ok := a.alerts.back(a.curr.Tick)
+	m.note, m.bad, m.end = "No alerts yet", !ok, rl.GetTime()+markNoteLife
+	if ok {
+		m.note = al.Text
+		if s := (a.curr.Tick - al.At) / 20; s >= 60 {
+			m.note += fmt.Sprintf(", %d min ago", s/60)
+		} else if s >= 5 {
+			m.note += fmt.Sprintf(", %d s ago", s)
+		}
+		a.clickAlert(al)
+	}
+	a.play(sfxClick, 1)
+}
+
+// clickAlert turns the camera to whom al is about, or to where it happened if
+// they are dead or out of sight.
 func (a *App) clickAlert(al alert) {
+	if u := unitWith(a.curr.Units, al.Unit); u != nil && u.Body != 0 {
+		al.Body, al.Pos = u.Body, u.Pos
+	}
 	if al.Body == 0 { // between two bodies
+		if !a.sys.on {
+			a.setSystemView(true)
+		}
 		return
 	}
-	a.leaveSystemView()
-	if al.Body != a.focus {
-		a.setFocus(al.Body)
-	}
-	a.lookAt(al.Pos)
+	a.jumpTo(al.Body, al.Pos)
 }
 
 // alertBox is a banner on screen.
 type alertBox struct {
 	screenRect
-	lamp  float64 // the beacon's side ends here
 	alert alert
 }
 
-// alertUnder is the banner a click at p is for, if any. units are the ones on
-// screen: where one shows under the banner the click is for the unit, except on
-// the beacon.
-func (a *App) alertUnder(p screenPt, units []projectedUnit) (alert, bool) {
+// alertUnder is the banner at p, if any. A click there is for the banner, whatever
+// units are under it.
+func (a *App) alertUnder(p screenPt) (alert, bool) {
 	for _, b := range a.alertBoxes {
 		if b.contains(p) {
-			return b.alert, p.X < b.lamp || !unitUnder(units, p)
+			return b.alert, true
 		}
 	}
 	return alert{}, false
-}
-
-// unitUnder reports whether anybody's unit shows at p.
-func unitUnder(units []projectedUnit, p screenPt) bool {
-	return slices.ContainsFunc(units, func(u projectedUnit) bool {
-		return u.Visible && u.Screen.dist(p) <= math.Max(u.Radius, minPickRadius)
-	})
 }
 
 // unitsIn counts the units that show in r.
@@ -116,15 +128,18 @@ func alertWords(text string) (who, what string) {
 }
 
 // drawAlerts draws the alerts as warning plates with a beacon, down the left
-// edge: the newest on top, fading out over their last second. A click on one
-// goes there. A plate with units under it turns clear, and clicks on those units
-// and boxes drawn from there are not the alert's (alertUnder, handleInput).
+// edge: each stays in its place, and fades out over its last second. A click on
+// one goes there, also on one that was there a moment ago. A plate with units
+// under it turns clear, and a box can be drawn from there as from anywhere.
 func (a *App) drawAlerts() {
-	y := px(132)
 	a.alertBoxes = a.alertBoxes[:0]
+	for _, al := range a.alerts.gone { // first, so before the one that has taken its place
+		a.alertBoxes = append(a.alertBoxes, alertBox{screenRect: al.box, alert: al})
+	}
 	mouse := mousePt()
-	for n := len(a.alerts.active) - 1; n >= 0; n-- {
+	for n := range a.alerts.active {
 		al := &a.alerts.active[n]
+		y := px(132) + float64(al.slot)*px(88)
 		age := a.curr.Tick - al.At
 		fade := 1.0
 		if left := float64(alertLife) - float64(age); left < 20 {
@@ -135,16 +150,17 @@ func (a *App) drawAlerts() {
 		size := armorSize(28)
 		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, armorSize(23))), px(230))
 		box := boxAt(0, y, math.Ceil((px(94)+tw+px(44))/8)*8, px(76))
-		a.alertBoxes = append(a.alertBoxes, alertBox{box, px(90), *al})
+		al.box = box
+		a.alertBoxes = append(a.alertBoxes, alertBox{box, *al})
 		step := a.frameDt / alertClearTime
 		if unitsIn(a.unitsOnScreen(), box) == 0 {
 			step = -step
 		}
 		al.clear = mathx.Clamp(al.clear+step, 0, 1)
 		p := paintDark
-		if al.Body != 0 && box.contains(mouse) {
+		if box.contains(mouse) {
 			p = paintSteel
-			touch(boxAt(0, float64(100*len(a.alertBoxes)), 0, 0)) // it slides and fades
+			touch(boxAt(0, float64(100*(1+al.slot)), 0, 0)) // it slides and fades
 		}
 		see := rl.Fade(rl.White, float32(fade))
 		col := rl.Fade(alertColor[al.Kind], float32(fade))
@@ -162,7 +178,6 @@ func (a *App) drawAlerts() {
 			stamp(faceBold, who, x, y+px(27), 28, see, alignLeft)
 			stamp(faceBody, strings.ToUpper(what[:1])+what[1:], x, y+px(54), 23, rl.Fade(mixColor(alertColor[al.Kind], rl.White, 0.35), float32(fade)), alignLeft)
 		}
-		y += px(88)
 	}
 }
 

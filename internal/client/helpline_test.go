@@ -10,6 +10,7 @@ import (
 // helpStates are the lines a player can see.
 var helpStates = map[string]helpState{
 	"nothing":    {},
+	"alerted":    {alerts: true},
 	"system":     {system: true},
 	"placing":    {placing: true, selected: true, units: true},
 	"units":      {units: true, selected: true},
@@ -43,6 +44,9 @@ func TestHelpTextKeys(t *testing.T) {
 	}
 	if h := helpText(helpStates["units"], keys); strings.Contains(h, "reclaim") || strings.Contains(h, "Uber") {
 		t.Errorf("tanks can't do that: %q", h)
+	}
+	if h := helpText(helpState{alerts: true}, keys); !strings.Contains(h, "Space: last alert") {
+		t.Errorf("there was an alert: %q", h)
 	}
 	if h := helpText(helpState{}, keys); !strings.Contains(h, "arrows") {
 		t.Errorf("default camera keys are the arrows: %q", h)

@@ -74,7 +74,7 @@ var lessons = []lesson{
 					return move{text: "Hold the middle mouse button and drag, or hold an arrow key.", do: gPull}
 				}},
 			{title: "Zoom in",
-				why:  "Up close you see every unit. The camera tilts toward the horizon as it comes down.",
+				why:  "The camera goes to where the mouse is, and tilts toward the horizon as it comes down.",
 				hint: "If you are moving away, scroll the other way.",
 				done: func(v *lessonView) bool { return !v.system && v.dist <= nearZoom },
 				next: func(v *lessonView) move { return move{text: "Scroll until you are close to the ground.", do: gZoomIn} }},
@@ -239,7 +239,7 @@ var lessons = []lesson{
 					return move{text: "Hold [Ctrl] and press [1].", do: gKey, key: keyOne, mod: modCtrl}
 				}},
 			{title: "Call the group",
-				why:  "Now one key selects them, whatever you are doing.",
+				why:  "Now one key selects them, whatever you are doing. Press it twice and the camera goes there.",
 				done: func(v *lessonView) bool { return v.did[didPickGroup] > 0 },
 				next: func(v *lessonView) move {
 					slot := v.savedGroup()

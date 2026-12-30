@@ -51,6 +51,7 @@ const (
 	ActPower        // switch the selection off, to save energy, and on again (power.go)
 	ActFire         // the next fire mode: at will, return fire, hold fire (firemode.go)
 	ActPoint        // show allies the place under the mouse (chat.go)
+	ActLastAlert    // the camera goes to the last alert, and to the ones before it (alerts.go)
 	numActions
 )
 
@@ -85,6 +86,7 @@ var actionDefs = []actionDef{
 	{ActConfirm, "confirm", "Confirm dialog / restart", rl.KeyEnter, false},
 	{ActNextBody, "next_body", "Next planet", rl.KeyTab, true},
 	{ActCommander, "commander", "Camera back to commander", rl.KeyF1, true},
+	{ActLastAlert, "last_alert", "Go to the last alert", rl.KeySpace, true},
 	{ActCamLeft, "cam_left", "Camera orbit left", rl.KeyLeft, true},
 	{ActCamRight, "cam_right", "Camera orbit right", rl.KeyRight, true},
 	{ActCamUp, "cam_up", "Camera orbit up", rl.KeyUp, true},

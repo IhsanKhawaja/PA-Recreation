@@ -128,7 +128,7 @@ func (a *App) hear(s netplay.Say) {
 		}
 		a.points = append(a.points, pointed{body: s.Body, pos: s.Pos, col: col, next: a.curr.Tick, until: a.curr.Tick + pointFor})
 		if s.Player != localPlayer {
-			a.alerts.active = append(a.alerts.active, alert{Kind: alertPoint, Text: "Here: " + s.Name, At: a.curr.Tick, Body: s.Body, Pos: s.Pos})
+			a.alerts.add(alert{Kind: alertPoint, Text: "Here: " + s.Name, At: a.curr.Tick, Body: s.Body, Pos: s.Pos})
 			a.play(alertSound[alertPoint], 0.7)
 		}
 		return

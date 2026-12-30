@@ -131,12 +131,12 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
 | Left-press and drag with a structure picked | Turn it: its front follows the mouse. Drag farther than one building and it becomes a line of them toward the mouse, built one after the other. Spots where one can't stand show red and are left out; extractors take the metal spots along the way. Right click or Esc takes the drag back |
-| Letter keys with a factory selected | Queue units (shown in the factory panel); with Shift five |
+| Letter keys with a factory selected | Queue units (shown in the factory panel; C is its fabricator); with Shift five |
 | Ctrl or Command + click or letter, with factories selected | That unit is next, and doesn't go round when the queue repeats |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
 | Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it |
-| 1 to 0 | Select that group |
-| F | Select the idle fabricators on the screen. With none there: all of them, and the camera goes to the first |
+| 1 to 0 | Select that group. Twice in a row: the camera goes there too, to where most of it is |
+| F | Select the idle fabricators on the screen, whatever is selected. With none there: all of them, and the camera goes to the first |
 | Alt + C (Option on a Mac) | Select your commander; once more goes there |
 | Shift + F1, F2 | Select all factories, or the idle ones |
 | Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
@@ -144,16 +144,17 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
 | F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
 | Arrow keys | Move the view: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, and F1 or a saved spot brings it back |
-| Scroll wheel | Zoom (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
-| Left-click an alert banner | Turn the camera to where it happened |
+| Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
+| Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
+| Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
 | Enter, in a match with others | Write to your allies, or to everybody when you have none; Tab switches between the two, Enter sends it, Esc takes it back |
 | Slash | Show your allies the place under the mouse: they get an alert to click and rings on the ground |
 | Tab or arrows, Enter | Main menu: choose and press a button |
-| Esc | Cancel placement / move / attack-move / patrol; otherwise open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
+| Esc | Cancel placement / move / attack-move / patrol, then deselect; with nothing selected open the pause menu (pauses the game; Resume, Settings, Restart Match, Main Menu, Quit to Desktop; in a lesson: Restart Lesson, Leave Lesson) |
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, Backspace,
-Delete, Enter, Tab, F1, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
+Delete, Enter, Tab, F1, Space, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people

@@ -25,7 +25,7 @@ func testCatalog() map[protocol.DefID]protocol.DefInfo {
 			Builds: []protocol.DefID{"frigate"}},
 		{ID: "bots", Name: "Bot Factory", Kind: protocol.DefStructure, Layer: protocol.LayerLand, Radius: 14, Hotkey: "o",
 			Builds: []protocol.DefID{"fab", "raider"}},
-		{ID: "fab", Name: "Bot Fabricator", Kind: protocol.DefUnit, Layer: protocol.LayerLand, Radius: 5, Hotkey: "f",
+		{ID: "fab", Name: "Bot Fabricator", Kind: protocol.DefUnit, Layer: protocol.LayerLand, Radius: 5, Hotkey: "c",
 			Builds: []protocol.DefID{"mex", "plant"}},
 		{ID: "raider", Name: "Raider", Kind: protocol.DefUnit, Layer: protocol.LayerLand, Radius: 4, Hotkey: "s"},
 		{ID: "frigate", Name: "Frigate", Kind: protocol.DefUnit, Layer: protocol.LayerNaval, Radius: 6, Hotkey: "r"},
@@ -74,7 +74,7 @@ func TestResolveKey(t *testing.T) {
 		{"S still stops with the menu open", false, true, false, true, rl.KeyS, action{kind: actStop}},
 		{"Esc while placing is resolveEsc's too", true, true, false, true, rl.KeyEscape, action{}},
 		{"a menu letter while placing switches structure", true, true, false, true, rl.KeyE, action{kind: actPickStructure, def: "plant"}},
-		{"factory letter queues", false, false, true, true, rl.KeyF, action{kind: actQueueUnit, def: "fab"}},
+		{"factory letter queues", false, false, true, true, rl.KeyC, action{kind: actQueueUnit, def: "fab"}},
 		// Context precedence: the factory's 's' (raider) shadows the global stop,
 		// the same way a future factory 'p' and units-selected 'p' (patrol) can coexist.
 		{"factory context shadows units context", false, false, true, true, rl.KeyS, action{kind: actQueueUnit, def: "raider"}},

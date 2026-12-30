@@ -253,6 +253,7 @@ type App struct {
 	iconMode   bool        // I1: zoomed out far enough that units draw as icons
 	input      inputState  // selection, drag box, attack-move mode
 	marks      bookmarks   // unit groups and camera spots (bookmarks.go)
+	kept       keptHeight  // bookmarks.go
 	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam      // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix // their instance transforms; reused

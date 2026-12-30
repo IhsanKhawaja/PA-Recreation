@@ -28,6 +28,7 @@ type escContext struct {
 	placing      bool // a structure ghost follows the cursor
 	buildDrag    bool // ... and the button is held to turn it or to draw a line
 	attackMode   bool // the next right-click is an attack-move
+	selected     bool // something is selected
 }
 
 // escResult is what Esc does.
@@ -43,6 +44,7 @@ const (
 	escCancelBuildDrag // the structure stays picked
 	escCancelPlacing
 	escCancelAttackMove
+	escDeselect
 )
 
 // resolveEsc picks what Esc closes: the innermost open thing first, and the
@@ -65,6 +67,8 @@ func resolveEsc(c escContext) escResult {
 		return escCloseSubmenu
 	case c.attackMode:
 		return escCancelAttackMove
+	case c.selected:
+		return escDeselect
 	}
 	return escOpenPause
 }
@@ -283,7 +287,7 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 			out[i] = settingItem{label: d.label, kind: kindKey, action: d.act}
 		}
 		return append(out,
-			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0"},
+			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0, twice: go there"},
 			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + 1 to 0  /  " + altName() + " + 1 to 0"},
 		)
 	case tabGameplay:
@@ -379,10 +383,10 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 		d, _ := defOf(o)
 		names = append(names, d.label)
 	}
-	if k := keys.Key(a); isLetter(k) && a != ActConfirm && a != ActIdleBuilders { // which only act where no menu has the letter
+	if k := keys.Key(a); isLetter(k) && a != ActConfirm { // which only acts where no menu has the letter
 		letter := keyRune(k)
 		for _, d := range catalog {
-			if a == ActRepeat && !factoryBuilds(d.ID, catalog) { // it only acts on factories, and their menus come first
+			if a == ActRepeat && !factoryBuilds(d.ID, catalog) || a == ActReclaim && !builderBuilds(d.ID, catalog) { // they only act on factories and on builders
 				continue
 			}
 			if d.Hotkey != "" && []rune(d.Hotkey)[0] == letter && (a != ActSpecial || d.Hotkey != specialLetter && besideSpecial(d.ID, catalog)) {
@@ -397,11 +401,17 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 	return "conflicts with " + strings.Join(names, ", ")
 }
 
-// factoryBuilds reports whether a structure builds id.
+// factoryBuilds reports whether a structure builds id, builderBuilds whether a unit does.
 func factoryBuilds(id protocol.DefID, catalog []protocol.DefInfo) bool {
-	return slices.ContainsFunc(catalog, func(d protocol.DefInfo) bool {
-		return d.Kind == protocol.DefStructure && slices.Contains(d.Builds, id)
-	})
+	return builtBy(protocol.DefStructure, id, catalog)
+}
+
+func builderBuilds(id protocol.DefID, catalog []protocol.DefInfo) bool {
+	return builtBy(protocol.DefUnit, id, catalog)
+}
+
+func builtBy(kind protocol.DefKind, id protocol.DefID, catalog []protocol.DefInfo) bool {
+	return slices.ContainsFunc(catalog, func(d protocol.DefInfo) bool { return d.Kind == kind && slices.Contains(d.Builds, id) })
 }
 
 // besideSpecial reports whether something with a special weapon builds id. What
