@@ -92,7 +92,7 @@ func TestSpectatorMode(t *testing.T) {
 	if spectatorKey(keys.ActionsFor(rl.KeyF9), true) != specRestart || spectatorKey(keys.ActionsFor(rl.KeyEnter), true) != specNone {
 		t.Error("restart does not follow the Confirm binding")
 	}
-	if gameOverHint(true, keys) == gameOverHint(false, keys) {
+	if gameOverHint(true, true, keys) == gameOverHint(false, true, keys) {
 		t.Error("the hint should mention restart only when it is available")
 	}
 }

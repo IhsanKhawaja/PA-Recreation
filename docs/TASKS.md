@@ -888,3 +888,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒 **The Falcon flies between planets**, and **orders behind a trip** are done on the other side (`orderAhead`).
   - [ ] Follow-up: the computer opponents send no Falcons to other planets.
   - [x] 👁 **The defeat screen says how long the match took** (`gameover.go`).
+- **Finding your way, and learning from a match** (Ihsan, 2026-12-30, on the complaints that were left: "Solve all then give it a playtest").
+  - [x] 👁 **North up by one key** (`client/north.go`), a compass on the small map and a button back to the commander. A turn, never a limit.
+  - [x] 🔒👁 **Graphs after every match** (`sim/history.go`, `client/graphs.go`): income, army and losses of each player, for matches played, watched and gone on with.

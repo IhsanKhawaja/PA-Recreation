@@ -11,6 +11,7 @@ import (
 var helpStates = map[string]helpState{
 	"nothing":    {},
 	"alerted":    {alerts: true},
+	"turned":     {alerts: true, turned: true},
 	"system":     {system: true},
 	"placing":    {placing: true, selected: true, units: true},
 	"units":      {units: true, selected: true},

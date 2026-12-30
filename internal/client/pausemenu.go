@@ -291,6 +291,9 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 			if d.act == ActHoldMatch {
 				out[i].note = "or the Pause key, against the computer"
 			}
+			if d.act == ActNorth {
+				out[i].note = "or a click on the compass; ` is left of 1"
+			}
 		}
 		return append(out,
 			settingItem{label: "Select your army / idle factories", kind: kindInfo, text: "F2  /  Shift + F2"},
