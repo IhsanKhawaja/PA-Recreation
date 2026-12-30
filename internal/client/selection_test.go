@@ -299,3 +299,19 @@ func BenchmarkDragPreview500(b *testing.B) {
 		dragResult(nil, pu, a, c, false, localPlayer)
 	}
 }
+
+func TestSelectionAmong(t *testing.T) {
+	var units []unitView
+	for _, id := range []protocol.EntityID{2, 3, 5, 8, 9} {
+		units = append(units, unitView{state: protocol.UnitState{ID: id}})
+	}
+	var out []bool
+	for _, sel := range []selection{nil, {2}, {1, 3, 4, 9, 12}, {2, 3, 5, 8, 9}, {7}} {
+		out = sel.among(units, out)
+		for i := range units {
+			if id := units[i].state.ID; out[i] != sel.has(id) {
+				t.Errorf("%v: unit %d is %v", sel, id, out[i])
+			}
+		}
+	}
+}

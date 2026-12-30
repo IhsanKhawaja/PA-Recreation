@@ -1168,8 +1168,16 @@ V2 order markers and V3 holograms are meant to reuse them.
   Ribbon width scales with camera distance (`decalWidth`, about 2.5 px, at least 0.6 units).
 - Ring radius = def footprint × 1.3 for units and × 1.5 for structures (box corners stay inside).
   Orbital units, units in transit (body 0) and bodies without terrain get a flat, unprojected ribbon
-  around the unit instead (`paintedRing` decides; `decalBatch.flatRing`), in the same batch, so the
-  selection costs one draw batch per frame.
+  around the unit instead (`paintedRing` decides), in the same buffer.
+- **The marks of a selection (`marks.go`, `decalcrowd.go`, `groundwalk.go`).** Order lines, rings, the outline of sight and the formation
+  line are worked out on other cores: `startMarks` begins once units and camera stand for the frame, and `finishMarks` waits for them after
+  the ground and the units have been drawn. In between nothing may change the units, the snapshot, the selection or the camera, and
+  `gatherMarks` may call no raylib. Each mark is a `decalItem`; `decalCrowd.build` turns them into strips (pairs of corners, 16 bytes each)
+  that hang together, so all of them are one buffer with one fixed index buffer (`stripBuffer`) and one or two draw calls. `groundWalk` finds
+  their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
+- **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
+  unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
+  made a draw call each.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
@@ -1179,16 +1187,13 @@ V2 order markers and V3 holograms are meant to reuse them.
   them) but move the chain to their site. Legs shorter than `orderMinLeg` get a marker but no line.
 - `arcPoints` samples the great circle between two planet-local points (`Slerp`, at most `orderArcStep`
   = 4 units apart, at most 256 samples) and projects each with `projectPoint`, so lines hug the terrain and
-  never cut through the planet. `decalBatch.arc(surf, origin, from, to, width, col)` turns that into a
-  ribbon in the same batch as the rings: reusable for any surface line (V3's build chain).
+  never cut through the planet. `decalCrowd.orderLine` adds the ribbon to the selection's marks.
 - **A crowd's orders (`ordercrowd.go`):** from `orderCrowd` (12) units with lines on, those that start near each other and go to about the same
   place share one line, near markers of one color are one, and fights that units picked themselves are left out. So 500 units give a few
   lines instead of a fan over the whole field.
 - `orderLinesShown` applies `Settings.Gameplay.OrderLines`: "on" = all own units, "selected" (default) =
-  the selection, "off" = none. Every chain goes into one `decalBatch` per frame. Identical markers and
-  lines (a group moved together shares its destinations and waypoint-to-waypoint legs) are drawn once
-  per frame (`orderSeen`). `decalBatch.draw` sends a vertex color only when it changes (each rlgl call is
-  a cgo crossing, and that is most of the cost).
+  the selection, "off" = none. Identical markers and lines (a group moved together shares its destinations
+  and waypoint-to-waypoint legs) are drawn once per frame (`orderSeen`).
 
 **How the interface looks (`ui.go`, `plate.go`, `armor.go`, `projection.go`).** Two looks, chosen by
 Ihsan: the menus before a match are drawn with light, the match screen and everything over it is armor

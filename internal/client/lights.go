@@ -4,7 +4,6 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 // Unit and structure light (L2): a soft additive pool on the terrain around
@@ -60,34 +59,6 @@ func lightColor(team rl.Color) [3]uint8 { return [3]uint8{team.R, team.G, team.B
 // lightFalloff is the share of the center strength left at fraction t (0
 // center, 1 rim) of the radius: smoothstep down to exactly 0, no hot core.
 func lightFalloff(t float64) float64 { return 1 - smoothstep(0, 1, t) }
-
-// pool adds a radial gradient (strongest at the center, 0 at the rim) as
-// additive triangles over lightRings steps; black = no light.
-func (b *decalBatch) pool(surf surfaceFunc, origin, center mathx.Vec3, radius float64, n int, rgb [3]uint8, strength float64) {
-	col := func(t float64) rl.Color {
-		return rl.NewColor(rgb[0], rgb[1], rgb[2], uint8(255*strength*lightFalloff(t)))
-	}
-	c := origin.Add(projectPoint(surf, center))
-	b.in = projectCircleInto(b.in[:0], surf, center, radius/lightRings, n)
-	cc := col(0)
-	for i := range n {
-		j := (i + 1) % n
-		b.verts = append(b.verts, c, origin.Add(b.in[i]), origin.Add(b.in[j]))
-		b.cols = append(b.cols, cc, col(1/float64(lightRings)), col(1/float64(lightRings)))
-	}
-	for k := 2; k <= lightRings; k++ {
-		b.out = projectCircleInto(b.out[:0], surf, center, radius*float64(k)/lightRings, n)
-		c0, c1 := col(float64(k-1)/lightRings), col(float64(k)/lightRings)
-		for i := range n {
-			j := (i + 1) % n
-			i0, i1 := origin.Add(b.in[i]), origin.Add(b.in[j])
-			o0, o1 := origin.Add(b.out[i]), origin.Add(b.out[j])
-			b.verts = append(b.verts, i0, o0, o1, i0, o1, i1)
-			b.cols = append(b.cols, c0, c1, c1, c0, c1, c0)
-		}
-		b.in, b.out = b.out, b.in
-	}
-}
 
 var lightDecals decalCrowd
 

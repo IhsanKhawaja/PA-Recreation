@@ -3,7 +3,9 @@ package client
 import (
 	"cmp"
 	"math"
+	"runtime"
 	"slices"
+	"sync"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -129,6 +131,26 @@ func (g formationGround) stands(layer protocol.Layer, dir mathx.Vec3, hint *int3
 // planet-local at radius r. nil when there is no line. With assign off the
 // places are right but not yet whose is whose, which is all a preview needs.
 func formationSpots(line []mathx.Vec3, r float64, units []formationUnit, ground formationGround, assign bool) []mathx.Vec3 {
+	return new(linePlan).spots(line, r, units, ground, assign)
+}
+
+// linePlan is where a line last sent everyone. For a big army that takes
+// milliseconds to find, and while the line is being held it rarely changes.
+type linePlan struct {
+	body   protocol.BodyID // the line's; another one's ground has other places
+	layers [protocol.LayerOrbital + 1]layerPlan
+}
+
+// layerPlan is the places of one layer, and all that they depend on.
+type layerPlan struct {
+	line      []mathx.Vec3
+	n         int
+	gap, side float64
+	places    []mathx.Vec3
+}
+
+// spots is formationSpots, without looking for places that are known already.
+func (plan *linePlan) spots(line []mathx.Vec3, r float64, units []formationUnit, ground formationGround, assign bool) []mathx.Vec3 {
 	if len(line) == 0 || len(units) == 0 {
 		return nil
 	}
@@ -156,8 +178,7 @@ func formationSpots(line []mathx.Vec3, r float64, units []formationUnit, ground 
 		// beside an average one.
 		mean := sum / float64(len(idx))
 		gap := math.Max(math.Max(2*mean, mean+widest)*formationRoom, 1)
-		hint := int32(0)
-		places := formationPlaces(line, r, len(idx), gap, mid, func(dir mathx.Vec3) bool { return ground.stands(layer, dir, &hint) })
+		places := plan.layers[layer].find(line, r, len(idx), gap, mid, func(dir mathx.Vec3, hint *int32) bool { return ground.stands(layer, dir, hint) })
 		if !assign {
 			for k, i := range idx {
 				spots[i] = places[k]
@@ -171,20 +192,39 @@ func formationSpots(line []mathx.Vec3, r float64, units []formationUnit, ground 
 	return spots
 }
 
-// formationPlaces spreads n places evenly along line, gap apart or more. If
+// find spreads n places evenly along line, gap apart or more. If
 // they don't fit in one row, more rows stand behind it, on the side where the
 // units come from (from), and on the other side once there is no room left.
 // Stretches where ok says nobody can stand (water, cliffs) are left out. A
 // line too short for a reasonable row is made longer at both ends, so that a
 // big army stands in a block and not in a column.
-func formationPlaces(line []mathx.Vec3, r float64, n int, gap float64, from mathx.Vec3, ok func(dir mathx.Vec3) bool) []mathx.Vec3 {
+func (p *layerPlan) find(line []mathx.Vec3, r float64, n int, gap float64, from mathx.Vec3, ok standsFunc) []mathx.Vec3 {
 	if n == 1 { // a single unit goes where the cursor was let go
 		return []mathx.Vec3{line[len(line)-1].Norm().Scale(r)}
 	}
 	line = widenLine(line, r, math.Ceil(math.Sqrt(float64(n)/2))*gap, from)
-	rows, room := formationRows(line, r, n, gap, from, ok)
+	side := 1.0
+	a, b := line[0], line[len(line)-1]
+	if m := a.Add(b); from.Sub(m.Scale(0.5)).Dot(m.Cross(b.Sub(a))) < 0 {
+		side = -1
+	}
+	if p.n == n && p.gap == gap && p.side == side && slices.Equal(p.line, line) {
+		return p.places
+	}
+	*p = layerPlan{append(p.line[:0], line...), n, gap, side, placesAlong(line, r, n, gap, side, ok)}
+	return p.places
+}
+
+// standsFunc reports whether one can stand at dir; hint is as in
+// formationGround.stands. Several goroutines may ask at once.
+type standsFunc func(dir mathx.Vec3, hint *int32) bool
+
+// placesAlong is find for a line that is long enough, with the rows behind it
+// on side first.
+func placesAlong(line []mathx.Vec3, r float64, n int, gap, side float64, ok standsFunc) []mathx.Vec3 {
+	rows, room := formationRows(line, r, n, gap, side, ok)
 	if len(rows) == 0 { // nowhere to stand: they get as close as they can
-		rows, room = formationRows(line, r, n, gap, from, func(mathx.Vec3) bool { return true })
+		rows, room = formationRows(line, r, n, gap, side, func(mathx.Vec3, *int32) bool { return true })
 	}
 	take := make([]int, len(rows))
 	total := 0
@@ -211,37 +251,33 @@ func formationPlaces(line []mathx.Vec3, r float64, n int, gap float64, from math
 
 // formationRows are the rows it takes to hold n units, the drawn line first,
 // and how many each has room for. They may hold fewer than n on a small
-// planet.
-func formationRows(line []mathx.Vec3, r float64, n int, gap float64, from mathx.Vec3, ok func(dir mathx.Vec3) bool) (rows []formationRow, room []int) {
-	a, b := line[0], line[len(line)-1]
-	side := 1.0
-	if m := a.Add(b); from.Sub(m.Scale(0.5)).Dot(m.Cross(b.Sub(a))) < 0 {
-		side = -1
-	}
+// planet. Rows are to the left of the line (side 1) or to its right (-1).
+func formationRows(line []mathx.Vec3, r float64, n int, gap, side float64, ok standsFunc) (rows []formationRow, room []int) {
 	// A few points of the line, to keep rows off it: inside a bend, a row
 	// farther out than the bend is wide would come back to the line.
 	near := make([]mathx.Vec3, 0, 130)
 	for i := 0; i < len(line); i += 1 + len(line)/128 {
 		near = append(near, line[i].Norm())
 	}
-	near = append(near, b.Norm())
-	have := 0
-	add := func(d float64) bool {
-		stands := ok
-		row := line
-		if d != 0 {
-			row = offsetLine(line, r, d)
-			far := mathx.Cos(math.Max(math.Abs(d)-0.3*gap, 0) / r)
-			stands = func(dir mathx.Vec3) bool {
-				for _, p := range near {
-					if p.Dot(dir) > far {
-						return false
-					}
-				}
-				return ok(dir)
-			}
+	near = append(near, line[len(line)-1].Norm())
+	// at is the row d away from the line, on its own hint.
+	at := func(d float64) formationRow {
+		hint := int32(0)
+		if d == 0 {
+			return sampleRow(line, r, gap, func(dir mathx.Vec3) bool { return ok(dir, &hint) })
 		}
-		s := sampleRow(row, r, gap, stands)
+		far := mathx.Cos(math.Max(math.Abs(d)-0.3*gap, 0) / r)
+		return sampleRow(offsetLine(line, r, d), r, gap, func(dir mathx.Vec3) bool {
+			for _, p := range near {
+				if p.Dot(dir) > far {
+					return false
+				}
+			}
+			return ok(dir, &hint)
+		})
+	}
+	have := 0
+	add := func(s formationRow) bool {
 		if s.length == 0 {
 			return false
 		}
@@ -253,13 +289,32 @@ func formationRows(line []mathx.Vec3, r float64, n int, gap float64, from mathx.
 		have += k
 		return true
 	}
-	add(0)
+	add(at(0))
+	var next [formationAhead]formationRow
 	for _, side := range []float64{side, -side} {
-		empty := 0
+		empty, ready := 0, 0
 		for k := 1; have < n; k++ {
 			if d := float64(k) * gap; d > r || float64(empty)*gap > formationEmpty {
 				break
-			} else if !add(side * d) {
+			}
+			if ready == 0 { // as many as it will take if they are like the last one, side by side
+				ready = 1
+				if len(room) > 0 {
+					ready = min((n-have-1)/room[len(room)-1]+1, len(next), runtime.GOMAXPROCS(0))
+				}
+				var wg sync.WaitGroup
+				for i := range ready {
+					row := &next[ready-1-i] // taken from the back
+					if i == ready-1 {
+						*row = at(side * (float64(k+i) * gap))
+						break
+					}
+					wg.Go(func() { *row = at(side * (float64(k+i) * gap)) })
+				}
+				wg.Wait()
+			}
+			ready--
+			if !add(next[ready]) {
 				empty++
 			} else {
 				empty = 0
@@ -268,6 +323,9 @@ func formationRows(line []mathx.Vec3, r float64, n int, gap float64, from mathx.
 	}
 	return rows, room
 }
+
+// formationAhead is how many rows are looked for at once.
+const formationAhead = 8
 
 // lineLength is the length of line over the ground.
 func lineLength(line []mathx.Vec3, r float64) float64 {

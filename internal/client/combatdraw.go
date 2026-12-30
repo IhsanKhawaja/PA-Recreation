@@ -169,13 +169,15 @@ func (a *App) drawBars() {
 		return
 	}
 	camPos := a.camView().Pos
+	b := &a.overlay
+	b.reset()
 	for i := range a.units {
 		v := &a.units[i]
 		p := &in.projected[i]
 		if !p.Visible {
 			continue
 		}
-		selected := in.sel.has(v.state.ID)
+		selected := a.decals.picked[i]
 		health, build := unitBars(v.state, selected, a.settings.Gameplay.HealthBars)
 		if !health && !build {
 			continue
@@ -188,17 +190,19 @@ func (a *App) drawBars() {
 		x := float32(p.Screen.X - w/2)
 		y := float32(p.Screen.Y-max(p.Radius, minPickRadius)) - barLift - barHeight
 		if build {
-			drawBar(x, y, float32(w), barFraction(v.state.Built, 1), barBuild)
+			b.addBar(x, y, float32(w), barFraction(v.state.Built, 1), barBuild)
 			y -= barHeight + barGap
 		}
 		if health {
 			f := healthBarFraction(v.state)
-			drawBar(x, y, float32(w), f, healthColor(f))
+			b.addBar(x, y, float32(w), f, healthColor(f))
 		}
 	}
+	b.draw(a.stratIcons.rt.Texture)
 }
 
-func drawBar(x, y, w float32, f float64, col rgb) {
-	rl.DrawRectangleRec(rl.NewRectangle(x-1, y-1, w+2, barHeight+2), rl.NewColor(0, 0, 0, 200))
-	rl.DrawRectangleRec(rl.NewRectangle(x, y, w*float32(f), barHeight), rl.NewColor(col.R, col.G, col.B, 255))
+func (b *overlayBatch) addBar(x, y, w float32, f float64, col rgb) {
+	var u overlayUnit
+	u.bar(x, y, w, barHeight, w*float32(f), 200, col)
+	b.add(u)
 }

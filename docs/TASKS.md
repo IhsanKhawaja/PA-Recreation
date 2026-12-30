@@ -41,6 +41,10 @@
   - [ ] Follow-up: Titans' other buttons for its second camera: swap the two views, copy the big view, follow the alerts.
   - [ ] Follow-up: a key that hides the map (Titans: Q, which is Move here).
   - [x] The README's battle picture shows the new corner.
+- [x] Selecting a huge army costs a third of the speed (Ihsan, 2026-12-30: "Speed up selection"; Mac, 1,000 titans on Low: 163 FPS, 115 with the army
+  selected, 88 with a line held as well): the marks on the ground are worked out beside the drawing and go to the graphics card as one buffer
+  (`marks.go`, `decalcrowd.go`), icons, circles and bars are one draw call (`overlaybatch.go`).
+  - [ ] Follow-up: time it on the Mac against e6b5696 (the commands are at the end of `docs/measure/MEASURE.md`).
 
 ## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
 - [x] 👁 A group's number twice goes to the group.

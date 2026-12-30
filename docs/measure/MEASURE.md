@@ -103,3 +103,23 @@ The first round (M5 Pro, 29 Dec 2026, main 47f9653 against b12e690, branch `meas
 in 40 runs. High gained 2 to 17 FPS, except titans from near (4 and 11 slower), where units out of view were drawn as well.
 Low lost 23 to 28 FPS in the largest crowds, to motion too small to see. Both are fixed since, and Low draws its unit shadows
 into a map of its own now, so the round above is due again.
+
+## A huge army selected
+
+What is painted for a selection is worked out beside the drawing now, and drawn in a few calls. `A` is main at e6b5696, `B` is main with
+that change; both on Low and as above (`S`: vsync off, no FPS cap, MSAA on, 1280x800). 14 runs of 15 s in each of two rounds, the second one
+backwards, about 13 minutes in all. Report the FPS and the parts `marks`, `panels`, `input`, `models` and `present` of each run.
+
+```sh
+run() { /tmp/$1 -mute -settings S -seed 5 -fog=false -horde-warm 8 -perf 15 -perf-out R/$1-$2-$3.txt "${@:4}"; }
+all() {
+  for g in $2; do run $g titans $1 -horde titans -horde-cam army -look low; done
+  for g in $2; do run $g titans-selected $1 -horde titans -horde-cam army -look low -horde-select; done
+  for g in $2; do run $g titans-line $1 -horde titans -horde-cam army -look low -horde-select -horde-line; done
+  for g in $2; do run $g titans-close $1 -horde titans -horde-cam close -look low -horde-select; done
+  for g in $2; do run $g titans-high $1 -horde titans -horde-cam army -look high -horde-select; done
+  for g in $2; do run $g tiny $1 -horde tiny -horde-cam army -look low; done
+  for g in $2; do run $g tiny-selected $1 -horde tiny -horde-cam army -look low -horde-select; done
+}
+all 1 "A B"; all 2 "B A"
+```

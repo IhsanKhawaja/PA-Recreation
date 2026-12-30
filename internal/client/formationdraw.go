@@ -66,7 +66,7 @@ func (a *App) updateFormation(shift bool) {
 	}
 	// Up again. A press that never became a line is a right-click, given in handleInput.
 	if l.shown {
-		units, spots := a.formation(shift, true)
+		units, spots := a.formation(new(linePlan), shift, true)
 		a.pending = append(a.pending, a.paced(formationCommands(localPlayer, units, spots, l.body, in.attackMode, shift))...)
 		if len(spots) > 0 {
 			a.lessonDid(didLine)
@@ -79,15 +79,18 @@ func (a *App) updateFormation(shift bool) {
 }
 
 // formation is who goes where if the button comes up now (assign off: only
-// where anyone goes).
-func (a *App) formation(shift, assign bool) ([]formationUnit, []mathx.Vec3) {
+// where anyone goes). plan is what is known already of where that is.
+func (a *App) formation(plan *linePlan, shift, assign bool) ([]formationUnit, []mathx.Vec3) {
 	l := &a.input.line
 	units := formationUnits(a.input.sel, a.curr.Units, a.catalog, l.body, shift)
 	var g formationGround
 	if pm := a.meshOf(l.body); pm != nil {
 		g = formationGround{td: &pm.terrain, loc: pm.loc}
 	}
-	return units, formationSpots(l.pts, a.bodyRadius(l.body), units, g, assign)
+	if plan.body != l.body {
+		*plan = linePlan{body: l.body}
+	}
+	return units, plan.spots(l.pts, a.bodyRadius(l.body), units, g, assign)
 }
 
 // formationHint is the text beside the cursor while a line is drawn.
@@ -107,21 +110,15 @@ func plural(n int, word string) string {
 	return word + "s"
 }
 
-var formationDecals decalCrowd
-
-// drawFormation paints the line being drawn and every unit's spot on the
-// terrain (3D pass).
-func (a *App) drawFormation(alpha float64) {
+// addFormation adds the line being drawn and every unit's spot.
+func (a *App) addFormation(b *decalCrowd, alpha float64, cam mathx.Vec3, shift bool) {
 	l := &a.input.line
 	if !l.shown {
 		return
 	}
 	pm := a.meshOf(l.body)
 	origin := a.bodyPos(l.body, alpha)
-	cam := a.camView().Pos
 	col := modeColor(a.formationMode())
-	b := &formationDecals
-	b.reset()
 	for i, p := range l.pts {
 		if i == 0 || p.Dist(l.pts[i-1]) < 0.05 {
 			continue
@@ -129,13 +126,12 @@ func (a *App) drawFormation(alpha float64) {
 		d := cam.Dist(origin.Add(p))
 		b.add(decalItem{pm: pm, origin: origin, from: l.pts[i-1], to: p, width: decalWidth(d, orderLinePx*2, orderLineMinW*2), step: arcStepAt(d), col: col})
 	}
-	_, spots := a.formation(shiftDown(), false)
+	_, spots := a.formation(&a.decals.line, shift, false)
 	for _, p := range spots {
 		d := cam.Dist(origin.Add(p))
 		w := decalWidth(d, orderMarkerPx, orderMarkerMinW)
 		b.add(decalItem{pm: pm, origin: origin, from: p, radius: formationMarkR, width: w, n: decalPointsAt(formationMarkR+w/2, 12, d), col: col})
 	}
-	b.draw(cam)
 }
 
 const formationMarkR = 1.8 // radius of the mark on a unit's spot, world units

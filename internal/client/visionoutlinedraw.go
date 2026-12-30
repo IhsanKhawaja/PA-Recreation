@@ -35,7 +35,6 @@ type visionOutline struct {
 	of    []protocol.EntityID // selected when segs, or what busy makes, was started
 	srcs  []sightSource
 	segs  [][2]mathx.Vec3
-	batch decalBatch
 }
 
 // visionTrace is what finding an outline works with. It shares nothing that
@@ -47,13 +46,13 @@ type visionTrace struct {
 	hint    int32 // for planetMesh.surfaceNear
 }
 
-// drawVisionOutline draws the outlines of the selected own units' combined
-// sight and radar on every body (3D pass, after the selection rings).
-func (a *App) drawVisionOutline(alpha float64) {
-	a.drawSightOutline(alpha, visionColor, func(pm *planetMesh) **visionOutline { return &pm.vision },
+// addVisionOutline adds the outlines of the selected own units' combined
+// sight and radar on every body.
+func (a *App) addVisionOutline(b *decalCrowd, alpha float64, cam mathx.Vec3) {
+	a.addSightOutline(b, alpha, cam, visionColor, func(pm *planetMesh) **visionOutline { return &pm.vision },
 		func(d *protocol.DefInfo) float64 { return d.VisionRadius })
 	if a.showsRadar() {
-		a.drawSightOutline(alpha, radarColor, func(pm *planetMesh) **visionOutline { return &pm.radar },
+		a.addSightOutline(b, alpha, cam, radarColor, func(pm *planetMesh) **visionOutline { return &pm.radar },
 			func(d *protocol.DefInfo) float64 { return d.RadarRadius })
 	}
 }
@@ -63,18 +62,21 @@ func (a *App) showsRadar() bool {
 	if a.catalog[a.input.placing].RadarRadius > 0 {
 		return true
 	}
-	shown := a.input.shownSel()
-	return len(shown) > 0 && slices.ContainsFunc(a.units, func(v unitView) bool { return v.info.RadarRadius > 0 && shown.has(v.state.ID) })
+	for i, shown := range a.decals.shown {
+		if shown && a.units[i].info.RadarRadius > 0 {
+			return true
+		}
+	}
+	return false
 }
 
-// drawSightOutline outlines what the selection covers with the radius that
+// addSightOutline outlines what the selection covers with the radius that
 // reach gives, in color, keeping its work in the outline that slot points at.
-func (a *App) drawSightOutline(alpha float64, color rl.Color, slot func(*planetMesh) **visionOutline, reach func(*protocol.DefInfo) float64) {
+func (a *App) addSightOutline(b *decalCrowd, alpha float64, cam mathx.Vec3, color rl.Color, slot func(*planetMesh) **visionOutline, reach func(*protocol.DefInfo) float64) {
 	shown := a.input.shownSel()
 	if len(shown) == 0 {
 		return
 	}
-	cam := a.camView().Pos
 	for _, pm := range a.planets {
 		if pm.tiles == nil {
 			continue
@@ -90,7 +92,7 @@ func (a *App) drawSightOutline(alpha float64, color rl.Color, slot func(*planetM
 		vo.srcs, vo.ids = vo.srcs[:0], vo.ids[:0]
 		for i := range a.units {
 			v := &a.units[i]
-			if !shown.has(v.state.ID) {
+			if !a.decals.shown[i] {
 				continue
 			}
 			key = key*1099511628211 + uint64(v.state.ID)
@@ -111,24 +113,7 @@ func (a *App) drawSightOutline(alpha float64, color rl.Color, slot func(*planetM
 		vo.update(pm, key, a.exactTiming())
 		origin := a.bodyPos(pm.body, alpha)
 		w := decalWidth(cam.Dist(origin.Add(vo.srcs[0].dir.Scale(pm.terrain.Radius))), visionOutlinePx, visionOutlineMinW)
-		b := &vo.batch
-		b.reset()
-		for _, s := range vo.segs {
-			d := s[1].Sub(s[0])
-			l := d.Len()
-			if l < 1e-9 {
-				continue
-			}
-			dir := d.Scale(1 / l)
-			side := dir.Cross(s[0].Add(s[1]).Norm()).Scale(w / 2)
-			ext := dir.Scale(w / 2) // overlap the joints so corners stay closed
-			p0, p1 := origin.Add(s[0]).Sub(ext), origin.Add(s[1]).Add(ext)
-			b.verts = append(b.verts, p0.Sub(side), p0.Add(side), p1.Add(side), p0.Sub(side), p1.Add(side), p1.Sub(side))
-			for range 6 {
-				b.cols = append(b.cols, color)
-			}
-		}
-		b.draw(cam)
+		b.outline(origin, vo.segs, w, color)
 	}
 }
 

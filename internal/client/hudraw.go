@@ -85,7 +85,10 @@ func (a *App) layoutPanels() {
 		in.factoryPod = screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, foot}}
 		in.pods = append(in.pods, in.factoryPod)
 	}
-	in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
+	if k := &in.cmdFor; !k.made || k.tick != a.curr.Tick || !slices.Equal(k.sel, in.sel) { // it asks every unit several times
+		in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
+		*k = buttonsKey{true, a.curr.Tick, append(k.sel[:0], in.sel...)}
+	}
 	in.cmdRows = append(in.cmdRows[:0], orderRects(len(in.cmdButtons), a.mini.box)...)
 	if a.mini.shown {
 		in.pods = append(in.pods, cornerPlate(sw, sh))
