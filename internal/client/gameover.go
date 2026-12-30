@@ -148,8 +148,13 @@ func (in *inputState) enterSpectator() {
 // commander going up above all, before its panel covers it.
 const overWait = 4.0
 
-// noteOver counts them.
+// noteOver counts them, and notes when the match was decided: the world runs on.
 func (a *App) noteOver(dt float64) {
+	if !a.curr.GameOver {
+		a.overAt = 0
+	} else if a.overAt == 0 || a.curr.Tick < a.overAt { // a recording can go back
+		a.overAt = a.curr.Tick
+	}
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
 		a.overFor = 0
 		return
@@ -166,7 +171,9 @@ func (a *App) overShown() bool {
 // everything else. Enter restarts when Config.Restart is set; Esc opens the
 // pause menu.
 func (a *App) drawGameOver() {
-	b, ok := gameOverFor(a.curr, localPlayer)
+	end := a.curr
+	end.Tick = a.overAt
+	b, ok := gameOverFor(end, localPlayer)
 	if !ok || !a.overShown() {
 		return
 	}

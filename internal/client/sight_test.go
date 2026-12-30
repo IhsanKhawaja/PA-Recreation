@@ -91,9 +91,13 @@ func TestTheEndCanBeSeen(t *testing.T) {
 	if a.noteOver(1); a.overFor != 0 {
 		t.Error("nothing is over")
 	}
-	a.curr.GameOver, a.curr.Winner = true, 1
+	a.curr.GameOver, a.curr.Winner, a.curr.Tick = true, 1, 900
 	for range 60 * 3 {
 		a.noteOver(1.0 / 60)
+		a.curr.Tick++
+	}
+	if a.overAt != 900 {
+		t.Errorf("decided at tick %d, want 900: its length must not run on", a.overAt)
 	}
 	if a.overShown() {
 		t.Error("the panel is there after 3 s")
@@ -102,7 +106,7 @@ func TestTheEndCanBeSeen(t *testing.T) {
 		t.Error("it never comes")
 	}
 	a.curr.GameOver, a.curr.Winner = false, 0
-	if a.noteOver(1); a.overShown() {
+	if a.noteOver(1); a.overShown() || a.overAt != 0 {
 		t.Error("the next match begins with it")
 	}
 }
