@@ -17,24 +17,28 @@ import (
 type alertKind uint8
 
 const (
-	alertSighted      alertKind = iota // an enemy unit type seen for the first time
-	alertDamage                        // a friendly unit took damage
-	alertLost                          // a friendly unit died
-	alertCommander                     // the enemy commander came into view
-	alertNuke                          // somebody launched a nuclear missile (R8)
-	alertTaken                         // a builder found the enemy on the site it was sent to
-	alertPoint                         // an ally shows a place (chat.go)
-	alertOrbit                         // an armed satellite comes over something of the player's (warnings.go)
-	alertArmy                          // an army near the base (warnings.go)
-	alertOwnCommander                  // the own commander took damage: its death loses the match
-	alertReady                         // a factory is finished and has nothing to do yet
-	alertFleet                         // warships near the base (warnings.go)
+	alertSighted       alertKind = iota // an enemy unit type seen for the first time
+	alertDamage                         // a friendly unit took damage
+	alertLost                           // a friendly unit died
+	alertCommander                      // the enemy commander came into view
+	alertNuke                           // somebody launched a nuclear missile (R8)
+	alertTaken                          // a builder found the enemy on the site it was sent to
+	alertPoint                          // an ally shows a place (chat.go)
+	alertOrbit                          // an armed satellite comes over something of the player's (warnings.go)
+	alertArmy                           // an army near the base (warnings.go)
+	alertOwnCommander                   // the own commander took damage: its death loses the match
+	alertReady                          // a factory is finished and has nothing to do yet
+	alertFleet                          // warships near the base (warnings.go)
+	alertAlly                           // an ally's base took damage (allies.go)
+	alertAllyCommander                  // an ally's commander is badly hurt
+	alertPush                           // an ally attacks
+	alertOut                            // somebody else is out of the match
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -116,7 +120,7 @@ func (a *alert) weight() int {
 	switch a.Kind {
 	case alertNuke, alertOwnCommander:
 		return 3
-	case alertArmy, alertFleet, alertOrbit:
+	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut:
 		return 2
 	case alertDamage, alertLost:
 		if a.class != classUnit {
@@ -166,7 +170,7 @@ func (t *alertTracker) add(a alert) {
 	switch a.Kind {
 	case alertDamage, alertLost:
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
-	case alertOwnCommander: // one banner, wherever it runs to
+	case alertOwnCommander, alertAllyCommander, alertPush: // one banner, wherever it runs to
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
 	case alertNuke: // one for each missile, on its way up and down
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.missile == a.missile && a.missile != 0 })
@@ -242,6 +246,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		out = append(out, a)
 		t.add(a)
 	}
+	friends := alliesOf(&curr, me)
 	cmdr := false
 	var cmdrUnit protocol.UnitState
 	see := func(u protocol.UnitState) {
@@ -281,6 +286,10 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 				raise(alertOwnCommander, commanderText(&u), u)
 			} else if hit {
 				raise(alertDamage, name(u.Def)+" under attack", u)
+			} else if friends && u.Health < p.Health && u.Built >= 1 && p.Built >= 1 && u.Owner != me && allied(u.Owner, me) {
+				if k, text, ok := allyHit(&curr, &p, &u, me, catalog); ok {
+					raise(k, text, u)
+				}
 			}
 			if u.Owner == me && u.Built >= 1 && p.Built < 1 && len(u.Queue) == 0 && classOf(catalog[u.Def]) == classFactory && catalog[u.Def].Magazine == 0 {
 				raise(alertReady, name(u.Def)+" ready", u)
@@ -307,6 +316,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	t.cmdrShown = cmdr
 	t.warn(&curr, me, catalog, raise)
+	outOf(&prev, &curr, me, raise)
 	last := protocol.ProjectileID(0) // both lists are sorted by ID, and IDs only grow
 	if n := len(prev.Projectiles); n > 0 {
 		last = prev.Projectiles[n-1].ID

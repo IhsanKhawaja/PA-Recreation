@@ -140,7 +140,7 @@ func TestSetupScreenKeyboard(t *testing.T) {
 // Nothing overlaps and everything is on screen, open lists included, at every
 // window size in Settings.
 func TestSetupLayoutFits(t *testing.T) {
-	for _, res := range resolutions {
+	for _, res := range append([]string{"1280x720"}, resolutions...) { // the first as a smaller window or screen
 		w, h, ok := resolutionSize(res)
 		if !ok {
 			t.Fatalf("bad resolution %q", res)
@@ -152,8 +152,8 @@ func TestSetupLayoutFits(t *testing.T) {
 		rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R}
 		for _, d := range u.dropdowns() {
 			rs = append(rs, d.d.R)
-			if b := d.d.ListRect(); b.Y+b.H > float32(h) {
-				t.Errorf("%s: a list ends at y %v", res, b.Y+b.H)
+			if b := d.d.ListRect(); b.Y < 0 || b.Y+b.H > float32(h) {
+				t.Errorf("%s: a list goes from y %v to %v", res, b.Y, b.Y+b.H)
 			}
 		}
 		for i := range u.teams {

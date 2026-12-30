@@ -35,29 +35,34 @@ type herd struct {
 	n    int
 }
 
+// gather puts a unit at pos into the crowd in out that it is close to, or into a new one.
+func gather(out []herd, body protocol.BodyID, pos mathx.Vec3) []herd {
+	for i := range out {
+		if h := &out[i]; h.body == body && h.at.Sub(pos).LenSq() < armyCrowd*armyCrowd {
+			h.sum, h.n = h.sum.Add(pos), h.n+1
+			return out
+		}
+	}
+	return append(out, herd{body, pos, pos, 1})
+}
+
+// fighter reports whether u is a unit that fights, and not from orbit.
+func fighter(u *protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	if u.Body == 0 || u.Layer == protocol.LayerOrbital {
+		return false
+	}
+	d := catalog[u.Def]
+	return d.Kind == protocol.DefUnit && d.WeaponRange > 0 && len(d.Builds) == 0 && d.Lifetime == 0
+}
+
 // herds gathers the armed enemies that units shows, and the radar's contacts, into
 // crowds, or only the warships.
 func herds(s *protocol.Snapshot, me protocol.PlayerID, catalog map[protocol.DefID]protocol.DefInfo, ships bool) []herd {
 	var out []herd
-	add := func(body protocol.BodyID, pos mathx.Vec3) {
-		for i := range out {
-			if h := &out[i]; h.body == body && h.at.Sub(pos).LenSq() < armyCrowd*armyCrowd {
-				h.sum, h.n = h.sum.Add(pos), h.n+1
-				return
-			}
-		}
-		out = append(out, herd{body, pos, pos, 1})
-	}
 	for i := range s.Units {
 		u := &s.Units[i]
-		if !hostile(u.Owner, me) || u.Body == 0 || u.Layer == protocol.LayerOrbital {
-			continue
-		}
-		if ships && u.Layer != protocol.LayerNaval {
-			continue
-		}
-		if d := catalog[u.Def]; d.Kind == protocol.DefUnit && d.WeaponRange > 0 && len(d.Builds) == 0 && d.Lifetime == 0 {
-			add(u.Body, u.Pos)
+		if hostile(u.Owner, me) && (!ships || u.Layer == protocol.LayerNaval) && fighter(u, catalog) {
+			out = gather(out, u.Body, u.Pos)
 		}
 	}
 	for _, b := range s.Blips {
@@ -65,7 +70,7 @@ func herds(s *protocol.Snapshot, me protocol.PlayerID, catalog map[protocol.DefI
 			break
 		}
 		if r, ok := findBody(*s, b.Body); ok && b.Pos.Len() < 1.2*r.Radius { // what is in orbit is no army
-			add(b.Body, b.Pos)
+			out = gather(out, b.Body, b.Pos)
 		}
 	}
 	return out
@@ -179,5 +184,10 @@ func (t *alertTracker) warn(s *protocol.Snapshot, me protocol.PlayerID, catalog 
 	}
 	if h := nearBase(s, me, catalog, herds(s, me, catalog, true), fleetLeast); t.fleet.news(h, s.Tick) {
 		raise(alertFleet, fmt.Sprintf("Enemy ships near your base: %d warships", h.n), at(h))
+	}
+	if alliesOf(s, me) {
+		if h, ally, on := push(s, me, catalog); h.n > 0 {
+			raise(alertPush, "Attacks "+playerName(on)+": "+allyName(s, ally, me), at(h))
+		}
 	}
 }

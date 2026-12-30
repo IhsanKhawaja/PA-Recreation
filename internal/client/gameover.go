@@ -34,9 +34,12 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	if s.GameOver && s.Tick > 0 {
 		draw, won = draw+" after "+clockText(s.Tick), won+" after "+clockText(s.Tick)
 	}
-	who := winner(s.Winner)
+	who, lost := winner(s.Winner), "Your commander was destroyed"
 	if last.Team != 0 {
 		who = fmt.Sprintf("team %d", last.Team)
+	}
+	if alliesOf(&s, me) {
+		won, lost = "Your team won: "+strings.ToLower(won[:1])+won[1:], "Your team lost its commanders"
 	}
 	switch {
 	case s.GameOver && s.Winner == 0:
@@ -44,11 +47,31 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	case s.GameOver && (s.Winner == me || sameTeam):
 		return gameOverBanner{"VICTORY", won, rl.NewColor(110, 220, 120, 255)}, true
 	case s.GameOver:
-		return gameOverBanner{"DEFEAT", "Your commander was destroyed - " + who + " wins", rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", lost + " - " + who + " wins", rl.NewColor(235, 85, 70, 255)}, true
+	case found && !p.Alive && fightOn(s, me) != "":
+		return gameOverBanner{"YOU ARE OUT", "Your commander was destroyed. " + fightOn(s, me), rl.NewColor(230, 200, 90, 255)}, true
 	case found && !p.Alive:
 		return gameOverBanner{"DEFEAT", "Your commander was destroyed", rl.NewColor(235, 85, 70, 255)}, true
 	}
 	return gameOverBanner{}, false
+}
+
+// fightOn says who of me's team is still in the match, "" for nobody: their win is
+// me's too.
+func fightOn(s protocol.Snapshot, me protocol.PlayerID) string {
+	var who []string
+	for _, p := range s.Players {
+		if p.ID != me && p.Alive && allied(p.ID, me) {
+			who = append(who, playerName(p.ID))
+		}
+	}
+	switch len(who) {
+	case 0:
+		return ""
+	case 1:
+		return who[0] + " fights on, and wins for you too"
+	}
+	return strings.Join(who, " and ") + " fight on, and win for you too"
 }
 
 // winner is a player's name inside a sentence.
@@ -79,7 +102,7 @@ func gameOverKills(s protocol.Snapshot) []killEntry {
 			noun = "kill"
 		}
 		out = append(out, killEntry{
-			text: fmt.Sprintf("%s: %d %s", playerName(p.ID), p.Kills, noun),
+			text: fmt.Sprintf("%s: %d %s", sideName(&s, p.ID), p.Kills, noun),
 			col:  teamColors[int(p.ID)%len(teamColors)],
 		})
 	}
@@ -148,12 +171,16 @@ func (in *inputState) enterSpectator() {
 // commander going up above all, before its panel covers it.
 const overWait = 4.0
 
+// outFor is how long the panel of a player who is out stays while the others play on:
+// then they can be watched, with a line in the corner that says so.
+const outFor = 12.0
+
 // noteOver counts them, and notes when the match was decided: the world runs on.
 func (a *App) noteOver(dt float64) {
 	if !a.curr.GameOver {
 		a.overAt = 0
 	} else if a.overAt == 0 || a.curr.Tick < a.overAt { // a recording can go back
-		a.overAt = a.curr.Tick
+		a.overAt, a.overFor = a.curr.Tick, 0 // who was out already sees the end like the others
 	}
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
 		a.overFor = 0
@@ -164,6 +191,9 @@ func (a *App) noteOver(dt float64) {
 
 // overShown reports whether the panel is there.
 func (a *App) overShown() bool {
+	if !a.curr.GameOver && a.overFor >= overWait+outFor {
+		return false
+	}
 	return a.overFor >= overWait || a.cfg.ScreenshotPath != "" && a.cfg.RecordDir == ""
 }
 

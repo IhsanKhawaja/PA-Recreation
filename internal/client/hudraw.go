@@ -396,9 +396,9 @@ func (a *App) drawInfo() {
 	line(where, top, armorText)
 	what := ""
 	if a.hoverUnit >= 0 {
-		what = a.units[a.hoverUnit].describe()
+		what = a.units[a.hoverUnit].describe(&a.curr)
 	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
-		what = describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate)
+		what = describeGhost(&a.ghosts[i], sideName(&a.curr, a.ghosts[i].state.Owner), a.curr.Tick, a.cfg.TickRate)
 	} else if a.hoverWreck != nil {
 		what = a.describeWreck(a.hoverWreck)
 	}
@@ -407,6 +407,9 @@ func (a *App) drawInfo() {
 	}
 	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
 		line(a.idle.text, top+40, armorAmber)
+	}
+	if b, ok := gameOverFor(a.curr, localPlayer); ok && !a.curr.GameOver && a.overFor > overWait && !a.overShown() {
+		line(b.sub, top+40, armorAmber) // out of the match, and watching the rest of it
 	}
 }
 

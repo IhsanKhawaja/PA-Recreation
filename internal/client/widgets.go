@@ -208,7 +208,8 @@ func (b *Button) Update(in wInput, focused bool) wResult {
 
 // Dropdown picks one of Options. Closed, it shows Options[Sel]. Open, the list
 // hangs below it, one row of R.H per option, and Cursor is the highlighted row.
-// With Most set, a longer list shows that many rows and scrolls.
+// With Most set, a longer list shows that many rows and scrolls. With Bottom set,
+// the list goes above it when it would end below that.
 type Dropdown struct {
 	R       wRect
 	Options []string
@@ -216,6 +217,7 @@ type Dropdown struct {
 	Open    bool
 	Cursor  int
 	Most    int // rows shown at once; 0 = all
+	Bottom  float32
 	top     int // the first row shown
 }
 
@@ -236,12 +238,16 @@ func (d *Dropdown) ItemRect(i int) wRect {
 	if i < d.top || i >= d.top+d.rows() {
 		return wRect{}
 	}
-	return wRect{d.R.X, d.R.Y + d.R.H*float32(i-d.top+1), d.R.W, d.R.H}
+	return wRect{d.R.X, d.ListRect().Y + d.R.H*float32(i-d.top), d.R.W, d.R.H}
 }
 
 // ListRect is the whole open list.
 func (d *Dropdown) ListRect() wRect {
-	return wRect{d.R.X, d.R.Y + d.R.H, d.R.W, d.R.H * float32(d.rows())}
+	l := wRect{d.R.X, d.R.Y + d.R.H, d.R.W, d.R.H * float32(d.rows())}
+	if d.Bottom > 0 && l.Y+l.H > d.Bottom && d.R.Y >= l.H {
+		l.Y = d.R.Y - l.H
+	}
+	return l
 }
 
 func (d *Dropdown) pick(i int) bool {

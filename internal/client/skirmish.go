@@ -487,6 +487,9 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 			u.lobby.slots[i].R = u.slots[i].R
 		}
 	}
+	for _, d := range u.dropdowns() {
+		d.d.Bottom = float32(sh)
+	}
 	by := l.rowY[MaxSlots-1] + setupRowH + 30
 	u.back.R = wRect{cx - 290, by, 280, setupRowH}
 	u.start.R = wRect{cx + 10, by, 280, setupRowH}
