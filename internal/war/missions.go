@@ -51,7 +51,7 @@ var Missions = []Mission{
 		Won:   "The airfields are gone, and the enemy gave up",
 		Goal:  Targets, Seed: 4,
 		World:   ps.System{Home: ps.Spec{Name: "Black sky", Seed: 9, Radius: 480, Water: 0.22, Relief: 0.06, Metal: 34, Kind: ps.Ice, Knobs: ps.Knobs{Rough: 0.2}}},
-		Enemies: []Enemy{{Income: 0.7, Style: Flyer, Quiet: 4, Barred: early}},
+		Enemies: []Enemy{{Income: 0.5, Style: Flyer, Quiet: 5, Barred: early}},
 		Opens:   []Group{Advanced}, Picks: []string{"armor", "wings"},
 	},
 	{
