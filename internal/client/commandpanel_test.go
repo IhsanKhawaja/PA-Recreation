@@ -57,7 +57,7 @@ func TestCornerLayout(t *testing.T) {
 // The tooltips show each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
-	want := []string{"Q", "A", "P", "C", ",", "D", "S"}
+	want := []string{"Q", "A", "P", "C", ",", "D", "S", "H"}
 	for i, b := range commandButtons {
 		if got := buttonHotkey(b, keys); got != want[i] {
 			t.Errorf("%s shows %q, want %q", b.label, got, want[i])
@@ -275,7 +275,7 @@ func TestReclaimCommands(t *testing.T) {
 	for _, c := range []struct {
 		sel  selection
 		want string
-	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Fire at will Power: on "}} {
+	}{{selection{1}, "Move Attack Patrol Reclaim Repair Uber Cannon Stop Hold position Fire at will Power: on "}, {selection{2, 4}, "Move Attack Patrol Stop Hold position Fire at will Power: on Repeat: off "}, {selection{2, 3}, "Move Attack Patrol Reclaim Repair Stop Hold position Fire at will Power: on "}} {
 		if got := labels(c.sel); got != c.want {
 			t.Errorf("buttons for %v: %q, want %q", c.sel, got, c.want)
 		}

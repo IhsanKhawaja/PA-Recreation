@@ -53,6 +53,7 @@ var commandButtons = []cmdButton{
 	{label: "Repair", pic: picRepair, act: ActRepair, kind: actRepair, mode: modeRepair},          // the same
 	{label: "Uber Cannon", pic: picSpecial, act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
 	{label: "Stop", pic: picStop, act: ActStop, kind: actStop},                                    // at once
+	{label: "Hold position", pic: picStand, act: ActHold, kind: actHold},                          // the same
 }
 
 // Patrol radii, planet units along the surface.
@@ -92,6 +93,8 @@ func orderTip(b cmdButton) string {
 		return "Click an enemy or a spot on the ground."
 	case actStop:
 		return "Drop every order at once."
+	case actHold:
+		return "Stay here and shoot only at what is in reach."
 	case actFire:
 		return "Fire at will, only fire back, or hold fire."
 	case actPower:
@@ -109,6 +112,10 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 	})
 	if len(out) > 0 && out[0].mode == modeMove && len(mobileUnits(sel, units, catalog, nil)) == 0 {
 		out[0].label, out[0].pic = "Rally point", picRally
+	}
+	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.kind == actHold }); i >= 0 {
+		out[i].on = true // while all of them do
+		forSelected(mobileUnits(sel, units, catalog, nil), units, func(u *protocol.UnitState) { out[i].on = out[i].on && u.Hold })
 	}
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
 		out[i].label, out[i].pic = launchLabel(launchKinds(sel, units, catalog)), picMissile
@@ -135,6 +142,9 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 			b.label = "Repeat: on"
 		}
 		out = append(out, b)
+	}
+	if len(out) > orderCols*orderRows { // the commander, other builders and factories at once
+		out = slices.DeleteFunc(out, func(b cmdButton) bool { return b.kind == actHold })
 	}
 	return out
 }

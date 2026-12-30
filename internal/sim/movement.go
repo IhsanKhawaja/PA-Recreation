@@ -36,6 +36,10 @@ const (
 	ReplanAfter = TickRate / 2
 	MaxReplans  = 3
 
+	// ReplanGain: having come this much closer (world units along the way)
+	// since the first of them, a unit may plan as many again.
+	ReplanGain = 40.0
+
 	// Lookahead is how far ahead along the planned segment a unit aims (pure
 	// pursuit). Following the segment, not just heading for its end, keeps the
 	// unit on the line the path planner proved passable.
@@ -82,6 +86,11 @@ type moveState struct {
 	crowded bool         // touching a unit that is not moving (set by separate each tick)
 	best    float64      // closest distance to the final target so far (0 = not on the final leg yet)
 	stall   int          // ticks on the final leg without real progress
+	start   float64      // way left at the first of these replans, world units
+	waited  int          // ticks it has waited for its army (march.go)
+
+	after float64 // length of path from waypoint next on, radians: follows from path and next, so not hashed
+	lane  []int32 // path's cells for planPath, from findPaths; nil between ticks
 }
 
 // hashInto feeds the movement state to World.Hash, so a desync in it is
@@ -96,8 +105,9 @@ func (m *moveState) hashInto(u64 func(uint64), f64 func(float64), vec func(mathx
 	}
 	u64(flags)
 	u64(uint64(m.blocked)<<32 | uint64(m.replans)<<16 | uint64(m.stall))
-	u64(uint64(m.next))
+	u64(uint64(m.waited)<<32 | uint64(m.next))
 	f64(m.best)
+	f64(m.start)
 	vec(m.from)
 	u64(uint64(len(m.path)))
 	for _, p := range m.path {
@@ -127,6 +137,7 @@ const (
 func (w *World) updateMovement() {
 	w.updateGates()
 	w.indexSolids()
+	w.updateMarch()
 	w.findPaths() // the searches this tick's planPath calls need, all at once
 	for _, u := range w.Units {
 		u.motion.rest()
@@ -154,6 +165,7 @@ func (w *World) updateMovement() {
 			u.move.replans++
 			u.move.blocked = 0
 			w.planPath(u, b, o.Pos)
+			u.move.gotOn(b.Radius)
 		}
 		if len(u.move.path) == 0 {
 			u.popOrder() // nowhere reachable to go
@@ -171,6 +183,7 @@ func (w *World) updateMovement() {
 				// waypoint itself (the planned line), and we steer on this tick.
 				u.move.from = u.move.path[u.move.next]
 				u.move.next++
+				u.move.after -= u.move.from.AngleTo(u.move.path[u.move.next])
 				u.move.best, u.move.stall = 0, 0 // new target: restart progress tracking
 				continue
 			}
@@ -187,6 +200,19 @@ func (w *World) updateMovement() {
 		}
 	}
 	w.separate()
+}
+
+// gotOn starts the count of fresh paths over if the way left is clearly shorter
+// than when the count began: on a long way an army's crowd can push a unit
+// off its path at every ramp.
+func (m *moveState) gotOn(radius float64) {
+	if len(m.path) == 0 {
+		return
+	}
+	left := float64((m.from.AngleTo(m.path[0]) + m.after) * radius)
+	if m.start == 0 || left < m.start-ReplanGain {
+		m.start, m.replans = left, 1
+	}
 }
 
 // steers reports whether u follows a movement order this tick.
@@ -217,6 +243,7 @@ type pathKey struct {
 	body     protocol.BodyID
 	layer    protocol.Layer
 	from, to int32
+	reach    float64 // Order.reach
 }
 
 // pathJob is one search of findPaths.
@@ -226,10 +253,17 @@ type pathJob struct {
 	path nav.Path
 }
 
+// laneJob is one unit's lane on the path of a search.
+type laneJob struct {
+	u   *Unit
+	job int
+}
+
 // pathScratch is findPaths' reusable state. found is only ever looked up,
 // never ranged over.
 type pathScratch struct {
 	jobs  []pathJob
+	lanes []laneJob
 	found map[pathKey]int
 }
 
@@ -242,7 +276,7 @@ type pathScratch struct {
 // the same cell with the same goal share one search.
 func (w *World) findPaths() {
 	s := &w.paths
-	s.jobs = s.jobs[:0]
+	s.jobs, s.lanes = s.jobs[:0], s.lanes[:0]
 	clear(s.found)
 	for _, u := range w.Units {
 		if !u.steers() || u.move.planned && !u.replans() || !nav.Paths(moves(u.Def)) {
@@ -257,28 +291,46 @@ func (w *World) findPaths() {
 		if goal == (mathx.Vec3{}) {
 			continue
 		}
-		k := pathKey{u.Body, moves(u.Def), u.Cell, b.Terrain.CellAt(goal)}
-		if _, ok := s.found[k]; ok {
-			continue
+		to := b.Terrain.CellAt(goal)
+		k := pathKey{u.Body, moves(u.Def), u.Cell, to, o.reach(b, goal, to)}
+		i, ok := s.found[k]
+		if !ok {
+			if s.found == nil {
+				s.found = map[pathKey]int{}
+			}
+			i = len(s.jobs)
+			s.found[k] = i
+			s.jobs = append(s.jobs, pathJob{key: k, mesh: b.Nav})
 		}
-		if s.found == nil {
-			s.found = map[pathKey]int{}
+		if o.Lanes > 0 {
+			s.lanes = append(s.lanes, laneJob{u, i})
 		}
-		s.found[k] = len(s.jobs)
-		s.jobs = append(s.jobs, pathJob{key: k, mesh: b.Nav})
 	}
 	parallel(len(s.jobs), func(i int) {
 		j := &s.jobs[i]
-		j.path = j.mesh.FindPath(j.key.layer, j.key.from, j.key.to)
+		j.path = j.mesh.FindPathNear(j.key.layer, j.key.from, j.key.to, j.key.reach)
+	})
+	parallel(len(s.lanes), func(i int) {
+		u, j := s.lanes[i].u, &s.jobs[s.lanes[i].job]
+		u.move.lane = j.mesh.Lane(j.key.layer, j.key.from, j.path.Waypoints, u.Orders[0].Side, u.Orders[0].Lanes)
 	})
 }
 
 // findPath is Nav.FindPath, from findPaths' results when it is there.
-func (w *World) findPath(b *Body, layer protocol.Layer, from, to int32) nav.Path {
-	if i, ok := w.paths.found[pathKey{b.ID, layer, from, to}]; ok {
+func (w *World) findPath(b *Body, layer protocol.Layer, from, to int32, reach float64) nav.Path {
+	if i, ok := w.paths.found[pathKey{b.ID, layer, from, to, reach}]; ok {
 		return w.paths.jobs[i].path
 	}
-	return b.Nav.FindPath(layer, from, to)
+	return b.Nav.FindPathNear(layer, from, to, reach)
+}
+
+// reach is how close, as an angle, o has to get to cell to, the one goal is in: Within of
+// goal itself. 0 = all the way.
+func (o *Order) reach(b *Body, goal mathx.Vec3, to int32) float64 {
+	if o.Within <= 0 {
+		return 0
+	}
+	return max(0, o.Within/b.Radius-goal.AngleTo(b.Terrain.Cells[to]))
 }
 
 // parallel calls f(0) to f(n-1), spread over the processor's cores. f must not
@@ -323,7 +375,7 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 	u.move.planned = true
 	u.move.next = 0
 	u.move.from = u.Pos.Norm()
-	u.move.best, u.move.stall = 0, 0
+	u.move.best, u.move.stall, u.move.after = 0, 0, 0
 	goal := target.Norm()
 	if goal == (mathx.Vec3{}) {
 		u.move.path = nil
@@ -334,18 +386,29 @@ func (w *World) planPath(u *Unit, b *Body, target mathx.Vec3) {
 		return
 	}
 	w.pathRequests++
-	p := w.findPath(b, moves(u.Def), u.Cell, b.Terrain.CellAt(goal))
-	path := make([]mathx.Vec3, 0, len(p.Waypoints)+1)
-	for _, c := range p.Waypoints {
+	to := b.Terrain.CellAt(goal)
+	p := w.findPath(b, moves(u.Def), u.Cell, to, u.Orders[0].reach(b, goal, to))
+	cells := p.Waypoints
+	if u.move.lane != nil {
+		cells, u.move.lane = u.move.lane, nil // the same way, on u's side of its army
+	}
+	path := make([]mathx.Vec3, 0, len(cells)+1)
+	for _, c := range cells {
 		path = append(path, b.Terrain.Cells[c])
 	}
-	if p.Reached {
+	if p.Reached && u.Orders[0].Within <= 0 {
 		if len(path) > 0 {
 			path = path[:len(path)-1] // replace the goal cell's center with the exact point
 		}
 		path = append(path, goal)
 	}
+	if len(path) == 0 && u.Orders[0].Within > 0 {
+		path = append(path, b.Terrain.Cells[u.Cell]) // near enough from the middle of its cell
+	}
 	u.move.path = path
+	for i := 1; i < len(path); i++ {
+		u.move.after += path[i-1].AngleTo(path[i])
+	}
 }
 
 // popOrder removes the current order and resets movement state.
@@ -384,7 +447,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	// against a crowd stops getting closer.
 	if u.move.best == 0 || remaining < u.move.best-StallProgress {
 		u.move.best, u.move.stall = remaining, 0
-	} else if !u.turning() {
+	} else if !u.turning() && u.ahead == 0 {
 		u.move.stall++
 	}
 	stalled := u.move.stall >= StallTicks
@@ -430,6 +493,12 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	top := u.Def.Speed
 	if p := u.Orders[0].Pace; p > 0 {
 		top = min(top, p)
+	}
+	if u.ahead > 0 && u.Orders[0].Kind == OrderAttackMove {
+		k := u.waits()
+		if top = float64(top * k); k < 0.5 {
+			u.move.waited++
+		}
 	}
 	speed := float64(top * math.Max(0, fwd.Dot(want)))
 	if u.combat.facing != (mathx.Vec3{}) {

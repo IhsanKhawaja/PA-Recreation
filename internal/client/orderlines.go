@@ -234,6 +234,7 @@ var (
 	orderDecals decalCrowd
 	orderLegs   []orderLeg
 	orderSeen   = map[orderDrawn]struct{}{}
+	orderPacked orderPacker
 )
 
 // firstTime records k in orderSeen and reports whether it was new.
@@ -265,26 +266,36 @@ func (a *App) drawOrderLines(alpha float64) {
 		v := &a.units[i]
 		return v.ground.Sub(a.bodyPos(v.state.Body, alpha)), true
 	}
+	shown := func(v *unitView) bool {
+		return len(v.state.OrderQueue) > 0 && v.state.Body != 0 && orderLinesShown(mode, v.state.Owner == localPlayer, a.input.sel.has(v.state.ID))
+	}
+	many := 0
+	for i := range a.units {
+		if shown(&a.units[i]) {
+			many++
+		}
+	}
+	crowd, packed := many >= orderCrowd, &orderPacked
+	packed.reset()
 	for i := range a.units {
 		v := &a.units[i]
-		if len(v.state.OrderQueue) == 0 || v.state.Body == 0 {
+		if !shown(v) {
 			continue
 		}
-		if !orderLinesShown(mode, v.state.Owner == localPlayer, a.input.sel.has(v.state.ID)) {
-			continue
+		q := v.state.OrderQueue
+		if crowd {
+			q = ordersGiven(q)
 		}
 		body = v.state.Body
 		origin := a.bodyPos(body, alpha)
 		pm := a.meshOf(body)
-		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, v.state.OrderQueue, targetPos)
+		orderLegs = orderChain(orderLegs[:0], v.ground.Sub(origin), v.state.Pos, body, q, targetPos)
 		for _, l := range orderLegs {
 			d := cam.Dist(origin.Add(l.to))
-			if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) {
-				near := min(cam.Dist(origin.Add(l.from)), d)
-				step := arcStepAt(min(near, cam.Dist(origin.Add(l.from.Lerp(l.to, 0.5)))))
-				b.add(decalItem{pm: pm, origin: origin, from: l.from, to: l.to, width: decalWidth(near, orderLinePx, orderLineMinW), step: step, col: orderLineColor(l.color)})
+			if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) && !(crowd && packed.line(body, l)) {
+				b.orderLine(pm, origin, cam, l.from, l.to, l.color, 1)
 			}
-			if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) {
+			if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) || crowd && !packed.marker(l) {
 				continue
 			}
 			w := decalWidth(d, orderMarkerPx, orderMarkerMinW)
@@ -295,5 +306,19 @@ func (a *App) drawOrderLines(alpha float64) {
 			}
 		}
 	}
+	for i := range packed.packs {
+		p := &packed.packs[i]
+		from, to := p.leg()
+		b.orderLine(a.meshOf(p.body), a.bodyPos(p.body, alpha), cam, from, to, p.color, p.n)
+	}
 	b.draw(cam)
+}
+
+// orderLine adds the line of one leg, for a camera at cam. One that n units share is
+// wider.
+func (b *decalCrowd) orderLine(pm *planetMesh, origin, cam, from, to mathx.Vec3, col rl.Color, n int) {
+	wide := min(1+0.4*math.Log2(float64(n)), orderPackWide)
+	near := min(cam.Dist(origin.Add(from)), cam.Dist(origin.Add(to)))
+	step := arcStepAt(min(near, cam.Dist(origin.Add(from.Lerp(to, 0.5)))))
+	b.add(decalItem{pm: pm, origin: origin, from: from, to: to, width: decalWidth(near, orderLinePx*wide, orderLineMinW*wide), step: step, col: orderLineColor(col)})
 }

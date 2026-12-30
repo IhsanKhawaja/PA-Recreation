@@ -262,6 +262,13 @@ type Path struct {
 // Call it once per move order and cache the result; it is not meant to run
 // per tick.
 func (m *Mesh) FindPath(layer protocol.Layer, from, to int32) Path {
+	return m.FindPathNear(layer, from, to, 0)
+}
+
+// FindPathNear is FindPath for a unit that only has to get within reach of cell to, an
+// angle: a builder or a gun works from there. The path ends at the cell in reach that
+// is the shortest walk away, so nobody walks round a ledge to what is right above it.
+func (m *Mesh) FindPathNear(layer protocol.Layer, from, to int32, reach float64) Path {
 	g := m.graph(layer)
 	if g == nil {
 		return Path{Waypoints: []int32{to}, Reached: true}
@@ -275,20 +282,34 @@ func (m *Mesh) FindPath(layer protocol.Layer, from, to int32) Path {
 		}
 	}
 	goal, reached := to, true
-	if g.comp[goal] != g.comp[start] {
+	if reach > 0 && !m.inReach(g, g.comp[start], to, reach) {
+		reach = 0
+	}
+	if reach == 0 && g.comp[goal] != g.comp[start] {
 		comp := g.comp[start]
 		goal = m.closestIn(g, m.cells[to], func(c int32) bool { return g.comp[c] == comp })
 		reached = false
 	}
 
 	s := m.pool.Get().(*search)
-	cells := m.astar(s, g, start, goal)
+	cells := m.astar(s, g, start, goal, reach)
 	m.pool.Put(s)
 	if start != from {
 		// Prepend the real start so smoothing's first segment begins where the unit is.
 		cells = append([]int32{from}, cells...)
 	}
 	return Path{Waypoints: m.smooth(g, cells, start != from), Cells: cells, Reached: reached}
+}
+
+// inReach reports whether a cell of component comp is within reach (an angle) of cell to.
+func (m *Mesh) inReach(g *layerGraph, comp, to int32, reach float64) bool {
+	least, at := mathx.Cos(reach), m.cells[to]
+	for c, k := range g.comp {
+		if k == comp && m.cells[c].Dot(at) >= least {
+			return true
+		}
+	}
+	return false
 }
 
 // FindPathDir is FindPath for planet-local directions or positions.

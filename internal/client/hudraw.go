@@ -98,9 +98,11 @@ func (a *App) layoutPanels() {
 func (a *App) factoryHead() []string {
 	ro := &a.input.roles
 	if ro.factory.Holds > 0 {
-		held := 0
-		forSelected(ro.factories, a.curr.Units, func(u *protocol.UnitState) { held += u.Held })
-		return factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, fmt.Sprintf("%d of %d", held, ro.factory.Holds*len(ro.factories)), ro.factory.Holds)
+		held, waiting, firing := 0, false, false
+		forSelected(ro.factories, a.curr.Units, func(u *protocol.UnitState) {
+			held, waiting, firing = held+u.Held, waiting || u.Built < 1, firing || u.Rally != (mathx.Vec3{})
+		})
+		return cannonHeader(ro.factory.Name, len(ro.factories), len(ro.queue), held, ro.factory.Holds*len(ro.factories), waiting, firing)
 	}
 	return factoryHeader(ro.factory.Name, len(ro.factories), len(ro.queue), ro.fronts, missilesReady(ro.factories, a.curr.Units, a.catalog), ro.factory.Magazine)
 }

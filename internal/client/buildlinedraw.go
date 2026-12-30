@@ -198,6 +198,31 @@ func (b *decalBatch) front(surf surfaceFunc, origin, pos, facing mathx.Vec3, rad
 	}
 }
 
+// ghostDoubt is the color of a hint that something may not work out.
+var ghostDoubt = rl.NewColor(255, 214, 120, 255)
+
+// spotDoubt says why the metal spot at pos may be taken, as far as the player can
+// know: the sim takes the order, and the builder finds out when it gets there.
+func (a *App) spotDoubt(body protocol.BodyID, pos mathx.Vec3) string {
+	pm := a.meshOf(body)
+	if pm == nil {
+		return ""
+	}
+	return spotDoubt(pm.fog, a.curr.Blips, body, pos)
+}
+
+func spotDoubt(fog *fogMask, blips []protocol.BlipState, body protocol.BodyID, pos mathx.Vec3) string {
+	if fog == nil || fog.visible[fog.loc.Nearest(pos.Norm())] {
+		return ""
+	}
+	for _, b := range blips {
+		if b.Body == body && b.Pos.Dist(pos) < 12 {
+			return "the radar sees something there already"
+		}
+	}
+	return "out of sight, the enemy may have it"
+}
+
 // drawPlacingHint says beside the cursor what the picked structure does there
 // (2D pass): a line of text, or while the button is held a plate.
 func (a *App) drawPlacingHint(mouse screenPt) {
@@ -228,6 +253,10 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	}
 	if in.placeShown && !in.place.OK {
 		msg, col = "can't build here: "+in.place.Reason, warnCol
+	} else if in.placeShown && info.NeedsMetalSpot && !in.place.Assist {
+		if t := a.spotDoubt(in.placeBody, in.place.Pos); t != "" {
+			msg, col = info.Name+": "+t, ghostDoubt
+		}
 	}
 	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, 16)-8)
 	y := min(int32(mouse.Y)+18, int32(hudBottom())-24)

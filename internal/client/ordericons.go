@@ -21,6 +21,7 @@ const (
 	picSpecial                 // a burst
 	picMissile
 	picStop
+	picStand  // a shield
 	picFire   // at will: shots
 	picReturn // only back
 	picHold   // none
@@ -103,6 +104,8 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 		line(w, at(0, 0.72), at(0, 1))
 	case picStop:
 		fill(at(-0.68, -0.68), at(0.68, -0.68), at(0.68, 0.68), at(-0.68, 0.68))
+	case picStand:
+		fill(at(0, 1.05), at(-0.55, 0.55), at(-0.82, -0.1), at(-0.82, -0.75), at(0, -1), at(0.82, -0.75), at(0.82, -0.1), at(0.55, 0.55))
 	case picFire, picHold:
 		for _, y := range [2]float32{-0.48, 0.48} {
 			line(w, at(-0.95, y), at(0.2, y))

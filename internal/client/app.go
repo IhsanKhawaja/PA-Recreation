@@ -252,6 +252,7 @@ type App struct {
 	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
 	iconMode   bool        // I1: zoomed out far enough that units draw as icons
 	input      inputState  // selection, drag box, attack-move mode
+	overFor    float64     // seconds since the match ended, or did for this player (gameover.go)
 	marks      bookmarks   // unit groups and camera spots (bookmarks.go)
 	mini       miniMap     // the map in the corner (minimap.go)
 	mapPaint   mapPainter  // and its picture (minimapdraw.go)
@@ -511,6 +512,9 @@ func (a *App) Run() {
 			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt
+		if !paused {
+			a.noteOver(frame)
+		}
 
 		a.trackMap(frame) // minimapdraw.go: before anything reads the mouse
 		if a.menuOn() {

@@ -161,8 +161,9 @@ type Command struct {
 	// Facing is which way the front of the structure points (CmdBuild), planet-local.
 	// The sim lays it along the ground at the site. Zero = nobody turned it.
 	Facing mathx.Vec3
-	// Pace is how fast Units go at most on this CmdMove, world units per second,
-	// so that a mixed group stays together. Zero = each as fast as it can.
+	// Pace is how fast Units go at most on this CmdMove or CmdAttackMove, world units
+	// per second, so that a mixed group stays together. On an attack-move the ones in front
+	// also wait for the rest. Zero = each as fast as it can.
 	Pace float64
 }
 

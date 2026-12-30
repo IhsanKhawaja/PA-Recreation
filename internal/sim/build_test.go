@@ -325,11 +325,14 @@ func TestFactoryQueueProducesInOrder(t *testing.T) {
 	queue(w, f, defs.BotHeavy, 1, false)
 	firstNew := f.ID + 1
 	var made []*Unit
+	var out []float64 // how far from the factory each came out; it walks on from there
 	ok := stepUntil(w, 120*TickRate, func() bool {
 		made = made[:0]
 		for _, u := range w.Units {
 			if u.ID >= firstNew {
-				made = append(made, u)
+				if made = append(made, u); len(out) < len(made) {
+					out = append(out, surfaceDist(w.Bodies[0], u.Pos, f.Pos))
+				}
 			}
 		}
 		return len(made) == 3
@@ -338,7 +341,6 @@ func TestFactoryQueueProducesInOrder(t *testing.T) {
 		t.Fatalf("produced %d of 3", len(made))
 	}
 	want := []protocol.DefID{defs.BotRaider, defs.BotFabricator, defs.BotHeavy}
-	r := w.Bodies[0].Radius
 	for i, u := range made {
 		if u.Def.ID != want[i] {
 			t.Errorf("unit %d is %s, want %s", i, u.Def.ID, want[i])
@@ -349,7 +351,7 @@ func TestFactoryQueueProducesInOrder(t *testing.T) {
 		if pl.Water[u.Cell] {
 			t.Errorf("land unit %d spawned on water", i)
 		}
-		d := u.Pos.Norm().AngleTo(f.Pos.Norm()) * r
+		d := out[i]
 		if d < f.Def.Radius || d > f.Def.Radius+3*u.Def.Radius+5 {
 			t.Errorf("unit %d spawned %.1f from the factory center", i, d)
 		}

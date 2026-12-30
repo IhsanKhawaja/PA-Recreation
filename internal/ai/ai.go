@@ -439,6 +439,9 @@ type Player struct {
 	idleLanders  []protocol.EntityID
 	metal, enrg  protocol.Resource
 	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
+
+	easy  bool                         // level.go
+	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
 }
 
 type reservation struct {
@@ -1306,7 +1309,7 @@ func (p *Player) updateHold() {
 func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 	p.updateHold()
 	for _, f := range p.factories {
-		if len(f.Queue) > 0 {
+		if len(f.Queue) > 0 || p.resting(f.ID) {
 			continue
 		}
 		fd := defs.Get(f.Def)
@@ -1429,6 +1432,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		default:
 			continue
 		}
+		p.works(f.ID)
 		cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdQueueUnit,
 			Units: []protocol.EntityID{f.ID}, Def: item, Count: 1, Append: true})
 	}
@@ -1820,6 +1824,9 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 		}
 	}
 	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), max(minWaveCap, float64(waveIncome*p.metal.Income)))
+	if p.easy {
+		want = float64(want * easyWave)
+	}
 	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
 		return cmds
 	}

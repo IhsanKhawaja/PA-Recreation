@@ -30,6 +30,8 @@ type wreckView struct {
 	size   float64 // its unit's radius, and
 	radius float64 // that of the sphere around the model
 	hidden bool    // under a building that stands there now
+
+	pressed uint64 // the tick from which a unit pressed it into the ground, 0 = nobody has (wreckpress.go)
 }
 
 // wreckScene is the wrecks of the last snapshot, ready to draw.
@@ -44,6 +46,10 @@ type wreckScene struct {
 	drawn     []*wreckView // scratch: in view this frame
 	drawnAs   unitView     // scratch: the wreck being queued
 	holo      holoBatch
+
+	treads    []treads // scratch: who presses them down
+	pressTick uint64   // when that was last looked at
+	now       float64  // the time of this frame, in ticks
 }
 
 // building is where a structure stands, for builtOver.
@@ -93,7 +99,9 @@ func wreckFrame(frame affine, m *model, info protocol.DefInfo, id protocol.Entit
 // updateWrecks brings the views up to date with the snapshot. Only wrecks that
 // are new or lost metal are placed again, unless the ground changed.
 func (a *App) updateWrecks() {
+	defer a.pressWrecks()
 	s, list := &a.wrecks, a.curr.Wrecks
+	s.now = float64(a.curr.Tick) + a.acc*float64(a.cfg.TickRate)
 	quality, built := QualityClassic, uint64(0)
 	if a.lookOn() {
 		quality = a.look.q
@@ -135,7 +143,11 @@ func (a *App) updateWrecks() {
 			s.views = append(s.views, v)
 			continue
 		}
-		s.views = append(s.views, a.newWreckView(k))
+		v := a.newWreckView(k)
+		if len(old) > 0 && old[0].id == k.ID {
+			v.pressed = old[0].pressed
+		}
+		s.views = append(s.views, v)
 	}
 }
 
@@ -202,7 +214,7 @@ func (s *wreckScene) asUnit(a *App, k *wreckView, origin mathx.Vec3) *unitView {
 	v.state = protocol.UnitState{ID: k.id, Def: k.def, Body: k.body, Layer: v.info.Layer, Pos: k.ground, MaxHealth: 1, Built: 1}
 	v.model, v.xform, v.radius, v.up = k.model, k.xform, k.radius, k.ground.Norm()
 	v.ground, v.center, v.local = origin.Add(k.ground), origin.Add(k.center), k.center
-	v.xform.T = origin.Add(v.xform.T)
+	v.xform.T = origin.Add(v.xform.T).Sub(v.up.Scale(k.sunk(s.now)))
 	return v
 }
 
@@ -214,7 +226,7 @@ func (a *App) drawWrecks(alpha float64) {
 	origin := a.bodyPos(a.focus, alpha)
 	for _, k := range a.wrecksInView(alpha) {
 		f := k.xform
-		f.T = origin.Add(f.T)
+		f.T = origin.Add(f.T).Sub(k.ground.Norm().Scale(k.sunk(a.wrecks.now)))
 		h.add(k.model, f)
 	}
 	for m, mats := range h.buckets {

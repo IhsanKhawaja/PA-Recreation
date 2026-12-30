@@ -43,8 +43,12 @@ func TestFireButtonAndPace(t *testing.T) {
 	if got = keepPace([]protocol.Command{one}, units, cat); got[0].Pace != 0 {
 		t.Errorf("one unit alone: %+v", got)
 	}
+	stop := protocol.Command{Kind: protocol.CmdStop, Units: []protocol.EntityID{1, 2}}
+	if got = keepPace([]protocol.Command{stop}, units, cat); got[0].Pace != 0 {
+		t.Errorf("a stop: %+v", got)
+	}
 	am := protocol.Command{Kind: protocol.CmdAttackMove, Units: []protocol.EntityID{1, 2}}
-	if got = keepPace([]protocol.Command{am}, units, cat); got[0].Pace != 0 {
+	if got = keepPace([]protocol.Command{am}, units, cat); got[0].Pace != cat[defs.VehicleTank].Speed {
 		t.Errorf("an attack-move: %+v", got)
 	}
 	// Its own planet only, and satellites don't slow down aircraft.

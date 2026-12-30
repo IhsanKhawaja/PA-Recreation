@@ -289,13 +289,13 @@ func (w *World) shoot(u *Unit, wp *defs.Weapon, t *Unit, at mathx.Vec3) {
 	w.Projectiles = append(w.Projectiles, p)
 }
 
-// doomed reports whether owner's self-destructs that went off just now are
-// enough to destroy t: their damage lands a moment later.
+// doomed reports whether owner's self-destructs that went off just now, for t or
+// for somebody next to it, are enough to destroy t: their damage lands a moment later.
 func (w *World) doomed(t *Unit, owner protocol.PlayerID) bool {
 	sum := 0.0
 	for i := range w.Projectiles {
-		if p := &w.Projectiles[i]; p.Target == t.ID && p.Owner == owner && p.From != nil && p.From.Weapon.SelfDestruct {
-			sum += p.Damage
+		if p := &w.Projectiles[i]; p.Body == t.Body && p.Owner == owner && p.From != nil && p.From.Weapon.SelfDestruct {
+			sum += splashAt(&p.From.Weapon, hitCenter(t).Sub(p.Aim).Len()-t.Def.Radius)
 		}
 	}
 	return sum >= t.Health
