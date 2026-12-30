@@ -216,6 +216,14 @@ func (a *App) applyWindow(old, cur GraphicsSettings) {
 	}
 }
 
+// slideTo moves the slider of item it, whose row is r, to the cursor at x.
+func (a *App) slideTo(it settingItem, r screenRect, x float64) {
+	f := (x - r.Min.X) / (r.Max.X - r.Min.X)
+	if probe := a.settings; it.setFrac(&probe, f) { // save only when the value moves
+		a.changeSettings(func(s *Settings) { it.setFrac(s, f) })
+	}
+}
+
 // pauseInput handles the mouse while the pause menu or Settings is open.
 func (a *App) pauseInput() {
 	mouse := mousePt()
@@ -262,11 +270,7 @@ func (a *App) pauseInput() {
 		l := layoutSettings(sw, sh, len(items))
 		if a.pause.slider >= 0 {
 			if a.pause.slider < len(items) && rl.IsMouseButtonDown(rl.MouseButtonLeft) {
-				it, r := items[a.pause.slider], l.rows[a.pause.slider]
-				f := (mouse.X - r.Min.X) / (r.Max.X - r.Min.X)
-				if probe := a.settings; it.setFrac(&probe, f) { // save only when the value moves
-					a.changeSettings(func(s *Settings) { it.setFrac(s, f) })
-				}
+				a.slideTo(items[a.pause.slider], l.rows[a.pause.slider], mouse.X)
 			} else {
 				a.pause.slider = -1
 			}
@@ -304,8 +308,9 @@ func (a *App) pauseInput() {
 		case kindToggle, kindChoice:
 			a.changeSettings(func(s *Settings) { it.activate(s, dir) })
 		case kindSlider:
-			if left {
+			if left { // at once, not in the next frame: by then a short click is over
 				a.pause.slider = i
+				a.slideTo(it, l.rows[i], mouse.X)
 			}
 		case kindKey:
 			if left {

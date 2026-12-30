@@ -58,6 +58,7 @@ type savedMatch struct {
 
 	file string
 	own  bool // kept by the game itself
+	old  bool // from another version of the game: it can't go on
 }
 
 // recording notes a match while it runs. Ticks may run on another core

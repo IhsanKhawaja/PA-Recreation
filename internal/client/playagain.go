@@ -46,9 +46,11 @@ func (m *savedMatch) setup() (GameSetup, error) {
 
 // canGoOn reports whether the match can be played on: one against the computer
 // that isn't over.
-func (m *savedMatch) canGoOn() bool { return !m.Over && len(m.Players) == 0 && m.Slots[0] == SlotYou }
+func (m *savedMatch) canGoOn() bool {
+	return !m.Over && !m.old && len(m.Players) == 0 && m.Slots[0] == SlotYou
+}
 
-var errOtherVersion = errors.New("another version of the game made this match, and it would go otherwise here")
+var errOtherVersion = errors.New("this match is from another version of the game and can't go on here. You can still watch it")
 
 // catchUp plays a match up to where it was left, on another core.
 type catchUp struct {
@@ -125,6 +127,15 @@ var replayRates = [...]int{1, 2, 4, 8}
 // clockText is ticks as minutes and seconds.
 func clockText(ticks uint64) string { return fmt.Sprintf("%d:%02d", ticks/1200, ticks/20%60) }
 
+// offText says that what is being watched isn't the match any more since a check at
+// tick off, or never was: 1.
+func offText(off uint64) string {
+	if off <= sumEvery {
+		return "This match is from another version of the game: it can go differently here"
+	}
+	return "Since about " + clockText(off-sumEvery) + " this goes differently than it did"
+}
+
 // drawReplay draws the bar of a match being watched, and takes its clicks.
 func (a *App) drawReplay() {
 	p := a.replay
@@ -152,7 +163,7 @@ func (a *App) drawReplay() {
 		x += bw + gap
 	}
 	if off := p.off.Load(); off > 0 {
-		s := "This version of the game plays it otherwise than it was, from about " + clockText(off-min(off, sumEvery)) + " on"
+		s := offText(off)
 		w := measureText(s, 20)
 		armorPlate(boxAt(float64(sw/2-w/2-22), float64(y+66), float64(w+44), 40), shapeCut, paintDark, 12, 10, rl.White)
 		drawText(s, sw/2-w/2, y+76, 20, rl.NewColor(255, 214, 120, 255))

@@ -276,7 +276,7 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 		stamp(faceBody, note, r.Min.X+px(26), r.Min.Y+px(52), small, col, alignLeft)
 		return
 	}
-	if a.mini.over { // it would lie on the map, and run off the screen
+	if a.mini.over || in.onButton(mouse) { // it would lie on the map or on the tiles
 		return
 	}
 	msg, col := info.Name+": click to build, drag to turn it or to build a line", armorText

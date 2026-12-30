@@ -52,6 +52,33 @@ func (a *App) playTicks(n int) {
 
 // A saved match goes on from where it was, and can be watched from the start;
 // one that would go otherwise is noticed.
+// A match from another version of the game is listed as one: it can be watched, not
+// gone on with, and the words while watching say so.
+func TestSavedByAnotherVersion(t *testing.T) {
+	a := savesApp(t)
+	a.sim = a.noted(&sumSim{}, defaultSetup())
+	a.rec = a.sim.(recorded).rec
+	a.playTicks(3000)
+	if err := a.saveMatch(); err != nil {
+		t.Fatal(err)
+	}
+	m := savedMatches(a.matchesDir())[0]
+	if a.otherVersion(&m) || !m.canGoOn() {
+		t.Error("its own match is a stranger's")
+	}
+	a.cfg.OnlineCheck = func() string { return "another" }
+	m.old = a.otherVersion(&m)
+	if _, _, result := m.words(time.Now()); !m.old || m.canGoOn() || !strings.HasSuffix(result, ", another version") {
+		t.Errorf("listed as %q, going on: %v", result, m.canGoOn())
+	}
+	if s := offText(1); !strings.Contains(s, "another version") || strings.Contains(s, "0:00") {
+		t.Error(s)
+	}
+	if s := offText(3 * sumEvery); !strings.Contains(s, "2:00") {
+		t.Error(s)
+	}
+}
+
 func TestSavedMatchComesBack(t *testing.T) {
 	a := savesApp(t)
 	st := defaultSetup()
