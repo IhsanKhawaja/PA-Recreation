@@ -43,6 +43,10 @@ const (
 	Targets                // or nothing is left of the buildings that are marked
 )
 
+// AimTime is how many seconds a silo takes to launch at what it aims at when a
+// countdown ends.
+const AimTime = 15
+
 // How a computer player plays (ai.Style; the same numbers).
 const (
 	Balanced uint8 = iota

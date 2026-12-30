@@ -138,7 +138,7 @@ func TestTargets(t *testing.T) {
 }
 
 // When the clock has run down a missile takes the player's commander, who only
-// stood there. One who has gone somewhere else lives on.
+// stood there. One who walks away as soon as it aims lives on.
 func TestClock(t *testing.T) {
 	for _, away := range []bool{false, true} {
 		g, _, err := New(plan(4, 0))
@@ -146,13 +146,12 @@ func TestClock(t *testing.T) {
 			t.Fatal(err)
 		}
 		until := uint64(24000)
-		for g.Tick() < until {
+		for g.Tick() <= until {
 			g.Step(nil)
 		}
 		if over, _, _ := g.GameOver(); over {
 			t.Fatal("over before its time")
 		}
-		g.Step(nil)
 		c := g.Unit(g.Player(1).Commander)
 		if away {
 			f := g.frame(1, c.Pos.Norm(), g.Unit(g.Player(2).Commander).Pos.Norm())

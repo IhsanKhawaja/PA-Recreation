@@ -49,6 +49,7 @@ type Game struct {
 	Plan    war.Plan
 	Targets []Target
 
+	aim      mathx.Vec3    // where the silo's first missile goes
 	began    bool          // the commanders are on the ground
 	standing atomic.Uint32 // a bit for each target
 }
@@ -163,12 +164,15 @@ func (g *Game) script() []protocol.Command {
 		}
 		silo := g.Unit(g.Targets[0].ID)
 		switch t := g.Tick(); {
-		case t == until:
-			g.Arm(silo, defs.NukeMissile)
+		case t == until: // it takes aim: whoever sees that has a moment to walk away
 			if c := g.Unit(g.Player(you).Commander); c != nil && c.Body == silo.Body {
-				return []protocol.Command{power(silo, true), {Player: silo.Owner, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{silo.ID}, Body: c.Body, Pos: c.Pos}}
+				g.aim = c.Pos
 			}
-		case t == until+minute/6: // it is empty again, and its crew has to load it by hand
+		case t == until+war.AimTime*sim.TickRate && g.aim != (mathx.Vec3{}):
+			g.Arm(silo, defs.NukeMissile)
+			g.Switch(silo, true)
+			return []protocol.Command{{Player: silo.Owner, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{silo.ID}, Body: silo.Body, Pos: g.aim}}
+		case t == until+minute: // it is empty again, and its crew has to load it by hand
 			return []protocol.Command{power(silo, false)}
 		case t == until+clockAgain:
 			return []protocol.Command{power(silo, true)}

@@ -57,7 +57,7 @@ var Missions = []Mission{
 	{
 		ID: "clock", Title: "The clock", Place: "A volcano world",
 		Story: "The enemy is loading a silo on the far side of this world.",
-		Rule:  "After 20 minutes it launches a missile at your commander. The silo is marked.",
+		Rule:  "After 20 minutes it takes aim at your commander and launches. The silo is marked.",
 		Aim:   "Destroy the silo before it launches",
 		Won:   "The silo is gone, and the enemy gave up",
 		Goal:  Targets, Minutes: 20, Seed: 6,

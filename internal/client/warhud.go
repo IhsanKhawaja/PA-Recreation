@@ -38,7 +38,9 @@ func (a *App) warClock() (left float64, what string, ok bool) {
 	left = m.Minutes*60 - float64(a.curr.Tick)/float64(max(a.cfg.TickRate, 1))
 	what = "to hold out"
 	if m.Goal == war.Targets {
-		what = "until it launches"
+		if what = "until it launches"; left <= 0 && left > -war.AimTime {
+			return left + war.AimTime, "It aims at your commander: walk away!", a.targetsLeft() > 0
+		}
 	}
 	return left, what, left > 0
 }
