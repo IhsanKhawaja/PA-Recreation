@@ -20,6 +20,7 @@ const (
 	mmLobby    // in one, before it starts
 	mmTutorial // the list of lessons (tutorialmenu.go)
 	mmSaves    // the saved matches (savesmenu.go)
+	mmWar      // the war for one player (warscreen.go)
 )
 
 // menuAction is a button clicked this frame, run at the start of the next.
@@ -45,6 +46,8 @@ const (
 	maTutorPlay // after the last lesson: set up a match
 	maNoOffer   // the main menu needn't suggest it again
 	maSaves     // main menu: Saved matches
+	maWar       // main menu: War
+	maWarStart  // the war's next match
 )
 
 type mainMenu struct {
@@ -58,7 +61,7 @@ type mainMenu struct {
 	online    onlineUI   // onlinemenu.go
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
-	lit       [6]float32 // how bright each entry of the main menu is, 0..1
+	lit       [7]float32 // how bright each entry of the main menu is, 0..1
 	lesson    int        // maLesson: which
 	saves     savesList  // savesmenu.go
 }
@@ -143,7 +146,7 @@ func (a *App) returnToMenu() {
 	}
 	a.leaveOnline()
 	localPlayer, playerNames = 1, nil
-	lesson := a.tut.on
+	lesson, inWar := a.tut.on, a.war.match != nil && !watching
 	if lesson {
 		a.parkLesson()
 	}
@@ -152,6 +155,9 @@ func (a *App) returnToMenu() {
 	a.menu.reset(mmMain)
 	if lesson {
 		a.openLessons()
+	}
+	if inWar {
+		a.openWar()
 	}
 	a.resetMenuView()
 }
@@ -216,6 +222,11 @@ func (a *App) menuFrame() {
 		a.returnToMenu()
 		a.menu.reset(mmMain)
 		a.menu.action = maPlay
+	case maWar:
+		a.answerOffer()
+		a.openWar()
+	case maWarStart:
+		a.startWar()
 	case maNoOffer:
 		a.answerOffer()
 	case maDesign:
@@ -335,6 +346,7 @@ func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.terrain = terrain
 	a.step.drop()
 	a.sim = s
+	a.takeWar(s) // war.go
 	a.curr = a.snapshot()
 	learnTeams(&a.curr)
 	a.prev = a.curr
@@ -375,7 +387,7 @@ func (a *App) menuButton(x, y, w, h int32, label string, act menuAction, focused
 var mainButtons = []struct {
 	label, note string
 	act         menuAction
-}{{"Play", "Against the computer", maPlay}, {"Multiplayer", "With friends, by join code", maOnline}, {"Saved matches", "Go on, or watch one again", maSaves}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
+}{{"Play", "Against the computer", maPlay}, {"War", "Seven linked matches", maWar}, {"Multiplayer", "With friends, by join code", maOnline}, {"Saved matches", "Go on, or watch one again", maSaves}, {"Tutorial", "Six short lessons", maTutorial}, {"Settings", "", maSettings}, {"Quit", "", maQuit}}
 
 // mainKeys is the main menu by keyboard: Tab or the arrows move the focus,
 // Enter or Space presses the button that has it.
@@ -425,7 +437,7 @@ func (a *App) drawMenuScreen() {
 	sw, sh := int32(winW()), int32(winH())
 	rl.DrawRectangle(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
-	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches"}[a.menu.top()]
+	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches", mmWar: "The war"}[a.menu.top()]
 	size := int32(54 * k)
 	glowText(faceWide, head, sw/2-faceWidth(faceWide, head, size)/2, sh/5-int32(26*k), size, lightText, rl.Fade(lightCol, 0.5), max(int32(12*k), 4))
 	switch a.menu.top() {
@@ -437,6 +449,8 @@ func (a *App) drawMenuScreen() {
 		a.drawLessons(sw, sh)
 	case mmSaves:
 		a.drawSaves(sw, sh)
+	case mmWar:
+		a.drawWar(sw, sh)
 	default:
 		a.drawSetup(sw, sh)
 	}
@@ -451,7 +465,11 @@ func (a *App) drawReturnToMenu() {
 		return
 	}
 	zoomed(func() {
-		a.menuButton(int32(winW()/2)-140, int32(winH()/2)+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn, false)
+		label := "Return to menu"
+		if a.war.match != nil && !watching {
+			label = "Back to the war"
+		}
+		a.menuButton(int32(winW()/2)-140, int32(winH()/2)+gameOverBandH/2+15, 280, 44, label, maReturn, false)
 	})
 }
 

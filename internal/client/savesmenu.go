@@ -166,7 +166,9 @@ func (a *App) savesFrame() {
 			return
 		}
 		a.loadGame(c.sim, c.terrain)
-		a.menu.setup = c.setup
+		if c.setup.War == nil {
+			a.menu.setup = c.setup
+		}
 		a.menu.reset(mmOff)
 		a.resetMenuView()
 		a.startView(true)
@@ -316,11 +318,16 @@ func (m *savedMatch) words(now time.Time) (title, about, result string) {
 		title += "  (saved)"
 	}
 	st, _ := m.setup()
+	if w := st.War; w != nil {
+		about = fmt.Sprintf("The war, match %d: %s", w.Mission+1, w.Match().Title)
+	}
 	place := SizeNames[st.Size]
 	if s := st.System(); s != nil {
 		place = s.Home.Name
 	}
-	if len(m.Players) > 0 {
+	if about != "" {
+		place = ""
+	} else if len(m.Players) > 0 {
 		var names []string
 		for _, p := range m.Players {
 			switch {
@@ -337,7 +344,9 @@ func (m *savedMatch) words(now time.Time) (title, about, result string) {
 	} else if about = "Against the AI"; n > 2 {
 		about = fmt.Sprintf("With %d AIs", n-1)
 	}
-	about += " on " + place
+	if place != "" {
+		about += " on " + place
+	}
 	switch {
 	case m.Over && len(m.Players) == 0 && st.Spectate():
 		result = "Over"

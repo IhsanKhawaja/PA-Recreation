@@ -65,6 +65,9 @@ func matchAgain(st client.GameSetup, players []netplay.Player, useAI, sun bool) 
 		g := netmatch.Again(players, withSlots(onlineConfig(st), st, players), nil)
 		return again{g}, g.Terrain
 	}
+	if st.War != nil {
+		return warMatch(*st.War, false)
+	}
 	w, g, td := newMatch(setupConfig(st, sun), useAI)
 	if st.Spectate() {
 		g = bothAI(w, td)

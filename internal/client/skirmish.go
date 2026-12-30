@@ -9,6 +9,7 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
 )
 
 // The skirmish setup screen (G11, MN-2): seed, world size, planets and starting
@@ -51,6 +52,8 @@ type GameSetup struct {
 
 	Metal    int // index into StartMetals
 	seedText string
+
+	War *war.Plan // a match of the war (war.go), which everything else here follows from; nil = none
 }
 
 // StartMetal is one choice of starting metal, the same for every player.

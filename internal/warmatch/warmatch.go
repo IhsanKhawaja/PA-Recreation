@@ -9,7 +9,9 @@ package warmatch
 import (
 	"fmt"
 	"math"
+	"math/bits"
 	"slices"
+	"sync/atomic"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -47,7 +49,8 @@ type Game struct {
 	Plan    war.Plan
 	Targets []Target
 
-	began bool // the commanders are on the ground
+	began    bool          // the commanders are on the ground
+	standing atomic.Uint32 // a bit for each target
 }
 
 // Config is the world of p's match.
@@ -85,6 +88,7 @@ func New(p war.Plan) (*Game, *ai.Driver, error) {
 	}
 	g.stage()
 	g.Staged()
+	g.look()
 	home, _ := g.Terrain(1)
 	var ais []*ai.Player
 	for i := 1; i < cfg.Players; i++ {
@@ -108,15 +112,22 @@ func (g *Game) Terrains() (out []protocol.TerrainData) {
 	return out
 }
 
-// Left is how many targets still stand.
-func (g *Game) Left() (n int) {
-	for _, t := range g.Targets {
+// look notes which targets still stand.
+func (g *Game) look() {
+	bits := uint32(0)
+	for i, t := range g.Targets {
 		if g.Unit(t.ID) != nil {
-			n++
+			bits |= 1 << i
 		}
 	}
-	return n
+	g.standing.Store(bits)
 }
+
+// Stands reports whether target i does. It can be asked while a Step runs.
+func (g *Game) Stands(i int) bool { return g.standing.Load()>>i&1 == 1 }
+
+// Left is how many of them do.
+func (g *Game) Left() int { return bits.OnesCount32(g.standing.Load()) }
 
 // Step is World.Step with the mission's orders added.
 func (g *Game) Step(cmds []protocol.Command) {
@@ -124,6 +135,7 @@ func (g *Game) Step(cmds []protocol.Command) {
 		cmds = append(slices.Clone(cmds), more...)
 	}
 	g.World.Step(cmds)
+	g.look()
 	if !g.began && !g.Landing() {
 		g.began = true
 		g.arrive()

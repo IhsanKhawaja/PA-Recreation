@@ -627,6 +627,15 @@ func (d *mapDraw) marks(alpha float64) {
 		}
 		d.outline(b, r, alpha)
 	}
+	if w := &d.war; w.match != nil { // what the mission is about (war.go)
+		for i, t := range w.match.Targets {
+			if b, ok := findMiniBody(m.bodies, t.Body); ok && w.sim.Stands(i) && d.size(b) >= 3 {
+				if at, ok := d.e.spot(b, t.Pos.Norm()); ok {
+					softRing(d.at(at), 5*d.s, 1.8*d.s, armorAmber)
+				}
+			}
+		}
+	}
 	for i := range d.alerts.active {
 		al := &d.alerts.active[i]
 		b, ok := findMiniBody(m.bodies, al.Body)

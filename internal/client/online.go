@@ -17,6 +17,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
 )
 
 // Matches with other people (NET-3): getting into one and out again, and the
@@ -62,12 +63,13 @@ type matchSettings struct {
 	Styles  [MaxSlots]uint8 // the same (styles.go)
 	Attack  int             // styles.go
 	System  json.RawMessage `json:",omitempty"` // planetspec's own format
+	War     *war.Plan       `json:",omitempty"` // the match of the war it is, never in one with others
 }
 
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams, Levels: st.Levels, Styles: st.Styles, Attack: st.Attack}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams, Levels: st.Levels, Styles: st.Styles, Attack: st.Attack, War: st.War}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -90,6 +92,12 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		int(slices.Max(m.Styles[:])) >= len(aiStyles) || m.Attack < 0 || m.Attack >= len(attackChoices) {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
+	if m.War != nil {
+		if err := m.War.Check(); err != nil {
+			return GameSetup{}, err
+		}
+		return warSetup(*m.War), nil
+	}
 	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, Teams: m.Teams, Levels: m.Levels, Styles: m.Styles, Attack: m.Attack, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
@@ -99,6 +107,15 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		st.Design, st.Designed = &s, true
 	}
 	return st, nil
+}
+
+// hostedMatch is decodeMatch for one with other people, which the war has none of.
+func hostedMatch(b json.RawMessage) (GameSetup, error) {
+	st, err := decodeMatch(b)
+	if err == nil && st.War != nil {
+		return GameSetup{}, errors.New("a match that can't be")
+	}
+	return st, err
 }
 
 // withPlayers is st with n slots filled.
@@ -265,7 +282,7 @@ func (s *session) poll() (begin netplay.Start, started bool, err error) {
 		}
 	}
 	if begin, started = s.net.Started(); started && !s.began {
-		if s.setup, err = decodeMatch(begin.Settings); err != nil {
+		if s.setup, err = hostedMatch(begin.Settings); err != nil {
 			return begin, false, errors.New("The host's match can't be played here.")
 		}
 		return begin, true, nil
@@ -274,7 +291,7 @@ func (s *session) poll() (begin netplay.Start, started bool, err error) {
 		return begin, false, err
 	}
 	if l := s.net.Lobby(); s.host == nil && !s.began && string(l.Settings) != s.raw {
-		st, err := decodeMatch(l.Settings)
+		st, err := hostedMatch(l.Settings)
 		if err != nil {
 			return begin, false, errors.New("The host's match can't be played here.")
 		}

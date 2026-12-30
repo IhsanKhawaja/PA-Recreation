@@ -99,7 +99,7 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			fwd = a.trips.turnTo(u.ID, was, fwd, (float64(a.curr.Tick)+alpha)/float64(max(a.cfg.TickRate, 1)))
 			around = upright(local, fwd, a.spheres(alpha)) // tripsdraw.go: its middle isn't the sun
 		}
-		v := makeView(u, a.catalog[u.Def], ground, around, fwd)
+		v := makeView(u, a.infoOf(u.Owner, u.Def), ground, around, fwd)
 		if travels(&u) {
 			v.local = v.center
 		}

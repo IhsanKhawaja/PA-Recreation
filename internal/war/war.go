@@ -89,11 +89,11 @@ type Upgrade struct {
 var Upgrades = []Upgrade{
 	{"hands", "Quick hands", "Your commander builds 50% faster."},
 	{"vanguard", "Vanguard", "Every match begins with 8 Scrappers and a Rigger at your side."},
-	{"barrels", "Long barrels", "Your towers reach 25% farther and take 50% more damage."},
+	{"barrels", "Long barrels", "Your towers reach 25% farther and have 50% more health."},
 	{"treads", "Cheap treads", "Your vehicles cost 30% less metal."},
 	{"drills", "Deep drills", "Your extractors bring 30% more metal."},
 	{"ally", "Old friend", "A second commander, played by the computer, fights on your side."},
-	{"armor", "Thick armor", "Your bots and vehicles take 30% more damage."},
+	{"armor", "Thick armor", "Your bots and vehicles have 30% more health."},
 	{"wings", "Ace pilots", "Your aircraft do 35% more damage and fly 15% faster."},
 	{"crash", "Crash program", "Your factories work 40% faster."},
 	{"stores", "Full stores", "Every match begins with 10,000 metal."},
