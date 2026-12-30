@@ -31,6 +31,9 @@ func (a *App) spheres(alpha float64) []flight.Sphere {
 	}
 	out := a.trips.around[:0]
 	for i := range a.curr.Bodies {
+		if a.curr.Bodies[i].Gone(a.curr.Tick) {
+			continue
+		}
 		out = append(out, a.orbitOf(a.curr.Bodies[i].ID, alpha))
 	}
 	if a.homeOrbitRadius() > 0 {

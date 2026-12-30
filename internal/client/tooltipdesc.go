@@ -78,6 +78,7 @@ var tooltipDescs = map[protocol.DefID]string{
 	"titan_air":            "Titan. Strikes land, sea and air with lightning, for a lot of energy.",
 	"titan_orbital":        "Titan. Link it with a teleporter: what walks in there comes out on the ground below. Its beams reach everything.",
 	"titan_orbital_frame":  "Titan, built in orbit. Link it with a teleporter: what walks in there comes out on the ground below.",
+	"titan_structure":      "Titan. Once built it charges for about 3 minutes, then destroys the whole planet it stands on, with everything there. Everybody sees it coming.",
 	"titan_air_frame":      "Titan, built on the spot. Strikes land, sea and air with lightning, for a lot of energy.",
 	"orbital_launcher":     "Launches units into orbit.",
 	"orbital_fighter":      "Fighter that operates in orbit.",

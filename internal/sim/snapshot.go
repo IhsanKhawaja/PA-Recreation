@@ -58,7 +58,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		s.History = w.history // history.go: never written again
 	}
 	for _, b := range w.Bodies {
-		bs := protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius}
+		bs := protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius, Ends: b.Ends}
 		if b.Orbit != nil {
 			bs.Parent = b.Orbit.Parent
 		}
@@ -102,6 +102,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			WeaponTarget: u.combat.target,
 			Open:         u.gate.open,
 			Bound:        u.transit.to, Left: u.transit.from, Eta: w.arrivesIn(u),
+			Breaks: w.breaksIn(u),
 		}
 		if us.Made = u.queueProgress(); us.Made > 0 {
 			us.Making = u.Queue[0]
@@ -325,7 +326,7 @@ func (w *World) DefCatalog() []protocol.DefInfo { return defs.Catalog() }
 // Terrain returns the static terrain of body id as plain protocol data
 // (a deep copy). ok is false if the body does not exist or has no terrain.
 func (w *World) Terrain(id protocol.BodyID) (td protocol.TerrainData, ok bool) {
-	b := w.Body(id)
+	b := w.anyBody(id)
 	if b == nil || b.Terrain == nil {
 		return td, false
 	}
@@ -392,6 +393,9 @@ func (w *World) Hash() uint64 {
 		f64(b.Vel.Y)
 		f64(b.Vel.Z)
 		f64(b.Radius)
+		if b.Ends != 0 {
+			u64(b.Ends<<8 | uint64(b.endedBy))
+		}
 		if b.Terrain != nil {
 			f64(b.Terrain.SeaLevel)
 			u64(uint64(len(b.Terrain.Cells)))
@@ -493,6 +497,9 @@ func (w *World) Hash() uint64 {
 		u.move.hashInto(u64, f64, vec) // Lane A movement bookkeeping (movement.go)
 		if u.age > 0 {
 			u64(uint64(u.age))
+		}
+		if u.charged > 0 {
+			u64(uint64(u.charged) | 1<<33)
 		}
 		line := uint64(len(u.Queue))<<32 | uint64(u.Ammo)
 		if u.repeat {

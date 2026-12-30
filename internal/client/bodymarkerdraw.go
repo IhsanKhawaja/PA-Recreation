@@ -27,7 +27,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 	}
 	taken = append(taken, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
 	for _, b := range a.curr.Bodies {
-		if b.ID == a.focus {
+		if b.ID == a.focus || b.Gone(a.curr.Tick) {
 			continue
 		}
 		pos := a.bodyPos(b.ID, alpha)

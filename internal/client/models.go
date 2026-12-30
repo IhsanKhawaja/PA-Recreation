@@ -1684,7 +1684,43 @@ var modelParts = applyVisualScale(map[protocol.DefID][]modelPart{
 	"titan_bot": titanBot, "titan_bot_frame": titanBot,
 	"titan_vehicle": titanVehicle, "titan_vehicle_frame": titanVehicle,
 	"titan_air": titanAir, "titan_air_frame": titanAir, "titan_orbital": titanOrbital, "titan_orbital_frame": titanOrbital,
+	"titan_structure": worldbreaker,
 })
+
+// worldbreaker is a drill tower: six pylons leaning in to a crown, and under it
+// the bomb over its shaft, with a ring turning around it.
+var worldbreaker = cat(
+	[]modelPart{
+		cyl(colDark, v(0, 0, 0), 1.08, 0.15),
+		cyl(colTeamDark, v(0, 0.15, 0), 0.92, 0.12),
+		cyl(colGrey, v(0, 0.27, 0), 0.52, 0.14),
+		cyl(colGlow, v(0, 0.41, 0), 0.34, 0.015),
+		cyl(colTeamDark, v(0, 1.68, 0), 0.5, 0.24),
+		cyl(colGrey, v(0, 1.92, 0), 0.24, 0.12),
+		cyl(colDark, v(0, 2.04, 0), 0.03, 0.3),
+		ballR(colGlow, v(0, 2.35, 0), 0.04),
+	},
+	around(6, 30, func(yaw, s, c float64) modelPart {
+		return box(colTeam, v(0.83*s, 0.7, 0.83*c), v(0.2, 1.1, 0.22)).rotated(-7, yaw, 0)
+	}),
+	around(6, 30, func(yaw, s, c float64) modelPart {
+		return box(colTeam, v(0.59*s, 1.48, 0.59*c), v(0.16, 0.74, 0.17)).rotated(-28, yaw, 0)
+	}),
+	around(6, 30, func(yaw, s, c float64) modelPart {
+		return box(colGrey, v(0.77*s, 1.12, 0.77*c), v(0.24, 0.18, 0.26)).rotated(-14, yaw, 0)
+	}),
+	around(3, 0, func(yaw, s, c float64) modelPart { return cyl(colGlow, v(0.68*s, 0.27, 0.68*c), 0.1, 0.4) }),
+	in(grpArm,
+		cone(colDark, v(0, 0.95, 0), 0.18, 0.44).rotated(180, 0, 0),
+		cyl(colTeam, v(0, 0.95, 0), 0.19, 0.42),
+		cone(colGrey, v(0, 1.37, 0), 0.18, 0.4),
+		cyl(colGlow, v(0, 0.94, 0), 0.196, 0.03),
+	),
+	in(grpRotor,
+		cyl(colGrey, v(0, 0.91, 0), 0.5, 0.06),
+		box(colGlow, v(0, 0.94, 0), v(0.76, 0.05, 0.76)),
+	),
+)
 
 // transportCorner is one of the transport's two frames, at z: its shoulders,
 // legs, clamps and engine pods.

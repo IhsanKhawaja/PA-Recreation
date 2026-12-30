@@ -129,6 +129,10 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 		if !m.spots[slot].saved {
 			return fmt.Sprintf("No view %d yet: Shift+%d saves one", name, name), false
 		}
+		if s := m.spots[slot]; !s.system && bodyGone(a.curr, s.body) {
+			m.spots[slot] = camSpot{}
+			return fmt.Sprintf("View %d was on %s, which is gone", name, bodyLabel(s.body, a.curr)), false
+		}
 		a.lessonJump(m.spots[slot])
 		a.goTo(m.spots[slot])
 		return fmt.Sprintf("View %d", name), true
@@ -253,6 +257,9 @@ func thickOf(sel selection, units []protocol.UnitState) (body protocol.BodyID, m
 // counts from the planet's middle, so a plateau would come closer than a beach, and
 // a moon closer than the home planet.
 func (a *App) jumpTo(body protocol.BodyID, pos mathx.Vec3) {
+	if bodyGone(a.curr, body) {
+		return
+	}
 	space := a.sys.on // which has no height over a place: the planet comes up as after zooming in on it
 	a.leaveSystemView()
 	want := a.eyeHeight()

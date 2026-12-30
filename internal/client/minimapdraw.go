@@ -226,6 +226,9 @@ func (a *App) trackMap(dt float64) {
 	m.look(a.focus)
 	if m.shown {
 		m.bodies = mapLayout(&a.curr, sunPosition(a.curr), a.homeOrbitRadius() > 0)
+		if bodyGone(a.curr, m.body) {
+			m.globe = false
+		}
 		m.follow(mvec(a.cam.Dir), mvec(a.cam.Up), math.Min(dt, 0.1))
 	} else {
 		m.ready = false
@@ -353,6 +356,7 @@ func (a *App) drawMap(alpha, w, h float64) {
 	back := a.mapPaint.back.Texture
 	rl.DrawTextureRec(back, rl.NewRectangle(0, 0, float32(back.Width), -float32(back.Height)), rl.Vector2{}, rl.White)
 	d.orbits()
+	d.rubble() // planetbreak.go
 	rl.DrawRenderBatchActive()
 	rl.SetClipPlanes(1, 2*mapFar)
 	d.globes()
@@ -481,7 +485,7 @@ func (d *mapDraw) units(alpha float64) {
 	balls := make([]ball, 0, 8)
 	for _, b := range d.mini.bodies {
 		if r := d.size(b); b.id != 0 && r >= 3 {
-			balls = append(balls, ball{miniBody{b.id, b.at, r / (d.e.scale * mapSS)}, float32(mathx.Clamp(r/(65*float64(d.s)), 0.55, 1.5)) * d.s})
+			balls = append(balls, ball{miniBody{id: b.id, at: b.at, r: r / (d.e.scale * mapSS)}, float32(mathx.Clamp(r/(65*float64(d.s)), 0.55, 1.5)) * d.s})
 		}
 	}
 	spot := func(body protocol.BodyID, pos mathx.Vec3) (p rl.Vector2, k float32, ok bool) {

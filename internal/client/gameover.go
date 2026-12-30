@@ -31,6 +31,12 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	}
 	last, _ := findPlayer(s, s.Winner)
 	sameTeam := found && p.Team != 0 && p.Team == last.Team
+	if on := brokeWith(&s, s.Tick); on != "" { // planetbreak.go
+		draw, won = on+" broke apart with both commanders", on+" broke apart with the enemy commander"
+		if len(s.Players) > 2 {
+			draw, won = on+" broke apart with the last commanders", on+" broke apart with the last enemy commander"
+		}
+	}
 	after := ""
 	if s.Tick > 0 {
 		after = " after " + clockText(s.Tick)
@@ -39,6 +45,9 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	who, lost := winner(s.Winner), "Your commander was destroyed"
 	if last.Team != 0 {
 		who = fmt.Sprintf("team %d", last.Team)
+	}
+	if on := brokeWith(&s, s.Tick); on != "" {
+		lost = on + " broke apart with your commander"
 	}
 	if alliesOf(&s, me) {
 		won, lost = "Your team won: "+strings.ToLower(won[:1])+won[1:], "Your team lost its commanders"

@@ -29,7 +29,7 @@ func groupsOf(d *defs.Def) (out []war.Group) {
 	add(war.Aircraft, factory && makes(func(m *defs.Def) bool { return m.Layer == protocol.LayerAir }))
 	add(war.Orbital, factory && makes(func(m *defs.Def) bool { return m.Layer == protocol.LayerOrbital }) || d.Layer == protocol.LayerOrbital || d.Teleporter || d.Holds > 0)
 	add(war.Missiles, d.Magazine > 0)
-	add(war.Titans, d.Becomes != "")
+	add(war.Titans, d.Becomes != "" || d.Breaks > 0)
 	add(war.Advanced, d.Advanced && d.Kind == protocol.DefStructure)
 	return out
 }
@@ -97,7 +97,7 @@ var boosts = map[string]func() sim.Boost{
 	},
 	"crash": func() sim.Boost { return sim.Boost{Defs: which(factories), Build: 1.4} },
 	"yards": func() sim.Boost {
-		return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Becomes != "" }), Cost: 0.6}
+		return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Becomes != "" || d.Breaks > 0 }), Cost: 0.6}
 	},
 	"warheads": func() sim.Boost { return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.Ammo }), Cost: 0.5} },
 }

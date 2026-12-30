@@ -164,6 +164,8 @@ var iconSpecs = map[protocol.DefID]iconSpec{
 	defs.OrbitalTitan:      {shapeRing, glyphCrown, true},
 	defs.OrbitalTitanFrame: {shapeRing, glyphCrown, true},
 
+	defs.PlanetBreaker: {shapeHexagon, glyphCrown, true},
+
 	defs.OrbitalFighter: {Shape: shapeRing, Glyph: glyphUpChevron},
 	defs.OrbitalLaser:   {Shape: shapeRing, Glyph: glyphCrosshair},
 	defs.OrbitalLander:  {Shape: shapeRing, Glyph: glyphDot},

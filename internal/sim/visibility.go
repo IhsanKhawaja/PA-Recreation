@@ -146,6 +146,9 @@ func (w *World) unitVisibleTo(viewer protocol.PlayerID, u *Unit) bool {
 	if u.Body == 0 {
 		return u.transit.to != 0 // between two bodies, but not aboard a transport
 	}
+	if u.Def.Breaks > 0 {
+		return true // everybody knows of a Worldbreaker, as in Titans
+	}
 	return w.CellVisible(viewer, u.Body, u.Cell) && (!u.Def.Hidden && !u.Def.Sub || w.findsMine(viewer, u))
 }
 

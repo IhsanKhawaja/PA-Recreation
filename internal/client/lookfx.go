@@ -709,7 +709,7 @@ func (f *lookFX) note(a *App) {
 		f.hit(p.Body, liftAbove(at, g+0.6), s, g, a.slopeAt(p.Body, at), teamLight(p.Owner))
 	})
 	vanished(a.prev.Units, a.curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if u.Body == 0 || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || leftWhole(&u, a.curr.Units, a.catalog) {
+		if u.Body == 0 || bodyGone(a.curr, u.Body) || hidden(u.Body, u.Pos, u.Owner) || u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built || leftWhole(&u, a.curr.Units, a.catalog) {
 			return
 		}
 		if a.cfg.FakeUnits > 0 && u.ID >= fakeIDBase {

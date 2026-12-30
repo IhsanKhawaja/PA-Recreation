@@ -82,6 +82,7 @@ func TestGroups(t *testing.T) {
 	need(defs.UnitCannon, war.Orbital, war.Advanced)
 	need(defs.NukeLauncher, war.Missiles, war.Advanced)
 	need(defs.BotTitanFrame, war.Titans, war.Advanced)
+	need(defs.PlanetBreaker, war.Titans, war.Advanced)
 	// The first match has bots and what a base needs.
 	g, _, _ := New(plan(0, 0))
 	for _, d := range g.CatalogFor(1) {

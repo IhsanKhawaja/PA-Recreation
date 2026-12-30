@@ -98,7 +98,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 				continue // it can wait, the economy can't
 			}
 		}
-		if d.Magazine > 0 {
+		if d.Magazine > 0 || d.Holds > 0 {
 			most = titanHelpers
 		}
 		if s.built < 1 && (rich || b.ID != p.commander) && p.workers(s.id) < most && dir.AngleTo(s.dir)*p.td.Radius < leash {
@@ -137,7 +137,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			return cmd, true
 		}
 	}
-	for _, l := range p.launchers { // a missile takes the silo alone more than five minutes
+	for _, l := range slices.Concat(p.launchers, p.throwers) { // a missile takes the silo alone more than five minutes
 		if len(l.Queue) > 0 && p.workers(l.ID) < loadHelpers {
 			p.helping[b.ID] = l.ID
 			cmd.Kind, cmd.Target = protocol.CmdAssist, l.ID
@@ -197,7 +197,11 @@ func (p *Player) wantAdvanced(n int) bool {
 	if p.alarm && n == 0 && p.advFabs == 0 { // only an advanced fabricator builds a battery
 		return factories >= minFactories && p.budget() >= alarmIncome
 	}
-	return (extractors >= p.how().advExtractors || p.rich()) && factories >= p.how().advFactories && p.budget() >= p.advFrom()+float64(advMore*float64(n))
+	least := p.how().advExtractors
+	if p.tick >= longMatch { // it has all there is to have
+		least = min(least, advExtractors-3)
+	}
+	return (extractors >= least || p.rich()) && factories >= p.how().advFactories && p.budget() >= p.advFrom()+float64(advMore*float64(n))
 }
 
 // advFrom is the metal per second for the first advanced factory. In a long match it

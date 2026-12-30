@@ -490,7 +490,22 @@ The titans (same day, same source):
 The advanced fabricator of the class builds its titan in place, as in PA. Where ours differ: the Colossus is a little
 bigger and slower (11, not 13) and walks up to 90 before it stomps (PA's range is 135, where the stomp does next to nothing), the Behemoth's three small turrets are left
 out (one weapon a unit), and the Thunderhead's bolt flies at 240 instead of striking at once, so that it can be seen.
-Helios (orbital), Ragnarok (the bomb building) and the Colonel are not in.
+Helios (orbital) and the Colonel are not in.
+
+### The Worldbreaker, our Ragnarok (2026-12-30)
+
+| Ours | PA (page id) | Metal | HP | Radius | Built by | What it does |
+|---|---|---|---|---|---|---|
+| Worldbreaker | titan_structure (Ragnarok) | 60,000 | 15,000 | 25 | every advanced fabricator, the Adjutant | charges for 2:56 once finished, drops its bomb, and 5 seconds later the planet is gone |
+
+In Titans a Ragnarok drills in, and the planet is destroyed with all that is on it. It appears to everybody as soon as it is
+begun. Ours works the same way. What nobody has written down, or what we do differently:
+
+- **Everything on the planet, above it and in its orbit is gone**, for every side alike, wrecks and metal too. Whoever has
+  the commander there is out, both sides at once if both have; with one planet that is a draw.
+- **Units in flight** turn to the planet it circled, or to the closest one that is left.
+- **Its moons stay** and go on around the place where it was. Rubble is left there for the rest of the match.
+- **It is stopped** by destroying the building at any time until the bomb falls. Its owner can delete it as well.
 
 Whether PA's advanced extractor replaces the basic one is unclear (old builds let both stand on one spot,
 https://forums.planetaryannihilation.com/goto/post?id=798127); replacing it is our choice. As in PA, the basic

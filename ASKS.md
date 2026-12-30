@@ -43,3 +43,8 @@ delete the row. Agents: add a row whenever you guess a number.
 | Time before the end panel | 4 s | Mine: the explosion and its shockwave are over by then | In game |
 | Upgrades of the war | 30% cheaper vehicles, 50% more metal, 50% faster commander and so on (`Upgrades` in `internal/war/war.go`, `boosts` in `internal/warmatch/tech.go`) | Galactic War's techs are bigger and there are dozens; with only six in a war each should be felt, but not decide a match | In game |
 | Enemies of the war | income 0.3 to 0.8 of the usual, first attack after 0 to 12 minutes (`internal/war/missions.go`) | Tried with the computer in the player's place and by hand, not by a beginner | In game |
+| Worldbreaker: energy while it charges | none | palobby lists none, and no post says | https://palobby.com/units/unit/titan_structure |
+| Worldbreaker: what happens to satellites over the planet | they are gone too | Posts on Titans say everything there dies, none names orbit | In game |
+| Worldbreaker: ships on their way there | turn to the planet it circled, or to the closest one left | No source; it seemed unfair to lose them | In game |
+| Worldbreaker: the last 5 seconds can't be stopped | from the bomb's fall to the end | Ours, so that the end can be seen coming | In game |
+| Worldbreaker: when a computer opponent builds one | after 20 minutes, with 130 metal a second (80 after 30 minutes), only on another planet | Ours: "rarely" | In game |

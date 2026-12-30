@@ -107,6 +107,10 @@ type Body struct {
 	Nav     *nav.Mesh      // pathfinding graph built from Terrain at load; nil without terrain
 	Orbit   *Orbit         // circular orbit around a parent body; nil = Pos integrates Vel
 
+	Ends    uint64            // the tick it breaks apart, or did (planetbreak.go); 0 = nothing is under way
+	endedBy protocol.PlayerID // whose Worldbreaker did it
+	broken  bool              // it has
+
 	Atmosphere protocol.Atmosphere  // render-only air shell (AT1); zero = airless
 	Look       protocol.TerrainLook // its kind, and what else the client draws it by (PD-4)
 }
@@ -285,12 +289,11 @@ func (w *World) NewEntityID() protocol.EntityID {
 	return w.nextID
 }
 
-// Body returns the body with the given ID, or nil.
+// Body returns the body with the given ID, or nil if there is none or it has broken
+// apart (planetbreak.go).
 func (w *World) Body(id protocol.BodyID) *Body {
-	for _, b := range w.Bodies {
-		if b.ID == id {
-			return b
-		}
+	if b := w.anyBody(id); b != nil && !b.broken {
+		return b
 	}
 	return nil
 }
@@ -310,6 +313,7 @@ func (w *World) Body(id protocol.BodyID) *Body {
 //	updateConstruction build.go     Lane B
 //	updateProjectiles  combat.go    projectiles fly and hit (Phase 2)
 //	  updateWaves      shockwave.go first in it: the shockwaves of big explosions run on
+//	updateBreakers     planetbreak.go a planet with a Worldbreaker on it breaks apart
 //	updateBlasts       shockwave.go death explosions of units with Health <= 0 (R3)
 //	removeDead         combat.go    units with Health <= 0 are removed (Phase 2)
 //	updateGameOver     gameover.go  dead commanders eliminate their owner; last one standing wins
@@ -345,6 +349,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateProjectiles()
 	w.landThrown()
 	w.updateLifetimes()
+	w.updateBreakers()
 	w.updateBlasts() // shockwave.go: what dies with a bang takes others along
 	w.removeDead()
 	w.updateGameOver()

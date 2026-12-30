@@ -427,6 +427,25 @@ type BodyState struct {
 	Radius float64
 
 	Parent BodyID // the body it circles; 0 = the sun, or nothing (PD-4)
+
+	// Ends is the tick in which it breaks apart, or did: from the moment nothing can stop that
+	// any more. 0 = nothing of the kind. From then on nothing is there, and its moons go on
+	// around the place where it was. Everybody knows.
+	Ends uint64
+}
+
+// Gone reports whether b has broken apart as of tick.
+func (b *BodyState) Gone(tick uint64) bool { return b.Ends != 0 && tick >= b.Ends }
+
+// Left is the bodies that haven't.
+func (s *Snapshot) Left() int {
+	n := 0
+	for i := range s.Bodies {
+		if !s.Bodies[i].Gone(s.Tick) {
+			n++
+		}
+	}
+	return n
 }
 
 // UnitState is one unit or structure.
@@ -446,6 +465,7 @@ type UnitState struct {
 	Health    float64
 	MaxHealth float64
 	Built     float64    // build progress 0..1; 1 = finished
+	Breaks    int        // of a finished Worldbreaker, which everybody sees: ticks until its planet breaks apart
 	Queue     []DefID    // factories: build queue, front is in production (nil otherwise)
 	Repeat    bool       // factories: what is finished goes to the back of Queue again (CmdRepeat)
 	Fire      FireMode   // when it shoots by itself (CmdFire), own units only
@@ -829,6 +849,8 @@ type DefInfo struct {
 	SecondDPS    float64   // damage per second
 	SecondRange  float64   // world units
 	SecondLayers LayerMask // layers it can hit
+
+	Breaks float64 // seconds it charges once finished, and then destroys the planet it stands on; 0 = it doesn't
 
 	Interplanetary bool // a missile that flies to other bodies, and only to those
 }

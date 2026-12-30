@@ -34,12 +34,13 @@ const (
 	alertPush                           // an ally attacks
 	alertOut                            // somebody else is out of the match
 	alertComing                         // enemy ships fly to a planet of the player's (trips.go)
+	alertBreaker                        // a Worldbreaker, and what it does to a planet (planetbreak.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60, alertBreaker: 0}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -120,7 +121,7 @@ type alert struct {
 // what is on its way there, then the base, then the rest.
 func (a *alert) weight() int {
 	switch a.Kind {
-	case alertNuke, alertOwnCommander:
+	case alertNuke, alertOwnCommander, alertBreaker:
 		return 3
 	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing:
 		return 2
@@ -175,6 +176,8 @@ func (t *alertTracker) add(a alert) {
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && b.class == a.class && same(b) })
 	case alertOwnCommander, alertAllyCommander, alertPush: // one banner, wherever it runs to
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind })
+	case alertBreaker: // one for each planet: what it says is the latest
+		i = slices.IndexFunc(t.active, func(b alert) bool { return b.Kind == a.Kind && (b.Body == a.Body || a.Body == 0) })
 	case alertNuke: // one for each missile, on its way up and down
 		i = slices.IndexFunc(t.active, func(b alert) bool { return b.missile == a.missile && a.missile != 0 })
 	}
@@ -249,6 +252,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		out = append(out, a)
 		t.add(a)
 	}
+	t.breakers(&prev, &curr, me, catalog, raise)
 	friends := alliesOf(&curr, me)
 	cmdr := false
 	var cmdrUnit protocol.UnitState
@@ -272,7 +276,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			// one-shot kills included, unless the player deleted it or a
 			// finished upgrade took its place.
 			u := prev.Units[i]
-			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && catalog[u.Def].Lifetime == 0 && !upgradedOver(&u, curr.Units, catalog) {
+			if u.Owner == me && u.Built >= 1 && !t.deleted[u.ID] && catalog[u.Def].Lifetime == 0 && !bodyGone(curr, u.Body) && !upgradedOver(&u, curr.Units, catalog) {
 				raise(alertLost, name(u.Def)+" lost", u)
 			}
 			delete(t.deleted, u.ID)

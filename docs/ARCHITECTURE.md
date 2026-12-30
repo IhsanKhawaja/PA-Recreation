@@ -533,6 +533,12 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
       refused on its own body and flies in three legs: up as a shot on its body, through space as a shot on Body 0 in
       system coordinates, aimed anew every tick and around orbits like landers, and down as a shot on `Projectile.To`.
       Interceptors work on the first and the last leg, which are at least 150 high (`acrossDrop`) for that. The client smooths the change of frames (`crossBodies`).
+    - **The end of a planet (`planetbreak.go`):** a finished structure with `Def.Breaks` charges for that many seconds
+      (`updateBreakers`). At the end `Body.Ends` is set five seconds ahead, which nothing takes back, and in that tick
+      `breakApart` takes every unit, wreck, shot, wave and patch of metal of the body, for all sides at once, before anybody
+      checks who has lost. A ship on its way there goes to the parent, or to the closest body left. `World.Bodies` never
+      shrinks: `World.Body(id)` is nil for a body that is gone, `anyBody` finds it all the same, since its moons go on around
+      it. Everybody has `BodyState.Ends`, sees the structure through the fog, and reads `UnitState.Breaks`.
     - **Shockwaves (`shockwave.go`):** a missile that lands, and a unit with a `Def.Blast` that dies (`updateBlasts`,
       before the dead are removed), hurt nobody at once. They start a wave whose front runs out at `waveSpeed` (120 a
       second, faster than any unit) to the missile's `SplashRadius` or the `Blast.Radius`. `updateWaves`, first in
@@ -806,6 +812,13 @@ without the client importing the sim.
     fabricators help with the missile. `bestStrike` weighs what a blast would take (a commander counts most) against
     the AI's own losses, twice, and leaves out what a known battery covers. A ready missile waits up to a minute for a
     scout to see the commander again. The silo makes an IPBM when the best target is on another body.
+  - *The end of a planet (`breaker.go`):* late in a match (20 minutes), with 130 metal a second or, after 30 minutes, 80, no enemy
+    commander to walk to at home, and one dug in on another body (seen there, or 6000 metal in buildings), the AI builds a
+    unit cannon. It throws eight Maulers and four Foremen to the open place farthest from what it knows the enemy has there (never an easy one). They
+    build a teleporter for the army first, then the Worldbreaker where they stand, and the factories at home wait meanwhile (`updateHold`). It spares a body where a
+    friend is. Against an enemy's, on its own body, every wave goes at once and for it alone (`mustStop`), satellites take it
+    first, and troops on another body too. In a long match it also no longer gives a planet up after three lost landers
+    (`landersFor`), and lands the next ones as far from the enemy as it gets.
   - *Defence:* an enemy silo in sight or remembered, or anybody else's missile in the air, sets `alarm` for good: then an advanced
     factory comes at 60 metal a second and an Aegis Battery is the first thing its fabricator builds. Satellites go for silos first.
   - *Advanced ships* (`ships.go`): at 110 metal a second the naval factory makes one Shipwright, which builds the advanced naval factory

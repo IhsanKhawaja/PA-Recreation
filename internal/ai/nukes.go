@@ -69,6 +69,8 @@ func (p *Player) arsenal() protocol.DefID {
 	switch {
 	case p.alarm && p.count(defs.AntiNuke) < 1:
 		return defs.AntiNuke
+	case p.wantThrower(): // breaker.go
+		return defs.UnitCannon
 	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.how().silo:
 		return defs.NukeLauncher
 	}

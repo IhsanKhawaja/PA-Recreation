@@ -174,7 +174,7 @@ func (w *World) rootBody(b *Body) *Body {
 		if b.Orbit == nil {
 			return b
 		}
-		p := w.Body(b.Orbit.Parent)
+		p := w.anyBody(b.Orbit.Parent)
 		if p == nil {
 			return b
 		}
@@ -221,7 +221,7 @@ func (w *World) updateTransit() {
 		}
 		to := w.Body(u.transit.to)
 		if to == nil {
-			continue // bodies are never removed; defensive
+			continue // no planet is left (planetbreak.go)
 		}
 		if next == nil {
 			next = w.placeBodies(nil, w.tick+1, true)
@@ -320,6 +320,9 @@ func cruise(speed, dist float64) float64 {
 // the sun.
 func (w *World) spheres(dst []flight.Sphere, places []bodyPlace) []flight.Sphere {
 	for i, p := range places {
+		if w.Bodies[i].broken {
+			continue
+		}
 		dst = append(dst, flight.Sphere{At: p.pos, R: OrbitRadius(w.Bodies[i])})
 	}
 	if w.cfg.Sun {

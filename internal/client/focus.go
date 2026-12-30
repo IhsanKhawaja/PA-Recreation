@@ -34,14 +34,19 @@ func initialFocus(want protocol.BodyID, s protocol.Snapshot, local protocol.Play
 }
 
 // nextFocus returns the body after cur in snapshot (ID) order, wrapping
-// around. An unknown cur goes to the first body.
+// around, past those that have broken apart. An unknown cur goes to the first body.
 func nextFocus(cur protocol.BodyID, s protocol.Snapshot) protocol.BodyID {
 	if len(s.Bodies) == 0 {
 		return cur
 	}
 	for i, b := range s.Bodies {
 		if b.ID == cur {
-			return s.Bodies[(i+1)%len(s.Bodies)].ID
+			for k := range s.Bodies {
+				if n := &s.Bodies[(i+1+k)%len(s.Bodies)]; !n.Gone(s.Tick) {
+					return n.ID
+				}
+			}
+			return cur
 		}
 	}
 	return s.Bodies[0].ID

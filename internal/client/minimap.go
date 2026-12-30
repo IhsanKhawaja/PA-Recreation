@@ -26,6 +26,8 @@ type miniBody struct {
 	id protocol.BodyID // 0 = the sun
 	at mathx.Vec3
 	r  float64
+
+	gone bool // it has broken apart
 }
 
 const (
@@ -65,7 +67,7 @@ func mapLayout(s *protocol.Snapshot, sun mathx.Vec3, hasSun bool) []miniBody {
 		for _, k := range kids(id, pos) {
 			from := len(out)
 			kr := size(k.Radius)
-			out = append(out, miniBody{id: k.ID, r: kr})
+			out = append(out, miniBody{id: k.ID, r: kr, gone: k.Gone(s.Tick)})
 			own := place(k.ID, kr, k.Pos)
 			d := (reach + own) * mapGap / math.Sin(mapTilt)
 			dir := k.Pos.Sub(pos)
@@ -182,7 +184,7 @@ func (e *mapEye) onGlobe(b miniBody, p screenPt) (dir mathx.Vec3, ok bool) {
 func (e *mapEye) pick(bs []miniBody, p screenPt) (hit miniBody, ok bool) {
 	best := mapSlack
 	for _, b := range bs {
-		if b.id == 0 {
+		if b.id == 0 || b.gone {
 			continue
 		}
 		if gap := e.project(b.at).dist(p) - b.r*e.scale; gap < best {

@@ -74,6 +74,8 @@ type Unit struct {
 	team uint8 // its owner's, 0 = none (teams.go)
 	tech table // its owner's defs, nil = the usual ones (tech.go)
 
+	charged int32 // ticks a finished Worldbreaker has charged (planetbreak.go)
+
 	age int32 // ticks a drone has lasted (Def.Lifetime)
 
 	// Unit cannons (throw.go): the body Rally is on, what waits to be thrown, and
@@ -388,7 +390,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 		if u.Def.Kind != protocol.DefStructure || !slices.Contains(u.Def.Builds, c.Def) {
 			return
 		}
-		if len(w.Bodies) < 2 && defs.Get(c.Def).Interplanetary {
+		if w.bodiesLeft() < 2 && defs.Get(c.Def).Interplanetary {
 			return // nowhere to send it
 		}
 		for i := 0; i < max(c.Count, 1) && len(u.Queue) < maxQueue; i++ {
