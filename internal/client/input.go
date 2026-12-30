@@ -423,7 +423,7 @@ func (a *App) spectatorInput() {
 	a.input.enterSpectator()
 	a.pending = a.pending[:0]
 	for _, k := range a.pressed {
-		if spectatorKey(a.keys.ActionsFor(k), a.canRestart()) == specRestart {
+		if spectatorKey(a.keys.ActionsFor(k), a.canRestart() && a.overShown()) == specRestart {
 			a.restartReq = true
 		}
 	}
@@ -611,8 +611,15 @@ func (a *App) drawSelectionOverlay() {
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
 			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
-			shadowText(faceBody, "right-click: clear rally point", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
+			text := "right-click: clear rally point"
+			if a.catalog[h.Def].Holds > 0 {
+				text = "right-click: hold the units for a salvo"
+			}
+			shadowText(faceBody, text, int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
 		}
+	}
+	if a.input.mode() == modeNone && a.hoverUnit < 0 && a.hover.ok && !a.input.onButton(mouse) && onlyCannons(a.input.sel, a.curr.Units, a.catalog) {
+		shadowText(faceBody, "right-click: fire the units here", int32(mouse.X)+16, int32(mouse.Y)+16, 16, rallyColor)
 	}
 	if m := a.input.mode(); (m == modeNone || m == modeMove || m == modeAttack) && !a.input.landingShown && len(a.input.sel) > 0 {
 		t := ""
