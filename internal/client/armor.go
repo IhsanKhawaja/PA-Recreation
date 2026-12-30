@@ -123,6 +123,12 @@ const (
 // armorSize is the line size for letters v design pixels tall.
 func armorSize(v float64) int32 { return max(int32(math.Round(v*hudK/1.24)), 11) }
 
+// lineSize is the size of text on no plate, small in a 1280 × 800 window: like the
+// panels it grows with the window, and it never gets smaller.
+func lineSize(small int32) int32 {
+	return max(int32(math.Round(float64(small)*hudK*1.5)), small)
+}
+
 // stamp draws text on metal: its middle at height y, letters v design pixels
 // tall, with a dark edge below. It returns how wide the text is.
 func stamp(f face, s string, x, y, v float64, col rl.Color, al align) float64 {

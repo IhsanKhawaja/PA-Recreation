@@ -2106,3 +2106,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The first match won tonight, on Easy in 35:31, started from the menu and played by script with the real mouse and keys. The input log was then played through once more with a count of all warnings: none 57% of the time, all three places taken 8%, and the warning of an army of 15 on screen for 1.5 seconds before a damaged power plant took its place.
 - **What went wrong:** Because that warning went so fast, I first took it for missing and wrote a rule for a second army from another side. The count showed that it had been raised, so the rule went out again.
 - **How I steered / corrected the agent:** Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change, otherwise wait for my input".
+
+## 2026-12-30 07:00 — What a team match was missing on the screen
+- **Session/branch:** play/round4 (cloud thread, overnight)
+- **What was built:** In a match with teams the warnings now tell of the others (`client/allies.go`): an ally attacks, an ally's base is under attack (at most every 45 seconds), an ally's commander is below 60 and 30% health, and who is out of the match. The text at the mouse and the result name the side: "Player 2, ally". A player who is out while an ally plays on reads that, and after 12 seconds the panel makes room so that they can watch. Lists in the menus open upwards when there is no room below.
+- **What worked:** Two matches played by script with the real mouse and keys, a Normal ally on my side. The first was won at 10:15 by the ally alone, 83 kills to my 2, and nothing on the screen had told of its attacks or that the first enemy was out. In the second the new warnings gave 75 seconds from the first shot at the ally's base to its end, enough to help.
+- **What went wrong:** The recorded match couldn't be played through again at first: the list that now opens upwards had moved from under the recorded click.
+- **How I steered / corrected the agent:** Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change, otherwise wait for my input".

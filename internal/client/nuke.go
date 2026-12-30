@@ -173,7 +173,7 @@ func (a *App) drawLandingTimes(alpha float64) {
 			return // round the back
 		}
 		s := rl.GetWorldToScreen(vec(at), cam)
-		shadowText(faceBold, landsText(p.Eta, a.cfg.TickRate), int32(s.X)+16, int32(s.Y)-10, 20, nukeColor)
+		shadowText(faceBold, landsText(p.Eta, a.cfg.TickRate), int32(s.X)+16, int32(s.Y)-lineSize(20)/2, lineSize(20), nukeColor)
 	})
 }
 

@@ -870,3 +870,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Warnings by weight** (`alert.weight`), with the planet's name (`alertPlace`); no missile alarm for thrown units.
   - [x] 👁 **Trips to other planets** (`transitText`), **gold markers only on free metal** (`noteTaken`), a switched-off factory, the length of the match.
   - [x] **Titans get around cliffs**: `cuts` and `cornerDist` (`sim/movement.go`), `nav.Mesh.Clear`; `TestTitansGetAroundCliffs`.
+  - [x] 👁 **Allies in the warnings** (`client/allies.go`): their attacks, their base and commander, who is out, whose side at the mouse; watching on after the own commander's death (`outFor`).

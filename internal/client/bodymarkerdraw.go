@@ -25,7 +25,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 	for _, b := range a.alertBoxes { // where last frame's banners are
 		taken = append(taken, b.screenRect)
 	}
-	taken = append(taken, screenRect{Max: screenPt{px(18) + 260, px(12) + 60}}) // the lines at the top left (drawInfo)
+	taken = append(taken, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
 	for _, b := range a.curr.Bodies {
 		if b.ID == a.focus {
 			continue
@@ -35,9 +35,9 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		if !off {
 			continue
 		}
-		const size = 16
+		size := lineSize(16)
 		text := bodyMarkerText(bodyLabel(b.ID, a.curr), cam.Pos.Dist(pos), b.Radius)
-		pt, label := placeMarker(pt, ang, float64(measureText(text, size)), size, w, h, taken)
+		pt, label := placeMarker(pt, ang, float64(measureText(text, size)), float64(size), w, h, taken)
 		taken = append(taken, label, squareAt(pt, 14))
 		d := mathx.V3(math.Cos(ang), math.Sin(ang), 0)
 		at := func(along, across float64) rl.Vector2 {
@@ -52,7 +52,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 
 // cursorText is a line of text beside the cursor, for what a click does there.
 func (a *App) cursorText(s string, mouse screenPt, col rl.Color) {
-	const size = 16
-	p := besideCursor(mouse, float64(measureText(s, size)), size, float64(rl.GetScreenWidth()), hudBottom(), a.input.panels())
+	size := lineSize(16)
+	p := besideCursor(mouse, float64(measureText(s, size)), float64(size), float64(rl.GetScreenWidth()), hudBottom(), a.input.panels())
 	shadowText(faceBody, s, int32(p.X), int32(p.Y), size, col)
 }

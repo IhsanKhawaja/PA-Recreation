@@ -292,7 +292,8 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 			msg, col = info.Name+": covers a metal spot, no extractor will fit there", ghostDoubt
 		}
 	}
-	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, 16)-8)
-	y := min(int32(mouse.Y)+18, int32(hudBottom())-24)
-	shadowText(faceBody, msg, x, y, 16, col)
+	size := lineSize(16)
+	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, size)-8)
+	y := min(int32(mouse.Y)+18, int32(hudBottom())-size-8)
+	shadowText(faceBody, msg, x, y, size, col)
 }
