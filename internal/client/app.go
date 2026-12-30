@@ -248,20 +248,21 @@ type App struct {
 	light      *lighting
 	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
 	unitR      *unitRenderer
-	icons      *iconSet    // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
-	stratIcons *stratIcons // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
-	iconMode   bool        // I1: zoomed out far enough that units draw as icons
-	input      inputState  // selection, drag box, attack-move mode
-	overFor    float64     // seconds since the match ended, or did for this player (gameover.go)
-	marks      bookmarks   // unit groups and camera spots (bookmarks.go)
-	mini       miniMap     // the map in the corner (minimap.go)
-	mapPaint   mapPainter  // and its picture (minimapdraw.go)
-	kept       keptHeight  // bookmarks.go
-	combat     combatView  // projectiles, death/impact flashes (combatdraw.go)
-	beams      []beam      // this frame's build beams (buildbeam.go); reused
-	beamMats   []rl.Matrix // their instance transforms; reused
-	anim       animState   // unit animation state (anim.go)
-	culled     cullKey     // what cullUnits last worked for
+	icons      *iconSet     // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
+	stratIcons *stratIcons  // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
+	iconMode   bool         // I1: zoomed out far enough that units draw as icons
+	input      inputState   // selection, drag box, attack-move mode
+	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
+	marks      bookmarks    // unit groups and camera spots (bookmarks.go)
+	mini       miniMap      // the map in the corner (minimap.go)
+	mapPaint   mapPainter   // and its picture (minimapdraw.go)
+	orderPics  orderPainter // the order buttons' pictures (commandpaneldraw.go)
+	kept       keptHeight   // bookmarks.go
+	combat     combatView   // projectiles, death/impact flashes (combatdraw.go)
+	beams      []beam       // this frame's build beams (buildbeam.go); reused
+	beamMats   []rl.Matrix  // their instance transforms; reused
+	anim       animState    // unit animation state (anim.go)
+	culled     cullKey      // what cullUnits last worked for
 
 	// Fog of war shading (fog.go, G7).
 	fogDone   bool   // the fog masks were built at least once
@@ -411,6 +412,7 @@ func (a *App) Run() {
 	}
 	defer a.unloadGraphics()
 	defer a.mapPaint.unload()
+	defer a.orderPics.unload()
 	a.trial.on = wantsTrial(&a.cfg, a.trial.on, a.menuOn(), a.quality)
 	rl.SetTraceLogLevel(rl.LogWarning) // from here on raylib would note every frame's mipmaps
 	if a.cfg.DemoIconLegend {
@@ -766,6 +768,7 @@ func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	a.perf.lap(perfRest)
 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
+	a.updateOrders()   // commandpaneldraw.go: the same
 	a.perf.lap(perfMap)
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
 

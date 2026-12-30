@@ -2041,3 +2041,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The release run went through on the first try, with the checks changed the day before. All three systems played the same match to the bit. The public files have the checksums of the build, and the Linux one starts.
 - **What went wrong:** Nothing in the build. It wasn't tried on a Mac with Apple silicon on GitHub; the app on Ihsan's own Mac is built from the same commit.
 - **How I steered / corrected the agent:** Ihsan: "fix whatever needs fixing, then rebuild all apps and publish it". Ihsan started the run and published the release, because the agent isn't allowed to.
+
+## 2026-12-30 02:20 — The order buttons no longer slow big battles down
+- **Session/branch:** client/order-pictures-once
+- **What was built:** The pictures on the ten order buttons are drawn once into a texture and drawn again only when one of them changes. They came with the map (#266) as many small shapes, drawn twice each, in every frame while units were selected.
+- **What worked:** Timing six commits on the Mac named the merge, and its per-part times named the panels (0.15 ms, then 0.37). To see the rest on a machine without a graphics card, the drawing calls were replaced by ones that only count: 265 a frame before the map, 336 with it, 230 now, and the panels take 0.38, 0.54 and 0.36 ms there.
+- **What went wrong:** The map's own thread had timed it drawn in software, where a third of a second a frame hides half a millisecond, and called it under 1%. Anything new in the panels should be timed with units selected and by its own part, not by the whole frame.
+- **Looks:** The same but for the smoothing of the pictures' edges, which a texture gets in another way than the window: seen only enlarged.
+- **How I steered / corrected the agent:** Ihsan: "Do both" (this and the README's picture).
