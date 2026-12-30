@@ -2071,3 +2071,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** #270 looked like the whole fix here, where the panels were as fast as before the map. On the Mac they were not: 0.28 ms, and 0.15 before the map. Sending shapes costs next to nothing on this machine and about 0.06 ms a time there, so uploads have to be counted here and not timed.
 - **Not known:** With the map, titans from near run at exactly 240 FPS on the Mac, a multiple of its screen's 120. The game sets no limit. The next timing should tell.
 - **How I steered / corrected the agent:** Ihsan: "Yes, time and rebuild", and that showed it.
+
+## 2026-12-30 03:50 — Builders no longer lose orders behind their own buildings
+- **Session/branch:** sim/approach-reaches (cloud thread, overnight)
+- **What was built:** A builder that comes to a stop against a building of its own, a few units short of the site, walks on around it until it is in reach. Before, it counted as arrived in the crowd, found the site out of reach and dropped the order without a word.
+- **What worked:** Playing a whole match through the real mouse and keys, as a StarCraft player would. The commander's vehicle factory vanished twice at 1:43 and 1:50, and the same happened to the computer opponent's air factory in that match. The test places builders all around a building: 10 of 35 starts lost the order before, none now.
+- **What went wrong:** The first match was lost at 9:46, so the bug only came out by reading the input log again.
+- **How I steered / corrected the agent:** Ihsan: "If you dont have a task, run a practice game … keep notes / comparisons to Starcraft and unless it's a big change, make that change".

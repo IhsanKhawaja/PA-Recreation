@@ -860,3 +860,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     (`inputState.onButton`), and tooltips wait 0.3 s.
   - [x] 🔒 **Helpers move on**: a builder helping a factory or silo goes on to its next order when there is nothing left to help with
     (`helpOver`, `relieve` in `sim/build.go`). `-demo-stage helpers`.
+- **Practice matches in the night of 2026-12-30** (Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change").
+  - [x] 🔒 **Builders reach their site** past their own buildings (`Unit.short` in `sim/movement.go`, `TestBuilderPassesOwnStructureToSite`).
