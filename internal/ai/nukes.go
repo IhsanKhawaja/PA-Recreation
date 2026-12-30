@@ -71,7 +71,7 @@ func (p *Player) arsenal() protocol.DefID {
 		return defs.AntiNuke
 	case p.wantThrower(): // breaker.go
 		return defs.UnitCannon
-	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= siloIncome:
+	case p.count(defs.NukeLauncher) < 1 && p.tick >= siloAfter && p.threats().atBase == 0 && p.budget() >= p.how().silo:
 		return defs.NukeLauncher
 	}
 	return ""
@@ -190,7 +190,7 @@ func (p *Player) missiles(cmds []protocol.Command) []protocol.Command {
 		d := defs.Get(l.Def)
 		if d.Special.Range > 0 && l.Ammo > 0 {
 			across := defs.Get(l.Loaded) != nil && defs.Get(l.Loaded).Interplanetary
-			if t, ok := p.bestStrike(l.Pos, across); ok && l.Orders == 0 && (across || t.fresh || p.tick >= p.readyAt+nukeWait) {
+			if t, ok := p.bestStrike(l.Pos, across); ok && !p.quiet() && l.Orders == 0 && (across || t.fresh || p.tick >= p.readyAt+nukeWait) {
 				cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdSpecial, Units: []protocol.EntityID{l.ID}, Body: t.body, Pos: t.pos})
 			}
 			continue

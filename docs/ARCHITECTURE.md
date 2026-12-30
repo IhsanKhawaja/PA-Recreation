@@ -1555,7 +1555,43 @@ at home, and sticks to that one unless another is much more in need.
 ### Levels of the computer players (`client/levels.go`)
 
 A level is an income: `Config.Income` multiplies what a player's buildings make (not what is reclaimed), in ID order. The
-AI is the same at every level but the easy one (income below 1, `ai/level.go`): its factories stand for 8 to 15 s between two units, as in Titans, and its waves are half as big. Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one.
+AI is the same at every level but the easy one (income below 1, `ai/level.go`), which is made for beginners:
+
+- Its factories stand for 8 to 15 s between two units, as in Titans.
+- A wave is worth at most 400 metal, 200 more with each, and 2.5 minutes lie between two. Before, it sent all it had.
+- Its army stops growing at 1,500 metal, 150 more for each minute after the fifth (`full`), and it has three land factories.
+- Until minute 25 it builds no laser satellites and nothing advanced (`simple`): somebody has to have won by then. From
+  then on its army and waves grow as well.
+- Where the match doesn't say when the computers may attack, it waits ten minutes (`aiLevel.quiet`).
+
+Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one. `simbench -beginner 1` gives
+a side to somebody with slow hands (`cmd/simbench/beginner.go`): the AI at the usual income, but looking at its base only
+every 30 s (`-beginner-look`). It is there to compare two versions of Easy; nobody measured a person for it.
+
+### How the computer players play, and when they first attack (`client/styles.go`, `ai/style.go`)
+
+A style is a row of numbers, `ai.habits`: Balanced's are the ones that the rest of the package was tuned with, so a match
+where nobody chose is the same as before there were styles. All of them earn the same and see only what their side sees.
+
+- **Rusher** (`rush.go`): a bot factory before anything else, then a second one. For five minutes it makes little but Scrappers and
+  other cheap, quick units. These leave in groups of six and more, make no stops, look at up to three metal spots near the enemy (metal
+  spots and starts are known to everybody) and then go for the commander. Slower units march like everybody's.
+- **Builder**: three fabricators early, laser towers as the economy grows, no attack before minute 8, and waves of 4,000 metal
+  and more, which go on only against half their strength.
+- **Flyer** (`wing.go`): an airfield right after the first bot factory, a second and a third as extractors come, and two more for each
+  land factory after that. Its bombers keep out of the waves. From three on they leave together (`bombTarget`) for what is worth
+  most for its distance, builders and extractors first, among the things whose anti-air (`flak`) would cost them less than
+  45% of their health; a group that could kill the commander within a minute goes for it. At half its size it goes home.
+  A group past its usual size dares more. From minute 16 on it wants a launcher in any case: two flyers could go on for ever.
+- **Random** is one of the four, by the match's seed and the slot (`GameSetup.StyleOf`).
+
+`Player.quiet` holds back waves, bombers, fleets, satellites, missiles and guns until the match's first attack time. Everybody
+still defends, builds and scouts. The first three waves after a quiet time are at most twice as big as they have to be, not all that
+has gathered. `GameSetup.Styles` (by slot) and `GameSetup.Attack` (one for the match) travel with the lobby and with saved
+matches; the world is given `Config.Styles` and `Config.FirstAttacks` by player and does nothing with them itself.
+`simbench -styles rusher,balanced -quiet 0,10` tries them, and a sweep says when each side first attacked and what it had.
+
+Somebody with no match on this computer yet gets Easy suggested when the setup screen first opens (`App.greet`).
 
 ### Saved matches (`client/saves.go`, `playagain.go`, `savesmenu.go`)
 

@@ -291,7 +291,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		target, threat, found := p.quarry(o, from)
 		guard := p.strengthOn(o, target, raidGuard)
-		if linked && found && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
+		if linked && found && (threat || !p.quiet()) && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
 		}
 		crossing := p.crossing(o)
@@ -430,9 +430,9 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 }
 
 // homeClear reports whether the AI knows of no enemy to fight at home: no commander, and no
-// building.
+// building. An easy player's army stays a small one all the same.
 func (p *Player) homeClear() bool {
-	if p.haveEnemy {
+	if p.haveEnemy || p.easy {
 		return false
 	}
 	_, left := p.leftover()

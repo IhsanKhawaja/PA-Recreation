@@ -95,12 +95,17 @@ type gameResult struct {
 	even     uint64    // attacks.go: tick until which the armies stayed even
 	peak     int       // attacks.go: most combat units alive at once
 	died     []float64 // attacks.go: friends beside each land unit lost
+	play     []play    // play.go: how each player played
 	debug    []string  // -debugstuck lines, printed in seed order after all games finish
 }
 
-func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList string) error {
+func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, beginnerList string) error {
+	begin, err := playerList(beginnerList, cfg.Players)
+	if err != nil {
+		return err
+	}
 	if aiList == "" {
-		aiList = allPlayers(cfg.Players)
+		aiList = allPlayers(cfg.Players, begin)
 	}
 	results := make([]gameResult, len(seeds))
 	errs := make([]error, len(seeds))
@@ -114,7 +119,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 			defer func() { <-sem }()
 			c := cfg
 			c.Seed = s
-			results[i], errs[i] = playGame(c, ticks, aiList)
+			results[i], errs[i] = playGame(c, ticks, aiList, begin)
 		}()
 	}
 	wg.Wait()
@@ -254,6 +259,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].kills) }),
 		perPlayer(cfg.Players, func(pi int) string { return strconv.Itoa(sum[pi].lost) }))
 	printAttacks(out, results)
+	printPlay(out, results, cfg.Players)
 	total := map[protocol.DefID]int{}
 	for _, r := range results {
 		for _, p := range r.players {
@@ -287,11 +293,13 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 	return nil
 }
 
-// allPlayers is the -ai list with every player in it: "1,2" for two.
-func allPlayers(players int) string {
-	ids := make([]string, players)
-	for i := range ids {
-		ids[i] = strconv.Itoa(i + 1)
+// allPlayers is the -ai list with every player in it but some: "1,2" for two.
+func allPlayers(players int, but []protocol.PlayerID) string {
+	var ids []string
+	for i := range players {
+		if !slices.Contains(but, protocol.PlayerID(i+1)) {
+			ids = append(ids, strconv.Itoa(i+1))
+		}
 	}
 	return strings.Join(ids, ",")
 }
@@ -319,7 +327,7 @@ func meanSD(xs []float64) (float64, float64) {
 }
 
 // playGame plays one AI game to the end or to ticks, with health checks.
-func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error) {
+func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerID) (r gameResult, err error) {
 	r.seed = cfg.Seed
 	w := sim.New(cfg)
 	if cfg.Planet != nil {
@@ -336,6 +344,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 	if err != nil {
 		return r, err
 	}
+	stepper = withBeginners(stepper, w, begin)
 	r.players = make([]playerStats, len(w.Players))
 	for i, p := range w.Players {
 		r.players[i].built = map[protocol.DefID]int{}
@@ -441,7 +450,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 		}
 	}
 	match.finish()
-	r.attacks, r.even, r.peak, r.died = match.attacks, match.even, match.peak, match.died
+	r.attacks, r.even, r.peak, r.died, r.play = match.attacks, match.even, match.peak, match.died, match.play
 	r.over, r.winner, r.tick = w.GameOver()
 	if !r.over {
 		r.tick = w.Tick()

@@ -31,7 +31,7 @@ func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
 		if !ok {
 			return nil, fmt.Errorf("-ai: body %d has no terrain", homeOf(protocol.PlayerID(n)))
 		}
-		players = append(players, ai.New(protocol.PlayerID(n), td).ForIncomes(w.Config().Income))
+		players = append(players, ai.New(protocol.PlayerID(n), td).ForIncomes(w.Config().Income).Playing(w.Config().Styles, w.Config().FirstAttacks))
 	}
 	return ai.NewDriver(game, players...), nil
 }

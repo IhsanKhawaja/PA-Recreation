@@ -115,7 +115,7 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 			titan = true
 		}
 	}
-	if f := advFactoryOf(b.Def); f != "" && !busy && p.wantAdvanced(factories) {
+	if f := advFactoryOf(b.Def); f != "" && !busy && p.suits(f, factories) && p.wantAdvanced(factories) {
 		if site, ok := p.baseSite(f); ok {
 			cmd.Def, cmd.Pos = f, site
 			return cmd, true
@@ -158,13 +158,13 @@ func (p *Player) advance(b *protocol.UnitState, leash float64) (protocol.Command
 		cmd.Def, cmd.Pos = defs.AdvExtractor, site
 		return cmd, true
 	}
-	if t := titanOf(b.Def); t != "" && !titan && p.budget() >= advTitan {
+	if t := titanOf(b.Def); t != "" && !titan && p.budget() >= p.how().titan {
 		if site, ok := p.baseSite(t); ok {
 			cmd.Def, cmd.Pos = t, site
 			return cmd, true
 		}
 	}
-	if p.count(defs.AdvTurret) < advTurrets {
+	if p.count(defs.AdvTurret) < p.how().advTurrets {
 		if site, ok := p.baseSite(defs.AdvTurret); ok {
 			cmd.Def, cmd.Pos = defs.AdvTurret, site
 			return cmd, true
@@ -181,6 +181,9 @@ func (p *Player) rich() bool { return p.budget() >= 2*advIncome }
 // n standing or on the way. It costs as much as thirty tanks, so the income
 // that pays for it has to be there first.
 func (p *Player) wantAdvanced(n int) bool {
+	if p.simple() {
+		return false
+	}
 	extractors, factories := 0, 0
 	for _, s := range p.structs {
 		if s.owner == p.id && s.built >= 1 {
@@ -194,26 +197,26 @@ func (p *Player) wantAdvanced(n int) bool {
 	if p.alarm && n == 0 && p.advFabs == 0 { // only an advanced fabricator builds a battery
 		return factories >= minFactories && p.budget() >= alarmIncome
 	}
-	least := advExtractors
+	least := p.how().advExtractors
 	if p.tick >= longMatch { // it has all there is to have
-		least -= 3
+		least = min(least, advExtractors-3)
 	}
-	return (extractors >= least || p.rich()) && factories >= advFactories && p.budget() >= p.advFrom()+float64(advMore*float64(n))
+	return (extractors >= least || p.rich()) && factories >= p.how().advFactories && p.budget() >= p.advFrom()+float64(advMore*float64(n))
 }
 
 // advFrom is the metal per second for the first advanced factory. In a long match it
 // is less: nobody is about to win, and the basic economy has stopped growing.
 func (p *Player) advFrom() float64 {
-	if p.tick >= longMatch {
+	if p.tick >= longMatch && p.how().advIncome > advLate {
 		return advLate
 	}
-	return advIncome
+	return p.how().advIncome
 }
 
 // fabsWanted is how many basic fabricators the AI keeps: more once there is more
 // metal to spend than two of them, always on their way somewhere, can put to use.
 func (p *Player) fabsWanted() int {
-	return wantFabs + min(moreFabs, int(max(0, p.budget()-fabFrom)/fabStep))
+	return p.how().fabs + min(moreFabs, int(max(0, p.budget()-fabFrom)/fabStep))
 }
 
 // standsAt reports whether the structure of reservation r has been started.

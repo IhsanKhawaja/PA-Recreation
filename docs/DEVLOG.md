@@ -2151,6 +2151,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first match at four times the speed was lost before the warnings could be read. Now an army near the base, or an attack on the commander, brings the usual speed back.
 - **How I steered / corrected the agent:** Ihsan: "Do research on players complaints about strategy games and see if we have those. Handle ask easy ones."
 
+## 2026-12-30 18:00 — Computer opponents with a style, and an Easy for beginners
+- **Session/branch:** ai/play-styles (cloud thread)
+- **What was built:** Beside its level, a computer player now has a style: balanced, rusher, builder, flyer, or one of them at random. The match has a time before which no computer attacks. Easy waits ten minutes, comes in small groups, keeps a small army and builds no early satellites. Whoever plays for the first time gets it suggested.
+- **What worked:** Giving the other side slow hands (`simbench -beginner`) to see what overruns a beginner. Against somebody who looks only every 45 seconds, the old Easy won all 8 matches, in 9.7 minutes on average; now it loses 12 of 16. Against Balanced over 40 matches each, the rusher wins 15, the builder 21 and the flyer 22. The levels still rank: Easy won 0 of 10 against Normal, Hard 9 of 10 against Normal, Extreme 7 of 10 against Hard. One in ten matches between two flyers had no end after 40 minutes, until the flyer went for orbit from minute 16.
+- **What went wrong:** Waiting alone made it worse in one way: Easy gathered 50 units and 11 ships and sent the lot at 10:00, then a satellite that nothing could shoot. Hence the limits. The first rusher was no earlier than the others, because its groups stopped to gather; the first flyer kept ten bombers at home.
+- **How I steered / corrected the agent:** Ihsan: "Solve all then give it a playtest."
+
 ## 2026-12-30 19:00 — North up, and graphs after a match
 - **Session/branch:** client/north-and-graphs (cloud thread)
 - **What was built:** The key left of 1 turns the view once until north is up. The small map has a compass, which does the same on a click, and a button back to the commander, since F1 needs fn on a MacBook. After a match, won, lost or watched, a page shows metal and energy income, the army and the losses of every player over time, with a line that says since when the winner was ahead.

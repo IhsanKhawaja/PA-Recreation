@@ -75,6 +75,7 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg.Players = st.Players()
 	cfg.Teams, _ = st.PlayerTeams()
 	cfg.Income = st.Incomes()
+	cfg.Styles, cfg.FirstAttacks = st.PlayerStyles(), st.FirstAttacks()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once
 	return cfg
@@ -98,7 +99,7 @@ func newMatch(cfg sim.Config, useAI bool) (*sim.World, client.Sim, []protocol.Te
 	if home, ok := homeTerrain(terrain); useAI && ok && len(world.Players) >= 2 {
 		var ais []*ai.Player
 		for _, p := range world.Players[1:] {
-			ais = append(ais, ai.New(p.ID, home).ForIncomes(cfg.Income))
+			ais = append(ais, ai.New(p.ID, home).ForIncomes(cfg.Income).Playing(cfg.Styles, cfg.FirstAttacks))
 		}
 		game = ai.NewDriver(world, ais...)
 	} else if zones := world.Snapshot().Landing.Zones; len(zones) > 1 { // G12: nobody chooses for the others

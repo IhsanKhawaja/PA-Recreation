@@ -101,7 +101,10 @@ func (w *wave) heading(t mathx.Vec3) mathx.Vec3 {
 
 // plotRoute gives wave w the stops of its way to goal.
 func (p *Player) plotRoute(w *wave, from, goal mathx.Vec3) {
-	w.stops, w.stop, w.stopAt, w.holdAt, w.goal = p.route(from, goal), 0, 0, 0, goal
+	w.stops, w.stop, w.stopAt, w.holdAt, w.goal = nil, 0, 0, 0, goal
+	if w.harass == 0 { // the others make no stops
+		w.stops = p.route(from, goal)
+	}
 }
 
 // stopReach is how close to a stop a unit of a wave of n units has arrived.
@@ -176,7 +179,7 @@ func (p *Player) march(cmds []protocol.Command) []protocol.Command {
 		if near := p.foesNear(at, scoutRange); near.value() > foes.value() {
 			foes = near
 		}
-		if power.value() < float64(holdRatio*foes.value()) && !p.mustStop() {
+		if power.value() < float64(p.how().hold*foes.value()) && !p.mustStop() {
 			if w.holdAt == 0 {
 				w.holdAt = p.tick
 			}

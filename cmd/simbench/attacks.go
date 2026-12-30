@@ -37,6 +37,8 @@ type matchTracker struct {
 	even    uint64   // the last tick at which no player's army led every other's by evenRatio
 	peak    int      // most combat units alive at once, all players
 
+	play []play // play.go
+
 	company []companion // the combat units alive at the last check, by ID
 	died    []float64   // per combat unit lost: how many friends it had around it
 }
@@ -50,7 +52,7 @@ type companion struct {
 }
 
 func newMatchTracker(players int) *matchTracker {
-	return &matchTracker{cur: make([]attack, players), last: make([]uint64, players)}
+	return &matchTracker{cur: make([]attack, players), last: make([]uint64, players), play: make([]play, players)}
 }
 
 // fighter reports whether u is a finished mobile combat unit.
@@ -98,6 +100,7 @@ func (m *matchTracker) check(w *sim.World) {
 		}
 	}
 	m.peak = max(m.peak, total)
+	m.notePlay(w, army)
 	for i := range alive {
 		for j := range i {
 			if a, b := &alive[i], &alive[j]; a.owner == b.owner && a.pos.Sub(b.pos).LenSq() <= friendNear*friendNear {
