@@ -21,8 +21,9 @@ func TestMarkOf(t *testing.T) {
 		{rl.KeyOne, false, false, false, markSelect, 0},
 		{rl.KeyZero, false, false, false, markSelect, 9},
 		{rl.KeyFive, true, false, false, markSaveGroup, 4},
-		{rl.KeyNine, false, true, false, markAddGroup, 8},
-		{rl.KeyNine, false, true, true, markSaveSpot, 8},
+		{rl.KeyNine, false, true, false, markSaveSpot, 8},
+		{rl.KeyNine, true, true, false, markAddGroup, 8},
+		{rl.KeyNine, false, true, true, markGoSpot, 8},
 		{rl.KeyZero, false, false, true, markGoSpot, 9},
 		{rl.KeyA, true, false, false, markNone, 0},
 		{rl.KeyKp1, false, false, false, markNone, 0},
@@ -91,7 +92,7 @@ func TestUnitGroups(t *testing.T) {
 	}
 }
 
-// Shift adds to a group, and neither counts anybody twice nor touches the views.
+// Control and Shift add to a group, and neither counts anybody twice nor touches the views.
 func TestAddToGroup(t *testing.T) {
 	a := markApp()
 	if _, ok := a.mark(markAddGroup, 3); ok {

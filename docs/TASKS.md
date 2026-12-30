@@ -43,7 +43,7 @@
   - [ ] The rest of that playtest: no minimap.
 
 ## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
-- [x] 👁 Shift + number adds to the group; Shift + Alt + number saves the view. On a Mac groups are Command + number (Control is macOS's own).
+- [x] 👁 Ctrl + Shift + number adds to the group; Shift + number saves the view, as before (Ihsan). On a Mac groups are Command + number (Control is macOS's own).
 - [x] 👁 Tab goes through the selected kinds, and a click on the only kind's picture goes there.
 - [x] 🔒 H holds the position (`CmdHold`). Its button comes with the minimap's panel.
 - [x] The edges of the screen move the view half as fast, and it no longer turns on drags.

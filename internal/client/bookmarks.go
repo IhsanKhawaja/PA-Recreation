@@ -14,10 +14,12 @@ import (
 
 // The number row, 1 to 0: unit groups and camera spots, as in Planetary
 // Annihilation. Control and a number saves the selection as that group, the
-// number alone selects it, twice in a row goes there, and Shift and the number adds
-// the selection to it, as in StarCraft. Shift, Alt and a number saves the view as
-// that spot, Alt and the number goes back to it.
+// number alone selects it, twice in a row goes there, and Control, Shift and the
+// number adds the selection to it. Shift and a number saves the view as that spot,
+// Alt and the number goes back to it (all but the adding: Ihsan's choice).
 // macOS may keep Control and a number for its desktops, so Command does the same.
+// To add, Control is the one to use there: Command, Shift and 3 to 5 take pictures
+// of the screen.
 //
 // Both are this player's own view of the match: the simulation and the other
 // players never hear of them, and they are gone when the next match starts.
@@ -76,14 +78,14 @@ func markOf(k int32, control, shift, alt bool) (kind markKind, slot int) {
 	}
 	slot = int(k-rl.KeyOne+markSlots) % markSlots
 	switch {
+	case control && shift:
+		return markAddGroup, slot
 	case control:
 		return markSaveGroup, slot
-	case alt && shift:
-		return markSaveSpot, slot
 	case alt:
 		return markGoSpot, slot
 	case shift:
-		return markAddGroup, slot
+		return markSaveSpot, slot
 	}
 	return markSelect, slot
 }
@@ -125,7 +127,7 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 		return fmt.Sprintf("View %d saved", name), true
 	case markGoSpot:
 		if !m.spots[slot].saved {
-			return fmt.Sprintf("No view %d yet: Shift+%s+%d saves one", name, altName(), name), false
+			return fmt.Sprintf("No view %d yet: Shift+%d saves one", name, name), false
 		}
 		a.lessonJump(m.spots[slot])
 		a.goTo(m.spots[slot])
