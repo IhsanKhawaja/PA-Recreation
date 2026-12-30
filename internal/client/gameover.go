@@ -154,8 +154,11 @@ func spectatorKey(acts []Action, canRestart bool) spectatorAction {
 }
 
 // gameOverHint is the key help line under the game-over banner.
-func gameOverHint(canRestart bool, keys ActionMap) string {
+func gameOverHint(canRestart, graphs bool, keys ActionMap) string {
 	menu, look := keyName(keys.Key(ActMenu))+": menu", "   arrows / middle-drag / scroll: look around"
+	if graphs && len(keys.ActionsFor(graphsKeyIs)) == 0 {
+		look = "   " + keyName(graphsKeyIs) + ": graphs" + look
+	}
 	if canRestart {
 		return keyName(keys.Key(ActConfirm)) + " to restart   " + menu + " (restart / quit)" + look
 	}
@@ -195,6 +198,9 @@ func (a *App) noteOver(dt float64) {
 	}
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
 		a.overFor, a.outAt = 0, 0
+		if !a.replay.over(a.curr.Tick) {
+			a.graphsOn = false
+		}
 		return
 	}
 	if a.outAt == 0 || a.curr.Tick < a.outAt {
@@ -230,7 +236,7 @@ func (a *App) verdict() (gameOverBanner, bool) {
 // pause menu.
 func (a *App) drawGameOver() {
 	b, ok := a.verdict()
-	if !ok || !a.overShown() {
+	if !ok || !a.overShown() || a.graphsUp() {
 		return
 	}
 	sw, sh := int(winW()), int(winH())
@@ -260,7 +266,7 @@ func (a *App) drawVerdict(b gameOverBanner, sw, sh int) {
 	center(faceBold, strings.ToUpper(b.title), bandY+20, 72, mixColor(b.col, rl.White, 0.25))
 	center(faceBody, b.sub, bandY+104, 22, rl.RayWhite)
 	drawKillTally(gameOverKills(a.curr), int32(mid), bandY+136, 20)
-	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.keys), bandY+166, 18, armorDim)
+	center(faceBody, gameOverHint(a.canRestart() && !a.tut.on, a.historyShown(), a.keys), bandY+166, 18, armorDim)
 }
 
 // drawKillTally draws the entries on one line centered on cx, a fixed gap

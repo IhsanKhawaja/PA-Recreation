@@ -26,6 +26,7 @@ type helpState struct {
 	kinds     bool      // ... of more than one kind
 	deletable bool      // the selection has own structures
 	alerts    bool      // there have been alerts
+	turned    bool      // north is not up
 }
 
 // helpText is the line for s, with the player's key names.
@@ -100,7 +101,11 @@ func helpText(s helpState, keys ActionMap) string {
 			add("double-click", "all of that type")
 		}
 		add(orbitKeys(keys)+" / middle-drag", "turn")
-		add("scroll", "zoom")
+		if s.turned { // whoever has got here knows the wheel
+			add(k(ActNorth), "north up")
+		} else {
+			add("scroll", "zoom")
+		}
 		add(k(ActNextBody), "next planet")
 		add(k(ActCommander), "commander")
 		add(k(ActMenu), "menu")
@@ -138,6 +143,7 @@ func (a *App) helpState() helpState {
 		selected:  len(in.sel) > 0,
 		kinds:     len(in.selGroups) > 1,
 		alerts:    len(a.alerts.past) > 0,
+		turned:    a.turned(),
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}
 }

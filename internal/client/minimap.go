@@ -249,7 +249,8 @@ type miniMap struct {
 
 	shown   bool
 	box     screenRect    // the map itself
-	buttons [2]screenRect // whole system or planet, far side
+	buttons [3]screenRect // back to the commander, whole system or planet, far side
+	compass screenRect    // north.go
 	bodies  []miniBody    // this frame's
 
 	over   bool            // the mouse is on it, and not in the middle of something else
@@ -411,11 +412,11 @@ func mapRect(sw, sh float64) screenRect {
 	return boxAt(sw-px(mapPad)-orderStrip()-px(mapPad)-px(mapW), sh-px(mapPad)-px(mapH), px(mapW), px(mapH))
 }
 
-// mapButtons are the two buttons on the line over the map.
-func mapButtons(m screenRect) (out [2]screenRect) {
+// mapButtons are the buttons on the line over the map.
+func mapButtons(m screenRect) (out [3]screenRect) {
 	w, h := px(38), px(23)
 	for i := range out {
-		out[i] = boxAt(m.Max.X-float64(2-i)*w-float64(1-i)*px(4), m.Min.Y-h-px(3), w, h)
+		out[i] = boxAt(m.Max.X-float64(len(out)-i)*w-float64(len(out)-1-i)*px(4), m.Min.Y-h-px(3), w, h)
 	}
 	return out
 }

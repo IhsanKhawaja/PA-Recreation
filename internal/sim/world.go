@@ -145,6 +145,8 @@ type Player struct {
 	// Energy its weapons used this tick, and the average per second over the
 	// last few seconds (R4, special.go). Read only by Snapshot, so not hashed.
 	shotEnergy, shotRate float64
+
+	tally tally // for the graphs after the match (history.go); not hashed
 }
 
 // World is the entire simulation state.
@@ -194,9 +196,11 @@ type World struct {
 	starts       []mathx.Vec3            // per player (index ID-1): planet-local start position on body 1 (known map info)
 	linkedGates  []*Unit                 // the linked teleporters of the player whose command is applied, while gatesKnown (teleport.go)
 	gatesKnown   bool
-	landing      landing // the landing phase (landing.go, G12)
-	deleting     bool    // removeDead is sweeping up deleted structures (unit.go)
-	deleted      bool    // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
+	landing      landing                  // the landing phase (landing.go, G12)
+	deleting     bool                     // removeDead is sweeping up deleted structures (unit.go)
+	collapsing   bool                     // ... or what was left of a player who is out (gameover.go)
+	history      []protocol.PlayerHistory // history.go
+	deleted      bool                     // a CmdDeleteStructures hit something during applyCommands; always false between ticks (unit.go)
 }
 
 // minClusters is how many metal clusters the home planet needs for players
@@ -327,6 +331,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateTransit()
 	w.updateTransports() // transport.go
 	w.updateEconomy()
+	w.noteIncome() // history.go
 	w.updateConstruction()
 	w.updateThrows() // throw.go
 	w.updateProjectiles()
@@ -336,6 +341,7 @@ func (w *World) Step(cmds []protocol.Command) {
 	w.updateBlasts() // shockwave.go: what dies with a bang takes others along
 	w.removeDead()
 	w.updateGameOver()
+	w.noteHistory(false) // history.go
 	w.updateShotRates()
 	w.tick++
 	w.updateBodies(true)  // bodies.go: orbits are placed for the new tick

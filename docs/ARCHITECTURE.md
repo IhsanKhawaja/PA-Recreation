@@ -297,7 +297,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - **Step(cmds):** fixed phases, each in its own file owned by one lane:
   `applyCommands` (unit.go) → `updateCombat` (combat.go) → `updateFollow` (follow.go) → `updatePatrol` (patrol.go, G14) → `updateReclaim` (wreck.go, R6) → `updateRepair` (repair.go) → `updateAltitude` (air.go, G4) → `updateMovement` (movement.go, Lane A) →
   `updateEconomy` (economy.go, Lane B) → `updateConstruction` (build.go, Lane B) →
-  `updateProjectiles` (projectile.go, C1) → `updateBlasts` (special.go, R3) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → `updateShotRates` (special.go, R4) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
+  `updateProjectiles` (projectile.go, C1) → `updateBlasts` (special.go, R3) → `removeDead` (combat.go) → `updateGameOver` (gameover.go) → `noteHistory` (history.go) → `updateShotRates` (special.go, R4) → tick++ → `updateBodies` (bodies.go) → `maybeUpdateVision` (visibility.go, G7).
 - **Movement** (`movement.go`, Lane A): on the first tick of a Move/AttackMove order, land and
   naval units plan **one** A* path (`Body.Nav.FindPath`); air goes straight. If the target is
   unreachable, the path ends at the closest reachable cell. Units follow the waypoints by pure pursuit
@@ -565,6 +565,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   shot fired earlier) dies like any unit but eliminates nobody. `World.GameOver()` also returns the tick it ended on. `Player.Lost` counts each
   player's destroyed units (stats). All of it is hashed. AI vs AI (`simbench -ai 1,2 -ticks 30000 -stop`,
   seed 1) ends at tick 13294, player 2 winning (after the T5 playtest pass).
+- **History** (`history.go`): every five seconds a `protocol.HistoryPoint` per player: average income, finished fighting units and the metal in them,
+  what was lost so far, kills. The last one is the moment before the loser's things blow up with the commander; those, and buildings that their owner deletes, are no losses.
+  `Snapshot.History` has it for Viewer 0, and for players once `GameOver` is set. Nothing reads it in the simulation, so it is not in `Hash` and every copy of
+  an online match keeps its own: no change for the network version. A saved match is played again from its start, so it has all of its points. 2,000 units cost 6 µs per point.
 - **Start** (`spawn.go`): each player gets a commander on an inland land cell (all neighbors land, not a
   metal spot). For 2 players, 64 candidates are sampled with the RNG and each is scored: metal spots on the
   same landmass (×2 within 150, ×1 within 300, ×0.5 within 500) plus 2 × the land fraction within 300.
@@ -947,7 +951,7 @@ that vanish next to a fogged cell get no death/impact flash (`fogHidden`): they 
 **Frame loop (`App.Run`).** Window with MSAA and vsync, a 60 FPS target, clip planes 1..20000 (raylib's
 default far plane is 1000), and `SetExitKey(KeyNull)` so that Esc cancels menus first (MSAA, vsync, FPS cap, window size and fullscreen
 come from the player's settings since U1). Each frame:
-- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab, F1, Space, the number row and Settings key capture and leaves the rest for `handleInput`;
+- `pollKeys` reads the pressed keys once; `menuKeys` handles Esc, Tab, F1, `ActNorth`, Space, the number row and Settings key capture and leaves the rest for `handleInput`;
 - unless the pause menu is open, add the frame time to an accumulator and take fixed `1/TickRate` sim steps
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
@@ -1268,6 +1272,7 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   - It is given the same filtered snapshot as the rest of the client, so what isn't scouted isn't on it either; ghosts and radar blips are.
   - It goes into a texture (`mapPainter`), new every second frame on High, every fourth on Low, and every frame with the mouse on it.
     The speed test times it as "map".
+  - The compass in its corner (`drawCompass`) is drawn over the texture every frame, and the clicks on it aren't the map's.
 - **Order buttons** (`commandpanel.go`, `commandpaneldraw.go`, `ordericons.go`): two columns of five beside the map, drawn from lines and
   shapes. Their names and keys are in the tooltip, and the line under the selection names keys as well.
 - **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
@@ -1323,6 +1328,10 @@ letters are reserved for hotkeys and R is the factories' raider key. `Config.Res
 `cmd/game` to a fresh `newGame` with the same seed and AI) supplies the new Sim; `App.restart` resets all
 per-game client state and keeps the planet meshes, catalog and camera (same seed, same planet). Without
 `Config.Restart` the overlay only offers the pause menu (where Restart Match is disabled).
+
+**Graphs after a match (`graphs.go` pure and tested, `graphsdraw.go`).** A page over the game-over panel, by its button or G, with four graphs from
+`Snapshot.History`. `historyShown` is the one rule on when: the match is over, or the recording of one that was left ends. A player who is out
+early gets the unfiltered snapshot, history included, but not the page. `graphStory` puts in words since when the winner earned more and had the larger army.
 
 **Solar system designer (`designer.go`, `designsliders.go`, `designpreview.go`, `designerdraw.go`; PD-2 to PD-4).** A main menu screen (`mmDesign`) over
 the setup screen that edits a `planetspec.System`: one button per body (`designer.body`), a type for each, and pages (`designTab`) of sliders. `designSliders` is one table of all
@@ -1387,6 +1396,9 @@ on the way down. Zooming out, and in beside the planet, stays over the middle, a
 Moves on a sphere turn the view a little with every loop. `heading` (`camheading.go`) remembers where up pointed on the ground and takes that turn out
 again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges (`edgePan`) go half
 as fast as the arrows, start gently and have a top speed.
+**North up** (`north.go`): one key (`ActNorth`, the one left of 1; Titans' N builds things here) or a click on the compass turns the camera about its
+own middle until north is up, eased over a quarter to half a second (`northTurn`). It is one turn and holds nothing; a jump or a saved view during it ends it,
+and within a degree of a pole, where every way is up, it only says so. In the view of the solar system it turns that camera (`viewCam`).
 **Letter keys are never camera controls.**
 - **Middle-drag** (`camdrag.go`) holds a spot of ground (`planetGrab`) and turns the camera about the planet's center until that spot
   is under the cursor again, so it is exact at every zoom. Of all such turns it takes the one that doesn't roll the view, but near the

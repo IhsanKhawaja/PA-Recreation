@@ -1,6 +1,7 @@
 package main
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
@@ -32,10 +33,18 @@ func TestMatchAgain(t *testing.T) {
 		return s.(hasher).Hash()
 	}
 	_, g, _ := newMatch(setupConfig(st, true), true)
-	played := run(playerView(g, true))
+	mine := playerView(g, true)
+	played := run(mine)
 	again, _ := matchAgain(st, nil, true, true)
 	if got := run(again); got != played || got == 0 {
 		t.Errorf("played again it is %016x, was %016x", got, played)
+	}
+	was, is := g.Snapshot().History, again.Snapshot().History // for the graphs after it
+	if len(is) != 3 || len(is[0].Points) < 10 || !reflect.DeepEqual(was, is) {
+		t.Errorf("the graphs differ: %d and %d players", len(was), len(is))
+	}
+	if mine.Snapshot().History != nil {
+		t.Error("a player sees everybody's numbers while the match runs")
 	}
 	if v := again.Snapshot().Viewer; v != 0 {
 		t.Error("watched with player", v, "'s eyes")

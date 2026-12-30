@@ -139,7 +139,7 @@ func offText(off uint64) string {
 // drawReplay draws the bar of a match being watched, and takes its clicks.
 func (a *App) drawReplay() {
 	p := a.replay
-	if p == nil {
+	if p == nil || a.graphsUp() {
 		return
 	}
 	text := fmt.Sprintf("Watching   %s of %s", clockText(min(a.curr.Tick, p.total)), clockText(p.total))
@@ -164,6 +164,13 @@ func (a *App) drawReplay() {
 			p.rate = r
 		}
 		x += bw + gap
+	}
+	if _, over := a.verdict(); a.graphsOffered() && !(over && a.overShown()) {
+		at := y + 66
+		if p.off.Load() > 0 { // the line below
+			at += 48
+		}
+		a.drawGraphsButton(sw/2-100, at, 200)
 	}
 	if off := p.off.Load(); off > 0 {
 		s := offText(off)
