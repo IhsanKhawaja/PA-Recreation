@@ -20,6 +20,7 @@ type warHUD struct {
 	held  bool       // the player has opened or closed it, so it stays that way
 	age   float64    // seconds of the match
 	box   screenRect // where it is
+	told  int        // of the clock's cues, how many the player has had
 }
 
 const (
@@ -43,6 +44,30 @@ func (a *App) warClock() (left float64, what string, ok bool) {
 		}
 	}
 	return left, what, left > 0
+}
+
+// warCues sounds and opens the plate when the clock gets short, and again when it
+// has run down on the player.
+func (a *App) warCues() {
+	h := &a.war.hud
+	left, _, ok := a.warClock()
+	if !ok || watching {
+		return
+	}
+	at := 0
+	if a.war.match.Plan.Match().Goal == war.Targets {
+		if left < clockUrgent {
+			at = 1
+		}
+		if float64(a.curr.Tick) >= a.war.match.Plan.Match().Minutes*1200 {
+			at = 2
+		}
+	}
+	if at > h.told {
+		h.told, h.open, h.held = at, true, true
+		a.tempo.calm(alertNuke)
+		a.play(sfxAlertWarn, 1)
+	}
 }
 
 // secondsText is t as minutes and seconds, a second that has begun counted whole.
@@ -76,6 +101,7 @@ func (a *App) drawWarPanel() {
 	if !h.held && h.age > warOpenFor {
 		h.open = false
 	}
+	a.warCues()
 	plan := a.war.match.Plan
 	m := plan.Match()
 	wide, pad := px(warWide), px(26)
