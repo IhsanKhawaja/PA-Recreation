@@ -23,7 +23,6 @@ func main() {
 	at := flag.Int("jobs", 3, "matches at the same time")
 	flag.Parse()
 	slots := make(chan struct{}, *at)
-	var lines []*string
 	var wg sync.WaitGroup
 	for _, n := range numbers(*which) {
 		for _, l := range numbers(*levels) {
@@ -32,22 +31,17 @@ func main() {
 				for i := range n - 1 {
 					p.Picks = append(p.Picks, war.Missions[i].Picks[k])
 				}
-				line := new(string)
-				lines = append(lines, line)
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
 					slots <- struct{}{}
-					*line = play(p, *idle, *ticks)
+					fmt.Println(play(p, *idle, *ticks)) // as they end
 					<-slots
 				}()
 			}
 		}
 	}
 	wg.Wait()
-	for _, l := range lines {
-		fmt.Println(*l)
-	}
 }
 
 func play(p war.Plan, idle bool, most uint64) string {

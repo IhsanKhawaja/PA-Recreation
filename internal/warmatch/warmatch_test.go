@@ -93,3 +93,87 @@ func TestGroups(t *testing.T) {
 		}
 	}
 }
+
+// ends plays g without any computer player until it is over or tick most.
+func ends(t *testing.T, g *Game, most uint64) (winner protocol.PlayerID, tick uint64) {
+	t.Helper()
+	for g.Tick() < most {
+		g.Step(nil)
+		if over, w, at := g.GameOver(); over {
+			return w, at
+		}
+	}
+	return 0, 0
+}
+
+func TestHoldIsWonByTheClock(t *testing.T) {
+	g, _, err := New(plan(1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, at := ends(t, g, 20000); w != 1 || at < 14400 || at > 14410 {
+		t.Errorf("player %d wins at tick %d, want 1 at 14,400", w, at)
+	}
+}
+
+// Without its targets the enemy gives up, and as long as one stands it doesn't.
+func TestTargets(t *testing.T) {
+	for _, n := range []int{3, 4} {
+		g, _, err := New(plan(n, 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, tg := range g.Targets {
+			g.Step(nil)
+			g.Step(nil)
+			if over, _, _ := g.GameOver(); over || !g.Stands(i) {
+				t.Fatalf("match %d is over with %d targets left", n+1, g.Left())
+			}
+			g.Unit(tg.ID).Health = 0
+		}
+		if w, _ := ends(t, g, 20); w != 1 || g.Left() != 0 {
+			t.Errorf("match %d isn't won without its targets", n+1)
+		}
+	}
+}
+
+// When the clock has run down a missile takes the player's commander, who only
+// stood there. One who has gone somewhere else lives on.
+func TestClock(t *testing.T) {
+	for _, away := range []bool{false, true} {
+		g, _, err := New(plan(4, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		until := uint64(24000)
+		for g.Tick() < until {
+			g.Step(nil)
+		}
+		if over, _, _ := g.GameOver(); over {
+			t.Fatal("over before its time")
+		}
+		g.Step(nil)
+		c := g.Unit(g.Player(1).Commander)
+		if away {
+			f := g.frame(1, c.Pos.Norm(), g.Unit(g.Player(2).Commander).Pos.Norm())
+			at, _ := f.walkable(f.at(-300, -300), 200)
+			g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: []protocol.EntityID{c.ID}, Body: 1, Pos: at}})
+		}
+		launched := false
+		w, at := protocol.PlayerID(0), uint64(0)
+		for g.Tick() < until+3000 && at == 0 {
+			g.Step(nil)
+			launched = launched || len(g.Projectiles) > 0
+			if over, who, tick := g.GameOver(); over {
+				w, at = who, tick
+			}
+		}
+		if !launched {
+			t.Fatal("nothing was launched")
+		}
+		t.Logf("away %v: player %d wins at %d", away, w, at)
+		if away && at != 0 || !away && w != 2 {
+			t.Errorf("away %v: player %d wins at tick %d", away, w, at)
+		}
+	}
+}
