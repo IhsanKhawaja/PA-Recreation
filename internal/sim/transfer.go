@@ -351,7 +351,7 @@ func (w *World) arrive(u *Unit, to *Body) {
 	if u.cargo != 0 && !slices.ContainsFunc(u.Orders, func(o Order) bool { return o.Kind == OrderUnload }) {
 		w.setDown(u, dir)
 	}
-	land := defs.Get(u.Def.LandsAs)
+	land := u.tech.get(u.Def.LandsAs)
 	if land == nil {
 		return
 	}

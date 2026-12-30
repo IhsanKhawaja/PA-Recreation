@@ -102,6 +102,10 @@ func (a *App) layoutPanels() {
 		in.solid = append(in.solid, a.tut.panel.box) // tutorialdraw.go
 		in.pods = append(in.pods, a.tut.panel.box)
 	}
+	if a.war.hud.shown {
+		in.solid = append(in.solid, a.war.hud.box) // warhud.go
+		in.pods = append(in.pods, a.war.hud.box)
+	}
 }
 
 // factoryHead is the text of the factory panel: its name, then what it is doing

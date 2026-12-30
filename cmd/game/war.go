@@ -1,0 +1,62 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/client"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/warmatch"
+)
+
+// The matches of the war for one player.
+
+var (
+	demoWar  = flag.Int("demo-war", 0, "start in this match of the war, 1 to 7, without its menu and without counting for it")
+	demoPick = flag.Int("demo-war-pick", 0, "with -demo-war: which of the two upgrades was chosen after every match before it, 0 or 1")
+)
+
+// warGame is one as the client plays it.
+type warGame struct {
+	client.Sim
+	match *warmatch.Game
+}
+
+// Hash is the state of the world, whoever sees how much of it.
+func (g warGame) Hash() uint64 { return g.match.Hash() }
+
+// Stands is client.WarSim's.
+func (g warGame) Stands(i int) bool { return g.match.Stands(i) }
+
+// War is what the client shows of the mission.
+func (g warGame) War() client.WarInfo {
+	info := client.WarInfo{Plan: g.match.Plan, Catalog: g.match.CatalogFor(localPlayer)}
+	for _, t := range g.match.Targets {
+		info.Targets = append(info.Targets, client.WarTarget(t))
+	}
+	return info
+}
+
+// warMatch makes the match of p.
+func warMatch(p war.Plan, fog bool) (client.Sim, []protocol.TerrainData) {
+	g, d, err := warmatch.New(p)
+	if err != nil {
+		panic(err) // a plan is checked before it gets here, and a test makes every match
+	}
+	return warGame{playerView(d, fog), g}, g.Terrains()
+}
+
+// demoWarMatch is the one of -demo-war.
+func demoWarMatch(fog bool) (client.Sim, []protocol.TerrainData) {
+	p := war.Plan{Mission: *demoWar - 1, Level: war.Usual}
+	for i := range min(p.Mission, len(war.Missions)-1) {
+		p.Picks = append(p.Picks, war.Missions[i].Picks[min(max(*demoPick, 0), 1)])
+	}
+	if err := p.Check(); err != nil {
+		fmt.Fprintln(os.Stderr, "-demo-war:", err)
+		os.Exit(2)
+	}
+	return warMatch(p, fog)
+}

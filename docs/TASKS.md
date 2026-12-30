@@ -896,6 +896,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Finding your way, and learning from a match** (Ihsan, 2026-12-30, on the complaints that were left: "Solve all then give it a playtest").
   - [x] 👁 **North up by one key** (`client/north.go`), a compass on the small map and a button back to the commander. A turn, never a limit.
   - [x] 🔒👁 **Graphs after every match** (`sim/history.go`, `client/graphs.go`): income, army and losses of each player, for matches played, watched and gone on with.
+- **Something to do alone** (Ihsan, 2026-12-30, on the complaints that were left: "Solve all then give it a playtest").
+  - [x] 🔒👁 **A war of seven matches** (`internal/war`, `internal/warmatch`, `client/war*.go`, `cmd/game/war.go`): goals, a clock, marked buildings, upgrades, three levels, progress in `war.json`.
+  - [x] 🔒 **Who can build what, and what is better** per player (`sim.Config.Tech`, `sim/tech.go`); the computer keeps to it (`ai/without.go`).
+  - [x] **`cmd/warbench`** plays the matches with slow hands in the player's place.
+  - [ ] Follow-up: nobody but the computer and a script has played matches 3 to 6; the numbers are in `internal/war/missions.go`.
 - **A last titan ends long standoffs** (Ihsan, 2026-12-30: "Solve all", on what players complain about).
   - [x] 🔒👁 **The Worldbreaker** (`sim/planetbreak.go`, `Def.Breaks`): everybody sees it from the first second, and after 2:56 the planet and
     all on it are gone. Network version 26.

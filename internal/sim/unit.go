@@ -72,6 +72,7 @@ type Unit struct {
 	RallyRadius float64
 
 	team uint8 // its owner's, 0 = none (teams.go)
+	tech table // its owner's defs, nil = the usual ones (tech.go)
 
 	charged int32 // ticks a finished Worldbreaker has charged (planetbreak.go)
 
@@ -184,6 +185,8 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 	if b == nil || b.Terrain == nil || def == nil {
 		return nil
 	}
+	tech := w.techOf(owner)
+	def = tech.own(def)
 	dir := pos.Norm()
 	if dir == (mathx.Vec3{}) {
 		dir = mathx.V3(0, 1, 0)
@@ -199,6 +202,7 @@ func (w *World) SpawnUnit(def *defs.Def, owner protocol.PlayerID, body protocol.
 		Def:     def,
 		Owner:   owner,
 		team:    w.team(owner),
+		tech:    tech,
 		Body:    body,
 		Layer:   def.Layer,
 		Forward: defaultForward(dir),
@@ -371,7 +375,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 		}
 		// A structure in the way that the owner can't know of doesn't count yet:
 		// the builder finds it when it gets there (updateBuildOrder).
-		site, _, fit := w.placement(u.Owner, defs.Get(c.Def), c.Body, c.Pos)
+		site, _, fit := w.placement(u.Owner, u.tech.get(c.Def), c.Body, c.Pos)
 		if fit == siteBlocked || !w.reach(u, c.Body, &c.Append, len(c.Units)) {
 			return
 		}

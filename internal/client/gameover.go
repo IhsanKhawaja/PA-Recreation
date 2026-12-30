@@ -228,7 +228,7 @@ func (a *App) verdict() (gameOverBanner, bool) {
 	if s := a.net; s != nil && s.left != "" && len(end.Players) == 2 && end.Winner == localPlayer {
 		b.sub = s.left + " left the match after " + clockText(end.Tick)
 	}
-	return b, ok
+	return a.warVerdict(b, end.Tick), ok
 }
 
 // drawGameOver draws the game-over overlay for the local player on top of

@@ -87,8 +87,8 @@ func TestMainMenuKeys(t *testing.T) {
 		t.Errorf("first button: %v, want Play", act)
 	}
 	press(wkTab)
-	if act := press(wkEnter); act != maOnline {
-		t.Errorf("second button: %v, want Multiplayer", act)
+	if act := press(wkEnter); act != maWar {
+		t.Errorf("second button: %v, want War", act)
 	}
 	press(wkUp)
 	press(wkBackTab)

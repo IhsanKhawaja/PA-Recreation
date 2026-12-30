@@ -184,6 +184,7 @@ type App struct {
 	cfg        Config
 	menu       mainMenu    // mainmenu.go (G11)
 	tut        tutorial    // tutorialrun.go
+	war        warState    // war.go
 	net        *session    // a match with other people, or on the way into one (online.go); nil = none
 	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
 	sim        Sim
@@ -209,6 +210,7 @@ type App struct {
 	hover      hoverInfo
 
 	catalog    map[protocol.DefID]protocol.DefInfo // static, from the sim at startup
+	usual      map[protocol.DefID]protocol.DefInfo // in a match of the war: what everybody else's units are like (war.go)
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
 	leavers    []leaver                            // units on their way out of a factory (assembly.go)
@@ -317,6 +319,8 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
+	a.takeWar(sim)          // war.go
+	a.demoWar(cfg.DemoMenu) // warscreen.go
 	first := a.sim.Snapshot()
 	a.focus = initialFocus(cfg.Focus, first, localPlayer)
 	if td, ok := a.terrainOf(a.focus); ok && cfg.FakeUnits > 0 {
@@ -538,6 +542,7 @@ func (a *App) Run() {
 		alpha := a.acc / dt
 		if !paused {
 			a.noteOver(frame)
+			a.noteWar() // war.go
 		}
 
 		a.followBreaks(frame, alpha) // planetbreak.go
@@ -574,8 +579,8 @@ func (a *App) Run() {
 		} else {
 			n := len(a.pending)
 			a.tempoInput()
-			a.mapInput()          // minimapdraw.go
-			if !a.lessonInput() { // tutorialrun.go: a click on its panel is no order
+			a.mapInput()                           // minimapdraw.go
+			if !a.lessonInput() && !a.warInput() { // tutorialrun.go: a click on its panel is no order
 				a.handleInput(alpha)
 			}
 			a.lessonFrame(frame, a.pending[n:])
@@ -661,6 +666,7 @@ func (a *App) restart() {
 	rec := a.rec
 	a.keepMatch()
 	s := a.cfg.Restart()
+	a.takeWar(s)
 	if a.rec = nil; rec != nil {
 		if again, err := decodeMatch(rec.about.Match); err == nil {
 			again.Slots = rec.about.Slots
@@ -872,6 +878,7 @@ func (a *App) draw(alpha float64) {
 			a.drawPulses(alpha)       // clickpulse.go
 			a.drawLanding(alpha)      // landingdraw.go (G12)
 			a.drawLessonGround(alpha) // tutorialdraw.go
+			a.drawWarGround(alpha)    // warhud.go
 		}
 		a.drawPlacementGhost(alpha)
 		a.drawGhosts()           // ghosts.go (G8): translucent, no depth writes
@@ -942,12 +949,14 @@ func (a *App) draw(alpha float64) {
 	zoomed(a.drawLandingBanner) // landingdraw.go (G12)
 	a.drawHelpLine()            // helpline.go
 	a.drawLessonMarks()         // tutorialdraw.go
+	a.drawWarMarks()            // warhud.go
 	zoomed(a.drawGameOver)      // gameover.go: on top of the game
 	if a.graphsUp() {
 		zoomed(a.drawGraphs) // graphsdraw.go
 	}
 	a.drawReturnToMenu()    // mainmenu.go (G11)
 	a.drawLessonPanel()     // tutorialdraw.go
+	a.drawWarPanel()        // warhud.go
 	zoomed(a.drawOnline)    // onlinehud.go
 	zoomed(a.drawReplay)    // playagain.go
 	a.drawTempo()           // tempo.go

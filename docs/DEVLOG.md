@@ -2165,7 +2165,14 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Titans' key for this is N, which builds six different things here, and letters never move the camera. And in the first match I looked at, the loser had been ahead in everything until the commander died: the line now says that too, in place of nothing.
 - **How I steered / corrected the agent:** Ihsan: "Solve all then give it a playtest". The camera's rule is his from December 29: no limit at the poles, ever.
 
-## 2026-12-30 21:00 — A titan that ends a planet
+## 2026-12-30 21:00 — A war to play alone
+- **Session/branch:** client/solo-war (cloud thread)
+- **What was built:** War in the main menu: seven linked matches against the computer, after Titans' Galactic War. One begins with bots only, and every win opens a group of units and brings one of two upgrades for the rest of the war. Each match is a situation of its own: hold out for twelve minutes, take three airfields, destroy a silo before it launches, fight down from a moon. What is won is kept in `war.json`; a match can be lost, left and gone on with. The simulation got a unit table per player (`sim/tech.go`), so that one side can have cheaper tanks or no aircraft.
+- **What worked:** A match follows entirely from three numbers (which one, the upgrades, the level), so saved matches and replays needed nothing new. For the balance the computer plays in the player's place, but looks at its base only every 10 to 30 seconds (`cmd/warbench`). That says in a minute what a match does to somebody slow.
+- **What went wrong:** Played by hand, the first match was too hard for a beginner: its enemy had less than half the income and still held out with artillery. In the sixth, four laser satellites won in three minutes, so the enemy has guns against them now. An enemy that was to stay at home for ten minutes came after nine, because one of its builders had gone too close to the player. And the ally among the upgrades won the matches by itself until it got slower.
+- **How I steered / corrected the agent:** Ihsan: "Solve all then give it a playtest". Commander types and factions stay for later, as he said.
+
+## 2026-12-30 22:00 — A titan that ends a planet
 - **Session/branch:** sim/planet-breaker (cloud thread)
 - **What was built:** The Worldbreaker, after the Ragnarok of Titans: 60,000 metal, built by advanced fabricators and seen by everybody from its first second. Once it stands it charges for 2:56. Then its bomb falls, the ground cracks for five seconds, and the planet breaks into 30 pieces with everything on it. Until the bomb falls it can be destroyed, and then the planet is safe. There are warnings, a countdown at the top, rubble on the small map, two new sounds made of recordings that were already in the game, and saved views of a planet that is gone say so.
 - **The computer opponents** use it only late, against an enemy who is dug in on another planet: a unit cannon throws a crew to the far side, who open a teleporter for the army and then build it. An easy one never does. Against yours they send everything they have.
