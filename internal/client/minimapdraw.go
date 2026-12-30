@@ -636,10 +636,10 @@ func (a *App) drawCorner() {
 			if i == 0 && m.globe {
 				tip = tipContent{Title: "Whole system", Desc: "Every planet and moon. Scrolling out does the same."}
 			}
-			a.drawTooltip(tip, "", r)
+			a.cornerTip(tip, r)
 		}
 		armorPlate(r, shapeCut, p, 5, 3, rl.White)
-		mapButtonIcon(i, m.globe, rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(px(8)), col)
+		mapButtonIcon(i, m.globe, rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2), float32(px(9)), col)
 	}
 	g := px(3)
 	armorWell(screenRect{Min: screenPt{m.box.Min.X - g, m.box.Min.Y - g}, Max: screenPt{m.box.Max.X + g, m.box.Max.Y + g}}, false)
@@ -650,6 +650,13 @@ func (a *App) drawCorner() {
 		rl.EndBlendMode()
 	}
 	a.drawOrders()
+}
+
+// cornerTip queues the tooltip of the button r, to come up over the plate: the map
+// stays free.
+func (a *App) cornerTip(c tipContent, r screenRect) {
+	r.Min.Y = cornerPlate(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())).Min.Y
+	a.drawTooltip(c, "", r)
 }
 
 // mapButtonIcon draws button i's picture: the sun with a planet around it or a

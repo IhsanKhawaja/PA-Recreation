@@ -71,7 +71,7 @@ func drawOrderPic(k orderPic, c rl.Vector2, r float32, col rl.Color) {
 	case picAttack:
 		arc(0, 0, 0.66, 0, 360)
 		for _, d := range [4][2]float32{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			line(w, at(d[0]*0.42, d[1]*0.42), at(d[0], d[1]))
+			line(w, at(d[0]*0.5, d[1]*0.5), at(d[0]*1.05, d[1]*1.05))
 		}
 	case picPatrol:
 		line(w, at(-0.5, -0.45), at(0.4, -0.45))

@@ -205,5 +205,5 @@ func (s *Surface) MapColor(f int32, w [3]float64) mathx.Vec3 {
 	grass = grass.Lerp(V(44, 86, 42), 0.75*c.Wood)
 	burnt := 1 - 0.72*c.Ash
 	return grass.Scale(m[0] * burnt).Add(V(122, 98, 70).Scale(m[1] * burnt)).Add(V(122, 118, 114).Scale(m[2] * burnt)).
-		Add(V(214, 184, 134).Scale(m[3])).Add(V(236, 242, 250).Scale(m[4]))
+		Add(V(214, 186, 138).Lerp(V(226, 176, 84), c.desert()).Scale(m[3])).Add(V(236, 242, 250).Scale(m[4]))
 }

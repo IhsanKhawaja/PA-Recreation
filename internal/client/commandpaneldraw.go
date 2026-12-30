@@ -41,7 +41,7 @@ func (a *App) drawOrders() {
 			if k := buttonHotkey(b, a.keys); k != "" {
 				name += "  (" + k + ")"
 			}
-			a.drawTooltip(tipContent{Title: name, Desc: orderTip(b)}, "", r)
+			a.cornerTip(tipContent{Title: name, Desc: orderTip(b)}, r)
 		}
 		armorPlate(r, shapeCut, p, 7, 4, rl.White)
 		c := rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2)
