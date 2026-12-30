@@ -13,7 +13,8 @@ import (
 // The build menu opens on its own whenever the selection holds at least one
 // mobile builder, and closes when it holds none. It shows one tab per builder
 // type in the selection. A tab lists that type's build options, and an order
-// placed from it goes to the selected builders of that type only.
+// placed from it goes to every selected builder that has the structure on its own
+// list, whatever type it is, as in Planetary Annihilation.
 //
 // Factories are not builders here: a selected factory keeps its own factory
 // panel (factorypanel.go), and a selection of factories alone shows no build
@@ -100,13 +101,17 @@ func activeTab(tabs []builderTab, want protocol.DefID) int {
 	return 0
 }
 
-// tabBuilders is who receives a build order placed from tab i: the selected
-// builders of that type only. Nil when i is out of range.
-func tabBuilders(tabs []builderTab, i int) []protocol.EntityID {
-	if i < 0 || i >= len(tabs) {
-		return nil
+// buildersOf is who receives an order to build def: every selected builder that
+// can, in ID order.
+func buildersOf(tabs []builderTab, def protocol.DefID) []protocol.EntityID {
+	var out []protocol.EntityID
+	for _, t := range tabs {
+		if slices.ContainsFunc(t.menu, func(d protocol.DefInfo) bool { return d.ID == def }) {
+			out = append(out, t.builders...)
+		}
 	}
-	return tabs[i].builders
+	slices.Sort(out)
+	return out
 }
 
 // tabMenu is tab i's build options. Nil when i is out of range.

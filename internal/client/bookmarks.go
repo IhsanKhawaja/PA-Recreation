@@ -14,8 +14,9 @@ import (
 
 // The number row, 1 to 0: unit groups and camera spots, as in Planetary
 // Annihilation. Control and a number saves the selection as that group, the
-// number alone selects it, and twice in a row goes there, as in StarCraft. Shift
-// and a number saves the view as that spot, Alt and the number goes back to it.
+// number alone selects it, twice in a row goes there, and Shift and the number adds
+// the selection to it, as in StarCraft. Shift, Alt and a number saves the view as
+// that spot, Alt and the number goes back to it.
 // macOS may keep Control and a number for its desktops, so Command does the same.
 //
 // Both are this player's own view of the match: the simulation and the other
@@ -62,6 +63,7 @@ const (
 	markNone markKind = iota
 	markSelect
 	markSaveGroup
+	markAddGroup
 	markSaveSpot
 	markGoSpot
 )
@@ -76,10 +78,12 @@ func markOf(k int32, control, shift, alt bool) (kind markKind, slot int) {
 	switch {
 	case control:
 		return markSaveGroup, slot
+	case alt && shift:
+		return markSaveSpot, slot
 	case alt:
 		return markGoSpot, slot
 	case shift:
-		return markSaveSpot, slot
+		return markAddGroup, slot
 	}
 	return markSelect, slot
 }
@@ -121,7 +125,7 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 		return fmt.Sprintf("View %d saved", name), true
 	case markGoSpot:
 		if !m.spots[slot].saved {
-			return fmt.Sprintf("No view %d yet: Shift+%d saves one", name, name), false
+			return fmt.Sprintf("No view %d yet: Shift+%s+%d saves one", name, altName(), name), false
 		}
 		a.lessonJump(m.spots[slot])
 		a.goTo(m.spots[slot])
@@ -138,6 +142,19 @@ func (a *App) mark(kind markKind, slot int) (note string, ok bool) {
 		m.groups[slot] = slices.Clone(a.input.sel)
 		a.lessonDid(didSaveGroup)
 		return fmt.Sprintf("Group %d saved: %s", name, countOf(len(a.input.sel), a.input.sel, a.curr.Units, a.catalog)), true
+	case markAddGroup:
+		if len(a.input.sel) == 0 {
+			return "Select units first, then add them", false
+		}
+		g := m.groups[slot].prune(a.curr.Units, localPlayer)
+		had := len(g)
+		g = g.set(a.input.sel, true)
+		m.groups[slot] = g
+		a.lessonDid(didSaveGroup)
+		if n := len(g) - had; n > 0 {
+			return fmt.Sprintf("Group %d: %d added, now %s", name, n, countOf(len(g), g, a.curr.Units, a.catalog)), true
+		}
+		return fmt.Sprintf("Group %d has them already", name), true
 	case markSelect:
 		if len(m.groups[slot]) == 0 {
 			return fmt.Sprintf("No group %d yet: %s+%d saves one", name, controlName(), name), false
