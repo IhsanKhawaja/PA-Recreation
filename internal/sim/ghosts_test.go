@@ -172,6 +172,24 @@ func TestGhostStaysUntilSpotSeenAfterDeath(t *testing.T) {
 	}
 }
 
+// Who destroys a structure out of sight, say with a missile, knows that it is
+// gone at once. Somebody else's kill stays unknown.
+func TestGhostGoesWithTheOwnKill(t *testing.T) {
+	for by, want := range map[protocol.PlayerID]bool{1: false, 0: true, 2: true} {
+		g := newGhostRig(t)
+		g.scoutAt(g.near)
+		g.scoutAt(g.far)
+		if _, ok := ghostOf(g.w.SnapshotFor(1), g.plant.ID); !ok {
+			t.Fatal("setup: no ghost")
+		}
+		g.w.damage(g.plant, 1e9, by)
+		g.toUpdate()
+		if _, ok := ghostOf(g.w.SnapshotFor(1), g.plant.ID); ok != want {
+			t.Errorf("destroyed by player %d: remembered %v, want %v", by, ok, want)
+		}
+	}
+}
+
 func TestGhostsDeterministicAndHashed(t *testing.T) {
 	run := func() (*World, []protocol.Snapshot) {
 		g := newGhostRig(t)

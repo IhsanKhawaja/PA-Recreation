@@ -46,6 +46,7 @@ type Unit struct {
 	Orders []Order           // executed front to back; Orders[0] is current
 	Queue  []protocol.DefID  // factory build queue, front is in production
 	fire   protocol.FireMode // when it shoots by itself (CmdFire)
+	hold   bool              // it goes after nobody by itself (CmdHold)
 	off    bool              // it builds nothing and uses no energy (CmdPower)
 	repeat bool              // factory: what it finishes goes to the back of Queue again (CmdRepeat)
 	once   int               // how many of Queue were ordered out of turn (CmdQueueFirst) and still wait, right behind the front
@@ -317,7 +318,12 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 	}
 	mobile := u.Def.Kind == protocol.DefUnit && u.Def.Speed > 0
 	switch c.Kind {
-	case protocol.CmdStop:
+	case protocol.CmdFire, protocol.CmdPower:
+	default: // any other order ends it
+		u.hold = c.Kind == protocol.CmdHold && mobile
+	}
+	switch c.Kind {
+	case protocol.CmdStop, protocol.CmdHold:
 		u.clearOrders()
 		u.combat.focus = 0 // stop also forgets the focus target (C2)
 		u.combat.post = mathx.Vec3{}
