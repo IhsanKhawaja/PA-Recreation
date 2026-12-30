@@ -3,6 +3,7 @@ package sim
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/flight"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
@@ -76,7 +77,8 @@ func (w *World) fly(p *Projectile) {
 	off := to.Pos.Add(up.Scale(overhead(to))).Sub(p.Pos)
 	step := float64(cruise(acrossSpeed, off.Len()) * TickDT)
 	if off.Len() > step {
-		p.Pos = w.outsideOrbits(p.Pos.Add(w.avoidOrbits(p.Pos, off.Norm()).Scale(step)))
+		spheres := w.spheres(nil, w.placeBodies(nil, w.tick+1, true))
+		p.Pos = flight.Outside(p.Pos.Add(flight.Around(p.Pos, off.Norm(), spheres).Scale(step)), spheres)
 		return
 	}
 	p.Leg, p.Body, p.Age, p.Cell = legFall, to.ID, 0, to.Terrain.CellAt(up)

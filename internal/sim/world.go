@@ -145,6 +145,7 @@ type Player struct {
 
 // World is the entire simulation state.
 type World struct {
+	ahead  bodyForecast // transfer.go
 	cfg    Config
 	tick   uint64
 	pcg    *rand.PCG

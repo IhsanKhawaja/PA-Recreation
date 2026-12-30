@@ -98,6 +98,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Building:     u.building,
 			WeaponTarget: u.combat.target,
 			Open:         u.gate.open,
+			Bound:        u.transit.to, Eta: w.arrivesIn(u),
 		}
 		if us.Made = u.queueProgress(); us.Made > 0 {
 			us.Making = u.Queue[0]
@@ -125,7 +126,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			}
 			us.Queue = slices.Clone(u.Queue) // a copy: snapshots share no memory with the World
 			us.Repeat, us.Fire, us.Off, us.Hold = u.repeat, u.fire, u.off, u.hold
-			us.Bound, us.Eta = u.transit.to, w.arrivesIn(u)
+			us.BoundAt = u.transit.dest
 			us.Orders = len(u.Orders)
 			us.QueueProgress = u.queueProgress()
 			us.Ammo = u.Ammo
