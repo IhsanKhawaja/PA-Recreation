@@ -458,7 +458,7 @@ Aircraft, ships and the last two turrets (same day, same source):
 | Skywright | fabrication_aircraft_adv | 2200 | 100 | 35 | | rate 54, 41.7 |
 | Dockmaster | fabrication_ship_adv | 2400 | 600 | 10 | | rate 80, 31.2 |
 | Vulture | gunship (Kestrel) | 800 | 300 | 60 | 160 DPS, range 60 | our sight range, 100 |
-| Falcon | fighter_adv (Phoenix) | 820 | 240 | 80 | 450 DPS, range 120 | doesn't fly between planets yet |
+| Falcon | fighter_adv (Phoenix) | 820 | 240 | 80 | 450 DPS, range 120 | flies between planets, as in PA |
 | Stormcrow | bomber_heavy (Wyrm) | 3300 | 3000 | 30 | six bombs of 2500 a second apart, 750 energy each; it keeps the bombs it has left when its target gets away | flies passes like our other bomber; reload 4 s from the last bomb (PA: 3 s to refill) |
 | Tempest | missile_ship (Stingray) | 3200 | 3000 | 11 | 1000 every 4 s, range 260, hits orbit too; missile speed 260 is a guess (PA's home in) | radar 350; its 800 DPS anti-air rack is left out |
 | Dreadnought | battleship (Leviathan) | 4800 | 6000 | 11 | 480 DPS, range 400, splash 200 in 7 | twelve shots in one burst instead of four turrets |

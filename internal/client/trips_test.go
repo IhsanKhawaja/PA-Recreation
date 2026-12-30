@@ -213,3 +213,30 @@ func TestShipOutOfSightIsNoWreck(t *testing.T) {
 		t.Error("the wrong one was shot down")
 	}
 }
+
+// 500 ships at once are a usual sight.
+func BenchmarkTrips(b *testing.B) {
+	units := tripUnits(1, 500, 1, 2, mathx.Vec3{}, 8)
+	all := []flight.Sphere{{R: 700}, {At: mathx.V3(9000, 0, 0), R: 330}, {At: mathx.V3(0, 9000, 0), R: 330}, {At: mathx.V3(0, 0, 9000), R: 330}}
+	b.Run("group", func(b *testing.B) {
+		for b.Loop() {
+			tripsOf(units)
+		}
+	})
+	b.Run("lines", func(b *testing.B) {
+		var pts []mathx.Vec3
+		for b.Loop() {
+			for range tripLines {
+				pts = wayAhead(pts[:0], mathx.V3(-700, 0, 0), mathx.V3(0, 0, 1), mathx.V3(1, 0, 0), all[1], all)
+			}
+		}
+	})
+	b.Run("turn", func(b *testing.B) {
+		var p tripPaint
+		for i := 0; b.Loop(); i++ {
+			for id := range protocol.EntityID(500) {
+				p.turnTo(id, mathx.V3(1, 0, 0), mathx.V3(0, 0, 1), float64(i%60)/60)
+			}
+		}
+	})
+}

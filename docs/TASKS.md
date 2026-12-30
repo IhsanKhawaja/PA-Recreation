@@ -233,7 +233,7 @@ Tracked as GitHub issues (label `phase-1`). **#1 must land before the lanes fork
   - [x] Follow-up (T7b): transfer only lands at the clicked spot; a water click is rejected silently. The client could show a ghost/validity like placement, or snap to the nearest land cell. Done in T13: landing ghost + hint, water snaps to the nearest land cell within 40, farther is red with a reason and sends nothing (`t13-transfer-preview.png`).
     - [ ] Follow-up (T13): the client's landing rule assumes the transfer unit lands as a land unit (true for the only def). `DefInfo` has no `LandsAs`; add it (protocol, additive) if a naval or air lander appears.
   - [ ] Follow-up (T7b): no way to transfer back from the moon (a lander becomes a fabricator; it could build a launcher on the moon, which works, but nothing tests it).
-  - [ ] Follow-up (T7b): the flight is a straight chase with orbit-sphere sliding: no acceleration, no interception, and the arrival snaps the last <7.5 units. In-transit units have no destination in the snapshot, so the client can't draw their path.
+  - [x] Follow-up (T7b): the flight is a straight chase with orbit-sphere sliding: no acceleration, no interception, and the arrival snaps the last <7.5 units. In-transit units have no destination in the snapshot, so the client can't draw their path. Done 2026-12-30 (`internal/flight`, `client/trips.go`); no interception, as in Titans.
   - [x] Follow-up (T7b): in-transit units can't be selected by clicking (no focus body); they stay selected if they were. Done in T13: clickable and hoverable through their wire marker from any focus.
 
 ## Phase 5 — Playtest feedback, round 1 (from `docs/FEEDBACK.md`)
@@ -875,3 +875,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Trips to other planets** (`transitText`), **gold markers only on free metal** (`noteTaken`), a switched-off factory, the length of the match.
   - [x] **Titans get around cliffs**: `cuts` and `cornerDist` (`sim/movement.go`), `nav.Mesh.Clear`; `TestTitansGetAroundCliffs`.
   - [x] 👁 **Allies in the warnings** (`client/allies.go`): their attacks, their base and commander, who is out, whose side at the mouse; watching on after the own commander's death (`outFor`).
+- **Trips between planets like in Titans** (Ihsan, 2026-12-30: "For interplanetary travel, look at what PAT does, then implement a similar thing").
+  - [x] 🔒👁 **The way**: out along the orbit, across in a curve, in along the other orbit (`internal/flight`, `sim/transfer.go`), side by side in groups.
+  - [x] 🔒👁 **Everybody sees every trip**: line, icon and time left, on the small map too, and a warning of enemies on their way (`client/trips.go`).
+  - [x] 🔒 **The Falcon flies between planets**, and **orders behind a trip** are done on the other side (`orderAhead`).
+  - [ ] Follow-up: the computer opponents send no Falcons to other planets.
+  - [x] 👁 **The defeat screen says how long the match took** (`gameover.go`).
