@@ -1174,7 +1174,7 @@ V2 order markers and V3 holograms are meant to reuse them.
   the ground and the units have been drawn. In between nothing may change the units, the snapshot, the selection or the camera, and
   `gatherMarks` may call no raylib. Each mark is a `decalItem`; `decalCrowd.build` turns them into strips (pairs of corners, 16 bytes each)
   that hang together, so all of them are one buffer with one fixed index buffer (`stripBuffer`) and one or two draw calls. `groundWalk` finds
-  their points on the ground and searches only when a point leaves the last one's triangle.
+  their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
   made a draw call each.
