@@ -2041,3 +2041,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** The release run went through on the first try, with the checks changed the day before. All three systems played the same match to the bit. The public files have the checksums of the build, and the Linux one starts.
 - **What went wrong:** Nothing in the build. It wasn't tried on a Mac with Apple silicon on GitHub; the app on Ihsan's own Mac is built from the same commit.
 - **How I steered / corrected the agent:** Ihsan: "fix whatever needs fixing, then rebuild all apps and publish it". Ihsan started the run and published the release, because the agent isn't allowed to.
+
+## 2026-12-30 01:27 — A new battle picture for the README
+- **Session/branch:** docs/readme-battle-picture (cloud thread)
+- **What was built:** The picture at the top of the README shows the match screen of 0.4.0: the map in the corner and the small order buttons beside it. The battle is staged with the game's own units and fought by the game, on High; the staging code isn't in the repo.
+- **What worked:** Drawing only a few moments of the fight and picking one, instead of one picture per run.
+- **What went wrong:** The first tries had units in straight ranks and half the picture was sky; units stand unevenly now and the camera looks down more, from the side. The six smaller pictures show no match screen, so they stay.
+- **How I steered / corrected the agent:** Ihsan said yes to replacing the picture after the agent pointed out that it was out of date.

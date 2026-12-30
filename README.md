@@ -5,7 +5,7 @@ from one commander on bots, tanks, aircraft, ships and satellites to titans and 
 computer opponents or your friends over the internet. It is written in Go with
 [raylib-go](https://github.com/gen2brain/raylib-go), and runs on Mac, Windows and Linux.
 
-![A battle around a lake: blue tanks and the commander under fire from a red army, with the build menu, the selection, the order buttons and the factory panel around it](docs/screenshots/readme-battle.jpg)
+![A battle on a round planet, by the sea: the blue commander, tanks and fighters hold a meadow against a red army among explosions, with alerts on the left, the build menu and the selection below, and the map of the solar system with the small order buttons in the bottom right corner](docs/screenshots/readme-battle.jpg)
 
 <p>
   <img src="docs/screenshots/readme-menu.jpg" width="32%" alt="The main menu: a planet with a map of light running over it, and Play, Multiplayer, Tutorial, Settings and Quit on its orbits">
