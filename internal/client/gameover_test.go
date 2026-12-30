@@ -139,3 +139,37 @@ func TestVictoryOverSomebodyWhoLeft(t *testing.T) {
 		t.Errorf("%q", b.sub)
 	}
 }
+
+// Every end says how long the match took, and who is out before it how long they were in.
+func TestGameOverSaysHowLong(t *testing.T) {
+	state := func(over bool, winner protocol.PlayerID, alive ...bool) protocol.Snapshot {
+		s := protocol.Snapshot{Tick: 90000, GameOver: over, Winner: winner}
+		for i, on := range alive {
+			s.Players = append(s.Players, protocol.PlayerState{ID: protocol.PlayerID(i + 1), Alive: on})
+		}
+		return s
+	}
+	for _, c := range []struct {
+		s    protocol.Snapshot
+		want string
+	}{
+		{state(true, 2, false, true), "Your commander was destroyed - player 2 wins after 12:05"},
+		{state(true, 3, false, false, true), "Your commander was destroyed - player 3 wins after 12:05"},
+		{state(true, 1, true, false), "The enemy commander was destroyed after 12:05"},
+		{state(true, 0, false, false), "Both commanders were destroyed after 12:05"},
+		{state(false, 0, false, true, true), "Your commander was destroyed after 10:00"},
+	} {
+		a := &App{curr: c.s, overAt: 14500, outAt: 12000}
+		if b, ok := a.verdict(); !ok || b.sub != c.want {
+			t.Errorf("%q, want %q", b.sub, c.want)
+		}
+	}
+	a := &App{curr: state(false, 0, false, true, true)} // out at 75:00, over a second later
+	a.noteOver(0.05)
+	a.curr = state(true, 2, false, true, false)
+	a.curr.Tick += 20
+	a.noteOver(0.05)
+	if a.outAt != 90000 || a.overAt != 90020 {
+		t.Errorf("out at %d, over at %d", a.outAt, a.overAt)
+	}
+}

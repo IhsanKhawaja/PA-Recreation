@@ -257,6 +257,7 @@ type App struct {
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
 	overAt     uint64       // the tick it was decided at, 0 while it goes on
+	outAt      uint64       // the tick the local player was out at, or the match was won: 0 before
 	marks      bookmarks    // unit groups and camera spots (bookmarks.go)
 	decals     markWork     // what is painted on the ground for the selection (marks.go)
 	mini       miniMap      // the map in the corner (minimap.go)

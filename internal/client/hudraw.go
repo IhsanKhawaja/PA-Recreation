@@ -415,7 +415,7 @@ func (a *App) drawInfo() {
 	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
 		line(a.idle.text, infoLine(2), armorAmber)
 	}
-	if b, ok := gameOverFor(a.curr, localPlayer); ok && !a.curr.GameOver && a.overFor > overWait && !a.overShown() {
+	if b, ok := a.verdict(); ok && !a.curr.GameOver && a.overFor > overWait && !a.overShown() {
 		line(b.sub, infoLine(2), armorAmber) // out of the match, and watching the rest of it
 	}
 }

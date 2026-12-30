@@ -21,7 +21,7 @@ type gameOverBanner struct {
 // gameOverFor decides the overlay for player me from snapshot data only. ok is
 // false while there is nothing to show (the game is on and me is alive). A
 // player eliminated while others still fight (3+ players) sees DEFEAT before
-// the game is over. The team of the last commander standing wins, whoever of it
+// the game is over. s.Tick is when the match, or their part in it, ended. The team of the last commander standing wins, whoever of it
 // is still there.
 func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, ok bool) {
 	p, found := findPlayer(s, me)
@@ -31,9 +31,11 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	}
 	last, _ := findPlayer(s, s.Winner)
 	sameTeam := found && p.Team != 0 && p.Team == last.Team
-	if s.GameOver && s.Tick > 0 {
-		draw, won = draw+" after "+clockText(s.Tick), won+" after "+clockText(s.Tick)
+	after := ""
+	if s.Tick > 0 {
+		after = " after " + clockText(s.Tick)
 	}
+	draw, won = draw+after, won+after
 	who, lost := winner(s.Winner), "Your commander was destroyed"
 	if last.Team != 0 {
 		who = fmt.Sprintf("team %d", last.Team)
@@ -47,11 +49,11 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	case s.GameOver && (s.Winner == me || sameTeam):
 		return gameOverBanner{"VICTORY", won, rl.NewColor(110, 220, 120, 255)}, true
 	case s.GameOver:
-		return gameOverBanner{"DEFEAT", lost + " - " + who + " wins", rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", lost + " - " + who + " wins" + after, rl.NewColor(235, 85, 70, 255)}, true
 	case found && !p.Alive && fightOn(s, me) != "":
-		return gameOverBanner{"YOU ARE OUT", "Your commander was destroyed. " + fightOn(s, me), rl.NewColor(230, 200, 90, 255)}, true
+		return gameOverBanner{"YOU ARE OUT", "Your commander was destroyed" + after + ". " + fightOn(s, me), rl.NewColor(230, 200, 90, 255)}, true
 	case found && !p.Alive:
-		return gameOverBanner{"DEFEAT", "Your commander was destroyed", rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", "Your commander was destroyed" + after, rl.NewColor(235, 85, 70, 255)}, true
 	}
 	return gameOverBanner{}, false
 }
@@ -183,8 +185,11 @@ func (a *App) noteOver(dt float64) {
 		a.overAt, a.overFor = a.curr.Tick, 0 // who was out already sees the end like the others
 	}
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
-		a.overFor = 0
+		a.overFor, a.outAt = 0, 0
 		return
+	}
+	if a.outAt == 0 || a.curr.Tick < a.outAt {
+		a.outAt = a.curr.Tick
 	}
 	a.overFor += dt
 }
@@ -198,10 +203,12 @@ func (a *App) overShown() bool {
 }
 
 // verdict is gameOverFor of this match for the local player, with the time it
-// ended. An opponent who left lost no commander in a fight, so it says that.
+// ended, for them or for all. An opponent who left lost no commander in a fight, so it says that.
 func (a *App) verdict() (gameOverBanner, bool) {
 	end := a.curr
-	end.Tick = a.overAt
+	if end.Tick = a.overAt; !end.GameOver {
+		end.Tick = a.outAt // they are out, and the others play on
+	}
 	b, ok := gameOverFor(end, localPlayer)
 	if s := a.net; s != nil && s.left != "" && len(end.Players) == 2 && end.Winner == localPlayer {
 		b.sub = s.left + " left the match after " + clockText(end.Tick)
