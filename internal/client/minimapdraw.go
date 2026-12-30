@@ -266,6 +266,9 @@ func (a *App) mapInput() {
 		}
 		return
 	}
+	if m.held && m.far { // the camera is there now: that is the near side
+		m.far = false
+	}
 	m.held = false
 }
 

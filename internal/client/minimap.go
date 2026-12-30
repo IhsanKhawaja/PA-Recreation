@@ -297,7 +297,12 @@ func (m *miniMap) look(focus protocol.BodyID) {
 // scroll is the wheel over pixel p: in on the planet there, or closer to the one
 // there is, and out again to the whole system.
 func (m *miniMap) scroll(wheel float64, p screenPt) {
+	goal := 0.0
+	if m.globe {
+		goal = 1
+	}
 	switch {
+	case math.Abs(m.eye.alone-goal) > 0.1: // still on the way: the rest of the same turn of the wheel
 	case wheel > 0 && !m.globe:
 		b, ok := m.eye.pick(m.bodies, p)
 		if !ok {

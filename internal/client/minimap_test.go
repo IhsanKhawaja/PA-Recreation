@@ -179,11 +179,18 @@ func TestMapDragStaysOnThePlanet(t *testing.T) {
 // The wheel goes in on the planet under the mouse and out again to all of them.
 func TestMapScroll(t *testing.T) {
 	m := testMap(mathx.V3(1, 0, 0), mathx.V3(0, 1, 0), nil)
+	rest := func() {
+		for range 60 {
+			m.follow(mathx.V3(1, 0, 0), mathx.V3(0, 1, 0), 1.0/60)
+		}
+	}
 	b, _ := findMiniBody(m.bodies, 3)
-	m.scroll(1, m.eye.project(b.at))
+	m.scroll(0.5, m.eye.project(b.at))
+	m.scroll(0.5, m.eye.project(b.at)) // the same turn of the wheel: one step
 	if !m.globe || m.body != 3 || m.zoom != 1 {
 		t.Fatalf("in on 3: %v %d %v", m.globe, m.body, m.zoom)
 	}
+	rest()
 	m.scroll(3, screenPt{})
 	if m.zoom <= 1 {
 		t.Error("no closer")
@@ -201,6 +208,7 @@ func TestMapScroll(t *testing.T) {
 	if m.scroll(-1, screenPt{}); m.globe {
 		t.Error("and then the system")
 	}
+	rest()
 	m.scroll(1, screenPt{-98, -70}) // on nothing: the planet that the camera is on
 	if !m.globe || m.body != 1 {
 		t.Errorf("in on nothing: %v %d, want planet 1", m.globe, m.body)
