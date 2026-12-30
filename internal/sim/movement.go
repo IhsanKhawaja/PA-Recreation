@@ -463,7 +463,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 		// Pass a waypoint when close, or when a crowd at it has stalled us
 		// nearby (the next segment starts at the waypoint, so pure pursuit
 		// pulls the unit back onto the planned line).
-		if remaining <= waypointDist(u) || stalled && remaining <= 3*waypointDist(u) {
+		if remaining <= waypointDist(u) && (remaining <= cornerDist || u.cuts(b)) || stalled && remaining <= 3*waypointDist(u) {
 			return steerArrived
 		}
 	} else if remaining <= arriveDist(u.Def) {
@@ -644,6 +644,17 @@ func pursuit(cur, a, b mathx.Vec3, look float64) mathx.Vec3 {
 // steering on to the next: its own radius (at least its arrive distance), so it rounds
 // corners instead of stopping on every waypoint.
 func waypointDist(u *Unit) float64 { return math.Max(arriveDist(u.Def), u.Def.Radius) }
+
+// cornerDist is how close to a waypoint a unit may turn off to the next one unseen. The
+// radius of a titan is more than twice that: turning off so far out, it walked into the cliff
+// that its path led around, and dropped its order there.
+const cornerDist = 9.0
+
+// cuts reports whether u can go straight to the waypoint after the one it steers to.
+func (u *Unit) cuts(b *Body) bool {
+	m := &u.move
+	return b.Nav == nil || m.next+1 >= len(m.path) || b.Nav.Clear(moves(u.Def), u.Cell, b.Terrain.CellAt(m.path[m.next+1]))
+}
 
 // passableStep reports whether u may move into direction next. Air ignores
 // terrain. A unit already on an impassable cell (e.g. spawned on the shore) may
