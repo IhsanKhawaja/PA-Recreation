@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -156,11 +157,15 @@ func (a *App) demoQuality(frameNo int) {
 func drawLoading(text string) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.NewColor(3, 7, 10, 255))
-	c := rl.NewVector2(float32(rl.GetScreenWidth())/2, float32(rl.GetScreenHeight())/2)
-	softRing(c, 120, 1.4, rl.Fade(lightCol, 0.45)) // an orbit, with its moon
-	glowDot(rl.NewVector2(c.X+85, c.Y-85), 26, rl.Fade(lightCol, 0.8))
-	rl.DrawCircleV(rl.NewVector2(c.X+85, c.Y-85), 5, rl.White)
-	textMid(faceWide, text, int32(c.X), int32(c.Y)-10, 20, lightText)
+	zoomed(func() {
+		c := rl.NewVector2(float32(winW())/2, float32(winH())/2)
+		r := max(120, float32(faceWidth(faceWide, text, 20))/2+28) // an orbit around the text, with its moon
+		moon := rl.NewVector2(c.X+r*math.Sqrt2/2, c.Y-r*math.Sqrt2/2)
+		softRing(c, r, 1.4, rl.Fade(lightCol, 0.45))
+		glowDot(moon, 26, rl.Fade(lightCol, 0.8))
+		rl.DrawCircleV(moon, 5, rl.White)
+		textMid(faceWide, text, int32(c.X), int32(c.Y)-10, 20, lightText)
+	})
 	rl.EndDrawing()
 }
 

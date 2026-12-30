@@ -287,6 +287,7 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 			out[i] = settingItem{label: d.label, kind: kindKey, action: d.act}
 		}
 		return append(out,
+			settingItem{label: "Select your army / idle factories", kind: kindInfo, text: "F2  /  Shift + F2"},
 			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0, twice: go there"},
 			settingItem{label: "Add to a unit group", kind: kindInfo, text: "Ctrl + Shift + 1 to 0"},
 			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + 1 to 0  /  " + altName() + " + 1 to 0"},

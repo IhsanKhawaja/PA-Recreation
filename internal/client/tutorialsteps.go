@@ -197,7 +197,7 @@ var lessons = []lesson{
 		steps: []lessonStep{
 			{title: "Select your army",
 				why:  "A box around units selects them. It leaves buildings out, and builders when there are fighters in it.",
-				hint: "Double-click a unit to select every one of its kind that you can see.",
+				hint: "[F2] selects your whole army. Double-click a unit to select every one of its kind that you can see.",
 				done: func(v *lessonView) bool {
 					_, most := v.crowd()
 					return most > 0 && v.picked(v.fighters()) >= min(8, most)

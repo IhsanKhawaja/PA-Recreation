@@ -282,8 +282,8 @@ func TestDesignerTyping(t *testing.T) {
 	put := putText
 	d.typing(put("x")) // nothing has the focus
 	d.update(clickAt(d.name))
-	d.typing(put(" 7é\n漢"))
-	if d.sys.Home.Name != "My planet 7é" {
+	d.typing(put("Moon 7é\n漢")) // in place of the name it came with
+	if d.sys.Home.Name != "Moon 7é" {
 		t.Errorf("name %q", d.sys.Home.Name)
 	}
 	d.typing(put(strings.Repeat("a", 50)))
@@ -1008,11 +1008,11 @@ func TestDesignerUndoesTyping(t *testing.T) {
 	d := openTestDesigner("")
 	before := d.sys
 	d.update(clickAt(d.name))
-	for _, c := range " two" {
+	for _, c := range "Isle two" {
 		d.typing(putText(string(c)))
 		d.update(wInput{})
 	}
-	if d.sys.Home.Name != "My planet two" {
+	if d.sys.Home.Name != "Isle two" {
 		t.Fatalf("name %q", d.sys.Home.Name)
 	}
 	if d.undo(); d.sys != before {

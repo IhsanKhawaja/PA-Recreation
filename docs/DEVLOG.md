@@ -2121,3 +2121,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** One scale around the few functions that draw these screens, in place of changing hundreds of sizes. In a 1280 × 800 window and below nothing changed.
 - **What went wrong:** At 1.25 the order buttons ran off the right edge, because the small map set the scale by itself. A test now lays out the panels at both ends of the setting in eight window sizes.
 - **How I steered / corrected the agent:** Ihsan, asleep: "unless it's a big change, make that change". This came out of a last look at the night's changes together, in a small window and a large one.
+
+## 2026-12-30 09:00 — The game as a new player meets it
+- **Session/branch:** play/round6 (cloud thread, overnight)
+- **What was built:** Small things that a player who knows StarCraft trips over on the first evening. A slider moves on a short click. A name field that still holds "Player" or "My planet" gives way to what is typed. Metal is marked in gold while landing on small planets too. F1 with nothing selected selects the commander, the army key F2 is in Settings and in lesson 4, and the hint about placing keeps off the build menu. A save from another version says so in the list and can only be watched. Online, whoever has the older game is told to get the newest version, also on 0.4.0 since the host words it, and the host sees who couldn't join. "You have paused the match", and "Bo left the match" in place of a destroyed commander.
+- **What worked:** Real mouse and key input on the plain game in a window: every setting, all six lessons by their own words, a designed planet saved and played on, old and new saves, and a match between two copies by join code with chat, a pause and one player leaving. 0.4.0 and this version refuse each other in both directions.
+- **What went wrong:** At 2 to 6 pictures a second short key presses were lost, so some first findings were the test's and not the game's. The slider was a real one.
+- **How I steered / corrected the agent:** Ihsan, asleep: "unless it's a big change, make that change, otherwise wait for my input".

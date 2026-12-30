@@ -305,7 +305,7 @@ func (a *App) lookAt(pos mathx.Vec3) {
 }
 
 // resetView is the way back from anywhere: over the commander, north up, as
-// close as when it landed. The selection stays.
+// close as when it landed. A selection stays; with none it selects the commander.
 func (a *App) resetView() {
 	a.marks.end = 0 // what the last number key did is over
 	if a.curr.Landing.On {
@@ -319,6 +319,9 @@ func (a *App) resetView() {
 			a.setFocus(u.Body)
 		}
 		a.lookAt(u.Pos)
+		if len(a.input.sel) == 0 && !spectating(a.curr, localPlayer) {
+			a.input.sel = selection{u.ID}
+		}
 	}
 	a.cam.Upright()
 	a.cam.TiltOff = 0

@@ -45,8 +45,17 @@ func (a *App) openSaves() {
 	if a.menu.top() != mmSaves {
 		a.menu.push(mmSaves)
 	}
-	a.menu.saves = savesList{all: savedMatches(a.matchesDir()), focus: newFocusRing(savesRows*rowKeys + 3), ask: -1,
+	all := savedMatches(a.matchesDir())
+	for i := range all {
+		all[i].old = a.otherVersion(&all[i])
+	}
+	a.menu.saves = savesList{all: all, focus: newFocusRing(savesRows*rowKeys + 3), ask: -1,
 		older: Button{Label: "Older"}, newer: Button{Label: "Newer"}, back: Button{Label: "Back"}}
+}
+
+// otherVersion reports whether another version of the game made m.
+func (a *App) otherVersion(m *savedMatch) bool {
+	return a.cfg.OnlineCheck != nil && m.Check != a.cfg.OnlineCheck()
 }
 
 // leaveSaves is Esc or Back there: it stops a match that is being played up
@@ -178,7 +187,7 @@ func (a *App) useSaved(m *savedMatch, key int) {
 		l.note = sentence(errNoMatch)
 		return
 	}
-	other := a.cfg.OnlineCheck != nil && r.about.Check != a.cfg.OnlineCheck()
+	other := a.otherVersion(&r.about)
 	if key == 0 && other { // no need to play it up to see that
 		l.note = sentence(errOtherVersion)
 		return
@@ -339,5 +348,9 @@ func (m *savedMatch) words(now time.Time) (title, about, result string) {
 	default:
 		result = "Left"
 	}
-	return title, strings.TrimSpace(about), result + " after " + clockText(m.Ticks)
+	result += " after " + clockText(m.Ticks)
+	if m.old {
+		result += ", another version"
+	}
+	return title, strings.TrimSpace(about), result
 }

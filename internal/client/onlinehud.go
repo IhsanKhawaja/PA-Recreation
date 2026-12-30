@@ -35,7 +35,7 @@ func (a *App) pauseItems() []pauseItem {
 func (s *session) pauseHead(key string) (head, line string) {
 	switch {
 	case s.net.Status().Paused != "":
-		return "PAUSED", s.net.Status().Paused + " has paused the match for everybody"
+		return "PAUSED", pausedBy(s.net.Status().Paused) + " paused the match for everybody"
 	case s.host != nil:
 		return "MENU", "The match goes on. It ends for everybody when you leave.  " + key + ": back"
 	}

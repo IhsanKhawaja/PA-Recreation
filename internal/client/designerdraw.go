@@ -229,6 +229,9 @@ func (a *App) drawDesigner(sw, sh int32) {
 	text("System", l.left, l.rowY[0]+down, lightDim)
 	text("Name", l.left, l.rowY[1]+down, lightDim)
 	drawField(d.name, d.sys.Home.Name, "", d.focus.Cur == dsName, a.frameNo)
+	if d.given.fresh && d.focus.Cur == dsName {
+		drawPicked(d.name, d.sys.Home.Name)
+	}
 	key(&d.delete, dsDelete, false, d.path == "")
 	for i := range d.bodies {
 		if !d.shown(dsBodies + i) {

@@ -1,6 +1,7 @@
 package netplay
 
 import (
+	"bufio"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -168,6 +169,9 @@ func TestLobby(t *testing.T) {
 	}
 	if _, err := Join(r.dial(t), "Old", "another game"); err == nil || !strings.Contains(err.Error(), "different version") {
 		t.Fatalf("another version got: %v", err)
+	}
+	if n := r.OtherVersion(); n != "Old" {
+		t.Errorf("the host is told that %q has another version", n)
 	}
 	a.Close()
 	eventually(t, "Ann's place is open again", func() bool { return r.me.Lobby().Slots[1].Kind == SlotOpen })
@@ -490,4 +494,23 @@ func ExampleHost() {
 	me, err := Join(h.Local(), "Ihsan", "v1")
 	fmt.Println(me.Lobby().Slots[0].Name, err)
 	// Output: Ihsan <nil>
+}
+
+// Older copies show the host's words, so those say who has to update. An older
+// host only says that the versions differ, and the guest knows the rest.
+func TestWhoHasToUpdate(t *testing.T) {
+	if s := otherVersion(Version - 1); !strings.Contains(s, "Your game is older") {
+		t.Errorf("an older guest is told %q", s)
+	}
+	if s := otherVersion(Version + 1); !strings.Contains(s, "The host's game is older") {
+		t.Errorf("a newer guest is told %q", s)
+	}
+	mine, theirs := net.Pipe()
+	go func() {
+		readMessage(bufio.NewReader(theirs), maxHello)
+		theirs.Write(jsonMessage(msgBye, oldRefusal))
+	}()
+	if _, err := Join(mine, "New", testCheck); err == nil || err.Error() != otherVersion(Version+1) {
+		t.Errorf("at an older host: %v", err)
+	}
 }

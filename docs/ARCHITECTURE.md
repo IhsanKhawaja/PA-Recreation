@@ -1387,7 +1387,7 @@ as fast as the arrows, start gently and have a top speed.
   fixed one the sea bed would show through.
 - **Focus body (T7a):** `App.focus` starts on the body of the local player's first unit (`Config.Focus` /
   `-focus N` overrides it). **Ctrl + Tab** cycles through the snapshot's bodies, and Tab alone does while no more than one kind of unit is selected.
-  `Orbit` is a trackball that crosses the poles upside down. Matches start with north up (`startView`); F1 is `App.resetView`.
+  `Orbit` is a trackball that crosses the poles upside down. Matches start with north up (`startView`); F1 is `App.resetView`, which selects the commander when nothing is.
   The camera target follows the focused body's interpolated position every frame. `OrbitCamera.Reframe` keeps the
   distance as a ratio of the body radius and resets the zoom limits.
 - Ground picking (`updateHover`), unit hover (`pickUnit`) and click/box selection (`hideOtherBodies` after
@@ -1460,7 +1460,7 @@ about 2 KB.
   clock slows down from 25 ticks behind and stands still at 60.
 - **Staying the same:** every 100 ticks each computer sends a hash of its state. The host's counts: a
   computer that disagrees is out, and the match goes on without it. Before that, joining compares `netmatch.Check`, a hash of
-  the unit table and of a short battle, so two different versions don't start a match at all.
+  the unit table and of a short battle, so two different versions don't start a match at all. The host words the refusal (`otherVersion`), so an older copy too says who has to update.
 - **Leaving** is `CmdSurrender` in the next turn: the commander blows up, on every computer in the same tick. The same goes for a
   connection silent for 15 s, or a computer that holds everybody up for a minute. There is no way back into a match yet.
   When the host leaves, the match is over for all.

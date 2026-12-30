@@ -72,6 +72,7 @@ type designer struct {
 	past, future []planetspec.System
 	typedAt      time.Time // when the last change was typed, and into what
 	typedIn      int
+	given        givenName
 
 	files  []savedPlanet     // newest first; saved lists them after "New"
 	dir    string            // where they are; "" = nowhere to save
@@ -712,12 +713,16 @@ func numberRune(r rune) bool { return isDigit(r) || r == '-' || r == '.' }
 // nameRune reports whether the game's font can show r in a name.
 func nameRune(r rune) bool { return r >= ' ' && r <= 'ÿ' && unicode.IsPrint(r) }
 
+// givenPlanet is a new system's name until the player gives it one.
+var givenPlanet = planetspec.Default().Name
+
 // typing is a frame's typing into the field that has the focus: change gets the
 // field's text, its most characters and which it takes.
 func (d *designer) typing(change func(s string, most int, ok func(rune) bool) string) {
 	if d.openList() != nil || d.ask != nil {
 		return
 	}
+	d.given.look(d.focus.Cur, dsName, d.sys.Home.Name, givenPlanet)
 	if i := d.focus.Cur - dsSliders; i >= 0 && i < numSliders && d.shown(d.focus.Cur) { // digits go to the number beside it
 		old := ""
 		if d.entering {
@@ -731,7 +736,7 @@ func (d *designer) typing(change func(s string, most int, ok func(rune) bool) st
 	switch d.focus.Cur {
 	case dsName:
 		if s := change(d.sys.Home.Name, planetspec.MaxName, nameRune); s != d.sys.Home.Name {
-			d.sys.Home.Name = s
+			d.sys.Home.Name = d.given.change(d.sys.Home.Name, s)
 			d.changed()
 		}
 	case dsSeed:

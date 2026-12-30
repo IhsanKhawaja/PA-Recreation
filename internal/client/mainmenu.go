@@ -2,6 +2,7 @@ package client
 
 import (
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -275,6 +276,33 @@ func typed(s string, most int, ok func(rune) bool) string {
 		t = t[:len(t)-1]
 	}
 	return string(t)
+}
+
+// givenName is a name field's text while it is still the one the game gave: what is
+// typed takes its place, instead of standing behind it.
+type givenName struct {
+	at    int  // the widget with the focus last frame
+	fresh bool // the field has the focus, and its text is the game's
+}
+
+// look notes which widget has the focus; name is the field's, given the game's text.
+func (g *givenName) look(focus, field int, name, given string) {
+	if focus != g.at {
+		g.at, g.fresh = focus, focus == field && name == given
+	}
+}
+
+// change is the field's text when typing made now of was.
+func (g *givenName) change(was, now string) string {
+	if !g.fresh || now == was {
+		return now
+	}
+	g.fresh = false
+	rest, typedMore := strings.CutPrefix(now, was)
+	if !typedMore { // Backspace
+		return ""
+	}
+	return rest
 }
 
 // loadGame swaps in a different game (new terrain too): planet meshes are
