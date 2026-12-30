@@ -141,8 +141,8 @@ func (a *App) drawLandingBanner() {
 	textMid(faceBold, secs, int32((clock.Min.X+clock.Max.X)/2), y+(bh-count)/2+2, count, col)
 	if h := a.hover; h.ok && !a.sys.on {
 		if ok, why := landingCheck(z, h.planet.loc, h.planet.body, h.local); !ok {
-			m := mousePt()
-			shadowText(faceBody, why, int32(math.Min(m.X+16, float64(rl.GetScreenWidth()-int(measureText(why, 16))-8))), int32(m.Y)+16, 16, warnCol)
+			m, size := mousePt(), lineSize(16)
+			shadowText(faceBody, why, int32(math.Min(m.X+16, float64(rl.GetScreenWidth()-int(measureText(why, size))-8))), int32(m.Y)+16, size, warnCol)
 		}
 	}
 }

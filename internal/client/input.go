@@ -74,6 +74,11 @@ type patrolDrag struct {
 	start  screenPt   // where the press was, to tell a click from a drag
 }
 
+// hintsAtCursor reports whether the text beside the cursor says what a right-click does:
+// not over the map, where it would run off the screen, and not with a building in hand,
+// which has its own text there.
+func (in *inputState) hintsAtCursor(overMap bool) bool { return !overMap && in.placing == "" }
+
 // mode is the armed order mode (G14).
 func (in *inputState) mode() orderMode {
 	switch {
@@ -601,13 +606,13 @@ func (a *App) drawSelectionOverlay() {
 	if len(a.input.sel) > 0 {
 		if t := transferHint(a.input.sel, &a.curr, a.catalog, a.focus, a.cfg.TickRate); t != "" {
 			a.idle.covered = true
-			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
+			shadowText(faceBody, t, int32(px(18)), int32(infoLine(2)), lineSize(16), selectColor)
 		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
 			a.idle.covered = true
-			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
+			shadowText(faceBody, t, int32(px(18)), int32(infoLine(2)), lineSize(16), selectColor)
 		}
 	}
-	if a.mini.over { // no hints beside the cursor there: they would run off the screen
+	if !a.input.hintsAtCursor(a.mini.over) {
 		return
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
@@ -644,7 +649,7 @@ func (a *App) drawSelectionOverlay() {
 			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}
 		if t != "" {
-			a.cursorText(t, screenPt{mouse.X, mouse.Y + 18}, selectColor)
+			a.cursorText(t, screenPt{mouse.X, mouse.Y + float64(lineSize(16)) + 2}, selectColor)
 		}
 	}
 	if in := &a.input; in.landingShown && in.mode() == modeNone {

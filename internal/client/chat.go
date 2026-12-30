@@ -35,9 +35,12 @@ type pointed struct {
 }
 
 // hasAllies reports whether anybody else in the match is on the local team.
-func hasAllies(s *protocol.Snapshot) bool {
+func hasAllies(s *protocol.Snapshot) bool { return alliesOf(s, localPlayer) }
+
+// alliesOf reports whether anybody else is on player me's.
+func alliesOf(s *protocol.Snapshot, me protocol.PlayerID) bool {
 	for _, p := range s.Players {
-		if p.ID != localPlayer && allied(p.ID, localPlayer) {
+		if p.ID != me && allied(p.ID, me) {
 			return true
 		}
 	}

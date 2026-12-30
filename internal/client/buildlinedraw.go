@@ -276,6 +276,9 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 		stamp(faceBody, note, r.Min.X+px(26), r.Min.Y+px(52), small, col, alignLeft)
 		return
 	}
+	if a.mini.over { // it would lie on the map, and run off the screen
+		return
+	}
 	msg, col := info.Name+": click to build, drag to turn it or to build a line", armorText
 	if in.placeShown && in.place.Assist {
 		msg = "assist: click to help build this " + info.Name
@@ -292,7 +295,8 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 			msg, col = info.Name+": covers a metal spot, no extractor will fit there", ghostDoubt
 		}
 	}
-	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, 16)-8)
-	y := min(int32(mouse.Y)+18, int32(hudBottom())-24)
-	shadowText(faceBody, msg, x, y, 16, col)
+	size := lineSize(16)
+	x := min(int32(mouse.X)+18, int32(sw)-measureText(msg, size)-8)
+	y := min(int32(mouse.Y)+18, int32(hudBottom())-size-8)
+	shadowText(faceBody, msg, x, y, size, col)
 }

@@ -208,12 +208,12 @@ func (a *App) upgradeOf(i int) int {
 	return i
 }
 
-func (v *unitView) describe() string {
+func (v *unitView) describe(s *protocol.Snapshot) string {
 	name := v.info.Name
 	if name == "" {
 		name = string(v.state.Def)
 	}
-	return fmt.Sprintf("%s   %s   %.0f / %.0f", name, playerName(v.state.Owner), v.state.Health, v.state.MaxHealth)
+	return fmt.Sprintf("%s   %s   %.0f / %.0f", name, sideName(s, v.state.Owner), v.state.Health, v.state.MaxHealth)
 }
 
 // tinyModelFrac is how small a model may be, as a fraction of the strategic

@@ -51,8 +51,8 @@ func TestDescribeGhost(t *testing.T) {
 	v := &ghostView{lastSeen: 100}
 	v.state = ghostState(protocol.GhostState{ID: 5, Def: "plant", Owner: 2, Built: 0.5})
 	v.info.Name = "Energy Plant"
-	s := describeGhost(v, 300, 20)
-	for _, part := range []string{"Energy Plant", "player 2", "10s ago", "50% built"} {
+	s := describeGhost(v, "Player 2", 300, 20)
+	for _, part := range []string{"Energy Plant", "Player 2", "10s ago", "50% built"} {
 		if !strings.Contains(s, part) {
 			t.Errorf("%q lacks %q", s, part)
 		}

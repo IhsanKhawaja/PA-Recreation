@@ -28,7 +28,10 @@ var (
 )
 
 // hudBottom is the y of the help line's top, with nothing selected.
-func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 40 }
+func hudBottom() float64 { return float64(rl.GetScreenHeight()) - 24 - float64(lineSize(helpSize)) }
+
+// infoLine is the top of line n of the text at the top left, from 0 (drawInfo).
+func infoLine(n int) float64 { return px(12) + float64(n)*float64(lineSize(15)+5) }
 
 // panelBottom is where the lowest row of tiles and buttons ends.
 func panelBottom() float64 { return float64(rl.GetScreenHeight()) - px(10) }
@@ -376,9 +379,9 @@ func drawResourceTooltip(bar screenRect, title string, lines []tipLine) {
 // the cursor, at the top left.
 func (a *App) drawInfo() {
 	line := func(s string, y float64, col rl.Color) { // on whatever is behind it
-		shadowText(faceBody, s, int32(px(18)), int32(y), 15, col)
+		shadowText(faceBody, s, int32(px(18)), int32(y), lineSize(15), col)
 	}
-	top := px(12)
+	top := infoLine(0)
 	if t := a.curr.Tick; t >= a.idle.next || t+idleEvery < a.idle.next { // or another match has begun
 		b, f := countIdle(a.curr.Units, a.catalog, localPlayer)
 		a.idle.next, a.idle.text = t+idleEvery, idleText(b, f, keyName(a.keys.Key(ActIdleBuilders)))
@@ -396,17 +399,20 @@ func (a *App) drawInfo() {
 	line(where, top, armorText)
 	what := ""
 	if a.hoverUnit >= 0 {
-		what = a.units[a.hoverUnit].describe()
+		what = a.units[a.hoverUnit].describe(&a.curr)
 	} else if i := a.hoverGhost; i >= 0 && i < len(a.ghosts) {
-		what = describeGhost(&a.ghosts[i], a.curr.Tick, a.cfg.TickRate)
+		what = describeGhost(&a.ghosts[i], sideName(&a.curr, a.ghosts[i].state.Owner), a.curr.Tick, a.cfg.TickRate)
 	} else if a.hoverWreck != nil {
 		what = a.describeWreck(a.hoverWreck)
 	}
 	if what != "" {
-		line(what, top+20, rl.White)
+		line(what, infoLine(1), rl.White)
 	}
 	if a.idle.text != "" && !a.idle.covered && !a.curr.GameOver {
-		line(a.idle.text, top+40, armorAmber)
+		line(a.idle.text, infoLine(2), armorAmber)
+	}
+	if b, ok := gameOverFor(a.curr, localPlayer); ok && !a.curr.GameOver && a.overFor > overWait && !a.overShown() {
+		line(b.sub, infoLine(2), armorAmber) // out of the match, and watching the rest of it
 	}
 }
 

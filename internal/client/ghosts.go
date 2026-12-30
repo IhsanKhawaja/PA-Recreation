@@ -107,9 +107,9 @@ func (a *App) pickGhost(origin, dir mathx.Vec3) (int, float64) {
 	return best, bestT
 }
 
-// describeGhost is the hover text of a ghost: what it was, whose, how long
+// describeGhost is the hover text of a ghost: what it was, whose, by name, how long
 // ago it was seen. now and lastSeen are ticks.
-func describeGhost(v *ghostView, now uint64, tickRate int) string {
+func describeGhost(v *ghostView, owner string, now uint64, tickRate int) string {
 	name := v.info.Name
 	if name == "" {
 		name = string(v.state.Def)
@@ -118,7 +118,7 @@ func describeGhost(v *ghostView, now uint64, tickRate int) string {
 	if now > v.lastSeen && tickRate > 0 {
 		ago = float64(now-v.lastSeen) / float64(tickRate)
 	}
-	s := fmt.Sprintf("last seen  %s  player %d  %.0fs ago", name, v.state.Owner, ago)
+	s := fmt.Sprintf("last seen  %s  %s  %.0fs ago", name, owner, ago)
 	if v.state.Built < 1 {
 		s += fmt.Sprintf("  (%.0f%% built)", float64(v.state.Built*100))
 	}
