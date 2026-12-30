@@ -866,3 +866,4 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Idle line and own unit count** at the top left (`idleNote` in `client/hudraw.go`), F2 for the army (`armykeys.go`), red prices
     only in a shortage (`spare`), the metal spot hint (`coversMetal`), cursor text clear of the panels (`besideCursor`).
   - [x] 👁 **Ships, satellites and wasted metal**: `alertFleet`, `skyGuard` (`client/warnings.go`), `fullResourceWarning`, `specialTooFar`.
+  - [x] **Titans get around cliffs**: `cuts` and `cornerDist` (`sim/movement.go`), `nav.Mesh.Clear`; `TestTitansGetAroundCliffs`.
