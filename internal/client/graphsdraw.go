@@ -1,0 +1,197 @@
+package client
+
+import (
+	"fmt"
+	"math"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+// Drawing of the page after a match (graphs.go), inside zoomed.
+
+var (
+	graphGrid = rl.NewColor(120, 138, 160, 42)
+	graphInk  = rl.NewColor(158, 171, 187, 255)
+)
+
+// graphsLayout is the page on a sw x sh window: its plate and the four wells.
+func graphsLayout(sw, sh float64) (page screenRect, wells [4]screenRect, back screenRect) {
+	w, h := math.Min(sw-32, 1200), math.Min(sh-32, 744)
+	page = boxAt(math.Round((sw-w)/2), math.Round((sh-h)/2), w, h)
+	const pad, gap, head, foot = 28.0, 14.0, 118.0, 66.0
+	cw, ch := math.Floor((w-2*pad-gap)/2), math.Floor((h-head-foot-gap)/2)
+	for i := range wells {
+		wells[i] = boxAt(page.Min.X+pad+float64(i%2)*(cw+gap), page.Min.Y+head+float64(i/2)*(ch+gap), cw, ch)
+	}
+	return page, wells, boxAt(page.Max.X-pad-190, page.Max.Y-foot+12, 190, 40)
+}
+
+// graphPlot is the part of a well that the lines are in: numbers stand at its left
+// and right, times below.
+func graphPlot(well screenRect) screenRect {
+	return screenRect{Min: screenPt{well.Min.X + 52, well.Min.Y + 40}, Max: screenPt{well.Max.X - 96, well.Max.Y - 26}}
+}
+
+// drawGraphsButton draws the button that opens the page, at x, y.
+func (a *App) drawGraphsButton(x, y, w int32) {
+	if a.menuButton(x, y, w, 44, "Graphs", maNone, false) {
+		a.graphsOn = true
+	}
+}
+
+// drawGraphs draws the page.
+func (a *App) drawGraphs() {
+	sw, sh := winW(), winH()
+	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 170))
+	page, wells, back := graphsLayout(sw, sh)
+	armorPlate(page, shapeCut, paintSteel, 40, 24, rl.White)
+	x := page.Min.X + 30
+	title := "HOW THE MATCH WENT"
+	if b, ok := a.verdict(); ok && a.curr.GameOver && !watching {
+		title = b.title + "  -  HOW IT WENT"
+	}
+	stampAt := func(f face, s string, x, y float64, size int32, col rl.Color) int32 {
+		faceText(f, s, int32(x), int32(y)+1, size, rl.NewColor(0, 0, 0, 190))
+		faceText(f, s, int32(x), int32(y), size, col)
+		return faceWidth(f, s, size)
+	}
+	stampAt(faceBold, title, x, page.Min.Y+18, 30, rl.White)
+	me := localPlayer
+	if watching {
+		me = 0
+	}
+	if s := graphStory(&a.curr, me); s != "" {
+		stampAt(faceBody, fitText(s, 20, int32(page.Max.X-x-30)), x, page.Min.Y+55, 20, armorText)
+	}
+	// Who is who: the lines' colors, with the score.
+	lx := x
+	for _, p := range a.curr.Players {
+		rl.DrawRectangleRounded(rl.NewRectangle(float32(lx), float32(page.Min.Y)+93, 22, 5), 1, 4, graphColor(p.ID))
+		name := sideName(&a.curr, p.ID)
+		if p.ID == localPlayer && !watching {
+			name += " (you)"
+		}
+		noun := "kills"
+		if p.Kills == 1 {
+			noun = "kill"
+		}
+		lx += 30 + float64(stampAt(faceBody, fmt.Sprintf("%s: %d %s", name, p.Kills, noun), lx+30, page.Min.Y+86, 19, armorText)) + 34
+	}
+
+	h := a.curr.History
+	first, last := h[0].Points[0].Tick, h[0].Points[len(h[0].Points)-1].Tick
+	mouse, at := mousePt(), -1.0 // where the mouse is along the time, 0..1
+	for _, w := range wells {
+		if p := graphPlot(w); w.contains(mouse) && mouse.X >= p.Min.X-12 && mouse.X <= p.Max.X+12 {
+			at = math.Max(0, math.Min(1, (mouse.X-p.Min.X)/(p.Max.X-p.Min.X)))
+		}
+	}
+	for i := range graphs {
+		a.drawGraph(&graphs[i], wells[i], first, last, at)
+	}
+	hint := "Hold the mouse over a graph to read a moment.   G or " + keyName(a.keys.Key(ActMenu)) + ": back"
+	if at >= 0 {
+		t := uint64(first) + uint64(at*float64(last-first))
+		hint = "At " + clockText(t) + " of " + clockText(uint64(last))
+	}
+	stampAt(faceBody, hint, x, back.Min.Y+11, 19, armorDim)
+	b := Button{R: wRect{float32(back.Min.X), float32(back.Min.Y), float32(back.Max.X - back.Min.X), float32(back.Max.Y - back.Min.Y)}, Label: "Back"}
+	drawButtonW(&b, false)
+	if wHot(b.R) && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		a.graphsOn = false
+	}
+}
+
+// graphColor is a player's line: their color, a little lighter where it would be dark
+// on the dark well.
+func graphColor(id protocol.PlayerID) rl.Color {
+	return mixColor(teamColors[int(id)%len(teamColors)], rl.White, 0.12)
+}
+
+// drawGraph draws g in well, from tick first to last. at is the moment that the mouse is
+// at, 0..1, or less for none: the numbers at the right are then of that moment.
+func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float64) {
+	armorWell(well, false)
+	p := graphPlot(well)
+	w, h := p.Max.X-p.Min.X, p.Max.Y-p.Min.Y
+	tw := faceWidth(faceBold, g.title, 20)
+	faceText(faceBold, g.title, int32(well.Min.X)+14, int32(well.Min.Y)+11, 20, armorText)
+	drawText(fitText(g.unit, 16, int32(well.Max.X-well.Min.X)-tw-40), int32(well.Min.X)+24+tw, int32(well.Min.Y)+14, 16, graphInk)
+
+	most := 0.0
+	for _, s := range a.curr.History {
+		for i := range s.Points {
+			most = math.Max(most, g.of(&s.Points[i]))
+		}
+	}
+	top, step := scaleTop(most)
+	span := math.Max(float64(last-first), 1)
+	px := func(t float64) float32 { return float32(p.Min.X + w*(t-float64(first))/span) }
+	py := func(v float64) float32 { return float32(p.Max.Y - h*v/top) }
+	for v := 0.0; v <= top*1.001; v += step {
+		y := float32(math.Round(float64(py(v))))
+		col := graphGrid
+		if v == 0 {
+			col.A = 110
+		}
+		rl.DrawRectangleRec(rl.NewRectangle(float32(p.Min.X), y, float32(w), 1), col)
+		textRight(faceBody, axisText(v, top), int32(p.Min.X)-7, int32(y)-7, 14, graphInk)
+	}
+	every := timeStep(last - first)
+	for t := (first/every + 1) * every; t <= last; t += every {
+		if x := px(float64(t)); float64(x) < p.Max.X+20 {
+			rl.DrawRectangleRec(rl.NewRectangle(x, float32(p.Max.Y), 1, 4), rl.NewColor(120, 138, 160, 130))
+			textMid(faceBody, clockText(uint64(t)), int32(x), int32(p.Max.Y)+8, 14, graphInk)
+		}
+	}
+
+	// The own line lies on top.
+	order := make([]int, 0, len(a.curr.History))
+	for i, s := range a.curr.History {
+		if s.Player != localPlayer {
+			order = append(order, i)
+		}
+	}
+	for i, s := range a.curr.History {
+		if s.Player == localPlayer {
+			order = append(order, i)
+		}
+	}
+	if at >= 0 {
+		rl.DrawRectangleRec(rl.NewRectangle(float32(math.Round(p.Min.X+at*w)), float32(p.Min.Y), 1, float32(h)), rl.NewColor(220, 230, 245, 130))
+	}
+	now := float64(first) + math.Max(at, 0)*span
+	read := make([]*protocol.HistoryPoint, len(a.curr.History))
+	ys := make([]float64, len(read))
+	for _, i := range order {
+		s := &a.curr.History[i]
+		pts := thin(s.Points, int(math.Max(w/2, 2)))
+		line := make([]rl.Vector2, len(pts))
+		for k := range pts {
+			line[k] = rl.NewVector2(px(float64(pts[k].Tick)), py(g.of(&pts[k])))
+		}
+		softLine(line, 2, graphColor(s.Player), nil)
+		read[i] = &s.Points[len(s.Points)-1]
+		if at >= 0 {
+			read[i] = pointAt(s.Points, now)
+		}
+		v := g.of(read[i])
+		c := rl.NewVector2(px(float64(read[i].Tick)), py(v))
+		rl.DrawCircleV(c, 5, rl.NewColor(16, 21, 28, 255))
+		rl.DrawCircleV(c, 3.5, graphColor(s.Player))
+		ys[i] = float64(c.Y) - 9
+	}
+	const row = 18
+	for i, y := range spread(ys, row, p.Min.Y-10, p.Max.Y-4) {
+		s := a.curr.History[i]
+		x := int32(p.Max.X) + 12
+		rl.DrawRectangleRounded(rl.NewRectangle(float32(x), float32(y)+7, 10, 4), 1, 4, graphColor(s.Player))
+		text := short(g.of(read[i]))
+		faceText(faceBold, text, x+15, int32(y), 17, armorText)
+		if g.count != nil {
+			faceText(faceBody, fmt.Sprintf("(%d)", g.count(read[i])), x+19+faceWidth(faceBold, text, 17), int32(y)+1, 15, graphInk)
+		}
+	}
+}

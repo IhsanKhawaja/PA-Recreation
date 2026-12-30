@@ -52,6 +52,9 @@ func (a *App) menuKeys() {
 		if a.chatKey(k) {
 			continue
 		}
+		if a.graphsKey(k) { // graphs.go
+			continue
+		}
 		if a.numberKey(k) || a.armyKey(k) { // unit groups and camera spots (bookmarks.go), selecting by type (armykeys.go)
 			continue
 		}
@@ -93,6 +96,10 @@ func (a *App) menuKeys() {
 func (a *App) escape() {
 	if a.menuOn() && !a.pause.open() {
 		a.menuEscape() // MN-1: Esc on a menu screen goes back
+		return
+	}
+	if a.graphsUp() {
+		a.graphsOn = false
 		return
 	}
 	in := &a.input
