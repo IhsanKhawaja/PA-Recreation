@@ -171,7 +171,7 @@ func (p *pupil) click(body protocol.BodyID, pos mathx.Vec3, id protocol.EntityID
 	case p.placing != "":
 		pl := p.env[body].place(p.cat[p.placing], pos, body, localPlayer, p.snap.Units, p.cat)
 		if tab := slices.IndexFunc(ro.tabs, func(t builderTab) bool { return contains(p.cat[t.def.ID].Builds, p.placing) }); tab >= 0 && pl.OK {
-			if c, ok := buildCommand(localPlayer, tabBuilders(ro.tabs, tab), p.placing, body, pl.Pos, shift); ok {
+			if c, ok := buildCommand(localPlayer, buildersOf(ro.tabs, p.placing), p.placing, body, pl.Pos, shift); ok {
 				p.give(c)
 			}
 		}
@@ -201,8 +201,8 @@ func (p *pupil) dragBuild(body protocol.BodyID, from, to mathx.Vec3, shift bool)
 	}
 	first := buildSite{placement: e.place(info, from, body, localPlayer, p.snap.Units, p.cat)}
 	first.facing = turnTo(first.Pos, to, info.Radius, first.facing)
-	sites := e.buildLine(info, first, to, 100, body, localPlayer, p.snap.Units, p.cat, queuedSites(tabBuilders(ro.tabs, tab), p.snap.Units, body, p.cat))
-	p.give(buildCommands(localPlayer, tabBuilders(ro.tabs, tab), p.placing, body, sites, shift)...)
+	sites := e.buildLine(info, first, to, 100, body, localPlayer, p.snap.Units, p.cat, queuedSites(buildersOf(ro.tabs, p.placing), p.snap.Units, body, p.cat))
+	p.give(buildCommands(localPlayer, buildersOf(ro.tabs, p.placing), p.placing, body, sites, shift)...)
 	if !shift {
 		p.placing = ""
 	}
@@ -299,9 +299,9 @@ func (p *pupil) do(m move) {
 
 func (p *pupil) key(k int32, mod modKey) {
 	if k >= rl.KeyZero && k <= rl.KeyNine {
-		_, slot := markOf(k, mod == modCtrl, mod == modShift, mod == modAlt)
+		_, slot := markOf(k, mod == modCtrl, mod == modShift || mod == modShiftAlt, mod == modAlt || mod == modShiftAlt)
 		switch mod {
-		case modShift:
+		case modShiftAlt:
 			p.marks.spots[slot] = camSpot{saved: true, body: p.focus, system: p.system, dir: vec(p.dir), dist: p.dist}
 			p.run.tally.did[didSaveSpot]++
 		case modAlt:
@@ -382,7 +382,7 @@ func (p *pupil) odd() {
 	case 7:
 		p.system = true
 	case 8:
-		p.key(int32(rl.KeyOne)+int32(r.IntN(3)), modKey(r.IntN(4)))
+		p.key(int32(rl.KeyOne)+int32(r.IntN(3)), modKey(r.IntN(5)))
 	case 9:
 		if ro := p.roles(); len(ro.tabs) > 0 {
 			p.placing = p.cat[ro.tabs[0].def.ID].Builds[r.IntN(len(p.cat[ro.tabs[0].def.ID].Builds))]

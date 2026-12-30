@@ -17,7 +17,8 @@ import (
 // unit type in the selection, in selection order (compareSelectionOrder:
 // commander, builders, combat units, structures), each with that type's icon
 // and a count in its bottom-right corner. Clicking a box narrows the
-// selection to that type; shift+click or right-click removes that type.
+// selection to that type, and when it is the only one the camera goes there;
+// shift+click or right-click removes that type.
 
 // selGroup is one unit type in the selection.
 type selGroup struct {
