@@ -2143,3 +2143,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** At first some ships circled their goal for ever: they aimed at where the planet was and were kept out of where it would be a tick later. Both are now the next tick's. And the raw line per ship was a brush stroke with 300 of them, so a crowd gets nine.
 - **What I couldn't find:** any time or speed for a trip in Titans, whether it shows the time left, and how the ship itself looks on its way. Those are mine (`ASKS.md`). I could read but not watch: no video opened.
 - **How I steered / corrected the agent:** Ihsan: "Fix all before building, we'll build it tonight. For interplanetary travel, look at what PAT does, then implement a similar thing."
+
+## 2026-12-30 17:00 — What players complain about in strategy games
+- **Session/branch:** client/common-complaints (cloud thread)
+- **What was built:** Reviews and forum threads on Titans and nine other strategy games were read for what players dislike, and the game was checked for each. Most of it was handled already. What was missing and small: a pause that takes orders, four speeds, circles around what turrets reach, a copy of the match on disk every two minutes, S to clear a factory's queue, a volume of its own for the warnings, and the computer's income beside its level.
+- **What worked:** While the match is held, each order plays one tick. That shows its lines and building sites, which Titans doesn't until the game goes on, and a save made meanwhile has them, all without a change to the simulation.
+- **What went wrong:** The first match at four times the speed was lost before the warnings could be read. Now an army near the base, or an attack on the commander, brings the usual speed back.
+- **How I steered / corrected the agent:** Ihsan: "Do research on players complaints about strategy games and see if we have those. Handle ask easy ones."

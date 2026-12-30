@@ -32,6 +32,13 @@
   `UnitState.Making` and `Made`; `-demo-stage works` and `docks`).
 - [x] 5: the unit cannon is a cannon 👁: a howitzer that turns to its rally point, recoils and blasts bots out of its muzzle (`-demo-stage battery`, `landing`).
 
+## What players complain about in strategy games (Ihsan, 2026-12-30: "Do research on players complaints about strategy games and see if we have those")
+- [x] 👁 Pause and give orders, and four speeds, against the computer (`client/tempo.go`).
+- [x] 👁 Circles around what turrets reach, selected and while placing one (`client/ranges.go`).
+- [x] A match under way is on disk every two minutes (`client/saves.go`, `keepAlong`).
+- [x] S clears the queues of selected factories. The warnings have their own volume. The setup screen says what each level of the computer makes.
+  - [ ] Follow-up: nobody has tried the keys on a real Mac or Windows keyboard. On keyboards without a backslash key of its own they have to be set in Settings.
+
 ## Minimap (Ihsan, 2026-12-29: "add a minimap, check how PAT does it")
 - [x] 👁 A map of the whole solar system in the bottom right corner (`client/minimap.go`, `minimapdraw.go`), with clicks, drags and orders on it.
 - [x] 👁 Order buttons as small pictures without key names at the right edge; the factory panel moved to the left.

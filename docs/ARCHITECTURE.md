@@ -1347,6 +1347,13 @@ have changed, and shows why when a match wouldn't work.
 first ones (`SetSlot`), because player IDs have no gaps, and only slot 1 can be You, because the window controls player 1.
 `cmd/game/setup.go` turns a `GameSetup` into a `sim.Config` (`setupConfig`) and builds the match with one AI per other player (`newMatch`).
 
+**Tempo (`tempo.go`).** Against the computer the player can hold the match without a menu, or play it at 0.5, 2 or 4
+times the speed. Only `Run`'s clock knows: the simulation gets the same ticks, so saves and replays don't. While it is held a
+frame that gives orders plays one tick, so that their lines, sites and queues are in the snapshot, and in a save. With others
+in the match, in a lesson and during the landing there is none of it. `tempo.calm` ends a hurry when something can lose the match.
+
+**Circles of reach (`ranges.go`).** Selected turrets, a turret in hand and, fainter, its neighbors show how far they shoot.
+
 **Action map, pause menu, settings (`actionmap.go`, `settings.go`, `pausemenu.go`, `pausemenudraw.go`; U1).**
 - **Action map:** every keyboard input goes through `ActionMap` (Action → raylib key). `actionDefs` holds each
   action's stable settings name, label, default key and whether it moves the camera (camera actions refuse
@@ -1537,6 +1544,7 @@ with orders in it, and `World.Hash` every 1,200 ticks. A file is a line of JSON 
   `netmatch.Check` doesn't cover the AI), and it is refused.
 - **Watch** (`replaySim`): `Config.Replay` makes the match without fog, and each `Step` plays the next saved turn whatever
   it is given. `watching` makes the player a spectator. When a hash differs a line says from when on it isn't the match any more.
+- `keepAlong` writes a copy of the match under way every two minutes, on another core and into the file that its end will take.
 - `keepMatch` keeps a match of a minute or more when another takes its place or the game closes; the newest ten stay.
 
 ### Teams (`sim/teams.go`, `client/teams.go`, NET-3)
