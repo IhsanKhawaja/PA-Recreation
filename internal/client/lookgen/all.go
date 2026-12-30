@@ -102,6 +102,7 @@ var All = map[string]func(int) *Model{
 	"titan_vehicle_frame":  Behemoth,
 	"titan_air_frame":      Thunderhead,
 	"titan_orbital":        Corona,
+	"titan_structure":      Worldbreaker,
 	"titan_orbital_frame":  Corona,
 	"bot_tesla":            Arclight,
 	"bot_aa":               Needler,

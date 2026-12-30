@@ -393,6 +393,8 @@ type animInput struct {
 	fired  float64 // seconds since its last shot (longAgo if none)
 	rear   float64 // six-legged units: front legs up for a stomp, 0..1
 	rolled [2]float64
+	spin   float64 // a Worldbreaker: how far its rings have turned, radians (planetbreak.go)
+	drop   float64 // and how far its bomb has fallen, model units
 	quiet  bool    // a building whose machinery stands still (Settings > Animation)
 	ride   *rider  // vehicles: how they ride on their springs; nil = as they stand
 	legs   *walker // where its feet are; nil = it walks as the primitives do
@@ -590,6 +592,9 @@ func computePose(m *model, in animInput, out *animPose) {
 			arm = rotateAbout(g.pivot, g.axis, armSwing*w)
 		}
 	}
+	if in.drop > 0 {
+		arm = translate(mathx.V3(0, -in.drop, 0))
+	}
 	out.group[grpArm] = body.then(arm)
 
 	// Per-part effects.
@@ -605,6 +610,9 @@ func computePose(m *model, in animInput, out *animPose) {
 			}
 		}
 		out.spinA = 2 * math.Pi * math.Mod(in.clock*hz+in.phase, 1)
+		if in.spin != 0 {
+			out.spinA = in.spin
+		}
 		out.spin = rotateAbout(mathx.Vec3{}, mathx.V3(0, 1, 0), out.spinA)
 	}
 	out.recoil, out.kick = identity, false
@@ -634,6 +642,8 @@ type unitAnim struct {
 	rear  float64 // six-legged units: how far the front legs are up for a stomp, 0..1
 	ride  rider   // vehicles (ride.go)
 	legs  *walker // units on legs, once they were seen (walker.go)
+	spin  float64 // animInput.spin
+	fall  float64 // a Worldbreaker: seconds since its bomb went down
 	hint  int32   // the cell it was in: speeds up looking for the ground
 
 	// Turret aim (A2): each turret's heading and barrel elevation as
@@ -797,6 +807,9 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 	if v.info.Layer == protocol.LayerAir {
 		a.nose = smooth(a.nose, climbPitch(v.climb, speed), dt, climbTau)
 	}
+	if v.info.Breaks > 0 {
+		a.stepBreaker(v, dt)
+	}
 	step := walkCycles(a.speed, r, dt)
 	if sixLegged[v.state.Def] {
 		a.stepRear(v, dt)
@@ -825,7 +838,7 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 	}
 	m := v.model
 	motion, speed := motionOf(v.info, m), a.speed
-	quiet := v.info.Kind == protocol.DefStructure && !effects.on(effMachines)
+	quiet := v.info.Kind == protocol.DefStructure && !effects.on(effMachines) && a.fall == 0
 	if quiet {
 		a.work = 0
 	}
@@ -837,6 +850,7 @@ func (v *unitView) animate(a unitAnim, clock float64) {
 		motion: motion, radius: max(v.info.Radius, 1), clock: clock, phase: unitPhase(v.state.ID),
 		speed: speed, accel: a.accel, turn: a.turn, nose: a.nose, walk: a.walk, work: a.work, fired: a.fired, rear: a.rear,
 		aiming: aiming, raised: raisedRest(v.state.Def), steady: a.steady, rolled: a.ride.rolled, quiet: quiet,
+		spin: a.spin, drop: bombDrop(a.fall),
 	}
 	if a.ride.on {
 		in.ride = &a.ride
