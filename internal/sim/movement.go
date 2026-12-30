@@ -430,6 +430,14 @@ func (u *Unit) dropStranded() {
 	}
 }
 
+// short reports whether u walks to within reach of something (Order.Within) and
+// isn't there yet. Next to a crowd is near enough for a move; for a builder it is
+// one step too far from its site, and it would give the job up.
+func (u *Unit) short(b *Body) bool {
+	o := &u.Orders[0]
+	return o.Within > 0 && surfaceDist(b, u.Pos, o.Pos) > o.Within+withinSlack
+}
+
 // steer moves u one tick along the segment from → target on body b (both
 // planet-local directions), aiming Lookahead ahead on the segment.
 // A final target must be reached within the def's ArriveDist (and the unit is placed on
@@ -461,7 +469,7 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	} else if remaining <= arriveDist(u.Def) {
 		w.place(u, b, goal, u.Forward)
 		return steerArrived
-	} else if u.Orders[0].Kind != OrderTeleport && remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) {
+	} else if u.Orders[0].Kind != OrderTeleport && remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) && !u.short(b) {
 		// The target is crowded: stop if touching a settled unit, or if the
 		// crowd has stopped us making progress.
 		return steerArrived

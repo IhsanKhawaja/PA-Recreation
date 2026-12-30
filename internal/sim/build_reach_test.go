@@ -175,3 +175,28 @@ func TestPocketSceneDeterminism(t *testing.T) {
 		t.Fatalf("pocket scene diverged: %x vs %x", a, b)
 	}
 }
+
+// A builder whose way ends beside one of its own structures walks on until it is in
+// reach. It used to stop there, as units do beside a crowd at the place they are sent
+// to, a few steps short, and dropped the order without a word: in a practice match a
+// commander between its first extractors, twice in a row.
+func TestBuilderPassesOwnStructureToSite(t *testing.T) {
+	for _, def := range []protocol.DefID{defs.Commander, defs.BotFabricator, defs.VehicleFabricator} {
+		for x := 24.0; x <= 48; x += 4 {
+			for y := -8.0; y <= 8; y += 4 {
+				w, base := combatWorld()
+				c := spawn(t, w, def, 1, base)
+				spawn(t, w, defs.EnergyPlant, 1, at(w, base, x, y))
+				build(w, c, defs.VehicleFactory, at(w, base, 100, 0), false)
+				for range 20 * TickRate {
+					if w.Step(nil); len(structuresOf(w, defs.VehicleFactory)) > 0 {
+						break
+					}
+				}
+				if len(structuresOf(w, defs.VehicleFactory)) == 0 {
+					t.Errorf("%s with a plant at %v, %v: nothing built, %.0f from the site, orders %v", def, x, y, surfaceDist(w.Bodies[0], c.Pos, at(w, base, 100, 0)), c.Orders)
+				}
+			}
+		}
+	}
+}

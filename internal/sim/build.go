@@ -571,7 +571,10 @@ func (w *World) approach(u *Unit) {
 
 // within is Order.Within for an approach to something that u reaches from reach
 // away: a little less, or it might stop a hair too far out.
-func within(reach float64) float64 { return max(reach-2, 1) }
+func within(reach float64) float64 { return max(reach-withinSlack, 1) }
+
+// withinSlack is that little.
+const withinSlack = 2.0
 
 // endBuildOrder pops u's current (build) order.
 func (w *World) endBuildOrder(u *Unit) {
