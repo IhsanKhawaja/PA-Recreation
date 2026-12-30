@@ -71,7 +71,7 @@ func lessonText(s string, keys ActionMap, catalog map[protocol.DefID]protocol.De
 // lessonKey is the name on the key that word stands for.
 func lessonKey(word string, keys ActionMap, catalog map[protocol.DefID]protocol.DefInfo) (string, bool) {
 	switch word {
-	case "Shift":
+	case "Shift", "F2": // the whole army's key can't be changed (armykeys.go)
 		return word, true
 	case "Ctrl":
 		return controlName(), true

@@ -30,6 +30,7 @@ const (
 type onlineUI struct {
 	where string // the join code or address, as typed
 	focus focusRing
+	given givenName // the player's name
 
 	create, join, back Button
 	nameR, whereR      wRect
@@ -132,6 +133,9 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	small := func(s string, x, y float32) { drawText(s, int32(x), int32(y), 18, lightDim) }
 	text("Your name", u.nameR.X-130, u.nameR.Y+13, lightDim)
 	drawField(u.nameR, a.settings.Online.Name, "", u.focus.Cur == ouName, a.frameNo)
+	if u.given.fresh && u.focus.Cur == ouName {
+		drawPicked(u.nameR, a.settings.Online.Name)
+	}
 	softLine([]rl.Vector2{{X: panel.X + 24, Y: panel.Y + 92}, {X: panel.X + panel.W - 24, Y: panel.Y + 92}}, 1.2, rl.Fade(lightCol, 0.35), nil)
 	drawHead("Create a match", u.create.R.X, u.create.R.Y-34)
 	drawHead("Join a match", u.whereR.X, u.whereR.Y-34)
@@ -162,11 +166,12 @@ func (a *App) onlineTyping() {
 	if a.net != nil {
 		return
 	}
+	u.given.look(u.focus.Cur, ouName, a.settings.Online.Name, defaultSettings.Online.Name)
 	switch u.focus.Cur {
 	case ouName:
 		name := typed(a.settings.Online.Name, netplay.MaxName, func(r rune) bool { return r >= ' ' && r <= 'ÿ' && r != 127 })
 		if name != a.settings.Online.Name {
-			a.settings.Online.Name = name // saved, and made one that can be, when it is used
+			a.settings.Online.Name = u.given.change(a.settings.Online.Name, name) // saved, and made one that can be, when it is used
 		}
 	case ouWhere:
 		if rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeyKpEnter) {
@@ -590,6 +595,11 @@ func drawField(r wRect, s, hint string, focused bool, frameNo int) {
 	if focused && frameNo/30%2 == 0 {
 		rl.DrawRectangle(x+measureText(s, wFontPx)+3, int32(r.Y+r.H/2)-12, 2, 24, rl.White)
 	}
+}
+
+// drawPicked marks s in a text field as picked: typing replaces it.
+func drawPicked(r wRect, s string) {
+	rl.DrawRectangleRounded(rl.NewRectangle(r.X+10, r.Y+r.H/2-14, float32(measureText(s, wFontPx))+8, 28), 0.2, 4, rl.Fade(lightCol, 0.28))
 }
 
 // drawNotice draws a line under a panel. as, if not empty, is what to center
