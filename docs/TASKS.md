@@ -35,6 +35,8 @@
 ## Minimap (Ihsan, 2026-12-29: "add a minimap, check how PAT does it")
 - [x] 👁 A map of the whole solar system in the bottom right corner (`client/minimap.go`, `minimapdraw.go`), with clicks, drags and orders on it.
 - [x] 👁 Order buttons as small pictures without key names at the right edge; the factory panel moved to the left.
+- [x] The order buttons cost speed on Low (Mac, 1,000 small units: 234 FPS before the map, 208 with it): their pictures are drawn once into a texture and kept (`commandpaneldraw.go`).
+  - [ ] Follow-up: time it on the Mac against 3088d5b (before the map) and 6148ee5 (0.4.0).
   - [ ] Follow-up: Titans' other buttons for its second camera: swap the two views, copy the big view, follow the alerts.
   - [ ] Follow-up: a key that hides the map (Titans: Q, which is Move here).
   - [x] The README's battle picture shows the new corner.

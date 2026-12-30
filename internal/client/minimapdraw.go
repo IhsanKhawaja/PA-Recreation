@@ -647,13 +647,14 @@ func (a *App) drawCorner() {
 	}
 	g := px(3)
 	armorWell(screenRect{Min: screenPt{m.box.Min.X - g, m.box.Min.Y - g}, Max: screenPt{m.box.Max.X + g, m.box.Max.Y + g}}, false)
+	a.drawOrderPlates()
+	rl.BeginBlendMode(rl.BlendAlphaPremultiply) // both textures' colors are mixed already
 	if t := a.mapPaint.rt.Texture; t.ID != 0 {
-		rl.BeginBlendMode(rl.BlendAlphaPremultiply) // its colors are mixed already
 		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
 			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.Vector2{}, 0, rl.White)
-		rl.EndBlendMode()
 	}
-	a.drawOrders()
+	a.drawOrderPics()
+	rl.EndBlendMode()
 }
 
 // cornerTip queues the tooltip of the button r, to come up over the plate: the map

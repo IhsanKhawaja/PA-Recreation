@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -11,31 +12,119 @@ import (
 
 // Command panel and patrol drag: the raylib side of commandpanel.go (G14).
 
-// drawOrders draws the strip of order buttons beside the map: dark sockets, and in
-// them a picture for every order the selection can carry out, in its color. The armed
-// order and switches that are on are lit. The tooltip has the name and the key.
-func (a *App) drawOrders() {
+// orderSS is how many times as large the pictures' texture is, for smooth edges: a
+// render texture has no MSAA.
+const orderSS = 2
+
+// orderShown is one picture as the strip shows it, placed from the strip's corner.
+type orderShown struct {
+	pic  orderPic
+	at   rl.Vector2
+	size float32
+	drop float32 // how far under it its shadow is
+	col  rl.Color
+}
+
+// orderPainter keeps the order buttons' pictures in a texture. They are many small
+// shapes, which were a third of the drawing calls of a big battle on Low, and they
+// change only with the selection, the armed order and the window.
+type orderPainter struct {
+	rt        rl.RenderTexture2D
+	has, want []orderShown // what is in it, and what should be
+}
+
+func (p *orderPainter) unload() {
+	if p.rt.ID != 0 {
+		rl.UnloadRenderTexture(p.rt)
+	}
+	*p = orderPainter{}
+}
+
+// orderPaint is how b in r looks with mode armed: its plate and its picture's color.
+func orderPaint(b cmdButton, r screenRect, mode orderMode, mouse screenPt) (paint, rl.Color) {
+	switch {
+	case b.on || b.mode != modeNone && mode == b.mode:
+		return paintHot, rl.White
+	case r.contains(mouse):
+		return paintSteel, modeColor(b.mode)
+	}
+	return paintDark, modeColor(b.mode)
+}
+
+// orderPictures adds the pictures of buttons in slots to out.
+func orderPictures(out []orderShown, buttons []cmdButton, slots []screenRect, mode orderMode, mouse screenPt) []orderShown {
+	for i := range min(len(buttons), len(slots)) {
+		r, from := slots[i], slots[0].Min
+		_, col := orderPaint(buttons[i], r, mode, mouse)
+		out = append(out, orderShown{pic: buttons[i].pic, col: col,
+			at:   rl.NewVector2(float32((r.Min.X+r.Max.X)/2-from.X), float32((r.Min.Y+r.Max.Y)/2-from.Y)),
+			size: float32(r.Max.X-r.Min.X) * 0.27, drop: max(1, float32(1.5*hudK))})
+	}
+	return out
+}
+
+// orderSlots is where the order buttons are, used or not.
+func (a *App) orderSlots() []screenRect { return orderRects(orderCols*orderRows, a.mini.box) }
+
+// updateOrders draws the order buttons' pictures into their texture when they are not
+// what it has. Like updateMap it must run before anything of the frame is drawn.
+func (a *App) updateOrders() {
+	p, in := &a.orderPics, &a.input
+	p.want = p.want[:0]
+	if !a.mini.shown || !ui.on {
+		return
+	}
+	slots := a.orderSlots()
+	from := slots[0].Min
+	p.want = orderPictures(p.want, in.cmdButtons[:min(len(in.cmdButtons), len(in.cmdRows))], slots, in.mode(), mousePt())
+	if len(p.want) == 0 {
+		return
+	}
+	to := slots[len(slots)-1].Max
+	w, h := int32(math.Ceil(to.X-from.X))*orderSS, int32(math.Ceil(to.Y-from.Y))*orderSS
+	if fresh := p.rt.Texture.Width != w || p.rt.Texture.Height != h; !fresh && slices.Equal(p.has, p.want) {
+		return
+	} else if fresh {
+		if p.rt.ID != 0 {
+			rl.UnloadRenderTexture(p.rt)
+		}
+		p.rt = rl.LoadRenderTexture(w, h)
+		rl.SetTextureFilter(p.rt.Texture, rl.FilterBilinear)
+	}
+	p.has = append(p.has[:0], p.want...)
+	rl.BeginTextureMode(p.rt)
+	rl.ClearBackground(rl.Blank)
+	// The texture gets colors that are mixed already, so that it looks the same on
+	// the plates as the shapes themselves.
+	rl.SetBlendFactorsSeparate(rl.SrcAlpha, rl.OneMinusSrcAlpha, rl.One, rl.OneMinusSrcAlpha, rl.FuncAdd, rl.FuncAdd)
+	rl.BeginBlendMode(rl.BlendCustomSeparate)
+	rl.PushMatrix()
+	rl.Scalef(orderSS, orderSS, 1)
+	for _, o := range p.has {
+		drawOrderPic(o.pic, rl.NewVector2(o.at.X, o.at.Y+o.drop), o.size, rl.NewColor(0, 0, 0, 150))
+		drawOrderPic(o.pic, o.at, o.size, o.col)
+	}
+	rl.DrawRenderBatchActive()
+	rl.PopMatrix()
+	rl.EndBlendMode()
+	rl.EndTextureMode()
+}
+
+// drawOrderPlates draws the strip of order buttons beside the map: dark sockets, and a
+// plate for every order the selection can carry out. The armed order and switches that
+// are on are lit. The tooltip has the name and the key. The pictures come after it
+// (drawOrderPics).
+func (a *App) drawOrderPlates() {
 	in := &a.input
 	mouse := mousePt()
-	for i, r := range orderRects(orderCols*orderRows, a.mini.box) {
+	for i, r := range a.orderSlots() {
 		if i >= len(in.cmdRows) {
 			drawPlate(plateSpec{kind: plateWell, shape: shapeRound, w: int32(r.Max.X - r.Min.X), h: int32(r.Max.Y - r.Min.Y),
 				cut: float32(px(6)), top: [3]uint8{16, 21, 28}, lo: [3]uint8{30, 37, 46}}, float32(r.Min.X), float32(r.Min.Y), rl.NewColor(255, 255, 255, 90))
 			continue
 		}
-		b := in.cmdButtons[i]
-		col := modeColor(b.mode)
-		if b.on {
-			col = selectColor
-		}
-		p := paintDark
-		switch {
-		case b.on || b.mode != modeNone && in.mode() == b.mode:
-			p, col = paintHot, rl.White
-		case r.contains(mouse):
-			p = paintSteel
-		}
 		if r.contains(mouse) {
+			b := in.cmdButtons[i]
 			touch(r)
 			name := b.label
 			if k := buttonHotkey(b, a.keys); k != "" {
@@ -43,11 +132,19 @@ func (a *App) drawOrders() {
 			}
 			a.cornerTip(tipContent{Title: name, Desc: orderTip(b)}, r)
 		}
+		p, _ := orderPaint(in.cmdButtons[i], r, in.mode(), mouse)
 		armorPlate(r, shapeCut, p, 7, 4, rl.White)
-		c := rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2)
-		size := float32(r.Max.X-r.Min.X) * 0.27
-		drawOrderPic(b.pic, rl.NewVector2(c.X, c.Y+max(1, float32(1.5*hudK))), size, rl.NewColor(0, 0, 0, 150))
-		drawOrderPic(b.pic, c, size, col)
+	}
+}
+
+// drawOrderPics draws the pictures on the plates. Its colors are mixed already
+// (BlendAlphaPremultiply).
+func (a *App) drawOrderPics() {
+	p := &a.orderPics
+	if t := p.rt.Texture; t.ID != 0 && len(p.want) > 0 {
+		from := a.orderSlots()[0].Min
+		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
+			rl.NewRectangle(float32(from.X), float32(from.Y), float32(t.Width)/orderSS, float32(t.Height)/orderSS), rl.Vector2{}, 0, rl.White)
 	}
 }
 

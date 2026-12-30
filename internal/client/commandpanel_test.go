@@ -54,6 +54,36 @@ func TestCornerLayout(t *testing.T) {
 	}
 }
 
+// The order buttons' pictures are drawn again only when one of them looks different:
+// not in every frame, and not for a mouse that moves over them.
+func TestOrderPicturesKept(t *testing.T) {
+	defer func(k float64) { hudK = k }(hudK)
+	hudK = hudScaleFor(1280, 800)
+	m := mapRect(1280, 800)
+	slots, buttons := orderRects(orderCols*orderRows, m), slices.Clone(commandButtons)
+	away, on := screenPt{10, 10}, screenPt{slots[1].Min.X + 5, slots[1].Min.Y + 5}
+	was := orderPictures(nil, buttons, slots, modeNone, away)
+	if len(was) != len(buttons) {
+		t.Fatalf("%d pictures for %d buttons", len(was), len(buttons))
+	}
+	if !slices.Equal(was, orderPictures(nil, buttons, slots, modeNone, on)) {
+		t.Error("the mouse on a button changes its picture")
+	}
+	if moved := orderRects(orderCols*orderRows, mapRect(1400, 800)); !slices.Equal(was, orderPictures(nil, buttons, moved, modeNone, away)) {
+		t.Error("the same pictures elsewhere on the screen are others")
+	}
+	if slices.Equal(was, orderPictures(nil, buttons, slots, modeAttack, away)) {
+		t.Error("an armed order's picture isn't lit")
+	}
+	buttons[len(buttons)-1].on = true
+	if slices.Equal(was, orderPictures(nil, buttons, slots, modeNone, away)) {
+		t.Error("the picture of a switch that is on isn't lit")
+	}
+	if slices.Equal(was, orderPictures(nil, buttons[:3], slots, modeNone, away)) {
+		t.Error("fewer orders have the same pictures")
+	}
+}
+
 // The tooltips show each button's current binding.
 func TestCommandButtonHotkeys(t *testing.T) {
 	keys := DefaultActionMap()
