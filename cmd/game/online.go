@@ -40,12 +40,14 @@ func onlineConfig(st client.GameSetup) sim.Config {
 // income.
 func withSlots(cfg sim.Config, st client.GameSetup, players []netplay.Player) sim.Config {
 	cfg.Teams, cfg.Income = make([]uint8, len(players)), make([]float64, len(players))
+	cfg.Styles, cfg.FirstAttacks = make([]uint8, len(players)), make([]uint64, len(players))
 	for i, p := range players {
 		cfg.Income[i] = 1
 		if p.Slot >= 0 && p.Slot < len(st.Teams) {
 			cfg.Teams[i] = st.Teams[p.Slot]
 			if p.AI {
 				cfg.Income[i] = st.IncomeOf(p.Slot)
+				cfg.Styles[i], cfg.FirstAttacks[i] = st.StyleOf(p.Slot), st.FirstAttackOf(p.Slot)
 			}
 		}
 	}

@@ -35,6 +35,8 @@ type Config struct {
 	Players       int       // number of players (IDs 1..Players)
 	Teams         []uint8   // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
 	Income        []float64 // what the players' metal and energy makers make, times the usual, in ID order; nil = 1 for all
+	Styles        []uint8   // for whoever makes the computer players (ai.Player.Playing), the world does nothing with it: how each plays, an ai.Style, in ID order; nil = 0 for all
+	FirstAttacks  []uint64  // the same: the tick before which each doesn't attack; nil = 0 for all
 	StartMetal    float64   // metal each player starts with (MN-2), also above the storage capacity; 0 = full storage
 
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
@@ -253,6 +255,7 @@ func (cfg Config) clone() Config {
 	}
 	cfg.Moons = slices.Clone(cfg.Moons)
 	cfg.Teams, cfg.Income = slices.Clone(cfg.Teams), slices.Clone(cfg.Income)
+	cfg.Styles, cfg.FirstAttacks = slices.Clone(cfg.Styles), slices.Clone(cfg.FirstAttacks)
 	return cfg
 }
 
