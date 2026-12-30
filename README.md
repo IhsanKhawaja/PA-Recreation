@@ -140,7 +140,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Ctrl or Command + click or letter, with factories selected | That unit is next, and doesn't go round when the queue repeats |
 | W, or the Repeat button, with factories selected | Repeat: what a factory finishes goes to the back of its queue again, until it is switched off |
 | Ctrl or Command + 1 to 0 | Save the selected units and buildings as that group. Who dies drops out of it. On a Mac use Command: macOS keeps Control + number for its desktops |
-| Shift + 1 to 0 | Add the selection to that group |
+| Ctrl + Shift + 1 to 0 | Add the selection to that group (Control on a Mac too, where Command + Shift + 3 to 5 take screenshots; Windows may keep Ctrl + Shift + 0 for switching languages) |
 | 1 to 0 | Select that group. Twice in a row: the camera goes there too, to where most of it is |
 | F | Select the idle fabricators on the screen, whatever is selected. With none there: all of them, and the camera goes to the first |
 | Tab, with units of several kinds selected | Go on to the next kind: its picture lights up, and its build menu or factory panel opens. Shift + Tab goes back |
@@ -149,7 +149,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Alt + C (Option on a Mac) | Select your commander; once more goes there |
 | Shift + F1, F2 | Select all factories, or the idle ones |
 | Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
-| Shift + Alt + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
+| Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |
 | F1 | Camera back to your commander, north up, as at the start of a match. MacBooks need fn + F1 unless the F keys are set to be F keys |
 | Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and F1 or a saved spot brings it back |

@@ -1263,7 +1263,7 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
     The speed test times it as "map".
 - **Order buttons** (`commandpanel.go`, `commandpaneldraw.go`, `ordericons.go`): two columns of five beside the map, drawn from lines and
   shapes. Their names and keys are in the tooltip, and the line under the selection names keys as well.
-- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) Shift adds to it) and camera spots (Shift + Alt
+- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
   saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
   hear of them, and `swapGame` and `restart` clear them.
 - **An armed order given with Shift** stays armed until Shift comes up (`inputState.orderGiven`, `shiftUp`).
