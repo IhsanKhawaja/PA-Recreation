@@ -190,6 +190,16 @@ func (m *Mesh) graph(layer protocol.Layer) *layerGraph {
 	return nil
 }
 
+// Clear reports whether a unit of layer can go straight from cell a to cell b, buildings aside.
+func (m *Mesh) Clear(layer protocol.Layer, a, b int32) bool {
+	g := m.graph(layer)
+	if g == nil {
+		return true
+	}
+	open := layerGraph{passable: g.passable}
+	return m.lineOfSight(&open, a, b)
+}
+
 // NumCells returns the number of cells.
 func (m *Mesh) NumCells() int { return len(m.cells) }
 
