@@ -760,7 +760,9 @@ func (a *App) drawSky(alpha float64) {
 
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
+	a.perf.lap(perfRest)
 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
+	a.perf.lap(perfMap)
 	rl.ClearBackground(rl.NewColor(6, 8, 16, 255))
 
 	cam := a.camera3D()
