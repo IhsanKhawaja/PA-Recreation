@@ -26,6 +26,9 @@ type OrbitCamera struct {
 	// way to Tilt: halfway between the body's air and orbital layers
 	// (tiltFarDist). 0 = MaxDist, as in CAM5.
 	TiltFar float64
+
+	head heading // camheading.go
+	edge float64 // for how long the cursor has been at the window's edge, seconds
 }
 
 // Tilt (CAM2): at 0 the camera looks straight down at the ground under the
@@ -188,13 +191,13 @@ func edgeDirs(mouse screenPt, w, h float64) (dx, dy int) {
 // is the body's radius, so that orbit speed slows when the camera is close to
 // the surface.
 func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64) {
-	left, right, up, down := in.left, in.right, in.up, in.down
+	speed := keySpeed * c.altitude(radius) / radius
+	c.steer(in.left, in.right, in.up, in.down, speed*in.rotate*dt)
+	dx, dy := 0, 0
 	if in.mouse && in.edgePan && rl.IsWindowFocused() {
-		dx, dy := edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
-		left, right = left || dx < 0, right || dx > 0
-		up, down = up || dy < 0, down || dy > 0
+		dx, dy = edgeDirs(mousePt(), float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
 	}
-	c.steer(left, right, up, down, 1.2*c.altitude(radius)/radius*in.rotate*dt)
+	c.edgePan(dx, dy, speed, in.rotate, dt)
 	if in.mouse {
 		wheel = float64(rl.GetMouseWheelMove())
 	}
@@ -204,6 +207,25 @@ func (c *OrbitCamera) Update(dt, radius float64, in camControls) (wheel float64)
 	return wheel
 }
 
+// How fast the view moves, over ground as wide as the camera is high.
+const (
+	keySpeed  = 1.2  // a second with the keys
+	edgeShare = 0.5  // of that at the window's edge, where the cursor also gets by accident
+	edgeMost  = 0.5  // radians a second at most there: from far out the whole planet would whirl past
+	edgeRamp  = 0.35 // seconds until it is that fast
+)
+
+// edgePan moves the view for a cursor at the window's edge (edgeDirs).
+func (c *OrbitCamera) edgePan(dx, dy int, speed, rotate, dt float64) {
+	if dx == 0 && dy == 0 {
+		c.edge = 0
+		return
+	}
+	c.edge += dt
+	ang := math.Min(speed*edgeShare, edgeMost) * math.Min(1, c.edge/edgeRamp) * rotate * dt
+	c.steer(dx < 0, dx > 0, dy < 0, dy > 0, ang)
+}
+
 // altitude is what speeds go by: the ground moves at a similar screen speed at
 // every zoom.
 func (c *OrbitCamera) altitude(radius float64) float64 { return math.Max(c.Dist-radius, radius*0.05) }
@@ -211,18 +233,23 @@ func (c *OrbitCamera) altitude(radius float64) float64 { return math.Max(c.Dist-
 // steer moves the view by ang radians: right is toward what is on the right of
 // the screen, up toward what is at the top.
 func (c *OrbitCamera) steer(left, right, up, down bool, ang float64) {
-	if left {
-		c.Orbit(ang, 0)
+	if !left && !right && !up && !down {
+		return
 	}
-	if right {
-		c.Orbit(-ang, 0)
-	}
-	if up {
-		c.Orbit(0, ang)
-	}
-	if down {
-		c.Orbit(0, -ang)
-	}
+	c.steady(func() {
+		if left {
+			c.Orbit(ang, 0)
+		}
+		if right {
+			c.Orbit(-ang, 0)
+		}
+		if up {
+			c.Orbit(0, ang)
+		}
+		if down {
+			c.Orbit(0, -ang)
+		}
+	})
 }
 
 // zoomBy zooms by a fraction of the altitude, so it feels the same near and far.
@@ -242,7 +269,7 @@ func (c *OrbitCamera) zoomToward(wheel, radius float64, at mathx.Vec3) {
 	}
 	from, to := mvec(c.Dir), at.Norm()
 	if axis := from.Cross(to); axis.Len() > 1e-7 {
-		c.Rotate(vec(axis.Norm()), from.AngleTo(to)*(1-(c.Dist-radius)/high))
+		c.steady(func() { c.Rotate(vec(axis.Norm()), from.AngleTo(to)*(1-(c.Dist-radius)/high)) })
 	}
 }
 

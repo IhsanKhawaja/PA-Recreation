@@ -133,6 +133,10 @@ func (a *App) drawSelectionPanel() {
 	armorPlate(tray, shapeTray, paintSteel, 26, 14, backPlate)
 	mouse := mousePt()
 	hover := hitRow(in.selRows, mouse)
+	lit := -1 // whose panel is open, once there is a choice
+	if len(in.selGroups) > 1 {
+		lit = in.shownKind()
+	}
 	in.selHealth = groupHealth(in.selGroups, a.curr.Units, in.selHealth)
 	for i, g := range in.selGroups {
 		if i >= len(in.selRows) {
@@ -143,7 +147,7 @@ func (a *App) drawSelectionPanel() {
 		if i == hover {
 			touch(r)
 		}
-		armorWell(r, i == hover)
+		armorWell(r, i == hover || i == lit)
 		size := math.Min(h-px(10), w)
 		left := r.Min.X + px(6)
 		if w < size+px(60) { // the count is over the picture
@@ -162,7 +166,11 @@ func (a *App) drawSelectionPanel() {
 	stamp(faceBody, in.help, sw/2, sh-px(14), 20, armorDim, alignMid)
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
-		extra := fmt.Sprintf("x%d selected. Click: select only. Shift/right-click: deselect.", len(g.ids))
+		does := "select only"
+		if len(in.selGroups) == 1 {
+			does = "go there"
+		}
+		extra := fmt.Sprintf("x%d selected. Click: %s. Shift/right-click: deselect.", len(g.ids), does)
 		a.drawTooltip(tooltipFor(a.tipInfo(g.def), 0), extra, in.selRows[hover])
 	}
 }
