@@ -70,6 +70,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Titans.** Advanced builders put them together on the spot: the Colossus on six legs, whose stomps flatten what
   stands near it, the Behemoth, a rolling fortress, and the Thunderhead, which strikes with lightning from the air.
   An orbital fabricator puts together the Corona: what walks into a teleporter linked with it comes out on the ground below it.
+  The last one, the Worldbreaker, ends a planet: everybody sees it being built and has three minutes to stop it, then the planet
+  breaks apart with all that is on it.
 - **The big guns.** Siege Cannons reach a third of the planet, with radar to aim by. The Doomsday Silo builds ICBMs for its
   own planet and IPBMs for the others, and the Aegis Battery shoots them down.
 - **Under water.** Submarines hunt ships and shell coasts. Only torpedoes hit them, and only ships and torpedo launchers find them.

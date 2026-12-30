@@ -38,3 +38,8 @@ delete the row. Agents: add a row whenever you guess a number.
 | What makes an army that is announced | 15 armed units within 130 of each other, 320 or nearer to a building or the commander; news again at 1.6 times as many, or after a minute | Neither game says it; both only tell of attacks that have begun | In game |
 | When an armed satellite is announced | once it is 90 or less short of having something of yours in range, at most every 30 s | As above | In game |
 | Time before the end panel | 4 s | Mine: the explosion and its shockwave are over by then | In game |
+| Worldbreaker: energy while it charges | none | palobby lists none, and no post says | https://palobby.com/units/unit/titan_structure |
+| Worldbreaker: what happens to satellites over the planet | they are gone too | Posts on Titans say everything there dies, none names orbit | In game |
+| Worldbreaker: ships on their way there | turn to the planet it circled, or to the closest one left | No source; it seemed unfair to lose them | In game |
+| Worldbreaker: the last 5 seconds can't be stopped | from the bomb's fall to the end | Ours, so that the end can be seen coming | In game |
+| Worldbreaker: when a computer opponent builds one | after 20 minutes, with 130 metal a second (80 after 30 minutes), only on another planet | Ours: "rarely" | In game |

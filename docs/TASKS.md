@@ -834,7 +834,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     fabricators, factories, radars, jammers and teleporters off and on; A and a drag clears a circle.
   - [x] **TT-9: mines, the Slinger and the Unit Cannon** 🔒👁 (`ProjectileState.Cargo`, `UnitState.Held`, `RallyBody`; `docs/PA_UNITS.md`,
     "Mines and thrown units").
-    - [ ] Follow-up (TT-9): the computer opponents build none of the three, and walk into mines.
+    - [ ] Follow-up (TT-9): the computer opponents walk into mines, and use the Unit Cannon only for a Worldbreaker's crew.
   - [x] **TT-13: the Aerie**, a carrier that launches drones 👁 (`Weapon.Throws` an aircraft, `Def.Lifetime`, `sim/carrier_test.go`).
     - [x] Follow-up (TT-13): the computer opponents build the Aerie (AI-10).
   - [x] **TT-12: submarines, torpedoes and sonar** 👁 (`Def.Sub`, `Weapon.Torpedo`, `Def.SonarRadius`, `sim/subs_test.go`).
@@ -843,7 +843,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (TT-11): Titans' commander and some bots walk on the sea floor, and its Piranha crosses shallows; ours don't.
   - [x] **TT-10: the Corona** 👁, Titans' orbital titan: a teleporter's far end that flies (`Unit.entrance`, `World.outFrom` in `sim/teleport.go`).
     - [x] Follow-up (TT-10): the computer opponents build the Corona (AI-10).
-    - [ ] Follow-up (TT-10): Titans' fifth, Ragnarok, destroys a planet and waits for Ihsan's word.
+    - [x] Follow-up (TT-10): Titans' fifth, Ragnarok, destroys a planet (below, the Worldbreaker).
   - [x] **TT-6: walls, jammers and four ground units** 👁. Rampart, Sentry Gun, Shroud Tower and Shroud (`Def.JamRadius`), Thresher, Reckoner
     and Adjutant (`docs/PA_UNITS.md`, "More on the ground"). The computer opponents build the Thresher.
   - [x] **TT-7: more aircraft, a repair barge and a missile bot** 👁. Stork (`Def.Carries`, like the orbital transport), Sunwing, Shrike, Harrier,
@@ -891,3 +891,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Finding your way, and learning from a match** (Ihsan, 2026-12-30, on the complaints that were left: "Solve all then give it a playtest").
   - [x] 👁 **North up by one key** (`client/north.go`), a compass on the small map and a button back to the commander. A turn, never a limit.
   - [x] 🔒👁 **Graphs after every match** (`sim/history.go`, `client/graphs.go`): income, army and losses of each player, for matches played, watched and gone on with.
+- **A last titan ends long standoffs** (Ihsan, 2026-12-30: "Solve all", on what players complain about).
+  - [x] 🔒👁 **The Worldbreaker** (`sim/planetbreak.go`, `Def.Breaks`): everybody sees it from the first second, and after 2:56 the planet and
+    all on it are gone. Network version 26.
+  - [x] 👁 **The end of a planet** (`lookgen/shatter.go`, `client/planetchunks.go`): cracks, a flash, 30 pieces that drift apart, rubble.
+  - [x] 👁 **Warnings, a countdown, the small map, the view and saved views** (`client/planetbreak.go`).
+  - [x] **The computer opponents** build it, rarely and late, on a planet where an enemy is dug in, and stop yours (`ai/breaker.go`).
+    `simbench -apart` and `-fort` play the matches that had no end.
+  - [ ] Follow-up: a commander whose planet is about to break doesn't leave it, as a computer opponent.
