@@ -84,5 +84,5 @@ func (a *App) died(u *protocol.UnitState, now protocol.Snapshot) bool {
 	if u.Built < 1 && u.Health > 0.5*u.MaxHealth*u.Built {
 		return false
 	}
-	return !a.fogHidden(u.Body, u.Pos, u.Owner) && !leftWhole(u, now.Units, a.catalog)
+	return !bodyGone(now, u.Body) && !a.fogHidden(u.Body, u.Pos, u.Owner) && !leftWhole(u, now.Units, a.catalog)
 }

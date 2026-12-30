@@ -189,6 +189,7 @@ type App struct {
 	planets    []*planetMesh
 	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
 	rough      *roughShader  // planetchunks.go
+	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
 	cam        OrbitCamera
 	sys        systemCam       // free system camera (CAM1, systemcam.go)
 	pull       planetGrab      // middle-drag over a planet (camdrag.go)
@@ -930,6 +931,7 @@ func (a *App) draw(alpha float64) {
 	a.drawArrival()             // hudraw.go: the menu's light fades
 	zoomed(a.drawDeleteDialog)  // deletedialog.go
 	a.drawAlerts()              // alertsdraw.go (AL1)
+	a.drawBreakLines()          // planetbreak.go
 	a.drawMarkNote()            // bookmarks.go
 	zoomed(a.drawLandingBanner) // landingdraw.go (G12)
 	a.drawHelpLine()            // helpline.go

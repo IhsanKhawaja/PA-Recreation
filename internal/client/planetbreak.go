@@ -1,8 +1,12 @@
 package client
 
 import (
+	"fmt"
 	"math"
 	"slices"
+	"strings"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -101,7 +105,11 @@ func (a *App) followBreaks(frame, alpha float64) {
 	}
 	for _, x := range a.broken {
 		x.upload(a.exactTiming())
+		if x.ends != 0 {
+			a.watchBreak(x, a.sinceBreak(x, alpha), frame)
+		}
 	}
+	a.jolt = a.shake(alpha)
 }
 
 // burst lets off what comes with the break.
@@ -145,5 +153,287 @@ func (a *App) mendPlanets() {
 	a.unloadPlanets()
 	for _, td := range a.terrain {
 		a.addPlanet(td)
+	}
+}
+
+// ---------------------------------------------------------------- the camera
+
+// Seconds around the break: the camera pulls back from pullFrom on, for pullTime, to show the
+// whole planet, and goes on to another one after sendOn.
+const (
+	pullFrom = -1.5
+	pullTime = 4.0
+	pullTo   = 3.5 // body radii
+	sendOn   = 9.0
+)
+
+// watchBreak looks after a camera that is on b, t seconds after it broke.
+func (a *App) watchBreak(b *brokenBody, t, frame float64) {
+	if a.focus != b.id || a.lookCam != nil {
+		return
+	}
+	if want := pullTo * b.radius; !a.sys.on && t > pullFrom && t < pullFrom+pullTime && a.cam.Dist < want {
+		a.cam.Dist += (want - a.cam.Dist) * (1 - math.Exp(-1.8*frame))
+	}
+	if t < sendOn || a.curr.GameOver || a.curr.Left() == 0 {
+		return
+	}
+	body, pos, ok := a.nextHome()
+	switch {
+	case a.sys.on:
+		a.setFocus(body)
+	case ok:
+		a.jumpTo(body, pos)
+	default:
+		a.setFocus(body)
+	}
+}
+
+// nextHome is the planet to look at when the one in view is gone: the commander's, else the
+// one with most of the player's own, else any. ok says that pos is a place to look at there.
+func (a *App) nextHome() (body protocol.BodyID, pos mathx.Vec3, ok bool) {
+	if u, there := findCommander(a.curr, localPlayer); there && u.Body != 0 && !bodyGone(a.curr, u.Body) {
+		return u.Body, u.Pos, true
+	}
+	best := 0
+	for i := range a.curr.Bodies {
+		b := &a.curr.Bodies[i]
+		if b.Gone(a.curr.Tick) {
+			continue
+		}
+		n, at := 1, mathx.Vec3{}
+		for j := range a.curr.Units {
+			if u := &a.curr.Units[j]; u.Owner == localPlayer && u.Body == b.ID {
+				n, at = n+1, u.Pos
+			}
+		}
+		if n > best {
+			best, body, pos, ok = n, b.ID, at, n > 1
+		}
+	}
+	return body, pos, ok
+}
+
+// shake is how the ground in view moves under the camera while its planet breaks, in world
+// units: hardly at first, most at the end, and then it dies away.
+func (a *App) shake(alpha float64) mathx.Vec3 {
+	for _, b := range a.broken {
+		if b.id != a.focus || b.ends == 0 || a.sys.on {
+			continue
+		}
+		t := a.sinceBreak(b, alpha)
+		k := 0.0
+		if t > -bombSeconds && t < 0 {
+			k = math.Pow(1+t/bombSeconds, 2)
+		} else if t >= 0 {
+			k = 2 * math.Exp(-1.6*t)
+		}
+		if k < 0.01 {
+			continue
+		}
+		k *= 0.0035 * math.Max(a.cam.Dist-0.9*b.radius, 20)
+		at := func(hz, off float64) float64 {
+			return k * (math.Sin(2*math.Pi*hz*t+off) + 0.6*math.Sin(2*math.Pi*1.7*hz*t+2.1*off))
+		}
+		return mathx.V3(at(5.1, 0.3), at(6.3, 1.9), at(4.4, 4.1))
+	}
+	return mathx.Vec3{}
+}
+
+// ---------------------------------------------------------------- the news
+
+// clock is ticks as minutes and seconds, rounded up.
+func breakClock(ticks int) string { return clockText(uint64((ticks+breakTicks-1)/breakTicks) * 20) }
+
+// breakerOwner is how a line begins that is about a Worldbreaker of owner's.
+func breakerOwner(owner, me protocol.PlayerID) string {
+	switch {
+	case owner == me:
+		return "Your Worldbreaker"
+	case hostile(owner, me):
+		return "Enemy Worldbreaker"
+	}
+	return "Allied Worldbreaker"
+}
+
+// breakers raises what everybody hears of the Worldbreakers: they are seen from everywhere,
+// but only by those who look.
+func (t *alertTracker) breakers(prev, curr *protocol.Snapshot, me protocol.PlayerID, catalog map[protocol.DefID]protocol.DefInfo, raise func(alertKind, string, protocol.UnitState)) {
+	for i := range curr.Units {
+		u := &curr.Units[i]
+		if catalog[u.Def].Breaks <= 0 {
+			continue
+		}
+		if t.seenDefs != nil {
+			t.seenDefs[u.Def] = true // more than "sighted"
+		}
+		k, ok := findUnit(prev.Units, u.ID)
+		who, on := breakerOwner(u.Owner, me), bodyLabel(u.Body, *curr)
+		was := protocol.UnitState{}
+		if ok {
+			was = prev.Units[k]
+		}
+		fell := func(seconds int) bool { return was.Breaks > seconds*breakTicks && u.Breaks <= seconds*breakTicks }
+		switch {
+		case !ok && u.Built < 1 && u.Owner != me:
+			raise(alertBreaker, who+", being built on "+on, *u)
+		case was.Built < 0.5 && u.Built >= 0.5 && u.Built < 1 && u.Owner != me:
+			raise(alertBreaker, who+", half built on "+on, *u)
+		case was.Built < 1 && u.Built >= 1:
+			raise(alertBreaker, fmt.Sprintf("%s, breaks %s apart in %s", who, on, breakClock(u.Breaks)), *u)
+		case fell(60):
+			raise(alertBreaker, fmt.Sprintf("%s, one minute until %s breaks apart", who, on), *u)
+		}
+	}
+	for i := range prev.Units {
+		u := &prev.Units[i]
+		if catalog[u.Def].Breaks <= 0 || bodyGone(*curr, u.Body) {
+			continue
+		}
+		if _, ok := findUnit(curr.Units, u.ID); !ok {
+			on := bodyLabel(u.Body, *curr)
+			if b, _ := findBody(*curr, u.Body); b.Ends == 0 {
+				raise(alertBreaker, breakerOwner(u.Owner, me)+", destroyed: "+on+" is safe", protocol.UnitState{Body: u.Body, Pos: u.Pos})
+			}
+		}
+	}
+	for i := range curr.Bodies {
+		b := &curr.Bodies[i]
+		was, ok := findBody(*prev, b.ID)
+		if !ok || b.Ends == 0 {
+			continue
+		}
+		on := bodyLabel(b.ID, *curr)
+		on = strings.ToUpper(on[:1]) + on[1:]
+		if was.Ends == 0 {
+			raise(alertBreaker, on+" breaks apart now", protocol.UnitState{Body: b.ID, Pos: breakSite(prev, b.ID)})
+		}
+		if b.Gone(curr.Tick) && !was.Gone(prev.Tick) {
+			raise(alertBreaker, on+" is gone", protocol.UnitState{})
+			t.past = slices.DeleteFunc(t.past, func(a alert) bool { return a.Body == b.ID })
+			for j := range t.active {
+				if t.active[j].Body == b.ID {
+					t.active[j].Body, t.active[j].Unit = 0, 0
+				}
+			}
+			t.look, t.looked = 0, 0
+		}
+	}
+}
+
+// breakSite is where the Worldbreaker on body id stands in s.
+func breakSite(s *protocol.Snapshot, id protocol.BodyID) mathx.Vec3 {
+	for i := range s.Units {
+		if u := &s.Units[i]; u.Breaks > 0 && u.Body == id {
+			return u.Pos
+		}
+	}
+	return mathx.V3(0, 1, 0)
+}
+
+// breakLine is what the plate at the top says of the Worldbreaker u, and how far along it is,
+// 0..1; urgent once nothing but its destruction stops it.
+func breakLine(s *protocol.Snapshot, u *protocol.UnitState, d protocol.DefInfo, me protocol.PlayerID) (text string, done float64, urgent bool) {
+	on := bodyLabel(u.Body, *s)
+	if u.Built < 1 {
+		return fmt.Sprintf("%s on %s: %.0f%% built", breakerOwner(u.Owner, me), on, math.Floor(100*u.Built)), u.Built, false
+	}
+	on = strings.ToUpper(on[:1]) + on[1:]
+	total := d.Breaks + bombSeconds
+	return fmt.Sprintf("%s breaks apart in %s", on, breakClock(u.Breaks)), mathx.Clamp(1-float64(u.Breaks)/breakTicks/total, 0, 1), true
+}
+
+// drawBreakLines draws a plate for each Worldbreaker, at the top of the screen for as long as
+// it stands: a click goes there. It must come after drawAlerts, whose boxes it adds to.
+func (a *App) drawBreakLines() {
+	if a.curr.Landing.On || a.curr.GameOver && a.overShown() {
+		return
+	}
+	y := px(170)
+	n := 0
+	for i := range a.curr.Units {
+		u := &a.curr.Units[i]
+		d := a.catalog[u.Def]
+		if d.Breaks <= 0 || u.Body == 0 || n == 3 {
+			continue
+		}
+		n++
+		text, done, urgent := breakLine(&a.curr, u, d, localPlayer)
+		size := armorSize(26)
+		w := math.Round(float64(faceWidth(faceBold, text, size)) + px(64))
+		r := boxAt(math.Round((float64(rl.GetScreenWidth())-w)/2), y, w, px(46))
+		p, col := paintDark, armorWarn
+		if r.contains(mousePt()) {
+			p = paintSteel
+			touch(boxAt(300, float64(200*n), 0, 0))
+		}
+		if urgent {
+			col = mixColor(alertColor[alertBreaker], rl.White, 0.25)
+			if u.Breaks < 30*breakTicks {
+				col = mixColor(col, rl.White, 0.35+0.35*math.Sin(float64(a.curr.Tick)*0.6))
+			}
+		}
+		armorPlate(r, shapeCut, p, 12, 10, rl.White)
+		bar := boxAt(r.Min.X+px(16), r.Max.Y-px(9), (w-px(32))*done, px(3))
+		rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X+px(16)), float32(bar.Min.Y), float32(w-px(32)), float32(px(3))), rl.NewColor(255, 255, 255, 28))
+		rl.DrawRectangleRec(rl.NewRectangle(float32(bar.Min.X), float32(bar.Min.Y), float32(bar.Max.X-bar.Min.X), float32(px(3))), col)
+		textMid(faceBold, text, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*52/100, size, col)
+		a.alertBoxes = append(a.alertBoxes, alertBox{r, alert{Kind: alertBreaker, Body: u.Body, Pos: u.Pos, Unit: u.ID}})
+		y += px(52)
+	}
+}
+
+// brokeWith is the planet whose end decided a match that was over at tick, "" if it was
+// something else.
+func brokeWith(s *protocol.Snapshot, tick uint64) string {
+	for i := range s.Bodies {
+		if b := &s.Bodies[i]; b.Ends != 0 && tick >= b.Ends && tick <= b.Ends+2 {
+			on := bodyLabel(b.ID, *s)
+			return strings.ToUpper(on[:1]) + on[1:]
+		}
+	}
+	return ""
+}
+
+// breakHint is what a player is told who is about to place a Worldbreaker on body.
+func breakHint(s *protocol.Snapshot, body protocol.BodyID, me protocol.PlayerID) string {
+	text := "Destroys " + bodyLabel(body, *s)
+	if u, ok := findCommander(*s, me); ok && u.Body == body {
+		return text + ", with your commander on it"
+	}
+	return text
+}
+
+// rubble marks on the map what is left of a planet, and with a ring one that a Worldbreaker
+// stands on.
+func (d *mapDraw) rubble() {
+	for _, b := range d.mini.bodies {
+		r := float32(d.size(b))
+		if b.id == 0 || r < 3 {
+			continue
+		}
+		c := d.at(b.at)
+		if b.gone {
+			for i := range int32(11) {
+				s, k := math.Sincos(float64(i)*2.4 + 0.6)
+				far := float64(r) * (0.25 + 0.75*hash1(i, 21))
+				p := rl.NewVector2(c.X+float32(k*far), c.Y+float32(s*far*0.8))
+				rl.DrawPoly(p, 5, r*float32(0.08+0.13*hash1(i, 22)), float32(i*37), rl.NewColor(112, 98, 88, 255))
+			}
+			continue
+		}
+		for i := range d.curr.Units {
+			u := &d.curr.Units[i]
+			if u.Body != b.id || d.catalog[u.Def].Breaks <= 0 {
+				continue
+			}
+			beat, col := 0.5+0.5*math.Sin(rl.GetTime()*3), armorWarn
+			if u.Built >= 1 {
+				beat, col = 0.5+0.5*math.Sin(rl.GetTime()*7), alertColor[alertBreaker]
+			}
+			out := r + float32(2.5+2.5*beat)*d.s
+			rl.DrawRing(c, out, out+2.2*d.s, 0, 360, 48, rl.Fade(col, float32(0.55+0.45*beat)))
+			break
+		}
 	}
 }

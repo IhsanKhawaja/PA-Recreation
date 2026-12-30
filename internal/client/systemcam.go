@@ -182,6 +182,9 @@ func bodyWithin(eye mathx.Vec3, bodies []zoomBody, reach float64) (protocol.Body
 func (a *App) zoomBodies(alpha float64) []zoomBody {
 	out := make([]zoomBody, 0, len(a.curr.Bodies))
 	for _, b := range a.curr.Bodies {
+		if b.Gone(a.curr.Tick) {
+			continue
+		}
 		out = append(out, zoomBody{b.ID, a.bodyPos(b.ID, alpha), b.Radius})
 	}
 	return out
@@ -194,6 +197,9 @@ func (a *App) camera3D() rl.Camera3D {
 		return *a.lookCam
 	}
 	c := a.overGround(a.cam.Camera3D())
+	if a.jolt != (mathx.Vec3{}) { // planetbreak.go
+		c.Position, c.Target = rl.Vector3Add(c.Position, vec(a.jolt)), rl.Vector3Add(c.Target, vec(a.jolt.Scale(0.6)))
+	}
 	if sw, sh := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight()); a.menu.top() == mmDesign {
 		c = besidePanel(c, designPanelRight*float32(zoomFor(float64(sw), float64(sh))), sw, sh) // designerdraw.go
 	} else if a.menuOn() {

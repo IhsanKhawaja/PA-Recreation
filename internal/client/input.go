@@ -233,7 +233,7 @@ func (a *App) handleInput(alpha float64) {
 	}
 
 	in.roles = selectionRolesOf(in.sel, a.curr.Units, a.catalog, in.kind)
-	if len(a.curr.Bodies) < 2 { // nowhere to send an IPBM
+	if a.curr.Left() < 2 { // nowhere to send an IPBM
 		in.roles.factoryMenu = slices.DeleteFunc(in.roles.factoryMenu, func(d protocol.DefInfo) bool { return d.Interplanetary })
 	}
 	in.tab = activeTab(in.roles.tabs, in.kind)
@@ -620,6 +620,9 @@ func (a *App) drawSelectionOverlay() {
 			a.idle.covered = true
 			shadowText(faceBody, t, int32(px(18)), int32(infoLine(2)), lineSize(16), selectColor)
 		}
+	}
+	if a.catalog[a.input.placing].Breaks > 0 && a.hover.ok { // planetbreak.go
+		a.cursorText(breakHint(&a.curr, a.hover.planet.body, localPlayer), screenPt{mouse.X, mouse.Y + float64(lineSize(16)) + 2}, armorWarn)
 	}
 	if !a.input.hintsAtCursor(a.mini.over) {
 		return
