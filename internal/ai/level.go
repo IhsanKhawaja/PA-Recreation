@@ -28,6 +28,7 @@ const (
 	// no more factories. ...
 	easyArmy      = 1500.0 // metal
 	easyArmyMore  = 150.0
+	easyArmyLate  = 1000.0 // ... and by this much more from easyLate on
 	easyFrom      = 5 * 1200
 	easyFactories = 3
 
@@ -76,7 +77,11 @@ func (p *Player) full() bool {
 	for i := range p.army {
 		m += defs.Get(p.army[i].def).Cost.Metal
 	}
-	return m >= easyArmy+float64(easyArmyMore*float64(max(p.tick, easyFrom)-easyFrom)/1200)
+	most := easyArmy + float64(easyArmyMore*float64(max(p.tick, easyFrom)-easyFrom)/1200)
+	if p.tick > easyLate { // it has to end some day
+		most += float64(easyArmyLate * float64(p.tick-easyLate) / 1200)
+	}
+	return m >= most
 }
 
 // simple reports whether p does without satellites and everything advanced, because it is
