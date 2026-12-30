@@ -129,7 +129,7 @@ func TestOutWithAnAlly(t *testing.T) {
 	}
 	a.curr = teamSnap(t, 900, [4]bool{false, false, true, false})
 	a.curr.GameOver, a.curr.Winner = true, 3
-	if b, _ := gameOverFor(a.curr, 1); b.title != "DEFEAT" || b.sub != "Your team lost its commanders - team 2 wins" {
+	if b, _ := gameOverFor(a.curr, 1); b.title != "DEFEAT" || b.sub != "Your team lost its commanders - team 2 wins after "+clockText(900) {
 		t.Errorf("both are out: %+v", b)
 	}
 }
