@@ -299,9 +299,9 @@ func (p *pupil) do(m move) {
 
 func (p *pupil) key(k int32, mod modKey) {
 	if k >= rl.KeyZero && k <= rl.KeyNine {
-		_, slot := markOf(k, mod == modCtrl, mod == modShift || mod == modShiftAlt, mod == modAlt || mod == modShiftAlt)
+		_, slot := markOf(k, mod == modCtrl, mod == modShift, mod == modAlt)
 		switch mod {
-		case modShiftAlt:
+		case modShift:
 			p.marks.spots[slot] = camSpot{saved: true, body: p.focus, system: p.system, dir: vec(p.dir), dist: p.dist}
 			p.run.tally.did[didSaveSpot]++
 		case modAlt:
@@ -382,7 +382,7 @@ func (p *pupil) odd() {
 	case 7:
 		p.system = true
 	case 8:
-		p.key(int32(rl.KeyOne)+int32(r.IntN(3)), modKey(r.IntN(5)))
+		p.key(int32(rl.KeyOne)+int32(r.IntN(3)), modKey(r.IntN(4)))
 	case 9:
 		if ro := p.roles(); len(ro.tabs) > 0 {
 			p.placing = p.cat[ro.tabs[0].def.ID].Builds[r.IntN(len(p.cat[ro.tabs[0].def.ID].Builds))]

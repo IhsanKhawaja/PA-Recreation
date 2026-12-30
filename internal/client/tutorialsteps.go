@@ -96,7 +96,7 @@ var lessons = []lesson{
 				why:  "Ten views can be saved, one on each number key. Save your base, the front, a moon.",
 				done: func(v *lessonView) bool { return v.did[didSaveSpot] > 0 },
 				next: func(v *lessonView) move {
-					return move{text: "Hold [Shift] and [Alt] and press [1].", do: gKey, key: keyOne, mod: modShiftAlt}
+					return move{text: "Hold [Shift] and press [1].", do: gKey, key: keyOne, mod: modShift}
 				}},
 			{title: "Jump back to it",
 				why:  "A saved view is one key away, even from another planet.",
@@ -104,7 +104,7 @@ var lessons = []lesson{
 				next: func(v *lessonView) move {
 					slot := v.savedSpot()
 					if slot < 0 {
-						return move{text: "Hold [Shift] and [Alt] and press [1] to save this view first.", do: gKey, key: keyOne, mod: modShiftAlt}
+						return move{text: "Hold [Shift] and press [1] to save this view first.", do: gKey, key: keyOne, mod: modShift}
 					}
 					if s := v.marks.spots[slot]; !v.system && s.body == v.focus && mvec(s.dir).AngleTo(v.dir) < 0.35 {
 						return move{text: "Turn the planet away from here first.", do: gPull}

@@ -1250,7 +1250,7 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   gets one green progress segment per factory producing it, side by side (T10, per-factory in T13,
   `factorypanel.go`). The header is three lines (name/count/queue/"N producing", queue controls, rally
   controls) on a panel background, clipped to the panel's width, so it never covers the 3D view.
-- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) Shift adds to it) and camera spots (Shift + Alt
+- **Number row** (`bookmarks.go`): unit groups (Ctrl or Cmd saves the selection, Ctrl + Shift adds to it, the number alone selects it, twice within 0.4 s goes to its biggest crowd, `thickOf`) and camera spots (Shift
   saves, Alt goes back; a spot holds the body, or that it is the system view). Client state only: neither the sim nor other players
   hear of them, and `swapGame` and `restart` clear them.
 - **An armed order given with Shift** stays armed until Shift comes up (`inputState.orderGiven`, `shiftUp`).

@@ -288,8 +288,8 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 		}
 		return append(out,
 			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0, twice: go there"},
-			settingItem{label: "Add to a unit group", kind: kindInfo, text: "Shift + 1 to 0"},
-			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + " + altName() + " + 1 to 0  /  " + altName() + " + 1 to 0"},
+			settingItem{label: "Add to a unit group", kind: kindInfo, text: "Ctrl + Shift + 1 to 0"},
+			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + 1 to 0  /  " + altName() + " + 1 to 0"},
 		)
 	case tabGameplay:
 		return []settingItem{

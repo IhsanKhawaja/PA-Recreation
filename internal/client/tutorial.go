@@ -90,7 +90,6 @@ const (
 	modShift
 	modCtrl
 	modAlt
-	modShiftAlt
 )
 
 // move is what to do next.
