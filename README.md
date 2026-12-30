@@ -83,6 +83,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Match setup:** 2 to 4 players, each a person or the computer, a planet of three sizes with up to three moons, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
+- **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
+  world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
 - **A solar system designer** (Play > Design) for up to six planets of nine types, from forest and ocean to volcanoes, metal worlds and gas giants.
   Choose what circles what, press New landscape until you like one, and shape it with sliders for mountains, ravines, craters, water, climate and metal.

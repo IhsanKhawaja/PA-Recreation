@@ -42,6 +42,8 @@ imports raylib, the client or the AI.
 | `internal/netplay` | Matches over the network: messages, the host's lobby and clock, a player's end (see Multiplayer). Knows `net.Conn` and `protocol`, not the sim. | protocol |
 | `internal/netmatch` | Plays a `netplay` match with the real sim and AI, and `Check`, which tells different versions of the game apart. | netplay, sim, ai, defs |
 | `internal/lessons` | The matches the tutorial is played in: a `sim.World` with something already on it and a script for the opponent. | sim, defs, protocol |
+| `internal/war` | The war for one player as plain data: its seven matches (`missions.go`), the upgrades, the levels, what is won so far and its file (`progress.go`). A match follows entirely from its `Plan`. | planetspec |
+| `internal/warmatch` | Makes a match of the war: a `sim.World` with who can build what (`Config.Tech`), what stands there at the start, and a script for holding out, marked buildings and the silo's clock. `cmd/warbench` plays them without a window. | war, sim, ai, defs, protocol |
 | `internal/meet` | The meeting point: join codes, introductions, and passing encrypted bytes on. Standard library only, with a small WebSocket of its own. | none |
 | `internal/nostr` | Short messages through public Nostr relays, several at once, with its own Schnorr signatures. `nostrtest` is a pretend relay. | meet (its WebSocket) |
 | `internal/connect` | A connection between two players' games, by join code (public relays, or a meeting point) or by address, always TLS 1.3. | nostr, meet, Pion (ice, sctp) |

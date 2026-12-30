@@ -342,6 +342,7 @@ type Player struct {
 	td          protocol.TerrainData
 	loc         *geo.Locator
 
+	locked  []protocol.DefID // what it can't build in this match (without.go)
 	started bool
 	base    mathx.Vec3 // direction of the commander at the first observation
 	near    []int32    // cells within baseRadius of base, sorted by distance (then index)
@@ -919,7 +920,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
 		{defs.MetalExtractor, true, spotRadius},
-		{defs.VehicleFactory, factories < minFactories && extractors >= h.landAt, 0},
+		{p.secondFactory(), factories < minFactories && extractors >= h.landAt, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
 		{launcher, noLauncher && (p.orbitReady() && (floating || h.orbitAt > 0 && p.tick >= h.orbitAt) || p.wantGuard()), 0},
@@ -990,6 +991,9 @@ func (p *Player) onFoot(pos mathx.Vec3) bool {
 // must also pass navalSite.
 func (p *Player) baseSite(def protocol.DefID) (mathx.Vec3, bool) {
 	d := defs.Get(def)
+	if p.barred(def) {
+		return mathx.Vec3{}, false
+	}
 	for _, c := range p.near {
 		dir := p.td.Cells[c]
 		if d.Layer == protocol.LayerNaval && !p.navalSite(c) {
@@ -1055,7 +1059,7 @@ func (p *Player) reservedNear(def protocol.DefID, dir mathx.Vec3, gap float64) b
 // body. It returns the snapped direction (an extractor is centered on its spot).
 func (p *Player) canPlace(def protocol.DefID, dir mathx.Vec3) (mathx.Vec3, bool) {
 	d := defs.Get(def)
-	if d == nil {
+	if d == nil || p.barred(def) {
 		return dir, false
 	}
 	pd := placement.Def{ID: d.ID, Structure: d.Kind == protocol.DefStructure, Radius: d.Radius,
@@ -1182,7 +1186,7 @@ func (p *Player) nextFactory() protocol.DefID {
 	if p.count(defs.BotFactory) < p.count(defs.VehicleFactory) {
 		return defs.BotFactory
 	}
-	return defs.VehicleFactory
+	return p.secondFactory()
 }
 
 // pick is the next combat unit among those a factory can make: each in turn,
@@ -1591,6 +1595,9 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 		t, ok := th.target(s.def)
 		if ok && s.guard && t.layer == protocol.LayerOrbital && p.fromBase(t.pos) > guardReach {
 			ok = false // not over the base: the others hunt it
+		}
+		if ok && p.quiet() && p.haveEnemy && dist(t.pos, p.enemyCmdr.pos) <= focusDist && p.fromBase(t.pos) > guardReach {
+			ok = false // a builder went too close to the enemy: no reason to begin before the time
 		}
 		switch {
 		case s.role == roleWave:

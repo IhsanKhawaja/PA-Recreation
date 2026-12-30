@@ -34,6 +34,7 @@ type Config struct {
 	MetalSpots    int       // number of metal spots on the home planet; with 3 or more players at least this many (minClusters)
 	Players       int       // number of players (IDs 1..Players)
 	Teams         []uint8   // the players' teams in ID order, 0 = none (teams.go); nil = everybody for themselves
+	Tech          []Tech    // what sets the players' units apart, in ID order (tech.go); nil = nothing
 	Income        []float64 // what the players' metal and energy makers make, times the usual, in ID order; nil = 1 for all
 	Styles        []uint8   // for whoever makes the computer players (ai.Player.Playing), the world does nothing with it: how each plays, an ai.Style, in ID order; nil = 0 for all
 	FirstAttacks  []uint64  // the same: the tick before which each doesn't attack; nil = 0 for all
@@ -119,7 +120,8 @@ type Player struct {
 	Lost      int               // units and structures of this player destroyed so far (stats)
 	Kills     int               // enemy units and structures this player destroyed (its hit was the lethal one; T15)
 
-	quit bool // gave up during the landing phase (gameover.go)
+	tech table // its own defs, nil = the usual ones (tech.go)
+	quit bool  // gave up during the landing phase (gameover.go)
 
 	Metal  econ.Account // flow economy, updated by updateEconomy (Lane B)
 	Energy econ.Account
@@ -227,6 +229,9 @@ func New(cfg Config) *World {
 		if teams != nil {
 			p.Team = teams[i-1]
 		}
+		if i <= len(cfg.Tech) {
+			p.tech = cfg.Tech[i-1].table()
+		}
 		w.Players = append(w.Players, p)
 		if i-1 < len(starts) {
 			c := w.SpawnUnit(defs.Get(defs.Commander), p.ID, 1, home.Cells[starts[i-1]])
@@ -259,6 +264,10 @@ func (cfg Config) clone() Config {
 	}
 	cfg.Moons = slices.Clone(cfg.Moons)
 	cfg.Teams, cfg.Income = slices.Clone(cfg.Teams), slices.Clone(cfg.Income)
+	cfg.Tech = slices.Clone(cfg.Tech)
+	for i := range cfg.Tech {
+		cfg.Tech[i] = cfg.Tech[i].clone()
+	}
 	cfg.Styles, cfg.FirstAttacks = slices.Clone(cfg.Styles), slices.Clone(cfg.FirstAttacks)
 	return cfg
 }

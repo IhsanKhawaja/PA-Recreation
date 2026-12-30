@@ -275,7 +275,7 @@ func (f *Unit) producing() *defs.Def {
 	if len(f.Queue) == 0 || f.off {
 		return nil
 	}
-	d := defs.Get(f.Queue[0])
+	d := f.tech.get(f.Queue[0])
 	if d == nil || (f.build.def == d.ID && f.build.progress >= 1) || d.Ammo && f.Ammo >= f.Def.Magazine {
 		return nil
 	}
@@ -356,7 +356,7 @@ func (w *World) updateConstruction() {
 // become turns the finished frame t into the titan it was built as: the same
 // entity (selections, groups and orders on it stay), now free to move.
 func (w *World) become(t *Unit) {
-	b, d := w.Body(t.Body), defs.Get(t.Def.Becomes)
+	b, d := w.Body(t.Body), t.tech.get(t.Def.Becomes)
 	for _, u := range w.Units { // done for builders still on their way, too: the site is free again, and they would start another
 		if u.Owner == t.Owner {
 			w.dropBuildOrders(u, t, b)
@@ -438,7 +438,7 @@ func (w *World) updateBuildOrder(u *Unit) {
 	if o := u.Orders[0]; o.Kind == OrderMove && len(u.Orders) > 1 {
 		next := u.Orders[1]
 		if (next.Kind == OrderBuild || next.Kind == OrderAssist) && next.Pos == o.Pos && next.Body == o.Body {
-			if d := defs.Get(next.Def); d != nil {
+			if d := u.tech.get(next.Def); d != nil {
 				taken := false
 				if next.Kind == OrderBuild && next.Target == 0 && w.tick == w.visTick { // the owner may see now what is there: no need to go on
 					_, _, fit := w.placement(u.Owner, d, next.Body, next.Pos)
@@ -479,7 +479,7 @@ func (w *World) updateBuildOrder(u *Unit) {
 		return
 	}
 	o := &u.Orders[0]
-	def := defs.Get(o.Def)
+	def := u.tech.get(o.Def)
 	if o.Target != 0 {
 		t := w.Unit(o.Target)
 		switch {
@@ -562,7 +562,7 @@ func (w *World) approach(u *Unit) {
 	u.build.from = d
 	u.build.tries++
 	mv := Order{Kind: OrderMove, Body: key.Body, Pos: key.Pos}
-	if def := defs.Get(key.Def); def != nil {
+	if def := u.tech.get(key.Def); def != nil {
 		mv.Within = within(u.Def.BuildRange + def.Radius)
 	}
 	u.Orders = slices.Insert(u.Orders, 0, mv)
@@ -615,7 +615,7 @@ func (w *World) updateFactory(f *Unit) {
 	if f.build.progress < 1 {
 		return
 	}
-	if d := defs.Get(f.build.def); d != nil && d.Ammo {
+	if d := f.tech.get(f.build.def); d != nil && d.Ammo {
 		f.load(d)
 	} else if d != nil && !w.spawnFromFactory(f, d) {
 		return // no free exit cell this tick; try again next tick
@@ -638,7 +638,7 @@ func (f *Unit) helpOver() bool {
 	if len(f.Queue) == 0 || f.off {
 		return true
 	}
-	d := defs.Get(f.Queue[0])
+	d := f.tech.get(f.Queue[0])
 	return d == nil || d.Ammo && f.Ammo >= f.Def.Magazine
 }
 
