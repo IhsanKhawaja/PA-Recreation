@@ -525,7 +525,7 @@ func (a *App) Run() {
 		if steps == maxStepsPerFrame {
 			a.acc = math.Min(a.acc, dt) // drop the backlog after a long stall
 		}
-		if !paused && !held && !a.exactTiming() && a.turnThere() && a.step.ahead(a.sim, a.pending, dt-a.acc, frame) {
+		if !paused && !held && !a.exactTiming() && a.turnThere() && a.step.ahead(a.sim, a.pending, (dt-a.acc)/max(pace, 0.1), frame) {
 			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt

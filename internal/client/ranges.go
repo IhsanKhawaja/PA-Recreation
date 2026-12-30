@@ -92,7 +92,7 @@ var (
 func (a *App) drawReaches(alpha float64) {
 	in := &a.input
 	reachSites = reachSites[:0]
-	if in.placing != "" && in.placeShown {
+	if in.placing != "" && in.placeShown && !in.onButton(mousePt()) {
 		for _, s := range in.sites {
 			if s.OK {
 				reachSites = append(reachSites, s.Pos)
