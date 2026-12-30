@@ -12,10 +12,10 @@ import (
 // down. The bigger the group, the more it dares; one that is big enough goes for the
 // commander. Like the waves it knows only what its own side has seen.
 const (
-	wingFirst  = 4       // bombers in the first group
-	wingMore   = 2       // ... more in each further one
-	wingMost   = 16      // ... at most
-	wingRest   = 40 * 20 // ticks at home before the next one
+	wingFirst  = 3       // bombers in the first group
+	wingMore   = 1       // ... more in each further one
+	wingMost   = 10      // ... at most
+	wingRest   = 15 * 20 // ticks at home before the next one
 	wingKeep   = 0.5     // a group goes home when it is down to this share of its size
 	wingOver   = 8.0     // seconds it is under fire over a target, about
 	wingRisk   = 0.45    // the most of its health that may cost

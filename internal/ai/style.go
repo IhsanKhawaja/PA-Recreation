@@ -35,6 +35,7 @@ type habits struct {
 	waveCap       float64 // up to this, or what it earns in waveIncome seconds
 	waveIncome    float64
 	waveWait      uint64  // after this long half of it will do (ticks)
+	easyTimes     float64 // an easy one's waves are this many times as big as other easy ones'
 	hold          float64 // a wave goes on when it is this many times as strong as what it knows ahead (holdRatio)
 
 	advExtractors, advFactories int     // before the first advanced factory (advance.go)
@@ -42,37 +43,46 @@ type habits struct {
 
 	harass      int                            // metal spots near the enemy a wave looks at before it goes for the commander (rush.go)
 	noAir       uint64                         // no air factory before this tick, unless the enemy has aircraft
+	noSea       uint64                         // the same for a naval factory
+	landAt      int                            // extractors before the second land factory
 	airEarly    bool                           // the airfield comes before the second land factory
 	airfields   func(p *Player) int            // how many air factories, whatever else there is
 	nextFactory func(p *Player) protocol.DefID // nil = bots and vehicles in turn
 }
 
-const rushExtractors = 3
+const (
+	rushExtractors = 3
+
+	// The first quietWaves waves after a quiet time are at most quietMost times as big as they
+	// have to be: everything at once, the moment it is over, would be no first attack but the last.
+	quietWaves = 3
+	quietMost  = 2.0
+)
 
 var styles = [NumStyles]habits{
 	Balanced: {
 		fabs: wantFabs, fabEvery: 4, turrets: maxTurrets, advTurrets: advTurrets, scrapperEvery: scrapperEvery,
-		firstWave: firstWaveMetal, waveStep: waveStepMetal, waveCap: minWaveCap, waveIncome: waveIncome, waveWait: waveWait, hold: holdRatio,
+		firstWave: firstWaveMetal, waveStep: waveStepMetal, waveCap: minWaveCap, waveIncome: waveIncome, waveWait: waveWait, hold: holdRatio, easyTimes: 1,
 		advExtractors: advExtractors, advFactories: advFactories, advIncome: advIncome, titan: advTitan, silo: siloIncome,
 		airfields: noAirfields,
 	},
 	Rusher: {
 		fabs: wantFabs, fabEvery: 6, rush: 2, turrets: 1, advTurrets: 1, scrapperEvery: 2,
-		firstWave: 270, waveStep: 135, waveCap: 800, waveIncome: 25, waveWait: 60 * 20, hold: 0.8,
-		advExtractors: 11, advFactories: 3, advIncome: 150, titan: 350, silo: 300, harass: 3, noAir: 12 * 1200,
+		firstWave: 270, waveStep: 135, waveCap: 800, waveIncome: 25, waveWait: 60 * 20, hold: 0.8, easyTimes: 1,
+		advExtractors: 11, advFactories: 3, advIncome: 150, titan: 350, silo: 300, harass: 3, noAir: 12 * 1200, noSea: 12 * 1200,
 		airfields: noAirfields,
 	},
 	Builder: {
 		fabs: 3, fabEvery: 2, turrets: 5, turretsEarly: true, advTurrets: 4, scrapperEvery: 12,
-		firstWave: 4000, waveStep: 1500, waveCap: 5000, waveIncome: 120, waveWait: 600 * 20, hold: 2,
+		firstWave: 4000, waveStep: 1500, waveCap: 5000, waveIncome: 120, waveWait: 600 * 20, hold: 2, easyTimes: 2,
 		advExtractors: 8, advFactories: 2, advIncome: 90, titan: 180, silo: 150,
 		airfields: noAirfields,
 	},
 	Flyer: {
 		fabs: wantFabs, fabEvery: 4, turrets: 3, turretsEarly: true, advTurrets: 2, scrapperEvery: scrapperEvery,
-		firstWave: 1500, waveStep: 500, waveCap: 1500, waveIncome: 40, waveWait: waveWait, hold: holdRatio,
+		firstWave: 1500, waveStep: 500, waveCap: 1500, waveIncome: 40, waveWait: waveWait, hold: holdRatio, easyTimes: 1,
 		advExtractors: advExtractors, advFactories: 1, advIncome: advIncome, titan: advTitan, silo: 250,
-		airEarly: true, airfields: flyerFields, nextFactory: flyerNext,
+		noSea: 12 * 1200, landAt: 7, airEarly: true, airfields: flyerFields, nextFactory: flyerNext,
 	},
 }
 
@@ -113,10 +123,12 @@ func flyerFields(p *Player) int {
 	switch n := p.extractors(); {
 	case p.count(defs.BotFactory) == 0 || n < rushExtractors:
 		return 0
-	case n < 5:
+	case n < 4:
 		return 1
+	case n < 9:
+		return 2
 	}
-	return 2
+	return 3
 }
 
 // flyerNext: two air factories for each on land.

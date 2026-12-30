@@ -181,6 +181,9 @@ func (p *Player) rich() bool { return p.budget() >= 2*advIncome }
 // n standing or on the way. It costs as much as thirty tanks, so the income
 // that pays for it has to be there first.
 func (p *Player) wantAdvanced(n int) bool {
+	if p.simple() {
+		return false
+	}
 	extractors, factories := 0, 0
 	for _, s := range p.structs {
 		if s.owner == p.id && s.built >= 1 {

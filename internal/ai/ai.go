@@ -897,7 +897,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 	factories := p.count(defs.BotFactory) + p.count(defs.VehicleFactory)
 	h := p.how()
 	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0)
-	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir
+	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter && p.tick >= h.noSea
 	floating := p.floating()
 	energyTight := p.wantEnergy()
 	noLauncher := launcher != "" && p.count(launcher) < 1
@@ -919,7 +919,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
 		{defs.MetalExtractor, true, spotRadius},
-		{defs.VehicleFactory, factories < minFactories, 0},
+		{defs.VehicleFactory, factories < minFactories && extractors >= h.landAt, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
 		{launcher, noLauncher && (p.orbitReady() && floating || p.wantGuard()), 0},
@@ -1140,6 +1140,9 @@ func (p *Player) budget() float64 {
 // and naval factories can't. While energy is short, more factories would only
 // slow the others down.
 func (p *Player) factoryCap() int {
+	if p.easy {
+		return easyFactories
+	}
 	if p.energyStalled() {
 		return maxFactories
 	}
@@ -1376,7 +1379,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady()) {
+				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -1440,6 +1443,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
+		case p.full():
+			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(fd); item == "" {
 				continue
@@ -1848,9 +1853,10 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	want := min(h.firstWave+float64(h.waveStep*float64(p.waves)), max(h.waveCap, float64(h.waveIncome*p.metal.Income)))
 	most := math.Inf(1)
 	if p.easy {
-		want = float64(want * easyWave)
-		most = easyMost + float64(easyMore*float64(p.waves))
-		want = min(want, most)
+		most = float64((easyMost + float64(easyMore*float64(p.waves))) * h.easyTimes)
+		want = min(float64(want*easyWave), most)
+	} else if p.firstAttack > 0 && p.waves < quietWaves { // not all that has gathered in the meantime at once
+		most = float64(quietMost * want)
 	}
 	var ids []protocol.EntityID
 	metal := 0.0

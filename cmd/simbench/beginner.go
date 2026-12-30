@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"strconv"
 	"strings"
@@ -12,14 +13,15 @@ import (
 
 // Beginners (-beginner): somebody to try the Easy level on. One is the computer player
 // at the usual income with slow hands: it looks at its whole base only every
-// beginnerLook ticks, so its factories and builders stand idle for half of that on
+// so many seconds, so its factories and builders stand idle for half of that on
 // average, and attacks come a while before it answers them. It stays at home until
 // beginnerOut. Nobody measured a person for it: what it is good for is comparing two
 // versions of Easy, and seeing when the first attack comes and how big it is.
 const (
-	beginnerLook = 12 * sim.TickRate
-	beginnerOut  = 12 * 60 * sim.TickRate
+	beginnerOut = 12 * 60 * sim.TickRate
 )
+
+var beginnerLook = flag.Uint64("beginner-look", 30, "with -beginner: the seconds between two looks of the beginner at the base")
 
 // beginners adds the orders of p to every step of a game.
 type beginners struct {
@@ -51,7 +53,7 @@ func withBeginners(game ai.Sim, w *sim.World, list []protocol.PlayerID) ai.Sim {
 
 func (b *beginners) Step(cmds []protocol.Command) {
 	for i, p := range b.ps {
-		if b.w.Tick()%beginnerLook == uint64(i*ai.ThinkEvery) {
+		if b.w.Tick()%(*beginnerLook*sim.TickRate) == uint64(i*ai.ThinkEvery) {
 			cmds = append(cmds, p.Think(b.w.SnapshotFor(p.ID()))...)
 		}
 	}
