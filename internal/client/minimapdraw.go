@@ -219,7 +219,7 @@ func (p *mapPainter) unload() {
 func (a *App) trackMap(dt float64) {
 	m := &a.mini
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	hudK = hudScaleFor(sw, sh)
+	hudK = a.hudScale()
 	m.shown = !a.menuOn() && !a.curr.Landing.On && !a.cfg.Clean && len(a.curr.Bodies) > 0
 	m.box = mapRect(sw, sh)
 	m.buttons = mapButtons(m.box)
