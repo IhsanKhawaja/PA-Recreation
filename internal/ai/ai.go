@@ -1596,6 +1596,9 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 		if ok && s.guard && t.layer == protocol.LayerOrbital && p.fromBase(t.pos) > guardReach {
 			ok = false // not over the base: the others hunt it
 		}
+		if ok && p.quiet() && p.haveEnemy && dist(t.pos, p.enemyCmdr.pos) <= focusDist && p.fromBase(t.pos) > guardReach {
+			ok = false // a builder went too close to the enemy: no reason to begin before the time
+		}
 		switch {
 		case s.role == roleWave:
 			if !serious || !ok || p.haveEnemy && dist(s.pos, p.enemyCmdr.pos) <= focusDist {

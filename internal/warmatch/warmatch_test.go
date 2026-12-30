@@ -176,3 +176,47 @@ func TestClock(t *testing.T) {
 		}
 	}
 }
+
+// Who does nothing loses every match. In the first nothing happens to them for as
+// long as the mission says.
+func TestNobodyWinsAsleep(t *testing.T) {
+	for n := range war.Missions {
+		t.Run(war.Missions[n].ID, func(t *testing.T) {
+			t.Parallel()
+			g, d, err := New(plan(n, 0))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for g.Tick() < 30*minute {
+				d.Step(nil)
+				if over, who, at := g.GameOver(); over {
+					if who == 0 || g.Player(who).Team == 1 {
+						t.Errorf("player %d wins at tick %d", who, at)
+					}
+					if n == 0 && at < 10*minute {
+						t.Errorf("lost at tick %d, before the enemy is to attack", at)
+					}
+					return
+				}
+			}
+			t.Error("still standing after half an hour")
+		})
+	}
+}
+
+// Somebody with slow hands wins the first match.
+func TestFirstMatchIsEasy(t *testing.T) {
+	g, d, err := New(plan(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := g.Stand(d, 20, 8)
+	over, who, at := false, protocol.PlayerID(0), uint64(0)
+	for g.Tick() < 30*minute && !over {
+		s.Step()
+		over, who, at = g.GameOver()
+	}
+	if who != 1 {
+		t.Errorf("player %d wins at tick %d", who, at)
+	}
+}

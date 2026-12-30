@@ -101,7 +101,9 @@ func New(p war.Plan) (*Game, *ai.Driver, error) {
 // player is the computer player with that ID.
 func (g *Game) player(id protocol.PlayerID, home protocol.TerrainData, cfg sim.Config) *ai.Player {
 	p := ai.New(id, home).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.Tech[id-1].Locked)
-	if i := int(id) - 2; i < len(g.Plan.Match().Enemies) && (g.Plan.Match().Enemies[i].Easy || war.Levels[g.Plan.Level].Easy) {
+	es := g.Plan.Match().Enemies
+	if i := int(id) - 2; i >= len(es) || es[i].Easy || war.Levels[g.Plan.Level].Easy { // the ally takes its time too: a second player as fast as the enemies would win alone
+
 		p.ForIncomes(cfg.Income)
 	}
 	return p
