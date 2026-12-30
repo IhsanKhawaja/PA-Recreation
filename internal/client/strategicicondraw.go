@@ -47,10 +47,7 @@ func (s *stratIcons) unload() {
 // tint, the glyph in white (both at tint's alpha). It reports whether def
 // has an icon.
 func (s *stratIcons) draw(def protocol.DefID, cx, cy, size float32, tint rl.Color) bool {
-	if s == nil {
-		return false
-	}
-	i, ok := s.index[def]
+	i, ok := s.cell(def)
 	if !ok {
 		return false
 	}
@@ -60,6 +57,15 @@ func (s *stratIcons) draw(def protocol.DefID, cx, cy, size float32, tint rl.Colo
 		rl.DrawTexturePro(s.rt.Texture, src, dst, rl.Vector2{}, 0, col)
 	}
 	return true
+}
+
+// cell is where def's icon is in the atlas.
+func (s *stratIcons) cell(def protocol.DefID) (int, bool) {
+	if s == nil {
+		return 0, false
+	}
+	i, ok := s.index[def]
+	return i, ok
 }
 
 // drawTileIcon fills r with def's cached picture, the unit itself (U4/U5 menus).
@@ -292,6 +298,8 @@ func (a *App) drawStrategicIcons(alpha float64) {
 	}
 	cam := a.camView()
 	camera := a.camera3D()
+	b := &a.overlay
+	b.reset()
 	for i := range a.ghosts { // faded, under everything else
 		v := &a.ghosts[i]
 		if v.state.Body != a.focus || iconBehind(cam, v.center) {
@@ -300,8 +308,10 @@ func (a *App) drawStrategicIcons(alpha float64) {
 		if c, r := a.bodyPos(v.state.Body, alpha), a.bodyRadius(v.state.Body); hiddenByBody(cam.Pos, v.center, c, r) {
 			continue
 		}
-		p := rl.GetWorldToScreen(vec(v.center), camera)
-		a.stratIcons.draw(v.state.Def, p.X, p.Y, float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len())), iconGhostTint(v.state.Owner))
+		if k, ok := a.stratIcons.cell(v.state.Def); ok {
+			p := rl.GetWorldToScreen(vec(v.center), camera)
+			b.add(overlayUnit{X: p.X, Y: p.Y, Size: float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len())), Cell: float32(k), Tint: iconGhostTint(v.state.Owner)})
+		}
 	}
 	for pass := 0; pass < 2; pass++ {
 		for i := range a.units {
@@ -311,34 +321,34 @@ func (a *App) drawStrategicIcons(alpha float64) {
 				continue
 			}
 			size := float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len()))
-			x, y := float32(p.Screen.X), float32(p.Screen.Y)
-			tint := iconTint(v.state.Owner)
-			tint.A = iconAlpha(255)
+			u := overlayUnit{X: float32(p.Screen.X), Y: float32(p.Screen.Y), Tint: iconTint(v.state.Owner)}
+			u.Tint.A = iconAlpha(255)
 			if v.state.Built < 1 {
-				tint.A = iconAlpha(ghostAlpha + 40)
+				u.Tint.A = iconAlpha(ghostAlpha + 40)
 			}
-			if !a.stratIcons.draw(v.state.Def, x, y, size, tint) {
-				rl.DrawCircleV(rl.NewVector2(x, y), size/3, tint)
+			if k, ok := a.stratIcons.cell(v.state.Def); ok {
+				u.Size, u.Cell = size, float32(k)
+			} else {
+				rl.DrawCircleV(rl.NewVector2(u.X, u.Y), size/3, u.Tint)
 			}
-			if in.sel.has(v.state.ID) {
-				rl.DrawRing(rl.NewVector2(x, y), max(size*0.62, 7), max(size*0.62, 7)+1.5, 0, 360, 24, selectColor)
+			if a.decals.picked[i] {
+				u.Ring = max(size*0.62, 7)
 			}
 			if iconBarVisible(v.state) {
-				drawIconBar(x, y+size/2+1, size, healthBarFraction(v.state))
+				u.iconBar(size, healthBarFraction(v.state))
 			}
+			b.add(u)
 		}
 	}
+	b.draw(a.stratIcons.rt.Texture)
 }
 
-// drawIconBar (I4) draws the health bar centered at x, top edge at y: a dark
-// frame and a green-to-red fill. Plain rectangles, batched by raylib with the
-// icon quads.
-func drawIconBar(x, y, size float32, f float64) {
+// iconBar (I4) gives the unit a health bar just under an icon size px wide: a
+// dark frame and a green-to-red fill.
+func (u *overlayUnit) iconBar(size float32, f float64) {
 	w, h := iconBarSize(float64(size))
-	left, top := float32(math.Round(float64(x-w/2))), float32(math.Round(float64(y)))
-	rl.DrawRectangleRec(rl.NewRectangle(left-1, top-1, w+2, h+2), rl.NewColor(0, 0, 0, 220))
-	c := healthColor(f)
-	rl.DrawRectangleRec(rl.NewRectangle(left, top, iconBarFill(w, f), h), rl.NewColor(c.R, c.G, c.B, 255))
+	left, top := float32(math.Round(float64(u.X-w/2))), float32(math.Round(float64(u.Y+size/2+1)))
+	u.bar(left, top, w, h, iconBarFill(w, f), 220, healthColor(f))
 }
 
 func iconBehind(cam camView, p mathx.Vec3) bool { return cam.Pos.Sub(p).Dot(cam.Forward) >= 0 }

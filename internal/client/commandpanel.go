@@ -105,6 +105,14 @@ func orderTip(b cmdButton) string {
 	return ""
 }
 
+// buttonsKey is what the buttons of a frame depend on: they stay as they are
+// until the next tick or another selection.
+type buttonsKey struct {
+	made bool
+	tick uint64
+	sel  selection
+}
+
 // buttonsFor are the panel's buttons for a selection.
 func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []cmdButton {
 	out := slices.DeleteFunc(slices.Clone(commandButtons), func(b cmdButton) bool {

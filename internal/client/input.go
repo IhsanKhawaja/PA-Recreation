@@ -27,6 +27,7 @@ type inputState struct {
 	reclaimMode bool         // C / Reclaim button (R6): the next ground press-and-drag is a circle to reclaim
 	repairMode  bool         // comma / Repair button: ... or to repair (repair.go)
 	cmdButtons  []cmdButton  // the command panel's buttons for this selection
+	cmdFor      buttonsKey   // what cmdButtons was made for
 	cmdRows     []screenRect // command panel buttons, when shown (G14, commandpanel.go)
 	alert       *alert       // the alert the left button went down on
 	pods        []screenRect // every panel's plate, this frame (the selection's is first)
@@ -225,8 +226,9 @@ func (a *App) handleInput(alpha float64) {
 	in.projected = projectUnits(a.units, a.camView(), project, body, in.projected[:0])
 	hideOtherBodies(in.projected, a.units, a.focus)
 	if a.iconMode { // I1: icons are what is on screen, so they are what is clicked
+		from := a.camView().Pos
 		for i := range in.projected {
-			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(a.units[i].info, a.camView().Pos.Sub(a.units[i].center).Len())/2)
+			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(a.units[i].info, from.Sub(a.units[i].center).Len())/2)
 		}
 	}
 
@@ -499,12 +501,13 @@ var (
 	attackColor = rl.NewColor(255, 110, 90, 255)
 )
 
-// drawSelection draws a ring on the surface under each selected unit, and a
-// line to the rally point of each selected factory that has one (3D pass).
+// drawSelection draws what startMarks prepared (order lines, a ring on the
+// surface under each selected unit, what they see) and a line to the rally
+// point of each selected factory that has one (3D pass).
 func (a *App) drawSelection(alpha float64) {
-	if len(a.input.shownSel()) > 0 {
-		a.drawSelectionRings(alpha) // painted on the terrain (V1); follows the drag preview (U7)
-		a.drawVisionOutline(alpha)  // V9: outer boundary of the selected units' sight
+	marks := a.finishMarks()
+	if marks {
+		a.decals.crowd.drawPart(0)
 	}
 	if len(a.input.sel) == 0 {
 		return
@@ -514,7 +517,7 @@ func (a *App) drawSelection(alpha float64) {
 	}
 	for i := range a.units {
 		v := &a.units[i]
-		if !a.input.sel.has(v.state.ID) {
+		if !a.decals.picked[i] {
 			continue
 		}
 		if v.state.Rally != (mathx.Vec3{}) && v.state.Body != 0 {
@@ -522,7 +525,9 @@ func (a *App) drawSelection(alpha float64) {
 		}
 	}
 	a.drawPatrolDrag(alpha) // G14
-	a.drawFormation(alpha)  // G15
+	if marks {
+		a.decals.crowd.drawPart(1) // the formation line (G15)
+	}
 	a.drawSpecialReach(alpha)
 	a.drawLandings(alpha) // nuke.go
 }

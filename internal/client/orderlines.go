@@ -17,7 +17,7 @@ import (
 //
 // Build orders are left to V3 (holograms and the build chain); a build still
 // moves the chain's start to its site, so a move queued after a build starts
-// there. decalBatch.arc is the reusable piece V3 can draw its chain with.
+// there.
 
 const (
 	orderArcStep      = 4.0  // max spacing between arc samples, planet units
@@ -169,10 +169,19 @@ func arcPoints(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3) []mathx.
 
 // arcPointsEvery is arcPoints with samples at most step apart.
 func arcPointsEvery(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3, step float64) []mathx.Vec3 {
+	return arcPointsN(dst, surf, from, to, arcPieces(from, to, step))
+}
+
+// arcPieces is how many pieces an arc has, none longer than step.
+func arcPieces(from, to mathx.Vec3, step float64) int {
+	n := int(math.Ceil(from.Norm().AngleTo(to.Norm()) * max(from.Len(), to.Len()) / step))
+	return min(max(n, 1), orderArcMaxPoints-1)
+}
+
+// arcPointsN is arcPoints in n pieces.
+func arcPointsN(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3, n int) []mathx.Vec3 {
 	a, b := from.Norm(), to.Norm()
 	ra, rb := from.Len(), to.Len()
-	n := int(math.Ceil(a.AngleTo(b) * max(ra, rb) / step))
-	n = min(max(n, 1), orderArcMaxPoints-1)
 	for i := range n + 1 {
 		t := float64(i) / float64(n)
 		dir := a.Slerp(b, t)
@@ -181,42 +190,18 @@ func arcPointsEvery(dst []mathx.Vec3, surf surfaceFunc, from, to mathx.Vec3, ste
 	return dst
 }
 
-// arc adds a line of the given width along the surface of a body from
-// planet-local from to to (arcPoints); origin moves planet-local points to
-// world space. Reusable for any surface line (V3's build chain).
-func (b *decalBatch) arc(surf surfaceFunc, origin, from, to mathx.Vec3, width float64, col rl.Color) {
-	b.arcEvery(surf, origin, from, to, width, orderArcStep, col)
-}
-
-// arcEvery is arc with samples at most step apart.
-func (b *decalBatch) arcEvery(surf surfaceFunc, origin, from, to mathx.Vec3, width, step float64, col rl.Color) {
-	b.in = arcPointsEvery(b.in[:0], surf, from, to, step)
-	pts := b.in
-	if len(pts) < 2 {
-		return
+// arcSide points from an arc's i-th point to the edge of its line, h away on the right.
+func arcSide(pts []mathx.Vec3, i int, h float64) mathx.Vec3 {
+	var dir mathx.Vec3
+	switch p := pts[i]; i {
+	case 0:
+		dir = pts[1].Sub(p)
+	case len(pts) - 1:
+		dir = p.Sub(pts[i-1])
+	default:
+		dir = pts[i+1].Sub(pts[i-1])
 	}
-	h := width / 2
-	var l0, r0 mathx.Vec3
-	for i, p := range pts {
-		var dir mathx.Vec3
-		switch {
-		case i == 0:
-			dir = pts[1].Sub(p)
-		case i == len(pts)-1:
-			dir = p.Sub(pts[i-1])
-		default:
-			dir = pts[i+1].Sub(pts[i-1])
-		}
-		side := p.Norm().Cross(dir).Norm().Scale(h)
-		l1, r1 := origin.Add(p.Sub(side)), origin.Add(p.Add(side))
-		if i > 0 {
-			b.verts = append(b.verts, l0, r0, r1, l0, r1, l1)
-			for range 6 {
-				b.cols = append(b.cols, col)
-			}
-		}
-		l0, r0 = l1, r1
-	}
+	return pts[i].Norm().Cross(dir).Norm().Scale(h)
 }
 
 // orderDrawn identifies a marker (from zero) or a line already in this
@@ -228,10 +213,9 @@ type orderDrawn struct {
 	radius   float64 // patrol circles (G14)
 }
 
-// orderDecals, orderLegs and orderSeen are reused every frame by
-// drawOrderLines (the client draws from one thread only).
+// orderLegs, orderSeen and orderPacked are reused every frame by
+// addOrderLines (only one runs at a time).
 var (
-	orderDecals decalCrowd
 	orderLegs   []orderLeg
 	orderSeen   = map[orderDrawn]struct{}{}
 	orderPacked orderPacker
@@ -246,17 +230,14 @@ func firstTime(k orderDrawn) bool {
 	return true
 }
 
-// drawOrderLines draws the order chains of own units that the OrderLines
-// setting shows, all in one decal batch (3D pass).
-func (a *App) drawOrderLines(alpha float64) {
+// addOrderLines adds the order chains of own units that the OrderLines
+// setting shows.
+func (a *App) addOrderLines(b *decalCrowd, alpha float64, cam mathx.Vec3) {
 	mode := a.settings.Gameplay.OrderLines
 	if mode == orderLinesOff {
 		return
 	}
-	b := &orderDecals
-	b.reset()
 	clear(orderSeen)
-	cam := a.camView().Pos
 	var body protocol.BodyID // of the unit whose chain is being built
 	targetPos := func(id protocol.EntityID) (mathx.Vec3, bool) {
 		i, ok := a.viewOf(id)
@@ -266,12 +247,13 @@ func (a *App) drawOrderLines(alpha float64) {
 		v := &a.units[i]
 		return v.ground.Sub(a.bodyPos(v.state.Body, alpha)), true
 	}
-	shown := func(v *unitView) bool {
-		return len(v.state.OrderQueue) > 0 && v.state.Body != 0 && orderLinesShown(mode, v.state.Owner == localPlayer, a.input.sel.has(v.state.ID))
+	shown := func(i int) bool {
+		v := &a.units[i]
+		return len(v.state.OrderQueue) > 0 && v.state.Body != 0 && orderLinesShown(mode, v.state.Owner == localPlayer, a.decals.picked[i])
 	}
 	many := 0
 	for i := range a.units {
-		if shown(&a.units[i]) {
+		if shown(i) {
 			many++
 		}
 	}
@@ -279,7 +261,7 @@ func (a *App) drawOrderLines(alpha float64) {
 	packed.reset()
 	for i := range a.units {
 		v := &a.units[i]
-		if !shown(v) {
+		if !shown(i) {
 			continue
 		}
 		q := v.state.OrderQueue
@@ -311,7 +293,6 @@ func (a *App) drawOrderLines(alpha float64) {
 		from, to := p.leg()
 		b.orderLine(a.meshOf(p.body), a.bodyPos(p.body, alpha), cam, from, to, p.color, p.n)
 	}
-	b.draw(cam)
 }
 
 // orderLine adds the line of one leg, for a camera at cam. One that n units share is

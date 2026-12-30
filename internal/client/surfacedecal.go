@@ -64,10 +64,16 @@ func projectCircleInto(dst []mathx.Vec3, surf surfaceFunc, center mathx.Vec3, ra
 	up := center.Norm()
 	e1, e2 := tangentBasis(up)
 	for i := range n {
-		a := 2 * math.Pi * float64(i) / float64(n)
-		dst = append(dst, projectPoint(surf, center.Add(e1.Scale(radius*math.Cos(a))).Add(e2.Scale(radius*math.Sin(a)))))
+		cos, sin := circleStep(i, n)
+		dst = append(dst, projectPoint(surf, center.Add(e1.Scale(radius*cos)).Add(e2.Scale(radius*sin))))
 	}
 	return dst
+}
+
+// circleStep is the direction of the i-th of n points around a circle.
+func circleStep(i, n int) (cos, sin float64) {
+	a := 2 * math.Pi * float64(i) / float64(n)
+	return math.Cos(a), math.Sin(a)
 }
 
 // projectPoint moves a planet-local point radially onto the surface, lifted
@@ -284,10 +290,6 @@ func (b *decalBatch) drawPacked() {
 	rl.UnloadMesh(m)
 }
 
-// selectionDecals is reused every frame by drawSelectionRings (the client
-// draws from one thread only).
-var selectionDecals decalCrowd
-
 const (
 	selectRingScale = 1.3 // ring radius / def footprint radius, units
 	// Structures are boxes and cylinders as wide as their footprint: a
@@ -320,17 +322,13 @@ func paintedRing(body protocol.BodyID, layer protocol.Layer, hasSurface bool) bo
 	return body != 0 && layer != protocol.LayerOrbital && hasSurface
 }
 
-// drawSelectionRings draws a ring under every selected unit, all in one
-// batch: painted on the terrain where there is ground (paintedRing), flat
+// addSelectionRings adds a ring under every selected unit, or those the box
+// being dragged would select (U7): painted on the terrain where there is ground (paintedRing), flat
 // around the unit otherwise.
-func (a *App) drawSelectionRings(alpha float64) {
-	b := &selectionDecals
-	b.reset()
-	cam := a.camView().Pos
-	shown := a.input.shownSel()
+func (a *App) addSelectionRings(b *decalCrowd, alpha float64, cam mathx.Vec3) {
 	for i := range a.units {
 		v := &a.units[i]
-		if !shown.has(v.state.ID) {
+		if !a.decals.shown[i] {
 			continue
 		}
 		r := selectRingRadius(v.info)
@@ -348,5 +346,4 @@ func (a *App) drawSelectionRings(alpha float64) {
 		origin := a.bodyPos(v.state.Body, alpha)
 		b.add(decalItem{pm: pm, origin: origin, from: v.ground.Sub(origin), radius: r, width: w, n: k, col: selectColor})
 	}
-	b.draw(cam)
 }

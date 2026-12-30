@@ -250,12 +250,14 @@ type App struct {
 	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
 	unitR      *unitRenderer
 	icons      *iconSet     // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
+	overlay    overlayBatch // icons and health bars over the units (overlaybatch.go)
 	stratIcons *stratIcons  // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
 	iconMode   bool         // I1: zoomed out far enough that units draw as icons
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
 	overAt     uint64       // the tick it was decided at, 0 while it goes on
 	marks      bookmarks    // unit groups and camera spots (bookmarks.go)
+	decals     markWork     // what is painted on the ground for the selection (marks.go)
 	mini       miniMap      // the map in the corner (minimap.go)
 	mapPaint   mapPainter   // and its picture (minimapdraw.go)
 	orderPics  orderPainter // the order buttons' pictures (commandpaneldraw.go)
@@ -405,6 +407,7 @@ func (a *App) Run() {
 	}
 	a.stratIcons = newStratIcons(a.defOrder)
 	defer a.stratIcons.unload()
+	defer a.overlay.unload()
 	if q != QualityClassic {
 		drawLoading("Loading...")
 	}
@@ -661,6 +664,7 @@ func (a *App) begin(s Sim) {
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.marks = bookmarks{}
+	a.decals.line = linePlan{}
 	a.mini = miniMap{}
 	a.hoverUnit = -1
 	a.hoverGhost = -1
@@ -783,6 +787,10 @@ func (a *App) draw(alpha float64) {
 		a.look.begin(a, alpha) // shadow maps; High then draws into its light buffer
 		defer func() { a.unitR.look = nil }()
 	}
+	a.pickUnits()
+	if a.sys.mix < 0.3 && !a.cfg.Clean {
+		a.startMarks(alpha) // marks.go
+	}
 	a.perf.lap(perfRest)
 	rl.BeginMode3D(cam)
 	if high { // raylib's own shapes write light too
@@ -836,7 +844,6 @@ func (a *App) draw(alpha float64) {
 		a.drawCombat(alpha)
 		a.perf.lap(perfCombat)
 		if !a.cfg.Clean {
-			a.drawOrderLines(alpha) // orderlines.go (V2)
 			a.drawSelection(alpha)
 			a.drawPulses(alpha)       // clickpulse.go
 			a.drawLanding(alpha)      // landingdraw.go (G12)

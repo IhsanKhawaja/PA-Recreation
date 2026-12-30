@@ -355,6 +355,36 @@ func BenchmarkFormation500(b *testing.B) {
 	}
 }
 
+// A plan that is kept while the line is held says what a new one would, also
+// when the army, its side or the line has changed.
+func TestLinePlanKeepsUp(t *testing.T) {
+	line := []mathx.Vec3{at(-100, 0), at(0, 20), at(100, 0)}
+	south, north := lineUnits(300, protocol.LayerLand, 0, -200), lineUnits(300, protocol.LayerLand, 0, 200)
+	mixed := append(lineUnits(40, protocol.LayerAir, 0, -200), south[:60]...)
+	wide := slices.Clone(south)
+	wide[7].radius = 9
+	longer := append(slices.Clone(line), at(200, 0))
+	ground := shore(func(x, z float64) bool { return math.Abs(x-50) < 20 })
+	var plan linePlan
+	for i, c := range []struct {
+		line  []mathx.Vec3
+		units []formationUnit
+	}{{line, south}, {line, south}, {line, south[:299]}, {line, north}, {longer, north}, {longer, wide}, {longer, mixed}, {line, mixed[:1]}, {line, mixed}} {
+		got := plan.spots(c.line, lineR, c.units, ground, false)
+		if want := formationSpots(c.line, lineR, c.units, ground, false); !slices.Equal(got, want) {
+			t.Errorf("case %d: the kept plan has other places than a new one", i)
+		}
+	}
+	was := &plan.layers[protocol.LayerLand].places[0]
+	moved := slices.Clone(mixed)
+	for i := range moved {
+		moved[i].from = at(float64(i), -150)
+	}
+	if plan.spots(line, lineR, moved, ground, false); &plan.layers[protocol.LayerLand].places[0] != was {
+		t.Error("the places were looked for again though the army only marched")
+	}
+}
+
 func benchFormation(b *testing.B, assign bool) {
 	units := lineUnits(500, protocol.LayerLand, 0, -200)
 	ground := shore(func(x, z float64) bool { return math.Abs(x-50) < 20 })
