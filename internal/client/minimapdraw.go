@@ -204,9 +204,9 @@ func (p *mapPainter) unload() {
 	*p = mapPainter{}
 }
 
-// trackMap finds the map's place and what the mouse does with it, before
-// anything else reads the mouse.
-func (a *App) trackMap() {
+// trackMap finds the map's place, what it shows and what the mouse does with it,
+// before anything else reads the mouse. dt is how long the frame takes, in seconds.
+func (a *App) trackMap(dt float64) {
 	m := &a.mini
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	hudK = hudScaleFor(sw, sh)
@@ -214,6 +214,12 @@ func (a *App) trackMap() {
 	m.box = mapRect(sw, sh)
 	m.buttons = mapButtons(m.box)
 	m.look(a.focus)
+	if m.shown {
+		m.bodies = mapLayout(&a.curr, sunPosition(a.curr), a.homeOrbitRadius() > 0)
+		m.follow(mvec(a.cam.Dir), mvec(a.cam.Up), math.Min(dt, 0.1))
+	} else {
+		m.ready = false
+	}
 	on := m.shown && m.box.contains(mousePt())
 	down := rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonDown(rl.MouseButtonRight) || rl.IsMouseButtonDown(rl.MouseButtonMiddle)
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) || rl.IsMouseButtonPressed(rl.MouseButtonRight) || rl.IsMouseButtonPressed(rl.MouseButtonMiddle) || !down {
@@ -289,12 +295,8 @@ func (a *App) mapEvery() int {
 func (a *App) updateMap(alpha float64) {
 	m := &a.mini
 	if !m.shown {
-		m.ready = false
 		return
 	}
-	sun, hasSun := sunPosition(a.curr), a.homeOrbitRadius() > 0
-	m.bodies = mapLayout(&a.curr, sun, hasSun)
-	m.follow(mvec(a.cam.Dir), mvec(a.cam.Up), float64(min(rl.GetFrameTime(), 0.1)))
 	pt := &a.mapPaint
 	w, h := int32(m.box.Max.X-m.box.Min.X)*mapSS, int32(m.box.Max.Y-m.box.Min.Y)*mapSS
 	fresh := pt.rt.Texture.Width != w || pt.rt.Texture.Height != h
@@ -306,7 +308,7 @@ func (a *App) updateMap(alpha float64) {
 	rl.ClearBackground(mapSpace)
 	d := mapDraw{App: a, e: m.eye, w: float64(w), h: float64(h), s: float32(px(100) / 100 * mapSS)}
 	d.stars()
-	d.orbits(sun, hasSun)
+	d.orbits()
 	rl.DrawRenderBatchActive()
 	rl.SetClipPlanes(1, 2*mapFar)
 	d.globes()
@@ -348,7 +350,8 @@ func (d *mapDraw) stars() {
 }
 
 // orbits draws the sun and the ring that each body goes around on.
-func (d *mapDraw) orbits(sun mathx.Vec3, hasSun bool) {
+func (d *mapDraw) orbits() {
+	hasSun := d.homeOrbitRadius() > 0
 	fade := float32(1 - smoothstep(0.05, 0.6, d.e.alone))
 	if fade <= 0 {
 		return

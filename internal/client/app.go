@@ -512,7 +512,7 @@ func (a *App) Run() {
 		}
 		alpha := a.acc / dt
 
-		a.trackMap() // minimapdraw.go: before anything reads the mouse
+		a.trackMap(frame) // minimapdraw.go: before anything reads the mouse
 		if a.menuOn() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
