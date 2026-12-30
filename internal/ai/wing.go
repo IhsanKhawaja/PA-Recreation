@@ -70,7 +70,9 @@ func (p *Player) wing(cmds []protocol.Command) []protocol.Command {
 	if len(group) > 0 {
 		center = center.Scale(1 / float64(len(group)))
 	}
-	t, ok := p.bombTarget(center, hp, blow)
+	// With more of them than a group takes, waiting for a better chance is no use: it dares more.
+	dare := wingRisk * max(1, float64(len(group))/wingMost)
+	t, ok := p.bombTarget(center, float64(dare*hp), blow)
 	if b.out == 0 {
 		if !ok {
 			return cmds // too well guarded: when there are more of them
@@ -110,10 +112,10 @@ func (p *Player) wing(cmds []protocol.Command) []protocol.Command {
 	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove, Units: ids, Body: p.td.Body, Pos: t.pos})
 }
 
-// bombTarget is where a group at from with so much health and damage per second goes:
+// bombTarget is where a group at from goes that may lose so much health and does so much damage per second:
 // something in sight (by its ID), or a place where something is or should be. ok is
 // false if everything is too well guarded.
-func (p *Player) bombTarget(from mathx.Vec3, hp, blow float64) (best contact, ok bool) {
+func (p *Player) bombTarget(from mathx.Vec3, stake, blow float64) (best contact, ok bool) {
 	most := 0.0
 	keep := p.bombers.target
 	try := func(c contact, worth float64) {
@@ -123,7 +125,7 @@ func (p *Player) bombTarget(from mathx.Vec3, hp, blow float64) (best contact, ok
 		if d := dist(c.pos, from); worth > 0 {
 			worth /= 1 + d/wingFar
 		}
-		if worth > most && float64(p.flak(c.pos)*wingOver) <= float64(wingRisk*hp) {
+		if worth > most && float64(p.flak(c.pos)*wingOver) <= stake {
 			best, most, ok = c, worth, true
 		}
 	}

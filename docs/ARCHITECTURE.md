@@ -1535,7 +1535,8 @@ AI is the same at every level but the easy one (income below 1, `ai/level.go`), 
 - Its factories stand for 8 to 15 s between two units, as in Titans.
 - A wave is worth at most 400 metal, 200 more with each, and 2.5 minutes lie between two. Before, it sent all it had.
 - Its army stops growing at 1,500 metal, 150 more for each minute after the fifth (`full`), and it has three land factories.
-- Until minute 25 it builds no laser satellites and nothing advanced (`simple`): somebody has to have won by then.
+- Until minute 25 it builds no laser satellites and nothing advanced (`simple`): somebody has to have won by then. From
+  then on its army and waves grow as well.
 - Where the match doesn't say when the computers may attack, it waits ten minutes (`aiLevel.quiet`).
 
 Levels are kept by slot like teams (`GameSetup.Levels`), and `simbench -income 1,1.5` tries one. `simbench -beginner 1` gives
@@ -1556,6 +1557,7 @@ where nobody chose is the same as before there were styles. All of them earn the
   land factory after that. Its bombers keep out of the waves. From three on they leave together (`bombTarget`) for what is worth
   most for its distance, builders and extractors first, among the things whose anti-air (`flak`) would cost them less than
   45% of their health; a group that could kill the commander within a minute goes for it. At half its size it goes home.
+  A group past its usual size dares more. From minute 16 on it wants a launcher in any case: two flyers could go on for ever.
 - **Random** is one of the four, by the match's seed and the slot (`GameSetup.StyleOf`).
 
 `Player.quiet` holds back waves, bombers, fleets, satellites, missiles and guns until the match's first attack time. Everybody

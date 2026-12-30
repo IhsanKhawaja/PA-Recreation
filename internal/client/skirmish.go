@@ -546,9 +546,9 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 		u.slots[i].R = wRect{rx - 4, y, 160, setupRowH}
 		u.styles[i].R = wRect{rx + 164, y, ctl - 164, setupRowH}
 		if u.lobby != nil { // a name takes more room than "Player 2", and only a computer has a style
-			u.styles[i].R.X = rx - 92
-			u.teams[i].R.X = rx + 72
-			u.slots[i].R = wRect{rx + 172, y, ctl - 172, setupRowH}
+			u.styles[i].R.X, u.styles[i].R.W = rx-108, 152
+			u.teams[i].R.X = rx + 52
+			u.slots[i].R = wRect{rx + 152, y, ctl - 152, setupRowH}
 			u.lobby.slots[i].R = u.slots[i].R
 		}
 	}

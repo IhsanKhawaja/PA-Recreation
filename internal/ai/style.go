@@ -45,6 +45,7 @@ type habits struct {
 	patience    uint64                         // it attacks nobody before this tick, whatever the match says
 	noAir       uint64                         // no air factory before this tick, unless the enemy has aircraft
 	noSea       uint64                         // the same for a naval factory
+	orbitAt     uint64                         // from this tick on it wants a launcher without metal to spare for one: two flyers could go on for ever; 0 = never
 	landAt      int                            // extractors before the second land factory
 	airEarly    bool                           // the airfield comes before the second land factory
 	airfields   func(p *Player) int            // how many air factories, whatever else there is
@@ -83,7 +84,7 @@ var styles = [NumStyles]habits{
 		fabs: wantFabs, fabEvery: 4, turrets: 3, turretsEarly: true, advTurrets: 2, scrapperEvery: scrapperEvery,
 		firstWave: 1500, waveStep: 500, waveCap: 1500, waveIncome: 40, waveWait: waveWait, hold: holdRatio, easyTimes: 1,
 		advExtractors: advExtractors, advFactories: 1, advIncome: advIncome, titan: advTitan, silo: 250,
-		noSea: 12 * 1200, landAt: 7, airEarly: true, airfields: flyerFields, nextFactory: flyerNext,
+		noSea: 12 * 1200, landAt: 7, orbitAt: 16 * 1200, airEarly: true, airfields: flyerFields, nextFactory: flyerNext,
 	},
 }
 

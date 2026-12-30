@@ -922,7 +922,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.VehicleFactory, factories < minFactories && extractors >= h.landAt, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
-		{launcher, noLauncher && (p.orbitReady() && floating || p.wantGuard()), 0},
+		{launcher, noLauncher && (p.orbitReady() && (floating || h.orbitAt > 0 && p.tick >= h.orbitAt) || p.wantGuard()), 0},
 		{p.nextFactory(), factories < p.factoryCap() && floating, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.turrets, 0},
 	}
@@ -1854,6 +1854,9 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	most := math.Inf(1)
 	if p.easy {
 		most = float64((easyMost + float64(easyMore*float64(p.waves))) * h.easyTimes)
+		if p.tick > easyLate {
+			most *= 3
+		}
 		want = min(float64(want*easyWave), most)
 	} else if p.firstAttack > 0 && p.waves < quietWaves { // not all that has gathered in the meantime at once
 		most = float64(quietMost * want)
