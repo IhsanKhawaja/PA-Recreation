@@ -144,10 +144,6 @@ func (a *App) pick(kind pickKind, screen bool) {
 	in.placing, in.dragging = "", false // what was armed was for the others
 	in.setMode(modeNone)
 	if u := unitWith(a.curr.Units, sel[0]); jump && u != nil && u.Body != 0 {
-		a.leaveSystemView()
-		if u.Body != a.focus {
-			a.setFocus(u.Body)
-		}
-		a.lookAt(u.Pos)
+		a.jumpTo(u.Body, u.Pos)
 	}
 }

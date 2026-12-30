@@ -971,11 +971,15 @@ knows nothing of it, range and hits are as before, and from farther away everyth
 within 60 units go on the banner that is up. For 0.75 s after it has gone, or another has its place, a click there is still for it
 (`alertTracker.gone`). Space (`lastAlert`) goes to the newest of the last eight places and then back through them (`back`); more news from the place it
 shows does not send it there again.
-Both go to the unit the alert is about, if it is alive and in sight, and leave the selection alone.
+Both go to the unit the alert is about, if it is alive and in sight, and leave the selection alone. An alert from between two planets
+opens the solar-system view.
 
-**What lies under alerts and tooltips.** An alert's plate turns clear while a unit is under it. A click on one of the
-player's own units there, or a box drawn from the plate, goes through (`alertUnder`, `handleInput`); any other click, on an
-enemy too, and one on the beacon always, goes to where it happened. A tooltip comes up in the place around its panel that hides the fewest units
+**Jumps (`jumpTo`)** to alerts, groups, the commander and idle fabricators keep the camera's height above the ground (`eyeHeight`), not
+its distance from the planet's middle: hills, the sea and another planet's size would change the first. What a jump couldn't reach (a
+moon's view ends sooner) is remembered until somebody zooms (`keptHeight`). From the solar-system view the planet comes up as after zooming in.
+
+**What lies under alerts and tooltips.** An alert's plate turns clear while a unit is under it. A click on it
+goes to where it happened, whatever is under it; a box drawn from the plate, and an order that is armed, go through (`handleInput`). A tooltip comes up in the place around its panel that hides the fewest units
 (`tipSpot`) and stays there until the pointer leaves the tile.
 
 raylib v0.63 binds the names `vertexPosition`, `vertexNormal`, `vertexColor`, `instanceTransform`, `mvp`,

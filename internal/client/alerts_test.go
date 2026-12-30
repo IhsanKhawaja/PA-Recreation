@@ -118,29 +118,16 @@ func TestAlertLost(t *testing.T) {
 
 func TestAlertUnder(t *testing.T) {
 	box := func(y float64) screenRect { return screenRect{Min: screenPt{100, y}, Max: screenPt{300, y + 34}} }
-	a := &App{alertBoxes: []alertBox{{box(84), 140, alert{Text: "new"}}, {box(122), 140, alert{Text: "old"}}}}
+	a := &App{alertBoxes: []alertBox{{box(84), alert{Text: "new"}}, {box(122), alert{Text: "old"}}}}
 	for _, c := range []struct {
 		p    screenPt
 		want string
 	}{{screenPt{200, 90}, "new"}, {screenPt{200, 130}, "old"}, {screenPt{200, 119}, ""}, {screenPt{50, 90}, ""}} {
-		if al, ok := a.alertUnder(c.p, nil); al.Text != c.want || ok != (c.want != "") {
+		if al, ok := a.alertUnder(c.p); al.Text != c.want || ok != (c.want != "") {
 			t.Errorf("%v: got %q, want %q", c.p, al.Text, c.want)
 		}
 	}
-	// The player's own unit that shows under the banner gets the click, but not
-	// the beacon's; one that is hidden gets nothing, and an enemy neither.
-	units := []projectedUnit{{Owner: 1, Screen: screenPt{200, 95}, Radius: 12, Visible: true}, {Owner: 1, Screen: screenPt{120, 95}, Radius: 12, Visible: true}, {Owner: 1, Screen: screenPt{280, 95}, Radius: 12}}
-	if _, ok := a.alertUnder(screenPt{250, 95}, []projectedUnit{{Owner: 2, Screen: screenPt{250, 95}, Radius: 12, Visible: true}}); !ok {
-		t.Error("an enemy under the banner took the click")
-	}
-	for _, c := range []struct {
-		x    float64
-		want bool
-	}{{205, false}, {250, true}, {280, true}, {120, true}} {
-		if _, ok := a.alertUnder(screenPt{c.x, 95}, units); ok != c.want {
-			t.Errorf("click at %v: the alert's = %v, want %v", c.x, ok, c.want)
-		}
-	}
+	units := []projectedUnit{{Screen: screenPt{200, 95}, Radius: 12, Visible: true}, {Screen: screenPt{120, 95}, Radius: 12, Visible: true}, {Screen: screenPt{280, 95}, Radius: 12}} // the last one is hidden
 	if n := unitsIn(units, box(84)); n != 2 {
 		t.Errorf("%d units under the banner, want 2", n)
 	}
@@ -249,6 +236,12 @@ func TestAlertGoesToTheUnit(t *testing.T) {
 	}
 	if !equalSel(a.input.sel, selection{3}) {
 		t.Errorf("selected %v", a.input.sel)
+	}
+	if a.clickAlert(alert{Kind: alertLost, Pos: mathx.V3(1000, 0, 0), Unit: 77}); !a.sys.on {
+		t.Error("an alert from between the planets shows nothing")
+	}
+	if a.clickAlert(alert{Kind: alertLost, Pos: mathx.V3(1000, 0, 0), Unit: 77}); !a.sys.on {
+		t.Error("and the second click takes it away")
 	}
 }
 

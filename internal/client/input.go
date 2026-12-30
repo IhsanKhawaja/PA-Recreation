@@ -198,7 +198,7 @@ func (a *App) handleInput(alpha float64) {
 	if a.sys.on { // CAM1: commands and selection are disabled in system view
 		in.dragging, in.placeShown, in.landingShown, in.line, in.build = false, false, false, formationDrag{}, buildDrag{}
 		in.sel = in.sel.prune(a.curr.Units, localPlayer)
-		if al, ok := a.alertUnder(mousePt(), nil); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		if al, ok := a.alertUnder(mousePt()); ok && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			a.clickAlert(al)
 		}
 		return
@@ -295,7 +295,7 @@ func (a *App) handleInput(alpha float64) {
 
 	buildRow, factoryRow, tabRow := hitRow(in.buildRows, mouse), hitRow(in.factoryRows, mouse), hitRow(in.tabRows, mouse)
 	selRow, cmdRow := hitRow(in.selRows, mouse), hitRow(in.cmdRows, mouse)
-	alert, onAlert := a.alertUnder(mouse, in.projected) // orders and placing go through it
+	alert, onAlert := a.alertUnder(mouse) // orders and placing go through it
 	overUI := in.onButton(mouse)
 
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {

@@ -35,6 +35,7 @@
 ## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
 - [x] 👁 A group's number twice goes to the group.
 - [x] 👁 Space goes to the last alert, then back; banners keep their place, last 8 s and take late clicks and clicks over enemies.
+- [x] 👁 Jumps keep the camera's height above the ground, and a click on a banner is always the banner's (Ihsan, after the clip).
 - [x] Esc deselects before it opens the menu.
 - [x] F is idle fabricators everywhere: factories queue theirs with C, and the Flak Cannon is click only.
 - [x] 👁 Zooming in goes to the ground under the mouse.
@@ -746,7 +747,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] Idle fighters come to the help of friends under air attack and fly back to their post afterwards (`sim/intercept.go`).
     - [ ] Follow-up: a fighter on patrol isn't called to a raid inside its circle; it fights what it meets there.
   - [x] 👁 Aircraft stay in the picture at every zoom: drawn lower as the camera comes in (`client/lowair.go`).
-  - [x] 👁 Alerts turn clear over units and let clicks on them and box selections through; tooltips come up where they hide the fewest units.
+  - [x] 👁 Alerts turn clear over units and let box selections through (clicks too until 2026-12-29: Ihsan wants those to go to the alert); tooltips come up where they hide the fewest units.
   - [x] 👁 Moonlight on the night side, on every quality.
     - [ ] Follow-up: satellites over a close camera are still out of the picture, as anything in orbit.
 

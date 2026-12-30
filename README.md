@@ -146,7 +146,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Arrow keys | Move the view: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, and F1 or a saved spot brings it back |
 | Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
-| Left-click an alert banner | Turn the camera to where it happened. The selection stays |
+| Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
 | Enter, in a match with others | Write to your allies, or to everybody when you have none; Tab switches between the two, Enter sends it, Esc takes it back |
 | Slash | Show your allies the place under the mouse: they get an alert to click and rings on the ground |
 | Tab or arrows, Enter | Main menu: choose and press a button |

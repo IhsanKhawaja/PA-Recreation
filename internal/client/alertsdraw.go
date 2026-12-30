@@ -3,7 +3,6 @@ package client
 import (
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -67,40 +66,29 @@ func (a *App) clickAlert(al alert) {
 		al.Body, al.Pos = u.Body, u.Pos
 	}
 	if al.Body == 0 { // between two bodies
+		if !a.sys.on {
+			a.setSystemView(true)
+		}
 		return
 	}
-	a.leaveSystemView()
-	if al.Body != a.focus {
-		a.setFocus(al.Body)
-	}
-	a.lookAt(al.Pos)
+	a.jumpTo(al.Body, al.Pos)
 }
 
 // alertBox is a banner on screen.
 type alertBox struct {
 	screenRect
-	lamp  float64 // the beacon's side ends here
 	alert alert
 }
 
-// alertUnder is the banner a click at p is for, if any. units are the ones on
-// screen: where one of the player's own shows under the banner the click selects
-// that, except on the beacon. An enemy's there doesn't count: a left click does
-// nothing to it, and would only drop the selection.
-func (a *App) alertUnder(p screenPt, units []projectedUnit) (alert, bool) {
+// alertUnder is the banner at p, if any. A click there is for the banner, whatever
+// units are under it.
+func (a *App) alertUnder(p screenPt) (alert, bool) {
 	for _, b := range a.alertBoxes {
 		if b.contains(p) {
-			return b.alert, p.X < b.lamp || !ownUnder(units, p)
+			return b.alert, true
 		}
 	}
 	return alert{}, false
-}
-
-// ownUnder reports whether one of the player's own units shows at p.
-func ownUnder(units []projectedUnit, p screenPt) bool {
-	return slices.ContainsFunc(units, func(u projectedUnit) bool {
-		return u.Visible && u.Owner == localPlayer && u.Screen.dist(p) <= math.Max(u.Radius, minPickRadius)
-	})
 }
 
 // unitsIn counts the units that show in r.
@@ -142,8 +130,7 @@ func alertWords(text string) (who, what string) {
 // drawAlerts draws the alerts as warning plates with a beacon, down the left
 // edge: each stays in its place, and fades out over its last second. A click on
 // one goes there, also on one that was there a moment ago. A plate with units
-// under it turns clear, and clicks on the player's own ones there and boxes drawn
-// from there are not the alert's (alertUnder, handleInput).
+// under it turns clear, and a box can be drawn from there as from anywhere.
 func (a *App) drawAlerts() {
 	a.alertBoxes = a.alertBoxes[:0]
 	for _, al := range a.alerts.gone { // first, so before the one that has taken its place
@@ -164,14 +151,14 @@ func (a *App) drawAlerts() {
 		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, armorSize(23))), px(230))
 		box := boxAt(0, y, math.Ceil((px(94)+tw+px(44))/8)*8, px(76))
 		al.box = box
-		a.alertBoxes = append(a.alertBoxes, alertBox{box, px(90), *al})
+		a.alertBoxes = append(a.alertBoxes, alertBox{box, *al})
 		step := a.frameDt / alertClearTime
 		if unitsIn(a.unitsOnScreen(), box) == 0 {
 			step = -step
 		}
 		al.clear = mathx.Clamp(al.clear+step, 0, 1)
 		p := paintDark
-		if al.Body != 0 && box.contains(mouse) {
+		if box.contains(mouse) {
 			p = paintSteel
 			touch(boxAt(0, float64(100*(1+al.slot)), 0, 0)) // it slides and fades
 		}

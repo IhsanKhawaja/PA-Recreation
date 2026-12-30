@@ -191,18 +191,13 @@ func (a *App) goTo(s camSpot) {
 	a.cam.Dist = mathx.Clamp(s.dist, a.cam.MinDist, a.cam.MaxDist)
 }
 
-// goToGroup turns the camera to group slot, where most of it is, at the zoom it
-// has. False if all of it is between two planets.
+// goToGroup turns the camera to group slot, where most of it is. False if all of it is between two planets.
 func (a *App) goToGroup(slot int) bool {
 	body, pos, ok := thickOf(a.marks.groups[slot], a.curr.Units)
 	if !ok {
 		return false
 	}
-	a.leaveSystemView()
-	if body != a.focus {
-		a.setFocus(body)
-	}
-	a.lookAt(pos)
+	a.jumpTo(body, pos)
 	return true
 }
 
@@ -231,6 +226,56 @@ func thickOf(sel selection, units []protocol.UnitState) (body protocol.BodyID, m
 		}
 	}
 	return body, mid, ok
+}
+
+// jumpTo puts the camera over planet-local pos on body, as high above the ground
+// there as it is above the ground in view now. The distance alone wouldn't do: it
+// counts from the planet's middle, so a plateau would come closer than a beach, and
+// a moon closer than the home planet.
+func (a *App) jumpTo(body protocol.BodyID, pos mathx.Vec3) {
+	space := a.sys.on // which has no height over a place: the planet comes up as after zooming in on it
+	a.leaveSystemView()
+	want := a.eyeHeight()
+	if a.kept.dist == a.cam.Dist { // nobody has zoomed since the last jump, which may not have got there
+		want = a.kept.want
+	}
+	if body != a.focus {
+		a.setFocus(body)
+		td, _ := a.terrainOf(body)
+		a.cam.TiltFar = tiltFarDist(td, a.cam.Radius)
+	}
+	a.lookAt(pos)
+	if space {
+		return
+	}
+	lo, hi := a.cam.MinDist, a.cam.MaxDist
+	if a.homeOrbitRadius() > 0 {
+		hi = math.Min(hi, 0.99*planetEnterZoom*a.cam.Radius) // farther out is the system view
+	}
+	for range 40 { // the higher, the farther, but by way of the tilt and the hills around
+		a.cam.Dist = (lo + hi) / 2
+		if a.eyeHeight() < want {
+			lo = a.cam.Dist
+		} else {
+			hi = a.cam.Dist
+		}
+	}
+	a.cam.Dist = hi
+	a.kept = keptHeight{dist: hi, want: want}
+}
+
+// keptHeight is the height that jumps keep, and the distance the last one ended at.
+type keptHeight struct{ dist, want float64 }
+
+// eyeHeight is how high the camera is above the ground, or the sea, in the middle
+// of the view.
+func (a *App) eyeHeight() float64 {
+	g := a.cam.Radius
+	if h, ok := a.ground(a.focus, mvec(a.cam.Dir)); ok {
+		td, _ := a.terrainOf(a.focus)
+		g = math.Max(h, td.SeaLevel)
+	}
+	return float64(rl.Vector3Distance(a.overGround(a.cam.Camera3D()).Position, a.cam.Target)) - g
 }
 
 // lookAt puts the camera over planet-local pos of the body in view.
