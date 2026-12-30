@@ -58,7 +58,7 @@ func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project f
 	first.facing = d.facing
 	var queued []rules.Structure
 	if shift || d.shift {
-		queued = queuedSites(tabBuilders(in.roles.tabs, in.tab), a.curr.Units, pm.body, a.catalog)
+		queued = queuedSites(buildersOf(in.roles.tabs, in.placing), a.curr.Units, pm.body, a.catalog)
 	}
 	far := project(a.bodyPos(pm.body, alpha).Add(first.Pos)).dist(mouse)
 	in.sites = append(in.sites, env.buildLine(info, first, d.to, far, pm.body, localPlayer, a.curr.Units, a.catalog, queued)...)
@@ -80,7 +80,7 @@ func (a *App) releasePlacing(shift bool) {
 	}
 	shift = shift || in.build.shift
 	in.build = buildDrag{}
-	cmds := buildCommands(localPlayer, tabBuilders(in.roles.tabs, in.tab), in.placing, in.placeBody, in.sites, shift)
+	cmds := buildCommands(localPlayer, buildersOf(in.roles.tabs, in.placing), in.placing, in.placeBody, in.sites, shift)
 	a.pending = append(a.pending, cmds...)
 	if len(cmds) > 0 && !shift {
 		in.placing = ""

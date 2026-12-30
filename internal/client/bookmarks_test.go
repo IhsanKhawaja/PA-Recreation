@@ -21,7 +21,8 @@ func TestMarkOf(t *testing.T) {
 		{rl.KeyOne, false, false, false, markSelect, 0},
 		{rl.KeyZero, false, false, false, markSelect, 9},
 		{rl.KeyFive, true, false, false, markSaveGroup, 4},
-		{rl.KeyNine, false, true, false, markSaveSpot, 8},
+		{rl.KeyNine, false, true, false, markAddGroup, 8},
+		{rl.KeyNine, false, true, true, markSaveSpot, 8},
 		{rl.KeyZero, false, false, true, markGoSpot, 9},
 		{rl.KeyA, true, false, false, markNone, 0},
 		{rl.KeyKp1, false, false, false, markNone, 0},
@@ -87,6 +88,28 @@ func TestUnitGroups(t *testing.T) {
 	}
 	if _, ok := a.mark(markSelect, 5); ok {
 		t.Error("a group that was never saved")
+	}
+}
+
+// Shift adds to a group, and neither counts anybody twice nor touches the views.
+func TestAddToGroup(t *testing.T) {
+	a := markApp()
+	if _, ok := a.mark(markAddGroup, 3); ok {
+		t.Error("nothing was selected, and it was added")
+	}
+	a.input.sel = selection{3}
+	if note, ok := a.mark(markAddGroup, 3); !ok || note != "Group 4: 1 added, now 1 unit" {
+		t.Errorf("to an empty one: %q, %v", note, ok)
+	}
+	a.input.sel = selection{2, 3}
+	if note, ok := a.mark(markAddGroup, 3); !ok || note != "Group 4: 1 added, now 2 units" || !equalSel(a.marks.groups[3], selection{2, 3}) {
+		t.Errorf("%q, %v: %v", note, ok, a.marks.groups[3])
+	}
+	if note, ok := a.mark(markAddGroup, 3); !ok || note != "Group 4 has them already" {
+		t.Errorf("the same again: %q, %v", note, ok)
+	}
+	if a.marks.spots[3].saved {
+		t.Error("it saved a view")
 	}
 }
 

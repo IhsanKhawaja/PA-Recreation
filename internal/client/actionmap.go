@@ -32,7 +32,7 @@ const (
 	ActMenu              // Esc: close the innermost open thing, else open the pause menu
 	ActStop              // stop the selected units
 	ActAttackMove        // the next right-click is an attack-move
-	ActNextBody          // camera focus: next planet / moon
+	ActNextBody          // several kinds selected: the next one (kinds.go), else camera focus: next planet / moon
 	ActConfirm           // Enter: confirm a dialog; restart on the game-over screen
 	ActCamLeft           // orbit the camera
 	ActCamRight
@@ -51,6 +51,7 @@ const (
 	ActPower        // switch the selection off, to save energy, and on again (power.go)
 	ActFire         // the next fire mode: at will, return fire, hold fire (firemode.go)
 	ActPoint        // show allies the place under the mouse (chat.go)
+	ActHold         // the selected units stay where they are (CmdHold)
 	ActLastAlert    // the camera goes to the last alert, and to the ones before it (alerts.go)
 	numActions
 )
@@ -70,6 +71,7 @@ type actionDef struct {
 var actionDefs = []actionDef{
 	{ActMenu, "menu", "Pause menu / cancel", rl.KeyEscape, false},
 	{ActStop, "stop", "Stop", rl.KeyS, false},
+	{ActHold, "hold", "Hold position", rl.KeyH, false},
 	{ActAttackMove, "attack_move", "Attack-move", rl.KeyA, false},
 	{ActMove, "move", "Move", rl.KeyQ, false},
 	{ActPatrol, "patrol", "Patrol", rl.KeyP, false},
@@ -84,7 +86,7 @@ var actionDefs = []actionDef{
 	{ActDelete, "delete", "Delete structures", rl.KeyBackspace, false},
 	{ActDeleteAlt, "delete_alt", "Delete structures (2nd key)", rl.KeyDelete, false},
 	{ActConfirm, "confirm", "Confirm dialog / restart", rl.KeyEnter, false},
-	{ActNextBody, "next_body", "Next planet", rl.KeyTab, true},
+	{ActNextBody, "next_body", "Next kind selected / next planet", rl.KeyTab, true},
 	{ActCommander, "commander", "Camera back to commander", rl.KeyF1, true},
 	{ActLastAlert, "last_alert", "Go to the last alert", rl.KeySpace, true},
 	{ActCamLeft, "cam_left", "Camera orbit left", rl.KeyLeft, true},

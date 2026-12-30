@@ -39,7 +39,7 @@ func (a *App) demoPause(frameNo int) {
 }
 
 // menuKeys handles the keys that work everywhere: a pending rebind capture,
-// Esc (ActMenu, resolveEsc) and next planet (ActNextBody, not while paused).
+// Esc (ActMenu, resolveEsc) and next kind or planet (ActNextBody, not while paused).
 // Consumed keys are removed from a.pressed; handleInput sees the rest.
 func (a *App) menuKeys() {
 	in := &a.input
@@ -66,6 +66,9 @@ func (a *App) menuKeys() {
 		case slices.Contains(acts, ActMenu):
 			a.escape()
 		case slices.Contains(acts, ActNextBody) && !a.pause.open() && !a.menuOn(): // on the menu Tab moves widget focus
+			if !ctrlDown() && a.nextKind(shiftDown()) {
+				break
+			}
 			a.setFocus(nextFocus(a.focus, a.curr))
 		case slices.Contains(acts, ActIdleBuilders) && a.sys.on && !a.pause.open() && !a.menuOn() && !spectating(a.curr, localPlayer):
 			a.pick(pickIdleBuilders, false)
