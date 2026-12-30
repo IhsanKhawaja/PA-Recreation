@@ -91,6 +91,13 @@ type Unit struct {
 	// building an output of the tick, not hashed.
 	reclaiming protocol.EntityID
 
+	// side and lanes are its place in the army that the command being applied
+	// sends off, ahead how far it is in front of the army it marches with
+	// (march.go). All are set anew before they are read, so not hashed.
+	side  float64
+	lanes int
+	ahead float64
+
 	// mending is what its repair order heals this tick (repair.go). Hashed:
 	// updateFollow reads it before the next tick sets it.
 	mending protocol.EntityID
@@ -142,7 +149,14 @@ type Order struct {
 
 	Approach bool // an OrderMove inserted to get into range for the special shot or the reclaim order behind it (special.go, wreck.go), or a fighter's OrderAttackMove back to its post (intercept.go)
 
-	Pace float64 // an OrderMove at this speed at most, to stay with slower ones (Command.Pace); 0 = none
+	Pace float64 // an OrderMove or OrderAttackMove at this speed at most, to stay with slower ones (Command.Pace); 0 = none
+
+	Within float64 // an OrderMove that only has to get this close to Pos (world units), over the shortest way there is; 0 = to Pos
+
+	// An army on the move (march.go).
+	March uint64  // which one this unit goes with; 0 = none
+	Side  float64 // where in its width the unit walks: 0 = its left edge, 1 = its right one
+	Lanes int     // and over how many cells of ground it spreads there, 0 = in single file
 
 	Auto bool // an OrderRepair or OrderReclaim that a builder on patrol took on by itself: it lets a patient go that moves away, and a wreck when the metal storage is full (repair.go)
 }
@@ -270,7 +284,7 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 		return
 	}
 	w.surrenderLate() // gameover.go
-	for _, c := range cmds {
+	for i, c := range cmds {
 		if !w.playerAlive(c.Player) {
 			continue
 		}
@@ -279,12 +293,13 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 			continue
 		}
 		w.gatesKnown = false // teleport.go
+		m := w.muster(cmds, i)
 		for _, id := range c.Units {
 			u := w.Unit(id)
 			if u == nil || u.Owner != c.Player {
 				continue
 			}
-			w.applyToUnit(u, c)
+			w.applyToUnit(u, c, m)
 		}
 	}
 	if w.deleted {
@@ -296,7 +311,7 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 	}
 }
 
-func (w *World) applyToUnit(u *Unit, c protocol.Command) {
+func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 	if u.InTransit() {
 		return // in transit between bodies: no orders until it arrives (transfer.go)
 	}
@@ -314,9 +329,14 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command) {
 		if c.Kind == protocol.CmdAttackMove {
 			kind = OrderAttackMove
 		}
-		o := Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units)}
-		if c.Pace > 0 && kind == OrderMove {
+		o := Order{Kind: kind, Body: c.Body, Pos: c.Pos, Group: len(c.Units), March: m}
+		if c.Pace > 0 {
 			o.Pace = max(c.Pace, 1)
+		}
+		if n := len(u.Orders); c.Append && n > 0 && u.Orders[n-1].March != 0 && u.Orders[n-1].Kind == kind {
+			o.March, o.Side, o.Lanes = u.Orders[n-1].March, u.Orders[n-1].Side, u.Orders[n-1].Lanes // on with the same army
+		} else if m != 0 {
+			o.Side, o.Lanes = u.side, u.lanes
 		}
 		u.addOrder(o, c.Append)
 	case protocol.CmdAttack:

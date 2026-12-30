@@ -262,7 +262,7 @@ func (w *World) updateReclaim() {
 			k = w.wreckAt(o.Target)
 		}
 		o.Leg++
-		u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: k.Pos, Group: 1, Approach: true})
+		u.Orders = slices.Insert(u.Orders, 0, Order{Kind: OrderMove, Body: u.Body, Pos: k.Pos, Group: 1, Approach: true, Within: within(u.Def.BuildRange + k.Def.Radius)})
 		u.move = moveState{}
 	}
 }

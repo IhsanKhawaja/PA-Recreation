@@ -37,7 +37,7 @@ func fireCommand(player protocol.PlayerID, sel selection, units []protocol.UnitS
 	return protocol.Command{Player: player, Kind: protocol.CmdFire, Units: ids, Count: int(next)}, len(ids) > 0
 }
 
-// keepPace makes the moves of one gesture go at the speed of the slowest unit
+// keepPace makes the moves and attack-moves of one gesture go at the speed of the slowest unit
 // among them that comes along, so that a mixed army arrives as one. What walks,
 // what sails, what flies and what orbits each has a pace of its own. A command for several of these becomes one for each.
 func keepPace(cmds []protocol.Command, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.Command {
@@ -64,7 +64,7 @@ func keepPace(cmds []protocol.Command, units []protocol.UnitState, catalog map[p
 	var slowest [4]float64
 	n := 0
 	for _, c := range cmds {
-		if c.Kind != protocol.CmdMove {
+		if c.Kind != protocol.CmdMove && c.Kind != protocol.CmdAttackMove {
 			continue
 		}
 		for _, id := range c.Units {
@@ -79,7 +79,7 @@ func keepPace(cmds []protocol.Command, units []protocol.UnitState, catalog map[p
 	}
 	var out []protocol.Command
 	for _, c := range cmds {
-		if c.Kind != protocol.CmdMove {
+		if c.Kind != protocol.CmdMove && c.Kind != protocol.CmdAttackMove {
 			out = append(out, c)
 			continue
 		}

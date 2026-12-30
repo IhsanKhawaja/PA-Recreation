@@ -562,9 +562,16 @@ func (w *World) approach(u *Unit) {
 	u.build.from = d
 	u.build.tries++
 	mv := Order{Kind: OrderMove, Body: key.Body, Pos: key.Pos}
+	if def := defs.Get(key.Def); def != nil {
+		mv.Within = within(u.Def.BuildRange + def.Radius)
+	}
 	u.Orders = slices.Insert(u.Orders, 0, mv)
 	u.move = moveState{}
 }
+
+// within is Order.Within for an approach to something that u reaches from reach
+// away: a little less, or it might stop a hair too far out.
+func within(reach float64) float64 { return max(reach-2, 1) }
 
 // endBuildOrder pops u's current (build) order.
 func (w *World) endBuildOrder(u *Unit) {
@@ -697,6 +704,12 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 		if !passableFor(b, moves(d), dir) || home >= 0 && b.Nav.Component(d.Layer, b.Nav.Locator().Nearest(dir)) != home {
 			continue
 		}
+		spot := mathx.Vec3{} // where it waits (rally.go); looked for before it stands in the way itself
+		if f.Rally != (mathx.Vec3{}) {
+			spot = w.rallySpot(f, d, f.Rally)
+		} else {
+			spot = w.exitSpot(f, d, dir)
+		}
 		u := w.SpawnUnit(d, f.Owner, f.Body, dir)
 		if u == nil {
 			return false
@@ -712,8 +725,10 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 			if f.RallyRadius > 0 { // G14 patrol rally (patrol.go)
 				u.Orders = append(u.Orders, Order{Kind: OrderPatrol, Body: f.Body, Pos: f.Rally, Radius: f.RallyRadius, Group: 1})
 			} else {
-				u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: f.Rally, Group: rallyGroup})
+				u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: spot, Group: rallyGroup})
 			}
+		} else if spot != (mathx.Vec3{}) {
+			u.Orders = append(u.Orders, Order{Kind: OrderMove, Body: f.Body, Pos: spot, Group: rallyGroup})
 		}
 		return true
 	}

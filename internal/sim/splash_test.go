@@ -248,3 +248,45 @@ func BenchmarkSplash(b *testing.B) {
 		w.splash(wp, 1, c, nil, 1, 1, 0)
 	}
 }
+
+// Walking bombs next to each other don't all go off at the same crowd: the ones that the
+// first blasts leave nothing for go on.
+func TestBombsDontWasteEachOther(t *testing.T) {
+	w, base := flatWorld()
+	for i := range 6 { // a row of bots, one before each bomb
+		spawn(t, w, defs.BotRaider, 2, at(w, base, 30, float64(i)*6-15)).Def = quiet(defs.BotRaider)
+	}
+	var bombs []*Unit
+	for i := range 6 {
+		bombs = append(bombs, spawn(t, w, defs.BotBomb, 1, at(w, base, 0, float64(i)*6-15)))
+	}
+	var cmds []protocol.Command
+	for i, b := range bombs {
+		cmds = append(cmds, protocol.Command{Player: 1, Kind: protocol.CmdAttackMove, Units: []protocol.EntityID{b.ID}, Body: 1, Pos: at(w, base, 40, float64(i)*6-15)})
+	}
+	w.Step(cmds)
+	for range 5 * TickRate {
+		w.Step(nil)
+	}
+	left := 0
+	for _, b := range bombs {
+		if w.Unit(b.ID) != nil {
+			left++
+		}
+	}
+	for _, u := range w.Units {
+		if u.Owner == 2 && u.Def.ID == defs.BotRaider {
+			t.Errorf("one of the enemies is left with %v health", u.Health)
+		}
+	}
+	if left < 3 {
+		t.Errorf("only %d of 6 bombs are left", left)
+	}
+}
+
+// quiet is def without its gun.
+func quiet(id protocol.DefID) *defs.Def {
+	d := *defs.Get(id)
+	d.Weapon = defs.Weapon{}
+	return &d
+}
