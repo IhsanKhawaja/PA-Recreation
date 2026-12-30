@@ -28,12 +28,13 @@ const (
 	alertArmy                          // an army near the base (warnings.go)
 	alertOwnCommander                  // the own commander took damage: its death loses the match
 	alertReady                         // a factory is finished and has nothing to do yet
+	alertFleet                         // warships near the base (warnings.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -71,6 +72,16 @@ func commanderStep(health, whole float64) (n int) {
 	return n
 }
 
+// quietFor is how long another alert of that kind about that class is no news. Units
+// die every second of a battle, and the player is mostly there: buildings are the
+// losses that happen behind their back.
+func quietFor(k alertKind, c alertClass) uint64 {
+	if k == alertLost && c == classUnit {
+		return 200
+	}
+	return alertCooldown[k]
+}
+
 const (
 	alertLife = 160  // ticks a banner stays up
 	alertMax  = 3    // banners shown at once
@@ -103,9 +114,9 @@ type alertTracker struct {
 	cmdrShown bool                             // the enemy commander was in view last snapshot
 	last      [alertKinds][alertClasses]uint64 // tick of the last alert per kind and class
 	has       [alertKinds][alertClasses]bool
-	warned    uint64 // the tick of the last look for what is coming (warnings.go)
-	army      int    // how big the army was that was last announced,
-	armyAt    uint64 // and when
+	warned    uint64  // the tick of the last look for what is coming (warnings.go)
+	army      spotted // the army and the ships that were last announced
+	fleet     spotted
 
 	active []alert // banners, newest last
 	gone   []alert // banners that went in the last alertLate ticks
@@ -191,7 +202,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		if k == alertDamage || k == alertLost {
 			c = classOf(catalog[u.Def])
 		}
-		if t.has[k][c] && curr.Tick-t.last[k][c] < alertCooldown[k] {
+		if t.has[k][c] && curr.Tick-t.last[k][c] < quietFor(k, c) {
 			return
 		}
 		t.has[k][c], t.last[k][c] = true, curr.Tick

@@ -12,7 +12,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -26,6 +26,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertArmy:      rl.NewColor(255, 60, 40, 255),
 
 	alertOwnCommander: rl.NewColor(255, 60, 40, 255),
+	alertFleet:        rl.NewColor(255, 60, 40, 255),
 	alertReady:        rl.NewColor(120, 220, 160, 255),
 }
 

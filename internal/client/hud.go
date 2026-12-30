@@ -426,6 +426,15 @@ func lowResourceWarning(name string, r protocol.Resource) (string, bool) {
 	return fmt.Sprintf("LOW %s: builds at %.0f%%", name, effPercent(r)), true
 }
 
+// fullResourceWarning is the line in the same place while the storage is full and more
+// comes in than goes out, e.g. "METAL FULL: 57/s wasted".
+func fullResourceWarning(name string, r protocol.Resource) (string, bool) {
+	if lost := netRate(r); r.Capacity > 0 && r.Stored > r.Capacity-1 && lost >= 1 {
+		return fmt.Sprintf("%s FULL: %.0f/s wasted", name, lost), true
+	}
+	return "", false
+}
+
 // tipLine is one tooltip row: a label and its value. sign picks the value's
 // color: +1 green, -1 red, 0 neutral; warn marks a throttled efficiency.
 type tipLine struct {

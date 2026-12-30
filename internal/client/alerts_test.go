@@ -101,7 +101,7 @@ func TestAlertLost(t *testing.T) {
 	if a := tr.note(snap(100, au(2, 1, "tank", 100)), snap(101), 1, alertCat); len(a) != 0 {
 		t.Fatalf("deleted structure alerted: %v", kinds(a))
 	}
-	if a := tr.note(snap(200, au(3, 1, "tank", 100)), snap(201), 1, alertCat); len(a) != 1 || a[0].Kind != alertLost {
+	if a := tr.note(snap(202, au(3, 1, "tank", 100)), snap(203), 1, alertCat); len(a) != 1 || a[0].Kind != alertLost {
 		t.Fatalf("want lost, got %v", kinds(a))
 	}
 	// An upgrade took its place.

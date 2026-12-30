@@ -84,8 +84,10 @@ func TestUnitGroups(t *testing.T) {
 		t.Errorf("selected %v, want only 2", a.input.sel)
 	}
 	a.curr.Units = a.curr.Units[:1]
-	if note, ok := a.mark(markSelect, 2); ok {
-		t.Errorf("a group of the dead: %q", note)
+	for range 2 { // and it says so every time, not that there never was one
+		if note, ok := a.mark(markSelect, 2); ok || note != "Nobody is left of group 3" {
+			t.Errorf("a group of the dead: %q", note)
+		}
 	}
 	if _, ok := a.mark(markSelect, 5); ok {
 		t.Error("a group that was never saved")

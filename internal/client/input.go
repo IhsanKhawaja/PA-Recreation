@@ -665,6 +665,8 @@ func (a *App) drawSelectionOverlay() {
 			}
 			hint, _ = launchHint(here, across, on != 0, len(specialUnitsFor(a.input.sel, a.curr.Units, a.catalog, on)) > 0)
 			col = nukeColor
+		} else if m == modeSpecial && a.specialTooFar() {
+			hint, col = "UBER CANNON: too far, your commander walks closer first (Esc cancels)", armorAmber
 		}
 		a.cursorText(hint, mouse, col)
 	}

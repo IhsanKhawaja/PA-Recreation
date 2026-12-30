@@ -301,6 +301,14 @@ func TestResourceTexts(t *testing.T) {
 	if !ok || warn != "LOW METAL: builds at 11%" {
 		t.Errorf("warning = %q, %v", warn, ok)
 	}
+	if warn, _ := fullResourceWarning("METAL", protocol.Resource{Stored: 1500, Capacity: 1500, Income: 111, Demand: 54}); warn != "METAL FULL: 57/s wasted" {
+		t.Errorf("full: %q", warn)
+	}
+	for _, r := range []protocol.Resource{{Stored: 1400, Capacity: 1500, Income: 111, Demand: 54}, {Stored: 1500, Capacity: 1500, Income: 50, Demand: 50}, {}} {
+		if warn, ok := fullResourceWarning("METAL", r); ok {
+			t.Errorf("%+v: %q", r, warn)
+		}
+	}
 	if _, ok := lowResourceWarning("ENERGY", protocol.Resource{Stored: 100, Capacity: 500, Income: 5, Demand: 20}); ok {
 		t.Error("no warning while storage covers demand")
 	}

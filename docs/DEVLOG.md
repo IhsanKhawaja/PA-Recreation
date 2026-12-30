@@ -2085,3 +2085,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Every point came from a moment in a match: the commander died from 11% without a warning, because a building under fire had used it up two seconds before.
 - **What went wrong:** The second match, with these changes in, was stopped undecided after 23 minutes and 689 kills: the player had five extractors and the computer at least nine. A line for the idle commander was left out; it would stand there for most of a long match.
 - **How I steered / corrected the agent:** Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change, otherwise wait for my input".
+
+## 2026-12-30 05:20 — What a practice match on the water was missing
+- **Session/branch:** client/round2 (cloud thread, overnight)
+- **What was built:** A warning when two or more enemy warships come near the base. The satellite warning names the building that hits it while the player has none. Under the metal gauge it says how much is wasted while the storage is full. The Uber Cannon says when a target is out of reach, because the commander walks there first. A saved group whose units are all dead says so every time. Lost units are announced at most every ten seconds, buildings as before.
+- **What worked:** Great Lakes against the Normal computer, played by script with the real mouse and keys, so that the same match could be continued from the moment before it went wrong. Every point is something that lost a match: destroyers off the coast shot the base to pieces unannounced, two laser satellites did it again, and 1,500 metal lay unused for minutes.
+- **What went wrong:** Both matches were lost, at 10:41 and 16:20, and a third try from the middle was given up. The player had up to 19 extractors and 129 fighting units, but no fleet and nothing against satellites. The Normal computer hasn't been beaten in these matches yet.
+- **How I steered / corrected the agent:** Ihsan: "rinse and repeat until there is physically nothing left for you to do."
