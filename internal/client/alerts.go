@@ -253,7 +253,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	cmdr := false
 	var cmdrUnit protocol.UnitState
 	see := func(u protocol.UnitState) {
-		if !hostile(u.Owner, me) {
+		if !hostile(u.Owner, me) || travels(&u) { // arrivals tells of those
 			return
 		}
 		if u.Def == commanderDef {

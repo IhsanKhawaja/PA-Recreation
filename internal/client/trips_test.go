@@ -124,6 +124,9 @@ func TestArrivalsWarn(t *testing.T) {
 	if len(said) != 3 {
 		t.Errorf("the next ones, much later: said %q", said)
 	}
+	if _, ok := attackCommand(1, selection{900}, three[0]); ok {
+		t.Error("an order to attack what is between two planets")
+	}
 	if eta := firstThere(&protocol.Snapshot{Units: three}, 2, 1); eta != 100 {
 		t.Errorf("the first is there in %d ticks", eta)
 	}
