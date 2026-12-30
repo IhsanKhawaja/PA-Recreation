@@ -127,7 +127,7 @@ type squad struct {
 // fleetReaim. A squad that meets more ships than it can take turns back and
 // waits for the next ones.
 func (p *Player) sail(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastFleet+reaimEvery {
+	if p.tick < p.lastFleet+reaimEvery || p.quiet() {
 		return cmds
 	}
 	p.lastFleet = p.tick

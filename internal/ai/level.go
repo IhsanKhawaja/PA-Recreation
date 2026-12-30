@@ -12,6 +12,14 @@ const (
 	// easyWave is how big its waves are, of the usual for its income: it comes in small
 	// groups instead of one army.
 	easyWave = 0.5
+
+	// Nor does it ever send everything it has. A match against people showed what is
+	// so hard about that for a beginner: an army that has gathered for minutes comes
+	// all at once. So a wave is worth at most easyMost, easyMore more with each, and
+	// easyRest lies between two.
+	easyMost = 400.0
+	easyMore = 200.0
+	easyRest = 150 * 20
 )
 
 // ForIncomes tells p what the players' incomes are, times the usual, in the order of their IDs

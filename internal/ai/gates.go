@@ -278,7 +278,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		}
 		target, threat, found := p.quarry(o, from)
 		guard := p.strengthOn(o, target, raidGuard)
-		if linked && found && p.crossing(o) == 0 && p.tick >= a.restTo {
+		if linked && found && (threat || !p.quiet()) && p.crossing(o) == 0 && p.tick >= a.restTo {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
 		}
 		crossing := p.crossing(o)

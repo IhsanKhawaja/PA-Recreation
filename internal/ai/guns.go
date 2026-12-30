@@ -35,6 +35,9 @@ const (
 // structures that no enemy turret reaches, with the most enemy metal in range
 // that no other such gun has in range yet, and at least least.
 func (p *Player) gunSite(def protocol.DefID, least float64) (mathx.Vec3, bool) {
+	if p.quiet() {
+		return mathx.Vec3{}, false
+	}
 	reach := defs.Get(def).Weapon.Range - gunSlack
 	type mark struct {
 		pos   mathx.Vec3
@@ -163,7 +166,7 @@ func (p *Player) gunEnergy() float64 {
 // their range, every reaimEvery ticks: by themselves they shoot whoever is
 // closest. What only radar finds they pick themselves.
 func (p *Player) aimGuns(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastAim+reaimEvery {
+	if p.tick < p.lastAim+reaimEvery || p.quiet() {
 		return cmds
 	}
 	p.lastAim = p.tick
