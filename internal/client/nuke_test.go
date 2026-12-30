@@ -117,6 +117,22 @@ func TestMissileBanner(t *testing.T) {
 		t.Errorf("it is down and its banner still stands: %v", a.alerts.active)
 	}
 
+	// One that is stopped on its way says so on the same banner, which then goes.
+	a.alerts.note(air(600, 1, 0), air(601, 1, 400), 1, cat)
+	a.alerts.note(air(601, 1, 400), air(602, 1, 0), 1, cat)
+	if len(a.alerts.active) != 1 || a.alerts.active[0].Text != "Enemy IPBM shot down" {
+		t.Errorf("shot down: %v", a.alerts.active)
+	}
+	prev = air(602, 1, 0)
+	for tick := uint64(603); tick < 603+alertLife; tick++ {
+		curr := air(tick, 1, 0)
+		a.alerts.note(prev, curr, 1, cat)
+		prev = curr
+	}
+	if len(a.alerts.active) != 0 {
+		t.Errorf("and its banner still stands: %v", a.alerts.active)
+	}
+
 	// Bots that a unit cannon throws to another planet are no missiles.
 	thrown := snap(800)
 	thrown.Projectiles = []protocol.ProjectileState{{ID: 9, Owner: 1, Body: 2, From: "cannon", Cargo: "bot", To: 2}}

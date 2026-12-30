@@ -19,6 +19,9 @@ import (
 // nukeLow: a missile that is gone higher up than this was shot down.
 const nukeLow = 25.0
 
+// shotDownEta: so is one that had more ticks than this to go.
+const shotDownEta = 30
+
 // isNuke reports whether p is a missile launched on orders.
 func isNuke(p *protocol.ProjectileState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	return p.Special && catalog[p.From].Magazine > 0

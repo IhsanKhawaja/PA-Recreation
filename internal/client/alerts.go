@@ -331,6 +331,18 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
 		}
 	}
+	for i := range prev.Projectiles {
+		p := &prev.Projectiles[i]
+		if p.Eta <= shotDownEta || !isNuke(p, catalog) || missileWith(&curr, p.ID) != nil {
+			continue
+		}
+		missile = p.ID // its banner says so
+		text := name(missileOf(p.From, p.To != 0, catalog)) + " shot down"
+		if hostile(p.Owner, me) {
+			text = "Enemy " + text
+		}
+		raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
+	}
 	for i := range t.active { // a missile's banner stays while it flies, and no longer
 		a := &t.active[i]
 		if a.missile == 0 {

@@ -281,6 +281,9 @@ func TestMissileTellsWhereAndWhen(t *testing.T) {
 				t.Fatalf("body %d: at tick %d it said %d more, and it landed at %d", body, l.tick, l.eta, tick)
 			}
 		}
+		if last := looks[len(looks)-1].eta; last > 30 { // client/nuke.go takes it for shot down
+			t.Errorf("body %d: just before it landed it said %d more", body, last)
+		}
 		t.Logf("body %d: said %d ticks at the launch, took %d", body, looks[0].eta, tick)
 	}
 }
