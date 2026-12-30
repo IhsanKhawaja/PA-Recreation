@@ -338,6 +338,7 @@ type Stand struct {
 	g    *Game
 	p    *ai.Player
 	look uint64
+	out  uint64
 }
 
 // Stand returns one who looks every look seconds (1 is as fast as the enemies) and
@@ -350,14 +351,37 @@ func (g *Game) Stand(d *ai.Driver, look uint64, out float64) *Stand {
 	for _, td := range g.Terrains() {
 		p.AddTerrain(td)
 	}
-	return &Stand{d: d, g: g, p: p, look: look * sim.TickRate}
+	return &Stand{d: d, g: g, p: p, look: look * sim.TickRate, out: cfg.FirstAttacks[you-1]}
 }
 
 // Step plays one tick.
 func (s *Stand) Step() {
 	var cmds []protocol.Command
 	if t := s.g.Tick(); t%s.look == 0 && !s.g.Landing() {
-		cmds = s.p.Think(s.g.SnapshotFor(you))
+		snap := s.g.SnapshotFor(you)
+		cmds = s.p.Think(snap)
+		if t >= s.out && t%(30*sim.TickRate) < s.look {
+			cmds = append(cmds, s.hunt(snap)...)
+		}
 	}
 	s.d.Step(cmds)
+}
+
+// hunt sends what has nothing to do at the next target, once it is an army: the
+// computer itself only ever goes for commanders.
+func (s *Stand) hunt(snap protocol.Snapshot) []protocol.Command {
+	var army []protocol.EntityID
+	for i := range snap.Units {
+		u := &snap.Units[i]
+		d := defs.Get(u.Def)
+		if u.Owner == you && d.Kind == protocol.DefUnit && d.Weapon.Damage > 0 && d.Layer == protocol.LayerLand && u.Def != defs.Commander && len(u.OrderQueue) == 0 {
+			army = append(army, u.ID)
+		}
+	}
+	for i, t := range s.g.Targets {
+		if s.g.Stands(i) && len(army) >= 20 {
+			return []protocol.Command{{Kind: protocol.CmdAttackMove, Player: you, Units: army, Body: t.Body, Pos: t.Pos}}
+		}
+	}
+	return nil
 }

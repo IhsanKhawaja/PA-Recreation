@@ -978,6 +978,7 @@ func (w *World) removeDead() {
 	for _, u := range w.Units {
 		if u.Health <= 0 {
 			dead = append(dead, u.ID) // Units is sorted, so dead is too
+			w.noteLost(u)
 			if u.Def.Lifetime == 0 || u.combat.killedBy != 0 {
 				w.countLoss(u.Owner)
 			}

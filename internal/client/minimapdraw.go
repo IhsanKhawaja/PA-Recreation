@@ -222,7 +222,7 @@ func (a *App) trackMap(dt float64) {
 	hudK = a.hudScale()
 	m.shown = !a.menuOn() && !a.curr.Landing.On && !a.cfg.Clean && len(a.curr.Bodies) > 0
 	m.box = mapRect(sw, sh)
-	m.buttons = mapButtons(m.box)
+	m.buttons, m.compass = mapButtons(m.box), compassAt(m.box)
 	m.look(a.focus)
 	if m.shown {
 		m.bodies = mapLayout(&a.curr, sunPosition(a.curr), a.homeOrbitRadius() > 0)
@@ -230,7 +230,7 @@ func (a *App) trackMap(dt float64) {
 	} else {
 		m.ready = false
 	}
-	on := m.shown && m.box.contains(mousePt())
+	on := m.shown && m.box.contains(mousePt()) && !m.compass.contains(mousePt())
 	down := rl.IsMouseButtonDown(rl.MouseButtonLeft) || rl.IsMouseButtonDown(rl.MouseButtonRight) || rl.IsMouseButtonDown(rl.MouseButtonMiddle)
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) || rl.IsMouseButtonPressed(rl.MouseButtonRight) || rl.IsMouseButtonPressed(rl.MouseButtonMiddle) || !down {
 		m.inside = on
@@ -259,9 +259,15 @@ func (a *App) mapInput() {
 	if rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 		switch hitRow(m.buttons[:], p) {
 		case 0:
-			m.globe, m.body, m.zoom = !m.globe, a.focus, 1
+			a.resetView() // as F1 does
+			a.lessonDid(didHome)
 		case 1:
+			m.globe, m.body, m.zoom = !m.globe, a.focus, 1
+		case 2:
 			m.far = !m.far
+		}
+		if m.compass.contains(p) {
+			a.turnNorth()
 		}
 		if m.over && (a.input.mode() == modeNone || a.sys.on) {
 			if m.on, _, m.held = m.ground(p); m.held {
@@ -695,10 +701,11 @@ func (a *App) drawCorner() {
 		where += ", FAR SIDE"
 	}
 	mid := (m.buttons[0].Min.Y + m.buttons[0].Max.Y) / 2
+	where = fitFace(faceBold, where, armorSize(21), int32(m.buttons[0].Min.X-m.box.Min.X-px(20)))
 	stamp(faceBold, where, m.box.Min.X+px(14), mid, 21, armorText, alignLeft)
 	mouse := mousePt()
 	for i, r := range m.buttons {
-		on := i == 0 && m.globe || i == 1 && m.far
+		on := i == 1 && m.globe || i == 2 && m.far
 		p, col := paintDark, armorDim
 		switch {
 		case on:
@@ -708,8 +715,9 @@ func (a *App) drawCorner() {
 		}
 		if r.contains(mouse) {
 			touch(r)
-			tip := [2]tipContent{{Title: "One planet", Desc: "The planet the camera is on. Scrolling in on a planet does the same."}, {Title: "Far side", Desc: "The side of every planet that the camera doesn't see."}}[i]
-			if i == 0 && m.globe {
+			tip := [3]tipContent{{Title: "Your commander", Desc: "The camera goes back over your commander, with north up, from wherever it is. Key: " + keyName(a.keys.Key(ActCommander))},
+				{Title: "One planet", Desc: "The planet the camera is on. Scrolling in on a planet does the same."}, {Title: "Far side", Desc: "The side of every planet that the camera doesn't see."}}[i]
+			if i == 1 && m.globe {
 				tip = tipContent{Title: "Whole system", Desc: "Every planet and moon. Scrolling out does the same."}
 			}
 			a.cornerTip(tip, r)
@@ -723,6 +731,7 @@ func (a *App) drawCorner() {
 		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
 			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.Vector2{}, 0, rl.White)
 	}
+	a.drawCompass()
 	a.drawOrders()
 }
 
@@ -733,16 +742,21 @@ func (a *App) cornerTip(c tipContent, r screenRect) {
 	a.drawTooltip(c, "", r)
 }
 
-// mapButtonIcon draws button i's picture: the sun with a planet around it or a
+// mapButtonIcon draws button i's picture: a house, the sun with a planet around it or a
 // single planet, and the half of one that is turned away.
 func mapButtonIcon(i int, globe bool, c rl.Vector2, r float32, col rl.Color) {
 	w := max(r*0.26, 1.3)
 	switch {
-	case i == 0 && globe:
+	case i == 0:
+		l, t, m := rl.NewVector2(c.X-r*1.05, c.Y+r*0.05), rl.NewVector2(c.X, c.Y-r*0.95), rl.NewVector2(c.X+r*1.05, c.Y+r*0.05)
+		rl.DrawTriangle(t, l, m, col)
+		rl.DrawRectangleRec(rl.NewRectangle(c.X-r*0.7, c.Y, r*0.5, r*0.85), col) // beside the door
+		rl.DrawRectangleRec(rl.NewRectangle(c.X+r*0.2, c.Y, r*0.5, r*0.85), col)
+	case i == 1 && globe:
 		rl.DrawCircleV(c, r*0.36, col)
 		softRing(c, r*0.95, w, col)
 		rl.DrawCircleV(rl.NewVector2(c.X+r*0.68, c.Y-r*0.68), r*0.3, col)
-	case i == 0:
+	case i == 1:
 		rl.DrawCircleV(c, r*0.8, col)
 	default:
 		softRing(c, r*0.85, w, col)

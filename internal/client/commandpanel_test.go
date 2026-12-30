@@ -20,7 +20,10 @@ func TestCornerLayout(t *testing.T) {
 		hudK = hudScaleFor(sz[0], sz[1])
 		m, plate := mapRect(sz[0], sz[1]), cornerPlate(sz[0], sz[1])
 		btn := mapButtons(m)
-		parts := append(orderRects(orderCols*orderRows, m), m, btn[0], btn[1])
+		parts := append(append(orderRects(orderCols*orderRows, m), m), btn[:]...)
+		if c := compassAt(m); c.Min.X < m.Min.X || c.Min.Y < m.Min.Y || c.Max.X > m.Min.X+0.2*(m.Max.X-m.Min.X) || c.Max.X-c.Min.X < 19 {
+			t.Errorf("%v: the compass %+v on the map %+v", sz, c, m)
+		}
 		for i, r := range parts {
 			if r.Min.X < plate.Min.X || r.Max.X > math.Min(plate.Max.X, sz[0]) || r.Min.Y < plate.Min.Y || r.Max.Y > math.Min(plate.Max.Y, sz[1]) {
 				t.Errorf("%v: part %d at %+v is not on the plate %+v and the screen", sz, i, r, plate)

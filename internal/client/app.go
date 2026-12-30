@@ -83,6 +83,8 @@ type Config struct {
 	// DemoDelete, in screenshot mode, opens the delete-structures dialog for
 	// the selection's own structures (G9; cmd/game -demo-delete).
 	DemoDelete bool
+	// DemoGraphs opens the page of graphs of a match that is over (graphs.go).
+	DemoGraphs bool
 
 	// FakeDetailed makes the fake units light tanks and vehicle factories only.
 	FakeDetailed bool
@@ -261,6 +263,7 @@ type App struct {
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
 	overAt     uint64       // the tick it was decided at, 0 while it goes on
+	graphsOn   bool         // the page of graphs after the match is open (graphs.go)
 	outAt      uint64       // the tick the local player was out at, or the match was won: 0 before
 	marks      bookmarks    // unit groups and camera spots (bookmarks.go)
 	decals     markWork     // what is painted on the ground for the selection (marks.go)
@@ -268,6 +271,7 @@ type App struct {
 	mapPaint   mapPainter   // and its picture (minimapdraw.go)
 	orderPics  orderPainter // the order buttons' pictures (commandpaneldraw.go)
 	kept       keptHeight   // bookmarks.go
+	north      northTurn    // the view on its way to north up (north.go)
 	combat     combatView   // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam       // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix  // their instance transforms; reused
@@ -308,7 +312,7 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	a.keys = ActionMapFrom(a.settings.Keys)
 	teamColors = teamColorSet(a.settings.Gameplay.PlayerColors)
 	a.catalog = make(map[protocol.DefID]protocol.DefInfo, len(catalog))
-	a.defOrder = catalog
+	a.defOrder, a.graphsOn = catalog, cfg.DemoGraphs
 	for _, d := range catalog {
 		a.catalog[d.ID] = d
 	}
@@ -543,9 +547,10 @@ func (a *App) Run() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
-			a.updateSystemCam(frame, alpha, a.camControls(modal || a.net != nil && a.net.chat.on))
+			a.updateSystemCam(frame, alpha, a.camControls(modal || a.graphsUp() || a.net != nil && a.net.chat.on))
+			a.north.frame(a.viewCam(), frame)
 		}
-		a.rightDragInput(modal) // CAM3
+		a.rightDragInput(modal || a.graphsUp()) // CAM3
 		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
@@ -565,8 +570,8 @@ func (a *App) Run() {
 		a.updateAudio(frame)
 		if modal {
 			zoomed(a.pauseInput) // the menu is modal: no selection or orders
-		} else if a.menuOn() {
-			a.pressed = a.pressed[:0] // the main menu takes no game input
+		} else if a.menuOn() || a.graphsUp() {
+			a.pressed = a.pressed[:0] // neither the main menu nor the graphs take game input
 		} else {
 			n := len(a.pending)
 			a.tempoInput()
@@ -682,6 +687,7 @@ func (a *App) begin(s Sim) {
 	a.input = inputState{}
 	a.marks = bookmarks{}
 	a.tempo.held = false
+	a.graphsOn = false
 	a.decals.line = linePlan{}
 	a.mini = miniMap{}
 	a.hoverUnit = -1
@@ -937,13 +943,16 @@ func (a *App) draw(alpha float64) {
 	a.drawLessonMarks()         // tutorialdraw.go
 	a.drawWarMarks()            // warhud.go
 	zoomed(a.drawGameOver)      // gameover.go: on top of the game
-	a.drawReturnToMenu()        // mainmenu.go (G11)
-	a.drawLessonPanel()         // tutorialdraw.go
-	a.drawWarPanel()            // warhud.go
-	zoomed(a.drawOnline)        // onlinehud.go
-	zoomed(a.drawReplay)        // playagain.go
-	a.drawTempo()               // tempo.go
-	zoomed(a.drawPauseMenu)     // pausemenudraw.go: on top of everything
+	if a.graphsUp() {
+		zoomed(a.drawGraphs) // graphsdraw.go
+	}
+	a.drawReturnToMenu()    // mainmenu.go (G11)
+	a.drawLessonPanel()     // tutorialdraw.go
+	a.drawWarPanel()        // warhud.go
+	zoomed(a.drawOnline)    // onlinehud.go
+	zoomed(a.drawReplay)    // playagain.go
+	a.drawTempo()           // tempo.go
+	zoomed(a.drawPauseMenu) // pausemenudraw.go: on top of everything
 	a.drawCursor()
 	a.touchSounds() // uisound.go
 	a.endDrawing()

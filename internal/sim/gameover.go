@@ -52,6 +52,9 @@ func (w *World) updateGameOver() {
 	if len(out) == 0 && !w.inDoubt {
 		return
 	}
+	if len(out) > 0 {
+		w.noteHistory(true) // as it was
+	}
 	// Destroy what the eliminated players still own, then sweep it up. Their
 	// shots in flight vanish too.
 	for _, u := range w.Units {
@@ -60,11 +63,14 @@ func (w *World) updateGameOver() {
 		}
 	}
 	w.Projectiles = slices.DeleteFunc(w.Projectiles, func(p Projectile) bool { return slices.Contains(out, p.Owner) })
+	w.collapsing = true
 	w.removeDead()
+	w.collapsing = false
 
 	survivor, over := w.decided()
 	w.inDoubt = over && survivor != 0 && w.waveComing()
 	if over && !w.inDoubt {
+		w.noteHistory(true)
 		w.gameOver = true
 		w.winner = survivor // 0 when nobody is left: a draw
 		w.gameOverTick = w.tick + 1
