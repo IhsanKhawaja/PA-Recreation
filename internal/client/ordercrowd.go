@@ -13,11 +13,12 @@ import (
 // gone for by itself are left out, and markers that would lie on each other are one.
 
 const (
-	orderCrowd   = 12   // units with lines, from which on they are drawn together
-	orderAbreast = 70.0 // how far apart units may be to share a line, world units
-	orderApart   = 9.0  // markers of one color closer together than this are one
-	orderPacks   = 64   // more lines than this are drawn as they are
-	orderDots    = 160  // the same for markers
+	orderCrowd    = 12   // units with lines, from which on they are drawn together
+	orderAbreast  = 70.0 // how far apart units may be to share a line, world units
+	orderApart    = 9.0  // markers of one color closer together than this are one
+	orderPackWide = 3.0  // times the width of one unit's line, at most, for one of many
+	orderPacks    = 64   // more lines than this are drawn as they are
+	orderDots     = 160  // the same for markers
 )
 
 // pack is legs drawn as one line.

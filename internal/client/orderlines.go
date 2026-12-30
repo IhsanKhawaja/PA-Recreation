@@ -293,7 +293,7 @@ func (a *App) drawOrderLines(alpha float64) {
 		for _, l := range orderLegs {
 			d := cam.Dist(origin.Add(l.to))
 			if l.line && firstTime(orderDrawn{from: l.from, to: l.to, color: l.color}) && !(crowd && packed.line(body, l)) {
-				b.orderLine(pm, origin, cam, l.from, l.to, l.color)
+				b.orderLine(pm, origin, cam, l.from, l.to, l.color, 1)
 			}
 			if !firstTime(orderDrawn{to: l.to, color: l.color, radius: l.radius}) || crowd && !packed.marker(l) {
 				continue
@@ -309,14 +309,16 @@ func (a *App) drawOrderLines(alpha float64) {
 	for i := range packed.packs {
 		p := &packed.packs[i]
 		from, to := p.leg()
-		b.orderLine(a.meshOf(p.body), a.bodyPos(p.body, alpha), cam, from, to, p.color)
+		b.orderLine(a.meshOf(p.body), a.bodyPos(p.body, alpha), cam, from, to, p.color, p.n)
 	}
 	b.draw(cam)
 }
 
-// orderLine adds the line of one leg, for a camera at cam.
-func (b *decalCrowd) orderLine(pm *planetMesh, origin, cam, from, to mathx.Vec3, col rl.Color) {
+// orderLine adds the line of one leg, for a camera at cam. One that n units share is
+// wider.
+func (b *decalCrowd) orderLine(pm *planetMesh, origin, cam, from, to mathx.Vec3, col rl.Color, n int) {
+	wide := min(1+0.4*math.Log2(float64(n)), orderPackWide)
 	near := min(cam.Dist(origin.Add(from)), cam.Dist(origin.Add(to)))
 	step := arcStepAt(min(near, cam.Dist(origin.Add(from.Lerp(to, 0.5)))))
-	b.add(decalItem{pm: pm, origin: origin, from: from, to: to, width: decalWidth(near, orderLinePx, orderLineMinW), step: step, col: orderLineColor(col)})
+	b.add(decalItem{pm: pm, origin: origin, from: from, to: to, width: decalWidth(near, orderLinePx*wide, orderLineMinW*wide), step: step, col: orderLineColor(col)})
 }
