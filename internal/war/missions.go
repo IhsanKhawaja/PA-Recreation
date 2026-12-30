@@ -68,12 +68,12 @@ var Missions = []Mission{
 	{
 		ID: "crossing", Title: "The crossing", Place: "A planet and its moon",
 		Story: "You hold the moon. The enemy has the whole planet below you.",
-		Rule:  "You begin on another world than the enemy, with a launcher. Send builders, a teleporter or a unit cannon across.",
+		Rule:  "You begin on another world than the enemy, with a launcher. Its base has guns against satellites, so send builders and an army across.",
 		Aim:   "Destroy the enemy commander",
 		Seed:  7,
 		World: ps.System{Home: ps.Spec{Name: "The crossing", Seed: 15, Radius: 520, Water: 0.3, Relief: 0.06, Metal: 36, Kind: ps.Earth}, Moons: 1, Moon: [ps.MaxMoons]ps.Moon{
 			{Kind: ps.Metal, Seed: 81, Radius: 320, Relief: 0.02, Metal: 34, Knobs: ps.Knobs{Rough: -1, Plateaus: 0.3, Ravines: 0.2}, Orbit: 2500, Tilt: 10}}},
-		Enemies: []Enemy{{Income: 0.8, Quiet: 12, Barred: []Group{Missiles, Titans}}},
+		Enemies: []Enemy{{Income: 0.5, Quiet: 12, Barred: []Group{Missiles, Titans}}},
 		Opens:   []Group{Missiles, Titans}, Picks: []string{"yards", "warheads"},
 	},
 	{

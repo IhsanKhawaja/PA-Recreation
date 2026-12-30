@@ -39,6 +39,7 @@ func (g *Game) stage() {
 		g.silo(mine, theirs)
 	case "crossing":
 		g.toMoon()
+		g.guns(enemy, 4)
 	}
 }
 
@@ -109,6 +110,17 @@ func (g *Game) silo(mine, theirs mathx.Vec3) {
 
 func (g *Game) target(u *sim.Unit, name string) {
 	g.Targets = append(g.Targets, Target{u.ID, name, u.Body, u.Pos})
+}
+
+// guns puts guns against satellites around the commander of player: two laser
+// satellites that come in the first minutes would end the match before it began.
+func (g *Game) guns(player protocol.PlayerID, n int) {
+	c := g.Unit(g.Player(player).Commander)
+	f := g.frame(c.Body, c.Pos.Norm(), mathx.Vec3{})
+	for i := range n {
+		s, co := math.Sincos(2 * math.Pi * (float64(i) + 0.5) / float64(n))
+		f.put(defs.OrbitTurret, player, f.at(float64(38*co), float64(38*s)), 100)
+	}
 }
 
 // toMoon takes the player's commander to the moon, with a launcher and what it

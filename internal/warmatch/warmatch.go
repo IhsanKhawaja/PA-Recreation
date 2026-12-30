@@ -205,6 +205,10 @@ func (g *Game) giveUp() (out []protocol.Command) {
 
 // arrive is what comes with the player's commander.
 func (g *Game) arrive() {
+	if g.Plan.Match().ID == "crowns" {
+		g.guns(enemy, 3)
+		g.guns(enemy+1, 3)
+	}
 	p := g.Player(you)
 	if g.Plan.Has("stores") {
 		p.Metal.Stored = max(p.Metal.Stored, fullStores)
@@ -274,11 +278,10 @@ func (f frame) walkable(dir mathx.Vec3, reach float64) (mathx.Vec3, bool) {
 	return f.best(dir, reach, func(c mathx.Vec3) bool { return f.pl.Walkable(f.pl.CellAt(c)) })
 }
 
-// put builds def for owner at the free place closest to dir, or returns nil. It
-// leaves the metal alone.
-func (f frame) put(def protocol.DefID, owner protocol.PlayerID, dir mathx.Vec3, reach float64) *sim.Unit {
+// site is the free place for owner's def closest to dir. It leaves the metal alone.
+func (f frame) site(def protocol.DefID, owner protocol.PlayerID, dir mathx.Vec3, reach float64) (mathx.Vec3, bool) {
 	d := defs.Get(def)
-	at, ok := f.best(dir, reach, func(c mathx.Vec3) bool {
+	return f.best(dir, reach, func(c mathx.Vec3) bool {
 		for _, m := range f.pl.MetalSpots {
 			if !d.NeedsMetalSpot && f.apart(f.pl.Cells[m], c) < d.Radius+14 {
 				return false
@@ -291,9 +294,15 @@ func (f frame) put(def protocol.DefID, owner protocol.PlayerID, dir mathx.Vec3, 
 		}
 		return f.g.CanPlace(owner, d, f.body, c)
 	})
+}
+
+// put builds def there, or returns nil.
+func (f frame) put(def protocol.DefID, owner protocol.PlayerID, dir mathx.Vec3, reach float64) *sim.Unit {
+	at, ok := f.site(def, owner, dir, reach)
 	if !ok {
 		return nil
 	}
+	d := defs.Get(def)
 	u := f.g.SpawnUnit(d, owner, f.body, at)
 	if look := f.f.ProjectOnPlane(at).Norm(); look != (mathx.Vec3{}) {
 		u.Forward = look
