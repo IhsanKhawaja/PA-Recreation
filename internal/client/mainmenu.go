@@ -412,7 +412,7 @@ func (a *App) drawReturnToMenu() {
 	if a.cfg.MenuBackground == nil || a.pause.open() || a.tut.on {
 		return
 	}
-	if _, ok := gameOverFor(a.curr, localPlayer); !ok {
+	if _, ok := gameOverFor(a.curr, localPlayer); !ok || !a.overShown() || a.overFor < overWait+hudInTime && a.cfg.ScreenshotPath == "" {
 		return
 	}
 	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())

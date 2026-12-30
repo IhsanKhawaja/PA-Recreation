@@ -22,12 +22,14 @@ const (
 	alertNuke                       // somebody launched a nuclear missile (R8)
 	alertTaken                      // a builder found the enemy on the site it was sent to
 	alertPoint                      // an ally shows a place (chat.go)
+	alertOrbit                      // an armed satellite comes over something of the player's (warnings.go)
+	alertArmy                       // an army near the base (warnings.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100}
 
 const (
 	alertLife = 160  // ticks a banner stays up
@@ -60,8 +62,12 @@ type alertTracker struct {
 	cmdrShown bool                       // the enemy commander was in view last snapshot
 	last      [alertKinds]uint64         // tick of the last alert per kind
 	has       [alertKinds]bool
-	active    []alert // banners, newest last
-	gone      []alert // banners that went in the last alertLate ticks
+	warned    uint64 // the tick of the last look for what is coming (warnings.go)
+	army      int    // how big the army was that was last announced,
+	armyAt    uint64 // and when
+
+	active []alert // banners, newest last
+	gone   []alert // banners that went in the last alertLate ticks
 
 	past   []alert // the last alertPast places, newest last
 	look   int     // the one of them that the last-alert key showed last,
@@ -198,6 +204,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 		raise(alertCommander, "Enemy commander sighted", cmdrUnit)
 	}
 	t.cmdrShown = cmdr
+	t.warn(&curr, me, catalog, raise)
 	last := protocol.ProjectileID(0) // both lists are sorted by ID, and IDs only grow
 	if n := len(prev.Projectiles); n > 0 {
 		last = prev.Projectiles[n-1].ID
