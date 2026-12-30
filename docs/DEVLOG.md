@@ -2034,3 +2034,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Titans' second view draws the battle twice, and its players' most common tip is to turn it off for speed. Ours draws its own small planets, so it stays cheap on Low and only knows what the player's snapshot knows. Making the layout pure code let a test check every kind of system for planets that would cover each other.
 - **What went wrong:** With a fixed angle for the whole system the player's own base was on the far side of its planet, where it could not be seen; the planets are turned to the camera's side now. At true sizes the planets were dots, so sizes are the map's own. The first colors came from the biomes and showed snow as green; they come from the detailed ground now. The panels' tooltips covered the map.
 - **How I steered / corrected the agent:** Ihsan: "add a minimap, check how PAT does it. I believe by default it's an orbital view of the solar system in it's entirety. Repalce the bottom right UI, and put those buttons as smaller ones that dont lsit the keybind on the right, sort of like PAT."
+
+## 2026-12-30 00:40 — Version 0.4.0 is out
+- **Session/branch:** docs/downloads-0.4.0
+- **What was built:** The downloads of 0.4.0 for Mac, Windows and Linux, from 6148ee5, and their links in the README.
+- **What worked:** The release run went through on the first try, with the checks changed the day before. All three systems played the same match to the bit. The public files have the checksums of the build, and the Linux one starts.
+- **What went wrong:** Nothing in the build. It wasn't tried on a Mac with Apple silicon on GitHub; the app on Ihsan's own Mac is built from the same commit.
+- **How I steered / corrected the agent:** Ihsan: "fix whatever needs fixing, then rebuild all apps and publish it". Ihsan started the run and published the release, because the agent isn't allowed to.
