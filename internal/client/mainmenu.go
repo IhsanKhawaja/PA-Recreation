@@ -372,9 +372,8 @@ func (a *App) drawMainMenu() {
 	if a.pause.open() {
 		return // Settings is drawn by drawPauseMenu
 	}
-	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
 	if a.menu.top() == mmDesign {
-		a.drawDesigner(sw, sh) // designerdraw.go
+		zoomed(func() { a.drawDesigner(int32(winW()), int32(winH())) }) // designerdraw.go
 		return
 	}
 	if a.menu.top() == mmMain {
@@ -388,7 +387,13 @@ func (a *App) drawMainMenu() {
 		return
 	}
 	a.drawMenuMap(a.menuDisc())
-	rl.DrawRectangle(0, 0, sw, sh, rl.NewColor(0, 6, 9, 150))
+	zoomed(a.drawMenuScreen)
+}
+
+// drawMenuScreen draws the screens behind the main menu's entries.
+func (a *App) drawMenuScreen() {
+	sw, sh := int32(winW()), int32(winH())
+	rl.DrawRectangle(0, 0, sw+1, sh+1, rl.NewColor(0, 6, 9, 150))
 	k := hudScaleFor(float64(sw), float64(sh))
 	head := map[mainMenuScreen]string{mmSetup: "New match", mmOnline: "Multiplayer", mmLobby: "Lobby", mmTutorial: "Tutorial", mmSaves: "Saved matches"}[a.menu.top()]
 	size := int32(54 * k)
@@ -415,8 +420,9 @@ func (a *App) drawReturnToMenu() {
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok || !a.overShown() || a.overFor < overWait+hudInTime && a.cfg.ScreenshotPath == "" {
 		return
 	}
-	sw, sh := int32(rl.GetScreenWidth()), int32(rl.GetScreenHeight())
-	a.menuButton(sw/2-140, sh/2+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn, false)
+	zoomed(func() {
+		a.menuButton(int32(winW()/2)-140, int32(winH()/2)+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn, false)
+	})
 }
 
 // newMainMenu is the menu state for Config.MainMenu.

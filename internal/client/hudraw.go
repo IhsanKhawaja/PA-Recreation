@@ -278,7 +278,8 @@ func (a *App) drawResourceBar() {
 		drawResource(r, names[i], res[i], [2]rl.Color{metalPaint, energyHue}[i], warn)
 	}
 	if i := hitRow(rects, mousePt()); i >= 0 {
-		drawResourceTooltip(rects[i], names[i], resourceTooltip(res[i]))
+		bar := rects[i]
+		zoomed(func() { drawResourceTooltip(bar.scaled(1/zoom), names[i], resourceTooltip(res[i])) })
 	}
 }
 

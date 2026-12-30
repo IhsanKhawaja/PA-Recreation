@@ -546,7 +546,7 @@ func (a *App) Run() {
 		a.updateHover(alpha)
 		a.updateAudio(frame)
 		if modal {
-			a.pauseInput() // the menu is modal: no selection or orders
+			zoomed(a.pauseInput) // the menu is modal: no selection or orders
 		} else if a.menuOn() {
 			a.pressed = a.pressed[:0] // the main menu takes no game input
 		} else {
@@ -887,9 +887,9 @@ func (a *App) draw(alpha float64) {
 	touched.on = false
 	hudK = hudScaleFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
 	if a.menuOn() {
-		a.drawMainMenu()  // mainmenu.go (G11)
-		a.drawTrial()     // firstquality.go
-		a.drawPauseMenu() // Settings, opened from the menu
+		a.drawMainMenu()        // mainmenu.go (G11)
+		zoomed(a.drawTrial)     // firstquality.go
+		zoomed(a.drawPauseMenu) // Settings, opened from the menu
 		a.drawCursor()
 		a.touchSounds() // uisound.go
 		a.endDrawing()
@@ -901,19 +901,19 @@ func (a *App) draw(alpha float64) {
 	a.drawLandingTimes(alpha) // nuke.go
 	a.drawSelectionOverlay()
 	a.drawHUD()
-	a.drawArrival()       // hudraw.go: the menu's light fades
-	a.drawDeleteDialog()  // deletedialog.go
-	a.drawAlerts()        // alertsdraw.go (AL1)
-	a.drawMarkNote()      // bookmarks.go
-	a.drawLandingBanner() // landingdraw.go (G12)
-	a.drawHelpLine()      // helpline.go
-	a.drawLessonMarks()   // tutorialdraw.go
-	a.drawGameOver()      // gameover.go: on top of the game
-	a.drawReturnToMenu()  // mainmenu.go (G11)
-	a.drawLessonPanel()   // tutorialdraw.go
-	a.drawOnline()        // onlinehud.go
-	a.drawReplay()        // playagain.go
-	a.drawPauseMenu()     // pausemenudraw.go: on top of everything
+	a.drawArrival()             // hudraw.go: the menu's light fades
+	zoomed(a.drawDeleteDialog)  // deletedialog.go
+	a.drawAlerts()              // alertsdraw.go (AL1)
+	a.drawMarkNote()            // bookmarks.go
+	zoomed(a.drawLandingBanner) // landingdraw.go (G12)
+	a.drawHelpLine()            // helpline.go
+	a.drawLessonMarks()         // tutorialdraw.go
+	zoomed(a.drawGameOver)      // gameover.go: on top of the game
+	a.drawReturnToMenu()        // mainmenu.go (G11)
+	a.drawLessonPanel()         // tutorialdraw.go
+	zoomed(a.drawOnline)        // onlinehud.go
+	zoomed(a.drawReplay)        // playagain.go
+	zoomed(a.drawPauseMenu)     // pausemenudraw.go: on top of everything
 	a.drawCursor()
 	a.touchSounds() // uisound.go
 	a.endDrawing()

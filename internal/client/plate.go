@@ -265,6 +265,10 @@ func drawPlate(s plateSpec, x, y float32, tint rl.Color) {
 	if !ui.on || s.w < 1 || s.h < 1 {
 		return
 	}
-	t := cachedTexture(s, s.picture)
-	rl.DrawTextureV(t, rl.NewVector2(float32(math.Round(float64(x)))-float32(s.drop), float32(math.Round(float64(y)))-float32(s.drop)), tint)
+	if zoom != 1 { // zoom.go
+		up := func(v int32) int32 { return int32(math.Round(float64(v) * zoom)) }
+		s.w, s.h, s.drop, s.cut, s.bevel = up(s.w), up(s.h), up(s.drop), s.cut*float32(zoom), s.bevel*float32(zoom)
+	}
+	t, k := cachedTexture(s, s.picture), float32(zoom)
+	rl.DrawTextureEx(t, rl.NewVector2(onPixel(float64(x))-float32(s.drop)/k, onPixel(float64(y))-float32(s.drop)/k), 0, 1/k, tint)
 }

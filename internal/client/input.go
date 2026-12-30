@@ -172,7 +172,7 @@ func (in *inputState) dragRect(mouse screenPt) (screenRect, bool) {
 }
 
 func mousePt() screenPt {
-	m := rl.GetMousePosition()
+	m := cursor() // zoom.go
 	return screenPt{float64(m.X), float64(m.Y)}
 }
 

@@ -279,7 +279,7 @@ func (a *App) designPlace(l designLayout, in wInput) {
 	var at mathx.Vec3
 	over := false
 	if free || d.brush.down {
-		ray := rl.GetScreenToWorldRay(rl.NewVector2(in.MouseX, in.MouseY), a.camera3D())
+		ray := rl.GetScreenToWorldRay(rl.NewVector2(in.MouseX*float32(zoom), in.MouseY*float32(zoom)), a.camera3D())
 		var p mathx.Vec3
 		if p, _, over = pm.pick(mvec(ray.Position), mvec(ray.Direction), a.bodyPos(pm.body, 1)); over {
 			at = p.Norm()
@@ -340,7 +340,7 @@ func (m *marker) screen(pm *planetMesh, d mathx.Vec3) (rl.Vector2, bool) {
 	if d.Dot(eye.Norm()) < pm.terrain.Radius/eye.Len()-0.03 {
 		return rl.Vector2{}, false
 	}
-	s := rl.GetWorldToScreen(vec(p.Add(d.Scale(0.6)).Add(m.center)), m.cam)
+	s := rl.Vector2Scale(rl.GetWorldToScreen(vec(p.Add(d.Scale(0.6)).Add(m.center)), m.cam), float32(1/zoom))
 	return s, !m.skip.contains(s.X, s.Y)
 }
 

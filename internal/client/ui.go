@@ -157,7 +157,11 @@ func fontFor(f face, size int32) rl.Font {
 	return ft
 }
 
-func fitSize(f face, size int32) int32 { return max(int32(float32(size)*faceFit[f].size+0.5), 8) }
+// fitSize is the size of the font for text of size pixels: pixels of the screen,
+// also when zoomed (zoom.go).
+func fitSize(f face, size int32) int32 {
+	return max(int32(float32(float64(size)*zoom)*faceFit[f].size+0.5), 8)
+}
 
 // faceText draws s in f on a line of size pixels with its top left at (x, y).
 func faceText(f face, s string, x, y, size int32, col rl.Color) {
@@ -165,8 +169,8 @@ func faceText(f face, s string, x, y, size int32, col rl.Color) {
 		return
 	}
 	fs := fitSize(f, size)
-	at := rl.NewVector2(float32(x), float32(math.Round(float64(float32(y)-float32(size)*faceFit[f].up))))
-	rl.DrawTextEx(fontFor(f, fs), s, at, float32(fs), 0, col)
+	at := rl.NewVector2(onPixel(float64(x)), onPixel(float64(float32(y)-float32(size)*faceFit[f].up)))
+	rl.DrawTextEx(fontFor(f, fs), s, at, float32(float64(fs)/zoom), 0, col)
 }
 
 // faceWidth is how wide faceText draws s.
@@ -175,7 +179,7 @@ func faceWidth(f face, s string, size int32) int32 {
 		return int32(len([]rune(s))) * size / 2
 	}
 	fs := fitSize(f, size)
-	return int32(math.Ceil(float64(rl.MeasureTextEx(fontFor(f, fs), s, float32(fs), 0).X)))
+	return int32(math.Ceil(float64(rl.MeasureTextEx(fontFor(f, fs), s, float32(fs), 0).X) / zoom))
 }
 
 // drawText and measureText are raylib's DrawText and MeasureText in the game's
@@ -215,6 +219,7 @@ func glowText(f face, s string, x, y, size int32, col, light rl.Color, blur int3
 		return
 	}
 	fs := fitSize(f, size)
+	blur = int32(float64(blur)*zoom + 0.5)
 	k := glowKey{s, f, fs, blur}
 	t, ok := ui.tex[k]
 	if !ok {
@@ -228,9 +233,10 @@ func glowText(f face, s string, x, y, size int32, col, light rl.Color, blur int3
 		ui.tex[k] = t
 	}
 	pad := blur * 3
-	top := int32(math.Round(float64(float32(y) - float32(size)*faceFit[f].up)))
+	top := onPixel(float64(float32(y) - float32(size)*faceFit[f].up))
+	edge := float32(float64(pad) / zoom)
 	rl.BeginBlendMode(rl.BlendAdditive)
-	rl.DrawTexture(t, x-pad, top-pad, light)
+	rl.DrawTextureEx(t, rl.NewVector2(onPixel(float64(x))-edge, top-edge), 0, float32(1/zoom), light)
 	rl.EndBlendMode()
 	faceText(f, s, x, y, size, col)
 }

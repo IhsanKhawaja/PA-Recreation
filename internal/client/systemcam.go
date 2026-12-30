@@ -195,7 +195,7 @@ func (a *App) camera3D() rl.Camera3D {
 	}
 	c := a.overGround(a.cam.Camera3D())
 	if sw, sh := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight()); a.menu.top() == mmDesign {
-		c = besidePanel(c, designPanelRight, sw, sh) // designerdraw.go
+		c = besidePanel(c, designPanelRight*float32(zoomFor(float64(sw), float64(sh))), sw, sh) // designerdraw.go
 	} else if a.menuOn() {
 		c = besidePanel(c, menuSide(sw, sh), sw, sh) // projection.go
 	}

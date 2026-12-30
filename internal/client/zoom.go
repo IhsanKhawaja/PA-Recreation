@@ -1,0 +1,61 @@
+package client
+
+import (
+	"math"
+
+	rl "github.com/gen2brain/raylib-go/raylib"
+)
+
+// Menus, tooltips and the panels over a match are laid out in fixed pixels for
+// a 1280 × 800 window. In a larger one they are drawn larger, as a whole: inside
+// zoomed the window seems smaller by zoom, and one pixel there is zoom pixels of
+// the screen. Text and plates are made at the size they end up with, so they stay
+// sharp.
+
+// zoom is the scale of what is being drawn now.
+var zoom = 1.0
+
+// zoomFor is the scale in a window: never below 1, and like the match's panels
+// it doesn't grow forever.
+func zoomFor(w, h float64) float64 { return math.Max(1, hudScaleFor(w, h)*1.5) }
+
+// zoomed runs f, which draws or reads the mouse, at the window's scale.
+func zoomed(f func()) {
+	if zoom != 1 { // already
+		f()
+		return
+	}
+	k := zoomFor(float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight()))
+	if k == 1 {
+		f()
+		return
+	}
+	was := hudK
+	zoom, hudK = k, hudK/k
+	rl.PushMatrix()
+	rl.Scalef(float32(k), float32(k), 1)
+	f()
+	rl.PopMatrix()
+	zoom, hudK = 1, was
+}
+
+// winW and winH are the size of the window, in the pixels of what is being drawn.
+func winW() float64 { return float64(rl.GetScreenWidth()) / zoom }
+func winH() float64 { return float64(rl.GetScreenHeight()) / zoom }
+
+// cursor is where the mouse is, in the same pixels.
+func cursor() rl.Vector2 {
+	m := rl.GetMousePosition()
+	return rl.Vector2{X: m.X / float32(zoom), Y: m.Y / float32(zoom)}
+}
+
+// scaled is r with every number times k.
+func (r screenRect) scaled(k float64) screenRect {
+	return screenRect{Min: screenPt{r.Min.X * k, r.Min.Y * k}, Max: screenPt{r.Max.X * k, r.Max.Y * k}}
+}
+
+// onPixel is v on a whole pixel of the screen.
+func onPixel(v float64) float32 { return float32(math.Round(v*zoom) / zoom) }
+
+// scissorPx is v in the pixels of the screen: for scissors, which know no zoom.
+func scissorPx(v float32) int32 { return int32(float64(v) * zoom) }

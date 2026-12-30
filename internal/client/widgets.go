@@ -337,7 +337,7 @@ func (d *Dropdown) Update(in wInput, focused bool) wResult {
 var wFontPx = int32(22)
 
 func wHot(r wRect) bool {
-	m := rl.GetMousePosition()
+	m := cursor()
 	return r.contains(m.X, m.Y)
 }
 
@@ -555,7 +555,7 @@ func drawDropdownList(d *Dropdown) {
 
 // readWInput gathers this frame's mouse and keys from raylib.
 func readWInput() wInput {
-	m := rl.GetMousePosition()
+	m := cursor()
 	in := wInput{
 		MouseX: m.X, MouseY: m.Y,
 		Down:     rl.IsMouseButtonDown(rl.MouseButtonLeft),
