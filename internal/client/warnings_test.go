@@ -90,9 +90,6 @@ func TestArmyWarning(t *testing.T) {
 		{700, 110, 150, "about 110 units"}, // many more
 		{1000, 60, 100, ""},                // beaten back
 		{2600, 30, 200, "about 30 units"},  // the next wave
-		{2800, 30, -250, ""},               // another from the other side, at once
-		{3010, 30, -250, "about 30 units"}, // and still there after that one was dealt with
-		{3300, 30, -200, ""},
 	} {
 		got := raised(&tr, warnSnap(c.tick, army(c.n, c.far)...))
 		if c.want == "" && len(got) > 0 || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {

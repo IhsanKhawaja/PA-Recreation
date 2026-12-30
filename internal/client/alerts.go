@@ -110,6 +110,24 @@ type alert struct {
 	clear float64    // how far its plate has given way to the units under it, 0 to 1 (alertsdraw.go)
 }
 
+// weight is how much a matters when there is no room for all: what can lose the match, then
+// what is on its way there, then the base, then the rest.
+func (a *alert) weight() int {
+	switch a.Kind {
+	case alertNuke, alertOwnCommander:
+		return 3
+	case alertArmy, alertFleet, alertOrbit:
+		return 2
+	case alertDamage, alertLost:
+		if a.class != classUnit {
+			return 1
+		}
+	case alertCommander, alertPoint:
+		return 1
+	}
+	return 0
+}
+
 // alertTracker remembers what is needed to diff snapshots.
 type alertTracker struct {
 	seenDefs  map[protocol.DefID]bool          // enemy def types already announced (lookup only)
@@ -155,8 +173,16 @@ func (t *alertTracker) add(a alert) {
 	}
 	if i >= 0 {
 		a.clear, a.box = t.active[i].clear, t.active[i].box
-	} else if len(t.active) >= alertMax { // what can lose the match stays as long as it can
-		i = max(0, slices.IndexFunc(t.active, func(b alert) bool { return b.Kind != alertNuke && b.Kind != alertOwnCommander }))
+	} else if len(t.active) >= alertMax { // the oldest of the least important ones makes way
+		i = 0
+		for j, b := range t.active {
+			if b.weight() < t.active[i].weight() {
+				i = j
+			}
+		}
+		if t.active[i].weight() > a.weight() {
+			return
+		}
 		t.leave(t.active[i], a.At)
 	}
 	if i >= 0 {
@@ -297,7 +323,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 				text += ", bound for " + bodyLabel(p.To, curr)
 			}
 			raise(alertNuke, text, protocol.UnitState{Body: p.Body, Pos: p.Pos})
-		} else if p.To != 0 && p.Body == p.To && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
+		} else if p.To != 0 && p.Body == p.To && isNuke(p, catalog) && !slices.ContainsFunc(prev.Projectiles, func(q protocol.ProjectileState) bool { return q.ID == p.ID && q.Body == p.Body }) {
 			text := name(missileOf(p.From, true, catalog)) + " coming down on " + bodyLabel(p.To, curr)
 			if hostile(p.Owner, me) {
 				text = "ENEMY " + text

@@ -117,6 +117,13 @@ func TestMissileBanner(t *testing.T) {
 		t.Errorf("it is down and its banner still stands: %v", a.alerts.active)
 	}
 
+	// Bots that a unit cannon throws to another planet are no missiles.
+	thrown := snap(800)
+	thrown.Projectiles = []protocol.ProjectileState{{ID: 9, Owner: 1, Body: 2, From: "cannon", Cargo: "bot", To: 2}}
+	if got := a.alerts.note(snap(799), thrown, 1, cat); len(got) != 0 {
+		t.Errorf("for a bot on its way from a unit cannon: %q", got[0].Text)
+	}
+
 	silo := au(3, 1, defs.NukeLauncher, 100)
 	full := silo
 	full.Ammo, full.Loaded = 1, "icbm"
