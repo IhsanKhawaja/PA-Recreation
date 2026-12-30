@@ -793,7 +793,7 @@ func (a *App) draw(alpha float64) {
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
 	a.perf.lap(perfGround)
-	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" { // a picked structure shows the spot itself
+	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
 		up := h.local.Norm()
 		base := h.local.Add(center)
