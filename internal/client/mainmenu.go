@@ -445,16 +445,27 @@ func (a *App) drawMenuScreen() {
 	}
 }
 
-// drawReturnToMenu draws the game-over "Return to menu" button (G11).
+// drawReturnToMenu draws the buttons under the end of a match: the graphs (graphs.go)
+// and "Return to menu" (G11).
 func (a *App) drawReturnToMenu() {
-	if a.cfg.MenuBackground == nil || a.pause.open() || a.tut.on {
+	if a.pause.open() || a.tut.on || a.graphsUp() {
 		return
 	}
 	if _, ok := gameOverFor(a.curr, localPlayer); !ok || !a.overShown() || a.overFor < overWait+hudInTime && a.cfg.ScreenshotPath == "" {
 		return
 	}
 	zoomed(func() {
-		a.menuButton(int32(winW()/2)-140, int32(winH()/2)+gameOverBandH/2+15, 280, 44, "Return to menu", maReturn, false)
+		x, y := int32(winW()/2), int32(winH()/2)+gameOverBandH/2+15
+		back := a.cfg.MenuBackground != nil
+		switch graphs := a.graphsOffered(); {
+		case graphs && back:
+			a.drawGraphsButton(x-245, y, 200)
+			a.menuButton(x-35, y, 280, 44, "Return to menu", maReturn, false)
+		case graphs:
+			a.drawGraphsButton(x-100, y, 200)
+		case back:
+			a.menuButton(x-140, y, 280, 44, "Return to menu", maReturn, false)
+		}
 	})
 }
 

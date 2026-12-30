@@ -219,6 +219,29 @@ type Snapshot struct {
 	Ghosts []GhostState // last-seen enemy structures now outside Viewer's vision, sorted by ID (G8)
 
 	Landing LandingState // the landing phase before the game begins (G12); zero = the game is on
+
+	// History is how the match went for each player, in Players' order: for
+	// everybody once GameOver is set, before that only for Viewer 0. Shared
+	// between snapshots: never write to it.
+	History []PlayerHistory
+}
+
+// PlayerHistory is one player's part in Snapshot.History, oldest point first. The
+// last point is the match's end, before what the loser still had blew up with it.
+type PlayerHistory struct {
+	Player PlayerID
+	Points []HistoryPoint
+}
+
+// HistoryPoint is how a player stood at Tick.
+type HistoryPoint struct {
+	Tick          uint32
+	Metal, Energy float32 // income per second, on average since the point before
+	Units         int32   // finished units that fight, without the commander
+	Army          float32 // the metal they cost
+	Lost          int32   // units and buildings destroyed so far
+	LostMetal     float32 // the metal that was in them
+	Kills         int32   // PlayerState.Kills
 }
 
 // LandingState is the phase before the game begins, in which every player

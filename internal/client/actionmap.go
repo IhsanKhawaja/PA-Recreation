@@ -56,6 +56,7 @@ const (
 	ActHoldMatch    // the match stands still, or goes on, and takes orders meanwhile; the Pause key does it too (tempo.go)
 	ActSlower       // the match goes slower
 	ActFaster       // and faster
+	ActNorth        // the view turns once, until north is up (north.go)
 	numActions
 )
 
@@ -94,6 +95,7 @@ var actionDefs = []actionDef{
 	{ActFaster, "faster", "Faster match", rl.KeyEqual, false},
 	{ActNextBody, "next_body", "Next kind selected / next planet", rl.KeyTab, true},
 	{ActCommander, "commander", "Camera back to commander", rl.KeyF1, true},
+	{ActNorth, "north", "Turn the view north", rl.KeyGrave, true}, // Titans' N builds something here, and letters never move the camera
 	{ActLastAlert, "last_alert", "Go to the last alert", rl.KeySpace, true},
 	{ActCamLeft, "cam_left", "Camera orbit left", rl.KeyLeft, true},
 	{ActCamRight, "cam_right", "Camera orbit right", rl.KeyRight, true},

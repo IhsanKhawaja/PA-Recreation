@@ -35,7 +35,7 @@ func (w *World) Snapshot() protocol.Snapshot { return w.snapshot(0) }
 //     WeaponTarget, are only kept when the target is visible (else 0);
 //   - other players' economy is zeroed: only ID, Alive and Kills remain
 //     (who is still in the game and the score are public; stockpiles and
-//     income would reveal the enemy's base size).
+//     income would reveal the enemy's base size), and History waits for the end.
 //
 // Ghosts holds the viewer's last-seen enemy structures that it cannot see
 // now (G8, ghosts.go), Blips what its radar finds beyond its vision (R5,
@@ -53,6 +53,9 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		Viewer:   viewer,
 		Bodies:   make([]protocol.BodyState, 0, len(w.Bodies)),
 		Players:  make([]protocol.PlayerState, 0, len(w.Players)),
+	}
+	if viewer == 0 || w.gameOver {
+		s.History = w.history // history.go: never written again
 	}
 	for _, b := range w.Bodies {
 		bs := protocol.BodyState{ID: b.ID, Pos: b.Pos, Vel: b.Vel, Radius: b.Radius}

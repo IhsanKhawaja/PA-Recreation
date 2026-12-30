@@ -292,6 +292,9 @@ func main() {
 	if *lookMatch > 0 {
 		view = stageMatch(world, terrain)
 	}
+	if *demoGraphs != "" {
+		view = playedOut(world, terrain) // demographs.go
+	}
 	if *hordeKind != "" {
 		view = stageHorde(world, terrain, *fog) // demohorde.go
 	}
@@ -308,6 +311,7 @@ func main() {
 		DemoBox:        *demoBoxF,
 		DemoPause:      *demoPause,
 		DemoDelete:     *demoDel,
+		DemoGraphs:     *demoGraphs == "page",
 		SettingsPath:   *settingsPath,
 		DemoLineup:     *lineup || *demoAnim,
 		DemoIconLegend: *demoLegend,
