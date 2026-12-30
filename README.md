@@ -18,16 +18,16 @@ computer opponents or your friends over the internet. It is written in Go with
 
 ## Download
 
-Version 0.3.0, ready to play, with nothing to install:
+Version 0.4.0, ready to play, with nothing to install:
 
 | System | File | Needs |
 |---|---|---|
-| Mac, Apple silicon and Intel | [Orbitfall-0.3.0-mac.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.3.0/Orbitfall-0.3.0-mac.zip) (47 MB) | macOS 13 or newer |
-| Windows | [Orbitfall-0.3.0-windows.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.3.0/Orbitfall-0.3.0-windows.zip) (23 MB) | 64-bit Windows 10 or 11 |
-| Linux | [Orbitfall-0.3.0-linux.tar.gz](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.3.0/Orbitfall-0.3.0-linux.tar.gz) (23 MB) | 64-bit Intel or AMD, glibc 2.35 or newer |
+| Mac, Apple silicon and Intel | [Orbitfall-0.4.0-mac.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.4.0/Orbitfall-0.4.0-mac.zip) (48 MB) | macOS 13 or newer |
+| Windows | [Orbitfall-0.4.0-windows.zip](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.4.0/Orbitfall-0.4.0-windows.zip) (24 MB) | 64-bit Windows 10 or 11 |
+| Linux | [Orbitfall-0.4.0-linux.tar.gz](https://github.com/IhsanKhawaja/PA-Recreation/releases/download/v0.4.0/Orbitfall-0.4.0-linux.tar.gz) (24 MB) | 64-bit Intel or AMD, glibc 2.35 or newer |
 
 All of them need a graphics card and driver with OpenGL 3.3. The downloads aren't signed, so Mac and Windows warn you the
-first time: [how to open them](https://github.com/IhsanKhawaja/PA-Recreation/releases/tag/v0.3.0). Everybody in a match needs
+first time: [how to open them](https://github.com/IhsanKhawaja/PA-Recreation/releases/tag/v0.4.0). Everybody in a match needs
 the same version. The code here, and so this page, can be ahead of the download.
 
 ## Quick start
