@@ -13,7 +13,7 @@ computer opponents or your friends over the internet. It is written in Go with
   <img src="docs/screenshots/readme-nuke.jpg" width="32%" alt="A missile's trail arcs over the horizon to a mushroom cloud">
   <img src="docs/screenshots/readme-sea.jpg" width="32%" alt="A sea battle with missile ships and a battleship">
   <img src="docs/screenshots/readme-orbit.jpg" width="32%" alt="A planet from orbit, with an ice cap, deserts, lava fields, forests and seas">
-  <img src="docs/screenshots/readme-designer.jpg" width="32%" alt="The solar system designer, with sliders beside the planet they shape">
+  <img src="docs/screenshots/readme-designer.jpg" width="32%" alt="The solar system designer: a panel with its pages and the tools of the Place page, beside a planet with metal platforms, seas and an ice cap">
 </p>
 
 ## Download
