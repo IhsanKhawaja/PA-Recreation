@@ -212,6 +212,9 @@ func (p *Player) quarry(o *outpost, from mathx.Vec3) (pos mathx.Vec3, threat, ok
 		c := o.loc.Nearest(at.Norm())
 		return !math.IsInf(a.walk[c], 1) || slices.ContainsFunc(o.td.Neighbors[c], func(n int32) bool { return !math.IsInf(a.walk[n], 1) })
 	}
+	if at, ok := p.enemyBreaker(o); ok && reach(at) {
+		return at, true, true
+	}
 	best := -1.0
 	for _, f := range o.army.foes {
 		near := slices.ContainsFunc(o.structs, func(s structure) bool {
@@ -223,6 +226,9 @@ func (p *Player) quarry(o *outpost, from mathx.Vec3) (pos mathx.Vec3, threat, ok
 	}
 	if threat {
 		return pos, true, true
+	}
+	if at, ok := p.breakGuardAt(o); ok {
+		return at, true, true
 	}
 	for _, s := range o.structs {
 		at := s.dir.Scale(o.td.Radius)

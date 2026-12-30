@@ -29,6 +29,7 @@ type outpost struct {
 	walk     []float64           // land walk from walkFrom (see landDistances)
 	sent     []protocol.EntityID // landers sent here, by ID
 	army     sortie              // the AI's army here (gates.go)
+	doom     doom                // breaking the planet apart (breaker.go)
 	paths    *walkMap            // the body as a graph for walking (walk.go)
 
 	// Rebuilt by observe on every Think.
@@ -59,6 +60,7 @@ func (o *outpost) reset(tick uint64) {
 	o.fabs, o.extractors, o.turrets, o.anchor = 0, 0, 0, mathx.Vec3{}
 	o.army.old, o.army.troops = o.army.troops, o.army.old[:0]
 	o.army.foes = o.army.foes[:0]
+	o.doom.ally, o.doom.crew = false, 0
 	o.reserved = slices.DeleteFunc(o.reserved, func(r reservation) bool { return r.until <= tick })
 }
 
@@ -90,6 +92,7 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 		o.structs = append(o.structs, structure{u.ID, u.Def, u.Owner, u.Pos.Norm(), d.Radius, u.Built})
 	}
 	o.observeTroop(u, d, u.Owner == p.id, p.foe(u.Owner))
+	p.noteDoom(o, u, d)
 	if u.Owner != p.id {
 		return
 	}
@@ -139,7 +142,7 @@ func (o *outpost) landSpots() int {
 func (p *Player) target() *outpost {
 	for i := range p.others {
 		o := &p.others[i]
-		if o.fabs > 0 || len(o.sent) >= maxLanders || o.extractors >= o.landSpots() {
+		if o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
 			continue
 		}
 		if _, ok := p.landingSite(o); ok {
@@ -174,6 +177,10 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 		o := &p.others[i]
 		for _, b := range o.builders {
 			if cmd, ok := p.finishGate(&b, o.td.Body, &o.reserved); ok {
+				cmds = append(cmds, cmd)
+				continue
+			}
+			if cmd, ok := p.breakerJob(o, &b); ok {
 				cmds = append(cmds, cmd)
 				continue
 			}
@@ -242,6 +249,9 @@ func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
 			if t != s && !o.td.Water[t] && float64(o.td.Cells[t].AngleTo(dir)*o.td.Radius) <= outpostCluster {
 				n++
 			}
+		}
+		if len(o.sent) >= maxLanders { // they fell where the metal is: as far from the enemy as it gets
+			n = int(p.clear(o, dir))
 		}
 		if n > bestN {
 			best, bestN = s, n

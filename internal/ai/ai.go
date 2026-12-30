@@ -349,17 +349,19 @@ type Player struct {
 	reserved   []reservation // sites ordered but maybe not started yet
 	hadFab     bool          // a fabricator has been finished (the commander's leash shortens for good)
 	waves      int
-	produced   int       // combat units queued so far (alternates light/heavy)
-	army       []soldier // finished combat units, by ID (merged by observe)
-	active     []wave    // launched waves that still have units, by n
-	lastReaim  uint64    // tick of the last wave re-aim
-	lastWave   uint64    // tick the last wave launched (or the first observation)
-	lastFleet  uint64    // tick of the last fleet order pass
-	lastOrbit  uint64    // tick of the last strike order pass
-	lastEscort uint64    // tick of the last escort order pass
-	others     []outpost // the other bodies (AddTerrain), by body ID
-	gates      []gate    // the AI's own teleporters on every body, by ID (gates.go)
-	hold       bool      // non-urgent factory production is held for an urgent build (T19)
+	produced   int                  // combat units queued so far (alternates light/heavy)
+	army       []soldier            // finished combat units, by ID (merged by observe)
+	active     []wave               // launched waves that still have units, by n
+	lastReaim  uint64               // tick of the last wave re-aim
+	lastWave   uint64               // tick the last wave launched (or the first observation)
+	lastFleet  uint64               // tick of the last fleet order pass
+	lastOrbit  uint64               // tick of the last strike order pass
+	lastEscort uint64               // tick of the last escort order pass
+	others     []outpost            // the other bodies (AddTerrain), by body ID
+	throwers   []protocol.UnitState // its unit cannons (breaker.go)
+	thrownAt   uint64               // when the last crew left (0 = none has)
+	gates      []gate               // the AI's own teleporters on every body, by ID (gates.go)
+	hold       bool                 // non-urgent factory production is held for an urgent build (T19)
 
 	// What the AI knows of the enemy's army (foes.go).
 	foes, foesBuf []foe      // armed enemy units seen lately, by ID (foesBuf: spare, reused)
@@ -487,6 +489,7 @@ func (p *Player) Think(s protocol.Snapshot) []protocol.Command {
 		return nil
 	}
 	var cmds []protocol.Command
+	cmds = p.breakWorld(cmds)
 	cmds = p.build(cmds)
 	cmds = p.shipwrights(cmds)
 	cmds = p.buildCorona(cmds)
@@ -524,6 +527,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.scouts, p.shipyard = p.scouts[:0], p.shipyard[:0]
 	p.healers, p.healersMade = p.healers[:0], 0
 	p.orbit = orbitWork{fabs: p.orbit.fabs[:0]}
+	p.dropGone(&s)
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -1292,7 +1296,7 @@ func (p *Player) urgent() bool {
 // sends no commands of its own.
 func (p *Player) updateHold() {
 	switch m := p.metal; {
-	case !p.urgent():
+	case !p.urgent() && !p.breaking():
 		p.hold = false
 	case m.Stored >= float64(holdHigh*p.usualCap()):
 		p.hold = false
@@ -1689,6 +1693,9 @@ func (p *Player) retreat(cmds []protocol.Command) []protocol.Command {
 // search. A ghost is only a position: waves attack-move there, and the sim
 // drops the ghost once they see the spot.
 func (p *Player) waveTarget() (contact, bool) {
+	if b, ok := p.breaker(); ok && p.onFoot(b.pos) {
+		return b, true
+	}
 	if p.haveEnemy {
 		return p.enemyCmdr, true
 	}
@@ -1782,6 +1789,10 @@ func (p *Player) enemy(id protocol.EntityID) (contact, bool) {
 // plan decides what wave w attacks: its raid extractor while that stands,
 // else (re-planned) another raid target or the commander.
 func (p *Player) plan(w *wave) {
+	if p.mustStop() {
+		w.raid = false
+		return
+	}
 	if w.raid {
 		if _, ok := p.enemy(w.target); ok {
 			return
@@ -1826,6 +1837,12 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), max(minWaveCap, float64(waveIncome*p.metal.Income)))
 	if p.easy {
 		want = float64(want * easyWave)
+	}
+	if p.mustStop() {
+		if len(ids) == 0 {
+			return cmds
+		}
+		want = 0
 	}
 	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
 		return cmds
@@ -2024,11 +2041,11 @@ func (p *Player) strikeCandidates(s *soldier) []contact {
 	var cands []cand
 	for _, e := range p.enemies { // by ID
 		d := defs.Get(e.def)
-		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 {
+		if !e.structure || d == nil || dpsOf(d) <= 0 && len(d.Builds) == 0 && d.Breaks == 0 {
 			continue
 		}
 		dir := e.pos.Norm()
-		if e.def == defs.NukeLauncher { // before anything else, wherever it stands
+		if e.def == defs.NukeLauncher || e.def == defs.PlanetBreaker { // before anything else, wherever it stands
 			cands = append(cands, cand{e, -1})
 			continue
 		}
@@ -2065,6 +2082,9 @@ func (p *Player) strikeTargets(sats []*soldier) []contact {
 		return slices.IndexFunc(cs, func(c contact) bool { return c.id == id })
 	}
 	snipe := p.seeCmdr && p.tick >= strikeCommanderAfter
+	if _, ok := p.breaker(); ok {
+		snipe = false
+	}
 	for i, s := range sats {
 		if !snipe {
 			cands[i] = p.strikeCandidates(s)

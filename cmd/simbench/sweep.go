@@ -86,8 +86,9 @@ type gameResult struct {
 	winner   protocol.PlayerID
 	tick     uint64
 	players  []playerStats
-	nanTicks int // checks that found a NaN/Inf
-	stuck    int // distinct units ever flagged stuck
+	nanTicks int      // checks that found a NaN/Inf
+	broken   []string // Worldbreakers begun, and planets broken apart, with the minute
+	stuck    int      // distinct units ever flagged stuck
 	panicked string
 	hash     uint64
 	attacks  []attack  // attacks.go: every attack's peak size
@@ -160,6 +161,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList s
 		if r.nanTicks > 0 {
 			issues = append(issues, fmt.Sprintf("NaN x%d", r.nanTicks))
 		}
+		issues = append(issues, r.broken...)
 		if r.stuck > 0 {
 			issues = append(issues, fmt.Sprintf("stuck %d", r.stuck))
 		}
@@ -325,6 +327,11 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 			return r, fmt.Errorf("seed %d: %w", cfg.Seed, err)
 		}
 	}
+	if *apartFlag {
+		if err := moveApart(w); err != nil {
+			return r, err
+		}
+	}
 	stepper, err := withAI(w, aiList)
 	if err != nil {
 		return r, err
@@ -349,7 +356,7 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 	tracks := map[protocol.EntityID]track{} // lookups only, never ranged over for results
 	match := newMatchTracker(len(w.Players))
 	flagged := map[protocol.EntityID]bool{}
-	seen := map[protocol.EntityID]bool{}
+	seen, begun := map[protocol.EntityID]bool{}, map[protocol.EntityID]bool{}
 	for i := 0; i < ticks; i++ {
 		if over, _, _ := w.GameOver(); over {
 			break
@@ -378,7 +385,16 @@ func playGame(cfg sim.Config, ticks int, aiList string) (r gameResult, err error
 			}
 			r.players[pi].kills = p.Kills
 		}
+		for _, b := range w.Bodies {
+			if b.Ends != 0 && t == b.Ends {
+				r.broken = append(r.broken, fmt.Sprintf("body %d broke apart at %.1f", b.ID, float64(t)/1200))
+			}
+		}
 		for _, u := range w.Units {
+			if u.Def.ID == defs.PlanetBreaker && !begun[u.ID] {
+				begun[u.ID] = true
+				r.broken = append(r.broken, fmt.Sprintf("p%d begins a Worldbreaker on body %d at %.1f", u.Owner, u.Body, float64(t)/1200))
+			}
 			if u.Built >= 1 && !seen[u.ID] {
 				seen[u.ID] = true
 				if u.Def.ID != defs.Commander {

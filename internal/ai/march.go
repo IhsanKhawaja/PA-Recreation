@@ -176,7 +176,7 @@ func (p *Player) march(cmds []protocol.Command) []protocol.Command {
 		if near := p.foesNear(at, scoutRange); near.value() > foes.value() {
 			foes = near
 		}
-		if power.value() < float64(holdRatio*foes.value()) {
+		if power.value() < float64(holdRatio*foes.value()) && !p.mustStop() {
 			if w.holdAt == 0 {
 				w.holdAt = p.tick
 			}

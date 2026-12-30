@@ -79,4 +79,3 @@ func (s *stage) siege(body protocol.BodyID, dir func(x, z float64) mathx.Vec3) {
 	fmt.Fprintln(os.Stderr, "demo-stage: the Worldbreaker never got there")
 	os.Exit(2)
 }
-

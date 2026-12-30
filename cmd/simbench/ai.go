@@ -21,15 +21,15 @@ func withAI(w *sim.World, list string) (ai.Sim, error) {
 
 // withAIOver is withAI for a game that wraps w.
 func withAIOver(game ai.Sim, w *sim.World, list string) (ai.Sim, error) {
-	td, ok := w.Terrain(1)
-	if !ok {
-		return nil, fmt.Errorf("-ai: body 1 has no terrain")
-	}
 	var players []*ai.Player
 	for _, f := range strings.Split(list, ",") {
 		n, err := strconv.Atoi(strings.TrimSpace(f))
 		if err != nil || n < 1 || n > len(w.Players) {
 			return nil, fmt.Errorf("-ai: bad player %q (have players 1..%d)", f, len(w.Players))
+		}
+		td, ok := w.Terrain(homeOf(protocol.PlayerID(n)))
+		if !ok {
+			return nil, fmt.Errorf("-ai: body %d has no terrain", homeOf(protocol.PlayerID(n)))
 		}
 		players = append(players, ai.New(protocol.PlayerID(n), td).ForIncomes(w.Config().Income))
 	}
