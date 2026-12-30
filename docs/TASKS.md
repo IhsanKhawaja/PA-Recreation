@@ -888,6 +888,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒 **The Falcon flies between planets**, and **orders behind a trip** are done on the other side (`orderAhead`).
   - [ ] Follow-up: the computer opponents send no Falcons to other planets.
   - [x] 👁 **The defeat screen says how long the match took** (`gameover.go`).
+- **How the computer plays** (Ihsan, 2026-12-30: "Solve all", of four complaints; this one: Easy overruns beginners and all opponents feel alike).
+  - [x] 🔒👁 **Styles**: Balanced, Rusher, Builder, Flyer, Random (`ai/style.go`, `rush.go`, `wing.go`, `client/styles.go`).
+  - [x] 🔒👁 **First attack**: the level's own, right away, or after 5, 10 or 15 minutes (`Player.quiet`).
+  - [x] 🔒 **An Easy for beginners**: small groups, a limited army, no early satellites (`ai/level.go`), and suggested for the first match (`App.greet`).
+  - [ ] Follow-up: a real beginner against Easy; so far only slow hands of the computer's own.
 - **Finding your way, and learning from a match** (Ihsan, 2026-12-30, on the complaints that were left: "Solve all then give it a playtest").
   - [x] 👁 **North up by one key** (`client/north.go`), a compass on the small map and a button back to the commander. A turn, never a limit.
   - [x] 🔒👁 **Graphs after every match** (`sim/history.go`, `client/graphs.go`): income, army and losses of each player, for matches played, watched and gone on with.

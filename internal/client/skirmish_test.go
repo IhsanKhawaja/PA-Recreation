@@ -83,6 +83,11 @@ func TestSetupScreenMouse(t *testing.T) {
 	pick(&u.planets, 0)
 	pick(&u.metal, 1)
 	pick(&u.slots[3], 3)
+	pick(&u.attack, 3)
+	pick(&u.styles[3], 2)
+	if st.Attack != 3 || st.Styles != [MaxSlots]uint8{0, 0, 0, 2} {
+		t.Errorf("first attack %d, styles %v", st.Attack, st.Styles)
+	}
 	if st.Size != 2 || st.Planets != 1 || st.Metal != 1 || st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) {
 		t.Fatalf("after picking: %+v", st)
 	}
@@ -120,6 +125,13 @@ func TestSetupScreenKeyboard(t *testing.T) {
 	u.update(&st, l.seed, keys(wkLeft)) // player 4: Empty -> AI
 	if st.Players() != 4 {
 		t.Fatalf("%d players after Left on player 4 (focus %d), want 4", st.Players(), u.focus.Cur)
+	}
+	for range 3 { // the computers' styles
+		u.update(&st, l.seed, keys(wkTab))
+		u.update(&st, l.seed, keys(wkRight))
+	}
+	if st.Styles != [MaxSlots]uint8{0, 1, 1, 1} {
+		t.Errorf("styles %v after Right on each", st.Styles)
 	}
 	for i := range MaxSlots { // player 1's team, 2's, ...
 		u.update(&st, l.seed, keys(wkTab))

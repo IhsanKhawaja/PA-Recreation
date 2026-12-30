@@ -59,13 +59,15 @@ type matchSettings struct {
 	Metal   int
 	Teams   [MaxSlots]uint8 // by slot (teams.go)
 	Levels  [MaxSlots]uint8 // the same (levels.go)
+	Styles  [MaxSlots]uint8 // the same (styles.go)
+	Attack  int             // styles.go
 	System  json.RawMessage `json:",omitempty"` // planetspec's own format
 }
 
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams, Levels: st.Levels}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, Teams: st.Teams, Levels: st.Levels, Styles: st.Styles, Attack: st.Attack}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -84,10 +86,11 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		return GameSetup{}, err
 	}
 	if m.Size < 0 || m.Size >= len(SizeNames) || m.Planets < 1 || m.Planets > MaxPlanets || m.Metal < 0 || m.Metal >= len(StartMetals()) ||
-		slices.Max(m.Teams[:]) > maxTeams || int(slices.Max(m.Levels[:])) >= len(aiLevels) {
+		slices.Max(m.Teams[:]) > maxTeams || int(slices.Max(m.Levels[:])) >= len(aiLevels) ||
+		int(slices.Max(m.Styles[:])) >= len(aiStyles) || m.Attack < 0 || m.Attack >= len(attackChoices) {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
-	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, Teams: m.Teams, Levels: m.Levels, seedText: fmt.Sprint(m.Seed)}
+	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, Teams: m.Teams, Levels: m.Levels, Styles: m.Styles, Attack: m.Attack, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
 		if err != nil {

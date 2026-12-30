@@ -91,7 +91,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Multiplayer** for up to four, by join code ([more below](#playing-with-others)).
 - **A computer opponent** that plays by your rules, fog included. It expands to other planets, gathers its waves before they attack,
   retreats when it is losing, brings artillery against turrets and anti-air against bombers, and builds advanced
-  factories and titans once it is rich.
+  factories and titans once it is rich. You choose how good it is, how it plays (balanced, rusher, builder, flyer, or one of
+  them at random) and when it may first attack.
 - **Everything you see is made in code:** models, textures and planets are generated in Go when the game starts. The only
   files in it are two free fonts and the sound.
 - **Real sound:** real guns, rockets and explosions, several takes of each so that no shot comes twice in a row, and
@@ -188,8 +189,9 @@ seconds for each ten minutes of it. So a match can only go on in the version of 
 
 ## Playing with others
 
-Up to four people play in one match. Computer opponents can fill the other places. A computer player can be easy, normal, hard or extreme: they all think alike, but
-make half, once, one and a half or 2.2 times the usual metal and energy. The button beside each player puts
+Up to four people play in one match. Computer opponents can fill the other places. A computer player can be easy, normal, hard or extreme, which
+means half, once, one and a half or 2.2 times the usual metal and energy. The easy one also attacks in small groups, and not in the first ten minutes.
+Beside its level you choose how it plays: a rusher comes early with small groups, a builder digs in and comes late with a big army, a flyer sends bombers. The button beside each player puts
 them on a team, also in a match against the computer alone: allies share what they see, don't shoot at each other and win
 together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
 
@@ -328,6 +330,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 
 ```sh
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
+go run ./cmd/simbench -seeds 1-20 -ticks 40000 -styles rusher,balanced -quiet 0,5 # styles, and minutes before the first attack
 go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```
