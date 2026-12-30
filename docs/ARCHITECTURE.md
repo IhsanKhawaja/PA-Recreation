@@ -812,8 +812,8 @@ without the client importing the sim.
     scout to see the commander again. The silo makes an IPBM when the best target is on another body.
   - *The end of a planet (`breaker.go`):* late in a match (20 minutes), with 130 metal a second or, after 30 minutes, 80, no enemy
     commander to walk to at home, and one dug in on another body (seen there, or 6000 metal in buildings), the AI builds a
-    unit cannon. It throws eight Maulers and four Foremen to the open place farthest from what it knows the enemy has there. They
-    build the Worldbreaker where they stand, and the factories at home wait meanwhile (`updateHold`). It spares a body where a
+    unit cannon. It throws eight Maulers and four Foremen to the open place farthest from what it knows the enemy has there (never an easy one). They
+    build a teleporter for the army first, then the Worldbreaker where they stand, and the factories at home wait meanwhile (`updateHold`). It spares a body where a
     friend is. Against an enemy's, on its own body, every wave goes at once and for it alone (`mustStop`), satellites take it
     first, and troops on another body too. In a long match it also no longer gives a planet up after three lost landers
     (`landersFor`), and lands the next ones as far from the enemy as it gets.
