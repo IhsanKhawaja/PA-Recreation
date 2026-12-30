@@ -25,7 +25,6 @@ type helpState struct {
 	selected  bool      // anything is selected
 	deletable bool      // the selection has own structures
 	alerts    bool      // there have been alerts
-	buttons   bool      // the order buttons are there, with their keys on them
 }
 
 // helpText is the line for s, with the player's key names.
@@ -59,9 +58,6 @@ func helpText(s helpState, keys ActionMap) string {
 		add("right-click", "move, attack, assist")
 		add("right-drag", "form a line")
 		add("shift", "queue")
-		if s.buttons {
-			break
-		}
 		add(k(ActMove), "move")
 		add(k(ActAttackMove), "attack-move")
 		add(k(ActPatrol), "patrol")
@@ -135,7 +131,6 @@ func (a *App) helpState() helpState {
 		rally:     len(patrollers(in.sel, units, cat)) > 0,
 		selected:  len(in.sel) > 0,
 		alerts:    len(a.alerts.past) > 0,
-		buttons:   true, // layoutPanels: whatever can move has them
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}
 }

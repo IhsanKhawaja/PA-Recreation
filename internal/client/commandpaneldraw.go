@@ -11,60 +11,43 @@ import (
 
 // Command panel and patrol drag: the raylib side of commandpanel.go (G14).
 
-// layoutCommandPanel places the order buttons for this frame's selection, the
-// last row ending at bottom.
-func (a *App) layoutCommandPanel(bottom float64) {
+// drawOrders draws the strip of order buttons beside the map: dark sockets, and in
+// them a picture for every order the selection can carry out, in its color. The armed
+// order and switches that are on are lit. The tooltip has the name and the key.
+func (a *App) drawOrders() {
 	in := &a.input
-	in.cmdButtons = buttonsFor(in.sel, a.curr.Units, a.catalog)
-	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
-	low := len(in.factoryRows) > 0
-	in.cmdRows = append(in.cmdRows[:0], commandPanelRects(len(in.cmdButtons), sw, bottom)...)
-	if len(in.cmdRows) == 0 {
-		return
-	}
-	pod := screenRect{Min: screenPt{sw - podWidth(), in.cmdRows[0].Min.Y - px(25)}, Max: screenPt{sw + px(10), sh + px(12)}}
-	if low {
-		pod.Max.Y = bottom + px(14)
-	}
-	in.cmdPod = pod
-	in.pods = append(in.pods, pod)
-}
-
-// drawCommandPanel draws the orders as push buttons with their hotkeys and a
-// lamp in the order's color; the armed mode's button is lit (2D pass).
-func (a *App) drawCommandPanel() {
-	in := &a.input
-	if len(in.cmdRows) == 0 {
-		return
-	}
-	pod := in.cmdPod
-	armorPlate(pod, shapeLeft, paintSteel, 34, 16, backPlate)
-	armorHazard(boxAt(pod.Min.X+px(48), pod.Min.Y+px(9), px(340), px(8)))
-	armorBolt(pod.Min.X+px(14), pod.Min.Y+px(46))
-	armorBolt(pod.Max.X-px(26), pod.Min.Y+px(17))
 	mouse := mousePt()
-	for i, r := range in.cmdRows {
-		b := in.cmdButtons[i]
-		if r.contains(mouse) {
-			touch(r)
+	for i, r := range orderRects(orderCols*orderRows, a.mini.box) {
+		if i >= len(in.cmdRows) {
+			drawPlate(plateSpec{kind: plateWell, shape: shapeRound, w: int32(r.Max.X - r.Min.X), h: int32(r.Max.Y - r.Min.Y),
+				cut: float32(px(6)), top: [3]uint8{16, 21, 28}, lo: [3]uint8{30, 37, 46}}, float32(r.Min.X), float32(r.Min.Y), rl.NewColor(255, 255, 255, 90))
+			continue
 		}
-		x, w := (r.Min.X+r.Max.X)/2, r.Max.X-r.Min.X
-		p, col := paintDark, armorDim
+		b := in.cmdButtons[i]
+		col := modeColor(b.mode)
+		if b.on {
+			col = selectColor
+		}
+		p := paintDark
 		switch {
 		case b.on || b.mode != modeNone && in.mode() == b.mode:
 			p, col = paintHot, rl.White
 		case r.contains(mouse):
-			p, col = paintSteel, rl.White
+			p = paintSteel
 		}
-		lamp := modeColor(b.mode)
-		if b.on {
-			lamp = selectColor
+		if r.contains(mouse) {
+			touch(r)
+			name := b.label
+			if k := buttonHotkey(b, a.keys); k != "" {
+				name += "  (" + k + ")"
+			}
+			a.drawTooltip(tipContent{Title: name, Desc: orderTip(b)}, "", r)
 		}
-		armorPlate(r, shapeCut, p, 12, 6, rl.White)
-		armorLamp(boxAt(r.Min.X+px(14), r.Min.Y+px(9), w-px(28), math.Max(3, px(7))), lamp)
-		key, label := 32.0, r.Max.Y-px(16)
-		stamp(faceBold, fitFace(faceBold, buttonHotkey(b, a.keys), armorSize(key), int32(w-px(16))), x, (r.Min.Y+px(16)+label-px(9))/2, key, rl.White, alignMid)
-		stamp(faceBody, fitFace(faceBody, b.label, armorSize(22), int32(w-px(10))), x, label, 22, col, alignMid)
+		armorPlate(r, shapeCut, p, 7, 4, rl.White)
+		c := rl.NewVector2(float32(r.Min.X+r.Max.X)/2, float32(r.Min.Y+r.Max.Y)/2)
+		size := float32(r.Max.X-r.Min.X) * 0.27
+		drawOrderPic(b.pic, rl.NewVector2(c.X, c.Y+max(1, float32(1.5*hudK))), size, rl.NewColor(0, 0, 0, 150))
+		drawOrderPic(b.pic, c, size, col)
 	}
 }
 

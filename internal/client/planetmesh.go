@@ -29,6 +29,7 @@ type planetMesh struct {
 	fog       *fogMask       // local team's visibility, for fog shading (fog.go, G7); nil until the first update
 	vision    *visionOutline // selected units' sight outline cache (visionoutlinedraw.go, V9)
 	radar     *visionOutline // the same for their radar (R5)
+	ball      *mapGlobeMesh  // it on the minimap (minimapdraw.go); nil until it is there
 	liftHint  int32          // last cell liftLocal landed in: speeds up the next unit's lookup
 	decalHint int32          // last cell surfaceAt landed near: speeds up the next lookup
 }
@@ -173,6 +174,9 @@ func (pm *planetMesh) pick(origin, dir, center mathx.Vec3) (mathx.Vec3, int32, b
 
 func (pm *planetMesh) unload() {
 	pm.material.unload()
+	if pm.ball != nil {
+		pm.ball.unload()
+	}
 	// The vertex buffers are Go-owned: free only the GPU side.
 	for _, m := range pm.meshes {
 		mesh := m // standalone copy, for the same cgo reason as in newPlanetMesh

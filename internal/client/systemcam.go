@@ -471,9 +471,11 @@ func (a *App) rightDragInput(paused bool) {
 	}
 	mouse := mousePt()
 	if rl.IsMouseButtonPressed(rl.MouseButtonRight) {
-		overUI := in.onButton(mouse)
+		overUI := in.onButton(mouse) && !a.mini.over
 		slack := formationDragPx
-		if a.sys.on {
+		if a.mini.over {
+			slack = math.Inf(1) // an order given on the map: no line, no turning
+		} else if a.sys.on {
 			slack = rightDragPx
 		}
 		in.rightHold.press(mouse, overUI, slack)

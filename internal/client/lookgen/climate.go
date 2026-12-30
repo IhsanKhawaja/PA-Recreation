@@ -194,3 +194,16 @@ func (s *Surface) Stretch(name string, reach float64) (at, toward mathx.Vec3) {
 	}
 	return at, toward
 }
+
+// MapColor is the color that the ground at weights w of sim triangle f has from far
+// away, 0..255 each, for a small map: what it is made of in its climate.
+func (s *Surface) MapColor(f int32, w [3]float64) mathx.Vec3 {
+	_, _, m, c := s.spot(int(f), w[0], w[1], w[2])
+	hot := c.hot()
+	grass := V(96, 126, 58).Lerp(V(104, 104, 66), 1-sstep(0.30, 0.44, c.Temp))
+	grass = grass.Lerp(V(168, 146, 82).Lerp(V(50, 112, 44), sstep(0.44, 0.62, c.Wet)), hot)
+	grass = grass.Lerp(V(44, 86, 42), 0.75*c.Wood)
+	burnt := 1 - 0.72*c.Ash
+	return grass.Scale(m[0] * burnt).Add(V(122, 98, 70).Scale(m[1] * burnt)).Add(V(122, 118, 114).Scale(m[2] * burnt)).
+		Add(V(214, 184, 134).Scale(m[3])).Add(V(236, 242, 250).Scale(m[4]))
+}

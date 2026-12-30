@@ -1,6 +1,7 @@
 package client
 
 import (
+	"math"
 	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -10,8 +11,9 @@ import (
 // Command panel and patrol input (G14). Pure (no raylib calls);
 // commandpaneldraw.go draws it and input.go wires the mouse.
 //
-// The panel sits in the bottom right corner, above a selected factory's, with a button for every
-// order somebody in the selection can carry out (canArm). Its buttons arm an order mode, the same as
+// The panel is a strip of small buttons at the right edge of the screen, beside the
+// minimap, with a picture for every order somebody in the selection can carry out
+// (canArm). A tooltip has its name and key. The buttons arm an order mode, the same as
 // their hotkeys: Move (Q), Attack = attack-move (A) and Patrol (P). With a
 // mode armed, a left click on the ground gives the order (a right click
 // does too); Esc or a left click off the planet cancels it. Patrol is a
@@ -35,7 +37,8 @@ const (
 // cmdButton is one command panel button.
 type cmdButton struct {
 	label string
-	act   Action     // its hotkey binding (shown on the button)
+	pic   orderPic
+	act   Action     // its hotkey binding (in its tooltip)
 	kind  actionKind // what clicking it does (doAction)
 	mode  orderMode  // the mode it arms, for highlighting
 	on    bool       // it is a switch, and on (Repeat)
@@ -43,13 +46,13 @@ type cmdButton struct {
 
 // commandButtons are the panel's buttons, top to bottom.
 var commandButtons = []cmdButton{
-	{label: "Move", act: ActMove, kind: actMove, mode: modeMove},
-	{label: "Attack", act: ActAttackMove, kind: actAttackMove, mode: modeAttack},
-	{label: "Patrol", act: ActPatrol, kind: actPatrol, mode: modePatrol},
-	{label: "Reclaim", act: ActReclaim, kind: actReclaim, mode: modeReclaim},     // only shown for builders
-	{label: "Repair", act: ActRepair, kind: actRepair, mode: modeRepair},         // the same
-	{label: "Uber Cannon", act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
-	{label: "Stop", act: ActStop, kind: actStop},                                 // at once
+	{label: "Move", pic: picMove, act: ActMove, kind: actMove, mode: modeMove},
+	{label: "Attack", pic: picAttack, act: ActAttackMove, kind: actAttackMove, mode: modeAttack},
+	{label: "Patrol", pic: picPatrol, act: ActPatrol, kind: actPatrol, mode: modePatrol},
+	{label: "Reclaim", pic: picReclaim, act: ActReclaim, kind: actReclaim, mode: modeReclaim},     // only shown for builders
+	{label: "Repair", pic: picRepair, act: ActRepair, kind: actRepair, mode: modeRepair},          // the same
+	{label: "Uber Cannon", pic: picSpecial, act: ActSpecial, kind: actSpecial, mode: modeSpecial}, // only shown for units that have one
+	{label: "Stop", pic: picStop, act: ActStop, kind: actStop},                                    // at once
 }
 
 // Patrol radii, planet units along the surface.
@@ -58,21 +61,45 @@ const (
 	patrolMinRadius   = 10.0 // a drag never makes a smaller one
 )
 
-// cmdCols is how many order buttons stand side by side.
-const cmdCols = 3
-
-// commandPanelRects lays n order buttons out in rows of three from the right
-// edge of a screen sw wide, the last row's bottom edge at bottom.
-func commandPanelRects(n int, sw, bottom float64) []screenRect {
-	w, h, dx := px(128), px(74), px(135)
-	dy := h + px(8)
-	rows := (n + cmdCols - 1) / cmdCols
+// orderRects lays n order buttons out from the top of the strip beside the map m.
+func orderRects(n int, m screenRect) []screenRect {
+	w := px(orderSize)
+	dy := (m.Max.Y - m.Min.Y - w) / (orderRows - 1) // the last row ends with the map
 	out := make([]screenRect, n)
-	x, top := sw-px(14)-w-(cmdCols-1)*dx, bottom-float64(rows)*dy+px(8)
 	for i := range out {
-		out[i] = boxAt(x+float64(i%cmdCols)*dx, top+float64(i/cmdCols)*dy, w, h)
+		out[i] = boxAt(m.Max.X+px(mapPad)+float64(i%orderCols)*(w+px(orderGap)), math.Round(m.Min.Y+float64(i/orderCols)*dy), w, w)
 	}
 	return out
+}
+
+// orderTip is what a button does, for its tooltip.
+func orderTip(b cmdButton) string {
+	switch b.kind {
+	case actMove:
+		if b.label == "Rally point" {
+			return "Finished units go there."
+		}
+		return "Go there without stopping to fight."
+	case actAttackMove:
+		return "Fight everything on the way there. Drag to clear a circle."
+	case actPatrol:
+		return "Go around a circle and fight what comes. Press and drag it."
+	case actReclaim:
+		return "Turn wreckage into metal. Drag a circle for all of it there."
+	case actRepair:
+		return "Repair what is damaged. Drag a circle for all of it there."
+	case actSpecial:
+		return "Click an enemy or a spot on the ground."
+	case actStop:
+		return "Drop every order at once."
+	case actFire:
+		return "Fire at will, only fire back, or hold fire."
+	case actPower:
+		return "Switch off to save energy, or on again."
+	case actRepeat:
+		return "Build the queue over and over."
+	}
+	return ""
 }
 
 // buttonsFor are the panel's buttons for a selection.
@@ -81,20 +108,20 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 		return !canArm(b.mode, sel, units, catalog)
 	})
 	if len(out) > 0 && out[0].mode == modeMove && len(mobileUnits(sel, units, catalog, nil)) == 0 {
-		out[0].label = "Rally point"
+		out[0].label, out[0].pic = "Rally point", picRally
 	}
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.mode == modeSpecial }); i >= 0 && launching(sel, units, catalog) {
-		out[i].label = launchLabel(launchKinds(sel, units, catalog))
+		out[i].label, out[i].pic = launchLabel(launchKinds(sel, units, catalog)), picMissile
 	}
 	if ids, mode, mixed := shooters(sel, units, catalog); len(ids) > 0 {
-		b := cmdButton{label: fireLabels[mode], act: ActFire, kind: actFire, on: mode != protocol.FireAtWill || mixed}
+		b := cmdButton{label: fireLabels[mode], pic: [...]orderPic{protocol.FireAtWill: picFire, protocol.ReturnFire: picReturn, protocol.HoldFire: picHold}[mode], act: ActFire, kind: actFire, on: mode != protocol.FireAtWill || mixed}
 		if mixed {
 			b.label = "Fire: mixed"
 		}
 		out = append(out, b)
 	}
 	if cmd, mixed, ok := powerCommand(0, sel, units, catalog); ok {
-		b := cmdButton{label: "Power: on", act: ActPower, kind: actPower, on: mixed || cmd.Count == 1}
+		b := cmdButton{label: "Power: on", pic: picPower, act: ActPower, kind: actPower, on: mixed || cmd.Count == 1}
 		if mixed {
 			b.label = "Power: mixed"
 		} else if b.on {
@@ -103,7 +130,7 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 		out = append(out, b)
 	}
 	if cmd, ok := repeatCommand(0, sel, units, catalog); ok {
-		b := cmdButton{label: "Repeat: off", act: ActRepeat, kind: actRepeat, on: cmd.Count == 0}
+		b := cmdButton{label: "Repeat: off", pic: picRepeat, act: ActRepeat, kind: actRepeat, on: cmd.Count == 0}
 		if b.on {
 			b.label = "Repeat: on"
 		}
@@ -220,7 +247,7 @@ func specialCommand(player protocol.PlayerID, sel selection, units []protocol.Un
 	return c, true
 }
 
-// buttonHotkey is the key text shown on a button, e.g. "Q" ("" if unbound).
+// buttonHotkey is the key in a button's tooltip, e.g. "Q" ("" if unbound).
 func buttonHotkey(b cmdButton, keys ActionMap) string { return keyName(keys.Key(b.act)) }
 
 // patrolRadius is the surface distance from the drag's center to the cursor,
