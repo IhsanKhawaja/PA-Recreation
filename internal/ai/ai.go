@@ -1855,7 +1855,7 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 	if p.easy {
 		most = float64((easyMost + float64(easyMore*float64(p.waves))) * h.easyTimes)
 		if p.tick > easyLate {
-			most *= 3
+			most = float64(3 * most)
 		}
 		want = min(float64(want*easyWave), most)
 	} else if p.firstAttack > 0 && p.waves < quietWaves { // not all that has gathered in the meantime at once

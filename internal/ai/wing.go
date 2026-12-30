@@ -71,7 +71,7 @@ func (p *Player) wing(cmds []protocol.Command) []protocol.Command {
 		center = center.Scale(1 / float64(len(group)))
 	}
 	// With more of them than a group takes, waiting for a better chance is no use: it dares more.
-	dare := wingRisk * max(1, float64(len(group))/wingMost)
+	dare := float64(wingRisk * max(1, float64(len(group))/wingMost))
 	t, ok := p.bombTarget(center, float64(dare*hp), blow)
 	if b.out == 0 {
 		if !ok {
@@ -120,7 +120,7 @@ func (p *Player) bombTarget(from mathx.Vec3, stake, blow float64) (best contact,
 	keep := p.bombers.target
 	try := func(c contact, worth float64) {
 		if c.id != 0 && c.id == keep {
-			worth *= 1.5 // not back and forth
+			worth = float64(1.5 * worth) // not back and forth
 		}
 		if d := dist(c.pos, from); worth > 0 {
 			worth /= 1 + d/wingFar
@@ -161,7 +161,7 @@ func (p *Player) bombTarget(from mathx.Vec3, stake, blow float64) (best contact,
 	}
 	for _, k := range p.known {
 		if k.def != "" && !p.inView(k.pos) {
-			try(contact{pos: k.pos, layer: protocol.LayerLand}, worthOf(k.def, true)*0.7)
+			try(contact{pos: k.pos, layer: protocol.LayerLand}, float64(worthOf(k.def, true)*0.7))
 		}
 	}
 	if !ok { // go and look where they came down
