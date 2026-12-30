@@ -61,8 +61,8 @@ func inTransit(sel selection, units []protocol.UnitState) int {
 	return n
 }
 
-// transitMarker is the radius of the wire sphere drawn around units in
-// transit, so they can be found from a camera zoomed out to system scale.
+// transitMarker is how far from a unit in transit a click still finds it, in world
+// units: from far away it is an icon on a line (tripsdraw.go).
 const transitMarker = 25.0
 
 // pickRadius is the world radius a unit is clicked and hovered by: its own

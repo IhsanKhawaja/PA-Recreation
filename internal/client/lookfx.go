@@ -751,6 +751,9 @@ func (f *lookFX) each(a *App, r *lookRenderer, dt float64, cam mathx.Vec3) {
 	every := func(perSecond float64) bool { return f.rnd() < perSecond*often }
 	for i := range a.units {
 		v := &a.units[i]
+		if travels(&v.state) && v.center.Dist(cam) < 1500 {
+			f.voyage(r, v)
+		}
 		if v.off || v.tiny || v.state.Body == 0 || v.state.Built < 1 {
 			continue
 		}

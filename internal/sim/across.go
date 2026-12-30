@@ -58,7 +58,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Body: u.Body,
 		Pos: muzzle, Aim: muzzle.Norm().Scale(overhead(from)), Speed: wp.ProjectileSpeed, Damage: wp.Damage,
 		Cell: u.Cell, From: u.Def, Special: true,
-		To: to, Leg: legRise, Dest: at, Drift: w.rootBody(from).Vel,
+		To: to, Left: u.Body, Leg: legRise, Dest: at, Drift: w.rootBody(from).Vel,
 	}
 	p.plan(0)
 	w.Projectiles = append(w.Projectiles, p)

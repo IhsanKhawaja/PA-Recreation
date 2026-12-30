@@ -12,7 +12,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -23,6 +23,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertTaken:     rl.NewColor(240, 200, 90, 255),
 	alertPoint:     rl.NewColor(120, 220, 160, 255),
 	alertOrbit:     rl.NewColor(240, 140, 70, 255),
+	alertComing:    rl.NewColor(240, 140, 70, 255),
 	alertArmy:      rl.NewColor(255, 60, 40, 255),
 
 	alertOwnCommander: rl.NewColor(255, 60, 40, 255),
@@ -143,6 +144,12 @@ func alertWords(text string) (who, what string) {
 func (a *App) alertPlace(al *alert, what string) string {
 	if p := missileWith(&a.curr, al.missile); p != nil {
 		return landsText(p.Eta, a.cfg.TickRate)
+	}
+	if al.Kind == alertComing {
+		if eta := firstThere(&a.curr, al.bound, localPlayer); eta > 0 {
+			what += fmt.Sprintf(", %d s", (eta+a.cfg.TickRate-1)/max(a.cfg.TickRate, 1))
+		}
+		return what
 	}
 	if al.Body == 0 || len(a.curr.Bodies) < 2 || al.Body == a.focus && !a.sys.on || al.Kind == alertNuke {
 		return what

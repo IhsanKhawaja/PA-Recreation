@@ -392,7 +392,8 @@ type ProjectileState struct {
 	Eta  int
 	Dest mathx.Vec3
 
-	To BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
+	To   BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
+	Left BodyID // and the body it comes from
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -427,6 +428,7 @@ type UnitState struct {
 	Fire      FireMode   // when it shoots by itself (CmdFire), own units only
 	Off       bool       // switched off (CmdPower), own units only
 	Hold      bool       // it stays where it is (CmdHold), own units only
+	Left      BodyID     // where it came from, 0 = it is on Body
 	Bound     BodyID     // the body it is flying to (CmdTransfer), for everybody to see; 0 = none
 	Eta       int        // and about how many ticks it still takes
 	BoundAt   mathx.Vec3 // and over which place there, a direction from the body's middle: own units only

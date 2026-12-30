@@ -251,6 +251,7 @@ type App struct {
 	unitR      *unitRenderer
 	icons      *iconSet     // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
 	overlay    overlayBatch // icons and health bars over the units (overlaybatch.go)
+	trips      tripPaint    // tripsdraw.go
 	stratIcons *stratIcons  // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
 	iconMode   bool         // I1: zoomed out far enough that units draw as icons
 	input      inputState   // selection, drag box, attack-move mode
@@ -903,6 +904,7 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
+	a.drawTrips(alpha)        // tripsdraw.go: what flies between the planets
 	a.drawInfo()              // hudraw.go
 	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawLandingTimes(alpha) // nuke.go

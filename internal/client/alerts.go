@@ -33,12 +33,13 @@ const (
 	alertAllyCommander                  // an ally's commander is badly hurt
 	alertPush                           // an ally attacks
 	alertOut                            // somebody else is out of the match
+	alertComing                         // enemy ships fly to a planet of the player's (trips.go)
 	alertKinds
 )
 
 // alertCooldown is the minimum ticks between two alerts of one kind, so a big
 // fight does not spam. Indexed by alertKind (20 ticks = 1 second).
-var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0}
+var alertCooldown = [alertKinds]uint64{alertSighted: 100, alertDamage: 160, alertLost: 60, alertCommander: 400, alertNuke: 0, alertTaken: 60, alertOrbit: orbitQuiet, alertArmy: 100, alertOwnCommander: 160, alertReady: 0, alertFleet: 100, alertAlly: 900, alertAllyCommander: 0, alertPush: 2400, alertOut: 0, alertComing: 60}
 
 // Damage and losses are counted apart for units, structures and factories, as
 // StarCraft keeps "forces" and "base" apart: a lost scout must not be why nobody
@@ -106,6 +107,7 @@ type alert struct {
 	Unit protocol.EntityID // whom it is about, 0 for none
 
 	missile protocol.ProjectileID // the missile it is about, 0 for none: its banner stays until that is down
+	bound   protocol.BodyID       // the planet that the enemy flies to (alertComing)
 
 	class alertClass // of what was hit or lost
 	slot  int        // its place on the screen, 0 at the top: it never moves
@@ -120,7 +122,7 @@ func (a *alert) weight() int {
 	switch a.Kind {
 	case alertNuke, alertOwnCommander:
 		return 3
-	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut:
+	case alertArmy, alertFleet, alertOrbit, alertAllyCommander, alertOut, alertComing:
 		return 2
 	case alertDamage, alertLost:
 		if a.class != classUnit {
@@ -142,6 +144,7 @@ type alertTracker struct {
 	warned    uint64  // the tick of the last look for what is coming (warnings.go)
 	army      spotted // the army and the ships that were last announced
 	fleet     spotted
+	coming    []coming // enemy ships between the planets, as last announced (trips.go)
 
 	active []alert // banners, newest last
 	gone   []alert // banners that went in the last alertLate ticks
@@ -242,7 +245,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 			return
 		}
 		t.has[k][c], t.last[k][c] = true, curr.Tick
-		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID, missile: missile, class: c}
+		a := alert{Kind: k, Text: text, At: curr.Tick, Body: u.Body, Pos: u.Pos, Unit: u.ID, missile: missile, bound: u.Bound, class: c}
 		out = append(out, a)
 		t.add(a)
 	}
@@ -316,6 +319,7 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 	}
 	t.cmdrShown = cmdr
 	t.warn(&curr, me, catalog, raise)
+	t.arrivals(&curr, me, catalog, raise)
 	outOf(&prev, &curr, me, raise)
 	last := protocol.ProjectileID(0) // both lists are sorted by ID, and IDs only grow
 	if n := len(prev.Projectiles); n > 0 {

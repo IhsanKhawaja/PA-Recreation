@@ -98,7 +98,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			Building:     u.building,
 			WeaponTarget: u.combat.target,
 			Open:         u.gate.open,
-			Bound:        u.transit.to, Eta: w.arrivesIn(u),
+			Bound:        u.transit.to, Left: u.transit.from, Eta: w.arrivesIn(u),
 		}
 		if us.Made = u.queueProgress(); us.Made > 0 {
 			us.Making = u.Queue[0]
@@ -163,7 +163,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 		}
 		s.Projectiles = append(s.Projectiles, protocol.ProjectileState{
 			ID: p.ID, Owner: p.Owner, Body: p.Body, Pos: p.Pos, Target: target,
-			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, Cargo: p.Cargo, To: p.To,
+			From: p.From.ID, Splash: p.weapon().SplashRadius, Special: p.Special, Second: p.Second, Cargo: p.Cargo, To: p.To, Left: p.Left,
 			Shooter: shooter, Step: p.step, Eta: eta, Dest: dest,
 		})
 	}
