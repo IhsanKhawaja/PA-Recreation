@@ -1,25 +1,62 @@
 package client
 
 import (
-	"github.com/IhsanKhawaja/PA-Recreation/internal/geo"
+	"math"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
+// groundTri is one of a body's triangles, seen from its center. A direction's
+// dot products with w are to each other as its weights at the corners: all of
+// them are above 0 inside, and one below 0 means that it lies past the side
+// across from that corner, where next[i] is.
+type groundTri struct {
+	w    [3]mathx.Vec3
+	next [3]int32
+}
+
+// groundTris prepares a body's triangles for a groundWalk.
+func groundTris(td *protocol.TerrainData) []groundTri {
+	out := make([]groundTri, len(td.Triangles)/3)
+	type side struct{ a, b int32 }
+	seen := make(map[side]int32, len(out)*3/2) // the first triangle at each side, as 3*triangle + corner across from it
+	for t := range out {
+		k := [3]int32(td.Triangles[3*t:])
+		for i := range 3 {
+			a, b := k[(i+1)%3], k[(i+2)%3]
+			out[t].w[i] = td.Cells[a].Cross(td.Cells[b])
+			s := side{min(a, b), max(a, b)}
+			if o, ok := seen[s]; ok {
+				out[t].next[i], out[o/3].next[o%3] = o/3, int32(t)
+			} else {
+				seen[s] = int32(3*t + i)
+			}
+		}
+	}
+	return out
+}
+
 // groundWalk finds points on a body's drawn ground, one near the other, as
-// planetMesh.surfaceNear does. It remembers the triangle of the last one: the
-// next mostly lies in it too, and then there is nothing to search. Each
-// goroutine needs its own.
+// planetMesh.surfaceNear does. From the triangle of the last one it walks to
+// the next one's, which is the same or a few steps away. Each goroutine needs
+// its own.
 type groundWalk struct {
 	pm    *planetMesh
-	hint  int32 // a cell nearby, -1 before the first point
-	in    geo.Wedge
+	hint  int32                      // for ground without groundTris
+	tri   int32                      // the last one's triangle, -1 before the first
 	turns [decalMaxPoints + 1][]turn // by number of points, those needed so far
 }
 
 // turn is a step around a circle.
 type turn struct{ cos, sin float64 }
 
-func (g *groundWalk) on(pm *planetMesh) { g.pm, g.hint = pm, -1 }
+const (
+	walkInside = 1e-9 // how far inside a triangle a direction has to be for rounding not to matter
+	walkSteps  = 200  // before it gives up and searches
+)
+
+func (g *groundWalk) on(pm *planetMesh) { g.pm, g.hint, g.tri = pm, -1, -1 }
 
 // at is a surfaceFunc for unit vectors.
 func (g *groundWalk) at(dir mathx.Vec3) (mathx.Vec3, mathx.Vec3, bool) {
@@ -27,20 +64,43 @@ func (g *groundWalk) at(dir mathx.Vec3) (mathx.Vec3, mathx.Vec3, bool) {
 		return g.pm.surfaceNear(dir, &g.hint)
 	}
 	ts := g.pm.tiles
-	var w [3]float64
-	least := 0.0
-	if g.hint >= 0 {
-		w, least = g.in.Weights(dir)
+	t, w := g.walk(dir)
+	if t < 0 {
+		t, w = ts.loc.TriangleFrom(dir, -1)
 	}
-	if least <= geo.WedgeInside {
-		g.hint = ts.loc.NearestFrom(dir, g.hint)
-		g.in, w = ts.loc.WedgeAt(dir, g.hint)
-	}
-	p, n := ts.fine.At(g.in.Tri, dir, w)
+	g.tri = t
+	p, n := ts.fine.At(t, dir, w)
 	if p.Len() < ts.td.SeaLevel {
 		return dir.Scale(ts.td.SeaLevel), dir, true
 	}
 	return p, n, true
+}
+
+// walk goes from the last triangle to the one that dir crosses, and returns it
+// and dir's weights there. -1: it is on an edge, or too far away.
+func (g *groundWalk) walk(dir mathx.Vec3) (int32, [3]float64) {
+	t := g.tri
+	for step := 0; t >= 0 && step < walkSteps; step++ {
+		tri := &g.pm.tiles.tris[t]
+		w := [3]float64{dir.Dot(tri.w[0]), dir.Dot(tri.w[1]), dir.Dot(tri.w[2])}
+		sum := w[0] + w[1] + w[2]
+		out := 0
+		if w[1] < w[out] {
+			out = 1
+		}
+		if w[2] < w[out] {
+			out = 2
+		}
+		if w[out] > walkInside*sum {
+			k := 1 / sum
+			return t, [3]float64{w[0] * k, w[1] * k, w[2] * k}
+		}
+		if w[out] > -walkInside*math.Abs(sum) {
+			break
+		}
+		t = tri.next[out]
+	}
+	return -1, [3]float64{}
 }
 
 // circle is n steps around a circle.

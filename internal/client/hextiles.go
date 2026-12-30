@@ -173,6 +173,7 @@ type tileSurface struct {
 	minR    float64
 	maxR    float64
 	fine    *lookgen.Surface // the detailed look's ground, drawn in place of the tiles; nil in Classic
+	tris    []groundTri      // with fine: the triangles it is cut from, for a groundWalk
 }
 
 func newTileSurface(td *protocol.TerrainData, loc *geo.Locator, surface []float64) *tileSurface {
@@ -187,6 +188,9 @@ func newTileSurface(td *protocol.TerrainData, loc *geo.Locator, surface []float6
 // setFine makes f the drawn ground.
 func (ts *tileSurface) setFine(f *lookgen.Surface) {
 	ts.fine = f
+	if ts.tris == nil {
+		ts.tris = groundTris(ts.td)
+	}
 	lo, hi := f.Range()
 	ts.minR, ts.maxR = max(lo, ts.td.SeaLevel), hi
 }

@@ -183,13 +183,13 @@ func TestGroundWalkFindsTheGround(t *testing.T) {
 		if at = at.Norm().Add(some().Scale(0.02)); i%500 == 0 {
 			at = some()
 		}
-		was := g.in.Tri
+		was := g.tri
 		p, n, ok := g.at(at.Norm())
 		wp, wn, _ := pm.surfaceNear(at, new(int32))
 		if !ok || p.Dist(wp) > 1e-6 || n.Dist(wn) > 1e-6 {
 			t.Fatalf("point %d: %v facing %v, want %v facing %v", i, p, n, wp, wn)
 		}
-		if g.in.Tri == was {
+		if g.tri == was {
 			same++
 		}
 		if p.Len() > pm.terrain.SeaLevel+1 {
@@ -201,6 +201,20 @@ func TestGroundWalkFindsTheGround(t *testing.T) {
 	}
 }
 
+// Every triangle knows the three beside it.
+func TestGroundTris(t *testing.T) {
+	pm := detailedPlanet()
+	tris, k := pm.tiles.tris, pm.terrain.Triangles
+	for i := range tris {
+		for c, n := range tris[i].next {
+			a, b := k[3*i+(c+1)%3], k[3*i+(c+2)%3]
+			if o := k[3*n:][:3]; int(n) == i || !slices.Contains(o, a) || !slices.Contains(o, b) {
+				t.Fatalf("triangle %d has %d across from corner %d, which doesn't share cells %d and %d", i, n, c, a, b)
+			}
+		}
+	}
+}
+
 func BenchmarkCrowdRings(b *testing.B) {
 	pm := detailedPlanet()
 	rng := rand.New(rand.NewPCG(1, 2))
@@ -208,7 +222,7 @@ func BenchmarkCrowdRings(b *testing.B) {
 	var c decalCrowd
 	for range 500 {
 		at := mathx.V3(1, rng.Float64()*0.5, rng.Float64()*0.5).Norm().Scale(500)
-		c.add(decalItem{pm: pm, from: at, radius: 8, width: 1.5, n: decalPointsAt(9, selectRingN, cam.Dist(at)), col: selectColor})
+		c.add(decalItem{pm: pm, from: at, radius: 13, width: 2.5, n: decalPointsAt(14, selectRingN, cam.Dist(at)), col: selectColor})
 	}
 	for b.Loop() {
 		c.build(cam)
