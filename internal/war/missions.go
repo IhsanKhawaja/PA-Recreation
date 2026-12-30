@@ -15,11 +15,11 @@ var Missions = []Mission{
 	{
 		ID: "ground", Title: "First ground", Place: "A small green world",
 		Story: "A small world to begin with. The enemy here is poor, and has no idea that you are coming.",
-		Rule:  "Only bots, on both sides. The enemy makes less than half of what you do and stays at home for 10 minutes.",
+		Rule:  "Only bots, on both sides. The enemy is on the far side, makes a third of what you do and stays at home for 10 minutes.",
 		Aim:   "Destroy the enemy commander",
 		Seed:  3, Landing: true,
 		World:   ps.System{Home: ps.Spec{Name: "First ground", Seed: 12, Radius: 340, Water: 0.12, Relief: 0.05, Metal: 24, Kind: ps.Lush, Knobs: ps.Knobs{Trees: 0.4, Ravines: -0.6, Plateaus: -0.5}}},
-		Enemies: []Enemy{{Income: 0.45, Quiet: 10, Barred: Groups}},
+		Enemies: []Enemy{{Income: 0.3, Quiet: 10, Barred: Groups}},
 		Opens:   []Group{Vehicles}, Picks: []string{"hands", "vanguard"},
 	},
 	{

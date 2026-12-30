@@ -18,7 +18,7 @@ type warHUD struct {
 	shown bool       // this frame
 	open  bool       // with what is different in this match, not only the aim
 	held  bool       // the player has opened or closed it, so it stays that way
-	age   float64    // seconds of the match
+	from  uint64     // the tick after landing at which the plate was first there
 	box   screenRect // where it is
 	told  int        // of the clock's cues, how many the player has had
 }
@@ -95,10 +95,10 @@ func (a *App) drawWarPanel() {
 		return
 	}
 	h.shown = true
-	if !a.curr.Landing.On {
-		h.age += a.frameDt
+	if a.curr.Landing.On || h.from == 0 {
+		h.from = a.curr.Tick + 1
 	}
-	if !h.held && h.age > warOpenFor {
+	if !h.held && float64(a.curr.Tick)-float64(h.from) > warOpenFor*float64(a.cfg.TickRate) {
 		h.open = false
 	}
 	a.warCues()
@@ -106,6 +106,9 @@ func (a *App) drawWarPanel() {
 	m := plan.Match()
 	wide, pad := px(warWide), px(26)
 	x0, y0 := float64(rl.GetScreenWidth())-wide, px(lessonTop)
+	if a.curr.Landing.On {
+		y0 = px(78) + 120 // below the landing's own plate, which reaches this far to the side in a small window
+	}
 	x, w := x0+pad+px(8), wide-2*pad-px(14)
 	text := func(s string) []piece { return []piece{{text: s}} }
 
