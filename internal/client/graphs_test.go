@@ -44,6 +44,7 @@ func TestGraphStory(t *testing.T) {
 	}{
 		{"lost", matchOf(200, 2, 2, from(2, 60), from(2, 90)), 1, "Player 2 earned more metal than you from 5:00 on, and had the larger army from 7:30 on."},
 		{"won", matchOf(200, 1, 2, from(1, 0), from(1, 90)), 1, "You earned more metal than Player 2 from the start, and had the larger army from 7:30 on."},
+		{"both at once", matchOf(200, 2, 2, from(2, 60), from(2, 60)), 1, "Player 2 earned more metal than you and had the larger army from 5:00 on."},
 		{"army only", matchOf(200, 2, 2, even, from(2, 90)), 1, "Player 2 had a larger army than you from 7:30 on."},
 		{"watched", matchOf(200, 2, 2, from(2, 60), even), 0, "Player 2 earned more metal than Player 1 from 5:00 on."},
 		{"the commander", matchOf(200, 2, 2, even, from(1, 60)), 1, "You had the larger army at the end, and lost by the commander."},

@@ -246,6 +246,7 @@ func graphStory(s *protocol.Snapshot, me protocol.PlayerID) string {
 		return "from " + clockText(uint64(since)) + " on"
 	}
 	var said []string
+	last := ""
 	for _, k := range []struct {
 		g    int
 		text string
@@ -259,7 +260,11 @@ func graphStory(s *protocol.Snapshot, me protocol.PlayerID) string {
 			} else if len(said) == 0 {
 				text = "had a larger army than " + name(rival, true) + " "
 			}
-			said = append(said, text+when(since))
+			if len(said) == 1 && when(since) == last { // once is enough
+				return name(s.Winner, false) + " " + strings.TrimSuffix(said[0], last) + "and had the larger army " + last + "."
+			}
+			last = when(since)
+			said = append(said, text+last)
 		}
 	}
 	if len(said) == 0 {

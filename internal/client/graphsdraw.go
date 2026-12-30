@@ -66,7 +66,7 @@ func (a *App) drawGraphs() {
 		stampAt(faceBody, fitText(s, 20, int32(page.Max.X-x-30)), x, page.Min.Y+55, 20, armorText)
 	}
 	// Who is who: the lines' colors, with the score.
-	lx := x
+	lx, room := x, (page.Max.X-x-30)/float64(len(a.curr.Players))-64
 	for _, p := range a.curr.Players {
 		rl.DrawRectangleRounded(rl.NewRectangle(float32(lx), float32(page.Min.Y)+93, 22, 5), 1, 4, graphColor(p.ID))
 		name := sideName(&a.curr, p.ID)
@@ -77,7 +77,7 @@ func (a *App) drawGraphs() {
 		if p.Kills == 1 {
 			noun = "kill"
 		}
-		lx += 30 + float64(stampAt(faceBody, fmt.Sprintf("%s: %d %s", name, p.Kills, noun), lx+30, page.Min.Y+86, 19, armorText)) + 34
+		lx += 30 + float64(stampAt(faceBody, fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), 19, int32(room)), lx+30, page.Min.Y+86, 19, armorText)) + 34
 	}
 
 	h := a.curr.History
