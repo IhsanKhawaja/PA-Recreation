@@ -18,7 +18,8 @@ import (
 //   - A structure that leaves vision keeps its last-seen state (def,
 //     position, facing, build progress) in the memory. SnapshotFor sends
 //     the entries the team does not see now as Snapshot.Ghosts.
-//   - Destroying it while unseen changes nothing until the spot is seen.
+//   - Destroying it while unseen changes nothing until the spot is seen, but
+//     for whoever destroyed it: the kill counts for them, so they know (forgetGhost).
 //   - Structures built in the fog are unknown until seen. Units never leave
 //     ghosts.
 //
@@ -73,6 +74,24 @@ func (w *World) updateGhosts() {
 			return u != nil && u.Def.ID != g.st.Def && w.unitVisibleTo(team, u)
 		})
 		w.ghosts[ti] = mem
+	}
+}
+
+// forgetGhost takes dead structure u out of the memory of the team that
+// destroyed it, say with a missile from the other side of the planet. Everybody
+// else goes on remembering it.
+func (w *World) forgetGhost(u *Unit) {
+	by := u.combat.killedBy
+	if by == 0 || u.Def.Kind != protocol.DefStructure {
+		return
+	}
+	for ti, mem := range w.ghosts {
+		if !w.allied(by, protocol.PlayerID(ti+1)) {
+			continue
+		}
+		if i, found := slices.BinarySearchFunc(mem, u.ID, func(g ghost, id protocol.EntityID) int { return cmp.Compare(g.st.ID, id) }); found {
+			w.ghosts[ti] = slices.Delete(mem, i, i+1)
+		}
 	}
 }
 
