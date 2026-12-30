@@ -15,6 +15,7 @@ var (
 	tripsFlag = flag.Int("demo-trips", 0, "with -ai=false: this many of player 1's ships fly to the moon, and a third as many of the enemy's come from there")
 	tripsSide = flag.Float64("demo-trips-side", 1.1, "with -demo-trips: how far around the planet from the moon they start, radians")
 	tripsWait = flag.Float64("demo-trips-wait", 2, "with -demo-trips: seconds until they leave")
+	tripsOver = flag.Bool("demo-trips-over", false, "with -demo-trips: the camera begins over the ships that leave")
 	tripsBody = flag.Int("demo-trips-to", int(sim.MoonID), "with -demo-trips: the body they fly to")
 )
 
@@ -61,5 +62,8 @@ func stageTrips(w *sim.World, game client.Sim) (g client.Sim, dir mathx.Vec3) {
 		{Player: 2, Kind: protocol.CmdTransfer, Units: theirs, Body: 1, Pos: to.Add(side.Scale(-0.5)).Norm()},
 	}}
 	game.Step(nil)
+	if *tripsOver {
+		return t, start
+	}
 	return t, side.Scale(0.75).Add(mathx.V3(0, 0.55, 0)).Sub(to.Scale(0.35)).Norm()
 }

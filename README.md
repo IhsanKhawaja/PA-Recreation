@@ -113,7 +113,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
 | Right click a teleporter, or another body, with land units selected | Send them through |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
-| Right click on another body with landers selected | Send them there (Ctrl + Tab to that body first) |
+| Right click on another planet, on its ground or on the small map, with satellites, landers or Falcons selected | Send them there. With Shift, what you order over there next waits until they arrive. Everybody sees who is on the way to which planet, and when they are there |
 | A, then left or right click | Attack-move: the army keeps together, its front waits for the rest until it meets somebody (with Ctrl or Command each as fast as it can) |
 | A, then left-press and drag | Destroy everything in the circle that you know of, each unit starting with what is closest to it |
 | Left click or drag on the map in the corner | The camera goes there and stays as high above the ground as it was. The map shows the whole solar system; the white line around part of a planet is what is on the screen |
