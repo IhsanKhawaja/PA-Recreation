@@ -12,7 +12,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -24,6 +24,9 @@ var alertColor = [alertKinds]rl.Color{
 	alertPoint:     rl.NewColor(120, 220, 160, 255),
 	alertOrbit:     rl.NewColor(240, 140, 70, 255),
 	alertArmy:      rl.NewColor(255, 60, 40, 255),
+
+	alertOwnCommander: rl.NewColor(255, 60, 40, 255),
+	alertReady:        rl.NewColor(120, 220, 160, 255),
 }
 
 // noteAlerts (AL1) diffs the new snapshot, shows banners and plays the cues.
@@ -118,7 +121,7 @@ const (
 
 // alertWords splits an alert into what it is about and what happened.
 func alertWords(text string) (who, what string) {
-	for _, end := range []string{" under attack", " lost"} {
+	for _, end := range []string{" under attack", " lost", " ready"} {
 		if w, ok := strings.CutSuffix(text, end); ok {
 			return w, strings.TrimSpace(end)
 		}

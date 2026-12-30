@@ -862,3 +862,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     (`helpOver`, `relieve` in `sim/build.go`). `-demo-stage helpers`.
 - **Practice matches in the night of 2026-12-30** (Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change").
   - [x] 🔒 **Builders reach their site** past their own buildings (`Unit.short` in `sim/movement.go`, `TestBuilderPassesOwnStructureToSite`).
+  - [x] 👁 **Warnings by kind**: own commander with its health, units, buildings, factories, "ready" (`client/alerts.go`).
+  - [x] 👁 **Idle line and own unit count** at the top left (`idleNote` in `client/hudraw.go`), F2 for the army (`armykeys.go`), red prices
+    only in a shortage (`spare`), the metal spot hint (`coversMetal`), cursor text clear of the panels (`besideCursor`).

@@ -98,3 +98,24 @@ func (in *inputState) panels() []screenRect {
 func bodyMarkerText(name string, camDist, radius float64) string {
 	return fmt.Sprintf("%s  %.0f", name, math.Max(camDist-radius, 0))
 }
+
+// besideCursor is where a line of text tw wide and size high goes that belongs to the
+// cursor at p: below and to the right of it, on the screen (w wide, bottom is where the
+// help line begins), and clear of the panels, which are drawn over it.
+func besideCursor(p screenPt, tw, size, w, bottom float64, panels []screenRect) screenPt {
+	const gap = 16
+	at := screenPt{p.X + gap, min(p.Y+gap, bottom-size-gap/2)}
+	for range panels { // clear of one it may be on the next
+		moved := false
+		for _, r := range panels {
+			l := screenRect{Min: at, Max: screenPt{at.X + tw, at.Y + size}}
+			if r.overlaps(l) && r.Max.X+gap/2+tw < w {
+				at.X, moved = r.Max.X+gap/2, true
+			}
+		}
+		if !moved {
+			break
+		}
+	}
+	return screenPt{max(min(at.X, w-tw-gap/2), gap/2), at.Y}
+}

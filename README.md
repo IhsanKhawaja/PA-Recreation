@@ -148,6 +148,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Click a unit's picture at the bottom | Select only that kind; with one kind selected the camera goes there |
 | Alt + C (Option on a Mac) | Select your commander; once more goes there |
 | Shift + F1, F2 | Select all factories, or the idle ones |
+| F2 | Select your whole army, as in StarCraft II (fn + F2 on a MacBook unless the F keys are set to be F keys) |
 | Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
 | Shift + 1 to 0 | Save the view as that camera spot: the planet or moon (or the solar-system view), the place, the zoom and the direction |
 | Alt + 1 to 0 (Option on a Mac) | Go back to that camera spot |

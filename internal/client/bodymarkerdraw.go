@@ -22,6 +22,10 @@ func (a *App) drawBodyMarkers(alpha float64) {
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom() // keep clear of the help line
 	taken := append(a.input.panels(), resourceBarRects(w)...)
+	for _, b := range a.alertBoxes { // where last frame's banners are
+		taken = append(taken, b.screenRect)
+	}
+	taken = append(taken, screenRect{Max: screenPt{px(18) + 260, px(12) + 60}}) // the lines at the top left (drawInfo)
 	for _, b := range a.curr.Bodies {
 		if b.ID == a.focus {
 			continue
@@ -44,4 +48,11 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		rl.DrawTriangle(tip, r, l, bodyMarkerCol)
 		shadowText(faceBody, text, int32(label.Min.X), int32(label.Min.Y), size, bodyMarkerCol)
 	}
+}
+
+// cursorText is a line of text beside the cursor, for what a click does there.
+func (a *App) cursorText(s string, mouse screenPt, col rl.Color) {
+	const size = 16
+	p := besideCursor(mouse, float64(measureText(s, size)), size, float64(rl.GetScreenWidth()), hudBottom(), a.input.panels())
+	shadowText(faceBody, s, int32(p.X), int32(p.Y), size, col)
 }

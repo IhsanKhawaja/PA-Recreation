@@ -57,7 +57,7 @@ func TestPickKeys(t *testing.T) {
 		shift, alt bool
 		want       pickKind
 	}{{rl.KeyC, false, true, pickCommander}, {rl.KeyC, false, false, pickNone}, {rl.KeyF, false, true, pickNone}, {rl.KeyF1, true, false, pickFactories},
-		{rl.KeyF1, false, false, pickNone}, {rl.KeyF2, true, false, pickIdleFactories}, {rl.KeyF3, true, false, pickArmy}, {rl.KeyF6, true, false, pickNaval}, {rl.KeyF7, true, false, pickNone}} {
+		{rl.KeyF1, false, false, pickNone}, {rl.KeyF2, false, false, pickArmy}, {rl.KeyF2, false, true, pickNone}, {rl.KeyF2, true, false, pickIdleFactories}, {rl.KeyF3, true, false, pickArmy}, {rl.KeyF6, true, false, pickNaval}, {rl.KeyF7, true, false, pickNone}} {
 		if got := pickOf(c.key, c.shift, c.alt); got != c.want {
 			t.Errorf("key %d shift %v alt %v: %d, want %d", c.key, c.shift, c.alt, got, c.want)
 		}
