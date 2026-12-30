@@ -80,6 +80,8 @@ func (a *App) menuKeys() {
 			a.lessonDid(didHome)
 		case slices.Equal(acts, []Action{ActLastAlert}) && !a.pause.open() && !a.menuOn() && !in.del.open(): // whatever else a player has put on the key comes first
 			a.lastAlert()
+		case slices.Equal(acts, []Action{ActNorth}) && !a.pause.open() && !a.menuOn():
+			a.turnNorth()
 		default:
 			rest = append(rest, k)
 		}

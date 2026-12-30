@@ -266,6 +266,7 @@ type App struct {
 	mapPaint   mapPainter   // and its picture (minimapdraw.go)
 	orderPics  orderPainter // the order buttons' pictures (commandpaneldraw.go)
 	kept       keptHeight   // bookmarks.go
+	north      northTurn    // the view on its way to north up (north.go)
 	combat     combatView   // projectiles, death/impact flashes (combatdraw.go)
 	beams      []beam       // this frame's build beams (buildbeam.go); reused
 	beamMats   []rl.Matrix  // their instance transforms; reused
@@ -539,6 +540,7 @@ func (a *App) Run() {
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
 		} else {
 			a.updateSystemCam(frame, alpha, a.camControls(modal || a.net != nil && a.net.chat.on))
+			a.north.frame(a.viewCam(), frame)
 		}
 		a.rightDragInput(modal) // CAM3
 		a.perf.lap(perfInput)

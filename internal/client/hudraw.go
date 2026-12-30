@@ -92,7 +92,8 @@ func (a *App) layoutPanels() {
 	in.cmdRows = append(in.cmdRows[:0], orderRects(len(in.cmdButtons), a.mini.box)...)
 	if a.mini.shown {
 		in.pods = append(in.pods, cornerPlate(sw, sh))
-		in.solid = append(in.solid, a.mini.box, a.mini.buttons[0], a.mini.buttons[1])
+		in.solid = append(in.solid, a.mini.box)
+		in.solid = append(in.solid, a.mini.buttons[:]...)
 	}
 	if len(a.tempo.keys) > 0 { // tempo.go
 		in.solid = append(in.solid, a.tempo.bar)
