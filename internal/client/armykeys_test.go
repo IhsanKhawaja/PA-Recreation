@@ -76,3 +76,28 @@ func TestPickKeys(t *testing.T) {
 		}
 	}
 }
+
+// Text on no plate keeps its size in a small window and grows with a large one, as the
+// panels do, and only one kind of hint is beside the cursor.
+func TestLinesOfText(t *testing.T) {
+	defer func(k float64) { hudK = k }(hudK)
+	was := int32(0)
+	for _, sz := range [][2]float64{{1024, 640}, {1280, 800}, {1920, 1080}, {2560, 1440}} {
+		hudK = hudScaleFor(sz[0], sz[1])
+		got := lineSize(16)
+		if got < 16 || got < was || sz[0] <= 1280 && got != 16 || sz[0] > 1280 && got == was {
+			t.Errorf("%v: size %d after %d", sz, got, was)
+		}
+		if top, banners := infoLine(3), px(132); top > banners {
+			t.Errorf("%v: the lines at the top left end at %.0f, the warnings begin at %.0f", sz, top, banners)
+		}
+		was = got
+	}
+	in := inputState{}
+	if !in.hintsAtCursor(false) || in.hintsAtCursor(true) {
+		t.Error("hints belong beside the cursor, but not over the map")
+	}
+	if in.placing = "plant"; in.hintsAtCursor(false) {
+		t.Error("with a building in hand its own text is there")
+	}
+}
