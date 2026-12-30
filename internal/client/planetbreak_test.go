@@ -78,7 +78,9 @@ func TestBreakAlerts(t *testing.T) {
 			t.Errorf("said %q, want %q", got, text)
 		}
 	}
-	at := func(tick uint64, built float64, left int) protocol.Snapshot { return twoWorlds(tick, built, left, mine) }
+	at := func(tick uint64, built float64, left int) protocol.Snapshot {
+		return twoWorlds(tick, built, left, mine)
+	}
 	want(step(at(100, 0, 0), at(101, 0.01, 0)), "Enemy Worldbreaker, being built on moon 2")
 	want(step(at(200, 0.4, 0), at(201, 0.45, 0)), "")
 	want(step(at(300, 0.49, 0), at(301, 0.51, 0)), "half built on moon 2")
