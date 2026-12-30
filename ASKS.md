@@ -27,3 +27,7 @@ delete the row. Agents: add a row whenever you guess a number.
 | Speeding up and braking, everything on the ground and at sea | 0.6 to 2 s to full speed on tracks and wheels, 1 to 3.5 s for ships, about half and three quarters of that to stop (table in `docs/PA_UNITS.md`, "Weight") | PA has its units at full speed after about 0.1 s. Ihsan asked for more realistic tanks, so ours are slower on purpose | In game |
 | How fast hulls start and stop turning | 0.65 (Behemoth) to 12 radians/s² | PA lists only the turn rate | In game |
 | Turn rate of the Shroud, Warden, Aerie and Bosun | 120, 60, 45 and 90°/s | Their palobby pages didn't load or list none; taken from units of their size | palobby.com |
+| Speed of the view at the edge of the screen | half of the arrow keys', at most 0.5 rad/s, full after 0.35 s | The playtest found it far too fast; I found no number for PA's | In game |
+| What makes an army that is announced | 15 armed units within 130 of each other, 320 or nearer to a building or the commander; news again at 1.6 times as many, or after a minute | Neither game says it; both only tell of attacks that have begun | In game |
+| When an armed satellite is announced | once it is 90 or less short of having something of yours in range, at most every 30 s | As above | In game |
+| Time before the end panel | 4 s | Mine: the explosion and its shockwave are over by then | In game |
