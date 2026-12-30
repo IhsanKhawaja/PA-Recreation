@@ -94,7 +94,7 @@ type scene struct {
 }
 
 // stages are the scenes; each one plays up to the moment worth seeing.
-var stages = slices.Concat(groundScenes, sightScenes, []scene{
+var stages = slices.Concat(groundScenes, sightScenes, breakScenes, []scene{
 	// A close look at the defs named by -demo-parade, side by side.
 	{"parade", parade},
 	// The same on open sea, for ships and what stands in the water.

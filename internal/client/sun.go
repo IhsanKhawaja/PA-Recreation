@@ -174,6 +174,9 @@ func sceneOccluders(s protocol.Snapshot, pos func(protocol.BodyID) mathx.Vec3) [
 		if len(occ) == maxOccluders {
 			break
 		}
+		if b.Gone(s.Tick) {
+			continue
+		}
 		occ = append(occ, occluder{center: pos(b.ID), radius: b.Radius})
 	}
 	return occ

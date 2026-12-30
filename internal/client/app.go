@@ -187,6 +187,8 @@ type App struct {
 	sim        Sim
 	terrain    []protocol.TerrainData
 	planets    []*planetMesh
+	broken     []*brokenBody // planets that are breaking or have broken (planetbreak.go)
+	rough      *roughShader  // planetchunks.go
 	cam        OrbitCamera
 	sys        systemCam       // free system camera (CAM1, systemcam.go)
 	pull       planetGrab      // middle-drag over a planet (camdrag.go)
@@ -533,7 +535,8 @@ func (a *App) Run() {
 			a.noteOver(frame)
 		}
 
-		a.trackMap(frame) // minimapdraw.go: before anything reads the mouse
+		a.followBreaks(frame, alpha) // planetbreak.go
+		a.trackMap(frame)            // minimapdraw.go: before anything reads the mouse
 		if a.menuOn() {
 			a.updateSystemCam(frame, alpha, camControls{rotate: 1, zoom: 1})
 			a.turnMenuPlanet(frame) // the background battle slowly turns (designer.go)
@@ -686,6 +689,7 @@ func (a *App) begin(s Sim) {
 	}
 	a.combat.shots = a.combat.shots[:0]
 	a.leavers, a.loadings = a.leavers[:0], a.loadings[:0]
+	a.mendPlanets() // planetbreak.go
 	a.resetAlerts()
 	a.updateFog(true)
 	if a.curr.Landing.On {
@@ -821,6 +825,7 @@ func (a *App) draw(alpha float64) {
 		}
 		pm.draw(a.bodyPos(pm.body, alpha), a.unitR)
 	}
+	a.drawRubble(alpha) // planetchunks.go
 	a.perf.lap(perfGround)
 	if h := a.hover; h.ok && !a.cfg.Clean && a.lookCam == nil && a.input.placing == "" && !a.mini.over { // a picked structure shows the spot itself
 		center := a.bodyPos(h.planet.body, alpha)
@@ -882,6 +887,7 @@ func (a *App) draw(alpha float64) {
 			a.look.drawClouds(a, alpha)
 		}
 	}
+	a.drawBreaking(alpha) // planetchunks.go
 	if high {
 		rl.EndShaderMode()
 	}

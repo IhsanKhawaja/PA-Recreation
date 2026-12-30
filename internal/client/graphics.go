@@ -51,6 +51,7 @@ func (a *App) tryGraphics(q Quality) error {
 	}
 	a.light = light
 	a.unitR = newUnitRenderer(light)
+	a.rough = newRoughShader(q) // planetchunks.go; nil: a planet that breaks is just gone
 	if q == QualityClassic {
 		return nil
 	}
@@ -70,6 +71,10 @@ func (a *App) tryGraphics(q Quality) error {
 func (a *App) unloadGraphics() {
 	rl.DrawRenderBatchActive()
 	a.unloadPlanets()
+	if a.rough != nil {
+		a.rough.unload()
+		a.rough = nil
+	}
 	if a.icons != nil {
 		a.icons.unload()
 		a.icons = nil
@@ -112,6 +117,10 @@ func (a *App) unloadPlanets() {
 		pm.unload()
 	}
 	a.planets = a.planets[:0]
+	for _, b := range a.broken {
+		b.unload()
+	}
+	a.broken = nil
 	if a.lookOn() {
 		a.look.dropBodies()
 	}
@@ -188,16 +197,25 @@ func (s *lookShader) unload() {
 	*s = lookShader{}
 }
 
-func (r *lookRenderer) dropBodies() {
-	for _, b := range r.bodies {
-		b.flora.unload()
-		for _, list := range [][]lookPatch{b.land, b.water} {
-			for i := range list {
-				list[i].mesh.unload()
-			}
+// dropBody frees the ground of one body.
+func (r *lookRenderer) dropBody(id protocol.BodyID) {
+	b := r.bodies[id]
+	if b == nil {
+		return
+	}
+	b.flora.unload()
+	for _, list := range [][]lookPatch{b.land, b.water, b.plates} {
+		for i := range list {
+			list[i].mesh.unload()
 		}
 	}
-	clear(r.bodies)
+	delete(r.bodies, id)
+}
+
+func (r *lookRenderer) dropBodies() {
+	for id := range r.bodies {
+		r.dropBody(id)
+	}
 	r.forgetProps()
 	r.fx.reset()
 }

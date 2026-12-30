@@ -121,6 +121,8 @@ type lookRenderer struct {
 	dist     float64
 	clock    float64
 	stats    lookStats
+	camAt    mathx.Vec3 // this frame's camera and sun, as the shaders have them
+	sunAt    mathx.Vec3
 	plainLoc int32
 
 	// Under the units, for feet (spider.go); terrain is nil for a picture.
@@ -298,7 +300,7 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		teams = append(teams, float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
 	}
 	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, len5)
-	if r.ground, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookMacro, lookGroundFS)); err != nil {
+	if r.ground, err = newLookShader(groundVS, lookFS(q, lookLib, lookMacro, lookGroundFS)); err != nil {
 		return r, err
 	}
 	if r.water, err = newLookShader(lookGroundVS, lookFS(q, lookLib, lookWaterFS)); err != nil {
@@ -546,6 +548,7 @@ func (r *lookRenderer) sceneUniforms(a *App, alpha float64, cam rl.Camera3D) {
 		bindTexture(int32(unitDetail+i), t.ID)
 	}
 	planet := a.bodyPos(a.focus, alpha)
+	r.camAt, r.sunAt = mvec(cam.Position), sun
 	for _, s := range []*lookShader{&r.unit, &r.ground, &r.water, &r.prop, &r.cloud, &r.fx.shader} {
 		if s.ID == 0 {
 			continue
