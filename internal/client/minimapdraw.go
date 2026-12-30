@@ -165,6 +165,9 @@ func (g *mapGlobeMesh) unload() {
 type mapPainter struct {
 	tried         bool
 	rt            rl.RenderTexture2D
+	back          rl.RenderTexture2D // what never changes: space and its stars
+	frame         int                // when the picture was drawn, and
+	at            float64            // at which time
 	mat           borrowedMaterial
 	sun, eye, air int32
 	outline       []mathx.Vec3
@@ -186,8 +189,12 @@ func (p *mapPainter) load(w, h int32) bool {
 		if p.rt.ID != 0 {
 			rl.UnloadRenderTexture(p.rt)
 		}
-		p.rt = rl.LoadRenderTexture(w, h)
+		if p.back.ID != 0 {
+			rl.UnloadRenderTexture(p.back)
+		}
+		p.rt, p.back = rl.LoadRenderTexture(w, h), rl.LoadRenderTexture(w, h)
 		rl.SetTextureFilter(p.rt.Texture, rl.FilterBilinear)
+		mapPicture(p.back, func() { mapStars(float64(w), float64(h)) })
 	}
 	return p.rt.ID != 0
 }
@@ -195,6 +202,9 @@ func (p *mapPainter) load(w, h int32) bool {
 func (p *mapPainter) unload() {
 	if p.rt.ID != 0 {
 		rl.UnloadRenderTexture(p.rt)
+	}
+	if p.back.ID != 0 {
+		rl.UnloadRenderTexture(p.back)
 	}
 	if p.mat.Maps != nil {
 		sh := p.mat.Shader
@@ -286,15 +296,30 @@ func (a *App) mapHover() hoverInfo {
 	return hoverInfo{ok: true, planet: pm, local: dir.Scale(pm.loc.Interpolate(dir, pm.surface)), cell: pm.loc.Nearest(dir)}
 }
 
-// mapEvery is how many frames one picture of the map lasts.
-func (a *App) mapEvery() int {
-	switch {
-	case a.mini.over || a.mini.held:
-		return 1
-	case a.quality == QualityHigh:
-		return 2
+// mapDue reports whether the map's picture is too old, frames and seconds after it was
+// drawn: on Low after four frames and on High after two, but not more often than on a
+// screen that shows 120 of them a second.
+func mapDue(q Quality, mouse bool, frames int, seconds float64) bool {
+	every := 4
+	if mouse {
+		return true
+	} else if q == QualityHigh {
+		every = 2
 	}
-	return 4
+	return frames >= every && seconds >= float64(every)/125
+}
+
+// mapPicture draws a picture into rt that can be seen through nowhere, whatever the
+// shapes in it are blended with. It then goes on the screen like any other texture:
+// one whose colors are mixed already needs another blend mode, and each change of that
+// makes raylib send what it has collected to the graphics card on its own.
+func mapPicture(rt rl.RenderTexture2D, draw func()) {
+	rl.BeginTextureMode(rt)
+	rl.ClearBackground(mapSpace)
+	rl.ColorMask(true, true, true, false)
+	draw()
+	rl.EndTextureMode()
+	rl.ColorMask(true, true, true, true)
 }
 
 // updateMap draws the map's picture into its texture. It must run before
@@ -307,14 +332,20 @@ func (a *App) updateMap(alpha float64) {
 	pt := &a.mapPaint
 	w, h := int32(m.box.Max.X-m.box.Min.X)*mapSS, int32(m.box.Max.Y-m.box.Min.Y)*mapSS
 	fresh := pt.rt.Texture.Width != w || pt.rt.Texture.Height != h
-	if !pt.load(w, h) || !fresh && a.frameNo%a.mapEvery() != 0 {
+	now := rl.GetTime()
+	if a.skips("map") || !pt.load(w, h) || !fresh && !mapDue(a.quality, m.over || m.held, a.frameNo-pt.frame, now-pt.at) {
 		return
 	}
+	pt.frame, pt.at = a.frameNo, now
+	mapPicture(pt.rt, func() { a.drawMap(alpha, float64(w), float64(h)) })
+}
+
+// drawMap draws the map's picture, w x h large.
+func (a *App) drawMap(alpha, w, h float64) {
 	near, far := rl.GetCullDistanceNear(), rl.GetCullDistanceFar()
-	rl.BeginTextureMode(pt.rt)
-	rl.ClearBackground(mapSpace)
-	d := mapDraw{App: a, e: m.eye, w: float64(w), h: float64(h), s: float32(px(100) / 100 * mapSS)}
-	d.stars()
+	d := mapDraw{App: a, e: a.mini.eye, w: w, h: h, s: mapPixel()}
+	back := a.mapPaint.back.Texture
+	rl.DrawTextureRec(back, rl.NewRectangle(0, 0, float32(back.Width), -float32(back.Height)), rl.Vector2{}, rl.White)
 	d.orbits()
 	rl.DrawRenderBatchActive()
 	rl.SetClipPlanes(1, 2*mapFar)
@@ -322,8 +353,10 @@ func (a *App) updateMap(alpha float64) {
 	rl.SetClipPlanes(near, far)
 	d.units(alpha)
 	d.marks(alpha)
-	rl.EndTextureMode()
 }
+
+// mapPixel is a design pixel in the map's texture.
+func mapPixel() float32 { return float32(px(100) / 100 * mapSS) }
 
 // mapDraw draws one picture of the map.
 type mapDraw struct {
@@ -349,10 +382,11 @@ func (d *mapDraw) size(b miniBody) float64 {
 	return r * (1 - smoothstep(0.1, 0.7, d.e.alone))
 }
 
-func (d *mapDraw) stars() {
+// mapStars draws the stars of a picture w x h large.
+func mapStars(w, h float64) {
 	for i := int32(0); i < 46; i++ {
-		x, y := hash1(i, 11)*d.w, hash1(i, 12)*d.h
-		rl.DrawCircleV(rl.NewVector2(float32(x), float32(y)), d.s*float32(0.5+0.5*hash1(i, 13)), rl.NewColor(190, 205, 235, uint8(40+90*hash1(i, 14))))
+		x, y := hash1(i, 11)*w, hash1(i, 12)*h
+		rl.DrawCircleV(rl.NewVector2(float32(x), float32(y)), mapPixel()*float32(0.5+0.5*hash1(i, 13)), rl.NewColor(190, 205, 235, uint8(40+90*hash1(i, 14))))
 	}
 }
 
@@ -647,14 +681,11 @@ func (a *App) drawCorner() {
 	}
 	g := px(3)
 	armorWell(screenRect{Min: screenPt{m.box.Min.X - g, m.box.Min.Y - g}, Max: screenPt{m.box.Max.X + g, m.box.Max.Y + g}}, false)
-	a.drawOrderPlates()
-	rl.BeginBlendMode(rl.BlendAlphaPremultiply) // both textures' colors are mixed already
 	if t := a.mapPaint.rt.Texture; t.ID != 0 {
 		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
 			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.Vector2{}, 0, rl.White)
 	}
-	a.drawOrderPics()
-	rl.EndBlendMode()
+	a.drawOrders()
 }
 
 // cornerTip queues the tooltip of the button r, to come up over the plate: the map

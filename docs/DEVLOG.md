@@ -2063,3 +2063,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The map's own thread had timed it drawn in software, where a third of a second a frame hides half a millisecond, and called it under 1%. Anything new in the panels should be timed with units selected and by its own part, not by the whole frame.
 - **Looks:** The same but for the smoothing of the pictures' edges, which a texture gets in another way than the window: seen only enlarged.
 - **How I steered / corrected the agent:** Ihsan: "Do both" (this and the README's picture).
+
+## 2026-12-30 02:40 — The rest of what the map cost on Low
+- **Session/branch:** client/map-costs-less
+- **What was built:** The map and the order pictures are ordinary textures on the screen now. Before, their colors were premixed, and switching the blend mode for them and back made raylib send its collected shapes to the graphics card twice more in every frame. The map's stars are drawn once, and above 120 FPS its picture is renewed as if there were 120.
+- **What worked:** Writing down every upload of a frame: three before the map, five after #270, three again now (nine in a frame that renews the map, now seven). `-perf-skip map` leaves the map's picture out of a timed run.
+- **What went wrong:** #270 looked like the whole fix here, where the panels were as fast as before the map. On the Mac they were not: 0.28 ms, and 0.15 before the map. Sending shapes costs next to nothing on this machine and about 0.06 ms a time there, so uploads have to be counted here and not timed.
+- **Not known:** With the map, titans from near run at exactly 240 FPS on the Mac, a multiple of its screen's 120. The game sets no limit. The next timing should tell.
+- **How I steered / corrected the agent:** Ihsan: "Yes, time and rebuild", and that showed it.

@@ -291,3 +291,26 @@ func TestUnitBall(t *testing.T) {
 		}
 	}
 }
+
+// The map is drawn again every fourth frame on Low and every second on High, and at
+// more than 120 frames a second as if there were 120. Under the mouse it is always new.
+func TestMapDue(t *testing.T) {
+	for _, c := range []struct {
+		q     Quality
+		mouse bool
+		fps   float64
+		want  int // frames from one picture to the next
+	}{
+		{QualityLow, false, 30, 4}, {QualityLow, false, 60, 4}, {QualityLow, false, 120, 4}, {QualityLow, false, 240, 8}, {QualityLow, false, 480, 16},
+		{QualityHigh, false, 60, 2}, {QualityHigh, false, 120, 2}, {QualityHigh, false, 240, 4},
+		{QualityLow, true, 60, 1}, {QualityLow, true, 480, 1},
+	} {
+		n := 1
+		for !mapDue(c.q, c.mouse, n, float64(n)/c.fps) {
+			n++
+		}
+		if n != c.want {
+			t.Errorf("%v at %v FPS, mouse %v: a picture lasts %d frames, not %d", c.q, c.fps, c.mouse, n, c.want)
+		}
+	}
+}

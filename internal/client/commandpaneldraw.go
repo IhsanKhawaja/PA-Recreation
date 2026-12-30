@@ -29,15 +29,44 @@ type orderShown struct {
 // shapes, which were a third of the drawing calls of a big battle on Low, and they
 // change only with the selection, the armed order and the window.
 type orderPainter struct {
-	rt        rl.RenderTexture2D
-	has, want []orderShown // what is in it, and what should be
+	tried     bool
+	plain     rl.Shader          // orderFS
+	large, rt rl.RenderTexture2D // where they are drawn, and as they are shown
+	has, want []orderShown       // what is in it, and what should be
 }
 
+// orderFS takes the shapes' colors, which are mixed with their alpha after drawing
+// them on nothing, apart again: rt then needs no blend mode of its own on the screen.
+const orderFS = `#version 330
+in vec2 fragTexCoord;
+uniform sampler2D texture0;
+out vec4 finalColor;
+void main() {
+    vec4 c = texture(texture0, fragTexCoord);
+    finalColor = vec4(c.rgb / max(c.a, 0.004), c.a);
+}
+`
+
 func (p *orderPainter) unload() {
-	if p.rt.ID != 0 {
-		rl.UnloadRenderTexture(p.rt)
+	p.size(0, 0)
+	if p.plain.ID != 0 {
+		rl.UnloadShader(p.plain)
 	}
 	*p = orderPainter{}
+}
+
+// size makes the textures for a strip of w x h pixels.
+func (p *orderPainter) size(w, h int32) {
+	for _, t := range []*rl.RenderTexture2D{&p.large, &p.rt} {
+		if t.ID != 0 {
+			rl.UnloadRenderTexture(*t)
+		}
+		*t = rl.RenderTexture2D{}
+	}
+	if w > 0 && h > 0 {
+		p.large, p.rt = rl.LoadRenderTexture(w*orderSS, h*orderSS), rl.LoadRenderTexture(w, h)
+		rl.SetTextureFilter(p.large.Texture, rl.FilterBilinear)
+	}
 }
 
 // orderPaint is how b in r looks with mode armed: its plate and its picture's color.
@@ -81,21 +110,20 @@ func (a *App) updateOrders() {
 		return
 	}
 	to := slots[len(slots)-1].Max
-	w, h := int32(math.Ceil(to.X-from.X))*orderSS, int32(math.Ceil(to.Y-from.Y))*orderSS
-	if fresh := p.rt.Texture.Width != w || p.rt.Texture.Height != h; !fresh && slices.Equal(p.has, p.want) {
+	w, h := int32(math.Ceil(to.X-from.X)), int32(math.Ceil(to.Y-from.Y))
+	if p.rt.Texture.Width != w || p.rt.Texture.Height != h {
+		p.size(w, h)
+	} else if slices.Equal(p.has, p.want) {
 		return
-	} else if fresh {
-		if p.rt.ID != 0 {
-			rl.UnloadRenderTexture(p.rt)
-		}
-		p.rt = rl.LoadRenderTexture(w, h)
-		rl.SetTextureFilter(p.rt.Texture, rl.FilterBilinear)
+	}
+	if !p.tried {
+		p.tried, p.plain = true, rl.LoadShaderFromMemory("", orderFS)
 	}
 	p.has = append(p.has[:0], p.want...)
-	rl.BeginTextureMode(p.rt)
+	rl.BeginTextureMode(p.large)
 	rl.ClearBackground(rl.Blank)
-	// The texture gets colors that are mixed already, so that it looks the same on
-	// the plates as the shapes themselves.
+	// Alpha adds up as it would on the screen, so that they look the same on the plates
+	// as the shapes themselves.
 	rl.SetBlendFactorsSeparate(rl.SrcAlpha, rl.OneMinusSrcAlpha, rl.One, rl.OneMinusSrcAlpha, rl.FuncAdd, rl.FuncAdd)
 	rl.BeginBlendMode(rl.BlendCustomSeparate)
 	rl.PushMatrix()
@@ -108,13 +136,21 @@ func (a *App) updateOrders() {
 	rl.PopMatrix()
 	rl.EndBlendMode()
 	rl.EndTextureMode()
+
+	rl.BeginTextureMode(p.rt)
+	rl.DisableColorBlend()
+	rl.BeginShaderMode(p.plain)
+	t := p.large.Texture
+	rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)), rl.NewRectangle(0, 0, float32(w), float32(h)), rl.Vector2{}, 0, rl.White)
+	rl.EndShaderMode()
+	rl.EnableColorBlend()
+	rl.EndTextureMode()
 }
 
-// drawOrderPlates draws the strip of order buttons beside the map: dark sockets, and a
-// plate for every order the selection can carry out. The armed order and switches that
-// are on are lit. The tooltip has the name and the key. The pictures come after it
-// (drawOrderPics).
-func (a *App) drawOrderPlates() {
+// drawOrders draws the strip of order buttons beside the map: dark sockets, and in
+// them a picture for every order the selection can carry out, in its color. The armed
+// order and switches that are on are lit. The tooltip has the name and the key.
+func (a *App) drawOrders() {
 	in := &a.input
 	mouse := mousePt()
 	for i, r := range a.orderSlots() {
@@ -135,16 +171,9 @@ func (a *App) drawOrderPlates() {
 		p, _ := orderPaint(in.cmdButtons[i], r, in.mode(), mouse)
 		armorPlate(r, shapeCut, p, 7, 4, rl.White)
 	}
-}
-
-// drawOrderPics draws the pictures on the plates. Its colors are mixed already
-// (BlendAlphaPremultiply).
-func (a *App) drawOrderPics() {
-	p := &a.orderPics
-	if t := p.rt.Texture; t.ID != 0 && len(p.want) > 0 {
-		from := a.orderSlots()[0].Min
-		rl.DrawTexturePro(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)),
-			rl.NewRectangle(float32(from.X), float32(from.Y), float32(t.Width)/orderSS, float32(t.Height)/orderSS), rl.Vector2{}, 0, rl.White)
+	if o := &a.orderPics; o.rt.ID != 0 && len(o.want) > 0 {
+		t, from := o.rt.Texture, a.orderSlots()[0].Min
+		rl.DrawTextureRec(t, rl.NewRectangle(0, 0, float32(t.Width), -float32(t.Height)), rl.NewVector2(float32(from.X), float32(from.Y)), rl.White)
 	}
 }
 
