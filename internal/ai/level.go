@@ -1,6 +1,9 @@
 package ai
 
-import "github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+import (
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
+)
 
 // How an easy computer player differs from the others besides its income
 // (sim.Config.Income). In Titans the lowest level leaves its factories standing for 8 to 15
@@ -12,6 +15,25 @@ const (
 	// easyWave is how big its waves are, of the usual for its income: it comes in small
 	// groups instead of one army.
 	easyWave = 0.5
+
+	// Nor does it ever send everything it has. Matches against slow hands (simbench
+	// -beginner) showed what overran them: an army that had gathered for minutes came all at
+	// once, with a fleet, and then a satellite that nothing they had could shoot. So a wave is
+	// worth at most easyMost, easyMore more with each, and easyRest lies between two. ...
+	easyMost = 400.0
+	easyMore = 200.0
+	easyRest = 150 * 20
+
+	// ... It keeps no bigger army than this, which grows by the minute from easyFrom on, and
+	// no more factories. ...
+	easyArmy      = 1500.0 // metal
+	easyArmyMore  = 150.0
+	easyFrom      = 5 * 1200
+	easyFactories = 3
+
+	// ... And before this tick it has no satellites, nothing advanced and no missiles: by
+	// then somebody has to win.
+	easyLate = 25 * 1200
 )
 
 // ForIncomes tells p what the players' incomes are, times the usual, in the order of their IDs
@@ -44,3 +66,19 @@ func (p *Player) works(f protocol.EntityID) {
 		p.rests[f] = 0
 	}
 }
+
+// full reports whether an easy player has all the army it is to have for now.
+func (p *Player) full() bool {
+	if !p.easy {
+		return false
+	}
+	m := 0.0
+	for i := range p.army {
+		m += defs.Get(p.army[i].def).Cost.Metal
+	}
+	return m >= easyArmy+float64(easyArmyMore*float64(max(p.tick, easyFrom)-easyFrom)/1200)
+}
+
+// simple reports whether p does without satellites and everything advanced, because it is
+// an easy one and the match is young.
+func (p *Player) simple() bool { return p.easy && p.tick < easyLate }

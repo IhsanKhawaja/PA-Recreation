@@ -26,7 +26,7 @@ const (
 	you   protocol.PlayerID = 1
 	enemy protocol.PlayerID = 2
 
-	allyIncome = 0.7 // of the usual
+	allyIncome = 0.4 // of the usual
 	fullStores = 10000.0
 	minute     = 60 * sim.TickRate
 
@@ -100,7 +100,11 @@ func New(p war.Plan) (*Game, *ai.Driver, error) {
 
 // player is the computer player with that ID.
 func (g *Game) player(id protocol.PlayerID, home protocol.TerrainData, cfg sim.Config) *ai.Player {
-	return ai.New(id, home).ForIncomes(cfg.Income).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.Tech[id-1].Locked)
+	p := ai.New(id, home).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.Tech[id-1].Locked)
+	if i := int(id) - 2; i < len(g.Plan.Match().Enemies) && (g.Plan.Match().Enemies[i].Easy || war.Levels[g.Plan.Level].Easy) {
+		p.ForIncomes(cfg.Income)
+	}
+	return p
 }
 
 // Terrains is the ground of every body, as the client takes it.
@@ -326,14 +330,34 @@ func (f frame) base(owner protocol.PlayerID, extractors, plants int) {
 	}
 }
 
-// Stand is the match with a computer player in the player's place too, for tests
-// and warbench.
-func (g *Game) Stand() *ai.Driver {
+// Stand is somebody to try a match on: the computer in the player's place, at the
+// usual income, with slow hands. It looks at its base only every so many seconds
+// and answers nothing in between, so its factories stand idle for half of that.
+type Stand struct {
+	d    *ai.Driver
+	g    *Game
+	p    *ai.Player
+	look uint64
+}
+
+// Stand returns one who looks every look seconds (1 is as fast as the enemies) and
+// stays at home for out minutes. d is the match as New made it.
+func (g *Game) Stand(d *ai.Driver, look uint64, out float64) *Stand {
 	cfg := g.Config()
-	var ais []*ai.Player
-	for _, p := range g.Players {
-		home, _ := g.Terrain(g.Unit(p.Commander).Body)
-		ais = append(ais, g.player(p.ID, home, cfg))
+	cfg.FirstAttacks[you-1] = uint64(math.Round(float64(out * minute)))
+	home, _ := g.Terrain(g.Unit(g.Player(you).Commander).Body)
+	p := ai.New(you, home).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.Tech[you-1].Locked)
+	for _, td := range g.Terrains() {
+		p.AddTerrain(td)
 	}
-	return ai.NewDriver(g, ais...)
+	return &Stand{d: d, g: g, p: p, look: look * sim.TickRate}
+}
+
+// Step plays one tick.
+func (s *Stand) Step() {
+	var cmds []protocol.Command
+	if t := s.g.Tick(); t%s.look == 0 && !s.g.Landing() {
+		cmds = s.p.Think(s.g.SnapshotFor(you))
+	}
+	s.d.Step(cmds)
 }

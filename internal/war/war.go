@@ -60,6 +60,7 @@ type Enemy struct {
 	Income float64 // times the usual, at the usual level
 	Style  uint8
 	Quiet  float64 // minutes before it attacks
+	Easy   bool    // slow, with small attacks, as the Easy opponent of a single match. It has to have less than the usual income
 	Barred []Group
 }
 
@@ -95,7 +96,7 @@ var Upgrades = []Upgrade{
 	{"vanguard", "Vanguard", "Every match begins with 8 Scrappers and a Rigger at your side."},
 	{"barrels", "Long barrels", "Your towers reach 25% farther and have 50% more health."},
 	{"treads", "Cheap treads", "Your vehicles cost 30% less metal."},
-	{"drills", "Deep drills", "Your extractors bring 30% more metal."},
+	{"drills", "Deep drills", "Your extractors bring 50% more metal."},
 	{"ally", "Old friend", "A second commander, played by the computer, fights on your side."},
 	{"armor", "Thick armor", "Your bots and vehicles have 30% more health."},
 	{"wings", "Ace pilots", "Your aircraft do 35% more damage and fly 15% faster."},
@@ -121,13 +122,14 @@ type Level struct {
 	Text   string
 	Income float64 // of the enemies, times their usual
 	Quiet  float64 // the same for how long they wait
+	Easy   bool    // and all of them are as slow as an Easy opponent
 }
 
 // Levels are the choices. Usual is the one a war starts with.
 var Levels = []Level{
-	{"Calm", "Enemies make a third less, and wait longer before they attack", 0.65, 1.5},
-	{"Normal", "", 1, 1},
-	{"Hard", "Enemies make half as much again, and attack sooner", 1.5, 0.6},
+	{"Calm", "Enemies make a third less, and wait longer before they attack", 0.65, 1.5, true},
+	{"Normal", "", 1, 1, false},
+	{"Hard", "Enemies make half as much again, and attack sooner", 1.5, 0.6, false},
 }
 
 const Usual = 1

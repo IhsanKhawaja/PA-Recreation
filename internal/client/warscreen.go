@@ -464,7 +464,7 @@ func aimTail(m *war.Mission) string {
 	if m.Goal == war.Commanders {
 		return ""
 	}
-	return ", or the enemy commander"
+	return ", or destroy the enemy commander"
 }
 
 func times(n int) string {
@@ -537,7 +537,7 @@ func (a *App) drawSpoils(r wRect, k float32) {
 var shortText = map[string]string{
 	"hands": "commander builds 50% faster", "vanguard": "8 Scrappers and a Rigger at the start",
 	"barrels": "towers reach 25% farther, 50% more health", "treads": "vehicles cost 30% less",
-	"drills": "30% more metal from extractors", "ally": "a second commander on your side",
+	"drills": "50% more metal from extractors", "ally": "a second commander on your side",
 	"armor": "bots and vehicles have 30% more health", "wings": "aircraft hit 35% harder, fly 15% faster",
 	"crash": "factories work 40% faster", "stores": "10,000 metal at the start",
 	"yards": "titans cost 40% less", "warheads": "missiles cost half",

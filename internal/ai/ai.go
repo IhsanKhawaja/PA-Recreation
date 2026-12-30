@@ -221,6 +221,7 @@ const (
 	roleFleet               // naval: sails with the fleet, never in waves or defense
 	roleStrike              // orbital strike unit: attacks the enemy commander on its own
 	roleEscort              // follows units on its layer that it can protect (escort, T16)
+	roleWing                // bombers of a flyer, on their way to a target of their own (wing.go)
 	roleAway                // on its way to another body through the teleporters (gates.go)
 )
 
@@ -250,6 +251,10 @@ type wave struct {
 	size   int               // units at launch (minus any recalled home)
 	raid   bool              // attacking an outlying extractor instead of the commander
 	target protocol.EntityID // raid: the extractor
+
+	harass int   // a rusher's: places near the enemy it has yet to look at before it goes for the commander, -1 = it has (rush.go)
+	spot   int   // the metal spot it goes for, as an index, -1 = none yet
+	been   []int // the ones it has been to
 
 	// Marching together (march.go).
 	stops  []mathx.Vec3 // the stops on its way to goal
@@ -441,8 +446,9 @@ type Player struct {
 	metal, enrg  protocol.Resource
 	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
 
-	style       Style  // style.go
-	firstAttack uint64 // the tick before which it doesn't attack
+	style       Style   // style.go
+	bombers     bombers // wing.go
+	firstAttack uint64  // the tick before which it doesn't attack
 
 	easy  bool                         // level.go
 	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
@@ -890,8 +896,9 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, mathx.Vec3, bool) {
 	extractors := p.extractors()
 	factories := p.count(defs.BotFactory) + p.count(defs.VehicleFactory)
-	wantAir := p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter || p.enemyAir > 0)
-	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter
+	h := p.how()
+	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0)
+	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter && p.tick >= h.noSea
 	floating := p.floating()
 	energyTight := p.wantEnergy()
 	noLauncher := launcher != "" && p.count(launcher) < 1
@@ -900,20 +907,25 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		when  bool
 		reach float64 // extractors: max distance from the builder
 	}{
+		{defs.BotFactory, h.rush > 0 && factories < 1, 0},
 		{defs.MetalExtractor, extractors < 2, openingReach},
+		{defs.BotFactory, factories < min(h.rush, 2), 0},
 		{defs.EnergyPlant, p.count(defs.EnergyPlant) < 1, 0},
 		{defs.BotFactory, factories < 1, 0},
 		{defs.EnergyPlant, energyTight, 0},
+		{defs.AirFactory, h.airEarly && wantAir, 0},
+		{defs.BotFactory, factories < h.rush && extractors >= rushExtractors, 0},
+		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.earlyTurrets(extractors), 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
 		{defs.MetalExtractor, true, spotRadius},
-		{p.secondFactory(), factories < minFactories, 0},
+		{p.secondFactory(), factories < minFactories && extractors >= h.landAt, 0},
 		{defs.AirFactory, wantAir, 0},
 		{defs.NavalFactory, wantNaval, 0},
 		{launcher, noLauncher && (p.orbitReady() && floating || p.wantGuard()), 0},
 		{p.nextFactory(), factories < p.factoryCap() && floating, 0},
-		{defs.DefenseTurret, p.count(defs.DefenseTurret) < maxTurrets, 0},
+		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.turrets, 0},
 	}
 	for _, step := range plan {
 		if !step.when {
@@ -1132,6 +1144,9 @@ func (p *Player) budget() float64 {
 // and naval factories can't. While energy is short, more factories would only
 // slow the others down.
 func (p *Player) factoryCap() int {
+	if p.easy {
+		return easyFactories
+	}
 	if p.energyStalled() {
 		return maxFactories
 	}
@@ -1165,6 +1180,9 @@ func (p *Player) wantAO() bool {
 // bots as for vehicles. Bot factories make the Lobbers, which destroy more
 // metal than they cost, but they need the vehicles' tanks in front (AI-6).
 func (p *Player) nextFactory() protocol.DefID {
+	if h := p.how(); h.nextFactory != nil {
+		return h.nextFactory(p)
+	}
 	if p.count(defs.BotFactory) < p.count(defs.VehicleFactory) {
 		return defs.BotFactory
 	}
@@ -1177,12 +1195,17 @@ func (p *Player) nextFactory() protocol.DefID {
 // The basic units that have to get close to do anything are for variety, every
 // closeEvery-th: Lobbers and tanks kill more for their metal.
 func (p *Player) pick(combat []protocol.DefID) protocol.DefID {
+	if p.style == Rusher {
+		if id, ok := p.quickPick(combat); ok {
+			return id
+		}
+	}
 	near := slices.DeleteFunc(slices.Clone(combat), func(id protocol.DefID) bool { return !fightsClose(id) })
 	combat = slices.DeleteFunc(slices.Clone(combat), fightsClose)
 	if len(near) > 0 && (len(combat) == 0 || p.produced%closeEvery == closeEvery-1) {
 		return near[p.produced/closeEvery%len(near)]
 	}
-	if p.produced >= earlyUnits && len(combat) > 1 && combat[0] == defs.BotRaider && p.produced%scrapperEvery != 0 {
+	if p.produced >= earlyUnits && len(combat) > 1 && combat[0] == defs.BotRaider && p.produced%p.how().scrapperEvery != 0 {
 		combat = combat[1:]
 	}
 	return combat[p.produced%len(combat)]
@@ -1360,7 +1383,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady()) {
+				if isStrike(id) && (p.myStrike >= maxStrike || !p.orbitReady() || p.simple()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -1395,7 +1418,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			item = ao // the counter itself is urgent
 			p.myAO++
 		// One fabricator first, the second after a few combat units.
-		case fab != "" && p.fabs < min(p.fabsWanted(), 1+p.produced/4):
+		case fab != "" && p.fabs < min(p.fabsWanted(), 1+p.produced/p.how().fabEvery) && p.fabFrom(f.Def):
 			item = fab
 			p.fabs++
 		case wright != "" && p.wantShipwright():
@@ -1424,6 +1447,8 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
+		case p.full():
+			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(fd); item == "" {
 				continue
@@ -1457,6 +1482,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.reaim(cmds)
 	cmds = p.sail(cmds)
 	cmds = p.strike(cmds)
+	cmds = p.wing(cmds)
 	cmds = p.escort(cmds)
 	cmds = p.heal(cmds)
 	p.pruneWaves()
@@ -1530,7 +1556,7 @@ func (p *Player) threats() threatSet {
 func (p *Player) homeStrength() strength {
 	var s strength
 	for _, u := range p.army {
-		if u.role != roleWave && u.role != roleFleet && u.role != roleStrike && u.role != roleEscort && u.role != roleAway {
+		if u.role != roleWave && u.role != roleFleet && u.role != roleStrike && u.role != roleEscort && u.role != roleWing && u.role != roleAway {
 			s.add(u.hp, u.dps)
 		}
 	}
@@ -1563,7 +1589,7 @@ func (p *Player) defend(cmds []protocol.Command) []protocol.Command {
 	var groups []group // in order of their first unit's ID
 	for i := range p.army {
 		s := &p.army[i]
-		if s.role == roleFleet || s.role == roleStrike || s.role == roleAway {
+		if s.role == roleFleet || s.role == roleStrike || s.role == roleWing || s.role == roleAway {
 			continue
 		}
 		t, ok := th.target(s.def)
@@ -1807,14 +1833,39 @@ func (p *Player) plan(w *wave) {
 // way. Units that can't hit the target (fighters against a land commander)
 // stay home as base anti-air, and naval units sail with the fleet instead.
 func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
+	if h := p.how(); h.harass > 0 { // the quick ones and the others by themselves
+		n := p.waves
+		if cmds = p.launch(cmds, quick, h.harass); p.waves > n {
+			return cmds
+		}
+		return p.launch(cmds, func(s *soldier) bool { return !quick(s) }, 0)
+	}
+	return p.launch(cmds, func(*soldier) bool { return true }, 0)
+}
+
+// launch is launchWave with those units that fit and, for a rusher, a wave that looks
+// at so many places before it goes for the commander.
+func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass int) []protocol.Command {
 	t, ok := p.waveTarget()
-	if !ok {
+	if !ok || p.quiet() || p.easy && p.waves > 0 && p.tick < p.lastWave+easyRest {
 		return cmds
+	}
+	h := p.how()
+	if harass == 0 && h.harass > 0 {
+		h = &styles[Balanced]
+	}
+	want := min(h.firstWave+float64(h.waveStep*float64(p.waves)), max(h.waveCap, float64(h.waveIncome*p.metal.Income)))
+	most := math.Inf(1)
+	if p.easy {
+		most = float64((easyMost + float64(easyMore*float64(p.waves))) * h.easyTimes)
+		want = min(float64(want*easyWave), most)
+	} else if p.firstAttack > 0 && p.waves < quietWaves { // not all that has gathered in the meantime at once
+		most = float64(quietMost * want)
 	}
 	var ids []protocol.EntityID
 	metal := 0.0
 	for _, s := range p.army {
-		if s.role == roleHome && canHit(s.def, t.layer) {
+		if s.role == roleHome && canHit(s.def, t.layer) && metal < most && !p.winged(&s) && fit(&s) {
 			ids = append(ids, s.id)
 			metal += defs.Get(s.def).Cost.Metal
 		}
@@ -1830,11 +1881,7 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 			}
 		}
 	}
-	want := min(firstWaveMetal+float64(waveStepMetal*float64(p.waves)), max(minWaveCap, float64(waveIncome*p.metal.Income)))
-	if p.easy {
-		want = float64(want * easyWave)
-	}
-	if metal < want && (p.tick < p.lastWave+waveWait || metal < float64(want*0.5)) {
+	if metal < want && (p.tick < p.lastWave+h.waveWait || metal < float64(want*0.5)) {
 		return cmds
 	}
 	p.waves++
@@ -1848,6 +1895,10 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 	p.plan(&w)
 	if w.raid {
 		t, _ = p.enemy(w.target)
+	}
+	if harass > 0 {
+		w.harass, w.spot = harass, -1
+		t = p.pester(&w, p.base.Scale(p.td.Radius), t)
 	}
 	p.plotRoute(&w, p.base, t.pos)
 	to := w.heading(t.pos)
@@ -1893,6 +1944,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 			}
 			w.siegeSkip = append(w.siegeSkip, turret.id)
 		}
+		t = p.pester(w, center, t)
 		w.siege = 0
 		// A wave waiting for backup stays where it is, whatever its target
 		// does; it gets a new route once it goes on.
@@ -1949,7 +2001,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 // its target is not re-ordered, so a pass only re-aims satellites whose target died or changed (the commander moved and
 // defenses near its new position come first).
 func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
-	if p.tick < p.lastOrbit+reaimEvery {
+	if p.tick < p.lastOrbit+reaimEvery || p.quiet() {
 		return cmds
 	}
 	p.lastOrbit = p.tick

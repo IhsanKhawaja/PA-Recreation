@@ -34,7 +34,7 @@ func (p *Player) escort(cmds []protocol.Command) []protocol.Command {
 	var charges []*soldier // by ID
 	for i := range p.army {
 		s := &p.army[i]
-		if s.role == roleStrike || s.role == roleWave && (s.layer == protocol.LayerAir || s.layer == protocol.LayerOrbital) {
+		if s.role == roleStrike || s.role == roleWing || s.role == roleWave && (s.layer == protocol.LayerAir || s.layer == protocol.LayerOrbital) {
 			charges = append(charges, s)
 		}
 	}

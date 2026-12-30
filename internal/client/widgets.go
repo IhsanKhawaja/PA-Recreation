@@ -216,7 +216,9 @@ type Dropdown struct {
 	Sel     int
 	Open    bool
 	Cursor  int
-	Most    int // rows shown at once; 0 = all
+	Says    []string // what the open list says for each option, where that is more than its name
+	ListW   float32  // how wide it is then, to the left; 0 = as wide as the closed one
+	Most    int      // rows shown at once; 0 = all
 	Bottom  float32
 	top     int // the first row shown
 }
@@ -238,12 +240,14 @@ func (d *Dropdown) ItemRect(i int) wRect {
 	if i < d.top || i >= d.top+d.rows() {
 		return wRect{}
 	}
-	return wRect{d.R.X, d.ListRect().Y + d.R.H*float32(i-d.top), d.R.W, d.R.H}
+	l := d.ListRect()
+	return wRect{l.X, l.Y + d.R.H*float32(i-d.top), l.W, d.R.H}
 }
 
 // ListRect is the whole open list.
 func (d *Dropdown) ListRect() wRect {
-	l := wRect{d.R.X, d.R.Y + d.R.H, d.R.W, d.R.H * float32(d.rows())}
+	w := max(d.ListW, d.R.W)
+	l := wRect{d.R.X + d.R.W - w, d.R.Y + d.R.H, w, d.R.H * float32(d.rows())}
 	if d.Bottom > 0 && l.Y+l.H > d.Bottom && d.R.Y >= l.H {
 		l.Y = d.R.Y - l.H
 	}
@@ -537,6 +541,9 @@ func drawDropdownList(d *Dropdown) {
 		col := uiText(true)
 		if i == d.Sel || i == d.Cursor {
 			col = rl.White
+		}
+		if i < len(d.Says) {
+			o = d.Says[i]
 		}
 		o = fitText(o, wFontPx, int32(r.W)-48)
 		w := measureText(o, wFontPx)

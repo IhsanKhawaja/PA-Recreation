@@ -1,0 +1,91 @@
+package client
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
+)
+
+// The names on the setup screen are the styles that the computer player knows.
+func TestStylesAreTheAIs(t *testing.T) {
+	want := map[string]ai.Style{"Balanced": ai.Balanced, "Rusher": ai.Rusher, "Builder": ai.Builder, "Flyer": ai.Flyer}
+	if len(aiStyles) != int(ai.NumStyles)+1 {
+		t.Fatalf("%d choices for %d styles", len(aiStyles), ai.NumStyles)
+	}
+	for _, s := range aiStyles {
+		if s.style != styleAny && uint8(want[s.name]) != s.style {
+			t.Errorf("%s is style %d", s.name, s.style)
+		}
+	}
+	if aiStyles[0].style != 0 || attackChoices[0].minutes != attackUsual || aiLevels[0].quiet != 0 {
+		t.Error("where nobody chose, the match is not the one it was before there were styles")
+	}
+	if aiLevels[easyLevel].name != "Easy AI" || aiLevels[easyLevel].quiet == 0 {
+		t.Errorf("easy: %+v", aiLevels[easyLevel])
+	}
+}
+
+// Random is every style in turn for the seeds, the same one again for the same seed and
+// slot, and not the same for all the slots of a match.
+func TestRandomStyle(t *testing.T) {
+	st := defaultSetup()
+	st.SetSlot(3, SlotAI)
+	any := uint8(slices.IndexFunc(aiStyles, func(s aiStyle) bool { return s.style == styleAny }))
+	st.Styles = [MaxSlots]uint8{0, any, any, any}
+	seen, mixed := map[uint8]int{}, 0
+	for st.Seed = range uint64(400) {
+		got := st.PlayerStyles()
+		if got == nil { // all balanced
+			got = make([]uint8, 4)
+		}
+		if again := st.PlayerStyles(); again != nil && !slices.Equal(got, again) {
+			t.Fatal("not the same twice")
+		}
+		for _, s := range got[1:] {
+			seen[s]++
+		}
+		if got[1] != got[2] || got[2] != got[3] {
+			mixed++
+		}
+	}
+	for s := range uint8(ai.NumStyles) {
+		if seen[s] < 200 || seen[s] > 400 {
+			t.Errorf("style %d came up %d times of 1200", s, seen[s])
+		}
+	}
+	if mixed < 300 {
+		t.Errorf("only %d of 400 matches have different computers", mixed)
+	}
+}
+
+// What the setup says about styles and attacks goes to the other players and into
+// saved matches, and a match from before there was any still opens.
+func TestStylesTravel(t *testing.T) {
+	st := defaultSetup()
+	st.Styles, st.Attack = [MaxSlots]uint8{0, 2, 4, 0}, 3
+	b, err := encodeMatch(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := decodeMatch(b); err != nil || got.Styles != st.Styles || got.Attack != 3 {
+		t.Error(got, err)
+	}
+	old, err := decodeMatch([]byte(`{"Seed":3,"Size":1,"Planets":2,"Metal":0,"Teams":[0,0,0,0],"Levels":[0,1,0,0]}`))
+	if err != nil || old.Attack != 0 || old.Styles != [MaxSlots]uint8{} {
+		t.Error("an older match:", old, err)
+	}
+}
+
+// Somebody who never played gets an easy opponent suggested, once.
+func TestNewcomerIsOfferedEasy(t *testing.T) {
+	a := &App{cfg: Config{SettingsPath: t.TempDir() + "/settings.json"}}
+	a.menu.setup = defaultSetup()
+	if a.greet(); !a.menu.newcomer || a.menu.setup.Levels[1] != easyLevel {
+		t.Fatal("no suggestion")
+	}
+	a.menu.setup.Levels[1] = 2
+	if a.greet(); a.menu.setup.Levels[1] != 2 {
+		t.Error("their own choice is gone when the screen opens again")
+	}
+}

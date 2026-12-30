@@ -21,7 +21,7 @@ type orbitWork struct {
 // wantOrbitFab reports whether the launcher should send up an Orbital
 // Fabricator: for a Corona, one titan at a time and one Corona at a time.
 func (p *Player) wantOrbitFab() bool {
-	return p.orbit.made < coronaFabs && p.budget() >= advTitan && !p.energyStalled() && p.mine[defs.OrbitalTitan] == 0 &&
+	return p.orbit.made < coronaFabs && p.budget() >= p.how().titan && !p.energyStalled() && p.mine[defs.OrbitalTitan] == 0 &&
 		(p.orbit.frame != 0 || !p.titanUp())
 }
 
@@ -53,7 +53,7 @@ func (p *Player) buildCorona(cmds []protocol.Command) []protocol.Command {
 			cmds = append(cmds, cmd)
 			continue
 		}
-		if started || p.budget() < advTitan || p.mine[defs.OrbitalTitan] > 0 || p.titanUp() {
+		if started || p.budget() < p.how().titan || p.mine[defs.OrbitalTitan] > 0 || p.titanUp() {
 			continue
 		}
 		for _, c := range p.near {

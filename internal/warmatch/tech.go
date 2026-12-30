@@ -85,7 +85,7 @@ var boosts = map[string]func() sim.Boost{
 	},
 	"treads": func() sim.Boost { return sim.Boost{Defs: which(made(war.Vehicles)), Cost: 0.7} },
 	"drills": func() sim.Boost {
-		return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.NeedsMetalSpot }), Output: 1.3}
+		return sim.Boost{Defs: which(func(d *defs.Def) bool { return d.NeedsMetalSpot }), Output: 1.5}
 	},
 	"armor": func() sim.Boost {
 		return sim.Boost{Defs: which(func(d *defs.Def) bool {

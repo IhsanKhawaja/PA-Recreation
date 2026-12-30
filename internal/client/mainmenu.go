@@ -59,6 +59,8 @@ type mainMenu struct {
 	focus     focusRing  // the main menu's buttons, for the keyboard
 	design    designer   // designer.go
 	online    onlineUI   // onlinemenu.go
+	greeted   bool       // the setup screen has been opened
+	newcomer  bool       // ... by somebody who had played no match yet (styles.go)
 	notice    string     // setup: why the match can't start
 	planetMap menuMap    // projection.go
 	lit       [7]float32 // how bright each entry of the main menu is, 0..1
@@ -182,6 +184,7 @@ func (a *App) menuFrame() {
 		a.menu.ui = newSetupUI()
 		a.menu.ui.systems = a.systems()
 		a.menu.notice = ""
+		a.greet()
 	case maBack:
 		a.menuEscape()
 	case maSettings:

@@ -2150,3 +2150,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** While the match is held, each order plays one tick. That shows its lines and building sites, which Titans doesn't until the game goes on, and a save made meanwhile has them, all without a change to the simulation.
 - **What went wrong:** The first match at four times the speed was lost before the warnings could be read. Now an army near the base, or an attack on the commander, brings the usual speed back.
 - **How I steered / corrected the agent:** Ihsan: "Do research on players complaints about strategy games and see if we have those. Handle ask easy ones."
+
+## 2026-12-30 18:00 — Computer opponents with a style, and an Easy for beginners
+- **Session/branch:** ai/play-styles (cloud thread)
+- **What was built:** Beside its level, a computer player now has a style: balanced, rusher, builder, flyer, or one of them at random. The match has a time before which no computer attacks. Easy waits ten minutes, comes in small groups, keeps a small army and builds no early satellites. Whoever plays for the first time gets it suggested.
+- **What worked:** Giving the other side slow hands (`simbench -beginner`) to see what overruns a beginner. MATCHRESULT
+- **What went wrong:** Waiting alone made it worse in one way: Easy gathered 50 units and 11 ships and sent the lot at 10:00, then a satellite that nothing could shoot. Hence the limits. The first rusher was no earlier than the others, because its groups stopped to gather; the first flyer kept ten bombers at home.
+- **How I steered / corrected the agent:** Ihsan: "Solve all then give it a playtest."
