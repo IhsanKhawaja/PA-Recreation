@@ -104,8 +104,11 @@ func (g *planetGrab) pullPlanet(c *OrbitCamera, p, moved screenPt, w, h float64,
 		return
 	}
 	// Turning the camera moves the spot under the cursor by the same turn. The
-	// second round is for what float32 leaves over.
-	for range 3 {
+	// other rounds are for the heading, which depends on where the camera ends up,
+	// and for what float32 leaves over.
+	c.head.begin(c)
+	free := false
+	for range 4 {
 		l := view(g.lift)
 		q, reach, ok := onBall(l.eye, l.ray(p), g.r)
 		if !ok || reach > most {
@@ -113,19 +116,25 @@ func (g *planetGrab) pullPlanet(c *OrbitCamera, p, moved screenPt, w, h float64,
 			g.push(c, moved, l.px)
 			return
 		}
-		axis := q.Cross(g.at)
-		if axis.Len() < 1e-7 {
-			break
+		turn := mathx.Vec3{}
+		if axis := q.Cross(g.at); axis.Len() >= 1e-7 {
+			turn = axis.Norm().Scale(q.AngleTo(g.at))
 		}
-		turn := axis.Norm().Scale(q.AngleTo(g.at))
 		// Any turn about the spot itself keeps it there too: take the one that
-		// doesn't roll the view about its middle.
+		// leaves the view turned about its middle as it was (camheading.go).
 		d := mvec(c.Dir)
 		if mid := g.at.Dot(d); mid > grabRoll {
-			turn = turn.Add(g.at.Scale(-smoothstep(grabRoll, grabNoRoll, mid) * turn.Dot(d) / mid))
+			turn = turn.Add(g.at.Scale(smoothstep(grabRoll, grabNoRoll, mid) * (c.head.off(c) - turn.Dot(d)) / mid))
+			free = free || mid < grabNoRoll
+		} else {
+			free = true
+		}
+		if turn.Len() < 1e-7 {
+			break
 		}
 		c.Rotate(vec(turn.Norm()), turn.Len())
 	}
+	c.head.end(c, free)
 	// A hill lifts the camera, or lets it down again: that moves the view over the
 	// ground by itself. Making up for it would take leaps, so hold on to what is
 	// under the cursor then.
@@ -141,7 +150,7 @@ func (g *planetGrab) pullPlanet(c *OrbitCamera, p, moved screenPt, w, h float64,
 // push turns the planet by a drag of moved pixels.
 func (g *planetGrab) push(c *OrbitCamera, moved screenPt, px float64) {
 	k := px * c.altitude(c.Radius) / c.Radius
-	c.Orbit(moved.X*k, moved.Y*k/math.Max(math.Cos(c.EffectiveTilt()), grabFlat))
+	c.steady(func() { c.Orbit(moved.X*k, moved.Y*k/math.Max(math.Cos(c.EffectiveTilt()), grabFlat)) })
 }
 
 // middleDrag runs the middle button for one frame, after the wheel, so that the

@@ -601,7 +601,7 @@ func (w *World) focusTarget(u *Unit) *Unit {
 
 // canEngage reports whether u may walk toward an enemy it sees: a mobile
 // unit with a sight range that is idle (and not a builder: commanders and
-// fabricators stay put) or attack-moving. Plain moves, builds and attack
+// fabricators stay put; nor told to hold its position) or attack-moving. Plain moves, builds and attack
 // orders never divert. An engagement already under way is OrderEngage, so
 // it doesn't start another.
 func canEngage(u *Unit) bool {
@@ -609,7 +609,7 @@ func canEngage(u *Unit) bool {
 		return false
 	}
 	if len(u.Orders) == 0 {
-		return len(u.Def.Builds) == 0
+		return len(u.Def.Builds) == 0 && !u.hold
 	}
 	return u.Orders[0].Kind == OrderAttackMove
 }
@@ -982,6 +982,7 @@ func (w *World) removeDead() {
 				w.countLoss(u.Owner)
 			}
 			w.countKill(u.combat.killedBy, u.Owner)
+			w.forgetGhost(u)
 			if !w.deleting { // a structure its owner deletes leaves nothing: no refund (G9)
 				w.leaveWreck(u)
 			}

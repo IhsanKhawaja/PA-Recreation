@@ -36,7 +36,7 @@ type inputState struct {
 
 	roles       roles          // what the selection can build, this frame
 	menuOpen    bool           // build menu shown: the selection has builders (U2)
-	buildTab    protocol.DefID // builder type whose tab the player picked last
+	kind        protocol.DefID // the kind in the selection that the player picked last, with Tab or on a builder's tab (kinds.go)
 	tab         int            // index of the shown tab in roles.tabs, this frame (-1 = none)
 	placing     protocol.DefID // structure being placed ("" = none)
 	place       placement      // ghost position and validity, when placeShown
@@ -225,12 +225,13 @@ func (a *App) handleInput(alpha float64) {
 		}
 	}
 
-	in.roles = selectionRoles(in.sel, a.curr.Units, a.catalog)
+	in.roles = selectionRolesOf(in.sel, a.curr.Units, a.catalog, in.kind)
 	if len(a.curr.Bodies) < 2 { // nowhere to send an IPBM
 		in.roles.factoryMenu = slices.DeleteFunc(in.roles.factoryMenu, func(d protocol.DefInfo) bool { return d.Interplanetary })
 	}
-	in.tab = activeTab(in.roles.tabs, in.buildTab)
+	in.tab = activeTab(in.roles.tabs, in.kind)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
+	in.panelOfKind(a.curr.Units, a.catalog)
 	in.previewOn = false
 	if _, ok := in.dragRect(mousePt()); ok { // U7: live preview of what the release will select
 		in.preview = dragResult(in.sel, in.projected, in.dragStart, mousePt(), shiftDown(), localPlayer)
@@ -309,7 +310,7 @@ func (a *App) handleInput(alpha float64) {
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only
 			// if the new tab offers it too.
-			in.tab, in.buildTab = tabRow, in.roles.tabs[tabRow].def.ID
+			in.tab, in.kind = tabRow, in.roles.tabs[tabRow].def.ID
 			if !slices.ContainsFunc(tabMenu(in.roles.tabs, in.tab), func(d protocol.DefInfo) bool { return d.ID == in.placing }) {
 				in.placing = ""
 			}
@@ -317,6 +318,8 @@ func (a *App) handleInput(alpha float64) {
 			// Selection panel (U4): narrow to that type, shift = deselect it.
 			if shift {
 				in.sel = removeGroup(in.sel, in.selGroups[selRow])
+			} else if len(in.selGroups) == 1 { // that is all there is: go there
+				a.goToUnits(in.selGroups[0])
 			} else {
 				in.sel = narrowTo(in.selGroups[selRow])
 			}
@@ -445,6 +448,8 @@ func (a *App) doAction(act action, shift bool) {
 			a.pending = append(a.pending, cmd)
 		}
 		in.setMode(modeNone)
+	case actHold:
+		a.holdPosition()
 	case actAttackMove:
 		in.setMode(a.armed(modeAttack))
 	case actMove:

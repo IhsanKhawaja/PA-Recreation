@@ -262,7 +262,11 @@ func (a *App) mapInput() {
 	if m.held && rl.IsMouseButtonDown(rl.MouseButtonLeft) {
 		if dir, ok := m.dragged(p); ok && p != m.last {
 			m.last = p
-			a.jumpTo(m.on, dir)
+			if m.on == a.focus && !a.sys.on {
+				a.cam.steady(func() { a.jumpTo(m.on, dir) }) // around on the map and back is no turn
+			} else {
+				a.jumpTo(m.on, dir)
+			}
 		}
 		return
 	}

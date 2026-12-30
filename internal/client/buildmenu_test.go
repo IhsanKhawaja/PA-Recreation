@@ -66,7 +66,7 @@ func TestBuilderTabs(t *testing.T) {
 			continue
 		}
 		for i, want := range c.builders {
-			if got := tabBuilders(r.tabs, i); !slices.Equal(got, want) {
+			if got := r.tabs[i].builders; !slices.Equal(got, want) {
 				t.Errorf("%s: tab %d builders = %v, want %v", c.name, i, got, want)
 			}
 		}
@@ -92,33 +92,25 @@ func TestActiveTab(t *testing.T) {
 			t.Errorf("%s: activeTab = %d, want %d", c.name, got, c.idx)
 		}
 	}
-	if tabBuilders(tabs, -1) != nil || tabBuilders(tabs, 2) != nil || tabMenu(nil, 0) != nil {
-		t.Error("out-of-range tab must have no builders or menu")
+	if tabMenu(tabs, -1) != nil || tabMenu(tabs, 2) != nil || tabMenu(nil, 0) != nil {
+		t.Error("out-of-range tab must have no menu")
 	}
 }
 
-// A build placed from a tab goes to that tab's builders only.
-func TestTabBuildCommand(t *testing.T) {
+// A build order goes to every selected builder that can build it, whichever tab shows.
+func TestBuildGoesToAllWhoCan(t *testing.T) {
 	cat := tabCatalog()
 	units := []protocol.UnitState{
 		{ID: 1, Def: "commander", Owner: 1, Built: 1},
+		{ID: 2, Def: "raider", Owner: 1, Built: 1},
 		{ID: 3, Def: "fab", Owner: 1, Built: 1},
-		{ID: 4, Def: "airfab", Owner: 1, Built: 1},
+		{ID: 4, Def: "airfab", Owner: 1, Built: 1}, // plants only
 		{ID: 6, Def: "fab", Owner: 1, Built: 1},
 	}
-	r := selectionRoles(selection{1, 3, 4, 6}, units, cat)
-	cases := []struct {
-		tab  protocol.DefID
-		want []protocol.EntityID
-	}{
-		{"commander", []protocol.EntityID{1}},
-		{"airfab", []protocol.EntityID{4}},
-		{"fab", []protocol.EntityID{3, 6}},
-	}
-	for _, c := range cases {
-		cmd, ok := buildCommand(1, tabBuilders(r.tabs, activeTab(r.tabs, c.tab)), "plant", 1, mathx.V3(0, 500, 0), false)
-		if !ok || !slices.Equal(cmd.Units, c.want) {
-			t.Errorf("build from the %s tab = %+v, want units %v", c.tab, cmd, c.want)
+	r := selectionRoles(selection{1, 2, 3, 4, 6}, units, cat)
+	for def, want := range map[protocol.DefID][]protocol.EntityID{"plant": {1, 3, 4, 6}, "mex": {1, 3, 6}, "raider": nil} {
+		if cmd, _ := buildCommand(1, buildersOf(r.tabs, def), def, 1, mathx.V3(0, 500, 0), false); !slices.Equal(cmd.Units, want) {
+			t.Errorf("%s: units %v, want %v", def, cmd.Units, want)
 		}
 	}
 }

@@ -23,6 +23,7 @@ type helpState struct {
 	factories bool      // the selection has factories
 	rally     bool      // ... whose units leave them
 	selected  bool      // anything is selected
+	kinds     bool      // ... of more than one kind
 	deletable bool      // the selection has own structures
 	alerts    bool      // there have been alerts
 }
@@ -58,9 +59,13 @@ func helpText(s helpState, keys ActionMap) string {
 		add("right-click", "move, attack, assist")
 		add("right-drag", "form a line")
 		add("shift", "queue")
+		if s.kinds {
+			add(k(ActNextBody), "next kind")
+		}
 		add(k(ActMove), "move")
 		add(k(ActAttackMove), "attack-move")
 		add(k(ActPatrol), "patrol")
+		add(k(ActHold), "hold position")
 		if s.reclaim {
 			add(k(ActReclaim), "reclaim")
 		}
@@ -130,6 +135,7 @@ func (a *App) helpState() helpState {
 		factories: len(in.roles.factories) > 0,
 		rally:     len(patrollers(in.sel, units, cat)) > 0,
 		selected:  len(in.sel) > 0,
+		kinds:     len(in.selGroups) > 1,
 		alerts:    len(a.alerts.past) > 0,
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}

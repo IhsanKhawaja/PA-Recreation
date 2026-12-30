@@ -33,6 +33,7 @@ type actionKind uint8
 const (
 	actNone actionKind = iota
 	actStop
+	actHold // stay where they are, and shoot from there
 	actAttackMove
 	actPickStructure // build menu: start placing def
 	actQueueUnit     // factory: queue def
@@ -60,7 +61,7 @@ type action struct {
 // what it closes. Build-list letters win over these (their context comes
 // first), so the structure menu avoids P and Q (G14).
 var keymap = map[inputCtx]map[Action]actionKind{
-	ctxUnits: {ActStop: actStop, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
+	ctxUnits: {ActStop: actStop, ActHold: actHold, ActAttackMove: actAttackMove, ActDelete: actDelete, ActDeleteAlt: actDelete,
 		ActMove: actMove, ActPatrol: actPatrol, ActReclaim: actReclaim, ActRepair: actRepair, ActSpecial: actSpecial, ActRepeat: actRepeat, ActFire: actFire, ActPower: actPower},
 }
 
@@ -139,7 +140,16 @@ type roles struct {
 // Unfinished factories count too (G3): they take a queue, marked waiting,
 // and the sim starts it once construction finishes.
 func selectionRoles(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) roles {
+	return selectionRolesOf(sel, units, catalog, "")
+}
+
+// selectionRolesOf is selectionRoles with the factories of kind before others,
+// when there are any.
+func selectionRolesOf(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, kind protocol.DefID) roles {
 	var r roles
+	if d := catalog[kind]; d.Kind != protocol.DefStructure || len(d.Builds) == 0 || !selects(sel, units, kind) {
+		kind = ""
+	}
 	j := 0
 	for _, id := range sel {
 		for j < len(units) && units[j].ID < id {
@@ -157,6 +167,7 @@ func selectionRoles(sel selection, units []protocol.UnitState, catalog map[proto
 		case info.Kind == protocol.DefUnit:
 			r.builders = append(r.builders, id)
 			r.tabs = addBuilder(r.tabs, info, id, catalog)
+		case kind != "" && info.ID != kind:
 		case len(r.factories) == 0 || info.ID == r.factory.ID:
 			if len(r.factories) == 0 {
 				r.factory, r.factoryMenu = info, menuDefs(info.Builds, catalog)
