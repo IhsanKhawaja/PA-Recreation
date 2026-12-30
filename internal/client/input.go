@@ -452,7 +452,9 @@ func (a *App) doAction(act action, shift bool) {
 	in := &a.input
 	switch act.kind {
 	case actStop:
-		if cmd, ok := stopCommand(localPlayer, in.sel); ok {
+		if len(mobileUnits(in.sel, a.curr.Units, a.catalog, nil)) == 0 { // only factories, or nobody who can stop
+			a.pending = append(a.pending, clearQueues(localPlayer, in.sel, a.curr.Units, a.catalog)...)
+		} else if cmd, ok := stopCommand(localPlayer, in.sel); ok {
 			a.pending = append(a.pending, cmd)
 		}
 		in.setMode(modeNone)
@@ -529,6 +531,7 @@ func (a *App) drawSelection(alpha float64) {
 	if marks {
 		a.decals.crowd.drawPart(1) // the formation line (G15)
 	}
+	a.drawReaches(alpha) // ranges.go
 	a.drawSpecialReach(alpha)
 	a.drawLandings(alpha) // nuke.go
 }

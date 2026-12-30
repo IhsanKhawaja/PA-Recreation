@@ -366,11 +366,52 @@ func (a *App) saveMatch() error {
 	return err
 }
 
+// keepEvery is how often, in ticks, a match under way is kept too, so that a crash or an
+// empty battery costs a few minutes and not the match.
+const keepEvery = 2 * 60 * 20
+
+// keepAlong does that, in the background. It is called after each tick, with none under way.
+func (a *App) keepAlong() {
+	r := a.rec
+	if r == nil || a.matchesDir() == "" || a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" || a.curr.GameOver {
+		return
+	}
+	if t := r.about.Ticks; t < keepFrom || t%keepEvery != 0 {
+		return
+	}
+	if a.keeping != nil {
+		select {
+		case <-a.keeping:
+		default:
+			return // still at the last one
+		}
+	}
+	a.settleRecording()
+	c, dir, done := r.copy(), a.matchesDir(), make(chan struct{})
+	a.keeping = done
+	go func() {
+		defer close(done)
+		if err := c.save(dir, true); err != nil {
+			fmt.Println("match not kept:", err)
+		}
+	}()
+}
+
+// copy is the recording as it stands. Its turns are never changed, only added to.
+func (r *recording) copy() *recording {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return &recording{about: r.about, turns: slices.Clone(r.turns), sums: slices.Clone(r.sums)}
+}
+
 // keepMatch keeps the match that ends here, if it was one. It is called before
 // another takes its place, and when the game closes.
 func (a *App) keepMatch() {
 	if a.rec == nil || a.matchesDir() == "" || a.cfg.ScreenshotPath != "" || a.cfg.RecordDir != "" {
 		return
+	}
+	if a.keeping != nil {
+		<-a.keeping // or its older file could take the place of this one
 	}
 	a.step.settle()
 	if a.rec.about.Ticks < keepFrom || a.rec.kept {

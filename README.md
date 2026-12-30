@@ -131,7 +131,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | D, then left or right click | Commander: Uber Cannon, one shot at an enemy or a spot (10,000 energy) |
 | Period, or the fire button | Fire at will, return fire (only for a while after a hit), or hold fire. What they are ordered to attack they attack anyway |
 | Semicolon, or the power button | Switch fabricators, factories, radars, jammers and teleporters off, so that they use no metal or energy, and on again |
-| S | Stop |
+| S | Stop. With only factories selected: clear their queues but for what is being built, and stop them repeating; again: that too |
 | H | Hold position: they stay where they are and shoot only what comes within reach, until their next order. For everything that has no H of its own in the build menu or a factory's panel |
 | Backspace or Delete | Delete the selected buildings (it asks first) |
 | Select a builder | The build menu opens by itself (one tab per builder type, and all selected builders who can build it go there; press the letter shown next to a structure or click it; left click places, Shift keeps placing) |
@@ -157,6 +157,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
+| Backslash, or the Pause key (against the computer) | Pause without a menu: look around and give orders as usual, and press it again to go on. Each order moves the match on by a twentieth of a second, so that it shows. Also while watching a saved match |
+| Minus, equals (against the computer) | Slower or faster: half the usual speed, twice or four times. The bar at the top does it too. A missile, an army or warships near your base, or an attack on your commander bring a faster match back to the usual speed |
 | Enter, in a match with others | Write to your allies, or to everybody when you have none; Tab switches between the two, Enter sends it, Esc takes it back |
 | Slash | Show your allies the place under the mouse: they get an alert to click and rings on the ground |
 | Tab or arrows, Enter | Main menu: choose and press a button |
@@ -164,7 +166,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Enter (after game over) | Restart with the same seed |
 
 Letter keys are hotkeys only; WASD never moves the camera. Every fixed key above (Esc, S, A, Q, P, C, comma, period, semicolon, slash, D, H, Backspace,
-Delete, Enter, Tab, F1, Space, arrows, W for Repeat, F; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
+Delete, Enter, Tab, F1, Space, arrows, W for Repeat, F, backslash, minus, equals; not the number keys, Alt + C and Shift + F1 to F6) can be rebound in Esc > Settings > Controls. Settings are saved to
 `orbitfall/settings.json` in `~/Library/Application Support` (Mac), `%AppData%` (Windows) or `~/.config` (Linux).
 The first launch, before there is a settings file, times itself for two seconds on the main menu and starts on Low
 instead of High when this computer needs it. Settings > Gameplay > Player colors has a set without green for people
@@ -173,7 +175,7 @@ who can't tell red from green.
 ## Saved matches
 
 **Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
-you leave or lose. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
+you leave or lose, and the one you are in every two minutes, in case the computer goes off. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
 it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed.
 
 A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few

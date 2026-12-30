@@ -276,20 +276,25 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 		vol := func(label string, f func(*Settings) *float64) settingItem {
 			return settingItem{label: label, kind: kindSlider, val: f, lo: 0, hi: 1, format: percent}
 		}
+		warnings := vol("Warning sounds", func(s *Settings) *float64 { return &s.Audio.Alerts })
+		warnings.note = "of the effects volume"
 		return []settingItem{
 			vol("Master volume", func(s *Settings) *float64 { return &s.Audio.Master }),
 			vol("Music volume", func(s *Settings) *float64 { return &s.Audio.Music }),
 			vol("Effects volume", func(s *Settings) *float64 { return &s.Audio.Effects }),
+			warnings,
 		}
 	case tabControls:
 		out := make([]settingItem, len(actionDefs))
 		for i, d := range actionDefs {
 			out[i] = settingItem{label: d.label, kind: kindKey, action: d.act}
+			if d.act == ActHoldMatch {
+				out[i].note = "or the Pause key, against the computer"
+			}
 		}
 		return append(out,
 			settingItem{label: "Select your army / idle factories", kind: kindInfo, text: "F2  /  Shift + F2"},
-			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0, twice: go there"},
-			settingItem{label: "Add to a unit group", kind: kindInfo, text: "Ctrl + Shift + 1 to 0"},
+			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0, twice: go there.  Ctrl + Shift + 1 to 0: add to it"},
 			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + 1 to 0  /  " + altName() + " + 1 to 0"},
 		)
 	case tabGameplay:

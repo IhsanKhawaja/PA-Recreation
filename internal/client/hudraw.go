@@ -94,6 +94,9 @@ func (a *App) layoutPanels() {
 		in.pods = append(in.pods, cornerPlate(sw, sh))
 		in.solid = append(in.solid, a.mini.box, a.mini.buttons[0], a.mini.buttons[1])
 	}
+	if len(a.tempo.keys) > 0 { // tempo.go
+		in.solid = append(in.solid, a.tempo.bar)
+	}
 	if a.tut.on {
 		in.solid = append(in.solid, a.tut.panel.box) // tutorialdraw.go
 		in.pods = append(in.pods, a.tut.panel.box)

@@ -44,6 +44,9 @@ func (a *App) noteAlerts(prev, curr protocol.Snapshot) {
 	}
 	for _, al := range a.alerts.note(prev, curr, localPlayer, a.catalog) {
 		a.play(alertSound[al.Kind], 0.7)
+		if a.ownTempo() && a.tempo.calm(al.Kind) {
+			a.marks.note, a.marks.bad, a.marks.end = "The match goes at 1x again: "+al.Text, false, rl.GetTime()+2*markNoteLife
+		}
 	}
 }
 

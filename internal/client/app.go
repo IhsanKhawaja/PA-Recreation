@@ -229,23 +229,25 @@ type App struct {
 	lookStage  *lookStage
 	frameNo    int
 	perf       *perfMeter
-	frameDt    float64      // seconds the game moved on this frame; 0 while paused
-	quit       bool         // Quit to Desktop in the pause menu
-	restartReq bool         // Enter on the game-over screen, or Restart Match
-	alerts     alertTracker // AL1 (alerts.go)
-	trial      speedTrial   // first launch: which quality (firstquality.go)
-	pulses     []clickPulse // where the orders just given landed (clickpulse.go)
-	rec        *recording   // the match as it is noted, nil if it is not (saves.go)
-	replay     *replaySim   // the saved match being watched (playagain.go)
-	points     []pointed    // places allies show (chat.go)
-	tipSpot    tipPlace     // tooltipdraw.go
-	idle       idleNote     // the line about builders and factories without work (hudraw.go)
-	alertBoxes []alertBox   // the banners on screen, to click on (alertsdraw.go)
-	audio      audio        // AU1 sound (audio.go)
-	settings   Settings     // player preferences (settings.go)
-	keys       ActionMap    // keyboard bindings, from settings.Keys (actionmap.go)
-	pause      pauseState   // pause menu / Settings panel (pausemenu.go); open = sim paused
-	pressed    []int32      // keys pressed this frame, not yet consumed
+	frameDt    float64       // seconds the game moved on this frame; 0 while paused
+	quit       bool          // Quit to Desktop in the pause menu
+	restartReq bool          // Enter on the game-over screen, or Restart Match
+	alerts     alertTracker  // AL1 (alerts.go)
+	trial      speedTrial    // first launch: which quality (firstquality.go)
+	pulses     []clickPulse  // where the orders just given landed (clickpulse.go)
+	rec        *recording    // the match as it is noted, nil if it is not (saves.go)
+	replay     *replaySim    // the saved match being watched (playagain.go)
+	points     []pointed     // places allies show (chat.go)
+	tipSpot    tipPlace      // tooltipdraw.go
+	idle       idleNote      // the line about builders and factories without work (hudraw.go)
+	alertBoxes []alertBox    // the banners on screen, to click on (alertsdraw.go)
+	audio      audio         // AU1 sound (audio.go)
+	settings   Settings      // player preferences (settings.go)
+	keys       ActionMap     // keyboard bindings, from settings.Keys (actionmap.go)
+	keeping    chan struct{} // closed when the last copy of the match under way is on disk (saves.go)
+	tempo      tempo         // held, slower or faster (tempo.go)
+	pause      pauseState    // pause menu / Settings panel (pausemenu.go); open = sim paused
+	pressed    []int32       // keys pressed this frame, not yet consumed
 	light      *lighting
 	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
 	unitR      *unitRenderer
@@ -476,13 +478,16 @@ func (a *App) Run() {
 		}
 		if a.replay != nil {
 			pace = float64(a.replay.rate)
+		} else if a.ownTempo() {
+			pace = tempos[a.tempo.at()]
 		}
-		if !paused { // pausing = not calling Sim.Step; the tick counter stops (U1)
+		held := !paused && a.held() // it stands still, but for the orders given (tempo.go)
+		if !paused && !held {       // pausing = not calling Sim.Step; the tick counter stops (U1)
 			a.acc += frame * pace
 		}
 		steps := 0
 		a.perf.lap(perfRest)
-		for !paused && a.acc >= dt && steps < maxStepsPerFrame {
+		for !paused && (!held && a.acc >= dt || held && len(a.pending) > 0) && steps < maxStepsPerFrame {
 			if !a.turnThere() { // online.go: hold still until it is
 				a.acc = dt
 				a.net.stalled += frame
@@ -507,8 +512,11 @@ func (a *App) Run() {
 			a.noteAlerts(a.prev, a.curr)
 			a.noteLanding(a.prev, a.curr) // G12
 			a.anim.shooters = findShooters(a.prev, a.curr, a.anim.shooters)
-			a.acc -= dt
+			if !held {
+				a.acc -= dt
+			}
 			steps++
+			a.keepAlong() // saves.go
 			a.perf.lap(perfNote)
 		}
 		if a.perf != nil {
@@ -517,7 +525,7 @@ func (a *App) Run() {
 		if steps == maxStepsPerFrame {
 			a.acc = math.Min(a.acc, dt) // drop the backlog after a long stall
 		}
-		if !paused && !a.exactTiming() && a.turnThere() && a.step.ahead(a.sim, a.pending, dt-a.acc, frame) {
+		if !paused && !held && !a.exactTiming() && a.turnThere() && a.step.ahead(a.sim, a.pending, (dt-a.acc)/max(pace, 0.1), frame) {
 			a.pending = a.pending[:0]
 		}
 		alpha := a.acc / dt
@@ -540,7 +548,7 @@ func (a *App) Run() {
 		if !a.curr.Landing.On {
 			a.hudLow = min(1.2, a.hudLow+frame/hudInTime)
 		}
-		a.frameDt = animStep(frame, paused || isOnline && a.net.stalled > late)
+		a.frameDt = animStep(frame, paused || held || isOnline && a.net.stalled > late)
 		a.culled = cullKey{}
 		a.cullUnits(alpha) // nobody sees the poses of the rest
 		a.markTinyModels()
@@ -556,6 +564,7 @@ func (a *App) Run() {
 			a.pressed = a.pressed[:0] // the main menu takes no game input
 		} else {
 			n := len(a.pending)
+			a.tempoInput()
 			a.mapInput()          // minimapdraw.go
 			if !a.lessonInput() { // tutorialrun.go: a click on its panel is no order
 				a.handleInput(alpha)
@@ -666,6 +675,7 @@ func (a *App) begin(s Sim) {
 	a.pending = a.pending[:0]
 	a.input = inputState{}
 	a.marks = bookmarks{}
+	a.tempo.held = false
 	a.decals.line = linePlan{}
 	a.mini = miniMap{}
 	a.hoverUnit = -1
@@ -923,6 +933,7 @@ func (a *App) draw(alpha float64) {
 	a.drawLessonPanel()         // tutorialdraw.go
 	zoomed(a.drawOnline)        // onlinehud.go
 	zoomed(a.drawReplay)        // playagain.go
+	a.drawTempo()               // tempo.go
 	zoomed(a.drawPauseMenu)     // pausemenudraw.go: on top of everything
 	a.drawCursor()
 	a.touchSounds() // uisound.go

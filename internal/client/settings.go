@@ -55,6 +55,7 @@ type AudioSettings struct {
 	Master  float64 `json:"master"`
 	Music   float64 `json:"music"`
 	Effects float64 `json:"effects"`
+	Alerts  float64 `json:"alerts"` // of the warnings, on top of Effects
 }
 
 // GameplaySettings: overlays.
@@ -106,7 +107,7 @@ var (
 		Version:  settingsVersion,
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
 		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
-		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8},
+		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8, Alerts: 1},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},
 		Online:   OnlineSettings{Name: "Player"},
 	}
@@ -140,6 +141,7 @@ func (s *Settings) normalize() {
 	clamp(&s.Audio.Master, 0, 1, d.Audio.Master)
 	clamp(&s.Audio.Music, 0, 1, d.Audio.Music)
 	clamp(&s.Audio.Effects, 0, 1, d.Audio.Effects)
+	clamp(&s.Audio.Alerts, 0, 1, d.Audio.Alerts)
 	s.Graphics.WindowMode = windowModeOf(s.Graphics.WindowMode, s.Graphics.Fullscreen)
 	s.Graphics.Fullscreen = false
 	if !slices.Contains(resolutions, s.Graphics.Resolution) {

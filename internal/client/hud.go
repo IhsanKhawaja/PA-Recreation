@@ -233,6 +233,40 @@ func queueCommand(player protocol.PlayerID, factories []protocol.EntityID, def p
 	}, true
 }
 
+// clearQueues takes everything off the queues of the selected factories but what each is
+// building now, which has been paid for in part, and stops them repeating it. Where only
+// that is left, it goes too.
+func clearQueues(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.Command {
+	var out []protocol.Command
+	again := protocol.Command{Player: player, Kind: protocol.CmdRepeat}
+	forSelected(factoriesIn(sel, units, catalog), units, func(u *protocol.UnitState) {
+		if len(u.Queue) == 0 {
+			return
+		}
+		if u.Repeat {
+			again.Units = append(again.Units, u.ID)
+		}
+		rest := u.Queue
+		if len(rest) > 1 {
+			rest = rest[1:]
+		}
+		var seen []protocol.DefID
+		for _, d := range rest {
+			if slices.Contains(seen, d) {
+				continue
+			}
+			seen = append(seen, d)
+			if c, ok := queueCommand(player, []protocol.EntityID{u.ID}, d, queueCount(rest, d), true); ok {
+				out = append(out, c) // the last ones first, so what is being built stays
+			}
+		}
+	})
+	if len(again.Units) > 0 {
+		out = append(out, again)
+	}
+	return out
+}
+
 // attackCommand orders the selection to attack target. ok is false when
 // nothing is selected or the target is the player's own, an ally's or nobody's, or between two
 // planets, where nothing reaches it.

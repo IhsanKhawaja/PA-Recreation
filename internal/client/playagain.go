@@ -143,6 +143,9 @@ func (a *App) drawReplay() {
 		return
 	}
 	text := fmt.Sprintf("Watching   %s of %s", clockText(min(a.curr.Tick, p.total)), clockText(p.total))
+	if a.tempo.held {
+		text = fmt.Sprintf("PAUSED   %s of %s", clockText(min(a.curr.Tick, p.total)), clockText(p.total))
+	}
 	if p.over(a.curr.Tick) && !a.curr.GameOver {
 		text = "It was left here, after " + clockText(p.total)
 	}

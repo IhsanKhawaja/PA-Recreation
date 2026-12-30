@@ -235,6 +235,8 @@ func newSetupUI() setupUI {
 			l := k.String()
 			if i == 0 && k.kind == SlotAI {
 				l = "AI (you watch)"
+			} else if k.kind == SlotAI {
+				l = aiLevels[k.level].text()
 			}
 			u.slots[i].Options = append(u.slots[i].Options, l)
 		}
@@ -479,9 +481,9 @@ func (u *setupUI) layout(sw, sh int32) setupLayout {
 	u.size.R.W = l.seed.W
 	u.design.R = wRect{lx + 210, l.rowY[1], ctl - 210, setupRowH}
 	for i := range u.slots {
-		u.teams[i].R = wRect{rx, l.rowY[i], 96, setupRowH}
-		u.slots[i].R = wRect{rx + 106, l.rowY[i], ctl - 106, setupRowH}
-		if u.lobby != nil { // names take more room than "Player 2"
+		u.teams[i].R = wRect{rx - 26, l.rowY[i], 96, setupRowH}
+		u.slots[i].R = wRect{rx + 80, l.rowY[i], ctl - 80, setupRowH} // "Extreme AI (2.2x income)"
+		if u.lobby != nil {                                           // names take more room than "Player 2"
 			u.teams[i].R.X = rx + 72
 			u.slots[i].R.X, u.slots[i].R.W = rx+178, ctl-178
 			u.lobby.slots[i].R = u.slots[i].R
