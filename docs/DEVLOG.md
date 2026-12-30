@@ -2128,3 +2128,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Real mouse and key input on the plain game in a window: every setting, all six lessons by their own words, a designed planet saved and played on, old and new saves, and a match between two copies by join code with chat, a pause and one player leaving. 0.4.0 and this version refuse each other in both directions.
 - **What went wrong:** At 2 to 6 pictures a second short key presses were lost, so some first findings were the test's and not the game's. The slider was a real one.
 - **How I steered / corrected the agent:** Ihsan, asleep: "unless it's a big change, make that change, otherwise wait for my input".
+
+## 2026-12-30 10:50 — A huge army selected, at full speed
+- **Session/branch:** client/select-huge-armies (cloud thread)
+- **What was built:** Selecting 1,000 titans cost a third of the frame rate on the Mac. Two things did it. Over an army seen from far, each unit's icon and its green circle used different textures, so raylib began a new draw call twice per unit: 1,348 calls a frame in place of 422. And the rings, order lines, outline of sight and formation line were worked out while the main thread waited, then sent as up to 26 new meshes a frame. Now icons, circles and bars are one instanced draw call (`overlaybatch.go`), and the marks are found on other cores while the units are being drawn (`marks.go`) and sent as one buffer with a third of the corners (`decalcrowd.go`). A line that is held keeps the places it found until the army changes. The order buttons ask the army only once per tick.
+- **What worked:** Counting OpenGL calls instead of trusting this machine's milliseconds, which show nothing of what a draw call costs on the Mac. Old and new pictures of eleven scenes are the same but for the small map, which differs between two runs of the old version too.
+- **What went wrong:** Pictures of two runs could not be compared at first, since a battle went on for as long as each frame really took; `-record-from` gives every frame 1/60 s.
+- **How I steered / corrected the agent:** Ihsan: "Speed up selection".

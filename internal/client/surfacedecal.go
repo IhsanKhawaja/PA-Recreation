@@ -328,7 +328,7 @@ func paintedRing(body protocol.BodyID, layer protocol.Layer, hasSurface bool) bo
 func (a *App) addSelectionRings(b *decalCrowd, alpha float64, cam mathx.Vec3) {
 	for i := range a.units {
 		v := &a.units[i]
-		if !a.decals.shown[i] {
+		if !a.decals.shown[i] || v.off { // out of view, its ring is too
 			continue
 		}
 		r := selectRingRadius(v.info)
