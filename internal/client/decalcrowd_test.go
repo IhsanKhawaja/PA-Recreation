@@ -183,13 +183,13 @@ func TestGroundWalkFindsTheGround(t *testing.T) {
 		if at = at.Norm().Add(some().Scale(0.02)); i%500 == 0 {
 			at = some()
 		}
-		was := g.tri
-		p, n, ok := g.at(at)
+		was := g.in.Tri
+		p, n, ok := g.at(at.Norm())
 		wp, wn, _ := pm.surfaceNear(at, new(int32))
 		if !ok || p.Dist(wp) > 1e-6 || n.Dist(wn) > 1e-6 {
 			t.Fatalf("point %d: %v facing %v, want %v facing %v", i, p, n, wp, wn)
 		}
-		if g.tri == was {
+		if g.in.Tri == was {
 			same++
 		}
 		if p.Len() > pm.terrain.SeaLevel+1 {

@@ -137,6 +137,45 @@ func (l *Locator) bary(t int32, dir mathx.Vec3) [3]float64 {
 	return [3]float64{a / s, b / s, c / s}
 }
 
+// Wedge is a triangle seen from the center, for asking about many directions
+// near each other: a direction's dot products with A, B and C are to each
+// other as its weights at the triangle's corners.
+type Wedge struct {
+	Tri     int32
+	A, B, C mathx.Vec3
+}
+
+// Weights are dir's weights at the corners, and the smallest of them: above 0
+// inside the triangle.
+func (w *Wedge) Weights(dir mathx.Vec3) (at [3]float64, least float64) {
+	a, b, c := dir.Dot(w.A), dir.Dot(w.B), dir.Dot(w.C)
+	k := 1 / (a + b + c)
+	at = [3]float64{a * k, b * k, c * k}
+	return at, min(at[0], at[1], at[2])
+}
+
+// WedgeInside is how far inside a triangle a direction has to be for rounding
+// not to matter.
+const WedgeInside = 1e-9
+
+// WedgeAt finds the triangle that dir crosses, as TriangleFrom does, given the
+// cell nearest to dir.
+func (l *Locator) WedgeAt(dir mathx.Vec3, nearest int32) (Wedge, [3]float64) {
+	for _, t := range l.vertTris[nearest] {
+		w := l.wedge(t)
+		if at, least := w.Weights(dir); least > WedgeInside { // no other one can hold it too
+			return w, at
+		}
+	}
+	t, at := l.TriangleFrom(dir, nearest) // on an edge, or beside the cell
+	return l.wedge(t), at
+}
+
+func (l *Locator) wedge(t int32) Wedge {
+	a, b, c := l.cells[l.tris[3*t]], l.cells[l.tris[3*t+1]], l.cells[l.tris[3*t+2]]
+	return Wedge{t, b.Cross(c), c.Cross(a), a.Cross(b)}
+}
+
 // Interpolate returns the per-cell values interpolated at dir across the
 // containing triangle (e.g. terrain height). len(values) must equal NumCells.
 func (l *Locator) Interpolate(dir mathx.Vec3, values []float64) float64 {

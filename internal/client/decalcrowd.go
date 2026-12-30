@@ -125,7 +125,7 @@ func (c *decalCrowd) build(cam mathx.Vec3) {
 	c.verts = c.verts[:total]
 	n := min((len(c.items)+decalChunk-1)/decalChunk, runtime.GOMAXPROCS(0), decalMaxParts)
 	for len(c.parts) < n {
-		c.parts = append(c.parts, stripMaker{})
+		c.parts = append(c.parts, stripMaker{walk: new(groundWalk)})
 	}
 	var wg sync.WaitGroup
 	for k := range n {
@@ -146,6 +146,7 @@ type stripMaker struct {
 	out  []decalVert
 	cam  mathx.Vec3
 	l, r []mathx.Vec3 // scratch: the two edges of a strip
+	walk *groundWalk
 }
 
 // fill writes the items. It works on a copy of dst, because its neighbors in
@@ -153,7 +154,8 @@ type stripMaker struct {
 func (dst *stripMaker) fill(items []decalItem) {
 	m := *dst
 	defer func() { *dst = m }()
-	var ground groundWalk
+	ground := m.walk
+	ground.on(nil) // the bodies may be others than last time
 	onGround := surfaceFunc(ground.at)
 	for i := range items {
 		it := &items[i]
@@ -168,11 +170,11 @@ func (dst *stripMaker) fill(items []decalItem) {
 		case it.segs != nil:
 			m.pieces(it)
 		case it.light > 0:
-			m.pool(surf, it)
+			m.pool(it)
 		case it.step > 0:
 			m.arc(surf, it)
 		case it.pm != nil:
-			m.l, m.r = ground.circles(m.l[:0], m.r[:0], it.from, max(it.radius-it.width/2, 0), it.radius+it.width/2, it.n)
+			m.l, m.r = ground.rings(m.l[:0], m.r[:0], it.from, max(it.radius-it.width/2, 0), it.radius+it.width/2, it.n)
 			m.ring(it.origin, it.col, it.col)
 		default:
 			m.l = circleInto(m.l[:0], it.from, it.to, max(it.radius-it.width/2, 0), it.n)
@@ -247,17 +249,17 @@ func (m *stripMaker) pieces(it *decalItem) {
 
 // pool writes a radial gradient, strongest at the center and 0 at the rim, as
 // lightRings rings one around the other.
-func (m *stripMaker) pool(surf surfaceFunc, it *decalItem) {
+func (m *stripMaker) pool(it *decalItem) {
 	col := func(k int) rl.Color {
 		return rl.NewColor(it.col.R, it.col.G, it.col.B, uint8(255*it.light*lightFalloff(float64(k)/lightRings)))
 	}
-	c := projectPoint(surf, it.from)
+	c := projectPoint(m.walk.at, it.from)
 	m.l = m.l[:0]
 	for range it.n {
 		m.l = append(m.l, c)
 	}
 	for k := 1; k <= lightRings; k++ {
-		m.r = projectCircleInto(m.r[:0], surf, it.from, it.radius*float64(k)/lightRings, it.n)
+		m.r = m.walk.ring(m.r[:0], it.from, it.radius*float64(k)/lightRings, it.n)
 		m.ring(it.origin, col(k-1), col(k))
 		m.l, m.r = m.r, m.l
 	}
