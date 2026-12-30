@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -20,6 +21,7 @@ type planetMesh struct {
 	colors   [][]uint8 // per chunk: Go-owned vertex colors the mesh points to
 	material borrowedMaterial
 	metal    []affine // metal spot markers, planet-local cylinder transforms
+	taken    []bool   // which of them have something on them (noteTaken)
 
 	terrain   protocol.TerrainData
 	loc       *geo.Locator
@@ -140,10 +142,38 @@ func (pm *planetMesh) draw(center mathx.Vec3, ur *unitRenderer) {
 	pm.drawMetal(center, ur)
 }
 
+// noteTaken remembers which of the body's metal spots have something on them, as far as
+// s shows: the markers are for the free ones.
+func (pm *planetMesh) noteTaken(s *protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo) {
+	spots := pm.terrain.MetalSpots
+	pm.taken = slices.Grow(pm.taken[:0], len(spots))[:len(spots)]
+	clear(pm.taken)
+	mark := func(body protocol.BodyID, def protocol.DefID, pos mathx.Vec3) {
+		if body != pm.body || !catalog[def].NeedsMetalSpot {
+			return
+		}
+		near := math.Cos(catalog[def].Radius / pm.terrain.Radius)
+		for i, c := range spots {
+			if pm.terrain.Cells[c].Dot(pos.Norm()) > near {
+				pm.taken[i] = true
+			}
+		}
+	}
+	for i := range s.Units {
+		mark(s.Units[i].Body, s.Units[i].Def, s.Units[i].Pos)
+	}
+	for i := range s.Ghosts {
+		mark(s.Ghosts[i].Body, s.Ghosts[i].Def, s.Ghosts[i].Pos)
+	}
+}
+
 // drawMetal draws the metal spot markers.
 func (pm *planetMesh) drawMetal(center mathx.Vec3, ur *unitRenderer) {
 	mats := ur.scratch[:0]
-	for _, m := range pm.metal {
+	for i, m := range pm.metal {
+		if i < len(pm.taken) && pm.taken[i] {
+			continue
+		}
 		m.T = m.T.Add(center)
 		mats = append(mats, toMatrix(m))
 	}

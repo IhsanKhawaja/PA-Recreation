@@ -63,7 +63,7 @@ func (kind pickKind) picks(u *protocol.UnitState, d protocol.DefInfo) bool {
 	case pickCommander:
 		return builder && d.SpecialRange > 0
 	case pickIdleBuilders:
-		return builder && d.SpecialRange <= 0 && u.Orders == 0 && u.Built >= 1
+		return builder && d.SpecialRange <= 0 && u.Orders == 0 && u.Built >= 1 && u.Bound == 0
 	case pickFactories:
 		return factory
 	case pickIdleFactories:

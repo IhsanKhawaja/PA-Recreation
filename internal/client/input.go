@@ -519,6 +519,7 @@ func (a *App) drawSelection(alpha float64) {
 	a.drawPatrolDrag(alpha) // G14
 	a.drawFormation(alpha)  // G15
 	a.drawSpecialReach(alpha)
+	a.drawLandings(alpha) // nuke.go
 }
 
 var rallyDecals decalBatch
@@ -595,19 +596,19 @@ func (a *App) drawSelectionOverlay() {
 		rl.DrawRectangle(x, y, w, h, rl.NewColor(120, 255, 140, 40))
 		rl.DrawRectangleLines(x, y, w, h, selectColor)
 	}
-	if a.mini.over { // no hints beside the cursor there: they would run off the screen
-		return
-	}
 	// The selection count lives in the U4 selection panel; only the
 	// transfer hint is drawn top left.
 	if len(a.input.sel) > 0 {
-		if t := transferHint(a.input.sel, a.curr.Units, a.catalog, a.focus); t != "" {
+		if t := transferHint(a.input.sel, &a.curr, a.catalog, a.focus, a.cfg.TickRate); t != "" {
 			a.idle.covered = true
 			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
 		} else if t := gateStatus(a.input.sel, a.curr.Units, a.catalog); t != "" {
 			a.idle.covered = true
 			shadowText(faceBody, t, int32(px(18)), int32(px(12))+40, 16, selectColor)
 		}
+	}
+	if a.mini.over { // no hints beside the cursor there: they would run off the screen
+		return
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && heals(&h, a.catalog) {

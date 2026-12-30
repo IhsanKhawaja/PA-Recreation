@@ -74,11 +74,29 @@ func pickRadius(v *unitView) float64 {
 	return v.radius
 }
 
+// transitText says where the n of sel that fly between two bodies are going, and when the
+// last of them gets there: "2 on the way to moon 3, there in 14 s".
+func transitText(sel selection, s *protocol.Snapshot, n, rate int) string {
+	var to protocol.BodyID
+	apart, last := false, 0
+	forSelected(sel, s.Units, func(u *protocol.UnitState) {
+		if u.Bound != 0 {
+			apart = apart || to != 0 && to != u.Bound
+			to, last = u.Bound, max(last, u.Eta)
+		}
+	})
+	if to == 0 || apart {
+		return fmt.Sprintf("%d on the way to other planets", n)
+	}
+	return fmt.Sprintf("%d on the way to %s, there in %d s", n, bodyLabel(to, *s), (last+rate-1)/max(rate, 1))
+}
+
 // transferHint is the HUD line for a selection with transfer units: how to
 // send them, or how many are on their way. "" when there are none.
-func transferHint(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, focus protocol.BodyID) string {
+func transferHint(sel selection, s *protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, focus protocol.BodyID, rate int) string {
+	units := s.Units
 	if n := inTransit(sel, units); n > 0 {
-		return fmt.Sprintf("%d in transit to another body", n)
+		return transitText(sel, s, n, rate)
 	}
 	j := 0
 	for _, id := range sel {
@@ -89,15 +107,15 @@ func transferHint(sel selection, units []protocol.UnitState, catalog map[protoco
 			away := len(transferUnits(sel, units, catalog, focus)) > 0
 			switch carries, loaded := catalog[units[j].Def].Carries > 0, units[j].Cargo != 0; {
 			case carries && away && loaded:
-				return "right-click here to fly to this body and set the load down"
+				return "right-click here to fly to this planet and set the load down"
 			case away:
-				return "right-click here to send them to this body"
+				return "right-click here to send them to this planet"
 			case carries && loaded:
-				return "right-click the ground to set the load down, or Tab to another body first"
+				return "right-click the ground to set it down, or a planet on the map"
 			case carries:
 				return "right-click a land unit to pick it up"
 			}
-			return "transfer: Tab to another body, then right-click where they should go"
+			return "to fly to another planet, right-click it on the map"
 		}
 	}
 	return ""

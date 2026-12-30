@@ -116,7 +116,11 @@ func TestGameOverTextManyPlayers(t *testing.T) {
 	if b, _ := gameOverFor(s, 1); b.sub != "Every enemy commander was destroyed" {
 		t.Errorf("victory over two: %q", b.sub)
 	}
-	s.Winner = 0
+	s.Tick = 35*1200 + 31*20
+	if b, _ := gameOverFor(s, 1); b.sub != "Every enemy commander was destroyed after 35:31" {
+		t.Errorf("with a clock: %q", b.sub)
+	}
+	s.Winner, s.Tick = 0, 0
 	if b, _ := gameOverFor(s, 1); b.sub != "No commander survived" {
 		t.Errorf("draw of three: %q", b.sub)
 	}

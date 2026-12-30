@@ -45,6 +45,37 @@ func (u *Unit) spend() {
 // nuke reports whether p is a missile launched on orders.
 func (p *Projectile) nuke() bool { return p.Special && p.From != nil && p.From.Magazine > 0 }
 
+// dest is where missile p comes down, on the body it is for.
+func (p *Projectile) dest() mathx.Vec3 {
+	if p.To != 0 {
+		return p.Dest
+	}
+	return p.Aim
+}
+
+// landsIn is how many ticks missile p still flies. On its way to another body that is an
+// estimate: the way through space is as long as it is now.
+func (w *World) landsIn(p *Projectile) int {
+	left := max(0, int(p.ToAim-p.Age))
+	if p.Leg != legRise && p.Leg != legSpace {
+		return left
+	}
+	to := w.Body(p.To)
+	if to == nil {
+		return left
+	}
+	at := p.Pos
+	if p.Leg == legRise {
+		at = w.Body(p.Body).Pos.Add(p.Aim)
+	} else {
+		left = 0
+	}
+	high := overhead(to)
+	way := to.Pos.Add(p.Dest.Norm().Scale(high)).Sub(at).Len()
+	fall := (high - p.Dest.Len()) / p.Speed
+	return left + int((way/cruise(acrossSpeed, way)+fall)*TickRate)
+}
+
 // updateIntercepts fires the launchers that have an enemy nuke in reach.
 func (w *World) updateIntercepts() {
 	for i := range w.Projectiles {

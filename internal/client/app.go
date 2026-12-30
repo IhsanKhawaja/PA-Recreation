@@ -895,8 +895,9 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
-	a.drawInfo()             // hudraw.go
-	a.drawBodyMarkers(alpha) // bodymarkerdraw.go: arrows to off-screen bodies
+	a.drawInfo()              // hudraw.go
+	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
+	a.drawLandingTimes(alpha) // nuke.go
 	a.drawSelectionOverlay()
 	a.drawHUD()
 	a.drawArrival()       // hudraw.go: the menu's light fades

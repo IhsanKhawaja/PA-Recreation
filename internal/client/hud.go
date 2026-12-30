@@ -174,7 +174,7 @@ func selectionRolesOf(sel selection, units []protocol.UnitState, catalog map[pro
 			}
 			r.factories = append(r.factories, id)
 			r.queue = append(r.queue, u.Queue...)
-			f := factoryFront{waiting: u.Built < 1, repeat: u.Repeat}
+			f := factoryFront{waiting: u.Built < 1, repeat: u.Repeat, off: u.Off}
 			if len(u.Queue) > 0 {
 				f.def, f.progress = u.Queue[0], u.QueueProgress
 			}

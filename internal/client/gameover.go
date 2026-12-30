@@ -31,6 +31,9 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	}
 	last, _ := findPlayer(s, s.Winner)
 	sameTeam := found && p.Team != 0 && p.Team == last.Team
+	if s.GameOver && s.Tick > 0 {
+		draw, won = draw+" after "+clockText(s.Tick), won+" after "+clockText(s.Tick)
+	}
 	who := winner(s.Winner)
 	if last.Team != 0 {
 		who = fmt.Sprintf("team %d", last.Team)

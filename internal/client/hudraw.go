@@ -383,6 +383,9 @@ func (a *App) drawInfo() {
 		b, f := countIdle(a.curr.Units, a.catalog, localPlayer)
 		a.idle.next, a.idle.text = t+idleEvery, idleText(b, f, keyName(a.keys.Key(ActIdleBuilders)))
 		a.idle.units, a.idle.fighters = countOwn(a.curr.Units, a.catalog, localPlayer)
+		for _, pm := range a.planets {
+			pm.noteTaken(&a.curr, a.catalog)
+		}
 	}
 	where := bodyLabel(a.focus, a.curr) + "   " + unitsText(a.idle.units, a.idle.fighters)
 	if a.cfg.RecordTicks == nil { // a recording is drawn slower than it plays

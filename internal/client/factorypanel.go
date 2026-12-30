@@ -18,6 +18,7 @@ type factoryFront struct {
 	progress float64
 	waiting  bool
 	repeat   bool // its queue goes round (CmdRepeat)
+	off      bool // it is switched off (CmdPower)
 }
 
 // frontProgress returns the progress of every selected factory currently
@@ -39,8 +40,11 @@ func frontProgress(fronts []factoryFront, def protocol.DefID) []float64 {
 // (G3), one when they repeat their queue, then the controls. capacity is how many missiles each launcher holds (0
 // for a factory) and ready names the ones they have between them. Each line fits the panel width at font size 16.
 func factoryHeader(name string, factories, queued int, fronts []factoryFront, ready string, capacity int) []string {
-	busy, waiting, repeating := 0, 0, 0
+	busy, waiting, repeating, off := 0, 0, 0, 0
 	for _, f := range fronts {
+		if f.off {
+			off++
+		}
 		if f.repeat {
 			repeating++
 		}
@@ -62,6 +66,13 @@ func factoryHeader(name string, factories, queued int, fronts []factoryFront, re
 		lines = append(lines, "waiting for construction")
 	default:
 		lines = append(lines, fmt.Sprintf("%d waiting for construction", waiting))
+	}
+	switch {
+	case off == 0:
+	case off == factories:
+		lines = append(lines, "switched off: it builds nothing")
+	default:
+		lines = append(lines, fmt.Sprintf("%d switched off", off))
 	}
 	switch {
 	case repeating == 0:

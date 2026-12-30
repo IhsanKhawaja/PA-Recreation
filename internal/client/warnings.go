@@ -23,6 +23,8 @@ const (
 	armyNear  = 320.0 // how near a building or the commander, along the ground
 	armyMore  = 1.6   // how many times as many as the last time are news at once
 	armyQuiet = 1200  // ticks after which the same army is news again
+	armyApart = 350.0 // how far from the last one it is another one,
+	armyAgain = 400   // which is news that many ticks after it
 
 	fleetLeast = 2 // warships that are news: from the water they outrange nearly everything ashore
 )
@@ -123,18 +125,28 @@ func nearBase(s *protocol.Snapshot, me protocol.PlayerID, catalog map[protocol.D
 	return worst
 }
 
-// spotted is a crowd that was announced: how big it was, and when.
+// spotted is a crowd that was announced: how big it was, when, and where.
 type spotted struct {
-	n  int
-	at uint64
+	n    int
+	at   uint64
+	body protocol.BodyID
+	pos  mathx.Vec3
 }
 
 // news reports whether h is worth another word at tick now, and remembers it if so.
 func (p *spotted) news(h herd, now uint64) bool {
-	if h.n == 0 || float64(h.n) < armyMore*float64(p.n) && now < p.at+armyQuiet {
+	if h.n == 0 {
 		return false
 	}
-	*p = spotted{h.n, now}
+	pos := h.sum.Scale(1 / float64(h.n))
+	quiet := uint64(armyQuiet)
+	if h.body != p.body || pos.Dist(p.pos) > armyApart { // another one, from another side
+		quiet = armyAgain
+	}
+	if float64(h.n) < armyMore*float64(p.n) && now < p.at+quiet {
+		return false
+	}
+	*p = spotted{h.n, now, h.body, pos}
 	return true
 }
 

@@ -29,4 +29,7 @@ func TestFactoryHeaderWaitingForConstruction(t *testing.T) {
 	if h := factoryHeader("Bot Factory", 1, 0, []factoryFront{{}}, "", 0); len(h) != 3 {
 		t.Errorf("finished idle factory header %q, want no waiting line", h)
 	}
+	if h := factoryHeader("Bot Factory", 1, 2, []factoryFront{{def: "raider", off: true}}, "", 0); h[1] != "switched off: it builds nothing" {
+		t.Errorf("header of one that is switched off %q", h)
+	}
 }
