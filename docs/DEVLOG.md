@@ -2048,3 +2048,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Drawing only a few moments of the fight and picking one, instead of one picture per run.
 - **What went wrong:** The first tries had units in straight ranks and half the picture was sky; units stand unevenly now and the camera looks down more, from the side. The six smaller pictures show no match screen, so they stay.
 - **How I steered / corrected the agent:** Ihsan said yes to replacing the picture after the agent pointed out that it was out of date.
+
+## 2026-12-30 01:36 — A new designer picture for the README
+- **Session/branch:** docs/readme-designer-picture (cloud thread)
+- **What was built:** The README's picture of the solar system designer shows it as it is since its rework: the pages, the tools of the Place page, and the premade system Four Forts.
+- **What worked:** `-demo-menu designer-place` with a saved copy of the premade system.
+- **What went wrong:** In a small window the panel covers one of the forts, so the picture is taken in a 1440x900 window and scaled down.
+- **How I steered / corrected the agent:** Ihsan: "Retake that one too".
