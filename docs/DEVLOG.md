@@ -2114,3 +2114,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Two matches played by script with the real mouse and keys, a Normal ally on my side. The first was won at 10:15 by the ally alone, 83 kills to my 2, and nothing on the screen had told of its attacks or that the first enemy was out. In the second the new warnings gave 75 seconds from the first shot at the ally's base to its end, enough to help.
 - **What went wrong:** The recorded match couldn't be played through again at first: the list that now opens upwards had moved from under the recorded click.
 - **How I steered / corrected the agent:** Ihsan: "keep notes / comparisons to Starcraft and unless it's a big change, make that change, otherwise wait for my input".
+
+## 2026-12-30 08:00 — The menus on a large screen
+- **Session/branch:** client/large-window (cloud thread, overnight)
+- **What was built:** The menus, the planet designer, tooltips, the pause menu, the banners and the end of a match were laid out in fixed pixels: at 2560 × 1440 they were half as large as in the usual window, at 4K smaller still. They are now drawn larger as a whole (`client/zoom.go`): inside `zoomed` the window seems smaller, so no layout changed, text and plates are made at the size they end up with, and the mouse is read at the same scale. The UI scale setting, which had been saved but did nothing, sizes the panels of a match from 0.75 to 1.25.
+- **What worked:** One scale around the few functions that draw these screens, in place of changing hundreds of sizes. In a 1280 × 800 window and below nothing changed.
+- **What went wrong:** At 1.25 the order buttons ran off the right edge, because the small map set the scale by itself. A test now lays out the panels at both ends of the setting in eight window sizes.
+- **How I steered / corrected the agent:** Ihsan, asleep: "unless it's a big change, make that change". This came out of a last look at the night's changes together, in a small window and a large one.
