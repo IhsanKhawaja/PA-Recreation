@@ -69,9 +69,9 @@ func fightOn(s protocol.Snapshot, me protocol.PlayerID) string {
 	case 0:
 		return ""
 	case 1:
-		return who[0] + " fights on, and wins for you too"
+		return who[0] + " fights on: if they win, so do you"
 	}
-	return strings.Join(who, " and ") + " fight on, and win for you too"
+	return strings.Join(who, " and ") + " fight on: if they win, so do you"
 }
 
 // winner is a player's name inside a sentence.
