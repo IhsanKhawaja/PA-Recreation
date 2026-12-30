@@ -152,6 +152,18 @@ func TestWarMatchGoesOn(t *testing.T) {
 		t.Error("found at another level")
 	}
 	a.war.progress.Level = war.Usual
+	// One that turns out to be from another version leaves the way free.
+	a.menu.reset(mmMain)
+	a.openWar()
+	a.startWar()
+	if a.menu.top() != mmSaves {
+		t.Fatal("going on doesn't play it up")
+	}
+	a.warMatchOff(a.menu.saves.file)
+	if a.menu.top() != mmWar || a.war.ui.left != nil || a.war.note == "" {
+		t.Error("the war can't go on past a match of another version")
+	}
+	a.war.off = nil
 	p, _ := a.war.progress.Plan()
 	a.war.progress.End(p, true, 5000)
 	if a.leftWarMatch() != nil {

@@ -35,6 +35,7 @@ type savesList struct {
 
 	busy *catchUp // one being played up to where it was left
 	of   uint64   // its ticks
+	file string   // and where it is
 }
 
 // openSaves shows the list.
@@ -163,6 +164,9 @@ func (a *App) savesFrame() {
 		l.busy = nil
 		if err != nil {
 			l.note = sentence(err)
+			if c.setup.War != nil {
+				a.warMatchOff(l.file)
+			}
 			return
 		}
 		a.loadGame(c.sim, c.terrain)
@@ -196,7 +200,7 @@ func (a *App) useSaved(m *savedMatch, key int) {
 	}
 	if key == 0 {
 		s, td := a.cfg.NewGame(st)
-		l.busy, l.of = goOn(s, td, st, r), m.Ticks
+		l.busy, l.of, l.file = goOn(s, td, st, r), m.Ticks, m.file
 		return
 	}
 	s, td := a.cfg.Replay(st, m.Players)

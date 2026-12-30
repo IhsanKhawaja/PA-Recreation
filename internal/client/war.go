@@ -54,8 +54,9 @@ func warOf(s Sim) WarSim {
 // warState is the App's part of it.
 type warState struct {
 	progress war.Progress
-	read     bool   // from its file
-	note     string // on its screen
+	read     bool            // from its file
+	note     string          // on its screen
+	off      map[string]bool // files of matches that turned out to be from another version
 
 	sim   WarSim   // the match being played or watched, nil = that is no match of the war
 	match *WarInfo // what it says
@@ -198,7 +199,7 @@ func (a *App) leftWarMatch() *savedMatch {
 		return nil
 	}
 	for _, m := range savedMatches(a.matchesDir()) {
-		if m.At.Before(a.war.progress.Began) || a.otherVersion(&m) || !m.canGoOn() {
+		if m.At.Before(a.war.progress.Began) || a.otherVersion(&m) || !m.canGoOn() || a.war.off[m.file] {
 			continue
 		}
 		if st, err := m.setup(); err == nil && st.War != nil && samePlan(*st.War, p) {
@@ -206,6 +207,22 @@ func (a *App) leftWarMatch() *savedMatch {
 		}
 	}
 	return nil
+}
+
+// warMatchOff notes that the match in file can't go on, which only shows on
+// playing it up to where it was left, and goes back to the war if the player came
+// from there: the match can be started again.
+func (a *App) warMatchOff(file string) {
+	w := &a.war
+	if w.off == nil {
+		w.off = map[string]bool{}
+	}
+	w.off[file] = true
+	if n := len(a.menu.stack); n > 1 && a.menu.stack[n-2] == mmWar {
+		a.menu.pop()
+		a.openWar()
+		w.note = "The match you left is from another version of the game and can't go on. Start it again, or watch it under Saved matches."
+	}
 }
 
 func samePlan(p, q war.Plan) bool {
