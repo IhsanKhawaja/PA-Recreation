@@ -291,7 +291,7 @@ func (a *App) handleInput(alpha float64) {
 	// Transfer landing preview (transfer.go): where selected landers would land.
 	in.landingShown = false
 	if in.placing == "" && a.hover.ok {
-		if n := len(transferUnits(in.sel, a.curr.Units, a.catalog, a.hover.planet.body)); n > 0 {
+		if n := len(transferUnits(in.sel, a.curr.Units, a.catalog, a.hover.planet.body, shift)); n > 0 {
 			pm := a.hover.planet
 			env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface}
 			in.landing, in.landingShown, in.landingBody, in.landingN = landing{Pos: a.hover.local, OK: true, Orbit: true}, true, pm.body, n
@@ -414,6 +414,7 @@ func (a *App) handleInput(alpha float64) {
 				if in.landingShown && in.landingBody == tgt.body && in.landing.OK {
 					if cmd, ok := transferCommand(localPlayer, in.sel, a.curr.Units, a.catalog, tgt.body, in.landing.Pos, shift); ok {
 						a.pending = append(a.pending, cmd)
+						cmds = without(cmds, cmd.Units)
 					}
 				}
 			}
@@ -644,7 +645,10 @@ func (a *App) drawSelectionOverlay() {
 		t := ""
 		if a.hoverUnit < 0 {
 			if a.hover.ok {
-				if t = wayHint(a.input.sel, a.curr.Units, a.catalog, a.hover.planet.body); t == "" && m == modeNone {
+				if t = wayHint(a.input.sel, a.curr.Units, a.catalog, a.hover.planet.body); t == "" {
+					t = aheadHint(a.input.sel, a.curr.Units, a.hover.planet.body)
+				}
+				if t == "" && m == modeNone {
 					t = transportHint(a.input.sel, a.curr.Units, a.catalog, nil, a.hover.planet.body)
 				}
 			}

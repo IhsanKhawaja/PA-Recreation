@@ -392,7 +392,8 @@ type ProjectileState struct {
 	Eta  int
 	Dest mathx.Vec3
 
-	To BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
+	To   BodyID // a missile or a thrown unit for another body: which one, from its launch to its end (0 = any other shot). On the way there Body is 0 and Pos in system coordinates
+	Left BodyID // and the body it comes from
 }
 
 // BodyState is a body's position and motion in system coordinates.
@@ -408,7 +409,8 @@ type BodyState struct {
 // UnitState is one unit or structure.
 //
 // A unit in interplanetary transit (CmdTransfer) has Body 0, and its Pos is
-// in system coordinates (like BodyState.Pos) instead of planet-local.
+// in system coordinates (like BodyState.Pos) instead of planet-local, and so is
+// its Forward. Every player sees it.
 type UnitState struct {
 	ID        EntityID
 	Def       DefID
@@ -420,15 +422,17 @@ type UnitState struct {
 	Alt       float64    // aircraft: height above the ground or the sea under it; 0 for the others
 	Health    float64
 	MaxHealth float64
-	Built     float64  // build progress 0..1; 1 = finished
-	Queue     []DefID  // factories: build queue, front is in production (nil otherwise)
-	Repeat    bool     // factories: what is finished goes to the back of Queue again (CmdRepeat)
-	Fire      FireMode // when it shoots by itself (CmdFire), own units only
-	Off       bool     // switched off (CmdPower), own units only
-	Hold      bool     // it stays where it is (CmdHold), own units only
-	Bound     BodyID   // the body it is flying to (CmdTransfer), own units only; 0 = none
-	Eta       int      // and about how many ticks it still takes
-	Orders    int      // number of orders queued (0 = idle); lets players/AIs find idle units
+	Built     float64    // build progress 0..1; 1 = finished
+	Queue     []DefID    // factories: build queue, front is in production (nil otherwise)
+	Repeat    bool       // factories: what is finished goes to the back of Queue again (CmdRepeat)
+	Fire      FireMode   // when it shoots by itself (CmdFire), own units only
+	Off       bool       // switched off (CmdPower), own units only
+	Hold      bool       // it stays where it is (CmdHold), own units only
+	Left      BodyID     // where it came from, 0 = it is on Body
+	Bound     BodyID     // the body it is flying to (CmdTransfer), for everybody to see; 0 = none
+	Eta       int        // and about how many ticks it still takes
+	BoundAt   mathx.Vec3 // and over which place there, a direction from the body's middle: own units only
+	Orders    int        // number of orders queued (0 = idle); lets players/AIs find idle units
 
 	// OrderQueue is the unit's orders front to back; OrderQueue[0] is current
 	// (P1, for V2/V3). nil when idle. Approach moves the sim inserts in front

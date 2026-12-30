@@ -3,6 +3,7 @@ package sim
 import (
 	"math"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/flight"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
@@ -57,7 +58,7 @@ func (w *World) launchAcross(u *Unit, c protocol.Command) {
 		ID: w.nextProjID, Owner: u.Owner, Shooter: u.ID, Body: u.Body,
 		Pos: muzzle, Aim: muzzle.Norm().Scale(overhead(from)), Speed: wp.ProjectileSpeed, Damage: wp.Damage,
 		Cell: u.Cell, From: u.Def, Special: true,
-		To: to, Leg: legRise, Dest: at, Drift: w.rootBody(from).Vel,
+		To: to, Left: u.Body, Leg: legRise, Dest: at, Drift: w.rootBody(from).Vel,
 	}
 	p.plan(0)
 	w.Projectiles = append(w.Projectiles, p)
@@ -76,7 +77,8 @@ func (w *World) fly(p *Projectile) {
 	off := to.Pos.Add(up.Scale(overhead(to))).Sub(p.Pos)
 	step := float64(cruise(acrossSpeed, off.Len()) * TickDT)
 	if off.Len() > step {
-		p.Pos = w.outsideOrbits(p.Pos.Add(w.avoidOrbits(p.Pos, off.Norm()).Scale(step)))
+		spheres := w.spheres(nil, w.placeBodies(nil, w.tick+1, true))
+		p.Pos = flight.Outside(p.Pos.Add(flight.Around(p.Pos, off.Norm(), spheres).Scale(step)), spheres)
 		return
 	}
 	p.Leg, p.Body, p.Age, p.Cell = legFall, to.ID, 0, to.Terrain.CellAt(up)

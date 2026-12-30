@@ -238,6 +238,13 @@ func main() {
 		}
 	}
 
+	if *tripsFlag > 0 { // demotrips.go
+		g, dir := stageTrips(world, game)
+		if game = g; *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	// -demo-gameover kills commanders directly (screenshot only) so the
 	// overlay can be captured, and aims the camera at player 1's start.
 	if *demoOver != "" && *shot != "" {

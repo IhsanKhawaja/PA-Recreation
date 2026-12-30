@@ -314,7 +314,8 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 
 func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 	if u.InTransit() {
-		return // in transit between bodies: no orders until it arrives (transfer.go)
+		w.orderAhead(u, c, m) // transfer.go
+		return
 	}
 	mobile := u.Def.Kind == protocol.DefUnit && u.Def.Speed > 0
 	switch c.Kind {

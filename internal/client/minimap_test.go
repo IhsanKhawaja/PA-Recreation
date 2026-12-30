@@ -268,12 +268,22 @@ func TestMapSpot(t *testing.T) {
 	bs := mapLayout(&s, mathx.Vec3{}, true)
 	a, _ := findMiniBody(bs, 1)
 	b, _ := findMiniBody(bs, 2)
-	got, ok := mapSpot(s.Bodies[0].Pos.Lerp(s.Bodies[1].Pos, 0.25), &s, bs)
-	if want := a.at.Lerp(b.at, 0.25); !ok || got.Dist(want) > 1e-6 {
-		t.Errorf("a quarter of the way to the moon: %v, want %v", got, want)
+	home, moon := s.Bodies[0], s.Bodies[1]
+	out := moon.Pos.Sub(home.Pos).Norm()
+	at := func(share float64) mathx.Vec3 {
+		return home.Pos.Add(out.Scale(home.Radius)).Lerp(moon.Pos.Sub(out.Scale(moon.Radius)), share)
+	}
+	dir := b.at.Sub(a.at).Norm()
+	rim, there := a.at.Add(dir.Scale(a.r)), b.at.Sub(dir.Scale(b.r))
+	got, end, ok := mapWay(at(0.25), 1, 2, &s, bs)
+	if want := rim.Lerp(there, 0.25); !ok || got.Dist(want) > mapLane+1e-6 || end.Dist(there) > mapLane+1e-6 {
+		t.Errorf("a quarter of the way to the moon: %v to %v, want %v to %v", got, end, want, there)
+	}
+	if back, _, _ := mapWay(at(0.25), 2, 1, &s, bs); back.Dist(got) < 1.9*mapLane {
+		t.Error("the way back has no lane of its own")
 	}
 	s.Bodies = s.Bodies[:1]
-	if _, ok := mapSpot(mathx.Vec3{}, &s, mapLayout(&s, mathx.Vec3{}, true)); ok {
+	if _, _, ok := mapWay(mathx.Vec3{}, 1, 2, &s, mapLayout(&s, mathx.Vec3{}, true)); ok {
 		t.Error("between planets, with only one")
 	}
 }

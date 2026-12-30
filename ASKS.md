@@ -18,6 +18,10 @@ delete the row. Agents: add a row whenever you guess a number.
 | Energy to reclaim, all builders | the same per metal as building | Forum posts say reclaiming costs energy like building, without a number | In game |
 | Platforms: 4 to 44 high, ramps climb 0.45 | mine | PA's metal structures are shapes that a system's maker brings along; there is no list of sizes | In game |
 | Farther flights are faster | beyond 15,000 units a flight takes as long as one of 15,000 | PA lists the transit times nowhere; at one speed the farthest world would be a quarter of an hour away | In game |
+| A trip between planets: speed | 150 at full speed, for every ship; 3 s until it has it, and the last 280 units slower | Titans publishes no time or speed. "Some units faster than others" (a patch note of 2014) without numbers, so all of ours are equal | https://forums.planetaryannihilation.com/goto/post?id=876039 |
+| ... and the way | leaves along the orbit, turns by 1/150 rad per unit flown, comes in along the other orbit | Players describe it: around the planet and "slinged off" into the other orbit. No shape in numbers | https://forums.planetaryannihilation.com/goto/post?id=797559 |
+| The time left beside a trip | shown to everybody | Nothing found on whether Titans shows one | In game |
+| Look of a ship on its way (engines, line of nine at most for hundreds) | mine | Titans draws a line and the unit's icon; I found nothing on the ship itself | https://steamcommunity.com/app/386070/discussions/0/3300476731142946641 |
 | Missile path | climbs to 0.4 of the distance | PA's missile turns in flight, ours flies one curve | In game |
 | Interceptor | takes at least 0.2 s, so that it can be seen | PA lists 1,500 a second, which we use beyond that | https://palobby.com/units/unit/anti_nuke_launcher |
 | IPBM in space | 150, as fast as landers; rises to and comes down from at least 150 | The missile is ours. The height gives batteries two seconds on small moons, whose orbits are only 25 to 40 up | In game |

@@ -317,7 +317,7 @@ func (a *App) drawStrategicIcons(alpha float64) {
 		for i := range a.units {
 			v := &a.units[i]
 			p := &in.projected[i]
-			if !p.Visible || (v.info.Kind == protocol.DefStructure) != (pass == 0) {
+			if !p.Visible || travels(&v.state) || (v.info.Kind == protocol.DefStructure) != (pass == 0) {
 				continue
 			}
 			size := float32(iconScreenPx(v.info, cam.Pos.Sub(v.center).Len()))

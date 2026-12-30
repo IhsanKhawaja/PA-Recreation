@@ -2135,3 +2135,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What worked:** Counting OpenGL calls instead of trusting this machine's milliseconds, which show nothing of what a draw call costs on the Mac. Old and new pictures of eleven scenes are the same but for the small map, which differs between two runs of the old version too.
 - **What went wrong:** Pictures of two runs could not be compared at first, since a battle went on for as long as each frame really took; `-record-from` gives every frame 1/60 s.
 - **How I steered / corrected the agent:** Ihsan: "Speed up selection".
+
+## 2026-12-30 16:00 — Trips between planets, like in Titans
+- **Session/branch:** sim/planet-travel (cloud thread)
+- **What was built:** First what Titans does, from its makers' and players' posts: a ship swings out of its orbit and into the other one, a line and the unit's own icon show it in the view of the whole system, and everybody sees every trip, but not over which place it comes out. Nothing can hit it on the way, the one aircraft that can go is the Phoenix, and orders can be queued behind a trip. Ours flew straight at one speed in a wire ball, and nobody else saw it. Now it is all of the above, with the time left beside it, which we had already, and a warning of enemies on their way. The Falcon is our Phoenix. The defeat screen says how long the match took, like the others.
+- **What worked:** One small package (`internal/flight`) for the way: the sim flies along it and the client draws it ahead. Flying each trip once in advance gives a time of arrival that was at most half a second off in 240 random flights.
+- **What went wrong:** At first some ships circled their goal for ever: they aimed at where the planet was and were kept out of where it would be a tick later. Both are now the next tick's. And the raw line per ship was a brush stroke with 300 of them, so a crowd gets nine.
+- **What I couldn't find:** any time or speed for a trip in Titans, whether it shows the time left, and how the ship itself looks on its way. Those are mine (`ASKS.md`). I could read but not watch: no video opened.
+- **How I steered / corrected the agent:** Ihsan: "Fix all before building, we'll build it tonight. For interplanetary travel, look at what PAT does, then implement a similar thing."

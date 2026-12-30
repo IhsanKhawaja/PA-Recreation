@@ -76,12 +76,33 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 			climb = (u.Alt - prev[j].Alt) / tick
 			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
 		}
+		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body != u.Body && u.Layer == prev[j].Layer && u.Bound|prev[j].Bound != 0 {
+			// It leaves a planet or gets to one: the same place, seen from another one's middle.
+			local = a.bodyPos(prev[j].Body, 0).Add(prev[j].Pos).Sub(a.bodyPos(u.Body, 0)).Lerp(u.Pos, alpha)
+			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
+		}
 		local = a.liftLocal(u.Body, local) // onto the drawn tiles (V6)
 		if u.Layer == protocol.LayerAir {
 			local = a.lowered(u.Body, local)
 		}
 		ground := a.bodyPos(u.Body, alpha).Add(local)
-		v := makeView(u, a.catalog[u.Def], ground, local, fwd)
+		around := local
+		if travels(&u) {
+			if u.Layer == protocol.LayerAir {
+				local = a.loweredOut(local, alpha)
+				ground = local
+			}
+			was := fwd
+			if j < len(prev) && prev[j].ID == u.ID {
+				was = prev[j].Forward
+			}
+			fwd = a.trips.turnTo(u.ID, was, fwd, (float64(a.curr.Tick)+alpha)/float64(max(a.cfg.TickRate, 1)))
+			around = upright(local, fwd, a.spheres(alpha)) // tripsdraw.go: its middle isn't the sun
+		}
+		v := makeView(u, a.catalog[u.Def], ground, around, fwd)
+		if travels(&u) {
+			v.local = v.center
+		}
 		v.aim = a.aimDrawn(&u, aim)
 		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turn, climb, backward
 		if v.made = u.Made; u.Making != "" && j < len(prev) && prev[j].ID == u.ID && prev[j].Making == u.Making && prev[j].Made <= u.Made {
@@ -156,13 +177,7 @@ func (a *App) cullUnits(alpha float64) {
 
 func (a *App) drawUnits() {
 	a.unitR.draw(a.units)
-	// Units in transit between bodies are tiny at system scale: ring them.
-	for i := range a.units {
-		if v := &a.units[i]; v.state.Body == 0 && v.state.Aboard == 0 {
-			rl.DrawSphereWires(vec(v.center), float32(transitMarker), 6, 8, teamColors[int(v.state.Owner)%len(teamColors)])
-		}
-	}
-	if i := a.hoverUnit; i >= 0 && !a.cfg.Clean {
+	if i := a.hoverUnit; i >= 0 && !a.cfg.Clean && a.units[i].state.Body != 0 { // the others have a ring (tripsdraw.go)
 		v := &a.units[i]
 		rl.DrawSphereWires(vec(v.center), float32(pickRadius(v)*1.15), 8, 12, rl.White)
 	}

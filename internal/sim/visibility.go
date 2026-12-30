@@ -23,7 +23,8 @@ import (
 // so they are sim state: Hash covers them.
 //
 // Units in interplanetary transit (Body 0) see nothing and are seen by
-// nobody but their owner: there is no grid for open space.
+// everybody, as in Planetary Annihilation: Titans: there is no fog in open
+// space. What one of them carries stays hidden.
 
 // bodyVision is the visibility of every team on one body.
 type bodyVision struct {
@@ -143,7 +144,7 @@ func (w *World) unitVisibleTo(viewer protocol.PlayerID, u *Unit) bool {
 		return true
 	}
 	if u.Body == 0 {
-		return false // in transit: no grid for open space
+		return u.transit.to != 0 // between two bodies, but not aboard a transport
 	}
 	return w.CellVisible(viewer, u.Body, u.Cell) && (!u.Def.Hidden && !u.Def.Sub || w.findsMine(viewer, u))
 }

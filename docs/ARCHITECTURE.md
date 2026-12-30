@@ -238,7 +238,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   `updateVision` runs at tick 0 (`New`) and after every `Step` that leaves `Tick` a multiple of
   `vision.Interval` (4): every unit and structure on a body (finished or not, any layer; air and orbital see
   from the ground point under them) marks `vision.Stamper.Cap(u.Cell, u.Pos.Norm(), u.Def.Vision())`.
-  Units in transit (Body 0) see nothing and are seen only by their owner. The grids and `visTick` are in
+  Units in transit (Body 0) see nothing and are seen by everybody (`unitVisibleTo`). The grids and `visTick` are in
   `Hash` (the AI reads them through its snapshot). `BenchmarkVisionUpdate`: ~0.40 ms per update with 500
   units. `Snapshot()` is the unfiltered view (`snapshot(0)`); `SnapshotFor(p)` leaves out enemy units in
   fogged cells and enemy projectiles over fogged cells, fills `OrderQueue`, `Orders`, `Queue`,
@@ -606,24 +606,25 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (`OrderLoad`), sets it down (`OrderUnload`) or takes it to another body (`CmdTransfer`, set down on arrival). The load
   stays in `World.Units` with `aboard` set and Body 0, so it counts as `InTransit`: nothing targets it and it takes no
   orders. It dies with the transport (`loseCargo`). The client hangs it in the bay (`carryCargo`).
-- **Interplanetary transfer** (`transfer.go`, Phase 3, T7b): defs with `CanTransfer` (every
-  satellite since TT-4; only the **Orbital Lander**, `LandsAs`, comes down at the other end) accept `protocol.CmdTransfer{Units, Body, Pos}`, where `Body` is the
-  destination and `Pos` a planet-local point on it. Accepted only for a finished transfer unit, to an existing
-  body other than its own, with a non-zero `Pos` whose cell suits the `LandsAs` def (land for a land unit).
-  The unit leaves at once, or with `Append` when its orders are done (`OrderTransfer`, the last one it can have): its orders and weapon state are cleared, `Pos` becomes system coordinates
-  (`body.Pos + local`), `Body` becomes **0** and `Unit.transit` holds the destination body and direction.
-  `updateTransit` (a Step phase right after movement) flies it at `Def.TransferSpeed` (150/s, ~4× the moon's
-  orbital speed) straight at `dest.Pos + dir × OrbitRadius(dest)`, re-aimed every tick because bodies move.
-  It never enters any body's orbit sphere: an inward step at a sphere is projected onto it, so a lander
-  launched on the far side flies around the home planet instead of through it. Within one step of the aim
-  point it **arrives**: `Body` = destination, on the orbit above `Pos`. If the def has `LandsAs` (the lander:
-  `bot_fabricator`) the same entity (ID kept, so selections follow it) becomes that def on the surface below,
-  keeping its health fraction. A def without `LandsAs` stays in orbit (tested with a test def).
-  **In transit a unit belongs to no body:** `validTarget` requires `Body != 0`, so it can't shoot or be
-  shot; `CmdAttack` on it is rejected; every command to it is ignored (no turning back); separation,
-  movement and building skip it because `w.Body(0)` is nil. The snapshot carries `Body 0` and the
-  system-coordinate `Pos` unchanged (documented on `protocol.UnitState`). `Hash()` includes the transit state.
-  The AI never builds landers.
+- **Trips between planets** (`transfer.go`, `internal/flight`; what Titans does and where that is from: DEVLOG 2026-12-30): defs with
+  `CanTransfer` (every satellite and the Falcon; only the Orbital Lander, `LandsAs`, comes down as something else) accept
+  `CmdTransfer{Units, Body, Pos}`: the destination and a planet-local point on it. Accepted for a finished unit, to another
+  existing body, if what lands can stand there. It leaves at once, or with `Append` when its orders are done (`OrderTransfer`).
+  Several ships come out side by side around `Pos` (`spread`). `Pos` becomes system coordinates, `Body` becomes **0**, and
+  `Unit.transit` holds the rest (hashed).
+  - *The way* is `flight.Step`'s: along the orbit first (`flight.Leave`), in a curve across, and into the other orbit along
+    that. Every tick aims anew, at where the bodies will be on the next one (`placeBodies`), because they move. No ship enters a
+    body's orbit sphere; an aircraft, which starts below one, climbs out of it. `flight.Pace` spools up and brakes, and at
+    both ends a ship moves along with the planet there (`glide`). The client draws the line ahead with the same package.
+  - *When it is there* is worked out once, by flying the way ahead in steps of 4 ticks (`forecast`; the places of the bodies
+    are shared by all that leave in the same tick), and the snapshot counts down to it (`Eta`). `TestFlightsArriveOnTime`.
+  - *In transit a unit belongs to no body*: nothing can target it, it targets nothing, there is no turning back. Everybody
+    sees it, with `Bound`, `Left` and `Eta`, fog or not, but only its owner `BoundAt`, its cargo and its orders.
+  - *Orders behind a trip*: what is queued behind an `OrderTransfer`, or ordered for the destination on the way (`orderAhead`),
+    waits in `transit.then` and is in the snapshot's `OrderQueue`. `endOf` is where a unit's orders leave it, over trips and
+    teleporters.
+  - *Arrival*: `Body` is the destination again, in orbit above the point; an aircraft comes down from there, a transport sets
+    its load down unless an `OrderUnload` waits, a lander becomes its `LandsAs` below, with its ID and health fraction.
 - **Hash():** FNV-1a over the tick, nextID, serialized RNG state, bodies, terrain summary,
   players, and every unit (including its orders and queue). Used by the determinism tests and printed by simbench, and usable later for desync detection.
 
@@ -1101,7 +1102,7 @@ emissive so they stay easy to find from the default camera.
   `hiddenByBody` (T13) tests whether the camera-to-unit segment passes through the body's sphere, at
   radius min(body radius, the unit's distance) − 0.5. So orbital and air units just past the limb, drawn
   against space, stay selectable. (The old test hid any unit whose surface normal faced away from the camera.)
-  Units in transit (body 0) are never hidden and pick by their 25-unit wire marker (`pickRadius`).
+  Units in transit (body 0) are never hidden and pick within 25 units (`pickRadius`), or by their icon.
 - Click and box select:
   - a click is a gesture under 6 px: `pickAt` (screen distance ≤ the projected radius, with an 8 px minimum);
   - a drag is `boxSelect`;
@@ -1404,11 +1405,16 @@ as fast as the arrows, start gently and have a top speed.
   the focus, plus the orbit) stays well inside the 20000 far plane.
 - **Transfer (T7b, `transfer.go`):** no new key. The selection survives Tab, so the player selects landers
   (`DefInfo.CanTransfer`), Tabs to the moon and right-clicks a land spot there: selected transfer units on
-  another body get a `CmdTransfer` to that spot (the usual move command still goes out for the rest).
-  A HUD line under the selection count says what to do (or "N in transit"). Units in transit have `Body 0`,
-  so `bodyPos(0)` is the origin and they're drawn at their system position; a team-colored wire sphere
-  (radius 25) marks them so they can be found when zoomed out. Clicking or hovering the marker picks
-  them from any focus (T13).
+  another body get a `CmdTransfer` to that spot, and the usual move command goes out for the rest. With Shift, those whose
+  orders take them there already get the move behind the trip (`headed`).
+  A HUD line under the selection count says what to do, or how many are on their way and when they are there.
+- **Trips (`trips.go` pure, `tripsdraw.go`):** every ship between two planets, the enemy's too, is its icon on a line in its
+  player's color that leads to where it comes out, the enemy's only to the planet. Ships that fly together are one `trip` with
+  one text ("5 ships to moon 2, 14 s") and at most nine lines (`lined`); icons that would cover each other are left out. The
+  icons go out in one instanced draw call (`App.overlay`). Near by the ship itself is drawn, turning into its way
+  (`tripPaint.turnTo`) with its engines at full power (`lookFX.voyage`). The small map has the same lines. `alertTracker.arrivals`
+  warns of enemies on their way to a planet where the player has something, and the warning counts down.
+  `-demo-trips N` stages one.
 - **Landing preview (T13):** while selected transfer units are on another body and the cursor is on the
   focused one, `placeEnv.transferLanding` mirrors the sim's `landable`. The only transfer def lands as a
   bot, so the cell must be land (`DefInfo` has no `LandsAs`). A water cursor snaps to the nearest land cell

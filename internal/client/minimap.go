@@ -101,28 +101,27 @@ func findMiniBody(bs []miniBody, id protocol.BodyID) (miniBody, bool) {
 	return bs[i], true
 }
 
-// mapSpot is where something between two bodies is on the map: pos is in system
-// coordinates, and it is as far on its way there as it is really.
-func mapSpot(pos mathx.Vec3, s *protocol.Snapshot, bs []miniBody) (mathx.Vec3, bool) {
-	type near struct {
-		b miniBody
-		d float64
+// mapWay is where something that flies between two planets is on the map, as far along between
+// them as it is really, and where it gets to the other one. Those that come the other way have a
+// lane of their own.
+func mapWay(pos mathx.Vec3, left, bound protocol.BodyID, s *protocol.Snapshot, bs []miniBody) (at, end mathx.Vec3, ok bool) {
+	from, ok1 := findMiniBody(bs, left)
+	to, ok2 := findMiniBody(bs, bound)
+	f, ok3 := findBody(*s, left)
+	t, ok4 := findBody(*s, bound)
+	if !ok1 || !ok2 || !ok3 || !ok4 {
+		return at, end, false
 	}
-	var a, b near
-	a.d, b.d = math.Inf(1), math.Inf(1)
-	for _, x := range s.Bodies {
-		m, ok := findMiniBody(bs, x.ID)
-		if d := pos.Dist(x.Pos); ok && d < a.d {
-			a, b = near{m, d}, a
-		} else if ok && d < b.d {
-			b = near{m, d}
-		}
-	}
-	if math.IsInf(b.d, 1) {
-		return mathx.Vec3{}, false
-	}
-	return a.b.at.Lerp(b.b.at, a.d/math.Max(a.d+b.d, 1e-9)), true
+	gone, still := math.Max(pos.Dist(f.Pos)-f.Radius, 0), math.Max(pos.Dist(t.Pos)-t.Radius, 0)
+	dir := to.at.Sub(from.at).Norm()
+	lane := dir.Cross(mapFront).Norm().Scale(mapLane)
+	start := from.at.Add(dir.Scale(from.r)).Add(lane)
+	end = to.at.Sub(dir.Scale(to.r)).Add(lane)
+	return start.Lerp(end, gone/math.Max(gone+still, 1e-9)), end, true
 }
+
+// mapLane is how far beside the straight line between two planets they fly on the map.
+const mapLane = 0.13
 
 // The map's space is seen from far away, so that nothing gets smaller with
 // distance, and always from the same side.

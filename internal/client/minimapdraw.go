@@ -505,6 +505,7 @@ func (d *mapDraw) units(alpha float64) {
 			dot(p, 3.4*k, rl.Fade(teamColors[int(g.Owner)%len(teamColors)], 0.6))
 		}
 	}
+	d.trips()
 	const dark, small, building = 1.4, 2.6, 3.4
 	sel := d.input.sel
 	for pass := range 3 { // buildings, then units, then who is picked
@@ -526,10 +527,10 @@ func (d *mapDraw) units(alpha float64) {
 				continue
 			}
 			p, k, ok := spot(u.Body, u.Pos)
-			if u.Body == 0 && !d.mini.globe {
+			if travels(u) && !d.mini.globe {
 				var at mathx.Vec3
-				if at, ok = mapSpot(u.Pos, &d.curr, d.mini.bodies); ok {
-					p, k = d.at(at), d.s
+				if at, _, ok = mapWay(u.Pos, u.Left, u.Bound, &d.curr, d.mini.bodies); ok {
+					p, k = d.at(at), 1.3*d.s
 				}
 			}
 			if !ok {
@@ -559,6 +560,34 @@ func (d *mapDraw) units(alpha float64) {
 			if p, k, ok := spot(u.Body, u.Pos); ok {
 				d.stratIcons.draw(u.Def, p.X, p.Y, max(13*k, 10*d.s), iconTint(u.Owner))
 			}
+		}
+	}
+}
+
+// trips draws the lines of what flies between planets (trips.go).
+func (d *mapDraw) trips() {
+	if d.mini.globe {
+		return
+	}
+	line := func(pos mathx.Vec3, left, bound protocol.BodyID, col rl.Color) {
+		if at, end, ok := mapWay(pos, left, bound, &d.curr, d.mini.bodies); ok {
+			p, q := d.at(at), d.at(end)
+			softLine([]rl.Vector2{p, q}, 1.5*d.s, col, nil)
+			if v := rl.Vector2Subtract(q, p); rl.Vector2Length(v) > 4*d.s {
+				v = rl.Vector2Scale(rl.Vector2Normalize(v), 4*d.s)
+				back, side := rl.Vector2Subtract(q, v), rl.Vector2{X: -v.Y, Y: v.X}
+				softLine([]rl.Vector2{rl.Vector2Add(back, side), q, rl.Vector2Subtract(back, side)}, 1.5*d.s, col, nil)
+			}
+		}
+	}
+	all := tripsOf(d.curr.Units)
+	for i := range all {
+		t := &all[i]
+		line(t.mid, d.curr.Units[t.ships[0]].Left, t.to, rl.Fade(tripInk(t.owner), 0.9))
+	}
+	for i := range d.curr.Projectiles {
+		if p := &d.curr.Projectiles[i]; p.To != 0 && p.Body == 0 && p.Left != 0 {
+			line(p.Pos, p.Left, p.To, nukeColor)
 		}
 	}
 }

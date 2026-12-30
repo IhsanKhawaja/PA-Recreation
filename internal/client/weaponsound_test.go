@@ -92,6 +92,8 @@ func TestAudioSnapshot(t *testing.T) {
 	behind.Pos.X = -50
 	fighter := unit(1, "fighter", 100, 1)
 	fighter.WeaponTarget = foe.ID
+	way := unit(1, "orbital_lander", 100, 1)
+	way.Body, way.Bound = 0, 2 // everybody sees it between two planets
 	one := func(us ...protocol.UnitState) protocol.Snapshot { return protocol.Snapshot{Tick: 2, Units: us} }
 	for name, c := range map[string]struct {
 		prev, curr protocol.Snapshot
@@ -101,7 +103,9 @@ func TestAudioSnapshot(t *testing.T) {
 		"factory":              {one(unit(1, "bot_factory", 10, 1)), one(), sfxBlast},
 		"site shot down":       {one(unit(1, "bot_factory", 5, 0.9)), one(), sfxBlast},
 		"site called off":      {one(unit(1, "bot_factory", 90, 0.9)), one(), sfxCount},
-		"lander takes off":     {one(unit(1, "orbital_lander", 100, 1)), one(), sfxCount},
+		"lander takes off":     {one(unit(1, "orbital_lander", 100, 1)), one(way), sfxCount},
+		"it comes out unseen":  {one(way), one(), sfxCount},
+		"lander shot down":     {one(unit(1, "orbital_lander", 100, 1)), one(), sfxBoom},
 		"own lander shot down": {one(own(unit(1, "orbital_lander", 100, 1))), one(), sfxBoom},
 		"extractor upgraded":   {one(unit(1, "metal_extractor", 100, 1), unit(2, "metal_extractor_adv", 90, 0.9)), one(unit(2, "metal_extractor_adv", 100, 1)), sfxCount},
 		"fighter fires":        {one(fighter, foe), one(fighter, foe), sfxGun},

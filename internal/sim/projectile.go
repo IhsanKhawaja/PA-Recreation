@@ -92,6 +92,7 @@ type Projectile struct {
 
 	// A missile for another body (across.go).
 	To    protocol.BodyID // where it is going; 0 = it stays on Body
+	Left  protocol.BodyID // and from where
 	Leg   uint8           // legRise, legSpace, legFall
 	Dest  mathx.Vec3      // the spot, planet-local on To
 	Drift mathx.Vec3      // the motion it takes along from where it was launched, as units in transit do
@@ -124,7 +125,7 @@ func (p *Projectile) hashInto(u64 func(uint64), f64 func(float64), vec func(math
 	}
 	u64(uint64(uint32(p.Doom)))
 	if p.To != 0 {
-		u64(uint64(p.To)<<8 | uint64(p.Leg))
+		u64(uint64(p.Left)<<32 | uint64(p.To)<<8 | uint64(p.Leg))
 		vec(p.Dest)
 		vec(p.Drift)
 	}

@@ -3,7 +3,6 @@ package client
 import (
 	"cmp"
 	"math"
-	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -254,23 +253,12 @@ func upgradedOver(u *protocol.UnitState, now []protocol.UnitState, catalog map[p
 }
 
 // leftWhole reports whether u, gone from now, went in one piece: an upgrade took
-// its place, or somebody else's lander took off to another planet, or their unit
+// its place, or somebody else's ship came out over a planet where nobody looks, or their unit
 // went through their teleporter or aboard their transport, where it is out of sight (one's own stay in the
 // snapshot).
 func leftWhole(u *protocol.UnitState, now []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
-	return u.Owner != localPlayer && u.Built >= 1 && catalog[u.Def].CanTransfer && u.Health > 0.5*u.MaxHealth || upgradedOver(u, now, catalog) || wentThrough(u, now, catalog) || liftedOff(u, now, catalog)
+	return travels(u) || upgradedOver(u, now, catalog) || wentThrough(u, now, catalog) || liftedOff(u, now, catalog)
 }
-
-// underFire reports whether a satellite had somebody's shot close to it when it
-// was last seen: then it didn't leave, it was shot down.
-func underFire(u *protocol.UnitState, shots []protocol.ProjectileState) bool {
-	return u.Layer == protocol.LayerOrbital && slices.ContainsFunc(shots, func(p protocol.ProjectileState) bool {
-		return p.Owner != u.Owner && p.Body == u.Body && p.Pos.Dist(u.Pos) < underFireDist
-	})
-}
-
-// underFireDist is what the fastest shot flies in two ticks, about.
-const underFireDist = 50
 
 // spawnEffectsSeen is spawnEffects under fog of war (G7): a unit or
 // projectile that vanished where hidden(body, pos, owner) is true may just
@@ -286,7 +274,7 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 		shotAt = func(p *protocol.ProjectileState) mathx.Vec3 { return p.Pos }
 	}
 	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) && !underFire(&u, prev.Projectiles) {
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) {
 			return
 		}
 		r, blast := radiusOf(catalog, u.Def), catalog[u.Def].BlastRadius

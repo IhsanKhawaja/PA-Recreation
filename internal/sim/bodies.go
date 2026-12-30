@@ -165,7 +165,24 @@ func newSatellite(cfg Config, id protocol.BodyID) *Body {
 // sun at the origin); others integrate their velocity. A designed planet can
 // circle one with a higher ID, so parents are placed first, whatever theirs.
 func (w *World) updateBodies(integrate bool) {
+	places := w.placeBodies(nil, w.tick, integrate)
+	for i, b := range w.Bodies {
+		b.Pos, b.Vel = places[i].pos, places[i].vel
+	}
+}
+
+// bodyPlace is where a body is, and how fast it moves.
+type bodyPlace struct{ pos, vel mathx.Vec3 }
+
+// placeBodies appends where every body is at a tick to dst. One without an orbit is where
+// it is now, or a tick further on.
+func (w *World) placeBodies(dst []bodyPlace, tick uint64, integrate bool) []bodyPlace {
 	var done [MaxBodies + 1]bool // by place in w.Bodies
+	from := len(dst)
+	for _, b := range w.Bodies {
+		dst = append(dst, bodyPlace{b.Pos, b.Vel})
+	}
+	at := dst[from:]
 	var place func(i int)
 	place = func(i int) {
 		if done[i] {
@@ -175,21 +192,22 @@ func (w *World) updateBodies(integrate bool) {
 		b := w.Bodies[i]
 		if b.Orbit == nil {
 			if integrate {
-				b.Pos = b.Pos.Add(b.Vel.Scale(TickDT))
+				at[i].pos = b.Pos.Add(b.Vel.Scale(TickDT))
 			}
 			return
 		}
-		pos, vel := b.Orbit.At(w.tick)
+		pos, vel := b.Orbit.At(tick)
 		for j, p := range w.Bodies {
 			if p.ID == b.Orbit.Parent {
 				place(j)
-				pos, vel = pos.Add(p.Pos), vel.Add(p.Vel)
+				pos, vel = pos.Add(at[j].pos), vel.Add(at[j].vel)
 				break
 			}
 		}
-		b.Pos, b.Vel = pos, vel
+		at[i] = bodyPlace{pos, vel}
 	}
 	for i := range w.Bodies {
 		place(i)
 	}
+	return dst
 }

@@ -251,11 +251,13 @@ type App struct {
 	unitR      *unitRenderer
 	icons      *iconSet     // cached 3D model renders, one per def: tooltips only (selectionpaneldraw.go, U4)
 	overlay    overlayBatch // icons and health bars over the units (overlaybatch.go)
+	trips      tripPaint    // tripsdraw.go
 	stratIcons *stratIcons  // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
 	iconMode   bool         // I1: zoomed out far enough that units draw as icons
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
 	overAt     uint64       // the tick it was decided at, 0 while it goes on
+	outAt      uint64       // the tick the local player was out at, or the match was won: 0 before
 	marks      bookmarks    // unit groups and camera spots (bookmarks.go)
 	decals     markWork     // what is painted on the ground for the selection (marks.go)
 	mini       miniMap      // the map in the corner (minimap.go)
@@ -903,6 +905,7 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 
+	a.drawTrips(alpha)        // tripsdraw.go: what flies between the planets
 	a.drawInfo()              // hudraw.go
 	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawLandingTimes(alpha) // nuke.go

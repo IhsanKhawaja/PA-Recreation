@@ -34,12 +34,12 @@ func willCarry(u *protocol.UnitState, queued bool) bool {
 	return u.Cargo != 0
 }
 
-// transports returns the selected finished transports on body that carry
+// transports returns the selected finished transports on body, or on their way there, that carry
 // something (loaded) or nothing, after their orders so far if queued.
 func transports(sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, body protocol.BodyID, loaded, queued bool) selection {
 	var out selection
 	forSelected(sel, units, func(u *protocol.UnitState) {
-		if catalog[u.Def].Carries > 0 && u.Built >= 1 && u.Body == body && body != 0 && willCarry(u, queued) == loaded {
+		if catalog[u.Def].Carries > 0 && u.Built >= 1 && headed(u, queued) == body && body != 0 && (loaded || u.Body == body) && willCarry(u, queued) == loaded {
 			out = append(out, u.ID)
 		}
 	})
