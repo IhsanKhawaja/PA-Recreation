@@ -1694,11 +1694,11 @@ var worldbreaker = cat(
 		cyl(colDark, v(0, 0, 0), 1.08, 0.15),
 		cyl(colTeamDark, v(0, 0.15, 0), 0.92, 0.12),
 		cyl(colGrey, v(0, 0.27, 0), 0.52, 0.14),
-		cyl(colBuild, v(0, 0.41, 0), 0.34, 0.015),
+		cyl(colGlow, v(0, 0.41, 0), 0.34, 0.015),
 		cyl(colTeamDark, v(0, 1.68, 0), 0.5, 0.24),
 		cyl(colGrey, v(0, 1.92, 0), 0.24, 0.12),
-		cyl(colDark, v(0, 2.04, 0), 0.03, 0.42),
-		ballR(colBuild, v(0, 2.47, 0), 0.04),
+		cyl(colDark, v(0, 2.04, 0), 0.03, 0.3),
+		ballR(colGlow, v(0, 2.35, 0), 0.04),
 	},
 	around(6, 30, func(yaw, s, c float64) modelPart {
 		return box(colTeam, v(0.83*s, 0.7, 0.83*c), v(0.2, 1.1, 0.22)).rotated(-7, yaw, 0)
@@ -1714,7 +1714,7 @@ var worldbreaker = cat(
 		cone(colDark, v(0, 0.95, 0), 0.18, 0.44).rotated(180, 0, 0),
 		cyl(colTeam, v(0, 0.95, 0), 0.19, 0.42),
 		cone(colGrey, v(0, 1.37, 0), 0.18, 0.4),
-		cyl(colBuild, v(0, 0.94, 0), 0.196, 0.03),
+		cyl(colGlow, v(0, 0.94, 0), 0.196, 0.03),
 	),
 	in(grpRotor,
 		cyl(colGrey, v(0, 0.91, 0), 0.5, 0.06),

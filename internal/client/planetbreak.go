@@ -82,6 +82,9 @@ func (a *App) followBreaks(frame, alpha float64) {
 			continue
 		}
 		x := a.breakingOf(b.ID)
+		if x.ends == 0 && a.curr.Tick-(b.Ends-bombSeconds*breakTicks) < breakTicks {
+			a.play(sfxQuake, a.nearBreak(b.ID))
+		}
 		x.ends = b.Ends
 		if !b.Gone(a.curr.Tick) {
 			continue
@@ -112,8 +115,17 @@ func (a *App) followBreaks(frame, alpha float64) {
 	a.jolt = a.shake(alpha)
 }
 
+// nearBreak is how loud the end of body id is: everybody hears it, those who are there most.
+func (a *App) nearBreak(id protocol.BodyID) float64 {
+	if a.focus == id {
+		return 1
+	}
+	return 0.4
+}
+
 // burst lets off what comes with the break.
 func (a *App) burst(b *brokenBody) {
+	a.play(sfxWorldEnd, a.nearBreak(b.id))
 	if a.lookOn() {
 		a.look.fx.burstPuffs(b)
 	}

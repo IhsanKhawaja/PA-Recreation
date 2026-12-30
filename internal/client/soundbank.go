@@ -44,7 +44,9 @@ const (
 	sfxNuke
 	sfxFarFire // guns and blasts from far away: only their rumble arrives
 	sfxFarBoom
-	sfxGate // a unit going through a teleporter
+	sfxGate     // a unit going through a teleporter
+	sfxQuake    // a planet splits (planetbreak.go),
+	sfxWorldEnd // and breaks apart
 	sfxCount
 )
 
@@ -88,6 +90,9 @@ var soundSpecs = [sfxCount]soundSpec{
 	sfxFarFire: {"farfire", 5, 2, 3, 0.12, 0},
 	sfxFarBoom: {"farboom", 5, 2, 1.2, 0.12, 0},
 	sfxGate:    {"gate", 2, 1, 1, 0.05, 0},
+
+	sfxQuake:    {"quake", 1, 1, 0.2, 0, 0},
+	sfxWorldEnd: {"worldend", 1, 1, 0.2, 0, 0},
 }
 
 // takeFile is the file of a sound's take (from 0).

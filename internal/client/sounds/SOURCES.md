@@ -145,6 +145,8 @@ Each take is one file here, `<name>.ogg`, made from these recordings:
 | `blast7` | 1, 42 |
 | `nuke1` | 28, 18, 40 |
 | `nuke2` | 12, 40 |
+| `quake1` | 18, 28, 17, 14, 4 |
+| `worldend1` | 28, 18, 40, 12 |
 | `farfire1` | 8 |
 | `farfire2` | 10 |
 | `farfire3` | 34 |
