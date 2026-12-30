@@ -12,8 +12,9 @@ import (
 )
 
 var (
-	tripsFlag = flag.Int("demo-trips", 0, "with -ai=false: this many of player 1's ships fly to the moon after 2 s, and a third as many of the enemy's come from there")
+	tripsFlag = flag.Int("demo-trips", 0, "with -ai=false: this many of player 1's ships fly to the moon, and a third as many of the enemy's come from there")
 	tripsSide = flag.Float64("demo-trips-side", 1.1, "with -demo-trips: how far around the planet from the moon they start, radians")
+	tripsWait = flag.Float64("demo-trips-wait", 2, "with -demo-trips: seconds until they leave")
 	tripsBody = flag.Int("demo-trips-to", int(sim.MoonID), "with -demo-trips: the body they fly to")
 )
 
@@ -25,7 +26,7 @@ type trips struct {
 }
 
 func (t *trips) Step(cmds []protocol.Command) {
-	if t.tick++; t.tick == 2*sim.TickRate {
+	if t.tick++; t.tick == int(*tripsWait*sim.TickRate) {
 		cmds = append(cmds, t.orders...)
 	}
 	t.Sim.Step(cmds)

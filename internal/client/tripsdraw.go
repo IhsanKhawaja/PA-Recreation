@@ -19,6 +19,7 @@ const (
 	tripIconCrowd = 12.0 // when there are many
 	tripCrowd     = 40   // ships that are many
 	tripLine      = 1.5  // design pixels, of its line
+	tripApart     = 12.0 // design pixels, between two ships that get a line each
 	tripStreak    = 0.45 // seconds of its flight that a ship's tail is long, from far away
 )
 
@@ -123,13 +124,20 @@ func (a *App) drawTrips(alpha float64) {
 	for i := range all {
 		t := &all[i]
 		col := tripInk(t.owner)
-		strong := float32(1)
-		if len(t.ships) > tripLines {
-			strong = 0.6
+		// One line where they are one spot on the screen, more for those that are apart.
+		most, strong := tripLines, float32(1)
+		mid, _ := spot(a.units[t.ships[0]].center)
+		apart := 0.0
+		for k := 0; k < len(t.ships); k += max(1, len(t.ships)/tripProbe) {
+			p, _ := spot(a.units[t.ships[k]].center)
+			apart = math.Max(apart, float64(rl.Vector2Distance(p, mid)))
+		}
+		if most = min(most, 1+int(apart/px(tripApart))); len(t.ships) > most {
+			strong = 0.75
 		}
 		for k, j := range t.ships {
 			v := &a.units[j]
-			if lined(k, len(t.ships)) {
+			if lined(k, len(t.ships), most) {
 				ahead(v.center, v.state.Forward, v.state.BoundAt, t.to, col, strong)
 			}
 			if far { // near by, its engines are drawn (voyage)
@@ -167,6 +175,7 @@ func (a *App) drawTrips(alpha float64) {
 		}
 		b.add(u)
 	}
+	drawn := map[[2]int32]bool{} // places that have an icon
 	tall := float64(rl.GetScreenHeight())
 	for i := range all {
 		t := &all[i]
@@ -174,11 +183,19 @@ func (a *App) drawTrips(alpha float64) {
 		if len(t.ships) > tripCrowd {
 			size = float32(px(tripIconCrowd))
 		}
+		clear(drawn)
 		for _, j := range t.ships {
 			v := &a.units[j]
 			hover := j == a.hoverUnit
 			if !far && (!icons && !modelTooSmall(modelPx(v.radius, v.center.Dist(cam.Pos), tall, float64(camera.Fovy)), float64(size))) && !hover {
 				continue
+			}
+			if p, _ := spot(v.center); !hover { // one of those that would cover each other
+				at := [2]int32{int32(math.Floor(float64(p.X / size * 1.6))), int32(math.Floor(float64(p.Y / size * 1.6)))}
+				if drawn[at] {
+					continue
+				}
+				drawn[at] = true
 			}
 			icon(v.state.Def, t.owner, v.center, size, hover || (far || icons) && a.selected(v.state.ID))
 		}
@@ -245,9 +262,12 @@ func (a *App) drawTripTexts(all []trip, alpha float64, spot func(mathx.Vec3) (rl
 			}
 			text := tripText(t, &a.curr, a.catalog, a.cfg.TickRate)
 			wide := float64(measureText(text, size))
-			x, y := float64(p.X)+px(18), float64(p.Y)-float64(size)/2
-			if q, _ := spot(a.units[lead].center.Add(a.units[lead].state.Forward.Scale(20))); q.X > p.X { // behind it, off its line
-				x = float64(p.X) - px(18) - wide
+			x, y := float64(p.X)-wide/2, float64(p.Y)+px(14)
+			switch q, _ := spot(a.units[lead].center.Add(a.units[lead].state.Forward.Scale(20))); { // off its line
+			case math.Abs(float64(q.Y-p.Y)) > math.Abs(float64(q.X-p.X)):
+				x, y = float64(p.X)+px(18), float64(p.Y)-float64(size)/2
+			case q.Y > p.Y:
+				y = float64(p.Y) - px(14) - float64(size)
 			}
 			box := screenRect{Min: screenPt{x - 4, y - 2}, Max: screenPt{x + wide + 4, y + float64(size) + 2}}
 			free := true

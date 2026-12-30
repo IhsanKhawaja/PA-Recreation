@@ -26,6 +26,7 @@ type trip struct {
 
 const (
 	tripReach = 420.0 // ships within this of another belong together
+	tripMerge = 900.0 // and so do two crowds with their middles so close
 	tripProbe = 12    // ... of one of about this many of a trip's
 	tripLines = 9     // a trip's ships that get a line of their own
 )
@@ -59,14 +60,25 @@ func tripsOf(units []protocol.UnitState) (out []trip) {
 		t.eta = max(t.eta, u.Eta)
 		t.mid = t.mid.Add(u.Pos)
 	}
+	middle := func(t *trip) mathx.Vec3 { return t.mid.Scale(1 / float64(len(t.ships))) }
+	for i := 0; i < len(out); i++ { // a fleet that left from all around its planet is one, too
+		for j := len(out) - 1; j > i; j-- {
+			a, b := &out[i], &out[j]
+			if a.owner != b.owner || a.to != b.to || middle(a).Dist(middle(b)) > tripMerge {
+				continue
+			}
+			a.ships, a.eta, a.mid = append(a.ships, b.ships...), max(a.eta, b.eta), a.mid.Add(b.mid)
+			out = slices.Delete(out, j, j+1)
+		}
+	}
 	for i := range out {
-		out[i].mid = out[i].mid.Scale(1 / float64(len(out[i].ships)))
+		out[i].mid = middle(&out[i])
 	}
 	return out
 }
 
-// lined is which of n ships get a line: all of a few, and some all over a crowd.
-func lined(k, n int) bool { return n <= tripLines || k%((n+tripLines-1)/tripLines) == 0 }
+// lined is which of n ships get one of most lines: all of a few, and some all over a crowd.
+func lined(k, n, most int) bool { return n <= most || k%((n+most-1)/most) == 0 }
 
 // tripText is what stands beside a trip: "5 ships to moon 2, 14 s".
 func tripText(t *trip, s *protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, rate int) string {
