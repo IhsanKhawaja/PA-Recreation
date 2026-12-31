@@ -254,6 +254,15 @@ type Weapon struct {
 	Arc     float64
 	Scatter float64
 
+	// Homing is how fast a shot at an aircraft turns after it, in radians per second
+	// (sim/homing.go); 0 = it flies where it was aimed. Shots at anything else always do.
+	Homing float64
+
+	// Fuse makes the shots flak: one that passes its target within Fuse of its hit
+	// sphere goes off there, with its Splash, and so does one that gets to where it
+	// was aimed.
+	Fuse float64
+
 	// Torpedo marks a weapon that runs along the surface of the water, until it
 	// hits something or land. Only torpedoes hit submarines (Def.Sub), and Deep
 	// weapons, whose splash reaches down there: nukes and death explosions.
@@ -572,7 +581,7 @@ var All = []Def{
 		Weapon:     Weapon{Damage: 80, Range: 100, Reload: 0.5, ProjectileSpeed: 160, TargetLayers: surface, Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
 		Special: Weapon{Damage: 700, Range: 100, Reload: 4, ProjectileSpeed: 100, TargetLayers: anyLayer, Splash: 700, SplashRadius: 20, SplashFull: 5, EnergyPerShot: 10000,
 			Muzzle: Muzzle{Height: 6.75, Forward: 6.75, Side: 7}},
-		Second: Weapon{Damage: 200, Range: 150, Reload: 0.5, ProjectileSpeed: 260, TargetLayers: airOnly, Splash: 10, SplashRadius: 1.5, SplashFull: 0.75,
+		Second: Weapon{Damage: 200, Range: 150, Reload: 0.5, ProjectileSpeed: 150, Homing: 360 * deg, TargetLayers: airOnly, Splash: 10, SplashRadius: 1.5, SplashFull: 0.75,
 			Muzzle: Muzzle{Height: 15.5, Side: 6.5}},
 		Blast:        Blast{Damage: 3000, Radius: 130},
 		SightRange:   130, // 1.3 × range: how far it engages (ASKS: sight ranges)
@@ -626,7 +635,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder, Hotkey: "g",
 		Radius: 6, MaxHealth: 1000, Cost: cost(225, 0),
 		Turreted:   true,
-		Weapon:     Weapon{Damage: 50, Range: 150, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 6.3, Forward: 7.5, Raised: 30 * deg}},
+		Weapon:     Weapon{Damage: 50, Range: 150, Reload: 0.5, ProjectileSpeed: 200, Homing: 720 * deg, TargetLayers: airOnly, Muzzle: Muzzle{Height: 6.3, Forward: 7.5, Raised: 30 * deg}},
 		SightRange: 195,
 	},
 	// Radar = PA T1 Radar (200 m, 500 HP, radar 450, 150 energy/s).
@@ -716,7 +725,7 @@ var All = []Def{
 		Chassis: protocol.ChassisCylinder,
 		Radius:  8, MaxHealth: 2000, Cost: cost(900, 0),
 		Turreted: true,
-		Weapon: Weapon{Damage: 160, Range: 120, Reload: 0.85, ProjectileSpeed: 400, TargetLayers: airOnly, Splash: 160, SplashRadius: 20, SplashFull: 5,
+		Weapon: Weapon{Damage: 160, Range: 120, Reload: 0.85, ProjectileSpeed: 400, Homing: 3600 * deg, Fuse: 5, TargetLayers: airOnly, Splash: 160, SplashRadius: 20, SplashFull: 5,
 			Muzzle: Muzzle{Height: 13.4, Forward: 8, Side: 3, Raised: 30 * deg}},
 		SightRange:   156,
 		VisionRadius: 155,
@@ -804,7 +813,7 @@ var All = []Def{
 		Chassis: protocol.ChassisBox, Hotkey: "r",
 		Radius: 5, MaxHealth: 160, Speed: 10, TurnRate: turnHalf, Accel: 12.5, Brake: 25, TurnAccel: 12, ArriveDist: arriveStd, Cost: cost(150, 0),
 		Turreted:     true,
-		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 250, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25, Raised: 28 * deg}},
+		Weapon:       Weapon{Damage: 30, Range: 130, Reload: 0.5, ProjectileSpeed: 200, Homing: 720 * deg, TargetLayers: airOnly, Muzzle: Muzzle{Height: 3.6, Pivot: -1.75, Forward: 5.25, Raised: 28 * deg}},
 		SightRange:   167,
 		VisionRadius: 100,
 	},
@@ -970,7 +979,7 @@ var All = []Def{
 		Chassis: protocol.ChassisFlatBox, Hotkey: "r",
 		Radius: 7, MaxHealth: 750, Speed: 12, TurnRate: turnSixth, Accel: 6, Brake: 8, TurnAccel: 1, ArriveDist: arriveStd, Cost: cost(450, 0),
 		Turreted:     true,
-		Weapon:       Weapon{Damage: 100, Range: 130, Reload: 1, ProjectileSpeed: 220, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 2.7, Pivot: 3.15, Forward: 3.85}},
+		Weapon:       Weapon{Damage: 100, Range: 130, Reload: 1, ProjectileSpeed: 220, Homing: 720 * deg, TargetLayers: anyLayer, Muzzle: Muzzle{Height: 2.7, Pivot: 3.15, Forward: 3.85}},
 		Second:       Weapon{Damage: 200, Range: 150, Reload: 2.5, ProjectileSpeed: 50, Torpedo: true, TargetLayers: navalOnly},
 		SightRange:   169,
 		VisionRadius: 180,
@@ -994,14 +1003,15 @@ var All = []Def{
 		VisionRadius: 100,
 	},
 	// Stingray: its big missile (1000 every 4 s, 260 away) hits everything up
-	// to orbit, and it carries a radar. Its second, anti-air missile rack is
-	// left out: one weapon a unit.
+	// to orbit, and it carries a radar. Its rack of anti-air missiles fires four a
+	// second by itself; its few missiles against what is in orbit are left out.
 	{
 		ID: NavalMissile, Name: "Tempest", Advanced: true, Kind: unit, Layer: naval,
 		Chassis: protocol.ChassisFlatBox, Hotkey: "m",
 		Radius: 13, MaxHealth: 3000, Speed: 11, TurnRate: turnEighth, Accel: 3.7, Brake: 4.4, TurnAccel: 0.5, ArriveDist: arriveStd, Cost: cost(3200, 0),
 		Turreted:    true,
 		Weapon:      Weapon{Damage: 1000, Range: 260, Reload: 4, ProjectileSpeed: 260, TargetLayers: anyLayer | orbitalOnly, Muzzle: Muzzle{Height: 11.4, Pivot: 5.45, Forward: 7, Side: 2, Raised: 26 * deg}},
+		Second:      Weapon{Damage: 200, Range: 150, Reload: 0.25, ProjectileSpeed: 250, Homing: 360 * deg, TargetLayers: airOnly, Splash: 10, SplashRadius: 1.5, SplashFull: 0.75, Muzzle: Muzzle{Height: 11}},
 		SightRange:  338,
 		RadarRadius: 350, VisionRadius: 250,
 	},
@@ -1032,7 +1042,7 @@ var All = []Def{
 		ID: BotAA, Name: "Needler", Kind: unit, Layer: land,
 		Chassis: protocol.ChassisSphere, Hotkey: "v",
 		Radius: 3.5, MaxHealth: 55, Speed: 18, TurnRate: turnStd, Accel: 72, ArriveDist: arriveStd, Cost: cost(110, 0),
-		Weapon:       Weapon{Damage: 30, Range: 75, Reload: 1.9, ProjectileSpeed: 260, TargetLayers: airOnly, Burst: 2, BurstGap: 0.1, Muzzle: Muzzle{Height: 6.4, Forward: 1.85, Side: 1.9, Raised: 42 * deg}},
+		Weapon:       Weapon{Damage: 30, Range: 75, Reload: 1.9, ProjectileSpeed: 120, Homing: 3600 * deg, TargetLayers: airOnly, Burst: 2, BurstGap: 0.1, Muzzle: Muzzle{Height: 6.4, Forward: 1.85, Side: 1.9, Raised: 42 * deg}},
 		SightRange:   98,
 		VisionRadius: 100,
 	},
@@ -1414,7 +1424,7 @@ var All = []Def{
 		Chassis: protocol.ChassisBox, Hotkey: "z",
 		Radius: 6, MaxHealth: 400, Speed: 10, TurnRate: turnSixth, Accel: 12.5, Brake: 25, TurnAccel: 2.5, ArriveDist: arriveStd, Cost: cost(750, 0),
 		Turreted: true,
-		Weapon: Weapon{Damage: 15, Range: 100, Reload: 0.7, Burst: 4, BurstGap: 0.1, ProjectileSpeed: 250, TargetLayers: airOnly, Splash: 10, SplashRadius: 80, SplashFull: 40,
+		Weapon: Weapon{Damage: 15, Range: 100, Reload: 0.7, Burst: 4, BurstGap: 0.1, ProjectileSpeed: 250, Fuse: 40, TargetLayers: airOnly, Splash: 10, SplashRadius: 80, SplashFull: 40,
 			Muzzle: Muzzle{Height: 7.5, Forward: 3, Side: 1, Raised: 52 * deg}},
 		SightRange:   130,
 		VisionRadius: 100,
@@ -1743,7 +1753,7 @@ func Info(d *Def) protocol.DefInfo {
 		WeaponDPS: d.Weapon.DPS(), WeaponRange: d.Weapon.Range, TargetLayers: d.Weapon.TargetLayers,
 		SpecialRange: d.Special.Range, SpecialEnergy: d.Special.EnergyPerShot, BlastRadius: d.Blast.Radius,
 		RadarRadius: d.RadarRadius, JamRadius: d.JamRadius, EnergyUse: d.EnergyUse,
-		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot,
+		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot, WeaponHomes: d.Weapon.Homing > 0,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
 		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept, Interplanetary: d.Interplanetary,
 		Production: d.Production, Storage: d.Storage, Breaks: d.Breaks, Announced: d.Announced,
@@ -1978,6 +1988,12 @@ func checkStats(d *Def, w *Weapon) error {
 	}
 	if w.Arc < 0 || w.Scatter < 0 || (w.Arc > 0 || w.Scatter > 0) && w.ProjectileSpeed == 0 {
 		return fmt.Errorf("%s: arc %v and scatter %v need a projectile", d.ID, w.Arc, w.Scatter)
+	}
+	if w.Homing < 0 || w.Homing > 0 && (w.ProjectileSpeed <= 0 || w.Arc > 0 || w.Torpedo || w.Stomp || w.Throws != "" || !w.TargetLayers.Has(protocol.LayerAir)) {
+		return fmt.Errorf("%s: only shots that fly at aircraft home in (%v)", d.ID, w.Homing)
+	}
+	if w.Fuse < 0 || w.Fuse > 0 && (w.ProjectileSpeed <= 0 || w.Fuse >= w.SplashRadius) {
+		return fmt.Errorf("%s: a fuse of %v needs a shell whose splash of %v reaches farther", d.ID, w.Fuse, w.SplashRadius)
 	}
 	if w.Burst < 0 || (w.Burst > 1) != (w.BurstGap > 0) {
 		return fmt.Errorf("%s: a burst of %d needs a gap, single shots have none (got %v)", d.ID, w.Burst, w.BurstGap)

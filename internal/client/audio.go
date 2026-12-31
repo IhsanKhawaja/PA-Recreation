@@ -329,11 +329,9 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 	}
 	for _, p := range curr.Projectiles {
 		if p.ID > maxPrev && p.Body == a.focus {
-			style := a.styleOf(p.From)
+			style := a.styleOfShot(&p)
 			if isNuke(&p, a.catalog) {
 				style.style = shotNuke
-			} else if p.Second {
-				style.style, style.power = secondStyle(a.catalog[p.From]), 1
 			}
 			id, gain := fireSound(style, p.Special)
 			hear(id, gain, p.Body, p.Pos)

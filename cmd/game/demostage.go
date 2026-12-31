@@ -94,7 +94,7 @@ type scene struct {
 }
 
 // stages are the scenes; each one plays up to the moment worth seeing.
-var stages = slices.Concat(groundScenes, sightScenes, breakScenes, launchScenes, []scene{
+var stages = slices.Concat(groundScenes, sightScenes, breakScenes, launchScenes, airScenes, []scene{
 	// A close look at the defs named by -demo-parade, side by side.
 	{"parade", parade},
 	{"launch", launchScene}, // demorocket.go

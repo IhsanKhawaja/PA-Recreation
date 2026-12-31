@@ -12,7 +12,10 @@ delete the row. Agents: add a row whenever you guess a number.
 | Bomb range, Anvil | 50 | PA's bombers drop from range 10; ours lets go earlier on its pass | same |
 | Splash falloff, all weapons | a straight line from full to zero | palobby lists the two radii, not the curve between them | In game |
 | Firecracker | full damage within 10, goes for enemies within 50, sees 50 | PA lists only the splash radius (15) and a vision of 25 | https://palobby.com/units/unit/bot_bomb |
-| Missile speed, Needler, Tempest and Ballista | 260 | PA's missiles home in, ours fly straight, so they have to be quicker (PA: 120) | In game |
+| Missile speed, Tempest's big one and Ballista | 260 | PA's missiles home in, these fly straight, so they have to be quicker (PA: 120) | In game |
+| Flak | the Flak Cannon's shell flies at 400, turns after its target and bursts at it; the Thresher's flies at 250 and bursts where it was closest, if within 40 | PA's Flak Cannon hits at once, a beam with splash. The Thresher's shell (100) grows a ball of damage around itself, whose rules nobody wrote down | https://palobby.com/units/unit/air_defense_adv, https://palobby.com/units/unit/tank_flak |
+| Sentinel against aircraft | its one gun, 100 a second, sends homing missiles at them | PA's has a gun for the surface (75 a second) and a rack against aircraft (62.5, range 120); ours has one place for a second weapon, and that is its torpedoes | https://palobby.com/units/unit/frigate |
+| Tempest's missile rack | flies at 250 from the start | PA's speeds up from 25 to 250 | https://palobby.com/units/unit/missile_ship |
 | Metal clusters with 3 or 4 players | 3 per player | PA scatters far more metal than we do; three is the fewest that gave fair starts on all 40 seeds | In game |
 | Time a teleporter needs per unit | half a tick per unit of its radius (Bulwark 0.15 s) | PA lists none, and a forum post guesses one unit a second; ours is faster so that a big army gets through | In game |
 | Energy to reclaim, all builders | the same per metal as building | Forum posts say reclaiming costs energy like building, without a number | In game |
