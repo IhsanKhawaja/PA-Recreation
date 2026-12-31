@@ -12,6 +12,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // Matches with other people (NET-3).
@@ -55,6 +56,7 @@ func withSlots(cfg sim.Config, st client.GameSetup, players []netplay.Player) si
 		}
 	}
 	cfg.Teams = client.Together(cfg.Teams)
+	cfg.Without(len(players), defs.Barred(st.Limit))
 	return cfg
 }
 
@@ -140,7 +142,7 @@ func setupOnline(cfg *client.Config) {
 	}
 	cfg.OnlineGame = func(c *netplay.Client, begin netplay.Start, st client.GameSetup) (client.OnlineSim, []protocol.TerrainData) {
 		m := netmatch.New(c, begin, withSlots(onlineConfig(st), st, begin.Players), nil)
-		g := onlineGame{fogView{m, m, m.You, new(bool)}, m, nil}
+		g := onlineGame{fogView{m, m, m.You, new(bool), m.World.CatalogFor(m.You)}, m, nil}
 		if *onlineAuto && m.You != 0 {
 			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}
 			for _, td := range m.Terrain[1:] {

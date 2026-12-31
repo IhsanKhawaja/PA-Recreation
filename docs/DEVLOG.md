@@ -2460,16 +2460,37 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Clip:** `game -demo-stage airraid`; picture: `docs/screenshots/anti-air.jpg`
 - **How I steered / corrected the agent:** Ihsan: "anti air feels really weak since we added prediction to all units. either make anti air have slight homing or flak so it can better deal with bombers."
 
-## 2026-12-31 12:45 — Coming back to an online match, and watching one
+## 2026-12-31 16:00 — A match without titans, missiles or satellites
+- **Session/branch:** client/unit-limits (cloud thread)
+- **What was built:** A second list beside the rules, in the setup and the lobby: all units, no titans, no missiles, "conventional" (neither), no orbit, basic units, land and sea. What is left out is in nobody's menus, and the computers plan without it.
+- **Titans:** its lobby has a list of every single unit to leave out. Seven choices that make a different game each fit on one line and need no explaining; a full list can come when somebody misses it.
+- **Measured:** 36 computer matches, six for each choice: all end, after 14 to 16 minutes on average.
+- **Pictures:** `docs/screenshots/unit-limits.jpg` (`-demo-menu setup-units`)
+
+## 2026-12-31 17:00 — Jumping in a match one watches
+- **Session/branch:** client/replay-jump (cloud thread)
+- **What was built:** The bar of a match being watched has a line for its length. A click on it goes to that time, forward or back. A match is kept as its orders, so it is played up to there unseen, on another core: about two seconds for the first four minutes of a small match on the cloud computer. The line shows how far it is, and the camera stays where it was.
+- **Titans:** a bar to jump back and forth in its recordings too; it keeps whole states of the match, ours plays them again.
+- **What can be better:** far back in a long match with thousands of units it takes a while. Keeping a state every few minutes would need a copy of the whole world.
+- **Pictures:** `docs/screenshots/replay-jump.jpg` (`-demo-menu watch`)
+
+## 2026-12-31 18:00 — A camera that goes along
+- **Session/branch:** client/follow-camera (cloud thread)
+- **What was built:** The apostrophe key with units selected: the camera flies to them and stays over their middle while they move, for as many as are left. Height, tilt and turn stay the player's, zooming too. The key again ends it, and so do the arrows, the middle button, the screen's edge, or going anywhere else.
+- **Titans:** has one since a later update, and I couldn't find out which key; camera keys are never letters here.
+- **Not known:** how it feels with fast aircraft, and whether 0.18 seconds behind is right.
+- **Picture:** docs/screenshots/follow-camera.jpg (`-demo-stage follow-camera -dist 1.35`; two pictures 55 frames apart show the tanks in the middle and other ground under them)
+
+## 2026-12-31 18:30 — Coming back to an online match, and watching one
 - **Session/branch:** net/rejoin (cloud thread, overnight)
-- **What was built:** (1) Whoever loses the connection, or whose game crashes, keeps their place for ten minutes. The army stays and does what it was told. The match waits up to three minutes in all for one player, and anybody can press "Play on now". The game looks for the match by itself; after a crash the main menu has "Rejoin match". It works for the host too, and when another player's computer has become the host meanwhile. (2) Up to three people can watch from the lobby on: whole map, everybody's metal and energy, a chat of their own, no orders. Network version 43.
+- **What was built:** (1) Whoever loses the connection, or whose game crashes, keeps their place for ten minutes. The army stays and does what it was told. The match waits up to three minutes in all for one player, and anybody can press "Play on now". The game looks for the match by itself; after a crash the main menu has "Rejoin match". It works for the host too, and when another player's computer has become the host meanwhile. (2) Up to three people can watch from the lobby on: whole map, everybody's metal and energy, a chat of their own, no orders. Network version 44.
 - **Titans:** a match pauses when somebody drops. In ranked matches they have 180 seconds, elsewhere the army blew up after ten minutes. Orbitfall has one kind of match, so it got both numbers. Its watchers have places beside the players (three on public servers) and a chat that players don't hear. There one can also begin to watch in the middle; here that isn't possible, because nobody would have been asked.
 - **How somebody catches up:** there are no saved states. Every computer keeps the orders of the whole match, whoever is the host sends them, and the match is played again from the start on another core. Whoever still has the match running gets only what they missed.
 - **Numbers (this machine, no drawing):** 17 minutes with eight players take about 20 s, a match between two 0.3 ms a tick. A battle of 1,000 titans is the slow case at 5 ms a tick: 200 s of it took 19 s. Same state on every computer afterwards, each time.
 - **Outsiders:** the code of a match that has begun lets nobody in, not even to watch. It says that a match is under way, and which version it has. Each game proves with a key of its own who it is, so nobody can take somebody else's place.
 - **What went wrong:** a host who loses everybody can't know whether they are gone or it is. In the first version two halves of a match could both play on. Now such a host waits and looks for another one; of two, the one with more of the match keeps it. The last player to leave a match while somebody was still catching up used to end it for them, too. Filming the real game found two more: a host whose computer had slept lost its own player on waking, because the connection inside the game had been silent for too long as well; and a watcher read "DEFEAT, your commander was destroyed".
 - **A review by a fresh agent** found eight more, five of them shown with a test. The worst: somebody with the code could answer in the host's place, pass the question on to the real host and so get an absent player's army. Now both sides sign, for this one connection only. Also: two halves of a match never became one again; after "Play on" a host refused everybody who came back; and when the host crashed and its guests couldn't reach each other, all looked for a host and nobody was one. Each has its test now (`apart_test.go`).
-- **Tried:** 22 tests with pulled cables, crashes, liars and lost hosts; processes with join codes over a relay, with delay and jitter, one of them the host, asleep for 20 s; three copies of the real game on one machine, one of them killed and started again, then the host frozen for a minute.
+- **Tried:** 22 tests with pulled cables, crashes, liars and lost hosts; processes with join codes over a relay, with delay and jitter, the host asleep for 20 s, and 3% of all packets lost; three copies of the real game on one machine, one of them killed and started again, then the host frozen for a minute.
 - **Not known:** between real homes, on a Mac or Windows, a laptop that sleeps, a router that restarts. No person has played it. Who joined by an address instead of a code can't find a new host.
 - **Pictures:** `docs/screenshots/rejoin-waiting.jpg`, `rejoin-menu.jpg`, `watching.jpg`, `watchers-lobby.jpg`
 - **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."

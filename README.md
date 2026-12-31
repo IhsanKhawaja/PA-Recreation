@@ -85,7 +85,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
   a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
-  building on the ground, for any side and for nothing. Then you have 30 seconds to choose where your commander
+  building on the ground, for any side and for nothing. A match can also do without titans, missiles, aircraft or everything in orbit. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
@@ -164,6 +164,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | ` (left of 1, under Esc), or a click on the compass at the small map | Turn the view once so that north is up, over the same place. Nothing holds it there: the camera stays free, over the poles too. The red end of the needle points north |
 | The house above the small map | The same as F1: back to your commander |
 | Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start; it runs on for a moment (Settings > General > Camera glide): right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
+| ' (apostrophe) with units selected | The camera goes along with them, at the height and tilt you have. Again, or moving the camera yourself, ends it; zooming doesn't |
 | Alt + left or right (Option on a Mac), or Alt + middle-drag | Turn the view about its middle |
 | Alt + up or down | Zoom without a wheel |
 | Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera tilts toward the horizon as you zoom in; units far from the camera turn into icons) |
@@ -191,7 +192,7 @@ who can't tell red from green.
 
 **Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
 you leave or lose, and the one you are in every two minutes, in case the computer goes off. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
-it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. At its end there are the same graphs as after playing it,
+it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. A click on the line in its bar goes to that time, forward or back. At its end there are the same graphs as after playing it,
 also where you left it early.
 
 A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few
@@ -356,6 +357,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
 go run ./cmd/simbench -seeds 1-20 -ticks 40000 -styles rusher,balanced -quiet 0,5 # styles, and minutes before the first attack
 go run ./cmd/simbench -players 4 -teams 1122 -seeds 1-10 -ticks 48000 -bounty 0.25 -sudden # with bounties and sudden death
+go run ./cmd/simbench -seeds 1-10 -limit 1           # without titans (2: without missiles, up to 6)
 go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```

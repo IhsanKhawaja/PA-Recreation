@@ -86,6 +86,8 @@ func (a *App) menuKeys() {
 			a.lastAlert()
 		case slices.Equal(acts, []Action{ActNorth}) && !a.pause.open() && !a.menuOn():
 			a.turnNorth()
+		case slices.Equal(acts, []Action{ActFollow}) && !a.pause.open() && !a.menuOn() && !in.del.open():
+			a.followKey()
 		default:
 			rest = append(rest, k)
 		}

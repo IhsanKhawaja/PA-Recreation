@@ -18,6 +18,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/war"
 )
 
@@ -67,6 +68,7 @@ type matchSettings struct {
 	Rates   [MaxSlots]int8  // the same (levels.go)
 	Quiet   int             // when the computers may first attack (styles.go)
 	Rules   int             `json:",omitempty"` // the match's rules (rules.go)
+	Limit   int             `json:",omitempty"` // what nobody can build (defs/limits.go)
 	System  json.RawMessage `json:",omitempty"` // planetspec's own format
 	War     *war.Plan       `json:",omitempty"` // the match of the war it is, never in one with others
 }
@@ -74,7 +76,7 @@ type matchSettings struct {
 // encodeMatch is st for the other players.
 func encodeMatch(st GameSetup) (json.RawMessage, error) {
 	st = st.parsed()
-	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Rates: st.Rates, Quiet: st.Attack, Rules: st.Rules, War: st.War}
+	m := matchSettings{Seed: st.Seed, Size: st.Size, Planets: st.Planets, Metal: st.Metal, New: st.New && !st.Designed, Teams: st.Teams, Cards: st.TeamCount, Levels: st.Levels, Styles: st.Styles, Rates: st.Rates, Quiet: st.Attack, Rules: st.Rules, Limit: st.Limit, War: st.War}
 	if s := st.System(); s != nil {
 		b, err := s.Encode()
 		if err != nil {
@@ -94,7 +96,7 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 	}
 	if m.Size < 0 || m.Size >= len(SizeNames) || m.Planets < 1 || m.Planets > MaxPlanets || m.Metal < 0 || m.Metal >= len(StartMetals()) ||
 		slices.Max(m.Teams[:]) > maxTeams || m.Cards < 0 || m.Cards > maxTeams || m.New && len(m.System) == 0 || int(slices.Max(m.Levels[:])) >= len(aiLevels) ||
-		int(slices.Max(m.Styles[:])) >= len(aiStyles) || slices.Min(m.Rates[:]) < lowRate || slices.Max(m.Rates[:]) > highRate || m.Quiet < 0 || m.Quiet >= len(attackChoices) || m.Rules < 0 || m.Rules >= len(matchRules) {
+		int(slices.Max(m.Styles[:])) >= len(aiStyles) || slices.Min(m.Rates[:]) < lowRate || slices.Max(m.Rates[:]) > highRate || m.Quiet < 0 || m.Quiet >= len(attackChoices) || m.Rules < 0 || m.Rules >= len(matchRules) || m.Limit < 0 || m.Limit >= len(defs.Limits) {
 		return GameSetup{}, errors.New("a match that can't be")
 	}
 	if m.War != nil {
@@ -103,7 +105,7 @@ func decodeMatch(b json.RawMessage) (GameSetup, error) {
 		}
 		return warSetup(*m.War), nil
 	}
-	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, New: m.New, Teams: m.Teams, TeamCount: m.Cards, Levels: m.Levels, Styles: m.Styles, Rates: m.Rates, Attack: m.Quiet, Rules: m.Rules, seedText: fmt.Sprint(m.Seed)}
+	st := GameSetup{Seed: m.Seed, Size: m.Size, Planets: m.Planets, Metal: m.Metal, New: m.New, Teams: m.Teams, TeamCount: m.Cards, Levels: m.Levels, Styles: m.Styles, Rates: m.Rates, Attack: m.Quiet, Rules: m.Rules, Limit: m.Limit, seedText: fmt.Sprint(m.Seed)}
 	if len(m.System) > 0 {
 		s, err := planetspec.Decode(m.System)
 		if err != nil {

@@ -44,6 +44,27 @@ func (t Tech) clone() Tech {
 	return t
 }
 
+// Without gives each of n players nothing of locked, on top of what c has.
+func (c *Config) Without(n int, locked []protocol.DefID) {
+	if len(locked) == 0 {
+		return
+	}
+	for len(c.Tech) < n {
+		c.Tech = append(c.Tech, Tech{})
+	}
+	for i := range c.Tech {
+		c.Tech[i].Locked = append(slices.Clone(c.Tech[i].Locked), locked...)
+	}
+}
+
+// LockedFor is what player id can't build.
+func (c *Config) LockedFor(id protocol.PlayerID) []protocol.DefID {
+	if i := int(id) - 1; i >= 0 && i < len(c.Tech) {
+		return c.Tech[i].Locked
+	}
+	return nil
+}
+
 // table is a player's own defs, by ID.
 type table map[protocol.DefID]*defs.Def
 

@@ -801,7 +801,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **NET-4: the match goes on without its host** 🔒 (network version 28). Guests connect with each other beforehand; when the host leaves, crashes or stays away for ten seconds, one of them has its place, in the match and in the lobby (docs/ARCHITECTURE.md, "When the host leaves"). Tried between processes with up to 8 players, 80 ms there and back and 2% lost packets.
     - [ ] Follow-up (NET-4): guests who can't connect with each other. Whoever has no direct connection with the new host is out; one of the others could pass their messages on.
     - [ ] Follow-up (NET-4): a match between real homes, with the host leaving.
-  - [x] **NET-5: coming back to a match, and watching one** 🔒👁. A broken connection, a crash or a computer that was asleep keeps its place for ten minutes; the match waits up to three. Up to three watchers from the lobby (docs/ARCHITECTURE.md, "Coming back", "Watching").
+  - [x] **NET-5: coming back to a match, and watching one** 🔒👁 (network version 44). A broken connection, a crash or a computer that was asleep keeps its place for ten minutes; the match waits up to three. Up to three watchers from the lobby (docs/ARCHITECTURE.md, "Coming back", "Watching").
     - [ ] Follow-up (NET-5): the new host's address for those who joined by address, and the same code for a new host at a meeting point.
     - [ ] Follow-up (NET-5): watching a match that has begun (Titans has it, for matches that aren't private); a switch in the lobby that allows no watchers; showing only what one player sees.
     - [ ] Follow-up (NET-5): between real homes: a router that restarts, a laptop that sleeps.
@@ -986,6 +986,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **Reclaim what stands**, own or an enemy's: `sim/takeapart.go`, `client/takeapart.go`. Half the cost comes back. `-demo-stage take-apart`.
   - [x] 🔒👁 **Allies heal, help build and follow each other's things, and use each other's teleporters**; an enemy's too, on a move order (`World.allied` in `sim/repair.go`, `build.go`, `follow.go`, `teleport.go`; `enemyGateCommands` in `client/teleporter.go`).
   - [x] 🔒👁 **Sandbox matches**: `Config.Sandbox`, `CmdSandbox` (`sim/sandbox.go`), the menu in `client/sandbox.go`. `-sandbox -demo-stage sandbox`.
+  - [x] 🔒👁 **What can be built** is a choice of the match: `defs/limits.go`, `Config.Without`, `simbench -limit`. Not one unit at a time, as Titans' list has it.
+  - [x] 👁 **The camera goes along with the selection**: `client/camfollow.go`, the apostrophe key. `-demo-stage follow-camera`.
+  - [x] 👁 **Jumping in a match one watches**: `client/replayjump.go`. `-demo-menu watch`.
+    - [ ] Follow-up: a state every few minutes, so that going far back in a long match takes no time.
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
