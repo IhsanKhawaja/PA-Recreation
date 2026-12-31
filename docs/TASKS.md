@@ -921,3 +921,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 The full metal warning says what to do: use the idle factories, or build another one.
   - [x] 👁 The idle line counts the commander.
   - [ ] Follow-up, his call: an arrow to the nearest free metal spot, the camera keys at the start, a briefing in "Play", a landing mark nearer the metal, one level down after a defeat.
+- **Orbital units go up by rocket** (Ihsan, 2026-12-30: "add a rocket launch animation ... refer to PAT how it does it").
+  - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 27.
+  - [x] 👁 **Rocket, flames, smoke, falling stages, seven units that unfold** (`client/liftoff.go`, `lookgen/rocket.go`, `lookgen/unfold.go`) and their sounds.
+  - [ ] Follow-up, his call: in Titans the falling rocket hurts what it lands on; ours burns up in the air.

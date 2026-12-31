@@ -2224,3 +2224,14 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing; it should have come with the letters.
 - **Pictures:** `docs/screenshots/queue-counts-before-after.jpg`
 - **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters". The coordinating session took the counts as part of that fix.
+
+## 2026-12-31 03:00 — Rockets for the Orbital Launcher
+- **Session/branch:** client/rocket-launch (cloud thread)
+- **What was built:** A finished satellite used to slide up bare from a rocket that never left its pad. Now it is built folded up under an open shroud, the shroud closes, and the rocket takes it up: fire and steam at the pad, a column of smoke, four boosters that let go halfway, the shroud near the top, and at last the rocket itself, which falls back and burns up. In orbit the unit puts itself together: solar wings unfold panel by panel, dishes open, arms and legs swing out. All seven units do it with their own parts, cut from the models they already had. The next rocket forms on the pad a moment later. Lift-off, separation and the last joint are heard; the roar is made of the rocket recordings that were already here.
+- **In the sim:** the unit really rides the rocket (5 s up, 3 s unfolding), so all players see the same and it can be shot down on the way, also on the rocket. Orders given meanwhile wait until it is ready. Network version 27.
+- **What worked:** Reading what Titans does before starting: one rocket per unit, 3 s until the next, and since a fix of 2014 the unit takes orders only once the rocket has let go. A stage with the camera at the pad, along with the rocket, or in orbit showed every flaw in contact sheets.
+- **What went wrong:** Two tests took it for granted that a unit is in orbit the moment it is built. The next rocket first formed inside the flames of the last one, so a launcher now waits 4 s, one more than Titans. On Low the smoke column had gaps until its puffs became fewer but larger. No video of Titans could be watched from here, so how its units open up in space isn't copied from it; the unfolding is our own.
+- **Not like Titans:** there the falling rocket hurts what it lands on. Ours burns up in the air, since losing a fabricator to one's own launcher seemed unfair.
+- **Speed:** armies of 900 small units and 1,000 titans take the same time per frame as before. 40 rockets at once add up to 90,000 triangles and no measurable time on Low, and about a tenth of the frame on High (software renderer).
+- **How I steered / corrected the agent:** Ihsan: "add a rocket launch animation for orbital fabricator buildings that launch the device into space and the device is assembled is self assembled in space. refer to PAT how it does it."
+- **Pictures:** `docs/screenshots/rocket-before-after.jpg`, `docs/screenshots/rocket-unfold.jpg`
