@@ -40,7 +40,7 @@ func (a *App) tourSetup(frameNo int) {
 	const each, press, first = 42, 30, 24 // frames of a step, and when in it the click comes
 	t := &tourHand
 	n, in := (frameNo-first)/each, (frameNo-first)%each
-	*t = tourPointer{on: true, at: t.at, from: t.from, down: t.down}
+	t.on, t.pressed, t.released = true, false, false
 	if frameNo < first || n >= len(steps) {
 		if t.at == (rl.Vector2{}) {
 			t.at = rl.NewVector2(640, 560)
@@ -70,6 +70,34 @@ type tourPointer struct {
 	on                      bool
 	at, from                rl.Vector2
 	down, pressed, released bool
+
+	drawn int
+	scene rl.Texture2D // what is behind the menu, once
+}
+
+// keepScene keeps the picture of the planet behind the menu, which hardly moves, and
+// drawTourMenu draws the menu over it: without a graphics card that is many times faster.
+func (t *tourPointer) keepScene() {
+	if !t.on || t.scene.ID != 0 {
+		return
+	}
+	if t.drawn++; t.drawn < 3 { // some of it takes a few frames to be there
+		return
+	}
+	rl.DrawRenderBatchActive()
+	img := rl.LoadImageFromScreen()
+	t.scene = rl.LoadTextureFromImage(img)
+	rl.UnloadImage(img)
+}
+
+func (a *App) drawTourMenu() {
+	s := tourHand.scene
+	rl.ClearBackground(rl.Black)
+	rl.DrawTexturePro(s, rl.NewRectangle(0, 0, float32(s.Width), float32(s.Height)), rl.NewRectangle(0, 0, float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())), rl.Vector2{}, 0, rl.White)
+	inMenus, hudK = true, a.hudScale()
+	touched.on = false
+	a.drawMainMenu()
+	a.endDrawing()
 }
 
 var tourHand tourPointer

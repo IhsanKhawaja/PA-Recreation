@@ -803,6 +803,10 @@ func (a *App) drawSky(alpha float64) {
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
 	a.perf.lap(perfRest)
+	if tourHand.scene.ID != 0 && a.menuOn() { // toursetup.go
+		a.drawTourMenu()
+		return
+	}
 	a.updateMap(alpha) // minimapdraw.go: a texture, so before the frame itself
 	a.updateOrders()   // commandpaneldraw.go: the same
 	a.perf.lap(perfMap)
@@ -927,6 +931,7 @@ func (a *App) draw(alpha float64) {
 	touched.on = false
 	hudK = a.hudScale()
 	if a.menuOn() {
+		tourHand.keepScene()    // toursetup.go
 		a.drawMainMenu()        // mainmenu.go (G11)
 		zoomed(a.drawTrial)     // firstquality.go
 		zoomed(a.drawPauseMenu) // Settings, opened from the menu
