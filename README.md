@@ -157,7 +157,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Tab, with units of several kinds selected | Go on to the next kind: its picture lights up, and its build menu or factory panel opens. Shift + Tab goes back |
 | Tab otherwise, or Ctrl or Command + Tab | Go to the next planet or moon |
 | Click a unit's picture at the bottom | Select only that kind; with one kind selected the camera goes there |
-| Alt + C (Option on a Mac) | Select your commander; once more goes there |
+| Alt + C (Option on a Mac) | Select your commander; once more goes there, and the camera goes along |
 | Shift + F1, F2 | Select all factories, or the idle ones |
 | F2 | Select your whole army, as in StarCraft II (fn + F2 on a MacBook unless the F keys are set to be F keys) |
 | Shift + F3, F4, F5, F6 | Select your whole army, or only what fights on land, in the air, on water. With Ctrl or Command as well: only what is on the screen |
@@ -166,11 +166,12 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | F1 | Camera back to your commander, north up, as at the start of a match. With nothing selected it selects the commander too. MacBooks need fn + F1 unless the F keys are set to be F keys |
 | ` (left of 1, under Esc), or a click on the compass at the small map | Turn the view once so that north is up, over the same place. Nothing holds it there: the camera stays free, over the poles too. The red end of the needle points north |
 | The house above the small map | The same as F1: back to your commander |
-| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start; it runs on for a moment (Settings > General > Camera glide): right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
-| ' (apostrophe) with units selected | The camera goes along with them, at the height and tilt you have. Again, or moving the camera yourself, ends it; zooming doesn't |
-| Alt + left or right (Option on a Mac), or Alt + middle-drag | Turn the view about its middle |
-| Alt + up or down | Zoom without a wheel |
-| Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera tilts toward the horizon as you zoom in; units away from the camera have icons on them, always the same size; Settings > Gameplay > Show unit icons keeps them on at every zoom) |
+| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
+| Hold the middle button and drag | Pull the planet around, a little farther than the mouse goes. In Esc > Settings > General, Mouse pan speed says how far, and Camera friction how long it spins on when you let go of it on the move: 25 is Titans' setting, less spins longer, 50 stops dead. Pressing again or an arrow key stops it |
+| ' (apostrophe) with units selected | The camera goes along with them, as it does after a group's number is pressed twice, at the height and tilt you have. Again, or moving the camera yourself, ends it; zooming doesn't |
+| Ctrl or Command + left or right, or Alt (Option) + middle-drag | Turn the view about its middle. On a Mac, use Command: Control with an arrow belongs to the system |
+| Ctrl or Command + up or down | Zoom without a wheel |
+| Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera looks straight down until it is close, and then leans a little, as in Titans; units away from the camera have icons on them, always the same size; Settings > Gameplay > Show unit icons keeps them on at every zoom) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
 | Backslash, or the Pause key (against the computer) | Pause without a menu: look around and give orders as usual, and press it again to go on. Each order moves the match on by a twentieth of a second, so that it shows. Also while watching a saved match |

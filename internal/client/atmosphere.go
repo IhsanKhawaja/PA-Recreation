@@ -140,16 +140,6 @@ func atmoStrength(rel float64) float64 {
 	return (1 - math.Exp(-float64(atmoGain*rel))) / (1 - math.Exp(-atmoGain))
 }
 
-// tiltFarDist is the camera distance (from the body center) where the
-// zoom tilt reaches its far value: twice the altitude halfway between the air
-// and orbital layers (CAM6). 0 if the terrain carries no layer altitudes.
-func tiltFarDist(td protocol.TerrainData, radius float64) float64 {
-	if td.CamAirAltitude <= 0 || td.CamOrbitAltitude <= 0 {
-		return 0
-	}
-	return radius + float64(td.CamAirAltitude+td.CamOrbitAltitude) // CAM6: 2 x the halfway altitude
-}
-
 // atmoSunWeight is the brightness factor where the air's up vector and the
 // sun direction have dot product mu: 1 by day, atmoNightFloor at night.
 func atmoSunWeight(mu float64) float64 {

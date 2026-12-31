@@ -247,14 +247,16 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 	switch tab {
 	case tabGeneral:
 		return []settingItem{
-			{label: "Camera rotate speed", kind: kindSlider, note: "Arrow keys and screen edges", val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
+			{label: "Mouse pan speed", kind: kindSlider, note: "Dragging with the middle button", val: func(s *Settings) *float64 { return &s.General.CamDragSpeed },
+				lo: speedRange[0], hi: speedRange[1], format: multiplier},
+			{label: "Key pan speed", kind: kindSlider, note: "Arrow keys and screen edges", val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Zoom speed", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.ZoomSpeed },
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
 			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
-			{label: "Camera glide", kind: kindSlider, note: "How long the view runs on", val: func(s *Settings) *float64 { return &s.General.CamGlide },
-				lo: glideRange[0], hi: glideRange[1], format: multiplier},
+			{label: "Camera friction", kind: kindSlider, note: "Low: the planet spins on", val: func(s *Settings) *float64 { return &s.General.CamFriction },
+				lo: frictionRange[0], hi: frictionRange[1], format: func(v float64) string { return fmt.Sprintf("%.0f", v) }},
 			{label: "UI scale", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.UIScale },
 				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
 		}

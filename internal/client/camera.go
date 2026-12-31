@@ -18,38 +18,30 @@ type OrbitCamera struct {
 	MinDist float64
 	MaxDist float64
 	Radius  float64 // body radius: the tilt pivots on the surface point below the camera
-	Tilt    float64 // radians off straight-down at max zoom-out (CAM2); zooming in tilts further (CAM5)
-	TiltOff float64 // user tilt added to the automatic tilt, radians
-	// TiltFar (AT1) is the camera distance where the tilt has eased all the
-	// way to Tilt: halfway between the body's air and orbital layers
-	// (tiltFarDist). 0 = MaxDist, as in CAM5.
-	TiltFar float64
+	Tilt    float64 // radians off straight down that the view leans at least; 0 in a match
+	TiltOff float64 // and more than it would by its height (leanAt)
 
 	head heading // camheading.go
 }
 
-// Tilt (CAM2): at 0 the camera looks straight down at the ground under the
-// screen center. A tilt swings the camera around that ground point, toward
-// the horizon. CAM3 keeps the default but no longer has a drag to change it.
+// The lean, as in Titans: the camera looks straight down on a planet until it is
+// close above the ground, and then only a little toward the horizon, which never
+// comes into view. Measured in footage on planets of 450 and 733 units: it begins at
+// the same height over both, so it goes by the height and not by the planet's size
+// (ASKS.md). The camera swings about the ground in the middle of the screen.
 const (
-	defaultTilt = 4.5 * math.Pi / 180 // far view: 95% top-down (5% of 90°), never fully straight down (AT1)
-	minTilt     = defaultTilt
-	maxTilt     = 85 * math.Pi / 180 // 5 degrees under the local horizon: the view at closest zoom (CAM6)
+	leanFrom = 400.0              // height over the ground where it begins, world units
+	leanMost = 43 * math.Pi / 180 // what it comes to on the ground
+	leanBend = 1.3
+	maxTilt  = 85 * math.Pi / 180 // with TiltOff
 )
 
-// clampTilt keeps a tilt within [minTilt, maxTilt].
-func clampTilt(t float64) float64 { return math.Max(minTilt, math.Min(maxTilt, t)) }
+// clampTilt keeps a tilt between straight down and just under the horizon.
+func clampTilt(t float64) float64 { return math.Max(0, math.Min(maxTilt, t)) }
 
-// zoomTilt (CAM5, AT1) is the tilt for a camera at dist: maxTilt at minDist,
-// easing (cubic) to base at farDist and holding base beyond it, so most
-// of the leaning happens near the surface, as in Titans. off is added, and the total stays
-// within [minTilt, maxTilt]: never above the horizon, never fully top-down.
-func zoomTilt(base, off, dist, minDist, farDist float64) float64 {
-	z := 1.0
-	if farDist > minDist {
-		z = math.Max(0, math.Min(1, (farDist-dist)/(farDist-minDist)))
-	}
-	return clampTilt(base + (maxTilt-base)*z*z*z + off)
+// leanAt is the lean of a camera h over the ground.
+func leanAt(h float64) float64 {
+	return leanMost * math.Pow(math.Max(0, 1-math.Max(0, h)/leanFrom), leanBend)
 }
 
 // EffectiveTilt is the tilt used for drawing and picking.
@@ -57,11 +49,7 @@ func (c *OrbitCamera) EffectiveTilt() float64 {
 	if c.Radius <= 0 {
 		return c.Tilt
 	}
-	far := c.MaxDist
-	if c.TiltFar > c.MinDist {
-		far = math.Min(c.TiltFar, c.MaxDist)
-	}
-	return zoomTilt(c.Tilt, c.TiltOff, c.Dist, c.MinDist, far)
+	return clampTilt(math.Max(c.Tilt, leanAt(c.Dist-c.Radius)) + c.TiltOff)
 }
 
 // rotDragRate is radians of camera rotation per pixel of right-drag (system view).
@@ -128,7 +116,6 @@ func NewOrbitCamera(radius float64) OrbitCamera {
 		Dist:    radius * 3.2,
 		MinDist: radius * 1.12,
 		MaxDist: radius * planetMaxZoom,
-		Tilt:    defaultTilt,
 		Radius:  radius,
 	}
 	c.SetYawPitch(0.6, 0.35)
@@ -154,10 +141,11 @@ func (c *OrbitCamera) Reframe(oldR, newR float64) {
 type camControls struct {
 	left, right, up, down bool
 	mouse                 bool    // read middle-drag, wheel and edge panning (false while a menu is open)
-	rotate, zoom          float64 // speed multipliers (1 = default); a drag has none, it holds on to the ground
-	glide                 float64 // how long the view runs on (camglide.go); 0 = stops dead
+	drag, rotate, zoom    float64 // speed multipliers (1 = default)
+	friction              float64 // how soon the view stops (camglide.go)
 	invertZoom, edgePan   bool
-	turn                  bool // Alt: left and right turn the view, up and down zoom
+	turn                  bool // Ctrl or Cmd: left and right turn the view, up and down zoom
+	roll                  bool // Alt: a middle-drag turns the view
 }
 
 // edgeMargin is how close, in pixels, the cursor must be to the window edge to edge-pan.
@@ -209,9 +197,9 @@ func (c *OrbitCamera) move(right, up float64) {
 	c.steady(func() { c.Rotate(axis, ang) })
 }
 
-// zoomNotch is how much one notch of the wheel brings the camera closer: by 17% of
-// its height, over a planet and between them. Going back takes as many as coming did.
-const zoomNotch = 0.186
+// zoomNotch is how much one notch of the wheel changes the camera's height: by a
+// factor of 1.15, near and far, over a planet and between them, measured in Titans.
+const zoomNotch = 0.14
 
 // zoomBy zooms by a fraction of the altitude, so it feels the same near and far.
 // Without a radius it is the distance to what the camera turns about.

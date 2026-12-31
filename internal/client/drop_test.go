@@ -117,8 +117,8 @@ func TestCameraFollowsTheDrop(t *testing.T) {
 	}
 	step(at(true, protocol.LandingDrop, protocol.DropTicks))
 	fly()
-	if a.cam.TiltOff != dropLean || math.Abs(a.cam.Dist-dropView*500) > 1 {
-		t.Errorf("the drop: tilt %.2f, %.0f out", a.cam.TiltOff, a.cam.Dist)
+	if math.Abs(a.cam.EffectiveTilt()-dropLean) > 1e-6 || math.Abs(a.cam.Dist-dropView*500) > 1 {
+		t.Errorf("the drop: tilt %.2f, %.0f out", a.cam.EffectiveTilt(), a.cam.Dist)
 	}
 	c := a.cam.Camera3D()
 	a.curr.Landing.TicksLeft = protocol.DropTicks / 2

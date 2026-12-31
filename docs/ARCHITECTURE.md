@@ -74,7 +74,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
   set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
   body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)
-  and sends them on `TerrainData` for the client's tilt thresholds. The client draws it last in the world pass
+  and sends them on `TerrainData`; the client's tilt went by them until it was measured in Titans. The client draws it last in the world pass
   (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
@@ -1512,15 +1512,15 @@ in the match, in a lesson and during the landing there is none of it. `tempo.cal
   have `fullscreen` (true or false) instead; `normalize` turns it into a mode.
 
 **Camera (`camera.go`, `camglide.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
-zooms, speed scales with altitude but levels off far out (`panRate`). **Glide** (`camGlide`): notches of the wheel wait in `zoom` and are given out over a
-quarter of a second, the keys set the view going and let it run out, and a planet let go of while it is pulled turns on. Everything is worked
-out for any frame rate, and Settings > General > Camera glide stretches it or, at 0, takes it away. Whatever puts the camera somewhere else calls `stopCamera`.
-A notch is 17% of the height, in and out, over a planet and between them (`zoomNotch`). `wheelSense` makes notches of what macOS sends: a mouse wheel's lines are sped up
+zooms, speed scales with altitude but levels off far out (`panRate`). It copies Titans' camera as far as that could be measured; where each number is from
+stands in `ASKS.md`, "The camera". **The lean** (`leanAt`): straight down until 400 units over the ground, about 43 degrees at the ground, by the height and
+not by the planet's size, so the horizon stays out of view. `Tilt` is a least lean for staged pictures and the menu, `TiltOff` one on top (the drop).
+**Weight** (`camGlide`): notches of the wheel wait in `zoom` and pixels of a drag in `drag`, and two thirds of either are done every `camLag` (55 ms), at any frame rate.
+A drag let go of on the move runs out with the friction (`spinOn`, Settings > General > Camera friction, Titans' 0 to 50). Whatever puts the camera somewhere else calls `stopCamera`.
+A notch is a factor of 1.15 in height, in and out, over a planet and between them (`zoomNotch`). `wheelSense` makes notches of what macOS sends: a mouse wheel's lines are sped up
 by the system (a tenth for a slow notch, ten for a quick one), a trackpad sends pixels, and raylib passes both on as one number.
-Zooming in keeps the ground that was under the mouse when the wheel began to turn there (`planetGrab.zoomIn`). While the view tilts near the ground, that alone would
-back the camera away from what is above the middle, so it also has to get nearer by some of the height it loses (`zoomNear`), and there the spot sinks a little on the screen.
-The tilt is cubic: 4.5 degrees far out, 85 at the closest, most of it near the ground.
-An alert on the planet in view is flown to (`camFlight`, under half a second, as Titans does for its battles); every other jump is a cut, and taking the camera during a flight lands it at once.
+Zooming in keeps the ground that was under the mouse when the wheel began to turn there (`planetGrab.zoomIn`).
+An alert about a fight on the planet in view is flown to (`camFlight`, half a second, most of it at once); every other jump is a cut, and taking the camera during a flight lands it at once.
 Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
 Moves on a sphere turn the view a little with every loop. `heading` (`camheading.go`) remembers where up pointed on the ground and takes that turn out
 again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges go half
@@ -1529,11 +1529,9 @@ as fast as the arrows, start gently and have a top speed.
 own middle until north is up, eased over a quarter to half a second (`northTurn`). It is one turn and holds nothing; a jump or a saved view during it ends it,
 and within a degree of a pole, where every way is up, it only says so. In the view of the solar system it turns that camera (`viewCam`).
 **Letter keys are never camera controls.**
-- **Middle-drag** (`camdrag.go`) holds a spot of ground (`planetGrab`) and turns the camera about the planet's center until that spot
-  is under the cursor again, so it is exact at every zoom. Of all such turns it takes the one that doesn't roll the view, but near the
-  planet's rim, where that would spin it. Where a pixel is too much ground (`grabReach`: the rim, the horizon, the sky) nothing is held, and
-  the planet turns by what the cursor moves. When a hill lifts the camera (`camground.go`) it takes hold anew instead of leaping. In
-  the system view the camera slides at the depth of the body under the cursor.
+- **Middle-drag** (`camdrag.go`) turns the planet by what the mouse moves, 1.3 times as far as in the middle of the screen (`dragPace`, `push`), wherever on it
+  the mouse is, so nothing leaps at the rim or beside the planet. In the system view the camera slides at the depth of the body under the cursor.
+- **Into the system view and back** is one zoom: the free camera begins where the planet camera was and is drawn at once (`camera3D`); only a jump out of it is blended.
 - **Zooming between bodies** (`systemcam.go`): `pickZoomBody` takes the front body under the cursor, else one just beside it, else the
   one nearest the middle. `zoomHold` stays with that choice until the cursor or the camera is moved, and only that body takes the focus
   (within `planetExitZoom` radii), however close the way goes by another one. Scrolling in on another body in the planet view does the same.

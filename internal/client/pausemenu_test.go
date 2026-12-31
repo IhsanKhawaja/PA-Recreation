@@ -112,19 +112,19 @@ func TestSettingItemActivate(t *testing.T) {
 	}
 
 	gen := settingItems(tabGeneral, QualityHigh)
-	gen[2].activate(&s, 1) // invert zoom
+	gen[3].activate(&s, 1) // invert zoom
 	if !s.General.InvertZoom {
 		t.Error("toggle did not flip")
 	}
-	if !gen[0].setFrac(&s, 1) || s.General.CamRotateSpeed != speedRange[1] {
-		t.Errorf("slider max = %v", s.General.CamRotateSpeed)
+	if !gen[0].setFrac(&s, 1) || s.General.CamDragSpeed != speedRange[1] {
+		t.Errorf("slider max = %v", s.General.CamDragSpeed)
 	}
 	if gen[0].setFrac(&s, 1.4) {
 		t.Error("clamped slider reported a change")
 	}
 	gen[0].setFrac(&s, 0)
-	if s.General.CamRotateSpeed != speedRange[0] || gen[0].frac(&s) != 0 {
-		t.Errorf("slider min = %v", s.General.CamRotateSpeed)
+	if s.General.CamDragSpeed != speedRange[0] || gen[0].frac(&s) != 0 {
+		t.Errorf("slider min = %v", s.General.CamDragSpeed)
 	}
 
 	g := settingItems(tabGraphics, QualityHigh)

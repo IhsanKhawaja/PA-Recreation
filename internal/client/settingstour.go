@@ -57,7 +57,7 @@ func (a *App) settingsStops() (out []setStop) {
 		out = append(out, setStop{round + "close", func() { a.pause.screen = menuClosed }, nil})
 	}
 	out = append(out, setStop{"open", a.openSettings, nil})
-	row("Camera glide", tabGeneral, func(s *Settings) { s.General.CamGlide = 2 })
+	row("Camera friction", tabGeneral, func(s *Settings) { s.General.CamFriction = 10 })
 	row("UI scale", tabGeneral, func(s *Settings) { s.General.UIScale = 1.1 })
 	row("VSync", tabGraphics, func(s *Settings) { s.Graphics.VSync = !s.Graphics.VSync })
 	row("Grass", tabGraphics, func(s *Settings) { s.Effects = map[string]string{"grass": "some"} })
