@@ -1,10 +1,14 @@
 package client
 
 import (
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
 // How a person with full red-green color blindness sees linear RGB (Machado,
@@ -41,26 +45,69 @@ func labOf(c rl.Color, m [3][3]float64) [3]float64 {
 	return [3]float64{116*y - 16, 500 * (x - y), 200 * (y - z)}
 }
 
-// closest is the smallest difference between two players' colors (CIE76).
-func closest(set string, vision string) float64 {
-	cs, best := teamColorSet(set)[1:], math.Inf(1)
-	for i := range cs {
-		for j := range i {
-			a, b := labOf(cs[i], colorVision[vision]), labOf(cs[j], colorVision[vision])
-			best = min(best, math.Sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2])))
-		}
-	}
-	return best
+// labDiff is how different a and b are to somebody with this vision (CIE76).
+func labDiff(a, b rl.Color, vision string) float64 {
+	p, q := labOf(a, colorVision[vision]), labOf(b, colorVision[vision])
+	return math.Sqrt((p[0]-q[0])*(p[0]-q[0]) + (p[1]-q[1])*(p[1]-q[1]) + (p[2]-q[2])*(p[2]-q[2]))
 }
 
-func TestPlayerColorsTellApart(t *testing.T) {
-	for vision := range colorVision {
-		if d := closest(playerColorsClear, vision); d < 30 {
-			t.Errorf("%s vision: two of the clear colors are only %.0f apart", vision, d)
+// closest is the two colors of cs that differ least, and by how much.
+func closest(cs []rl.Color, vision string) (best float64, a, b int) {
+	best = math.Inf(1)
+	for i := range cs {
+		for j := range i {
+			if d := labDiff(cs[i], cs[j], vision); d < best {
+				best, a, b = d, j, i
+			}
 		}
 	}
-	if d := closest(playerColorsStandard, "deutan"); d > 25 {
+	return best, a, b
+}
+
+// Any two of the eight players' colors differ, in the clear set also for people
+// with red-green color blindness, and none looks like what nobody owns.
+func TestPlayerColorsTellApart(t *testing.T) {
+	for _, set := range playerColorSets {
+		if cs := teamColorSet(set); len(cs) != numOwners {
+			t.Fatalf("%s: %d colors, want %d", set, len(cs), numOwners)
+		}
+	}
+	for vision := range colorVision {
+		cs := teamColorSet(playerColorsClear)
+		if d, a, b := closest(cs[1:], vision); d < 30 {
+			t.Errorf("%s vision: the clear colors of players %d and %d are only %.0f apart", vision, a+1, b+1, d)
+		}
+		if d, _, b := closest(cs, vision); d < 25 {
+			t.Errorf("%s vision: the clear color of player %d is only %.0f from neutral", vision, b, d)
+		}
+	}
+	if d, a, b := closest(teamColorSet(playerColorsStandard), "full"); d < 40 { // 0 is neutral
+		t.Errorf("the standard colors %d and %d are only %.0f apart", a, b, d)
+	}
+	if d, _, _ := closest(teamColorSet(playerColorsStandard)[1:], "deutan"); d > 25 {
 		t.Errorf("the standard colors are %.0f apart with deutan vision: the second set may not be needed any more", d)
+	}
+}
+
+// The 2D icons have a darker white.
+func TestIconTintsTellApart(t *testing.T) {
+	defer func(cs []rl.Color) { teamColors = cs }(teamColors)
+	teamColors = teamColorSet(playerColorsClear)
+	var cs []rl.Color
+	for p := range protocol.PlayerID(MaxSlots) {
+		cs = append(cs, iconTint(p+1))
+	}
+	for vision := range colorVision {
+		if d, a, b := closest(cs, vision); d < 20 {
+			t.Errorf("%s vision: the icons of players %d and %d are only %.0f apart", vision, a+1, b+1, d)
+		}
+	}
+}
+
+// The unit shader has room for every player's color.
+func TestUnitShaderKnowsEveryColor(t *testing.T) {
+	if want := fmt.Sprintf("uniform vec3 teams[%d];", numOwners); !strings.Contains(lookUnitVS, want) {
+		t.Errorf("the unit shader has no %q", want)
 	}
 }
 

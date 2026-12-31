@@ -305,11 +305,11 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 	r.fx = newLookFX(q)
 	r.unit = wrapLookShader(light.instanced)
 	r.plainLoc = rl.GetShaderLocation(light.instanced, "plainMesh")
-	teams := make([]float32, 0, 3*len5)
+	teams := make([]float32, 0, 3*numOwners)
 	for _, c := range teamColors {
 		teams = append(teams, float32(c.R)/255, float32(c.G)/255, float32(c.B)/255)
 	}
-	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, len5)
+	rl.SetShaderValueV(light.instanced, rl.GetShaderLocation(light.instanced, "teams"), teams, rl.ShaderUniformVec3, numOwners)
 	if r.ground, err = newLookShader(groundVS, lookFS(q, lookLib, lookMacro, lookWeather, lookGroundFS)); err != nil {
 		return r, err
 	}
