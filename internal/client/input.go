@@ -188,8 +188,37 @@ func (a *App) camView() camView {
 	return camView{Pos: pos, Forward: fwd, Up: right.Cross(fwd)}
 }
 
+// projector maps world points to this frame's screen.
+func (a *App) projector() projectFunc {
+	cam := a.camera3D()
+	return func(p mathx.Vec3) screenPt {
+		s := rl.GetWorldToScreen(vec(p), cam)
+		return screenPt{float64(s.X), float64(s.Y)}
+	}
+}
+
+// projectShown finds every unit's place on the screen for clicks, icons and
+// health bars. Those who only watch need the last two as well, so it isn't
+// part of handleInput.
+func (a *App) projectShown(alpha float64) {
+	in := &a.input
+	body := func(id protocol.BodyID) (mathx.Vec3, float64) {
+		if _, ok := findBody(a.curr, id); !ok {
+			return mathx.Vec3{}, 0 // in transit (body 0): nothing hides it
+		}
+		return a.bodyPos(id, alpha), a.bodyRadius(id)
+	}
+	in.projected = projectUnits(a.units, a.camView(), a.projector(), body, in.projected[:0])
+	hideOtherBodies(in.projected, a.units, a.focus)
+	for i := range in.projected { // I1: icons are what is on screen, so they are what is clicked
+		if v := &a.units[i]; v.iconic() {
+			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(&v.info, a.icon.px)/2)
+		}
+	}
+}
+
 // handleInput reads mouse and keyboard for selection, menus and orders. It
-// must run after interpolateUnits and updateHover for this frame. Orders go
+// must run after interpolateUnits, updateHover and projectShown for this frame. Orders go
 // out only through a.pending.
 func (a *App) handleInput(alpha float64) {
 	in := &a.input
@@ -212,26 +241,7 @@ func (a *App) handleInput(alpha float64) {
 	a.demoSetup()
 	in.sel = in.sel.prune(a.curr.Units, localPlayer)
 
-	cam := a.camera3D()
-	project := func(p mathx.Vec3) screenPt {
-		s := rl.GetWorldToScreen(vec(p), cam)
-		return screenPt{float64(s.X), float64(s.Y)}
-	}
-	body := func(id protocol.BodyID) (mathx.Vec3, float64) {
-		if _, ok := findBody(a.curr, id); !ok {
-			return mathx.Vec3{}, 0 // in transit (body 0): nothing hides it
-		}
-		return a.bodyPos(id, alpha), a.bodyRadius(id)
-	}
-	in.projected = projectUnits(a.units, a.camView(), project, body, in.projected[:0])
-	hideOtherBodies(in.projected, a.units, a.focus)
-	if a.iconMode { // I1: icons are what is on screen, so they are what is clicked
-		from := a.camView().Pos
-		for i := range in.projected {
-			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(a.units[i].info, from.Sub(a.units[i].center).Len())/2)
-		}
-	}
-
+	project := a.projector()
 	in.roles = selectionRolesOf(in.sel, a.curr.Units, a.catalog, in.kind)
 	if a.curr.Left() < 2 { // nowhere to send an IPBM
 		in.roles.factoryMenu = slices.DeleteFunc(in.roles.factoryMenu, func(d protocol.DefInfo) bool { return d.Interplanetary })

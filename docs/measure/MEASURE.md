@@ -136,3 +136,18 @@ for o in 2 8; do for k in tiny titans; do
 done; done
 /tmp/simbench-horde -seed 5 -horde tiny,large,titans -horde-owners 8 -ticks 800 > R/sim-owners8.txt
 ```
+
+## Icons by distance
+
+Every unit now has its own distance at which it is an icon, tested each frame. `A` is main at 222ffd3, `B` is main with that change; both as
+above (`S`: vsync off, no FPS cap, MSAA on, 1280x800). `-horde-dist` is new and puts the camera that many planet radii from the middle of the
+planet, so `A` can only do the runs without it. 12 runs of 15 s, and 4 of `B` alone. Target: no second under 60 FPS, `B` no slower than `A`.
+
+```sh
+for g in A B; do for q in low high; do for k in tiny large titans; do
+  /tmp/$g -mute -settings S -seed 5 -horde $k -horde-cam army -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/icons-$g-$k-$q.txt
+done; done; done
+for q in low high; do for k in tiny titans; do
+  /tmp/B -mute -settings S -seed 5 -horde $k -horde-dist 2.6 -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/icons-far-$k-$q.txt
+done; done
+```

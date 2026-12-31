@@ -270,7 +270,7 @@ type App struct {
 	overlay    overlayBatch // icons and health bars over the units (overlaybatch.go)
 	trips      tripPaint    // tripsdraw.go
 	stratIcons *stratIcons  // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
-	iconMode   bool         // I1: zoomed out far enough that units draw as icons
+	icon       farIcons     // which units are icons, and how large those are (icondistance.go)
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
 	overAt     uint64       // the tick it was decided at, 0 while it goes on
@@ -578,12 +578,16 @@ func (a *App) Run() {
 		a.frameDt = animStep(frame, paused || held || isOnline && a.net.stalled > late)
 		a.culled = cullKey{}
 		a.cullUnits(alpha) // nobody sees the poses of the rest
+		a.markIcons(alpha, frame)
 		a.markTinyModels()
 		a.anim.ground, a.anim.cam = a.groundNear, a.camView().Pos
 		a.anim.update(a.units, a.frameDt)
 		a.perf.lap(perfUnits)
 		a.demoMouse(alpha)
 		a.updateHover(alpha)
+		if a.iconsOn() || !a.sys.on && !a.menuOn() {
+			a.projectShown(alpha)
+		}
 		a.updateAudio(frame)
 		if modal {
 			zoomed(a.pauseInput) // the menu is modal: no selection or orders
@@ -787,7 +791,9 @@ func (a *App) updateHover(alpha float64) {
 	a.hoverUnit = -1
 	nd := dir.Norm()
 	a.hoverGhost = -1
-	if i, t := a.pickUnit(origin, nd); i >= 0 && t < bestDist {
+	if i := a.iconPick(origin, nd); i >= 0 {
+		a.hoverUnit = a.upgradeOf(i)
+	} else if i, t := a.pickUnit(origin, nd); i >= 0 && t < bestDist {
 		a.hoverUnit = i
 	} else if i, t := a.pickGhost(origin, nd); i >= 0 && t < bestDist {
 		a.hoverGhost = i // ghosts.go (G8): hover info only
@@ -827,6 +833,7 @@ func (a *App) draw(alpha float64) {
 	cam := a.camera3D()
 	high := a.lookOn() && a.look.q == QualityHigh
 	a.cullUnits(alpha)
+	a.markIcons(alpha, 0) // the camera may have moved since
 	a.markTinyModels()
 	a.updateWrecks()
 	if a.lookOn() {
@@ -932,13 +939,13 @@ func (a *App) draw(alpha float64) {
 		a.endDrawing()
 		return
 	}
-	if a.showStratIcons() {
+	if a.sys.mix < 0.3 && !a.menuOn() {
+		a.drawBars() // of those that aren't icons, and under them
+	}
+	if a.iconsOn() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
 	}
 	a.drawBlips(alpha) // blips.go (R5)
-	if !a.iconMode && !a.showStratIcons() && a.sys.mix < 0.3 && !a.menuOn() {
-		a.drawBars()
-	}
 	inMenus = a.menuOn()
 	touched.on = false
 	hudK = a.hudScale()

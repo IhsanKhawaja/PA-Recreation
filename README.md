@@ -161,7 +161,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | ` (left of 1, under Esc), or a click on the compass at the small map | Turn the view once so that north is up, over the same place. Nothing holds it there: the camera stays free, over the poles too. The red end of the needle points north |
 | The house above the small map | The same as F1: back to your commander |
 | Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
-| Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; icons appear when zoomed out) |
+| Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; units far from the camera turn into icons) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
 | Backslash, or the Pause key (against the computer) | Pause without a menu: look around and give orders as usual, and press it again to go on. Each order moves the match on by a twentieth of a second, so that it shows. Also while watching a saved match |

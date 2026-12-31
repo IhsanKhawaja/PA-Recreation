@@ -53,6 +53,13 @@
   (`marks.go`, `decalcrowd.go`), icons, circles and bars are one draw call (`overlaybatch.go`).
   - [ ] Follow-up: time it on the Mac against e6b5696 (the commands are at the end of `docs/measure/MEASURE.md`).
 
+## Icons by distance (Ihsan, 2026-12-31: "it should be based on units and how far the units are from the camera")
+- [x] 👁 Each unit turns into an icon by its own distance from the camera, larger ones later (`client/icondistance.go`).
+- [x] 👁 Icons grow a little the higher the camera is, up to a limit.
+- [x] 👁 Settings > Graphics > Icon distance, as in Titans ("Icon Display Distance").
+- [x] 👁 A selected crowd's circles no longer hide its icons, and those who only watch have icons and health bars.
+  - [ ] Follow-up: time it on the Mac against 222ffd3 (`docs/measure/MEASURE.md`, "Icons by distance").
+
 ## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
 - [x] 👁 A group's number twice goes to the group.
 - [x] 👁 Space goes to the last alert, then back; banners keep their place, last 8 s and take late clicks and clicks over enemies.

@@ -74,7 +74,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
   set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
   body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)
-  and sends them on `TerrainData` for the client's icon-view and tilt thresholds. The client draws it last in the world pass
+  and sends them on `TerrainData` for the client's tilt thresholds. The client draws it last in the world pass
   (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
@@ -985,7 +985,7 @@ come from the player's settings since U1). Each frame:
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
 - `interpolateUnits` with `alpha = acc/dt`;
-- `demoMouse` (screenshot mode only), then `updateHover`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
+- `demoMouse` (screenshot mode only), then `updateHover`, `projectShown`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
 - draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
 
 **Lighting (`shader.go`, S1: `sun.go`, `sundraw.go`).** One model for everything. The light direction is
@@ -1226,7 +1226,14 @@ V2 order markers and V3 holograms are meant to reuse them.
   their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
-  made a draw call each.
+  made a draw call each. The circles of a selected crowd lie under all of its icons.
+- **Which units are icons (`icondistance.go`).** Each unit by its own distance from the camera, in world units (`iconLimit`): 620 for all ordinary
+  units, more for larger ones by the root of their radius (titans about 1,090), times Settings > Graphics > Icon distance. So a view toward the horizon has
+  models in front and icons behind. `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last
+  frame's answer by ID, a unit is a model again only at 94% of the distance, and an icon fades in 0.18 s. From half on (`iconic`) the unit is
+  clicked as an icon, an enemy also aimed at (`iconPick`), and has the icon's health bar instead of the one over the model. The size is the same all over
+  the picture and follows the camera's height above the ground, 16 to 26 pixels in a window 800 high (`iconPxAt`). `projectShown` finds
+  the units' places on the screen, also for those who only watch.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
