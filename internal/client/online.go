@@ -154,6 +154,7 @@ type session struct {
 	setup GameSetup // what the host has chosen
 	raw   string    // that, as it was sent
 	began bool
+	late  bool // it had when this player came, who watches it
 
 	frames   int     // of the match, for recordings
 	over     int     // of them since its end
@@ -259,13 +260,12 @@ func (a *App) hostMatch() (err error) {
 	return nil
 }
 
-// joinMatch starts to join the match at where, with watch only to look on. onlineFrame takes the result.
-func (a *App) joinMatch(where string, watch bool) {
+// joinMatch starts to join the match at where, one that has begun as a spectator. onlineFrame takes the result.
+func (a *App) joinMatch(where string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &finder{o: a.onlineOptions(), where: strings.TrimSpace(where)}
 	s := &session{where: f.where, joining: make(chan joined, 1), cancel: cancel, find: f}
 	cfg := a.joinConfig(f, a.settings.Online.Name)
-	cfg.Watch = watch
 	go func() {
 		c, err := connect.Dial(ctx, f.o, where)
 		if err != nil {
@@ -373,7 +373,7 @@ func (s *session) drop() {
 
 // leaveOnline is back to playing alone.
 func (a *App) leaveOnline() {
-	if a.net != nil && a.net.began { // whoever leaves gives up their place
+	if a.net != nil && a.net.began && !a.net.lost() { // whoever leaves gives up their place, if anybody hears it
 		a.forgetMatch()
 	}
 	if a.net != nil && a.net.mine != nil { // the rules stay as they were set, the players are its own

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"crypto/ed25519"
 	"strings"
 	"testing"
 	"time"
@@ -34,9 +35,8 @@ func TestWatchLine(t *testing.T) {
 	}
 }
 
-// Somebody comes to watch a match against the computer that has long begun, with nothing but
-// where it is: from the Multiplayer screen into the match, without the lobby.
-func TestSpectateFromTheMenu(t *testing.T) {
+// Somebody joins a match that has long begun: they come in as a spectator, without the lobby.
+func TestJoinTooLate(t *testing.T) {
 	host, guest := &App{settings: DefaultSettings()}, &App{settings: DefaultSettings()}
 	for _, a := range []*App{host, guest} {
 		a.cfg.OnlineCheck = func() string { return "same" }
@@ -66,13 +66,7 @@ func TestSpectateFromTheMenu(t *testing.T) {
 	wait("the host's match", func() bool { _, on, _ := host.net.poll(); return on })
 	host.net.net.Loaded()
 
-	guest.menu.online = newOnlineUI()
-	u := &guest.menu.online
-	u.layout(1280, 800)
-	if act := u.update(clickAt(u.watch.R), false); act != maSpectate {
-		t.Fatalf("the button does %v", act)
-	}
-	guest.joinMatch("127.0.0.1", true)
+	guest.joinMatch("127.0.0.1")
 	defer guest.leaveOnline()
 	begin, on := netplay.Start{}, false
 	wait("the match", func() bool {
@@ -95,5 +89,28 @@ func TestSpectateFromTheMenu(t *testing.T) {
 	}
 	if guest.net.net.Waiting() != 0 {
 		t.Error("the guest has turns already")
+	}
+}
+
+// Whoever has a place that is kept gets that one, however they say where the match is, and
+// nobody else's ticket does.
+func TestTicketFits(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(nil)
+	other, _, _ := ed25519.GenerateKey(nil)
+	tk := &ticket{Where: "10.0.0.5", Code: "ABCDEFGH", Key: key.Seed()}
+	for where, want := range map[string]bool{"abcd-efgh": true, " 10.0.0.5 ": true, "10.0.0.6": false, "ABCD-EFGJ": false, "": false} {
+		if tk.at(where) != want {
+			t.Errorf("%q: %v", where, !want)
+		}
+	}
+	if (&ticket{Code: "ABCDEFGH"}).at("10.0.0.5") || (&ticket{Where: "10.0.0.5"}).at("ABCD-EFGH") {
+		t.Error("a match without the one is found by the other")
+	}
+	begin := netplay.Start{Players: []netplay.Player{{Key: other}, {AI: true}}, Watchers: []netplay.Watcher{{Key: pub}}}
+	if tk.in(begin) || (*ticket)(nil).in(begin) {
+		t.Error("a place that isn't there")
+	}
+	if begin.Players = append(begin.Players, netplay.Player{Key: pub}); !tk.in(begin) {
+		t.Error("the player's place isn't found")
 	}
 }

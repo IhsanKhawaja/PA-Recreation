@@ -285,6 +285,31 @@ type ticket struct {
 	Seen  time.Time // when the match was last on
 }
 
+// at reports whether the match can be the one at where, as typed.
+func (t *ticket) at(where string) bool {
+	code := meet.Normalize(where)
+	return code != "" && (code == meet.Normalize(t.Code) || code == meet.Normalize(t.Where)) || code == "" && strings.TrimSpace(where) == t.Where
+}
+
+// in reports whether t's player is one of those who play in begin.
+func (t *ticket) in(begin netplay.Start) bool {
+	if t == nil {
+		return false
+	}
+	pub := ed25519.NewKeyFromSeed(t.Key).Public().(ed25519.PublicKey)
+	return slices.ContainsFunc(begin.Players, func(p netplay.Player) bool { return !p.AI && pub.Equal(ed25519.PublicKey(p.Key)) })
+}
+
+// lost reports whether this player looks for a match whose host hasn't heard from them: it
+// keeps their place, also when they leave meanwhile.
+func (s *session) lost() bool {
+	if s.net == nil || s.net.Err() != nil {
+		return false
+	}
+	w, looks := s.net.Search()
+	return looks && !w.Alone
+}
+
 // ticketEvery is how often a match under way says that it still is.
 const ticketEvery = 30 * time.Second
 

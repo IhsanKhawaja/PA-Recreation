@@ -98,7 +98,8 @@ type JoinConfig struct {
 	Dial func(ctx context.Context, code string) (net.Conn, error)
 	// Keep and Wait are HostConfig's. Without Keep nobody comes back.
 	Keep, Wait time.Duration
-	// Watch is that this player only wants to watch. The match may be under way.
+	// Watch is that this player only wants to watch, also where they could play. Whoever
+	// comes to a match under way watches it in any case.
 	Watch bool
 	// Own is the host on this computer, for its own player.
 	Own *Host
@@ -129,7 +130,7 @@ func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
 	var w welcome
 	switch {
 	case err != nil:
-	case kind == msgWelcome && cfg.Watch: // it is under way
+	case kind == msgWelcome: // it is under way, and this player watches it
 		if json.Unmarshal(b, &w) != nil || w.From != 1 || w.Start.You != 0 || len(w.Start.Settings) > maxSettings || w.Start.Check() != nil {
 			err = errors.New("a match that can't be")
 		}

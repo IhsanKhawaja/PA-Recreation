@@ -40,13 +40,17 @@ func (a *App) onlineDemo() {
 			a.menu.push(mmOnline)
 		}
 		if w[1] == "join" || w[1] == "watch" {
-			a.joinMatch(w[2], w[1] == "watch")
+			a.joinMatch(w[2])
 		} else if err := a.hostMatch(); err == nil {
 			a.openLobby()
 		}
 	case s == nil || s.net == nil:
 	case s.host == nil:
 		l := s.net.Lobby()
+		if _, watches := l.Me(); w[1] == "watch" && !watches {
+			s.net.Take(netplay.MaxPlayers)
+			return
+		}
 		if _, watches := l.Me(); !watches && !l.Slots[l.You].Ready {
 			s.net.Ready(true)
 		}

@@ -42,7 +42,6 @@ const (
 	maOnline // main menu: Multiplayer
 	maCreate
 	maJoin
-	maSpectate  // watch the match with this code
 	maReady     // lobby: a guest is ready, or not any more
 	maCopy      // lobby: the join code to the clipboard
 	maTutorial  // main menu: Tutorial

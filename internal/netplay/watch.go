@@ -21,7 +21,7 @@ import (
 // to leave. Then the watchers get all the rest at once (msgLive says that it is), and
 // play it at the speed they were at. The same goes for when the last person who plays leaves.
 //
-// Whoever has the join code can also come once the match has begun (hello.Watch). They
+// Whoever joins once the match has begun watches it. They
 // get the turns since the start, as somebody who comes back does.
 
 const (

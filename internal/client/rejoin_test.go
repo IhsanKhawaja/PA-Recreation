@@ -93,7 +93,7 @@ func TestGuestFindsTheWayBack(t *testing.T) {
 		t.Skip("the game's port is taken here:", err)
 	}
 	defer ann.leaveOnline()
-	bo.joinMatch("127.0.0.1", false)
+	bo.joinMatch("127.0.0.1")
 	defer func() { bo.leaveOnline() }()
 	sims := map[*App]*fakeOnline{}
 	wait := func(what string, f func() bool) {

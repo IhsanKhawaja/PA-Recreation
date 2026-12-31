@@ -314,16 +314,13 @@ func (h *Host) enter(p *peer, who hello) (refused string) {
 			h.other = p.name
 		}
 		return otherVersion(who.Version)
-	case h.phase == inMatch && who.Watch && !p.local:
+	case h.phase == inMatch && !p.local: // too late to play
 		if why := h.seat(p); why != "" {
-			return why
+			return "The match has already started. " + why
 		}
 		h.welcome(p, 1)
 		return ""
 	case h.phase == inMatch:
-		if h.cfg.Watchers > 0 {
-			return "The match has already started. You can still watch it."
-		}
 		return "The match has already started."
 	case h.phase == isOver:
 		return "The match is over."

@@ -100,7 +100,7 @@ type hello struct {
 	Key  []byte    `json:",omitempty"` // to know this player by when they come back
 	Back *comeback `json:",omitempty"` // they do
 
-	Watch bool `json:",omitempty"` // they only want to watch, also a match under way
+	Watch bool `json:",omitempty"` // they only want to watch, also where they could play
 }
 
 // SlotKind is who a slot of the lobby is for.

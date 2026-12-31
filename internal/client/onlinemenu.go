@@ -23,8 +23,6 @@ const (
 	ouCreate
 	ouWhere
 	ouJoin
-	ouSee
-	ouWatch
 	ouBack
 	ouCount
 )
@@ -32,12 +30,11 @@ const (
 // onlineUI is both screens' widgets.
 type onlineUI struct {
 	where string // the join code or address, as typed
-	see   string // the same of a match to watch
 	focus focusRing
 	given givenName // the player's name
 
-	create, join, watch, back Button
-	nameR, whereR, seeR       wRect
+	create, join, back Button
+	nameR, whereR      wRect
 
 	lobby lobbyUI
 }
@@ -58,7 +55,7 @@ type lobbyUI struct {
 }
 
 func newOnlineUI() onlineUI {
-	return onlineUI{focus: newFocusRing(ouCount), create: Button{Label: "Create match"}, join: Button{Label: "Join"}, watch: Button{Label: "Watch"}, back: Button{Label: "Back"},
+	return onlineUI{focus: newFocusRing(ouCount), create: Button{Label: "Create match"}, join: Button{Label: "Join"}, back: Button{Label: "Back"},
 		lobby: lobbyUI{take: takeButtons(), copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, look: newWatchUI(), focus: newFocusRing(2), address: homeAddress()}}
 }
 
@@ -70,9 +67,7 @@ func takeButtons() (b [MaxSlots]Button) {
 }
 
 // typing reports whether a text field has the keys.
-func (u *onlineUI) typing() bool {
-	return u.focus.Cur == ouName || u.focus.Cur == ouWhere || u.focus.Cur == ouSee
-}
+func (u *onlineUI) typing() bool { return u.focus.Cur == ouName || u.focus.Cur == ouWhere }
 
 // update runs one frame of the Multiplayer screen's input. While the game is
 // connecting only Back works.
@@ -97,18 +92,12 @@ func (u *onlineUI) update(in wInput, busy bool) menuAction {
 			if u.whereR.contains(in.MouseX, in.MouseY) {
 				u.focus.Cur = ouWhere
 			}
-			if u.seeR.contains(in.MouseX, in.MouseY) {
-				u.focus.Cur = ouSee
-			}
 		}
 		if u.create.Update(in, u.focus.Cur == ouCreate).Fired {
 			act = maCreate
 		}
 		if u.join.Update(in, u.focus.Cur == ouJoin).Fired {
 			act = maJoin
-		}
-		if u.watch.Update(in, u.focus.Cur == ouWatch).Fired {
-			act = maSpectate
 		}
 	}
 	if u.back.Update(in, u.focus.Cur == ouBack).Fired {
@@ -123,13 +112,9 @@ func (u *onlineUI) layout(sw, sh int32) (panel wRect) {
 	panel = wRect{cx - 460, float32(sh/5) + 104, 920, 330}
 	u.nameR = wRect{cx - 180, panel.Y + 24, 360, setupRowH}
 	top := panel.Y + 146
-	const col, apart, btn = 272, 28, 82
-	u.create.R = wRect{panel.X + 24, top, col, setupRowH}
-	for i, r := range []*wRect{&u.whereR, &u.seeR} {
-		*r = wRect{u.create.R.X + float32(i+1)*(col+apart), top, col - btn - 8, setupRowH}
-	}
-	u.join.R = wRect{u.whereR.X + col - btn, top, btn, setupRowH}
-	u.watch.R = wRect{u.seeR.X + col - btn, top, btn, setupRowH}
+	u.create.R = wRect{panel.X + 24, top, 412, setupRowH}
+	u.whereR = wRect{cx + 24, top, 292, setupRowH}
+	u.join.R = wRect{cx + 326, top, 110, setupRowH}
 	u.back.R = wRect{cx - 140, panel.Y + panel.H - setupRowH - 24, 280, setupRowH}
 	return panel
 }
@@ -162,21 +147,17 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	softLine([]rl.Vector2{{X: panel.X + 24, Y: panel.Y + 92}, {X: panel.X + panel.W - 24, Y: panel.Y + 92}}, 1.2, rl.Fade(lightCol, 0.35), nil)
 	drawHead("Create a match", u.create.R.X, u.create.R.Y-34)
 	drawHead("Join a match", u.whereR.X, u.whereR.Y-34)
-	drawHead("Spectate a match", u.seeR.X, u.seeR.Y-34)
 	drawButtonW(&u.create, u.focus.Cur == ouCreate)
 	drawField(u.whereR, u.where, "Join code or address", u.focus.Cur == ouWhere, a.frameNo)
 	drawButtonW(&u.join, u.focus.Cur == ouJoin)
-	drawField(u.seeR, u.see, "Join code or address", u.focus.Cur == ouSee, a.frameNo)
-	drawButtonW(&u.watch, u.focus.Cur == ouWatch)
 	under := u.create.R.Y + setupRowH + 10
 	if o := a.onlineOptions(); !o.Codes() {
-		small("Join codes are switched off.", u.create.R.X, under)
+		small("Up to 8 players. Join codes are switched off.", u.create.R.X, under)
 		small("The host's address, like 192.168.1.5", u.whereR.X, under)
 	} else {
-		small("You get a join code for the others.", u.create.R.X, under)
+		small("Up to 8 players. You get a join code for them.", u.create.R.X, under)
 		small("The host has the code.", u.whereR.X, under)
 	}
-	small("Also one that has begun.", u.seeR.X, under)
 	drawButtonW(&u.back, u.focus.Cur == ouBack)
 	if busy {
 		note := "Connecting to " + prettyWhere(a.net.where)
@@ -206,15 +187,11 @@ func (a *App) onlineTyping() {
 		if name != a.settings.Online.Name {
 			a.settings.Online.Name = u.given.change(a.settings.Online.Name, name) // saved, and made one that can be, when it is used
 		}
-	case ouWhere, ouSee:
-		at, act := &u.where, maJoin
-		if u.focus.Cur == ouSee {
-			at, act = &u.see, maSpectate
-		}
+	case ouWhere:
 		if rl.IsKeyPressed(rl.KeyEnter) || rl.IsKeyPressed(rl.KeyKpEnter) {
-			a.menu.action = act
+			a.menu.action = maJoin
 		}
-		*at = typed(*at, 60, addressRune)
+		u.where = typed(u.where, 60, addressRune)
 		if pastePressed() {
 			var b strings.Builder
 			for _, r := range rl.GetClipboardText() {
@@ -222,7 +199,7 @@ func (a *App) onlineTyping() {
 					b.WriteRune(r)
 				}
 			}
-			*at = b.String()
+			u.where = b.String()
 		}
 	}
 }
@@ -240,9 +217,9 @@ func (a *App) onlineAction(act menuAction) {
 		if a.cfg.OnlineGame == nil {
 			return
 		}
-		where, see := a.menu.online.where, a.menu.online.see
+		where := a.menu.online.where
 		a.menu.online = newOnlineUI()
-		a.menu.online.where, a.menu.online.see = where, see
+		a.menu.online.where = where
 		a.menu.notice = ""
 		a.menu.push(mmOnline)
 	case maCreate:
@@ -255,14 +232,11 @@ func (a *App) onlineAction(act menuAction) {
 		a.openLobby()
 	case maJoin:
 		a.changeSettings(func(*Settings) {})
-		if t := a.lostMatch(); t != nil && t.Code != "" && meet.Normalize(a.menu.online.where) == meet.Normalize(t.Code) {
+		if t := a.lostMatch(); t != nil && t.at(a.menu.online.where) {
 			a.rejoinMatch(t) // it is the one this player was in
 			return
 		}
-		a.joinMatch(a.menu.online.where, false)
-	case maSpectate:
-		a.changeSettings(func(*Settings) {})
-		a.joinMatch(a.menu.online.see, true)
+		a.joinMatch(a.menu.online.where)
 	case maRejoin:
 		if t := a.lostMatch(); t != nil {
 			a.menu.online = newOnlineUI()
@@ -349,6 +323,15 @@ func (a *App) onlineFrame() {
 		a.menu.push(mmOnline)
 		a.menu.notice = said(err)
 	case started:
+		if waiting && !s.back && begin.You == 0 { // there was no lobby
+			if t := a.lostMatch(); t.in(begin) { // but this player's place is kept, and it is theirs
+				t.Where = s.where
+				a.leaveOnline()
+				a.rejoinMatch(t)
+				return
+			}
+			s.late = true
+		}
 		a.beginOnline(begin)
 	case waiting && s.net != nil && !s.back:
 		a.openLobby()
@@ -427,6 +410,9 @@ func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) 
 	a.menu.action = maNone // a second click on Start would begin a match against the computer
 	a.resetMenuView()
 	a.startView(!watching)
+	if s.late {
+		s.tell(newsLine{text: "The match has already begun, so you are spectating.", left: 2 * newsTime})
+	}
 	for _, w := range begin.Watchers {
 		if watching {
 			break // they know

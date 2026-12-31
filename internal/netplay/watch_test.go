@@ -54,7 +54,6 @@ func neverEarly(t *testing.T, tick func() uint64, delay int, who ...*pc) (stop f
 func (p *party) lookOn(name string) (*pc, error) {
 	n := &pc{name: name, done: make(chan struct{}), watches: true}
 	cfg := p.config(n)
-	cfg.Watch = true
 	conn, err := cfg.Dial(context.Background(), "CODE")
 	if err != nil {
 		return nil, err
@@ -178,7 +177,7 @@ func TestWatchAMatchUnderWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Join(conn, "Gus", testCheck); err == nil || !strings.Contains(err.Error(), "already started") {
+	if _, err := Join(conn, "Gus", testCheck); err == nil || err.Error() != "The match has already started. Nobody else can watch this match. All places are taken." {
 		t.Errorf("a player who is late is told %v", err)
 	}
 	third.c.Close()
@@ -318,10 +317,7 @@ func TestWhoMayWatch(t *testing.T) {
 	a := r.join(t, "Ann")
 	start(t, r, a)
 	r.SetWatching(3, 0) // too late: everybody knows how it is
-	if _, err := watch("Eve"); err == nil || err.Error() != "The host lets nobody watch this match." {
-		t.Errorf("Eve is told %v", err)
-	}
-	if _, err := Join(r.dial(t), "Eve", testCheck); err == nil || err.Error() != "The match has already started." {
+	if _, err := Join(r.dial(t), "Eve", testCheck); err == nil || err.Error() != "The match has already started. The host lets nobody watch this match." {
 		t.Errorf("Eve is told %v", err)
 	}
 }
