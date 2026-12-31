@@ -53,7 +53,7 @@ func (a *App) layoutPanels() {
 	hudK = a.hudScale()
 	pod, bottom := podWidth(), panelBottom()
 	in.buildRows, in.factoryRows, in.tabRows, in.pods = in.buildRows[:0], in.factoryRows[:0], in.tabRows[:0], in.pods[:0]
-	in.solid = in.solid[:0]
+	in.solid, a.sand.keys = in.solid[:0], a.sand.keys[:0]
 	in.selRows = selectionPanelRects(len(in.selGroups), sw, sh-px(29))
 	if len(in.selRows) > 0 {
 		// As wide as what is on it, up to the plates beside it.
@@ -70,6 +70,7 @@ func (a *App) layoutPanels() {
 			in.tabRows = tabRects(len(in.roles.tabs), 0, top)
 			in.pods = append(in.pods, screenRect{Min: screenPt{-px(10), top}, Max: screenPt{pod, sh + px(12)}})
 			foot = in.tabRows[0].Min.Y - px(6)
+			a.layoutSandbox(foot) // sandbox.go
 			left = foot - px(panelEdge)
 		}
 	}
@@ -138,7 +139,14 @@ func (a *App) drawHUD() {
 	a.comingIn(a.hudIn, 0, -100, a.drawResourceBar)
 	a.comingIn(a.hudLow-0.2, 0, 240, a.drawSelectionPanel) // selectionpaneldraw.go (U4)
 	if len(in.buildRows) > 0 {
-		a.comingIn(a.hudLow, -520, 0, func() { a.drawBuildMenu(mouse, metal, energy) })
+		a.comingIn(a.hudLow, -520, 0, func() {
+			if a.sandboxOpen() {
+				a.drawBuildMenu(mouse, endless, endless)
+				a.drawSandbox(mouse)
+				return
+			}
+			a.drawBuildMenu(mouse, metal, energy)
+		})
 	}
 	if len(in.factoryRows) > 0 {
 		a.comingIn(a.hudLow, -520, 0, func() { a.drawFactoryPanel(mouse, metal, energy) })
@@ -241,6 +249,9 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 		x, v := r.Min.X+px(14), 23.0
 		if len(in.roles.tabs) > 3 {
 			x, v = r.Min.X+px(9), 19
+		}
+		if len(in.roles.tabs) > 6 { // the sandbox's
+			x, v = r.Min.X+px(8), 17
 		}
 		name = fitFace(faceBold, name, visorSize(v), int32(r.Max.X-x-px(6)))
 		w := stamp(faceBold, name, x, r.Min.Y+px(20), v, col, alignLeft)

@@ -66,6 +66,18 @@ var titansScenes = []scene{
 		g.Sel, g.Place = []protocol.EntityID{id}, defs.MetalExtractor
 		g.At, g.To = at.Scale(td.Radius), s.dir(270, 0).Scale(td.Radius)
 	}},
+	// A sandbox match: the menu with nothing selected, and an army of each side just put there.
+	{"sandbox", func(s *stage) {
+		r := s.w.Bodies[0].Radius
+		put := func(def protocol.DefID, n int, side protocol.PlayerID, x, z float64) {
+			s.game.Step([]protocol.Command{{Player: s.me, Kind: protocol.CmdSandbox, Target: protocol.EntityID(side), Def: def, Count: n, Body: 1, Pos: s.dir(x, z).Scale(r)}})
+		}
+		put(defs.BotRaider, 100, s.me, -30, -40)
+		put(defs.VehicleTank, 100, s.enemy, 170, 60)
+		s.look(-130, 170, -190, 50, 0)
+		s.play(1.5)
+		client.DemoGesture.Sel = []protocol.EntityID{}
+	}},
 	// Builders take an enemy's factory and an own plant apart.
 	{"take-apart", func(s *stage) {
 		a, b := s.put(defs.BotFabricator, s.me, -30, -20, 0, 0), s.put(defs.VehicleFabricator, s.me, -34, 18, 0, 0)

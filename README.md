@@ -84,7 +84,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
 - **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
   premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
-  a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). Then you have 30 seconds to choose where your commander
+  a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
+  building on the ground, for any side and for nothing. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.

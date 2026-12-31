@@ -14,12 +14,13 @@ func TestRuleValues(t *testing.T) {
 		name   string
 		bounty float64
 		sudden bool
-	}{{"Normal", 0, false}, {"Bounty", 0.25, false}, {"Sudden death", 0, true}, {"Bounty and sudden death", 0.25, true}}
+		sand   bool
+	}{{"Normal", 0, false, false}, {"Bounty", 0.25, false, false}, {"Sudden death", 0, true, false}, {"Bounty and sudden death", 0.25, true, false}, {"Sandbox", 0, false, true}}
 	if len(want) != len(matchRules) {
 		t.Fatal(len(matchRules), "rules")
 	}
 	for i, w := range want {
-		if b, s := (GameSetup{Rules: i}).RuleValues(); matchRules[i].name != w.name || b != w.bounty || s != w.sudden {
+		if b, s, x := (GameSetup{Rules: i}).RuleValues(); matchRules[i].name != w.name || x != w.sand || b != w.bounty || s != w.sudden {
 			t.Errorf("%d: %q %v %v, want %v", i, matchRules[i].name, b, s, w)
 		}
 	}
@@ -107,7 +108,7 @@ func TestRulesTravel(t *testing.T) {
 			t.Errorf("a saved match has rule %d of %d, %v", got.Rules, i, err)
 		}
 	}
-	for _, bad := range []string{`"Rules":-1`, `"Rules":4`} {
+	for _, bad := range []string{`"Rules":-1`, `"Rules":5`} {
 		if _, err := decodeMatch([]byte(`{"Seed":3,"Size":1,"Planets":2,` + bad + `}`)); err == nil {
 			t.Error(bad, "is taken")
 		}

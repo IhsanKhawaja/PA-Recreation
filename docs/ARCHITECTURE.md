@@ -1776,6 +1776,13 @@ out earns nothing. The new state is hashed only while a rule is on. `PlayerState
 `GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
 match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
 
+### Sandbox (`sim/sandbox.go`, `client/sandbox.go`)
+
+`Config.Sandbox` lets `CmdSandbox` through: units appear in a sunflower around a spot (`bring`), units are taken away without a wreck or a loss
+(`Unit.taken`), and `Player.full` and `Player.still` keep a storage full or drop a player's commands. They are hashed only while set. The client fills the
+build menu's tabs from the catalog while nothing is selected (`sandboxMenu`), so tiles, tooltips and lines of buildings work as they do for a builder.
+Lifting the fog only changes what one's own computer shows (`fogView.SeeAll`).
+
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 
 Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the

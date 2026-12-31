@@ -48,11 +48,11 @@ func (w *World) SnapshotFor(viewer protocol.PlayerID) protocol.Snapshot {
 func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 	s := protocol.Snapshot{
 		Tick:     w.tick,
-		GameOver: w.gameOver,
-		Winner:   w.winner,
-		Viewer:   viewer,
-		Bodies:   make([]protocol.BodyState, 0, len(w.Bodies)),
-		Players:  make([]protocol.PlayerState, 0, len(w.Players)),
+		GameOver: w.gameOver, Sandbox: w.cfg.Sandbox,
+		Winner:  w.winner,
+		Viewer:  viewer,
+		Bodies:  make([]protocol.BodyState, 0, len(w.Bodies)),
+		Players: make([]protocol.PlayerState, 0, len(w.Players)),
 	}
 	if viewer == 0 || w.gameOver {
 		s.History = w.history // history.go: never written again
@@ -436,6 +436,16 @@ func (w *World) Hash() uint64 {
 		if w.cfg.Bounty > 0 { // so matches without it keep their hashes
 			f64(p.bounty)
 			u64(uint64(p.lastFoe))
+		}
+		if p.full || p.still {
+			flags := uint64(1 << 33)
+			if p.full {
+				flags |= protocol.SandboxFull
+			}
+			if p.still {
+				flags |= protocol.SandboxStill
+			}
+			u64(flags)
 		}
 		if p.fell != 0 { // the same
 			u64(uint64(p.fell) | 1<<32)
