@@ -2383,6 +2383,15 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/camera-zoom-to-mouse.jpg`; `-demo-camera` with `-record` films the scripted hand
 - **How I steered / corrected the agent:** Ihsan: "the camera feels really akward, look how pat does it", then "further replicate PAT overnight".
 
+## 2026-12-31 12:30 — Factories that pass on orders, and patrol routes
+- **Session/branch:** sim/factory-orders (cloud thread)
+- **What was built:** A factory remembers up to 50 orders and gives them to every unit it makes, one after the other: go there, fight your way there, patrol, or stay with this unit or help this factory. Right-click, A or P with a factory selected, with Shift for the next one; the lines on the ground show them all. Patrols given with Shift are a route that units go round for good (before, the second one never began). A circle dragged past the planet's edge is the whole planet, for patrols, repairs, reclaiming and area attacks; the most used to be about a third of it.
+- **Titans:** factories take any order, with Shift several, and their units carry them out; the first point of a patrol is also its end; dragging past the planet covers all of it (its controls guide and players' tips on its forum).
+- **Changed on purpose:** a right click on an own unit with only a factory selected used to set the rally point under it. Now new units follow it, as in Titans and StarCraft II, and a line at the cursor says so before the click.
+- **What went wrong:** a stop added to a route while the units were already on their way came in at the wrong place. Each stop has its number now.
+- **Not known:** how the lines read with many factories selected.
+- **Pictures:** `docs/screenshots/factory-orders.jpg`, `patrol-route.jpg` (`-demo-stage factory-orders`, `patrol-route`)
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
 ## 2026-12-31 06:50 — Units find the streets between buildings
 - **Session/branch:** fix/pathfinding-streets (cloud thread)
 - **What went wrong before:** paths knew the ground only in cells 12 world units wide and closed every cell within 9 of a building, so a base was one single obstacle. Bots walked round it though the streets in it are wide enough for them; who had to go in was led through buildings and slid along their walls; a wall of blocks was no wall; and a large unit or a group took a building it touched for a crowd at its goal and stopped up to 30 short. Crowds that met in a gap pushed against each other, a small bot pushed a titan as hard as the titan pushed it, and half of the computers' tank factories had a building in front of the door, in which their tanks came out.

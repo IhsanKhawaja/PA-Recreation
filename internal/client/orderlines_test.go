@@ -261,3 +261,22 @@ func BenchmarkOrderLines(b *testing.B) {
 		}
 	}
 }
+
+// Several patrols are a route: the lines go round it, back to the first stop.
+func TestPatrolRouteIsClosed(t *testing.T) {
+	stop := func(x, z float64) protocol.OrderState {
+		return protocol.OrderState{Kind: protocol.OrderPatrol, Body: 1, Pos: mathx.V3(x, 100, z).Norm().Scale(100), Radius: 5}
+	}
+	me := mathx.V3(0, 100, 0)
+	q := []protocol.OrderState{stop(40, 0), stop(40, 40), stop(0, 40)}
+	legs := orderChain(nil, me, me, 1, q, nil)
+	if len(legs) != 4 || legs[3].from != q[2].Pos || legs[3].to != q[0].Pos || !legs[3].line {
+		t.Fatalf("legs %+v", legs)
+	}
+	if legs := orderChain(nil, me, me, 1, q[:1], nil); len(legs) != 1 {
+		t.Fatalf("one patrol is no route: %+v", legs)
+	}
+	if legs := orderChain(nil, me, me, 1, append(q, protocol.OrderState{Kind: protocol.OrderMove, Body: 1, Pos: me}), nil); len(legs) != 4 {
+		t.Fatalf("a route with something behind it: %+v", legs)
+	}
+}

@@ -94,14 +94,14 @@ const (
 	CmdCancelQueue             // Units (factories) remove Count of Def from their queue
 	CmdTransfer                // Units (DefInfo.CanTransfer) fly to the orbit above Pos on another Body (Phase 3)
 	CmdAssist                  // Units (builders) help build Target: an unfinished own structure, or a factory's current queue item (T10)
-	CmdSetRally                // Units (factories) send new units to Pos on Body; Pos zero clears the rally point (T10)
+	CmdSetRally                // Units (factories) send new units to Pos on Body (Count 1: attacking on the way), or have them stay with Target and help it; Append: after what they were told before. Pos zero clears it all (T10)
 
 	// Phase 5 protocol batch (P1).
 	CmdFollow           // Units follow Target, an own unit: move with it, keeping a short distance (G5/G6)
 	CmdDeleteStructures // Units are own structures to remove (finished or under construction); no refund (G9)
 
 	// G14 (additive).
-	CmdPatrol // Units wander inside the circle (Pos, Radius) on Body, engaging like attack-move; factories (Units) get it as a patrol rally point
+	CmdPatrol // Units wander inside the circle (Pos, Radius) on Body, engaging like attack-move, several with Append in turn; factories (Units) get it as a patrol rally point
 
 	// R3 (additive).
 	CmdSpecial // Units fire their special weapon once, at Target or else at the ground at Pos on Body, then carry on with their orders
@@ -515,6 +515,10 @@ type UnitState struct {
 	Rally         mathx.Vec3 // factories: planet-local rally point on Body; zero = none (T10)
 	RallyBody     BodyID     // unit cannons: which body Rally is on, where that isn't Body; 0 = Body
 	RallyRadius   float64    // factories: > 0 = new units patrol the circle (Rally, RallyRadius) instead of moving there (G14)
+
+	// Stops are all the orders that a factory's new units get, one after the other, own ones only: moves,
+	// attack-moves, patrols, and a Target to stay with and help. Rally is the first one's place.
+	Stops []OrderState
 
 	// WeaponTarget is the entity this unit's weapon is aimed at this tick
 	// (A1, for turret aim); 0 = none (unarmed, idle, or no valid target in

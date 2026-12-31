@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -16,6 +17,10 @@ import (
 // (arrived, gave up, or unreachable) the patrol is current again and picks
 // the next waypoint. The patrol itself never completes.
 //
+// Several patrols in a row are a route, as in Titans: with each leg the one it is
+// for goes behind the others, so a unit visits their circles in turn, from the
+// last back to the first.
+//
 // Waypoints are deterministic and independent of the shared world RNG: the
 // k-th waypoint of a patrol is a hash of the world seed, the unit's ID and
 // k (Order.Leg), so nothing else's random draws shift when units patrol.
@@ -29,10 +34,11 @@ const (
 	// leg that ends at once (unreachable) can't plan a path every tick. It
 	// is also a short natural pause between legs (at most 0.2 s).
 	PatrolPickInterval = 4
-	// PatrolMaxRadiusFactor caps a patrol radius at this × the body radius
-	// (about 57°, well inside a hemisphere so a great-circle leg between two
-	// points of the circle stays inside it).
-	PatrolMaxRadiusFactor = 1.0
+	// PatrolMaxRadiusFactor caps a patrol radius at this × the body radius: the
+	// whole planet. From patrolFlat × it on waypoints are spread over the circle as
+	// the cap of a sphere that it is, and not as over a disc.
+	PatrolMaxRadiusFactor = math.Pi
+	patrolFlat            = 1.0
 	// patrolTries is how many candidate waypoints a pick tries before it
 	// settles for the center: land and naval units skip points they can't
 	// stand on or reach (another nav component).
@@ -51,19 +57,37 @@ func (w *World) applyPatrol(u *Unit, c protocol.Command, mobile bool) {
 		if c.Body != u.Body || u.Def.Holds > 0 {
 			return
 		}
-		if c.Pos == (mathx.Vec3{}) {
-			u.Rally, u.RallyRadius = mathx.Vec3{}, 0
-			return
-		}
-		if c.Radius > 0 {
-			u.Rally, u.RallyRadius = c.Pos, clampPatrolRadius(b, c.Radius)
+		if c.Radius > 0 || c.Pos == (mathx.Vec3{}) {
+			u.addStop(Order{Kind: OrderPatrol, Body: u.Body, Pos: c.Pos, Radius: clampPatrolRadius(b, c.Radius), Group: 1}, c.Append) // stops.go
 		}
 		return
 	}
 	if !mobile || c.Radius <= 0 || c.Pos == (mathx.Vec3{}) || !w.reach(u, c.Body, &c.Append, 1) {
 		return
 	}
-	u.addOrder(Order{Kind: OrderPatrol, Body: c.Body, Pos: c.Pos, Radius: clampPatrolRadius(b, c.Radius), Group: 1}, c.Append)
+	o := Order{Kind: OrderPatrol, Body: c.Body, Pos: c.Pos, Radius: clampPatrolRadius(b, c.Radius), Group: 1}
+	if c.Append && len(u.Orders) < maxOrders && u.lengthenRoute(o) {
+		return
+	}
+	u.addOrder(o, c.Append)
+}
+
+// lengthenRoute makes o the last stop of the route that u's orders end with. The
+// unit may be halfway round: that is behind the stop which was the last one, and
+// not behind the one it has just been to.
+func (u *Unit) lengthenRoute(o Order) bool {
+	last := -1
+	for i := len(u.Orders) - 1; i >= 0 && u.Orders[i].Kind == OrderPatrol && u.Orders[i].Body == o.Body; i-- {
+		if last < 0 || u.Orders[i].Stop > u.Orders[last].Stop {
+			last = i
+		}
+	}
+	if last < 0 {
+		return false
+	}
+	o.Stop = u.Orders[last].Stop + 1
+	u.Orders = slices.Insert(u.Orders, last+1, o)
+	return true
 }
 
 func clampPatrolRadius(b *Body, r float64) float64 {
@@ -91,9 +115,23 @@ func (w *World) updatePatrol() {
 		}
 		dest := w.patrolWaypoint(u, b, p)
 		leg := Order{Kind: OrderAttackMove, Body: p.Body, Pos: dest, Group: 1, Radius: p.Radius}
+		if n := u.route(); n > 1 {
+			here := u.Orders[0]
+			copy(u.Orders, u.Orders[1:n])
+			u.Orders[n-1] = here
+		}
 		u.Orders = append([]Order{leg}, u.Orders...)
 		u.move = moveState{} // the current order changed
 	}
+}
+
+// route is how many patrols on one planet u's orders begin with.
+func (u *Unit) route() int {
+	n := 0
+	for n < len(u.Orders) && u.Orders[n].Kind == OrderPatrol && u.Orders[n].Body == u.Body {
+		n++
+	}
+	return n
 }
 
 // patrolWaypoint picks the next waypoint of patrol p for u (advancing p.Leg):
@@ -139,6 +177,9 @@ func patrolPoint(seed uint64, id protocol.EntityID, leg uint32, center mathx.Vec
 	u2 := float64(splitmix64(h)>>11) / (1 << 53)
 	theta := float64(2 * math.Pi * u1)
 	dist := float64(radius * math.Sqrt(u2))
+	if radius > patrolFlat*bodyR {
+		dist = float64(mathx.Acos(mathx.Clamp(1-float64(u2*(1-mathx.Cos(radius/bodyR))), -1, 1)) * bodyR)
+	}
 	e1 := center.AnyPerp()
 	e2 := center.Cross(e1)
 	heading := e1.Scale(mathx.Cos(theta)).Add(e2.Scale(mathx.Sin(theta)))

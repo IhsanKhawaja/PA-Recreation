@@ -72,6 +72,7 @@ type patrolDrag struct {
 	body   protocol.BodyID
 	center mathx.Vec3 // planet-local
 	radius float64    // surface distance, planet units
+	whole  bool       // the cursor is past the planet's edge: all of it
 	start  screenPt   // where the press was, to tell a click from a drag
 }
 
@@ -588,29 +589,67 @@ func rallyArc(dst []mathx.Vec3, surf surfaceFunc, from, rally mathx.Vec3) []math
 
 var rallyPts []mathx.Vec3
 
-// drawRally draws a selected factory's rally marker: a terrain-following
-// line, two painted rings and a post at the rally point.
+// drawRally draws where a selected factory sends its units: a line over the
+// ground from stop to stop in each order's color, two painted rings and a post at
+// the first one (the rally point), and a ring at every other.
 func (a *App) drawRally(v *unitView, alpha float64) {
 	body, from := v.state.Body, v.ground
 	if to := v.state.RallyBody; to != 0 { // a unit cannon's, on another body: no line leads there
 		body, from = to, a.bodyPos(to, alpha).Add(v.state.Rally)
 	}
 	origin := a.bodyPos(body, alpha)
-	up := v.state.Rally.Norm()
 	surf := a.surfaceOf(body)
 	b := &rallyDecals
 	b.reset()
-	rallyPts = rallyArc(rallyPts[:0], surf, from.Sub(origin), v.state.Rally)
-	b.polyline(origin, rallyPts, rallyLineW, rallyColor)
-	end := rallyPts[len(rallyPts)-1]
-	if r := v.state.RallyRadius; r > 0 { // G14 patrol rally: the circle new units patrol
-		b.ring(surf, origin, v.state.Rally, r, 0.9, 64, orderPatrolColor)
+	stops := v.state.Stops
+	if len(stops) == 0 {
+		rallyOnly[0] = protocol.OrderState{Kind: protocol.OrderMove, Pos: v.state.Rally}
+		stops = rallyOnly[:]
 	}
-	b.ring(surf, origin, v.state.Rally, 4, 0.7, 32, rallyColor)
-	b.ring(surf, origin, v.state.Rally, 6, 0.7, 40, rallyColor)
+	at := from.Sub(origin)
+	for i, o := range stops {
+		col := rallyStopColor(o.Kind)
+		rallyPts = rallyArc(rallyPts[:0], surf, at, o.Pos)
+		b.polyline(origin, rallyPts, rallyLineW, col)
+		if at = o.Pos; o.Radius > 0 { // G14: the circle new units patrol
+			b.ring(surf, origin, o.Pos, o.Radius, 0.9, 64, orderPatrolColor)
+		}
+		b.ring(surf, origin, o.Pos, 4, 0.7, 32, col)
+		if i > 0 {
+			continue
+		}
+		b.ring(surf, origin, o.Pos, 6, 0.7, 40, col)
+		top, up := origin.Add(rallyPts[len(rallyPts)-1]), o.Pos.Norm()
+		rl.DrawLine3D(vec(top), vec(top.Add(up.Scale(12))), col)
+	}
+	if first := routeStart(stops); first >= 0 { // and round again
+		rallyPts = rallyArc(rallyPts[:0], surf, at, stops[first].Pos)
+		b.polyline(origin, rallyPts, rallyLineW, orderPatrolColor)
+	}
 	b.draw(a.camView().Pos)
-	top := origin.Add(end)
-	rl.DrawLine3D(vec(top), vec(top.Add(up.Scale(12))), rallyColor)
+}
+
+var rallyOnly [1]protocol.OrderState
+
+// rallyStopColor is the color of one of a factory's standing orders: a move is the
+// rally point's, the others as for units.
+func rallyStopColor(k protocol.OrderKind) rl.Color {
+	if col, ok := orderColor(k); ok && k != protocol.OrderMove {
+		return col
+	}
+	return rallyColor
+}
+
+// routeStart is where the patrol route begins that stops end with, -1 if they don't.
+func routeStart(stops []protocol.OrderState) int {
+	i := len(stops)
+	for i > 0 && stops[i-1].Kind == protocol.OrderPatrol {
+		i--
+	}
+	if len(stops)-i < 2 {
+		return -1
+	}
+	return i
 }
 
 // drawSelectionOverlay draws the drag box and mode text (2D pass).
@@ -651,8 +690,21 @@ func (a *App) drawSelectionOverlay() {
 		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && a.input.sel.has(h.ID) && h.Rally != (mathx.Vec3{}) &&
 			len(mobileUnits(a.input.sel, a.curr.Units, a.catalog, nil)) == 0 {
 			text := "right-click: clear rally point"
+			if len(h.Stops) > 1 {
+				text = "right-click: clear all their orders"
+			}
 			if a.catalog[h.Def].Holds > 0 {
 				text = "right-click: hold the units for a salvo"
+			}
+			a.cursorText(text, mouse, rallyColor)
+		}
+	}
+	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.factories) > 0 {
+		h := a.units[a.hoverUnit].state
+		if kind, _ := rightClickCommands(localPlayer, a.input.sel, a.curr.Units, a.catalog, rightClickTarget{unit: &h}, false, false); kind == rcRallyWith {
+			text := "right-click: new units follow it"
+			if a.catalog[h.Def].Kind == protocol.DefStructure {
+				text = "right-click: new builders help here"
 			}
 			a.cursorText(text, mouse, rallyColor)
 		}
@@ -689,7 +741,9 @@ func (a *App) drawSelectionOverlay() {
 	}
 	if a.input.line.shown {
 		a.cursorText(a.formationHint(), mouse, modeColor(a.formationMode()))
-	} else if m := a.input.mode(); m != modeNone && !a.input.patrol.on {
+	} else if m := a.input.mode(); m != modeNone && a.input.patrol.whole {
+		a.cursorText(wholeHint, mouse, modeColor(m))
+	} else if m != modeNone && !a.input.patrol.on {
 		hint, col := modeHint(m), modeColor(m)
 		if m == modeSpecial && launching(a.input.sel, a.curr.Units, a.catalog) {
 			here, across := launchKinds(a.input.sel, a.curr.Units, a.catalog)

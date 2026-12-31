@@ -139,6 +139,7 @@ func (w *World) snapshot(viewer protocol.PlayerID) protocol.Snapshot {
 			}
 			us.Rally = u.Rally
 			us.RallyRadius = u.RallyRadius
+			us.Stops = w.stopStates(u)
 			if us.Held = len(u.stock); u.rallyBody != u.Body {
 				us.RallyBody = u.rallyBody
 			}
@@ -251,6 +252,7 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 	} else if u.launching() {
 		list = u.launch.then
 	}
+	start := len(dst)
 	for i, o := range list {
 		if int(o.Kind) >= len(orderKinds) || orderKinds[o.Kind] == protocol.OrderNone {
 			continue
@@ -318,6 +320,17 @@ func (w *World) appendOrderStates(dst []protocol.OrderState, u *Unit, viewer pro
 			}
 		}
 		dst = append(dst, st)
+	}
+	if n := len(list); n > 2 && list[0].patrolLeg() { // a route: the stop it is on its way to has gone behind the others already
+		k := 1
+		for k < n && list[k].Kind == OrderPatrol && list[k].Body == u.Body {
+			k++
+		}
+		if route := dst[start:][:k-1]; k > 2 {
+			here := route[len(route)-1]
+			copy(route[1:], route)
+			route[0] = here
+		}
 	}
 	return dst
 }
@@ -448,6 +461,9 @@ func (w *World) Hash() uint64 {
 		u64(uint64(o.Group))
 		f64(o.Radius) // G14 patrol
 		u64(uint64(o.Leg))
+		if o.Stop > 0 {
+			u64(uint64(o.Stop) | 1<<36)
+		}
 		if o.Approach {
 			u64(1)
 		}
@@ -556,8 +572,13 @@ func (w *World) Hash() uint64 {
 				str(string(d))
 			}
 		}
-		vec(u.Rally)                        // T10 factory rally point
-		f64(u.RallyRadius)                  // G14 patrol rally
+		vec(u.Rally)             // T10 factory rally point
+		f64(u.RallyRadius)       // G14 patrol rally
+		for i := range u.stops { // stops.go
+			if o := &u.stops[i]; i > 0 || o.Kind != OrderMove && o.Kind != OrderPatrol { // a lone rally point is hashed above
+				order(o)
+			}
+		}
 		u.combat.hashInto(u64, vec)         // Phase 2 weapon bookkeeping (combat.go)
 		u.transit.hashInto(u64, vec, order) // Phase 3 transfer bookkeeping (transfer.go)
 		u.gate.hashInto(u64)                // teleport.go

@@ -112,6 +112,8 @@ func hasTarget(k protocol.OrderKind) bool {
 // planet-local on body. targetPos, if not nil, gives a target unit's drawn
 // position (smoother than the snapshot Pos); ok false falls back to Pos.
 //
+// Several patrols at the end are a route, which a last line closes.
+//
 // Orders on another body end the chain (the sim gives target orders the
 // target's body, or the unit's own when the target is hidden or gone).
 // targetPos only reports targets drawn on body; otherwise the snapshot Pos
@@ -154,6 +156,9 @@ func orderChain(dst []orderLeg, start, self mathx.Vec3, body protocol.BodyID, q 
 		}
 		dst = append(dst, leg)
 		prev = to
+	}
+	if i := routeStart(q); i >= 0 && q[i].Body == body && len(dst) > 0 && prev == q[len(q)-1].Pos { // a patrol route goes round
+		dst = append(dst, orderLeg{from: prev, to: q[i].Pos, color: orderPatrolColor, line: true, radius: q[i].Radius})
 	}
 	return dst
 }

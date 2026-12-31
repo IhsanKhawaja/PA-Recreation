@@ -599,6 +599,7 @@ func (a *App) demoSetup() {
 		in.del.request(deletableStructures(in.sel, a.curr.Units, a.catalog, localPlayer))
 	}
 	a.demoPatrolSetup() // G14, commandpaneldraw.go
+	a.demoGestureSetup()
 }
 
 // isFactory reports whether u is a structure that builds units, finished or
