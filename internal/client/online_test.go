@@ -530,3 +530,17 @@ func TestPlayerNames(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+// Whoever takes the host's place keeps their team and what they make.
+func TestMovedToHostKeepsTheirOwn(t *testing.T) {
+	st := defaultSetup()
+	st.Teams, st.Rates = [MaxSlots]uint8{1, 2, 3}, [MaxSlots]int8{5, 0, -3}
+	raw, err := encodeMatch(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decodeMatch(movedToHost(raw, 2))
+	if err != nil || got.Teams[0] != 3 || got.Teams[2] != 1 || got.Rates[0] != -3 || got.Rates[2] != 5 {
+		t.Errorf("teams %v, rates %v, %v", got.Teams, got.Rates, err)
+	}
+}

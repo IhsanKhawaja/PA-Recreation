@@ -272,6 +272,7 @@ func movedToHost(raw json.RawMessage, from int) json.RawMessage {
 	st.Teams[0], st.Teams[from] = st.Teams[from], st.Teams[0]
 	st.Levels[0], st.Levels[from] = st.Levels[from], st.Levels[0]
 	st.Styles[0], st.Styles[from] = st.Styles[from], st.Styles[0]
+	st.Rates[0], st.Rates[from] = st.Rates[from], st.Rates[0]
 	if m, err := encodeMatch(st); err == nil {
 		return m
 	}

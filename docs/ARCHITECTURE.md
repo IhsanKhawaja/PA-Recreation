@@ -875,7 +875,7 @@ without the client importing the sim.
     each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
     fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
   - *Skylances (`skylance.go`):* every player is shown an enemy's Orbital Launcher or Orbital Factory from its first moment (`Def.Announced`,
-    `World.unitVisibleTo`), and so is the AI. It answers with one Skylance at its base; an easy or casual one waits until the launcher is
+    `World.unitVisibleTo`), and so is the AI. It answers with one Skylance at its base; an easy one waits until the launcher is
     finished. From minute 12 (`skyUntil`) one that is lost isn't replaced. Its army takes the announcement for nothing: a launcher that nobody of its
     own has seen isn't among its enemies (`unseenPad`). Its own satellites stay clear of Skylances it knows of and of places where one was
     lost in the last 5 minutes, and raid the extractors that nothing guards (`stayClear`). From minute 15 its bombers stay out of the waves while a
@@ -1626,7 +1626,8 @@ the same code with other numbers to start from (`ai.skills`), and the same metal
 
 The numbers for the pauses and the expansions of Easy and Normal are Titans' own (`ai.js` in the makers' public `pa-ui`
 repository). The rest is tuned so that each level beats the one below; `simbench -levels hard,absurd` tries it. In 24 matches each, over the
-same planets, Normal lost 18 to Hard, Hard 20 to Relentless and Relentless 15 to Absurd; Easy lost all 8 to Normal. More factories,
+same planets, Normal lost 18 to Hard, Hard 21 to Relentless and Relentless 13 to Absurd (15 the time before: these two are close). Easy lost
+all 8 to Normal. More factories,
 fewer builders, a braver judgement of fights (`neural_data_mod`) and shorter pauses were tried too and changed nothing that 16
 matches could show.
 
