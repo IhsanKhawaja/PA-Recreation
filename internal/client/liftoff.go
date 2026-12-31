@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -15,8 +16,10 @@ import (
 // is up, as in Titans, and what it carried puts itself together (lookgen.Kit). A new rocket
 // stands on the pad a moment later.
 //
-// Where the unit is, and how far, is the sim's (UnitState.Launch); all the rest is a picture:
-// the pieces that fall harm nobody and burn up before they are down.
+// Where the unit is, and how far, is the sim's (UnitState.Launch), and so is where and when the
+// spent rocket lands (Snapshot.Falls, sim/rocketfall.go), which hurts who stands there: a ring on
+// the ground shows the spot. Without room for it, it burns up. All the rest is a picture: boosters, the shroud and what is left of
+// a rocket that was shot down harm nobody and burn up before they are down.
 
 const (
 	boostersOff = 0.52 // shares of the way up, as time, at which these drop
@@ -49,6 +52,7 @@ type stage struct {
 	part  int // lookgen.RocketCore and so on
 	body  protocol.BodyID
 	owner protocol.PlayerID
+	unit  protocol.EntityID // what the rocket took up, if the sim lands it
 	born  uint64
 	frame affine // where it was then, planet-local
 	mid   mathx.Vec3
@@ -58,7 +62,12 @@ type stage struct {
 	low   float64 // the radius at which it is gone
 	out   bool
 	last  mathx.Vec3 // where it last left smoke
+	land  mathx.Vec3 // where the sim has it land, planet-local; zero = it burns up
+	takes float64    // seconds until then
 }
+
+// fallTime is how long a rocket falls, seconds.
+func (a *App) fallTime() float64 { return protocol.FallTicks * a.tickTime() }
 
 // LaunchClimb is how far up a rocket is t seconds after it left, 0..1 (sim's climb).
 func LaunchClimb(t float64) float64 {
@@ -110,11 +119,16 @@ func (a *App) noteLiftoffs(prev, curr protocol.Snapshot) {
 			a.dropStage(u, lookgen.RocketShroud, 0, v, curr.Tick)
 			a.dropStage(u, lookgen.RocketShroud, 1, v, curr.Tick)
 		}
-		if was.Launch <= 1 && u.Launch > 1 {
-			a.dropStage(u, lookgen.RocketCore, 0, mathx.Vec3{}, curr.Tick)
+		if was.Launch <= 1 && u.Launch > 1 && !slices.ContainsFunc(curr.Falls, func(f protocol.FallState) bool { return f.ID == u.ID }) {
+			a.dropStage(u, lookgen.RocketCore, 0, mathx.Vec3{}, curr.Tick) // no room for it to land
 		}
 		if a.lookOn() {
 			a.look.fx.launchTick(a, u, was)
+		}
+	}
+	for i := range curr.Falls {
+		if f := &curr.Falls[i]; !slices.ContainsFunc(l.stages, func(s stage) bool { return s.unit == f.ID }) {
+			a.dropRocket(f, curr)
 		}
 	}
 	// One that was shot down: what was left of its rocket comes down in pieces.
@@ -133,6 +147,18 @@ func (a *App) noteLiftoffs(prev, curr protocol.Snapshot) {
 			g, _ := a.ground(u.Body, at)
 			a.look.fx.explode(u.Body, at.Sub(at.Norm().Scale(12)), 9, g, at.Norm(), at.Len()-g < 45, u.Owner)
 		}
+	})
+}
+
+// landed reports whether rocket f of the last snapshot is down in curr.
+func landed(f *protocol.FallState, curr *protocol.Snapshot) bool {
+	return f.Left <= 2 && !slices.ContainsFunc(curr.Falls, func(g protocol.FallState) bool { return g.ID == f.ID })
+}
+
+// underRocket reports whether u stands where a spent rocket has just landed.
+func underRocket(prev, curr *protocol.Snapshot, u *protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
+	return slices.ContainsFunc(prev.Falls, func(f protocol.FallState) bool {
+		return f.Body == u.Body && landed(&f, curr) && f.To.Dist(u.Pos) < f.Reach+2*catalog[u.Def].Radius
 	})
 }
 
@@ -207,10 +233,37 @@ func (a *App) dropStage(u *protocol.UnitState, part, k int, v mathx.Vec3, tick u
 	a.rockets.stages = append(a.rockets.stages, s)
 }
 
+// dropRocket lets the spent rocket f of the sim fall.
+func (a *App) dropRocket(f *protocol.FallState, curr protocol.Snapshot) {
+	if !a.lookOn() || !effects.on(effLeaving) {
+		return
+	}
+	u := protocol.UnitState{ID: f.ID, Body: f.Body, Owner: f.Owner, Pos: f.From, Forward: f.From.AnyPerp()}
+	if i, ok := slices.BinarySearchFunc(curr.Units, f.ID, func(u protocol.UnitState, id protocol.EntityID) int { return cmp.Compare(u.ID, id) }); ok {
+		u.Forward = curr.Units[i].Forward
+	}
+	n := len(a.rockets.stages)
+	a.dropStage(&u, lookgen.RocketCore, 0, mathx.Vec3{}, curr.Tick)
+	if len(a.rockets.stages) == n {
+		return
+	}
+	s := &a.rockets.stages[n]
+	s.unit, s.land, s.takes = f.ID, a.liftLocal(f.Body, f.To), a.fallTime()
+	s.born -= min(s.born, uint64(max(protocol.FallTicks-1-f.Left, 0)))
+	up := f.From.Norm()
+	if side := s.land.ProjectOnPlane(up).Norm(); side != (mathx.Vec3{}) { // it tips over that way, and comes down nose first
+		s.axis, s.spin = up.Cross(side).Norm(), math.Pi*0.94/a.fallTime()
+	}
+}
+
 // at is where the stage is after age seconds, planet-local, and the middle of it.
 func (s *stage) at(age float64) (affine, mathx.Vec3) {
 	was := s.frame.apply(s.mid)
 	mid := was.Add(s.v.Scale(age)).Sub(was.Norm().Scale(stageFall / 2 * age * age))
+	if s.land != (mathx.Vec3{}) { // over there evenly, down faster and faster
+		k := mathx.Clamp(age/s.takes, 0, 1)
+		mid = was.Norm().Slerp(s.land.Norm(), k).Scale(was.Len() + (s.land.Len()-was.Len())*k*k)
+	}
 	turn := rotateAbout(mathx.Vec3{}, s.axis, s.spin*age)
 	f := turn.then(affine{X: s.frame.X, Y: s.frame.Y, Z: s.frame.Z, T: s.frame.T.Sub(was)})
 	f.T = f.T.Add(mid)

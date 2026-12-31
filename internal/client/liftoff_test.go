@@ -92,3 +92,28 @@ func TestLiftoffHeard(t *testing.T) {
 		}
 	}
 }
+
+// A unit under a spent rocket is said to be hit by that, and not to be under attack; and the
+// landing is heard.
+func TestRocketHitTold(t *testing.T) {
+	was := snap(100, au(5, 1, defs.VehicleTank, 100))
+	was.Units[0].Body, was.Units[0].Pos = 1, mathx.V3(0, 500, 0)
+	was.Falls = []protocol.FallState{{ID: 9, Owner: 1, Body: 1, From: mathx.V3(0, 650, 0), To: mathx.V3(8, 500, 0), Reach: 15, Left: 1}}
+	now := snap(101, au(5, 1, defs.VehicleTank, 40))
+	now.Units[0].Body, now.Units[0].Pos = 1, mathx.V3(0, 500, 0)
+	var tr alertTracker
+	if got := tr.note(was, now, 1, alertCat); len(got) != 1 || got[0].Kind != alertDamage || got[0].Text != string(defs.VehicleTank)+" hit by a falling rocket" {
+		t.Errorf("alerts %v", got)
+	}
+	a := audible()
+	a.audio.later = nil
+	a.audioSnapshot(was, now)
+	if len(a.audio.later) != 1 || a.audio.later[0].id != sfxBoom {
+		t.Errorf("heard %v", a.audio.later)
+	}
+	now.Falls = was.Falls // still up there: shot at
+	tr = alertTracker{}
+	if got := tr.note(was, now, 1, alertCat); len(got) != 1 || got[0].Text == string(defs.VehicleTank)+" hit by a falling rocket" {
+		t.Errorf("alerts before it is down: %v", got)
+	}
+}

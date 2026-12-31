@@ -345,6 +345,11 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			hear(sfxNuke, 1, p.Body, p.Pos)
 		}
 	})
+	for i := range prev.Falls { // a spent rocket has landed
+		if f := &prev.Falls[i]; landed(f, &curr) {
+			hear(sfxBoom, 1, f.Body, f.To)
+		}
+	}
 	// Units are listed in ID order, so a merge walk finds removed, new and
 	// newly finished units without a map.
 	i, j := 0, 0

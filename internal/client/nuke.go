@@ -146,7 +146,7 @@ func (a *App) landings(f func(p *protocol.ProjectileState, reach float64)) {
 	}
 }
 
-// drawLandings marks the ground that missiles on their way will destroy (3D pass).
+// drawLandings marks the ground that missiles and spent rockets on their way will hit (3D pass).
 func (a *App) drawLandings(alpha float64) {
 	b := &patrolDecals
 	b.reset()
@@ -158,7 +158,7 @@ func (a *App) drawLandings(alpha float64) {
 		b.ring(a.surfaceOf(a.focus), origin, p.Dest, reach, w, 96, nukeColor)
 		b.ring(a.surfaceOf(a.focus), origin, p.Dest, 6, w, 24, nukeColor)
 	})
-	if any {
+	if a.drawFalls(b, cam, alpha) || any { // liftofffx.go
 		b.draw(cam)
 	}
 }
