@@ -35,7 +35,7 @@ type radarEye struct {
 // radarEyes appends the working radars of viewer and its team to dst.
 func (w *World) radarEyes(viewer protocol.PlayerID, dst []radarEye) []radarEye {
 	for _, u := range w.Units {
-		if u.Def.RadarRadius <= 0 || !w.allied(u.Owner, viewer) || u.Built < 1 || u.off || u.Body == 0 {
+		if u.Def.RadarRadius <= 0 || !w.allied(u.Owner, viewer) || u.Built < 1 || u.launching() || u.off || u.Body == 0 {
 			continue
 		}
 		if p := w.player(u.Owner); p == nil || p.effSet && p.Eff.EnergyEff < RadarSupply || !p.powers(u.Def) {

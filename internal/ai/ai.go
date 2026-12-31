@@ -1524,20 +1524,26 @@ func dist(a, b mathx.Vec3) float64 { return a.Sub(b).Len() }
 
 // threatSet is what threats found: per layer, the threat closest to the
 // base (bestD < 0 if none), and the number and strength of the enemies at the
-// base itself.
+// base itself. Submarines, which only torpedoes hit, are a layer of their own.
 type threatSet struct {
-	closest [protocol.LayerOrbital + 1]contact
-	bestD   [protocol.LayerOrbital + 1]float64
+	closest [underwater + 1]contact
+	bestD   [underwater + 1]float64
 	atBase  int
 	power   strength
 }
+
+const underwater = protocol.LayerOrbital + 1
 
 // target returns the threat closest to the base that def can hit (ties go
 // to the lower layer), or ok false if def can hit none of them.
 func (t *threatSet) target(def protocol.DefID) (c contact, ok bool) {
 	best := -1.0
 	for l, d := range t.bestD {
-		if d >= 0 && canHit(def, protocol.Layer(l)) && (best < 0 || d < best) {
+		hits := canHit(def, protocol.Layer(l))
+		if l == int(underwater) {
+			hits = defs.Get(def).HitsSub()
+		}
+		if d >= 0 && hits && (best < 0 || d < best) {
 			c, best = t.closest[l], d
 		}
 	}
@@ -1557,8 +1563,12 @@ func (p *Player) threats() threatSet {
 	}
 	base := p.base.Scale(p.td.Radius)
 	for _, e := range p.enemies { // by ID: ties go to the lower ID
-		if e.structure || int(e.layer) >= len(t.bestD) {
+		if e.structure || e.layer > protocol.LayerOrbital {
 			continue
+		}
+		layer := e.layer
+		if defs.Get(e.def).Sub {
+			layer = underwater
 		}
 		d := dist(e.pos, base)
 		near := d <= defendRadius
@@ -1573,8 +1583,8 @@ func (p *Player) threats() threatSet {
 			s := p.structs[i]
 			near = s.owner == p.id && e.pos.Norm().AngleTo(s.dir)*p.td.Radius <= guardRadius
 		}
-		if near && (t.bestD[e.layer] < 0 || d < t.bestD[e.layer]) {
-			t.closest[e.layer], t.bestD[e.layer] = e, d
+		if near && (t.bestD[layer] < 0 || d < t.bestD[layer]) {
+			t.closest[layer], t.bestD[layer] = e, d
 		}
 	}
 	return t

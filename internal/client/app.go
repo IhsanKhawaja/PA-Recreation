@@ -119,6 +119,8 @@ type Config struct {
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
+	// RecordEvery: with RecordDir, draw and save only every so many frames.
+	RecordEvery int
 
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
@@ -171,6 +173,8 @@ type Config struct {
 	OnlineGame     OnlineGame
 	OnlineCheck    func() string
 	MeetingPoint   string
+	OnlineDemo     string // demoonline.go
+	OnlineLeave    uint64 // the tick at which it leaves the match
 	OnlineInterval time.Duration
 	// RecordTicks: with RecordDir, a match with other people is saved only
 	// while its tick is in one of these ranges, as m000001.png and so on, and
@@ -215,6 +219,7 @@ type App struct {
 	usual      map[protocol.DefID]protocol.DefInfo // in a match of the war: what everybody else's units are like (war.go)
 	defOrder   []protocol.DefInfo                  // the same catalog in table order (no fakes)
 	units      []unitView                          // this frame's interpolated units
+	rockets    liftoffs                            // rockets (liftoff.go)
 	leavers    []leaver                            // units on their way out of a factory (assembly.go)
 	loadings   []loading                           // and down the hatch of a unit cannon
 	hoverUnit  int                                 // index into units under the cursor, -1 if none
@@ -248,6 +253,7 @@ type App struct {
 	replay     *replaySim    // the saved match being watched (playagain.go)
 	points     []pointed     // places allies show (chat.go)
 	tipSpot    tipPlace      // tooltipdraw.go
+	demoNext   time.Time     // demoonline.go
 	idle       idleNote      // the line about builders and factories without work (hudraw.go)
 	alertBoxes []alertBox    // the banners on screen, to click on (alertsdraw.go)
 	audio      audio         // AU1 sound (audio.go)
@@ -485,6 +491,8 @@ func (a *App) Run() {
 		paused := modal && !isOnline || a.replay.over(a.curr.Tick) // the others don't wait for a menu
 		pace := 1.0
 		if isOnline {
+			a.takeHost()
+			a.onlineDemo()
 			a.net.matchFrame(frame, a.curr.GameOver)
 			a.chatFrame() // chat.go
 			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {
@@ -523,6 +531,7 @@ func (a *App) Run() {
 			a.noteSnapshot()
 			a.noteLeaving(a.prev, a.curr) // assembly.go
 			a.noteLoading(a.prev, a.curr)
+			a.noteLiftoffs(a.prev, a.curr) // liftoff.go
 			a.audioSnapshot(a.prev, a.curr)
 			a.noteAlerts(a.prev, a.curr)
 			a.noteLanding(a.prev, a.curr) // G12
@@ -609,7 +618,7 @@ func (a *App) Run() {
 		a.perf.lap(perfInput)
 		a.stageLook(alpha) // lookstage.go
 		a.direct(alpha)    // lookdirector.go
-		if (frameNo <= a.cfg.RecordFrom || a.offFilm()) && a.lookOn() {
+		if (frameNo <= a.cfg.RecordFrom || a.cfg.RecordEvery > 1 && frameNo%a.cfg.RecordEvery != 0 || a.offFilm()) && a.lookOn() {
 			a.look.skip(a, alpha)
 			continue
 		}
@@ -705,7 +714,7 @@ func (a *App) begin(s Sim) {
 		a.look.fx.reset()
 	}
 	a.combat.shots = a.combat.shots[:0]
-	a.leavers, a.loadings = a.leavers[:0], a.loadings[:0]
+	a.leavers, a.loadings, a.rockets = a.leavers[:0], a.loadings[:0], liftoffs{}
 	a.mendPlanets() // planetbreak.go
 	a.resetAlerts()
 	a.updateFog(true)

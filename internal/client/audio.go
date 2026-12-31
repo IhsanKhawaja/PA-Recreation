@@ -360,6 +360,9 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			if u := curr.Units[j]; u.Built < 1 && u.Owner == localPlayer {
 				hear(sfxPlaced, 1, u.Body, u.Pos)
 			}
+			if u := &curr.Units[j]; u.Launch > 0 && u.Launch < 0.1 { // not one that only came into sight
+				hear(sfxLiftoff, 1, u.Body, u.Pos)
+			}
 			j++
 		default:
 			u := curr.Units[j]
@@ -372,6 +375,14 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			}
 			if prev.Units[i].Built < 1 && u.Built >= 1 && u.Owner == localPlayer {
 				hear(sfxFinished, 1, u.Body, u.Pos)
+			}
+			if was := prev.Units[i].Launch; was > 0 {
+				if (was < boostersOff && u.Launch >= boostersOff) || (was <= 1 && u.Launch > 1) { // clamps let go
+					hear(sfxPlaced, 0.7, u.Body, u.Pos)
+				}
+				if u.Launch == 0 && u.Owner == localPlayer { // assembled
+					hear(sfxFinished, 1, u.Body, u.Pos)
+				}
 			}
 			i++
 			j++

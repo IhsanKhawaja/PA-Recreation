@@ -211,8 +211,9 @@ many at schools and offices. Then there is the address: in one network that work
 port 27911 in their router. Or somebody runs [a meeting point](docs/MEETING-POINT.md), which passes such matches on. macOS may ask whether Orbitfall may accept connections
 or find devices in the network: say yes, or nobody can join.
 
-Esc opens a menu, but the match goes on; **Pause Match** there stops it for everybody. Whoever leaves gives up, and when the host leaves
-the match ends for all. To try it alone, open two copies of the game and join `127.0.0.1`.
+Esc opens a menu, but the match goes on; **Pause Match** there stops it for everybody. Whoever leaves gives up, and the others play on. That goes for the
+host too: another player's computer takes over at once, or ten seconds after the host's was last heard from, and in the lobby the next player gets
+the host's place with the same join code. To try it alone, open two copies of the game and join `127.0.0.1`.
 
 ## Building it
 
@@ -407,7 +408,7 @@ honest log of every task: what worked, what went wrong, and how the human steere
 The game is complete enough to play from the menu to the victory screen, alone or with others, and still changes every
 few days. What it doesn't have yet:
 
-- In multiplayer: a way back into a match after a lost connection. Players whose networks don't allow a
+- In multiplayer: a way back into a match after a lost connection, also for a host whose place somebody else has taken. Players whose networks don't allow a
   direct connection can't use join codes without [a meeting point](docs/MEETING-POINT.md).
 - Only a long or rich match gives the computer opponent the income for missiles.
 - Low quality has not been tried on a weak computer yet.

@@ -49,3 +49,7 @@ delete the row. Agents: add a row whenever you guess a number.
 | Worldbreaker: ships on their way there | turn to the planet it circled, or to the closest one left | No source; it seemed unfair to lose them | In game |
 | Worldbreaker: the last 5 seconds can't be stopped | from the bomb's fall to the end | Ours, so that the end can be seen coming | In game |
 | Worldbreaker: when a computer opponent builds one | after 20 minutes, with 130 metal a second (80 after 30 minutes), only on another planet | Ours: "rarely" | In game |
+| Rockets: time up and time to unfold | 5 s and 3 s | No source gives them; long enough to watch, short enough not to hold up a counter | In game |
+| Rockets: time between two from one launcher | at least 4 s | Titans waits 3 (`wait_to_rolloff_time`); one more so that the next doesn't stand in the last one's flames | https://palobby.com/units/unit/orbital_launcher |
+| Rockets: can be shot down on the way | yes, by whatever hits orbit; the unit sees, shoots and builds only once it is ready | Titans keeps it from orders until the rocket lets go; nothing says whether it sees | In game |
+| Rockets: falling stages | harm nobody | In Titans they hurt what they land on | In game |

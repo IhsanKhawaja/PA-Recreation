@@ -108,8 +108,8 @@ func (w *World) spotsNear(f *Unit, d *defs.Def, dir mathx.Vec3, r float64) []spo
 				continue
 			}
 			size += d.Radius
-		} else if n := len(u.Orders); n > 0 {
-			o := &u.Orders[n-1]
+		} else if n := len(u.plans()); n > 0 {
+			o := &u.plans()[n-1]
 			if o.Kind != OrderMove || o.Body != u.Body {
 				continue // it won't stay
 			}

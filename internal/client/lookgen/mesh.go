@@ -82,11 +82,12 @@ const (
 	Rotor1
 	Rotor2
 	Rotor3
-	Wheels                        // the wheels of the front axle, turning about its Pivot
-	Wheels1                       // and of the back one
-	Belt                          // the right track, in BeltPhases positions along one link
-	BeltL     = Belt + BeltPhases // the left one
-	NumGroups = BeltL + BeltPhases
+	Wheels                         // the wheels of the front axle, turning about its Pivot
+	Wheels1                        // and of the back one
+	Belt                           // the right track, in BeltPhases positions along one link
+	BeltL     = Belt + BeltPhases  // the left one
+	Rocket    = BeltL + BeltPhases // what stands on a launcher's pad, and leaves it
+	NumGroups = Rocket + 1
 )
 
 // BeltPhases is how many steps a track takes to roll by one link.
@@ -139,19 +140,27 @@ type builder struct {
 	beltLink                float64
 	legSet                  *Legs
 	walk                    *Walk
-	plain                   bool // no chamfers: for the many small links of a track
+	plain                   bool    // no chamfers: for the many small links of a track
+	kit                     kitting // unfold.go
+	half                    bool    // only what is on the side of +X
 }
 
 type vkey struct {
 	px, py, pz, nx, ny, nz int32
 	mat                    Mat
 	edge                   int8
+	piece                  uint8
 }
 
 func newBuilder(lod int, bevel float64) *builder {
+	kit := lod&kitFlag != 0
+	lod &^= kitFlag
 	b := &builder{lod: lod, xf: ident(), bevel: bevel, wear: bevel * 2.2, maxLen: 0.16}
 	for i := range b.seen {
 		b.seen[i] = map[vkey]uint32{}
+	}
+	if kit {
+		b.kit = kitting{on: true, joints: make([]Piece, 1)}
 	}
 	return b
 }
@@ -178,7 +187,7 @@ func (b *builder) both(f func()) {
 func (b *builder) vertex(p, n mathx.Vec3, edge float32) uint32 {
 	g := b.group
 	q := func(x float64) int32 { return int32(math.Round(x * 20000)) }
-	k := vkey{q(p.X), q(p.Y), q(p.Z), int32(math.Round(n.X * 500)), int32(math.Round(n.Y * 500)), int32(math.Round(n.Z * 500)), b.mat, int8(edge * 100)}
+	k := vkey{q(p.X), q(p.Y), q(p.Z), int32(math.Round(n.X * 500)), int32(math.Round(n.Y * 500)), int32(math.Round(n.Z * 500)), b.mat, int8(edge * 100), b.kit.piece}
 	if i, ok := b.seen[g][k]; ok {
 		return i
 	}
@@ -186,6 +195,9 @@ func (b *builder) vertex(p, n mathx.Vec3, edge float32) uint32 {
 	m.V = append(m.V, Vert{P: p, N: n, Mat: b.mat, Edge: edge, AO: 1})
 	i := uint32(len(m.V) - 1)
 	b.seen[g][k] = i
+	if b.kit.on {
+		b.kit.of[g] = append(b.kit.of[g], b.kit.piece)
+	}
 	return i
 }
 
@@ -204,8 +216,10 @@ func midcv(a, b cv) cv {
 
 // tri adds a triangle in local space, split until its edges are short enough.
 func (b *builder) tri(x, y, z cv) {
-	b.emit(x, y, z, b.xf, false)
-	if b.mirror {
+	if b.kit.side != 2 {
+		b.emit(x, y, z, b.xf, false)
+	}
+	if b.mirror && b.kit.side != 1 {
 		b.emit(x, y, z, b.xf, true)
 	}
 }
@@ -219,6 +233,9 @@ func (b *builder) emit(x, y, z cv, t Xf, mir bool) {
 		return c
 	}
 	x, y, z = tr(x), tr(y), tr(z)
+	if b.half && x.p.X+y.p.X+z.p.X < 0 {
+		return
+	}
 	// Counter-clockwise seen from outside, whatever the transform did.
 	if y.p.Sub(x.p).Cross(z.p.Sub(x.p)).Dot(x.n.Add(y.n).Add(z.n)) < 0 {
 		y, z = z, y

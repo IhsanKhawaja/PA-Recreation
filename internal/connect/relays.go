@@ -121,7 +121,10 @@ func (s *secret) open(topic, content string) (slip, bool) {
 
 // board waits at the relays for guests.
 func (l *Listener) board() {
-	code := meet.RandomCode(meet.LongLen)
+	code := meet.Normalize(l.o.Code)
+	if len(code) != meet.LongLen {
+		code = meet.RandomCode(meet.LongLen)
+	}
 	s, err := secretOf(code)
 	if err != nil {
 		l.o.log("relays: %v", err)

@@ -79,9 +79,10 @@ type lookShader struct {
 
 // lookRenderer owns everything the look test adds.
 type lookRenderer struct {
-	q     Quality
-	scale float64       // High: scene pixels per window pixel, each way; 0 = lookScaleFor the window
-	gone  chan struct{} // closed by unload
+	rocket rocketLook // liftoff.go
+	q      Quality
+	scale  float64       // High: scene pixels per window pixel, each way; 0 = lookScaleFor the window
+	gone   chan struct{} // closed by unload
 
 	unit, ground, water, prop lookShader
 	cloud                     lookShader // High only
@@ -339,6 +340,7 @@ func newLookRenderer(q Quality, scale float64, light *lighting) (*lookRenderer, 
 		r.tex = append(r.tex, lookTexture(px, n))
 	}
 	r.buildUnits()
+	r.rocket.load(r)
 	spotLOD := lookgen.LOD0
 	if q == QualityLow {
 		spotLOD = lookgen.LOD1
@@ -942,8 +944,10 @@ func (r *lookRenderer) begin(a *App, alpha float64) {
 	}
 	r.far.keep(&r.casts, a.focus, a.bodyPos(a.focus, alpha))
 	a.perf.lap(perfRest)
+	r.markPads(a, alpha) // liftoff.go
 	a.unitR.queueUnits(a.units, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	r.queueMaking(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha)
+	r.queueLiftoffs(a, mvec(cam.Position), float64(rl.GetScreenHeight()), alpha)
 	for _, k := range a.wrecksInView(alpha) { // the shader's soot does the rest
 		r.queue(a.wrecks.asUnit(a, k, a.bodyPos(a.focus, alpha)), nil, true, mvec(cam.Position), float64(rl.GetScreenHeight()))
 	}

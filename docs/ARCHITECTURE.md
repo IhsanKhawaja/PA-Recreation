@@ -607,6 +607,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   (range 300), Ballistas and Tempests shoot back from below. The Orbital Launcher is a land structure with `Builds`, so the factory queue
   machinery runs it unchanged. Every builder's structure menu has it (hotkey L). The AI builds it late game or to counter enemy orbit
   (T9c, see AI opponent).
+  **Rockets** (`liftoff.go`, `Def.Rocket`): what the launcher builds begins on the tip of a rocket, rides straight up for
+  `protocol.LiftTicks` (5 s) and puts itself together for `UnfoldTicks` (3 s). Until then `Unit.launching()` holds: it can be hit
+  where it is seen, but doesn't move on, shoot, build, see or push others, and orders wait in `launch.then` (`orderAloft`). The next
+  rocket leaves `padClear` (4 s) later at the earliest. `UnitState.Launch` says how far it is: 0 to 1 on the rocket, 1 to 2 unfolding.
   **Structures in orbit** (TT-4: `OrbitalFactory`, `OrbitalPlatform`) are `DefStructure` on `LayerOrbital`. `placement.Check` puts them
   above anything, and lets them overlap only with each other in mind (`Structure.Orbit`); a builder works on what is on its own side
   or in its menu (`Unit.helps`), so the Orbital Fabricator also reaches extractors and teleporters below it. The client shows their
@@ -1164,6 +1168,12 @@ emissive so they stay easy to find from the default camera.
 - Selected units get a ring painted on the terrain (V1, see "Surface decals" below), and the drag box is drawn while dragging.
   A selected factory with a rally point draws a blue line to it and a flag (post and two rings) there (T10).
 
+**Rockets (`liftoff.go`, `liftofffx.go`).** The rocket, its boosters and its shroud are models of their own (`lookgen/rocket.go`); the
+launcher's group `Rocket` hides once it has left (`unitView.bare`). A satellite's builder marks joints (`lookgen/unfold.go`: `fold`, `leaf`,
+`umbrella`), so `lookgen.Packed` can cut its model into pieces that fold up under the shroud and unfold again (`Kit.Pose`); the last pose is
+the normal model. Only a unit that is launching is drawn in pieces. What falls down is only a picture and burns up before it lands.
+To see it: `-ai=false -fog=false -demo-stage launch`, with `-demo-launch-cam` and `-demo-launch`.
+
 **What stands in a factory (`assembly.go`).** Every visible factory's `UnitState.Making` and `Made` say what is on its pad and how much
 of it (enemies' too: it stands there for all to see, unlike their queue). `buildPads` has each factory's pad and where its floor ends.
 - `queueMaking` puts the unit's model into the look's batches with M3 = `holoRising` + a height: the unit shader draws light up to there
@@ -1516,7 +1526,7 @@ Host-clocked lockstep. Every computer runs the whole simulation, computer player
 cross the network, so the size of an army costs nothing: a thousand units told to move are one order of
 about 2 KB.
 
-- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (four slots: open, closed,
+- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (eight slots: open, closed,
   AI or a player; ready; start) and then the clock: every 50 ms it closes a turn, one tick and the orders that came
   in since the last, stamps each order with the player of the connection it came in on, and sends it to everybody.
   The host's own player is a client like the others, over a pipe.
@@ -1528,7 +1538,7 @@ about 2 KB.
   the unit table and of a short battle, so two different versions don't start a match at all. The host words the refusal (`otherVersion`), so an older copy too says who has to update.
 - **Leaving** is `CmdSurrender` in the next turn: the commander blows up, on every computer in the same tick. The same goes for a
   connection silent for 15 s, or a computer that holds everybody up for a minute. There is no way back into a match yet.
-  When the host leaves, the match is over for all.
+  The host may leave as well (below).
 - **Nothing that arrives is trusted**, on either side: messages have a size limit and turns a number, numbers have ranges (no
   NaN), names are cut to what the font has, a unit is named once per order, and a player has 10,000 units' worth of orders per turn. `FuzzCommand`,
   `TestHostileGuests` and `TestHostileHost` try it; `TestAnyOrdersAreSafe` gives the simulation random orders.
@@ -1536,6 +1546,32 @@ about 2 KB.
   the fog of war.
 - `netplay` knows only `net.Conn`, `protocol` and JSON settings it doesn't read; how the computers find each other is `connect`'s job (below).
   `netmatch.Game` is the simulation on the other side: a `Step` plays the next turn. `cmd/netbench` plays whole matches between processes.
+
+### When the host leaves (`netplay/handover.go`, `netplay/links.go`, NET-4)
+
+Every computer has the whole match, computer players included, so what goes with the host is the clock, the connections and the
+orders on their way. Another player's computer takes these over. There is no server and no vote in the usual sense; what counts is that everybody
+who plays on has the same turns.
+
+- **Connections beforehand.** As soon as two guests are in a lobby they connect with each other (`JoinConfig.Reach`, which is
+  `connect.Reach`: ICE, SCTP and TLS as with the host). The notes for it go through the host, so it needs no relay. Nothing of the match goes over these
+  connections; each side says once a second how it stands (`peerState`).
+- **Who is next** the host says (`heirs`): the guest who is connected with the most others first, among equals who came first.
+- **When a host is gone:** at once when it says goodbye (`msgLeaving`) or the connection breaks; after 10 s of silence if all guests hear nothing; after
+  15 s for one alone. A guest who has lost the host takes nothing more from it. If the others still hear the host, it is that guest who is out.
+- **The change.** The first in line who is still there is the heir. Everybody tells it how many turns they have, and sends those it
+  lacks: all copies of a turn are the same, so afterwards nobody has played one that the others don't have. Then it starts a `Host` at that tick, sends each
+  what they lack in turn, and goes on. Orders that came back in no turn are sent again, once each (`Client.pending`). Whoever isn't there any more surrenders, the old host too.
+- **How many it takes:** after a goodbye whoever is there. After a silence more than half of the guests (half with the first in line), because somebody who
+  hears nobody has probably lost their own connection; with a single guest, that one.
+- **An old host that comes back** finds all its guests gone at once, and is told that they may play on without it (`Host.lookAlone`), instead of
+  winning against nobody. There is no way back in.
+- **The lobby** changes hands the same way. The heir moves to slot 0 and keeps its team (`movedToHost`), gets the host's
+  screen, and listens with the same join code (`Lobby.Code`, `connect.Options.Code`). Through a meeting point the code is a new one.
+- **What doesn't work:** guests whose networks allow no direct connection between them. They are told that they can't reach the new host, and are out. The host's
+  menu says so before it leaves (`Host.Heir`).
+- **Whom one trusts:** as with the host, the heir could make up what it likes; a guest alone, by lying, can't end or stop the match for the others (`TestLiars`).
+- `TestHost...` in `handover_test.go` play with pulled cables. Between processes: `cmd/netbench -quit`, `-leave`.
 
 ### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
 
@@ -1682,7 +1718,7 @@ While a line is being written `chatKey` takes every key.
   one is late the game holds still, and has that much more in hand afterwards; with two turns to spare for two seconds it plays 5% faster,
   and more than six behind it catches up, up to five times as fast.
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
-- **For recordings and tests:** `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
+- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
 
 ## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)

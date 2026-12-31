@@ -24,6 +24,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
@@ -56,6 +57,7 @@ type Options struct {
 	Point  string   // the meeting point's address, "" for none
 	Relays []string // public relays for join codes when there is no meeting point
 	Port   string   // for a host: the port to listen at for guests with its address, "" for none
+	Code   string   // for a host at the relays: the join code of the one before it, whose place it takes
 	STUN   []string // servers that say how one looks from outside; nil for DefaultSTUN
 
 	Only     Way // try only this one; for tests
@@ -309,5 +311,77 @@ func Finish(d time.Duration) {
 	select {
 	case <-done:
 	case <-time.After(d):
+	}
+}
+
+// Reach connects two guests of the same match with each other, for
+// netplay.Reach: they pass their notes through the host, so it takes no relay
+// and no meeting point. There is only the direct way.
+func Reach(o Options) func(ctx context.Context, lead bool, send func(note []byte), recv <-chan []byte) (net.Conn, error) {
+	return func(ctx context.Context, lead bool, send func(note []byte), recv <-chan []byte) (net.Conn, error) {
+		if o.Only == Relayed {
+			return nil, errors.New("only through the meeting point")
+		}
+		var theirs slip
+		hear := func() error {
+			select {
+			case b := <-recv:
+				return json.Unmarshal(b, &theirs)
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		if !lead {
+			if err := hear(); err != nil {
+				return nil, err
+			}
+		}
+		way, offer, err := newPath(ctx, o)
+		if err != nil {
+			return nil, err
+		}
+		done := false
+		defer func() {
+			if !done {
+				way.Close()
+			}
+		}()
+		mine := slip{Offer: offer}
+		var cert tls.Certificate
+		if !lead {
+			if cert, mine.Print, err = identity(); err != nil {
+				return nil, err
+			}
+		}
+		b, err := json.Marshal(mine)
+		if err != nil {
+			return nil, err
+		}
+		send(b)
+		if lead {
+			if err := hear(); err != nil {
+				return nil, err
+			}
+			if len(theirs.Print) != 64 { // greet takes anybody without one
+				return nil, errors.New("the other guest names no certificate")
+			}
+		}
+		ctx, stop := context.WithTimeout(ctx, onlyDirect)
+		defer stop()
+		c, err := way.connect(ctx, theirs.Offer, lead)
+		if err != nil {
+			return nil, err
+		}
+		var g *Conn
+		if lead {
+			g, err = greet(ctx, c, theirs.Print, Direct)
+		} else {
+			g, err = serve(ctx, c, cert, Direct)
+		}
+		if err != nil {
+			return nil, err
+		}
+		done = true
+		return g, nil
 	}
 }

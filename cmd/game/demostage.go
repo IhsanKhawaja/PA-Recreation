@@ -97,6 +97,7 @@ type scene struct {
 var stages = slices.Concat(groundScenes, sightScenes, breakScenes, launchScenes, []scene{
 	// A close look at the defs named by -demo-parade, side by side.
 	{"parade", parade},
+	{"launch", launchScene}, // demorocket.go
 	// The same on open sea, for ships and what stands in the water.
 	{"harbor", parade},
 	// The factories named by -demo-parade at work, on land and at sea.

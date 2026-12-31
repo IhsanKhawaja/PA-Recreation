@@ -41,6 +41,9 @@ type Unit struct {
 	Alt     float64
 	takeoff takeoff // on its way up there from the ground (air.go)
 
+	launch launchState // on a rocket to its orbit (liftoff.go)
+	pad    int32       // launchers: ticks until the next rocket can leave
+
 	motion inertia // its speed and turn (weight.go)
 
 	Orders []Order           // executed front to back; Orders[0] is current
@@ -321,6 +324,10 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 	if u.InTransit() {
 		w.orderAhead(u, c, m) // transfer.go
+		return
+	}
+	if u.launching() {
+		w.orderAloft(u, c, m) // liftoff.go
 		return
 	}
 	mobile := u.Def.Kind == protocol.DefUnit && u.Def.Speed > 0

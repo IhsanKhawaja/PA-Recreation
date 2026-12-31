@@ -41,6 +41,10 @@ type unitView struct {
 	animated bool       // pose applies (false: drawn at rest)
 	made     float64    // factories: how much of state.Making is there, 0..1 (assembly.go)
 	forming  float64    // just finished: how much of the hologram it was is solid, 0 = it all is
+	launch   float64    // on a rocket or unfolding (UnitState.Launch), as drawn
+	at       mathx.Vec3 // then: where it is, planet-local (local is its middle)
+	pad      float64    // launchers: how much of a rocket stands there
+	bare     bool       // ... and it isn't drawn with them (liftoff.go)
 	inside   bool       // on its way out of the factory that made it, over floor and ramp instead of the ground
 	pose     *animPose  // per-group transforms and effects, in animState.poses
 }
@@ -107,6 +111,12 @@ func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turn, climb, backward
 		if v.made = u.Made; u.Making != "" && j < len(prev) && prev[j].ID == u.ID && prev[j].Making == u.Making && prev[j].Made <= u.Made {
 			v.made = prev[j].Made + (u.Made-prev[j].Made)*alpha
+		}
+		if u.Launch > 0 {
+			v.launch, v.at = u.Launch, local
+			if j < len(prev) && prev[j].ID == u.ID && prev[j].Launch > 0 {
+				v.launch = prev[j].Launch + (u.Launch-prev[j].Launch)*alpha
+			}
 		}
 		out = append(out, v)
 	}

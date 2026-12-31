@@ -179,6 +179,7 @@ func (a *App) resetMenuView() {
 
 // menuFrame runs last frame's clicked button.
 func (a *App) menuFrame() {
+	a.onlineDemo()
 	a.onlineFrame() // onlinemenu.go
 	act := a.menu.action
 	a.menu.action = maNone
