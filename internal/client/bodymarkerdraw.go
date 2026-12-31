@@ -28,7 +28,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom() // keep clear of the help line
-	taken := a.covered(w)
+	taken := a.covered(w, float64(rl.GetScreenHeight()))
 	type away struct {
 		b   protocol.BodyState
 		pos mathx.Vec3
@@ -66,10 +66,13 @@ func (a *App) drawBodyMarkers(alpha float64) {
 	}
 }
 
-// covered is where a marker at the edge of a screen w wide would lie under something: the
+// covered is where a marker at the edge of a screen w x h would lie under something: the
 // panels, the gauges, the lists at the left and whatever else is over the match.
-func (a *App) covered(w float64) []screenRect {
+func (a *App) covered(w, h float64) []screenRect {
 	out := append(a.input.panels(), a.input.solid...)
+	if a.mini.shown { // whoever only watches has a map, but none of the input's panels
+		out = append(out, cornerPlate(w, h))
+	}
 	out = append(out, resourceBarArea(w), a.tempo.bar, a.banner)
 	out = append(out, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
 	if a.players.shown {
