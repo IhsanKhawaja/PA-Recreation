@@ -74,7 +74,7 @@ func (g *touchGrid) build(entries []sepEntry) {
 			continue
 		}
 		size := uint8(0)
-		for top := smallest; top < e.r && size < 15; top *= 2 {
+		for top := smallest; top < e.r && size < 15; top = float64(top * 2) {
 			size++
 		}
 		k := slices.IndexFunc(g.sizes, func(z touchSize) bool { return z.size == size && z.body == e.u.Body && z.layer == e.u.Layer })
