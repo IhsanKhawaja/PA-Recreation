@@ -51,11 +51,16 @@ const (
 	maSaves     // main menu: Saved matches
 	maWar       // main menu: War
 	maWarStart  // the war's next match
+	maRejoin    // back into the match that the game was closed in (rejoin.go)
+	maLetGo     // that isn't wanted
+	maPlayOn    // in a match: don't wait for whoever has lost the connection
+	maWatch     // lobby: a guest would rather watch
 )
 
 type mainMenu struct {
 	stack     []mainMenuScreen // empty = mmOff; the first entry is the root (mmMain)
 	setup     GameSetup
+	back      *ticket // a match to go back into, nil = none
 	seedFocus bool
 	action    menuAction
 	ui        setupUI
@@ -160,6 +165,7 @@ func (a *App) returnToMenu() {
 	s, td := a.cfg.MenuBackground()
 	a.loadGame(s, td)
 	a.menu.reset(mmMain)
+	a.menu.back = a.lostMatch()
 	if lesson {
 		a.openLessons()
 	}
@@ -199,7 +205,11 @@ func (a *App) menuFrame() {
 		a.pause.screen = menuSettings
 	case maQuit:
 		a.quitMenu()
-	case maOnline, maCreate, maJoin, maReady, maCopy:
+	case maPlayOn:
+		if a.net != nil && a.net.net != nil {
+			a.net.net.Pause(false)
+		}
+	case maOnline, maCreate, maJoin, maReady, maCopy, maRejoin, maLetGo, maWatch:
 		a.answerOffer()
 		a.onlineAction(act)
 	case maStart:

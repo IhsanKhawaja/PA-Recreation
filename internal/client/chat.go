@@ -53,7 +53,7 @@ func (a *App) chatKey(k int32) bool {
 	if !c.on {
 		switch {
 		case enter && !a.curr.GameOver:
-			*c, a.ping.armed = chatLine{on: true, all: !hasAllies(&a.curr)}, false
+			*c, a.ping.armed = chatLine{on: true, all: watching || !hasAllies(&a.curr)}, false
 		default:
 			return a.pingKey(k)
 		}
@@ -66,7 +66,7 @@ func (a *App) chatKey(k int32) bool {
 	case k == rl.KeyEscape:
 		*c = chatLine{}
 	case k == rl.KeyTab:
-		c.all = !c.all || !hasAllies(&a.curr)
+		c.all = !c.all || watching || !hasAllies(&a.curr)
 	}
 	return true // the rest is text, or nothing
 }
@@ -105,8 +105,11 @@ func (a *App) hear(s netplay.Say) {
 	if s.Allies {
 		who += " (allies)"
 	}
+	if s.Watch {
+		who, col = who+" (watching)", rl.White
+	}
 	a.net.tell(newsLine{text: who + ": " + s.Text, left: chatTime, col: mixColor(col, rl.White, 0.45)})
-	if s.Player != localPlayer {
+	if s.Player != localPlayer || watching {
 		a.play(sfxAlertInfo, 0.5)
 	}
 }
@@ -129,12 +132,15 @@ func (a *App) drawChat(sw, y int32) {
 	if c.all {
 		to = "To everybody"
 	}
+	if watching {
+		to = "To watchers"
+	}
 	const w, toW = 660, 150
 	x := sw/2 - w/2
 	visorPane(boxAt(float64(x-14), float64(y), w+28, 64), rl.White)
 	drawText(to, x+4, y+22, 20, visorWarm)
 	hint := "Enter sends, Esc takes it back"
-	if hasAllies(&a.curr) {
+	if hasAllies(&a.curr) && !watching {
 		hint = "Tab: allies or everybody"
 	}
 	if c.text != "" {

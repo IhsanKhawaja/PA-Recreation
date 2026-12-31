@@ -71,6 +71,9 @@ func (l *Listener) Code() (string, error) {
 	return l.code, l.err
 }
 
+// Print is the certificate that this match is known by, for Options.Not.
+func (l *Listener) Print() string { return l.print }
+
 // Listening says whether guests with the host's address can come.
 func (l *Listener) Listening() bool { return l.tcp != nil }
 

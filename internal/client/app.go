@@ -476,6 +476,9 @@ func (a *App) Run() {
 	}
 	var timed, timedSum float64 // screenshot mode: frame-time stats after warm-up
 	defer func() { a.keepMatch(); a.leaveOnline(); finishOnline() }()
+	if a.menuOn() {
+		a.menu.back = a.lostMatch() // rejoin.go
+	}
 	for frameNo := 1; !rl.WindowShouldClose() && !a.quit; frameNo++ {
 		a.frameNo = frameNo
 		a.trialVerdict() // firstquality.go
@@ -502,8 +505,16 @@ func (a *App) Run() {
 		paused := modal && !isOnline || a.replay.over(a.curr.Tick) // the others don't wait for a menu
 		pace := 1.0
 		if isOnline {
-			a.takeHost()
+			a.hostFrame()
 			a.onlineDemo()
+			a.keepTicket()
+			if c := a.net.net; c.Rewound() { // what this computer has played isn't the match any more
+				if begin, ok := c.Started(); ok {
+					a.replayOnline(begin)
+				}
+			} else if a.net.replay == nil && online.Ready() > hurryFrom {
+				a.hurry(online)
+			}
 			a.net.matchFrame(frame, a.curr.GameOver)
 			a.chatFrame() // chat.go
 			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {

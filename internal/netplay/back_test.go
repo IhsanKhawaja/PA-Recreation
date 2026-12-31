@@ -360,7 +360,7 @@ func TestHostIsAwayForLong(t *testing.T) {
 	old := p.pcs[0]
 	old.off.Store(true)
 	ann := p.pcs[1]
-	eventually(t, "Ann is the host", func() bool { return ann.c.Host() != nil })
+	eventually(t, "Ann is the host", func() bool { return ann.c.Host() != nil && away(ann, "Host") != nil })
 	ann.c.Pause(false)
 	p.run(300, p.pcs[1:]...)
 	eventually(t, "the old host looks for the others", func() bool { s, ok := old.c.Search(); return ok && s.Alone })
@@ -482,7 +482,7 @@ func TestWatchers(t *testing.T) {
 	p.same(p.pcs...)
 
 	p.crash(host) // nor do they need the host
-	eventually(t, "a new host", func() bool { return ann.c.Host() != nil })
+	eventually(t, "a new host", func() bool { return ann.c.Host() != nil && away(ann, "Host") != nil })
 	ann.c.Pause(false)
 	p.back(cem)
 	p.back(dora)

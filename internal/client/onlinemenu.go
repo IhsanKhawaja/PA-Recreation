@@ -2,6 +2,7 @@ package client
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -50,11 +51,12 @@ type lobbyUI struct {
 	focus   focusRing // a guest's two buttons
 	leave   Button
 	ready   Button
+	look    watchUI // who watches (watchers.go)
 }
 
 func newOnlineUI() onlineUI {
 	return onlineUI{focus: newFocusRing(ouCount), create: Button{Label: "Create match"}, join: Button{Label: "Join"}, back: Button{Label: "Back"},
-		lobby: lobbyUI{take: takeButtons(), copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, focus: newFocusRing(2), address: homeAddress()}}
+		lobby: lobbyUI{take: takeButtons(), copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, look: watchUI{watch: Button{Label: "Watch instead"}}, focus: newFocusRing(2), address: homeAddress()}}
 }
 
 func takeButtons() (b [MaxSlots]Button) {
@@ -159,8 +161,14 @@ func (a *App) drawOnlineScreen(sw, sh int32) {
 	drawButtonW(&u.back, u.focus.Cur == ouBack)
 	if busy {
 		note := "Connecting to " + prettyWhere(a.net.where)
-		note += strings.Repeat(".", a.frameNo/30%4)
-		a.drawNotice(panel, note, lightText, "Connecting to "+prettyWhere(a.net.where)+"...")
+		if a.net.back {
+			note = "Looking for your match"
+		}
+		if a.net.replay != nil {
+			n, _ := a.net.percent()
+			note = fmt.Sprintf("Playing up to where the others are: %d%%", n)
+		}
+		a.drawNotice(panel, note+strings.Repeat(".", a.frameNo/30%4), lightText, note+"...")
 	} else if a.menu.notice != "" {
 		a.drawNotice(panel, a.menu.notice, designBad, "")
 	}
@@ -224,11 +232,28 @@ func (a *App) onlineAction(act menuAction) {
 		a.openLobby()
 	case maJoin:
 		a.changeSettings(func(*Settings) {})
+		if t := a.lostMatch(); t != nil && t.Code != "" && meet.Normalize(a.menu.online.where) == meet.Normalize(t.Code) {
+			a.rejoinMatch(t) // it is the one this player was in
+			return
+		}
 		a.joinMatch(a.menu.online.where)
+	case maRejoin:
+		if t := a.lostMatch(); t != nil {
+			a.menu.online = newOnlineUI()
+			a.menu.notice = ""
+			a.menu.push(mmOnline)
+			a.rejoinMatch(t)
+		} else {
+			a.menu.back = nil
+		}
+	case maLetGo:
+		a.forgetMatch()
 	case maReady:
 		if a.net != nil && a.net.net != nil {
 			l := a.net.net.Lobby()
-			a.net.net.Ready(!l.Slots[l.You].Ready)
+			if _, watches := l.Me(); !watches {
+				a.net.net.Ready(!l.Slots[l.You].Ready)
+			}
 		}
 	case maCopy:
 		if a.net != nil && a.net.listen != nil {
@@ -282,26 +307,30 @@ func (a *App) openLobby() {
 // the host has.
 func (a *App) onlineFrame() {
 	s := a.net
-	if s == nil || s.began {
+	if a.replayFrame(); s == nil || s.began {
 		return
 	}
 	waiting := s.net == nil
+	comes := s.back
 	begin, started, err := s.poll()
 	switch {
 	case err != nil:
+		if comes && !s.back {
+			a.forgetMatch()
+		}
 		a.leaveOnline()
 		a.menu.reset(mmMain)
 		a.menu.push(mmOnline)
 		a.menu.notice = said(err)
 	case started:
 		a.beginOnline(begin)
-	case waiting && s.net != nil:
+	case waiting && s.net != nil && !s.back:
 		a.openLobby()
 	}
 	if s = a.net; s == nil || s.began || s.net == nil {
 		return
 	}
-	a.takeHost()
+	a.hostFrame()
 	s.lobbyNews(1.0 / 60)
 	if s.host != nil {
 		if s.listen != nil {
@@ -340,19 +369,40 @@ func nameOthers(players []netplay.Player) {
 func (a *App) beginOnline(begin netplay.Start) {
 	s := a.net
 	s.began = true
-	if s.listen != nil {
-		s.listen.Close() // nobody can come any more
+	others := len(begin.Watchers)
+	for _, p := range begin.Players {
+		if !p.AI && p.ID != begin.You {
+			others++
+		}
+	}
+	if s.listen != nil && others == 0 { // or whoever loses the connection finds the match by it
+		s.listen.Close()
+		s.listen = nil
+	}
+	if _, _, behind := s.net.Behind(); behind {
+		a.replayOnline(begin)
+		return
 	}
 	drawLoading("Loading...")
 	o, td := a.cfg.OnlineGame(s.net, begin, s.setup)
-	localPlayer = begin.You
+	a.showOnline(a.notedOnline(o, s.setup, begin.Players), td, begin)
+}
+
+// showOnline puts begin's match on the screen.
+func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) {
+	s := a.net
+	localPlayer = max(begin.You, 1)
 	nameOthers(begin.Players)
-	a.loadGame(a.notedOnline(o, s.setup, begin.Players), td)
+	a.loadGame(o, td)
+	watching = begin.You == 0
 	noteKinds(s.setup, begin.Players)
 	a.menu.reset(mmOff)
 	a.menu.action = maNone // a second click on Start would begin a match against the computer
 	a.resetMenuView()
-	a.startView(true)
+	a.startView(!watching)
+	for _, w := range begin.Watchers {
+		s.tell(newsLine{text: w.Name + " is watching.", left: 2 * newsTime})
+	}
 }
 
 // ---------------------------------------------------------------- the lobby
@@ -419,12 +469,21 @@ func (a *App) drawLobby(sw, sh int32) {
 		a.menu.seedFocus = u.focus.Cur == suSeed
 	} else {
 		lu.leave.R, lu.ready.R = u.back.R, u.start.R
-		if lu.ready.Label = "Ready"; lu.now.Slots[lu.now.You].Ready {
+		_, watches := lu.now.Me()
+		if lu.ready.Label = "Ready"; !watches && lu.now.Slots[lu.now.You].Ready {
 			lu.ready.Label = "Not ready"
 		}
 		if act = lu.updateGuest(in); lu.taken > 0 {
 			s.net.Take(lu.taken)
 			lu.taken = 0
+		}
+	}
+	lu.look.layout(&lu.now, lay, u.back.R, u.start.R)
+	if u.openDropdown() == nil {
+		if lu.look.update(&lu.now, in, host); lu.look.wants {
+			s.net.Take(netplay.MaxPlayers)
+		} else if lu.look.sent > 0 {
+			s.host.SendAway(lu.look.sent)
 		}
 	}
 	l := lu.now
@@ -477,8 +536,11 @@ func (a *App) drawLobby(sw, sh int32) {
 		drawButtonW(&u.start, u.focus.Cur == suStart)
 	} else {
 		drawButtonW(&lu.leave, lu.focus.Cur == 0)
-		drawButtonW(&lu.ready, lu.focus.Cur == 1)
+		if _, watches := l.Me(); !watches {
+			drawButtonW(&lu.ready, lu.focus.Cur == 1)
+		}
 	}
+	lu.look.draw(&l, lay, host)
 	if n := a.menu.notice; n != "" {
 		a.drawNotice(lay.panel, n, designBad, "")
 	} else if t, ok := s.net.Trouble(); ok {
@@ -518,7 +580,12 @@ func lobbyHint(l netplay.Lobby, host bool) string {
 			not = append(not, s.Name)
 		}
 	}
+	_, watches := l.Me()
 	switch {
+	case watches && slices.ContainsFunc(l.Slots[:], func(s netplay.Slot) bool { return s.Kind == netplay.SlotOpen }):
+		return "You are watching this match. Take an open place if you would rather play."
+	case watches:
+		return "You are watching this match. It begins when " + l.Slots[0].Name + " starts it."
 	case !host && l.Slots[l.You].Ready:
 		return "The match begins when " + l.Slots[0].Name + " starts it."
 	case !host:

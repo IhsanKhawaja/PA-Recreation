@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"math/big"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -59,6 +60,8 @@ type Options struct {
 	Port   string   // for a host: the port to listen at for guests with its address, "" for none
 	Code   string   // for a host at the relays: the join code of the one before it, whose place it takes
 	STUN   []string // servers that say how one looks from outside; nil for DefaultSTUN
+
+	Not []string // certificates of hosts that aren't the one: this computer's own, which may have the same code (Listener.Print)
 
 	Only     Way // try only this one; for tests
 	Loopback bool
@@ -245,6 +248,9 @@ func join(ctx context.Context, o Options, code string) (*Conn, error) {
 	if n.T != "answer" || len(n.Print) != 64 {
 		return nil, errGone
 	}
+	if slices.Contains(o.Not, n.Print) {
+		return nil, errOwn
+	}
 	print := n.Print
 	if way != nil {
 		dctx, stop := context.WithTimeout(ctx, directTime)
@@ -285,6 +291,8 @@ func join(ctx context.Context, o Options, code string) (*Conn, error) {
 }
 
 var errGone = errors.New("The connection to the host broke. Try again.")
+
+var errOwn = errors.New("Nobody else answers to this code.")
 
 // next is the meeting point's next word.
 func next(p *meet.Conn, within time.Duration) (meet.Note, error) {

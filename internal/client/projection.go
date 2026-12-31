@@ -393,7 +393,11 @@ func (a *App) drawMainScreen() menuAction {
 			}
 		}
 	}
-	if got := a.drawOffer(); got != maNone { // tutorialmenu.go
+	if a.menu.back != nil {
+		if got := a.drawLostMatch(); got != maNone { // rejoin.go
+			act = got
+		}
+	} else if got := a.drawOffer(); got != maNone { // tutorialmenu.go
 		act = got
 	}
 	title := int32(math.Round(104 * k))
