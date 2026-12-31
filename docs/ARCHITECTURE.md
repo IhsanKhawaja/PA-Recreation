@@ -285,6 +285,10 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   thousands of wrecks cost nothing while nothing happens. The client draws them as their unit's model, burnt black and
   fallen (`client/wrecks.go`), and presses those that a unit stands on into the ground (`client/wreckpress.go`), so that the living stand out
   from the dead. That is only a picture: the sim's wreck stays as it is. The AI's idle builders salvage near them (`ai/salvage.go`).
+- **Anti-air** (`homing.go`): a shot of a weapon with `Homing` at an aircraft steers (`Projectile.Dir`, hashed): each tick `guide` turns it
+  toward where it will meet its target, by at most that rate, and moves it straight on. It leaves the great circle of the other
+  shots. One with a `Fuse` goes off where it passes its target closest (`fused`), and only its splash counts then. `simbench -antiair`
+  measures how much of each weapon's fire arrives and what raids of bombers lose; `-demo-stage airraid` shows it.
 - **Thrown units and mines** (`throw.go`): a projectile with a `Cargo` hits nothing and becomes a unit where it lands (`landThrown`,
   after `updateProjectiles`). The unit cannon (`Def.Holds`) keeps finished units in `Unit.stock`, turns its barrel (`Unit.barrel`, `UnitState.Aim`) to its rally point and throws them there from its muzzle;
   for another body the shot flies the IPBM's three legs (`across.go`). A mine (`Def.Hidden`) is no obstacle, on nobody's radar, and
