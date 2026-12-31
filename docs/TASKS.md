@@ -944,5 +944,5 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     to have three on watch. The advanced one makes Corsairs otherwise, which go ashore.
   - [x] A fleet also goes for what only a scout saw.
   - [x] `simbench -seeds` names every big army or fleet that does nothing for long (`cmd/simbench/idle.go`).
-  - [ ] Follow-up: a commander on another island than the computer's army can only be reached by aircraft, ships, satellites and missiles. Computers never start
-    like that; a player could move there. Teleporters on both islands would do it: `CmdTeleport` works within one planet.
+  - [x] **A commander on separate land isn't safe** ("Close the island gap", `ai/landing.go`): scouts look there once he is lost, Artillery Turrets go up on the shore
+    that reaches him, and a flying fabricator puts up a teleporter over there for the army. `simbench -island 2 -ai 1` plays it, `-fort` makes him a fortress.

@@ -104,8 +104,8 @@ func (p *Player) gatherIntel(s *protocol.Snapshot) {
 			}
 		}
 		for i := range p.isles {
-			if p.inView(p.isles[i].mid) {
-				p.isles[i].seen = p.tick
+			if l := &p.isles[i]; len(l.cells) >= landLeast && p.inView(l.mid) {
+				l.seen = p.tick
 			}
 		}
 	}
