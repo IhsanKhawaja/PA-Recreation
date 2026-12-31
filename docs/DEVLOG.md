@@ -2268,3 +2268,21 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version took over most of Titans' numbers, and Hard then beat Absurd 10 to 6. One number at a time against Absurd showed that a braver judgement of fights, fewer builders, fewer factories and pauses under seven seconds change nothing here; how often it decides and how fast it spreads do. Meanwhile the setup screen was rebuilt for eight players on eight teams, so the incomes moved into its cards.
 - **Not known:** how the levels feel to a person. Only the slow stand-in has played them.
 - **How I steered / corrected the agent:** Ihsan saw the three newcomer fixes, asked "Is that how it works in Pat?", and then: "Match Titans".
+
+## 2026-12-31 04:30 — The spent rocket comes down on somebody
+- **Session/branch:** sim/rocket-damage (cloud thread)
+- **What was built:** The rocket of an Orbital Launcher used to burn up on its way down. Now it lands 4 s after it let go and does 200 damage within 5, falling to nothing at 15, to friend and foe on land and at sea. A ring on the ground shows where, and a second one closes in until it is there. It picks the closest spot beside the pad with nothing of its own side around, plans and passing units included; where buildings leave none it burns up as before. The launcher it came from is never hurt. "Tank hit by a falling rocket" replaces "under attack". Network version 31.
+- **What worked:** Counting every hit in the 40-match sweep. The first version hurt 58 things with 529 rockets, all of them the owner's. Looking ahead at where units drive and at what builders are about to place left 27 with 703: 12 units and one building just begun were lost in 40 matches, and nothing of an enemy's was hit.
+- **What went wrong:** This was offered to Ihsan as "in Titans the falling rocket hurts". It doesn't: six mods' copies of the game's file for it have damage 0, and the reports of hurt fabricators are from the beta of 2014. He was told and wanted it all the same.
+- **How I steered / corrected the agent:** Ihsan: "Add rocket damage", "Yes, add the damage", then "wait, are rockets from launch going to damage the launcher? if so, delete that".
+- **Pictures:** `docs/screenshots/rocket-lands.jpg`
+
+## 2026-12-31 04:30 — Fix armies: no ships for nothing
+- **Session/branch:** ai/idle-armies (cloud thread)
+- **What was built:** Computer players make a warship only when it has something to shoot: an enemy building or commander within its guns' reach from that sea, an enemy fleet, or up to three to keep watch. Otherwise the metal goes to the army, and an advanced naval factory makes Corsairs, which drive ashore. Fleets also go for buildings that only a scout saw. The sweep names every big army or fleet that does nothing for minutes.
+- **What was wrong:** The note said that a big army stays home when it can't walk to the last enemy. It was a fleet: the ships lay at the water closest to an enemy far inland, 500 to 760 short of him, and the naval factories made more all the while, with nine tenths of the metal.
+- **What worked:** Printing for every fleet how far its water is from its target, and how many ships have it in range (none). Seed 11 with four players on the main of that hour never ended (50 minutes, 63,580 metal idle); now it takes 22.
+- **Numbers:** between four, 30 matches: one had no end (50 minutes), now the longest takes 35; mean 23.1 → 21.2 minutes. Between eight, 6 matches: two had no end (40 minutes), now the longest takes 32; mean 30.2 → 25.0. Between two, 40 matches: mean 19.4 → 20.2. In new systems with two planets, 12 matches between four: 23.0 → 22.8.
+- **Not changed:** new against old computers win as often as before (37 of 80 between two, 21 of 40 between four): the fix ends matches, it doesn't make them stronger. Seeds 19 and 40 between two take 33.5 and 35.1 minutes with and without it, just past the 40,000 ticks of the check: two even armies that fight all the time, no ships.
+- **Checked:** computers never start where the others can't be walked to (0 of 144 maps). A player who moves the commander to another island is still out of their armies' reach.
+- **How I steered / corrected the agent:** Ihsan, told about the army: "Keep it, fix armies".

@@ -134,7 +134,7 @@ const (
 
 // alertWords splits an alert into what it is about and what happened.
 func alertWords(text string) (who, what string) {
-	for _, end := range []string{" under attack", " lost", " ready"} {
+	for _, end := range []string{" under attack", " lost", " ready", " hit by a falling rocket"} {
 		if w, ok := strings.CutSuffix(text, end); ok {
 			return w, strings.TrimSpace(end)
 		}

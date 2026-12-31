@@ -936,9 +936,16 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Orbital units go up by rocket** (Ihsan, 2026-12-30: "add a rocket launch animation ... refer to PAT how it does it").
   - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 29.
   - [x] 👁 **Rocket, flames, smoke, falling stages, seven units that unfold** (`client/liftoff.go`, `lookgen/rocket.go`, `lookgen/unfold.go`) and their sounds.
-  - [ ] Follow-up, his call: in Titans the falling rocket hurts what it lands on; ours burns up in the air.
+  - [x] 🔒👁 **The spent rocket falls and hurts** (Ihsan, 2026-12-30: "Add rocket damage"; and never its own launcher: "if so, delete that"): `sim/rocketfall.go`. Titans' own does no damage today.
 - **Launchers are no secret** (Ihsan, 2026-12-30: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then").
   - [x] 🔒👁 **Every player sees an Orbital Launcher or Orbital Factory** from its first moment (`Def.Announced`), with an alert when it is begun and finished and a
     symbol on the small map (`client/launchalert.go`). Titans does that for Halleys, Catalysts and the Ragnarok, not for launchers.
   - [x] **The computer opponents answer with a Skylance**, fly their own satellites around them, and bomb them late in a match (`ai/skylance.go`).
-  - [ ] Follow-up: a big army that can't walk to the last enemy stays at home. In one match between four, 130,000 metal of units did nothing for 25 minutes.
+  - [x] Follow-up: a big army stays at home while the last enemy lives. *It was a fleet, not a land army: see "Fix armies".*
+- **Fix armies** (Ihsan, 2026-12-31: "Keep it, fix armies").
+  - [x] **No ships for nothing** (`ai/seawork.go`): a naval factory makes a ship only if something is in its guns' reach from that sea, against an enemy fleet, or
+    to have three on watch. The advanced one makes Corsairs otherwise, which go ashore.
+  - [x] A fleet also goes for what only a scout saw.
+  - [x] `simbench -seeds` names every big army or fleet that does nothing for long (`cmd/simbench/idle.go`).
+  - [ ] Follow-up: a commander on another island than the computer's army can only be reached by aircraft, ships, satellites and missiles. Computers never start
+    like that; a player could move there. Teleporters on both islands would do it: `CmdTeleport` works within one planet.
