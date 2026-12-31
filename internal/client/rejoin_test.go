@@ -138,12 +138,7 @@ func TestGuestFindsTheWayBack(t *testing.T) {
 		t.Error("others can read the file:", fi.Mode(), err)
 	}
 	// They join like the first time, and by another address: that would make them a spectator.
-	again.menu.online = newOnlineUI()
-	again.menu.online.where = "localhost"
-	again.onlineAction(maJoin)
-	if again.net == nil || again.net.back {
-		t.Fatal("the other address is taken for the match")
-	}
+	again.joinMatch("localhost")
 	wait("their own place", func() bool { again.onlineFrame(); return again.net != nil && again.net.back })
 	bo = again
 	wait("the match again", func() bool {
