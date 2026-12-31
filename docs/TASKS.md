@@ -938,4 +938,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **Every player sees an Orbital Launcher or Orbital Factory** from its first moment (`Def.Announced`), with an alert when it is begun and finished and a
     symbol on the small map (`client/launchalert.go`). Titans does that for Halleys, Catalysts and the Ragnarok, not for launchers.
   - [x] **The computer opponents answer with a Skylance**, fly their own satellites around them, and bomb them late in a match (`ai/skylance.go`).
-  - [ ] Follow-up: a big army that can't walk to the last enemy stays at home. In one match between four, 130,000 metal of units did nothing for 25 minutes.
+  - [x] Follow-up: a big army stays at home while the last enemy lives. *It was a fleet, not a land army: see "Fix armies".*
+- **Fix armies** (Ihsan, 2026-12-31: "Keep it, fix armies").
+  - [x] **No ships for nothing** (`ai/seawork.go`): a naval factory makes a ship only if something is in its guns' reach from that sea, against an enemy fleet, or
+    to have three on watch. The advanced one makes Corsairs otherwise, which go ashore.
+  - [x] A fleet also goes for what only a scout saw.
+  - [x] `simbench -seeds` names every big army or fleet that does nothing for long (`cmd/simbench/idle.go`).
+  - [ ] Follow-up: a commander on another island than the computer's army can only be reached by aircraft, ships, satellites and missiles. Computers never start
+    like that; a player could move there. Teleporters on both islands would do it: `CmdTeleport` works within one planet.

@@ -88,6 +88,7 @@ type gameResult struct {
 	players  []playerStats
 	nanTicks int      // checks that found a NaN/Inf
 	broken   []string // Worldbreakers begun, and planets broken apart, with the minute
+	idle     []string // idle.go: big armies that did nothing for long
 	stuck    int      // distinct units ever flagged stuck
 	panicked string
 	hash     uint64
@@ -173,6 +174,7 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 			issues = append(issues, fmt.Sprintf("NaN x%d", r.nanTicks))
 		}
 		issues = append(issues, r.broken...)
+		issues = append(issues, r.idle...)
 		if r.stuck > 0 {
 			issues = append(issues, fmt.Sprintf("stuck %d", r.stuck))
 		}
@@ -379,6 +381,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 	}
 	tracks := map[protocol.EntityID]track{} // lookups only, never ranged over for results
 	match := newMatchTracker(len(w.Players))
+	idle := newIdleTracker(len(w.Players))
 	flagged := map[protocol.EntityID]bool{}
 	seen, begun := map[protocol.EntityID]bool{}, map[protocol.EntityID]bool{}
 	for i := 0; i < ticks; i++ {
@@ -433,6 +436,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 			continue
 		}
 		match.check(w)
+		idle.check(w)
 		nan := false
 		for _, u := range w.Units {
 			if !finite(u.Pos) || math.IsNaN(u.Health) || math.IsInf(u.Health, 0) {
@@ -465,6 +469,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 		}
 	}
 	match.finish()
+	r.idle = idle.finish(w.Tick())
 	r.attacks, r.even, r.peak, r.died, r.play = match.attacks, match.even, match.peak, match.died, match.play
 	r.over, r.winner, r.tick = w.GameOver()
 	if !r.over {
