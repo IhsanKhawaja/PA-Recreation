@@ -127,7 +127,7 @@ func (a *App) unitsOnScreen() []projectedUnit {
 }
 
 const (
-	alertClear     = 0.72 // how much of the shade goes while units are under it
+	alertClear     = 0.35 // how much of the shade goes while units are under it: their marks still show, and the words stay readable
 	alertClearTime = 0.2  // how long that takes, seconds
 )
 
