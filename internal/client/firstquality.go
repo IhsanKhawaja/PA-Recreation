@@ -133,9 +133,9 @@ func (a *App) drawTrial() {
 	text := ""
 	switch {
 	case t.on:
-		text = "Checking which graphics quality suits this computer..."
+		text = "Checking graphics quality..."
 	case a.quality == QualityLow && time.Since(t.lowered) < trialNotice:
-		text = "Graphics quality is on Low, which suits this computer. You can change it in Settings."
+		text = "Graphics quality set to Low"
 	default:
 		return
 	}

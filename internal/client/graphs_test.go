@@ -2,7 +2,6 @@ package client
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -167,9 +166,6 @@ func TestGraphsOnlyAfterTheEnd(t *testing.T) {
 	}
 	if a.graphsKey(rl.KeyH) {
 		t.Error("H is no key of theirs")
-	}
-	if h := gameOverHint(true, true, a.keys); !strings.Contains(h, "G: graphs") {
-		t.Error(h)
 	}
 	a.curr.History = a.curr.History[:1]
 	a.curr.History[0].Points = a.curr.History[0].Points[:2]

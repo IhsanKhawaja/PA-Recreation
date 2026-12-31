@@ -542,9 +542,8 @@ const (
 	setupLabelW  = 108
 	setupButtonH = 44
 	setupMinY    = 92 // the title is above
-	startsRowH   = 32 // under the map: where players can start (starts.go)
 	landW        = 206
-	mapLeastH    = 50 // no map in less
+	mapLeastH    = 80 // no map in less
 )
 
 // setupLayout is where the parts of the setup screen go.
@@ -607,9 +606,9 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 		u.back.R.X = u.start.R.X - 270
 	}
 	top := l.rowY[setupRows-1] + l.rowH + 9
-	l.orbits = wRect{l.left, top, setupLeftW, by - 12 - top - startsRowH}
+	l.orbits = wRect{l.left, top, setupLeftW, by - 12 - top}
 	u.chart = l.orbits
-	u.land.R = wRect{l.left + setupLeftW - landW, l.orbits.Y + l.orbits.H + 5, landW, startsRowH - 5}
+	u.land.R = wRect{l.left + setupLeftW - landW - 7, l.orbits.Y + 6, landW, 27} // in the map's corner
 
 	right := l.panel.X + l.panel.W - 22
 	l.cards = wRect{l.right, l.panel.Y + setupHead, right - l.right, by - 10 - l.panel.Y - setupHead}
@@ -658,12 +657,6 @@ func (a *App) drawSetup(sw, sh int32) {
 		a.drawNotice(l.panel, s, lightDim, "")
 	} else if s := u.rulesSay(st); s != "" {
 		a.drawNotice(l.panel, s, lightDim, "")
-	} else if st.Limit > 0 {
-		a.drawNotice(l.panel, defs.Limits[st.Limit].Says, lightDim, "")
-	} else if st.Rules > 0 {
-		a.drawNotice(l.panel, st.rulesHint(st.Rules), lightDim, "")
-	} else if a.menu.tip != "" && st.Levels[1] == a.menu.tipLevel {
-		a.drawNotice(l.panel, a.menu.tip, lightDim, "")
 	}
 	for _, w := range u.dropdowns() {
 		drawDropdownList(w.d)
@@ -695,7 +688,7 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 	}
 	name, planets, size := "New system", fmt.Sprint(st.Planets), SizeNames[st.Size]
 	if s := st.System(); s != nil && st.Designed {
-		name, planets, size = s.Home.Name, fmt.Sprintf("%d, as designed", s.Bodies()), "As designed"
+		name, planets, size = s.Home.Name, fmt.Sprint(s.Bodies()), "As designed"
 	}
 	x := l.seed.X
 	if fixed {

@@ -77,8 +77,20 @@ func (a *App) drawTileIcon(def protocol.DefID, r screenRect) bool {
 	}
 	src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height)) // render textures are upside down
 	dst := rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y))
-	drawPicture(tex, src, dst, rl.White)
+	drawPicture(tex, src, dst, a.iconTint(def))
 	return true
+}
+
+// advancedBlue tints the pictures of advanced buildings, which are the pale blue of
+// ice like all others: a darker blue, still bright on the dark plates.
+var advancedBlue = rl.NewColor(136, 188, 242, 255)
+
+// iconTint is the color of def's picture in the panels.
+func (a *App) iconTint(def protocol.DefID) rl.Color {
+	if advancedBuilding(a.catalog[def]) {
+		return advancedBlue
+	}
+	return rl.White
 }
 
 var (

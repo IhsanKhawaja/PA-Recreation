@@ -28,6 +28,7 @@ type builderTab struct {
 	def      protocol.DefInfo    // the builder type
 	builders []protocol.EntityID // selected units of that type, in ID order
 	menu     []protocol.DefInfo  // what they can build, in menu order
+	groups   []groupSpan         // the groups of menu (buildgroups.go); none in the sandbox and in one row
 }
 
 // selectionRank is a def's group in selection order, shared with the
@@ -64,13 +65,14 @@ func addBuilder(tabs []builderTab, info protocol.DefInfo, id protocol.EntityID, 
 			return tabs
 		}
 	}
-	return append(tabs, builderTab{def: info, builders: []protocol.EntityID{id}, menu: builderMenu(info, catalog)})
+	menu := builderMenu(info, catalog)
+	return append(tabs, builderTab{def: info, builders: []protocol.EntityID{id}, menu: menu, groups: groupSpans(menu)})
 }
 
 // specialLetter is the key special weapons have unless the player moves them.
 const specialLetter = "d"
 
-// builderMenu is what builder d offers. Next to a special weapon nothing has that
+// builderMenu is what builder d offers, group by group (buildgroups.go). Next to a special weapon nothing has that
 // one's letter (the commander's teleporter, whose D is the Uber Cannon's): it is
 // click only there.
 func builderMenu(d protocol.DefInfo, catalog map[protocol.DefID]protocol.DefInfo) []protocol.DefInfo {
@@ -80,7 +82,7 @@ func builderMenu(d protocol.DefInfo, catalog map[protocol.DefID]protocol.DefInfo
 			menu[i].Hotkey = ""
 		}
 	}
-	return menu
+	return byGroup(menu)
 }
 
 // sortTabs puts tabs in selection-panel order.

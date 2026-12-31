@@ -206,7 +206,7 @@ const (
 type settingItem struct {
 	label  string
 	kind   settingKind
-	note   string                 // shown dim after the value: "restart required", ...
+	note   string                 // what it does, shown while the mouse is on the row
 	noteOf func(*Settings) string // or one that depends
 
 	flag func(*Settings) *bool // kindToggle
@@ -239,15 +239,15 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 	switch tab {
 	case tabGeneral:
 		return []settingItem{
-			{label: "Camera rotate speed", kind: kindSlider, note: "arrow keys and screen edges", val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
+			{label: "Camera rotate speed", kind: kindSlider, note: "Arrow keys and screen edges", val: func(s *Settings) *float64 { return &s.General.CamRotateSpeed },
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Zoom speed", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.ZoomSpeed },
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
 			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
-			{label: "Camera glide", kind: kindSlider, note: "how long the view runs on; 0 stops at once", val: func(s *Settings) *float64 { return &s.General.CamGlide },
+			{label: "Camera glide", kind: kindSlider, note: "How long the view runs on", val: func(s *Settings) *float64 { return &s.General.CamGlide },
 				lo: glideRange[0], hi: glideRange[1], format: multiplier},
-			{label: "UI scale", kind: kindSlider, note: "the panels in a match", val: func(s *Settings) *float64 { return &s.General.UIScale },
+			{label: "UI scale", kind: kindSlider, val: func(s *Settings) *float64 { return &s.General.UIScale },
 				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
 		}
 	case tabGraphics:
@@ -260,15 +260,15 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 		}
 		return append([]settingItem{
 			choiceOf("Window mode", windowModeNote(), windowModeNames[:len(windowModes)], windowModes, func(s *Settings) *string { return &s.Graphics.WindowMode }),
-			choiceOf("Resolution", "windowed size", resolutions, resolutions, func(s *Settings) *string { return &s.Graphics.Resolution }),
+			choiceOf("Resolution", "In a window", resolutions, resolutions, func(s *Settings) *string { return &s.Graphics.Resolution }),
 			{label: "VSync", kind: kindToggle, flag: func(s *Settings) *bool { return &s.Graphics.VSync }},
 			{label: "FPS cap", kind: kindChoice, choices: fps,
 				get: func(s *Settings) int { return slices.Index(fpsCaps, s.Graphics.FPSCap) },
 				set: func(s *Settings, i int) { s.Graphics.FPSCap = fpsCaps[i] }},
 			presetItem("Quality"),
-			{label: "MSAA 4x", kind: kindToggle, note: "restart required", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
-			{label: "Icons at all times", kind: kindToggle, note: "2D icons over units at any zoom", flag: func(s *Settings) *bool { return &s.Graphics.AlwaysIcons }},
-			{label: "Icon distance", kind: kindSlider, note: "how far away units turn into icons", val: func(s *Settings) *float64 { return &s.Graphics.IconDistance },
+			{label: "MSAA 4x", kind: kindToggle, note: "Needs a restart", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
+			{label: "Icons at all times", kind: kindToggle, note: "At any zoom", flag: func(s *Settings) *bool { return &s.Graphics.AlwaysIcons }},
+			{label: "Icon distance", kind: kindSlider, note: "How far away units turn into icons", val: func(s *Settings) *float64 { return &s.Graphics.IconDistance },
 				lo: iconDistRange[0], hi: iconDistRange[1], format: multiplier},
 		}, effectItems(tabGraphics, q)...)
 	case tabAnimation, tabEffects:
@@ -277,37 +277,35 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 		vol := func(label string, f func(*Settings) *float64) settingItem {
 			return settingItem{label: label, kind: kindSlider, val: f, lo: 0, hi: 1, format: percent}
 		}
-		warnings := vol("Warning sounds", func(s *Settings) *float64 { return &s.Audio.Alerts })
-		warnings.note = "of the effects volume"
 		return []settingItem{
 			vol("Master volume", func(s *Settings) *float64 { return &s.Audio.Master }),
 			vol("Music volume", func(s *Settings) *float64 { return &s.Audio.Music }),
 			vol("Effects volume", func(s *Settings) *float64 { return &s.Audio.Effects }),
-			warnings,
+			vol("Warning sounds", func(s *Settings) *float64 { return &s.Audio.Alerts }),
 		}
 	case tabControls:
 		out := make([]settingItem, len(actionDefs))
 		for i, d := range actionDefs {
 			out[i] = settingItem{label: d.label, kind: kindKey, action: d.act}
 			if d.act == ActHoldMatch {
-				out[i].note = "or the Pause key, against the computer"
+				out[i].note = "Also the Pause key"
 			}
 			if d.act == ActNorth {
-				out[i].note = "or a click on the compass; ` is left of 1"
+				out[i].note = "Also a click on the compass"
 			}
 		}
 		return append(out,
-			settingItem{label: "Select your army / idle factories", kind: kindInfo, text: "F2  /  Shift + F2"},
-			settingItem{label: "Save / select a unit group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0, twice: go there.  Ctrl + Shift + 1 to 0: add to it"},
+			settingItem{label: "Select army / idle factories", kind: kindInfo, text: "F2  /  Shift + F2"},
+			settingItem{label: "Save / select a group", kind: kindInfo, text: controlName() + " + 1 to 0  /  1 to 0", note: "Twice: go there.  Ctrl + Shift: add to it"},
 			settingItem{label: "Save / go to a camera spot", kind: kindInfo, text: "Shift + 1 to 0  /  " + altName() + " + 1 to 0"},
 		)
 	case tabGameplay:
 		return []settingItem{
 			choiceOf("Health bars", "", []string{"Always", "Damaged only", "Selected only"},
 				healthBarModes, func(s *Settings) *string { return &s.Gameplay.HealthBars }),
-			choiceOf("Order lines", "where units are going", []string{"On", "Selected only", "Off"},
+			choiceOf("Order lines", "", []string{"On", "Selected only", "Off"},
 				orderLineModes, func(s *Settings) *string { return &s.Gameplay.OrderLines }),
-			choiceOf("Player colors", "white for player 3 instead of green", []string{"Standard", "Red-green clear"},
+			choiceOf("Player colors", "Player 3 is white, not green", []string{"Standard", "Red-green clear"},
 				playerColorSets, func(s *Settings) *string { return &s.Gameplay.PlayerColors }),
 		}
 	}
@@ -461,7 +459,7 @@ func resetTab(s *Settings, tab settingsTab) {
 
 // Settings panel geometry, in pixels.
 const (
-	setPanelW     = 880
+	setPanelW     = 700
 	setPanelH     = 740 // 19 Controls rows
 	setTabH       = 34
 	setRowH       = 32

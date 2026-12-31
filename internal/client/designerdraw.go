@@ -180,24 +180,19 @@ func (d *designer) about() string {
 		if p := d.sys.Parent(n); p > 0 {
 			what = "planet " + strconv.Itoa(p)
 		}
-		return fmt.Sprintf("It goes around %s in %.0f minutes.", what, orbitMinutes(&d.sys, n))
+		return fmt.Sprintf("Around %s in %.0f minutes", what, orbitMinutes(&d.sys, n))
 	}
 	switch {
 	case d.tab == tabPlace:
 		return d.placeAbout()
 	case k.Gas():
-		return "Nothing can land on a gas giant, but other planets can circle it."
-	case n == 1 && k == planetspec.Volcano:
-		return "Everyone has land and metal here. Ships can't sail on lava."
-	case n == 1:
-		return "Everyone has land and metal here."
+		return "Nothing can land on a gas giant"
 	case k == planetspec.Volcano:
-		return "Ships can't sail on lava."
+		return "Ships can't sail on lava"
+	case n > 1 && d.sys.CanStart(n):
+		return "Room for " + upTo(d.spec().Room())
 	}
-	if d.sys.CanStart(n) {
-		return fmt.Sprintf("Players can start here too, up to %s, or on planet 1.", upTo(d.spec().Room()))
-	}
-	return "Nobody starts on this one. It is for whoever gets there."
+	return ""
 }
 
 // drawDesigner updates the designer from this frame's input and draws it.
@@ -259,8 +254,6 @@ func (a *App) drawDesigner(sw, sh int32) {
 	if d.shown(dsStart) {
 		key(&d.start, dsStart, d.sys.CanStart(d.body+1), false)
 		key(&d.first, dsFirst, false, false)
-	} else if d.body == 0 {
-		drawText("Everybody starts here", int32(d.start.R.X)+8, int32(d.start.R.Y)+down, 20, lightDim)
 	}
 	if d.shown(dsRemove) {
 		key(&d.remove, dsRemove, false, false)

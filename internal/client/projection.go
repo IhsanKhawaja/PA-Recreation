@@ -265,7 +265,7 @@ type menuItem struct {
 // orbit of its own.
 func mainItems(sw, sh float64) []menuItem {
 	k := hudScaleFor(sw, sh)
-	curve := []pt2{{566, -206}, {530, -98}, {502, 10}, {484, 118}, {474, 226}, {470, 324}, {478, 412}, {486, 440}}
+	curve := []pt2{{566, -206}, {525, -78}, {501, 14}, {486, 106}, {477, 198}, {471, 290}, {475, 382}, {480, 410}}
 	out := make([]menuItem, len(mainButtons))
 	step := (curve[len(curve)-1].y - curve[0].y) / float64(len(out)-1) // however many there are
 	for i := range out {
@@ -275,7 +275,7 @@ func mainItems(sw, sh float64) []menuItem {
 		}
 		a, b := curve[j-1], curve[j]
 		x, y := (a.x+(b.x-a.x)*(at-a.y)/(b.y-a.y))*k, sh/2+at*k
-		h := min(step-2, 104) * k
+		h := min(step-2, 84) * k
 		out[i] = menuItem{at: rl.NewVector2(float32(x), float32(y)), hit: wRect{float32(x - 420*k), float32(y - h/2), float32(456 * k), float32(h)}}
 	}
 	return out
@@ -376,18 +376,11 @@ func (a *App) drawMainScreen() menuAction {
 		size := int32(math.Round((33 + 11*float64(l)) * k))
 		x := int32(it.at.X) - int32(k*(36+8*float64(l)))
 		y := int32(it.at.Y) - size*47/100
-		if b.note != "" {
-			y -= int32(14 * k)
-		}
 		w := faceWidth(faceWide, b.label, size)
 		if i == on {
 			glowText(faceWide, b.label, x-w, y, size, rl.White, rl.Fade(lightCol, 0.55), max(int32(9*k), 3))
 		} else {
 			shadowText(faceWide, b.label, x-w, y, size, lightText)
-		}
-		if b.note != "" {
-			note := max(int32(21*k), 13)
-			textRight(faceBody, b.note, x, y+size+int32(11*k), note, lightDim)
 		}
 		if i == hot {
 			touch(boxAt(0, float64(100*i), 0, 0)) // the words move when they light up, so not where they are

@@ -512,7 +512,7 @@ func (d *designer) update(in wInput) menuAction {
 	if d.shown(dsAround) {
 		if r := d.around.Update(listIn(&d.around), d.focus.Cur == dsAround); r.Changed {
 			if !d.sys.SetParent(d.body+1, d.orbits[d.around.Sel]) {
-				d.note, d.bad = "It can't circle that.", true
+				d.note, d.bad = "It can't circle that", true
 			} else {
 				d.changed()
 			}
@@ -700,7 +700,7 @@ func (d *designer) store(then func()) {
 		return
 	}
 	if d.dir == "" {
-		fail("This computer has no folder for the game's settings, so systems can't be saved.")
+		fail("No settings folder to save in")
 		return
 	}
 	path := filepath.Join(d.dir, planetFile(d.sys.Home.Name))

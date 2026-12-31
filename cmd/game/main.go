@@ -259,6 +259,12 @@ func main() {
 		}
 	}
 
+	if *demoFab != "" && *shot != "" { // demofab.go
+		if dir, ok := stageFab(world, game); ok && *yaw == 0 && *pitch == 0 {
+			*yaw, *pitch = math.Atan2(dir.Z, dir.X), math.Asin(dir.Y)
+		}
+	}
+
 	// -demo-eclipse steps to the next solar eclipse and looks at it from the sun's side.
 	if *demoEcl && *shot != "" {
 		if dir, ok := demoEclipse(world, game); ok && *yaw == 0 && *pitch == 0 {
@@ -323,6 +329,7 @@ func main() {
 		DemoTooltip: protocol.DefID(*demoTip),
 		DemoPlace:   protocol.DefID(*demoPlace), DemoTarget: *demoTarget, DemoFactory: *demoFac || *demoFacU, DemoOrbital: *demoOrb,
 		DemoBuilders:   *demoBuild,
+		DemoSelect:     protocol.DefID(*demoFab),
 		DemoOrders:     *demoOrd > 0,
 		DemoBox:        *demoBoxF,
 		DemoPause:      *demoPause,

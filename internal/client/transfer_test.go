@@ -47,23 +47,17 @@ func TestTransferCommand(t *testing.T) {
 }
 
 func TestTransferHint(t *testing.T) {
-	units, catalog := transferFixture()
+	units, _ := transferFixture()
 	snap := protocol.Snapshot{Units: units, Bodies: []protocol.BodyState{{ID: 1}, {ID: 2, Parent: 1}, {ID: 3, Parent: 1}}}
-	if h := transferHint(selection{2}, &snap, catalog, 1, 20); h != "" {
-		t.Fatalf("hint for a fighter: %q", h)
+	if h := transferHint(selection{1, 2}, &snap, 20); h != "" {
+		t.Fatalf("hint for units that aren't on their way: %q", h)
 	}
-	if h := transferHint(selection{1}, &snap, catalog, 1, 20); h == "" {
-		t.Fatal("no hint for a lander on the focused body")
-	}
-	if a, b := transferHint(selection{1}, &snap, catalog, 1, 20), transferHint(selection{1}, &snap, catalog, 2, 20); a == b {
-		t.Fatalf("same hint on the lander's body and another body: %q", a)
-	}
-	if h := transferHint(selection{4}, &snap, catalog, 1, 20); h != "1 on the way to other planets" {
+	if h := transferHint(selection{4}, &snap, 20); h != "1 on the way to other planets" {
 		t.Fatalf("in-transit hint %q", h)
 	}
 	four := slices.IndexFunc(units, func(u protocol.UnitState) bool { return u.ID == 4 })
 	units[four].Bound, units[four].Eta = 3, 265
-	if h := transferHint(selection{4}, &snap, catalog, 1, 20); h != "1 on the way to moon 3, there in 14 s" {
+	if h := transferHint(selection{4}, &snap, 20); h != "1 on the way to moon 3, there in 14 s" {
 		t.Fatalf("in-transit hint %q", h)
 	}
 }
@@ -115,7 +109,7 @@ func TestLands(t *testing.T) {
 			t.Errorf("%v: %v, want %v", c.sel, got, c.want)
 		}
 	}
-	if h := landingHint(landing{OK: true, Orbit: true}, 3); !strings.Contains(h, "send 3") {
+	if h := landingHint(landing{OK: true, Orbit: true}, 3); !strings.Contains(h, "Send 3") {
 		t.Errorf("hint %q", h)
 	}
 }

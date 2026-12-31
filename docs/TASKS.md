@@ -662,7 +662,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (PD-5): a placed thing can be erased but not picked up and moved.
     - [ ] Follow-up (PD-4): everybody starts on the same planet (PA can spread the players over several).
     - [ ] Follow-up (PD-4): nothing can be earned from a gas giant yet; in PA rigs in its orbit make metal and energy.
-  - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Waits for his word on the look.*
+  - [x] **PD-6: the system creator in the main menu** 👁 (Ihsan, 2026-12-31). A list of saved and premade systems with a map of each: new, edit, rename, delete, play. Load in the setup and the lobby opens it for the match. *Approved by Ihsan from pictures.*
     - [ ] Follow-up (PD-6): sharing a system as a file or a code; a guest keeping the host's; a small picture of each planet, as in Titans.
 
   **Decisions made overnight** (for Ihsan to review):
@@ -1011,3 +1011,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Anti-air that hits** (`sim/homing.go`): missiles home in on aircraft and flak bursts beside them, as in Titans. `simbench -antiair` measures it.
     - [ ] Follow-up: the Sentinel's gun and its anti-air are one weapon; Titans' has a gun, torpedoes and a missile rack. `Def` has room for two weapons that work by themselves.
     - [ ] Follow-up: the Ballista's and the Tempest's big missiles still fly straight.
+  - [x] 👁 **Build menu in groups** (`client/buildgroups.go`): Factories, Defense and Utility as in Titans, advanced buildings in a darker blue, shorter tooltips. Approved Dec 31.
+- **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
+  - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).

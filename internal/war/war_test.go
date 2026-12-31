@@ -14,7 +14,7 @@ func TestMissions(t *testing.T) {
 	var won []Group
 	ids := map[string]bool{}
 	for i, m := range Missions {
-		if ids[m.ID] || m.ID == "" || m.Title == "" || m.Aim == "" || m.Story == "" || m.Rule == "" || len(m.Enemies) == 0 {
+		if ids[m.ID] || m.ID == "" || m.Title == "" || m.Aim == "" || m.Rule == "" || len(m.Enemies) == 0 {
 			t.Errorf("match %d isn't whole", i+1)
 		}
 		ids[m.ID] = true
@@ -27,8 +27,8 @@ func TestMissions(t *testing.T) {
 		if (m.Goal == Hold && m.Minutes == 0) || (m.Goal != Commanders) != (m.Won != "") || m.Landing && m.Minutes > 0 {
 			t.Errorf("%s: its goal", m.ID)
 		}
-		if len(m.Story) > 110 || len(m.Rule) > 150 {
-			t.Errorf("%s: a long text (%d, %d)", m.ID, len(m.Story), len(m.Rule))
+		if len(m.Rule) > 100 {
+			t.Errorf("%s: a long text (%d)", m.ID, len(m.Rule))
 		}
 		won = append(won, m.Opens...)
 		for _, id := range m.Picks {

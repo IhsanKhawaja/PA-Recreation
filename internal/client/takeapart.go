@@ -35,11 +35,7 @@ func takeHint(u *protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo
 	if d.MaxHealth > 0 {
 		left *= min(1, max(0, u.Health/d.MaxHealth))
 	}
-	whose := "your"
-	if hostile(u.Owner, localPlayer) {
-		whose = "the enemy's"
-	}
-	return fmt.Sprintf("RECLAIM: take %s %s apart for %d metal", whose, d.Name, int(math.Round(left)))
+	return fmt.Sprintf("RECLAIM %s: %d metal", d.Name, int(math.Round(left)))
 }
 
 // hoveredTakeable is what is under the cursor if it can be taken apart, or nil.

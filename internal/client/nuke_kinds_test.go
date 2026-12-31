@@ -66,11 +66,11 @@ func TestMissileKinds(t *testing.T) {
 		want                      string
 		ok                        bool
 	}{
-		{true, false, true, true, "ICBM: click", true},
+		{true, false, true, true, "ICBM", true},
 		{true, false, true, false, "own planet", false},
-		{false, true, true, false, "Tab", false},
-		{false, true, false, true, "IPBM: click", true},
-		{true, true, true, true, "MISSILE: click", true},
+		{false, true, true, false, "other planets", false},
+		{false, true, false, true, "IPBM", true},
+		{true, true, true, true, "MISSILE", true},
 		{true, true, true, false, "None of these", false}, // an ICBM on 1, an IPBM on 2, aimed at 2
 	} {
 		if s, ok := launchHint(c.here, c.across, c.over, c.canGo); !strings.Contains(s, c.want) || ok != c.ok {

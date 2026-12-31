@@ -45,15 +45,6 @@ func TestEdgeMarker(t *testing.T) {
 	}
 }
 
-func TestBodyMarkerText(t *testing.T) {
-	if got := bodyMarkerText("moon 2", 2600, 250); got != "moon 2  2350" {
-		t.Errorf("got %q", got)
-	}
-	if got := bodyMarkerText("planet 1", 100, 500); got != "planet 1  0" {
-		t.Errorf("inside the radius: %q", got)
-	}
-}
-
 // Markers cover neither the panels nor each other.
 func TestMarkersKeepClear(t *testing.T) {
 	const w, h, tw, size = 1280, 770, 90, 16
@@ -124,7 +115,7 @@ func TestMarkersClearOfTheGauges(t *testing.T) {
 			taken := []screenRect{resourceBarArea(w), {Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(infoLines)}}, list,
 				{Min: screenPt{-px(10), h - px(330)}, Max: screenPt{podWidth(), h}}, cornerPlate(w, h)}
 			shade := []screenRect{{Min: screenPt{resourceBarRects(w)[0].Min.X - px(54), 0}, Max: screenPt{resourceBarRects(w)[1].Max.X + px(54), px(108)}}, list}
-			bottom, tw, high := h-24-float64(lineSize(helpSize)), 9*float64(lineSize(16)), float64(lineSize(16))
+			bottom, tw, high := h-12, 9*float64(lineSize(16)), float64(lineSize(16))
 			for deg := range 360 {
 				ang := float64(deg) * math.Pi / 180
 				to := mathx.V3(math.Cos(ang), -math.Sin(ang), 0).Scale(1e5)

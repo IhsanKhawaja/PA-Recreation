@@ -89,7 +89,7 @@ func aheadHint(sel selection, units []protocol.UnitState, body protocol.BodyID) 
 	if !any {
 		return ""
 	}
-	return "right-click: go here on arrival"
+	return "Go here on arrival"
 }
 
 // inTransit counts the selected units currently flying between bodies.
@@ -136,32 +136,11 @@ func transitText(sel selection, s *protocol.Snapshot, n, rate int) string {
 	return fmt.Sprintf("%d on the way to %s, there in %d s", n, bodyLabel(to, *s), (last+rate-1)/max(rate, 1))
 }
 
-// transferHint is the HUD line for a selection with transfer units: how to
-// send them, or how many are on their way. "" when there are none.
-func transferHint(sel selection, s *protocol.Snapshot, catalog map[protocol.DefID]protocol.DefInfo, focus protocol.BodyID, rate int) string {
-	units := s.Units
-	if n := inTransit(sel, units); n > 0 {
+// transferHint is the HUD line for a selection of which some are on their way to another
+// body, "" when none are.
+func transferHint(sel selection, s *protocol.Snapshot, rate int) string {
+	if n := inTransit(sel, s.Units); n > 0 {
 		return transitText(sel, s, n, rate)
-	}
-	j := 0
-	for _, id := range sel {
-		for j < len(units) && units[j].ID < id {
-			j++
-		}
-		if j < len(units) && units[j].ID == id && catalog[units[j].Def].CanTransfer {
-			away := len(transferUnits(sel, units, catalog, focus, false)) > 0
-			switch carries, loaded := catalog[units[j].Def].Carries > 0, units[j].Cargo != 0; {
-			case carries && away && loaded:
-				return "right-click here to fly to this planet and set the load down"
-			case away:
-				return "right-click here to send them to this planet"
-			case carries && loaded:
-				return "right-click the ground to set it down, or a planet on the map"
-			case carries:
-				return "right-click a land unit to pick it up"
-			}
-			return "to fly to another planet, right-click it on the map"
-		}
 	}
 	return ""
 }
@@ -231,11 +210,11 @@ func seaName(k protocol.PlanetKind) string {
 func landingHint(l landing, n int) string {
 	switch {
 	case !l.OK:
-		return "can't land here: " + l.Reason
+		return l.Reason
 	case l.Orbit:
-		return fmt.Sprintf("right-click: send %d here", n)
+		return fmt.Sprintf("Send %d here", n)
 	case l.Snapped:
-		return fmt.Sprintf("right-click: land %d on the nearest shore (water under cursor)", n)
+		return fmt.Sprintf("Land %d on the nearest shore", n)
 	}
-	return fmt.Sprintf("right-click: land %d here", n)
+	return fmt.Sprintf("Land %d here", n)
 }

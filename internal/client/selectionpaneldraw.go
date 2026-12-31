@@ -151,14 +151,13 @@ func (s *iconSet) unload() {
 }
 
 // drawSelectionPanel draws the middle panel: one box per selected unit type with
-// its picture, how many there are and their health, and the help line below. The
-// box under the cursor shows its name and the click bindings.
+// its picture, how many there are and their health. The box under the cursor
+// shows its name.
 func (a *App) drawSelectionPanel() {
 	in := &a.input
 	if len(in.selRows) == 0 {
 		return
 	}
-	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	tray := in.pods[0]
 	visorShade(screenRect{Min: screenPt{tray.Min.X, tray.Min.Y + px(8)}, Max: screenPt{tray.Max.X, tray.Max.Y + px(50)}})
 	mouse := mousePt()
@@ -193,15 +192,9 @@ func (a *App) drawSelectionPanel() {
 		shadowText(faceBold, fmt.Sprint(len(g.ids)), int32(r.Max.X-px(9))-faceWidth(faceBold, fmt.Sprint(len(g.ids)), visorSize(v)), int32(r.Min.Y+px(6)), visorSize(v), rl.White)
 		drawHealthLine(boxAt(r.Min.X+px(9), r.Max.Y-px(12), w-px(18), px(6)), in.selHealth[i])
 	}
-	stamp(faceBody, in.help, sw/2, sh-px(14), 20, visorDim, alignMid)
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
-		does := "select only"
-		if len(in.selGroups) == 1 {
-			does = "go there"
-		}
-		extra := fmt.Sprintf("x%d selected. Click: %s. Shift/right-click: deselect.", len(g.ids), does)
-		a.drawTooltip(tooltipFor(a.tipInfo(g.def), 0), extra, in.selRows[hover])
+		a.drawTooltip(tooltipFor(a.tipInfo(g.def), 0), fmt.Sprintf("%d selected", len(g.ids)), in.selRows[hover])
 	}
 }
 

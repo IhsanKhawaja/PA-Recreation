@@ -2,7 +2,6 @@ package client
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
@@ -37,7 +36,7 @@ func frontProgress(fronts []factoryFront, def protocol.DefID) []float64 {
 // factoryHeader is the text above the factory panel: name, how many
 // factories, the total queue and (with several) how many are producing,
 // a "waiting for construction" line when any selected factory is unfinished
-// (G3), one when they repeat their queue, then the controls. capacity is how many missiles each launcher holds (0
+// (G3), one when they repeat their queue. capacity is how many missiles each launcher holds (0
 // for a factory) and ready names the ones they have between them. Each line fits the panel width at font size 16.
 func factoryHeader(name string, factories, queued int, fronts []factoryFront, ready string, capacity int) []string {
 	busy, waiting, repeating, off := 0, 0, 0, 0
@@ -70,24 +69,21 @@ func factoryHeader(name string, factories, queued int, fronts []factoryFront, re
 	switch {
 	case off == 0:
 	case off == factories:
-		lines = append(lines, "switched off: it builds nothing")
+		lines = append(lines, "switched off")
 	default:
 		lines = append(lines, fmt.Sprintf("%d switched off", off))
 	}
 	switch {
 	case repeating == 0:
 	case repeating == factories:
-		lines = append(lines, "repeating: what is finished queues again")
+		lines = append(lines, "repeating")
 	default:
 		lines = append(lines, fmt.Sprintf("%d repeating", repeating))
 	}
 	if capacity > 0 { // a missile launcher (R8)
-		return append(lines, "ready: "+ready, "click/key +1  right-click row -1")
+		return append(lines, "ready: "+ready)
 	}
-	return append(lines,
-		"click/key +1  shift +5  "+strings.ToLower(controlName())+" first  right-click -1",
-		"right-click: rally, shift adds  A: attack  P: patrol",
-	)
+	return lines
 }
 
 // cannonHeader is the same for unit cannons, which say how they fire: aboard of room
@@ -98,13 +94,13 @@ func cannonHeader(name string, cannons, queued, aboard, room int, waiting, firin
 	case waiting:
 		lines = append(lines, "waiting for construction")
 	case firing:
-		lines = append(lines, "firing them one by one as they are made", "right-click it to hold them for a salvo")
+		lines = append(lines, "firing them as they are made")
 	case aboard >= room:
-		lines = append(lines, fmt.Sprintf("full: %d of %d aboard", aboard, room), "right-click the ground to fire them there")
+		lines = append(lines, fmt.Sprintf("full: %d of %d aboard", aboard, room))
 	default:
-		lines = append(lines, fmt.Sprintf("holding %d of %d for a salvo", aboard, room), "right-click the ground to fire them there")
+		lines = append(lines, fmt.Sprintf("%d of %d aboard", aboard, room))
 	}
-	return append(lines, "click/key +1  shift +5  right-click -1")
+	return lines
 }
 
 // onlyCannons reports whether sel is unit cannons and nothing else.
