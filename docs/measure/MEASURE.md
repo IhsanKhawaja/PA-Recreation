@@ -154,7 +154,7 @@ done; done
 
 ## Cheaper panels
 
-The panels go to the graphics card in one piece now. `A` is main at 3dc3be4, `B` is main with that change; both as above (`S`: vsync off, no FPS
+The panels go to the graphics card in one piece now. `A` is main at 2bbd418, `B` is main with that change; both as above (`S`: vsync off, no FPS
 cap, MSAA on, 1280x800). Compare `panels` and `present` together: raylib sent the last of the panels in `present`, and now all of it is in `panels`.
 12 runs of 15 s. Target: the two together at least 0.12 ms less than `A`.
 

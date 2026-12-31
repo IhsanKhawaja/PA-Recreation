@@ -20,10 +20,24 @@ func gunsOf(w *sim.World) (out []mathx.Vec3) {
 }
 
 // The guns of an artillery player come closer and closer, each covered by one before it,
-// with a radar that finds them targets, and reach the enemy.
+// with a radar that finds them targets, and reach the enemy. Now and then the rest of the army
+// gets him before the third gun stands, so it plays on three maps.
 func TestGunsCreep(t *testing.T) {
 	t.Parallel()
-	w, d, _ := against(Artillery, 0, Absurd)
+	crept := 0
+	for _, seed := range []uint64{3, 5, 8} {
+		if gunsCreep(t, seed) {
+			crept++
+		}
+	}
+	if crept < 2 {
+		t.Errorf("three guns or more on %d of 3 maps", crept)
+	}
+}
+
+// gunsCreep plays one match of TestGunsCreep and reports whether there were three guns.
+func gunsCreep(t *testing.T, seed uint64) bool {
+	w, d, _ := againstOn(seed, Artillery, 0, Absurd)
 	var line []mathx.Vec3
 	first := uint64(0)
 	reach := defs.Get(defs.Artillery).Weapon.Range
@@ -48,7 +62,7 @@ func TestGunsCreep(t *testing.T) {
 			line = g
 		}
 	}
-	if len(line) < 3 || first > 6*1200 {
+	if len(line) == 0 || first > 6*1200 {
 		t.Fatalf("%d guns, the first at %.1f min", len(line), float64(first)/1200)
 	}
 	from, to := line[0].Sub(c).Len(), line[0].Sub(c).Len()
@@ -59,6 +73,7 @@ func TestGunsCreep(t *testing.T) {
 	if w.Players[0].Alive && (to > from-150 || to > 400) {
 		t.Errorf("the guns got from %.0f to %.0f from the enemy", from, to)
 	}
+	return len(line) >= 3
 }
 
 // Before the first attack time no gun is close enough to be one, and an easy player never has

@@ -700,13 +700,23 @@ func (w *World) spawnFromFactory(f *Unit, d *defs.Def) bool {
 	left := up.Cross(fwd)
 	dist := f.Def.Radius + d.Radius + 2
 	home := w.waterside(f, b, d.Layer)
-	for k := range 24 {
-		a := float64(k) * math.Pi / 8
-		if k == 16 { // no room all round: farther out
+	probe := &Unit{Def: d, Body: f.Body, Layer: d.Layer}
+	for k := range 40 {
+		a := float64(k-16) * math.Pi / 8
+		if k < 16 { // out of the door, or else as close to it as no other structure is in the way
+			a = float64((k+1)/2) * math.Pi / 8
+			if k%2 == 0 {
+				a = -a
+			}
+		}
+		if k == 32 { // no room all round: farther out
 			dist += float64(1.5 * d.Radius)
 		}
 		h := fwd.Scale(mathx.Cos(a)).Add(left.Scale(mathx.Sin(a)))
 		dir, out := advance(up, h, dist/b.Radius)
+		if k < 16 && w.standsIn(probe, b, dir) != nil {
+			continue
+		}
 		if !passableFor(b, moves(d), dir) || home >= 0 && b.Nav.Component(d.Layer, b.Nav.Locator().Nearest(dir)) != home {
 			continue
 		}

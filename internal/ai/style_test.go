@@ -10,8 +10,13 @@ import (
 
 // against is a match of a computer player of a style against somebody who does nothing.
 func against(style Style, firstAttack uint64, level Level) (*sim.World, *Driver, *Player) {
+	return againstOn(3, style, firstAttack, level)
+}
+
+// againstOn is against on another map.
+func againstOn(seed uint64, style Style, firstAttack uint64, level Level) (*sim.World, *Driver, *Player) {
 	cfg := sim.DefaultConfig()
-	cfg.Seed, cfg.Moon, cfg.Sun, cfg.Cliffs = 3, true, true, true
+	cfg.Seed, cfg.Moon, cfg.Sun, cfg.Cliffs = seed, true, true, true
 	cfg.Levels, cfg.Styles, cfg.FirstAttacks = []uint8{0, uint8(level)}, []uint8{0, uint8(style)}, []uint64{0, firstAttack}
 	w := sim.New(cfg)
 	td, _ := w.Terrain(1)

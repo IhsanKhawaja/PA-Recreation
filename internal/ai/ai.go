@@ -1051,6 +1051,14 @@ func (p *Player) onFoot(pos mathx.Vec3) bool {
 // around the AI's structures and never covering a metal spot. Naval sites
 // must also pass navalSite.
 func (p *Player) baseSite(def protocol.DefID) (mathx.Vec3, bool) {
+	if site, ok := p.homeSite(def, true); ok {
+		return site, true
+	}
+	return p.homeSite(def, false)
+}
+
+// homeSite is baseSite, with the ground in front of factory doors left free or not.
+func (p *Player) homeSite(def protocol.DefID, doors bool) (mathx.Vec3, bool) {
 	d := defs.Get(def)
 	if p.barred(def) {
 		return mathx.Vec3{}, false
@@ -1070,7 +1078,7 @@ func (p *Player) baseSite(def protocol.DefID) (mathx.Vec3, bool) {
 				break
 			}
 		}
-		if crowded {
+		if crowded || doors && p.blocksDoor(d, dir) {
 			continue
 		}
 		if site, ok := p.canPlace(def, dir); ok {
@@ -1078,6 +1086,40 @@ func (p *Player) baseSite(def protocol.DefID) (mathx.Vec3, bool) {
 		}
 	}
 	return mathx.Vec3{}, false
+}
+
+const (
+	doorStep = 11.0 // this far in front of a factory is where its units come out
+	doorRoom = 11.0 // and so much room they need around it: a large tank's
+)
+
+// door is where units come out of a factory of d at dir; ok = false if it has no door on the ground.
+func door(d *defs.Def, dir mathx.Vec3, planet float64) (mathx.Vec3, bool) {
+	if d.Layer == protocol.LayerOrbital || !slices.ContainsFunc(d.Builds, func(id protocol.DefID) bool {
+		b := defs.Get(id)
+		return b.Speed > 0 && (b.Layer == protocol.LayerLand || b.Layer == protocol.LayerNaval)
+	}) {
+		return mathx.Vec3{}, false
+	}
+	a := (d.Radius + doorStep) / planet
+	return dir.Scale(mathx.Cos(a)).Add(placement.DefaultFacing(dir).Scale(mathx.Sin(a))), true
+}
+
+// blocksDoor reports whether d at dir would stand in front of the door of a factory
+// that the AI has or plans, or whether something stands in front of its own.
+func (p *Player) blocksDoor(d *defs.Def, dir mathx.Vec3) bool {
+	near := func(a, b mathx.Vec3, r float64) bool { return float64(a.AngleTo(b)*p.td.Radius) < r+doorRoom }
+	own, mine := door(d, dir, p.td.Radius)
+	blocks := func(def protocol.DefID, at mathx.Vec3) bool {
+		o := defs.Get(def)
+		if mine && near(own, at, o.Radius) {
+			return true
+		}
+		out, ok := door(o, at, p.td.Radius)
+		return ok && near(out, dir, d.Radius)
+	}
+	return slices.ContainsFunc(p.structs, func(s structure) bool { return s.owner == p.id && blocks(s.def, s.dir) }) ||
+		slices.ContainsFunc(p.reserved, func(r reservation) bool { return blocks(r.def, r.dir) })
 }
 
 // navalSite reports whether water cell c suits a naval factory: a builder
