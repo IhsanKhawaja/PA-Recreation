@@ -55,6 +55,9 @@ func TestSetupConfig(t *testing.T) {
 		}, func(c *sim.Config) { c.Players, c.Styles = 3, []uint8{0, uint8(ai.Flyer), uint8(ai.Rusher)} }},
 		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},
 		{"double metal", func(s *client.GameSetup) { s.Metal = 1 }, func(c *sim.Config) { c.StartMetal = 3000 }},
+		{"bounties", func(s *client.GameSetup) { s.Rules = 1 }, func(c *sim.Config) { c.Bounty = 0.25 }},
+		{"sudden death", func(s *client.GameSetup) { s.Rules = 2 }, func(c *sim.Config) { c.SuddenDeath = true }},
+		{"both rules", func(s *client.GameSetup) { s.Rules = 3 }, func(c *sim.Config) { c.Bounty, c.SuddenDeath = 0.25, true }},
 		{"full storage", func(s *client.GameSetup) { s.Metal = 2 }, func(c *sim.Config) { c.StartMetal = 20000 }},
 	}
 	for _, c := range cases {
@@ -183,5 +186,17 @@ func TestSetupDesigned(t *testing.T) {
 	}
 	if len(terrain) != 2 || terrain[1].Radius != 200 {
 		t.Errorf("%d bodies, want the planet and its own moon", len(terrain))
+	}
+}
+
+// The host's rules are everybody's in a match over the network.
+func TestOnlineRules(t *testing.T) {
+	st := testSetup(client.SlotYou, client.SlotAI)
+	if c := onlineConfig(st); c.Bounty != 0 || c.SuddenDeath {
+		t.Errorf("a normal match has %v, %v", c.Bounty, c.SuddenDeath)
+	}
+	st.Rules = 3
+	if c := onlineConfig(st); c.Bounty != 0.25 || !c.SuddenDeath {
+		t.Errorf("both rules are %v, %v", c.Bounty, c.SuddenDeath)
 	}
 }
