@@ -117,7 +117,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
 | Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. Let go while pulling and the planet turns on for a moment, as in Titans. In the solar-system view it pulls the view along |
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
-| Right click a teleporter, or another body, with land units selected | Send them through |
+| Right click a teleporter, or another body, with land units selected | Send them through; an ally's teleporter works too. An enemy's takes them with Q, then a click on it |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
 | Right click on another planet, on its ground or on the small map, with satellites, landers or Falcons selected | Send them there. With Shift, what you order over there next waits until they arrive. Everybody sees who is on the way to which planet, and when they are there |
 | A, then left or right click | Attack-move: the army keeps together, its front waits for the rest until it meets somebody (with Ctrl or Command each as fast as it can) |
@@ -207,7 +207,7 @@ bomber strike comes all at once, and an expander goes for metal first.
 Every team has a card in the lobby: **+ AI** adds a computer to it, **+ Player** a place for somebody to join, the arrows (or dragging) move a player to another
 team, and the cross takes them out. **Add team** makes another one, up to eight; **Two teams** and **Free for all** sort everybody at once. Guests can take any open place.
 The same cards are there for a match against the computer alone. Allies share what they see, don't shoot at each other and win
-together, but each has their own units, metal and energy. The explosions of nukes and dying commanders hurt allies too.
+together, but each has their own units, metal and energy. Builders heal and help build an ally's things with the same clicks as your own, on your metal. The explosions of nukes and dying commanders hurt allies too.
 
 1. One player: **Multiplayer > Create match**. The lobby shows a join code, and the address for players in the same network.
 2. The others: **Multiplayer**, type the code or the address, **Join**, then **Ready**.

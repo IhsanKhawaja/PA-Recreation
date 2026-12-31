@@ -980,6 +980,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **Patrol along a route** with Shift, round and round (`sim/patrol.go`). `-demo-stage patrol-route`.
   - [x] 🔒👁 **A circle past the planet's edge is the whole planet** (`patrolDrag.whole`, `PatrolMaxRadiusFactor`).
   - [x] 🔒👁 **Reclaim what stands**, own or an enemy's: `sim/takeapart.go`, `client/takeapart.go`. Half the cost comes back. `-demo-stage take-apart`.
+  - [x] 🔒👁 **Allies heal, help build and follow each other's things, and use each other's teleporters**; an enemy's too, on a move order (`World.allied` in `sim/repair.go`, `build.go`, `follow.go`, `teleport.go`; `enemyGateCommands` in `client/teleporter.go`).
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.

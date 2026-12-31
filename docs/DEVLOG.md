@@ -2411,3 +2411,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** the same, as players there have measured it. Whether its circle takes standing things as well I couldn't find out.
 - **What went wrong:** the client warned that the own plant was "under attack" while the own builder took it apart.
 - **Pictures:** `docs/screenshots/take-apart.jpg` (`-demo-stage take-apart`)
+
+## 2026-12-31 14:00 — Allies help each other, and teleporters serve everybody
+- **Session/branch:** sim/help-allies (cloud thread)
+- **What was built:** Builders heal an ally's units and buildings, help with its sites and factories, and follow its units, with the same clicks as for own ones. Whose builder it is pays for the work; what is made is the ally's. Land units walk through an ally's teleporters with a right click and find the way over them to another planet by themselves. An enemy's open teleporter takes them too: Q (move) and a click on it, for a right click attacks it.
+- **Titans:** all of it is so there. Builders on patrol and units that heal by themselves still look after own things only.
+- **Not known:** how it feels with two people on a team.
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
