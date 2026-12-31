@@ -164,6 +164,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | ` (left of 1, under Esc), or a click on the compass at the small map | Turn the view once so that north is up, over the same place. Nothing holds it there: the camera stays free, over the poles too. The red end of the needle points north |
 | The house above the small map | The same as F1: back to your commander |
 | Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start; it runs on for a moment (Settings > General > Camera glide): right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
+| ' (apostrophe) with units selected | The camera goes along with them, at the height and tilt you have. Again, or moving the camera yourself, ends it; zooming doesn't |
 | Alt + left or right (Option on a Mac), or Alt + middle-drag | Turn the view about its middle |
 | Alt + up or down | Zoom without a wheel |
 | Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera tilts toward the horizon as you zoom in; units far from the camera turn into icons) |
