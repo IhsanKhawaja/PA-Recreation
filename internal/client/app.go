@@ -482,6 +482,7 @@ func (a *App) Run() {
 		paused := modal && !isOnline || a.replay.over(a.curr.Tick) // the others don't wait for a menu
 		pace := 1.0
 		if isOnline {
+			a.takeHost()
 			a.net.matchFrame(frame, a.curr.GameOver)
 			a.chatFrame() // chat.go
 			if pace = a.net.clock.speed(online.Ready()); a.exactTiming() {

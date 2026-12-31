@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	rl "github.com/gen2brain/raylib-go/raylib"
 	"net"
 	"slices"
@@ -158,6 +159,8 @@ type session struct {
 	left    string // who left a match that was still on, last
 	broke   string // why the match can't go on
 
+	note     string  // the lobby's: that somebody has the host's place now
+	noted    float64 // seconds that it still shows
 	demoCode string     // shown for a picture (demolobby.go)
 	mine     *GameSetup // the host's: who the setup screen had, for afterwards
 }
@@ -196,8 +199,14 @@ func (a *App) onlineOptions() connect.Options {
 	}
 	o := connect.Options{Port: connect.Port, Log: func(f string, v ...any) { fmt.Printf("online: "+f+"\n", v...) }}
 	o.Meet(p)
+	if onlineTest != nil {
+		onlineTest(&o)
+	}
 	return o
 }
+
+// onlineTest changes how tests connect, nil otherwise.
+var onlineTest func(*connect.Options)
 
 // hostMatch opens a match that others can join: with a place for one of them against
 // the host, until the host changes that.
@@ -239,17 +248,78 @@ func (a *App) hostMatch() (err error) {
 func (a *App) joinMatch(where string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &session{where: strings.TrimSpace(where), joining: make(chan joined, 1), cancel: cancel}
-	o, name, check := a.onlineOptions(), a.settings.Online.Name, a.cfg.OnlineCheck
+	o, name, check, interval := a.onlineOptions(), a.settings.Online.Name, a.cfg.OnlineCheck, a.cfg.OnlineInterval
 	go func() {
 		c, err := connect.Dial(ctx, o, where)
 		if err != nil {
 			s.joining <- joined{err: err}
 			return
 		}
-		n, err := netplay.Join(c, name, check())
+		n, err := netplay.JoinWith(c, netplay.JoinConfig{Name: name, Check: check(), Reach: connect.Reach(o), Interval: interval, Log: o.Log, Moved: movedToHost})
 		s.joining <- joined{n, c.Way, err}
 	}()
 	a.net = s
+}
+
+// movedToHost is the match for when the guest in slot from has the host's place,
+// which is slot 0: they stay in their team, and the place they had is open.
+func movedToHost(raw json.RawMessage, from int) json.RawMessage {
+	st, err := hostedMatch(raw)
+	if err != nil {
+		return raw
+	}
+	st.Teams[0], st.Teams[from] = st.Teams[from], st.Teams[0]
+	st.Levels[0], st.Levels[from] = st.Levels[from], st.Levels[0]
+	st.Styles[0], st.Styles[from] = st.Styles[from], st.Styles[0]
+	if m, err := encodeMatch(st); err == nil {
+		return m
+	}
+	return raw
+}
+
+// takeHost makes this player the host when the one there was is gone and this
+// computer has taken its place (netplay's handover.go). In the lobby they get
+// the host's buttons, and others can join them with the same code.
+func (a *App) takeHost() {
+	s := a.net
+	if s == nil || s.net == nil || s.host != nil || s.net.Host() == nil {
+		return
+	}
+	s.host = s.net.Host()
+	if s.began {
+		return
+	}
+	l := s.host.Lobby()
+	st, err := hostedMatch(l.Settings)
+	if err != nil {
+		return // it was good before; the lobby stays as it is
+	}
+	o := a.onlineOptions()
+	o.Code = l.Code
+	if s.listen, err = connect.Listen(o); err != nil {
+		fmt.Println("online: nobody else can join:", err)
+		s.listen = nil
+	} else {
+		go s.host.Serve(s.listen)
+	}
+	mine := a.menu.setup
+	st.Slots, st.TeamCount = [MaxSlots]SlotKind{SlotYou, SlotAI}, max(st.TeamCount, 2)
+	s.mine, s.raw, s.setup, a.menu.setup = &mine, string(l.Settings), st, st
+	a.menu.pop() // the guest's lobby
+	a.openLobby()
+}
+
+// lobbyNews keeps the lobby's line about who has the host's place up to date.
+func (s *session) lobbyNews(frame float64) {
+	if n, ok := s.net.Successor(); ok {
+		if s.note = n.Name + " is the host now."; n.You {
+			s.note = "The host has left. You are the host now."
+		}
+		s.noted = 12
+	}
+	if s.noted -= frame; s.noted <= 0 {
+		s.note = ""
+	}
 }
 
 // drop leaves the match, if there is one, and says goodbye in the background.
@@ -393,6 +463,9 @@ const late = 0.25
 
 // waitingFor is the line about why the match stands still, or "".
 func (s *session) waitingFor() string {
+	if t, ok := s.net.Trouble(); ok {
+		return troubleLine(t)
+	}
 	switch st := s.net.Status(); {
 	case st.Paused != "":
 		return pausedBy(st.Paused) + " paused the match."
@@ -402,6 +475,18 @@ func (s *session) waitingFor() string {
 		return "Waiting for the host."
 	}
 	return ""
+}
+
+// troubleLine is what a guest reads while the host isn't there.
+func troubleLine(t netplay.Trouble) string {
+	in := int(math.Ceil(t.In.Seconds()))
+	switch {
+	case t.Gone:
+		return t.Host + " is gone. The match goes on in a moment."
+	case t.Next == "" || in == 0:
+		return "Waiting for " + t.Host + "."
+	}
+	return fmt.Sprintf("Waiting for %s. The match goes on without them in %d s.", t.Host, in)
 }
 
 // pausedBy is name and has, or you have.
@@ -438,6 +523,13 @@ func (s *session) matchFrame(frame float64, over bool) {
 			s.left = l.Name
 		}
 		s.tell(newsLine{text: l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", left: newsTime})
+	}
+	if n, ok := s.net.Successor(); ok && !over {
+		text := n.Name + "'s computer keeps the match going now."
+		if n.You {
+			text = "Your computer keeps the match going now."
+		}
+		s.tell(newsLine{text: text, left: newsTime})
 	}
 	if err := s.net.Err(); err != nil && s.broke == "" {
 		s.broke = err.Error()

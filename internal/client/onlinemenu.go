@@ -297,7 +297,17 @@ func (a *App) onlineFrame() {
 		a.beginOnline(begin)
 	case waiting && s.net != nil:
 		a.openLobby()
-	case s.host != nil:
+	}
+	if s = a.net; s == nil || s.began || s.net == nil {
+		return
+	}
+	a.takeHost()
+	s.lobbyNews(1.0 / 60)
+	if s.host != nil {
+		if s.listen != nil {
+			code, _ := s.listen.Code()
+			s.host.SetCode(code)
+		}
 		s.sendMatch(a.menu.setup)
 	}
 }
@@ -469,6 +479,10 @@ func (a *App) drawLobby(sw, sh int32) {
 	}
 	if n := a.menu.notice; n != "" {
 		a.drawNotice(lay.panel, n, designBad, "")
+	} else if t, ok := s.net.Trouble(); ok {
+		a.drawNotice(lay.panel, troubleLine(t), designBad, "")
+	} else if s.note != "" {
+		a.drawNotice(lay.panel, s.note, lightText, "")
 	} else if who := a.net.otherVersion(); who != "" && players(l) < 2 {
 		a.drawNotice(lay.panel, who+" can't join with another version of the game. You both need the newest one.", designBad, "")
 	} else if hint := u.teamHint(st); hint != "" && host {

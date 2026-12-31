@@ -201,8 +201,8 @@ func (c *Client) quiet(now time.Time) bool {
 
 var (
 	errLostHost = byeError{"The connection to the host was lost."}
-	errNoWay    = byeError{"The host is gone. The others play on, but there is no direct connection between you and the new host."}
-	errNobody   = byeError{"The host has left, and there is no direct connection between you and the other players."}
+	errNoWay    = byeError{"The others play on with a new host, but your connection doesn't reach it."}
+	errNobody   = byeError{"The host has left, and your connection doesn't reach the other players."}
 )
 
 // settle goes on with the search for a new host, as far as it gets now.

@@ -15,7 +15,7 @@ func (a *App) canRestart() bool {
 // pauseItems are the pause menu's buttons for this match.
 func (a *App) pauseItems() []pauseItem {
 	if s := a.net; s != nil {
-		return onlinePauseItems(s.net.Status().Paused != "", s.host != nil, a.curr.GameOver || s.broke != "")
+		return onlinePauseItems(s.net.Status().Paused != "", a.curr.GameOver || s.broke != "")
 	}
 	items := pauseItems(a.canRestart(), a.rec != nil && !a.curr.Landing.On && a.matchesDir() != "", a.cfg.Replay != nil && !a.tut.on)
 	if a.tut.on {
@@ -37,9 +37,21 @@ func (s *session) pauseHead(key string) (head, line string) {
 	case s.net.Status().Paused != "":
 		return "PAUSED", pausedBy(s.net.Status().Paused) + " paused the match for everybody"
 	case s.host != nil:
-		return "MENU", "The match goes on. It ends for everybody when you leave.  " + key + ": back"
+		return "MENU", hostLeaves(s.host.Heir()) + "  " + key + ": back"
 	}
 	return "MENU", "The match goes on. Your army is lost when you leave.  " + key + ": back"
+}
+
+// hostLeaves is what happens when the host leaves now: whose computer takes
+// over, and who can't go along.
+func hostLeaves(heir string, without []string) string {
+	switch {
+	case heir == "":
+		return "The match goes on. Your army is lost when you leave."
+	case len(without) > 0:
+		return "When you leave, " + heir + "'s computer keeps the match going, but it can't reach " + listed(without) + "."
+	}
+	return "When you leave, your army is lost and " + heir + "'s computer keeps the match going."
 }
 
 // drawOnline draws the banners.

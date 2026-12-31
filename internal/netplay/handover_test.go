@@ -531,7 +531,7 @@ func TestGuestsApart(t *testing.T) {
 		return name == "Cem" && slices.Equal(without, []string{"Ann"})
 	})
 	p.pcs[2].close()
-	if s := p.out(p.pcs[1]); !strings.Contains(s, "no direct connection") {
+	if s := p.out(p.pcs[1]); !strings.Contains(s, "doesn't reach") {
 		t.Errorf("Ann is told %q", s)
 	}
 	p.run(100, p.pcs[3:]...)
