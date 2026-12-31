@@ -74,8 +74,9 @@ var titansScenes = []scene{
 		}
 		put(defs.BotRaider, 100, s.me, -30, -40)
 		put(defs.VehicleTank, 100, s.enemy, 170, 60)
-		s.look(-110, 190, -210, 40, 0)
+		s.look(-130, 170, -190, 50, 0)
 		s.play(1.5)
+		client.DemoGesture.Sel = []protocol.EntityID{}
 	}},
 	// Builders take an enemy's factory and an own plant apart.
 	{"take-apart", func(s *stage) {

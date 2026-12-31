@@ -337,7 +337,7 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 		if t := a.spotDoubt(in.placeBody, in.place.Pos); t != "" {
 			msg, col = info.Name+": "+t, ghostDoubt
 		}
-	} else if in.placeShown && !in.place.Assist {
+	} else if in.placeShown && !in.place.Assist && info.Speed == 0 {
 		if pm := a.meshOf(in.placeBody); pm != nil && info.Layer != protocol.LayerOrbital &&
 			coversMetal(&pm.terrain, in.place.Pos, info.Radius+extractorRadius(a.catalog)) {
 			msg, col = info.Name+": covers a metal spot, no extractor will fit there", ghostDoubt

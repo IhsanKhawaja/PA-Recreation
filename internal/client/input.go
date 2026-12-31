@@ -401,6 +401,8 @@ func (a *App) handleInput(alpha float64) {
 	if in.rightClick { // CAM3: orders and placing-cancel fire on release, only if the mouse did not drag
 		switch {
 		case overUI && !a.mini.over:
+		case a.sand.taker:
+			a.sand.taker = false
 		case in.placing != "":
 			in.placing = ""
 		case in.patrolMode, in.reclaimMode, in.repairMode:

@@ -2418,3 +2418,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** all of it is so there. Builders on patrol and units that heal by themselves still look after own things only.
 - **Not known:** how it feels with two people on a team.
 - **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
+
+## 2026-12-31 15:00 — Sandbox matches
+- **Session/branch:** sim/sandbox (cloud thread)
+- **What was built:** A fifth rule of a match, "Sandbox", in the setup and the lobby. While nothing is selected the build menu holds everything there is, on eight tabs, and a click on the ground puts it there, finished and for nothing: for any side, 1, 10, 100 or 500 at a time. Buttons keep a side's metal and energy full, have a computer stand still, lift the fog, take away one thing or all of a side's. `-sandbox` starts one without the menu.
+- **Titans:** its lobby has a sandbox with a list of every unit to place, too. How its buttons are laid out I haven't copied; ours use the build menu that is there already.
+- **Good for:** trying hordes on one's own computer without playing up to them first.
+- **Not known:** how it goes with several people in one sandbox.
+- **Pictures:** `docs/screenshots/sandbox.jpg` (`-sandbox -demo-stage sandbox`)
