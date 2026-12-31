@@ -252,6 +252,7 @@ type wave struct {
 	raid   bool              // attacking an outlying extractor instead of the commander
 	target protocol.EntityID // raid: the extractor
 
+	ferry  bool  // its first stop is on the far side of the teleporters (landing.go)
 	harass int   // a rusher's: places near the enemy it has yet to look at before it goes for the commander, -1 = it has (rush.go)
 	spot   int   // the metal spot it goes for, as an index, -1 = none yet
 	been   []int // the ones it has been to
@@ -369,6 +370,17 @@ type Player struct {
 	thrownAt   uint64               // when the last crew left (0 = none has)
 	gates      []gate               // the AI's own teleporters on every body, by ID (gates.go)
 	hold       bool                 // non-urgent factory production is held for an urgent build (T19)
+
+	// Separate land (landing.go).
+	lands     []int32              // per cell: the land it is on, 0 = none
+	isles     []isle               // the lands, the first is number 1
+	homeLand  int32                // the base's
+	exiled    int32                // the one the enemy commander is on, 0 = he can be walked to
+	out       []protocol.UnitState // the scouts it has sent to separate land, as last seen (missScouts)
+	landingTo mathx.Vec3           // where the teleporter goes there, as of landingAt
+	landingAt uint64
+	flyerAt   uint64 // when the last flying fabricator for it was ordered
+	ferryAt   uint64 // when somebody last had a reason to go through (0 = the way is closed)
 
 	// What the AI knows of the enemy's army (foes.go).
 	foes, foesBuf []foe      // armed enemy units seen lately, by ID (foesBuf: spare, reused)
@@ -757,9 +769,11 @@ func (p *Player) observe(s protocol.Snapshot) {
 		return
 	}
 	p.commander = commander.ID
+	defer p.exile()
 	if !p.started {
 		p.started = true
 		p.sea, p.seaOK = p.waterBodies()
+		p.mapLands()
 		p.lastWave = p.tick
 	}
 	p.reserved = slices.DeleteFunc(p.reserved, func(r reservation) bool { return r.until <= p.tick })
@@ -863,6 +877,13 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			// even after they die (new ones get queued).
 			leash = commanderLeash
 		}
+		if cmd, ok := p.landingJob(&b); ok {
+			if cmd.Kind == protocol.CmdBuild {
+				p.reserved = append(p.reserved, reservation{cmd.Def, cmd.Pos, p.tick + reserveTicks})
+			}
+			cmds = append(cmds, cmd)
+			continue
+		}
 		if cmd, ok := p.mend(&b, false); ok {
 			cmds = append(cmds, cmd)
 			continue
@@ -936,7 +957,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 	extractors := p.extractors()
 	factories := p.count(defs.BotFactory) + p.count(defs.VehicleFactory)
 	h := p.how()
-	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.opening && p.tries > 0 && p.count(defs.AirFactory) < openFields || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0)
+	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.opening && p.tries > 0 && p.count(defs.AirFactory) < openFields || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0 || p.wantLanding())
 	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter && p.tick >= h.noSea
 	floating := p.floating()
 	energyTight := p.wantEnergy()
@@ -1136,7 +1157,7 @@ func (p *Player) wantEnergy() bool {
 			soon += d.Production.Energy
 		}
 	}
-	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gunEnergy() {
+	if p.enrg.Income+soon < float64(energyRatio*p.budget())+p.gunEnergy()+p.ferryEnergy() {
 		return true
 	}
 	return p.energyStalled() && soon == 0
@@ -1464,6 +1485,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case fab != "" && p.fabs < min(p.fabsWanted(), 1+p.produced/p.how().fabEvery) && p.fabFrom(f.Def):
 			item = fab
 			p.fabs++
+		case fab == defs.AirFabricator && p.wantFlyer():
+			item, p.flyerAt = fab, p.tick
+			p.fabs++
 		case wright != "" && p.wantShipwright():
 			item = wright
 		case scout != "" && p.wantScout():
@@ -1527,6 +1551,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.launchWave(cmds)
 	cmds = p.march(cmds)
 	cmds = p.reaim(cmds)
+	cmds = p.closeFerry(cmds)
 	cmds = p.sail(cmds)
 	cmds = p.strike(cmds)
 	cmds = p.wing(cmds)
@@ -1929,7 +1954,7 @@ func (p *Player) launchWave(cmds []protocol.Command) []protocol.Command {
 // launch is launchWave with those units that fit and, for a rusher, a wave that looks
 // at so many places before it goes for the commander.
 func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass int) []protocol.Command {
-	t, ok := p.waveTarget()
+	t, ok := p.footTarget()
 	stop := p.mustStop()
 	if !ok || p.quiet() && !stop || p.skill.waveRest > 0 && p.waves > 0 && p.tick < p.lastWave+p.skill.waveRest {
 		return cmds
@@ -2014,8 +2039,7 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 		}
 	}
 	p.active = append(p.active, w)
-	return append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-		Units: ids, Body: p.td.Body, Pos: to})
+	return p.sendWave(cmds, ids, to)
 }
 
 // reaim, every reaimEvery ticks, points each wave's units at its current
@@ -2027,7 +2051,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 	if p.tick < p.lastReaim+reaimEvery {
 		return cmds
 	}
-	goal, ok := p.waveTarget()
+	goal, ok := p.footTarget()
 	if !ok {
 		return cmds
 	}
@@ -2057,8 +2081,8 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 		w.siege = 0
 		// A wave waiting for backup stays where it is, whatever its target
 		// does; it gets a new route once it goes on.
-		if dist(t.pos, w.goal) > rerouteDist && w.holdAt == 0 {
-			from, _ := p.nearestMember(w.n, center)
+		from, _ := p.nearestMember(w.n, center)
+		if w.holdAt == 0 && (dist(t.pos, w.goal) > rerouteDist || !w.ferry && p.exiled != 0 && p.ferryRoute(from, t.pos) != nil) {
 			p.plotRoute(w, from, t.pos)
 		}
 		to, marching := w.heading(t.pos), w.stop < len(w.stops)
@@ -2068,7 +2092,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 			if s.role != roleWave || s.wave != w.n {
 				continue
 			}
-			if p.seeCmdr && dist(s.pos, p.enemyCmdr.pos) <= focusDist {
+			if p.seeCmdr && dist(s.pos, p.enemyCmdr.pos) <= focusDist && !p.ferries(s, p.enemyCmdr.pos) {
 				if s.orders == 0 || s.aimID != p.enemyCmdr.id {
 					s.order(roleWave, p.enemyCmdr.pos, p.enemyCmdr.id)
 					focus = append(focus, s.id)
@@ -2087,8 +2111,7 @@ func (p *Player) reaim(cmds []protocol.Command) []protocol.Command {
 			}
 		}
 		if len(move) > 0 {
-			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove,
-				Units: move, Body: p.td.Body, Pos: to})
+			cmds = p.sendWave(cmds, move, to)
 		}
 		if len(focus) > 0 {
 			cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttack,

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -357,7 +358,13 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 			return r, err
 		}
 	}
-	stepper, err := withAI(w, aiList)
+	game := ai.Sim(w)
+	var isle *islander
+	if *islandFlag > 0 {
+		isle = newIslander(w)
+		game = isle
+	}
+	stepper, err := withAIOver(game, w, aiList)
 	if err != nil {
 		return r, err
 	}
@@ -470,6 +477,9 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 	}
 	match.finish()
 	r.idle = idle.finish(w.Tick())
+	if isle != nil {
+		r.idle = append(r.idle, isle.report())
+	}
 	r.attacks, r.even, r.peak, r.died, r.play = match.attacks, match.even, match.peak, match.died, match.play
 	r.over, r.winner, r.tick = w.GameOver()
 	if !r.over {
