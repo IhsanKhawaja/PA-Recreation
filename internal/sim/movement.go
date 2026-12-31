@@ -141,34 +141,55 @@ func (w *World) updateMovement() {
 	w.indexSolids()
 	w.updateMarch()
 	w.findPaths() // the searches this tick's planPath calls need, all at once
-	// What rides a rocket or takes off, and bombers on a pass, go one after the other: a rocket
-	// leaves something behind, and a bomber follows its target. All others move
-	// themselves only, by what stands still, so they can share the processor's cores.
+	// What rides a rocket or takes off, and bombers on a pass, go one after the other: a
+	// bomber follows its target. All others move themselves only, by what stands still, so
+	// they can share the processor's cores. When a rocket is let go, everybody goes one by
+	// one: it falls where nobody is (rocketfall.go), and that is asked in the middle of it all.
 	w.solo = w.solo[:0]
+	oneByOne := w.oneByOne
 	for _, u := range w.Units {
-		if u.takeoff.tick > 0 || u.launching() || u.passing() {
+		if u.goesAlone() {
 			w.solo = append(w.solo, soloist{u: u, prey: w.preyOf(u)})
+			oneByOne = oneByOne || u.launch.tick == protocol.LiftTicks
 		}
 	}
-	inChunks(len(w.Units), func(i int) {
-		u := w.Units[i]
-		u.motion.rest()
-		if u.takeoff.tick > 0 || u.launching() || u.passing() {
-			return
+	if oneByOne {
+		for _, u := range w.Units {
+			u.motion.rest()
+			if u.goesAlone() {
+				w.goAlone(u, mathx.Vec3{})
+			} else {
+				w.walk(u)
+			}
 		}
-		w.walk(u)
-	})
-	for _, s := range w.solo {
-		switch u := s.u; {
-		case u.takeoff.tick > 0:
-			w.flyOut(u)
-		case u.launching():
-			w.ride(u) // liftoff.go
-		default:
-			w.flyPass(u, s.prey)
+	} else {
+		inChunks(len(w.Units), func(i int) {
+			u := w.Units[i]
+			u.motion.rest()
+			if !u.goesAlone() {
+				w.walk(u)
+			}
+		})
+		for _, s := range w.solo {
+			w.goAlone(s.u, s.prey)
 		}
 	}
 	w.separate()
+}
+
+// goesAlone reports whether u takes off, rides a rocket or is on an attack pass.
+func (u *Unit) goesAlone() bool { return u.takeoff.tick > 0 || u.launching() || u.passing() }
+
+// goAlone moves such a unit one tick. prey is preyOf.
+func (w *World) goAlone(u *Unit, prey mathx.Vec3) {
+	switch {
+	case u.takeoff.tick > 0:
+		w.flyOut(u)
+	case u.launching():
+		w.ride(u) // liftoff.go
+	default:
+		w.flyPass(u, prey)
+	}
 }
 
 // soloist is a unit that updateMovement moves on its own.
