@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // A click on a panel is the panel's on a button and just beside one. Everywhere
@@ -58,20 +57,22 @@ func TestPanelsLeaveTheViewFree(t *testing.T) {
 	const w, h = 1280.0, 720.0
 	defer func(k float64) { hudK = k }(hudK)
 	hudK = hudScaleFor(w, h)
-	most, builder := 0, protocol.DefID("")
-	for _, d := range defs.Catalog() {
-		if d.Kind == protocol.DefUnit && len(d.Builds) > most {
-			most, builder = len(d.Builds), d.ID
+	most, builder := 0, protocol.DefInfo{}
+	for _, d := range builderDefs() {
+		if len(d.Builds) > most {
+			most, builder = len(d.Builds), d
 		}
 	}
 	area := func(x, y float64) float64 { return x * y / (w * h) }
-	build := tileRects(most, px(14), h-px(10))
-	left := area(podWidth(), h-build[0].Min.Y+px(panelEdge))
+	menu := builderMenu(builder, fullCatalog())
+	pod := podWidthOf(menuCols(most, w))
+	_, heads := menuRects(groupSpans(menu), most, menuCols(most, w), px(14), h-px(10))
+	left := area(pod, h-heads[0].Min.Y+px(4))
 	corner := cornerPlate(w, h)
 	right := area(w-corner.Min.X, h-corner.Min.Y)
-	sel := selectionPanelRects(8, w, h-px(29))
-	tray := area(w-2*podWidth(), h-sel[0].Min.Y+px(10))
-	t.Logf("%s's %d tiles %.1f%%, the corner %.1f%%, selection %.1f%%", builder, most, 100*left, 100*right, 100*tray)
+	sel := selectionRectsBeside(pod, 8, w, h-px(29))
+	tray := area(w-2*pod, h-sel[0].Min.Y+px(10))
+	t.Logf("%s's %d tiles %.1f%%, the corner %.1f%%, selection %.1f%%", builder.ID, most, 100*left, 100*right, 100*tray)
 	if all := left + right + tray; all > 0.25 {
 		t.Errorf("the panels cover %.0f%% of the window, want at most 25%%", 100*all)
 	}

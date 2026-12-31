@@ -70,6 +70,7 @@ type Config struct {
 	// has a factory build a fabricator first), so the build menu shows one
 	// tab per builder type.
 	DemoBuilders bool
+	DemoSelect   protocol.DefID // selects only units of this def (cmd/game -demo-fab)
 	// DemoOrders selects only the local player's units that have orders
 	// (V2 order lines; cmd/game -demo-orders gives some units orders first).
 	DemoOrders bool

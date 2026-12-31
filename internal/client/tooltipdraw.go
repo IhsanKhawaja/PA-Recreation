@@ -101,7 +101,7 @@ func (a *App) drawTip() {
 	if hasModel {
 		src := rl.NewRectangle(0, 0, float32(model.Width), -float32(model.Height))
 		dst := rl.NewRectangle(float32(r.Min.X)+tipWidth-tipModelPx-tipPad, float32(r.Min.Y)+tipPad, tipModelPx, tipModelPx)
-		drawPicture(model, src, dst, rl.White)
+		drawPicture(model, src, dst, a.iconTint(t.c.Def))
 	}
 	x := int32(r.Min.X) + tipPad
 	for _, l := range lines {

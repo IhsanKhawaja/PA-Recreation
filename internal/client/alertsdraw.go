@@ -171,6 +171,18 @@ func (a *App) alertPlace(al *alert, what string) string {
 	return strings.TrimSpace(what + " on " + bodyLabel(al.Body, a.curr))
 }
 
+// alertLeft is where a banner from y down to foot begins: at the left edge, or beside
+// the build menu or the factory panel where one of them reaches up that far.
+func alertLeft(y, foot float64, pods []screenRect) float64 {
+	left := 0.0
+	for _, p := range pods {
+		if p.Min.X <= 0 && y < p.Max.Y && foot > p.Min.Y-px(44) { // with the tabs over it
+			left = max(left, p.Max.X)
+		}
+	}
+	return left
+}
+
 // drawAlerts draws the alerts as lines of text beside a bar of light, down the left
 // edge: each stays in its place, and fades out over its last second. A click on
 // one goes there, also on one that was there a moment ago. One with units
@@ -194,7 +206,8 @@ func (a *App) drawAlerts() {
 		who = andMore(capital(who), al.more)
 		size := visorSize(28)
 		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, visorSize(23))), px(230))
-		box := boxAt(0, y, math.Ceil((px(40)+tw+px(44))/8)*8, px(76))
+		left := alertLeft(y, y+px(76), a.input.pods)
+		box := boxAt(left, y, math.Ceil((px(40)+tw+px(44))/8)*8, px(76))
 		al.box = box
 		a.alertBoxes = append(a.alertBoxes, alertBox{box, *al})
 		step := a.frameDt / alertClearTime
@@ -214,10 +227,10 @@ func (a *App) drawAlerts() {
 		if box.contains(mouse) {
 			shade.fill = 236
 		}
-		drawGlass(shade, boxAt(-px(60), y+px(8), box.Max.X+px(12), px(60)), rl.Fade(rl.White, float32(fade*(1-alertClear*al.clear))))
+		drawGlass(shade, boxAt(left-px(60), y+px(8), box.Max.X-left+px(12), px(60)), rl.Fade(rl.White, float32(fade*(1-alertClear*al.clear))))
 		beat := float32(0.75 + 0.25*math.Cos(float64(a.curr.Tick)*0.5)) // the light beats
-		visorBar(boxAt(px(20), y+px(12), math.Max(px(5), 3), px(52)), rl.Fade(col, beat*float32(fade)))
-		x := px(40)
+		visorBar(boxAt(left+px(20), y+px(12), math.Max(px(5), 3), px(52)), rl.Fade(col, beat*float32(fade)))
+		x := left + px(40)
 		if what == "" {
 			stamp(faceBold, who, x, y+px(39), 28, see, alignLeft)
 		} else {
