@@ -33,53 +33,44 @@ type tileLook struct {
 	on    bool // being placed, or in the queue
 }
 
-// drawTile draws one tile: the unit's picture in a well, its hotkey top left, a
+// drawTile draws one tile: the unit's picture, its hotkey top left, a
 // count badge (queued items) top right, and its cost below (red where stored
 // resources fall short). A progress bar per producing factory runs along the
-// foot of the well.
+// foot of the picture.
 func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count int, progress []float64, metal, energy float64) {
 	if look.hover {
 		touch(r)
 	}
-	p := paintDark
-	switch {
-	case look.on:
-		p = paintHot
-	case look.hover:
-		p = paintSteel
-	}
-	armorPlate(r, shapeCut, p, 8, 4, rl.White)
+	visorPick(r, look.hover, look.on)
 	in := px(5)
 	well := screenRect{Min: screenPt{r.Min.X + in, r.Min.Y + in}, Max: screenPt{r.Max.X - in, r.Min.Y + in + px(54)}}
-	armorWell(well, look.on || look.hover)
 	size := well.Max.Y - well.Min.Y
 	pic := boxAt((well.Min.X+well.Max.X-size)/2, well.Min.Y, size, size)
 	if !a.drawTileIcon(d.ID, pic) {
-		stamp(faceBody, fitFace(faceBody, d.Name, armorSize(15), int32(well.Max.X-well.Min.X)-4), (r.Min.X+r.Max.X)/2, (well.Min.Y+well.Max.Y)/2, 15, armorText, alignMid)
+		stamp(faceBody, fitFace(faceBody, d.Name, visorSize(15), int32(well.Max.X-well.Min.X)-4), (r.Min.X+r.Max.X)/2, (well.Min.Y+well.Max.Y)/2, 15, visorText, alignMid)
 	}
 	if k := hotkeyLabel(d); k != "" {
-		shadowText(faceBold, k, int32(well.Min.X+px(4)), int32(well.Min.Y+px(2)), armorSize(20), rl.White)
+		shadowText(faceBold, k, int32(well.Min.X+px(4)), int32(well.Min.Y+px(2)), visorSize(20), visorWarm)
 	}
 	if count > 0 {
 		s := fmt.Sprintf("×%d", count)
-		n := armorSize(22)
+		n := visorSize(22)
 		w := float64(faceWidth(faceBold, s, n)) + px(10)
 		b := boxAt(well.Max.X-w, well.Min.Y, w, px(25))
-		rl.DrawRectangleRec(rl.NewRectangle(float32(b.Min.X), float32(b.Min.Y), float32(w), float32(b.Max.Y-b.Min.Y)), rl.NewColor(6, 9, 13, 205))
 		stamp(faceBold, s, b.Min.X+px(5), (b.Min.Y+b.Max.Y)/2, 22, rl.White, alignLeft)
 	}
 	mShort, eShort := shortOf(d, metal, energy)
 	cost := func(v float64, x float64, short bool, col rl.Color, al align) {
 		if short {
-			col = armorWarn
+			col = visorWarn
 		}
 		stamp(faceBold, fmt.Sprintf("%.0f", v), x, r.Max.Y-px(12), 20, col, al)
 	}
 	if d.Cost.Energy > 0 { // items cost metal only (E2); energy is the builder's drain
-		cost(d.Cost.Metal, r.Min.X+px(7), mShort, armorText, alignLeft)
+		cost(d.Cost.Metal, r.Min.X+px(7), mShort, visorText, alignLeft)
 		cost(d.Cost.Energy, r.Max.X-px(7), eShort, energyHue, alignRight)
 	} else {
-		cost(d.Cost.Metal, (r.Min.X+r.Max.X)/2, mShort, armorText, alignMid)
+		cost(d.Cost.Metal, (r.Min.X+r.Max.X)/2, mShort, visorText, alignMid)
 	}
 	drawProgress(well, progress)
 }
@@ -91,7 +82,7 @@ func drawProgress(r screenRect, ps []float64) {
 	for _, s := range progressSegments(r.Min.X+2, r.Max.X-2, len(ps)) {
 		y := float32(r.Max.Y) - h - 1
 		w := float32(s.x1 - s.x0)
-		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0), y, w, h), rl.NewColor(5, 8, 12, 235))
-		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0)+1, y+1, (w-2)*float32(mathx.Clamp(ps[s.i], 0, 1)), h-2), armorAmber)
+		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0), y, w, h), rl.NewColor(3, 11, 17, 225))
+		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0)+1, y+1, (w-2)*float32(mathx.Clamp(ps[s.i], 0, 1)), h-2), visorWarm)
 	}
 }

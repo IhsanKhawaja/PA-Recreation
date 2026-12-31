@@ -370,18 +370,13 @@ func (a *App) drawPauseMenu() {
 	if w := float64(measureText(line, 17)) + 80; w > back.Max.X-back.Min.X {
 		back.Min.X, back.Max.X = math.Round(sw/2-w/2), math.Round(sw/2+w/2)
 	}
-	armorPlate(back, shapeCut, paintSteel, 46, 30, rl.White)
-	armorHazard(boxAt(sw/2-120, back.Min.Y+14, 240, 9))
-	for _, x := range []float64{back.Min.X + 30, back.Max.X - 30} {
-		armorBolt(x, back.Min.Y+44)
-		armorBolt(x, back.Max.Y-40)
-	}
+	visorPane(back, rl.White)
 	drawCentered(title, faceBold, head, 48, rl.White)
 	sub := screenRect{Min: screenPt{0, title.Max.Y}, Max: screenPt{sw, title.Max.Y + 24}}
 	if a.pause.saved != "" {
-		drawCentered(sub, faceBody, a.pause.saved, 17, armorAmber)
+		drawCentered(sub, faceBody, a.pause.saved, 17, visorWarm)
 	} else {
-		drawCentered(sub, faceBody, line, 17, armorDim)
+		drawCentered(sub, faceBody, line, 17, visorDim)
 	}
 	tip := ""
 	for i, it := range items {
@@ -395,8 +390,8 @@ func (a *App) drawPauseMenu() {
 	if tip != "" {
 		w := measureText(tip, 16)
 		x, y := int32(mouse.X)+20, int32(mouse.Y)+14
-		armorPlate(boxAt(float64(x-12), float64(y-8), float64(w+24), 32), shapeCut, paintDark, 9, 8, rl.White)
-		drawText(tip, x, y, 16, armorText)
+		visorPane(boxAt(float64(x-12), float64(y-8), float64(w+24), 32), rl.White)
+		drawText(tip, x, y, 16, visorText)
 	}
 }
 
@@ -406,12 +401,11 @@ func (a *App) drawSettings(sw, sh float64) {
 	items := settingItems(a.pause.tab, a.quality)
 	l := layoutSettings(sw, sh, len(items))
 	uiPanel(l.panel)
-	accent := armorAmber
+	accent := visorWarm
 	if inMenus {
 		accent = lightCol
 		faceText(faceWide, "Settings", int32(l.panel.Min.X)+setPad+4, int32(l.panel.Min.Y)+16, 24, lightCol)
 	} else {
-		armorHazard(boxAt(l.panel.Max.X-setPad-190, l.panel.Min.Y+24, 180, 9))
 		faceText(faceBold, "SETTINGS", int32(l.panel.Min.X)+setPad+4, int32(l.panel.Min.Y)+15, 28, rl.White)
 	}
 
@@ -456,7 +450,7 @@ func (a *App) drawSettings(sw, sh float64) {
 		}
 		if it.kind == kindKey {
 			if c := conflictText(a.keys, it.action, a.defOrder); c != "" {
-				note, noteCol = c, armorWarn
+				note, noteCol = c, visorWarn
 			}
 		}
 		if note != "" {

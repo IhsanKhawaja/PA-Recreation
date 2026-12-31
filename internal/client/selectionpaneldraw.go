@@ -75,16 +75,37 @@ type iconSet struct {
 	tex   []rl.RenderTexture2D
 }
 
+// holoFS makes a hologram of a unit's picture: ice-blue light, strongest along its
+// rim and its edges.
+const holoFS = `#version 330
+in vec2 fragTexCoord;
+uniform sampler2D texture0;
+out vec4 finalColor;
+vec4 at(vec2 o) { return texture(texture0, fragTexCoord + o / vec2(textureSize(texture0, 0))); }
+float lum(vec4 c) { return dot(c.rgb, vec3(0.3, 0.59, 0.11)) * c.a; }
+void main() {
+    vec4 c = at(vec2(0.0));
+    vec2 x = vec2(1.5, 0.0), y = vec2(0.0, 1.5);
+    float edge = min(1.0, (abs(lum(at(x)) - lum(at(-x))) + abs(lum(at(y)) - lum(at(-y)))) * 1.7);
+    float rim = max(0.0, c.a - (at(2.0 * x).a + at(-2.0 * x).a + at(2.0 * y).a + at(-2.0 * y).a) * 0.25) * 1.8;
+    float v = min(1.0, 0.16 + pow(lum(c), 0.75) * 0.80 + edge * 0.55 + rim);
+    finalColor = vec4(mix(vec3(0.60, 0.86, 0.95), vec3(0.97, 1.0, 1.0), v), c.a * (0.25 + 0.75 * v));
+}
+`
+
 // newIconSet renders every def's icon.
 func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 	s := &iconSet{index: make(map[protocol.DefID]int, len(defs)), tex: make([]rl.RenderTexture2D, len(defs))}
 	frame := iconFrame()
+	holo := rl.LoadShaderFromMemory("", holoFS)
+	model := rl.LoadRenderTexture(iconPx, iconPx)
+	defer rl.UnloadShader(holo)
+	defer rl.UnloadRenderTexture(model)
 	for i, d := range defs {
 		s.index[d.ID] = i
 		m := modelOf(d.ID, d.Chassis)
 		c := iconCamera(m, frame)
-		rt := rl.LoadRenderTexture(iconPx, iconPx)
-		rl.BeginTextureMode(rt)
+		rl.BeginTextureMode(model)
 		rl.ClearBackground(rl.Blank)
 		rl.BeginMode3D(rl.Camera3D{Position: vec(c.pos), Target: vec(c.target), Up: vec(c.up),
 			Fovy: float32(c.fovy), Projection: rl.CameraOrthographic})
@@ -94,6 +115,15 @@ func newIconSet(r *unitRenderer, defs []protocol.DefInfo) *iconSet {
 			r.flush()
 		}
 		rl.EndMode3D()
+		rl.EndTextureMode()
+		rt := rl.LoadRenderTexture(iconPx, iconPx)
+		rl.BeginTextureMode(rt)
+		rl.ClearBackground(rl.Blank)
+		rl.BeginShaderMode(holo)
+		rl.DisableColorBlend()
+		rl.DrawTextureRec(model.Texture, rl.NewRectangle(0, 0, iconPx, -iconPx), rl.Vector2{}, rl.White)
+		rl.EndShaderMode()
+		rl.EnableColorBlend()
 		rl.EndTextureMode()
 		rl.GenTextureMipmaps(&rt.Texture)
 		rl.SetTextureFilter(rt.Texture, rl.FilterTrilinear)
@@ -120,7 +150,7 @@ func (s *iconSet) unload() {
 	}
 }
 
-// drawSelectionPanel draws the middle tray: one well per selected unit type with
+// drawSelectionPanel draws the middle panel: one box per selected unit type with
 // its picture, how many there are and their health, and the help line below. The
 // box under the cursor shows its name and the click bindings.
 func (a *App) drawSelectionPanel() {
@@ -130,7 +160,7 @@ func (a *App) drawSelectionPanel() {
 	}
 	sw, sh := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
 	tray := in.pods[0]
-	armorPlate(tray, shapeTray, paintSteel, 26, 14, backPlate)
+	visorShade(screenRect{Min: screenPt{tray.Min.X, tray.Min.Y + px(8)}, Max: screenPt{tray.Max.X, tray.Max.Y + px(50)}})
 	mouse := mousePt()
 	hover := hitRow(in.selRows, mouse)
 	lit := -1 // whose panel is open, once there is a choice
@@ -147,23 +177,23 @@ func (a *App) drawSelectionPanel() {
 		if i == hover {
 			touch(r)
 		}
-		armorWell(r, i == hover || i == lit)
+		visorPick(r, i == hover, i == lit)
 		size := math.Min(h-px(10), w)
 		left := r.Min.X + px(6)
 		if w < size+px(60) { // the count is over the picture
 			left = r.Min.X + (w-size)/2
 		}
 		if !a.drawTileIcon(g.def.ID, boxAt(left, r.Min.Y+px(2), size, size)) {
-			stamp(faceBody, fitFace(faceBody, g.def.Name, armorSize(17), int32(w)-6), r.Min.X+w/2, r.Min.Y+h/2, 17, armorText, alignMid)
+			stamp(faceBody, fitFace(faceBody, g.def.Name, visorSize(17), int32(w)-6), r.Min.X+w/2, r.Min.Y+h/2, 17, visorText, alignMid)
 		}
 		v := 30.0
 		if h < px(selBoxH) {
 			v = 26
 		}
-		shadowText(faceBold, fmt.Sprint(len(g.ids)), int32(r.Max.X-px(9))-faceWidth(faceBold, fmt.Sprint(len(g.ids)), armorSize(v)), int32(r.Min.Y+px(6)), armorSize(v), rl.White)
-		drawHealthSteps(boxAt(r.Min.X+px(9), r.Max.Y-px(12), w-px(18), px(6)), in.selHealth[i])
+		shadowText(faceBold, fmt.Sprint(len(g.ids)), int32(r.Max.X-px(9))-faceWidth(faceBold, fmt.Sprint(len(g.ids)), visorSize(v)), int32(r.Min.Y+px(6)), visorSize(v), rl.White)
+		drawHealthLine(boxAt(r.Min.X+px(9), r.Max.Y-px(12), w-px(18), px(6)), in.selHealth[i])
 	}
-	stamp(faceBody, in.help, sw/2, sh-px(14), 20, armorDim, alignMid)
+	stamp(faceBody, in.help, sw/2, sh-px(14), 20, visorDim, alignMid)
 	if hover >= 0 && hover < len(in.selGroups) {
 		g := in.selGroups[hover]
 		does := "select only"
@@ -175,17 +205,10 @@ func (a *App) drawSelectionPanel() {
 	}
 }
 
-// drawHealthSteps draws f (0..1) as a row of small lights in r.
-func drawHealthSteps(r screenRect, f float64) {
-	n := max(int((r.Max.X-r.Min.X)/math.Max(px(13), 6)), 4)
-	step := (r.Max.X - r.Min.X) / float64(n)
-	c := healthColor(f)
-	on := rl.NewColor(c.R, c.G, c.B, 255)
-	for i := range n {
-		col := on
-		if float64(i) >= f*float64(n) {
-			col = rl.NewColor(39, 45, 53, 255)
-		}
-		rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X+float64(i)*step), float32(r.Min.Y), float32(step-math.Max(1, 2*hudK)), float32(r.Max.Y-r.Min.Y)), col)
-	}
+// drawHealthLine draws f (0..1) as a line of light at the foot of r.
+func drawHealthLine(r screenRect, f float64) {
+	c, h := healthColor(f), math.Max(px(3), 2)
+	y, w := r.Max.Y-h, r.Max.X-r.Min.X
+	rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X), float32(y), float32(w), float32(h)), rl.Fade(visorIce, 0.25))
+	visorBar(boxAt(r.Min.X, y, w*mathx.Clamp(f, 0, 1), h), rl.NewColor(c.R, c.G, c.B, 255))
 }

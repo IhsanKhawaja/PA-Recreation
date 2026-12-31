@@ -154,7 +154,7 @@ func (a *App) drawReplay() {
 	w := tw + 40 + int32(len(replayRates))*(bw+gap)
 	sw := int32(winW())
 	x, y := sw/2-w/2, int32(px(112))
-	armorPlate(boxAt(float64(x-22), float64(y), float64(w+44), 58), shapeCut, paintDark, 12, 10, rl.White)
+	visorPane(boxAt(float64(x-22), float64(y), float64(w+44), 58), rl.White)
 	drawText(text, x, y+18, size, rl.RayWhite)
 	x += tw + 40
 	for _, r := range replayRates {
@@ -175,7 +175,7 @@ func (a *App) drawReplay() {
 	if off := p.off.Load(); off > 0 {
 		s := offText(off)
 		w := measureText(s, 20)
-		armorPlate(boxAt(float64(sw/2-w/2-22), float64(y+66), float64(w+44), 40), shapeCut, paintDark, 12, 10, rl.White)
-		drawText(s, sw/2-w/2, y+76, 20, rl.NewColor(255, 214, 120, 255))
+		visorNote(boxAt(float64(sw/2-w/2-22), float64(y+66), float64(w+44), 40), rl.White)
+		drawText(s, sw/2-w/2, y+76, 20, visorWarm)
 	}
 }

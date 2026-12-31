@@ -63,9 +63,9 @@ func tipColor(k tipKind) rl.Color {
 	case tipEnergy:
 		return energyHue
 	case tipDim:
-		return armorDim
+		return visorDim
 	}
-	return armorText
+	return visorText
 }
 
 // flushTooltip draws the queued tooltip, clamped to the screen, as large as the
@@ -98,11 +98,10 @@ func (a *App) drawTip() {
 		return
 	}
 	r := a.tipSpot.rect
-	armorPlate(r, shapeCut, paintDark, 12, 14, rl.White)
+	visorPane(r, rl.White)
 	if hasModel {
 		src := rl.NewRectangle(0, 0, float32(model.Width), -float32(model.Height))
 		dst := rl.NewRectangle(float32(r.Min.X)+tipWidth-tipModelPx-tipPad, float32(r.Min.Y)+tipPad, tipModelPx, tipModelPx)
-		armorWell(boxAt(float64(dst.X), float64(dst.Y), tipModelPx, tipModelPx), false)
 		rl.DrawTexturePro(model, src, dst, rl.Vector2{}, 0, rl.White)
 	}
 	x := int32(r.Min.X) + tipPad

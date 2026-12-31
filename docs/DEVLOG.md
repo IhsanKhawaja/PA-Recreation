@@ -2187,7 +2187,15 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Low's first version was 18% slower, so it got plain coats and a simple haze of its own. Marks on every fifth plate looked like a chessboard. And some ships had no color at all, because the plates are drawn by lot: hence the band.
 - **How I steered / corrected the agent:** Ihsan: "the yo and graphics appear still a little toy ish, can you make it seem more realistic? Do quick samples", then "keep the current main menu, for ingame use visor, and the field gear shader / look."
 
-## 2026-12-31 01:00 — Three texts that misled a first-time player
+## 2026-12-31 01:20 — The match screen is a visor
+- **Session/branch:** client/visor-ui (cloud thread)
+- **What was built:** Everything on screen during a match is drawn as if on the inside of a helmet: dark glass that fades out at its edges, thin lines and small light symbols, no metal plates. Resources stand on an arc, units and buildings in the menus are small holograms, the solar system is a round map with the small order buttons beside it, and warnings are lines of text with a colored bar. Pause menu, Settings, tooltips, lessons, the war's panel, victory, defeat and the graphs follow. Every key, button and place is as it was, and the menus before a match keep their light.
+- **What worked:** One dark, soft shade behind every group of words, made once per size and drawn as one quad. A new test measures the text against bright snow. The new panels take as long to draw as the old ones: about 1.4 ms with 1,000 units selected, on a machine without a graphics card.
+- **What went wrong:** The first shades ended in a hard edge that showed on snow. White holograms of white units lost their shape until they got outlines. The lesson's panel covered the landing clock in a small window. And retaking the README's pictures showed a nuke's burn mark as one flat sheet, cut off by the next hill like a cliff; it is laid on the ground in pieces now.
+- **Pictures:** `docs/screenshots/visor-before-after.jpg`, and the README's battle, Colossus, nuke, sea and orbit in the new look.
+- **How I steered / corrected the agent:** Ihsan picked it from three samples: "keep the current main menu, for ingame use visor".
+
+## 2026-12-31 01:30 — Three texts that misled a first-time player
 - **Session/branch:** play/first-evening (cloud thread)
 - **What was built:** Three texts from a playtest in the shoes of somebody who has never played it. The banner that asks where to land now also says how to win: nothing in "Play" said that the enemy commander is the aim, only the war did. The first attack's "Usual (Easy: after 10 min)" reads "Usual (10 min on Easy only)", because it was read as ten minutes for everyone, and Normal comes at 3:47. A player on no team is "No team" in place of "Alone".
 - **What worked:** Playing with nothing but the mouse and the keys, at a beginner's pace, and writing down what was unclear at the moment it was: Easy won at 15:23 with four extractors, Normal lost at 11:04, the war's first match won at 11:52.
