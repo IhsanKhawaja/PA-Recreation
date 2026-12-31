@@ -57,7 +57,7 @@ func TestEffectsFollowQuality(t *testing.T) {
 		t.Errorf("one step up: %d, %v; the copy has %v", level(effParticles), s.Effects, copied.Effects)
 	}
 	row(tabAnimation, "Suspension").activate(&s, 1)
-	if n := row(tabAnimation, "Preset").noteOf(&s); n != "2 changes of yours" {
+	if n := row(tabAnimation, "Preset").noteOf(&s); n != "2 changes" {
 		t.Errorf("the preset says %q", n)
 	}
 	row(tabEffects, "Particles").activate(&s, -1)

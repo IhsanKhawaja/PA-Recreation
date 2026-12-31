@@ -231,7 +231,7 @@ the host's place with the same join code. To try it alone, open two copies of th
 start it again: it plays the match up to where the others are, which takes seconds. Your place is kept for ten minutes and your army stays where it is. The match waits for
 you for up to three minutes, unless one of the others presses **Play on now**. That works for the host as well, and when somebody else has become the host meanwhile.
 
-**Watching:** up to three can look on. Type the match's join code under **Spectate a match** in Multiplayer, before the match or once it has begun, or press **Watch** in the lobby. Whoever watches sees the whole
+**Watching:** up to three can look on. Join with the code like the players and press **Watch** in the lobby; whoever joins once the match has begun watches it. Whoever watches sees the whole
 map and everybody's metal and energy (a click on a player's box goes to that player), can't give orders or pause, and talks only with others who watch. So that nobody can help a player, they are 3 minutes behind the match;
 the host can choose 1 or 5 minutes, no delay, or that nobody watches.
 
@@ -325,6 +325,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
+| `-demo-fab def` | With `-screenshot`: put this def by player 1's commander and select only it, for its build menu, such as `fab_bot_adv`. |
 | `-demo-holograms` | With `-screenshot`: the commander queues 5 energy plants in a row and is shown selected while building the first. |
 | `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency. |
 | `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them. |

@@ -161,7 +161,7 @@ func (u *watchUI) draw(l *netplay.Lobby, host, focused bool) {
 // watchLine is what somebody who watches reads while there is nothing to see yet, or "".
 func watchLine(w netplay.Watched) string {
 	if left := (w.Delay - w.Live + turnsASecond - 1) / turnsASecond; w.Live < w.Delay && left > 0 {
-		return "The match shows in " + minutes(left) + "."
+		return "The match shows in " + minutes(left)
 	}
 	return ""
 }

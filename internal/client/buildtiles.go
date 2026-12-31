@@ -18,22 +18,30 @@ const tileCols = 6
 func tileStep() (w, h, dx, dy float64) { return px(66), px(84), px(66) + px(3), px(84) + px(4) }
 
 // panelWidth is how wide a full row of tiles is, and podWidth the plate it is on.
-func panelWidth() float64 { w, _, dx, _ := tileStep(); return w + (tileCols-1)*dx }
+func panelWidth() float64 { return panelWidthOf(tileCols) }
 
-func podWidth() float64 { return px(14) + panelWidth() + px(22) }
+func podWidth() float64 { return podWidthOf(tileCols) }
+
+// panelWidthOf and podWidthOf are the same for rows of cols tiles.
+func panelWidthOf(cols int) float64 { w, _, dx, _ := tileStep(); return w + float64(cols-1)*dx }
+
+func podWidthOf(cols int) float64 { return px(14) + panelWidthOf(cols) + px(22) }
 
 // tileRects lays out n tiles in a grid growing upward from the bottom-left
 // corner (x, bottom). Index 0 is the top-left tile, so tiles read left to
 // right, top to bottom; the last row may be short.
-func tileRects(n int, x, bottom float64) []screenRect {
+func tileRects(n int, x, bottom float64) []screenRect { return tileGrid(n, tileCols, x, bottom) }
+
+// tileGrid is tileRects with cols tiles in a row.
+func tileGrid(n, cols int, x, bottom float64) []screenRect {
 	if n <= 0 {
 		return nil
 	}
 	w, h, dx, dy := tileStep()
-	top := bottom - h - float64((n-1)/tileCols)*dy
+	top := bottom - h - float64((n-1)/cols)*dy
 	out := make([]screenRect, n)
 	for i := range out {
-		out[i] = boxAt(x+float64(i%tileCols)*dx, top+float64(i/tileCols)*dy, w, h)
+		out[i] = boxAt(x+float64(i%cols)*dx, top+float64(i/cols)*dy, w, h)
 	}
 	return out
 }

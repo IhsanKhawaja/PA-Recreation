@@ -225,17 +225,17 @@ func awayLines(st netplay.Status, watches bool) (lines []string, playOn bool) {
 		if w.Wait == 0 {
 			continue
 		}
-		line := "Waiting for " + w.Name + " to come back. The match goes on in " + minutes(w.Wait) + "."
+		line := "Waiting for " + w.Name + "  " + minutes(w.Wait)
 		if st.Alone && w.Wait <= 1 {
-			line = "Waiting for " + w.Name + " to come back." // for as long as the place is kept
+			line = "Waiting for " + w.Name // for as long as the place is kept
 		}
 		if w.Back {
-			line = fmt.Sprintf("%s is back and catches up: %d%%.", w.Name, w.Done)
+			line = fmt.Sprintf("%s is catching up: %d%%", w.Name, w.Done)
 		}
 		lines = append(lines, line)
 	}
 	if len(lines) > 3 {
-		lines = append(lines[:2], fmt.Sprintf("And %d others.", len(lines)-2))
+		lines = append(lines[:2], fmt.Sprintf("And %d others", len(lines)-2))
 	}
 	return lines, len(lines) > 0 && !watches
 }
@@ -244,7 +244,7 @@ func minutes(seconds int) string { return fmt.Sprintf("%d:%02d", seconds/60, sec
 
 // searchLine is what somebody reads whose connection broke.
 func searchLine(s netplay.Search) string {
-	return "Your connection to the match broke. Looking for it. Your place is kept for " + minutes(int(s.Left.Seconds())) + "."
+	return "Connection lost. Reconnecting  " + minutes(int(s.Left.Seconds()))
 }
 
 // awayNote is what the list of players says about p, "" if they are there.
@@ -265,7 +265,7 @@ func (s *session) awayNote(p protocol.PlayerID) string {
 func leftLine(l netplay.Left) string {
 	why := l.Name + " " + strings.TrimSuffix(l.Why, ".") + "."
 	if l.Away {
-		why += fmt.Sprintf(" Their place is kept for %d minutes.", int(netplay.KeepPlace.Minutes()))
+		why += fmt.Sprintf(" They have %d minutes to come back.", int(netplay.KeepPlace.Minutes()))
 	}
 	return why
 }
@@ -465,18 +465,17 @@ func (a *App) drawLostMatch() menuAction {
 	}
 	sw, sh := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
-	card, yes, no := offerRects(sw, sh)
+	card, yes, no := offerRects(sw, sh, 1)
 	drawMenuPanel(card)
 	x, size := int32(card.X+30*k), max(int32(24*k), 14)
 	faceText(faceWide, "Your match is still on", x, int32(card.Y+30*k), max(int32(28*k), 16), lightCol)
 	left := max(0, int((netplay.KeepPlace - time.Since(t.Seen)).Minutes()))
-	for i, s := range []string{"With " + listed(t.With) + ". The game was closed while you were in it.", fmt.Sprintf("Your place is kept for about %d more minutes.", left+1)} {
-		faceText(faceBody, fitFace(faceBody, s, size, int32(card.W-60*k)), x, int32(card.Y+(78+30*float32(i))*k), size, lightText)
-	}
+	s := fmt.Sprintf("%d min left, with %s", left+1, listed(t.With))
+	faceText(faceBody, fitFace(faceBody, s, size, int32(card.W-60*k)), x, int32(card.Y+76*k), size, lightText)
 	act := maNone
 	for i, b := range []wRect{yes, no} {
 		hot := wHot(b)
-		uiButton(b.screen(), [2]string{"Rejoin match", "Let it go"}[i], max(int32(24*k), 15), keyState{hot: hot, focus: i == 0})
+		uiButton(b.screen(), [2]string{"Rejoin", "Leave it"}[i], max(int32(24*k), 15), keyState{hot: hot, focus: i == 0})
 		if hot && rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
 			act = [2]menuAction{maRejoin, maLetGo}[i]
 		}

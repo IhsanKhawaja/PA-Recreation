@@ -134,7 +134,7 @@ func (a *App) drawCompass() {
 	if hot {
 		rim = rl.White
 		touch(r)
-		a.cornerTip(tipContent{Title: "North up", Desc: "Turns the view so that north is up again. The red end points north. Key: " + northKey(a.keys)}, r)
+		a.cornerTip(tipContent{Title: "North up  (" + northKey(a.keys) + ")"}, r)
 	}
 	fillCircle(c, size, rl.NewColor(8, 12, 19, uint8(215*show)))
 	softRing(c, size-0.5, max(float32(1.6*hudK), 1.1), rl.Fade(rim, show*0.9))

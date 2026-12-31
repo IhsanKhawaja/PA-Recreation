@@ -53,7 +53,7 @@ func (m *savedMatch) canGoOn() bool {
 	return !m.Over && !m.old && len(m.Players) == 0 && m.Slots[0] == SlotYou
 }
 
-var errOtherVersion = errors.New("this match is from another version of the game and can't go on here. You can still watch it")
+var errOtherVersion = errors.New("another version of the game saved this match: you can only watch it")
 
 // catchUp plays a match up to where it was left, on another core.
 type catchUp struct {
@@ -139,9 +139,9 @@ func clockText(ticks uint64) string { return fmt.Sprintf("%d:%02d", ticks/1200, 
 // tick off, or never was: 1.
 func offText(off uint64) string {
 	if off <= sumEvery {
-		return "This match is from another version of the game: it can go differently here"
+		return "Saved with another version: it can go differently here"
 	}
-	return "Since about " + clockText(off-sumEvery) + " this goes differently than it did"
+	return "Differs from the match since " + clockText(off-sumEvery)
 }
 
 // replayBarH is how high the bar is: the clock and the speeds, and the line to jump on.
@@ -159,7 +159,7 @@ func (a *App) drawReplay() {
 		text = fmt.Sprintf("PAUSED   %s of %s", clockText(min(a.curr.Tick, p.total)), clockText(p.total))
 	}
 	if p.over(a.curr.Tick) && !a.curr.GameOver {
-		text = "It was left here, after " + clockText(p.total)
+		text = "Left after " + clockText(p.total)
 	}
 	if jumping != nil {
 		text = fmt.Sprintf("Going to %s of %s", clockText(jumping.to), clockText(p.total))

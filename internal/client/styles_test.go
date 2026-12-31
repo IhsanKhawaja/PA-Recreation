@@ -115,7 +115,7 @@ func TestStylesTravel(t *testing.T) {
 func TestSetupSuggestsAnOpponent(t *testing.T) {
 	a := &App{cfg: Config{SettingsPath: t.TempDir() + "/settings.json"}}
 	a.menu.setup = defaultSetup()
-	if a.greet(); a.menu.tip == "" || a.menu.setup.Levels[1] != easyLevel {
+	if a.greet(); a.menu.setup.Levels[1] != easyLevel {
 		t.Fatal("no suggestion")
 	}
 	a.menu.setup.Levels[1] = 2
@@ -138,16 +138,15 @@ func TestSetupSuggestsAnOpponent(t *testing.T) {
 		name  string
 		saved []savedMatch
 		level uint8
-		tip   bool
 	}{
-		{"lost to Easy", []savedMatch{match(easyLevel, false), match(0, true)}, easyLevel, false},
-		{"beat Easy", []savedMatch{match(easyLevel, true)}, easyLevel, false},
-		{"lost to Normal", []savedMatch{match(0, false)}, 0, false},
-		{"beat Hard", []savedMatch{match(2, true)}, 2, false},
-		{"only watched and played with others", []savedMatch{watched, online}, easyLevel, false},
+		{"lost to Easy", []savedMatch{match(easyLevel, false), match(0, true)}, easyLevel},
+		{"beat Easy", []savedMatch{match(easyLevel, true)}, easyLevel},
+		{"lost to Normal", []savedMatch{match(0, false)}, 0},
+		{"beat Hard", []savedMatch{match(2, true)}, 2},
+		{"only watched and played with others", []savedMatch{watched, online}, easyLevel},
 	} {
-		if level, tip := nextOpponent(c.saved); level != c.level || (tip != "") != c.tip {
-			t.Errorf("%s: %s, %q", c.name, aiLevels[level].name, tip)
+		if level := nextOpponent(c.saved); level != c.level {
+			t.Errorf("%s: %s", c.name, aiLevels[level].name)
 		}
 	}
 }

@@ -25,7 +25,7 @@ func TestWatchChoices(t *testing.T) {
 }
 
 func TestWatchLine(t *testing.T) {
-	for live, want := range map[int]string{0: "The match shows in 3:00.", 1: "The match shows in 3:00.", 3580: "The match shows in 0:01.", 3600: "", 9000: ""} {
+	for live, want := range map[int]string{0: "The match shows in 3:00", 1: "The match shows in 3:00", 3580: "The match shows in 0:01", 3600: "", 9000: ""} {
 		if got := watchLine(netplay.Watched{Delay: 3600, Live: live}); got != want {
 			t.Errorf("at %d: %q, want %q", live, got, want)
 		}

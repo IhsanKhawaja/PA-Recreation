@@ -29,7 +29,7 @@ func TestTakeApartOrder(t *testing.T) {
 	if !ok || len(cmd.Units) != 1 || cmd.Units[0] != 1 || cmd.Target != 2 || !cmd.Append || cmd.Kind != protocol.CmdReclaim {
 		t.Errorf("%+v", cmd)
 	}
-	if h := takeHint(&units[2], cat); !strings.Contains(h, "your") || !strings.Contains(h, "200 metal") {
+	if h := takeHint(&units[2], cat); !strings.Contains(h, "Energy Plant") || !strings.Contains(h, "200 metal") {
 		t.Error(h)
 	}
 }

@@ -78,7 +78,7 @@ func (a *App) tempoKey(k int32, acts []Action) bool {
 	}
 	if a.net != nil {
 		m := &a.marks
-		m.note, m.bad, m.end = "Others are playing too: "+keyName(a.keys.Key(ActMenu))+", then Pause Match", true, rl.GetTime()+markNoteLife
+		m.note, m.bad, m.end = "Pause in the menu ("+keyName(a.keys.Key(ActMenu))+")", true, rl.GetTime()+markNoteLife
 		return true
 	}
 	a.play(sfxClick, 1)
@@ -100,11 +100,11 @@ func (a *App) tempoKey(k int32, acts []Action) bool {
 }
 
 // tempoText is the bar's text.
-func tempoText(held bool, key string) string {
+func tempoText(held bool) string {
 	if !held {
 		return "Speed"
 	}
-	return "PAUSED   You can still give orders.   " + key + " : go on"
+	return "PAUSED"
 }
 
 const tempoBarY, tempoBarH = 112, 58 // as the bar of a match being watched
@@ -117,7 +117,7 @@ func (a *App) layoutTempo() {
 		return
 	}
 	bw, gap, size := px(66), px(9), visorSize(27)
-	tw := float64(measureText(tempoText(t.held, keyName(a.keys.Key(ActHoldMatch))), size))
+	tw := float64(measureText(tempoText(t.held), size))
 	w := tw + px(33) + float64(len(tempos))*(bw+gap)
 	x, y := float64(rl.GetScreenWidth())/2-w/2, px(tempoBarY*1.5)
 	t.bar = boxAt(x-px(27), y, w+px(45), px(tempoBarH*1.2))
@@ -146,7 +146,7 @@ func (a *App) drawTempo() {
 	}
 	visorPane(t.bar, rl.White)
 	size := visorSize(27)
-	text := tempoText(t.held, keyName(a.keys.Key(ActHoldMatch)))
+	text := tempoText(t.held)
 	col := visorText
 	if t.held {
 		col = visorWarm

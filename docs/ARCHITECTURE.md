@@ -1333,6 +1333,8 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   picture of one kind after the other (`inputState.kind`) and opens its build menu or factory panel, as StarCraft's subgroups; orders still go to all. The panel counts as UI for
   clicks (no box select or orders through it).
 - **Build menu** (bottom-left, U2): shown whenever the selection holds a builder, hidden otherwise.
+  Its tiles are in three groups, Factories, Defense and Utility (`buildgroups.go`, `groupOf` by what a building does), the advanced ones last in each
+  and in a darker blue (`advancedBlue`). A menu of one row has no groups; one of more than 24 tiles has eight in a row where the window has room.
   With two or more builder types it has a tab strip. The type shown is `inputState.kind`
   and falls back to the first tab when that type leaves the selection. A build order goes to every
   selected builder that can build it (`buildersOf`), whichever tab shows. Factories are not builders here: they keep the factory
@@ -1662,8 +1664,8 @@ never waits for them, and passes what they write only to other watchers. They ca
 - **Behind the match.** A watcher sees everything, so the host holds the turns back (`Host.shown`): one goes to a watcher only when the match is `Delay` turns further, 3,600 (three minutes) by default. It isn't the
   watcher's screen that waits, so a changed copy of the game sees no more. It is counted in turns: a pause brings nobody nearer. What is said and who has left carries its turn (`Say.Tick`, `Left.Tick`), goes out with it and shows with it.
   `Seats` and `Delay` are in the lobby and in `Start`, so the next host does the same. The players' computers have all turns, as for the fog: one of them who cheats could pass them on.
-- **Coming later.** `hello.Watch` with the join code (or address) also works once the match has begun: `Host.seat` gives a place, and the turns since the start come as for somebody who comes back. The listener stays open for it, also in a match alone against
-  the computer. Whoever is there goes before a watcher who has lost the connection. The players read who watches.
+- **Coming later.** Whoever joins once the match has begun, with the join code or address, watches it: `Host.seat` gives a place, or says why there is none, and the turns since the start come as for somebody who comes back. The listener stays open for it, also in a match alone against
+  the computer. Whoever is there goes before a watcher who has lost the connection. The players read who watches. Whoever has lost their own place in that match gets that one instead, however they typed where it is (`ticket.at`, `ticket.in` in `client/rejoin.go`).
 - **The end.** Once the match is decided (`Client.Beaten`) there is nothing left to tell, and the players leave. So the watchers get all the rest at once and `msgLive` says so; `Client.Waiting` gives it out turn by turn, at the
   match's speed. When the last person leaves, or the one whose leaving decides it (`ends`), the host adds the surrender and five seconds more, for the watchers only (`Host.lastTurns`).
 - **The host decides** in the lobby: not allowed, no delay, 1, 3 or 5 minutes (`watchChoices`).

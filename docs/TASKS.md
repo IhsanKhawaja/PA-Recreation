@@ -806,7 +806,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-4): a match between real homes, with the host leaving.
   - [x] **NET-5: coming back to a match, and watching one** 🔒👁 (network version 46). A broken connection, a crash or a computer that was asleep keeps its place for ten minutes; the match waits up to three. Up to three watchers from the lobby (docs/ARCHITECTURE.md, "Coming back", "Watching").
     - [ ] Follow-up (NET-5): the new host's address for those who joined by address, and the same code for a new host at a meeting point.
-    - [x] 🔒👁 **Spectate a match, some minutes behind** (network version 47): a place of its own in Multiplayer, also for matches that have begun; the host holds the turns back for 3 minutes, or as long as they choose, or lets nobody watch.
+    - [x] 🔒👁 **Spectate a match, some minutes behind** (network version 47): by the lobby's **Watch**, or by joining a match that has begun; the host holds the turns back for 3 minutes, or as long as they choose, or lets nobody watch.
       - [ ] Follow-up: showing only what one player sees; a list of matches to watch (it needs a server, or public notes about them).
     - [ ] Follow-up (NET-5): between real homes: a router that restarts, a laptop that sleeps.
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
@@ -1010,3 +1010,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Anti-air that hits** (`sim/homing.go`): missiles home in on aircraft and flak bursts beside them, as in Titans. `simbench -antiair` measures it.
     - [ ] Follow-up: the Sentinel's gun and its anti-air are one weapon; Titans' has a gun, torpedoes and a missile rack. `Def` has room for two weapons that work by themselves.
     - [ ] Follow-up: the Ballista's and the Tempest's big missiles still fly straight.
+  - [x] 👁 **Build menu in groups** (`client/buildgroups.go`): Factories, Defense and Utility as in Titans, advanced buildings in a darker blue, shorter tooltips. Approved Dec 31.
+- **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
+  - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).

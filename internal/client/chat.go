@@ -140,9 +140,9 @@ func (a *App) drawChat(sw, y int32) {
 	x := sw/2 - w/2
 	visorPane(boxAt(float64(x-14), float64(y), w+28, 64), rl.White)
 	drawText(to, x+4, y+22, 20, visorWarm)
-	hint := "Enter sends, Esc takes it back"
+	hint := ""
 	if hasAllies(&a.curr) && !watching {
-		hint = "Tab: allies or everybody"
+		hint = "Tab: allies / everybody"
 	}
 	if c.text != "" {
 		hint = ""

@@ -67,7 +67,7 @@ func (l *lessonList) update(in wInput) (row int, back bool) {
 // layout places the list on a sw × sh screen.
 func (l *lessonList) layout(sw, sh int32) (panel wRect) {
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
-	w, h, gap, pad := 1180*k, 94*k, 10*k, 26*k
+	w, h, gap, pad := 860*k, 70*k, 10*k, 26*k
 	panel = wRect{float32(sw)/2 - w/2, float32(sh)/5 + 84*k, w, 2*pad + float32(len(lessons))*(h+gap) - gap}
 	l.rows = l.rows[:0]
 	for i := range lessons {
@@ -108,16 +108,12 @@ func (a *App) drawLessons(sw, sh int32) {
 			softRing(c, 22*k, 1.6, rl.Fade(lightCol, edge))
 			textMid(faceWide, fmt.Sprint(i+1), int32(c.X), int32(mid)-int32(22*k)*47/100, max(int32(22*k), 12), lightText)
 		}
-		x, big, small := int32(r.X+100*k), max(int32(27*k), 15), max(int32(23*k), 14)
-		faceText(faceWide, lessons[i].title, x, int32(mid-30*k), big, lightText)
-		faceText(faceBody, lessons[i].about, x, int32(mid+9*k), small, lightDim)
-		note, col := fmt.Sprintf("About %d min", lessons[i].minutes), lightDim
-		if lessons[i].minutes == 1 {
-			note = "About a minute"
-		}
+		big, small := max(int32(27*k), 15), max(int32(23*k), 14)
+		faceText(faceWide, lessons[i].title, int32(r.X+100*k), int32(mid)-big*47/100, big, lightText)
+		note, col := fmt.Sprintf("%d min", lessons[i].minutes), lightDim
 		if run := a.tut.run; run != nil && run.n == i {
 			at, of := run.place()
-			note, col = fmt.Sprintf("Go on: step %d of %d", at, of), lightCol
+			note, col = fmt.Sprintf("Step %d of %d", at, of), lightCol
 		}
 		textRight(faceBody, note, int32(r.X+r.W-26*k), int32(mid)-small*47/100, small, col)
 	}
@@ -147,10 +143,10 @@ func (a *App) answerOffer() {
 	}
 }
 
-// offerRects are the card and its two buttons.
-func offerRects(sw, sh float32) (card, yes, no wRect) {
+// offerRects are the card and its two buttons, with room for lines of text under its title.
+func offerRects(sw, sh float32, lines int) (card, yes, no wRect) {
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
-	w, h := 600*k, 232*k
+	w, h := 600*k, (172+32*float32(lines))*k
 	card = wRect{sw - w - 56*k, sh - h - 88*k, w, h}
 	bw, bh := (w-3*30*k)/2, 58*k
 	yes = wRect{card.X + 30*k, card.Y + h - bh - 28*k, bw, bh}
@@ -166,27 +162,39 @@ func (a *App) drawOffer() menuAction {
 	}
 	sw, sh := float32(rl.GetScreenWidth()), float32(rl.GetScreenHeight())
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
-	card, yes, no := offerRects(sw, sh)
+	card, yes, no := offerRects(sw, sh, 0)
 	drawMenuPanel(card)
-	x := int32(card.X + 30*k)
-	faceText(faceWide, "New here?", x, int32(card.Y+30*k), max(int32(28*k), 16), lightCol)
-	size := max(int32(24*k), 14)
-	faceText(faceBody, "The tutorial takes you from the camera to your first", x, int32(card.Y+78*k), size, lightText)
-	faceText(faceBody, "win, in six short lessons. You can leave at any time.", x, int32(card.Y+108*k), size, lightText)
+	faceText(faceWide, "New here?", int32(card.X+30*k), int32(card.Y+30*k), max(int32(28*k), 16), lightCol)
 	pressed := rl.IsMouseButtonPressed(rl.MouseButtonLeft)
 	act := maNone
 	for i, b := range []wRect{yes, no} {
 		hot := wHot(b)
-		uiButton(b.screen(), [2]string{"Start", "Not now"}[i], max(int32(24*k), 15), keyState{hot: hot, focus: i == 0})
+		uiButton(b.screen(), [2]string{"Tutorial", "Not now"}[i], max(int32(24*k), 15), keyState{hot: hot, focus: i == 0})
 		if hot && pressed {
 			act = [2]menuAction{maLesson, maNoOffer}[i]
 		}
 	}
-	if rl.IsKeyPressed(rl.KeyEnter) && a.menu.focus.Cur < 0 { // Start is lit, unless the keyboard is on an entry
+	if rl.IsKeyPressed(rl.KeyEnter) && a.menu.focus.Cur < 0 { // Tutorial is lit, unless the keyboard is on an entry
 		act = maLesson
 	}
 	if act == maLesson {
 		a.menu.lesson = 0
 	}
 	return act
+}
+
+// demoLists opens one of these screens for a screenshot (Config.DemoMenu): "tutorial" (the
+// lessons), "saves" (the saved matches), "main-new" (the main menu with the offer) or
+// "lesson" (the second lesson).
+func (a *App) demoLists(demo string) {
+	switch demo {
+	case "tutorial":
+		a.openLessons()
+	case "saves":
+		a.openSaves()
+	case "main-new":
+		a.settings.Tutorial.Offer = true
+	case "lesson":
+		a.menu.action, a.menu.lesson = maLesson, 1
+	}
 }

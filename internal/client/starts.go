@@ -3,7 +3,6 @@ package client
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -18,13 +17,13 @@ import (
 // the match's Land says how the computers do.
 
 // landChoice is one way for the computers to choose.
-type landChoice struct{ name, hint string }
+type landChoice struct{ name string }
 
 // landChoices are in the order of ai.LandPolicy (TestLandChoices in cmd/game compares them).
 var landChoices = []landChoice{
-	{"anywhere", "The computers choose any of the marked planets, those on your team the same as you."},
-	{"with people", "The computers land on a planet that a person has chosen."},
-	{"away from people", "The computers land on a planet that no person has chosen, where there is one."},
+	{"anywhere"},
+	{"with people"},
+	{"away from people"},
 }
 
 // NumLandChoices is how many there are.
@@ -85,31 +84,14 @@ func (st *GameSetup) flipStart(n int) (why string) {
 	case s == nil || n < 1 || n > s.Bodies():
 		return ""
 	case !leavesPlanets(st.Limit):
-		return "Nothing leaves a planet in this match, so everybody starts on planet 1."
+		return "With these units everybody starts on planet 1"
 	case n == 1:
-		return "Planet 1 has a place for everybody, so players can always start there."
+		return "Players can always start on planet 1"
 	case s.Body(n).Kind.Gas():
-		return "Nobody can start on a gas giant: nothing can land there."
+		return "Nothing can land on a gas giant"
 	}
 	st.Starts ^= 1 << (n - 1)
 	return ""
-}
-
-// startsText says on the map where players can start. The green rings say which exactly.
-func startsText(s *planetspec.System) string {
-	var on []string
-	for n := 1; n <= s.Bodies(); n++ {
-		if s.CanStart(n) {
-			on = append(on, fmt.Sprint(n))
-		}
-	}
-	switch last := len(on) - 1; {
-	case last > 3: // there is no room for more beside the button
-		return fmt.Sprintf("Start on any of %d planets", len(on))
-	case last > 0:
-		return "Start on " + strings.Join(on[:last], ", ") + " or " + on[last]
-	}
-	return "Everybody starts on 1"
 }
 
 // mapSays is the line for what is under the mouse on the map, "" for nothing.
@@ -119,13 +101,13 @@ func mapSays(s *planetspec.System, n int) string {
 	}
 	switch b := s.Body(n); {
 	case n == 1:
-		return "Planet 1 has a place for everybody."
+		return "" // everybody can start there
 	case b.Kind.Gas():
-		return "A gas giant: nobody can start there."
+		return "Nothing can land on a gas giant"
 	case !s.CanStart(n):
-		return fmt.Sprintf("Click to let players start on %d too: room for %s.", n, upTo(b.Room()))
+		return fmt.Sprintf("Let %s start on planet %d", upTo(b.Room()), n)
 	default:
-		return fmt.Sprintf("Players can start on %d, up to %s. Click to change that.", n, upTo(b.Room()))
+		return fmt.Sprintf("No starts on planet %d", n)
 	}
 }
 
@@ -178,9 +160,7 @@ func (u *setupUI) updateStarts(st *GameSetup, in wInput) {
 		u.focus.Cur = suLand
 		st.Land = uint8((int(st.Land) + 1) % len(landChoices))
 	}
-	if u.has(st, suLand) && (u.focus.Cur == suLand || u.land.R.contains(in.MouseX, in.MouseY)) {
-		u.says = landChoices[st.Land].hint
-	} else if u.says == "" && u.focus.Cur == suStarts {
+	if u.says == "" && u.focus.Cur == suStarts {
 		u.says = mapSays(s, u.mapAt)
 	}
 	if u.why != "" {
@@ -203,17 +183,12 @@ func (u *setupUI) drawStartsMap(r wRect, s *planetspec.System, st *GameSetup, fi
 		softRing(b.at, max(b.r, 3)+8, 1.5, rl.White)
 	}
 	drawText(s.Home.Name, int32(r.X)+12, int32(r.Y)+9, cardPx, lightText)
-	x, y := int32(r.X)+2, int32(r.Y+r.H)+10
-	drawText(startsText(s), x, y, 16, startMark)
 	if s.Starts() < 2 {
-		if !fixed && s.Bodies() > 1 {
-			drawText("Click a planet to start there too", x+measureText(startsText(s), 16)+14, y, 16, lightDim)
-		}
 		return
 	}
 	text := "Computers: " + landChoices[st.Land].name
 	if fixed {
-		drawText(text, int32(r.X+r.W)-2-measureText(text, 16), y, 16, lightDim)
+		drawText(text, int32(r.X+r.W)-12-measureText(text, 16), int32(r.Y)+11, 16, lightDim)
 		return
 	}
 	if !u.has(st, suLand) {

@@ -59,12 +59,11 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 			if total <= 0 {
 				total = d.Cost.Energy
 			}
-			add(tipDim, "Build time: %.0fs at build rate %.0f", total/builderRate, builderRate)
+			add(tipDim, "Build time: %.0fs", total/builderRate)
 		}
 	}
 	if d.EnergyPerMetal > 0 { // E2: builders and factories pay for energy, not items
-		add(tipEnergy, "Drains %s energy per metal built (%s energy/s at full rate)",
-			num(d.EnergyPerMetal), num(float64(d.EnergyPerMetal*d.BuildRate)))
+		add(tipEnergy, "Uses %s energy/s while building", num(d.EnergyPerMetal*d.BuildRate))
 	}
 	if p := d.Production; p.Metal > 0 || p.Energy > 0 {
 		if p.Metal > 0 {
@@ -144,9 +143,9 @@ func tooltipFor(d protocol.DefInfo, builderRate float64) tipContent {
 		add(tipPlain, "Radar range %s", num(d.RadarRadius))
 	}
 	if d.Teleporter {
-		add(tipEnergy, "Uses %s energy/s while linked, closed when energy runs short", num(d.EnergyUse))
+		add(tipEnergy, "Uses %s energy/s while linked", num(d.EnergyUse))
 	} else if d.EnergyUse > 0 {
-		add(tipEnergy, "Uses %s energy/s, off when energy runs short", num(d.EnergyUse))
+		add(tipEnergy, "Uses %s energy/s, off without it", num(d.EnergyUse))
 	}
 	if d.BuildRate > 0 {
 		add(tipPlain, "Build rate %s/s", num(d.BuildRate))

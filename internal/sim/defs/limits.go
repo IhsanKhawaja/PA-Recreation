@@ -20,15 +20,15 @@ type Limit struct {
 
 // Limits are the choices; 0 is the usual match.
 var Limits = []Limit{
-	{"All units", "Everything can be built.", func(*Def) bool { return false }},
-	{"No titans", "Nobody can build titans, or the Worldbreaker that destroys a planet.", titanWork},
-	{"No missiles", "Nobody can build nuclear missiles, or launchers that stop them.", missileWork},
-	{"Conventional", "Nobody can build titans or nuclear missiles.", func(d *Def) bool { return titanWork(d) || missileWork(d) }},
-	{"No orbit", "Nothing leaves the first planet: no satellites, landers or teleporters.", orbitWork},
-	{"Basic units", "No advanced fabricators or factories, so no titans or missiles either.", func(d *Def) bool {
+	{"All units", "", func(*Def) bool { return false }},
+	{"No titans", "Nor the Worldbreaker", titanWork},
+	{"No missiles", "Nor launchers that stop them", missileWork},
+	{"Conventional", "No titans or nuclear missiles", func(d *Def) bool { return titanWork(d) || missileWork(d) }},
+	{"No orbit", "No satellites, landers or teleporters", orbitWork},
+	{"Basic units", "No advanced buildings, titans or missiles", func(d *Def) bool {
 		return titanWork(d) || missileWork(d) || d.Advanced
 	}},
-	{"Land and sea", "No aircraft, and nothing in orbit.", func(d *Def) bool { return orbitWork(d) || makes(d, protocol.LayerAir) }},
+	{"Land and sea", "No aircraft, nothing in orbit", func(d *Def) bool { return orbitWork(d) || makes(d, protocol.LayerAir) }},
 }
 
 func titanWork(d *Def) bool   { return d.Becomes != "" || d.Breaks > 0 }

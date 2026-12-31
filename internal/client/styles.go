@@ -15,7 +15,7 @@ type aiStyle struct {
 const styleAny = 255
 
 var aiStyles = []aiStyle{
-	{"Balanced", "A bit of everything", 0},
+	{"Balanced", "", 0},
 	{"Rusher", "Small groups, early and often", 1},
 	{"Builder", "Digs in, then comes with a big army", 2},
 	{"Flyer", "Bombers from an early airfield", 3},
@@ -26,7 +26,7 @@ var aiStyles = []aiStyle{
 	{"Bomber strike", "Saves up bombers for one blow", 8},
 	{"Tower creep", "Laser towers, step by step", 9},
 	{"Expander", "Metal first, fights late", 10},
-	{"Random", "One of these, you find out which", styleAny},
+	{"Random", "", styleAny},
 }
 
 // attackChoice is one choice of when the computers may first attack.
@@ -36,7 +36,7 @@ type attackChoice struct {
 }
 
 var attackChoices = []attackChoice{
-	{"When it is ready", 0},
+	{"Any time", 0},
 	{"After 5 minutes", 5},
 	{"After 10 minutes", 10},
 	{"After 15 minutes", 15},
@@ -97,23 +97,18 @@ func (a *App) greet() {
 		return
 	}
 	a.menu.greeted = true
-	a.menu.setup.Levels[1], a.menu.tip = nextOpponent(savedMatches(a.matchesDir()))
-	a.menu.tipLevel = a.menu.setup.Levels[1]
+	a.menu.setup.Levels[1] = nextOpponent(savedMatches(a.matchesDir()))
 }
 
-// nextOpponent is the level to suggest after these matches, the newest first, and what to
-// say about it.
-func nextOpponent(played []savedMatch) (level uint8, tip string) {
+// nextOpponent is the level to suggest after these matches, the newest first.
+func nextOpponent(played []savedMatch) uint8 {
 	for _, m := range played {
 		if len(m.Players) > 0 || m.Slots[0] != SlotYou || m.Slots[1] != SlotAI {
 			continue
 		}
 		if st, err := decodeMatch(m.Match); err == nil && st.War == nil {
-			return st.Levels[1], ""
+			return st.Levels[1]
 		}
 	}
-	if len(played) > 0 {
-		return easyLevel, ""
-	}
-	return easyLevel, "Your first match? Easy builds slowly and leaves you time. For more metal and energy, raise your Income."
+	return easyLevel
 }
