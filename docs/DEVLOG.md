@@ -2390,7 +2390,7 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Changed on purpose:** a right click on an own unit with only a factory selected used to set the rally point under it. Now new units follow it, as in Titans and StarCraft II, and a line at the cursor says so before the click.
 - **What went wrong:** a stop added to a route while the units were already on their way came in at the wrong place. Each stop has its number now.
 - **Not known:** how the lines read with many factories selected.
-- **Pictures:** `-demo-stage factory-orders` and `patrol-route`
+- **Pictures:** `docs/screenshots/factory-orders.jpg`, `patrol-route.jpg` (`-demo-stage factory-orders`, `patrol-route`)
 - **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
 ## 2026-12-31 06:50 — Units find the streets between buildings
 - **Session/branch:** fix/pathfinding-streets (cloud thread)
@@ -2418,3 +2418,36 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** all of it is so there. Builders on patrol and units that heal by themselves still look after own things only.
 - **Not known:** how it feels with two people on a team.
 - **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
+## 2026-12-31 13:00 — Extractors on all the metal in a circle
+- **Session/branch:** client/area-extractors (cloud thread)
+- **What was built:** With an extractor picked, a drag draws a circle around the press, and letting go orders one on every free metal spot inside, the nearest to the builder first. Past the planet's edge it is every spot of the planet, up to 100. Spots with something on them, under water or already in the queue are left out. Until now a drag took only the spots along a line.
+- **Titans:** the same drag, whole planet included. Its builders share the spots among them; ours go together from one to the next, as with every line of buildings.
+- **Not known:** whether anybody misses the line. A small drag still turns the building.
+- **Pictures:** `docs/screenshots/extractor-area.jpg` (`-demo-stage extractor-area`)
+## 2026-12-31 07:15 — Cheaper panels, daylight at the start, markers in sight
+- **Session/branch:** client/cheaper-panels (cloud thread)
+- **What was built:** (1) The panels of a match are collected in Go and sent to the graphics card in one piece instead of corner by corner (`panelbatch.go`). (2) Every match begins in daylight: the night side is as bright as the day for three minutes, then night falls there until minute 6. (3) The arrows to other planets stay clear of the gauges, the player list and every panel.
+- **Why the panels were slow:** thin lines and letters. The rim of the small map alone took about 2,500 calls from Go into raylib in every frame.
+- **Numbers:** the processor's work for the panels fell from 0.42 to 0.07 ms a frame on this machine (commander and 20 titans selected, build menu open, alerts up; health bars and icons not counted). With the drawing calls in software, 1.48 → 1.03 ms.
+- **Same picture:** 18 screens of a match (build menus, tooltips, 40 selected units, graphs, pause, the war, 960x600 to 1920x1200) drawn both ways in one frame over a striped background: not one pixel differs.
+- **Daylight:** in 300 new matches with 2, 4 and 8 players the first player stood in the dark in 144, and somebody did in 284. No turn of the planet helps everybody, since two starts are almost opposite each other, and turning it would have needed a new network version. So it is the light, by the match's clock, the same for everybody. Eight starts compared, on jungle, desert, ice, lava and metal: the dark ones come out as bright as those in the sun, and those in the sun haven't changed.
+- **Markers:** the arrow fit between the metal and the energy gauge, behind their shade. A test goes around all 360 degrees at seven window sizes and three panel sizes.
+- **What went wrong:** comparing screenshots of two runs said nothing, because the computers think beside the frame and no two runs are alike. Hence both ways in one frame. The timing of whole frames is no use here either: without a graphics card a frame takes 400 ms.
+- **Titans:** nothing found that says it lights a dark start; there it can be night too. The three minutes are our guess (ASKS.md).
+- **Not known:** the speed on the Mac (commands in `docs/measure/MEASURE.md`), and how nightfall feels to a person. On the dark side things throw no shadow in these first minutes.
+- **Pictures:** `docs/screenshots/daylight-near-before-after.jpg`, `marker-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."
+
+## 2026-12-31 07:30 — Anti-air that hits
+- **Session/branch:** sim/anti-air (cloud thread, overnight)
+- **What was built:** Missiles against aircraft turn after their target, at Titans' own speeds and turn rates: AA Turret, Skyhook, Needler, the commander's and, at aircraft only, the Sentinel's. The Flak Cannon's shell follows its target and bursts at it, the Thresher's bursts beside a target it misses. The Tempest has Titans' anti-air rack as its second weapon. Fighters were hitting already and are the same. AA Turrets are seen to fire missiles, and flak leaves black clouds. Network version 39.
+- **Homing or flak:** Ihsan left it open. Titans has both, so each weapon got what it has there (palobby.com lists "Seeking" for all these missiles, a beam with splash for the Flak Cannon and shells with a splash of 80 for the Thresher).
+- **What was wrong:** `simbench -antiair` measures how much of a weapon's fire arrives. Aiming ahead is fine as long as a bomber flies straight (92 to 100%), but of missiles at one that weaves 3 to 8% hit, and about 40% at one on its bombing passes, which turn all the time.
+- **Numbers:** AA Turret, weaving 6 → 67%, bombing 38 → 88%; Skyhook 6 → 70% and 40 → 91%; Needler 8 → 83%, 51 → 86%; commander 32 → 90%, 46 → 98%; Flak Cannon 39 → 94%, 56 → 98%; Thresher 3 → 50%, 44 → 75%; Sentinel 0 → 71%, 36 → 52%. Twenty Anvils against a quarter of their metal, flying as far apart as they do since the change before this one: of the bombers fell, in Skyhooks 56 → 100%, Threshers 91 → 100%, Flak Cannons 85 → 96%, Needlers 25 → 48%, Sentinels 30 → 65%, Tempests 5 → 61%. AA Turrets killed them all before as well, and lose 18% of their own now instead of 43%.
+- **Balance:** 80 matches between two Balanced computers all end within 60 minutes, as on main: mean 17.8 minutes (main 18.3), longest 38 (48.6). Styles against each other: on one seed all of them, 20 matches each, between 30% (Swarm) and 80% (Expander), on main between 25 and 75. The two that live off bombers on three seeds, 64 matches each: Bomber strike 39 → 33%, Flyer 50 → 44%, and 45 → 40% in 40 more against Balanced. The Bomber strike's first strike has 38 bombers now instead of 30: with 30 it won 25%, with 38 31% (before aircraft flew farther apart).
+- **One match without an end:** Flyer against Balanced on seed 21 was still an even fight after an hour. It is the only one of some 310 on this branch.
+- **Speed:** 250 bombers over 250 anti-air units, up to 675 shots in the air: 2.7 ms a tick, 2.4 before.
+- **What went wrong:** a test of the Turtle asked for four walls after twelve minutes on seed 5, and got two. On main 3 of 12 seeds have two as well; the test plays seed 1 now. The missiles left their guns 6 to 10 degrees off at first, along the curve that other shots take; `TestGunsPointWhereTheyShoot` found it.
+- **Not known:** how it feels to a person, and the frame rate on the Mac. Our bombers turn a full circle a second, those of Titans take over three (110 degrees a second).
+- **Clip:** `game -demo-stage airraid`; picture: `docs/screenshots/anti-air.jpg`
+- **How I steered / corrected the agent:** Ihsan: "anti air feels really weak since we added prediction to all units. either make anti air have slight homing or flak so it can better deal with bombers."

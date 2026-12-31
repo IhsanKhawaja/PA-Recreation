@@ -148,7 +148,7 @@ func (a *App) drawMenuMap(d disc) {
 		}
 		return img
 	})
-	rl.DrawTexturePro(shade, rl.NewRectangle(0, 0, float32(w), float32(h)), full, rl.Vector2{}, 0, rl.White)
+	drawPicture(shade, rl.NewRectangle(0, 0, float32(w), float32(h)), full, rl.White)
 	m := &a.menu.planetMap
 	m.build(td, a.focus)
 	rl.BeginBlendMode(rl.BlendAdditive)
@@ -240,7 +240,7 @@ func (m *menuMap) draw(cam rl.Camera3D, center mathx.Vec3, radius float64, d dis
 	for _, c := range m.metals {
 		if p, a := see(c); a > 0 {
 			glowDot(p, 9, rl.Fade(energyHue, 0.5*a))
-			rl.DrawCircleV(p, 2.2, rl.Fade(energyHue, a))
+			fillCircle(p, 2.2, rl.Fade(energyHue, a))
 		}
 	}
 	const n = 120
@@ -362,13 +362,13 @@ func (a *App) drawMainScreen() menuAction {
 	moon := onOrbit(d.c, r, t)
 	if math.Sin(t) > 0 || math.Hypot(float64(moon.X-d.c.X), float64(moon.Y-d.c.Y)) > float64(d.r)*1.02 {
 		glowDot(moon, float32(26*k), rl.Fade(lightCol, 0.5*m.lit[on]))
-		rl.DrawCircleV(moon, float32(4.5*k), rl.Fade(rl.White, m.lit[on]))
+		fillCircle(moon, float32(4.5*k), rl.Fade(rl.White, m.lit[on]))
 	}
 	act := maNone
 	for i, b := range mainButtons {
 		it, l := items[i], m.lit[i]
 		glowDot(it.at, float32(k)*(20+26*l), rl.Fade(lightCol, 0.35+0.4*l))
-		rl.DrawCircleV(it.at, float32(k)*(6+5*l), mixColor(lightCol, rl.White, float64(l)))
+		fillCircle(it.at, float32(k)*(6+5*l), mixColor(lightCol, rl.White, float64(l)))
 		softRing(it.at, float32(k)*(13+9*l), 1.4, lightCol)
 		size := int32(math.Round((33 + 11*float64(l)) * k))
 		x := int32(it.at.X) - int32(k*(36+8*float64(l)))

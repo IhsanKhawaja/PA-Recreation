@@ -854,6 +854,7 @@ type DefInfo struct {
 	WeaponSplash       float64 // damage of one hit to enemies around it
 	WeaponSplashRadius float64 // how far that reaches
 	WeaponEnergy       float64 // stored energy each shot takes
+	WeaponHomes        bool    // its shots at aircraft turn after them
 	SpecialSplash      float64 // damage of a special shot, all of it splash
 	SpecialRadius      float64 // how far that reaches
 

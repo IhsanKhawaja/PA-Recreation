@@ -556,13 +556,13 @@ func drawField(r wRect, s, hint string, focused bool, frameNo int) {
 	}
 	drawText(s, x, y, wFontPx, uiText(false))
 	if focused && frameNo/30%2 == 0 {
-		rl.DrawRectangle(x+measureText(s, wFontPx)+3, int32(r.Y+r.H/2)-12, 2, 24, rl.White)
+		fillBox(x+measureText(s, wFontPx)+3, int32(r.Y+r.H/2)-12, 2, 24, rl.White)
 	}
 }
 
 // drawPicked marks s in a text field as picked: typing replaces it.
 func drawPicked(r wRect, s string) {
-	rl.DrawRectangleRounded(rl.NewRectangle(r.X+10, r.Y+r.H/2-14, float32(measureText(s, wFontPx))+8, 28), 0.2, 4, rl.Fade(lightCol, 0.28))
+	fillRound(rl.NewRectangle(r.X+10, r.Y+r.H/2-14, float32(measureText(s, wFontPx))+8, 28), 0.2, 4, rl.Fade(lightCol, 0.28))
 }
 
 // drawNotice draws a line under a panel. as, if not empty, is what to center

@@ -50,7 +50,7 @@ var titansScenes = []scene{
 		td, _ := s.w.Terrain(1)
 		near := func(c int32) (n int) {
 			for _, o := range td.MetalSpots {
-				if td.Cells[c].AngleTo(td.Cells[o])*td.Radius < 190 {
+				if td.Cells[c].AngleTo(td.Cells[o])*td.Radius < 270 {
 					n++
 				}
 			}
@@ -60,11 +60,11 @@ var titansScenes = []scene{
 		s.r = s.r.ProjectOnPlane(at).Norm() // the scene is where they are close together
 		s.up, s.f = at, s.r.Cross(at)
 		id := s.put(defs.BotFabricator, s.me, -30, -20, 0, 0)
-		s.look(-60, 430, -190, 0, 0)
+		s.look(-60, 520, -230, 0, 0)
 		s.play(0.5)
 		g := &client.DemoGesture
 		g.Sel, g.Place = []protocol.EntityID{id}, defs.MetalExtractor
-		g.At, g.To = at.Scale(td.Radius), s.dir(190, 0).Scale(td.Radius)
+		g.At, g.To = at.Scale(td.Radius), s.dir(270, 0).Scale(td.Radius)
 	}},
 	// Builders take an enemy's factory and an own plant apart.
 	{"take-apart", func(s *stage) {

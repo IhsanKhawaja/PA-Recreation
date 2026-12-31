@@ -139,6 +139,11 @@ func main() {
 	}
 	defer stopProfile()
 
+	if *antiAirFlag {
+		runAntiAir(os.Stdout)
+		return
+	}
+
 	if *hordeKinds != "" {
 		if err := runHordes(os.Stdout, *seed, *ticks, *aiPlayers); err != nil {
 			fmt.Fprintln(os.Stderr, err)
