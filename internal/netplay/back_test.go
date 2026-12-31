@@ -33,7 +33,7 @@ func (p *party) dial(me *pc) func(ctx context.Context, code string) (net.Conn, e
 		var all []one
 		p.mu.Lock()
 		for to, addr := range p.open {
-			if to != me && !to.off.Load() && !to.dead.Load() {
+			if to != me && !to.off.Load() && !to.dead.Load() && !(p.split.Load() && home(me) != home(to)) {
 				all = append(all, one{to, addr})
 			}
 		}
@@ -169,7 +169,7 @@ func (p *party) again(me *pc) *pc {
 	delete(p.open, me)
 	p.mu.Unlock()
 	cfg := p.config(n)
-	cfg.Key = key
+	cfg.Key, cfg.With = key, me.c.With()
 	eventually(p.t, n.name+" rejoins", func() bool {
 		conn, err := cfg.Dial(context.Background(), "CODE")
 		if err != nil {
@@ -301,7 +301,7 @@ func TestPlaceIsKeptOnlySoLong(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := p.config(ann)
-	cfg.Key = ann.c.Key()
+	cfg.Key, cfg.With = ann.c.Key(), ann.c.With()
 	if _, final, err := Rejoin(conn, cfg); !final || err == nil || err.Error() != "Your place in the match is gone." {
 		t.Errorf("Ann tries again: %v, %v", final, err)
 	}
@@ -426,6 +426,9 @@ func TestAnotherHistory(t *testing.T) {
 	ann := p.pcs[1]
 	ann.c.mu.Lock()
 	ann.c.past.turns[50] = appendTurn(nil, 51, []protocol.Command{{Player: 1, Kind: protocol.CmdStop}})
+	for i := range ann.c.past.sums {
+		ann.c.past.sums[i][0]++
+	}
 	ann.c.line.conn.Close()
 	ann.c.mu.Unlock()
 	p.back(ann)
@@ -532,8 +535,16 @@ func TestNobodyWaitsForTheBeaten(t *testing.T) {
 	p.back(ann)
 	host.c.Beaten(0, true)
 	p.run(20, p.pcs...)
-	cut(p.pcs[2])
-	eventually(t, "Bo is out", func() bool { return p.pcs[2].c.Err() != nil })
+	bo := p.pcs[2]
+	bo.off.Store(true)
+	cut(bo)
+	eventually(t, "the host notices", func() bool {
+		host.host.mu.Lock()
+		defer host.host.mu.Unlock()
+		return host.host.over[bo.c.me]
+	})
+	bo.off.Store(false)
+	eventually(t, "Bo is out", func() bool { return bo.c.Err() != nil })
 	if s := p.pcs[2].c.Err().Error(); s != "Your place in the match is gone." {
 		t.Errorf("Bo is told %q", s)
 	}
@@ -563,28 +574,29 @@ func TestStrangersDontComeBack(t *testing.T) {
 		return fmt.Sprint(err), strings.Contains(fmt.Sprint(err), "already started")
 	})
 	try("with a key of their own", func(conn net.Conn) (string, bool) {
-		_, final, err := Rejoin(conn, JoinConfig{Name: "Ann", Check: testCheck, Key: ed25519.NewKeyFromSeed(make([]byte, 32))})
+		_, final, err := Rejoin(conn, JoinConfig{Name: "Ann", Check: testCheck, Key: ed25519.NewKeyFromSeed(make([]byte, 32)), With: p.pcs[2].c.With()})
 		return fmt.Sprint(err), final
 	})
 	// Bo knows Ann's public key, but can't sign with it.
 	_, own, _ := ed25519.GenerateKey(nil)
 	try("as Ann", func(conn net.Conn) (string, bool) {
-		conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: testCheck, Name: "Ann", Key: hers, Back: &comeback{}}))
-		kind, nonce, err := readMessage(conn, maxHello)
-		if err != nil || kind != msgAsk {
+		conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: testCheck, Name: "Ann", Key: hers, Back: &comeback{Nonce: make([]byte, nonceSize)}}))
+		kind, b, err := readMessage(conn, maxHello)
+		var q question
+		if err != nil || kind != msgAsk || json.Unmarshal(b, &q) != nil {
 			return fmt.Sprint(err), false
 		}
-		conn.Write(message(msgProof, ed25519.Sign(own, proves(nonce))))
-		kind, b, err := readMessage(conn, maxHello)
+		conn.Write(message(msgProof, ed25519.Sign(own, proves(false, make([]byte, nonceSize), q.Nonce, nil))))
+		kind, b, err = readMessage(conn, maxHello)
 		var why string
 		json.Unmarshal(b, &why)
 		return why, err == nil && kind == msgBye
 	})
 	try("with a proof from another time", func(conn net.Conn) (string, bool) {
-		conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: testCheck, Name: "Ann", Key: hers, Back: &comeback{}}))
+		conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: testCheck, Name: "Ann", Key: hers, Back: &comeback{Nonce: make([]byte, nonceSize)}}))
 		readMessage(conn, maxHello)
 		ann.c.mu.Lock()
-		old := ed25519.Sign(ann.c.cfg.Key, proves(make([]byte, 32)))
+		old := ed25519.Sign(ann.c.cfg.Key, proves(false, make([]byte, nonceSize), make([]byte, nonceSize), nil))
 		ann.c.mu.Unlock()
 		conn.Write(message(msgProof, old))
 		kind, b, err := readMessage(conn, maxHello)
@@ -627,8 +639,13 @@ func TestHistory(t *testing.T) {
 	for h.first == 1 {
 		h.add(uint64(len(h.turns)+1), make([]byte, 1<<20))
 	}
-	if n := uint64(len(h.turns)); n != keptTurns || h.at(h.first) == nil || h.at(h.first-1) != nil || h.at(h.first+n) != nil || h.whole(5) || h.sum(5) != nil {
+	if n := uint64(len(h.turns)); n != keptTurns || h.at(h.first) == nil || h.at(h.first-1) != nil || h.at(h.first+n) != nil || h.whole(5) {
 		t.Errorf("%d turns from %d on are left", n, h.first)
+	}
+	// Whoever misses only what is left still gets it.
+	last := h.first + keptTurns - 1
+	if h.after(last-5, h.sum(last-5), last) != last-4 || h.after(last, h.sum(last), last) != last+1 || h.after(5, h.sum(5), last) != 0 || h.after(last-5, h.sum(5), last) != 0 || got.after(5, h.sum(6), 9000) != 1 {
+		t.Error("not from where they have it")
 	}
 	for _, bad := range [][]byte{nil, {1, 2, 3}, m0(200, 1)} {
 		if err := unpack(bad, func([]byte) error { return nil }); err == nil {
@@ -653,7 +670,7 @@ func TestLastOneLeavesMeanwhile(t *testing.T) {
 	p.crash(ann)
 	n := &pc{name: ann.name, done: make(chan struct{})}
 	cfg := p.config(n)
-	cfg.Key = ann.c.Key()
+	cfg.Key, cfg.With = ann.c.Key(), ann.c.With()
 	conn, err := net.Dial("tcp", p.addr)
 	if err != nil {
 		t.Fatal(err)

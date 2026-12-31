@@ -85,6 +85,8 @@ type JoinConfig struct {
 
 	// Key proves who this player is when they come back (back.go). nil makes one.
 	Key ed25519.PrivateKey
+	// With is Client.With of the match to come back to, for Rejoin.
+	With [][]byte
 	// Dial finds the match's host again, whoever that is by then. code is the lobby's.
 	// Without it a connection that breaks is the end of the match here.
 	Dial func(ctx context.Context, code string) (net.Conn, error)
@@ -104,6 +106,11 @@ func Join(c net.Conn, name, check string) (*Client, error) {
 // JoinWith is Join for somebody who can take the host's place.
 func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
 	cl := newClient(cfg)
+	if h := cfg.Own; h != nil {
+		h.mu.Lock()
+		h.key = cl.cfg.Key
+		h.mu.Unlock()
+	}
 	c.SetDeadline(time.Now().Add(idleTimeout))
 	pub, _ := cl.cfg.Key.Public().(ed25519.PublicKey)
 	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub})); err != nil {
@@ -168,6 +175,9 @@ func (c *Client) hear(conn net.Conn, w *writer, in *bufio.Reader) {
 // errLeaving is that the host has said goodbye.
 var errLeaving = errors.New("the host leaves")
 
+// errMoved is that the host has given the match up to another one.
+var errMoved = errors.New("the match is elsewhere")
+
 // heard takes the next message from the host at w, or that there is none, and
 // says whether to go on listening.
 func (c *Client) heard(w *writer, kind msgKind, b []byte, err error) bool {
@@ -195,6 +205,9 @@ func (c *Client) heard(w *writer, kind msgKind, b []byte, err error) bool {
 		return true
 	case errors.Is(err, errLeaving):
 		c.lose(true)
+		return false
+	case errors.Is(err, errMoved):
+		c.strand(errNoWay)
 		return false
 	}
 	if bye := (byeError{}); !errors.As(err, &bye) {
@@ -321,10 +334,10 @@ func (c *Client) take(kind msgKind, b []byte) error {
 			s.Away[i].Name = CleanName(s.Away[i].Name)
 		}
 		c.status = s
-		if alone := s.Alone && c.me == c.host; alone && c.search == nil {
+		if apart := (s.Alone || s.Apart) && c.me == c.host; apart && c.search == nil {
 			c.search = &searching{since: time.Now()}
 			c.look()
-		} else if !alone && c.search != nil && c.search.why == nil {
+		} else if !apart && c.search != nil && c.search.why == nil {
 			c.search = nil
 		}
 	case msgPast:
@@ -356,6 +369,8 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		return c.noted(b)
 	case msgLeaving:
 		return errLeaving
+	case msgMoved:
+		return errMoved
 	case msgPeer: // from when it was a guest
 	case msgSaid:
 		var s Say

@@ -1631,16 +1631,19 @@ and playing them again takes 0.3 to 1.3 ms a tick, so 17 minutes with eight play
 
 - **The turns.** Every computer keeps all turns of the match as they came (`history`, 96 MB at most; an hour of play is usually far below one). So whoever is the host by then can hand them out, compressed and a few
   thousand at a time (`Host.feed`), so that a slow connection has the time for them.
-- **Who it is.** Each game makes an Ed25519 key when it joins. The public half is in `Start`; whoever comes back signs 32 bytes that the host has just made up (`msgAsk`, `msgProof`). The other players
-  know the public halves and can't use them. The host never learns a private one.
+- **Who it is.** Each game makes an Ed25519 key when it joins. The public half is in `Start`; whoever comes back signs what the host has just made up (`msgAsk`, `msgProof`), and the host signs as
+  well, with its own player's key. Until then nothing that it says counts, because anybody with the code can answer to it. Both signatures include a secret of the TLS connection (`lineOf`), so somebody
+  between the two can't pass them on. The other players know the public halves and can't use them.
 - **What is missing.** The newcomer says how many turns it has and their hash. If the host's first ones are the same it sends only the rest, and the game goes on as it is. Otherwise, and
   after a crash, it sends all of them, and the match is made again and played from the start on another core (`Client.Rewound`, `App.replayOnline`). Then the player is `behind`, takes part in nothing, and is back once their computer has made the match and is less than 25 ticks behind.
 - **The match waits** three minutes in all for one player (`absent.spent`), not for somebody whose army is gone (`Client.Beaten`, only believed from the host's own player), and not once anybody has pressed Play on
   (`Pause(false)`). After ten minutes the army goes like that of somebody who leaves.
 - **Finding the host.** The listener stays open during the match, and a new host opens one with the same code. `Client.look` tries the address that the player joined by and the code in turn, every 3 s. A game that was closed has what it takes in `online-match.json` beside
-  the settings: the code, the private key and the names, readable only by the user, written every 30 s and deleted when the match is over or left.
-- **A host that has lost everybody** (`Status.Alone`) can't tell whether they are gone or it is. It waits, and its own player looks for another host under the same code; `connect.Options.Not` keeps it from finding itself. Of two such hosts the one with more turns keeps
-  the match, then the earlier one (`Host.comeBack`); the other folds (`Host.fold`). One that has lost several guests doesn't take the first who comes back before it has looked: they may all be with another host.
+  the settings: the code, the private key, the names and the others' public keys, readable only by the user, written every 30 s and deleted when the match is over or left.
+- **Two hosts.** A host that has lost players can't tell whether they are gone or it is, or have gone on with a host of their own. While it waits or plays on, its own player looks for another host
+  under the same code (`Status.Apart`); `connect.Options.Not` keeps it from finding itself. When two meet, the one with more players keeps the match, then the one with more turns, then the earlier one
+  (`standing.over`); the other folds (`Host.fold`), and its players follow by the code. One that has lost several guests and waits doesn't take the first who comes back before it has looked.
+- **No host.** Who looks in vain for 20 s, 7 s more for each player before them, becomes a host itself (`Client.standIn`), so that there is one to find. If nobody comes in ten minutes that is the end, not a win.
 - **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, not even to watch.
 - **What doesn't work:** with addresses only (no join codes), whoever joined by the first host's address can't find the next host. The same goes for a meeting point, which gives the next host a new code.
 - `back_test.go` plays it with pulled cables and crashes; `TestProcessesComeBack` and `TestHostSleeps` in `cmd/netbench` between processes, with join codes from a relay.

@@ -63,12 +63,13 @@ const (
 	msgTakeover // takeover: from the guest who is the host now
 
 	// Coming back (back.go).
-	msgAsk     // from the host: 32 bytes to sign
+	msgAsk     // question: from the host
 	msgProof   // to the host: the signature
 	msgWelcome // welcome: from the host, the player has their place again
 	msgNotNow  // from the host: why the connection ends, though it may work later
 	msgPast    // from the host: many turns, as they were
 	msgLooked  // to the host on this computer: there is no other one
+	msgMoved   // from the host: the match goes on with another one
 	msgBeaten  // to the same: the players whose armies are gone, a bit for each
 )
 
@@ -177,6 +178,7 @@ type Status struct {
 	Waiting []string // whose computers the others wait for
 	Away    []Away   `json:",omitempty"` // whose connections broke
 	Alone   bool     `json:",omitempty"` // all the others', and the match waits
+	Apart   bool     `json:",omitempty"` // those may have a match of their own by now
 }
 
 // Left says that somebody is gone from a match under way, or there again.

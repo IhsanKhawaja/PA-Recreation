@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -31,9 +32,12 @@ type output struct {
 	b  bytes.Buffer
 }
 
+var begun = time.Now()
+
 func (o *output) Write(b []byte) (int, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	fmt.Fprintf(&o.b, "%6.1f ", time.Since(begun).Seconds())
 	return o.b.Write(b)
 }
 
@@ -211,12 +215,12 @@ func TestProcessesComeBack(t *testing.T) {
 			t.Errorf("%s got to tick %s", name, last)
 		}
 	}
-	for name, want := range map[string]string{"Ann": "caught up", "Bo": "Host is back", "Host": "caught up", "Cem": "caught up"} {
+	for name, want := range map[string]string{"Ann": "caught up", "Bo": "caught up", "Host": "caught up", "Cem": "looks for it"} {
 		if !strings.Contains(all[name].out.String(), want) {
 			t.Errorf("%s doesn't read %q", name, want)
 		}
 	}
-	if t.Failed() {
+	if t.Failed() || testing.Verbose() {
 		for name, p := range all {
 			t.Logf("%s:\n%s", name, p.out)
 		}

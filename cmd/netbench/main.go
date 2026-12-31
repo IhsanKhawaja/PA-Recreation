@@ -310,6 +310,9 @@ func config(o connect.Options) netplay.JoinConfig {
 	if *keyFile != "" {
 		if b, err := os.ReadFile(*keyFile); err == nil && len(b) == ed25519.SeedSize {
 			c.Key = ed25519.NewKeyFromSeed(b)
+			if b, err := os.ReadFile(*keyFile + ".with"); err == nil {
+				json.Unmarshal(b, &c.With)
+			}
 		} else {
 			_, c.Key, _ = ed25519.GenerateKey(nil)
 			if err := os.WriteFile(*keyFile, c.Key.Seed(), 0o600); err != nil {
@@ -400,6 +403,12 @@ func play(c *netplay.Client) error {
 				return err
 			}
 			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if *keyFile != "" { // for -rejoin
+		b, _ := json.Marshal(c.With())
+		if err := os.WriteFile(*keyFile+".with", b, 0o600); err != nil {
+			return err
 		}
 	}
 	var s settings

@@ -2,6 +2,7 @@ package netplay
 
 import (
 	"bufio"
+	"crypto/ed25519"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -77,7 +78,7 @@ type Host struct {
 	phase    phase
 	settings json.RawMessage
 	slots    [MaxPlayers]slot
-	greeting int
+	greeting []net.Conn // who hasn't said yet who they are, the oldest first
 	listen   []net.Listener
 
 	tick    uint64 // of the last turn sent
@@ -105,7 +106,9 @@ type Host struct {
 	looked  time.Time             // when it was last seen who is absent
 	looking time.Time             // when this computer's player last found no other host
 	beaten  uint16                // players whose armies are gone
+	key     ed25519.PrivateKey    // this computer's player's
 	folded  bool
+	vain    bool // it is one only because its player found none (Client.standIn), and nobody has come
 
 	cut   []cutting // guests whose connection broke lately
 	alone bool      // all of them at once: it is this computer that has lost the others
@@ -243,19 +246,21 @@ func (patient) SetWriteDeadline(time.Time) error { return nil }
 // greet hears a newcomer out and gives them a slot, or says why not.
 func (h *Host) greet(c net.Conn, local bool) {
 	h.mu.Lock()
-	h.greeting++
-	full := h.greeting > maxGreeting && !local
+	wait := idleTimeout
+	if h.phase != inLobby { // only somebody who comes back has any business here
+		wait = min(wait, proofTime)
+	}
+	if h.greeting = append(h.greeting, c); len(h.greeting) > maxGreeting { // those who mean it are quick
+		h.greeting[0].Close()
+		h.greeting = slices.Delete(h.greeting, 0, 1)
+	}
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
-		h.greeting--
+		h.greeting = slices.DeleteFunc(h.greeting, func(o net.Conn) bool { return o == c })
 		h.mu.Unlock()
 	}()
-	if full {
-		c.Close()
-		return
-	}
-	c.SetDeadline(time.Now().Add(idleTimeout))
+	c.SetDeadline(time.Now().Add(wait))
 	in := bufio.NewReader(c)
 	kind, b, err := readMessage(in, maxHello)
 	var who hello
@@ -266,12 +271,14 @@ func (h *Host) greet(c net.Conn, local bool) {
 	p := newPeer(newWriter(c), CleanName(who.Name))
 	if who.Back != nil && !local {
 		why, later := "It isn't clear who you are.", false
-		if asks(p, in, who.Key) {
+		if who.Version != Version || who.Check != h.cfg.Check {
+			why = otherVersion(who.Version)
+		} else if h.asks(p, c, in, who) {
 			why, later = h.comeBack(p, who)
 		}
 		c.SetDeadline(time.Time{})
 		if why == "" {
-			h.hear(p, c, in)
+			go h.hear(p, c, in)
 			return
 		}
 		kind := msgBye
@@ -920,7 +927,7 @@ func (h *Host) advance(now time.Time) time.Duration {
 	waits := h.waits(now)
 	if h.paused == "" && len(slow) == 0 && !waits {
 		h.held = time.Time{}
-		h.say(Status{Away: h.absentees(now)})
+		h.say(Status{Away: h.absentees(now), Apart: h.apart()})
 		h.turn()
 		if lead > easyLead { // up to maxLead, where it would stop
 			return h.cfg.Interval * time.Duration(lead) / easyLead
@@ -930,7 +937,7 @@ func (h *Host) advance(now time.Time) time.Duration {
 	if h.held.IsZero() {
 		h.held = now
 	}
-	st := Status{Paused: h.paused, Away: h.absentees(now), Alone: waits && h.lonely()}
+	st := Status{Paused: h.paused, Away: h.absentees(now), Alone: waits && h.lonely(), Apart: h.apart()}
 	for _, p := range slow {
 		limit, since := stuckTimeout, p.moved
 		if !p.loaded {
@@ -950,7 +957,7 @@ func (h *Host) advance(now time.Time) time.Duration {
 
 // say tells everybody why the clock stands still, if that is news.
 func (h *Host) say(s Status) {
-	if s.Paused == h.told.Paused && slices.Equal(s.Waiting, h.told.Waiting) && slices.Equal(s.Away, h.told.Away) && s.Alone == h.told.Alone {
+	if s.Paused == h.told.Paused && slices.Equal(s.Waiting, h.told.Waiting) && slices.Equal(s.Away, h.told.Away) && s.Alone == h.told.Alone && s.Apart == h.told.Apart {
 		return
 	}
 	h.told = s

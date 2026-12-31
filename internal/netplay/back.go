@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -31,12 +32,16 @@ import (
 //
 // Who comes back shows that they are the same player with a key that their game
 // made when it joined (hello.Key). Nobody else ever sees its private half, so
-// nobody can take a place that isn't theirs, the other players included.
+// nobody can take a place that isn't theirs, the other players included. The host
+// shows the same way that it is one of the players, before its word counts: anybody
+// who has the code can answer to it. Both sign what is true of this one connection
+// only, so somebody between them can't pass a signature on.
 //
-// A host that has lost everybody can't tell whether they are gone or it is. It
-// waits as for anybody, and its own player meanwhile looks for another host
-// under the match's code (search). Of two such hosts the one who has got further
-// keeps the match.
+// A host that has lost players can't tell whether they are gone or it is, or have a
+// match of their own by now. It waits as for anybody, and its own player meanwhile
+// looks for another host under the match's code (search). Of two hosts the one with
+// more players keeps the match (standing). Who finds no host at all for a while
+// becomes one, so that the others find somebody.
 
 // What the game uses for HostConfig and JoinConfig.
 const (
@@ -49,14 +54,50 @@ const (
 	pastChunk = 96 << 10         // of them in a msgPast
 	pastTurns = 4000             // the same in turns
 	searchFor = 25 * time.Second // the longest that one try to find a host takes
+	proofTime = 5 * time.Second  // for who comes back to say who they are
+	nonceSize = 32
 )
 
 // comeback is hello.Back: how far the player got before.
 type comeback struct {
-	Have  uint64 // the last turn it has
-	Sum   []byte // of all of them (history.sum)
-	Alone bool   // it is a host that has lost everybody
-	View  int
+	Have  uint64    // the last turn it has
+	Sum   []byte    // of all of them (history.sum)
+	Nonce []byte    // for the host to sign
+	Host  *standing `json:",omitempty"` // it is a host itself
+}
+
+// question is msgAsk.
+type question struct {
+	Nonce []byte // for the player to sign
+	Key   []byte // the host's own player's
+	Proof []byte // their signature
+}
+
+// standing is how much of the match a host has.
+type standing struct {
+	Here   int    // players
+	Tick   uint64 // the last turn
+	Still  bool   // it waits
+	View   int
+	Member int
+}
+
+// aLot is how many turns make a difference between hosts whose clocks run.
+const aLot = 200
+
+// over reports whether the match goes on at a rather than b. Both ends of a
+// connection see the same numbers, but for a moment's turns.
+func (a standing) over(b standing) bool {
+	lead := int64(a.Tick) - int64(b.Tick)
+	switch {
+	case a.Here != b.Here:
+		return a.Here > b.Here
+	case a.Still && b.Still && lead != 0 || lead > aLot || lead < -aLot:
+		return lead > 0
+	case a.View != b.View:
+		return a.View < b.View
+	}
+	return a.Member < b.Member
 }
 
 // welcome is the host's answer to one who comes back.
@@ -72,9 +113,31 @@ type welcome struct {
 	Code   string
 }
 
-// proves is what a player signs to come back.
-func proves(nonce []byte) []byte {
-	return append([]byte("orbitfall: this is the same player\n"), nonce...)
+// proves is what a player signs to come back, and the host to be believed: who says it,
+// both nonces, and the connection.
+func proves(host bool, theirs, hosts, line []byte) []byte {
+	b := []byte("orbitfall: this is the same player\n")
+	if host {
+		b = []byte("orbitfall: this is a host of the match\n")
+	}
+	for _, p := range [][]byte{theirs, hosts, line} {
+		b = append(binary.AppendUvarint(b, uint64(len(p))), p...)
+	}
+	return b
+}
+
+// lineOf is a secret that only the two ends of c have, nil if c isn't encrypted.
+func lineOf(c net.Conn) []byte {
+	t, ok := c.(interface{ ConnectionState() tls.ConnectionState })
+	if !ok {
+		return nil
+	}
+	s := t.ConnectionState()
+	b, err := s.ExportKeyingMaterial("EXPORTER-orbitfall-come-back", nil, 32)
+	if err != nil {
+		return []byte("no secret") // which is wrong at one end only when there is somebody between
+	}
+	return b
 }
 
 // history is the turns since the start, as they came.
@@ -82,12 +145,18 @@ type history struct {
 	turns [][]byte
 	first uint64 // the tick of the first that is still there; 0 = none yet
 	size  int
+	sums  [][sha256.Size]byte // of all turns up to each, also those that are gone
 }
 
 func (h *history) add(tick uint64, b []byte) {
 	if h.first == 0 {
 		h.first = tick
 	}
+	var last [sha256.Size]byte
+	if n := len(h.sums); n > 0 {
+		last = h.sums[n-1]
+	}
+	h.sums = append(h.sums, sha256.Sum256(append(last[:], b...)))
 	h.turns = append(h.turns, b)
 	if h.size += len(b); h.size > maxPast && len(h.turns) > keptTurns {
 		cut := len(h.turns) - keptTurns
@@ -113,17 +182,22 @@ func (h *history) whole(tick uint64) bool {
 
 // sum tells two histories up to tick apart.
 func (h *history) sum(tick uint64) []byte {
-	if !h.whole(tick) {
+	if tick < 1 || tick > uint64(len(h.sums)) {
 		return nil
 	}
-	s := sha256.New()
-	var n [4]byte
-	for _, t := range h.turns[:tick] {
-		binary.BigEndian.PutUint32(n[:], uint32(len(t)))
-		s.Write(n[:])
-		s.Write(t)
+	return h.sums[tick-1][:]
+}
+
+// after is from which turn on somebody needs them who has those up to have with this
+// sum, 0 if they are gone.
+func (h *history) after(have uint64, sum []byte, tick uint64) uint64 {
+	switch {
+	case have > 0 && have <= tick && bytes.Equal(h.sum(have), sum) && (have == tick || h.at(have+1) != nil):
+		return have + 1
+	case h.whole(tick):
+		return 1
 	}
-	return s.Sum(nil)
+	return 0
 }
 
 // pack is some turns from tick on in one message, and the tick after them. Many
@@ -208,6 +282,16 @@ func (h *Host) givesUp(a *absent, why string) {
 func (h *Host) waits(now time.Time) bool {
 	dt := min(now.Sub(h.looked), time.Second)
 	h.looked = now
+	if wait := time.Duration(0); h.vain && h.missing() > 0 && h.lonely() {
+		for _, a := range h.away {
+			wait = max(wait, now.Sub(a.since))
+		}
+		if wait > h.cfg.Keep { // that isn't a win
+			h.alone = true
+			h.tell(jsonMessage(msgBye, errLostHost.why))
+			return true
+		}
+	}
 	wait := false
 	// It may as well be this computer that is cut off. Then only its player can say to play on.
 	doubts := h.lonely() && (h.view > 0 || h.missing() > 1)
@@ -243,6 +327,7 @@ func (h *Host) waits(now time.Time) bool {
 // returns is that a has caught up and plays on.
 func (h *Host) returns(a *absent) {
 	h.away = slices.DeleteFunc(h.away, func(o *absent) bool { return o == a })
+	h.vain = h.vain && a.player == 0
 	a.peer.behind = false
 	h.cfg.Log("netplay: %s is back at tick %d, after %v", a.name, h.tick, time.Since(a.since).Round(time.Millisecond))
 	if a.player != 0 {
@@ -288,16 +373,42 @@ func (h *Host) absentees(now time.Time) (out []Away) {
 
 func seconds(d time.Duration) int { return max(0, int((d+time.Second-1)/time.Second)) }
 
-// asks finds out whether the newcomer is who they say. It runs without h.mu.
-func asks(p *peer, in *bufio.Reader, key []byte) bool {
-	nonce := make([]byte, 32)
-	rand.Read(nonce)
-	if len(key) != ed25519.PublicKeySize {
+// asks finds out whether the newcomer at c is who they say, and tells them who the host is.
+// It runs without h.mu.
+func (h *Host) asks(p *peer, c net.Conn, in *bufio.Reader, who hello) bool {
+	if len(who.Key) != ed25519.PublicKeySize || len(who.Back.Nonce) != nonceSize {
 		return false
 	}
-	p.w.send(message(msgAsk, nonce))
+	h.mu.Lock()
+	key := h.key
+	h.mu.Unlock()
+	q, line := question{Nonce: make([]byte, nonceSize)}, lineOf(c)
+	rand.Read(q.Nonce)
+	if len(key) == ed25519.PrivateKeySize {
+		q.Key = key[ed25519.PrivateKeySize-ed25519.PublicKeySize:]
+		q.Proof = ed25519.Sign(key, proves(true, who.Back.Nonce, q.Nonce, line))
+	}
+	p.w.send(jsonMessage(msgAsk, q))
 	kind, b, err := readMessage(in, maxHello)
-	return err == nil && kind == msgProof && ed25519.Verify(key, proves(nonce), b)
+	return err == nil && kind == msgProof && ed25519.Verify(who.Key, proves(false, who.Back.Nonce, q.Nonce, line), b)
+}
+
+// standing is this host's. h.mu is held.
+func (h *Host) standing() standing {
+	s := standing{Tick: h.tick, Still: h.told.Alone, View: h.view}
+	for _, sl := range h.slots {
+		if p := sl.who; p != nil && !p.behind {
+			if s.Here++; p.local {
+				s.Member = p.member
+			}
+		}
+	}
+	return s
+}
+
+// apart reports whether there are players who may have a match of their own by now.
+func (h *Host) apart() bool {
+	return slices.ContainsFunc(h.away, func(a *absent) bool { return a.player != 0 && a.peer == nil })
 }
 
 // comeBack gives p their place again, or says why not. later: they may ask again.
@@ -332,16 +443,17 @@ func (h *Host) comeBack(p *peer, who hello) (refused string, later bool) {
 		return "This is your own match.", true
 	case h.over[member] || h.cfg.Keep <= 0 || old == nil && h.absent(member) == nil:
 		return "Your place in the match is gone.", false
-	case !h.past.whole(h.tick):
-		return "The match has gone on for too long to come back to it.", false
 	}
-	if b := who.Back; h.lonely() {
-		if b.Alone && (b.Have > h.tick || b.Have == h.tick && b.View < h.view) {
-			return "The match goes on at yours.", true
-		}
-		if !b.Alone && h.missing() > 1 && time.Since(h.looking) > searchFor+10*time.Second && !p.watching {
-			return "The host looks for the others.", true // who may all be with another one
-		}
+	b := who.Back
+	switch {
+	case b.Host != nil && b.Host.over(h.standing()):
+		return "The match goes on at yours.", true
+	case b.Host == nil && h.told.Alone && h.lonely() && h.missing() > 1 && time.Since(h.looking) > searchFor+10*time.Second && !p.watching:
+		return "The host looks for the others.", true // who may all be with another one
+	}
+	from := h.past.after(b.Have, b.Sum, h.tick)
+	if from == 0 {
+		return "The match has gone on for too long to come back to it.", false
 	}
 	if old != nil { // the host hasn't noticed yet that this one is dead
 		h.unseat(old)
@@ -349,10 +461,6 @@ func (h *Host) comeBack(p *peer, who hello) (refused string, later bool) {
 		h.leaves(old)
 	}
 	a := h.absent(member)
-	from := uint64(1)
-	if b := who.Back; b.Have > 0 && b.Have <= h.tick && bytes.Equal(h.past.sum(b.Have), b.Sum) {
-		from = b.Have + 1
-	}
 	p.key, p.member, p.behind, p.at, p.moved = who.Key, member, true, from-1, time.Now()
 	if a.peer = p; p.watching {
 		h.watch = append(h.watch, p)
@@ -437,6 +545,9 @@ func (h *Host) fold() {
 	}
 	h.phase, h.folded = isOver, true
 	for _, p := range h.here() {
+		if !p.local {
+			p.w.send(message(msgMoved, nil))
+		}
 		p.w.end()
 	}
 	for _, l := range h.listen {
@@ -474,7 +585,8 @@ type Search struct {
 // searching is a search for a host.
 type searching struct {
 	since time.Time
-	why   error // what the player is told when it is in vain
+	why   error // what the player is told when it is in vain, nil for this computer's own host
+	bye   bool  // the last host said goodbye
 	tries int
 	runs  bool
 }
@@ -484,12 +596,19 @@ type notNow struct{ why string }
 
 func (e notNow) Error() string { return e.why }
 
-var errNoHost = errors.New("the host doesn't answer")
+var (
+	errNoHost   = errors.New("the host doesn't answer")
+	errStranger = errors.New("somebody answers who isn't in the match")
+)
 
-// introduce tells a host at conn that this player comes back.
-func introduce(conn net.Conn, cfg JoinConfig, back comeback) (*welcome, *bufio.Reader, error) {
+// introduce tells a host at conn that this player comes back. with are the keys of the other
+// players: whoever answers has to have one of them, or it isn't the host.
+func introduce(conn net.Conn, cfg JoinConfig, with [][]byte, back comeback) (*welcome, *bufio.Reader, error) {
 	conn.SetDeadline(time.Now().Add(idleTimeout))
 	pub, _ := cfg.Key.Public().(ed25519.PublicKey)
+	back.Nonce = make([]byte, nonceSize)
+	rand.Read(back.Nonce)
+	line, known := lineOf(conn), false
 	if _, err := conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub, Back: &back})); err != nil {
 		return nil, nil, errNoHost
 	}
@@ -502,23 +621,26 @@ func introduce(conn net.Conn, cfg JoinConfig, back comeback) (*welcome, *bufio.R
 		var why string
 		switch kind {
 		case msgAsk:
-			if len(b) != 32 {
-				return nil, nil, errNoHost
+			var q question
+			if json.Unmarshal(b, &q) != nil || len(q.Nonce) != nonceSize || len(q.Key) != ed25519.PublicKeySize || bytes.Equal(q.Key, pub) ||
+				!slices.ContainsFunc(with, func(k []byte) bool { return bytes.Equal(k, q.Key) }) || !ed25519.Verify(q.Key, proves(true, back.Nonce, q.Nonce, line), q.Proof) {
+				return nil, nil, errStranger
 			}
-			if _, err := conn.Write(message(msgProof, ed25519.Sign(cfg.Key, proves(b)))); err != nil {
+			known = true
+			if _, err := conn.Write(message(msgProof, ed25519.Sign(cfg.Key, proves(false, back.Nonce, q.Nonce, line)))); err != nil {
 				return nil, nil, errNoHost
 			}
 		case msgBye, msgNotNow:
 			if json.Unmarshal(b, &why) != nil {
 				return nil, nil, errNoHost
 			}
-			if kind == msgNotNow {
+			if kind == msgNotNow || !known { // anybody can say no
 				return nil, nil, notNow{cleanText(why)}
 			}
 			return nil, nil, byeError{cleanText(why)}
 		case msgWelcome:
 			var w welcome
-			if json.Unmarshal(b, &w) != nil || w.From != 1 && w.From != back.Have+1 || w.Tick < w.From-1 || len(w.Start.Settings) > maxSettings || w.Start.Check() != nil {
+			if !known || json.Unmarshal(b, &w) != nil || w.From != 1 && w.From != back.Have+1 || w.Tick < w.From-1 || len(w.Start.Settings) > maxSettings || w.Start.Check() != nil {
 				return nil, nil, errNoHost
 			}
 			conn.SetDeadline(time.Time{})
@@ -530,11 +652,11 @@ func introduce(conn net.Conn, cfg JoinConfig, back comeback) (*welcome, *bufio.R
 }
 
 // Rejoin comes back to a match at the host on conn that another run of the game
-// was in: cfg.Key is the key from then. The Client's Started is the match to
+// was in: cfg.Key is the key from then, cfg.With are the others'. The Client's Started is the match to
 // make, and its turns are all since the start. conn is closed with an error,
 // which is one for the player; final says that there is no use in trying again.
 func Rejoin(conn net.Conn, cfg JoinConfig) (c *Client, final bool, err error) {
-	w, in, err := introduce(conn, cfg, comeback{})
+	w, in, err := introduce(conn, cfg, cfg.With, comeback{})
 	if err != nil {
 		conn.Close()
 		if errors.As(err, &byeError{}) {
@@ -569,10 +691,54 @@ func (c *Client) strand(why error) {
 		c.line.end()
 		c.line = nil
 	}
+	c.search = &searching{since: time.Now(), why: why, bye: c.lost != nil && c.lost.bye}
 	c.lost, c.behind = nil, false
 	c.unlinkAll()
-	c.search = &searching{since: time.Now(), why: why}
 	c.look()
+}
+
+// With is the public keys of the other players of the match, for JoinConfig.With.
+func (c *Client) With() [][]byte {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.with()
+}
+
+func (c *Client) with() (keys [][]byte) {
+	if c.begun != nil {
+		for _, p := range c.begun.Players {
+			if !p.AI && p.ID != c.begun.You && len(p.Key) > 0 {
+				keys = append(keys, p.Key)
+			}
+		}
+	}
+	return keys
+}
+
+// standIn makes this computer a host after it has looked for one in vain: maybe the last
+// one's is off, and all the others look as well. If there is one after all, it keeps
+// the match. The players do it one after the other, and only those who have everything.
+// c.mu is held.
+func (c *Client) standIn(s *searching) bool {
+	if c.watching || c.begun == nil || c.over[c.me] || c.leads != nil || c.line != nil || !c.loaded || c.rewound || c.next <= c.owed || !c.past.whole(c.next-1) {
+		return false
+	}
+	wait := pace.alone
+	for _, p := range c.begun.Players {
+		if p.Member < c.me && p.Member != c.host && !p.AI && !c.over[p.Member] {
+			wait += pace.alone / 3
+		}
+	}
+	if time.Since(s.since) < wait {
+		return false
+	}
+	c.cfg.Log("netplay: nobody has the match")
+	c.search, c.lost = nil, &loss{at: time.Now(), bye: s.bye}
+	c.lead(nil, time.Now())
+	c.leads.mu.Lock()
+	c.leads.vain, c.leads.looking = true, time.Now()
+	c.leads.mu.Unlock()
+	return true
 }
 
 func (c *Client) unlinkAll() {
@@ -651,8 +817,24 @@ func (c *Client) tryBack(ctx context.Context, s *searching) bool {
 			if c.search == s && s.why == nil && c.line != nil {
 				c.line.send(message(msgLooked, nil)) // this computer's own host
 			}
+			if c.search == s && s.why != nil && c.standIn(s) {
+				return true
+			}
 		}
 		return c.search != s
+	}
+	c.mu.Lock()
+	own := c.cfg.Own
+	if c.leads != nil {
+		own = c.leads
+	}
+	c.mu.Unlock()
+	back := comeback{}
+	if s.why == nil && own != nil {
+		own.mu.Lock()
+		st := own.standing()
+		own.mu.Unlock()
+		back.Host = &st
 	}
 	c.mu.Lock()
 	if c.search != s {
@@ -660,30 +842,37 @@ func (c *Client) tryBack(ctx context.Context, s *searching) bool {
 		conn.Close()
 		return true
 	}
-	// Nothing new comes in while there is no host, or only from this computer's own, which stands still.
-	back := comeback{Have: c.next - 1, Sum: c.past.sum(c.next - 1), Alone: s.why == nil, View: c.view}
+	back.Have, back.Sum = c.next-1, c.past.sum(c.next-1)
+	with := c.with()
 	c.mu.Unlock()
 	defer context.AfterFunc(ctx, func() { conn.SetDeadline(time.Now()) })()
-	w, in, err := introduce(conn, c.cfg, back)
+	w, in, err := introduce(conn, c.cfg, with, back)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.search != s || err != nil || w.From > 1 && w.From != c.next {
+	if c.search != s || err != nil || w.From > 1 && w.From != c.next { // the last: this computer's own host has played on meanwhile
 		conn.Close()
 		if err != nil {
 			c.cfg.Log("netplay: a host, but: %v", err)
 		}
 		if bye := (byeError{}); c.search == s && errors.As(err, &bye) {
+			if own != nil && s.why == nil {
+				own.mu.Lock()
+				if own.vain {
+					s.why = bye
+				}
+				own.mu.Unlock()
+			}
 			if c.search = nil; s.why != nil {
 				c.finish(bye)
 			}
 			return true
 		}
+		if errors.Is(err, errStranger) && c.search == s && s.why != nil && c.standIn(s) {
+			return true
+		}
 		return c.search != s
 	}
-	old, own := c.line, c.cfg.Own
-	if c.leads != nil {
-		own = c.leads
-	}
+	old := c.line
 	line := newWriter(conn)
 	c.welcome(w, line)
 	if old != nil {
@@ -774,7 +963,7 @@ func (c *Client) Search() (Search, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.search
-	if s == nil {
+	if s == nil || s.why == nil && !c.status.Alone { // the match goes on here, and it looks only to be sure
 		return Search{}, false
 	}
 	return Search{Alone: s.why == nil, Left: max(0, c.cfg.Keep-time.Since(s.since)), Tries: s.tries}, true

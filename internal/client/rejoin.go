@@ -167,7 +167,7 @@ func (a *App) replayOnline(begin netplay.Start) {
 				r.done <- errAgain
 				return
 			}
-			if at, of, behind := c.Behind(); !behind || of > 0 && at >= of {
+			if at, of, behind := c.Behind(); !behind || at >= of { // or nobody has played yet
 				r.done <- nil
 				return
 			}
@@ -280,6 +280,7 @@ type ticket struct {
 	Name  string
 	Check string
 	With  []string  // who else was in it
+	Keys  [][]byte  // and how to know them: netplay's JoinConfig.With
 	Seen  time.Time // when the match was last on
 }
 
@@ -315,7 +316,7 @@ func (a *App) keepTicket() {
 		return
 	}
 	s.kept = time.Now()
-	t := ticket{Where: s.find.where, Code: s.net.Lobby().Code, Key: s.net.Key().Seed(), Name: a.settings.Online.Name, Check: a.cfg.OnlineCheck(), Seen: s.kept}
+	t := ticket{Where: s.find.where, Code: s.net.Lobby().Code, Key: s.net.Key().Seed(), Name: a.settings.Online.Name, Check: a.cfg.OnlineCheck(), Seen: s.kept, Keys: s.net.With()}
 	if s.listen != nil {
 		if code, _ := s.listen.Code(); code != "" {
 			t.Code = code
@@ -376,7 +377,7 @@ func (a *App) lostMatch() *ticket {
 		return nil
 	}
 	var t ticket
-	if json.Unmarshal(b, &t) != nil || len(t.Key) != ed25519.SeedSize || len(t.With) == 0 || len(t.With) > netplay.MaxPlayers || time.Since(t.Seen) > netplay.KeepPlace+ticketEvery || a.otherCheck(t.Check) {
+	if json.Unmarshal(b, &t) != nil || len(t.Key) != ed25519.SeedSize || len(t.With) == 0 || len(t.With) > netplay.MaxPlayers || len(t.Keys) == 0 || len(t.Keys) > netplay.MaxPlayers || time.Since(t.Seen) > netplay.KeepPlace+ticketEvery || a.otherCheck(t.Check) {
 		a.forgetMatch()
 		return nil
 	}
@@ -396,7 +397,7 @@ func (a *App) rejoinMatch(t *ticket) {
 	f := &finder{o: a.onlineOptions(), where: t.Where}
 	s := &session{where: "your match", joining: make(chan joined, 1), cancel: cancel, find: f, back: true}
 	cfg := a.joinConfig(f, t.Name)
-	cfg.Key = ed25519.NewKeyFromSeed(t.Key)
+	cfg.Key, cfg.With = ed25519.NewKeyFromSeed(t.Key), t.Keys
 	go func() {
 		var last error
 		for range rejoinTries * max(1, len(f.places(t.Code))) {

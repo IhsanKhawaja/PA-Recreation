@@ -20,7 +20,7 @@ import (
 func init() { // nobody wants to wait as long as in a match
 	idleTimeout = 3 * time.Second
 	pace.beat, pace.alive, pace.quiet = 100*time.Millisecond, 700*time.Millisecond, 1200*time.Millisecond
-	pace.gather, pace.patience, pace.giveUp, pace.again, pace.search = 1500*time.Millisecond, 4*time.Second, 6*time.Second, 500*time.Millisecond, 200*time.Millisecond
+	pace.gather, pace.patience, pace.giveUp, pace.again, pace.search, pace.alone = 1500*time.Millisecond, 4*time.Second, 6*time.Second, 500*time.Millisecond, 200*time.Millisecond, 3*time.Second
 }
 
 // party is a match of several computers, whose cables can be pulled.
@@ -32,6 +32,7 @@ type party struct {
 
 	keep, wait time.Duration // HostConfig's
 	mu         sync.Mutex
+	split      atomic.Bool    // the internet between the two homes is broken (home)
 	open       map[*pc]string // who can be found by the code, and where
 }
 
@@ -78,7 +79,7 @@ func (p *party) cable(conn net.Conn, lag time.Duration, ends ...*pc) net.Conn {
 			}
 		}()
 		held := func() bool {
-			return slices.ContainsFunc(ends, func(e *pc) bool { return e.off.Load() || e.dead.Load() })
+			return slices.ContainsFunc(ends, func(e *pc) bool { return e.off.Load() || e.dead.Load() }) || p.split.Load() && len(ends) == 2 && home(ends[0]) != home(ends[1])
 		}
 		for l := range line {
 			time.Sleep(time.Until(l.due))

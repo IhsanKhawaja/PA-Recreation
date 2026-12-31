@@ -28,7 +28,7 @@ import (
 // Orders that no turn had yet are sent again.
 
 // pace is how long everything takes. Only tests change it.
-var pace = struct{ beat, alive, quiet, gather, patience, giveUp, again, search time.Duration }{
+var pace = struct{ beat, alive, quiet, gather, patience, giveUp, again, search, alone time.Duration }{
 	beat:     time.Second,      // between two words to the other guests
 	alive:    5 * time.Second,  // one who hasn't said anything for so long isn't counted on
 	quiet:    10 * time.Second, // from the host: it is gone, if all the guests say the same. Alone a guest waits for idleTimeout.
@@ -37,6 +37,7 @@ var pace = struct{ beat, alive, quiet, gather, patience, giveUp, again, search t
 	giveUp:   30 * time.Second, // without a new host
 	again:    15 * time.Second, // before a connection between two guests is tried again
 	search:   3 * time.Second,  // from one try to find the match's host to the next
+	alone:    20 * time.Second, // before who finds none becomes one
 }
 
 // heirs is who takes the host's place, first the first, by member.
@@ -332,7 +333,7 @@ func (c *Client) lead(group []*link, now time.Time) {
 	a, b := within()
 	h := &Host{cfg: HostConfig{Check: c.cfg.Check, Settings: c.lobby.Settings, Interval: c.cfg.Interval, Log: c.cfg.Log,
 		Keep: c.cfg.Keep, Wait: c.cfg.Wait, Watchers: c.cfg.Watchers}, done: make(chan struct{}),
-		hashes: map[uint64]uint64{}, over: maps.Clone(c.over), spent: map[int]time.Duration{}, looked: now, beaten: c.beaten, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
+		hashes: map[uint64]uint64{}, over: maps.Clone(c.over), spent: map[int]time.Duration{}, key: c.cfg.Key, looked: now, beaten: c.beaten, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
 	if h.cfg.Interval <= 0 {
 		h.cfg.Interval = DefaultInterval
 	}
@@ -347,14 +348,14 @@ func (c *Client) lead(group []*link, now time.Time) {
 	for _, l := range group {
 		p := newPeer(l.w, c.names[l.member])
 		p.member, p.at, p.moved = l.member, min(l.told.At, c.next-1), now
-		peers[l.member], l.peer = p, p
+		peers[l.member], l.peer, l.host = p, p, h
 	}
 	t := takeover{View: c.view + 1, Host: c.me, Tick: c.next - 1, Begun: c.begun != nil}
 	var left []Left
 	if t.Begun {
 		start := *c.begun
 		h.phase, h.tick, h.settings, h.start, h.past = inMatch, t.Tick, c.begun.Settings, &start, c.past
-		h.past.turns = slices.Clone(c.past.turns)
+		h.past.turns, h.past.sums = slices.Clone(c.past.turns), slices.Clone(c.past.sums)
 		for i := range h.slots {
 			h.slots[i].kind = SlotClosed
 		}

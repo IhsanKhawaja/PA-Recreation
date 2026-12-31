@@ -186,12 +186,13 @@ func TestGuestFindsTheWayBack(t *testing.T) {
 
 func TestTicketGetsOld(t *testing.T) {
 	a := onlineApp(t, "Bo")
-	good := `{"Where":"1.2.3.4","Key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","Name":"Bo","Check":"same","With":["Ann"],"Seen":"` + time.Now().Add(-5*time.Minute).Format(time.RFC3339) + `"}`
+	good := `{"Where":"1.2.3.4","Key":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","Name":"Bo","Check":"same","With":["Ann"],"Keys":["AAAA"],"Seen":"` + time.Now().Add(-5*time.Minute).Format(time.RFC3339) + `"}`
 	for s, want := range map[string]bool{
 		good: true,
 		strings.Replace(good, `"same"`, `"older"`, 1):      false,
 		strings.Replace(good, `["Ann"]`, `[]`, 1):          false,
 		strings.Replace(good, `AAAA`, ``, 1):               false,
+		strings.Replace(good, `["AAAA"]`, `[]`, 1):         false, // from an older version
 		strings.Replace(good, `"Seen":"2`, `"Seen":"1`, 1): false,
 		`{`: false,
 	} {

@@ -42,6 +42,7 @@ type link struct {
 	start  bool   // and whether the start
 	idle   bool   // it should have taken the host's place, and didn't
 	peer   *peer  // set once this computer is the host, and it a guest
+	host   *Host  // and that host
 }
 
 // try is a connection being made.
@@ -228,7 +229,7 @@ func (c *Client) talk(l *link, in *bufio.Reader) {
 		l.conn.SetReadDeadline(time.Now().Add(idleTimeout))
 		kind, b, err := readMessage(in, maxFromHost)
 		c.mu.Lock()
-		if p, h := l.peer, c.leads; p != nil {
+		if p, h := l.peer, l.host; p != nil {
 			c.mu.Unlock()
 			if len(b) > maxToHost {
 				err = errors.New("too long a message")
