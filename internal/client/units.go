@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
@@ -54,81 +55,108 @@ type unitView struct {
 // merge-join pairs them in O(n). Units new this tick are drawn where they are.
 func (a *App) interpolateUnits(alpha float64, out []unitView) []unitView {
 	a.updateLowAir(alpha)
+	n := len(a.curr.Units)
+	out = slices.Grow(out[:0], n)[:n]
+	sideBySide(n, func(from, to int) { a.interpolate(alpha, out, from, to) })
+	carryCargo(out)
+	a.drawLeaving(out, alpha) // assembly.go
+	return out
+}
+
+// interpolate fills out[from:to].
+func (a *App) interpolate(alpha float64, out []unitView, from, to int) {
 	prev := a.prev.Units
-	j := 0
-	for _, u := range a.curr.Units {
+	j, _ := findUnit(prev, a.curr.Units[from].ID)
+	tick := 1 / float64(max(a.cfg.TickRate, 1))
+	var kinds infoMemo
+	var body protocol.BodyID // the last one looked up, where it is, and the cell that the last unit on it was in
+	var at mathx.Vec3
+	hint, looked := int32(-1), false
+	for i := from; i < to; i++ {
+		u := &a.curr.Units[i]
 		for j < len(prev) && prev[j].ID < u.ID {
 			j++
+		}
+		var was *protocol.UnitState
+		if j < len(prev) && prev[j].ID == u.ID {
+			was = &prev[j]
 		}
 		local, fwd := u.Pos, u.Forward
 		aim := u.Aim
 		var speed, turn, climb float64
 		var vel mathx.Vec3
 		backward := false
-		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body == u.Body && !leapt(prev[j].Pos, u.Pos) {
-			local = prev[j].Pos.Lerp(u.Pos, alpha)
-			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
-			tick := 1 / float64(max(a.cfg.TickRate, 1))
-			vel = u.Pos.Sub(prev[j].Pos).Scale(1 / tick)
+		if was != nil && was.Body == u.Body && !leapt(was.Pos, u.Pos) {
+			local = was.Pos.Lerp(u.Pos, alpha)
+			fwd = was.Forward.Lerp(u.Forward, alpha)
+			vel = u.Pos.Sub(was.Pos).Scale(1 / tick)
 			speed = vel.Len()
-			turn = turnRate(prev[j].Forward, u.Forward, u.Pos, tick)
-			if was := prev[j].Aim; aim != (mathx.Vec3{}) && was != (mathx.Vec3{}) {
-				if d := was.Lerp(aim, alpha); d.LenSq() > 1e-6 {
+			turn = turnRate(was.Forward, u.Forward, u.Pos, tick)
+			if aim != (mathx.Vec3{}) && was.Aim != (mathx.Vec3{}) {
+				if d := was.Aim.Lerp(aim, alpha); d.LenSq() > 1e-6 {
 					aim = d.Norm()
 				}
 			}
-			climb = (u.Alt - prev[j].Alt) / tick
-			backward = u.Pos.Sub(prev[j].Pos).Dot(u.Forward) < 0
+			climb = (u.Alt - was.Alt) / tick
+			backward = u.Pos.Sub(was.Pos).Dot(u.Forward) < 0
 		}
-		if j < len(prev) && prev[j].ID == u.ID && prev[j].Body != u.Body && u.Layer == prev[j].Layer && u.Bound|prev[j].Bound != 0 {
+		if was != nil && was.Body != u.Body && u.Layer == was.Layer && u.Bound|was.Bound != 0 {
 			// It leaves a planet or gets to one: the same place, seen from another one's middle.
-			local = a.bodyPos(prev[j].Body, 0).Add(prev[j].Pos).Sub(a.bodyPos(u.Body, 0)).Lerp(u.Pos, alpha)
-			fwd = prev[j].Forward.Lerp(u.Forward, alpha)
+			local = a.bodyPos(was.Body, 0).Add(was.Pos).Sub(a.bodyPos(u.Body, 0)).Lerp(u.Pos, alpha)
+			fwd = was.Forward.Lerp(u.Forward, alpha)
 		}
-		local = a.liftLocal(u.Body, local) // onto the drawn tiles (V6)
+		local = a.liftNear(u.Body, local, &hint) // onto the drawn tiles (V6)
 		if u.Layer == protocol.LayerAir {
 			local = a.lowered(u.Body, local)
 		}
-		ground := a.bodyPos(u.Body, alpha).Add(local)
+		if !looked || body != u.Body {
+			body, at, looked = u.Body, a.bodyPos(u.Body, alpha), true
+		}
+		ground := at.Add(local)
 		around := local
-		if travels(&u) {
+		if travels(u) {
 			if u.Layer == protocol.LayerAir {
 				local = a.loweredOut(local, alpha)
 				ground = local
 			}
-			was := fwd
-			if j < len(prev) && prev[j].ID == u.ID {
-				was = prev[j].Forward
+			turned := fwd
+			if was != nil {
+				turned = was.Forward
 			}
-			fwd = a.trips.turnTo(u.ID, was, fwd, (float64(a.curr.Tick)+alpha)/float64(max(a.cfg.TickRate, 1)))
+			a.trips.mu.Lock() // few travel at a time
+			fwd = a.trips.turnTo(u.ID, turned, fwd, (float64(a.curr.Tick)+alpha)/float64(max(a.cfg.TickRate, 1)))
 			around = upright(local, fwd, a.spheres(alpha)) // tripsdraw.go: its middle isn't the sun
+			a.trips.mu.Unlock()
 		}
-		v := makeView(u, a.infoOf(u.Owner, u.Def), ground, around, fwd)
-		if travels(&u) {
+		v := &out[i]
+		v.set(u, kinds.of(a, u.Owner, u.Def), ground, around, fwd)
+		if travels(u) {
 			v.local = v.center
 		}
-		v.aim = a.aimDrawn(&u, aim)
+		v.aim = a.aimDrawn(u, aim)
 		v.speed, v.vel, v.turn, v.climb, v.backward = speed, vel, turn, climb, backward
-		if v.made = u.Made; u.Making != "" && j < len(prev) && prev[j].ID == u.ID && prev[j].Making == u.Making && prev[j].Made <= u.Made {
-			v.made = prev[j].Made + (u.Made-prev[j].Made)*alpha
+		if v.made = u.Made; u.Making != "" && was != nil && was.Making == u.Making && was.Made <= u.Made {
+			v.made = was.Made + (u.Made-was.Made)*alpha
 		}
 		if u.Launch > 0 {
 			v.launch, v.at = u.Launch, local
-			if j < len(prev) && prev[j].ID == u.ID && prev[j].Launch > 0 {
-				v.launch = prev[j].Launch + (u.Launch-prev[j].Launch)*alpha
+			if was != nil && was.Launch > 0 {
+				v.launch = was.Launch + (u.Launch-was.Launch)*alpha
 			}
 		}
-		out = append(out, v)
 	}
-	carryCargo(out)
-	a.drawLeaving(out, alpha) // assembly.go
-	return out
 }
 
 // makeView places one unit for drawing and picking. ground is the world-space
 // point under it, local the same point planet-local (its direction is "up"),
 // and fwd its heading (zero for structures).
-func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd mathx.Vec3) unitView {
+func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd mathx.Vec3) (v unitView) {
+	v.set(&u, &info, ground, local, fwd)
+	return v
+}
+
+// set makes v what makeView returns, whatever it was before.
+func (v *unitView) set(u *protocol.UnitState, info *protocol.DefInfo, ground, local, fwd mathx.Vec3) {
 	r := info.Radius
 	if r <= 0 {
 		r = 5
@@ -139,9 +167,9 @@ func makeView(u protocol.UnitState, info protocol.DefInfo, ground, local, fwd ma
 	k := r * s
 	mid := (m.lo.Y + m.hi.Y) / 2 * k // the model's vertical middle (air models float above their origin)
 	half := (m.hi.Y - m.lo.Y) / 2 * k
-	return unitView{
-		state:  u,
-		info:   info,
+	*v = unitView{
+		state:  *u,
+		info:   *info,
 		center: ground.Add(up.Scale(mid)),
 		local:  local.Add(up.Scale(mid)),
 		radius: max(half, k*1.2),
@@ -172,17 +200,20 @@ func (a *App) cullUnits(alpha float64) {
 		a.culled = key
 	}
 	aspect := float64(rl.GetScreenWidth()) / float64(max(rl.GetScreenHeight(), 1))
-	for i := range a.units {
-		v := &a.units[i]
-		if v.state.Body != a.focus || v.info.Layer == protocol.LayerOrbital {
-			continue
+	center, radius := a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus)
+	sideBySide(len(a.units), func(from, to int) {
+		for i := from; i < to; i++ {
+			v := &a.units[i]
+			if v.state.Body != a.focus || v.info.Layer == protocol.LayerOrbital {
+				continue
+			}
+			reach := v.radius*3 + 30 // its shadow and light pool reach past it
+			if v.info.Layer == protocol.LayerAir {
+				reach += 120
+			}
+			v.off = !inView(cam, aspect, v.ground, reach, center, radius)
 		}
-		reach := v.radius*3 + 30 // its shadow and light pool reach past it
-		if v.info.Layer == protocol.LayerAir {
-			reach += 120
-		}
-		v.off = !inView(cam, aspect, v.ground, reach, a.bodyPos(a.focus, alpha), a.bodyRadius(a.focus))
-	}
+	})
 }
 
 func (a *App) drawUnits() {
@@ -273,8 +304,10 @@ func (a *App) markTinyModels() {
 	pos := a.camView().Pos
 	h := float64(rl.GetScreenHeight())
 	fovy := float64(a.camera3D().Fovy)
-	for i := range a.units {
-		v := &a.units[i]
-		v.tiny = v.off || v.icon == 1 && modelTooSmall(modelPx(v.radius, v.center.Dist(pos), h, fovy), iconScreenPx(&v.info, a.icon.px))
-	}
+	sideBySide(len(a.units), func(from, to int) {
+		for i := from; i < to; i++ {
+			v := &a.units[i]
+			v.tiny = v.off || v.icon == 1 && modelTooSmall(modelPx(v.radius, v.center.Dist(pos), h, fovy), iconScreenPx(&v.info, a.icon.px))
+		}
+	})
 }

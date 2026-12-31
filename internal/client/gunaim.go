@@ -74,7 +74,7 @@ func (a *App) aimDrawn(u *protocol.UnitState, aim mathx.Vec3) mathx.Vec3 {
 		return aim
 	}
 	if u.Layer != protocol.LayerAir {
-		k, ok := slices.BinarySearchFunc(a.curr.Units, u.WeaponTarget, func(v protocol.UnitState, id protocol.EntityID) int { return int(v.ID) - int(id) })
+		k, ok := findUnit(a.curr.Units, u.WeaponTarget)
 		if !ok || a.curr.Units[k].Layer != protocol.LayerAir {
 			return aim
 		}
