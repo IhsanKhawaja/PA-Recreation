@@ -299,6 +299,8 @@ func (t *alertTracker) note(prev, curr protocol.Snapshot, me protocol.PlayerID, 
 					t.has[alertOwnCommander][classUnit] = false // much worse than at the last warning
 				}
 				raise(alertOwnCommander, commanderText(&u), u)
+			} else if hit && underRocket(&prev, &curr, &u, catalog) {
+				raise(alertDamage, name(u.Def)+" hit by a falling rocket", u)
 			} else if hit {
 				raise(alertDamage, name(u.Def)+" under attack", u)
 			} else if friends && u.Health < p.Health && u.Built >= 1 && p.Built >= 1 && u.Owner != me && allied(u.Owner, me) {

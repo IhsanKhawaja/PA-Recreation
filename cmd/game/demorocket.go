@@ -17,7 +17,7 @@ var (
 	launchDefs  = flag.String("demo-launch", "orbital_radar", "with -demo-stage launch: what the launchers build, separated by commas")
 	launchCount = flag.Int("demo-launch-n", 1, "with -demo-stage launch: how many launchers")
 	launchEarly = flag.Float64("demo-launch-early", 1.5, "with -demo-stage launch: seconds until the first rocket leaves when the window opens, negative when it already left")
-	launchCam   = flag.String("demo-launch-cam", "close", "with -demo-stage launch: the camera: 'close' stands beside the pad, 'follow' climbs along, 'orbit' waits up there, 'play' is the player's own")
+	launchCam   = flag.String("demo-launch-cam", "close", "with -demo-stage launch: the camera: 'close' stands beside the pad, 'follow' climbs along, 'orbit' waits up there, 'fall' watches the spent rocket land on enemies, 'play' is the player's own")
 )
 
 func launchScene(s *stage) {
@@ -56,6 +56,10 @@ func launchScene(s *stage) {
 	if *launchCam == "play" {
 		return
 	}
+	if *launchCam == "fall" {
+		watchFall(s)
+		return
+	}
 	b := s.w.Bodies[0]
 	pad := s.w.Unit(pads[0]).Pos
 	up, orbit := pad.Norm(), sim.OrbitRadius(b)
@@ -81,5 +85,33 @@ func launchScene(s *stage) {
 			return at(mix(-26-6*climb, -2.6*R), mix(-44-10*climb, -4.6*R), mix(16+(top-8)*climb, top+1.9*R)), up.Scale(ground + h), 42
 		}
 		return at(-34, -74, 9), up.Scale(ground + 26), 46
+	}
+}
+
+// watchFall goes on until the spent rocket is on its way down, puts enemies where it will land
+// and the camera beside them.
+func watchFall(s *stage) {
+	for len(s.w.Snapshot().Falls) == 0 {
+		s.game.Step(nil)
+	}
+	f := s.w.Snapshot().Falls[0]
+	for _, u := range s.w.Snapshot().Units {
+		if u.Def == defs.VehicleTank { // or it shoots them first
+			s.w.Remove(u.ID)
+		}
+	}
+	up := f.To.Norm()
+	pad := f.From.ProjectOnPlane(up).Norm()
+	side := up.Cross(pad)
+	for _, p := range [][2]float64{{0, 0}, {9, 6}, {-8, 9}, {-5, -11}, {12, -7}, {-26, 14}, {24, 18}} {
+		if u := s.w.SpawnUnit(defs.Get(defs.VehicleFabricator), 2, f.Body, f.To.Add(side.Scale(p[0])).Add(pad.Scale(p[1]))); u != nil {
+			u.Forward = pad
+		}
+	}
+	for s.w.Snapshot().Falls[0].Left > 60 {
+		s.game.Step(nil)
+	}
+	client.StagePath = func(float64) (eye, to mathx.Vec3, fovy float64) {
+		return f.To.Add(up.Scale(46)).Sub(pad.Scale(62)).Add(side.Scale(26)), f.To.Add(up.Scale(12)).Add(pad.Scale(10)), 46
 	}
 }

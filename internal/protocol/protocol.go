@@ -206,6 +206,7 @@ type Snapshot struct {
 	Players     []PlayerState
 	Projectiles []ProjectileState // shots in flight (hitscan weapons never appear)
 	Waves       []WaveState       // shockwaves of big explosions under way, by ID
+	Falls       []FallState       // spent rockets on their way down, in the order they let go
 
 	// GameOver is set once at most one player is left alive (a commander's
 	// death eliminates its owner). From then on the sim ignores commands.
@@ -389,6 +390,18 @@ type WaveState struct {
 	Force float64    // the share of its damage it still does at Front, 1 to 0
 }
 
+// FallState is the spent rocket of an Orbital Launcher on its way down. It hurts everybody
+// within Reach of To, its owner's side too, but not the launcher it came from. One missing from the next snapshot has landed.
+type FallState struct {
+	ID    EntityID // the unit it took up
+	Owner PlayerID
+	Body  BodyID
+	From  mathx.Vec3 // planet-local: where it let go
+	To    mathx.Vec3 // and where it lands
+	Reach float64
+	Left  int // ticks until then, out of FallTicks
+}
+
 // ProjectileState is one projectile in flight. The client interpolates it
 // between snapshots by ID; a projectile missing from the next snapshot has hit
 // (or expired).
@@ -545,10 +558,11 @@ type UnitState struct {
 }
 
 // A rocket takes LiftTicks from its pad to orbit (UnitState.Launch), and what was on it then
-// UnfoldTicks to put itself together.
+// UnfoldTicks to put itself together. The rocket takes FallTicks back to the ground.
 const (
 	LiftTicks   = 100
 	UnfoldTicks = 60
+	FallTicks   = 80
 )
 
 // PlayerState is one player's economy and status.

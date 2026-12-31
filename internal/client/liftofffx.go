@@ -3,6 +3,8 @@ package client
 import (
 	"math"
 
+	rl "github.com/gen2brain/raylib-go/raylib"
+
 	"github.com/IhsanKhawaja/PA-Recreation/internal/client/lookgen"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -152,7 +154,11 @@ func (f *lookFX) fallen(a *App, alpha, dt float64) {
 		age := (float64(a.curr.Tick-s.born) + alpha) * a.tickTime()
 		_, mid := s.at(age)
 		up := mid.Norm()
+		lands := s.land != (mathx.Vec3{})
 		down := s.v.Dot(up)-stageFall*age < -20 // it glows as it gets faster
+		if lands {
+			down = age > 0.35*s.takes
+		}
 		if gap := mid.Dist(s.last); gap > 3 {
 			if gap < 40 && s.body == a.focus {
 				size := 1.0
@@ -166,11 +172,15 @@ func (f *lookFX) fallen(a *App, alpha, dt float64) {
 			}
 			s.last = mid
 		}
-		if mid.Len() > s.low && age < 12 {
+		if lands && age < s.takes || !lands && mid.Len() > s.low && age < 12 {
 			continue
 		}
 		s.out = true
 		if s.body != a.focus {
+			continue
+		}
+		if lands {
+			f.rocketDown(a, s)
 			continue
 		}
 		size := 2.2
@@ -179,4 +189,39 @@ func (f *lookFX) fallen(a *App, alpha, dt float64) {
 		}
 		f.explode(s.body, mid, size, 0, up, false, s.owner)
 	}
+}
+
+// rocketDown is a spent rocket hitting the ground.
+func (f *lookFX) rocketDown(a *App, s *stage) {
+	defer f.as(rankPlain)()
+	floor := s.land.Len()
+	up, slope := s.land.Norm(), a.slopeAt(s.body, s.land)
+	f.explode(s.body, s.land.Add(up.Scale(1.5)), 7, floor, slope, true, s.owner)
+	side := up.AnyPerp().Norm()
+	for range f.count(26) { // the dirt it throws up
+		d := rotateAbout(mathx.Vec3{}, up, f.rnd()*2*math.Pi).applyDir(side)
+		f.add(puff{kind: fxSmoke, body: s.body, p: s.land.Add(d.Scale(f.span(1, 4))), v: d.Scale(f.span(6, 20)).Add(up.Scale(f.span(4, 20))), s0: 1.2, s1: f.span(4, 7), life: f.span(1, 2.4), drag: 1.6, fall: 5, col: colDust, a: 0.6, floor: floor})
+	}
+}
+
+// fallColor is the ring around the spot where a spent rocket will land.
+var fallColor = rl.NewColor(255, 170, 40, 235)
+
+// drawFalls marks the ground where spent rockets will land: how far each reaches, and a second
+// ring that closes in until it is there. It adds to b, and says whether there was any.
+func (a *App) drawFalls(b *decalBatch, cam mathx.Vec3, alpha float64) bool {
+	any := false
+	for i := range a.curr.Falls {
+		f := &a.curr.Falls[i]
+		if f.Body != a.focus {
+			continue
+		}
+		any = true
+		origin, surf := a.bodyPos(f.Body, alpha), a.surfaceOf(f.Body)
+		w := decalWidth(cam.Dist(origin.Add(f.To)), orderMarkerPx, orderMarkerMinW)
+		left := mathx.Clamp((float64(f.Left)-alpha)/protocol.FallTicks, 0, 1)
+		b.ring(surf, origin, f.To, f.Reach, w, 64, fallColor)
+		b.ring(surf, origin, f.To, math.Max(f.Reach*left, 0.8), w, 40, fallColor)
+	}
+	return any
 }

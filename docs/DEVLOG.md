@@ -2268,3 +2268,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** The first version took over most of Titans' numbers, and Hard then beat Absurd 10 to 6. One number at a time against Absurd showed that a braver judgement of fights, fewer builders, fewer factories and pauses under seven seconds change nothing here; how often it decides and how fast it spreads do. Meanwhile the setup screen was rebuilt for eight players on eight teams, so the incomes moved into its cards.
 - **Not known:** how the levels feel to a person. Only the slow stand-in has played them.
 - **How I steered / corrected the agent:** Ihsan saw the three newcomer fixes, asked "Is that how it works in Pat?", and then: "Match Titans".
+
+## 2026-12-31 04:30 — The spent rocket comes down on somebody
+- **Session/branch:** sim/rocket-damage (cloud thread)
+- **What was built:** The rocket of an Orbital Launcher used to burn up on its way down. Now it lands 4 s after it let go and does 200 damage within 5, falling to nothing at 15, to friend and foe on land and at sea. A ring on the ground shows where, and a second one closes in until it is there. It picks the closest spot beside the pad with nothing of its own side around, plans and passing units included; where buildings leave none it burns up as before. The launcher it came from is never hurt. "Tank hit by a falling rocket" replaces "under attack". Network version 31.
+- **What worked:** Counting every hit in the 40-match sweep. The first version hurt 58 things with 529 rockets, all of them the owner's. Looking ahead at where units drive and at what builders are about to place left 27 with 703: 12 units and one building just begun were lost in 40 matches, and nothing of an enemy's was hit.
+- **What went wrong:** This was offered to Ihsan as "in Titans the falling rocket hurts". It doesn't: six mods' copies of the game's file for it have damage 0, and the reports of hurt fabricators are from the beta of 2014. He was told and wanted it all the same.
+- **How I steered / corrected the agent:** Ihsan: "Add rocket damage", "Yes, add the damage", then "wait, are rockets from launch going to damage the launcher? if so, delete that".
+- **Pictures:** `docs/screenshots/rocket-lands.jpg`
