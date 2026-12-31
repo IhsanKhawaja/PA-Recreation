@@ -245,6 +245,8 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 				lo: speedRange[0], hi: speedRange[1], format: multiplier},
 			{label: "Invert zoom", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.InvertZoom }},
 			{label: "Edge panning", kind: kindToggle, flag: func(s *Settings) *bool { return &s.General.EdgePan }},
+			{label: "Camera glide", kind: kindSlider, note: "how long the view runs on; 0 stops at once", val: func(s *Settings) *float64 { return &s.General.CamGlide },
+				lo: glideRange[0], hi: glideRange[1], format: multiplier},
 			{label: "UI scale", kind: kindSlider, note: "the panels in a match", val: func(s *Settings) *float64 { return &s.General.UIScale },
 				lo: uiScaleRange[0], hi: uiScaleRange[1], format: multiplier},
 		}
@@ -266,6 +268,8 @@ func settingItems(tab settingsTab, q Quality) []settingItem {
 			presetItem("Quality"),
 			{label: "MSAA 4x", kind: kindToggle, note: "restart required", flag: func(s *Settings) *bool { return &s.Graphics.MSAA }},
 			{label: "Icons at all times", kind: kindToggle, note: "2D icons over units at any zoom", flag: func(s *Settings) *bool { return &s.Graphics.AlwaysIcons }},
+			{label: "Icon distance", kind: kindSlider, note: "how far away units turn into icons", val: func(s *Settings) *float64 { return &s.Graphics.IconDistance },
+				lo: iconDistRange[0], hi: iconDistRange[1], format: multiplier},
 		}, effectItems(tabGraphics, q)...)
 	case tabAnimation, tabEffects:
 		return append([]settingItem{presetItem("Preset")}, effectItems(tab, q)...)

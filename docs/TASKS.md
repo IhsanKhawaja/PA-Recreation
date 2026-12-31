@@ -53,6 +53,13 @@
   (`marks.go`, `decalcrowd.go`), icons, circles and bars are one draw call (`overlaybatch.go`).
   - [ ] Follow-up: time it on the Mac against e6b5696 (the commands are at the end of `docs/measure/MEASURE.md`).
 
+## Icons by distance (Ihsan, 2026-12-31: "it should be based on units and how far the units are from the camera")
+- [x] 👁 Each unit turns into an icon by its own distance from the camera, larger ones later (`client/icondistance.go`).
+- [x] 👁 Icons grow a little the higher the camera is, up to a limit.
+- [x] 👁 Settings > Graphics > Icon distance, as in Titans ("Icon Display Distance").
+- [x] 👁 A selected crowd's circles no longer hide its icons, and those who only watch have icons and health bars.
+  - [ ] Follow-up: time it on the Mac against 222ffd3 (`docs/measure/MEASURE.md`, "Icons by distance").
+
 ## Controls that StarCraft and Titans players expect (Ihsan, 2026-12-29: "Fix those five")
 - [x] 👁 A group's number twice goes to the group.
 - [x] 👁 Space goes to the last alert, then back; banners keep their place, last 8 s and take late clicks and clicks over enemies.
@@ -61,6 +68,18 @@
 - [x] F is idle fabricators everywhere: factories queue theirs with C, and the Flak Cannon is click only.
 - [x] 👁 Zooming in goes to the ground under the mouse.
   - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
+
+## The camera as in Titans (Ihsan, 2026-12-31: "the camera feels really akward, look how pat does it")
+- [x] 👁 What is under the mouse stays there while zooming in; the wheel glides instead of jumping, and in and out are the same size.
+- [x] 👁 The view runs on for a moment after the arrows, and a planet that is let go of while it is pulled turns on. Settings > General > Camera glide, 0 = off.
+- [x] The arrows no longer whirl the planet past from far out. Two at once are no faster than one.
+- [x] The tilt comes later on the way down; it begins and ends where it did (CAM6).
+- [x] Alt + middle-drag and Alt + left or right turn the view, Alt + up or down zoom.
+- [x] An alert on the planet in view is flown to. Other jumps stay cuts.
+- [x] A Mac's slow wheel notches count in full and its quick ones don't leap; a trackpad is four times calmer, and sideways swipes don't zoom.
+  - [ ] Follow-up: try the wheel and the trackpad on a real Mac. The numbers are from what macOS is documented to send (`wheelSense`).
+  - [ ] Follow-up: pinching does nothing. raylib doesn't pass it on, so it takes a little Mac code of our own, which has to be built and tried on a Mac.
+  - [ ] Follow-up, his call: Titans follows a group whose number is pressed twice, and what is selected with T. Here the view goes there once.
 
 ## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
 - [x] 👁 Ctrl + Shift + number adds to the group; Shift + number saves the view, as before (Ihsan). On a Mac groups are Command + number (Control is macOS's own).
@@ -954,3 +973,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] `simbench -seeds` names every big army or fleet that does nothing for long (`cmd/simbench/idle.go`).
   - [x] **A commander on separate land isn't safe** ("Close the island gap", `ai/landing.go`): scouts look there once he is lost, Artillery Turrets go up on the shore
     that reaches him, and a flying fabricator puts up a teleporter over there for the army. `simbench -island 2 -ai 1` plays it, `-fort` makes him a fortress.
+- **Spacing** (Ihsan, 2026-12-31: "unit distanfcing for Air and Orbital is really akward", "planet distance for the auto generated ones are really akward").
+  - [x] 🔒👁 **Aircraft and satellites get a place each** (`sim/flock.go`, `Def.Room`). Network version 35.
+  - [x] 🔒👁 **Even orbits** in new systems (`planetspec/generate.go`), on the small map too (`client/minimap.go`), and faster long flights (`farOff`).

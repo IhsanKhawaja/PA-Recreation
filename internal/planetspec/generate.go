@@ -252,38 +252,79 @@ func (g maker) planet(b *Spec, p place, zone int) {
 	}
 }
 
-// moonStep and sunStep are what the orbits are rounded to.
+// What the orbits are rounded to, and the room that everything on them gets. A moon hangs
+// about as far off as the usual one, and the next ones follow in even steps. The planets keep
+// clear of the sun's glare, on orbits about as far apart from each other, as far out as
+// Titans' system designer lets them be (13,400 to 37,500).
 const (
 	moonStep = 50
 	sunStep  = 250
+
+	firstMoon = 340 // hundredths of its planet's radius to the first moon's orbit
+	nextMoon  = 145 // and from each to the next
+	moonRoom  = 300 // between the skies of two moons, or a moon's and its planet's, at least
+
+	sunFirst = 10000 // the innermost planet's orbit
+	sunLeast = 7000  // the same in a full system, while that makes enough room
+	sunLast  = 37500 // the outermost one's, about
+	sunNext  = 4500  // from one orbit to the next, at least while there is room for it
+	sunRoom  = 1000  // between what circles one planet and what circles the next
+	sunEven  = 80    // percent of the widest step that the others have at least
+	sunWiden = 5     // percent by which each step is wider than the one before
 )
 
-// lay puts everything on its orbit, from the inside out: each as close as it can be
-// (checkOrbits) and a little farther. order is the planets around the sun.
+// lay puts everything on its orbit, from the inside out. order is the planets around the sun.
 func (g maker) lay(s *System, order []int) {
-	up := func(v float64, step int) float64 { // to the next whole step
+	up := func(v float64, step int) int { // to the next whole step
 		n := int(v) / step
 		if float64(n*step) < v {
 			n++
 		}
-		return float64(n * step)
+		return n * step
 	}
 	for _, p := range order {
-		out := s.Body(p).shell()
-		for n := 2; n <= s.Bodies(); n++ {
+		r, out := int(s.Body(p).Radius), s.Body(p).shell()
+		for n, k := 2, 0; n <= s.Bodies(); n++ {
 			if s.Parent(n) != p {
 				continue
 			}
 			own := s.Body(n).shell()
-			s.Body(n).Orbit = up(max(OrbitRange.Min, out+own)+float64(moonStep*g.between(2, 8)), moonStep)
+			at := float64(r*(firstMoon+k*nextMoon+g.between(-10, 10))) / 100
+			s.Body(n).Orbit = float64(up(max(OrbitRange.Min, at, out+own+moonRoom), moonStep))
 			out = s.Body(n).Orbit + own
+			k++
 		}
 	}
-	out := float64(sunGlow * s.Home.Radius)
-	for _, p := range order {
-		own := s.reach(p)
-		s.Body(p).Orbit = max(SunOrbitRange.Min, up(out+own+float64(sunStep*g.between(1, 3)), sunStep))
-		out = s.Body(p).Orbit + own
+	first := up(max(SunOrbitRange.Min, float64(sunGlow*s.Home.Radius)+s.reach(order[0])), sunStep) // the closest it can be
+	need, step, most := make([]int, len(order)), make([]int, len(order)), sunNext
+	for i := 1; i < len(order); i++ {
+		need[i] = up(s.reach(order[i-1])+s.reach(order[i])+sunRoom, sunStep)
+		most = max(most, need[i]*sunEven/100)
+	}
+	at := max(first, sunFirst+sunStep*g.between(-4, 4))
+	spare, sum := 0, at // spare is how much of the steps can go
+	for i := 1; i < len(order); i++ {
+		step[i] = max(need[i], most*(100+sunWiden*(i-1)+g.between(-3, 3))/100)
+		spare += step[i] - need[i]
+		sum += step[i]
+	}
+	over := sum - sunLast // of a full system: closer to the sun, and closer together
+	in := func(least int) {
+		n := max(0, min(over, at-max(first, least)))
+		at, over = at-n, over-n
+	}
+	if in(sunLeast); over > 0 && spare > 0 {
+		k := min(over, spare)
+		for i := 1; i < len(order); i++ {
+			step[i] -= (step[i] - need[i]) * k / spare
+		}
+		over -= k
+	}
+	in(first)
+	for i, p := range order {
+		at += step[i]
+		s.Body(p).Orbit = float64(up(float64(at), sunStep))
+		at = int(s.Body(p).Orbit)
 	}
 }
 

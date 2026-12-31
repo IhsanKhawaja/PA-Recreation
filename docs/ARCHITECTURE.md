@@ -74,7 +74,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
   set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
   body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)
-  and sends them on `TerrainData` for the client's icon-view and tilt thresholds. The client draws it last in the world pass
+  and sends them on `TerrainData` for the client's tilt thresholds. The client draws it last in the world pass
   (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
@@ -92,7 +92,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   makes new systems instead (below), so these are for `-bodies`, tests and matches saved before.
 - **New systems** (`planetspec.Generate`): 1 to `MaxBodies` (10) bodies from a seed, a size and the number of players, as a designed system that nobody designed. Body 2 is always a
   moon of the first planet, the others are planets with or without moons, numbered by how near they are because the AI settles them in that order. The first planet has room and at least three
-  metal clusters for each player. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
+  metal clusters for each player. `maker.lay` spreads the orbits: the innermost planet 9,000 to 11,000 from the sun, the next ones in steps of about 4,500 or more that grow by 5% each, the last one at
+  37,500 or so (Titans' designer allows 13,400 to 37,500), a first moon at 3.4 radii of its planet and the next ones 1.45 farther each. Only a full system moves closer in. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
   generator doesn't change saved matches. `sim.New` makes the bodies side by side on several cores.
 - **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
   radius 300 to 800, water 0 to 0.7, relief 0.02 to 0.12, 12 to 60 metal spots) that the home planet is generated from,
@@ -116,8 +117,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   only for the client). Every knob at 0 is what planets were before, hashes included.
   `Spec.Around` says what a body circles: the sun, the first planet or any other body, moons of moons too; `Orbit.Parent` 0 is the sun, and `updateBodies` places
   parents first. The first planet can circle a gas giant. `System.Check` compares how far each body reaches with everything that circles it, so nothing collides at any tilt, and
-  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 15,000 units takes the
-  same time as one of 15,000), and go around the sun.
+  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 9,500 units takes the
+  same time as one of 9,500), and go around the sun.
 - **Things placed by hand** (PD-5). `Spec.Stamps` is a string of 8-byte `planetspec.Stamp`s (tool, style, where, size, level, turn), so a `Spec` stays a plain value that
   is compared, copied, hashed and sent like before; at most 500 on a body and 1,500 in a system, which with everything else stays under netplay's 32 KB. `planet/stamps.go` puts them on the finished landscape, so the sea level, the
   cliffs and the metal of the rest of the planet stay where they are: first the ground (hill, plateau, crater, flatten) in the order they were made, then the platforms. Water follows from the new heights. A cell becomes a cliff where the
@@ -373,6 +374,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   that kept steering into one crawled through it (T17 saw a commander walk through 12 overlapping
   turrets). A fully hard footprint (whole unit radius, no path avoidance) was tried first: 82 of 200
   sweep games got units wedged in the AI's narrow gaps between structures and the coast.
+- **Flocks** (`flock.go`): what flies keeps more room than its `Radius` (`Def.Room`: half a radius more in the air, 1.1 in orbit, 10 units at most), since wings reach 1.2 radii and solar
+  panels 1.9. `muster` calls `flocks` for each gesture: aircraft, and apart from them satellites, that are sent to one point get a place each around it (`Unit.slot` becomes the order's
+  `Pos`). A group that already keeps its room and isn't sprawling keeps its shape; any other gets staggered rows in a full disc, the largest units in the middle (`form`), and `settleFlock` halves units and places
+  in turn so that few have to cross. In separation, two that both wait or both move also drift apart until they have their room (`drift`, 8% of what is missing a tick); hulls that touch are pushed as before. With a target they
+  close up to 1.25 radii. The grid's cells are per layer for what flies, so land units are found and pushed exactly as before.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
@@ -985,7 +991,7 @@ come from the player's settings since U1). Each frame:
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
 - `interpolateUnits` with `alpha = acc/dt`;
-- `demoMouse` (screenshot mode only), then `updateHover`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
+- `demoMouse` (screenshot mode only), then `updateHover`, `projectShown`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
 - draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
 
 **Lighting (`shader.go`, S1: `sun.go`, `sundraw.go`).** One model for everything. The light direction is
@@ -1226,7 +1232,14 @@ V2 order markers and V3 holograms are meant to reuse them.
   their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
-  made a draw call each.
+  made a draw call each. The circles of a selected crowd lie under all of its icons.
+- **Which units are icons (`icondistance.go`).** Each unit by its own distance from the camera, in world units (`iconLimit`): 620 for all ordinary
+  units, more for larger ones by the root of their radius (titans about 1,090), times Settings > Graphics > Icon distance. So a view toward the horizon has
+  models in front and icons behind. `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last
+  frame's answer by ID, a unit is a model again only at 94% of the distance, and an icon fades in 0.18 s. From half on (`iconic`) the unit is
+  clicked as an icon, an enemy also aimed at (`iconPick`), and has the icon's health bar instead of the one over the model. The size is the same all over
+  the picture and follows the camera's height above the ground, 16 to 26 pixels in a window 800 high (`iconPxAt`). `projectShown` finds
+  the units' places on the screen, also for those who only watch.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
@@ -1438,12 +1451,19 @@ in the match, in a lesson and during the landing there is none of it. `tempo.cal
   give the whole screen to a window exactly as large as the monitor. Borderless is one line taller there. Older settings files
   have `fullscreen` (true or false) instead; `normalize` turns it into a mode.
 
-**Camera (`camera.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
-zooms, speed scales with altitude. Zooming in slides the camera toward the ground under the mouse by the share of the height that it
-loses (`zoomToward`), so that spot stays about under the mouse and ends in the middle; it can't be held exactly, because the view tilts
-on the way down. Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
+**Camera (`camera.go`, `camglide.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
+zooms, speed scales with altitude but levels off far out (`panRate`). **Glide** (`camGlide`): notches of the wheel wait in `zoom` and are given out over a
+quarter of a second, the keys set the view going and let it run out, and a planet let go of while it is pulled turns on. Everything is worked
+out for any frame rate, and Settings > General > Camera glide stretches it or, at 0, takes it away. Whatever puts the camera somewhere else calls `stopCamera`.
+A notch is 17% of the height, in and out, over a planet and between them (`zoomNotch`). `wheelSense` makes notches of what macOS sends: a mouse wheel's lines are sped up
+by the system (a tenth for a slow notch, ten for a quick one), a trackpad sends pixels, and raylib passes both on as one number.
+Zooming in keeps the ground that was under the mouse when the wheel began to turn there (`planetGrab.zoomIn`). While the view tilts near the ground, that alone would
+back the camera away from what is above the middle, so it also has to get nearer by some of the height it loses (`zoomNear`), and there the spot sinks a little on the screen.
+The tilt is cubic: 4.5 degrees far out, 85 at the closest, most of it near the ground.
+An alert on the planet in view is flown to (`camFlight`, under half a second, as Titans does for its battles); every other jump is a cut, and taking the camera during a flight lands it at once.
+Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
 Moves on a sphere turn the view a little with every loop. `heading` (`camheading.go`) remembers where up pointed on the ground and takes that turn out
-again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges (`edgePan`) go half
+again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges go half
 as fast as the arrows, start gently and have a top speed.
 **North up** (`north.go`): one key (`ActNorth`, the one left of 1; Titans' N builds things here) or a click on the compass turns the camera about its
 own middle until north is up, eased over a quarter to half a second (`northTurn`). It is one turn and holds nothing; a jump or a saved view during it ends it,

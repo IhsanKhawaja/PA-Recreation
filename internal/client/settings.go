@@ -33,8 +33,9 @@ type GeneralSettings struct {
 	CamRotateSpeed float64 `json:"cam_rotate_speed"` // multiplier on orbit speed
 	ZoomSpeed      float64 `json:"zoom_speed"`       // multiplier on wheel zoom
 	InvertZoom     bool    `json:"invert_zoom"`
-	EdgePan        bool    `json:"edge_pan"` // orbit when the cursor touches the window edge
-	UIScale        float64 `json:"ui_scale"` // of the panels in a match
+	EdgePan        bool    `json:"edge_pan"`  // orbit when the cursor touches the window edge
+	CamGlide       float64 `json:"cam_glide"` // how long the view runs on; 0 = stops at once
+	UIScale        float64 `json:"ui_scale"`  // of the panels in a match
 }
 
 // GraphicsSettings: window and rendering.
@@ -47,6 +48,8 @@ type GraphicsSettings struct {
 	MSAA        bool   `json:"msaa"`         // 4x; takes effect after a restart
 	Quality     string `json:"quality"`      // qualityNames (graphics.go)
 	AlwaysIcons bool   `json:"always_icons"` // I1: 2D strategic icons over units at every zoom
+	// IconDistance is a factor on how far from the camera a unit becomes an icon (icondistance.go).
+	IconDistance float64 `json:"icon_distance"`
 }
 
 // AudioSettings: volumes 0..1, scaled by the AU1 caps (master 0.5, music
@@ -102,11 +105,12 @@ var (
 	resolutions     = []string{"1280x800", "1440x900", "1600x1000", "1920x1080", "2560x1440"}
 	fpsCaps         = []int{30, 60, 120, 144, 240, 0}
 	speedRange      = [2]float64{0.25, 3}
+	glideRange      = [2]float64{0, 3}
 	uiScaleRange    = [2]float64{0.75, 1.25}
 	defaultSettings = Settings{
 		Version:  settingsVersion,
-		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, UIScale: 1},
-		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
+		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, CamGlide: 1, UIScale: 1},
+		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String(), IconDistance: 1},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8, Alerts: 1},
 		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},
 		Online:   OnlineSettings{Name: "Player"},
@@ -137,7 +141,9 @@ func (s *Settings) normalize() {
 	}
 	clamp(&s.General.CamRotateSpeed, speedRange[0], speedRange[1], d.General.CamRotateSpeed)
 	clamp(&s.General.ZoomSpeed, speedRange[0], speedRange[1], d.General.ZoomSpeed)
+	clamp(&s.General.CamGlide, glideRange[0], glideRange[1], d.General.CamGlide)
 	clamp(&s.General.UIScale, uiScaleRange[0], uiScaleRange[1], d.General.UIScale)
+	clamp(&s.Graphics.IconDistance, iconDistRange[0], iconDistRange[1], d.Graphics.IconDistance)
 	clamp(&s.Audio.Master, 0, 1, d.Audio.Master)
 	clamp(&s.Audio.Music, 0, 1, d.Audio.Music)
 	clamp(&s.Audio.Effects, 0, 1, d.Audio.Effects)

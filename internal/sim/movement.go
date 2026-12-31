@@ -473,9 +473,10 @@ func (w *World) steer(u *Unit, b *Body, from, target mathx.Vec3, final bool, gro
 	} else if remaining <= arriveDist(u.Def) {
 		w.place(u, b, goal, u.Forward)
 		return steerArrived
-	} else if u.Orders[0].Kind != OrderTeleport && remaining <= groupArriveDist(u, group) && (u.move.crowded || stalled) && !u.short(b) {
+	} else if u.Orders[0].Kind != OrderTeleport && remaining <= groupArriveDist(u, group) && (u.move.crowded && !flies(u.Layer) || stalled) && !u.short(b) {
 		// The target is crowded: stop if touching a settled unit, or if the
-		// crowd has stopped us making progress.
+		// crowd has stopped us making progress. Those that fly make way: one of them
+		// goes on to the place it was given (flock.go).
 		return steerArrived
 	} else if u.move.crowded && u.move.stall >= PressGiveUp {
 		// Pressed against settled units for a long time without getting

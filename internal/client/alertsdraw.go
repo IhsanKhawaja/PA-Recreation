@@ -94,7 +94,7 @@ func (a *App) clickAlert(al alert) {
 		}
 		return
 	}
-	a.jumpTo(al.Body, al.Pos)
+	a.flyTo(al.Body, al.Pos)
 }
 
 // alertBox is a banner on screen.
