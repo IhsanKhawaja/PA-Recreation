@@ -2430,5 +2430,5 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Speed:** 250 bombers over 250 anti-air units, up to 675 shots in the air: 2.7 ms a tick, 2.4 before.
 - **What went wrong:** a test of the Turtle asked for four walls after twelve minutes on seed 5, and got two. On main 3 of 12 seeds have two as well; the test plays seed 1 now. The missiles left their guns 6 to 10 degrees off at first, along the curve that other shots take; `TestGunsPointWhereTheyShoot` found it.
 - **Not known:** how it feels to a person, and the frame rate on the Mac. Our bombers turn a full circle a second, those of Titans take over three (110 degrees a second).
-- **Clip:** `game -demo-stage airraid`
+- **Clip:** `game -demo-stage airraid`; picture: `docs/screenshots/anti-air.jpg`
 - **How I steered / corrected the agent:** Ihsan: "anti air feels really weak since we added prediction to all units. either make anti air have slight homing or flak so it can better deal with bombers."
