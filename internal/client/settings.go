@@ -44,12 +44,10 @@ type GraphicsSettings struct {
 	Fullscreen  bool   `json:"fullscreen,omitempty"` // files from before there was a WindowMode
 	Resolution  string `json:"resolution"`           // windowed size, "WxH"
 	VSync       bool   `json:"vsync"`
-	FPSCap      int    `json:"fps_cap"`      // 0 = unlimited
-	MSAA        bool   `json:"msaa"`         // 4x; takes effect after a restart
-	Quality     string `json:"quality"`      // qualityNames (graphics.go)
-	AlwaysIcons bool   `json:"always_icons"` // I1: 2D strategic icons over units at every zoom
-	// IconDistance is a factor on how far from the camera a unit becomes an icon (icondistance.go).
-	IconDistance float64 `json:"icon_distance"`
+	FPSCap      int    `json:"fps_cap"`                // 0 = unlimited
+	MSAA        bool   `json:"msaa"`                   // 4x; takes effect after a restart
+	Quality     string `json:"quality"`                // qualityNames (graphics.go)
+	AlwaysIcons bool   `json:"always_icons,omitempty"` // files from before there was a Gameplay.UnitIcons
 }
 
 // AudioSettings: volumes 0..1, scaled by the AU1 caps (master 0.5, music
@@ -67,6 +65,10 @@ type GameplaySettings struct {
 	OrderLines string `json:"order_lines"` // orderLines* constants (read by V2)
 
 	PlayerColors string `json:"player_colors"` // playerColors* constants (teamcolors.go)
+
+	UnitIcons    string  `json:"unit_icons"`    // unitIcons* constants: when units have icons on them (icondistance.go)
+	IconDistance float64 `json:"icon_distance"` // a factor on how far from the camera that is
+	IconSize     float64 `json:"icon_size"`     // a factor on the icons' side
 }
 
 // OnlineSettings: matches with other people.
@@ -93,6 +95,9 @@ const (
 	orderLinesOn       = "on"
 	orderLinesSelected = "selected"
 	orderLinesOff      = "off"
+	unitIconsAlways    = "always"
+	unitIconsDistance  = "distance"
+	unitIconsNever     = "never"
 )
 
 const settingsVersion = 1
@@ -101,6 +106,7 @@ const settingsVersion = 1
 // string list is not necessarily the default: see DefaultSettings.
 var (
 	healthBarModes  = []string{healthBarsAlways, healthBarsDamaged, healthBarsSelected}
+	unitIconModes   = []string{unitIconsAlways, unitIconsDistance, unitIconsNever}
 	orderLineModes  = []string{orderLinesOn, orderLinesSelected, orderLinesOff}
 	resolutions     = []string{"1280x800", "1440x900", "1600x1000", "1920x1080", "2560x1440"}
 	fpsCaps         = []int{30, 60, 120, 144, 240, 0}
@@ -110,9 +116,9 @@ var (
 	defaultSettings = Settings{
 		Version:  settingsVersion,
 		General:  GeneralSettings{CamRotateSpeed: 1, ZoomSpeed: 1, CamGlide: 1, UIScale: 1},
-		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String(), IconDistance: 1},
+		Graphics: GraphicsSettings{WindowMode: windowed, Resolution: "1280x800", VSync: true, FPSCap: 60, MSAA: true, Quality: QualityHigh.String()},
 		Audio:    AudioSettings{Master: 0.8, Music: 0.6, Effects: 0.8, Alerts: 1},
-		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard},
+		Gameplay: GameplaySettings{HealthBars: healthBarsDamaged, OrderLines: orderLinesSelected, PlayerColors: playerColorsStandard, UnitIcons: unitIconsDistance, IconDistance: 1, IconSize: 1},
 		Online:   OnlineSettings{Name: "Player"},
 	}
 )
@@ -143,7 +149,8 @@ func (s *Settings) normalize() {
 	clamp(&s.General.ZoomSpeed, speedRange[0], speedRange[1], d.General.ZoomSpeed)
 	clamp(&s.General.CamGlide, glideRange[0], glideRange[1], d.General.CamGlide)
 	clamp(&s.General.UIScale, uiScaleRange[0], uiScaleRange[1], d.General.UIScale)
-	clamp(&s.Graphics.IconDistance, iconDistRange[0], iconDistRange[1], d.Graphics.IconDistance)
+	clamp(&s.Gameplay.IconDistance, iconDistRange[0], iconDistRange[1], d.Gameplay.IconDistance)
+	clamp(&s.Gameplay.IconSize, iconSizeRange[0], iconSizeRange[1], d.Gameplay.IconSize)
 	clamp(&s.Audio.Master, 0, 1, d.Audio.Master)
 	clamp(&s.Audio.Music, 0, 1, d.Audio.Music)
 	clamp(&s.Audio.Effects, 0, 1, d.Audio.Effects)
@@ -163,6 +170,12 @@ func (s *Settings) normalize() {
 	s.Effects = cleanEffects(s.Effects, q)
 	if !slices.Contains(healthBarModes, s.Gameplay.HealthBars) {
 		s.Gameplay.HealthBars = d.Gameplay.HealthBars
+	}
+	if s.Graphics.AlwaysIcons {
+		s.Gameplay.UnitIcons, s.Graphics.AlwaysIcons = unitIconsAlways, false
+	}
+	if !slices.Contains(unitIconModes, s.Gameplay.UnitIcons) {
+		s.Gameplay.UnitIcons = d.Gameplay.UnitIcons
 	}
 	if !slices.Contains(orderLineModes, s.Gameplay.OrderLines) {
 		s.Gameplay.OrderLines = d.Gameplay.OrderLines

@@ -288,7 +288,7 @@ type App struct {
 	overlay    overlayBatch // icons and health bars over the units (overlaybatch.go)
 	trips      tripPaint    // tripsdraw.go
 	stratIcons *stratIcons  // I1: 2D strategic icons (strategicicondraw.go): menus and zoomed-out view
-	icon       farIcons     // which units are icons, and how large those are (icondistance.go)
+	icon       farIcons     // which units have icons (icondistance.go)
 	input      inputState   // selection, drag box, attack-move mode
 	overFor    float64      // seconds since the match ended, or did for this player (gameover.go)
 	overAt     uint64       // the tick it was decided at, 0 while it goes on
@@ -617,7 +617,7 @@ func (a *App) Run() {
 		a.frameDt = animStep(frame, paused || held || isOnline && a.net.stalled > late)
 		a.culled = cullKey{}
 		a.cullUnits(alpha) // nobody sees the poses of the rest
-		a.markIcons(alpha, frame)
+		a.markIcons(frame)
 		a.markTinyModels()
 		a.anim.ground, a.anim.cam = a.groundNear, a.camView().Pos
 		a.anim.update(a.units, a.frameDt)
@@ -876,7 +876,7 @@ func (a *App) draw(alpha float64) {
 	cam := a.camera3D()
 	high := a.lookOn() && a.look.q == QualityHigh
 	a.cullUnits(alpha)
-	a.markIcons(alpha, 0) // the camera may have moved since
+	a.markIcons(0) // the camera may have moved since
 	a.markTinyModels()
 	a.updateWrecks()
 	if a.lookOn() {
@@ -983,7 +983,7 @@ func (a *App) draw(alpha float64) {
 		return
 	}
 	if a.sys.mix < 0.3 && !a.menuOn() {
-		a.drawBars() // of those that aren't icons, and under them
+		a.drawBars() // of those that aren't only icons, and under them
 	}
 	if a.iconsOn() {
 		a.drawStrategicIcons(alpha) // strategicicondraw.go (I1)
