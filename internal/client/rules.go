@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
 // The rules that a match can add (sim/rules.go, sim/sandbox.go), all from the lobby of Titans, and
@@ -26,7 +27,7 @@ var matchRules = []matchRule{
 	{"Normal", "A player is out when their commander dies.", false, false, false},
 	{"Bounty", "Whoever destroys an enemy commander makes 25% more metal and energy from then on.", true, false, false},
 	{"Sudden death", "When one commander of a team dies, the whole team is out.", false, true, false},
-	{"Bounty and sudden death", "A team is out with its first commander, and whoever destroys one makes 25% more.", true, true, false},
+	{"Both", "A team is out with its first commander, and whoever destroys one makes 25% more.", true, true, false},
 	{"Sandbox", "A match for trying things out: put any unit on any planet, for any side, at no cost.", false, false, true},
 }
 
@@ -115,6 +116,10 @@ func (u *setupUI) rulesSay(st *GameSetup) string {
 	switch open := u.openDropdown(); {
 	case open == &u.rules:
 		return st.rulesHint(u.rules.Cursor)
+	case open == &u.limit:
+		return defs.Limits[u.limit.Cursor].Says
+	case open == nil && (u.lobby == nil && u.focus.Cur == suLimit || wHot(u.limitRow)):
+		return defs.Limits[st.Limit].Says
 	case open == nil && (u.lobby == nil && u.focus.Cur == suRules || wHot(u.rulesRow)): // in the lobby who is ready matters more
 		return st.rulesHint(st.Rules)
 	}
