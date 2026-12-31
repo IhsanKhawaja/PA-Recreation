@@ -211,7 +211,7 @@ func (a *App) projectShown(alpha float64) {
 	hideOtherBodies(in.projected, a.units, a.focus)
 	for i := range in.projected { // I1: icons are what is on screen, so they are what is clicked
 		if v := &a.units[i]; v.iconic() {
-			in.projected[i].Radius = max(in.projected[i].Radius, iconScreenPx(&v.info, a.icon.px)/2)
+			in.projected[i].Radius = max(in.projected[i].Radius, v.iconPx/2)
 		}
 	}
 }

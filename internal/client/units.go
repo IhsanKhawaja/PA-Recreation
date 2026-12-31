@@ -29,6 +29,7 @@ type unitView struct {
 	still  bool       // too small on screen to see its parts move (Settings > Animation)
 	tiny   bool       // an icon that covers its model: neither that nor its shadow is drawn (markTinyModels)
 	icon   float64    // how much of its icon shows, 0 to 1: far from the camera, all of it (markIcons)
+	iconPx float64    // the icon's side on the screen
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
@@ -273,8 +274,9 @@ func (v *unitView) describe(s *protocol.Snapshot) string {
 }
 
 // tinyModelFrac is how small a model may be, as a fraction of the strategic
-// icon over it, before it is not drawn: the icon hides it.
-const tinyModelFrac = 1.0
+// icon over it, before it is not drawn. The size goes by the ball around the
+// model, which few fill, so the icon hides nearly all of one a fifth larger.
+const tinyModelFrac = 1.2
 
 // modelPx is the projected diameter in pixels of a shape of the given radius,
 // dist away from a camera with vertical field of view fovyDeg, on a
@@ -307,7 +309,7 @@ func (a *App) markTinyModels() {
 	sideBySide(len(a.units), func(from, to int) {
 		for i := from; i < to; i++ {
 			v := &a.units[i]
-			v.tiny = v.off || v.icon == 1 && modelTooSmall(modelPx(v.radius, v.center.Dist(pos), h, fovy), iconScreenPx(&v.info, a.icon.px))
+			v.tiny = v.off || v.icon == 1 && modelTooSmall(modelPx(v.radius, v.center.Dist(pos), h, fovy), v.iconPx)
 		}
 	})
 }

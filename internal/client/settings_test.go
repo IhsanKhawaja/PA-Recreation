@@ -137,3 +137,22 @@ func TestResolutionSize(t *testing.T) {
 		t.Error("garbage parsed")
 	}
 }
+
+// A file from before Show unit icons was a choice keeps icons at all times.
+func TestOldAlwaysIconsSetting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"graphics":{"always_icons":true,"icon_distance":2}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSettings(path)
+	if err != nil || s.Gameplay.UnitIcons != unitIconsAlways || s.Graphics.AlwaysIcons || s.Gameplay.IconDistance != 1 {
+		t.Errorf("%+v %+v %v", s.Gameplay, s.Graphics, err)
+	}
+	s.Gameplay.UnitIcons = unitIconsNever // and what is chosen later stays
+	if err := SaveSettings(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ = LoadSettings(path); s.Gameplay.UnitIcons != unitIconsNever {
+		t.Errorf("saved never, read %q", s.Gameplay.UnitIcons)
+	}
+}

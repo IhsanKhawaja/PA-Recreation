@@ -174,7 +174,7 @@ func (a *App) drawBars() {
 	for i := range a.units {
 		v := &a.units[i]
 		p := &in.projected[i]
-		if !p.Visible || v.iconic() { // an icon has its own (drawStrategicIcons)
+		if !p.Visible || v.iconAlone(p.Radius) { // the icon has its own (drawStrategicIcons)
 			continue
 		}
 		selected := a.decals.picked[i]
@@ -182,7 +182,7 @@ func (a *App) drawBars() {
 		if !health && !build {
 			continue
 		}
-		if barsCulled(v.up, camPos.Sub(v.center), a.bodyRadius(v.state.Body), selected) {
+		if !v.iconic() && barsCulled(v.up, camPos.Sub(v.center), a.bodyRadius(v.state.Body), selected) {
 			continue
 		}
 		// Screen-space offset above the projected disc: works at any camera pitch.

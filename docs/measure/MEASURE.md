@@ -179,3 +179,15 @@ for g in A B; do for n in 3000 5000; do for cam in army front; do for q in low h
 done; done; done; done
 for g in A B; do /tmp/sim$g -seed 5 -horde bombs -horde-n 5000 -ticks 400 > R/sim-bombs-$g.txt; done
 ```
+
+## Icons at one size
+
+Icons are smaller and lie on models that are drawn farther out. `A` is main at 5e494b7, `B` is main with that change; both as above (`S`: vsync off,
+no FPS cap, MSAA on, 1280x800). 16 runs of 15 s. Target: no second under 60 FPS, `B` within 3% of `A`.
+
+```sh
+for g in A B; do for q in low high; do for k in tiny titans; do
+  /tmp/$g -mute -settings S -seed 5 -horde $k -horde-cam army -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/one-size-$g-$k-$q.txt
+  /tmp/$g -mute -settings S -seed 5 -horde $k -horde-dist 2.6 -look $q -fog=false -horde-warm 8 -perf 15 -perf-out R/one-size-$g-$k-far-$q.txt
+done; done; done
+```
