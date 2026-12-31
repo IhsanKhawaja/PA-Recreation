@@ -99,6 +99,9 @@ type Unit struct {
 	// reclaiming is the wreck it took metal from this tick (wreck.go), like
 	// building an output of the tick, not hashed.
 	reclaiming protocol.EntityID
+	// taken says that builders took the last of it this tick (takeapart.go): it
+	// is gone at the end of it, so this is not hashed either.
+	taken bool
 
 	// side and lanes are its place in the army that the command being applied
 	// sends off, ahead how far it is in front of the army it marches with

@@ -90,7 +90,7 @@ func (w *World) runEconomy() {
 		got, k := 0.0, first
 		for _, j := range w.reclaims {
 			if j.unit.Owner == p.ID {
-				got += w.takeMetal(j.wreck, float64(float64(reqs[k].Progress*factors[k])*float64(TickDT*part)))
+				got += w.takeMetal(j.wreck, float64(float64(reqs[k].Progress*factors[k])*float64(TickDT*part)), p.ID)
 				k++
 			}
 		}
