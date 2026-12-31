@@ -449,9 +449,12 @@ type Player struct {
 	metal, enrg  protocol.Resource
 	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
 
-	style       Style   // style.go
-	bombers     bombers // wing.go
-	firstAttack uint64  // the tick before which it doesn't attack
+	style       Style               // style.go
+	bombers     bombers             // wing.go
+	crew        []protocol.EntityID // artillery.go: the builders of the line of guns
+	gunFront    mathx.Vec3          // ... and where it has got to (direction)
+	gunLine     bool                // ... with at least one gun
+	firstAttack uint64              // the tick before which it doesn't attack
 
 	easy  *handicap                    // level.go; nil = none
 	rests map[protocol.EntityID]uint64 // until when a factory stands, 0 while it works
@@ -846,7 +849,7 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			cmds = append(cmds, cmd)
 			continue
 		}
-		if cmd, ok := p.advance(&b, leash); ok {
+		if cmd, ok := p.advance(&b, leash); ok && !slices.Contains(p.crew, b.ID) {
 			if cmd.Kind == protocol.CmdBuild {
 				p.reserved = append(p.reserved, reservation{cmd.Def, cmd.Pos, p.tick + reserveTicks})
 			}
@@ -865,7 +868,9 @@ func (p *Player) build(cmds []protocol.Command) []protocol.Command {
 			dir, ok = p.baseSite(def)
 		}
 		if w := p.how().works; !ok && w != nil {
-			def, dir, ok = w(p, &b)
+			if def, dir, ok = w(p, &b); ok && def == "" {
+				continue // it waits
+			}
 		}
 		if !ok {
 			def, dir, ok = p.lookout(&b)
@@ -1421,7 +1426,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			if len(combat) == 0 {
 				continue
 			}
-			item = p.pick(f.Def, combat)
+			if item = p.pick(f.Def, combat); item == "" {
+				continue
+			}
 			p.produced++
 		case p.hold:
 			item = ao // the counter itself is urgent
@@ -1456,7 +1463,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 		case healer != "" && p.wantHealer():
 			item = healer
 			p.healersMade++
-		case p.full():
+		case p.full() || p.saves():
 			continue
 		case fd.Layer == protocol.LayerNaval:
 			if item = p.pickShip(fd); item == "" {
@@ -1465,7 +1472,9 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			p.shipsMade++
 			p.produced++
 		case len(combat) > 0:
-			item = p.pick(f.Def, combat)
+			if item = p.pick(f.Def, combat); item == "" {
+				continue
+			}
 			p.produced++
 			if isStrike(item) {
 				p.myStrike++
@@ -1486,6 +1495,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.retreat(cmds)
 	cmds = p.defend(cmds)
 	cmds = p.crossings(cmds)
+	cmds = p.gatherAtCamp(cmds)
 	cmds = p.launchWave(cmds)
 	cmds = p.march(cmds)
 	cmds = p.reaim(cmds)
@@ -1679,6 +1689,9 @@ func (p *Player) pruneWaves() {
 // opposite). Not the base itself, where the commander stands and builds:
 // a crowd walking onto it pushes it around.
 func (p *Player) rally() mathx.Vec3 {
+	if at, ok := p.camp(); ok {
+		return at
+	}
 	var toward mathx.Vec3
 	if p.haveEnemy {
 		toward = p.enemyCmdr.pos.Norm().ProjectOnPlane(p.base)
@@ -1938,7 +1951,11 @@ func (p *Player) launch(cmds []protocol.Command, fit func(*soldier) bool, harass
 		w.harass, w.spot = harass, -1
 		t = p.pester(&w, p.base.Scale(p.td.Radius), t)
 	}
-	p.plotRoute(&w, p.base, t.pos)
+	from := p.base
+	if at, ok := p.camp(); ok {
+		from = at
+	}
+	p.plotRoute(&w, from, t.pos)
 	to := w.heading(t.pos)
 	for i := range p.army {
 		if s := &p.army[i]; s.wave == w.n && s.role == roleWave {
