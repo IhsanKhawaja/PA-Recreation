@@ -1,7 +1,9 @@
 package client
 
 import (
+	"cmp"
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -753,22 +755,44 @@ func animStep(frame float64, paused bool) float64 {
 func (s *animState) update(views []unitView, dt float64) {
 	s.clock += dt
 	s.next = s.next[:0]
-	s.under, s.surface = 0, nil
 	if len(s.poses) < len(views) {
 		s.poses = make([]animPose, len(views)+len(views)/4)
 	}
 	still := effects.stillPx()
 	s.fine = effects.finePx()
-	j, k := 0, 0
-	for i := range views {
+	s.next = slices.Grow(s.next, len(views))[:len(views)]
+	if len(views) < crowdMin {
+		s.under, s.surface = 0, nil
+		s.updateSome(s, views, still, dt, 0, len(views))
+	} else {
+		sideBySide(len(views), func(from, to int) {
+			part := &animState{ground: s.ground, cam: s.cam, fine: s.fine} // what touchDown remembers is its own
+			s.updateSome(part, views, still, dt, from, to)
+		})
+	}
+	s.units, s.next = s.next, s.units
+	s.shooters = s.shooters[:0]
+}
+
+// updateSome is update for views[from:to]. at is what touchDown looks for the ground with.
+func (s *animState) updateSome(at *animState, views []unitView, still, dt float64, from, to int) {
+	if from == to {
+		return
+	}
+	id := views[from].state.ID
+	j, _ := slices.BinarySearchFunc(s.units, id, func(a unitAnim, id protocol.EntityID) int { return cmp.Compare(a.id, id) })
+	k, _ := slices.BinarySearch(s.shooters, id)
+	for i := from; i < to; i++ {
 		v := &views[i]
 		id := v.state.ID
 		for j < len(s.units) && s.units[j].id < id {
 			j++
 		}
-		a := unitAnim{id: id, fired: longAgo, lost: longAgo, hint: -1}
+		a := &s.next[i]
 		if j < len(s.units) && s.units[j].id == id {
-			a = s.units[j]
+			*a = s.units[j]
+		} else {
+			*a = unitAnim{id: id, fired: longAgo, lost: longAgo, hint: -1}
 		}
 		for k < len(s.shooters) && s.shooters[k] < id {
 			k++
@@ -781,14 +805,11 @@ func (s *animState) update(views []unitView, dt float64) {
 		a.step(v, dt)
 		px := modelPx(v.radius, v.center.Dist(s.cam), 800, 45)
 		v.still = px < still
-		s.touchDown(&a, v, px, dt)
+		at.touchDown(a, v, px, dt)
 		a.stepAim(v, views, dt)
-		s.next = append(s.next, a)
 		v.pose = &s.poses[i]
 		v.animate(a, s.clock)
 	}
-	s.units, s.next = s.next, s.units
-	s.shooters = s.shooters[:0]
 }
 
 // step advances a's smoothed state by dt from v's motion this frame.
@@ -831,11 +852,12 @@ func (a *unitAnim) step(v *unitView, dt float64) {
 // animate decides whether v moves this frame and, if so, computes its pose.
 // Units under construction and idle structures stay still (and cost nothing), and
 // so do those that nobody sees.
-func (v *unitView) animate(a unitAnim, clock float64) {
+func (v *unitView) animate(from *unitAnim, clock float64) {
 	v.animated = false
 	if v.state.Built < 1 || v.model == nil || v.off || v.tiny || v.still {
 		return
 	}
+	a := *from // what follows is for this picture only
 	m := v.model
 	motion, speed := motionOf(v.info, m), a.speed
 	quiet := v.info.Kind == protocol.DefStructure && !effects.on(effMachines) && a.fall == 0

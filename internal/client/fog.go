@@ -35,7 +35,7 @@ func newFogMask(td protocol.TerrainData, loc *geo.Locator) *fogMask {
 // with nothing to hide (unfogged: fog off, spectating, landing) every cell
 // is visible. It reports whether the mask changed. visionOf returns a def's
 // vision radius; skip(u) leaves units out (client-only fake units).
-func (m *fogMask) rebuild(s protocol.Snapshot, me protocol.PlayerID, body protocol.BodyID, visionOf func(protocol.DefID) float64, skip func(protocol.UnitState) bool) bool {
+func (m *fogMask) rebuild(s protocol.Snapshot, me protocol.PlayerID, body protocol.BodyID, visionOf func(protocol.DefID) float64, skip func(*protocol.UnitState) bool) bool {
 	next := make([]bool, len(m.visible))
 	if unfogged(s) {
 		for i := range next {
@@ -43,13 +43,15 @@ func (m *fogMask) rebuild(s protocol.Snapshot, me protocol.PlayerID, body protoc
 		}
 	} else {
 		m.eyes = m.eyes[:0]
+		cell := int32(-1) // the last one's: the next is often close to it
 		for i := range s.Units {
 			u := &s.Units[i]
-			if !allied(u.Owner, me) || u.Body != body || skip != nil && skip(*u) {
+			if !allied(u.Owner, me) || u.Body != body || skip != nil && skip(u) {
 				continue
 			}
 			dir := u.Pos.Norm()
-			m.eyes = append(m.eyes, vision.Eye{Cell: m.loc.Nearest(dir), Dir: dir, R: visionOf(u.Def)})
+			cell = m.loc.NearestFrom(dir, cell)
+			m.eyes = append(m.eyes, vision.Eye{Cell: cell, Dir: dir, R: visionOf(u.Def)})
 		}
 		for _, c := range m.st.Union(m.eyes) {
 			next[c] = true
@@ -120,7 +122,7 @@ func (a *App) updateFog(force bool) {
 	}
 	a.fogDone, a.fogBucket, a.fogOff = true, bucket, unfogged(a.curr)
 	visionOf := func(d protocol.DefID) float64 { return a.catalog[d].VisionRadius }
-	skip := func(u protocol.UnitState) bool { return u.ID >= fakeIDBase }
+	skip := func(u *protocol.UnitState) bool { return u.ID >= fakeIDBase }
 	for _, pm := range a.planets {
 		if pm.fog == nil {
 			pm.fog = newFogMask(pm.terrain, pm.loc)

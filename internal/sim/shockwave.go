@@ -121,7 +121,7 @@ func (w *World) updateWaves() {
 		was := s.front
 		s.front = min(was+float64(waveSpeed*TickDT), s.reach)
 		had := len(s.struck)
-		w.around(s.body, s.at, s.front, s.layers, func(t *Unit) {
+		w.around(s.body, s.at, s.front, s.layers, 0, func(t *Unit) {
 			if hitCenter(t).Sub(s.at).Len()-t.Def.Radius > s.front {
 				return // the straight line is the shorter one, and quicker to work out
 			}

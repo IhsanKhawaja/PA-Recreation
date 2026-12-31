@@ -68,9 +68,22 @@ type bodyGeom func(protocol.BodyID) (center mathx.Vec3, radius float64)
 // (hiddenByBody), so orbital and air units just past the limb, which show
 // against space, stay selectable.
 func projectUnits(units []unitView, cam camView, project projectFunc, body bodyGeom, out []projectedUnit) []projectedUnit {
-	for i := range units {
+	had := len(out)
+	out = slices.Grow(out, len(units))[:had+len(units)]
+	sideBySide(len(units), func(from, to int) { projectSome(units, cam, project, body, out[had:], from, to) })
+	return out
+}
+
+// projectSome fills out[from:to].
+func projectSome(units []unitView, cam camView, project projectFunc, body bodyGeom, out []projectedUnit, from, to int) {
+	var on protocol.BodyID
+	center, radius := body(on)
+	for i := from; i < to; i++ {
 		v := &units[i]
-		center, radius := body(v.state.Body)
+		if v.state.Body != on {
+			on = v.state.Body
+			center, radius = body(on)
+		}
 		toCam := cam.Pos.Sub(v.center)
 		visible := v.state.Aboard == 0 && toCam.Dot(cam.Forward) < 0 && !hiddenByBody(cam.Pos, v.center, center, radius)
 		p := projectedUnit{ID: v.state.ID, Def: v.state.Def, Owner: v.state.Owner, Visible: visible,
@@ -84,9 +97,8 @@ func projectUnits(units []unitView, cam camView, project projectFunc, body bodyG
 				p.BarrelR = p.Barrel.dist(project(at.Add(cam.Up.Scale(r))))
 			}
 		}
-		out = append(out, p)
+		out[i] = p
 	}
-	return out
 }
 
 // hiddenByBody reports whether the sight line from the camera at eye to the

@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	hordeKinds = flag.String("horde", "", `time battles between huge armies: "tiny", "large", "titans", or several with commas (internal/horde)`)
+	hordeKinds = flag.String("horde", "", `time battles between huge armies: "tiny", "bombs", "large", "titans", or several with commas (internal/horde)`)
 	hordeSide  = flag.Int("horde-n", 0, "with -horde: units in each army (0 = the kind's own)")
 	hordeOwn   = flag.Int("horde-owners", 2, "with -horde: how many players the units belong to, half of them on each side")
 )

@@ -1,9 +1,7 @@
 package sim
 
 import (
-	"cmp"
 	"math"
-	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
@@ -479,7 +477,11 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 	if wp.Splash <= 0 {
 		return
 	}
-	w.around(body, at, wp.SplashRadius, wp.TargetLayers, func(t *Unit) {
+	skip := uint16(0)
+	if spare != 0 {
+		skip = w.cgrid.friends[spare]
+	}
+	w.around(body, at, wp.SplashRadius, wp.TargetLayers, skip, func(t *Unit) {
 		if t.Def.Sub && !wp.Torpedo && !wp.Deep || t == direct || spare != 0 && w.allied(t.Owner, spare) {
 			return
 		}
@@ -490,28 +492,40 @@ func (w *World) splash(wp *defs.Weapon, body protocol.BodyID, at mathx.Vec3, dir
 }
 
 // around calls fn for every living unit on layers whose hit sphere may be within
-// r of at, and for some that are farther away. Like traceHit it searches only the
+// r of at, and for some that are farther away. It leaves out the sides in skip. Like traceHit it searches only the
 // combat grid cells nearby, so its cost depends on how many units stand there and
 // not on the size of the armies.
-func (w *World) around(body protocol.BodyID, at mathx.Vec3, r float64, layers protocol.LayerMask, fn func(*Unit)) {
+func (w *World) around(body protocol.BodyID, at mathx.Vec3, r float64, layers protocol.LayerMask, skip uint16, fn func(*Unit)) {
 	g := &w.cgrid
 	for layer := protocol.LayerLand; layer <= protocol.LayerOrbital; layer++ {
 		if !layers.Has(layer) {
 			continue
 		}
-		pad := r + float64((2+HitLift)*g.maxRadius)
+		up := 0.0
 		if layer == protocol.LayerAir || layer == protocol.LayerOrbital {
-			pad += g.maxAlt
+			up = g.maxAlt
 		}
+		pad := r + float64((2+HitLift)*g.maxRadius) + up
 		x0, y0, z0 := combatCellOf(at.Sub(mathx.V3(pad, pad, pad)))
 		x1, y1, z1 := combatCellOf(at.Add(mathx.V3(pad, pad, pad)))
+		j := 0
 		for x := x0; x <= x1; x++ {
 			for y := y0; y <= y1; y++ {
 				lo, hi := gridKey(body, layer, x, y, z0), gridKey(body, layer, x, y, z1)
-				j, _ := slices.BinarySearchFunc(g.entries, lo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(g.entries) && g.entries[j].key <= hi; j++ {
-					if t := g.entries[j].u; t.Health > 0 && t.Body == body {
-						fn(t)
+				for j = g.seek(j, lo); j < len(g.runs) && g.runs[j].key <= hi; j++ {
+					run := &g.runs[j]
+					if run.sides&^skip == 0 || run.beyond(at, pad) {
+						continue
+					}
+					for i := run.from; i < run.to; i++ {
+						e := &g.entries[i]
+						reach := r + float64((1+HitLift)*e.r) + up + gridSlack
+						if e.side&skip != 0 || at.Sub(e.pos).LenSq() > float64(reach*reach) {
+							continue
+						}
+						if t := e.u; t.Health > 0 && t.Body == body {
+							fn(t)
+						}
 					}
 				}
 			}
@@ -540,6 +554,7 @@ const torpedoMask uint8 = 1 << protocol.LayerNone
 // combat grid cells near the segment.
 func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uint8, a, b mathx.Vec3) (*Unit, float64) {
 	g := &w.cgrid
+	friends := g.friends[owner]
 	lo := mathx.V3(math.Min(a.X, b.X), math.Min(a.Y, b.Y), math.Min(a.Z, b.Z))
 	hi := mathx.V3(math.Max(a.X, b.X), math.Max(a.Y, b.Y), math.Max(a.Z, b.Z))
 	d := b.Sub(a)
@@ -558,19 +573,29 @@ func (w *World) traceHit(body protocol.BodyID, owner protocol.PlayerID, mask uin
 		}
 		x0, y0, z0 := combatCellOf(lo.Sub(mathx.V3(pad, pad, pad)))
 		x1, y1, z1 := combatCellOf(hi.Add(mathx.V3(pad, pad, pad)))
+		j := 0
 		for x := x0; x <= x1; x++ {
 			for y := y0; y <= y1; y++ {
 				kLo := gridKey(body, layer, x, y, z0)
 				kHi := gridKey(body, layer, x, y, z1)
-				j, _ := slices.BinarySearchFunc(g.entries, kLo, func(e combatEntry, k uint64) int { return cmp.Compare(e.key, k) })
-				for ; j < len(g.entries) && g.entries[j].key <= kHi; j++ {
-					t := g.entries[j].u
-					if t.Health <= 0 || w.allied(t.Owner, owner) || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
+				for j = g.seek(j, kLo); j < len(g.runs) && g.runs[j].key <= kHi; j++ {
+					run := &g.runs[j]
+					if run.sides&^friends == 0 {
 						continue
 					}
-					s, ok := segmentSphere(a, d, dd, hitCenter(t), t.Def.Radius)
-					if ok && (best == nil || s < bestS || s == bestS && t.ID < best.ID) {
-						best, bestS = t, s
+					for i := run.from; i < run.to; i++ {
+						e := &g.entries[i]
+						if e.side&friends != 0 {
+							continue
+						}
+						t := e.u
+						if t.Health <= 0 || w.allied(t.Owner, owner) || t.Body != body || t.Def.Hidden && !w.findsMine(owner, t) || t.Def.Sub && mask&torpedoMask == 0 {
+							continue
+						}
+						s, ok := segmentSphere(a, d, dd, hitCenter(t), t.Def.Radius)
+						if ok && (best == nil || s < bestS || s == bestS && t.ID < best.ID) {
+							best, bestS = t, s
+						}
 					}
 				}
 			}

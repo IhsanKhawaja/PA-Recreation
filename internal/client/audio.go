@@ -338,7 +338,7 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			shots++
 		}
 	}
-	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+	vanished(prev.Projectiles, curr.Projectiles, func(p *protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
 		if g, ok := a.ground(p.Body, p.Pos); ok && p.Body == a.focus && isNuke(&p, a.catalog) && p.Pos.Len()-g < nukeLow {
 			hear(sfxNuke, 1, p.Body, p.Pos)
 		}
@@ -354,13 +354,13 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 	for i < len(prev.Units) || j < len(curr.Units) {
 		switch {
 		case j >= len(curr.Units) || (i < len(prev.Units) && prev.Units[i].ID < curr.Units[j].ID):
-			if u := prev.Units[i]; u.Body == a.focus && a.died(&u, curr) {
+			if u := &prev.Units[i]; u.Body == a.focus && a.died(u, curr, a.doorways(&curr)) {
 				hear(boomSound(a.catalog[u.Def]), 1, u.Body, u.Pos)
 				deaths++
 			}
 			i++
 		case i >= len(prev.Units) || curr.Units[j].ID < prev.Units[i].ID:
-			if u := curr.Units[j]; u.Built < 1 && u.Owner == localPlayer {
+			if u := &curr.Units[j]; u.Built < 1 && u.Owner == localPlayer {
 				hear(sfxPlaced, 1, u.Body, u.Pos)
 			}
 			if u := &curr.Units[j]; u.Launch > 0 && u.Launch < 0.1 { // not one that only came into sight
@@ -368,11 +368,11 @@ func (a *App) audioSnapshot(prev, curr protocol.Snapshot) {
 			}
 			j++
 		default:
-			u := curr.Units[j]
-			if curr.Tick%2 == 0 && u.Body == a.focus && a.gunFiring(&u, curr) { // no projectile to hear
+			u := &curr.Units[j]
+			if curr.Tick%2 == 0 && u.Body == a.focus && a.gunFiring(u, curr) { // no projectile to hear
 				hear(sfxGun, 0.8, u.Body, u.Pos)
 			}
-			if p, ok := passed(&prev.Units[i], &u); ok {
+			if p, ok := passed(&prev.Units[i], u); ok {
 				hear(sfxGate, 1, p.fromBody, p.from)
 				hear(sfxGate, 1, p.toBody, p.to)
 			}

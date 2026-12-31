@@ -2572,6 +2572,25 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/system-creator.jpg`, `system-creator-lobby.jpg`; `-demo-menu systems` and `systems-premade`.
 - **How I steered / corrected the agent:** Ihsan: "Add the system creator to the main menu, allow for the ability to save systems and load them into games as host." After the pictures: "Merge both after that", with the change to spectating first.
 
+## 2026-12-31 16:10 — 10,000 units: what the client does for each of them
+- **Session/branch:** client/ten-thousand (cloud thread)
+- **Why:** friends played a sandbox match with 6,000 Firecrackers (bomb bots) on mid-range computers, and it lagged.
+- **What was slow:** 20 times a second, on the thread that draws, alerts, effects and sounds looked through all units for each unit that had died: 10 ms with 6,000 units while about 40 die, and more the more of them blow up. So one frame in three was late.
+- **What was built:** nothing to see: the picture is the same. (1) What a unit can have disappeared into (a factory, a teleporter, a transport) is noted once per tick. (2) Placing, posing and finding all units on the screen is shared among the cores in every frame (`crowd.go`).
+- **Time on the thread that draws** (cloud machine, 4 slow cores that also draw the picture, `-horde bombs -horde-cam front -look low`, before → after):
+
+  | | 6,000 units | 10,000 units |
+  |---|---|---|
+  | once per tick (`changes`) | 6.8 → 2.0 ms | 15.2 → 3.6 ms |
+  | placing them, every frame (`units`) | 8.6 → 4.0 ms | 13.9 → 6.4 ms |
+  | finding them on the screen (`input`) | 1.9 → 1.0 ms | 2.9 → 1.3 ms |
+
+  These were timed together with the changes to the simulation (`sim/ten-thousand`), which takes the same cores.
+
+- **Checked:** `TestCrowdFrame`: one core and several give the same units, poses and places on the screen, also under `-race`. Recorded pictures of 6,000 at four moments differ from main only in the turning planet on the small map, as two recordings of main do. With 1,000 small units and icons a few health bars stand one pixel over, because places on the screen are worked out with more digits now.
+- **Not known:** what the graphics card makes of it: the cloud machine has none. `docs/measure/MEASURE.md`, "Ten thousand", is for the Mac.
+- **How I steered / corrected the agent:** Ihsan: "No, 10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging". And: "single player basically sanbox. mid range device."
+
 ## 2026-12-31 13:45 — Commanders drop in, and teams start together
 - **Session/branch:** sim/commander-drop (cloud thread)
 - **What was built:** (1) Allies see each other's landing zones, spots and names while everybody chooses, on the planet and on the buttons of the starting planets. (2) Once all have chosen, a countdown of five seconds, big at the top; nothing can be changed any more. (3) The drop: every commander comes down in a pod in its player's color, four seconds. The camera glides to one's own, looks up at it and follows it down; then the pod bursts into four petals that fly off, and the match begins. A click anywhere or the camera's keys take the camera away as always. (4) Teams start close together and enemies far apart. Network version 48.
@@ -2585,6 +2604,30 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it plays for a person, on a Mac, and between two homes.
 - **Pictures:** `docs/screenshots/drop-countdown.jpg`, `drop-pod.jpg` (`-landing -demo-players 6 -teams 111222 -planets 3 -seed 5 -demo-land-at 3`), `drop-planets.jpg` (with `-planets 6 -starts all`)
 - **How I steered / corrected the agent:** Ihsan, after a night of playing with others: "Add a commander drop sequence like in Pat so people have a chance to see where their team is landing. Add a quick count down after all players select a drop spot. [...] Everybody tends to spawn really close together. If possible have it so only teams spawn nearby and enemies spawn far". On the clip and the pictures: "Merge the drop".
+
+## 2026-12-31 16:00 — 10,000 units: the simulation
+- **Session/branch:** sim/ten-thousand (cloud thread)
+- **Why:** friends played a sandbox match with 6,000 Firecrackers (bomb bots) on mid-range computers, and it lagged. A tick has 50 ms.
+- **What was built:** nothing to see: every match comes out as before, to the last bit. A new horde, `-horde bombs`, runs two crowds of them into each other. (1) Looking for targets skips cells that hold only friends or are too far off. (2) Who touches whom is found in grids by size (`touch.go`), since beside a factory or a titan every bot looked at a hundred others. (3) Units walk side by side on all cores. (4) An army works out the shared part of its way once (`nav/shared.go`). (5) Placing a thousand units with the sandbox into a crowd (`spots.go`).
+- **Time per tick** (cloud machine, 4 slow cores, mean / 99%):
+
+  | | before | after |
+  |---|---|---|
+  | bombs, 1,000 | 4.5 / 6.2 ms | 2.8 / 4.0 ms |
+  | bombs, 6,000 | 34 / 44 ms | 15 / 26 ms |
+  | bombs, 10,000 | 63 / 81 ms | 24 / 39 ms |
+  | tiny, 10,000 | 56 / 108 ms | 23 / 51 ms |
+  | tiny, 1,000 | 4.5 / 8.6 ms | 2.9 / 4.4 ms |
+  | titans, 1,000 | 5.3 / 15.6 ms | 3.6 / 9.5 ms |
+  | sandbox, 10,000 bombs marching on a base | 170 / 197 ms | 28 / 40 ms |
+  | the tick in which these 10,000 get their order | 288 ms | 98 ms |
+  | the tick in which 1,000 are placed beside thousands | up to 590 ms | up to 32 ms |
+
+- **Simpler paths for big groups** (Ihsan's thought) were tried in two ways, no lanes of one's own and no looking ahead at all: a march of 10,000 costs the same within 2%, and only the tick of the order gets cheaper (104 → 77 and 56 ms). An army has shared one search since the streets were built, so there was little left to save. Not in the branch.
+- **Checked:** state hashes of 11 matches and battles, the sandbox march, `-tight all`, `-antiair` and 40 whole matches between computers, all the same as on main. `TestSideBySide` moves the same crowd side by side and one by one.
+- **What went wrong:** the first grid for touching looked cells up in a hash table, which was slower than what it replaced. And one of the 40 matches came out differently at first: a rocket falls where it finds room among the units, and it asked after everybody had moved instead of in the middle of it. When a rocket lets go, everybody moves one by one now.
+- **Not known:** how it runs on the Mac or on a mid-range computer.
+- **How I steered / corrected the agent:** Ihsan: "See if you can further optomize the game in any way to allow for up to 10000 units like exploding dudes at once. Maybe for large groups simplyfy the finding but that could feel bad. just food for thought". Then: "No, 10000 units on screen at once. My friends tested it with 6000 exploding bomb bots."
 
 ## 2026-12-31 15:40 — Icons at one size, on top of the models
 - **Session/branch:** client/icons-one-size (cloud thread)

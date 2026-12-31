@@ -81,11 +81,23 @@ type sepEntry struct {
 	cx, cy, cz int32 // grid cell
 
 	room float64 // what flies: how far others keep from it (flock.go)
+
+	// For separate only.
+	pos, up mathx.Vec3 // u.Pos, and that normalized
+	r       float64    // u's radius
+	id      protocol.EntityID
+	leader  protocol.EntityID // whom it follows, 0 = nobody
+	moving  bool              // u.moving()
+	mobile  bool              // it can move at all
+	gate    bool              // an open teleporter, which some walk into
 }
 
 // separation is reusable scratch for the separation pass.
 type separation struct {
-	entries []sepEntry   // sorted by (key, unit ID)
+	entries []sepEntry // sorted by (key, unit ID)
+	found   []sepEntry // scratch: in unit order
+	sort    sorter
+	touch   touchGrid    // who is close to whom on the ground (touch.go)
 	push    []mathx.Vec3 // per entry: accumulated push this tick
 	crowded []bool       // per entry: touching a unit that is not moving
 
@@ -94,7 +106,6 @@ type separation struct {
 	// at the start of every movement phase.
 	solids    []sepEntry
 	solidCell float64 // cell size; 0 = no structures
-	near      []*Unit // scratch for solidsNear
 
 	// The structures the nav meshes know (IDs folded in unit order, and the count), the newest
 	// of them, and scratch for telling them.
@@ -206,13 +217,12 @@ func solidLayer(l protocol.Layer) bool {
 }
 
 // solidsNear returns the structures on u's body and layer that a unit at
-// direction dir might touch, in index order (scratch slice, valid until the
-// next call).
-func (w *World) solidsNear(u *Unit, b *Body, dir mathx.Vec3) []*Unit {
+// direction dir might touch, in index order, appended to buf. Several units may
+// ask at the same time.
+func (w *World) solidsNear(buf []*Unit, u *Unit, b *Body, dir mathx.Vec3) []*Unit {
 	s := &w.sep
-	s.near = s.near[:0]
 	if s.solidCell == 0 || !solidLayer(u.Layer) {
-		return s.near
+		return buf
 	}
 	cx, cy, cz := s.solidCellOf(dir.Scale(b.Radius))
 	for dx := int32(-1); dx <= 1; dx++ {
@@ -221,11 +231,11 @@ func (w *World) solidsNear(u *Unit, b *Body, dir mathx.Vec3) []*Unit {
 			hi := gridKey(u.Body, u.Layer, cx+dx, cy+dy, cz+1)
 			j, _ := slices.BinarySearchFunc(s.solids, lo, func(e sepEntry, k uint64) int { return cmp.Compare(e.key, k) })
 			for ; j < len(s.solids) && s.solids[j].key <= hi; j++ {
-				s.near = append(s.near, s.solids[j].u)
+				buf = append(buf, s.solids[j].u)
 			}
 		}
 	}
-	return s.near
+	return buf
 }
 
 // solidDist is the center distance inside which unit u may not move deeper
@@ -242,7 +252,8 @@ func solidDist(u, o *Unit) float64 {
 // deeper: units slide along structures and can always walk out of one they
 // were spawned or built on, but never further in (T18).
 func (w *World) solidHit(u *Unit, b *Body, cur, next mathx.Vec3) *Unit {
-	for _, o := range w.solidsNear(u, b, next) {
+	var buf [16]*Unit
+	for _, o := range w.solidsNear(buf[:0], u, b, next) {
 		od := o.Pos.Norm()
 		dn := next.Dot(od)
 		if dn <= mathx.Cos(solidDist(u, o)/b.Radius) {
@@ -268,9 +279,10 @@ func inFootprint(u, o *Unit, b *Body, dir mathx.Vec3) bool {
 // separate pushes overlapping units apart, once per tick after steering.
 //
 // The neighbor search is a uniform 3D grid whose cell size is the largest
-// interaction distance (twice the largest radius, or room where things fly), so each unit only checks
-// the 27 cells around it, never all pairs. Entries are sorted by (cell, ID)
-// and looked up by binary search: no maps, fully deterministic.
+// interaction distance (twice the largest radius, or room where things fly), so each unit only
+// feels those in the 27 cells around it, never all. Entries are sorted by (cell, ID): no
+// maps, fully deterministic. On the ground a titan's or a factory's cell holds a hundred bots,
+// so there the ones that touch are found in finer grids (touch.go).
 //
 // All pushes are computed from the same positions (read phase) and applied
 // afterwards (write phase), so the result does not depend on processing order.
@@ -279,7 +291,7 @@ func inFootprint(u, o *Unit, b *Body, dir mathx.Vec3) bool {
 // impassable terrain.
 func (w *World) separate() {
 	s := &w.sep
-	s.entries = s.entries[:0]
+	s.found, s.sort.list = s.found[:0], s.sort.list[:0]
 	maxR := 0.0
 	var most [protocol.LayerOrbital + 1]float64 // the largest room on each layer that is flown on
 	for _, u := range w.Units {
@@ -287,18 +299,21 @@ func (w *World) separate() {
 			continue
 		}
 		maxR = math.Max(maxR, u.Def.Radius)
-		e := sepEntry{u: u}
+		e := sepEntry{u: u, pos: u.Pos, up: u.Pos.Norm(), r: u.Def.Radius, id: u.ID, moving: u.moving(), mobile: u.Def.Speed > 0, gate: u.gate.open}
+		if len(u.Orders) > 0 && u.follows(u.Orders[0].Target) {
+			e.leader = u.Orders[0].Target
+		}
 		if flies(u.Layer) {
 			e.room = u.roomNow()
 			most[u.Layer] = math.Max(most[u.Layer], math.Max(e.room, float64(u.Def.Radius*(1+TouchMargin))))
 		}
-		s.entries = append(s.entries, e)
+		s.found = append(s.found, e)
 	}
-	if len(s.entries) < 2 || maxR <= 0 {
+	if len(s.found) < 2 || maxR <= 0 {
 		return
 	}
-	for i := range s.entries {
-		e := &s.entries[i]
+	for i := range s.found {
+		e := &s.found[i]
 		u := e.u
 		cell := float64(2 * maxR)
 		if flies(u.Layer) {
@@ -308,59 +323,76 @@ func (w *World) separate() {
 		e.cy = int32(math.Floor(u.Pos.Y / cell))
 		e.cz = int32(math.Floor(u.Pos.Z / cell))
 		e.key = gridKey(u.Body, u.Layer, e.cx, e.cy, e.cz)
+		s.sort.list = append(s.sort.list, keyed{e.key, int32(i)})
 	}
 	// Units are already in ID order, so a stable sort by key gives (key, ID).
-	slices.SortStableFunc(s.entries, func(a, b sepEntry) int { return cmp.Compare(a.key, b.key) })
+	s.entries = s.entries[:0]
+	for _, k := range s.sort.sorted() {
+		s.entries = append(s.entries, s.found[k.i])
+	}
 
 	s.push = slices.Grow(s.push[:0], len(s.entries))[:len(s.entries)]
 	s.crowded = slices.Grow(s.crowded[:0], len(s.entries))[:len(s.entries)]
 	clear(s.push)
 	clear(s.crowded)
 
-	// Read phase.
-	const chunk = 64
-	parallel((len(s.entries)+chunk-1)/chunk, func(k int) { // entry i only writes push[i] and crowded[i]
-		for i := k * chunk; i < min((k+1)*chunk, len(s.entries)); i++ {
+	// Read phase: entry i only writes push[i] and crowded[i].
+	s.pushGround()
+	inChunks(len(s.entries), func(i int) {
+		if flies(s.entries[i].u.Layer) {
 			s.pushOn(i)
 		}
 	})
 
-	// Write phase.
-	for i, e := range s.entries {
-		u := e.u
-		u.move.crowded = s.crowded[i]
-		p := s.push[i]
-		if u.Def.Speed <= 0 || p.LenSq() < 1e-18 {
-			continue
+	// Write phase: each writes only itself, and the structures it reads don't move.
+	inChunks(len(s.entries), func(i int) { w.pushed(s.entries[i].u, s.push[i], s.crowded[i]) })
+}
+
+// inChunks calls f(0) to f(n-1) like parallel, for calls too short to be handed out
+// one by one.
+func inChunks(n int, f func(i int)) {
+	const chunk = 64
+	parallel((n+chunk-1)/chunk, func(k int) {
+		for i := k * chunk; i < min((k+1)*chunk, n); i++ {
+			f(i)
 		}
-		if maxPush := float64(u.Def.Speed * TickDT); p.Len() > maxPush {
-			p = p.Scale(maxPush / p.Len())
+	})
+}
+
+// pushed moves u by push p, what the units around it did to it this tick.
+func (w *World) pushed(u *Unit, p mathx.Vec3, crowded bool) {
+	u.move.crowded = crowded
+	if u.Def.Speed <= 0 || p.LenSq() < 1e-18 {
+		return
+	}
+	if maxPush := float64(u.Def.Speed * TickDT); p.Len() > maxPush {
+		p = p.Scale(maxPush / p.Len())
+	}
+	b := w.Body(u.Body)
+	cur := u.Pos.Norm()
+	dir := u.Pos.Add(p).Norm()
+	if o := w.solidHit(u, b, cur, dir); o != nil {
+		// Pushed (by other units) into a structure: keep only the part
+		// of the push that doesn't go toward it. Structures are solid.
+		in := o.Pos.Norm().ProjectOnPlane(cur).Norm()
+		if k := p.Dot(in); k > 0 {
+			p = p.Sub(in.Scale(k))
 		}
-		b := w.Body(u.Body)
-		cur := u.Pos.Norm()
-		dir := u.Pos.Add(p).Norm()
-		if o := w.solidHit(u, b, cur, dir); o != nil {
-			// Pushed (by other units) into a structure: keep only the part
-			// of the push that doesn't go toward it. Structures are solid.
-			in := o.Pos.Norm().ProjectOnPlane(cur).Norm()
-			if k := p.Dot(in); k > 0 {
-				p = p.Sub(in.Scale(k))
-			}
-			dir = u.Pos.Add(p).Norm()
-			if w.solidHit(u, b, cur, dir) != nil {
-				continue
-			}
+		dir = u.Pos.Add(p).Norm()
+		if w.solidHit(u, b, cur, dir) != nil {
+			return
 		}
-		if w.passableStep(u, b, dir) {
-			w.place(u, b, dir, u.Forward)
-		}
+	}
+	if w.passableStep(u, b, dir) {
+		w.place(u, b, dir, u.Forward)
 	}
 }
 
-// pushOn is the read phase for entry i: the push from everything it touches.
+// pushOn is the read phase for entry i, something that flies: the push from everything
+// it touches or keeps room from.
 func (s *separation) pushOn(i int) {
-	e := s.entries[i]
-	if e.u.Def.Speed <= 0 {
+	e := &s.entries[i]
+	if !e.mobile {
 		return // structures are not pushed
 	}
 	// 9 columns of 3 cells each: one binary search per column.
@@ -380,18 +412,19 @@ func (s *separation) pushOn(i int) {
 
 // interact accumulates the push on entry i from entry j.
 func (s *separation) interact(i, j int) {
-	a, b := s.entries[i].u, s.entries[j].u
-	up := a.Pos.Norm()
-	delta := a.Pos.Sub(b.Pos).ProjectOnPlane(up) // tangent offset from b to a
+	ea, eb := &s.entries[i], &s.entries[j]
+	a, b := ea.u, eb.u
+	up := ea.up
+	delta := ea.pos.Sub(eb.pos).ProjectOnPlane(up) // tangent offset from b to a
 	d := delta.Len()
-	sum := a.Def.Radius + b.Def.Radius
+	sum := ea.r + eb.r
 	if flies(a.Layer) {
 		s.drift(i, j, up, delta.Scale(1/math.Max(d, 1e-9)), d)
 	}
-	if d >= sum*(1+TouchMargin) || a.entering(b) {
+	if d >= sum*(1+TouchMargin) || eb.gate && a.entering(b) {
 		return
 	}
-	if !b.moving() && b.Def.Speed > 0 { // a structure in the way is no crowd to wait in
+	if !eb.moving && eb.mobile { // a structure in the way is no crowd to wait in
 		s.crowded[i] = true
 	}
 	overlap := sum - d
@@ -402,24 +435,24 @@ func (s *separation) interact(i, j int) {
 	if d > 1e-9 {
 		dir = delta.Scale(1 / d)
 	} else {
-		dir = coincidentDir(up, a.ID, b.ID)
+		dir = coincidentDir(up, ea.id, eb.id)
 	}
 	// The heavier one is harder to push: a titan wades through the bots around it.
-	share := float64(b.Def.Radius*b.Def.Radius) / (float64(a.Def.Radius*a.Def.Radius) + float64(b.Def.Radius*b.Def.Radius))
-	yield := a.follows(b.ID) // G5: followers make way for the unit they follow
+	share := float64(eb.r*eb.r) / (float64(ea.r*ea.r) + float64(eb.r*eb.r))
+	yield := ea.leader == eb.id // G5: followers make way for the unit they follow
 	switch {
-	case !yield && b.follows(a.ID):
+	case !yield && eb.leader == ea.id:
 		return // b makes way for a; a is not pushed
-	case b.Def.Speed <= 0 || yield:
+	case !eb.mobile || yield:
 		share = 1 // b is a structure (or a's leader): a takes the whole correction
 	}
 	s.push[i] = s.push[i].Add(dir.Scale(float64(overlap * share * SeparationStiffness)))
 	// Slide around structures (and the leader) always, and around settled
 	// units unless close to the final target (there, crowded arrival decides
 	// where it stops).
-	if a.moving() && (b.Def.Speed <= 0 || yield || !b.moving() && !a.nearGoal()) {
+	if ea.moving && (!eb.mobile || yield || !eb.moving && !a.nearGoal()) {
 		s.push[i] = s.push[i].Add(slideDir(up, a.Forward, dir).Scale(float64(overlap * SlideStiffness)))
-	} else if !flies(a.Layer) && a.moving() && b.moving() && a.Forward.Dot(dir) < 0 && a.Forward.Dot(b.Forward) < -headOn {
+	} else if !flies(a.Layer) && ea.moving && eb.moving && a.Forward.Dot(dir) < 0 && a.Forward.Dot(b.Forward) < -headOn {
 		// Two that meet pass each other on the right, so that two crowds that meet in a
 		// narrow place walk past each other in lanes.
 		s.push[i] = s.push[i].Add(a.Forward.Cross(up).Norm().Scale(float64(overlap * share * PassStiffness)))

@@ -1,7 +1,6 @@
 package client
 
 import (
-	"cmp"
 	"math"
 	"slices"
 
@@ -107,6 +106,7 @@ func (a *App) noteLeaving(prev, curr protocol.Snapshot) {
 	}
 	a.leavers = keep
 	j := 0
+	var makers []protocol.UnitState
 	for i := range curr.Units {
 		u := &curr.Units[i]
 		for j < len(prev.Units) && prev.Units[j].ID < u.ID {
@@ -119,7 +119,15 @@ func (a *App) noteLeaving(prev, curr protocol.Snapshot) {
 		if info.Kind != protocol.DefUnit || u.Launch > 0 || !effects.on(effLeaving) {
 			continue
 		}
-		if f := madeAt(u, prev.Units, a.catalog); f != nil {
+		if makers == nil { // the few that could have made it
+			makers = []protocol.UnitState{}
+			for k := range prev.Units {
+				if prev.Units[k].Making != "" {
+					makers = append(makers, prev.Units[k])
+				}
+			}
+		}
+		if f := madeAt(u, makers, a.catalog); f != nil {
 			a.leavers = append(a.leavers, leaver{
 				id: u.ID, from: f.ID, body: u.Body, still: true, born: curr.Tick, pad: buildPads[f.Def], size: a.catalog[f.Def].Radius,
 				pos: f.Pos, fwd: f.Forward, pace: info.Speed, reach: info.Radius, trail: []mathx.Vec3{u.Pos},
@@ -188,7 +196,15 @@ func (a *App) tickTime() float64 { return 1 / float64(max(a.cfg.TickRate, 1)) }
 
 // findUnit finds id in units, which are sorted by ID.
 func findUnit(units []protocol.UnitState, id protocol.EntityID) (int, bool) {
-	return slices.BinarySearchFunc(units, id, func(u protocol.UnitState, id protocol.EntityID) int { return cmp.Compare(u.ID, id) })
+	lo, hi := 0, len(units)
+	for lo < hi {
+		if m := int(uint(lo+hi) / 2); units[m].ID < id { // the library's search would copy each one it looks at
+			lo = m + 1
+		} else {
+			hi = m
+		}
+	}
+	return lo, lo < len(units) && units[lo].ID == id
 }
 
 // frame is the factory's model frame, planet-local, on ground at.

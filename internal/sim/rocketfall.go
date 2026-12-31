@@ -146,7 +146,7 @@ func (w *World) updateFalls() {
 		if f.left > 0 {
 			return false
 		}
-		w.around(f.body, f.to, rocketBlast.SplashRadius, rocketBlast.TargetLayers, func(t *Unit) {
+		w.around(f.body, f.to, rocketBlast.SplashRadius, rocketBlast.TargetLayers, 0, func(t *Unit) {
 			if t.Def.Kind == protocol.DefStructure || t.Def.Sub {
 				return
 			}

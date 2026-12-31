@@ -220,18 +220,62 @@ const (
 
 // vanished calls fn for every element of prev whose ID is not in curr. Both
 // slices are sorted by ID.
-func vanished[T any, K cmp.Ordered](prev, curr []T, id func(T) K, fn func(T)) {
+func vanished[T any, K cmp.Ordered](prev, curr []T, id func(*T) K, fn func(T)) {
 	j := 0
-	for _, p := range prev {
-		k := id(p)
-		for j < len(curr) && id(curr[j]) < k {
+	for i := range prev {
+		k := id(&prev[i])
+		for j < len(curr) && id(&curr[j]) < k {
 			j++
 		}
-		if j < len(curr) && id(curr[j]) == k {
+		if j < len(curr) && id(&curr[j]) == k {
 			continue
 		}
-		fn(p)
+		fn(prev[i])
 	}
+}
+
+// doorways are the few of now that others can disappear into: what something else is
+// upgraded to, open teleporters and transports. leftWhole and upgradedOver need no
+// more, and when a thousand die at once they are asked a thousand times.
+func doorways(now []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.UnitState {
+	out := []protocol.UnitState{}
+	var def protocol.DefID
+	door := false
+	for i := range now {
+		u := &now[i]
+		if i == 0 || u.Def != def {
+			def = u.Def
+			d := catalog[def]
+			door = d.Upgrades != "" || d.Carries > 0
+		}
+		if door || u.Open {
+			out = append(out, *u)
+		}
+	}
+	return out
+}
+
+// doorways is that for the units of snapshot s, worked out once.
+func (a *App) doorways(s *protocol.Snapshot) []protocol.UnitState {
+	if d := &a.doors; d.list == nil || d.of != unitsKey(s.Units) || d.tick != s.Tick {
+		d.of, d.tick, d.list = unitsKey(s.Units), s.Tick, doorways(s.Units, a.catalog)
+	}
+	return a.doors.list
+}
+
+// doorList is App.doorways' answer, and to which question.
+type doorList struct {
+	of   *protocol.UnitState
+	tick uint64
+	list []protocol.UnitState
+}
+
+// unitsKey tells one snapshot's units from another's.
+func unitsKey(units []protocol.UnitState) *protocol.UnitState {
+	if len(units) == 0 {
+		return nil
+	}
+	return &units[0]
 }
 
 // spawnEffects appends a death flash for every unit and an impact flash for
@@ -273,8 +317,12 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 	if shotAt == nil {
 		shotAt = func(p *protocol.ProjectileState) mathx.Vec3 { return p.Pos }
 	}
-	vanished(prev.Units, curr.Units, func(u protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
-		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, curr.Units, catalog) {
+	var doors []protocol.UnitState
+	vanished(prev.Units, curr.Units, func(u *protocol.UnitState) protocol.EntityID { return u.ID }, func(u protocol.UnitState) {
+		if doors == nil {
+			doors = doorways(curr.Units, catalog)
+		}
+		if hidden != nil && hidden(u.Body, u.Pos, u.Owner) || leftWhole(&u, doors, catalog) {
 			return
 		}
 		r, blast := radiusOf(catalog, u.Def), catalog[u.Def].BlastRadius
@@ -284,7 +332,7 @@ func spawnEffectsSeen(prev, curr protocol.Snapshot, catalog map[protocol.DefID]p
 			fx = append(fx, effect{body: u.Body, local: at, size: blast * 0.6, life: 2 * deathLife, death: true})
 		}
 	})
-	vanished(prev.Projectiles, curr.Projectiles, func(p protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
+	vanished(prev.Projectiles, curr.Projectiles, func(p *protocol.ProjectileState) protocol.ProjectileID { return p.ID }, func(p protocol.ProjectileState) {
 		nuke := isNuke(&p, catalog)
 		if hidden != nil && hidden(p.Body, p.Pos, p.Owner) && !nuke {
 			return

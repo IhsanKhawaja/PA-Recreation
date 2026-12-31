@@ -1021,5 +1021,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the Sentinel's gun and its anti-air are one weapon; Titans' has a gun, torpedoes and a missile rack. `Def` has room for two weapons that work by themselves.
     - [ ] Follow-up: the Ballista's and the Tempest's big missiles still fly straight.
   - [x] 👁 **Build menu in groups** (`client/buildgroups.go`): Factories, Defense and Utility as in Titans, advanced buildings in a darker blue, shorter tooltips. Approved Dec 31.
+- **Drawing 10,000 units** (Ihsan, 2026-12-31: "10000 units on screen at once").
+  - [x] A mass death no longer stops the picture, and each frame's work on units is shared among the cores (`client/crowd.go`, `doorways` in `client/combat.go`).
+  - [ ] Follow-up: time it on the Mac and on a mid-range graphics card (`docs/measure/MEASURE.md`, "Ten thousand").
+  - [ ] 👁 Follow-up, if a graphics card needs it: simpler models and shadows in very large crowds. In the front view 3,300 bombs are 1.7 million triangles, half of them shadows.
 - **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
   - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).
+- **10,000 units on screen** (Ihsan, 2026-12-31: "10000 units on screen at once. My friends tested it with 6000 exploding bomb bots. And started lagging").
+  - [x] 🔒 The simulation of 10,000 takes about two fifths of the time, with the same matches (`sim/touch.go`, `sim/spots.go`, `sim/nav/shared.go`, `combatGrid` in `sim/combat.go`). `-horde bombs` and `simbench -horde bombs` stage it.

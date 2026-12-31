@@ -167,7 +167,7 @@ func (m *Mesh) Clear(layer protocol.Layer, a, b, c Start, size float64) bool {
 		return true
 	}
 	from, to := spot(a), spot(c)
-	return m.lineOfSight(g, from, to, size, []spot{from, spot(b), to})
+	return m.lineOfSight(g, from, to, size, from, []spot{spot(b), to})
 }
 
 // NumCells returns the number of cells.
@@ -261,6 +261,7 @@ type planPart struct {
 	s       *search
 	end     spot
 	reached bool
+	ways    *shared
 }
 
 // Plan searches the ways from every start to goal.
@@ -318,7 +319,7 @@ func (m *Mesh) Plan(goal Goal, starts []Start) *Plan {
 				from = append(from, p.from[i])
 			}
 		}
-		q.s = m.pool.Get().(*search)
+		q.s, q.ways = m.pool.Get().(*search), new(shared)
 		m.spread(q.s, g, ends, from, goal.Size)
 	}
 	return p
@@ -330,24 +331,26 @@ func (p *Plan) Way(i int) Way {
 		return Way{}
 	}
 	m, q := p.m, &p.parts[p.part[i]]
-	st := p.starts[i]
-	out := Way{Reached: q.reached}
-	way := []spot{{st.At, st.Cell}}
-	for c := p.from[i]; c >= 0; c = q.s.parent[c] {
-		out.nodes = append(out.nodes, m.ground(c))
-		if at := m.place(c); at != way[len(way)-1].At {
-			way = append(way, spot{at, m.ground(c)})
-		}
+	st := spot(p.starts[i])
+	c := p.chain(q, p.from[i])
+	out := Way{Reached: q.reached, nodes: c.nodes}
+	at := 0 // where in the chain it goes on
+	if c.spots[0].At == st.At {
+		at = 1
 	}
-	if q.end.Cell >= 0 && q.end.At != way[len(way)-1].At {
-		way = append(way, q.end)
+	add := func(w spot) { out.Points, out.Cells = append(out.Points, w.At), append(out.Cells, w.Cell) }
+	switch {
+	case at == len(c.spots):
+		add(st)
+		return out
+	case !p.g.passable[st.Cell]: // the way to the first one isn't checked
+	default:
+		at += m.reach(p.g, st, c.spots[at:], p.goal.Size) - 1
 	}
-	last := way[len(way)-1]
-	for _, w := range m.smooth(p.g, way, p.goal.Size, !p.g.passable[st.Cell]) {
-		out.Points, out.Cells = append(out.Points, w.At), append(out.Cells, w.Cell)
-	}
-	if len(out.Points) == 0 {
-		out.Points, out.Cells = append(out.Points, last.At), append(out.Cells, last.Cell)
+	add(c.spots[at])
+	for at < len(c.spots)-1 {
+		at += p.jump(q, c, at)
+		add(c.spots[at])
 	}
 	return out
 }

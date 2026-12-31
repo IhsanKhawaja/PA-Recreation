@@ -32,14 +32,13 @@ type planetMesh struct {
 	vision    *visionOutline // selected units' sight outline cache (visionoutlinedraw.go, V9)
 	radar     *visionOutline // the same for their radar (R5)
 	ball      *mapGlobeMesh  // it on the minimap (minimapdraw.go); nil until it is there
-	liftHint  int32          // last cell liftLocal landed in: speeds up the next unit's lookup
 	decalHint int32          // last cell surfaceAt landed near: speeds up the next lookup
 }
 
 // buildPlanetMesh makes all of the mesh that needs no window: it runs on any goroutine,
 // and upload finishes it.
 func buildPlanetMesh(td protocol.TerrainData) *planetMesh {
-	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1, liftHint: -1}
+	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
 	pm.surface = make([]float64, len(td.Cells))
 	for i, h := range td.Heights {
@@ -106,14 +105,14 @@ func (pm *planetMesh) recolor() {
 // applyFog reshades the terrain for the current fog mask.
 func (pm *planetMesh) applyFog() { pm.recolor() }
 
-// liftLocal moves a planet-local unit position (snapped by the sim to the
+// liftNear moves a planet-local unit position (snapped by the sim to the
 // smooth surface) radially onto the drawn tiles.
-func (pm *planetMesh) liftLocal(local mathx.Vec3) mathx.Vec3 {
+func (pm *planetMesh) liftNear(local mathx.Vec3, hint *int32) mathx.Vec3 {
 	if local == (mathx.Vec3{}) {
 		return local
 	}
-	l, c := pm.tiles.lift(local, pm.liftHint) // hint: the previous unit's cell, so nearby units start the walk close
-	pm.liftHint = c
+	l, c := pm.tiles.lift(local, *hint)
+	*hint = c
 	return local.Add(local.Norm().Scale(l))
 }
 

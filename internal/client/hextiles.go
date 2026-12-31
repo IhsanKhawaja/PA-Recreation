@@ -32,12 +32,17 @@ import (
 // the smooth surface) onto the drawn tiles. Bodies without terrain, and
 // units in transit (body 0), are left alone.
 func (a *App) liftLocal(body protocol.BodyID, local mathx.Vec3) mathx.Vec3 {
+	return a.liftNear(body, local, &a.liftHint) // the previous unit's cell, so nearby units start the walk close
+}
+
+// liftNear is liftLocal with the cell to begin looking at, which it moves on to where it finds local.
+func (a *App) liftNear(body protocol.BodyID, local mathx.Vec3, hint *int32) mathx.Vec3 {
 	if body == 0 {
 		return local
 	}
 	for _, pm := range a.planets {
 		if pm.body == body && pm.tiles != nil {
-			return pm.liftLocal(local)
+			return pm.liftNear(local, hint)
 		}
 	}
 	return local
