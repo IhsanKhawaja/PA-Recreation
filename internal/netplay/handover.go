@@ -67,10 +67,12 @@ type takeover struct {
 
 // loss is what a guest knows about a host that is gone.
 type loss struct {
-	at     time.Time
-	bye    bool // it said goodbye
-	follow int
-	moved  time.Time // since when others go on
+	at       time.Time
+	bye      bool // it said goodbye
+	follow   int
+	turned   time.Time // since when
+	followed []int     // that and the ones before
+	moved    time.Time // since when others go on
 }
 
 // Trouble is what is wrong with the connection to the host.
@@ -156,7 +158,7 @@ func (c *Client) heir(now time.Time) int {
 	in := c.guests()
 	slices.Sort(in)
 	for _, m := range append(slices.Clone(c.heirs.Order), in...) { // the host may not have said yet
-		if l := c.links[m]; slices.Contains(in, m) && (m == c.me || l != nil && now.Sub(l.heard) < pace.alive) {
+		if l := c.links[m]; slices.Contains(in, m) && (m == c.me || l != nil && now.Sub(l.heard) < pace.alive && !l.idle && !(l.knows && l.told.View != c.view)) {
 			return m
 		}
 	}
@@ -213,14 +215,20 @@ func (c *Client) settle(now time.Time) {
 	}
 	in, first := c.guests(), c.heir(now)
 	if first != s.follow {
-		s.follow = first
+		s.follow, s.turned, s.followed = first, now, append(s.followed, first)
 		defer c.tellPeers(now)
 	}
 	since := now.Sub(s.at)
+	moved, here, hears := false, false, false
 	for _, l := range c.links {
-		if l.knows && l.told.View > c.view && s.moved.IsZero() {
-			s.moved = now
-		}
+		hears = hears || l.knows && !l.told.Lost && l.told.View == c.view
+		moved = moved || l.knows && l.told.View == c.view+1
+		here = here || l.knows && l.told.View == c.view && now.Sub(l.heard) < pace.alive
+	}
+	if !moved || here { // one alone may say anything
+		s.moved = time.Time{}
+	} else if s.moved.IsZero() {
+		s.moved = now
 	}
 	switch {
 	case !s.moved.IsZero() && now.Sub(s.moved) > 3*pace.beat:
@@ -232,13 +240,18 @@ func (c *Client) settle(now time.Time) {
 	case first == 0:
 		return
 	case first != c.me:
-		c.supply(c.links[first])
+		l := c.links[first]
+		if c.supply(l); now.Sub(s.turned) > pace.gather+3*pace.beat && !hears {
+			l.idle = true // it is there, but does nothing about it: the next one
+			c.settle(now)
+		}
 		return
 	}
 
 	// This computer is the heir, once it knows about the others.
 	have := c.next - 1
-	waiting, hears := false, false
+	waiting := false
+	hears = false
 	var group []*link
 	for _, l := range c.links {
 		if now.Sub(l.heard) >= pace.alive {
@@ -246,7 +259,7 @@ func (c *Client) settle(now time.Time) {
 		}
 		t := l.told
 		switch {
-		case l.knows && t.View > c.view:
+		case l.knows && t.View != c.view:
 		case !l.knows, t.Follow != c.me, t.Have > have, t.Begun && c.begun == nil:
 			waiting = true
 			hears = hears || l.knows && !t.Lost
@@ -256,14 +269,17 @@ func (c *Client) settle(now time.Time) {
 			s.bye = s.bye || t.Bye
 		}
 	}
-	if limit := pace.gather; waiting && (since < limit || hears && since < pace.patience) {
+	if waiting && (now.Sub(s.turned) < pace.gather || hears && !s.bye && since < pace.patience) {
 		return
 	}
-	if hears {
+	if hears && !s.bye {
 		c.finish(errLostHost)
 		return
 	}
 	n := 1 + len(group)
+	if n == 1 && moved {
+		return // for a moment: the new host may be about to say so
+	}
 	switch {
 	case len(in) == 1: // there is nobody else
 	case s.bye && (n > 1 || len(c.heirs.Order) > 0 && c.heirs.Order[0] == c.me):
@@ -313,7 +329,7 @@ const keptTurns = 4 * maxLead
 func (c *Client) lead(group []*link, now time.Time) {
 	a, b := net.Pipe()
 	h := &Host{cfg: HostConfig{Check: c.cfg.Check, Settings: c.lobby.Settings, Interval: c.cfg.Interval, Log: c.cfg.Log}, done: make(chan struct{}),
-		hashes: map[uint64]uint64{}, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, started: now}
+		hashes: map[uint64]uint64{}, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
 	if h.cfg.Interval <= 0 {
 		h.cfg.Interval = DefaultInterval
 	}
@@ -324,7 +340,7 @@ func (c *Client) lead(group []*link, now time.Time) {
 	me.local, me.ready, me.member, me.at, me.moved = true, true, c.me, c.at, now
 	for _, l := range group {
 		p := newPeer(l.w, c.names[l.member])
-		p.member, p.at, p.moved = l.member, l.told.At, now
+		p.member, p.at, p.moved = l.member, min(l.told.At, c.next-1), now
 		peers[l.member], l.peer = p, p
 	}
 	t := takeover{View: c.view + 1, Host: c.me, Tick: c.next - 1, Begun: c.begun != nil}
@@ -412,13 +428,13 @@ func (c *Client) lead(group []*link, now time.Time) {
 	go c.hear(b, newWriter(b), bufio.NewReader(b))
 }
 
-// takenOver is the new host's word, on w.
-func (c *Client) takenOver(w *writer, b []byte) error {
+// takenOver is the word of the new host at w, member from.
+func (c *Client) takenOver(w *writer, from int, b []byte) error {
 	var t takeover
 	if err := json.Unmarshal(b, &t); err != nil {
 		return err
 	}
-	if c.lost == nil || t.View != c.view+1 || c.leads != nil && t.Host != c.me {
+	if c.lost == nil || t.View != c.view+1 || t.Host != from || c.leads != nil && t.Host != c.me {
 		return errors.New("nobody was looking for a new host")
 	}
 	if t.Begun != (c.begun != nil) || c.next-1 > t.Tick {
@@ -516,7 +532,7 @@ func (h *Host) Heir() (name string, without []string) {
 func (h *Host) SetCode(code string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(code) < 100 && h.code != code {
+	if code != "" && len(code) < 100 && h.code != code {
 		h.code = code
 		h.tellLobby()
 	}

@@ -40,6 +40,7 @@ type link struct {
 	knows  bool   // told is something
 	sent   uint64 // the last turn that it got from here
 	start  bool   // and whether the start
+	idle   bool   // it should have taken the host's place, and didn't
 	peer   *peer  // set once this computer is the host, and it a guest
 }
 
@@ -269,6 +270,8 @@ func (c *Client) fromPeer(l *link, kind msgKind, b []byte) error {
 	case msgTurn:
 		if tick, cmds, err := readTurn(b); err != nil {
 			return err
+		} else if len(c.turns) >= maxWaiting {
+			return errors.New("too many turns")
 		} else if c.lost != nil && c.begun != nil && tick == c.next {
 			c.addTurn(b, cmds)
 		}
@@ -280,7 +283,10 @@ func (c *Client) fromPeer(l *link, kind msgKind, b []byte) error {
 			return err
 		}
 	case msgTakeover:
-		return c.takenOver(l.w, b)
+		if c.lost == nil || !slices.Contains(c.lost.followed, l.member) {
+			return errors.New("nobody asked for that")
+		}
+		return c.takenOver(l.w, l.member, b)
 	default:
 		return errors.New("a message that isn't for another guest")
 	}

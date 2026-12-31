@@ -114,6 +114,7 @@ type Lobby struct {
 	Slots    [MaxPlayers]Slot
 	You      int    // the receiver's slot; slot 0 is the host's
 	Code     string `json:",omitempty"` // what others can join by (Host.SetCode)
+	View     int    `json:",omitempty"` // how many hosts it had before this one
 }
 
 // Player is one player of a match that starts.

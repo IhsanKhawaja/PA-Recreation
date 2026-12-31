@@ -645,3 +645,160 @@ func TestNobodyTakesAMatchThatHasAHost(t *testing.T) {
 	p.pcs[0].close() // without the connection that Ann misused, until it is made again
 	p.run(50, p.pcs[1])
 }
+
+// The heir misses the last turns, and everybody else gives them to it. One is
+// enough for it to go on, and the others' copies do no harm.
+func TestManyHelpTheHeir(t *testing.T) {
+	t.Parallel()
+	p := openParty(t, 5, nil)
+	p.start()
+	p.run(100, p.pcs...)
+	p.pcs[1].off.Store(true)
+	time.Sleep(30 * time.Millisecond)
+	p.pcs[0].dead.Store(true)
+	time.Sleep(5 * time.Millisecond)
+	p.pcs[1].off.Store(false)
+	time.Sleep(20 * time.Millisecond)
+	for _, i := range []int{2, 3, 4, 1} { // the others know it before the heir does
+		if c := p.pcs[i].c; i == 1 {
+			time.Sleep(10 * time.Millisecond)
+			c.mu.Lock()
+			c.lose(false)
+			c.mu.Unlock()
+		} else {
+			c.mu.Lock()
+			c.lose(false)
+			c.mu.Unlock()
+		}
+	}
+	p.run(100, p.pcs[1:]...)
+	p.check(p.pcs[1:]...)
+}
+
+// Somebody who joined the second host's lobby stays when that one leaves too.
+func TestLateGuestStays(t *testing.T) {
+	t.Parallel()
+	p := openParty(t, 4, nil)
+	p.pcs[0].close()
+	ann := p.pcs[1]
+	eventually(t, "Ann has the lobby", func() bool {
+		return ann.c.Host() != nil && p.pcs[2].c.Lobby().Slots[0].Name == "Ann" && p.pcs[3].c.Lobby().Slots[0].Name == "Ann"
+	})
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := ann.c.Host()
+	go h.Serve(l)
+	conn, err := net.Dial("tcp", l.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := &pc{name: "Late", done: make(chan struct{})}
+	p.pcs = append(p.pcs, late)
+	late.c, err = JoinWith(p.cable(conn, time.Millisecond, late, ann), JoinConfig{Name: "Late", Check: testCheck, Reach: p.reach(late), Interval: 2 * time.Millisecond, Log: p.log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, me := range p.pcs[2:] {
+		me.c.Ready(true)
+	}
+	eventually(t, "the guests' connections", func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return len(h.next.Order) == 3 && p.linked(h)
+	})
+	eventually(t, "the start", func() bool { return h.Start() == nil })
+	for i, me := range p.pcs[1:] {
+		go me.play(uint64(i))
+	}
+	p.run(100, p.pcs[1:]...)
+	ann.close()
+	p.run(100, p.pcs[2:]...)
+	p.check(p.pcs[2:]...)
+}
+
+// lies makes all that c's guests hear from it s, over and over.
+func lies(t *testing.T, c *Client, s peerState) {
+	c.mu.Lock()
+	var to []*writer
+	for _, l := range c.links {
+		to = append(to, l.w)
+	}
+	clear(c.links) // no true word
+	c.cfg.Reach = nil
+	c.mu.Unlock()
+	stop := make(chan struct{})
+	t.Cleanup(func() { close(stop) })
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(5 * time.Millisecond):
+				for _, w := range to {
+					w.send(jsonMessage(msgPeer, s))
+				}
+			}
+		}
+	}()
+}
+
+// One guest who says what isn't so doesn't end the match for the others.
+func TestLiars(t *testing.T) {
+	t.Parallel()
+	for name, s := range map[string]peerState{
+		"the host is there": {},
+		"we have gone on":   {View: 1},
+		"we are far on":     {View: 50, Lost: true, Heirs: heirs{Serial: 99, Order: []int{5}}},
+		"turns from later":  {Lost: true, Have: 1 << 60, Heirs: heirs{Serial: 99, Order: []int{77, -1, 5}}},
+		"played far ahead":  {Lost: true, Bye: true, Begun: true, Have: 1, At: 1 << 60, Follow: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := openParty(t, 5, nil)
+			p.start()
+			p.run(100, p.pcs...)
+			lies(t, p.pcs[4].c, s)
+			time.Sleep(50 * time.Millisecond)
+			p.pcs[0].close()
+			p.run(200, p.pcs[1:4]...)
+			p.check(p.pcs[1:4]...)
+		})
+	}
+}
+
+// Turns that another guest makes up while there is no host don't fill the memory.
+func TestGuestFloods(t *testing.T) {
+	a, b := net.Pipe()
+	defer a.Close()
+	c := &Client{cfg: JoinConfig{Log: t.Logf}, next: 1, lost: &loss{at: time.Now()}, ended: make(chan struct{}), me: 2, host: 1,
+		begun: &Start{You: 1, Players: []Player{{ID: 1, Member: 2}, {ID: 2, Slot: 1, Member: 3}, {ID: 3, Slot: 2, Member: 1}}},
+		links: map[int]*link{}, out: map[int]bool{}, names: map[int]string{}}
+	l := &link{member: 3, conn: b, w: newWriter(b), heard: time.Now()}
+	c.links[3] = l
+	for n := uint64(1); c.fromPeer(l, msgTurn, appendTurn(nil, n, nil)) == nil; n++ {
+		if n > 2*maxWaiting {
+			t.Fatal("no end")
+		}
+	}
+}
+
+// Whoever has just become the host and leaves takes the host's side along.
+func TestLeavingRightAfter(t *testing.T) {
+	t.Parallel()
+	p := openParty(t, 3, nil)
+	p.start()
+	p.run(100, p.pcs...)
+	p.pcs[0].close()
+	ann := p.pcs[1].c
+	eventually(t, "Ann is the host", func() bool { return ann.Host() != nil })
+	ann.Close() // the game hasn't seen it yet
+	select {
+	case <-ann.Host().done:
+	case <-time.After(time.Second):
+		t.Fatal("a host that nobody closes")
+	}
+	p.run(100, p.pcs[2])
+	p.check(p.pcs[2])
+}

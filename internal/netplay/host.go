@@ -85,6 +85,7 @@ type Host struct {
 	beat    time.Time          // the last ping
 	other   string             // who last tried to join with another version
 	code    string             // SetCode
+	view    int                // how many hosts there were before this one
 
 	members int       // numbers given out
 	next    heirs     // who takes the host's place, as the guests know it
@@ -436,7 +437,7 @@ func (h *Host) take(p *peer, kind msgKind, b []byte) error {
 		}
 		p.links = l
 		h.inherit()
-	case msgPeer: // from before it knew that this is the host now
+	case msgPeer, msgTurn, msgStart: // from before it knew that this is the host now
 	case msgPong:
 		sent := time.Duration(r.u64())
 		if err := r.done(); err != nil {
@@ -561,7 +562,7 @@ func (h *Host) tellOne(p *peer, b []byte) {
 
 // lobby is what the player in slot you sees.
 func (h *Host) lobby(you int) Lobby {
-	l := Lobby{Settings: h.settings, You: you, Code: h.code}
+	l := Lobby{Settings: h.settings, You: you, Code: h.code, View: h.view}
 	for i, s := range h.slots {
 		l.Slots[i] = Slot{Kind: s.kind}
 		if s.who != nil {

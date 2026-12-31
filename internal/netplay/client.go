@@ -145,7 +145,7 @@ func (c *Client) heard(w *writer, kind msgKind, b []byte, err error) bool {
 	}
 	if c.line != w { // not the host, or not any more
 		if err == nil && kind == msgTakeover && c.lost != nil { // this computer's own
-			err = c.takenOver(w, b)
+			err = c.takenOver(w, c.me, b)
 		}
 		if err != nil {
 			w.end()
@@ -245,7 +245,7 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		}
 		for i := range l.Slots {
 			s := &l.Slots[i]
-			if s.Kind > SlotPlayer {
+			if s.Kind > SlotPlayer || s.Kind == SlotPlayer && s.Member != 0 && slices.ContainsFunc(l.Slots[:i], func(o Slot) bool { return o.Member == s.Member }) {
 				return errors.New("a slot that can't be")
 			}
 			if s.Kind == SlotPlayer {
@@ -254,7 +254,7 @@ func (c *Client) take(kind msgKind, b []byte) error {
 			}
 		}
 		c.lobby = l
-		c.me, c.host = l.Slots[l.You].Member, l.Slots[0].Member
+		c.me, c.host, c.view = l.Slots[l.You].Member, l.Slots[0].Member, l.View
 		c.tidyLinks()
 	case msgStart:
 		return c.start(b)
@@ -262,6 +262,9 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		tick, cmds, err := readTurn(b)
 		if err != nil {
 			return err
+		}
+		if c.begun != nil && tick < c.next { // another guest gave it already, while there was no host
+			return nil
 		}
 		if c.begun == nil || tick != c.next || len(c.turns) >= maxWaiting {
 			return errors.New("a turn out of turn")
@@ -341,6 +344,11 @@ func (s *Start) Check() error {
 			return errors.New("players out of order")
 		}
 		p.Name = CleanName(p.Name)
+		if p.Slot < 0 || p.Slot >= MaxPlayers || slices.ContainsFunc(s.Players[:i], func(o Player) bool {
+			return o.Slot == p.Slot || !o.AI && !p.AI && p.Member != 0 && o.Member == p.Member
+		}) {
+			return errors.New("two players in one place")
+		}
 	}
 	if s.You < 1 || int(s.You) > len(s.Players) || s.Players[s.You-1].AI {
 		return errors.New("a match without this player")
@@ -358,9 +366,15 @@ func (c *Client) Err() error {
 // Ended is closed when the connection is over.
 func (c *Client) Ended() <-chan struct{} { return c.ended }
 
-// Close leaves. In a match the player's army is lost with it.
+// Close leaves. In a match the player's army is lost with it. If this computer
+// has become the host, somebody else does now.
 func (c *Client) Close() {
 	c.mu.Lock()
+	if h := c.leads; h != nil {
+		c.mu.Unlock()
+		h.Close()
+		c.mu.Lock()
+	}
 	line := c.line
 	if line != nil && c.err == nil {
 		line.send(message(msgQuit, nil))

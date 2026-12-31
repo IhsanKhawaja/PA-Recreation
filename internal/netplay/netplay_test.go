@@ -457,7 +457,7 @@ func TestFlood(t *testing.T) {
 
 func TestHostileHost(t *testing.T) {
 	lobby := jsonMessage(msgLobby, Lobby{You: 1})
-	begin := jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2}}, You: 2})
+	begin := jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: 1}}, You: 2})
 	for i, bad := range [][][]byte{
 		{message(msgPing, make([]byte, 8))},
 		{message(msgTurn, nil)},
@@ -467,9 +467,12 @@ func TestHostileHost(t *testing.T) {
 		{lobby, message(msgTurn, appendTurn(nil, 1, nil))},
 		{lobby, begin, message(msgTurn, appendTurn(nil, 2, nil))},
 		{lobby, begin, begin},
+		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: 99}}, You: 2})},
+		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: -1}}, You: 2})},
+		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1, Member: 3}, {ID: 2, Slot: 1, Member: 3}}, You: 2})},
 		{lobby, begin, message(msgTurn, appendTurn(nil, 1, []protocol.Command{{Player: 9, Kind: protocol.CmdStop}}))},
-		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 3}}, You: 1})},
-		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, AI: true}}, You: 2})},
+		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 3, Slot: 1}}, You: 1})},
+		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}, {ID: 2, Slot: 1, AI: true}}, You: 2})},
 		{lobby, jsonMessage(msgStart, Start{Players: []Player{{ID: 1}}, You: 1})},
 		{lobby, message(msgStart, []byte("[]"))},
 		{lobby, {0x7f, 0, 0, 0, 1}},
