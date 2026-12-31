@@ -433,6 +433,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   - *Rally points (T10):* a factory with `Rally` set gives each mobile unit it spawns an `OrderMove` there
     (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
     `Rally` is hashed and exported as `UnitState.Rally`.
+  - *Helping allies:* `startAssist`, `hurt`, `followAssist` and `CmdFollow` take whatever `World.allied` says is on the same side; a `BuildJob`'s
+    `Owner` is the builder's, who pays. Teleporters carry whoever has an `OrderTeleport` into them; `reach` finds ways over the own side's only.
+    `UnitState.Link` goes to allies as well.
+  - *Taking apart (`takeapart.go`):* `CmdReclaim` with the ID of a standing unit as `Target` drains its health for `WreckShare` of its cost, own
+    or an enemy's. `Unit.taken` marks the last of it, so that it leaves no wreck and doesn't explode.
   - *Standing orders (`stops.go`):* `CmdSetRally` with `Append` gives a factory another stop, up to 50 (`Unit.stops`): a move, with
     `Count` 1 an attack-move, with `Target` an own unit to follow or a factory or site to help. Each new unit gets them all (`sendOff`).
     `Rally` and `RallyRadius` mirror the first stop. `UnitState.Stops` shows them; the hash holds them only when they are more than a rally point.
@@ -1638,7 +1643,7 @@ and playing them again takes 0.3 to 1.3 ms a tick, so 17 minutes with eight play
   the match, then the earlier one (`Host.comeBack`); the other folds (`Host.fold`). One that has lost several guests doesn't take the first who comes back before it has looked: they may all be with another host.
 - **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, not even to watch.
 - **What doesn't work:** with addresses only (no join codes), whoever joined by the first host's address can't find the next host. The same goes for a meeting point, which gives the next host a new code.
-- `back_test.go` plays it with pulled cables and crashes; `TestProcessesComeBack` in `cmd/netbench` between processes, with join codes from a relay.
+- `back_test.go` plays it with pulled cables and crashes; `TestProcessesComeBack` and `TestHostSleeps` in `cmd/netbench` between processes, with join codes from a relay.
 
 ### Watching (`client/watchers.go`)
 
@@ -1794,6 +1799,13 @@ out earns nothing. The new state is hashed only while a rule is on. `PlayerState
 
 `GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
 match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
+
+### Sandbox (`sim/sandbox.go`, `client/sandbox.go`)
+
+`Config.Sandbox` lets `CmdSandbox` through: units appear in a sunflower around a spot (`bring`), units are taken away without a wreck or a loss
+(`Unit.taken`), and `Player.full` and `Player.still` keep a storage full or drop a player's commands. They are hashed only while set. The client fills the
+build menu's tabs from the catalog while nothing is selected (`sandboxMenu`), so tiles, tooltips and lines of buildings work as they do for a builder.
+Lifting the fog only changes what one's own computer shows (`fogView.SeeAll`).
 
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 

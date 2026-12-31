@@ -2405,6 +2405,33 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
 - **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".
 
+## 2026-12-31 13:30 — Taking apart what still stands
+- **Session/branch:** sim/reclaim-standing (cloud thread)
+- **What was built:** Builders take apart standing units and buildings, their own and the enemy's: C, then a click on one. Half of what it cost comes back, less when it is damaged, at the speed and for the energy that a wreck takes. It loses health all the while, and at the end nothing is left, no wreck and no blast. The cursor says beforehand how much metal it is. Aircraft, commanders and an ally's things stay whole, and a circle still means wreckage only, so that nobody takes down an own base by accident. A repair at the same time costs twice what comes back.
+- **Titans:** the same, as players there have measured it. Whether its circle takes standing things as well I couldn't find out.
+- **What went wrong:** the client warned that the own plant was "under attack" while the own builder took it apart.
+- **Pictures:** `docs/screenshots/take-apart.jpg` (`-demo-stage take-apart`)
+
+## 2026-12-31 14:00 — Allies help each other, and teleporters serve everybody
+- **Session/branch:** sim/help-allies (cloud thread)
+- **What was built:** Builders heal an ally's units and buildings, help with its sites and factories, and follow its units, with the same clicks as for own ones. Whose builder it is pays for the work; what is made is the ally's. Land units walk through an ally's teleporters with a right click and find the way over them to another planet by themselves. An enemy's open teleporter takes them too: Q (move) and a click on it, for a right click attacks it.
+- **Titans:** all of it is so there. Builders on patrol and units that heal by themselves still look after own things only.
+- **Not known:** how it feels with two people on a team.
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
+
+## 2026-12-31 15:00 — Sandbox matches
+- **Session/branch:** sim/sandbox (cloud thread)
+- **What was built:** A fifth rule of a match, "Sandbox", in the setup and the lobby. While nothing is selected the build menu holds everything there is, on eight tabs, and a click on the ground puts it there, finished and for nothing: for any side, 1, 10, 100 or 500 at a time. Buttons keep a side's metal and energy full, have a computer stand still, lift the fog, take away one thing or all of a side's. `-sandbox` starts one without the menu.
+- **Titans:** its lobby has a sandbox with a list of every unit to place, too. How its buttons are laid out I haven't copied; ours use the build menu that is there already.
+- **Good for:** trying hordes on one's own computer without playing up to them first.
+- **Not known:** how it goes with several people in one sandbox.
+- **Pictures:** `docs/screenshots/sandbox.jpg` (`-sandbox -demo-stage sandbox`)
+## 2026-12-31 13:00 — Extractors on all the metal in a circle
+- **Session/branch:** client/area-extractors (cloud thread)
+- **What was built:** With an extractor picked, a drag draws a circle around the press, and letting go orders one on every free metal spot inside, the nearest to the builder first. Past the planet's edge it is every spot of the planet, up to 100. Spots with something on them, under water or already in the queue are left out. Until now a drag took only the spots along a line.
+- **Titans:** the same drag, whole planet included. Its builders share the spots among them; ours go together from one to the next, as with every line of buildings.
+- **Not known:** whether anybody misses the line. A small drag still turns the building.
+- **Pictures:** `docs/screenshots/extractor-area.jpg` (`-demo-stage extractor-area`)
 ## 2026-12-31 07:15 — Cheaper panels, daylight at the start, markers in sight
 - **Session/branch:** client/cheaper-panels (cloud thread)
 - **What was built:** (1) The panels of a match are collected in Go and sent to the graphics card in one piece instead of corner by corner (`panelbatch.go`). (2) Every match begins in daylight: the night side is as bright as the day for three minutes, then night falls there until minute 6. (3) The arrows to other planets stay clear of the gauges, the player list and every panel.
@@ -2432,3 +2459,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels to a person, and the frame rate on the Mac. Our bombers turn a full circle a second, those of Titans take over three (110 degrees a second).
 - **Clip:** `game -demo-stage airraid`; picture: `docs/screenshots/anti-air.jpg`
 - **How I steered / corrected the agent:** Ihsan: "anti air feels really weak since we added prediction to all units. either make anti air have slight homing or flak so it can better deal with bombers."
+
+## 2026-12-31 12:45 — Coming back to an online match, and watching one
+- **Session/branch:** net/rejoin (cloud thread, overnight)
+- **What was built:** (1) Whoever loses the connection, or whose game crashes, keeps their place for ten minutes. The army stays and does what it was told. The match waits up to three minutes in all for one player, and anybody can press "Play on now". The game looks for the match by itself; after a crash the main menu has "Rejoin match". It works for the host too, and when another player's computer has become the host meanwhile. (2) Up to three people can watch from the lobby on: whole map, everybody's metal and energy, a chat of their own, no orders. Network version 43.
+- **Titans:** a match pauses when somebody drops. In ranked matches they have 180 seconds, elsewhere the army blew up after ten minutes. Orbitfall has one kind of match, so it got both numbers. Its watchers have places beside the players (three on public servers) and a chat that players don't hear. There one can also begin to watch in the middle; here that isn't possible, because nobody would have been asked.
+- **How somebody catches up:** there are no saved states. Every computer keeps the orders of the whole match, whoever is the host sends them, and the match is played again from the start on another core. Whoever still has the match running gets only what they missed.
+- **Numbers (this machine, no drawing):** 17 minutes with eight players take about 20 s, a match between two 0.3 ms a tick. A battle of 1,000 titans is the slow case at 5 ms a tick: 200 s of it took 19 s. Same state on every computer afterwards, each time.
+- **Outsiders:** the code of a match that has begun lets nobody in, not even to watch. It says that a match is under way, and which version it has. Each game proves with a key of its own who it is, so nobody can take somebody else's place.
+- **What went wrong:** a host who loses everybody can't know whether they are gone or it is. In the first version two halves of a match could both play on. Now such a host waits and looks for another one; of two, the one with more of the match keeps it. The last player to leave a match while somebody was still catching up used to end it for them, too. Filming the real game found two more: a host whose computer had slept lost its own player on waking, because the connection inside the game had been silent for too long as well; and a watcher read "DEFEAT, your commander was destroyed".
+- **Tried:** 17 tests with pulled cables, crashes, liars and lost hosts; processes with join codes over a relay, with delay and jitter, one of them the host, asleep for 20 s; three copies of the real game on one machine, one of them killed and started again, then the host frozen for a minute.
+- **Not known:** between real homes, on a Mac or Windows, a laptop that sleeps, a router that restarts. No person has played it. Who joined by an address instead of a code can't find a new host.
+- **Pictures:** `docs/screenshots/rejoin-waiting.jpg`, `rejoin-menu.jpg`, `watching.jpg`, `watchers-lobby.jpg`
+- **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."

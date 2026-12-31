@@ -13,8 +13,8 @@ import (
 
 // Repair, with Planetary Annihilation's rules.
 //
-// A builder told to repair (CmdRepair) one of its owner's units or structures,
-// or every damaged one in a circle, walks into build range and heals it. That
+// A builder told to repair (CmdRepair) one of its owner's or an ally's units
+// or structures, or every damaged one in a circle, walks into build range and heals it. That
 // is a build like any other (BuildJob.Repair): a full repair takes as long and
 // costs as much metal and energy as building the thing anew, and an economy
 // that is short slows it down.
@@ -43,9 +43,9 @@ func (u *Unit) canRepair() bool {
 }
 
 // hurt reports whether t is something u could heal: finished, damaged, its
-// owner's, on its body, not itself, and in orbit only for builders there.
-func (u *Unit) hurt(t *Unit) bool {
-	return t != nil && t != u && t.Owner == u.Owner && t.Built >= 1 && t.Health > 0 && t.Health < t.Def.MaxHealth &&
+// owner's or an ally's, on its body, not itself, and in orbit only for builders there.
+func (w *World) hurt(u, t *Unit) bool {
+	return t != nil && t != u && w.allied(t.Owner, u.Owner) && t.Built >= 1 && t.Health > 0 && t.Health < t.Def.MaxHealth &&
 		t.Body == u.Body && !t.InTransit() && (t.Layer == protocol.LayerOrbital) == (u.Layer == protocol.LayerOrbital)
 }
 
@@ -58,7 +58,7 @@ func (w *World) applyRepair(u *Unit, c protocol.Command) {
 	o := Order{Kind: OrderRepair, Body: c.Body}
 	if c.Target != 0 {
 		t := w.Unit(c.Target)
-		if t == nil || t == u || t.Owner != u.Owner || t.InTransit() || t.Built < 1 {
+		if t == nil || t == u || !w.allied(t.Owner, u.Owner) || t.InTransit() || t.Built < 1 {
 			return
 		}
 		o.Target, o.Pos, o.Body = t.ID, t.Pos, t.Body
@@ -107,7 +107,7 @@ func (w *World) tend(u *Unit, was protocol.EntityID) {
 		return
 	}
 	if was != 0 {
-		if t := w.Unit(was); u.hurt(t) && w.mends(u, t, 0) {
+		if t := w.Unit(was); w.hurt(u, t) && w.mends(u, t, 0) {
 			u.mending = was
 			return
 		}
@@ -116,7 +116,7 @@ func (w *World) tend(u *Unit, was protocol.EntityID) {
 	}
 	best := math.Inf(1)
 	for _, t := range w.Units {
-		if t.Owner != u.Owner || t.Health >= t.Def.MaxHealth || !u.hurt(t) || !w.mends(u, t, 0) {
+		if t.Owner != u.Owner || t.Health >= t.Def.MaxHealth || !w.hurt(u, t) || !w.mends(u, t, 0) {
 			continue
 		}
 		if d := u.Pos.Sub(t.Pos).LenSq(); d < best {
@@ -133,7 +133,7 @@ func (w *World) runRepair(u *Unit, walking bool) {
 		o = &u.Orders[1]
 	}
 	t := w.Unit(o.Target)
-	if !u.hurt(t) { // healed or gone: the next one, if this is a circle
+	if !w.hurt(u, t) { // healed or gone: the next one, if this is a circle
 		if walking {
 			u.popOrder()
 			o, walking = &u.Orders[0], false
@@ -196,7 +196,7 @@ func (w *World) nextPatient(u *Unit, o *Order) bool {
 	center, least := o.Pos.Norm(), mathx.Cos(o.Radius/b.Radius)
 	at, best := u.Pos.Norm(), -2.0
 	for _, t := range w.Units {
-		if t.ID == o.Target || !u.hurt(t) {
+		if t.ID == o.Target || !w.hurt(u, t) {
 			continue
 		}
 		dir := t.Pos.Norm()
@@ -237,7 +237,7 @@ func (w *World) patrolWork(u *Unit) {
 				continue
 			}
 			o, r = Order{Kind: OrderBuild, Body: t.Body, Pos: t.Pos.Norm(), Def: t.Def.ID, Target: t.ID}, 1
-		} else if !u.hurt(t) {
+		} else if !w.hurt(u, t) {
 			continue
 		}
 		if d := near(t.Pos, t.Def.Radius); d >= 0 && r >= rank && !(o.Auto && d > u.Def.BuildRange && t.moving()) && (r > rank || d < best) {
@@ -275,14 +275,14 @@ func (w *World) repairBuild(u *Unit) (BuildJob, bool) {
 		if t == nil {
 			return BuildJob{}, false
 		}
-		if id = t.ID; !u.hurt(t) || !w.mends(u, t, u.Def.Radius) {
+		if id = t.ID; !w.hurt(u, t) || !w.mends(u, t, u.Def.Radius) {
 			if id = t.mending; id == 0 {
 				return BuildJob{}, false
 			}
 		}
 	}
 	t := w.Unit(id)
-	if !u.hurt(t) || !w.mends(u, t, u.Def.Radius) {
+	if !w.hurt(u, t) || !w.mends(u, t, u.Def.Radius) {
 		return BuildJob{}, false
 	}
 	r := econ.RequestFor(protocol.Cost{Metal: t.Def.RepairCost()}, u.Def.BuildRate)

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
 	"slices"
 	"time"
 
@@ -330,7 +329,7 @@ const keptTurns = 4 * maxLead
 
 // lead makes this computer the host of the group.
 func (c *Client) lead(group []*link, now time.Time) {
-	a, b := net.Pipe()
+	a, b := within()
 	h := &Host{cfg: HostConfig{Check: c.cfg.Check, Settings: c.lobby.Settings, Interval: c.cfg.Interval, Log: c.cfg.Log,
 		Keep: c.cfg.Keep, Wait: c.cfg.Wait, Watchers: c.cfg.Watchers}, done: make(chan struct{}),
 		hashes: map[uint64]uint64{}, over: maps.Clone(c.over), spent: map[int]time.Duration{}, looked: now, beaten: c.beaten, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}

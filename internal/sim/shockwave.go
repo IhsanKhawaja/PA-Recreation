@@ -159,7 +159,7 @@ func (w *World) updateWaves() {
 // whose wave kills another one with a Blast sets that one off as well.
 func (w *World) updateBlasts() {
 	for _, u := range w.Units {
-		if u.Health <= 0 && u.Def.Blast.Damage > 0 && u.Body != 0 && u.Built >= 1 {
+		if u.Health <= 0 && !u.taken && u.Def.Blast.Damage > 0 && u.Body != 0 && u.Built >= 1 {
 			w.explodeUnit(u)
 		}
 	}

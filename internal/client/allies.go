@@ -46,7 +46,7 @@ func allyName(s *protocol.Snapshot, id, me protocol.PlayerID) string {
 // sideName is a player's name, and in a match with teams which side they are on.
 func sideName(s *protocol.Snapshot, id protocol.PlayerID) string {
 	switch {
-	case id == localPlayer || id == 0 || !hasAllies(s):
+	case id == localPlayer || id == 0 || onlooker || !hasAllies(s):
 		return playerName(id)
 	case allied(id, localPlayer):
 		return playerName(id) + ", ally"

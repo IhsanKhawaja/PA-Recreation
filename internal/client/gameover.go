@@ -24,6 +24,9 @@ type gameOverBanner struct {
 // the game is over. s.Tick is when the match, or their part in it, ended. The team of the last commander standing wins, whoever of it
 // is still there.
 func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, ok bool) {
+	if onlooker {
+		return onlookerSees(s)
+	}
 	p, found := findPlayer(s, me)
 	draw, won := "Both commanders were destroyed", "The enemy commander was destroyed"
 	if len(s.Players) > 2 {
@@ -77,6 +80,21 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 		return gameOverBanner{"DEFEAT", own + after, rl.NewColor(235, 85, 70, 255)}, true
 	}
 	return gameOverBanner{}, false
+}
+
+// onlookerSees is the end for somebody who watches other people play: who won, once that is decided.
+func onlookerSees(s protocol.Snapshot) (b gameOverBanner, ok bool) {
+	b = gameOverBanner{"DRAW", "Nobody is left", rl.NewColor(230, 200, 90, 255)}
+	if s.Tick > 0 {
+		b.sub += " after " + clockText(s.Tick)
+	}
+	if w, found := findPlayer(s, s.Winner); found {
+		b = gameOverBanner{strings.ToUpper(playerName(w.ID)) + " WINS", "The match took " + clockText(s.Tick), rl.NewColor(110, 220, 120, 255)}
+		if w.Team != 0 {
+			b.title = fmt.Sprintf("TEAM %d WINS", w.Team)
+		}
+	}
+	return b, s.GameOver
 }
 
 // fightOn says who of me's team is still in the match, "" for nobody: their win is
@@ -239,7 +257,7 @@ func (a *App) verdict() (gameOverBanner, bool) {
 		end.Tick = a.outAt // they are out, and the others play on
 	}
 	b, ok := gameOverFor(end, localPlayer)
-	if s := a.net; s != nil && s.left != "" && len(end.Players) == 2 && end.Winner == localPlayer {
+	if s := a.net; s != nil && s.left != "" && ok && len(end.Players) == 2 && (onlooker || end.Winner == localPlayer) {
 		b.sub = s.left + " left the match after " + clockText(end.Tick)
 	}
 	return a.warVerdict(b, end.Tick), ok

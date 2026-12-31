@@ -99,6 +99,9 @@ type Unit struct {
 	// reclaiming is the wreck it took metal from this tick (wreck.go), like
 	// building an output of the tick, not hashed.
 	reclaiming protocol.EntityID
+	// taken says that builders took the last of it this tick (takeapart.go): it
+	// is gone at the end of it, so this is not hashed either.
+	taken bool
 
 	// side and lanes are its place in the army that the command being applied
 	// sends off, ahead how far it is in front of the army it marches with
@@ -304,6 +307,13 @@ func (w *World) applyCommands(cmds []protocol.Command) {
 		if !w.playerAlive(c.Player) || c.Kind == protocol.CmdSurrender {
 			continue
 		}
+		if c.Kind == protocol.CmdSandbox {
+			w.sandbox(c)
+			continue
+		}
+		if p := w.player(c.Player); p.still { // sandbox.go
+			continue
+		}
 		w.gatesKnown = false // teleport.go
 		m := w.muster(cmds, i)
 		for _, id := range c.Units {
@@ -475,7 +485,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:
 		t := w.Unit(c.Target)
-		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.InTransit() {
+		if !mobile || t == nil || t == u || !w.allied(t.Owner, u.Owner) || t.InTransit() {
 			return
 		}
 		at := u.Body

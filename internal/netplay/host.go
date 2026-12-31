@@ -222,10 +222,23 @@ func (h *Host) Serve(l net.Listener) error {
 
 // Local is the connection for the host's own player, for Join.
 func (h *Host) Local() net.Conn {
-	a, b := net.Pipe()
+	a, b := within()
 	go h.greet(a, true)
 	return b
 }
+
+// within is a connection between two parts of this game, which nothing can break. So it has
+// no deadlines: after a while asleep both ends would find that they have heard nothing for too long.
+func within() (a, b net.Conn) {
+	a, b = net.Pipe()
+	return patient{a}, patient{b}
+}
+
+type patient struct{ net.Conn }
+
+func (patient) SetDeadline(time.Time) error      { return nil }
+func (patient) SetReadDeadline(time.Time) error  { return nil }
+func (patient) SetWriteDeadline(time.Time) error { return nil }
 
 // greet hears a newcomer out and gives them a slot, or says why not.
 func (h *Host) greet(c net.Conn, local bool) {

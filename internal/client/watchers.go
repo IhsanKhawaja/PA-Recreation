@@ -103,7 +103,7 @@ func (u *watchUI) draw(l *netplay.Lobby, host bool) {
 // onlineWatching reports whether this player watches a match with other people.
 func (a *App) onlineWatching() bool {
 	_, online := a.onlineSim()
-	return online && watching
+	return online && onlooker
 }
 
 // income is what a player makes, for those who watch: metal and energy a second.

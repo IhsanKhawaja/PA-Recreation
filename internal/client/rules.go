@@ -9,35 +9,37 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 )
 
-// The two rules that a match can add (sim/rules.go), both from the lobby of Titans, and
+// The rules that a match can add (sim/rules.go, sim/sandbox.go), all from the lobby of Titans, and
 // what the players see of them. GameSetup.Rules is an index into matchRules; 0, the
 // usual match, is what the matches saved before there were any have.
 
 // matchRule is one choice.
 type matchRule struct {
-	name   string
-	says   string // what it does
-	bounty bool
-	sudden bool
+	name    string
+	says    string // what it does
+	bounty  bool
+	sudden  bool
+	sandbox bool
 }
 
 var matchRules = []matchRule{
-	{"Normal", "A player is out when their commander dies.", false, false},
-	{"Bounty", "Whoever destroys an enemy commander makes 25% more metal and energy from then on.", true, false},
-	{"Sudden death", "When one commander of a team dies, the whole team is out.", false, true},
-	{"Bounty and sudden death", "A team is out with its first commander, and whoever destroys one makes 25% more.", true, true},
+	{"Normal", "A player is out when their commander dies.", false, false, false},
+	{"Bounty", "Whoever destroys an enemy commander makes 25% more metal and energy from then on.", true, false, false},
+	{"Sudden death", "When one commander of a team dies, the whole team is out.", false, true, false},
+	{"Bounty and sudden death", "A team is out with its first commander, and whoever destroys one makes 25% more.", true, true, false},
+	{"Sandbox", "A match for trying things out: put any unit on any planet, for any side, at no cost.", false, false, true},
 }
 
 // bountyShare is what a commander is worth: what Titans' lobby begins with.
 const bountyShare = 0.25
 
-// RuleValues are the match's rules for sim.Config: Bounty and SuddenDeath.
-func (st GameSetup) RuleValues() (bounty float64, sudden bool) {
+// RuleValues are the match's rules for sim.Config: Bounty, SuddenDeath and Sandbox.
+func (st GameSetup) RuleValues() (bounty float64, sudden, sandbox bool) {
 	r := matchRules[st.Rules]
 	if r.bounty {
 		bounty = bountyShare
 	}
-	return bounty, r.sudden
+	return bounty, r.sudden, r.sandbox
 }
 
 // rulesHint says what the rule r does with st's teams.

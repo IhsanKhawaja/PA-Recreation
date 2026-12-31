@@ -151,10 +151,15 @@ func (a *App) unitView(id protocol.EntityID) (*unitView, bool) {
 	return &a.units[i], true
 }
 
-// reclaimBeams appends b's beams to the wreck it is reclaiming (R6): the same
+// reclaimBeams appends b's beams to the wreck or unit it is reclaiming (R6): the same
 // nozzles, another color.
 func (a *App) reclaimBeams(dst []beam, b *unitView) []beam {
 	at, ok := a.wreckCenter(b.state.Reclaiming)
+	if v, stands := a.unitView(b.state.Reclaiming); stands && b.state.Reclaiming != 0 { // it still stands
+		u := *b
+		u.state.Building = b.state.Reclaiming
+		return beamFor(dst, &u, func(protocol.EntityID) (*unitView, bool) { return v, true }, nil)
+	}
 	if b.state.Reclaiming == 0 || !ok {
 		return dst
 	}

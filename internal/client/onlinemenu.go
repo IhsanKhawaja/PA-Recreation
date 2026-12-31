@@ -395,6 +395,7 @@ func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) 
 	nameOthers(begin.Players)
 	a.loadGame(o, td)
 	watching = begin.You == 0
+	onlooker = watching
 	noteKinds(s.setup, begin.Players)
 	a.menu.reset(mmOff)
 	a.menu.action = maNone // a second click on Start would begin a match against the computer

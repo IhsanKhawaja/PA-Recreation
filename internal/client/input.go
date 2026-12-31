@@ -70,10 +70,11 @@ type inputState struct {
 type patrolDrag struct {
 	on     bool
 	body   protocol.BodyID
-	center mathx.Vec3 // planet-local
-	radius float64    // surface distance, planet units
-	whole  bool       // the cursor is past the planet's edge: all of it
-	start  screenPt   // where the press was, to tell a click from a drag
+	center mathx.Vec3        // planet-local
+	radius float64           // surface distance, planet units
+	whole  bool              // the cursor is past the planet's edge: all of it
+	start  screenPt          // where the press was, to tell a click from a drag
+	unit   protocol.EntityID // reclaiming: the unit or building the press was on, 0 = none
 }
 
 // hintsAtCursor reports whether the text beside the cursor says what a right-click does:
@@ -250,6 +251,7 @@ func (a *App) handleInput(alpha float64) {
 	in.tab = activeTab(in.roles.tabs, in.kind)
 	in.menuOpen = in.tab >= 0 // the build menu follows the selection (U2)
 	in.panelOfKind(a.curr.Units, a.catalog)
+	a.sandboxMenu() // sandbox.go
 	in.previewOn = false
 	if _, ok := in.dragRect(mousePt()); ok { // U7: live preview of what the release will select
 		in.preview = dragResult(in.sel, in.projected, in.dragStart, mousePt(), shiftDown(), localPlayer)
@@ -325,6 +327,9 @@ func (a *App) handleInput(alpha float64) {
 		case onAlert && in.placing == "" && in.mode() == modeNone:
 			in.alert = &alert // once the button comes up; a drag from here draws a box as from anywhere
 			in.dragging, in.dragStart = true, mouse
+		case a.sandboxClick(mouse):
+		case tabRow >= 0 && a.sandboxOpen():
+			a.sand.tab, a.sand.taker, in.placing = tabRow, false, ""
 		case tabRow >= 0:
 			// Switch builder type. A structure being placed stays picked only
 			// if the new tab offers it too.
@@ -342,6 +347,7 @@ func (a *App) handleInput(alpha float64) {
 				in.sel = narrowTo(in.selGroups[selRow])
 			}
 		case buildRow >= 0:
+			a.sand.taker = false
 			a.doAction(action{kind: actPickStructure, def: tabMenu(in.roles.tabs, in.tab)[buildRow].ID}, shift)
 		case factoryRow >= 0:
 			a.doAction(action{kind: actQueueUnit, def: in.roles.factoryMenu[factoryRow].ID}, shift)
@@ -395,10 +401,14 @@ func (a *App) handleInput(alpha float64) {
 	if in.rightClick { // CAM3: orders and placing-cancel fire on release, only if the mouse did not drag
 		switch {
 		case overUI && !a.mini.over:
+		case a.sand.taker:
+			a.sand.taker = false
 		case in.placing != "":
 			in.placing = ""
 		case in.patrolMode, in.reclaimMode, in.repairMode:
-			if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
+			if h := a.hoveredTakeable(); in.reclaimMode && h != nil {
+				a.dismantle(h.ID, shift)
+			} else if a.hover.ok { // G14: a right click patrols (or reclaims, R6) the click-radius circle
 				a.givePatrol(a.hover.planet.body, a.hover.local, patrolClickRadius, shift)
 			}
 		case in.specialMode:
@@ -680,9 +690,9 @@ func (a *App) drawSelectionOverlay() {
 		return
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
-		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && heals(&h, a.catalog) {
+		if h := a.units[a.hoverUnit].state; allied(h.Owner, localPlayer) && heals(&h, a.catalog) {
 			a.cursorText("right-click: repair", mouse, selectColor)
-		} else if h.Owner == localPlayer && assistable(h, a.catalog) {
+		} else if allied(h.Owner, localPlayer) && assistable(h, a.catalog) {
 			a.cursorText("right-click: assist", mouse, selectColor)
 		}
 	}
@@ -723,8 +733,10 @@ func (a *App) drawSelectionOverlay() {
 					t = transportHint(a.input.sel, a.curr.Units, a.catalog, nil, a.hover.planet.body)
 				}
 			}
-		} else if h := a.units[a.hoverUnit].state; m == modeNone && h.Owner == localPlayer && a.catalog[h.Def].Teleporter {
+		} else if h := a.units[a.hoverUnit].state; m == modeNone && allied(h.Owner, localPlayer) && a.catalog[h.Def].Teleporter {
 			t = gateHint(a.input.sel, a.curr.Units, a.catalog, &h)
+		} else if m == modeMove && len(enemyGateCommands(localPlayer, a.input.sel, a.curr.Units, a.catalog, &h, false)) > 0 {
+			t = "click: go through the enemy's teleporter"
 		} else if m == modeNone && h.Owner == localPlayer {
 			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}
@@ -755,6 +767,8 @@ func (a *App) drawSelectionOverlay() {
 			col = nukeColor
 		} else if m == modeSpecial && a.specialTooFar() {
 			hint, col = "UBER CANNON: too far, your commander walks closer first (Esc cancels)", visorWarm
+		} else if h := a.hoveredTakeable(); m == modeReclaim && h != nil {
+			hint = takeHint(h, a.catalog)
 		}
 		a.cursorText(hint, mouse, col)
 	}

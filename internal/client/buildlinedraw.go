@@ -30,8 +30,12 @@ func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project f
 	switch {
 	case d.on:
 		pm = a.meshOf(d.body)
-		if a.hover.ok && a.hover.planet.body == d.body {
-			d.to = a.hover.local
+		if DemoGesture.Place != "" && pm != nil { // it stays where the scene has it
+			mouse = project(a.bodyPos(d.body, alpha).Add(d.to))
+		} else if a.hover.ok && a.hover.planet.body == d.body {
+			d.to, d.whole = a.hover.local, false
+		} else if !a.hover.ok && !a.mini.over { // past its edge, like the circles of orders
+			d.whole = true
 		}
 	case a.hover.ok:
 		pm = a.hover.planet
@@ -43,11 +47,16 @@ func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project f
 	if d.on {
 		at = d.at
 	}
+	if info.Speed > 0 { // sandbox.go: units
+		in.sites, in.placeShown, in.placeBody = append(in.sites, sandboxSite(at)), true, pm.body
+		in.place = in.sites[0].placement
+		return
+	}
 	env := placeEnv{td: &pm.terrain, loc: pm.loc, surface: pm.surface, ghosts: a.curr.Ghosts}
 	in.place = env.place(info, at, pm.body, localPlayer, a.curr.Units, a.catalog)
 	in.placeShown, in.placeBody = true, pm.body
 	first := buildSite{placement: in.place}
-	if !d.on {
+	if d.area = 0; !d.on {
 		in.sites = append(in.sites, first)
 		return
 	}
@@ -62,8 +71,31 @@ func (a *App) updatePlacing(mouse screenPt, shift bool, alpha float64, project f
 	if shift || d.shift {
 		queued = queuedSites(buildersOf(in.roles.tabs, in.placing), a.curr.Units, pm.body, a.catalog)
 	}
+	if info.NeedsMetalSpot && !shift && !d.shift {
+		env.from = a.nearestBuilder(pm.body, d.at)
+	}
+	if info.NeedsMetalSpot && d.whole {
+		d.area = math.Pi
+		in.sites = append(in.sites, env.buildArea(info, first, d.area, pm.body, localPlayer, a.curr.Units, a.catalog, queued)...)
+		return
+	}
 	far := project(a.bodyPos(pm.body, alpha).Add(first.Pos)).dist(mouse)
 	in.sites = append(in.sites, env.buildLine(info, first, d.to, far, pm.body, localPlayer, a.curr.Units, a.catalog, queued)...)
+	if angle := first.Pos.AngleTo(d.to); info.NeedsMetalSpot && far >= buildLineMinPx && angle*env.td.Radius >= lineStep(info, a.catalog) {
+		d.area = angle
+	}
+}
+
+// nearestBuilder is where the builder on body stands that is nearest to pos, or
+// pos without one.
+func (a *App) nearestBuilder(body protocol.BodyID, pos mathx.Vec3) mathx.Vec3 {
+	best, least := pos, math.Inf(1)
+	forSelected(selection(buildersOf(a.input.roles.tabs, a.input.placing)), a.curr.Units, func(u *protocol.UnitState) {
+		if d := u.Pos.AngleTo(pos); u.Body == body && d < least {
+			best, least = u.Pos, d
+		}
+	})
+	return best
 }
 
 // pressPlacing is the left button going down with a structure picked.
@@ -77,11 +109,15 @@ func (a *App) pressPlacing(mouse screenPt, shift bool) {
 // picked with shift, and where nothing could be built.
 func (a *App) releasePlacing(shift bool) {
 	in := &a.input
-	if !in.build.on || rl.IsMouseButtonDown(rl.MouseButtonLeft) {
+	if !in.build.on || DemoGesture.Place != "" || rl.IsMouseButtonDown(rl.MouseButtonLeft) {
 		return
 	}
 	shift = shift || in.build.shift
 	in.build = buildDrag{}
+	if a.sandboxOpen() { // it stays in hand
+		a.pending = append(a.pending, a.sandboxPlace(a.catalog[in.placing], in.placeBody, in.sites)...)
+		return
+	}
 	cmds := buildCommands(localPlayer, buildersOf(in.roles.tabs, in.placing), in.placing, in.placeBody, in.sites, shift)
 	a.pending = append(a.pending, cmds...)
 	if len(cmds) > 0 && !shift {
@@ -109,6 +145,13 @@ func (a *App) drawPlacementGhost(alpha float64) {
 	center, surf, cam := a.bodyPos(in.placeBody, alpha), a.surfaceOf(in.placeBody), a.camView().Pos
 	b := &placeDecals // first, to show through the ghosts
 	b.reset()
+	if r := in.build.area; r > 0 {
+		if r == math.Pi {
+			r /= 2 // half way round, where it can be seen
+		}
+		at := in.place.Pos
+		b.ring(surf, center, at, r*a.bodyRadius(in.placeBody), decalWidth(cam.Dist(center.Add(at)), orderMarkerPx*1.4, orderMarkerMinW*1.6), 96, ghostOK)
+	}
 	if n := len(in.sites); n > 1 {
 		w := decalWidth(cam.Dist(center.Add(in.sites[0].Pos)), queueLinePx, queueLineMinW)
 		for i := 1; i < n; i++ {
@@ -262,7 +305,7 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 	}
 	sw := float64(rl.GetScreenWidth())
 	if in.build.on && in.build.moved && len(in.sites) > 0 {
-		title, note, bad := buildDragText(info.Name, in.sites, shiftDown() || in.build.shift)
+		title, note, bad := buildDragText(info.Name, in.sites, shiftDown() || in.build.shift, info.NeedsMetalSpot)
 		const tall, small = 27, 20
 		w := float64(max(faceWidth(faceBold, title, visorSize(tall)), faceWidth(faceBody, note, visorSize(small)))) + px(40)
 		r := boxAt(min(mouse.X+px(30), sw-w-px(12)), min(mouse.Y+px(26), hudBottom()-px(86)), w, px(74))
@@ -280,6 +323,12 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 		return
 	}
 	msg, col := info.Name+": click to build, drag to turn it or to build a line", visorText
+	if info.NeedsMetalSpot {
+		msg = info.Name + ": click to build, drag for all metal in a circle"
+	}
+	if t := a.sandboxHint(info); t != "" {
+		msg = t
+	}
 	if in.placeShown && in.place.Assist {
 		msg = "assist: click to help build this " + info.Name
 	}
@@ -289,7 +338,7 @@ func (a *App) drawPlacingHint(mouse screenPt) {
 		if t := a.spotDoubt(in.placeBody, in.place.Pos); t != "" {
 			msg, col = info.Name+": "+t, ghostDoubt
 		}
-	} else if in.placeShown && !in.place.Assist {
+	} else if in.placeShown && !in.place.Assist && info.Speed == 0 {
 		if pm := a.meshOf(in.placeBody); pm != nil && info.Layer != protocol.LayerOrbital &&
 			coversMetal(&pm.terrain, in.place.Pos, info.Radius+extractorRadius(a.catalog)) {
 			msg, col = info.Name+": covers a metal spot, no extractor will fit there", ghostDoubt

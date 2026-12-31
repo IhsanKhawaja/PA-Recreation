@@ -309,14 +309,14 @@ func (w *World) updateConstruction() {
 			continue
 		}
 		if j.Repair {
-			if t := w.Unit(j.Target); t != nil {
+			if t := w.Unit(j.Target); t != nil && !t.taken {
 				t.Health = min(t.Def.MaxHealth, t.Health+float64(p*t.Def.MaxHealth))
 				w.markBuilding(j.Builder, t.ID, p)
 			}
 			continue
 		}
 		if j.Target != 0 && !j.Assist {
-			if t := w.Unit(j.Target); t != nil && t.Built < 1 {
+			if t := w.Unit(j.Target); t != nil && t.Built < 1 && !t.taken {
 				grow(t, p)
 				if t.Built >= 1 && t.Def.Upgrades != "" {
 					w.dropUpgraded(t)
@@ -526,11 +526,12 @@ func (u *Unit) helps(t *Unit) bool {
 
 // startAssist turns a CmdAssist into an order for mobile unit u: a build
 // order on an unfinished structure (Target set, so it joins that build), or
-// an OrderAssist on a finished factory. Targets must be u's owner's
-// structures on u's body; anything else is ignored. u must be a builder.
+// an OrderAssist on a finished factory. Targets must be structures of u's
+// owner or an ally on u's body; anything else is ignored. Whose builder it is
+// pays, as in Titans. u must be a builder.
 func (w *World) startAssist(u *Unit, c protocol.Command) {
 	t := w.Unit(c.Target)
-	if len(u.Def.Builds) == 0 || u.Def.BuildRate <= 0 || t == nil || t.Owner != u.Owner ||
+	if len(u.Def.Builds) == 0 || u.Def.BuildRate <= 0 || t == nil || !w.allied(t.Owner, u.Owner) ||
 		t.Def.Kind != protocol.DefStructure || !u.helps(t) || t.Built >= 1 && len(t.Def.Builds) == 0 || !w.reach(u, t.Body, &c.Append, len(c.Units)) {
 		return
 	}

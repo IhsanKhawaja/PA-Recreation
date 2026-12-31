@@ -986,7 +986,7 @@ func (w *World) removeDead() {
 			}
 			w.countKill(u.combat.killedBy, u.Owner)
 			w.forgetGhost(u)
-			if !w.deleting { // a structure its owner deletes leaves nothing: no refund (G9)
+			if !w.deleting && !u.taken { // a structure its owner deletes leaves nothing: no refund (G9)
 				w.leaveWreck(u)
 			}
 		}

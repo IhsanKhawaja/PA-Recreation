@@ -192,6 +192,7 @@ type App struct {
 	cfg        Config
 	menu       mainMenu    // mainmenu.go (G11)
 	tut        tutorial    // tutorialrun.go
+	sand       sandState   // sandbox.go
 	war        warState    // war.go
 	net        *session    // a match with other people, or on the way into one (online.go); nil = none
 	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
@@ -730,7 +731,7 @@ func (a *App) begin(s Sim) {
 	a.prev = a.curr
 	a.acc = 0
 	a.pending = a.pending[:0]
-	a.input = inputState{}
+	a.input, a.sand = inputState{}, sandState{}
 	a.marks = bookmarks{}
 	a.tempo.held = false
 	a.graphsOn = false

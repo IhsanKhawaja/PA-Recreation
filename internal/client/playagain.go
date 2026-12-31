@@ -18,6 +18,9 @@ import (
 // watching reports whether the match on screen is one being watched.
 var watching bool
 
+// onlooker is that it is other people's, being played now: nobody in it is this player.
+var onlooker bool
+
 // noted is s with its match being noted.
 func (a *App) noted(s Sim, st GameSetup) Sim {
 	if r := a.newRecording(st, nil); r != nil {

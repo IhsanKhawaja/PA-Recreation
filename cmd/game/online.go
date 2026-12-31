@@ -35,7 +35,7 @@ func onlineConfig(st client.GameSetup) sim.Config {
 	cfg.Sun, cfg.Cliffs, cfg.Landing = true, true, true
 	useSystem(&cfg, st.System())
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
-	cfg.Bounty, cfg.SuddenDeath = st.RuleValues()
+	cfg.Bounty, cfg.SuddenDeath, cfg.Sandbox = st.RuleValues()
 	return cfg
 }
 
@@ -140,7 +140,7 @@ func setupOnline(cfg *client.Config) {
 	}
 	cfg.OnlineGame = func(c *netplay.Client, begin netplay.Start, st client.GameSetup) (client.OnlineSim, []protocol.TerrainData) {
 		m := netmatch.New(c, begin, withSlots(onlineConfig(st), st, begin.Players), nil)
-		g := onlineGame{fogView{m, m, m.You}, m, nil}
+		g := onlineGame{fogView{m, m, m.You, new(bool)}, m, nil}
 		if *onlineAuto && m.You != 0 {
 			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}
 			for _, td := range m.Terrain[1:] {
