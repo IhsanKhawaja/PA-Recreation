@@ -165,6 +165,9 @@ func (m *Mesh) lineOfSight(g *layerGraph, a, b spot, size float64, first spot, w
 			// inside cur. f = A cos θ + B sin θ = R cos(θ−φ); it rises through
 			// zero at θ = φ − π/2.
 			d := m.cells[nb].Sub(pc)
+			if pb.Dot(d) < -1e-9 {
+				continue // still inside at the end: the arc doesn't get there
+			}
 			t := mathx.Atan2(u.Dot(d), pa.Dot(d)) - math.Pi/2
 			for t < theta-eps {
 				t += 2 * math.Pi
