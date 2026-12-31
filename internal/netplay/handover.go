@@ -174,6 +174,7 @@ func (c *Client) lose(bye bool) {
 		c.finish(errLostHost)
 		return
 	}
+	c.cfg.Log("netplay: %s is gone at tick %d, goodbye %v, last heard %v ago", c.names[c.host], c.next-1, bye, time.Since(c.heardAt).Round(time.Millisecond))
 	c.line.end()
 	c.line = nil
 	c.lost = &loss{at: time.Now(), bye: bye}

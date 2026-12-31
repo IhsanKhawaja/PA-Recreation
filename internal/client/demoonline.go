@@ -66,6 +66,7 @@ func (a *App) onlineDemo() {
 				a.quit = true
 				return
 			}
+			*next = time.Now().Add(time.Second)
 			a.menu.action = maStart
 		}
 	}
