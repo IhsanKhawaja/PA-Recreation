@@ -195,7 +195,7 @@ func (a *App) drawSandbox(mouse screenPt) {
 			col = visorText
 		}
 		if k.col.A > 0 {
-			rl.DrawRectangleRec(rl.NewRectangle(float32(k.box.Min.X+px(3)), float32(k.box.Min.Y+px(6)), float32(px(4)), float32(px(15))), k.col)
+			fillRect(rl.NewRectangle(float32(k.box.Min.X+px(3)), float32(k.box.Min.Y+px(6)), float32(px(4)), float32(px(15))), k.col)
 		}
 		stamp(faceBold, k.text, (k.box.Min.X+k.box.Max.X)/2+px(1), (k.box.Min.Y+k.box.Max.Y)/2, 18, col, alignMid)
 	}
