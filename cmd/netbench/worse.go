@@ -1,9 +1,12 @@
 package main
 
 import (
+	"crypto/tls"
 	"math/rand/v2"
 	"net"
 	"time"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/connect"
 )
 
 // worse is c with everything taking lag longer in each direction, and up to
@@ -12,8 +15,19 @@ func worse(c net.Conn, lag, jitter time.Duration) net.Conn {
 	near, far := net.Pipe()
 	go late(c, far, lag, jitter)
 	go late(far, c, lag, jitter)
+	if t, ok := c.(*connect.Conn); ok {
+		return worseTLS{near, t}
+	}
 	return near
 }
+
+// worseTLS still knows what it is encrypted with, which who comes back signs.
+type worseTLS struct {
+	net.Conn
+	real *connect.Conn
+}
+
+func (w worseTLS) ConnectionState() tls.ConnectionState { return w.real.ConnectionState() }
 
 func late(to, from net.Conn, lag, jitter time.Duration) {
 	type part struct {

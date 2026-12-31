@@ -147,7 +147,7 @@ type session struct {
 	cancel  context.CancelFunc
 
 	host   *netplay.Host     // the host's
-	listen *connect.Listener // the host's, until the match starts
+	listen *connect.Listener // the host's: who has lost the connection finds the match again there
 	net    *netplay.Client
 	way    connect.Way // how a guest got here
 
@@ -165,6 +165,11 @@ type session struct {
 	left     string // who left a match that was still on, last
 	broke    string // why the match can't go on
 
+	find   *finder   // for coming back (rejoin.go)
+	replay *replayed // the match is played from its start again, to come back
+	back   bool      // this run of the game comes back into a match that another one was in
+	kept   time.Time // when the ticket was written
+
 	note     string     // the lobby's: that somebody has the host's place now
 	noted    float64    // seconds that it still shows
 	demoCode string     // shown for a picture (demolobby.go)
@@ -175,6 +180,8 @@ type joined struct {
 	net *netplay.Client
 	way connect.Way
 	err error
+
+	gone bool // there is no way back into that match
 }
 
 // newsLine is something that happened to a player, or that one said, shown for
@@ -230,39 +237,42 @@ func (a *App) hostMatch() (err error) {
 	if err != nil {
 		return err
 	}
-	l, err := connect.Listen(a.onlineOptions())
+	f := &finder{o: a.onlineOptions()}
+	l, err := connect.Listen(f.o)
 	if err != nil {
 		return err
 	}
-	check := a.cfg.OnlineCheck()
-	h := netplay.NewHost(netplay.HostConfig{Check: check, Settings: raw, Interval: a.cfg.OnlineInterval,
-		Log: func(f string, v ...any) { fmt.Printf("online: "+f+"\n", v...) }})
+	f.own(l)
+	cfg := a.joinConfig(f, a.settings.Online.Name)
+	h := netplay.NewHost(netplay.HostConfig{Check: cfg.Check, Settings: raw, Interval: cfg.Interval, Log: cfg.Log, Keep: cfg.Keep, Wait: cfg.Wait, Watchers: cfg.Watchers})
+	cfg.Own = h
 	for i := 2; i < MaxSlots; i++ {
 		h.SetSlot(i, netplay.SlotClosed)
 	}
 	go h.Serve(l)
-	c, err := netplay.Join(h.Local(), a.settings.Online.Name, check)
+	c, err := netplay.JoinWith(h.Local(), cfg)
 	if err != nil {
 		h.Close()
 		return err
 	}
-	a.net = &session{host: h, listen: l, net: c, raw: string(raw), setup: a.menu.setup, mine: &mine}
+	a.net = &session{host: h, listen: l, find: f, net: c, raw: string(raw), setup: a.menu.setup, mine: &mine}
 	return nil
 }
 
 // joinMatch starts to join the match at where. onlineFrame takes the result.
 func (a *App) joinMatch(where string) {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &session{where: strings.TrimSpace(where), joining: make(chan joined, 1), cancel: cancel}
-	o, name, check, interval := a.onlineOptions(), a.settings.Online.Name, a.cfg.OnlineCheck, a.cfg.OnlineInterval
+	f := &finder{o: a.onlineOptions(), where: strings.TrimSpace(where)}
+	s := &session{where: f.where, joining: make(chan joined, 1), cancel: cancel, find: f}
+	name := a.settings.Online.Name
 	go func() {
-		c, err := connect.Dial(ctx, o, where)
+		c, err := connect.Dial(ctx, f.o, where)
 		if err != nil {
 			s.joining <- joined{err: err}
 			return
 		}
-		n, err := netplay.JoinWith(c, netplay.JoinConfig{Name: name, Check: check(), Reach: connect.Reach(o), Interval: interval, Log: o.Log, Moved: movedToHost})
-		s.joining <- joined{n, c.Way, err}
+		n, err := netplay.JoinWith(c, a.joinConfig(f, name))
+		s.joining <- joined{net: n, way: c.Way, err: err}
 	}()
 	a.net = s
 }
@@ -293,7 +303,8 @@ func (a *App) takeHost() {
 		return
 	}
 	s.host = s.net.Host()
-	if s.began {
+	if s.began { // for those who have lost the connection; the lobby's code is known to all
+		s.serve(a.onlineOptions(), s.net.Lobby().Code)
 		return
 	}
 	l := s.host.Lobby()
@@ -301,14 +312,7 @@ func (a *App) takeHost() {
 	if err != nil {
 		return // it was good before; the lobby stays as it is
 	}
-	o := a.onlineOptions()
-	o.Code = l.Code
-	if s.listen, err = connect.Listen(o); err != nil {
-		fmt.Println("online: nobody else can join:", err)
-		s.listen = nil
-	} else {
-		go s.host.Serve(s.listen)
-	}
+	s.serve(a.onlineOptions(), l.Code)
 	mine := a.menu.setup
 	st.Slots, st.TeamCount = [MaxSlots]SlotKind{SlotYou, SlotAI}, max(st.TeamCount, 2)
 	s.mine, s.raw, s.setup, a.menu.setup = &mine, string(l.Settings), st, st
@@ -339,6 +343,9 @@ func (s *session) drop() {
 	if s.cancel != nil {
 		s.cancel()
 	}
+	if s.replay != nil {
+		s.replay.stop.Store(true)
+	}
 	if s.net == nil && s.joining != nil {
 		go func() {
 			if j := <-s.joining; j.net != nil {
@@ -364,6 +371,9 @@ func (s *session) drop() {
 
 // leaveOnline is back to playing alone.
 func (a *App) leaveOnline() {
+	if a.net != nil && a.net.began { // whoever leaves gives up their place
+		a.forgetMatch()
+	}
 	if a.net != nil && a.net.mine != nil { // the rules stay as they were set, the players are its own
 		st, m := &a.menu.setup, a.net.mine
 		st.Slots, st.Teams, st.TeamCount, st.Levels, st.Styles, st.Rates = m.Slots, m.Teams, m.TeamCount, m.Levels, m.Styles, m.Rates
@@ -379,6 +389,7 @@ func (s *session) poll() (begin netplay.Start, started bool, err error) {
 		select {
 		case j := <-s.joining:
 			if j.err != nil {
+				s.back = s.back && !j.gone
 				return begin, false, j.err
 			}
 			s.net, s.way = j.net, j.way
@@ -472,6 +483,12 @@ const late = 0.25
 
 // waitingFor is the line about why the match stands still, or "".
 func (s *session) waitingFor() string {
+	if w, ok := s.net.Search(); ok && !w.Alone {
+		return searchLine(w)
+	}
+	if n, ok := s.percent(); ok {
+		return fmt.Sprintf("Back in the match. Catching up: %d%%.", n)
+	}
 	if t, ok := s.net.Trouble(); ok {
 		return troubleLine(t)
 	}
@@ -480,7 +497,7 @@ func (s *session) waitingFor() string {
 		return pausedBy(st.Paused) + " paused the match."
 	case len(st.Waiting) > 0:
 		return "Waiting for " + listed(st.Waiting) + "."
-	case s.stalled > 1.5:
+	case s.stalled > 1.5 && !slices.ContainsFunc(st.Away, func(w netplay.Away) bool { return w.Wait > 0 }): // awayLines says more
 		return "Waiting for the host."
 	}
 	return ""
@@ -528,10 +545,10 @@ func (s *session) matchFrame(frame float64, over bool) {
 	}
 	s.news = keep
 	for _, l := range s.net.News() {
-		if !over {
+		if !over && !l.Away && !l.Back {
 			s.left = l.Name
 		}
-		s.tell(newsLine{text: l.Name + " " + strings.TrimSuffix(l.Why, ".") + ".", left: newsTime})
+		s.tell(newsLine{text: leftLine(l), left: newsTime})
 	}
 	if n, ok := s.net.Successor(); ok && !over {
 		text := n.Name + "'s computer keeps the match going now."
@@ -558,6 +575,9 @@ func (a *App) onlineSim() (OnlineSim, bool) {
 // (recordings) it waits for the turn.
 func (a *App) turnThere() bool {
 	o, ok := a.onlineSim()
+	if ok && a.net.replay != nil {
+		return false // the turns are for that one
+	}
 	if !ok || a.step.busy || o.Ready() > 0 {
 		return true
 	}

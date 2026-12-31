@@ -9,7 +9,7 @@ import (
 )
 
 // demoLobby opens a lobby for a screenshot (Config.DemoMenu): "lobby" the host's, with
-// three others who joined, three computers and a place that is open; "lobby-new" as it is
+// three others who joined, two who watch, three computers and a place that is open; "lobby-new" as it is
 // when it opens; "lobby-guest" the first one as one of the others sees it. The others are
 // in it for real, over this computer's own network. With "-rules" behind it bounties and
 // sudden death are on.
@@ -37,7 +37,7 @@ func (a *App) demoLobby(demo string) {
 	if err != nil {
 		return
 	}
-	h := netplay.NewHost(netplay.HostConfig{Check: demo, Settings: raw})
+	h := netplay.NewHost(netplay.HostConfig{Check: demo, Settings: raw, Watchers: netplay.MaxWatchers})
 	for i := n; i < MaxSlots; i++ {
 		h.SetSlot(i, netplay.SlotClosed)
 	}
@@ -66,6 +66,13 @@ func (a *App) demoLobby(demo string) {
 			g.Ready(i != 1)
 			if i == 1 {
 				guest = g
+			}
+		}
+		for _, name := range []string{"Lena", "Tomas"} {
+			if c, err := net.Dial("tcp", l.Addr().String()); err == nil {
+				if g, err := netplay.Join(c, name, demo); err == nil {
+					g.Take(netplay.MaxPlayers)
+				}
 			}
 		}
 		for i := 4; i < 7; i++ {

@@ -28,6 +28,7 @@ type Game struct {
 
 	play ai.Sim // World, or World with the computer players
 	net  *netplay.Client
+	seen uint16 // the players that the host was told are beaten
 
 	last   []protocol.Command // the turn played by the last Step
 	played bool
@@ -40,7 +41,9 @@ type Game struct {
 func New(net *netplay.Client, begin netplay.Start, cfg sim.Config, stage func(*sim.World) ai.Sim) *Game {
 	g := Again(begin.Players, cfg, stage)
 	g.You, g.net = begin.You, net
-	net.Loaded()
+	if _, _, behind := net.Behind(); !behind { // whoever comes back is there once they have caught up
+		net.Loaded()
+	}
 	return g
 }
 
@@ -92,6 +95,26 @@ func (g *Game) Step(cmds []protocol.Command) {
 	}
 	g.play.Step(turn)
 	g.net.Stepped(g.World.Hash)
+	g.tellBeaten()
+}
+
+// tellBeaten tells the host whose commanders are gone: nobody has to wait for them
+// when their connections break.
+func (g *Game) tellBeaten() {
+	out := uint16(0)
+	for i := range g.World.Players {
+		if p := &g.World.Players[i]; !p.Alive {
+			out |= 1 << p.ID
+		}
+	}
+	over, _, _ := g.World.GameOver()
+	if over {
+		out |= 1
+	}
+	if out != g.seen {
+		g.seen = out
+		g.net.Beaten(out, over)
+	}
 }
 
 // LastTurn is what the last Step played, if it played one.

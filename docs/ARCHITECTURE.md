@@ -1596,8 +1596,7 @@ about 2 KB.
   computer that disagrees is out, and the match goes on without it. Before that, joining compares `netmatch.Check`, a hash of
   the unit table and of a short battle, so two different versions don't start a match at all. The host words the refusal (`otherVersion`), so an older copy too says who has to update.
 - **Leaving** is `CmdSurrender` in the next turn: the commander blows up, on every computer in the same tick. The same goes for a
-  connection silent for 15 s, or a computer that holds everybody up for a minute. There is no way back into a match yet.
-  The host may leave as well (below).
+  computer that holds everybody up for a minute. A connection that breaks, or is silent for 15 s, keeps its place ("Coming back"). The host may leave as well (below).
 - **Nothing that arrives is trusted**, on either side: messages have a size limit and turns a number, numbers have ranges (no
   NaN), names are cut to what the font has, a unit is named once per order, and a player has 10,000 units' worth of orders per turn. `FuzzCommand`,
   `TestHostileGuests` and `TestHostileHost` try it; `TestAnyOrdersAreSafe` gives the simulation random orders.
@@ -1620,17 +1619,45 @@ who plays on has the same turns.
   15 s for one alone. A guest who has lost the host takes nothing more from it. If the others still hear the host, it is that guest who is out.
 - **The change.** The first in line who is still there is the heir. Everybody tells it how many turns they have, and sends those it
   lacks: all copies of a turn are the same, so afterwards nobody has played one that the others don't have. Then it starts a `Host` at that tick, sends each
-  what they lack in turn, and goes on. Orders that came back in no turn are sent again, once each (`Client.pending`). Whoever isn't there any more surrenders, the old host too.
+  what they lack in turn, and goes on. Orders that came back in no turn are sent again, once each (`Client.pending`). Whoever has said goodbye surrenders, the old host too; the place of everybody else is kept.
 - **How many it takes:** after a goodbye whoever is there. After a silence more than half of the guests (half with the first in line), because somebody who
   hears nobody has probably lost their own connection; with a single guest, that one.
-- **An old host that comes back** finds all its guests gone at once, and is told that they may play on without it (`Host.lookAlone`), instead of
-  winning against nobody. There is no way back in.
+- **An old host that comes back** looks for the match with its new host ("Coming back"). Without a way to do that (`JoinConfig.Dial`) it is told that the others may play on without it (`Host.lookAlone`).
 - **The lobby** changes hands the same way. The heir moves to slot 0 and keeps its team (`movedToHost`), gets the host's
   screen, and listens with the same join code (`Lobby.Code`, `connect.Options.Code`). Through a meeting point the code is a new one.
-- **What doesn't work:** guests whose networks allow no direct connection between them. They are told that they can't reach the new host, and are out. The host's
-  menu says so before it leaves (`Host.Heir`).
+- **What doesn't work:** guests whose networks allow no direct connection between them. They look for the new host by the join code instead, which
+  needs a direct way to it as well. The host's menu says whom its heir can't reach before it leaves (`Host.Heir`).
 - **Whom one trusts:** as with the host, the heir could make up what it likes; a guest alone, by lying, can't end or stop the match for the others (`TestLiars`).
 - `TestHost...` in `handover_test.go` play with pulled cables. Between processes: `cmd/netbench -quit`, `-leave`.
+
+### Coming back (`netplay/back.go`, `client/rejoin.go`, NET-5)
+
+As in Titans the match waits for somebody whose connection broke, and their army stays for ten minutes (`KeepPlace`, `WaitFor`). There are no saved states: a match is its orders,
+and playing them again takes 0.3 to 1.3 ms a tick, so 17 minutes with eight players take about 20 s. 1,000 titans in one battle take 5 ms a tick, ten times as fast as it was played.
+
+- **The turns.** Every computer keeps all turns of the match as they came (`history`, 96 MB at most; an hour of play is usually far below one). So whoever is the host by then can hand them out, compressed and a few
+  thousand at a time (`Host.feed`), so that a slow connection has the time for them.
+- **Who it is.** Each game makes an Ed25519 key when it joins. The public half is in `Start`; whoever comes back signs what the host has just made up (`msgAsk`, `msgProof`), and the host signs as
+  well, with its own player's key. Until then nothing that it says counts, because anybody with the code can answer to it. Both signatures include a secret of the TLS connection (`lineOf`), so somebody
+  between the two can't pass them on. The other players know the public halves and can't use them.
+- **What is missing.** The newcomer says how many turns it has and their hash. If the host's first ones are the same it sends only the rest, and the game goes on as it is. Otherwise, and
+  after a crash, it sends all of them, and the match is made again and played from the start on another core (`Client.Rewound`, `App.replayOnline`). Then the player is `behind`, takes part in nothing, and is back once their computer has made the match and is less than 25 ticks behind.
+- **The match waits** three minutes in all for one player (`absent.spent`), not for somebody whose army is gone (`Client.Beaten`, only believed from the host's own player), and not once anybody has pressed Play on
+  (`Pause(false)`). After ten minutes the army goes like that of somebody who leaves.
+- **Finding the host.** The listener stays open during the match, and a new host opens one with the same code. `Client.look` tries the address that the player joined by and the code in turn, every 3 s. A game that was closed has what it takes in `online-match.json` beside
+  the settings: the code, the private key, the names and the others' public keys, readable only by the user, written every 30 s and deleted when the match is over or left.
+- **Two hosts.** A host that has lost players can't tell whether they are gone or it is, or have gone on with a host of their own. While it waits or plays on, its own player looks for another host
+  under the same code (`Status.Apart`); `connect.Options.Not` keeps it from finding itself. When two meet, the one with more players keeps the match, then the one with more turns, then the earlier one
+  (`standing.over`); the other folds (`Host.fold`), and its players follow by the code. One that has lost several guests and waits doesn't take the first who comes back before it has looked.
+- **No host.** Who looks in vain for 20 s, 7 s more for each player before them, becomes a host itself (`Client.standIn`), so that there is one to find. If nobody comes in ten minutes that is the end, not a win. The same goes for a later host who is alone and hears from another one that its place is gone.
+- **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, not even to watch.
+- **What doesn't work:** with addresses only (no join codes), whoever joined by the first host's address can't find the next host. The same goes for a meeting point, which gives the next host a new code.
+- `back_test.go` plays it with pulled cables and crashes; `TestProcessesComeBack` and `TestHostSleeps` in `cmd/netbench` between processes, with join codes from a relay.
+
+### Watching (`client/watchers.go`)
+
+Up to three `Watchers` beside the eight slots, from the lobby only (or coming back). They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
+never waits for them, and passes what they write only to other watchers. They can't become the host; after a change they find the new one by the code. The view is the one for saved matches (`watching`), with everybody's income in the list of players.
 
 ### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
 

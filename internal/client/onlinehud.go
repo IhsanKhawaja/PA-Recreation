@@ -1,6 +1,8 @@
 package client
 
 import (
+	"slices"
+
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
 
@@ -15,7 +17,11 @@ func (a *App) canRestart() bool {
 // pauseItems are the pause menu's buttons for this match.
 func (a *App) pauseItems() []pauseItem {
 	if s := a.net; s != nil {
-		return onlinePauseItems(s.net.Status().Paused != "", a.curr.GameOver || s.broke != "")
+		items := onlinePauseItems(s.net.Status().Paused != "", a.curr.GameOver || s.broke != "")
+		if watching {
+			items = slices.DeleteFunc(items, func(i pauseItem) bool { return i.id == pauseAll })
+		}
+		return items
 	}
 	items := pauseItems(a.canRestart(), a.rec != nil && !a.curr.Landing.On && a.matchesDir() != "", a.cfg.Replay != nil && !a.tut.on)
 	if a.tut.on {
@@ -38,6 +44,8 @@ func (s *session) pauseHead(key string) (head, line string) {
 		return "PAUSED", pausedBy(s.net.Status().Paused) + " paused the match for everybody"
 	case s.host != nil:
 		return "MENU", hostLeaves(s.host.Heir()) + "  " + key + ": back"
+	case watching:
+		return "MENU", "You are watching.  " + key + ": back"
 	}
 	return "MENU", "The match goes on. Your army is lost when you leave.  " + key + ": back"
 }
@@ -73,6 +81,10 @@ func (a *App) drawOnline() {
 	}
 	_, over := gameOverFor(a.curr, localPlayer)
 	why := s.waitingFor()
+	away, playOn := awayLines(s.net.Status(), watching)
+	if why != "" || s.broke != "" || a.curr.GameOver {
+		away, playOn = nil, false
+	}
 	if a.exactTiming() && s.net.Status().Paused == "" {
 		why = "" // a recording is slow, and everybody waits for it
 	}
@@ -90,6 +102,13 @@ func (a *App) drawOnline() {
 			why += "  " + keyName(a.keys.Key(ActMenu)) + ": menu"
 		}
 		line(why, 22, visorWarm)
+	}
+	for _, w := range away {
+		line(w, 22, visorWarm)
+	}
+	if playOn && !a.pause.open() {
+		a.menuButton(sw/2-110, y+2, 220, 42, "Play on now", maPlayOn, false)
+		y += 54
 	}
 	for _, n := range s.news {
 		col := n.col

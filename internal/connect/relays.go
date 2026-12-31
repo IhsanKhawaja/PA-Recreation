@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/meet"
@@ -234,7 +235,7 @@ func joinRelays(ctx context.Context, o Options, code string) (*Conn, error) {
 		case <-again.C:
 			ask()
 		case c := <-b.Got():
-			if a, ok := s.open(mine, c); ok && a.ID == id {
+			if a, ok := s.open(mine, c); ok && a.ID == id && !slices.Contains(o.Not, a.Print) {
 				n = a
 			}
 		case <-late.C:

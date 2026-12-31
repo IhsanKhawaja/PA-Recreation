@@ -20,10 +20,16 @@
 // -leave makes it go away in the middle and -quit say goodbye first, and -horde
 // plays the battles the speed is tested with. When the host goes, one of the
 // others takes its place.
+//
+// -cut breaks this copy's connection at a tick without leaving, so that it has to come
+// back, -off keeps it from finding the match for a while, and -key keeps what another run
+// needs to come back after -leave: the same command with -rejoin. -watch watches. With a
+// meeting point the copy that has become the host can be found by the same code.
 package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -31,7 +37,10 @@ import (
 	"math/rand/v2"
 	"net"
 	"os"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/ai"
@@ -71,6 +80,14 @@ var (
 	lag       = flag.Duration("lag", 0, "what this copy sends and hears takes this much longer, each way")
 	jitter    = flag.Duration("jitter", 0, "and up to this much more, different every time")
 	slow      = flag.Duration("slow", 0, "every tick takes this much longer here")
+	cut       = flag.Uint64("cut", 0, "break the connection at this tick, and come back")
+	off       = flag.Duration("off", 0, "with -cut: not before this much time has passed")
+	keyFile   = flag.String("key", "", "keep this player's key in this file")
+	rejoin    = flag.Bool("rejoin", false, "with -join and -key: come back into the match that another run was in")
+	watch     = flag.Bool("watch", false, "with -join: only watch")
+	watchers  = flag.Int("watchers", 0, "with -host: how many watchers to wait for")
+	keep      = flag.Duration("keep", netplay.KeepPlace, "how long the place of a player is kept whose connection broke, 0 = not at all")
+	wait      = flag.Duration("wait", 0, "with -keep: how long the match waits for them")
 	corrupt   = flag.Uint64("corrupt", 0, "at this tick, change this copy's game, to see that it is found out")
 	every     = flag.Uint64("print", 1000, "print the hash every so many ticks")
 	brainless = flag.Bool("idle", false, "give no orders")
@@ -151,7 +168,7 @@ func main() {
 	if err := play(c); err != nil {
 		fmt.Println("ended:", err)
 	}
-	if h == nil {
+	if h == nil || h.Folded() {
 		h = c.Host()
 	}
 	if h != nil {
@@ -173,8 +190,9 @@ func host() (*netplay.Host, *netplay.Client, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	h := netplay.NewHost(netplay.HostConfig{Check: netmatch.Check(), Settings: raw, Interval: *interval,
-		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }})
+	cfg := config(online())
+	h := netplay.NewHost(netplay.HostConfig{Check: cfg.Check, Settings: raw, Interval: *interval, Log: cfg.Log, Keep: *keep, Wait: *wait, Watchers: netplay.MaxWatchers})
+	cfg.Own = h
 	for i := 1; i < netplay.MaxPlayers; i++ {
 		switch {
 		case i <= *guests:
@@ -190,9 +208,11 @@ func host() (*netplay.Host, *netplay.Client, error) {
 		if err != nil {
 			return nil, nil, err
 		}
+		mine.add(m)
 		for code := ""; code == ""; time.Sleep(20 * time.Millisecond) {
 			if code, _ = m.Code(); code != "" {
 				fmt.Println("join code", meet.Pretty(code))
+				h.SetCode(code)
 			}
 		}
 		l = m
@@ -205,14 +225,15 @@ func host() (*netplay.Host, *netplay.Client, error) {
 	if *guests < 0 || *guests >= netplay.MaxPlayers {
 		return nil, nil, fmt.Errorf("-guests: 0 to %d", netplay.MaxPlayers-1)
 	}
-	c, err := netplay.Join(h.Local(), or(*name, "Host"), netmatch.Check())
+	cfg.Name = or(*name, "Host")
+	c, err := netplay.JoinWith(h.Local(), cfg)
 	if err != nil {
 		return nil, nil, err
 	}
 	for here := false; !here || h.Start() != nil; {
 		time.Sleep(20 * time.Millisecond)
-		here = true
 		l := c.Lobby()
+		here = len(l.Watchers) == *watchers
 		for _, s := range l.Slots[1 : 1+*guests] {
 			here = here && s.Kind == netplay.SlotPlayer
 		}
@@ -221,7 +242,7 @@ func host() (*netplay.Host, *netplay.Client, error) {
 }
 
 func online() connect.Options {
-	o := connect.Options{Only: connect.Way(*only), Loopback: *joinAt != "" && *point == "", Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
+	o := connect.Options{Only: connect.Way(*only), Loopback: *joinAt != "" && *point == "" || strings.HasPrefix(*point, "ws://127."), Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) }}
 	if *point == "" {
 		o.Point, o.Relays, o.STUN = "", nil, []string{} // everybody is in this computer's network
 	} else if *point == "public" {
@@ -235,7 +256,102 @@ func online() connect.Options {
 	return o
 }
 
+// own are the certificates of the hosts that this copy has been.
+type own struct {
+	sync.Mutex
+	prints []string
+}
+
+var mine own
+
+func (o *own) add(l *connect.Listener) {
+	o.Lock()
+	defer o.Unlock()
+	o.prints = append(o.prints, l.Print())
+}
+
+// away is until when -off keeps this copy from finding anybody.
+var away atomic.Int64
+
+// config is this player, who can come back.
+func config(o connect.Options) netplay.JoinConfig {
+	reach := connect.Reach(o)
+	c := netplay.JoinConfig{Name: or(*name, "Guest"), Check: netmatch.Check(), Interval: *interval, Keep: *keep, Wait: *wait, Watchers: netplay.MaxWatchers,
+		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) },
+		Reach: func(ctx context.Context, lead bool, send func([]byte), recv <-chan []byte) (net.Conn, error) {
+			c, err := reach(ctx, lead, send, recv)
+			if err == nil && (*lag > 0 || *jitter > 0) {
+				c = worse(c, *lag, *jitter)
+			}
+			return c, err
+		},
+		Dial: func(ctx context.Context, code string) (net.Conn, error) {
+			if time.Now().UnixNano() < away.Load() {
+				return nil, errors.New("this copy is off")
+			}
+			o := online()
+			mine.Lock()
+			o.Not = slices.Clone(mine.prints)
+			mine.Unlock()
+			var conn net.Conn
+			if *point != "" {
+				c, err := connect.Dial(ctx, o, or(code, *joinAt))
+				if err != nil {
+					return nil, err
+				}
+				conn = c
+			} else if *joinAt == "" {
+				return nil, errors.New("this is the host")
+			} else if c, err := net.Dial("tcp", *joinAt); err != nil {
+				return nil, err
+			} else {
+				conn = c
+			}
+			if *lag > 0 || *jitter > 0 {
+				conn = worse(conn, *lag, *jitter)
+			}
+			return conn, nil
+		}}
+	if *keyFile != "" {
+		if b, err := os.ReadFile(*keyFile); err == nil && len(b) == ed25519.SeedSize {
+			c.Key = ed25519.NewKeyFromSeed(b)
+			if b, err := os.ReadFile(*keyFile + ".with"); err == nil {
+				json.Unmarshal(b, &c.With)
+			}
+		} else {
+			_, c.Key, _ = ed25519.GenerateKey(nil)
+			if err := os.WriteFile(*keyFile, c.Key.Seed(), 0o600); err != nil {
+				fail(err)
+			}
+		}
+	}
+	return c
+}
+
+// comeBack is join for -rejoin.
+func comeBack() (*netplay.Client, error) {
+	cfg := config(online())
+	for try := 0; ; try++ {
+		conn, err := cfg.Dial(context.Background(), "")
+		if err == nil {
+			var c *netplay.Client
+			var final bool
+			if c, final, err = netplay.Rejoin(conn, cfg); err == nil || final {
+				return c, err
+			}
+		}
+		if try >= 20 {
+			return nil, err
+		}
+		fmt.Println("not back yet:", err)
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
 func join() (*netplay.Client, error) {
+	if *rejoin {
+		return comeBack()
+	}
 	var conn net.Conn
 	var err error
 	if *point != "" {
@@ -261,18 +377,13 @@ func join() (*netplay.Client, error) {
 	if *lag > 0 || *jitter > 0 {
 		conn = worse(conn, *lag, *jitter)
 	}
-	reach := connect.Reach(online())
-	c, err := netplay.JoinWith(conn, netplay.JoinConfig{Name: or(*name, "Guest"), Check: netmatch.Check(), Interval: *interval,
-		Log: func(f string, a ...any) { fmt.Printf(f+"\n", a...) },
-		Reach: func(ctx context.Context, lead bool, send func([]byte), recv <-chan []byte) (net.Conn, error) {
-			c, err := reach(ctx, lead, send, recv)
-			if err == nil && (*lag > 0 || *jitter > 0) {
-				c = worse(c, *lag, *jitter)
-			}
-			return c, err
-		}})
+	first = conn
+	c, err := netplay.JoinWith(conn, config(online()))
 	if err != nil {
 		return nil, err
+	}
+	if *watch {
+		c.Take(netplay.MaxPlayers)
 	}
 	c.Ready(true)
 	return c, nil
@@ -285,6 +396,9 @@ func or(s, other string) string {
 	return s
 }
 
+// first is the connection to the first host, for -cut.
+var first net.Conn
+
 // play is the match on this computer.
 func play(c *netplay.Client) error {
 	var begin netplay.Start
@@ -294,6 +408,12 @@ func play(c *netplay.Client) error {
 				return err
 			}
 			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if *keyFile != "" { // for -rejoin
+		b, _ := json.Marshal(c.With())
+		if err := os.WriteFile(*keyFile+".with", b, 0o600); err != nil {
+			return err
 		}
 	}
 	var s settings
@@ -306,10 +426,13 @@ func play(c *netplay.Client) error {
 	}
 	g := netmatch.New(c, begin, cfg, stage)
 	fmt.Printf("player %d of %d\n", g.You, len(begin.Players))
-	me := ai.New(g.You, g.Terrain[0])
+	me := ai.New(max(g.You, 1), g.Terrain[0])
 	landed := false // and me knows where everybody has
 	rng := rand.New(rand.NewPCG(uint64(g.You), 3))
 	w := g.World
+	c.Loaded() // whoever comes back
+	var served *netplay.Host
+	behind, since := false, time.Now()
 	said := false
 	last := time.Now()
 	from, busy, given := time.Now(), time.Duration(0), 0
@@ -325,6 +448,37 @@ func play(c *netplay.Client) error {
 		if n, ok := c.Successor(); ok {
 			fmt.Printf("tick %d: %s is the host now, after %v\n", w.Tick(), n.Name, time.Since(last).Round(time.Millisecond))
 		}
+		if h := c.Host(); h != nil && h != served && *point != "" { // others can find it by the same code
+			served = h
+			o := online()
+			o.Code = c.Lobby().Code
+			if l, err := connect.Listen(o); err != nil {
+				fmt.Println("nobody can find this copy:", err)
+			} else {
+				mine.add(l)
+				go h.Serve(l)
+			}
+		}
+		if c.Rewound() {
+			fmt.Printf("tick %d: from the start again\n", w.Tick())
+			c.Rewind()
+			g = netmatch.New(c, begin, cfg, stage)
+			w = g.World
+			c.Loaded()
+		}
+		if _, of, b := c.Behind(); b != behind {
+			if behind = b; b {
+				since = time.Now()
+				fmt.Printf("tick %d: back, and behind\n", w.Tick())
+			} else {
+				fmt.Printf("tick %d: caught up with %d after %v\n", w.Tick(), of, time.Since(since).Round(time.Millisecond))
+			}
+		}
+		if w.Tick() == *cut && *cut > 0 && first != nil {
+			away.Store(time.Now().Add(*off).UnixNano())
+			first.Close()
+			first = nil
+		}
 		if g.Ready() == 0 {
 			if err := c.Err(); err != nil {
 				return err
@@ -335,7 +489,7 @@ func play(c *netplay.Client) error {
 		t := time.Now()
 		last = t
 		var cmds []protocol.Command
-		if w.Tick()%ai.ThinkEvery == uint64(g.You) && !*brainless {
+		if w.Tick()%ai.ThinkEvery == uint64(g.You) && !*brainless && !behind && g.You != 0 {
 			cmds = orders(me, &landed, g, rng, s.Horde != "")
 			given += len(cmds)
 		}

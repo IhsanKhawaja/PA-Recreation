@@ -803,6 +803,10 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **NET-4: the match goes on without its host** 🔒 (network version 28). Guests connect with each other beforehand; when the host leaves, crashes or stays away for ten seconds, one of them has its place, in the match and in the lobby (docs/ARCHITECTURE.md, "When the host leaves"). Tried between processes with up to 8 players, 80 ms there and back and 2% lost packets.
     - [ ] Follow-up (NET-4): guests who can't connect with each other. Whoever has no direct connection with the new host is out; one of the others could pass their messages on.
     - [ ] Follow-up (NET-4): a match between real homes, with the host leaving.
+  - [x] **NET-5: coming back to a match, and watching one** 🔒👁 (network version 46). A broken connection, a crash or a computer that was asleep keeps its place for ten minutes; the match waits up to three. Up to three watchers from the lobby (docs/ARCHITECTURE.md, "Coming back", "Watching").
+    - [ ] Follow-up (NET-5): the new host's address for those who joined by address, and the same code for a new host at a meeting point.
+    - [ ] Follow-up (NET-5): watching a match that has begun (Titans has it, for matches that aren't private); a switch in the lobby that allows no watchers; showing only what one player sees.
+    - [ ] Follow-up (NET-5): between real homes: a router that restarts, a laptop that sleeps.
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
   - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
 - [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.

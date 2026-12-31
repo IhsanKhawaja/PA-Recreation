@@ -12,7 +12,8 @@ import (
 // and recordings (Config.OnlineDemo): "Ann host 2" makes one as Ann and starts it
 // when two others are ready, with "quit" at the end it leaves the lobby then
 // instead. "Ann host 1 allies 4" has them on Ann's team, against two teams of two
-// computers each. "Bo join 127.0.0.1" joins one as Bo and is ready.
+// computers each. "Bo join 127.0.0.1" joins one as Bo and is ready, "Cem watch 127.0.0.1"
+// watches it. "Bo rejoin -" goes back into the match that a run before this one was in.
 func (a *App) onlineDemo() {
 	w := strings.Fields(a.cfg.OnlineDemo)
 	if len(w) < 3 {
@@ -30,18 +31,26 @@ func (a *App) onlineDemo() {
 	case s == nil && time.Now().After(*next):
 		*next = time.Now().Add(time.Second)
 		a.settings.Online.Name = w[0]
+		if w[1] == "rejoin" {
+			a.menu.action = maRejoin
+			return
+		}
 		if a.menu.top() != mmOnline {
 			a.menu.online = newOnlineUI()
 			a.menu.push(mmOnline)
 		}
-		if w[1] == "join" {
+		if w[1] == "join" || w[1] == "watch" {
 			a.joinMatch(w[2])
 		} else if err := a.hostMatch(); err == nil {
 			a.openLobby()
 		}
 	case s == nil || s.net == nil:
 	case s.host == nil:
-		if l := s.net.Lobby(); !l.Slots[l.You].Ready {
+		if l := s.net.Lobby(); w[1] == "watch" {
+			if _, watches := l.Me(); !watches {
+				s.net.Take(netplay.MaxPlayers)
+			}
+		} else if _, watches := l.Me(); !watches && !l.Slots[l.You].Ready {
 			s.net.Ready(true)
 		}
 	default:

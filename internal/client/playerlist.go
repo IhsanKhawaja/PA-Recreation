@@ -170,6 +170,8 @@ type listKey struct {
 	tick  uint64
 	k     float64
 	paid  float64 // all bounties
+	away  string  // who has lost the connection (rejoin.go)
+	look  protocol.PlayerID
 }
 
 // Sizes, in design pixels.
@@ -204,9 +206,32 @@ func (a *App) layoutPlayers() {
 		}
 		k.paid += a.curr.Players[i].Bounty
 	}
+	shows := a.onlineWatching()
+	if shows {
+		k.look, k.tick = localPlayer, a.curr.Tick/20
+	}
+	if a.net != nil && a.net.began && a.net.net != nil {
+		for _, w := range a.net.net.Status().Away {
+			k.away += fmt.Sprint(w.Player, a.net.awayNote(w.Player), " ")
+		}
+	}
 	if k != l.made {
 		l.made = k
 		l.rows = playerRows(l.rows, &a.curr, me)
+		for i := range l.rows {
+			r := &l.rows[i]
+			if r.head != "" || !r.alive {
+				continue
+			}
+			if p, ok := findPlayer(a.curr, r.id); ok && shows {
+				r.note, r.you = income(&p), r.id == localPlayer
+			}
+			if k.away != "" {
+				if n := a.net.awayNote(r.id); n != "" {
+					r.note = n
+				}
+			}
+		}
 		l.wide, l.tall = 0, l.tall[:0]
 		for i := range l.rows {
 			r := &l.rows[i]
@@ -256,13 +281,37 @@ func (l *playerList) count(s *protocol.Snapshot) string {
 // playersInput folds the list, or opens it, and reports whether the click was for it.
 func (a *App) playersInput() bool {
 	l := &a.players
-	if !l.shown || !rl.IsMouseButtonPressed(rl.MouseButtonLeft) || !l.title.contains(mousePt()) {
+	if !l.shown || !rl.IsMouseButtonPressed(rl.MouseButtonLeft) {
+		return false
+	}
+	if at := mousePt(); !l.title.contains(at) {
+		if r := l.rowAt(at); r != nil && a.onlineWatching() {
+			a.lookAtPlayer(r.id)
+			return true
+		}
 		return false
 	}
 	l.small = !l.small
 	a.play(sfxClick, 1)
 	a.layoutPlayers()
 	return true
+}
+
+// rowAt is the player whose row is at p, or nil.
+func (l *playerList) rowAt(p screenPt) *listRow {
+	if l.small || !l.box.contains(p) {
+		return nil
+	}
+	y := l.title.Min.Y + px(listTitle)
+	for i := range l.rows {
+		if y += l.tall[i]; p.Y < y {
+			if l.rows[i].head != "" {
+				return nil
+			}
+			return &l.rows[i]
+		}
+	}
+	return nil
 }
 
 // listGap keeps the shade of an alert off the list's last line.

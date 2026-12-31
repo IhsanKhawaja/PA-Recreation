@@ -20,7 +20,7 @@ import (
 func init() { // nobody wants to wait as long as in a match
 	idleTimeout = 3 * time.Second
 	pace.beat, pace.alive, pace.quiet = 100*time.Millisecond, 700*time.Millisecond, 1200*time.Millisecond
-	pace.gather, pace.patience, pace.giveUp, pace.again = 1500*time.Millisecond, 4*time.Second, 6*time.Second, 500*time.Millisecond
+	pace.gather, pace.patience, pace.giveUp, pace.again, pace.search, pace.alone = 1500*time.Millisecond, 4*time.Second, 6*time.Second, 500*time.Millisecond, 200*time.Millisecond, 3*time.Second
 }
 
 // party is a match of several computers, whose cables can be pulled.
@@ -29,6 +29,11 @@ type party struct {
 	addr  string
 	pcs   []*pc
 	apart func(a, b string) bool // two guests who can't connect
+
+	keep, wait time.Duration // HostConfig's
+	mu         sync.Mutex
+	split      atomic.Bool    // the internet between the two homes is broken (home)
+	open       map[*pc]string // who can be found by the code, and where
 }
 
 // pc is a player's computer.
@@ -39,6 +44,9 @@ type pc struct {
 	off  atomic.Bool // its cable is pulled: what is sent waits
 	dead atomic.Bool // it has crashed
 	stop atomic.Bool // no more orders from it
+
+	watches bool
+	rewinds int // times that it played the match from the start again
 
 	mu   sync.Mutex
 	hash []uint64 // the state after each tick
@@ -71,7 +79,7 @@ func (p *party) cable(conn net.Conn, lag time.Duration, ends ...*pc) net.Conn {
 			}
 		}()
 		held := func() bool {
-			return slices.ContainsFunc(ends, func(e *pc) bool { return e.off.Load() || e.dead.Load() })
+			return slices.ContainsFunc(ends, func(e *pc) bool { return e.off.Load() || e.dead.Load() }) || p.split.Load() && len(ends) == 2 && home(ends[0]) != home(ends[1])
 		}
 		for l := range line {
 			time.Sleep(time.Until(l.due))
@@ -143,10 +151,19 @@ var guestNames = []string{"Host", "Ann", "Bo", "Cem", "Dora", "Eli", "Fay", "Gus
 func openParty(t *testing.T, n int, apart func(a, b string) bool) *party {
 	t.Helper()
 	p := &party{t: t, apart: apart}
+	p.gather(n, 0)
+	return p
+}
+
+// gather opens the lobby. The last watch of the n are watchers.
+func (p *party) gather(n, watch int) {
+	t, apart := p.t, p.apart
+	t.Helper()
+	p.open = map[*pc]string{}
 	for _, name := range guestNames[:n] {
 		p.pcs = append(p.pcs, &pc{name: name, done: make(chan struct{})})
 	}
-	h := NewHost(HostConfig{Check: testCheck, Settings: json.RawMessage(`{"at":0}`), Interval: 2 * time.Millisecond, Log: p.log})
+	h := NewHost(HostConfig{Check: testCheck, Settings: json.RawMessage(`{"at":0}`), Interval: 2 * time.Millisecond, Log: p.log, Keep: p.keep, Wait: p.wait, Watchers: watch})
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +171,7 @@ func openParty(t *testing.T, n int, apart func(a, b string) bool) *party {
 	go h.Serve(l)
 	h.SetCode("CODE")
 	p.addr, p.pcs[0].host = l.Addr().String(), h
+	p.open[p.pcs[0]] = p.addr
 	for i, me := range p.pcs {
 		conn := h.Local()
 		if i > 0 {
@@ -163,12 +181,17 @@ func openParty(t *testing.T, n int, apart func(a, b string) bool) *party {
 			}
 			conn = p.cable(c, time.Millisecond, me, p.pcs[0])
 		}
-		me.c, err = JoinWith(conn, JoinConfig{Name: me.name, Check: testCheck, Reach: p.reach(me), Interval: 2 * time.Millisecond, Log: p.log,
-			Moved: func(s json.RawMessage, from int) json.RawMessage {
-				return json.RawMessage(fmt.Sprintf(`{"at":%d}`, from))
-			}})
+		cfg := p.config(me)
+		if i == 0 {
+			cfg.Own = h
+		}
+		me.c, err = JoinWith(conn, cfg)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if me.watches = i >= n-watch; me.watches {
+			me.c.Take(MaxPlayers)
+			eventually(t, me.name+" watches", func() bool { l := me.c.Lobby(); _, w := l.Me(); return w })
 		}
 		me.c.Ready(true)
 	}
@@ -178,6 +201,7 @@ func openParty(t *testing.T, n int, apart func(a, b string) bool) *party {
 			go me.close()
 		}
 	})
+	n -= watch
 	eventually(t, "every guest connected with every other", func() bool {
 		_, without := h.Heir()
 		h.mu.Lock()
@@ -187,7 +211,17 @@ func openParty(t *testing.T, n int, apart func(a, b string) bool) *party {
 		}
 		return len(without) == 0 && len(h.next.Order) == n-1 && p.linked(h)
 	})
-	return p
+}
+
+func (p *party) config(me *pc) JoinConfig {
+	cfg := JoinConfig{Name: me.name, Check: testCheck, Reach: p.reach(me), Interval: 2 * time.Millisecond, Log: func(f string, a ...any) { p.log(me.name+": "+f, a...) }, Keep: p.keep, Wait: p.wait,
+		Moved: func(s json.RawMessage, from int) json.RawMessage {
+			return json.RawMessage(fmt.Sprintf(`{"at":%d}`, from))
+		}}
+	if p.keep > 0 {
+		cfg.Dial = p.dial(me)
+	}
+	return cfg
 }
 
 // linked reports whether everybody is connected who can be.
@@ -238,6 +272,10 @@ func (p *party) start() {
 
 func (me *pc) play(seed uint64) {
 	defer close(me.done)
+	me.plays(seed)
+}
+
+func (me *pc) plays(seed uint64) {
 	rng := rand.New(rand.NewPCG(seed, 1))
 	for {
 		if _, ok := me.c.Started(); ok {
@@ -251,6 +289,14 @@ func (me *pc) play(seed uint64) {
 	me.c.Loaded()
 	s := &toy{}
 	for !me.dead.Load() {
+		if me.c.Rewound() {
+			s = &toy{}
+			me.mu.Lock()
+			me.hash, me.rewinds = nil, me.rewinds+1
+			me.mu.Unlock()
+			me.c.Rewind()
+			me.c.Loaded()
+		}
 		cmds, ok := me.c.Turn()
 		if ok {
 			s.step(cmds)
@@ -263,7 +309,7 @@ func (me *pc) play(seed uint64) {
 		} else {
 			time.Sleep(200 * time.Microsecond)
 		}
-		if rng.IntN(4) == 0 && !me.stop.Load() { // also while there is no host
+		if rng.IntN(4) == 0 && !me.stop.Load() && !me.watches { // also while there is no host
 			me.mu.Lock()
 			me.sent++
 			me.c.Send([]protocol.Command{{Kind: protocol.CmdMove, Count: 1 + me.sent%900, Units: []protocol.EntityID{1}}})
@@ -774,7 +820,7 @@ func TestGuestFloods(t *testing.T) {
 	defer a.Close()
 	c := &Client{cfg: JoinConfig{Log: t.Logf}, next: 1, lost: &loss{at: time.Now()}, ended: make(chan struct{}), me: 2, host: 1,
 		begun: &Start{You: 1, Players: []Player{{ID: 1, Member: 2}, {ID: 2, Slot: 1, Member: 3}, {ID: 3, Slot: 2, Member: 1}}},
-		links: map[int]*link{}, out: map[int]bool{}, names: map[int]string{}}
+		links: map[int]*link{}, out: map[int]bool{}, over: map[int]bool{}, names: map[int]string{}}
 	l := &link{member: 3, conn: b, w: newWriter(b), heard: time.Now()}
 	c.links[3] = l
 	for n := uint64(1); c.fromPeer(l, msgTurn, appendTurn(nil, n, nil)) == nil; n++ {

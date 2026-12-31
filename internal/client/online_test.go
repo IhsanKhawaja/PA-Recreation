@@ -500,7 +500,7 @@ func TestHostHandsOver(t *testing.T) {
 	for _, n := range cem.net.news {
 		said = append(said, n.text)
 	}
-	if s := strings.Join(said, " "); s != "Bo left. Your computer keeps the match going now." || cem.net.host == nil || cem.net.listen != nil {
+	if s := strings.Join(said, " "); s != "Bo left. Your computer keeps the match going now." || cem.net.host == nil || cem.net.listen == nil {
 		t.Errorf("Cem reads %q", s)
 	}
 }

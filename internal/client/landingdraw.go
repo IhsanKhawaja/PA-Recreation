@@ -122,6 +122,9 @@ func (a *App) drawLanding(alpha float64) {
 	cam := a.camView().Pos
 	foot := a.catalog[commanderDef].Radius
 	zones := landingZones(a.curr.Landing, localPlayer)
+	if onlooker { // everybody's
+		zones = a.curr.Landing.Zones
+	}
 	for _, z := range zones {
 		surf, origin := a.surfaceOf(z.Body), a.bodyPos(z.Body, alpha)
 		d := cam.Dist(origin.Add(z.Center))
@@ -132,7 +135,7 @@ func (a *App) drawLanding(alpha float64) {
 		up := z.Spot.Norm()
 		rl.DrawLine3D(vec(origin.Add(z.Spot)), vec(origin.Add(z.Spot).Add(up.Scale(40))), selectColor)
 	}
-	if h := a.hover; h.ok {
+	if h := a.hover; h.ok && !watching {
 		if z, ok := zoneOn(zones, h.planet.body); ok {
 			col := ghostBad
 			if ok, _ := landingCheck(z, h.planet.loc, h.planet.body, h.local); ok {
@@ -157,11 +160,17 @@ func (a *App) drawLandingBanner() {
 		return
 	}
 	title, sub := landingText(z, zones, keyName(a.keys.Key(ActConfirm)))
+	if watching {
+		title, sub = "THE PLAYERS CHOOSE WHERE TO LAND", "The match begins once all of them have, or when the time is up"
+	}
 	secs := fmt.Sprint(landingSeconds(a.curr.Landing.TicksLeft, a.cfg.TickRate))
 	const size, small, count, pad, chipH, chipGap = 30, 19, 46, 20, 40, 8
 	digits := "00"
 	if len(zones) > 1 {
 		digits = "000"
+	}
+	if watching { // the buttons are for who lands
+		zones = zones[:1]
 	}
 	tw, cw := max(faceWidth(faceBold, title, size), measureText(sub, small)), faceWidth(faceBold, digits, count)
 	bw, bh := tw+cw+4*pad+16, int32(size+small+2*pad+8)
@@ -203,7 +212,7 @@ func (a *App) drawLandingBanner() {
 		a.drawZoneTags(zones)
 		return
 	}
-	if h := a.hover; h.ok && !whole.contains(mousePt()) {
+	if h := a.hover; h.ok && !watching && !whole.contains(mousePt()) {
 		why := ""
 		if on, _ := zoneOn(zones, h.planet.body); on.Body != h.planet.body {
 			why = "you can't start on this planet"
