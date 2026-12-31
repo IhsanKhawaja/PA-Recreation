@@ -314,6 +314,11 @@ func TestSetupLayoutFits(t *testing.T) {
 						t.Errorf("%s, %d: a list is at %+v", res, n, b)
 					}
 				}
+				st.Starts = 2
+				if u.has(&st, suLand) {
+					rs = append(rs, u.land.R)
+				}
+				st.Starts = 0
 				c := &u.teams
 				for i := range MaxSlots {
 					for f, b := range map[int]*Button{rowMove: &c.move[i], rowRemove: &c.remove[i]} {

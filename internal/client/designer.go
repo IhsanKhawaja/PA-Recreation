@@ -33,8 +33,9 @@ const (
 	dsName
 	dsBodies                                      // a button per body, then one that adds the next
 	dsKind   = dsBodies + 1 + planetspec.MaxMoons // the planet's type
-	dsStart  = dsKind + 1
-	dsRemove = dsStart + 1
+	dsStart  = dsKind + 1                         // players can start on it
+	dsFirst  = dsStart + 1                        // make it planet 1
+	dsRemove = dsFirst + 1
 	dsTabs   = dsRemove + 1
 	dsSeed   = dsTabs + int(numDesignTabs)
 	dsRandom = dsSeed + 1
@@ -89,7 +90,8 @@ type designer struct {
 	redoB  Button
 	bodies [1 + planetspec.MaxMoons]Button
 	kind   Dropdown
-	start  Button // everybody starts on the planet that is shown
+	start  Button // players can start on the planet that is shown, or not
+	first  Button // it is planet 1 from now on, where there is a place for everybody
 	remove Button // the planet that is shown
 	tabs   [numDesignTabs]Button
 	random Button
@@ -122,7 +124,7 @@ func (d *designer) open(sys planetspec.System, dir string) {
 		hand = newBrush()
 	}
 	*d = designer{dir: dir, focus: newFocusRing(dsCount), preview: keep, backdrop: back, brush: hand, zoom: 1,
-		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Start here"},
+		undoB: Button{Label: "Undo"}, redoB: Button{Label: "Redo"}, random: Button{Label: "New landscape"}, start: Button{Label: "Can start here"}, first: Button{Label: "Make it 1"},
 		remove: Button{Label: "Remove"}, delete: Button{Label: "Delete"}, save: Button{Label: "Save"}, back: Button{Label: "Back"}, use: Button{Label: "Use it"}}
 	for i := range d.tabs {
 		d.tabs[i].Label = designTab(i).String()
@@ -168,7 +170,7 @@ func (d *designer) shown(i int) bool {
 	switch {
 	case i > dsBodies && i < dsKind:
 		return i-dsBodies <= d.sys.Moons+1
-	case i == dsStart:
+	case i == dsStart, i == dsFirst:
 		return d.body > 0 && !gas
 	case i == dsRemove:
 		return d.body > 0
@@ -558,6 +560,13 @@ func (d *designer) update(in wInput) menuAction {
 		d.focus.Cur = dsKind
 	}
 	if d.shown(dsStart) && d.start.Update(rest, d.focus.Cur == dsStart).Fired {
+		d.sys.SetStart(d.body+1, !d.sys.CanStart(d.body+1))
+		d.focus.Cur = dsStart
+		d.changed()
+		d.show()
+		return act
+	}
+	if d.shown(dsFirst) && d.first.Update(rest, d.focus.Cur == dsFirst).Fired {
 		if d.sys.StartOn(d.body - 1) {
 			d.look(0)
 		}

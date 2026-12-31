@@ -63,6 +63,9 @@ type GameSetup struct {
 	Design   *planetspec.System // a system from the designer or a premade one, or nil (PD-2); never changed once it is here
 	Designed bool               // play in Design instead of on a planet of Size
 
+	Starts uint16 // the planets that players can start on, where that isn't as the system says: bit n-1 for planet n (starts.go)
+	Land   uint8  // on which of them the computers do: an index into landChoices
+
 	Metal    int // index into StartMetals
 	seedText string
 
@@ -96,6 +99,11 @@ func defaultSetup() GameSetup {
 // System is the system to play in, a designed one or one made for the match, or nil for
 // the usual planets.
 func (st GameSetup) System() *planetspec.System {
+	return withStarts(st.system(), st.Starts)
+}
+
+// system is System as it was designed or made, without what the setup says of the starts.
+func (st GameSetup) system() *planetspec.System {
 	switch {
 	case st.Designed:
 		return st.Design
@@ -134,6 +142,9 @@ func newSystem(k systemKey) *planetspec.System {
 // forMenu is st, from a match that has been played, for the setup screen: with a system
 // that follows from what is chosen there.
 func (st GameSetup) forMenu() GameSetup {
+	if st.New && st.Made != nil && !st.Designed {
+		st.Starts = startBits(st.System())
+	}
 	st.New, st.Made = true, nil
 	return st
 }
@@ -222,6 +233,8 @@ const (
 	suMetal
 	suAttack
 	suRules
+	suStarts // the map (starts.go)
+	suLand
 	suBack
 	suStart
 	suAlone
@@ -245,6 +258,10 @@ type setupUI struct {
 	planets             Strip
 	teams               teamUI   // teamcards.go
 	orbits              designer // shows the system's map, no more
+	chart               wRect    // where (starts.go)
+	mapAt               int      // the planet on it that the keys are at
+	land                Button   // how the computers choose one
+	says, why           string   // what the mouse or the keys are at there, and why something can't be
 
 	lobby *lobbyUI // the host's lobby of a match with other people (onlinemenu.go): its slots instead
 }
@@ -304,7 +321,7 @@ const matchDropdowns = 5
 // order is the widgets that are there, as Tab goes through them: the left column, then
 // the teams one after the other.
 func (u *setupUI) order(st *GameSetup) []int {
-	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suAlone, suTwo, suAddTeam}
+	all := []int{suSystem, suDesign, suPlanets, suSize, suSeed, suRandom, suMetal, suAttack, suRules, suStarts, suLand, suAlone, suTwo, suAddTeam}
 	for t := 1; t <= st.TeamCount; t++ {
 		all = append(all, suCard(t, cardPerson), suCard(t, cardAI), suCard(t, cardRemove))
 		for _, i := range st.members(&u.teams.seats, t) {
@@ -394,11 +411,17 @@ func showSystems(d *Dropdown, systems []planetspec.System, st *GameSetup) {
 func (st *GameSetup) pickSystem(i int, systems []planetspec.System) {
 	switch j := i - newSystems; {
 	case j < 0:
+		if st.Designed {
+			st.Starts = 0
+		}
 		st.New, st.Designed = true, false
 	case j < len(systems):
 		s := systems[j]
-		st.Design, st.Designed = &s, true
+		st.Design, st.Designed, st.Starts = &s, true, 0
 	default: // the one that isn't in it
+		if !st.Designed {
+			st.Starts = 0
+		}
 		st.Designed = st.Design != nil
 	}
 }
@@ -487,6 +510,7 @@ func (u *setupUI) update(st *GameSetup, seedR wRect, in wInput) menuAction {
 	if u.start.Update(rest, u.focus.Cur == suStart).Fired {
 		act = maStart
 	}
+	u.updateStarts(st, rest)
 	u.updateTeams(st, rest)
 	u.show(st) // a player more or less can make another system, and other teams
 	return act
@@ -503,6 +527,9 @@ const (
 	setupLabelW  = 108
 	setupButtonH = 44
 	setupMinY    = 92 // the title is above
+	startsRowH   = 32 // under the map: where players can start (starts.go)
+	landW        = 206
+	mapLeastH    = 50 // no map in less
 )
 
 // setupLayout is where the parts of the setup screen go.
@@ -558,7 +585,9 @@ func (u *setupUI) layout(st *GameSetup, sw, sh int32) setupLayout {
 	u.back.R = wRect{mid - 270, by, 260, setupButtonH}
 	u.start.R = wRect{mid + 10, by, 260, setupButtonH}
 	top := l.rowY[setupRows-1] + l.rowH + 9
-	l.orbits = wRect{l.left, top, setupLeftW, by - 12 - top}
+	l.orbits = wRect{l.left, top, setupLeftW, by - 12 - top - startsRowH}
+	u.chart = l.orbits
+	u.land.R = wRect{l.left + setupLeftW - landW, l.orbits.Y + l.orbits.H + 5, landW, startsRowH - 5}
 
 	right := l.panel.X + l.panel.W - 22
 	l.cards = wRect{l.right, l.panel.Y + setupHead, right - l.right, by - 10 - l.panel.Y - setupHead}
@@ -601,6 +630,8 @@ func (a *App) drawSetup(sw, sh int32) {
 	drawButtonW(&u.start, u.focus.Cur == suStart)
 	if s := a.menu.notice; s != "" {
 		a.drawNotice(l.panel, s, designBad, "")
+	} else if u.says != "" {
+		a.drawNotice(l.panel, u.says, lightDim, "")
 	} else if s := u.teamHint(st); s != "" {
 		a.drawNotice(l.panel, s, lightDim, "")
 	} else if s := u.rulesSay(st); s != "" {
@@ -664,20 +695,14 @@ func (a *App) drawMatchColumn(u *setupUI, l setupLayout, st *GameSetup, fixed bo
 			text(planets, x+14, l.rowY[1]+down, lightDim)
 		}
 	}
-	if s := st.System(); s != nil && l.orbits.H > 60 {
-		if u.orbits.sys != *s {
-			u.orbits.sys = *s
-		}
-		u.orbits.body = -1
-		u.orbits.drawOrbits(l.orbits)
-		drawText(s.Home.Name, int32(l.orbits.X)+12, int32(l.orbits.Y)+9, cardPx, lightText)
-		drawText("You start on 1", int32(l.orbits.X)+12, int32(l.orbits.Y+l.orbits.H)-26, 16, lightDim)
+	if s := st.System(); s != nil && l.orbits.H > mapLeastH {
+		u.drawStartsMap(l.orbits, s, st, fixed)
 	}
 }
 
 // demoSetup opens the setup screen for a screenshot (Config.DemoMenu):
 // "setup", "setup-open" (Solar system list open), "setup-players" (four players on two
-// teams, double metal), "setup-eight" (eight players and ten planets), "setup-alone" (eight
+// teams, double metal), "setup-starts" (the same with three planets to start on), "setup-eight" (eight players and ten planets), "setup-alone" (eight
 // players on eight teams), "online" (Multiplayer), "setup-slot" (a computer's levels open) or
 // "setup-metal" (the Starting metal list open), "setup-style", "setup-attack" or "setup-rules" (those lists open). Anything else stays on the
 // main menu. The lobby's are in demolobby.go.
@@ -688,14 +713,20 @@ func (m *mainMenu) demoSetup(demo string) {
 		m.push(mmOnline)
 	}
 	switch demo {
-	case "setup", "setup-open", "setup-players", "setup-eight", "setup-alone", "setup-slot", "setup-metal", "setup-style", "setup-attack", "setup-rules":
+	case "setup", "setup-open", "setup-players", "setup-starts", "setup-eight", "setup-alone", "setup-slot", "setup-metal", "setup-style", "setup-attack", "setup-rules":
 		m.push(mmSetup)
 	}
 	st := &m.setup
 	switch demo {
-	case "setup-players", "setup-slot", "setup-style", "setup-rules":
+	case "setup-players", "setup-starts", "setup-slot", "setup-style", "setup-rules":
 		st.SetSlot(3, SlotAI)
 		st.Metal, st.Planets = 1, 4
+		if demo == "setup-starts" {
+			st.Planets, st.seedText, st.Land = 6, "12", 2
+			st.flipStart(3)
+			st.flipStart(4)
+			st.flipStart(5)
+		}
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 1, 2, 2}, 2
 		st.Levels, st.Styles = [MaxSlots]uint8{0, 1, 0, 2}, [MaxSlots]uint8{0, 2, 1, uint8(len(aiStyles) - 1)}
 	case "setup-eight", "setup-alone":

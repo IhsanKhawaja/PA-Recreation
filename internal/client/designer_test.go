@@ -98,7 +98,7 @@ func TestDesignerLayout(t *testing.T) {
 				}
 				d.tab = tab
 				l := d.layout(1280, 800)
-				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsSaved: d.saved.R, dsDelete: d.delete.R, dsName: d.name, dsKind: d.kind.R, dsStart: d.start.R,
+				rects := map[int]wRect{dsUndo: d.undoB.R, dsRedo: d.redoB.R, dsSaved: d.saved.R, dsDelete: d.delete.R, dsName: d.name, dsKind: d.kind.R, dsStart: d.start.R, dsFirst: d.first.R,
 					dsRemove: d.remove.R, dsSeed: d.seed, dsRandom: d.random.R, dsAround: d.around.R, dsSave: d.save.R, dsBack: d.back.R, dsUse: d.use.R}
 				for i, b := range d.bodies {
 					rects[dsBodies+i] = b.R
@@ -976,6 +976,7 @@ func TestDesignerSystem(t *testing.T) {
 		t.Errorf("planet 3 could circle itself: %v", d.around.Options)
 	}
 	step("start there", func() { d.update(clickAt(d.start.R)) })
+	step("make it the first", func() { d.update(clickAt(d.first.R)) })
 	if d.body != 0 || d.sys.Home.Kind != planetspec.Barren || d.sys.Moon[1].Kind != planetspec.Volcano || d.sys.Home.Name != "My planet" {
 		t.Errorf("starting on the moon: %+v", d.sys)
 	}

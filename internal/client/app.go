@@ -265,6 +265,7 @@ type App struct {
 	demoNext   time.Time     // demoonline.go
 	idle       idleNote      // the line about builders and factories without work (hudraw.go)
 	alertBoxes []alertBox    // the banners on screen, to click on (alertsdraw.go)
+	landingAt  []zoneButton  // what went to a landing zone when it was drawn last (landingdraw.go)
 	banner     screenRect    // the landing's, or the bar of a match being watched, last frame
 	audio      audio         // AU1 sound (audio.go)
 	settings   Settings      // player preferences (settings.go)
@@ -371,6 +372,8 @@ func New(cfg Config, sim Sim, terrain []protocol.TerrainData, catalog []protocol
 	a.setFocus(a.focus)
 	if !a.menuOn() && cfg.Focus == 0 {
 		a.startView(true) // G13
+	} else if z, ok := zoneOn(landingZones(a.curr.Landing, localPlayer), cfg.Focus); ok && z.Body == cfg.Focus && !a.menuOn() {
+		a.lookAtZone(z)
 	}
 	if cfg.CamYaw != 0 || cfg.CamPitch != 0 { // after the focus, which turns the camera too
 		a.cam.SetYawPitch(cfg.CamYaw, cfg.CamPitch)

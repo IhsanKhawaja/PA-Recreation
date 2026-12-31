@@ -153,7 +153,7 @@ func (a *App) designSetup() GameSetup {
 	st := a.menu.setup
 	s := a.menu.design.sys
 	s.Home.Name = "Preview" // a missing name says nothing about the planet
-	st.Design, st.Designed = &s, true
+	st.Design, st.Designed, st.Starts = &s, true, 0
 	return st.chosen()
 }
 
@@ -367,7 +367,7 @@ func (a *App) quitMenu() {
 // useDesign is the designer's Use it: the setup plays on this planet.
 func (a *App) useDesign() {
 	s := a.menu.design.sys
-	a.menu.setup.Design, a.menu.setup.Designed = &s, true
+	a.menu.setup.Design, a.menu.setup.Designed, a.menu.setup.Starts = &s, true, 0
 	a.menuEscape()
 }
 

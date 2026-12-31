@@ -266,6 +266,12 @@ func (u *setupUI) has(st *GameSetup, f int) bool {
 	switch {
 	case f == suPlanets, f == suSize:
 		return st.New && !st.Designed
+	case f == suStarts:
+		s := st.System()
+		return s != nil && s.Bodies() > 1 && u.chart.H > mapLeastH
+	case f == suLand:
+		s := st.System()
+		return s != nil && s.Starts() > 1 && u.chart.H > mapLeastH && slices.Contains(c.seats[:], seatComputer)
 	case f == suAddTeam:
 		return st.TeamCount < maxTeams
 	case f >= suRows && f < suCards:
