@@ -13,7 +13,7 @@ import (
 )
 
 // alertSound is the cue for each alert kind (soft, quieter than combat).
-var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost}
+var alertSound = [alertKinds]sfxID{alertSighted: sfxAlertInfo, alertDamage: sfxAlertWarn, alertLost: sfxAlertLost, alertCommander: sfxAlertInfo, alertNuke: sfxAlertLost, alertTaken: sfxAlertInfo, alertPoint: sfxAlertInfo, alertOrbit: sfxAlertWarn, alertArmy: sfxAlertLost, alertOwnCommander: sfxAlertLost, alertReady: sfxAlertInfo, alertFleet: sfxAlertLost, alertAlly: sfxAlertInfo, alertAllyCommander: sfxAlertWarn, alertPush: sfxAlertInfo, alertOut: sfxAlertInfo, alertComing: sfxAlertWarn, alertBreaker: sfxAlertLost, alertLaunch: sfxAlertWarn}
 
 var alertColor = [alertKinds]rl.Color{
 	alertSighted:   rl.NewColor(240, 200, 90, 255),
@@ -27,6 +27,7 @@ var alertColor = [alertKinds]rl.Color{
 	alertComing:    rl.NewColor(240, 140, 70, 255),
 	alertArmy:      rl.NewColor(255, 60, 40, 255),
 	alertBreaker:   rl.NewColor(255, 92, 30, 255),
+	alertLaunch:    rl.NewColor(240, 140, 70, 255),
 
 	alertOwnCommander: rl.NewColor(255, 60, 40, 255),
 	alertFleet:        rl.NewColor(255, 60, 40, 255),
@@ -159,7 +160,7 @@ func (a *App) alertPlace(al *alert, what string) string {
 		}
 		return what
 	}
-	if al.Body == 0 || len(a.curr.Bodies) < 2 || al.Body == a.focus && !a.sys.on || al.Kind == alertNuke || al.Kind == alertBreaker {
+	if al.Body == 0 || len(a.curr.Bodies) < 2 || al.Body == a.focus && !a.sys.on || al.Kind == alertNuke || al.Kind == alertBreaker || al.Kind == alertLaunch {
 		return what
 	}
 	return strings.TrimSpace(what + " on " + bodyLabel(al.Body, a.curr))
@@ -185,7 +186,7 @@ func (a *App) drawAlerts() {
 		}
 		who, what := alertWords(al.Text)
 		what = a.alertPlace(al, what)
-		who = capital(who)
+		who = andMore(capital(who), al.more)
 		size := visorSize(28)
 		tw := max(float64(faceWidth(faceBold, who, size)), float64(faceWidth(faceBody, what, visorSize(23))), px(230))
 		box := boxAt(0, y, math.Ceil((px(40)+tw+px(44))/8)*8, px(76))

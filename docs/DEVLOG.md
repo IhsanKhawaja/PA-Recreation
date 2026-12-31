@@ -2232,3 +2232,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing; it should have come with the letters.
 - **Pictures:** `docs/screenshots/queue-counts-before-after.jpg`
 - **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters". The coordinating session took the counts as part of that fix.
+
+## 2026-12-31 03:20 — Launchers are no secret
+- **Session/branch:** orbit/launcher-alert (cloud thread)
+- **What was built:** Whoever starts an Orbital Launcher or an Orbital Factory is seen by every player from that moment. An alert says so when it is begun and again when it is finished, names the Skylance if the player has nothing against satellites, and a click goes there. The small map shows it with its symbol. Computer opponents use the same news: they build a Skylance at their base.
+- **What worked:** A computer that goes for an early Laser Satellite and nothing else won 20 of 40 matches before, 9 of them within 12 minutes. Now it wins 11, none before minute 12.
+- **What went wrong:** The first version did what stopped this on December 28: 2 of 120 matches no longer ended, because one Skylance makes satellites useless and they are what ends a match that is stuck. It took three more things: satellites fly around Skylances and raid what nobody guards, one tower instead of two, and bombers that go for it late, in bigger groups each time. All 160 matches between two now end within 36 minutes (before: 28), all 32 between four within 32. They take a minute and a half longer, 18.6 minutes on average.
+- **How I steered / corrected the agent:** Ihsan: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then." Titans itself keeps launchers secret, so this is ours.
