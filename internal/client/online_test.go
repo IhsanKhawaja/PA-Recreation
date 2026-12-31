@@ -70,7 +70,7 @@ func TestLargestSystemTravels(t *testing.T) {
 func TestMatchSettingsAreChecked(t *testing.T) {
 	good, _ := planetspec.Premade()[0].Encode()
 	bad := []string{``, `7`, `null`, `{}`, `{"Seed":1,"Size":3,"Planets":2}`, `{"Size":-1,"Planets":2}`, `{"Planets":0}`, `{"Planets":11}`, `{"Planets":2,"New":true}`, `{"Planets":2,"Cards":9}`,
-		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,9,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,5,0,0]}`, `{"Planets":2,"Quiet":4}`, `{"Planets":2,"Quiet":-1}`, `{"Planets":2,"Rates":[0,41,0,0]}`, `{"Planets":2,"Rates":[-11,0,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
+		`{"Planets":2,"Metal":3}`, `{"Planets":2,"Metal":-1}`, `{"Planets":2,"Teams":[1,9,0,0]}`, `{"Planets":2,"Levels":[0,5,0,0]}`, `{"Planets":2,"Styles":[0,12,0,0]}`, `{"Planets":2,"Quiet":4}`, `{"Planets":2,"Quiet":-1}`, `{"Planets":2,"Rates":[0,41,0,0]}`, `{"Planets":2,"Rates":[-11,0,0,0]}`, `{"Planets":2,"System":{}}`, `{"Planets":2,"System":[1]}`,
 		`{"Planets":2,"System":` + strings.Replace(string(good), `"radius": 500`, `"radius": 500000`, 1) + `}`}
 	for _, s := range bad[:len(bad)-1] {
 		if _, err := decodeMatch(json.RawMessage(s)); err == nil {
