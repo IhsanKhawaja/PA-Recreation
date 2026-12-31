@@ -182,3 +182,42 @@ func TestAIInvades(t *testing.T) {
 		t.Errorf("want both at work on the teleporter there, got %+v", gate)
 	}
 }
+
+// Without missiles an AI gathers satellites and sends them all together at the commander on
+// the moon, where they shoot at him once they see him.
+func TestAISendsSatellites(t *testing.T) {
+	sc, p, moon, spot, on := gateScene(t)
+	p.Without([]protocol.DefID{defs.NukeLauncher})
+	sc.remove(1)
+	king := spot(0).Scale(-1)
+	on(1, 1, defs.Commander, king)
+	sat := func(i int) protocol.EntityID { return protocol.EntityID(500 + i) }
+	think := func(tick uint64) []protocol.Command {
+		s := established(sc, tick)
+		s.Bodies = []protocol.BodyState{{ID: sc.td.Body}, {ID: sim.MoonID}}
+		return ofKind(p.Think(s), protocol.CmdTransfer, "")
+	}
+	for i := range raidFirst - 1 {
+		sc.addOrbital(2, sat(i), defs.OrbitalLaser, sc.at(100, float64(i)), 0)
+	}
+	if got := think(siloAfter); len(got) != 0 {
+		t.Fatalf("%d leave alone: %+v", raidFirst-1, got)
+	}
+	sc.addOrbital(2, sat(9), defs.OrbitalLaser, sc.at(100, 4), 0)
+	got := think(siloAfter + 20)
+	if len(got) != 1 || len(got[0].Units) != raidFirst || got[0].Body != sim.MoonID || got[0].Pos.Norm().AngleTo(king.Norm())*moon.Radius > 50 {
+		t.Fatalf("want %d sent to the commander at %v, got %+v", raidFirst, king, got)
+	}
+	if p.raidSize() <= raidFirst {
+		t.Error("the next time no more go")
+	}
+	for _, id := range got[0].Units {
+		u := sc.unit(id)
+		u.Body, u.Pos = sim.MoonID, king.Scale(1.3)
+	}
+	s := established(sc, siloAfter+2000)
+	s.Bodies = []protocol.BodyState{{ID: sc.td.Body}, {ID: sim.MoonID}}
+	if at := ofKind(p.Think(s), protocol.CmdAttack, ""); len(at) != 1 || at[0].Target != 1 || len(at[0].Units) != raidFirst {
+		t.Errorf("over him they do %+v", at)
+	}
+}

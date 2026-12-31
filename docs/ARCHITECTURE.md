@@ -133,11 +133,17 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   relative to the parent from `tick mod period`, so nothing accumulates (no drift, exactly periodic).
   `updateBodies` runs after `tick++` (parents first, since they have lower IDs); bodies without an orbit
   integrate `Vel`. `DefaultConfig` has the moon **off** (tests keep one-body worlds), and `cmd/game` and `simbench` turn it on
-  (`-moon`). Players always start on body 1. Everything per-unit already keys on `Unit.Body`: movement and
+  (`-moon`). Players start on body 1, or on another that is marked for it (`startplanets.go`, below). Everything per-unit already keys on `Unit.Body`: movement and
   nav (`w.Body(u.Body)`), separation and combat grid keys (body in the top bits), `validTarget` (same body),
   projectiles (a target on another body is dropped), `CmdMove`/`CmdBuild` (must name the unit's body) and
   placement overlap (same body only). So units on different bodies never interact (`TestUnitsOnDifferentBodiesNeverInteract`).
   Moving units between bodies is T7b.
+- **Starts on several planets** (`startplanets.go`, `landing.go`): `planetspec.Spec.Start` marks a body as a place to start; the first
+  one always is. `placesFor` gives every player a place on body 1 and one on each marked body that has room (`Spec.Room`, from its land,
+  and what `startsOn` finds good ground for), those with the fewest places first. `fillStarts` adds metal to a marked body from its own
+  RNG, so body 1 and its starts are the same with or without marks. In the landing phase each player has a `LandingZone` per place, at
+  most one of them `Chosen`; who chooses none lands on body 1. With several places the phase lasts `LandingTimeMany`. Without the
+  phase `Config.StartOn` says who starts where. `World.StartBodies` goes with `StartPositions`, and `ai.Player.Landed` takes both.
 - **Sun and home orbit** (`bodies.go`, S1): the sun is at the system origin and is not a `Body`. `Config.Sun`
   gives body 1 an `Orbit` with `Parent` 0 (= the origin): radius 24 × home radius, 36000 ticks (30 min), phase
   -2.34 rad, in the XZ plane. The moon's orbit is relative to body 1, so it follows. Off in `DefaultConfig`,

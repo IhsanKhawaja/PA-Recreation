@@ -59,6 +59,7 @@ var (
 	seed      = flag.Uint64("seed", 1, "with -host: the match's seed")
 	bodies    = flag.Int("bodies", 2, "with -host: planets and moons")
 	planets   = flag.Int("planets", 0, "with -host: play in a new solar system with this many planets and moons, 1 to 10, made from the seed")
+	starts    = flag.Bool("starts", false, "with -planets: the players can start on every planet that has room, and choose one with -landing")
 	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two")
 	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
 	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
@@ -161,7 +162,7 @@ func main() {
 }
 
 func host() (*netplay.Host, *netplay.Client, error) {
-	s := settings{Seed: *seed, Bodies: *bodies, Landing: *landing, Horde: *hordes, Planets: *planets, Players: 1 + *guests + *computer, Teams: *teams}
+	s := settings{Seed: *seed, Bodies: *bodies, Landing: *landing, Horde: *hordes, Planets: *planets, Players: 1 + *guests + *computer, Teams: *teams, Starts: *starts}
 	if len(s.Teams) > 0 && len(s.Teams) != s.Players || strings.Trim(s.Teams, "012345678") != "" {
 		return nil, nil, errors.New("-teams: a digit for every player")
 	}
@@ -312,7 +313,12 @@ func play(c *netplay.Client) error {
 	said := false
 	last := time.Now()
 	from, busy, given := time.Now(), time.Duration(0), 0
+	flying := cfg.Landing
 	for w.Tick() < *ticks {
+		if flying && !w.Snapshot().Landing.On {
+			flying = false
+			fmt.Printf("tick %d: everybody has landed, on planets %v\n", w.Tick(), w.StartBodies())
+		}
 		for _, l := range c.News() {
 			fmt.Printf("tick %d: %s %s\n", w.Tick(), l.Name, l.Why)
 		}

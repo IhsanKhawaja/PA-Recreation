@@ -32,6 +32,9 @@ type outpost struct {
 	doom     doom                // breaking the planet apart (breaker.go)
 	partyAt  uint64              // when the last landing party was sent (planets.go)
 	beaches  []mathx.Vec3        // and where they all came down
+	raiders  []soldier           // the AI's laser satellites here (skyraid.go)
+	raidOn   protocol.EntityID   // the commander they shoot at
+	raidAt   uint64              // when the last ones were sent
 	paths    *walkMap            // the body as a graph for walking (walk.go)
 
 	// Rebuilt by observe on every Think.
@@ -58,7 +61,7 @@ func (p *Player) AddTerrain(td protocol.TerrainData) {
 
 // reset clears what observe rebuilds and drops expired reservations.
 func (o *outpost) reset(tick uint64) {
-	o.structs, o.builders = o.structs[:0], o.builders[:0]
+	o.structs, o.builders, o.raiders = o.structs[:0], o.builders[:0], o.raiders[:0]
 	o.fabs, o.extractors, o.turrets, o.anchor = 0, 0, 0, mathx.Vec3{}
 	o.army.old, o.army.troops = o.army.troops, o.army.old[:0]
 	o.army.foes = o.army.foes[:0]
@@ -99,6 +102,8 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 		return
 	}
 	switch {
+	case isStrike(u.Def) && u.Built >= 1:
+		o.raiders = append(o.raiders, soldier{id: u.ID, def: u.Def, layer: u.Layer, pos: u.Pos, orders: u.Orders})
 	case d.Kind == protocol.DefStructure:
 		if d.NeedsMetalSpot {
 			o.extractors++

@@ -414,6 +414,7 @@ type Player struct {
 	// Fog of war memory (G7, fog.go).
 	starts    []mathx.Vec3      // every player's start position (SetStarts), index = ID-1
 	policy    LandPolicy        // where it lands (planets.go)
+	raided    int               // how often satellites went to another planet (skyraid.go)
 	startsOn  []protocol.BodyID // and the body that is on, nil = the first (planets.go)
 	guessed   bool              // the enemy starts have been put into memory (once)
 	rivals    []rival           // what it knows of every enemy player, by ID (rivals.go)
@@ -982,6 +983,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.OrbitTurret, p.count(defs.OrbitTurret) < p.wantSkylances(), 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
 		{launcher, noLauncher && p.alone() && p.orbitReady(), 0},       // the way to the others
+		{launcher, p.wantPad(), 0},                                     // skyraid.go
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
 		{defs.MetalExtractor, true, p.spotReach()},
@@ -1491,7 +1493,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 				}
 				// Orbital strike units are expensive: only a few, and only
 				// while the economy is established (T9c).
-				if isStrike(id) && (p.alone() && !p.how().snipes || p.myStrike >= p.strikesMost() || !p.orbitReady() || p.simple() || p.tick < p.strikesFrom()) {
+				if isStrike(id) && (p.alone() && !p.raids() || p.myStrike >= p.strikesMost() || !p.orbitReady() || p.simple() || p.tick < p.strikesFrom()) {
 					continue
 				}
 				if d.Weapon.SelfDestruct {
@@ -1593,6 +1595,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.retreat(cmds)
 	cmds = p.defend(cmds)
 	cmds = p.crossings(cmds)
+	cmds = p.skyRaid(cmds)
 	cmds = p.gatherAtCamp(cmds)
 	cmds = p.launchWave(cmds)
 	cmds = p.march(cmds)

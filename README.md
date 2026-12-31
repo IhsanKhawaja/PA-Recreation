@@ -87,6 +87,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). A sandbox match is for trying things out: while nothing is selected, the menu puts any unit or
   building on the ground, for any side and for nothing. A match can also do without titans, missiles, aircraft or everything in orbit. Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
+- **Starts on several planets, as in Titans:** click planets on the setup's map to let players start there, and each picks a planet and a
+  landing spot on it. Computers land anywhere, with people or away from them, settle a planet that they have to themselves and then come over.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
 - **A tutorial** in six short lessons, from the camera to a first win, that you play with the real controls (**Tutorial** in the main menu).
@@ -303,6 +305,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-screenshot out.png` | Render a few frames (`-frames`, default 30), save a PNG and exit. |
 | `-yaw -pitch -dist` | Initial camera angles (radians) and distance (planet radii). |
 | `-demo-menu NAME` | With `-screenshot`: show the main menu (`main`), Multiplayer (`online`), match setup (`setup`, `setup-eight` and others), the lobby (`lobby`, `lobby-guest`) or the solar system designer (`designer`, `designer-moon` and others). |
+| `-starts 1,3` | With `-planets` or `-planet`: the planets to start on, or `all`. `-landing` lets you choose one, `-start-on 3,1` says who starts where. |
 | `-landing` | Without the menu: start with the landing phase, as after Play. |
 | `-demo-players N` | Players when the game starts without the setup screen, 2 to 8. |
 | `-demo-colors` | With `-screenshot -demo-players 4 -fog=false`: AI plays every side until all players' units are near one spot, camera aimed at it. |

@@ -286,7 +286,8 @@ func (p *Player) watchKings() {
 		o := &p.others[i]
 		for r := range p.kingsOn(o) {
 			if r.thereAt < p.tick && r.there != (mathx.Vec3{}) &&
-				slices.ContainsFunc(o.army.troops, func(s soldier) bool { return dist(s.pos, r.there) <= kingSeen }) {
+				(slices.ContainsFunc(o.army.troops, func(s soldier) bool { return dist(s.pos, r.there) <= kingSeen }) ||
+					slices.ContainsFunc(o.raiders, func(s soldier) bool { return dist(s.pos.Norm().Scale(r.there.Len()), r.there) <= kingSeen })) {
 				r.there = mathx.Vec3{}
 			}
 		}
@@ -343,7 +344,8 @@ func (p *Player) armyMetal() float64 {
 
 // armed reports whether the AI has all the army that it can use, with every enemy on another
 // planet. A fortress that is a planet away does not fall to more of the same: missiles that
-// fly across (nukes.go) and the Worldbreaker (breaker.go) are what the metal is for then.
+// fly across (nukes.go), satellites (skyraid.go) and the Worldbreaker (breaker.go) are what
+// the metal is for then.
 func (p *Player) armed() bool {
 	return p.alone() && !p.finds() && p.threats().atBase == 0 && p.tick >= siloAfter && p.armyMetal() >= aloneArmy
 }
