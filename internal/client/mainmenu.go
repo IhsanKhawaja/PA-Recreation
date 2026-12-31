@@ -353,6 +353,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 // swapGame puts another game in place of this one; add makes its planets.
 func (a *App) swapGame(s Sim, terrain []protocol.TerrainData, add func()) {
 	a.keepMatch()
+	a.replay.halt()
 	a.rec, a.replay, watching = nil, nil, false
 	switch s := s.(type) {
 	case recorded:

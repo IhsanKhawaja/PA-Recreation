@@ -191,7 +191,7 @@ who can't tell red from green.
 
 **Save Game** in the pause menu keeps a match as it stands. The game also keeps your last ten matches by itself, also ones
 you leave or lose, and the one you are in every two minutes, in case the computer goes off. **Saved matches** on the main menu lists them all: **Go on** continues one against the computer where
-it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. At its end there are the same graphs as after playing it,
+it was left, and **Watch** shows any match from its start, without fog of war, at up to eight times the speed. A click on the line in its bar goes to that time, forward or back. At its end there are the same graphs as after playing it,
 also where you left it early.
 
 A file holds the setup and your orders, not the state: the game plays the match up to that point again, which takes a few
