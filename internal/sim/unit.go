@@ -478,7 +478,7 @@ func (w *World) applyToUnit(u *Unit, c protocol.Command, m uint64) {
 		w.applyPatrol(u, c, mobile) // patrol.go
 	case protocol.CmdFollow:
 		t := w.Unit(c.Target)
-		if !mobile || t == nil || t == u || t.Owner != u.Owner || t.InTransit() {
+		if !mobile || t == nil || t == u || !w.allied(t.Owner, u.Owner) || t.InTransit() {
 			return
 		}
 		at := u.Body

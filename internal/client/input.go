@@ -683,9 +683,9 @@ func (a *App) drawSelectionOverlay() {
 		return
 	}
 	if a.hoverUnit >= 0 && a.input.mode() == modeNone && len(a.input.roles.builders) > 0 {
-		if h := a.units[a.hoverUnit].state; h.Owner == localPlayer && heals(&h, a.catalog) {
+		if h := a.units[a.hoverUnit].state; allied(h.Owner, localPlayer) && heals(&h, a.catalog) {
 			a.cursorText("right-click: repair", mouse, selectColor)
-		} else if h.Owner == localPlayer && assistable(h, a.catalog) {
+		} else if allied(h.Owner, localPlayer) && assistable(h, a.catalog) {
 			a.cursorText("right-click: assist", mouse, selectColor)
 		}
 	}
@@ -726,8 +726,10 @@ func (a *App) drawSelectionOverlay() {
 					t = transportHint(a.input.sel, a.curr.Units, a.catalog, nil, a.hover.planet.body)
 				}
 			}
-		} else if h := a.units[a.hoverUnit].state; m == modeNone && h.Owner == localPlayer && a.catalog[h.Def].Teleporter {
+		} else if h := a.units[a.hoverUnit].state; m == modeNone && allied(h.Owner, localPlayer) && a.catalog[h.Def].Teleporter {
 			t = gateHint(a.input.sel, a.curr.Units, a.catalog, &h)
+		} else if m == modeMove && len(enemyGateCommands(localPlayer, a.input.sel, a.curr.Units, a.catalog, &h, false)) > 0 {
+			t = "click: go through the enemy's teleporter"
 		} else if m == modeNone && h.Owner == localPlayer {
 			t = transportHint(a.input.sel, a.curr.Units, a.catalog, &h, h.Body)
 		}

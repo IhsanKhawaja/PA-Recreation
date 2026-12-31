@@ -2411,6 +2411,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** the same, as players there have measured it. Whether its circle takes standing things as well I couldn't find out.
 - **What went wrong:** the client warned that the own plant was "under attack" while the own builder took it apart.
 - **Pictures:** `docs/screenshots/take-apart.jpg` (`-demo-stage take-apart`)
+
+## 2026-12-31 14:00 — Allies help each other, and teleporters serve everybody
+- **Session/branch:** sim/help-allies (cloud thread)
+- **What was built:** Builders heal an ally's units and buildings, help with its sites and factories, and follow its units, with the same clicks as for own ones. Whose builder it is pays for the work; what is made is the ally's. Land units walk through an ally's teleporters with a right click and find the way over them to another planet by themselves. An enemy's open teleporter takes them too: Q (move) and a click on it, for a right click attacks it.
+- **Titans:** all of it is so there. Builders on patrol and units that heal by themselves still look after own things only.
+- **Not known:** how it feels with two people on a team.
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
 ## 2026-12-31 13:00 — Extractors on all the metal in a circle
 - **Session/branch:** client/area-extractors (cloud thread)
 - **What was built:** With an extractor picked, a drag draws a circle around the press, and letting go orders one on every free metal spot inside, the nearest to the builder first. Past the planet's edge it is every spot of the planet, up to 100. Spots with something on them, under water or already in the queue are left out. Until now a drag took only the spots along a line.

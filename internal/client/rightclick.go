@@ -83,6 +83,8 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 // With only factories selected another own factory, unfinished building or unit under
 // the cursor is whom their new units stay with and help.
 //
+// An ally's things are healed, helped, followed and walked through like own ones.
+//
 // appendIt (shift) queues the order instead of replacing.
 func rightClickCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, tgt rightClickTarget, attackMode, appendIt bool) (rcKind, []protocol.Command) {
 	if len(sel) == 0 {
@@ -98,7 +100,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		r := selectionRoles(sel, units, catalog)
 		builders := slices.DeleteFunc(slices.Clone(r.builders), func(id protocol.EntityID) bool { return id == h.ID })
 		heal := heals(h, catalog)
-		if h.Owner == player && len(builders) > 0 && (heal || assistable(*h, catalog)) {
+		if len(builders) > 0 && (heal || assistable(*h, catalog)) {
 			kind, cmds := rcAssist, []protocol.Command{{Player: player, Kind: protocol.CmdAssist, Units: builders, Target: h.ID, Append: appendIt}}
 			if heal {
 				kind, cmds = rcRepair, repairStructure(player, builders, h, catalog, appendIt)
@@ -114,7 +116,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 		if cmds := loadCommands(player, sel, units, catalog, h, appendIt); h.Owner == player && len(cmds) > 0 {
 			return rcLoad, cmds
 		}
-		if h.Owner == player && catalog[h.Def].Teleporter {
+		if catalog[h.Def].Teleporter {
 			if kind, cmds := gateCommands(player, sel, units, catalog, h, tgt, appendIt); kind != rcNone {
 				return kind, cmds
 			}
@@ -131,7 +133,7 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 				return rcRallyWith, []protocol.Command{{Player: player, Kind: protocol.CmdSetRally, Units: facs, Target: h.ID, Append: appendIt}}
 			}
 		}
-		if h.Owner == player && catalog[h.Def].Kind == protocol.DefUnit {
+		if catalog[h.Def].Kind == protocol.DefUnit {
 			if fs := followers(sel, units, catalog, *h); len(fs) > 0 {
 				return rcFollow, []protocol.Command{{Player: player, Kind: protocol.CmdFollow, Units: fs, Target: h.ID, Append: appendIt}}
 			}

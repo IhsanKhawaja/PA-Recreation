@@ -433,6 +433,9 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   - *Rally points (T10):* a factory with `Rally` set gives each mobile unit it spawns an `OrderMove` there
     (`Group` = `rallyGroup` 9, so units arriving one by one at a crowded point stop early instead of shoving).
     `Rally` is hashed and exported as `UnitState.Rally`.
+  - *Helping allies:* `startAssist`, `hurt`, `followAssist` and `CmdFollow` take whatever `World.allied` says is on the same side; a `BuildJob`'s
+    `Owner` is the builder's, who pays. Teleporters carry whoever has an `OrderTeleport` into them; `reach` finds ways over the own side's only.
+    `UnitState.Link` goes to allies as well.
   - *Taking apart (`takeapart.go`):* `CmdReclaim` with the ID of a standing unit as `Target` drains its health for `WreckShare` of its cost, own
     or an enemy's. `Unit.taken` marks the last of it, so that it leaves no wreck and doesn't explode.
   - *Standing orders (`stops.go`):* `CmdSetRally` with `Append` gives a factory another stop, up to 50 (`Unit.stops`): a move, with
