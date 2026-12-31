@@ -24,7 +24,7 @@ const (
 	arrangeSamples = 256 // places looked at
 	arrangeTries   = 48
 
-	mateW     = 0.5    // the mean angle between allies: a team moves closer together unless an enemy comes half as much closer
+	mateW     = 1.0    // the mean angle between allies: a team moves closer together unless an enemy comes as much closer
 	unfairW   = 0.05   // a difference of one in the scores of the starts (startScore: one or two metal spots): 25 units on the usual planet
 	poorW     = 0.01   // ... and one more or less for the poorest of them
 	tooUnfair = 30.0   // for each that the difference is more than spawnMaxDiff: worth more than any distance

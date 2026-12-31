@@ -358,13 +358,13 @@ func (a *App) drawCountdown() {
 	left := (float64(l.TicksLeft) + 1 - a.acc*float64(a.cfg.TickRate)) / float64(a.cfg.TickRate)
 	n := int(math.Ceil(left - 1e-9))
 	since := float64(n) - left // since this number came up
-	size := int32(150 * (1 + 0.35*math.Exp(-9*since)))
+	size := int32(110 * (1 + 0.35*math.Exp(-9*since)))
 	col := rl.White
 	if n <= 3 {
 		col = visorWarn
 	}
 	col.A = uint8(255 * (1 - 0.55*smoothstep(0.6, 1, since)))
-	s, x, y := fmt.Sprint(max(n, 1)), int32(winW()/2), int32(winH()*0.2)
+	s, x, y := fmt.Sprint(max(n, 1)), int32(winW()/2), int32(winH()*0.15)
 	shadowText(faceBold, s, x-faceWidth(faceBold, s, size)/2, y-size/2, size, col)
 }
 
