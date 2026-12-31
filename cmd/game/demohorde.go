@@ -19,7 +19,7 @@ import (
 // The horde speed test (docs/measure/MEASURE.md): two armies of the size the
 // game is meant for, marching and fighting, timed frame by frame.
 var (
-	hordeKind   = flag.String("horde", "", "speed test: stage a battle between two huge armies, 'tiny' (500 small units a side), 'large' (100 a side) or 'titans' (1,000 titan-size units in all)")
+	hordeKind   = flag.String("horde", "", "speed test: stage a battle between two huge armies, 'tiny' (500 small units a side), 'bombs' (3,000 Firecrackers a side, blowing up), 'large' (100 a side) or 'titans' (1,000 titan-size units in all)")
 	hordeSide   = flag.Int("horde-n", 0, "with -horde: units in each army (0 = the kind's own)")
 	hordeOwners = flag.Int("horde-owners", 2, "with -horde: how many players the units belong to, 2 to 8, half of them on each side")
 	hordeCam    = flag.String("horde-cam", "army", "with -horde: 'army' (both armies in view), 'front' (over the front line) 'close' (in the thick of it) or 'film' (from one to the other, for clips)")
@@ -107,7 +107,7 @@ func setupPerf(cfg *client.Config) func() {
 			p.Look, p.Tilt = staged.Center, staged.Along
 			army := math.Min(staged.Angle, 1.25) // far enough for the whole battlefield, over the horizon at most
 			far := math.Max(1.5, math.Cos(army)+math.Sin(army)/math.Tan(20*math.Pi/180))
-			near := map[string][2]float64{"tiny": {1.14, 1.3}, "large": {1.2, 1.35}, "titans": {1.24, 1.6}}[*hordeKind]
+			near := map[string][2]float64{"tiny": {1.14, 1.3}, "bombs": {1.14, 1.3}, "large": {1.2, 1.35}, "titans": {1.24, 1.6}}[*hordeKind]
 			switch *hordeCam {
 			case "close":
 				p.Dist = near[0]
