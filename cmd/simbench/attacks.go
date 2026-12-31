@@ -60,6 +60,15 @@ func fighter(u *sim.Unit) bool {
 	return u.Def.Kind == protocol.DefUnit && u.Def.Weapon.Range > 0 && u.Def.ID != defs.Commander && u.Built >= 1
 }
 
+// enemies reports whether a and b are on different sides.
+func enemies(w *sim.World, a, b protocol.PlayerID) bool {
+	if a == 0 || b == 0 || a == b {
+		return false
+	}
+	t := w.Players[a-1].Team
+	return t == 0 || t != w.Players[b-1].Team
+}
+
 // check looks at the world once.
 func (m *matchTracker) check(w *sim.World) {
 	n := len(w.Players)
@@ -85,16 +94,16 @@ func (m *matchTracker) check(w *sim.World) {
 		if u.Layer == protocol.LayerLand {
 			alive = append(alive, companion{id: u.ID, owner: u.Owner, pos: u.Pos})
 		}
-	enemies:
+	bases:
 		for o := range targets {
-			if o == int(u.Owner)-1 {
+			if !enemies(w, u.Owner, protocol.PlayerID(o+1)) {
 				continue
 			}
 			for _, p := range targets[o] {
 				if p.Sub(u.Pos).Len() <= attackNear {
 					now[u.Owner-1].units++
 					now[u.Owner-1].metal += u.Def.Cost.Metal
-					break enemies
+					break bases
 				}
 			}
 		}

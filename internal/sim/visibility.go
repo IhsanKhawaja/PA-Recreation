@@ -29,10 +29,14 @@ import (
 // bodyVision is the visibility of every team on one body.
 type bodyVision struct {
 	body protocol.BodyID
-	st   *vision.Stamper
-	seen [][]uint64     // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never
-	eyes [][]vision.Eye // per player: updateVision's scratch
+	st   []*vision.Stamper // per player, made when first needed: the teams' grids are worked out side by side
+	seen [][]uint64        // per player (index ID-1), per cell: 1 + tick last in vision, 0 = never
+	eyes [][]vision.Eye    // per player: updateVision's scratch
 }
+
+// look is one team's sight on one body to work out: w.vis[vis], for the team
+// whose first player has the index team.
+type look struct{ vis, team int }
 
 // initVision builds the (empty) grids. Called once from New, after the bodies exist.
 func (w *World) initVision() {
@@ -41,8 +45,9 @@ func (w *World) initVision() {
 			continue
 		}
 		t := b.Terrain
-		bv := bodyVision{body: b.ID, st: vision.NewStamper(t.Cells, t.Neighbors, t.Radius)}
+		bv := bodyVision{body: b.ID}
 		for range w.Players {
+			bv.st = append(bv.st, nil)
 			bv.seen = append(bv.seen, make([]uint64, len(t.Cells)))
 			bv.eyes = append(bv.eyes, nil)
 		}
@@ -78,25 +83,32 @@ func (w *World) updateVision() {
 		lead := int(w.lead(u.Owner)) - 1 // who looks for the whole team
 		bv.eyes[lead] = append(bv.eyes[lead], vision.Eye{Cell: u.Cell, Dir: u.Pos.Norm(), R: u.Def.Vision()})
 	}
+	w.looks = w.looks[:0]
 	for i := range w.vis {
-		bv := &w.vis[i]
-		for team, eyes := range bv.eyes {
-			if len(eyes) == 0 {
-				continue
+		for team, eyes := range w.vis[i].eyes {
+			if len(eyes) > 0 {
+				w.looks = append(w.looks, look{i, team})
 			}
-			cells := bv.st.Union(eyes)
-			for p := range bv.seen {
-				if !w.allied(protocol.PlayerID(team+1), protocol.PlayerID(p+1)) {
-					continue
-				}
-				seen := bv.seen[p]
-				for _, c := range cells {
-					seen[c] = mark
-				}
-			}
-			bv.eyes[team] = eyes[:0]
 		}
 	}
+	parallel(len(w.looks), func(k int) { // a look only writes the grids of its own team
+		bv, team := &w.vis[w.looks[k].vis], w.looks[k].team
+		if bv.st[team] == nil {
+			t := w.anyBody(bv.body).Terrain
+			bv.st[team] = vision.NewStamper(t.Cells, t.Neighbors, t.Radius)
+		}
+		cells := bv.st[team].Union(bv.eyes[team])
+		for p := range bv.seen {
+			if !w.allied(protocol.PlayerID(team+1), protocol.PlayerID(p+1)) {
+				continue
+			}
+			seen := bv.seen[p]
+			for _, c := range cells {
+				seen[c] = mark
+			}
+		}
+		bv.eyes[team] = bv.eyes[team][:0]
+	})
 	w.updateGhosts()     // ghosts.go (G8): needs the fresh grids
 	w.updateWreckSight() // wreck.go (R6): the same
 }

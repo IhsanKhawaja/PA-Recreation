@@ -24,6 +24,7 @@ type Kind struct {
 	Spacing float64 // world units between neighbors
 	Gap     float64 // between the two front lines at the start
 	Water   float64 // share of the planet that is sea; 0 = the game's normal
+	Owners  int     // how many players the units belong to, half of them on each side; 0 = 2
 	units   []*defs.Def
 }
 
@@ -90,6 +91,12 @@ func (k Kind) Adjust(cfg *sim.Config) {
 	if k.Water > 0 {
 		cfg.WaterFraction = k.Water
 	}
+	if k.Owners > 2 {
+		cfg.Players, cfg.Teams = k.Owners, nil
+		for i := range k.Owners {
+			cfg.Teams = append(cfg.Teams, uint8(1+i%2))
+		}
+	}
 }
 
 const (
@@ -99,8 +106,9 @@ const (
 
 // army is one side.
 type army struct {
-	player protocol.PlayerID
-	slots  []mathx.Vec3 // where its units start, front line first
+	player protocol.PlayerID   // who commands it
+	owners []protocol.PlayerID // whose its units are, in turn: player first
+	slots  []mathx.Vec3        // where its units start, front line first
 	ids    []protocol.EntityID
 	goals  [3]mathx.Vec3 // attack-move targets on the other side, in turn
 	next   int           // slot of the next fresh unit, from the back
@@ -144,6 +152,11 @@ func Stage(w *sim.World, k Kind, side int) (*Battle, error) {
 	}
 	side2 := b.Center.Cross(b.Along)
 	b.armies[0].player, b.armies[1].player = w.Players[0].ID, w.Players[1].ID
+	for i, p := range w.Players {
+		if ar := &b.armies[i%2]; i < max(2, k.Owners) {
+			ar.owners = append(ar.owners, p.ID)
+		}
+	}
 
 	// Spots an even distance apart, from the middle outward (a golden-angle
 	// spiral), each going to the army whose half it is in.
@@ -198,8 +211,8 @@ func Stage(w *sim.World, k Kind, side int) (*Battle, error) {
 
 func (b *Battle) spawn(ar *army, dir, face mathx.Vec3) *sim.Unit {
 	d := b.Kind.units[ar.made%len(b.Kind.units)]
+	u := b.World.SpawnUnit(d, ar.owners[ar.made/len(b.Kind.units)%len(ar.owners)], 1, dir)
 	ar.made++
-	u := b.World.SpawnUnit(d, ar.player, 1, dir)
 	u.Forward = face.ProjectOnPlane(dir).Norm()
 	ar.ids = append(ar.ids, u.ID)
 	return u
@@ -229,11 +242,31 @@ func (b *Battle) Step(cmds []protocol.Command) {
 			order.Units = fresh
 		}
 		if len(order.Units) > 0 {
-			b.cmds = append(b.cmds, order)
+			b.order(ar, order)
 		}
 	}
 	b.tick++
 	b.World.Step(b.cmds)
+}
+
+// order has every owner in ar give c to its own units.
+func (b *Battle) order(ar *army, c protocol.Command) {
+	if len(ar.owners) == 1 {
+		b.cmds = append(b.cmds, c)
+		return
+	}
+	all := c.Units
+	for _, p := range ar.owners {
+		c.Player, c.Units = p, nil
+		for _, id := range all {
+			if b.World.Unit(id).Owner == p {
+				c.Units = append(c.Units, id)
+			}
+		}
+		if len(c.Units) > 0 {
+			b.cmds = append(b.cmds, c)
+		}
+	}
 }
 
 // openGround is the direction of the middle of the largest stretch of
