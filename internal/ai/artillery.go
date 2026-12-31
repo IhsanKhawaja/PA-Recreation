@@ -18,7 +18,6 @@ import (
 const (
 	creepSpots    = 5         // extractors before the first gun
 	creepIncome   = 42.0      // and metal per second to spend
-	creepMore     = 4.0       // more for each gun that stands
 	creepArmy     = 2500.0    // metal of the army that is enough while a gun is being built
 	creepArmyMore = 300.0     // ... and more by the minute
 	creepHands    = 3         // builders on a site at once
@@ -27,20 +26,20 @@ const (
 	gunnerOrbit   = 18 * 1200 // ... and no satellites
 	gunnerSky     = 4         // turrets against satellites, at most
 	gunnerSiege   = 110.0     // metal per second to spend before the first Siege Cannon
-	handStep      = 25.0
-	gunnerPower   = 900.0 // energy per second beside what everybody plans for: the crew's
-	creepStep     = 215.0 // the next gun is at most this far from the last, which covers it
-	creepLeast    = 40.0  // ... and this much closer to the enemy, or it goes beside it
-	creepWay      = 1.6   // times as long as it reaches is the most that a builder walks further for a step
-	campBehind    = 45.0  // the army waits this far behind the foremost gun
-	campFar       = 400.0 // ... but no farther from the base than this
-	campNear      = 110.0 // ... or this close to there
-	easyGuns      = 3     // an easy one has no more guns than this as long as it is a simple one (level.go)
-	creepPile     = 5     // guns this many side by side where it can't go on
-	creepPileFar  = 90.0  // which means this close together
-	creepTower    = 120.0 // each gun has a Laser Tower this close
-	creepOff      = 165.0 // no gun is built closer than this to a building of the enemy's, or to where they started
-	creepQuiet    = 700.0 // before the first attack time no gun stands this close to an enemy's start
+	handStep      = 25.0      // metal per second to spend for each of those
+	gunnerPower   = 900.0     // energy per second beside what everybody plans for: the crew's
+	creepStep     = 215.0     // the next gun is at most this far from the last, which covers it
+	creepLeast    = 40.0      // ... and this much closer to the enemy, or it goes beside it
+	creepWay      = 1.6       // times as long as it reaches is the most that a builder walks further for a step
+	campBehind    = 45.0      // the army waits this far behind the foremost gun
+	campFar       = 400.0     // ... but no farther from the base than this
+	campNear      = 110.0     // ... or this close to there
+	easyGuns      = 3         // an easy one has no more guns than this as long as it is a simple one (level.go)
+	creepPile     = 5         // guns this many side by side where it can't go on
+	creepPileFar  = 90.0      // which means this close together
+	creepTower    = 120.0     // each gun has a Laser Tower this close
+	creepOff      = 165.0     // no gun is built closer than this to a building of the enemy's, or to where they started
+	creepQuiet    = 700.0     // before the first attack time no gun stands this close to an enemy's start
 )
 
 func artilleryHabits() habits {
