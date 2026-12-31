@@ -69,6 +69,11 @@ const (
 	// the planet only slides past; toward grabRoll it also rolls, as a ball does
 	// that is pulled at its rim. Without that it would spin there.
 	grabNoRoll, grabRoll = 0.65, 0.35
+	// zoomTurn is how far zooming in turns the planet at most, radians a notch: what is
+	// at its rim comes in a little later than it should instead of whipping around.
+	zoomTurn = 0.3
+	// zoomNear: while the height halves, the way to that spot shrinks by a sixth at least.
+	zoomNear = 0.25
 	// grabFlat is the least steepness that sideways speeds are divided by when
 	// the cursor drags the sky.
 	grabFlat = 0.25
@@ -82,13 +87,7 @@ const (
 // of the screen, until it is over ground again.
 func (g *planetGrab) pullPlanet(c *OrbitCamera, p, moved screenPt, w, h float64, lift func() float64, pick func(eye, dir mathx.Vec3) (mathx.Vec3, bool)) {
 	most := grabReach * c.altitude(c.Radius) / math.Cos(c.EffectiveTilt())
-	view := func(lift float64) lens {
-		cam := c.Camera3D()
-		cam.Position, cam.Target = rl.Vector3Subtract(cam.Position, c.Target), rl.Vector3Subtract(cam.Target, c.Target)
-		l := lensOf(cam, w, h)
-		l.eye = l.eye.Add(l.eye.Norm().Scale(lift))
-		return l
-	}
+	view := func(lift float64) lens { return c.lensOver(lift, w, h) }
 	if !g.on {
 		by := lift()
 		l := view(by)
@@ -106,15 +105,33 @@ func (g *planetGrab) pullPlanet(c *OrbitCamera, p, moved screenPt, w, h float64,
 	// Turning the camera moves the spot under the cursor by the same turn. The
 	// other rounds are for the heading, which depends on where the camera ends up,
 	// and for what float32 leaves over.
+	if !g.hold(c, p, most, view) {
+		g.on = false
+		g.push(c, moved, view(g.lift).px)
+		return
+	}
+	// A hill lifts the camera, or lets it down again: that moves the view over the
+	// ground by itself. Making up for it would take leaps, so hold on to what is
+	// under the cursor then.
+	if by := lift(); math.Abs(by-g.lift) > 1e-4 {
+		g.lift = by
+		l := view(by)
+		if g.at, _, g.on = onBall(l.eye, l.ray(p), g.r); !g.on {
+			*g = planetGrab{}
+		}
+	}
+}
+
+// hold turns c until the held spot is under p again. It fails where a pixel there
+// is more than most of ground.
+func (g *planetGrab) hold(c *OrbitCamera, p screenPt, most float64, view func(lift float64) lens) bool {
 	c.head.begin(c)
 	free := false
 	for range 4 {
 		l := view(g.lift)
 		q, reach, ok := onBall(l.eye, l.ray(p), g.r)
 		if !ok || reach > most {
-			g.on = false
-			g.push(c, moved, l.px)
-			return
+			return false
 		}
 		turn := mathx.Vec3{}
 		if axis := q.Cross(g.at); axis.Len() >= 1e-7 {
@@ -135,15 +152,50 @@ func (g *planetGrab) pullPlanet(c *OrbitCamera, p, moved screenPt, w, h float64,
 		c.Rotate(vec(turn.Norm()), turn.Len())
 	}
 	c.head.end(c, free)
-	// A hill lifts the camera, or lets it down again: that moves the view over the
-	// ground by itself. Making up for it would take leaps, so hold on to what is
-	// under the cursor then.
-	if by := lift(); math.Abs(by-g.lift) > 1e-4 {
-		g.lift = by
-		l := view(by)
-		if g.at, _, g.on = onBall(l.eye, l.ray(p), g.r); !g.on {
-			*g = planetGrab{}
+	return true
+}
+
+// lensOver is the lens of c over its planet, lifted off the ground by lift, with the
+// planet's center at the origin.
+func (c *OrbitCamera) lensOver(lift, w, h float64) lens {
+	cam := c.Camera3D()
+	cam.Position, cam.Target = rl.Vector3Subtract(cam.Position, c.Target), rl.Vector3Subtract(cam.Target, c.Target)
+	l := lensOf(cam, w, h)
+	l.eye = l.eye.Add(l.eye.Norm().Scale(lift))
+	return l
+}
+
+// zoomIn brings c wheel notches closer with the cursor at p, and what was under the
+// cursor when that began stays under it. While the view tilts on the way down, that
+// alone would take the camera away again from what is above the middle, so it also
+// gets nearer to the spot by some of what it loses in height (zoomNear). Beside
+// the planet there is nothing to hold, and it goes straight down, as in Titans.
+func (g *planetGrab) zoomIn(c *OrbitCamera, wheel float64, p screenPt, w, h float64, lift func() float64, pick func(eye, dir mathx.Vec3) (mathx.Vec3, bool)) {
+	if !g.on {
+		by := lift()
+		l := c.lensOver(by, w, h)
+		at, ok := pick(l.eye, l.ray(p))
+		*g = planetGrab{on: ok, at: at.Norm(), r: at.Len(), lift: by}
+	}
+	high := c.Dist - c.Radius
+	c.zoomBy(wheel, c.Radius)
+	low := c.Dist - c.Radius
+	if !g.on || low >= high {
+		return
+	}
+	far := mvec(c.Dir).AngleTo(g.at)
+	most := far * math.Pow(low/high, zoomNear)
+	g.lift = lift()
+	by := far - most
+	try := *c
+	if g.hold(&try, p, math.Inf(1), func(by float64) lens { return try.lensOver(by, w, h) }) && mvec(try.Dir).AngleTo(g.at) <= most {
+		if by = mvec(c.Dir).AngleTo(mvec(try.Dir)); by <= zoomTurn*wheel {
+			*c = try
+			return
 		}
+	}
+	if axis := mvec(c.Dir).Cross(g.at); axis.Len() > 1e-7 {
+		c.steady(func() { c.Rotate(vec(axis.Norm()), math.Min(by, zoomTurn*wheel)) })
 	}
 }
 
@@ -155,17 +207,30 @@ func (g *planetGrab) push(c *OrbitCamera, moved screenPt, px float64) {
 
 // middleDrag runs the middle button for one frame, after the wheel, so that the
 // ground stays under the cursor while zooming too. read is false while a menu is open.
-func (a *App) middleDrag(alpha float64, read bool) {
-	if !read || !rl.IsMouseButtonDown(rl.MouseButtonMiddle) {
+// With Alt it turns the view about its middle instead, as in Titans.
+func (a *App) middleDrag(frame, alpha float64, read, turn bool) {
+	if !read || !middleDown() {
 		a.pull, a.slide = planetGrab{}, 0
+		if a.glide.held {
+			a.glide.release()
+		}
 		return
 	}
-	d := rl.GetMouseDelta()
+	if !a.glide.held {
+		a.glide.grab()
+	}
+	d := mouseMoved()
 	p, moved := mousePt(), screenPt{float64(d.X), float64(d.Y)}
-	if rl.IsMouseButtonPressed(rl.MouseButtonMiddle) {
+	if middlePressed() {
 		moved = screenPt{}
 	}
 	w, h := float64(rl.GetScreenWidth()), float64(rl.GetScreenHeight())
+	if turn {
+		c := a.viewCam()
+		c.Rotate(c.Dir, moved.X*rollDrag)
+		a.pull, a.slide, a.glide.x, a.glide.y = planetGrab{}, 0, 0, 0
+		return
+	}
 	if a.sys.on {
 		a.pull = planetGrab{}
 		l := lensOf(a.sys.cam.Camera3D(), w, h)
@@ -176,18 +241,25 @@ func (a *App) middleDrag(alpha float64, read bool) {
 		return
 	}
 	a.slide = 0
-	lift := func() float64 {
-		c := a.cam.Camera3D()
-		return float64(rl.Vector3Distance(a.overGround(c).Position, c.Position))
+	was := a.cam
+	a.pull.pullPlanet(&a.cam, p, moved, w, h, a.camLifted, a.pickGround)
+	a.glide.pulled(&was, &a.cam, a.cam.Radius, frame)
+}
+
+// camLifted is how far the ground lifts the planet camera (camground.go).
+func (a *App) camLifted() float64 {
+	c := a.cam.Camera3D()
+	return float64(rl.Vector3Distance(a.overGround(c).Position, c.Position))
+}
+
+// pickGround is the ground of the planet in view under a ray, all relative to its center.
+func (a *App) pickGround(eye, dir mathx.Vec3) (mathx.Vec3, bool) {
+	pm := a.meshOf(a.focus)
+	if pm == nil {
+		return mathx.Vec3{}, false
 	}
-	a.pull.pullPlanet(&a.cam, p, moved, w, h, lift, func(eye, dir mathx.Vec3) (mathx.Vec3, bool) {
-		pm := a.meshOf(a.focus)
-		if pm == nil {
-			return mathx.Vec3{}, false
-		}
-		at, _, ok := pm.pick(eye, dir, mathx.Vec3{})
-		return at, ok
-	})
+	at, _, ok := pm.pick(eye, dir, mathx.Vec3{})
+	return at, ok
 }
 
 // slideDepth is how far ahead of the camera the thing under the cursor is: a
