@@ -19,6 +19,7 @@ const (
 	rcAttack             // attack the hovered enemy
 	rcAssist             // builders help build the hovered own structure (unfinished, or a factory's queue)
 	rcRally              // only factories selected: set their rally point at the ground point
+	rcRallyWith          // only factories selected, clicking an own unit or building: new units stay with it and help
 	rcRallyClear         // only factories selected, clicking one of them: clear their rally points
 	rcFollow             // mobile units follow the hovered own mobile unit (G5)
 	rcRepair             // builders heal the hovered own building (repair.go)
@@ -75,10 +76,14 @@ func assistable(u protocol.UnitState, catalog map[protocol.DefID]protocol.DefInf
 //   - on the ground with loaded transports selected: they set their loads down
 //     there (unloadCommands);
 //   - on the ground with only factories (no mobile units) selected: set
-//     their rally point there;
+//     their rally point there (attack-move: their units fight their way there), and
+//     with shift behind what they already pass on to their units (sim/stops.go);
 //   - on the ground otherwise: move (or attack-move) there.
 //
-// appendIt (shift) queues the order instead of replacing (rally ignores it).
+// With only factories selected another own factory, unfinished building or unit under
+// the cursor is whom their new units stay with and help.
+//
+// appendIt (shift) queues the order instead of replacing.
 func rightClickCommands(player protocol.PlayerID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo, tgt rightClickTarget, attackMode, appendIt bool) (rcKind, []protocol.Command) {
 	if len(sel) == 0 {
 		return rcNone, nil
@@ -121,6 +126,11 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 				return rcRallyClear, cmds
 			}
 		}
+		if h.Owner == player && len(mobileUnits(sel, units, catalog, nil)) == 0 && (catalog[h.Def].Kind == protocol.DefUnit || assistable(*h, catalog)) {
+			if facs := factoriesOn(h.Body, sel, units, catalog); len(facs) > 0 {
+				return rcRallyWith, []protocol.Command{{Player: player, Kind: protocol.CmdSetRally, Units: facs, Target: h.ID, Append: appendIt}}
+			}
+		}
 		if h.Owner == player && catalog[h.Def].Kind == protocol.DefUnit {
 			if fs := followers(sel, units, catalog, *h); len(fs) > 0 {
 				return rcFollow, []protocol.Command{{Player: player, Kind: protocol.CmdFollow, Units: fs, Target: h.ID, Append: appendIt}}
@@ -150,9 +160,13 @@ func rightClickCommands(player protocol.PlayerID, sel selection, units []protoco
 			return rcUnload, cmds
 		}
 	}
-	if !attackMode && len(mobileUnits(sel, units, catalog, nil)) == 0 {
+	if len(mobileUnits(sel, units, catalog, nil)) == 0 {
 		if facs := factoriesIn(sel, units, catalog); len(facs) > 0 {
-			return rcRally, []protocol.Command{rallyCommand(player, facs, tgt.body, tgt.pos)}
+			c := rallyCommand(player, facs, tgt.body, tgt.pos)
+			if c.Append = appendIt; attackMode {
+				c.Count = 1
+			}
+			return rcRally, []protocol.Command{c}
 		}
 		return rcNone, nil // only structures that can't do anything there
 	}
@@ -217,6 +231,17 @@ func factoriesIn(sel selection, units []protocol.UnitState, catalog map[protocol
 	var out []protocol.EntityID
 	forSelected(sel, units, func(u *protocol.UnitState) {
 		if info := catalog[u.Def]; info.Kind == protocol.DefStructure && len(info.Builds) > 0 {
+			out = append(out, u.ID)
+		}
+	})
+	return out
+}
+
+// factoriesOn is those of them on body.
+func factoriesOn(body protocol.BodyID, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) []protocol.EntityID {
+	var out []protocol.EntityID
+	forSelected(factoriesIn(sel, units, catalog), units, func(u *protocol.UnitState) {
+		if u.Body == body && catalog[u.Def].Holds == 0 && catalog[u.Def].Magazine == 0 {
 			out = append(out, u.ID)
 		}
 	})

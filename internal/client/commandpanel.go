@@ -56,6 +56,8 @@ var commandButtons = []cmdButton{
 	{label: "Hold position", pic: picStand, act: ActHold, kind: actHold},                          // the same
 }
 
+const rallyAttackLabel = "Rally: attack"
+
 const clearLabel = "Clear the queue" // Stop, for factories
 
 // Patrol radii, planet units along the surface.
@@ -80,13 +82,16 @@ func orderTip(b cmdButton) string {
 	switch b.kind {
 	case actMove:
 		if b.label == "Rally point" {
-			return "Finished units go there."
+			return "Finished units go there. With Shift: then there."
 		}
 		return "Go there without stopping to fight."
 	case actAttackMove:
+		if b.label == rallyAttackLabel {
+			return "Finished units fight their way there. With Shift: after the rest."
+		}
 		return "Fight everything on the way there. Drag to clear a circle."
 	case actPatrol:
-		return "Go around a circle and fight what comes. Press and drag it."
+		return "Go around a circle and fight what comes. Press and drag it. With Shift: a route."
 	case actReclaim:
 		return "Turn wreckage into metal. Drag a circle for all of it there."
 	case actRepair:
@@ -125,6 +130,9 @@ func buttonsFor(sel selection, units []protocol.UnitState, catalog map[protocol.
 	})
 	if len(out) > 0 && out[0].mode == modeMove && len(mobileUnits(sel, units, catalog, nil)) == 0 {
 		out[0].label, out[0].pic = "Rally point", picRally
+		if len(out) > 1 && out[1].mode == modeAttack {
+			out[1].label = rallyAttackLabel
+		}
 	}
 	if i := slices.IndexFunc(out, func(b cmdButton) bool { return b.kind == actHold }); i >= 0 {
 		out[i].on = true // while all of them do
@@ -185,9 +193,9 @@ func repeatCommand(player protocol.PlayerID, sel selection, units []protocol.Uni
 // Its button is there and its hotkey works only then.
 func canArm(mode orderMode, sel selection, units []protocol.UnitState, catalog map[protocol.DefID]protocol.DefInfo) bool {
 	switch mode {
-	case modeAttack, modeNone: // to stop, something has to move
+	case modeNone: // to stop, something has to move
 		return len(mobileUnits(sel, units, catalog, nil)) > 0
-	case modeMove, modePatrol: // a move sets a factory's rally point
+	case modeMove, modeAttack, modePatrol: // a factory passes them on to its units
 		return len(patrollers(sel, units, catalog)) > 0
 	case modeReclaim, modeRepair:
 		return len(reclaimers(sel, units, catalog)) > 0
@@ -320,6 +328,8 @@ func (a *App) armed(m orderMode) orderMode {
 	}
 	return modeNone
 }
+
+const wholeHint = "the whole planet"
 
 // modeHint is the cursor text for an armed order mode ("" for none).
 func modeHint(m orderMode) string {

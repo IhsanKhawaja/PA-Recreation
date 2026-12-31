@@ -187,8 +187,8 @@ func TestPatrolCommand(t *testing.T) {
 	if _, ok := patrolCommand(1, selection{3}, units, cat, 1, pos, 0, false); ok {
 		t.Error("zero radius")
 	}
-	if b := buttonsFor(selection{4}, units, cat); len(b) != 4 || b[0].label != "Rally point" || b[1].mode != modePatrol || b[2].kind != actFire || b[3].kind != actRepeat {
-		t.Errorf("a factory sends its units to a point or on patrol, tells them when to fire and repeats, got %v", b)
+	if b := buttonsFor(selection{4}, units, cat); len(b) != 5 || b[0].label != "Rally point" || b[1].label != rallyAttackLabel || b[2].mode != modePatrol || b[3].kind != actFire || b[4].kind != actRepeat {
+		t.Errorf("a factory sends its units to a point, to attack or on patrol, tells them when to fire and repeats, got %v", b)
 	}
 	if b := buttonsFor(selection{6}, units, cat); len(b) != 0 {
 		t.Errorf("a plant takes no orders, got %v", b)
@@ -199,7 +199,7 @@ func TestPatrolCommand(t *testing.T) {
 		sel selection
 		m   orderMode
 		on  bool
-	}{{selection{3, 4}, modeAttack, true}, {selection{4}, modeAttack, false}, {selection{4}, modeMove, true}, {nil, modeMove, false}} {
+	}{{selection{3, 4}, modeAttack, true}, {selection{4}, modeAttack, true}, {selection{4}, modeMove, true}, {selection{6}, modeAttack, false}, {nil, modeMove, false}} {
 		if a.input.sel = c.sel; (a.armed(c.m) == c.m) != c.on {
 			t.Errorf("mode %d with %v selected: want armed %v", c.m, c.sel, c.on)
 		}
