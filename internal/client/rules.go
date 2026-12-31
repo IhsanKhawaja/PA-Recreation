@@ -1,0 +1,131 @@
+package client
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+)
+
+// The two rules that a match can add (sim/rules.go), both from the lobby of Titans, and
+// what the players see of them. GameSetup.Rules is an index into matchRules; 0, the
+// usual match, is what the matches saved before there were any have.
+
+// matchRule is one choice.
+type matchRule struct {
+	name   string
+	says   string // what it does
+	bounty bool
+	sudden bool
+}
+
+var matchRules = []matchRule{
+	{"Normal", "A player is out when their commander dies.", false, false},
+	{"Bounty", "Whoever destroys an enemy commander makes 25% more metal and energy from then on.", true, false},
+	{"Sudden death", "When one commander of a team dies, the whole team is out.", false, true},
+	{"Bounty and sudden death", "A team is out with its first commander, and whoever destroys one makes 25% more.", true, true},
+}
+
+// bountyShare is what a commander is worth: what Titans' lobby begins with.
+const bountyShare = 0.25
+
+// RuleValues are the match's rules for sim.Config: Bounty and SuddenDeath.
+func (st GameSetup) RuleValues() (bounty float64, sudden bool) {
+	r := matchRules[st.Rules]
+	if r.bounty {
+		bounty = bountyShare
+	}
+	return bounty, r.sudden
+}
+
+// rulesHint says what the rule r does with st's teams.
+func (st *GameSetup) rulesHint(r int) string {
+	var on [maxTeams + 1]int
+	shared := false
+	for i, k := range st.Slots {
+		if t := st.Teams[i]; k != SlotEmpty && t != 0 {
+			on[t]++
+			shared = shared || on[t] > 1
+		}
+	}
+	if m := matchRules[r]; m.sudden && !shared {
+		if m.bounty {
+			return matchRules[1].says + " Sudden death needs teams of two or more."
+		}
+		return "Sudden death needs teams of two or more: here it changes nothing."
+	}
+	return matchRules[r].says
+}
+
+// bountyText is a player's bounties beside their name, "" for none.
+func bountyText(b float64) string {
+	if b <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("+%.0f%%", math.Round(b*100))
+}
+
+// bounties raises who has earned one since prev, while the match goes on.
+func bounties(prev, curr *protocol.Snapshot, me protocol.PlayerID, raise func(alertKind, string, protocol.UnitState)) {
+	if curr.GameOver {
+		return
+	}
+	for i, p := range curr.Players {
+		if i >= len(prev.Players) || prev.Players[i].ID != p.ID || p.Bounty <= prev.Players[i].Bounty {
+			continue
+		}
+		who := playerName(p.ID) + " makes"
+		if p.ID == me && playerKinds[me] == "" { // else a computer plays that side
+			who = "you make"
+		}
+		raise(alertBounty, fmt.Sprintf("Bounty: %s %.0f%% more", who, math.Round(p.Bounty*100)), protocol.UnitState{})
+	}
+}
+
+// tookAlong reports whether somebody went out of the match with id's commander, by
+// sudden death.
+func tookAlong(s *protocol.Snapshot, id protocol.PlayerID) bool {
+	for _, p := range s.Players {
+		if p.Fell == id && id != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// suddenEnd is how sudden death took me out of the match, "" if it didn't.
+func suddenEnd(s *protocol.Snapshot, me protocol.PlayerID) string {
+	p, _ := findPlayer(*s, me)
+	switch {
+	case p.Fell != 0:
+		who := strings.Replace(allyName(s, p.Fell, me), "Your ally", "your ally", 1)
+		return "Sudden death: " + who + "'s commander was destroyed"
+	case tookAlong(s, me):
+		return "Sudden death: your commander was destroyed"
+	}
+	return ""
+}
+
+// rulesSay is what the rule under the cursor does, while the reader looks at the list, or "".
+func (u *setupUI) rulesSay(st *GameSetup) string {
+	switch open := u.openDropdown(); {
+	case open == &u.rules:
+		return st.rulesHint(u.rules.Cursor)
+	case open == nil && (u.lobby == nil && u.focus.Cur == suRules || wHot(u.rulesRow)): // in the lobby who is ready matters more
+		return st.rulesHint(st.Rules)
+	}
+	return ""
+}
+
+// sides is how many sides there are in s: teams, and players without one.
+func sides(s *protocol.Snapshot) int {
+	n := 0
+	for i, p := range s.Players {
+		if p.Team == 0 || !slices.ContainsFunc(s.Players[:i], func(q protocol.PlayerState) bool { return q.Team == p.Team }) {
+			n++
+		}
+	}
+	return n
+}

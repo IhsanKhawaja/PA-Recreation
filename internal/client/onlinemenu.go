@@ -489,6 +489,8 @@ func (a *App) drawLobby(sw, sh int32) {
 		a.drawNotice(lay.panel, who+" can't join with another version of the game. You both need the newest one.", designBad, "")
 	} else if hint := u.teamHint(st); hint != "" && host {
 		a.drawNotice(lay.panel, hint, lightDim, "")
+	} else if s := u.rulesSay(st); s != "" {
+		a.drawNotice(lay.panel, s, lightDim, "")
 	} else {
 		a.drawNotice(lay.panel, lobbyHint(l, host), lightDim, "")
 	}

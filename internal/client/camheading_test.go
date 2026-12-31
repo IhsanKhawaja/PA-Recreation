@@ -75,7 +75,7 @@ func TestSteeringKeepsTheHeading(t *testing.T) {
 		for range 60 {
 			if d := mvec(c.Dir); d.AngleTo(mvec(start.Dir)) < 0.6 {
 				for range 6 {
-					c.steer(rnd.IntN(3) == 0, rnd.IntN(3) == 0, rnd.IntN(3) == 0, rnd.IntN(3) == 0, 0.02)
+					c.move(0.02*float64(rnd.IntN(3)-1), 0.02*float64(rnd.IntN(3)-1))
 				}
 			}
 		}
@@ -100,7 +100,7 @@ func TestNoLimitAtThePoles(t *testing.T) {
 		start, top, low := c, 0.0, 0.0
 		for range 360 {
 			before := c.Dir
-			c.steer(false, false, true, false, math.Pi/180)
+			c.move(0, math.Pi/180)
 			if step := float64(rl.Vector3Distance(before, c.Dir)); math.Abs(step-math.Pi/180) > 1e-3 {
 				t.Fatalf("yaw %.1f: a step of %.4f", yaw, step)
 			}
@@ -118,12 +118,12 @@ func TestNoLimitAtThePoles(t *testing.T) {
 // A jump, a reset or a saved spot is a new start.
 func TestHeadingBeginsAnewAfterAJump(t *testing.T) {
 	c := NewOrbitCamera(500)
-	c.steer(true, false, false, false, 0.3)
+	c.move(-0.3, 0)
 	c.SetYawPitch(2, 1)
 	c.Rotate(c.Dir, 1)
 	want := c
-	c.steer(true, false, false, false, 0.01)
-	c.steer(false, true, false, false, 0.01)
+	c.move(-0.01, 0)
+	c.move(0.01, 0)
 	if a := turned(want, c); math.Abs(a) > 0.05 {
 		t.Errorf("turned by %.2f degrees", a)
 	}
@@ -135,10 +135,11 @@ func TestEdgePanIsSlow(t *testing.T) {
 	for _, dist := range []float64{1.12, 1.4, 1.9, 3.2, 5} {
 		c := NewOrbitCamera(500)
 		c.Dist = dist * 500
-		speed := keySpeed * c.altitude(500) / 500
-		start, first := c.Dir, 0.0
+		speed := panRate(c.altitude(500) / 500)
+		start, first, g := c.Dir, 0.0, camGlide{}
+		ctl := camControls{rotate: 1, glide: 1}
 		for i := range 120 {
-			c.edgePan(1, 0, speed, 1, 1.0/60)
+			g.frame(&c, 1.0/60, 500, ctl, 0, 1, 0)
 			if i == 5 {
 				first = mvec(start).AngleTo(mvec(c.Dir))
 			}
@@ -150,7 +151,7 @@ func TestEdgePanIsSlow(t *testing.T) {
 		if went < 0.7*math.Min(2*edgeMost, speed) {
 			t.Errorf("zoom %.2f: only %.2f radians in 2 s", dist, went)
 		}
-		if c.edgePan(0, 0, speed, 1, 1.0/60); c.edge != 0 {
+		if g.frame(&c, 1.0/60, 500, ctl, 0, 0, 0); g.edge != 0 {
 			t.Error("away from the edge it starts over")
 		}
 	}

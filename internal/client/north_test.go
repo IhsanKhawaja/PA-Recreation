@@ -72,7 +72,7 @@ func TestNorthUpHoldsNothing(t *testing.T) {
 	northUp(t, &c)
 	for range 90 {
 		before := c.Dir
-		c.steer(false, false, true, false, math.Pi/180)
+		c.move(0, math.Pi/180)
 		if step := float64(rl.Vector3Distance(before, c.Dir)); math.Abs(step-math.Pi/180) > 1e-3 {
 			t.Fatalf("a step of %.4f", step)
 		}
@@ -91,7 +91,7 @@ func TestNorthUpWhileMoving(t *testing.T) {
 		var n northTurn
 		n.begin(&c)
 		for i := 0; n.on; i++ {
-			c.steer(false, false, true, false, 0.02)
+			c.move(0, 0.02)
 			was := c
 			if n.frame(&c, 1.0/60); math.Abs(turned(was, c)) > 40 {
 				t.Fatalf("lat %.2f: a leap of %.0f degrees", lat, turned(was, c))

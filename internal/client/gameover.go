@@ -37,6 +37,14 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 			draw, won = on+" broke apart with the last commanders", on+" broke apart with the last enemy commander"
 		}
 	}
+	for _, p := range s.Players { // the winners lost nobody
+		if p.Fell != 0 && s.GameOver {
+			won = "Every enemy team lost a commander"
+			if sides(&s) == 2 {
+				won = "The enemy team lost a commander"
+			}
+		}
+	}
 	after := ""
 	if s.Tick > 0 {
 		after = " after " + clockText(s.Tick)
@@ -52,6 +60,10 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	if alliesOf(&s, me) {
 		won, lost = "Your team won: "+strings.ToLower(won[:1])+won[1:], "Your team lost its commanders"
 	}
+	own := "Your commander was destroyed"
+	if sudden := suddenEnd(&s, me); sudden != "" {
+		own, lost = sudden, sudden
+	}
 	switch {
 	case s.GameOver && s.Winner == 0:
 		return gameOverBanner{"DRAW", draw, rl.NewColor(230, 200, 90, 255)}, true
@@ -60,9 +72,9 @@ func gameOverFor(s protocol.Snapshot, me protocol.PlayerID) (b gameOverBanner, o
 	case s.GameOver:
 		return gameOverBanner{"DEFEAT", lost + " - " + who + " wins" + after, rl.NewColor(235, 85, 70, 255)}, true
 	case found && !p.Alive && fightOn(s, me) != "":
-		return gameOverBanner{"YOU ARE OUT", "Your commander was destroyed" + after + ". " + fightOn(s, me), rl.NewColor(230, 200, 90, 255)}, true
+		return gameOverBanner{"YOU ARE OUT", own + after + ". " + fightOn(s, me), rl.NewColor(230, 200, 90, 255)}, true
 	case found && !p.Alive:
-		return gameOverBanner{"DEFEAT", "Your commander was destroyed" + after, rl.NewColor(235, 85, 70, 255)}, true
+		return gameOverBanner{"DEFEAT", own + after, rl.NewColor(235, 85, 70, 255)}, true
 	}
 	return gameOverBanner{}, false
 }

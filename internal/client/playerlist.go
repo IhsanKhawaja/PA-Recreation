@@ -55,6 +55,9 @@ type listRow struct {
 	you   bool
 	alive bool
 	noteX float64
+
+	bounty  string // what it makes more, "+25%", or "" (rules.go)
+	bountyX float64
 }
 
 // playerRows are the list for me, 0 for somebody who only watches: the own team before
@@ -72,8 +75,8 @@ func playerRows(dst []listRow, s *protocol.Snapshot, me protocol.PlayerID) []lis
 		case known:
 			r.note = kind
 		}
-		if !r.alive {
-			r.note = "out"
+		if r.bounty = bountyText(p.Bounty); !r.alive {
+			r.note, r.bounty = "out", ""
 		}
 		dst = append(dst, r)
 	}
@@ -166,6 +169,7 @@ type listKey struct {
 	n     int
 	tick  uint64
 	k     float64
+	paid  float64 // all bounties
 }
 
 // Sizes, in design pixels.
@@ -198,6 +202,7 @@ func (a *App) layoutPlayers() {
 		if a.curr.Players[i].Alive {
 			k.alive |= 1 << min(i, 15)
 		}
+		k.paid += a.curr.Players[i].Bounty
 	}
 	if k != l.made {
 		l.made = k
@@ -213,10 +218,15 @@ func (a *App) layoutPlayers() {
 				if r.note != "" {
 					note = px(10) + float64(faceWidth(faceBody, r.note, visorSize(listNote)))
 				}
-				r.name = fitFace(faceBold, r.name, visorSize(listText), int32(px(listWidth)-note))
+				paid := 0.0
+				if r.bounty != "" {
+					paid = px(10) + float64(faceWidth(faceBold, r.bounty, visorSize(listNote)))
+				}
+				r.name = fitFace(faceBold, r.name, visorSize(listText), int32(px(listWidth)-note-paid))
 				w = px(listChip+10) + float64(faceWidth(faceBold, r.name, visorSize(listText)))
 				r.noteX = px(18) + w + px(10)
-				w += note
+				r.bountyX = r.noteX + note // right after the name without a note
+				w += note + paid
 			}
 			l.wide, l.tall = math.Max(l.wide, w), append(l.tall, h)
 		}
@@ -338,6 +348,11 @@ func (a *App) drawPlayers() {
 				col = rl.Fade(listOut, 0.8)
 			}
 			words(faceBody, r.note, r.noteX, mid, listNote, col)
+		}
+	})
+	rows(func(r *listRow, mid float64) {
+		if r.bounty != "" {
+			words(faceBold, r.bounty, r.bountyX, mid, listNote, visorGood)
 		}
 	})
 }

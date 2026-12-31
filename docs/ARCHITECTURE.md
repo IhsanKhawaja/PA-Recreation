@@ -1460,12 +1460,19 @@ in the match, in a lesson and during the landing there is none of it. `tempo.cal
   give the whole screen to a window exactly as large as the monitor. Borderless is one line taller there. Older settings files
   have `fullscreen` (true or false) instead; `normalize` turns it into a mode.
 
-**Camera (`camera.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
-zooms, speed scales with altitude. Zooming in slides the camera toward the ground under the mouse by the share of the height that it
-loses (`zoomToward`), so that spot stays about under the mouse and ends in the middle; it can't be held exactly, because the view tilts
-on the way down. Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
+**Camera (`camera.go`, `camglide.go`, `camdrag.go`, `focus.go`).** Orbits the focused body: the arrow keys and screen edges move the view, the wheel
+zooms, speed scales with altitude but levels off far out (`panRate`). **Glide** (`camGlide`): notches of the wheel wait in `zoom` and are given out over a
+quarter of a second, the keys set the view going and let it run out, and a planet let go of while it is pulled turns on. Everything is worked
+out for any frame rate, and Settings > General > Camera glide stretches it or, at 0, takes it away. Whatever puts the camera somewhere else calls `stopCamera`.
+A notch is 17% of the height, in and out, over a planet and between them (`zoomNotch`). `wheelSense` makes notches of what macOS sends: a mouse wheel's lines are sped up
+by the system (a tenth for a slow notch, ten for a quick one), a trackpad sends pixels, and raylib passes both on as one number.
+Zooming in keeps the ground that was under the mouse when the wheel began to turn there (`planetGrab.zoomIn`). While the view tilts near the ground, that alone would
+back the camera away from what is above the middle, so it also has to get nearer by some of the height it loses (`zoomNear`), and there the spot sinks a little on the screen.
+The tilt is cubic: 4.5 degrees far out, 85 at the closest, most of it near the ground.
+An alert on the planet in view is flown to (`camFlight`, under half a second, as Titans does for its battles); every other jump is a cut, and taking the camera during a flight lands it at once.
+Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
 Moves on a sphere turn the view a little with every loop. `heading` (`camheading.go`) remembers where up pointed on the ground and takes that turn out
-again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges (`edgePan`) go half
+again, from the arrows, the edges, the drag and the zoom alike; it knows no north, so the poles are like any other place. The edges go half
 as fast as the arrows, start gently and have a top speed.
 **North up** (`north.go`): one key (`ActNorth`, the one left of 1; Titans' N builds things here) or a click on the compass turns the camera about its
 own middle until north is up, eased over a quarter to half a second (`northTurn`). It is one turn and holds nothing; a jump or a saved view during it ends it,
@@ -1737,6 +1744,17 @@ Each player keeps their own economy, orders and commander: nobody commands an al
 In the client `hostile(owner, player)` is the same question, from the last snapshot's players; the AI's is `Player.foe`.
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
+
+### Bounty and sudden death (`sim/rules.go`, `client/rules.go`)
+
+Two rules of Titans' lobby, both off unless `Config.Bounty` and `Config.SuddenDeath` say so. `updateGameOver` asks for both once
+it knows whose commanders have died. `suddenDeath` adds their allies, who are eliminated in the same tick, and `Player.fell` says with whom.
+`payBounties` adds `Config.Bounty` to the income factor of whoever destroyed each commander (`slayer`, noted by `removeDead`), or,
+if no enemy did, of the enemy who last damaged anything of that player's (`lastFoe`, noted by `damage`). Somebody who is
+out earns nothing. The new state is hashed only while a rule is on. `PlayerState.Bounty` and `Fell` are there for everybody to see.
+
+`GameSetup.Rules` is an index into `matchRules`; it travels in the lobby's settings and in saved matches, where it is left out for the normal
+match. The war and the lessons make their own `sim.Config` and never have a rule. `game -demo-rules` shows them.
 
 ### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 

@@ -173,6 +173,7 @@ func (a *App) returnToMenu() {
 // whole planet at the default distance and angles, out of system view. Without
 // it, returning from a match kept the match's zoom, tilt and system view.
 func (a *App) resetMenuView() {
+	a.stopCamera()
 	a.sys = systemCam{}
 	a.cam = NewOrbitCamera(a.bodyRadius(a.focus))
 }

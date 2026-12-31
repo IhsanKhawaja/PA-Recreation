@@ -23,6 +23,7 @@ func (a *App) focusZone() {
 	if !ok {
 		return
 	}
+	a.stopCamera()
 	a.leaveSystemView()
 	if z.Body != a.focus {
 		a.setFocus(z.Body)
@@ -56,6 +57,7 @@ func (a *App) noteLanding(prev, curr protocol.Snapshot) {
 		}
 	}
 	a.updateFog(true)
+	a.stopCamera()
 	a.leaveSystemView()
 	a.FocusOwnCommander(true)
 	a.play(sfxBlast, 0.8)

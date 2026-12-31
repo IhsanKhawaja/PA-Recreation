@@ -69,6 +69,18 @@
 - [x] 👁 Zooming in goes to the ground under the mouse.
   - [ ] Follow-up: nobody has tried any of it with a real keyboard, mouse or trackpad on a Mac or on Windows.
 
+## The camera as in Titans (Ihsan, 2026-12-31: "the camera feels really akward, look how pat does it")
+- [x] 👁 What is under the mouse stays there while zooming in; the wheel glides instead of jumping, and in and out are the same size.
+- [x] 👁 The view runs on for a moment after the arrows, and a planet that is let go of while it is pulled turns on. Settings > General > Camera glide, 0 = off.
+- [x] The arrows no longer whirl the planet past from far out. Two at once are no faster than one.
+- [x] The tilt comes later on the way down; it begins and ends where it did (CAM6).
+- [x] Alt + middle-drag and Alt + left or right turn the view, Alt + up or down zoom.
+- [x] An alert on the planet in view is flown to. Other jumps stay cuts.
+- [x] A Mac's slow wheel notches count in full and its quick ones don't leap; a trackpad is four times calmer, and sideways swipes don't zoom.
+  - [ ] Follow-up: try the wheel and the trackpad on a real Mac. The numbers are from what macOS is documented to send (`wheelSense`).
+  - [ ] Follow-up: pinching does nothing. raylib doesn't pass it on, so it takes a little Mac code of our own, which has to be built and tried on a Mac.
+  - [ ] Follow-up, his call: Titans follows a group whose number is pressed twice, and what is selected with T. Here the view goes there once.
+
 ## The rest of the playtest and of the practice match (Ihsan, 2026-12-29: "fix whatever needs fixing")
 - [x] 👁 Ctrl + Shift + number adds to the group; Shift + number saves the view, as before (Ihsan). On a Mac groups are Command + number (Control is macOS's own).
 - [x] 👁 Tab goes through the selected kinds, and a click on the only kind's picture goes there.
@@ -780,7 +792,9 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies; alliances made during a match, as in Titans' free-for-all.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
-    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: an income per player, shared armies, picking one's color, sudden death.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: shared armies, picking one's color.
+    - [x] 🔒👁 **Bounty and sudden death** (`sim/rules.go`, `client/rules.go`): the Rules list of the setup and the lobby, normal by default.
+      (`removeDead` runs twice in that tick, and `updateGameOver` looks at the second only). Older than the rules.
     - [ ] Follow-up (MN-5): everybody starts on the first planet. Titans spreads large matches over several.
     - [ ] Follow-up (MN-5): single ticks of a match with eight computers can take longer than 50 ms, when many paths are looked for at once. Up to four have the same.
     - [ ] Follow-up (MN-5): how fast eight colors draw on a real graphics card (`docs/measure/MEASURE.md`).
@@ -963,6 +977,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **Even orbits** in new systems (`planetspec/generate.go`), on the small map too (`client/minimap.go`), and faster long flights (`farOff`).
 - **Found while working** (Ihsan, 2026-12-31, for the night: "do any changes needed / find tasks that can be done").
   - [x] The panels of a match cost the processor a sixth of what they did (`client/panelbatch.go`), with the same picture.
-    - [ ] Follow-up: time it on the Mac against 060e654 (`docs/measure/MEASURE.md`, "Cheaper panels").
+    - [ ] Follow-up: time it on the Mac against 3dc3be4 (`docs/measure/MEASURE.md`, "Cheaper panels").
   - [x] 👁 Every match begins in daylight, and night falls on the dark side between minutes 3 and 6 (`openingLight`, `client/sun.go`).
   - [x] 👁 The arrows to other planets stay clear of the gauges, the player list and all panels (`App.covered`, `client/bodymarkerdraw.go`).

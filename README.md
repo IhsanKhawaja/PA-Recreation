@@ -83,7 +83,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
   everything near it along.
 - **Fog of war and radar.** You see what your units see. Radar shows what is beyond that as blips.
 - **Match setup:** 2 to 8 players on up to eight teams, each a person or the computer, a new solar system of 1 to 10 planets, one of eight
-  premade solar systems or your own, and how much metal everybody starts with. Then you have 30 seconds to choose where your commander
+  premade solar systems or your own, and how much metal everybody starts with. Two rules from Titans can be added: a bounty (whoever destroys
+  a commander makes 25% more for the rest of the match) and sudden death (a team is out with its first commander). Then you have 30 seconds to choose where your commander
   comes down. With only computer players you watch.
 - **A war to play alone** (**War** in the main menu): seven linked matches against the computer, each with a situation of its own, from bots on a small
   world to two enemies at once. You begin with bots only. Every match you win opens more units and brings one of two upgrades that stay for the rest of the war.
@@ -114,7 +115,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Right click with only factories selected | Set rally point (on a selected factory: clear it) |
 | Scroll in with the cursor on a planet or moon | Go there and orbit it, from the solar-system view and from another planet. In the solar-system view with the cursor on nothing: the body nearest the middle (Ctrl + Tab also cycles bodies) |
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
-| Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. In the solar-system view it pulls the view along |
+| Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. Let go while pulling and the planet turns on for a moment, as in Titans. In the solar-system view it pulls the view along |
 | Right click a teleporter with another one selected | Link the two (on itself: take the link away) |
 | Right click a teleporter, or another body, with land units selected | Send them through |
 | Right click a land unit, the ground or another body with transports selected | Pick it up, set it down, fly there and set it down |
@@ -160,8 +161,10 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | F1 | Camera back to your commander, north up, as at the start of a match. With nothing selected it selects the commander too. MacBooks need fn + F1 unless the F keys are set to be F keys |
 | ` (left of 1, under Esc), or a click on the compass at the small map | Turn the view once so that north is up, over the same place. Nothing holds it there: the camera stays free, over the poles too. The red end of the needle points north |
 | The house above the small map | The same as F1: back to your commander |
-| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start: right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
-| Scroll wheel | Zoom: in on the ground under the mouse, and straight back out (the camera tilts toward the horizon as you zoom in; units far from the camera turn into icons) |
+| Arrow keys, or the mouse at the edge of the screen | Move the view, at the edge half as fast and with a gentle start; it runs on for a moment (Settings > General > Camera glide): right shows what is on the right, up what is at the top. The camera is free: it goes over the poles, it never turns by itself, and `, F1 or a saved spot brings it back |
+| Alt + left or right (Option on a Mac), or Alt + middle-drag | Turn the view about its middle |
+| Alt + up or down | Zoom without a wheel |
+| Scroll wheel, or two fingers on a trackpad | Zoom: in on the ground under the mouse, which stays there, and straight back out (the camera tilts toward the horizon as you zoom in; units far from the camera turn into icons) |
 | Space | Go to the last alert. Again within five seconds: to the one before it, and so on |
 | Left-click an alert banner | Turn the camera to where it happened, as Space does. The camera stays as high above the ground as it was, and the selection stays |
 | Backslash, or the Pause key (against the computer) | Pause without a menu: look around and give orders as usual, and press it again to go on. Each order moves the match on by a twentieth of a second, so that it shows. Also while watching a saved match |
@@ -343,6 +346,7 @@ go run ./cmd/simbench -scenario build                # scripted opening, economy
 ```sh
 go run ./cmd/simbench -seeds 1-200 -ticks 40000       # AI-vs-AI sweep: wins, game length, health checks
 go run ./cmd/simbench -seeds 1-20 -ticks 40000 -styles rusher,balanced -quiet 0,5 # styles, and minutes before the first attack
+go run ./cmd/simbench -players 4 -teams 1122 -seeds 1-10 -ticks 48000 -bounty 0.25 -sudden # with bounties and sudden death
 go run ./cmd/simbench -planet docs/planets/highlands.json -ai 1,2 # on a designed planet
 go run ./cmd/simbench -players 4 -seeds 1-20 -ticks 40000 # the same with 4 AIs in each game
 ```

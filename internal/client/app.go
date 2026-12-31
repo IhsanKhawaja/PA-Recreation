@@ -116,6 +116,8 @@ type Config struct {
 	DemoTour bool
 	// DemoAlert is the frame in which the pointer clicks the newest alert, 0 = never (tour.go).
 	DemoAlert int
+	// DemoCamera moves the camera about by itself, with RecordDir (camhand.go).
+	DemoCamera bool
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
@@ -200,8 +202,13 @@ type App struct {
 	rough      *roughShader  // planetchunks.go
 	jolt       mathx.Vec3    // how far the camera is shaken off its place this frame
 	cam        OrbitCamera
-	sys        systemCam       // free system camera (CAM1, systemcam.go)
-	pull       planetGrab      // middle-drag over a planet (camdrag.go)
+	sys        systemCam  // free system camera (CAM1, systemcam.go)
+	pull       planetGrab // middle-drag over a planet (camdrag.go)
+	glide      camGlide   // what the camera still has to do (camglide.go)
+	flight     camFlight
+	wheel      wheelSense
+	zoomOn     planetGrab      // the ground that zooming in goes to
+	zoomAt     screenPt        // and where the mouse was then
 	slide      float64         // middle-drag in the system view: how far away what it holds is; 0 = nothing yet
 	focus      protocol.BodyID // body the camera orbits; picking and selection see only it (focus.go)
 	prev       protocol.Snapshot
@@ -487,6 +494,7 @@ func (a *App) Run() {
 		a.demoPause(frameNo)
 		a.demoTour(frameNo) // tour.go
 		a.demoAlert(frameNo)
+		a.demoCamera(frameNo)
 		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		modal := a.pause.open()
@@ -982,9 +990,12 @@ func (a *App) draw(alpha float64) {
 	a.drawMarkNote()            // bookmarks.go
 	zoomed(a.drawLandingBanner) // landingdraw.go (G12)
 	a.drawHelpLine()            // helpline.go
-	a.drawLessonMarks()         // tutorialdraw.go
-	a.drawWarMarks()            // warhud.go
-	zoomed(a.drawGameOver)      // gameover.go: on top of the game
+	if camHand.on {
+		tourHand.draw() // a recording has no pointer of its own
+	}
+	a.drawLessonMarks()    // tutorialdraw.go
+	a.drawWarMarks()       // warhud.go
+	zoomed(a.drawGameOver) // gameover.go: on top of the game
 	if a.graphsUp() {
 		zoomed(a.drawGraphs) // graphsdraw.go
 	}

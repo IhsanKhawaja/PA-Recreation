@@ -106,12 +106,13 @@ func TestRightHoldClickVersusDrag(t *testing.T) {
 func TestKeysMoveTheViewTheirWay(t *testing.T) {
 	orientations(func(o OrbitCamera) {
 		for _, k := range []struct {
-			key                   string
-			left, right, up, down bool
-			x, y                  float32
-		}{{"left", true, false, false, false, -1, 0}, {"right", false, true, false, false, 1, 0}, {"up", false, false, true, false, 0, 1}, {"down", false, false, false, true, 0, -1}} {
+			key  string
+			ctl  camControls
+			x, y float32
+		}{{"left", camControls{left: true}, -1, 0}, {"right", camControls{right: true}, 1, 0}, {"up", camControls{up: true}, 0, 1}, {"down", camControls{down: true}, 0, -1}} {
 			c := o
-			c.steer(k.left, k.right, k.up, k.down, 0.01)
+			k.ctl.rotate = 1
+			new(camGlide).frame(&c, 0.01/panRate(1), o.Dist/2, k.ctl, 0, 0, 0)
 			went := rl.Vector3Subtract(c.Dir, o.Dir)
 			if x, y := rl.Vector3DotProduct(went, o.Right()), rl.Vector3DotProduct(went, o.Up); math.Abs(float64(x-0.01*k.x)) > 1e-4 || math.Abs(float64(y-0.01*k.y)) > 1e-4 {
 				t.Fatalf("%s at %v: went %.4f right and %.4f up", k.key, o.Dir, x, y)

@@ -37,6 +37,7 @@ func gameConfig(seed uint64, moon, sun bool) sim.Config {
 	cfg.Cliffs = !*flatTerrain // T2 (democliffs.go)
 	cfg.Landing = *landingFlag // demolanding.go (G12)
 	hordeConfig(&cfg)          // demohorde.go
+	demoRulesConfig(&cfg)      // demorules.go
 	useSystem(&cfg, flagPlanet)
 	return cfg
 }
@@ -78,6 +79,7 @@ func setupConfig(st client.GameSetup, sun bool) sim.Config {
 	cfg.Income, cfg.Levels = st.Incomes(), st.PlayerLevels()
 	cfg.Styles, cfg.FirstAttacks = st.PlayerStyles(), st.FirstAttacks()
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
+	cfg.Bounty, cfg.SuddenDeath = st.RuleValues()
 	cfg.Landing = !st.Spectate() // G12: with nobody to choose, the game starts at once
 	return cfg
 }

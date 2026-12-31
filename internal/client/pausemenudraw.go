@@ -75,6 +75,7 @@ func (a *App) menuKeys() {
 			if !ctrlDown() && a.nextKind(shiftDown()) {
 				break
 			}
+			a.stopCamera()
 			a.setFocus(nextFocus(a.focus, a.curr))
 		case slices.Contains(acts, ActIdleBuilders) && a.sys.on && !a.pause.open() && !a.menuOn() && !spectating(a.curr, localPlayer):
 			a.pick(pickIdleBuilders, false)
@@ -171,14 +172,15 @@ func (a *App) captureKey(k int32) {
 // camControls is this frame's camera input; nothing while a menu is open.
 func (a *App) camControls(paused bool) camControls {
 	if paused {
-		return camControls{rotate: 1, zoom: 1}
+		return camControls{rotate: 1, zoom: 1, glide: a.settings.General.CamGlide}
 	}
 	g := a.settings.General
 	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
 	return camControls{
-		left: down(ActCamLeft), right: down(ActCamRight), up: down(ActCamUp), down: down(ActCamDown),
+		left: down(ActCamLeft) || camHand.left, right: down(ActCamRight) || camHand.right, up: down(ActCamUp) || camHand.up, down: down(ActCamDown) || camHand.down,
 		mouse:  !a.mini.over && !a.mini.held, // the map has its own use for the wheel
 		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan,
+		glide: g.CamGlide, turn: eitherDown(rl.KeyLeftAlt, rl.KeyRightAlt),
 	}
 }
 
