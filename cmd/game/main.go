@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"flag"
 	"fmt"
 	"math"
@@ -83,7 +84,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "-planet %s: %v\n", *planetFile, err)
 		os.Exit(2)
 	}
-	if err := makeFlagPlanets(*seed); err != nil { // demoplanets.go
+	if err := cmp.Or(makeFlagPlanets(*seed), markStarts()); err != nil { // demoplanets.go, demostarts.go
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
@@ -400,7 +401,7 @@ func bothAI(w *sim.World, terrain []protocol.TerrainData) client.Sim {
 	}
 	var ais []*ai.Player
 	for _, p := range w.Players {
-		ais = append(ais, ai.New(p.ID, home).At(w.Config().Levels).Playing(w.Config().Styles, w.Config().FirstAttacks))
+		ais = append(ais, ai.New(p.ID, home).At(w.Config().Levels).Playing(w.Config().Styles, w.Config().FirstAttacks).Landing(w.Config().Land))
 	}
 	return ai.NewDriver(w, ais...)
 }

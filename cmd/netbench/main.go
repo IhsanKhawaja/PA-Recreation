@@ -83,6 +83,7 @@ type settings struct {
 	Planets int    `json:",omitempty"`
 	Players int    `json:",omitempty"` // for the size of them
 	Teams   string `json:",omitempty"`
+	Starts  bool   `json:",omitempty"` // on every planet that has room
 	Horde   string
 }
 
@@ -91,6 +92,9 @@ func (s settings) config() (sim.Config, func(*sim.World) ai.Sim, error) {
 	cfg.Seed, cfg.Bodies, cfg.Moon, cfg.Sun, cfg.Cliffs, cfg.Landing = s.Seed, s.Bodies, true, true, true, s.Landing
 	if s.Planets > 0 {
 		sys := planetspec.Generate(s.Seed, s.Planets, 1, s.Players)
+		for n := 2; s.Starts && n <= sys.Bodies(); n++ {
+			sys.SetStart(n, true)
+		}
 		cfg.Planet, cfg.Moons = &sys.Home, sys.All()
 	}
 	for _, r := range s.Teams {
@@ -302,9 +306,7 @@ func play(c *netplay.Client) error {
 	g := netmatch.New(c, begin, cfg, stage)
 	fmt.Printf("player %d of %d\n", g.You, len(begin.Players))
 	me := ai.New(g.You, g.Terrain[0])
-	for _, td := range g.Terrain[1:] {
-		me.AddTerrain(td)
-	}
+	landed := false // and me knows where everybody has
 	rng := rand.New(rand.NewPCG(uint64(g.You), 3))
 	w := g.World
 	said := false
@@ -328,7 +330,7 @@ func play(c *netplay.Client) error {
 		last = t
 		var cmds []protocol.Command
 		if w.Tick()%ai.ThinkEvery == uint64(g.You) && !*brainless {
-			cmds = orders(me, g, rng, s.Horde != "")
+			cmds = orders(me, &landed, g, rng, s.Horde != "")
 			given += len(cmds)
 		}
 		if w.Tick() == *corrupt && *corrupt > 0 {
@@ -361,20 +363,15 @@ func play(c *netplay.Client) error {
 }
 
 // orders is what this copy's player does now.
-func orders(me *ai.Player, g *netmatch.Game, rng *rand.Rand, horde bool) []protocol.Command {
+func orders(me *ai.Player, landed *bool, g *netmatch.Game, rng *rand.Rand, horde bool) []protocol.Command {
 	snap := g.SnapshotFor(g.You)
 	if snap.Landing.On {
-		var out []protocol.Command
-		for _, z := range snap.Landing.Zones {
-			if !z.Chosen {
-				out = append(out, protocol.Command{Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})
-			}
-		}
-		return out
+		return me.Land(snap.Landing)
 	}
 	if !horde {
-		if snap.Tick < 2*ai.ThinkEvery+uint64(sim.TickRate)*30 { // known once everybody has landed
-			me.SetStarts(g.World.StartPositions())
+		if !*landed {
+			*landed = true
+			me.Landed(g.World.StartPositions(), g.World.StartBodies(), g.Terrain)
 		}
 		return me.Think(snap)
 	}
