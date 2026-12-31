@@ -27,7 +27,7 @@ func TestFogMaskFromOwnUnits(t *testing.T) {
 		{ID: 3, Owner: 1, Body: 2, Def: "x", Pos: enemy},          // another body
 		{ID: fakeIDBase, Owner: 1, Body: 1, Def: "x", Pos: enemy}, // skipped
 	}}
-	skip := func(u protocol.UnitState) bool { return u.ID >= fakeIDBase }
+	skip := func(u *protocol.UnitState) bool { return u.ID >= fakeIDBase }
 	if !m.rebuild(s, 1, 1, visionOf, skip) {
 		t.Fatal("first rebuild reported no change")
 	}
