@@ -64,8 +64,9 @@ func (r screenRect) overlaps(o screenRect) bool {
 
 // placeMarker moves the marker at pt up or down until neither its arrow nor its
 // label (tw wide, size high, on the side of the screen's center) covers
-// anything in taken, and returns its place and the label's. It stays where it
-// is when there is no such place on the w by h screen.
+// anything in taken, and returns its place and the label's. Where the whole edge
+// is taken, it goes as far inward as it must. It stays where it is when there is
+// no such place on the w by h screen.
 func placeMarker(pt screenPt, angle, tw, size, w, h float64, taken []screenRect) (screenPt, screenRect) {
 	dx, dy := math.Cos(angle), math.Sin(angle)
 	back := 16 + float64(math.Abs(dx)*tw/2) + float64(math.Abs(dy)*size) // clear of the arrow
@@ -74,13 +75,21 @@ func placeMarker(pt screenPt, angle, tw, size, w, h float64, taken []screenRect)
 		y := mathx.Clamp(p.Y-float64(dy*back)-size/2, 4, h-size-4)
 		return screenRect{Min: screenPt{x, y}, Max: screenPt{x + tw, y + size}}
 	}
-	for step := 0.0; step < h; step++ {
-		for _, y := range [2]float64{pt.Y - step, pt.Y + step} {
-			p := screenPt{pt.X, y}
-			l := label(p)
-			hit := func(r screenRect) bool { return r.overlaps(l) || r.overlaps(squareAt(p, 14)) }
-			if y >= bodyMarkerMargin-0.5 && y <= h-bodyMarkerMargin+0.5 && !slices.ContainsFunc(taken, hit) {
-				return p, l
+	inward := 1.0
+	if pt.X > w/2 {
+		inward = -1
+	}
+	for x := 0.0; x < w/2; x += 8 {
+		for step := 0.0; step < h; step++ {
+			for _, y := range [2]float64{pt.Y - step, pt.Y + step} {
+				p := screenPt{pt.X + inward*x, y}
+				if y < bodyMarkerMargin-0.5 || y > h-bodyMarkerMargin+0.5 {
+					continue
+				}
+				l := label(p)
+				if !slices.ContainsFunc(taken, func(r screenRect) bool { return r.overlaps(l) || r.overlaps(squareAt(p, 14)) }) {
+					return p, l
+				}
 			}
 		}
 	}

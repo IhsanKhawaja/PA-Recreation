@@ -241,7 +241,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 			r, b := d.bodies[i].R, d.bodies[i]
 			b.Label = ""
 			key(&b, dsBodies+i, i == d.body, false)
-			rl.DrawCircleV(rl.NewVector2(r.X+11, r.Y+r.H/2), 5, kindDot(d.sys.Body(i+1)))
+			fillCircle(rl.NewVector2(r.X+11, r.Y+r.H/2), 5, kindDot(d.sys.Body(i+1)))
 			col := uiText(false)
 			if i == d.body || wHot(r) {
 				col = rl.White
@@ -320,7 +320,7 @@ func (a *App) drawDesigner(sw, sh int32) {
 	drawDropdown(&d.saved, d.focus.Cur == dsSaved)
 	if d.ask != nil { // the rest waits
 		top := l.panel.Y + 50
-		rl.DrawRectangleRec(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
+		fillRect(rl.NewRectangle(l.panel.X+1, top, l.panel.W-2, l.status-top), rl.NewColor(3, 19, 24, 170))
 	}
 	for _, list := range []*Dropdown{&d.around, &d.kind, &d.saved} {
 		drawDropdownList(list)
@@ -343,7 +343,7 @@ func (d *designer) drawNumber(i, frameNo int) {
 	x := int32(r.X+r.W) - 10 - measureText(str, 20)
 	drawText(str, x, int32(r.Y)+3, 20, col)
 	if entering && frameNo/30%2 == 0 {
-		rl.DrawRectangle(int32(r.X+r.W)-7, int32(r.Y)+5, 2, 17, rl.White)
+		fillBox(int32(r.X+r.W)-7, int32(r.Y)+5, 2, 17, rl.White)
 	}
 	uiBigTrack(w.R, w.Frac(), on || w.Dragging, wHot(w.R))
 }
@@ -364,7 +364,7 @@ func uiBigTrack(r wRect, f float64, focused, hot bool) {
 		size = 12.5
 	}
 	glowDot(c, 32, rl.Fade(lightCol, 0.6))
-	rl.DrawCircleV(c, size, rl.White)
+	fillCircle(c, size, rl.White)
 	if focused {
 		softRing(c, size+4, 1.6, rl.White)
 	}
@@ -484,10 +484,10 @@ func (d *designer) drawOrbits(r wRect) {
 	}
 	rl.EndScissorMode()
 	glowDot(bodies[0].at, bodies[0].r*2.6, sunGlowColor)
-	rl.DrawCircleV(bodies[0].at, bodies[0].r, sunCore)
+	fillCircle(bodies[0].at, bodies[0].r, sunCore)
 	for n := 1; n < len(bodies); n++ {
 		b := bodies[n]
-		rl.DrawCircleV(b.at, max(b.r, 3), kindDot(d.sys.Body(n)))
+		fillCircle(b.at, max(b.r, 3), kindDot(d.sys.Body(n)))
 		if n == d.body+1 {
 			softRing(b.at, max(b.r, 3)+4, 2, rl.White)
 		}
@@ -561,8 +561,8 @@ func (a *App) drawDesignMetal(panel wRect) {
 			if panel.contains(p.X, p.Y) {
 				continue
 			}
-			rl.DrawPoly(p, 4, 6, 0, rl.NewColor(10, 12, 20, 230))
-			rl.DrawPoly(p, 4, 4, 0, designSpot)
+			fillPoly(p, 4, 6, 0, rl.NewColor(10, 12, 20, 230))
+			fillPoly(p, 4, 4, 0, designSpot)
 		}
 	}
 }

@@ -70,7 +70,7 @@ func (a *App) drawBlips(alpha float64) {
 		ring := blipColor
 		ring.A = uint8(150 * (1 - beat))
 		rl.DrawPolyLinesEx(at, 4, px*(1+1.1*float32(beat)), 0, 1.5, ring)
-		rl.DrawPoly(at, 4, px+2, 0, blipEdge)
-		rl.DrawPoly(at, 4, px, 0, blipColor)
+		fillPoly(at, 4, px+2, 0, blipEdge)
+		fillPoly(at, 4, px, 0, blipColor)
 	}
 }

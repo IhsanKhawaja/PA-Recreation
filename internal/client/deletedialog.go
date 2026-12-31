@@ -103,8 +103,8 @@ func (a *App) drawDeleteDialog() {
 	sw, sh := winW(), winH()
 	w, h := float64(measureText(text, size)+2*pad), float64(size+2*pad+10)
 	box := boxAt(math.Round(sw/2-w/2), math.Round(sh/2-h/2), w, h)
-	d.box = box.scaled(zoom)                                                    // for click
-	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 110)) // dim the game behind it
+	d.box = box.scaled(zoom)                                           // for click
+	fillBox(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 110)) // dim the game behind it
 	touched.on = false
 	visorPane(box, rl.White)
 	visorBar(boxAt(box.Min.X+float64(pad), box.Min.Y+14, w-2*float64(pad), 2), visorWarn)

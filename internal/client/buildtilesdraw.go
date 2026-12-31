@@ -96,7 +96,7 @@ func drawProgress(r screenRect, ps []float64) {
 	for _, s := range progressSegments(r.Min.X+2, r.Max.X-2, len(ps)) {
 		y := float32(r.Max.Y) - h - 1
 		w := float32(s.x1 - s.x0)
-		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0), y, w, h), rl.NewColor(3, 11, 17, 225))
-		rl.DrawRectangleRec(rl.NewRectangle(float32(s.x0)+1, y+1, (w-2)*float32(mathx.Clamp(ps[s.i], 0, 1)), h-2), visorWarm)
+		fillRect(rl.NewRectangle(float32(s.x0), y, w, h), rl.NewColor(3, 11, 17, 225))
+		fillRect(rl.NewRectangle(float32(s.x0)+1, y+1, (w-2)*float32(mathx.Clamp(ps[s.i], 0, 1)), h-2), visorWarm)
 	}
 }

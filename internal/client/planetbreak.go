@@ -384,8 +384,8 @@ func (a *App) drawBreakLines() {
 		}
 		visorNote(r, rl.White)
 		bar := boxAt(r.Min.X+px(16), r.Max.Y-px(9), (w-px(32))*done, px(3))
-		rl.DrawRectangleRec(rl.NewRectangle(float32(r.Min.X+px(16)), float32(bar.Min.Y), float32(w-px(32)), float32(px(3))), rl.NewColor(255, 255, 255, 28))
-		rl.DrawRectangleRec(rl.NewRectangle(float32(bar.Min.X), float32(bar.Min.Y), float32(bar.Max.X-bar.Min.X), float32(px(3))), col)
+		fillRect(rl.NewRectangle(float32(r.Min.X+px(16)), float32(bar.Min.Y), float32(w-px(32)), float32(px(3))), rl.NewColor(255, 255, 255, 28))
+		fillRect(rl.NewRectangle(float32(bar.Min.X), float32(bar.Min.Y), float32(bar.Max.X-bar.Min.X), float32(px(3))), col)
 		textMid(faceBold, text, int32((r.Min.X+r.Max.X)/2), int32((r.Min.Y+r.Max.Y)/2)-size*52/100, size, col)
 		a.alertBoxes = append(a.alertBoxes, alertBox{r, alert{Kind: alertBreaker, Body: u.Body, Pos: u.Pos, Unit: u.ID}})
 		y += px(52)
@@ -427,7 +427,7 @@ func (d *mapDraw) rubble() {
 				s, k := math.Sincos(float64(i)*2.4 + 0.6)
 				far := float64(r) * (0.25 + 0.75*hash1(i, 21))
 				p := rl.NewVector2(c.X+float32(k*far), c.Y+float32(s*far*0.8))
-				rl.DrawPoly(p, 5, r*float32(0.08+0.13*hash1(i, 22)), float32(i*37), rl.NewColor(112, 98, 88, 255))
+				fillPoly(p, 5, r*float32(0.08+0.13*hash1(i, 22)), float32(i*37), rl.NewColor(112, 98, 88, 255))
 			}
 			continue
 		}
@@ -441,7 +441,7 @@ func (d *mapDraw) rubble() {
 				beat, col = 0.5+0.5*math.Sin(rl.GetTime()*7), alertColor[alertBreaker]
 			}
 			out := r + float32(2.5+2.5*beat)*d.s
-			rl.DrawRing(c, out, out+2.2*d.s, 0, 360, 48, rl.Fade(col, float32(0.55+0.45*beat)))
+			fillRing(c, out, out+2.2*d.s, 0, 360, 48, rl.Fade(col, float32(0.55+0.45*beat)))
 			break
 		}
 	}

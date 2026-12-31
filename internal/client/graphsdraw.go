@@ -44,7 +44,7 @@ func (a *App) drawGraphsButton(x, y, w int32) {
 // drawGraphs draws the page.
 func (a *App) drawGraphs() {
 	sw, sh := winW(), winH()
-	rl.DrawRectangle(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 170))
+	fillBox(0, 0, int32(sw)+1, int32(sh)+1, rl.NewColor(0, 0, 0, 170))
 	page, wells, back := graphsLayout(sw, sh)
 	visorPane(page, rl.White)
 	x := page.Min.X + 30
@@ -78,7 +78,7 @@ func (a *App) drawGraphs() {
 		if i > 0 && i%per == 0 {
 			lx, ly = x, ly+20
 		}
-		rl.DrawRectangleRounded(rl.NewRectangle(float32(lx), float32(ly)+7, 22, 5), 1, 4, graphColor(p.ID))
+		fillRound(rl.NewRectangle(float32(lx), float32(ly)+7, 22, 5), 1, 4, graphColor(p.ID))
 		name := sideName(&a.curr, p.ID)
 		if p.ID == localPlayer && !watching {
 			name += " (you)"
@@ -151,13 +151,13 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 		if v == 0 {
 			col.A = 110
 		}
-		rl.DrawRectangleRec(rl.NewRectangle(float32(p.Min.X), y, float32(w), 1), col)
+		fillRect(rl.NewRectangle(float32(p.Min.X), y, float32(w), 1), col)
 		textRight(faceBody, axisText(v, top), int32(p.Min.X)-7, int32(y)-7, 14, graphInk)
 	}
 	every := timeStep(last - first)
 	for t := (first/every + 1) * every; t <= last; t += every {
 		if x := px(float64(t)); float64(x) < p.Max.X+20 {
-			rl.DrawRectangleRec(rl.NewRectangle(x, float32(p.Max.Y), 1, 4), rl.NewColor(120, 138, 160, 130))
+			fillRect(rl.NewRectangle(x, float32(p.Max.Y), 1, 4), rl.NewColor(120, 138, 160, 130))
 			textMid(faceBody, clockText(uint64(t)), int32(x), int32(p.Max.Y)+8, 14, graphInk)
 		}
 	}
@@ -175,7 +175,7 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 		}
 	}
 	if at >= 0 {
-		rl.DrawRectangleRec(rl.NewRectangle(float32(math.Round(p.Min.X+at*w)), float32(p.Min.Y), 1, float32(h)), rl.NewColor(220, 230, 245, 130))
+		fillRect(rl.NewRectangle(float32(math.Round(p.Min.X+at*w)), float32(p.Min.Y), 1, float32(h)), rl.NewColor(220, 230, 245, 130))
 	}
 	now := float64(first) + math.Max(at, 0)*span
 	read := make([]*protocol.HistoryPoint, len(a.curr.History))
@@ -194,15 +194,15 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 		}
 		v := g.of(read[i])
 		c := rl.NewVector2(px(float64(read[i].Tick)), py(v))
-		rl.DrawCircleV(c, 5, rl.NewColor(16, 21, 28, 255))
-		rl.DrawCircleV(c, 3.5, graphColor(s.Player))
+		fillCircle(c, 5, rl.NewColor(16, 21, 28, 255))
+		fillCircle(c, 3.5, graphColor(s.Player))
 		ys[i] = float64(c.Y) - 9
 	}
 	row := math.Min(18, (h+6)/float64(len(ys)))
 	for i, y := range spread(ys, row, p.Min.Y-10, p.Max.Y-4) {
 		s := a.curr.History[i]
 		x := int32(p.Max.X) + 12
-		rl.DrawRectangleRounded(rl.NewRectangle(float32(x), float32(y)+7, 10, 4), 1, 4, graphColor(s.Player))
+		fillRound(rl.NewRectangle(float32(x), float32(y)+7, 10, 4), 1, 4, graphColor(s.Player))
 		text := short(g.of(read[i]))
 		faceText(faceBold, text, x+15, int32(y), 17, visorText)
 		if g.count != nil {
