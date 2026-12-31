@@ -165,3 +165,17 @@ for r in 1 2; do for g in A B; do
   /tmp/$g -mute -settings S -seed 5 -horde titans -horde-cam army -look high -fog=false -horde-warm 8 -horde-select -perf 15 -perf-out R/panels-$g-high-$r.txt
 done; done
 ```
+
+## Ten thousand
+
+Two crowds of Firecrackers run into each other and blow up. `A` is main at 5e494b7 with `-horde bombs` (54a2acb), `B` is main with
+the changes for 10,000 units, simulation and client; both as above (`S`: vsync off, no FPS cap, MSAA on, 1280x800). 16 runs of 15 s and two of the
+simulation alone. Report the FPS, the worst frame, the mean tick and the parts `changes`, `units`, `models`, `shadows` and `present`. Target for `B`:
+no second under 60 FPS with 6,000, no tick over 50 ms with 10,000.
+
+```sh
+for g in A B; do for n in 3000 5000; do for cam in army front; do for q in low high; do
+  /tmp/$g -mute -settings S -seed 5 -horde bombs -horde-n $n -horde-cam $cam -look $q -horde-warm 2 -perf 15 -perf-out R/bombs-$g-$n-$cam-$q.txt
+done; done; done; done
+for g in A B; do /tmp/sim$g -seed 5 -horde bombs -horde-n 5000 -ticks 400 > R/sim-bombs-$g.txt; done
+```
