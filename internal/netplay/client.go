@@ -242,6 +242,14 @@ func (c *Client) Lobby() Lobby {
 // Ready says whether this player is ready to start.
 func (c *Client) Ready(on bool) { c.w.send(message(msgReady, flag(on))) }
 
+// Take asks for slot i of the lobby in place of the player's own. The host gives it if
+// it is open.
+func (c *Client) Take(i int) {
+	if i > 0 && i < MaxPlayers {
+		c.w.send(message(msgTake, binary.AppendUvarint(nil, uint64(i))))
+	}
+}
+
 // Started is the match to make, once the host has started it.
 func (c *Client) Started() (Start, bool) {
 	c.mu.Lock()

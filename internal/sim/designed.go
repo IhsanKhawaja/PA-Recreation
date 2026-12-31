@@ -25,28 +25,60 @@ const usualRadius = 500
 // home is the terrain of the home planet and the seed its air comes from.
 func (cfg Config) home(world *rand.Rand) (*planet.Planet, uint64) {
 	if cfg.Planet == nil {
-		return planet.Generate(world, planet.Params{
+		pl := planet.Generate(world, planet.Params{
 			Radius:        cfg.PlanetRadius,
 			Subdiv:        cfg.Subdiv,
 			Freq:          cfg.Freq,
 			WaterFraction: cfg.WaterFraction,
 			MetalSpots:    cfg.MetalSpots,
-			MinClusters:   minClusters(cfg.Players),
+			MinClusters:   minClusters(min(cfg.Players, spawnMaxFair)),
 			Cliffs:        cfg.Cliffs,
-		}), cfg.Seed
+		})
+		if cfg.Players > spawnMaxFair {
+			pl.FillMetal(rand.New(rand.NewPCG(cfg.Seed^fillSalt, cfg.Seed)), minClusters(cfg.Players), fillSize(pl), nil)
+		}
+		return pl, cfg.Seed
 	}
 	s := cfg.Planet.Fit() // a caller that skipped CheckHome still gets a planet
-	return planet.Generate(rand.New(rand.NewPCG(s.Seed, s.Seed^0x9E3779B97F4A7C15)), planet.Params{
+	rng := rand.New(rand.NewPCG(s.Seed, s.Seed^0x9E3779B97F4A7C15))
+	pl := planet.Generate(rng, planet.Params{
 		Radius:        s.Radius,
 		Freq:          int(math.Ceil(float64(float64(DefaultFreq*s.Radius) / usualRadius))),
 		WaterFraction: s.Water,
-		MetalSpots:    s.Metal, // as designed, whatever the number of players
+		MetalSpots:    s.Metal, // as designed, for up to spawnMaxFair players
 		Relief:        s.Relief,
 		Cliffs:        cfg.Cliffs,
 		Kind:          s.Kind,
 		Shape:         shapeOf(s.Knobs),
 		Stamps:        s.Stamps.All(),
-	}), s.Seed
+	})
+	if cfg.Players > spawnMaxFair && len(pl.Landings) < cfg.Players {
+		pl.FillMetal(rng, minClusters(cfg.Players), fillSize(pl), s.Stamps.All())
+	}
+	return pl, s.Seed
+}
+
+// fillSalt is for the stream of random numbers that the metal for more than
+// spawnMaxFair players comes from.
+const fillSalt = 0x6D6574616C5F3538 // "metal_58"
+
+// fillSize is how many metal spots a cluster gets that a designed planet needs
+// for more players than it was made for: the usual number, or as many as there
+// are at the poorest of the places where its designer lets players start.
+func fillSize(pl *planet.Planet) int {
+	near, size := mathx.Cos(spawnClose/pl.Radius), 0
+	for _, c := range pl.Landings {
+		n := 0
+		for _, m := range pl.MetalSpots {
+			if pl.Cells[m].Dot(pl.Cells[c]) >= near {
+				n++
+			}
+		}
+		if size == 0 || n < size {
+			size = n
+		}
+	}
+	return max(size, planet.ClusterSizeFor(len(pl.Cells)))
 }
 
 func shapeOf(k planetspec.Knobs) planet.Shape {
@@ -169,7 +201,7 @@ func Preview(cfg Config) (protocol.TerrainData, error) {
 	if err := checkMetal(cfg, b.Terrain); err != nil { // the search for starts would be long and in vain
 		return terrainData(b), err
 	}
-	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players))
+	return terrainData(b), checkHome(cfg, b.Terrain, startCells(rng, b.Terrain, cfg.Players, nil))
 }
 
 // CheckHome says why a match on w's home planet wouldn't work, in words for

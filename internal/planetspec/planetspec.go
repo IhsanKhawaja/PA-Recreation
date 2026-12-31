@@ -104,7 +104,7 @@ var (
 	RadiusRange = Range{300, 800}
 	WaterRange  = Range{0, 0.7}
 	ReliefRange = Range{0.02, 0.12}
-	MetalRange  = Range{12, 60}
+	MetalRange  = Range{12, 120} // eight players need about twelve each
 	KnobRange   = Range{-1, 1}
 	CraterRange = Range{0, 1}
 )

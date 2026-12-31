@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/defs"
 )
 
@@ -62,128 +63,290 @@ func TestStartMetals(t *testing.T) {
 	}
 }
 
-// Every option is set with the mouse alone, through the lists as laid out.
+// pickRow opens d with a click and clicks its row i.
+func pickRow(t *testing.T, d *Dropdown, i int, update func(wInput)) {
+	t.Helper()
+	update(clickAt(d.R))
+	if !d.Open {
+		t.Fatal("a click did not open the list")
+	}
+	for d.Open && d.ItemRect(i).H == 0 {
+		in := wInput{Wheel: -1, MouseX: d.R.X, MouseY: d.R.Y}
+		if i < d.top {
+			in.Wheel = 1
+		}
+		update(in)
+	}
+	update(clickAt(d.ItemRect(i)))
+	if d.Open {
+		t.Fatal("picking a row left the list open")
+	}
+}
+
+// Every option is set with the mouse alone, through the screen as laid out.
 func TestSetupScreenMouse(t *testing.T) {
-	st := defaultSetup()
-	u := newSetupUI()
-	l := u.layout(1280, 800)
-	pick := func(d *Dropdown, i int) {
-		t.Helper()
-		u.update(&st, l.seed, click(d.R.X+5, d.R.Y+5))
-		if !d.Open {
-			t.Fatal("a click did not open the list")
-		}
-		r := d.ItemRect(i)
-		u.update(&st, l.seed, click(r.X+5, r.Y+5))
-		if d.Open {
-			t.Fatal("picking a row left the list open")
+	st, u := defaultSetup(), newSetupUI()
+	var act menuAction
+	update := func(in wInput) {
+		act = u.update(&st, u.layout(&st, 1280, 800).seed, in)
+		u.layout(&st, 1280, 800)
+	}
+	press := func(b *Button) { t.Helper(); update(clickAt(b.R)) }
+	c := &u.teams
+	update(wInput{})
+	pickRow(t, &u.size, 2, update)
+	pickRow(t, &u.metal, 1, update)
+	pickRow(t, &u.attack, 3, update)
+	for i := range MaxPlanets {
+		update(clickAt(u.planets.ItemRect(i)))
+		if st.Planets != i+1 || st.System().Bodies() != i+1 {
+			t.Fatalf("%d planets, and a system of %d, after a click on %d", st.Planets, st.System().Bodies(), i+1)
 		}
 	}
-	pick(&u.size, 2)
-	pick(&u.planets, 0)
-	pick(&u.metal, 1)
-	pick(&u.slots[3], 4)
-	pick(&u.attack, 3)
-	pick(&u.styles[3], 2)
-	if st.Attack != 3 || st.Styles != [MaxSlots]uint8{0, 0, 0, 2} {
-		t.Errorf("first attack %d, styles %v", st.Attack, st.Styles)
-	}
-	if st.Size != 2 || st.Planets != 1 || st.Metal != 1 || st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) {
+	if st.Size != 2 || st.Metal != 1 || st.Attack != 3 || st.Players() != 2 {
 		t.Fatalf("after picking: %+v", st)
 	}
-	if got := st.Incomes(); !slices.Equal(got, []float64{1, 1, 1, aiLevels[3].income}) {
-		t.Errorf("player 4 is an extreme AI, and they make %v", got)
+	press(&c.ai[1]) // beside the player
+	press(&c.add)
+	if st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) || st.Teams != [MaxSlots]uint8{1, 2, 1, 3} || st.TeamCount != 3 {
+		t.Fatalf("an ally and a third team: %v, teams %v of %d", st.Slots, st.Teams, st.TeamCount)
 	}
-	if u.slots[2].Sel != 2 {
-		t.Error("player 3's control does not show the AI that player 4 added")
+	pickRow(t, &c.levels[3], 3, update)
+	pickRow(t, &c.styles[3], 2, update)
+	if got := st.Incomes(); !slices.Equal(got, []float64{1, 1, 1, aiLevels[levelOrder[3]].income}) || st.Styles != [MaxSlots]uint8{0, 0, 0, 2} {
+		t.Errorf("player 4 is a hard builder, and they make %v, styles %v", got, st.Styles)
 	}
-	pick(&u.slots[2], 5)
-	pick(&u.slots[0], 1)
-	if st.Slots != slots(SlotAI, SlotAI) || !st.Spectate() {
-		t.Errorf("after emptying player 3 and watching: %v", st.Slots)
+	press(&c.ai[3])
+	if st.Levels[4] != st.Levels[3] {
+		t.Error("the next computer isn't as good as the last")
 	}
-	pick(&u.slots[1], 0)
-	if st.Slots != slots(SlotAI, SlotAI) || st.Levels[1] != 1 || !slices.Equal(st.Incomes(), []float64{1, aiLevels[1].income}) {
-		t.Errorf("an easy player 2: %v, levels %v, incomes %v", st.Slots, st.Levels, st.Incomes())
+	press(&c.move[4]) // from the last team to the first
+	if st.Teams != [MaxSlots]uint8{1, 2, 1, 3, 1} {
+		t.Errorf("teams %v after player 5 moved on", st.Teams)
 	}
-	if act := u.update(&st, l.seed, click(u.start.R.X+5, u.start.R.Y+5)); act != maStart {
+	press(&c.remove[1]) // the ones after move up
+	if st.Slots != slots(SlotYou, SlotAI, SlotAI, SlotAI) || st.Teams != [MaxSlots]uint8{1, 1, 3, 1} || st.Styles != [MaxSlots]uint8{0, 0, 2} || st.TeamCount != 3 {
+		t.Errorf("without player 2: %v, teams %v, styles %v", st.Slots, st.Teams, st.Styles)
+	}
+	press(&c.drop[2]) // which is empty now
+	if st.Teams != [MaxSlots]uint8{1, 1, 2, 1} || st.TeamCount != 2 {
+		t.Errorf("teams %v of %d without the second", st.Teams, st.TeamCount)
+	}
+	press(&c.drop[2]) // with a player in it
+	if st.Slots != slots(SlotYou, SlotAI, SlotAI) || st.Teams != [MaxSlots]uint8{1, 1, 1} || st.TeamCount != 1 {
+		t.Errorf("one team left: %v, teams %v", st.Slots, st.Teams)
+	}
+	if _, err := st.PlayerTeams(); err == nil {
+		t.Error("a match with nobody to fight")
+	}
+	for range 6 {
+		press(&c.add)
+	}
+	if st.Players() != MaxSlots || st.TeamCount != 7 {
+		t.Errorf("%d players on %d teams after adding six", st.Players(), st.TeamCount)
+	}
+	press(&c.two)
+	if st.Teams != [MaxSlots]uint8{1, 1, 1, 1, 2, 2, 2, 2} || st.TeamCount != 2 {
+		t.Errorf("two teams: %v", st.Teams)
+	}
+	press(&c.alone)
+	if st.Teams != [MaxSlots]uint8{1, 2, 3, 4, 5, 6, 7, 8} {
+		t.Errorf("free for all: %v", st.Teams)
+	}
+	if got, err := st.PlayerTeams(); got != nil || err != nil {
+		t.Errorf("everybody alone is no team at all, and they are %v, %v", got, err)
+	}
+	if press(&c.add); st.TeamCount != maxTeams {
+		t.Errorf("%d teams", st.TeamCount)
+	}
+	pickRow(t, &c.levels[0], 1, update)
+	if !st.Spectate() {
+		t.Error("the player doesn't watch")
+	}
+	if press(&u.start); act != maStart {
 		t.Errorf("Start: action %v", act)
 	}
-	if act := u.update(&st, l.seed, click(u.back.R.X+5, u.back.R.Y+5)); act != maBack {
+	if press(&u.back); act != maBack {
 		t.Errorf("Back: action %v", act)
 	}
 }
 
-// The same with the keyboard alone: Tab to a control, Left/Right to change it.
+// A player can be dragged to another team by what of their row does nothing else.
+func TestDragPlayerToTeam(t *testing.T) {
+	st, u := defaultSetup(), newSetupUI()
+	st.SetSlot(2, SlotAI)
+	update := func(in wInput) { u.update(&st, u.layout(&st, 1280, 800).seed, in) }
+	update(wInput{})
+	c := &u.teams
+	from, to := c.rowR[2], c.cards[1].r
+	if st.TeamCount != 3 || c.cards[1].team != 2 {
+		t.Fatalf("%d teams", st.TeamCount)
+	}
+	update(wInput{MouseX: from.X + 8, MouseY: from.Y + 12, Pressed: true, Down: true})
+	update(wInput{MouseX: to.X + 90, MouseY: to.Y + 8, Down: true})
+	if st.Teams[2] != 3 || c.held != 3 {
+		t.Errorf("on team %d while it is dragged", st.Teams[2])
+	}
+	if update(wInput{MouseX: to.X + 90, MouseY: to.Y + 8, Released: true}); st.Teams[2] != 2 {
+		t.Errorf("on team %d after the drag", st.Teams[2])
+	}
+	from = c.rowR[0]
+	update(wInput{MouseX: from.X + 8, MouseY: from.Y + 12, Pressed: true, Down: true})
+	if update(wInput{MouseX: 5, MouseY: 5, Released: true}); st.Teams[0] != 1 {
+		t.Error("dropped beside the cards, and on another team")
+	}
+}
+
+// The same with the keyboard alone: Tab goes through everything that is there, once.
 func TestSetupScreenKeyboard(t *testing.T) {
-	st := defaultSetup()
-	u := newSetupUI()
-	l := u.layout(1280, 800)
-	for i := 0; i <= suSlot4; i++ {
-		u.update(&st, l.seed, keys(wkTab))
+	st, u := defaultSetup(), newSetupUI()
+	update := func(in wInput) menuAction { return u.update(&st, u.layout(&st, 1280, 800).seed, in) }
+	goTo := func(f int) {
+		t.Helper()
+		for range suCount {
+			if update(keys(wkTab)); u.focus.Cur == f {
+				return
+			}
+		}
+		t.Fatalf("Tab never gets to %d", f)
 	}
-	u.update(&st, l.seed, keys(wkLeft)) // player 4: Empty -> AI
-	if st.Players() != 4 {
-		t.Fatalf("%d players after Left on player 4 (focus %d), want 4", st.Players(), u.focus.Cur)
+	goTo(suPlanets)
+	for range 5 {
+		update(keys(wkRight))
 	}
-	for range 3 { // the computers' styles
-		u.update(&st, l.seed, keys(wkTab))
-		u.update(&st, l.seed, keys(wkRight))
+	goTo(suCard(1, cardAI))
+	update(keys(wkEnter))
+	goTo(suRow(2, rowStyle))
+	update(keys(wkRight))
+	goTo(suRow(2, rowMove))
+	update(keys(wkEnter))
+	if st.Planets != 7 || st.Players() != 3 || st.Styles != [MaxSlots]uint8{0, 0, 1} || st.Teams != [MaxSlots]uint8{1, 2, 2} {
+		t.Errorf("%d planets, %d players, styles %v, teams %v", st.Planets, st.Players(), st.Styles, st.Teams)
 	}
-	if st.Styles != [MaxSlots]uint8{0, 1, 1, 1} {
-		t.Errorf("styles %v after Right on each", st.Styles)
-	}
-	for i := range MaxSlots { // player 1's team, 2's, ...
-		u.update(&st, l.seed, keys(wkTab))
-		for range i {
-			u.update(&st, l.seed, keys(wkEnter))
+	seen := map[int]bool{}
+	first := u.focus.Cur
+	for {
+		update(keys(wkTab))
+		if seen[u.focus.Cur] || !u.has(&st, u.focus.Cur) {
+			t.Fatalf("Tab went to %d", u.focus.Cur)
+		}
+		if seen[u.focus.Cur] = true; u.focus.Cur == first {
+			break
 		}
 	}
-	if st.Teams != [MaxSlots]uint8{0, 1, 2, 0} {
-		t.Errorf("teams %v after 0, 1, 2 and 3 presses", st.Teams)
+	if len(seen) != len(u.order(&st)) {
+		t.Errorf("Tab goes to %d of %d", len(seen), len(u.order(&st)))
 	}
-	u.update(&st, l.seed, keys(wkTab)) // Back
-	u.update(&st, l.seed, keys(wkTab)) // Start
-	if act := u.update(&st, l.seed, keys(wkEnter)); act != maStart {
+	update(keys(wkBackTab))
+	update(keys(wkTab))
+	if u.focus.Cur != first {
+		t.Error("back and forth is somewhere else")
+	}
+	goTo(suStart)
+	if act := update(keys(wkEnter)); act != maStart {
 		t.Errorf("Enter on Start: action %v", act)
 	}
 }
 
+// arrangements are ways to spread players over teams, empty ones too.
+func arrangements() (out []GameSetup) {
+	st := defaultSetup()
+	st.SetSlot(MaxSlots-1, SlotAI)
+	for teams := 1; teams <= maxTeams; teams++ {
+		for _, on := range []func(i int) int{
+			func(i int) int { return i % teams }, func(i int) int { return min(i, teams-1) }, func(i int) int { return max(0, i-MaxSlots+teams) }, func(int) int { return 0 }, func(int) int { return teams - 1 },
+		} {
+			s := st
+			s.TeamCount = teams
+			for i := range s.Teams {
+				s.Teams[i] = uint8(on(i) + 1)
+			}
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // Nothing overlaps and everything is on screen, open lists included, at every
-// window size in Settings.
+// window size in Settings, however the players are spread, in the lobby too.
 func TestSetupLayoutFits(t *testing.T) {
 	for _, res := range append([]string{"1280x720"}, resolutions...) { // the first as a smaller window or screen
 		w, h, ok := resolutionSize(res)
 		if !ok {
 			t.Fatalf("bad resolution %q", res)
 		}
-		u, st := newSetupUI(), defaultSetup()
-		u.systems = append(u.systems, u.systems...) // as if some were saved
-		u.show(&st)
-		l := u.layout(int32(w), int32(h))
-		rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R}
-		for _, d := range u.dropdowns() {
-			rs = append(rs, d.d.R)
-			if b := d.d.ListRect(); b.Y < 0 || b.Y+b.H > float32(h) {
-				t.Errorf("%s: a list goes from y %v to %v", res, b.Y, b.Y+b.H)
-			}
-		}
-		for i := range u.teams {
-			rs = append(rs, u.teams[i].R)
-		}
-		for i, a := range rs {
-			if a.X < l.panel.X || a.X+a.W > l.panel.X+l.panel.W || a.Y < l.panel.Y || a.Y+a.H > l.panel.Y+l.panel.H {
-				t.Errorf("%s: control %d %+v leaves the panel %+v", res, i, a, l.panel)
-			}
-			for j, b := range rs[:i] {
-				if a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H {
-					t.Errorf("%s: controls %d and %d overlap", res, i, j)
+		for n, st := range append(arrangements(), defaultSetup()) {
+			for _, lobby := range []*lobbyUI{nil, {}} {
+				u := newSetupUI()
+				u.systems = append(u.systems, u.systems...) // as if some were saved
+				if u.lobby = lobby; lobby != nil {
+					for i, k := range st.Slots {
+						lobby.now.Slots[i].Kind = map[SlotKind]netplay.SlotKind{SlotAI: netplay.SlotAI, SlotEmpty: netplay.SlotClosed}[k]
+					}
+				}
+				u.show(&st)
+				l := u.layout(&st, int32(w), int32(h))
+				rs := []wRect{l.seed, u.random.R, u.back.R, u.start.R, u.design.R, u.planets.R, l.orbits, u.teams.alone.R, u.teams.two.R, u.teams.add.R}
+				for _, d := range u.dropdowns() {
+					if !u.has(&st, d.focus) {
+						continue
+					}
+					rs = append(rs, d.d.R)
+					if b := d.d.ListRect(); b.Y < 0 || b.Y+b.H > float32(h) || b.X < 0 {
+						t.Errorf("%s, %d: a list is at %+v", res, n, b)
+					}
+				}
+				c := &u.teams
+				for i := range MaxSlots {
+					for f, b := range map[int]*Button{rowMove: &c.move[i], rowRemove: &c.remove[i]} {
+						if u.has(&st, suRow(i, f)) {
+							rs = append(rs, b.R)
+						}
+					}
+				}
+				for t := 1; t <= st.TeamCount; t++ {
+					for f, b := range []*Button{&c.ai[t], &c.person[t], &c.drop[t]} {
+						if u.has(&st, suCard(t, f)) {
+							rs = append(rs, b.R)
+						}
+					}
+				}
+				apart := func(rs []wRect, in wRect) {
+					t.Helper()
+					for i, a := range rs {
+						if a.X < in.X || a.X+a.W > in.X+in.W || a.Y < in.Y || a.Y+a.H > in.Y+in.H || a.H < 20 {
+							t.Fatalf("%s, %d, lobby %v: %d %+v leaves %+v", res, n, lobby != nil, i, a, in)
+						}
+						for j, b := range rs[:i] {
+							if a.X < b.X+b.W && b.X < a.X+a.W && a.Y < b.Y+b.H && b.Y < a.Y+a.H {
+								t.Fatalf("%s, %d, lobby %v: %d and %d overlap: %+v, %+v", res, n, lobby != nil, i, j, a, b)
+							}
+						}
+					}
+				}
+				apart(rs, l.panel)
+				var cards []wRect
+				for _, k := range c.cards {
+					cards = append(cards, k.r)
+				}
+				apart(cards, l.cards)
+				if l.panel.X < 0 || l.panel.Y+l.panel.H+50 > float32(h) { // the hint is below
+					t.Errorf("%s: panel %+v off screen", res, l.panel)
 				}
 			}
 		}
-		if l.panel.X < 0 || l.panel.Y+l.panel.H > float32(h) {
-			t.Errorf("%s: panel %+v off screen", res, l.panel)
-		}
+	}
+}
+
+// Whoever has no team gets one of their own, in a match saved before there were cards or
+// with players missing.
+func TestEverybodyGetsATeam(t *testing.T) {
+	st := defaultSetup()
+	st.SetSlot(3, SlotAI)
+	st.Teams, st.TeamCount = [MaxSlots]uint8{0, 1, 1, 0, 5}, 0
+	s := setupSeats(&st)
+	if st.settle(&s); st.Teams != [MaxSlots]uint8{2, 1, 1, 3} || st.TeamCount != 3 {
+		t.Errorf("teams %v of %d", st.Teams, st.TeamCount)
 	}
 }
 

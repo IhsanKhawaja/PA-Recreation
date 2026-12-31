@@ -66,9 +66,19 @@ func (a *App) drawGraphs() {
 		stampAt(faceBody, fitText(s, 20, int32(page.Max.X-x-30)), x, page.Min.Y+55, 20, visorText)
 	}
 	// Who is who: the lines' colors, with the score.
-	lx, room := x, (page.Max.X-x-30)/float64(len(a.curr.Players))-64
-	for _, p := range a.curr.Players {
-		rl.DrawRectangleRounded(rl.NewRectangle(float32(lx), float32(page.Min.Y)+93, 22, 5), 1, 4, graphColor(p.ID))
+	n := len(a.curr.Players)
+	rows := killRows(n)
+	per := (n + rows - 1) / rows
+	room := (page.Max.X-x-30)/float64(per) - 64
+	lx, ly := x, page.Min.Y+86
+	if rows > 1 {
+		ly = page.Min.Y + 77
+	}
+	for i, p := range a.curr.Players {
+		if i > 0 && i%per == 0 {
+			lx, ly = x, ly+20
+		}
+		rl.DrawRectangleRounded(rl.NewRectangle(float32(lx), float32(ly)+7, 22, 5), 1, 4, graphColor(p.ID))
 		name := sideName(&a.curr, p.ID)
 		if p.ID == localPlayer && !watching {
 			name += " (you)"
@@ -77,7 +87,12 @@ func (a *App) drawGraphs() {
 		if p.Kills == 1 {
 			noun = "kill"
 		}
-		lx += 30 + float64(stampAt(faceBody, fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), 19, int32(room)), lx+30, page.Min.Y+86, 19, visorText)) + 34
+		text := fitText(fmt.Sprintf("%s: %d %s", name, p.Kills, noun), 19, int32(room))
+		wide := float64(stampAt(faceBody, text, lx+30, ly, 19, visorText))
+		if rows > 1 { // in columns
+			wide = room
+		}
+		lx += 30 + wide + 34
 	}
 
 	h := a.curr.History
@@ -183,7 +198,7 @@ func (a *App) drawGraph(g *graph, well screenRect, first, last uint32, at float6
 		rl.DrawCircleV(c, 3.5, graphColor(s.Player))
 		ys[i] = float64(c.Y) - 9
 	}
-	const row = 18
+	row := math.Min(18, (h+6)/float64(len(ys)))
 	for i, y := range spread(ys, row, p.Min.Y-10, p.Max.Y-4) {
 		s := a.curr.History[i]
 		x := int32(p.Max.X) + 12

@@ -173,3 +173,21 @@ func TestGameOverSaysHowLong(t *testing.T) {
 		t.Errorf("out at %d, over at %d", a.outAt, a.overAt)
 	}
 }
+
+// The kills of eight players fit in the panel, and so does who of a large team is left.
+func TestGameOverWithEight(t *testing.T) {
+	for players, want := range map[int]int{0: 1, 2: 1, 4: 1, 5: 2, 8: 2} {
+		if got := killRows(players); got != want {
+			t.Errorf("%d players' kills take %d rows, want %d", players, got, want)
+		}
+	}
+	defer learnTeams(&protocol.Snapshot{})
+	s := protocol.Snapshot{}
+	for i := range 8 {
+		s.Players = append(s.Players, protocol.PlayerState{ID: protocol.PlayerID(i + 1), Team: uint8(1 + i/4), Alive: i > 0})
+	}
+	learnTeams(&s)
+	if got, want := fightOn(s, 1), "3 allies fight on: if they win, so do you"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -78,7 +78,7 @@ func TestStampsInFiles(t *testing.T) {
 	if got, err := Decode(b); err != nil || got != s {
 		t.Errorf("came back otherwise: %v", err)
 	}
-	if !strings.Contains(string(b), `"version": 4`) {
+	if !strings.Contains(string(b), `"version": 5`) { // of its many moons (TestNewestFiles has the others)
 		t.Error("an older game would open it without what was placed")
 	}
 	if s.Home.Hash() == plain.Home.Hash() || s.Moon[0].HashMoon() == plain.Moon[0].HashMoon() {

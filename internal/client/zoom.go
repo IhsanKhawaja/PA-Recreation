@@ -60,6 +60,9 @@ func winH() float64 { return float64(rl.GetScreenHeight()) / zoom }
 
 // cursor is where the mouse is, in the same pixels.
 func cursor() rl.Vector2 {
+	if tourHand.on {
+		return tourHand.at
+	}
 	m := rl.GetMousePosition()
 	return rl.Vector2{X: m.X / float32(zoom), Y: m.Y / float32(zoom)}
 }

@@ -34,8 +34,6 @@ const (
 	// MaxWrecks bounds how many wrecks there can be, for the tick and the
 	// screen. Past it the ones holding the least metal go first.
 	MaxWrecks = 4000
-	// maxTeams bounds Wreck.seen.
-	maxTeams = 8
 )
 
 // Wreck is what is left of a destroyed unit. It keeps the unit's ID, which is
@@ -49,7 +47,7 @@ type Wreck struct {
 	Cell    int32
 	Metal   float64 // 0 = gone, and kept only until everybody who remembers it has seen that
 
-	seen [maxTeams]float64 // per player (index ID-1): Metal when its team last saw it, 0 = never, or known to be gone
+	seen [MaxPlayers]float64 // per player (index ID-1): Metal when its team last saw it, 0 = never, or known to be gone
 }
 
 // reclaimJob is one builder at work on one wreck this tick.
@@ -91,7 +89,7 @@ func (w *World) leaveWreck(u *Unit) {
 	if u.Layer == protocol.LayerAir {
 		k.Pos = w.groundAt(u.Body, u.Pos)
 	}
-	for i := range min(len(w.Players), maxTeams) {
+	for i := range min(len(w.Players), MaxPlayers) {
 		if u.Owner == w.Players[i].ID || w.CellVisible(w.Players[i].ID, k.Body, k.Cell) {
 			k.seen[i] = metal
 			w.wreckNews[i+1] = true
@@ -133,14 +131,14 @@ func (w *World) sortWrecks() {
 func (w *World) updateWreckSight() {
 	for i := range w.Wrecks {
 		k := &w.Wrecks[i]
-		for t := range min(len(w.Players), maxTeams) {
+		for t := range min(len(w.Players), MaxPlayers) {
 			if k.seen[t] != k.Metal && w.CellVisible(w.Players[t].ID, k.Body, k.Cell) {
 				k.seen[t] = k.Metal
 				w.wreckNews[t+1] = true
 			}
 		}
 	}
-	w.Wrecks = slices.DeleteFunc(w.Wrecks, func(k Wreck) bool { return k.Metal <= 0 && k.seen == [maxTeams]float64{} })
+	w.Wrecks = slices.DeleteFunc(w.Wrecks, func(k Wreck) bool { return k.Metal <= 0 && k.seen == [MaxPlayers]float64{} })
 }
 
 // wreckStates is the wrecks viewer knows, as it last saw them (viewer 0: all,
@@ -194,7 +192,7 @@ func (w *World) applyReclaim(u *Unit, c protocol.Command) {
 }
 
 func (w *World) knowsWreck(p protocol.PlayerID, k *Wreck) bool {
-	return p > 0 && int(p) <= maxTeams && k.seen[p-1] > 0
+	return p > 0 && int(p) <= MaxPlayers && k.seen[p-1] > 0
 }
 
 const (

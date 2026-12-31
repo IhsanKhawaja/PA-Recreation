@@ -21,6 +21,7 @@ import (
 var (
 	hordeKind   = flag.String("horde", "", "speed test: stage a battle between two huge armies, 'tiny' (500 small units a side), 'large' (100 a side) or 'titans' (1,000 titan-size units in all)")
 	hordeSide   = flag.Int("horde-n", 0, "with -horde: units in each army (0 = the kind's own)")
+	hordeOwners = flag.Int("horde-owners", 2, "with -horde: how many players the units belong to, 2 to 8, half of them on each side")
 	hordeCam    = flag.String("horde-cam", "army", "with -horde: 'army' (both armies in view), 'front' (over the front line) 'close' (in the thick of it) or 'film' (from one to the other, for clips)")
 	hordeWarm   = flag.Float64("horde-warm", 0, "with -horde: fight this many seconds before the window opens")
 	hordeAI     = flag.Bool("horde-ai", false, "with -horde: the computer opponent commands the enemy army too")
@@ -31,16 +32,23 @@ var (
 	cpuProfile  = flag.String("cpuprofile", "", "write a CPU profile of the run here")
 )
 
+// theHorde is the kind that -horde asks for.
+func theHorde() (horde.Kind, error) {
+	k, err := horde.Find(*hordeKind)
+	k.Owners = min(*hordeOwners, sim.MaxPlayers)
+	return k, err
+}
+
 // hordeConfig changes the world setup for -horde.
 func hordeConfig(cfg *sim.Config) {
-	if k, err := horde.Find(*hordeKind); err == nil {
+	if k, err := theHorde(); err == nil {
 		k.Adjust(cfg)
 	}
 }
 
 // stageHorde puts the armies on w and returns the game that commands them.
 func stageHorde(w *sim.World, terrain []protocol.TerrainData, fog bool) client.Sim {
-	k, err := horde.Find(*hordeKind)
+	k, err := theHorde()
 	if err == nil {
 		staged, err = horde.Stage(w, k, *hordeSide)
 	}

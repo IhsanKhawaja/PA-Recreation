@@ -51,6 +51,7 @@ func withSlots(cfg sim.Config, st client.GameSetup, players []netplay.Player) si
 			}
 		}
 	}
+	cfg.Teams = client.Together(cfg.Teams)
 	return cfg
 }
 

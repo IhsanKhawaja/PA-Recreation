@@ -49,7 +49,7 @@ func (m *matchTracker) notePlay(w *sim.World, army []float64) {
 			continue
 		}
 		for _, o := range w.Units {
-			if o.Owner != 0 && o.Owner != u.Owner && o.Body == 1 && (o.Def.Kind == protocol.DefStructure || o.Def.ID == defs.Commander) && o.Pos.Sub(u.Pos).LenSq() <= playNear*playNear {
+			if enemies(w, u.Owner, o.Owner) && o.Body == 1 && (o.Def.Kind == protocol.DefStructure || o.Def.ID == defs.Commander) && o.Pos.Sub(u.Pos).LenSq() <= playNear*playNear {
 				at[u.Owner-1]++
 				break
 			}
