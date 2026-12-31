@@ -24,7 +24,6 @@ const (
 	moreHands     = 4         // ... and more of them with more income
 	gunnerAir     = 15 * 1200 // before this tick it makes no bombers
 	gunnerOrbit   = 18 * 1200 // ... and no satellites
-	gunnerSky     = 4         // turrets against satellites, at most
 	gunnerSiege   = 110.0     // metal per second to spend before the first Siege Cannon
 	handStep      = 25.0      // metal per second to spend for each of those
 	gunnerPower   = 900.0     // energy per second beside what everybody plans for: the crew's
@@ -54,12 +53,6 @@ func artilleryHabits() habits {
 // creep is what builder b builds of the line of guns, if anything. Those of its crew do
 // nothing else: ok without a def tells them to wait.
 func (p *Player) creep(b *protocol.UnitState) (def protocol.DefID, dir mathx.Vec3, ok bool) {
-	// It has no satellites of its own for long: guns against other people's.
-	if (p.launcherSeen || p.satsSeen > 0) && p.count(defs.OrbitTurret) < min(1+p.satsSeen, gunnerSky) {
-		if site, ok := p.baseSite(defs.OrbitTurret); ok {
-			return defs.OrbitTurret, site, true
-		}
-	}
 	if b.ID == p.commander || !buildsGates(b.Def) || defs.Get(b.Def).Advanced || !p.haveEnemy {
 		return "", mathx.Vec3{}, false
 	}

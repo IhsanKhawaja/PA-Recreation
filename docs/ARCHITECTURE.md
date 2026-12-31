@@ -870,8 +870,14 @@ without the client importing the sim.
   - *Escorts (T19, `wantEscort`):* with the economy gate (`orbitReady`) the launcher builds an orbital fighter after
     each of its first satellites, up to 2 orbit-capable units (finished + queued, counter fighters included): laser,
     fighter, laser, fighter, laser. Before, fighters existed only against enemy orbit, so `escort` rarely had anyone.
-  - *Guards (AI-5, `guard.go`):* once the AI has found an enemy launcher it keeps one orbital fighter at home, and
-    two for every enemy satellite it has seen in the last 5 minutes (6 at most). It builds its own launcher for
+  - *Skylances (`skylance.go`):* every player is shown an enemy's Orbital Launcher or Orbital Factory from its first moment (`Def.Announced`,
+    `World.unitVisibleTo`), and so is the AI. It answers with one Skylance at its base; an easy or casual one waits until the launcher is
+    finished. From minute 12 (`skyUntil`) one that is lost isn't replaced. Its army takes the announcement for nothing: a launcher that nobody of its
+    own has seen isn't among its enemies (`unseenPad`). Its own satellites stay clear of Skylances it knows of and of places where one was
+    lost in the last 5 minutes, and raid the extractors that nothing guards (`stayClear`). From minute 15 its bombers stay out of the waves while a
+    Skylance stands beside the enemy commander, and go at it together, 6 the first time and 3 more after each that failed (`openSky`).
+  - *Guards (AI-5, `guard.go`):* the AI keeps two orbital fighters at home for every enemy satellite it has seen in the last 5 minutes (6 at
+    most), and one against a launcher where Skylances are locked (the war). It builds its own launcher for
     them before its economy would ask for one, and `escort` never sends them out. Two fighters (600 metal) kill a
     satellite (4,000) in 14 s. Guards answer only satellites within 500 of the base and walk home after a chase. From
     minute 18 (`guardsUntil`) none are kept: with guards on both sides 1 game in 40 never ended. Before, the AI had as many fighters as armed enemies in sight, and they came late.
@@ -1016,6 +1022,11 @@ opens the solar-system view.
 **Warnings (`warnings.go`)** are alerts of what is still on its way: an armed satellite within `orbitMargin` of having something of the player's in range, and
 `armyLeast` or more armed enemies in one crowd within `armyNear` of a building or the commander, seen or on the radar. The same army is news again when it
 has grown by `armyMore`, or after a minute.
+
+**Launchers (`launchalert.go`).** An enemy's Orbital Launcher or Orbital Factory is an alert when its site is marked out and when it is finished, with
+the name of what stops satellites if the player has nothing that does. Not an ally's, and not those that stand when a match begins. More from one
+player within a minute is no news, and all of them share one banner ("and 2 more"); Space goes to each. On the map they are symbols, with a ring
+until they are finished (`mapDraw.pads`).
 
 **Jumps (`jumpTo`)** to alerts, groups, the commander and idle fabricators keep the camera's height above the ground (`eyeHeight`), not
 its distance from the planet's middle: hills, the sea and another planet's size would change the first. What a jump couldn't reach (a
@@ -1504,7 +1515,7 @@ Host-clocked lockstep. Every computer runs the whole simulation, computer player
 cross the network, so the size of an army costs nothing: a thousand units told to move are one order of
 about 2 KB.
 
-- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (four slots: open, closed,
+- **The host** (`netplay.Host`) runs inside the hosting player's game. It has the lobby (eight slots: open, closed,
   AI or a player; ready; start) and then the clock: every 50 ms it closes a turn, one tick and the orders that came
   in since the last, stamps each order with the player of the connection it came in on, and sends it to everybody.
   The host's own player is a client like the others, over a pipe.
@@ -1516,7 +1527,7 @@ about 2 KB.
   the unit table and of a short battle, so two different versions don't start a match at all. The host words the refusal (`otherVersion`), so an older copy too says who has to update.
 - **Leaving** is `CmdSurrender` in the next turn: the commander blows up, on every computer in the same tick. The same goes for a
   connection silent for 15 s, or a computer that holds everybody up for a minute. There is no way back into a match yet.
-  When the host leaves, the match is over for all.
+  The host may leave as well (below).
 - **Nothing that arrives is trusted**, on either side: messages have a size limit and turns a number, numbers have ranges (no
   NaN), names are cut to what the font has, a unit is named once per order, and a player has 10,000 units' worth of orders per turn. `FuzzCommand`,
   `TestHostileGuests` and `TestHostileHost` try it; `TestAnyOrdersAreSafe` gives the simulation random orders.
@@ -1524,6 +1535,32 @@ about 2 KB.
   the fog of war.
 - `netplay` knows only `net.Conn`, `protocol` and JSON settings it doesn't read; how the computers find each other is `connect`'s job (below).
   `netmatch.Game` is the simulation on the other side: a `Step` plays the next turn. `cmd/netbench` plays whole matches between processes.
+
+### When the host leaves (`netplay/handover.go`, `netplay/links.go`, NET-4)
+
+Every computer has the whole match, computer players included, so what goes with the host is the clock, the connections and the
+orders on their way. Another player's computer takes these over. There is no server and no vote in the usual sense; what counts is that everybody
+who plays on has the same turns.
+
+- **Connections beforehand.** As soon as two guests are in a lobby they connect with each other (`JoinConfig.Reach`, which is
+  `connect.Reach`: ICE, SCTP and TLS as with the host). The notes for it go through the host, so it needs no relay. Nothing of the match goes over these
+  connections; each side says once a second how it stands (`peerState`).
+- **Who is next** the host says (`heirs`): the guest who is connected with the most others first, among equals who came first.
+- **When a host is gone:** at once when it says goodbye (`msgLeaving`) or the connection breaks; after 10 s of silence if all guests hear nothing; after
+  15 s for one alone. A guest who has lost the host takes nothing more from it. If the others still hear the host, it is that guest who is out.
+- **The change.** The first in line who is still there is the heir. Everybody tells it how many turns they have, and sends those it
+  lacks: all copies of a turn are the same, so afterwards nobody has played one that the others don't have. Then it starts a `Host` at that tick, sends each
+  what they lack in turn, and goes on. Orders that came back in no turn are sent again, once each (`Client.pending`). Whoever isn't there any more surrenders, the old host too.
+- **How many it takes:** after a goodbye whoever is there. After a silence more than half of the guests (half with the first in line), because somebody who
+  hears nobody has probably lost their own connection; with a single guest, that one.
+- **An old host that comes back** finds all its guests gone at once, and is told that they may play on without it (`Host.lookAlone`), instead of
+  winning against nobody. There is no way back in.
+- **The lobby** changes hands the same way. The heir moves to slot 0 and keeps its team (`movedToHost`), gets the host's
+  screen, and listens with the same join code (`Lobby.Code`, `connect.Options.Code`). Through a meeting point the code is a new one.
+- **What doesn't work:** guests whose networks allow no direct connection between them. They are told that they can't reach the new host, and are out. The host's
+  menu says so before it leaves (`Host.Heir`).
+- **Whom one trusts:** as with the host, the heir could make up what it likes; a guest alone, by lying, can't end or stop the match for the others (`TestLiars`).
+- `TestHost...` in `handover_test.go` play with pulled cables. Between processes: `cmd/netbench -quit`, `-leave`.
 
 ### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
 
@@ -1659,7 +1696,7 @@ While a line is being written `chatKey` takes every key.
   one is late the game holds still, and has that much more in hand afterwards; with two turns to spare for two seconds it plays 5% faster,
   and more than six behind it catches up, up to five times as fast.
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
-- **For recordings and tests:** `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
+- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
 
 ## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)

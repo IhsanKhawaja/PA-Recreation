@@ -33,7 +33,7 @@ func creeperHabits() habits {
 
 // towerOn is the next tower of the line, if builder b is one of its crew.
 func (p *Player) towerOn(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, bool) {
-	if def, site, ok := p.guardsSky(maxAATurr, 2); ok {
+	if def, site, ok := p.moreFlak(maxAATurr); ok {
 		return def, site, true
 	}
 	if b.ID == p.commander || !p.haveEnemy || p.energyStalled() || p.extractors() < towersFrom || p.count(defs.BotFactory)+p.count(defs.VehicleFactory) < minFactories || !p.enlist(b, p.creepers()) {

@@ -2232,3 +2232,19 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Nothing; it should have come with the letters.
 - **Pictures:** `docs/screenshots/queue-counts-before-after.jpg`
 - **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters". The coordinating session took the counts as part of that fix.
+
+## 2026-12-31 03:40 — The match goes on when the host leaves
+- **Session/branch:** netplay/host-leaves (cloud thread)
+- **What was built:** When the host leaves an online match, crashes, or can't be heard for ten seconds, another player's computer takes over and the others play on. Their orders, a pause and the computer players stay. In the lobby the next player gets the host's place and buttons, with the same join code. The host's menu says whose computer takes over, and "End Match for All" is "Leave Match". A host whose connection was away for too long is told that the others may play on without them.
+- **What worked:** The computers all play the whole match already, so only the clock and the connections had to move. The guests' connections with each other are made while the host is still there to introduce them. Tests in which every order has a number and every state is compared; whole matches between eight processes with 80 ms there and back and 2% of the packets lost, where some computers were seven turns behind others when the host died, ended the same everywhere.
+- **What went wrong:** The first version started a second host when the first word of the new one took a moment; the race detector found it. A review of the finished branch by a fresh agent found seven more, two of which would have hit honest players: a guest who helped the new host with turns it already had was thrown out, and somebody who joined after one change of host was out at the next.
+- **Pictures:** `docs/screenshots/host-leaves/`
+- **Not known:** a match between real homes. Players whose networks don't let them connect with each other lose the match when their host leaves.
+- **How I steered / corrected the agent:** Ihsan, asked about the new lobby with the note that a match ends when the host leaves: "Merge and fix host".
+
+## 2026-12-31 03:20 — Launchers are no secret
+- **Session/branch:** orbit/launcher-alert (cloud thread)
+- **What was built:** Whoever starts an Orbital Launcher or an Orbital Factory is seen by every player from that moment. An alert says so when it is begun and again when it is finished, names the Skylance if the player has nothing against satellites, and a click goes there. The small map shows it with its symbol. Computer opponents use the same news: they build a Skylance at their base.
+- **What worked:** A computer that goes for an early Laser Satellite and nothing else won 20 of 40 matches before, 9 of them within 12 minutes. Now it wins 11, none before minute 12.
+- **What went wrong:** The first version did what stopped this on December 28: 2 of 120 matches no longer ended, because one Skylance makes satellites useless and they are what ends a match that is stuck. It took three more things: satellites fly around Skylances and raid what nobody guards, one tower instead of two, and bombers that go for it late, in bigger groups each time. All 160 matches between two now end within 36 minutes (before: 28), all 32 between four within 32. They take a minute and a half longer, 18.6 minutes on average.
+- **How I steered / corrected the agent:** Ihsan: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then." Titans itself keeps launchers secret, so this is ours.

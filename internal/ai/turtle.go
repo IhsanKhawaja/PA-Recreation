@@ -34,12 +34,10 @@ const (
 	fortArmy       = 1200.0 // metal of the army that is enough while the fortress grows
 	fortArmyMore   = 300.0  // ... and more by the minute
 	fortGuns       = 5
-	fortGunFrom    = 45.0 // metal per second to spend for the first gun behind the ring
-	fortGunMore    = 14.0 // ... and for each further one
-	fortGunNear    = 95.0 // which stand this far from the base
-	fortFlak       = 8    // turrets against aircraft, one for every two seen
-	fortSky        = 3    // against satellites
-	fortSkyFrom    = 9 * 1200
+	fortGunFrom    = 45.0  // metal per second to spend for the first gun behind the ring
+	fortGunMore    = 14.0  // ... and for each further one
+	fortGunNear    = 95.0  // which stand this far from the base
+	fortFlak       = 8     // turrets against aircraft, one for every two seen
 	fortSiege      = 120.0 // metal per second to spend before the first Siege Cannon
 )
 
@@ -92,15 +90,9 @@ func (p *Player) around(turn, r float64) mathx.Vec3 {
 	return p.base.Scale(mathx.Cos(b)).Add(dir.Scale(mathx.Sin(b)))
 }
 
-// guardsSky is a turret that p wants against what it has seen in the air or in orbit:
-// at most flak and sky of them.
-func (p *Player) guardsSky(flak, sky int) (protocol.DefID, mathx.Vec3, bool) {
-	if (p.launcherSeen || p.satsSeen > 0) && p.count(defs.OrbitTurret) < min(1+p.satsSeen, sky) {
-		if site, ok := p.baseSite(defs.OrbitTurret); ok {
-			return defs.OrbitTurret, site, true
-		}
-	}
-	if p.airSeen > 0 && p.count(defs.AATurret) < min(1+p.airSeen/2, flak) {
+// moreFlak is a turret against aircraft that p wants after what it has seen of them: at most most.
+func (p *Player) moreFlak(most int) (protocol.DefID, mathx.Vec3, bool) {
+	if p.airSeen > 0 && p.count(defs.AATurret) < min(1+p.airSeen/2, most) {
 		if site, ok := p.aaSite(); ok {
 			return defs.AATurret, site, true
 		}
@@ -115,13 +107,8 @@ func (p *Player) fortify(b *protocol.UnitState) (protocol.DefID, mathx.Vec3, boo
 		return none()
 	}
 	p.walled = p.approach()
-	if def, site, ok := p.guardsSky(fortFlak, fortSky); ok {
+	if def, site, ok := p.moreFlak(fortFlak); ok {
 		return def, site, true
-	}
-	if p.tick >= fortSkyFrom && !p.simple() && p.count(defs.OrbitTurret) < 1 {
-		if site, ok := p.baseSite(defs.OrbitTurret); ok {
-			return defs.OrbitTurret, site, true
-		}
 	}
 	// The commander and a few others see to the fortress: the rest go for metal.
 	if b.ID != p.commander && !p.enlist(b, masonsFirst+p.extractors()/masonsMore) {

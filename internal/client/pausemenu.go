@@ -137,19 +137,16 @@ func pauseItems(canRestart, canSave, canLoad bool) []pauseItem {
 
 // onlinePauseItems are the buttons in a match with other people, which goes on
 // behind the menu unless somebody pauses it.
-func onlinePauseItems(paused, host, over bool) []pauseItem {
-	hold, leave := "Pause Match", "Leave Match"
+func onlinePauseItems(paused, over bool) []pauseItem {
+	hold := "Pause Match"
 	if paused {
 		hold = "Go On"
-	}
-	if host && !over {
-		leave = "End Match for All"
 	}
 	return []pauseItem{
 		{pauseResume, "Back to the Match", true, ""},
 		{pauseSettings, "Settings", true, ""},
 		{pauseAll, hold, !over, "the match is over"},
-		{pauseMainMenu, leave, true, ""},
+		{pauseMainMenu, "Leave Match", true, ""},
 		{pauseQuit, "Quit to Desktop", true, ""},
 	}
 }

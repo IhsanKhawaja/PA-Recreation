@@ -20,8 +20,9 @@ const maxWaiting = 10 * maxLead
 // Client is a player's end of a match, the host's own included. All methods
 // can be called from any goroutine.
 type Client struct {
-	w  *writer
-	mu sync.Mutex
+	cfg  JoinConfig
+	mu   sync.Mutex
+	line *writer // to the host; nil while there is none
 
 	lobby  Lobby
 	begun  *Start
@@ -33,19 +34,64 @@ type Client struct {
 	at     uint64 // the tick this computer has got to
 	err    error  // why it is over
 	ended  chan struct{}
-	once   sync.Once
+
+	// For when the host leaves (handover.go, links.go).
+	me, host int // members
+	names    map[int]string
+	out      map[int]bool // who has left the match
+	view     int          // how many hosts there were before this one
+	heirs    heirs
+	heardAt  time.Time          // when the host last said something
+	loaded   bool               // Loaded was called
+	pending  []protocol.Command // orders of this player that no turn has had yet
+	owing    bool               // they have to be sent again, once the turn owed is there
+	owed     uint64
+	past     [][]byte // the last turns, as they came
+	states   [][]byte // the last two msgHash
+	links    map[int]*link
+	tries    map[int]*try
+	tryNo    int
+	again    map[int]time.Time // before which nobody tries again
+	beat     time.Time
+	lost     *loss // set while there is no host
+	leads    *Host // this computer is the host now
+	moved    *Successor
+}
+
+// JoinConfig is what a Client needs to know. Name and Check are for the host.
+type JoinConfig struct {
+	Name, Check string
+
+	// Reach connects two guests, so that one of them can take the host's place.
+	// Without it that works only for a guest who is alone with the host.
+	Reach Reach
+	// Interval and Log are HostConfig's, for a guest who becomes the host.
+	Interval time.Duration
+	Log      func(format string, args ...any)
+	// Moved is the lobby's settings after the player in slot from has moved to
+	// the host's place, slot 0, which leaves theirs open.
+	Moved func(settings json.RawMessage, from int) json.RawMessage
 }
 
 // Join introduces a player on c, a connection to a host, and waits until they
 // are in the lobby. The error is one for the player. c is closed with it.
 func Join(c net.Conn, name, check string) (*Client, error) {
+	return JoinWith(c, JoinConfig{Name: name, Check: check})
+}
+
+// JoinWith is Join for somebody who can take the host's place.
+func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
+	if cfg.Log == nil {
+		cfg.Log = func(string, ...any) {}
+	}
 	c.SetDeadline(time.Now().Add(idleTimeout))
-	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: check, Name: name})); err != nil {
+	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name})); err != nil {
 		c.Close()
 		return nil, errors.New("the connection to the host was lost")
 	}
 	in := bufio.NewReader(c)
-	cl := &Client{next: 1, ended: make(chan struct{})}
+	cl := &Client{cfg: cfg, next: 1, ended: make(chan struct{}), heardAt: time.Now(), names: map[int]string{}, out: map[int]bool{},
+		links: map[int]*link{}, tries: map[int]*try{}, again: map[int]time.Time{}}
 	kind, b, err := readMessage(in, maxFromHost)
 	if err == nil && kind != msgLobby && kind != msgBye {
 		err = errors.New("neither in nor out")
@@ -64,8 +110,9 @@ func Join(c net.Conn, name, check string) (*Client, error) {
 		return nil, errors.New("the host doesn't answer")
 	}
 	c.SetDeadline(time.Time{})
-	cl.w = newWriter(c)
-	go cl.hear(c, in)
+	cl.line = newWriter(c)
+	go cl.hear(c, cl.line, in)
+	go cl.watch()
 	return cl, nil
 }
 
@@ -74,40 +121,119 @@ type byeError struct{ why string }
 
 func (e byeError) Error() string { return e.why }
 
-func (c *Client) hear(conn net.Conn, in *bufio.Reader) {
+// hear takes the host's messages until the connection ends. w is its other end.
+func (c *Client) hear(conn net.Conn, w *writer, in *bufio.Reader) {
 	for {
 		conn.SetReadDeadline(time.Now().Add(idleTimeout))
 		kind, b, err := readMessage(in, maxFromHost)
-		if err != nil {
-			err = byeError{"The connection to the host was lost."}
-		} else {
-			err = c.take(kind, b)
-		}
-		if err != nil {
-			if bye := (byeError{}); !errors.As(err, &bye) {
-				err = byeError{"The host sent something that makes no sense."}
-			}
-			c.end(err)
+		if !c.heard(w, kind, b, err) {
 			return
 		}
 	}
 }
 
-// end is over and out, for the first reason given.
-func (c *Client) end(err error) {
-	c.once.Do(func() {
-		c.mu.Lock()
-		c.err = err
-		c.mu.Unlock()
-		close(c.w.quit)
-		close(c.ended)
-	})
-}
+// errLeaving is that the host has said goodbye.
+var errLeaving = errors.New("the host leaves")
 
-// take acts on one message from the host.
-func (c *Client) take(kind msgKind, b []byte) error {
+// heard takes the next message from the host at w, or that there is none, and
+// says whether to go on listening.
+func (c *Client) heard(w *writer, kind msgKind, b []byte, err error) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.err != nil {
+		return false
+	}
+	if c.line != w { // not the host, or not any more
+		if err == nil && kind == msgTakeover && c.lost != nil { // this computer's own
+			err = c.takenOver(w, c.me, b)
+		}
+		if err != nil {
+			w.end()
+		}
+		return err == nil
+	}
+	if err != nil {
+		c.lose(false)
+		return false
+	}
+	c.heardAt = time.Now()
+	switch err = c.take(kind, b); {
+	case err == nil:
+		return true
+	case errors.Is(err, errLeaving):
+		c.lose(true)
+		return false
+	}
+	if bye := (byeError{}); !errors.As(err, &bye) {
+		err = byeError{"The host sent something that makes no sense."}
+	}
+	c.finish(err)
+	return false
+}
+
+// finish is over and out, for the first reason given. c.mu is held.
+func (c *Client) finish(err error) {
+	if c.err != nil {
+		return
+	}
+	c.err = err
+	if c.line != nil {
+		c.line.end()
+	}
+	for _, l := range c.links {
+		l.w.end()
+	}
+	for _, t := range c.tries {
+		t.stop()
+	}
+	close(c.ended)
+}
+
+// start is the match to make, from the host or from a guest who was told before
+// the host was gone. c.mu is held.
+func (c *Client) start(b []byte) error {
+	var s Start
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	if c.begun != nil || len(s.Settings) > maxSettings {
+		return errors.New("a start that can't be")
+	}
+	if c.lost != nil { // it is the other's: who is this player?
+		s.You = 0
+		for _, p := range s.Players {
+			if p.Member == c.me && !p.AI {
+				s.You = p.ID
+			}
+		}
+	}
+	if err := s.Check(); err != nil {
+		return err
+	}
+	c.begun = &s
+	return nil
+}
+
+// addTurn takes the next turn, which came as b. c.mu is held.
+func (c *Client) addTurn(b []byte, cmds []protocol.Command) {
+	c.next++
+	c.turns = append(c.turns, cmds)
+	c.past = append(c.past, b)
+	if len(c.past) > keptTurns {
+		c.past = slices.Delete(c.past, 0, len(c.past)-keptTurns)
+	}
+	mine := 0
+	for i := range cmds {
+		if cmds[i].Player == c.begun.You {
+			mine++
+		}
+	}
+	c.pending = slices.Delete(c.pending, 0, min(mine, len(c.pending))) // the host keeps their order
+	c.settleOrders()
+}
+
+// take acts on one message from the host. c.mu is held.
+func (c *Client) take(kind msgKind, b []byte) error {
 	switch kind {
 	case msgLobby:
 		var l Lobby
@@ -119,36 +245,31 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		}
 		for i := range l.Slots {
 			s := &l.Slots[i]
-			if s.Kind > SlotPlayer {
+			if s.Kind > SlotPlayer || s.Kind == SlotPlayer && s.Member != 0 && slices.ContainsFunc(l.Slots[:i], func(o Slot) bool { return o.Member == s.Member }) {
 				return errors.New("a slot that can't be")
 			}
 			if s.Kind == SlotPlayer {
 				s.Name = CleanName(s.Name)
+				c.names[s.Member] = s.Name
 			}
 		}
 		c.lobby = l
+		c.me, c.host, c.view = l.Slots[l.You].Member, l.Slots[0].Member, l.View
+		c.tidyLinks()
 	case msgStart:
-		var s Start
-		if err := json.Unmarshal(b, &s); err != nil {
-			return err
-		}
-		if c.begun != nil || len(s.Settings) > maxSettings {
-			return errors.New("a start that can't be")
-		}
-		if err := s.Check(); err != nil {
-			return err
-		}
-		c.begun = &s
+		return c.start(b)
 	case msgTurn:
 		tick, cmds, err := readTurn(b)
 		if err != nil {
 			return err
 		}
+		if c.begun != nil && tick < c.next { // another guest gave it already, while there was no host
+			return nil
+		}
 		if c.begun == nil || tick != c.next || len(c.turns) >= maxWaiting {
 			return errors.New("a turn out of turn")
 		}
-		c.next++
-		c.turns = append(c.turns, cmds)
+		c.addTurn(b, cmds)
 	case msgStatus:
 		var s Status
 		if err := json.Unmarshal(b, &s); err != nil || len(s.Waiting) > MaxPlayers {
@@ -169,6 +290,21 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		if l.Name, l.Why = CleanName(l.Name), cleanText(l.Why); len(c.left) < MaxPlayers {
 			c.left = append(c.left, l)
 		}
+		if c.begun != nil && l.Player >= 1 && int(l.Player) <= len(c.begun.Players) {
+			c.out[c.begun.Players[l.Player-1].Member] = true
+			c.tidyLinks()
+		}
+	case msgHeirs:
+		var n heirs
+		if err := json.Unmarshal(b, &n); err != nil || len(n.Order) > MaxPlayers {
+			return errors.New("heirs that can't be")
+		}
+		c.heirs = n
+	case msgNote:
+		return c.noted(b)
+	case msgLeaving:
+		return errLeaving
+	case msgPeer: // from when it was a guest
 	case msgSaid:
 		var s Say
 		if err := json.Unmarshal(b, &s); err != nil {
@@ -182,7 +318,9 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		if len(b) != 8 {
 			return errors.New("a ping that can't be")
 		}
-		c.w.send(message(msgPong, b))
+		if c.line != nil { // it is, except while joining
+			c.line.send(message(msgPong, b))
+		}
 	case msgBye:
 		var why string
 		if err := json.Unmarshal(b, &why); err != nil {
@@ -206,6 +344,11 @@ func (s *Start) Check() error {
 			return errors.New("players out of order")
 		}
 		p.Name = CleanName(p.Name)
+		if p.Slot < 0 || p.Slot >= MaxPlayers || slices.ContainsFunc(s.Players[:i], func(o Player) bool {
+			return o.Slot == p.Slot || !o.AI && !p.AI && p.Member != 0 && o.Member == p.Member
+		}) {
+			return errors.New("two players in one place")
+		}
 	}
 	if s.You < 1 || int(s.You) > len(s.Players) || s.Players[s.You-1].AI {
 		return errors.New("a match without this player")
@@ -223,12 +366,36 @@ func (c *Client) Err() error {
 // Ended is closed when the connection is over.
 func (c *Client) Ended() <-chan struct{} { return c.ended }
 
-// Close leaves. In a match the player's army is lost with it.
+// Close leaves. In a match the player's army is lost with it. If this computer
+// has become the host, somebody else does now.
 func (c *Client) Close() {
-	c.end(errors.New("You have left the match."))
+	c.mu.Lock()
+	if h := c.leads; h != nil {
+		c.mu.Unlock()
+		h.Close()
+		c.mu.Lock()
+	}
+	line := c.line
+	if line != nil && c.err == nil {
+		line.send(message(msgQuit, nil))
+	}
+	c.finish(errors.New("You have left the match."))
+	c.mu.Unlock()
+	if line == nil {
+		return
+	}
 	select {
-	case <-c.w.done:
+	case <-line.done:
 	case <-time.After(time.Second):
+	}
+}
+
+// send tells the host something, if there is one.
+func (c *Client) send(b []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.line != nil {
+		c.line.send(b)
 	}
 }
 
@@ -240,13 +407,13 @@ func (c *Client) Lobby() Lobby {
 }
 
 // Ready says whether this player is ready to start.
-func (c *Client) Ready(on bool) { c.w.send(message(msgReady, flag(on))) }
+func (c *Client) Ready(on bool) { c.send(message(msgReady, flag(on))) }
 
 // Take asks for slot i of the lobby in place of the player's own. The host gives it if
 // it is open.
 func (c *Client) Take(i int) {
 	if i > 0 && i < MaxPlayers {
-		c.w.send(message(msgTake, binary.AppendUvarint(nil, uint64(i))))
+		c.send(message(msgTake, binary.AppendUvarint(nil, uint64(i))))
 	}
 }
 
@@ -262,14 +429,34 @@ func (c *Client) Started() (Start, bool) {
 
 // Loaded says that this computer has made the match. The clock starts when
 // everybody has.
-func (c *Client) Loaded() { c.w.send(message(msgLoaded, nil)) }
+func (c *Client) Loaded() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.loaded = true; c.line != nil {
+		c.line.send(message(msgLoaded, nil))
+	}
+}
 
 // Send gives orders. They come back in one of the next turns, together with
 // everybody else's.
 func (c *Client) Send(cmds []protocol.Command) {
-	for _, m := range orderMessages(cmds) {
-		if !c.w.send(m) {
-			go c.end(byeError{"The connection to the host was lost."})
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.begun == nil {
+		return
+	}
+	from := len(c.pending)
+	for i := range cmds {
+		if o, ok := tidy(cmds[i]); ok {
+			c.pending = append(c.pending, o)
+		}
+	}
+	if c.line == nil || c.owing {
+		return // they go to the next host
+	}
+	for _, m := range orderMessages(c.pending[from:]) {
+		if !c.line.send(m) {
+			c.lose(false)
 			return
 		}
 	}
@@ -303,15 +490,23 @@ func (c *Client) Stepped(hash func() uint64) {
 	at := c.at
 	c.mu.Unlock()
 	if at%atEvery == 0 {
-		c.w.send(message(msgAt, binary.AppendUvarint(nil, at)))
+		c.send(message(msgAt, binary.AppendUvarint(nil, at)))
 	}
 	if at%HashEvery == 0 {
-		c.w.send(message(msgHash, binary.LittleEndian.AppendUint64(binary.AppendUvarint(nil, at), hash())))
+		m := message(msgHash, binary.LittleEndian.AppendUint64(binary.AppendUvarint(nil, at), hash()))
+		c.mu.Lock()
+		if c.states = append(c.states, m); len(c.states) > 2 {
+			c.states = c.states[1:]
+		}
+		if c.line != nil {
+			c.line.send(m)
+		}
+		c.mu.Unlock()
 	}
 }
 
 // Pause stops the match for everybody, or lets it go on. Anybody can do either.
-func (c *Client) Pause(on bool) { c.w.send(message(msgPause, flag(on))) }
+func (c *Client) Pause(on bool) { c.send(message(msgPause, flag(on))) }
 
 // Status is why the match stands still, if it does.
 func (c *Client) Status() Status {
@@ -334,7 +529,7 @@ func (c *Client) News() []Left {
 // Say sends a line of chat, or shows the others a place.
 func (c *Client) Say(s Say) {
 	if s, ok := s.tidy(); ok {
-		c.w.send(jsonMessage(msgSay, s))
+		c.send(jsonMessage(msgSay, s))
 	}
 }
 
