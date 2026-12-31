@@ -1022,3 +1022,6 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 👁 **Build menu in groups** (`client/buildgroups.go`): Factories, Defense and Utility as in Titans, advanced buildings in a darker blue, shorter tooltips. Approved Dec 31.
 - **Less text on screen** (Ihsan, 2026-12-31: "reduce the amount of descriptive text in general").
   - [x] 👁 Labels on every screen, explanations under the mouse (DEVLOG, 2026-12-31 11:10).
+- **Settings** (Ihsan, 2026-12-31: "there's freezing whenever you open settings, change that if you can. [...] Add an apply changes button").
+  - [ ] 👁 Opens without a hitch, and changes wait for Apply changes (DEVLOG, 2026-12-31 16:30).
+  - [ ] Follow-up: time it on the Mac (`docs/measure/MEASURE.md`, "Settings").

@@ -39,9 +39,12 @@ func (a *App) settingsStops() (out []setStop) {
 		out = append(out, setStop{round + tabNames[t], func() { a.pause.tab, a.pause.status = t, "" },
 			func() screenRect { return layoutSettings(winW(), winH(), len(settingItems(t, a.quality))).tabs[t] }})
 	}
-	row := func(name string, t settingsTab, i int, edit func(*Settings)) {
-		out = append(out, setStop{name, func() { a.pause.tab = t; a.editSettings(edit) },
-			func() screenRect { return layoutSettings(winW(), winH(), len(settingItems(t, a.quality))).rows[i] }})
+	row := func(name string, t settingsTab, edit func(*Settings)) {
+		out = append(out, setStop{"change " + name, func() { a.pause.tab = t; a.editSettings(edit) }, func() screenRect {
+			items := settingItems(t, a.quality)
+			i := max(slices.IndexFunc(items, func(it settingItem) bool { return it.label == name }), 0)
+			return layoutSettings(winW(), winH(), len(items)).rows[i]
+		}})
 	}
 	for _, round := range []string{"first ", "again "} {
 		if !a.menuOn() {
@@ -54,14 +57,14 @@ func (a *App) settingsStops() (out []setStop) {
 		out = append(out, setStop{round + "close", func() { a.pause.screen = menuClosed }, nil})
 	}
 	out = append(out, setStop{"open", a.openSettings, nil})
-	row("change glide", tabGeneral, 4, func(s *Settings) { s.General.CamGlide = 2 })
-	row("change UI scale", tabGeneral, 5, func(s *Settings) { s.General.UIScale = 1.1 })
-	row("change VSync", tabGraphics, 2, func(s *Settings) { s.Graphics.VSync = !s.Graphics.VSync })
-	row("change grass", tabGraphics, 13, func(s *Settings) { s.Effects = map[string]string{"grass": "some"} })
-	row("change shadow size", tabGraphics, 9, func(s *Settings) { s.Effects = map[string]string{"grass": "some", "shadow_size": "sharp"} })
-	row("change volume", tabAudio, 0, func(s *Settings) { s.Audio.Master = 0.5 })
-	row("change health bars", tabGameplay, 0, func(s *Settings) { s.Gameplay.HealthBars = healthBarsAlways })
-	row("change colors", tabGameplay, 2, func(s *Settings) { s.Gameplay.PlayerColors = playerColorSets[1] })
+	row("Camera glide", tabGeneral, func(s *Settings) { s.General.CamGlide = 2 })
+	row("UI scale", tabGeneral, func(s *Settings) { s.General.UIScale = 1.1 })
+	row("VSync", tabGraphics, func(s *Settings) { s.Graphics.VSync = !s.Graphics.VSync })
+	row("Grass", tabGraphics, func(s *Settings) { s.Effects = map[string]string{"grass": "some"} })
+	row("Shadow sharpness", tabGraphics, func(s *Settings) { s.Effects = map[string]string{"grass": "some", "shadow_size": "sharp"} })
+	row("Master volume", tabAudio, func(s *Settings) { s.Audio.Master = 0.5 })
+	row("Health bars", tabGameplay, func(s *Settings) { s.Gameplay.HealthBars = healthBarsAlways })
+	row("Player colors", tabGameplay, func(s *Settings) { s.Gameplay.PlayerColors = playerColorSets[1] })
 	apply := func() screenRect { return layoutSettings(winW(), winH(), 1).apply }
 	out = append(out, setStop{"apply all of it", a.applyDraft, apply})
 	one := func(name string, edit func(*Settings)) {

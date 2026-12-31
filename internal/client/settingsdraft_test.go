@@ -28,11 +28,11 @@ func TestSettingsWaitForApply(t *testing.T) {
 	}
 	a.editSettings(func(s *Settings) { s.General.InvertZoom = true })
 	a.editSettings(func(s *Settings) { s.Audio.Master = 0.1 })
-	a.editSettings(func(s *Settings) { s.Gameplay.PlayerColors = playerColorsClear })
+	a.editSettings(func(s *Settings) { s.Gameplay.PlayerColors, s.Gameplay.IconSize = playerColorsClear, 1.5 })
 	a.pause.capture = ActStop
 	a.captureKey(rl.KeyJ)
 
-	if g := a.settings; g.General.InvertZoom || g.Audio.Master == 0.1 || len(g.Effects) > 0 || g.Gameplay.PlayerColors == playerColorsClear || a.keys.Key(ActStop) == rl.KeyJ {
+	if g := a.settings; g.General.InvertZoom || g.Audio.Master == 0.1 || len(g.Effects) > 0 || g.Gameplay.PlayerColors == playerColorsClear || g.Gameplay.IconSize != 1 || a.keys.Key(ActStop) == rl.KeyJ {
 		t.Fatalf("a change took effect by itself: %+v", g)
 	}
 	if want := [numTabs]bool{tabGeneral: true, tabGraphics: true, tabAudio: true, tabControls: true, tabGameplay: true}; a.pause.draft.tabs != want {
@@ -44,7 +44,7 @@ func TestSettingsWaitForApply(t *testing.T) {
 
 	a.applyDraft()
 	g := a.settings
-	if !g.General.InvertZoom || g.Audio.Master != 0.1 || g.Effects["glow"] != "off" || a.keys.Key(ActStop) != rl.KeyJ || teamColors[3] != teamColorSet(playerColorsClear)[3] {
+	if !g.General.InvertZoom || g.Audio.Master != 0.1 || g.Gameplay.IconSize != 1.5 || g.Effects["glow"] != "off" || a.keys.Key(ActStop) != rl.KeyJ || teamColors[3] != teamColorSet(playerColorsClear)[3] {
 		t.Errorf("one press didn't apply everything: %+v", g)
 	}
 	if effects.on(effGlow) {
