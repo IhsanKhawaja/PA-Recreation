@@ -168,7 +168,6 @@ func TestJumpKeepsTheHeight(t *testing.T) {
 	}
 	for _, dist := range []float64{565, 600, 650, 750, 1000, 1600} {
 		a.setFocus(1)
-		a.cam.TiltFar = 900
 		a.lookAt(somewhere(1))
 		a.cam.Dist, a.kept = dist, keptHeight{}
 		want, ground := a.eyeHeight(), 0.0

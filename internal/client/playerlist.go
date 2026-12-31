@@ -236,17 +236,17 @@ func (a *App) playersInput() bool {
 	return true
 }
 
-// toCommander flies to b's commander. An enemy's that nobody of the reader's sees now is
+// toCommander goes to b's commander. An enemy's that nobody of the reader's sees now is
 // not given away: the camera goes to where they saw it last, or stays.
 func (a *App) toCommander(b *playerBox) {
 	if u, ok := findCommander(a.curr, b.id); ok {
-		a.flyTo(u.Body, u.Pos)
+		a.jumpTo(u.Body, u.Pos)
 		return
 	}
 	at, ok := a.players.seen[b.id]
 	note := b.name + ": commander not found yet"
 	if ok = ok && !bodyGone(a.curr, at.body); ok {
-		a.flyTo(at.body, at.pos)
+		a.jumpTo(at.body, at.pos)
 		note = b.name + ": last seen " + agoText((a.curr.Tick-at.tick)/uint64(max(a.cfg.TickRate, 1)))
 	}
 	if b.id != localPlayer {

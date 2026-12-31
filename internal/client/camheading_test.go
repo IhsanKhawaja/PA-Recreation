@@ -16,30 +16,18 @@ func turned(a, b OrbitCamera) float64 {
 	return math.Atan2(mvec(a.Up).Cross(mvec(b.Up)).Dot(d), mvec(a.Up).Dot(mvec(b.Up))) * 180 / math.Pi
 }
 
-// pullTo pulls the ground until the camera is over at, letting go and taking hold
+// pullTo pulls the planet until the camera is over at, letting go and taking hold
 // again as a player does.
 func (h *hand) pullTo(t *testing.T, at mathx.Vec3) {
 	t.Helper()
+	var g camGlide
 	for range 4000 {
-		h.g = planetGrab{}
-		h.p = screenPt{640, 430}
-		h.to(640, 430)
-		if !h.g.on {
-			t.Fatal("nothing to hold")
+		d := mvec(h.c.Dir)
+		if at.AngleTo(d) < 0.004 {
+			return
 		}
-		for range 8 {
-			d := mvec(h.c.Dir)
-			way := at.Sub(d).ProjectOnPlane(d)
-			if at.AngleTo(d) < 0.004 {
-				return
-			}
-			step := math.Min(9, 600*at.AngleTo(d))
-			x, y := way.Norm().Dot(mvec(h.c.Right())), way.Norm().Dot(mvec(h.c.Up))
-			h.to(h.p.X-x*step, h.p.Y+y*step)
-			if h.g.on && h.off() > 0.05 {
-				t.Fatalf("the ground is %.2f pixels off the cursor", h.off())
-			}
-		}
+		way, step := at.Sub(d).ProjectOnPlane(d).Norm(), math.Min(40, 400*at.AngleTo(d))
+		h.drag(&g, -way.Dot(mvec(h.c.Right()))*step, way.Dot(mvec(h.c.Up))*step, 4, 20, 1.0/60)
 	}
 	t.Fatalf("never got there: %.3f away", at.AngleTo(mvec(h.c.Dir)))
 }
@@ -48,7 +36,7 @@ func (h *hand) pullTo(t *testing.T, at mathx.Vec3) {
 func TestDragKeepsTheHeading(t *testing.T) {
 	for _, dist := range []float64{1.2, 1.85, 3.2} {
 		for _, from := range [][2]float64{{0.6, 0.35}, {2, 1.5}, {1, -1.3}, {0.3, 2.6}} {
-			h := newHand(500, dist, 2.4)
+			h := newHand(500, dist)
 			h.c.SetYawPitch(from[0], from[1])
 			start := h.c
 			d, r, u := mvec(start.Dir), mvec(start.Right()), mvec(start.Up)
@@ -137,7 +125,7 @@ func TestEdgePanIsSlow(t *testing.T) {
 		c.Dist = dist * 500
 		speed := panRate(c.altitude(500) / 500)
 		start, first, g := c.Dir, 0.0, camGlide{}
-		ctl := camControls{rotate: 1, glide: 1}
+		ctl := camControls{rotate: 1, friction: frictionUsed}
 		for i := range 120 {
 			g.frame(&c, 1.0/60, 500, ctl, 0, 1, 0)
 			if i == 5 {

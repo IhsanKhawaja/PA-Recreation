@@ -23,11 +23,12 @@ const (
 	sysStartZoom    = 1.6   // system camera distance (home orbit radii) when entering
 	sysMinZoom      = 0.005 // free camera can get close to any body
 	sysMaxZoom      = 3.0
-	sysBlendRate    = 3.0  // blend speed, 1/s
-	planetTooClose  = 1.6  // radii: a free camera that is moved this close to a body orbits it from then on
-	zoomSlackPx     = 40.0 // the cursor is still on a body this far beside it
-	zoomLeastPx     = 8.0  // and far bodies are at least this large to the cursor
-	zoomHoldPx      = 12.0 // while the cursor stays within this, scrolling goes on to the same body
+	sysBlendRate    = 3.0                 // blend speed, 1/s
+	planetTooClose  = 1.6                 // radii: a free camera that is moved this close to a body orbits it from then on
+	zoomSlackPx     = 40.0                // the cursor is still on a body this far beside it
+	zoomLeastPx     = 8.0                 // and far bodies are at least this large to the cursor
+	menuLean        = 4.5 * math.Pi / 180 // the main menu's planet is seen a little from the side
+	zoomHoldPx      = 12.0                // while the cursor stays within this, scrolling goes on to the same body
 )
 
 // systemCam is the free camera state. mix is 0 on the planet camera, 1 on
@@ -37,6 +38,7 @@ type systemCam struct {
 	mix  float64
 	cam  OrbitCamera
 	hold zoomHold
+	over bool // the planet camera took over where this one was: there is no way back to show
 }
 
 // zoomHold is the body that scrolling in is on the way to. On the way the body
@@ -197,7 +199,11 @@ func (a *App) camera3D() rl.Camera3D {
 	if a.lookCam != nil { // staged look shots (lookstage.go)
 		return *a.lookCam
 	}
-	c := a.overGround(a.cam.Camera3D())
+	own := a.cam
+	if a.menuOn() {
+		own.Tilt = math.Max(own.Tilt, menuLean)
+	}
+	c := a.overGround(own.Camera3D())
 	if up := a.podGaze(mvec(c.Position), mvec(c.Target)); up > 0 { // drop.go
 		to := rl.Vector3Subtract(c.Target, c.Position)
 		right := rl.Vector3Normalize(rl.Vector3CrossProduct(to, c.Up))
@@ -211,7 +217,10 @@ func (a *App) camera3D() rl.Camera3D {
 	} else if a.menuOn() {
 		c = besidePanel(c, menuSide(sw, sh), sw, sh) // projection.go
 	}
-	if a.sys.mix > 0 {
+	switch { // on the way in and out by the wheel it is one long zoom: both have the same view where one takes over
+	case a.sys.on:
+		c = a.sys.cam.Camera3D()
+	case a.sys.mix > 0 && !a.sys.over:
 		c = blendCamera(c, a.sys.cam.Camera3D(), a.sys.mix)
 	}
 	return c
@@ -245,7 +254,7 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 				a.setSystemView(true)
 			}
 		}
-		a.middleDrag(frame, alpha, ctl.mouse, ctl.turn)
+		a.middleDrag(frame, alpha, ctl)
 	} else {
 		sc := &a.sys.cam
 		before := *sc
@@ -257,7 +266,7 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 		if wheel != 0 {
 			a.slide = 0 // hold on to it at its new distance
 		}
-		a.middleDrag(frame, alpha, ctl.mouse, ctl.turn)
+		a.middleDrag(frame, alpha, ctl)
 		if wheel > 0 {
 			a.zoomToBody(wheel, alpha)
 		} else if *sc != before {
@@ -265,8 +274,6 @@ func (a *App) updateSystemCam(frame, alpha float64, ctl camControls) {
 			a.orbitIfClose(alpha)
 		}
 	}
-	td, _ := a.terrainOf(a.focus)
-	a.cam.TiltFar = tiltFarDist(td, radius) // AT1
 	prev := a.sys.mix
 	a.sys.mix = stepMix(a.sys.mix, a.sys.on, frame)
 	if prev > 0 || a.sys.mix > 0 {
@@ -308,7 +315,7 @@ func (a *App) setSystemView(on bool) {
 	if on && homeR <= 0 {
 		return
 	}
-	a.sys.on, a.sys.hold = on, zoomHold{}
+	a.sys.on, a.sys.hold, a.sys.over = on, zoomHold{}, false
 	if on {
 		// CAM4: keep the eye and look direction of the view as it is, also in the
 		// middle of the change back from the system view.
@@ -456,6 +463,7 @@ func (a *App) focusFromSystem(id protocol.BodyID, alpha float64) {
 	off := rl.Vector3Subtract(sc.Position(), pb)
 	a.setFocus(id)
 	a.setSystemView(false)
+	a.sys.over = true
 	a.cam.Target = pb
 	a.cam.Dir, a.cam.Up = sc.Dir, sc.Up
 	if l := rl.Vector3Length(off); l > 0 {

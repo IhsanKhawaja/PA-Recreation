@@ -108,6 +108,8 @@ func (a *App) numberKey(k int32) bool {
 	} else if a.marks.twice(slot, rl.GetTime()) {
 		if ok = a.goToGroup(slot); !ok {
 			note = fmt.Sprintf("Group %d is between planets", (slot+1)%markSlots)
+		} else {
+			a.track(a.marks.groups[slot])
 		}
 	}
 	if note != "" {
@@ -271,8 +273,6 @@ func (a *App) jumpTo(body protocol.BodyID, pos mathx.Vec3) {
 	}
 	if body != a.focus {
 		a.setFocus(body)
-		td, _ := a.terrainOf(body)
-		a.cam.TiltFar = tiltFarDist(td, a.cam.Radius)
 	}
 	a.lookAt(pos)
 	if space {

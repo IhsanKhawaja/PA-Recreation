@@ -174,15 +174,16 @@ func (a *App) captureKey(k int32) {
 // camControls is this frame's camera input; nothing while a menu is open.
 func (a *App) camControls(paused bool) camControls {
 	if paused {
-		return camControls{rotate: 1, zoom: 1, glide: a.settings.General.CamGlide}
+		return camControls{drag: 1, rotate: 1, zoom: 1, friction: a.settings.General.CamFriction}
 	}
 	g := a.settings.General
 	down := func(act Action) bool { k := a.keys.Key(act); return k != 0 && rl.IsKeyDown(k) }
 	return camControls{
 		left: down(ActCamLeft) || camHand.left, right: down(ActCamRight) || camHand.right, up: down(ActCamUp) || camHand.up, down: down(ActCamDown) || camHand.down,
 		mouse:  !a.mini.over && !a.mini.held, // the map has its own use for the wheel
+		drag:   g.CamDragSpeed,
 		rotate: g.CamRotateSpeed, zoom: g.ZoomSpeed, invertZoom: g.InvertZoom, edgePan: g.EdgePan,
-		glide: g.CamGlide, turn: eitherDown(rl.KeyLeftAlt, rl.KeyRightAlt),
+		friction: g.CamFriction, turn: ctrlDown(), roll: eitherDown(rl.KeyLeftAlt, rl.KeyRightAlt),
 	}
 }
 

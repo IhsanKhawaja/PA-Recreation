@@ -1,8 +1,6 @@
 package client
 
 import (
-	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"math"
 	"testing"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -64,7 +62,7 @@ func TestRightGestureRouting(t *testing.T) {
 func TestEnterSystemCamKeepsEyeAndLook(t *testing.T) {
 	planet := NewOrbitCamera(100)
 	planet.Target = rl.NewVector3(5000, 0, 200)
-	for _, tilt := range []float64{0, defaultTilt} {
+	for _, tilt := range []float64{0, menuLean} {
 		planet.Tilt = tilt
 		orientations(func(o OrbitCamera) {
 			planet.Dir, planet.Up = o.Dir, o.Up
@@ -85,68 +83,6 @@ func TestEnterSystemCamKeepsEyeAndLook(t *testing.T) {
 				t.Fatal("up changed")
 			}
 		})
-	}
-}
-
-func TestZoomTilt(t *testing.T) {
-	const lo, hi = 112.0, 800.0
-	if got := zoomTilt(defaultTilt, 0, hi, lo, hi); math.Abs(got-defaultTilt) > 1e-9 {
-		t.Fatalf("far tilt = %v", got)
-	}
-	if got := zoomTilt(defaultTilt, 0, lo, lo, hi); math.Abs(got*180/math.Pi-85) > 1e-9 {
-		t.Fatalf("closest tilt = %v deg, want 85", got*180/math.Pi)
-	}
-	prev := -1.0
-	for d := hi; d >= lo; d -= 5 {
-		got := zoomTilt(defaultTilt, 0, d, lo, hi)
-		if got < prev {
-			t.Fatalf("tilt not monotonic at %v", d)
-		}
-		prev = got
-	}
-	// Ease-in: halfway through the zoom range is less than halfway in tilt.
-	if mid := zoomTilt(defaultTilt, 0, (lo+hi)/2, lo, hi); mid >= (defaultTilt+maxTilt)/2 {
-		t.Fatalf("not eased in: %v", mid)
-	}
-}
-
-func TestZoomTiltOffsetClamped(t *testing.T) {
-	const lo, hi = 112.0, 800.0
-	if got := zoomTilt(defaultTilt, 0.2, hi, lo, hi); math.Abs(got-(defaultTilt+0.2)) > 1e-9 {
-		t.Fatalf("offset not added: %v", got)
-	}
-	if got := zoomTilt(defaultTilt, 0.5, lo, lo, hi); got != maxTilt {
-		t.Fatalf("closest + offset = %v, want clamp %v", got, maxTilt)
-	}
-	if got := zoomTilt(defaultTilt, -3, hi, lo, hi); got != minTilt {
-		t.Fatalf("negative total = %v, want the 4.5° floor %v", got, minTilt)
-	}
-}
-
-// AT1: 4.5° (95% top-down) at the halfway altitude between the air and
-// orbital layers and at every higher altitude; 85° at the closest zoom.
-func TestZoomTiltHalfwayLayers(t *testing.T) {
-	td := airTerrain()
-	td.CamAirAltitude, td.CamOrbitAltitude = 180, 500
-	c := NewOrbitCamera(500)
-	c.TiltFar = tiltFarDist(td, 500)
-	if c.TiltFar != 500+680 {
-		t.Fatalf("far dist %v, want 1180", c.TiltFar)
-	}
-	deg := func(d float64) float64 { c.Dist = d; return c.EffectiveTilt() * 180 / math.Pi }
-	if got := deg(c.MinDist); math.Abs(got-85) > 1e-9 {
-		t.Errorf("closest %v°, want 85", got)
-	}
-	for _, d := range []float64{c.TiltFar, c.TiltFar + 50, c.MaxDist} {
-		if got := deg(d); math.Abs(got-4.5) > 1e-9 {
-			t.Errorf("dist %v: %v°, want 4.5", d, got)
-		}
-	}
-	if got := deg((c.MinDist + c.TiltFar) / 2); got <= 4.5 || got >= 85 {
-		t.Errorf("between: %v°", got)
-	}
-	if tiltFarDist(protocol.TerrainData{}, 500) != 0 {
-		t.Error("no layer altitudes should fall back to MaxDist")
 	}
 }
 
