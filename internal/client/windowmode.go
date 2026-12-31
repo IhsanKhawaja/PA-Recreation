@@ -36,9 +36,9 @@ func windowModesOn(system string) []string {
 
 func windowModeNote() string {
 	if len(windowModes) == 3 {
-		return "borderless: other windows open at once"
+		return "Borderless: other windows open at once"
 	}
-	return "borderless covers the whole screen"
+	return "Borderless covers the whole screen"
 }
 
 // windowModeOf is the mode a settings file means. full is what files said before

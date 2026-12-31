@@ -117,7 +117,8 @@ func TestSelectionRoles(t *testing.T) {
 	if len(r.tabs) != 2 || r.tabs[0].def.ID != "commander" || r.tabs[1].def.ID != "fab" {
 		t.Fatalf("tabs = %+v, want commander then fab", r.tabs)
 	}
-	if len(r.tabs[0].menu) != 3 || r.tabs[0].menu[0].ID != "mex" || len(r.tabs[1].menu) != 2 {
+	if len(r.tabs[0].menu) != 3 || r.tabs[0].menu[0].ID != "boats" || r.tabs[0].menu[1].ID != "mex" ||
+		len(r.tabs[1].menu) != 2 { // the factory's group comes first
 		t.Errorf("tab menus = %v / %v", r.tabs[0].menu, r.tabs[1].menu)
 	}
 	if !slices.Equal(r.factories, []protocol.EntityID{2, 3, 6}) || r.factory.ID != "bots" {

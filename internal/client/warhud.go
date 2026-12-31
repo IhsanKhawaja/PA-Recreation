@@ -40,7 +40,7 @@ func (a *App) warClock() (left float64, what string, ok bool) {
 	what = "to hold out"
 	if m.Goal == war.Targets {
 		if what = "until it launches"; left <= 0 && left > -war.AimTime {
-			return left + war.AimTime, "It aims at your commander: walk away!", a.targetsLeft() > 0
+			return left + war.AimTime, "Aimed at your commander!", a.targetsLeft() > 0
 		}
 	}
 	return left, what, left > 0
@@ -126,7 +126,7 @@ func (a *App) drawWarPanel() {
 		y += px(30)*float64(len(a.war.match.Targets)) + px(4)
 	}
 	yText := y + px(4)
-	about := m.Story + " " + m.Rule
+	about := m.Rule
 	if h.open {
 		y = yText + flow(text(about), 0, 0, w, vText, visorDim, false)
 	}

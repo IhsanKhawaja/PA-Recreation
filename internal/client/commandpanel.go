@@ -82,35 +82,35 @@ func orderTip(b cmdButton) string {
 	switch b.kind {
 	case actMove:
 		if b.label == "Rally point" {
-			return "Finished units go there. With Shift: then there."
+			return "Where new units go. Shift: add a stop."
 		}
-		return "Go there without stopping to fight."
+		return "Go without stopping to fight."
 	case actAttackMove:
 		if b.label == rallyAttackLabel {
-			return "Finished units fight their way there. With Shift: after the rest."
+			return "New units fight their way there. Shift: add a stop."
 		}
-		return "Fight everything on the way there. Drag to clear a circle."
+		return "Fight on the way. Drag: clear a circle."
 	case actPatrol:
-		return "Go around a circle and fight what comes. Press and drag it. With Shift: a route."
+		return "Drag a circle. Shift: a route."
 	case actReclaim:
-		return "Turn wreckage into metal. Drag a circle for all of it there."
+		return "Turn wreckage into metal. Drag: all in a circle."
 	case actRepair:
-		return "Repair what is damaged. Drag a circle for all of it there."
+		return "Drag: all in a circle."
 	case actSpecial:
-		return "Click an enemy or a spot on the ground."
+		return ""
 	case actStop:
 		if b.label == clearLabel {
-			return "Take everything off but what is being built. Again: that too."
+			return "Twice: what is being built, too."
 		}
-		return "Drop every order at once."
+		return ""
 	case actHold:
-		return "Stay here and shoot only at what is in reach."
+		return "Shoot only what is in reach."
 	case actFire:
-		return "Fire at will, only fire back, or hold fire."
+		return ""
 	case actPower:
-		return "Switch off to save energy, or on again."
+		return "Off saves energy."
 	case actRepeat:
-		return "Build the queue over and over."
+		return ""
 	}
 	return ""
 }
@@ -335,17 +335,17 @@ const wholeHint = "the whole planet"
 func modeHint(m orderMode) string {
 	switch m {
 	case modeMove:
-		return "MOVE: click a point (Esc cancels)"
+		return "MOVE"
 	case modeAttack:
-		return "ATTACK: click a point to fight the way there, or drag a circle to clear (Esc cancels)"
+		return "ATTACK"
 	case modePatrol:
-		return "PATROL: press and drag a circle (Esc cancels)"
+		return "PATROL"
 	case modeReclaim:
-		return "RECLAIM: click a unit, a building or wreckage, or drag a circle around wreckage (Esc cancels)"
+		return "RECLAIM"
 	case modeRepair:
-		return "REPAIR: click, or press and drag a circle (Esc cancels)"
+		return "REPAIR"
 	case modeSpecial:
-		return "UBER CANNON: click an enemy or a spot (Esc cancels)"
+		return "UBER CANNON"
 	}
 	return ""
 }

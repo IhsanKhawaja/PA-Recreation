@@ -344,7 +344,7 @@ func (d *designer) openSaved(path string) {
 		open()
 		return
 	}
-	d.question(fmt.Sprintf("%s has changes that aren't saved.", d.title()),
+	d.question(fmt.Sprintf("%s has unsaved changes", d.title()),
 		designAnswer{"Save", func() { d.store(open) }}, designAnswer{label: "Cancel"}, designAnswer{"Drop them", open})
 }
 
@@ -360,11 +360,11 @@ func (d *designer) title() string {
 func (d *designer) erase() {
 	i := slices.IndexFunc(d.files, func(f savedPlanet) bool { return f.path == d.path })
 	if i < 0 {
-		d.note, d.bad = "This system isn't saved, so there is nothing to delete.", false
+		d.note, d.bad = "This system isn't saved", false
 		return
 	}
 	f := d.files[i]
-	d.question(fmt.Sprintf("Delete %s for good?", f.sys.Home.Name), designAnswer{"Delete", func() {
+	d.question(fmt.Sprintf("Delete %s?", f.sys.Home.Name), designAnswer{"Delete", func() {
 		if err := os.Remove(f.path); err != nil && !os.IsNotExist(err) {
 			d.note, d.bad = "The system couldn't be deleted: "+err.Error(), true
 			return
@@ -375,7 +375,7 @@ func (d *designer) erase() {
 		} else {
 			d.set(newPlanet(), "")
 		}
-		d.note, d.bad = f.sys.Home.Name+" is deleted.", false
+		d.note, d.bad = f.sys.Home.Name+" deleted", false
 	}}, designAnswer{label: "Cancel"})
 }
 
@@ -600,7 +600,7 @@ func (d *designer) update(in wInput) menuAction {
 	if d.shown(dsAround) {
 		if r := d.around.Update(listIn(&d.around), d.focus.Cur == dsAround); r.Changed {
 			if !d.sys.SetParent(d.body+1, d.orbits[d.around.Sel]) {
-				d.note, d.bad = "It can't circle that.", true
+				d.note, d.bad = "It can't circle that", true
 			} else {
 				d.changed()
 			}
@@ -788,7 +788,7 @@ func (d *designer) store(then func()) {
 		return
 	}
 	if d.dir == "" {
-		fail("This computer has no folder for the game's settings, so planets can't be saved.")
+		fail("No settings folder to save in")
 		return
 	}
 	path := filepath.Join(d.dir, planetFile(d.sys.Home.Name))

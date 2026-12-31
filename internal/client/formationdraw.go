@@ -100,7 +100,7 @@ func (a *App) formationHint() string {
 	if a.input.attackMode {
 		what = "ATTACK-MOVE"
 	}
-	return fmt.Sprintf("%s in line: %d %s (left click cancels)", what, n, plural(n, "unit"))
+	return fmt.Sprintf("%s in line: %d %s", what, n, plural(n, "unit"))
 }
 
 func plural(n int, word string) string {

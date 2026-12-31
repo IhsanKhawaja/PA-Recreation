@@ -1345,6 +1345,8 @@ plate. `inMenus` says which one a frame is in, and the shared widgets (`widgets.
   picture of one kind after the other (`inputState.kind`) and opens its build menu or factory panel, as StarCraft's subgroups; orders still go to all. The panel counts as UI for
   clicks (no box select or orders through it).
 - **Build menu** (bottom-left, U2): shown whenever the selection holds a builder, hidden otherwise.
+  Its tiles are in three groups, Factories, Defense and Utility (`buildgroups.go`, `groupOf` by what a building does), the advanced ones last in each
+  and in a darker blue (`advancedBlue`). A menu of one row has no groups; one of more than 24 tiles has eight in a row where the window has room.
   With two or more builder types it has a tab strip. The type shown is `inputState.kind`
   and falls back to the first tab when that type leaves the selection. A build order goes to every
   selected builder that can build it (`buildersOf`), whichever tab shows. Factories are not builders here: they keep the factory

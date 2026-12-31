@@ -87,15 +87,15 @@ func gateHint(sel selection, units []protocol.UnitState, catalog map[protocol.De
 	kind, _ := gateCommands(localPlayer, sel, units, catalog, h, rightClickTarget{}, false)
 	switch {
 	case kind == rcLink:
-		return "right-click: link the teleporters"
+		return "Link the teleporters"
 	case kind == rcUnlink:
-		return "right-click: take the link away"
+		return "Unlink"
 	case kind == rcTeleport && !h.Open:
-		return "right-click: wait to go through (" + gateTrouble(h, units) + ")"
+		return "Wait to go through (" + gateTrouble(h, units) + ")"
 	case kind == rcTeleport:
-		return "right-click: go through"
+		return "Go through"
 	case h.Link == 0 && len(walkers(sel, units, catalog, h)) > 0:
-		return "not linked: select it and right-click another teleporter"
+		return "not linked to another teleporter"
 	}
 	return ""
 }
@@ -129,11 +129,11 @@ func gateStatus(sel selection, units []protocol.UnitState, catalog map[protocol.
 	case g == nil:
 		return ""
 	case g.Link == 0:
-		return "not linked: right-click another teleporter, here or on another planet (Tab)"
+		return "not linked: right-click another teleporter"
 	case !g.Open:
-		return "linked, but closed: " + gateTrouble(g, units)
+		return "closed: " + gateTrouble(g, units)
 	}
-	return "open: right-click it with land units selected to send them through"
+	return "open"
 }
 
 // wayHint is the cursor text over the ground of body when the selected land
@@ -149,7 +149,7 @@ func wayHint(sel selection, units []protocol.UnitState, catalog map[protocol.Def
 	case from == 0:
 		return ""
 	case leadsTo(units, catalog, from, body):
-		return "right-click: go here through the teleporters"
+		return "Go here through the teleporters"
 	}
 	return "no linked teleporter leads here"
 }

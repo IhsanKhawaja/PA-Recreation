@@ -2517,6 +2517,16 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/rejoin-waiting.jpg`, `rejoin-menu.jpg`, `watching.jpg`, `watchers-lobby.jpg`
 - **How I steered / corrected the agent:** Ihsan, going to sleep: "further replicate PAT overnight and do any changes needed / find tasks that can be done."
 
+## 2026-12-31 11:10 — Less text on every screen
+- **Session/branch:** ui/less-text (cloud thread)
+- **What was built:** Screens show labels, and what a thing does comes up while the mouse is on it, as in Titans. Gone: the lines under the main menu's entries, the explanations on the Multiplayer page and in the lobby, the second line in the setup's lists, the notes beside the settings (they show at the foot of the panel under the mouse), the war's stories, the lessons' summaries, the explanations over the landing, the pause menu and the end of a match, the line of keys along the bottom (`helpline.go`), "right-click:" and "Esc cancels" at the cursor, the distance beside the arrows to other planets. The lessons' texts are a sentence each. Errors, what a screen waits for, and warnings stay, shorter.
+- **Layout:** what lost text closed up: the main menu's entries, the Multiplayer page, the solar system's map (the computers' choice of planet is in its corner now), the settings (700 instead of 880 wide), the landing's banner, the end's panel, the selection's boxes, the list of lessons and the offer for new players.
+- **Titans:** its menus, lobby and settings have labels only; keys are in Settings and in tooltips.
+- **For new players:** the hint "Your first match? Easy builds slowly ..." is gone; the setup still begins with an Easy opponent for them. The lessons and Settings > Controls are where the keys are now.
+- **Screenshots:** `docs/screenshots/less-text-menus.jpg`, `-match`, `-settings`, `-war`; new `-demo-menu` screens `tutorial`, `saves`, `main-new` and `lesson`. Looked at in windows of 1280x800 and 1024x700.
+- **What went wrong:** in a window 720 high the lobby's map would have been under its own button; it stays away there, as before.
+- **How I steered / corrected the agent:** Ihsan: "UI overhaul, reduce the amount of descriptive text in general, things like the host has this for join code is unnecessary and adds bloat to the screen."
+
 ## 2026-12-31 20:30 — Pings at the top middle, and players as boxes
 - **Session/branch:** client/ping-tiles-team-boxes (cloud thread)
 - **What was built:** (1) A ping is a tile at the top of the screen, in the middle, with a pin in the player's color and their name. It drops in with a flash and a bell of two notes, stays for eight seconds, and a click flies there. (2) The players are a row of colored boxes at the top left, teams apart. Whoever is out is crossed out, the name comes up under the cursor, and a click flies to the commander at the same height, over the poles too. (3) The planet's name, the number of units and the frame rate at the top left are gone, and so are a unit's health and the counts of who is idle in the two lines under the boxes.
@@ -2528,7 +2538,17 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Pictures:** `docs/screenshots/team-boxes.jpg`; `-demo-rules pings -ai=false -dist 1.9` with `-screenshot X -frames 110` or `-record DIR -frames 860`.
 - **How I steered / corrected the agent:** Ihsan: "Make pings have a noticeable alert sound, do it like pat how pings go in the top middle of the screen. Remove the top left numerics. [...] The team thing should be horizontal not vertical."
 
-## 2026-12-31 21:30 — Commanders drop in, and teams start together
+## 2026-12-31 11:10 — The build menu in groups
+- **Session/branch:** ui/build-groups (cloud thread)
+- **What was built:** the menus of the commander and the fabricators are in three groups, Factories, Defense and Utility. In each the advanced buildings come last and their pictures are a darker blue, in the menu, the tooltip and the selection panel; team colors, map icons and the buildings themselves are as before. The name and price of what is being placed are on its group's line. Tooltips say the same in fewer words.
+- **Titans:** a fabricator's build bar has the groups Factory, Combat and Utility side by side, with the advanced buildings in rows of their own; Z, X and C open a group and a second key picks from it. Orbitfall keeps one letter per building, so nothing takes two keys and no letter has changed. "Defense" instead of "Combat" is Ihsan's word. What exactly is in each of Titans' groups I could not read anywhere, so ours go by what a building does.
+- **Room:** the longest menus (34 tiles) have eight tiles in a row and are about as high as before; in a small window they keep six and are higher. The commander's menu is one row and three lines higher than it was. Alerts that would lie on the menu begin beside it.
+- **Tested:** every builder's menu has all it builds, each letter picks the same building as before, and nothing overlaps in nine window sizes at three UI scales. Pictures of the commander, five fabricators, two kinds of builders together, a missile silo and the sandbox. Not tried by hand or on the Mac.
+- **What went wrong:** the first version kept six tiles in a row everywhere, and an advanced fabricator's menu took nearly 60% of the window's height.
+- **Pictures:** `docs/screenshots/build-groups-commander.jpg`, `build-groups-basic.jpg`, `build-groups-advanced.jpg` (`-demo-fab fab_bot_adv`)
+- **How I steered / corrected the agent:** Ihsan: "Split fabrication into groups so it's easier to find things, groups live defence, utility, etc. Check howPAT does it. Make advanced buildings a slightly darker blue to destiguish better from normal buildings."
+
+## 2026-12-31 12:50 — Commanders drop in, and teams start together
 - **Session/branch:** sim/commander-drop (cloud thread)
 - **What was built:** (1) Allies see each other's landing zones, spots and names while everybody chooses, on the planet and on the buttons of the starting planets. (2) Once all have chosen, a countdown of five seconds, big at the top; nothing can be changed any more. (3) The drop: every commander comes down in a pod in its player's color, four seconds. The camera glides to one's own, looks up at it and follows it down; then the pod bursts into four petals that fly off, and the match begins. A click anywhere or the camera's keys take the camera away as always. (4) Teams start close together and enemies far apart. Network version 47.
 - **Why enemies stood so close:** up to four players were spread out evenly without a look at the teams; with five or more, places were found first and dealt to the teams afterwards. The new search weighs both at once, and still keeps the starts equal in metal and land.

@@ -125,16 +125,16 @@ func alliesOn(s protocol.LandingState, body protocol.BodyID, me protocol.PlayerI
 	return out
 }
 
-// landingText is the banner: a title and what to do. z is the zone in view, one of zones.
-func landingText(z protocol.LandingZone, zones []protocol.LandingZone, confirm string) (title, sub string) {
+// landingText is the banner: a title, and who the player waits for. z is the zone in view, one of zones.
+func landingText(z protocol.LandingZone, zones []protocol.LandingZone) (title, sub string) {
 	if i := slices.IndexFunc(zones, func(z protocol.LandingZone) bool { return z.Chosen }); len(zones) > 1 {
 		if i >= 0 {
-			return fmt.Sprintf("READY TO LAND ON %d", zones[i].Body), "Waiting for the others. Choose again to change your mind"
+			return fmt.Sprintf("READY TO LAND ON %d", zones[i].Body), "Waiting for the others"
 		}
-		return "CHOOSE WHERE TO LAND", "Pick a planet, then click near the yellow metal, or press " + confirm + " for the marked spot"
+		return "CHOOSE WHERE TO LAND", ""
 	}
 	if z.Chosen {
-		return "READY TO LAND", "Waiting for the others. Click again to change your mind"
+		return "READY TO LAND", "Waiting for the others"
 	}
-	return "CHOOSE WHERE TO LAND", "Click near the yellow metal, or press " + confirm + " for the marked spot. Destroy the enemy commander to win"
+	return "CHOOSE WHERE TO LAND", ""
 }

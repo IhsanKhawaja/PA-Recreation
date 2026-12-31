@@ -326,6 +326,7 @@ With `-planet`, and with nearly every flag below, the game skips the main menu a
 | `-demo-battle` | With `-screenshot`: AI plays both sides, then the game's biggest fight is replayed and the camera aimed at it. |
 | `-demo-factory` | With `-screenshot`: build a bot factory, queue units, show it selected. |
 | `-demo-builders` | With `-screenshot`: a bot factory builds a fabricator, then all own mobile units are selected (build menu with Commander and Bot Fabricator tabs). |
+| `-demo-fab def` | With `-screenshot`: put this def by player 1's commander and select only it, for its build menu, such as `fab_bot_adv`. |
 | `-demo-holograms` | With `-screenshot`: the commander queues 5 energy plants in a row and is shown selected while building the first. |
 | `-demo-beams full\|low` | With `-screenshot`: commander, two assisting fabricators and a factory all building, at 100% or below 60% efficiency. |
 | `-demo-aim` | With `-screenshot`: three tanks drive past an enemy factory and heavy bot while their turrets and a defense turret track them. |

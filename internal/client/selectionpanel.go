@@ -86,11 +86,16 @@ const (
 // rows wrap upward: the first row is the top one, so the boxes read left to
 // right, top to bottom.
 func selectionPanelRects(n int, screenW, bottom float64) []screenRect {
+	return selectionRectsBeside(podWidth(), n, screenW, bottom)
+}
+
+// selectionRectsBeside is the same beside a build menu whose plate is pod wide.
+func selectionRectsBeside(pod float64, n int, screenW, bottom float64) []screenRect {
 	if n <= 0 {
 		return nil
 	}
 	gap := px(selGap)
-	avail := screenW - 2*(podWidth()+px(28))
+	avail := screenW - 2*(pod+px(28))
 	perRow := max(1, int((avail+gap)/(px(selBoxLeast)+gap)))
 	rows := (n + perRow - 1) / perRow
 	w := mathx.Clamp(math.Floor((avail+gap)/float64(min(n, perRow))-gap), px(selBoxLeast), px(selBoxW))

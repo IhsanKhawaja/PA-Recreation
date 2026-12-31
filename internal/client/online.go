@@ -487,18 +487,18 @@ func (s *session) waitingFor() string {
 		return searchLine(w)
 	}
 	if n, ok := s.percent(); ok {
-		return fmt.Sprintf("Back in the match. Catching up: %d%%.", n)
+		return fmt.Sprintf("Catching up: %d%%", n)
 	}
 	if t, ok := s.net.Trouble(); ok {
 		return troubleLine(t)
 	}
 	switch st := s.net.Status(); {
 	case st.Paused != "":
-		return pausedBy(st.Paused) + " paused the match."
+		return pausedBy(st.Paused) + " paused the match"
 	case len(st.Waiting) > 0:
-		return "Waiting for " + listed(st.Waiting) + "."
+		return "Waiting for " + listed(st.Waiting)
 	case s.stalled > 1.5 && !slices.ContainsFunc(st.Away, func(w netplay.Away) bool { return w.Wait > 0 }): // awayLines says more
-		return "Waiting for the host."
+		return "Waiting for the host"
 	}
 	return ""
 }
@@ -508,11 +508,11 @@ func troubleLine(t netplay.Trouble) string {
 	in := int(math.Ceil(t.In.Seconds()))
 	switch {
 	case t.Gone:
-		return t.Host + " is gone. The match goes on in a moment."
+		return t.Host + " left. Moving the match to a new host"
 	case t.Next == "" || in == 0:
-		return "Waiting for " + t.Host + "."
+		return "Waiting for " + t.Host
 	}
-	return fmt.Sprintf("Waiting for %s. The match goes on without them in %d s.", t.Host, in)
+	return fmt.Sprintf("Waiting for %s  %d s", t.Host, in)
 }
 
 // pausedBy is name and has, or you have.
@@ -551,9 +551,9 @@ func (s *session) matchFrame(frame float64, over bool) {
 		s.tell(newsLine{text: leftLine(l), left: newsTime})
 	}
 	if n, ok := s.net.Successor(); ok && !over {
-		text := n.Name + "'s computer keeps the match going now."
+		text := n.Name + " is the host now."
 		if n.You {
-			text = "Your computer keeps the match going now."
+			text = "You are the host now."
 		}
 		s.tell(newsLine{text: text, left: newsTime})
 	}

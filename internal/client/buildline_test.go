@@ -126,7 +126,7 @@ func TestLineLeavesOutWhatIsBlocked(t *testing.T) {
 	if cmds := buildCommands(1, []protocol.EntityID{4}, "plant", 1, sites, true); !cmds[0].Append {
 		t.Error("with shift the first order replaces the queue")
 	}
-	if title, note, bad := buildDragText("Energy Plant", sites, false, false); title != "4 × Energy Plant" || !bad || !strings.Contains(note, "4 spots") {
+	if title, note, bad := buildDragText("Energy Plant", sites); title != "4 × Energy Plant" || !bad || !strings.Contains(note, "4 spots") {
 		t.Errorf("%q, %q", title, note)
 	}
 	sites = env.drag(info, at(Z, 0), at(Z, 700), nil, cat, nil) // toward the water
@@ -196,7 +196,7 @@ func TestAreaOfExtractors(t *testing.T) {
 	if len(none) != 1 || none[0].OK {
 		t.Errorf("%+v in an empty circle", none)
 	}
-	if _, note, bad := buildDragText("Extractor", none, false, true); !bad || !strings.Contains(note, noMetalInside) {
+	if _, note, bad := buildDragText("Extractor", none); !bad || !strings.Contains(note, noMetalInside) {
 		t.Errorf("%q", note)
 	}
 }

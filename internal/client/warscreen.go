@@ -68,7 +68,7 @@ func (u *warScreen) layout(sw, sh int32) (top float32, about, have wRect) {
 		u.nodes = append(u.nodes, wRect{x + float32(i)*step, top - 62*k + dy, step, 124 * k})
 	}
 	y := top + 138*k
-	h := min(388*k, float32(sh)-y-110*k)
+	h := min(360*k, float32(sh)-y-110*k)
 	about = wRect{x, y, w * 0.585, h}
 	have = wRect{x + w*0.6, y, w * 0.4, h}
 	by, bh := y+h+22*k, max(56*k, 40)
@@ -232,7 +232,7 @@ func (a *App) drawWar(sw, sh int32) {
 	k := float32(hudScaleFor(float64(sw), float64(sh)))
 	_, about, have := u.layout(sw, sh)
 	u.level.Label = "Enemies: " + war.Levels[w.progress.Level].Name
-	u.fresh.Label = pickS(u.sure > 0, "Sure? It is lost", "New war")
+	u.fresh.Label = pickS(u.sure > 0, "Sure?", "New war")
 	u.again.Label = "From the start"
 	switch {
 	case w.progress.Over():
@@ -440,11 +440,9 @@ func (a *App) drawMission(r wRect, k float32) {
 	c.head(fmt.Sprintf("Match %d   %s", i+1, m.Place))
 	c.title(m.Title, 40)
 	if i > won {
-		c.text("Win the matches before it to learn more.", 25, lightDim)
+		c.text("Locked", 25, lightDim)
 		return
 	}
-	c.text(m.Story, 25, lightText)
-	c.gap(10)
 	c.text(m.Rule, 25, lightDim)
 	c.gap(14)
 	c.head("Aim")
@@ -460,11 +458,11 @@ func (a *App) drawMission(r wRect, k float32) {
 		c.text("After "+clockText(win.Ticks)+", "+tries, 25, lightText)
 		return
 	}
-	c.head("For winning")
+	c.head("Reward")
 	c.text(forWinning(m), 25, lightText)
 	if n := w.progress.Tries; n > 0 && w.progress.Level > 0 {
 		c.gap(10)
-		c.text(fmt.Sprintf("Lost %s. You can try as often as you like, and make the enemies weaker below.", times(n)), 23, lightDim)
+		c.text(fmt.Sprintf("Lost %s", times(n)), 23, lightDim)
 	}
 }
 
@@ -473,7 +471,7 @@ func aimTail(m *war.Mission) string {
 	if m.Goal == war.Commanders {
 		return ""
 	}
-	return ", or destroy the enemy commander"
+	return ", or the enemy commander"
 }
 
 func times(n int) string {
@@ -491,7 +489,7 @@ func forWinning(m *war.Mission) string {
 	if len(m.Opens) == 0 {
 		return "The war"
 	}
-	return groupNames(m.Opens) + " for your side, and one of two upgrades"
+	return groupNames(m.Opens) + ", and an upgrade"
 }
 
 func groupNames(gs []war.Group) string {
@@ -524,7 +522,7 @@ func (a *App) drawSpoils(r wRect, k float32) {
 	c.head("Your upgrades")
 	picks := p.Picks()
 	if len(picks) == 0 {
-		c.text("None yet. Every match you win brings one, and it stays for the whole war.", 24, lightDim)
+		c.text("None yet", 24, lightDim)
 	}
 	size := max(int32(22*k), 13)
 	for _, id := range picks {
@@ -536,9 +534,9 @@ func (a *App) drawSpoils(r wRect, k float32) {
 		faceText(faceBody, note, x, int32(c.y), size, lightDim)
 		c.y += float32(size) * 1.42
 	}
-	if l := war.Levels[p.Level]; l.Text != "" {
+	if l := war.Levels[p.Level]; l.Text != "" && wHot(a.war.ui.level.R) {
 		c.gap(12)
-		c.text(l.Text+".", 21, lightDim)
+		c.text(l.Text, 21, lightDim)
 	}
 }
 
@@ -558,8 +556,8 @@ func (a *App) drawPicks(n int, k float32) {
 	m := &war.Missions[n]
 	mid := u.picks[1].X - 12*k
 	y := u.picks[0].Y - 84*k
-	textMid(faceWide, m.Title+" is yours. You can now build "+strings.ToLower(groupNames(m.Opens))+".", int32(mid), int32(y), max(int32(27*k), 15), lightText)
-	textMid(faceBody, "Choose one of these for the rest of the war", int32(mid), int32(y+40*k), max(int32(25*k), 14), lightCol)
+	textMid(faceWide, "New: "+strings.ToLower(groupNames(m.Opens)), int32(mid), int32(y), max(int32(27*k), 15), lightText)
+	textMid(faceBody, "Choose an upgrade", int32(mid), int32(y+40*k), max(int32(25*k), 14), lightCol)
 	step := min(float32(a.frameDt)*9, 1)
 	if a.cfg.ScreenshotPath != "" {
 		step = 1
@@ -648,11 +646,7 @@ func (a *App) drawWarWon(r wRect, k float32) {
 	}
 	c.head("Seven worlds")
 	c.title("The war is won", 46)
-	c.text("Every commander who stood against you has fallen.", 26, lightText)
-	c.gap(12)
-	c.text(fmt.Sprintf("It took you %s of fighting in the matches you won, and %d tries for the seven of them.", longTime(ticks), tries), 25, lightDim)
-	c.gap(12)
-	c.text("In a new war you can choose the other upgrades, or stronger enemies.", 25, lightDim)
+	c.text(fmt.Sprintf("%s, %d tries", longTime(ticks), tries), 25, lightDim)
 }
 
 // longTime is ticks as hours and minutes.

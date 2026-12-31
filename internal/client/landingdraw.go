@@ -211,9 +211,9 @@ func (a *App) drawLandingBanner() {
 		a.drawCountdown()
 		return
 	}
-	title, sub := landingText(z, zones, keyName(a.keys.Key(ActConfirm)))
+	title, sub := landingText(z, zones)
 	if watching {
-		title, sub = "THE PLAYERS CHOOSE WHERE TO LAND", "The match begins once all of them have, or when the time is up"
+		title, sub = "THE PLAYERS ARE LANDING", ""
 	}
 	secs := fmt.Sprint(landingSeconds(a.curr.Landing.TicksLeft, a.cfg.TickRate))
 	const size, small, count, pad, chipH, chipGap = 30, 19, 46, 20, 40, 8
@@ -225,7 +225,10 @@ func (a *App) drawLandingBanner() {
 		zones = zones[:1]
 	}
 	tw, cw := max(faceWidth(faceBold, title, size), measureText(sub, small)), faceWidth(faceBold, digits, count)
-	bw, bh := tw+cw+4*pad+16, int32(size+small+2*pad+8)
+	bw, bh := tw+cw+4*pad+16, int32(size+2*pad)
+	if sub != "" {
+		bh += small + 8
+	}
 	var chips []float64
 	if len(zones) > 1 {
 		long := -float64(chipGap)

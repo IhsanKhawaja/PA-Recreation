@@ -30,18 +30,18 @@ type brushTool struct {
 const numBrushes = 12
 
 var brushTools = [numBrushes]brushTool{
-	{planetspec.Hill, "Hill", "Height", -1, "Raises the ground, or lowers it below 0%. Armies can cross it."},
-	{planetspec.Plateau, "Plateau", "Height", -1, "A flat top with cliffs around it, or a pit below 0%."},
-	{planetspec.Crater, "Crater", "Depth", 0, "A bowl with a rim."},
-	{planetspec.Flatten, "Flatten", "Strength", 0, "Levels the ground to the height in the middle."},
-	{planetspec.Platform, "Platform", "Height", 0, "A metal floor to build on, on land or in the sea. Hold and drag to turn it."},
-	{planetspec.Trees, "Trees", "How many", 0, "Click or paint."},
-	{planetspec.Rocks, "Rocks", "How many", 0, "Click or paint."},
-	{planetspec.Clear, "Clear", "", 0, "Takes trees and rocks away."},
-	{planetspec.Deposit, "Metal", "", 0, "One metal spot per click."},
-	{planetspec.NoMetal, "No metal", "", 0, "Takes metal spots away."},
-	{planetspec.Landing, "Start", "", 0, "Where a player starts."},
-	{toolErase, "Erase", "", 0, "Takes back what you placed: the marked one."},
+	{planetspec.Hill, "Hill", "Height", -1, "Armies can cross it"},
+	{planetspec.Plateau, "Plateau", "Height", -1, "A flat top with cliffs"},
+	{planetspec.Crater, "Crater", "Depth", 0, ""},
+	{planetspec.Flatten, "Flatten", "Strength", 0, "Levels to the height in the middle"},
+	{planetspec.Platform, "Platform", "Height", 0, "A floor to build on. Drag to turn it"},
+	{planetspec.Trees, "Trees", "How many", 0, ""},
+	{planetspec.Rocks, "Rocks", "How many", 0, ""},
+	{planetspec.Clear, "Clear", "", 0, "Removes trees and rocks"},
+	{planetspec.Deposit, "Metal", "", 0, ""},
+	{planetspec.NoMetal, "No metal", "", 0, "Removes metal spots"},
+	{planetspec.Landing, "Start", "", 0, ""},
+	{toolErase, "Erase", "", 0, "Removes what you placed"},
 }
 
 // The buttons under the sliders.
@@ -166,7 +166,7 @@ func (b *brush) stamp(at mathx.Vec3) planetspec.Stamp {
 func (d *designer) put(at mathx.Vec3) {
 	b := d.spec()
 	if b.Stamps.Len()+d.brush.copies > planetspec.MaxStamps || d.sys.Placed()+d.brush.copies > planetspec.MaxAllStamps {
-		d.note, d.bad = "No more fits: erase something first.", true
+		d.note, d.bad = "Full. Erase something first", true
 		return
 	}
 	for _, p := range planetspec.Around(at, d.brush.copies) {
@@ -257,11 +257,11 @@ func (d *designer) placeAbout() string {
 			}
 		}
 		if n1 := d.body + 1; n1 > 1 && !d.sys.CanStart(n1) {
-			return "Nobody starts on this planet, so a start here changes nothing."
+			return "Nobody starts on this planet"
 		} else if n1 > 1 {
-			return fmt.Sprintf("%d placed. With any here, no more players than that can start on this planet.", n)
+			return fmt.Sprintf("%d placed: the most players that can start here", n)
 		}
-		return fmt.Sprintf("%d placed. They count in matches with no more players than that.", n)
+		return fmt.Sprintf("%d placed, for matches of up to %d players", n, n)
 	}
 	return brushTools[d.brush.index()].tip
 }

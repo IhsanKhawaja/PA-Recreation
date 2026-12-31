@@ -165,7 +165,7 @@ func TestLobbyHint(t *testing.T) {
 		t.Error(h)
 	}
 	l.Slots[1].Ready = true
-	if h := lobbyHint(l, true); !strings.Contains(h, "nobody has taken") { // the others are open
+	if h := lobbyHint(l, true); h != "" { // the others are open
 		t.Error(h)
 	}
 	if n := players(l); n != 3 {
@@ -449,7 +449,7 @@ func TestHostHandsOver(t *testing.T) {
 		wait("a guest", func() bool { return a.net.net != nil && a.menu.top() == mmLobby })
 	}
 	wait("the guests' connection", func() bool { name, without := ann.net.host.Heir(); return name == "Bo" && without == nil })
-	if line := hostLeaves(ann.net.host.Heir()); line != "When you leave, your army is lost and Bo's computer keeps the match going." {
+	if line := hostLeaves(ann.net.host.Heir()); line != leaveCosts {
 		t.Error(line)
 	}
 	mine := bo.menu.setup
@@ -500,22 +500,22 @@ func TestHostHandsOver(t *testing.T) {
 	for _, n := range cem.net.news {
 		said = append(said, n.text)
 	}
-	if s := strings.Join(said, " "); s != "Bo left. Your computer keeps the match going now." || cem.net.host == nil || cem.net.listen == nil {
+	if s := strings.Join(said, " "); s != "Bo left. You are the host now." || cem.net.host == nil || cem.net.listen == nil {
 		t.Errorf("Cem reads %q", s)
 	}
 }
 
 func TestTroubleLine(t *testing.T) {
 	for want, tr := range map[string]netplay.Trouble{
-		"Waiting for Ann. The match goes on without them in 7 s.": {Host: "Ann", Next: "Bo", In: 6200 * time.Millisecond},
-		"Waiting for Ann.": {Host: "Ann", In: 6200 * time.Millisecond},
-		"Ann is gone. The match goes on in a moment.": {Host: "Ann", Gone: true},
+		"Waiting for Ann  7 s":                     {Host: "Ann", Next: "Bo", In: 6200 * time.Millisecond},
+		"Waiting for Ann":                          {Host: "Ann", In: 6200 * time.Millisecond},
+		"Ann left. Moving the match to a new host": {Host: "Ann", Gone: true},
 	} {
 		if got := troubleLine(tr); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}
-	if s := hostLeaves("Bo", []string{"Cem", "Dora"}); !strings.Contains(s, "it can't reach Cem and Dora") {
+	if s := hostLeaves("Bo", []string{"Cem", "Dora"}); !strings.Contains(s, "Cem and Dora can't go on") {
 		t.Error(s)
 	}
 }

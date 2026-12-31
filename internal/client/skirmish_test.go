@@ -315,8 +315,8 @@ func TestSetupLayoutFits(t *testing.T) {
 					}
 				}
 				st.Starts = 2
-				if u.has(&st, suLand) {
-					rs = append(rs, u.land.R)
+				if b, m := u.land.R, l.orbits; u.has(&st, suLand) && (b.X < m.X || b.X+b.W > m.X+m.W || b.Y < m.Y || b.Y+b.H > m.Y+m.H/2) {
+					t.Errorf("%s, %d: how the computers choose isn't in the map's corner: %+v, %+v", res, n, b, m)
 				}
 				st.Starts = 0
 				c := &u.teams

@@ -63,48 +63,48 @@ func homeHint() string {
 }
 
 var lessons = []lesson{
-	{id: "camera", title: "Look around", about: "Turn the planet, zoom, and save a view", minutes: 1,
-		end: "You can look anywhere now, and always find your way back.",
+	{id: "camera", title: "Look around", minutes: 1,
+		end: "You can look anywhere now.",
 		steps: []lessonStep{
 			{title: "Turn the planet",
-				why:  "You are looking down at your commander. Grab the planet and pull it around.",
-				hint: "The arrow keys turn it too, if your mouse has no middle button.",
+				why:  "Grab the planet and pull it around.",
+				hint: "The arrow keys turn it too.",
 				done: func(v *lessonView) bool { return v.turned >= turnWanted },
 				next: func(v *lessonView) move {
-					return move{text: "Hold the middle mouse button and drag, or hold an arrow key.", do: gPull}
+					return move{text: "Hold the middle mouse button and drag.", do: gPull}
 				}},
 			{title: "Zoom in",
-				why:  "The camera goes to where the mouse is, and tilts toward the horizon as it comes down.",
-				hint: "If you are moving away, scroll the other way.",
+				why:  "The camera goes to where the mouse is.",
+				hint: "Moving away? Scroll the other way.",
 				done: func(v *lessonView) bool { return !v.system && v.dist <= nearZoom },
 				next: func(v *lessonView) move { return move{text: "Scroll until you are close to the ground.", do: gZoomIn} }},
 			{title: "Zoom out",
-				why:  "From far away units turn into icons. That is where you watch a whole war.",
-				hint: "If you are coming closer, scroll the other way.",
+				why:  "From far away units turn into icons.",
+				hint: "Coming closer? Scroll the other way.",
 				done: func(v *lessonView) bool { return v.system || v.dist >= farZoom },
 				next: func(v *lessonView) move {
 					return move{text: "Scroll back until you see the whole planet.", do: gZoomOut}
 				}},
 			{title: "Find your commander",
-				why:  "One key always brings you back to your commander, wherever you are.",
+				why:  "One key always brings you back.",
 				hint: homeHint(),
 				done: func(v *lessonView) bool { return v.did[didHome] > 0 },
 				next: func(v *lessonView) move {
 					return move{text: "Press [commander].", do: gKey, key: v.keys.Key(ActCommander)}
 				}},
 			{title: "Save this view",
-				why:  "Ten views can be saved, one on each number key. Save your base, the front, a moon.",
+				why:  "Each number key can hold one.",
 				done: func(v *lessonView) bool { return v.did[didSaveSpot] > 0 },
 				next: func(v *lessonView) move {
 					return move{text: "Hold [Shift] and press [1].", do: gKey, key: keyOne, mod: modShift}
 				}},
 			{title: "Jump back to it",
-				why:  "A saved view is one key away, even from another planet.",
+				why:  "It works from other planets, too.",
 				done: func(v *lessonView) bool { return v.did[didGoSpot] > 0 && v.jumped >= 0.3 },
 				next: func(v *lessonView) move {
 					slot := v.savedSpot()
 					if slot < 0 {
-						return move{text: "Hold [Shift] and press [1] to save this view first.", do: gKey, key: keyOne, mod: modShift}
+						return move{text: "First hold [Shift] and press [1].", do: gKey, key: keyOne, mod: modShift}
 					}
 					if s := v.marks.spots[slot]; !v.system && s.body == v.focus && mvec(s.dir).AngleTo(v.dir) < 0.35 {
 						return move{text: "Turn the planet away from here first.", do: gPull}
@@ -113,11 +113,11 @@ var lessons = []lesson{
 				}},
 		}},
 
-	{id: "base", title: "Land and build", about: "Land your commander, then get metal and energy", minutes: 2,
-		end: "Metal and energy keep coming in for as long as these stand. Every match starts like this.",
+	{id: "base", title: "Land and build", minutes: 2,
+		end: "Every match starts like this.",
 		steps: []lessonStep{
 			{title: "Land your commander",
-				why:  "Every match starts with a landing. The gold spots hold metal, so land close to them.",
+				why:  "The gold spots hold metal. Land close to them.",
 				done: func(v *lessonView) bool { return !v.curr.Landing.On },
 				next: func(v *lessonView) move {
 					if v.curr.Landing.Stage != protocol.LandingChoice {
@@ -130,35 +130,35 @@ var lessons = []lesson{
 					return m
 				}},
 			{title: "Take the metal",
-				why:   "This is your commander. It builds everything, it fights, and you lose when it dies. {metal_extractor}s pull metal out of the ground.",
-				hint:  "Your commander walks to each spot by itself. With [Shift] held it queues them.",
+				why:   "Your commander builds and fights. If it dies, you lose. {metal_extractor}s bring in metal.",
+				hint:  "Hold [Shift] to queue several.",
 				done:  func(v *lessonView) bool { return v.built(metalDef) >= extractorsWanted },
 				count: func(v *lessonView) (int, int) { return v.built(metalDef), extractorsWanted },
 				next:  func(v *lessonView) move { return v.extractors(extractorsWanted) }},
 			{title: "Make energy",
-				why:   "Building takes energy as well as metal. {energy_plant}s make it. Drag with a building picked, and you get a whole line.",
-				hint:  "A short drag only turns one building. Farther out it becomes a line.",
+				why:   "Building takes energy, too. Drag to place a line of {energy_plant}s.",
+				hint:  "A short drag only turns the building.",
 				done:  func(v *lessonView) bool { return v.begun(plantDef) >= plantsWanted },
 				count: func(v *lessonView) (int, int) { return v.begun(plantDef), plantsWanted },
 				next:  func(v *lessonView) move { return v.plants(plantsWanted) }},
 			{title: "Watch your income",
-				why:  "At the top is what you have stored and how fast it changes. When a gauge runs dry, building slows down until more comes in.",
+				why:  "When a gauge runs dry, building slows down.",
 				done: func(v *lessonView) bool { return v.hover >= 0.6 },
 				next: func(v *lessonView) move {
 					return move{text: "Rest the cursor on the metal gauge.", do: gHover, at: []pointer{{kind: ptGauge, n: 0}}}
 				}},
 		}},
 
-	{id: "factory", title: "Run a factory", about: "Build a factory and keep it busy", minutes: 3,
-		end: "A factory on repeat never stops. Add more factories when metal piles up.",
+	{id: "factory", title: "Run a factory", minutes: 3,
+		end: "Add more factories when metal piles up.",
 		steps: []lessonStep{
 			{title: "Build a {bot_factory}",
-				why:  "Factories make your army. New units come out at the front, and the front turns toward your mouse.",
+				why:  "Units come out at the front, which turns toward your mouse.",
 				done: func(v *lessonView) bool { return v.begun(factoryDef) > 0 },
 				keep: func(v *lessonView) bool { return v.begun(factoryDef) > 0 },
 				next: func(v *lessonView) move { return v.factory() }},
 			{title: "Order a builder",
-				why:  "A {fab_bot} builds like your commander does. A factory takes orders even while it is being built.",
+				why:  "A {fab_bot} builds like your commander does.",
 				done: func(v *lessonView) bool { return v.begun(riggerDef) > 0 },
 				keep: func(v *lessonView) bool { return v.begun(riggerDef) > 0 },
 				next: func(v *lessonView) move { return v.queue(riggerDef, 1) }},
@@ -176,10 +176,10 @@ var lessons = []lesson{
 					if m, ok := v.pickFactory(); !ok {
 						return m
 					}
-					return move{text: "Right-click the ground where they should wait.", do: gRightClick, at: []pointer{v.rallyPlace()}}
+					return move{text: "Right-click the ground.", do: gRightClick, at: []pointer{v.rallyPlace()}}
 				}},
 			{title: "Keep it going",
-				why: "On repeat a factory builds its list over and over.",
+				why: "On repeat it builds its list over and over.",
 				done: func(v *lessonView) bool {
 					return v.ownFactory(func(u *protocol.UnitState) bool { return u.Repeat }) != nil
 				},
@@ -190,17 +190,17 @@ var lessons = []lesson{
 					return move{text: "Press [repeat], or click the lit button.", do: gClick, at: []pointer{{kind: ptOrder, act: actRepeat}}}
 				}},
 			{title: "Lend a hand",
-				why:  "Builders can help each other, and help a factory build faster.",
+				why:  "A builder makes a factory faster.",
 				done: func(v *lessonView) bool { return v.helping() },
 				next: func(v *lessonView) move { return v.help() }},
 		}},
 
-	{id: "army", title: "Lead an army", about: "Select, march, form a line and attack", minutes: 2,
-		end: "Attack-move is the order to remember: your army fights whatever it meets on the way.",
+	{id: "army", title: "Lead an army", minutes: 2,
+		end: "Remember attack-move: your army fights what it meets.",
 		steps: []lessonStep{
 			{title: "Select your army",
-				why:  "A box around units selects them. It leaves buildings out, and builders when there are fighters in it.",
-				hint: "[F2] selects your whole army. Double-click a unit to select every one of its kind that you can see.",
+				why:  "A box selects the units in it.",
+				hint: "[F2] selects your whole army.",
 				done: func(v *lessonView) bool {
 					_, most := v.crowd()
 					return most > 0 && v.picked(v.fighters()) >= min(8, most)
@@ -221,7 +221,7 @@ var lessons = []lesson{
 					return move{text: "Right-click the marked ground.", do: gRightClick, at: []pointer{{kind: ptGround, body: s.Body, pos: s.Pos, r: s.Radius, label: "March here"}}}
 				}},
 			{title: "Form a line",
-				why:  "Drag with the right button and they spread out along the line, so that everybody can fire.",
+				why:  "In a line everybody can fire.",
 				done: func(v *lessonView) bool { return v.did[didLine] > 0 },
 				next: func(v *lessonView) move {
 					if m, ok := v.armyReady(); !ok {
@@ -229,11 +229,11 @@ var lessons = []lesson{
 					}
 					s := v.spots[spotField]
 					a, b := v.across(s, v.spots[spotOutpost], 55)
-					return move{text: "Hold the right button and draw a line on the ground.", do: gLine, at: []pointer{
+					return move{text: "Hold the right button and draw a line.", do: gLine, at: []pointer{
 						{kind: ptGround, body: s.Body, pos: a, r: 8, label: "From here"}, {kind: ptGround, body: s.Body, pos: b, r: 8, label: "to here"}}}
 				}},
 			{title: "Make them a group",
-				why:  "A group is an army on a number key.",
+				why:  "Put an army on a number key.",
 				done: func(v *lessonView) bool { return v.did[didSaveGroup] > 0 },
 				next: func(v *lessonView) move {
 					if m, ok := v.armyReady(); !ok {
@@ -242,7 +242,7 @@ var lessons = []lesson{
 					return move{text: "Hold [Ctrl] and press [1].", do: gKey, key: keyOne, mod: modCtrl}
 				}},
 			{title: "Call the group",
-				why:  "Now one key selects them, whatever you are doing. Press it twice and the camera goes there.",
+				why:  "Press it twice and the camera goes there.",
 				done: func(v *lessonView) bool { return v.did[didPickGroup] > 0 },
 				next: func(v *lessonView) move {
 					slot := v.savedGroup()
@@ -250,17 +250,17 @@ var lessons = []lesson{
 						if m, ok := v.armyReady(); !ok {
 							return m
 						}
-						return move{text: "Hold [Ctrl] and press [1] to save the group first.", do: gKey, key: keyOne, mod: modCtrl}
+						return move{text: "First hold [Ctrl] and press [1].", do: gKey, key: keyOne, mod: modCtrl}
 					}
 					return move{text: "Press [" + slotName(slot) + "].", do: gKey, key: slotKey(slot)}
 				}},
 			{title: "Attack the outpost",
-				why:  "An attack-move fights everything on its way. A plain move just walks.",
+				why:  "An attack-move fights on its way. A move just walks.",
 				done: func(v *lessonView) bool { return v.attacked(v.spots[spotOutpost]) || v.cleared(v.spots[spotOutpost]) },
 				next: func(v *lessonView) move { return v.attack(v.spots[spotOutpost], "Enemy outpost") }},
 			{title: "Take the outpost",
-				why:  "Right-click a single enemy to aim at that one. If you run short, new {assault_bot}s come to your commander.",
-				hint: "Is anybody left behind? Select them all and attack again.",
+				why:  "Right-click an enemy to aim at that one.",
+				hint: "Select them all and attack again.",
 				done: func(v *lessonView) bool { return v.cleared(v.spots[spotOutpost]) },
 				next: func(v *lessonView) move {
 					s := v.spots[spotOutpost]
@@ -271,8 +271,8 @@ var lessons = []lesson{
 				}},
 		}},
 
-	{id: "moon", title: "Reach the moon", about: "Send a builder to another world", minutes: 2,
-		end: "You have a foothold on a second world. Builders there make a whole base, and a teleporter brings your army.",
+	{id: "moon", title: "Reach the moon", minutes: 2,
+		end: "Build a base there. A teleporter brings your army.",
 		steps: []lessonStep{
 			{title: "Build an {orbital_launcher}", given: true,
 				why:  "It makes everything that flies in space.",
@@ -280,7 +280,7 @@ var lessons = []lesson{
 				keep: func(v *lessonView) bool { return v.begun(launcherDef) > 0 || v.onMoon() },
 				next: func(v *lessonView) move { return v.place(launcherDef, "Click open ground near your commander.") }},
 			{title: "Order an {orbital_lander}",
-				why:  "Your {orbital_launcher} makes everything that flies in space. A lander carries a builder to another world.",
+				why:  "A lander carries a builder to another world.",
 				done: func(v *lessonView) bool { return v.begun(landerDef) > 0 || v.onMoon() },
 				keep: func(v *lessonView) bool { return v.begun(landerDef) > 0 || v.onMoon() },
 				next: func(v *lessonView) move {
@@ -291,7 +291,7 @@ var lessons = []lesson{
 					return move{text: "Press [build:orbital_lander], or click the lit tile.", do: gClick, at: []pointer{{kind: ptQueue, def: landerDef}}}
 				}},
 			{title: "Select the lander",
-				why:  "It hangs in orbit above the launcher once it is ready.",
+				why:  "It waits in orbit above the launcher.",
 				done: func(v *lessonView) bool { return v.picked(v.own(landerDef)) > 0 || v.sentToMoon() },
 				keep: func(v *lessonView) bool { return v.picked(v.own(landerDef)) > 0 || v.sentToMoon() },
 				next: func(v *lessonView) move {
@@ -309,17 +309,17 @@ var lessons = []lesson{
 					return move{text: "Wait for the launcher to finish it.", do: gWait, at: v.unitsOf(launcherDef)}
 				}},
 			{title: "Go to the moon",
-				why:  "Keep the lander selected. Zoom out until you see space, then zoom in on the moon.",
-				hint: "[next_body] jumps to the next world at once.",
+				why:  "Keep the lander selected.",
+				hint: "[next_body] goes to the next world.",
 				done: func(v *lessonView) bool { return v.focus == moonBody && !v.system || v.sentToMoon() },
 				next: func(v *lessonView) move {
 					if !v.system {
-						return move{text: "Scroll back until you leave the planet, or press [next_body].", do: gZoomOut}
+						return move{text: "Zoom out to space, or press [next_body].", do: gZoomOut}
 					}
-					return move{text: "Put the cursor on the moon and scroll in, or press [next_body].", do: gZoomOnto, at: []pointer{{kind: ptBody, body: moonBody, label: "Moon"}}}
+					return move{text: "Zoom in on the moon, or press [next_body].", do: gZoomOnto, at: []pointer{{kind: ptBody, body: moonBody, label: "Moon"}}}
 				}},
 			{title: "Send the lander",
-				why:  "It flies across by itself and sets a {fab_bot} down where you click.",
+				why:  "It sets a {fab_bot} down where you click.",
 				hint: "It can't land on water.",
 				done: func(v *lessonView) bool { return v.sentToMoon() },
 				next: func(v *lessonView) move {
@@ -329,41 +329,41 @@ var lessons = []lesson{
 					return move{text: "Right-click the ground on the moon.", do: gRightClick, at: v.moonLanding()}
 				}},
 			{title: "Wait for the landing",
-				why:  "Space is wide. This takes about fifteen seconds.",
+				why:  "This takes about fifteen seconds.",
 				done: func(v *lessonView) bool { return v.onMoon() },
 				keep: func(v *lessonView) bool { return v.onMoon() },
 				next: func(v *lessonView) move { return move{text: "Watch the sky over the moon.", do: gWait} }},
 			{title: "Claim the moon's metal",
-				why:  "Your {fab_bot} can build everything your commander can.",
+				why:  "Your {fab_bot} can build a whole base.",
 				done: func(v *lessonView) bool { return v.moonBase() },
 				next: func(v *lessonView) move { return v.claimMoon() }},
 		}},
 
-	{id: "match", title: "Win a match", about: "Build up, march out and destroy the enemy commander", minutes: 6,
-		end: "You won. You are ready for a real match.",
+	{id: "match", title: "Win a match", minutes: 6,
+		end: "You are ready for a real match.",
 		steps: []lessonStep{
 			{title: "Get metal",
-				why:   "The enemy commander has a base over the horizon. Start with income: whoever has more metal has more army.",
+				why:   "More metal means more army.",
 				done:  func(v *lessonView) bool { return v.built(metalDef) >= extractorsWanted },
 				count: func(v *lessonView) (int, int) { return v.built(metalDef), extractorsWanted },
 				next:  func(v *lessonView) move { return v.extractors(extractorsWanted) }},
 			{title: "Get energy",
-				why:   "Two {energy_plant}s carry a factory and your commander.",
+				why:   "Two {energy_plant}s are enough for now.",
 				done:  func(v *lessonView) bool { return v.begun(plantDef) >= 2 },
 				count: func(v *lessonView) (int, int) { return v.begun(plantDef), 2 },
 				next:  func(v *lessonView) move { return v.plants(2) }},
 			{title: "Build a {bot_factory}",
-				why:  "Turn its front away from your other buildings, so that units get out.",
+				why:  "Turn its front away from other buildings.",
 				done: func(v *lessonView) bool { return v.begun(factoryDef) > 0 },
 				keep: func(v *lessonView) bool { return v.begun(factoryDef) > 0 },
 				next: func(v *lessonView) move { return v.factory() }},
 			{title: "Order {artillery_bot}s",
-				why:   "The enemy commander's gun reaches 100. {artillery_bot}s fire from 140.",
+				why:   "They outrange the enemy commander.",
 				done:  func(v *lessonView) bool { return v.begun(lobberDef) >= scrappersWanted },
 				count: func(v *lessonView) (int, int) { return v.begun(lobberDef), scrappersWanted },
 				next:  func(v *lessonView) move { return v.queue(lobberDef, scrappersWanted-v.begun(lobberDef)) }},
 			{title: "Put it on repeat",
-				why: "Then an army grows while you do other things.",
+				why: "Your army grows by itself.",
 				done: func(v *lessonView) bool {
 					return v.ownFactory(func(u *protocol.UnitState) bool { return u.Repeat }) != nil
 				},
@@ -374,18 +374,18 @@ var lessons = []lesson{
 					return move{text: "Press [repeat], or click the lit button.", do: gClick, at: []pointer{{kind: ptOrder, act: actRepeat}}}
 				}},
 			{title: "Gather an army",
-				why:   "Small raids will come: your commander can handle them. Use the time for more extractors, plants or a second factory.",
-				hint:  "Is your metal gauge blue? Then it is full: let your commander build a second factory.",
+				why:   "Meanwhile, build more extractors or a second factory.",
+				hint:  "Metal full? Build a second factory.",
 				done:  func(v *lessonView) bool { return len(v.fighters()) >= armyWanted },
 				count: func(v *lessonView) (int, int) { return len(v.fighters()), armyWanted },
 				next:  func(v *lessonView) move { return v.waitForArmy() }},
 			{title: "March on the enemy",
-				why:  "Dark ground is out of your sight. The enemy may be there, so go with an attack-move.",
+				why:  "Dark ground is out of sight. Use an attack-move.",
 				done: func(v *lessonView) bool { return v.attacked(v.spots[spotEnemy]) },
 				next: func(v *lessonView) move { return v.attack(v.spots[spotEnemy], "Enemy base") }},
 			{title: "Destroy the enemy commander",
-				why:  "When a commander dies, its whole side blows up with it.",
-				hint: "Send the new units after the first ones: select them all and attack again.",
+				why:  "When it dies, you win.",
+				hint: "Select the new units, too, and attack again.",
 				done: func(v *lessonView) bool { return false }, // the match ends (matchOver)
 				next: func(v *lessonView) move {
 					if len(v.fighters()) < 4 {
@@ -393,7 +393,7 @@ var lessons = []lesson{
 					}
 					if v.marching() {
 						s := v.spots[spotEnemy]
-						return move{text: "Watch the attack, and keep new units coming.", do: gWait, at: []pointer{{kind: ptGround, body: s.Body, pos: s.Pos, r: s.Radius, label: "Enemy base"}}}
+						return move{text: "Watch the attack.", do: gWait, at: []pointer{{kind: ptGround, body: s.Body, pos: s.Pos, r: s.Radius, label: "Enemy base"}}}
 					}
 					return v.attack(v.spots[spotEnemy], "Enemy base")
 				}},
@@ -610,7 +610,7 @@ func (v *lessonView) plants(want int) move {
 	n := want - v.begun(plantDef)
 	r := v.catalog[plantDef].Radius
 	if a, b, ok := v.roomLine(plantDef, n); ok && n > 1 {
-		m.text = fmt.Sprintf("Press the left button on open ground%s, drag until you see %d of them, and let go.", shift, n)
+		m.text = fmt.Sprintf("Drag over open ground%s until you see %d of them.", shift, n)
 		m.at = []pointer{{kind: ptGround, body: 1, pos: a, r: r, label: "From here"}, {kind: ptGround, body: 1, pos: b, r: 5, label: "to here"}}
 		return m
 	}
@@ -641,7 +641,7 @@ func (v *lessonView) place(def protocol.DefID, text string) move {
 
 // factory leads to a bot factory, turned by a short drag.
 func (v *lessonView) factory() move {
-	m := v.place(factoryDef, "Press the left button on open ground, move the mouse a little to turn the front, and let go.")
+	m := v.place(factoryDef, "Click open ground, or drag a little to turn the front.")
 	if v.placing != factoryDef || len(m.at) != 1 || m.at[0].kind != ptGround {
 		return m
 	}
