@@ -85,8 +85,12 @@ func TestRightClickCommands(t *testing.T) {
 			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(11), Body: 1, Pos: pos}}},
 		{"own unit on another body: move", selection{3}, over(12), false, rcMove,
 			[]protocol.Command{{Player: 1, Kind: protocol.CmdMove, Units: ids(3), Body: 1, Pos: pos}}},
-		{"only factories over own unit: rally", selection{4}, over(11), false, rcRally,
-			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4), Body: 1, Pos: pos}}},
+		{"only factories over own unit: new units stay with it", selection{4}, over(11), false, rcRallyWith,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4), Target: 11}}},
+		{"only factories over another one: new units help it", selection{4}, over(8), false, rcRallyWith,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4), Target: 8}}},
+		{"only factories, attack mode: new units fight their way", selection{4}, ground, true, rcRally,
+			[]protocol.Command{{Player: 1, Kind: protocol.CmdSetRally, Units: ids(4), Body: 1, Pos: pos, Count: 1}}},
 		{"attack-move mode over own unit: attack-move", selection{3}, over(11), true, rcMove,
 			[]protocol.Command{{Player: 1, Kind: protocol.CmdAttackMove, Units: ids(3), Body: 1, Pos: pos}}},
 		{"follow on the sky edge", selection{3}, rightClickTarget{unit: unit(11)}, false, rcFollow,
@@ -123,6 +127,9 @@ func TestRightClickCommands(t *testing.T) {
 	if len(got) != 1 || !got[0].Append {
 		t.Errorf("shift assist not appended: %+v", got)
 	}
+	if _, got := rightClickCommands(1, selection{4}, units, cat, ground, false, true); len(got) != 1 || got[0].Kind != protocol.CmdSetRally || !got[0].Append {
+		t.Errorf("shift rally not appended: %+v", got)
+	}
 	// Shift queues follows too.
 	if _, got := rightClickCommands(1, selection{3}, units, cat, over(11), false, true); len(got) != 1 || got[0].Kind != protocol.CmdFollow || !got[0].Append {
 		t.Errorf("shift follow not appended: %+v", got)
@@ -152,8 +159,8 @@ func TestRightClickClearsRally(t *testing.T) {
 	if kind != rcRallyClear || !reflect.DeepEqual(got, want) {
 		t.Errorf("clear: kind %d cmds %+v, want %+v", kind, got, want)
 	}
-	// Clicking a factory that isn't selected still sets the rally there.
-	if kind, _ := rightClickCommands(1, selection{4}, units, cat, over(5), false, false); kind != rcRally {
+	// Clicking a factory that isn't selected sends the new units there, to help.
+	if kind, _ := rightClickCommands(1, selection{4}, units, cat, over(5), false, false); kind != rcRallyWith {
 		t.Errorf("unselected factory: kind %d, want rally", kind)
 	}
 	// A mobile unit in the selection: no clear (the factory is a move target).
