@@ -54,7 +54,7 @@ type lobbyUI struct {
 
 func newOnlineUI() onlineUI {
 	return onlineUI{focus: newFocusRing(ouCount), create: Button{Label: "Create match"}, join: Button{Label: "Join"}, back: Button{Label: "Back"},
-		lobby: lobbyUI{take: takeButtons(), copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, look: watchUI{watch: Button{Label: "Watch instead"}}, focus: newFocusRing(2), address: homeAddress()}}
+		lobby: lobbyUI{take: takeButtons(), copy: Button{Label: "Copy"}, leave: Button{Label: "Leave"}, ready: Button{Label: "Ready"}, look: newWatchUI(), focus: newFocusRing(2), address: homeAddress()}}
 }
 
 func takeButtons() (b [MaxSlots]Button) {
@@ -223,7 +223,7 @@ func (a *App) onlineAction(act menuAction) {
 		a.openLobby()
 	case maJoin:
 		a.changeSettings(func(*Settings) {})
-		if t := a.lostMatch(); t != nil && t.Code != "" && meet.Normalize(a.menu.online.where) == meet.Normalize(t.Code) {
+		if t := a.lostMatch(); t != nil && t.at(a.menu.online.where) {
 			a.rejoinMatch(t) // it is the one this player was in
 			return
 		}
@@ -314,6 +314,15 @@ func (a *App) onlineFrame() {
 		a.menu.push(mmOnline)
 		a.menu.notice = said(err)
 	case started:
+		if waiting && !s.back && begin.You == 0 { // there was no lobby
+			if t := a.lostMatch(); t.in(begin) { // but this player's place is kept, and it is theirs
+				t.Where = s.where
+				a.leaveOnline()
+				a.rejoinMatch(t)
+				return
+			}
+			s.late = true
+		}
 		a.beginOnline(begin)
 	case waiting && s.net != nil && !s.back:
 		a.openLobby()
@@ -366,7 +375,7 @@ func (a *App) beginOnline(begin netplay.Start) {
 			others++
 		}
 	}
-	if s.listen != nil && others == 0 { // or whoever loses the connection finds the match by it
+	if s.listen != nil && others == 0 && begin.Seats == 0 { // or whoever loses the connection finds the match by it, and who wants to watch
 		s.listen.Close()
 		s.listen = nil
 	}
@@ -392,7 +401,13 @@ func (a *App) showOnline(o Sim, td []protocol.TerrainData, begin netplay.Start) 
 	a.menu.action = maNone // a second click on Start would begin a match against the computer
 	a.resetMenuView()
 	a.startView(!watching)
+	if s.late {
+		s.tell(newsLine{text: "The match has begun, so you are spectating.", left: 2 * newsTime})
+	}
 	for _, w := range begin.Watchers {
+		if watching {
+			break // they know
+		}
 		s.tell(newsLine{text: w.Name + " is watching.", left: 2 * newsTime})
 	}
 }
@@ -470,7 +485,11 @@ func (a *App) drawLobby(sw, sh int32) {
 			lu.taken = 0
 		}
 	}
-	lu.look.layout(&lu.now, lay, u.back.R, host)
+	if host {
+		c := watchChoices[lu.look.delay.Sel]
+		s.host.SetWatching(c.seats, watchTicks(c.minutes))
+	}
+	lu.look.layout(&lu.now, host)
 	if u.openDropdown() == nil {
 		if lu.look.update(&lu.now, in, host); lu.look.wants {
 			s.net.Take(netplay.MaxPlayers)
@@ -529,7 +548,7 @@ func (a *App) drawLobby(sw, sh int32) {
 			drawButtonW(&lu.ready, lu.focus.Cur == 1)
 		}
 	}
-	lu.look.draw(&l, host)
+	lu.look.draw(&l, host, u.focus.Cur == suWatch)
 	if n := a.menu.notice; n != "" {
 		a.drawNotice(lay.panel, n, designBad, "")
 	} else if t, ok := s.net.Trouble(); ok {

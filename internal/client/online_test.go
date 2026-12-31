@@ -454,7 +454,9 @@ func TestHostHandsOver(t *testing.T) {
 	}
 	mine := bo.menu.setup
 	ann.leaveOnline()
-	wait("Bo's lobby", func() bool { return bo.net.host != nil && cem.net.net.Lobby().Slots[0].Name == "Bo" })
+	wait("Bo's lobby", func() bool {
+		return bo.net.host != nil && cem.net.net.Lobby().Slots[0].Name == "Bo" && cem.net.note != ""
+	})
 	if st := bo.menu.setup; st.Teams != [MaxSlots]uint8{2, 1, 3} || st.Planets != 4 || bo.menu.top() != mmLobby || len(bo.menu.stack) != 2 {
 		t.Errorf("Bo's lobby has %+v, screens %v", st, bo.menu.stack)
 	}

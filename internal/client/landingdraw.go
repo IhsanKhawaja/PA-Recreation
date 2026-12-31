@@ -156,7 +156,7 @@ func (a *App) drawLandingBanner() {
 	a.banner, a.landingAt = screenRect{}, a.landingAt[:0]
 	zones := landingZones(a.curr.Landing, localPlayer)
 	z, ok := zoneOn(zones, a.focus)
-	if !ok {
+	if !ok || a.notYet() {
 		return
 	}
 	title, sub := landingText(z, zones)

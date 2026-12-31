@@ -453,14 +453,14 @@ func TestWatchers(t *testing.T) {
 		cem.c.line.send(m)
 	}
 	cem.c.line.send(message(msgPause, flag(true)))
-	cem.c.line.send(message(msgBeaten, []byte{0xff, 1}))
+	cem.c.line.send(message(msgBeaten, []byte{0xff, 1, 0xff, 1}))
 	cem.c.mu.Unlock()
 	cem.c.Say(Say{Text: "look at that"})
 	host.c.Say(Say{Text: "hello"})
 	host.c.Say(Say{Text: "secret", Allies: true})
 	p.run(200, p.pcs...)
+	var all []string
 	eventually(t, "Dora hears both", func() bool {
-		var all []string
 		for _, s := range dora.c.Said() {
 			all = append(all, s.Text)
 			if s.Watch != (s.Name == "Cem") {
@@ -526,14 +526,14 @@ func TestNobodyWaitsForTheBeaten(t *testing.T) {
 	t.Parallel()
 	p := partyThatWaits(t, 3, 0, 60*time.Second, 40*time.Second)
 	host, ann := p.pcs[0], p.pcs[1]
-	host.c.Beaten(1<<2, false)
-	ann.c.Beaten(1<<1|1<<3, false) // not hers to say
+	host.c.Beaten(1<<2, false, 0)
+	ann.c.Beaten(1<<1|1<<3, false, 0) // not hers to say
 	time.Sleep(20 * time.Millisecond)
 	ann.off.Store(true)
 	p.run(1000, host, p.pcs[2])
 	ann.off.Store(false)
 	p.back(ann)
-	host.c.Beaten(0, true)
+	host.c.Beaten(0, true, 0)
 	p.run(20, p.pcs...)
 	bo := p.pcs[2]
 	bo.off.Store(true)
@@ -641,6 +641,13 @@ func TestHistory(t *testing.T) {
 	}
 	if n := uint64(len(h.turns)); n != keptTurns || h.at(h.first) == nil || h.at(h.first-1) != nil || h.at(h.first+n) != nil || h.whole(5) {
 		t.Errorf("%d turns from %d on are left", n, h.first)
+	}
+	var long history // much more than anybody plays: there are still enough for watchers, who are behind
+	for i := uint64(1); long.first <= 1; i++ {
+		long.add(i, make([]byte, 5<<10))
+	}
+	if n := len(long.turns); n < MaxDelay*3/4 || long.size != n*5<<10 || long.size > maxPast/2 {
+		t.Errorf("%d turns of %d bytes are left", n, long.size)
 	}
 	// Whoever misses only what is left still gets it.
 	last := h.first + keptTurns - 1

@@ -280,6 +280,9 @@ func (a *App) drawPlayers() {
 		drawPlayerBox(&l.boxes[i], &l.boxes[i] == on)
 	}
 	if on == nil {
+		if note := a.behindNote(); note != "" { // watchers.go
+			stamp(faceBold, note, px(boxLeft), l.all.Max.Y+px(26), 27, visorText, alignLeft)
+		}
 		return
 	}
 	touch(on.r)
