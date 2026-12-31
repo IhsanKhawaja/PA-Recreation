@@ -130,6 +130,8 @@ type Config struct {
 	// SettingsPath is the settings file (U1, settings.go), loaded at startup
 	// and saved on every change. "" = defaults, never saved (screenshots).
 	SettingsPath string
+	// SettingsTour goes through the settings by itself and times it (settingstour.go).
+	SettingsTour bool
 	// DemoLineup shows every catalog model side by side on a flat plane
 	// instead of the game (lineup.go). Works with or without ScreenshotPath.
 	DemoLineup bool
@@ -280,6 +282,7 @@ type App struct {
 	keeping    chan struct{} // closed when the last copy of the match under way is on disk (saves.go)
 	tempo      tempo         // held, slower or faster (tempo.go)
 	pause      pauseState    // pause menu / Settings panel (pausemenu.go); open = sim paused
+	setTour    settingsTour  // settingstour.go
 	pressed    []int32       // keys pressed this frame, not yet consumed
 	light      *lighting
 	atmo       *atmoRenderer // atmospheredraw.go (AT1); nil if the shader failed
@@ -511,6 +514,7 @@ func (a *App) Run() {
 		a.demoCamera(frameNo)
 		a.demoPings(frameNo)
 		a.demoQuality(frameNo)
+		a.tourSettings(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		a.demoWatch()
 		a.jumpFrame() // replayjump.go
@@ -629,7 +633,9 @@ func (a *App) Run() {
 		}
 		a.updateAudio(frame)
 		if modal {
+			from := time.Now()
 			zoomed(a.pauseInput) // the menu is modal: no selection or orders
+			a.settingsTime(from)
 		} else if a.menuOn() || a.graphsUp() {
 			a.pressed = a.pressed[:0] // neither the main menu nor the graphs take game input
 		} else {
@@ -863,6 +869,7 @@ func (a *App) drawSky(alpha float64) {
 
 func (a *App) draw(alpha float64) {
 	rl.BeginDrawing()
+	ui.frame++
 	a.perf.lap(perfRest)
 	if tourHand.scene.ID != 0 && a.menuOn() { // toursetup.go
 		a.drawTourMenu()

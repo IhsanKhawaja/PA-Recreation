@@ -3,7 +3,9 @@ package client
 import (
 	_ "embed"
 	"image"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -50,7 +52,8 @@ type fontKey struct {
 var ui struct {
 	on    bool // the window is open and textures can be made
 	fonts map[fontKey]*letters
-	tex   map[any]rl.Texture2D
+	tex   map[any]*uiTexture
+	frame int          // counts them, to tell which textures are in use
 	soft  rl.Texture2D // a soft line's cross section: clear, white, clear
 	dot   rl.Texture2D // a round glow
 }
@@ -59,7 +62,7 @@ var ui struct {
 func uiOpen() {
 	ui.on = true
 	ui.fonts = map[fontKey]*letters{}
-	ui.tex = map[any]rl.Texture2D{}
+	ui.tex = map[any]*uiTexture{}
 	line := image.NewRGBA(image.Rect(0, 0, 4, 32))
 	for y := range 32 {
 		d := math.Abs(float64(y)+0.5-16) / 16
@@ -84,7 +87,7 @@ func uiClose() {
 		rl.UnloadFont(f.font)
 	}
 	panels2D.unload()
-	uiDropTextures()
+	uiDropTextures(slices.Collect(maps.Keys(ui.tex)))
 	rl.UnloadTexture(ui.soft)
 	rl.UnloadTexture(ui.dot)
 	ui.on, ui.fonts, ui.tex = false, nil, nil
@@ -106,30 +109,58 @@ func uploadTexture(m *image.RGBA) rl.Texture2D {
 	return t
 }
 
-// maxUITextures is when the made textures are thrown away and begun again: a
-// window dragged to many sizes leaves many behind.
+// uiTexture is a texture made for a key, and the frame that drew it last.
+type uiTexture struct {
+	rl.Texture2D
+	used int
+}
+
+// maxUITextures is when those that are no longer drawn are thrown away: every line of
+// text has a plate of its own width, so a long match goes through many.
 const maxUITextures = 240
 
 // cachedTexture is the texture for key, made on first use.
 func cachedTexture(key any, make func() *image.RGBA) rl.Texture2D {
+	return keptTexture(key, func() rl.Texture2D { return uploadTexture(make()) })
+}
+
+func keptTexture(key any, make func() rl.Texture2D) rl.Texture2D {
 	if t, ok := ui.tex[key]; ok {
-		return t
+		t.used = ui.frame
+		return t.Texture2D
 	}
 	if len(ui.tex) >= maxUITextures {
-		uiDropTextures()
+		uiDropTextures(staleTextures(ui.tex, ui.frame))
 	}
-	t := uploadTexture(make())
-	ui.tex[key] = t
+	t := make()
+	ui.tex[key] = &uiTexture{t, ui.frame}
 	return t
 }
 
-func uiDropTextures() {
-	if len(ui.tex) > 0 {
+// staleTextures picks what goes: what has not been drawn for longest, so that the
+// panels on screen don't all have to be made again in one frame.
+func staleTextures(tex map[any]*uiTexture, frame int) (out []any) {
+	for _, age := range []int{600, 60, 2, -1} { // frames; -1 = all
+		out = out[:0]
+		for k, t := range tex {
+			if frame-t.used > age {
+				out = append(out, k)
+			}
+		}
+		if len(out) >= maxUITextures/4 {
+			break
+		}
+	}
+	return out
+}
+
+func uiDropTextures(keys []any) {
+	if len(keys) > 0 {
 		panels2D.flush()
 		rl.DrawRenderBatchActive() // what is drawn with them so far
 	}
-	for k, t := range ui.tex {
-		rl.UnloadTexture(t)
+	for _, k := range keys {
+		rl.UnloadTexture(ui.tex[k].Texture2D)
 		delete(ui.tex, k)
 	}
 }
@@ -231,17 +262,16 @@ func glowText(f face, s string, x, y, size int32, col, light rl.Color, blur int3
 	fs := fitSize(f, size)
 	blur = int32(float64(blur)*zoom + 0.5)
 	k := glowKey{s, f, fs, blur}
-	t, ok := ui.tex[k]
-	if !ok {
+	t := keptTexture(k, func() rl.Texture2D {
 		img := rl.ImageTextEx(fontFor(f, fs).font, s, float32(fs), 0, rl.White)
 		pad := blur * 3
 		rl.ImageResizeCanvas(img, img.Width+2*pad, img.Height+2*pad, pad, pad, rl.NewColor(255, 255, 255, 0))
 		rl.ImageBlurGaussian(img, blur)
-		t = rl.LoadTextureFromImage(img)
+		t := rl.LoadTextureFromImage(img)
 		rl.UnloadImage(img)
 		rl.SetTextureFilter(t, rl.FilterBilinear)
-		ui.tex[k] = t
-	}
+		return t
+	})
 	pad := blur * 3
 	top := onPixel(float64(float32(y) - float32(size)*faceFit[f].up))
 	edge := float32(float64(pad) / zoom)
