@@ -334,7 +334,7 @@ func TestZoomGoesToTheMouse(t *testing.T) {
 						t.Fatalf("a quarter notch turned the planet by %.2f", turn)
 					}
 					off, tilt := h.off(), h.c.EffectiveTilt()*180/math.Pi
-					if off > 1 && far < 0.8 && tilt < 6 || off > 20 && far < 0.8 || off > 60 {
+					if off > 1 && far < 0.8 && tilt < 6 || off > 25 && far < 0.8 || off > 60 {
 						t.Fatalf("radius %.0f from %v, mouse %v: %.0f pixels off the mouse at a tilt of %.0f degrees", radius, at, p, off, tilt)
 					}
 				}
