@@ -11,16 +11,19 @@ import (
 
 // The landing phase (G12): with Config.Landing, the game begins with every
 // player choosing where its commander lands. Each one gets a zone of its own
-// around the metal cluster next to its start (spawn.go), and CmdLand names a
-// spot in it. The game starts once everybody has chosen, or after LandingTime;
-// whoever has not chosen by then lands on the start spawn.go picked.
+// around the metal cluster next to its start (spawn.go), and one on each other planet
+// where it can start (startplanets.go). CmdLand names a
+// spot in one of them. The game starts once everybody has chosen, or after LandingTime;
+// whoever has not chosen by then lands on the start spawn.go picked, on the first planet.
 //
 // Until then nothing else happens: no economy, no orders, and the commanders,
 // which exist from New on, are in no snapshot. Zones come from the seed and
 // choices are commands, so the phase is as deterministic as the rest.
 const (
-	// LandingTime is how many ticks the players have to choose.
-	LandingTime = 30 * TickRate
+	// LandingTime is how many ticks the players have to choose, LandingTimeMany where
+	// there are several planets to look at (as long as in Titans).
+	LandingTime     = 30 * TickRate
+	LandingTimeMany = 120 * TickRate
 
 	// landingRadius is a zone's radius: it holds the metal cluster, the ring
 	// around it that starts are picked from, and a little more. Smaller where
@@ -31,51 +34,62 @@ const (
 // landing is the landing phase's state.
 type landing struct {
 	on    bool
-	left  int // ticks until it ends by itself
-	zones []landingZone
+	left  int           // ticks until it ends by itself
+	zones []landingZone // by player, the one on the first planet first
 }
 
 type landingZone struct {
 	player protocol.PlayerID
+	body   int        // index in World.Bodies
 	center mathx.Vec3 // unit direction
 	radius float64    // world units over the ground
 	cells  []int32    // where a commander may land, ascending; never written after New
 	spot   mathx.Vec3 // unit direction it will land at
-	chosen bool
+	chosen bool       // at most one of a player's
 }
 
-// initLanding opens the phase, with a zone around each of starts.
-func (w *World) initLanding(starts []int32) {
-	pl := w.Bodies[0].Terrain
-	comp := landComponents(pl)
+// initLanding opens the phase, with a zone around each of every player's places.
+func (w *World) initLanding(places [][]place) {
 	l := &w.landing
 	l.on, l.left = true, LandingTime
-	for i, s := range starts {
-		z := landingZone{player: w.Players[i].ID, center: pl.Cells[s], spot: pl.Cells[s], radius: landingRadius}
-		if mc, ok := clusterAt(pl, comp, s); ok {
-			z.center = pl.Cells[mc.Center]
+	comps := make([][]int32, len(w.Bodies))
+	for i, ps := range places {
+		if len(ps) > 1 {
+			l.left = LandingTimeMany
 		}
-		l.zones = append(l.zones, z)
+		for _, p := range ps {
+			pl := w.Bodies[p.body].Terrain
+			if comps[p.body] == nil {
+				comps[p.body] = landComponents(pl)
+			}
+			z := landingZone{player: w.Players[i].ID, body: p.body, center: pl.Cells[p.cell], spot: pl.Cells[p.cell], radius: landingRadius}
+			if mc, ok := clusterAt(pl, comps[p.body], p.cell); ok {
+				z.center = pl.Cells[mc.Center]
+			}
+			l.zones = append(l.zones, z)
+		}
 	}
 	for i := range l.zones {
 		z := &l.zones[i]
 		for j := range l.zones {
-			if j != i {
-				apart := float64(z.center.AngleTo(l.zones[j].center) * pl.Radius)
+			if j != i && l.zones[j].body == z.body {
+				apart := float64(z.center.AngleTo(l.zones[j].center) * w.Bodies[z.body].Radius)
 				z.radius = math.Min(z.radius, float64(apart*0.5))
 			}
 		}
 	}
 	for i := range l.zones {
 		z := &l.zones[i]
+		pl, comp := w.Bodies[z.body].Terrain, comps[z.body]
+		start := pl.CellAt(z.spot)
 		near := mathx.Cos(z.radius / pl.Radius)
 		for c, d := range pl.Cells {
-			if d.Dot(z.center) >= near && comp[c] == comp[starts[i]] && groundFor(pl, int32(c)) {
+			if d.Dot(z.center) >= near && comp[c] == comp[start] && groundFor(pl, int32(c)) {
 				z.cells = append(z.cells, int32(c))
 			}
 		}
-		if _, ok := slices.BinarySearch(z.cells, starts[i]); !ok { // zones pushed together: the start stays open
-			z.cells = append(z.cells, starts[i])
+		if _, ok := slices.BinarySearch(z.cells, start); !ok { // zones pushed together: the start stays open
+			z.cells = append(z.cells, start)
 			slices.Sort(z.cells)
 		}
 	}
@@ -115,26 +129,27 @@ func groundFor(pl *planet.Planet, c int32) bool {
 // last player has made theirs.
 func (w *World) stepLanding(cmds []protocol.Command) {
 	l := &w.landing
-	pl := w.Bodies[0].Terrain
 	for _, c := range cmds {
 		if c.Kind == protocol.CmdSurrender {
 			w.surrender(c.Player) // gameover.go
 		}
-		if c.Kind != protocol.CmdLand || c.Body != w.Bodies[0].ID || c.Pos.Norm() == (mathx.Vec3{}) {
+		if c.Kind != protocol.CmdLand || c.Pos.Norm() == (mathx.Vec3{}) {
 			continue
 		}
 		for i := range l.zones {
 			z := &l.zones[i]
-			if z.player != c.Player {
+			if b := w.Bodies[z.body]; z.player != c.Player || b.ID != c.Body {
 				continue
-			}
-			if _, ok := slices.BinarySearch(z.cells, pl.CellAt(c.Pos.Norm())); ok {
+			} else if _, ok := slices.BinarySearch(z.cells, b.Terrain.CellAt(c.Pos.Norm())); ok {
+				for j := range l.zones {
+					l.zones[j].chosen = l.zones[j].chosen && l.zones[j].player != z.player
+				}
 				z.spot, z.chosen = c.Pos.Norm(), true
 			}
 		}
 	}
 	l.left--
-	if l.left <= 0 || !slices.ContainsFunc(l.zones, func(z landingZone) bool { return !z.chosen }) {
+	if l.left <= 0 || !slices.ContainsFunc(w.Players, func(p Player) bool { return !l.zoneOf(p.ID).chosen }) {
 		w.land()
 	}
 	w.tick++
@@ -144,12 +159,9 @@ func (w *World) stepLanding(cmds []protocol.Command) {
 
 // land puts every commander down where its player chose and starts the game.
 func (w *World) land() {
-	b := w.Bodies[0]
-	for i, z := range w.landing.zones {
-		u := w.Unit(w.Players[i].Commander)
-		r, cell := surfaceRadius(b, u.Layer, z.spot, -1, u.Alt)
-		u.Pos, u.Cell, u.Forward = z.spot.Scale(r), cell, defaultForward(z.spot)
-		w.starts[i] = u.Pos
+	for i := range w.Players {
+		z := w.landing.zoneOf(w.Players[i].ID)
+		w.settle(i, z.body, z.spot)
 	}
 	w.landing = landing{}
 	for _, bv := range w.vis { // nobody has seen the places the commanders waited at
@@ -160,20 +172,42 @@ func (w *World) land() {
 	w.updateVision()
 }
 
-// landingState is the phase as viewer sees it: its own zone and spot. Where the
+// zoneOf is where player lands as things are: what it has chosen, or on the first planet.
+func (l *landing) zoneOf(player protocol.PlayerID) *landingZone {
+	first := -1
+	for i := range l.zones {
+		if z := &l.zones[i]; z.player == player && z.chosen {
+			return z
+		} else if z.player == player && first < 0 {
+			first = i
+		}
+	}
+	return &l.zones[first]
+}
+
+// settle puts the commander of player i (index) down at spot, a unit direction, on
+// w.Bodies[body]: that is where the player starts.
+func (w *World) settle(i, body int, spot mathx.Vec3) {
+	b, u := w.Bodies[body], w.Unit(w.Players[i].Commander)
+	r, cell := surfaceRadius(b, u.Layer, spot, -1, u.Alt)
+	u.Body, u.Pos, u.Cell, u.Forward = b.ID, spot.Scale(r), cell, defaultForward(spot)
+	w.starts[i], w.startBodies[i] = u.Pos, b.ID
+}
+
+// landingState is the phase as viewer sees it: its own zones and spots. Where the
 // others land it has to find out (viewer 0 sees them all).
 func (w *World) landingState(viewer protocol.PlayerID) protocol.LandingState {
 	l := &w.landing
 	if !l.on {
 		return protocol.LandingState{}
 	}
-	pl := w.Bodies[0].Terrain
 	s := protocol.LandingState{On: true, TicksLeft: l.left}
 	for _, z := range l.zones {
 		if viewer != 0 && viewer != z.player {
 			continue
 		}
-		s.Zones = append(s.Zones, protocol.LandingZone{Player: z.player, Body: w.Bodies[0].ID, Center: z.center.Scale(pl.HeightAt(z.center)),
+		pl := w.Bodies[z.body].Terrain
+		s.Zones = append(s.Zones, protocol.LandingZone{Player: z.player, Body: w.Bodies[z.body].ID, Center: z.center.Scale(pl.HeightAt(z.center)),
 			Radius: z.radius, Cells: z.cells, Spot: z.spot.Scale(pl.HeightAt(z.spot)), Chosen: z.chosen})
 	}
 	return s

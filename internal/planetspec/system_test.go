@@ -193,9 +193,44 @@ func TestNewestFiles(t *testing.T) {
 	if got := version(rich); got != `"version": 5,` {
 		t.Errorf("61 metal spots: %s", got)
 	}
+	starts := Default().System()
+	starts.Add(starts.NewMoon(1))
+	if !starts.SetStart(2, true) || starts.Starts() != 2 {
+		t.Fatal("a moon that can't be started on")
+	}
+	if got := version(starts); got != `"version": 6,` {
+		t.Errorf("two planets to start on: %s", got)
+	}
 	b, _ := s.Encode()
-	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 6`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
+	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 7`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
 		t.Errorf("a file from a newer game: %v", err)
+	}
+}
+
+// Players can start on every planet with ground, and on more ground more of them.
+func TestStarts(t *testing.T) {
+	s := Premade()[4] // Giant's Garden
+	if s.SetStart(1, true) || s.SetStart(9, true) || s.SetStart(2, true) || !s.CanStart(1) || s.CanStart(2) || s.Starts() != 1 {
+		t.Fatalf("planet 1, one that isn't there or a gas giant can be marked: %d starts", s.Starts())
+	}
+	if !s.SetStart(3, true) || !s.CanStart(3) || s.Check() != nil || s.Fit() != s {
+		t.Fatalf("an ice world can't be marked: %v", s.Check())
+	}
+	if h := s; !h.StartOn(1) || h.Home.Start || h.Check() != nil {
+		t.Errorf("made the first planet, it is still marked: %v", h.Check())
+	}
+	gas := s
+	*gas.Body(3) = gas.Body(3).Typical(Gas)
+	if gas.CanStart(3) {
+		t.Error("turned into a gas giant, it is still a place to start")
+	}
+	for _, c := range []struct {
+		radius, water float64
+		want          int
+	}{{180, 0, 1}, {250, 0, 2}, {250, 0.5, 1}, {350, 0.3, 3}, {480, 0.3, 6}, {800, 0, 8}} {
+		if got := (&Spec{Radius: c.radius, Water: c.water}).Room(); got != c.want {
+			t.Errorf("radius %v, water %v: room for %d, want %d", c.radius, c.water, got, c.want)
+		}
 	}
 }
 

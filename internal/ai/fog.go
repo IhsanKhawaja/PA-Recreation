@@ -35,10 +35,15 @@ import (
 const lookFrac = 0.75
 
 // StartSource is optionally implemented by a Sim (sim.World does): every
-// player's start position, index = player ID - 1, planet-local on body 1
-// (where every player starts). Driver hands it to the AIs (SetStarts).
+// player's start position, index = player ID - 1, planet-local. Driver hands
+// it to the AIs (Landed).
 type StartSource interface {
 	StartPositions() []mathx.Vec3
+}
+
+// StartBodySource goes with StartSource: the body each of them is on.
+type StartBodySource interface {
+	StartBodies() []protocol.BodyID
 }
 
 // ViewSource is optionally implemented by a Sim (sim.World does): the
@@ -49,7 +54,7 @@ type ViewSource interface {
 }
 
 // SetStarts tells the AI every player's start position (see StartSource).
-// Positions are planet-local on body 1; a zero position means unknown.
+// Positions are planet-local; a zero position means unknown.
 func (p *Player) SetStarts(starts []mathx.Vec3) { p.starts = slices.Clone(starts) }
 
 // remember runs at the end of observe's unit pass. It updates what the AI

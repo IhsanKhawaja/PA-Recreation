@@ -63,8 +63,8 @@ func TestLandingBanner(t *testing.T) {
 	if a, b, c := landingSeconds(600, 20), landingSeconds(599, 20), landingSeconds(1, 20); a != 30 || b != 30 || c != 1 {
 		t.Errorf("seconds %d %d %d, want 30 30 1", a, b, c)
 	}
-	first, sub := landingText(protocol.LandingZone{}, "Enter")
-	if then, _ := landingText(protocol.LandingZone{Chosen: true}, "Enter"); then == first || !strings.Contains(sub, "Enter") {
+	first, sub := landingText(protocol.LandingZone{}, nil, "Enter")
+	if then, _ := landingText(protocol.LandingZone{Chosen: true}, nil, "Enter"); then == first || !strings.Contains(sub, "Enter") {
 		t.Error("the banner doesn't change with the choice, or doesn't name the key")
 	}
 	if _, ok := landingZoneOf(protocol.LandingState{Zones: []protocol.LandingZone{{Player: 1}}}, 1); ok {

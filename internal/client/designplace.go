@@ -256,8 +256,10 @@ func (d *designer) placeAbout() string {
 				n++
 			}
 		}
-		if d.body > 0 {
-			return "Everybody starts on planet 1, so a start here changes nothing."
+		if n1 := d.body + 1; n1 > 1 && !d.sys.CanStart(n1) {
+			return "Nobody starts on this planet, so a start here changes nothing."
+		} else if n1 > 1 {
+			return fmt.Sprintf("%d placed. With any here, no more players than that can start on this planet.", n)
 		}
 		return fmt.Sprintf("%d placed. They count in matches with no more players than that.", n)
 	}

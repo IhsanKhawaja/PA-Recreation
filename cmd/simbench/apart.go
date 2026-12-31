@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"fmt"
 	"math"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -11,8 +10,7 @@ import (
 )
 
 // Matches with a commander dug in on another planet: the ones that used to have
-// no end. Nobody starts there in the real game, so this moves player 2 over
-// before the first tick; the computer plays the moon as its home.
+// no end. -apart is short for -planets 2 -starts 1,2 (planets.go).
 var apartFlag = flag.Bool("apart", false, "player 2 starts on the first moon instead of the home planet, to see how a match across two planets ends")
 
 const apartBody protocol.BodyID = 2
@@ -47,54 +45,4 @@ func buildFort(w *sim.World) {
 			}
 		}
 	}
-}
-
-// homeOf is the body player id starts on.
-func homeOf(id protocol.PlayerID) protocol.BodyID {
-	if *apartFlag && id == 2 {
-		return apartBody
-	}
-	return 1
-}
-
-// moveApart gives player 2 a new commander on the moon, at the land metal spot
-// with the most others around, in place of the one it has.
-func moveApart(w *sim.World) error {
-	td, ok := w.Terrain(apartBody)
-	if !ok || len(w.Players) < 2 {
-		return fmt.Errorf("-apart: needs a moon and two players")
-	}
-	best, most := -1, -1
-	for i, s := range td.MetalSpots {
-		if td.Water[s] {
-			continue
-		}
-		n := 0
-		for _, t := range td.MetalSpots {
-			if !td.Water[t] && td.Cells[t].AngleTo(td.Cells[s])*td.Radius < 150 {
-				n++
-			}
-		}
-		if n > most {
-			best, most = i, n
-		}
-	}
-	if best < 0 {
-		return fmt.Errorf("-apart: no metal on land there")
-	}
-	at := td.Neighbors[td.MetalSpots[best]][0]
-	p := &w.Players[1]
-	old := w.Unit(p.Commander)
-	u := w.SpawnUnit(defs.Get(defs.Commander), 2, apartBody, td.Cells[at])
-	p.Commander = u.ID
-	for i, v := range w.Units {
-		if v == old {
-			w.Units = append(w.Units[:i], w.Units[i+1:]...)
-			break
-		}
-	}
-	if *fortFlag {
-		buildFort(w)
-	}
-	return nil
 }

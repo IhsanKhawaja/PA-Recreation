@@ -54,6 +54,9 @@ func (p *Player) liftOff(*protocol.UnitState) (protocol.DefID, mathx.Vec3, bool)
 
 // strikesMost is how many laser satellites p has at once.
 func (p *Player) strikesMost() int {
+	if p.raids() {
+		return p.raidSize()
+	}
 	if n := p.how().strikes; n > 0 {
 		return n
 	}
@@ -73,6 +76,9 @@ func (p *Player) strikesFrom() uint64 {
 func (p *Player) orbitFrom() (spots int, income float64) {
 	if h := p.how(); h.orbitSpots > 0 {
 		return h.orbitSpots, h.orbitIncome
+	}
+	if p.alone() {
+		return aloneSpots, aloneIncome
 	}
 	return orbitAfter, orbitIncome
 }

@@ -131,7 +131,7 @@ func satFreq(home int, radius float64) int {
 // the other bodies, the spawns and every later world RNG draw unchanged.
 func newSatellite(cfg Config, id protocol.BodyID) *Body {
 	if m := cfg.moons(); len(m) > 0 {
-		return designedMoon(m[id-2], cfg.Cliffs, id) // designed.go
+		return designedMoon(m[id-2], cfg, id) // designed.go
 	}
 	s := satellites[id-2]
 	rng := rand.New(rand.NewPCG(cfg.Seed^s.salt, cfg.Seed*moonSeedSalt2+1))

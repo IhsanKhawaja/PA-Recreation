@@ -59,6 +59,7 @@ var (
 	seed      = flag.Uint64("seed", 1, "with -host: the match's seed")
 	bodies    = flag.Int("bodies", 2, "with -host: planets and moons")
 	planets   = flag.Int("planets", 0, "with -host: play in a new solar system with this many planets and moons, 1 to 10, made from the seed")
+	starts    = flag.Bool("starts", false, "with -planets: the players can start on every planet that has room, and choose one with -landing")
 	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two")
 	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
 	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
@@ -83,6 +84,7 @@ type settings struct {
 	Planets int    `json:",omitempty"`
 	Players int    `json:",omitempty"` // for the size of them
 	Teams   string `json:",omitempty"`
+	Starts  bool   `json:",omitempty"` // on every planet that has room
 	Horde   string
 }
 
@@ -91,6 +93,9 @@ func (s settings) config() (sim.Config, func(*sim.World) ai.Sim, error) {
 	cfg.Seed, cfg.Bodies, cfg.Moon, cfg.Sun, cfg.Cliffs, cfg.Landing = s.Seed, s.Bodies, true, true, true, s.Landing
 	if s.Planets > 0 {
 		sys := planetspec.Generate(s.Seed, s.Planets, 1, s.Players)
+		for n := 2; s.Starts && n <= sys.Bodies(); n++ {
+			sys.SetStart(n, true)
+		}
 		cfg.Planet, cfg.Moons = &sys.Home, sys.All()
 	}
 	for _, r := range s.Teams {
@@ -157,7 +162,7 @@ func main() {
 }
 
 func host() (*netplay.Host, *netplay.Client, error) {
-	s := settings{Seed: *seed, Bodies: *bodies, Landing: *landing, Horde: *hordes, Planets: *planets, Players: 1 + *guests + *computer, Teams: *teams}
+	s := settings{Seed: *seed, Bodies: *bodies, Landing: *landing, Horde: *hordes, Planets: *planets, Players: 1 + *guests + *computer, Teams: *teams, Starts: *starts}
 	if len(s.Teams) > 0 && len(s.Teams) != s.Players || strings.Trim(s.Teams, "012345678") != "" {
 		return nil, nil, errors.New("-teams: a digit for every player")
 	}
@@ -302,15 +307,18 @@ func play(c *netplay.Client) error {
 	g := netmatch.New(c, begin, cfg, stage)
 	fmt.Printf("player %d of %d\n", g.You, len(begin.Players))
 	me := ai.New(g.You, g.Terrain[0])
-	for _, td := range g.Terrain[1:] {
-		me.AddTerrain(td)
-	}
+	landed := false // and me knows where everybody has
 	rng := rand.New(rand.NewPCG(uint64(g.You), 3))
 	w := g.World
 	said := false
 	last := time.Now()
 	from, busy, given := time.Now(), time.Duration(0), 0
+	flying := cfg.Landing
 	for w.Tick() < *ticks {
+		if flying && !w.Snapshot().Landing.On {
+			flying = false
+			fmt.Printf("tick %d: everybody has landed, on planets %v\n", w.Tick(), w.StartBodies())
+		}
 		for _, l := range c.News() {
 			fmt.Printf("tick %d: %s %s\n", w.Tick(), l.Name, l.Why)
 		}
@@ -328,7 +336,7 @@ func play(c *netplay.Client) error {
 		last = t
 		var cmds []protocol.Command
 		if w.Tick()%ai.ThinkEvery == uint64(g.You) && !*brainless {
-			cmds = orders(me, g, rng, s.Horde != "")
+			cmds = orders(me, &landed, g, rng, s.Horde != "")
 			given += len(cmds)
 		}
 		if w.Tick() == *corrupt && *corrupt > 0 {
@@ -361,20 +369,15 @@ func play(c *netplay.Client) error {
 }
 
 // orders is what this copy's player does now.
-func orders(me *ai.Player, g *netmatch.Game, rng *rand.Rand, horde bool) []protocol.Command {
+func orders(me *ai.Player, landed *bool, g *netmatch.Game, rng *rand.Rand, horde bool) []protocol.Command {
 	snap := g.SnapshotFor(g.You)
 	if snap.Landing.On {
-		var out []protocol.Command
-		for _, z := range snap.Landing.Zones {
-			if !z.Chosen {
-				out = append(out, protocol.Command{Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot})
-			}
-		}
-		return out
+		return me.Land(snap.Landing)
 	}
 	if !horde {
-		if snap.Tick < 2*ai.ThinkEvery+uint64(sim.TickRate)*30 { // known once everybody has landed
-			me.SetStarts(g.World.StartPositions())
+		if !*landed {
+			*landed = true
+			me.Landed(g.World.StartPositions(), g.World.StartBodies(), g.Terrain)
 		}
 		return me.Think(snap)
 	}

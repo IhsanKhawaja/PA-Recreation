@@ -49,10 +49,14 @@ type Config struct {
 	SuddenDeath   bool      // a team is out with its first commander (rules.go)
 	Sandbox       bool      // CmdSandbox works (sandbox.go)
 
+	// For starts on several planets (startplanets.go).
+	Land    uint8             // for whoever makes the computer players too: on which planet they start, an ai.LandPolicy
+	StartOn []protocol.BodyID // without the landing phase: the planet each player starts on, where it can, in ID order; nil = the first
+
 	// Moon adds a second body (ID 2, see bodies.go): half the home radius,
 	// its own terrain from a seed-derived RNG, in a circular orbit around
 	// body 1. Off in DefaultConfig so existing tests keep their one-body
-	// worlds; cmd/game and simbench turn it on. Players always start on body 1.
+	// worlds; cmd/game and simbench turn it on.
 	Moon bool
 
 	// Bodies is how many bodies there are, the home planet included, up to
@@ -217,7 +221,9 @@ type World struct {
 	looks        []look                    // scratch: what an update of vis has to work out
 	visTick      uint64                    // tick of the last visibility update
 	ghosts       [][]ghost                 // per player (index ID-1): enemy structures it has seen, sorted by ID (ghosts.go, G8)
-	starts       []mathx.Vec3              // per player (index ID-1): planet-local start position on body 1 (known map info)
+	starts       []mathx.Vec3              // per player (index ID-1): planet-local start position (known map info) ...
+	startBodies  []protocol.BodyID         // ... and the body it is on (startplanets.go)
+	firstCells   []int32                   // where they can all start on body 1
 	linkedGates  []*Unit                   // the linked teleporters of the player whose command is applied, while gatesKnown (teleport.go)
 	gatesKnown   bool
 	landing      landing                  // the landing phase (landing.go, G12)
@@ -260,6 +266,7 @@ func New(cfg Config) *World {
 	w.Bodies = append(w.Bodies, b)
 	teams := checkTeams(cfg.Teams, cfg.Players)
 	starts := startCells(w.rng, home, cfg.Players, teams)
+	w.firstCells = starts
 	for i := 1; i <= cfg.Players; i++ {
 		p := Player{ID: protocol.PlayerID(i), Alive: true}
 		if teams != nil {
@@ -276,13 +283,22 @@ func New(cfg Config) *World {
 		} else {
 			w.starts = append(w.starts, mathx.Vec3{}) // no start cell left: zero = unknown
 		}
+		w.startBodies = append(w.startBodies, 1)
 	}
 	making.Wait()
 	w.Bodies = append(w.Bodies, others...)
 	w.updateBodies(false)
 	w.initEconomy()
-	if cfg.Landing && len(starts) == cfg.Players {
-		w.initLanding(starts)
+	if len(starts) == cfg.Players {
+		if places := w.placesFor(starts); cfg.Landing {
+			w.initLanding(places)
+		} else {
+			for i := range places {
+				if p := w.startPlace(i, places[i]); p.body > 0 {
+					w.settle(i, p.body, w.Bodies[p.body].Terrain.Cells[p.cell])
+				}
+			}
+		}
 	}
 	w.initVision()
 	return w
@@ -299,7 +315,7 @@ func (cfg Config) clone() Config {
 	}
 	cfg.Moons = slices.Clone(cfg.Moons)
 	cfg.Teams, cfg.Income = slices.Clone(cfg.Teams), slices.Clone(cfg.Income)
-	cfg.Tech = slices.Clone(cfg.Tech)
+	cfg.Tech, cfg.StartOn = slices.Clone(cfg.Tech), slices.Clone(cfg.StartOn)
 	for i := range cfg.Tech {
 		cfg.Tech[i] = cfg.Tech[i].clone()
 	}
@@ -394,7 +410,7 @@ func (w *World) Step(cmds []protocol.Command) {
 }
 
 // StartPositions returns each player's start position (index = player ID -
-// 1), planet-local on body 1, where every player starts. Starting positions
+// 1), planet-local on the one of StartBodies. Starting positions
 // are known map information (like spawn points shown before a match), so
 // the AI may use them to find the enemy under fog of war (G7). Static after
 // New, or after the landing phase, which moves them to where everyone landed.
