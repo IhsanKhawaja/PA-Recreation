@@ -2216,3 +2216,11 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **What went wrong:** Moving the letters alone left the N touching its factory; it needed the shade too. Seen on the way and not changed: the number of queued units (×10) has the same trouble in the other corner.
 - **Pictures:** `docs/screenshots/build-letters-before-after.jpg`
 - **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters".
+
+## 2026-12-31 02:20 — Queue counts that can be read
+- **Session/branch:** client/readable-queue-counts (cloud thread)
+- **What was built:** The number of queued units on a factory's tile (×10) is white and stood on a pale picture. The picture now fades out behind it, as it does behind the letters. The number is where it was.
+- **What worked:** The same run through every menu as for the letters, with 2 to 192 units queued. From three digits on, the number comes close to the letter, so both shades are drawn before both texts.
+- **What went wrong:** Nothing; it should have come with the letters.
+- **Pictures:** `docs/screenshots/queue-counts-before-after.jpg`
+- **How I steered / corrected the agent:** Ihsan, on the new look: "Approve, fix letters". The coordinating session took the counts as part of that fix.

@@ -914,7 +914,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: time High and Low on a real graphics card with 500 small units, 200 large ones and 1,000 titans.
   - [x] 👁 **Visor in a match** (`client/visor.go`): dark glass with soft edges, thin lines and holograms instead of the armor plate, for everything seen during a match. Setup, lobby and the main menu keep their light.
     - [x] 👁 Letters in the build and factory menus stand clear of the pictures (`keyBox`, Ihsan: "Approve, fix letters").
-    - [ ] Follow-up: the number of queued units (×10) is hard to read over a pale picture.
+    - [x] 👁 The number of queued units (×10) stands clear of the picture the same way (`countBox`).
 - **A first evening with the game** (Ihsan, 2026-12-30: "put yourself in the mind of a player").
   - [x] The landing banner names the aim, "Usual (10 min on Easy only)", "No team".
   - [x] 👁 **Casual**, a level between Easy and Normal ("Build all three"). Somebody new starts on Easy, and beating Easy or Casual suggests the next.

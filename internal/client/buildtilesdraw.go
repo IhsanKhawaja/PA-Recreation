@@ -33,9 +33,14 @@ type tileLook struct {
 	on    bool // being placed, or in the queue
 }
 
-// keyFill is how dark the shade is between a tile's picture and its letter: the
-// picture fades out there, however bright it is.
-const keyFill = 208
+// spotFill is how dark the shade is between a tile's picture and what is written on
+// it: the picture fades out there, however bright it is.
+const spotFill = 208
+
+// clearSpot clears the picture away behind the letter or the count in r.
+func clearSpot(r screenRect) {
+	drawGlass(glass{soft: int32(px(7)), inset: int32(px(1)), fill: spotFill, tint: glassInk}, r, rl.White)
+}
 
 // drawTile draws one tile: the unit's picture, its hotkey in the corner top left, a
 // count badge (queued items) top right, and its cost below (red where stored
@@ -53,18 +58,20 @@ func (a *App) drawTile(r screenRect, look tileLook, d protocol.DefInfo, count in
 	if !a.drawTileIcon(d.ID, pic) {
 		stamp(faceBody, fitFace(faceBody, d.Name, visorSize(15), int32(well.Max.X-well.Min.X)-4), (r.Min.X+r.Max.X)/2, (well.Min.Y+well.Max.Y)/2, 15, visorText, alignMid)
 	}
-	if k := hotkeyLabel(d); k != "" {
-		size := visorSize(20)
-		at := keyBox(r, float64(faceWidth(faceBold, k, size)), float64(size))
-		drawGlass(glass{soft: int32(px(7)), inset: int32(px(1)), fill: keyFill, tint: glassInk}, at, rl.White)
-		shadowText(faceBold, k, int32(at.Min.X+px(3)), int32(at.Min.Y+px(2)), size, visorWarm)
+	// Both shades come before both texts, so that neither dims the other's.
+	key, keySize := hotkeyLabel(d), visorSize(20)
+	keyAt := keyBox(r, float64(faceWidth(faceBold, key, keySize)), float64(keySize))
+	if key != "" {
+		clearSpot(keyAt)
 	}
 	if count > 0 {
 		s := fmt.Sprintf("×%d", count)
-		n := visorSize(22)
-		w := float64(faceWidth(faceBold, s, n)) + px(10)
-		b := boxAt(well.Max.X-w, well.Min.Y, w, px(25))
-		stamp(faceBold, s, b.Min.X+px(5), (b.Min.Y+b.Max.Y)/2, 22, rl.White, alignLeft)
+		b := countBox(r, float64(faceWidth(faceBold, s, visorSize(22))))
+		clearSpot(b)
+		stamp(faceBold, s, b.Min.X+px(3), (b.Min.Y+b.Max.Y)/2, 22, rl.White, alignLeft)
+	}
+	if key != "" {
+		shadowText(faceBold, key, int32(keyAt.Min.X+px(3)), int32(keyAt.Min.Y+px(2)), keySize, visorWarm)
 	}
 	mShort, eShort := shortOf(d, metal, energy)
 	cost := func(v float64, x float64, short bool, col rl.Color, al align) {
