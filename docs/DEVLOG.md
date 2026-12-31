@@ -2405,6 +2405,12 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
 - **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".
 
+## 2026-12-31 13:00 — Extractors on all the metal in a circle
+- **Session/branch:** client/area-extractors (cloud thread)
+- **What was built:** With an extractor picked, a drag draws a circle around the press, and letting go orders one on every free metal spot inside, the nearest to the builder first. Past the planet's edge it is every spot of the planet, up to 100. Spots with something on them, under water or already in the queue are left out. Until now a drag took only the spots along a line.
+- **Titans:** the same drag, whole planet included. Its builders share the spots among them; ours go together from one to the next, as with every line of buildings.
+- **Not known:** whether anybody misses the line. A small drag still turns the building.
+- **Pictures:** `docs/screenshots/extractor-area.jpg` (`-demo-stage extractor-area`)
 ## 2026-12-31 07:15 — Cheaper panels, daylight at the start, markers in sight
 - **Session/branch:** client/cheaper-panels (cloud thread)
 - **What was built:** (1) The panels of a match are collected in Go and sent to the graphics card in one piece instead of corner by corner (`panelbatch.go`). (2) Every match begins in daylight: the night side is as bright as the day for three minutes, then night falls there until minute 6. (3) The arrows to other planets stay clear of the gauges, the player list and every panel.

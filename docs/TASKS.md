@@ -979,6 +979,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **Factories pass on several orders**: `Unit.stops` (`sim/stops.go`), moves, attack-moves, patrols, following a unit, helping a factory; `rcRallyWith` (`client/rightclick.go`). `-demo-stage factory-orders`.
   - [x] 🔒👁 **Patrol along a route** with Shift, round and round (`sim/patrol.go`). `-demo-stage patrol-route`.
   - [x] 🔒👁 **A circle past the planet's edge is the whole planet** (`patrolDrag.whole`, `PatrolMaxRadiusFactor`).
+  - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.
 - **Pathfinding in bases** (Ihsan, 2026-12-31: "Pathfinding in bases is really bad and in tight spaces. fix that").
   - [x] **Streets** (`sim/nav/streets.go`): ways between buildings by the size of the unit, one search for an army, passing on the right, pushing by weight.
   - [x] **Factory doors** stay free in computers' bases, and a blocked factory lets its units out at the side.
