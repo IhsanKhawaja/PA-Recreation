@@ -137,7 +137,7 @@ func (p *Player) doomed() *outpost {
 	if p.tick >= breakLate {
 		need = breakLeast
 	}
-	if p.easy != nil || p.barred(defs.PlanetBreaker) || p.barred(defs.UnitCannon) || p.tick < breakAfter || p.haveEnemy || p.budget() < need { // an easy one leaves the planet to its enemy
+	if p.skill.stays || p.barred(defs.PlanetBreaker) || p.barred(defs.UnitCannon) || p.tick < breakAfter || p.haveEnemy || p.budget() < need { // an easy one leaves the planet to its enemy
 		return nil
 	}
 	var best *outpost

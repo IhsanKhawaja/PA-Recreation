@@ -157,7 +157,7 @@ func (st *GameSetup) addAI(i, t int) {
 			break
 		}
 	}
-	st.Slots[i], st.Teams[i], st.Levels[i], st.Styles[i] = SlotAI, uint8(t), level, 0
+	st.Slots[i], st.Teams[i], st.Levels[i], st.Styles[i], st.Rates[i] = SlotAI, uint8(t), level, 0, 0
 }
 
 // removePlayer takes the player out of slot i of the setup screen. The ones after move
@@ -170,8 +170,9 @@ func (st *GameSetup) removePlayer(i int) {
 	copy(st.Teams[i:], st.Teams[i+1:])
 	copy(st.Levels[i:], st.Levels[i+1:])
 	copy(st.Styles[i:], st.Styles[i+1:])
+	copy(st.Rates[i:], st.Rates[i+1:])
 	const last = MaxSlots - 1
-	st.Slots[last], st.Teams[last], st.Levels[last], st.Styles[last] = SlotEmpty, 0, 0, 0
+	st.Slots[last], st.Teams[last], st.Levels[last], st.Styles[last], st.Rates[last] = SlotEmpty, 0, 0, 0, 0
 }
 
 // ---------------------------------------------------------------- widgets
@@ -180,6 +181,7 @@ func (st *GameSetup) removePlayer(i int) {
 const (
 	rowLevel = iota
 	rowStyle
+	rowRate
 	rowMove
 	rowRemove
 	rowWidgets
@@ -206,6 +208,7 @@ type teamUI struct {
 	cards []teamCard // this frame's
 
 	levels, styles [MaxSlots]Dropdown
+	rates          [MaxSlots]Stepper // what each player makes (levels.go)
 	move, remove   [MaxSlots]Button
 	rowR           [MaxSlots]wRect
 
@@ -220,16 +223,19 @@ func newTeamUI() (u teamUI) {
 	u.add, u.alone, u.two = Button{Label: "Add team"}, Button{Label: "Free for all"}, Button{Label: "Two teams"}
 	for i := range u.levels {
 		if i == 0 {
-			u.levels[0].Options, u.levels[0].Says = []string{"You", "Watch"}, []string{"You", "A computer (you watch)"}
-		} else {
-			for _, l := range levelOrder {
-				u.levels[i].Options, u.levels[i].Says = append(u.levels[i].Options, aiLevels[l].name), append(u.levels[i].Says, aiLevels[l].text())
+			u.levels[0].Options, u.levels[0].Says = []string{"You"}, []string{"You"}
+		}
+		for _, l := range levelOrder {
+			says := aiLevels[l].text()
+			if i == 0 {
+				says = "Watch " + aiLevels[l].name + " play"
 			}
+			u.levels[i].Options, u.levels[i].Says = append(u.levels[i].Options, aiLevels[l].name), append(u.levels[i].Says, says)
 		}
 		for _, s := range aiStyles {
 			u.styles[i].Options, u.styles[i].Says = append(u.styles[i].Options, s.name), append(u.styles[i].Says, s.name+": "+s.says)
 		}
-		u.levels[i].ListW, u.styles[i].ListW = 270, 400
+		u.levels[i].ListW, u.styles[i].ListW = 380, 400
 		u.levels[i].Px, u.styles[i].Px = cardPx, cardPx
 		u.styles[i].Most = 8
 	}
@@ -243,7 +249,7 @@ func newTeamUI() (u teamUI) {
 func (u *teamUI) show(st *GameSetup) {
 	u.levels[0].Sel = 0
 	if st.Spectate() {
-		u.levels[0].Sel = 1
+		u.levels[0].Sel = 1 + max(slices.Index(levelOrder, st.Levels[0]), 0)
 	}
 	for i := range u.styles {
 		u.styles[i].Sel = int(st.Styles[i])
@@ -269,6 +275,8 @@ func (u *setupUI) has(st *GameSetup, f int) bool {
 			return k == seatComputer || k == seatYou
 		case rowStyle:
 			return k == seatComputer
+		case rowRate:
+			return c.seats.playing(i)
 		case rowMove:
 			return k != seatNone && st.TeamCount > 1
 		default:
@@ -392,6 +400,14 @@ func (u *setupUI) updateTeams(st *GameSetup, in wInput) {
 			u.clear(st, i)
 			return
 		}
+		s := &c.rates[i]
+		if s.Value, s.Min, s.Max = int(st.Rates[i]), lowRate, highRate; !u.has(st, suRow(i, rowRate)) {
+			continue
+		}
+		r := s.Update(in, u.focus.Cur == suRow(i, rowRate))
+		if st.Rates[i] = int8(s.Value); r.Clicked {
+			u.focus.Cur = suRow(i, rowRate)
+		}
 	}
 	u.dragTeams(st, in)
 }
@@ -424,7 +440,7 @@ func (u *setupUI) dragTeams(st *GameSetup, in wInput) {
 // something itself.
 func (u *setupUI) onRowWidget(st *GameSetup, i int, in wInput) bool {
 	c := &u.teams
-	for w, r := range []wRect{c.levels[i].R, c.styles[i].R, c.move[i].R, c.remove[i].R} {
+	for w, r := range []wRect{c.levels[i].R, c.styles[i].R, c.rates[i].R, c.move[i].R, c.remove[i].R} {
 		if u.has(st, suRow(i, w)) && r.contains(in.MouseX, in.MouseY) {
 			return true
 		}
@@ -450,6 +466,7 @@ const (
 	cardRow  = 36
 	cardGap  = 8
 	cardPad  = 10
+	rateW    = 76 // a player's rate
 )
 
 // cardColumns is the column, 0 or 1, of each card so high: the one with more room, one card
@@ -502,30 +519,31 @@ func (u *setupUI) layoutTeams(st *GameSetup, r wRect) {
 		k.r = wRect{r.X + float32(col)*(w+cardGap), end[col], w, h}
 		end[col] += h + cardGap
 		const small = 28
-		x, y := k.r.X+w-6, k.r.Y+5
-		place := func(b *Button, wide float32) {
-			x -= wide
-			b.R = wRect{x, y, wide, small}
-			x -= 5
+		y := k.r.Y + 5
+		c.drop[t].R = wRect{k.r.X + w - 6 - small, y, small, small}
+		x := k.r.X + 68 // after its name, and what is over the rates stays free
+		if len(k.rows) == 0 {
+			x += 58
 		}
-		if place(&c.drop[t], small); !u.has(st, suCard(t, cardRemove)) {
-			x += small + 5
+		if c.ai[t].R = (wRect{x, y, 58, small}); u.lobby != nil {
+			c.person[t].R = wRect{x, y, 84, small}
+			c.ai[t].R.X += 84 + 4
 		}
-		place(&c.ai[t], 58)
-		place(&c.person[t], 88)
 		for n, i := range k.rows {
 			rr := wRect{k.r.X + 5, k.r.Y + cardHead + float32(n*cardRow), w - 10, cardRow}
 			c.rowR[i] = rr
-			const h = cardRow - 4
+			const h, sign, gap = cardRow - 4, 28, 3
 			x := rr.X + rr.W
-			x -= h
-			c.remove[i].R = wRect{x, rr.Y + 2, h, h}
-			x -= h + 4
-			c.move[i].R = wRect{x, rr.Y + 2, h, h}
-			x -= 4
+			x -= sign
+			c.remove[i].R = wRect{x, rr.Y + 2, sign, h}
+			x -= sign + gap
+			c.move[i].R = wRect{x, rr.Y + 2, sign, h}
+			x -= rateW + gap
+			c.rates[i].R = wRect{x, rr.Y + 2, rateW, h}
+			x -= gap
 			from := rr.X + 30
 			room := x - from
-			c.levels[i].R = wRect{from, rr.Y + 2, float32(int(room*0.53)) - 4, h}
+			c.levels[i].R = wRect{from, rr.Y + 2, float32(int(room*0.53)) - gap, h}
 			if u.lobby != nil {
 				u.lobby.take[i].R = wRect{rr.X + rr.W - 112, rr.Y + 2, 106, h}
 			}
@@ -589,6 +607,15 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 		small(&c.ai[k.team], suCard(k.team, cardAI))
 		small(&c.person[k.team], suCard(k.team, cardPerson))
 		sign(&c.drop[k.team], suCard(k.team, cardRemove), drawCross)
+		if len(k.rows) > 0 {
+			const word = "Income"
+			w, r := measureText(word, 16), c.rates[k.rows[0]].R
+			x := int32(r.X+r.W/2) - w/2
+			if !change { // there they are at the end of the rows
+				x = int32(k.r.X+k.r.W) - 11 - w
+			}
+			drawText(word, x, int32(k.r.Y)+12, 16, lightDim)
+		}
 		for _, i := range k.rows {
 			a.drawSeat(u, st, l, i, change)
 			sign(&c.move[i], suRow(i, rowMove), drawMove)
@@ -623,6 +650,16 @@ func (a *App) drawSeat(u *setupUI, st *GameSetup, l *netplay.Lobby, i int, chang
 		end -= measureText(s, cardPx)
 		drawText(s, end, y, cardPx, col)
 		end -= 12
+	}
+	if u.has(st, suRow(i, rowRate)) {
+		if s, col := rateText(st.Rates[i]), lightDim; change {
+			drawStepper(&c.rates[i], u.focus.Cur == suRow(i, rowRate), s, cardPx, st.Rates[i] != 0)
+		} else {
+			if st.Rates[i] != 0 {
+				col = rateColor
+			}
+			right(s, col)
+		}
 	}
 	name := func(s string, col rl.Color) { drawText(fitText(s, cardPx, end-x), x, y, cardPx, col) }
 	switch c.seats[i] {
@@ -688,6 +725,8 @@ func (u *setupUI) teamHint(st *GameSetup) string {
 	for i, k := range c.seats {
 		switch {
 		case k == seatNone:
+		case u.has(st, suRow(i, rowRate)) && wHot(c.rates[i].R):
+			return "What this player makes of metal and energy: from nothing to five times the usual."
 		case u.has(st, suRow(i, rowMove)) && wHot(c.move[i].R):
 			return "To the next team. You can also drag a player to another team."
 		case u.has(st, suRow(i, rowRemove)) && wHot(c.remove[i].R):

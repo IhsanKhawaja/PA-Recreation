@@ -156,7 +156,7 @@ func (p *Player) target() *outpost {
 // body to expand to, the economy is established, and no lander is queued or
 // out.
 func (p *Player) wantLander() bool {
-	return p.landers == 0 && p.orbitReady() && p.target() != nil
+	return p.landers == 0 && p.orbitReady() && p.tick >= p.expandedAt+p.skill.expandEvery && p.target() != nil
 }
 
 // expand sends idle landers to the expansion body and gives the AI's idle
@@ -210,6 +210,9 @@ func (p *Player) sendLanders(cmds []protocol.Command, o *outpost) []protocol.Com
 	site, ok := p.landingSite(o)
 	if !ok {
 		return cmds
+	}
+	if p.skill.expandEvery > 0 {
+		p.expandedAt, p.expandedTo = p.tick, mathx.Vec3{}
 	}
 	for _, id := range p.idleLanders {
 		if i, found := slices.BinarySearch(o.sent, id); !found {

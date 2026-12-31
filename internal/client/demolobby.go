@@ -23,6 +23,7 @@ func (a *App) demoLobby(demo string) {
 		st.Planets, st.seedText = 7, "12"
 		st.Teams, st.TeamCount = [MaxSlots]uint8{1, 2, 1, 2, 1, 2, 3, 3}, 3
 		st.Levels, st.Styles = [MaxSlots]uint8{4: 2, 5: 0, 6: 1}, [MaxSlots]uint8{4: 1, 5: 3, 6: 2}
+		st.Rates = [MaxSlots]int8{1: 5, 4: -3}
 	}
 	for i := range n {
 		st.Slots[i] = SlotAI

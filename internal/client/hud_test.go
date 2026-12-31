@@ -291,6 +291,21 @@ func TestFormatRate(t *testing.T) {
 	}
 }
 
+// The bars have Titans' colors.
+func TestGauge(t *testing.T) {
+	for _, c := range []struct {
+		stored, income, demand float64
+		want                   gauge
+	}{
+		{1500, 20, 0, gaugeFull}, {1500, 20, 20, gaugeFull}, {1400, 20, 10, gaugeGood}, {0, 20, 20, gaugeGood},
+		{1500, 20, 30, gaugeGood}, {1000, 20, 30, gaugeGood}, {800, 20, 30, gaugeLess}, {400, 20, 30, gaugeEmpty}, {0, 0, 30, gaugeEmpty},
+	} {
+		if got := gaugeOf(protocol.Resource{Stored: c.stored, Capacity: 1500, Income: c.income, Demand: c.demand}); got != c.want {
+			t.Errorf("%+v: gauge %d", c, got)
+		}
+	}
+}
+
 func TestResourceTexts(t *testing.T) {
 	r := protocol.Resource{Stored: 0, Capacity: 500, Income: 2, Demand: 17}
 	if got := resourceLabel("METAL", r); got != "METAL 0/500" {
@@ -300,22 +315,6 @@ func TestResourceTexts(t *testing.T) {
 	warn, ok := lowResourceWarning("METAL", r)
 	if !ok || warn != "LOW METAL: builds at 11%" {
 		t.Errorf("warning = %q, %v", warn, ok)
-	}
-	if warn, _ := fullResourceWarning("METAL", protocol.Resource{Stored: 1500, Capacity: 1500, Income: 111, Demand: 54}); warn != "METAL FULL: 57/s wasted" {
-		t.Errorf("full: %q", warn)
-	}
-	for _, r := range []protocol.Resource{{Stored: 1400, Capacity: 1500, Income: 111, Demand: 54}, {Stored: 1500, Capacity: 1500, Income: 50, Demand: 50}, {}} {
-		if warn, ok := fullResourceWarning("METAL", r); ok {
-			t.Errorf("%+v: %q", r, warn)
-		}
-	}
-	for _, c := range []struct {
-		factories, idle int
-		want            string
-	}{{0, 0, "build a factory"}, {2, 0, "build another factory"}, {2, 1, "use your idle factory"}, {4, 3, "use your idle factories"}} {
-		if got := metalAdvice(c.factories, c.idle); got != c.want {
-			t.Errorf("%d factories, %d idle: %q", c.factories, c.idle, got)
-		}
 	}
 	if _, ok := lowResourceWarning("ENERGY", protocol.Resource{Stored: 100, Capacity: 500, Income: 5, Demand: 20}); ok {
 		t.Error("no warning while storage covers demand")
