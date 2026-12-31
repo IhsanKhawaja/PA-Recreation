@@ -13,8 +13,12 @@ import (
 // demoRules shows the rules of a match (sim/rules.go) at work.
 var demoRules = flag.String("demo-rules", "", `three teams of two play by these rules and one side has nearly lost a commander: "bounty" (player 3 destroys player 6's, then player 1 player 5's), "sudden" (player 1 destroys player 5's), "both" (the same), "out" (sudden death, an ally of player 1's is destroyed); with -screenshot and about 120 -frames, use -ai=false`)
 
+// sandboxFlag is for speed tests and pictures as well as for trying things out.
+var sandboxFlag = flag.Bool("sandbox", false, "without the menu: a sandbox match, in which any unit can be placed")
+
 // demoRulesConfig sets the match up for it.
 func demoRulesConfig(cfg *sim.Config) {
+	cfg.Sandbox = *sandboxFlag
 	if *demoRules == "" {
 		return
 	}

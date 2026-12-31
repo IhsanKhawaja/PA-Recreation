@@ -341,7 +341,7 @@ func main() {
 			if spectate {
 				g = bothAI(w, td)
 			}
-			return playerView(g, *fog && !spectate)
+			return withOwn(playerView(g, *fog && !spectate), w)
 		},
 		MainMenu: menu,
 		DemoMenu: *demoMenu,
@@ -355,7 +355,7 @@ func main() {
 			if spectate {
 				g = bothAI(w, td)
 			}
-			return playerView(g, *fog && !spectate), td
+			return withOwn(playerView(g, *fog && !spectate), w), td
 		},
 		MenuBackground: menuBattle,
 		Replay: func(st client.GameSetup, players []netplay.Player) (client.Sim, []protocol.TerrainData) {
@@ -399,8 +399,9 @@ func bothAI(w *sim.World, terrain []protocol.TerrainData) client.Sim {
 		return w
 	}
 	var ais []*ai.Player
+	cfg := w.Config()
 	for _, p := range w.Players {
-		ais = append(ais, ai.New(p.ID, home).At(w.Config().Levels).Playing(w.Config().Styles, w.Config().FirstAttacks))
+		ais = append(ais, ai.New(p.ID, home).At(cfg.Levels).Playing(cfg.Styles, cfg.FirstAttacks).Without(cfg.LockedFor(p.ID)))
 	}
 	return ai.NewDriver(w, ais...)
 }
@@ -427,7 +428,15 @@ type fogView struct {
 	client.Sim
 	view ai.ViewSource
 	you  protocol.PlayerID
+	all  *bool              // lifted for good, in a sandbox
+	own  []protocol.DefInfo // what the player's things are like in this match, nil = the usual
 }
+
+// Own is the player's own catalog.
+func (f fogView) Own() []protocol.DefInfo { return f.own }
+
+// SeeAll lifts the fog, or brings it back.
+func (f fogView) SeeAll(on bool) { *f.all = on }
 
 // playerView wraps game in a fogView when fog is on and game can filter
 // (sim.World and ai.Driver both can); otherwise it returns game unchanged.
@@ -436,7 +445,16 @@ func playerView(game client.Sim, fog bool) client.Sim {
 	if !fog || !ok {
 		return game
 	}
-	return fogView{game, vs, localPlayer}
+	return fogView{game, vs, localPlayer, new(bool), nil}
+}
+
+// withOwn is view, telling the client what can be built in w.
+func withOwn(view client.Sim, w *sim.World) client.Sim {
+	if f, ok := view.(fogView); ok {
+		f.own = w.CatalogFor(localPlayer)
+		return f
+	}
+	return view
 }
 
 // Hash is the state of the world, whoever sees how much of it.
@@ -457,6 +475,9 @@ func sideAlive(s protocol.Snapshot, you protocol.PlayerID) bool {
 }
 
 func (f fogView) Snapshot() protocol.Snapshot {
+	if *f.all {
+		return f.Sim.Snapshot()
+	}
 	s := f.view.SnapshotFor(f.you)
 	if s.GameOver || !sideAlive(s, f.you) {
 		return f.Sim.Snapshot()
