@@ -92,6 +92,12 @@ func (a *App) layoutPanels() {
 		in.solid = append(in.solid, a.mini.box)
 		in.solid = append(in.solid, a.mini.buttons[:]...)
 	}
+	if a.players.shown { // playerlist.go
+		in.solid = append(in.solid, a.players.title)
+	}
+	if a.ping.button != (screenRect{}) { // ping.go
+		in.solid = append(in.solid, a.ping.button)
+	}
 	if len(a.tempo.keys) > 0 { // tempo.go
 		in.solid = append(in.solid, a.tempo.bar)
 	}

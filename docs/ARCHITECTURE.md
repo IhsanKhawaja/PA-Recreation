@@ -74,7 +74,7 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
 - A body's atmosphere (AT1) is render-only static data on `TerrainData.Atmosphere` (zero = airless),
   set per body in the sim (`homeAtmosphere`: 0.40 ± 0.05 R by seed hash). The sim also derives each
   body's layer altitudes from it (`AirAltitude` = 0.9 × atmosphere height, `OrbitAltitude` = 2.5 ×, reserved)
-  and sends them on `TerrainData` for the client's icon-view and tilt thresholds. The client draws it last in the world pass
+  and sends them on `TerrainData` for the client's tilt thresholds. The client draws it last in the world pass
   (`client/atmospheredraw.go`): shell back faces, depth test on, no depth writes, additive.
 
 ## Simulation (`internal/sim`)
@@ -92,7 +92,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   makes new systems instead (below), so these are for `-bodies`, tests and matches saved before.
 - **New systems** (`planetspec.Generate`): 1 to `MaxBodies` (10) bodies from a seed, a size and the number of players, as a designed system that nobody designed. Body 2 is always a
   moon of the first planet, the others are planets with or without moons, numbered by how near they are because the AI settles them in that order. The first planet has room and at least three
-  metal clusters for each player. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
+  metal clusters for each player. `maker.lay` spreads the orbits: the innermost planet 9,000 to 11,000 from the sun, the next ones in steps of about 4,500 or more that grow by 5% each, the last one at
+  37,500 or so (Titans' designer allows 13,400 to 37,500), a first moon at 3.4 radii of its planet and the next ones 1.45 farther each. Only a full system moves closer in. Only whole steps and rounded numbers, so every computer makes the same one; a match still carries the whole system in its settings (`matchSettings.System`), so that a later
   generator doesn't change saved matches. `sim.New` makes the bodies side by side on several cores.
 - **Designed planets** (`designed.go`, `internal/planetspec`, PD-1): `Config.Planet` is a `planetspec.Spec` (name, seed,
   radius 300 to 800, water 0 to 0.7, relief 0.02 to 0.12, 12 to 60 metal spots) that the home planet is generated from,
@@ -116,8 +117,8 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   only for the client). Every knob at 0 is what planets were before, hashes included.
   `Spec.Around` says what a body circles: the sun, the first planet or any other body, moons of moons too; `Orbit.Parent` 0 is the sun, and `updateBodies` places
   parents first. The first planet can circle a gas giant. `System.Check` compares how far each body reaches with everything that circles it, so nothing collides at any tilt, and
-  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 15,000 units takes the
-  same time as one of 15,000), and go around the sun.
+  `Settle` moves bodies out of the way after an edit. Farther flights are faster (`cruise` in `transfer.go`: a flight of more than about 9,500 units takes the
+  same time as one of 9,500), and go around the sun.
 - **Things placed by hand** (PD-5). `Spec.Stamps` is a string of 8-byte `planetspec.Stamp`s (tool, style, where, size, level, turn), so a `Spec` stays a plain value that
   is compared, copied, hashed and sent like before; at most 500 on a body and 1,500 in a system, which with everything else stays under netplay's 32 KB. `planet/stamps.go` puts them on the finished landscape, so the sea level, the
   cliffs and the metal of the rest of the planet stay where they are: first the ground (hill, plateau, crater, flatten) in the order they were made, then the platforms. Water follows from the new heights. A cell becomes a cliff where the
@@ -373,6 +374,11 @@ client ──[]protocol.Command──► World.Step(cmds) ──► World.Snapsh
   that kept steering into one crawled through it (T17 saw a commander walk through 12 overlapping
   turrets). A fully hard footprint (whole unit radius, no path avoidance) was tried first: 82 of 200
   sweep games got units wedged in the AI's narrow gaps between structures and the coast.
+- **Flocks** (`flock.go`): what flies keeps more room than its `Radius` (`Def.Room`: half a radius more in the air, 1.1 in orbit, 10 units at most), since wings reach 1.2 radii and solar
+  panels 1.9. `muster` calls `flocks` for each gesture: aircraft, and apart from them satellites, that are sent to one point get a place each around it (`Unit.slot` becomes the order's
+  `Pos`). A group that already keeps its room and isn't sprawling keeps its shape; any other gets staggered rows in a full disc, the largest units in the middle (`form`), and `settleFlock` halves units and places
+  in turn so that few have to cross. In separation, two that both wait or both move also drift apart until they have their room (`drift`, 8% of what is missing a tick); hulls that touch are pushed as before. With a target they
+  close up to 1.25 radii. The grid's cells are per layer for what flies, so land units are found and pushed exactly as before.
 - **Crowds:** `Order.Group` is how many units got the order. A unit inside
   `Radius · 1.3 · √Group` of its final target stops when it touches a settled unit, or when it hasn't
   made progress for 0.5 s (stall). The same stall rule moves units on past a waypoint crowded by
@@ -985,7 +991,7 @@ come from the player's settings since U1). Each frame:
   (at most 5 per frame). **Pausing is the client not calling `Sim.Step`** (U1): the sim has no pause
   state, the accumulator freezes, and the game resumes from the same tick;
 - `interpolateUnits` with `alpha = acc/dt`;
-- `demoMouse` (screenshot mode only), then `updateHover`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
+- `demoMouse` (screenshot mode only), then `updateHover`, `projectShown`, then `handleInput` (or `pauseInput` while paused: the menu is modal);
 - draw: planets (with their metal pads), units, selection rings, placement ghost, then the 2D HUD.
 
 **Lighting (`shader.go`, S1: `sun.go`, `sundraw.go`).** One model for everything. The light direction is
@@ -1226,7 +1232,14 @@ V2 order markers and V3 holograms are meant to reuse them.
   their points on the ground by walking from the last one's triangle to the next one's (`groundTris`), which is mostly none or one step.
 - **Icons, selection circles and bars on the screen (`overlaybatch.go`)** are one instanced draw call: an `overlayUnit` (52 bytes) for each
   unit, all from one small mesh, in the units' order. Drawn with raylib's shapes, icon and circle changed the texture for every unit, which
-  made a draw call each.
+  made a draw call each. The circles of a selected crowd lie under all of its icons.
+- **Which units are icons (`icondistance.go`).** Each unit by its own distance from the camera, in world units (`iconLimit`): 620 for all ordinary
+  units, more for larger ones by the root of their radius (titans about 1,090), times Settings > Graphics > Icon distance. So a view toward the horizon has
+  models in front and icons behind. `markIcons` sets `unitView.icon` (0 to 1) every frame before `markTinyModels`; `iconMemory` keeps the last
+  frame's answer by ID, a unit is a model again only at 94% of the distance, and an icon fades in 0.18 s. From half on (`iconic`) the unit is
+  clicked as an icon, an enemy also aimed at (`iconPick`), and has the icon's health bar instead of the one over the model. The size is the same all over
+  the picture and follows the camera's height above the ground, 16 to 26 pixels in a window 800 high (`iconPxAt`). `projectShown` finds
+  the units' places on the screen, also for those who only watch.
 
 **Order lines (`orderlines.go`, V2).** Where own units are going, drawn through the surface decals.
 - `orderChain` turns a unit's `OrderQueue` into legs (pure, tested): unit → first destination → second …,
@@ -1716,13 +1729,23 @@ In the client `hostile(owner, player)` is the same question, from the last snaps
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
 
-### Chat and showing places (`client/chat.go`, `netplay.Say`, NET-3)
+### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 
 Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the
 host, which cleans the text (Latin letters, 100 characters), fills in who it was, lets six of them through in five seconds
 and passes them to everybody. A line for allies reaches the other players' computers too, like the whole match does, and
-the game doesn't show it there. A `Say` with a `Body` is a place: rings on the ground and an alert that turns the camera there.
+the game doesn't show it there. A `Say` with a `Body` is a ping: `App.points` keeps it for eight seconds, for
+the pin, the arrow at the edge of the screen (`drawPoints`), the rings and the small map (`mapPoints`), and an alert turns the
+camera there. Whoever is out of the match sees every team's. `pingInput` takes an armed ping's click before the map and the
+orders do, and `letterBuilds` leaves G to an open build menu.
 While a line is being written `chatKey` takes every key.
+
+### The list of players (`client/playerlist.go`)
+
+`playerRows` makes the lines from the snapshot's players, the teams (the reader on top, then their team)
+and `playerKinds`, which `noteKinds` learns from the match's setup. They are made again only when somebody is out. The list
+hangs under the lines at the top left, and `alertsTop` puts the alerts under it. It draws all squares first, then all words of
+one size, so that it takes a handful of draw calls for eight players.
 
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
@@ -1738,7 +1761,7 @@ While a line is being written `chatKey` takes every key.
   one is late the game holds still, and has that much more in hand afterwards; with two turns to spare for two seconds it plays 5% faster,
   and more than six behind it catches up, up to five times as fast.
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
-- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
+- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`"Ann host 2 allies 5"`: together against five computers) (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
 
 ## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)

@@ -170,6 +170,7 @@ func (a *App) savesFrame() {
 			return
 		}
 		a.loadGame(c.sim, c.terrain)
+		noteKinds(c.setup, nil)
 		if c.setup.War == nil {
 			a.menu.setup = c.setup.forMenu()
 		}
@@ -211,6 +212,7 @@ func (a *App) useSaved(m *savedMatch, key int) {
 		p.off.Store(1)
 	}
 	a.loadGame(p, td)
+	noteKinds(st, m.Players)
 	a.menu.reset(mmOff)
 	a.resetMenuView()
 	a.startView(false)

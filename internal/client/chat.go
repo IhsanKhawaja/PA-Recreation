@@ -5,12 +5,11 @@ import (
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
-	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
-// Chat and showing places in a match with other people (NET-3). Enter opens a
+// Chat in a match with other people (NET-3). Enter opens a
 // line to write in, Enter sends it, Tab switches between allies and everybody.
-// Slash shows allies the place under the mouse.
+// Showing a place is in ping.go.
 
 // chatLine is the line being written.
 type chatLine struct {
@@ -20,19 +19,9 @@ type chatLine struct {
 }
 
 const (
-	chatTime = 14     // seconds a line of chat stays
-	newsMost = 6      // lines of it and news at once
-	pointFor = 5 * 20 // ticks a shown place keeps pulsing
-	pointGap = 14     // ticks between two of its rings
+	chatTime = 14 // seconds a line of chat stays
+	newsMost = 6  // lines of it and news at once
 )
-
-// pointed is a place somebody shows.
-type pointed struct {
-	body        protocol.BodyID
-	pos         mathx.Vec3
-	col         rl.Color
-	next, until uint64 // tick of the next ring, and of the end
-}
 
 // hasAllies reports whether anybody else in the match is on the local team.
 func hasAllies(s *protocol.Snapshot) bool { return alliesOf(s, localPlayer) }
@@ -54,21 +43,19 @@ func (a *App) canChat() bool {
 	return online && a.net.broke == "" && !a.curr.Landing.On && !a.pause.open() && !a.input.del.open()
 }
 
-// chatKey takes key k if it is for the chat or shows a place.
+// chatKey takes key k if it is for the chat or a ping.
 func (a *App) chatKey(k int32) bool {
 	if !a.canChat() {
-		return false
+		return a.pingKey(k)
 	}
 	c := &a.net.chat
 	enter := k == rl.KeyEnter || k == rl.KeyKpEnter
 	if !c.on {
 		switch {
 		case enter && !a.curr.GameOver:
-			*c = chatLine{on: true, all: !hasAllies(&a.curr)}
-		case a.keys.Bound(ActPoint, k):
-			a.point()
+			*c, a.ping.armed = chatLine{on: true, all: !hasAllies(&a.curr)}, false
 		default:
-			return false
+			return a.pingKey(k)
 		}
 		return true
 	}
@@ -93,49 +80,27 @@ func (a *App) chatFrame() {
 			c.text = typed(c.text, netplay.MaxText, func(r rune) bool { return r >= ' ' && r <= 'ÿ' && r != 127 })
 		}
 	}
+	if s := a.net; !s.toldKeys && !a.curr.Landing.On && a.canPing() {
+		s.toldKeys = true
+		s.tell(newsLine{text: keyName(a.keys.Key(ActPing)) + ", then a click: ping a place for your team.   Enter: write to them.", left: 2 * newsTime})
+	}
 	for _, s := range a.net.net.Said() {
 		a.hear(s)
 	}
-	kept := a.points[:0]
-	for _, p := range a.points {
-		if a.curr.Tick >= p.next {
-			a.pulses = append(a.pulses, clickPulse{body: p.body, pos: p.pos, col: p.col, left: pulseLife})
-			p.next = a.curr.Tick + pointGap
-		}
-		if a.curr.Tick < p.until {
-			kept = append(kept, p)
-		}
-	}
-	a.points = kept
-}
-
-// point shows allies the place under the mouse.
-func (a *App) point() {
-	switch {
-	case !hasAllies(&a.curr):
-		a.net.tell(newsLine{text: "You have no allies to show a place to.", left: newsTime})
-	case a.hover.ok && !a.sys.on:
-		a.net.net.Say(netplay.Say{Allies: true, Body: a.hover.planet.body, Pos: a.hover.local})
-	}
+	a.pointFrame()
 }
 
 // hear shows what somebody said, if it is for this player.
 func (a *App) hear(s netplay.Say) {
-	if s.Allies && !allied(s.Player, localPlayer) {
+	out := s.Body != 0 && spectating(a.curr, localPlayer) // whoever is out sees every ping, as in Titans
+	if s.Allies && !allied(s.Player, localPlayer) && !out {
+		return
+	}
+	if s.Body != 0 {
+		a.showPoint(s) // ping.go
 		return
 	}
 	col := teamColors[int(s.Player)%len(teamColors)]
-	if s.Body != 0 {
-		if _, ok := findBody(a.curr, s.Body); !ok {
-			return
-		}
-		a.points = append(a.points, pointed{body: s.Body, pos: s.Pos, col: col, next: a.curr.Tick, until: a.curr.Tick + pointFor})
-		if s.Player != localPlayer {
-			a.alerts.add(alert{Kind: alertPoint, Text: "Here: " + s.Name, At: a.curr.Tick, Body: s.Body, Pos: s.Pos})
-			a.play(alertSound[alertPoint], 0.7)
-		}
-		return
-	}
 	who := s.Name
 	if s.Allies {
 		who += " (allies)"

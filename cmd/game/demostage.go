@@ -94,7 +94,7 @@ type scene struct {
 }
 
 // stages are the scenes; each one plays up to the moment worth seeing.
-var stages = slices.Concat(spacingScenes, groundScenes, sightScenes, breakScenes, launchScenes, []scene{
+var stages = slices.Concat(spacingScenes, groundScenes, sightScenes, breakScenes, launchScenes, iconScenes, []scene{
 	// A close look at the defs named by -demo-parade, side by side.
 	{"parade", parade},
 	{"launch", launchScene}, // demorocket.go
@@ -825,7 +825,7 @@ func stageDemo(w *sim.World, game client.Sim, td protocol.TerrainData) {
 		fmt.Fprintf(os.Stderr, "demo-stage: no scene %q\n", *stageFlag)
 		os.Exit(2)
 	}
-	if *stageFlag == "harbor" || *stageFlag == "docks" || *stageFlag == "seabattle" || *stageFlag == "broadside" || *stageFlag == "wolfpack" || *stageFlag == "drones" {
+	if *stageFlag == "harbor" || *stageFlag == "docks" || *stageFlag == "seabattle" || *stageFlag == "broadside" || *stageFlag == "wolfpack" || *stageFlag == "drones" || *stageFlag == "icons-sea" {
 		stageAt(w, game, i, openSea(td), mathx.V3(0, 1, 0))
 		return
 	}

@@ -1,7 +1,6 @@
 package client
 
 import (
-	"math"
 	"os"
 	"strings"
 	"testing"
@@ -49,79 +48,6 @@ func TestEveryDefHasIconSpec(t *testing.T) {
 	}
 }
 
-func TestIconModeHysteresisAndOrder(t *testing.T) {
-	if !(iconEnterZoom < planetEnterZoom && iconExitZoom < iconEnterZoom) {
-		t.Fatalf("icon thresholds (%v/%v) must come before system view (%v)", iconEnterZoom, iconExitZoom, planetEnterZoom)
-	}
-	const r = 100.0
-	on := false
-	on = nextIconMode(on, 4.0*r, r, 0, 0)
-	if on {
-		t.Error("below the enter threshold must stay off")
-	}
-	on = nextIconMode(on, iconEnterZoom*r, r, 0, 0)
-	if !on {
-		t.Error("at the enter threshold must switch on")
-	}
-	if !nextIconMode(on, 4.2*r, r, 0, 0) {
-		t.Error("between exit and enter must stay on (hysteresis)")
-	}
-	if nextIconMode(on, iconExitZoom*r, r, 0, 0) {
-		t.Error("at the exit threshold must switch off")
-	}
-	if nextIconMode(false, 4.2*r, r, 0, 0) {
-		t.Error("between exit and enter must stay off (hysteresis)")
-	}
-}
-
-func TestIconSizeScalesWithDistanceAndClamps(t *testing.T) {
-	u := protocol.DefInfo{}
-	st := protocol.DefInfo{Kind: protocol.DefStructure}
-	if got := iconScreenPx(u, 1); got != iconMaxPx {
-		t.Errorf("very near unit icon = %v, want max %v", got, iconMaxPx)
-	}
-	if got := iconScreenPx(u, 1e6); got != iconMinPx {
-		t.Errorf("very far unit icon = %v, want min %v", got, iconMinPx)
-	}
-	// Between the clamps the size is inversely proportional to distance.
-	d := iconSizeNumer / 20
-	if a, b := iconScreenPx(u, d), iconScreenPx(u, 1.2*d); !(a > b && b > iconMinPx) {
-		t.Errorf("nearer must be bigger: %v vs %v", a, b)
-	}
-	if iconScreenPx(st, d*1.1) <= iconScreenPx(u, d*1.1) {
-		t.Error("structures should draw larger than units")
-	}
-	for i := range defs.All {
-		info := defs.Info(&defs.All[i])
-		for _, dist := range []float64{100, 1000, 3000} {
-			if p := iconScreenPx(info, dist); p < iconMinPx || p > iconMaxPx {
-				t.Errorf("%s at %v: %v px outside [%v, %v]", info.ID, dist, p, iconMinPx, iconMaxPx)
-			}
-		}
-	}
-}
-
-// AT1: the icon view trigger is the camera distance where the zoom tilt is 9 degrees.
-func TestIconTriggerIsNineDegreeTilt(t *testing.T) {
-	const minD, farD = 560.0, 1500.0
-	trig := iconTriggerDist(minD, farD)
-	zz := (farD - trig) / (farD - minD)
-	got := (defaultTilt + (iconCurveMaxTilt-defaultTilt)*zz*zz) * 180 / math.Pi
-	if math.Abs(got-iconTiltDeg) > 1e-6 {
-		t.Errorf("tilt at trigger = %v deg, want %v", got, iconTiltDeg)
-	}
-	if mid := (minD + farD) / 2; !(trig > mid-1 && trig < farD) {
-		t.Errorf("trigger %v should be a little before the far distance %v and past the midpoint %v", trig, farD, mid)
-	}
-	const band = 20.0
-	if nextIconMode(false, trig-1, 500, trig, band) || !nextIconMode(false, trig, 500, trig, band) {
-		t.Error("must switch on at the trigger")
-	}
-	if !nextIconMode(true, trig-band/2, 500, trig, band) || nextIconMode(true, trig-band-1, 500, trig, band) {
-		t.Error("hysteresis band wrong")
-	}
-}
-
 // AT1: the 2D icon overlay is drawn after the 3D models and outside 3D mode.
 func TestIconOverlayDrawnAfterModels(t *testing.T) {
 	b, err := os.ReadFile("app.go")
@@ -132,29 +58,6 @@ func TestIconOverlayDrawnAfterModels(t *testing.T) {
 	units, end, icons := strings.Index(s, "a.drawUnits()"), strings.Index(s, "rl.EndMode3D()"), strings.Index(s, "a.drawStrategicIcons(alpha)")
 	if units < 0 || end < 0 || icons < 0 || !(units < end && end < icons) {
 		t.Errorf("order wrong: drawUnits %d, EndMode3D %d, icons %d", units, end, icons)
-	}
-}
-
-// AT2: the icon trigger altitude is 1.35 x the 9-degree tilt altitude.
-func TestIconTriggerScaledOut(t *testing.T) {
-	const radius = 500.0
-	old := iconTriggerDist(560, 1500)
-	got := scaleIconTrigger(old, radius)
-	if want := radius + 1.35*(old-radius); math.Abs(got-want) > 1e-9 {
-		t.Errorf("scaled trigger %v, want %v", got, want)
-	}
-	if scaleIconTrigger(0, radius) != 0 {
-		t.Error("0 trigger must stay 0")
-	}
-}
-
-// I3: icons appear 2.3x as far from the closest zoom as before.
-func TestReachIconTrigger(t *testing.T) {
-	if got := reachIconTrigger(1000, 560); math.Abs(got-(560+2.3*440)) > 1e-9 {
-		t.Errorf("got %v", got)
-	}
-	if reachIconTrigger(0, 560) != 0 {
-		t.Error("0 must stay 0")
 	}
 }
 
@@ -181,13 +84,14 @@ func TestIconBarVisible(t *testing.T) {
 }
 
 func TestIconBarSize(t *testing.T) {
-	w, h := iconBarSize(iconMinPx)
-	if w != 9 || h != 2 {
-		t.Errorf("min size bar = %vx%v, want 9x2", w, h)
+	if w, h := iconBarSize(9); w != 9 || h != iconBarMinH {
+		t.Errorf("small icon's bar = %vx%v, want 9x%v", w, h, iconBarMinH)
 	}
-	w, h = iconBarSize(iconMaxPx)
-	if w != iconMaxPx || h != iconBarMaxH {
-		t.Errorf("max size bar = %vx%v", w, h)
+	if w, h := iconBarSize(iconMaxPx); w != iconMaxPx || h != iconBarMaxH {
+		t.Errorf("largest icon's bar = %vx%v", w, h)
+	}
+	if _, h := iconBarSize(4 * iconMaxPx); h != iconBarMaxH {
+		t.Errorf("a huge icon's bar is %v high", h)
 	}
 	for _, f := range []float64{0.01, 0.1, 0.5, 1} {
 		if got := iconBarFill(9, f); got < 1 || got > 9 {

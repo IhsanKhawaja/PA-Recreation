@@ -27,7 +27,8 @@ type unitView struct {
 	up     mathx.Vec3 // surface normal
 	off    bool       // out of view, not even its shadow or light shows (cullUnits)
 	still  bool       // too small on screen to see its parts move (Settings > Animation)
-	tiny   bool       // icon view: too small on screen to draw the model or its shadow (markTinyModels)
+	tiny   bool       // an icon that covers its model: neither that nor its shadow is drawn (markTinyModels)
+	icon   float64    // how much of its icon shows, 0 to 1: far from the camera, all of it (markIcons)
 
 	// Animation (A4, anim.go). speed and turn come from the snapshot pair
 	// this frame interpolates between; pose is filled by animState.update.
@@ -259,13 +260,12 @@ func modelPx(radius, dist, screenH, fovyDeg float64) float64 {
 // icon of iconPx pixels. Pure.
 func modelTooSmall(mPx, iconPx float64) bool { return mPx < tinyModelFrac*iconPx }
 
-// markTinyModels sets unitView.tiny for every unit this frame, after cullUnits:
-// those out of view count as tiny, and nothing draws them. Otherwise only while the
-// I1 icons show: they cover the model, so skipping it (and its shadow) is
-// nearly invisible and saves most of the per-frame cost at 500 units. Near
-// zoom marks nothing, so it costs nothing there.
+// markTinyModels sets unitView.tiny for every unit this frame, after cullUnits and
+// markIcons: those out of view count as tiny, and nothing draws them. So do those
+// whose icon is all there and covers the model: skipping it (and its shadow) is
+// nearly invisible and saves most of what a far unit costs.
 func (a *App) markTinyModels() {
-	if !a.showStratIcons() {
+	if !a.iconsOn() {
 		for i := range a.units {
 			a.units[i].tiny = a.units[i].off
 		}
@@ -276,7 +276,6 @@ func (a *App) markTinyModels() {
 	fovy := float64(a.camera3D().Fovy)
 	for i := range a.units {
 		v := &a.units[i]
-		d := v.center.Sub(pos).Len()
-		v.tiny = v.off || modelTooSmall(modelPx(v.radius, d, h, fovy), iconScreenPx(v.info, d))
+		v.tiny = v.off || v.icon == 1 && modelTooSmall(modelPx(v.radius, v.center.Dist(pos), h, fovy), iconScreenPx(&v.info, a.icon.px))
 	}
 }
