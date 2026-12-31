@@ -2339,3 +2339,14 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels to play with, the speed on the Mac, a match between two homes. A person alone on their side has nobody to ping: alliances made during a match, as in Titans' free-for-all, aren't built.
 - **Pictures:** `docs/screenshots/player-list.jpg`, `docs/screenshots/ping.jpg`
 - **How I steered / corrected the agent:** Ihsan, playtest notes: "add pings in multiplayer", "i cant tell who’s on my team, who’s still in the game, who’s what color, imdicators top left liek PAT if possible".
+
+## 2026-12-31 11:00 — Bounty and sudden death
+- **Session/branch:** sim/match-rules (cloud thread, built by a helper)
+- **What was built:** A Rules list in the match setup and the lobby: Normal, Bounty, Sudden death, or both. Whoever destroys a commander makes 25% more metal and energy for the rest of the match, for each one, added to their income; if no enemy did it, the enemy who last damaged something of that player's gets it. With sudden death a team is out in the tick in which its first commander dies. A line under the panel says what the rule does. In the match an alert says who earned a bounty, the list of players shows "+25%", and the end says that it was sudden death. Saved matches and the lobby keep the rule. `simbench -bounty 0.25 -sudden` plays them.
+- **Titans:** both are options of its lobby, with 0.25 as the usual bounty. What it does with a commander that no enemy destroyed wasn't looked up; that part is ours.
+- **What worked:** With both off the matches are the same to the last bit (two matches of computers over 16,000 ticks, with two players and with two teams, have the hashes of main).
+- **Numbers:** 10 matches with each, all to the end: bounty between four, mean 18.1 minutes, the longest 34.7; sudden death with two teams of two, mean 8.2. Both together between two teams is the same as sudden death alone, since the first commander ends the match.
+- **What went wrong:** The seventh row didn't fit in the lobby of a 960x600 window, so the rows are a little lower there.
+- **Not known:** how much a bounty decides a match between people, and a real match over the network with a rule on.
+- **Pictures:** `docs/screenshots/match-rules.jpg`, `docs/screenshots/match-rules-bounty.jpg`
+- **How I steered / corrected the agent:** Ihsan: "further replicate PAT overnight".
