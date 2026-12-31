@@ -114,6 +114,8 @@ type Config struct {
 	RecordDir string
 	// DemoTour goes from the main menu into a match by itself (tour.go).
 	DemoTour bool
+	// DemoAlert is the frame in which the pointer clicks the newest alert, 0 = never (tour.go).
+	DemoAlert int
 	// RecordFrom: with RecordDir or ScreenshotPath, run this many frames of
 	// 1/60 s first without drawing them.
 	RecordFrom int
@@ -478,6 +480,7 @@ func (a *App) Run() {
 		a.pollKeys()
 		a.demoPause(frameNo)
 		a.demoTour(frameNo) // tour.go
+		a.demoAlert(frameNo)
 		a.demoQuality(frameNo)
 		a.menuKeys() // Esc, Tab and key capture (pausemenudraw.go)
 		modal := a.pause.open()

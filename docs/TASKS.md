@@ -706,7 +706,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up: the AI doesn't get out of the way of one. (It builds both: AI-8.)
     - [ ] Follow-up: burning ground after the blast.
   - [x] **R9: Skylance and Ballista** 🔒👁. The Skylance shoots satellites from the ground, which nothing on land could. The Ballista is an advanced missile tower against land, sea and orbit. Both click only.
-    - [ ] Follow-up: the AI builds neither. *Tried on 2026-12-28: up to two Skylances against enemy satellites won it 97 of 159 matches against itself without, but 1 match in 40 no longer ended: its satellites are what breaks a stalemate.*
+    - [ ] Follow-up: the AI builds no Ballista. (Skylances: below, "Launchers are no secret".) *Tried on 2026-12-28: up to two Skylances against enemy satellites won it 97 of 159 matches against itself without, but 1 match in 40 no longer ended: its satellites are what breaks a stalemate.*
 
   **Decisions made overnight** (for Ihsan to review):
   - R2b: the unit that is hit takes the weapon's damage and everything around it takes the splash, never both. Splash never hurts friends. Lobber shells now fly at PA's speed (80, was 200), so units that change course dodge them, as in PA.
@@ -930,3 +930,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **The ride** (`sim/liftoff.go`, `Def.Rocket`): 5 s up, 3 s to unfold, orders wait, it can be shot down on the way. Network version 28.
   - [x] 👁 **Rocket, flames, smoke, falling stages, seven units that unfold** (`client/liftoff.go`, `lookgen/rocket.go`, `lookgen/unfold.go`) and their sounds.
   - [ ] Follow-up, his call: in Titans the falling rocket hurts what it lands on; ours burns up in the air.
+- **Launchers are no secret** (Ihsan, 2026-12-30: "orbital fabricator buildings should be seen / alert players of the creation of one. AI should use that and build sky lancers then").
+  - [x] 🔒👁 **Every player sees an Orbital Launcher or Orbital Factory** from its first moment (`Def.Announced`), with an alert when it is begun and finished and a
+    symbol on the small map (`client/launchalert.go`). Titans does that for Halleys, Catalysts and the Ragnarok, not for launchers.
+  - [x] **The computer opponents answer with a Skylance**, fly their own satellites around them, and bomb them late in a match (`ai/skylance.go`).
+  - [ ] Follow-up: a big army that can't walk to the last enemy stays at home. In one match between four, 130,000 metal of units did nothing for 25 minutes.

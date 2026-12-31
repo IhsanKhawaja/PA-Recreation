@@ -182,6 +182,10 @@ type Def struct {
 	// after it is finished (sim/planetbreak.go). Everybody sees it from its first stone.
 	Breaks float64
 
+	// Announced marks a structure that every player sees and is told of, wherever they are,
+	// from the moment its site is marked out (sim.unitVisibleTo, client/launchalert.go).
+	Announced bool
+
 	// Turreted (A3, sim/combat.go) marks a weapon on a turret that turns on
 	// its own: the unit fires in any direction while moving and its hull
 	// follows its movement. A fixed weapon (false) points where the body
@@ -1229,7 +1233,9 @@ var All = []Def{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
 		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 30, EnergyPerMetal: 33.3, // PA orbital launcher rate (palobby factories table); orbital factory E/M ratio
-		Builds: orbitalMenu, Rocket: true,
+		Builds:    orbitalMenu,
+		Rocket:    true,
+		Announced: true, // Titans does this for Halleys, Catalysts and the Ragnarok, not for this one: Ihsan's wish (2026-12-30)
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,
@@ -1325,6 +1331,7 @@ var All = []Def{
 		Radius: 18, MaxHealth: 9000, Cost: cost(4200, 0), BuildRate: 60, EnergyPerMetal: 33.3,
 		Builds:       menu(orbitalMenu, SolarArray, AdvRadarSat, OrbitalRailgun, OrbitalWarship),
 		VisionRadius: 120 / orbitEyes,
+		Announced:    true, // as the launcher
 	},
 	// Anchor: two guns for orbit, and one for whatever is below.
 	{
@@ -1739,7 +1746,7 @@ func Info(d *Def) protocol.DefInfo {
 		WeaponDamage: d.Weapon.Damage, WeaponSplash: d.Weapon.Splash, WeaponSplashRadius: d.Weapon.SplashRadius, WeaponEnergy: d.Weapon.EnergyPerShot,
 		SpecialSplash: d.Special.Splash, SpecialRadius: d.Special.SplashRadius, BlastDamage: d.Blast.Damage,
 		Ammo: d.Ammo, Magazine: d.Magazine, Intercept: d.Intercept, Interplanetary: d.Interplanetary,
-		Production: d.Production, Storage: d.Storage, Breaks: d.Breaks,
+		Production: d.Production, Storage: d.Storage, Breaks: d.Breaks, Announced: d.Announced,
 		SecondDamage: d.Second.Damage, SecondDPS: d.Second.DPS(), SecondRange: d.Second.Range, SecondLayers: d.Second.TargetLayers,
 	}
 }

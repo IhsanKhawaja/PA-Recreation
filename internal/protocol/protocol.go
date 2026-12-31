@@ -861,4 +861,6 @@ type DefInfo struct {
 	Breaks float64 // seconds it charges once finished, and then destroys the planet it stands on; 0 = it doesn't
 
 	Interplanetary bool // a missile that flies to other bodies, and only to those
+
+	Announced bool // every player sees it wherever it stands, from the moment its site is marked out
 }

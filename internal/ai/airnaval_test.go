@@ -104,6 +104,26 @@ func TestAIDefendsAgainstAirAndLand(t *testing.T) {
 	}
 }
 
+// A submarine off the coast is nothing for units without torpedoes: they stay ready for the
+// raider that comes after it.
+func TestAILeavesSubmarines(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td)
+	sc.add(2, 11, defs.BotRaider, sc.at(30, 1), 0)
+	sc.add(2, 12, defs.VehicleTank, sc.at(30, 2), 0)
+	p.Think(sc.snap(0))
+	sc.add(1, 50, defs.NavalSub, sc.at(100, 1), 1)
+	if got := army(p.Think(sc.snap(20))); len(got) != 0 {
+		t.Fatalf("land units go for a submarine: %+v", got)
+	}
+	raider := sc.at(200, 2)
+	sc.add(1, 51, defs.BotRaider, raider, 1)
+	got := army(p.Think(sc.snap(40)))
+	if len(got) != 1 || got[0].Pos != raider || !slices.Equal(got[0].Units, []protocol.EntityID{11, 12}) {
+		t.Fatalf("want both at the raider %v, got %+v", raider, got)
+	}
+}
+
 // A naval factory never makes a fabricator (it couldn't reach land sites),
 // even when the AI wants one; an air factory does.
 func TestAINoNavalFabricators(t *testing.T) {

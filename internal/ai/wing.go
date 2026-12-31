@@ -35,9 +35,10 @@ type bombers struct {
 	next   uint64            // the next look at it
 }
 
-// winged reports whether s is one of a flyer's bombers, which keep out of the waves.
+// winged reports whether s is one of a flyer's bombers, which keep out of the waves, or one
+// that is kept for a Skylance (skylance.go).
 func (p *Player) winged(s *soldier) bool {
-	return p.style == Flyer && s.layer == protocol.LayerAir && canHit(s.def, protocol.LayerLand)
+	return (p.style == Flyer || p.opening) && s.layer == protocol.LayerAir && canHit(s.def, protocol.LayerLand)
 }
 
 // wing runs a flyer's bombers.
@@ -145,6 +146,8 @@ func (p *Player) bombTarget(from mathx.Vec3, stake, blow float64) (best contact,
 			return 0
 		case isExtractor(def):
 			return 700
+		case p.myStrike > 0 && p.tick >= strikeCommanderAfter && canHit(def, protocol.LayerOrbital):
+			return 2000 // skylance.go: it opens the way for the satellites
 		case d.Production.Energy > 0:
 			return 500
 		case len(d.Builds) > 0:
