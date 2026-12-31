@@ -15,7 +15,9 @@ import (
 // buildings, or an enemy's, takes the metal out of it like out of a wreck: at
 // its build rate, for the same energy, and WreckShare of the cost in all. The
 // thing loses health along with it, so that one that is damaged gives less, and
-// when nothing is left it is gone, without a wreck and without a bang.
+// when nothing is left it is gone, without a wreck and without a bang. It goes on
+// while the storage is full, and the metal is lost then: a wreck can wait for room,
+// but this was to go.
 //
 // Titans doesn't let players take apart commanders. An ally's things stay whole,
 // and a circle still means the wrecks in it, so nobody takes down their own base
@@ -61,9 +63,9 @@ func (w *World) dismantle(u *Unit, o *Order, walking bool, t *Unit) bool {
 		if walking {
 			u.popOrder()
 		}
-		if p := w.player(u.Owner); p != nil && p.reclaimRoom > 0 { // else it waits: the storage is full
+		if w.player(u.Owner) != nil {
 			u.reclaiming = t.ID
-			w.reclaims = append(w.reclaims, reclaimJob{u, t.ID})
+			w.reclaims = append(w.reclaims, reclaimJob{u, t.ID, true})
 		}
 		return true
 	}

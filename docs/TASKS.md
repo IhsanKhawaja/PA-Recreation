@@ -733,7 +733,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - R3: the commander's death explosion hurts its own side too. The AI uses its cannon on groups, keeping 10,000 energy in reserve.
   - R5: the "sight ranges, all units" ask is settled with PA's vision radii now that radar exists. With `VisionScale` everything still sees farther than it shoots, artillery excepted.
   - T2: names are ours (Foreman, Gantry, Mauler, Longshot, Warhammer, Siegebreaker, Juggernaut), numbers PA's. The basic extractor works until the advanced one on top of it is done. One weapon a unit, so PA's second weapons (torpedoes, missile defence) are left out. Weapons that shoot farther than their unit sees (the Siegebreaker, and now the Artillery Turret) aim by themselves only at what somebody sees or radar finds.
-  - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
+  - R6: a builder waits by the wreck while the metal storage is full, instead of wasting it as PA does. What still stands comes down all the same (2026-12-31). Building over wrecks is allowed; they stay reclaimable underneath. At most 4,000 wrecks lie around, the smallest go first.
   - R5: the Artillery Turret (PA's Pelter) came along, since radar and artillery belong together.
 
 - **Armies between planets** (overnight, 2026-12-28; technical changes pre-approved by Ihsan). Facts come from palobby.com and the PA forums.
@@ -996,6 +996,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up: cliffs and coasts still know no unit size: a titan's body hangs over a cliff's edge where the way is one cell wide.
   - [ ] Follow-up: all of an army that takes a street takes the same one, though the next one may be free.
 - **Found while working** (Ihsan, 2026-12-31, for the night: "do any changes needed / find tasks that can be done").
+  - [x] 👁 **The night's changes played together** (DEVLOG, 2026-12-31 18:00): the hint about pings names a key that works, menus fit a narrow window, arrows stay clear of the map for watchers.
   - [x] The panels of a match cost the processor a sixth of what they did (`client/panelbatch.go`), with the same picture.
     - [ ] Follow-up: time it on the Mac against 21a4e71 (`docs/measure/MEASURE.md`, "Cheaper panels").
   - [x] 👁 Every match begins in daylight, and night falls on the dark side between minutes 3 and 6 (`openingLight`, `client/sun.go`).
