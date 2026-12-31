@@ -390,7 +390,7 @@ func conflictText(keys ActionMap, a Action, catalog []protocol.DefInfo) string {
 		d, _ := defOf(o)
 		names = append(names, d.label)
 	}
-	if k := keys.Key(a); isLetter(k) && a != ActConfirm && a != ActHold { // which only act where no menu has the letter
+	if k := keys.Key(a); isLetter(k) && a != ActConfirm && a != ActHold && a != ActPing { // which only act where no menu has the letter
 		letter := keyRune(k)
 		for _, d := range catalog {
 			if a == ActRepeat && !factoryBuilds(d.ID, catalog) || a == ActReclaim && !builderBuilds(d.ID, catalog) { // they only act on factories and on builders

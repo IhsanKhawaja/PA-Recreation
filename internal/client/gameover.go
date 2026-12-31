@@ -158,7 +158,7 @@ func spectatorKey(acts []Action, canRestart bool) spectatorAction {
 // gameOverHint is the key help line under the game-over banner.
 func gameOverHint(canRestart, graphs bool, keys ActionMap) string {
 	menu, look := keyName(keys.Key(ActMenu))+": menu", "   arrows / middle-drag / scroll: look around"
-	if graphs && len(keys.ActionsFor(graphsKeyIs)) == 0 {
+	if graphs && graphsKeyFree(keys) {
 		look = "   " + keyName(graphsKeyIs) + ": graphs" + look
 	}
 	if canRestart {

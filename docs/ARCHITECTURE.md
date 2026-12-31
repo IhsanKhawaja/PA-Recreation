@@ -1716,13 +1716,23 @@ In the client `hostile(owner, player)` is the same question, from the last snaps
 The setup screen and the lobby keep teams by slot (`GameSetup.Teams`). In a match with other people they travel in the
 settings, and `netplay.Player.Slot` says which slot each player had.
 
-### Chat and showing places (`client/chat.go`, `netplay.Say`, NET-3)
+### Chat and pings (`client/chat.go`, `client/ping.go`, `netplay.Say`, NET-3)
 
 Neither is an order: they go beside the turns, so they never touch the simulation. `Client.Say` sends a `Say` to the
 host, which cleans the text (Latin letters, 100 characters), fills in who it was, lets six of them through in five seconds
 and passes them to everybody. A line for allies reaches the other players' computers too, like the whole match does, and
-the game doesn't show it there. A `Say` with a `Body` is a place: rings on the ground and an alert that turns the camera there.
+the game doesn't show it there. A `Say` with a `Body` is a ping: `App.points` keeps it for eight seconds, for
+the pin, the arrow at the edge of the screen (`drawPoints`), the rings and the small map (`mapPoints`), and an alert turns the
+camera there. Whoever is out of the match sees every team's. `pingInput` takes an armed ping's click before the map and the
+orders do, and `letterBuilds` leaves G to an open build menu.
 While a line is being written `chatKey` takes every key.
+
+### The list of players (`client/playerlist.go`)
+
+`playerRows` makes the lines from the snapshot's players, the teams (the reader on top, then their team)
+and `playerKinds`, which `noteKinds` learns from the match's setup. They are made again only when somebody is out. The list
+hangs under the lines at the top left, and `alertsTop` puts the alerts under it. It draws all squares first, then all words of
+one size, so that it takes a handful of draw calls for eight players.
 
 ### The menu and the match on screen (`client/online*.go`, `cmd/game/online.go`, NET-3)
 
@@ -1738,7 +1748,7 @@ While a line is being written `chatKey` takes every key.
   one is late the game holds still, and has that much more in hand afterwards; with two turns to spare for two seconds it plays 5% faster,
   and more than six behind it catches up, up to five times as fast.
 - **Menus don't pause** a match with others. Pausing is an order to the host (`Pause`), and anybody can end it.
-- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
+- **For recordings and tests:** `-online-demo "Ann host 2"` and `"Bo join 127.0.0.1"` get copies of the game into a match by themselves (`"Ann host 2 allies 5"`: together against five computers) (`demoonline.go`), `-online-leave` takes one out again. `-online-autoplay` lets the computer give this player's orders, `-online-interval` sets the host's clock, and with `-record`
   `-online-record` picks the ticks to save. A frame of the match has the same name on every computer (`m000123.png`), so two recordings fit together.
 
 ## The tutorial (`internal/lessons`, `client/tutorial*.go`, `cmd/game/tutorial.go`)

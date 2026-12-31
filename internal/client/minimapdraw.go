@@ -673,7 +673,7 @@ func (d *mapDraw) marks(alpha float64) {
 	for i := range d.alerts.active {
 		al := &d.alerts.active[i]
 		b, ok := findMiniBody(m.bodies, al.Body)
-		if !ok || d.size(b) < 3 {
+		if !ok || d.size(b) < 3 || al.Kind == alertPoint {
 			continue
 		}
 		c, r := d.at(b.at), float32(d.size(b))
@@ -683,6 +683,7 @@ func (d *mapDraw) marks(alpha float64) {
 		f := float32(math.Mod(rl.GetTime()*1.4+float64(i)*0.3, 1))
 		softRing(c, r+(2+11*f)*d.s, 1.8*d.s, rl.Fade(visorWarn, 1-f*f))
 	}
+	d.mapPoints() // ping.go
 }
 
 // outline draws the edge of what the camera sees on b, which is r large.
@@ -729,7 +730,11 @@ func (a *App) drawCorner() {
 		where += ", FAR SIDE"
 	}
 	mid := (m.buttons[0].Min.Y + m.buttons[0].Max.Y) / 2
-	where = fitFace(faceBold, where, visorSize(21), int32(m.buttons[0].Min.X-m.box.Min.X-px(20)))
+	end := m.buttons[0].Min.X
+	if b := a.ping.button; b != (screenRect{}) {
+		end = b.Min.X
+	}
+	where = fitFace(faceBold, where, visorSize(21), int32(end-m.box.Min.X-px(12)))
 	stamp(faceBold, where, m.box.Min.X+px(6), mid, 21, visorText, alignLeft)
 	mouse := mousePt()
 	for i, r := range m.buttons {
@@ -755,6 +760,7 @@ func (a *App) drawCorner() {
 			rl.NewRectangle(float32(m.box.Min.X), float32(m.box.Min.Y), float32(m.box.Max.X-m.box.Min.X), float32(m.box.Max.Y-m.box.Min.Y)), rl.Vector2{}, 0, rl.White)
 	}
 	drawTickRing(rl.NewVector2(float32(m.box.Min.X+m.box.Max.X)/2, float32(m.box.Min.Y+m.box.Max.Y)/2), float32(m.box.Max.X-m.box.Min.X)/2)
+	a.drawPingButton() // ping.go
 	a.drawCompass()
 	a.drawOrders()
 }
