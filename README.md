@@ -111,7 +111,7 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Left click / left drag | Select / box select (Shift adds to the selection; a double click takes every unit of that kind on the screen) |
 | Right click | Move, all at the pace of the slowest (with Ctrl or Command each as fast as it can); on an enemy: attack; on your unfinished structure or factory with builders selected: assist |
 | Right-drag with units selected | Draw a line: on release the units spread out evenly along it, in several rows if they are too many for one. With A pressed first they attack-move there, with Shift it is queued. Left click or Esc takes the line back |
-| Right click with only factories selected | Set rally point (on a selected factory: clear it) |
+| Right click with only factories selected | Their rally point: finished units go there. With Shift: then there, and so on. A and a click: they fight their way there. On an own unit they follow it, on another factory or a building site new builders help there and the others wait beside it. On a selected factory: clear it all |
 | Scroll in with the cursor on a planet or moon | Go there and orbit it, from the solar-system view and from another planet. In the solar-system view with the cursor on nothing: the body nearest the middle (Ctrl + Tab also cycles bodies) |
 | Right-drag in the solar-system view | Rotate the camera (trackball, no pole limit) |
 | Middle-drag | Pull the planet: the ground stays under the cursor, over the poles too; beside the planet it goes on turning. Let go while pulling and the planet turns on for a moment, as in Titans. In the solar-system view it pulls the view along |
@@ -126,7 +126,8 @@ On: [the game](#the-game) · [controls](#controls) · [playing with others](#pla
 | Scroll with the mouse over the map | In on one planet, then closer; back out to the whole system. The two small round buttons above the map do that too, and turn it to the far side |
 | Buttons beside the map | Orders for what is selected. The name and the key of each show while the mouse is on it |
 | Q, then left or right click | Move |
-| P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With factories selected it sets a patrol rally point |
+| P, then left-press and drag | Patrol: the press is the center, the drag length the radius; units wander inside the circle and attack-move what they meet. A click gives a 40-unit circle. With Shift several of them are a route: they go from one to the next, and from the last back to the first. With factories selected their finished units do it |
+| Any circle dragged past the planet's edge | The whole planet: patrol, reclaim, repair or clear all of it |
 | B (a fabricator selected) | Its advanced factory, the way to the second tier |
 | W (an advanced fabricator selected) | Its titan |
 | C, then left-press and drag | Builders: reclaim the metal of every wreck in the circle (a click: 40 units). Right click on a wreck reclaims that one |

@@ -973,3 +973,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
 - **Spacing** (Ihsan, 2026-12-31: "unit distanfcing for Air and Orbital is really akward", "planet distance for the auto generated ones are really akward").
   - [x] 🔒👁 **Aircraft and satellites get a place each** (`sim/flock.go`, `Def.Room`). Network version 35.
   - [x] 🔒👁 **Even orbits** in new systems (`planetspec/generate.go`), on the small map too (`client/minimap.go`), and faster long flights (`farOff`).
+- **More of Titans, night of 2026-12-31** (Ihsan: "further replicate PAT overnight and do any changes needed / find tasks that can be done").
+  - [x] 🔒👁 **Factories pass on several orders**: `Unit.stops` (`sim/stops.go`), moves, attack-moves, patrols, following a unit, helping a factory; `rcRallyWith` (`client/rightclick.go`). `-demo-stage factory-orders`.
+  - [x] 🔒👁 **Patrol along a route** with Shift, round and round (`sim/patrol.go`). `-demo-stage patrol-route`.
+  - [x] 🔒👁 **A circle past the planet's edge is the whole planet** (`patrolDrag.whole`, `PatrolMaxRadiusFactor`).

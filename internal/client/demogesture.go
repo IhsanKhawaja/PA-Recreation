@@ -20,4 +20,3 @@ func (a *App) demoGestureSetup() {
 	}
 	a.input.sel = a.input.sel[:0].set(slices.Clone(g.Sel), false)
 }
-
