@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 )
@@ -354,6 +355,7 @@ func (a *App) drawPauseMenu() {
 	if !a.pause.open() {
 		return
 	}
+	defer a.settingsTime(time.Now())
 	sw, sh := winW(), winH()
 	fillBox(0, 0, int32(sw)+1, int32(sh)+1, menuShade)
 	touched.on = false // what lies under the menu can't be used
