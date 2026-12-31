@@ -2473,3 +2473,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Titans:** a bar to jump back and forth in its recordings too; it keeps whole states of the match, ours plays them again.
 - **What can be better:** far back in a long match with thousands of units it takes a while. Keeping a state every few minutes would need a copy of the whole world.
 - **Pictures:** `docs/screenshots/replay-jump.jpg` (`-demo-menu watch`)
+
+## 2026-12-31 18:00 — A camera that goes along
+- **Session/branch:** client/follow-camera (cloud thread)
+- **What was built:** The apostrophe key with units selected: the camera flies to them and stays over their middle while they move, for as many as are left. Height, tilt and turn stay the player's, zooming too. The key again ends it, and so do the arrows, the middle button, the screen's edge, or going anywhere else.
+- **Titans:** has one since a later update, and I couldn't find out which key; camera keys are never letters here.
+- **Not known:** how it feels with fast aircraft, and whether 0.18 seconds behind is right.
+- **Picture:** docs/screenshots/follow-camera.jpg (`-demo-stage follow-camera -dist 1.35`; two pictures 55 frames apart show the tanks in the middle and other ground under them)

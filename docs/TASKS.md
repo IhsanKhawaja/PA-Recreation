@@ -985,6 +985,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] 🔒👁 **Allies heal, help build and follow each other's things, and use each other's teleporters**; an enemy's too, on a move order (`World.allied` in `sim/repair.go`, `build.go`, `follow.go`, `teleport.go`; `enemyGateCommands` in `client/teleporter.go`).
   - [x] 🔒👁 **Sandbox matches**: `Config.Sandbox`, `CmdSandbox` (`sim/sandbox.go`), the menu in `client/sandbox.go`. `-sandbox -demo-stage sandbox`.
   - [x] 🔒👁 **What can be built** is a choice of the match: `defs/limits.go`, `Config.Without`, `simbench -limit`. Not one unit at a time, as Titans' list has it.
+  - [x] 👁 **The camera goes along with the selection**: `client/camfollow.go`, the apostrophe key. `-demo-stage follow-camera`.
   - [x] 👁 **Jumping in a match one watches**: `client/replayjump.go`. `-demo-menu watch`.
     - [ ] Follow-up: a state every few minutes, so that going far back in a long match takes no time.
   - [x] 👁 **Extractors on all the metal in a circle**, or on the whole planet: `buildArea` (`client/buildline.go`). `-demo-stage extractor-area`.

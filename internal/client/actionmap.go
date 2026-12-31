@@ -58,6 +58,7 @@ const (
 	ActFaster       // and faster
 	ActNorth        // the view turns once, until north is up (north.go)
 	ActPing         // the next click shows allies a place (ping.go)
+	ActFollow       // the camera goes along with the selection (camfollow.go)
 	numActions
 )
 
@@ -98,6 +99,7 @@ var actionDefs = []actionDef{
 	{ActNextBody, "next_body", "Next kind selected / next planet", rl.KeyTab, true},
 	{ActCommander, "commander", "Camera back to commander", rl.KeyF1, true},
 	{ActNorth, "north", "Turn the view north", rl.KeyGrave, true}, // Titans' N builds something here, and letters never move the camera
+	{ActFollow, "follow", "Camera follows the selection", rl.KeyApostrophe, true},
 	{ActLastAlert, "last_alert", "Go to the last alert", rl.KeySpace, true},
 	{ActCamLeft, "cam_left", "Camera orbit left", rl.KeyLeft, true},
 	{ActCamRight, "cam_right", "Camera orbit right", rl.KeyRight, true},

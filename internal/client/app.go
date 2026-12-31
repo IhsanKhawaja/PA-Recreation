@@ -193,6 +193,7 @@ type App struct {
 	menu       mainMenu    // mainmenu.go (G11)
 	tut        tutorial    // tutorialrun.go
 	sand       sandState   // sandbox.go
+	follow     camFollow   // camfollow.go
 	war        warState    // war.go
 	net        *session    // a match with other people, or on the way into one (online.go); nil = none
 	tip        *pendingTip // tooltip drawn on top of the HUD this frame (tooltipdraw.go, U6)
@@ -587,6 +588,9 @@ func (a *App) Run() {
 		a.rightDragInput(modal || a.graphsUp()) // CAM3
 		a.perf.lap(perfInput)
 		a.units = a.interpolateUnits(alpha, a.units[:0])
+		if !a.menuOn() {
+			a.followFrame(alpha, frame, a.camControls(modal || a.graphsUp() || a.net != nil && a.net.chat.on))
+		}
 		a.ghosts = a.ghostViews(alpha, a.ghosts[:0])
 		a.hudIn = min(1, a.hudIn+frame/hudInTime)
 		if !a.curr.Landing.On {

@@ -13,6 +13,7 @@ var DemoGesture struct {
 	Sel    []protocol.EntityID
 	Place  protocol.DefID // a structure held down At, with the mouse dragged To
 	At, To mathx.Vec3
+	Follow bool // the camera goes along with Sel from the third frame on
 }
 
 // demoGestureSetup puts it on the screen; called from demoSetup.
@@ -22,6 +23,9 @@ func (a *App) demoGestureSetup() {
 		return
 	}
 	a.input.sel = a.input.sel[:0].set(slices.Clone(g.Sel), false)
+	if g.Follow && a.frameNo == 3 {
+		a.followKey()
+	}
 	if g.Place != "" {
 		a.input.placing = g.Place
 		a.input.build = buildDrag{on: true, moved: true, body: 1, at: g.At, to: g.To}
