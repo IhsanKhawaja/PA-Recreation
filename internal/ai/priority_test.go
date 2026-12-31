@@ -198,6 +198,7 @@ func TestAIHoldsProductionForReservedLauncher(t *testing.T) {
 	sc.add(2, 8, defs.BotFabricator, sc.at(30, 1), 1)
 	sc.add(2, 9, defs.MetalExtractor, sc.at(700, 3), 0) // past the opening extractors
 	sc.add(2, 10, defs.MetalExtractor, sc.at(700, 4), 0)
+	sc.add(2, 131, defs.OrbitTurret, sc.at(60, 3), 0) // skylance.go: that comes first
 	sc.addOrbital(1, 50, defs.OrbitalLaser, sc.at(900, 2), 1)
 	cmds := p.Think(metalSnap(sc, 0, 0))
 	if b := builds(cmds); len(b) != 1 || b[0].Def != launcher {

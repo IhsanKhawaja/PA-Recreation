@@ -429,25 +429,32 @@ type Player struct {
 	kingLeft float64              // its share of its health
 	menders  []protocol.UnitState // builders told to heal it
 
-	enemyCmdr    contact
-	haveEnemy    bool
-	seeCmdr      bool
-	enemyAir     int // armed enemy air units on the AI's body
-	airSeen      int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
-	airSeenAt    uint64
-	satsSeen     int // most enemy satellites seen at once lately (guard.go)
-	satsSeenAt   uint64
-	launcherSeen bool // an enemy launcher is in sight or remembered
-	myAA         int  // the AI's finished combat units that can hit air
-	enemyOrbit   int  // armed enemy orbital units on the AI's body
-	enemyStrike  int  // ... of which can hit the surface (laser satellites)
-	myOrbital    int  // the AI's finished orbital units
-	myAO         int  // the AI's finished and queued combat units that can hit orbit
-	myStrike     int  // the AI's finished and queued orbital strike units
-	landers      int  // the AI's landers: queued, on its body, or in transit
-	idleLanders  []protocol.EntityID
-	metal, enrg  protocol.Resource
-	enrgSoon     float64 // energy income of the AI's unfinished structures (E1)
+	enemyCmdr   contact
+	haveEnemy   bool
+	seeCmdr     bool
+	enemyAir    int // armed enemy air units on the AI's body
+	airSeen     int // most armed enemy air seen at once, forgotten airMemory ticks after the last sighting
+	airSeenAt   uint64
+	satsSeen    int // most enemy satellites seen at once lately (guard.go)
+	satsSeenAt  uint64
+	sky         []skyHole // where satellites of its own were shot (skylance.go)
+	flown       []flight
+	skyHad      bool // it has had a Skylance
+	lastOpen    uint64
+	opened      mathx.Vec3 // the Skylance that its bombers were sent at
+	opening     bool       // and that more of them are kept for
+	tries       int        // how often they went at it
+	pads        int        // what the enemies have to make satellites with, on all bodies (skylance.go)
+	myAA        int        // the AI's finished combat units that can hit air
+	enemyOrbit  int        // armed enemy orbital units on the AI's body
+	enemyStrike int        // ... of which can hit the surface (laser satellites)
+	myOrbital   int        // the AI's finished orbital units
+	myAO        int        // the AI's finished and queued combat units that can hit orbit
+	myStrike    int        // the AI's finished and queued orbital strike units
+	landers     int        // the AI's landers: queued, on its body, or in transit
+	idleLanders []protocol.EntityID
+	metal, enrg protocol.Resource
+	enrgSoon    float64 // energy income of the AI's unfinished structures (E1)
 
 	style       Style   // style.go
 	bombers     bombers // wing.go
@@ -546,6 +553,7 @@ func (p *Player) observe(s protocol.Snapshot) {
 	p.healers, p.healersMade = p.healers[:0], 0
 	p.orbit = orbitWork{fabs: p.orbit.fabs[:0]}
 	p.dropGone(&s)
+	p.pads = 0
 	for i := range p.others {
 		p.others[i].reset(p.tick)
 	}
@@ -574,7 +582,11 @@ func (p *Player) observe(s protocol.Snapshot) {
 		if d != nil && u.Def == defs.OrbitalTitanFrame && u.Owner == p.id && u.Built < 1 {
 			p.orbit.frame = u.ID
 		}
-		if d == nil || station(d) {
+		if d == nil {
+			continue
+		}
+		p.notePad(&s, u, d)
+		if station(d) {
 			continue
 		}
 		if d.Teleporter && d.Kind == protocol.DefStructure && u.Owner == p.id {
@@ -913,7 +925,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 	extractors := p.extractors()
 	factories := p.count(defs.BotFactory) + p.count(defs.VehicleFactory)
 	h := p.how()
-	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0)
+	wantAir := p.count(defs.AirFactory) < h.airfields(p) || p.opening && p.tries > 0 && p.count(defs.AirFactory) < openFields || p.count(defs.AirFactory) < 1 && (factories >= minFactories && extractors >= airAfter && p.tick >= h.noAir || p.enemyAir > 0)
 	wantNaval := p.count(defs.NavalFactory) < 1 && factories >= minFactories && extractors >= airAfter && p.tick >= h.noSea
 	floating := p.floating()
 	energyTight := p.wantEnergy()
@@ -932,6 +944,7 @@ func (p *Player) nextBuild(from mathx.Vec3, leash float64) (protocol.DefID, math
 		{defs.AirFactory, h.airEarly && wantAir, 0},
 		{defs.BotFactory, factories < h.rush && extractors >= rushExtractors, 0},
 		{defs.DefenseTurret, p.count(defs.DefenseTurret) < h.earlyTurrets(extractors), 0},
+		{defs.OrbitTurret, p.count(defs.OrbitTurret) < p.wantSkylances(), 0},
 		{launcher, noLauncher && p.wantAO(), 0},                        // counter enemy orbit first
 		{defs.AATurret, p.count(defs.AATurret) < p.wantAATurrets(), 0}, // enemy air seen
 		{defs.MetalStorage, factories >= maxFactories && p.nearCap() && p.count(defs.MetalStorage) < maxStorage, 0},
@@ -1499,6 +1512,7 @@ func (p *Player) attack(cmds []protocol.Command) []protocol.Command {
 	cmds = p.sail(cmds)
 	cmds = p.strike(cmds)
 	cmds = p.wing(cmds)
+	cmds = p.openSky(cmds) // skylance.go
 	cmds = p.escort(cmds)
 	cmds = p.heal(cmds)
 	p.pruneWaves()
@@ -2085,6 +2099,13 @@ func (p *Player) strike(cmds []protocol.Command) []protocol.Command {
 	}
 	for i, s := range sats {
 		t := targets[i]
+		if t.id == 0 && t.pos != (mathx.Vec3{}) { // skylance.go: something out of sight, or home
+			if s.orders == 0 && float64(s.pos.Norm().AngleTo(t.pos.Norm())*p.td.Radius) > reaimDist || s.orders > 0 && (s.aimID != 0 || dist(s.aim, t.pos) > reaimDist) {
+				s.order(roleStrike, t.pos, 0)
+				cmds = append(cmds, protocol.Command{Player: p.id, Kind: protocol.CmdAttackMove, Units: []protocol.EntityID{s.id}, Body: p.td.Body, Pos: t.pos})
+			}
+			continue
+		}
 		if t.id == 0 || t.id == p.enemyCmdr.id && !p.seeCmdr {
 			// The commander is out of sight (G7): fly to where it is
 			// believed to be (goal) instead of attacking it by ID.
@@ -2204,6 +2225,7 @@ func (p *Player) strikeTargets(sats []*soldier) []contact {
 		}
 		taken = append(taken, out[i].id)
 	}
+	p.stayClear(sats, out) // skylance.go
 	return out
 }
 

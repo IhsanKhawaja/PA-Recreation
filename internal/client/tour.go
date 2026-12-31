@@ -48,3 +48,22 @@ func (a *App) demoTour(frameNo int) {
 		a.pause.screen = menuPause
 	}
 }
+
+// demoAlert (Config.DemoAlert) moves the pointer to the newest alert and clicks it, for
+// recordings.
+func (a *App) demoAlert(frameNo int) {
+	const travel = 45 // frames
+	at := a.cfg.DemoAlert
+	if at == 0 || frameNo > at || len(a.alertBoxes) == 0 {
+		return
+	}
+	b := a.alertBoxes[len(a.alertBoxes)-1]
+	from := rl.NewVector2(float32(rl.GetScreenWidth())*0.55, float32(rl.GetScreenHeight())*0.6)
+	to := rl.NewVector2(float32(b.Min.X+0.6*(b.Max.X-b.Min.X)), float32((b.Min.Y+b.Max.Y)/2))
+	t := mathx.Clamp(1-float64(at-frameNo)/travel, 0, 1)
+	p := rl.Vector2Lerp(from, to, float32(t*t*(3-2*t)))
+	rl.SetMousePosition(int(p.X), int(p.Y))
+	if frameNo == at {
+		a.clickAlert(b.alert)
+	}
+}
