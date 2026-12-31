@@ -290,7 +290,7 @@ func TestSessions(t *testing.T) {
 		t.Skip("the game's port is taken here:", err)
 	}
 	defer host.leaveOnline()
-	guest.joinMatch("127.0.0.1")
+	guest.joinMatch("127.0.0.1", false)
 	defer guest.leaveOnline()
 	wait := func(what string, f func() bool) {
 		t.Helper()
@@ -445,7 +445,7 @@ func TestHostHandsOver(t *testing.T) {
 	}
 	for _, a := range as[1:] {
 		a.menu.push(mmOnline)
-		a.joinMatch("127.0.0.1")
+		a.joinMatch("127.0.0.1", false)
 		wait("a guest", func() bool { return a.net.net != nil && a.menu.top() == mmLobby })
 	}
 	wait("the guests' connection", func() bool { name, without := ann.net.host.Heir(); return name == "Bo" && without == nil })
@@ -454,7 +454,7 @@ func TestHostHandsOver(t *testing.T) {
 	}
 	mine := bo.menu.setup
 	ann.leaveOnline()
-	wait("Bo's lobby", func() bool { return bo.net.host != nil && cem.net.net.Lobby().Slots[0].Name == "Bo" })
+	wait("Bo's lobby", func() bool { return bo.net.host != nil && cem.net.net.Lobby().Slots[0].Name == "Bo" && cem.net.note != "" })
 	if st := bo.menu.setup; st.Teams != [MaxSlots]uint8{2, 1, 3} || st.Planets != 4 || bo.menu.top() != mmLobby || len(bo.menu.stack) != 2 {
 		t.Errorf("Bo's lobby has %+v, screens %v", st, bo.menu.stack)
 	}

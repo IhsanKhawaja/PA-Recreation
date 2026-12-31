@@ -93,7 +93,7 @@ func TestGuestFindsTheWayBack(t *testing.T) {
 		t.Skip("the game's port is taken here:", err)
 	}
 	defer ann.leaveOnline()
-	bo.joinMatch("127.0.0.1")
+	bo.joinMatch("127.0.0.1", false)
 	defer func() { bo.leaveOnline() }()
 	sims := map[*App]*fakeOnline{}
 	wait := func(what string, f func() bool) {
@@ -215,21 +215,21 @@ func TestWatchRow(t *testing.T) {
 	u.lobby = lu
 	l := &lu.now
 	l.Slots[0], l.Slots[1] = netplay.Slot{Kind: netplay.SlotPlayer, Name: "Ann", Member: 1}, netplay.Slot{Kind: netplay.SlotPlayer, Name: "Bo", Member: 2}
-	l.Watchers, l.Seats = []netplay.Watcher{{Name: "Cem", Member: 3}, {Name: "Dora", Member: 4}, {Name: strings.Repeat("W", netplay.MaxName), Member: 5}}, 4
-	for _, size := range [][2]int32{{1280, 800}, {1920, 1080}, {960, 600}} {
-		lay := u.layout(&st, size[0], size[1])
+	l.Watchers, l.Seats, l.Delay = []netplay.Watcher{{Name: "Cem", Member: 3}, {Name: "Dora", Member: 4}, {Name: strings.Repeat("W", netplay.MaxName), Member: 5}}, 4, 3600
+	for _, size := range [][2]int32{{1280, 800}, {1920, 1080}, {1280, 720}} {
+		u.layout(&st, size[0], size[1])
 		w := &lu.look
 		for _, host := range []bool{false, true} {
 			if l.You = 1; host {
 				l.You = 0
 			}
-			w.layout(l, lay, u.back.R, host)
+			w.layout(l, host)
 			for i, r := range w.names {
 				if host {
 					r = w.out[i].R
 				}
-				if r.X+r.W > u.back.R.X || !host && r.X < w.watch.R.X+w.watch.R.W || w.names[i].W < 12 {
-					t.Errorf("%v: watcher %d at %v, the button at %v", size, i, r, u.back.R)
+				if end := w.r.X + w.r.W; r.X+r.W > end || !host && r.X+r.W > w.watch.R.X || w.names[i].X < w.delay.R.X+w.delay.R.W || w.names[i].W < 12 {
+					t.Errorf("%v: watcher %d at %v, the row %v", size, i, r, w.r)
 				}
 			}
 		}

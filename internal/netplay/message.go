@@ -18,7 +18,7 @@ import (
 )
 
 // Version is the language two copies of the game speak. Both need the same.
-const Version = 46
+const Version = 47
 
 // MaxPlayers is how many can play in a match.
 const MaxPlayers = 8
@@ -70,7 +70,9 @@ const (
 	msgPast    // from the host: many turns, as they were
 	msgLooked  // to the host on this computer: there is no other one
 	msgMoved   // from the host: the match goes on with another one
-	msgBeaten  // to the same: the players whose armies are gone, a bit for each
+	msgBeaten  // to the same: the players whose armies are gone, a bit for each, and those with whom the match would be decided
+
+	msgLive // from the host to a watcher (watch.go): the match's last turn, and 1 once they get all of them
 )
 
 const (
@@ -97,6 +99,8 @@ type hello struct {
 
 	Key  []byte    `json:",omitempty"` // to know this player by when they come back
 	Back *comeback `json:",omitempty"` // they do
+
+	Watch bool `json:",omitempty"` // they only want to watch, also a match under way
 }
 
 // SlotKind is who a slot of the lobby is for.
@@ -131,6 +135,7 @@ type Lobby struct {
 
 	Watchers []Watcher `json:",omitempty"`
 	Seats    int       `json:",omitempty"` // for watchers, taken or not
+	Delay    int       `json:",omitempty"` // turns that these are behind the match
 }
 
 // Me is the receiver's member number, and whether they only watch.
@@ -170,6 +175,8 @@ type Start struct {
 	Players  []Player
 	You      protocol.PlayerID // 0 for a watcher
 	Watchers []Watcher         `json:",omitempty"`
+	Seats    int               `json:",omitempty"` // Lobby's
+	Delay    int               `json:",omitempty"` // the same
 }
 
 // Status is why the clock stands still, if it does.
@@ -188,6 +195,9 @@ type Left struct {
 	Why    string
 	Away   bool `json:",omitempty"` // their place is kept
 	Back   bool `json:",omitempty"` // they are there again
+	Watch  bool `json:",omitempty"` // they aren't gone, they have come to watch
+
+	Tick uint64 `json:",omitempty"` // for watchers: the turn it belongs to
 }
 
 // MaxText is the longest line of chat, in characters.
@@ -203,7 +213,8 @@ type Say struct {
 	Watch  bool              `json:",omitempty"` // it is from a watcher, and only other watchers hear it
 	Text   string            `json:",omitempty"`
 	Body   protocol.BodyID   `json:",omitempty"`
-	Pos    mathx.Vec3        `json:",omitzero"` // planet-local
+	Pos    mathx.Vec3        `json:",omitzero"`  // planet-local
+	Tick   uint64            `json:",omitempty"` // for watchers: the turn it belongs to
 }
 
 // tidy is s as it may be shown, and whether anything is left of it.

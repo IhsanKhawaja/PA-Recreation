@@ -231,8 +231,9 @@ the host's place with the same join code. To try it alone, open two copies of th
 start it again: it plays the match up to where the others are, which takes seconds. Your place is kept for ten minutes and your army stays where it is. The match waits for
 you for up to three minutes, unless one of the others presses **Play on now**. That works for the host as well, and when somebody else has become the host meanwhile.
 
-**Watching:** up to three can look on. In the lobby press **Watch instead**, or join a match whose places are all taken; the host can send you away again. Whoever watches sees the
-whole map and everybody's metal and energy (a click on a name in the list goes to that player), can't give orders or pause, and talks only with others who watch.
+**Watching:** up to three can look on. Type the match's join code under **Spectate a match** in Multiplayer, before the match or once it has begun, or press **Watch** in the lobby. Whoever watches sees the whole
+map and everybody's metal and energy (a click on a player's box goes to that player), can't give orders or pause, and talks only with others who watch. So that nobody can help a player, they are 3 minutes behind the match;
+the host can choose 1 or 5 minutes, no delay, or that nobody watches.
 
 ## Building it
 

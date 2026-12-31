@@ -1650,14 +1650,24 @@ and playing them again takes 0.3 to 1.3 ms a tick, so 17 minutes with eight play
   under the same code (`Status.Apart`); `connect.Options.Not` keeps it from finding itself. When two meet, the one with more players keeps the match, then the one with more turns, then the earlier one
   (`standing.over`); the other folds (`Host.fold`), and its players follow by the code. One that has lost several guests and waits doesn't take the first who comes back before it has looked.
 - **No host.** Who looks in vain for 20 s, 7 s more for each player before them, becomes a host itself (`Client.standIn`), so that there is one to find. If nobody comes in ten minutes that is the end, not a win. The same goes for a later host who is alone and hears from another one that its place is gone.
-- **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, not even to watch.
+- **Outsiders.** Somebody with the join code of a match under way can learn that it is under way, and which version it has. They can't get in, but to watch (below).
 - **What doesn't work:** with addresses only (no join codes), whoever joined by the first host's address can't find the next host. The same goes for a meeting point, which gives the next host a new code.
 - `back_test.go` plays it with pulled cables and crashes; `TestProcessesComeBack` and `TestHostSleeps` in `cmd/netbench` between processes, with join codes from a relay.
 
-### Watching (`client/watchers.go`)
+### Watching (`netplay/watch.go`, `client/watchers.go`)
 
-Up to three `Watchers` beside the eight slots, from the lobby only (or coming back). They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
+Up to three `Watchers` beside the eight slots. They get the turns like everybody and play the match on their own computer, without fog. The host takes no orders, pauses or claims from them,
 never waits for them, and passes what they write only to other watchers. They can't become the host; after a change they find the new one by the code. The view is the one for saved matches (`watching`), with everybody's income in the list of players.
+
+- **Behind the match.** A watcher sees everything, so the host holds the turns back (`Host.shown`): one goes to a watcher only when the match is `Delay` turns further, 3,600 (three minutes) by default. It isn't the
+  watcher's screen that waits, so a changed copy of the game sees no more. It is counted in turns: a pause brings nobody nearer. What is said and who has left carries its turn (`Say.Tick`, `Left.Tick`), goes out with it and shows with it.
+  `Seats` and `Delay` are in the lobby and in `Start`, so the next host does the same. The players' computers have all turns, as for the fog: one of them who cheats could pass them on.
+- **Coming later.** `hello.Watch` with the join code (or address) also works once the match has begun: `Host.seat` gives a place, and the turns since the start come as for somebody who comes back. The listener stays open for it, also in a match alone against
+  the computer. Whoever is there goes before a watcher who has lost the connection. The players read who watches.
+- **The end.** Once the match is decided (`Client.Beaten`) there is nothing left to tell, and the players leave. So the watchers get all the rest at once and `msgLive` says so; `Client.Waiting` gives it out turn by turn, at the
+  match's speed. When the last person leaves, or the one whose leaving decides it (`ends`), the host adds the surrender and five seconds more, for the watchers only (`Host.lastTurns`).
+- **The host decides** in the lobby: not allowed, no delay, 1, 3 or 5 minutes (`watchChoices`).
+- `watch_test.go` looks all the time that nobody has a turn too early, through pauses, broken connections and a new host; `TestProcessesWatchLate` in `cmd/netbench` does it between processes with the real simulation.
 
 ### Finding each other (`internal/meet`, `internal/connect`, `cmd/meetpoint`)
 

@@ -244,7 +244,7 @@ func (a *App) hostMatch() (err error) {
 	}
 	f.own(l)
 	cfg := a.joinConfig(f, a.settings.Online.Name)
-	h := netplay.NewHost(netplay.HostConfig{Check: cfg.Check, Settings: raw, Interval: cfg.Interval, Log: cfg.Log, Keep: cfg.Keep, Wait: cfg.Wait, Watchers: cfg.Watchers})
+	h := netplay.NewHost(netplay.HostConfig{Check: cfg.Check, Settings: raw, Interval: cfg.Interval, Log: cfg.Log, Keep: cfg.Keep, Wait: cfg.Wait, Watchers: netplay.MaxWatchers, Delay: netplay.WatchDelay})
 	cfg.Own = h
 	for i := 2; i < MaxSlots; i++ {
 		h.SetSlot(i, netplay.SlotClosed)
@@ -259,19 +259,20 @@ func (a *App) hostMatch() (err error) {
 	return nil
 }
 
-// joinMatch starts to join the match at where. onlineFrame takes the result.
-func (a *App) joinMatch(where string) {
+// joinMatch starts to join the match at where, with watch only to look on. onlineFrame takes the result.
+func (a *App) joinMatch(where string, watch bool) {
 	ctx, cancel := context.WithCancel(context.Background())
 	f := &finder{o: a.onlineOptions(), where: strings.TrimSpace(where)}
 	s := &session{where: f.where, joining: make(chan joined, 1), cancel: cancel, find: f}
-	name := a.settings.Online.Name
+	cfg := a.joinConfig(f, a.settings.Online.Name)
+	cfg.Watch = watch
 	go func() {
 		c, err := connect.Dial(ctx, f.o, where)
 		if err != nil {
 			s.joining <- joined{err: err}
 			return
 		}
-		n, err := netplay.JoinWith(c, a.joinConfig(f, name))
+		n, err := netplay.JoinWith(c, cfg)
 		s.joining <- joined{net: n, way: c.Way, err: err}
 	}()
 	a.net = s
@@ -317,6 +318,7 @@ func (a *App) takeHost() {
 	st.Slots, st.TeamCount = [MaxSlots]SlotKind{SlotYou, SlotAI}, max(st.TeamCount, 2)
 	s.mine, s.raw, s.setup, a.menu.setup = &mine, string(l.Settings), st, st
 	a.menu.pop() // the guest's lobby
+	a.menu.online.lobby.look.delay.Sel = watchChoice(&l)
 	a.openLobby()
 }
 
@@ -492,11 +494,14 @@ func (s *session) waitingFor() string {
 	if t, ok := s.net.Trouble(); ok {
 		return troubleLine(t)
 	}
+	w, watches := s.net.Watched()
 	switch st := s.net.Status(); {
 	case st.Paused != "":
 		return pausedBy(st.Paused) + " paused the match."
 	case len(st.Waiting) > 0:
 		return "Waiting for " + listed(st.Waiting) + "."
+	case watches && watchLine(w) != "":
+		return watchLine(w)
 	case s.stalled > 1.5 && !slices.ContainsFunc(st.Away, func(w netplay.Away) bool { return w.Wait > 0 }): // awayLines says more
 		return "Waiting for the host."
 	}
@@ -545,7 +550,7 @@ func (s *session) matchFrame(frame float64, over bool) {
 	}
 	s.news = keep
 	for _, l := range s.net.News() {
-		if !over && !l.Away && !l.Back {
+		if !over && !l.Away && !l.Back && !l.Watch {
 			s.left = l.Name
 		}
 		s.tell(newsLine{text: leftLine(l), left: newsTime})

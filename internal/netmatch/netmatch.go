@@ -28,7 +28,7 @@ type Game struct {
 
 	play ai.Sim // World, or World with the computer players
 	net  *netplay.Client
-	seen uint16 // the players that the host was told are beaten
+	seen [2]uint16 // what the host was told last: who is beaten, and who would leave a winner behind
 
 	last   []protocol.Command // the turn played by the last Step
 	played bool
@@ -99,7 +99,8 @@ func (g *Game) Step(cmds []protocol.Command) {
 }
 
 // tellBeaten tells the host whose commanders are gone: nobody has to wait for them
-// when their connections break.
+// when their connections break. And who would decide the match by leaving it: those who
+// watch it see it to its end then.
 func (g *Game) tellBeaten() {
 	out := uint16(0)
 	for i := range g.World.Players {
@@ -111,10 +112,31 @@ func (g *Game) tellBeaten() {
 	if over {
 		out |= 1
 	}
-	if out != g.seen {
-		g.seen = out
-		g.net.Beaten(out, over)
+	ends := uint16(0)
+	for i := range g.World.Players {
+		if p := &g.World.Players[i]; p.Alive && oneSide(g.World.Players, p.ID) {
+			ends |= 1 << p.ID
+		}
 	}
+	if now := [2]uint16{out, ends}; now != g.seen {
+		g.seen = now
+		g.net.Beaten(out, over, ends)
+	}
+}
+
+// oneSide reports whether at most one player or team is left without the player without.
+func oneSide(ps []sim.Player, without protocol.PlayerID) bool {
+	var first *sim.Player
+	for i := range ps {
+		switch p := &ps[i]; {
+		case !p.Alive || p.ID == without:
+		case first == nil:
+			first = p
+		case p.Team == 0 || p.Team != first.Team:
+			return false
+		}
+	}
+	return true
 }
 
 // LastTurn is what the last Step played, if it played one.

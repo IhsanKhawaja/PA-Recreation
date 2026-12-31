@@ -806,7 +806,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [ ] Follow-up (NET-4): a match between real homes, with the host leaving.
   - [x] **NET-5: coming back to a match, and watching one** 🔒👁 (network version 46). A broken connection, a crash or a computer that was asleep keeps its place for ten minutes; the match waits up to three. Up to three watchers from the lobby (docs/ARCHITECTURE.md, "Coming back", "Watching").
     - [ ] Follow-up (NET-5): the new host's address for those who joined by address, and the same code for a new host at a meeting point.
-    - [ ] Follow-up (NET-5): watching a match that has begun (Titans has it, for matches that aren't private); a switch in the lobby that allows no watchers; showing only what one player sees.
+    - [x] 🔒👁 **Spectate a match, some minutes behind** (network version 47): a place of its own in Multiplayer, also for matches that have begun; the host holds the turns back for 3 minutes, or as long as they choose, or lets nobody watch.
+      - [ ] Follow-up: showing only what one player sees; a list of matches to watch (it needs a server, or public notes about them).
     - [ ] Follow-up (NET-5): between real homes: a router that restarts, a laptop that sleeps.
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
   - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
