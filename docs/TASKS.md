@@ -993,6 +993,7 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [ ] Follow-up: cliffs and coasts still know no unit size: a titan's body hangs over a cliff's edge where the way is one cell wide.
   - [ ] Follow-up: all of an army that takes a street takes the same one, though the next one may be free.
 - **Found while working** (Ihsan, 2026-12-31, for the night: "do any changes needed / find tasks that can be done").
+  - [x] 👁 **The night's changes played together** (DEVLOG, 2026-12-31 18:00): the hint about pings names a key that works, menus fit a narrow window, arrows stay clear of the map for watchers.
   - [x] The panels of a match cost the processor a sixth of what they did (`client/panelbatch.go`), with the same picture.
     - [ ] Follow-up: time it on the Mac against 21a4e71 (`docs/measure/MEASURE.md`, "Cheaper panels").
   - [x] 👁 Every match begins in daylight, and night falls on the dark side between minutes 3 and 6 (`openingLight`, `client/sun.go`).
