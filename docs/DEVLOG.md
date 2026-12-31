@@ -2523,6 +2523,6 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Layout:** what lost text closed up: the main menu's entries, the Multiplayer page, the solar system's map (the computers' choice of planet is in its corner now), the settings (700 instead of 880 wide), the landing's banner, the end's panel, the selection's boxes, the list of lessons and the offer for new players.
 - **Titans:** its menus, lobby and settings have labels only; keys are in Settings and in tooltips.
 - **For new players:** the hint "Your first match? Easy builds slowly ..." is gone; the setup still begins with an Easy opponent for them. The lessons and Settings > Controls are where the keys are now.
-- **Screenshots:** new `-demo-menu` screens `tutorial`, `saves`, `main-new` and `lesson`.
+- **Screenshots:** `docs/screenshots/less-text-menus.jpg`, `-match`, `-settings`, `-war`; new `-demo-menu` screens `tutorial`, `saves`, `main-new` and `lesson`. Looked at in windows of 1280x800 and 1024x700.
 - **What went wrong:** in a window 720 high the lobby's map would have been under its own button; it stays away there, as before.
 - **How I steered / corrected the agent:** Ihsan: "UI overhaul, reduce the amount of descriptive text in general, things like the host has this for join code is unnecessary and adds bloat to the screen."
