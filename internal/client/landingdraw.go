@@ -119,6 +119,7 @@ func (a *App) drawLanding(alpha float64) {
 // drawLandingBanner draws what to do, the time left and, beside the cursor,
 // why a spot won't do (2D pass).
 func (a *App) drawLandingBanner() {
+	a.banner = screenRect{}
 	z, ok := landingZoneOf(a.curr.Landing, localPlayer)
 	if !ok {
 		return
@@ -130,6 +131,7 @@ func (a *App) drawLandingBanner() {
 	bw, bh := tw+cw+4*pad+16, int32(size+small+2*pad+8)
 	x, y := (int32(winW())-bw)/2, int32(px(78)+10)
 	box := boxAt(float64(x), float64(y), float64(bw), float64(bh))
+	a.banner = box.scaled(zoom)
 	visorPane(box, rl.White)
 	visorBar(boxAt(box.Min.X+12, box.Min.Y+18, 5, float64(bh-36)), teamColors[int(localPlayer)%len(teamColors)])
 	faceText(faceBold, title, x+pad+10, y+pad-2, size, rl.White)

@@ -659,8 +659,8 @@ func (a *App) drawSelectionOverlay() {
 	if r, ok := a.input.dragRect(mouse); ok {
 		x, y := int32(r.Min.X), int32(r.Min.Y)
 		w, h := int32(r.Max.X-r.Min.X), int32(r.Max.Y-r.Min.Y)
-		rl.DrawRectangle(x, y, w, h, rl.NewColor(120, 255, 140, 40))
-		rl.DrawRectangleLines(x, y, w, h, selectColor)
+		fillBox(x, y, w, h, rl.NewColor(120, 255, 140, 40))
+		strokeBox(x, y, w, h, selectColor)
 	}
 	// The selection count lives in the U4 selection panel; only the
 	// transfer hint is drawn top left.

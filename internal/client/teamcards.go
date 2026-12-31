@@ -624,8 +624,8 @@ func (a *App) drawTeams(u *setupUI, st *GameSetup, l *netplay.Lobby, change bool
 	}
 	if i := c.held - 1; i >= 0 {
 		r := wRect{c.heat.x - 12, c.heat.y - 12, 24, 24}
-		rl.DrawRectangleRec(r.rl(), teamColors[c.seatID(i)])
-		rl.DrawRectangleLinesEx(r.rl(), 2, rl.White)
+		fillRect(r.rl(), teamColors[c.seatID(i)])
+		strokeRect(r.rl(), 2, rl.White)
 	}
 }
 
@@ -637,9 +637,9 @@ func (a *App) drawSeat(u *setupUI, st *GameSetup, l *netplay.Lobby, i int, chang
 	at := wRect{r.X + 6, r.Y + 9, 18, 18}
 	id := c.seatID(i)
 	if id > 0 {
-		rl.DrawRectangleRec(at.rl(), teamColors[id])
+		fillRect(at.rl(), teamColors[id])
 	} else {
-		rl.DrawRectangleLinesEx(at.rl(), 1.5, rl.Fade(lightDim, 0.6))
+		strokeRect(at.rl(), 1.5, rl.Fade(lightDim, 0.6))
 	}
 	x := int32(c.levels[i].R.X)
 	end := int32(c.styles[i].R.X + c.styles[i].R.W) // where the signs begin
@@ -698,7 +698,7 @@ func (a *App) drawSeat(u *setupUI, st *GameSetup, l *netplay.Lobby, i int, chang
 		col := lightText
 		if i == l.You {
 			col = rl.White
-			rl.DrawRectangleLinesEx(wRect{at.X - 3, at.Y - 3, at.W + 6, at.H + 6}.rl(), 2, rl.White)
+			strokeRect(wRect{at.X - 3, at.Y - 3, at.W + 6, at.H + 6}.rl(), 2, rl.White)
 		}
 		name(sl.Name, col)
 	}

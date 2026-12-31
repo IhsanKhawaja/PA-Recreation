@@ -277,8 +277,8 @@ func (a *App) drawCursor() {
 	}
 	m := rl.GetMousePosition()
 	at := func(x, y float32) rl.Vector2 { return rl.Vector2{X: m.X + x, Y: m.Y + y} }
-	rl.DrawTriangle(at(-2, -4), at(-2, 23), at(18, 15), rl.Black)
-	rl.DrawTriangle(at(0, 0), at(0, 18), at(13, 13), rl.White)
+	fillTriangle(at(-2, -4), at(-2, 23), at(18, 15), rl.Black)
+	fillTriangle(at(0, 0), at(0, 18), at(13, 13), rl.White)
 }
 
 // LookFrame is the frame staged look scenes are laid out in: up, and the way

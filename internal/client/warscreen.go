@@ -361,7 +361,7 @@ func (a *App) drawChain(k float32) {
 		if i > won || i == won && !next {
 			tint = rl.NewColor(120, 140, 142, 150)
 		}
-		rl.DrawTextureV(t, rl.NewVector2(float32(math.Round(float64(c.X)-float64(t.Width)/2)), float32(math.Round(float64(c.Y)-float64(t.Height)/2))), tint)
+		drawScaled(t, rl.NewVector2(float32(math.Round(float64(c.X)-float64(t.Width)/2)), float32(math.Round(float64(c.Y)-float64(t.Height)/2))), 1, tint)
 		if i == u.show && w.progress.Choosing() < 0 || hot {
 			softRing(c, r+7*k, 2, rl.Fade(rl.White, 0.9))
 		} else {
@@ -369,7 +369,7 @@ func (a *App) drawChain(k float32) {
 		}
 		if i < won {
 			b := rl.NewVector2(c.X+r*0.8, c.Y-r*0.8)
-			rl.DrawCircleV(b, 13*k, rl.NewColor(3, 30, 34, 235))
+			fillCircle(b, 13*k, rl.NewColor(3, 30, 34, 235))
 			drawTick(b, 11*k, lightCol)
 		}
 		col := lightDim
@@ -529,7 +529,7 @@ func (a *App) drawSpoils(r wRect, k float32) {
 	size := max(int32(22*k), 13)
 	for _, id := range picks {
 		up, _ := war.UpgradeOf(id)
-		rl.DrawCircleV(rl.NewVector2(c.x+5*k, c.y+float32(size)*0.55), 3.5*k, lightCol)
+		fillCircle(rl.NewVector2(c.x+5*k, c.y+float32(size)*0.55), 3.5*k, lightCol)
 		faceText(faceBody, up.Name, int32(c.x+18*k), int32(c.y), size, lightText)
 		x := int32(c.x+18*k) + faceWidth(faceBody, up.Name, size) + int32(12*k)
 		note := fitFace(faceBody, shortText[id], size, int32(c.x+c.w)-x)

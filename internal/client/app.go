@@ -265,6 +265,7 @@ type App struct {
 	demoNext   time.Time     // demoonline.go
 	idle       idleNote      // the line about builders and factories without work (hudraw.go)
 	alertBoxes []alertBox    // the banners on screen, to click on (alertsdraw.go)
+	banner     screenRect    // the landing's, or the bar of a match being watched, last frame
 	audio      audio         // AU1 sound (audio.go)
 	settings   Settings      // player preferences (settings.go)
 	keys       ActionMap     // keyboard bindings, from settings.Keys (actionmap.go)
@@ -974,6 +975,7 @@ func (a *App) draw(alpha float64) {
 	}
 
 	a.drawTrips(alpha)        // tripsdraw.go: what flies between the planets
+	panels2D.begin()          // panelbatch.go
 	a.drawInfo()              // hudraw.go
 	a.drawPlayers()           // playerlist.go
 	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
@@ -997,12 +999,13 @@ func (a *App) draw(alpha float64) {
 	if a.graphsUp() {
 		zoomed(a.drawGraphs) // graphsdraw.go
 	}
-	a.drawReturnToMenu()    // mainmenu.go (G11)
-	a.drawLessonPanel()     // tutorialdraw.go
-	a.drawWarPanel()        // warhud.go
-	zoomed(a.drawOnline)    // onlinehud.go
-	zoomed(a.drawReplay)    // playagain.go
-	a.drawTempo()           // tempo.go
+	a.drawReturnToMenu() // mainmenu.go (G11)
+	a.drawLessonPanel()  // tutorialdraw.go
+	a.drawWarPanel()     // warhud.go
+	zoomed(a.drawOnline) // onlinehud.go
+	zoomed(a.drawReplay) // playagain.go
+	a.drawTempo()        // tempo.go
+	panels2D.end()
 	zoomed(a.drawPauseMenu) // pausemenudraw.go: on top of everything
 	a.drawCursor()
 	a.touchSounds() // uisound.go

@@ -54,7 +54,7 @@ func (s *stratIcons) draw(def protocol.DefID, cx, cy, size float32, tint rl.Colo
 	dst := rl.NewRectangle(cx-size/2, cy-size/2, size, size)
 	for k, col := range [2]rl.Color{tint, {R: 255, G: 255, B: 255, A: tint.A}} {
 		src := rl.NewRectangle(float32((2*i+k)*stratCell), 0, stratCell, -stratCell) // render textures are upside down
-		rl.DrawTexturePro(s.rt.Texture, src, dst, rl.Vector2{}, 0, col)
+		drawPicture(s.rt.Texture, src, dst, col)
 	}
 	return true
 }
@@ -77,7 +77,7 @@ func (a *App) drawTileIcon(def protocol.DefID, r screenRect) bool {
 	}
 	src := rl.NewRectangle(0, 0, float32(tex.Width), -float32(tex.Height)) // render textures are upside down
 	dst := rl.NewRectangle(float32(r.Min.X), float32(r.Min.Y), float32(r.Max.X-r.Min.X), float32(r.Max.Y-r.Min.Y))
-	rl.DrawTexturePro(tex, src, dst, rl.Vector2{}, 0, rl.White)
+	drawPicture(tex, src, dst, rl.White)
 	return true
 }
 

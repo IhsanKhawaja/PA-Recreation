@@ -28,12 +28,7 @@ func (a *App) drawBodyMarkers(alpha float64) {
 		return screenPt{float64(s.X), float64(s.Y)}
 	}
 	w, h := float64(rl.GetScreenWidth()), hudBottom() // keep clear of the help line
-	taken := append(a.input.panels(), resourceBarRects(w)...)
-	for _, b := range a.alertBoxes { // where last frame's banners are
-		taken = append(taken, b.screenRect)
-	}
-	taken = append(taken, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
-	taken = append(taken, a.players.box)
+	taken := a.covered(w)
 	type away struct {
 		b   protocol.BodyState
 		pos mathx.Vec3
@@ -65,10 +60,26 @@ func (a *App) drawBodyMarkers(alpha float64) {
 			return rl.NewVector2(float32(pt.X+d.X*along-d.Y*across), float32(pt.Y+d.Y*along+d.X*across))
 		}
 		tip, l, r := at(14, 0), at(-6, 9), at(-6, -9)
-		rl.DrawTriangle(tip, l, r, bodyMarkerCol) // one winding is culled; draw both
-		rl.DrawTriangle(tip, r, l, bodyMarkerCol)
+		fillTriangle(tip, l, r, bodyMarkerCol) // one winding is culled; draw both
+		fillTriangle(tip, r, l, bodyMarkerCol)
 		shadowText(faceBody, text, int32(label.Min.X), int32(label.Min.Y), size, bodyMarkerCol)
 	}
+}
+
+// covered is where a marker at the edge of a screen w wide would lie under something: the
+// panels, the gauges, the lists at the left and whatever else is over the match.
+func (a *App) covered(w float64) []screenRect {
+	out := append(a.input.panels(), a.input.solid...)
+	out = append(out, resourceBarArea(w), a.tempo.bar, a.banner)
+	out = append(out, screenRect{Max: screenPt{px(18) + 17*float64(lineSize(15)), infoLine(3)}}) // the lines at the top left (drawInfo)
+	if a.players.shown {
+		r := a.players.box
+		out = append(out, screenRect{Min: r.Min, Max: screenPt{r.Max.X + px(24), r.Max.Y + px(24)}}) // its shade reaches farther
+	}
+	for _, b := range a.alertBoxes { // where last frame's banners are
+		out = append(out, b.screenRect)
+	}
+	return out
 }
 
 // cursorText is a line of text beside the cursor, for what a click does there.
