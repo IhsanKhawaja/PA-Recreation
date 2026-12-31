@@ -72,6 +72,8 @@ const (
 	// zoomTurn is how far zooming in turns the planet at most, radians a notch: what is
 	// at its rim comes in a little later than it should instead of whipping around.
 	zoomTurn = 0.3
+	// zoomNear: while the height halves, the way to that spot shrinks by a sixth at least.
+	zoomNear = 0.25
 	// grabFlat is the least steepness that sideways speeds are divided by when
 	// the cursor drags the sky.
 	grabFlat = 0.25
@@ -166,7 +168,7 @@ func (c *OrbitCamera) lensOver(lift, w, h float64) lens {
 // zoomIn brings c wheel notches closer with the cursor at p, and what was under the
 // cursor when that began stays under it. While the view tilts on the way down, that
 // alone would take the camera away again from what is above the middle, so it also
-// gets nearer to the spot by at least the root of what it loses in height. Beside
+// gets nearer to the spot by some of what it loses in height (zoomNear). Beside
 // the planet there is nothing to hold, and it goes straight down, as in Titans.
 func (g *planetGrab) zoomIn(c *OrbitCamera, wheel float64, p screenPt, w, h float64, lift func() float64, pick func(eye, dir mathx.Vec3) (mathx.Vec3, bool)) {
 	if !g.on {
@@ -182,7 +184,7 @@ func (g *planetGrab) zoomIn(c *OrbitCamera, wheel float64, p screenPt, w, h floa
 		return
 	}
 	far := mvec(c.Dir).AngleTo(g.at)
-	most := far * math.Sqrt(low/high)
+	most := far * math.Pow(low/high, zoomNear)
 	g.lift = lift()
 	by := far - most
 	try := *c

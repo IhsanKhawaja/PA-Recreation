@@ -1445,7 +1445,7 @@ out for any frame rate, and Settings > General > Camera glide stretches it or, a
 A notch is 17% of the height, in and out, over a planet and between them (`zoomNotch`). `wheelSense` makes notches of what macOS sends: a mouse wheel's lines are sped up
 by the system (a tenth for a slow notch, ten for a quick one), a trackpad sends pixels, and raylib passes both on as one number.
 Zooming in keeps the ground that was under the mouse when the wheel began to turn there (`planetGrab.zoomIn`). While the view tilts near the ground, that alone would
-back the camera away from what is above the middle, so it also has to get nearer by the root of the height it loses, and there the spot sinks a little on the screen.
+back the camera away from what is above the middle, so it also has to get nearer by some of the height it loses (`zoomNear`), and there the spot sinks a little on the screen.
 The tilt is cubic: 4.5 degrees far out, 85 at the closest, most of it near the ground.
 An alert on the planet in view is flown to (`camFlight`, under half a second, as Titans does for its battles); every other jump is a cut, and taking the camera during a flight lands it at once.
 Zooming out, and in beside the planet, stays over the middle, as in PA. There is no limit at the poles (Ihsan wants none; F1 and camera spots are the way back).
