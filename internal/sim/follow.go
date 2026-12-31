@@ -178,7 +178,7 @@ func (w *World) updateFollow() {
 		hi := lo
 		r := 0.0
 		for hi < len(fs) && fs[hi].t == fs[lo].t {
-			r = math.Max(r, fs[hi].u.Def.Radius)
+			r = math.Max(r, fs[hi].u.Def.Room())
 			hi++
 		}
 		for k := lo; k < hi; k++ {
