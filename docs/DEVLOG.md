@@ -2585,3 +2585,13 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it plays for a person, on a Mac, and between two homes.
 - **Pictures:** `docs/screenshots/drop-countdown.jpg`, `drop-pod.jpg` (`-landing -demo-players 6 -teams 111222 -planets 3 -seed 5 -demo-land-at 3`), `drop-planets.jpg` (with `-planets 6 -starts all`)
 - **How I steered / corrected the agent:** Ihsan, after a night of playing with others: "Add a commander drop sequence like in Pat so people have a chance to see where their team is landing. Add a quick count down after all players select a drop spot. [...] Everybody tends to spawn really close together. If possible have it so only teams spawn nearby and enemies spawn far". On the clip and the pictures: "Merge the drop".
+
+## 2026-12-31 15:30 — The camera measured in Titans
+- **Session/branch:** client/camera-like-titans (cloud thread)
+- **What was there:** the camera of this morning, with angles and speeds of my own choice.
+- **How it was measured:** Ihsan recorded nine minutes of Titans, and a streamed match filled in what a low-quality recording doesn't show. From pictures at rest: the planet's edge gives height and lean. From pictures in a row: the wheel's step, how it eases, how far the ground goes with a drag. The settings and which jumps fly come from Titans' own UI files, which are public.
+- **The big difference** was the lean. Ours began at about 680 units up and reached 85 degrees, nearly the horizon. Titans looks straight down until 400 units up, leans 10 degrees at 260 and 24 at 136, and never shows the horizon. It goes by the height alone: the same on a planet of 450 units and one of 733.
+- **What else changed:** a notch is 15% of the height instead of 17; wheel and drag share one lag of 55 ms; the drag takes the ground 1.3 times as far as the mouse, instead of holding a spot; zooming out into the system no longer waits for a blend; only fights are flown to; a group's number twice follows the group; Ctrl or Command with the arrows instead of Alt; and Titans' own settings (mouse pan speed, key pan speed, zoom speed, friction) instead of a slider of mine.
+- **What went wrong:** my first round guessed where I could have looked. YouTube plays nothing in my browser, so the footage is one stream and one recording.
+- **Not known:** arrow speed, a flick, the closest zoom and the flight to an alert in Titans; and all of it on a real Mac with a trackpad. Pinching still does nothing.
+- **How I steered / corrected the agent:** Ihsan, after playing the first round: "mimic the camera with how it looks and functions exactly like PAT. i cant say it felt the same as PAT."

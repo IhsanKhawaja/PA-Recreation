@@ -72,3 +72,29 @@ delete the row. Agents: add a row whenever you guess a number.
 | How long a match waits for a player whose connection broke | 3 minutes in all for one player, unless somebody presses Play on; the place is kept for 10 | Titans: 180 seconds in ranked matches, then they lose; elsewhere the army blew up after 10 minutes. Orbitfall has one kind of match, so it has both | https://steamcommunity.com/app/233250/discussions/0/624076027467650413 , https://planetaryannihilation.com/category/news/page/4 |
 | How many can watch a match | 3, in the lobby or later; players don't hear them | Titans' public servers allow 3, and its watchers have a chat of their own unless the host changes that. There one can also begin to watch in the middle | https://wiki.palobby.com/wiki/Planetary_Annihilation_Custom_/_Dedicated_/_LAN_/_Local_Servers |
 | How far behind the match watchers are | 3 minutes; the host can choose none, 1 or 5 | Nothing found that Titans has a delay. League of Legends has 3 minutes, players of Age of Empires II name the same, Beyond All Reason asks its tournament casters for 2 | https://wiki.leagueoflegends.com/en-us/Spectator_Mode |
+
+## The camera (2026-12-31)
+
+What Titans' camera does, from its own UI files (read), from footage (measured) or mine (a guess).
+Footage: Ihsan's recording (a planet of 450 units) and a streamed match with the settings of whoever played it
+(a planet of 733, https://www.twitch.tv/videos/2969973480). A short recording of Titans can settle the guesses.
+
+| What | Ours | How sure | From |
+|---|---|---|---|
+| Field of view | 45 degrees up and down | measured, within 3 | Stream 30:14 to 30:57: 46, 46 and 48 from three sets of points |
+| Where the lean begins | 400 units over the ground, on every planet | measured on both planets | Ihsan 0:41 to 9:21 in 32 pictures, stream 30:50 to 30:57 |
+| The lean | 43 degrees x (1 - height / 400)^1.3: 6 at 300, 10 at 260, 25 at 136, 32 at 80 | measured from 80 up, within 2 to 4; below that a guess | same |
+| A notch of the wheel | height x 1.15 | measured; which settings the player had isn't known | Stream 10:47, 30:50 |
+| Lag of wheel and drag | two thirds done every 55 ms | measured | Stream 10:47, 47:31 |
+| Zooming in | the ground under the mouse stays; out: the middle | measured; "under the cursor location" in the tutorial's text | Stream 47:31, pa-ui `gw_tutorial_star1.js` |
+| Middle-drag | the ground goes 1.3 times as far as the mouse | measured in three drags: 1.2, 1.3, 1.3 | Stream 10:45, 47:31, 47:36 |
+| Friction | 0 to 50, 25 at first; at 50 it stops dead | read | pa-ui `settings.js`; a developer: https://forums.planetaryannihilation.com/goto/post?id=835915 |
+| ... and how long a flick spins on | at 25 as long as the lag, at 3 about a second | guess; no flick seen | |
+| Arrow keys | 1.2 heights a second, at most 1.6 radians | guess; not seen | |
+| Closest zoom | 0.12 of the planet's radius over the ground | guess; nobody went closer than 80 units on 733 | Stream 30:56 |
+| Planet to solar system | one zoom, without a turn or a cut | seen | Ihsan 0:33 |
+| Alerts | a fight on the planet in view: a flight; anything else: a cut | read; the flight's half a second is a guess | pa-ui `live_game.js` |
+| A group's number twice | the camera goes there and along | read | pa-ui `live_game_control_group_bar.js` |
+| Turning and zooming by key | Ctrl + arrows | players say so; Command as well is ours, for Macs | https://forums.planetaryannihilation.com/posts/837060 |
+| Height after an alert or a jump | as before | Ihsan's rule; Titans goes to a height of its own | |
+| Poles | free | Ihsan's rule; Titans has a lock, off at first | |
