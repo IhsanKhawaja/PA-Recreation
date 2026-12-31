@@ -27,6 +27,7 @@ type helpState struct {
 	deletable bool      // the selection has own structures
 	alerts    bool      // there have been alerts
 	turned    bool      // north is not up
+	ping      bool      // there are people on the team
 }
 
 // helpText is the line for s, with the player's key names.
@@ -95,7 +96,9 @@ func helpText(s helpState, keys ActionMap) string {
 		add(k(ActMenu), "deselect")
 	default:
 		add("click or drag", "select")
-		if s.alerts { // the line is full
+		if s.ping {
+			add(k(ActPing), "ping")
+		} else if s.alerts { // the line is full
 			add(k(ActLastAlert), "last alert")
 		} else {
 			add("double-click", "all of that type")
@@ -144,6 +147,7 @@ func (a *App) helpState() helpState {
 		kinds:     len(in.selGroups) > 1,
 		alerts:    len(a.alerts.past) > 0,
 		turned:    a.turned(),
+		ping:      a.canPing(),
 		deletable: len(deletableStructures(in.sel, units, cat, localPlayer)) > 0,
 	}
 }

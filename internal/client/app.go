@@ -251,7 +251,9 @@ type App struct {
 	pulses     []clickPulse  // where the orders just given landed (clickpulse.go)
 	rec        *recording    // the match as it is noted, nil if it is not (saves.go)
 	replay     *replaySim    // the saved match being watched (playagain.go)
-	points     []pointed     // places allies show (chat.go)
+	points     []pointed     // places allies show (ping.go)
+	ping       pingState     // the own next one
+	players    playerList    // who plays, at the top left (playerlist.go)
 	tipSpot    tipPlace      // tooltipdraw.go
 	demoNext   time.Time     // demoonline.go
 	idle       idleNote      // the line about builders and factories without work (hudraw.go)
@@ -592,9 +594,12 @@ func (a *App) Run() {
 		} else {
 			n := len(a.pending)
 			a.tempoInput()
-			a.mapInput()                           // minimapdraw.go
-			if !a.lessonInput() && !a.warInput() { // tutorialrun.go: a click on its panel is no order
-				a.handleInput(alpha)
+			a.layoutPlayers()
+			if !a.playersInput() && !a.pingInput() { // playerlist.go, ping.go
+				a.mapInput()                           // minimapdraw.go
+				if !a.lessonInput() && !a.warInput() { // tutorialrun.go: a click on its panel is no order
+					a.handleInput(alpha)
+				}
 			}
 			a.lessonFrame(frame, a.pending[n:])
 			if len(a.pending) > n {
@@ -955,6 +960,7 @@ func (a *App) draw(alpha float64) {
 
 	a.drawTrips(alpha)        // tripsdraw.go: what flies between the planets
 	a.drawInfo()              // hudraw.go
+	a.drawPlayers()           // playerlist.go
 	a.drawBodyMarkers(alpha)  // bodymarkerdraw.go: arrows to off-screen bodies
 	a.drawLandingTimes(alpha) // nuke.go
 	a.drawSelectionOverlay()
@@ -962,6 +968,7 @@ func (a *App) draw(alpha float64) {
 	a.drawArrival()             // hudraw.go: the menu's light fades
 	zoomed(a.drawDeleteDialog)  // deletedialog.go
 	a.drawAlerts()              // alertsdraw.go (AL1)
+	a.drawPoints(alpha)         // ping.go
 	a.drawBreakLines()          // planetbreak.go
 	a.drawMarkNote()            // bookmarks.go
 	zoomed(a.drawLandingBanner) // landingdraw.go (G12)

@@ -770,7 +770,8 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
   - [x] **NET-3: Multiplayer on the main menu.** Create and join, a lobby with the setup screen's choices (premade and designed systems included), and the match itself: own fog of war, pausing for all, who left, losing the connection.
     - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
     - [x] Follow-up (NET-3): chat, and showing allies a place.
-    - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
+    - [x] 👁 Follow-up (NET-3): pings as in Titans (G or the pin over the map, then a click), and a list of who plays at the top left (Ihsan, 2026-12-31).
+    - [ ] Follow-up (NET-3): chat in the lobby; shared armies; alliances made during a match, as in Titans' free-for-all.
   - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
     - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: an income per player, shared armies, picking one's color, sudden death.
     - [ ] Follow-up (MN-5): everybody starts on the first planet. Titans spreads large matches over several.
