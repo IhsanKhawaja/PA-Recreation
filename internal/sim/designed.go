@@ -109,7 +109,7 @@ const gasFreq = 32
 
 // designedMoon is body id from m, with cells as large as everywhere. Where it
 // begins on its orbit comes from its seed, as the terrain does.
-func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
+func designedMoon(m planetspec.Moon, cfg Config, id protocol.BodyID) *Body {
 	m = m.FitMoon()
 	rng := rand.New(rand.NewPCG(m.Seed^moonSeedSalt, m.Seed*moonSeedSalt2+1))
 	p := planet.Params{
@@ -118,7 +118,7 @@ func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
 		WaterFraction: m.Water,
 		MetalSpots:    m.Metal,
 		Relief:        m.Relief,
-		Cliffs:        cliffs,
+		Cliffs:        cfg.Cliffs,
 		Kind:          m.Kind,
 		Shape:         shapeOf(m.Knobs),
 		Stamps:        m.Stamps.All(),
@@ -127,6 +127,7 @@ func designedMoon(m planetspec.Moon, cliffs bool, id protocol.BodyID) *Body {
 		p.Freq = gasFreq
 	}
 	t := planet.Generate(rng, p)
+	fillStarts(t, &m, cfg) // startplanets.go
 	b := &Body{
 		ID:      id,
 		Radius:  m.Radius,
@@ -209,14 +210,7 @@ func Preview(cfg Config) (protocol.TerrainData, error) {
 // answer is for this seed and this number of players: near the most water a
 // planet can have, one seed can find starts where another doesn't.
 func (w *World) CheckHome() error {
-	pl := w.Bodies[0].Terrain
-	var starts []int32
-	for _, s := range w.starts {
-		if s != (mathx.Vec3{}) {
-			starts = append(starts, pl.CellAt(s))
-		}
-	}
-	return checkHome(w.cfg, pl, starts)
+	return checkHome(w.cfg, w.Bodies[0].Terrain, w.firstCells)
 }
 
 // What CheckHome asks for. A smaller planet or less metal fails these before

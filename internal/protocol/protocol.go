@@ -265,7 +265,7 @@ type HistoryPoint struct {
 type LandingState struct {
 	On        bool
 	TicksLeft int           // until everybody lands, chosen or not
-	Zones     []LandingZone // the Viewer's own; one per player, by player ID, for Viewer 0
+	Zones     []LandingZone // the Viewer's own, one for each planet it can start on, the first planet's first; for Viewer 0 everybody's, by player ID
 }
 
 // LandingZone is where one player may land. A Viewer gets only its own: where
@@ -276,8 +276,8 @@ type LandingZone struct {
 	Center mathx.Vec3 // planet-local
 	Radius float64    // over the ground, world units
 	Cells  []int32    // the cells a commander can land on, ascending; shared between snapshots: never write to it
-	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it gets without choosing
-	Chosen bool
+	Spot   mathx.Vec3 // planet-local: the chosen spot, or the one it is offered. Without choosing it lands on that of its first zone
+	Chosen bool       // at most one of a player's
 }
 
 // WreckState is what is left of a destroyed unit or structure (R6). It has no

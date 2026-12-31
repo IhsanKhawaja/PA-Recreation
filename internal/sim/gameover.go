@@ -113,11 +113,7 @@ func (w *World) surrender(player protocol.PlayerID) {
 		}
 		if w.landing.on {
 			p.quit = true
-			for j := range w.landing.zones {
-				if z := &w.landing.zones[j]; z.player == player {
-					z.chosen = true
-				}
-			}
+			w.landing.zoneOf(player).chosen = true
 			continue
 		}
 		if u := w.Unit(p.Commander); u != nil {

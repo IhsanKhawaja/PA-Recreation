@@ -37,6 +37,7 @@ func onlineConfig(st client.GameSetup) sim.Config {
 	useSystem(&cfg, st.System())
 	cfg.StartMetal = client.StartMetals()[st.Metal].Amount
 	cfg.Bounty, cfg.SuddenDeath, cfg.Sandbox = st.RuleValues()
+	cfg.Land = st.Land
 	return cfg
 }
 
@@ -84,23 +85,24 @@ func matchAgain(st client.GameSetup, players []netplay.Player, useAI, sun bool) 
 // autoplay is the computer giving this player's orders. They go to the host
 // like a person's.
 type autoplay struct {
-	me   *ai.Player
-	said bool
+	me      *ai.Player
+	terrain []protocol.TerrainData
+	landed  bool
+	said    bool
 }
 
 func (p *autoplay) orders(s protocol.Snapshot, w *sim.World) []protocol.Command {
 	if !s.Landing.On {
-		if s.Tick < sim.TickRate*60 { // known once everybody has landed
-			p.me.SetStarts(w.StartPositions())
+		if !p.landed { // known once everybody has
+			p.landed = true
+			p.me.Landed(w.StartPositions(), w.StartBodies(), p.terrain)
 		}
 		return p.me.Think(s)
 	}
-	for _, z := range s.Landing.Zones {
-		if z.Player == p.me.ID() && !z.Chosen && s.Tick > 4*sim.TickRate {
-			return []protocol.Command{{Kind: protocol.CmdLand, Body: z.Body, Pos: z.Spot}}
-		}
+	if s.Tick <= 4*sim.TickRate {
+		return nil
 	}
-	return nil
+	return p.me.Land(s.Landing)
 }
 
 func (g onlineGame) Step(cmds []protocol.Command) {
@@ -144,10 +146,7 @@ func setupOnline(cfg *client.Config) {
 		m := netmatch.New(c, begin, withSlots(onlineConfig(st), st, begin.Players), nil)
 		g := onlineGame{fogView{m, m, m.You, new(bool), m.World.CatalogFor(m.You)}, m, nil}
 		if *onlineAuto && m.You != 0 {
-			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0])}
-			for _, td := range m.Terrain[1:] {
-				g.auto.me.AddTerrain(td)
-			}
+			g.auto = &autoplay{me: ai.New(m.You, m.Terrain[0]), terrain: m.Terrain}
 		}
 		return g, m.Terrain
 	}

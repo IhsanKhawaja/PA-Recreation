@@ -41,12 +41,13 @@ func withBeginners(game ai.Sim, w *sim.World, list []protocol.PlayerID) ai.Sim {
 		out := make([]uint64, len(w.Players))
 		out[id-1] = beginnerOut
 		p := ai.New(id, home).Playing(nil, out)
-		p.SetStarts(w.StartPositions())
+		var terrain []protocol.TerrainData
 		for _, o := range w.Bodies {
 			if td, ok := w.Terrain(o.ID); ok {
-				p.AddTerrain(td)
+				terrain = append(terrain, td)
 			}
 		}
+		p.Landed(w.StartPositions(), w.StartBodies(), terrain)
 		b.ps = append(b.ps, p)
 	}
 	return b

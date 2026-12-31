@@ -57,22 +57,11 @@ const (
 // the lower index). With more players, those of a team (teams, nil = none)
 // start close together.
 func startCells(rng *rand.Rand, pl *planet.Planet, players int, teams []uint8) []int32 {
-	var cand []int32
-	for i := range pl.Cells {
-		if !pl.Walkable(int32(i)) || slices.Contains(pl.MetalSpots, int32(i)) {
-			continue
-		}
-		inland := true
-		for _, n := range pl.Neighbors[i] {
-			if !pl.Walkable(n) { // T2: not next to water or a cliff
-				inland = false
-				break
-			}
-		}
-		if inland {
-			cand = append(cand, int32(i))
-		}
-	}
+	return startsFrom(rng, pl, openCells(pl), players, teams)
+}
+
+// startsFrom is startCells for starts that have to be among cand.
+func startsFrom(rng *rand.Rand, pl *planet.Planet, cand []int32, players int, teams []uint8) []int32 {
 	if len(cand) == 0 || players <= 0 {
 		return nil
 	}
@@ -119,6 +108,16 @@ func startCells(rng *rand.Rand, pl *planet.Planet, players int, teams []uint8) [
 		chosen = append(chosen, best)
 	}
 	return chosen
+}
+
+// openCells are the cells where somebody can start, ascending.
+func openCells(pl *planet.Planet) (out []int32) {
+	for i := range pl.Cells {
+		if groundFor(pl, int32(i)) {
+			out = append(out, int32(i))
+		}
+	}
+	return out
 }
 
 // landings are the starts that a planet's designer chose, each moved to the

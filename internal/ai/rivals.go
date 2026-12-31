@@ -38,6 +38,12 @@ type rival struct {
 	spot   mathx.Vec3 // where its commander was last seen, or its start
 	seenAt uint64     // when that was (0 = never)
 
+	// While its commander is on another planet (planets.go): which, and where he was seen
+	// last, or his start; zero once he was looked for there in vain.
+	abroad  protocol.BodyID // 0 = on the AI's own, as far as it knows
+	there   mathx.Vec3
+	thereAt uint64
+
 	grudge float64 // health of its units seen near the AI's base lately
 }
 
@@ -76,15 +82,16 @@ func (p *Player) foe(owner protocol.PlayerID) bool {
 // guessRivals notes every other player's start as its commander's place,
 // once: start positions are known map information (SetStarts).
 func (p *Player) guessRivals() {
-	if p.td.Body != 1 {
-		return
-	}
 	for i, pos := range p.starts {
 		id := protocol.PlayerID(i + 1)
 		if !p.foe(id) || pos == (mathx.Vec3{}) {
 			continue
 		}
-		if r := p.rival(id); !r.known {
+		if r, on := p.rival(id), p.startBody(id); on != p.td.Body {
+			if !r.known && r.abroad == 0 {
+				r.abroad, r.there = on, pos
+			}
+		} else if !r.known {
 			r.cmdr = contact{def: defs.Commander, pos: pos, layer: protocol.LayerLand, owner: id}
 			r.known, r.spot = true, pos
 		}
@@ -110,7 +117,7 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 	for _, e := range p.enemies {
 		if e.def == defs.Commander {
 			r := p.rival(e.owner)
-			r.cmdr, r.known, r.seen = e, true, true
+			r.cmdr, r.known, r.seen, r.abroad = e, true, true, 0
 			r.spot, r.seenAt = e.pos, p.tick
 		}
 		if !e.structure && e.dps > 0 && p.started && dist(e.pos, base) <= defendRadius {
@@ -120,7 +127,7 @@ func (p *Player) updateRivals(s protocol.Snapshot) {
 	for _, e := range p.scouted {
 		if e.def == defs.Commander {
 			r := p.rival(e.owner)
-			r.spot, r.seenAt = e.pos, p.tick
+			r.spot, r.seenAt, r.abroad = e.pos, p.tick, 0
 			if !r.known { // the army has lost it
 				r.cmdr, r.known = e, true
 			}

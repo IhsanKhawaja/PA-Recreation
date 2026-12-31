@@ -27,8 +27,7 @@ between bodies, and orbits a player can choose.
 terrain and nav). The menu offers 1 or 2.
 **Missing:** `newGame` and `setupFreqs` assume exactly home + one moon. N bodies need a generator
 for the body list (orbit radius, period, phase, inclination, size, water, metal), start placement
-rules when there are more than 2 players or players on different bodies (players always start on
-body 1 today), a transfer range/time model for far bodies, and client checks (body markers, system
+rules when there are more than 2 players or players on different bodies (done since: `sim/startplanets.go`), a transfer range/time model for far bodies, and client checks (body markers, system
 camera, picking and fog are per-body already but untested at N > 2). Hashing and nav cost grow
 linearly, so 3 to 5 small bodies is fine; frame time needs a check.
 **Size:** M (3 to 4 bodies, same rules as the moon); L if players may start on other planets.

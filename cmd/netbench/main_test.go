@@ -175,7 +175,7 @@ func TestProcessesComeBack(t *testing.T) {
 		return proc{c, out}
 	}
 	key := func(name string) []string { return []string{"-key", filepath.Join(dir, name), "-name", name} }
-	host := begin(append(key("Host"), "-guests", "2", "-watchers", "1", "-ai", "1", "-seed", "3", "-teams", "1122", "-leave", "3500")...)
+	host := begin(append(key("Host"), "-guests", "2", "-watchers", "1", "-ai", "1", "-seed", "3", "-planets", "4", "-starts", "-teams", "1122", "-leave", "3500")...)
 	code := ""
 	for end := time.Now().Add(20 * time.Second); code == ""; time.Sleep(20 * time.Millisecond) {
 		if m := regexp.MustCompile(`join code (\S+)`).FindStringSubmatch(host.out.String()); m != nil {

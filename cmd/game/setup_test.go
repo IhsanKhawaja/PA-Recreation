@@ -53,6 +53,13 @@ func TestSetupConfig(t *testing.T) {
 			s.SetSlot(2, client.SlotAI)
 			s.Styles = [client.MaxSlots]uint8{0, 3, 1, 1}
 		}, func(c *sim.Config) { c.Players, c.Styles = 3, []uint8{0, uint8(ai.Flyer), uint8(ai.Rusher)} }},
+		{"starts on two planets, the computers away from people", func(s *client.GameSetup) { s.New, s.Planets, s.Starts, s.Land = true, 3, 1<<2, 2 }, func(c *sim.Config) {
+			sys := planetspec.Generate(7, 3, 0, 2)
+			if !sys.SetStart(3, true) {
+				t.Fatal("planet 3 can't be started on")
+			}
+			c.Freq, c.Bodies, c.Planet, c.Moons, c.Land = 45, 3, &sys.Home, sys.All(), uint8(ai.LandAway)
+		}},
 		{"watching", func(s *client.GameSetup) { s.SetSlot(0, client.SlotAI) }, func(c *sim.Config) { c.Landing = false }},
 		{"double metal", func(s *client.GameSetup) { s.Metal = 1 }, func(c *sim.Config) { c.StartMetal = 3000 }},
 		{"bounties", func(s *client.GameSetup) { s.Rules = 1 }, func(c *sim.Config) { c.Bounty = 0.25 }},
@@ -198,5 +205,56 @@ func TestOnlineRules(t *testing.T) {
 	st.Rules = 3
 	if c := onlineConfig(st); c.Bounty != 0.25 || !c.SuddenDeath {
 		t.Errorf("both rules are %v, %v", c.Bounty, c.SuddenDeath)
+	}
+}
+
+// With several planets to start on the computers wait for the player, who goes to another one,
+// and with nobody to choose each team starts somewhere at once.
+func TestSetupStartsOnPlanets(t *testing.T) {
+	st := testSetup(client.SlotYou, client.SlotAI, client.SlotAI)
+	st.New, st.Planets, st.Starts, st.Land = true, 3, 1<<1|1<<2, uint8(ai.LandAway)
+	for _, useAI := range []bool{true, false} {
+		w, g, _ := newMatch(setupConfig(st, true), useAI)
+		for range 40 {
+			g.Step(nil)
+		}
+		own := w.SnapshotFor(1).Landing.Zones
+		if len(own) < 2 {
+			t.Fatalf("the player has %d zones", len(own))
+		}
+		to := own[len(own)-1]
+		g.Step([]protocol.Command{{Player: 1, Kind: protocol.CmdLand, Body: to.Body, Pos: to.Spot}})
+		for range 40 {
+			g.Step(nil)
+		}
+		on := w.StartBodies()
+		if w.Snapshot().Landing.On || on[0] != to.Body || useAI && (on[1] == to.Body || on[2] == to.Body) {
+			t.Errorf("computers %v: landing %v, starts on %v, want %d first", useAI, w.Snapshot().Landing.On, on, to.Body)
+		}
+	}
+	st.SetSlot(0, client.SlotAI)
+	st.Teams = [client.MaxSlots]uint8{1, 2, 2}
+	seen := map[protocol.BodyID]bool{}
+	for seed := range uint64(12) {
+		st.Seed = seed
+		cfg := setupConfig(st, true)
+		if cfg.Landing || len(cfg.StartOn) != 3 || cfg.StartOn[1] != cfg.StartOn[2] {
+			t.Fatalf("seed %d: they start on %v", seed, cfg.StartOn)
+		}
+		seen[cfg.StartOn[0]] = true
+	}
+	if len(seen) < 2 {
+		t.Errorf("in 12 matches the first starts only on %v", seen)
+	}
+	st.Levels = [client.MaxSlots]uint8{uint8(ai.Easy), uint8(ai.Easy), uint8(ai.Easy)}
+	if on := setupConfig(st, true).StartOn; !slices.Equal(on, []protocol.BodyID{1, 1, 1}) {
+		t.Errorf("easy ones, who never leave their planet, start on %v", on)
+	}
+}
+
+// The setup screen's choices are the computers' policies, in their order.
+func TestLandChoices(t *testing.T) {
+	if n := client.NumLandChoices(); n != int(ai.NumLandPolicies) {
+		t.Errorf("%d choices for %d policies", n, ai.NumLandPolicies)
 	}
 }

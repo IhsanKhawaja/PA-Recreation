@@ -268,7 +268,7 @@ func (a *App) onlineAction(act menuAction) {
 		}
 		st, l := a.menu.setup.chosen(), a.net.host.Lobby()
 		if st.New && !st.Designed {
-			st.Made = st.System() // with room for those who didn't come too
+			st.Made, st.Starts = st.System(), 0 // with room for those who didn't come too
 		}
 		st = st.withPlayers(players(l))
 		_, err := st.teamsOf(func(i int) bool { return l.Slots[i].Kind == netplay.SlotAI || l.Slots[i].Kind == netplay.SlotPlayer })
@@ -550,6 +550,8 @@ func (a *App) drawLobby(sw, sh int32) {
 		a.drawNotice(lay.panel, s.note, lightText, "")
 	} else if who := a.net.otherVersion(); who != "" && players(l) < 2 {
 		a.drawNotice(lay.panel, who+" can't join with another version of the game. You both need the newest one.", designBad, "")
+	} else if u.says != "" && host {
+		a.drawNotice(lay.panel, u.says, lightDim, "")
 	} else if hint := u.teamHint(st); hint != "" && host {
 		a.drawNotice(lay.panel, hint, lightDim, "")
 	} else if s := u.rulesSay(st); s != "" {

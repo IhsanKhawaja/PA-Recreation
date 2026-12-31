@@ -359,7 +359,7 @@ func (p *Player) footing(pos mathx.Vec3, k int32) int32 {
 
 // lost reports whether some enemy commander on this planet is nowhere that the AI knows of.
 func (p *Player) lost() bool {
-	return slices.ContainsFunc(p.rivals, func(r rival) bool { return r.alive && !r.known })
+	return slices.ContainsFunc(p.rivals, func(r rival) bool { return r.alive && !r.known && r.abroad == 0 })
 }
 
 // missScouts draws a conclusion from a scout that doesn't come back from separate land: something there
@@ -377,7 +377,7 @@ func (p *Player) missScouts() {
 				continue
 			}
 			for j := range p.rivals {
-				if r := &p.rivals[j]; r.alive && !r.known {
+				if r := &p.rivals[j]; r.alive && !r.known && r.abroad == 0 {
 					r.cmdr = contact{def: defs.Commander, pos: l.mid, layer: protocol.LayerLand, owner: r.id}
 					r.known, r.spot = true, l.mid
 					return true

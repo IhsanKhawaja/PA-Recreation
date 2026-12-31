@@ -135,8 +135,16 @@ func (p *Player) wantGate(o *outpost) bool {
 	}
 	stranded := len(o.army.troops) > 0 // the army there has lost its way home
 	return p.gatesOn(o.td.Body) == 0 && p.orbitReady() && !p.energyStalled() &&
-		(stranded || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(gateIncome*float64(pairs))) &&
+		(stranded || p.contested(o) && o.extractors >= outpostTurretAt && p.metal.Income >= float64(p.gateIncome()*float64(pairs))) &&
 		!slices.ContainsFunc(o.reserved, func(r reservation) bool { return r.def == defs.Teleporter })
+}
+
+// gateIncome is the metal per second that a pair of teleporters takes.
+func (p *Player) gateIncome() float64 {
+	if p.alone() {
+		return aloneGate
+	}
+	return gateIncome
 }
 
 // gateSite is where the builder at from puts the teleporter on o.
@@ -162,7 +170,7 @@ func (p *Player) wantHomeGate() bool {
 			n++
 		}
 	}
-	if n == 0 && p.doomed() != nil { // ready for the crew's (breaker.go)
+	if n == 0 && (p.doomed() != nil || p.invades() != nil) { // ready for the crew's (breaker.go)
 		n = 1
 	}
 	have := p.count(defs.Teleporter)
@@ -223,10 +231,11 @@ func (p *Player) strengthOn(o *outpost, pos mathx.Vec3, r float64) strength {
 	return s
 }
 
-// quarry is what the AI's troops on o, at from, should go for: the enemy unit
-// closest to them that is at one of the AI's structures (threat), or else the
-// closest enemy structure they can walk to.
-func (p *Player) quarry(o *outpost, from mathx.Vec3) (pos mathx.Vec3, threat, ok bool) {
+// quarry is what the AI's troops on o, at from and of power, should go for: the enemy unit
+// closest to them that is at one of the AI's structures (threat), or else an enemy
+// commander they are strong enough for, or else the
+// closest enemy structure they can walk to, or else a commander all the same.
+func (p *Player) quarry(o *outpost, from mathx.Vec3, power strength) (pos mathx.Vec3, threat, ok bool) {
 	reach := func(at mathx.Vec3) bool {
 		a := &o.army
 		if start := o.loc.Nearest(from.Norm()); a.walk == nil || a.walkFrom != start && math.IsInf(a.walk[start], 1) {
@@ -254,11 +263,18 @@ func (p *Player) quarry(o *outpost, from mathx.Vec3) (pos mathx.Vec3, threat, ok
 	if at, ok := p.breakGuardAt(o); ok {
 		return at, true, true
 	}
+	if at, ok := p.kingToTake(o, from, power, reach); ok {
+		return at, false, true
+	}
 	for _, s := range o.structs {
 		at := s.dir.Scale(o.td.Radius)
 		if d := dist(at, from); p.foe(s.owner) && (best < 0 || d < best) && reach(at) {
 			pos, best = at, d
 		}
+	}
+	if best < 0 {
+		pos, ok = p.kingToTake(o, from, strength{math.Inf(1), 1}, reach)
+		return pos, false, ok
 	}
 	return pos, false, best >= 0
 }
@@ -284,7 +300,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 	for i := range p.others {
 		o := &p.others[i]
 		a := &o.army
-		if len(a.foes) > 0 || slices.ContainsFunc(o.structs, func(s structure) bool { return p.foe(s.owner) }) {
+		if p.ruled(o) || len(a.foes) > 0 || slices.ContainsFunc(o.structs, func(s structure) bool { return p.foe(s.owner) }) {
 			a.enemyAt = p.tick
 		}
 		near, far, linked := p.pair(o)
@@ -306,7 +322,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 		if len(a.troops) > 0 {
 			from = nearestTo(a.troops, center)
 		}
-		target, threat, found := p.quarry(o, from)
+		target, threat, found := p.quarry(o, from, power)
 		guard := p.strengthOn(o, target, raidGuard)
 		if linked && found && (threat || !p.quiet()) && 8*p.crossing(o) <= len(a.troops) && p.tick >= a.restTo {
 			cmds = p.sendTroops(cmds, o, near, far, target, power, guard)
@@ -334,7 +350,7 @@ func (p *Player) crossings(cmds []protocol.Command) []protocol.Command {
 			}
 			switch {
 			case a.out:
-				cmds = p.orderTroops(cmds, o, target)
+				cmds = p.orderTroops(p.takeKing(cmds, o), o, target)
 			case found && far.id != 0:
 				cmds = p.orderTroops(cmds, o, o.musterAt(far, target))
 			case !found && linked && crossing == 0: // nothing left to do here
@@ -408,6 +424,9 @@ func (p *Player) sendTroops(cmds []protocol.Command, o *outpost, near, far gate,
 			}
 		}
 		least, wait = max(sortieMin, min(n/2, sortieMost)), 2*sortieGather
+		if p.alone() {
+			least = max(sortieMin, min(int(aloneSends*float64(n)), sortieMost))
+		}
 	}
 	if a.sentAt > 0 && p.tick < a.sentAt+sortieAgain || p.threats().atBase > 0 ||
 		len(a.troops) > 0 && power.value() >= need && (!clear || len(a.troops) >= least/2) {

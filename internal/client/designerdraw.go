@@ -87,9 +87,10 @@ func (d *designer) layout(sw, sh int32) designLayout {
 	for i := range d.bodies {
 		d.bodies[i].R = row(l.rowY[2], len(d.bodies), i)
 	}
-	d.kind.R = wRect{l.left, l.rowY[3], 236, designRowH}
-	d.start.R = wRect{l.left + 244, l.rowY[3], 136, designRowH}
-	d.remove.R = wRect{l.left + 388, l.rowY[3], inner - 388, designRowH}
+	d.kind.R = wRect{l.left, l.rowY[3], 176, designRowH}
+	d.start.R = wRect{l.left + 184, l.rowY[3], 142, designRowH}
+	d.first.R = wRect{l.left + 334, l.rowY[3], 98, designRowH}
+	d.remove.R = wRect{l.left + 440, l.rowY[3], inner - 440, designRowH}
 	shown, at := 0, 0
 	for i := range d.tabs {
 		if d.tabShown(designTab(i)) {
@@ -195,7 +196,10 @@ func (d *designer) about() string {
 	case k == planetspec.Volcano:
 		return "Ships can't sail on lava."
 	}
-	return "Everybody starts on planet 1. This one is for whoever gets there."
+	if d.sys.CanStart(n) {
+		return fmt.Sprintf("Players can start here too, up to %s, or on planet 1.", upTo(d.spec().Room()))
+	}
+	return "Nobody starts on this one. It is for whoever gets there."
 }
 
 // drawDesigner updates the designer from this frame's input and draws it.
@@ -257,7 +261,8 @@ func (a *App) drawDesigner(sw, sh int32) {
 		}
 	}
 	if d.shown(dsStart) {
-		key(&d.start, dsStart, false, false)
+		key(&d.start, dsStart, d.sys.CanStart(d.body+1), false)
+		key(&d.first, dsFirst, false, false)
 	} else if d.body == 0 {
 		drawText("Everybody starts here", int32(d.start.R.X)+8, int32(d.start.R.Y)+down, 20, lightDim)
 	}
@@ -488,13 +493,20 @@ func (d *designer) drawOrbits(r wRect) {
 	for n := 1; n < len(bodies); n++ {
 		b := bodies[n]
 		fillCircle(b.at, max(b.r, 3), kindDot(d.sys.Body(n)))
+		if d.sys.CanStart(n) {
+			softRing(b.at, max(b.r, 3)+4, 2.5, startMark)
+		}
 		if n == d.body+1 {
-			softRing(b.at, max(b.r, 3)+4, 2, rl.White)
+			softRing(b.at, max(b.r, 3)+7, 2, rl.White)
 		}
 		num := strconv.Itoa(n)
-		x := int32(b.at.X+max(b.r, 3)) + 7
+		off := int32(7)
+		if d.sys.CanStart(n) {
+			off = 11
+		}
+		x := int32(b.at.X+max(b.r, 3)) + off
 		if d.sys.Parent(n) > 0 && b.at.X < b.mid.X { // not over its planet
-			x = int32(b.at.X-max(b.r, 3)) - 7 - measureText(num, 16)
+			x = int32(b.at.X-max(b.r, 3)) - off - measureText(num, 16)
 		}
 		drawText(num, x, int32(b.at.Y)-8, 16, uiText(n != d.body+1))
 	}

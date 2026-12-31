@@ -30,6 +30,11 @@ type outpost struct {
 	sent     []protocol.EntityID // landers sent here, by ID
 	army     sortie              // the AI's army here (gates.go)
 	doom     doom                // breaking the planet apart (breaker.go)
+	partyAt  uint64              // when the last landing party was sent (planets.go)
+	beaches  []mathx.Vec3        // and where they all came down
+	raiders  []soldier           // the AI's laser satellites here (skyraid.go)
+	raidOn   protocol.EntityID   // the commander they shoot at
+	raidAt   uint64              // when the last ones were sent
 	paths    *walkMap            // the body as a graph for walking (walk.go)
 
 	// Rebuilt by observe on every Think.
@@ -56,7 +61,7 @@ func (p *Player) AddTerrain(td protocol.TerrainData) {
 
 // reset clears what observe rebuilds and drops expired reservations.
 func (o *outpost) reset(tick uint64) {
-	o.structs, o.builders = o.structs[:0], o.builders[:0]
+	o.structs, o.builders, o.raiders = o.structs[:0], o.builders[:0], o.raiders[:0]
 	o.fabs, o.extractors, o.turrets, o.anchor = 0, 0, 0, mathx.Vec3{}
 	o.army.old, o.army.troops = o.army.troops, o.army.old[:0]
 	o.army.foes = o.army.foes[:0]
@@ -97,6 +102,8 @@ func (p *Player) observeOther(u *protocol.UnitState, d *defs.Def) {
 		return
 	}
 	switch {
+	case isStrike(u.Def) && u.Built >= 1:
+		o.raiders = append(o.raiders, soldier{id: u.ID, def: u.Def, layer: u.Layer, pos: u.Pos, orders: u.Orders})
 	case d.Kind == protocol.DefStructure:
 		if d.NeedsMetalSpot {
 			o.extractors++
@@ -140,29 +147,39 @@ func (o *outpost) landSpots() int {
 // landers on and that has a landing site away from the enemy, or nil. Bodies are sorted by ID, so the moon comes
 // first and the far ones after it (MP-1).
 func (p *Player) target() *outpost {
+	alone := p.alone()
 	for i := range p.others {
-		o := &p.others[i]
-		if o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
-			continue
-		}
-		if _, ok := p.landingSite(o); ok {
+		if o := &p.others[i]; p.settles(o) && !(alone && p.ruled(o)) { // there it takes more than one (planets.go)
 			return o
 		}
 	}
 	return nil
 }
 
+// settles reports whether the AI wants an outpost on o, and has none.
+func (p *Player) settles(o *outpost) bool {
+	if o.fabs > 0 || len(o.sent) >= p.landersFor() || o.extractors >= o.landSpots() {
+		return false
+	}
+	_, ok := p.landingSite(o)
+	return ok
+}
+
 // wantLander reports whether the launcher should build a lander: there is a
 // body to expand to, the economy is established, and no lander is queued or
 // out.
 func (p *Player) wantLander() bool {
+	if p.landers < partySize && p.invades() != nil {
+		return true
+	}
 	return p.landers == 0 && p.orbitReady() && p.tick >= p.expandedAt+p.skill.expandEvery && p.target() != nil
 }
 
 // expand sends idle landers to the expansion body and gives the AI's idle
 // builders on other bodies something to build there.
 func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
-	if len(p.idleLanders) > 0 {
+	cmds, invade := p.party(cmds)
+	if len(p.idleLanders) > 0 && !invade {
 		o := p.target()
 		for i := 0; o == nil && i < len(p.others); i++ { // none needs one: better there than idle
 			if _, ok := p.landingSite(&p.others[i]); ok {
@@ -175,6 +192,10 @@ func (p *Player) expand(cmds []protocol.Command) []protocol.Command {
 	}
 	for i := range p.others {
 		o := &p.others[i]
+		if out, ok := p.beach(cmds, o); ok {
+			cmds = out
+			continue
+		}
 		for _, b := range o.builders {
 			if cmd, ok := p.finishGate(&b, o.td.Body, &o.reserved); ok {
 				cmds = append(cmds, cmd)
@@ -239,12 +260,15 @@ func (p *Player) guarded(o *outpost, dir mathx.Vec3, armed bool) bool {
 // (so the fabricator doesn't stand on its first build site), or the spot.
 func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
 	best, bestN := int32(-1), -1
+	far := !p.ruled(o) || slices.ContainsFunc(o.td.MetalSpots, func(s int32) bool {
+		return !o.td.Water[s] && p.kingClear(o, o.td.Cells[s]) >= beachClear && !p.guarded(o, o.td.Cells[s], false)
+	})
 	for _, s := range o.td.MetalSpots { // ascending cell index
 		dir := o.td.Cells[s]
 		if o.td.Water[s] {
 			continue
 		}
-		if p.guarded(o, dir, false) {
+		if p.guarded(o, dir, false) || far && p.kingClear(o, dir) < beachClear {
 			continue
 		}
 		n := 0
@@ -253,7 +277,7 @@ func (p *Player) landingSite(o *outpost) (mathx.Vec3, bool) {
 				n++
 			}
 		}
-		if len(o.sent) >= maxLanders { // they fell where the metal is: as far from the enemy as it gets
+		if len(o.sent) >= maxLanders || !far { // they fell where the metal is: as far from the enemy as it gets
 			n = int(p.clear(o, dir))
 		}
 		if n > bestN {

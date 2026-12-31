@@ -353,16 +353,17 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 			return r, fmt.Errorf("seed %d: %w", cfg.Seed, err)
 		}
 	}
-	if *apartFlag {
-		if err := moveApart(w); err != nil {
-			return r, err
-		}
+	if *apartFlag && *fortFlag {
+		buildFort(w)
 	}
 	game := ai.Sim(w)
 	var isle *islander
 	if *islandFlag > 0 {
 		isle = newIslander(w)
 		game = isle
+	}
+	if cfg.StartOn != nil {
+		r.idle = append(r.idle, fmt.Sprint("starts ", w.StartBodies()))
 	}
 	stepper, err := withAIOver(game, w, aiList)
 	if err != nil {
@@ -373,7 +374,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 	for i, p := range w.Players {
 		r.players[i].built = map[protocol.DefID]int{}
 		if c := w.Unit(p.Commander); c != nil {
-			r.players[i].spots, r.players[i].water = startArea(w, c.Pos.Norm())
+			r.players[i].spots, r.players[i].water = startArea(w.Body(c.Body), c.Pos.Norm())
 		}
 	}
 	defer func() {
@@ -476,7 +477,7 @@ func playGame(cfg sim.Config, ticks int, aiList string, begin []protocol.PlayerI
 		}
 	}
 	match.finish()
-	r.idle = idle.finish(w.Tick())
+	r.idle = append(r.idle, idle.finish(w.Tick())...)
 	if isle != nil {
 		r.idle = append(r.idle, isle.report())
 	}
@@ -498,9 +499,9 @@ func finite(v mathx.Vec3) bool {
 	return true
 }
 
-// startArea counts metal spots and the water fraction within startNear of dir.
-func startArea(w *sim.World, dir mathx.Vec3) (spots int, water float64) {
-	t := w.Body(1).Terrain // players start on body 1
+// startArea counts metal spots and the water fraction within startNear of dir on b.
+func startArea(b *sim.Body, dir mathx.Vec3) (spots int, water float64) {
+	t := b.Terrain
 	for _, s := range t.MetalSpots {
 		if t.Cells[s].AngleTo(dir)*t.Radius <= startNear {
 			spots++

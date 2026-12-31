@@ -36,8 +36,6 @@ type doom struct {
 	ally   bool       // somebody of its own team is there: rebuilt by every observe
 	crew   int        // its advanced fabricators there: likewise
 	crewAt mathx.Vec3 // where one of them is
-	kingAt uint64     // when an enemy commander was last seen there (0 = never)
-	king   mathx.Vec3 // and where
 }
 
 // landersFor is how many landers the AI sends to one body in all. In a long match it
@@ -58,10 +56,7 @@ func (p *Player) clear(o *outpost, dir mathx.Vec3) float64 {
 			least = min(least, s.dir.AngleTo(dir))
 		}
 	}
-	if o.doom.kingAt > 0 {
-		least = min(least, o.doom.king.AngleTo(dir))
-	}
-	return float64(least * o.td.Radius)
+	return min(float64(least*o.td.Radius), p.kingClear(o, dir))
 }
 
 // noteDoom takes in unit u on another body, after observeOther has.
@@ -75,10 +70,8 @@ func (p *Player) noteDoom(o *outpost, u *protocol.UnitState, d *defs.Def) {
 	case u.Owner != 0 && !p.foe(u.Owner):
 		o.doom.ally = true
 	case u.Def == defs.Commander:
-		for i := range p.others {
-			p.others[i].doom.kingAt = 0
-		}
-		o.doom.kingAt, o.doom.king = p.tick, u.Pos
+		r := p.rival(u.Owner)
+		r.known, r.abroad, r.there, r.thereAt = false, o.td.Body, u.Pos, p.tick
 	}
 }
 
@@ -153,7 +146,7 @@ func (p *Player) doomed() *outpost {
 				worth += defs.Get(s.def).Cost.Metal
 			}
 		}
-		if o.doom.kingAt > 0 { // and he was seen nowhere since (noteDoom)
+		if p.ruled(o) { // and he was seen nowhere else since (noteDoom)
 			worth += nukePrize
 		}
 		if worth >= breakWorth && worth > most {
