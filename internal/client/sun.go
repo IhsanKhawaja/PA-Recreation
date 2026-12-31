@@ -2,6 +2,7 @@ package client
 
 import (
 	"math"
+	"slices"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
@@ -15,7 +16,7 @@ import (
 const (
 	sunRadiusFactor = 2.5   // drawn sun radius / home planet radius
 	sunFallbackDist = 24.0  // home radii from the home planet when it sits at the origin (sim -sun=false)
-	maxOccluders    = 6     // bodies that can cast shadows (shader array size)
+	maxOccluders    = 4     // bodies that can cast shadows on the one that is drawn (shader array size)
 	selfShadowSkip  = 1.2   // a body casts no shadow on points within this many of its radii (its own night side is Lambert's job)
 	minPenumbra     = 0.03  // shadow edge half-width floor, in occluder radii
 	penumbraScale   = 0.5   // the drawn sun is huge (6 degrees); half its angular size keeps eclipse shadows readable instead of a planet-wide dimming
@@ -167,17 +168,31 @@ func orbitRing(center, rel, vel mathx.Vec3, n int) []mathx.Vec3 {
 }
 
 // sceneOccluders lists the bodies of s at their interpolated positions
-// (pos(id)), at most maxOccluders.
-func sceneOccluders(s protocol.Snapshot, pos func(protocol.BodyID) mathx.Vec3) []occluder {
+// (pos(id)) that can cast a shadow on focus or near it, at most maxOccluders: focus itself,
+// then those closest to being between it and the sun.
+func sceneOccluders(s protocol.Snapshot, focus protocol.BodyID, sun mathx.Vec3, pos func(protocol.BodyID) mathx.Vec3) []occluder {
 	var occ []occluder
+	var off []float64 // how far each is from that
+	at := pos(focus)
+	toSun := sunDirAt(sun, at)
 	for _, b := range s.Bodies {
-		if len(occ) == maxOccluders {
-			break
-		}
 		if b.Gone(s.Tick) {
 			continue
 		}
-		occ = append(occ, occluder{center: pos(b.ID), radius: b.Radius})
+		o := occluder{center: pos(b.ID), radius: b.Radius}
+		rel := o.center.Sub(at)
+		miss := -1.0
+		if b.ID != focus {
+			miss = rel.AngleTo(toSun)
+			if rel.Dot(rel) > sun.Sub(at).LenSq() { // behind the sun
+				miss = math.Pi
+			}
+		}
+		i := len(occ)
+		for i > 0 && off[i-1] > miss {
+			i--
+		}
+		occ, off = slices.Insert(occ, i, o), slices.Insert(off, i, miss)
 	}
-	return occ
+	return occ[:min(len(occ), maxOccluders)]
 }

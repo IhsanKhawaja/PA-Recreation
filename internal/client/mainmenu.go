@@ -327,9 +327,7 @@ func (a *App) loadGame(s Sim, terrain []protocol.TerrainData) {
 	}
 	a.dropBackdrop() // designer.go
 	a.swapGame(s, terrain, func() {
-		for _, td := range terrain {
-			a.addPlanet(td)
-		}
+		a.addPlanets(terrain)
 	})
 }
 

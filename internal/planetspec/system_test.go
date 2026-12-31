@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
 
 func anyIn(r Range) float64 { return r.Clamp(r.Min + rand.Float64()*(r.Max-r.Min)) }
@@ -89,7 +90,7 @@ func TestSystemEditing(t *testing.T) {
 	if s.Moons != MaxMoons-1 || s.Moon[1] != want || s.Moon[MaxMoons-1] != (Moon{}) {
 		t.Errorf("after removing the second: %+v", s)
 	}
-	s.Remove(7)
+	s.Remove(MaxMoons)
 	s.Remove(-1)
 	if s.Moons != MaxMoons-1 {
 		t.Error("removed a moon that isn't there")
@@ -109,7 +110,7 @@ func TestSystemCheck(t *testing.T) {
 		"no metal":  {func(s *System) { s.Moon[0].Metal = 0 }, ""},
 		"too close": {func(s *System) { s.Home.Radius, s.Moon[0].Radius, s.Moon[0].Orbit = 800, 400, 1700 }, "planet 2 is too close to what it circles"},
 		"crossing":  {func(s *System) { s.Moon[1].Orbit = s.Moon[0].Orbit + 300 }, "planet 2 and planet 3 are too close together"},
-		"count":     {func(s *System) { s.Moons = 6 }, "at most 5"},
+		"count":     {func(s *System) { s.Moons = MaxMoons + 1 }, "at most 9"},
 	} {
 		s := base
 		c.change(&s)
@@ -142,6 +143,59 @@ func TestOldFiles(t *testing.T) {
 		if _, err := Decode([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v, want %q", err, want)
 		}
+	}
+}
+
+// What older games can't have is saved as something that they say is from a newer one;
+// everything else stays as it was, and what comes after this game is refused.
+func TestNewestFiles(t *testing.T) {
+	version := func(s System) string {
+		b, err := s.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Decode(b); err != nil || got != s {
+			t.Errorf("it is read as %+v, %v", got, err)
+		}
+		return strings.TrimSpace(strings.SplitN(string(b), "\n", 3)[1])
+	}
+	s := Default().System()
+	for i := range MaxMoons {
+		s.Add(s.NewMoon(uint64(i)))
+		want := `"version": 3,`
+		if s.Moons <= 3 {
+			want = `"version": 2,`
+			if s.Moon[i].Orbit > 7000 {
+				t.Fatal("the test needs a system that fits version 2")
+			}
+		} else if s.Moons > 5 {
+			want = `"version": 5,`
+		}
+		if got := version(s); got != want {
+			t.Errorf("%d moons: %s, want %s", s.Moons, got, want)
+		}
+	}
+	stamped := s
+	stamped.Home.Stamps = stamped.Home.Stamps.With(Stamp{Tool: Hill, At: mathx.V3(1, 0, 0), Size: 40, Level: 0.5})
+	if got := version(stamped); got != `"version": 5,` {
+		t.Errorf("many moons and something placed: %s", got)
+	}
+	stamped.Moons, stamped.Moon = 0, [MaxMoons]Moon{}
+	if got := version(stamped); got != `"version": 4,` {
+		t.Errorf("something placed: %s", got)
+	}
+	rich := Default().System()
+	rich.Home.Metal = 60
+	if got := version(rich); got != `"version": 1,` {
+		t.Errorf("60 metal spots: %s", got)
+	}
+	rich.Home.Metal = 61
+	if got := version(rich); got != `"version": 5,` {
+		t.Errorf("61 metal spots: %s", got)
+	}
+	b, _ := s.Encode()
+	if _, err := Decode([]byte(strings.Replace(string(b), `"version": 5`, `"version": 6`, 1))); err == nil || !strings.Contains(err.Error(), "newer version") {
+		t.Errorf("a file from a newer game: %v", err)
 	}
 }
 
@@ -232,7 +286,7 @@ func TestSettle(t *testing.T) {
 		want := b.Orbit
 		g := s.Settle(n)
 		if g.Check() != nil {
-			failed++ // six giants around one planet don't fit
+			failed++ // nine giants around one planet don't fit
 			continue
 		}
 		apart(t, &g)
@@ -240,7 +294,7 @@ func TestSettle(t *testing.T) {
 			moved++
 		}
 	}
-	if failed > 150 {
+	if failed > 300 {
 		t.Errorf("%d of 3000 changes left no room", failed)
 	}
 	if moved > 1200 {
@@ -275,6 +329,12 @@ func TestParents(t *testing.T) {
 	s.Moon[0] = s.Moon[0].Typical(Gas).FitMoon()
 	if s = s.Settle(0); s.StartOn(0) || s.Check() != nil {
 		t.Errorf("starting on a gas giant: %v", s.Check())
+	}
+	rich := Default().System() // a first planet can have more metal than any other
+	rich.Home.Metal = int(MetalRange.Max)
+	rich.Add(rich.NewMoon(1))
+	if !rich.StartOn(0) || rich.Check() != nil {
+		t.Errorf("starting on the second of a rich one: %v", rich.Check())
 	}
 	s.Home.Kind = Gas
 	if err := s.Check(); err == nil || !strings.Contains(err.Error(), "gas giant") {

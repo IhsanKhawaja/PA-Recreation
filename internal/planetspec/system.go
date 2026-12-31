@@ -19,9 +19,10 @@ import (
 )
 
 // Version is the newest file format: 1 is a planet alone, 2 one with moons of
-// its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand. A file from
+// its own, 3 has types of planets, knobs and orbits around any body, 4 has things placed by hand,
+// 5 has more than five moons or more metal on the first planet than fitted before. A file from
 // a newer game than this one is refused, because it would come out as something else.
-const Version = 4
+const Version = 5
 
 // MaxMoons is how many bodies a system can have besides the first planet
 // (sim.MaxBodies - 1).
@@ -64,9 +65,9 @@ const (
 
 func (s *Spec) shell() float64 {
 	if s.Kind.HasAir() {
-		return airShell * s.Radius
+		return float64(airShell * s.Radius)
 	}
-	return bareShell * s.Radius
+	return float64(bareShell * s.Radius)
 }
 
 // System is s with no moons of its own.
@@ -238,6 +239,7 @@ func (s *System) StartOn(i int) bool {
 		s.Body(b).Around = around(b, parents[b])
 	}
 	s.Home.Radius, s.Home.Metal = RadiusRange.Clamp(s.Home.Radius), min(max(s.Home.Metal, int(MetalRange.Min)), int(MetalRange.Max))
+	s.Moon[i].Metal = min(s.Moon[i].Metal, int(MoonMetalRange.Max)) // it was the first planet, which can have more
 	*s = s.Settle(0)
 	return true
 }
@@ -303,7 +305,7 @@ func (s *System) reach(n int) float64 {
 func (s *System) closest(n int) float64 {
 	p := s.Parent(n)
 	if p == 0 {
-		return sunReach*s.Home.Radius + s.reach(n)
+		return float64(sunReach*s.Home.Radius) + s.reach(n)
 	}
 	return s.Body(p).shell() + s.reach(n)
 }
@@ -374,7 +376,7 @@ func (s *System) settleAround(p, keep int) {
 		return
 	}
 	slices.SortStableFunc(kids, func(a, b int) int { return cmp.Compare(s.OrbitOf(a), s.OrbitOf(b)) })
-	ceil := func(v float64) float64 { return math.Ceil(v/orbitStep) * orbitStep }
+	ceil := func(v float64) float64 { return float64(math.Ceil(v/orbitStep) * orbitStep) }
 	set := func(n int, o float64) {
 		if o != s.OrbitOf(n) {
 			s.Body(n).Orbit = o
@@ -403,7 +405,7 @@ func (s *System) settleAround(p, keep int) {
 		}
 		for i := at - 1; i >= 0; i-- {
 			if most := s.OrbitOf(kids[i+1]) - s.reach(kids[i+1]) - s.reach(kids[i]); s.OrbitOf(kids[i]) > most {
-				set(kids[i], math.Floor(most/orbitStep)*orbitStep)
+				set(kids[i], float64(math.Floor(most/orbitStep)*orbitStep))
 			}
 		}
 	}
@@ -420,7 +422,7 @@ func (s *System) settleAround(p, keep int) {
 			most = math.Min(most, s.OrbitOf(kids[i+1])-s.reach(kids[i+1])-s.reach(n))
 		}
 		if s.OrbitOf(n) > most {
-			set(n, math.Floor(most/orbitStep)*orbitStep)
+			set(n, float64(math.Floor(most/orbitStep)*orbitStep))
 		}
 	}
 }
@@ -571,13 +573,16 @@ func (s System) Encode() ([]byte, error) {
 	if s.Moons > 3 {
 		f.Version = 3
 	}
+	if s.Moons > 5 || s.Home.Metal > 60 {
+		f.Version = 5
+	}
 	for n := 1; n <= s.Bodies(); n++ {
 		b, more := s.encode(n)
 		if more {
 			f.Version = max(f.Version, 3)
 		}
 		if b.Stamps != "" {
-			f.Version = 4
+			f.Version = max(f.Version, 4)
 		}
 		if n == 1 {
 			f.bodyFile = b
@@ -724,7 +729,7 @@ func fourForts() System {
 	place(0, 0, Stamp{Tool: Landing, Size: 40})
 	for _, m := range [][2]float64{{-55, 55}, {55, 55}, {55, -55}, {-55, -55}} {
 		place(m[0], m[1], Stamp{Tool: Deposit, Size: 20})
-		place(2.6*m[0], 2.6*m[1], Stamp{Tool: Trees, Size: 45, Level: 0.6})
+		place(float64(2.6*m[0]), float64(2.6*m[1]), Stamp{Tool: Trees, Size: 45, Level: 0.6})
 	}
 	place(230, 60, Stamp{Tool: Platform, Style: PlateRound | Ramps2, Size: 45, Level: -0.3})
 	place(230, 60, Stamp{Tool: Deposit, Size: 20})

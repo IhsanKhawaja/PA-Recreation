@@ -19,7 +19,7 @@ import (
 
 // The designer (PD-2, PD-3, PD-4): a screen of the main menu, opened from the
 // setup screen, that makes a solar system: the planet everybody starts on and up
-// to five more, of any type, each around the sun or around another. The body itself
+// to nine more, of any type, each around the sun or around another. The body itself
 // turns beside the panel, drawn as in a match. This file is the state and the
 // logic, designsliders.go the numbers, designpreview.go the picture and
 // designerdraw.go the layout and drawing.

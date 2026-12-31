@@ -34,7 +34,8 @@ const (
 // light for the 3D previews drawn later in the frame.
 func (a *App) beginScene(alpha float64) {
 	pos := func(id protocol.BodyID) mathx.Vec3 { return a.bodyPos(id, alpha) }
-	a.light.setScene(sunPosition(a.curr), sunRadius(a.curr), sceneOccluders(a.curr, pos))
+	sun := sunPosition(a.curr)
+	a.light.setScene(sun, sunRadius(a.curr), sceneOccluders(a.curr, a.focus, sun, pos))
 }
 
 func (a *App) endScene() { a.light.useStudio() }

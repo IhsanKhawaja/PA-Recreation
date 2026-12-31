@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim/mathx"
 )
@@ -71,6 +72,63 @@ func TestMapShowsTheWholeSystem(t *testing.T) {
 			t.Errorf("%s: want at least %.1f", tc.name, tc.least)
 		}
 	}
+}
+
+// Ten bodies fit too: every one can be clicked, all the way around the orbits, and nothing
+// jumps on the way.
+func TestMapShowsTenBodies(t *testing.T) {
+	const w, h = 197.0, 141.0
+	small, sum, count := math.Inf(1), 0.0, 0
+	for seed := range uint64(12) {
+		sys := planetspec.Generate(seed, planetspec.MaxBodies, 1, 2)
+		var last []miniBody
+		for step := range 400 {
+			s := bodiesOf(&sys, float64(seed), float64(step)*4) // seconds
+			bs := mapLayout(&s, mathx.Vec3{}, true)
+			e := systemEye(bs, w, h)
+			for i, b := range bs {
+				p, r := e.project(b.at), b.r*e.scale
+				if math.Abs(p.X)+r > w/2 || math.Abs(p.Y)+r > h/2 {
+					t.Fatalf("seed %d, step %d: body %d is off the map", seed, step, b.id)
+				}
+				for _, o := range bs[:i] {
+					if gap := p.dist(e.project(o.at)) - r - o.r*e.scale; gap < 0 {
+						t.Fatalf("seed %d, step %d: %d and %d overlap by %.1f", seed, step, o.id, b.id, -gap)
+					}
+				}
+				if b.id == 0 {
+					continue
+				}
+				small, sum, count = math.Min(small, 2*r), sum+2*r, count+1
+				if last != nil && last[i].id == b.id && last[i].at.Dist(b.at) > 0.6 {
+					t.Fatalf("seed %d, step %d: body %d jumps by %.2f", seed, step, b.id, last[i].at.Dist(b.at))
+				}
+			}
+			last = bs
+		}
+	}
+	t.Logf("%.1f pixels across, the smallest %.1f", sum/float64(count), small)
+	if small < 4 || sum/float64(count) < 8 {
+		t.Errorf("%.1f pixels across, the smallest %.1f", sum/float64(count), small)
+	}
+}
+
+// bodiesOf is what a snapshot says of sys's bodies after so many seconds, each having
+// begun somewhere on its orbit.
+func bodiesOf(sys *planetspec.System, begin, seconds float64) protocol.Snapshot {
+	var s protocol.Snapshot
+	for n := 1; n <= sys.Bodies(); n++ {
+		s.Bodies = append(s.Bodies, protocol.BodyState{ID: protocol.BodyID(n), Parent: protocol.BodyID(sys.Parent(n)), Radius: sys.Body(n).Radius})
+	}
+	for n := 1; n <= sys.Bodies(); n++ { // parents have lower numbers
+		a, o := begin*1.7+2.4*float64(n)+2*math.Pi*seconds/(60*orbitMinutes(sys, n)), sys.OrbitOf(n)
+		p := mathx.V3(o*math.Cos(a), 0, o*math.Sin(a))
+		if up := sys.Parent(n); up > 0 {
+			p = p.Add(s.Bodies[up-1].Pos)
+		}
+		s.Bodies[n-1].Pos = p
+	}
+	return s
 }
 
 // A moon is on the side of its planet that it is really on.

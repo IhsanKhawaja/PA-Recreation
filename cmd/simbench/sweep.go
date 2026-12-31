@@ -119,6 +119,9 @@ func runSweep(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, aiList, 
 			defer func() { <-sem }()
 			c := cfg
 			c.Seed = s
+			if errs[i] = newSystem(&c); errs[i] != nil { // planets.go
+				return
+			}
 			results[i], errs[i] = playGame(c, ticks, aiList, begin)
 		}()
 	}

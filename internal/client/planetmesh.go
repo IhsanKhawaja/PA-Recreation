@@ -36,16 +36,8 @@ type planetMesh struct {
 	decalHint int32          // last cell surfaceAt landed near: speeds up the next lookup
 }
 
-// newPlanetMesh builds and uploads the mesh. It must run after the window is
-// open.
-func newPlanetMesh(td protocol.TerrainData, l *lighting) *planetMesh {
-	pm := buildPlanetMesh(td)
-	pm.upload(l)
-	return pm
-}
-
-// buildPlanetMesh is the part of newPlanetMesh that needs no window and runs on
-// any goroutine.
+// buildPlanetMesh makes all of the mesh that needs no window: it runs on any goroutine,
+// and upload finishes it.
 func buildPlanetMesh(td protocol.TerrainData) *planetMesh {
 	pm := &planetMesh{body: td.Body, terrain: td, decalHint: -1, liftHint: -1}
 	pm.loc = geo.NewLocator(td.Cells, td.Neighbors, td.Triangles)
@@ -209,7 +201,7 @@ func (pm *planetMesh) unload() {
 	}
 	// The vertex buffers are Go-owned: free only the GPU side.
 	for _, m := range pm.meshes {
-		mesh := m // standalone copy, for the same cgo reason as in newPlanetMesh
+		mesh := m // standalone copy, for the same cgo reason as in planetMesh.upload
 		rl.UnloadMesh(&mesh)
 	}
 }

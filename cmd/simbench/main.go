@@ -101,6 +101,11 @@ func main() {
 		}
 	}
 
+	if err := newSystem(&cfg); err != nil { // planets.go
+		fmt.Fprintf(os.Stderr, "-planets %d: %v\n", *newPlanets, err)
+		os.Exit(2)
+	}
+
 	if *hordeKinds != "" {
 		if err := runHordes(os.Stdout, *seed, *ticks, *aiPlayers); err != nil {
 			fmt.Fprintln(os.Stderr, err)

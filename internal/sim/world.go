@@ -7,7 +7,9 @@ package sim
 
 import (
 	"math/rand/v2"
+	"runtime"
 	"slices"
+	"sync"
 
 	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
@@ -224,6 +226,18 @@ func New(cfg Config) *World {
 	w.pcg, w.rng = newRNG(cfg.Seed)
 	b := newHome(cfg, w.rng) // designed.go
 	home := b.Terrain
+	// The other bodies are made meanwhile, as many at a time as there are cores: each has
+	// its own RNG, so that they come out the same in any order.
+	others := make([]*Body, cfg.bodies()-1)
+	var making sync.WaitGroup
+	cores := make(chan struct{}, max(runtime.GOMAXPROCS(0), 1))
+	for i := range others {
+		making.Go(func() {
+			cores <- struct{}{}
+			others[i] = newSatellite(cfg, protocol.BodyID(i+2))
+			<-cores
+		})
+	}
 	b.Nav = nav.FromPlanet(home)
 	w.Bodies = append(w.Bodies, b)
 	starts := startCells(w.rng, home, cfg.Players)
@@ -245,9 +259,8 @@ func New(cfg Config) *World {
 			w.starts = append(w.starts, mathx.Vec3{}) // no start cell left: zero = unknown
 		}
 	}
-	for id := 2; id <= cfg.bodies(); id++ {
-		w.Bodies = append(w.Bodies, newSatellite(cfg, protocol.BodyID(id)))
-	}
+	making.Wait()
+	w.Bodies = append(w.Bodies, others...)
 	w.updateBodies(false)
 	w.initEconomy()
 	if cfg.Landing && len(starts) == cfg.Players {

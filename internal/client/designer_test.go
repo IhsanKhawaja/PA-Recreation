@@ -833,6 +833,33 @@ func TestSetupWithDesign(t *testing.T) {
 	}
 }
 
+// The map of the orbits has every one of ten bodies on it, apart from each other and large
+// enough to click.
+func TestDesignerMapOfTen(t *testing.T) {
+	d := openTestDesigner("")
+	r := wRect{0, 0, designMap, designMap}
+	for seed := range uint64(200) {
+		d.sys = planetspec.Generate(seed, planetspec.MaxBodies, 1, 2)
+		bodies := d.orbitMap(r)
+		for n, b := range bodies {
+			if b.at.X-b.r < 0 || b.at.Y-b.r < 0 || b.at.X+b.r > designMap || b.at.Y+b.r > designMap {
+				t.Fatalf("seed %d: body %d is off the map: %+v", seed, n, b)
+			}
+			if b.r < 2.5 {
+				t.Errorf("seed %d: body %d is only %.1f pixels large", seed, n, 2*b.r)
+			}
+			for m, o := range bodies[:n] {
+				if gap := math.Hypot(float64(b.at.X-o.at.X), float64(b.at.Y-o.at.Y)) - float64(b.r+o.r); gap < 0 {
+					t.Fatalf("seed %d: bodies %d and %d overlap", seed, m, n)
+				}
+			}
+			if n > 0 && d.mapHit(r, wInput{Pressed: true, MouseX: b.at.X, MouseY: b.at.Y}) != n {
+				t.Errorf("seed %d: a click on body %d finds another", seed, n)
+			}
+		}
+	}
+}
+
 // Bodies are added, turned to, changed and removed one by one, and saved with
 // the first.
 func TestDesignerMoons(t *testing.T) {

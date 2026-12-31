@@ -98,7 +98,7 @@ var satellites = [...]satellite{
 }
 
 // UsualBodies is the most bodies a world of the usual ones has (Config.Bodies),
-// MaxBodies the most that a designed one can have. The client's shadows know that many.
+// MaxBodies the most that a designed one can have.
 const (
 	UsualBodies = 1 + len(satellites)
 	MaxBodies   = 1 + planetspec.MaxMoons

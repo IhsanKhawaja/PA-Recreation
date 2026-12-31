@@ -386,7 +386,7 @@ func (a *App) textFocus() bool {
 // "designer", "designer-moon" (its second moon), "designer-close" (two moons
 // too close together), "designer-islands" (a planet that is refused),
 // "designer-orbits", "-hills", "-climate" (pages) and "-gas" (its second body)
-// for a system around a gas giant,
+// for a system around a gas giant, "designer-ten", "-ten-orbits" and "-ten-around" for one with ten bodies,
 // "designer-small", "designer-unsaved" (the question before changes are
 // dropped) or "setup-designed" (the setup screen with a designed system).
 func (m *mainMenu) demoDesign(demo string) {
@@ -414,6 +414,11 @@ func (m *mainMenu) demoDesign(demo string) {
 			return
 		}
 		m.design.tab = tabPlace
+	case "designer-ten", "designer-ten-orbits", "designer-ten-around": // ten bodies, the last page with its list open
+		s = planetspec.Generate(1, planetspec.MaxBodies, 1, 2)
+		if demo != "designer-ten" {
+			m.design.tab, body = tabOrbit, 5
+		}
 	case "designer-small":
 		s = planetspec.Spec{Name: "Pebble", Seed: 5, Radius: 300, Water: 0.2, Relief: 0.12, Metal: 20}.System()
 	case "setup-designed", "setup-systems":
@@ -430,6 +435,9 @@ func (m *mainMenu) demoDesign(demo string) {
 	m.design.open(s, "")
 	m.design.tab = tab
 	m.design.look(body)
+	if demo == "designer-ten-around" {
+		m.design.around.Open = true
+	}
 	if demo == "designer-unsaved" {
 		m.design.sys.Home.Water = 0.4
 		m.design.openSaved("")
