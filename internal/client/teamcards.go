@@ -271,6 +271,8 @@ func (u *setupUI) has(st *GameSetup, f int) bool {
 	case f == suLand:
 		s := st.System()
 		return s != nil && s.Starts() > 1 && u.chart.H > mapLeastH && slices.Contains(c.seats[:], seatComputer)
+	case f == suWatch:
+		return online
 	case f == suAddTeam:
 		return st.TeamCount < maxTeams
 	case f >= suRows && f < suCards:

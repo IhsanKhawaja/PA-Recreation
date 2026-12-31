@@ -159,11 +159,11 @@ func (h *history) add(tick uint64, b []byte) {
 	h.sums = append(h.sums, sha256.Sum256(append(last[:], b...)))
 	h.turns = append(h.turns, b)
 	if h.size += len(b); h.size > maxPast && len(h.turns) > keptTurns {
-		cut := len(h.turns) - keptTurns
-		h.turns, h.first, h.size = slices.Clone(h.turns[cut:]), h.first+uint64(cut), 0
-		for _, t := range h.turns {
-			h.size += len(t)
+		cut := 0
+		for ; h.size > maxPast/2 && len(h.turns)-cut > keptTurns; cut++ { // what is left does for watchers, who are behind
+			h.size -= len(h.turns[cut])
 		}
+		h.turns, h.first = slices.Clone(h.turns[cut:]), h.first+uint64(cut)
 	}
 }
 
@@ -275,7 +275,7 @@ func (h *Host) givesUp(a *absent, why string) {
 		return
 	}
 	h.gone = append(h.gone, protocol.Command{Player: a.player, Kind: protocol.CmdSurrender})
-	h.tell(jsonMessage(msgLeft, Left{Player: a.player, Name: a.name, Why: why}))
+	h.tellLeft(Left{Player: a.player, Name: a.name, Why: why})
 }
 
 // waits looks after the absent and reports whether the match stands still for one.
@@ -297,7 +297,11 @@ func (h *Host) waits(now time.Time) bool {
 	doubts := h.lonely() && (h.view > 0 || h.missing() > 1)
 	for _, a := range slices.Clone(h.away) {
 		if p := a.peer; p != nil {
-			if p.live && p.loaded && h.tick-p.at <= easyLead {
+			to := h.tick
+			if p.watching {
+				to = h.shown()
+			}
+			if p.live && p.loaded && p.at+easyLead >= to {
 				h.returns(a)
 				continue
 			}
@@ -331,7 +335,7 @@ func (h *Host) returns(a *absent) {
 	a.peer.behind = false
 	h.cfg.Log("netplay: %s is back at tick %d, after %v", a.name, h.tick, time.Since(a.since).Round(time.Millisecond))
 	if a.player != 0 {
-		h.tell(jsonMessage(msgLeft, Left{Player: a.player, Name: a.name, Why: "is back", Back: true}))
+		h.tellLeft(Left{Player: a.player, Name: a.name, Why: "is back", Back: true})
 	} else {
 		h.tellOne(a.peer, jsonMessage(msgLeft, Left{Name: a.name, Back: true}))
 	}
@@ -436,6 +440,12 @@ func (h *Host) comeBack(p *peer, who hello) (refused string, later bool) {
 		}
 	}
 	old := h.member(member)
+	if who.Watch && h.cfg.Keep > 0 && old == nil && (member == 0 || p.watching && h.absent(member) == nil) { // the last host knew them, or their place was needed
+		if why := h.seat(p); why != "" {
+			return why, false
+		}
+		member = p.member
+	}
 	switch {
 	case member == 0:
 		return "That match is over.", false // or another with the same code
@@ -460,14 +470,22 @@ func (h *Host) comeBack(p *peer, who hello) (refused string, later bool) {
 		old.w.end()
 		h.leaves(old)
 	}
-	a := h.absent(member)
-	p.key, p.member, p.behind, p.at, p.moved = who.Key, member, true, from-1, time.Now()
-	if a.peer = p; p.watching {
-		h.watch = append(h.watch, p)
-	} else {
+	if p.key, p.member = who.Key, member; !p.watching {
 		h.slots[at] = slot{kind: SlotPlayer, who: p}
 	}
-	w := welcome{Start: *h.start, Member: member, From: from, Tick: h.tick, View: h.view, Code: h.code}
+	h.welcome(p, from)
+	return "", false
+}
+
+// welcome gives p, who has the place of somebody absent, the match from turn from on.
+func (h *Host) welcome(p *peer, from uint64) {
+	h.absent(p.member).peer = p
+	p.behind, p.sent, p.at, p.moved, p.fed = true, from-1, from-1, time.Now(), true
+	w := welcome{Start: *h.start, Member: p.member, From: from, Tick: h.tick, View: h.view, Code: h.code}
+	if p.watching {
+		h.watch = append(h.watch, p)
+		w.Tick = max(h.shown(), from-1)
+	}
 	w.Start.You = p.player
 	for _, s := range h.slots {
 		if s.who != nil && s.who.local {
@@ -483,8 +501,10 @@ func (h *Host) comeBack(p *peer, who hello) (refused string, later bool) {
 	}
 	h.cfg.Log("netplay: %s comes back at tick %d and gets the turns from %d on", p.name, h.tick, from)
 	p.w.send(jsonMessage(msgWelcome, w))
-	go h.feed(p, from)
-	return "", false
+	if p.watching {
+		p.w.send(h.live(h.decided()))
+	}
+	go h.feed(p)
 }
 
 // unseat takes p out of the match's places.
@@ -500,10 +520,10 @@ func (h *Host) unseat(p *peer) bool {
 	return len(h.watch) < n
 }
 
-// feed sends p the turns from tick on, until it has them all and gets the new
-// ones like everybody. A few at a time, so that a slow connection has the time
-// for them. It runs without h.mu.
-func (h *Host) feed(p *peer, tick uint64) {
+// feed sends p the turns after p.sent, until it has them all, or all that a watcher
+// may have, and gets the new ones like everybody. A few at a time, so that a slow
+// connection has the time for them. It runs without h.mu.
+func (h *Host) feed(p *peer) {
 	for {
 		for len(p.w.out) > 1 {
 			select {
@@ -517,21 +537,31 @@ func (h *Host) feed(p *peer, tick uint64) {
 			h.mu.Unlock()
 			return
 		}
-		if tick > h.tick {
-			p.live = true
+		past, from, last := h.past, p.sent+1, h.tick // turns are only added, and never changed
+		if p.watching {
+			last = h.shown()
+		}
+		if from > last {
+			p.live, p.fed = true, false
 			h.tellOne(p, jsonMessage(msgHeirs, h.next))
 			h.tellOne(p, jsonMessage(msgStatus, h.told))
 			h.mu.Unlock()
 			return
 		}
-		past, last := h.past, h.tick // turns are only added, and never changed
 		h.mu.Unlock()
-		m, next := past.pack(tick, last)
-		if next == tick || !p.w.send(m) {
+		m, next := past.pack(from, last)
+		h.mu.Lock()
+		if h.phase == isOver { // Close may have sent the rest already
+			h.mu.Unlock()
+			return
+		}
+		on := next > from && p.w.send(m)
+		p.sent = next - 1
+		h.mu.Unlock()
+		if !on {
 			p.w.end()
 			return
 		}
-		tick = next
 	}
 }
 
@@ -609,7 +639,7 @@ func introduce(conn net.Conn, cfg JoinConfig, with [][]byte, back comeback) (*we
 	back.Nonce = make([]byte, nonceSize)
 	rand.Read(back.Nonce)
 	line, known := lineOf(conn), false
-	if _, err := conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub, Back: &back})); err != nil {
+	if _, err := conn.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub, Back: &back, Watch: cfg.Watch})); err != nil {
 		return nil, nil, errNoHost
 	}
 	in := bufio.NewReader(conn)
@@ -846,7 +876,9 @@ func (c *Client) tryBack(ctx context.Context, s *searching) bool {
 	with := c.with()
 	c.mu.Unlock()
 	defer context.AfterFunc(ctx, func() { conn.SetDeadline(time.Now()) })()
-	w, in, err := introduce(conn, c.cfg, with, back)
+	cfg := c.cfg
+	cfg.Watch = c.watching
+	w, in, err := introduce(conn, cfg, with, back)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.search != s || err != nil || w.From > 1 && w.From != c.next { // the last: this computer's own host has played on meanwhile
@@ -895,6 +927,7 @@ func (c *Client) welcome(w *welcome, line *writer) {
 	clear(c.out)
 	clear(c.over)
 	c.lobby.Settings, c.lobby.Code, c.lobby.View = c.begun.Settings, w.Code, w.View
+	c.watching = c.begun.You == 0
 	for _, p := range c.begun.Players {
 		c.names[p.Member] = p.Name
 	}
@@ -918,7 +951,7 @@ func (c *Client) welcome(w *welcome, line *writer) {
 
 // tookPast is msgPast. c.mu is held.
 func (c *Client) tookPast(b []byte) error {
-	if c.begun == nil || !c.behind {
+	if c.begun == nil || !c.behind && !c.watching {
 		return errors.New("turns that nobody asked for")
 	}
 	return unpack(b, func(t []byte) error {
@@ -970,21 +1003,22 @@ func (c *Client) Search() (Search, bool) {
 }
 
 // Beaten tells the host on this computer whose armies are gone, a bit for each
-// player, so that nobody waits for one of them. all: the match is decided.
-func (c *Client) Beaten(who uint16, all bool) {
+// player, so that nobody waits for one of them. all: the match is decided. ends are those
+// with whom it would be, if they left now.
+func (c *Client) Beaten(who uint16, all bool, ends uint16) {
 	if all {
 		who = 1<<(MaxPlayers+1) - 1
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if who != c.beaten {
-		c.beaten = who
+	if who != c.beaten || ends != c.ends {
+		c.beaten, c.ends = who, ends
 		c.tellBeaten()
 	}
 }
 
 func (c *Client) tellBeaten() {
 	if c.line != nil && c.me == c.host {
-		c.line.send(message(msgBeaten, binary.AppendUvarint(nil, uint64(c.beaten))))
+		c.line.send(message(msgBeaten, binary.AppendUvarint(binary.AppendUvarint(nil, uint64(c.beaten)), uint64(c.ends))))
 	}
 }

@@ -46,11 +46,12 @@ func (a *App) onlineDemo() {
 		}
 	case s == nil || s.net == nil:
 	case s.host == nil:
-		if l := s.net.Lobby(); w[1] == "watch" {
-			if _, watches := l.Me(); !watches {
-				s.net.Take(netplay.MaxPlayers)
-			}
-		} else if _, watches := l.Me(); !watches && !l.Slots[l.You].Ready {
+		l := s.net.Lobby()
+		if _, watches := l.Me(); w[1] == "watch" && !watches {
+			s.net.Take(netplay.MaxPlayers)
+			return
+		}
+		if _, watches := l.Me(); !watches && !l.Slots[l.You].Ready {
 			s.net.Ready(true)
 		}
 	default:

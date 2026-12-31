@@ -37,7 +37,7 @@ func (a *App) demoLobby(demo string) {
 	if err != nil {
 		return
 	}
-	h := netplay.NewHost(netplay.HostConfig{Check: demo, Settings: raw, Watchers: netplay.MaxWatchers})
+	h := netplay.NewHost(netplay.HostConfig{Check: demo, Settings: raw, Watchers: netplay.MaxWatchers, Delay: netplay.WatchDelay})
 	for i := n; i < MaxSlots; i++ {
 		h.SetSlot(i, netplay.SlotClosed)
 	}
@@ -70,9 +70,7 @@ func (a *App) demoLobby(demo string) {
 		}
 		for _, name := range []string{"Lena", "Tomas"} {
 			if c, err := net.Dial("tcp", l.Addr().String()); err == nil {
-				if g, err := netplay.Join(c, name, demo); err == nil {
-					g.Take(netplay.MaxPlayers)
-				}
+				netplay.JoinWith(c, netplay.JoinConfig{Name: name, Check: demo, Watch: true})
 			}
 		}
 		for i := 4; i < 7; i++ {

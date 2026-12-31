@@ -177,6 +177,10 @@ func (c *Client) lose(bye bool) {
 		return
 	}
 	last := bye && c.next > c.owed && len(c.guests()) == 1 // there is nobody else to look for
+	if c.hasAll() {
+		c.finish(errSeen)
+		return
+	}
 	if c.behind && !last || c.watching && c.begun != nil { // it can't take over, nor wait for who does
 		c.strand(errLostHost)
 		return
@@ -332,8 +336,8 @@ const keptTurns = 4 * maxLead
 func (c *Client) lead(group []*link, now time.Time) {
 	a, b := within()
 	h := &Host{cfg: HostConfig{Check: c.cfg.Check, Settings: c.lobby.Settings, Interval: c.cfg.Interval, Log: c.cfg.Log,
-		Keep: c.cfg.Keep, Wait: c.cfg.Wait, Watchers: c.cfg.Watchers}, done: make(chan struct{}),
-		hashes: map[uint64]uint64{}, over: maps.Clone(c.over), spent: map[int]time.Duration{}, key: c.cfg.Key, looked: now, beaten: c.beaten, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
+		Keep: c.cfg.Keep, Wait: c.cfg.Wait, Watchers: c.lobby.Seats, Delay: c.lobby.Delay}, done: make(chan struct{}),
+		hashes: map[uint64]uint64{}, over: maps.Clone(c.over), spent: map[int]time.Duration{}, key: c.cfg.Key, looked: now, beaten: c.beaten, ends: c.ends, settings: c.lobby.Settings, code: c.lobby.Code, members: (c.view + 1) << 10, view: c.view + 1, started: now}
 	if h.cfg.Interval <= 0 {
 		h.cfg.Interval = DefaultInterval
 	}
@@ -354,6 +358,7 @@ func (c *Client) lead(group []*link, now time.Time) {
 	var left []Left
 	if t.Begun {
 		start := *c.begun
+		h.cfg.Watchers, h.cfg.Delay = start.Seats, start.Delay
 		h.phase, h.tick, h.settings, h.start, h.past = inMatch, t.Tick, c.begun.Settings, &start, c.past
 		h.past.turns, h.past.sums = slices.Clone(c.past.turns), slices.Clone(c.past.sums)
 		for i := range h.slots {
@@ -430,7 +435,7 @@ func (c *Client) lead(group []*link, now time.Time) {
 	h.tellLobby()
 	h.inherit()
 	for _, l := range left {
-		h.tell(jsonMessage(msgLeft, l))
+		h.tellLeft(l)
 	}
 	h.cfg.Log("netplay: %s is the host now, with %d others, from tick %d", me.name, len(group), t.Tick)
 

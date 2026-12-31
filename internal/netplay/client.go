@@ -67,6 +67,12 @@ type Client struct {
 	rewound  bool         // and hasn't begun with that
 	watching bool
 	beaten   uint16
+	ends     uint16
+
+	// Watching (watch.go).
+	live  uint64 // the match's last turn
+	open  bool   // all of them are for this watcher, because it is over
+	whole uint64 // and which was the last then
 }
 
 // JoinConfig is what a Client needs to know. Name and Check are for the host.
@@ -90,9 +96,11 @@ type JoinConfig struct {
 	// Dial finds the match's host again, whoever that is by then. code is the lobby's.
 	// Without it a connection that breaks is the end of the match here.
 	Dial func(ctx context.Context, code string) (net.Conn, error)
-	// Keep, Wait and Watchers are HostConfig's. Without Keep nobody comes back.
+	// Keep and Wait are HostConfig's. Without Keep nobody comes back.
 	Keep, Wait time.Duration
-	Watchers   int
+	// Watch is that this player only wants to watch, also where they could play. Whoever
+	// comes to a match under way watches it in any case.
+	Watch bool
 	// Own is the host on this computer, for its own player.
 	Own *Host
 }
@@ -113,16 +121,22 @@ func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
 	}
 	c.SetDeadline(time.Now().Add(idleTimeout))
 	pub, _ := cl.cfg.Key.Public().(ed25519.PublicKey)
-	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub})); err != nil {
+	if _, err := c.Write(jsonMessage(msgHello, hello{Version: Version, Check: cfg.Check, Name: cfg.Name, Key: pub, Watch: cfg.Watch})); err != nil {
 		c.Close()
 		return nil, errors.New("the connection to the host was lost")
 	}
 	in := bufio.NewReader(c)
 	kind, b, err := readMessage(in, maxFromHost)
-	if err == nil && kind != msgLobby && kind != msgBye {
+	var w welcome
+	switch {
+	case err != nil:
+	case kind == msgWelcome: // it is under way, and this player watches it
+		if json.Unmarshal(b, &w) != nil || w.From != 1 || w.Start.You != 0 || len(w.Start.Settings) > maxSettings || w.Start.Check() != nil {
+			err = errors.New("a match that can't be")
+		}
+	case kind != msgLobby && kind != msgBye:
 		err = errors.New("neither in nor out")
-	}
-	if err == nil {
+	default:
 		err = cl.take(kind, b)
 	}
 	if err != nil {
@@ -136,7 +150,13 @@ func JoinWith(c net.Conn, cfg JoinConfig) (*Client, error) {
 		return nil, errors.New("the host doesn't answer")
 	}
 	c.SetDeadline(time.Time{})
-	cl.line = newWriter(c)
+	cl.mu.Lock()
+	if cl.line = newWriter(c); kind == msgWelcome {
+		cl.begun = &w.Start
+		cl.welcome(&w, cl.line)
+		cl.rewound = false // there was nothing before
+	}
+	cl.mu.Unlock()
 	go cl.hear(c, cl.line, in)
 	go cl.watch()
 	return cl, nil
@@ -283,7 +303,7 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		if err := json.Unmarshal(b, &l); err != nil {
 			return err
 		}
-		if l.You < 0 || l.You >= MaxPlayers+len(l.Watchers) || len(l.Watchers) > MaxWatchers || len(l.Settings) > maxSettings {
+		if l.You < 0 || l.You >= MaxPlayers+len(l.Watchers) || len(l.Watchers) > MaxWatchers || l.Seats < 0 || l.Seats > MaxWatchers || l.Delay < 0 || l.Delay > MaxDelay || len(l.Settings) > maxSettings {
 			return errors.New("a lobby that can't be")
 		}
 		for i := range l.Slots {
@@ -342,15 +362,17 @@ func (c *Client) take(kind msgKind, b []byte) error {
 		}
 	case msgPast:
 		return c.tookPast(b)
+	case msgLive:
+		return c.tookLive(b)
 	case msgLeft:
 		var l Left
 		if err := json.Unmarshal(b, &l); err != nil {
 			return err
 		}
-		if l.Name, l.Why = CleanName(l.Name), cleanText(l.Why); len(c.left) < 2*MaxPlayers && l.Player != 0 {
+		if l.Name, l.Why = CleanName(l.Name), cleanText(l.Why); len(c.left) < 2*MaxPlayers && (l.Player != 0 || l.Watch) {
 			c.left = append(c.left, l)
 		}
-		if l.Back && c.begun != nil && l.Player == c.begun.You {
+		if l.Back && !l.Watch && c.begun != nil && l.Player == c.begun.You {
 			c.behind, c.replay = false, false
 		}
 		if c.begun != nil && l.Player >= 1 && int(l.Player) <= len(c.begun.Players) {
@@ -417,6 +439,9 @@ func (s *Start) Check() error {
 			return errors.New("two players in one place")
 		}
 	}
+	if s.Delay < 0 || s.Delay > MaxDelay || s.Seats < 0 || s.Seats > MaxWatchers {
+		return errors.New("watchers that can't be")
+	}
 	if len(s.Watchers) > MaxWatchers {
 		return errors.New("too many watchers")
 	}
@@ -436,6 +461,9 @@ func (s *Start) Check() error {
 func (c *Client) Err() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.watching && c.open && len(c.turns) > 0 { // there is more to see
+		return nil
+	}
 	return c.err
 }
 
@@ -545,6 +573,9 @@ func (c *Client) Waiting() int {
 	if c.rewound {
 		return 0
 	}
+	if c.watching && c.open && c.at >= c.owed { // it has the rest at once, but goes on as before
+		return min(len(c.turns), 1)
+	}
 	return len(c.turns)
 }
 
@@ -604,8 +635,12 @@ func (c *Client) Status() Status {
 func (c *Client) News() []Left {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	l := c.left
-	c.left = nil
+	n := len(c.left)
+	if c.watching {
+		n = ripe(c.left, c.at, func(l Left) uint64 { return l.Tick })
+	}
+	l := slices.Clone(c.left[:n])
+	c.left = c.left[n:]
 	return l
 }
 
@@ -620,7 +655,11 @@ func (c *Client) Say(s Say) {
 func (c *Client) Said() []Say {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := c.said
-	c.said = nil
+	n := len(c.said)
+	if c.watching {
+		n = ripe(c.said, c.at, func(s Say) uint64 { return s.Tick })
+	}
+	s := slices.Clone(c.said[:n])
+	c.said = c.said[n:]
 	return s
 }

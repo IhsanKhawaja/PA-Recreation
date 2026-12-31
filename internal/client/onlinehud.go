@@ -4,6 +4,8 @@ import (
 	"slices"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
+
+	"github.com/IhsanKhawaja/PA-Recreation/internal/meet"
 )
 
 // What a match with other people shows while it runs: who has left, why it
@@ -43,7 +45,13 @@ func (s *session) pauseHead() (head, line string) {
 	case s.net.Status().Paused != "":
 		return "PAUSED", pausedBy(s.net.Status().Paused) + " paused the match"
 	case s.host != nil:
-		return "MENU", hostLeaves(s.host.Heir())
+		line := hostLeaves(s.host.Heir())
+		if s.listen != nil && s.host.Lobby().Seats > 0 {
+			if code, _ := s.listen.Code(); code != "" {
+				line += "   Join code: " + meet.Pretty(code)
+			}
+		}
+		return "MENU", line
 	case watching:
 		return "MENU", "Watching"
 	}
@@ -70,7 +78,7 @@ func (a *App) drawOnline() {
 	}
 	sw, sh := int32(winW()), int32(winH())
 	y := int32(px(112))
-	if a.curr.Landing.On {
+	if a.curr.Landing.On && !a.notYet() {
 		y = int32(px(78)) + 124 // under its banner
 	}
 	y += int32(a.tilesDown() / zoom)
@@ -99,7 +107,11 @@ func (a *App) drawOnline() {
 		}
 		return
 	case why != "" && s.broke == "" && !a.curr.GameOver:
-		line(why, 22, visorWarm)
+		size := int32(22)
+		if a.notYet() {
+			size = 30 // there is nothing else to see
+		}
+		line(why, size, visorWarm)
 	}
 	for _, w := range away {
 		line(w, 22, visorWarm)

@@ -31,6 +31,9 @@ type party struct {
 	apart func(a, b string) bool // two guests who can't connect
 
 	keep, wait time.Duration // HostConfig's
+	delay      int           // the same
+	seats      int           // for watchers, 0 = only for those who are there from the start
+	ais        int           // computer players
 	mu         sync.Mutex
 	split      atomic.Bool    // the internet between the two homes is broken (home)
 	open       map[*pc]string // who can be found by the code, and where
@@ -163,7 +166,10 @@ func (p *party) gather(n, watch int) {
 	for _, name := range guestNames[:n] {
 		p.pcs = append(p.pcs, &pc{name: name, done: make(chan struct{})})
 	}
-	h := NewHost(HostConfig{Check: testCheck, Settings: json.RawMessage(`{"at":0}`), Interval: 2 * time.Millisecond, Log: p.log, Keep: p.keep, Wait: p.wait, Watchers: watch})
+	h := NewHost(HostConfig{Check: testCheck, Settings: json.RawMessage(`{"at":0}`), Interval: 2 * time.Millisecond, Log: p.log, Keep: p.keep, Wait: p.wait, Watchers: max(watch, p.seats), Delay: p.delay})
+	for i := range p.ais {
+		h.SetSlot(MaxPlayers-1-i, SlotAI)
+	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
