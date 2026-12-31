@@ -771,6 +771,11 @@ Item IDs match `docs/FEEDBACK.md`, which holds the desired behavior and acceptan
     - [x] Follow-up (NET-3): teams, in matches with other people and against the computer.
     - [x] Follow-up (NET-3): chat, and showing allies a place.
     - [ ] Follow-up (NET-3): chat in the lobby; shared armies.
+  - [x] **MN-5: eight players, eight teams, ten planets** 👁. The setup screen and the lobby have a card for each team, with + AI, + Player, move and remove; new solar systems of 1 to 10 planets are made from a seed; guests can take any open place.
+    - [ ] Follow-up (MN-5): what Titans' lobby has and ours doesn't: an income per player, shared armies, picking one's color, sudden death, a new host when the host leaves.
+    - [ ] Follow-up (MN-5): everybody starts on the first planet. Titans spreads large matches over several.
+    - [ ] Follow-up (MN-5): single ticks of a match with eight computers can take longer than 50 ms, when many paths are looked for at once. Up to four have the same.
+    - [ ] Follow-up (MN-5): how fast eight colors draw on a real graphics card (`docs/measure/MEASURE.md`).
 - [x] **AI-7: Easy, normal, hard and extreme computer players**, chosen by slot: 0.5, 1, 1.5 and 2.2 times the usual income.
   - [ ] Follow-up (AI-7): an easy one could also react more slowly and attack later.
 - [x] **SV-1: Saved matches.** Save Game, Load Game, going on with a match and watching one again, also those with other people.

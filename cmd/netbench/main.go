@@ -39,6 +39,7 @@ import (
 	"github.com/IhsanKhawaja/PA-Recreation/internal/meet"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netmatch"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/netplay"
+	"github.com/IhsanKhawaja/PA-Recreation/internal/planetspec"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/protocol"
 	"github.com/IhsanKhawaja/PA-Recreation/internal/sim"
 )
@@ -56,6 +57,8 @@ var (
 	computer  = flag.Int("ai", 0, "with -host: how many computer players besides")
 	seed      = flag.Uint64("seed", 1, "with -host: the match's seed")
 	bodies    = flag.Int("bodies", 2, "with -host: planets and moons")
+	planets   = flag.Int("planets", 0, "with -host: play in a new solar system with this many planets and moons, 1 to 10, made from the seed")
+	teams     = flag.String("teams", "", "with -host: everybody's team, a digit each in the order of the slots, 0 = none: 1122 is two against two")
 	landing   = flag.Bool("landing", true, "with -host: begin with the landing phase")
 	hordes    = flag.String("horde", "", `with -host: a battle of "tiny", "large" or "titans"`)
 	interval  = flag.Duration("interval", netplay.DefaultInterval, "with -host: how long a tick takes; less plays faster than the game does")
@@ -75,12 +78,22 @@ type settings struct {
 	Seed    uint64
 	Bodies  int
 	Landing bool
+	Planets int    `json:",omitempty"`
+	Players int    `json:",omitempty"` // for the size of them
+	Teams   string `json:",omitempty"`
 	Horde   string
 }
 
 func (s settings) config() (sim.Config, func(*sim.World) ai.Sim, error) {
 	cfg := sim.DefaultConfig()
 	cfg.Seed, cfg.Bodies, cfg.Moon, cfg.Sun, cfg.Cliffs, cfg.Landing = s.Seed, s.Bodies, true, true, true, s.Landing
+	if s.Planets > 0 {
+		sys := planetspec.Generate(s.Seed, s.Planets, 1, s.Players)
+		cfg.Planet, cfg.Moons = &sys.Home, sys.All()
+	}
+	for _, r := range s.Teams {
+		cfg.Teams = append(cfg.Teams, uint8(r-'0'))
+	}
 	if s.Horde == "" {
 		return cfg, nil, nil
 	}
@@ -139,7 +152,10 @@ func main() {
 }
 
 func host() (*netplay.Host, *netplay.Client, error) {
-	s := settings{*seed, *bodies, *landing, *hordes}
+	s := settings{Seed: *seed, Bodies: *bodies, Landing: *landing, Horde: *hordes, Planets: *planets, Players: 1 + *guests + *computer, Teams: *teams}
+	if len(s.Teams) > 0 && len(s.Teams) != s.Players || strings.Trim(s.Teams, "012345678") != "" {
+		return nil, nil, errors.New("-teams: a digit for every player")
+	}
 	if _, _, err := s.config(); err != nil {
 		return nil, nil, err
 	}
@@ -177,7 +193,7 @@ func host() (*netplay.Host, *netplay.Client, error) {
 	}
 	go h.Serve(l)
 	if *guests < 0 || *guests >= netplay.MaxPlayers {
-		return nil, nil, errors.New("-guests: 0 to 3")
+		return nil, nil, fmt.Errorf("-guests: 0 to %d", netplay.MaxPlayers-1)
 	}
 	c, err := netplay.Join(h.Local(), or(*name, "Host"), netmatch.Check())
 	if err != nil {

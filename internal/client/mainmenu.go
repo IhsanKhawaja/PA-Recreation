@@ -477,6 +477,7 @@ func (a *App) drawMenuScreen() {
 	default:
 		a.drawSetup(sw, sh)
 	}
+	tourHand.draw()
 }
 
 // drawReturnToMenu draws the buttons under the end of a match: the graphs (graphs.go)

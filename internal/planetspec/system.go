@@ -702,7 +702,7 @@ func (s System) Save(path string) error {
 
 // ---------------------------------------------------------------- premade
 
-// Premade are the systems that come with the game, for matches of up to four:
+// Premade are the systems that come with the game:
 // new ones go last, since the first is what tests and pictures use.
 func Premade() []System {
 	return append(slices.Clone(premade), fourForts())

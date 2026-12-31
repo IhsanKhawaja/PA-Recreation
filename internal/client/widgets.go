@@ -611,6 +611,9 @@ func readWInput() wInput {
 		Released: rl.IsMouseButtonReleased(rl.MouseButtonLeft),
 		Wheel:    rl.GetMouseWheelMove(),
 	}
+	if t := &tourHand; t.on {
+		in.Down, in.Pressed, in.Released = t.down, t.pressed, t.released
+	}
 	add := func(wk wKey, keys ...int32) {
 		for _, k := range keys {
 			if rl.IsKeyPressed(k) || rl.IsKeyPressedRepeat(k) {
