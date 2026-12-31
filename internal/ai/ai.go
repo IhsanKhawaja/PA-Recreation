@@ -462,6 +462,8 @@ type Player struct {
 	gunFront    mathx.Vec3          // ... and where it has got to (direction)
 	walled      mathx.Vec3          // turtle.go: the side of its fortress that the enemy comes to
 	gunLine     bool                // ... with at least one gun
+	strikesMade int                 // orbiter.go: laser satellites ordered so far
+	landMade    uint64              // striker.go: when its land factories last had their turn
 	firstAttack uint64              // the tick before which it doesn't attack
 
 	skill      skill                        // level.go
@@ -1503,6 +1505,7 @@ func (p *Player) produce(cmds []protocol.Command) []protocol.Command {
 			p.produced++
 			if isStrike(item) {
 				p.myStrike++
+				p.strikesMade++
 			}
 		default:
 			continue

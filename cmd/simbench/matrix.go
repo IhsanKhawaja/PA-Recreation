@@ -65,6 +65,9 @@ func runMatrix(out io.Writer, seeds []uint64, ticks int, cfg sim.Config, spec st
 			}
 		}
 	}
+	if len(jobs) == 0 {
+		return fmt.Errorf("-matrix: %q has nobody to play against", spec)
+	}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, runtime.NumCPU())
 	for _, j := range jobs {

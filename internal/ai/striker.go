@@ -48,8 +48,11 @@ func (p *Player) strikerPick(f protocol.DefID, _ []protocol.DefID) (protocol.Def
 	if f == defs.AirFactory {
 		return defs.AirBomber, true
 	}
-	if p.gathers() && p.mine[defs.AirFactory] > 0 && !p.floating() && p.threats().atBase == 0 && (p.tick/ThinkEvery)%strikerRest != 0 {
-		return "", true
+	if p.gathers() && p.mine[defs.AirFactory] > 0 && !p.floating() && p.threats().atBase == 0 {
+		if p.tick != p.landMade && p.tick < p.landMade+strikerRest*ThinkEvery {
+			return "", true
+		}
+		p.landMade = p.tick
 	}
 	return "", false
 }

@@ -27,7 +27,7 @@ func orbiterHabits() habits {
 	h.turrets, h.turretsEarly = 3, true
 	h.orbitAt, h.orbitSpots, h.orbitIncome, h.strikes, h.snipes = orbiterFrom, orbiterSpots, orbiterIncome, orbiterStrike, true
 	h.saver = func(p *Player) bool {
-		return p.mine[launcher] > 0 && p.myStrike < orbiterFirst && p.threats().atBase == 0 && !p.simple() && p.tick+gentleBuild >= p.surprise()
+		return p.mine[launcher] > 0 && p.strikesMade < orbiterFirst && p.orbitReady() && p.threats().atBase == 0 && !p.simple() && p.tick+gentleBuild >= p.surprise()
 	}
 	h.works = (*Player).liftOff
 	return h
@@ -45,7 +45,7 @@ func (p *Player) surprise() uint64 {
 
 // liftOff is the launcher, before what else a builder would do.
 func (p *Player) liftOff(*protocol.UnitState) (protocol.DefID, mathx.Vec3, bool) {
-	if p.tick < orbiterFrom || p.simple() || p.count(launcher) > 1 || p.count(launcher) > 0 && (p.mine[launcher] < 1 || p.metal.Income < orbiterSecond || p.myStrike < orbiterFirst) || !p.orbitReady() || p.threats().atBase > 0 || slices.Contains(p.locked, launcher) {
+	if p.tick < orbiterFrom || p.simple() || p.count(launcher) > 1 || p.count(launcher) > 0 && (p.mine[launcher] < 1 || p.metal.Income < orbiterSecond || p.strikesMade < orbiterFirst) || !p.orbitReady() || p.threats().atBase > 0 || slices.Contains(p.locked, launcher) {
 		return "", mathx.Vec3{}, false
 	}
 	site, ok := p.baseSite(launcher)

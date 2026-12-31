@@ -1665,14 +1665,14 @@ where nobody chose is the same as before there were styles. What numbers can't s
   45% of their health; a group that could kill the commander within a minute goes for it. At half its size it goes home.
   A group past its usual size dares more. From minute 16 on it wants a launcher in any case: two flyers could go on for ever.
 - **Turtle** (`turtle.go`): a ring of Laser Towers, most of it where the enemy's way to the base ends (`approach`), walls before them, up to
-  five Artillery Turrets behind, up to eight AA turrets, an early advanced factory. Its army fights within 340 of the base or against
+  five Artillery Turrets behind, up to four AA turrets, an early advanced factory. Its army fights within 560 of the base or against
   what is far weaker (`staysIn`) and leaves after minute 10, 6,000 metal at a time. Siege Cannons, a silo or a titan come late.
 - **Artillery** (`artillery.go`): a crew of builders sets one Artillery Turret after the other, each covered by the last, with a radar and a
   tower, along the way to the enemy (`creepSite`, `toGo`). The army, Lobbers behind Bulwarks, waits at the foremost gun (`camp`).
 - **Swarm** (`swarm.go`): Arclights, Scrappers and Rippers from as many basic factories as its income feeds, floods of 40 to 130, no towers.
 - **Orbiter** (on the setup screen "Orbital", `orbiter.go`): two launchers from minute 5 and up to five Laser Satellites, which go for the
   commander unless a Skylance is there.
-- **Striker** ("Bomber strike", `striker.go`): plays like Balanced for six minutes, then keeps its bombers until there are 30 and sends all
+- **Striker** ("Bomber strike", `striker.go`): plays like Balanced for four minutes, then keeps its bombers until there are 30 and sends all
   of them at the commander. After two such strikes it goes on like a Flyer.
 - **Creeper** ("Tower creep", `creeper.go`): the Artillery's army, and Laser Towers step by step (`towerOn`) instead of guns.
 - **Expander** (`expander.go`): five fabricators at once and next to no army before minute 6.5, no attack before minute 9.

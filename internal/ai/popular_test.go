@@ -225,3 +225,38 @@ func TestLinesWaitForTheirTime(t *testing.T) {
 		t.Errorf("a tower stands %.0f from the enemy", at)
 	}
 }
+
+// While bombers gather, a striker's factories on land go on at half speed, however seldom its
+// level looks and whatever second that falls on.
+func TestStrikerKeepsAnArmy(t *testing.T) {
+	sc := newScene(t)
+	for _, looks := range []uint64{20, 160, 200} {
+		p := New(2, sc.td).Playing([]uint8{0, uint8(Striker)}, nil)
+		p.mine[defs.AirFactory] = 1
+		p.metal = protocol.Resource{Stored: 0, Capacity: 1000}
+		n := 0
+		for p.tick = strikerFrom + 20; p.tick < strikerFrom+2400; p.tick += looks {
+			if id, ok := p.strikerPick(defs.BotFactory, nil); id == "" && !ok {
+				n++
+			}
+		}
+		if want := 2400 / int(max(looks, strikerRest*ThinkEvery)); n < want-1 || n > want+1 {
+			t.Errorf("looking every %d ticks: %d turns in two minutes, want about %d", looks, n, want)
+		}
+	}
+}
+
+// The army doesn't wait at a gun that is gone.
+func TestCampNeedsItsGun(t *testing.T) {
+	sc := newScene(t)
+	p := New(2, sc.td).Playing([]uint8{0, uint8(Artillery)}, nil)
+	at := sc.at(200, 0)
+	p.base, p.gunFront, p.gunLine = sc.at(0, 0).Norm(), at.Norm(), true
+	if _, ok := p.camp(); ok {
+		t.Error("a camp without a gun")
+	}
+	p.structs = []structure{{id: 9, owner: 2, def: defs.Artillery, dir: at.Norm(), built: 1}}
+	if _, ok := p.camp(); !ok {
+		t.Error("no camp at the gun")
+	}
+}

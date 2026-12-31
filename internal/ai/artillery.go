@@ -51,7 +51,7 @@ func artilleryHabits() habits {
 }
 
 // creep is what builder b builds of the line of guns, if anything. Those of its crew do
-// nothing else: ok without a def tells them to wait.
+// nothing else while somebody is on the way to build one: ok without a def tells them to wait.
 func (p *Player) creep(b *protocol.UnitState) (def protocol.DefID, dir mathx.Vec3, ok bool) {
 	if b.ID == p.commander || !buildsGates(b.Def) || defs.Get(b.Def).Advanced || !p.haveEnemy {
 		return "", mathx.Vec3{}, false
@@ -60,7 +60,7 @@ func (p *Player) creep(b *protocol.UnitState) (def protocol.DefID, dir mathx.Vec
 		return "", mathx.Vec3{}, false
 	}
 	def, dir, ok = p.creepSite()
-	return def, dir, ok || p.count(defs.Artillery) > 0 // waits
+	return def, dir, ok || p.count(defs.Artillery) > p.mine[defs.Artillery] // waits
 }
 
 // enlist reports whether builder b is one of the crew that builds towards the enemy, which
@@ -152,7 +152,9 @@ func (p *Player) creepSite() (protocol.DefID, mathx.Vec3, bool) {
 
 // camp is where an artillery player's army waits: just behind the foremost gun.
 func (p *Player) camp() (mathx.Vec3, bool) {
-	if !p.how().camps || !p.gunLine {
+	if !p.how().camps || !p.gunLine || !slices.ContainsFunc(p.structs, func(s structure) bool {
+		return s.owner == p.id && s.built >= 1 && s.dir == p.gunFront
+	}) {
 		return mathx.Vec3{}, false
 	}
 	back := p.base.Sub(p.gunFront).ProjectOnPlane(p.gunFront)
