@@ -415,7 +415,7 @@ func (m *mainMenu) demoDesign(demo string) {
 		}
 		m.design.tab = tabPlace
 	case "designer-ten", "designer-ten-orbits", "designer-ten-around": // ten bodies, the last page with its list open
-		s = planetspec.Generate(1, planetspec.MaxBodies, 1, 2)
+		s = planetspec.Generate(3, planetspec.MaxBodies, 1, 2)
 		if demo != "designer-ten" {
 			m.design.tab, body = tabOrbit, 5
 		}
