@@ -92,6 +92,16 @@ var titansScenes = []scene{
 		s.play(9)
 		client.DemoGesture.Sel = []protocol.EntityID{a, b, c}
 	}},
+	// Tanks on a long drive, with the camera going along.
+	{"follow-camera", func(s *stage) {
+		var ids []protocol.EntityID
+		for i := range 6 {
+			ids = append(ids, s.put(defs.VehicleTank, s.me, -60+float64(i%3)*16, -40+float64(i/3)*16, 300, 0))
+		}
+		s.give(protocol.CmdMove, 0, false, 500, 60, 0, ids...)
+		s.play(1)
+		client.DemoGesture.Sel, client.DemoGesture.Follow = ids, true
+	}},
 }
 
 // give is an order at (x, z), behind the others with more.
