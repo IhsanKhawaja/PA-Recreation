@@ -2404,3 +2404,10 @@ Worked: `internal/client/mainmenu.go` adds a menu mode to the App (immediate-mod
 - **Not known:** how it feels by hand, the speed on the Mac, and an online match between two homes.
 - **Titans:** the leads were forum posts about its flow fields and a write-up of Supreme Commander 2's; its own numbers for how close units pass buildings aren't public.
 - **How I steered / corrected the agent:** Ihsan: "Pathfinding in bases is really bad and in tight spaces. fix that".
+
+## 2026-12-31 13:00 — Extractors on all the metal in a circle
+- **Session/branch:** client/area-extractors (cloud thread)
+- **What was built:** With an extractor picked, a drag draws a circle around the press, and letting go orders one on every free metal spot inside, the nearest to the builder first. Past the planet's edge it is every spot of the planet, up to 100. Spots with something on them, under water or already in the queue are left out. Until now a drag took only the spots along a line.
+- **Titans:** the same drag, whole planet included. Its builders share the spots among them; ours go together from one to the next, as with every line of buildings.
+- **Not known:** whether anybody misses the line. A small drag still turns the building.
+- **Pictures:** `docs/screenshots/extractor-area.jpg` (`-demo-stage extractor-area`)
