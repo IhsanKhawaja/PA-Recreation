@@ -134,6 +134,7 @@ type Def struct {
 	// metal a second, ArmCost each, while its Magazine has room.
 	ArmRate, ArmCost float64
 
+	Rocket         bool // orbital launcher (sim/liftoff.go): what it makes goes up on a rocket
 	Holds          int  // unit cannon (sim/throw.go): it throws what it makes to its rally point, on any body, and holds this many
 	Hidden         bool // a mine: enemies see it only within the MineVision of one of theirs
 	MineVision     float64
@@ -1228,7 +1229,7 @@ var All = []Def{
 		ID: OrbitalLauncher, Name: "Orbital Launcher", Kind: structure, Layer: land,
 		Chassis: protocol.ChassisCylinder, Hotkey: "l",
 		Radius: 13, MaxHealth: 6000, Cost: cost(900, 0), BuildRate: 30, EnergyPerMetal: 33.3, // PA orbital launcher rate (palobby factories table); orbital factory E/M ratio
-		Builds: orbitalMenu,
+		Builds: orbitalMenu, Rocket: true,
 	},
 	{
 		ID: OrbitalFighter, Name: "Orbital Fighter", Kind: unit, Layer: orbital,

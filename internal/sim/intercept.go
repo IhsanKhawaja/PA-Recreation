@@ -38,7 +38,7 @@ func (o Order) returning() bool { return o.Kind == OrderAttackMove && o.Approach
 // onGuard reports whether u is a fighter without orders of its own: idle, or
 // already away from its post for a fight.
 func (u *Unit) onGuard() bool {
-	return u.intercepts() && u.Built >= 1 && u.Body != 0 && (len(u.Orders) == 0 || u.combat.post != (mathx.Vec3{}))
+	return u.intercepts() && u.Built >= 1 && !u.launching() && u.Body != 0 && (len(u.Orders) == 0 || u.combat.post != (mathx.Vec3{}))
 }
 
 // guardPos is what an engagement of u is leashed to: the post of a fighter

@@ -68,7 +68,7 @@ func (w *World) updateVision() {
 	w.visTick = w.tick
 	mark := w.tick + 1
 	for _, u := range w.Units {
-		if u.Body == 0 || u.Owner == 0 || int(u.Owner) > len(w.Players) {
+		if u.Body == 0 || u.Owner == 0 || int(u.Owner) > len(w.Players) || u.launching() {
 			continue
 		}
 		bv := w.bodyVis(u.Body)

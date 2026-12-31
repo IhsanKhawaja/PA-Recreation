@@ -76,7 +76,7 @@ func TestLauncherBuildsOrbitalUnitsAtOrbit(t *testing.T) {
 	stepUntil(w, 300*TickRate, func() bool {
 		got = got[:0]
 		for _, u := range w.Units {
-			if u.Layer == protocol.LayerOrbital {
+			if u.Layer == protocol.LayerOrbital && !u.climbing() {
 				got = append(got, u)
 			}
 		}

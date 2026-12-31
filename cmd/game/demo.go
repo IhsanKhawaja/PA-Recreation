@@ -423,7 +423,7 @@ func demoTransfer(world *sim.World, game client.Sim, stage string) (mathx.Vec3, 
 	// own returns player 1's first finished unit of def, if any.
 	own := func(def protocol.DefID) (protocol.UnitState, bool) {
 		for _, u := range game.Snapshot().Units {
-			if u.Owner == p.ID && u.Def == def && u.Built >= 1 {
+			if u.Owner == p.ID && u.Def == def && u.Built >= 1 && u.Launch == 0 {
 				return u, true
 			}
 		}

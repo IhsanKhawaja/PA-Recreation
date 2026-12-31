@@ -13,6 +13,9 @@ const provokedFor = 6 * TickRate
 
 // mayFire reports whether u shoots and goes for enemies by itself now.
 func (u *Unit) mayFire() bool {
+	if u.launching() {
+		return false
+	}
 	return u.fire == protocol.FireAtWill || u.fire == protocol.ReturnFire && u.combat.provoked > 0
 }
 
