@@ -509,6 +509,11 @@ func lobbyHint(l netplay.Lobby, host bool) string {
 	case len(not) > 0:
 		return "Waiting for " + listed(not) + " to be ready."
 	}
+	for _, s := range l.Slots {
+		if s.Kind == netplay.SlotOpen {
+			return "Ready to start. A place that nobody has taken by then stays empty."
+		}
+	}
 	return "Everybody is ready."
 }
 

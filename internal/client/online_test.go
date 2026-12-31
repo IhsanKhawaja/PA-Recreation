@@ -163,6 +163,10 @@ func TestLobbyHint(t *testing.T) {
 	if h := lobbyHint(l, true); !strings.Contains(h, "B") {
 		t.Error(h)
 	}
+	l.Slots[1].Ready = true
+	if h := lobbyHint(l, true); !strings.Contains(h, "nobody has taken") { // the others are open
+		t.Error(h)
+	}
 	if n := players(l); n != 3 {
 		t.Error(n, "players")
 	}
