@@ -155,7 +155,7 @@ func (a *App) layoutSandbox(top float64) {
 		rows[1] = append(rows[1], sandKey{act: sandCount, n: i, text: fmt.Sprintf("×%d", n), on: i == s.count})
 	}
 	rows[1] = append(rows[1], sandKey{act: sandTake, text: "Take away", on: s.taker}, sandKey{act: sandClear, text: "Clear side"})
-	rows[2] = append(rows[2], sandKey{act: sandFull, text: "Endless metal", on: s.full[who]}, sandKey{act: sandStill, text: "Stand still", on: s.still[who]})
+	rows[2] = append(rows[2], sandKey{act: sandFull, text: "Endless resources", on: s.full[who]}, sandKey{act: sandStill, text: "Stand still", on: s.still[who]})
 	if _, ok := a.sim.(interface{ SeeAll(on bool) }); ok {
 		rows[2] = append(rows[2], sandKey{act: sandFog, text: "No fog", on: s.all})
 	}

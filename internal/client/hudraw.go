@@ -246,7 +246,7 @@ func (a *App) drawBuildMenu(mouse screenPt, metal, energy float64) {
 			x, v = r.Min.X+px(9), 19
 		}
 		if len(in.roles.tabs) > 6 { // the sandbox's
-			x, v = r.Min.X+px(3), 17
+			x, v = r.Min.X+px(8), 17
 		}
 		name = fitFace(faceBold, name, visorSize(v), int32(r.Max.X-x-px(6)))
 		w := stamp(faceBold, name, x, r.Min.Y+px(20), v, col, alignLeft)
